@@ -1,11 +1,231 @@
 /**
  * CONTRAT DE MODULE « finance » — responsable : Chantier E — Budget, achats, ressources et charge (UC-18).
  * Les méthodes de ce module sont préfixées par `finance.`. Seul le responsable du module modifie ce fichier.
+ *
+ * Principes :
+ * - une ligne budgétaire EST un objet (`Item`) d'un type portant le trait `cost` ; le cycle d'achat est le
+ *   workflow de ce type (configurable) ; les montants sont des champs `number` désignés par le bloc
+ *   `modules.finance` ; sans bloc, le module se déclare non configuré pour la méthode ;
+ * - chaque total est accompagné de son explication (champ, objets retenus, valeurs vides, exclusions) ;
+ * - ressources et charge : faute de comptes (UC-36, arbitrage A5), une ressource est la valeur d'un champ
+ *   `person` ; la capacité par période est saisie dans le module (seule donnée propre au module).
  */
-import { type ModuleApi } from './common';
+import { z } from 'zod';
+import type { Timestamp } from '../entities';
+import type { Issue } from '../errors';
+import type { StateCategory } from '../method';
+import { idSchema, type ModuleApi } from './common';
 
-export const financeParams = {} as const;
+/* ------------------------------------------------------------------ Configuration (bloc `modules.finance`) */
 
-export interface FinanceResults {}
+export interface BudgetTypeConfig {
+  /** Type d'objet (trait `cost`). */
+  typeKey: string;
+  /** Champs `number` des montants ; au moins un des trois. */
+  plannedField?: string | undefined;
+  committedField?: string | undefined;
+  actualField?: string | undefined;
+  /** Champ `enum` de catégorie (ventilation). */
+  categoryField?: string | undefined;
+}
+
+export interface BudgetConfig {
+  types: BudgetTypeConfig[];
+  /** Symbole ou code monétaire affiché (défaut « € »). */
+  currency?: string | undefined;
+  /** Seuil d'alerte préventive : engagé ou réalisé ≥ ratio × prévu (ex. 0,9). Absent : pas d'alerte préventive. */
+  warningRatio?: number | undefined;
+  /** Champ `number` de la fiche projet donnant l'enveloppe budgétaire (facultatif). */
+  envelopeField?: string | undefined;
+}
+
+export const WORKLOAD_PERIODS = ['week', 'month'] as const;
+export type WorkloadPeriodKind = (typeof WORKLOAD_PERIODS)[number];
+
+export interface WorkloadTypeConfig {
+  typeKey: string;
+  /** Champ `number` de charge (dans l'unité du bloc). */
+  loadField: string;
+  /** Champ `person` de la ressource ; par défaut le rôle `assignee` du type. */
+  resourceField?: string | undefined;
+  /** Champs `date` de début et de fin ; par défaut les rôles `start` et `due` du type. */
+  startField?: string | undefined;
+  endField?: string | undefined;
+}
+
+export interface WorkloadConfig {
+  types: WorkloadTypeConfig[];
+  period: WorkloadPeriodKind;
+  /** Unité de charge affichée (ex. « j »). */
+  unit: string;
+  /** Compter aussi les objets terminés (défaut : non, seule la charge restante compte). */
+  includeDone?: boolean | undefined;
+}
+
+export interface FinanceConfig {
+  budget?: BudgetConfig | undefined;
+  workload?: WorkloadConfig | undefined;
+}
+
+export interface FinanceConfigState {
+  config: FinanceConfig | null;
+  source: 'none' | 'method';
+  issues: Issue[];
+}
+
+/* ------------------------------------------------------------------ Budget */
+
+export const BUDGET_MEASURES = ['planned', 'committed', 'actual'] as const;
+export type BudgetMeasure = (typeof BUDGET_MEASURES)[number];
+
+export type BudgetAmounts = Record<BudgetMeasure, number>;
+
+export interface BudgetLine {
+  id: string;
+  ref: string;
+  title: string;
+  typeKey: string;
+  typeLabel: string;
+  state: string | null;
+  stateLabel: string | null;
+  category: StateCategory | null;
+  /** Clé et libellé de la catégorie budgétaire (champ configuré) ; null si non renseignée. */
+  budgetCategory: string | null;
+  budgetCategoryLabel: string | null;
+  planned: number | null;
+  committed: number | null;
+  actual: number | null;
+  /** Ligne annulée (catégorie d'état `cancelled`) : exclue des totaux. */
+  excluded: boolean;
+  /** Montants qui dépassent le prévu de la ligne. */
+  overruns: ('committed' | 'actual')[];
+}
+
+export interface BudgetGroup {
+  key: string;
+  label: string;
+  count: number;
+  totals: BudgetAmounts;
+  overrun: boolean;
+}
+
+export interface BudgetAlert {
+  level: 'danger' | 'warning';
+  message: string;
+  itemId: string | null;
+}
+
+export interface BudgetExplanation {
+  key: string;
+  label: string;
+  value: number | null;
+  text: string;
+}
+
+export interface BudgetSummary {
+  configured: boolean;
+  issues: Issue[];
+  currency: string;
+  /** Mesures disponibles (au moins un type configure le champ) et leurs libellés de champs. */
+  measures: { key: BudgetMeasure; label: string; available: boolean }[];
+  totals: BudgetAmounts;
+  /** Écarts : prévu − engagé, prévu − réalisé (positif = marge restante). */
+  variances: { committed: number; actual: number };
+  envelope: { label: string; value: number | null } | null;
+  lines: BudgetLine[];
+  byCategory: BudgetGroup[];
+  byState: BudgetGroup[];
+  alerts: BudgetAlert[];
+  explanations: BudgetExplanation[];
+  /** Types budgétaires configurés, pour la création. */
+  types: { typeKey: string; label: string }[];
+}
+
+/* ------------------------------------------------------------------ Charge */
+
+export interface WorkloadPeriod {
+  key: string;
+  label: string;
+  start: string;
+  end: string;
+}
+
+export interface WorkloadContribution {
+  itemId: string;
+  ref: string;
+  title: string;
+  load: number;
+}
+
+export interface WorkloadCell {
+  period: string;
+  load: number;
+  overload: boolean;
+  contributions: WorkloadContribution[];
+}
+
+export interface WorkloadResource {
+  /** Valeur du champ ressource ; null = objets sans ressource. */
+  resource: string | null;
+  label: string;
+  /** Capacité par période saisie dans le module ; null si non saisie. */
+  capacity: number | null;
+  cells: WorkloadCell[];
+  total: number;
+  /** Charge des objets sans date (non répartie). */
+  unscheduled: number;
+  overloadedPeriods: number;
+}
+
+export interface WorkloadSummary {
+  configured: boolean;
+  issues: Issue[];
+  unit: string;
+  period: WorkloadPeriodKind | null;
+  periods: WorkloadPeriod[];
+  resources: WorkloadResource[];
+  unscheduled: WorkloadContribution[];
+  explanations: string[];
+  alerts: { resource: string | null; period: string; message: string }[];
+}
+
+export interface ResourceCapacity {
+  projectId: string;
+  resource: string;
+  capacity: number;
+  updatedAt: Timestamp;
+  updatedBy: string;
+}
+
+/* ------------------------------------------------------------------ Méthodes */
+
+const resourceSchema = z.string().trim().min(1, 'Ressource obligatoire.').max(200);
+
+export const financeParams = {
+  /** Configuration effective du module pour la méthode du projet. */
+  'finance.config': z.strictObject({ projectId: idSchema }),
+  /** Valide un bloc `modules.finance` ; avec une définition de méthode, vérifie aussi les types et champs désignés. */
+  'finance.validateConfig': z.strictObject({ block: z.unknown(), definition: z.unknown().optional() }),
+  /** Budget du projet : totaux, écarts, alertes, ventilations et explications. */
+  'finance.budget': z.strictObject({ projectId: idSchema }),
+  /** Charge par ressource et par période, avec capacités et surcharges. */
+  'finance.workload': z.strictObject({ projectId: idSchema }),
+  'finance.capacities': z.strictObject({ projectId: idSchema }),
+  /** Saisit (ou retire avec `null`) la capacité d'une ressource par période. */
+  'finance.setCapacity': z.strictObject({
+    projectId: idSchema,
+    resource: resourceSchema,
+    capacity: z.number().finite().min(0, 'La capacité ne peut pas être négative.').max(1_000_000).nullable(),
+  }),
+} as const;
+
+export interface FinanceResults {
+  'finance.config': FinanceConfigState;
+  'finance.validateConfig': { issues: Issue[] };
+  'finance.budget': BudgetSummary;
+  'finance.workload': WorkloadSummary;
+  'finance.capacities': ResourceCapacity[];
+  'finance.setCapacity': ResourceCapacity[];
+}
 
 export type FinanceApi = ModuleApi<typeof financeParams, FinanceResults>;
