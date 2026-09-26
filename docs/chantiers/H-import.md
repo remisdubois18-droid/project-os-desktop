@@ -72,8 +72,24 @@
 
 ## Demandes au coordinateur
 
-(vide)
+| N° | Demande | Contournement en place |
+|---|---|---|
+| H-1 | Onglet « Imports » disponible pour tout projet : `tests/e2e/tranche1.spec.ts:176` (hors chantier) fige la liste exacte des onglets d'un projet de méthode vierge. Proposition : ajouter « Imports » à cette liste, puis rendre l'onglet permanent. | L'onglet est affiché si la méthode a un type de trait `document` ou si le projet contient un objet importé ; sinon, l'import se lance depuis la section « Import » (projet existant). |
+| H-2 | Libellés d'historique : ajouter `imports: 'import'` à `MODULE_LABELS` (`features/projects/history-text.ts`) pour l'action `imports.reverted`, et `import: 'Import'` aux libellés d'entité du Journal (`features/history/JournalPage.tsx`). | L'événement du lot utilise l'action `created` (« création ») ; les deux événements portent un résumé français `data.summary`, affiché par l'historique du projet. L'annulation apparaît avec le libellé brut `imports.reverted` suivi de son résumé. |
+| H-3 | Provenance des documents importés : `documents.importFile` n'accepte pas de provenance ; les documents importés portent `{ kind: 'manual' }`. Proposition : paramètre facultatif `origin` (`{ kind: 'import', importId, sourceLabel }`) dans le contrat `documents.*` (chantier D ou coordination). | Le lot `documents` (`imports.recordDocuments`) trace fichier → objet, qui et quand ; visible dans l'onglet « Imports » et l'historique. |
+| H-4 | Corrélation des mises à jour : `ItemService.update` n'accepte pas de `correlationId` (création et transition non plus pour la transition). Proposition : paramètre facultatif côté service (pas dans l'API) pour relier les événements d'un lot. | Les créations sont corrélées au lot ; les mises à jour et transitions sont tracées dans `import_rows` (objet, révision, valeurs d'avant) et le commentaire de transition cite le fichier et la ligne. |
+| H-5 | **Arbitrage** : `CONTRACTS.md` §2 règle 5 (« ce qui vient d'un import et doit devenir officiel passe par `proposals.create` ») et le principe de cette fiche (aperçu puis exécution confirmée). Interprétation retenue (hypothèse) : la confirmation humaine de l'aperçu vaut validation ; les objets importés gardent la provenance `import`. Point sensible : une décision déjà prise dans l'ancien outil (statut « Prise ») est importée comme telle. À confirmer ou à restreindre (ex. types de trait `decision` → propositions). | Aucun ; l'aperçu montre le statut visé et les étapes du workflow, et l'import ne contourne aucune condition de transition. |
 
 ## Journal
 
 - 2026-09-26 — fiche créée par la coordination ; module `imports` pré-câblé.
+- 2026-09-26 — session du chantier lancée (`session_01X5Y37pc8Cgf8nDRpad6wmc`). Base constatée verte : `npm ci`,
+  `npm run verify` (281 tests, 21 parcours e2e).
+- 2026-09-26 — **tranche 1 et 2 (logique pure + backend)** : `src/core/imports/*` (décodage, CSV, conversions,
+  correspondances, plan, compte rendu), contrat `imports.*`, module backend (migration `imports.0001_batches`, service).
+  Vérifié : `npm run check` → 313 tests (18 unitaires `tests/unit/imports.test.ts`, 14 d'intégration
+  `tests/integration/imports.test.ts`). Commit `Import d'un projet déjà commencé (UC-06) : logique pure et backend`.
+- 2026-09-26 — **tranche 3 (interface + e2e)** : section « Import » (assistant en 4 étapes), onglet « Imports »
+  (lots, détail, annulation, export, documents existants), `tests/e2e/imports.spec.ts` (2 parcours). Vérifié :
+  `npm run verify` → 313 tests, 23 parcours e2e verts. Demandes H-1 à H-5 consignées.
+  Reste à faire : fusion de la dernière branche de coordination, `npm run verify`, `npm run licenses`, compte rendu.
