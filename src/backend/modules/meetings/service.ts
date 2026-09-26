@@ -1,0 +1,908 @@
+/**
+ * Service du module Réunions (UC-29, UC-30, UC-32 à UC-35).
+ * Une réunion est un objet du noyau (trait `meeting`) ; ce service gère ses compléments dans les
+ * tables `meeting_*` et passe par les services du noyau pour tout objet officiel : les actions et
+ * décisions issues d'une réunion sont des propositions acceptées ou rejetées par un humain.
+ * Toute écriture est transactionnelle et tracée dans l'historique (entité `meeting`).
+ */
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import type {
+  AgendaPoint,
+  Attachment,
+  Attendance,
+  MeetingDetail,
+  MeetingProposal,
+  MeetingsConfigState,
+  MeetingSummary,
+  MeetingTypeConfig,
+  MinutesDraft,
+  MinutesSection,
+  MinutesVersion,
+  Participant,
+  Preparation,
+  ProposalAlert,
+} from '../../../core/contracts/api/meetings';
+import type { FieldValues, Item, Project, Proposal } from '../../../core/contracts/entities';
+import { PosError } from '../../../core/contracts/errors';
+import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../../../core/contracts/method';
+import { toIsoDate } from '../../../core/domain/dates';
+import { newId } from '../../../core/domain/ids';
+import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
+import { buildMinutes } from '../../../core/meetings/minutes';
+import { buildPreparation, meetingDate } from '../../../core/meetings/preparation';
+import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
+import { proposalAlerts } from '../../../core/meetings/similarity';
+import { checksumOf, sha256 } from '../../util/hash';
+import { parseJson } from '../../util/json';
+import { workspacePaths } from '../../workspace/layout';
+import type { WorkspaceSession } from '../../workspace/session';
+
+/** Taille maximale d'une pièce jointe copiée dans l'espace. */
+export const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
+/** Genre de lien propre au module : réunion → objet traité par un point de l'ordre du jour. */
+export const AGENDA_LINK_KIND = 'meetings.agenda_item';
+export const MEETING_SOURCE_KIND = 'meeting';
+
+interface DetailsRow {
+  meeting_id: string;
+  project_id: string;
+  meeting_type: string;
+  general_notes: string;
+  updated_at: string;
+  updated_by: string;
+}
+interface AgendaRow {
+  id: string;
+  meeting_id: string;
+  position: number;
+  title: string;
+  item_id: string | null;
+  notes: string;
+  uncertain: number;
+  updated_at: string;
+  updated_by: string;
+}
+interface ParticipantRow {
+  id: string;
+  meeting_id: string;
+  position: number;
+  name: string;
+  role: string | null;
+  attendance: Attendance;
+}
+interface AttachmentRow {
+  id: string;
+  meeting_id: string;
+  file_name: string;
+  relative_path: string;
+  size: number;
+  sha256: string;
+  added_at: string;
+  added_by: string;
+}
+interface DraftRow {
+  meeting_id: string;
+  meeting_type: string;
+  sections: string;
+  generated_at: string;
+  updated_at: string;
+  updated_by: string;
+  rev: number;
+}
+interface MinutesRow {
+  id: string;
+  meeting_id: string;
+  version: number;
+  meeting_type: string;
+  sections: string;
+  published_at: string;
+  published_by: string;
+  reason: string | null;
+  checksum: string;
+}
+
+interface MeetingContext {
+  meeting: Item;
+  project: Project;
+  def: MethodDefinition;
+  type: ObjectTypeDef;
+  config: MeetingsConfigState;
+  category: StateCategory | null;
+}
+
+const toAgenda = (r: AgendaRow): AgendaPoint => ({
+  id: r.id,
+  meetingId: r.meeting_id,
+  position: Number(r.position),
+  title: r.title,
+  itemId: r.item_id,
+  notes: r.notes,
+  uncertain: Number(r.uncertain) === 1,
+  updatedAt: r.updated_at,
+  updatedBy: r.updated_by,
+});
+const toParticipant = (r: ParticipantRow): Participant => ({
+  id: r.id,
+  meetingId: r.meeting_id,
+  name: r.name,
+  role: r.role,
+  attendance: r.attendance,
+  position: Number(r.position),
+});
+const toDraft = (r: DraftRow): MinutesDraft => ({
+  meetingId: r.meeting_id,
+  meetingType: r.meeting_type,
+  sections: parseJson<MinutesSection[]>(r.sections, []),
+  generatedAt: r.generated_at,
+  updatedAt: r.updated_at,
+  updatedBy: r.updated_by,
+  rev: Number(r.rev),
+});
+const toVersion = (r: MinutesRow): MinutesVersion => ({
+  id: r.id,
+  meetingId: r.meeting_id,
+  version: Number(r.version),
+  meetingType: r.meeting_type,
+  sections: parseJson<MinutesSection[]>(r.sections, []),
+  publishedAt: r.published_at,
+  publishedBy: r.published_by,
+  reason: r.reason,
+  checksum: r.checksum,
+});
+
+/** Nom de fichier sûr sur Windows comme sous Linux. */
+export function safeFileName(name: string): string {
+  const cleaned = name
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[.\s]+|[.\s]+$/g, '');
+  return (cleaned || 'fichier').slice(0, 120);
+}
+
+export class MeetingService {
+  constructor(private readonly s: WorkspaceSession) {}
+
+  /* ------------------------------------------------------------ Contexte et règles */
+
+  private context(meetingId: string): MeetingContext {
+    const meeting = this.s.items.get(meetingId);
+    const project = this.s.projects.get(meeting.projectId);
+    const def = this.s.projects.methodOf(project);
+    const type = findType(def, meeting.typeKey);
+    if (!type?.traits.includes('meeting')) throw new PosError('VALIDATION', 'Cet élément n’est pas une réunion.');
+    if (meeting.deletedAt) throw new PosError('IMMUTABLE', 'Cette réunion a été supprimée : restaurez-la avant de la modifier.');
+    return { meeting, project, def, type, config: resolveMeetingsConfig(def), category: stateCategory(def, meeting.typeKey, meeting.state) };
+  }
+
+  /** Notes, participants, pièces jointes, propositions, compte rendu : modifiables sauf réunion annulée. */
+  private assertContentWritable(c: MeetingContext): void {
+    this.s.projects.assertWritable(c.project);
+    if (c.category === 'cancelled') throw new PosError('IMMUTABLE', 'Cette réunion est annulée : son contenu n’est plus modifiable.');
+  }
+
+  /** Ordre du jour : modifiable jusqu'à la tenue (UC-29). */
+  private assertAgendaWritable(c: MeetingContext): void {
+    this.assertContentWritable(c);
+    if (c.category === 'done') throw new PosError('IMMUTABLE', 'La réunion est tenue : l’ordre du jour ne peut plus être modifié.');
+  }
+
+  private details(meetingId: string): DetailsRow | undefined {
+    return this.s.db.get<DetailsRow>('SELECT * FROM meeting_details WHERE meeting_id = ?', meetingId);
+  }
+
+  /** Compléments de la réunion, créés à la première écriture (réunion créée hors module). */
+  private ensureDetails(c: MeetingContext): DetailsRow {
+    const existing = this.details(c.meeting.id);
+    if (existing) return existing;
+    this.s.db.run(
+      'INSERT INTO meeting_details (meeting_id, project_id, meeting_type, general_notes, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)',
+      c.meeting.id,
+      c.project.id,
+      meetingTypeOf(c.config.config, null).key,
+      '',
+      this.s.now(),
+      this.s.actor.name,
+    );
+    return this.details(c.meeting.id)!;
+  }
+
+  private touch(meetingId: string): void {
+    this.s.db.run('UPDATE meeting_details SET updated_at = ?, updated_by = ? WHERE meeting_id = ?', this.s.now(), this.s.actor.name, meetingId);
+  }
+
+  private record(c: MeetingContext, action: string, summary: string, data: Record<string, unknown> = {}): void {
+    this.s.record({
+      projectId: c.project.id,
+      entityKind: 'meeting',
+      entityId: c.meeting.id,
+      action: `meetings.${action}`,
+      data: { ref: c.meeting.ref, title: c.meeting.title, summary, ...data },
+    });
+  }
+
+  private meetingTypeFor(c: MeetingContext): MeetingTypeConfig {
+    return meetingTypeOf(c.config.config, this.details(c.meeting.id)?.meeting_type);
+  }
+
+  /* ------------------------------------------------------------ Lecture */
+
+  config(projectId: string): MeetingsConfigState {
+    return resolveMeetingsConfig(this.s.projects.methodOf(this.s.projects.get(projectId)));
+  }
+
+  list(projectId: string): MeetingSummary[] {
+    const project = this.s.projects.get(projectId);
+    const def = this.s.projects.methodOf(project);
+    const config = resolveMeetingsConfig(def).config;
+    const typeKeys = typesWithTrait(def, 'meeting').map((t) => t.key);
+    if (typeKeys.length === 0) return [];
+    const meetings = this.s.items.list({ projectId, typeKeys });
+    const count = (sql: string, id: string) => Number(this.s.db.get<{ n: number }>(sql, id)?.n ?? 0);
+    return meetings
+      .map((item) => {
+        const type = meetingTypeOf(config, this.details(item.id)?.meeting_type);
+        const lastVersion = this.s.db.get<{ v: number | null }>('SELECT MAX(version) AS v FROM meeting_minutes WHERE meeting_id = ?', item.id)?.v;
+        return {
+          item,
+          meetingType: type.key,
+          meetingTypeLabel: type.label,
+          date: meetingDate(def, item),
+          category: stateCategory(def, item.typeKey, item.state),
+          agendaCount: count('SELECT COUNT(*) AS n FROM meeting_agenda WHERE meeting_id = ?', item.id),
+          pendingProposals: this.s.proposals.list({ projectId, sourceKind: MEETING_SOURCE_KIND, sourceId: item.id, status: ['pending'] }).length,
+          minutesVersion: lastVersion === null || lastVersion === undefined ? null : Number(lastVersion),
+        };
+      })
+      .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.item.createdAt.localeCompare(b.item.createdAt));
+  }
+
+  agenda(meetingId: string): AgendaPoint[] {
+    return this.s.db.all<AgendaRow>('SELECT * FROM meeting_agenda WHERE meeting_id = ? ORDER BY position', meetingId).map(toAgenda);
+  }
+
+  private participants(meetingId: string): Participant[] {
+    return this.s.db.all<ParticipantRow>('SELECT * FROM meeting_participants WHERE meeting_id = ? ORDER BY position', meetingId).map(toParticipant);
+  }
+
+  private toAttachment(r: AttachmentRow): Attachment {
+    return {
+      id: r.id,
+      meetingId: r.meeting_id,
+      fileName: r.file_name,
+      relativePath: r.relative_path,
+      absolutePath: join(this.s.info.directory, ...r.relative_path.split('/')),
+      size: Number(r.size),
+      sha256: r.sha256,
+      addedAt: r.added_at,
+      addedBy: r.added_by,
+    };
+  }
+
+  private attachments(meetingId: string): Attachment[] {
+    return this.s.db.all<AttachmentRow>('SELECT * FROM meeting_attachments WHERE meeting_id = ? ORDER BY added_at', meetingId).map((r) => this.toAttachment(r));
+  }
+
+  private meetingProposals(c: MeetingContext): MeetingProposal[] {
+    const all = this.s.proposals.list({ projectId: c.project.id, sourceKind: MEETING_SOURCE_KIND, sourceId: c.meeting.id });
+    if (all.length === 0) return [];
+    const agendaOf = new Map(
+      this.s.db.all<{ proposal_id: string; agenda_id: string | null }>('SELECT proposal_id, agenda_id FROM meeting_proposals WHERE meeting_id = ?', c.meeting.id).map((r) => [r.proposal_id, r.agenda_id]),
+    );
+    const items = this.s.items.list({ projectId: c.project.id });
+    const pending = this.s.proposals.list({ projectId: c.project.id, status: ['pending'] });
+    return all.map((proposal) => ({
+      proposal,
+      agendaId: agendaOf.get(proposal.id) ?? null,
+      alerts:
+        proposal.status === 'pending'
+          ? proposalAlerts({ method: c.def, targetTypeKey: proposal.targetTypeKey, title: proposal.payload.title, items, pendingProposals: pending, selfProposalId: proposal.id })
+          : [],
+      resultItem: proposal.resultItemId ? this.safeItem(proposal.resultItemId) : null,
+    }));
+  }
+
+  private safeItem(id: string): Item | null {
+    try {
+      return this.s.items.get(id);
+    } catch {
+      return null;
+    }
+  }
+
+  private produced(c: MeetingContext): Item[] {
+    const ids = new Set(this.s.links.list({ projectId: c.project.id, itemId: c.meeting.id, kind: 'produced_by' }).filter((l) => l.toId === c.meeting.id).map((l) => l.fromId));
+    return ids.size ? this.s.items.list({ projectId: c.project.id, ids: [...ids] }) : [];
+  }
+
+  private draft(meetingId: string): MinutesDraft | null {
+    const r = this.s.db.get<DraftRow>('SELECT * FROM meeting_minutes_drafts WHERE meeting_id = ?', meetingId);
+    return r ? toDraft(r) : null;
+  }
+
+  private versions(meetingId: string): MinutesVersion[] {
+    return this.s.db.all<MinutesRow>('SELECT * FROM meeting_minutes WHERE meeting_id = ? ORDER BY version', meetingId).map(toVersion);
+  }
+
+  get(meetingId: string): MeetingDetail {
+    const c = this.context(meetingId);
+    const details = this.details(meetingId);
+    return {
+      meeting: c.meeting,
+      meetingType: meetingTypeOf(c.config.config, details?.meeting_type),
+      date: meetingDate(c.def, c.meeting),
+      category: c.category,
+      generalNotes: details?.general_notes ?? '',
+      editable: {
+        agenda: c.project.status === 'active' && c.category !== 'done' && c.category !== 'cancelled',
+        content: c.project.status === 'active' && c.category !== 'cancelled',
+      },
+      agenda: this.agenda(meetingId),
+      participants: this.participants(meetingId),
+      attachments: this.attachments(meetingId),
+      proposals: this.meetingProposals(c),
+      produced: this.produced(c),
+      minutesDraft: this.draft(meetingId),
+      minutesVersions: this.versions(meetingId),
+    };
+  }
+
+  preparation(meetingId: string): Preparation {
+    const c = this.context(meetingId);
+    return buildPreparation({
+      method: c.def,
+      meeting: c.meeting,
+      items: this.s.items.list({ projectId: c.project.id }),
+      pendingProposals: this.s.proposals.list({ projectId: c.project.id, status: ['pending'] }),
+      links: this.s.links.list({ projectId: c.project.id, kind: 'produced_by' }),
+      agendaItemIds: this.agenda(meetingId)
+        .map((p) => p.itemId)
+        .filter((x): x is string => !!x),
+      today: toIsoDate(new Date(this.s.now())),
+    });
+  }
+
+  /* ------------------------------------------------------------ Planification et compléments */
+
+  schedule(params: { projectId: string; typeKey?: string | undefined; title: string; date?: string | undefined; meetingType?: string | undefined; fields?: FieldValues | undefined }): MeetingDetail {
+    const id = this.s.tx(() => {
+      const project = this.s.projects.get(params.projectId);
+      this.s.projects.assertWritable(project);
+      const def = this.s.projects.methodOf(project);
+      const types = typesWithTrait(def, 'meeting');
+      if (types.length === 0) throw new PosError('VALIDATION', 'La méthode de ce projet ne comporte aucun type de réunion.');
+      const type = params.typeKey ? types.find((t) => t.key === params.typeKey) : types[0];
+      if (!type) throw new PosError('VALIDATION', `Le type « ${params.typeKey} » n’est pas un type de réunion de la méthode.`);
+      const config = resolveMeetingsConfig(def).config;
+      if (params.meetingType && !config.meetingTypes.some((t) => t.key === params.meetingType)) {
+        throw new PosError('VALIDATION', `Type de réunion inconnu : ${params.meetingType}.`);
+      }
+      const meetingType = meetingTypeOf(config, params.meetingType);
+      const fields: FieldValues = { ...(params.fields ?? {}) };
+      const dateKey = type.roles?.date;
+      if (params.date) {
+        if (!dateKey) throw new PosError('VALIDATION', `Le type « ${type.label} » n’a pas de champ date.`);
+        fields[dateKey] = params.date;
+      }
+      const item = this.s.items.create({ projectId: project.id, typeKey: type.key, title: params.title, fields });
+      const now = this.s.now();
+      this.s.db.run(
+        'INSERT INTO meeting_details (meeting_id, project_id, meeting_type, general_notes, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)',
+        item.id,
+        project.id,
+        meetingType.key,
+        '',
+        now,
+        this.s.actor.name,
+      );
+      (meetingType.agenda ?? []).forEach((title, i) => {
+        this.s.db.run(
+          `INSERT INTO meeting_agenda (id, meeting_id, position, title, item_id, notes, uncertain, created_at, created_by, updated_at, updated_by)
+           VALUES (?, ?, ?, ?, NULL, '', 0, ?, ?, ?, ?)`,
+          newId(),
+          item.id,
+          i + 1,
+          title,
+          now,
+          this.s.actor.name,
+          now,
+          this.s.actor.name,
+        );
+      });
+      this.s.record({
+        projectId: project.id,
+        entityKind: 'meeting',
+        entityId: item.id,
+        action: 'meetings.scheduled',
+        data: { ref: item.ref, title: item.title, summary: `Réunion planifiée (${meetingType.label})`, meetingType: meetingType.key },
+      });
+      return item.id;
+    });
+    return this.get(id);
+  }
+
+  setMeetingType(meetingId: string, meetingType: string): MeetingDetail {
+    this.s.tx(() => {
+      const c = this.context(meetingId);
+      this.assertContentWritable(c);
+      const type = c.config.config.meetingTypes.find((t) => t.key === meetingType);
+      if (!type) throw new PosError('VALIDATION', `Type de réunion inconnu : ${meetingType}.`);
+      const before = this.ensureDetails(c).meeting_type;
+      if (before === meetingType) return;
+      this.s.db.run('UPDATE meeting_details SET meeting_type = ?, updated_at = ?, updated_by = ? WHERE meeting_id = ?', meetingType, this.s.now(), this.s.actor.name, meetingId);
+      this.record(c, 'type_changed', `Type de réunion : ${type.label}`, { before, after: meetingType });
+    });
+    return this.get(meetingId);
+  }
+
+  updateNotes(meetingId: string, generalNotes: string): MeetingDetail {
+    this.s.tx(() => {
+      const c = this.context(meetingId);
+      this.assertContentWritable(c);
+      const before = this.ensureDetails(c).general_notes;
+      if (before === generalNotes) return;
+      this.s.db.run('UPDATE meeting_details SET general_notes = ?, updated_at = ?, updated_by = ? WHERE meeting_id = ?', generalNotes, this.s.now(), this.s.actor.name, meetingId);
+      this.record(c, 'notes_updated', 'Notes générales modifiées');
+    });
+    return this.get(meetingId);
+  }
+
+  /* ------------------------------------------------------------ Ordre du jour */
+
+  private agendaRow(id: string): AgendaRow {
+    const row = this.s.db.get<AgendaRow>('SELECT * FROM meeting_agenda WHERE id = ?', id);
+    if (!row) throw new PosError('NOT_FOUND', 'Point de l’ordre du jour introuvable.', { id });
+    return row;
+  }
+
+  addAgendaPoint(params: { meetingId: string; title?: string | undefined; itemId?: string | undefined }): AgendaPoint {
+    return this.s.tx(() => {
+      const c = this.context(params.meetingId);
+      this.assertAgendaWritable(c);
+      this.ensureDetails(c);
+      let title = params.title?.trim() ?? '';
+      if (params.itemId) {
+        const target = this.s.items.get(params.itemId);
+        if (target.projectId !== c.project.id) throw new PosError('VALIDATION', 'Le point doit porter sur un élément du même projet.');
+        if (target.deletedAt) throw new PosError('VALIDATION', 'Impossible d’inscrire un élément supprimé à l’ordre du jour.');
+        if (target.id === c.meeting.id) throw new PosError('VALIDATION', 'Une réunion ne peut pas figurer à son propre ordre du jour.');
+        if (this.s.db.get('SELECT 1 FROM meeting_agenda WHERE meeting_id = ? AND item_id = ?', c.meeting.id, target.id)) {
+          throw new PosError('CONFLICT', `${target.ref} figure déjà à l’ordre du jour.`);
+        }
+        if (!title) title = `${target.ref} — ${target.title}`;
+        this.s.links.create({ projectId: c.project.id, fromId: c.meeting.id, toId: target.id, kind: AGENDA_LINK_KIND });
+      }
+      if (!title) throw new PosError('VALIDATION', 'L’intitulé du point est obligatoire.', [{ path: 'title', message: 'L’intitulé du point est obligatoire.' }]);
+      const position = Number(this.s.db.get<{ p: number | null }>('SELECT MAX(position) AS p FROM meeting_agenda WHERE meeting_id = ?', c.meeting.id)?.p ?? 0) + 1;
+      const id = newId();
+      const now = this.s.now();
+      this.s.db.run(
+        `INSERT INTO meeting_agenda (id, meeting_id, position, title, item_id, notes, uncertain, created_at, created_by, updated_at, updated_by)
+         VALUES (?, ?, ?, ?, ?, '', 0, ?, ?, ?, ?)`,
+        id,
+        c.meeting.id,
+        position,
+        title,
+        params.itemId ?? null,
+        now,
+        this.s.actor.name,
+        now,
+        this.s.actor.name,
+      );
+      this.touch(c.meeting.id);
+      this.record(c, 'agenda_added', `Point ajouté à l’ordre du jour : ${title}`, { agendaId: id, itemId: params.itemId ?? null });
+      return toAgenda(this.agendaRow(id));
+    });
+  }
+
+  updateAgendaPoint(params: { id: string; title?: string | undefined; notes?: string | undefined; uncertain?: boolean | undefined }): AgendaPoint {
+    return this.s.tx(() => {
+      const row = this.agendaRow(params.id);
+      const c = this.context(row.meeting_id);
+      if (params.title !== undefined && params.title.trim() !== row.title) this.assertAgendaWritable(c);
+      else this.assertContentWritable(c);
+      const next = {
+        title: params.title?.trim() || row.title,
+        notes: params.notes ?? row.notes,
+        uncertain: params.uncertain === undefined ? Number(row.uncertain) === 1 : params.uncertain,
+      };
+      const changes: string[] = [];
+      if (next.title !== row.title) changes.push('intitulé');
+      if (next.notes !== row.notes) changes.push('notes');
+      if (next.uncertain !== (Number(row.uncertain) === 1)) changes.push(next.uncertain ? 'marqué incertain' : 'incertitude levée');
+      if (changes.length === 0) return toAgenda(row);
+      this.s.db.run(
+        'UPDATE meeting_agenda SET title = ?, notes = ?, uncertain = ?, updated_at = ?, updated_by = ? WHERE id = ?',
+        next.title,
+        next.notes,
+        next.uncertain ? 1 : 0,
+        this.s.now(),
+        this.s.actor.name,
+        row.id,
+      );
+      this.touch(c.meeting.id);
+      this.record(c, 'agenda_updated', `Point « ${next.title} » : ${changes.join(', ')}`, { agendaId: row.id });
+      return toAgenda(this.agendaRow(row.id));
+    });
+  }
+
+  moveAgendaPoint(id: string, direction: 'up' | 'down'): AgendaPoint[] {
+    return this.s.tx(() => {
+      const row = this.agendaRow(id);
+      const c = this.context(row.meeting_id);
+      this.assertAgendaWritable(c);
+      const points = this.agenda(c.meeting.id);
+      const i = points.findIndex((p) => p.id === id);
+      const j = direction === 'up' ? i - 1 : i + 1;
+      if (j < 0 || j >= points.length) return points;
+      const a = points[i]!;
+      const b = points[j]!;
+      this.s.db.run('UPDATE meeting_agenda SET position = ? WHERE id = ?', b.position, a.id);
+      this.s.db.run('UPDATE meeting_agenda SET position = ? WHERE id = ?', a.position, b.id);
+      this.touch(c.meeting.id);
+      this.record(c, 'agenda_moved', `Point « ${a.title} » déplacé vers le ${direction === 'up' ? 'haut' : 'bas'}`, { agendaId: a.id });
+      return this.agenda(c.meeting.id);
+    });
+  }
+
+  removeAgendaPoint(id: string): null {
+    return this.s.tx(() => {
+      const row = this.agendaRow(id);
+      const c = this.context(row.meeting_id);
+      this.assertAgendaWritable(c);
+      this.s.db.run('UPDATE meeting_proposals SET agenda_id = NULL WHERE agenda_id = ?', id);
+      this.s.db.run('DELETE FROM meeting_agenda WHERE id = ?', id);
+      if (row.item_id && !this.s.db.get('SELECT 1 FROM meeting_agenda WHERE meeting_id = ? AND item_id = ?', c.meeting.id, row.item_id)) {
+        const link = this.s.links.list({ projectId: c.project.id, itemId: c.meeting.id, kind: AGENDA_LINK_KIND }).find((l) => l.fromId === c.meeting.id && l.toId === row.item_id);
+        if (link) this.s.links.delete(link.id);
+      }
+      this.touch(c.meeting.id);
+      this.record(c, 'agenda_removed', `Point retiré de l’ordre du jour : ${row.title}`, { agendaId: id, notes: row.notes });
+      return null;
+    });
+  }
+
+  /* ------------------------------------------------------------ Participants */
+
+  private participantRow(id: string): ParticipantRow {
+    const row = this.s.db.get<ParticipantRow>('SELECT * FROM meeting_participants WHERE id = ?', id);
+    if (!row) throw new PosError('NOT_FOUND', 'Participant introuvable.', { id });
+    return row;
+  }
+
+  private assertUniqueName(meetingId: string, name: string, selfId?: string): void {
+    const clash = this.participants(meetingId).find((p) => p.id !== selfId && p.name.toLocaleLowerCase('fr') === name.toLocaleLowerCase('fr'));
+    if (clash) throw new PosError('CONFLICT', `« ${name} » figure déjà parmi les participants.`);
+  }
+
+  addParticipant(params: { meetingId: string; name: string; role?: string | undefined; attendance?: Attendance | undefined }): Participant {
+    return this.s.tx(() => {
+      const c = this.context(params.meetingId);
+      this.assertContentWritable(c);
+      this.ensureDetails(c);
+      const name = params.name.trim();
+      this.assertUniqueName(c.meeting.id, name);
+      const position = Number(this.s.db.get<{ p: number | null }>('SELECT MAX(position) AS p FROM meeting_participants WHERE meeting_id = ?', c.meeting.id)?.p ?? 0) + 1;
+      const id = newId();
+      this.s.db.run(
+        'INSERT INTO meeting_participants (id, meeting_id, position, name, role, attendance) VALUES (?, ?, ?, ?, ?, ?)',
+        id,
+        c.meeting.id,
+        position,
+        name,
+        params.role?.trim() || null,
+        params.attendance ?? 'unknown',
+      );
+      this.touch(c.meeting.id);
+      this.record(c, 'participant_added', `Participant ajouté : ${name}`, { participantId: id });
+      return toParticipant(this.participantRow(id));
+    });
+  }
+
+  updateParticipant(params: { id: string; name?: string | undefined; role?: string | null | undefined; attendance?: Attendance | undefined }): Participant {
+    return this.s.tx(() => {
+      const row = this.participantRow(params.id);
+      const c = this.context(row.meeting_id);
+      this.assertContentWritable(c);
+      const name = params.name?.trim() || row.name;
+      if (name !== row.name) this.assertUniqueName(c.meeting.id, name, row.id);
+      const role = params.role === undefined ? row.role : params.role?.trim() || null;
+      const attendance = params.attendance ?? row.attendance;
+      if (name === row.name && role === row.role && attendance === row.attendance) return toParticipant(row);
+      this.s.db.run('UPDATE meeting_participants SET name = ?, role = ?, attendance = ? WHERE id = ?', name, role, attendance, row.id);
+      this.touch(c.meeting.id);
+      this.record(c, 'participant_updated', `Participant modifié : ${name}`, { participantId: row.id, attendance });
+      return toParticipant(this.participantRow(row.id));
+    });
+  }
+
+  removeParticipant(id: string): null {
+    return this.s.tx(() => {
+      const row = this.participantRow(id);
+      const c = this.context(row.meeting_id);
+      this.assertContentWritable(c);
+      this.s.db.run('DELETE FROM meeting_participants WHERE id = ?', id);
+      this.touch(c.meeting.id);
+      this.record(c, 'participant_removed', `Participant retiré : ${row.name}`, { participantId: id });
+      return null;
+    });
+  }
+
+  /* ------------------------------------------------------------ Pièces jointes */
+
+  addAttachment(meetingId: string, sourcePath: string): Attachment {
+    const c = this.context(meetingId);
+    this.assertContentWritable(c);
+    let size: number;
+    try {
+      const st = statSync(sourcePath);
+      if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier.');
+      size = st.size;
+    } catch (e) {
+      if (PosError.is(e)) throw e;
+      throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
+    }
+    if (size > MAX_ATTACHMENT_BYTES) {
+      throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_ATTACHMENT_BYTES / 1024 / 1024} Mo.`);
+    }
+    const id = newId();
+    const fileName = safeFileName(basename(sourcePath));
+    const relativePath = `files/meetings/${meetingId}/${id}-${fileName}`;
+    const dir = join(workspacePaths(this.s.info.directory).files, 'meetings', meetingId);
+    const target = join(dir, `${id}-${fileName}`);
+    const temp = `${target}.part`;
+    let content: Buffer;
+    try {
+      content = readFileSync(sourcePath);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(temp, content);
+      renameSync(temp, target);
+    } catch (e) {
+      if (existsSync(temp)) unlinkSync(temp);
+      throw new PosError('INTERNAL', 'La copie du fichier dans l’espace a échoué ; rien n’a été enregistré.', { message: e instanceof Error ? e.message : String(e) });
+    }
+    try {
+      return this.s.tx(() => {
+        const ctx = this.context(meetingId);
+        this.ensureDetails(ctx);
+        this.s.db.run(
+          'INSERT INTO meeting_attachments (id, meeting_id, file_name, relative_path, size, sha256, added_at, added_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          id,
+          meetingId,
+          fileName,
+          relativePath,
+          size,
+          sha256(content),
+          this.s.now(),
+          this.s.actor.name,
+        );
+        this.touch(meetingId);
+        this.record(ctx, 'attachment_added', `Pièce jointe ajoutée : ${fileName}`, { attachmentId: id, fileName });
+        return this.toAttachment(this.s.db.get<AttachmentRow>('SELECT * FROM meeting_attachments WHERE id = ?', id)!);
+      });
+    } catch (e) {
+      if (existsSync(target)) unlinkSync(target);
+      throw e;
+    }
+  }
+
+  removeAttachment(id: string): null {
+    const row = this.s.db.get<AttachmentRow>('SELECT * FROM meeting_attachments WHERE id = ?', id);
+    if (!row) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });
+    const path = this.toAttachment(row).absolutePath;
+    this.s.tx(() => {
+      const c = this.context(row.meeting_id);
+      this.assertContentWritable(c);
+      this.s.db.run('DELETE FROM meeting_attachments WHERE id = ?', id);
+      this.touch(c.meeting.id);
+      this.record(c, 'attachment_removed', `Pièce jointe retirée : ${row.file_name}`, { attachmentId: id, fileName: row.file_name, sha256: row.sha256 });
+    });
+    try {
+      if (existsSync(path)) unlinkSync(path);
+    } catch {
+      /* fichier verrouillé par une autre application : la référence est retirée, le fichier reste sur le disque */
+    }
+    return null;
+  }
+
+  /* ------------------------------------------------------------ Propositions (UC-33, UC-34, UC-35) */
+
+  private proposableType(c: MeetingContext, typeKey: string): ObjectTypeDef {
+    const type = findType(c.def, typeKey);
+    if (!type) throw new PosError('VALIDATION', `Le type « ${typeKey} » n’existe pas dans la méthode du projet.`);
+    if (!type.traits.includes('action') && !type.traits.includes('decision')) {
+      throw new PosError('VALIDATION', `Une réunion ne peut proposer que des actions ou des décisions (type « ${type.label} » refusé).`);
+    }
+    return type;
+  }
+
+  checkProposal(params: { meetingId: string; targetTypeKey: string; title: string }): ProposalAlert[] {
+    const c = this.context(params.meetingId);
+    this.proposableType(c, params.targetTypeKey);
+    return proposalAlerts({
+      method: c.def,
+      targetTypeKey: params.targetTypeKey,
+      title: params.title,
+      items: this.s.items.list({ projectId: c.project.id }),
+      pendingProposals: this.s.proposals.list({ projectId: c.project.id, status: ['pending'] }),
+    });
+  }
+
+  createProposal(params: {
+    meetingId: string;
+    agendaId?: string | undefined;
+    targetTypeKey: string;
+    title: string;
+    fields?: FieldValues | undefined;
+    excerpt?: string | undefined;
+  }): MeetingProposal {
+    const proposalId = this.s.tx(() => {
+      const c = this.context(params.meetingId);
+      this.assertContentWritable(c);
+      this.proposableType(c, params.targetTypeKey);
+      if (params.agendaId) {
+        const row = this.agendaRow(params.agendaId);
+        if (row.meeting_id !== c.meeting.id) throw new PosError('VALIDATION', 'Le point indiqué n’appartient pas à cette réunion.');
+      }
+      this.ensureDetails(c);
+      const p = this.s.proposals.create({
+        projectId: c.project.id,
+        sourceKind: MEETING_SOURCE_KIND,
+        sourceId: c.meeting.id,
+        sourceExcerpt: params.excerpt?.trim() || null,
+        targetTypeKey: params.targetTypeKey,
+        payload: { title: params.title, ...(params.fields ? { fields: params.fields } : {}) },
+      });
+      this.s.db.run('INSERT INTO meeting_proposals (proposal_id, meeting_id, agenda_id) VALUES (?, ?, ?)', p.id, c.meeting.id, params.agendaId ?? null);
+      this.touch(c.meeting.id);
+      return p.id;
+    });
+    const detail = this.get(params.meetingId);
+    return detail.proposals.find((x) => x.proposal.id === proposalId)!;
+  }
+
+  private meetingOfProposal(id: string): { proposal: Proposal; c: MeetingContext } {
+    const proposal = this.s.proposals.get(id);
+    const row = this.s.db.get<{ meeting_id: string }>('SELECT meeting_id FROM meeting_proposals WHERE proposal_id = ?', id);
+    if (proposal.sourceKind !== MEETING_SOURCE_KIND || !row) throw new PosError('VALIDATION', 'Cette proposition ne provient pas d’une réunion.');
+    return { proposal, c: this.context(row.meeting_id) };
+  }
+
+  acceptProposal(params: { id: string; overrides?: { title?: string | undefined; fields?: FieldValues | undefined } | undefined; note?: string | undefined }): { proposal: Proposal; item: Item } {
+    return this.s.tx(() => {
+      const { proposal, c } = this.meetingOfProposal(params.id);
+      this.s.projects.assertWritable(c.project);
+      const result = this.s.proposals.accept(params);
+      if (findType(c.def, proposal.targetTypeKey)?.traits.includes('decision')) {
+        this.s.links.create({ projectId: c.project.id, fromId: result.item.id, toId: c.meeting.id, kind: 'decided_in' });
+      }
+      this.touch(c.meeting.id);
+      return result;
+    });
+  }
+
+  rejectProposal(id: string, reason: string): Proposal {
+    return this.s.tx(() => {
+      const { c } = this.meetingOfProposal(id);
+      this.s.projects.assertWritable(c.project);
+      const motive = reason.trim();
+      if (!motive) throw new PosError('VALIDATION', 'Le motif du rejet est obligatoire.', [{ path: 'reason', message: 'Le motif du rejet est obligatoire.' }]);
+      const result = this.s.proposals.reject({ id, note: motive });
+      this.touch(c.meeting.id);
+      return result;
+    });
+  }
+
+  /* ------------------------------------------------------------ Compte rendu (UC-32) */
+
+  generateMinutes(meetingId: string): MinutesDraft {
+    return this.s.tx(() => {
+      const c = this.context(meetingId);
+      this.assertContentWritable(c);
+      const details = this.ensureDetails(c);
+      const meetingType = this.meetingTypeFor(c);
+      const proposals = this.s.proposals.list({ projectId: c.project.id, sourceKind: MEETING_SOURCE_KIND, sourceId: meetingId });
+      const resultItems = new Map<string, Item>();
+      for (const p of proposals) {
+        const item = p.resultItemId ? this.safeItem(p.resultItemId) : null;
+        if (item) resultItems.set(item.id, item);
+      }
+      const sections = buildMinutes({
+        method: c.def,
+        meetingType,
+        meeting: c.meeting,
+        agenda: this.agenda(meetingId),
+        participants: this.participants(meetingId),
+        generalNotes: details.general_notes,
+        proposals,
+        resultItems,
+      });
+      const now = this.s.now();
+      const existing = this.draft(meetingId);
+      if (existing) {
+        this.s.db.run(
+          'UPDATE meeting_minutes_drafts SET meeting_type = ?, sections = ?, generated_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE meeting_id = ?',
+          meetingType.key,
+          JSON.stringify(sections),
+          now,
+          now,
+          this.s.actor.name,
+          meetingId,
+        );
+      } else {
+        this.s.db.run(
+          'INSERT INTO meeting_minutes_drafts (meeting_id, meeting_type, sections, generated_at, updated_at, updated_by, rev) VALUES (?, ?, ?, ?, ?, ?, 1)',
+          meetingId,
+          meetingType.key,
+          JSON.stringify(sections),
+          now,
+          now,
+          this.s.actor.name,
+        );
+      }
+      this.record(c, 'minutes_generated', `Brouillon du compte rendu généré (${meetingType.label})`);
+      return this.draft(meetingId)!;
+    });
+  }
+
+  saveMinutesDraft(params: { meetingId: string; rev: number; sections: { key: string; body: string }[] }): MinutesDraft {
+    return this.s.tx(() => {
+      const c = this.context(params.meetingId);
+      this.assertContentWritable(c);
+      const draft = this.draft(params.meetingId);
+      if (!draft) throw new PosError('NOT_FOUND', 'Aucun brouillon de compte rendu : générez-le d’abord.');
+      if (draft.rev !== params.rev) {
+        throw new PosError('CONFLICT', 'Le brouillon a été modifié entre-temps. Rechargez-le puis recommencez.', { currentRev: draft.rev, expectedRev: params.rev });
+      }
+      const bodies = new Map(params.sections.map((s) => [s.key, s.body]));
+      const unknown = [...bodies.keys()].filter((k) => !draft.sections.some((s) => s.key === k));
+      if (unknown.length) throw new PosError('VALIDATION', `Section inconnue : ${unknown.join(', ')}.`);
+      const sections = draft.sections.map((s) => (bodies.has(s.key) ? { ...s, body: bodies.get(s.key)!.replace(/\s+$/u, '') } : s));
+      if (JSON.stringify(sections) === JSON.stringify(draft.sections)) return draft;
+      this.s.db.run(
+        'UPDATE meeting_minutes_drafts SET sections = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE meeting_id = ?',
+        JSON.stringify(sections),
+        this.s.now(),
+        this.s.actor.name,
+        params.meetingId,
+      );
+      this.record(c, 'minutes_edited', 'Brouillon du compte rendu corrigé');
+      return this.draft(params.meetingId)!;
+    });
+  }
+
+  publishMinutes(meetingId: string, reason?: string | undefined): MinutesVersion {
+    return this.s.tx(() => {
+      const c = this.context(meetingId);
+      this.assertContentWritable(c);
+      const draft = this.draft(meetingId);
+      if (!draft) throw new PosError('NOT_FOUND', 'Aucun brouillon de compte rendu : générez-le d’abord.');
+      const versions = this.versions(meetingId);
+      const last = versions.at(-1);
+      const motive = reason?.trim() || null;
+      if (last && !motive) {
+        throw new PosError('VALIDATION', 'Indiquez le motif de la correction : une nouvelle version sera publiée.', [{ path: 'reason', message: 'Motif de correction obligatoire.' }]);
+      }
+      if (last && JSON.stringify(last.sections) === JSON.stringify(draft.sections)) {
+        throw new PosError('VALIDATION', `Le brouillon est identique à la version ${last.version} déjà publiée.`);
+      }
+      const id = newId();
+      const version = (last?.version ?? 0) + 1;
+      this.s.db.run(
+        'INSERT INTO meeting_minutes (id, meeting_id, version, meeting_type, sections, published_at, published_by, reason, checksum) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        id,
+        meetingId,
+        version,
+        draft.meetingType,
+        JSON.stringify(draft.sections),
+        this.s.now(),
+        this.s.actor.name,
+        motive,
+        checksumOf(draft.sections),
+      );
+      this.record(c, 'minutes_published', `Compte rendu publié (version ${version})${motive ? ` — ${motive}` : ''}`, { version, minutesId: id });
+      return toVersion(this.s.db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!);
+    });
+  }
+}

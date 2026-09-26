@@ -1,0 +1,5 @@
+/** Logique pure du module Réunions (sans dépendance à Node, Electron ou au DOM). */
+export * from './config';
+export * from './minutes';
+export * from './preparation';
+export * from './similarity';
