@@ -77,6 +77,20 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await page.getByRole('tab', { name: 'Actions' }).click();
   await expect(listRow).toContainText('En cours');
 
+  // 8 bis. Modification depuis la liste : visible dans le Kanban, le planning et le calendrier, même référence.
+  await listRow.getByRole('button', { name: 'Recenser les besoins' }).click();
+  await dialog.getByLabel('Titre').fill('Recenser les besoins des services');
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(listRow).toContainText('Recenser les besoins des services');
+  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toContainText('Recenser les besoins des services');
+  await page.getByRole('tab', { name: 'Planning' }).click();
+  await expect(page.locator('.timeline-row[data-item-ref="A-1"]')).toContainText('Recenser les besoins des services');
+  await page.getByRole('tab', { name: 'Calendrier' }).click();
+  await expect(page.locator(`td[data-date="${today}"] [data-item-ref="A-1"]`)).toContainText('Recenser les besoins des services');
+  await page.getByRole('tab', { name: 'Actions' }).click();
+
   // 9. Workflow configurable : une décision ne peut être « prise » sans décideur ni date (explication visible).
   await page.getByRole('button', { name: 'Créer un autre type d’élément' }).click();
   await page.getByRole('menuitem', { name: 'Décision' }).click();
@@ -99,7 +113,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
   await expect(page.getByText('Méthode simple · v1.0.0')).toBeVisible();
   const rowAfter = page.locator('.view-list tr[data-item-ref="A-1"]');
-  await expect(rowAfter).toContainText('Recenser les besoins');
+  await expect(rowAfter).toContainText('Recenser les besoins des services');
   await expect(rowAfter).toContainText('En cours');
   await page.getByRole('tab', { name: 'Kanban' }).click();
   await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
@@ -140,5 +154,28 @@ test('changer d’espace puis rouvrir depuis la liste des espaces récents ; ref
   // Espace fermé volontairement puis application relancée : pas de réouverture forcée d'un espace absent.
   ({ app, page } = await launch(s));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Premier');
+  await app.close();
+});
+
+test('méthode vierge : projet utilisable sans configuration (UC-04)', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Vierge');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Vierge'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode vierge/ }).check();
+  await expect(page.getByText('Phases : aucune phase imposée')).toBeVisible();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet minimal');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByText('Méthode vierge · v1.0.0')).toBeVisible();
+  await expect(page.getByRole('tab')).toHaveText(['Liste', 'Kanban', 'Calendrier', 'Fiche projet', 'Historique']);
+  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('dialog').getByLabel('Titre').fill('Première action');
+  await page.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
+  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await page.locator('.kanban-card[data-item-ref="A-1"]').dragTo(page.locator('.kanban-col[data-state="fait"]'));
+  await expect(page.locator('.kanban-col[data-state="fait"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await app.close();
 });

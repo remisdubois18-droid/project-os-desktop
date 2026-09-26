@@ -1,0 +1,124 @@
+# Contrats communs — référence pour le travail parallèle
+
+Version des contrats : **1** (2026-09-26). Responsable unique de tous les contrats partagés : **la session de
+coordination**. Un chantier ne modifie jamais un contrat partagé : il écrit une *demande de modification* dans sa
+fiche (`docs/chantiers/<X>.md`, section « Demandes au coordinateur ») et contourne provisoirement dans son module.
+
+## 1. Inventaire des contrats
+
+| Contrat | Fichier(s) | Contenu | Responsable |
+|---|---|---|---|
+| Modèle de méthode | `src/core/contracts/method.ts` | Format `project-os/method` v1 : champs, types d'objets, traits, rôles, workflows, conditions, vues, phases, blocs `modules` | Coordination |
+| Entités d'exécution | `src/core/contracts/entities.ts` | Espace, méthode stockée, projet, objet, provenance, lien, proposition, événement, notification | Coordination |
+| Erreurs | `src/core/contracts/errors.ts` | Codes stables, `PosError`, `Issue` | Coordination |
+| API du noyau | `src/core/contracts/api/core.ts` | `app.*`, `profile.*`, `workspace.*`, `methods.*`, `projects.*`, `items.*`, `links.*`, `proposals.*`, `history.*` | Coordination |
+| API du shell desktop | `src/core/contracts/api/shell.ts` | Dialogues natifs, ouverture de fichiers de l'espace | Coordination |
+| API de module | `src/core/contracts/api/<module>.ts` | Méthodes `<module>.*` | **Le chantier du module** |
+| Pont interface | `src/core/contracts/bridge.ts` | `window.projectOs` : `invoke`, `on`, événements | Coordination |
+| Format d'espace | `src/backend/workspace/layout.ts` | Dossier, manifeste v1, base, `files/`, verrou | Coordination |
+| Module backend | `src/backend/modules/types.ts` | `BackendModule` : `id`, `migrations`, `createHandlers`, `onSessionOpen`, `beforeMigrate` | Coordination |
+| Module d'interface | `src/renderer/features/types.ts` | `FeatureModule` : sections d'espace, onglets de projet, `ProjectContext` | Coordination |
+| Méthodes fournies | `src/core/methods/builtin/*.ts` | `builtin.simple`, `builtin.blank` | Coordination |
+
+## 2. Modèle de données
+
+Voir `ARCHITECTURE.md` §3. Règles à respecter par tous les modules :
+
+1. **Un objet métier = un `Item`** (identifiant UUID v7, référence lisible). Une réunion, une décision, un risque sont
+   des objets de types configurés. Un module peut stocker des *compléments* (ordre du jour, notes, pièces jointes)
+   dans ses propres tables, rattachés à l'identifiant de l'objet, mais ne crée pas d'entité concurrente.
+2. **Aucune écriture hors transaction ni sans événement** : utiliser `session.tx(() => { …; session.record({...}) })`.
+3. **Aucun libellé métier dans le code** : s'appuyer sur les traits, rôles et catégories d'état ; lire les libellés
+   dans la définition de méthode.
+4. **Valeurs de champs** validées par `applyFieldPatch` / `initialFieldValues` (`src/core/domain/fields.ts`).
+5. **Propositions** : tout ce qui vient d'une réunion, d'un import ou d'une IA et doit devenir officiel passe par
+   `proposals.create` puis une acceptation humaine explicite (`proposals.accept`).
+6. **Liens** : genres du noyau `relates`, `depends_on`, `produced_by`, `decided_in` ; genres propres à un module
+   préfixés (`meetings.agenda_item`).
+
+## 3. Persistance locale
+
+- Migrations : `src/backend/modules/<module>/migrations.ts`, identifiants `<module>.NNNN_nom`, **jamais modifiées
+  après fusion** ; tables préfixées par le module (`meeting_…`, `backup_…`).
+- Fichiers gérés : sous `files/<module>/…` dans le dossier de l'espace, métadonnées en base.
+- Interdits : écrire hors du dossier de l'espace (sauf export explicite choisi par l'utilisateur), modifier
+  `events`, modifier une version de méthode publiée, contourner le verrou.
+- Sauvegarde automatique avant migration : via le crochet `beforeMigrate` (module `backup`).
+
+## 4. Configuration des méthodes
+
+- Format `project-os/method` v1 (`method.ts`) ; validation structurelle (zod) + cohérence croisée
+  (`validateMethodDefinition`).
+- Cycle : brouillon (`methods.createDraft`, `updateDraft`) → publication immuable (`methods.publish`) →
+  import sans remplacement silencieux (`methods.importDefinition`).
+- Configuration propre à un module : bloc `modules.<id>` de la définition, validé par le module ; en son absence, le
+  module applique un comportement par défaut documenté.
+- Toute modification d'une méthode fournie incrémente sa version (les versions déjà installées restent intactes).
+
+## 5. Interfaces entre modules
+
+### Backend
+
+```ts
+// src/backend/modules/<module>/index.ts
+export const monModule: BackendModule = {
+  id: 'monmodule',
+  migrations: [/* monmodule.0001_… */],
+  createHandlers: (ctx) => ({ 'monmodule.faire': (p) => ctx.requireSession()… }),
+};
+```
+
+Un module peut utiliser : les services du noyau (`session.items`, `session.projects`, `session.links`,
+`session.proposals`, `session.history`, `session.methods`), `session.db` pour **ses propres tables**, `ctx.app`
+(espaces, profil). Il ne peut pas importer un autre module.
+
+### Interface
+
+```ts
+// src/renderer/features/<module>/index.tsx
+export const monFeature: FeatureModule = {
+  id: 'monmodule',
+  sections: [{ key: 'monmodule', label: '…', order: 20, render: () => <MaPage /> }],
+  projectTabs: [{ key: 'monmodule', label: '…', order: 10, isAvailable: (ctx) => …, render: (ctx) => <MonOnglet ctx={ctx} /> }],
+};
+```
+
+Un module d'interface appelle l'API par `call('<méthode>', params)` (`src/renderer/api/client.ts`), charge ses données
+avec `useQuery` (rechargement automatique après écriture), réutilise `components/` et, en lecture seule,
+`features/projects` (ex. `StateBadge`, `ItemEditor` via `ctx.openItem`). Styles : fichier CSS du module, classes
+préfixées par l'identifiant du module ; ne pas modifier `styles.css`.
+
+## 6. Critères de qualité (définition de « terminé » technique)
+
+Un chantier ne demande l'intégration que si **tout** est vrai :
+
+1. `npm run verify` passe (types, frontières, tests unitaires/intégration, e2e Electron).
+2. Chaque UC revendiqué a **au moins un parcours e2e** dans l'application assemblée et des tests d'intégration des
+   règles (cas nominal + erreurs principales + persistance après réouverture quand c'est pertinent).
+3. Erreurs : codes du contrat, message compréhensible en français, aucun échec silencieux, aucune écriture partielle.
+4. Accessibilité : champs étiquetés, navigation clavier, focus géré dans les dialogues, information jamais portée par
+   la seule couleur.
+5. Interface en français ; libellés neutres quand ils dépendent d'un type configuré (pas de « Nouvelle risque »).
+6. Aucune dépendance nouvelle sans revue de licence consignée (licence permissive pour ce qui est distribué) ;
+   `npm run licenses` passe.
+7. Aucun appel réseau dans un parcours essentiel ; aucune fonction essentielle dépendante d'une IA.
+8. Fiche de chantier à jour : UC couverts, fichiers, commandes exécutées et résultats, limites, questions ouvertes.
+
+Statuts de suivi (`DELIVERY_PLAN.md`) : `non commencé`, `en conception`, `en développement`, `intégré`, `vérifié`,
+`bloqué`. **Intégré** = fusionné dans la branche de coordination et tests verts sur l'assemblage ; **vérifié** = en plus,
+parcours e2e de l'UC passé sur l'application assemblée (et, pour UC-01, sur Windows).
+
+## 7. Processus de modification d'un contrat
+
+1. Le chantier décrit le besoin dans sa fiche (contexte, proposition, compatibilité).
+2. La coordination tranche, modifie le contrat sur la branche de coordination, incrémente le journal ci-dessous.
+3. Les chantiers fusionnent la branche de coordination dans leur branche.
+Changement additif = même version de contrat ; changement incompatible = nouvelle version + migration.
+
+## 8. Journal des contrats
+
+| Date | Contrat | Changement | Compatibilité |
+|---|---|---|---|
+| 2026-09-26 | Tous | Version 1 initiale (tranche 1) | — |
+| 2026-09-26 | API noyau | Ajout `methods.importDefinition`, `app.startup` | Additif |
+| 2026-09-26 | Module backend | Ajout du crochet `beforeMigrate` | Additif |
