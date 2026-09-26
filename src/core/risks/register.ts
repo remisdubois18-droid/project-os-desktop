@@ -1,0 +1,197 @@
+/**
+ * Registre et matrice des risques (UC-17), calculés en une seule passe sur la même sélection d'objets :
+ * chaque risque du registre coté a exactement une case dans la matrice, les autres sont listés « non cotés ».
+ * Fonctions pures : aucune date courante, aucun libellé métier codé (tout vient de la méthode).
+ */
+import type { FieldValue, Item } from '../contracts/entities';
+import type {
+  RiskLevelConfig,
+  RiskLevelRef,
+  RiskMatrix,
+  RiskMatrixCell,
+  RiskOptionRef,
+  RiskRegister,
+  RiskRow,
+  RiskScope,
+  RiskTypeConfig,
+  RisksConfigState,
+} from '../contracts/api/risks';
+import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import { evaluateExpression } from '../domain/expressions';
+import { displayValue, isEmpty } from '../domain/fields';
+import { findState, findType, findWorkflow } from '../domain/method-model';
+
+export interface RiskSelection {
+  typeKey?: string | undefined;
+  scope?: RiskScope | undefined;
+}
+
+/** Niveau d'une criticité : le plus élevé dont le seuil est atteint ; null si aucun. */
+export function levelOf(levels: RiskLevelConfig[], score: number | null): RiskLevelRef | null {
+  if (score === null || !Number.isFinite(score)) return null;
+  let found: RiskLevelConfig | null = null;
+  for (const l of levels) if (score >= l.min) found = l;
+  return found ? { key: found.key, label: found.label, color: found.color ?? null } : null;
+}
+
+function scale(field: FieldDef | undefined): RiskOptionRef[] {
+  return (field?.options ?? []).map((o, i) => ({ key: o.key, label: o.label, rank: i + 1 }));
+}
+
+function optionOf(scaleRefs: RiskOptionRef[], value: FieldValue | undefined): RiskOptionRef | null {
+  return typeof value === 'string' ? scaleRefs.find((o) => o.key === value) ?? null : null;
+}
+
+function fieldOf(type: ObjectTypeDef, key: string | undefined): FieldDef | undefined {
+  return key ? type.fields.find((f) => f.key === key) : undefined;
+}
+
+/**
+ * Criticité d'une combinaison : champ configuré (sa formule évaluée sur la probabilité et l'impact seuls pour une
+ * case de matrice, sa valeur stockée pour un objet), ou produit des rangs sans champ configuré.
+ */
+function cellScore(type: ObjectTypeDef, cfg: RiskTypeConfig, p: RiskOptionRef, i: RiskOptionRef): number | null {
+  if (!cfg.scoreField) return p.rank * i.rank;
+  const formula = fieldOf(type, cfg.scoreField)?.formula;
+  if (!formula) return null;
+  const v = evaluateExpression(formula, { [cfg.probabilityField]: p.key, [cfg.impactField]: i.key });
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+function describeScore(type: ObjectTypeDef, cfg: RiskTypeConfig): string {
+  const pl = fieldOf(type, cfg.probabilityField)?.label ?? cfg.probabilityField;
+  const il = fieldOf(type, cfg.impactField)?.label ?? cfg.impactField;
+  if (!cfg.scoreField) {
+    return `Criticité = rang de « ${pl} » × rang de « ${il} » (rang 1 = première option de l’échelle).`;
+  }
+  const sf = fieldOf(type, cfg.scoreField);
+  const label = sf?.label ?? cfg.scoreField;
+  return sf?.formula
+    ? `Criticité = valeur du champ calculé « ${label} » (formule de la méthode, recalculée à chaque modification de « ${pl} » ou « ${il} »).`
+    : `Criticité = valeur saisie du champ « ${label} » (sans formule : les cases de la matrice ne sont pas colorées).`;
+}
+
+function emptyRegister(state: RisksConfigState, explanation: string): RiskRegister {
+  return {
+    configured: false,
+    issues: state.issues,
+    types: [],
+    typeKey: null,
+    scope: 'open',
+    rows: [],
+    matrix: null,
+    legend: [],
+    explanations: [explanation],
+    treatmentColumns: [],
+    ownerLabel: null,
+    scoreLabel: 'Criticité',
+  };
+}
+
+export function computeRiskRegister(def: MethodDefinition, state: RisksConfigState, items: Item[], selection: RiskSelection = {}): RiskRegister {
+  const config = state.config;
+  if (!config) {
+    return emptyRegister(
+      state,
+      state.issues.length
+        ? 'La configuration du module Risques de la méthode est invalide : corrigez le bloc « modules.risks » dans le Studio.'
+        : 'La méthode de ce projet ne configure pas le module Risques (bloc « modules.risks » absent).',
+    );
+  }
+  const scope: RiskScope = selection.scope ?? 'open';
+  const configured = config.types
+    .map((cfg) => ({ cfg, type: findType(def, cfg.typeKey) }))
+    .filter((x): x is { cfg: RiskTypeConfig; type: ObjectTypeDef } => !!x.type);
+  const chosen = configured.find((x) => x.cfg.typeKey === selection.typeKey) ?? configured[0];
+  if (!chosen) return emptyRegister(state, 'Aucun type de risque configuré n’existe dans la méthode.');
+  const { cfg, type } = chosen;
+
+  const workflow = findWorkflow(def, type.key);
+  const probabilities = scale(fieldOf(type, cfg.probabilityField));
+  const impacts = scale(fieldOf(type, cfg.impactField));
+  const ownerKey = cfg.ownerField ?? type.roles?.assignee;
+  const ownerField = fieldOf(type, ownerKey);
+  const treatmentDefs = (cfg.treatmentFields ?? []).map((k) => fieldOf(type, k)).filter((f): f is FieldDef => !!f);
+
+  const rows: RiskRow[] = items
+    .filter((it) => !it.deletedAt && it.typeKey === type.key)
+    .map((it): RiskRow => {
+      const st = findState(workflow, it.state);
+      const probability = optionOf(probabilities, it.fields[cfg.probabilityField]);
+      const impact = optionOf(impacts, it.fields[cfg.impactField]);
+      const rated = !!probability && !!impact;
+      let score: number | null = null;
+      if (cfg.scoreField) {
+        const v = it.fields[cfg.scoreField];
+        score = typeof v === 'number' && Number.isFinite(v) ? v : null;
+      } else if (rated) score = probability.rank * impact.rank;
+      const owner = ownerKey ? it.fields[ownerKey] : undefined;
+      return {
+        id: it.id,
+        ref: it.ref,
+        title: it.title,
+        typeKey: it.typeKey,
+        state: it.state,
+        stateLabel: st?.label ?? null,
+        category: st?.category ?? null,
+        probability,
+        impact,
+        rated,
+        score,
+        level: levelOf(config.levels, score),
+        owner: typeof owner === 'string' && owner.trim() ? owner : null,
+        treatment: treatmentDefs.map((f) => ({ key: f.key, label: f.label, value: isEmpty(it.fields[f.key]) ? '' : displayValue(f, it.fields[f.key]) })),
+      };
+    })
+    .filter((r) => scope === 'all' || r.category === null || r.category === 'todo' || r.category === 'active')
+    .sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity) || a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
+
+  const cells: RiskMatrixCell[] = [];
+  for (const p of probabilities) {
+    for (const i of impacts) {
+      const score = cellScore(type, cfg, p, i);
+      cells.push({
+        probability: p.key,
+        impact: i.key,
+        score,
+        level: levelOf(config.levels, score),
+        itemIds: rows.filter((r) => r.probability?.key === p.key && r.impact?.key === i.key).map((r) => r.id),
+      });
+    }
+  }
+  const matrix: RiskMatrix = {
+    probabilities,
+    impacts,
+    probabilityLabel: fieldOf(type, cfg.probabilityField)?.label ?? cfg.probabilityField,
+    impactLabel: fieldOf(type, cfg.impactField)?.label ?? cfg.impactField,
+    cells,
+    unratedIds: rows.filter((r) => !r.rated).map((r) => r.id),
+  };
+
+  const legend = config.levels.map((l) => ({ key: l.key, label: l.label, color: l.color ?? null, min: l.min }));
+  const thresholds = legend.map((l) => `${l.label} à partir de ${l.min}`).join(', ');
+  const scopeText =
+    scope === 'open'
+      ? `Sélection : ${type.pluralLabel.toLowerCase()} ouverts (états « à faire » ou « en cours » du workflow), ${rows.length} au total.`
+      : `Sélection : tous les ${type.pluralLabel.toLowerCase()}, y compris clos et écartés, ${rows.length} au total.`;
+
+  return {
+    configured: true,
+    issues: [],
+    types: configured.map((x) => ({ typeKey: x.type.key, label: x.type.pluralLabel })),
+    typeKey: type.key,
+    scope,
+    rows,
+    matrix,
+    legend,
+    explanations: [
+      describeScore(type, cfg),
+      `Niveau = le plus élevé dont le seuil est atteint : ${thresholds} (seuils définis par la méthode).`,
+      scopeText,
+      `Le registre et la matrice portent sur la même sélection ; ${matrix.unratedIds.length} risque(s) sans cotation complète n’ont pas de case.`,
+    ],
+    treatmentColumns: treatmentDefs.map((f) => ({ key: f.key, label: f.label })),
+    ownerLabel: ownerField?.label ?? null,
+    scoreLabel: fieldOf(type, cfg.scoreField)?.label ?? 'Criticité',
+  };
+}

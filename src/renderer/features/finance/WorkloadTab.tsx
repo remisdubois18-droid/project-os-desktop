@@ -1,0 +1,221 @@
+/**
+ * Onglet « Charge » d'un projet (UC-18) : charge par ressource et par période calculée à partir des objets,
+ * capacité saisie par ressource, surcharges signalées (texte et marque, jamais la seule couleur).
+ * Hypothèse réversible : une ressource est la valeur d'un champ personne (pas de comptes, UC-36 / A5).
+ */
+import { useState, type FormEvent } from 'react';
+import type { WorkloadResource, WorkloadSummary } from '../../../core/contracts/api/finance';
+import type { ChangeNotice } from '../../../core/contracts/entities';
+import { formatAmount } from '../../../core/finance/format';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { useToast } from '../../components/toast';
+import type { ProjectContext } from '../types';
+import { NotConfigured } from './BudgetTab';
+
+function useSaveCapacity(projectId: string) {
+  const toast = useToast();
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async (resource: string, capacity: number | null): Promise<boolean> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await call('finance.setCapacity', { projectId, resource, capacity });
+      toast.success(capacity === null ? `Capacité de ${resource.trim()} retirée` : `Capacité de ${resource.trim()} enregistrée`);
+      return true;
+    } catch (e) {
+      setError(toApiError(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { save, error, busy };
+}
+
+/** Saisie de la capacité d'une ressource ; vide = retirer la capacité. */
+function CapacityInput({ r, unit, period, disabled, onSave }: { r: WorkloadResource; unit: string; period: string; disabled: boolean; onSave: (v: number | null) => Promise<boolean> }) {
+  const [value, setValue] = useState(r.capacity === null ? '' : String(r.capacity));
+  const id = `finance-capacity-${r.label.replace(/\W+/g, '-')}`;
+  const changed = value.trim() !== (r.capacity === null ? '' : String(r.capacity));
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const n = value.trim() === '' ? null : Number(value.replace(',', '.'));
+    if (n !== null && !Number.isFinite(n)) return;
+    await onSave(n);
+  };
+  return (
+    <form className="finance-capacity" onSubmit={submit}>
+      <label htmlFor={id} className="sr-only">
+        Capacité de {r.label} ({unit} par {period})
+      </label>
+      <input id={id} type="number" min={0} step="0.5" value={value} onChange={(e) => setValue(e.target.value)} disabled={disabled} placeholder="—" />
+      <Button type="submit" size="sm" disabled={disabled || !changed}>
+        Enregistrer
+      </Button>
+    </form>
+  );
+}
+
+function Grid({ w, ctx, writable }: { w: WorkloadSummary; ctx: ProjectContext; writable: boolean }) {
+  const { save, error, busy } = useSaveCapacity(ctx.project.id);
+  const periodWord = w.period === 'week' ? 'semaine' : 'mois';
+  return (
+    <section className="finance-block" aria-labelledby="finance-workload-title" data-finance="charge">
+      <h2 id="finance-workload-title">Charge par ressource et par {periodWord}</h2>
+      <ErrorBanner error={error} title="Capacité non enregistrée." />
+      {w.resources.length === 0 ? (
+        <p className="muted small">Aucune charge renseignée sur les objets du projet.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table finance-workload">
+            <thead>
+              <tr>
+                <th scope="col">Ressource</th>
+                <th scope="col">
+                  Capacité ({w.unit} / {periodWord})
+                </th>
+                {w.periods.map((p) => (
+                  <th scope="col" key={p.key} className="finance-num">
+                    {p.label}
+                  </th>
+                ))}
+                <th scope="col" className="finance-num">
+                  Non planifiée
+                </th>
+                <th scope="col" className="finance-num">
+                  Total
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {w.resources.map((r) => (
+                <tr key={r.label} data-resource={r.label}>
+                  <th scope="row">
+                    {r.label}
+                    {r.overloadedPeriods > 0 && <span className="finance-flag finance-flag-danger">Surcharge</span>}
+                  </th>
+                  <td>
+                    {r.resource === null ? (
+                      <span className="muted small">sans objet</span>
+                    ) : (
+                      <CapacityInput
+                        key={`${r.label}:${r.capacity}`}
+                        r={r}
+                        unit={w.unit}
+                        period={periodWord}
+                        disabled={!writable || busy}
+                        onSave={(v) => save(r.resource!, v)}
+                      />
+                    )}
+                  </td>
+                  {r.cells.map((c) => (
+                    <td
+                      key={c.period}
+                      className={`finance-num ${c.overload ? 'finance-overload' : ''}`}
+                      data-period={c.period}
+                      title={c.contributions.map((x) => `${x.ref} ${x.title} : ${formatAmount(x.load)} ${w.unit}`).join('\n')}
+                    >
+                      {c.load === 0 ? <span className="muted">—</span> : `${formatAmount(c.load)} ${w.unit}`}
+                      {c.overload && <span className="finance-overload-mark"> ▲ surcharge</span>}
+                    </td>
+                  ))}
+                  <td className="finance-num">{r.unscheduled ? `${formatAmount(r.unscheduled)} ${w.unit}` : <span className="muted">—</span>}</td>
+                  <td className="finance-num">
+                    {formatAmount(r.total)} {w.unit}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {writable && <NewCapacity onSave={save} busy={busy} unit={w.unit} period={periodWord} />}
+    </section>
+  );
+}
+
+function NewCapacity({ onSave, busy, unit, period }: { onSave: (r: string, v: number | null) => Promise<boolean>; busy: boolean; unit: string; period: string }) {
+  const [name, setName] = useState('');
+  const [value, setValue] = useState('');
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const n = Number(value.replace(',', '.'));
+    if (!name.trim() || value.trim() === '' || !Number.isFinite(n)) return;
+    if (await onSave(name, n)) {
+      setName('');
+      setValue('');
+    }
+  };
+  return (
+    <form className="finance-new-capacity" onSubmit={submit}>
+      <div>
+        <label htmlFor="finance-new-resource">Ressource</label>
+        <input id="finance-new-resource" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
+      </div>
+      <div>
+        <label htmlFor="finance-new-capacity">
+          Capacité ({unit} / {period})
+        </label>
+        <input id="finance-new-capacity" type="number" min={0} step="0.5" value={value} onChange={(e) => setValue(e.target.value)} />
+      </div>
+      <Button type="submit" disabled={busy || !name.trim() || value.trim() === ''}>
+        Ajouter une capacité
+      </Button>
+    </form>
+  );
+}
+
+export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
+  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
+  const q = useQuery(() => call('finance.workload', { projectId: ctx.project.id }), [ctx.project.id], concerns);
+  const w = q.data;
+  if (q.error) return <ErrorBanner error={q.error} title="Impossible de calculer la charge." />;
+  if (!w) return <Spinner />;
+  if (!w.configured) return <NotConfigured what="Charge" text={w.explanations[0] ?? ''} issues={w.issues} testId="charge-non-configure" />;
+  const writable = ctx.project.status === 'active';
+  return (
+    <div className="finance">
+      <section className={`finance-block ${w.alerts.length ? 'finance-block-danger' : ''}`} aria-labelledby="finance-overload-title" data-finance="surcharges">
+        <h2 id="finance-overload-title">Surcharges ({w.alerts.length})</h2>
+        {w.alerts.length === 0 ? (
+          <p className="muted small">Aucune surcharge par rapport aux capacités saisies.</p>
+        ) : (
+          <ul className="finance-alerts">
+            {w.alerts.map((a, k) => (
+              <li key={k} className="finance-alert-danger">
+                <span className="finance-flag finance-flag-danger">Surcharge</span> {a.message.replace(/^Surcharge : /, '')}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <Grid w={w} ctx={ctx} writable={writable} />
+      {w.unscheduled.length > 0 && (
+        <section className="finance-block" aria-labelledby="finance-unscheduled-title" data-finance="non-planifiee">
+          <h2 id="finance-unscheduled-title">Charge non planifiée (objets sans date)</h2>
+          <ul className="finance-explain">
+            {w.unscheduled.map((u) => (
+              <li key={u.itemId}>
+                <button type="button" className="link-button" onClick={() => ctx.openItem(u.itemId)}>
+                  <span className="ref">{u.ref}</span> {u.title}
+                </button>{' '}
+                : {formatAmount(u.load)} {w.unit}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section className="finance-block" aria-labelledby="finance-wexplain-title" data-finance="explications-charge">
+        <h2 id="finance-wexplain-title">Comment la charge est calculée</h2>
+        <ul className="finance-explain">
+          {w.explanations.map((e, k) => (
+            <li key={k}>{e}</li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
