@@ -1,0 +1,129 @@
+/**
+ * Charge partagée (UC-21) : charge par ressource et par période, sommée sur les projets. La charge de chaque
+ * projet est calculée par la règle du module Finance (`computeWorkload`, configuration `modules.finance.workload`
+ * de sa méthode) sur une période commune choisie dans le portefeuille ; aucune règle de calcul nouvelle.
+ * Les charges d'unités différentes ne sont jamais additionnées (un groupe par unité). La capacité partagée d'une
+ * ressource est une donnée du portefeuille (par unité et par période) ; les capacités saisies dans chaque projet
+ * ne sont pas utilisées ici. Hypothèse réversible E-5 : une ressource est la valeur libre d'un champ personne.
+ * Fonctions pures.
+ */
+import type { Item, Project } from '../contracts/entities';
+import type { MethodDefinition } from '../contracts/method';
+import type { WorkloadPeriodKind } from '../contracts/api/finance';
+import type { SharedCapacity, SharedContribution, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../contracts/api/portfolio';
+import { computeWorkload, formatAmount, periodsBetween, resolveFinanceConfig, roundAmount } from '../finance';
+
+export interface WorkloadProjectInput {
+  project: Project;
+  def: MethodDefinition;
+  items: Item[];
+}
+
+interface Acc {
+  cells: Map<string, SharedContribution[]>;
+  unscheduled: number;
+  byProject: Map<string, { projectId: string; projectName: string; total: number }>;
+}
+
+export function computeSharedWorkload(projects: WorkloadProjectInput[], period: WorkloadPeriodKind, capacities: SharedCapacity[], includeClosed = false): SharedWorkload {
+  const status: SharedWorkload['projects'] = [];
+  const groups = new Map<string, { periodKeys: Set<string>; resources: Map<string | null, Acc>; unscheduled: SharedContribution[] }>();
+  let includeDoneProjects = 0;
+
+  for (const { project, def, items } of projects) {
+    const state = resolveFinanceConfig(def);
+    const config = state.config?.workload;
+    if (!config) {
+      status.push({
+        projectId: project.id,
+        projectName: project.name,
+        configured: false,
+        unit: null,
+        reason: state.issues.length ? 'Configuration du module Finance de la méthode invalide.' : 'La méthode du projet ne configure pas la charge.',
+      });
+      continue;
+    }
+    if (config.includeDone) includeDoneProjects++;
+    status.push({ projectId: project.id, projectName: project.name, configured: true, unit: config.unit, reason: null });
+    // Même règle que l'onglet « Charge » du projet, sur la période commune du portefeuille.
+    const w = computeWorkload(def, { ...state, config: { ...state.config, workload: { ...config, period } } }, items);
+    const g = groups.get(config.unit) ?? { periodKeys: new Set<string>(), resources: new Map<string | null, Acc>(), unscheduled: [] as SharedContribution[] };
+    groups.set(config.unit, g);
+    for (const p of w.periods) g.periodKeys.add(p.key);
+    for (const r of w.resources) {
+      const acc = g.resources.get(r.resource) ?? { cells: new Map(), unscheduled: 0, byProject: new Map() };
+      g.resources.set(r.resource, acc);
+      for (const c of r.cells) {
+        if (c.contributions.length === 0) continue;
+        const list = acc.cells.get(c.period) ?? [];
+        list.push(...c.contributions.map((x) => ({ projectId: project.id, projectName: project.name, ...x })));
+        acc.cells.set(c.period, list);
+      }
+      acc.unscheduled = roundAmount(acc.unscheduled + r.unscheduled);
+      if (r.total > 0) acc.byProject.set(project.id, { projectId: project.id, projectName: project.name, total: r.total });
+    }
+    g.unscheduled.push(...w.unscheduled.map((x) => ({ projectId: project.id, projectName: project.name, ...x })));
+  }
+
+  const capacityOf = (unit: string, resource: string | null): number | null =>
+    resource === null ? null : capacities.find((c) => c.unit === unit && c.period === period && c.resource === resource)?.capacity ?? null;
+
+  const alerts: SharedWorkload['alerts'] = [];
+  const out: SharedWorkloadGroup[] = [...groups.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, 'fr'))
+    .map(([unit, g]) => {
+      const keys = [...g.periodKeys].map((k) => (period === 'week' ? k : `${k}-01`)).sort();
+      const periods = keys.length ? periodsBetween(period, keys[0]!, keys[keys.length - 1]!) : [];
+      // Ressources ayant une capacité partagée dans cette unité et cette période, même sans charge.
+      for (const c of capacities) if (c.unit === unit && c.period === period && !g.resources.has(c.resource)) g.resources.set(c.resource, { cells: new Map(), unscheduled: 0, byProject: new Map() });
+      const resources: SharedResource[] = [...g.resources.entries()]
+        .sort(([a], [b]) => (a === null ? 1 : b === null ? -1 : a.localeCompare(b, 'fr')))
+        .map(([resource, acc]) => {
+          const capacity = capacityOf(unit, resource);
+          const cells = periods.map((p) => {
+            const contributions = acc.cells.get(p.key) ?? [];
+            const load = roundAmount(contributions.reduce((a, x) => a + x.load, 0));
+            const overload = capacity !== null && load > capacity + 1e-9;
+            if (overload) {
+              const projectsCount = new Set(contributions.map((x) => x.projectId)).size;
+              alerts.push({
+                unit,
+                resource: resource!,
+                period: p.key,
+                message: `Surcharge : ${resource} — ${p.label} : ${formatAmount(load)} ${unit} sur ${projectsCount} projet(s) pour une capacité partagée de ${formatAmount(capacity)} ${unit} (dépassement de ${formatAmount(load - capacity)} ${unit}).`,
+              });
+            }
+            return { period: p.key, load, overload, contributions };
+          });
+          const byProject = [...acc.byProject.values()].sort((a, b) => a.projectName.localeCompare(b.projectName, 'fr'));
+          return {
+            resource,
+            label: resource ?? 'Sans ressource',
+            capacity,
+            cells,
+            total: roundAmount(byProject.reduce((a, x) => a + x.total, 0)),
+            unscheduled: acc.unscheduled,
+            overloadedPeriods: cells.filter((c) => c.overload).length,
+            byProject,
+          };
+        });
+      return { unit, periods, resources, unscheduled: g.unscheduled };
+    });
+
+  const periodWord = period === 'week' ? 'semaine' : 'mois';
+  const configured = status.filter((s) => s.configured).length;
+  return {
+    period,
+    includeClosed,
+    groups: out,
+    projects: status,
+    alerts,
+    explanations: [
+      `Charge d’une ressource par ${periodWord} = somme, sur les ${configured} projet(s) dont la méthode configure la charge, de la charge calculée par la règle de l’onglet « Charge » de chaque projet (répartition au prorata des jours calendaires entre début et fin ; une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
+      includeClosed ? 'Tous les projets sont retenus, y compris clôturés et archivés.' : 'Seuls les projets actifs sont retenus.',
+      `Seule la charge restante compte (objets terminés et annulés exclus), sauf si la méthode d’un projet demande de compter les objets terminés${includeDoneProjects ? ` (${includeDoneProjects} projet(s) concerné(s))` : ''}.`,
+      'Les charges d’unités différentes ne sont jamais additionnées : un tableau par unité.',
+      `Surcharge = charge de la période supérieure à la capacité partagée saisie ici pour la ressource (dans l’unité du tableau, par ${periodWord}). Ressource = valeur libre du champ, comparée après suppression des espaces de bord, faute de comptes utilisateurs.`,
+    ],
+  };
+}
