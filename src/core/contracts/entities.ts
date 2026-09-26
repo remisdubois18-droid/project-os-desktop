@@ -66,6 +66,11 @@ export interface MethodVersionSummary {
   publishedAt: Timestamp | null;
   /** Nombre de projets rattachés à cette version. */
   projectCount: number;
+  /**
+   * Dépréciation (statut `deprecated`) : la version n'est plus proposée pour un nouveau projet ni comme cible de
+   * migration ; les projets qui l'utilisent continuent de fonctionner. Réversible (`methods.reinstate`).
+   */
+  deprecation: { at: Timestamp; by: string; reason: string } | null;
 }
 
 export interface MethodVersionRecord extends MethodVersionSummary {

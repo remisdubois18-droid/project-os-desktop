@@ -116,6 +116,9 @@ export class ProjectService {
       if (!version) throw new PosError('VALIDATION', 'Aucune version publiée de cette méthode n’est disponible.');
       const method = this.s.methods.get(params.methodKey, version);
       if (method.status === 'draft') throw new PosError('VALIDATION', 'Un projet ne peut utiliser qu’une version de méthode publiée.');
+      if (method.status === 'deprecated') {
+        throw new PosError('VALIDATION', `La version ${method.version} de cette méthode est dépréciée : choisissez une version en vigueur.`);
+      }
       const initial = initialFieldValues(method.definition.projectFields, params.fields ?? {});
       const issues = [...initial.issues, ...computedPatchIssues(method.definition.projectFields, params.fields)];
       const values = applyFormulas(method.definition.projectFields, initial.values, params.name);
