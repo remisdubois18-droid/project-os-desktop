@@ -30,6 +30,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   finance_capacity: 'Capacité',
   document: 'Document',
   document_template: 'Modèle de document',
+  portfolio_capacity: 'Capacité partagée',
 };
 
 interface Row {
