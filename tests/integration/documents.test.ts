@@ -344,6 +344,25 @@ describe('génération, modification externe, divergences, statut (UC-25 à UC-2
     expect((await app.call('documents.divergences', { documentId: d.item.id })).unavailable).toContain('n’est pas issue d’un modèle');
   });
 
+  it('sauvegarde puis restauration : modèles, versions (fichiers en lecture seule) et empreintes intacts', async () => {
+    const t = await publishedTemplate();
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Note' });
+    editDocx(g.document.workingPath!, (x, name) => (name === 'word/document.xml' ? setControlText(x, 'pos:objectif', 'Modifié') : x));
+    await app.call('documents.syncExternal', { projectId });
+    const before = await app.call('documents.get', { documentId: g.document.item.id });
+    const archive = join(env.root, 'sauvegarde.posbackup');
+    await app.call('backup.create', { destination: archive });
+    const restored = join(env.workspacesDir, 'restaure');
+    await app.call('backup.restore', { path: archive, directory: restored });
+    await app.call('workspace.open', { directory: restored });
+    const after = await app.call('documents.get', { documentId: g.document.item.id });
+    expect(after.versions.map((v) => [v.version, v.source, v.sha256, v.intact])).toEqual(before.versions.map((v) => [v.version, v.source, v.sha256, true]));
+    expect(after.versions[0]!.absolutePath.startsWith(restored)).toBe(true);
+    expect(after.workingCopy).toBe('unchanged');
+    expect((await app.call('documents.divergences', { documentId: g.document.item.id })).divergences.map((d) => d.key)).toEqual(['objectif']);
+    expect((await app.call('documents.getTemplate', { templateId: t.id })).versions[0]!.status).toBe('published');
+  });
+
   it('modèle issu d’un paquet Word réel (styles, thème, en-tête, emplacement réparti sur deux runs)', async () => {
     const src = join(__dirname, '..', 'fixtures', 'documents', 'modele-word.docx');
     const t = await app.call('documents.importTemplate', { sourcePath: src, name: 'Modèle Word', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
