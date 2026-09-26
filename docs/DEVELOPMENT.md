@@ -1,0 +1,63 @@
+# Développement — lancer, tester, construire
+
+## Prérequis
+
+- Node.js **22.13 ou plus** (24 LTS recommandé, version embarquée par Electron 44) et npm.
+- Linux sans écran (sessions Cloud) : `xvfb-run` pour les tests de bout en bout (présent dans l'image Cloud).
+- Construction de l'installateur Windows depuis Linux : Wine 32/64 bits (`scripts/cloud/install-wine.sh`).
+
+## Commandes
+
+| Commande | Effet |
+|---|---|
+| `npm ci` | Installe les dépendances exactes du `package-lock.json` |
+| `npm run build` | Construit `dist/` (processus principal, preload, interface) |
+| `npm start` | Lance l'application construite (`npm run dev` = build + lancement) |
+| `npm run typecheck` | Contrôle des types (Node et interface) |
+| `npm run lint:boundaries` | Frontières d'architecture et isolement des modules |
+| `npm test` | Tests unitaires et d'intégration (Vitest, backend réel sur SQLite temporaire) |
+| `npm run test:e2e` | Build + parcours de bout en bout dans l'application Electron réelle (Playwright) |
+| `npm run check` | typecheck + frontières + tests |
+| `npm run verify` | `check` + e2e — **à passer avant toute demande d'intégration** |
+| `npm run licenses` | Inventaire des licences ; échoue si un composant distribué n'est pas permissif |
+| `npm run dist:linux` | Application empaquetée Linux (`release/linux-unpacked`) |
+| `npm run dist:win` | Installateur Windows `release/Project-OS-Setup-<version>.exe` |
+
+Variables utiles :
+- `PROJECT_OS_USER_DATA` : dossier des réglages du poste (isolement des tests, profil portable) ;
+- `PROJECT_OS_WORKSPACES_DIR` : dossier proposé par défaut pour les nouveaux espaces ;
+- `PROJECT_OS_E2E_EXECUTABLE` : exécuter les parcours e2e sur une application empaquetée ou installée ;
+- `PROJECT_OS_DEV_URL` : charger l'interface depuis un serveur Vite de développement.
+
+Sous Linux en `root` (Cloud), Electron exige `--no-sandbox` : les tests l'ajoutent automatiquement.
+Le message « SQLite is an experimental feature » de Node 22 est attendu et sans conséquence.
+
+## Organisation du dépôt
+
+```
+src/core/       noyau pur : contrats (method, entities, errors, api/*, bridge), domaine, méthodes fournies
+src/backend/    application locale Node : db/, workspace/, api/, app/, modules/<id>/
+src/main/       processus principal Electron (fenêtre, IPC, dialogues)
+src/preload/    pont window.projectOs
+src/renderer/   interface React : shell/, components/, api/, features/<module>/
+tests/unit/     tests du noyau pur
+tests/integration/ tests du backend réel (API complète, SQLite temporaire)
+tests/e2e/      parcours dans l'application Electron réelle
+scripts/        build, e2e, frontières, licences, installateur, outils Cloud et Windows
+docs/           référentiel, architecture, contrats, statut, chantiers
+```
+
+## Vérifier un parcours à la main
+
+`npm run dev` ouvre l'application ; les données de développement vont dans le dossier utilisateur standard
+(`~/.config/Project OS` sous Linux, `%APPDATA%\Project OS` sous Windows) et les espaces dans `Documents/Project OS`.
+Pour repartir de zéro sans toucher à vos données : `PROJECT_OS_USER_DATA=/tmp/pos npm start`.
+
+## Conventions
+
+- Code et commentaires en français pour le métier ; identifiants techniques en anglais.
+- Interface entièrement en français ; dates au format français ; libellés neutres pour les types configurés.
+- Un commit = un changement cohérent ; message en français décrivant le *pourquoi*.
+- Chaque chantier travaille sur sa branche, ne modifie que ses fichiers (`docs/chantiers/`) et fusionne régulièrement
+  la branche de coordination `claude/cool-curie-c6snmd`.
+- Vérification sur Windows : `docs/VERIFICATION_WINDOWS.md` (pas de GitHub Actions).

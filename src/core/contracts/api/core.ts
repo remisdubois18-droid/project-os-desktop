@@ -56,6 +56,11 @@ export const coreParams = {
   'methods.updateDraft': z.strictObject({ key: z.string(), version: z.string(), definition: z.unknown() }),
   'methods.deleteDraft': methodRef,
   'methods.publish': methodRef,
+  /**
+   * Importe une définition publiée ailleurs (UC-13). Jamais de remplacement silencieux :
+   * même clé et version déjà présentes → aucun changement si identique, CONFLICT sinon.
+   */
+  'methods.importDefinition': z.strictObject({ definition: z.unknown() }),
 
   'projects.list': z.strictObject({ status: z.array(z.enum(PROJECT_STATUSES)).optional() }).optional(),
   'projects.get': z.strictObject({ id: idSchema }),
@@ -157,6 +162,7 @@ export interface CoreResults {
   'methods.updateDraft': MethodVersionRecord;
   'methods.deleteDraft': null;
   'methods.publish': MethodVersionRecord;
+  'methods.importDefinition': { record: MethodVersionRecord; created: boolean };
   'projects.list': ProjectSummary[];
   'projects.get': ProjectDetail;
   'projects.create': Project;

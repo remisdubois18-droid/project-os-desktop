@@ -17,3 +17,15 @@ Ne bloque pas tout le développement pour ces questions. Traite-les avant la tra
 
 Un agent peut instruire ces sujets avec preuves et recommandations. Il ne doit pas présenter un choix non validé comme une décision de l'utilisateur.
 
+
+## Suivi au 2026-09-26
+
+| Sujet | Avancement | Référence |
+|---|---|---|
+| Stack desktop et stockage local | Comparés et prototypés ; hypothèse H-01/H-02 en attente de confirmation | `ANALYSE.md` A1, ADR-0001/0002 |
+| Format des packs méthode, espace et extension | Espace v1 et méthode v1 définis ; pack de méthode confié au chantier B ; extensions à venir | `CONTRACTS.md` |
+| Systèmes d'exploitation | Windows visé ; Linux utilisé pour le développement et les tests ; vérification Windows sur votre poste | `VERIFICATION_WINDOWS.md` |
+| Stratégie de mise à jour et migration d'espace | Migrations par module, refus des espaces plus récents, sauvegarde avant migration (chantier A) ; canal de mise à jour ouvert | ADR-0002, A8 |
+| Rôles, permissions, collaboration | Non commencé ; un utilisateur à la fois par espace (verrou) | `ANALYSE.md` A5 |
+| Confidentialité des enregistrements | Non commencé ; réunions sans enregistrement audio | `ANALYSE.md` A6 |
+| Nouvelles questions | Licence (A3), formats documentaires (A4), source du pack Exempleville (A7), nom/signature/mise à jour (A8) | `ANALYSE.md` §5 |
