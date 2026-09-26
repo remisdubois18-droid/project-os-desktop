@@ -60,7 +60,7 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 | E-4 Risques critiques et dépassements au cockpit | Fait : point d'extension `cockpitCards`, encarts « Risques principaux » et « Budget » |
 | E-5 Ressources et comptes | Dépend de l'arbitrage A5 (UC-36) ; hypothèse réversible conservée |
 | E-6 Niveau de risque dans les vues génériques | Non retenue pour l'instant : le niveau reste visible dans l'onglet « Risques » |
-| D-1 Type de document dans une méthode fournie | Retenue : type générique « Document » (exemple modifiable) dans de nouvelles versions des méthodes fournies ; les statuts historiques ne deviennent pas des statuts du noyau |
+| D-1 Type de document dans une méthode fournie | Fait : type générique « Document » (cycle d'exemple modifiable) dans `builtin.simple` 1.5.0 et `builtin.phases` 1.2.0 ; les statuts historiques ne deviennent pas des statuts du noyau |
 | D-2 Libellé du trait dans le Studio | Fait : « Document géré (module Documents) » ; autres traits exploités renommés |
 | D-3 Impact documentaire d'une nouvelle version de méthode | Retenue (Studio avant publication et écran de migration) |
 | D-4 Documentation partagée | Fait (`ARCHITECTURE.md` §7 bis, `DEPENDENCIES.md`, `CONTRACTS.md`) |

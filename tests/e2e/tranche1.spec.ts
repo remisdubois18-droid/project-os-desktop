@@ -37,7 +37,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await page.getByLabel('Objectif').fill('Moderniser l’intranet municipal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
-  await expect(page.getByText('Méthode simple · v1.4.0')).toBeVisible();
+  await expect(page.getByText('Méthode simple · v1.5.0')).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Tableau de bord', selected: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Actions' }).click();
 
@@ -113,7 +113,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   ({ app, page } = await launch(s));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await expect(page.getByText('Méthode simple · v1.4.0')).toBeVisible();
+  await expect(page.getByText('Méthode simple · v1.5.0')).toBeVisible();
   await page.getByRole('tab', { name: 'Actions' }).click();
   const rowAfter = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(rowAfter).toContainText('Recenser les besoins des services');
