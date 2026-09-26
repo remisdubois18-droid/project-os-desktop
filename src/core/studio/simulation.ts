@@ -10,7 +10,8 @@
  * - `unused_workflow`     workflow utilisé par aucun type d'objet ;
  * - `type_without_view`   type d'objet affiché dans aucune vue ;
  * - `unusable_view`       vue qui ne peut rien montrer d'utile (liste sans colonne, Kanban à un seul état) ;
- * - `impossible_rule`     contrôle de cohérence (UC-11) jamais satisfait : bloquant, il interdit tout enregistrement.
+ * - `impossible_rule`     contrôle de cohérence (UC-11) jamais satisfait : bloquant, il interdit tout enregistrement ;
+ * - `formula_problem`     formule de champ calculé dont le résultat serait toujours vide ou incohérent (UC-11).
  *
  * Les transitions dont les conditions sont impossibles ne comptent pas dans l'accessibilité, sauf si elles
  * sont dérogeables (UC-11) : un prérequis impossible rend donc aussi visibles les états qu'il isole.
@@ -19,6 +20,7 @@
  */
 import type { MethodDefinition, ObjectTypeDef, TransitionDef, WorkflowDef } from '../contracts/method';
 import { impossibleReasons } from './condition-analysis';
+import { checkExpression } from './expression-editing';
 
 export const SIMULATION_RULES = [
   'unreachable_state',
@@ -30,6 +32,7 @@ export const SIMULATION_RULES = [
   'type_without_view',
   'unusable_view',
   'impossible_rule',
+  'formula_problem',
 ] as const;
 export type SimulationRule = (typeof SIMULATION_RULES)[number];
 
@@ -240,6 +243,17 @@ function analyzeWorkflow(def: MethodDefinition, wi: number, findings: Simulation
 export function simulateMethod(def: MethodDefinition): SimulationReport {
   const findings: SimulationFinding[] = [];
   def.workflows.forEach((_, wi) => analyzeWorkflow(def, wi, findings));
+
+  const formulas = (fields: MethodDefinition['projectFields'], base: string, owner: string) =>
+    fields.forEach((f, j) => {
+      if (!f.formula) return;
+      for (const issue of checkExpression(f.formula, { self: f, fields })) {
+        if (issue.severity !== 'error') continue;
+        findings.push({ rule: 'formula_problem', severity: 'warning', path: `${base}[${j}].formula`, message: `Formule de « ${f.label} » (${owner}) : ${issue.message}` });
+      }
+    });
+  formulas(def.projectFields, 'projectFields', 'fiche projet');
+  def.objectTypes.forEach((t, i) => formulas(t.fields, `objectTypes[${i}].fields`, `type « ${t.label} »`));
 
   def.objectTypes.forEach((t, i) => {
     const states = def.workflows.find((w) => w.key === t.workflow)?.states ?? [];

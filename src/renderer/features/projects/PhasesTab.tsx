@@ -2,9 +2,10 @@
  * Phases et jalons (UC-09, UC-20) : phase courante, livrables attendus, prérequis contrôlés avec explications,
  * décision humaine (validation, réserves, refus, dérogation motivée) et historique des décisions.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CheckResult, MilestoneDecision, MilestoneDecisionKind, PhaseOverview } from '../../../core/contracts/entities';
 import { findType } from '../../../core/domain/method-model';
+import { formatDateFr } from '../../../core/domain/dates';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
@@ -26,7 +27,10 @@ export function PhaseStepper({ overview }: { overview: PhaseOverview }) {
       {overview.phases.map((p, i) => (
         <li key={p.key} className={`phase-step phase-${p.status}`} aria-current={p.status === 'active' ? 'step' : undefined}>
           <span className="phase-index">{p.status === 'passed' ? '✓' : i + 1}</span>
-          <span className="phase-label">{p.label}</span>
+          <span className="phase-label">
+            {p.label}
+            {p.plannedEnd && p.status !== 'passed' && <span className="phase-date"> · jalon le {formatDateFr(p.plannedEnd)}</span>}
+          </span>
           <span className="sr-only">{p.status === 'passed' ? '(passée)' : p.status === 'active' ? '(en cours)' : '(à venir)'}</span>
         </li>
       ))}
@@ -157,6 +161,85 @@ export function DecisionDialog({
   );
 }
 
+/**
+ * Saisie d'une date enregistrée à la sortie du champ (ou sur Entrée) : pendant la frappe, un champ date passe par
+ * des dates intermédiaires valides (année 0002, 0020…) qui ne doivent pas être enregistrées ni tracées.
+ */
+function PlannedDateInput({ label, value, onCommit }: { label: string; value: string | null; onCommit: (v: string | null) => void }) {
+  const [draft, setDraft] = useState(value ?? '');
+  useEffect(() => setDraft(value ?? ''), [value]);
+  const commit = () => {
+    const next = draft || null;
+    if (next !== value && (next === null || /^\d{4}-\d{2}-\d{2}$/.test(next))) onCommit(next);
+  };
+  return (
+    <input
+      type="date"
+      aria-label={label}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+      }}
+    />
+  );
+}
+
+/** Dates prévues des jalons de sortie (demande F-3) : planifiables tant que la phase n'est pas passée. */
+function MilestonePlanning({ ctx, overview }: { ctx: ProjectContext; overview: PhaseOverview }) {
+  const toast = useToast();
+  const [error, setError] = useState<ApiError | null>(null);
+  const def = ctx.method.definition;
+  const writable = ctx.project.status === 'active';
+  const plan = async (phaseKey: string, plannedEnd: string | null) => {
+    setError(null);
+    try {
+      await call('phases.plan', { projectId: ctx.project.id, phaseKey, plannedEnd });
+      toast.success(plannedEnd ? `Jalon prévu le ${formatDateFr(plannedEnd)}` : 'Date prévue retirée');
+    } catch (e) {
+      setError(toApiError(e));
+    }
+  };
+  return (
+    <section className="card" aria-labelledby="milestone-planning-title">
+      <h2 id="milestone-planning-title">Planning des jalons</h2>
+      <ErrorBanner error={error} />
+      <div className="table-wrap">
+        <table className="table milestone-planning">
+          <thead>
+            <tr>
+              <th scope="col">Phase</th>
+              <th scope="col">Jalon de sortie</th>
+              <th scope="col">Date prévue</th>
+            </tr>
+          </thead>
+          <tbody>
+            {overview.phases.map((p) => {
+              const phaseDef = def.phases.find((x) => x.key === p.key);
+              const label = phaseDef?.exit?.label ?? `Fin de la phase « ${p.label} »`;
+              return (
+                <tr key={p.key} data-phase={p.key}>
+                  <td>{p.label}</td>
+                  <td>{label}</td>
+                  <td>
+                    {p.status === 'passed' || !writable ? (
+                      p.plannedEnd ? formatDateFr(p.plannedEnd) : <span className="muted">—</span>
+                    ) : (
+                      <PlannedDateInput label={`Date prévue du jalon « ${label} »`} value={p.plannedEnd} onCommit={(v) => void plan(p.key, v)} />
+                    )}
+                    {p.status === 'passed' && <span className="small muted"> (phase passée)</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   const toast = useToast();
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
@@ -213,6 +296,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           )}
         </section>
       )}
+      <MilestonePlanning ctx={ctx} overview={o} />
       <section className="card">
         <h2>Décisions de jalon</h2>
         <DecisionHistory decisions={o.decisions} label={(d) => `jalon « ${labelOf(d.phaseKey)} »`} />
