@@ -23,6 +23,8 @@ const CHANGE_LABELS: Record<MigrationPlan['fields'][number]['change'], string> =
 function MigrationDialog({ project, toVersion, onClose }: { project: Project; toVersion: string; onClose: () => void }) {
   const toast = useToast();
   const plan = useQuery(() => call('projects.migrationPlan', { id: project.id, toVersion }), [project.id, toVersion]);
+  // Impact documentaire (demande D-3) : modèles publiés dont une correspondance casse dans la version cible.
+  const documents = useQuery(() => call('documents.checkMethodVersion', { methodKey: project.methodKey, version: toVersion }), [project.methodKey, toVersion]);
   const [mappings, setMappings] = useState<Record<string, Record<string, string>>>({});
   const [acceptLoss, setAcceptLoss] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -78,6 +80,23 @@ function MigrationDialog({ project, toVersion, onClose }: { project: Project; to
                 <li key={i}>{b}</li>
               ))}
             </ul>
+          )}
+          {documents.data && documents.data.length > 0 && (
+            <section data-migration="documents" aria-labelledby="migration-documents-title">
+              <h3 id="migration-documents-title">Modèles de documents à revoir</h3>
+              <p className="small muted">
+                Ces modèles publiés utilisent des données modifiées ou supprimées dans la version {toVersion} : à revoir dans « Modèles de documents »
+                avant de générer de nouveaux documents. Les documents déjà générés ne changent pas.
+              </p>
+              <ul className="reasons">
+                {documents.data.map((t) => (
+                  <li key={t.templateId}>
+                    <strong>{t.templateName}</strong> (version {t.version}) :{' '}
+                    {t.issues.map((i) => `${i.message}${i.suggestion ? ` (suggestion : ${i.suggestion.label})` : ''}`).join(' ; ')}
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
           <h3>Changements de configuration</h3>
           {p.fields.length === 0 && p.types.every((t) => t.change === 'kept') ? (

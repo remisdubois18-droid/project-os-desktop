@@ -6,12 +6,12 @@
 import { useState, type FormEvent } from 'react';
 import type { FieldValue } from '../../../core/contracts/entities';
 import { FIELD_TYPES, type FieldDef, type FieldType, type ObjectTypeDef } from '../../../core/contracts/method';
-import { describeExpression } from '../../../core/studio/condition-builder';
+import { COMPUTABLE_TYPES } from '../../../core/domain/expressions';
+import { initialFormula } from '../../../core/studio/expression-editing';
 import { changeFieldType, move, newField, uniqueKey } from '../../../core/studio/editing';
-import { canBeComputed, makeComputed } from '../../../core/studio/expression-builder';
 import { FieldInput } from '../../components/FieldInput';
 import { Button } from '../../components/ui';
-import { FormulaEditor } from './FormulaEditor';
+import { FormulaEditor } from './ExpressionEditor';
 import { FIELD_TYPE_LABELS } from './labels';
 import { fid } from './paths';
 
@@ -72,13 +72,11 @@ function FieldCard({
   idBase,
   types,
   siblings,
-  allowFormula,
   onChange,
   onMove,
   onRemove,
 }: {
   siblings: FieldDef[];
-  allowFormula: boolean;
   field: FieldDef;
   index: number;
   count: number;
@@ -130,13 +128,13 @@ function FieldCard({
             ))}
           </select>
         </div>
-        {(!field.formula || field.required) && (
+        {!field.formula && (
           <label className="checkbox studio-check">
             <input type="checkbox" id={id('required')} checked={field.required === true} onChange={(e) => set('required', e.target.checked || undefined)} />
             Obligatoire
           </label>
         )}
-        {field.type === 'number' && (
+        {field.type === 'number' && !field.formula && (
           <>
             <div className="studio-label">
               <label htmlFor={id('min')}>
@@ -179,20 +177,23 @@ function FieldCard({
           </div>
         )}
       </div>
-      {field.formula && allowFormula && <FormulaEditor field={field} fields={siblings} idBase={base} onChange={onChange} />}
-      {field.formula && !allowFormula && (
-        <p className="studio-formula small" id={id('formula')}>
-          Champ calculé : {describeExpression(field.formula, { fields: siblings })}. La formule est conservée telle quelle.
-        </p>
+      {COMPUTABLE_TYPES.includes(field.type) && (
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            id={id('computed')}
+            checked={!!field.formula}
+            onChange={(e) => {
+              // Un champ calculé n'est ni saisi ni borné : obligatoire, défaut et bornes sont retirés.
+              const { formula: _f, required: _r, defaultValue: _d, min: _min, max: _max, ...rest } = field;
+              if (e.target.checked) onChange({ ...rest, formula: initialFormula({ self: field, fields: siblings }) });
+              else onChange({ ...rest, ...(field.min !== undefined ? { min: field.min } : {}), ...(field.max !== undefined ? { max: field.max } : {}) });
+            }}
+          />
+          Champ calculé (formule)
+        </label>
       )}
-      {!field.formula && allowFormula && canBeComputed(field) && (
-        <div className="studio-row">
-          <Button size="sm" onClick={() => onChange(makeComputed(field, siblings))}>
-            Rendre ce champ calculé…
-          </Button>
-          <span className="hint small">La valeur sera calculée à partir des autres champs (formule déclarative), et non saisie.</span>
-        </div>
-      )}
+      {field.formula && <FormulaEditor field={field} fields={siblings} idBase={id('formula')} onChange={(formula) => onChange({ ...field, formula })} />}
       <div className="studio-label">
         <label htmlFor={id('description')}>
           Aide à la saisie (facultatif)
@@ -211,7 +212,6 @@ export function FieldsEditor({
   onChange,
   onRemove,
   scopeLabel,
-  allowFormula = false,
 }: {
   fields: FieldDef[];
   /** Chemin de la liste dans la définition (ex. ['objectTypes', 0, 'fields']). */
@@ -221,8 +221,6 @@ export function FieldsEditor({
   /** Retrait d'un champ (par défaut : simple filtrage). */
   onRemove?: (key: string) => void;
   scopeLabel: string;
-  /** Édition guidée des formules (champs de types d'objets ; les champs projet ne sont pas calculés). */
-  allowFormula?: boolean;
 }) {
   const [label, setLabel] = useState('');
   const [type, setType] = useState<FieldType>('text');
@@ -245,7 +243,6 @@ export function FieldsEditor({
           idBase={idBase}
           types={types}
           siblings={fields}
-          allowFormula={allowFormula}
           onChange={(next) => onChange(fields.map((x, j) => (j === i ? next : x)))}
           onMove={(delta) => onChange(move(fields, i, delta))}
           onRemove={() => (onRemove ? onRemove(f.key) : onChange(fields.filter((_, j) => j !== i)))}

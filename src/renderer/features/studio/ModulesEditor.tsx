@@ -11,6 +11,7 @@ import { MINUTES_SECTION_KINDS, type MeetingsConfig, type MeetingTypeConfig, typ
 import type { RiskLevelConfig, RisksConfig, RiskTypeConfig } from '../../../core/contracts/api/risks';
 import type { Issue } from '../../../core/contracts/errors';
 import type { FieldDef, FieldType, MethodDefinition } from '../../../core/contracts/method';
+import { canonicalJson } from '../../../core/domain/canonical';
 import { move } from '../../../core/studio/editing';
 import {
   fieldsOfType,
@@ -145,6 +146,9 @@ function ModuleCard({
 }) {
   const block = moduleBlock(def, id);
   const additions = block === undefined ? recommendedAdditions(def, id) : [];
+  // Le bloc est-il encore l'exemple recommandé, tel quel ? Il reste alors à confirmer par un humain.
+  const example = moduleBlock(startFromRecommended(setModuleBlock(def, id, undefined), id), id);
+  const isExample = block !== undefined && canonicalJson(block) === canonicalJson(example);
   return (
     <section className="studio-card studio-module" id={fid('modules', id)} aria-label={`Module ${MODULE_LABELS[id]}`}>
       <h3>
@@ -166,6 +170,12 @@ function ModuleCard({
       ) : (
         <>
           <ModuleIssues issues={issues} onNavigate={onNavigate} />
+          {isExample && (
+            <p className="banner banner-warning" role="note">
+              Valeurs d’exemple non validées : échelles, seuils, catégories, unités et cycles proviennent de l’exemple générique du module. Faites-les
+              confirmer ou adapter par un responsable métier avant de publier.
+            </p>
+          )}
           {children}
           <Button
             size="sm"

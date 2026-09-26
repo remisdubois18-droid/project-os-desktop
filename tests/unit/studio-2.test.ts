@@ -1,42 +1,30 @@
 /**
- * Chantier G — Studio 2 : aides d'édition pures des formulaires (UC-08), des formules (UC-11), des blocs de
- * modules (E-3) et règles de simulation ajoutées (UC-12). Aller-retour sans perte de propriétés.
+ * Chantier G — Studio 2 : aides d'édition pures des formulaires (UC-08), des blocs de modules (E-3) et règle de
+ * simulation `form_section` (UC-12). Aller-retour sans perte de propriétés. (Formules : éditeur du chantier B.)
  */
 import { describe, expect, it } from 'vitest';
-import type { Expression, FieldDef, MethodDefinition, ObjectTypeDef } from '../../src/core/contracts/method';
-import { applyFormulas } from '../../src/core/domain/expressions';
+import type { MethodDefinition, ObjectTypeDef } from '../../src/core/contracts/method';
 import { formSections, OTHER_FIELDS_SECTION } from '../../src/core/domain/method-model';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { validateRisksConfig } from '../../src/core/risks/config';
 import {
-  addOperand,
   addSection,
-  analyzeFormula,
   disableForm,
   enableForm,
-  formulaInputs,
-  getAt,
-  kindOf,
-  makeComputed,
-  makeEntered,
   moduleBlockIssues,
+  forgetField,
   moveFieldInSection,
+  moveFieldToSection,
   moveSection,
   newBudgetPart,
-  newExpressionOfKind,
   newMeetingType,
   newRiskLevel,
   newRisksBlock,
   newWorkloadPart,
   placeField,
-  previewFormula,
   recommendedAdditions,
-  removeOperand,
   removeSection,
-  resultType,
-  sectionOfField,
-  setAt,
   setModuleBlock,
   simulateMethod,
   startFromRecommended,
@@ -67,7 +55,7 @@ describe('mise en page des formulaires (UC-08)', () => {
     let t = enableForm(action, 'Général');
     t = addSection(t, 'Planification', ['debut', 'echeance', 'duree']);
     expect(t.form!.sections.map((s) => s.label)).toEqual(['Général', 'Planification']);
-    expect(sectionOfField(t, 'debut')).toBe('planification');
+    expect(t.form!.sections[1]!.fields).toContain('debut');
     expect(t.form!.sections[0]!.fields).not.toContain('debut');
     // Section vide refusée par le contrat : l'aide ne la crée pas.
     expect(addSection(t, 'Vide', [])).toBe(t);
@@ -84,6 +72,14 @@ describe('mise en page des formulaires (UC-08)', () => {
     const view = formSections(t);
     expect(view[view.length - 1]!.key).toBe(OTHER_FIELDS_SECTION);
     expect(view[view.length - 1]!.fields.map((f) => f.key)).toEqual(['charge']);
+  });
+
+  it('opérations de la coordination : déplacer un champ, oublier un champ supprimé', () => {
+    const layout = addSection(enableForm(action), 'Planification', ['debut']).form!;
+    expect(moveFieldToSection(layout, 'echeance', 'planification').sections[1]!.fields).toEqual(['debut', 'echeance']);
+    expect(forgetField(layout, 'debut').sections[1]!.fields).toEqual([]);
+    // L'éditeur retire la section vidée pour rester conforme au contrat.
+    expect(placeField(addSection(enableForm(action), 'Planification', ['debut']), 'debut', null).form!.sections).toHaveLength(1);
   });
 
   it('renommer, décrire, replier, réordonner, retirer', () => {
@@ -111,101 +107,6 @@ describe('mise en page des formulaires (UC-08)', () => {
     expect(after.roles).toEqual(action.roles);
     expect(after.fields).toEqual(action.fields);
     expect(def.modules).toEqual(simpleMethod.modules);
-  });
-});
-
-describe('saisie guidée des formules (UC-11)', () => {
-  const fields: FieldDef[] = clone(actionOf(simpleMethod).fields);
-  const ctx = { fields, selfKey: 'duree' };
-
-  it('changer de genre reprend l’expression précédente comme premier opérande', () => {
-    const prev: Expression = { field: 'charge' };
-    expect(newExpressionOfKind('round', ctx, 'number', prev)).toEqual({ op: 'round', arg: prev });
-    expect(newExpressionOfKind('mul', ctx, 'number', prev)).toEqual({ op: 'mul', args: [prev, { value: 1 }] });
-    const days = newExpressionOfKind('days_between', ctx);
-    expect(days).toEqual({ op: 'days_between', from: { field: 'debut' }, to: { field: 'echeance' } });
-    expect(kindOf(newExpressionOfKind('lookup', ctx))).toBe('lookup');
-  });
-
-  it('chemins : lecture et remplacement d’une sous-expression sans modifier l’entrée', () => {
-    const e: Expression = { op: 'add', args: [{ op: 'round', arg: { field: 'charge' } }, { value: 1 }] };
-    expect(getAt(e, ['args', 0, 'arg'])).toEqual({ field: 'charge' });
-    const next = setAt(e, ['args', 0, 'arg'], { value: 2 });
-    expect(next).toEqual({ op: 'add', args: [{ op: 'round', arg: { value: 2 } }, { value: 1 }] });
-    expect(getAt(e, ['args', 0, 'arg'])).toEqual({ field: 'charge' });
-    expect((addOperand(e, ctx) as { args: Expression[] }).args).toHaveLength(3);
-    expect(removeOperand({ op: 'add', args: [{ value: 1 }] }, 0)).toEqual({ op: 'add', args: [{ value: 1 }] });
-  });
-
-  it('analyse : champ inconnu, type incompatible, division par zéro possible ou certaine', () => {
-    const f = (formula: Expression, type: FieldDef['type'] = 'number'): FieldDef => ({ key: 'calc', label: 'Calcul', type, formula });
-    const all = (x: FieldDef) => [...fields, x];
-    const msgs = (x: FieldDef) => analyzeFormula(x, all(x)).map((i) => `${i.severity}: ${i.message}`);
-    expect(msgs(f({ field: 'inconnu' }))).toEqual(['error: Champ inconnu : inconnu.']);
-    expect(msgs(f({ op: 'add', args: [{ field: 'debut' }, { value: 1 }] }))[0]).toMatch(/^error: L’opérande 1 de l’addition attend un nombre, pas une date/);
-    expect(msgs(f({ op: 'days_between', from: { field: 'charge' }, to: { field: 'echeance' } }))[0]).toMatch(/La date de départ attend une date/);
-    const byField = analyzeFormula(f({ op: 'div', args: [{ field: 'charge' }, { field: 'duree' }] }), all(f({ value: 1 })));
-    expect(byField).toEqual([expect.objectContaining({ severity: 'warning', path: ['args', 1], message: expect.stringContaining('Division par zéro possible') })]);
-    expect(msgs(f({ op: 'div', args: [{ field: 'charge' }, { value: 0 }] }))).toEqual(['error: Division par zéro : le résultat sera toujours vide.']);
-    expect(msgs(f({ field: 'charge' }, 'date'))[0]).toMatch(/donne un nombre alors que le champ attend une date/);
-    expect(msgs(f({ field: 'calc' }))).toContain('error: Le champ ne peut pas se calculer à partir de lui-même.');
-    // Texte : tout résultat est converti, aucune erreur de type.
-    expect(msgs(f({ field: 'charge' }, 'text'))).toEqual([]);
-  });
-
-  it('analyse d’une correspondance : champ à options, options inconnues ou sans valeur', () => {
-    const lookup = (table: Record<string, number>, field = 'priorite'): FieldDef => ({ key: 'poids', label: 'Poids', type: 'number', formula: { op: 'lookup', field, table } });
-    const x = lookup({ basse: 1, haute: 3 });
-    expect(analyzeFormula(x, [...fields, x])).toEqual([expect.objectContaining({ severity: 'warning', message: expect.stringContaining('« Normale »') })]);
-    const y = lookup({ basse: 1, normale: 2, haute: 3, extreme: 4 });
-    expect(analyzeFormula(y, [...fields, y]).map((i) => i.message)).toEqual(['La table cite une option inconnue de « Priorité » : extreme.']);
-    const z = lookup({}, 'charge');
-    expect(analyzeFormula(z, [...fields, z])[0]!.message).toMatch(/n’en est pas un/);
-    expect(resultType(y.formula!, fields)).toBe('number');
-  });
-
-  it('valeurs hors options pour un champ calculé de type liste', () => {
-    const f: FieldDef = {
-      key: 'niveau',
-      label: 'Niveau',
-      type: 'enum',
-      options: [{ key: 'bas', label: 'Bas' }, { key: 'haut', label: 'Haut' }],
-      formula: { op: 'if', condition: { op: 'gt', field: 'charge', value: 5 }, then: { value: 'haut' }, else: { value: 'moyen' } },
-    };
-    expect(analyzeFormula(f, [...fields, f]).map((i) => i.message)).toEqual(['Valeur(s) hors des options du champ : moyen (le résultat sera vide dans ce cas).']);
-  });
-
-  it('aperçu par le moteur du noyau, avec explication d’un résultat vide', () => {
-    const p = previewFormula(fields, 'duree', { debut: '2026-10-01', echeance: '2026-10-05' });
-    expect(p).toEqual({ value: 5, raw: 5, note: null });
-    expect(previewFormula(fields, 'duree', { debut: '2026-10-01' }).note).toMatch(/Une valeur utilisée est vide/);
-    const ratio: FieldDef = { key: 'ratio', label: 'Ratio', type: 'number', formula: { op: 'div', args: [{ field: 'charge' }, { field: 'duree' }] } };
-    const withRatio = [...fields, ratio];
-    // Dépendance à travers un autre champ calculé (durée) : l'aperçu la calcule.
-    expect(formulaInputs(withRatio, 'ratio')).toEqual(['debut', 'echeance', 'charge']);
-    expect(previewFormula(withRatio, 'ratio', { charge: 10, debut: '2026-10-01', echeance: '2026-10-05' }).value).toBe(2);
-    const zero: FieldDef = { ...ratio, formula: { op: 'div', args: [{ field: 'charge' }, { value: 0 }] } };
-    expect(previewFormula([...fields, zero], 'ratio', { charge: 3 }).note).toBe('Division par zéro : la valeur calculée est vide.');
-    const asDate: FieldDef = { key: 'd', label: 'D', type: 'date', formula: { field: 'charge' } };
-    expect(previewFormula([...fields, asDate], 'd', { charge: 3 }).note).toMatch(/n’est pas compatible avec le type du champ/);
-    // Une valeur saisie pour un champ calculé est ignorée : le moteur la recalcule.
-    expect(previewFormula(fields, 'duree', { debut: '2026-10-01', echeance: '2026-10-01', duree: 99 }).value).toBe(1);
-  });
-
-  it('rendre un champ calculé puis saisissable ; aller-retour valide et évalué comme dans un projet', () => {
-    const base: FieldDef = { key: 'score', label: 'Score', type: 'number', required: true, defaultValue: 3, min: 0 };
-    const computed = makeComputed(base, [...fields, base]);
-    expect(computed).not.toHaveProperty('required');
-    expect(computed).not.toHaveProperty('defaultValue');
-    expect(computed.min).toBe(0);
-    expect(computed.formula).toEqual({ field: 'duree' }); // premier champ numérique
-    expect(makeEntered(computed)).toEqual({ key: 'score', label: 'Score', type: 'number', min: 0 });
-    // Formule composée avec les aides : poids de la priorité × charge.
-    let formula = newExpressionOfKind('mul', { fields, selfKey: 'score' }, 'number', { op: 'lookup', field: 'priorite', table: { basse: 1, normale: 2, haute: 3 } });
-    formula = setAt(formula, ['args', 1], { field: 'charge' });
-    const def = withType(clone(simpleMethod), 'action', (t) => ({ ...t, fields: [...t.fields, { ...computed, formula }] }));
-    valid(def);
-    expect(applyFormulas(actionOf(def).fields, { priorite: 'haute', charge: 2 }).score).toBe(6);
   });
 });
 
@@ -273,26 +174,9 @@ describe('blocs de modules (E-3)', () => {
 });
 
 describe('simulation étendue (UC-12)', () => {
-  it('méthode fournie : aucune alerte de formule ni de formulaire', () => {
+  it('méthode fournie : aucune alerte de formulaire', () => {
     const rules = simulateMethod(simpleMethod).findings.map((f) => f.rule);
-    expect(rules).not.toContain('impossible_formula');
     expect(rules).not.toContain('form_section');
-  });
-
-  it('formule toujours vide (alerte) et division par un champ (information)', () => {
-    const def = withType(clone(simpleMethod), 'action', (t) => ({
-      ...t,
-      fields: [
-        ...t.fields,
-        { key: 'faux', label: 'Faux', type: 'date', formula: { field: 'charge' } },
-        { key: 'ratio', label: 'Ratio', type: 'number', formula: { op: 'div', args: [{ field: 'charge' }, { field: 'duree' }] } },
-      ],
-    }));
-    const found = simulateMethod(def).findings.filter((f) => f.rule === 'impossible_formula');
-    expect(found).toEqual([
-      expect.objectContaining({ severity: 'warning', path: expect.stringMatching(/fields\[\d+\]\.formula$/), message: expect.stringContaining('« Faux »') }),
-      expect.objectContaining({ severity: 'info', message: expect.stringContaining('Division par zéro possible') }),
-    ]);
   });
 
   it('sections : intitulés en double, champ obligatoire replié, tout replié', () => {

@@ -69,19 +69,29 @@
   .studio-side { position: static; }
 }
 
-/* Studio 2 (chantier G) : formulaires, formules, modules, impact documentaire. */
+/* Éditeur de formules (UC-11) */
+.studio-formula { border-top: 1px dashed var(--border); margin-top: 8px; padding-top: 8px; display: grid; gap: 8px; }
+.studio-expr { border: 1px solid var(--border); border-left: 3px solid var(--primary-soft); border-radius: 6px; padding: 6px 10px 8px; margin: 4px 0; background: var(--surface); }
+.studio-expr.has-error { border-left-color: var(--danger); }
+.studio-expr > legend { font-weight: 600; font-size: 0.9rem; padding: 0 4px; }
+.studio-expr .studio-row select { width: auto; min-width: 220px; }
+.studio-expr-body { display: grid; gap: 4px; }
+.studio-expr-body > select, .studio-expr-body > input { width: auto; min-width: 200px; max-width: 360px; }
+.studio-expr-args { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.studio-inline-label { font-weight: 560; font-size: 0.9rem; }
+.studio-expr-issues { margin: 6px 0 0; padding-left: 18px; font-size: 0.88rem; }
+.studio-expr-error { color: var(--danger); }
+.studio-expr-warning { color: var(--warning); }
+.studio-expr-summary { font-weight: 600; color: var(--success); }
+.studio-expr-summary.has-error { color: var(--danger); }
+.studio-expr-preview { background: var(--surface-2); border-radius: var(--radius); padding: 8px 12px; }
+.studio-expr-result { font-weight: 600; margin: 6px 0 0; }
+.studio-lookup { max-width: 480px; }
+.studio-expr-body > .btn, .studio-expr-args .btn { justify-self: start; }
+
+/* Studio 2 (chantier G) : formulaires, modules, impact documentaire. */
 .studio-form-layout { display: grid; gap: 8px; }
 .studio-form-preview { background: var(--surface-2); }
-.studio-formula { border-top: 1px dashed var(--border); margin-top: 10px; padding-top: 8px; display: grid; gap: 8px; }
-.studio-formula-summary em { font-style: normal; font-weight: 560; }
-.studio-formula-node { border-left: 3px solid var(--primary-soft); padding: 4px 0 4px 10px; display: grid; gap: 6px; }
-.studio-formula-head { flex-wrap: wrap; }
-.studio-formula-head select, .studio-formula-head input { width: auto; min-width: 140px; }
-.studio-formula-children { list-style: none; margin: 0; padding: 0 0 0 8px; display: grid; gap: 6px; }
-.studio-formula-slot { font-size: 0.85rem; font-weight: 600; color: var(--text-2); }
-.studio-formula-table { max-width: 520px; }
-.studio-formula-result strong { font-size: 1.05rem; }
-.studio-formula-issues .badge-danger { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
 .studio-module h3 { margin-top: 0; }
 .studio-module-row { border-bottom: 1px dashed var(--border); padding-bottom: 8px; margin-bottom: 8px; }
 .studio-doc-impact ul { margin: 4px 0; }

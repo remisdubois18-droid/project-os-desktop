@@ -1,17 +1,39 @@
 /**
- * Aides d'édition de la mise en page des formulaires (UC-08) : fonctions pures qui retournent un nouveau type
- * d'objet sans modifier l'entrée et sans perdre les propriétés qu'elles ne connaissent pas (spread systématique).
+ * Composition des formulaires (UC-08) — aides d'ÉDITION du bloc `ObjectTypeDef.form` pour le Studio.
  *
- * Invariants maintenus, conformes au contrat (`FormLayoutSchema`) :
- * - une section contient au moins un champ : une section vidée est retirée (comme `removeTypeField`) ;
- * - un champ figure dans une seule section : placer un champ le retire de sa section précédente ;
- * - sans section, le bloc `form` est retiré (formulaire dans l'ordre des champs).
- * Les champs non placés restent affichés dans « Autres informations » (`formSections` du noyau) : rien n'est masqué.
+ * Une seule implémentation du comportement : le rendu des sections (`formSections`,
+ * `src/core/domain/method-model.ts`) et leur validation (`validateMethodDefinition`) appartiennent au noyau et
+ * servent à la fois la fiche d'un élément et le Studio. Ce fichier ne contient que des transformations pures du
+ * bloc, pour l'éditeur de sections.
+ *
+ * Présentation uniquement : une section regroupe et ordonne des champs ; ce n'est jamais une permission (un champ
+ * reste lu, validé, historisé, exporté et affiché dans les vues quelle que soit sa section ; droits : UC-36).
  */
-import type { FormSectionDef, ObjectTypeDef } from '../contracts/method';
+import type { FormLayoutDef, FormSectionDef, ObjectTypeDef } from '../contracts/method';
 import { move, uniqueKey } from './editing';
 
-/** Libellé proposé pour la première section quand on active la mise en page. */
+/** Place un champ en fin de section (`sectionKey`), ou le retire de toutes les sections (`null`). */
+export function moveFieldToSection(layout: FormLayoutDef, fieldKey: string, sectionKey: string | null): FormLayoutDef {
+  return {
+    sections: layout.sections.map((s) => {
+      const without = s.fields.filter((k) => k !== fieldKey);
+      return s.key === sectionKey ? { ...s, fields: [...without, fieldKey] } : { ...s, fields: without };
+    }),
+  };
+}
+
+/** Retire un champ supprimé de toutes les sections. */
+export function forgetField(layout: FormLayoutDef, fieldKey: string): FormLayoutDef {
+  return moveFieldToSection(layout, fieldKey, null);
+}
+
+/* ------------------------------------------------------------------------------------------------------------
+ * Chantier G — opérations de l'éditeur de sections, bâties sur `moveFieldToSection`. Elles rendent un nouveau type
+ * (propriétés inconnues conservées) et maintiennent le contrat : une section vidée est retirée (le contrat exige au
+ * moins un champ par section), et sans section le bloc `form` disparaît (ordre des champs).
+ * ------------------------------------------------------------------------------------------------------------ */
+
+/** Libellé proposé pour la première section quand on organise le formulaire. */
 export const DEFAULT_SECTION_LABEL = 'Informations générales';
 
 function withSections(type: ObjectTypeDef, sections: FormSectionDef[]): ObjectTypeDef {
@@ -22,22 +44,15 @@ function withSections(type: ObjectTypeDef, sections: FormSectionDef[]): ObjectTy
   return next;
 }
 
-function sectionsOf(type: ObjectTypeDef): FormSectionDef[] {
-  return type.form?.sections ?? [];
-}
+const sectionsOf = (type: ObjectTypeDef): FormSectionDef[] => type.form?.sections ?? [];
 
-/** Champs du type cités par aucune section (affichés dans « Autres informations »). */
+/** Champs cités par aucune section (affichés par `formSections` dans « Autres informations »). */
 export function unplacedFields(type: ObjectTypeDef): string[] {
   const placed = new Set(sectionsOf(type).flatMap((s) => s.fields));
   return type.fields.filter((f) => !placed.has(f.key)).map((f) => f.key);
 }
 
-/** Section qui contient un champ (clé), ou null s'il n'est pas placé. */
-export function sectionOfField(type: ObjectTypeDef, fieldKey: string): string | null {
-  return sectionsOf(type).find((s) => s.fields.includes(fieldKey))?.key ?? null;
-}
-
-/** Active la mise en page : une première section qui reprend tous les champs, dans leur ordre. */
+/** Organise le formulaire : une première section qui reprend tous les champs, dans leur ordre. */
 export function enableForm(type: ObjectTypeDef, label = DEFAULT_SECTION_LABEL): ObjectTypeDef {
   if (type.form || type.fields.length === 0) return type;
   return withSections(type, [{ key: uniqueKey(label, []), label, fields: type.fields.map((f) => f.key) }]);
@@ -48,21 +63,19 @@ export function disableForm(type: ObjectTypeDef): ObjectTypeDef {
   return withSections(type, []);
 }
 
-/**
- * Ajoute une section à la fin, avec les champs indiqués (au moins un : le contrat n'admet pas de section vide).
- * Les champs déjà placés quittent leur section précédente.
- */
+/** Ajoute une section en fin de formulaire avec au moins un champ ; les champs quittent leur section précédente. */
 export function addSection(type: ObjectTypeDef, label: string, fieldKeys: string[]): ObjectTypeDef {
   const known = new Set(type.fields.map((f) => f.key));
   const fields = [...new Set(fieldKeys)].filter((k) => known.has(k));
   if (!label.trim() || fields.length === 0) return type;
   const current = sectionsOf(type);
-  const section: FormSectionDef = { key: uniqueKey(label, current.map((s) => s.key)), label: label.trim(), fields };
-  const moved = new Set(fields);
-  return withSections(type, [...current.map((s) => ({ ...s, fields: s.fields.filter((k) => !moved.has(k)) })), section]);
+  const section: FormSectionDef = { key: uniqueKey(label, current.map((s) => s.key)), label: label.trim(), fields: [] };
+  let layout: FormLayoutDef = { sections: [...current, section] };
+  for (const k of fields) layout = moveFieldToSection(layout, k, section.key);
+  return withSections(type, layout.sections);
 }
 
-/** Modifie une section (libellé, description, repli) en conservant ses autres propriétés. */
+/** Modifie l'intitulé, la description ou le repli d'une section. */
 export function updateSection(
   type: ObjectTypeDef,
   sectionKey: string,
@@ -87,34 +100,23 @@ export function updateSection(
   );
 }
 
-/** Déplace une section (réordonnancement au clavier). */
 export function moveSection(type: ObjectTypeDef, sectionKey: string, delta: number): ObjectTypeDef {
   const sections = sectionsOf(type);
   return withSections(type, move(sections, sections.findIndex((s) => s.key === sectionKey), delta));
 }
 
-/** Retire une section : ses champs deviennent non placés (toujours affichés dans « Autres informations »). */
+/** Retire une section : ses champs deviennent non placés (toujours affichés). */
 export function removeSection(type: ObjectTypeDef, sectionKey: string): ObjectTypeDef {
   return withSections(type, sectionsOf(type).filter((s) => s.key !== sectionKey));
 }
 
-/**
- * Place un champ à la fin d'une section (`null` : le retire de toute section). Une section vidée par le
- * déplacement est retirée.
- */
+/** Place un champ en fin de section (`null` : non placé) ; une section vidée est retirée. */
 export function placeField(type: ObjectTypeDef, fieldKey: string, sectionKey: string | null): ObjectTypeDef {
-  if (!type.fields.some((f) => f.key === fieldKey)) return type;
+  if (!type.form || !type.fields.some((f) => f.key === fieldKey)) return type;
   if (sectionKey !== null && !sectionsOf(type).some((s) => s.key === sectionKey)) return type;
-  return withSections(
-    type,
-    sectionsOf(type).map((s) => {
-      const fields = s.fields.filter((k) => k !== fieldKey);
-      return s.key === sectionKey ? { ...s, fields: [...fields, fieldKey] } : { ...s, fields };
-    }),
-  );
+  return withSections(type, moveFieldToSection(type.form, fieldKey, sectionKey).sections);
 }
 
-/** Déplace un champ dans sa section. */
 export function moveFieldInSection(type: ObjectTypeDef, sectionKey: string, fieldKey: string, delta: number): ObjectTypeDef {
   return withSections(
     type,
