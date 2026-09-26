@@ -227,6 +227,11 @@ export interface DocumentSummary {
   currentVersion: number | null;
   archived: boolean;
   workingCopy: WorkingCopyStatus;
+  /**
+   * Le document est dans un état « terminé » (validé) mais sa version courante est postérieure à la dernière
+   * version validée : nouvelle version à examiner. Signal seulement : aucun statut n'est changé automatiquement.
+   */
+  awaitingReview: boolean;
   updatedAt: Timestamp;
 }
 
