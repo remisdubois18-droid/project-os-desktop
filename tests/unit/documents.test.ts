@@ -151,11 +151,11 @@ describe('sources de données et correspondances', () => {
   const def = noteMethod();
   const note = def.objectTypes.find((t) => t.key === 'note')!;
   const project: Project = {
-    id: 'p1', code: 'PRJ', name: 'Refonte', description: '', methodKey: def.key, methodVersion: def.version, status: 'active',
+    id: 'p1', code: 'PRJ', name: 'Refonte', description: '', methodKey: def.key, methodVersion: def.version, status: 'active', currentPhase: null,
     fields: { objectif: 'Moderniser', date_debut: '2026-10-01' }, createdAt: '', createdBy: '', updatedAt: '', updatedBy: '', rev: 1,
   };
   const item = (id: string, typeKey: string, ref: string, title: string, state: string, fields = {}): Item => ({
-    id, projectId: 'p1', typeKey, ref, title, state, fields, origin: { kind: 'manual' }, createdAt: '', createdBy: '', updatedAt: '', updatedBy: '', rev: 1, deletedAt: null,
+    id, projectId: 'p1', typeKey, ref, title, state, fields, origin: { kind: 'manual' }, phase: null, createdAt: '', createdBy: '', updatedAt: '', updatedBy: '', rev: 1, deletedAt: null,
   });
   const doc = item('n1', 'note', 'N-1', 'Note de lancement', 'brouillon', { redacteur: 'Camille' });
   const ctx: DataContext = {

@@ -303,9 +303,9 @@ describe('génération, modification externe, divergences, statut (UC-25 à UC-2
     const pub = await publishedTemplate();
     const other = (await app.call('projects.create', { name: 'Autre', methodKey: 'builtin.simple' })).id;
     await expect(app.call('documents.generate', { projectId: other, templateId: pub.id })).rejects.toMatchObject({ message: expect.stringContaining('autre méthode') });
-    // Projet clôturé (aucune méthode d'API de clôture à ce jour : état posé directement en base).
-    const s = (app as unknown as { session: { db: { run: (q: string, ...a: unknown[]) => void } } }).session;
-    s.db.run(`UPDATE projects SET status = 'closed' WHERE id = ?`, projectId);
+    // Projet clôturé (UC-22) : consultable, plus modifiable.
+    const p = (await app.call('projects.get', { id: projectId })).project;
+    await app.call('projects.close', { id: projectId, rev: p.rev, kind: 'approved', comment: 'Bilan fait.' });
     await expect(app.call('documents.generate', { projectId, templateId: pub.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(await app.call('items.list', { projectId, typeKeys: ['note'] })).toEqual([]);
     expect(existsSync(join(wsDir, 'files', 'documents'))).toBe(true);
