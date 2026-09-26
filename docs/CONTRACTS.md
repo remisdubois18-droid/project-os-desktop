@@ -145,6 +145,7 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-26 | Entités / API noyau | UC-19 : `baselines.list`, `baselines.capture` (changement lié facultatif, approuvé et unique), `baselines.compare` ; entités `Baseline`, `BaselineItem`, `BaselineComparison` ; événement `baseline_captured` | Additif |
 | 2026-09-26 | Schéma du noyau | Migration `core.0004_baselines` (`project_baselines` en ajout seul, déclencheurs `IMMUTABLE`) | Additif (appliquée à l'ouverture des espaces existants) |
 | 2026-09-26 | Interface (`features/types.ts`) | `ProjectTab.group` facultatif (`pilotage`, `vues`, `suivi`, `projet` ; défaut `suivi`) : onglets du projet regroupés sous des intitulés, sans défilement horizontal ; Risques, Budget et Charge rangés dans « Pilotage » | Additif |
+| 2026-09-26 | Méthodes fournies | `builtin.simple` 1.4.0 et `builtin.phases` 1.1.0 : configuration recommandée des modules Risques et Finance (types `risque` et `ligne_budgetaire`, workflows `risque` et `achat`, enveloppe du projet, charge des actions, blocs `modules.risks` et `modules.finance`) ; `simple` 1.3.0 et `phases` 1.0.0 figées ; les versions courantes sont aussi épinglées par empreinte | Additif (nouvelles versions ; projets existants inchangés, migration explicite UC-14) |
 
 Décision de coordination sur la demande A-3 : la lecture **en lecture seule** des tables du noyau par le module
 `backup` (journal, export, résumé de sauvegarde) est tolérée. Toute évolution du schéma du noyau doit donc vérifier
