@@ -11,6 +11,8 @@ export const ACTION_LABELS: Record<string, string> = {
   restored: 'restauration',
   accepted: 'proposition acceptée',
   rejected: 'proposition rejetée',
+  migrated: 'migration de méthode',
+  migration_reverted: 'annulation de migration',
 };
 
 export function isDerogation(ev: HistoryEvent): boolean {
@@ -20,6 +22,10 @@ export function isDerogation(ev: HistoryEvent): boolean {
 export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionRecord, itemsById: Map<string, Item>): { subject: string; detail: string } {
   const def = method.definition;
   if (ev.entityKind === 'project') {
+    if (ev.action === 'migrated' || ev.action === 'migration_reverted') {
+      const c = ev.changes.find((x) => x.field === 'methodVersion');
+      return { subject: 'Projet', detail: `Version de méthode ${String(c?.before)} → ${String(c?.after)}` };
+    }
     return { subject: 'Projet', detail: ev.action === 'created' ? 'Création du projet' : ev.changes.map((c) => c.field).join(', ') };
   }
   const data = (ev.data ?? {}) as { ref?: string; title?: string; comment?: string; derogation?: { reason: string; unmetConditions?: string[] } };

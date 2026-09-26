@@ -10,6 +10,8 @@ import type {
   Item,
   Link,
   MethodVersionRecord,
+  MigrationPlan,
+  MigrationRecord,
   MethodVersionSummary,
   Project,
   ProjectDetail,
@@ -80,6 +82,20 @@ export const coreParams = {
     description: shortText(10000).optional(),
     fields: fieldValuesSchema.optional(),
   }),
+
+  /** Impact d'une migration vers une autre version publiée de la même méthode (UC-14). */
+  'projects.migrationPlan': z.strictObject({ id: idSchema, toVersion: z.string().min(1).max(32) }),
+  /** Migration acceptée explicitement ; `stateMappings[typeKey][ancienÉtat] = nouvelÉtat`. */
+  'projects.migrate': z.strictObject({
+    id: idSchema,
+    rev: revSchema,
+    toVersion: z.string().min(1).max(32),
+    stateMappings: z.record(z.string(), z.record(z.string(), z.string())).optional(),
+    acceptDataLoss: z.boolean().optional(),
+  }),
+  'projects.migrations': z.strictObject({ id: idSchema }),
+  /** Retour arrière d'une migration, possible tant que rien n'a été modifié depuis. */
+  'projects.revertMigration': z.strictObject({ id: idSchema, rev: revSchema, migrationId: idSchema }),
 
   'items.list': z.strictObject({
     projectId: idSchema,
@@ -174,6 +190,10 @@ export interface CoreResults {
   'projects.get': ProjectDetail;
   'projects.create': Project;
   'projects.update': Project;
+  'projects.migrationPlan': MigrationPlan;
+  'projects.migrate': { project: Project; migration: MigrationRecord };
+  'projects.migrations': MigrationRecord[];
+  'projects.revertMigration': Project;
   'items.list': Item[];
   'items.get': Item;
   'items.create': Item;

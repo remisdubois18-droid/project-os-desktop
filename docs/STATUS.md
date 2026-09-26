@@ -8,9 +8,10 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 
 | Tranche | Contenu | État | Preuve |
 |---|---|---|---|
-| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 60 tests unitaires/intégration, 5 parcours e2e ; e2e sur `release/linux-unpacked` |
+| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 65 tests unitaires/intégration, 6 parcours e2e ; e2e sur `release/linux-unpacked` |
 | T1-W — installateur Windows | NSIS par utilisateur | Installateur **construit** dans le Cloud (111 Mo, commit 1917871, SHA-256 `66b24c26…62bed`) et **transmis** en 4 morceaux ; **exécution sur Windows non vérifiée** | `npm run dist:win` ; vérification : option A ou B de `VERIFICATION_WINDOWS.md` |
 | T2 — cockpit (coordination) | Onglet « Tableau de bord » du projet | **Intégré, vérifié sous Linux** (hors jalons, faute de type jalon fourni) | `tests/unit/cockpit.test.ts`, `tests/e2e/cockpit.spec.ts` |
+| T4 — migration de méthode (coordination) | Examen d'impact, migration acceptée, instantané et retour arrière | **Intégré, vérifié sous Linux** | `tests/integration/project-migration.test.ts`, `tests/e2e/migration.spec.ts`, test de mise à jour d'un espace ancien |
 | T3 — règles, calculs, dérogations (coordination) | Champs calculés, contrôles, comparaison entre champs, dérogations ; méthode simple 1.2.0 | **Intégré, exécution vérifiée sous Linux** | `tests/unit/rules-formulas.test.ts`, `tests/integration/rules.test.ts`, `tests/e2e/rules.spec.ts` |
 | Vague 3 — chantiers A, B, C | Résilience, Studio, Réunions | En cours dans 3 sessions Cloud | `docs/chantiers/` |
 
@@ -31,7 +32,7 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 | UC-11 | Règles, calculs, dérogations | T3 (coordination) + B | Coordination / B | en développement | Exécution **vérifiée** (e2e `rules.spec.ts` : durée calculée, contrôle bloquant, alerte, dérogation tracée ; tests unitaires et d'intégration). Reste : saisie des formules, contrôles et dérogations dans le Studio |
 | UC-12 | Simuler une méthode | Chantier B | B | en développement | — |
 | UC-13 | Publier, versionner, importer | Noyau T1 + B | Coordination / B | en développement | Noyau : publication immuable, import sans remplacement silencieux (`methods.test.ts`). Interface : B |
-| UC-14 | Migration de méthode | Vague 4 | F | en conception | Projets épinglés sur leur version (vérifié) ; migration à faire |
+| UC-14 | Migration de méthode | T4 (coordination) | Coordination | vérifié (Linux) | e2e `migration.spec.ts` : impact présenté, migration acceptée, retour arrière ; intégration : correspondances d'états obligatoires, pertes de valeurs à confirmer (conservées dans l'historique), type supprimé bloquant, retour arrière refusé après modification |
 | UC-15 | Cockpit | T2 (coordination) | Coordination | intégré | e2e `cockpit.spec.ts` : avancement, retards, blocages (indicateur `blocked` de la méthode), prochaine action, décisions attendues, prochaine réunion, propositions, activité, depuis les données réelles. Jalons : calcul testé (unitaire), aucun type jalon dans les méthodes fournies avant UC-09/UC-20 |
 | UC-16 | Actions multi-vues | T1 | Coordination | vérifié (Linux) | e2e : A-1 modifiée dans la liste et dans le Kanban, identique dans les 4 vues |
 | UC-17 | Risques | Vague 4 | E | non commencé | Trait `risk` réservé |

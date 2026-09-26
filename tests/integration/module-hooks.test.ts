@@ -79,3 +79,27 @@ describe('contrat des modules backend', () => {
     v3.dispose();
   });
 });
+
+describe('mise à jour du logiciel', () => {
+  it('un espace créé par la version précédente reçoit les nouvelles migrations du noyau à l’ouverture, données intactes', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'pos-upgrade-'));
+    roots.push(root);
+    const dir = join(root, 'ws', 'ancien');
+    const { coreModule } = await import('../../src/backend/modules/core');
+    // Version « précédente » : le noyau ne connaît que sa première migration.
+    const oldCore: BackendModule = { ...coreModule, migrations: coreModule.migrations.slice(0, 1) };
+    const oldApp = makeApp(root, [oldCore, ...BACKEND_MODULES.filter((m) => m.id !== 'core')]);
+    await oldApp.call('workspace.create', { directory: dir, name: 'Ancien' });
+    const p = await oldApp.call('projects.create', { name: 'Existant', methodKey: 'builtin.simple', methodVersion: '1.0.0' });
+    oldApp.dispose();
+
+    const newApp = makeApp(root, BACKEND_MODULES);
+    await newApp.call('workspace.open', { directory: dir });
+    const db = newApp.requireSession().db;
+    expect(db.get(`SELECT id FROM _migrations WHERE id = 'core.0002_project_migrations'`)).toBeDefined();
+    expect((await newApp.call('projects.list')).map((x) => x.name)).toEqual(['Existant']);
+    // La nouvelle fonctionnalité est utilisable sur les données anciennes.
+    await expect(newApp.call('projects.migrate', { id: p.id, rev: p.rev, toVersion: '1.2.0' })).resolves.toBeTruthy();
+    newApp.dispose();
+  });
+});
