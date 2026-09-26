@@ -156,6 +156,7 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-26 | Méthodes fournies | `builtin.simple` 1.5.0 et `builtin.phases` 1.2.0 : type « Document » (trait `document`, préfixe `DOC`, cycle documentaire d'exemple En rédaction → À valider → Validé / Abandonné) ; `simple` 1.4.0 et `phases` 1.1.0 figées en définitions autonomes (littéraux, empreintes inchangées) | Additif (nouvelles versions) |
 | 2026-09-26 | Méthode | UC-08 / B-1 : `ObjectTypeDef.form` facultatif (`sections` : clé, libellé, description, champs, `collapsed`) ; validation (section en double, champ absent ou cité deux fois) ; champs non cités affichés dans « Autres informations » ; le Studio retire un champ supprimé des sections | Additif |
 | 2026-09-26 | Module `portfolio` | Contrat `portfolio.*` (6 méthodes : `overview`, `dependencies`, `targets`, `workload`, `capacities`, `setCapacity`) intégré ; migration `portfolio.0001_capacities` ; événement `portfolio.capacity_set` (`entityKind: 'portfolio_capacity'`) | Additif (module) |
+| 2026-09-26 | Registres | Module `imports` pré-câblé (chantier H, UC-06) | Additif |
 
 Décision de coordination sur la demande A-3 : la lecture **en lecture seule** des tables du noyau par le module
 `backup` (journal, export, résumé de sauvegarde) est tolérée. Toute évolution du schéma du noyau doit donc vérifier

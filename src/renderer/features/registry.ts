@@ -7,6 +7,7 @@ import { documentsFeature } from './documents';
 import { risksFeature } from './risks';
 import { financeFeature } from './finance';
 import { portfolioFeature } from './portfolio';
+import { importsFeature } from './imports';
 import type { CockpitCard, FeatureModule, ProjectTab, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -16,6 +17,7 @@ export const FEATURES: FeatureModule[] = [
   risksFeature,
   financeFeature,
   portfolioFeature,
+  importsFeature,
   historyFeature,
   backupFeature,
 ];
