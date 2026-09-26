@@ -50,7 +50,7 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 | Nouvelle fonction | « Modifier mon nom » dans le menu latéral (nom utilisé par l'historique) |
 | B-1 Mise en page des formulaires | Retenue pour la vague suivante (UC-08) : bloc `ObjectTypeDef.form` à concevoir avec les droits (UC-36) |
 | B-2 Phases exécutables | Pris en charge par la coordination avec UC-09/UC-20 (jalons) |
-| B-3 `methods.deprecate` | Retenu (petite évolution du noyau et du Studio) |
+| B-3 `methods.deprecate` | Fait : `methods.deprecate` (motif) et `methods.reinstate`, boutons du Studio, bandeau, journal |
 | B-4 Éditeur de formules | Retenu pour une vague ultérieure ; les formules sont conservées et affichées |
 | B-5 Validation croisée des conditions | Conservée telle quelle (union des champs) ; la simulation signale le cas |
 | B-6 Glisser vers une colonne hors écran | À traiter : défilement automatique ou colonnes plus étroites dans le Kanban |

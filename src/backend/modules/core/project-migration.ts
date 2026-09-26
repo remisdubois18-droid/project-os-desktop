@@ -43,6 +43,7 @@ export class ProjectMigrationService {
     if (toVersion === project.methodVersion) throw new PosError('VALIDATION', 'Le projet utilise déjà cette version de la méthode.');
     const target = this.s.methods.get(project.methodKey, toVersion);
     if (target.status === 'draft') throw new PosError('VALIDATION', 'Seule une version publiée peut être cible d’une migration.');
+    if (target.status === 'deprecated') throw new PosError('VALIDATION', `La version ${toVersion} est dépréciée : elle ne peut pas être la cible d’une migration.`);
     const from = this.s.projects.methodOf(project);
     const plan = planMethodMigration({
       projectId,
