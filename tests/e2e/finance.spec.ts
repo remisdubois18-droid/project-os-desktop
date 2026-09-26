@@ -137,3 +137,35 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await expect(page.locator('[data-finance="surcharges"]')).toContainText('7 j pour une capacité de 5 j');
   await app.close();
 });
+
+test('capacité : deux ressources dont les noms ne diffèrent que par un accent restent distinctes (méthode fournie)', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Accents');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Accents'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet accents');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  const dialog = page.getByRole('dialog');
+  for (const who of ['Chloé', 'Chloë']) {
+    await page.getByRole('button', { name: '+ Action' }).click();
+    await dialog.getByLabel('Titre').fill(`Travail de ${who}`);
+    await dialog.getByLabel('Responsable').fill(who);
+    await dialog.getByLabel('Échéance').fill('2026-10-09');
+    await dialog.getByLabel('Charge (j)').fill('3');
+    await dialog.getByRole('button', { name: 'Créer' }).click();
+    await expect(dialog).toBeHidden();
+  }
+  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  // Avant correction, les deux champs partageaient l'identifiant « finance-capacity-Chlo- » : la capacité
+  // saisie pour Chloë était enregistrée pour Chloé.
+  await page.getByLabel('Capacité de Chloë (j par semaine)').fill('1');
+  await page.locator('tr[data-resource="Chloë"]').getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.locator('[data-finance="surcharges"]')).toContainText('Chloë — Semaine du 05/10/2026 : 3 j pour une capacité de 1 j');
+  await expect(page.locator('[data-finance="surcharges"]')).not.toContainText('Chloé');
+  await expect(page.getByLabel('Capacité de Chloé (j par semaine)')).toHaveValue('');
+  await app.close();
+});

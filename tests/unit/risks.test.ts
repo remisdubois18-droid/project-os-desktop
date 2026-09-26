@@ -215,3 +215,24 @@ describe('configuration recommandée sur toutes les méthodes fournies', () => {
     }
   });
 });
+
+describe('relance 2 : échelle modifiée sans mettre à jour la formule', () => {
+  it('signale les cases et risques cotés sans criticité calculable au lieu de les laisser « non classés » en silence', () => {
+    const d = structuredClone(def);
+    const t = d.objectTypes.find((x) => x.key === 'risque')!;
+    t.fields.find((f) => f.key === 'probabilite')!.options!.push({ key: 'exceptionnel', label: 'Exceptionnel' });
+    const r0 = risk({ probabilite: 'probable', impact: 'fort' });
+    const bad = { ...r0, id: 'bad', ref: 'RQ-99', fields: applyFormulas(t.fields, { probabilite: 'exceptionnel', impact: 'fort' }) };
+    const reg = computeRiskRegister(d, resolveRisksConfig(d), [bad]);
+    expect(reg.rows[0]).toMatchObject({ rated: true, score: null, level: null });
+    expect(reg.issues).toEqual([
+      {
+        path: 'modules.risks.types.0.scoreField',
+        message:
+          'La formule de « Criticité » ne donne aucune valeur pour 4 case(s) de la matrice (ex. « Exceptionnel » × « Faible ») : vérifiez qu’elle couvre toutes les options de « Probabilité » et « Impact ».',
+      },
+      { path: 'rows.RQ-99', message: 'RQ-99 est coté mais sa criticité n’est pas calculable : il n’a pas de niveau.' },
+    ]);
+    expect(reg.configured).toBe(true);
+  });
+});
