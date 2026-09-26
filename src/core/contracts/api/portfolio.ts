@@ -241,6 +241,17 @@ export interface SharedWorkloadGroup {
   unscheduled: SharedContribution[];
 }
 
+/**
+ * Limite des ressources identifiées par texte libre (hypothèse E-5, arbitrage A5) : un même nom dans plusieurs
+ * projets est additionné (homonymie possible) ; des écritures voisines (casse, accents, espaces) ne le sont pas.
+ */
+export interface SharedNameWarning {
+  unit: string;
+  kind: 'several_projects' | 'variants';
+  names: string[];
+  message: string;
+}
+
 export interface SharedWorkload {
   period: WorkloadPeriodKind;
   includeClosed: boolean;
@@ -248,6 +259,8 @@ export interface SharedWorkload {
   /** Projets retenus et, pour chacun, si la charge est configurée par sa méthode (sinon : non applicable, raison). */
   projects: { projectId: Id; projectName: string; configured: boolean; unit: string | null; reason: string | null }[];
   alerts: { unit: string; resource: string; period: string; message: string }[];
+  /** Signalements liés aux noms de ressources (jamais masqués par une somme). */
+  nameWarnings: SharedNameWarning[];
   explanations: string[];
 }
 
