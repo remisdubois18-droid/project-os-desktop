@@ -71,7 +71,6 @@ export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: 
       <section className="meetings-block" aria-labelledby="meetings-agenda-h">
         <h3 id="meetings-agenda-h">Ordre du jour</h3>
         <ErrorBanner error={error} />
-        {!editable && <div className="banner banner-warning">L’ordre du jour n’est plus modifiable (réunion tenue ou annulée).</div>}
         {detail.agenda.length === 0 ? (
           <p className="muted">Aucun point pour l’instant. Ajoutez des points libres ou reprenez des éléments du dossier ci-dessous.</p>
         ) : (
