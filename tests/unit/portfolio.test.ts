@@ -5,8 +5,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Item, PhaseOverview, Project } from '../../src/core/contracts/entities';
 import type { DependencyEnd, SharedCapacity } from '../../src/core/contracts/api/portfolio';
-import { blankMethod, phasesMethod, simpleMethod } from '../../src/core/methods/builtin';
+import { blankMethod } from '../../src/core/methods/builtin';
+import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import { computeProjectRow, computeSharedWorkload, computeTotals, dependencyConflicts, type ProjectInput } from '../../src/core/portfolio';
+
+// Méthodes d'exemple (risques, budget, charge appliqués explicitement) : les méthodes fournies ne contiennent pas ces
+// configurations tant qu'un humain ne les a pas validées (registre de décisions).
+const simpleMethod = pilotageSimpleMethod();
+const phasesMethod = pilotagePhasesMethod();
 
 const TODAY = '2026-09-26';
 let seq = 0;

@@ -159,6 +159,7 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-26 | Registres | Module `imports` pré-câblé (chantier H, UC-06) | Additif |
 | 2026-09-26 | Entités / API noyau | F-3 : `PhaseState.plannedEnd` ; `phases.plan` (date prévue du jalon de sortie d'une phase non passée, `null` pour retirer ; événement `milestone_planned`) | Additif |
 | 2026-09-26 | Schéma du noyau | Migration `core.0006_phase_planning` (colonne `project_phases.planned_end`) | Additif (appliquée à l'ouverture des espaces existants) |
+| 2026-09-26 | Méthodes fournies | **Retrait avant diffusion** de `builtin.simple` 1.4.0 / 1.5.0 et `builtin.phases` 1.1.0 / 1.2.0 (seuils, catégories et statuts d'exemple non validés, à la demande de l'utilisateur) : versions courantes `simple` 1.3.0 et `phases` 1.0.0 ; numéros retirés réservés (contrôlé par `builtin-frozen.test.ts`) ; exemples applicables explicitement (`risks/recommended.ts`, `finance/recommended.ts`, `documents/recommended.ts`) | Retrait (aucune diffusion concernée) |
 
 Décision de coordination sur la demande A-3 : la lecture **en lecture seule** des tables du noyau par le module
 `backup` (journal, export, résumé de sauvegarde) est tolérée. Toute évolution du schéma du noyau doit donc vérifier
