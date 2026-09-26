@@ -5,8 +5,8 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { BackupInspection, RestoreResult } from '../../../core/contracts/api/backup';
 import { call, joinPath, toApiError, type ApiError } from '../../api/client';
-import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
-import { BACKUP_FILTERS, InspectionSummary, SummaryLine } from './common';
+import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, isCancelled, useBackupProgress } from './common';
 
 export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: string | null; onClose: () => void }) {
   const fileId = useId();
@@ -17,14 +17,23 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<RestoreResult | null>(null);
+  const [cancelled, setCancelled] = useState(false);
+  const progress = useBackupProgress(!!busy);
+  // Fermer le dialogue pendant une vérification ou une restauration l'annule : rien ne se termine en silence.
+  const close = () => {
+    if (busy) void call('backup.cancel');
+    onClose();
+  };
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
     setError(null);
+    setCancelled(false);
     try {
       await fn();
     } catch (e) {
-      setError(toApiError(e));
+      if (isCancelled(e)) setCancelled(true);
+      else setError(toApiError(e));
     } finally {
       setBusy(null);
     }
@@ -84,10 +93,10 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
     return (
       <Modal
         title="Espace restauré"
-        onClose={onClose}
+        onClose={close}
         footer={
           <>
-            <Button onClick={onClose}>Fermer</Button>
+            <Button onClick={close}>Fermer</Button>
             <Button variant="primary" onClick={() => void openRestored()} disabled={!!busy}>
               Ouvrir l’espace restauré
             </Button>
@@ -104,7 +113,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
             <SummaryLine summary={done.summary} />
           </p>
         </div>
-        {busy && <Spinner label={busy} />}
+        {busy && <OperationProgress key={busy} label={busy} progress={progress} />}
         <ErrorBanner error={error} />
       </Modal>
     );
@@ -114,10 +123,10 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
     <Modal
       title="Restaurer une sauvegarde"
       wide
-      onClose={onClose}
+      onClose={close}
       footer={
         <>
-          <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={close}>Annuler</Button>
           <Button variant="primary" type="submit" form={`${fileId}-form`} disabled={!!busy || !path.trim() || (!!inspection && !directory.trim())}>
             {inspection ? 'Restaurer' : 'Vérifier la sauvegarde'}
           </Button>
@@ -165,7 +174,12 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
           </>
         )}
       </form>
-      {busy && <Spinner label={busy} />}
+      {busy && <OperationProgress key={busy} label={busy} progress={progress} />}
+      {cancelled && (
+        <p className="banner banner-warning" role="status">
+          Opération annulée : aucun fichier partiel n’a été conservé.
+        </p>
+      )}
       <ErrorBanner error={error} title={error ? 'Restauration impossible' : undefined} />
     </Modal>
   );

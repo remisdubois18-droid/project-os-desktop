@@ -3,10 +3,10 @@ import { useState } from 'react';
 import type { BackupInfo, BackupInspection } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Badge, Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorBanner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
-import { BACKUP_FILTERS, InspectionSummary, SummaryLine, defaultBackupName, formatBytes } from './common';
+import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, defaultBackupName, formatBytes, isCancelled, useBackupProgress } from './common';
 import './backup.css';
 
 type Result = { kind: 'created'; info: BackupInfo } | { kind: 'inspected'; info: BackupInspection } | { kind: 'exported'; path: string; size: number };
@@ -19,6 +19,7 @@ export function BackupPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [restore, setRestore] = useState<{ path: string | null } | null>(null);
+  const progress = useBackupProgress(!!busy);
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
@@ -26,7 +27,8 @@ export function BackupPage() {
     try {
       await fn();
     } catch (e) {
-      setError(toApiError(e));
+      if (isCancelled(e)) toast.info('Opération annulée : aucun fichier partiel n’a été conservé.');
+      else setError(toApiError(e));
     } finally {
       setBusy(null);
     }
@@ -79,7 +81,7 @@ export function BackupPage() {
         </div>
       </header>
 
-      {busy && <Spinner label={busy} />}
+      {busy && <OperationProgress key={busy} label={busy} progress={progress} />}
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
 
       {result && (

@@ -129,7 +129,7 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     expect((await app1.call('history.list', { limit: 1 }))[0]).toMatchObject({ action: 'backup.created', entityKind: 'workspace' });
     // Aucun fichier temporaire ne subsiste à côté de l'archive ; verrou exclu.
     expect(readdirSync(join(r, 'sorties'))).toEqual(['sauvegarde.posbackup']);
-    const entries = readArchiveManifest(archive).entries.map((e) => e.path).sort();
+    const entries = (await readArchiveManifest(archive)).entries.map((e) => e.path).sort();
     expect(entries).toEqual(['files/demo/compte-rendu.txt', 'files/demo/sous-dossier/image.bin', 'project-os-workspace.json', 'workspace.sqlite']);
     app1.dispose();
 
@@ -345,7 +345,7 @@ describe('sauvegarde automatique avant migration (crochet beforeMigrate)', () =>
     // La sauvegarde manuelle suivante n'embarque pas les sauvegardes automatiques.
     const manual = join(r, 'sorties', 'apres.posbackup');
     await v2.call('backup.create', { destination: manual });
-    expect(readArchiveManifest(manual).entries.some((e) => e.path.startsWith('files/backup/'))).toBe(false);
+    expect((await readArchiveManifest(manual)).entries.some((e) => e.path.startsWith('files/backup/'))).toBe(false);
 
     // Réouverture sans nouvelle migration : pas de nouvelle sauvegarde automatique.
     v2.dispose();
