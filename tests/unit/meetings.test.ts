@@ -242,10 +242,10 @@ describe('génération du compte rendu (UC-32)', () => {
     expect(body.faits).toContain('1. Budget\n   Budget tenu.');
     expect(body.faits).not.toContain('livraison');
     expect(body.faits).toContain('Notes générales\n   Séance cordiale.');
-    expect(body.valide).toBe(`- ${accepted.ref} [Action] Rédiger la note (Responsable : Alex, Échéance : 15/11/2026) — validée par Camille`);
-    expect(body.en_attente).toBe('- [Décision proposée] Retenir le prestataire\n  Extrait : « On part sur le prestataire B. »');
+    expect(body.valide).toBe(`- ${accepted.ref} [Action] Rédiger la note (Responsable : Alex, Échéance : 15/11/2026) — validation : Camille`);
+    expect(body.en_attente).toBe('- [Décision] Retenir le prestataire\n  Extrait : « On part sur le prestataire B. »');
     expect(body.incertain).toBe('- Planning\n   Date de livraison à confirmer');
-    expect(body.rej).toBe('- [Décision rejetée] Abandonner le lot 2 — motif : Hors périmètre');
+    expect(body.rej).toBe('- [Décision] Abandonner le lot 2 — motif : Hors périmètre');
     expect(body.odj).toBe('1. Budget\n2. Planning');
     expect(body.libre).toBe('');
   });
