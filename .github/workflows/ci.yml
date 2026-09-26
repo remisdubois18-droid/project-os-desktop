@@ -1,0 +1,72 @@
+# Intégration continue : vérifications rapides, parcours e2e sur Linux et sur Windows,
+# construction de l'installateur Windows puis test de l'application réellement installée.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux — contrôles, tests, e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint:boundaries
+      - run: npm run licenses
+      - run: npm test
+      - run: npm run test:e2e
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-linux
+          path: test-results/
+          retention-days: 14
+
+  windows:
+    name: Windows — tests, installateur, e2e sur l'application installée
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:e2e
+      - run: npm run dist:win
+      - name: Installer silencieusement (profil utilisateur, sans droits administrateur)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem release -Filter 'Project-OS-Setup-*.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'Installateur introuvable' }
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Project OS.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw 'Application installée introuvable' }
+          "PROJECT_OS_E2E_EXECUTABLE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Installé : $($exe.FullName)"
+      - name: Parcours e2e sur l'application installée
+        run: node scripts/run-e2e.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer-and-e2e
+          path: |
+            release/*.exe
+            test-results/
+          retention-days: 14

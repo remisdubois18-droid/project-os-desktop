@@ -18,9 +18,12 @@ export function sandbox(): Sandbox {
 }
 
 export async function launch(s: Sandbox): Promise<{ app: ElectronApplication; page: Page }> {
-  const args = [resolve('dist/main/main.js')];
+  // PROJECT_OS_E2E_EXECUTABLE : tester l'application empaquetée plutôt que les sources construites.
+  const executablePath = process.env.PROJECT_OS_E2E_EXECUTABLE;
+  const args = executablePath ? [] : [resolve('dist/main/main.js')];
   if (process.platform === 'linux') args.unshift('--no-sandbox');
   const app = await electron.launch({
+    ...(executablePath ? { executablePath } : {}),
     args,
     env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces },
   });
