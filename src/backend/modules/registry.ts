@@ -10,6 +10,7 @@ import { studioModule } from './studio';
 import { documentsModule } from './documents';
 import { risksModule } from './risks';
 import { financeModule } from './finance';
+import { portfolioModule } from './portfolio';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -21,4 +22,5 @@ export const BACKEND_MODULES: BackendModule[] = [
   documentsModule,
   risksModule,
   financeModule,
+  portfolioModule,
 ];
