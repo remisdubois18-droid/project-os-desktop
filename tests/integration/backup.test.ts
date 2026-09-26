@@ -182,6 +182,12 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     await expect(app.call('backup.restore', { path: archive, directory: join(source, 'files', 'dedans') })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(app.call('backup.create', { destination: join(source, 'files', 'x.posbackup') })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(app.call('backup.create', { destination: join(r, 'absent', 'x.posbackup') })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Noms de fichiers en conflit de casse : refus explicite à la création (archive non restaurable sous Windows).
+    writeFileSync(join(source, 'files', 'demo', 'COMPTE-RENDU.txt'), 'y');
+    if (readdirSync(join(source, 'files', 'demo')).length === 3) {
+      await expect(app.call('backup.create', { destination: join(r, 'sorties', 'casse.posbackup') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/casse/) });
+      expect(existsSync(join(r, 'sorties', 'casse.posbackup'))).toBe(false);
+    }
   });
 
   it('exige un espace ouvert pour sauvegarder ou exporter, mais pas pour vérifier ou restaurer', async () => {
@@ -242,6 +248,12 @@ describe('archives invalides : refusées avant toute écriture, espace ouvert in
         make: (p) => rewriteArchive(good, p, (name, data) => ({ name, data }), [{ name: '../../evasion.txt', data: Buffer.from('x') }]),
         code: 'WORKSPACE_INVALID',
         message: /chemin non autorisé/,
+      },
+      {
+        name: 'entrée en double (casse différente)',
+        make: (p) => rewriteArchive(good, p, (name, data) => ({ name, data }), [{ name: 'files/DEMO/compte-rendu.txt', data: Buffer.from('x') }]),
+        code: 'WORKSPACE_INVALID',
+        message: /deux fois|non déclarée/,
       },
       {
         name: 'format inconnu (manifeste étranger)',
