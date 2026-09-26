@@ -82,7 +82,10 @@ export function newField(fields: readonly FieldDef[], label: string, type: Field
   return changeFieldType({ key: uniqueFieldKey(label, fields), label: label.trim(), type }, type);
 }
 
-/** Retire un champ d'un type, avec ses rôles et les colonnes de vue qui ne désignent plus rien. */
+/**
+ * Retire un champ d'un type, avec ses rôles, ses mentions dans les sections du formulaire (une section vidée est
+ * retirée) et les colonnes de vue qui ne désignent plus rien.
+ */
 export function removeTypeField(def: MethodDefinition, typeKey: string, fieldKey: string): MethodDefinition {
   const objectTypes = def.objectTypes.map((t) => {
     if (t.key !== typeKey) return t;
@@ -90,6 +93,11 @@ export function removeTypeField(def: MethodDefinition, typeKey: string, fieldKey
     const next: ObjectTypeDef = { ...t, fields: t.fields.filter((f) => f.key !== fieldKey) };
     if (roles && Object.keys(roles).length > 0) next.roles = roles;
     else delete next.roles;
+    if (t.form) {
+      const sections = t.form.sections.map((x) => ({ ...x, fields: x.fields.filter((k) => k !== fieldKey) })).filter((x) => x.fields.length > 0);
+      if (sections.length > 0) next.form = { sections };
+      else delete next.form;
+    }
     return next;
   });
   const views = def.views.map((v) => {

@@ -4,6 +4,7 @@ import type { FieldDef, MethodDefinition } from '../../../core/contracts/method'
 import { displayValue } from '../../../core/domain/fields';
 import { describeCondition, describeConditions, describeExpression } from '../../../core/studio/condition-builder';
 import { simulateMethod } from '../../../core/studio/simulation';
+import { formSections } from '../../../core/domain/method-model';
 import { Badge, formatDateTime } from '../../components/ui';
 import { FindingsList } from './SimulationPanel';
 import { BUILTIN_COLUMNS, CATEGORY_LABELS, FIELD_TYPE_LABELS, ORIGIN_LABELS, ROLE_LABELS, STATUS_LABELS, STATUS_TONES, TRAIT_LABELS, VIEW_KIND_LABELS } from './labels';
@@ -82,6 +83,14 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
             </p>
             {t.description && <p className="muted small">{t.description}</p>}
             <FieldsTable fields={t.fields} def={def} caption={`Champs du type ${t.label}`} />
+            {t.form && (
+              <p className="small" data-form-layout={t.key}>
+                Formulaire :{' '}
+                {formSections(t)
+                  .map((sec) => `${sec.label}${sec.collapsed ? ' (repliée)' : ''} — ${sec.fields.map((f) => f.label).join(', ')}`)
+                  .join(' ; ')}
+              </p>
+            )}
             {t.rules && t.rules.length > 0 && (
               <>
                 <h4>Contrôles de cohérence</h4>

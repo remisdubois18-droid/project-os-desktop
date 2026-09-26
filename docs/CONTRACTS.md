@@ -154,6 +154,7 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-26 | Schéma du noyau | Migration `core.0005_method_deprecation` (colonnes de dépréciation ; définition toujours immuable) | Additif (appliquée à l'ouverture des espaces existants) |
 | 2026-09-26 | Module `documents` | Contrat `documents.*` (23 méthodes) intégré ; migration `documents.0001_init` ; événements `document` et `document_template` (`data.summary`) | Additif (module) |
 | 2026-09-26 | Méthodes fournies | `builtin.simple` 1.5.0 et `builtin.phases` 1.2.0 : type « Document » (trait `document`, préfixe `DOC`, cycle documentaire d'exemple En rédaction → À valider → Validé / Abandonné) ; `simple` 1.4.0 et `phases` 1.1.0 figées en définitions autonomes (littéraux, empreintes inchangées) | Additif (nouvelles versions) |
+| 2026-09-26 | Méthode | UC-08 / B-1 : `ObjectTypeDef.form` facultatif (`sections` : clé, libellé, description, champs, `collapsed`) ; validation (section en double, champ absent ou cité deux fois) ; champs non cités affichés dans « Autres informations » ; le Studio retire un champ supprimé des sections | Additif |
 
 Décision de coordination sur la demande A-3 : la lecture **en lecture seule** des tables du noyau par le module
 `backup` (journal, export, résumé de sauvegarde) est tolérée. Toute évolution du schéma du noyau doit donc vérifier

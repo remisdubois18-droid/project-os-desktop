@@ -141,6 +141,19 @@ function checkType(t: ObjectTypeDef, i: number, def: MethodDefinition, typeKeys:
   for (const d of new Set(t.traits.filter((x, j) => t.traits.indexOf(x) !== j))) {
     issues.push({ path: `${p}.traits`, message: `Trait en double : ${d}.` });
   }
+  if (t.form) {
+    const sections = t.form.sections;
+    for (const d of duplicates(sections.map((x) => x.key))) issues.push({ path: `${p}.form.sections`, message: `Section de formulaire en double : ${d}.` });
+    const fieldKeys = new Set(t.fields.map((f) => f.key));
+    const seen = new Set<string>();
+    sections.forEach((section, j) => {
+      for (const k of section.fields) {
+        if (!fieldKeys.has(k)) issues.push({ path: `${p}.form.sections[${j}].fields`, message: `La section « ${section.label} » cite un champ absent : ${k}.` });
+        else if (seen.has(k)) issues.push({ path: `${p}.form.sections[${j}].fields`, message: `Le champ « ${k} » figure dans plusieurs sections du formulaire.` });
+        seen.add(k);
+      }
+    });
+  }
   const rules = t.rules ?? [];
   for (const d of duplicates(rules.map((r) => r.key))) issues.push({ path: `${p}.rules`, message: `Contrôle en double : ${d}.` });
   const known = new Set(['title', 'state', ...t.fields.map((f) => f.key)]);

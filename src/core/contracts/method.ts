@@ -251,6 +251,24 @@ export const RuleSchema = z.strictObject({
 });
 export type RuleDef = z.infer<typeof RuleSchema>;
 
+/**
+ * Section du formulaire d'un type (UC-08) : regroupe des champs sous un intitulé, dans l'ordre donné. Les champs
+ * non cités restent affichés dans une section finale « Autres informations » : rien n'est masqué par la mise en
+ * page (la visibilité selon les droits relève de UC-36).
+ */
+export const FormSectionSchema = z.strictObject({
+  key: keySchema,
+  label: labelSchema,
+  description: z.string().max(500).optional(),
+  fields: z.array(keySchema).min(1),
+  /** Section repliée à l'ouverture de la fiche (champs secondaires) ; dépliée si elle contient une erreur. */
+  collapsed: z.boolean().optional(),
+});
+export type FormSectionDef = z.infer<typeof FormSectionSchema>;
+
+export const FormLayoutSchema = z.strictObject({ sections: z.array(FormSectionSchema).min(1) });
+export type FormLayoutDef = z.infer<typeof FormLayoutSchema>;
+
 export const ObjectTypeSchema = z.strictObject({
   key: keySchema,
   label: labelSchema,
@@ -264,6 +282,8 @@ export const ObjectTypeSchema = z.strictObject({
   roles: RolesSchema.optional(),
   /** Contrôles de cohérence évalués à chaque écriture (erreurs) et à l'affichage (alertes). */
   rules: z.array(RuleSchema).optional(),
+  /** Mise en page du formulaire (UC-08) ; absente : champs dans l'ordre de `fields`. */
+  form: FormLayoutSchema.optional(),
 });
 export type ObjectTypeDef = z.infer<typeof ObjectTypeSchema>;
 
