@@ -47,8 +47,8 @@ décisions confirmées ci-dessus.
 | H-05 | Installateur NSIS par utilisateur, non signé, sans mise à jour automatique | ADR-0009 | Paramétrage de packaging |
 | H-06 | Vérification Windows sur le poste de l'utilisateur (pas de GitHub Actions, confirmé le 2026-09-26) | `VERIFICATION_WINDOWS.md` | Procédure |
 
-Les méthodes fournies « simple » et « vierge » sont des exemples génériques de produit, modifiables par copie ; elles ne
-contiennent aucune règle Montluçon.
+Les méthodes fournies « simple », « par phases » et « vierge » sont des exemples génériques de produit, modifiables par
+copie ; elles ne contiennent aucune règle Montluçon.
 
 ## Arbitrages à documenter avant la tranche concernée
 

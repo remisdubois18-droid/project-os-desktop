@@ -10,6 +10,8 @@ export interface ConditionSubject {
   title: string;
   state: string | null;
   fields: FieldValues;
+  /** Catégorie de l'état, pour le pseudo-champ `category` (renseignée par l'appelant). */
+  category?: string | null;
 }
 
 export interface ConditionResult {
@@ -28,18 +30,23 @@ export interface ConditionContext {
 function valueOf(subject: ConditionSubject, field: string): FieldValue | undefined {
   if (field === 'title') return subject.title;
   if (field === 'state') return subject.state;
+  if (field === 'category' && !(field in subject.fields)) return subject.category ?? null;
   return subject.fields[field];
 }
+
+const CATEGORY_LABELS: Record<string, string> = { todo: 'à faire', active: 'en cours', done: 'terminé', cancelled: 'annulé' };
 
 function labelOf(field: string, ctx: ConditionContext): string {
   if (field === 'title') return 'Titre';
   if (field === 'state') return 'Statut';
+  if (field === 'category' && !ctx.fields?.some((f) => f.key === 'category')) return 'Avancement';
   return ctx.fields?.find((f) => f.key === field)?.label ?? field;
 }
 
 function show(value: Scalar, field: string, ctx: ConditionContext): string {
   if (value === null) return 'vide';
   if (field === 'state' && typeof value === 'string') return ctx.stateLabels?.[value] ?? value;
+  if (field === 'category' && typeof value === 'string' && CATEGORY_LABELS[value]) return CATEGORY_LABELS[value]!;
   const def = ctx.fields?.find((f) => f.key === field);
   if (def?.options && typeof value === 'string') return def.options.find((o) => o.key === value)?.label ?? value;
   return String(value);

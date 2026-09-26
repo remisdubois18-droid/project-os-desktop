@@ -5,9 +5,11 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import type { ProjectContext } from '../types';
+import { ClosurePanel } from './ClosurePanel';
 import { MigrationPanel } from './MigrationPanel';
 
-export function ProjectSheet({ project, method }: { project: Project; method: MethodVersionRecord }) {
+export function ProjectSheet({ project, method, ctx }: { project: Project; method: MethodVersionRecord; ctx: ProjectContext }) {
   const toast = useToast();
   const [name, setName] = useState(project.name);
   const [code, setCode] = useState(project.code ?? '');
@@ -66,6 +68,7 @@ export function ProjectSheet({ project, method }: { project: Project; method: Me
       )}
     </form>
     <MigrationPanel project={project} methodName={method.name} />
+    <ClosurePanel ctx={ctx} project={project} />
     </div>
   );
 }
