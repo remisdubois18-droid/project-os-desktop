@@ -88,6 +88,7 @@ export function ItemEditor({
   const workflow = typeKey ? findWorkflow(method.definition, typeKey) : undefined;
 
   const [title, setTitle] = useState<string | null>(null);
+  const [phase, setPhase] = useState<string | null | undefined>(undefined);
   const [values, setValues] = useState<Record<string, FieldValue> | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -135,7 +136,7 @@ export function ItemEditor({
       let saved: Item;
       if (target.mode === 'create') {
         const input = Object.fromEntries(Object.entries(currentValues).filter(([k]) => !type.fields.find((f) => f.key === k)?.formula));
-        saved = await call('items.create', { projectId, typeKey: type.key, title: currentTitle, fields: input });
+        saved = await call('items.create', { projectId, typeKey: type.key, title: currentTitle, fields: input, ...(phase !== undefined ? { phase } : {}) });
         toast.success(`Création enregistrée : ${saved.ref}`);
       } else {
         if (!item) return;
@@ -145,7 +146,7 @@ export function ItemEditor({
           const after = currentValues[f.key] ?? null;
           if (JSON.stringify(before) !== JSON.stringify(after)) patch[f.key] = after;
         }
-        saved = await call('items.update', { id: item.id, rev: item.rev, title: currentTitle, fields: patch });
+        saved = await call('items.update', { id: item.id, rev: item.rev, title: currentTitle, fields: patch, ...(phase !== undefined ? { phase } : {}) });
         toast.success(`Modifications enregistrées : ${saved.ref}`);
       }
       setTitle(null);
@@ -241,6 +242,22 @@ export function ItemEditor({
           <FormField label={type.titleLabel ?? 'Titre'} htmlFor="item-title" required error={issues.get('title')}>
             <input id="item-title" value={currentTitle} onChange={(e) => setTitle(e.target.value)} maxLength={500} required />
           </FormField>
+          {method.definition.phases.length > 0 && (
+            <FormField label="Phase" htmlFor="item-phase" hint={target.mode === 'create' ? 'Par défaut : la phase en cours du projet.' : undefined}>
+              <select
+                id="item-phase"
+                value={phase === undefined ? (item ? item.phase ?? '' : '') : phase ?? ''}
+                onChange={(e) => setPhase(e.target.value || null)}
+              >
+                <option value="">{target.mode === 'create' ? '(phase en cours)' : '—'}</option>
+                {method.definition.phases.map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          )}
           <div className="form-grid">
             {type.fields.map((f) => (
               <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>

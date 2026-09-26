@@ -170,7 +170,7 @@ function crossCheck(def: MethodDefinition): Issue[] {
     for (const d of duplicates(w.states.map((s) => s.key))) issues.push({ path: `${p}.states`, message: `État en double : ${d}.` });
     if (!states.has(w.initial)) issues.push({ path: `${p}.initial`, message: `L’état initial « ${w.initial} » n’existe pas.` });
     const users = def.objectTypes.filter((t) => t.workflow === w.key);
-    const knownFields = new Set(['title', 'state', ...users.flatMap((t) => t.fields.map((f) => f.key))]);
+    const knownFields = new Set(['title', 'state', 'category', ...users.flatMap((t) => t.fields.map((f) => f.key))]);
     (w.transitions ?? []).forEach((t, j) => {
       const tp = `${p}.transitions[${j}]`;
       if (!states.has(t.to)) issues.push({ path: `${tp}.to`, message: `État cible inconnu : ${t.to}.` });
@@ -182,6 +182,32 @@ function crossCheck(def: MethodDefinition): Issue[] {
       }
     });
   });
+
+  const checkMilestone = (m: MethodDefinition['closure'], path: string) => {
+    (m?.checks ?? []).forEach((c, j) => {
+      const cp = `${path}.checks[${j}]`;
+      if (c.kind === 'project') {
+        const known = new Set(['title', ...def.projectFields.map((f) => f.key)]);
+        for (const f of conditionFields(c.condition)) if (!known.has(f)) issues.push({ path: cp, message: `Le prérequis « ${c.message} » utilise un champ projet inconnu : ${f}.` });
+        return;
+      }
+      const types = c.typeKeys.map((k) => def.objectTypes.find((t) => t.key === k));
+      c.typeKeys.forEach((k, n) => {
+        if (!types[n]) issues.push({ path: cp, message: `Le prérequis « ${c.message} » cite un type inconnu : ${k}.` });
+      });
+      const known = new Set(['title', 'state', 'category', ...types.flatMap((t) => t?.fields.map((f) => f.key) ?? [])]);
+      const cond = c.condition;
+      if (cond) for (const f of conditionFields(cond)) if (!known.has(f)) issues.push({ path: cp, message: `Le prérequis « ${c.message} » utilise un champ inconnu : ${f}.` });
+    });
+  };
+  def.phases.forEach((ph, i) => {
+    const p = `phases[${i}]`;
+    for (const k of ph.deliverableTypes ?? []) {
+      if (!typeKeys.has(k)) issues.push({ path: `${p}.deliverableTypes`, message: `La phase « ${ph.label} » cite un type inconnu : ${k}.` });
+    }
+    checkMilestone(ph.exit, `${p}.exit`);
+  });
+  checkMilestone(def.closure, 'closure');
 
   def.views.forEach((v, i) => {
     const p = `views[${i}]`;
@@ -207,7 +233,7 @@ function crossCheck(def: MethodDefinition): Issue[] {
       }
     }
     if (v.columns) {
-      const colKeys = new Set(['ref', 'title', 'state', ...known.flatMap((t) => t.fields.map((f) => f.key))]);
+      const colKeys = new Set(['ref', 'title', 'state', 'phase', ...known.flatMap((t) => t.fields.map((f) => f.key))]);
       for (const c of v.columns) if (!colKeys.has(c)) issues.push({ path: `${p}.columns`, message: `Colonne inconnue : ${c}.` });
     }
   });

@@ -88,6 +88,8 @@ export interface Project {
   methodVersion: string;
   status: ProjectStatus;
   fields: FieldValues;
+  /** Phase courante (méthodes à phases, UC-09) ; `null` sans phase ou après la dernière. */
+  currentPhase: string | null;
   createdAt: Timestamp;
   createdBy: string;
   updatedAt: Timestamp;
@@ -185,6 +187,8 @@ export interface Item {
   /** Clé de l'état de workflow ; `null` si le type n'a pas de workflow. */
   state: string | null;
   fields: FieldValues;
+  /** Phase de rattachement (méthodes à phases) ; `null` sinon. */
+  phase: string | null;
   origin: Provenance;
   createdAt: Timestamp;
   createdBy: string;
@@ -203,6 +207,106 @@ export interface TransitionOption {
   reasons: string[];
   /** Transition bloquée mais dérogeable avec justification (UC-11). */
   derogable: boolean;
+}
+
+/* ------------------------------------------------------- Phases et jalons */
+
+/** Résultat d'un prérequis de jalon, avec les objets qui l'empêchent. */
+export interface CheckResult {
+  message: string;
+  ok: boolean;
+  /** Explication chiffrée (ex. « 2 sur 3 conformes »). */
+  detail: string;
+  failing: { id: Id; ref: string; title: string }[];
+}
+
+export const MILESTONE_DECISIONS = ['approved', 'approved_with_reserves', 'rejected', 'derogation'] as const;
+export type MilestoneDecisionKind = (typeof MILESTONE_DECISIONS)[number];
+
+/** Décision humaine sur un jalon de phase ou sur la clôture (`phaseKey` null). Immuable. */
+export interface MilestoneDecision {
+  id: Id;
+  projectId: Id;
+  phaseKey: string | null;
+  kind: MilestoneDecisionKind;
+  comment: string | null;
+  reserves: string | null;
+  /** État des prérequis au moment de la décision. */
+  checks: CheckResult[];
+  decidedBy: string;
+  decidedAt: Timestamp;
+}
+
+export type PhaseStatus = 'pending' | 'active' | 'passed';
+
+export interface PhaseState {
+  key: string;
+  label: string;
+  status: PhaseStatus;
+  enteredAt: Timestamp | null;
+  exitedAt: Timestamp | null;
+}
+
+export interface PhaseOverview {
+  phases: PhaseState[];
+  current: string | null;
+  /** Libellé du jalon de sortie de la phase courante. */
+  milestoneLabel: string | null;
+  checks: CheckResult[];
+  /** Validation possible sans dérogation (tous les prérequis remplis). */
+  canApprove: boolean;
+  derogable: boolean;
+  decisions: MilestoneDecision[];
+}
+
+export interface ClosureOverview {
+  status: ProjectStatus;
+  /** Toutes les phases sont passées (vrai s'il n'y a pas de phases). */
+  phasesComplete: boolean;
+  checks: CheckResult[];
+  canClose: boolean;
+  derogable: boolean;
+  decisions: MilestoneDecision[];
+}
+
+/* ------------------------------------------------ Références et changements */
+
+/** Élément tel qu'enregistré dans une référence (UC-19). */
+export interface BaselineItem {
+  id: Id;
+  ref: string;
+  typeKey: string;
+  title: string;
+  state: string | null;
+  phase: string | null;
+  start: string | null;
+  due: string | null;
+  fields: FieldValues;
+}
+
+/** Référence approuvée du projet : instantané immuable du périmètre et du planning. */
+export interface Baseline {
+  id: Id;
+  projectId: Id;
+  number: number;
+  label: string;
+  /** Demande de changement approuvée à l'origine de cette référence (null : référence initiale). */
+  changeId: Id | null;
+  capturedAt: Timestamp;
+  capturedBy: string;
+  itemCount: number;
+}
+
+export interface BaselineComparison {
+  baseline: Baseline;
+  added: { id: Id; ref: string; title: string }[];
+  removed: { id: Id; ref: string; title: string }[];
+  changed: {
+    id: Id;
+    ref: string;
+    title: string;
+    changes: { field: string; label: string; baseline: unknown; current: unknown; days?: number }[];
+  }[];
 }
 
 /* ------------------------------------------------------------------- Liens */
