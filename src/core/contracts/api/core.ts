@@ -164,7 +164,13 @@ export const coreParams = {
   'items.delete': z.strictObject({ id: idSchema, rev: revSchema }),
   'items.restore': z.strictObject({ id: idSchema, rev: revSchema }),
 
-  'links.list': z.strictObject({ projectId: idSchema, itemId: idSchema.optional(), kind: z.string().optional() }),
+  'links.list': z.strictObject({
+    projectId: idSchema,
+    itemId: idSchema.optional(),
+    kind: z.string().optional(),
+    /** Inclure aussi les liens d'autres projets qui visent un objet de ce projet (dépendances entrantes). */
+    includeIncoming: z.boolean().optional(),
+  }),
   'links.create': z.strictObject({ projectId: idSchema, fromId: idSchema, toId: idSchema, kind: z.string().min(1).max(64) }),
   'links.delete': z.strictObject({ id: idSchema }),
 

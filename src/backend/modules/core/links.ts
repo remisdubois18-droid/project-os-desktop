@@ -1,6 +1,9 @@
-/** Liens typés entre objets d'un même projet (relations, dépendances, provenance de réunion). */
+/**
+ * Liens typés entre objets (relations, dépendances, provenance de réunion). Un lien appartient au projet de
+ * l'objet source ; seuls les genres de `CROSS_PROJECT_LINK_KINDS` peuvent viser un autre projet (UC-21).
+ */
 import { PosError } from '../../../core/contracts/errors';
-import type { Link } from '../../../core/contracts/entities';
+import { CROSS_PROJECT_LINK_KINDS, type Link } from '../../../core/contracts/entities';
 import { newId } from '../../../core/domain/ids';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
@@ -30,10 +33,15 @@ export const LINK_KIND_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)?$/;
 export class LinkService {
   constructor(private readonly s: WorkspaceSession) {}
 
-  list(params: { projectId: string; itemId?: string | undefined; kind?: string | undefined }): Link[] {
+  list(params: { projectId: string; itemId?: string | undefined; kind?: string | undefined; includeIncoming?: boolean | undefined }): Link[] {
     return this.s.db
       .all<LinkRow>(
-        `SELECT * FROM links WHERE project_id = ? AND (? IS NULL OR from_id = ? OR to_id = ?) AND (? IS NULL OR kind = ?) ORDER BY created_at`,
+        `SELECT * FROM links
+         WHERE (project_id = ? OR (? = 1 AND to_id IN (SELECT id FROM items WHERE project_id = ?)))
+           AND (? IS NULL OR from_id = ? OR to_id = ?) AND (? IS NULL OR kind = ?)
+         ORDER BY created_at, id`,
+        params.projectId,
+        params.includeIncoming ? 1 : 0,
         params.projectId,
         params.itemId ?? null,
         params.itemId ?? null,
@@ -44,16 +52,35 @@ export class LinkService {
       .map(toLink);
   }
 
+  /** Vrai si `toId` dépend déjà, directement ou non, de `fromId` (le nouveau lien fermerait un cycle). */
+  private wouldCycle(fromId: string, toId: string, kind: string): boolean {
+    const seen = new Set<string>();
+    const stack = [toId];
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (id === fromId) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      for (const r of this.s.db.all<{ to_id: string }>('SELECT to_id FROM links WHERE from_id = ? AND kind = ?', id, kind)) stack.push(r.to_id);
+    }
+    return false;
+  }
+
   create(params: { projectId: string; fromId: string; toId: string; kind: string }): Link {
     return this.s.tx(() => {
       if (!LINK_KIND_PATTERN.test(params.kind)) throw new PosError('VALIDATION', 'Genre de lien invalide.');
       if (params.fromId === params.toId) throw new PosError('VALIDATION', 'Un élément ne peut pas être lié à lui-même.');
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
-      for (const id of [params.fromId, params.toId]) {
-        const item = this.s.items.get(id);
-        if (item.projectId !== project.id) throw new PosError('VALIDATION', 'Les deux éléments doivent appartenir au même projet.');
-        if (item.deletedAt) throw new PosError('VALIDATION', 'Impossible de lier un élément supprimé.');
+      const from = this.s.items.get(params.fromId);
+      const to = this.s.items.get(params.toId);
+      if (from.projectId !== project.id) throw new PosError('VALIDATION', 'L’élément source doit appartenir au projet du lien.');
+      if (to.projectId !== project.id && !(CROSS_PROJECT_LINK_KINDS as readonly string[]).includes(params.kind)) {
+        throw new PosError('VALIDATION', 'Les deux éléments doivent appartenir au même projet pour ce genre de lien.');
+      }
+      if (from.deletedAt || to.deletedAt) throw new PosError('VALIDATION', 'Impossible de lier un élément supprimé.');
+      if (params.kind === 'depends_on' && this.wouldCycle(params.fromId, params.toId, params.kind)) {
+        throw new PosError('VALIDATION', `Dépendance circulaire : ${to.ref} dépend déjà, directement ou non, de ${from.ref}.`);
       }
       const existing = this.s.db.get<LinkRow>('SELECT * FROM links WHERE from_id = ? AND to_id = ? AND kind = ?', params.fromId, params.toId, params.kind);
       if (existing) return toLink(existing);
@@ -68,7 +95,13 @@ export class LinkService {
         this.s.now(),
         this.s.actor.name,
       );
-      this.s.record({ projectId: project.id, entityKind: 'link', entityId: id, action: 'created', data: { fromId: params.fromId, toId: params.toId, kind: params.kind } });
+      this.s.record({
+        projectId: project.id,
+        entityKind: 'link',
+        entityId: id,
+        action: 'created',
+        data: { fromId: params.fromId, toId: params.toId, kind: params.kind, ...(to.projectId !== project.id ? { toProjectId: to.projectId } : {}) },
+      });
       return toLink(this.s.db.get<LinkRow>('SELECT * FROM links WHERE id = ?', id)!);
     });
   }
