@@ -85,7 +85,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await page.getByLabel('Section du champ Charge (j)').first().selectOption({ label: '(non placé — « Autres informations »)' });
   await expect(page.getByRole('list', { name: 'Champs non placés' })).toContainText('Charge (j)');
   const preview = page.getByRole('region', { name: 'Aperçu du formulaire Action' });
-  await expect(preview.locator('fieldset.form-section[data-section="essentiel"] > legend')).toHaveText('Essentiel');
+  await expect(preview.locator('fieldset.form-section[data-section="informations_generales"] > legend')).toHaveText('Essentiel');
   await expect(preview.locator('fieldset.form-section[data-section="planification"]')).toContainText('Échéance');
   await expect(preview.locator('fieldset.form-section[data-section="_autres"] > legend')).toHaveText('Autres informations');
   await shot(page, 'studio2-01-sections');
@@ -139,7 +139,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText('Méthode simple (copie) · v1.1.0')).toBeVisible();
   await page.getByRole('button', { name: '+ Action' }).click();
-  await expect(dialog.locator('fieldset.form-section[data-section="essentiel"] > legend')).toHaveText('Essentiel');
+  await expect(dialog.locator('fieldset.form-section[data-section="informations_generales"] > legend')).toHaveText('Essentiel');
   await expect(dialog.locator('fieldset.form-section[data-section="planification"]')).toContainText('Échéance');
   await expect(dialog.locator('fieldset.form-section[data-section="_autres"]')).toContainText('Charge (j)');
   await dialog.getByLabel('Titre').fill('Chiffrer la solution');
@@ -149,9 +149,9 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('tab', { name: 'Actions' }).click();
-  await page.locator('.view-list tr[data-item-ref="A-1"]').click();
+  await page.getByRole('button', { name: 'Chiffrer la solution' }).first().click();
   await expect(dialog.locator('fieldset.form-section[data-section="planification"] #item-f-duree')).toContainText('5');
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
 
   await page.getByRole('tab', { name: 'Risques', exact: true }).click();
   await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
@@ -169,8 +169,66 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await page.getByRole('button', { name: 'Projet Studio 2' }).first().click();
   await expect(page.getByText('Méthode simple (copie) · v1.1.0')).toBeVisible();
   await page.getByRole('tab', { name: 'Actions' }).click();
-  await page.locator('.view-list tr[data-item-ref="A-1"]').click();
+  await page.getByRole('button', { name: 'Chiffrer la solution' }).first().click();
   await expect(page.getByRole('dialog').locator('fieldset.form-section[data-section="planification"] > legend')).toHaveText('Planification');
   await expect(page.getByRole('dialog').locator('#item-f-duree')).toContainText('5');
+  await app.close();
+});
+
+test('Studio 2 : blocs Budget et charge et Réunions saisis sans JSON, conservés après relance', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  page.on('dialog', (d) => void d.accept());
+  await page.getByLabel('Nom de l’espace').fill('Modules');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Modules'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await openMethods(page);
+  await page.getByRole('button', { name: 'Nouvelle méthode' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nom de la méthode').fill('Méthode modules');
+  await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await page.getByRole('tab', { name: 'Modules' }).click();
+
+  // Budget et charge : l'exemple ajoute ses éléments (annoncés) ; seuil d'alerte modifié en pourcentage.
+  const finance = page.getByRole('region', { name: 'Module Budget et charge' });
+  await expect(finance).toContainText('Non configuré');
+  await expect(finance).toContainText('type d’objet « Ligne budgétaire »');
+  await finance.getByRole('button', { name: 'Partir de l’exemple recommandé' }).click();
+  await expect(finance.getByRole('note')).toContainText('Valeurs d’exemple non validées');
+  await expect(finance.getByLabel('Montant prévu')).toHaveValue('montant_prevu');
+  await finance.getByLabel('Seuil d’alerte (% de l’enveloppe ou du prévu)').fill('80');
+  await expect(finance.getByLabel('Devise affichée')).toHaveValue('€');
+  // Méthode vierge sans type « action » : la charge n'est pas suivie par l'exemple.
+  await expect(finance).toContainText('Charge non suivie.');
+
+  // Réunions : type par défaut du module, puis un second type avec une section supplémentaire.
+  const meetings = page.getByRole('region', { name: 'Module Réunions' });
+  await meetings.getByRole('button', { name: 'Partir de l’exemple recommandé' }).click();
+  await meetings.getByLabel('Libellé du nouveau type de réunion').fill('Comité de pilotage');
+  await meetings.getByRole('button', { name: 'Ajouter le type de réunion' }).click();
+  const committee = meetings.getByRole('group', { name: 'Type de réunion Comité de pilotage' });
+  await committee.getByLabel('Titre de la nouvelle section').fill('Arbitrages');
+  await committee.getByRole('button', { name: 'Ajouter la section' }).click();
+  await committee.getByLabel('Titre de la section 1 (Comité de pilotage)').fill('');
+  const validation = page.getByRole('region', { name: 'Validation de la méthode' });
+  await expect(validation).toContainText('Libellé obligatoire.');
+  await committee.getByLabel('Titre de la section 1 (Comité de pilotage)').fill('Présents');
+  await committee.getByLabel('Ordre du jour type (un point par ligne, facultatif)').fill('Avancement\nArbitrages');
+  await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+  await shot(page, 'studio2-06-modules');
+  await app.close();
+
+  // Relance : le brouillon conserve les blocs saisis.
+  ({ app, page } = await launch(s));
+  await openMethods(page);
+  await page.getByRole('button', { name: /^Modifier .*Méthode modules/ }).click();
+  await page.getByRole('tab', { name: 'Modules' }).click();
+  await expect(page.getByRole('region', { name: 'Module Budget et charge' }).getByLabel('Seuil d’alerte (% de l’enveloppe ou du prévu)')).toHaveValue('80');
+  const again = page.getByRole('region', { name: 'Module Réunions' }).getByRole('group', { name: 'Type de réunion Comité de pilotage' });
+  await expect(again.getByLabel('Titre de la section 1 (Comité de pilotage)')).toHaveValue('Présents');
+  await expect(again.getByLabel('Ordre du jour type (un point par ligne, facultatif)')).toHaveValue('Avancement\nArbitrages');
+  await expect(page.getByRole('region', { name: 'Module Risques' })).toContainText('Non configuré');
   await app.close();
 });
