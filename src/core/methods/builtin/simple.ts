@@ -1,7 +1,10 @@
 /**
  * Méthode fournie « simple » : actions, décisions et réunions, sans phase imposée.
  * Exemple générique de produit (aucune règle Exempleville). Modifiable par copie dans le Studio.
- * Toute modification doit incrémenter `version` : une version publiée est immuable.
+ * Toute modification doit incrémenter `version` : une version publiée est immuable. Avant de modifier,
+ * figer la version courante dans `simple-<version>.ts` et l'ajouter au catalogue.
+ *
+ * 1.1.0 : l'état « Bloquée » des actions signale un blocage (remonté par le cockpit).
  */
 import type { MethodDefinition } from '../../contracts/method';
 
@@ -9,7 +12,7 @@ export const simpleMethod: MethodDefinition = {
   format: 'project-os/method',
   formatVersion: 1,
   key: 'builtin.simple',
-  version: '1.0.0',
+  version: '1.1.0',
   name: 'Méthode simple',
   description:
     'Pour démarrer vite : actions suivies en liste, Kanban, planning et calendrier ; registre des décisions ; réunions. Aucune phase imposée.',
@@ -85,7 +88,7 @@ export const simpleMethod: MethodDefinition = {
       states: [
         { key: 'a_faire', label: 'À faire', category: 'todo' },
         { key: 'en_cours', label: 'En cours', category: 'active' },
-        { key: 'bloquee', label: 'Bloquée', category: 'active', color: '#b45309' },
+        { key: 'bloquee', label: 'Bloquée', category: 'active', color: '#b45309', blocked: true },
         { key: 'terminee', label: 'Terminée', category: 'done' },
         { key: 'annulee', label: 'Annulée', category: 'cancelled' },
       ],

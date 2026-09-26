@@ -62,7 +62,8 @@ Une méthode est un document JSON au format `project-os/method` v1 (`src/core/co
 - `projectFields` : champs de la fiche projet ;
 - `objectTypes` : types d'objets (action, décision, réunion… ou tout type créé dans le Studio), chacun avec
   `fields` (10 types de champ), `refPrefix` (références lisibles), `workflow`, `traits`, `roles` ;
-- `workflows` : états (avec une **catégorie** `todo | active | done | cancelled`), état initial, transitions
+- `workflows` : états (avec une **catégorie** `todo | active | done | cancelled` et un indicateur facultatif
+  `blocked` signalant un blocage), état initial, transitions
   facultatives avec **conditions déclaratives** et commentaire obligatoire ;
 - `views` : vues `list | kanban | timeline | calendar` et leurs types/colonnes ;
 - `phases` : déclaratives (exécution prévue avec UC-09/UC-20) ;
