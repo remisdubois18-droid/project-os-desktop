@@ -190,7 +190,12 @@ export function ItemEditor({
 
   const remove = async () => {
     if (!item) return;
-    if (!window.confirm(`Supprimer ${item.ref} « ${item.title} » ? L’élément restera visible dans l’historique.`)) return;
+    // Dépendances entrantes (UC-21) : d'autres éléments, éventuellement d'autres projets, attendent celui-ci.
+    const incoming = await call('links.list', { projectId, itemId: item.id, kind: 'depends_on', includeIncoming: true })
+      .then((links) => links.filter((l) => l.toId === item.id).length)
+      .catch(() => 0);
+    const warning = incoming > 0 ? `\n\nAttention : ${incoming} élément(s) en dépendent ; la dépendance sera signalée en conflit.` : '';
+    if (!window.confirm(`Supprimer ${item.ref} « ${item.title} » ? L’élément restera visible dans l’historique.${warning}`)) return;
     try {
       await call('items.delete', { id: item.id, rev: item.rev });
       toast.success(`Suppression enregistrée : ${item.ref}`);

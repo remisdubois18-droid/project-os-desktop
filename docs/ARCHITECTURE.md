@@ -165,7 +165,7 @@ configuré dans le Studio ne demande aucune migration de schéma.
 | `documents` (chantier D) | Modèles DOCX/DOTX, correspondances, génération, copies de travail, versions, divergences | Tables `document_*` (versions de modèle publiées et versions de document immuables par déclencheurs) ; fichiers sous `files/documents/` (versions en lecture seule) ; analyseur XML maîtrisé sans DTD ; événements `document` / `document_template` avec `data.summary` |
 | `risks` (chantier E) | Registre et matrice des risques calculés à la lecture | Aucune table : un risque est un objet ; configuration par le bloc `modules.risks` |
 | `finance` (chantier E) | Budget expliqué, charge et capacités | Table `finance_capacities` ; configuration par le bloc `modules.finance` ; événements `finance_capacity` |
-| `portfolio` (chantier F, en cours) | Indicateurs consolidés, dépendances entre projets, charge partagée | Lit les projets par les services du noyau ; dépendances = liens `depends_on` du noyau |
+| `portfolio` (chantier F) | Indicateurs consolidés, dépendances entre projets, charge partagée | Recalcule à la lecture par les services du noyau (aucune donnée recopiée) ; dépendances = liens `depends_on` du noyau ; table `portfolio_capacities` (capacité partagée) ; événements `portfolio_capacity` |
 
 ## 8. Limites connues et dette assumée
 

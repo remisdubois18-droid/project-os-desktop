@@ -50,6 +50,7 @@ const MODULE_ACTION_LABELS: Record<string, string> = {
   documents: 'Document',
   risks: 'Risques',
   finance: 'Budget et charge',
+  portfolio: 'Portefeuille',
 };
 
 function actionText(action: string): string {
@@ -67,6 +68,7 @@ const KIND_LABELS: Record<string, string> = {
   finance_capacity: 'Capacité',
   document: 'Document',
   document_template: 'Modèle de document',
+  portfolio_capacity: 'Capacité partagée',
 };
 
 function fieldLabel(field: string): string {

@@ -11,7 +11,7 @@ dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de
 | C — Réunions et décisions | [C-reunions.md](C-reunions.md) | `claude/chantier-c-reunions` | `session_01RvMVEwFUVduyiTEzc4UHSM` | UC-29, 30, 32, 33, 34, 35 | **intégré** le 2026-09-26 (`b1b3361`) |
 | D — Documents | [D-documents.md](D-documents.md) | `claude/chantier-d-documents` | `session_01VDbuTkErgLeV7o2RYRo7GQ` | UC-23 à UC-28 | **intégré** le 2026-09-26 (fusion de `5d048bb`) |
 | E — Risques et budget | [E-risques-budget.md](E-risques-budget.md) | `claude/chantier-e-risques-budget` | `session_01SPjCdKvM9NuAHk4y9qwkM8` | UC-17, UC-18 | **intégré** le 2026-09-26 (fusion de `e1981ed`) |
-| F — Portefeuille | [F-portefeuille.md](F-portefeuille.md) | `claude/chantier-f-portefeuille` | `session_0174ajFbPeCozgKbKr8p3Zgm` | UC-21 | lancé le 2026-09-26 à 23:01 UTC (vague 5) |
+| F — Portefeuille | [F-portefeuille.md](F-portefeuille.md) | `claude/chantier-f-portefeuille` | `session_0174ajFbPeCozgKbKr8p3Zgm` | UC-21 | **intégré** le 2026-09-26 (fusion de `1db69d6`) |
 | Coordination | `STATUS.md` | `claude/cool-curie-c6snmd` | session de coordination | UC-09 (exécution), UC-19, UC-20, UC-22 (faits) ; intégration E ; Studio (B-3, UC-08, UC-11) | en cours |
 
 Session de coordination : `session_01DicSTsgHcvBZyier39WbgU`. Les sessions sont consultables dans claude.ai/code.
@@ -66,3 +66,10 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 | D-4 Documentation partagée | Fait (`ARCHITECTURE.md` §7 bis, `DEPENDENCIES.md`, `CONTRACTS.md`) |
 | D-5 Libellés d'historique | Fait : « Document », « Modèle de document » dans le journal |
 | D-6 Messages de l'utilitaire ZIP | Noté : paramètre de libellé à ajouter si d'autres usages apparaissent |
+| F-1 Documentation partagée | Fait (`CONTRACTS.md`, `ARCHITECTURE.md` §7 bis, `STATUS.md`) |
+| F-2 Libellés d'action partagés | Retenue (rangement) : table à déplacer dans `src/core/domain` |
+| F-3 Date d'un jalon de phase | Retenue pour une évolution du format de phase (date prévue facultative) |
+| F-4 Capacité par projet et capacité partagée | **Question ouverte** liée à A5 (ressources et comptes) : laquelle fait foi |
+| F-5 Suppression d'un élément dont d'autres dépendent | Fait : la confirmation de suppression indique le nombre d'éléments qui en dépendent |
+| F-6 Trace dans l'historique du projet amont | Retenue : l'onglet « Dépendances » du projet amont montre déjà « Nécessaire à » ; événement miroir à étudier |
+| F-7 Onglet « Dépendances » pour toute méthode | Non retenue : onglet réservé aux méthodes qui planifient (dates de début et d'échéance ou vue planning) ; dépendances toujours visibles dans le portefeuille |
