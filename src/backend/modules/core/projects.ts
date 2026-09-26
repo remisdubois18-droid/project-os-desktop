@@ -25,6 +25,7 @@ interface ProjectRow {
   updated_at: string;
   updated_by: string;
   rev: number;
+  current_phase: string | null;
 }
 
 export function toProject(r: ProjectRow): Project {
@@ -37,6 +38,7 @@ export function toProject(r: ProjectRow): Project {
     methodVersion: r.method_version,
     status: r.status,
     fields: parseJson<FieldValues>(r.fields, {}),
+    currentPhase: r.current_phase ?? null,
     createdAt: r.created_at,
     createdBy: r.created_by,
     updatedAt: r.updated_at,
@@ -141,6 +143,7 @@ export class ProjectService {
         now,
         who,
       );
+      if (method.definition.phases.length > 0) this.s.phases.initialize(id, method.definition, now);
       this.s.record({
         projectId: id,
         entityKind: 'project',
