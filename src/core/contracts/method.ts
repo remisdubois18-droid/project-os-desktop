@@ -221,6 +221,7 @@ export const TRAITS = [
   'deliverable', // réservé : livrables (UC-09)
   'change', // réservé : demandes de changement (UC-19)
   'cost', // réservé : lignes budgétaires (UC-18)
+  'document', // document géré (module Documents, UC-23 à UC-28) : le statut documentaire est son workflow
 ] as const;
 export type Trait = (typeof TRAITS)[number];
 
