@@ -1,0 +1,30 @@
+/* Module Finance — classes préfixées « finance- » (ne pas modifier styles.css). */
+.finance { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.finance-toolbar { display: flex; flex-wrap: wrap; gap: 10px; }
+.finance-toolbar:empty { display: none; }
+.finance-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.finance-kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
+.finance-kpi h2 { font-size: 0.9rem; margin: 0 0 4px; color: var(--text-2); }
+.finance-kpi-value { font-size: 1.35rem; font-weight: 650; margin: 0 0 6px; }
+.finance-how { margin: 0; }
+.finance-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.finance-block h2 { font-size: 1rem; }
+.finance-block-danger { border-left: 4px solid var(--danger); }
+.finance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.finance-num { text-align: right !important; white-space: nowrap; }
+.finance-negative { color: var(--danger); font-weight: 600; }
+.finance-excluded td { color: var(--muted); }
+.finance-flag { display: inline-block; font-size: 0.78rem; font-weight: 650; border-radius: 999px; padding: 0 8px; border: 1px solid; margin-left: 6px; }
+.finance-flag-danger { color: var(--danger); background: var(--danger-soft); border-color: #f3b8b2; }
+.finance-flag-warning { color: var(--warning); background: var(--warning-soft); border-color: #f0cf94; }
+.finance-alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.finance-alerts .finance-flag { margin-left: 0; }
+.finance-explain { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.finance-workload td, .finance-workload th { vertical-align: middle; }
+.finance-overload { background: var(--danger-soft); color: var(--danger); font-weight: 650; }
+.finance-overload-mark { font-size: 0.8rem; }
+.finance-capacity { display: flex; gap: 6px; align-items: center; }
+.finance-capacity input { width: 80px; }
+.finance-new-capacity { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 12px; }
+.finance-new-capacity label { display: block; font-weight: 560; margin-bottom: 4px; }
+@media (max-width: 1100px) { .finance-grid { grid-template-columns: 1fr; } }
