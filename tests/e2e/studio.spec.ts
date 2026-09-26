@@ -1,0 +1,226 @@
+/**
+ * Chantier B — Studio de méthodes, parcours réels dans l'application assemblée.
+ * Parcours 2 « Méthode personnalisée » : UC-07, UC-08 (vues), UC-10, UC-12, UC-13 (publication, versions).
+ * Parcours packs : UC-13 (export, import dans un autre espace, réimport identique, persistance).
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import { launch, sandbox, shot } from './app';
+
+async function createWorkspace(page: Page, dir: string, name: string) {
+  await page.getByLabel('Nom de l’espace').fill(name);
+  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
+}
+
+async function openMethods(page: Page) {
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
+}
+
+test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await createWorkspace(page, join(s.workspaces, 'Studio'), 'Studio');
+
+  // 1. Catalogue : méthodes fournies, publiées, sans projet.
+  await openMethods(page);
+  const simpleRow = page.locator('tr[data-method="builtin.simple@1.2.0"]');
+  await expect(simpleRow).toContainText('Publiée');
+  await expect(simpleRow).toContainText('Fournie');
+  await shot(page, 'studio-01-catalogue');
+
+  // 2. Copier « Méthode simple » : nouvelle clé user.*.
+  await page.getByRole('button', { name: 'Copier « Méthode simple » v1.2.0' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Nom de la méthode')).toHaveValue('Méthode simple (copie)');
+  await expect(dialog.getByLabel('Clé technique')).toHaveValue('user.methode_simple_copie');
+  await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await expect(page.getByRole('heading', { name: /Méthode simple \(copie\)/ })).toBeVisible();
+  await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
+
+  // 3. Erreur de validation cliquable : elle ramène au champ fautif.
+  await page.getByLabel('Nom de la méthode').fill('');
+  const validation = page.getByRole('region', { name: 'Validation de la méthode' });
+  await expect(validation).toContainText('erreur(s) de validation');
+  await page.getByRole('tab', { name: 'Workflows' }).click();
+  await validation.getByRole('button', { name: 'Libellé obligatoire.' }).click();
+  await expect(page.getByLabel('Nom de la méthode')).toBeFocused();
+  await page.getByLabel('Nom de la méthode').fill('Méthode simple (copie)');
+  await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
+
+  // 4. Ajouter à « Action » le champ « Charge (j) », nombre ≥ 0.
+  await page.getByRole('tab', { name: 'Types d’objets' }).click();
+  await expect(page.getByRole('button', { name: /^Action/ })).toHaveAttribute('aria-current', 'true');
+  await page.getByLabel('Libellé du nouveau champ').fill('Charge (j)');
+  await page.getByLabel('Type du nouveau champ').selectOption({ label: 'Nombre' });
+  await page.getByRole('button', { name: 'Ajouter le champ' }).click();
+  const charge = page.getByRole('group', { name: 'Champ Charge (j)' });
+  await expect(charge).toContainText('charge_j');
+  await charge.getByLabel('Minimum').fill('0');
+  await shot(page, 'studio-02-champ');
+
+  // 5. Workflow des actions : transitions déclarées, état « En validation », transition conditionnée.
+  await page.getByRole('tab', { name: 'Workflows' }).click();
+  await page.getByRole('radio', { name: /^Déclarées/ }).check();
+  await page.getByLabel('Libellé du nouvel état').fill('En validation');
+  await page.getByLabel('Catégorie du nouvel état').selectOption('active');
+  await page.getByRole('button', { name: 'Ajouter l’état' }).click();
+  // Réordonnancement au clavier : « En validation » juste après « En cours ».
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Monter l’état En validation' }).press('Enter');
+  await expect(page.getByLabel('Libellé de l’état 3')).toHaveValue('En validation');
+  await page.getByLabel('Depuis', { exact: true }).selectOption({ label: 'En cours' });
+  await page.getByLabel('Vers', { exact: true }).selectOption({ label: 'En validation' });
+  await page.getByRole('button', { name: 'Ajouter la transition' }).click();
+  const transition = page.getByRole('group', { name: 'Transition En cours → En validation' });
+  await transition.getByRole('button', { name: 'Ajouter une condition' }).click();
+  await transition.getByLabel('Champ de la condition 1').selectOption({ label: 'Responsable' });
+  await expect(transition.getByLabel('Opérateur de la condition 1')).toHaveValue('filled');
+  await expect(transition).toContainText('Résumé : Responsable est renseigné.');
+  await shot(page, 'studio-03-transition');
+
+  // 6. Simulation : aucune alerte ; simulateur interactif fondé sur le moteur du noyau.
+  await page.getByRole('tab', { name: 'Simulation' }).click();
+  await expect(page.getByText(/Aucune alerte : aucun état inaccessible/)).toBeVisible();
+  await page.getByLabel('État actuel de l’exemple').selectOption({ label: 'En cours' });
+  const results = page.getByRole('list', { name: 'Résultat de la simulation interactive' });
+  await expect(results.locator('[data-target="en_validation"]')).toContainText('bloquée');
+  await expect(results.locator('[data-target="en_validation"]')).toContainText('Le champ « Responsable » doit être renseigné.');
+  await page.getByLabel('Responsable (exemple)').fill('Alex');
+  await expect(results.locator('[data-target="en_validation"]')).toContainText('autorisée');
+  await shot(page, 'studio-04-simulation');
+
+  // 7. Enregistrer puis publier après confirmation explicite.
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+  await page.getByRole('button', { name: 'Publier…' }).click();
+  await expect(dialog).toContainText('irréversible');
+  await expect(dialog).toContainText('Simulation : aucune alerte.');
+  await dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { name: /Méthode simple \(copie\) v1\.0\.0/ })).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Workflow Suivi des actions' })).toContainText('En cours → En validation : Responsable est renseigné');
+  // Les propriétés UC-11 et UC-15 de la méthode copiée (formule, contrôles, blocage) sont conservées.
+  const actionType = page.getByRole('article', { name: 'Type Action' });
+  await expect(actionType).toContainText('calculé : (jours entre Début et Échéance + 1)');
+  await expect(actionType).toContainText('L’échéance ne peut pas précéder la date de début.');
+  await expect(page.getByRole('article', { name: 'Workflow Suivi des actions' })).toContainText('signale un blocage');
+  await shot(page, 'studio-05-publiee');
+
+  // 8. Créer un projet avec cette méthode, puis une action avec une charge.
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple \(copie\)/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet personnalisé');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByText('Méthode simple (copie) · v1.0.0')).toBeVisible();
+  await page.getByRole('button', { name: '+ Action' }).click();
+  await dialog.getByLabel('Titre').fill('Chiffrer la solution');
+  await dialog.getByLabel('Charge (j)').fill('2.5');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('tab', { name: 'Actions' }).click();
+  await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Chiffrer la solution');
+
+  // 9. Kanban : la colonne « En validation » existe ; le passage sans responsable est bloqué et expliqué.
+  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await expect(page.locator('.kanban-col[data-state="en_validation"]')).toContainText('En validation');
+  await page.locator('.kanban-card[data-item-ref="A-1"]').dragTo(page.locator('.kanban-col[data-state="en_cours"]'));
+  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'A-1 → En cours' })).toBeVisible();
+  await page.locator('.kanban-card[data-item-ref="A-1"]').dragTo(page.locator('.kanban-col[data-state="en_validation"]'));
+  const alert = page.getByRole('alert').filter({ hasText: 'ne peut pas passer à « En validation »' });
+  await expect(alert).toContainText('Le champ « Responsable » doit être renseigné.');
+  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await shot(page, 'studio-06-kanban-bloque');
+
+  // 10. Nouvelle version 1.1.0 modifiée et publiée ; le projet existant reste en 1.0.0.
+  await openMethods(page);
+  await expect(page.locator('tr[data-method="user.methode_simple_copie@1.0.0"] td').nth(4)).toHaveText('1');
+  await page.getByRole('button', { name: 'Nouvelle version de « Méthode simple (copie) » v1.0.0' }).click();
+  await expect(dialog.getByLabel('Version')).toHaveValue('1.1.0');
+  await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await expect(page.getByRole('heading', { name: /v1\.1\.0/ })).toBeVisible();
+  await page.getByLabel('Description').fill('Version 1.1 : ajout d’une phase de recette.');
+  await page.getByRole('tab', { name: 'Phases' }).click();
+  // Ajout au clavier : saisie puis Entrée.
+  await page.getByLabel('Libellé de la nouvelle phase').fill('Recette');
+  await page.getByLabel('Libellé de la nouvelle phase').press('Enter');
+  await expect(page.getByLabel('Phase 1', { exact: true })).toHaveValue('Recette');
+  await page.getByRole('button', { name: 'Publier…' }).click();
+  await dialog.getByRole('button', { name: 'Publier définitivement la version 1.1.0' }).click();
+  await expect(page.getByRole('heading', { name: /v1\.1\.0/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Phases' })).toContainText('Recette');
+
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projet personnalisé' }).click();
+  await expect(page.getByText('Méthode simple (copie) · v1.0.0')).toBeVisible();
+  await openMethods(page);
+  await expect(page.locator('tr[data-method="user.methode_simple_copie@1.1.0"]')).toContainText('Publiée');
+  await expect(page.locator('tr[data-method="user.methode_simple_copie@1.1.0"] td').nth(4)).toHaveText('0');
+  await expect(page.locator('tr[data-method="user.methode_simple_copie@1.0.0"] td').nth(4)).toHaveText('1');
+  await shot(page, 'studio-07-versions');
+  await app.close();
+});
+
+test('packs : export, import dans un autre espace sans remplacement, persistance après redémarrage', async () => {
+  const s = sandbox();
+  const packFile = join(s.root, 'methode-partagee.json');
+  let { app, page } = await launch(s);
+  await createWorkspace(page, join(s.workspaces, 'Source'), 'Source');
+
+  // Méthode de l'espace publiée puis exportée vers un fichier choisi.
+  await openMethods(page);
+  await page.getByRole('button', { name: 'Nouvelle méthode' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nom de la méthode').fill('Méthode partagée');
+  await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await page.getByRole('tab', { name: 'Types d’objets' }).click();
+  await page.getByLabel('Nouveau type d’objet').fill('Tâche');
+  await page.getByRole('button', { name: 'Ajouter le type' }).click();
+  await page.getByRole('tab', { name: 'Vues' }).click();
+  await page.getByLabel('Libellé de la nouvelle vue').fill('Tableau');
+  await page.getByLabel('Genre de la nouvelle vue').selectOption('kanban');
+  await page.getByRole('button', { name: 'Ajouter la vue' }).click();
+  await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
+  await page.getByRole('button', { name: 'Publier…' }).click();
+  await dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0' }).click();
+  await expect(page.getByRole('heading', { name: /Méthode partagée v1\.0\.0/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Exporter…' }).click();
+  await dialog.getByLabel('Fichier de destination').fill(packFile);
+  await dialog.getByRole('button', { name: 'Exporter' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(`Pack exporté : ${packFile}`)).toBeVisible();
+
+  // Autre espace : aperçu, import, réimport identique sans effet.
+  await page.getByRole('button', { name: 'Changer d’espace' }).click();
+  await createWorkspace(page, join(s.workspaces, 'Cible'), 'Cible');
+  await openMethods(page);
+  await page.getByRole('button', { name: 'Importer un pack…' }).click();
+  await dialog.getByLabel('Fichier du pack').fill(packFile);
+  await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+  await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Méthode partagée');
+  await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Types d’objets : Tâche');
+  await expect(dialog).toContainText('Nouvelle version');
+  await shot(page, 'studio-08-apercu-import');
+  await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { name: /Méthode partagée v1\.0\.0/ })).toBeVisible();
+  await expect(page.getByText('Importée', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Retour au catalogue' }).click();
+  await page.getByRole('button', { name: 'Importer un pack…' }).click();
+  await dialog.getByLabel('Fichier du pack').fill(packFile);
+  await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+  await expect(dialog).toContainText('Déjà présente');
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await app.close();
+
+  // Redémarrage : la méthode importée est toujours là, utilisable pour un projet.
+  ({ app, page } = await launch(s));
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Cible');
+  await openMethods(page);
+  await expect(page.locator('tr[data-method="user.methode_partagee@1.0.0"]')).toContainText('Importée');
+  await app.close();
+});
