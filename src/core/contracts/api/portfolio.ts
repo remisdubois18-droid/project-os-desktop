@@ -1,11 +1,304 @@
 /**
  * CONTRAT DE MODULE « portfolio » — responsable : Chantier F — Portefeuille (UC-21).
  * Les méthodes de ce module sont préfixées par `portfolio.`. Seul le responsable du module modifie ce fichier.
+ *
+ * Principes :
+ * - aucune donnée métier en double : chaque indicateur est recalculé à la lecture à partir des projets sources,
+ *   selon la configuration de la méthode de chaque projet (traits, rôles, catégories d'état, blocs de module) ;
+ * - un indicateur sans objet pour une méthode est « non applicable » (avec la raison), jamais 0 ;
+ * - chaque valeur désigne son projet source et l'onglet où la retrouver (`PortfolioTarget`), et, si possible, les
+ *   objets d'origine ;
+ * - chaque agrégat est accompagné de sa règle de calcul (projets retenus, objets retenus, exclusions) ;
+ * - dépendances : liens `depends_on` du noyau (`links.create` / `links.delete`) ; le module ne crée aucune autre
+ *   forme de lien, il les lit et signale les conflits ;
+ * - charge partagée : somme, sur les projets, de la charge calculée par la configuration `modules.finance.workload`
+ *   de chaque méthode ; la capacité partagée d'une ressource est la seule donnée propre au module.
  */
-import { type ModuleApi } from './common';
+import { z } from 'zod';
+import type { Id, ProjectStatus, Timestamp } from '../entities';
+import type { StateCategory } from '../method';
+import type { WorkloadPeriod, WorkloadPeriodKind } from './finance';
+import { noParams, type ModuleApi } from './common';
 
-export const portfolioParams = {} as const;
+/* ------------------------------------------------------------------ Briques communes */
 
-export interface PortfolioResults {}
+/**
+ * Onglet du projet source où retrouver une valeur : `cockpit`, `phases`, `history`, `view:<clé>`,
+ * `tab:<clé d'onglet de module>` (ex. `tab:risks`, `tab:finance`, `tab:workload`, `tab:dependencies`).
+ */
+export type PortfolioTab = string;
+
+/** Valeur d'indicateur : applicable (avec sa valeur) ou « non applicable » pour la méthode du projet (avec la raison). */
+export type Indicator<T> = { applicable: true; value: T } | { applicable: false; reason: string };
+
+/** Objet d'origine d'une valeur (pour remonter à la source). */
+export interface PortfolioItemRef {
+  id: Id;
+  ref: string;
+  title: string;
+  /** Date utile (échéance, date…), AAAA-MM-JJ. */
+  date: string | null;
+}
+
+/* ------------------------------------------------------------------ Indicateurs par projet */
+
+export interface PortfolioProgress {
+  done: number;
+  /** Objets de travail non annulés (dénominateur). */
+  counted: number;
+  /** Part terminée (0 à 1) ; null si aucun objet de travail. */
+  ratio: number | null;
+  byType: { typeKey: string; label: string; done: number; counted: number }[];
+}
+
+export interface PortfolioPhase {
+  key: string | null;
+  label: string;
+  /** Rang de la phase courante (1…n) et nombre de phases ; null après la dernière phase. */
+  position: number | null;
+  count: number;
+}
+
+export interface PortfolioMilestone {
+  label: string;
+  /** Date du jalon (objet de trait `milestone`) ; null pour le jalon de sortie d'une phase. */
+  date: string | null;
+  /** Objet jalon d'origine ; null pour le jalon de sortie d'une phase. */
+  item: PortfolioItemRef | null;
+  /** `phase` : jalon de sortie de la phase courante ; `item` : prochain objet de trait `milestone`. */
+  source: 'phase' | 'item';
+}
+
+export interface PortfolioRisks {
+  /** Risques ouverts (catégorie d'état « à faire », « en cours » ou sans état), tous types de risque configurés. */
+  open: number;
+  /** Niveau le plus élevé atteint par un risque ouvert ; null si aucun risque ouvert coté. */
+  highest: { key: string; label: string; color: string | null; count: number; isTopOfScale: boolean } | null;
+  /** Risques ouverts sans cotation complète. */
+  unrated: number;
+  /** Risques ouverts au niveau le plus élevé. */
+  items: PortfolioItemRef[];
+}
+
+export interface PortfolioBudget {
+  currency: string;
+  planned: number | null;
+  committed: number | null;
+  actual: number | null;
+  /** Dépassement : engagé ou réalisé supérieur au prévu (totaux du projet ou d'une ligne). */
+  overrun: boolean;
+  /** Messages d'alerte du module Finance (dépassements, seuil). */
+  alerts: string[];
+}
+
+export interface PortfolioActivity {
+  at: Timestamp;
+  actorName: string | null;
+  summary: string;
+}
+
+export interface PortfolioProjectRow {
+  projectId: Id;
+  code: string | null;
+  name: string;
+  status: ProjectStatus;
+  methodKey: string;
+  methodName: string;
+  methodVersion: string;
+  phase: Indicator<PortfolioPhase>;
+  nextMilestone: Indicator<PortfolioMilestone | null>;
+  progress: Indicator<PortfolioProgress>;
+  overdue: Indicator<PortfolioItemRef[]>;
+  blocked: Indicator<PortfolioItemRef[]>;
+  pendingDecisions: Indicator<PortfolioItemRef[]>;
+  risks: Indicator<PortfolioRisks>;
+  budget: Indicator<PortfolioBudget>;
+  /** Dépendances de ce projet (objets de ce projet qui dépendent d'autres objets) en conflit. */
+  dependencyConflicts: number;
+  lastActivity: PortfolioActivity | null;
+  /** Onglet du projet source pour chaque indicateur. */
+  tabs: Record<'phase' | 'nextMilestone' | 'progress' | 'overdue' | 'blocked' | 'pendingDecisions' | 'risks' | 'budget' | 'dependencies' | 'lastActivity', PortfolioTab>;
+}
+
+export interface PortfolioTotal {
+  key: string;
+  label: string;
+  /** Valeur affichée (déjà mise en forme : nombre, montant avec devise…). */
+  value: string;
+  /** Règle de calcul : projets retenus, objets retenus, exclusions. */
+  rule: string;
+  /** Projets qui contribuent à la valeur (pour remonter aux sources). */
+  projectIds: Id[];
+}
+
+export interface PortfolioOverview {
+  today: string;
+  includeClosed: boolean;
+  rows: PortfolioProjectRow[];
+  totals: PortfolioTotal[];
+  /** Projets exclus par le filtre (clôturés ou archivés). */
+  excluded: { count: number; statuses: ProjectStatus[] };
+  /** Règles générales (sélection des projets, non applicable, avancement…). */
+  rules: string[];
+}
+
+/* ------------------------------------------------------------------ Dépendances */
+
+export interface DependencyEnd {
+  itemId: Id;
+  ref: string;
+  title: string;
+  deleted: boolean;
+  typeLabel: string;
+  stateLabel: string | null;
+  category: StateCategory | null;
+  /** Dates utiles lues par les rôles du type : début (`start`) et échéance (`due`, à défaut `date`). */
+  start: string | null;
+  due: string | null;
+  projectId: Id;
+  projectName: string;
+  projectStatus: ProjectStatus;
+}
+
+export type DependencyConflictKind = 'upstream_cancelled' | 'upstream_deleted' | 'upstream_overdue' | 'upstream_after_start' | 'upstream_after_due';
+
+export interface DependencyConflict {
+  kind: DependencyConflictKind;
+  /** Explication en français, avec les références et les dates. */
+  message: string;
+}
+
+export interface DependencyEdge {
+  linkId: Id;
+  /** Projet propriétaire du lien (celui de l'objet aval). */
+  linkProjectId: Id;
+  /** Objet aval : dépend de `upstream`. */
+  downstream: DependencyEnd;
+  /** Objet amont : nécessaire à `downstream`. */
+  upstream: DependencyEnd;
+  crossProject: boolean;
+  conflicts: DependencyConflict[];
+  createdAt: Timestamp;
+  createdBy: string;
+}
+
+export interface DependencyOverview {
+  today: string;
+  /** Projet demandé (onglet « Dépendances ») ; null pour la vue d'ensemble du portefeuille. */
+  projectId: Id | null;
+  edges: DependencyEdge[];
+  conflictCount: number;
+  rules: string[];
+}
+
+export interface DependencyTarget {
+  itemId: Id;
+  ref: string;
+  title: string;
+  typeLabel: string;
+  stateLabel: string | null;
+  projectId: Id;
+  projectName: string;
+}
+
+/* ------------------------------------------------------------------ Charge partagée */
+
+export interface SharedContribution {
+  projectId: Id;
+  projectName: string;
+  itemId: Id;
+  ref: string;
+  title: string;
+  load: number;
+}
+
+export interface SharedCell {
+  period: string;
+  load: number;
+  overload: boolean;
+  contributions: SharedContribution[];
+}
+
+export interface SharedResource {
+  /** Valeur du champ ressource ; null = objets sans ressource. */
+  resource: string | null;
+  label: string;
+  /** Capacité partagée (par période, dans l'unité du groupe) ; null si non saisie. */
+  capacity: number | null;
+  cells: SharedCell[];
+  total: number;
+  unscheduled: number;
+  overloadedPeriods: number;
+  /** Charge totale par projet. */
+  byProject: { projectId: Id; projectName: string; total: number }[];
+}
+
+/** Charges d'une même unité (les unités différentes ne sont jamais additionnées). */
+export interface SharedWorkloadGroup {
+  unit: string;
+  periods: WorkloadPeriod[];
+  resources: SharedResource[];
+  unscheduled: SharedContribution[];
+}
+
+export interface SharedWorkload {
+  period: WorkloadPeriodKind;
+  includeClosed: boolean;
+  groups: SharedWorkloadGroup[];
+  /** Projets retenus et, pour chacun, si la charge est configurée par sa méthode (sinon : non applicable, raison). */
+  projects: { projectId: Id; projectName: string; configured: boolean; unit: string | null; reason: string | null }[];
+  alerts: { unit: string; resource: string; period: string; message: string }[];
+  explanations: string[];
+}
+
+export interface SharedCapacity {
+  resource: string;
+  unit: string;
+  period: WorkloadPeriodKind;
+  capacity: number;
+  updatedAt: Timestamp;
+  updatedBy: string;
+}
+
+/* ------------------------------------------------------------------ Méthodes */
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
+const periodKind = z.enum(['week', 'month']);
+
+export const portfolioParams = {
+  /** Tableau du portefeuille : indicateurs par projet et synthèses, calculés à la date `today` (poste de l'utilisateur). */
+  'portfolio.overview': z.strictObject({ today: isoDate, includeClosed: z.boolean().optional() }),
+  /**
+   * Dépendances (`depends_on`) avec conflits. Avec `projectId` : dépendances dont un des deux objets appartient au
+   * projet (quel que soit l'état des projets). Sans : vue d'ensemble, limitée aux projets actifs sauf `includeClosed`.
+   */
+  'portfolio.dependencies': z.strictObject({ today: isoDate, projectId: z.string().min(1).max(64).optional(), includeClosed: z.boolean().optional() }),
+  /** Cibles possibles d'une dépendance : objets non supprimés des projets actifs, filtrés par texte. */
+  'portfolio.targets': z.strictObject({
+    projectId: z.string().min(1).max(64),
+    fromId: z.string().min(1).max(64).optional(),
+    query: z.string().max(200).optional(),
+    limit: z.number().int().min(1).max(200).optional(),
+  }),
+  /** Charge partagée par ressource et par période, sur l'ensemble des projets. */
+  'portfolio.workload': z.strictObject({ period: periodKind.default('week'), includeClosed: z.boolean().optional() }),
+  'portfolio.capacities': noParams,
+  /** Saisit (ou retire avec `null`) la capacité partagée d'une ressource, dans une unité et par période. */
+  'portfolio.setCapacity': z.strictObject({
+    resource: z.string().trim().min(1, 'Ressource obligatoire.').max(200),
+    unit: z.string().trim().min(1, 'Unité obligatoire.').max(20),
+    period: periodKind,
+    capacity: z.number().finite().min(0, 'La capacité ne peut pas être négative.').max(1_000_000).nullable(),
+  }),
+} as const;
+
+export interface PortfolioResults {
+  'portfolio.overview': PortfolioOverview;
+  'portfolio.dependencies': DependencyOverview;
+  'portfolio.targets': DependencyTarget[];
+  'portfolio.workload': SharedWorkload;
+  'portfolio.capacities': SharedCapacity[];
+  'portfolio.setCapacity': SharedCapacity[];
+}
 
 export type PortfolioApi = ModuleApi<typeof portfolioParams, PortfolioResults>;

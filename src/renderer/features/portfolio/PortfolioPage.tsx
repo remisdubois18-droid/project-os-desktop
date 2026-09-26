@@ -1,0 +1,71 @@
+/**
+ * Section d'espace « Portefeuille » (UC-21) : indicateurs consolidés, dépendances entre projets et charge partagée.
+ * Tout est recalculé par le backend à partir des projets sources et rechargé après chaque écriture validée.
+ */
+import { useState } from 'react';
+import type { DependencyOverview, PortfolioOverview } from '../../../core/contracts/api/portfolio';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { ErrorBanner, Spinner, Tabs } from '../../components/ui';
+import { IndicatorsPanel } from './IndicatorsPanel';
+import { DependencyTable, Rules, todayIso } from './shared';
+import { WorkloadPanel } from './WorkloadPanel';
+
+type PanelKey = 'indicators' | 'dependencies' | 'workload';
+
+function DependenciesPanel({ includeClosed }: { includeClosed: boolean }) {
+  const today = todayIso();
+  const q = useQuery<DependencyOverview>(() => call('portfolio.dependencies', { today, includeClosed }), [today, includeClosed]);
+  if (q.error) return <ErrorBanner error={q.error} />;
+  if (!q.data) return <Spinner />;
+  const d = q.data;
+  return (
+    <div className="portfolio-panel">
+      <p className="portfolio-summary" data-portfolio="conflits">
+        {d.edges.length} dépendance(s), dont <strong>{d.conflictCount} en conflit</strong>.
+      </p>
+      {d.edges.length === 0 ? (
+        <p className="muted">Aucune dépendance. Ajoutez-en depuis l’onglet « Dépendances » d’un projet.</p>
+      ) : (
+        <DependencyTable edges={d.edges} currentProjectId={null} caption="Dépendances du portefeuille" testId="dependances" />
+      )}
+      <Rules rules={d.rules} />
+    </div>
+  );
+}
+
+export function PortfolioPage() {
+  const [panel, setPanel] = useState<PanelKey>('indicators');
+  const [includeClosed, setIncludeClosed] = useState(false);
+  const today = todayIso();
+  const overview = useQuery<PortfolioOverview>(() => call('portfolio.overview', { today, includeClosed }), [today, includeClosed]);
+  return (
+    <div className="page portfolio">
+      <header className="page-header">
+        <div>
+          <h1>Portefeuille</h1>
+          <p className="muted">Indicateurs recalculés à partir de chaque projet, selon sa méthode. Cliquez une valeur pour ouvrir le projet source.</p>
+        </div>
+      </header>
+      <div className="portfolio-toolbar">
+        <input id="portfolio-include-closed" type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} />
+        <label htmlFor="portfolio-include-closed">Inclure les projets clôturés et archivés</label>
+      </div>
+      <Tabs
+        label="Vues du portefeuille"
+        active={panel}
+        onChange={setPanel}
+        tabs={[
+          { key: 'indicators', label: 'Indicateurs' },
+          { key: 'dependencies', label: 'Dépendances' },
+          { key: 'workload', label: 'Charge partagée' },
+        ]}
+      />
+      <div className="tab-panel" role="tabpanel">
+        {panel === 'indicators' && (overview.error ? <ErrorBanner error={overview.error} /> : overview.data ? <IndicatorsPanel data={overview.data} /> : <Spinner />)}
+        {panel === 'dependencies' && <DependenciesPanel includeClosed={includeClosed} />}
+        {panel === 'workload' && <WorkloadPanel includeClosed={includeClosed} />}
+      </div>
+    </div>
+  );
+}
