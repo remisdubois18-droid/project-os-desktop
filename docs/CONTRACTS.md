@@ -131,5 +131,16 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-26 | API noyau / entités | UC-14 : `projects.migrationPlan`, `projects.migrate`, `projects.migrations`, `projects.revertMigration` ; entités `MigrationPlan`, `MigrationRecord` | Additif |
 | 2026-09-26 | Schéma du noyau | Migration `core.0002_project_migrations` (instantanés de migration de projet) | Additif (appliquée à l'ouverture des espaces existants) |
 
+| 2026-09-26 | Module `backup` | Contrat `backup.*` (9 méthodes) intégré ; format d'archive `project-os/backup` v1 ; export `project-os/export` v1 | Additif (module) |
+| 2026-09-26 | Module `meetings` | Contrat `meetings.*` (24 méthodes) intégré ; bloc de méthode `modules.meetings` (`MeetingsConfigSchema`) | Additif (module) |
+| 2026-09-26 | Convention d'historique | Les événements d'un module peuvent porter un résumé français dans `data.summary`, affiché par l'historique | Additif |
+| 2026-09-26 | Méthodes fournies | `builtin.simple` 1.3.0 : vue liste « Registre des réunions » (l'onglet « Réunions » est celui du module) ; 1.2.0 figée | Additif |
+| 2026-09-26 | Noyau | `proposals.reject` refuse désormais un projet clôturé ou archivé (comme `accept`) | Correctif |
+
+Décision de coordination sur la demande A-3 : la lecture **en lecture seule** des tables du noyau par le module
+`backup` (journal, export, résumé de sauvegarde) est tolérée. Toute évolution du schéma du noyau doit donc vérifier
+`tests/integration/audit.test.ts` et `backup.test.ts`. Si le couplage devient gênant, les filtres du journal seront
+déplacés dans un contrat `history.*` enrichi.
+
 À l'intention du chantier B : l'éditeur du Studio devra, à terme, permettre de saisir formules, contrôles et
 transitions dérogeables ; en attendant, il doit **conserver** ces propriétés quand il réécrit une définition.

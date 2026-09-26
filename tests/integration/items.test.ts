@@ -150,6 +150,14 @@ describe('propositions et validation humaine (D-08, socle UC-33/35)', () => {
     await expect(app.call('proposals.accept', { id: p.id })).rejects.toMatchObject({ code: 'CONFLICT' });
   });
 
+  it('refuse de traiter une proposition dans un projet clôturé', async () => {
+    const p = await app.call('proposals.create', { projectId, sourceKind: 'import', targetTypeKey: 'action', payload: { title: 'Importée' } });
+    app.requireSession().db.run(`UPDATE projects SET status = 'closed' WHERE id = ?`, projectId);
+    await expect(app.call('proposals.reject', { id: p.id, note: 'x' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(app.call('proposals.accept', { id: p.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect((await app.call('proposals.list', { projectId }))[0]!.status).toBe('pending');
+  });
+
   it('une proposition rejetée ne crée rien', async () => {
     const p = await app.call('proposals.create', { projectId, sourceKind: 'ai', targetTypeKey: 'decision', payload: { title: 'Tout arrêter' } });
     const r = await app.call('proposals.reject', { id: p.id, note: 'Hors sujet' });

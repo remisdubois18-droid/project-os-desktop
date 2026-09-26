@@ -6,9 +6,9 @@ dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de
 
 | Chantier | Fiche | Branche | Session Cloud | UC | État |
 |---|---|---|---|---|---|
-| A — Résilience de l'espace | [A-resilience.md](A-resilience.md) | `claude/chantier-a-resilience` | `session_01TRU6Auo2sqLsqeBwzjPvMs` | UC-03, UC-37 | lancé le 2026-09-26 |
+| A — Résilience de l'espace | [A-resilience.md](A-resilience.md) | `claude/chantier-a-resilience` | `session_01TRU6Auo2sqLsqeBwzjPvMs` | UC-03, UC-37 | **intégré** le 2026-09-26 (`5a22350`) |
 | B — Studio de méthodes | [B-studio.md](B-studio.md) | `claude/chantier-b-studio` | `session_01Vy4z2Z4rU1sTStPciyf4ob` | UC-07, 08 (vues), 09 (déclaratif), 10, 12, 13 | lancé le 2026-09-26 |
-| C — Réunions et décisions | [C-reunions.md](C-reunions.md) | `claude/chantier-c-reunions` | `session_01RvMVEwFUVduyiTEzc4UHSM` | UC-29, 30, 32, 33, 34, 35 | lancé le 2026-09-26 |
+| C — Réunions et décisions | [C-reunions.md](C-reunions.md) | `claude/chantier-c-reunions` | `session_01RvMVEwFUVduyiTEzc4UHSM` | UC-29, 30, 32, 33, 34, 35 | **intégré** le 2026-09-26 (`b1b3361`) |
 
 Session de coordination : `session_01DicSTsgHcvBZyier39WbgU`. Les sessions sont consultables dans claude.ai/code.
 Intégration : la coordination fusionne chaque branche dans `claude/cool-curie-c6snmd` après `npm run verify` sur
@@ -28,3 +28,19 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 7. Ne pas inventer de règle métier (en particulier Montluçon), ne pas réintroduire `Expression_Besoin`, aucune IA ni
    réseau dans les parcours essentiels, aucune dépendance distribuée sans revue de licence.
 8. Ne pas poser de question bloquante à l'utilisateur (il peut être absent) : consigner la question, avancer sur le reste.
+
+## Suites données aux demandes (2026-09-26)
+
+| Demande | Suite |
+|---|---|
+| A-1 Restaurer depuis l'accueil | Fait : bouton « Restaurer une sauvegarde… » sur l'accueil ; e2e `resilience.spec.ts` passe par ce chemin |
+| A-2 Clé du cadre de l'espace | Fait : `key = identifiant:dossier` |
+| A-3 Lecture des tables du noyau | Tolérée en lecture seule (voir `CONTRACTS.md`) |
+| A-4 Documentation partagée | Fait (`STATUS`, `ARCHITECTURE`, `DEPENDENCIES`) |
+| A-5 Version « 0.0 » hors paquet | Corrigé : version injectée à la construction |
+| C-1 Doublon d'onglet « Réunions » | Fait : `builtin.simple` 1.3.0, vue « Registre des réunions » ; types de réunion par défaut du module conservés |
+| C-2 Historique lisible des événements de module | Fait : affichage de `data.summary` |
+| C-3 Provenance lisible | Fait : « issue de la réunion R-1 « … » » avec ouverture de la fiche |
+| C-4 `proposals.reject` sans contrôle | Corrigé dans le noyau, avec test |
+| C-5 Bouton « Marquer comme tenue » | Non retenu pour l'instant (le workflow du noyau suffit) |
+| Nouvelle fonction | « Modifier mon nom » dans le menu latéral (nom utilisé par l'historique) |

@@ -1,7 +1,9 @@
 // Construit le processus principal et le preload (esbuild) puis l'interface (Vite) dans dist/.
 import { build } from 'esbuild';
 import { build as viteBuild } from 'vite';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
+
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 
 rmSync('dist', { recursive: true, force: true });
 
@@ -15,7 +17,8 @@ const common = {
   logLevel: 'warning',
 };
 
-await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js' });
+// Version du logiciel figée à la construction (app.getVersion() dépend du mode de lancement).
+await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version) } });
 await build({ ...common, entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload/preload.js' });
 await viteBuild({ configFile: 'vite.config.mts', logLevel: 'warn' });
 console.log('Build terminé : dist/');

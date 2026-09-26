@@ -45,7 +45,7 @@ export function App() {
           <Spinner label="Ouverture…" />
         </main>
       ) : workspace ? (
-        <WorkspaceLayout key={workspace.id} workspace={workspace} />
+        <WorkspaceLayout key={`${workspace.id}:${workspace.directory}`} workspace={workspace} />
       ) : (
         <Welcome startupError={startupError} />
       )}

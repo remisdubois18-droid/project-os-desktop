@@ -132,7 +132,15 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
         {active === 'history' && <ProjectHistory ctx={ctx} />}
       </div>
       {editor && (
-        <ItemEditor target={editor} method={ctx.method} items={ctx.items} projectId={project.id} onClose={() => setEditor(null)} />
+        <ItemEditor
+          key={editor.mode === 'edit' ? editor.itemId : `new-${editor.typeKey}`}
+          target={editor}
+          method={ctx.method}
+          items={ctx.items}
+          projectId={project.id}
+          onClose={() => setEditor(null)}
+          onOpenItem={(id) => setEditor({ mode: 'edit', itemId: id })}
+        />
       )}
     </div>
   );
