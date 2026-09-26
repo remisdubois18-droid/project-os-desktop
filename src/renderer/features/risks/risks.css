@@ -24,3 +24,4 @@
 .risks-treatment { max-width: 260px; white-space: pre-wrap; }
 .risks-explain summary { cursor: pointer; font-weight: 600; }
 .risks-explain ul { margin: 8px 0 0; padding-left: 20px; }
+.risks-register .ref { white-space: nowrap; }
