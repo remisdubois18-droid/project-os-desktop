@@ -48,6 +48,8 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
   const phases = useQuery(() => (hasPhases ? call('phases.overview', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, hasPhases], concerns);
   const phaseLabel = (key: string | null) => ctx.method.definition.phases.find((p) => p.key === key)?.label ?? '';
   const moduleCards = cockpitCards().filter((c) => c.isAvailable(ctx));
+  const milestoneDate = phases.data?.phases.find((p) => p.key === phases.data?.current)?.plannedEnd ?? null;
+  const milestoneLate = !!milestoneDate && milestoneDate < today && ctx.project.status === 'active';
 
   return (
     <div className="cockpit">
@@ -98,12 +100,21 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
             <p className="muted small">Aucune réunion à venir.</p>
           )}
         </DashboardCard>
-        <DashboardCard title="Prochain jalon" testId="prochain-jalon">
+        <DashboardCard title="Prochain jalon" testId="prochain-jalon" tone={milestoneLate ? 'danger' : undefined}>
           {hasPhases && phases.data ? (
             phases.data.current ? (
               <p className="small">
-                <strong>{phases.data.milestoneLabel}</strong> (fin de la phase « {phaseLabel(phases.data.current)} ») :{' '}
-                {phases.data.checks.filter((c) => c.ok).length} prérequis rempli(s) sur {phases.data.checks.length}.
+                <strong>{phases.data.milestoneLabel}</strong> (fin de la phase « {phaseLabel(phases.data.current)} »)
+                {milestoneDate ? (
+                  <>
+                    {' '}
+                    prévu le <strong data-milestone-date>{formatDateFr(milestoneDate)}</strong>
+                    {milestoneLate && <strong className="text-danger"> — date dépassée</strong>}
+                  </>
+                ) : (
+                  <span className="muted"> — date non planifiée</span>
+                )}
+                {' '}: {phases.data.checks.filter((c) => c.ok).length} prérequis rempli(s) sur {phases.data.checks.length}.
               </p>
             ) : (
               <p className="muted small">Toutes les phases sont passées : le projet peut être clôturé.</p>
