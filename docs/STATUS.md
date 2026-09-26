@@ -8,7 +8,7 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 
 | Tranche | Contenu | État | Preuve |
 |---|---|---|---|
-| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 259 tests unitaires/intégration, 17 parcours e2e (assemblage A + B + C + D + E + T5 + T6) ; e2e sur `release/linux-unpacked` (tranche 1) |
+| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 261 tests unitaires/intégration, 18 parcours e2e (assemblage A + B + C + D + E + T5 + T6) ; e2e sur `release/linux-unpacked` (tranche 1) |
 | T1-W — installateur Windows | NSIS par utilisateur | Installateur **construit** dans le Cloud (111 Mo, commit 1917871, SHA-256 `66b24c26…62bed`) et **transmis** en 4 morceaux ; **exécution sur Windows non vérifiée** | `npm run dist:win` ; vérification : option A ou B de `VERIFICATION_WINDOWS.md` |
 | T2 — cockpit (coordination) | Onglet « Tableau de bord » du projet | **Intégré, vérifié sous Linux** (hors jalons, faute de type jalon fourni) | `tests/unit/cockpit.test.ts`, `tests/e2e/cockpit.spec.ts` |
 | T6 — changements et références (coordination) | Demandes de changement arbitrées, références immuables successives, comparaison avec l'état initial ; méthode « par phases » 1.0.0 | **Intégré, vérifié sous Linux** | `tests/integration/baselines.test.ts`, `tests/e2e/baselines.spec.ts` |
@@ -72,7 +72,7 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 
 | Parcours | État |
 |---|---|
-| 1. Sans IA (installer → … → clôture) | Partiel : toutes les étapes existent sous Linux ; document disponible avec une méthode ayant un type de trait `document` (demande D-1) ; installation Windows et ouverture dans Word à vérifier |
+| 1. Sans IA (installer → … → clôture) | **Toutes les étapes vérifiées sous Linux** avec les méthodes fournies (espace, méthode, projet, actions et vues, réunion, décision, document généré depuis un modèle — e2e `documents-builtin.spec.ts` —, jalons, clôture) ; installation Windows et ouverture dans Word à vérifier sur le poste |
 | 2. Méthode personnalisée | **Vérifié (Linux)** : copier → objet/champ/workflow → simuler → publier → projet → nouvelle version sans changement silencieux (projet resté sur sa version ; migration explicite UC-14) |
 | 3. Réunion assistée | Partiel : préparation, notes, propositions, validation humaine, même action dans toutes les vues ; transcription (A6) et assistance IA à venir |
 | 4. Résilience | **Vérifié (Linux)** : sauvegarder → fermer → restaurer sur installation propre → données, versions, relations, historique |

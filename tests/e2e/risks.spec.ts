@@ -138,7 +138,7 @@ test('méthode simple fournie : risques, budget et charge prêts à l’emploi, 
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet simple');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode simple · v1.4.0')).toBeVisible();
+  await expect(page.getByText('Méthode simple · v1.5.0')).toBeVisible();
 
   // Configuration d'exemple : probabilité « Probable » (3) × impact « Critique » (4) = 12 → niveau « Critique ».
   const dialog = page.getByRole('dialog');
