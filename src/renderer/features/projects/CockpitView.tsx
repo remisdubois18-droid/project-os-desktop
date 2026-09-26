@@ -2,12 +2,13 @@
  * Tableau de bord du projet (UC-15) : avancement, retards, blocages, prochaine action, décisions attendues,
  * prochaine réunion et prochain jalon, calculés à partir des données réelles (computeCockpit).
  */
-import { useMemo, type ReactNode } from 'react';
+import { Fragment, useMemo } from 'react';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { formatDateTime } from '../../components/ui';
+import { DashboardCard, formatDateTime } from '../../components/ui';
+import { cockpitCards } from '../registry';
 import type { ProjectContext } from '../types';
 import { describeProjectEvent } from './history-text';
 
@@ -21,18 +22,6 @@ function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext
         {[e.stateLabel, e.assignee, e.date ? `${dateLabel ?? 'le'} ${formatDateFr(e.date)}` : null].filter(Boolean).join(' · ')}
       </span>
     </li>
-  );
-}
-
-function Card({ title, count, tone, children, testId }: { title: string; count?: number; tone?: 'danger' | 'warning'; children: ReactNode; testId: string }) {
-  return (
-    <section className={`card cockpit-card ${tone ? `cockpit-${tone}` : ''}`} aria-labelledby={`${testId}-title`} data-cockpit={testId}>
-      <h2 id={`${testId}-title`}>
-        {title}
-        {count !== undefined && <span className="cockpit-count">{count}</span>}
-      </h2>
-      {children}
-    </section>
   );
 }
 
@@ -58,10 +47,11 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
   const hasPhases = ctx.method.definition.phases.length > 0;
   const phases = useQuery(() => (hasPhases ? call('phases.overview', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, hasPhases], concerns);
   const phaseLabel = (key: string | null) => ctx.method.definition.phases.find((p) => p.key === key)?.label ?? '';
+  const moduleCards = cockpitCards().filter((c) => c.isAvailable(ctx));
 
   return (
     <div className="cockpit">
-      <Card title="Avancement" testId="avancement">
+      <DashboardCard title="Avancement" testId="avancement">
         {cockpit.progress.length === 0 ? (
           <p className="muted small">Aucun élément suivi pour l’instant.</p>
         ) : (
@@ -85,10 +75,10 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
             })}
           </ul>
         )}
-      </Card>
+      </DashboardCard>
 
       <div className="cockpit-grid">
-        <Card title="Prochaine action" testId="prochaine-action">
+        <DashboardCard title="Prochaine action" testId="prochaine-action">
           {cockpit.nextAction ? (
             <ul className="cockpit-list">
               <EntryLine e={cockpit.nextAction} ctx={ctx} dateLabel="échéance" />
@@ -96,8 +86,8 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
           ) : (
             <p className="muted small">Aucune action ouverte.</p>
           )}
-        </Card>
-        <Card title="Prochaine réunion" testId="prochaine-reunion">
+        </DashboardCard>
+        <DashboardCard title="Prochaine réunion" testId="prochaine-reunion">
           {cockpit.noMeetingType ? (
             <p className="muted small">La méthode du projet ne prévoit pas de réunions.</p>
           ) : cockpit.nextMeeting ? (
@@ -107,8 +97,8 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
           ) : (
             <p className="muted small">Aucune réunion à venir.</p>
           )}
-        </Card>
-        <Card title="Prochain jalon" testId="prochain-jalon">
+        </DashboardCard>
+        <DashboardCard title="Prochain jalon" testId="prochain-jalon">
           {hasPhases && phases.data ? (
             phases.data.current ? (
               <p className="small">
@@ -127,23 +117,31 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
           ) : (
             <p className="muted small">Aucun jalon à venir.</p>
           )}
-        </Card>
+        </DashboardCard>
       </div>
 
       <div className="cockpit-grid">
-        <Card title="En retard" count={cockpit.overdue.length} tone={cockpit.overdue.length ? 'danger' : undefined} testId="retards">
+        <DashboardCard title="En retard" count={cockpit.overdue.length} tone={cockpit.overdue.length ? 'danger' : undefined} testId="retards">
           <EntryList entries={cockpit.overdue} ctx={ctx} empty="Aucun élément en retard." dateLabel="échéance" />
-        </Card>
-        <Card title="Blocages" count={cockpit.blocked.length} tone={cockpit.blocked.length ? 'warning' : undefined} testId="blocages">
+        </DashboardCard>
+        <DashboardCard title="Blocages" count={cockpit.blocked.length} tone={cockpit.blocked.length ? 'warning' : undefined} testId="blocages">
           <EntryList entries={cockpit.blocked} ctx={ctx} empty="Aucun élément bloqué." dateLabel="échéance" />
-        </Card>
-        <Card title="Décisions attendues" count={cockpit.pendingDecisions.length} testId="decisions">
+        </DashboardCard>
+        <DashboardCard title="Décisions attendues" count={cockpit.pendingDecisions.length} testId="decisions">
           <EntryList entries={cockpit.pendingDecisions} ctx={ctx} empty="Aucune décision en attente." />
-        </Card>
+        </DashboardCard>
       </div>
 
+      {moduleCards.length > 0 && (
+        <div className="cockpit-grid">
+          {moduleCards.map((c) => (
+            <Fragment key={c.key}>{c.render(ctx)}</Fragment>
+          ))}
+        </div>
+      )}
+
       <div className="cockpit-grid">
-        <Card title="À vérifier" count={cockpit.warnings.length} tone={cockpit.warnings.length ? 'warning' : undefined} testId="alertes">
+        <DashboardCard title="À vérifier" count={cockpit.warnings.length} tone={cockpit.warnings.length ? 'warning' : undefined} testId="alertes">
           {cockpit.warnings.length === 0 ? (
             <p className="muted small">Aucune alerte de contrôle.</p>
           ) : (
@@ -158,8 +156,8 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
               ))}
             </ul>
           )}
-        </Card>
-        <Card title="Propositions à valider" count={pending.data?.length ?? 0} testId="propositions">
+        </DashboardCard>
+        <DashboardCard title="Propositions à valider" count={pending.data?.length ?? 0} testId="propositions">
           {pending.data && pending.data.length > 0 ? (
             <ul className="cockpit-list">
               {pending.data.slice(0, 6).map((p) => (
@@ -174,8 +172,8 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
           ) : (
             <p className="muted small">Aucune proposition en attente de validation.</p>
           )}
-        </Card>
-        <Card title="Dernières modifications" testId="activite">
+        </DashboardCard>
+        <DashboardCard title="Dernières modifications" testId="activite">
           {recent.data && recent.data.length > 0 ? (
             <ul className="cockpit-list">
               {recent.data.map((ev) => {
@@ -195,7 +193,7 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
           ) : (
             <p className="muted small">Aucune activité.</p>
           )}
-        </Card>
+        </DashboardCard>
       </div>
     </div>
   );
