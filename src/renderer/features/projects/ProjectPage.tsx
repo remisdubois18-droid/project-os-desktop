@@ -10,6 +10,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner, Tabs } from '../../components/ui';
 import { projectTabs } from '../registry';
 import type { ProjectContext } from '../types';
+import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { PhaseStepper, PhasesTab } from './PhasesTab';
 import { ItemEditor, type EditorTarget } from './ItemEditor';
@@ -70,6 +71,7 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
     ...def.views.map((v) => ({ key: `view:${v.key}`, label: v.label })),
     ...moduleTabs.map((t) => ({ key: `tab:${t.key}`, label: t.label })),
     ...(def.phases.length > 0 ? [{ key: 'phases', label: 'Phases et jalons' }] : []),
+    ...(hasChangeType(ctx) ? [{ key: 'baselines', label: 'Références' }] : []),
     { key: 'sheet', label: 'Fiche projet' },
     { key: 'history', label: 'Historique' },
   ];
@@ -138,6 +140,7 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
         {activeModuleTab && activeModuleTab.render(ctx)}
         {active === 'sheet' && <ProjectSheet key={`${project.id}:${project.rev}`} project={project} method={ctx.method} ctx={ctx} />}
         {active === 'phases' && <PhasesTab ctx={ctx} />}
+        {active === 'baselines' && <BaselinesTab ctx={ctx} />}
         {active === 'history' && <ProjectHistory ctx={ctx} />}
       </div>
       {editor && (

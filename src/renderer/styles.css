@@ -295,6 +295,12 @@ input:disabled, select:disabled, textarea:disabled { background: var(--surface-2
 .decision-kinds { border: none; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
 .decision-kinds legend { font-weight: 600; margin-bottom: 6px; }
 .closure-actions { display: flex; gap: 8px; }
+.baselines-tab { display: grid; gap: 14px; }
+.section-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.section-header h2 { margin: 0; }
+.banner-info { background: var(--info-soft); border-color: #b6c9f5; color: var(--info); }
+.baselines-list tr[aria-current='true'] { background: var(--primary-soft); }
+.text-warning { color: var(--warning); font-weight: 600; }
 
 /* ---------- Tableau de bord ---------- */
 .cockpit { display: grid; gap: 14px; }

@@ -213,4 +213,27 @@ export const coreMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'core.0004_baselines',
+    description: 'Références de projet (instantanés immuables) pour les changements majeurs (UC-19)',
+    up(db) {
+      db.exec(`
+        CREATE TABLE project_baselines (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          number INTEGER NOT NULL,
+          label TEXT NOT NULL,
+          change_id TEXT REFERENCES items (id),
+          captured_at TEXT NOT NULL,
+          captured_by TEXT NOT NULL,
+          snapshot TEXT NOT NULL,
+          UNIQUE (project_id, number)
+        );
+        CREATE TRIGGER project_baselines_no_update BEFORE UPDATE ON project_baselines
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: référence de projet'); END;
+        CREATE TRIGGER project_baselines_no_delete BEFORE DELETE ON project_baselines
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: référence de projet'); END;
+      `);
+    },
+  },
 ];

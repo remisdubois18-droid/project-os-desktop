@@ -1,0 +1,107 @@
+/**
+ * UC-19 — changement majeur : référence initiale, demande instruite puis approuvée avec son impact,
+ * nouvelle référence liée au changement, comparaison avec l'état initial conservé, persistance après relance.
+ */
+import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
+import { launch, sandbox, shot } from './app';
+
+test('changement majeur : nouvelle référence sans écraser l’état initial', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Changements');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Changements'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode par phases/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Portail usagers');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+
+  // Un livrable planifié.
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('tab', { name: 'Livrables' }).click();
+  await page.getByRole('button', { name: '+ Livrable' }).click();
+  await dialog.getByLabel('Titre').fill('Maquettes validées');
+  await dialog.getByLabel('Échéance').fill('2027-03-01');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Référence initiale.
+  await page.getByRole('tab', { name: 'Références' }).click();
+  await expect(page.getByText('Aucune référence enregistrée')).toBeVisible();
+  await page.getByRole('button', { name: 'Créer une référence…' }).click();
+  await expect(dialog.getByLabel('Libellé')).toHaveValue('Référence initiale');
+  await dialog.getByRole('button', { name: 'Enregistrer la référence' }).click();
+  await expect(dialog).toBeHidden();
+  const list = page.locator('.baselines-list');
+  await expect(list.locator('tr[data-baseline="1"]')).toContainText('Référence initiale');
+  await expect(page.locator('.baselines-tab')).toContainText('L’état actuel du projet est identique à cette référence.');
+
+  // Demande de changement : l'approbation exige un impact, puis un commentaire d'arbitrage.
+  await page.getByRole('tab', { name: 'Changements' }).click();
+  await page.getByRole('button', { name: '+ Demande de changement' }).click();
+  await dialog.getByLabel('Titre').fill('Ajouter le paiement en ligne');
+  await dialog.getByLabel('Justification').fill('Demande du comité des usagers');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  const changeRow = page.locator('tr[data-item-ref="C-1"]');
+  await changeRow.getByRole('button', { name: 'Ajouter le paiement en ligne' }).click();
+  await dialog.getByRole('button', { name: 'Instruire' }).click();
+  await expect(dialog.getByRole('button', { name: 'Approuver' })).toBeDisabled();
+  await expect(dialog.locator('.reasons')).toContainText('Décrivez au moins un impact');
+  await dialog.getByLabel('Impact sur le délai (jours)').fill('14');
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog).toBeHidden();
+  await changeRow.getByRole('button', { name: 'Ajouter le paiement en ligne' }).click();
+  await dialog.getByRole('button', { name: 'Approuver' }).click();
+  await dialog.getByLabel('Commentaire pour « Approuver »').fill('Accord du comité de pilotage');
+  await dialog.getByRole('button', { name: 'Confirmer' }).click();
+  await expect(dialog.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(changeRow).toContainText('Approuvée');
+
+  // Le planning bouge en conséquence.
+  await page.getByRole('tab', { name: 'Livrables' }).click();
+  await page.locator('tr[data-item-ref="L-1"]').getByRole('button', { name: 'Maquettes validées' }).click();
+  await dialog.getByLabel('Échéance').fill('2027-03-15');
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Écarts avec la référence initiale, puis nouvelle référence liée au changement approuvé.
+  await page.getByRole('tab', { name: 'Références' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'pas encore donné lieu' })).toContainText('C-1');
+  const dueGap = page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]');
+  await expect(dueGap).toContainText('01/03/2027');
+  await expect(dueGap).toContainText('15/03/2027');
+  await expect(dueGap).toContainText('+14 jours');
+  await expect(page.getByRole('list', { name: 'Éléments ajoutés depuis la référence' })).toContainText('C-1');
+  await page.getByRole('button', { name: 'Créer une référence…' }).click();
+  await expect(dialog.getByLabel('Demande de changement approuvée')).toHaveValue(/.+/);
+  await expect(dialog.getByLabel('Libellé')).toHaveValue('Après C-1 — Ajouter le paiement en ligne');
+  await dialog.getByRole('button', { name: 'Enregistrer la référence' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(list.locator('tr[data-baseline="2"]')).toContainText('C-1');
+  await expect(list.locator('tbody tr')).toHaveCount(2);
+  await expect(page.getByText('pas encore donné lieu')).toHaveCount(0);
+  await expect(page.locator('.baselines-tab')).toContainText('L’état actuel du projet est identique à cette référence.');
+  await page.getByRole('button', { name: 'Comparer à la référence n° 1' }).click();
+  await expect(page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]')).toContainText('+14 jours');
+  await shot(page, '14-references');
+
+  // L'historique trace l'arbitrage et la nouvelle référence.
+  await page.getByRole('tab', { name: 'Historique' }).click();
+  const history = page.locator('.project-history');
+  await expect(history).toContainText('Accord du comité de pilotage');
+  await expect(history).toContainText('Référence n° 2 « Après C-1 — Ajouter le paiement en ligne » enregistrée');
+  await app.close();
+
+  // Relance : les deux références sont conservées, la référence initiale reste comparable.
+  ({ app, page } = await launch(s));
+  await page.getByRole('button', { name: 'Portail usagers' }).first().click();
+  await page.getByRole('tab', { name: 'Références' }).click();
+  await expect(page.locator('.baselines-list tbody tr')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Comparer à la référence n° 1' }).click();
+  await expect(page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]')).toContainText('+14 jours');
+  await app.close();
+});

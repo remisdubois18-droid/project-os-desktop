@@ -14,6 +14,7 @@ export const ACTION_LABELS: Record<string, string> = {
   migrated: 'migration de méthode',
   migration_reverted: 'annulation de migration',
   milestone_decided: 'décision de jalon',
+  baseline_captured: 'nouvelle référence',
   closed: 'clôture',
   reopened: 'réouverture',
   archived: 'archivage',
