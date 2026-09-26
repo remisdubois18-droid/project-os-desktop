@@ -202,3 +202,15 @@ describe('registre et matrice', () => {
     expect(r.explanations[0]).toContain('ne configure pas le module Risques');
   });
 });
+
+describe('configuration recommandée sur toutes les méthodes fournies', () => {
+  it('reste valide combinée à la configuration Finance', async () => {
+    const { BUILTIN_METHODS } = await import('../../src/core/methods/builtin');
+    const { withRecommendedFinance } = await import('../../src/core/finance');
+    for (const m of BUILTIN_METHODS) {
+      const d = withRecommendedRisks(withRecommendedFinance({ ...m, key: `test.${m.key.replace(/\W/g, '_')}`, version: '9.0.0' }));
+      expect(validateMethodDefinition(d).issues, `${m.key} ${m.version}`).toEqual([]);
+      expect(resolveRisksConfig(d).issues).toEqual([]);
+    }
+  });
+});
