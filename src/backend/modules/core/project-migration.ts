@@ -1,0 +1,233 @@
+/**
+ * Migration d'un projet vers une autre version publiée de sa méthode (UC-14). Le projet garde sa version
+ * tant que la migration n'est pas acceptée ; un instantané permet le retour arrière tant que rien n'a été
+ * modifié depuis. Chaque objet transformé reçoit un événement d'historique (valeurs perdues comprises).
+ */
+import { PosError } from '../../../core/contracts/errors';
+import type { FieldValues, Item, MigrationPlan, MigrationRecord, Project } from '../../../core/contracts/entities';
+import { diffRecords } from '../../../core/domain/diff';
+import { newId } from '../../../core/domain/ids';
+import { findType } from '../../../core/domain/method-model';
+import { migrateFieldValues, migrateState, planMethodMigration, type StateMappings } from '../../../core/domain/migration';
+import { parseJson } from '../../util/json';
+import type { WorkspaceSession } from '../../workspace/session';
+import { notFound, requireRev } from './errors';
+
+interface MigrationRow {
+  id: string;
+  project_id: string;
+  from_version: string;
+  to_version: string;
+  at: string;
+  by: string;
+  snapshot: string;
+  event_seq: number;
+  reverted_at: string | null;
+  reverted_by: string | null;
+}
+
+interface Snapshot {
+  project: { method_version: string; fields: FieldValues; rev: number };
+  items: { id: string; fields: FieldValues; state: string | null; rev: number }[];
+}
+
+export class ProjectMigrationService {
+  constructor(private readonly s: WorkspaceSession) {}
+
+  private allItems(projectId: string): Item[] {
+    return this.s.items.list({ projectId, includeDeleted: true });
+  }
+
+  plan(projectId: string, toVersion: string, mappings: StateMappings = {}): MigrationPlan {
+    const project = this.s.projects.get(projectId);
+    if (toVersion === project.methodVersion) throw new PosError('VALIDATION', 'Le projet utilise déjà cette version de la méthode.');
+    const target = this.s.methods.get(project.methodKey, toVersion);
+    if (target.status === 'draft') throw new PosError('VALIDATION', 'Seule une version publiée peut être cible d’une migration.');
+    const from = this.s.projects.methodOf(project);
+    const plan = planMethodMigration({
+      projectId,
+      from,
+      to: target.definition,
+      projectName: project.name,
+      projectFields: project.fields,
+      items: this.allItems(projectId),
+      mappings,
+    });
+    if (project.status !== 'active') plan.blocking.push('Le projet est clôturé ou archivé : il ne peut pas changer de version de méthode.');
+    return plan;
+  }
+
+  migrate(params: { id: string; rev: number; toVersion: string; stateMappings?: StateMappings | undefined; acceptDataLoss?: boolean | undefined }): {
+    project: Project;
+    migration: MigrationRecord;
+  } {
+    return this.s.tx(() => {
+      const project = this.s.projects.get(params.id);
+      requireRev(project.rev, params.rev);
+      const mappings = params.stateMappings ?? {};
+      const plan = this.plan(project.id, params.toVersion, mappings);
+      if (plan.blocking.length) throw new PosError('VALIDATION', plan.blocking[0]!, plan.blocking.map((message) => ({ message })));
+      const missing = plan.stateMappings.filter((m) => {
+        const target = mappings[m.typeKey]?.[m.fromState];
+        return !target || !m.candidates.some((c) => c.key === target);
+      });
+      if (missing.length) {
+        throw new PosError(
+          'VALIDATION',
+          'Choisissez le nouvel état des éléments dont l’état disparaît.',
+          missing.map((m) => ({ path: `stateMappings.${m.typeKey}.${m.fromState}`, message: `État « ${m.fromLabel} » (${m.itemCount} élément(s)) : correspondance requise.` })),
+        );
+      }
+      if (plan.dataLoss.length > 0 && !params.acceptDataLoss) {
+        throw new PosError('VALIDATION', `Cette migration supprime ${plan.dataLoss.length} valeur(s) : confirmez explicitement la perte (elles restent dans l’historique).`, plan.dataLoss);
+      }
+
+      const from = this.s.projects.methodOf(project);
+      const to = this.s.methods.definition(project.methodKey, params.toVersion);
+      const items = this.allItems(project.id);
+      const migrationId = newId();
+      const snapshot: Snapshot = {
+        project: { method_version: project.methodVersion, fields: project.fields, rev: project.rev },
+        items: items.map((i) => ({ id: i.id, fields: i.fields, state: i.state, rev: i.rev })),
+      };
+      const now = this.s.now();
+      const who = this.s.actor.name;
+
+      for (const item of items) {
+        const fromType = findType(from, item.typeKey)!;
+        const toType = findType(to, item.typeKey)!;
+        const { values, dropped } = migrateFieldValues(fromType.fields, toType.fields, item.fields, item.title);
+        const { state } = migrateState(from, to, item, mappings);
+        const changes = [...diffRecords(item.fields, values, 'fields.'), ...diffRecords({ state: item.state }, { state })];
+        if (changes.length === 0) continue;
+        this.s.db.run(
+          'UPDATE items SET fields = ?, state = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+          JSON.stringify(values),
+          state,
+          now,
+          who,
+          item.id,
+        );
+        this.s.record({
+          projectId: project.id,
+          entityKind: 'item',
+          entityId: item.id,
+          action: 'migrated',
+          changes,
+          data: { ref: item.ref, fromVersion: project.methodVersion, toVersion: params.toVersion, dropped },
+          correlationId: migrationId,
+        });
+      }
+      const projectValues = migrateFieldValues(from.projectFields, to.projectFields, project.fields, project.name);
+      this.s.db.run(
+        'UPDATE projects SET method_version = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        params.toVersion,
+        JSON.stringify(projectValues.values),
+        now,
+        who,
+        project.id,
+      );
+      const ev = this.s.record({
+        projectId: project.id,
+        entityKind: 'project',
+        entityId: project.id,
+        action: 'migrated',
+        changes: [{ field: 'methodVersion', before: project.methodVersion, after: params.toVersion }, ...diffRecords(project.fields, projectValues.values, 'fields.')],
+        data: { migrationId, stateMappings: mappings, dataLoss: plan.dataLoss.length, ruleViolations: plan.ruleViolations.length },
+        correlationId: migrationId,
+      });
+      this.s.db.run(
+        `INSERT INTO project_migrations (id, project_id, from_version, to_version, at, by, snapshot, event_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        migrationId,
+        project.id,
+        project.methodVersion,
+        params.toVersion,
+        now,
+        who,
+        JSON.stringify(snapshot),
+        ev.seq,
+      );
+      return { project: this.s.projects.get(project.id), migration: this.record(this.row(migrationId)) };
+    });
+  }
+
+  private row(id: string): MigrationRow {
+    const row = this.s.db.get<MigrationRow>('SELECT * FROM project_migrations WHERE id = ?', id);
+    if (!row) throw notFound('Migration', id);
+    return row;
+  }
+
+  private revertible(row: MigrationRow): boolean {
+    if (row.reverted_at) return false;
+    const later = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND seq > ?', row.project_id, row.event_seq);
+    return Number(later?.n ?? 0) === 0;
+  }
+
+  private record(row: MigrationRow): MigrationRecord {
+    return {
+      id: row.id,
+      projectId: row.project_id,
+      fromVersion: row.from_version,
+      toVersion: row.to_version,
+      at: row.at,
+      by: row.by,
+      revertedAt: row.reverted_at,
+      revertedBy: row.reverted_by,
+      revertible: this.revertible(row),
+    };
+  }
+
+  list(projectId: string): MigrationRecord[] {
+    this.s.projects.get(projectId);
+    return this.s.db.all<MigrationRow>('SELECT * FROM project_migrations WHERE project_id = ? ORDER BY at DESC, rowid DESC', projectId).map((r) => this.record(r));
+  }
+
+  revert(params: { id: string; rev: number; migrationId: string }): Project {
+    return this.s.tx(() => {
+      const project = this.s.projects.get(params.id);
+      requireRev(project.rev, params.rev);
+      const row = this.row(params.migrationId);
+      if (row.project_id !== project.id) throw notFound('Migration', params.migrationId);
+      if (row.reverted_at) throw new PosError('CONFLICT', 'Cette migration a déjà été annulée.');
+      if (!this.revertible(row)) {
+        throw new PosError('CONFLICT', 'Le projet a été modifié depuis la migration : le retour arrière automatique n’est plus possible.');
+      }
+      const snap = parseJson<Snapshot>(row.snapshot, { project: { method_version: row.from_version, fields: {}, rev: 0 }, items: [] });
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      for (const saved of snap.items) {
+        const current = this.s.items.get(saved.id);
+        const changes = [...diffRecords(current.fields, saved.fields, 'fields.'), ...diffRecords({ state: current.state }, { state: saved.state })];
+        if (changes.length === 0) continue;
+        this.s.db.run(
+          'UPDATE items SET fields = ?, state = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+          JSON.stringify(saved.fields),
+          saved.state,
+          now,
+          who,
+          saved.id,
+        );
+        this.s.record({ projectId: project.id, entityKind: 'item', entityId: saved.id, action: 'migration_reverted', changes, data: { ref: current.ref }, correlationId: row.id });
+      }
+      this.s.db.run(
+        'UPDATE projects SET method_version = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        snap.project.method_version,
+        JSON.stringify(snap.project.fields),
+        now,
+        who,
+        project.id,
+      );
+      this.s.db.run('UPDATE project_migrations SET reverted_at = ?, reverted_by = ? WHERE id = ?', now, who, row.id);
+      this.s.record({
+        projectId: project.id,
+        entityKind: 'project',
+        entityId: project.id,
+        action: 'migration_reverted',
+        changes: [{ field: 'methodVersion', before: project.methodVersion, after: snap.project.method_version }],
+        data: { migrationId: row.id },
+        correlationId: row.id,
+      });
+      return this.s.projects.get(project.id);
+    });
+  }
+}
