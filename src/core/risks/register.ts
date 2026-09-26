@@ -172,8 +172,8 @@ export function computeRiskRegister(def: MethodDefinition, state: RisksConfigSta
   const thresholds = legend.map((l) => `${l.label} à partir de ${l.min}`).join(', ');
   const scopeText =
     scope === 'open'
-      ? `Sélection : ${type.pluralLabel.toLowerCase()} ouverts (états « à faire » ou « en cours » du workflow), ${rows.length} au total.`
-      : `Sélection : tous les ${type.pluralLabel.toLowerCase()}, y compris clos et écartés, ${rows.length} au total.`;
+      ? `Sélection : « ${type.pluralLabel} » dans un état « à faire » ou « en cours » du workflow (${rows.length}).`
+      : `Sélection : « ${type.pluralLabel} » dans tous les états, y compris terminés et annulés (${rows.length}).`;
 
   return {
     configured: true,

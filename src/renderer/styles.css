@@ -172,6 +172,10 @@ input:disabled, select:disabled, textarea:disabled { background: var(--surface-2
 .tab { background: none; border: none; border-bottom: 3px solid transparent; padding: 8px 11px; font: inherit; font-weight: 560; color: var(--text-2); cursor: pointer; white-space: nowrap; }
 .tab:hover { color: var(--text); background: var(--surface-2); }
 .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+.tab-groups { flex-wrap: wrap; overflow: visible; row-gap: 2px; }
+.tab-groups .tab { padding: 8px 9px; }
+.tab-group-label { display: flex; align-items: center; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 0 3px 0 2px; }
+.tab-group-next { margin-left: 8px; padding-left: 11px; border-left: 1px solid var(--border); }
 
 /* ---------- Modale ---------- */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(16, 24, 40, 0.45); display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px; z-index: 50; overflow-y: auto; }
