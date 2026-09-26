@@ -1,0 +1,31 @@
+# Configuration de packaging (electron-builder). Nom, identifiant et signature : provisoires,
+# à arbitrer avant diffusion (docs/OPEN_QUESTIONS.md).
+appId: org.projectos.desktop
+productName: Project OS
+copyright: Project OS — nom provisoire
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - '!dist/**/*.map'
+  - package.json
+asar: true
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  # Pas de signature ni d'édition des métadonnées de l'exécutable tant que la politique de
+  # distribution n'est pas décidée (permet aussi la construction depuis Linux sans Wine).
+  signAndEditExecutable: false
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Project OS
+  artifactName: Project-OS-Setup-${version}.${ext}
+linux:
+  target: [dir]
+  category: Office
