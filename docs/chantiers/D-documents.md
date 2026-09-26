@@ -71,3 +71,13 @@
 ## Journal
 
 - 2026-09-26 — fiche créée par la coordination.
+- 2026-09-26 — **Étape 1 (backend + logique pure)**. Base vérifiée verte (`npm run verify` : 10 e2e). Fait : contrat
+  `documents.*` (23 méthodes), logique pure `src/core/documents/` (analyseur XML maîtrisé, emplacements `{{nom}}` /
+  `{{liste.colonne}}` reconstitués sur des runs découpés, rendu en contrôles de contenu balisés `pos:…`, relecture,
+  sources de données, validation des correspondances avec suggestion de renommage, conversions), adaptateur DOCX sur
+  l'utilitaire ZIP partagé, migration `documents.0001_init`, service complet. Vérifié : `npx vitest run
+  tests/unit/documents.test.ts tests/integration/documents.test.ts` → 15 + 12 tests verts ; relecture indépendante de
+  4 DOCX générés (modèle construit et modèle issu d'un paquet Word réel, avant et après modification) par python-docx
+  1.2 + lxml (outil local non distribué) : ZIP intègre, XML bien formé, contrôles relus. LibreOffice est présent dans
+  le conteneur mais refuse de charger tout fichier (« source file could not be loaded ») : non utilisé.
+  Reste : interface (section Modèles, onglet Documents), e2e, documentation.
