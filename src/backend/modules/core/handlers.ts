@@ -48,6 +48,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'baselines.compare': (p) => s().baselines.compare(p.projectId, p.baselineId),
     'phases.overview': (p) => s().phases.overview(p.projectId),
     'phases.decide': (p) => s().phases.decide(p),
+    'phases.plan': (p) => s().phases.plan(p),
 
     'items.list': (p) => s().items.list(p),
     'items.get': (p) => s().items.get(p.id),

@@ -237,7 +237,6 @@ function TypeEditor({ def, ti, onChange }: { def: MethodDefinition; ti: number; 
         scopeLabel={type.label}
         onChange={(fields) => setType({ ...type, fields })}
         onRemove={(key) => onChange(removeTypeField(def, type.key, key))}
-        allowFormula
       />
       <h3>Formulaire</h3>
       <FormLayoutEditor type={type} ti={ti} onChange={setType} />

@@ -1,7 +1,8 @@
 /** UC-09, UC-20, UC-22 — phases exécutées, décisions de jalon, clôture, réouverture, persistance. */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox, shot } from './app';
+import { addDays } from '../../src/core/domain/dates';
+import { isoToday, launch, sandbox, shot } from './app';
 
 test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule puis réouverture', async () => {
   const s = sandbox();
@@ -28,6 +29,15 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('tr[data-item-ref="L-1"]')).toContainText('Cadrage');
+
+  // Planning des jalons (F-3) : date prévue dépassée → signalée au tableau de bord.
+  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  const planned = page.getByLabel('Date prévue du jalon « Validation du cadrage »');
+  await planned.fill(addDays(isoToday(), -3));
+  await planned.press('Enter');
+  await expect(stepper.locator('[aria-current="step"]')).toContainText('jalon le');
+  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await expect(page.locator('[data-cockpit="prochain-jalon"]')).toContainText('date dépassée');
 
   // Jalon non satisfait : prérequis expliqués, seuls refus et dérogation possibles ; refus motivé.
   await page.getByRole('tab', { name: 'Phases et jalons' }).click();
