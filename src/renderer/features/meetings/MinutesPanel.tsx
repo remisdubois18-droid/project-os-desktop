@@ -4,30 +4,68 @@
  */
 import { useState } from 'react';
 import type { MeetingDetail, MinutesDraft } from '../../../core/contracts/api/meetings';
+import { changedSections } from '../../../core/meetings/minutes';
 import { call } from '../../api/client';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
-import { useRunner } from './common';
+import { clearLocalCopy, readLocalCopy, useRunner, writeLocalCopy, type LocalCopy } from './common';
+import { RecoveredBanner } from './RecoveredBanner';
+
+const CHANGE_LABELS = { modified: 'modifiée', added: 'ajoutée', removed: 'retirée' } as const;
+
+/** Corrections non enregistrées retrouvées pour ce brouillon (copie de secours locale). */
+function recoveredBodies(key: string, draft: MinutesDraft): { copy: LocalCopy; bodies: Record<string, string> } | null {
+  const copy = readLocalCopy(key);
+  if (!copy) return null;
+  try {
+    const bodies = JSON.parse(copy.value) as Record<string, string>;
+    const useful = Object.entries(bodies).filter(([k, v]) => typeof v === 'string' && draft.sections.some((s) => s.key === k && s.body !== v));
+    if (useful.length === 0) {
+      clearLocalCopy(key);
+      return null;
+    }
+    return { copy, bodies: Object.fromEntries(useful) };
+  } catch {
+    clearLocalCopy(key);
+    return null;
+  }
+}
 
 function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesDraft }) {
   const meetingId = detail.meeting.id;
-  const [bodies, setBodies] = useState<Record<string, string>>({});
+  const localKey = `minutes:${meetingId}`;
+  const [bodies, setBodiesState] = useState<Record<string, string>>({});
+  const [recovered, setRecovered] = useState(() => recoveredBodies(localKey, draft));
   const [confirmRegen, setConfirmRegen] = useState(false);
   const [reason, setReason] = useState('');
   const { run, error, busy } = useRunner();
   const editable = detail.editable.content;
   const body = (key: string) => bodies[key] ?? draft.sections.find((s) => s.key === key)?.body ?? '';
   const changed = draft.sections.filter((s) => bodies[s.key] !== undefined && bodies[s.key] !== s.body);
-  const nextVersion = (detail.minutesVersions.at(-1)?.version ?? 0) + 1;
-  const isCorrection = nextVersion > 1;
+  const last = detail.minutesVersions.at(-1);
+  const nextVersion = (last?.version ?? 0) + 1;
+  const isCorrection = !!last;
+  const current = draft.sections.map((s) => ({ ...s, body: body(s.key).replace(/\s+$/u, '') }));
+  const diff = changedSections(last?.sections, current);
+  const nothingToPublish = isCorrection && diff.length === 0;
 
+  const setBodies = (next: Record<string, string>) => {
+    setBodiesState(next);
+    const pending = Object.fromEntries(Object.entries(next).filter(([k, v]) => draft.sections.find((s) => s.key === k)?.body !== v));
+    if (Object.keys(pending).length) writeLocalCopy(localKey, JSON.stringify(pending));
+    else clearLocalCopy(localKey);
+  };
   const save = async () => {
     const r = await run(() => call('meetings.saveMinutesDraft', { meetingId, rev: draft.rev, sections: changed.map((s) => ({ key: s.key, body: bodies[s.key]! })) }), 'Corrections enregistrées');
-    if (r) setBodies({});
+    if (r) {
+      clearLocalCopy(localKey);
+      setBodiesState({});
+    }
     return r;
   };
   const regenerate = async () => {
     if (await run(() => call('meetings.generateMinutes', { meetingId }), 'Brouillon régénéré à partir de la réunion')) {
-      setBodies({});
+      clearLocalCopy(localKey);
+      setBodiesState({});
       setConfirmRegen(false);
     }
   };
@@ -41,10 +79,28 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
     <section className="meetings-block" aria-labelledby="meetings-draft-h">
       <h3 id="meetings-draft-h">Brouillon</h3>
       <p className="small muted">
-        Généré le {formatDateTime(draft.generatedAt)} ; dernière modification par {draft.updatedBy} le {formatDateTime(draft.updatedAt)}. Le brouillon reste
-        corrigeable jusqu’à sa publication.
+        Généré le {formatDateTime(draft.generatedAt)} ; dernière modification par {draft.updatedBy} le {formatDateTime(draft.updatedAt)}. {' '}
+        {!editable
+          ? `Brouillon en lecture seule : ${detail.category === 'cancelled' ? 'la réunion est annulée' : 'le projet est clôturé ou archivé'}.`
+          : last
+            ? 'Corriger le brouillon ne modifie aucune version publiée.'
+            : 'Le brouillon reste corrigeable jusqu’à sa publication.'}
       </p>
       <ErrorBanner error={error} />
+      {recovered && editable && (
+        <RecoveredBanner
+          what={`corrections du compte rendu (${Object.keys(recovered.bodies).length} section(s))`}
+          copy={recovered.copy}
+          onRestore={() => {
+            setBodies({ ...bodies, ...recovered.bodies });
+            setRecovered(null);
+          }}
+          onDiscard={() => {
+            clearLocalCopy(localKey);
+            setRecovered(null);
+          }}
+        />
+      )}
       <div className="meetings-minutes-sections">
         {draft.sections.map((s) => (
           <FormField key={s.key} label={s.title} htmlFor={`meetings-min-${s.key}`}>
@@ -82,13 +138,26 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
             )}
             {changed.length > 0 && <span className="small meetings-dirty">Corrections non enregistrées</span>}
           </div>
+          <div className="meetings-publish-info small" role="status" data-publish-info>
+            {last ? (
+              <>
+                La version {last.version} est publiée et figée ({formatDateTime(last.publishedAt)}, {last.publishedBy}) : corriger le brouillon ne la
+                modifie pas. Publier crée la version {nextVersion} ; la version {last.version} reste consultable telle quelle.{' '}
+                {nothingToPublish
+                  ? `Aucune différence avec la version ${last.version} : rien à publier.`
+                  : `Sections qui changeront : ${diff.map((d) => `${d.title} (${CHANGE_LABELS[d.change]})`).join(', ')}.`}
+              </>
+            ) : (
+              <>Première publication : la version 1 sera figée ; toute correction ultérieure créera une nouvelle version.</>
+            )}
+          </div>
           <div className="meetings-publish">
             {isCorrection && (
               <FormField label="Motif de la correction" htmlFor="meetings-min-reason" required hint={`La version ${nextVersion - 1} reste consultable telle quelle.`}>
                 <input id="meetings-min-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} />
               </FormField>
             )}
-            <Button variant="primary" disabled={busy || (isCorrection && !reason.trim())} onClick={() => void publish()}>
+            <Button variant="primary" disabled={busy || nothingToPublish || (isCorrection && !reason.trim())} onClick={() => void publish()}>
               Publier la version {nextVersion}
             </Button>
           </div>
