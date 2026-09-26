@@ -287,27 +287,32 @@ des données réelles (≈ 10 000 objets actifs). Pistes, par gain attendu et da
 4. Backend dans un `utilityProcess` (coordination, `ARCHITECTURE.md` §8) : supprime le gel de l'interface quel que soit
    le module.
 
-### 5. F-3 — Date prévue facultative d'un jalon de phase, propre au projet [proposition]
+### 5. F-3 — Date prévue facultative d'un jalon de phase, propre au projet [livré par la coordination ; écarts signalés]
 
-Principe : la date est une donnée de **planning du projet**, pas de la méthode (versionnée, immuable, partagée par
-plusieurs projets). Variante écartée : champ de projet désigné par la méthode (`PhaseDef.plannedDateField`) — impose
-une nouvelle version de méthode et une migration UC-14 de chaque projet existant pour saisir une date. Variante
-écartée : table `portfolio_*` — les écrans du noyau (Phases, tableau de bord) ne la verraient pas.
+Ma proposition (date propre au projet, colonne facultative sur `project_phases`, API dédiée, événement, écrans
+Phases / tableau de bord / portefeuille) a été **réalisée en parallèle par la coordination** (`638b262`, « proposition
+réversible, à confirmer ») et fusionnée ici. Comparaison [vérifié par lecture du code et des tests] :
 
-| Aspect | Proposition |
-|---|---|
-| Données | Colonne `planned_date TEXT NULL` (AAAA-MM-JJ) sur `project_phases` |
-| Migration | `core.0006_phase_planned_dates` : `ALTER TABLE project_phases ADD COLUMN planned_date TEXT` ; additive ; lignes existantes à NULL (« non planifié ») ; aucune reprise de données ; sauvegarde automatique avant migration (module A) comme toute migration |
-| Données existantes | Inchangées. Projets clôturés : restent sans date (lecture seule). Migration de méthode (UC-14) : une phase conservée garde sa date ; une phase supprimée garde sa ligne orpheline (comportement actuel des statuts), date masquée, retrouvée si la migration est annulée |
-| Contrat noyau (additif) | `PhaseState.plannedDate: string \| null` ; `phases.plan({ projectId, rev, phaseKey, plannedDate: string \| null })` → `PhaseOverview` ; refus `FORBIDDEN` (projet clôturé ou archivé), `VALIDATION` (phase inconnue, phase déjà passée, date invalide), `CONFLICT` (révision) ; événement `phase_planned` dans l'historique du projet (`changes` avant/après, `data.summary` « Jalon « … » prévu le 15/11/2026 ») |
-| Règle | Date informative : aucun blocage. « Jalon dépassé » = date prévue de la phase courante < aujourd'hui et phase non passée |
-| Écrans | « Phases et jalons » : champ date « Date prévue du jalon » par phase non passée ; tableau de bord, encart « Prochain jalon » : date et mention « dépassé » ; portefeuille : `PortfolioMilestone.date` (champ déjà présent) renseigné, mention « dépassé », synthèse « Jalons dépassés » avec sa règle |
-| Hors V1 | Références (UC-19) : les dates prévues ne sont pas capturées (pas de mesure de glissement) ; export JSON : `project_phases` n'y figure pas aujourd'hui (statuts, décisions de jalon non plus — écart existant à signaler au chantier A) |
-| Tests | Noyau : `phases.test.ts` (saisie, effacement, refus clôturé / phase passée / phase inconnue, événement, réouverture, migration qui conserve la date) ; F : `portfolio.test.ts` (date et « dépassé » dans le prochain jalon), `portfolio.spec.ts` ; noyau e2e `phases.spec.ts` (date saisie visible au tableau de bord). `builtin-frozen.test.ts` non concerné (aucune méthode modifiée) |
+| Aspect | Proposé | Livré (`638b262`) | Commentaire |
+|---|---|---|---|
+| Où vit la date | Projet, pas méthode | `project_phases.planned_end` | Conforme ; variante « champ désigné par la méthode » écartée (nouvelle version de méthode + migration UC-14 de chaque projet) |
+| Migration | `ADD COLUMN`, NULL = non planifié | `core.0006_phase_planning`, idem | Conforme ; aucune reprise ; projets existants « date non planifiée » |
+| API | `phases.plan({ projectId, rev, phaseKey, plannedDate })` | `phases.plan({ projectId, phaseKey, plannedEnd })` | **Sans `rev`** : deux saisies concurrentes ne sont pas détectées (le dernier enregistrement l'emporte, les deux sont tracés). Risque faible en mode local mono-utilisateur ; à revoir avec UC-36 |
+| Refus | Projet clôturé, phase inconnue ou passée, date invalide | Idem | Conforme |
+| Événement | `phase_planned` | `milestone_planned`, avant / après, résumé | Conforme |
+| Règle « dépassé » | Date < aujourd'hui, phase non passée | Tableau de bord : date < aujourd'hui et projet actif | Conforme (la date n'existe que pour la phase courante ou à venir) |
+| Portefeuille | Date + « dépassé » + synthèse | Date seule | **Écart corrigé dans ce passage** (voir ci-dessous) |
+| Migration de méthode, références, export | Hors V1 | Non traités | Restent ouverts : dates d'une phase supprimée masquées (ligne orpheline), non capturées par les références (UC-19), absentes de l'export JSON (comme statuts et décisions de jalon : écart existant, chantier A) |
 
-**Version la plus simple** : la colonne, `phases.plan`, le champ date dans « Phases et jalons », l'affichage dans le
-tableau de bord et le portefeuille. Côté F, l'adaptation tient en quelques lignes de `indicators.ts` (lire
-`plannedDate` de la phase courante) : aucune migration du module.
+**Anomalie corrigée (périmètre F) [vérifié]** : le tableau de bord signalait « date dépassée » alors que le
+portefeuille affichait la même date sans la signaler. `PortfolioMilestone.late` (ajout au contrat F) applique la même
+règle (date prévue < aujourd'hui, projet actif) ; mention « Date dépassée » dans la colonne « Prochain jalon » et
+synthèse « Jalons de phase dépassés » avec sa règle. Tests : `tests/unit/portfolio.test.ts` (dépassé, projet
+clôturé non signalé, synthèse), `tests/e2e/portfolio.spec.ts` (jalon planifié par `phases.plan` dans le passé →
+« Date dépassée » et synthèse).
+
+Reste proposé [proposition] : ajouter `rev` à `phases.plan` avec UC-36 ; capturer les dates prévues dans les
+références (glissement de jalon) ; exporter l'état des phases (chantier A).
 
 ### 6. F-4 — Source de vérité de la capacité et allocations par projet [proposition]
 
@@ -369,3 +374,6 @@ F-5 ; un besoin d'**information au fil de l'eau** relève des notifications, pas
 | `npx vitest run tests/unit/portfolio.test.ts tests/integration/portfolio*.test.ts tests/integration/finance.test.ts` | 26 tests verts (+ scénario de mesure ignoré) |
 | `node scripts/run-e2e.mjs tests/e2e/portfolio.spec.ts` (étape « homonymie possible » ajoutée) | vert ; capture `f03-charge-partagee` relue |
 | `PORTFOLIO_BENCH=1 … portfolio-perf.test.ts` (3 tailles) | mesures ci-dessus |
+| `npm run verify` (après fusion de `61b6a3c`) | 285 tests verts, 3 ignorés (scénario de mesure), 22 parcours e2e verts |
+| `git merge origin/claude/cool-curie-c6snmd` (`0f3b248`, dont F-3 `638b262`) | sans conflit |
+| `node scripts/run-e2e.mjs tests/e2e/portfolio.spec.ts tests/e2e/phases.spec.ts` (après correction « date dépassée ») | 2 parcours verts |

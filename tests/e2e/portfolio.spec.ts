@@ -7,6 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays, formatDateFr } from '../../src/core/domain/dates';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox, shot } from './app';
 
 async function createProject(page: Page, method: RegExp, name: string): Promise<void> {
@@ -63,6 +64,17 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await expect(page.locator('[data-portfolio="conflits-projet"]')).toContainText('1 dépendance(s) de ce projet, dont 1 en conflit');
   await shot(page, 'f01-dependances-projet');
 
+  // Jalon de phase de Messagerie planifié dans le passé (F-3) : « date dépassée », comme au tableau de bord.
+  const pastEnd = addDays(today, -2);
+  await page.evaluate(async (plannedEnd) => {
+    const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+    const list = await b.invoke('projects.list', undefined);
+    if (!list.ok) throw new Error(list.error.message);
+    const p = (list.data as { id: string; name: string; currentPhase: string }[]).find((x) => x.name === 'Messagerie')!;
+    const r = await b.invoke('phases.plan', { projectId: p.id, phaseKey: p.currentPhase, plannedEnd });
+    if (!r.ok) throw new Error(r.error.message);
+  }, pastEnd);
+
   // Le portefeuille : indicateurs par projet, non applicable, dépendance en conflit.
   await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
@@ -71,6 +83,9 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await expect(infra).toContainText('Méthode simple');
   await expect(infra.locator('td').nth(1)).toContainText('Non applicable'); // pas de phases dans la méthode simple
   await expect(mess.locator('[data-portfolio-link="phase"]')).toContainText('(1/3)');
+  await expect(mess.locator('[data-portfolio-link="milestone"]')).toContainText(`(${formatDateFr(pastEnd)})`);
+  await expect(mess.locator('[data-portfolio-link="milestone"]')).toContainText('Date dépassée');
+  await expect(page.locator('[data-total="lateMilestones"]')).toContainText('Messagerie');
   await expect(mess.locator('[data-portfolio-link="dependencies"]')).toContainText('⚠ 1');
   await expect(infra.locator('[data-portfolio-link="budget"]')).toContainText('Prévu 0 €');
   await expect(page.locator('[data-total="dependencyConflicts"]')).toContainText('1');
