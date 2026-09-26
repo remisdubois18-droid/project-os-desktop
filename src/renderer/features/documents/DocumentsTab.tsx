@@ -1,0 +1,132 @@
+/** Onglet « Documents » d'un projet (UC-25 à UC-28) : recherche, génération, document sélectionné. */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { DocumentSummary, SearchHit } from '../../../core/contracts/api/documents';
+import { findWorkflow } from '../../../core/domain/method-model';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { useToast } from '../../components/toast';
+import { StateBadge } from '../projects/StateBadge';
+import type { ProjectContext } from '../types';
+import { concernsDocuments } from './common';
+import { DocumentView } from './DocumentView';
+import { GenerateDialog } from './GenerateDialog';
+
+function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null }) {
+  return (
+    <li>
+      <button type="button" className={`documents-row ${selected ? 'selected' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onSelect} data-item-ref={d.item.ref}>
+        <span className="documents-row-title">
+          <span className="ref">{d.item.ref}</span> {d.item.title}
+        </span>
+        <span className="documents-row-meta small">
+          {d.typeLabel}
+          {d.currentVersion !== null ? ` · version ${d.currentVersion}` : ' · sans fichier'}
+          {d.templateName ? ` · ${d.templateName}` : ''}
+        </span>
+        <span className="documents-row-badges">
+          <StateBadge workflow={findWorkflow(ctx.method.definition, d.item.typeKey)} state={d.item.state} />
+          {d.workingCopy === 'modified' && <Badge tone="warning">Modifié hors application</Badge>}
+          {d.archived && <Badge tone="muted">Archivé</Badge>}
+        </span>
+        {excerpt && <span className="documents-excerpt small">{excerpt}</span>}
+      </button>
+    </li>
+  );
+}
+
+export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
+  const [query, setQuery] = useState('');
+  const [archived, setArchived] = useState(false);
+  const toast = useToast();
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  const writable = ctx.project.status === 'active';
+  const list = useQuery(
+    () =>
+      query.trim()
+        ? call('documents.search', { projectId: ctx.project.id, query, includeArchived: archived })
+        : call('documents.list', { projectId: ctx.project.id, includeArchived: archived }).then((docs) => docs.map<SearchHit>((d) => ({ document: d, matchedIn: [], excerpt: null }))),
+    [ctx.project.id, query, archived],
+    concernsDocuments(ctx.project.id),
+  );
+  const [selected, setSelected] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const hits = list.data ?? [];
+  const current = hits.some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
+
+  /** Au retour dans l'application : les fichiers modifiés dans l'éditeur deviennent de nouvelles versions. */
+  const sync = useCallback(async () => {
+    if (!writable) return;
+    try {
+      const recorded = await call('documents.syncExternal', { projectId: ctx.project.id });
+      for (const r of recorded) toastRef.current.success(`${r.ref} : modification hors application enregistrée comme version ${r.version}`);
+    } catch (e) {
+      toastRef.current.error(e instanceof Error ? e.message : String(e));
+    }
+  }, [ctx.project.id, writable]);
+
+  useEffect(() => {
+    void sync();
+    const onFocus = () => void sync();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [sync]);
+
+  return (
+    <div className="documents">
+      <div className="documents-layout">
+        <nav className="documents-list" aria-label="Documents du projet">
+          {writable && (
+            <Button variant="primary" onClick={() => setGenerating(true)} className="documents-wide-btn">
+              Générer un document
+            </Button>
+          )}
+          <FormField label="Rechercher (titre, statut, texte)" htmlFor="documents-search">
+            <input id="documents-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={200} />
+          </FormField>
+          <label className="checkbox small">
+            <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Afficher les documents archivés
+          </label>
+          {writable && (
+            <Button size="sm" variant="ghost" onClick={() => void sync()} title="Enregistre comme nouvelles versions les fichiers modifiés dans l’éditeur du poste">
+              Vérifier les fichiers modifiés
+            </Button>
+          )}
+          <ErrorBanner error={list.error} />
+          {list.loading && !list.data && <Spinner />}
+          {hits.length === 0 ? (
+            <p className="muted small">{query.trim() ? 'Aucun document ne correspond à la recherche.' : 'Aucun document pour l’instant.'}</p>
+          ) : (
+            <ul className="documents-rows" aria-label={query.trim() ? 'Résultats de la recherche' : 'Documents'}>
+              {hits.map((h) => (
+                <DocumentRow key={h.document.item.id} d={h.document} ctx={ctx} selected={h.document.item.id === current} onSelect={() => setSelected(h.document.item.id)} excerpt={h.excerpt} />
+              ))}
+            </ul>
+          )}
+        </nav>
+        <section className="documents-detail" aria-label="Document sélectionné">
+          {current ? (
+            <DocumentView key={current} documentId={current} ctx={ctx} />
+          ) : (
+            <EmptyState title={hits.length ? 'Sélectionnez un document' : 'Aucun document pour l’instant'}>
+              Générez un document prérempli à partir d’un modèle publié : il suit le statut documentaire de la méthode, ses versions sont
+              conservées et il s’ouvre avec l’éditeur de votre poste.
+            </EmptyState>
+          )}
+        </section>
+      </div>
+      {generating && (
+        <GenerateDialog
+          ctx={ctx}
+          onClose={() => setGenerating(false)}
+          onDone={(id) => {
+            setGenerating(false);
+            setQuery('');
+            setSelected(id);
+          }}
+        />
+      )}
+    </div>
+  );
+}
