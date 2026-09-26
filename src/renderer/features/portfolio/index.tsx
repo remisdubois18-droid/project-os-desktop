@@ -1,11 +1,24 @@
 /**
  * Module d'interface « portfolio » — responsable : Chantier F — Portefeuille (UC-21).
- * Aucune section n'est déclarée tant que la fonctionnalité n'est pas réellement disponible.
+ * Section d'espace « Portefeuille » (indicateurs consolidés, dépendances, charge partagée) et onglet de projet
+ * « Dépendances » (disponible pour toute méthode : les dépendances sont des liens du noyau).
  */
 import type { FeatureModule } from '../types';
+import { DependenciesTab } from './DependenciesTab';
+import { PortfolioPage } from './PortfolioPage';
+import './portfolio.css';
 
 export const portfolioFeature: FeatureModule = {
   id: 'portfolio',
-  sections: [],
-  projectTabs: [],
+  sections: [{ key: 'portfolio', label: 'Portefeuille', order: 5, render: () => <PortfolioPage /> }],
+  projectTabs: [
+    {
+      key: 'dependencies',
+      label: 'Dépendances',
+      order: 40,
+      group: 'pilotage',
+      isAvailable: () => true,
+      render: (ctx) => <DependenciesTab ctx={ctx} />,
+    },
+  ],
 };
