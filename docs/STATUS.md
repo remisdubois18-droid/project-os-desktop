@@ -8,9 +8,10 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 
 | Tranche | Contenu | État | Preuve |
 |---|---|---|---|
-| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 167 tests unitaires/intégration, 10 parcours e2e (assemblage A + B + C) ; e2e sur `release/linux-unpacked` (tranche 1) |
+| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 174 tests unitaires/intégration, 11 parcours e2e (assemblage A + B + C + T5) ; e2e sur `release/linux-unpacked` (tranche 1) |
 | T1-W — installateur Windows | NSIS par utilisateur | Installateur **construit** dans le Cloud (111 Mo, commit 1917871, SHA-256 `66b24c26…62bed`) et **transmis** en 4 morceaux ; **exécution sur Windows non vérifiée** | `npm run dist:win` ; vérification : option A ou B de `VERIFICATION_WINDOWS.md` |
 | T2 — cockpit (coordination) | Onglet « Tableau de bord » du projet | **Intégré, vérifié sous Linux** (hors jalons, faute de type jalon fourni) | `tests/unit/cockpit.test.ts`, `tests/e2e/cockpit.spec.ts` |
+| T5 — phases, jalons, clôture (coordination) | Phases exécutées, décisions de jalon, clôture/archivage/réouverture ; méthode fournie « par phases » | **Intégré, vérifié sous Linux** | `tests/integration/phases.test.ts`, `tests/e2e/phases.spec.ts` |
 | T4 — migration de méthode (coordination) | Examen d'impact, migration acceptée, instantané et retour arrière | **Intégré, vérifié sous Linux** | `tests/integration/project-migration.test.ts`, `tests/e2e/migration.spec.ts`, test de mise à jour d'un espace ancien |
 | T3 — règles, calculs, dérogations (coordination) | Champs calculés, contrôles, comparaison entre champs, dérogations ; méthode simple 1.2.0 | **Intégré, exécution vérifiée sous Linux** | `tests/unit/rules-formulas.test.ts`, `tests/integration/rules.test.ts`, `tests/e2e/rules.spec.ts` |
 | Vague 3 — chantier A | Résilience : sauvegarde, restauration, export, journal | **Intégré le 2026-09-26, vérifié sous Linux** | `b1b3361` ; `npm run verify` sur l'assemblage |
@@ -29,7 +30,7 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 | UC-06 | Importer un projet | Vague 5 | — | non commencé | Provenance « import » prévue au contrat |
 | UC-07 | Objets, champs, relations | Noyau T1 + B (intégré) | Coordination / B | vérifié (Linux) | Studio : types, champs (10 types, options, défauts, bornes, références), champs projet ; e2e `studio.spec.ts` (champ « Charge (j) » créé puis utilisé dans un projet) |
 | UC-08 | Formulaires, vues, tableaux de bord | Noyau T1 + B (intégré) | Coordination / B | en développement | Vues éditables dans le Studio (genre, types, colonnes, ordre) et vérifiées (e2e packs). Reste : mise en page des formulaires, tableaux de bord configurables, visibilité selon les droits (UC-36) |
-| UC-09 | Phases, livrables, jalons, rôles | B (déclaratif, intégré) + vague 4 | B / coordination | en développement | Phases saisies dans le Studio et affichées (e2e) ; exécution des phases, livrables, jalons et rôles à faire |
+| UC-09 | Phases, livrables, jalons, rôles | B (déclaratif) + T5 (coordination) | B / coordination | vérifié (Linux), hors rôles | Phases exécutées : phase courante, éléments rattachés à une phase, livrables attendus, jalon de sortie ; méthode fournie « par phases » ; e2e `phases.spec.ts`. Rôles : avec UC-36 |
 | UC-10 | États et transitions | Noyau T1 + B (intégré) | Coordination / B | vérifié (Linux) | Studio : états, catégories, blocage, transitions, constructeur de conditions, commentaire, dérogation ; e2e parcours 2 (transition conditionnée bloquée avec explication dans le Kanban) |
 | UC-11 | Règles, calculs, dérogations | T3 (coordination) + B | Coordination / B | en développement | Exécution **vérifiée** (e2e `rules.spec.ts` : durée calculée, contrôle bloquant, alerte, dérogation tracée ; tests unitaires et d'intégration). Reste : saisie des formules, contrôles et dérogations dans le Studio |
 | UC-12 | Simuler une méthode | Chantier B (intégré) | B | vérifié (Linux) | `simulateMethod` : états inaccessibles, impasses, conditions et contrôles impossibles, cycles sans issue… + simulateur interactif ; tests unitaires par règle, e2e (onglet Simulation) |
@@ -40,9 +41,9 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 | UC-17 | Risques | Vague 4 | E | non commencé | Trait `risk` réservé |
 | UC-18 | Budget, achats, ressources | Vague 4 | E | non commencé | Modèle de ressources : question ouverte (A5) |
 | UC-19 | Changement majeur | Vague 4 | F | non commencé | — |
-| UC-20 | Valider un jalon | Vague 4 | F | non commencé | — |
+| UC-20 | Valider un jalon | T5 (coordination) | Coordination | vérifié (Linux) | Prérequis contrôlés et expliqués (éléments en cause cités), décision humaine : validé, avec réserves, refus motivé, dérogation motivée si autorisée ; décisions immuables avec auteur, date, motif et état des prérequis ; e2e + `phases.test.ts` |
 | UC-21 | Portefeuille | Vague 5 | H | non commencé | Liens inter-projets à ajouter au contrat |
-| UC-22 | Clôturer et archiver | Vague 4 | F | en conception | Projet clôturé en lecture seule dans le noyau (non exposé) |
+| UC-22 | Clôturer et archiver | T5 (coordination) | Coordination | vérifié (Linux) | Contrôles de clôture, bilan obligatoire, projet clôturé en lecture seule et consultable, archivage, réouverture motivée tracée ; persistance après relance (e2e). Droits de consultation : avec UC-36 |
 | UC-23 | Modèles documentaires | Vague 4 | D | non commencé | Formats à arbitrer (A4) |
 | UC-24 | Lier modèle et champs | Vague 4 | D | non commencé | — |
 | UC-25 | Générer un document | Vague 4 | D | non commencé | — |
@@ -68,7 +69,7 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 
 | Parcours | État |
 |---|---|
-| 1. Sans IA (installer → … → clôture) | Partiel : jusqu'aux vues et à la réunion manuelle ; documents et clôture à venir ; installation Windows à vérifier |
+| 1. Sans IA (installer → … → clôture) | Partiel : tout sauf le document (chantier D) ; installation Windows à vérifier |
 | 2. Méthode personnalisée | **Vérifié (Linux)** : copier → objet/champ/workflow → simuler → publier → projet → nouvelle version sans changement silencieux (projet resté sur sa version ; migration explicite UC-14) |
 | 3. Réunion assistée | Partiel : préparation, notes, propositions, validation humaine, même action dans toutes les vues ; transcription (A6) et assistance IA à venir |
 | 4. Résilience | **Vérifié (Linux)** : sauvegarder → fermer → restaurer sur installation propre → données, versions, relations, historique |

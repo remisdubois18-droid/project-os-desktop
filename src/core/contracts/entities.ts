@@ -88,6 +88,8 @@ export interface Project {
   methodVersion: string;
   status: ProjectStatus;
   fields: FieldValues;
+  /** Phase courante (méthodes à phases, UC-09) ; `null` sans phase ou après la dernière. */
+  currentPhase: string | null;
   createdAt: Timestamp;
   createdBy: string;
   updatedAt: Timestamp;
@@ -185,6 +187,8 @@ export interface Item {
   /** Clé de l'état de workflow ; `null` si le type n'a pas de workflow. */
   state: string | null;
   fields: FieldValues;
+  /** Phase de rattachement (méthodes à phases) ; `null` sinon. */
+  phase: string | null;
   origin: Provenance;
   createdAt: Timestamp;
   createdBy: string;
@@ -203,6 +207,66 @@ export interface TransitionOption {
   reasons: string[];
   /** Transition bloquée mais dérogeable avec justification (UC-11). */
   derogable: boolean;
+}
+
+/* ------------------------------------------------------- Phases et jalons */
+
+/** Résultat d'un prérequis de jalon, avec les objets qui l'empêchent. */
+export interface CheckResult {
+  message: string;
+  ok: boolean;
+  /** Explication chiffrée (ex. « 2 sur 3 conformes »). */
+  detail: string;
+  failing: { id: Id; ref: string; title: string }[];
+}
+
+export const MILESTONE_DECISIONS = ['approved', 'approved_with_reserves', 'rejected', 'derogation'] as const;
+export type MilestoneDecisionKind = (typeof MILESTONE_DECISIONS)[number];
+
+/** Décision humaine sur un jalon de phase ou sur la clôture (`phaseKey` null). Immuable. */
+export interface MilestoneDecision {
+  id: Id;
+  projectId: Id;
+  phaseKey: string | null;
+  kind: MilestoneDecisionKind;
+  comment: string | null;
+  reserves: string | null;
+  /** État des prérequis au moment de la décision. */
+  checks: CheckResult[];
+  decidedBy: string;
+  decidedAt: Timestamp;
+}
+
+export type PhaseStatus = 'pending' | 'active' | 'passed';
+
+export interface PhaseState {
+  key: string;
+  label: string;
+  status: PhaseStatus;
+  enteredAt: Timestamp | null;
+  exitedAt: Timestamp | null;
+}
+
+export interface PhaseOverview {
+  phases: PhaseState[];
+  current: string | null;
+  /** Libellé du jalon de sortie de la phase courante. */
+  milestoneLabel: string | null;
+  checks: CheckResult[];
+  /** Validation possible sans dérogation (tous les prérequis remplis). */
+  canApprove: boolean;
+  derogable: boolean;
+  decisions: MilestoneDecision[];
+}
+
+export interface ClosureOverview {
+  status: ProjectStatus;
+  /** Toutes les phases sont passées (vrai s'il n'y a pas de phases). */
+  phasesComplete: boolean;
+  checks: CheckResult[];
+  canClose: boolean;
+  derogable: boolean;
+  decisions: MilestoneDecision[];
 }
 
 /* ------------------------------------------------------------------- Liens */

@@ -98,6 +98,8 @@ export function planMethodMigration(input: {
   projectFields: FieldValues;
   items: Item[];
   mappings?: StateMappings;
+  /** Phase courante du projet (méthodes à phases). */
+  currentPhase?: string | null;
 }): MigrationPlan {
   const { from, to, items } = input;
   const mappings = input.mappings ?? {};
@@ -116,6 +118,14 @@ export function planMethodMigration(input: {
     }
     return { typeKey: key, label: (b ?? a)!.label, change, itemCount };
   });
+
+  if (input.currentPhase && to.phases.length > 0 && !to.phases.some((p) => p.key === input.currentPhase)) {
+    const label = from.phases.find((p) => p.key === input.currentPhase)?.label ?? input.currentPhase;
+    blocking.push(`La phase courante « ${label} » n’existe plus dans la version ${to.version}.`);
+  }
+  for (const item of items) {
+    if (item.phase && !to.phases.some((p) => p.key === item.phase)) dataLoss.push({ itemId: item.id, ref: item.ref, field: 'phase', value: item.phase });
+  }
 
   const fields: MigrationPlan['fields'] = fieldChanges(from.projectFields, to.projectFields, null, [{ values: input.projectFields }]);
   const projectMigrated = migrateFieldValues(from.projectFields, to.projectFields, input.projectFields, input.projectName);

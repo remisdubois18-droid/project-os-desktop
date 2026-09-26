@@ -29,7 +29,7 @@ describe('contrat d’API', () => {
         if (mod !== 'core') expect(method.startsWith(`${mod}.`), method).toBe(true);
       }
     }
-    expect(Object.keys(coreParams).every((m) => /^(app|profile|workspace|methods|projects|items|links|proposals|history)\./.test(m))).toBe(true);
+    expect(Object.keys(coreParams).every((m) => /^(app|profile|workspace|methods|projects|phases|items|links|proposals|history)\./.test(m))).toBe(true);
   });
 });
 
