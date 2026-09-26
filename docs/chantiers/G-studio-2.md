@@ -60,8 +60,96 @@
 
 ## Demandes au coordinateur
 
-(vide)
+Aucune demande bloquante. Propositions (contexte → proposition → compatibilité) :
+
+1. **Blocs de modules non contrôlés à la publication.** `methods.publish` ne valide pas `modules.*` (le noyau ne
+   connaît pas les modules) : une version peut être publiée avec un bloc invalide, figé ensuite. Le Studio rend donc
+   ces problèmes **bloquants** dans son écran de publication (décision du chantier G, réversible). Proposition : un
+   crochet facultatif `BackendModule.validateMethodBlock` appelé par `methods.publish` (additif).
+2. **Clé de section.** La clé d'une section est dérivée de son premier intitulé et fixée ensuite (comme les autres
+   clés du Studio) : renommer « Informations générales » en « Essentiel » garde la clé `informations_generales`.
+   Sans conséquence fonctionnelle ; à garder tel quel sauf avis contraire.
+3. **Libellés des natures de section de compte rendu** (`MINUTES_SECTION_KINDS`) : le Studio a sa propre table
+   française faute de table partagée (les modules d'interface ne s'importent pas entre eux). Proposition : déplacer
+   ces libellés dans `src/core/meetings` (rangement, comme F-2).
+
+## Changement de périmètre (coordination, 2026-09-26 23:47 UTC)
+
+Message de la coordination reçu en cours de chantier : l'éditeur de formules retenu est celui de la reprise du
+chantier B (`expression-editing.ts`, `ExpressionEditor.tsx`, intégré en `0f3b248`) ; `form-layout.ts` de la
+coordination fait foi (`moveFieldToSection`, `forgetField`). Appliqué : mon éditeur de formules concurrent
+(`expression-builder.ts`, `FormulaEditor.tsx`) a été **abandonné** à la fusion ; l'éditeur de sections est bâti sur
+`moveFieldToSection` et sur `formSections` (aucune seconde logique de rendu ni de validation) ; ma règle de
+simulation `impossible_formula` est retirée (doublon de `formula_problem`), seule `form_section` est conservée.
+
+Écarts relevés dans les formules de B et corrigés dans ses fichiers (désormais attribués à G) :
+
+| Écart | Correction | Test |
+|---|---|---|
+| Division par un champ (zéro possible) non signalée ; seule la constante 0 l'était | Alerte non bloquante « Division par zéro possible » (`expression-editing.ts`) | `studio-expressions.test.ts` « chantier G : une division par un champ… » |
 
 ## Journal
 
 - 2026-09-26 — fiche créée par la coordination.
+- 2026-09-26 23:30 — G : `npm ci` puis `npm run verify` vert sur la base (31 fichiers / 281 tests, 21 e2e).
+- 2026-09-26 23:40 — G : logique pure (sections, blocs de modules, simulation) + `tests/unit/studio-2.test.ts` ;
+  `npx vitest run tests/unit/` vert (178 tests). Poussé.
+- 2026-09-26 23:47 — G : changement de périmètre de la coordination (ci-dessus). Travail en cours commité, fusion de
+  `origin/claude/cool-curie-c6snmd` (conflits résolus en faveur de la coordination et de B), `npx vitest run` vert
+  (34 fichiers / 311 tests), typecheck et frontières conformes.
+- 2026-09-26 23:52 — G : interface (partie « Formulaire » de l'éditeur de type, onglet « Modules », impact documentaire
+  dans la publication) ; e2e `tests/e2e/studio-2.spec.ts` (2 parcours) verts sur Electron réel ; écart de formule
+  corrigé.
+- 2026-09-26 23:58 — G : `npm run verify` vert sur `b1ef13b` (coordination `0f3b248` fusionnée, aucune avance
+  depuis) : types, frontières, 34 fichiers / 312 tests Vitest, 25 parcours e2e Electron ; `npm run licenses` vert.
+  Compte rendu final ci-dessous.
+
+## Compte rendu final (2026-09-26)
+
+Statut honnête : **intégré sur la branche `claude/chantier-g-studio-2`** (dernière coordination fusionnée, tests
+verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (fusion dans la coordination) ni
+« vérifié » (assemblage de coordination, Windows).
+
+### UC et demandes couverts
+
+| UC / demande | Réalisé | Preuve |
+|---|---|---|
+| UC-08 (formulaires) | Partie « Formulaire » de l'éditeur de type : organiser en sections, ajouter (au moins un champ), renommer, décrire, replier, réordonner, retirer ; placer et ordonner les champs ; champs non placés listés (« Autres informations ») ; aperçu rendu par `formSections` avec les classes de la fiche ; erreurs de sections cliquables (validation du noyau) | `studio-2.test.ts` (sections, aller-retour valide, propriétés conservées) ; e2e 1 (sections → fiche d'action en sections → relance) |
+| UC-11 (formules) | Éditeur de B retenu (coordination). Écart corrigé : division par un champ signalée sans bloquer | `studio-expressions.test.ts` ; e2e « formules (UC-11) » de `studio.spec.ts` (B) ; e2e 1 : champ calculé « Durée » placé en section, valeur 5 conservée après relance |
+| E-3 (blocs de modules) | Onglet « Modules » : Risques (types, probabilité, impact, criticité, propriétaire, traitements, niveaux et seuils), Budget et charge (types et montants, catégorie, devise, seuil d'alerte en %, enveloppe ; charge : type, champ, ressource, début, fin, période, unité, éléments terminés), Réunions (types, sections de compte rendu et natures, ordre du jour type) ; validation par `risks/finance/meetings.validateConfig` avec chemins cliquables ; « Partir de l'exemple recommandé » (éléments ajoutés annoncés, bandeau « valeurs d'exemple non validées » tant que l'exemple n'est pas modifié) ; retrait = module non configuré ; bloc de forme inattendue et blocs d'autres modules conservés | `studio-2.test.ts` (exemples valides, ajouts annoncés, autres blocs conservés, seuils) ; e2e 1 (Risques depuis l'exemple, niveau renommé « Majeur » visible au registre du projet, erreur de seuil cliquable) ; e2e 2 (Budget et Réunions saisis, relance) |
+| D-3 / UC-13 (impact documentaire) | Écran de publication : brouillon enregistré puis `documents.checkMethodVersion` ; modèles cassés, emplacement, message et suggestion ; publication possible seulement après case de confirmation explicite (aussi si la vérification échoue) | e2e 1 (champ relié retiré → « Correspondance cassée », bouton désactivé puis publication confirmée) |
+| UC-12 (simulation) | Règle `form_section` : intitulés en double (alerte), champ obligatoire en section repliée, tout replié (informations) | `studio-2.test.ts` (positif et négatif) |
+
+### Fichiers
+
+- Créés : `src/core/studio/module-blocks.ts`, `src/renderer/features/studio/{FormLayoutEditor,ModulesEditor}.tsx`,
+  `tests/unit/studio-2.test.ts`, `tests/e2e/studio-2.spec.ts`.
+- Modifiés (attribués) : `src/core/studio/{form-layout,simulation,expression-editing,index}.ts` ;
+  `src/renderer/features/studio/{DraftEditor,TypesEditor,SimulationPanel,paths}.tsx|ts`, `studio.css` ;
+  `tests/unit/{studio-paths,studio-expressions}.test.ts` ; cette fiche.
+- Abandonnés à la fusion (consigne de la coordination) : `src/core/studio/expression-builder.ts`,
+  `src/renderer/features/studio/FormulaEditor.tsx`.
+- Aucun contrat partagé, registre, méthode fournie, `styles.css` ni `docs/STATUS.md` modifié. Aucune dépendance.
+
+### Commandes exécutées et résultats
+
+- `npm ci` puis `npm run verify` sur la base : vert (281 tests, 21 e2e).
+- `npm run verify` final (`b1ef13b`) : vert — 34 fichiers / 312 tests Vitest, 25 parcours e2e Electron sous xvfb
+  (dont les 2 de `studio-2.spec.ts` et les 3 de `studio.spec.ts`).
+- `npm run licenses` : vert (code 0, aucune nouvelle dépendance).
+
+### Limites
+
+- Les problèmes de blocs de modules bloquent la publication dans le Studio seulement (voir demande 1) ; une
+  définition importée par pack ou par l'API n'est pas contrôlée sur ce point.
+- L'impact documentaire porte sur la version enregistrée : la publication enregistre d'abord le brouillon.
+- Ajout d'une section : un premier champ est choisi à la création (le contrat interdit une section vide) ;
+  déplacer le dernier champ d'une section la retire (indiqué dans l'interface).
+- Couleur des niveaux de risque saisie en texte (`#rrggbb`), sans sélecteur graphique.
+- Pas de glisser-déposer pour les sections et les champs : boutons ↑/↓ et listes (clavier).
+- Les exemples recommandés (échelles, seuils, catégories, cycles) restent des exemples génériques : leur validation
+  métier est à faire par un humain.
+
+### Questions ouvertes
+
+- Demandes 1 à 3 ci-dessus.
