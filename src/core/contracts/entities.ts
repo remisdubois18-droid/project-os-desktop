@@ -312,11 +312,15 @@ export interface BaselineComparison {
 /* ------------------------------------------------------------------- Liens */
 
 /**
- * Lien typé entre deux objets d'un même projet. Genres connus :
- * `relates` (lien simple), `depends_on` (dépendance de planning),
+ * Lien typé entre deux objets. Genres connus :
+ * `relates` (lien simple), `depends_on` (dépendance : `fromId` dépend de `toId`),
  * `produced_by` (objet issu d'une réunion), `decided_in` (décision prise en réunion).
  * Les modules peuvent définir leurs propres genres, préfixés par leur identifiant.
+ * Un lien appartient au projet de `fromId` (`projectId`). Seuls les genres de `CROSS_PROJECT_LINK_KINDS` peuvent
+ * viser un objet d'un autre projet (UC-21) ; les dépendances circulaires sont refusées.
  */
+export const CROSS_PROJECT_LINK_KINDS = ['depends_on'] as const;
+
 export interface Link {
   id: Id;
   projectId: Id;

@@ -6,9 +6,19 @@ import { studioFeature } from './studio';
 import { documentsFeature } from './documents';
 import { risksFeature } from './risks';
 import { financeFeature } from './finance';
+import { portfolioFeature } from './portfolio';
 import type { CockpitCard, FeatureModule, ProjectTab, WorkspaceSection } from './types';
 
-export const FEATURES: FeatureModule[] = [studioFeature, meetingsFeature, documentsFeature, risksFeature, financeFeature, historyFeature, backupFeature];
+export const FEATURES: FeatureModule[] = [
+  studioFeature,
+  meetingsFeature,
+  documentsFeature,
+  risksFeature,
+  financeFeature,
+  portfolioFeature,
+  historyFeature,
+  backupFeature,
+];
 
 export function workspaceSections(): WorkspaceSection[] {
   return FEATURES.flatMap((f) => f.sections ?? []).sort((a, b) => a.order - b.order);
