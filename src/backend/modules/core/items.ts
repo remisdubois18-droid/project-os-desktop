@@ -7,7 +7,9 @@ import { PosError, type Issue } from '../../../core/contracts/errors';
 import type { FieldValues, Item, Project, Provenance, TransitionOption } from '../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { diffRecords } from '../../../core/domain/diff';
+import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
+import { evaluateRules } from '../../../core/domain/rules';
 import { newId } from '../../../core/domain/ids';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { checkTransition, transitionOptions } from '../../../core/domain/workflow';
@@ -101,6 +103,14 @@ export class ItemService {
     return issues;
   }
 
+  /** Refuse la saisie directe d'un champ calculé. */
+  private rejectComputed(type: ObjectTypeDef, patch: Record<string, unknown> | undefined): Issue[] {
+    return Object.keys(patch ?? {})
+      .map((k) => type.fields.find((f) => f.key === k))
+      .filter((f): f is NonNullable<typeof f> => !!f?.formula)
+      .map((f) => ({ path: `fields.${f.key}`, message: `Le champ « ${f.label} » est calculé automatiquement et ne se saisit pas.` }));
+  }
+
   private nextRef(projectId: string, prefix: string): { ref: string; seq: number } {
     const row = this.s.db.get<{ next: number }>('SELECT next FROM ref_counters WHERE project_id = ? AND prefix = ?', projectId, prefix);
     const seq = row ? Number(row.next) : 1;
@@ -121,13 +131,17 @@ export class ItemService {
       const { project, def, type } = this.context(params.projectId, params.typeKey);
       this.s.projects.assertWritable(project);
       const title = params.title.trim();
-      const { values, issues } = initialFieldValues(type.fields, params.fields ?? {});
+      const computedIssues = this.rejectComputed(type, params.fields);
+      const initial = initialFieldValues(type.fields, params.fields ?? {});
+      const issues = [...computedIssues, ...initial.issues];
+      const values = applyFormulas(type.fields, initial.values, title);
       if (!title) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
       issues.push(...missingRequired(type.fields, values), ...this.checkReferences(type, project.id, values));
-      if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
-
       const workflow = findWorkflow(def, type.key);
       const state = workflow ? workflow.initial : null;
+      if (issues.length === 0) issues.push(...evaluateRules(type, { title, state, fields: values }).errors);
+      if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
+
       const { ref, seq } = this.nextRef(project.id, type.refPrefix);
       const id = newId();
       const now = this.s.now();
@@ -170,9 +184,12 @@ export class ItemService {
       const { project, type } = this.context(current.projectId, current.typeKey);
       this.s.projects.assertWritable(project);
       const title = params.title === undefined ? current.title : params.title.trim();
-      const { values, issues } = params.fields ? applyFieldPatch(type.fields, current.fields, params.fields) : { values: current.fields, issues: [] };
+      const patched = params.fields ? applyFieldPatch(type.fields, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
+      const issues = [...this.rejectComputed(type, params.fields), ...patched.issues];
+      const values = applyFormulas(type.fields, patched.values, title);
       if (!title) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
       issues.push(...missingRequired(type.fields, values), ...this.checkReferences(type, project.id, values, current.id));
+      if (issues.length === 0) issues.push(...evaluateRules(type, { title, state: current.state, fields: values }).errors);
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
       const changes = [...diffRecords({ title: current.title }, { title }), ...diffRecords(current.fields, values, 'fields.')];
       if (changes.length === 0) return current;
@@ -197,7 +214,7 @@ export class ItemService {
     return transitionOptions(workflow, item, type.fields);
   }
 
-  transition(params: { id: string; rev: number; to: string; comment?: string | undefined }): Item {
+  transition(params: { id: string; rev: number; to: string; comment?: string | undefined; derogation?: { reason: string } | undefined }): Item {
     return this.s.tx(() => {
       const current = this.get(params.id);
       requireRev(current.rev, params.rev);
@@ -207,13 +224,24 @@ export class ItemService {
       const workflow = findWorkflow(def, type.key);
       if (!workflow) throw new PosError('TRANSITION_BLOCKED', `Le type « ${type.label} » n’a pas de workflow.`, { reasons: [] });
       const check = checkTransition(workflow, current, params.to, type.fields);
-      const comment = params.comment?.trim() || null;
+      const derogationReason = params.derogation?.reason.trim() || null;
+      let derogation: { reason: string; unmetConditions: string[] } | null = null;
+      if (!check.allowed && check.derogable && derogationReason) {
+        // Dérogation justifiée : la transition passe malgré les conditions non remplies, et c'est tracé.
+        derogation = { reason: derogationReason, unmetConditions: check.reasons };
+        check.allowed = true;
+      }
+      const comment = params.comment?.trim() || derogationReason;
       if (check.allowed && check.commentRequired && !comment) {
         check.allowed = false;
         check.reasons = ['Un commentaire justifiant ce changement de statut est obligatoire.'];
       }
       if (!check.allowed) {
-        throw new PosError('TRANSITION_BLOCKED', check.reasons[0] ?? 'Transition impossible.', { reasons: check.reasons });
+        throw new PosError('TRANSITION_BLOCKED', check.reasons[0] ?? 'Transition impossible.', { reasons: check.reasons, derogable: check.derogable });
+      }
+      const ruleErrors = evaluateRules(type, { title: current.title, state: params.to, fields: current.fields }).errors;
+      if (ruleErrors.length) {
+        throw new PosError('TRANSITION_BLOCKED', ruleErrors[0]!.message, { reasons: ruleErrors.map((e) => e.message), derogable: false });
       }
       this.s.db.run(
         'UPDATE items SET state = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
@@ -228,7 +256,7 @@ export class ItemService {
         entityId: current.id,
         action: 'transitioned',
         changes: [{ field: 'state', before: current.state, after: params.to }],
-        data: { ref: current.ref, comment },
+        data: derogation ? { ref: current.ref, comment, derogation } : { ref: current.ref, comment },
       });
       return this.get(current.id);
     });
