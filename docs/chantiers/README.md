@@ -53,7 +53,7 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 | B-3 `methods.deprecate` | Fait : `methods.deprecate` (motif) et `methods.reinstate`, boutons du Studio, bandeau, journal |
 | B-4 Éditeur de formules | Retenu pour une vague ultérieure ; les formules sont conservées et affichées |
 | B-5 Validation croisée des conditions | Conservée telle quelle (union des champs) ; la simulation signale le cas |
-| B-6 Glisser vers une colonne hors écran | À traiter : défilement automatique ou colonnes plus étroites dans le Kanban |
+| B-6 Glisser vers une colonne hors écran | Fait : défilement automatique du tableau pendant le glisser (zone de 96 px, vitesse croissante vers le bord ; le défilement natif de Chromium n'agissait qu'au ras du bord) ; l'échec observé venait aussi de `dragTo` de Playwright ; e2e `kanban-scroll.spec.ts` (échoue sans le correctif) |
 | E-1 Configuration recommandée dans une méthode fournie | Fait : `builtin.simple` 1.4.0 et `builtin.phases` 1.1.0 ; échelles, seuils, catégories et cycle d'achat présentés comme **exemples modifiables** (validation métier à faire par un humain) |
 | E-2 Libellés d'historique du module | Fait : « budget et charge » dans l'historique du projet, « Capacité » et libellés de module dans le journal |
 | E-3 Saisie des blocs de module dans le Studio | Retenue pour une vague ultérieure (avec l'éditeur de formules, B-4) |

@@ -2,7 +2,7 @@
  * Vue Kanban : colonnes = états du workflow configuré. Glisser une carte déclenche la même
  * transition contrôlée que depuis la fiche (conditions, commentaire obligatoire).
  */
-import { useState, type DragEvent } from 'react';
+import { useRef, useState, type DragEvent } from 'react';
 import type { Item, TransitionOption } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { displayValue } from '../../../../core/domain/fields';
@@ -21,6 +21,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const [over, setOver] = useState<string | null>(null);
   const [commentFor, setCommentFor] = useState<{ item: Item; option: TransitionOption } | null>(null);
   const [comment, setComment] = useState('');
+  const boardRef = useRef<HTMLDivElement>(null);
 
   if (!workflow) return <p className="muted">Cette vue nécessite un workflow.</p>;
   const items = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)).sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
@@ -65,8 +66,21 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (item) void move(item, state);
   };
 
+  /**
+   * Pendant un glisser, défile automatiquement le tableau quand le pointeur approche de son bord gauche ou droit :
+   * les colonnes hors écran restent atteignables (demande B-6). Plus le pointeur est près du bord, plus c'est rapide.
+   */
+  const autoScroll = (e: DragEvent<HTMLDivElement>) => {
+    const el = boardRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    const r = el.getBoundingClientRect();
+    const edge = Math.min(96, r.width / 4);
+    if (e.clientX > r.right - edge) el.scrollLeft += 6 + Math.round((e.clientX - (r.right - edge)) / 3);
+    else if (e.clientX < r.left + edge) el.scrollLeft -= 6 + Math.round((r.left + edge - e.clientX) / 3);
+  };
+
   return (
-    <div className="view kanban" data-view={view.key}>
+    <div className="view kanban" data-view={view.key} ref={boardRef} onDragOver={autoScroll}>
       {workflow.states.map((s) => {
         const col = items.filter((i) => i.state === s.key);
         return (
