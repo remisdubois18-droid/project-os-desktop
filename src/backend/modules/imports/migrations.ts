@@ -1,0 +1,53 @@
+/** Schéma du module Import (UC-06). Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
+import type { Migration } from '../../db/migrations';
+
+export const importsMigrations: Migration[] = [
+  {
+    id: 'imports.0001_batches',
+    description: 'Import : lots d’import (qui, quand, quel fichier, quelles correspondances) et résultat de chaque ligne',
+    up(db) {
+      db.exec(`
+        CREATE TABLE import_batches (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          kind TEXT NOT NULL CHECK (kind IN ('items', 'documents')),
+          type_key TEXT NOT NULL,
+          file_name TEXT NOT NULL,
+          file_sha256 TEXT,
+          size INTEGER,
+          encoding TEXT,
+          delimiter TEXT,
+          stored_path TEXT,
+          settings TEXT NOT NULL,
+          counts TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          reverted_at TEXT,
+          reverted_by TEXT,
+          revert_reason TEXT
+        );
+        CREATE INDEX import_batches_project ON import_batches (project_id, created_at);
+        CREATE TABLE import_rows (
+          batch_id TEXT NOT NULL REFERENCES import_batches(id),
+          row_index INTEGER NOT NULL,
+          line INTEGER NOT NULL,
+          outcome TEXT NOT NULL CHECK (outcome IN ('created', 'updated', 'unchanged', 'skipped', 'error')),
+          item_id TEXT,
+          item_ref TEXT,
+          item_rev INTEGER,
+          title TEXT NOT NULL,
+          message TEXT,
+          before TEXT,
+          PRIMARY KEY (batch_id, row_index)
+        );
+        -- Le résultat d'une ligne est un constat : il ne se modifie ni ne se supprime.
+        CREATE TRIGGER import_rows_no_update BEFORE UPDATE ON import_rows BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: le résultat d’une ligne d’import ne se modifie pas');
+        END;
+        CREATE TRIGGER import_rows_no_delete BEFORE DELETE ON import_rows BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: le résultat d’une ligne d’import ne se supprime pas');
+        END;
+      `);
+    },
+  },
+];
