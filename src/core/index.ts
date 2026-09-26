@@ -15,4 +15,7 @@ export * from './domain/method-validation';
 export * from './domain/diff';
 export * from './domain/semver';
 export * from './domain/text';
+export * from './domain/cockpit';
+export * from './domain/expressions';
+export * from './domain/rules';
 export * from './methods/builtin';

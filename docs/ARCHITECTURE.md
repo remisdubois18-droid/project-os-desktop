@@ -62,7 +62,8 @@ Une méthode est un document JSON au format `project-os/method` v1 (`src/core/co
 - `projectFields` : champs de la fiche projet ;
 - `objectTypes` : types d'objets (action, décision, réunion… ou tout type créé dans le Studio), chacun avec
   `fields` (10 types de champ), `refPrefix` (références lisibles), `workflow`, `traits`, `roles` ;
-- `workflows` : états (avec une **catégorie** `todo | active | done | cancelled`), état initial, transitions
+- `workflows` : états (avec une **catégorie** `todo | active | done | cancelled` et un indicateur facultatif
+  `blocked` signalant un blocage), état initial, transitions
   facultatives avec **conditions déclaratives** et commentaire obligatoire ;
 - `views` : vues `list | kanban | timeline | calendar` et leurs types/colonnes ;
 - `phases` : déclaratives (exécution prévue avec UC-09/UC-20) ;
@@ -74,8 +75,13 @@ Le noyau ne connaît **aucun libellé métier**. Il ne comprend que :
   qui indiquent à quel usage transverse un type participe ;
 - les **rôles de champs** (`start`, `due`, `date`, `assignee`, `priority`, `description`) qui disent aux vues
   génériques quel champ utiliser (planning, calendrier, cartes) ;
-- les **conditions** (`all`, `any`, `not`, `filled`, `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`), évaluées de façon
-  déterministe, sans exécution de code, avec explication en français de chaque échec.
+- les **conditions** (`all`, `any`, `not`, `filled`, `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`, y compris la
+  comparaison entre deux champs), évaluées de façon déterministe, sans exécution de code, avec explication en
+  français de chaque échec ;
+- les **expressions de calcul** des champs calculés (arithmétique, écarts de dates, correspondances d'options,
+  conditions), recalculées par le noyau à chaque écriture, sans accès à l'heure courante (résultat reproductible) ;
+- les **contrôles** par type (bloquants ou simples alertes) et les **dérogations** justifiées sur les transitions
+  déclarées dérogeables, tracées dans l'historique avec les conditions non remplies.
 
 ### 3.2 Exécution
 

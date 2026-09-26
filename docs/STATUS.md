@@ -8,9 +8,11 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 
 | Tranche | Contenu | État | Preuve |
 |---|---|---|---|
-| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 39 tests unitaires/intégration, 3 parcours e2e ; e2e sur `release/linux-unpacked` |
-| T1-W — installateur Windows | NSIS par utilisateur | Installateur **construit** dans le Cloud (111 Mo) ; **exécution sur Windows non vérifiée** | `npm run dist:win` ; vérification : option A ou B de `VERIFICATION_WINDOWS.md` |
-| Vague 3 — chantiers A, B, C | Résilience, Studio, Réunions | Lancement en cours | `docs/chantiers/` |
+| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 60 tests unitaires/intégration, 5 parcours e2e ; e2e sur `release/linux-unpacked` |
+| T1-W — installateur Windows | NSIS par utilisateur | Installateur **construit** dans le Cloud (111 Mo, commit 1917871, SHA-256 `66b24c26…62bed`) et **transmis** en 4 morceaux ; **exécution sur Windows non vérifiée** | `npm run dist:win` ; vérification : option A ou B de `VERIFICATION_WINDOWS.md` |
+| T2 — cockpit (coordination) | Onglet « Tableau de bord » du projet | **Intégré, vérifié sous Linux** (hors jalons, faute de type jalon fourni) | `tests/unit/cockpit.test.ts`, `tests/e2e/cockpit.spec.ts` |
+| T3 — règles, calculs, dérogations (coordination) | Champs calculés, contrôles, comparaison entre champs, dérogations ; méthode simple 1.2.0 | **Intégré, exécution vérifiée sous Linux** | `tests/unit/rules-formulas.test.ts`, `tests/integration/rules.test.ts`, `tests/e2e/rules.spec.ts` |
+| Vague 3 — chantiers A, B, C | Résilience, Studio, Réunions | En cours dans 3 sessions Cloud | `docs/chantiers/` |
 
 ## Cas d'usage
 
@@ -26,11 +28,11 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 | UC-08 | Formulaires, vues, tableaux de bord | Noyau T1 + B | Coordination / B | en développement | Vues pilotées par la méthode. Formulaires et tableaux de bord : à faire |
 | UC-09 | Phases, livrables, jalons, rôles | B (déclaratif) + vague 4 | B / F | en conception | Phases déclaratives seulement |
 | UC-10 | États et transitions | Noyau T1 + B | Coordination / B | en développement | Exécution vérifiée (e2e : blocage expliqué ; commentaire obligatoire). Définition dans le Studio : chantier B |
-| UC-11 | Règles, calculs, dérogations | Vague 4 | E | en conception | Conditions déclaratives réalisées ; calculs et dérogations à faire |
+| UC-11 | Règles, calculs, dérogations | T3 (coordination) + B | Coordination / B | en développement | Exécution **vérifiée** (e2e `rules.spec.ts` : durée calculée, contrôle bloquant, alerte, dérogation tracée ; tests unitaires et d'intégration). Reste : saisie des formules, contrôles et dérogations dans le Studio |
 | UC-12 | Simuler une méthode | Chantier B | B | en développement | — |
 | UC-13 | Publier, versionner, importer | Noyau T1 + B | Coordination / B | en développement | Noyau : publication immuable, import sans remplacement silencieux (`methods.test.ts`). Interface : B |
 | UC-14 | Migration de méthode | Vague 4 | F | en conception | Projets épinglés sur leur version (vérifié) ; migration à faire |
-| UC-15 | Cockpit | Coordination | Coordination | en développement | — |
+| UC-15 | Cockpit | T2 (coordination) | Coordination | intégré | e2e `cockpit.spec.ts` : avancement, retards, blocages (indicateur `blocked` de la méthode), prochaine action, décisions attendues, prochaine réunion, propositions, activité, depuis les données réelles. Jalons : calcul testé (unitaire), aucun type jalon dans les méthodes fournies avant UC-09/UC-20 |
 | UC-16 | Actions multi-vues | T1 | Coordination | vérifié (Linux) | e2e : A-1 modifiée dans la liste et dans le Kanban, identique dans les 4 vues |
 | UC-17 | Risques | Vague 4 | E | non commencé | Trait `risk` réservé |
 | UC-18 | Budget, achats, ressources | Vague 4 | E | non commencé | Modèle de ressources : question ouverte (A5) |

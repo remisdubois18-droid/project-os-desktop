@@ -168,7 +168,7 @@ input:disabled, select:disabled, textarea:disabled { background: var(--surface-2
 
 /* ---------- Onglets ---------- */
 .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 16px; overflow-x: auto; }
-.tab { background: none; border: none; border-bottom: 3px solid transparent; padding: 8px 14px; font: inherit; font-weight: 560; color: var(--text-2); cursor: pointer; white-space: nowrap; }
+.tab { background: none; border: none; border-bottom: 3px solid transparent; padding: 8px 11px; font: inherit; font-weight: 560; color: var(--text-2); cursor: pointer; white-space: nowrap; }
 .tab:hover { color: var(--text); background: var(--surface-2); }
 .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
 
@@ -259,7 +259,35 @@ input:disabled, select:disabled, textarea:disabled { background: var(--surface-2
 .sheet { max-width: 860px; background: var(--surface); padding: 20px; border: 1px solid var(--border); border-radius: var(--radius); }
 .project-history .table { border: 1px solid var(--border); }
 
+/* ---------- Calculs, contrôles, dérogations ---------- */
+.computed-value { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 6px 9px; background: var(--surface-2); border: 1px dashed var(--border-strong); border-radius: 6px; }
+.computed-tag { font-size: 0.75rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; background: var(--surface); }
+.rule-panel { display: grid; gap: 6px; margin-bottom: 12px; }
+.rule { border-radius: 6px; padding: 6px 10px; font-size: 0.9rem; }
+.rule-error { background: var(--danger-soft); color: #7a1a12; }
+.rule-warning { background: var(--warning-soft); color: #6b4000; }
+.row-derogation td { background: var(--warning-soft); }
+
+/* ---------- Tableau de bord ---------- */
+.cockpit { display: grid; gap: 14px; }
+.cockpit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.cockpit-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cockpit-card { padding: 14px 16px; }
+.cockpit-card h2 { font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+.cockpit-count { background: var(--surface-2); border-radius: 999px; padding: 0 9px; font-size: 0.85rem; }
+.cockpit-danger { border-left: 4px solid var(--danger); }
+.cockpit-danger .cockpit-count { background: var(--danger-soft); color: var(--danger); }
+.cockpit-warning { border-left: 4px solid #b45309; }
+.cockpit-warning .cockpit-count { background: var(--warning-soft); color: var(--warning); }
+.cockpit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cockpit-entry { display: grid; gap: 1px; }
+.cockpit-progress { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.cockpit-progress-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.progress { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+.progress-bar { height: 100%; background: var(--success); }
+
 @media (max-width: 1100px) {
+  .cockpit-grid, .cockpit-grid-2 { grid-template-columns: 1fr; }
   .welcome-grid { grid-template-columns: 1fr; }
   .editor { grid-template-columns: 1fr; }
   .editor-side { border-left: none; padding-left: 0; border-top: 1px solid var(--border); padding-top: 12px; }
