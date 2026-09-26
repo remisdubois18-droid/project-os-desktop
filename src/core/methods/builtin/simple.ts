@@ -5,6 +5,7 @@
  * figer la version courante dans `simple-<version>.ts` et l'ajouter au catalogue.
  *
  * 1.1.0 : l'état « Bloquée » des actions signale un blocage (remonté par le cockpit).
+ * 1.2.0 : durée calculée des actions ; contrôle « échéance ≥ début » ; alerte « action en cours sans responsable ».
  */
 import type { MethodDefinition } from '../../contracts/method';
 
@@ -12,7 +13,7 @@ export const simpleMethod: MethodDefinition = {
   format: 'project-os/method',
   formatVersion: 1,
   key: 'builtin.simple',
-  version: '1.1.0',
+  version: '1.2.0',
   name: 'Méthode simple',
   description:
     'Pour démarrer vite : actions suivies en liste, Kanban, planning et calendrier ; registre des décisions ; réunions. Aucune phase imposée.',
@@ -46,8 +47,39 @@ export const simpleMethod: MethodDefinition = {
         },
         { key: 'debut', label: 'Début', type: 'date' },
         { key: 'echeance', label: 'Échéance', type: 'date' },
+        {
+          key: 'duree',
+          label: 'Durée (jours calendaires)',
+          type: 'number',
+          description: 'Calculée : de la date de début à l’échéance incluses.',
+          formula: { op: 'add', args: [{ op: 'days_between', from: { field: 'debut' }, to: { field: 'echeance' } }, { value: 1 }] },
+        },
       ],
       roles: { start: 'debut', due: 'echeance', assignee: 'responsable', priority: 'priorite', description: 'description' },
+      rules: [
+        {
+          key: 'echeance_apres_debut',
+          severity: 'error',
+          message: 'L’échéance ne peut pas précéder la date de début.',
+          condition: {
+            op: 'any',
+            conditions: [
+              { op: 'not', condition: { op: 'filled', field: 'debut' } },
+              { op: 'not', condition: { op: 'filled', field: 'echeance' } },
+              { op: 'gte', field: 'echeance', otherField: 'debut' },
+            ],
+          },
+        },
+        {
+          key: 'responsable_si_en_cours',
+          severity: 'warning',
+          message: 'Une action en cours ou bloquée devrait avoir un responsable.',
+          condition: {
+            op: 'any',
+            conditions: [{ op: 'not', condition: { op: 'in', field: 'state', values: ['en_cours', 'bloquee'] } }, { op: 'filled', field: 'responsable' }],
+          },
+        },
+      ],
     },
     {
       key: 'decision',

@@ -93,24 +93,35 @@ export function evaluateCondition(cond: Condition, subject: ConditionSubject, ct
         ? fail(`Le champ « ${labelOf(cond.field, ctx)} » doit être renseigné.`)
         : { ok: true, reasons: [] };
     case 'eq':
-    case 'neq': {
-      const equal = eq(valueOf(subject, cond.field), cond.value);
-      const ok = cond.op === 'eq' ? equal : !equal;
-      return ok
-        ? { ok: true, reasons: [] }
-        : fail(`« ${labelOf(cond.field, ctx)} » doit ${OP_TEXT[cond.op]} ${show(cond.value, cond.field, ctx)}.`);
-    }
+    case 'neq':
     case 'gt':
     case 'gte':
     case 'lt':
     case 'lte': {
-      const c = compare(valueOf(subject, cond.field), cond.value);
-      const ok =
-        c !== null &&
-        ((cond.op === 'gt' && c > 0) || (cond.op === 'gte' && c >= 0) || (cond.op === 'lt' && c < 0) || (cond.op === 'lte' && c <= 0));
-      return ok
-        ? { ok: true, reasons: [] }
-        : fail(`« ${labelOf(cond.field, ctx)} » doit ${OP_TEXT[cond.op]} ${show(cond.value, cond.field, ctx)}.`);
+      const left = valueOf(subject, cond.field);
+      let right: Scalar;
+      let rightText: string;
+      if ('otherField' in cond) {
+        const other = valueOf(subject, cond.otherField);
+        // Comparaison entre champs : fausse si l'un des deux est vide ou multiple.
+        if (other === undefined || other === null || Array.isArray(other) || isEmpty(left)) {
+          return fail(`« ${labelOf(cond.field, ctx)} » doit ${OP_TEXT[cond.op]} « ${labelOf(cond.otherField, ctx)} ».`);
+        }
+        right = other;
+        rightText = `« ${labelOf(cond.otherField, ctx)} »`;
+      } else {
+        right = cond.value;
+        rightText = show(cond.value, cond.field, ctx);
+      }
+      let ok: boolean;
+      if (cond.op === 'eq' || cond.op === 'neq') {
+        const equal = eq(left, right);
+        ok = cond.op === 'eq' ? equal : !equal;
+      } else {
+        const c = compare(left, right);
+        ok = c !== null && ((cond.op === 'gt' && c > 0) || (cond.op === 'gte' && c >= 0) || (cond.op === 'lt' && c < 0) || (cond.op === 'lte' && c <= 0));
+      }
+      return ok ? { ok: true, reasons: [] } : fail(`« ${labelOf(cond.field, ctx)} » doit ${OP_TEXT[cond.op]} ${rightText}.`);
     }
     case 'in': {
       const v = valueOf(subject, cond.field);
@@ -137,6 +148,6 @@ export function conditionFields(cond: Condition): string[] {
     case 'not':
       return conditionFields(cond.condition);
     default:
-      return [cond.field];
+      return 'otherField' in cond ? [cond.field, cond.otherField] : [cond.field];
   }
 }

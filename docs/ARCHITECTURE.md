@@ -75,8 +75,13 @@ Le noyau ne connaît **aucun libellé métier**. Il ne comprend que :
   qui indiquent à quel usage transverse un type participe ;
 - les **rôles de champs** (`start`, `due`, `date`, `assignee`, `priority`, `description`) qui disent aux vues
   génériques quel champ utiliser (planning, calendrier, cartes) ;
-- les **conditions** (`all`, `any`, `not`, `filled`, `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`), évaluées de façon
-  déterministe, sans exécution de code, avec explication en français de chaque échec.
+- les **conditions** (`all`, `any`, `not`, `filled`, `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`, y compris la
+  comparaison entre deux champs), évaluées de façon déterministe, sans exécution de code, avec explication en
+  français de chaque échec ;
+- les **expressions de calcul** des champs calculés (arithmétique, écarts de dates, correspondances d'options,
+  conditions), recalculées par le noyau à chaque écriture, sans accès à l'heure courante (résultat reproductible) ;
+- les **contrôles** par type (bloquants ou simples alertes) et les **dérogations** justifiées sur les transitions
+  déclarées dérogeables, tracées dans l'historique avec les conditions non remplies.
 
 ### 3.2 Exécution
 

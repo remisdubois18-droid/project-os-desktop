@@ -57,6 +57,9 @@ describe('cockpit (UC-15)', () => {
     expect(c.nextMilestone).toBeNull();
     expect(c.noMilestoneType).toBe(true);
     expect(c.noMeetingType).toBe(false);
+    // Alertes de contrôle (méthode simple 1.2.0) : actions en cours ou bloquées sans responsable.
+    expect(c.warnings.map((w) => w.ref)).toEqual(['A-3', 'A-4']);
+    expect(c.warnings[0]!.messages).toEqual(['Une action en cours ou bloquée devrait avoir un responsable.']);
   });
 
   it('désigne le prochain jalon ouvert à venir quand la méthode définit un type jalon', () => {

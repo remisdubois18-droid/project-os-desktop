@@ -67,6 +67,11 @@ export const FieldDefSchema = z.strictObject({
   min: z.number().optional(),
   max: z.number().optional(),
   defaultValue: z.unknown().optional(),
+  /**
+   * Champ calculé (UC-11) : valeur recalculée par le noyau à chaque écriture à partir des autres champs
+   * de l'objet ; non saisissable. Types de champ calculables : number, text, date, boolean, enum.
+   */
+  formula: z.lazy(() => ExpressionSchema).optional(),
 });
 export type FieldDef = z.infer<typeof FieldDefSchema>;
 
@@ -79,12 +84,16 @@ export type Scalar = string | number | boolean | null;
  * `field` désigne une clé de champ, ou `title` / `state`.
  * `message` remplace le message d'explication par défaut en cas d'échec.
  */
+export type CompareOp = 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte';
+
 export type Condition =
   | { op: 'all'; conditions: Condition[]; message?: string }
   | { op: 'any'; conditions: Condition[]; message?: string }
   | { op: 'not'; condition: Condition; message?: string }
   | { op: 'filled'; field: string; message?: string }
-  | { op: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte'; field: string; value: Scalar; message?: string }
+  | { op: CompareOp; field: string; value: Scalar; message?: string }
+  /** Comparaison entre deux champs (ex. échéance ≥ début). Faux si l'un des deux est vide. */
+  | { op: CompareOp; field: string; otherField: string; message?: string }
   | { op: 'in'; field: string; values: Scalar[]; message?: string };
 
 const scalarSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
@@ -102,7 +111,52 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
       value: scalarSchema,
       message: z.string().optional(),
     }),
+    z.strictObject({
+      op: z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte']),
+      field: fieldRefSchema,
+      otherField: fieldRefSchema,
+      message: z.string().optional(),
+    }),
     z.strictObject({ op: z.literal('in'), field: fieldRefSchema, values: z.array(scalarSchema), message: z.string().optional() }),
+  ]),
+);
+
+/* ------------------------------------------------------------- Expressions */
+
+/**
+ * Expression de calcul déclarative (UC-11) : aucune exécution de code, aucun accès à l'heure courante,
+ * donc un résultat reproductible pour les mêmes données. Une valeur vide en entrée donne un résultat vide,
+ * sauf pour `coalesce` et `if`.
+ */
+export type Expression =
+  | { value: Scalar }
+  | { field: string }
+  | { op: 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'concat' | 'coalesce'; args: Expression[] }
+  | { op: 'round'; arg: Expression; digits?: number }
+  | { op: 'days_between'; from: Expression; to: Expression }
+  | { op: 'add_days'; date: Expression; days: Expression }
+  | { op: 'if'; condition: Condition; then: Expression; else: Expression }
+  /** Correspondance d'une option (champ `enum`) vers une valeur, ex. probabilité « forte » → 3. */
+  | { op: 'lookup'; field: string; table: Record<string, Scalar>; default?: Scalar };
+
+export const ExpressionSchema: z.ZodType<Expression> = z.lazy(() =>
+  z.union([
+    z.strictObject({ value: scalarSchema }),
+    z.strictObject({ field: fieldRefSchema }),
+    z.strictObject({
+      op: z.enum(['add', 'sub', 'mul', 'div', 'min', 'max', 'concat', 'coalesce']),
+      args: z.array(ExpressionSchema).min(1),
+    }),
+    z.strictObject({ op: z.literal('round'), arg: ExpressionSchema, digits: z.number().int().min(0).max(6).optional() }),
+    z.strictObject({ op: z.literal('days_between'), from: ExpressionSchema, to: ExpressionSchema }),
+    z.strictObject({ op: z.literal('add_days'), date: ExpressionSchema, days: ExpressionSchema }),
+    z.strictObject({ op: z.literal('if'), condition: ConditionSchema, then: ExpressionSchema, else: ExpressionSchema }),
+    z.strictObject({
+      op: z.literal('lookup'),
+      field: fieldRefSchema,
+      table: z.record(z.string(), scalarSchema),
+      default: scalarSchema.optional(),
+    }),
   ]),
 );
 
@@ -134,6 +188,11 @@ export const TransitionSchema = z.strictObject({
   conditions: z.array(ConditionSchema).optional(),
   /** Exige un commentaire justifiant la transition (tracé dans l'historique). */
   commentRequired: z.boolean().optional(),
+  /**
+   * Autorise une dérogation lorsque les conditions échouent (UC-11) : la transition est alors possible
+   * avec une justification obligatoire, tracée dans l'historique avec les conditions non remplies.
+   */
+  derogable: z.boolean().optional(),
 });
 export type TransitionDef = z.infer<typeof TransitionSchema>;
 
@@ -181,6 +240,16 @@ export const RolesSchema = z.strictObject({
 export type RolesDef = z.infer<typeof RolesSchema>;
 export type RoleKey = keyof RolesDef;
 
+/** Contrôle de cohérence d'un objet (UC-11) : bloquant (`error`) ou simple alerte (`warning`). */
+export const RuleSchema = z.strictObject({
+  key: keySchema,
+  /** Condition qui doit être VRAIE pour que l'objet soit conforme. */
+  condition: ConditionSchema,
+  severity: z.enum(['error', 'warning']),
+  message: z.string().trim().min(1).max(500),
+});
+export type RuleDef = z.infer<typeof RuleSchema>;
+
 export const ObjectTypeSchema = z.strictObject({
   key: keySchema,
   label: labelSchema,
@@ -192,6 +261,8 @@ export const ObjectTypeSchema = z.strictObject({
   fields: z.array(FieldDefSchema),
   workflow: keySchema.optional(),
   roles: RolesSchema.optional(),
+  /** Contrôles de cohérence évalués à chaque écriture (erreurs) et à l'affichage (alertes). */
+  rules: z.array(RuleSchema).optional(),
 });
 export type ObjectTypeDef = z.infer<typeof ObjectTypeSchema>;
 
