@@ -170,7 +170,7 @@ function writeFileAtomic(target: string, content: Buffer, readOnly: boolean): vo
   } catch (e) {
     if (existsSync(temp)) unlinkSync(temp);
     if (PosError.is(e)) throw e;
-    throw new PosError('INTERNAL', 'L’écriture du fichier dans l’espace a échoué ; rien n’a été enregistré.', { message: e instanceof Error ? e.message : String(e) });
+    throw new PosError('INTERNAL', 'L’écriture du fichier dans l’espace a échoué (fichier encore ouvert dans un éditeur ?) ; rien n’a été enregistré. Fermez le document puis réessayez.', { message: e instanceof Error ? e.message : String(e) });
   }
 }
 
