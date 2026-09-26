@@ -1,0 +1,26 @@
+# Consignes communes — Project OS Desktop
+
+Lis `README.md`, `docs/PRODUCT_VISION.md`, `docs/DECISIONS.md`, `docs/USE_CASES.md`, `docs/ARCHITECTURE_GUARDRAILS.md` et `docs/DELIVERY_PLAN.md` avant une décision d'architecture ou un développement.
+
+## Vérité et traçabilité
+
+- Ce dépôt est un référentiel de conception **sans code applicatif initial**. Inspecte l'état réel avant d'affirmer qu'une fonction existe.
+- Sépare dans tes rapports : décision confirmée, hypothèse, proposition, résultat vérifié, point ouvert.
+- Le catalogue UC-01 à UC-42 est le périmètre cible, pas la preuve que tout doit être construit dans une seule session.
+- N'invente pas de règle métier Montluçon à partir d'une ancienne archive. La méthodologie Montluçon est un pack facultatif, jamais une règle codée dans le noyau.
+- Consigne métier historique connue : `Expression_Besoin` a été retiré comme livrable autonome et son contenu utile a été absorbé par la Note de cadrage. Ne le réintroduis pas sans décision explicite.
+
+## Construction
+
+- Favorise des tranches fonctionnelles exécutables, persistantes et testées.
+- Stabilise les contrats partagés avant de déléguer des modules dépendants. Un seul responsable modifie un contrat à la fois.
+- Chaque chantier parallèle possède des fichiers et interfaces attribués. Travaille sur une branche isolée et intègre régulièrement.
+- Aucune dépendance obligatoire à un serveur, un cloud, un abonnement ou un modèle IA pour les fonctions essentielles.
+- Évalue les composants open source et leurs licences avant adoption ; ne présume pas qu'un projet gratuit est librement redistribuable.
+- N'exécute pas une validation officielle ou une décision métier à la place d'un humain.
+- Exécute réellement les vérifications. Une maquette, un écran seul ou un test simulé ne clôt pas un cas d'usage.
+
+## Restitution
+
+Pour chaque tranche, indique les UC couverts, les fichiers modifiés, la commande ou le parcours de vérification exécuté, les résultats, les limites et les décisions encore ouvertes. Mets à jour la documentation si l'architecture ou le statut change. N'annonce jamais « terminé » sans preuve d'intégration sur le produit assemblé.
+
