@@ -153,4 +153,25 @@ export const coreMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'core.0002_project_migrations',
+    description: 'Migrations de méthode des projets : instantané pour retour arrière (UC-14)',
+    up(db) {
+      db.exec(`
+        CREATE TABLE project_migrations (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          from_version TEXT NOT NULL,
+          to_version TEXT NOT NULL,
+          at TEXT NOT NULL,
+          by TEXT NOT NULL,
+          snapshot TEXT NOT NULL,
+          event_seq INTEGER NOT NULL,
+          reverted_at TEXT,
+          reverted_by TEXT
+        );
+        CREATE INDEX project_migrations_project ON project_migrations (project_id, at);
+      `);
+    },
+  },
 ];

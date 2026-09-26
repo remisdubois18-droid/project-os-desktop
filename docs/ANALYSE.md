@@ -97,10 +97,10 @@ transcription et IA (`UC-31/41`) et connecteurs (`UC-39`).
 | A — Résilience de l'espace | UC-03, UC-37 (écran d'audit) | espace, historique, crochet `beforeMigrate` | 3 (parallèle) |
 | B — Studio de méthodes | UC-07, 09 (déclaratif), 10, 12, 13, UC-08 (vues) | contrat de méthode, API `methods.*` | 3 (parallèle) |
 | C — Réunions et décisions | UC-29, 30 (sans enregistrement), 32 (manuel), 33, 34, 35 | objets, propositions, liens | 3 (parallèle) |
-| Coordination | UC-15 cockpit, packaging, CI, intégration | tous | 3 |
+| Coordination | UC-15 cockpit, UC-11 règles/calculs/dérogations, UC-14 migration, packaging, intégration | tous | 3 |
 | D — Documents | UC-23 à 28 | stockage de fichiers, contrat de modèles | 4 |
 | E — Règles, risques, finances | UC-11, 17, 18 | extension du contrat de méthode (calculs) | 4 |
-| F — Phases, jalons, changements, clôture | UC-09 (exécution), 19, 20, 22, 14 | validation humaine, instantanés | 4 |
+| F — Phases, jalons, changements, clôture | UC-09 (exécution), 19, 20, 22 | validation humaine, instantanés | 4 |
 | G — Extensions, fournisseurs, IA, transcription | UC-38, 40, 41, 31 | contrat de capacités | 5 |
 | H — Droits, portefeuille, import, connecteurs, collaboration | UC-36, 21, 06, 39, 42 | modèle de permissions | 5-6 |
 
