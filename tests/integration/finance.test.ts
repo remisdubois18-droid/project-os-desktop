@@ -107,8 +107,8 @@ describe('ressources et charge (UC-18)', () => {
     expect(caps.map((c) => [c.resource, c.capacity])).toEqual([['Alice', 5]]);
     w = await app.call('finance.workload', { projectId });
     expect(w.alerts.map((a) => a.message)).toEqual(['Surcharge : Alice — Semaine du 05/10/2026 : 7 j pour une capacité de 5 j (dépassement de 2 j).']);
-    const hist = await app.call('history.list', { entityId: projectId, limit: 1 });
-    expect(hist[0]).toMatchObject({ action: 'finance.capacity_set', data: { summary: 'Capacité de Alice : 5 par période' } });
+    const hist = await app.call('history.list', { projectId, limit: 1 });
+    expect(hist[0]).toMatchObject({ entityKind: 'finance_capacity', entityId: `${projectId}:Alice`, action: 'finance.capacity_set', data: { summary: 'Capacité de Alice : 5 par période' } });
 
     // Terminer une action retire sa charge (charge restante).
     await app.call('items.transition', { id: a2.id, rev: a2.rev, to: 'terminee' });
@@ -120,7 +120,7 @@ describe('ressources et charge (UC-18)', () => {
     await app.call('finance.setCapacity', { projectId, resource: 'Alice', capacity: 5 });
     expect((await app.call('history.list', { projectId })).length).toBe(before);
     expect(await app.call('finance.setCapacity', { projectId, resource: 'Alice', capacity: null })).toEqual([]);
-    expect((await app.call('history.list', { entityId: projectId, limit: 1 }))[0]!.data).toMatchObject({ summary: 'Capacité de Alice retirée' });
+    expect((await app.call('history.list', { projectId, limit: 1 }))[0]!.data).toMatchObject({ summary: 'Capacité de Alice retirée' });
   });
 
   it('refuse une capacité invalide, un projet inconnu ou clôturé, sans rien écrire', async () => {

@@ -5,7 +5,7 @@
  * Aucune règle propre à une organisation n'est codée ici.
  */
 import type { FinanceConfig } from '../contracts/api/finance';
-import type { FieldDef, MethodDefinition, ObjectTypeDef, ViewDef, WorkflowDef } from '../contracts/method';
+import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
 
 export const RECOMMENDED_ENVELOPE_FIELD: FieldDef = {
   key: 'enveloppe_budgetaire',
@@ -75,14 +75,6 @@ export const RECOMMENDED_PURCHASE_WORKFLOW: WorkflowDef = {
   ],
 };
 
-export const RECOMMENDED_BUDGET_VIEW: ViewDef = {
-  key: 'lignes_budgetaires',
-  label: 'Lignes budgétaires',
-  kind: 'list',
-  typeKeys: ['ligne_budgetaire'],
-  columns: ['ref', 'title', 'state', 'categorie', 'montant_prevu', 'montant_engage', 'montant_realise'],
-};
-
 /** Champ de charge ajouté au type portant le trait `action`. */
 export const RECOMMENDED_LOAD_FIELD: FieldDef = {
   key: 'charge',
@@ -114,15 +106,15 @@ export function recommendedFinanceBlock(actionTypeKey: string | null): FinanceCo
 
 /**
  * Ajoute la configuration recommandée à une définition (copie) : champ d'enveloppe, type et workflow des lignes
- * budgétaires, vue, champ de charge sur le premier type de trait `action` et bloc `modules.finance`.
- * Les éléments dont la clé existe déjà ne sont pas remplacés.
+ * budgétaires, champ de charge sur le premier type de trait `action` et bloc `modules.finance`.
+ * Les éléments dont la clé existe déjà ne sont pas remplacés. Aucune vue n'est ajoutée : l'onglet « Budget » du
+ * module liste les lignes (pas de doublon d'onglet, cf. demande C-1).
  */
 export function withRecommendedFinance(def: MethodDefinition): MethodDefinition {
   const out: MethodDefinition = structuredClone(def);
   if (!out.projectFields.some((f) => f.key === RECOMMENDED_ENVELOPE_FIELD.key)) out.projectFields.push(structuredClone(RECOMMENDED_ENVELOPE_FIELD));
   if (!out.objectTypes.some((t) => t.key === RECOMMENDED_BUDGET_TYPE.key)) out.objectTypes.push(structuredClone(RECOMMENDED_BUDGET_TYPE));
   if (!out.workflows.some((w) => w.key === RECOMMENDED_PURCHASE_WORKFLOW.key)) out.workflows.push(structuredClone(RECOMMENDED_PURCHASE_WORKFLOW));
-  if (!out.views.some((v) => v.key === RECOMMENDED_BUDGET_VIEW.key)) out.views.push(structuredClone(RECOMMENDED_BUDGET_VIEW));
   const action = out.objectTypes.find((t) => t.traits.includes('action'));
   const withLoad = action && (action.roles?.assignee ?? null) !== null && (action.roles?.start || action.roles?.due);
   if (action && withLoad && !action.fields.some((f) => f.key === RECOMMENDED_LOAD_FIELD.key)) action.fields.push(structuredClone(RECOMMENDED_LOAD_FIELD));
