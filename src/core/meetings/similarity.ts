@@ -44,6 +44,18 @@ export function similarity(a: string, b: string): number {
   return Math.round(Math.max(dice, containment) * 100) / 100;
 }
 
+/**
+ * Libellés des alertes : toujours « possible ». Un rapprochement lexical ne prouve ni un doublon
+ * ni une contradiction ; il signale un point que l'humain doit vérifier avant de valider.
+ */
+export const ALERT_LABELS = {
+  duplicate_item: 'Doublon possible',
+  duplicate_proposal: 'Doublon possible',
+  already_decided: 'Contradiction possible',
+} as const;
+
+const percent = (score: number) => `${Math.round(score * 100)} %`;
+
 export interface AlertInput {
   method: MethodDefinition;
   targetTypeKey: string;
@@ -79,7 +91,7 @@ export function proposalAlerts(input: AlertInput): ProposalAlert[] {
       if (!isDecision) continue;
       alerts.push({
         kind: 'already_decided',
-        message: `Sujet peut-être déjà décidé : ${item.ref} « ${item.title} ». Vérifiez qu’il n’y a pas de contradiction.`,
+        message: `${ALERT_LABELS.already_decided} avec ${item.ref} « ${item.title} », décision déjà prise : intitulés proches (similarité ${percent(score)}). Rien n’est prouvé ; vérifiez avant de valider.`,
         targetId: item.id,
         targetRef: item.ref,
         targetTitle: item.title,
@@ -88,7 +100,7 @@ export function proposalAlerts(input: AlertInput): ProposalAlert[] {
     } else {
       alerts.push({
         kind: 'duplicate_item',
-        message: `Ressemble à ${item.ref} « ${item.title} », encore ouvert.`,
+        message: `${ALERT_LABELS.duplicate_item} de ${item.ref} « ${item.title} », encore ouvert : intitulés proches (similarité ${percent(score)}). À vérifier avant de valider.`,
         targetId: item.id,
         targetRef: item.ref,
         targetTitle: item.title,
@@ -103,7 +115,7 @@ export function proposalAlerts(input: AlertInput): ProposalAlert[] {
     if (score < threshold) continue;
     alerts.push({
       kind: 'duplicate_proposal',
-      message: `Ressemble à une autre proposition en attente : « ${p.payload.title} ».`,
+      message: `${ALERT_LABELS.duplicate_proposal} avec une autre proposition en attente, « ${p.payload.title} » : intitulés proches (similarité ${percent(score)}). À vérifier avant de valider.`,
       targetId: p.id,
       targetRef: null,
       targetTitle: p.payload.title,

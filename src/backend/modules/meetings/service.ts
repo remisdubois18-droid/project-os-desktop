@@ -161,6 +161,34 @@ export function safeFileName(name: string): string {
   return (cleaned || 'fichier').slice(0, 120);
 }
 
+const ioCode = (e: unknown): string | null => (e && typeof e === 'object' && 'code' in e ? String((e as { code: unknown }).code) : null);
+
+/** Cause lisible d'un échec d'écriture dans le dossier de l'espace. */
+export function copyFailureReason(e: unknown): string {
+  switch (ioCode(e)) {
+    case 'ENOSPC':
+      return 'espace disque insuffisant';
+    case 'EACCES':
+    case 'EPERM':
+      return 'accès refusé au dossier de l’espace';
+    case 'EROFS':
+      return 'dossier de l’espace en lecture seule';
+    case 'EEXIST':
+    case 'ENOTDIR':
+      return 'le dossier des pièces jointes est occupé par un fichier';
+    default:
+      return 'erreur d’écriture sur le disque';
+  }
+}
+
+function removeQuietly(path: string): void {
+  try {
+    if (existsSync(path)) unlinkSync(path);
+  } catch {
+    /* rien de plus à faire : l'échec d'origine est remonté */
+  }
+}
+
 export class MeetingService {
   constructor(private readonly s: WorkspaceSession) {}
 
@@ -655,12 +683,17 @@ export class MeetingService {
     let content: Buffer;
     try {
       content = readFileSync(sourcePath);
+    } catch (e) {
+      throw new PosError('FORBIDDEN', 'Le fichier source ne peut pas être lu (droits insuffisants ou fichier verrouillé) ; rien n’a été joint.', { path: sourcePath, cause: ioCode(e) });
+    }
+    try {
       mkdirSync(dir, { recursive: true });
       writeFileSync(temp, content);
       renameSync(temp, target);
     } catch (e) {
-      if (existsSync(temp)) unlinkSync(temp);
-      throw new PosError('INTERNAL', 'La copie du fichier dans l’espace a échoué ; rien n’a été enregistré.', { message: e instanceof Error ? e.message : String(e) });
+      removeQuietly(temp);
+      removeQuietly(target);
+      throw new PosError('INTERNAL', `La copie du fichier dans l’espace a échoué (${copyFailureReason(e)}) ; rien n’a été joint à la réunion.`, { cause: ioCode(e) });
     }
     try {
       return this.s.tx(() => {
@@ -682,7 +715,7 @@ export class MeetingService {
         return this.toAttachment(this.s.db.get<AttachmentRow>('SELECT * FROM meeting_attachments WHERE id = ?', id)!);
       });
     } catch (e) {
-      if (existsSync(target)) unlinkSync(target);
+      removeQuietly(target);
       throw e;
     }
   }
@@ -769,27 +802,52 @@ export class MeetingService {
     return { proposal, c: this.context(row.meeting_id) };
   }
 
+  /** Alertes calculées au moment de la décision humaine : conservées dans l'historique (arbitrage tracé). */
+  private alertsAtDecision(c: MeetingContext, proposal: Proposal): ProposalAlert[] {
+    return proposalAlerts({
+      method: c.def,
+      targetTypeKey: proposal.targetTypeKey,
+      title: proposal.payload.title,
+      items: this.s.items.list({ projectId: c.project.id }),
+      pendingProposals: this.s.proposals.list({ projectId: c.project.id, status: ['pending'] }),
+      selfProposalId: proposal.id,
+    });
+  }
+
+  /**
+   * Validation humaine explicite (UC-33) : seul un appel de l'utilisateur crée l'objet officiel.
+   * Les alertes éventuelles n'empêchent pas l'acceptation mais sont enregistrées avec la décision.
+   */
   acceptProposal(params: { id: string; overrides?: { title?: string | undefined; fields?: FieldValues | undefined } | undefined; note?: string | undefined }): { proposal: Proposal; item: Item } {
     return this.s.tx(() => {
       const { proposal, c } = this.meetingOfProposal(params.id);
       this.s.projects.assertWritable(c.project);
+      const alerts = proposal.status === 'pending' ? this.alertsAtDecision(c, proposal) : [];
       const result = this.s.proposals.accept(params);
       if (findType(c.def, proposal.targetTypeKey)?.traits.includes('decision')) {
         this.s.links.create({ projectId: c.project.id, fromId: result.item.id, toId: c.meeting.id, kind: 'decided_in' });
       }
       this.touch(c.meeting.id);
+      const modified = result.item.origin.kind === 'proposal' && result.item.origin.modified;
+      this.record(
+        c,
+        'proposal_accepted',
+        `Proposition acceptée : ${result.item.ref} « ${result.item.title} »${modified ? ' (modifiée avant validation)' : ''}${alerts.length ? ` malgré ${alerts.length} alerte(s) à vérifier` : ''}`,
+        { proposalId: proposal.id, itemId: result.item.id, itemRef: result.item.ref, modified, alertsAtDecision: alerts.map((a) => ({ kind: a.kind, targetId: a.targetId, targetRef: a.targetRef, score: a.score })) },
+      );
       return result;
     });
   }
 
   rejectProposal(id: string, reason: string): Proposal {
     return this.s.tx(() => {
-      const { c } = this.meetingOfProposal(id);
+      const { proposal, c } = this.meetingOfProposal(id);
       this.s.projects.assertWritable(c.project);
       const motive = reason.trim();
       if (!motive) throw new PosError('VALIDATION', 'Le motif du rejet est obligatoire.', [{ path: 'reason', message: 'Le motif du rejet est obligatoire.' }]);
       const result = this.s.proposals.reject({ id, note: motive });
       this.touch(c.meeting.id);
+      this.record(c, 'proposal_rejected', `Proposition rejetée : « ${proposal.payload.title} » — motif : ${motive}`, { proposalId: id, reason: motive });
       return result;
     });
   }
@@ -872,10 +930,19 @@ export class MeetingService {
     });
   }
 
+  /**
+   * Point de contrôle unique de la publication d'un compte rendu. Aujourd'hui (mode local individuel,
+   * UC-36 non réalisé), tout utilisateur de l'espace peut publier. Proposition à la coordination :
+   * une permission `minutes.publish` vérifiée ici par le contrôle des droits du noyau.
+   */
+  private assertCanPublish(c: MeetingContext): void {
+    this.assertContentWritable(c);
+  }
+
   publishMinutes(meetingId: string, reason?: string | undefined): MinutesVersion {
     return this.s.tx(() => {
       const c = this.context(meetingId);
-      this.assertContentWritable(c);
+      this.assertCanPublish(c);
       const draft = this.draft(meetingId);
       if (!draft) throw new PosError('NOT_FOUND', 'Aucun brouillon de compte rendu : générez-le d’abord.');
       const versions = this.versions(meetingId);

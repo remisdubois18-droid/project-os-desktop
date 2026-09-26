@@ -66,6 +66,18 @@ export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: Projec
       <p className="meetings-no-audio small" role="note">
         Prise de notes manuelle : aucun enregistrement audio ni transcription n’est réalisé.
       </p>
+      {d.category === 'done' && (
+        <div className="banner meetings-banner-info meetings-state" role="status" data-meeting-state="held">
+          <strong>Réunion tenue.</strong> L’ordre du jour est figé. Participants, notes, pièces jointes, propositions et compte rendu restent
+          modifiables ; les propositions attendent toujours une validation explicite.
+        </div>
+      )}
+      {d.category === 'cancelled' && (
+        <div className="banner banner-warning meetings-state" role="status" data-meeting-state="cancelled">
+          <strong>Réunion annulée.</strong> Son contenu est en lecture seule. Les propositions déjà faites peuvent encore être acceptées ou
+          rejetées ; les versions publiées du compte rendu restent consultables. Pour la reprendre, changez son statut depuis « Fiche et statut ».
+        </div>
+      )}
       <ErrorBanner error={error} />
       <Tabs<Step>
         label="Étapes de la réunion"

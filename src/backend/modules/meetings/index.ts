@@ -4,6 +4,7 @@
  */
 import type { MeetingsApi } from '../../../core/contracts/api';
 import { validateMeetingsConfig } from '../../../core/meetings/config';
+import { exampleMeetingsConfig } from '../../../core/meetings/examples';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { meetingsMigrations } from './migrations';
 import { MeetingService } from './service';
@@ -13,6 +14,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
   return {
     'meetings.config': (p) => m().config(p.projectId),
     'meetings.validateConfig': (p) => ({ issues: validateMeetingsConfig(p.block).issues }),
+    'meetings.examples': () => exampleMeetingsConfig(),
     'meetings.list': (p) => m().list(p.projectId),
     'meetings.get': (p) => m().get(p.meetingId),
     'meetings.schedule': (p) => m().schedule(p),

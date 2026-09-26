@@ -12,11 +12,7 @@ export const ATTENDANCE_LABELS = {
   absent: 'Absent',
 } as const;
 
-export const ALERT_LABELS = {
-  duplicate_item: 'Doublon possible',
-  duplicate_proposal: 'Proposition semblable',
-  already_decided: 'Contradiction possible',
-} as const;
+export { ALERT_LABELS } from '../../../core/meetings/similarity';
 
 /** Types d'objets qu'une réunion peut proposer (traits action ou décision). */
 export function proposableTypes(def: MethodDefinition): ObjectTypeDef[] {
@@ -54,4 +50,81 @@ export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} o`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace('.', ',')} Ko`;
   return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
+}
+
+/* ------------------------------------------------------------------ Saisies non enregistrées */
+
+/**
+ * Copie de secours locale (poste) d'une saisie non encore enregistrée : si l'application est fermée
+ * au milieu d'une saisie, le texte est proposé à la reprise. Rien n'est écrit dans l'espace sans
+ * action explicite « Enregistrer ».
+ */
+const LOCAL_PREFIX = 'project-os.meetings.unsaved.';
+
+export interface LocalCopy {
+  value: string;
+  at: string;
+}
+
+export function readLocalCopy(key: string): LocalCopy | null {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_PREFIX + key);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Partial<LocalCopy>;
+    return typeof v.value === 'string' && typeof v.at === 'string' ? { value: v.value, at: v.at } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeLocalCopy(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(LOCAL_PREFIX + key, JSON.stringify({ value, at: new Date().toISOString() }));
+  } catch {
+    /* stockage local indisponible : la saisie reste en mémoire */
+  }
+}
+
+export function clearLocalCopy(key: string): void {
+  try {
+    window.localStorage.removeItem(LOCAL_PREFIX + key);
+  } catch {
+    /* sans effet */
+  }
+}
+
+/** Texte modifiable adossé à une valeur enregistrée, avec copie de secours locale et reprise. */
+export function useRecoverableText(key: string, saved: string) {
+  const [value, setValueState] = useState(saved);
+  const [recovered, setRecovered] = useState<LocalCopy | null>(() => {
+    const copy = readLocalCopy(key);
+    if (copy && copy.value === saved) {
+      clearLocalCopy(key);
+      return null;
+    }
+    return copy;
+  });
+  const setValue = useCallback(
+    (v: string) => {
+      setValueState(v);
+      if (v === saved) clearLocalCopy(key);
+      else writeLocalCopy(key, v);
+    },
+    [key, saved],
+  );
+  return {
+    value,
+    setValue,
+    dirty: value !== saved,
+    recovered,
+    restore: () => {
+      if (recovered) setValueState(recovered.value);
+      setRecovered(null);
+    },
+    discard: () => {
+      clearLocalCopy(key);
+      setRecovered(null);
+    },
+    markSaved: () => clearLocalCopy(key),
+  };
 }
