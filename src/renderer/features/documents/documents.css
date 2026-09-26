@@ -18,6 +18,7 @@
 .documents-header > .documents-actions { flex: none; }
 .documents-versions td, .documents-versions th { padding: 6px 8px; }
 .documents-versions .documents-when { white-space: nowrap; }
+.documents-version-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .documents-header h2 { margin: 0 0 6px; }
 .documents-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .documents-toolbar { margin-bottom: 12px; }
