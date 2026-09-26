@@ -1,0 +1,201 @@
+/**
+ * Portefeuille (UC-21) via l'API réelle (SQLite temporaire) : trois projets de méthodes différentes
+ * (`builtin.simple` 1.4.0, `builtin.phases` 1.1.0, `builtin.blank`), indicateurs recalculés après modification et
+ * transition, dépendance entre projets créée puis conflit détecté et résolu, charge partagée avec capacité tracée,
+ * projet clôturé exclu par défaut, persistance après réouverture, erreurs.
+ */
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { PortfolioProjectRow } from '../../src/core/contracts/api/portfolio';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const TODAY = '2026-09-26';
+
+let env: TestEnv;
+let app: BackendApp;
+let wsDir: string;
+let simple: string;
+let phased: string;
+let blank: string;
+
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  wsDir = join(env.workspacesDir, 'ws');
+  await app.call('workspace.create', { directory: wsDir, name: 'WS' });
+  simple = (await app.call('projects.create', { name: 'Infrastructure', methodKey: 'builtin.simple', methodVersion: '1.4.0' })).id;
+  phased = (await app.call('projects.create', { name: 'Messagerie', methodKey: 'builtin.phases', methodVersion: '1.1.0' })).id;
+  blank = (await app.call('projects.create', { name: 'Vierge', methodKey: 'builtin.blank' })).id;
+});
+afterEach(() => env.cleanup());
+
+const overview = (includeClosed?: boolean) => app.call('portfolio.overview', { today: TODAY, ...(includeClosed !== undefined ? { includeClosed } : {}) });
+const row = async (projectId: string): Promise<PortfolioProjectRow> => (await overview()).rows.find((r) => r.projectId === projectId)!;
+
+describe('indicateurs du portefeuille', () => {
+  it('trois méthodes : indicateurs selon la méthode, « non applicable » avec raison, onglets sources', async () => {
+    const o = await overview();
+    expect(o.rows.map((r) => [r.name, r.methodKey, r.methodVersion])).toEqual([
+      ['Infrastructure', 'builtin.simple', '1.4.0'],
+      ['Messagerie', 'builtin.phases', '1.1.0'],
+      ['Vierge', 'builtin.blank', '1.0.0'],
+    ]);
+    const [inf, mes, vie] = o.rows as [PortfolioProjectRow, PortfolioProjectRow, PortfolioProjectRow];
+    expect(inf.phase.applicable).toBe(false);
+    expect(mes.phase).toMatchObject({ applicable: true, value: { key: 'cadrage', position: 1, count: 3 } });
+    expect(mes.nextMilestone).toMatchObject({ applicable: true, value: { source: 'phase' } });
+    expect(vie.risks).toMatchObject({ applicable: false, reason: 'La méthode du projet ne configure pas le module Risques.' });
+    expect(vie.budget.applicable).toBe(false);
+    expect(inf.risks).toMatchObject({ applicable: true, value: { open: 0 } });
+    expect(inf.lastActivity?.summary).toBe('Création du projet');
+    expect(o.totals.map((t) => t.key)).toContain('dependencyConflicts');
+    expect(o.rules[0]).toContain('Seuls les projets actifs');
+  });
+
+  it('recalcul après modification et transition', async () => {
+    const a = await app.call('items.create', { projectId: simple, typeKey: 'action', title: 'Commander', fields: { echeance: '2026-09-01' } });
+    await app.call('items.create', { projectId: simple, typeKey: 'decision', title: 'Choisir le fournisseur' });
+    await app.call('items.create', { projectId: simple, typeKey: 'risque', title: 'Retard fournisseur', fields: { probabilite: 'probable', impact: 'fort' } });
+    await app.call('items.create', { projectId: simple, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: 1000, montant_engage: 1200 } });
+    let r = await row(simple);
+    expect(r.overdue).toMatchObject({ applicable: true, value: [{ ref: a.ref }] });
+    expect(r.pendingDecisions.applicable && r.pendingDecisions.value).toHaveLength(1);
+    expect(r.risks.applicable && r.risks.value.open).toBe(1);
+    expect(r.risks.applicable && r.risks.value.highest).not.toBeNull();
+    expect(r.budget).toMatchObject({ applicable: true, value: { planned: 1000, committed: 1200, overrun: true } });
+    expect(r.progress).toMatchObject({ applicable: true, value: { done: 0, counted: 2 } });
+
+    const done = await app.call('items.transition', { id: a.id, rev: a.rev, to: 'terminee' });
+    expect(done.state).toBe('terminee');
+    r = await row(simple);
+    expect(r.overdue).toMatchObject({ applicable: true, value: [] });
+    expect(r.progress).toMatchObject({ applicable: true, value: { done: 1, counted: 2, ratio: 0.5 } });
+    expect(r.lastActivity?.summary).toBe(`Changement de statut : ${a.ref} « Commander »`);
+    const total = (await overview()).totals.find((t) => t.key === 'progress')!;
+    expect(total.value).toBe('50 %');
+  });
+
+  it('projet clôturé exclu par défaut, inclus par le filtre', async () => {
+    const p = await app.call('projects.get', { id: blank });
+    await app.call('projects.close', { id: blank, rev: p.project.rev, kind: 'approved', comment: 'Bilan fait' });
+    const o = await overview();
+    expect(o.rows.map((r) => r.name)).toEqual(['Infrastructure', 'Messagerie']);
+    expect(o.excluded).toEqual({ count: 1, statuses: ['closed'] });
+    const all = await overview(true);
+    expect(all.rows.map((r) => [r.name, r.status])).toContainEqual(['Vierge', 'closed']);
+    expect(all.excluded.count).toBe(0);
+  });
+});
+
+describe('dépendances entre projets', () => {
+  it('dépendance créée, conflit détecté puis résolu ; vues projet et portefeuille', async () => {
+    const up = await app.call('items.create', { projectId: simple, typeKey: 'action', title: 'Installer les serveurs', fields: { echeance: '2026-10-20' } });
+    const down = await app.call('items.create', { projectId: phased, typeKey: 'action', title: 'Basculer la messagerie', fields: { debut: '2026-10-10', echeance: '2026-10-30' } });
+    await app.call('links.create', { projectId: phased, fromId: down.id, toId: up.id, kind: 'depends_on' });
+
+    const forProject = await app.call('portfolio.dependencies', { today: TODAY, projectId: phased });
+    expect(forProject.edges).toHaveLength(1);
+    const e = forProject.edges[0]!;
+    expect(e).toMatchObject({ crossProject: true, downstream: { ref: down.ref, projectName: 'Messagerie' }, upstream: { ref: up.ref, projectName: 'Infrastructure' } });
+    expect(e.conflicts.map((c) => c.kind)).toEqual(['upstream_after_start']);
+    expect(e.conflicts[0]!.message).toBe(
+      `L’échéance de l’amont ${up.ref} « Installer les serveurs » (projet Infrastructure) (20/10/2026) dépasse le début de l’aval ${down.ref} « Basculer la messagerie » (projet Messagerie) (10/10/2026).`,
+    );
+    // Le projet amont voit la dépendance entrante.
+    expect((await app.call('portfolio.dependencies', { today: TODAY, projectId: simple })).edges.map((x) => x.linkId)).toEqual([e.linkId]);
+    // Portefeuille : conflit compté dans le projet aval.
+    expect((await row(phased)).dependencyConflicts).toBe(1);
+    expect((await row(simple)).dependencyConflicts).toBe(0);
+    expect((await app.call('portfolio.dependencies', { today: TODAY })).conflictCount).toBe(1);
+
+    // Résolution : l'échéance amont est avancée.
+    await app.call('items.update', { id: up.id, rev: up.rev, fields: { echeance: '2026-10-05' } });
+    expect((await app.call('portfolio.dependencies', { today: TODAY, projectId: phased })).conflictCount).toBe(0);
+    expect((await row(phased)).dependencyConflicts).toBe(0);
+
+    // Annulation de l'amont : nouveau conflit, expliqué.
+    const upNow = await app.call('items.get', { id: up.id });
+    await app.call('items.transition', { id: up.id, rev: upNow.rev, to: 'annulee' });
+    const again = await app.call('portfolio.dependencies', { today: TODAY, projectId: phased });
+    expect(again.edges[0]!.conflicts.map((c) => c.kind)).toEqual(['upstream_cancelled']);
+
+    // Retrait de la dépendance.
+    await app.call('links.delete', { id: e.linkId });
+    expect((await app.call('portfolio.dependencies', { today: TODAY, projectId: phased })).edges).toEqual([]);
+  });
+
+  it('cibles : objets des projets actifs, filtrées par texte, sans l’objet source', async () => {
+    const a = await app.call('items.create', { projectId: simple, typeKey: 'action', title: 'Installer les serveurs' });
+    const b = await app.call('items.create', { projectId: phased, typeKey: 'action', title: 'Basculer' });
+    await app.call('items.create', { projectId: blank, typeKey: 'action', title: 'Préparer' });
+    const all = await app.call('portfolio.targets', { projectId: phased, fromId: b.id });
+    expect(all.map((t) => t.itemId)).not.toContain(b.id);
+    expect(all.map((t) => t.title)).toEqual(expect.arrayContaining(['Installer les serveurs', 'Préparer']));
+    expect((await app.call('portfolio.targets', { projectId: phased, query: 'serveur' })).map((t) => t.itemId)).toEqual([a.id]);
+    expect((await app.call('portfolio.targets', { projectId: phased, query: 'preparer' })).map((t) => t.title)).toEqual(['Préparer']);
+    const p = await app.call('projects.get', { id: blank });
+    await app.call('projects.close', { id: blank, rev: p.project.rev, kind: 'approved', comment: 'Bilan' });
+    expect((await app.call('portfolio.targets', { projectId: phased, query: 'preparer' }))).toEqual([]);
+  });
+});
+
+describe('charge partagée', () => {
+  it('somme par ressource et période sur les projets, capacité partagée tracée, surcharge', async () => {
+    await app.call('items.create', { projectId: simple, typeKey: 'action', title: 'Serveurs', fields: { responsable: 'Claire', charge: 3, echeance: '2026-10-07' } });
+    await app.call('items.create', { projectId: phased, typeKey: 'action', title: 'Bascule', fields: { responsable: 'Claire', charge: 4, echeance: '2026-10-08' } });
+    await app.call('items.create', { projectId: phased, typeKey: 'action', title: 'Recette', fields: { responsable: 'Claire', charge: 1 } });
+    let w = await app.call('portfolio.workload', { period: 'week' });
+    expect(w.projects.map((p) => [p.projectName, p.configured])).toEqual([
+      ['Infrastructure', true],
+      ['Messagerie', true],
+      ['Vierge', false],
+    ]);
+    const claire = () => w.groups[0]!.resources.find((r) => r.resource === 'Claire')!;
+    expect(claire().cells.find((c) => c.period === '2026-10-05')).toMatchObject({ load: 7, overload: false });
+    expect(claire().unscheduled).toBe(1);
+    expect(w.groups[0]!.unscheduled.map((u) => [u.projectName, u.title])).toEqual([['Messagerie', 'Recette']]);
+
+    const caps = await app.call('portfolio.setCapacity', { resource: ' Claire ', unit: 'j', period: 'week', capacity: 5 });
+    expect(caps).toMatchObject([{ resource: 'Claire', unit: 'j', period: 'week', capacity: 5, updatedBy: 'Testeur' }]);
+    w = await app.call('portfolio.workload', { period: 'week' });
+    expect(claire().cells.find((c) => c.period === '2026-10-05')).toMatchObject({ load: 7, overload: true });
+    expect(w.alerts.map((a) => a.message)).toEqual(['Surcharge : Claire — Semaine du 05/10/2026 : 7 j sur 2 projet(s) pour une capacité partagée de 5 j (dépassement de 2 j).']);
+    const ev = (await app.call('history.list', {})).find((x) => x.action === 'portfolio.capacity_set');
+    expect(ev?.data).toMatchObject({ summary: 'Capacité partagée de Claire : 5 j par semaine' });
+
+    // Mois : même charge, période commune ; la capacité hebdomadaire ne s'applique pas.
+    const m = await app.call('portfolio.workload', { period: 'month' });
+    expect(m.groups[0]!.resources.find((r) => r.resource === 'Claire')!.cells.map((c) => [c.period, c.load])).toEqual([['2026-10', 7]]);
+    expect(m.alerts).toEqual([]);
+
+    await app.call('portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: null });
+    expect(await app.call('portfolio.capacities')).toEqual([]);
+  });
+
+  it('refuse une capacité négative ou une ressource vide', async () => {
+    await expect(app.call('portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: -1 })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('portfolio.setCapacity', { resource: '  ', unit: 'j', period: 'week', capacity: 1 })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('portfolio.overview', { today: '26/09/2026' })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+});
+
+describe('persistance', () => {
+  it('indicateurs, dépendances et capacités identiques après fermeture et réouverture', async () => {
+    const up = await app.call('items.create', { projectId: simple, typeKey: 'action', title: 'Amont', fields: { echeance: '2026-09-01', responsable: 'Paul', charge: 2 } });
+    const down = await app.call('items.create', { projectId: blank, typeKey: 'action', title: 'Aval' });
+    await app.call('links.create', { projectId: blank, fromId: down.id, toId: up.id, kind: 'depends_on' });
+    await app.call('portfolio.setCapacity', { resource: 'Paul', unit: 'j', period: 'week', capacity: 1 });
+    const o = await overview();
+    const d = await app.call('portfolio.dependencies', { today: TODAY });
+    const w = await app.call('portfolio.workload', { period: 'week' });
+    expect(d.edges[0]!.conflicts.map((c) => c.kind)).toEqual(['upstream_overdue']);
+    expect(w.alerts).toHaveLength(1);
+    app.dispose();
+    app = env.makeApp();
+    await app.call('workspace.open', { directory: wsDir });
+    expect(await overview()).toEqual(o);
+    expect(await app.call('portfolio.dependencies', { today: TODAY })).toEqual(d);
+    expect(await app.call('portfolio.workload', { period: 'week' })).toEqual(w);
+  });
+});
