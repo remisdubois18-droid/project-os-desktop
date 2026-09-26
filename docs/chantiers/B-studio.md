@@ -88,6 +88,9 @@ Aucune demande bloquante : le périmètre a été réalisé avec le format de m�
 - 2026-09-26 — B : fusion de la coordination (UC-11, UC-15 : formules, contrôles, dérogations, `blocked`,
   `builtin.simple` 1.2.0). Studio adapté (conservation et édition de ces propriétés, règle `impossible_rule`) ;
   `npm run verify` vert (13 fichiers, 112 tests unitaires/intégration, 7 e2e), `npm run licenses` vert.
+- 2026-09-26 — B : fusion de la coordination (UC-14 migration de méthode, intégration des chantiers A et C), sans
+  conflit. `npm ci` puis `npm run verify` vert (19 fichiers, 165 tests unitaires/intégration, 10 e2e) ;
+  `npm run licenses` vert. Fin de chantier : compte rendu ci-dessous.
 
 ## Compte rendu final (2026-09-26)
 
@@ -119,8 +122,8 @@ branche). Pas encore « intégré » au sens de `CONTRACTS.md` (fusion dans la b
 
 ### Commandes exécutées et résultats
 
-- `npm run verify` : vert — types, frontières conformes, 13 fichiers / 112 tests Vitest, 7 parcours e2e Electron
-  (dont les 2 du Studio) sous xvfb.
+- `npm run verify` (après fusion de la dernière branche de coordination, commit b1b3361) : vert — types, frontières
+  conformes, 19 fichiers / 165 tests Vitest, 10 parcours e2e Electron (dont les 2 du Studio) sous xvfb.
 - `npm run licenses` : vert (aucune nouvelle dépendance).
 
 ### Limites
@@ -133,7 +136,8 @@ branche). Pas encore « intégré » au sens de `CONTRACTS.md` (fusion dans la b
   système), la saisie du chemin l'est.
 - Simulation prudente : elle ne signale que les impossibilités certaines ; une condition non signalée peut échouer à
   l'exécution. Pas de détection des cycles « non souhaités » au sens métier (seulement sans issue).
-- Pas de migration de projet vers une nouvelle version (UC-14, hors périmètre).
+- La migration d'un projet vers une nouvelle version (UC-14) est livrée par la coordination ; le Studio n'y ajoute
+  pas d'écran (hors périmètre B).
 
 ### Questions ouvertes
 
