@@ -62,3 +62,8 @@
   `beforeMigrate` (sous `files/backup/auto/`), journal `backup.auditQuery/auditFacets/auditExportCsv/auditIntegrity`.
   Vérifié : `npm run check` → 8 fichiers, 60 tests verts (dont `backup.test.ts`, `audit.test.ts`,
   `backup-format.test.ts`). Reste : écrans Sauvegarde et Journal, e2e `resilience.spec.ts`, compte rendu.
+- 2026-09-26 — **Étape 2 : écrans et e2e**. Fait : section « Sauvegarde et restauration » (sauvegarder, vérifier,
+  restaurer dans un nouveau dossier, exporter, sauvegardes automatiques), dialogue `RestoreBackupDialog` exporté,
+  section « Journal » (filtres projet/type/auteur/période/texte, pagination, détail avant/après, export CSV, intégrité),
+  e2e `tests/e2e/resilience.spec.ts`. Vérifié : `npm run verify` → 60 tests, 4 e2e verts ; `npm run licenses` OK.
+  Reste : fusion de la coordination, compte rendu final.
