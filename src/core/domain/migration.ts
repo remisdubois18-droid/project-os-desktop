@@ -1,0 +1,177 @@
+/**
+ * Migration d'un projet vers une autre version de sa méthode (UC-14) : calcul d'impact et transformation
+ * des valeurs, en logique pure. Rien n'est modifié sans acceptation explicite ; toute valeur perdue est listée.
+ */
+import type { FieldValue, FieldValues, Item, MigrationPlan } from '../contracts/entities';
+import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
+import { jsonEqual } from './canonical';
+import { applyFormulas } from './expressions';
+import { isEmpty, normalizeFieldValue } from './fields';
+import { findState, findType, findWorkflow } from './method-model';
+import { evaluateRules } from './rules';
+
+export type StateMappings = Record<string, Record<string, string>>;
+
+export interface MigratedValues {
+  values: FieldValues;
+  dropped: { field: string; value: FieldValue }[];
+}
+
+/** Transpose des valeurs d'une liste de champs vers une autre (même clé = même champ). */
+export function migrateFieldValues(fromDefs: FieldDef[], toDefs: FieldDef[], values: FieldValues, title = ''): MigratedValues {
+  const out: FieldValues = {};
+  const dropped: { field: string; value: FieldValue }[] = [];
+  for (const [key, value] of Object.entries(values)) {
+    const def = toDefs.find((d) => d.key === key);
+    if (!def) {
+      dropped.push({ field: key, value });
+      continue;
+    }
+    if (def.formula) continue; // recalculé ci-dessous
+    const r = normalizeFieldValue(def, value);
+    if (r.issue || r.value === null) {
+      if (!isEmpty(value)) dropped.push({ field: key, value });
+      continue;
+    }
+    out[key] = r.value;
+  }
+  const computed = applyFormulas(toDefs, out, title);
+  // Une valeur saisie remplacée par un calcul différent est une perte à signaler.
+  for (const def of toDefs.filter((d) => d.formula)) {
+    const before = values[def.key];
+    const fromDef = fromDefs.find((d) => d.key === def.key);
+    if (fromDef && !fromDef.formula && !isEmpty(before) && !jsonEqual(before, computed[def.key] ?? null)) {
+      dropped.push({ field: def.key, value: before! });
+    }
+  }
+  return { values: computed, dropped };
+}
+
+function suggestState(oldWf: WorkflowDef | undefined, newWf: WorkflowDef, oldState: string): string {
+  const category = findState(oldWf, oldState)?.category;
+  return newWf.states.find((s) => s.category === category)?.key ?? newWf.initial;
+}
+
+/** État d'un objet après migration ; `null` si une correspondance manque. */
+export function migrateState(from: MethodDefinition, to: MethodDefinition, item: Item, mappings: StateMappings): { state: string | null; missing: boolean } {
+  const newWf = findWorkflow(to, item.typeKey);
+  if (!newWf) return { state: null, missing: false };
+  if (item.state === null) return { state: newWf.initial, missing: false };
+  if (newWf.states.some((s) => s.key === item.state)) return { state: item.state, missing: false };
+  const mapped = mappings[item.typeKey]?.[item.state];
+  if (mapped && newWf.states.some((s) => s.key === mapped)) return { state: mapped, missing: false };
+  void from;
+  return { state: null, missing: true };
+}
+
+function fieldChanges(fromDefs: FieldDef[], toDefs: FieldDef[], typeKey: string | null, subjects: { values: FieldValues }[]): MigrationPlan['fields'] {
+  const changes: MigrationPlan['fields'] = [];
+  const count = (pred: (v: FieldValues) => boolean) => subjects.filter((s) => pred(s.values)).length;
+  for (const f of fromDefs) {
+    const t = toDefs.find((d) => d.key === f.key);
+    if (!t) {
+      changes.push({ typeKey, fieldKey: f.key, label: f.label, change: 'removed', affectedItems: count((v) => !isEmpty(v[f.key])) });
+      continue;
+    }
+    if (t.formula && !f.formula) changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'became_computed', affectedItems: count((v) => !isEmpty(v[f.key])) });
+    else if (t.formula && f.formula && !jsonEqual(t.formula, f.formula)) {
+      changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'formula_changed', affectedItems: subjects.length });
+    }
+    if (t.type !== f.type) {
+      changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'type_changed', affectedItems: count((v) => !isEmpty(v[f.key]) && !!normalizeFieldValue(t, v[f.key]).issue) });
+    } else if ((f.type === 'enum' || f.type === 'multienum') && (f.options ?? []).some((o) => !(t.options ?? []).some((x) => x.key === o.key))) {
+      changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'options_removed', affectedItems: count((v) => !isEmpty(v[f.key]) && !!normalizeFieldValue(t, v[f.key]).issue) });
+    }
+    if (t.required && !f.required) changes.push({ typeKey, fieldKey: f.key, label: t.label, change: 'became_required', affectedItems: count((v) => isEmpty(v[f.key])) });
+  }
+  for (const t of toDefs.filter((d) => !fromDefs.some((f) => f.key === d.key))) {
+    changes.push({ typeKey, fieldKey: t.key, label: t.label, change: 'added', affectedItems: t.required ? subjects.length : 0 });
+  }
+  return changes;
+}
+
+export function planMethodMigration(input: {
+  projectId: string;
+  from: MethodDefinition;
+  to: MethodDefinition;
+  projectName: string;
+  projectFields: FieldValues;
+  items: Item[];
+  mappings?: StateMappings;
+}): MigrationPlan {
+  const { from, to, items } = input;
+  const mappings = input.mappings ?? {};
+  const live = items.filter((i) => !i.deletedAt);
+  const blocking: string[] = [];
+  const dataLoss: MigrationPlan['dataLoss'] = [];
+
+  const typeKeys = new Set([...from.objectTypes.map((t) => t.key), ...to.objectTypes.map((t) => t.key)]);
+  const types: MigrationPlan['types'] = [...typeKeys].map((key) => {
+    const a = findType(from, key);
+    const b = findType(to, key);
+    const itemCount = items.filter((i) => i.typeKey === key).length;
+    const change = a && b ? 'kept' : b ? 'added' : 'removed';
+    if (change === 'removed' && itemCount > 0) {
+      blocking.push(`Le type « ${a!.label} » n’existe plus dans la version ${to.version} alors que ${itemCount} élément(s) l’utilisent.`);
+    }
+    return { typeKey: key, label: (b ?? a)!.label, change, itemCount };
+  });
+
+  const fields: MigrationPlan['fields'] = fieldChanges(from.projectFields, to.projectFields, null, [{ values: input.projectFields }]);
+  const projectMigrated = migrateFieldValues(from.projectFields, to.projectFields, input.projectFields, input.projectName);
+  for (const d of projectMigrated.dropped) dataLoss.push({ itemId: null, ref: 'Projet', field: d.field, value: d.value });
+
+  const stateMappings: MigrationPlan['stateMappings'] = [];
+  const ruleViolations: MigrationPlan['ruleViolations'] = [];
+  for (const t of from.objectTypes) {
+    const target: ObjectTypeDef | undefined = findType(to, t.key);
+    if (!target) continue;
+    const ofType = items.filter((i) => i.typeKey === t.key);
+    fields.push(...fieldChanges(t.fields, target.fields, t.key, ofType.map((i) => ({ values: i.fields }))));
+    const newWf = findWorkflow(to, t.key);
+    const oldWf = findWorkflow(from, t.key);
+    if (newWf) {
+      const missingStates = [...new Set(ofType.map((i) => i.state).filter((s): s is string => s !== null && !newWf.states.some((x) => x.key === s)))];
+      for (const s of missingStates) {
+        stateMappings.push({
+          typeKey: t.key,
+          fromState: s,
+          fromLabel: findState(oldWf, s)?.label ?? s,
+          itemCount: ofType.filter((i) => i.state === s).length,
+          candidates: newWf.states.map((x) => ({ key: x.key, label: x.label })),
+          suggested: suggestState(oldWf, newWf, s),
+        });
+      }
+    }
+    for (const item of ofType) {
+      const migrated = migrateFieldValues(t.fields, target.fields, item.fields, item.title);
+      for (const d of migrated.dropped) dataLoss.push({ itemId: item.id, ref: item.ref, field: d.field, value: d.value });
+      if (item.state !== null && !newWf) dataLoss.push({ itemId: item.id, ref: item.ref, field: 'state', value: item.state });
+      if (item.deletedAt) continue;
+      const withSuggestions: StateMappings = { ...mappings };
+      for (const m of stateMappings.filter((x) => x.typeKey === t.key)) {
+        withSuggestions[t.key] = { [m.fromState]: m.suggested, ...(mappings[t.key] ?? {}) };
+      }
+      const { state } = migrateState(from, to, item, withSuggestions);
+      const errors = evaluateRules(target, { title: item.title, state, fields: migrated.values }).errors;
+      if (errors.length) ruleViolations.push({ itemId: item.id, ref: item.ref, messages: errors.map((e) => e.message) });
+    }
+  }
+  for (const t of to.objectTypes.filter((x) => !findType(from, x.key))) {
+    fields.push(...t.fields.map((f) => ({ typeKey: t.key, fieldKey: f.key, label: f.label, change: 'added' as const, affectedItems: 0 })));
+  }
+
+  return {
+    projectId: input.projectId,
+    methodKey: to.key,
+    fromVersion: from.version,
+    toVersion: to.version,
+    itemCount: live.length,
+    types,
+    fields,
+    stateMappings,
+    ruleViolations,
+    dataLoss,
+    blocking,
+  };
+}
