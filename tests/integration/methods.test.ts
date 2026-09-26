@@ -140,3 +140,63 @@ describe('import de méthode sans remplacement silencieux (socle UC-13)', () => 
     await expect(app.call('methods.importDefinition', { definition: builtin.definition })).resolves.toMatchObject({ created: false });
   });
 });
+
+describe('dépréciation d’une version de méthode (demande B-3)', () => {
+  async function twoVersions() {
+    const copy = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.0.0' } });
+    await app.call('methods.publish', { key: copy.key, version: copy.version });
+    const v11 = await app.call('methods.createDraft', { from: { key: copy.key, version: '1.0.0' } });
+    await app.call('methods.publish', { key: v11.key, version: v11.version });
+    return copy.key;
+  }
+
+  it('motivée et tracée ; exclue des nouveaux projets et des migrations ; les projets existants continuent', async () => {
+    const key = await twoVersions();
+    const onV11 = await app.call('projects.create', { name: 'Sur 1.1', methodKey: key });
+    const onV10 = await app.call('projects.create', { name: 'Sur 1.0', methodKey: key, methodVersion: '1.0.0' });
+    expect(onV11.methodVersion).toBe('1.1.0');
+
+    const dep = await app.call('methods.deprecate', { key, version: '1.1.0', reason: 'Circuit de validation erroné' });
+    expect(dep).toMatchObject({ status: 'deprecated', deprecation: { by: expect.any(String), reason: 'Circuit de validation erroné' } });
+    // Nouveau projet : la version par défaut devient la dernière version en vigueur ; la version dépréciée est refusée.
+    expect((await app.call('projects.create', { name: 'Nouveau', methodKey: key })).methodVersion).toBe('1.0.0');
+    await expect(app.call('projects.create', { name: 'X', methodKey: key, methodVersion: '1.1.0' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('dépréciée'),
+    });
+    await expect(app.call('projects.migrationPlan', { id: onV10.id, toVersion: '1.1.0' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Le projet existant sur la version dépréciée reste utilisable.
+    await expect(app.call('items.create', { projectId: onV11.id, typeKey: 'action', title: 'Toujours possible' })).resolves.toBeTruthy();
+    // Une nouvelle version doit rester supérieure à la version dépréciée.
+    await app.call('methods.createDraft', { from: { key, version: '1.0.0' }, key, version: '1.0.5' });
+    await expect(app.call('methods.publish', { key, version: '1.0.5' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('1.1.0'),
+    });
+
+    const hist = await app.call('history.list', { entityId: `${key}@1.1.0` });
+    expect(hist[0]).toMatchObject({ action: 'deprecated', data: { reason: 'Circuit de validation erroné' } });
+  });
+
+  it('réversible : remise en service, et refus des cas incohérents', async () => {
+    const key = await twoVersions();
+    await expect(app.call('methods.reinstate', { key, version: '1.1.0' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await app.call('methods.deprecate', { key, version: '1.1.0', reason: 'Test' });
+    await expect(app.call('methods.deprecate', { key, version: '1.1.0', reason: 'Encore' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    const back = await app.call('methods.reinstate', { key, version: '1.1.0' });
+    expect(back).toMatchObject({ status: 'published', deprecation: null });
+    expect((await app.call('projects.create', { name: 'Après', methodKey: key })).methodVersion).toBe('1.1.0');
+    // La définition n'a jamais changé (empreinte identique).
+    expect(back.checksum).toBe((await app.call('methods.get', { key, version: '1.1.0' })).checksum);
+    const draft = await app.call('methods.createDraft', { name: 'Brouillon' });
+    await expect(app.call('methods.deprecate', { key: draft.key, version: draft.version, reason: 'x' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    const actions = (await app.call('history.list', { entityId: `${key}@1.1.0` })).map((e) => e.action);
+    expect(actions.slice(0, 2)).toEqual(['reinstated', 'deprecated']);
+  });
+
+  it('une méthode fournie peut être dépréciée dans l’espace sans être modifiée', async () => {
+    const dep = await app.call('methods.deprecate', { key: 'builtin.blank', version: '1.0.0', reason: 'Non utilisée dans notre service' });
+    expect(dep.status).toBe('deprecated');
+    await expect(app.call('projects.create', { name: 'X', methodKey: 'builtin.blank' })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+});

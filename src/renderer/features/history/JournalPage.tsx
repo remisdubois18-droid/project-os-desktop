@@ -27,6 +27,8 @@ export const ACTION_LABELS: Record<string, string> = {
   draft_deleted: 'Brouillon supprimé',
   imported: 'Import',
   published: 'Publication',
+  deprecated: 'Dépréciation',
+  reinstated: 'Remise en service',
   migrated: 'Migration de méthode',
   migration_reverted: 'Annulation de migration',
   milestone_decided: 'Décision de jalon',
@@ -63,6 +65,8 @@ const KIND_LABELS: Record<string, string> = {
   proposal: 'Proposition',
   meeting: 'Réunion',
   finance_capacity: 'Capacité',
+  document: 'Document',
+  document_template: 'Modèle de document',
 };
 
 function fieldLabel(field: string): string {

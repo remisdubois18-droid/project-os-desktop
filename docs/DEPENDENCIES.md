@@ -42,7 +42,7 @@ Paquets transitifs de développement à licence non permissive (signalés par `n
 
 | Besoin | Candidats | Point d'attention |
 |---|---|---|
-| Documents DOCX (UC-23..28) | docxtemplater (MIT pour le cœur, modules payants), `docx` (MIT), JSZip (MIT/GPL double) | Choisir la licence MIT ; formats à arbitrer (A4) |
+| Documents DOCX (UC-23..28) | **Aucune dépendance adoptée** : utilitaire ZIP partagé + analyseur XML maîtrisé (chantier D) ; candidats écartés : docxtemplater (modules payants), `docx`, JSZip | Formats à arbitrer (A4) : autres formats par adaptateur `DocumentFormatAdapter` |
 | Éditeur Office intégré (UC-26) | OnlyOffice (AGPL), Collabora (MPL) | Licence incompatible avec une distribution fermée : ouvrir d'abord avec l'éditeur du poste |
 | Transcription locale (UC-31) | whisper.cpp (MIT) + modèles Whisper (MIT) | Taille des modèles, confidentialité (A6) |
 | Diagramme de Gantt avancé | frappe-gantt (MIT), dhtmlx-gantt (GPL/commercial) | Vue planning actuelle sans dépendance |

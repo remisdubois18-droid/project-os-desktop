@@ -194,6 +194,12 @@ export function MethodViewer({ record }: { record: MethodVersionRecord }) {
           {record.publishedAt ? `publiée le ${formatDateTime(record.publishedAt)}` : `créée le ${formatDateTime(record.createdAt)}`} · {record.projectCount} projet(s)
         </span>
       </p>
+      {record.deprecation && (
+        <div className="banner banner-warning" role="status" data-deprecation>
+          Version dépréciée le {formatDateTime(record.deprecation.at)} par {record.deprecation.by} — motif : « {record.deprecation.reason} ». Elle n’est plus
+          proposée pour les nouveaux projets ni comme cible de migration ; les projets qui l’utilisent continuent de fonctionner.
+        </div>
+      )}
       {record.definition.description && <p>{record.definition.description}</p>}
       <details className="studio-details">
         <summary>Simulation : {report.warnings === 0 ? 'aucune alerte' : `${report.warnings} alerte(s)`}</summary>

@@ -5,9 +5,9 @@
 import { useMemo, useState } from 'react';
 import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import { compareSemver } from '../../../core/domain/semver';
-import { call } from '../../api/client';
+import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { CreateDialog, type CreateRequest } from './CreateDialogs';
 import { DraftEditor } from './DraftEditor';
@@ -28,8 +28,20 @@ function VersionPage({ methodKey, version, methods, onBack, onCreate, onExport }
   onCreate: (r: CreateRequest) => void;
   onExport: (m: MethodVersionSummary) => void;
 }) {
+  const toast = useToast();
   const record = useQuery(() => call('methods.get', { key: methodKey, version }), [methodKey, version], (n) => n.some((x) => x.entityKind === 'method' || x.entityKind === 'project'));
   const summary = methods.find((m) => m.key === methodKey && m.version === version);
+  const [deprecating, setDeprecating] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const reinstate = async () => {
+    setError(null);
+    try {
+      await call('methods.reinstate', { key: methodKey, version });
+      toast.success(`Version ${version} remise en service`);
+    } catch (e) {
+      setError(toApiError(e));
+    }
+  };
   return (
     <div className="page">
       <header className="page-header">
@@ -45,14 +57,61 @@ function VersionPage({ methodKey, version, methods, onBack, onCreate, onExport }
               <Button onClick={() => onCreate({ kind: 'copy', from: summary })}>Copier</Button>
               {summary.origin !== 'builtin' && <Button onClick={() => onCreate({ kind: 'version', from: summary })}>Nouvelle version</Button>}
               {summary.status !== 'draft' && <Button onClick={() => onExport(summary)}>Exporter…</Button>}
+              {summary.status === 'published' && <Button onClick={() => setDeprecating(true)}>Déprécier…</Button>}
+              {summary.status === 'deprecated' && <Button onClick={() => void reinstate()}>Remettre en service</Button>}
             </>
           )}
         </div>
       </header>
-      <ErrorBanner error={record.error} />
+      <ErrorBanner error={record.error ?? error} />
       {record.loading && !record.data && <Spinner />}
       {record.data && <MethodViewer record={record.data} />}
+      {deprecating && summary && <DeprecateDialog summary={summary} onClose={() => setDeprecating(false)} />}
     </div>
+  );
+}
+
+function DeprecateDialog({ summary, onClose }: { summary: MethodVersionSummary; onClose: () => void }) {
+  const toast = useToast();
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await call('methods.deprecate', { key: summary.key, version: summary.version, reason: reason.trim() });
+      toast.success(`Version ${summary.version} dépréciée`);
+      onClose();
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title={`Déprécier « ${summary.name} » v${summary.version}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" disabled={busy || !reason.trim()} onClick={() => void submit()}>
+            Déprécier la version
+          </Button>
+        </>
+      }
+    >
+      <ErrorBanner error={error} />
+      <p>
+        La version ne sera plus proposée pour les nouveaux projets ni comme cible de migration. Sa définition reste
+        inchangée ; {summary.projectCount === 0 ? 'aucun projet ne l’utilise' : `les ${summary.projectCount} projet(s) qui l’utilisent continuent de fonctionner`}.
+        Vous pourrez la remettre en service.
+      </p>
+      <FormField label="Motif de la dépréciation" htmlFor="deprecation-reason" required hint="Enregistré avec votre nom et la date dans le journal.">
+        <textarea id="deprecation-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </FormField>
+    </Modal>
   );
 }
 

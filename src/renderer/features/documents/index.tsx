@@ -1,11 +1,24 @@
 /**
  * Module d'interface « documents » — responsable : Chantier D — Documents (UC-23 à UC-28).
- * Aucune section n'est déclarée tant que la fonctionnalité n'est pas réellement disponible.
+ * Section d'espace « Modèles de documents » et onglet de projet « Documents », disponible si la méthode du projet
+ * a un type d'objet de trait `document`.
  */
+import { typesWithTrait } from '../../../core/domain/method-model';
 import type { FeatureModule } from '../types';
+import { DocumentsTab } from './DocumentsTab';
+import { TemplatesPage } from './TemplatesPage';
+import './documents.css';
 
 export const documentsFeature: FeatureModule = {
   id: 'documents',
-  sections: [],
-  projectTabs: [],
+  sections: [{ key: 'documents', label: 'Modèles de documents', order: 20, render: () => <TemplatesPage /> }],
+  projectTabs: [
+    {
+      key: 'documents',
+      label: 'Documents',
+      order: 20,
+      isAvailable: (ctx) => typesWithTrait(ctx.method.definition, 'document').length > 0,
+      render: (ctx) => <DocumentsTab ctx={ctx} />,
+    },
+  ],
 };

@@ -161,6 +161,11 @@ configuré dans le Studio ne demande aucune migration de schéma.
 |---|---|---|
 | `backup` (chantier A) | Sauvegarde, inspection, restauration, export, sauvegarde avant migration, journal d'audit | Lit en **lecture seule** certaines tables du noyau pour le journal et l'export (couplage toléré, voir `CONTRACTS.md`) |
 | `meetings` (chantier C) | Préparation, tenue, propositions, compte rendu, examen | Tables `meeting_*` ; pièces jointes sous `files/meetings/` ; événements `entityKind: 'meeting'` avec résumé `data.summary` |
+| `studio` (chantier B) | Édition, simulation, publication et packs de méthodes | Aucune table propre : brouillons et versions dans `method_versions` (noyau) |
+| `documents` (chantier D) | Modèles DOCX/DOTX, correspondances, génération, copies de travail, versions, divergences | Tables `document_*` (versions de modèle publiées et versions de document immuables par déclencheurs) ; fichiers sous `files/documents/` (versions en lecture seule) ; analyseur XML maîtrisé sans DTD ; événements `document` / `document_template` avec `data.summary` |
+| `risks` (chantier E) | Registre et matrice des risques calculés à la lecture | Aucune table : un risque est un objet ; configuration par le bloc `modules.risks` |
+| `finance` (chantier E) | Budget expliqué, charge et capacités | Table `finance_capacities` ; configuration par le bloc `modules.finance` ; événements `finance_capacity` |
+| `portfolio` (chantier F, en cours) | Indicateurs consolidés, dépendances entre projets, charge partagée | Lit les projets par les services du noyau ; dépendances = liens `depends_on` du noyau |
 
 ## 8. Limites connues et dette assumée
 
