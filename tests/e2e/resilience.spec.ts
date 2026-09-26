@@ -39,6 +39,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await page.getByLabel('Nom du projet').fill('Refonte intranet');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
+  await page.getByRole('tab', { name: 'Actions' }).click();
   await page.getByRole('button', { name: '+ Action' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Titre').fill('Recenser les besoins');
@@ -111,6 +112,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
 
   // Données visibles dans les vues.
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await page.getByRole('tab', { name: 'Actions' }).click();
   const restoredRow = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(restoredRow).toContainText('Recenser les besoins des services');
   await expect(restoredRow).toContainText('À faire');
@@ -159,6 +161,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   ({ app, page } = await launch(poste2));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await page.getByRole('tab', { name: 'Actions' }).click();
   await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toContainText('Action de Dominique');
   await app.close();
 });

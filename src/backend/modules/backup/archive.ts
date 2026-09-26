@@ -101,6 +101,16 @@ export function listManagedFiles(directory: string): { rel: string; abs: string 
     }
   };
   walk(root, FILES_PREFIX.slice(0, -1));
+  // Deux noms ne différant que par la casse ne seraient pas restaurables sous Windows ou macOS.
+  const folded = new Map<string, string>();
+  for (const f of out) {
+    const k = f.rel.toLowerCase();
+    const other = folded.get(k);
+    if (other) {
+      throw new PosError('VALIDATION', `Deux fichiers ne diffèrent que par la casse (${other} et ${f.rel}) : renommez l’un d’eux puis recommencez.`, { paths: [other, f.rel] });
+    }
+    folded.set(k, f.rel);
+  }
   return out;
 }
 
@@ -274,9 +284,14 @@ export function verifyArchive(path: string, opts: VerifyOptions): VerifiedArchiv
 
     // Chemins, sommes de contrôle et empreintes de chaque entrée.
     const actual: BackupEntry[] = [];
+    // Noms comparés sans tenir compte de la casse : deux entrées « a » et « A » se chevaucheraient sous Windows.
+    const seen = new Set<string>();
     for (const entry of reader.entries) {
       if (entry.name === BACKUP_MANIFEST_ENTRY) continue;
       if (!isSafeEntryPath(entry.name)) throw invalid(`La sauvegarde contient un chemin non autorisé : ${entry.name}.`, { path: entry.name });
+      const folded = entry.name.toLowerCase();
+      if (seen.has(folded)) throw invalid(`La sauvegarde contient deux fois le même élément : ${entry.name}.`, { path: entry.name });
+      seen.add(folded);
       const data = reader.read(entry);
       actual.push({ path: entry.name, size: data.length, sha256: sha256(data) });
       if (entry.name === WORKSPACE_MANIFEST_ENTRY) wsManifestRaw = data;
