@@ -83,18 +83,18 @@ function sectionBody(kind: MinutesSectionKind, input: MinutesInput): string {
           const item = p.resultItemId ? input.resultItems.get(p.resultItemId) : undefined;
           const title = item?.title ?? p.payload.title;
           const facts = keyFacts(method, p.targetTypeKey, item?.fields ?? p.payload.fields);
-          return `- ${item ? `${item.ref} ` : ''}[${typeLabel(p.targetTypeKey)}] ${title}${facts} — validée par ${p.decidedBy ?? '?'}`;
+          return `- ${item ? `${item.ref} ` : ''}[${typeLabel(p.targetTypeKey)}] ${title}${facts} — validation : ${p.decidedBy ?? '?'}`;
         })
         .join('\n');
     case 'pending':
       return input.proposals
         .filter((p) => p.status === 'pending')
-        .map((p) => `- [${typeLabel(p.targetTypeKey)} proposée] ${p.payload.title}${keyFacts(method, p.targetTypeKey, p.payload.fields)}${p.sourceExcerpt ? `\n  Extrait : « ${p.sourceExcerpt.trim()} »` : ''}`)
+        .map((p) => `- [${typeLabel(p.targetTypeKey)}] ${p.payload.title}${keyFacts(method, p.targetTypeKey, p.payload.fields)}${p.sourceExcerpt ? `\n  Extrait : « ${p.sourceExcerpt.trim()} »` : ''}`)
         .join('\n');
     case 'rejected':
       return input.proposals
         .filter((p) => p.status === 'rejected')
-        .map((p) => `- [${typeLabel(p.targetTypeKey)} rejetée] ${p.payload.title}${p.decisionNote ? ` — motif : ${p.decisionNote}` : ''}`)
+        .map((p) => `- [${typeLabel(p.targetTypeKey)}] ${p.payload.title}${p.decisionNote ? ` — motif : ${p.decisionNote}` : ''}`)
         .join('\n');
     case 'uncertain':
       return agenda
