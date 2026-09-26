@@ -59,6 +59,11 @@ input:disabled, select:disabled, textarea:disabled { background: var(--surface-2
 .field-error { color: var(--danger); font-size: 0.86rem; margin-top: 3px; }
 .required { color: var(--danger); }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.form-section { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px 4px; margin: 0 0 12px; }
+fieldset.form-section > legend { font-weight: 650; padding: 0 6px; }
+details.form-section > summary { font-weight: 650; cursor: pointer; margin-bottom: 8px; }
+details.form-section:not([open]) { padding-bottom: 8px; }
+details.form-section:not([open]) > summary { margin-bottom: 0; }
 .span-2 { grid-column: span 2; }
 .input-row { display: flex; gap: 8px; align-items: center; }
 .checkbox { display: inline-flex; gap: 6px; align-items: center; font-weight: normal; }
