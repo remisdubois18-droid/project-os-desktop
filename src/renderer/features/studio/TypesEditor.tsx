@@ -3,14 +3,111 @@
  * rôles de champs et champs.
  */
 import { useState, type FormEvent } from 'react';
-import { TRAITS, type MethodDefinition, type ObjectTypeDef, type RoleKey, type RolesDef } from '../../../core/contracts/method';
-import { newObjectType, newWorkflow, removeObjectType, removeTypeField } from '../../../core/studio/editing';
+import {
+  TRAITS,
+  type Condition,
+  type MethodDefinition,
+  type ObjectTypeDef,
+  type RoleKey,
+  type RolesDef,
+  type RuleDef,
+  type WorkflowStateDef,
+} from '../../../core/contracts/method';
+import { newObjectType, newWorkflow, removeObjectType, removeTypeField, uniqueKey } from '../../../core/studio/editing';
+import { ConditionsEditor } from './ConditionsEditor';
 import { Button } from '../../components/ui';
 import { FieldsEditor } from './FieldsEditor';
 import { ROLE_FIELD_TYPES, ROLE_LABELS, TRAIT_LABELS } from './labels';
 import { fid } from './paths';
 
 const ROLE_KEYS = Object.keys(ROLE_LABELS) as RoleKey[];
+
+/** Contrôles de cohérence du type (UC-11) : condition à respecter, gravité, message. */
+function RulesEditor({ type, ti, states, onChange }: { type: ObjectTypeDef; ti: number; states: WorkflowStateDef[]; onChange: (rules: RuleDef[] | undefined) => void }) {
+  const [message, setMessage] = useState('');
+  const [severity, setSeverity] = useState<RuleDef['severity']>('error');
+  const rules = type.rules ?? [];
+  const set = (next: RuleDef[]) => onChange(next.length > 0 ? next : undefined);
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    if (!message.trim()) return;
+    const first = type.fields[0];
+    const rule: RuleDef = {
+      key: uniqueKey(message, rules.map((r) => r.key)),
+      severity,
+      message: message.trim(),
+      condition: { op: 'filled', field: first?.key ?? 'title' },
+    };
+    set([...rules, rule]);
+    setMessage('');
+  };
+  const base = ['objectTypes', ti, 'rules'] as const;
+  return (
+    <div id={fid(...base)}>
+      <p className="muted small">
+        Un contrôle décrit ce qui doit être vrai pour qu’un élément soit conforme. Bloquant : l’enregistrement est refusé ; alerte : un avertissement est affiché.
+      </p>
+      {rules.map((r, j) => {
+        const conds = r.condition.op === 'all' && !r.condition.message ? r.condition.conditions : [r.condition];
+        return (
+          <fieldset key={r.key} className="studio-card" id={fid(...base, j)}>
+            <legend>Contrôle {r.message || r.key}</legend>
+            <div className="studio-card-actions">
+              <code className="studio-key">{r.key}</code>
+              <Button size="sm" variant="danger" aria-label={`Retirer le contrôle ${r.message}`} onClick={() => set(rules.filter((_, k) => k !== j))}>
+                Retirer
+              </Button>
+            </div>
+            <div className="studio-grid">
+              <div className="studio-label">
+                <label htmlFor={fid(...base, j, 'message')}>Message affiché</label>
+                <input id={fid(...base, j, 'message')} value={r.message} maxLength={500} onChange={(e) => set(rules.map((x, k) => (k === j ? { ...x, message: e.target.value } : x)))} />
+              </div>
+              <div className="studio-label">
+                <label htmlFor={fid(...base, j, 'severity')}>Gravité</label>
+                <select
+                  id={fid(...base, j, 'severity')}
+                  value={r.severity}
+                  onChange={(e) => set(rules.map((x, k) => (k === j ? { ...x, severity: e.target.value as RuleDef['severity'] } : x)))}
+                >
+                  <option value="error">Bloquant</option>
+                  <option value="warning">Alerte</option>
+                </select>
+              </div>
+            </div>
+            <ConditionsEditor
+              conditions={conds}
+              fields={type.fields}
+              states={states}
+              idBase={[...base, j, 'condition']}
+              onChange={(next) => {
+                const list = next ?? [];
+                const condition: Condition = list.length === 1 ? list[0]! : { op: 'all', conditions: list };
+                set(rules.map((x, k) => (k === j ? { ...x, condition } : x)));
+              }}
+            />
+          </fieldset>
+        );
+      })}
+      <form className="studio-add" onSubmit={add} aria-label="Ajouter un contrôle">
+        <div className="studio-label">
+          <label htmlFor={fid(...base, 'new-message')}>Message du nouveau contrôle</label>
+          <input id={fid(...base, 'new-message')} value={message} maxLength={500} onChange={(e) => setMessage(e.target.value)} />
+        </div>
+        <div className="studio-label">
+          <label htmlFor={fid(...base, 'new-severity')}>Gravité du nouveau contrôle</label>
+          <select id={fid(...base, 'new-severity')} value={severity} onChange={(e) => setSeverity(e.target.value as RuleDef['severity'])}>
+            <option value="error">Bloquant</option>
+            <option value="warning">Alerte</option>
+          </select>
+        </div>
+        <Button type="submit" disabled={!message.trim()}>
+          Ajouter le contrôle
+        </Button>
+      </form>
+    </div>
+  );
+}
 
 function TypeEditor({ def, ti, onChange }: { def: MethodDefinition; ti: number; onChange: (def: MethodDefinition) => void }) {
   const type = def.objectTypes[ti]!;
@@ -139,6 +236,13 @@ function TypeEditor({ def, ti, onChange }: { def: MethodDefinition; ti: number; 
         scopeLabel={type.label}
         onChange={(fields) => setType({ ...type, fields })}
         onRemove={(key) => onChange(removeTypeField(def, type.key, key))}
+      />
+      <h3>Contrôles de cohérence</h3>
+      <RulesEditor
+        type={type}
+        ti={ti}
+        states={def.workflows.find((w) => w.key === type.workflow)?.states ?? []}
+        onChange={(rules) => setOptional('rules', rules)}
       />
     </section>
   );

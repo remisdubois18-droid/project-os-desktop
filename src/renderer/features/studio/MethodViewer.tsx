@@ -2,14 +2,15 @@
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { displayValue } from '../../../core/domain/fields';
-import { describeConditions } from '../../../core/studio/condition-builder';
+import { describeCondition, describeConditions, describeExpression } from '../../../core/studio/condition-builder';
 import { simulateMethod } from '../../../core/studio/simulation';
 import { Badge, formatDateTime } from '../../components/ui';
 import { FindingsList } from './SimulationPanel';
 import { BUILTIN_COLUMNS, CATEGORY_LABELS, FIELD_TYPE_LABELS, ORIGIN_LABELS, ROLE_LABELS, STATUS_LABELS, STATUS_TONES, TRAIT_LABELS, VIEW_KIND_LABELS } from './labels';
 
-function fieldDetails(f: FieldDef, def: MethodDefinition): string {
+function fieldDetails(f: FieldDef, def: MethodDefinition, siblings: FieldDef[]): string {
   const parts: string[] = [];
+  if (f.formula) parts.push(`calculé : ${describeExpression(f.formula, { fields: siblings })}`);
   if (f.options) parts.push(`options : ${f.options.map((o) => o.label).join(', ')}`);
   if (f.min !== undefined) parts.push(`minimum ${f.min}`);
   if (f.max !== undefined) parts.push(`maximum ${f.max}`);
@@ -41,7 +42,7 @@ function FieldsTable({ fields, def, caption }: { fields: FieldDef[]; def: Method
               </td>
               <td>{FIELD_TYPE_LABELS[f.type]}</td>
               <td>{f.required ? 'Oui' : 'Non'}</td>
-              <td className="small">{fieldDetails(f, def)}</td>
+              <td className="small">{fieldDetails(f, def, fields)}</td>
             </tr>
           ))}
         </tbody>
@@ -81,6 +82,26 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
             </p>
             {t.description && <p className="muted small">{t.description}</p>}
             <FieldsTable fields={t.fields} def={def} caption={`Champs du type ${t.label}`} />
+            {t.rules && t.rules.length > 0 && (
+              <>
+                <h4>Contrôles de cohérence</h4>
+                <ul className="small">
+                  {t.rules.map((r) => (
+                    <li key={r.key}>
+                      <Badge tone={r.severity === 'error' ? 'warning' : 'info'}>{r.severity === 'error' ? 'Bloquant' : 'Alerte'}</Badge> {r.message}{' '}
+                      <span className="muted">
+                        (doit être vrai :{' '}
+                        {describeCondition(r.condition, {
+                          fields: t.fields,
+                          stateLabels: Object.fromEntries((def.workflows.find((w) => w.key === t.workflow)?.states ?? []).map((s) => [s.key, s.label])),
+                        })}
+                        )
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </article>
         ))}
       </section>
@@ -96,7 +117,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
               <ol className="studio-states">
                 {w.states.map((s) => (
                   <li key={s.key}>
-                    {s.label} <span className="muted small">({CATEGORY_LABELS[s.category]}{s.key === w.initial ? ', état initial' : ''})</span>
+                    {s.label} <span className="muted small">({CATEGORY_LABELS[s.category]}{s.key === w.initial ? ', état initial' : ''}{s.blocked ? ', signale un blocage' : ''})</span>
                   </li>
                 ))}
               </ol>
@@ -109,6 +130,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
                       {t.from === '*' ? 'Tout état' : t.from.map((k) => stateLabels[k] ?? k).join(', ')} → {stateLabels[t.to] ?? t.to}
                       {t.label && <> « {t.label} »</>} : {describeConditions(t.conditions, { fields, stateLabels })}
                       {t.commentRequired && ', commentaire obligatoire'}
+                      {t.derogable && ', dérogation possible avec justification'}
                     </li>
                   ))}
                   {w.transitions.length === 0 && <li>Aucune transition déclarée.</li>}

@@ -20,6 +20,7 @@ const RULE_LABELS: Record<SimulationFinding['rule'], string> = {
   unused_workflow: 'Workflow inutilisé',
   type_without_view: 'Type sans vue',
   unusable_view: 'Vue inexploitable',
+  impossible_rule: 'Contrôle jamais satisfait',
 };
 
 export function FindingsList({ findings, onNavigate }: { findings: SimulationFinding[]; onNavigate?: ((path: string) => void) | undefined }) {

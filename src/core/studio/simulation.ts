@@ -9,10 +9,11 @@
  * - `no_final_state`      workflow sans état de catégorie « terminé » ou « annulé » ;
  * - `unused_workflow`     workflow utilisé par aucun type d'objet ;
  * - `type_without_view`   type d'objet affiché dans aucune vue ;
- * - `unusable_view`       vue qui ne peut rien montrer d'utile (liste sans colonne, Kanban à un seul état).
+ * - `unusable_view`       vue qui ne peut rien montrer d'utile (liste sans colonne, Kanban à un seul état) ;
+ * - `impossible_rule`     contrôle de cohérence (UC-11) jamais satisfait : bloquant, il interdit tout enregistrement.
  *
- * Les transitions dont les conditions sont impossibles ne comptent pas dans l'accessibilité :
- * un prérequis impossible rend donc aussi visibles les états qu'il isole.
+ * Les transitions dont les conditions sont impossibles ne comptent pas dans l'accessibilité, sauf si elles
+ * sont dérogeables (UC-11) : un prérequis impossible rend donc aussi visibles les états qu'il isole.
  * La simulation ne remplace pas la validation (`validateMethodDefinition`) : elle suppose une
  * définition structurellement valide et signale des *alertes* à confirmer, non des erreurs.
  */
@@ -28,6 +29,7 @@ export const SIMULATION_RULES = [
   'unused_workflow',
   'type_without_view',
   'unusable_view',
+  'impossible_rule',
 ] as const;
 export type SimulationRule = (typeof SIMULATION_RULES)[number];
 
@@ -68,6 +70,7 @@ function usableEdges(workflow: WorkflowDef, type: ObjectTypeDef | null): Map<str
       if (!edges.has(from)) continue;
       const blocked =
         type !== null &&
+        !t.derogable &&
         impossibleReasons(t.conditions, { typeLabel: type.label, fields: type.fields, states: workflow.states, fromState: from }).length > 0;
       if (!blocked) edges.get(from)!.add(t.to);
     }
@@ -165,7 +168,7 @@ function analyzeWorkflow(def: MethodDefinition, wi: number, findings: Simulation
           rule: 'impossible_condition',
           severity: 'warning',
           path: `${p}.transitions[${ti}].conditions`,
-          message: `La transition « ${fromText} → ${label(t.to)} »${suffix(type)} ne peut jamais être franchie : ${reasons.join(' ')}`,
+          message: `La transition « ${fromText} → ${label(t.to)} »${suffix(type)} ne peut jamais être franchie${t.derogable ? ' autrement que par dérogation' : ''} : ${reasons.join(' ')}`,
         });
       }
     }
@@ -239,6 +242,20 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
   def.workflows.forEach((_, wi) => analyzeWorkflow(def, wi, findings));
 
   def.objectTypes.forEach((t, i) => {
+    const states = def.workflows.find((w) => w.key === t.workflow)?.states ?? [];
+    (t.rules ?? []).forEach((r, j) => {
+      const reasons = impossibleReasons([r.condition], { typeLabel: t.label, fields: t.fields, states, fromState: null });
+      if (reasons.length === 0) return;
+      findings.push({
+        rule: 'impossible_rule',
+        severity: 'warning',
+        path: `objectTypes[${i}].rules[${j}]`,
+        message:
+          r.severity === 'error'
+            ? `Le contrôle bloquant « ${r.message} » (type « ${t.label} ») n’est jamais satisfait : aucun élément de ce type ne pourra être enregistré. ${reasons.join(' ')}`
+            : `L’alerte « ${r.message} » (type « ${t.label} ») sera toujours affichée : sa condition n’est jamais satisfaite. ${reasons.join(' ')}`,
+      });
+    });
     if (!def.views.some((v) => v.typeKeys.includes(t.key))) {
       findings.push({
         rule: 'type_without_view',

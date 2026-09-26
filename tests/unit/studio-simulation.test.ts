@@ -265,3 +265,47 @@ describe('simulateur interactif', () => {
     expect(runSandbox(def, { typeKey: 'inconnu', state: null, title: 'x', fields: {} }).issues).toHaveLength(1);
   });
 });
+
+describe('contrat UC-11 : comparaison entre champs, dérogations, contrôles', () => {
+  const scope: ConditionScope = { typeLabel: 'Tâche', fields: FIELDS, states: STATES, fromState: 'a_faire' };
+
+  it('comparaison entre champs : champ absent, comparaison stricte à soi-même, types incompatibles', () => {
+    expect(impossibleReasons([{ op: 'gte', field: 'echeance', otherField: 'echeance' }], scope)).toEqual([]);
+    expect(impossibleReasons([{ op: 'gte', field: 'echeance', otherField: 'inconnu' }], scope)).toHaveLength(1);
+    expect(impossibleReasons([{ op: 'gt', field: 'charge', otherField: 'charge' }], scope)).toHaveLength(1);
+    expect(impossibleReasons([{ op: 'lt', field: 'charge', otherField: 'echeance' }], scope)).toHaveLength(1);
+    // Comparaison fausse si un champ est vide : incompatible avec « non renseigné ».
+    expect(
+      impossibleReasons([{ op: 'lte', field: 'charge', otherField: 'charge' }, { op: 'not', condition: { op: 'filled', field: 'charge' } }], scope),
+    ).toHaveLength(1);
+  });
+
+  it('une transition impossible mais dérogeable ne rend pas l’état cible inaccessible', () => {
+    const transitions = [
+      { from: ['a_faire'], to: 'en_cours', conditions: [{ op: 'eq' as const, field: 'priorite', value: 'x' }], derogable: true },
+      { from: ['en_cours'], to: 'termine' },
+    ];
+    const def = method({ transitions });
+    expect(rules(def)).toEqual(['impossible_condition']);
+    expect(only(def, 'impossible_condition')[0]!.message).toContain('autrement que par dérogation');
+    expect(rules(method({ transitions: [{ ...transitions[0]!, derogable: false }, transitions[1]!] }))).toContain('unreachable_state');
+  });
+
+  it('règle impossible_rule : contrôle bloquant ou alerte jamais satisfaits', () => {
+    const def = method({}, {});
+    def.objectTypes[0]!.rules = [
+      { key: 'r1', severity: 'error', message: 'Charge négative interdite', condition: { op: 'lt', field: 'charge', value: 0 } },
+      { key: 'r2', severity: 'warning', message: 'Priorité inconnue', condition: { op: 'eq', field: 'priorite', value: 'x' } },
+      { key: 'r3', severity: 'error', message: 'Échéance après début', condition: { op: 'any', conditions: [{ op: 'not', condition: { op: 'filled', field: 'echeance' } }, { op: 'gte', field: 'echeance', otherField: 'echeance' }] } },
+    ];
+    const f = only(def, 'impossible_rule');
+    expect(f.map((x) => x.path)).toEqual(['objectTypes[0].rules[0]', 'objectTypes[0].rules[1]']);
+    expect(f[0]!.message).toContain('aucun élément de ce type ne pourra être enregistré');
+    expect(f[1]!.message).toContain('sera toujours affichée');
+  });
+
+  it('les méthodes fournies (toutes versions) restent sans alerte', async () => {
+    const { BUILTIN_METHODS } = await import('../../src/core/methods/builtin');
+    for (const m of BUILTIN_METHODS) expect(simulateMethod(m).warnings, `${m.key}@${m.version}`).toBe(0);
+  });
+});

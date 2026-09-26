@@ -234,6 +234,30 @@ export function impossibleReasons(conditions: Condition[] | undefined, scope: Co
       case 'lt':
       case 'lte': {
         const ordered = cond.op !== 'eq' && cond.op !== 'neq';
+        if ('otherField' in cond) {
+          // Comparaison entre deux champs : toujours fausse si l'un des deux est vide.
+          for (const f of [cond.field, cond.otherField]) {
+            if (!known(f)) {
+              reasons.push(`Le champ « ${f} » n’existe pas pour le type « ${scope.typeLabel} » : la comparaison est toujours fausse.`);
+              return;
+            }
+          }
+          const a = fieldLabel(cond.field, scope);
+          const b = fieldLabel(cond.otherField, scope);
+          if (cond.field === cond.otherField && ['neq', 'gt', 'lt'].includes(cond.op)) {
+            reasons.push(`« ${a} » ne peut pas être comparé strictement à lui-même.`);
+            return;
+          }
+          const ka = kindOf(cond.field, scope);
+          const kb = kindOf(cond.otherField, scope);
+          if (ordered && (ka !== kb || ka === 'boolean' || ka === 'list' || ka === 'state')) {
+            reasons.push(`« ${a} » et « ${b} » ne peuvent pas être comparés par ordre de grandeur.`);
+            return;
+          }
+          if (cond.field !== 'title' && cond.field !== 'state') get(cond.field).filled = true;
+          if (cond.otherField !== 'title' && cond.otherField !== 'state') get(cond.otherField).filled = true;
+          return;
+        }
         if (!known(cond.field)) {
           // Un champ absent est toujours vide : seuls « = vide » et « ≠ valeur » peuvent être vrais.
           const alwaysTrue = (cond.op === 'eq' && cond.value === null) || (cond.op === 'neq' && cond.value !== null);

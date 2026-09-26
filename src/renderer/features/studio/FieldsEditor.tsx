@@ -6,6 +6,7 @@
 import { useState, type FormEvent } from 'react';
 import type { FieldValue } from '../../../core/contracts/entities';
 import { FIELD_TYPES, type FieldDef, type FieldType, type ObjectTypeDef } from '../../../core/contracts/method';
+import { describeExpression } from '../../../core/studio/condition-builder';
 import { changeFieldType, move, newField, uniqueKey } from '../../../core/studio/editing';
 import { FieldInput } from '../../components/FieldInput';
 import { Button } from '../../components/ui';
@@ -68,10 +69,12 @@ function FieldCard({
   count,
   idBase,
   types,
+  siblings,
   onChange,
   onMove,
   onRemove,
 }: {
+  siblings: FieldDef[];
   field: FieldDef;
   index: number;
   count: number;
@@ -158,7 +161,7 @@ function FieldCard({
             </select>
           </div>
         )}
-        {field.type !== 'reference' && field.type !== 'multienum' && (
+        {field.type !== 'reference' && field.type !== 'multienum' && !field.formula && (
           <div className="studio-label">
             <label htmlFor={id('defaultValue')}>Valeur par défaut</label>
             <FieldInput
@@ -170,6 +173,12 @@ function FieldCard({
           </div>
         )}
       </div>
+      {field.formula && (
+        <p className="studio-formula small" id={id('formula')}>
+          Champ calculé : {describeExpression(field.formula, { fields: siblings })}. La formule est conservée telle quelle ; sa modification n’est pas encore
+          disponible dans le Studio.
+        </p>
+      )}
       <div className="studio-label">
         <label htmlFor={id('description')}>
           Aide à la saisie (facultatif)
@@ -218,6 +227,7 @@ export function FieldsEditor({
           count={fields.length}
           idBase={idBase}
           types={types}
+          siblings={fields}
           onChange={(next) => onChange(fields.map((x, j) => (j === i ? next : x)))}
           onMove={(delta) => onChange(move(fields, i, delta))}
           onRemove={() => (onRemove ? onRemove(f.key) : onChange(fields.filter((_, j) => j !== i)))}
