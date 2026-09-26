@@ -1,8 +1,9 @@
 /** Projets : création rattachée à une version de méthode publiée (UC-04, UC-05). */
-import { PosError } from '../../../core/contracts/errors';
+import { PosError, type Issue } from '../../../core/contracts/errors';
 import type { FieldValues, Project, ProjectDetail, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
-import type { MethodDefinition } from '../../../core/contracts/method';
+import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { diffRecords } from '../../../core/domain/diff';
+import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
 import { newId } from '../../../core/domain/ids';
 import { stateCategory } from '../../../core/domain/method-model';
@@ -42,6 +43,13 @@ export function toProject(r: ProjectRow): Project {
     updatedBy: r.updated_by,
     rev: Number(r.rev),
   };
+}
+
+function computedPatchIssues(defs: FieldDef[], patch: Record<string, unknown> | undefined): Issue[] {
+  return Object.keys(patch ?? {})
+    .map((k) => defs.find((f) => f.key === k))
+    .filter((f): f is FieldDef => !!f?.formula)
+    .map((f) => ({ path: `fields.${f.key}`, message: `Le champ « ${f.label} » est calculé automatiquement et ne se saisit pas.` }));
 }
 
 export class ProjectService {
@@ -106,7 +114,9 @@ export class ProjectService {
       if (!version) throw new PosError('VALIDATION', 'Aucune version publiée de cette méthode n’est disponible.');
       const method = this.s.methods.get(params.methodKey, version);
       if (method.status === 'draft') throw new PosError('VALIDATION', 'Un projet ne peut utiliser qu’une version de méthode publiée.');
-      const { values, issues } = initialFieldValues(method.definition.projectFields, params.fields ?? {});
+      const initial = initialFieldValues(method.definition.projectFields, params.fields ?? {});
+      const issues = [...initial.issues, ...computedPatchIssues(method.definition.projectFields, params.fields)];
+      const values = applyFormulas(method.definition.projectFields, initial.values, params.name);
       issues.push(...missingRequired(method.definition.projectFields, values));
       if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
       const code = params.code?.trim() || null;
@@ -155,7 +165,9 @@ export class ProjectService {
       requireRev(current.rev, params.rev);
       this.assertWritable(current);
       const def = this.methodOf(current);
-      const { values, issues } = params.fields ? applyFieldPatch(def.projectFields, current.fields, params.fields) : { values: current.fields, issues: [] };
+      const patched = params.fields ? applyFieldPatch(def.projectFields, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
+      const issues = [...patched.issues, ...computedPatchIssues(def.projectFields, params.fields)];
+      const values = applyFormulas(def.projectFields, patched.values, params.name ?? current.name);
       issues.push(...missingRequired(def.projectFields, values));
       if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
       const next = {

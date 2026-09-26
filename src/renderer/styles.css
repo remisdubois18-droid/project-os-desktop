@@ -259,6 +259,15 @@ input:disabled, select:disabled, textarea:disabled { background: var(--surface-2
 .sheet { max-width: 860px; background: var(--surface); padding: 20px; border: 1px solid var(--border); border-radius: var(--radius); }
 .project-history .table { border: 1px solid var(--border); }
 
+/* ---------- Calculs, contrôles, dérogations ---------- */
+.computed-value { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 6px 9px; background: var(--surface-2); border: 1px dashed var(--border-strong); border-radius: 6px; }
+.computed-tag { font-size: 0.75rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; background: var(--surface); }
+.rule-panel { display: grid; gap: 6px; margin-bottom: 12px; }
+.rule { border-radius: 6px; padding: 6px 10px; font-size: 0.9rem; }
+.rule-error { background: var(--danger-soft); color: #7a1a12; }
+.rule-warning { background: var(--warning-soft); color: #6b4000; }
+.row-derogation td { background: var(--warning-soft); }
+
 /* ---------- Tableau de bord ---------- */
 .cockpit { display: grid; gap: 14px; }
 .cockpit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
