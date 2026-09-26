@@ -175,3 +175,197 @@ cette fiche. Vérifié : `git diff --name-only origin/claude/cool-curie-c6snmd H
 F-3 (date d'un jalon de phase), F-4 (capacité par projet vs capacité partagée, avec A5), F-5 (avertir avant de
 supprimer un objet dont d'autres projets dépendent), F-6 (trace dans l'historique du projet amont), F-7 (onglet pour
 toute méthode et mise à jour de `tranche1.spec.ts`) ; F-1 et F-2 sont des mises à jour documentaires ou de rangement.
+
+## Note de décision — reprise après intégration (2026-09-26, 2ᵉ passage)
+
+État constaté : UC-21 intégré par la coordination (`f2a9c51`, « vérifié (Linux) » dans `STATUS.md`) ; F-1 et F-5 faits,
+F-2 et F-3 retenues, F-4 question ouverte (A5), F-6 « à étudier », F-7 non retenue. La branche du chantier a fusionné
+`origin/claude/cool-curie-c6snmd` (`61b6a3c`) sans conflit. Aucune modification des contrats partagés ni du module E.
+
+Légende : **[vérifié]** résultat d'une commande exécutée ; **[proposition]** à trancher par la coordination ;
+**[hypothèse]** ; **[ouvert]**.
+
+### 1. Anomalie corrigée dans le périmètre F [vérifié]
+
+**Chiffres de charge différents entre Finance et Portefeuille sur les mêmes objets.** Une cellule du portefeuille
+additionnait les contributions *déjà arrondies* de chaque objet, alors que l'onglet « Charge » (E) arrondit la somme.
+Exemple reproduit par `tests/integration/portfolio-capacity.test.ts` : projet Alpha (`builtin.simple` 1.4.0), deux
+actions de 1 j pour Claire, du dimanche 04/10 au mardi 06/10/2026 (1 jour sur la semaine du 28/09, 2 sur celle du 05/10) :
+
+| Semaine | Finance (onglet « Charge ») | Portefeuille avant | Portefeuille après |
+|---|---:|---:|---:|
+| 28/09/2026 | 0,67 j | 0,66 j | 0,67 j |
+| 05/10/2026 | 1,33 j | 1,34 j | 1,33 j |
+| Total | 2 j | 2 j | 2 j |
+
+Correction (`src/core/portfolio/workload.ts`) : la cellule du portefeuille = **somme des cellules telles que chaque
+projet les affiche** (même arrondi au centième). Avec plusieurs projets, le portefeuille affiche donc ce que
+l'utilisateur obtiendrait en additionnant les onglets « Charge » ; l'écart éventuel avec l'arrondi d'une somme non
+arrondie (au plus 0,01 j par projet) est assumé et écrit dans les explications.
+
+### 2. Cohérence Finance / Portefeuille sur un même exemple [vérifié]
+
+Projets Alpha (`builtin.simple` 1.4.0) et Beta (`builtin.phases` 1.1.0), charge en j par semaine dans les deux
+méthodes ; Claire : 3 j dans Alpha (échéance 07/10), 4 j dans Beta (échéance 08/10) ; capacité saisie dans l'onglet
+« Charge » de **chaque** projet : 5 j / semaine.
+
+| Où | Semaine du 05/10 | Capacité appliquée | Surcharge |
+|---|---:|---|---|
+| Finance, Alpha | 3 j | 5 j (saisie dans Alpha) | non |
+| Finance, Beta | 4 j | 5 j (saisie dans Beta) | non |
+| Portefeuille, sans capacité partagée | 7 j (3 + 4) | aucune (les capacités par projet ne sont pas reprises) | non annoncée |
+| Portefeuille, capacité partagée 5 j | 7 j | 5 j (saisie dans le portefeuille) | **oui, dépassement de 2 j** |
+
+Les chiffres de charge concordent ; seules les capacités diffèrent, par construction (F-4). L'explication affichée
+le dit désormais : « Les capacités saisies dans l'onglet « Charge » de chaque projet ne sont pas reprises : elles ne
+valent que pour ce projet. » Autres écarts légitimes, déjà expliqués à l'écran : période (le portefeuille peut
+afficher au mois un projet dont la méthode compte à la semaine), projets clôturés ou archivés (exclus par défaut du
+portefeuille, visibles dans leur onglet), unités différentes (jamais additionnées).
+
+### 3. Ressources identifiées par texte libre : limites signalées, jamais masquées [vérifié]
+
+Hypothèse réversible E-5 (en attendant A5) : une ressource est la valeur exacte d'un champ personne, espaces de bord
+retirés. Conséquences, désormais **signalées** dans la charge partagée (`SharedWorkload.nameWarnings`, bloc
+« Ressources identifiées par leur nom : à vérifier » et marque sur la ligne) :
+
+- **Homonymes** : un même nom dans plusieurs projets est additionné. On ne peut pas savoir s'il s'agit de la même
+  personne ; chaque cas est signalé (« « Claire » apparaît dans 2 projets (Alpha, Beta) : les charges sont
+  additionnées comme s'il s'agissait d'une seule personne. S'il s'agit d'homonymes, la somme et la surcharge sont
+  fausses… »), avec le détail par projet déjà visible.
+- **Écritures voisines** (casse, accents, espaces intérieurs : « Hélène  Martin » / « helene martin ») : jamais
+  additionnées, signalées ; la capacité partagée ne s'applique qu'à l'écriture exacte (vérifié : 5 j pour l'une,
+  aucune pour l'autre).
+- Non traité [ouvert] : fautes de frappe (« Clare »), initiales, changement de nom ; seule une identité de ressource
+  (A5, comptes ou annuaire local) le réglera.
+
+### 4. Performance : scénario, mesures, décision [vérifié]
+
+Scénario : `tests/integration/portfolio-perf.test.ts`, désactivé par défaut ; lancement
+`PORTFOLIO_BENCH=1 PORTFOLIO_BENCH_SIZES="12x250,30x400,60x500" npx vitest run tests/integration/portfolio-perf.test.ts --silent=false --reporter=verbose`.
+Jeu généré par l'API réelle : méthodes alternées `simple` 1.4.0 / `phases` 1.1.0 / `blank` ; ~70 % d'actions
+(15 ressources, charge, dates sur six mois, 5 % bloquées), ~10 % de décisions, de risques cotés et de lignes
+budgétaires ; ~5 % des actions dépendent d'une action d'un autre projet. Médiane de 7 appels après échauffement.
+Machine : conteneur Cloud 4 vCPU, Node 22.22 (Vitest ; Electron embarque Node 24, non mesuré ; poste Windows non mesuré).
+
+| Appel (médiane, ms) | 12 × 250 = 3 000 objets, 132 dép. | 30 × 400 = 12 000, 524 dép. | 60 × 500 = 30 000, 1 326 dép. |
+|---|---:|---:|---:|
+| `projects.list` (référence noyau) | 2,1 | 7,9 | 22,8 |
+| `finance.workload`, 1 projet (référence E) | 5,9 | 7,1 | 8,5 |
+| `portfolio.overview` | **61,9** | **255,2** | **641,3** |
+| `portfolio.dependencies`, ensemble | 23,8 | 105,9 | 271,4 |
+| `portfolio.dependencies`, 1 projet (onglet) | 10,9 | 45,5 | 72,8 |
+| `portfolio.targets`, recherche (à chaque frappe) | 20,4 | 88,3 | 216,9 |
+| `portfolio.workload`, semaine | 47,9 | 179,7 | 464,3 |
+| `portfolio.workload`, mois | 35,5 | 137,9 | 336,2 |
+
+Décomposition de `portfolio.overview` (un passage, ms) :
+
+| Étape | 3 000 | 12 000 | 30 000 |
+|---|---:|---:|---:|
+| Indicateurs, calcul pur (tableau de bord, risques, budget) | 29,9 | 117,7 | 311,0 |
+| Lecture des objets (`items.list`, analyse JSON) | 13,5 | 60,9 | 170,4 |
+| `phases.overview` (projets à phases) | 5,6 | 22,6 | 60,0 |
+| Conflits de dépendance, calcul pur | 3,9 | 19,4 | 62,7 |
+| `projects.list`, dernier événement, liens, méthodes | 6,5 | 20,8 | 61,6 |
+| *Pour comparaison : `computeWorkload` (E) sur tous les projets* | *24,2* | *95,4* | *258,3* |
+
+Analyse : coût **linéaire** (~20 µs par objet pour `overview`), sans effet quadratique ; l'essentiel est le coût des
+calculs purs partagés (tableau de bord, registre des risques, budget, charge), identique à celui que chaque onglet de
+projet paie déjà pour un projet. Risque réel : le backend s'exécute dans le processus principal (synchrone) ; la page
+Portefeuille recharge la vue active à chaque écriture (`data.changed`), soit un gel de 0,25 s à 12 000 objets et
+0,65 s à 30 000 ; la recherche de cibles coûte 88 à 217 ms **par frappe** au-delà de 12 000 objets.
+
+**Décision : aucune optimisation dans ce passage** — à la taille représentative (quelques projets, centaines d'objets
+chacun) tous les appels restent sous 70 ms. Seuil proposé pour optimiser : `portfolio.overview` > 200 ms en médiane sur
+des données réelles (≈ 10 000 objets actifs). Pistes, par gain attendu et dans cet ordre [proposition] :
+1. Recherche de cibles (périmètre F) : attente de 250 ms après la frappe et pré-filtre SQL sur la référence et le titre
+   au lieu de charger tous les objets.
+2. Onglet « Dépendances » (F) : ne plus construire `projects.list` (compteurs) ni charger tous les objets des projets
+   liés ; lire seulement les objets aux extrémités.
+3. `overview` (F) : mémoriser les indicateurs par projet, invalidés par le numéro du dernier événement du projet ; une
+   écriture ne recalcule alors qu'un projet (~10 ms).
+4. Backend dans un `utilityProcess` (coordination, `ARCHITECTURE.md` §8) : supprime le gel de l'interface quel que soit
+   le module.
+
+### 5. F-3 — Date prévue facultative d'un jalon de phase, propre au projet [proposition]
+
+Principe : la date est une donnée de **planning du projet**, pas de la méthode (versionnée, immuable, partagée par
+plusieurs projets). Variante écartée : champ de projet désigné par la méthode (`PhaseDef.plannedDateField`) — impose
+une nouvelle version de méthode et une migration UC-14 de chaque projet existant pour saisir une date. Variante
+écartée : table `portfolio_*` — les écrans du noyau (Phases, tableau de bord) ne la verraient pas.
+
+| Aspect | Proposition |
+|---|---|
+| Données | Colonne `planned_date TEXT NULL` (AAAA-MM-JJ) sur `project_phases` |
+| Migration | `core.0006_phase_planned_dates` : `ALTER TABLE project_phases ADD COLUMN planned_date TEXT` ; additive ; lignes existantes à NULL (« non planifié ») ; aucune reprise de données ; sauvegarde automatique avant migration (module A) comme toute migration |
+| Données existantes | Inchangées. Projets clôturés : restent sans date (lecture seule). Migration de méthode (UC-14) : une phase conservée garde sa date ; une phase supprimée garde sa ligne orpheline (comportement actuel des statuts), date masquée, retrouvée si la migration est annulée |
+| Contrat noyau (additif) | `PhaseState.plannedDate: string \| null` ; `phases.plan({ projectId, rev, phaseKey, plannedDate: string \| null })` → `PhaseOverview` ; refus `FORBIDDEN` (projet clôturé ou archivé), `VALIDATION` (phase inconnue, phase déjà passée, date invalide), `CONFLICT` (révision) ; événement `phase_planned` dans l'historique du projet (`changes` avant/après, `data.summary` « Jalon « … » prévu le 15/11/2026 ») |
+| Règle | Date informative : aucun blocage. « Jalon dépassé » = date prévue de la phase courante < aujourd'hui et phase non passée |
+| Écrans | « Phases et jalons » : champ date « Date prévue du jalon » par phase non passée ; tableau de bord, encart « Prochain jalon » : date et mention « dépassé » ; portefeuille : `PortfolioMilestone.date` (champ déjà présent) renseigné, mention « dépassé », synthèse « Jalons dépassés » avec sa règle |
+| Hors V1 | Références (UC-19) : les dates prévues ne sont pas capturées (pas de mesure de glissement) ; export JSON : `project_phases` n'y figure pas aujourd'hui (statuts, décisions de jalon non plus — écart existant à signaler au chantier A) |
+| Tests | Noyau : `phases.test.ts` (saisie, effacement, refus clôturé / phase passée / phase inconnue, événement, réouverture, migration qui conserve la date) ; F : `portfolio.test.ts` (date et « dépassé » dans le prochain jalon), `portfolio.spec.ts` ; noyau e2e `phases.spec.ts` (date saisie visible au tableau de bord). `builtin-frozen.test.ts` non concerné (aucune méthode modifiée) |
+
+**Version la plus simple** : la colonne, `phases.plan`, le champ date dans « Phases et jalons », l'affichage dans le
+tableau de bord et le portefeuille. Côté F, l'adaptation tient en quelques lignes de `indicators.ts` (lire
+`plannedDate` de la phase courante) : aucune migration du module.
+
+### 6. F-4 — Source de vérité de la capacité et allocations par projet [proposition]
+
+Constat [vérifié] : `finance_capacities (project_id, resource)` = capacité par période de la méthode du projet, dans
+son unité ; `portfolio_capacities (resource, unit, period)` = capacité partagée ; aucune ne référence l'autre
+(exemple chiffré au §2).
+
+Proposition :
+- **Source de vérité de la disponibilité d'une ressource = la capacité partagée** (portefeuille), par ressource,
+  unité et nature de période : la disponibilité d'une personne ne dépend pas du projet.
+- La capacité saisie dans un projet devient une **allocation** : la part de la ressource réservée à ce projet.
+- Règles : R1 surcharge dans le projet = charge du projet > allocation (inchangé, E) ; R2 surcharge dans le
+  portefeuille = somme des charges > capacité partagée (inchangé, F) ; R3 **sur-allocation** = somme des allocations
+  des projets actifs de même unité et même période > capacité partagée → avertissement dans le portefeuille, jamais
+  bloquant ; R4 allocation d'un projet dont l'unité ou la période diffère : affichée « non comparable », non additionnée ;
+  R5 aucune capacité fabriquée : sans capacité partagée, la somme des allocations n'en tient pas lieu.
+
+| Aspect | Proposition |
+|---|---|
+| Données existantes | Aucune modification : les valeurs de `finance_capacities` deviennent des allocations par simple changement de libellé |
+| Migration | Aucune |
+| Contrats | Aucun contrat partagé. Lecture des allocations par le portefeuille via l'API publique `finance.capacities` (appel au répartiteur par `ctx.app`) plutôt que par la table d'E — à autoriser par la coordination (règle « un module n'importe pas un autre module ») ; ajout au contrat F : `SharedResource.allocations: { projectId, projectName, allocation, comparable }[]` et avertissements R3 |
+| Écrans | E (`WorkloadTab`) : colonne « Capacité » renommée « Allocation au projet (j / semaine) », aide « la capacité totale de la personne se saisit dans le Portefeuille » — **demande à E** ; F : colonne « Allocations (projets) » avec somme et détail, avertissement « sur-allocation » |
+| Tests | F intégration : somme des allocations par unité et période, « non comparable », R3, absence de capacité fabriquée ; E : libellés ; e2e `portfolio.spec.ts` : une étape R3 |
+| Dépendance | A5 : tant que la ressource est un texte libre, allocations et capacités s'appliquent à l'écriture exacte (voir §3) ; l'identité de ressource fixera la clé commune |
+
+**Version la plus simple** : aucune donnée nouvelle ; libellé « Allocation au projet » dans E ; dans le portefeuille,
+colonne en lecture seule des allocations et avertissement de sur-allocation.
+
+### 7. F-6 — Événement miroir dans l'historique du projet amont [proposition : ne pas le faire]
+
+Constat [vérifié] : la création d'une dépendance entre projets est tracée dans le projet aval (propriétaire du lien)
+avec `data.toProjectId` ; **la suppression ne porte pas `toProjectId`** (asymétrie dans `links.delete`) ; le projet
+amont voit l'état courant dans « Dépendances › Nécessaire à » ; la suppression d'un élément dont d'autres dépendent
+est désormais annoncée (F-5).
+
+Un événement miroir poserait plus de problèmes qu'il n'en règle :
+- doublon dans le journal d'espace (chantier A) et dans l'export, qui lisent tous les événements ;
+- « Dernière activité » du projet amont modifiée par l'action d'une autre équipe ;
+- écriture dans l'historique d'un projet clôturé ou archivé (une cible clôturée reste autorisée par le noyau) ;
+- deux événements pour un seul fait, à maintenir cohérents (création, suppression, restauration).
+
+Le besoin réel (« savoir que d'autres dépendent de mon élément ») est couvert par l'onglet et par l'avertissement
+F-5 ; un besoin d'**information au fil de l'eau** relève des notifications, pas de l'historique.
+
+| Aspect | Proposition |
+|---|---|
+| V1 (la plus simple) | Aucun événement miroir, aucun écran. Seule correction noyau proposée : `links.delete` enregistre aussi `toProjectId` (une ligne, additive, symétrique de la création) |
+| Données existantes / migration | Aucune ; les anciennes suppressions restent sans `toProjectId` (non reconstituables) |
+| Tests | `links.test.ts` : l'événement de suppression d'une dépendance entre projets porte `toProjectId` |
+| Plus tard, si le besoin est confirmé | Lecture seule : `history.list({ projectId, includeIncomingLinks: true })` ajoute les événements de lien dont `data.toProjectId` vise le projet, marqués « depuis le projet X » dans l'onglet Historique ; aucun stockage en double. Tests : historique du projet amont, journal d'espace sans doublon |
+
+### 8. Vérifications exécutées dans ce passage
+
+| Commande | Résultat |
+|---|---|
+| `git merge origin/claude/cool-curie-c6snmd` (`61b6a3c`) | sans conflit |
+| `npx vitest run tests/integration/portfolio-capacity.test.ts` avant correction | échec attendu : 0,66 / 1,34 j au lieu de 0,67 / 1,33 j |
+| `npx vitest run tests/unit/portfolio.test.ts tests/integration/portfolio*.test.ts tests/integration/finance.test.ts` | 26 tests verts (+ scénario de mesure ignoré) |
+| `node scripts/run-e2e.mjs tests/e2e/portfolio.spec.ts` (étape « homonymie possible » ajoutée) | vert ; capture `f03-charge-partagee` relue |
+| `PORTFOLIO_BENCH=1 … portfolio-perf.test.ts` (3 tailles) | mesures ci-dessus |
