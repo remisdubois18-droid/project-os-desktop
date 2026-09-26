@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { isoToday, launch, sandbox, shot } from './app';
 
 /** Onglet du module (les onglets de module suivent les vues de la méthode, dont la liste « Réunions »). */
-const meetingsTab = (page: Page) => page.getByRole('tab', { name: 'Réunions', exact: true }).last();
+const meetingsTab = (page: Page) => page.getByRole('tab', { name: 'Réunions', exact: true });
 
 test('réunion manuelle : préparation, tenue, propositions, compte rendu, intégration et redémarrage', async () => {
   const s = sandbox();

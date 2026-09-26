@@ -1,9 +1,9 @@
 /** Cadre de l'espace ouvert : menu latéral (projets, sections des modules) et contenu. */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import type { WorkspaceInfo } from '../../core/contracts/entities';
 import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
-import { Button } from '../components/ui';
+import { Button, FormField, Modal } from '../components/ui';
 import { useToast } from '../components/toast';
 import { workspaceSections } from '../features/registry';
 import { ProjectPage } from '../features/projects/ProjectPage';
@@ -16,6 +16,20 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const profile = useQuery(() => call('profile.get'), []);
   const projects = useQuery(() => call('projects.list', { status: ['active'] }), [], (n) => n.some((x) => x.entityKind === 'project'));
   const toast = useToast();
+  const [editingName, setEditingName] = useState<string | null>(null);
+
+  const saveName = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingName?.trim()) return;
+    try {
+      await call('profile.update', { name: editingName.trim() });
+      profile.reload();
+      setEditingName(null);
+      toast.success('Nom mis à jour');
+    } catch (err) {
+      toast.error('Impossible de modifier le nom', [String((err as Error).message)]);
+    }
+  };
 
   const close = async () => {
     try {
@@ -74,12 +88,37 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             ))}
           </ul>
           <div className="sidebar-footer">
-            <div className="muted small">Connecté localement : {profile.data?.name ?? '…'}</div>
+            <div className="muted small">
+              Connecté localement : {profile.data?.name ?? '…'}{' '}
+              <button type="button" className="sidebar-link" onClick={() => setEditingName(profile.data?.name ?? '')}>
+                Modifier mon nom
+              </button>
+            </div>
             <Button size="sm" variant="ghost" onClick={() => void close()}>
               Changer d’espace
             </Button>
           </div>
         </nav>
+        {editingName !== null && (
+          <Modal
+            title="Votre nom"
+            onClose={() => setEditingName(null)}
+            footer={
+              <>
+                <Button onClick={() => setEditingName(null)}>Annuler</Button>
+                <Button variant="primary" type="submit" form="profile-form" disabled={!editingName.trim()}>
+                  Enregistrer
+                </Button>
+              </>
+            }
+          >
+            <form id="profile-form" onSubmit={saveName}>
+              <FormField label="Nom affiché dans l’historique" htmlFor="profile-name" hint="S’applique aux prochaines modifications ; l’historique existant n’est pas réécrit." required>
+                <input id="profile-name" value={editingName} onChange={(e) => setEditingName(e.target.value)} maxLength={120} required />
+              </FormField>
+            </form>
+          </Modal>
+        )}
         <div className="content">
           {route.kind === 'projects' && <ProjectsPage />}
           {route.kind === 'project' && <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} />}

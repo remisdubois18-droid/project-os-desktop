@@ -157,6 +157,7 @@ export class ProposalService {
     return this.s.tx(() => {
       const p = this.get(params.id);
       if (p.status !== 'pending') throw new PosError('CONFLICT', 'Cette proposition a déjà été traitée.');
+      this.s.projects.assertWritable(this.s.projects.get(p.projectId));
       this.s.db.run(
         `UPDATE proposals SET status = 'rejected', decided_at = ?, decided_by = ?, decision_note = ? WHERE id = ?`,
         this.s.now(),

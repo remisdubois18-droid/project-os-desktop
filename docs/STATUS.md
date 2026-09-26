@@ -8,12 +8,14 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 
 | Tranche | Contenu | État | Preuve |
 |---|---|---|---|
-| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 65 tests unitaires/intégration, 6 parcours e2e ; e2e sur `release/linux-unpacked` |
+| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 115 tests unitaires/intégration, 8 parcours e2e (assemblage avec A et C) ; e2e sur `release/linux-unpacked` (tranche 1) |
 | T1-W — installateur Windows | NSIS par utilisateur | Installateur **construit** dans le Cloud (111 Mo, commit 1917871, SHA-256 `66b24c26…62bed`) et **transmis** en 4 morceaux ; **exécution sur Windows non vérifiée** | `npm run dist:win` ; vérification : option A ou B de `VERIFICATION_WINDOWS.md` |
 | T2 — cockpit (coordination) | Onglet « Tableau de bord » du projet | **Intégré, vérifié sous Linux** (hors jalons, faute de type jalon fourni) | `tests/unit/cockpit.test.ts`, `tests/e2e/cockpit.spec.ts` |
 | T4 — migration de méthode (coordination) | Examen d'impact, migration acceptée, instantané et retour arrière | **Intégré, vérifié sous Linux** | `tests/integration/project-migration.test.ts`, `tests/e2e/migration.spec.ts`, test de mise à jour d'un espace ancien |
 | T3 — règles, calculs, dérogations (coordination) | Champs calculés, contrôles, comparaison entre champs, dérogations ; méthode simple 1.2.0 | **Intégré, exécution vérifiée sous Linux** | `tests/unit/rules-formulas.test.ts`, `tests/integration/rules.test.ts`, `tests/e2e/rules.spec.ts` |
-| Vague 3 — chantiers A, B, C | Résilience, Studio, Réunions | En cours dans 3 sessions Cloud | `docs/chantiers/` |
+| Vague 3 — chantier A | Résilience : sauvegarde, restauration, export, journal | **Intégré le 2026-09-26, vérifié sous Linux** | `b1b3361` ; `npm run verify` sur l'assemblage |
+| Vague 3 — chantier C | Réunions et décisions sans IA | **Intégré le 2026-09-26, vérifié sous Linux** | `b1b3361` ; `npm run verify` sur l'assemblage |
+| Vague 3 — chantier B | Studio de méthodes | En cours (session Cloud) | `docs/chantiers/B-studio.md` |
 
 ## Cas d'usage
 
@@ -21,7 +23,7 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 |---|---|---|---|---|---|
 | UC-01 | Installer et lancer | T1 / T1-W | Coordination | intégré | Lancement sans serveur vérifié (Linux, sources + empaqueté). Installateur Windows construit ; à vérifier sur Windows |
 | UC-02 | Espace local | T1 | Coordination | vérifié (Linux) | e2e `tranche1.spec.ts` (réouverture automatique après redémarrage) ; `workspace.test.ts` (verrou, dossier invalide, base endommagée, version plus récente) |
-| UC-03 | Sauvegarde, export, restauration | Chantier A | A | en développement | — |
+| UC-03 | Sauvegarde, export, restauration | Chantier A (intégré) | A | vérifié (Linux) | e2e `resilience.spec.ts` (sauvegarde, restauration depuis l'accueil sur une nouvelle installation, données visibles, relance) ; `backup.test.ts` (données identiques via l'API, archives tronquées/altérées/piégées refusées sans rien laisser, sauvegarde automatique avant migration) ; export JSON lisible |
 | UC-04 | Choisir une méthode | T1 | Coordination | vérifié (Linux) | e2e choix explicite méthode simple et méthode vierge ; méthode et version épinglées |
 | UC-05 | Créer un projet guidé/expert | T1 | Coordination | vérifié (Linux) | e2e : nom seul suffit ; paramètres avancés (code, version, champs) conservés. Limite : aide contextuelle minimale |
 | UC-06 | Importer un projet | Vague 5 | — | non commencé | Provenance « import » prévue au contrat |
@@ -47,15 +49,15 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 | UC-26 | Ouvrir avec un éditeur | Vague 4 | D | en conception | `shell.openPath` restreint à l'espace (réalisé) |
 | UC-27 | Statut, version, recherche | Vague 4 | D | non commencé | — |
 | UC-28 | Divergence documentaire | Vague 4 | D | non commencé | — |
-| UC-29 | Préparer une réunion | Chantier C | C | en développement | — |
-| UC-30 | Tenir une réunion | Chantier C | C | en développement | Sans enregistrement audio (A6) |
+| UC-29 | Préparer une réunion | Chantier C (intégré) | C | vérifié (Linux) | e2e `meetings.spec.ts` : ordre du jour et dossier calculés sur les données réelles (actions ouvertes, en retard, décisions à instruire, suites) |
+| UC-30 | Tenir une réunion | Chantier C (intégré) | C | vérifié (Linux), sans audio | Participants, notes, points incertains, pièces jointes copiées dans l'espace ; enregistrement audio absent tant que A6 n'est pas arbitré |
 | UC-31 | Transcrire | Vague 5 | G | bloqué | Confidentialité et conservation à arbitrer (A6) |
-| UC-32 | Compte rendu par type | Chantier C | C | en développement | Manuel (sans IA) |
-| UC-33 | Examiner les propositions | Noyau T1 + C | Coordination / C | en développement | Noyau : acceptation/rejet humains (`items.test.ts`). Interface : C |
-| UC-34 | Source, doublons, contradictions | Chantier C | C | en développement | Extrait source conservé par le noyau |
-| UC-35 | Intégrer les éléments validés | Noyau T1 + C | Coordination / C | en développement | Noyau : objet créé avec provenance + lien vers la réunion |
+| UC-32 | Compte rendu par type | Chantier C (intégré) | C | vérifié (Linux), manuel | Sections selon le type de réunion (bloc `modules.meetings`), faits / propositions / points incertains, corrigeable, publication figée et versionnée |
+| UC-33 | Examiner les propositions | Noyau T1 + C (intégré) | Coordination / C | vérifié (Linux) | Accepter, modifier puis accepter, rejeter avec motif ; rien n'entre au registre avant validation (e2e + intégration) |
+| UC-34 | Source, doublons, contradictions | Chantier C (intégré) | C | vérifié (Linux) | Extrait source affiché ; alertes non bloquantes de doublon et de contradiction (heuristique lexicale, sans IA) |
+| UC-35 | Intégrer les éléments validés | Noyau T1 + C (intégré) | Coordination / C | vérifié (Linux) | Même référence dans Actions, Kanban, Planning, Calendrier ; provenance cliquable vers la réunion ; suggestion à la réunion suivante ; persistance après relance |
 | UC-36 | Comptes, rôles, droits | Vague 5 | H | en conception | Modèle à arbitrer (A5) |
-| UC-37 | Historique | Noyau T1 + A | Coordination / A | intégré | Journal en ajout seul (déclencheurs SQL), historique projet et objet (e2e après redémarrage). Écran d'audit : A |
+| UC-37 | Historique | Noyau T1 + A (intégré) | Coordination / A | vérifié (Linux) | Journal en ajout seul (déclencheurs SQL) ; écran « Journal » : filtres projet/type/auteur/période/texte, détail avant/après, export CSV, contrôle d'intégrité (e2e `resilience.spec.ts`, `audit.test.ts`). Limite : un accès direct au fichier de base hors application reste possible (contrôle, pas preuve cryptographique) |
 | UC-38 | Extensions | Vague 5 | G | non commencé | — |
 | UC-39 | Connecteurs | Vague 6 | H | non commencé | — |
 | UC-40 | Fournisseurs | Vague 5 | G | non commencé | — |
@@ -66,10 +68,10 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 
 | Parcours | État |
 |---|---|
-| 1. Sans IA (installer → … → clôture) | Partiel : jusqu'aux vues ; documents, réunion manuelle et clôture à venir |
+| 1. Sans IA (installer → … → clôture) | Partiel : jusqu'aux vues et à la réunion manuelle ; documents et clôture à venir ; installation Windows à vérifier |
 | 2. Méthode personnalisée | Partiel : noyau prêt (brouillon, publication, projet épinglé) ; Studio : chantier B |
-| 3. Réunion assistée | Non commencé (C puis G) |
-| 4. Résilience | Partiel : réouverture ; sauvegarde/restauration : chantier A |
+| 3. Réunion assistée | Partiel : préparation, notes, propositions, validation humaine, même action dans toutes les vues ; transcription (A6) et assistance IA à venir |
+| 4. Résilience | **Vérifié (Linux)** : sauvegarder → fermer → restaurer sur installation propre → données, versions, relations, historique |
 | 5. Extension | Non commencé |
 
 ## Points bloquants et actions attendues de vous

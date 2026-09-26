@@ -73,7 +73,7 @@ function buildMenu(): void {
             void dialog.showMessageBox({
               type: 'info',
               title: `À propos de ${APP_NAME}`,
-              message: `${APP_NAME} ${app.getVersion()}`,
+              message: `${APP_NAME} ${process.env.POS_APP_VERSION ?? app.getVersion()}`,
               detail: 'Gestion de projets locale et configurable. Nom de produit provisoire.',
             }),
         },
@@ -127,7 +127,7 @@ if (!app.requestSingleInstanceLock()) {
     backend = new BackendApp({
       settingsDir: app.getPath('userData'),
       appName: APP_NAME,
-      appVersion: app.getVersion(),
+      appVersion: process.env.POS_APP_VERSION ?? app.getVersion(),
       platform: process.platform,
       desktop: true,
       defaultWorkspacesDir: process.env.PROJECT_OS_WORKSPACES_DIR ?? join(app.getPath('documents'), APP_NAME),

@@ -140,6 +140,7 @@ input:disabled, select:disabled, textarea:disabled { background: var(--surface-2
 .nav-item.active, .nav-sub.active { background: #33415a; color: #fff; }
 .sidebar-footer { margin-top: auto; padding: 12px 8px 0; border-top: 1px solid #334055; display: grid; gap: 6px; }
 .sidebar-footer .muted { color: #9aa6b8; }
+.sidebar-link { background: none; border: none; padding: 0; color: #b9cdf5; font: inherit; cursor: pointer; text-decoration: underline; }
 .sidebar-footer .btn-ghost { color: #b9cdf5; justify-content: flex-start; padding-left: 0; }
 .sidebar-footer .btn-ghost:hover { background: #2a3445; }
 .content { overflow: auto; }

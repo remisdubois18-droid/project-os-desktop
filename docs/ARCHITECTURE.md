@@ -110,8 +110,12 @@ configuré dans le Studio ne demande aucune migration de schéma.
 - `journal_mode = DELETE` et `synchronous = FULL` : durabilité maximale et fonctionnement sur lecteur réseau
   (le mode WAL y est déconseillé) ; `foreign_keys = ON` ; `quick_check` à chaque ouverture.
 - **Migrations par module**, identifiants `module.NNNN_nom`, jamais modifiées après livraison. Un espace contenant une
-  migration inconnue est refusé (`WORKSPACE_TOO_NEW`) sans être modifié. Un crochet `beforeMigrate` permet une
-  sauvegarde automatique avant toute migration (chantier A).
+  migration inconnue est refusé (`WORKSPACE_TOO_NEW`) sans être modifié. Avant toute migration d'un espace existant,
+  le module `backup` crée une **sauvegarde automatique** (`files/backup/auto/avant-migration-<horodatage>.posbackup`,
+  exclue des sauvegardes suivantes) ; si elle échoue, l'ouverture est annulée.
+- **Sauvegarde** : archive `.posbackup` (ZIP standard lisible par tout outil, manifeste `project-os/backup` v1 avec
+  empreinte SHA-256 de chaque entrée, instantané `VACUUM INTO`), relue et contrôlée avant d'être conservée ;
+  **restauration** uniquement dans un dossier vide, après contrôle complet, sans jamais toucher l'espace ouvert.
 - **Verrou** : une seule instance écrit dans un espace ; un verrou orphelin (processus disparu) est repris.
 - **Réglages du poste** (profil local, espaces récents, dernier espace) hors de l'espace, dans le dossier utilisateur
   de l'application ; écriture atomique.
@@ -139,7 +143,7 @@ configuré dans le Studio ne demande aucune migration de schéma.
 | Aucune décision officielle issue directement d'une proposition | Propositions → acceptation humaine explicite → objet avec provenance | `items.test.ts` (propositions acceptées/rejetées) |
 | Historique non modifiable | Table `events` en ajout seul (déclencheurs SQL) | `items.test.ts` (UPDATE/DELETE refusés) |
 | Divergences visibles | Contrôle de révision (`rev`) : refus explicite `CONFLICT` | `items.test.ts` (révision obsolète refusée) |
-| Données exportables, restaurables, intégrité vérifiée | Espace = dossier ; empreintes SHA-256 des méthodes ; `quick_check` | partiel ; sauvegarde/restauration : chantier A |
+| Données exportables, restaurables, intégrité vérifiée | Espace = dossier ; archive de sauvegarde vérifiée (SHA-256, CRC, `quick_check`) ; export JSON lisible | `backup.test.ts`, `resilience.spec.ts` (restauration sur nouvelle installation) |
 | Échec externe sans corruption | Transactions atomiques ; manifeste écrit en dernier à la création | `workspace.test.ts` (base endommagée, dossier invalide, verrou) |
 
 ## 7. Sécurité du poste
@@ -150,6 +154,13 @@ configuré dans le Studio ne demande aucune migration de schéma.
   dossier de l'espace ouvert.
 - Les extensions (vague 5) n'auront accès qu'aux capacités déclarées, via le même dispatcher (contrôle des droits
   centralisé à ajouter avec UC-36).
+
+## 7 bis. Modules intégrés
+
+| Module | Rôle | Particularités |
+|---|---|---|
+| `backup` (chantier A) | Sauvegarde, inspection, restauration, export, sauvegarde avant migration, journal d'audit | Lit en **lecture seule** certaines tables du noyau pour le journal et l'export (couplage toléré, voir `CONTRACTS.md`) |
+| `meetings` (chantier C) | Préparation, tenue, propositions, compte rendu, examen | Tables `meeting_*` ; pièces jointes sous `files/meetings/` ; événements `entityKind: 'meeting'` avec résumé `data.summary` |
 
 ## 8. Limites connues et dette assumée
 

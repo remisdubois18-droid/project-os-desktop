@@ -21,6 +21,7 @@ describe('méthodes fournies et choix de méthode (UC-04)', () => {
       'builtin.simple@1.0.0:published',
       'builtin.simple@1.1.0:published',
       'builtin.simple@1.2.0:published',
+      'builtin.simple@1.3.0:published',
     ]);
     const db = app.requireSession().db;
     expect(() => db.run(`UPDATE method_versions SET definition = '{}' WHERE method_key = 'builtin.simple'`)).toThrow(/IMMUTABLE/);

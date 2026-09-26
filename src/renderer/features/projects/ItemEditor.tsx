@@ -14,11 +14,16 @@ import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { moduleSummary } from './history-text';
 import { StateBadge } from './StateBadge';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
 
+const SOURCE_LABELS: Record<string, string> = { meeting: 'réunion', import: 'import', ai: 'assistant' };
+
 function describeEvent(ev: HistoryEvent, type: ObjectTypeDef | undefined, method: MethodVersionRecord, typeKey: string): string {
+  const summary = moduleSummary(ev);
+  if (summary) return summary;
   const wf = findWorkflow(method.definition, typeKey);
   const label = (field: string) => (field === 'title' ? 'Titre' : type?.fields.find((f) => `fields.${f.key}` === field)?.label ?? field);
   const value = (field: string, v: unknown) => {
@@ -60,6 +65,7 @@ export function ItemEditor({
   projectId,
   onClose,
   onSaved,
+  onOpenItem,
 }: {
   target: EditorTarget;
   method: MethodVersionRecord;
@@ -67,6 +73,8 @@ export function ItemEditor({
   projectId: string;
   onClose: () => void;
   onSaved?: (item: Item) => void;
+  /** Ouvre la fiche d'un autre objet du projet (ex. la réunion d'origine). */
+  onOpenItem?: (id: string) => void;
 }) {
   const toast = useToast();
   const existing = useQuery(
@@ -314,7 +322,24 @@ export function ItemEditor({
                 {item.origin.kind === 'proposal' && (
                   <>
                     <br />
-                    Issue d’une proposition ({item.origin.sourceKind}) validée par {item.origin.validatedBy} le {formatDateTime(item.origin.validatedAt)}
+                    Issue d’une proposition ({SOURCE_LABELS[item.origin.sourceKind] ?? item.origin.sourceKind}
+                    {(() => {
+                      const origin = item.origin;
+                      const source = origin.kind === 'proposal' && origin.sourceId ? items.find((i) => i.id === origin.sourceId) : undefined;
+                      return source ? (
+                        <>
+                          {' '}
+                          {onOpenItem ? (
+                            <button type="button" className="link-button" onClick={() => onOpenItem(source.id)}>
+                              {source.ref} « {source.title} »
+                            </button>
+                          ) : (
+                            `${source.ref} « ${source.title} »`
+                          )}
+                        </>
+                      ) : null;
+                    })()}
+                    ) validée par {item.origin.validatedBy} le {formatDateTime(item.origin.validatedAt)}
                     {item.origin.modified && ' — modifiée avant validation'}
                   </>
                 )}

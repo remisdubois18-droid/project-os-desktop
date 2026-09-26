@@ -4,6 +4,7 @@ import type { PosErrorData } from '../../core/contracts/errors';
 import { ApiError, call, joinPath, toApiError } from '../api/client';
 import { useQuery } from '../api/hooks';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../components/ui';
+import { RestoreBackupDialog } from '../features/backup';
 
 function sanitize(name: string): string {
   return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Mon espace';
@@ -19,6 +20,7 @@ export function Welcome({ startupError }: { startupError: PosErrorData | null })
   const [openPath, setOpenPath] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  const [restoring, setRestoring] = useState(false);
 
   useEffect(() => {
     void call('profile.get').then((p) => setUserName(p.name));
@@ -141,6 +143,12 @@ export function Welcome({ startupError }: { startupError: PosErrorData | null })
             </Button>
           </form>
 
+          <p>
+            <Button onClick={() => setRestoring(true)} disabled={busy}>
+              Restaurer une sauvegarde…
+            </Button>
+          </p>
+
           <h3>Espaces récents</h3>
           {recent.data && recent.data.length === 0 && <p className="muted">Aucun espace récent.</p>}
           <ul className="recent-list">
@@ -166,6 +174,7 @@ export function Welcome({ startupError }: { startupError: PosErrorData | null })
           </ul>
         </section>
       </div>
+      {restoring && <RestoreBackupDialog onClose={() => setRestoring(false)} />}
       <footer className="welcome-footer muted">
         {info.data && `${info.data.name} ${info.data.version} · fonctionne hors ligne · nom de produit provisoire`}
       </footer>
