@@ -1,0 +1,192 @@
+/** Projets : création rattachée à une version de méthode publiée (UC-04, UC-05). */
+import { PosError } from '../../../core/contracts/errors';
+import type { FieldValues, Project, ProjectDetail, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { diffRecords } from '../../../core/domain/diff';
+import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
+import { newId } from '../../../core/domain/ids';
+import { stateCategory } from '../../../core/domain/method-model';
+import { parseJson } from '../../util/json';
+import type { WorkspaceSession } from '../../workspace/session';
+import { notFound, requireRev } from './errors';
+
+interface ProjectRow {
+  id: string;
+  code: string | null;
+  name: string;
+  description: string;
+  method_key: string;
+  method_version: string;
+  status: ProjectStatus;
+  fields: string;
+  created_at: string;
+  created_by: string;
+  updated_at: string;
+  updated_by: string;
+  rev: number;
+}
+
+export function toProject(r: ProjectRow): Project {
+  return {
+    id: r.id,
+    code: r.code,
+    name: r.name,
+    description: r.description,
+    methodKey: r.method_key,
+    methodVersion: r.method_version,
+    status: r.status,
+    fields: parseJson<FieldValues>(r.fields, {}),
+    createdAt: r.created_at,
+    createdBy: r.created_by,
+    updatedAt: r.updated_at,
+    updatedBy: r.updated_by,
+    rev: Number(r.rev),
+  };
+}
+
+export class ProjectService {
+  constructor(private readonly s: WorkspaceSession) {}
+
+  get(id: string): Project {
+    const row = this.s.db.get<ProjectRow>('SELECT * FROM projects WHERE id = ?', id);
+    if (!row) throw notFound('Projet', id);
+    return toProject(row);
+  }
+
+  detail(id: string): ProjectDetail {
+    const project = this.get(id);
+    return { project, method: this.s.methods.get(project.methodKey, project.methodVersion) };
+  }
+
+  methodOf(project: Project): MethodDefinition {
+    return this.s.methods.definition(project.methodKey, project.methodVersion);
+  }
+
+  /** Refuse l'écriture dans un projet clôturé ou archivé. */
+  assertWritable(project: Project): void {
+    if (project.status !== 'active') {
+      throw new PosError('FORBIDDEN', 'Ce projet est clôturé ou archivé : il est consultable mais plus modifiable.');
+    }
+  }
+
+  list(opts: { status?: ProjectStatus[] } = {}): ProjectSummary[] {
+    const rows = this.s.db.all<ProjectRow & { method_name: string }>(
+      `SELECT p.*, m.name AS method_name FROM projects p
+       JOIN method_versions m ON m.method_key = p.method_key AND m.version = p.method_version
+       ORDER BY p.updated_at DESC`,
+    );
+    const counts = this.s.db.all<{ project_id: string; type_key: string; state: string | null; n: number }>(
+      `SELECT project_id, type_key, state, COUNT(*) AS n FROM items WHERE deleted_at IS NULL GROUP BY project_id, type_key, state`,
+    );
+    return rows
+      .filter((r) => !opts.status || opts.status.includes(r.status))
+      .map((r) => {
+        const project = toProject(r);
+        const def = this.methodOf(project);
+        const c = { total: 0, todo: 0, active: 0, done: 0, cancelled: 0, none: 0 };
+        for (const row of counts.filter((x) => x.project_id === r.id)) {
+          const n = Number(row.n);
+          c.total += n;
+          c[stateCategory(def, row.type_key, row.state) ?? 'none'] += n;
+        }
+        return { ...project, methodName: r.method_name, counts: c };
+      });
+  }
+
+  create(params: {
+    name: string;
+    code?: string | undefined;
+    description?: string | undefined;
+    methodKey: string;
+    methodVersion?: string | undefined;
+    fields?: FieldValues | undefined;
+  }): Project {
+    return this.s.tx(() => {
+      const version = params.methodVersion ?? this.s.methods.latestPublished(params.methodKey);
+      if (!version) throw new PosError('VALIDATION', 'Aucune version publiée de cette méthode n’est disponible.');
+      const method = this.s.methods.get(params.methodKey, version);
+      if (method.status === 'draft') throw new PosError('VALIDATION', 'Un projet ne peut utiliser qu’une version de méthode publiée.');
+      const { values, issues } = initialFieldValues(method.definition.projectFields, params.fields ?? {});
+      issues.push(...missingRequired(method.definition.projectFields, values));
+      if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
+      const code = params.code?.trim() || null;
+      if (code && this.s.db.get('SELECT 1 FROM projects WHERE code = ?', code)) {
+        throw new PosError('CONFLICT', `Le code projet « ${code} » est déjà utilisé.`);
+      }
+      const id = newId();
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      this.s.db.run(
+        `INSERT INTO projects (id, code, name, description, method_key, method_version, status, fields, created_at, created_by, updated_at, updated_by, rev)
+         VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, 1)`,
+        id,
+        code,
+        params.name.trim(),
+        params.description?.trim() ?? '',
+        method.key,
+        method.version,
+        JSON.stringify(values),
+        now,
+        who,
+        now,
+        who,
+      );
+      this.s.record({
+        projectId: id,
+        entityKind: 'project',
+        entityId: id,
+        action: 'created',
+        data: { name: params.name.trim(), code, method: `${method.key}@${method.version}`, fields: values },
+      });
+      return this.get(id);
+    });
+  }
+
+  update(params: {
+    id: string;
+    rev: number;
+    name?: string | undefined;
+    code?: string | null | undefined;
+    description?: string | undefined;
+    fields?: FieldValues | undefined;
+  }): Project {
+    return this.s.tx(() => {
+      const current = this.get(params.id);
+      requireRev(current.rev, params.rev);
+      this.assertWritable(current);
+      const def = this.methodOf(current);
+      const { values, issues } = params.fields ? applyFieldPatch(def.projectFields, current.fields, params.fields) : { values: current.fields, issues: [] };
+      issues.push(...missingRequired(def.projectFields, values));
+      if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
+      const next = {
+        name: params.name?.trim() ?? current.name,
+        code: params.code === undefined ? current.code : params.code?.trim() || null,
+        description: params.description?.trim() ?? current.description,
+      };
+      if (next.code && next.code !== current.code && this.s.db.get('SELECT 1 FROM projects WHERE code = ? AND id <> ?', next.code, current.id)) {
+        throw new PosError('CONFLICT', `Le code projet « ${next.code} » est déjà utilisé.`);
+      }
+      const changes = [
+        ...diffRecords(
+          { name: current.name, code: current.code, description: current.description },
+          next,
+        ),
+        ...diffRecords(current.fields, values, 'fields.'),
+      ];
+      if (changes.length === 0) return current;
+      const now = this.s.now();
+      this.s.db.run(
+        `UPDATE projects SET name = ?, code = ?, description = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?`,
+        next.name,
+        next.code,
+        next.description,
+        JSON.stringify(values),
+        now,
+        this.s.actor.name,
+        current.id,
+      );
+      this.s.record({ projectId: current.id, entityKind: 'project', entityId: current.id, action: 'updated', changes });
+      return this.get(current.id);
+    });
+  }
+}

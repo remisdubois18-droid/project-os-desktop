@@ -1,0 +1,118 @@
+/**
+ * Adaptateur SQLite (port `Db`). Implémentation : module intégré `node:sqlite` de Node/Electron,
+ * sans dépendance native à compiler. Remplaçable par better-sqlite3 derrière la même interface
+ * (voir docs/ARCHITECTURE_DECISIONS.md, ADR-0002).
+ */
+import { DatabaseSync, type StatementSync } from 'node:sqlite';
+
+export type SqlValue = string | number | bigint | null | Uint8Array;
+export type Row = Record<string, SqlValue>;
+
+export interface RunResult {
+  changes: number;
+  lastInsertRowid: number;
+}
+
+export interface Db {
+  exec(sql: string): void;
+  run(sql: string, ...params: unknown[]): RunResult;
+  get<T = Row>(sql: string, ...params: unknown[]): T | undefined;
+  all<T = Row>(sql: string, ...params: unknown[]): T[];
+  /** Exécute `fn` dans une transaction ; les appels imbriqués rejoignent la transaction en cours. */
+  transaction<T>(fn: () => T): T;
+  readonly inTransaction: boolean;
+  readonly path: string;
+  close(): void;
+}
+
+function bind(params: unknown[]): SqlValue[] {
+  return params.map((p) => {
+    if (p === undefined || p === null) return null;
+    if (typeof p === 'boolean') return p ? 1 : 0;
+    if (typeof p === 'string' || typeof p === 'number' || typeof p === 'bigint' || p instanceof Uint8Array) return p;
+    throw new TypeError(`Valeur SQL non prise en charge : ${typeof p}`);
+  });
+}
+
+export class SqliteDb implements Db {
+  private readonly db: DatabaseSync;
+  private readonly cache = new Map<string, StatementSync>();
+  private depth = 0;
+  readonly path: string;
+
+  constructor(path: string, options: { readOnly?: boolean } = {}) {
+    this.path = path;
+    this.db = new DatabaseSync(path, { readOnly: options.readOnly ?? false });
+    this.db.exec('PRAGMA foreign_keys = ON');
+    this.db.exec('PRAGMA busy_timeout = 5000');
+    if (!options.readOnly) {
+      // Journal classique (fichier unique hors transaction) : robuste sur partages réseau et
+      // simple à sauvegarder ; synchronous FULL privilégie la durabilité sur la vitesse.
+      this.db.exec('PRAGMA journal_mode = DELETE');
+      this.db.exec('PRAGMA synchronous = FULL');
+    }
+  }
+
+  private stmt(sql: string): StatementSync {
+    let s = this.cache.get(sql);
+    if (!s) {
+      s = this.db.prepare(sql);
+      this.cache.set(sql, s);
+    }
+    return s;
+  }
+
+  exec(sql: string): void {
+    this.db.exec(sql);
+  }
+
+  run(sql: string, ...params: unknown[]): RunResult {
+    const r = this.stmt(sql).run(...bind(params));
+    return { changes: Number(r.changes), lastInsertRowid: Number(r.lastInsertRowid) };
+  }
+
+  get<T = Row>(sql: string, ...params: unknown[]): T | undefined {
+    return this.stmt(sql).get(...bind(params)) as T | undefined;
+  }
+
+  all<T = Row>(sql: string, ...params: unknown[]): T[] {
+    return this.stmt(sql).all(...bind(params)) as T[];
+  }
+
+  get inTransaction(): boolean {
+    return this.depth > 0;
+  }
+
+  transaction<T>(fn: () => T): T {
+    if (this.depth > 0) {
+      this.depth++;
+      try {
+        return fn();
+      } finally {
+        this.depth--;
+      }
+    }
+    this.db.exec('BEGIN IMMEDIATE');
+    this.depth = 1;
+    try {
+      const result = fn();
+      if (result instanceof Promise) throw new Error('Une transaction SQLite doit être synchrone.');
+      this.db.exec('COMMIT');
+      return result;
+    } catch (e) {
+      try {
+        this.db.exec('ROLLBACK');
+      } catch {
+        /* transaction déjà annulée par SQLite */
+      }
+      throw e;
+    } finally {
+      this.depth = 0;
+    }
+  }
+
+  close(): void {
+    this.cache.clear();
+    if (this.db.isOpen) this.db.close();
+  }
+}

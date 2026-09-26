@@ -1,0 +1,248 @@
+/**
+ * CONTRAT PARTAGÉ — Définition de méthode (format « project-os/method », formatVersion 1).
+ *
+ * Une méthode décrit la configuration métier d'un projet : types d'objets, champs, workflows,
+ * phases, vues et blocs de configuration propres aux modules. Aucune règle métier n'est codée
+ * dans le noyau : le noyau ne connaît que les *capacités* décrites ici (catégories d'états,
+ * traits, rôles de champs, conditions déclaratives).
+ *
+ * Règles d'évolution (docs/CONTRACTS.md) :
+ * - changement additif et rétrocompatible : même formatVersion, entrée au journal du contrat ;
+ * - changement incompatible : nouveau formatVersion + migration des définitions stockées.
+ * La validation structurelle est ici (zod) ; la cohérence croisée est dans
+ * `core/domain/method-validation.ts`.
+ */
+import { z } from 'zod';
+
+export const METHOD_FORMAT = 'project-os/method' as const;
+export const METHOD_FORMAT_VERSION = 1 as const;
+
+/** Clé technique : minuscules, chiffres, `_`, commence par une lettre. Stable dans le temps. */
+export const KEY_PATTERN = /^[a-z][a-z0-9_]*$/;
+/** Clé de méthode : peut contenir un espace de noms (`builtin.simple`, `user.ma_methode`). */
+export const METHOD_KEY_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$/;
+export const SEMVER_PATTERN = /^\d+\.\d+\.\d+$/;
+/** Préfixe des références lisibles des objets (`A` → A-12). */
+export const REF_PREFIX_PATTERN = /^[A-Z][A-Z0-9]{0,5}$/;
+
+/** Clés réservées par le noyau, interdites comme clés de champ. */
+export const RESERVED_FIELD_KEYS = ['id', 'ref', 'title', 'state', 'type', 'project', 'rev'] as const;
+
+const keySchema = z.string().regex(KEY_PATTERN, 'Clé invalide : minuscules, chiffres et « _ », commençant par une lettre.');
+const labelSchema = z.string().trim().min(1, 'Libellé obligatoire.').max(120);
+
+/* ------------------------------------------------------------------ Champs */
+
+export const FIELD_TYPES = [
+  'text', // texte court (≤ 500 caractères)
+  'longtext', // texte long (≤ 100 000 caractères)
+  'number',
+  'boolean',
+  'date', // date civile AAAA-MM-JJ
+  'enum', // une option parmi `options`
+  'multienum', // plusieurs options parmi `options`
+  'person', // v1 : nom libre ; deviendra une référence d'acteur avec UC-36
+  'reference', // identifiant d'un objet du même projet, du type `refType`
+  'url',
+] as const;
+export type FieldType = (typeof FIELD_TYPES)[number];
+
+export const OptionSchema = z.strictObject({
+  key: keySchema,
+  label: labelSchema,
+  color: z.string().max(32).optional(),
+});
+export type OptionDef = z.infer<typeof OptionSchema>;
+
+export const FieldDefSchema = z.strictObject({
+  key: keySchema,
+  label: labelSchema,
+  type: z.enum(FIELD_TYPES),
+  required: z.boolean().optional(),
+  description: z.string().max(2000).optional(),
+  /** Options pour `enum` et `multienum`. */
+  options: z.array(OptionSchema).optional(),
+  /** Type cible pour `reference`. */
+  refType: keySchema.optional(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  defaultValue: z.unknown().optional(),
+});
+export type FieldDef = z.infer<typeof FieldDefSchema>;
+
+/* -------------------------------------------------------------- Conditions */
+
+export type Scalar = string | number | boolean | null;
+
+/**
+ * Condition déclarative, évaluée de façon déterministe (UC-10, UC-11).
+ * `field` désigne une clé de champ, ou `title` / `state`.
+ * `message` remplace le message d'explication par défaut en cas d'échec.
+ */
+export type Condition =
+  | { op: 'all'; conditions: Condition[]; message?: string }
+  | { op: 'any'; conditions: Condition[]; message?: string }
+  | { op: 'not'; condition: Condition; message?: string }
+  | { op: 'filled'; field: string; message?: string }
+  | { op: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte'; field: string; value: Scalar; message?: string }
+  | { op: 'in'; field: string; values: Scalar[]; message?: string };
+
+const scalarSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const fieldRefSchema = z.string().regex(/^[a-z][a-z0-9_]*$/);
+
+export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
+  z.union([
+    z.strictObject({ op: z.literal('all'), conditions: z.array(ConditionSchema).min(1), message: z.string().optional() }),
+    z.strictObject({ op: z.literal('any'), conditions: z.array(ConditionSchema).min(1), message: z.string().optional() }),
+    z.strictObject({ op: z.literal('not'), condition: ConditionSchema, message: z.string().optional() }),
+    z.strictObject({ op: z.literal('filled'), field: fieldRefSchema, message: z.string().optional() }),
+    z.strictObject({
+      op: z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte']),
+      field: fieldRefSchema,
+      value: scalarSchema,
+      message: z.string().optional(),
+    }),
+    z.strictObject({ op: z.literal('in'), field: fieldRefSchema, values: z.array(scalarSchema), message: z.string().optional() }),
+  ]),
+);
+
+/* --------------------------------------------------------------- Workflows */
+
+/**
+ * Catégorie d'état : seule sémantique connue du noyau. Elle permet aux vues et au cockpit
+ * de raisonner (ouvert / terminé) sans connaître les libellés métier.
+ */
+export const STATE_CATEGORIES = ['todo', 'active', 'done', 'cancelled'] as const;
+export type StateCategory = (typeof STATE_CATEGORIES)[number];
+
+export const WorkflowStateSchema = z.strictObject({
+  key: keySchema,
+  label: labelSchema,
+  category: z.enum(STATE_CATEGORIES),
+  color: z.string().max(32).optional(),
+});
+export type WorkflowStateDef = z.infer<typeof WorkflowStateSchema>;
+
+export const TransitionSchema = z.strictObject({
+  /** États de départ, ou `*` pour tout état. */
+  from: z.union([z.literal('*'), z.array(keySchema).min(1)]),
+  to: keySchema,
+  label: z.string().max(120).optional(),
+  /** Toutes les conditions doivent être vraies pour autoriser la transition. */
+  conditions: z.array(ConditionSchema).optional(),
+  /** Exige un commentaire justifiant la transition (tracé dans l'historique). */
+  commentRequired: z.boolean().optional(),
+});
+export type TransitionDef = z.infer<typeof TransitionSchema>;
+
+export const WorkflowSchema = z.strictObject({
+  key: keySchema,
+  label: labelSchema,
+  initial: keySchema,
+  states: z.array(WorkflowStateSchema).min(1),
+  /** Absent : toutes les transitions entre états distincts sont libres. */
+  transitions: z.array(TransitionSchema).optional(),
+});
+export type WorkflowDef = z.infer<typeof WorkflowSchema>;
+
+/* ------------------------------------------------------------ Types d'objet */
+
+/**
+ * Traits : capacités transverses reconnues par le noyau et les modules.
+ * Un trait ne fixe ni libellé ni statut : il indique seulement à quel usage le type participe.
+ */
+export const TRAITS = [
+  'action', // tâche/action suivie dans les vues de pilotage et les réunions
+  'decision', // décision enregistrée dans un registre
+  'meeting', // réunion (module Réunions)
+  'risk', // réservé : module Risques (UC-17)
+  'milestone', // réservé : jalons (UC-20)
+  'deliverable', // réservé : livrables (UC-09)
+  'change', // réservé : demandes de changement (UC-19)
+  'cost', // réservé : lignes budgétaires (UC-18)
+] as const;
+export type Trait = (typeof TRAITS)[number];
+
+/**
+ * Rôles de champs : indiquent aux vues génériques quel champ utiliser.
+ * - start / due : période d'exécution (planning) ; date : date ponctuelle (calendrier) ;
+ * - assignee : responsable ; priority : champ `enum` de priorité ; description : texte principal.
+ */
+export const RolesSchema = z.strictObject({
+  start: keySchema.optional(),
+  due: keySchema.optional(),
+  date: keySchema.optional(),
+  assignee: keySchema.optional(),
+  priority: keySchema.optional(),
+  description: keySchema.optional(),
+});
+export type RolesDef = z.infer<typeof RolesSchema>;
+export type RoleKey = keyof RolesDef;
+
+export const ObjectTypeSchema = z.strictObject({
+  key: keySchema,
+  label: labelSchema,
+  pluralLabel: labelSchema,
+  description: z.string().max(2000).optional(),
+  refPrefix: z.string().regex(REF_PREFIX_PATTERN, 'Préfixe : 1 à 6 majuscules/chiffres, commençant par une lettre.'),
+  titleLabel: z.string().max(120).optional(),
+  traits: z.array(z.enum(TRAITS)),
+  fields: z.array(FieldDefSchema),
+  workflow: keySchema.optional(),
+  roles: RolesSchema.optional(),
+});
+export type ObjectTypeDef = z.infer<typeof ObjectTypeSchema>;
+
+/* ------------------------------------------------------------------ Phases */
+
+/** Réservé à UC-09/UC-20 : la progression par phases n'est pas encore exécutée par le noyau. */
+export const PhaseSchema = z.strictObject({
+  key: keySchema,
+  label: labelSchema,
+  description: z.string().max(2000).optional(),
+});
+export type PhaseDef = z.infer<typeof PhaseSchema>;
+
+/* ------------------------------------------------------------------- Vues */
+
+export const VIEW_KINDS = ['list', 'kanban', 'timeline', 'calendar'] as const;
+export type ViewKind = (typeof VIEW_KINDS)[number];
+
+export const ViewSchema = z.strictObject({
+  key: keySchema,
+  label: labelSchema,
+  kind: z.enum(VIEW_KINDS),
+  typeKeys: z.array(keySchema).min(1),
+  /** Liste : colonnes (clés de champ, ou `ref`, `title`, `state`). */
+  columns: z.array(keySchema).optional(),
+});
+export type ViewDef = z.infer<typeof ViewSchema>;
+
+/* ----------------------------------------------------------------- Méthode */
+
+export const MethodDefinitionSchema = z.strictObject({
+  format: z.literal(METHOD_FORMAT),
+  formatVersion: z.literal(METHOD_FORMAT_VERSION),
+  key: z.string().regex(METHOD_KEY_PATTERN, 'Clé de méthode invalide.'),
+  version: z.string().regex(SEMVER_PATTERN, 'Version attendue au format MAJEUR.MINEUR.CORRECTIF.'),
+  name: labelSchema,
+  description: z.string().max(5000),
+  /** Champs supplémentaires de la fiche projet. */
+  projectFields: z.array(FieldDefSchema),
+  objectTypes: z.array(ObjectTypeSchema),
+  workflows: z.array(WorkflowSchema),
+  phases: z.array(PhaseSchema),
+  views: z.array(ViewSchema),
+  /**
+   * Blocs de configuration propres aux modules, indexés par identifiant de module
+   * (`meetings`, `documents`…). Chaque module valide son propre bloc.
+   */
+  modules: z.record(z.string(), z.unknown()).optional(),
+});
+export type MethodDefinition = z.infer<typeof MethodDefinitionSchema>;
+
+/** Statut d'une version de méthode stockée dans un espace. */
+export const METHOD_STATUSES = ['draft', 'published', 'deprecated'] as const;
+export type MethodStatus = (typeof METHOD_STATUSES)[number];
+
+export type MethodOrigin = 'builtin' | 'user' | 'imported';

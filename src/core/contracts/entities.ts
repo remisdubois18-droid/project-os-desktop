@@ -1,0 +1,240 @@
+/**
+ * CONTRAT PARTAGÉ — Entités d'exécution d'un espace de travail.
+ *
+ * Invariants (docs/ARCHITECTURE.md) :
+ * - chaque entité possède un identifiant stable (UUID v7) ; les vues n'en font jamais de copie ;
+ * - `rev` sert au contrôle de concurrence optimiste : une écriture avec une révision obsolète
+ *   est refusée (CONFLICT) ;
+ * - toute écriture produit au moins un événement d'historique, dans la même transaction.
+ */
+import type { MethodDefinition, MethodOrigin, MethodStatus } from './method';
+
+/** Identifiant stable (UUID v7, triable chronologiquement). */
+export type Id = string;
+/** Horodatage ISO 8601 UTC. */
+export type Timestamp = string;
+
+/** Valeur de champ sérialisable. `null` = non renseigné. */
+export type FieldValue = string | number | boolean | string[] | null;
+export type FieldValues = Record<string, FieldValue>;
+
+/** Personne qui agit dans l'espace. En mode local individuel : le profil local du poste. */
+export interface Actor {
+  id: Id;
+  name: string;
+}
+
+/* ---------------------------------------------------------------- Espace */
+
+export interface WorkspaceInfo {
+  id: Id;
+  name: string;
+  /** Dossier de l'espace sur le disque. */
+  directory: string;
+  formatVersion: number;
+  createdAt: Timestamp;
+  /** Modules dont les migrations sont appliquées, ex. `core`, `backup`. */
+  modules: string[];
+}
+
+export interface RecentWorkspace {
+  directory: string;
+  name: string;
+  lastOpenedAt: Timestamp;
+  /** Faux si le dossier n'est plus accessible au moment de la lecture. */
+  available: boolean;
+}
+
+export interface AppInfo {
+  name: string;
+  version: string;
+  platform: string;
+  /** Vrai si l'application tourne dans le shell desktop (dialogues natifs disponibles). */
+  desktop: boolean;
+}
+
+/* ---------------------------------------------------------------- Méthodes */
+
+export interface MethodVersionSummary {
+  key: string;
+  version: string;
+  name: string;
+  description: string;
+  status: MethodStatus;
+  origin: MethodOrigin;
+  createdAt: Timestamp;
+  publishedAt: Timestamp | null;
+  /** Nombre de projets rattachés à cette version. */
+  projectCount: number;
+}
+
+export interface MethodVersionRecord extends MethodVersionSummary {
+  definition: MethodDefinition;
+  /** Empreinte SHA-256 de la définition canonique (intégrité, détection de divergence). */
+  checksum: string;
+}
+
+/* ---------------------------------------------------------------- Projets */
+
+export const PROJECT_STATUSES = ['active', 'closed', 'archived'] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+export interface Project {
+  id: Id;
+  code: string | null;
+  name: string;
+  description: string;
+  methodKey: string;
+  methodVersion: string;
+  status: ProjectStatus;
+  fields: FieldValues;
+  createdAt: Timestamp;
+  createdBy: string;
+  updatedAt: Timestamp;
+  updatedBy: string;
+  rev: number;
+}
+
+export interface ProjectSummary extends Project {
+  methodName: string;
+  /** Nombre d'objets non supprimés, par catégorie d'état (objets sans workflow : `none`). */
+  counts: { total: number; todo: number; active: number; done: number; cancelled: number; none: number };
+}
+
+/** Projet et définition de méthode épinglée : ce dont l'interface a besoin pour l'afficher. */
+export interface ProjectDetail {
+  project: Project;
+  method: MethodVersionRecord;
+}
+
+/* ------------------------------------------------------------------ Objets */
+
+/**
+ * Provenance d'un objet : manuelle, issue d'une proposition validée par un humain,
+ * ou d'un import. Contrat de validation humaine (D-08) : un objet dont la provenance est
+ * `proposal` a toujours `validatedBy` et `validatedAt`.
+ */
+export type Provenance =
+  | { kind: 'manual' }
+  | {
+      kind: 'proposal';
+      proposalId: Id;
+      sourceKind: string;
+      sourceId: Id | null;
+      validatedBy: string;
+      validatedAt: Timestamp;
+      modified: boolean;
+    }
+  | { kind: 'import'; importId: Id; sourceLabel: string };
+
+export interface Item {
+  id: Id;
+  projectId: Id;
+  typeKey: string;
+  /** Référence lisible, unique dans le projet et stable (ex. `A-12`). */
+  ref: string;
+  title: string;
+  /** Clé de l'état de workflow ; `null` si le type n'a pas de workflow. */
+  state: string | null;
+  fields: FieldValues;
+  origin: Provenance;
+  createdAt: Timestamp;
+  createdBy: string;
+  updatedAt: Timestamp;
+  updatedBy: string;
+  rev: number;
+  deletedAt: Timestamp | null;
+}
+
+export interface TransitionOption {
+  to: string;
+  label: string;
+  allowed: boolean;
+  commentRequired: boolean;
+  /** Explications lorsque `allowed` est faux (UC-10). */
+  reasons: string[];
+}
+
+/* ------------------------------------------------------------------- Liens */
+
+/**
+ * Lien typé entre deux objets d'un même projet. Genres connus :
+ * `relates` (lien simple), `depends_on` (dépendance de planning),
+ * `produced_by` (objet issu d'une réunion), `decided_in` (décision prise en réunion).
+ * Les modules peuvent définir leurs propres genres, préfixés par leur identifiant.
+ */
+export interface Link {
+  id: Id;
+  projectId: Id;
+  fromId: Id;
+  toId: Id;
+  kind: string;
+  createdAt: Timestamp;
+  createdBy: string;
+}
+
+/* -------------------------------------------------------------- Propositions */
+
+export const PROPOSAL_STATUSES = ['pending', 'accepted', 'rejected'] as const;
+export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
+
+/**
+ * Proposition d'objet (action, décision…) issue d'une réunion, d'un import ou d'une IA.
+ * Elle n'entre dans les registres officiels qu'après acceptation explicite par un humain (D-08).
+ */
+export interface Proposal {
+  id: Id;
+  projectId: Id;
+  /** Origine : `meeting`, `import`, `ai`… */
+  sourceKind: string;
+  /** Identifiant de l'objet source (ex. la réunion), si applicable. */
+  sourceId: Id | null;
+  /** Extrait de la note ou transcription source (UC-34). */
+  sourceExcerpt: string | null;
+  targetTypeKey: string;
+  payload: { title: string; fields: FieldValues };
+  status: ProposalStatus;
+  createdAt: Timestamp;
+  createdBy: string;
+  decidedAt: Timestamp | null;
+  decidedBy: string | null;
+  decisionNote: string | null;
+  resultItemId: Id | null;
+}
+
+/* --------------------------------------------------------------- Historique */
+
+export type EntityKind = 'workspace' | 'method' | 'project' | 'item' | 'link' | 'proposal' | (string & {});
+
+export interface Change {
+  field: string;
+  before: unknown;
+  after: unknown;
+}
+
+/**
+ * Événement d'historique, en ajout seul (modification et suppression refusées par la base).
+ * `seq` donne l'ordre total dans l'espace.
+ */
+export interface HistoryEvent {
+  seq: number;
+  id: Id;
+  at: Timestamp;
+  actorId: string | null;
+  actorName: string | null;
+  projectId: Id | null;
+  entityKind: EntityKind;
+  entityId: string;
+  action: string;
+  changes: Change[];
+  data: unknown;
+  correlationId: string | null;
+}
+
+/** Notification émise après chaque écriture validée, pour rafraîchir les vues. */
+export interface ChangeNotice {
+  entityKind: EntityKind;
+  entityId: string;
+  projectId: Id | null;
+  action: string;
+}
