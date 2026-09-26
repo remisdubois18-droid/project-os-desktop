@@ -10,7 +10,8 @@ const STATUS_LABEL = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé
 
 export function ProjectsPage() {
   const { navigate } = useNavigation();
-  const projects = useQuery(() => call('projects.list'), []);
+  const [filter, setFilter] = useState<'active' | 'closed' | 'archived' | 'all'>('active');
+  const projects = useQuery(() => call('projects.list', filter === 'all' ? {} : { status: [filter] }), [filter]);
   const [creating, setCreating] = useState(false);
 
   return (
@@ -24,9 +25,24 @@ export function ProjectsPage() {
           Nouveau projet
         </Button>
       </header>
+      <div className="view-toolbar" role="group" aria-label="Filtrer les projets">
+        {(
+          [
+            ['active', 'Actifs'],
+            ['closed', 'Clôturés'],
+            ['archived', 'Archivés'],
+            ['all', 'Tous'],
+          ] as const
+        ).map(([key, label]) => (
+          <Button key={key} size="sm" variant={filter === key ? 'primary' : 'secondary'} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+            {label}
+          </Button>
+        ))}
+      </div>
       <ErrorBanner error={projects.error} />
       {projects.loading && !projects.data && <Spinner />}
-      {projects.data && projects.data.length === 0 && (
+      {projects.data && projects.data.length === 0 && filter !== 'active' && <p className="muted">Aucun projet dans cette catégorie.</p>}
+      {projects.data && projects.data.length === 0 && filter === 'active' && (
         <EmptyState
           title="Aucun projet pour l’instant"
           action={

@@ -4,10 +4,18 @@
  */
 import type { MethodDefinition } from '../../contracts/method';
 import { blankMethod } from './blank';
+import { phasesMethod } from './phases';
 import { simpleMethod } from './simple';
 import { simpleMethod_1_0_0 } from './simple-1.0.0';
 import { simpleMethod_1_1_0 } from './simple-1.1.0';
 import { simpleMethod_1_2_0 } from './simple-1.2.0';
 
-export const BUILTIN_METHODS: readonly MethodDefinition[] = [simpleMethod, simpleMethod_1_2_0, simpleMethod_1_1_0, simpleMethod_1_0_0, blankMethod];
-export { blankMethod, simpleMethod, simpleMethod_1_0_0, simpleMethod_1_1_0, simpleMethod_1_2_0 };
+export const BUILTIN_METHODS: readonly MethodDefinition[] = [
+  simpleMethod,
+  simpleMethod_1_2_0,
+  simpleMethod_1_1_0,
+  simpleMethod_1_0_0,
+  phasesMethod,
+  blankMethod,
+];
+export { blankMethod, phasesMethod, simpleMethod, simpleMethod_1_0_0, simpleMethod_1_1_0, simpleMethod_1_2_0 };

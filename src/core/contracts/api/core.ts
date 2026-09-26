@@ -6,12 +6,14 @@ import { z } from 'zod';
 import type {
   Actor,
   AppInfo,
+  ClosureOverview,
   HistoryEvent,
   Item,
   Link,
   MethodVersionRecord,
   MigrationPlan,
   MigrationRecord,
+  PhaseOverview,
   MethodVersionSummary,
   Project,
   ProjectDetail,
@@ -21,7 +23,7 @@ import type {
   TransitionOption,
   WorkspaceInfo,
 } from '../entities';
-import { PROJECT_STATUSES, PROPOSAL_STATUSES } from '../entities';
+import { MILESTONE_DECISIONS, PROJECT_STATUSES, PROPOSAL_STATUSES } from '../entities';
 import type { Issue, PosErrorData } from '../errors';
 import { fieldValuesSchema, idSchema, noParams, revSchema, type ModuleApi } from './common';
 
@@ -94,6 +96,29 @@ export const coreParams = {
     acceptDataLoss: z.boolean().optional(),
   }),
   'projects.migrations': z.strictObject({ id: idSchema }),
+  /** Clôture (UC-22) : prérequis, décision humaine, bilan obligatoire. */
+  'projects.closureOverview': z.strictObject({ id: idSchema }),
+  'projects.close': z.strictObject({
+    id: idSchema,
+    rev: revSchema,
+    kind: z.enum(['approved', 'approved_with_reserves', 'derogation']),
+    comment: shortText(10000).min(1),
+    reserves: shortText(5000).optional(),
+  }),
+  'projects.reopen': z.strictObject({ id: idSchema, rev: revSchema, reason: shortText(2000).min(1) }),
+  'projects.archive': z.strictObject({ id: idSchema, rev: revSchema }),
+  'projects.unarchive': z.strictObject({ id: idSchema, rev: revSchema }),
+
+  /** Phases et jalons (UC-09, UC-20). */
+  'phases.overview': z.strictObject({ projectId: idSchema }),
+  'phases.decide': z.strictObject({
+    projectId: idSchema,
+    rev: revSchema,
+    phaseKey: z.string().min(1),
+    kind: z.enum(MILESTONE_DECISIONS),
+    comment: shortText(5000).optional(),
+    reserves: shortText(5000).optional(),
+  }),
   /** Retour arrière d'une migration, possible tant que rien n'a été modifié depuis. */
   'projects.revertMigration': z.strictObject({ id: idSchema, rev: revSchema, migrationId: idSchema }),
 
@@ -109,6 +134,8 @@ export const coreParams = {
     typeKey: z.string().min(1),
     title: shortText(500).min(1),
     fields: fieldValuesSchema.optional(),
+    /** Phase de rattachement ; par défaut la phase courante du projet. */
+    phase: z.string().min(1).nullable().optional(),
   }),
   'items.update': z.strictObject({
     id: idSchema,
@@ -116,6 +143,7 @@ export const coreParams = {
     title: shortText(500).min(1).optional(),
     /** Correctif partiel : clé absente = inchangé ; `null` = effacer la valeur. */
     fields: fieldValuesSchema.optional(),
+    phase: z.string().min(1).nullable().optional(),
   }),
   'items.availableTransitions': z.strictObject({ id: idSchema }),
   'items.transition': z.strictObject({
@@ -194,6 +222,13 @@ export interface CoreResults {
   'projects.migrate': { project: Project; migration: MigrationRecord };
   'projects.migrations': MigrationRecord[];
   'projects.revertMigration': Project;
+  'projects.closureOverview': ClosureOverview;
+  'projects.close': Project;
+  'projects.reopen': Project;
+  'projects.archive': Project;
+  'projects.unarchive': Project;
+  'phases.overview': PhaseOverview;
+  'phases.decide': PhaseOverview;
   'items.list': Item[];
   'items.get': Item;
   'items.create': Item;

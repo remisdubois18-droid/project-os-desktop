@@ -19,4 +19,5 @@ export * from './domain/cockpit';
 export * from './domain/expressions';
 export * from './domain/rules';
 export * from './domain/migration';
+export * from './domain/phases';
 export * from './methods/builtin';
