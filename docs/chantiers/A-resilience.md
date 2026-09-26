@@ -56,3 +56,9 @@
 ## Journal
 
 - 2026-09-26 — fiche créée par la coordination.
+- 2026-09-26 — **Étape 1 : backend** (session chantier A). Base constatée verte (`npm run verify` : 39 tests, 3 e2e).
+  Fait : format `project-os/backup` v1 (`src/core/backup/format.ts`), CSV (`src/core/backup/csv.ts`), codec ZIP sans
+  dépendance (`node:zlib`), `backup.create/inspect/restore/exportData/listAutomatic`, sauvegarde automatique
+  `beforeMigrate` (sous `files/backup/auto/`), journal `backup.auditQuery/auditFacets/auditExportCsv/auditIntegrity`.
+  Vérifié : `npm run check` → 8 fichiers, 60 tests verts (dont `backup.test.ts`, `audit.test.ts`,
+  `backup-format.test.ts`). Reste : écrans Sauvegarde et Journal, e2e `resilience.spec.ts`, compte rendu.
