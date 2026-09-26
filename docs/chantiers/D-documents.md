@@ -160,6 +160,10 @@ une transition), méthode, données de génération, références d'objet, valeu
   `projects.close`). Test d'intégration ajouté : sauvegarde puis restauration d'un espace contenant des documents.
   Vérifié : `npm run verify` → 27 fichiers / 247 tests + 16 e2e verts ; `npm run licenses` → OK.
 
+- 2026-09-26 — **Relance** : fusion de l'assemblage `61b6a3c` ; 2 défauts reproduits puis corrigés (emplacements non
+  remplaçables ignorés en silence ; nouvelle version d'un document validé non signalée) ; note de décision et protocole
+  Windows/Word ajoutés (section « Relance » en fin de fiche). Vérifications : voir cette section.
+
 ## Compte rendu final (2026-09-26)
 
 **Statut honnête : réalisé et vérifié sur la branche `claude/chantier-d-documents` (qui contient la dernière branche de
@@ -206,21 +210,139 @@ coordination fusionnée) ; pas encore intégré ni vérifié sur l'assemblage de
   AGPL écarté, `DEPENDENCIES.md`).
 - Un fichier ouvert et verrouillé par Word empêche la régénération (erreur explicite, rien n'est écrit) ; la
   détection des modifications se fait au retour dans la fenêtre ou sur demande, pas en continu.
-- Emplacements dans des zones de texte, liens hypertexte, révisions suivies ou champs Word : non remplacés (laissés
-  visibles ; un emplacement non reconnu n'est jamais supprimé en silence). Un seul niveau de liste (pas de listes
-  imbriquées), une liste par ligne de tableau. Images non gérées.
+- Emplacements dans un lien hypertexte, une révision suivie non acceptée, un champ Word simple, un contrôle de contenu
+  existant, ou coupés par un saut de ligne/une tabulation/une image : **non remplacés**. Depuis la relance du
+  2026-09-26, ils sont signalés à l'import (« Emplacement non remplaçable », publication bloquée) et, s'ils subsistent,
+  au compte rendu de génération ; auparavant ils étaient ignorés sans signalement (défaut corrigé). Zones de texte :
+  remplacées. Un seul niveau de liste, une liste par ligne de tableau ; aucune image insérée depuis les données.
 - Un contrôle de contenu supprimé dans Word est signalé « emplacement retiré du document » ; si l'utilisateur tape
   hors des contrôles, ce texte n'est pas comparé (il reste dans la version et dans la recherche).
 - Recherche par contenu de la **dernière** version seulement ; recherche simple (sous-chaîne sans accents), sans index.
 - Les modèles se valident contre la dernière version **publiée** de la méthode ; la compatibilité avec un brouillon du
-  Studio passe par `documents.checkMethodVersion` (pas encore affichée dans le Studio : demande D-3).
+  Studio passe par `documents.checkMethodVersion` (vérifié sur un brouillon ; affichage dans le Studio confié à G).
 - Les numéros de version des documents et modèles sont propres au module (pas de lien avec les « versions » de la
   méthodologie Montluçon, qui reste un pack facultatif non utilisé ici).
 
 ### Questions ouvertes
 
-- A4 (formats documentaires) : DOCX d'abord reste une hypothèse ; ODT/Markdown s'ajouteraient par un adaptateur.
-- Faut-il qu'une nouvelle version d'un document validé repasse automatiquement à un état « brouillon » ? Non fait : ce
-  serait une règle métier ; la version validée reste marquée et l'historique signale la nouvelle version.
-- D-1 à D-6 ci-dessus (méthode fournie avec type de document, libellés Studio/journal, impact en migration, docs
-  partagées, messages ZIP).
+Voir la section « Questions ouvertes (relance du 2026-09-26) » ci-dessous, qui remplace cette liste.
+
+## Relance du 2026-09-26 — instruction des choix ouverts
+
+### Comparaison avec l'assemblage de coordination
+
+- D est **intégré** dans `claude/cool-curie-c6snmd` (`9f2ee02`) ; la branche D a refusionné l'assemblage (`61b6a3c`).
+  Seul écart dans les fichiers de D : `tests/fixtures/documents/method.ts` part désormais de `simple-1.3.0` (figée),
+  modification de la coordination conservée.
+- Demandes : D-1 (type « Document » d'exemple dans `builtin.simple` 1.5.0 et `builtin.phases` 1.2.0), D-2, D-4, D-5
+  faites ; D-6 notée ; **D-3** : écran de migration fait (`MigrationPanel.tsx`, e2e `migration.spec.ts`) ; Studio
+  « avant publication » **pas encore livré** : prévu par la fiche G §4, la branche G (`5039a09`) ne contient à ce jour
+  que des aides pures, aucun appel à `documents.checkMethodVersion`. Aucun fichier de G modifié.
+- Preuve fournie à G : `documents.checkMethodVersion` fonctionne sur un **brouillon** de méthode sans rien publier
+  (test « impact documentaire d'un brouillon de méthode »).
+
+### Défauts corrigés (fichiers de D uniquement)
+
+1. **Emplacements ignorés en silence.** Reproduction : un `{{…}}` dans un lien hypertexte, une révision suivie
+   (`w:ins`), un champ simple (`w:fldSimple`), un contrôle de contenu existant, ou coupé par un saut de ligne, n'était ni
+   détecté, ni signalé, et restait brut dans le document généré sans figurer au compte rendu. Correction
+   (`src/core/documents/wordml.ts`, `service.ts`) : problème « Emplacement non remplaçable : {{x}} (motif) » à l'import,
+   qui bloque la publication ; contrôle après rendu (`RenderReport.leftover`) reporté comme erreur au compte rendu de
+   génération (couvre les modèles publiés avant la correction). Le texte des valeurs insérées n'est pas confondu avec
+   un emplacement ; le texte supprimé d'une révision est ignoré. Preuves : 7 tests unitaires, 1 test d'intégration.
+2. **Nouvelle version d'un document validé non signalée dans la liste.** Reproduction : document au statut « Validée »
+   (v1), régénéré ou modifié hors application (v2) → la liste affichait « version 2 · Validée » sans signal. Correction
+   additive au contrat de D : `DocumentSummary.awaitingReview` (état de catégorie `done` et version courante postérieure
+   à la dernière version validée), badge « Version N à examiner » dans la liste et l'en-tête, bandeau explicatif.
+   **Aucun statut n'est changé automatiquement.** Preuves : tests d'intégration (régénération ; modification externe
+   puis revalidation par le workflow, v1 intacte).
+
+Vérifications exécutées (branche D après fusion de `61b6a3c`, corrections incluses) : `npx vitest run
+tests/unit/documents.test.ts tests/integration/documents.test.ts` → 38 tests verts ; `npm run verify` → typecheck OK,
+frontières conformes, 31 fichiers / 291 tests Vitest, 22 parcours e2e Electron (Linux, xvfb) verts ; `npm run licenses`
+→ OK (aucune dépendance ajoutée). Word n'a pas été ouvert : rien n'est affirmé sur son comportement réel.
+
+### Note de décision (courte, vérifiable)
+
+**1. DOCX/DOTX comme premier format.** Constaté : Word est l'outil des modèles existants (hypothèse A4, non
+confirmée) ; le format est ouvert (ISO/IEC 29500) et traité sans dépendance (ZIP partagé + XML sans DTD) ; les contrôles
+de contenu balisés `pos:…` survivent à l'édition dans Word (vérifié par relecture python-docx/lxml, **pas encore dans
+Word**). Autres formats, par un nouvel `DocumentFormatAdapter` (`inspect`, `render`, `read`, `preview`) :
+- ODT (LibreOffice) : `content.xml` dans un ZIP, texte en `text:p`/`text:span` ; il faut choisir un repère qui survit à
+  l'édition (champs utilisateur ou signets) et le vérifier dans LibreOffice : ~1 adaptateur + tests + vérification
+  réelle ; aucune dépendance nécessaire a priori.
+- Markdown/texte : rendu simple, mais repères de relecture fragiles (commentaires HTML) : divergences moins fiables.
+- PDF : sortie seulement (non modifiable, pas de relecture) ; exigerait un moteur de conversion (ex. LibreOffice
+  headless, MPL, à évaluer) : non recommandé comme format de modèle.
+Décision attendue : confirmer DOCX/DOTX comme format unique de la V1, ODT ensuite seulement si un besoin est exprimé.
+
+**2. Version et validation quand un document validé change.** État réalisé : toute génération, modification hors
+application ou import crée une **nouvelle version** ; les versions antérieures sont figées (base + fichier en lecture
+seule + empreinte) ; le statut est le workflow du type et **n'est jamais modifié par le module** ; la « version
+validée » est la dernière version en place lors d'une transition vers un état de catégorie `done` ; depuis la relance,
+une version postérieure est signalée « à examiner ». Options :
+- A (**recommandée, réalisée**) : nouvelle version à examiner, ancienne version validée conservée et consultable,
+  statut inchangé ; l'humain utilise le workflow de sa méthode (ex. repasser « à valider »). Aucun statut universel.
+- B : réglage **par méthode** (bloc `modules.documents`, à créer) « à chaque nouvelle version d'un document terminé,
+  proposer/effectuer la transition vers l'état X ». Nécessite une décision, un format de bloc validé, et l'éditeur de
+  blocs du Studio (G). Ne pas l'activer par défaut.
+- C : interdire toute nouvelle version d'un document validé : impossible à garantir pour une modification faite dans
+  Word (le fichier change quand même) ; non recommandé.
+Limite de A : ailleurs que dans le module (listes génériques, tableau de bord), l'objet reste affiché « Validé ».
+
+**3. Limites réelles du remplacement Word** (constatées par tests, sauf mention) :
+
+| Cas | Comportement |
+|---|---|
+| Texte simple, runs découpés par Word, correcteur, mise en forme | Remplacé (tests unitaires, paquet Word réel) |
+| En-têtes, pieds de page, notes | Remplacés |
+| Zone de texte | Remplacée (test unitaire) ; non vérifié dans Word |
+| Ligne de tableau `{{liste.colonne}}` | Répétée par objet ; une liste par ligne, pas d'imbrication |
+| Lien hypertexte, révision suivie non acceptée, champ simple, contrôle de contenu existant, emplacement coupé par un saut de ligne/une tabulation/une image | **Non remplacé**, signalé à l'import (publication bloquée) et à la génération |
+| Texte supprimé d'une révision | Ignoré |
+| Résultat d'un champ complexe (TOC, date…) | Non testé : un emplacement placé dans le résultat d'un champ peut être écrasé par une mise à jour du champ dans Word |
+| Images du modèle | Conservées à l'identique (parties recopiées) ; aucune image insérée depuis les données |
+| Texte tapé hors des contrôles dans Word | Conservé et cherchable, mais non comparé aux données |
+
+**4. Modèles officiels à fournir avant tout pack métier** (rien ne sera déduit d'une ancienne archive) : pour chaque
+livrable retenu, le fichier DOCX/DOTX **officiel en vigueur** avec sa version et son responsable ; la liste des
+informations à préremplir et leur source (champ projet, objet, liste d'actions/décisions…), et celles qui restent
+rédigées à la main ; le cycle de validation réellement pratiqué (états, qui valide, que faire d'une version modifiée
+après validation) ; la charte (en-têtes, pieds, logos, nommage des fichiers) ; la liste des livrables par phase.
+Rappel : `Expression_Besoin` n'est pas un livrable autonome (contenu absorbé par la Note de cadrage) et ne sera pas
+réintroduit sans décision explicite. La méthodologie Montluçon reste un pack facultatif.
+
+### Protocole de vérification Windows / Word (non exécuté : aucune session n'a ouvert Word sous Windows)
+
+Prérequis : application installée (`VERIFICATION_WINDOWS.md`), Word installé, un espace de test neuf.
+
+| Étape | Action | Résultat attendu |
+|---|---|---|
+| 1 | Créer un projet avec la « Méthode simple » (version 1.5.0 ou plus) ; renseigner « Objectif » ; créer une action avec échéance | Onglet « Documents » visible |
+| 2 | Dans Word, créer `Note.docx` : `Projet : {{projet}}`, `Objectif : {{objectif}}`, `Responsable : {{responsable}}`, un tableau avec une ligne `{{actions.ref}} / {{actions.titre}} / {{actions.echeance}}`, `Réf. {{reference}}` dans l'en-tête | — |
+| 3 | « Modèles de documents » → Importer → relier chaque emplacement → Publier | 5 emplacements détectés (dont la liste « actions ») ; publication acceptée seulement quand tout est relié |
+| 4 | Projet → Documents → « Générer un document » | DOC-1 en version 1 ; compte rendu : « Responsable » absent |
+| 5 | « Ouvrir pour modifier » | Word ouvre `…\files\documents\<id>\DOC-1 ….docx` **sans message de réparation** ; valeurs présentes ; marqueur jaune `[Valeur absente : …]` ; contrôles visibles en mode Développeur |
+| 6 | Dans Word, changer le texte du contrôle « Objectif », enregistrer, fermer Word, revenir dans l'application | Nouvelle version 2 « Modifiée hors application » ; écart « Objectif » avec provenance ; v1 intacte (« Consulter » l'ouvre en lecture seule) |
+| 7 | Laisser Word ouvert sur le document puis « Régénérer depuis le modèle » | Refus explicite (fichier verrouillé), rien d'écrit ; après fermeture de Word, la régénération réussit |
+| 8 | Valider le document par la fiche (workflow), puis refaire l'étape 6 | Statut inchangé, badge « Version 3 à examiner », v2 marquée validée |
+| 9 | Placer un emplacement dans un lien hypertexte, importer comme nouvelle version du modèle | « Emplacement non remplaçable … (lien hypertexte) », publication bloquée |
+| 10 | Fermer et relancer l'application | Documents, versions, statut et écarts conservés |
+
+Signaler une anomalie : numéro d'étape, message affiché (capture d'écran), fichier concerné (copie du `.docx` de
+`files\documents\…`), version de Word et de Windows, et l'export du journal (« Journal ») ; à consigner dans cette
+fiche (Journal) ou à transmettre à la coordination. Tant que ce protocole n'a pas été exécuté, UC-26 et la
+compatibilité Word restent **non vérifiés sous Windows**.
+
+### Questions ouvertes (relance du 2026-09-26)
+
+Aucune n'est une décision validée.
+- A4 : confirmer DOCX/DOTX comme format unique de la V1 (ODT plus tard si besoin exprimé) ?
+- Traitement d'une nouvelle version d'un document terminé : garder l'option A (signal « à examiner », recommandée) ou
+  prévoir le réglage par méthode B ? Qui peut valider (UC-36 non arbitré) ?
+- Libellé « version validée » : il désigne la version en place lors du passage à un état de catégorie `done`, quel
+  que soit le libellé de cet état dans la méthode (ex. « Diffusé ») ; à confirmer.
+- Faut-il signaler « à examiner » aussi dans les vues génériques et le tableau de bord (fichiers de la coordination) ?
+- Modèles officiels : fournis par qui, pour quels livrables, à quelle date (préalable à tout pack métier) ?
+- Vérification Windows/Word : protocole ci-dessus à exécuter sur votre poste.
+- D-3 côté Studio : attendu du chantier G.

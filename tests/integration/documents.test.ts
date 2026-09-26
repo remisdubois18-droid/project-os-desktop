@@ -101,6 +101,18 @@ describe('modèles (UC-23, UC-24)', () => {
     expect(() => db.db.run(`UPDATE document_template_versions SET bindings = '[]' WHERE id = ?`, v.id)).toThrow(/IMMUTABLE/);
   });
 
+  it('emplacement dans un lien hypertexte : signalé à l’import, publication refusée, rien d’ignoré en silence', async () => {
+    const src = writeDocx(join(env.root, 'lien.docx'), `<w:p><w:r><w:t>{{projet}} </w:t></w:r><w:hyperlink r:id="rId9"><w:r><w:t>{{site}}</w:t></w:r></w:hyperlink></w:p>`, 'x');
+    const t = await app.call('documents.importTemplate', { sourcePath: src, name: 'Avec lien', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+    const v = t.versions[0]!;
+    expect(v.slots.map((s) => s.slot)).toEqual(['projet']);
+    expect(v.problems).toEqual([expect.stringContaining('Emplacement non remplaçable : {{site}} (lien hypertexte)')]);
+    await app.call('documents.setBindings', { versionId: v.id, bindings: [bindings[0]!] });
+    const val = await app.call('documents.validateBindings', { versionId: v.id });
+    expect(val.valid).toBe(false);
+    await expect(app.call('documents.publishTemplateVersion', { versionId: v.id })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
   it('nouvelle version : correspondances reprises pour les emplacements conservés ; un seul brouillon ; abandon', async () => {
     const t = await publishedTemplate();
     const v2src = writeDocx(join(env.root, 'v2.docx'), `<w:p><w:r><w:t>{{projet}} — {{sponsor}}</w:t></w:r></w:p>`, 'x');
@@ -137,6 +149,17 @@ describe('modèles (UC-23, UC-24)', () => {
     ]);
     // L'aperçu n'écrit rien.
     expect(await app.call('documents.list', { projectId })).toEqual([]);
+  });
+
+  it('impact documentaire d’un brouillon de méthode (Studio, avant publication) : détecté sans rien publier', async () => {
+    await publishedTemplate();
+    const draft = await app.call('methods.createDraft', { from: { key: NOTE_METHOD_KEY, version: '1.0.0' } });
+    const def = structuredClone(draft.definition);
+    def.projectFields = def.projectFields.filter((f) => f.key !== 'responsable');
+    await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
+    const impact = await app.call('documents.checkMethodVersion', { methodKey: NOTE_METHOD_KEY, version: draft.version });
+    expect(impact[0]!.issues.map((i) => i.slot)).toEqual(['responsable']);
+    expect((await app.call('methods.get', { key: NOTE_METHOD_KEY, version: draft.version })).status).toBe('draft');
   });
 
   it('champ supprimé ou renommé dans une nouvelle version de méthode : détecté avant publication, signalé pour la migration', async () => {
@@ -260,9 +283,13 @@ describe('génération, modification externe, divergences, statut (UC-25 à UC-2
     item = await app.call('items.transition', { id: item.id, rev: item.rev, to: 'validee' });
     const validated = await app.call('documents.get', { documentId: doc.item.id });
     expect(validated).toMatchObject({ stateLabel: 'Validée', category: 'done', lastValidatedVersion: 2 });
+    expect(validated.awaitingReview).toBe(false);
     const g3 = await app.call('documents.generate', { projectId, templateId: t.id, documentId: doc.item.id });
     expect(g3.version).toMatchObject({ version: 3, source: 'generated', stateAtCreation: 'validee' });
     expect(g3.document.lastValidatedVersion).toBe(2);
+    // Nouvelle version d'un document validé : signalée « à examiner », statut inchangé (aucune règle universelle imposée).
+    expect(g3.document).toMatchObject({ awaitingReview: true, stateLabel: 'Validée', currentVersion: 3 });
+    expect((await app.call('documents.list', { projectId }))[0]!.awaitingReview).toBe(true);
     expect(g3.document.versions.map((v) => v.version)).toEqual([1, 2, 3]);
     expect(readPart(g3.version.absolutePath)).toContain('Dominique');
     expect((await app.call('history.list', { entityId: doc.item.id }))[0]!.action).toBe('documents.new_version_after_validation');
@@ -309,6 +336,25 @@ describe('génération, modification externe, divergences, statut (UC-25 à UC-2
     await expect(app.call('documents.generate', { projectId, templateId: pub.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(await app.call('items.list', { projectId, typeKeys: ['note'] })).toEqual([]);
     expect(existsSync(join(wsDir, 'files', 'documents'))).toBe(true);
+  });
+
+  it('document validé puis modifié hors application : nouvelle version « à examiner », v1 validée conservée ; revalidation par le workflow', async () => {
+    const t = await publishedTemplate();
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Note' });
+    let item = await app.call('items.transition', { id: g.document.item.id, rev: g.document.item.rev, to: 'a_valider' });
+    item = await app.call('items.transition', { id: item.id, rev: item.rev, to: 'validee' });
+    editDocx(g.document.workingPath!, (x, name) => (name === 'word/document.xml' ? setControlText(x, 'pos:objectif', 'Retouché après validation') : x));
+    await app.call('documents.syncExternal', { documentId: item.id });
+    let d = await app.call('documents.get', { documentId: item.id });
+    expect(d).toMatchObject({ stateLabel: 'Validée', currentVersion: 2, lastValidatedVersion: 1, awaitingReview: true });
+    expect(sha256(readFileSync(d.versions[0]!.absolutePath))).toBe(g.version.sha256);
+    // Circuit de la méthode : repasser en brouillon puis revalider → v2 devient la version validée.
+    item = await app.call('items.transition', { id: item.id, rev: item.rev, to: 'brouillon' });
+    expect((await app.call('documents.get', { documentId: item.id })).awaitingReview).toBe(false);
+    item = await app.call('items.transition', { id: item.id, rev: item.rev, to: 'a_valider' });
+    item = await app.call('items.transition', { id: item.id, rev: item.rev, to: 'validee' });
+    d = await app.call('documents.get', { documentId: item.id });
+    expect(d).toMatchObject({ lastValidatedVersion: 2, awaitingReview: false });
   });
 
   it('copie de travail supprimée hors application : recréée depuis la dernière version, sans perte', async () => {
