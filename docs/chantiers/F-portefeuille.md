@@ -76,8 +76,26 @@
 
 ## Demandes au coordinateur
 
-(vide)
+Aucune n'est bloquante : chaque point a un contournement dans les fichiers du chantier.
+
+| N° | Sujet | Contexte et proposition | Contournement actuel |
+|---|---|---|---|
+| F-1 | Documentation partagée | Ajouter à `CONTRACTS.md` (journal), `ARCHITECTURE.md` §7 bis et `STATUS.md` : contrat `portfolio.*` (6 méthodes), migration `portfolio.0001_capacities`, événement `portfolio.capacity_set` (`entityKind: 'portfolio_capacity'`, `projectId: null`, résumé `data.summary`) | Décrit dans cette fiche |
+| F-2 | Libellés d'action de l'historique partagés | `ACTION_LABELS` existe dans `features/projects/history-text.ts` (interface) ; le backend du portefeuille en a besoin pour « Dernière activité ». Proposition : déplacer la table dans `src/core/domain` et l'importer des deux côtés | Copie locale dans `backend/modules/portfolio/service.ts` |
+| F-3 | Date d'un jalon de phase | `PhaseDef` n'a pas de date prévue : pour une méthode à phases, « Prochain jalon » affiche le jalon de sortie de la phase courante sans date. Proposition (additive) : date prévue facultative du jalon (champ de projet désigné ou `PhaseDef.plannedDateField`) | Libellé seul, lien vers « Phases et jalons » |
+| F-4 | Deux capacités pour une même ressource | Le module Finance garde une capacité **par projet** (`finance_capacities`) ; le portefeuille a une capacité **partagée** (`portfolio_capacities`, par unité et période). Arbitrage à rendre avec A5 / E-5 (ressources et comptes) : laquelle fait foi, faut-il dériver l'une de l'autre ? | Les deux coexistent ; le portefeuille n'utilise que la sienne, et l'explique |
+| F-5 | Suppression d'un objet dont d'autres projets dépendent | `items.delete` accepte la suppression sans prévenir des dépendances entrantes ; le lien subsiste et le portefeuille signale « élément amont supprimé ». Proposition : avertissement (ou confirmation) dans la fiche de l'objet quand `links.list({ includeIncoming })` n'est pas vide | Conflit `upstream_deleted` affiché |
+| F-6 | Historique du projet amont | La création d'une dépendance entre projets n'est tracée que dans l'historique du projet aval (propriétaire du lien). Proposition : événement miroir, ou affichage des liens entrants dans l'historique du projet cible | Onglet « Dépendances » du projet amont (« Nécessaire à ») |
 
 ## Journal
 
 - 2026-09-26 — fiche créée par la coordination ; contrat des dépendances entre projets et pré-câblage du module fournis.
+- 2026-09-26 — chantier lancé (session `session_0174ajFbPeCozgKbKr8p3Zgm`). Base verte constatée : `npm ci` puis
+  `npm run verify` (228 tests, 15 parcours e2e).
+- 2026-09-26 — tranche 1 : contrat `portfolio.*`, logique pure `src/core/portfolio`, backend (migration
+  `portfolio.0001_capacities`) ; `tests/unit/portfolio.test.ts` (8 tests) verts.
+- 2026-09-26 — tranche 2 : `tests/integration/portfolio.test.ts` (8 tests) verts.
+- 2026-09-26 — tranche 3 : section « Portefeuille », onglet « Dépendances », e2e `tests/e2e/portfolio.spec.ts` vert
+  (`node scripts/run-e2e.mjs tests/e2e/portfolio.spec.ts`). `npm run licenses` : OK (aucune dépendance ajoutée).
+  Reste : `npm run verify` complet, fusion de la coordination, compte rendu final.
+
