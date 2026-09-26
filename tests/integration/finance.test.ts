@@ -1,0 +1,148 @@
+/**
+ * Module Finance via l'API réelle (SQLite temporaire), sur une méthode de test créée par l'API avec la
+ * configuration recommandée : totaux recalculés après modification et transition, cycle d'achat, capacités
+ * tracées dans l'historique, surcharge, persistance après réouverture, erreurs.
+ */
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { withRecommendedFinance } from '../../src/core/finance';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let wsDir: string;
+let projectId: string;
+
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  wsDir = join(env.workspacesDir, 'ws');
+  await app.call('workspace.create', { directory: wsDir, name: 'WS' });
+  const draft = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.finance', name: 'Méthode de test finance' });
+  const def: MethodDefinition = withRecommendedFinance(draft.definition);
+  await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
+  await app.call('methods.publish', { key: draft.key, version: draft.version });
+  projectId = (await app.call('projects.create', { name: 'Projet', methodKey: draft.key })).id;
+});
+afterEach(() => env.cleanup());
+
+const createLine = (title: string, fields: Record<string, string | number>) => app.call('items.create', { projectId, typeKey: 'ligne_budgetaire', title, fields });
+const budget = () => app.call('finance.budget', { projectId });
+
+describe('budget et achats (UC-18)', () => {
+  it('totaux, écarts et explications ; recalcul après modification et transition', async () => {
+    const b1 = await createLine('Serveurs', { categorie: 'materiel', montant_prevu: 10000 });
+    const b2 = await createLine('Licences', { categorie: 'logiciel', montant_prevu: 3000 });
+    let s = await budget();
+    expect(s.totals).toEqual({ planned: 13000, committed: 0, actual: 0 });
+    expect(s.explanations.find((e) => e.key === 'committed')!.text).toContain('2 ligne(s) sans valeur comptée(s) pour 0');
+
+    // Cycle d'achat : commander exige le montant engagé (condition de la méthode).
+    await expect(app.call('items.transition', { id: b1.id, rev: b1.rev, to: 'commandee' })).rejects.toMatchObject({ code: 'TRANSITION_BLOCKED' });
+    const b1u = await app.call('items.update', { id: b1.id, rev: b1.rev, fields: { montant_engage: 12500 } });
+    expect(b1u.fields.reste_a_engager).toBe(-2500);
+    const b1c = await app.call('items.transition', { id: b1.id, rev: b1u.rev, to: 'commandee' });
+    s = await budget();
+    expect(s.totals.committed).toBe(12500);
+    expect(s.variances.committed).toBe(500);
+    expect(s.alerts.map((a) => a.message)).toEqual([
+      'Seuil d’alerte atteint : le total engagé (12 500 €) atteint 96 % du prévu (seuil : 90 %).',
+      'B-1 « Serveurs » : engagé 12 500 € supérieur au prévu 10 000 €.',
+    ]);
+    expect(s.byState.map((g) => [g.label, g.count])).toEqual([
+      ['Demandée', 1],
+      ['Commandée', 1],
+    ]);
+
+    // Annulation : la ligne sort des totaux, reste visible et expliquée.
+    await app.call('items.transition', { id: b2.id, rev: b2.rev, to: 'annulee', comment: 'Licences mutualisées' });
+    s = await budget();
+    expect(s.totals).toEqual({ planned: 10000, committed: 12500, actual: 0 });
+    expect(s.alerts[0]!.message).toBe('Dépassement : le total engagé (12 500 €) dépasse le total prévu (10 000 €) de 2 500 €.');
+    expect(s.explanations.find((e) => e.key === 'planned')!.text).toContain('1 ligne(s) annulée(s) exclue(s)');
+    expect(s.lines.find((l) => l.id === b2.id)).toMatchObject({ excluded: true, stateLabel: 'Annulée' });
+
+    // Réception puis paiement (montant réalisé exigé).
+    const b1r = await app.call('items.transition', { id: b1.id, rev: b1c.rev, to: 'receptionnee' });
+    const b1p = await app.call('items.update', { id: b1.id, rev: b1r.rev, fields: { montant_realise: 12400 } });
+    await app.call('items.transition', { id: b1.id, rev: b1p.rev, to: 'payee' });
+    s = await budget();
+    expect(s.totals.actual).toBe(12400);
+    expect(s.byState.map((g) => g.label)).toEqual(['Payée', 'Annulée (exclu des totaux)']);
+  });
+
+  it('compare à l’enveloppe de la fiche projet', async () => {
+    const p = (await app.call('projects.get', { id: projectId })).project;
+    await app.call('projects.update', { id: projectId, rev: p.rev, fields: { enveloppe_budgetaire: 5000 } });
+    await createLine('Prestation', { categorie: 'prestation', montant_prevu: 6000 });
+    const s = await budget();
+    expect(s.envelope).toEqual({ label: 'Enveloppe budgétaire', value: 5000 });
+    expect(s.alerts.map((a) => a.message)).toContain('Le total prévu (6 000 €) dépasse « Enveloppe budgétaire » (5 000 €).');
+  });
+
+  it('méthode sans bloc : non configuré ; validation du bloc via l’API', async () => {
+    const simple = (await app.call('projects.create', { name: 'Simple', methodKey: 'builtin.simple' })).id;
+    expect(await app.call('finance.config', { projectId: simple })).toEqual({ config: null, source: 'none', issues: [] });
+    expect((await app.call('finance.budget', { projectId: simple })).configured).toBe(false);
+    expect((await app.call('finance.workload', { projectId: simple })).configured).toBe(false);
+    expect((await app.call('finance.validateConfig', { block: { budget: { types: [{ typeKey: 'x' }] } } })).issues[0]!.message).toBe(
+      'Le type « x » doit désigner au moins un montant (prévu, engagé ou réalisé).',
+    );
+  });
+});
+
+describe('ressources et charge (UC-18)', () => {
+  const createAction = (title: string, fields: Record<string, string | number>) => app.call('items.create', { projectId, typeKey: 'action', title, fields });
+
+  it('capacité saisie, surcharge signalée, historique ; retrait de la capacité', async () => {
+    await createAction('Analyse', { responsable: 'Alice', charge: 4, debut: '2026-10-05', echeance: '2026-10-06' });
+    const a2 = await createAction('Recette', { responsable: 'Alice', charge: 3, echeance: '2026-10-09' });
+    let w = await app.call('finance.workload', { projectId });
+    expect(w.resources.map((r) => [r.label, r.total, r.capacity])).toEqual([['Alice', 7, null]]);
+    expect(w.alerts).toEqual([]);
+
+    const caps = await app.call('finance.setCapacity', { projectId, resource: ' Alice ', capacity: 5 });
+    expect(caps.map((c) => [c.resource, c.capacity])).toEqual([['Alice', 5]]);
+    w = await app.call('finance.workload', { projectId });
+    expect(w.alerts.map((a) => a.message)).toEqual(['Surcharge : Alice — Semaine du 05/10/2026 : 7 j pour une capacité de 5 j (dépassement de 2 j).']);
+    const hist = await app.call('history.list', { projectId, limit: 1 });
+    expect(hist[0]).toMatchObject({ entityKind: 'finance_capacity', entityId: `${projectId}:Alice`, action: 'finance.capacity_set', data: { summary: 'Capacité de Alice : 5 par période' } });
+
+    // Terminer une action retire sa charge (charge restante).
+    await app.call('items.transition', { id: a2.id, rev: a2.rev, to: 'terminee' });
+    w = await app.call('finance.workload', { projectId });
+    expect(w.alerts).toEqual([]);
+
+    // Même valeur : aucune écriture ; retrait : ressource sans capacité.
+    const before = (await app.call('history.list', { projectId })).length;
+    await app.call('finance.setCapacity', { projectId, resource: 'Alice', capacity: 5 });
+    expect((await app.call('history.list', { projectId })).length).toBe(before);
+    expect(await app.call('finance.setCapacity', { projectId, resource: 'Alice', capacity: null })).toEqual([]);
+    expect((await app.call('history.list', { projectId, limit: 1 }))[0]!.data).toMatchObject({ summary: 'Capacité de Alice retirée' });
+  });
+
+  it('refuse une capacité invalide, un projet inconnu ou clôturé, sans rien écrire', async () => {
+    await expect(app.call('finance.setCapacity', { projectId, resource: 'Alice', capacity: -1 })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('finance.setCapacity', { projectId, resource: '  ', capacity: 1 })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('finance.setCapacity', { projectId: 'inconnu', resource: 'Alice', capacity: 1 })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    app.requireSession().db.run(`UPDATE projects SET status = 'closed' WHERE id = ?`, projectId);
+    await expect(app.call('finance.setCapacity', { projectId, resource: 'Alice', capacity: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(await app.call('finance.capacities', { projectId })).toEqual([]);
+  });
+
+  it('persiste capacités, budget et charge après fermeture et réouverture', async () => {
+    await createLine('Serveurs', { categorie: 'materiel', montant_prevu: 1000, montant_engage: 1500 });
+    await createAction('Analyse', { responsable: 'Bob', charge: 6, echeance: '2026-10-09' });
+    await app.call('finance.setCapacity', { projectId, resource: 'Bob', capacity: 4 });
+    const b = await budget();
+    const w = await app.call('finance.workload', { projectId });
+    expect(w.alerts).toHaveLength(1);
+    app.dispose();
+    app = env.makeApp();
+    await app.call('workspace.open', { directory: wsDir });
+    expect(await budget()).toEqual(b);
+    expect(await app.call('finance.workload', { projectId })).toEqual(w);
+  });
+});

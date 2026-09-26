@@ -172,6 +172,10 @@ input:disabled, select:disabled, textarea:disabled { background: var(--surface-2
 .tab { background: none; border: none; border-bottom: 3px solid transparent; padding: 8px 11px; font: inherit; font-weight: 560; color: var(--text-2); cursor: pointer; white-space: nowrap; }
 .tab:hover { color: var(--text); background: var(--surface-2); }
 .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+.tab-groups { flex-wrap: wrap; overflow: visible; row-gap: 2px; }
+.tab-groups .tab { padding: 8px 9px; }
+.tab-group-label { display: flex; align-items: center; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 0 3px 0 2px; }
+.tab-group-next { margin-left: 8px; padding-left: 11px; border-left: 1px solid var(--border); }
 
 /* ---------- Modale ---------- */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(16, 24, 40, 0.45); display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px; z-index: 50; overflow-y: auto; }
@@ -273,6 +277,34 @@ input:disabled, select:disabled, textarea:disabled { background: var(--surface-2
 .rule-error { background: var(--danger-soft); color: #7a1a12; }
 .rule-warning { background: var(--warning-soft); color: #6b4000; }
 .row-derogation td { background: var(--warning-soft); }
+
+/* ---------- Phases, jalons, clôture ---------- */
+.phase-stepper { list-style: none; display: flex; gap: 0; margin: 0 0 14px; padding: 0; counter-reset: phase; flex-wrap: wrap; }
+.phase-step { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border: 1px solid var(--border); background: var(--surface); margin-right: -1px; }
+.phase-step:first-child { border-radius: 999px 0 0 999px; }
+.phase-step:last-child { border-radius: 0 999px 999px 0; }
+.phase-index { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border-strong); }
+.phase-active { background: var(--primary-soft); border-color: var(--primary); font-weight: 650; }
+.phase-active .phase-index { background: var(--primary); color: #fff; border-color: var(--primary); }
+.phase-passed .phase-index { background: var(--success); color: #fff; border-color: var(--success); }
+.phase-pending { color: var(--muted); }
+.phases-tab { display: grid; gap: 14px; }
+.check-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.check-list > li { display: flex; gap: 10px; align-items: flex-start; }
+.check-icon { font-weight: 700; width: 18px; }
+.check-ok .check-icon { color: var(--success); }
+.check-ko .check-icon { color: var(--danger); }
+.check-failing { margin: 4px 0 0; padding-left: 18px; }
+.decision-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.decision-kinds { border: none; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
+.decision-kinds legend { font-weight: 600; margin-bottom: 6px; }
+.closure-actions { display: flex; gap: 8px; }
+.baselines-tab { display: grid; gap: 14px; }
+.section-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.section-header h2 { margin: 0; }
+.banner-info { background: var(--info-soft); border-color: #b6c9f5; color: var(--info); }
+.baselines-list tr[aria-current='true'] { background: var(--primary-soft); }
+.text-warning { color: var(--warning); font-weight: 600; }
 
 /* ---------- Tableau de bord ---------- */
 .cockpit { display: grid; gap: 14px; }

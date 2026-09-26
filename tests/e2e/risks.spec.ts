@@ -1,0 +1,145 @@
+/**
+ * UC-17 — risques dans l'application assemblée : méthode de test créée par l'API (configuration recommandée),
+ * même risque dans le registre et la matrice, cotation modifiée → case mise à jour, évolution dans l'historique
+ * de l'objet, fermeture et relance.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { withRecommendedRisks } from '../../src/core/risks/recommended';
+import { launch, sandbox, shot } from './app';
+
+async function publishTestMethod(page: Page): Promise<void> {
+  const draft = await page.evaluate(async () => {
+    const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+    const r = await b.invoke('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.risques', name: 'Méthode de test risques' });
+    if (!r.ok) throw new Error(r.error.message);
+    return r.data as { key: string; version: string; definition: MethodDefinition };
+  });
+  const definition = withRecommendedRisks(draft.definition);
+  await page.evaluate(
+    async ({ key, version, definition }) => {
+      const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+      for (const [method, params] of [
+        ['methods.updateDraft', { key, version, definition }],
+        ['methods.publish', { key, version }],
+      ] as const) {
+        const r = await b.invoke(method, params);
+        if (!r.ok) throw new Error(r.error.message);
+      }
+    },
+    { key: draft.key, version: draft.version, definition },
+  );
+}
+
+test('registre et matrice : mêmes risques, cotation modifiée, historique, relance', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Risques');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Risques'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await publishTestMethod(page);
+
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode de test risques/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet à risques');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  const dialog = page.getByRole('dialog');
+
+  await page.getByRole('tab', { name: 'Risques', exact: true }).click();
+  await expect(page.locator('[data-risks="registre"]')).toContainText('Aucun risque');
+
+  const createRisk = async (title: string, probability?: string, impact?: string) => {
+    await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
+    await dialog.getByLabel('Titre').fill(title);
+    if (probability) await dialog.getByLabel('Probabilité').selectOption({ label: probability });
+    if (impact) await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: impact });
+    await dialog.getByRole('button', { name: 'Créer' }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await createRisk('Retard de livraison du prestataire', 'Probable', 'Fort'); // RQ-1 : 3 × 3 = 9 → Élevé
+  await createRisk('Départ d’un expert', 'Rare', 'Critique'); // RQ-2 : 1 × 4 = 4 → Moyen
+  await createRisk('Budget incertain', 'Possible'); // RQ-3 : non coté
+
+  // Même risque dans le registre et dans la matrice.
+  const register = page.locator('[data-risks="registre"]');
+  const row = register.locator('tr[data-item-ref="RQ-1"]');
+  await expect(row).toContainText('Retard de livraison du prestataire');
+  await expect(row).toContainText('9');
+  await expect(row).toContainText('Élevé');
+  await expect(register.locator('tbody tr')).toHaveCount(3);
+  const cell = (p: string, i: string) => page.locator(`td.risks-cell[data-probability="${p}"][data-impact="${i}"]`);
+  await expect(cell('probable', 'fort')).toHaveAttribute('data-count', '1');
+  await expect(cell('probable', 'fort')).toContainText('1 risque');
+  await expect(cell('probable', 'fort')).toContainText('Élevé'); // niveau écrit, pas seulement coloré
+  await expect(cell('probable', 'fort').getByRole('button', { name: /RQ-1/ })).toBeVisible();
+  await expect(cell('rare', 'critique')).toContainText('RQ-2');
+  await expect(page.locator('[data-risks="non-cotes"]')).toContainText('RQ-3 Budget incertain');
+  await shot(page, 'e01-risques-matrice');
+
+  // Clic sur la case → fiche du même risque ; cotation modifiée → case mise à jour.
+  await cell('probable', 'fort').getByRole('button', { name: /RQ-1/ }).click();
+  await expect(dialog.getByLabel('Titre')).toHaveValue('Retard de livraison du prestataire');
+  await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Critique' });
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(cell('probable', 'fort')).toHaveAttribute('data-count', '0');
+  await expect(cell('probable', 'critique')).toHaveAttribute('data-count', '1');
+  await expect(cell('probable', 'critique')).toContainText('Critique');
+  await expect(row).toContainText('12');
+
+  // Évolution de la cotation dans l'historique de l'objet.
+  await row.getByRole('button', { name: 'Retard de livraison du prestataire' }).click();
+  const history = dialog.locator('.history-list');
+  await expect(history).toContainText('Impact');
+  await expect(history).toContainText('Fort');
+  await expect(history).toContainText('Critique');
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+
+  // Sélection « tous » : un risque clos reste visible dans les deux présentations.
+  await register.getByRole('button', { name: 'Départ d’un expert' }).click();
+  await dialog.getByLabel('Stratégie de traitement').selectOption({ label: 'Accepter' });
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog).toBeHidden();
+  await register.getByRole('button', { name: 'Départ d’un expert' }).click();
+  await dialog.getByRole('button', { name: 'Clore' }).click();
+  await dialog.getByLabel(/Commentaire pour « Clore »/).fill('Binôme formé');
+  await dialog.getByRole('button', { name: 'Confirmer' }).click();
+  await expect(dialog.locator('[data-state="clos"]')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(register.locator('tr[data-item-ref="RQ-2"]')).toHaveCount(0);
+  await expect(cell('rare', 'critique')).toHaveAttribute('data-count', '0');
+  await page.getByLabel('Sélection').selectOption('all');
+  await expect(register.locator('tr[data-item-ref="RQ-2"]')).toContainText('Clos');
+  await expect(cell('rare', 'critique')).toHaveAttribute('data-count', '1');
+  await shot(page, 'e02-risques-tous');
+
+  // Fermer et relancer : tout est conservé.
+  await app.close();
+  ({ app, page } = await launch(s));
+  await page.getByRole('button', { name: 'Projet à risques' }).first().click();
+  await page.getByRole('tab', { name: 'Risques', exact: true }).click();
+  await expect(page.locator('[data-risks="registre"] tr[data-item-ref="RQ-1"]')).toContainText('Critique');
+  await expect(page.locator('td.risks-cell[data-probability="probable"][data-impact="critique"]')).toHaveAttribute('data-count', '1');
+  await expect(page.locator('[data-risks="non-cotes"]')).toContainText('RQ-3');
+  await app.close();
+});
+
+test('méthode fournie sans type de risque : pas d’onglet Risques', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Simple');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Simple'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet simple');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByRole('tab', { name: 'Tableau de bord' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Risques', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Budget', exact: true })).toHaveCount(0);
+  await app.close();
+});
