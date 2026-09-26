@@ -4,7 +4,7 @@
  * déclaratif du contrat de méthode. Toute condition du contrat reste lisible ; celles qui ne
  * tiennent pas dans la forme à plat (imbrications) sont signalées comme « avancées ».
  */
-import type { Condition, FieldDef, Scalar } from '../contracts/method';
+import type { Condition, Expression, FieldDef, Scalar } from '../contracts/method';
 
 export const BUILDER_OPERATORS = ['filled', 'empty', 'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'in'] as const;
 export type BuilderOperator = (typeof BUILDER_OPERATORS)[number];
@@ -26,6 +26,8 @@ export interface BuilderRow {
   op: BuilderOperator;
   /** Valeur pour eq, neq, gt, gte, lt, lte. */
   value?: Scalar;
+  /** Champ comparé (à la place de `value`) pour eq, neq, gt, gte, lt, lte. */
+  otherField?: string;
   /** Valeurs pour `in`. */
   values?: Scalar[];
   /** Message d'explication personnalisé en cas d'échec. */
@@ -51,7 +53,7 @@ function rowFrom(c: Condition): BuilderRow | null {
     case 'gte':
     case 'lt':
     case 'lte':
-      return withMessage({ field: c.field, op: c.op, value: c.value });
+      return withMessage('otherField' in c ? { field: c.field, op: c.op, otherField: c.otherField } : { field: c.field, op: c.op, value: c.value });
     case 'in':
       return withMessage({ field: c.field, op: 'in', values: [...c.values] });
     default:
@@ -84,6 +86,7 @@ function conditionFrom(row: BuilderRow): Condition {
     case 'in':
       return { op: 'in', field: row.field, values: row.values ?? [], ...msg };
     default:
+      if (row.otherField) return { op: row.op, field: row.field, otherField: row.otherField, ...msg };
       return { op: row.op, field: row.field, value: row.value ?? null, ...msg };
   }
 }
@@ -163,6 +166,7 @@ export function describeCondition(c: Condition, ctx: DescribeContext): string {
     case 'in':
       return `${fieldName(c.field, ctx)} fait partie de ${c.values.map((v) => valueText(c.field, v, ctx)).join(', ') || '(aucune valeur)'}`;
     default:
+      if ('otherField' in c) return `${fieldName(c.field, ctx)} ${OPERATOR_LABELS[c.op]} ${fieldName(c.otherField, ctx)}`;
       return `${fieldName(c.field, ctx)} ${OPERATOR_LABELS[c.op]} ${valueText(c.field, c.value, ctx)}`;
   }
 }
@@ -170,4 +174,43 @@ export function describeCondition(c: Condition, ctx: DescribeContext): string {
 export function describeConditions(conditions: Condition[] | undefined, ctx: DescribeContext): string {
   if (!conditions || conditions.length === 0) return 'sans condition';
   return conditions.map((c) => describeCondition(c, ctx)).join(' et ');
+}
+
+const EXPR_OPS: Record<string, string> = {
+  add: ' + ',
+  sub: ' − ',
+  mul: ' × ',
+  div: ' ÷ ',
+};
+
+/** Description lisible d'une formule de champ calculé (lecture seule dans le Studio). */
+export function describeExpression(e: Expression, ctx: DescribeContext): string {
+  if ('value' in e) return e.value === null ? 'vide' : typeof e.value === 'string' ? `« ${e.value} »` : String(e.value);
+  if (!('op' in e)) return fieldName(e.field, ctx);
+  switch (e.op) {
+    case 'add':
+    case 'sub':
+    case 'mul':
+    case 'div':
+      return `(${e.args.map((a) => describeExpression(a, ctx)).join(EXPR_OPS[e.op])})`;
+    case 'min':
+    case 'max':
+      return `${e.op === 'min' ? 'minimum' : 'maximum'}(${e.args.map((a) => describeExpression(a, ctx)).join(', ')})`;
+    case 'concat':
+      return e.args.map((a) => describeExpression(a, ctx)).join(' ⧺ ');
+    case 'coalesce':
+      return `premier renseigné parmi (${e.args.map((a) => describeExpression(a, ctx)).join(', ')})`;
+    case 'round':
+      return `arrondi(${describeExpression(e.arg, ctx)}${e.digits ? `, ${e.digits} décimales` : ''})`;
+    case 'days_between':
+      return `jours entre ${describeExpression(e.from, ctx)} et ${describeExpression(e.to, ctx)}`;
+    case 'add_days':
+      return `${describeExpression(e.date, ctx)} + ${describeExpression(e.days, ctx)} jours`;
+    case 'if':
+      return `si ${describeCondition(e.condition, ctx)} alors ${describeExpression(e.then, ctx)} sinon ${describeExpression(e.else, ctx)}`;
+    case 'lookup':
+      return `correspondance de ${fieldName(e.field, ctx)} (${Object.entries(e.table)
+        .map(([k, v]) => `${ctx.fields.find((f) => f.key === e.field)?.options?.find((o) => o.key === k)?.label ?? k} → ${String(v)}`)
+        .join(', ')})`;
+  }
 }

@@ -19,7 +19,8 @@ import { TypesEditor } from './TypesEditor';
 import { PhasesEditor, ViewsEditor } from './ViewsPhasesEditor';
 import { WorkflowsEditor } from './WorkflowsEditor';
 import { STATUS_LABELS } from './labels';
-import { fid, focusFirst, targetOf, type EditorTab } from './paths';
+import { focusFirst } from './focus';
+import { fid, targetOf, type EditorTab } from './paths';
 
 const TABS: { key: EditorTab; label: string }[] = [
   { key: 'general', label: 'Général' },
