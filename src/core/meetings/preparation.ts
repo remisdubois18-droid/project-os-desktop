@@ -117,7 +117,7 @@ export function buildPreparation(input: PreparationInput): Preparation {
           proposalId: p.id,
           ref: null,
           title: p.payload.title,
-          detail: `${findType(method, p.targetTypeKey)?.label ?? p.targetTypeKey} proposée le ${formatDateFr(p.createdAt.slice(0, 10))}`,
+          detail: `Proposition (${findType(method, p.targetTypeKey)?.label ?? p.targetTypeKey}) du ${formatDateFr(p.createdAt.slice(0, 10))}`,
           inAgenda: false,
         })),
     },
