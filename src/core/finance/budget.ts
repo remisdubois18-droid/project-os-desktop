@@ -136,9 +136,12 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
   const explanations: BudgetSummary['explanations'] = [];
   for (const m of measures) {
     if (!m.available) continue;
-    const empty = counted.filter((l) => l[m.key] === null).length;
+    const configures = (l: BudgetLine) => !!cfgOf.get(l.typeKey)?.[FIELD_OF[m.key]];
+    const empty = counted.filter((l) => configures(l) && l[m.key] === null).length;
+    const notConfigured = counted.filter((l) => !configures(l)).length;
     const parts = [`Somme du champ « ${m.label} » des ${counted.length} ligne(s) non annulée(s) (${typeNames})`];
     if (empty) parts.push(`${empty} ligne(s) sans valeur comptée(s) pour 0`);
+    if (notConfigured) parts.push(`${notConfigured} ligne(s) dont le type ne configure pas ce montant, comptée(s) pour 0`);
     if (excluded) parts.push(`${excluded} ligne(s) annulée(s) exclue(s)`);
     explanations.push({ key: m.key, label: `Total ${MEASURE_NAME[m.key]}`, value: totals[m.key], text: `${parts.join(' ; ')} = ${money(totals[m.key])}.` });
   }
@@ -195,7 +198,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     for (const m of l.overruns) {
       alerts.push({ level: 'danger', itemId: l.id, message: `${l.ref} « ${l.title} » : ${MEASURE_NAME[m]} ${money(l[m]!)} supérieur au prévu ${money(l.planned!)}.` });
     }
-    if (l.planned === null && has.planned && ((l.committed ?? 0) > 0 || (l.actual ?? 0) > 0)) {
+    if (l.planned === null && cfgOf.get(l.typeKey)?.plannedField && ((l.committed ?? 0) > 0 || (l.actual ?? 0) > 0)) {
       alerts.push({ level: 'warning', itemId: l.id, message: `${l.ref} « ${l.title} » : montant engagé ou réalisé sans montant prévu.` });
     }
   }

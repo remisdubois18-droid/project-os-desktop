@@ -195,7 +195,7 @@ export function computeWorkload(def: MethodDefinition, state: FinanceConfigState
       `${typeTexts.join(' ; ')}.`,
       config.includeDone
         ? 'Objets annulés exclus ; objets terminés comptés (réglage de la méthode).'
-        : `Seule la charge restante compte : objets terminés et annulés exclus${skippedDone ? ` (${skippedDone} objet(s) terminé(s) ignoré(s))` : ''}.`,
+        : `Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus${skippedDone ? ` (${skippedDone} objet(s) terminé(s) ignoré(s))` : ''}.`,
       `Surcharge = charge de la période supérieure à la capacité saisie pour la ressource (en ${unit} par ${kind === 'week' ? 'semaine' : 'mois'}). Ressource = valeur libre du champ, faute de comptes utilisateurs.`,
     ],
   };

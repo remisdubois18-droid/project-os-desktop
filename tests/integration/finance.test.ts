@@ -110,7 +110,7 @@ describe('ressources et charge (UC-18)', () => {
     const hist = await app.call('history.list', { projectId, limit: 1 });
     expect(hist[0]).toMatchObject({ entityKind: 'finance_capacity', entityId: `${projectId}:Alice`, action: 'finance.capacity_set', data: { summary: 'Capacité de Alice : 5 par période' } });
 
-    // Terminer une action retire sa charge (charge restante).
+    // Terminer une action retire sa charge (objets non terminés seulement).
     await app.call('items.transition', { id: a2.id, rev: a2.rev, to: 'terminee' });
     w = await app.call('finance.workload', { projectId });
     expect(w.alerts).toEqual([]);
