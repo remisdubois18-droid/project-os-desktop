@@ -69,8 +69,8 @@ describe('indicateurs par projet', () => {
       item(p, 'action', 'bloquee'),
       item(p, 'action', 'annulee'),
       item(p, 'decision', 'a_instruire'),
-      item(p, 'risque', 'identifie', { probabilite: 'forte', impact: 'fort', criticite: 12 }),
-      item(p, 'risque', 'identifie', { probabilite: 'faible', impact: 'faible', criticite: 1 }),
+      item(p, 'risque', 'identifie', { probabilite: 'probable', impact: 'critique', criticite: 12 }),
+      item(p, 'risque', 'identifie', { probabilite: 'rare', impact: 'faible', criticite: 1 }),
       item(p, 'risque', 'clos', { criticite: 16 }),
       item(p, 'ligne_budgetaire', 'demande', { montant_prevu: 1000, montant_engage: 1500 }),
     ];
