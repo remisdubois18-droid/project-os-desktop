@@ -371,7 +371,9 @@ function typeOf(e: Expression, fields: FieldDef[], selfKey: string | undefined, 
     case 'if': {
       const x = e as { condition: Condition; then: Expression; else: Expression };
       for (const key of conditionFields(x.condition)) {
-        if (key !== 'title' && key !== 'state' && !fields.some((f) => f.key === key)) {
+        if (key === 'state') {
+          issues.push({ severity: 'warning', path, message: 'Le statut n’est pas connu du calcul : la condition le considère comme vide.' });
+        } else if (key !== 'title' && !fields.some((f) => f.key === key)) {
           issues.push({ severity: 'error', path, message: `La condition utilise un champ inconnu : ${key}.` });
         }
       }
