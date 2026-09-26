@@ -1,0 +1,365 @@
+/**
+ * Chantier D — module Documents via l'API réelle (SQLite temporaire) : modèle → correspondances → génération
+ * (valeur absente signalée) → modification externe simulée → nouvelle version détectée → divergence détectée →
+ * versions précédentes intactes → persistance après réouverture. UC-23 à UC-28.
+ */
+import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { Binding } from '../../src/core/contracts/api/documents';
+import { sha256 } from '../../src/backend/util/hash';
+import { editDocx, readPart, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
+import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod, noteMethodRenamed } from '../fixtures/documents/method';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let wsDir: string;
+let projectId: string;
+let templatePath: string;
+
+const bindings = NOTE_BINDINGS as unknown as Binding[];
+
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  wsDir = join(env.workspacesDir, 'ws');
+  await app.call('workspace.create', { directory: wsDir, name: 'WS' });
+  await app.call('methods.importDefinition', { definition: noteMethod() });
+  projectId = (await app.call('projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: NOTE_METHOD_KEY, fields: { objectif: 'Moderniser l’intranet' } })).id;
+  templatePath = writeDocx(join(env.root, 'Note de lancement.docx'));
+});
+afterEach(() => env.cleanup());
+
+async function publishedTemplate() {
+  const t = await app.call('documents.importTemplate', { sourcePath: templatePath, name: 'Note de lancement', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+  const v = t.versions[0]!;
+  await app.call('documents.setBindings', { versionId: v.id, bindings });
+  return app.call('documents.publishTemplateVersion', { versionId: v.id });
+}
+
+async function actions() {
+  const a1 = await app.call('items.create', { projectId, typeKey: 'action', title: 'Recenser les besoins', fields: { echeance: '2026-10-15' } });
+  const a2 = await app.call('items.create', { projectId, typeKey: 'action', title: 'Rédiger le cahier des charges' });
+  const a3 = await app.call('items.create', { projectId, typeKey: 'action', title: 'Action close' });
+  await app.call('items.transition', { id: a3.id, rev: a3.rev, to: 'terminee' });
+  return { a1, a2, a3 };
+}
+
+describe('modèles (UC-23, UC-24)', () => {
+  it('importe un modèle : emplacements détectés, fichier copié dans l’espace, brouillon v1', async () => {
+    const t = await app.call('documents.importTemplate', { sourcePath: templatePath, name: 'Note de lancement', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+    expect(t).toMatchObject({ name: 'Note de lancement', methodKey: NOTE_METHOD_KEY, methodName: 'Méthode de test documentaire', typeKey: 'note', typeLabel: 'Note', format: 'docx', publishedVersion: null, draftVersion: 1 });
+    const v = t.versions[0]!;
+    expect(v.status).toBe('draft');
+    expect(v.slots.map((s) => s.slot)).toEqual(['actions', 'date', 'objectif', 'projet', 'redacteur', 'reference', 'responsable', 'statut']);
+    expect(v.relativePath).toMatch(/^files\/documents\/modeles\/.+\/v1-Note de lancement\.docx$/);
+    expect(sha256(readFileSync(v.absolutePath))).toBe(sha256(readFileSync(templatePath)));
+    // Le fichier source peut disparaître : le modèle appartient à l'espace.
+    writeFileSync(templatePath, 'modifié');
+    expect(sha256(readFileSync(v.absolutePath))).toBe(v.sha256);
+    const hist = await app.call('history.list', { entityId: t.id });
+    expect(hist[0]).toMatchObject({ action: 'documents.template_imported', data: expect.objectContaining({ summary: expect.stringContaining('8 emplacement(s)') }) });
+  });
+
+  it('refuse un fichier qui n’est pas un DOCX, un type non documentaire, une méthode sans version publiée — sans rien écrire', async () => {
+    const txt = join(env.root, 'faux.docx');
+    writeFileSync(txt, 'pas un zip');
+    await expect(app.call('documents.importTemplate', { sourcePath: txt, name: 'X', methodKey: NOTE_METHOD_KEY, typeKey: 'note' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('n’est pas un document Word (.docx) exploitable'),
+    });
+    await expect(app.call('documents.importTemplate', { sourcePath: join(env.root, 'x.odt'), name: 'X', methodKey: NOTE_METHOD_KEY, typeKey: 'note' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('documents.importTemplate', { sourcePath: templatePath, name: 'X', methodKey: NOTE_METHOD_KEY, typeKey: 'action' })).rejects.toMatchObject({
+      message: expect.stringContaining('n’est pas un type de document'),
+    });
+    await expect(app.call('documents.importTemplate', { sourcePath: templatePath, name: 'X', methodKey: 'inconnue', typeKey: 'note' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('documents.importTemplate', { sourcePath: join(env.root, 'absent.docx'), name: 'X', methodKey: NOTE_METHOD_KEY, typeKey: 'note' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(await app.call('documents.listTemplates')).toEqual([]);
+    expect(existsSync(join(wsDir, 'files', 'documents', 'modeles'))).toBe(false);
+  });
+
+  it('correspondances explicites : publication refusée tant qu’un emplacement n’est pas relié ; version publiée figée', async () => {
+    const t = await app.call('documents.importTemplate', { sourcePath: templatePath, name: 'Note', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+    const v = t.versions[0]!;
+    const partial = bindings.filter((b) => b.slot !== 'statut');
+    await app.call('documents.setBindings', { versionId: v.id, bindings: partial });
+    const val = await app.call('documents.validateBindings', { versionId: v.id });
+    expect(val).toMatchObject({ methodVersion: '1.0.0', valid: false });
+    expect(val.issues.map((i) => i.message)).toEqual(['L’emplacement « statut » n’a pas de correspondance : reliez-le explicitement à une donnée.']);
+    await expect(app.call('documents.publishTemplateVersion', { versionId: v.id })).rejects.toMatchObject({ code: 'VALIDATION', details: [{ path: 'statut', message: expect.any(String) }] });
+
+    await app.call('documents.setBindings', { versionId: v.id, bindings });
+    const published = await app.call('documents.publishTemplateVersion', { versionId: v.id });
+    expect(published).toMatchObject({ publishedVersion: 1, draftVersion: null });
+    expect(published.versions[0]).toMatchObject({ status: 'published', validatedMethodVersion: '1.0.0', publishedBy: 'Testeur' });
+    await expect(app.call('documents.setBindings', { versionId: v.id, bindings: [] })).rejects.toMatchObject({ code: 'IMMUTABLE' });
+    await expect(app.call('documents.discardTemplateDraft', { versionId: v.id })).rejects.toMatchObject({ code: 'IMMUTABLE' });
+    // Même un accès direct à la base ne peut altérer une version publiée.
+    const db = (app as unknown as { session: { db: { run: (s: string, ...a: unknown[]) => void } } }).session;
+    expect(() => db.db.run(`UPDATE document_template_versions SET bindings = '[]' WHERE id = ?`, v.id)).toThrow(/IMMUTABLE/);
+  });
+
+  it('nouvelle version : correspondances reprises pour les emplacements conservés ; un seul brouillon ; abandon', async () => {
+    const t = await publishedTemplate();
+    const v2src = writeDocx(join(env.root, 'v2.docx'), `<w:p><w:r><w:t>{{projet}} — {{sponsor}}</w:t></w:r></w:p>`, 'x');
+    const t2 = await app.call('documents.importTemplateVersion', { templateId: t.id, sourcePath: v2src, note: 'Ajout du sponsor' });
+    const draft = t2.versions[1]!;
+    expect(draft).toMatchObject({ version: 2, status: 'draft', note: 'Ajout du sponsor' });
+    expect(draft.bindings).toEqual([bindings[0]]);
+    expect((await app.call('documents.validateBindings', { versionId: draft.id })).issues.map((i) => i.slot)).toEqual(['sponsor']);
+    await expect(app.call('documents.importTemplateVersion', { templateId: t.id, sourcePath: v2src })).rejects.toMatchObject({ code: 'CONFLICT' });
+    await app.call('documents.discardTemplateDraft', { versionId: draft.id });
+    expect(existsSync(draft.absolutePath)).toBe(false);
+    const after = await app.call('documents.getTemplate', { templateId: t.id });
+    expect(after.versions.map((v) => v.version)).toEqual([1]);
+  });
+
+  it('aperçu : données d’exemple, puis données réelles d’un projet (valeurs absentes signalées)', async () => {
+    const t = await publishedTemplate();
+    await actions();
+    const sample = await app.call('documents.previewTemplate', { versionId: t.versions[0]!.id });
+    expect(sample.mode).toBe('sample');
+    expect(sample.paragraphs).toContain('Objectif : ‹Projet — Objectif›');
+    expect(sample.paragraphs).toContain('‹Titre 2›');
+    const real = await app.call('documents.previewTemplate', { versionId: t.versions[0]!.id, projectId });
+    expect(real.paragraphs).toContain('Objectif : Moderniser l’intranet');
+    expect(real.paragraphs).toContain('Rédiger le cahier des charges');
+    expect(real.paragraphs).not.toContain('Action close');
+    // Sans document créé, ses propres données (rédacteur, statut, référence) sont absentes : signalées, pas inventées.
+    expect(real.report.missing.map((m) => [m.label, m.reason])).toEqual([
+      ['Projet — Responsable du projet', 'Donnée non renseignée'],
+      ['Note — Rédacteur', 'Donnée non renseignée'],
+      ['Note — Statut', 'Document non encore créé'],
+      ['A-2 — Échéance', 'Donnée non renseignée'],
+      ['Note — Référence', 'Document non encore créé'],
+    ]);
+    // L'aperçu n'écrit rien.
+    expect(await app.call('documents.list', { projectId })).toEqual([]);
+  });
+
+  it('champ supprimé ou renommé dans une nouvelle version de méthode : détecté avant publication, signalé pour la migration', async () => {
+    const t = await publishedTemplate();
+    await app.call('methods.importDefinition', { definition: noteMethodRenamed() });
+    const impact = await app.call('documents.checkMethodVersion', { methodKey: NOTE_METHOD_KEY, version: '1.1.0' });
+    expect(impact).toHaveLength(1);
+    expect(impact[0]!.issues.map((i) => [i.slot, i.suggestion?.source ?? null])).toEqual([
+      ['objectif', 'project.fields.objectif_projet'],
+      ['responsable', null],
+      ['actions', 'fields.date_limite'],
+    ]);
+    // Toujours valide contre la version de méthode de référence 1.0.0.
+    expect((await app.call('documents.validateBindings', { versionId: t.versions[0]!.id, methodVersion: '1.0.0' })).valid).toBe(true);
+    // Une nouvelle version du modèle se valide contre la dernière version publiée (1.1.0) : publication bloquée.
+    const t2 = await app.call('documents.importTemplateVersion', { templateId: t.id, sourcePath: writeDocx(join(env.root, 'v2.docx')) });
+    const draft = t2.versions[1]!;
+    await expect(app.call('documents.publishTemplateVersion', { versionId: draft.id })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('3 problème(s) de correspondance avec la méthode test.documents 1.1.0'),
+    });
+    // Correction humaine en appliquant les suggestions, puis retrait du champ supprimé du modèle… ici : relié au nom du projet.
+    const fixed = draft.bindings.map((b) =>
+      b.slot === 'objectif' ? { ...b, source: 'project.fields.objectif_projet', label: 'Projet — Objectif' }
+      : b.slot === 'responsable' ? { ...b, source: 'project.fields.date_fin', label: 'Projet — Date de fin prévue' }
+      : b.kind === 'list' ? { ...b, columns: b.columns.map((c) => (c.column === 'echeance' ? { ...c, source: 'fields.date_limite' } : c)) }
+      : b,
+    );
+    await app.call('documents.setBindings', { versionId: draft.id, bindings: fixed });
+    const pub = await app.call('documents.publishTemplateVersion', { versionId: draft.id });
+    expect(pub.versions[1]).toMatchObject({ status: 'published', validatedMethodVersion: '1.1.0' });
+  });
+});
+
+describe('génération, modification externe, divergences, statut (UC-25 à UC-28)', () => {
+  it('parcours complet avec persistance après réouverture', async () => {
+    const t = await publishedTemplate();
+    const { a1, a2 } = await actions();
+
+    // UC-25 : génération ; valeurs absentes signalées dans le document et le compte rendu.
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Note de lancement', fields: { redacteur: 'Camille' } });
+    const doc = g.document;
+    expect(doc.item).toMatchObject({ ref: 'N-1', typeKey: 'note', state: 'brouillon', title: 'Note de lancement' });
+    expect(doc).toMatchObject({ stateLabel: 'Brouillon', category: 'todo', currentVersion: 1, templateName: 'Note de lancement', workingCopy: 'unchanged', archived: false });
+    expect(g.version).toMatchObject({ version: 1, source: 'generated', stateAtCreation: 'brouillon', intact: true });
+    expect(g.report.missing.map((m) => [m.label, m.reason])).toEqual([
+      ['Projet — Responsable du projet', 'Donnée non renseignée'],
+      ['A-2 — Échéance', 'Donnée non renseignée'],
+    ]);
+    expect(g.report.lists).toEqual([{ slot: 'actions', label: 'Actions', rows: 2 }]);
+    const xml = readPart(g.version.absolutePath);
+    expect(xml).toContain('[Valeur absente : Projet — Responsable du projet]');
+    expect(xml).toContain('Moderniser l’intranet');
+    expect(xml).toContain('pos:actions[A-1].titre');
+    expect(xml).not.toContain('Action close');
+    expect(readPart(g.version.absolutePath, 'word/header1.xml')).toContain('N-1');
+    // Version figée : fichier en lecture seule, ligne immuable ; copie de travail distincte et modifiable.
+    expect(statSync(g.version.absolutePath).mode & 0o222).toBe(0);
+    expect(doc.workingPath).not.toBe(g.version.absolutePath);
+    expect(sha256(readFileSync(doc.workingPath!))).toBe(g.version.sha256);
+    const s = (app as unknown as { session: { db: { run: (q: string, ...a: unknown[]) => void } } }).session;
+    expect(() => s.db.run('DELETE FROM document_versions WHERE id = ?', g.version.id)).toThrow(/IMMUTABLE/);
+    const hist = await app.call('history.list', { entityId: doc.item.id });
+    expect(hist.map((h) => h.action)).toEqual(['documents.generated', 'created']);
+    expect((hist[0]!.data as { summary: string }).summary).toContain('2 valeur(s) absente(s) signalée(s)');
+
+    // UC-26 : ouverture de la copie de travail ; modification hors application (éditeur) détectée par empreinte.
+    const open = await app.call('documents.pathToOpen', { documentId: doc.item.id });
+    expect(open).toEqual({ path: doc.workingPath, readOnly: false });
+    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: g.version.id })).toEqual({ path: g.version.absolutePath, readOnly: true });
+    editDocx(open.path, (x, name) => (name === 'word/document.xml' ? setControlText(setControlText(x, 'pos:objectif', 'Moderniser et simplifier l’intranet'), 'pos:actions[A-1].titre', 'Recenser les besoins des services') : x));
+    expect((await app.call('documents.list', { projectId }))[0]!.workingCopy).toBe('modified');
+    const synced = await app.call('documents.syncExternal', { projectId });
+    expect(synced).toEqual([{ documentId: doc.item.id, ref: 'N-1', version: 2 }]);
+    expect(await app.call('documents.syncExternal', { projectId })).toEqual([]);
+    const d2 = await app.call('documents.get', { documentId: doc.item.id });
+    expect(d2.versions.map((v) => [v.version, v.source, v.intact])).toEqual([[1, 'generated', true], [2, 'external', true]]);
+    expect(d2.workingCopy).toBe('unchanged');
+    // Version 1 intacte (UC-27).
+    expect(sha256(readFileSync(d2.versions[0]!.absolutePath))).toBe(g.version.sha256);
+    expect(readPart(d2.versions[0]!.absolutePath)).toContain('Moderniser l’intranet');
+
+    // UC-28 : divergences avec provenance ; la donnée a aussi évolué pour d'autres emplacements.
+    await app.call('projects.update', { id: projectId, rev: (await app.call('projects.get', { id: projectId })).project.rev, fields: { responsable: 'Dominique' } });
+    const a4 = await app.call('items.create', { projectId, typeKey: 'action', title: 'Nouvelle action' });
+    await app.call('items.update', { id: a2.id, rev: a2.rev, fields: { echeance: '2026-11-30' } });
+    const div = await app.call('documents.divergences', { documentId: doc.item.id });
+    expect(div).toMatchObject({ version: 2, baseVersion: 1, unavailable: null });
+    const byKey = Object.fromEntries(div.divergences.map((d) => [d.key, d]));
+    expect(byKey.objectif).toMatchObject({
+      kind: 'document_changed',
+      documentValue: 'Moderniser et simplifier l’intranet',
+      referenceValue: 'Moderniser l’intranet',
+      generatedValue: 'Moderniser l’intranet',
+      provenance: 'Champ « Objectif » du projet PRJ « Refonte intranet »',
+      applicable: true,
+    });
+    expect(byKey.responsable).toMatchObject({ kind: 'data_changed', documentValue: null, referenceValue: 'Dominique', applicable: false });
+    expect(byKey['actions[A-1].titre']).toMatchObject({ kind: 'document_changed', itemId: a1.id, provenance: 'Titre de A-1 « Recenser les besoins »', applicable: true });
+    expect(byKey['actions[A-2].echeance']).toMatchObject({ kind: 'data_changed', referenceValue: '30/11/2026' });
+    expect(byKey[`actions[${a4.ref}]`]).toMatchObject({ kind: 'row_added', itemId: a4.id });
+    expect(byKey.date).toBeUndefined();
+    // Aucune correction silencieuse : les données n'ont pas bougé.
+    expect((await app.call('projects.get', { id: projectId })).project.fields.objectif).toBe('Moderniser l’intranet');
+
+    // Choix humain : reporter la valeur du document dans la donnée de référence (par le noyau, tracé).
+    await expect(app.call('documents.applyDivergence', { documentId: doc.item.id, versionId: div.versionId, key: 'responsable' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    const applied = await app.call('documents.applyDivergence', { documentId: doc.item.id, versionId: div.versionId, key: 'objectif' });
+    expect(applied.divergences.divergences.map((d) => d.key)).not.toContain('objectif');
+    expect((await app.call('projects.get', { id: projectId })).project.fields.objectif).toBe('Moderniser et simplifier l’intranet');
+    await app.call('documents.applyDivergence', { documentId: doc.item.id, versionId: div.versionId, key: 'actions[A-1].titre' });
+    expect((await app.call('items.get', { id: a1.id })).title).toBe('Recenser les besoins des services');
+    const projHist = await app.call('history.list', { entityId: projectId });
+    expect(projHist[0]).toMatchObject({ action: 'updated', changes: [{ field: 'fields.objectif', before: 'Moderniser l’intranet', after: 'Moderniser et simplifier l’intranet' }] });
+    const docHist = await app.call('history.list', { entityId: doc.item.id });
+    expect(docHist.filter((h) => h.action === 'documents.divergence_applied')).toHaveLength(2);
+
+    // UC-27 : statut par le workflow du noyau ; version validée ; nouvelle version sans remplacement.
+    let item = await app.call('items.get', { id: doc.item.id });
+    item = await app.call('items.transition', { id: item.id, rev: item.rev, to: 'a_valider' });
+    item = await app.call('items.transition', { id: item.id, rev: item.rev, to: 'validee' });
+    const validated = await app.call('documents.get', { documentId: doc.item.id });
+    expect(validated).toMatchObject({ stateLabel: 'Validée', category: 'done', lastValidatedVersion: 2 });
+    const g3 = await app.call('documents.generate', { projectId, templateId: t.id, documentId: doc.item.id });
+    expect(g3.version).toMatchObject({ version: 3, source: 'generated', stateAtCreation: 'validee' });
+    expect(g3.document.lastValidatedVersion).toBe(2);
+    expect(g3.document.versions.map((v) => v.version)).toEqual([1, 2, 3]);
+    expect(readPart(g3.version.absolutePath)).toContain('Dominique');
+    expect((await app.call('history.list', { entityId: doc.item.id }))[0]!.action).toBe('documents.new_version_after_validation');
+    // La régénération reprend les données : plus de divergence sur la version 3 (hors date de génération).
+    expect((await app.call('documents.divergences', { documentId: doc.item.id })).divergences).toEqual([]);
+
+    // Recherche : titre, statut, texte du document.
+    expect((await app.call('documents.search', { projectId, query: 'lancement' }))[0]!.matchedIn).toEqual(['title']);
+    expect((await app.call('documents.search', { projectId, query: 'n-1' }))[0]!.matchedIn).toEqual(['ref', 'text']);
+    expect((await app.call('documents.search', { projectId, query: 'validee' }))[0]!.matchedIn).toEqual(['state', 'text']);
+    const hit = (await app.call('documents.search', { projectId, query: 'des services' }))[0]!;
+    expect(hit.matchedIn).toEqual(['text']);
+    expect(hit.excerpt).toContain('Recenser les besoins des services');
+    expect(await app.call('documents.search', { projectId, query: 'introuvable' })).toEqual([]);
+
+    // Archivage : masqué de la liste, figé, versions consultables.
+    const archived = await app.call('documents.setArchived', { documentId: doc.item.id, archived: true });
+    expect(archived).toMatchObject({ archived: true, archivedBy: 'Testeur' });
+    expect(await app.call('documents.list', { projectId })).toEqual([]);
+    expect(await app.call('documents.list', { projectId, includeArchived: true })).toHaveLength(1);
+    await expect(app.call('documents.generate', { projectId, templateId: t.id, documentId: doc.item.id })).rejects.toMatchObject({ code: 'IMMUTABLE' });
+    expect((await app.call('documents.pathToOpen', { documentId: doc.item.id })).readOnly).toBe(true);
+    const before = await app.call('documents.get', { documentId: doc.item.id });
+
+    // Persistance après réouverture.
+    app.dispose();
+    app = env.makeApp();
+    await app.call('workspace.open', { directory: wsDir });
+    const after = await app.call('documents.get', { documentId: doc.item.id });
+    expect(after).toEqual(before);
+    expect(after.versions.every((v) => v.intact)).toBe(true);
+    expect((await app.call('documents.getTemplate', { templateId: t.id })).versions[0]!.status).toBe('published');
+  });
+
+  it('refus explicites : modèle non publié, autre méthode, projet clôturé ; rien n’est écrit', async () => {
+    const t = await app.call('documents.importTemplate', { sourcePath: templatePath, name: 'Brouillon', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+    await expect(app.call('documents.generate', { projectId, templateId: t.id })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('aucune version publiée') });
+    const pub = await publishedTemplate();
+    const other = (await app.call('projects.create', { name: 'Autre', methodKey: 'builtin.simple' })).id;
+    await expect(app.call('documents.generate', { projectId: other, templateId: pub.id })).rejects.toMatchObject({ message: expect.stringContaining('autre méthode') });
+    // Projet clôturé (aucune méthode d'API de clôture à ce jour : état posé directement en base).
+    const s = (app as unknown as { session: { db: { run: (q: string, ...a: unknown[]) => void } } }).session;
+    s.db.run(`UPDATE projects SET status = 'closed' WHERE id = ?`, projectId);
+    await expect(app.call('documents.generate', { projectId, templateId: pub.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(await app.call('items.list', { projectId, typeKeys: ['note'] })).toEqual([]);
+    expect(existsSync(join(wsDir, 'files', 'documents'))).toBe(true);
+  });
+
+  it('copie de travail supprimée hors application : recréée depuis la dernière version, sans perte', async () => {
+    const t = await publishedTemplate();
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Note' });
+    const { rmSync } = await import('node:fs');
+    rmSync(g.document.workingPath!);
+    expect((await app.call('documents.get', { documentId: g.document.item.id })).workingCopy).toBe('missing');
+    expect(await app.call('documents.syncExternal', { documentId: g.document.item.id })).toEqual([]);
+    const o = await app.call('documents.pathToOpen', { documentId: g.document.item.id });
+    expect(sha256(readFileSync(o.path))).toBe(g.version.sha256);
+  });
+
+  it('version altérée sur le disque : signalée, jamais ouverte comme si de rien n’était', async () => {
+    const t = await publishedTemplate();
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Note' });
+    const { chmodSync } = await import('node:fs');
+    chmodSync(g.version.absolutePath, 0o644);
+    writeFileSync(g.version.absolutePath, 'altéré');
+    expect((await app.call('documents.get', { documentId: g.document.item.id })).versions[0]!.intact).toBe(false);
+    await expect(app.call('documents.pathToOpen', { documentId: g.document.item.id, versionId: g.version.id })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
+  });
+
+  it('import d’un fichier existant comme document géré, puis d’une nouvelle version ; divergence indisponible (sans modèle)', async () => {
+    const src = join(env.root, 'existant.docx');
+    copyFileSync(writeDocx(join(env.root, 'base.docx'), '<w:p><w:r><w:t>Compte rendu existant</w:t></w:r></w:p>', 'x'), src);
+    const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: src, title: 'Existant' });
+    expect(d.versions.map((v) => v.source)).toEqual(['imported']);
+    expect((await app.call('documents.search', { projectId, query: 'compte rendu' })).map((h) => h.document.item.ref)).toEqual(['N-1']);
+    const d2 = await app.call('documents.importVersion', { documentId: d.item.id, sourcePath: src, note: 'Relue' });
+    expect(d2.versions.map((v) => [v.version, v.source, v.note])).toEqual([[1, 'imported', null], [2, 'imported', 'Relue']]);
+    await expect(app.call('documents.importVersion', { documentId: d.item.id, sourcePath: templatePath.replace('.docx', '.pdf') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect((await app.call('documents.divergences', { documentId: d.item.id })).unavailable).toContain('n’est pas issue d’un modèle');
+  });
+
+  it('modèle issu d’un paquet Word réel (styles, thème, en-tête, emplacement réparti sur deux runs)', async () => {
+    const src = join(__dirname, '..', 'fixtures', 'documents', 'modele-word.docx');
+    const t = await app.call('documents.importTemplate', { sourcePath: src, name: 'Modèle Word', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+    const v = t.versions[0]!;
+    expect(v.problems).toEqual([]);
+    expect(v.slots.map((s) => s.slot)).toEqual(['actions', 'date', 'objectif', 'projet', 'redacteur', 'reference']);
+    await app.call('documents.setBindings', { versionId: v.id, bindings: bindings.filter((b) => v.slots.some((s) => s.slot === b.slot)) });
+    await app.call('documents.publishTemplateVersion', { versionId: v.id });
+    await actions();
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Note Word', fields: { redacteur: 'Camille' } });
+    expect(g.report.missing.map((m) => m.label)).toEqual(['A-2 — Échéance']);
+    const xml = readPart(g.version.absolutePath);
+    expect(xml).toContain('Refonte intranet');
+    expect(xml).not.toContain('{{');
+    expect(readPart(g.version.absolutePath, 'word/header1.xml')).toContain('N-1');
+    // Les autres parties du paquet sont reprises à l'identique.
+    expect(readPart(g.version.absolutePath, 'word/styles.xml')).toBe(readPart(src, 'word/styles.xml'));
+  });
+});
