@@ -27,9 +27,32 @@ export const ACTION_LABELS: Record<string, string> = {
   draft_deleted: 'Brouillon supprimé',
   imported: 'Import',
   published: 'Publication',
+  migrated: 'Migration de méthode',
+  migration_reverted: 'Annulation de migration',
+  milestone_decided: 'Décision de jalon',
+  baseline_captured: 'Nouvelle référence',
+  closed: 'Clôture',
+  reopened: 'Réouverture',
+  archived: 'Archivage',
+  unarchived: 'Sortie des archives',
   'backup.created': 'Sauvegarde',
   'data.exported': 'Export des données',
 };
+
+/** Actions propres à un module (`meetings.agenda_added`) : libellé du module, le détail est dans le résumé. */
+const MODULE_ACTION_LABELS: Record<string, string> = {
+  meetings: 'Réunion',
+  backup: 'Sauvegarde',
+  studio: 'Méthode',
+  data: 'Données',
+  documents: 'Document',
+  risks: 'Risques',
+  finance: 'Budget et charge',
+};
+
+function actionText(action: string): string {
+  return ACTION_LABELS[action] ?? MODULE_ACTION_LABELS[action.split('.')[0]!] ?? action;
+}
 
 const KIND_LABELS: Record<string, string> = {
   workspace: 'Espace',
@@ -38,6 +61,8 @@ const KIND_LABELS: Record<string, string> = {
   item: 'Objet',
   link: 'Lien',
   proposal: 'Proposition',
+  meeting: 'Réunion',
+  finance_capacity: 'Capacité',
 };
 
 function fieldLabel(field: string): string {
@@ -230,7 +255,7 @@ export function JournalPage() {
                       <span className="muted small">{KIND_LABELS[ev.entityKind] ?? ev.entityKind} · </span>
                       {ev.subject}
                     </td>
-                    <td>{ACTION_LABELS[ev.action] ?? ev.action}</td>
+                    <td>{actionText(ev.action)}</td>
                     <td>
                       <Button size="sm" variant="ghost" aria-expanded={open.has(ev.id)} aria-controls={`detail-${ev.id}`} onClick={() => toggle(ev.id)}>
                         {open.has(ev.id) ? 'Masquer' : 'Détail'}

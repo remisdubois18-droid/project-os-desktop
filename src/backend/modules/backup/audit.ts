@@ -26,6 +26,8 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   item: 'Objet',
   link: 'Lien',
   proposal: 'Proposition',
+  meeting: 'Réunion',
+  finance_capacity: 'Capacité',
 };
 
 interface Row {

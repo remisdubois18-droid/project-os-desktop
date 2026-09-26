@@ -1,0 +1,102 @@
+/** UC-09, UC-20, UC-22 — phases exécutées, décisions de jalon, clôture, réouverture, persistance. */
+import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
+import { launch, sandbox, shot } from './app';
+
+test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule puis réouverture', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Phases');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Phases'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode par phases/ }).check();
+  await expect(page.getByText('Phases : Cadrage → Réalisation → Clôture')).toBeVisible();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Déploiement messagerie');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+
+  const stepper = page.getByRole('list', { name: 'Phases du projet' });
+  await expect(stepper.locator('[aria-current="step"]')).toContainText('Cadrage');
+  await expect(page.locator('[data-cockpit="prochain-jalon"]')).toContainText('Validation du cadrage');
+
+  // Un livrable créé pendant le cadrage y est rattaché.
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('tab', { name: 'Livrables' }).click();
+  await page.getByRole('button', { name: '+ Livrable' }).click();
+  await dialog.getByLabel('Titre').fill('Note d’objectifs');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('tr[data-item-ref="L-1"]')).toContainText('Cadrage');
+
+  // Jalon non satisfait : prérequis expliqués, seuls refus et dérogation possibles ; refus motivé.
+  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await expect(page.locator('.check-ko').first()).toContainText('Au moins un livrable du cadrage est validé.');
+  await expect(page.locator('.check-failing')).toContainText('L-1');
+  await page.getByRole('button', { name: 'Décider le jalon…' }).click();
+  await expect(dialog.getByRole('radio', { name: 'Validé', exact: true })).toHaveCount(0);
+  await dialog.getByRole('radio', { name: 'Refusé' }).check();
+  await dialog.getByLabel('Motif du refus').fill('Objectifs à reformuler');
+  await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
+  await expect(page.locator('.decision-history')).toContainText('Objectifs à reformuler');
+  await expect(stepper.locator('[aria-current="step"]')).toContainText('Cadrage');
+
+  // Le livrable est validé : validation avec réserves, passage en réalisation.
+  await page.locator('.check-failing').getByRole('button', { name: /Note d’objectifs/ }).click();
+  await dialog.getByRole('button', { name: 'Validé' }).click();
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await page.getByRole('button', { name: 'Décider le jalon…' }).click();
+  await dialog.getByRole('radio', { name: 'Validé avec réserves' }).check();
+  await dialog.getByRole('textbox', { name: 'Réserves' }).fill('Budget à confirmer par la direction');
+  await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
+  await expect(stepper.locator('[aria-current="step"]')).toContainText('Réalisation');
+  await shot(page, '12-phases');
+
+  // Réalisation : une action ouverte → passage par dérogation motivée.
+  await page.getByRole('button', { name: 'Créer un autre type d’élément' }).click();
+  await page.getByRole('menuitem', { name: 'Action' }).click();
+  await dialog.getByLabel('Titre').fill('Migrer les boîtes aux lettres');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Décider le jalon…' }).click();
+  await dialog.getByRole('radio', { name: 'Passage par dérogation' }).check();
+  await dialog.getByLabel('Motif de la dérogation').fill('Bascule imposée par la fin du contrat actuel');
+  await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
+  await expect(stepper.locator('[aria-current="step"]')).toContainText('Clôture');
+  await page.getByRole('button', { name: 'Décider le jalon…' }).click();
+  await dialog.getByRole('radio', { name: 'Validé', exact: true }).check();
+  await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
+  await expect(page.getByText('Toutes les phases sont passées')).toBeVisible();
+
+  // Clôture : l'action ouverte bloque ; on la termine puis on clôture avec un bilan.
+  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  const closure = page.locator('.closure-panel');
+  await expect(closure.locator('.check-ko')).toContainText('Aucune action ne reste ouverte.');
+  await closure.getByRole('button', { name: /Migrer les boîtes aux lettres/ }).click();
+  await dialog.getByRole('button', { name: 'Terminée' }).click();
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await closure.getByRole('button', { name: 'Clôturer le projet…' }).click();
+  await dialog.getByLabel('Bilan de clôture').fill('Messagerie migrée ; retour d’expérience à partager.');
+  await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
+  await expect(page.getByText('Clôturé').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^\+ / })).toHaveCount(0);
+  await shot(page, '13-cloture');
+
+  // Relance : état conservé ; réouverture motivée.
+  await app.close();
+  ({ app, page } = await launch(s));
+  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Clôturés' }).click();
+  await page.getByRole('button', { name: /Déploiement messagerie/ }).click();
+  await expect(page.getByRole('list', { name: 'Phases du projet' }).locator('.phase-passed')).toHaveCount(3);
+  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await expect(page.locator('.closure-panel .decision-history')).toContainText('Messagerie migrée');
+  await page.getByRole('button', { name: 'Rouvrir le projet…' }).click();
+  await page.getByRole('dialog').getByLabel('Motif de la réouverture').fill('Réserve budgétaire à lever');
+  await page.getByRole('dialog').getByRole('button', { name: 'Rouvrir' }).click();
+  await expect(page.getByRole('button', { name: '+ Action' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Historique' }).click();
+  await expect(page.locator('.project-history')).toContainText('Projet rouvert — motif : « Réserve budgétaire à lever »');
+  await expect(page.locator('.project-history')).toContainText('passage par dérogation');
+  await app.close();
+});

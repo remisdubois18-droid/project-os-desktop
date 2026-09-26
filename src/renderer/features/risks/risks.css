@@ -1,0 +1,27 @@
+/* Module Risques — classes préfixées « risks- » (ne pas modifier styles.css). */
+.risks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.risks-toolbar { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.risks-toolbar .form-field { margin-bottom: 0; min-width: 220px; }
+.risks-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.risks-block h2 { font-size: 1rem; }
+.risks-matrix { border-collapse: collapse; width: 100%; table-layout: fixed; background: var(--surface); }
+.risks-matrix th, .risks-matrix td { border: 1px solid var(--border); padding: 6px 8px; vertical-align: top; }
+.risks-matrix thead th { background: var(--surface-2); font-size: 0.86rem; text-align: center; }
+.risks-matrix tbody th { background: var(--surface-2); font-size: 0.86rem; text-align: right; width: 130px; }
+.risks-corner { width: 130px; font-weight: 500; color: var(--text-2); }
+.risks-cell { min-height: 64px; }
+.risks-cell-colored { background: color-mix(in srgb, var(--risks-level-color) 14%, white); border-left: 4px solid var(--risks-level-color); }
+.risks-cell-filled .risks-cell-count { font-weight: 700; }
+.risks-cell-head { font-size: 0.8rem; color: var(--text-2); }
+.risks-cell-level { font-weight: 600; }
+.risks-cell-count { font-size: 0.95rem; margin: 2px 0; }
+.risks-cell-refs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.risks-cell-refs .link-button { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; }
+.risks-under-matrix { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.risks-inline-list { list-style: none; display: inline-flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 0 8px; padding: 0; }
+.risks-level { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.risks-swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: var(--risks-level-color, var(--border-strong)); border: 1px solid rgba(0, 0, 0, 0.25); }
+.risks-treatment { max-width: 260px; white-space: pre-wrap; }
+.risks-explain summary { cursor: pointer; font-weight: 600; }
+.risks-explain ul { margin: 8px 0 0; padding-left: 20px; }
+.risks-register .ref { white-space: nowrap; }
