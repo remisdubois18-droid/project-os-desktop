@@ -236,4 +236,15 @@ export const coreMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'core.0005_method_deprecation',
+    description: 'Dépréciation motivée des versions de méthode (réversible ; la définition reste immuable)',
+    up(db) {
+      db.exec(`
+        ALTER TABLE method_versions ADD COLUMN deprecated_at TEXT;
+        ALTER TABLE method_versions ADD COLUMN deprecated_by TEXT;
+        ALTER TABLE method_versions ADD COLUMN deprecation_reason TEXT;
+      `);
+    },
+  },
 ];

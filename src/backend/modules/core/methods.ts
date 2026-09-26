@@ -35,6 +35,9 @@ interface MethodRow {
   created_at: string;
   created_by: string;
   published_at: string | null;
+  deprecated_at: string | null;
+  deprecated_by: string | null;
+  deprecation_reason: string | null;
   project_count: number;
 }
 
@@ -73,6 +76,8 @@ export class MethodService {
       createdAt: row.created_at,
       publishedAt: row.published_at,
       projectCount: Number(row.project_count),
+      deprecation:
+        row.status === 'deprecated' ? { at: row.deprecated_at ?? '', by: row.deprecated_by ?? '', reason: row.deprecation_reason ?? '' } : null,
     };
   }
 
@@ -146,11 +151,18 @@ export class MethodService {
     return this.parseDefinition(this.row(key, version));
   }
 
+  /** Dernière version en vigueur (publiée et non dépréciée) : version par défaut d'un nouveau projet. */
   latestPublished(key: string): string | null {
     const rows = this.s.db.all<{ version: string }>(
       `SELECT version FROM method_versions WHERE method_key = ? AND status = 'published'`,
       key,
     );
+    return maxSemver(rows.map((r) => r.version));
+  }
+
+  /** Dernière version diffusée, dépréciée ou non : une nouvelle version doit lui être supérieure. */
+  private latestReleased(key: string): string | null {
+    const rows = this.s.db.all<{ version: string }>(`SELECT version FROM method_versions WHERE method_key = ? AND status <> 'draft'`, key);
     return maxSemver(rows.map((r) => r.version));
   }
 
@@ -315,7 +327,7 @@ export class MethodService {
       if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version est déjà publiée.');
       const v = validateMethodDefinition(JSON.parse(row.definition));
       if (!v.ok) throw new PosError('VALIDATION', 'La méthode contient des erreurs à corriger avant publication.', v.issues);
-      const latest = this.latestPublished(key);
+      const latest = this.latestReleased(key);
       if (latest && compareSemver(version, latest) <= 0) {
         throw new PosError('VALIDATION', `La version doit être supérieure à la dernière version publiée (${latest}).`);
       }
@@ -328,6 +340,54 @@ export class MethodService {
         version,
       );
       this.s.record({ projectId: null, entityKind: 'method', entityId: `${key}@${version}`, action: 'published', data: { checksum: row.checksum } });
+      return this.get(key, version);
+    });
+  }
+
+  deprecate(key: string, version: string, reason: string): MethodVersionRecord {
+    return this.s.tx(() => {
+      const row = this.row(key, version);
+      if (row.status !== 'published') {
+        throw new PosError('VALIDATION', row.status === 'draft' ? 'Un brouillon ne se déprécie pas : supprimez-le.' : 'Cette version est déjà dépréciée.');
+      }
+      const motif = reason.trim();
+      this.s.db.run(
+        `UPDATE method_versions SET status = 'deprecated', deprecated_at = ?, deprecated_by = ?, deprecation_reason = ? WHERE method_key = ? AND version = ?`,
+        this.s.now(),
+        this.s.actor.name,
+        motif,
+        key,
+        version,
+      );
+      this.s.record({
+        projectId: null,
+        entityKind: 'method',
+        entityId: `${key}@${version}`,
+        action: 'deprecated',
+        changes: [{ field: 'status', before: 'published', after: 'deprecated' }],
+        data: { reason: motif, projectCount: Number(row.project_count), summary: `Version ${version} de « ${row.name} » dépréciée — motif : « ${motif} »` },
+      });
+      return this.get(key, version);
+    });
+  }
+
+  reinstate(key: string, version: string): MethodVersionRecord {
+    return this.s.tx(() => {
+      const row = this.row(key, version);
+      if (row.status !== 'deprecated') throw new PosError('VALIDATION', 'Seule une version dépréciée peut être remise en service.');
+      this.s.db.run(
+        `UPDATE method_versions SET status = 'published', deprecated_at = NULL, deprecated_by = NULL, deprecation_reason = NULL WHERE method_key = ? AND version = ?`,
+        key,
+        version,
+      );
+      this.s.record({
+        projectId: null,
+        entityKind: 'method',
+        entityId: `${key}@${version}`,
+        action: 'reinstated',
+        changes: [{ field: 'status', before: 'deprecated', after: 'published' }],
+        data: { previousReason: row.deprecation_reason, summary: `Version ${version} de « ${row.name} » remise en service` },
+      });
       return this.get(key, version);
     });
   }
