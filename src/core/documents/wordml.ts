@@ -1,0 +1,576 @@
+/**
+ * Traitement des parties WordprocessingML (document, en-têtes, pieds de page) — logique pure.
+ *
+ * Syntaxe des modèles (hypothèse réversible, DOCX d'abord) :
+ * - `{{nom}}` : emplacement simple, remplacé par une valeur ;
+ * - `{{liste.colonne}}` dans une ligne de tableau : la ligne est répétée pour chaque objet de la liste.
+ * Word découpe souvent un texte en plusieurs « runs » (correcteur, révisions) : les emplacements sont
+ * reconstitués sur l'ensemble du paragraphe.
+ *
+ * À la génération, chaque emplacement devient un contrôle de contenu (`w:sdt`) balisé `pos:…`, ce qui le
+ * garde repérable après modification du document dans un éditeur (relecture des divergences, UC-28).
+ * Une valeur absente est écrite comme un marqueur visible (surligné), jamais inventée (UC-25).
+ */
+import {
+  attr,
+  cloneNode,
+  el,
+  elements,
+  firstElement,
+  innerText,
+  rootElement,
+  textNode,
+  type XmlDocument,
+  type XmlElement,
+  type XmlNode,
+} from './xml';
+
+/* ------------------------------------------------------------------ Emplacements */
+
+export const PLACEHOLDER_RE = /\{\{([^{}\u0000]*)\}\}/g;
+export const SLOT_NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
+export const TAG_PREFIX = 'pos:';
+
+export interface PlaceholderName {
+  slot: string;
+  column: string | null;
+}
+
+/** Analyse le contenu d'un `{{…}}` ; `null` si mal formé. */
+export function parsePlaceholder(inner: string): PlaceholderName | null {
+  const parts = inner.trim().split('.');
+  if (parts.length > 2 || !parts.every((p) => SLOT_NAME_RE.test(p))) return null;
+  return { slot: parts[0]!, column: parts[1] ?? null };
+}
+
+/** Marqueur visible d'une valeur absente (écrit dans le document, reconnu à la relecture). */
+export function missingMarker(label: string): string {
+  return `[Valeur absente : ${label}]`;
+}
+export const MISSING_MARKER_RE = /^\[Valeur absente : .*\]$/s;
+export const EMPTY_LIST_TEXT = 'Aucun élément';
+
+/* ------------------------------------------------------------------ Découpage d'un paragraphe */
+
+/** Éléments sans contenu visible que Word insère n'importe où (ils ne coupent pas un emplacement). */
+const TRANSPARENT = new Set(['w:proofErr', 'w:bookmarkStart', 'w:bookmarkEnd', 'w:permStart', 'w:permEnd', 'w:lastRenderedPageBreak']);
+
+type Atom =
+  | { t: 'c'; ch: string; run: XmlElement }
+  /** Nœud à l'intérieur d'un run (tabulation, saut de ligne, dessin…). */
+  | { t: 'rn'; node: XmlNode; run: XmlElement; transparent: boolean }
+  /** Nœud de niveau paragraphe (propriétés, signets, liens, contrôles existants…). */
+  | { t: 'pn'; node: XmlNode; transparent: boolean };
+
+function atomsOf(p: XmlElement): Atom[] {
+  const atoms: Atom[] = [];
+  for (const c of p.children) {
+    if (c.type === 'element' && c.name === 'w:r') {
+      for (const rc of c.children) {
+        if (rc.type === 'element' && rc.name === 'w:rPr') continue;
+        if (rc.type === 'element' && rc.name === 'w:t') {
+          for (const ch of innerText(rc)) atoms.push({ t: 'c', ch, run: c });
+        } else if (rc.type === 'element') {
+          atoms.push({ t: 'rn', node: rc, run: c, transparent: TRANSPARENT.has(rc.name) });
+        }
+      }
+    } else {
+      atoms.push({ t: 'pn', node: c, transparent: c.type !== 'element' || TRANSPARENT.has(c.name) });
+    }
+  }
+  return atoms;
+}
+
+interface Match {
+  inner: string;
+  name: PlaceholderName | null;
+  from: number; // premier atome
+  to: number; // dernier atome (inclus)
+}
+
+function matchesOf(atoms: Atom[]): Match[] {
+  let str = '';
+  const posToAtom: number[] = [];
+  atoms.forEach((a, i) => {
+    if (a.t === 'c') {
+      str += a.ch;
+      posToAtom.push(i);
+    } else if (!a.transparent) {
+      str += '\u0000';
+      posToAtom.push(i);
+    }
+  });
+  if (!str.includes('{{')) return [];
+  const out: Match[] = [];
+  for (const m of str.matchAll(PLACEHOLDER_RE)) {
+    const s = m.index;
+    const e = s + m[0].length - 1;
+    out.push({ inner: m[1]!, name: parsePlaceholder(m[1]!), from: posToAtom[s]!, to: posToAtom[e]! });
+  }
+  return out;
+}
+
+/** Texte brut d'un paragraphe (tabulations et sauts de ligne compris). */
+function paragraphText(p: XmlElement): string {
+  return atomsOf(p)
+    .map((a) => (a.t === 'c' ? a.ch : a.t === 'rn' && a.node.type === 'element' ? (a.node.name === 'w:tab' ? '\t' : a.node.name === 'w:br' || a.node.name === 'w:cr' ? '\n' : '') : ''))
+    .join('');
+}
+
+function runProps(run: XmlElement): XmlElement | undefined {
+  return firstElement(run, 'w:rPr');
+}
+
+/** Contenu textuel d'un run : lignes séparées par `w:br`, tabulations par `w:tab`. */
+function textChildren(text: string): XmlNode[] {
+  const out: XmlNode[] = [];
+  text.split('\n').forEach((line, i) => {
+    if (i > 0) out.push(el('w:br'));
+    line.split('\t').forEach((chunk, j) => {
+      if (j > 0) out.push(el('w:tab'));
+      if (chunk !== '') out.push(el('w:t', { 'xml:space': 'preserve' }, [textNode(chunk)]));
+    });
+  });
+  return out;
+}
+
+function makeRun(rPr: XmlElement | undefined, children: XmlNode[]): XmlElement {
+  return el('w:r', {}, [...(rPr ? [cloneNode(rPr)] : []), ...children]);
+}
+
+/**
+ * Reconstruit un paragraphe en remplaçant chaque emplacement par les nœuds fournis par `replace`
+ * (`null` : emplacement laissé tel quel). Le paragraphe n'est pas modifié s'il n'a aucun emplacement.
+ */
+function rewriteParagraph(p: XmlElement, replace: (m: Match, rPr: XmlElement | undefined) => XmlNode[] | null): void {
+  const atoms = atomsOf(p);
+  const matches = matchesOf(atoms);
+  if (matches.length === 0) return;
+  const out: XmlNode[] = [];
+  let current: { run: XmlElement; children: XmlNode[]; text: string } | null = null;
+  const flush = () => {
+    if (!current) return;
+    const kids: XmlNode[] = [];
+    // Regroupe les caractères consécutifs en un seul w:t.
+    kids.push(...current.children);
+    if (current.text) kids.push(el('w:t', { 'xml:space': 'preserve' }, [textNode(current.text)]));
+    out.push(makeRun(runProps(current.run), kids));
+    current = null;
+  };
+  const pushRunAtom = (run: XmlElement, node: XmlNode | null, ch: string | null) => {
+    if (!current || current.run !== run) {
+      flush();
+      current = { run, children: [], text: '' };
+    }
+    if (ch !== null) current.text += ch;
+    else if (node) {
+      if (current.text) {
+        current.children.push(el('w:t', { 'xml:space': 'preserve' }, [textNode(current.text)]));
+        current.text = '';
+      }
+      current.children.push(node);
+    }
+  };
+  let mi = 0;
+  for (let i = 0; i < atoms.length; i++) {
+    const m = matches[mi];
+    if (m && i === m.from) {
+      const a = atoms[i]!;
+      const rPr = a.t === 'c' ? runProps(a.run) : undefined;
+      const replacement = replace(m, rPr);
+      const deferred: XmlNode[] = [];
+      if (replacement === null) {
+        // Laissé tel quel : réémis à l'identique (texte du paragraphe inchangé).
+        for (let k = m.from; k <= m.to; k++) {
+          const b = atoms[k]!;
+          if (b.t === 'c') pushRunAtom(b.run, null, b.ch);
+          else if (b.t === 'rn') pushRunAtom(b.run, b.node, null);
+          else {
+            flush();
+            out.push(b.node);
+          }
+        }
+      } else {
+        flush();
+        for (let k = m.from; k <= m.to; k++) {
+          const b = atoms[k]!;
+          if (b.t === 'pn') deferred.push(b.node);
+          else if (b.t === 'rn' && b.transparent && b.node.type === 'element' && b.node.name !== 'w:lastRenderedPageBreak') deferred.push(b.node);
+        }
+        out.push(...replacement, ...deferred);
+      }
+      i = m.to;
+      mi++;
+      continue;
+    }
+    const a = atoms[i]!;
+    if (a.t === 'c') pushRunAtom(a.run, null, a.ch);
+    else if (a.t === 'rn') pushRunAtom(a.run, a.node, null);
+    else {
+      flush();
+      out.push(a.node);
+    }
+  }
+  flush();
+  p.children = out;
+}
+
+/* ------------------------------------------------------------------ Inspection d'un modèle */
+
+export interface SlotUsage {
+  slot: string;
+  /** `list` : utilisé avec une colonne (`{{liste.colonne}}`) ; `scalar` sinon. */
+  kind: 'scalar' | 'list';
+  columns: string[];
+  occurrences: number;
+}
+
+export interface TemplateProblem {
+  message: string;
+}
+
+export interface PartInspection {
+  slots: Map<string, { scalar: number; list: number; columns: Set<string>; outsideRow: number; rowsWithOtherList: number }>;
+  malformed: string[];
+}
+
+const PART_ROOTS = new Set(['w:document', 'w:hdr', 'w:ftr', 'w:footnotes', 'w:endnotes']);
+
+function paragraphsOf(container: XmlElement, skipTables = false): XmlElement[] {
+  const out: XmlElement[] = [];
+  const visit = (e: XmlElement) => {
+    for (const c of elements(e)) {
+      if (c.name === 'w:p') out.push(c);
+      else if (skipTables && c.name === 'w:tbl') continue;
+      else visit(c);
+    }
+  };
+  visit(container);
+  return out;
+}
+
+function rowListSlots(tr: XmlElement): string[] {
+  const slots: string[] = [];
+  for (const tc of elements(tr, 'w:tc')) {
+    for (const p of paragraphsOf(tc, true)) {
+      for (const m of matchesOf(atomsOf(p))) {
+        if (m.name?.column && !slots.includes(m.name.slot)) slots.push(m.name.slot);
+      }
+    }
+  }
+  return slots;
+}
+
+/** Recense les emplacements d'une partie (lecture seule). */
+export function inspectPart(doc: XmlDocument, into?: PartInspection): PartInspection {
+  const acc: PartInspection = into ?? { slots: new Map(), malformed: [] };
+  const root = rootElement(doc);
+  if (!PART_ROOTS.has(root.name)) return acc;
+  const entry = (slot: string) => {
+    let e = acc.slots.get(slot);
+    if (!e) {
+      e = { scalar: 0, list: 0, columns: new Set(), outsideRow: 0, rowsWithOtherList: 0 };
+      acc.slots.set(slot, e);
+    }
+    return e;
+  };
+  const visit = (container: XmlElement, rowSlot: string | null) => {
+    for (const c of elements(container)) {
+      if (c.name === 'w:tr') {
+        const slots = rowListSlots(c);
+        visit(c, slots[0] ?? null);
+        for (const other of slots.slice(1)) entry(other).rowsWithOtherList++;
+      } else if (c.name === 'w:p') {
+        for (const m of matchesOf(atomsOf(c))) {
+          if (!m.name) {
+            if (!acc.malformed.includes(m.inner)) acc.malformed.push(m.inner);
+            continue;
+          }
+          const e = entry(m.name.slot);
+          if (m.name.column) {
+            e.list++;
+            e.columns.add(m.name.column);
+            if (rowSlot === null) e.outsideRow++;
+          } else e.scalar++;
+        }
+        // Paragraphes imbriqués (zones de texte) : parcourus aussi.
+        visit(c, rowSlot);
+      } else if (c.name === 'w:tbl') {
+        visit(c, null);
+      } else {
+        visit(c, rowSlot);
+      }
+    }
+  };
+  visit(root, null);
+  return acc;
+}
+
+/** Synthèse des emplacements et problèmes détectés dans un ensemble de parties. */
+export function summarizeInspection(acc: PartInspection): { slots: SlotUsage[]; problems: TemplateProblem[] } {
+  const slots: SlotUsage[] = [];
+  const problems: TemplateProblem[] = acc.malformed.map((m) => ({
+    message: `Emplacement mal formé : « {{${m}}} » (attendu : {{nom}} ou {{liste.colonne}}, lettres, chiffres et « _ »).`,
+  }));
+  for (const [slot, e] of [...acc.slots.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const kind = e.list > 0 ? 'list' : 'scalar';
+    if (e.list > 0 && e.scalar > 0) problems.push({ message: `« ${slot} » est utilisé à la fois comme valeur simple et comme liste.` });
+    if (e.outsideRow > 0) problems.push({ message: `La liste « ${slot} » doit être placée dans une ligne de tableau ({{${slot}.colonne}}).` });
+    if (e.rowsWithOtherList > 0) problems.push({ message: `La liste « ${slot} » partage une ligne de tableau avec une autre liste : une seule liste par ligne.` });
+    slots.push({ slot, kind, columns: [...e.columns].sort(), occurrences: e.scalar + e.list });
+  }
+  return { slots, problems };
+}
+
+/* ------------------------------------------------------------------ Rendu */
+
+export interface RenderCell {
+  /** `null` : valeur absente (marqueur visible, signalée au compte rendu). */
+  text: string | null;
+  label: string;
+}
+
+export interface RenderModel {
+  scalars: Record<string, RenderCell>;
+  lists: Record<string, { label: string; rows: { key: string; cells: Record<string, RenderCell> }[] }>;
+}
+
+export function scalarTag(slot: string): string {
+  return `${TAG_PREFIX}${slot}`;
+}
+export function cellTag(slot: string, rowKey: string, column: string): string {
+  return `${TAG_PREFIX}${slot}[${rowKey}].${column}`;
+}
+export function emptyListTag(slot: string): string {
+  return `${TAG_PREFIX}${slot}[]`;
+}
+
+export type ParsedTag = { kind: 'scalar'; slot: string } | { kind: 'cell'; slot: string; rowKey: string; column: string } | { kind: 'empty'; slot: string };
+
+export function parseTag(tag: string): ParsedTag | null {
+  if (!tag.startsWith(TAG_PREFIX)) return null;
+  const body = tag.slice(TAG_PREFIX.length);
+  let m = /^([A-Za-z][A-Za-z0-9_]*)$/.exec(body);
+  if (m) return { kind: 'scalar', slot: m[1]! };
+  m = /^([A-Za-z][A-Za-z0-9_]*)\[\]$/.exec(body);
+  if (m) return { kind: 'empty', slot: m[1]! };
+  m = /^([A-Za-z][A-Za-z0-9_]*)\[([^\]]+)\]\.([A-Za-z][A-Za-z0-9_]*)$/.exec(body);
+  if (m) return { kind: 'cell', slot: m[1]!, rowKey: m[2]!, column: m[3]! };
+  return null;
+}
+
+/** Ordre imposé des propriétés de run (schéma WordprocessingML, CT_RPr) : utile pour insérer le surlignage. */
+const RPR_ORDER = [
+  'w:rStyle', 'w:rFonts', 'w:b', 'w:bCs', 'w:i', 'w:iCs', 'w:caps', 'w:smallCaps', 'w:strike', 'w:dstrike', 'w:outline',
+  'w:shadow', 'w:emboss', 'w:imprint', 'w:noProof', 'w:snapToGrid', 'w:vanish', 'w:webHidden', 'w:color', 'w:spacing',
+  'w:w', 'w:kern', 'w:position', 'w:sz', 'w:szCs', 'w:highlight', 'w:u', 'w:effect', 'w:bdr', 'w:shd', 'w:fitText',
+  'w:vertAlign', 'w:rtl', 'w:cs', 'w:em', 'w:lang', 'w:eastAsianLayout', 'w:specVanish', 'w:oMath', 'w:rPrChange',
+];
+
+function highlighted(rPr: XmlElement | undefined): XmlElement {
+  const base = rPr ? cloneNode(rPr) : el('w:rPr');
+  base.children = base.children.filter((c) => !(c.type === 'element' && c.name === 'w:highlight'));
+  const pos = RPR_ORDER.indexOf('w:highlight');
+  const idx = base.children.findIndex((c) => c.type === 'element' && RPR_ORDER.indexOf(c.name) > pos);
+  const h = el('w:highlight', { 'w:val': 'yellow' });
+  if (idx < 0) base.children.push(h);
+  else base.children.splice(idx, 0, h);
+  return base;
+}
+
+export interface RenderReport {
+  /** Emplacements remplis par une valeur. */
+  filled: string[];
+  /** Valeurs absentes : emplacement (et ligne), libellé. */
+  missing: { slot: string; rowKey: string | null; column: string | null; label: string }[];
+  /** Emplacements du document sans correspondance dans le modèle de rendu (laissés visibles). */
+  unbound: string[];
+}
+
+export class Renderer {
+  private nextId = 0x5f000000;
+  readonly report: RenderReport = { filled: [], missing: [], unbound: [] };
+
+  constructor(private readonly model: RenderModel) {}
+
+  private sdt(tag: string, cell: RenderCell, rPr: XmlElement | undefined, where: { slot: string; rowKey: string | null; column: string | null }): XmlElement {
+    const absent = cell.text === null;
+    const text = absent ? missingMarker(cell.label) : cell.text!;
+    if (absent) this.report.missing.push({ ...where, label: cell.label });
+    else if (!this.report.filled.includes(where.slot)) this.report.filled.push(where.slot);
+    const props = absent ? highlighted(rPr) : rPr;
+    return el('w:sdt', {}, [
+      el('w:sdtPr', {}, [...(rPr ? [cloneNode(rPr)] : []), el('w:alias', { 'w:val': cell.label.slice(0, 250) }), el('w:tag', { 'w:val': tag }), el('w:id', { 'w:val': String(this.nextId++) })]),
+      el('w:sdtContent', {}, [makeRun(props, textChildren(text))]),
+    ]);
+  }
+
+  private scalarReplacement(m: Match, rPr: XmlElement | undefined): XmlNode[] | null {
+    if (!m.name) return null;
+    if (m.name.column) {
+      // Colonne de liste hors d'une ligne répétée : signalée, jamais inventée.
+      const list = this.model.lists[m.name.slot];
+      const label = list ? `${list.label} — ${m.name.column}` : `${m.name.slot}.${m.name.column}`;
+      return [this.sdt(`${TAG_PREFIX}${m.name.slot}.${m.name.column}`, { text: null, label }, rPr, { slot: m.name.slot, rowKey: null, column: m.name.column })];
+    }
+    const cell = this.model.scalars[m.name.slot];
+    if (!cell) {
+      if (!this.report.unbound.includes(m.name.slot)) this.report.unbound.push(m.name.slot);
+      return [this.sdt(scalarTag(m.name.slot), { text: null, label: m.name.slot }, rPr, { slot: m.name.slot, rowKey: null, column: null })];
+    }
+    return [this.sdt(scalarTag(m.name.slot), cell, rPr, { slot: m.name.slot, rowKey: null, column: null })];
+  }
+
+  private renderRow(tr: XmlElement, slot: string): XmlElement[] {
+    const list = this.model.lists[slot];
+    if (!list) {
+      if (!this.report.unbound.includes(slot)) this.report.unbound.push(slot);
+      const clone = cloneNode(tr);
+      for (const p of paragraphsOf(clone)) {
+        rewriteParagraph(p, (m, rPr) =>
+          m.name?.slot === slot && m.name.column
+            ? [this.sdt(cellTag(slot, '?', m.name.column), { text: null, label: `${slot}.${m.name.column}` }, rPr, { slot, rowKey: null, column: m.name.column })]
+            : this.scalarReplacement(m, rPr),
+        );
+      }
+      return [clone];
+    }
+    if (list.rows.length === 0) {
+      const clone = cloneNode(tr);
+      let first = true;
+      for (const p of paragraphsOf(clone)) {
+        rewriteParagraph(p, (m, rPr) => {
+          if (m.name?.slot === slot && m.name.column) {
+            const nodes = first
+              ? [el('w:sdt', {}, [el('w:sdtPr', {}, [el('w:alias', { 'w:val': list.label.slice(0, 250) }), el('w:tag', { 'w:val': emptyListTag(slot) }), el('w:id', { 'w:val': String(this.nextId++) })]), el('w:sdtContent', {}, [makeRun(rPr, textChildren(EMPTY_LIST_TEXT))])])]
+              : [];
+            first = false;
+            return nodes;
+          }
+          return this.scalarReplacement(m, rPr);
+        });
+      }
+      if (!this.report.filled.includes(slot)) this.report.filled.push(slot);
+      return [clone];
+    }
+    return list.rows.map((row) => {
+      const clone = cloneNode(tr);
+      for (const p of paragraphsOf(clone)) {
+        rewriteParagraph(p, (m, rPr) => {
+          if (m.name?.slot === slot && m.name.column) {
+            const cell = row.cells[m.name.column] ?? { text: null, label: `${list.label} — ${m.name.column}` };
+            return [this.sdt(cellTag(slot, row.key, m.name.column), cell, rPr, { slot, rowKey: row.key, column: m.name.column })];
+          }
+          return this.scalarReplacement(m, rPr);
+        });
+      }
+      return clone;
+    });
+  }
+
+  private renderContainer(container: XmlElement): void {
+    const out: XmlNode[] = [];
+    for (const c of container.children) {
+      if (c.type === 'element' && c.name === 'w:tr') {
+        const slots = rowListSlots(c);
+        if (slots.length > 0) {
+          out.push(...this.renderRow(c, slots[0]!));
+          continue;
+        }
+      }
+      if (c.type === 'element' && c.name === 'w:p') {
+        rewriteParagraph(c, (m, rPr) => this.scalarReplacement(m, rPr));
+        // Paragraphes imbriqués (zones de texte).
+        this.renderContainer(c);
+      } else if (c.type === 'element') {
+        this.renderContainer(c);
+      }
+      out.push(c);
+    }
+    container.children = out;
+  }
+
+  /** Remplit une partie (modifiée en place). */
+  renderPart(doc: XmlDocument): void {
+    const root = rootElement(doc);
+    if (!PART_ROOTS.has(root.name)) return;
+    this.renderContainer(root);
+  }
+}
+
+/* ------------------------------------------------------------------ Relecture */
+
+export interface ReadControl {
+  tag: string;
+  parsed: ParsedTag;
+  /** Texte du contrôle ; `null` si c'est encore le marqueur de valeur absente. */
+  text: string | null;
+  raw: string;
+}
+
+function controlText(content: XmlElement): string {
+  const paragraphs = elements(content, 'w:p');
+  if (paragraphs.length > 0) return paragraphs.map(paragraphText).join('\n');
+  // Contrôle en ligne : runs directs (éventuellement dans des révisions, liens…).
+  const lines: string[] = [];
+  const collect = (e: XmlElement) => {
+    for (const c of elements(e)) {
+      if (c.name === 'w:t') lines.push(innerText(c));
+      else if (c.name === 'w:tab') lines.push('\t');
+      else if (c.name === 'w:br' || c.name === 'w:cr') lines.push('\n');
+      else if (c.name === 'w:delText' || c.name === 'w:del') continue;
+      else collect(c);
+    }
+  };
+  collect(content);
+  return lines.join('');
+}
+
+/** Contrôles de contenu balisés `pos:` d'une partie, dans l'ordre du document. */
+export function readControls(doc: XmlDocument): ReadControl[] {
+  const out: ReadControl[] = [];
+  const visit = (e: XmlElement) => {
+    for (const c of elements(e)) {
+      if (c.name === 'w:sdt') {
+        const tagEl = firstElement(firstElement(c, 'w:sdtPr') ?? el('x'), 'w:tag');
+        const tag = tagEl ? attr(tagEl, 'w:val') : undefined;
+        const parsed = tag ? parseTag(tag) : null;
+        const content = firstElement(c, 'w:sdtContent');
+        if (tag && parsed && content) {
+          const raw = controlText(content);
+          out.push({ tag, parsed, raw, text: MISSING_MARKER_RE.test(raw.trim()) ? null : raw });
+          continue;
+        }
+      }
+      visit(c);
+    }
+  };
+  visit(rootElement(doc));
+  return out;
+}
+
+/** Texte brut d'une partie (un paragraphe par ligne, contrôles compris), pour la recherche plein texte. */
+export function extractText(doc: XmlDocument): string {
+  return paragraphTexts(doc)
+    .filter((t) => t.trim() !== '')
+    .join('\n');
+}
+
+/** Texte de chaque paragraphe d'une partie, contrôles de contenu compris (aperçu, recherche). */
+export function paragraphTexts(doc: XmlDocument): string[] {
+  const root = rootElement(doc);
+  if (!PART_ROOTS.has(root.name)) return [];
+  return paragraphsOf(root).map(paragraphTextWithControls);
+}
+
+function paragraphTextWithControls(p: XmlElement): string {
+  let s = '';
+  for (const c of elements(p)) {
+    if (c.name === 'w:r') s += paragraphText(el('w:p', {}, [c]));
+    else if (c.name === 'w:sdt') {
+      const content = firstElement(c, 'w:sdtContent');
+      if (content) s += controlText(content);
+    } else if (c.name === 'w:hyperlink' || c.name === 'w:ins' || c.name === 'w:smartTag') s += paragraphTextWithControls(c);
+  }
+  return s;
+}

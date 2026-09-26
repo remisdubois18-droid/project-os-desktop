@@ -3,10 +3,41 @@
  * Migrations : identifiants `documents.NNNN_nom`. Méthodes d'API : `documents.*` (contrat : src/core/contracts/api/documents.ts).
  */
 import type { DocumentsApi } from '../../../core/contracts/api';
-import type { BackendModule, Handlers } from '../types';
+import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { documentsMigrations } from './migrations';
+import { DocumentService } from './service';
+
+function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsApi & string> {
+  const d = () => ctx.requireSession().service('documents', (s) => new DocumentService(s));
+  return {
+    'documents.sources': (p) => d().sources(p.methodKey, p.methodVersion, p.typeKey),
+    'documents.listTemplates': (p) => d().listTemplates(p ?? {}),
+    'documents.getTemplate': (p) => d().getTemplate(p.templateId),
+    'documents.importTemplate': (p) => d().importTemplate(p),
+    'documents.importTemplateVersion': (p) => d().importTemplateVersion(p),
+    'documents.updateTemplate': (p) => d().updateTemplate(p),
+    'documents.setBindings': (p) => d().setBindings(p.versionId, p.bindings),
+    'documents.validateBindings': (p) => d().validateBindingsOf(p.versionId, p.methodVersion),
+    'documents.checkMethodVersion': (p) => d().checkMethodVersion(p.methodKey, p.version),
+    'documents.publishTemplateVersion': (p) => d().publishTemplateVersion(p.versionId),
+    'documents.discardTemplateDraft': (p) => d().discardTemplateDraft(p.versionId),
+    'documents.previewTemplate': (p) => d().previewTemplate(p.versionId, p.projectId),
+    'documents.list': (p) => d().list(p.projectId, p.includeArchived),
+    'documents.get': (p) => d().get(p.documentId),
+    'documents.generate': (p) => d().generate(p),
+    'documents.importFile': (p) => d().importFile(p),
+    'documents.importVersion': (p) => d().importVersion(p),
+    'documents.syncExternal': (p) => d().syncExternal(p),
+    'documents.pathToOpen': (p) => d().pathToOpen(p.documentId, p.versionId),
+    'documents.search': (p) => d().search(p.projectId, p.query, p.includeArchived),
+    'documents.setArchived': (p) => d().setArchived(p.documentId, p.archived),
+    'documents.divergences': (p) => d().divergences(p.documentId, p.versionId),
+    'documents.applyDivergence': (p) => d().applyDivergence(p.documentId, p.versionId, p.key),
+  };
+}
 
 export const documentsModule: BackendModule = {
   id: 'documents',
-  migrations: [],
-  createHandlers: (): Handlers<keyof DocumentsApi & string> => ({}),
+  migrations: documentsMigrations,
+  createHandlers: createDocumentsHandlers,
 };
