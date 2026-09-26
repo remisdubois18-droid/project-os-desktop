@@ -86,3 +86,10 @@ describe('cockpit (UC-15)', () => {
     expect(c).toMatchObject({ progress: [], overdue: [], blocked: [], nextAction: null, pendingDecisions: [], nextMeeting: null, noMeetingType: true });
   });
 });
+
+describe('cockpit et modules (E-4)', () => {
+  it('l’avancement ne compte ni les risques ni les lignes budgétaires (encarts des modules)', () => {
+    const c = computeCockpit(simpleMethod, [item('action', 'terminee'), item('risque', 'identifie'), item('ligne_budgetaire', 'payee')], TODAY);
+    expect(c.progress.map((p) => p.typeKey)).toEqual(['action']);
+  });
+});

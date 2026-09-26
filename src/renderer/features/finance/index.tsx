@@ -5,6 +5,7 @@
  */
 import { typesWithTrait } from '../../../core/domain/method-model';
 import type { FeatureModule } from '../types';
+import { BudgetCockpitCard } from './BudgetCockpitCard';
 import { BudgetTab } from './BudgetTab';
 import { WorkloadTab } from './WorkloadTab';
 import './finance.css';
@@ -33,6 +34,14 @@ export const financeFeature: FeatureModule = {
       group: 'pilotage',
       isAvailable: (ctx) => hasWorkloadBlock(ctx.method.definition.modules),
       render: (ctx) => <WorkloadTab ctx={ctx} />,
+    },
+  ],
+  cockpitCards: [
+    {
+      key: 'finance',
+      order: 30,
+      isAvailable: (ctx) => typesWithTrait(ctx.method.definition, 'cost').length > 0,
+      render: (ctx) => <BudgetCockpitCard ctx={ctx} />,
     },
   ],
 };

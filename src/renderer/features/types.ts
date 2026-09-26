@@ -23,6 +23,8 @@ export interface ProjectContext {
   openItem(id: string): void;
   /** Ouvre le formulaire de création d'un objet du type donné, avec valeurs initiales facultatives. */
   createItem(typeKey: string, preset?: { title?: string; fields?: Record<string, unknown> }): void;
+  /** Affiche l'onglet de module de clé donnée (`ProjectTab.key`), s'il est disponible pour le projet. */
+  showTab(tabKey: string): void;
 }
 
 /**
@@ -42,8 +44,18 @@ export interface ProjectTab {
   render(ctx: ProjectContext): ReactNode;
 }
 
+/** Encart ajouté par un module au tableau de bord du projet (UC-15), après les encarts du noyau. */
+export interface CockpitCard {
+  key: string;
+  order: number;
+  /** Encart affiché seulement si la méthode du projet le permet. */
+  isAvailable(ctx: ProjectContext): boolean;
+  render(ctx: ProjectContext): ReactNode;
+}
+
 export interface FeatureModule {
   id: string;
   sections?: WorkspaceSection[];
   projectTabs?: ProjectTab[];
+  cockpitCards?: CockpitCard[];
 }

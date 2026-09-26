@@ -56,6 +56,6 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 | E-1 Configuration recommandée dans une méthode fournie | Fait : `builtin.simple` 1.4.0 et `builtin.phases` 1.1.0 ; échelles, seuils, catégories et cycle d'achat présentés comme **exemples modifiables** (validation métier à faire par un humain) |
 | E-2 Libellés d'historique du module | Fait : « budget et charge » dans l'historique du projet, « Capacité » et libellés de module dans le journal |
 | E-3 Saisie des blocs de module dans le Studio | Retenue pour une vague ultérieure (avec l'éditeur de formules, B-4) |
-| E-4 Risques critiques et dépassements au cockpit | Retenue (tranche de coordination) |
+| E-4 Risques critiques et dépassements au cockpit | Fait : point d'extension `cockpitCards`, encarts « Risques principaux » et « Budget » |
 | E-5 Ressources et comptes | Dépend de l'arbitrage A5 (UC-36) ; hypothèse réversible conservée |
 | E-6 Niveau de risque dans les vues génériques | Non retenue pour l'instant : le niveau reste visible dans l'onglet « Risques » |
