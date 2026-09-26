@@ -130,7 +130,23 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
         </Card>
       </div>
 
-      <div className="cockpit-grid cockpit-grid-2">
+      <div className="cockpit-grid">
+        <Card title="À vérifier" count={cockpit.warnings.length} tone={cockpit.warnings.length ? 'warning' : undefined} testId="alertes">
+          {cockpit.warnings.length === 0 ? (
+            <p className="muted small">Aucune alerte de contrôle.</p>
+          ) : (
+            <ul className="cockpit-list">
+              {cockpit.warnings.slice(0, 6).map((w) => (
+                <li key={w.id} className="cockpit-entry" data-item-ref={w.ref}>
+                  <button type="button" className="link-button" onClick={() => ctx.openItem(w.id)}>
+                    <span className="ref">{w.ref}</span> {w.title}
+                  </button>
+                  <span className="small muted">{w.messages.join(' ; ')}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
         <Card title="Propositions à valider" count={pending.data?.length ?? 0} testId="propositions">
           {pending.data && pending.data.length > 0 ? (
             <ul className="cockpit-list">

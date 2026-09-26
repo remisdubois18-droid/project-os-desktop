@@ -13,12 +13,16 @@ export const ACTION_LABELS: Record<string, string> = {
   rejected: 'proposition rejetée',
 };
 
+export function isDerogation(ev: HistoryEvent): boolean {
+  return ev.action === 'transitioned' && !!(ev.data as { derogation?: unknown } | null)?.derogation;
+}
+
 export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionRecord, itemsById: Map<string, Item>): { subject: string; detail: string } {
   const def = method.definition;
   if (ev.entityKind === 'project') {
     return { subject: 'Projet', detail: ev.action === 'created' ? 'Création du projet' : ev.changes.map((c) => c.field).join(', ') };
   }
-  const data = (ev.data ?? {}) as { ref?: string; title?: string; comment?: string };
+  const data = (ev.data ?? {}) as { ref?: string; title?: string; comment?: string; derogation?: { reason: string; unmetConditions?: string[] } };
   const item = itemsById.get(ev.entityId);
   const type = item ? findType(def, item.typeKey) : undefined;
   const subject = `${item?.ref ?? data.ref ?? ev.entityKind}${item ? ` « ${item.title} »` : data.title ? ` « ${data.title} »` : ''}`;
@@ -27,7 +31,13 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
     const c = ev.changes[0];
     return {
       subject,
-      detail: `${findState(wf, String(c?.before))?.label ?? c?.before} → ${findState(wf, String(c?.after))?.label ?? c?.after}${data.comment ? ` — « ${data.comment} »` : ''}`,
+      detail:
+        `${findState(wf, String(c?.before))?.label ?? c?.before} → ${findState(wf, String(c?.after))?.label ?? c?.after}` +
+        (data.derogation
+          ? ` — DÉROGATION : « ${data.derogation.reason} »${data.derogation.unmetConditions?.length ? ` (conditions non remplies : ${data.derogation.unmetConditions.join(' ; ')})` : ''}`
+          : data.comment
+            ? ` — « ${data.comment} »`
+            : ''),
     };
   }
   if (ev.action === 'updated') {

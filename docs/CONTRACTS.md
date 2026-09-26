@@ -124,3 +124,9 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-26 | Module backend | Ajout du crochet `beforeMigrate` | Additif |
 | 2026-09-26 | Méthode | Ajout de l'indicateur facultatif `blocked` sur les états de workflow (blocages du cockpit, UC-15) | Additif |
 | 2026-09-26 | Méthodes fournies | `builtin.simple` 1.1.0 (état « Bloquée » marqué `blocked`) ; 1.0.0 figée et toujours installée ; empreintes des versions figées vérifiées par `tests/unit/builtin-frozen.test.ts` | Additif |
+| 2026-09-26 | Méthode | UC-11 : champs calculés (`FieldDef.formula`, expressions déclaratives), comparaison entre champs dans les conditions (`otherField`), contrôles de cohérence par type (`rules`, gravité `error`/`warning`), transitions dérogeables (`derogable`) | Additif |
+| 2026-09-26 | API noyau / entités | `items.transition` accepte `derogation: { reason }` ; `TransitionOption.derogable` ; détails `TRANSITION_BLOCKED` : `{ reasons, derogable }` | Additif |
+| 2026-09-26 | Méthodes fournies | `builtin.simple` 1.2.0 : durée calculée, contrôle « échéance ≥ début », alerte « action en cours sans responsable » ; 1.1.0 figée | Additif |
+
+À l'intention du chantier B : l'éditeur du Studio devra, à terme, permettre de saisir formules, contrôles et
+transitions dérogeables ; en attendant, il doit **conserver** ces propriétés quand il réécrit une définition.

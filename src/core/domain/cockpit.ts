@@ -7,6 +7,7 @@ import type { FieldValue, Item } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../contracts/method';
 import { isIsoDate } from './dates';
 import { findState, findType, findWorkflow } from './method-model';
+import { evaluateRules } from './rules';
 
 export interface CockpitEntry {
   id: string;
@@ -42,6 +43,8 @@ export interface Cockpit {
   noMilestoneType: boolean;
   /** Vrai si la méthode ne définit aucun type de trait `meeting`. */
   noMeetingType: boolean;
+  /** Objets ouverts qui déclenchent une alerte de contrôle (UC-11), avec les messages. */
+  warnings: (CockpitEntry & { messages: string[] })[];
 }
 
 const OPEN: (StateCategory | null)[] = ['todo', 'active', null];
@@ -129,7 +132,18 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
       .filter((e) => e.date !== null && e.date >= today)
       .sort(byDateThenRef)[0] ?? null;
 
+  const warnings = live
+    .filter((i) => isOpen(i))
+    .map((i) => {
+      const type = findType(def, i.typeKey);
+      const messages = type ? evaluateRules(type, { title: i.title, state: i.state, fields: i.fields }).warnings.map((w) => w.message) : [];
+      return { ...entry(def, i, roleDate(type, i, 'due')), messages };
+    })
+    .filter((e) => e.messages.length > 0)
+    .sort(byDateThenRef);
+
   return {
+    warnings,
     progress,
     overdue,
     blocked,

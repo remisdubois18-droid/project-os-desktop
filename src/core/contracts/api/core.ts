@@ -102,7 +102,14 @@ export const coreParams = {
     fields: fieldValuesSchema.optional(),
   }),
   'items.availableTransitions': z.strictObject({ id: idSchema }),
-  'items.transition': z.strictObject({ id: idSchema, rev: revSchema, to: z.string().min(1), comment: shortText(2000).optional() }),
+  'items.transition': z.strictObject({
+    id: idSchema,
+    rev: revSchema,
+    to: z.string().min(1),
+    comment: shortText(2000).optional(),
+    /** Dérogation justifiée à des conditions non remplies (transition déclarée `derogable`). */
+    derogation: z.strictObject({ reason: shortText(2000).min(1) }).optional(),
+  }),
   'items.delete': z.strictObject({ id: idSchema, rev: revSchema }),
   'items.restore': z.strictObject({ id: idSchema, rev: revSchema }),
 
