@@ -1,0 +1,235 @@
+/**
+ * Application backend : réglages du poste, espace courant, dispatcher d'API et notifications.
+ * Indépendante d'Electron : le processus principal l'instancie, les tests aussi.
+ */
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import type { ApiMethod, ApiParams, ApiResponse, ApiResult } from '../../core/contracts/api';
+import { PosError, type PosErrorData } from '../../core/contracts/errors';
+import type { Actor, AppInfo, ChangeNotice, RecentWorkspace, WorkspaceInfo } from '../../core/contracts/entities';
+import { newId } from '../../core/domain/ids';
+import { ApiDispatcher, toErrorData } from '../api/dispatcher';
+import { BACKEND_MODULES } from '../modules/registry';
+import type { BackendModule, HandlerTable, ModuleContext } from '../modules/types';
+import { MANIFEST_FILE } from '../workspace/layout';
+import { WorkspaceManager, workspaceInfo } from '../workspace/manager';
+import type { Clock, WorkspaceSession } from '../workspace/session';
+import { AppSettingsStore, MAX_RECENT } from './settings';
+
+export interface BackendAppOptions {
+  settingsDir: string;
+  appName: string;
+  appVersion: string;
+  platform: string;
+  desktop: boolean;
+  /** Dossier proposé par défaut pour les nouveaux espaces (ex. Documents/Project OS). */
+  defaultWorkspacesDir: string;
+  /** Nom proposé pour le profil local lors du premier lancement. */
+  defaultUserName: string;
+  modules?: BackendModule[];
+  clock?: Clock;
+}
+
+const INVALID_FILENAME = /[<>:"/\\|?*\u0000-\u001f]/g;
+
+export function sanitizeFileName(name: string): string {
+  return name.replace(INVALID_FILENAME, ' ').replace(/\s+/g, ' ').trim().replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 80);
+}
+
+export class BackendApp {
+  readonly settings: AppSettingsStore;
+  readonly dispatcher = new ApiDispatcher();
+  readonly modules: BackendModule[];
+  private readonly manager: WorkspaceManager;
+  private session: WorkspaceSession | null = null;
+  private unsubscribeSession: (() => void) | null = null;
+  private readonly changeListeners = new Set<(n: ChangeNotice[]) => void>();
+  private readonly workspaceListeners = new Set<(w: WorkspaceInfo | null) => void>();
+  private startup: { lastWorkspace: string | null; reopenError: PosErrorData | null } = { lastWorkspace: null, reopenError: null };
+
+  constructor(readonly opts: BackendAppOptions) {
+    this.settings = new AppSettingsStore(opts.settingsDir);
+    this.modules = opts.modules ?? BACKEND_MODULES;
+    this.manager = new WorkspaceManager({
+      appVersion: opts.appVersion,
+      modules: this.modules,
+      ...(opts.clock ? { clock: opts.clock } : {}),
+    });
+    const ctx: ModuleContext = { app: this, requireSession: () => this.requireSession() };
+    for (const m of this.modules) if (m.createHandlers) this.dispatcher.register(m.createHandlers(ctx));
+  }
+
+  /* ------------------------------------------------------------ API */
+
+  /** Ajoute ou remplace des gestionnaires (ex. capacités du shell desktop). */
+  registerHandlers(table: HandlerTable, opts: { override?: boolean } = {}): void {
+    this.dispatcher.register(table, opts);
+  }
+
+  invoke(method: string, params?: unknown): Promise<ApiResponse> {
+    return this.dispatcher.invoke(method, params);
+  }
+
+  /** Appel typé : retourne le résultat ou lève une `PosError` (tests, intégrations). */
+  async call<M extends ApiMethod>(method: M, ...args: undefined extends ApiParams<M> ? [params?: ApiParams<M>] : [params: ApiParams<M>]): Promise<ApiResult<M>> {
+    const r = await this.dispatcher.invoke(method, args[0]);
+    if (!r.ok) throw new PosError(r.error.code, r.error.message, r.error.details);
+    return r.data as ApiResult<M>;
+  }
+
+  onChange(listener: (n: ChangeNotice[]) => void): () => void {
+    this.changeListeners.add(listener);
+    return () => this.changeListeners.delete(listener);
+  }
+
+  onWorkspaceChanged(listener: (w: WorkspaceInfo | null) => void): () => void {
+    this.workspaceListeners.add(listener);
+    return () => this.workspaceListeners.delete(listener);
+  }
+
+  /* ------------------------------------------------------------ Profil */
+
+  info(): AppInfo {
+    return { name: this.opts.appName, version: this.opts.appVersion, platform: this.opts.platform, desktop: this.opts.desktop };
+  }
+
+  profile(): Actor {
+    const current = this.settings.get().profile;
+    if (current) return current;
+    const profile = { id: newId(), name: this.opts.defaultUserName || 'Utilisateur' };
+    this.settings.update((s) => {
+      s.profile = profile;
+    });
+    return profile;
+  }
+
+  updateProfile(name: string): Actor {
+    const profile = { ...this.profile(), name: name.trim() };
+    this.settings.update((s) => {
+      s.profile = profile;
+    });
+    if (this.session) this.session.actor = profile;
+    return profile;
+  }
+
+  /* ------------------------------------------------------------ Espaces */
+
+  get currentSession(): WorkspaceSession | null {
+    return this.session;
+  }
+
+  requireSession(): WorkspaceSession {
+    if (!this.session) throw new PosError('WORKSPACE_NOT_OPEN', 'Aucun espace de travail n’est ouvert.');
+    return this.session;
+  }
+
+  currentInfo(): WorkspaceInfo | null {
+    return this.session ? { ...this.session.info } : null;
+  }
+
+  private rememberRecent(info: WorkspaceInfo): void {
+    this.settings.update((s) => {
+      s.lastWorkspace = info.directory;
+      s.recent = [
+        { directory: info.directory, name: info.name, lastOpenedAt: new Date().toISOString() },
+        ...s.recent.filter((r) => resolve(r.directory) !== resolve(info.directory)),
+      ].slice(0, MAX_RECENT);
+    });
+  }
+
+  private attach(session: WorkspaceSession): WorkspaceInfo {
+    this.session = session;
+    this.unsubscribeSession = session.onChange((n) => {
+      for (const l of this.changeListeners) l(n);
+    });
+    const info = { ...session.info };
+    this.rememberRecent(info);
+    for (const l of this.workspaceListeners) l(info);
+    return info;
+  }
+
+  private detach(): void {
+    this.unsubscribeSession?.();
+    this.unsubscribeSession = null;
+    this.session?.close();
+    this.session = null;
+  }
+
+  createWorkspace(directory: string, name: string): WorkspaceInfo {
+    this.closeWorkspace();
+    return this.attach(this.manager.create(directory, name, this.profile()));
+  }
+
+  openWorkspace(directory: string): WorkspaceInfo {
+    const target = resolve(directory);
+    if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
+    this.closeWorkspace();
+    return this.attach(this.manager.open(target, this.profile()));
+  }
+
+  closeWorkspace(): null {
+    if (!this.session) return null;
+    this.detach();
+    this.settings.update((s) => {
+      s.lastWorkspace = null;
+    });
+    for (const l of this.workspaceListeners) l(null);
+    return null;
+  }
+
+  renameWorkspace(name: string): WorkspaceInfo {
+    const s = this.requireSession();
+    s.tx(() => {
+      const before = s.info.name;
+      s.db.run(`UPDATE workspace_meta SET value = ? WHERE key = 'name'`, name.trim());
+      s.record({ projectId: null, entityKind: 'workspace', entityId: s.info.id, action: 'renamed', changes: [{ field: 'name', before, after: name.trim() }] });
+    });
+    s.info = workspaceInfo(s.db, s.info.directory);
+    const info = { ...s.info };
+    this.rememberRecent(info);
+    for (const l of this.workspaceListeners) l(info);
+    return info;
+  }
+
+  /**
+   * Réouvre le dernier espace utilisé au démarrage (UC-02). En cas d'échec, l'erreur est
+   * retournée pour être affichée ; les réglages ne sont pas effacés.
+   */
+  reopenLast(): { info: WorkspaceInfo | null; error: PosErrorData | null } {
+    const last = this.settings.get().lastWorkspace;
+    this.startup = { lastWorkspace: last, reopenError: null };
+    if (!last) return { info: null, error: null };
+    try {
+      return { info: this.openWorkspace(last), error: null };
+    } catch (e) {
+      this.startup.reopenError = toErrorData(e);
+      return { info: null, error: this.startup.reopenError };
+    }
+  }
+
+  startupStatus(): { lastWorkspace: string | null; reopenError: PosErrorData | null } {
+    return { ...this.startup };
+  }
+
+  recent(): RecentWorkspace[] {
+    return this.settings.get().recent.map((r) => ({ ...r, available: existsSync(join(r.directory, MANIFEST_FILE)) }));
+  }
+
+  forgetRecent(directory: string): RecentWorkspace[] {
+    this.settings.update((s) => {
+      s.recent = s.recent.filter((r) => resolve(r.directory) !== resolve(directory));
+    });
+    return this.recent();
+  }
+
+  suggestDirectory(name: string): string {
+    const base = sanitizeFileName(name) || 'Mon espace';
+    let candidate = join(this.opts.defaultWorkspacesDir, base);
+    for (let i = 2; existsSync(candidate); i++) candidate = join(this.opts.defaultWorkspacesDir, `${base} (${i})`);
+    return candidate;
+  }
+
+  dispose(): void {
+    this.detach();
+  }
+}

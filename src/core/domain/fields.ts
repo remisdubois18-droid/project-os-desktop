@@ -1,0 +1,138 @@
+/**
+ * Validation et normalisation des valeurs de champs selon leur définition (UC-07).
+ * Fonctions pures : utilisées par le backend (autorité) et par l'interface (retour immédiat).
+ */
+import type { FieldValue, FieldValues } from '../contracts/entities';
+import type { Issue } from '../contracts/errors';
+import type { FieldDef } from '../contracts/method';
+import { isIsoDate } from './dates';
+
+export const TEXT_MAX = 500;
+export const LONGTEXT_MAX = 100_000;
+
+export interface NormalizeResult {
+  values: FieldValues;
+  issues: Issue[];
+}
+
+/**
+ * Normalise une valeur brute : chaînes vides → null, espaces superflus retirés.
+ * Retourne une erreur lisible si la valeur est incompatible avec le type du champ.
+ */
+export function normalizeFieldValue(def: FieldDef, raw: unknown): { value: FieldValue; issue?: string } {
+  if (raw === undefined || raw === null) return { value: null };
+  const label = `« ${def.label} »`;
+  switch (def.type) {
+    case 'text':
+    case 'person':
+    case 'url':
+    case 'longtext': {
+      if (typeof raw !== 'string') return { value: null, issue: `${label} doit être un texte.` };
+      const value = def.type === 'longtext' ? raw.replace(/\s+$/u, '') : raw.trim();
+      if (value === '') return { value: null };
+      const max = def.type === 'longtext' ? LONGTEXT_MAX : TEXT_MAX;
+      if (value.length > max) return { value: null, issue: `${label} dépasse ${max} caractères.` };
+      if (def.type === 'url' && !/^(https?:\/\/|mailto:|file:)/i.test(value)) {
+        return { value: null, issue: `${label} doit commencer par http://, https://, mailto: ou file:.` };
+      }
+      return { value };
+    }
+    case 'number': {
+      const n = typeof raw === 'string' ? (raw.trim() === '' ? NaN : Number(raw.replace(',', '.'))) : raw;
+      if (typeof raw === 'string' && raw.trim() === '') return { value: null };
+      if (typeof n !== 'number' || !Number.isFinite(n)) return { value: null, issue: `${label} doit être un nombre.` };
+      if (def.min !== undefined && n < def.min) return { value: null, issue: `${label} doit être ≥ ${def.min}.` };
+      if (def.max !== undefined && n > def.max) return { value: null, issue: `${label} doit être ≤ ${def.max}.` };
+      return { value: n };
+    }
+    case 'boolean':
+      if (typeof raw !== 'boolean') return { value: null, issue: `${label} doit être vrai ou faux.` };
+      return { value: raw };
+    case 'date':
+      if (raw === '') return { value: null };
+      if (!isIsoDate(raw)) return { value: null, issue: `${label} doit être une date valide (AAAA-MM-JJ).` };
+      return { value: raw };
+    case 'enum': {
+      if (raw === '') return { value: null };
+      const keys = (def.options ?? []).map((o) => o.key);
+      if (typeof raw !== 'string' || !keys.includes(raw)) return { value: null, issue: `${label} : option inconnue.` };
+      return { value: raw };
+    }
+    case 'multienum': {
+      const keys = (def.options ?? []).map((o) => o.key);
+      if (!Array.isArray(raw) || raw.some((v) => typeof v !== 'string' || !keys.includes(v))) {
+        return { value: null, issue: `${label} : option inconnue.` };
+      }
+      const unique = [...new Set(raw as string[])];
+      return { value: unique.length ? unique : null };
+    }
+    case 'reference':
+      if (raw === '') return { value: null };
+      if (typeof raw !== 'string') return { value: null, issue: `${label} doit référencer un objet.` };
+      return { value: raw };
+  }
+}
+
+/**
+ * Applique un correctif partiel à des valeurs existantes.
+ * Clé absente = inchangée ; `null` = effacée ; clé inconnue = erreur.
+ */
+export function applyFieldPatch(defs: FieldDef[], current: FieldValues, patch: Record<string, unknown>): NormalizeResult {
+  const byKey = new Map(defs.map((d) => [d.key, d]));
+  const values: FieldValues = { ...current };
+  const issues: Issue[] = [];
+  for (const [key, raw] of Object.entries(patch)) {
+    const def = byKey.get(key);
+    if (!def) {
+      issues.push({ path: `fields.${key}`, message: `Champ inconnu : ${key}.` });
+      continue;
+    }
+    const { value, issue } = normalizeFieldValue(def, raw);
+    if (issue) issues.push({ path: `fields.${key}`, message: issue });
+    else if (value === null) delete values[key];
+    else values[key] = value;
+  }
+  return { values, issues };
+}
+
+/** Valeurs initiales d'un nouvel objet : valeurs par défaut de la définition puis saisie. */
+export function initialFieldValues(defs: FieldDef[], input: Record<string, unknown> = {}): NormalizeResult {
+  const defaults: Record<string, unknown> = {};
+  for (const def of defs) {
+    if (def.defaultValue !== undefined && !(def.key in input)) defaults[def.key] = def.defaultValue;
+  }
+  return applyFieldPatch(defs, {}, { ...defaults, ...input });
+}
+
+/** Champs obligatoires non renseignés. */
+export function missingRequired(defs: FieldDef[], values: FieldValues): Issue[] {
+  return defs
+    .filter((d) => d.required && isEmpty(values[d.key]))
+    .map((d) => ({ path: `fields.${d.key}`, message: `Le champ « ${d.label} » est obligatoire.` }));
+}
+
+export function isEmpty(value: FieldValue | undefined): boolean {
+  return value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
+}
+
+/** Libellé d'affichage d'une valeur (options, dates, booléens). */
+export function displayValue(def: FieldDef | undefined, value: FieldValue | undefined): string {
+  if (value === undefined || value === null) return '';
+  if (!def) return Array.isArray(value) ? value.join(', ') : String(value);
+  switch (def.type) {
+    case 'enum':
+      return def.options?.find((o) => o.key === value)?.label ?? String(value);
+    case 'multienum':
+      return (Array.isArray(value) ? value : [String(value)])
+        .map((v) => def.options?.find((o) => o.key === v)?.label ?? v)
+        .join(', ');
+    case 'boolean':
+      return value ? 'Oui' : 'Non';
+    case 'date': {
+      const s = String(value);
+      return /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : s;
+    }
+    default:
+      return Array.isArray(value) ? value.join(', ') : String(value);
+  }
+}

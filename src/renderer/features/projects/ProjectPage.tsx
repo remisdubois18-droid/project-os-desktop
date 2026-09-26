@@ -1,0 +1,135 @@
+/**
+ * Page projet : onglets issus des vues de la méthode, des modules et du noyau.
+ * Toutes les vues partagent la même liste d'objets, rechargée après chaque écriture validée.
+ */
+import { useMemo, useState } from 'react';
+import type { ChangeNotice } from '../../../core/contracts/entities';
+import type { ViewDef } from '../../../core/contracts/method';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, ErrorBanner, Spinner, Tabs } from '../../components/ui';
+import { projectTabs } from '../registry';
+import type { ProjectContext } from '../types';
+import { ItemEditor, type EditorTarget } from './ItemEditor';
+import { ProjectHistory } from './ProjectHistory';
+import { ProjectSheet } from './ProjectSheet';
+import { CalendarView } from './views/CalendarView';
+import { KanbanView } from './views/KanbanView';
+import { ListView } from './views/ListView';
+import { TimelineView } from './views/TimelineView';
+
+function renderView(view: ViewDef, ctx: ProjectContext) {
+  switch (view.kind) {
+    case 'list':
+      return <ListView view={view} ctx={ctx} />;
+    case 'kanban':
+      return <KanbanView view={view} ctx={ctx} />;
+    case 'timeline':
+      return <TimelineView view={view} ctx={ctx} />;
+    case 'calendar':
+      return <CalendarView view={view} ctx={ctx} />;
+  }
+}
+
+export function ProjectPage({ projectId, initialTab }: { projectId: string; initialTab?: string | undefined }) {
+  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
+  const detail = useQuery(() => call('projects.get', { id: projectId }), [projectId], concerns);
+  const items = useQuery(() => call('items.list', { projectId }), [projectId], concerns);
+  const [tab, setTab] = useState<string | null>(initialTab ?? null);
+  const [editor, setEditor] = useState<EditorTarget | null>(null);
+  const [createMenu, setCreateMenu] = useState(false);
+
+  const ctx: ProjectContext | null = useMemo(
+    () =>
+      detail.data && items.data
+        ? {
+            project: detail.data.project,
+            method: detail.data.method,
+            items: items.data,
+            openItem: (id) => setEditor({ mode: 'edit', itemId: id }),
+            createItem: (typeKey, preset) => setEditor({ mode: 'create', typeKey, ...(preset ? { preset } : {}) }),
+          }
+        : null,
+    [detail.data, items.data],
+  );
+
+  if (detail.error) return <div className="page"><ErrorBanner error={detail.error} /></div>;
+  if (!ctx) return <div className="page"><Spinner /></div>;
+
+  const def = ctx.method.definition;
+  const moduleTabs = projectTabs().filter((t) => t.isAvailable(ctx));
+  const tabs = [
+    ...def.views.map((v) => ({ key: `view:${v.key}`, label: v.label })),
+    ...moduleTabs.map((t) => ({ key: `tab:${t.key}`, label: t.label })),
+    { key: 'sheet', label: 'Fiche projet' },
+    { key: 'history', label: 'Historique' },
+  ];
+  const active = tab && tabs.some((t) => t.key === tab) ? tab : tabs[0]!.key;
+  const activeView = active.startsWith('view:') ? def.views.find((v) => `view:${v.key}` === active) : undefined;
+  const activeModuleTab = active.startsWith('tab:') ? moduleTabs.find((t) => `tab:${t.key}` === active) : undefined;
+  const creatable = def.objectTypes;
+  const primaryType = (activeView && creatable.find((t) => activeView.typeKeys.includes(t.key))) ?? creatable.find((t) => t.traits.includes('action')) ?? creatable[0];
+  const { project } = ctx;
+
+  return (
+    <div className="page page-project">
+      <header className="page-header">
+        <div>
+          <h1>
+            {project.name}
+            {project.code && <span className="muted"> · {project.code}</span>}
+          </h1>
+          <div className="project-meta">
+            <Badge title="Méthode et version épinglées pour ce projet">
+              {ctx.method.name} · v{project.methodVersion}
+            </Badge>
+            {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
+            <span className="muted small">{ctx.items.length} élément(s)</span>
+          </div>
+        </div>
+        {project.status === 'active' && primaryType && (
+          <div className="create-group">
+            <Button variant="primary" onClick={() => ctx.createItem(primaryType.key)}>
+              + {primaryType.label}
+            </Button>
+            {creatable.length > 1 && (
+              <div className="menu-anchor">
+                <Button aria-haspopup="menu" aria-expanded={createMenu} onClick={() => setCreateMenu(!createMenu)} aria-label="Créer un autre type d’élément">
+                  ▾
+                </Button>
+                {createMenu && (
+                  <ul className="menu" role="menu">
+                    {creatable.map((t) => (
+                      <li key={t.key} role="none">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setCreateMenu(false);
+                            ctx.createItem(t.key);
+                          }}
+                        >
+                          {t.label}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </header>
+      <Tabs label="Vues du projet" tabs={tabs} active={active} onChange={setTab} />
+      <div className="tab-panel" role="tabpanel">
+        {activeView && renderView(activeView, ctx)}
+        {activeModuleTab && activeModuleTab.render(ctx)}
+        {active === 'sheet' && <ProjectSheet project={project} method={ctx.method} />}
+        {active === 'history' && <ProjectHistory ctx={ctx} />}
+      </div>
+      {editor && (
+        <ItemEditor target={editor} method={ctx.method} items={ctx.items} projectId={project.id} onClose={() => setEditor(null)} />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,23 @@
+/**
+ * Capacités du shell desktop : indisponibles hors Electron. Le processus principal remplace
+ * ces gestionnaires par les implémentations natives (src/main/shell-handlers.ts).
+ */
+import type { ShellApi } from '../../../core/contracts/api';
+import { PosError } from '../../../core/contracts/errors';
+import type { BackendModule, Handlers } from '../types';
+
+const unsupported = (): never => {
+  throw new PosError('UNSUPPORTED', 'Cette opération nécessite l’application desktop.');
+};
+
+export const shellModule: BackendModule = {
+  id: 'shell',
+  migrations: [],
+  createHandlers: (): Handlers<keyof ShellApi & string> => ({
+    'shell.chooseDirectory': unsupported,
+    'shell.chooseFile': unsupported,
+    'shell.chooseSaveFile': unsupported,
+    'shell.openPath': unsupported,
+    'shell.showItemInFolder': unsupported,
+  }),
+};

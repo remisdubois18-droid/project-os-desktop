@@ -1,0 +1,115 @@
+/** Vue Calendrier mensuel : objets placés à leur date (rôle date, sinon échéance). */
+import { useMemo, useState } from 'react';
+import type { Item } from '../../../../core/contracts/entities';
+import type { ViewDef } from '../../../../core/contracts/method';
+import { toIsoDate } from '../../../../core/domain/dates';
+import { findType, stateCategory } from '../../../../core/domain/method-model';
+import { Button } from '../../../components/ui';
+import type { ProjectContext } from '../../types';
+import { dateOf, typeColor } from './common';
+
+const MONTH_NAMES = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const DAY_NAMES = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+const MAX_PER_DAY = 4;
+
+export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
+  const def = ctx.method.definition;
+  const now = new Date();
+  const [month, setMonth] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  const today = toIsoDate(now);
+
+  const { byDate, undated } = useMemo(() => {
+    const map = new Map<string, Item[]>();
+    let none = 0;
+    for (const i of ctx.items.filter((x) => view.typeKeys.includes(x.typeKey))) {
+      const d = dateOf(def, i, 'date', 'due');
+      if (!d) {
+        none++;
+        continue;
+      }
+      map.set(d, [...(map.get(d) ?? []), i]);
+    }
+    return { byDate: map, undated: none };
+  }, [ctx.items, view.typeKeys, def]);
+
+  const first = new Date(month.y, month.m, 1);
+  const offset = (first.getDay() + 6) % 7;
+  const start = new Date(month.y, month.m, 1 - offset);
+  const cells = Array.from({ length: 42 }, (_, k) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + k));
+  const weeks = [0, 1, 2, 3, 4, 5].map((w) => cells.slice(w * 7, w * 7 + 7)).filter((w, idx) => idx < 5 || w[0]!.getMonth() === month.m);
+  const shift = (delta: number) => setMonth(({ y, m }) => ({ y: m + delta < 0 ? y - 1 : m + delta > 11 ? y + 1 : y, m: (m + delta + 12) % 12 }));
+
+  return (
+    <div className="view calendar" data-view={view.key}>
+      <div className="view-toolbar">
+        <Button size="sm" onClick={() => shift(-1)} aria-label="Mois précédent">
+          ‹
+        </Button>
+        <Button size="sm" onClick={() => setMonth({ y: now.getFullYear(), m: now.getMonth() })}>
+          Aujourd’hui
+        </Button>
+        <Button size="sm" onClick={() => shift(1)} aria-label="Mois suivant">
+          ›
+        </Button>
+        <h2 className="calendar-title" aria-live="polite">
+          {MONTH_NAMES[month.m]} {month.y}
+        </h2>
+        <span className="legend">
+          {view.typeKeys.map((k) => (
+            <span key={k} className="legend-item">
+              <span className="legend-swatch" style={{ background: typeColor(def, k) }} />
+              {findType(def, k)?.pluralLabel}
+            </span>
+          ))}
+        </span>
+        {undated > 0 && <span className="muted small">{undated} élément(s) sans date non affiché(s)</span>}
+      </div>
+      <table className="calendar-grid">
+        <thead>
+          <tr>
+            {DAY_NAMES.map((d) => (
+              <th key={d} scope="col">
+                {d}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {weeks.map((week, w) => (
+            <tr key={w}>
+              {week.map((day) => {
+                const iso = toIsoDate(day);
+                const list = byDate.get(iso) ?? [];
+                const outside = day.getMonth() !== month.m;
+                return (
+                  <td key={iso} className={`${outside ? 'outside' : ''} ${iso === today ? 'today' : ''}`} data-date={iso}>
+                    <div className="calendar-day-number">{day.getDate()}</div>
+                    <ul className="calendar-items">
+                      {list.slice(0, MAX_PER_DAY).map((i) => {
+                        const cat = stateCategory(def, i.typeKey, i.state);
+                        return (
+                          <li key={i.id} data-item-ref={i.ref}>
+                            <button
+                              type="button"
+                              className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? 'closed' : ''}`}
+                              style={{ borderLeftColor: typeColor(def, i.typeKey) }}
+                              onClick={() => ctx.openItem(i.id)}
+                              title={`${i.ref} — ${i.title}`}
+                            >
+                              <span className="ref">{i.ref}</span> {i.title}
+                            </button>
+                          </li>
+                        );
+                      })}
+                      {list.length > MAX_PER_DAY && <li className="small muted">+{list.length - MAX_PER_DAY} autre(s)</li>}
+                    </ul>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

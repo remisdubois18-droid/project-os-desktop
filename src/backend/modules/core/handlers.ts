@@ -1,0 +1,55 @@
+/** Gestionnaires de l'API du noyau : traduction directe vers les services. */
+import type { CoreApi } from '../../../core/contracts/api';
+import type { Handlers, ModuleContext } from '../types';
+
+export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi & string> {
+  const s = () => ctx.requireSession();
+  return {
+    'app.info': () => ctx.app.info(),
+    'app.startup': () => ctx.app.startupStatus(),
+    'profile.get': () => ctx.app.profile(),
+    'profile.update': (p) => ctx.app.updateProfile(p.name),
+
+    'workspace.current': () => ctx.app.currentInfo(),
+    'workspace.recent': () => ctx.app.recent(),
+    'workspace.suggestDirectory': (p) => ctx.app.suggestDirectory(p.name),
+    'workspace.create': (p) => ctx.app.createWorkspace(p.directory, p.name),
+    'workspace.open': (p) => ctx.app.openWorkspace(p.directory),
+    'workspace.close': () => ctx.app.closeWorkspace(),
+    'workspace.forgetRecent': (p) => ctx.app.forgetRecent(p.directory),
+    'workspace.rename': (p) => ctx.app.renameWorkspace(p.name),
+
+    'methods.list': (p) => s().methods.list(p ?? {}),
+    'methods.get': (p) => s().methods.get(p.key, p.version),
+    'methods.validate': (p) => ({ issues: s().methods.validate(p.definition) }),
+    'methods.createDraft': (p) => s().methods.createDraft(p),
+    'methods.updateDraft': (p) => s().methods.updateDraft(p.key, p.version, p.definition),
+    'methods.deleteDraft': (p) => s().methods.deleteDraft(p.key, p.version),
+    'methods.publish': (p) => s().methods.publish(p.key, p.version),
+
+    'projects.list': (p) => s().projects.list(p ?? {}),
+    'projects.get': (p) => s().projects.detail(p.id),
+    'projects.create': (p) => s().projects.create(p),
+    'projects.update': (p) => s().projects.update(p),
+
+    'items.list': (p) => s().items.list(p),
+    'items.get': (p) => s().items.get(p.id),
+    'items.create': (p) => s().items.create(p),
+    'items.update': (p) => s().items.update(p),
+    'items.availableTransitions': (p) => s().items.availableTransitions(p.id),
+    'items.transition': (p) => s().items.transition(p),
+    'items.delete': (p) => s().items.delete(p),
+    'items.restore': (p) => s().items.restore(p),
+
+    'links.list': (p) => s().links.list(p),
+    'links.create': (p) => s().links.create(p),
+    'links.delete': (p) => s().links.delete(p.id),
+
+    'proposals.list': (p) => s().proposals.list(p),
+    'proposals.create': (p) => s().proposals.create(p),
+    'proposals.accept': (p) => s().proposals.accept(p),
+    'proposals.reject': (p) => s().proposals.reject(p),
+
+    'history.list': (p) => s().history.list(p ?? {}),
+  };
+}

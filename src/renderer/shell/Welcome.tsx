@@ -1,0 +1,174 @@
+/** Accueil sans espace ouvert : créer, ouvrir ou rouvrir un espace de travail local (UC-02). */
+import { useEffect, useState, type FormEvent } from 'react';
+import type { PosErrorData } from '../../core/contracts/errors';
+import { ApiError, call, joinPath, toApiError } from '../api/client';
+import { useQuery } from '../api/hooks';
+import { Button, ErrorBanner, FormField, formatDateTime } from '../components/ui';
+
+function sanitize(name: string): string {
+  return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Mon espace';
+}
+
+export function Welcome({ startupError }: { startupError: PosErrorData | null }) {
+  const info = useQuery(() => call('app.info'), []);
+  const recent = useQuery(() => call('workspace.recent'), []);
+  const [name, setName] = useState('Mon espace');
+  const [directory, setDirectory] = useState('');
+  const [dirEdited, setDirEdited] = useState(false);
+  const [userName, setUserName] = useState('');
+  const [openPath, setOpenPath] = useState('');
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void call('profile.get').then((p) => setUserName(p.name));
+  }, []);
+
+  useEffect(() => {
+    if (dirEdited) return;
+    let active = true;
+    void call('workspace.suggestDirectory', { name: sanitize(name) }).then((d) => active && setDirectory(d));
+    return () => {
+      active = false;
+    };
+  }, [name, dirEdited]);
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const create = (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      if (userName.trim()) await call('profile.update', { name: userName.trim() });
+      await call('workspace.create', { directory: directory.trim(), name: name.trim() });
+    });
+  };
+
+  const browseCreate = () =>
+    void run(async () => {
+      const parent = await call('shell.chooseDirectory', { title: 'Dossier dans lequel créer l’espace' });
+      if (parent) {
+        setDirectory(joinPath(parent, sanitize(name)));
+        setDirEdited(true);
+      }
+    });
+
+  const browseOpen = () =>
+    void run(async () => {
+      const dir = await call('shell.chooseDirectory', { title: 'Dossier de l’espace à ouvrir' });
+      if (dir) await call('workspace.open', { directory: dir });
+    });
+
+  const openTyped = (e: FormEvent) => {
+    e.preventDefault();
+    if (openPath.trim()) void run(() => call('workspace.open', { directory: openPath.trim() }));
+  };
+
+  const desktop = info.data?.desktop ?? false;
+
+  return (
+    <main className="welcome">
+      <header className="welcome-header">
+        <h1>Project OS</h1>
+        <p className="muted">
+          Vos projets, méthodes, actions et décisions dans un espace de travail local, sans serveur ni connexion obligatoire.
+        </p>
+      </header>
+
+      {startupError && <ErrorBanner error={startupError} title="Le dernier espace utilisé n’a pas pu être rouvert." />}
+      <ErrorBanner error={error} />
+
+      <div className="welcome-grid">
+        <section className="card" aria-labelledby="create-title">
+          <h2 id="create-title">Créer un espace de travail</h2>
+          <p className="muted">Un espace est un dossier de votre PC qui contient vos projets. Vous pourrez le sauvegarder ou le déplacer.</p>
+          <form onSubmit={create}>
+            <FormField label="Nom de l’espace" htmlFor="ws-name" required>
+              <input id="ws-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
+            </FormField>
+            <FormField label="Dossier de l’espace" htmlFor="ws-dir" required hint="Le dossier sera créé s’il n’existe pas ; il doit être vide.">
+              <div className="input-row">
+                <input
+                  id="ws-dir"
+                  value={directory}
+                  onChange={(e) => {
+                    setDirectory(e.target.value);
+                    setDirEdited(true);
+                  }}
+                  required
+                />
+                {desktop && (
+                  <Button onClick={browseCreate} disabled={busy}>
+                    Parcourir…
+                  </Button>
+                )}
+              </div>
+            </FormField>
+            <FormField label="Votre nom" htmlFor="ws-user" hint="Utilisé dans l’historique pour indiquer qui a fait quoi.">
+              <input id="ws-user" value={userName} onChange={(e) => setUserName(e.target.value)} maxLength={120} />
+            </FormField>
+            <Button variant="primary" type="submit" disabled={busy || !name.trim() || !directory.trim()}>
+              Créer l’espace
+            </Button>
+          </form>
+        </section>
+
+        <section className="card" aria-labelledby="open-title">
+          <h2 id="open-title">Ouvrir un espace existant</h2>
+          {desktop && (
+            <p>
+              <Button onClick={browseOpen} disabled={busy}>
+                Choisir le dossier d’un espace…
+              </Button>
+            </p>
+          )}
+          <form onSubmit={openTyped} className="input-row">
+            <label htmlFor="open-path" className="sr-only">
+              Chemin d’un espace existant
+            </label>
+            <input id="open-path" placeholder="Chemin d’un espace existant" value={openPath} onChange={(e) => setOpenPath(e.target.value)} />
+            <Button type="submit" disabled={busy || !openPath.trim()}>
+              Ouvrir
+            </Button>
+          </form>
+
+          <h3>Espaces récents</h3>
+          {recent.data && recent.data.length === 0 && <p className="muted">Aucun espace récent.</p>}
+          <ul className="recent-list">
+            {recent.data?.map((r) => (
+              <li key={r.directory}>
+                <button
+                  type="button"
+                  className="recent-open"
+                  disabled={busy || !r.available}
+                  onClick={() => void run(() => call('workspace.open', { directory: r.directory }))}
+                >
+                  <span className="recent-name">{r.name}</span>
+                  <span className="recent-path">{r.directory}</span>
+                  <span className="recent-date">
+                    {r.available ? `Ouvert le ${formatDateTime(r.lastOpenedAt)}` : 'Dossier introuvable (déplacé ou supprimé)'}
+                  </span>
+                </button>
+                <Button size="sm" variant="ghost" aria-label={`Retirer ${r.name} de la liste`} onClick={() => void run(async () => { await call('workspace.forgetRecent', { directory: r.directory }); recent.reload(); })}>
+                  Retirer
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+      <footer className="welcome-footer muted">
+        {info.data && `${info.data.name} ${info.data.version} · fonctionne hors ligne · nom de produit provisoire`}
+      </footer>
+    </main>
+  );
+}

@@ -1,0 +1,77 @@
+/** Liste des projets de l'espace et création (UC-04, UC-05). */
+import { useState } from 'react';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
+import { useNavigation } from '../../shell/navigation';
+import { NewProjectWizard } from './NewProjectWizard';
+
+const STATUS_LABEL = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' } as const;
+
+export function ProjectsPage() {
+  const { navigate } = useNavigation();
+  const projects = useQuery(() => call('projects.list'), []);
+  const [creating, setCreating] = useState(false);
+
+  return (
+    <div className="page">
+      <header className="page-header">
+        <div>
+          <h1>Projets</h1>
+          <p className="muted">Chaque projet suit une méthode et une version précises.</p>
+        </div>
+        <Button variant="primary" onClick={() => setCreating(true)}>
+          Nouveau projet
+        </Button>
+      </header>
+      <ErrorBanner error={projects.error} />
+      {projects.loading && !projects.data && <Spinner />}
+      {projects.data && projects.data.length === 0 && (
+        <EmptyState
+          title="Aucun projet pour l’instant"
+          action={
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              Créer mon premier projet
+            </Button>
+          }
+        >
+          Choisissez une méthode fournie ou la méthode vierge, puis donnez un nom au projet.
+        </EmptyState>
+      )}
+      <ul className="project-grid">
+        {projects.data?.map((p) => {
+          const open = p.counts.todo + p.counts.active;
+          return (
+            <li key={p.id}>
+              <button type="button" className="project-card" onClick={() => navigate({ kind: 'project', projectId: p.id })}>
+                <span className="project-card-title">
+                  {p.name}
+                  {p.code && <span className="muted"> · {p.code}</span>}
+                </span>
+                <span className="project-card-meta">
+                  <Badge>
+                    {p.methodName} v{p.methodVersion}
+                  </Badge>
+                  {p.status !== 'active' && <Badge tone="warning">{STATUS_LABEL[p.status]}</Badge>}
+                </span>
+                <span className="project-card-counts">
+                  {open} en cours ou à faire · {p.counts.done} terminé{p.counts.done > 1 ? 's' : ''}
+                </span>
+                <span className="muted small">Modifié le {formatDateTime(p.updatedAt)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {creating && (
+        <NewProjectWizard
+          onClose={() => setCreating(false)}
+          onCreated={(id) => {
+            setCreating(false);
+            navigate({ kind: 'project', projectId: id });
+          }}
+        />
+      )}
+    </div>
+  );
+}

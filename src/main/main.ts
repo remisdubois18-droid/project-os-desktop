@@ -1,0 +1,165 @@
+/**
+ * Processus principal Electron : fenêtre sécurisée, pont IPC vers le backend, capacités natives.
+ * Aucune logique métier ici : elle vit dans src/backend et src/core.
+ */
+import { app, BrowserWindow, dialog, ipcMain, Menu, type MenuItemConstructorOptions } from 'electron';
+import { userInfo } from 'node:os';
+import { join } from 'node:path';
+import { BackendApp } from '../backend/app/backend-app';
+import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
+import { createShellHandlers } from './shell-handlers';
+
+const APP_NAME = 'Project OS';
+const DEV_URL = process.env.PROJECT_OS_DEV_URL;
+
+// Isolation des tests de bout en bout et des profils portables.
+if (process.env.PROJECT_OS_USER_DATA) app.setPath('userData', process.env.PROJECT_OS_USER_DATA);
+app.setName(APP_NAME);
+// Interface en français : formats de date et libellés natifs de Chromium.
+app.commandLine.appendSwitch('lang', 'fr');
+
+let mainWindow: BrowserWindow | null = null;
+let backend: BackendApp | null = null;
+
+function send<E extends keyof AppEventMap>(event: E, payload: AppEventMap[E]): void {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC_EVENT_CHANNEL, { event, payload });
+}
+
+function isTrustedSender(url: string): boolean {
+  return url.startsWith('file://') || (!!DEV_URL && url.startsWith(DEV_URL));
+}
+
+function safeUserName(): string {
+  try {
+    return userInfo().username;
+  } catch {
+    return 'Utilisateur';
+  }
+}
+
+function buildMenu(): void {
+  const isDev = !app.isPackaged;
+  const template: MenuItemConstructorOptions[] = [
+    { label: 'Fichier', submenu: [{ role: 'quit', label: 'Quitter' }] },
+    {
+      label: 'Édition',
+      submenu: [
+        { role: 'undo', label: 'Annuler' },
+        { role: 'redo', label: 'Rétablir' },
+        { type: 'separator' },
+        { role: 'cut', label: 'Couper' },
+        { role: 'copy', label: 'Copier' },
+        { role: 'paste', label: 'Coller' },
+        { role: 'selectAll', label: 'Tout sélectionner' },
+      ],
+    },
+    {
+      label: 'Affichage',
+      submenu: [
+        { role: 'zoomIn', label: 'Zoom avant' },
+        { role: 'zoomOut', label: 'Zoom arrière' },
+        { role: 'resetZoom', label: 'Taille réelle' },
+        { type: 'separator' },
+        { role: 'togglefullscreen', label: 'Plein écran' },
+        ...(isDev ? ([{ type: 'separator' }, { role: 'reload', label: 'Recharger' }, { role: 'toggleDevTools', label: 'Outils de développement' }] as MenuItemConstructorOptions[]) : []),
+      ],
+    },
+    {
+      label: 'Aide',
+      submenu: [
+        {
+          label: `À propos de ${APP_NAME}`,
+          click: () =>
+            void dialog.showMessageBox({
+              type: 'info',
+              title: `À propos de ${APP_NAME}`,
+              message: `${APP_NAME} ${app.getVersion()}`,
+              detail: 'Gestion de projets locale et configurable. Nom de produit provisoire.',
+            }),
+        },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 840,
+    minWidth: 960,
+    minHeight: 600,
+    title: APP_NAME,
+    show: false,
+    backgroundColor: '#f5f6f8',
+    webPreferences: {
+      preload: join(__dirname, '../preload/preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      spellcheck: true,
+    },
+  });
+  mainWindow.once('ready-to-show', () => mainWindow?.show());
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.on('will-navigate', (e, url) => {
+    if (!isTrustedSender(url)) e.preventDefault();
+  });
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+  if (DEV_URL) void mainWindow.loadURL(DEV_URL);
+  else void mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+
+  app.whenReady().then(() => {
+    backend = new BackendApp({
+      settingsDir: app.getPath('userData'),
+      appName: APP_NAME,
+      appVersion: app.getVersion(),
+      platform: process.platform,
+      desktop: true,
+      defaultWorkspacesDir: process.env.PROJECT_OS_WORKSPACES_DIR ?? join(app.getPath('documents'), APP_NAME),
+      defaultUserName: safeUserName(),
+    });
+    const b = backend;
+    b.registerHandlers(
+      createShellHandlers(
+        () => mainWindow,
+        () => b.currentSession?.info.directory ?? null,
+      ),
+      { override: true },
+    );
+    ipcMain.handle(IPC_INVOKE_CHANNEL, async (event, payload: { method?: unknown; params?: unknown }) => {
+      if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) {
+        return { ok: false, error: { code: 'FORBIDDEN', message: 'Origine non autorisée.' } };
+      }
+      if (typeof payload?.method !== 'string') {
+        return { ok: false, error: { code: 'VALIDATION', message: 'Appel invalide.' } };
+      }
+      return b.invoke(payload.method, payload.params);
+    });
+    b.onChange((notices) => send('data.changed', notices));
+    b.onWorkspaceChanged((info) => send('workspace.changed', info));
+    b.reopenLast();
+    buildMenu();
+    createWindow();
+  });
+
+  app.on('window-all-closed', () => app.quit());
+  app.on('will-quit', () => {
+    backend?.dispose();
+    backend = null;
+  });
+}

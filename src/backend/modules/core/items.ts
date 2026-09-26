@@ -1,0 +1,260 @@
+/**
+ * Objets de projet (actions, décisions, réunions…) : identité stable, référence lisible,
+ * valeurs validées selon la méthode, transitions de workflow contrôlées (UC-07, UC-10, UC-16).
+ * Toutes les vues lisent et écrivent ces mêmes objets : il n'existe aucune copie par vue.
+ */
+import { PosError, type Issue } from '../../../core/contracts/errors';
+import type { FieldValues, Item, Project, Provenance, TransitionOption } from '../../../core/contracts/entities';
+import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import { diffRecords } from '../../../core/domain/diff';
+import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
+import { newId } from '../../../core/domain/ids';
+import { findType, findWorkflow } from '../../../core/domain/method-model';
+import { checkTransition, transitionOptions } from '../../../core/domain/workflow';
+import { parseJson } from '../../util/json';
+import type { WorkspaceSession } from '../../workspace/session';
+import { notFound, requireRev } from './errors';
+
+interface ItemRow {
+  id: string;
+  project_id: string;
+  type_key: string;
+  ref: string;
+  seq: number;
+  title: string;
+  state: string | null;
+  fields: string;
+  origin: string;
+  created_at: string;
+  created_by: string;
+  updated_at: string;
+  updated_by: string;
+  rev: number;
+  deleted_at: string | null;
+}
+
+export function toItem(r: ItemRow): Item {
+  return {
+    id: r.id,
+    projectId: r.project_id,
+    typeKey: r.type_key,
+    ref: r.ref,
+    title: r.title,
+    state: r.state,
+    fields: parseJson<FieldValues>(r.fields, {}),
+    origin: parseJson<Provenance>(r.origin, { kind: 'manual' }),
+    createdAt: r.created_at,
+    createdBy: r.created_by,
+    updatedAt: r.updated_at,
+    updatedBy: r.updated_by,
+    rev: Number(r.rev),
+    deletedAt: r.deleted_at,
+  };
+}
+
+export class ItemService {
+  constructor(private readonly s: WorkspaceSession) {}
+
+  get(id: string): Item {
+    const row = this.s.db.get<ItemRow>('SELECT * FROM items WHERE id = ?', id);
+    if (!row) throw notFound('Élément', id);
+    return toItem(row);
+  }
+
+  list(params: { projectId: string; typeKeys?: string[] | undefined; ids?: string[] | undefined; includeDeleted?: boolean | undefined }): Item[] {
+    this.s.projects.get(params.projectId);
+    const rows = this.s.db.all<ItemRow>(
+      `SELECT * FROM items WHERE project_id = ? AND (? = 1 OR deleted_at IS NULL) ORDER BY type_key, seq`,
+      params.projectId,
+      params.includeDeleted ? 1 : 0,
+    );
+    return rows
+      .filter((r) => !params.typeKeys || params.typeKeys.includes(r.type_key))
+      .filter((r) => !params.ids || params.ids.includes(r.id))
+      .map(toItem);
+  }
+
+  private context(projectId: string, typeKey: string): { project: Project; def: MethodDefinition; type: ObjectTypeDef } {
+    const project = this.s.projects.get(projectId);
+    const def = this.s.projects.methodOf(project);
+    const type = findType(def, typeKey);
+    if (!type) throw new PosError('VALIDATION', `Le type « ${typeKey} » n’existe pas dans la méthode du projet.`);
+    return { project, def, type };
+  }
+
+  /** Vérifie les champs `reference` : objet existant, du bon type, dans le même projet. */
+  private checkReferences(type: ObjectTypeDef, projectId: string, values: FieldValues, selfId?: string): Issue[] {
+    const issues: Issue[] = [];
+    for (const f of type.fields.filter((x) => x.type === 'reference')) {
+      const target = values[f.key];
+      if (typeof target !== 'string') continue;
+      const row = this.s.db.get<{ project_id: string; type_key: string; deleted_at: string | null }>(
+        'SELECT project_id, type_key, deleted_at FROM items WHERE id = ?',
+        target,
+      );
+      if (!row || row.project_id !== projectId || row.deleted_at || target === selfId) {
+        issues.push({ path: `fields.${f.key}`, message: `« ${f.label} » référence un élément introuvable.` });
+      } else if (f.refType && row.type_key !== f.refType) {
+        issues.push({ path: `fields.${f.key}`, message: `« ${f.label} » doit référencer un élément du type attendu.` });
+      }
+    }
+    return issues;
+  }
+
+  private nextRef(projectId: string, prefix: string): { ref: string; seq: number } {
+    const row = this.s.db.get<{ next: number }>('SELECT next FROM ref_counters WHERE project_id = ? AND prefix = ?', projectId, prefix);
+    const seq = row ? Number(row.next) : 1;
+    if (row) this.s.db.run('UPDATE ref_counters SET next = ? WHERE project_id = ? AND prefix = ?', seq + 1, projectId, prefix);
+    else this.s.db.run('INSERT INTO ref_counters (project_id, prefix, next) VALUES (?, ?, ?)', projectId, prefix, seq + 1);
+    return { ref: `${prefix}-${seq}`, seq };
+  }
+
+  create(params: {
+    projectId: string;
+    typeKey: string;
+    title: string;
+    fields?: FieldValues | undefined;
+    origin?: Provenance;
+    correlationId?: string;
+  }): Item {
+    return this.s.tx(() => {
+      const { project, def, type } = this.context(params.projectId, params.typeKey);
+      this.s.projects.assertWritable(project);
+      const title = params.title.trim();
+      const { values, issues } = initialFieldValues(type.fields, params.fields ?? {});
+      if (!title) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
+      issues.push(...missingRequired(type.fields, values), ...this.checkReferences(type, project.id, values));
+      if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
+
+      const workflow = findWorkflow(def, type.key);
+      const state = workflow ? workflow.initial : null;
+      const { ref, seq } = this.nextRef(project.id, type.refPrefix);
+      const id = newId();
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      const origin: Provenance = params.origin ?? { kind: 'manual' };
+      this.s.db.run(
+        `INSERT INTO items (id, project_id, type_key, ref, seq, title, state, fields, origin, created_at, created_by, updated_at, updated_by, rev)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        id,
+        project.id,
+        type.key,
+        ref,
+        seq,
+        title,
+        state,
+        JSON.stringify(values),
+        JSON.stringify(origin),
+        now,
+        who,
+        now,
+        who,
+      );
+      this.s.record({
+        projectId: project.id,
+        entityKind: 'item',
+        entityId: id,
+        action: 'created',
+        data: { ref, typeKey: type.key, title, state, fields: values, origin },
+        correlationId: params.correlationId ?? null,
+      });
+      return this.get(id);
+    });
+  }
+
+  update(params: { id: string; rev: number; title?: string | undefined; fields?: FieldValues | undefined }): Item {
+    return this.s.tx(() => {
+      const current = this.get(params.id);
+      requireRev(current.rev, params.rev);
+      if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de le modifier.');
+      const { project, type } = this.context(current.projectId, current.typeKey);
+      this.s.projects.assertWritable(project);
+      const title = params.title === undefined ? current.title : params.title.trim();
+      const { values, issues } = params.fields ? applyFieldPatch(type.fields, current.fields, params.fields) : { values: current.fields, issues: [] };
+      if (!title) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
+      issues.push(...missingRequired(type.fields, values), ...this.checkReferences(type, project.id, values, current.id));
+      if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
+      const changes = [...diffRecords({ title: current.title }, { title }), ...diffRecords(current.fields, values, 'fields.')];
+      if (changes.length === 0) return current;
+      this.s.db.run(
+        'UPDATE items SET title = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        title,
+        JSON.stringify(values),
+        this.s.now(),
+        this.s.actor.name,
+        current.id,
+      );
+      this.s.record({ projectId: project.id, entityKind: 'item', entityId: current.id, action: 'updated', changes, data: { ref: current.ref } });
+      return this.get(current.id);
+    });
+  }
+
+  availableTransitions(id: string): TransitionOption[] {
+    const item = this.get(id);
+    const { def, type } = this.context(item.projectId, item.typeKey);
+    const workflow = findWorkflow(def, type.key);
+    if (!workflow || item.deletedAt) return [];
+    return transitionOptions(workflow, item, type.fields);
+  }
+
+  transition(params: { id: string; rev: number; to: string; comment?: string | undefined }): Item {
+    return this.s.tx(() => {
+      const current = this.get(params.id);
+      requireRev(current.rev, params.rev);
+      if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé.');
+      const { project, def, type } = this.context(current.projectId, current.typeKey);
+      this.s.projects.assertWritable(project);
+      const workflow = findWorkflow(def, type.key);
+      if (!workflow) throw new PosError('TRANSITION_BLOCKED', `Le type « ${type.label} » n’a pas de workflow.`, { reasons: [] });
+      const check = checkTransition(workflow, current, params.to, type.fields);
+      const comment = params.comment?.trim() || null;
+      if (check.allowed && check.commentRequired && !comment) {
+        check.allowed = false;
+        check.reasons = ['Un commentaire justifiant ce changement de statut est obligatoire.'];
+      }
+      if (!check.allowed) {
+        throw new PosError('TRANSITION_BLOCKED', check.reasons[0] ?? 'Transition impossible.', { reasons: check.reasons });
+      }
+      this.s.db.run(
+        'UPDATE items SET state = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        params.to,
+        this.s.now(),
+        this.s.actor.name,
+        current.id,
+      );
+      this.s.record({
+        projectId: project.id,
+        entityKind: 'item',
+        entityId: current.id,
+        action: 'transitioned',
+        changes: [{ field: 'state', before: current.state, after: params.to }],
+        data: { ref: current.ref, comment },
+      });
+      return this.get(current.id);
+    });
+  }
+
+  delete(params: { id: string; rev: number }): Item {
+    return this.s.tx(() => {
+      const current = this.get(params.id);
+      requireRev(current.rev, params.rev);
+      if (current.deletedAt) return current;
+      this.s.projects.assertWritable(this.s.projects.get(current.projectId));
+      this.s.db.run('UPDATE items SET deleted_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.now(), this.s.actor.name, current.id);
+      this.s.record({ projectId: current.projectId, entityKind: 'item', entityId: current.id, action: 'deleted', data: { ref: current.ref, title: current.title } });
+      return this.get(current.id);
+    });
+  }
+
+  restore(params: { id: string; rev: number }): Item {
+    return this.s.tx(() => {
+      const current = this.get(params.id);
+      requireRev(current.rev, params.rev);
+      if (!current.deletedAt) return current;
+      this.s.projects.assertWritable(this.s.projects.get(current.projectId));
+      this.s.db.run('UPDATE items SET deleted_at = NULL, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.actor.name, current.id);
+      this.s.record({ projectId: current.projectId, entityKind: 'item', entityId: current.id, action: 'restored', data: { ref: current.ref } });
+      return this.get(current.id);
+    });
+  }
+}

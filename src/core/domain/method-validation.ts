@@ -1,0 +1,162 @@
+/**
+ * Validation d'une définition de méthode : structure (zod) puis cohérence croisée.
+ * Utilisée à la publication (UC-13), à l'import de pack et par le Studio (UC-12).
+ */
+import type { Issue } from '../contracts/errors';
+import {
+  MethodDefinitionSchema,
+  RESERVED_FIELD_KEYS,
+  type FieldDef,
+  type MethodDefinition,
+  type ObjectTypeDef,
+} from '../contracts/method';
+import { conditionFields } from './conditions';
+import { normalizeFieldValue } from './fields';
+
+export type MethodValidation =
+  | { ok: true; definition: MethodDefinition; issues: [] }
+  | { ok: false; definition: MethodDefinition | null; issues: Issue[] };
+
+export function validateMethodDefinition(input: unknown): MethodValidation {
+  const parsed = MethodDefinitionSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      definition: null,
+      issues: parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),
+    };
+  }
+  const issues = crossCheck(parsed.data);
+  return issues.length === 0
+    ? { ok: true, definition: parsed.data, issues: [] }
+    : { ok: false, definition: parsed.data, issues };
+}
+
+function duplicates(keys: string[]): string[] {
+  const seen = new Set<string>();
+  const dup = new Set<string>();
+  for (const k of keys) (seen.has(k) ? dup : seen).add(k);
+  return [...dup];
+}
+
+function checkFields(fields: FieldDef[], path: string, typeKeys: Set<string>, issues: Issue[]) {
+  for (const d of duplicates(fields.map((f) => f.key))) issues.push({ path, message: `Clé de champ en double : ${d}.` });
+  fields.forEach((f, i) => {
+    const p = `${path}[${i}]`;
+    if ((RESERVED_FIELD_KEYS as readonly string[]).includes(f.key)) {
+      issues.push({ path: `${p}.key`, message: `La clé « ${f.key} » est réservée par le noyau.` });
+    }
+    const hasOptions = f.type === 'enum' || f.type === 'multienum';
+    if (hasOptions) {
+      if (!f.options || f.options.length === 0) issues.push({ path: `${p}.options`, message: `Le champ « ${f.label} » doit proposer au moins une option.` });
+      else for (const d of duplicates(f.options.map((o) => o.key))) issues.push({ path: `${p}.options`, message: `Option en double : ${d}.` });
+    } else if (f.options) {
+      issues.push({ path: `${p}.options`, message: `Le champ « ${f.label} » (${f.type}) ne prend pas d’options.` });
+    }
+    if (f.type === 'reference') {
+      if (!f.refType) issues.push({ path: `${p}.refType`, message: `Le champ « ${f.label} » doit indiquer le type référencé.` });
+      else if (!typeKeys.has(f.refType)) issues.push({ path: `${p}.refType`, message: `Type référencé inconnu : ${f.refType}.` });
+    } else if (f.refType) {
+      issues.push({ path: `${p}.refType`, message: `Seul un champ « reference » indique un type référencé.` });
+    }
+    if (f.min !== undefined && f.max !== undefined && f.min > f.max) {
+      issues.push({ path: p, message: `Le champ « ${f.label} » a un minimum supérieur au maximum.` });
+    }
+    if (f.defaultValue !== undefined && f.defaultValue !== null) {
+      const r = normalizeFieldValue(f, f.defaultValue);
+      if (r.issue) issues.push({ path: `${p}.defaultValue`, message: `Valeur par défaut invalide : ${r.issue}` });
+    }
+  });
+}
+
+const ROLE_TYPES: Record<string, string[]> = {
+  start: ['date'],
+  due: ['date'],
+  date: ['date'],
+  assignee: ['person', 'text'],
+  priority: ['enum'],
+  description: ['longtext', 'text'],
+};
+
+function checkType(t: ObjectTypeDef, i: number, def: MethodDefinition, typeKeys: Set<string>, issues: Issue[]) {
+  const p = `objectTypes[${i}]`;
+  checkFields(t.fields, `${p}.fields`, typeKeys, issues);
+  if (t.workflow && !def.workflows.some((w) => w.key === t.workflow)) {
+    issues.push({ path: `${p}.workflow`, message: `Workflow inconnu pour « ${t.label} » : ${t.workflow}.` });
+  }
+  for (const [role, fieldKey] of Object.entries(t.roles ?? {})) {
+    if (!fieldKey) continue;
+    const f = t.fields.find((x) => x.key === fieldKey);
+    if (!f) issues.push({ path: `${p}.roles.${role}`, message: `Le rôle « ${role} » désigne un champ absent : ${fieldKey}.` });
+    else if (!ROLE_TYPES[role]?.includes(f.type)) {
+      issues.push({ path: `${p}.roles.${role}`, message: `Le rôle « ${role} » exige un champ de type ${ROLE_TYPES[role]?.join(' ou ')}.` });
+    }
+  }
+  for (const d of new Set(t.traits.filter((x, j) => t.traits.indexOf(x) !== j))) {
+    issues.push({ path: `${p}.traits`, message: `Trait en double : ${d}.` });
+  }
+}
+
+function crossCheck(def: MethodDefinition): Issue[] {
+  const issues: Issue[] = [];
+  const typeKeys = new Set(def.objectTypes.map((t) => t.key));
+
+  for (const d of duplicates(def.objectTypes.map((t) => t.key))) issues.push({ path: 'objectTypes', message: `Type en double : ${d}.` });
+  for (const d of duplicates(def.objectTypes.map((t) => t.refPrefix))) issues.push({ path: 'objectTypes', message: `Préfixe de référence en double : ${d}.` });
+  for (const d of duplicates(def.workflows.map((w) => w.key))) issues.push({ path: 'workflows', message: `Workflow en double : ${d}.` });
+  for (const d of duplicates(def.phases.map((x) => x.key))) issues.push({ path: 'phases', message: `Phase en double : ${d}.` });
+  for (const d of duplicates(def.views.map((v) => v.key))) issues.push({ path: 'views', message: `Vue en double : ${d}.` });
+
+  checkFields(def.projectFields, 'projectFields', typeKeys, issues);
+  def.objectTypes.forEach((t, i) => checkType(t, i, def, typeKeys, issues));
+
+  def.workflows.forEach((w, i) => {
+    const p = `workflows[${i}]`;
+    const states = new Set(w.states.map((s) => s.key));
+    for (const d of duplicates(w.states.map((s) => s.key))) issues.push({ path: `${p}.states`, message: `État en double : ${d}.` });
+    if (!states.has(w.initial)) issues.push({ path: `${p}.initial`, message: `L’état initial « ${w.initial} » n’existe pas.` });
+    const users = def.objectTypes.filter((t) => t.workflow === w.key);
+    const knownFields = new Set(['title', 'state', ...users.flatMap((t) => t.fields.map((f) => f.key))]);
+    (w.transitions ?? []).forEach((t, j) => {
+      const tp = `${p}.transitions[${j}]`;
+      if (!states.has(t.to)) issues.push({ path: `${tp}.to`, message: `État cible inconnu : ${t.to}.` });
+      if (t.from !== '*') for (const f of t.from) if (!states.has(f)) issues.push({ path: `${tp}.from`, message: `État source inconnu : ${f}.` });
+      for (const c of t.conditions ?? []) {
+        for (const field of conditionFields(c)) {
+          if (!knownFields.has(field)) issues.push({ path: `${tp}.conditions`, message: `La condition utilise un champ inconnu : ${field}.` });
+        }
+      }
+    });
+  });
+
+  def.views.forEach((v, i) => {
+    const p = `views[${i}]`;
+    const types = v.typeKeys.map((k) => def.objectTypes.find((t) => t.key === k));
+    v.typeKeys.forEach((k, j) => {
+      if (!types[j]) issues.push({ path: `${p}.typeKeys`, message: `La vue « ${v.label} » cite un type inconnu : ${k}.` });
+    });
+    const known = types.filter((t): t is ObjectTypeDef => !!t);
+    if (v.kind === 'kanban') {
+      const wfs = new Set(known.map((t) => t.workflow ?? ''));
+      if (wfs.has('') || wfs.size > 1) {
+        issues.push({ path: p, message: `La vue Kanban « ${v.label} » exige des types partageant un même workflow.` });
+      }
+    }
+    if (v.kind === 'timeline') {
+      for (const t of known) if (!t.roles?.start && !t.roles?.due && !t.roles?.date) {
+        issues.push({ path: p, message: `La vue planning « ${v.label} » exige un rôle de date (start, due ou date) pour « ${t.label} ».` });
+      }
+    }
+    if (v.kind === 'calendar') {
+      for (const t of known) if (!t.roles?.date && !t.roles?.due) {
+        issues.push({ path: p, message: `La vue calendrier « ${v.label} » exige un rôle date ou due pour « ${t.label} ».` });
+      }
+    }
+    if (v.columns) {
+      const colKeys = new Set(['ref', 'title', 'state', ...known.flatMap((t) => t.fields.map((f) => f.key))]);
+      for (const c of v.columns) if (!colKeys.has(c)) issues.push({ path: `${p}.columns`, message: `Colonne inconnue : ${c}.` });
+    }
+  });
+
+  return issues;
+}

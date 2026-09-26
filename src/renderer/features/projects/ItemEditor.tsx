@@ -1,0 +1,294 @@
+/**
+ * Fiche d'un objet (création ou modification) : champs configurés, statut et transitions
+ * expliquées, provenance et historique. Même fiche quelle que soit la vue d'origine (UC-16).
+ */
+import { useMemo, useState, type FormEvent } from 'react';
+import type { FieldValue, HistoryEvent, Item, MethodVersionRecord, TransitionOption } from '../../../core/contracts/entities';
+import type { ObjectTypeDef } from '../../../core/contracts/method';
+import { displayValue } from '../../../core/domain/fields';
+import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
+import { ApiError, call, toApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { FieldInput } from '../../components/FieldInput';
+import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
+import { useToast } from '../../components/toast';
+import { StateBadge } from './StateBadge';
+
+export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
+
+function describeEvent(ev: HistoryEvent, type: ObjectTypeDef | undefined, method: MethodVersionRecord, typeKey: string): string {
+  const wf = findWorkflow(method.definition, typeKey);
+  const label = (field: string) => (field === 'title' ? 'Titre' : type?.fields.find((f) => `fields.${f.key}` === field)?.label ?? field);
+  const value = (field: string, v: unknown) => {
+    if (v === null || v === undefined || v === '') return '(vide)';
+    if (field === 'state') return findState(wf, String(v))?.label ?? String(v);
+    const def = type?.fields.find((f) => `fields.${f.key}` === field);
+    return displayValue(def, v as FieldValue) || String(v);
+  };
+  switch (ev.action) {
+    case 'created':
+      return 'Création';
+    case 'transitioned': {
+      const c = ev.changes[0];
+      const comment = (ev.data as { comment?: string } | null)?.comment;
+      return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)}${comment ? ` — « ${comment} »` : ''}`;
+    }
+    case 'updated':
+      return ev.changes.map((c) => `${label(c.field)} : ${value(c.field, c.before)} → ${value(c.field, c.after)}`).join(' ; ');
+    case 'deleted':
+      return 'Suppression';
+    case 'restored':
+      return 'Restauration';
+    default:
+      return ev.action;
+  }
+}
+
+export function ItemEditor({
+  target,
+  method,
+  items,
+  projectId,
+  onClose,
+  onSaved,
+}: {
+  target: EditorTarget;
+  method: MethodVersionRecord;
+  items: Item[];
+  projectId: string;
+  onClose: () => void;
+  onSaved?: (item: Item) => void;
+}) {
+  const toast = useToast();
+  const existing = useQuery(
+    () => (target.mode === 'edit' ? call('items.get', { id: target.itemId }) : Promise.resolve(null)),
+    [target.mode === 'edit' ? target.itemId : null],
+    (n) => target.mode === 'edit' && n.some((x) => x.entityId === target.itemId),
+  );
+  const item = existing.data ?? null;
+  const typeKey = target.mode === 'create' ? target.typeKey : item?.typeKey;
+  const type = typeKey ? findType(method.definition, typeKey) : undefined;
+  const workflow = typeKey ? findWorkflow(method.definition, typeKey) : undefined;
+
+  const [title, setTitle] = useState<string | null>(null);
+  const [values, setValues] = useState<Record<string, FieldValue> | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [pendingTransition, setPendingTransition] = useState<TransitionOption | null>(null);
+  const [comment, setComment] = useState('');
+
+  const initialValues = useMemo<Record<string, FieldValue>>(() => {
+    if (item) return item.fields;
+    const preset = target.mode === 'create' ? target.preset?.fields ?? {} : {};
+    const defaults: Record<string, FieldValue> = {};
+    for (const f of type?.fields ?? []) if (f.defaultValue !== undefined) defaults[f.key] = f.defaultValue as FieldValue;
+    return { ...defaults, ...(preset as Record<string, FieldValue>) };
+  }, [item, type, target]);
+  const currentTitle = title ?? item?.title ?? (target.mode === 'create' ? target.preset?.title ?? '' : '');
+  const currentValues = values ?? initialValues;
+
+  const transitions = useQuery(
+    () => (item && !item.deletedAt && workflow ? call('items.availableTransitions', { id: item.id }) : Promise.resolve([] as TransitionOption[])),
+    [item?.id, item?.rev],
+  );
+  const history = useQuery(() => (item ? call('history.list', { entityId: item.id, limit: 50 }) : Promise.resolve([] as HistoryEvent[])), [item?.id, item?.rev]);
+
+  const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
+  const referenceOptions = (refType: string | undefined) =>
+    items.filter((i) => i.typeKey === refType && i.id !== item?.id).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
+
+  if (!type) {
+    return (
+      <Modal title="Élément" onClose={onClose}>
+        {existing.loading ? 'Chargement…' : <ErrorBanner error={existing.error ?? { message: 'Type inconnu dans la méthode du projet.' }} />}
+      </Modal>
+    );
+  }
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      let saved: Item;
+      if (target.mode === 'create') {
+        saved = await call('items.create', { projectId, typeKey: type.key, title: currentTitle, fields: currentValues });
+        toast.success(`Création enregistrée : ${saved.ref}`);
+      } else {
+        if (!item) return;
+        const patch: Record<string, FieldValue> = {};
+        for (const f of type.fields) {
+          const before = item.fields[f.key] ?? null;
+          const after = currentValues[f.key] ?? null;
+          if (JSON.stringify(before) !== JSON.stringify(after)) patch[f.key] = after;
+        }
+        saved = await call('items.update', { id: item.id, rev: item.rev, title: currentTitle, fields: patch });
+        toast.success(`Modifications enregistrées : ${saved.ref}`);
+      }
+      setTitle(null);
+      setValues(null);
+      onSaved?.(saved);
+      onClose();
+    } catch (err) {
+      const apiErr = toApiError(err);
+      setError(apiErr);
+      if (apiErr.code === 'CONFLICT') existing.reload();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doTransition = async (opt: TransitionOption, withComment?: string) => {
+    if (!item) return;
+    if (opt.commentRequired && withComment === undefined) {
+      setPendingTransition(opt);
+      setComment('');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await call('items.transition', { id: item.id, rev: item.rev, to: opt.to, ...(withComment ? { comment: withComment } : {}) });
+      toast.success(`${r.ref} : ${findState(workflow, r.state)?.label ?? r.state}`);
+      setPendingTransition(null);
+    } catch (err) {
+      setError(toApiError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!item) return;
+    if (!window.confirm(`Supprimer ${item.ref} « ${item.title} » ? L’élément restera visible dans l’historique.`)) return;
+    try {
+      await call('items.delete', { id: item.id, rev: item.rev });
+      toast.success(`Suppression enregistrée : ${item.ref}`);
+      onClose();
+    } catch (err) {
+      setError(toApiError(err));
+    }
+  };
+
+  const heading = target.mode === 'create' ? `${type.label} — création` : item ? `${item.ref} — ${item.title}` : type.label;
+
+  return (
+    <Modal
+      title={heading}
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          {item && !item.deletedAt && (
+            <Button variant="danger" onClick={() => void remove()} className="footer-left">
+              Supprimer
+            </Button>
+          )}
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" type="submit" form="item-form" disabled={busy || !currentTitle.trim() || (target.mode === 'edit' && !item)}>
+            {target.mode === 'create' ? 'Créer' : 'Enregistrer'}
+          </Button>
+        </>
+      }
+    >
+      <ErrorBanner error={error} />
+      {item?.deletedAt && <div className="banner banner-warning">Cet élément a été supprimé le {formatDateTime(item.deletedAt)}.</div>}
+      <div className="editor">
+        <form id="item-form" className="editor-main" onSubmit={save}>
+          <FormField label={type.titleLabel ?? 'Titre'} htmlFor="item-title" required error={issues.get('title')}>
+            <input id="item-title" value={currentTitle} onChange={(e) => setTitle(e.target.value)} maxLength={500} required />
+          </FormField>
+          <div className="form-grid">
+            {type.fields.map((f) => (
+              <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
+                <FormField label={f.label} htmlFor={`item-f-${f.key}`} required={f.required} hint={f.description} error={issues.get(`fields.${f.key}`)}>
+                  <FieldInput
+                    def={f}
+                    id={`item-f-${f.key}`}
+                    value={currentValues[f.key]}
+                    onChange={(v) => setValues({ ...currentValues, [f.key]: v })}
+                    referenceOptions={referenceOptions(f.refType)}
+                  />
+                </FormField>
+              </div>
+            ))}
+          </div>
+        </form>
+        {item && (
+          <aside className="editor-side" aria-label="Statut et historique">
+            {workflow && (
+              <section>
+                <h3>Statut</h3>
+                <StateBadge workflow={workflow} state={item.state} />
+                {!item.deletedAt && (
+                  <div className="transitions">
+                    {transitions.data?.map((t) => (
+                      <div key={t.to} className="transition">
+                        <Button size="sm" disabled={busy || !t.allowed} onClick={() => void doTransition(t)} aria-describedby={t.allowed ? undefined : `why-${t.to}`}>
+                          {t.label}
+                        </Button>
+                        {!t.allowed && (
+                          <ul id={`why-${t.to}`} className="reasons">
+                            {t.reasons.map((r, i) => (
+                              <li key={i}>{r}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {pendingTransition && (
+                  <div className="comment-box">
+                    <FormField label={`Commentaire pour « ${pendingTransition.label} »`} htmlFor="transition-comment" required>
+                      <textarea id="transition-comment" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
+                    </FormField>
+                    <Button size="sm" variant="primary" disabled={!comment.trim() || busy} onClick={() => void doTransition(pendingTransition, comment.trim())}>
+                      Confirmer
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setPendingTransition(null)}>
+                      Annuler
+                    </Button>
+                  </div>
+                )}
+              </section>
+            )}
+            <section>
+              <h3>Provenance</h3>
+              <p className="small">
+                Créée par {item.createdBy} le {formatDateTime(item.createdAt)}
+                {item.origin.kind === 'proposal' && (
+                  <>
+                    <br />
+                    Issue d’une proposition ({item.origin.sourceKind}) validée par {item.origin.validatedBy} le {formatDateTime(item.origin.validatedAt)}
+                    {item.origin.modified && ' — modifiée avant validation'}
+                  </>
+                )}
+                {item.origin.kind === 'import' && (
+                  <>
+                    <br />
+                    Importée depuis {item.origin.sourceLabel}
+                  </>
+                )}
+              </p>
+              <Badge title="Référence stable, identique dans toutes les vues">{item.ref}</Badge>
+            </section>
+            <section>
+              <h3>Historique</h3>
+              <ol className="history-list">
+                {history.data?.map((ev) => (
+                  <li key={ev.id}>
+                    <span className="small muted">
+                      {formatDateTime(ev.at)} · {ev.actorName}
+                    </span>
+                    <span className="small">{describeEvent(ev, type, method, type.key)}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </aside>
+        )}
+      </div>
+    </Modal>
+  );
+}

@@ -1,0 +1,68 @@
+/**
+ * Contrat d'erreur partagé entre noyau, backend, processus principal et interface.
+ * Les codes sont stables : l'interface s'appuie dessus pour choisir un message ou une action.
+ * Ajouter un code = modification de contrat (voir docs/CONTRACTS.md).
+ */
+export const ERROR_CODES = [
+  'VALIDATION', // paramètres ou valeurs de champs invalides
+  'NOT_FOUND', // entité absente
+  'CONFLICT', // révision obsolète (modification concurrente) ou unicité violée
+  'TRANSITION_BLOCKED', // transition de workflow interdite ou conditions non remplies
+  'IMMUTABLE', // tentative de modifier une donnée figée (version publiée, historique)
+  'WORKSPACE_NOT_OPEN',
+  'WORKSPACE_INVALID', // dossier qui n'est pas un espace valide ou fichier corrompu
+  'WORKSPACE_EXISTS', // création dans un dossier déjà occupé
+  'WORKSPACE_LOCKED', // espace ouvert par une autre instance
+  'WORKSPACE_TOO_NEW', // espace créé par une version plus récente du logiciel
+  'FORBIDDEN', // opération refusée par le contrôle des droits
+  'UNSUPPORTED', // opération non disponible dans ce contexte (ex. sans shell desktop)
+  'INTERNAL',
+] as const;
+
+export type ErrorCode = (typeof ERROR_CODES)[number];
+
+/** Forme sérialisable d'une erreur, transportée par l'API interne. */
+export interface PosErrorData {
+  code: ErrorCode;
+  message: string;
+  details?: unknown;
+}
+
+/** Détail d'un blocage de transition ou d'une validation : un message lisible par un humain. */
+export interface Issue {
+  /** Chemin de la valeur concernée, ex. `fields.echeance` ou `objectTypes[0].fields[2].key`. */
+  path?: string;
+  message: string;
+}
+
+export class PosError extends Error {
+  readonly code: ErrorCode;
+  readonly details?: unknown;
+
+  constructor(code: ErrorCode, message: string, details?: unknown) {
+    super(message);
+    this.name = 'PosError';
+    this.code = code;
+    this.details = details;
+  }
+
+  toData(): PosErrorData {
+    return this.details === undefined
+      ? { code: this.code, message: this.message }
+      : { code: this.code, message: this.message, details: this.details };
+  }
+
+  static is(value: unknown): value is PosError {
+    return value instanceof PosError;
+  }
+}
+
+export function isPosErrorData(value: unknown): value is PosErrorData {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as PosErrorData).code === 'string' &&
+    (ERROR_CODES as readonly string[]).includes((value as PosErrorData).code) &&
+    typeof (value as PosErrorData).message === 'string'
+  );
+}

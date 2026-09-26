@@ -1,0 +1,169 @@
+/**
+ * Création et ouverture d'espaces de travail (UC-02). Un espace invalide, verrouillé ou trop
+ * récent est refusé sans être modifié.
+ */
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { PosError } from '../../core/contracts/errors';
+import type { Actor, WorkspaceInfo } from '../../core/contracts/entities';
+import { newId } from '../../core/domain/ids';
+import { migrate, type ModuleMigrations } from '../db/migrations';
+import { SqliteDb, type Db } from '../db/sqlite';
+import type { BackendModule } from '../modules/types';
+import { WorkspaceLock } from './lock';
+import {
+  MANIFEST_FILE,
+  WORKSPACE_FORMAT,
+  WORKSPACE_FORMAT_VERSION,
+  readManifest,
+  workspacePaths,
+  type WorkspaceManifest,
+} from './layout';
+import { WorkspaceSession, type Clock } from './session';
+
+export interface ManagerOptions {
+  appVersion: string;
+  modules: BackendModule[];
+  clock?: Clock;
+}
+
+function readMeta(db: Db): Record<string, string> {
+  return Object.fromEntries(db.all<{ key: string; value: string }>('SELECT key, value FROM workspace_meta').map((r) => [r.key, r.value]));
+}
+
+export function workspaceInfo(db: Db, directory: string): WorkspaceInfo {
+  const meta = readMeta(db);
+  const modules = db.all<{ module: string }>('SELECT DISTINCT module FROM _migrations ORDER BY module').map((r) => r.module);
+  return {
+    id: meta.id ?? '',
+    name: meta.name ?? '',
+    directory,
+    formatVersion: Number(meta.format_version ?? WORKSPACE_FORMAT_VERSION),
+    createdAt: meta.created_at ?? '',
+    modules,
+  };
+}
+
+export class WorkspaceManager {
+  constructor(private readonly opts: ManagerOptions) {}
+
+  private now(): string {
+    return (this.opts.clock ?? (() => new Date()))().toISOString();
+  }
+
+  private migrations(): ModuleMigrations[] {
+    return this.opts.modules.map((m) => ({ module: m.id, migrations: m.migrations }));
+  }
+
+  private upsertActor(db: Db, actor: Actor): void {
+    const now = this.now();
+    db.run(
+      `INSERT INTO actors (id, name, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET name = excluded.name, last_seen_at = excluded.last_seen_at`,
+      actor.id,
+      actor.name,
+      now,
+      now,
+    );
+  }
+
+  private startSession(db: Db, directory: string, actor: Actor, lock: WorkspaceLock): WorkspaceSession {
+    const session = new WorkspaceSession({
+      db,
+      info: workspaceInfo(db, directory),
+      actor,
+      appVersion: this.opts.appVersion,
+      lock,
+      ...(this.opts.clock ? { clock: this.opts.clock } : {}),
+    });
+    session.methods.installBuiltins();
+    for (const m of this.opts.modules) m.onSessionOpen?.(session);
+    return session;
+  }
+
+  create(directoryInput: string, name: string, actor: Actor): WorkspaceSession {
+    const directory = resolve(directoryInput);
+    const paths = workspacePaths(directory);
+    let createdDir = false;
+    if (existsSync(directory)) {
+      if (!statSync(directory).isDirectory()) throw new PosError('WORKSPACE_EXISTS', 'Un fichier porte déjà ce nom.', { directory });
+      if (existsSync(paths.manifest)) throw new PosError('WORKSPACE_EXISTS', 'Un espace de travail existe déjà dans ce dossier.', { directory });
+      if (readdirSync(directory).length > 0) {
+        throw new PosError('WORKSPACE_EXISTS', 'Le dossier choisi n’est pas vide. Choisissez un dossier vide ou un nouveau dossier.', { directory });
+      }
+    } else {
+      mkdirSync(directory, { recursive: true });
+      createdDir = true;
+    }
+
+    let db: Db | null = null;
+    let lock: WorkspaceLock | null = null;
+    try {
+      const now = this.now();
+      lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, now);
+      mkdirSync(paths.files, { recursive: true });
+      db = new SqliteDb(paths.db);
+      migrate(db, this.migrations(), this.opts.appVersion, now);
+      const manifest: WorkspaceManifest = { format: WORKSPACE_FORMAT, formatVersion: WORKSPACE_FORMAT_VERSION, id: newId(), createdAt: now };
+      const database = db;
+      database.transaction(() => {
+        const meta: Record<string, string> = {
+          id: manifest.id,
+          name: name.trim(),
+          created_at: now,
+          format_version: String(WORKSPACE_FORMAT_VERSION),
+          created_with: this.opts.appVersion,
+        };
+        for (const [k, v] of Object.entries(meta)) database.run('INSERT INTO workspace_meta (key, value) VALUES (?, ?)', k, v);
+        this.upsertActor(database, actor);
+      });
+      // Manifeste écrit en dernier : un dossier sans manifeste n'est jamais pris pour un espace.
+      const tmp = `${paths.manifest}.tmp`;
+      writeFileSync(tmp, JSON.stringify(manifest, null, 2), 'utf8');
+      renameSync(tmp, paths.manifest);
+      const session = this.startSession(db, directory, actor, lock);
+      session.tx(() => session.record({ projectId: null, entityKind: 'workspace', entityId: manifest.id, action: 'created', data: { name: name.trim() } }));
+      return session;
+    } catch (e) {
+      db?.close();
+      lock?.release();
+      if (createdDir) rmSync(directory, { recursive: true, force: true });
+      throw e;
+    }
+  }
+
+  open(directoryInput: string, actor: Actor): WorkspaceSession {
+    const directory = resolve(directoryInput);
+    const paths = workspacePaths(directory);
+    const manifest = readManifest(directory);
+    const lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, this.now());
+    let db: Db | null = null;
+    try {
+      try {
+        db = new SqliteDb(paths.db);
+        const check = db.get<{ quick_check: string }>('PRAGMA quick_check');
+        if (check?.quick_check !== 'ok') throw new Error(check?.quick_check ?? 'contrôle impossible');
+      } catch (e) {
+        if (PosError.is(e)) throw e;
+        throw new PosError('WORKSPACE_INVALID', 'La base de données de l’espace est endommagée ou illisible.', {
+          directory,
+          message: e instanceof Error ? e.message : String(e),
+        });
+      }
+      migrate(db, this.migrations(), this.opts.appVersion, this.now());
+      const meta = readMeta(db);
+      if (meta.id !== manifest.id) {
+        throw new PosError('WORKSPACE_INVALID', 'Le manifeste et la base de données ne correspondent pas au même espace.', { directory });
+      }
+      const database = db;
+      database.transaction(() => this.upsertActor(database, actor));
+      return this.startSession(db, directory, actor, lock);
+    } catch (e) {
+      db?.close();
+      lock.release();
+      throw e;
+    }
+  }
+}
+
+export { MANIFEST_FILE };

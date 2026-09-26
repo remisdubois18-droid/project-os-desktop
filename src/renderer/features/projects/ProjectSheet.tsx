@@ -1,0 +1,67 @@
+/** Fiche projet : informations générales et champs définis par la méthode. */
+import { useState, type FormEvent } from 'react';
+import type { FieldValue, MethodVersionRecord, Project } from '../../../core/contracts/entities';
+import { ApiError, call, toApiError } from '../../api/client';
+import { FieldInput } from '../../components/FieldInput';
+import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
+import { useToast } from '../../components/toast';
+
+export function ProjectSheet({ project, method }: { project: Project; method: MethodVersionRecord }) {
+  const toast = useToast();
+  const [name, setName] = useState(project.name);
+  const [code, setCode] = useState(project.code ?? '');
+  const [description, setDescription] = useState(project.description);
+  const [fields, setFields] = useState<Record<string, FieldValue>>(project.fields);
+  const [error, setError] = useState<ApiError | null>(null);
+  const readOnly = project.status !== 'active';
+  const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    try {
+      const patch: Record<string, FieldValue> = {};
+      for (const f of method.definition.projectFields) {
+        if (JSON.stringify(project.fields[f.key] ?? null) !== JSON.stringify(fields[f.key] ?? null)) patch[f.key] = fields[f.key] ?? null;
+      }
+      await call('projects.update', { id: project.id, rev: project.rev, name, code: code.trim() || null, description, fields: patch });
+      toast.success('Fiche projet enregistrée');
+    } catch (err) {
+      setError(toApiError(err));
+    }
+  };
+
+  return (
+    <form className="sheet" onSubmit={save}>
+      <ErrorBanner error={error} />
+      <div className="form-grid">
+        <FormField label="Nom du projet" htmlFor="ps-name" required>
+          <input id="ps-name" value={name} onChange={(e) => setName(e.target.value)} disabled={readOnly} required />
+        </FormField>
+        <FormField label="Code" htmlFor="ps-code">
+          <input id="ps-code" value={code} onChange={(e) => setCode(e.target.value)} disabled={readOnly} />
+        </FormField>
+        <div className="span-2">
+          <FormField label="Description" htmlFor="ps-desc">
+            <textarea id="ps-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} disabled={readOnly} />
+          </FormField>
+        </div>
+        {method.definition.projectFields.map((f) => (
+          <div key={f.key} className={f.type === 'longtext' ? 'span-2' : ''}>
+            <FormField label={f.label} htmlFor={`ps-f-${f.key}`} required={f.required} error={issues.get(`fields.${f.key}`)}>
+              <FieldInput def={f} id={`ps-f-${f.key}`} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} disabled={readOnly} />
+            </FormField>
+          </div>
+        ))}
+      </div>
+      <p className="muted small">
+        Méthode {method.name} v{project.methodVersion} · créé par {project.createdBy} le {formatDateTime(project.createdAt)} · révision {project.rev}
+      </p>
+      {!readOnly && (
+        <Button variant="primary" type="submit">
+          Enregistrer la fiche
+        </Button>
+      )}
+    </form>
+  );
+}
