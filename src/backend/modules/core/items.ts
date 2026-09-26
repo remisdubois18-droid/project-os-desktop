@@ -33,6 +33,7 @@ interface ItemRow {
   updated_by: string;
   rev: number;
   deleted_at: string | null;
+  phase: string | null;
 }
 
 export function toItem(r: ItemRow): Item {
@@ -44,6 +45,7 @@ export function toItem(r: ItemRow): Item {
     title: r.title,
     state: r.state,
     fields: parseJson<FieldValues>(r.fields, {}),
+    phase: r.phase ?? null,
     origin: parseJson<Provenance>(r.origin, { kind: 'manual' }),
     createdAt: r.created_at,
     createdBy: r.created_by,
@@ -103,6 +105,18 @@ export class ItemService {
     return issues;
   }
 
+  /** Phase de rattachement : explicite, sinon phase courante du projet ; contrôlée contre la méthode. */
+  private resolvePhase(def: MethodDefinition, project: Project, requested: string | null | undefined): { phase: string | null; issues: Issue[] } {
+    if (def.phases.length === 0) {
+      return requested ? { phase: null, issues: [{ path: 'phase', message: 'La méthode du projet ne définit pas de phases.' }] } : { phase: null, issues: [] };
+    }
+    const phase = requested === undefined ? project.currentPhase : requested;
+    if (phase !== null && !def.phases.some((p) => p.key === phase)) {
+      return { phase: null, issues: [{ path: 'phase', message: `Phase inconnue : ${phase}.` }] };
+    }
+    return { phase, issues: [] };
+  }
+
   /** Refuse la saisie directe d'un champ calculé. */
   private rejectComputed(type: ObjectTypeDef, patch: Record<string, unknown> | undefined): Issue[] {
     return Object.keys(patch ?? {})
@@ -124,6 +138,7 @@ export class ItemService {
     typeKey: string;
     title: string;
     fields?: FieldValues | undefined;
+    phase?: string | null | undefined;
     origin?: Provenance;
     correlationId?: string;
   }): Item {
@@ -139,6 +154,8 @@ export class ItemService {
       issues.push(...missingRequired(type.fields, values), ...this.checkReferences(type, project.id, values));
       const workflow = findWorkflow(def, type.key);
       const state = workflow ? workflow.initial : null;
+      const resolved = this.resolvePhase(def, project, params.phase);
+      issues.push(...resolved.issues);
       if (issues.length === 0) issues.push(...evaluateRules(type, { title, state, fields: values }).errors);
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
 
@@ -148,8 +165,8 @@ export class ItemService {
       const who = this.s.actor.name;
       const origin: Provenance = params.origin ?? { kind: 'manual' };
       this.s.db.run(
-        `INSERT INTO items (id, project_id, type_key, ref, seq, title, state, fields, origin, created_at, created_by, updated_at, updated_by, rev)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        `INSERT INTO items (id, project_id, type_key, ref, seq, title, state, fields, phase, origin, created_at, created_by, updated_at, updated_by, rev)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
         id,
         project.id,
         type.key,
@@ -158,6 +175,7 @@ export class ItemService {
         title,
         state,
         JSON.stringify(values),
+        resolved.phase,
         JSON.stringify(origin),
         now,
         who,
@@ -169,33 +187,39 @@ export class ItemService {
         entityKind: 'item',
         entityId: id,
         action: 'created',
-        data: { ref, typeKey: type.key, title, state, fields: values, origin },
+        data: { ref, typeKey: type.key, title, state, fields: values, phase: resolved.phase, origin },
         correlationId: params.correlationId ?? null,
       });
       return this.get(id);
     });
   }
 
-  update(params: { id: string; rev: number; title?: string | undefined; fields?: FieldValues | undefined }): Item {
+  update(params: { id: string; rev: number; title?: string | undefined; fields?: FieldValues | undefined; phase?: string | null | undefined }): Item {
     return this.s.tx(() => {
       const current = this.get(params.id);
       requireRev(current.rev, params.rev);
       if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de le modifier.');
-      const { project, type } = this.context(current.projectId, current.typeKey);
+      const { project, def, type } = this.context(current.projectId, current.typeKey);
       this.s.projects.assertWritable(project);
       const title = params.title === undefined ? current.title : params.title.trim();
+      const resolved = params.phase === undefined ? { phase: current.phase, issues: [] as Issue[] } : this.resolvePhase(def, project, params.phase);
       const patched = params.fields ? applyFieldPatch(type.fields, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
       const issues = [...this.rejectComputed(type, params.fields), ...patched.issues];
       const values = applyFormulas(type.fields, patched.values, title);
       if (!title) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
-      issues.push(...missingRequired(type.fields, values), ...this.checkReferences(type, project.id, values, current.id));
+      issues.push(...missingRequired(type.fields, values), ...this.checkReferences(type, project.id, values, current.id), ...resolved.issues);
       if (issues.length === 0) issues.push(...evaluateRules(type, { title, state: current.state, fields: values }).errors);
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
-      const changes = [...diffRecords({ title: current.title }, { title }), ...diffRecords(current.fields, values, 'fields.')];
+      const changes = [
+        ...diffRecords({ title: current.title }, { title }),
+        ...diffRecords({ phase: current.phase }, { phase: resolved.phase }),
+        ...diffRecords(current.fields, values, 'fields.'),
+      ];
       if (changes.length === 0) return current;
       this.s.db.run(
-        'UPDATE items SET title = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        'UPDATE items SET title = ?, phase = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
         title,
+        resolved.phase,
         JSON.stringify(values),
         this.s.now(),
         this.s.actor.name,

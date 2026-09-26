@@ -1,0 +1,310 @@
+/**
+ * Phases, jalons et clôture (UC-09, UC-20, UC-22). Le noyau contrôle les prérequis ; la décision reste
+ * humaine, motivée quand il le faut, et enregistrée de façon immuable (table en ajout seul).
+ */
+import { PosError } from '../../../core/contracts/errors';
+import type {
+  CheckResult,
+  ClosureOverview,
+  MilestoneDecision,
+  MilestoneDecisionKind,
+  PhaseOverview,
+  PhaseState,
+  PhaseStatus,
+  Project,
+} from '../../../core/contracts/entities';
+import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/method';
+import { newId } from '../../../core/domain/ids';
+import { evaluateMilestone } from '../../../core/domain/phases';
+import { parseJson } from '../../util/json';
+import type { WorkspaceSession } from '../../workspace/session';
+import { requireRev } from './errors';
+
+interface PhaseRow {
+  project_id: string;
+  phase_key: string;
+  position: number;
+  status: PhaseStatus;
+  entered_at: string | null;
+  exited_at: string | null;
+}
+
+interface DecisionRow {
+  id: string;
+  project_id: string;
+  phase_key: string | null;
+  kind: MilestoneDecisionKind;
+  comment: string | null;
+  reserves: string | null;
+  checks: string;
+  decided_by: string;
+  decided_at: string;
+}
+
+const KIND_LABELS: Record<MilestoneDecisionKind, string> = {
+  approved: 'validé',
+  approved_with_reserves: 'validé avec réserves',
+  rejected: 'refusé',
+  derogation: 'passage par dérogation',
+};
+
+const toDecision = (r: DecisionRow): MilestoneDecision => ({
+  id: r.id,
+  projectId: r.project_id,
+  phaseKey: r.phase_key,
+  kind: r.kind,
+  comment: r.comment,
+  reserves: r.reserves,
+  checks: parseJson<CheckResult[]>(r.checks, []),
+  decidedBy: r.decided_by,
+  decidedAt: r.decided_at,
+});
+
+export class PhaseService {
+  constructor(private readonly s: WorkspaceSession) {}
+
+  /** Crée l'état des phases d'un projet : la première devient courante. */
+  initialize(projectId: string, def: MethodDefinition, now: string): void {
+    def.phases.forEach((p, i) => {
+      this.s.db.run(
+        `INSERT OR IGNORE INTO project_phases (project_id, phase_key, position, status, entered_at) VALUES (?, ?, ?, ?, ?)`,
+        projectId,
+        p.key,
+        i,
+        i === 0 ? 'active' : 'pending',
+        i === 0 ? now : null,
+      );
+    });
+    if (def.phases[0]) this.s.db.run('UPDATE projects SET current_phase = ? WHERE id = ?', def.phases[0].key, projectId);
+  }
+
+  /**
+   * Aligne l'état des phases sur la définition (projet créé avant l'exécution des phases, ou migré vers une
+   * version qui ajoute des phases). N'efface jamais une phase déjà passée.
+   */
+  sync(project: Project, def: MethodDefinition): void {
+    if (def.phases.length === 0) return;
+    this.s.tx(() => {
+      const rows = this.rows(project.id);
+      if (rows.length === 0) {
+        this.initialize(project.id, def, this.s.now());
+        return;
+      }
+      def.phases.forEach((p, i) => {
+        if (!rows.some((r) => r.phase_key === p.key)) {
+          this.s.db.run(`INSERT INTO project_phases (project_id, phase_key, position, status) VALUES (?, ?, ?, 'pending')`, project.id, p.key, i);
+        } else if (rows.find((r) => r.phase_key === p.key)!.position !== i) {
+          this.s.db.run('UPDATE project_phases SET position = ? WHERE project_id = ? AND phase_key = ?', i, project.id, p.key);
+        }
+      });
+    });
+  }
+
+  private rows(projectId: string): PhaseRow[] {
+    return this.s.db.all<PhaseRow>('SELECT * FROM project_phases WHERE project_id = ? ORDER BY position', projectId);
+  }
+
+  private decisions(projectId: string): MilestoneDecision[] {
+    return this.s.db.all<DecisionRow>('SELECT * FROM milestone_decisions WHERE project_id = ? ORDER BY decided_at DESC, rowid DESC', projectId).map(toDecision);
+  }
+
+  private checks(project: Project, def: MethodDefinition, milestone: MilestoneDef | undefined, phaseKey: string | null): CheckResult[] {
+    return evaluateMilestone(milestone, {
+      def,
+      items: this.s.items.list({ projectId: project.id }),
+      projectName: project.name,
+      projectFields: project.fields,
+      phaseKey,
+    });
+  }
+
+  overview(projectId: string): PhaseOverview {
+    const project = this.s.projects.get(projectId);
+    const def = this.s.projects.methodOf(project);
+    this.sync(project, def);
+    const fresh = this.s.projects.get(projectId);
+    const rows = this.rows(projectId);
+    const phases: PhaseState[] = def.phases.map((p) => {
+      const r = rows.find((x) => x.phase_key === p.key);
+      return { key: p.key, label: p.label, status: r?.status ?? 'pending', enteredAt: r?.entered_at ?? null, exitedAt: r?.exited_at ?? null };
+    });
+    const current = def.phases.find((p) => p.key === fresh.currentPhase);
+    const checks = current ? this.checks(fresh, def, current.exit, current.key) : [];
+    return {
+      phases,
+      current: current?.key ?? null,
+      milestoneLabel: current ? (current.exit?.label ?? `Fin de la phase « ${current.label} »`) : null,
+      checks,
+      canApprove: !!current && fresh.status === 'active' && checks.every((c) => c.ok),
+      derogable: current?.exit?.derogable ?? false,
+      decisions: this.decisions(projectId).filter((d) => d.phaseKey !== null),
+    };
+  }
+
+  private recordDecision(project: Project, phaseKey: string | null, kind: MilestoneDecisionKind, comment: string | null, reserves: string | null, checks: CheckResult[]): string {
+    const id = newId();
+    this.s.db.run(
+      `INSERT INTO milestone_decisions (id, project_id, phase_key, kind, comment, reserves, checks, decided_by, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      project.id,
+      phaseKey,
+      kind,
+      comment,
+      reserves,
+      JSON.stringify(checks),
+      this.s.actor.name,
+      this.s.now(),
+    );
+    return id;
+  }
+
+  /** Contrôle commun aux décisions de jalon et de clôture. */
+  private validateDecision(kind: MilestoneDecisionKind, checks: CheckResult[], derogable: boolean, comment: string | null, reserves: string | null, extraBlocking: string[] = []) {
+    const unmet = [...extraBlocking, ...checks.filter((c) => !c.ok).map((c) => c.message)];
+    if ((kind === 'approved' || kind === 'approved_with_reserves') && unmet.length > 0) {
+      throw new PosError(
+        'VALIDATION',
+        derogable ? 'Des prérequis ne sont pas remplis : complétez-les ou décidez un passage par dérogation motivée.' : 'Des prérequis ne sont pas remplis.',
+        unmet.map((message) => ({ message })),
+      );
+    }
+    if (kind === 'approved_with_reserves' && !reserves) throw new PosError('VALIDATION', 'Précisez les réserves.');
+    if (kind === 'derogation') {
+      if (!derogable) throw new PosError('FORBIDDEN', 'La méthode n’autorise pas de dérogation pour ce jalon.');
+      if (unmet.length === 0) throw new PosError('VALIDATION', 'Tous les prérequis sont remplis : aucune dérogation n’est nécessaire.');
+      if (!comment) throw new PosError('VALIDATION', 'Le motif de la dérogation est obligatoire.');
+    }
+    if (kind === 'rejected' && !comment) throw new PosError('VALIDATION', 'Le motif du refus est obligatoire.');
+  }
+
+  decide(params: {
+    projectId: string;
+    rev: number;
+    phaseKey: string;
+    kind: MilestoneDecisionKind;
+    comment?: string | undefined;
+    reserves?: string | undefined;
+  }): PhaseOverview {
+    this.s.tx(() => {
+      const project = this.s.projects.get(params.projectId);
+      requireRev(project.rev, params.rev);
+      this.s.projects.assertWritable(project);
+      const def = this.s.projects.methodOf(project);
+      this.sync(project, def);
+      const current = this.s.projects.get(project.id).currentPhase;
+      if (params.phaseKey !== current) throw new PosError('CONFLICT', 'Seul le jalon de la phase courante peut être décidé.');
+      const index = def.phases.findIndex((p) => p.key === current);
+      const phase = def.phases[index]!;
+      const checks = this.checks(project, def, phase.exit, phase.key);
+      const comment = params.comment?.trim() || null;
+      const reserves = params.reserves?.trim() || null;
+      this.validateDecision(params.kind, checks, phase.exit?.derogable ?? false, comment, reserves);
+      const decisionId = this.recordDecision(project, phase.key, params.kind, comment, reserves, checks);
+      const now = this.s.now();
+      const next = def.phases[index + 1] ?? null;
+      if (params.kind !== 'rejected') {
+        this.s.db.run(`UPDATE project_phases SET status = 'passed', exited_at = ? WHERE project_id = ? AND phase_key = ?`, now, project.id, phase.key);
+        if (next) {
+          this.s.db.run(`UPDATE project_phases SET status = 'active', entered_at = ? WHERE project_id = ? AND phase_key = ?`, now, project.id, next.key);
+        }
+      }
+      this.s.db.run(
+        'UPDATE projects SET current_phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        params.kind === 'rejected' ? phase.key : (next?.key ?? null),
+        now,
+        this.s.actor.name,
+        project.id,
+      );
+      this.s.record({
+        projectId: project.id,
+        entityKind: 'project',
+        entityId: project.id,
+        action: 'milestone_decided',
+        changes: params.kind === 'rejected' ? [] : [{ field: 'currentPhase', before: phase.key, after: next?.key ?? null }],
+        data: {
+          decisionId,
+          phaseKey: phase.key,
+          kind: params.kind,
+          comment,
+          reserves,
+          unmet: checks.filter((c) => !c.ok).map((c) => c.message),
+          summary: `Jalon « ${phase.exit?.label ?? phase.label} » : ${KIND_LABELS[params.kind]}${comment ? ` — « ${comment} »` : ''}`,
+        },
+      });
+    });
+    return this.overview(params.projectId);
+  }
+
+  closureOverview(projectId: string): ClosureOverview {
+    const project = this.s.projects.get(projectId);
+    const def = this.s.projects.methodOf(project);
+    this.sync(project, def);
+    const rows = this.rows(projectId);
+    const phasesComplete = def.phases.length === 0 || def.phases.every((p) => rows.find((r) => r.phase_key === p.key)?.status === 'passed');
+    const checks = this.checks(project, def, def.closure, null);
+    return {
+      status: project.status,
+      phasesComplete,
+      checks,
+      canClose: project.status === 'active' && phasesComplete && checks.every((c) => c.ok),
+      derogable: def.closure?.derogable ?? false,
+      decisions: this.decisions(projectId).filter((d) => d.phaseKey === null),
+    };
+  }
+
+  close(params: { id: string; rev: number; kind: 'approved' | 'approved_with_reserves' | 'derogation'; comment: string; reserves?: string | undefined }): Project {
+    return this.s.tx(() => {
+      const project = this.s.projects.get(params.id);
+      requireRev(project.rev, params.rev);
+      if (project.status !== 'active') throw new PosError('CONFLICT', 'Seul un projet actif peut être clôturé.');
+      const def = this.s.projects.methodOf(project);
+      const overview = this.closureOverview(project.id);
+      const comment = params.comment.trim() || null;
+      const reserves = params.reserves?.trim() || null;
+      if (!comment) throw new PosError('VALIDATION', 'Le bilan de clôture est obligatoire.');
+      const blocking = overview.phasesComplete ? [] : ['Toutes les phases doivent avoir passé leur jalon.'];
+      this.validateDecision(params.kind, overview.checks, def.closure?.derogable ?? false, comment, reserves, blocking);
+      this.recordDecision(project, null, params.kind, comment, reserves, overview.checks);
+      this.s.db.run(`UPDATE projects SET status = 'closed', updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?`, this.s.now(), this.s.actor.name, project.id);
+      this.s.record({
+        projectId: project.id,
+        entityKind: 'project',
+        entityId: project.id,
+        action: 'closed',
+        changes: [{ field: 'status', before: 'active', after: 'closed' }],
+        data: { kind: params.kind, comment, reserves, summary: `Projet clôturé (${KIND_LABELS[params.kind]}) — bilan : « ${comment} »` },
+      });
+      return this.s.projects.get(project.id);
+    });
+  }
+
+  private setStatus(id: string, rev: number, from: Project['status'], to: Project['status'], action: string, summary: string, reason?: string): Project {
+    return this.s.tx(() => {
+      const project = this.s.projects.get(id);
+      requireRev(project.rev, rev);
+      if (project.status !== from) throw new PosError('CONFLICT', `Opération impossible : le projet est « ${project.status} ».`);
+      this.s.db.run('UPDATE projects SET status = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', to, this.s.now(), this.s.actor.name, id);
+      this.s.record({
+        projectId: id,
+        entityKind: 'project',
+        entityId: id,
+        action,
+        changes: [{ field: 'status', before: from, after: to }],
+        data: { reason: reason ?? null, summary },
+      });
+      return this.s.projects.get(id);
+    });
+  }
+
+  reopen(params: { id: string; rev: number; reason: string }): Project {
+    return this.setStatus(params.id, params.rev, 'closed', 'active', 'reopened', `Projet rouvert — motif : « ${params.reason.trim()} »`, params.reason.trim());
+  }
+
+  archive(params: { id: string; rev: number }): Project {
+    return this.setStatus(params.id, params.rev, 'closed', 'archived', 'archived', 'Projet archivé');
+  }
+
+  unarchive(params: { id: string; rev: number }): Project {
+    return this.setStatus(params.id, params.rev, 'archived', 'closed', 'unarchived', 'Projet sorti des archives');
+  }
+}
