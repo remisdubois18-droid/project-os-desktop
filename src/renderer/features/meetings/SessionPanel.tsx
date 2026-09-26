@@ -1,0 +1,263 @@
+/** Tenue (UC-30) : participants et présence, notes par point et générales, points incertains, pièces jointes. */
+import { useState, type FormEvent } from 'react';
+import { ATTENDANCES, type AgendaPoint, type Attendance, type MeetingDetail } from '../../../core/contracts/api/meetings';
+import { call, hasBridge } from '../../api/client';
+import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
+import type { ProjectContext } from '../types';
+import { ATTENDANCE_LABELS, formatSize, useRunner } from './common';
+import { ProposalDialog } from './ProposalDialog';
+
+type ProposalSource = { agendaId?: string; label: string; excerpt: string };
+
+function Participants({ detail }: { detail: MeetingDetail }) {
+  const [name, setName] = useState('');
+  const [role, setRole] = useState('');
+  const [attendance, setAttendance] = useState<Attendance>('present');
+  const { run, error, busy } = useRunner();
+  const editable = detail.editable.content;
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    const r = await run(() => call('meetings.addParticipant', { meetingId: detail.meeting.id, name, attendance, ...(role.trim() ? { role } : {}) }));
+    if (r) {
+      setName('');
+      setRole('');
+    }
+  };
+  return (
+    <section className="meetings-block" aria-labelledby="meetings-participants-h">
+      <h3 id="meetings-participants-h">Participants</h3>
+      <ErrorBanner error={error} />
+      {detail.participants.length === 0 ? (
+        <p className="muted">Aucun participant renseigné.</p>
+      ) : (
+        <table className="table meetings-participants">
+          <thead>
+            <tr>
+              <th scope="col">Nom</th>
+              <th scope="col">Rôle</th>
+              <th scope="col">Présence</th>
+              <th scope="col">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {detail.participants.map((p) => (
+              <tr key={p.id} data-participant={p.name}>
+                <td>{p.name}</td>
+                <td>{p.role ?? '—'}</td>
+                <td>
+                  <label className="sr-only" htmlFor={`meetings-att-${p.id}`}>
+                    Présence de {p.name}
+                  </label>
+                  <select
+                    id={`meetings-att-${p.id}`}
+                    value={p.attendance}
+                    disabled={!editable || busy}
+                    onChange={(e) => void run(() => call('meetings.updateParticipant', { id: p.id, attendance: e.target.value as Attendance }))}
+                  >
+                    {ATTENDANCES.map((a) => (
+                      <option key={a} value={a}>
+                        {ATTENDANCE_LABELS[a]}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td>
+                  {editable && (
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.removeParticipant', { id: p.id }))} aria-label={`Retirer ${p.name}`}>
+                      Retirer
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {editable && (
+        <form className="meetings-inline-form" onSubmit={add}>
+          <div>
+            <label htmlFor="meetings-part-name">Nom du participant</label>
+            <input id="meetings-part-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
+          </div>
+          <div>
+            <label htmlFor="meetings-part-role">Rôle (facultatif)</label>
+            <input id="meetings-part-role" value={role} onChange={(e) => setRole(e.target.value)} maxLength={200} />
+          </div>
+          <div>
+            <label htmlFor="meetings-part-att">Présence</label>
+            <select id="meetings-part-att" value={attendance} onChange={(e) => setAttendance(e.target.value as Attendance)}>
+              {ATTENDANCES.map((a) => (
+                <option key={a} value={a}>
+                  {ATTENDANCE_LABELS[a]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button type="submit" disabled={busy || !name.trim()}>
+            Ajouter le participant
+          </Button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+function PointNotes({ point, index, editable, onPropose }: { point: AgendaPoint; index: number; editable: boolean; onPropose: (s: ProposalSource) => void }) {
+  const [notes, setNotes] = useState(point.notes);
+  const { run, error, busy } = useRunner();
+  const dirty = notes !== point.notes;
+  const id = `meetings-notes-${point.id}`;
+  return (
+    <li className="meetings-point" data-agenda-title={point.title}>
+      <label htmlFor={id} className="meetings-point-title">
+        {index + 1}. {point.title}
+      </label>
+      <textarea id={id} rows={3} value={notes} disabled={!editable} onChange={(e) => setNotes(e.target.value)} />
+      <ErrorBanner error={error} />
+      <div className="meetings-point-tools">
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={point.uncertain}
+            disabled={!editable || busy}
+            onChange={(e) => void run(() => call('meetings.updateAgendaPoint', { id: point.id, uncertain: e.target.checked }))}
+          />
+          Point incertain (à confirmer)
+        </label>
+        {editable && (
+          <>
+            <Button size="sm" disabled={!dirty || busy} onClick={() => void run(() => call('meetings.updateAgendaPoint', { id: point.id, notes }), 'Notes enregistrées')}>
+              Enregistrer les notes
+            </Button>
+            <Button size="sm" onClick={() => onPropose({ agendaId: point.id, label: point.title, excerpt: notes })} aria-label={`Proposer une action ou une décision depuis « ${point.title} »`}>
+              Proposer…
+            </Button>
+          </>
+        )}
+        {dirty && <span className="small meetings-dirty">Modifications non enregistrées</span>}
+      </div>
+    </li>
+  );
+}
+
+function GeneralNotes({ detail, onPropose }: { detail: MeetingDetail; onPropose: (s: ProposalSource) => void }) {
+  const [notes, setNotes] = useState(detail.generalNotes);
+  const { run, error, busy } = useRunner();
+  const dirty = notes !== detail.generalNotes;
+  const editable = detail.editable.content;
+  return (
+    <section className="meetings-block">
+      <label htmlFor="meetings-general-notes" className="meetings-point-title">
+        Notes générales
+      </label>
+      <textarea id="meetings-general-notes" rows={4} value={notes} disabled={!editable} onChange={(e) => setNotes(e.target.value)} />
+      <ErrorBanner error={error} />
+      {editable && (
+        <div className="meetings-point-tools">
+          <Button size="sm" disabled={!dirty || busy} onClick={() => void run(() => call('meetings.updateNotes', { meetingId: detail.meeting.id, generalNotes: notes }), 'Notes générales enregistrées')}>
+            Enregistrer les notes générales
+          </Button>
+          <Button size="sm" onClick={() => onPropose({ label: 'Notes générales', excerpt: notes })} aria-label="Proposer une action ou une décision depuis les notes générales">
+            Proposer…
+          </Button>
+          {dirty && <span className="small meetings-dirty">Modifications non enregistrées</span>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Attachments({ detail }: { detail: MeetingDetail }) {
+  const [path, setPath] = useState('');
+  const { run, error, busy } = useRunner();
+  const editable = detail.editable.content;
+  const browse = async () => {
+    const chosen = await run(() => call('shell.chooseFile', { title: 'Joindre un fichier à la réunion' }));
+    if (chosen) setPath(chosen);
+  };
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await run(() => call('meetings.addAttachment', { meetingId: detail.meeting.id, sourcePath: path }), (a) => `Pièce jointe copiée dans l’espace : ${a.fileName}`)) setPath('');
+  };
+  return (
+    <section className="meetings-block" aria-labelledby="meetings-att-h">
+      <h3 id="meetings-att-h">Pièces jointes</h3>
+      <ErrorBanner error={error} />
+      {detail.attachments.length === 0 ? (
+        <p className="muted">Aucune pièce jointe.</p>
+      ) : (
+        <ul className="meetings-attachments">
+          {detail.attachments.map((a) => (
+            <li key={a.id} data-attachment={a.fileName}>
+              <span>
+                {a.fileName} <span className="muted small">({formatSize(a.size)}, ajoutée par {a.addedBy} le {formatDateTime(a.addedAt)})</span>
+              </span>
+              <Button size="sm" onClick={() => void run(() => call('shell.openPath', { path: a.absolutePath }))} aria-label={`Ouvrir ${a.fileName}`}>
+                Ouvrir
+              </Button>
+              {editable && (
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.removeAttachment', { id: a.id }), 'Pièce jointe retirée')} aria-label={`Retirer ${a.fileName}`}>
+                  Retirer
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {editable && (
+        <form className="input-row" onSubmit={add}>
+          <label className="sr-only" htmlFor="meetings-att-path">
+            Chemin du fichier à joindre
+          </label>
+          <input id="meetings-att-path" value={path} onChange={(e) => setPath(e.target.value)} placeholder="Chemin du fichier à joindre" />
+          {hasBridge() && (
+            <Button onClick={() => void browse()} disabled={busy}>
+              Parcourir…
+            </Button>
+          )}
+          <Button type="submit" disabled={busy || !path.trim()}>
+            Joindre
+          </Button>
+        </form>
+      )}
+      <p className="small muted">Le fichier est copié dans le dossier de l’espace : l’original n’est pas modifié.</p>
+    </section>
+  );
+}
+
+export function SessionPanel({ detail, ctx }: { detail: MeetingDetail; ctx: ProjectContext }) {
+  const [proposing, setProposing] = useState<ProposalSource | null>(null);
+  const editable = detail.editable.content;
+  return (
+    <div className="meetings-session">
+      {!editable && <div className="banner banner-warning">Cette réunion est annulée : son contenu n’est plus modifiable.</div>}
+      <Participants detail={detail} />
+      <section className="meetings-block" aria-labelledby="meetings-points-h">
+        <h3 id="meetings-points-h">Notes par point</h3>
+        {detail.agenda.length === 0 ? (
+          <p className="muted">L’ordre du jour est vide : ajoutez des points dans l’étape « Préparation ».</p>
+        ) : (
+          <ol className="meetings-points">
+            {detail.agenda.map((p, i) => (
+              <PointNotes key={p.id} point={p} index={i} editable={editable} onPropose={setProposing} />
+            ))}
+          </ol>
+        )}
+      </section>
+      <GeneralNotes detail={detail} onPropose={setProposing} />
+      <Attachments detail={detail} />
+      {proposing && (
+        <ProposalDialog
+          ctx={ctx}
+          meetingId={detail.meeting.id}
+          agendaId={proposing.agendaId}
+          sourceLabel={proposing.label}
+          excerpt={proposing.excerpt}
+          onClose={() => setProposing(null)}
+        />
+      )}
+    </div>
+  );
+}

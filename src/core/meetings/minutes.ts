@@ -1,0 +1,119 @@
+/**
+ * Génération du brouillon de compte rendu (UC-32, sans IA) : une section par entrée du type de
+ * réunion, contenu déterministe tiré des données saisies. Le compte rendu distingue les faits
+ * (notes), ce qui a été validé par un humain, ce qui reste proposé et les points incertains.
+ * Le brouillon reste corrigeable avant publication.
+ */
+import type { AgendaPoint, MeetingTypeConfig, MinutesSection, MinutesSectionKind, Participant } from '../contracts/api/meetings';
+import type { Item, Proposal } from '../contracts/entities';
+import type { MethodDefinition } from '../contracts/method';
+import { formatDateFr, isIsoDate } from '../domain/dates';
+import { displayValue } from '../domain/fields';
+import { findType, roleField, roleValue } from '../domain/method-model';
+
+export const EMPTY_SECTION = 'Aucun élément.';
+
+export interface MinutesInput {
+  method: MethodDefinition;
+  meetingType: MeetingTypeConfig;
+  meeting: Item;
+  agenda: AgendaPoint[];
+  participants: Participant[];
+  generalNotes: string;
+  /** Propositions dont la source est la réunion. */
+  proposals: Proposal[];
+  /** Objets créés par acceptation (par identifiant). */
+  resultItems: Map<string, Item>;
+}
+
+const indent = (text: string) =>
+  text
+    .trim()
+    .split('\n')
+    .map((l) => `   ${l}`)
+    .join('\n');
+
+function keyFacts(method: MethodDefinition, typeKey: string, fields: Item['fields']): string {
+  const type = findType(method, typeKey);
+  const parts: string[] = [];
+  for (const role of ['assignee', 'due', 'date'] as const) {
+    const f = roleField(type, role);
+    const v = roleValue(type, role, fields);
+    if (!f || v === undefined || v === null || v === '') continue;
+    parts.push(`${f.label} : ${f.type === 'date' && isIsoDate(v) ? formatDateFr(v) : displayValue(f, v as string)}`);
+  }
+  return parts.length ? ` (${parts.join(', ')})` : '';
+}
+
+function participantsBody(participants: Participant[]): string {
+  const groups: [string, Participant['attendance']][] = [
+    ['Présents', 'present'],
+    ['Excusés', 'excused'],
+    ['Absents', 'absent'],
+    ['Présence non renseignée', 'unknown'],
+  ];
+  const lines = groups
+    .map(([label, a]) => {
+      const names = participants.filter((p) => p.attendance === a).map((p) => (p.role ? `${p.name} (${p.role})` : p.name));
+      return names.length ? `${label} : ${names.join(', ')}` : null;
+    })
+    .filter((l): l is string => l !== null);
+  return lines.join('\n');
+}
+
+function sectionBody(kind: MinutesSectionKind, input: MinutesInput): string {
+  const { method, agenda } = input;
+  const typeLabel = (key: string) => findType(method, key)?.label ?? key;
+  switch (kind) {
+    case 'participants':
+      return participantsBody(input.participants);
+    case 'agenda':
+      return agenda.map((p, i) => `${i + 1}. ${p.title}`).join('\n');
+    case 'facts': {
+      const blocks = agenda
+        .filter((p) => !p.uncertain && p.notes.trim())
+        .map((p) => `${agenda.indexOf(p) + 1}. ${p.title}\n${indent(p.notes)}`);
+      if (input.generalNotes.trim()) blocks.push(`Notes générales\n${indent(input.generalNotes)}`);
+      return blocks.join('\n\n');
+    }
+    case 'validated':
+      return input.proposals
+        .filter((p) => p.status === 'accepted')
+        .map((p) => {
+          const item = p.resultItemId ? input.resultItems.get(p.resultItemId) : undefined;
+          const title = item?.title ?? p.payload.title;
+          const facts = keyFacts(method, p.targetTypeKey, item?.fields ?? p.payload.fields);
+          return `- ${item ? `${item.ref} ` : ''}[${typeLabel(p.targetTypeKey)}] ${title}${facts} — validation : ${p.decidedBy ?? '?'}`;
+        })
+        .join('\n');
+    case 'pending':
+      return input.proposals
+        .filter((p) => p.status === 'pending')
+        .map((p) => `- [${typeLabel(p.targetTypeKey)}] ${p.payload.title}${keyFacts(method, p.targetTypeKey, p.payload.fields)}${p.sourceExcerpt ? `\n  Extrait : « ${p.sourceExcerpt.trim()} »` : ''}`)
+        .join('\n');
+    case 'rejected':
+      return input.proposals
+        .filter((p) => p.status === 'rejected')
+        .map((p) => `- [${typeLabel(p.targetTypeKey)}] ${p.payload.title}${p.decisionNote ? ` — motif : ${p.decisionNote}` : ''}`)
+        .join('\n');
+    case 'uncertain':
+      return agenda
+        .filter((p) => p.uncertain)
+        .map((p) => `- ${p.title}${p.notes.trim() ? `\n${indent(p.notes)}` : ''}`)
+        .join('\n');
+    case 'free':
+      return '';
+  }
+}
+
+export function buildMinutes(input: MinutesInput): MinutesSection[] {
+  return input.meetingType.sections.map((s) => {
+    const body = sectionBody(s.kind, input);
+    return { key: s.key, kind: s.kind, title: s.title, body: body || (s.kind === 'free' ? '' : EMPTY_SECTION) };
+  });
+}
+
+/** Texte intégral d'un compte rendu (affichage, export). */
+export function minutesText(title: string, sections: MinutesSection[]): string {
+  return [title, ...sections.map((s) => `${s.title}\n${s.body || EMPTY_SECTION}`)].join('\n\n');
+}
