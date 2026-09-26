@@ -65,30 +65,38 @@ configuration à `builtin.simple` (nouvelle version) et retirera la vue liste «
 
 ## Demandes au coordinateur
 
-Aucune ne bloque le chantier : chaque besoin est contourné dans le module. Par ordre d'utilité :
+### Traitées par la coordination (constaté à la fusion du 2026-09-26)
 
-1. **Méthode fournie `builtin.simple` (nouvelle version)** — ajouter le bloc `modules.meetings` si l'on veut autre
-   chose que la configuration par défaut, et **retirer la vue liste « Réunions »** : elle porte le même libellé que
-   l'onglet du module (deux onglets « Réunions » côte à côte ; le test e2e cible le second avec `.last()`). Format du
-   bloc : `src/core/meetings/config.ts` (`MeetingsConfigSchema`), exemple :
-   `{ "meetingTypes": [{ "key": "copil", "label": "Comité de pilotage", "sections": [{ "key": "releve", "kind": "validated", "title": "Relevé de décisions" }], "agenda": ["Météo du projet"] }] }`.
-   Natures de section : `participants`, `agenda`, `facts`, `validated`, `pending`, `rejected`, `uncertain`, `free`.
-   Validation disponible pour le Studio (chantier B) : `meetings.validateConfig { block }`.
-2. **Historique lisible des événements de module** (`features/projects/history-text.ts` et `ItemEditor.describeEvent`) :
-   les événements du module ont `entityKind: 'meeting'`, `entityId` = identifiant de la réunion, `action: 'meetings.*'`
-   et un résumé en français dans `data.summary`. Aujourd'hui l'historique affiche le code brut
-   (`meetings.agenda_added`). Proposition : afficher `data.summary` quand il est présent (changement additif, utile à
-   tous les modules).
-3. **Provenance dans la fiche d'un objet** (`ItemEditor`) : « Issue d'une proposition (meeting) » affiche le code
-   technique de la source. Proposition : si `origin.sourceId` désigne un objet du projet, afficher sa référence et son
-   titre (ex. « issue de la réunion R-1 « Comité de suivi » ») avec un bouton d'ouverture.
-4. **Noyau, `proposals.reject`** : contrairement à `accept` (qui passe par `items.create`), il ne vérifie pas que le
-   projet est modifiable (`assertWritable`). Le module le vérifie de son côté ; à corriger dans le noyau pour les autres
-   sources (import, IA).
-5. **Cycle de vie d'une réunion** : le module s'appuie sur les catégories d'état (`done` = tenue → ordre du jour figé ;
-   `cancelled` = annulée → contenu figé). Une réunion ne passe à « Tenue » que par le workflow du noyau (bouton
-   « Fiche et statut »). Si la coordination souhaite un bouton « Marquer comme tenue » dans l'onglet, il faudrait un
-   rôle ou un indicateur d'état « tenue » dans le contrat de méthode — non demandé pour l'instant.
+- Vue liste en doublon : `builtin.simple` 1.3.0 la renomme « Registre des réunions » ; l'onglet « Réunions » est celui du module.
+- Historique : `data.summary` des événements de module affiché (`history-text.ts`, `ItemEditor`).
+- Provenance cliquable vers la réunion d'origine dans la fiche d'un objet.
+- `proposals.reject` refuse un projet clôturé ou archivé (vérifié par `meetings-edge.test.ts`).
+
+### Ouvertes (aucune ne bloque le chantier)
+
+1. **Future permission `minutes.publish` (à réaliser avec UC-36, après arbitrage A5)**
+   - Objet : réserver la publication d'un compte rendu (création d'une version figée, y compris une correction) aux
+     personnes habilitées. La rédaction et la correction du brouillon restent ouvertes aux participants autorisés à
+     modifier la réunion.
+   - Point de contrôle unique déjà prévu : `MeetingService.assertCanPublish` (`src/backend/modules/meetings/service.ts`),
+     appelé par `meetings.publishMinutes` et par lui seul. Il suffira d'y ajouter la vérification du noyau
+     (`FORBIDDEN` avec message français) quand le contrat de droits existera.
+   - Interface : masquer ou désactiver « Publier la version N » avec l'explication, sans masquer les versions publiées.
+   - Historique : l'événement `meetings.minutes_published` porte déjà l'auteur ; ajouter le rôle utilisé si le contrat
+     de droits le fournit.
+   - Aucune règle d'attribution par défaut n'est proposée (qui publie relève de l'organisation, pas du produit).
+2. **Exemples de types de réunion** : `src/core/meetings/examples.ts` (`EXAMPLE_MEETINGS_CONFIG`, API
+   `meetings.examples`) fournit trois types génériques — « Réunion de pilotage », « Point d'équipe », « Atelier » —
+   valides et modifiables. Ils ne sont appliqués à **aucune** méthode fournie. Options pour la coordination et le
+   chantier B : (a) bouton « Insérer les exemples de réunions » dans l'éditeur du Studio, qui copie le bloc dans le
+   brouillon de l'utilisateur ; (b) nouvelle version de `builtin.simple` avec ce bloc, si l'utilisateur le décide.
+   Je recommande (a) : la méthode fournie reste neutre.
+3. **Journal des contrats** (`CONTRACTS.md` §8) : à consigner, changements additifs du module : méthode
+   `meetings.examples` (sans paramètre, sans écriture) ; événements `meetings.proposal_accepted` (données
+   `alertsAtDecision`, `modified`, `itemRef`) et `meetings.proposal_rejected` (`reason`).
+4. **Cycle de vie d'une réunion** (inchangé) : le module s'appuie sur les catégories d'état (`done` = tenue →
+   ordre du jour figé ; `cancelled` = annulée → contenu figé, examen des propositions encore possible). Un bouton
+   « Marquer comme tenue » dans l'onglet demanderait un indicateur d'état dans le contrat de méthode ; non demandé.
 
 ## Journal
 
@@ -105,6 +113,17 @@ Aucune ne bloque le chantier : chaque besoin est contourné dans le module. Par 
   1.2.0) sans conflit. Vérifié sur l'assemblage de la branche : `npm run verify` vert (87 tests, 6 e2e dont
   `meetings.spec.ts`), `npm run licenses` vert (aucune dépendance ajoutée). Poussé. Reste : intégration par la
   coordination.
+
+- 2026-09-26 (reprise) — Fusion de `origin/claude/cool-curie-c6snmd` (bb42ffb : intégration A, B, C, UC-14, vague 4
+  pré-câblée). Demandes 1 à 4 traitées par la coordination. `npm run verify` vert (167 tests, 10 e2e).
+- 2026-09-26 — Parcours difficiles : formulations « Doublon possible » / « Contradiction possible » ; confirmation avant
+  d'accepter une proposition signalée ; alertes enregistrées avec la décision ; version figée et sections modifiées
+  affichées avant une correction ; échec de copie de pièce jointe sans résidu ; copie de secours locale des saisies
+  non enregistrées ; bandeaux « tenue » / « annulée » ; exemples de types de réunion ; point de contrôle
+  `assertCanPublish`. Tests : `tests/integration/meetings-edge.test.ts` (10), 5 unitaires ajoutés, second parcours
+  e2e. Poussé.
+- 2026-09-26 — Fusion de beae771 (UC-09, UC-20, UC-22) sans conflit. `npm run verify` vert (189 tests, 12 e2e),
+  `npm run licenses` vert. Poussé.
 
 ## Compte rendu final
 
@@ -171,3 +190,55 @@ Aucune ne bloque le chantier : chaque besoin est contourné dans le module. Par 
 - Faut-il des types de réunion par défaut plus riches dans la méthode fournie (copil, point d'équipe…) ? Choix
   laissé à la coordination et à l'utilisateur, sans règle Montluçon.
 - Publication du compte rendu : faut-il la réserver à un rôle (UC-36, A5) ? Aujourd'hui, tout utilisateur de l'espace.
+
+## Compte rendu de reprise — 2026-09-26 (fiabilité et clarté)
+
+### Parcours vérifiés sous Linux (sources construites, Electron sous xvfb)
+
+Commande : `npm run verify` sur `claude/chantier-c-reunions` après fusion de beae771 → types OK, frontières
+conformes, **189 tests** unitaires et d'intégration, **12 parcours e2e**, tous verts. `npm run licenses` vert, aucune
+dépendance ajoutée.
+
+| Parcours difficile | Preuve automatisée | Comportement vérifié |
+|---|---|---|
+| Réunion déjà tenue | `meetings-edge.test.ts` « réunion déjà tenue » ; e2e n° 2 | Ordre du jour figé (message explicite) ; notes, propositions, compte rendu toujours possibles ; bandeau « Réunion tenue » ; générer ou publier le compte rendu n'accepte aucune proposition |
+| Réunion annulée | `meetings-edge.test.ts` (2 cas) ; e2e n° 2 | Participants, ordre du jour, pièces jointes, type, compte rendu refusés (`IMMUTABLE`) ; propositions en attente encore acceptables ou rejetables par un humain ; versions publiées consultables ; reprise possible par changement de statut ; projet clôturé : examen refusé (`FORBIDDEN`) |
+| Correction d'un compte rendu publié | `meetings-edge.test.ts` ; `meetings.test.ts` ; e2e n° 2 | Version 1 inchangée (contenu et empreinte) ; motif obligatoire ; version 2 créée et tracée ; interface : « version N publiée et figée », sections qui changeront, publication désactivée si rien ne change |
+| Copie de pièce jointe en échec | `meetings-edge.test.ts` (2 cas) ; e2e n° 2 (fichier absent) | Message avec cause lisible ; aucune ligne en base, aucun fichier partiel, aucun événement ; fichier trop gros refusé avant copie ; source illisible distinguée (`FORBIDDEN`) |
+| Fermeture et réouverture au milieu d'un brouillon | `meetings-edge.test.ts` ; e2e n° 2 | Brouillon enregistré conservé avec sa révision ; révision antérieure refusée (`CONFLICT`) ; corrections et notes **non enregistrées** proposées à la reprise (« Reprendre la saisie » / « Abandonner la saisie »), jamais écrites dans l'espace sans « Enregistrer » |
+| Propositions proches ou contradictoires | `meetings.test.ts` (unitaires) ; `meetings-edge.test.ts` ; e2e n° 2 | Signalement mutuel ; toujours « Doublon possible » / « Contradiction possible » avec la similarité et « aucun conflit n'est établi » ; confirmation « J'ai vérifié : accepter » (ou case à cocher dans « Modifier puis accepter ») ; alertes enregistrées avec la décision ; après acceptation, l'autre proposition signale l'objet créé |
+| Provenance d'une action validée | `meetings-edge.test.ts` ; e2e n° 1 | Après réouverture : proposition, réunion source, validateur, date, « modifiée avant validation », extrait, point d'origine, lien `produced_by`, corrélation dans l'historique ; valeurs proposées d'origine conservées dans la proposition |
+| Validation humaine explicite | tous les tests ci-dessus | Aucune proposition n'est acceptée par la génération ou la publication du compte rendu ; chaque acceptation ou rejet est un appel explicite de l'utilisateur, rejet motivé |
+
+Captures : `test-results/screens/c07-reprise-apres-fermeture.png`, `c08-reunion-annulee.png` (non versionnées).
+
+### Fichiers modifiés (tous attribués au chantier C)
+
+`src/core/contracts/api/meetings.ts` (ajout `meetings.examples`), `src/core/meetings/similarity.ts`, `minutes.ts`,
+`examples.ts` (nouveau), `index.ts` ; `src/backend/modules/meetings/index.ts`, `service.ts` ;
+`src/renderer/features/meetings/AlertList.tsx`, `common.ts`, `MeetingView.tsx`, `MinutesPanel.tsx`,
+`PreparationPanel.tsx`, `ReviewPanel.tsx`, `SessionPanel.tsx`, `RecoveredBanner.tsx` (nouveau), `meetings.css` ;
+`tests/unit/meetings.test.ts`, `tests/integration/meetings-edge.test.ts` (nouveau), `tests/e2e/meetings.spec.ts` ;
+cette fiche.
+
+### Limites
+
+- Comparaison lexicale seulement : synonymes et reformulations éloignées non détectés ; une contradiction de fond sans
+  mots communs passe inaperçue. C'est une aide à l'examen, pas un contrôle.
+- La copie de secours des saisies non enregistrées est propre au poste (stockage local de l'application), pas à
+  l'espace : elle ne suit pas une sauvegarde ni un autre poste, et n'existe que pour les notes et le compte rendu.
+- L'échec d'écriture en cours de copie est testé par un obstacle sur le disque ; disque plein et droits refusés ne sont
+  pas simulés (les tests tournent en `root`), seul leur message est prévu.
+- Aucun contrôle de révision sur points, participants et notes (un seul poste écrit grâce au verrou d'espace).
+- Hors périmètre, non développés : enregistrement audio et transcription (A6), export Word/PDF du compte rendu
+  (chantier Documents).
+- Non vérifié sur l'application empaquetée ni sous Windows ; intégration dans la branche de coordination à faire par
+  la coordination.
+
+### Décisions encore attendues
+
+- A6 : politique de confidentialité et de conservation des enregistrements (préalable à UC-31).
+- A5 / UC-36 : qui peut publier un compte rendu (permission `minutes.publish` proposée ci-dessus).
+- Exemples de types de réunion : insertion depuis le Studio (recommandé) ou nouvelle version de la méthode fournie —
+  choix de la coordination et de l'utilisateur.
+- Seuil de similarité (0,6) et horizon « proche de l'échéance » (14 jours) : valeurs de travail, à confirmer à l'usage.
