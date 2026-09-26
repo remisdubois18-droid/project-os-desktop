@@ -37,7 +37,9 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await page.getByLabel('Objectif').fill('Moderniser l’intranet municipal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
-  await expect(page.getByText('Méthode simple · v1.0.0')).toBeVisible();
+  await expect(page.getByText('Méthode simple · v1.1.0')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Tableau de bord', selected: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Actions' }).click();
 
   // 4. Création d'une action.
   await page.getByRole('button', { name: '+ Action' }).click();
@@ -111,7 +113,8 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   ({ app, page } = await launch(s));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await expect(page.getByText('Méthode simple · v1.0.0')).toBeVisible();
+  await expect(page.getByText('Méthode simple · v1.1.0')).toBeVisible();
+  await page.getByRole('tab', { name: 'Actions' }).click();
   const rowAfter = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(rowAfter).toContainText('Recenser les besoins des services');
   await expect(rowAfter).toContainText('En cours');
@@ -170,7 +173,7 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   await page.getByLabel('Nom du projet').fill('Projet minimal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText('Méthode vierge · v1.0.0')).toBeVisible();
-  await expect(page.getByRole('tab')).toHaveText(['Liste', 'Kanban', 'Calendrier', 'Fiche projet', 'Historique']);
+  await expect(page.getByRole('tab')).toHaveText(['Tableau de bord', 'Liste', 'Kanban', 'Calendrier', 'Fiche projet', 'Historique']);
   await page.getByRole('button', { name: '+ Action' }).click();
   await page.getByRole('dialog').getByLabel('Titre').fill('Première action');
   await page.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();

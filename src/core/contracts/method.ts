@@ -120,6 +120,8 @@ export const WorkflowStateSchema = z.strictObject({
   label: labelSchema,
   category: z.enum(STATE_CATEGORIES),
   color: z.string().max(32).optional(),
+  /** L'état signale un blocage (remonté par le cockpit, UC-15). Réservé à la catégorie `active` ou `todo`. */
+  blocked: z.boolean().optional(),
 });
 export type WorkflowStateDef = z.infer<typeof WorkflowStateSchema>;
 
