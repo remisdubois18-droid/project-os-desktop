@@ -243,7 +243,7 @@ export function RisksTab({ ctx }: { ctx: ProjectContext }) {
         <FormField label="Sélection" htmlFor="risks-scope" hint="Le registre et la matrice portent toujours sur la même sélection.">
           <select id="risks-scope" value={scope} onChange={(e) => setScope(e.target.value as RiskScope)}>
             <option value="open">Risques ouverts</option>
-            <option value="all">Tous (y compris clos et écartés)</option>
+            <option value="all">Tous les états (y compris terminés et annulés)</option>
           </select>
         </FormField>
         {type && writable && (

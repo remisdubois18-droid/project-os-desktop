@@ -7,9 +7,9 @@ import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { ViewDef } from '../../../core/contracts/method';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Badge, Button, ErrorBanner, Spinner, Tabs } from '../../components/ui';
+import { Badge, Button, ErrorBanner, Spinner, TabGroups } from '../../components/ui';
 import { projectTabs } from '../registry';
-import type { ProjectContext } from '../types';
+import type { ProjectContext, ProjectTabGroup } from '../types';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { PhaseStepper, PhasesTab } from './PhasesTab';
@@ -66,15 +66,28 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
 
   const def = ctx.method.definition;
   const moduleTabs = projectTabs().filter((t) => t.isAvailable(ctx));
-  const tabs = [
-    { key: 'cockpit', label: 'Tableau de bord' },
-    ...def.views.map((v) => ({ key: `view:${v.key}`, label: v.label })),
-    ...moduleTabs.map((t) => ({ key: `tab:${t.key}`, label: t.label })),
-    ...(def.phases.length > 0 ? [{ key: 'phases', label: 'Phases et jalons' }] : []),
-    ...(hasChangeType(ctx) ? [{ key: 'baselines', label: 'Références' }] : []),
-    { key: 'sheet', label: 'Fiche projet' },
-    { key: 'history', label: 'Historique' },
+  const moduleTabsOf = (group: ProjectTabGroup) =>
+    moduleTabs.filter((t) => (t.group ?? 'suivi') === group).map((t) => ({ key: `tab:${t.key}`, label: t.label }));
+  const groups = [
+    {
+      key: 'pilotage',
+      label: 'Pilotage',
+      tabs: [
+        { key: 'cockpit', label: 'Tableau de bord' },
+        ...(def.phases.length > 0 ? [{ key: 'phases', label: 'Phases et jalons' }] : []),
+        ...(hasChangeType(ctx) ? [{ key: 'baselines', label: 'Références' }] : []),
+        ...moduleTabsOf('pilotage'),
+      ],
+    },
+    { key: 'vues', label: 'Vues', tabs: [...def.views.map((v) => ({ key: `view:${v.key}`, label: v.label })), ...moduleTabsOf('vues')] },
+    { key: 'suivi', label: 'Suivi', tabs: moduleTabsOf('suivi') },
+    {
+      key: 'projet',
+      label: 'Projet',
+      tabs: [{ key: 'sheet', label: 'Fiche projet' }, { key: 'history', label: 'Historique' }, ...moduleTabsOf('projet')],
+    },
   ];
+  const tabs = groups.flatMap((g) => g.tabs);
   const active = tab && tabs.some((t) => t.key === tab) ? tab : tabs[0]!.key;
   const activeView = active.startsWith('view:') ? def.views.find((v) => `view:${v.key}` === active) : undefined;
   const activeModuleTab = active.startsWith('tab:') ? moduleTabs.find((t) => `tab:${t.key}` === active) : undefined;
@@ -133,7 +146,7 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
         )}
       </header>
       {phases.data && <PhaseStepper overview={phases.data} />}
-      <Tabs label="Vues du projet" tabs={tabs} active={active} onChange={setTab} />
+      <TabGroups label="Rubriques du projet" groups={groups} active={active} onChange={setTab} />
       <div className="tab-panel" role="tabpanel">
         {active === 'cockpit' && <CockpitView ctx={ctx} />}
         {activeView && renderView(activeView, ctx)}

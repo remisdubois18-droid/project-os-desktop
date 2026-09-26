@@ -187,6 +187,47 @@ export function Tabs<K extends string>({
   );
 }
 
+/**
+ * Onglets regroupés sous des intitulés visibles, sans défilement horizontal : une seule liste d'onglets qui passe
+ * à la ligne si nécessaire ; les intitulés de groupe sont décoratifs (le nom de chaque onglet reste explicite).
+ * Les groupes vides ne sont pas affichés.
+ */
+export function TabGroups<K extends string>({
+  groups,
+  active,
+  onChange,
+  label,
+}: {
+  groups: { key: string; label: string; tabs: { key: K; label: string }[] }[];
+  active: K;
+  onChange: (key: K) => void;
+  label: string;
+}) {
+  return (
+    <div className="tabs tab-groups" role="tablist" aria-label={label}>
+      {groups
+        .filter((g) => g.tabs.length > 0)
+        .flatMap((g, i) => [
+          <span key={`label:${g.key}`} className={i === 0 ? 'tab-group-label' : 'tab-group-label tab-group-next'} data-group={g.key} aria-hidden="true">
+            {g.label}
+          </span>,
+          ...g.tabs.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={t.key === active}
+              className={t.key === active ? 'tab active' : 'tab'}
+              onClick={() => onChange(t.key)}
+            >
+              {t.label}
+            </button>
+          )),
+        ])}
+    </div>
+  );
+}
+
 export function formatDateTime(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
