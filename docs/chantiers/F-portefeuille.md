@@ -377,3 +377,15 @@ F-5 ; un besoin d'**information au fil de l'eau** relève des notifications, pas
 | `npm run verify` (après fusion de `61b6a3c`) | 285 tests verts, 3 ignorés (scénario de mesure), 22 parcours e2e verts |
 | `git merge origin/claude/cool-curie-c6snmd` (`0f3b248`, dont F-3 `638b262`) | sans conflit |
 | `node scripts/run-e2e.mjs tests/e2e/portfolio.spec.ts tests/e2e/phases.spec.ts` (après correction « date dépassée ») | 2 parcours verts |
+| `npm run verify` final (assemblage `0f3b248` + corrections F) | **301 tests verts, 3 ignorés (mesure), 23 parcours e2e verts** |
+| `npm run licenses` | OK (code 0) — aucune dépendance ajoutée |
+
+### 9. Points ouverts pour la coordination
+
+- F-4 : choisir la source de vérité (proposé : capacité partagée) et autoriser la lecture des allocations d'E par l'API
+  `finance.capacities` ; demande à E : libellé « Allocation au projet ».
+- F-6 : confirmer « pas d'événement miroir » ; ajouter `toProjectId` à l'événement de suppression d'un lien (noyau).
+- F-3 : `rev` sur `phases.plan` (UC-36), dates prévues dans les références (UC-19), export JSON de l'état des phases (A).
+- Performance : optimiser seulement au seuil proposé (§4) ; mesure à refaire sur le poste Windows et dans Electron.
+- A5 : identité de ressource ; d'ici là, homonymes et écritures voisines restent signalés, pas résolus.
+
