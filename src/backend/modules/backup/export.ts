@@ -3,13 +3,15 @@
  * format JSON « project-os/export » v1, documenté dans le fichier lui-même (clé `documentation`) et dans
  * docs/chantiers/A-resilience.md. Lecture par les services du noyau ; aucune écriture dans l'espace.
  */
-import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type { ExportResult } from '../../../core/contracts/api/backup';
 import type { HistoryEvent } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
-import { sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { listManagedFiles } from './archive';
+import { throwIfAborted, yieldToLoop, type RunControl } from './operation';
+import { readRangeChunks } from './stream-zip';
 
 export const EXPORT_FORMAT = 'project-os/export';
 export const EXPORT_FORMAT_VERSION = 1;
@@ -26,7 +28,7 @@ const DOCUMENTATION = {
   files: 'Inventaire des fichiers gérés (chemin relatif au dossier de l’espace, taille, SHA-256). Leur contenu figure dans la sauvegarde .posbackup (archive ZIP standard) ou dans le dossier de l’espace.',
 };
 
-export function exportData(s: WorkspaceSession, destination: string): ExportResult {
+export async function exportData(s: WorkspaceSession, destination: string, ctl?: RunControl): Promise<ExportResult> {
   const methods = s.methods.list({ includeDrafts: true }).map((m) => s.methods.get(m.key, m.version));
   const projects = s.projects.list().map(({ counts: _c, methodName: _m, ...p }) => p);
   const items = projects.flatMap((p) => s.items.list({ projectId: p.id, includeDeleted: true }));
@@ -40,10 +42,22 @@ export function exportData(s: WorkspaceSession, destination: string): ExportResu
     before = page[page.length - 1]!.seq;
   }
   events.reverse();
-  const files = listManagedFiles(s.info.directory).map((f) => {
-    const data = readFileSync(f.abs);
-    return { path: f.rel, size: data.length, sha256: sha256(data) };
-  });
+  // Inventaire des fichiers : empreintes calculées par blocs (mémoire bornée), en rendant la main entre deux blocs.
+  const files: { path: string; size: number; sha256: string }[] = [];
+  const managed = listManagedFiles(s.info.directory).map((f) => ({ ...f, size: statSync(f.abs).size }));
+  const total = managed.reduce((n, f) => n + f.size, 0);
+  let done = 0;
+  for (const f of managed) {
+    const h = createHash('sha256');
+    for (const chunk of readRangeChunks(f.abs, 0, f.size)) {
+      h.update(chunk);
+      done += chunk.length;
+      ctl?.onProgress?.({ phase: 'Inventaire des fichiers', doneBytes: done, totalBytes: total, currentEntry: f.rel });
+      await yieldToLoop();
+      throwIfAborted(ctl);
+    }
+    files.push({ path: f.rel, size: f.size, sha256: h.digest('hex') });
+  }
   const doc = {
     format: EXPORT_FORMAT,
     formatVersion: EXPORT_FORMAT_VERSION,

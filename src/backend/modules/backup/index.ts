@@ -11,7 +11,8 @@ import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, BeforeMigrateInput, Handlers, ModuleContext } from '../types';
-import { createArchive, inspectArchive, readArchiveManifest, restoreArchive, toInfo } from './archive';
+import { LEGACY_CREATE_TEMP_PREFIX, createArchive, createArchiveSync, inspectArchive, readArchiveManifest, restoreArchive, toInfo } from './archive';
+import { OperationTracker, cleanStaleTemps } from './operation';
 import { AuditService } from './audit';
 import { exportData } from './export';
 
@@ -31,15 +32,16 @@ const knownMigrations = (ctx: ModuleContext) => ctx.app.modules.flatMap((m) => m
 const audit = (s: WorkspaceSession) => s.service('backup.audit', (x) => new AuditService(x));
 const autoDir = (directory: string) => join(directory, ...AUTO_BACKUP_DIR.split('/'));
 
-/** Sauvegarde automatique avant migration (crochet `beforeMigrate`) ; un échec annule l'ouverture. */
+/** Sauvegarde automatique avant migration (crochet `beforeMigrate`, synchrone) ; un échec annule l'ouverture. */
 export function backupBeforeMigrate(input: BeforeMigrateInput, now: Date = new Date()): string {
   const dir = autoDir(input.directory);
   let created: string | undefined;
   try {
     created = mkdirSync(dir, { recursive: true });
+    cleanAutoTemps(input.directory);
     const stamp = now.toISOString().replace(/[:.]/g, '-');
     const destination = join(dir, `avant-migration-${stamp}.${BACKUP_EXTENSION}`);
-    createArchive({
+    createArchiveSync({
       db: input.db,
       directory: input.directory,
       destination,
@@ -60,22 +62,30 @@ export function backupBeforeMigrate(input: BeforeMigrateInput, now: Date = new D
   }
 }
 
-function listAutomatic(s: WorkspaceSession): AutomaticBackup[] {
+/**
+ * Dossiers temporaires laissés dans `files/backup/auto/` par une sauvegarde automatique interrompue
+ * (arrêt brutal pendant l'ouverture). L'espace étant verrouillé par une seule instance, ceux d'un
+ * processus disparu, ou sans marqueur (version antérieure), sont supprimés.
+ */
+function cleanAutoTemps(directory: string): string[] {
+  return cleanStaleTemps(autoDir(directory), LEGACY_CREATE_TEMP_PREFIX, { legacyWithoutMarker: true });
+}
+
+async function listAutomatic(s: WorkspaceSession): Promise<AutomaticBackup[]> {
   const dir = autoDir(s.info.directory);
   if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((f) => f.endsWith(`.${BACKUP_EXTENSION}`))
-    .map((fileName): AutomaticBackup => {
-      const path = join(dir, fileName);
-      const st = statSync(path);
-      try {
-        const m = readArchiveManifest(path);
-        return { path, fileName, size: st.size, createdAt: m.createdAt, appVersion: m.appVersion, pendingMigrations: m.pendingMigrations, valid: true, error: null };
-      } catch (e) {
-        return { path, fileName, size: st.size, createdAt: st.mtime.toISOString(), appVersion: '', pendingMigrations: [], valid: false, error: e instanceof Error ? e.message : String(e) };
-      }
-    })
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const out: AutomaticBackup[] = [];
+  for (const fileName of readdirSync(dir).filter((f) => f.endsWith(`.${BACKUP_EXTENSION}`))) {
+    const path = join(dir, fileName);
+    const st = statSync(path);
+    try {
+      const m = await readArchiveManifest(path);
+      out.push({ path, fileName, size: st.size, createdAt: m.createdAt, appVersion: m.appVersion, pendingMigrations: m.pendingMigrations, valid: true, error: null });
+    } catch (e) {
+      out.push({ path, fileName, size: st.size, createdAt: st.mtime.toISOString(), appVersion: '', pendingMigrations: [], valid: false, error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 function writeAtomic(destination: string, content: string): void {
@@ -95,57 +105,77 @@ export const backupModule: BackendModule = {
   beforeMigrate: (input) => {
     backupBeforeMigrate(input);
   },
-  createHandlers: (ctx): Handlers<keyof BackupApi & string> => ({
-    'backup.create': (p) => {
-      const s = ctx.requireSession();
-      const destination = resolve(p.destination);
-      refuseInsideWorkspace(ctx, destination, 'La sauvegarde');
-      const info = createArchive({ db: s.db, directory: s.info.directory, destination, appVersion: s.appVersion, createdBy: s.actor, reason: 'manual', now: new Date(s.now()) });
-      s.tx(() =>
-        s.record({
-          projectId: null,
-          entityKind: 'workspace',
-          entityId: s.info.id,
-          action: 'backup.created',
-          data: { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary },
+  onSessionOpen: (session) => {
+    cleanAutoTemps(session.info.directory);
+  },
+  createHandlers: (ctx): Handlers<keyof BackupApi & string> => {
+    const ops = new OperationTracker();
+    return {
+      'backup.create': (p) =>
+        ops.run('create', 'Préparation de la sauvegarde', async (ctl) => {
+          const s = ctx.requireSession();
+          const destination = resolve(p.destination);
+          refuseInsideWorkspace(ctx, destination, 'La sauvegarde');
+          const info = await createArchive(
+            { db: s.db, directory: s.info.directory, destination, appVersion: s.appVersion, createdBy: s.actor, reason: 'manual', now: new Date(s.now()) },
+            ctl,
+          );
+          // L'espace a pu être fermé pendant la copie des fichiers : la sauvegarde reste valable, sans inscription au journal.
+          if (ctx.app.currentSession === s && !s.isClosed) {
+            s.tx(() =>
+              s.record({
+                projectId: null,
+                entityKind: 'workspace',
+                entityId: s.info.id,
+                action: 'backup.created',
+                data: { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary },
+              }),
+            );
+          }
+          return info;
         }),
-      );
-      return info;
-    },
-    'backup.inspect': (p) => {
-      const path = resolve(p.path);
-      const v = inspectArchive(path, knownMigrations(ctx));
-      return { ...toInfo(path, v.manifest), valid: true as const, migrationsToApply: v.migrationsToApply, checks: v.checks };
-    },
-    'backup.restore': (p) => {
-      const directory = resolve(p.directory);
-      refuseInsideWorkspace(ctx, directory, 'Le dossier de restauration');
-      const r = restoreArchive(resolve(p.path), directory, knownMigrations(ctx));
-      return { directory: r.directory, workspace: { id: r.manifest.workspace.id, name: r.manifest.workspace.name }, summary: r.manifest.summary };
-    },
-    'backup.exportData': (p) => {
-      const s = ctx.requireSession();
-      const destination = resolve(p.destination);
-      refuseInsideWorkspace(ctx, destination, 'L’export');
-      const r = exportData(s, destination);
-      s.tx(() =>
-        s.record({ projectId: null, entityKind: 'workspace', entityId: s.info.id, action: 'data.exported', data: { path: r.path, fileName: basename(r.path), counts: r.counts } }),
-      );
-      return r;
-    },
-    'backup.listAutomatic': () => listAutomatic(ctx.requireSession()),
+      'backup.inspect': (p) =>
+        ops.run('inspect', 'Vérification de la sauvegarde', async (ctl) => {
+          const path = resolve(p.path);
+          const v = await inspectArchive(path, knownMigrations(ctx), ctl);
+          return { ...toInfo(path, v.manifest), valid: true as const, migrationsToApply: v.migrationsToApply, checks: v.checks };
+        }),
+      'backup.restore': (p) =>
+        ops.run('restore', 'Restauration', async (ctl) => {
+          const directory = resolve(p.directory);
+          refuseInsideWorkspace(ctx, directory, 'Le dossier de restauration');
+          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctl);
+          return { directory: r.directory, workspace: { id: r.manifest.workspace.id, name: r.manifest.workspace.name }, summary: r.manifest.summary };
+        }),
+      'backup.exportData': (p) =>
+        ops.run('export', 'Export des données', async (ctl) => {
+          const s = ctx.requireSession();
+          const destination = resolve(p.destination);
+          refuseInsideWorkspace(ctx, destination, 'L’export');
+          const r = await exportData(s, destination, ctl);
+          if (ctx.app.currentSession === s && !s.isClosed) {
+            s.tx(() =>
+              s.record({ projectId: null, entityKind: 'workspace', entityId: s.info.id, action: 'data.exported', data: { path: r.path, fileName: basename(r.path), counts: r.counts } }),
+            );
+          }
+          return r;
+        }),
+      'backup.listAutomatic': () => listAutomatic(ctx.requireSession()),
+      'backup.progress': () => ops.progress(),
+      'backup.cancel': () => ({ cancelled: ops.cancel() }),
 
-    'backup.auditQuery': (p) => audit(ctx.requireSession()).query(p),
-    'backup.auditFacets': () => audit(ctx.requireSession()).facets(),
-    'backup.auditExportCsv': (p) => {
-      const s = ctx.requireSession();
-      const destination = resolve(p.destination);
-      refuseInsideWorkspace(ctx, destination, 'L’export du journal');
-      const { destination: _d, ...filters } = p;
-      const r = audit(s).csv(filters);
-      writeAtomic(destination, r.content);
-      return { path: destination, rows: r.rows };
-    },
-    'backup.auditIntegrity': () => audit(ctx.requireSession()).integrity(),
-  }),
+      'backup.auditQuery': (p) => audit(ctx.requireSession()).query(p),
+      'backup.auditFacets': () => audit(ctx.requireSession()).facets(),
+      'backup.auditExportCsv': (p) => {
+        const s = ctx.requireSession();
+        const destination = resolve(p.destination);
+        refuseInsideWorkspace(ctx, destination, 'L’export du journal');
+        const { destination: _d, ...filters } = p;
+        const r = audit(s).csv(filters);
+        writeAtomic(destination, r.content);
+        return { path: destination, rows: r.rows };
+      },
+      'backup.auditIntegrity': () => audit(ctx.requireSession()).integrity(),
+    };
+  },
 };
