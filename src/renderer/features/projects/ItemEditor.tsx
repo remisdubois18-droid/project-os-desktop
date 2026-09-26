@@ -5,8 +5,10 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import type { FieldValue, HistoryEvent, Item, MethodVersionRecord, TransitionOption } from '../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
+import { applyFormulas } from '../../../core/domain/expressions';
 import { displayValue } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
+import { evaluateRules } from '../../../core/domain/rules';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
@@ -30,8 +32,9 @@ function describeEvent(ev: HistoryEvent, type: ObjectTypeDef | undefined, method
       return 'Création';
     case 'transitioned': {
       const c = ev.changes[0];
-      const comment = (ev.data as { comment?: string } | null)?.comment;
-      return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)}${comment ? ` — « ${comment} »` : ''}`;
+      const data = ev.data as { comment?: string; derogation?: { reason: string } } | null;
+      if (data?.derogation) return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)} — dérogation : « ${data.derogation.reason} »`;
+      return `Statut : ${value('state', c?.before)} → ${value('state', c?.after)}${data?.comment ? ` — « ${data.comment} »` : ''}`;
     }
     case 'updated':
       return ev.changes.map((c) => `${label(c.field)} : ${value(c.field, c.before)} → ${value(c.field, c.after)}`).join(' ; ');
@@ -74,7 +77,7 @@ export function ItemEditor({
   const [values, setValues] = useState<Record<string, FieldValue> | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  const [pendingTransition, setPendingTransition] = useState<TransitionOption | null>(null);
+  const [pendingTransition, setPendingTransition] = useState<{ option: TransitionOption; derogation: boolean } | null>(null);
   const [comment, setComment] = useState('');
 
   const initialValues = useMemo<Record<string, FieldValue>>(() => {
@@ -85,7 +88,12 @@ export function ItemEditor({
     return { ...defaults, ...(preset as Record<string, FieldValue>) };
   }, [item, type, target]);
   const currentTitle = title ?? item?.title ?? (target.mode === 'create' ? target.preset?.title ?? '' : '');
-  const currentValues = values ?? initialValues;
+  // Aperçu immédiat des champs calculés et des contrôles (le backend reste l'autorité).
+  const currentValues = useMemo(
+    () => (type ? applyFormulas(type.fields, values ?? initialValues, currentTitle) : values ?? initialValues),
+    [type, values, initialValues, currentTitle],
+  );
+  const ruleCheck = type ? evaluateRules(type, { title: currentTitle, state: item?.state ?? workflow?.initial ?? null, fields: currentValues }) : { errors: [], warnings: [] };
 
   const transitions = useQuery(
     () => (item && !item.deletedAt && workflow ? call('items.availableTransitions', { id: item.id }) : Promise.resolve([] as TransitionOption[])),
@@ -112,12 +120,13 @@ export function ItemEditor({
     try {
       let saved: Item;
       if (target.mode === 'create') {
-        saved = await call('items.create', { projectId, typeKey: type.key, title: currentTitle, fields: currentValues });
+        const input = Object.fromEntries(Object.entries(currentValues).filter(([k]) => !type.fields.find((f) => f.key === k)?.formula));
+        saved = await call('items.create', { projectId, typeKey: type.key, title: currentTitle, fields: input });
         toast.success(`Création enregistrée : ${saved.ref}`);
       } else {
         if (!item) return;
         const patch: Record<string, FieldValue> = {};
-        for (const f of type.fields) {
+        for (const f of type.fields.filter((x) => !x.formula)) {
           const before = item.fields[f.key] ?? null;
           const after = currentValues[f.key] ?? null;
           if (JSON.stringify(before) !== JSON.stringify(after)) patch[f.key] = after;
@@ -138,17 +147,23 @@ export function ItemEditor({
     }
   };
 
-  const doTransition = async (opt: TransitionOption, withComment?: string) => {
+  const doTransition = async (opt: TransitionOption, withComment?: string, derogation = false) => {
     if (!item) return;
-    if (opt.commentRequired && withComment === undefined) {
-      setPendingTransition(opt);
+    if ((opt.commentRequired || derogation) && withComment === undefined) {
+      setPendingTransition({ option: opt, derogation });
       setComment('');
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      const r = await call('items.transition', { id: item.id, rev: item.rev, to: opt.to, ...(withComment ? { comment: withComment } : {}) });
+      const r = await call('items.transition', {
+        id: item.id,
+        rev: item.rev,
+        to: opt.to,
+        ...(withComment && !derogation ? { comment: withComment } : {}),
+        ...(withComment && derogation ? { derogation: { reason: withComment } } : {}),
+      });
       toast.success(`${r.ref} : ${findState(workflow, r.state)?.label ?? r.state}`);
       setPendingTransition(null);
     } catch (err) {
@@ -195,6 +210,20 @@ export function ItemEditor({
       {item?.deletedAt && <div className="banner banner-warning">Cet élément a été supprimé le {formatDateTime(item.deletedAt)}.</div>}
       <div className="editor">
         <form id="item-form" className="editor-main" onSubmit={save}>
+          {(ruleCheck.errors.length > 0 || ruleCheck.warnings.length > 0) && (
+            <div className="rule-panel" role="status" aria-live="polite">
+              {ruleCheck.errors.map((e) => (
+                <div key={e.path} className="rule rule-error">
+                  <strong>À corriger :</strong> {e.message}
+                </div>
+              ))}
+              {ruleCheck.warnings.map((w) => (
+                <div key={w.path} className="rule rule-warning">
+                  <strong>À vérifier :</strong> {w.message}
+                </div>
+              ))}
+            </div>
+          )}
           <FormField label={type.titleLabel ?? 'Titre'} htmlFor="item-title" required error={issues.get('title')}>
             <input id="item-title" value={currentTitle} onChange={(e) => setTitle(e.target.value)} maxLength={500} required />
           </FormField>
@@ -234,17 +263,36 @@ export function ItemEditor({
                             ))}
                           </ul>
                         )}
+                        {!t.allowed && t.derogable && (
+                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void doTransition(t, undefined, true)}>
+                            Déroger…
+                          </Button>
+                        )}
                       </div>
                     ))}
                   </div>
                 )}
                 {pendingTransition && (
                   <div className="comment-box">
-                    <FormField label={`Commentaire pour « ${pendingTransition.label} »`} htmlFor="transition-comment" required>
+                    <FormField
+                      label={
+                        pendingTransition.derogation
+                          ? `Justification de la dérogation (« ${pendingTransition.option.label} »)`
+                          : `Commentaire pour « ${pendingTransition.option.label} »`
+                      }
+                      htmlFor="transition-comment"
+                      required
+                      hint={pendingTransition.derogation ? 'La dérogation et les conditions non remplies seront tracées dans l’historique.' : undefined}
+                    >
                       <textarea id="transition-comment" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
                     </FormField>
-                    <Button size="sm" variant="primary" disabled={!comment.trim() || busy} onClick={() => void doTransition(pendingTransition, comment.trim())}>
-                      Confirmer
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={!comment.trim() || busy}
+                      onClick={() => void doTransition(pendingTransition.option, comment.trim(), pendingTransition.derogation)}
+                    >
+                      {pendingTransition.derogation ? 'Déroger' : 'Confirmer'}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setPendingTransition(null)}>
                       Annuler
