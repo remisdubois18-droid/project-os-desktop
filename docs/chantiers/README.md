@@ -7,7 +7,7 @@ dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de
 | Chantier | Fiche | Branche | Session Cloud | UC | État |
 |---|---|---|---|---|---|
 | A — Résilience de l'espace | [A-resilience.md](A-resilience.md) | `claude/chantier-a-resilience` | `session_01TRU6Auo2sqLsqeBwzjPvMs` | UC-03, UC-37 | **intégré** le 2026-09-26 (`5a22350`) |
-| B — Studio de méthodes | [B-studio.md](B-studio.md) | `claude/chantier-b-studio` | `session_01Vy4z2Z4rU1sTStPciyf4ob` | UC-07, 08 (vues), 09 (déclaratif), 10, 12, 13 | lancé le 2026-09-26 |
+| B — Studio de méthodes | [B-studio.md](B-studio.md) | `claude/chantier-b-studio` | `session_01Vy4z2Z4rU1sTStPciyf4ob` | UC-07, 08 (vues), 09 (déclaratif), 10, 12, 13 | **intégré** le 2026-09-26 (`d8c6f53`) |
 | C — Réunions et décisions | [C-reunions.md](C-reunions.md) | `claude/chantier-c-reunions` | `session_01RvMVEwFUVduyiTEzc4UHSM` | UC-29, 30, 32, 33, 34, 35 | **intégré** le 2026-09-26 (`b1b3361`) |
 
 Session de coordination : `session_01DicSTsgHcvBZyier39WbgU`. Les sessions sont consultables dans claude.ai/code.
@@ -44,3 +44,9 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 | C-4 `proposals.reject` sans contrôle | Corrigé dans le noyau, avec test |
 | C-5 Bouton « Marquer comme tenue » | Non retenu pour l'instant (le workflow du noyau suffit) |
 | Nouvelle fonction | « Modifier mon nom » dans le menu latéral (nom utilisé par l'historique) |
+| B-1 Mise en page des formulaires | Retenue pour la vague suivante (UC-08) : bloc `ObjectTypeDef.form` à concevoir avec les droits (UC-36) |
+| B-2 Phases exécutables | Pris en charge par la coordination avec UC-09/UC-20 (jalons) |
+| B-3 `methods.deprecate` | Retenu (petite évolution du noyau et du Studio) |
+| B-4 Éditeur de formules | Retenu pour une vague ultérieure ; les formules sont conservées et affichées |
+| B-5 Validation croisée des conditions | Conservée telle quelle (union des champs) ; la simulation signale le cas |
+| B-6 Glisser vers une colonne hors écran | À traiter : défilement automatique ou colonnes plus étroites dans le Kanban |

@@ -8,14 +8,14 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 
 | Tranche | Contenu | État | Preuve |
 |---|---|---|---|
-| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 115 tests unitaires/intégration, 8 parcours e2e (assemblage avec A et C) ; e2e sur `release/linux-unpacked` (tranche 1) |
+| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 167 tests unitaires/intégration, 10 parcours e2e (assemblage A + B + C) ; e2e sur `release/linux-unpacked` (tranche 1) |
 | T1-W — installateur Windows | NSIS par utilisateur | Installateur **construit** dans le Cloud (111 Mo, commit 1917871, SHA-256 `66b24c26…62bed`) et **transmis** en 4 morceaux ; **exécution sur Windows non vérifiée** | `npm run dist:win` ; vérification : option A ou B de `VERIFICATION_WINDOWS.md` |
 | T2 — cockpit (coordination) | Onglet « Tableau de bord » du projet | **Intégré, vérifié sous Linux** (hors jalons, faute de type jalon fourni) | `tests/unit/cockpit.test.ts`, `tests/e2e/cockpit.spec.ts` |
 | T4 — migration de méthode (coordination) | Examen d'impact, migration acceptée, instantané et retour arrière | **Intégré, vérifié sous Linux** | `tests/integration/project-migration.test.ts`, `tests/e2e/migration.spec.ts`, test de mise à jour d'un espace ancien |
 | T3 — règles, calculs, dérogations (coordination) | Champs calculés, contrôles, comparaison entre champs, dérogations ; méthode simple 1.2.0 | **Intégré, exécution vérifiée sous Linux** | `tests/unit/rules-formulas.test.ts`, `tests/integration/rules.test.ts`, `tests/e2e/rules.spec.ts` |
 | Vague 3 — chantier A | Résilience : sauvegarde, restauration, export, journal | **Intégré le 2026-09-26, vérifié sous Linux** | `b1b3361` ; `npm run verify` sur l'assemblage |
 | Vague 3 — chantier C | Réunions et décisions sans IA | **Intégré le 2026-09-26, vérifié sous Linux** | `b1b3361` ; `npm run verify` sur l'assemblage |
-| Vague 3 — chantier B | Studio de méthodes | En cours (session Cloud) | `docs/chantiers/B-studio.md` |
+| Vague 3 — chantier B | Studio de méthodes | **Intégré le 2026-09-26, vérifié sous Linux** | `d8c6f53` ; `npm run verify` sur l'assemblage |
 
 ## Cas d'usage
 
@@ -27,13 +27,13 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 | UC-04 | Choisir une méthode | T1 | Coordination | vérifié (Linux) | e2e choix explicite méthode simple et méthode vierge ; méthode et version épinglées |
 | UC-05 | Créer un projet guidé/expert | T1 | Coordination | vérifié (Linux) | e2e : nom seul suffit ; paramètres avancés (code, version, champs) conservés. Limite : aide contextuelle minimale |
 | UC-06 | Importer un projet | Vague 5 | — | non commencé | Provenance « import » prévue au contrat |
-| UC-07 | Objets, champs, relations | Noyau T1 + chantier B | Coordination / B | en développement | Noyau : champs validés, références contrôlées, nouveau champ sans code (`methods.test.ts`). Studio : chantier B |
-| UC-08 | Formulaires, vues, tableaux de bord | Noyau T1 + B | Coordination / B | en développement | Vues pilotées par la méthode. Formulaires et tableaux de bord : à faire |
-| UC-09 | Phases, livrables, jalons, rôles | B (déclaratif) + vague 4 | B / F | en conception | Phases déclaratives seulement |
-| UC-10 | États et transitions | Noyau T1 + B | Coordination / B | en développement | Exécution vérifiée (e2e : blocage expliqué ; commentaire obligatoire). Définition dans le Studio : chantier B |
+| UC-07 | Objets, champs, relations | Noyau T1 + B (intégré) | Coordination / B | vérifié (Linux) | Studio : types, champs (10 types, options, défauts, bornes, références), champs projet ; e2e `studio.spec.ts` (champ « Charge (j) » créé puis utilisé dans un projet) |
+| UC-08 | Formulaires, vues, tableaux de bord | Noyau T1 + B (intégré) | Coordination / B | en développement | Vues éditables dans le Studio (genre, types, colonnes, ordre) et vérifiées (e2e packs). Reste : mise en page des formulaires, tableaux de bord configurables, visibilité selon les droits (UC-36) |
+| UC-09 | Phases, livrables, jalons, rôles | B (déclaratif, intégré) + vague 4 | B / coordination | en développement | Phases saisies dans le Studio et affichées (e2e) ; exécution des phases, livrables, jalons et rôles à faire |
+| UC-10 | États et transitions | Noyau T1 + B (intégré) | Coordination / B | vérifié (Linux) | Studio : états, catégories, blocage, transitions, constructeur de conditions, commentaire, dérogation ; e2e parcours 2 (transition conditionnée bloquée avec explication dans le Kanban) |
 | UC-11 | Règles, calculs, dérogations | T3 (coordination) + B | Coordination / B | en développement | Exécution **vérifiée** (e2e `rules.spec.ts` : durée calculée, contrôle bloquant, alerte, dérogation tracée ; tests unitaires et d'intégration). Reste : saisie des formules, contrôles et dérogations dans le Studio |
-| UC-12 | Simuler une méthode | Chantier B | B | en développement | — |
-| UC-13 | Publier, versionner, importer | Noyau T1 + B | Coordination / B | en développement | Noyau : publication immuable, import sans remplacement silencieux (`methods.test.ts`). Interface : B |
+| UC-12 | Simuler une méthode | Chantier B (intégré) | B | vérifié (Linux) | `simulateMethod` : états inaccessibles, impasses, conditions et contrôles impossibles, cycles sans issue… + simulateur interactif ; tests unitaires par règle, e2e (onglet Simulation) |
+| UC-13 | Publier, versionner, importer | Noyau T1 + B (intégré) | Coordination / B | vérifié (Linux) | Publication confirmée et immuable, packs `project-os/method-pack` v1 exportés et importés dans un autre espace sans remplacement silencieux, persistance après redémarrage (e2e) |
 | UC-14 | Migration de méthode | T4 (coordination) | Coordination | vérifié (Linux) | e2e `migration.spec.ts` : impact présenté, migration acceptée, retour arrière ; intégration : correspondances d'états obligatoires, pertes de valeurs à confirmer (conservées dans l'historique), type supprimé bloquant, retour arrière refusé après modification |
 | UC-15 | Cockpit | T2 (coordination) | Coordination | intégré | e2e `cockpit.spec.ts` : avancement, retards, blocages (indicateur `blocked` de la méthode), prochaine action, décisions attendues, prochaine réunion, propositions, activité, depuis les données réelles. Jalons : calcul testé (unitaire), aucun type jalon dans les méthodes fournies avant UC-09/UC-20 |
 | UC-16 | Actions multi-vues | T1 | Coordination | vérifié (Linux) | e2e : A-1 modifiée dans la liste et dans le Kanban, identique dans les 4 vues |
@@ -69,7 +69,7 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 | Parcours | État |
 |---|---|
 | 1. Sans IA (installer → … → clôture) | Partiel : jusqu'aux vues et à la réunion manuelle ; documents et clôture à venir ; installation Windows à vérifier |
-| 2. Méthode personnalisée | Partiel : noyau prêt (brouillon, publication, projet épinglé) ; Studio : chantier B |
+| 2. Méthode personnalisée | **Vérifié (Linux)** : copier → objet/champ/workflow → simuler → publier → projet → nouvelle version sans changement silencieux (projet resté sur sa version ; migration explicite UC-14) |
 | 3. Réunion assistée | Partiel : préparation, notes, propositions, validation humaine, même action dans toutes les vues ; transcription (A6) et assistance IA à venir |
 | 4. Résilience | **Vérifié (Linux)** : sauvegarder → fermer → restaurer sur installation propre → données, versions, relations, historique |
 | 5. Extension | Non commencé |
