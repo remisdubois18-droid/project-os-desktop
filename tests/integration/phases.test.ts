@@ -37,6 +37,26 @@ describe('phases exécutées (UC-09)', () => {
 });
 
 describe('jalons (UC-20)', () => {
+  it('planification des jalons (F-3) : date prévue tracée, retirée, refusée pour une phase passée', async () => {
+    let o = await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-11-15' });
+    expect(o.phases.find((p) => p.key === 'cadrage')!.plannedEnd).toBe('2026-11-15');
+    o = await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-11-30' });
+    expect(o.phases.find((p) => p.key === 'cadrage')!.plannedEnd).toBe('2026-11-30');
+    const planned = (await app.call('history.list', { projectId })).filter((e) => e.action === 'milestone_planned');
+    expect(planned.map((e) => (e.data as { summary: string }).summary)).toEqual([
+      'Jalon « Validation du cadrage » prévu le 30/11/2026 (au lieu du 15/11/2026)',
+      'Jalon « Validation du cadrage » prévu le 15/11/2026',
+    ]);
+    await app.call('phases.plan', { projectId, phaseKey: 'realisation', plannedEnd: '2027-03-01' });
+    o = await app.call('phases.plan', { projectId, phaseKey: 'realisation', plannedEnd: null });
+    expect(o.phases.find((p) => p.key === 'realisation')!.plannedEnd).toBeNull();
+    await expect(app.call('phases.plan', { projectId, phaseKey: 'inconnue', plannedEnd: '2026-12-01' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Une phase passée n'est plus planifiable ; sa date prévue reste consultable.
+    await app.call('phases.decide', { projectId, rev: await rev(), phaseKey: 'cadrage', kind: 'derogation', comment: 'Urgence' });
+    await expect(app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-12-01' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await app.call('phases.overview', { projectId })).phases[0]).toMatchObject({ status: 'passed', plannedEnd: '2026-11-30' });
+  });
+
   it('contrôle les prérequis, explique les manques et refuse la validation simple', async () => {
     const l = await app.call('items.create', { projectId, typeKey: 'livrable', title: 'Note d’objectifs' });
     const o = await app.call('phases.overview', { projectId });

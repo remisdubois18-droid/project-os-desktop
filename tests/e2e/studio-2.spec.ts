@@ -1,7 +1,7 @@
 /**
  * Chantier G — Studio 2, parcours réel dans l'application assemblée :
  * copier la méthode simple fournie et la publier → modèle de document relié à la copie → nouvelle version :
- * sections du formulaire des actions (UC-08), champ calculé composé sans JSON avec aperçu (UC-11), champ relié au
+ * sections du formulaire des actions (UC-08, champ calculé « Durée » placé dans une section), champ relié au
  * modèle retiré, bloc Risques repris de l'exemple recommandé et personnalisé (E-3), erreur de seuil cliquable →
  * publication : impact documentaire affiché et confirmation explicite (D-3) → projet sur la nouvelle version :
  * formulaire en sections, valeur calculée, niveau de risque personnalisé → fermer, relancer : tout est conservé.
@@ -24,7 +24,7 @@ async function openMethods(page: Page) {
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
 }
 
-test('Studio 2 : sections, formule avec aperçu, bloc Risques, impact documentaire, projet et relance', async () => {
+test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance', async () => {
   const s = sandbox();
   const template = writeDocx(join(s.root, 'Compte rendu.docx'), [p('Projet : {{projet}}'), p('Rédacteur : {{redacteur}}')].join(''), 'Référence {{reference}}');
   let { app, page } = await launch(s);
@@ -90,35 +90,6 @@ test('Studio 2 : sections, formule avec aperçu, bloc Risques, impact documentai
   await expect(preview.locator('fieldset.form-section[data-section="_autres"] > legend')).toHaveText('Autres informations');
   await shot(page, 'studio2-01-sections');
 
-  // 5. UC-11 : champ calculé « Charge pondérée » = correspondance de la priorité × charge, sans JSON.
-  await page.getByLabel('Libellé du nouveau champ').fill('Charge pondérée');
-  await page.getByLabel('Type du nouveau champ').selectOption({ label: 'Nombre' });
-  await page.getByRole('button', { name: 'Ajouter le champ' }).click();
-  const weighted = page.getByRole('group', { name: 'Champ Charge pondérée' });
-  await weighted.getByRole('button', { name: 'Rendre ce champ calculé…' }).click();
-  const formula = weighted.getByRole('group', { name: 'Formule du champ Charge pondérée' });
-  await formula.getByLabel('Opération — Formule', { exact: true }).selectOption({ label: 'Multiplication' });
-  await formula.getByLabel('Opération — Formule › Opérande 1', { exact: true }).selectOption({ label: 'Correspondance d’une option' });
-  await formula.getByLabel('Champ à options — Formule › Opérande 1').selectOption({ label: 'Priorité' });
-  await formula.getByLabel('Valeur pour « Basse » — Formule › Opérande 1').fill('1');
-  // Option sans correspondance : alerte expliquée, non bloquante.
-  await expect(formula.getByRole('list', { name: 'Contrôle de la formule Charge pondérée' })).toContainText('Sans correspondance pour « Normale », « Haute »');
-  await formula.getByLabel('Valeur pour « Normale » — Formule › Opérande 1').fill('2');
-  await formula.getByLabel('Valeur pour « Haute » — Formule › Opérande 1').fill('3');
-  await formula.getByLabel('Opération — Formule › Opérande 2', { exact: true }).selectOption({ label: 'Valeur d’un champ' });
-  await formula.getByLabel('Champ — Formule › Opérande 2').selectOption({ label: 'Charge (j)' });
-  await expect(formula).toContainText('Calcul : (correspondance de Priorité (Basse → 1, Normale → 2, Haute → 3) × Charge (j))');
-  await expect(formula).toContainText('Formule cohérente avec le type du champ.');
-  // Aperçu sur des valeurs d'exemple, calculé par le moteur du noyau.
-  const sample = formula.getByRole('region', { name: 'Aperçu du calcul de Charge pondérée' });
-  await sample.getByLabel('Priorité (exemple)').selectOption({ label: 'Haute' });
-  await expect(sample.getByRole('status')).toContainText('Résultat : vide');
-  await sample.getByLabel('Charge (j) (exemple)').fill('2');
-  await expect(sample.getByRole('status')).toHaveText('Résultat : 6');
-  await shot(page, 'studio2-02-formule');
-  // La nouvelle zone « Charge pondérée » est placée dans « Essentiel ».
-  await page.getByLabel('Section du champ Charge pondérée').selectOption({ label: 'Essentiel' });
-
   // 6. Le champ « Rédacteur » du type Document, relié au modèle, est retiré.
   await page.getByRole('button', { name: /^Document/ }).click();
   await page.getByRole('button', { name: 'Retirer le champ Rédacteur' }).click();
@@ -132,7 +103,9 @@ test('Studio 2 : sections, formule avec aperçu, bloc Risques, impact documentai
   await expect(risks).toContainText('Non configuré');
   await risks.getByRole('button', { name: 'Partir de l’exemple recommandé' }).click();
   await expect(risks.getByLabel('Probabilité (liste)')).toHaveValue('probabilite');
+  await expect(risks.getByRole('note')).toContainText('Valeurs d’exemple non validées');
   await risks.getByLabel('Libellé du niveau 4').fill('Majeur');
+  await expect(risks.getByRole('note')).toHaveCount(0);
   await risks.getByLabel('Seuil du niveau Moyen').fill('0');
   const validation = page.getByRole('region', { name: 'Validation de la méthode' });
   await expect(validation).toContainText('Les seuils doivent être strictement croissants');
@@ -170,13 +143,14 @@ test('Studio 2 : sections, formule avec aperçu, bloc Risques, impact documentai
   await expect(dialog.locator('fieldset.form-section[data-section="planification"]')).toContainText('Échéance');
   await expect(dialog.locator('fieldset.form-section[data-section="_autres"]')).toContainText('Charge (j)');
   await dialog.getByLabel('Titre').fill('Chiffrer la solution');
-  await dialog.getByLabel('Priorité').selectOption({ label: 'Haute' });
+  await dialog.getByLabel('Début').fill('2026-10-01');
+  await dialog.getByLabel('Échéance').fill('2026-10-05');
   await dialog.getByLabel('Charge (j)').fill('2');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('tab', { name: 'Actions' }).click();
   await page.locator('.view-list tr[data-item-ref="A-1"]').click();
-  await expect(dialog.locator('#item-f-charge_ponderee')).toContainText('6');
+  await expect(dialog.locator('fieldset.form-section[data-section="planification"] #item-f-duree')).toContainText('5');
   await dialog.getByRole('button', { name: 'Fermer' }).click();
 
   await page.getByRole('tab', { name: 'Risques', exact: true }).click();
@@ -197,6 +171,6 @@ test('Studio 2 : sections, formule avec aperçu, bloc Risques, impact documentai
   await page.getByRole('tab', { name: 'Actions' }).click();
   await page.locator('.view-list tr[data-item-ref="A-1"]').click();
   await expect(page.getByRole('dialog').locator('fieldset.form-section[data-section="planification"] > legend')).toHaveText('Planification');
-  await expect(page.getByRole('dialog').locator('#item-f-charge_ponderee')).toContainText('6');
+  await expect(page.getByRole('dialog').locator('#item-f-duree')).toContainText('5');
   await app.close();
 });
