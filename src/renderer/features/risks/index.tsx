@@ -15,6 +15,7 @@ export const risksFeature: FeatureModule = {
       key: 'risks',
       label: 'Risques',
       order: 20,
+      group: 'pilotage',
       isAvailable: (ctx) => typesWithTrait(ctx.method.definition, 'risk').length > 0,
       render: (ctx) => <RisksTab ctx={ctx} />,
     },
