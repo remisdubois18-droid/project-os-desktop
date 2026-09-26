@@ -174,4 +174,43 @@ export const coreMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'core.0003_phases',
+    description: 'Phases exécutées, décisions de jalon et de clôture (UC-09, UC-20, UC-22)',
+    up(db) {
+      db.exec(`
+        ALTER TABLE items ADD COLUMN phase TEXT;
+        ALTER TABLE projects ADD COLUMN current_phase TEXT;
+
+        CREATE TABLE project_phases (
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          phase_key TEXT NOT NULL,
+          position INTEGER NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('pending', 'active', 'passed')),
+          entered_at TEXT,
+          exited_at TEXT,
+          PRIMARY KEY (project_id, phase_key)
+        );
+
+        CREATE TABLE milestone_decisions (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          phase_key TEXT,
+          kind TEXT NOT NULL CHECK (kind IN ('approved', 'approved_with_reserves', 'rejected', 'derogation')),
+          comment TEXT,
+          reserves TEXT,
+          checks TEXT NOT NULL,
+          decided_by TEXT NOT NULL,
+          decided_at TEXT NOT NULL
+        );
+        CREATE INDEX milestone_decisions_project ON milestone_decisions (project_id, decided_at);
+
+        -- Une décision de jalon est un enregistrement officiel : ni modification ni suppression.
+        CREATE TRIGGER milestone_decisions_no_update BEFORE UPDATE ON milestone_decisions
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: décision de jalon'); END;
+        CREATE TRIGGER milestone_decisions_no_delete BEFORE DELETE ON milestone_decisions
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: décision de jalon'); END;
+      `);
+    },
+  },
 ];

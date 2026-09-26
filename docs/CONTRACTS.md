@@ -138,6 +138,10 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-26 | Noyau | `proposals.reject` refuse désormais un projet clôturé ou archivé (comme `accept`) | Correctif |
 | 2026-09-26 | Méthode | Trait `document` (documents gérés : le statut documentaire est le workflow du type) | Additif |
 | 2026-09-26 | Registres | Modules pré-câblés pour la vague 4 : `documents` (chantier D), `risks` et `finance` (chantier E) | Additif |
+| 2026-09-26 | Méthode | Phases exécutables : `PhaseDef.deliverableTypes`, `PhaseDef.exit` (jalon : prérequis `all_items`/`min_items`/`project`, `derogable`), `MethodDefinition.closure` ; pseudo-champ `category` dans les conditions ; colonne de liste `phase` | Additif |
+| 2026-09-26 | Entités / API noyau | `Item.phase`, `Project.currentPhase` ; `phases.overview`, `phases.decide` ; `projects.closureOverview`, `close`, `reopen`, `archive`, `unarchive` ; `items.create/update` acceptent `phase` | Additif |
+| 2026-09-26 | Schéma du noyau | Migration `core.0003_phases` (colonnes de phase, `project_phases`, `milestone_decisions` en ajout seul) | Additif |
+| 2026-09-26 | Méthodes fournies | `builtin.phases` 1.0.0 « Méthode par phases » (exemple générique : Cadrage, Réalisation, Clôture) | Additif |
 
 Décision de coordination sur la demande A-3 : la lecture **en lecture seule** des tables du noyau par le module
 `backup` (journal, export, résumé de sauvegarde) est tolérée. Toute évolution du schéma du noyau doit donc vérifier

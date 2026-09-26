@@ -27,8 +27,8 @@ interface MigrationRow {
 }
 
 interface Snapshot {
-  project: { method_version: string; fields: FieldValues; rev: number };
-  items: { id: string; fields: FieldValues; state: string | null; rev: number }[];
+  project: { method_version: string; fields: FieldValues; rev: number; current_phase?: string | null };
+  items: { id: string; fields: FieldValues; state: string | null; rev: number; phase?: string | null }[];
 }
 
 export class ProjectMigrationService {
@@ -52,6 +52,7 @@ export class ProjectMigrationService {
       projectFields: project.fields,
       items: this.allItems(projectId),
       mappings,
+      currentPhase: project.currentPhase,
     });
     if (project.status !== 'active') plan.blocking.push('Le projet est clôturé ou archivé : il ne peut pas changer de version de méthode.');
     return plan;
@@ -87,8 +88,8 @@ export class ProjectMigrationService {
       const items = this.allItems(project.id);
       const migrationId = newId();
       const snapshot: Snapshot = {
-        project: { method_version: project.methodVersion, fields: project.fields, rev: project.rev },
-        items: items.map((i) => ({ id: i.id, fields: i.fields, state: i.state, rev: i.rev })),
+        project: { method_version: project.methodVersion, fields: project.fields, rev: project.rev, current_phase: project.currentPhase },
+        items: items.map((i) => ({ id: i.id, fields: i.fields, state: i.state, rev: i.rev, phase: i.phase })),
       };
       const now = this.s.now();
       const who = this.s.actor.name;
@@ -98,12 +99,18 @@ export class ProjectMigrationService {
         const toType = findType(to, item.typeKey)!;
         const { values, dropped } = migrateFieldValues(fromType.fields, toType.fields, item.fields, item.title);
         const { state } = migrateState(from, to, item, mappings);
-        const changes = [...diffRecords(item.fields, values, 'fields.'), ...diffRecords({ state: item.state }, { state })];
+        const phase = item.phase && to.phases.some((p) => p.key === item.phase) ? item.phase : null;
+        const changes = [
+          ...diffRecords(item.fields, values, 'fields.'),
+          ...diffRecords({ state: item.state }, { state }),
+          ...diffRecords({ phase: item.phase }, { phase }),
+        ];
         if (changes.length === 0) continue;
         this.s.db.run(
-          'UPDATE items SET fields = ?, state = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+          'UPDATE items SET fields = ?, state = ?, phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
           JSON.stringify(values),
           state,
+          phase,
           now,
           who,
           item.id,
@@ -119,10 +126,12 @@ export class ProjectMigrationService {
         });
       }
       const projectValues = migrateFieldValues(from.projectFields, to.projectFields, project.fields, project.name);
+      const currentPhase = to.phases.length === 0 ? null : project.currentPhase;
       this.s.db.run(
-        'UPDATE projects SET method_version = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        'UPDATE projects SET method_version = ?, fields = ?, current_phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
         params.toVersion,
         JSON.stringify(projectValues.values),
+        currentPhase,
         now,
         who,
         project.id,
@@ -136,6 +145,8 @@ export class ProjectMigrationService {
         data: { migrationId, stateMappings: mappings, dataLoss: plan.dataLoss.length, ruleViolations: plan.ruleViolations.length },
         correlationId: migrationId,
       });
+      // Méthode cible à phases : état des phases créé ou complété (phase courante inchangée si elle existe).
+      this.s.phases.sync(this.s.projects.get(project.id), to);
       this.s.db.run(
         `INSERT INTO project_migrations (id, project_id, from_version, to_version, at, by, snapshot, event_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         migrationId,
@@ -197,12 +208,18 @@ export class ProjectMigrationService {
       const who = this.s.actor.name;
       for (const saved of snap.items) {
         const current = this.s.items.get(saved.id);
-        const changes = [...diffRecords(current.fields, saved.fields, 'fields.'), ...diffRecords({ state: current.state }, { state: saved.state })];
+        const savedPhase = saved.phase ?? null;
+        const changes = [
+          ...diffRecords(current.fields, saved.fields, 'fields.'),
+          ...diffRecords({ state: current.state }, { state: saved.state }),
+          ...diffRecords({ phase: current.phase }, { phase: savedPhase }),
+        ];
         if (changes.length === 0) continue;
         this.s.db.run(
-          'UPDATE items SET fields = ?, state = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+          'UPDATE items SET fields = ?, state = ?, phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
           JSON.stringify(saved.fields),
           saved.state,
+          savedPhase,
           now,
           who,
           saved.id,
@@ -210,9 +227,10 @@ export class ProjectMigrationService {
         this.s.record({ projectId: project.id, entityKind: 'item', entityId: saved.id, action: 'migration_reverted', changes, data: { ref: current.ref }, correlationId: row.id });
       }
       this.s.db.run(
-        'UPDATE projects SET method_version = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        'UPDATE projects SET method_version = ?, fields = ?, current_phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
         snap.project.method_version,
         JSON.stringify(snap.project.fields),
+        snap.project.current_phase ?? null,
         now,
         who,
         project.id,

@@ -18,6 +18,7 @@ describe('méthodes fournies et choix de méthode (UC-04)', () => {
     const list = await app.call('methods.list');
     expect(list.map((m) => `${m.key}@${m.version}:${m.status}`).sort()).toEqual([
       'builtin.blank@1.0.0:published',
+      'builtin.phases@1.0.0:published',
       'builtin.simple@1.0.0:published',
       'builtin.simple@1.1.0:published',
       'builtin.simple@1.2.0:published',
