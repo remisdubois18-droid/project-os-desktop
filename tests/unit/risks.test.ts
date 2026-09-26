@@ -4,7 +4,8 @@ import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { applyFormulas } from '../../src/core/domain/expressions';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
-import { simpleMethod } from '../../src/core/methods/builtin';
+// Base sans module configuré : la méthode simple 1.3.0 (la 1.4.0 intègre la configuration recommandée).
+import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import {
   RECOMMENDED_RISKS_BLOCK,
   computeRiskRegister,

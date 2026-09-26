@@ -40,7 +40,7 @@ describe('espace de travail local (UC-02)', () => {
     const projects = await app2.call('projects.list');
     expect(projects.map((p) => p.name)).toEqual(['Refonte intranet']);
     expect(projects[0]!.methodKey).toBe('builtin.simple');
-    expect(projects[0]!.methodVersion).toBe('1.3.0');
+    expect(projects[0]!.methodVersion).toBe('1.4.0');
     const items = await app2.call('items.list', { projectId: project.id });
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ id: action.id, ref: 'A-1', title: 'Recenser les besoins', state: 'a_faire' });

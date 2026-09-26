@@ -83,7 +83,7 @@ describe('budget et achats (UC-18)', () => {
   });
 
   it('méthode sans bloc : non configuré ; validation du bloc via l’API', async () => {
-    const simple = (await app.call('projects.create', { name: 'Simple', methodKey: 'builtin.simple' })).id;
+    const simple = (await app.call('projects.create', { name: 'Simple', methodKey: 'builtin.simple', methodVersion: '1.3.0' })).id;
     expect(await app.call('finance.config', { projectId: simple })).toEqual({ config: null, source: 'none', issues: [] });
     expect((await app.call('finance.budget', { projectId: simple })).configured).toBe(false);
     expect((await app.call('finance.workload', { projectId: simple })).configured).toBe(false);

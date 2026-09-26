@@ -14,7 +14,8 @@ import {
   validateFinanceConfig,
   withRecommendedFinance,
 } from '../../src/core/finance';
-import { blankMethod, simpleMethod } from '../../src/core/methods/builtin';
+// Base sans module configuré : la méthode simple 1.3.0 (la 1.4.0 intègre la configuration recommandée).
+import { blankMethod, simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 
 const def: MethodDefinition = withRecommendedFinance({ ...simpleMethod, key: 'test.finance', version: '1.0.0' });
 const state = resolveFinanceConfig(def);

@@ -46,7 +46,7 @@ describe('configuration', () => {
     const cfg = await app.call('risks.config', { projectId });
     expect(cfg.source).toBe('method');
     expect(cfg.config!.types[0]!.typeKey).toBe('risque');
-    const simple = (await app.call('projects.create', { name: 'Simple', methodKey: 'builtin.simple' })).id;
+    const simple = (await app.call('projects.create', { name: 'Simple', methodKey: 'builtin.simple', methodVersion: '1.3.0' })).id;
     expect(await app.call('risks.config', { projectId: simple })).toEqual({ config: null, source: 'none', issues: [] });
     const r = await app.call('risks.register', { projectId: simple });
     expect(r).toMatchObject({ configured: false, rows: [], matrix: null });
