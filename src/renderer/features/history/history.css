@@ -1,0 +1,44 @@
+/* Module « history » (écran Journal) — classes préfixées history-audit-. */
+.history-audit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: flex-end;
+  margin: 12px 0;
+}
+.history-audit-filters .form-field {
+  margin: 0;
+  min-width: 150px;
+}
+.history-audit-text {
+  flex: 1;
+  min-width: 200px;
+}
+.history-audit-integrity {
+  margin: 8px 0;
+}
+.history-audit-detail > td {
+  background: var(--surface-2);
+}
+.history-audit-detail-body .table {
+  background: var(--surface);
+  margin-bottom: 8px;
+}
+.history-audit-json {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px;
+  max-height: 240px;
+  overflow: auto;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.history-audit-pages {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  margin: 12px 0;
+}

@@ -1,0 +1,154 @@
+/**
+ * Format d'archive de sauvegarde « project-os/backup » v1 (chantier A, UC-03). Logique pure :
+ * schéma du manifeste, règles de chemins, contrôle des entrées et de la compatibilité des migrations.
+ *
+ * Une sauvegarde est un fichier ZIP standard (extension `.posbackup`) dont le contenu reproduit le
+ * dossier de l'espace, plus un manifeste de sauvegarde :
+ *
+ *   project-os-backup.json       manifeste de sauvegarde (ce fichier) — écrit en dernier
+ *   project-os-workspace.json    manifeste de l'espace (copie exacte)
+ *   workspace.sqlite             instantané cohérent de la base (VACUUM INTO)
+ *   files/…                      fichiers gérés, hors sauvegardes automatiques (files/backup/auto/)
+ *
+ * Le verrou d'ouverture n'est jamais inclus. Une archive décompressée avec un outil ZIP quelconque
+ * donne un dossier d'espace ouvrable (après suppression éventuelle du manifeste de sauvegarde).
+ */
+import { z } from 'zod';
+import type { Issue } from '../contracts/errors';
+
+export const BACKUP_FORMAT = 'project-os/backup';
+export const BACKUP_FORMAT_VERSION = 1;
+export const BACKUP_EXTENSION = 'posbackup';
+export const BACKUP_MANIFEST_ENTRY = 'project-os-backup.json';
+export const WORKSPACE_MANIFEST_ENTRY = 'project-os-workspace.json';
+export const DB_ENTRY = 'workspace.sqlite';
+export const FILES_PREFIX = 'files/';
+/** Emplacement des sauvegardes automatiques, relatif au dossier de l'espace (exclu des sauvegardes). */
+export const AUTO_BACKUP_DIR = 'files/backup/auto';
+
+export const BACKUP_REASONS = ['manual', 'before-migration'] as const;
+export type BackupReason = (typeof BACKUP_REASONS)[number];
+
+const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/);
+
+export const BackupEntrySchema = z.object({
+  path: z.string().min(1).max(1024),
+  size: z.number().int().nonnegative(),
+  sha256: sha256Schema,
+});
+export type BackupEntry = z.infer<typeof BackupEntrySchema>;
+
+export const BackupSummarySchema = z.object({
+  projects: z.number().int().nonnegative(),
+  items: z.number().int().nonnegative(),
+  links: z.number().int().nonnegative(),
+  proposals: z.number().int().nonnegative(),
+  methods: z.number().int().nonnegative(),
+  events: z.number().int().nonnegative(),
+  lastEventSeq: z.number().int().nonnegative(),
+  files: z.number().int().nonnegative(),
+});
+export type BackupSummary = z.infer<typeof BackupSummarySchema>;
+
+export const BackupManifestSchema = z.object({
+  format: z.literal(BACKUP_FORMAT),
+  formatVersion: z.number().int().positive(),
+  createdAt: z.string().min(1),
+  createdBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+  appVersion: z.string().min(1),
+  reason: z.enum(BACKUP_REASONS),
+  workspace: z.object({
+    id: z.string().min(1),
+    name: z.string(),
+    formatVersion: z.number().int().positive(),
+    createdAt: z.string(),
+  }),
+  /** Migrations appliquées dans l'instantané, dans l'ordre. */
+  migrations: z.array(z.object({ id: z.string().min(1), module: z.string().min(1) })),
+  /** Sauvegarde automatique : migrations qui allaient être appliquées. */
+  pendingMigrations: z.array(z.string()),
+  summary: BackupSummarySchema,
+  /** Toutes les entrées de l'archive sauf ce manifeste, avec empreinte SHA-256 du contenu. */
+  entries: z.array(BackupEntrySchema),
+});
+export type BackupManifest = z.infer<typeof BackupManifestSchema>;
+
+/** Lecture tolérante : distingue « pas une sauvegarde », « format plus récent » et « manifeste abîmé ». */
+export type ManifestParse =
+  | { ok: true; manifest: BackupManifest }
+  | { ok: false; reason: 'unknown-format' | 'too-new' | 'invalid'; message: string };
+
+export function parseBackupManifest(raw: unknown): ManifestParse {
+  const head = z.object({ format: z.string(), formatVersion: z.number() }).safeParse(raw);
+  if (!head.success || head.data.format !== BACKUP_FORMAT) {
+    return { ok: false, reason: 'unknown-format', message: 'Ce fichier n’est pas une sauvegarde Project OS (format inconnu).' };
+  }
+  if (head.data.formatVersion > BACKUP_FORMAT_VERSION) {
+    return {
+      ok: false,
+      reason: 'too-new',
+      message: `Cette sauvegarde utilise un format plus récent (version ${head.data.formatVersion}). Mettez le logiciel à jour pour la restaurer.`,
+    };
+  }
+  const parsed = BackupManifestSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, reason: 'invalid', message: 'Le manifeste de la sauvegarde est incomplet ou endommagé.' };
+  return { ok: true, manifest: parsed.data };
+}
+
+/**
+ * Chemin d'entrée sûr : relatif, séparateur `/`, sans `..`, sans segment vide, sans caractère
+ * réservé, et limité aux éléments du format (manifestes, base, `files/…`).
+ */
+export function isSafeEntryPath(path: string): boolean {
+  if (path.length === 0 || path.length > 1024) return false;
+  if (path.startsWith('/') || path.includes('\\') || /[\u0000-\u001f:*?"<>|]/.test(path)) return false;
+  const segments = path.split('/');
+  if (segments.some((s) => s === '' || s === '.' || s === '..' || /[. ]$/.test(s))) return false;
+  if (path === BACKUP_MANIFEST_ENTRY || path === WORKSPACE_MANIFEST_ENTRY || path === DB_ENTRY) return true;
+  return path.startsWith(FILES_PREFIX) && segments.length >= 2;
+}
+
+/** Vrai si le chemin (relatif à l'espace) fait partie des sauvegardes automatiques, exclues des archives. */
+export function isExcludedFromBackup(relativePath: string): boolean {
+  return relativePath === AUTO_BACKUP_DIR || relativePath.startsWith(`${AUTO_BACKUP_DIR}/`);
+}
+
+/**
+ * Compare les entrées réellement présentes (taille, empreinte calculée) à celles du manifeste.
+ * Toute différence (absente, en trop, taille ou empreinte) est une anomalie.
+ */
+export function compareEntries(expected: BackupEntry[], actual: BackupEntry[]): Issue[] {
+  const issues: Issue[] = [];
+  const exp = new Map<string, BackupEntry>();
+  for (const e of expected) {
+    if (exp.has(e.path)) issues.push({ path: e.path, message: `Entrée déclarée deux fois : ${e.path}.` });
+    exp.set(e.path, e);
+  }
+  const seen = new Set<string>();
+  for (const a of actual) {
+    if (seen.has(a.path)) issues.push({ path: a.path, message: `Entrée présente deux fois dans l’archive : ${a.path}.` });
+    seen.add(a.path);
+    const e = exp.get(a.path);
+    if (!e) {
+      issues.push({ path: a.path, message: `Entrée non déclarée dans le manifeste : ${a.path}.` });
+      continue;
+    }
+    if (e.size !== a.size) issues.push({ path: a.path, message: `Taille incorrecte pour ${a.path}.` });
+    else if (e.sha256 !== a.sha256) issues.push({ path: a.path, message: `Empreinte incorrecte pour ${a.path} : contenu modifié ou endommagé.` });
+  }
+  for (const e of expected) if (!seen.has(e.path)) issues.push({ path: e.path, message: `Entrée manquante : ${e.path}.` });
+  for (const required of [WORKSPACE_MANIFEST_ENTRY, DB_ENTRY]) {
+    if (!exp.has(required)) issues.push({ path: required, message: `Élément obligatoire absent de la sauvegarde : ${required}.` });
+  }
+  return issues;
+}
+
+/** Compatibilité des migrations d'une archive avec le logiciel : inconnues (plus récentes) et à appliquer. */
+export function migrationCompatibility(applied: readonly string[], known: readonly string[]): { unknown: string[]; pending: string[] } {
+  const knownSet = new Set(known);
+  const appliedSet = new Set(applied);
+  return {
+    unknown: applied.filter((id) => !knownSet.has(id)),
+    pending: known.filter((id) => !appliedSet.has(id)),
+  };
+}
