@@ -53,7 +53,7 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 | B-4 Éditeur de formules | Retenu pour une vague ultérieure ; les formules sont conservées et affichées |
 | B-5 Validation croisée des conditions | Conservée telle quelle (union des champs) ; la simulation signale le cas |
 | B-6 Glisser vers une colonne hors écran | À traiter : défilement automatique ou colonnes plus étroites dans le Kanban |
-| E-1 Configuration recommandée dans une méthode fournie | Retenue : nouvelles versions de `builtin.simple` et `builtin.phases` ; échelles et seuils présentés comme **exemples modifiables** (validation métier à faire par un humain) |
+| E-1 Configuration recommandée dans une méthode fournie | Fait : `builtin.simple` 1.4.0 et `builtin.phases` 1.1.0 ; échelles, seuils, catégories et cycle d'achat présentés comme **exemples modifiables** (validation métier à faire par un humain) |
 | E-2 Libellés d'historique du module | Fait : « budget et charge » dans l'historique du projet, « Capacité » et libellés de module dans le journal |
 | E-3 Saisie des blocs de module dans le Studio | Retenue pour une vague ultérieure (avec l'éditeur de formules, B-4) |
 | E-4 Risques critiques et dépassements au cockpit | Retenue (tranche de coordination) |

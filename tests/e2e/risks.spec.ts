@@ -127,7 +127,7 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await app.close();
 });
 
-test('méthode fournie sans type de risque : pas d’onglet Risques', async () => {
+test('méthode simple fournie : risques, budget et charge prêts à l’emploi', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Simple');
@@ -138,8 +138,24 @@ test('méthode fournie sans type de risque : pas d’onglet Risques', async () =
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet simple');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByRole('tab', { name: 'Tableau de bord' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Risques', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('tab', { name: 'Budget', exact: true })).toHaveCount(0);
+  await expect(page.getByText('Méthode simple · v1.4.0')).toBeVisible();
+
+  // Configuration d'exemple : probabilité « Probable » (3) × impact « Critique » (4) = 12 → niveau « Critique ».
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('tab', { name: 'Risques', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
+  await dialog.getByLabel('Titre').fill('Indisponibilité du prestataire');
+  await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
+  await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Critique' });
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('td.risks-cell[data-probability="probable"][data-impact="critique"]')).toHaveAttribute('data-count', '1');
+  await expect(page.locator('[data-risks="registre"] tr[data-item-ref="RQ-1"]')).toContainText('12');
+
+  // Budget et charge : onglets disponibles avec la méthode fournie.
+  await page.getByRole('tab', { name: 'Budget', exact: true }).click();
+  await expect(page.locator('[data-finance="lignes"]')).toBeVisible();
+  await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'Charge', exact: true })).toHaveAttribute('aria-selected', 'true');
   await app.close();
 });
