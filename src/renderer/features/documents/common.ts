@@ -1,0 +1,64 @@
+/** Aides communes du module d'interface Documents. */
+import { useCallback, useState } from 'react';
+import type { DivergenceKind, ListFilter, VersionSource } from '../../../core/contracts/api/documents';
+import type { ChangeNotice } from '../../../core/contracts/entities';
+import { toApiError, type ApiError } from '../../api/client';
+import { useToast } from '../../components/toast';
+
+export const DOCX_FILTERS = [{ name: 'Documents Word', extensions: ['docx', 'dotx'] }];
+
+export const SOURCE_LABELS: Record<VersionSource, string> = {
+  generated: 'Générée depuis le modèle',
+  external: 'Modifiée hors application',
+  imported: 'Importée',
+};
+
+export const DIVERGENCE_LABELS: Record<DivergenceKind, string> = {
+  document_changed: 'Modifiée dans le document',
+  data_changed: 'Donnée de référence modifiée',
+  both_changed: 'Modifiées des deux côtés',
+  removed_from_document: 'Emplacement retiré du document',
+  row_removed: 'Ligne sortie de la liste',
+  row_added: 'Ligne à ajouter',
+};
+
+export const FILTER_LABELS: Record<ListFilter, string> = {
+  all: 'Tous',
+  open: 'Ouverts seulement',
+  closed: 'Terminés ou annulés seulement',
+};
+
+/** Rafraîchit sur toute écriture du module Documents ou du projet. */
+export const concernsDocuments = (projectId: string | null) => (n: ChangeNotice[]) =>
+  n.some((x) => (projectId !== null && x.projectId === projectId) || x.entityKind === 'document_template' || x.entityKind === 'method');
+
+/** Exécute une écriture : état occupé, erreur affichable, notification de succès. */
+export function useRunner() {
+  const toast = useToast();
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = useCallback(
+    async <T,>(fn: () => Promise<T>, success?: string | ((r: T) => string)): Promise<T | undefined> => {
+      setBusy(true);
+      setError(null);
+      try {
+        const r = await fn();
+        if (success) toast.success(typeof success === 'function' ? success(r) : success);
+        return r;
+      } catch (e) {
+        setError(toApiError(e));
+        return undefined;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [toast],
+  );
+  return { run, error, setError, busy };
+}
+
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace('.', ',')} Ko`;
+  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
+}

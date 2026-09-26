@@ -28,6 +28,8 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   proposal: 'Proposition',
   meeting: 'Réunion',
   finance_capacity: 'Capacité',
+  document: 'Document',
+  document_template: 'Modèle de document',
 };
 
 interface Row {

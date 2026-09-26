@@ -1,0 +1,422 @@
+/** Modèle sélectionné : versions, emplacements, correspondances explicites, validation, aperçu, publication. */
+import { useEffect, useMemo, useState } from 'react';
+import type { Binding, BindingIssue, ListFilter, SourceCatalog, TemplateDetail, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
+import { LIST_FILTERS } from '../../../core/contracts/api/documents';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
+import { concernsDocuments, DOCX_FILTERS, FILTER_LABELS, formatSize, useRunner } from './common';
+
+const NONE = '';
+
+function groupBy<T>(list: T[], key: (t: T) => string): [string, T[]][] {
+  const out = new Map<string, T[]>();
+  for (const x of list) {
+    const k = key(x);
+    if (!out.has(k)) out.set(k, []);
+    out.get(k)!.push(x);
+  }
+  return [...out.entries()];
+}
+
+function IssueList({ issues, onApply, editable }: { issues: BindingIssue[]; onApply?: (i: BindingIssue) => void; editable: boolean }) {
+  if (issues.length === 0) return null;
+  return (
+    <ul className="documents-issues">
+      {issues.map((i, n) => (
+        <li key={n} className={i.severity === 'error' ? 'rule-error' : 'rule-warning'}>
+          <strong>{i.severity === 'error' ? 'Erreur : ' : 'Attention : '}</strong>
+          {i.message}
+          {i.suggestion && editable && onApply && (
+            <Button size="sm" onClick={() => onApply(i)}>
+              Appliquer la suggestion ({i.suggestion.label})
+            </Button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Éditeur des correspondances d'une version (brouillon modifiable, version publiée en lecture seule). */
+function BindingsEditor({ version, catalog, issues, editable, onSaved }: { version: TemplateVersion; catalog: SourceCatalog; issues: BindingIssue[]; editable: boolean; onSaved: () => void }) {
+  const [bindings, setBindings] = useState<Binding[]>(version.bindings);
+  const [dirty, setDirty] = useState(false);
+  const { run, error, busy } = useRunner();
+  useEffect(() => {
+    setBindings(version.bindings);
+    setDirty(false);
+  }, [version.id, version.bindings]);
+
+  const scalarGroups = useMemo(() => groupBy(catalog.scalars, (s) => s.group), [catalog]);
+  const update = (slot: string, b: Binding | null) => {
+    setBindings((cur) => [...cur.filter((x) => x.slot !== slot), ...(b ? [b] : [])]);
+    setDirty(true);
+  };
+
+  const applySuggestion = (i: BindingIssue) => {
+    const b = bindings.find((x) => x.slot === i.slot);
+    if (!b || !i.suggestion) return;
+    if (b.kind === 'scalar' && i.suggestion.source) update(b.slot, { ...b, source: i.suggestion.source, label: catalog.scalars.find((s) => s.source === i.suggestion!.source)?.label ?? b.label });
+    if (b.kind === 'list' && i.suggestion.typeKey) update(b.slot, { ...b, typeKey: i.suggestion.typeKey, label: i.suggestion.label });
+    if (b.kind === 'list' && i.suggestion.column && i.suggestion.source) {
+      update(b.slot, { ...b, columns: b.columns.map((c) => (c.column === i.suggestion!.column ? { ...c, source: i.suggestion!.source!, label: i.suggestion!.label } : c)) });
+    }
+  };
+
+  const scalarSelect = (s: TemplateSlot) => {
+    const b = bindings.find((x) => x.slot === s.slot);
+    const value = b?.kind === 'scalar' ? b.source : NONE;
+    const known = catalog.scalars.some((x) => x.source === value);
+    return (
+      <select
+        id={`documents-bind-${s.slot}`}
+        value={value}
+        disabled={!editable}
+        onChange={(e) => {
+          const opt = catalog.scalars.find((x) => x.source === e.target.value);
+          update(s.slot, opt ? { slot: s.slot, kind: 'scalar', source: opt.source, label: opt.label } : null);
+        }}
+      >
+        <option value={NONE}>— Non relié —</option>
+        {!known && value !== NONE && <option value={value}>{b?.label ?? value} (introuvable dans la méthode)</option>}
+        {scalarGroups.map(([group, opts]) => (
+          <optgroup key={group} label={group}>
+            {opts.map((o) => (
+              <option key={o.source} value={o.source}>
+                {o.label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    );
+  };
+
+  const listEditor = (s: TemplateSlot) => {
+    const b = bindings.find((x) => x.slot === s.slot);
+    const lb = b?.kind === 'list' ? b : null;
+    const listOpt = catalog.lists.find((l) => l.typeKey === lb?.typeKey);
+    const setList = (typeKey: string, filter: ListFilter) => {
+      const opt = catalog.lists.find((l) => l.typeKey === typeKey);
+      if (!opt) return update(s.slot, null);
+      const keep = lb?.typeKey === typeKey ? lb.columns : [];
+      update(s.slot, { slot: s.slot, kind: 'list', typeKey, label: opt.label, filter, columns: keep });
+    };
+    return (
+      <div className="documents-list-binding">
+        <div className="documents-inline">
+          <FormField label={`Objets listés pour « ${s.slot} »`} htmlFor={`documents-bind-${s.slot}`}>
+            <select id={`documents-bind-${s.slot}`} value={lb?.typeKey ?? NONE} disabled={!editable} onChange={(e) => setList(e.target.value, lb?.filter ?? 'all')}>
+              <option value={NONE}>— Non relié —</option>
+              {lb && !listOpt && <option value={lb.typeKey}>{lb.label} (introuvable dans la méthode)</option>}
+              {catalog.lists.map((l) => (
+                <option key={l.typeKey} value={l.typeKey}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          {lb && (
+            <FormField label="Filtre" htmlFor={`documents-filter-${s.slot}`}>
+              <select id={`documents-filter-${s.slot}`} value={lb.filter} disabled={!editable} onChange={(e) => setList(lb.typeKey, e.target.value as ListFilter)}>
+                {LIST_FILTERS.map((f) => (
+                  <option key={f} value={f}>
+                    {FILTER_LABELS[f]}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          )}
+        </div>
+        {lb && (
+          <table className="table documents-columns">
+            <caption className="sr-only">Colonnes de la liste {s.slot}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Colonne du modèle</th>
+                <th scope="col">Donnée</th>
+              </tr>
+            </thead>
+            <tbody>
+              {s.columns.map((col) => {
+                const c = lb.columns.find((x) => x.column === col);
+                const id = `documents-col-${s.slot}-${col}`;
+                return (
+                  <tr key={col}>
+                    <td>
+                      <label htmlFor={id}>
+                        <code>{`{{${s.slot}.${col}}}`}</code>
+                      </label>
+                    </td>
+                    <td>
+                      <select
+                        id={id}
+                        value={c?.source ?? NONE}
+                        disabled={!editable}
+                        onChange={(e) => {
+                          const opt = listOpt?.columns.find((x) => x.source === e.target.value);
+                          const others = lb.columns.filter((x) => x.column !== col);
+                          update(s.slot, { ...lb, columns: opt ? [...others, { column: col, source: opt.source, label: opt.label }] : others });
+                        }}
+                      >
+                        <option value={NONE}>— Non reliée —</option>
+                        {c && !listOpt?.columns.some((x) => x.source === c.source) && <option value={c.source}>{c.label} (introuvable)</option>}
+                        {(listOpt?.columns ?? []).map((o) => (
+                          <option key={o.source} value={o.source}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+    );
+  };
+
+  const generalIssues = issues.filter((i) => i.slot === null || !version.slots.some((s) => s.slot === i.slot));
+  return (
+    <section className="documents-block" aria-labelledby={`documents-bindings-${version.id}`}>
+      <h3 id={`documents-bindings-${version.id}`}>Correspondances (version {version.version})</h3>
+      <ErrorBanner error={error} />
+      {!editable && <p className="muted small">Version publiée : ses correspondances sont figées. Importez une nouvelle version pour les modifier.</p>}
+      <IssueList issues={generalIssues} editable={editable} onApply={applySuggestion} />
+      {version.slots.length === 0 ? (
+        <p className="muted">Aucun emplacement détecté dans ce fichier. Ajoutez par exemple {'{{objectif}}'} dans le document Word.</p>
+      ) : (
+        <ul className="documents-slots">
+          {version.slots.map((s) => (
+            <li key={s.slot} className="documents-slot" data-slot={s.slot}>
+              <div className="documents-slot-head">
+                <code>{s.kind === 'list' ? `{{${s.slot}.…}}` : `{{${s.slot}}}`}</code>
+                <Badge tone="neutral">{s.kind === 'list' ? 'Liste (ligne de tableau répétée)' : 'Valeur'}</Badge>
+                {s.occurrences > 1 && <span className="muted small">{s.occurrences} occurrences</span>}
+              </div>
+              {s.kind === 'scalar' ? (
+                <FormField label={`Donnée pour « ${s.slot} »`} htmlFor={`documents-bind-${s.slot}`}>
+                  {scalarSelect(s)}
+                </FormField>
+              ) : (
+                listEditor(s)
+              )}
+              <IssueList issues={issues.filter((i) => i.slot === s.slot)} editable={editable} onApply={applySuggestion} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {editable && (
+        <div className="documents-actions">
+          <Button
+            variant="primary"
+            disabled={busy || !dirty}
+            onClick={async () => {
+              if (await run(() => call('documents.setBindings', { versionId: version.id, bindings }), 'Correspondances enregistrées')) {
+                setDirty(false);
+                onSaved();
+              }
+            }}
+          >
+            Enregistrer les correspondances
+          </Button>
+          {dirty && <span className="documents-dirty small">Modifications non enregistrées</span>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PreviewPanel({ version }: { version: TemplateVersion }) {
+  const [projectId, setProjectId] = useState('');
+  const projects = useQuery(() => call('projects.list'), []);
+  const preview = useQuery(() => call('documents.previewTemplate', { versionId: version.id, ...(projectId ? { projectId } : {}) }), [version.id, projectId, version.bindings]);
+  const p = preview.data;
+  return (
+    <section className="documents-block" aria-labelledby={`documents-preview-${version.id}`}>
+      <h3 id={`documents-preview-${version.id}`}>Aperçu</h3>
+      <FormField label="Données de l’aperçu" htmlFor={`documents-preview-source-${version.id}`}>
+        <select id={`documents-preview-source-${version.id}`} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+          <option value="">Données d’exemple (libellés des sources)</option>
+          {(projects.data ?? []).map((pr) => (
+            <option key={pr.id} value={pr.id}>
+              Projet « {pr.name} »
+            </option>
+          ))}
+        </select>
+      </FormField>
+      <ErrorBanner error={preview.error} />
+      {!p && preview.loading && <Spinner />}
+      {p && (
+        <>
+          {p.report.missing.length > 0 && (
+            <div className="banner banner-warning" role="status">
+              {p.report.missing.length} valeur(s) absente(s) signalée(s) dans le document : {p.report.missing.map((m) => m.label).join(', ')}.
+            </div>
+          )}
+          <div className="documents-preview" aria-label="Texte du document rendu">
+            {p.paragraphs.map((t, i) => (
+              <p key={i}>{t || ' '}</p>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+export function TemplateView({ templateId }: { templateId: string }) {
+  const detail = useQuery(() => call('documents.getTemplate', { templateId }), [templateId], concernsDocuments(null));
+  const t: TemplateDetail | undefined = detail.data;
+  const [versionId, setVersionId] = useState<string | null>(null);
+  const [newVersionPath, setNewVersionPath] = useState('');
+  const { run, error, busy } = useRunner();
+  const version = t?.versions.find((v) => v.id === versionId) ?? t?.versions[t.versions.length - 1];
+  const catalog = useQuery(() => (t ? call('documents.sources', { methodKey: t.methodKey, typeKey: t.typeKey }) : Promise.resolve(null)), [t?.methodKey, t?.typeKey]);
+  const validation = useQuery(() => (version ? call('documents.validateBindings', { versionId: version.id }) : Promise.resolve(null)), [version?.id, version?.bindings], concernsDocuments(null));
+
+  if (detail.error) return <ErrorBanner error={detail.error} />;
+  if (!t || !version) return <Spinner />;
+  const editable = version.status === 'draft' && !t.archived;
+  const v = validation.data;
+  const errors = v?.issues.filter((i) => i.severity === 'error') ?? [];
+
+  const importVersion = async () => {
+    let path = newVersionPath;
+    if (!path) {
+      const chosen = await run(() => call('shell.chooseFile', { title: 'Nouvelle version du modèle', filters: DOCX_FILTERS }));
+      if (!chosen) return;
+      path = chosen;
+    }
+    const r = await run(() => call('documents.importTemplateVersion', { templateId: t.id, sourcePath: path }), (d) => `Version ${d.versions.at(-1)!.version} importée (brouillon)`);
+    if (r) {
+      setNewVersionPath('');
+      setVersionId(r.versions.at(-1)!.id);
+    }
+  };
+
+  return (
+    <article className="documents-template" data-template={t.name}>
+      <header className="documents-header">
+        <div>
+          <h2>{t.name}</h2>
+          <div className="project-meta">
+            <span>
+              {t.typeLabel ?? t.typeKey} · méthode {t.methodName ?? t.methodKey}
+            </span>
+            {t.publishedVersion !== null ? <Badge tone="success">Publiée v{t.publishedVersion}</Badge> : <Badge tone="warning">Non publiée</Badge>}
+            {t.archived && <Badge tone="muted">Archivé</Badge>}
+          </div>
+          {t.description && <p className="muted">{t.description}</p>}
+        </div>
+        <div className="documents-actions">
+          <Button onClick={() => void run(() => call('documents.updateTemplate', { templateId: t.id, archived: !t.archived }), t.archived ? 'Modèle désarchivé' : 'Modèle archivé')}>
+            {t.archived ? 'Désarchiver' : 'Archiver'}
+          </Button>
+        </div>
+      </header>
+      <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
+
+      <section className="documents-block" aria-labelledby="documents-versions-title">
+        <h3 id="documents-versions-title">Versions du modèle</h3>
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col">Version</th>
+              <th scope="col">Statut</th>
+              <th scope="col">Fichier</th>
+              <th scope="col">Importée</th>
+              <th scope="col">Publiée</th>
+              <th scope="col">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {t.versions.map((tv) => (
+              <tr key={tv.id} aria-current={tv.id === version.id ? 'true' : undefined} data-version={tv.version}>
+                <td>v{tv.version}</td>
+                <td>{tv.status === 'published' ? <Badge tone="success">Publiée</Badge> : <Badge tone="info">Brouillon</Badge>}</td>
+                <td>
+                  {tv.fileName} <span className="muted small">({formatSize(tv.size)})</span>
+                </td>
+                <td className="small">
+                  {formatDateTime(tv.createdAt)} — {tv.createdBy}
+                </td>
+                <td className="small">{tv.publishedAt ? `${formatDateTime(tv.publishedAt)} — ${tv.publishedBy} (méthode ${tv.validatedMethodVersion})` : '—'}</td>
+                <td className="nowrap">
+                  <Button size="sm" onClick={() => setVersionId(tv.id)} disabled={tv.id === version.id} aria-label={`Afficher la version ${tv.version}`}>
+                    Afficher
+                  </Button>{' '}
+                  <Button size="sm" onClick={() => void run(() => call('shell.openPath', { path: tv.absolutePath }))} aria-label={`Consulter le fichier de la version ${tv.version}`}>
+                    Consulter
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!t.archived && t.draftVersion === null && (
+          <div className="documents-inline">
+            <FormField label="Nouvelle version (fichier .docx)" htmlFor="documents-new-version" hint="Les correspondances des emplacements conservés sont reprises.">
+              <input id="documents-new-version" value={newVersionPath} onChange={(e) => setNewVersionPath(e.target.value)} placeholder="Chemin du fichier (ou Parcourir…)" />
+            </FormField>
+            <Button disabled={busy} onClick={() => void importVersion()}>
+              {newVersionPath ? 'Importer la version' : 'Parcourir…'}
+            </Button>
+          </div>
+        )}
+      </section>
+
+      {version.problems.length > 0 && (
+        <div className="banner banner-error" role="alert">
+          <strong>Problèmes dans le fichier modèle</strong>
+          <ul>
+            {version.problems.map((p, i) => (
+              <li key={i}>{p}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {catalog.error && <ErrorBanner error={catalog.error} />}
+      {catalog.data ? <BindingsEditor version={version} catalog={catalog.data} issues={v?.issues ?? []} editable={editable} onSaved={() => validation.reload()} /> : <Spinner />}
+
+      <section className="documents-block" aria-labelledby="documents-validation-title">
+        <h3 id="documents-validation-title">Validation</h3>
+        {v && (
+          <p role="status" className={v.valid ? 'documents-ok' : 'documents-ko'}>
+            {v.valid
+              ? `Toutes les correspondances sont valides pour la méthode ${v.methodKey} ${v.methodVersion}.`
+              : `${errors.length} problème(s) bloquant(s) avec la méthode ${v.methodKey} ${v.methodVersion}.`}
+          </p>
+        )}
+        {version.status === 'published' && v && !v.valid && (
+          <p className="small">
+            Cette version publiée n’est plus compatible avec la dernière version de la méthode : importez une nouvelle version du modèle
+            et corrigez les correspondances avant de migrer les projets.
+          </p>
+        )}
+        {editable && (
+          <div className="documents-actions">
+            <Button
+              variant="primary"
+              disabled={busy || !v?.valid}
+              onClick={() => void run(() => call('documents.publishTemplateVersion', { versionId: version.id }), `Version ${version.version} publiée`)}
+            >
+              Publier la version {version.version}
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => void run(() => call('documents.discardTemplateDraft', { versionId: version.id }), 'Brouillon abandonné')}>
+              Abandonner le brouillon
+            </Button>
+          </div>
+        )}
+      </section>
+
+      <PreviewPanel version={version} />
+    </article>
+  );
+}
