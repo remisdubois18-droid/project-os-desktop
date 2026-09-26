@@ -200,7 +200,8 @@ export function buildPlan(input: PlanInput): Plan {
       } else {
         const f = type.fields.find((x) => `field:${x.key}` === key)!;
         const c = convertCell(f, raw, { valueMap: settings.valueMappings?.[key], lookupRef });
-        if (c.error) errors.push({ column: header, message: c.error });
+        // La colonne est indiquée à part : le libellé du champ en tête du message serait redondant.
+        if (c.error) errors.push({ column: header, message: c.error.replace(`« ${f.label} » : `, '') });
         else if (c.value !== null) patch[f.key] = c.value;
         else if (trimmed && (f.type === 'enum' || f.type === 'multienum')) patch[f.key] = null; // « laisser vide » choisi
         cells.push({ target: key, label: t.label, raw, display: f.type === 'reference' ? refLabel(c.value) : c.display });
@@ -226,7 +227,7 @@ export function buildPlan(input: PlanInput): Plan {
       }
     }
     if (rv && !match) {
-      warnings.push(`La référence « ${rv} » n’existe pas dans le projet : un nouvel objet recevrait la référence attribuée par le logiciel (la référence d’origine est conservée dans sa provenance).`);
+      warnings.push(`Référence « ${rv} » absente du projet : l’objet reçoit une référence du projet, « ${rv} » est gardée dans sa provenance.`);
     }
 
     /* --------------------------------------------------------------------------------- Doublons */
