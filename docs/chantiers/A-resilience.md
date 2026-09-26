@@ -73,6 +73,49 @@
 5. Observation (hors périmètre) : l'inspection d'une sauvegarde faite depuis `npm start` / e2e affiche « Version du
    logiciel 0.0 » (valeur `appVersion` fournie par le processus principal) ; à vérifier sur l'application empaquetée.
 
+
+**Suivi au 2026-09-26 (session de durcissement)** : n° 1 traitée (bouton « Restaurer une sauvegarde… » sur
+l'accueil, e2e adapté) ; n° 2 traitée (`App.tsx`, clé `id:dossier` ; le contournement du dialogue a été retiré) ;
+n° 3 tranchée (lecture seule tolérée, `CONTRACTS.md`) ; n° 4 traitée ; n° 5 non vérifiée (application empaquetée).
+
+6. **Lecteur réseau partagé par plusieurs PC — à ne pas présenter comme une collaboration sûre** (`ARCHITECTURE.md`
+   §4, ADR-0008, `VERIFICATION_WINDOWS.md`, supports du pilote). Un même `workspace.sqlite` ouvert depuis plusieurs
+   postes sur un partage SMB/NFS n'est pas un mode multi-utilisateur :
+   - la documentation SQLite déconseille les systèmes de fichiers réseau : verrous de fichiers peu fiables (cache
+     client, oplocks SMB), risque de **corruption de la base** en cas d'écritures concurrentes ou de coupure ;
+   - le verrou applicatif `.project-os.lock` est consultatif : il empêche une seconde ouverture tant qu'il est présent,
+     mais il n'est repris automatiquement que sur le **même** poste ; après un arrêt brutal du poste A, le poste B reste
+     bloqué (« ouvert sur le poste A ») jusqu'à suppression manuelle — risque d'assistance au pilote, et risque de
+     double ouverture si quelqu'un supprime le verrou alors que A est encore actif ;
+   - les coupures réseau pendant une écriture ou une sauvegarde ne sont pas couvertes par les tests.
+   Proposition de formulation : « Un espace peut être rangé sur un lecteur réseau pour **une seule personne à la
+   fois** ; le travail à plusieurs sur un même espace n'est pas pris en charge (prévu avec la collaboration, UC-42).
+   Sauvegardez régulièrement. » Proposition technique (noyau) : reprise guidée d'un verrou d'un autre poste (date,
+   poste, confirmation explicite) ; avertissement à l'ouverture d'un espace situé sur un chemin réseau (`\\serveur`).
+7. **Utilitaire ZIP partagé** (`src/backend/util/zip.ts`, coordination) : il reste sans ZIP64 et charge chaque
+   entrée en mémoire. Le module de sauvegarde n'en dépend plus (moteur en flux `backup/stream-zip.ts`, ZIP64, lecture
+   des archives existantes). Proposition : promouvoir `stream-zip.ts` en utilitaire partagé (le chantier D en
+   profiterait pour les gros documents), ou garder les deux en documentant que `util/zip.ts` est réservé aux petits
+   fichiers. Les tests du chantier A utilisent encore `util/zip.ts` pour fabriquer des archives « ancien format » :
+   c'est la preuve de compatibilité ascendante, à conserver.
+8. **Code d'erreur d'annulation** (`src/core/contracts/errors.ts`) : l'annulation est aujourd'hui signalée par
+   `CONFLICT` avec `details.cancelled = true` (l'interface s'appuie sur ce détail). Proposition : code `CANCELLED`
+   (additif) ; le module basculera dessus.
+9. **Crochet `beforeMigrate` synchrone** (`src/backend/modules/types.ts`) : la sauvegarde automatique avant migration
+   est désormais à mémoire bornée, mais elle **fige l'application pendant l'ouverture** (le contrat impose un appel
+   synchrone), sans progression. Pour un gros espace (plusieurs Go), l'ouverture après mise à jour peut durer plusieurs
+   minutes sans retour visuel. Proposition : variante asynchrone du crochet (ou ouverture asynchrone) et affichage
+   « Sauvegarde de sécurité avant mise à jour… » sur l'écran d'ouverture.
+10. **`VACUUM INTO` et backend dans le processus principal** : l'instantané de la base reste une opération SQLite
+    synchrone (quelques centaines de millisecondes mesurées pour une petite base ; proportionnelle à la taille de la
+    base). Seule la sortie du backend dans un `utilityProcess` (dette déjà listée dans `ARCHITECTURE.md` §8) la
+    supprimerait.
+11. **Journal des contrats** (`CONTRACTS.md` §8) : ajout additif au contrat de module `backup.*` de
+    `backup.progress` et `backup.cancel` (types `BackupProgress`, `BackupOperationKind`) ; `DEPENDENCIES.md` ligne
+    « Archive de sauvegarde » : ZIP64 désormais pris en charge, mémoire bornée.
+12. **Décisions à prendre pour les hypothèses ci-dessous** (identité à la restauration, conservation des sauvegardes
+    automatiques, permission du journal) : voir « Recommandations » ; aucune n'est activée.
+
 ## Journal
 
 - 2026-09-26 — fiche créée par la coordination.
@@ -90,6 +133,12 @@
 - 2026-09-26 — **Étape 3 : fusion et durcissement**. Fusion de `origin/claude/cool-curie-c6snmd` (f55f5c4, UC-11
   et UC-15) : e2e adapté (le projet s'ouvre sur « Tableau de bord »). Refus explicites ajoutés : entrée en double ou
   en conflit de casse dans une archive ; fichiers de l'espace en conflit de casse à la création.
+- 2026-09-26 — **Étape 4 : durcissement avant le pilote Windows** (reprise de session). Fusion de
+  `origin/claude/cool-curie-c6snmd` (bb42ffb, avance rapide : chantiers B et C intégrés, `zip.ts` déplacé en
+  `src/backend/util/zip.ts`) ; base verte (`npm run verify` : 167 tests, 10 e2e). Mesures des risques sur le code
+  intégré, moteur d'archive en flux, ZIP64, progression/annulation, reprise après arrêt brutal, messages d'erreur,
+  6 tests de régression. Vérifié : `npm run verify` (voir compte rendu ci-dessous). Reste : décisions (Recommandations),
+  demandes n° 6 à 12, exécution réelle sous Windows.
 
 ## Compte rendu final (2026-09-26)
 
@@ -107,7 +156,7 @@ sur l'assemblage de référence à faire). Non vérifié sous Windows.
 ### Décisions de conception (propositions du chantier, réversibles)
 
 - **Format d'archive** `.posbackup` = ZIP standard (deflate, noms UTF-8), écrit et lu par un codec interne sur
-  `node:zlib` (`src/backend/modules/backup/zip.ts`) : **aucune dépendance ajoutée**, rien à ajouter à `SHIPPED`.
+  `node:zlib` (`src/backend/modules/backup/zip.ts`, devenu `src/backend/util/zip.ts` ; remplacé pour les sauvegardes par `backup/stream-zip.ts` lors du durcissement) : **aucune dépendance ajoutée**, rien à ajouter à `SHIPPED`.
   Contenu : `project-os-backup.json` (manifeste `project-os/backup` v1 : espace, date, auteur, version du logiciel,
   motif, migrations appliquées et en attente, résumé chiffré, taille et SHA-256 de chaque entrée),
   `project-os-workspace.json`, `workspace.sqlite` (instantané `VACUUM INTO`), `files/…`. Verrou et
@@ -179,3 +228,144 @@ sur l'assemblage de référence à faire). Non vérifié sous Windows.
    proposer aussi « restaurer comme copie » avec un nouvel identifiant, pour éviter deux espaces de même identité ?
 2. Conservation des sauvegardes automatiques : toutes gardées aujourd'hui ; faut-il une purge (ex. N dernières) ?
 3. Le journal (UC-37) doit-il être réservé à un rôle « responsable » quand les droits (UC-36) existeront ?
+
+> Les « Questions ouvertes » ci-dessus sont reprises, argumentées, dans « Recommandations » (section suivante).
+> Les « Limites » du compte rendu précédent sont en partie levées : voir le compte rendu du durcissement.
+
+## Recommandations (hypothèses soumises à décision — rien n'est activé)
+
+### R1 — Identité d'un espace restauré : conserver l'identifiant (restauration normale)
+
+- **Recommandation** : garder le comportement actuel — une restauration redonne *le même espace* (même identifiant
+  d'espace et mêmes identifiants d'objets).
+- Arguments : c'est le sens de « restaurer » (retour à un état antérieur du même espace) ; les références stables
+  (A-12, identifiants cités dans des documents, des exports, un futur serveur de synchronisation UC-42) restent
+  valables ; l'historique reste cohérent (mêmes numéros d'événements, mêmes auteurs) ; c'est vérifié par
+  `backup.test.ts` (données identiques via l'API).
+- Risque à accepter : si l'original et la copie restaurée continuent tous deux à vivre, deux espaces divergents
+  portent la même identité. Aujourd'hui sans conséquence (pas de synchronisation, espaces récents indexés par
+  dossier, cadre de l'interface indexé par `id:dossier`) ; demain, un serveur de synchronisation devra refuser ou
+  signaler ce cas.
+- Atténuation proposée (sans décision préalable, faisable dans le chantier A) : un avertissement dans le dialogue de
+  restauration si un espace de même identifiant figure déjà parmi les espaces récents — nécessite que
+  `workspace.recent` expose l'identifiant (demande noyau, additive).
+
+### R2 — « Restaurer comme copie » : étude séparée, régénération cohérente des identifiants
+
+- **Recommandation** : ne pas l'ajouter au chantier A en l'état ; ouvrir une étude dédiée.
+- Changer seulement l'identifiant de l'espace ne suffit pas : les objets de deux espaces distincts garderaient les
+  mêmes UUID et seraient confondus par une future fusion ou synchronisation. Une copie cohérente doit régénérer
+  **tous** les identifiants et leurs références : projets, objets, liens (`from_id`, `to_id`), propositions
+  (`result_item_id`, `source_id`), événements (`id`, `entity_id`, `project_id`, `correlation_id`, identifiants dans
+  `data` et `changes`), instantanés de migration de projet, tables des modules (réunions, documents…), champs de
+  méthode de type « référence » éventuels, chemins sous `files/` dérivés d'identifiants.
+- Conséquence d'architecture : chaque module devrait déclarer ses colonnes d'identifiants (ex. crochet
+  `remapIds(db, table de correspondance)` dans `BackendModule`) → **changement de contrat partagé**, à la main de la
+  coordination. L'historique de la copie devrait porter un événement « copie de l'espace X du … ».
+- Estimation : moyenne ; risque principal = une référence oubliée dans un module futur. Tests nécessaires :
+  aucun identifiant commun entre original et copie, intégrité référentielle complète, fichiers retrouvés.
+
+### R3 — Conservation des sauvegardes automatiques : configurable, 5 récentes comme hypothèse
+
+- **Recommandation** : une conservation configurable **par espace**, avec pour hypothèse par défaut « les 5 plus
+  récentes », appliquée uniquement aux sauvegardes automatiques de `files/backup/auto/` (jamais aux sauvegardes
+  manuelles, qui sont hors de l'espace), exécutée seulement **après** la réussite et la relecture d'une nouvelle
+  sauvegarde automatique, sans jamais supprimer la dernière ; option « tout conserver ».
+- Arguments : sans purge, chaque mise à jour du logiciel ajoute une copie complète de l'espace dans l'espace lui-même
+  (croissance non bornée, espace disque, lecteurs réseau) ; cinq couvrent plusieurs mises à jour successives, donc un
+  retour en arrière au-delà d'une seule version.
+- **Non activé** : la purge supprime des données ; elle attend votre décision. Pour stocker le réglage, il faut
+  choisir entre une table du module (`backup_settings`, migration `backup.0001` — qui déclencherait elle-même une
+  sauvegarde automatique à l'ouverture des espaces existants) et un réglage de méthode ou d'espace fourni par le noyau :
+  à trancher avec la coordination.
+
+### R4 — Permission dédiée pour le journal (UC-36)
+
+- **Recommandation** : lors de UC-36, deux permissions distinctes de la lecture des projets : « consulter le journal
+  de l'espace » et « exporter le journal » (le CSV contient des noms de personnes et des dates d'activité :
+  données personnelles, à rapprocher du RGPD et de la politique de conservation) ; le contrôle d'intégrité reste
+  visible de toute personne autorisée à consulter.
+- L'historique d'un projet (onglet du projet) pourrait rester lié aux droits du projet ; le journal transversal
+  (tous projets, méthodes, espace) relève d'un rôle de responsable ou d'administrateur.
+- Aucune règle métier n'est codée ici : à décider au moment de la conception des rôles (arbitrage A5).
+
+## Compte rendu — durcissement avant le pilote Windows (2026-09-26)
+
+Statut honnête : **réalisé et vérifié sous Linux sur la branche `claude/chantier-a-resilience`** (base :
+coordination `bb42ffb`) ; **non intégré** (fusion par la coordination à faire) ; **Windows non vérifié** (aucune
+exécution réelle sous Windows : chemins, renommages, antivirus, lecteurs réseau restent à éprouver lors du pilote).
+
+### Risques examinés, mesures et corrections
+
+Mesures sur un espace contenant un fichier de 300 Mo (script de mesure hors dépôt, backend réel, Node 22) :
+
+| Risque | Avant (code intégré) | Après | Correction |
+|---|---|---|---|
+| Interface figée | 14 364 ms sans qu'aucun minuteur puisse s'exécuter (processus principal bloqué) | plus long blocage 268 ms (instantané `VACUUM INTO` et petits pas) ; dans Electron, navigation vers « Journal » pendant la sauvegarde en 188–205 ms | opérations asynchrones qui rendent la main entre deux blocs de 256 Kio ; progression `backup.progress` ; annulation `backup.cancel` ; une seule opération à la fois (`CONFLICT` explicite) |
+| Mémoire | pic 678 Mo (≈ 2,2 × le fichier) | pic 107–111 Mo ; 109 Mo pour un fichier de 4,6 Go | lecture, compression, empreintes et écriture par blocs ; extraction en flux (`createInflateRaw`) |
+| Plafond ZIP | refus au-delà de 4 Gio par fichier ou pour l'archive, 65 535 fichiers | ZIP64 écrit si nécessaire ; entrée de 4,6 Go sauvegardée et relue ; archives validées par `unzip -t` et `zipfile` (Python), y compris ZIP64 forcé | `backup/stream-zip.ts` ; lecture des archives v1 existantes inchangée (prouvée par les tests qui fabriquent des archives avec l'ancien rédacteur) |
+| Interruption brutale d'une sauvegarde | temporaire `.posbackup-*` laissé indéfiniment | jamais d'archive partielle à destination (inchangé) ; restes marqués (processus, poste, date) et supprimés à l'opération suivante vers ce dossier | marqueur `.operation-project-os.json`, nettoyage des processus disparus |
+| Interruption brutale d'une restauration | dossier temporaire contenant déjà manifeste et base : **ouvrable comme un espace incomplet** | le manifeste de l'espace est écrit en tout dernier : un reste interrompu n'est jamais pris pour un espace ; nettoyé à la restauration suivante | manifeste extrait sous `.partiel`, renommé après tous les contrôles |
+| Interruption de la sauvegarde avant migration | restes dans `files/backup/auto/` | espace non migré et intact ; restes supprimés à la réouverture ; nouvelle sauvegarde puis migration à la relance | `onSessionOpen` + nettoyage dans le crochet |
+| Archive invalide détectée tard | tailles et liste contrôlées après extraction | chemins, doublons, liste et tailles contrôlés **avant toute écriture** ; espace disque vérifié avant extraction | contrôle de structure préalable, `statfs` |
+| Écriture défaillante | relecture complète après écriture | relecture sur le disque des octets compressés (SHA-256) et du répertoire central, `fsync` avant renommage | contrôle d'écriture |
+| Messages d'erreur | message brut du système (`ENOSPC: …`) | messages français : disque plein, accès refusé, fichier verrouillé (antivirus), support en lecture seule, support retiré ou lecteur réseau déconnecté, chemin trop long, erreur d'entrée-sortie ; espace insuffisant chiffré avant restauration | `src/core/backup/errors.ts` |
+| Verrous temporaires Windows | renommage échoue au premier `EPERM`/`EBUSY` | jusqu'à 8 nouveaux essais espacés | `renameWithRetry` (non éprouvé sous Windows) |
+| Écran quitté pendant une opération | au retour, opération invisible et boutons réactivés (nouveau clic refusé) ; fermer le dialogue de restauration laissait l'opération finir en silence | l'écran suit toute opération en cours ; fermer le dialogue annule l'opération | interface |
+
+### Fichiers modifiés (tous attribués au chantier A)
+
+- Nouveaux : `src/backend/modules/backup/stream-zip.ts`, `src/backend/modules/backup/operation.ts`,
+  `src/core/backup/errors.ts`, `tests/integration/backup-interruptions.test.ts`.
+- Modifiés : `src/backend/modules/backup/archive.ts`, `index.ts`, `export.ts` ; `src/core/contracts/api/backup.ts`
+  (ajouts additifs `backup.progress`, `backup.cancel`) ; `src/renderer/features/backup/BackupPage.tsx`,
+  `RestoreBackupDialog.tsx`, `common.tsx`, `backup.css` ; `tests/integration/backup.test.ts` (appel asynchrone de
+  `readArchiveManifest`) ; cette fiche.
+- Non modifiés : `src/backend/util/zip.ts`, contrats partagés, noyau, registres (voir demandes n° 7 à 11).
+
+### Tests de régression ajoutés (`tests/integration/backup-interruptions.test.ts`, 6 tests)
+
+Les trois premiers tuent réellement (SIGKILL) un processus enfant exécutant le vrai backend, au milieu de
+l'opération :
+
+1. sauvegarde interrompue → aucune archive à destination ; relance : verrou orphelin repris, restes supprimés,
+   nouvelle sauvegarde valide ;
+2. restauration interrompue → aucun espace à la cible ; le reste n'est pas ouvrable (`WORKSPACE_INVALID`) ;
+   nouvelle restauration propre, données présentes ;
+3. sauvegarde automatique interrompue pendant l'ouverture → espace intact, non migré, historique identique ;
+   restes supprimés ; relance : sauvegarde complète puis migration ;
+4. écritures servies pendant une sauvegarde longue ; seconde opération refusée ; l'archive reflète l'instant du début ;
+5. fermeture de l'espace pendant la sauvegarde → archive valide, espace rouvert intact, pas d'inscription au journal ;
+6. annulation d'une restauration → rien sur le disque, espace ouvert inchangé et utilisable.
+
+Ces tests échoueraient sur le code intégré précédent : dossier interrompu ouvrable, restes non nettoyés, aucune
+requête servie pendant une sauvegarde. Exécutés trois fois de suite sans échec.
+
+### Commandes exécutées et résultats
+
+- `git merge origin/claude/cool-curie-c6snmd` (avance rapide sur `bb42ffb`), puis `npm ci`.
+- `npm run verify` sur la base fusionnée, avant modification : 19 fichiers / 167 tests, 10 e2e — vert.
+- Mesures avant/après (script hors dépôt, backend réel) : voir le tableau ci-dessus.
+- `unzip -tq` et `python3 zipfile` (lecture en flux, SHA-256 comparés au manifeste) : archive normale, ZIP64 forcé,
+  entrée de 4,6 Go — sans erreur.
+- Contrôle dans Electron sous xvfb (script hors dépôt) : sauvegarde de 300 Mo avec progression visible, navigation
+  pendant l'opération, retour à l'écran avec progression conservée, annulation sans fichier résiduel.
+- `npm run verify` final et `npm run licenses` : résultats consignés ci-dessous au moment du dernier envoi.
+
+### Limites restantes
+
+- Sauvegarde automatique avant migration : mémoire bornée mais **synchrone** (contrat du crochet), sans progression
+  (demande n° 9). `VACUUM INTO` reste synchrone (demande n° 10).
+- ZIP64 : prouvé pour une entrée de plus de 4 Gio ; une **archive** de plus de 4 Gio (positions > 4 Gio) et plus de
+  65 535 fichiers ne sont prouvés que par la structure ZIP64 forcée sur une petite archive, pas par un essai réel.
+- L'export JSON et l'export CSV du journal construisent encore leur contenu en mémoire (proportionnel au nombre
+  d'événements, pas à la taille des fichiers) ; l'inventaire des fichiers de l'export est désormais par blocs.
+- Fichiers modifiés pendant la copie : détecté seulement si leur taille change (refus explicite) ; une modification
+  à taille constante après l'instantané de la base n'est pas détectée.
+- Un dossier temporaire laissé par une sauvegarde interrompue vers un dossier qui n'est plus jamais réutilisé reste
+  en place (nom explicite `.posbackup-en-cours-…`).
+- Seconde restauration concurrente depuis deux instances distinctes vers la même cible : non traitée (une seule
+  instance par poste ; l'autre poste verrait un dossier marqué récent qu'il ne supprime qu'après 24 h).
+- **Windows** : rien n'a été exécuté sous Windows ; renommage avec nouveaux essais, `statfs`, chemins longs et
+  messages d'erreur réels restent à vérifier au pilote (procédure `docs/VERIFICATION_WINDOWS.md`).
+
