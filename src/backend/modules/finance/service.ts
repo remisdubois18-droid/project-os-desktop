@@ -79,11 +79,11 @@ export class FinanceService {
           : `Capacité de ${name} : ${formatAmount(capacity)} par période${before ? ` (au lieu de ${formatAmount(before.capacity)})` : ''}`;
       this.s.record({
         projectId,
-        entityKind: 'project',
-        entityId: projectId,
+        entityKind: 'finance_capacity',
+        entityId: `${projectId}:${name}`,
         action: 'finance.capacity_set',
-        changes: [{ field: `finance.capacity.${name}`, before: before?.capacity ?? null, after: capacity }],
-        data: { summary, resource: name },
+        changes: [{ field: 'capacity', before: before?.capacity ?? null, after: capacity }],
+        data: { ref: 'Capacité', title: name, summary, resource: name },
       });
     });
     return this.capacities(projectId);

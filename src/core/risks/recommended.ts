@@ -5,7 +5,7 @@
  * propre à une organisation (en particulier aucune règle Exempleville) n'est codée ici.
  */
 import type { RisksConfig } from '../contracts/api/risks';
-import type { MethodDefinition, ObjectTypeDef, ViewDef, WorkflowDef } from '../contracts/method';
+import type { MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
 
 export const RECOMMENDED_RISK_TYPE: ObjectTypeDef = {
   key: 'risque',
@@ -101,14 +101,6 @@ export const RECOMMENDED_RISK_WORKFLOW: WorkflowDef = {
   ],
 };
 
-export const RECOMMENDED_RISK_VIEW: ViewDef = {
-  key: 'risques',
-  label: 'Liste des risques',
-  kind: 'list',
-  typeKeys: ['risque'],
-  columns: ['ref', 'title', 'state', 'probabilite', 'impact', 'criticite', 'proprietaire'],
-};
-
 /** Bloc `modules.risks` recommandé. Seuils indicatifs pour une criticité de 1 à 16. */
 export const RECOMMENDED_RISKS_BLOCK: RisksConfig = {
   types: [
@@ -130,14 +122,14 @@ export const RECOMMENDED_RISKS_BLOCK: RisksConfig = {
 };
 
 /**
- * Ajoute la configuration recommandée à une définition (copie) : type, workflow, vue et bloc de module.
+ * Ajoute la configuration recommandée à une définition (copie) : type, workflow et bloc de module. Aucune vue
+ * n'est ajoutée : l'onglet « Risques » du module est le registre (pas de doublon d'onglet, cf. demande C-1).
  * Les éléments dont la clé existe déjà ne sont pas remplacés.
  */
 export function withRecommendedRisks(def: MethodDefinition): MethodDefinition {
   const out: MethodDefinition = structuredClone(def);
   if (!out.objectTypes.some((t) => t.key === RECOMMENDED_RISK_TYPE.key)) out.objectTypes.push(structuredClone(RECOMMENDED_RISK_TYPE));
   if (!out.workflows.some((w) => w.key === RECOMMENDED_RISK_WORKFLOW.key)) out.workflows.push(structuredClone(RECOMMENDED_RISK_WORKFLOW));
-  if (!out.views.some((v) => v.key === RECOMMENDED_RISK_VIEW.key)) out.views.push(structuredClone(RECOMMENDED_RISK_VIEW));
   out.modules = { ...(out.modules ?? {}) };
   if (out.modules.risks === undefined) out.modules.risks = structuredClone(RECOMMENDED_RISKS_BLOCK);
   return out;
