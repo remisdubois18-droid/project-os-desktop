@@ -13,10 +13,24 @@ export const ACTION_LABELS: Record<string, string> = {
   rejected: 'proposition rejetée',
   migrated: 'migration de méthode',
   migration_reverted: 'annulation de migration',
+  milestone_decided: 'décision de jalon',
+  baseline_captured: 'nouvelle référence',
+  closed: 'clôture',
+  reopened: 'réouverture',
+  archived: 'archivage',
+  unarchived: 'sortie des archives',
 };
 
 /** Libellé d'action : actions du noyau, sinon nom du module (`meetings.agenda_added` → « réunion »). */
-const MODULE_LABELS: Record<string, string> = { meetings: 'réunion', backup: 'sauvegarde', studio: 'méthode', data: 'données' };
+const MODULE_LABELS: Record<string, string> = {
+  meetings: 'réunion',
+  backup: 'sauvegarde',
+  studio: 'méthode',
+  data: 'données',
+  documents: 'document',
+  risks: 'risques',
+  finance: 'budget et charge',
+};
 export function actionLabel(ev: HistoryEvent): string {
   if (ACTION_LABELS[ev.action]) return ACTION_LABELS[ev.action]!;
   const module = ev.action.includes('.') ? ev.action.split('.')[0]! : '';
@@ -36,6 +50,8 @@ export function isDerogation(ev: HistoryEvent): boolean {
 export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionRecord, itemsById: Map<string, Item>): { subject: string; detail: string } {
   const def = method.definition;
   if (ev.entityKind === 'project') {
+    const projectSummary = moduleSummary(ev);
+    if (projectSummary) return { subject: 'Projet', detail: projectSummary };
     if (ev.action === 'migrated' || ev.action === 'migration_reverted') {
       const c = ev.changes.find((x) => x.field === 'methodVersion');
       return { subject: 'Projet', detail: `Version de méthode ${String(c?.before)} → ${String(c?.after)}` };

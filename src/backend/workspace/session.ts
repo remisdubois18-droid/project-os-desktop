@@ -10,6 +10,8 @@ import { HistoryService } from '../modules/core/history';
 import { ItemService } from '../modules/core/items';
 import { LinkService } from '../modules/core/links';
 import { MethodService } from '../modules/core/methods';
+import { BaselineService } from '../modules/core/baselines';
+import { PhaseService } from '../modules/core/phases';
 import { ProjectMigrationService } from '../modules/core/project-migration';
 import { ProjectService } from '../modules/core/projects';
 import { ProposalService } from '../modules/core/proposals';
@@ -119,6 +121,12 @@ export class WorkspaceSession {
   }
   get proposals(): ProposalService {
     return this.service('core.proposals', (s) => new ProposalService(s));
+  }
+  get baselines(): BaselineService {
+    return this.service('core.baselines', (s) => new BaselineService(s));
+  }
+  get phases(): PhaseService {
+    return this.service('core.phases', (s) => new PhaseService(s));
   }
   get projectMigrations(): ProjectMigrationService {
     return this.service('core.projectMigrations', (s) => new ProjectMigrationService(s));

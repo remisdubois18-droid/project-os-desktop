@@ -11,6 +11,7 @@ const FROZEN: Record<string, string> = {
   'builtin.simple@1.0.0': '2c24eeeb63af8aa2891374a4bb721ab79610986a16799174cf4c1c0c1df0cfc7',
   'builtin.simple@1.1.0': '060c3c3e6d9af7934fd85b2b22a337bd240ab73e0e06c0e07b9e6dbfba117506',
   'builtin.simple@1.2.0': '3071d59028d89d3a605133020989176a53691339362c2d8e5a9542711282b4fc',
+  'builtin.phases@1.0.0': '22a5bce0acc729e2ac64252f50261f50fabc195c42f798c32f08cdb622889e72',
   'builtin.blank@1.0.0': '266b9e025006d32fc30ba5a03b56c9ad7171a74f204f85269c6166da0b309023',
 };
 

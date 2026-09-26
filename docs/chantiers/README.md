@@ -9,8 +9,8 @@ dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de
 | A — Résilience de l'espace | [A-resilience.md](A-resilience.md) | `claude/chantier-a-resilience` | `session_01TRU6Auo2sqLsqeBwzjPvMs` | UC-03, UC-37 | **intégré** le 2026-09-26 (`5a22350`) |
 | B — Studio de méthodes | [B-studio.md](B-studio.md) | `claude/chantier-b-studio` | `session_01Vy4z2Z4rU1sTStPciyf4ob` | UC-07, 08 (vues), 09 (déclaratif), 10, 12, 13 | **intégré** le 2026-09-26 (`d8c6f53`) |
 | C — Réunions et décisions | [C-reunions.md](C-reunions.md) | `claude/chantier-c-reunions` | `session_01RvMVEwFUVduyiTEzc4UHSM` | UC-29, 30, 32, 33, 34, 35 | **intégré** le 2026-09-26 (`b1b3361`) |
-| D — Documents | [D-documents.md](D-documents.md) | `claude/chantier-d-documents` | (lancement) | UC-23 à UC-28 | vague 4 |
-| E — Risques et budget | [E-risques-budget.md](E-risques-budget.md) | `claude/chantier-e-risques-budget` | (lancement) | UC-17, UC-18 | vague 4 |
+| D — Documents | [D-documents.md](D-documents.md) | `claude/chantier-d-documents` | `session_01VDbuTkErgLeV7o2RYRo7GQ` | UC-23 à UC-28 | lancé le 2026-09-26 (vague 4) |
+| E — Risques et budget | [E-risques-budget.md](E-risques-budget.md) | `claude/chantier-e-risques-budget` | `session_01SPjCdKvM9NuAHk4y9qwkM8` | UC-17, UC-18 | **intégré** le 2026-09-26 (fusion de `e1981ed`) |
 | Coordination (vague 4) | `STATUS.md` | `claude/cool-curie-c6snmd` | session de coordination | UC-09 (exécution), UC-19, UC-20, UC-22 | en cours |
 
 Session de coordination : `session_01DicSTsgHcvBZyier39WbgU`. Les sessions sont consultables dans claude.ai/code.
@@ -53,3 +53,9 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 | B-4 Éditeur de formules | Retenu pour une vague ultérieure ; les formules sont conservées et affichées |
 | B-5 Validation croisée des conditions | Conservée telle quelle (union des champs) ; la simulation signale le cas |
 | B-6 Glisser vers une colonne hors écran | À traiter : défilement automatique ou colonnes plus étroites dans le Kanban |
+| E-1 Configuration recommandée dans une méthode fournie | Retenue : nouvelles versions de `builtin.simple` et `builtin.phases` ; échelles et seuils présentés comme **exemples modifiables** (validation métier à faire par un humain) |
+| E-2 Libellés d'historique du module | Fait : « budget et charge » dans l'historique du projet, « Capacité » et libellés de module dans le journal |
+| E-3 Saisie des blocs de module dans le Studio | Retenue pour une vague ultérieure (avec l'éditeur de formules, B-4) |
+| E-4 Risques critiques et dépassements au cockpit | Retenue (tranche de coordination) |
+| E-5 Ressources et comptes | Dépend de l'arbitrage A5 (UC-36) ; hypothèse réversible conservée |
+| E-6 Niveau de risque dans les vues génériques | Non retenue pour l'instant : le niveau reste visible dans l'onglet « Risques » |

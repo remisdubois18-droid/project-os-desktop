@@ -8,13 +8,16 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 
 | Tranche | Contenu | État | Preuve |
 |---|---|---|---|
-| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 167 tests unitaires/intégration, 10 parcours e2e (assemblage A + B + C) ; e2e sur `release/linux-unpacked` (tranche 1) |
+| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 219 tests unitaires/intégration, 15 parcours e2e (assemblage A + B + C + E + T5 + T6) ; e2e sur `release/linux-unpacked` (tranche 1) |
 | T1-W — installateur Windows | NSIS par utilisateur | Installateur **construit** dans le Cloud (111 Mo, commit 1917871, SHA-256 `66b24c26…62bed`) et **transmis** en 4 morceaux ; **exécution sur Windows non vérifiée** | `npm run dist:win` ; vérification : option A ou B de `VERIFICATION_WINDOWS.md` |
 | T2 — cockpit (coordination) | Onglet « Tableau de bord » du projet | **Intégré, vérifié sous Linux** (hors jalons, faute de type jalon fourni) | `tests/unit/cockpit.test.ts`, `tests/e2e/cockpit.spec.ts` |
+| T6 — changements et références (coordination) | Demandes de changement arbitrées, références immuables successives, comparaison avec l'état initial ; méthode « par phases » 1.0.0 | **Intégré, vérifié sous Linux** | `tests/integration/baselines.test.ts`, `tests/e2e/baselines.spec.ts` |
+| T5 — phases, jalons, clôture (coordination) | Phases exécutées, décisions de jalon, clôture/archivage/réouverture ; méthode fournie « par phases » | **Intégré, vérifié sous Linux** | `tests/integration/phases.test.ts`, `tests/e2e/phases.spec.ts` |
 | T4 — migration de méthode (coordination) | Examen d'impact, migration acceptée, instantané et retour arrière | **Intégré, vérifié sous Linux** | `tests/integration/project-migration.test.ts`, `tests/e2e/migration.spec.ts`, test de mise à jour d'un espace ancien |
 | T3 — règles, calculs, dérogations (coordination) | Champs calculés, contrôles, comparaison entre champs, dérogations ; méthode simple 1.2.0 | **Intégré, exécution vérifiée sous Linux** | `tests/unit/rules-formulas.test.ts`, `tests/integration/rules.test.ts`, `tests/e2e/rules.spec.ts` |
 | Vague 3 — chantier A | Résilience : sauvegarde, restauration, export, journal | **Intégré le 2026-09-26, vérifié sous Linux** | `b1b3361` ; `npm run verify` sur l'assemblage |
 | Vague 3 — chantier C | Réunions et décisions sans IA | **Intégré le 2026-09-26, vérifié sous Linux** | `b1b3361` ; `npm run verify` sur l'assemblage |
+| Vague 4 — chantier E | Risques ; budget, achats, ressources et charge | **Intégré le 2026-09-26, vérifié sous Linux** | fusion de `e1981ed` ; `npm run verify` sur l'assemblage (219 tests, 15 e2e), `npm run licenses` |
 | Vague 3 — chantier B | Studio de méthodes | **Intégré le 2026-09-26, vérifié sous Linux** | `d8c6f53` ; `npm run verify` sur l'assemblage |
 
 ## Cas d'usage
@@ -29,7 +32,7 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 | UC-06 | Importer un projet | Vague 5 | — | non commencé | Provenance « import » prévue au contrat |
 | UC-07 | Objets, champs, relations | Noyau T1 + B (intégré) | Coordination / B | vérifié (Linux) | Studio : types, champs (10 types, options, défauts, bornes, références), champs projet ; e2e `studio.spec.ts` (champ « Charge (j) » créé puis utilisé dans un projet) |
 | UC-08 | Formulaires, vues, tableaux de bord | Noyau T1 + B (intégré) | Coordination / B | en développement | Vues éditables dans le Studio (genre, types, colonnes, ordre) et vérifiées (e2e packs). Reste : mise en page des formulaires, tableaux de bord configurables, visibilité selon les droits (UC-36) |
-| UC-09 | Phases, livrables, jalons, rôles | B (déclaratif, intégré) + vague 4 | B / coordination | en développement | Phases saisies dans le Studio et affichées (e2e) ; exécution des phases, livrables, jalons et rôles à faire |
+| UC-09 | Phases, livrables, jalons, rôles | B (déclaratif) + T5 (coordination) | B / coordination | vérifié (Linux), hors rôles | Phases exécutées : phase courante, éléments rattachés à une phase, livrables attendus, jalon de sortie ; méthode fournie « par phases » ; e2e `phases.spec.ts`. Rôles : avec UC-36 |
 | UC-10 | États et transitions | Noyau T1 + B (intégré) | Coordination / B | vérifié (Linux) | Studio : états, catégories, blocage, transitions, constructeur de conditions, commentaire, dérogation ; e2e parcours 2 (transition conditionnée bloquée avec explication dans le Kanban) |
 | UC-11 | Règles, calculs, dérogations | T3 (coordination) + B | Coordination / B | en développement | Exécution **vérifiée** (e2e `rules.spec.ts` : durée calculée, contrôle bloquant, alerte, dérogation tracée ; tests unitaires et d'intégration). Reste : saisie des formules, contrôles et dérogations dans le Studio |
 | UC-12 | Simuler une méthode | Chantier B (intégré) | B | vérifié (Linux) | `simulateMethod` : états inaccessibles, impasses, conditions et contrôles impossibles, cycles sans issue… + simulateur interactif ; tests unitaires par règle, e2e (onglet Simulation) |
@@ -37,12 +40,12 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 | UC-14 | Migration de méthode | T4 (coordination) | Coordination | vérifié (Linux) | e2e `migration.spec.ts` : impact présenté, migration acceptée, retour arrière ; intégration : correspondances d'états obligatoires, pertes de valeurs à confirmer (conservées dans l'historique), type supprimé bloquant, retour arrière refusé après modification |
 | UC-15 | Cockpit | T2 (coordination) | Coordination | intégré | e2e `cockpit.spec.ts` : avancement, retards, blocages (indicateur `blocked` de la méthode), prochaine action, décisions attendues, prochaine réunion, propositions, activité, depuis les données réelles. Jalons : calcul testé (unitaire), aucun type jalon dans les méthodes fournies avant UC-09/UC-20 |
 | UC-16 | Actions multi-vues | T1 | Coordination | vérifié (Linux) | e2e : A-1 modifiée dans la liste et dans le Kanban, identique dans les 4 vues |
-| UC-17 | Risques | Vague 4 | E | non commencé | Trait `risk` réservé |
-| UC-18 | Budget, achats, ressources | Vague 4 | E | non commencé | Modèle de ressources : question ouverte (A5) |
-| UC-19 | Changement majeur | Vague 4 | F | non commencé | — |
-| UC-20 | Valider un jalon | Vague 4 | F | non commencé | — |
+| UC-17 | Risques | Chantier E (intégré) | E | vérifié (Linux) | Onglet « Risques » : matrice probabilité × impact (niveaux écrits et colorés, références cliquables), registre sur la même sélection, cotation configurable (champs à options + formule), seuils du bloc `modules.risks`, explications de calcul ; e2e `risks.spec.ts` (2), `risks.test.ts`. Limite : aucune méthode fournie ne l'active encore (demande E-1) |
+| UC-18 | Budget, achats, ressources | Chantier E (intégré) | E | vérifié (Linux) | Onglets « Budget » (prévu/engagé/réalisé, écarts, enveloppe, alertes, ventilations, règle de calcul affichée) et « Charge » (charge par ressource et période, capacité saisie et tracée, surcharge signalée) ; e2e `finance.spec.ts`, `finance.test.ts`. Limites : ressource = nom libre d'un champ personne (A5) ; aucune méthode fournie ne l'active encore (E-1) |
+| UC-19 | Changement majeur | T6 (coordination) | Coordination | vérifié (Linux) | Demande de changement (trait `change`, workflow d'arbitrage : impact obligatoire avant approbation, commentaire obligatoire) ; références immuables (déclencheurs SQL), la première libre, les suivantes fondées sur un changement approuvé ; comparaison avec l'état actuel (dates en jours, périmètre ajouté/retiré, statut, champs) ; e2e `baselines.spec.ts` + `baselines.test.ts`. Limite : pas de coût consolidé tant que le module finance (chantier E) n'est pas intégré |
+| UC-20 | Valider un jalon | T5 (coordination) | Coordination | vérifié (Linux) | Prérequis contrôlés et expliqués (éléments en cause cités), décision humaine : validé, avec réserves, refus motivé, dérogation motivée si autorisée ; décisions immuables avec auteur, date, motif et état des prérequis ; e2e + `phases.test.ts` |
 | UC-21 | Portefeuille | Vague 5 | H | non commencé | Liens inter-projets à ajouter au contrat |
-| UC-22 | Clôturer et archiver | Vague 4 | F | en conception | Projet clôturé en lecture seule dans le noyau (non exposé) |
+| UC-22 | Clôturer et archiver | T5 (coordination) | Coordination | vérifié (Linux) | Contrôles de clôture, bilan obligatoire, projet clôturé en lecture seule et consultable, archivage, réouverture motivée tracée ; persistance après relance (e2e). Droits de consultation : avec UC-36 |
 | UC-23 | Modèles documentaires | Vague 4 | D | non commencé | Formats à arbitrer (A4) |
 | UC-24 | Lier modèle et champs | Vague 4 | D | non commencé | — |
 | UC-25 | Générer un document | Vague 4 | D | non commencé | — |
@@ -68,7 +71,7 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 
 | Parcours | État |
 |---|---|
-| 1. Sans IA (installer → … → clôture) | Partiel : jusqu'aux vues et à la réunion manuelle ; documents et clôture à venir ; installation Windows à vérifier |
+| 1. Sans IA (installer → … → clôture) | Partiel : tout sauf le document (chantier D) ; installation Windows à vérifier |
 | 2. Méthode personnalisée | **Vérifié (Linux)** : copier → objet/champ/workflow → simuler → publier → projet → nouvelle version sans changement silencieux (projet resté sur sa version ; migration explicite UC-14) |
 | 3. Réunion assistée | Partiel : préparation, notes, propositions, validation humaine, même action dans toutes les vues ; transcription (A6) et assistance IA à venir |
 | 4. Résilience | **Vérifié (Linux)** : sauvegarder → fermer → restaurer sur installation propre → données, versions, relations, historique |

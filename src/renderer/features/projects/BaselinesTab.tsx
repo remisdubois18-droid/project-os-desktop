@@ -1,0 +1,290 @@
+/**
+ * Références du projet (UC-19) : instantanés immuables du périmètre et du planning. La référence initiale
+ * est capturée librement ; les suivantes s'appuient sur une demande de changement approuvée. Les références
+ * précédentes ne sont jamais écrasées et chacune peut être comparée à l'état actuel.
+ */
+import { useState } from 'react';
+import type { Baseline, BaselineComparison } from '../../../core/contracts/entities';
+import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
+import { findState, findWorkflow } from '../../../core/domain/method-model';
+import { ApiError, call, toApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
+import { useToast } from '../../components/toast';
+import type { ProjectContext } from '../types';
+
+/** Vrai si la méthode du projet porte des demandes de changement (onglet affiché). */
+export function hasChangeType(ctx: ProjectContext): boolean {
+  return ctx.method.definition.objectTypes.some((t) => t.traits.includes('change'));
+}
+
+function approvedChanges(ctx: ProjectContext) {
+  const def = ctx.method.definition;
+  const changeTypes = new Set(def.objectTypes.filter((t) => t.traits.includes('change')).map((t) => t.key));
+  return ctx.items.filter((i) => changeTypes.has(i.typeKey) && findState(findWorkflow(def, i.typeKey), i.state)?.category === 'done');
+}
+
+function show(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '(vide)';
+  if (isIsoDate(value)) return formatDateFr(value);
+  return String(value);
+}
+
+function gap(days: number | undefined): string {
+  if (days === undefined || days === 0) return '';
+  return `${days > 0 ? '+' : '−'}${Math.abs(days)} jour${Math.abs(days) > 1 ? 's' : ''}`;
+}
+
+function Comparison({ comparison, ctx }: { comparison: BaselineComparison; ctx: ProjectContext }) {
+  const { baseline, added, removed, changed } = comparison;
+  const open = (id: string, ref: string, title: string) =>
+    ctx.items.some((i) => i.id === id) ? (
+      <button type="button" className="link-button" onClick={() => ctx.openItem(id)}>
+        <span className="ref">{ref}</span> {title}
+      </button>
+    ) : (
+      <span>
+        <span className="ref">{ref}</span> {title}
+      </span>
+    );
+  const none = added.length === 0 && removed.length === 0 && changed.length === 0;
+  return (
+    <section className="card" aria-labelledby="baseline-compare-title">
+      <h2 id="baseline-compare-title">
+        Écarts avec la référence n° {baseline.number} « {baseline.label} »
+      </h2>
+      <p className="small muted">
+        {changed.length} élément(s) modifié(s), {added.length} ajouté(s), {removed.length} retiré(s) depuis le {formatDateTime(baseline.capturedAt)}.
+      </p>
+      {none ? (
+        <p className="muted">L’état actuel du projet est identique à cette référence.</p>
+      ) : (
+        <>
+          {changed.length > 0 && (
+            <div className="table-wrap">
+              <table className="table baseline-compare">
+                <caption className="sr-only">Éléments modifiés depuis la référence</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Élément</th>
+                    <th scope="col">Donnée</th>
+                    <th scope="col">Référence</th>
+                    <th scope="col">Actuel</th>
+                    <th scope="col">Écart</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {changed.flatMap((c) =>
+                    c.changes.map((ch, i) => (
+                      <tr key={`${c.id}:${ch.field}`} data-item-ref={c.ref} data-field={ch.field}>
+                        <td>{i === 0 ? open(c.id, c.ref, c.title) : ''}</td>
+                        <td>{ch.label}</td>
+                        <td>{show(ch.baseline)}</td>
+                        <td>{show(ch.current)}</td>
+                        <td className={ch.days && ch.days > 0 ? 'text-warning' : undefined}>{gap(ch.days)}</td>
+                      </tr>
+                    )),
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {added.length > 0 && (
+            <>
+              <h3>Ajoutés au périmètre</h3>
+              <ul className="cockpit-list" aria-label="Éléments ajoutés depuis la référence">
+                {added.map((a) => (
+                  <li key={a.id}>{open(a.id, a.ref, a.title)}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {removed.length > 0 && (
+            <>
+              <h3>Retirés du périmètre</h3>
+              <ul className="cockpit-list" aria-label="Éléments retirés depuis la référence">
+                {removed.map((r) => (
+                  <li key={r.id}>{open(r.id, r.ref, r.title)}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function CaptureDialog({ ctx, baselines, onClose }: { ctx: ProjectContext; baselines: Baseline[]; onClose: () => void }) {
+  const toast = useToast();
+  const used = new Set(baselines.map((b) => b.changeId).filter(Boolean));
+  const candidates = approvedChanges(ctx).filter((c) => !used.has(c.id));
+  const [changeId, setChangeId] = useState(candidates[0]?.id ?? '');
+  const initialLabel = (id: string) => {
+    const c = candidates.find((x) => x.id === id);
+    return c ? `Après ${c.ref} — ${c.title}` : baselines.length === 0 ? 'Référence initiale' : '';
+  };
+  const [label, setLabel] = useState(initialLabel(changeId));
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const b = await call('baselines.capture', { projectId: ctx.project.id, label: label.trim(), ...(changeId ? { changeId } : {}) });
+      toast.success(`Référence n° ${b.number} enregistrée`);
+      onClose();
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title="Créer une référence"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" disabled={busy || !label.trim()} onClick={() => void submit()}>
+            Enregistrer la référence
+          </Button>
+        </>
+      }
+    >
+      <ErrorBanner error={error} />
+      <p className="small muted">
+        La référence fige le périmètre ({ctx.items.length} élément(s)), les dates et les statuts actuels. Elle ne pourra plus être modifiée ni supprimée.
+      </p>
+      <FormField
+        label="Demande de changement approuvée"
+        htmlFor="baseline-change"
+        hint={candidates.length === 0 ? 'Aucune demande approuvée sans référence : la référence ne sera liée à aucun changement.' : 'Laissez « Aucune » pour une référence initiale ou de simple constat.'}
+      >
+        <select
+          id="baseline-change"
+          value={changeId}
+          onChange={(e) => {
+            setChangeId(e.target.value);
+            setLabel(initialLabel(e.target.value));
+          }}
+        >
+          <option value="">Aucune</option>
+          {candidates.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.ref} — {c.title}
+            </option>
+          ))}
+        </select>
+      </FormField>
+      <FormField label="Libellé" htmlFor="baseline-label" required>
+        <input id="baseline-label" value={label} maxLength={200} onChange={(e) => setLabel(e.target.value)} />
+      </FormField>
+    </Modal>
+  );
+}
+
+export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
+  const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
+  const baselines = useQuery(() => call('baselines.list', { projectId: ctx.project.id }), [ctx.project.id], concerns);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [capturing, setCapturing] = useState(false);
+  const list = baselines.data;
+  const current = list && list.length > 0 ? (list.find((b) => b.id === selected) ?? list[0]!) : null;
+  const comparison = useQuery(
+    () => (current ? call('baselines.compare', { projectId: ctx.project.id, baselineId: current.id }) : Promise.resolve(null)),
+    [ctx.project.id, current?.id],
+    concerns,
+  );
+  if (!list) return baselines.error ? <ErrorBanner error={baselines.error} /> : <Spinner />;
+  const itemsById = new Map(ctx.items.map((i) => [i.id, i]));
+  const used = new Set(list.map((b) => b.changeId).filter(Boolean));
+  const pending = approvedChanges(ctx).filter((c) => !used.has(c.id));
+
+  return (
+    <div className="baselines-tab">
+      <section className="card" aria-labelledby="baselines-title">
+        <div className="section-header">
+          <h2 id="baselines-title">Références du projet</h2>
+          {ctx.project.status === 'active' && (
+            <Button variant="primary" onClick={() => setCapturing(true)}>
+              Créer une référence…
+            </Button>
+          )}
+        </div>
+        <p className="small muted">
+          Une référence fige le périmètre et le planning à un instant donné. Une demande de changement approuvée fonde une nouvelle référence ; les
+          précédentes restent consultables et comparables.
+        </p>
+        {pending.length > 0 && (
+          <div className="banner banner-info" role="status">
+            {pending.length === 1 ? '1 demande de changement approuvée n’a' : `${pending.length} demandes de changement approuvées n’ont`} pas encore donné lieu
+            à une nouvelle référence : {pending.map((c) => c.ref).join(', ')}.
+          </div>
+        )}
+        {list.length === 0 ? (
+          <EmptyState title="Aucune référence enregistrée">Capturez la référence initiale une fois le périmètre et le planning arrêtés.</EmptyState>
+        ) : (
+          <div className="table-wrap">
+            <table className="table baselines-list">
+              <caption className="sr-only">Références enregistrées</caption>
+              <thead>
+                <tr>
+                  <th scope="col">N°</th>
+                  <th scope="col">Libellé</th>
+                  <th scope="col">Changement lié</th>
+                  <th scope="col">Enregistrée</th>
+                  <th scope="col">Éléments</th>
+                  <th scope="col">
+                    <span className="sr-only">Comparaison</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((b) => {
+                  const change = b.changeId ? itemsById.get(b.changeId) : undefined;
+                  return (
+                    <tr key={b.id} data-baseline={b.number} aria-current={current?.id === b.id ? 'true' : undefined}>
+                      <td>{b.number}</td>
+                      <td>{b.label}</td>
+                      <td>
+                        {change ? (
+                          <button type="button" className="link-button" onClick={() => ctx.openItem(change.id)}>
+                            <span className="ref">{change.ref}</span> {change.title}
+                          </button>
+                        ) : b.changeId ? (
+                          '(élément supprimé)'
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td>
+                        {formatDateTime(b.capturedAt)} · {b.capturedBy}
+                      </td>
+                      <td>{b.itemCount}</td>
+                      <td>
+                        <Button size="sm" disabled={current?.id === b.id} onClick={() => setSelected(b.id)} aria-label={`Comparer à la référence n° ${b.number}`}>
+                          {current?.id === b.id ? 'Comparée' : 'Comparer'}
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      {current &&
+        (comparison.data ? (
+          <Comparison comparison={comparison.data} ctx={ctx} />
+        ) : comparison.error ? (
+          <ErrorBanner error={comparison.error} />
+        ) : (
+          <Spinner />
+        ))}
+      {capturing && <CaptureDialog ctx={ctx} baselines={list} onClose={() => setCapturing(false)} />}
+    </div>
+  );
+}
