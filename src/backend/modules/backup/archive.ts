@@ -4,7 +4,7 @@
  *
  * Garanties :
  * - l'instantané de la base est cohérent (`VACUUM INTO`) et contrôlé (`quick_check`) ;
- * - fichiers lus, compressés, hachés et écrits par blocs de 1 Mio : mémoire bornée, interface réactive
+ * - fichiers lus, compressés, hachés et écrits par blocs de 256 Kio : mémoire bornée, interface réactive
  *   (pilote asynchrone), annulation possible entre deux blocs ; ZIP64 au-delà des limites ZIP classiques ;
  * - l'archive est écrite dans un dossier temporaire voisin marqué, relue sur le disque (octets
  *   compressés et répertoire), synchronisée, puis renommée : jamais de fichier de sauvegarde partiel ;
@@ -195,7 +195,7 @@ export interface CreateArchiveInput {
 }
 
 /**
- * Création d'une archive, en pas élémentaires (un par bloc de 1 Mio). Le premier pas — instantané
+ * Création d'une archive, en pas élémentaires (un par bloc de 256 Kio). Le premier pas — instantané
  * de la base — est exécuté dès le premier `next()`, avant toute reprise de la boucle d'événements.
  */
 function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<void, BackupInfo> {
