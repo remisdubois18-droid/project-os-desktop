@@ -5,3 +5,4 @@ export * from './editing';
 export * from './pack';
 export * from './sandbox';
 export * from './simulation';
+export * from './expression-editing';

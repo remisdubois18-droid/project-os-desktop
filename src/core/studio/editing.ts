@@ -15,6 +15,7 @@ import {
   type TransitionDef,
   type WorkflowDef,
 } from '../contracts/method';
+import { COMPUTABLE_TYPES } from '../domain/expressions';
 import { slugify } from '../domain/text';
 
 /** Clé technique unique dérivée d'un libellé (`Charge (j)` → `charge_j`). */
@@ -64,7 +65,7 @@ export function move<T>(list: readonly T[], index: number, delta: number): T[] {
 
 /** Change le type d'un champ en retirant les propriétés devenues incompatibles. */
 export function changeFieldType(field: FieldDef, type: FieldType): FieldDef {
-  const { options, refType, min, max, defaultValue, ...rest } = field;
+  const { options, refType, min, max, defaultValue, formula, ...rest } = field;
   const next: FieldDef = { ...rest, type };
   const keepsOptions = type === 'enum' || type === 'multienum';
   if (keepsOptions) next.options = options && options.length > 0 ? options : [{ key: 'option_1', label: 'Option 1' }];
@@ -74,6 +75,8 @@ export function changeFieldType(field: FieldDef, type: FieldType): FieldDef {
     if (max !== undefined) next.max = max;
   }
   if (defaultValue !== undefined && field.type === type) next.defaultValue = defaultValue;
+  // Une formule n'est gardée que pour un type calculable (le contrôle de cohérence reste à la validation).
+  if (formula && COMPUTABLE_TYPES.includes(type)) next.formula = formula;
   return next;
 }
 

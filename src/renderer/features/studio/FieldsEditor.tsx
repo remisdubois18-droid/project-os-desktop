@@ -6,10 +6,12 @@
 import { useState, type FormEvent } from 'react';
 import type { FieldValue } from '../../../core/contracts/entities';
 import { FIELD_TYPES, type FieldDef, type FieldType, type ObjectTypeDef } from '../../../core/contracts/method';
-import { describeExpression } from '../../../core/studio/condition-builder';
+import { COMPUTABLE_TYPES } from '../../../core/domain/expressions';
+import { initialFormula } from '../../../core/studio/expression-editing';
 import { changeFieldType, move, newField, uniqueKey } from '../../../core/studio/editing';
 import { FieldInput } from '../../components/FieldInput';
 import { Button } from '../../components/ui';
+import { FormulaEditor } from './ExpressionEditor';
 import { FIELD_TYPE_LABELS } from './labels';
 import { fid } from './paths';
 
@@ -126,11 +128,13 @@ function FieldCard({
             ))}
           </select>
         </div>
-        <label className="checkbox studio-check">
-          <input type="checkbox" id={id('required')} checked={field.required === true} onChange={(e) => set('required', e.target.checked || undefined)} />
-          Obligatoire
-        </label>
-        {field.type === 'number' && (
+        {!field.formula && (
+          <label className="checkbox studio-check">
+            <input type="checkbox" id={id('required')} checked={field.required === true} onChange={(e) => set('required', e.target.checked || undefined)} />
+            Obligatoire
+          </label>
+        )}
+        {field.type === 'number' && !field.formula && (
           <>
             <div className="studio-label">
               <label htmlFor={id('min')}>
@@ -173,12 +177,23 @@ function FieldCard({
           </div>
         )}
       </div>
-      {field.formula && (
-        <p className="studio-formula small" id={id('formula')}>
-          Champ calculé : {describeExpression(field.formula, { fields: siblings })}. La formule est conservée telle quelle ; sa modification n’est pas encore
-          disponible dans le Studio.
-        </p>
+      {COMPUTABLE_TYPES.includes(field.type) && (
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            id={id('computed')}
+            checked={!!field.formula}
+            onChange={(e) => {
+              // Un champ calculé n'est ni saisi ni borné : obligatoire, défaut et bornes sont retirés.
+              const { formula: _f, required: _r, defaultValue: _d, min: _min, max: _max, ...rest } = field;
+              if (e.target.checked) onChange({ ...rest, formula: initialFormula({ self: field, fields: siblings }) });
+              else onChange({ ...rest, ...(field.min !== undefined ? { min: field.min } : {}), ...(field.max !== undefined ? { max: field.max } : {}) });
+            }}
+          />
+          Champ calculé (formule)
+        </label>
       )}
+      {field.formula && <FormulaEditor field={field} fields={siblings} idBase={id('formula')} onChange={(formula) => onChange({ ...field, formula })} />}
       <div className="studio-label">
         <label htmlFor={id('description')}>
           Aide à la saisie (facultatif)
