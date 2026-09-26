@@ -1,0 +1,272 @@
+/**
+ * Simulation d'une méthode avant publication (UC-12) : fonction pure, déterministe.
+ *
+ * Règles (chacune testée dans tests/unit/studio-simulation.test.ts) :
+ * - `unreachable_state`   état jamais atteint depuis l'état initial ;
+ * - `dead_end`            état atteignable sans aucune sortie, hors catégories « terminé » et « annulé » ;
+ * - `impossible_condition` transition dont les conditions ne peuvent jamais être remplies ;
+ * - `trapped_cycle`       cycle d'états d'où aucun état final n'est atteignable ;
+ * - `no_final_state`      workflow sans état de catégorie « terminé » ou « annulé » ;
+ * - `unused_workflow`     workflow utilisé par aucun type d'objet ;
+ * - `type_without_view`   type d'objet affiché dans aucune vue ;
+ * - `unusable_view`       vue qui ne peut rien montrer d'utile (liste sans colonne, Kanban à un seul état).
+ *
+ * Les transitions dont les conditions sont impossibles ne comptent pas dans l'accessibilité :
+ * un prérequis impossible rend donc aussi visibles les états qu'il isole.
+ * La simulation ne remplace pas la validation (`validateMethodDefinition`) : elle suppose une
+ * définition structurellement valide et signale des *alertes* à confirmer, non des erreurs.
+ */
+import type { MethodDefinition, ObjectTypeDef, TransitionDef, WorkflowDef } from '../contracts/method';
+import { impossibleReasons } from './condition-analysis';
+
+export const SIMULATION_RULES = [
+  'unreachable_state',
+  'dead_end',
+  'impossible_condition',
+  'trapped_cycle',
+  'no_final_state',
+  'unused_workflow',
+  'type_without_view',
+  'unusable_view',
+] as const;
+export type SimulationRule = (typeof SIMULATION_RULES)[number];
+
+/** `warning` : défaut probable de la méthode ; `info` : point d'attention. */
+export type SimulationSeverity = 'warning' | 'info';
+
+export interface SimulationFinding {
+  rule: SimulationRule;
+  severity: SimulationSeverity;
+  /** Chemin dans la définition (même notation que la validation), pour naviguer vers l'élément. */
+  path: string;
+  message: string;
+}
+
+export interface SimulationReport {
+  findings: SimulationFinding[];
+  /** Nombre d'alertes de gravité `warning`. */
+  warnings: number;
+}
+
+const FINAL = new Set(['done', 'cancelled']);
+
+function fromStates(t: TransitionDef, workflow: WorkflowDef): string[] {
+  return t.from === '*' ? workflow.states.map((s) => s.key).filter((k) => k !== t.to) : t.from.filter((k) => k !== t.to);
+}
+
+/** Arcs utilisables d'un workflow pour un type donné (état → états cibles). */
+function usableEdges(workflow: WorkflowDef, type: ObjectTypeDef | null): Map<string, Set<string>> {
+  const edges = new Map<string, Set<string>>(workflow.states.map((s) => [s.key, new Set<string>()]));
+  const keys = workflow.states.map((s) => s.key);
+  if (!workflow.transitions) {
+    for (const a of keys) for (const b of keys) if (a !== b) edges.get(a)!.add(b);
+    return edges;
+  }
+  for (const t of workflow.transitions) {
+    if (!keys.includes(t.to)) continue;
+    for (const from of fromStates(t, workflow)) {
+      if (!edges.has(from)) continue;
+      const blocked =
+        type !== null &&
+        impossibleReasons(t.conditions, { typeLabel: type.label, fields: type.fields, states: workflow.states, fromState: from }).length > 0;
+      if (!blocked) edges.get(from)!.add(t.to);
+    }
+  }
+  return edges;
+}
+
+function reachableFrom(start: string, edges: Map<string, Set<string>>): Set<string> {
+  const seen = new Set<string>([start]);
+  const queue = [start];
+  while (queue.length > 0) {
+    const s = queue.shift()!;
+    for (const n of edges.get(s) ?? []) {
+      if (!seen.has(n)) {
+        seen.add(n);
+        queue.push(n);
+      }
+    }
+  }
+  return seen;
+}
+
+/** Composantes fortement connexes (Tarjan) du sous-graphe restreint à `nodes`. */
+function stronglyConnected(nodes: string[], edges: Map<string, Set<string>>): string[][] {
+  const inSet = new Set(nodes);
+  const index = new Map<string, number>();
+  const low = new Map<string, number>();
+  const stack: string[] = [];
+  const onStack = new Set<string>();
+  const out: string[][] = [];
+  let counter = 0;
+  const visit = (v: string) => {
+    index.set(v, counter);
+    low.set(v, counter);
+    counter++;
+    stack.push(v);
+    onStack.add(v);
+    for (const w of edges.get(v) ?? []) {
+      if (!inSet.has(w)) continue;
+      if (!index.has(w)) {
+        visit(w);
+        low.set(v, Math.min(low.get(v)!, low.get(w)!));
+      } else if (onStack.has(w)) {
+        low.set(v, Math.min(low.get(v)!, index.get(w)!));
+      }
+    }
+    if (low.get(v) === index.get(v)) {
+      const comp: string[] = [];
+      let w: string;
+      do {
+        w = stack.pop()!;
+        onStack.delete(w);
+        comp.push(w);
+      } while (w !== v);
+      out.push(comp);
+    }
+  };
+  for (const n of nodes) if (!index.has(n)) visit(n);
+  return out;
+}
+
+function analyzeWorkflow(def: MethodDefinition, wi: number, findings: SimulationFinding[]): void {
+  const workflow = def.workflows[wi]!;
+  const p = `workflows[${wi}]`;
+  const label = (key: string) => workflow.states.find((s) => s.key === key)?.label ?? key;
+  const stateIndex = (key: string) => workflow.states.findIndex((s) => s.key === key);
+  const users = def.objectTypes.filter((t) => t.workflow === workflow.key);
+  const suffix = (type: ObjectTypeDef | null) => (type && users.length > 1 ? ` (type « ${type.label} »)` : '');
+
+  if (users.length === 0) {
+    findings.push({ rule: 'unused_workflow', severity: 'info', path: p, message: `Le workflow « ${workflow.label} » n’est utilisé par aucun type d’objet.` });
+  }
+  if (!workflow.states.some((s) => FINAL.has(s.category))) {
+    findings.push({
+      rule: 'no_final_state',
+      severity: 'warning',
+      path: `${p}.states`,
+      message: `Le workflow « ${workflow.label} » n’a aucun état de catégorie « terminé » ou « annulé » : les objets ne peuvent jamais être clos.`,
+    });
+  }
+  if (!workflow.states.some((s) => s.key === workflow.initial)) return; // déjà signalé par la validation
+
+  // Conditions impossibles : pour chaque type, une transition dont aucun état de départ ne permet de la franchir.
+  (workflow.transitions ?? []).forEach((t, ti) => {
+    for (const type of users) {
+      const starts = fromStates(t, workflow);
+      if (starts.length === 0) continue;
+      const perStart = starts.map((from) =>
+        impossibleReasons(t.conditions, { typeLabel: type.label, fields: type.fields, states: workflow.states, fromState: from }),
+      );
+      if (perStart.every((r) => r.length > 0)) {
+        const reasons = [...new Set(perStart.flat())];
+        const fromText = t.from === '*' ? 'tout état' : t.from.map(label).join(', ');
+        findings.push({
+          rule: 'impossible_condition',
+          severity: 'warning',
+          path: `${p}.transitions[${ti}].conditions`,
+          message: `La transition « ${fromText} → ${label(t.to)} »${suffix(type)} ne peut jamais être franchie : ${reasons.join(' ')}`,
+        });
+      }
+    }
+  });
+
+  // Accessibilité, impasses et cycles sans issue : par type utilisateur (les conditions dépendent des champs).
+  const subjects: (ObjectTypeDef | null)[] = users.length > 0 ? users : [null];
+  const reported = new Set<string>();
+  const push = (f: SimulationFinding) => {
+    const key = `${f.rule}|${f.path}|${f.message}`;
+    if (!reported.has(key)) {
+      reported.add(key);
+      findings.push(f);
+    }
+  };
+  for (const type of subjects) {
+    const edges = usableEdges(workflow, type);
+    const reachable = reachableFrom(workflow.initial, edges);
+    for (const s of workflow.states) {
+      if (!reachable.has(s.key)) {
+        push({
+          rule: 'unreachable_state',
+          severity: 'warning',
+          path: `${p}.states[${stateIndex(s.key)}]`,
+          message: `L’état « ${s.label} »${suffix(type)} n’est jamais atteint depuis l’état initial « ${label(workflow.initial)} ».`,
+        });
+      }
+    }
+    const deadEnds = new Set<string>();
+    for (const s of workflow.states) {
+      if (!reachable.has(s.key) || FINAL.has(s.category)) continue;
+      if ((edges.get(s.key)?.size ?? 0) === 0) {
+        deadEnds.add(s.key);
+        push({
+          rule: 'dead_end',
+          severity: 'warning',
+          path: `${p}.states[${stateIndex(s.key)}]`,
+          message: `L’état « ${s.label} »${suffix(type)} est une impasse : aucune transition n’en sort alors qu’il n’est ni terminé ni annulé.`,
+        });
+      }
+    }
+    const finals = workflow.states.filter((s) => FINAL.has(s.category)).map((s) => s.key);
+    if (finals.length === 0) continue;
+    const canFinish = new Set<string>(finals);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const [from, targets] of edges) {
+        if (!canFinish.has(from) && [...targets].some((t) => canFinish.has(t))) {
+          canFinish.add(from);
+          grew = true;
+        }
+      }
+    }
+    const trapped = [...reachable].filter((k) => !canFinish.has(k) && !deadEnds.has(k));
+    for (const comp of stronglyConnected(trapped, edges)) {
+      if (comp.length < 2) continue;
+      const ordered = comp.sort((a, b) => stateIndex(a) - stateIndex(b));
+      push({
+        rule: 'trapped_cycle',
+        severity: 'warning',
+        path: `${p}.states[${stateIndex(ordered[0]!)}]`,
+        message: `Les états ${ordered.map((k) => `« ${label(k)} »`).join(', ')}${suffix(type)} forment un cycle sans issue : aucun état terminé ou annulé n’est atteignable.`,
+      });
+    }
+  }
+}
+
+export function simulateMethod(def: MethodDefinition): SimulationReport {
+  const findings: SimulationFinding[] = [];
+  def.workflows.forEach((_, wi) => analyzeWorkflow(def, wi, findings));
+
+  def.objectTypes.forEach((t, i) => {
+    if (!def.views.some((v) => v.typeKeys.includes(t.key))) {
+      findings.push({
+        rule: 'type_without_view',
+        severity: 'info',
+        path: `objectTypes[${i}]`,
+        message: `Les éléments de type « ${t.label} » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules.`,
+      });
+    }
+  });
+
+  def.views.forEach((v, i) => {
+    const p = `views[${i}]`;
+    if (v.kind === 'list' && v.columns && v.columns.length === 0) {
+      findings.push({ rule: 'unusable_view', severity: 'warning', path: `${p}.columns`, message: `La vue liste « ${v.label} » n’affiche aucune colonne.` });
+    }
+    if (v.kind === 'kanban') {
+      const type = def.objectTypes.find((t) => v.typeKeys.includes(t.key));
+      const workflow = type?.workflow ? def.workflows.find((w) => w.key === type.workflow) : undefined;
+      if (workflow && workflow.states.length < 2) {
+        findings.push({
+          rule: 'unusable_view',
+          severity: 'warning',
+          path: p,
+          message: `La vue Kanban « ${v.label} » repose sur un workflow à un seul état : aucune carte ne peut être déplacée.`,
+        });
+      }
+    }
+  });
+
+  return { findings, warnings: findings.filter((f) => f.severity === 'warning').length };
+}
