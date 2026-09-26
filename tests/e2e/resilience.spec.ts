@@ -1,0 +1,164 @@
+/**
+ * Chantier A — parcours « Résilience » dans l'application assemblée (UC-03, UC-37) :
+ * données → sauvegarde depuis l'écran (dialogue natif simulé) → vérification → fermeture →
+ * nouvelle installation → restauration dans un nouveau dossier → ouverture → données visibles →
+ * journal filtré par projet et par auteur → relance.
+ */
+import { expect, test, type ElectronApplication } from '@playwright/test';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { launch, sandbox, shot } from './app';
+
+/** Remplace les dialogues natifs du processus principal (enregistrement, ouverture de fichier ou dossier). */
+async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string }): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    const d = dialog as unknown as Record<string, unknown>;
+    if (p.save) d.showSaveDialog = async () => ({ canceled: false, filePath: p.save });
+    if (p.open) d.showOpenDialog = async () => ({ canceled: false, filePaths: [p.open] });
+  }, paths);
+}
+
+test('sauvegarde, restauration sur une nouvelle installation et journal filtré', async () => {
+  const poste1 = sandbox();
+  const poste2 = sandbox();
+  const sorties = join(poste1.root, 'sorties');
+  mkdirSync(sorties, { recursive: true });
+  const archive = join(sorties, 'Espace DSI.posbackup');
+
+  // ---------------------------------------------------------------- Poste 1 : données puis sauvegarde
+  let { app, page } = await launch(poste1);
+  await page.getByLabel('Nom de l’espace').fill('Espace DSI');
+  await page.getByLabel('Dossier de l’espace').fill(join(poste1.workspaces, 'Espace DSI'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
+
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Refonte intranet');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
+  await page.getByRole('button', { name: '+ Action' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Titre').fill('Recenser les besoins');
+  await dialog.getByLabel('Responsable', { exact: true }).fill('Alex');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  const row = page.locator('.view-list tr[data-item-ref="A-1"]');
+  await row.getByRole('button', { name: 'Recenser les besoins' }).click();
+  await dialog.getByLabel('Titre').fill('Recenser les besoins des services');
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toContainText('Recenser les besoins des services');
+
+  // Sauvegarde depuis l'écran, avec le dialogue d'enregistrement simulé.
+  await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+  await expect(page.getByRole('heading', { name: 'Sauvegarde et restauration', level: 1 })).toBeVisible();
+  await stubDialogs(app, { save: archive });
+  await page.getByRole('button', { name: 'Créer une sauvegarde…' }).click();
+  await expect(page.getByRole('heading', { name: 'Sauvegarde créée et vérifiée' })).toBeVisible();
+  await expect(page.locator('.backup-result')).toContainText(archive);
+  await expect(page.locator('.backup-result')).toContainText('1 projet, 1 objet');
+  expect(existsSync(archive)).toBe(true);
+  expect(readdirSync(sorties)).toEqual(['Espace DSI.posbackup']);
+  await shot(page, 'a-01-sauvegarde');
+
+  // Vérification d'une archive valide, puis refus explicite d'un fichier qui n'est pas une sauvegarde.
+  await stubDialogs(app, { open: archive });
+  await page.getByRole('button', { name: 'Vérifier une sauvegarde…' }).click();
+  await expect(page.getByRole('heading', { name: 'Sauvegarde valide' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Contrôles réalisés' })).toContainText('Empreintes SHA-256 conformes');
+  const garbage = join(sorties, 'faux.posbackup');
+  writeFileSync(garbage, 'pas une archive');
+  await stubDialogs(app, { open: garbage });
+  await page.getByRole('button', { name: 'Vérifier une sauvegarde…' }).click();
+  await expect(page.getByRole('alert')).toContainText('n’est pas une sauvegarde Project OS');
+
+  // Le journal trace la sauvegarde et la modification (avant/après).
+  await page.getByRole('button', { name: 'Journal', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Journal', level: 1 })).toBeVisible();
+  await expect(page.getByText('Intégrité vérifiée')).toBeVisible();
+  const journal = page.locator('.history-audit-table');
+  await expect(journal).toContainText('Sauvegarde');
+  await app.close();
+
+  // ---------------------------------------------------------------- Poste 2 : nouvelle installation
+  ({ app, page } = await launch(poste2));
+  await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
+  // Accès à l'écran de restauration : un espace est nécessaire tant que l'accueil n'offre pas l'entrée (demande au coordinateur).
+  await page.getByLabel('Nom de l’espace').fill('Poste 2');
+  await page.getByLabel('Dossier de l’espace').fill(join(poste2.workspaces, 'Poste 2'));
+  await page.getByLabel('Votre nom').fill('Dominique Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Poste 2');
+
+  await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+  await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
+  const restore = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
+  await stubDialogs(app, { open: archive });
+  await restore.getByRole('button', { name: 'Parcourir…' }).first().click();
+  await expect(restore.getByText('Sauvegarde valide.')).toBeVisible();
+  await expect(restore).toContainText('Camille Test');
+  const target = join(poste2.root, 'restaurations', 'Espace DSI');
+  await restore.getByLabel('Dossier du nouvel espace').fill(target);
+  await shot(page, 'a-02-restauration');
+  await restore.getByRole('button', { name: 'Restaurer', exact: true }).click();
+  const done = page.getByRole('dialog', { name: 'Espace restauré' });
+  await expect(done).toContainText(target);
+  await done.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
+
+  // Données visibles dans les vues.
+  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  const restoredRow = page.locator('.view-list tr[data-item-ref="A-1"]');
+  await expect(restoredRow).toContainText('Recenser les besoins des services');
+  await expect(restoredRow).toContainText('À faire');
+  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await expect(page.locator('.kanban-col[data-state="a_faire"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await page.getByRole('tab', { name: 'Actions' }).click();
+
+  // Nouvelle écriture par la personne du poste 2.
+  await page.getByRole('button', { name: '+ Action' }).click();
+  const dialog2 = page.getByRole('dialog');
+  await dialog2.getByLabel('Titre').fill('Action de Dominique');
+  await dialog2.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog2).toBeHidden();
+  await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toContainText('Action de Dominique');
+
+  // Journal : filtre par projet puis par auteur ; détail avant/après.
+  await page.getByRole('button', { name: 'Journal', exact: true }).click();
+  const journal2 = page.locator('.history-audit-table');
+  await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Refonte intranet' });
+  await expect(page.getByText('4 événements')).toBeVisible();
+  await expect(journal2).not.toContainText('Sauvegarde');
+  await page.getByLabel('Auteur').selectOption({ label: 'Camille Test' });
+  await expect(page.getByText('3 événements')).toBeVisible();
+  await expect(journal2).not.toContainText('Action de Dominique');
+  await expect(journal2).toContainText('Recenser les besoins des services');
+  const updated = journal2.locator('tr', { hasText: 'Modification' });
+  await updated.getByRole('button', { name: /Détail/ }).click();
+  const detail = journal2.locator('.history-audit-detail');
+  await expect(detail).toContainText('Titre');
+  await expect(detail).toContainText('Recenser les besoins');
+  await expect(detail).toContainText('Recenser les besoins des services');
+  await shot(page, 'a-03-journal-filtre');
+  await page.getByLabel('Auteur').selectOption({ label: 'Dominique Test' });
+  await expect(page.getByText('1 événement', { exact: true })).toBeVisible();
+  await expect(journal2).toContainText('Action de Dominique');
+
+  // Export CSV du journal filtré (dialogue simulé).
+  const csv = join(poste2.root, 'journal2.csv');
+  await stubDialogs(app, { save: csv });
+  await page.getByRole('button', { name: 'Exporter en CSV…' }).click();
+  await expect(page.getByText('Journal exporté : 1 événement')).toBeVisible();
+  expect(existsSync(csv)).toBe(true);
+  await app.close();
+
+  // ---------------------------------------------------------------- Relance du poste 2 : espace restauré rouvert
+  ({ app, page } = await launch(poste2));
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
+  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toContainText('Action de Dominique');
+  await app.close();
+});

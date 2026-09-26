@@ -1,11 +1,12 @@
 /**
  * Module d'interface « history » — responsable : Chantier A — Journal d'historique (UC-37).
- * Aucune section n'est déclarée tant que la fonctionnalité n'est pas réellement disponible.
+ * Section d'espace « Journal » (lecture seule). Données : méthodes `backup.audit*`.
  */
 import type { FeatureModule } from '../types';
+import { JournalPage } from './JournalPage';
 
 export const historyFeature: FeatureModule = {
   id: 'history',
-  sections: [],
+  sections: [{ key: 'journal', label: 'Journal', order: 80, render: () => <JournalPage /> }],
   projectTabs: [],
 };
