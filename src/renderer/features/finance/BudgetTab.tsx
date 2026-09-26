@@ -1,0 +1,227 @@
+/**
+ * Onglet « Budget » d'un projet (UC-18) : totaux prévu / engagé / réalisé, écarts, alertes de dépassement,
+ * ventilations par catégorie et par état du cycle d'achat, et l'explication écrite de chaque calcul.
+ */
+import type { BudgetAmounts, BudgetGroup, BudgetSummary } from '../../../core/contracts/api/finance';
+import type { ChangeNotice } from '../../../core/contracts/entities';
+import type { Issue } from '../../../core/contracts/errors';
+import { formatAmount } from '../../../core/finance/format';
+import { findWorkflow } from '../../../core/domain/method-model';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { StateBadge } from '../projects/StateBadge';
+import type { ProjectContext } from '../types';
+
+export function NotConfigured({ what, text, issues, testId }: { what: string; text: string; issues: Issue[]; testId: string }) {
+  return (
+    <div data-finance={testId}>
+      <EmptyState title={`${what} : module non configuré pour cette méthode`}>
+        <p>{text}</p>
+        {issues.length > 0 && (
+          <ul>
+            {issues.map((i, k) => (
+              <li key={k}>
+                {i.path ? <code>{i.path}</code> : null} {i.message}
+              </li>
+            ))}
+          </ul>
+        )}
+      </EmptyState>
+    </div>
+  );
+}
+
+function Amount({ value, currency }: { value: number | null; currency: string }) {
+  if (value === null) return <span className="muted">—</span>;
+  return (
+    <span className={value < 0 ? 'finance-negative' : undefined}>
+      {formatAmount(value)} {currency}
+    </span>
+  );
+}
+
+function GroupTable({ title, groups, summary, testId }: { title: string; groups: BudgetGroup[]; summary: BudgetSummary; testId: string }) {
+  const measures = summary.measures.filter((m) => m.available);
+  return (
+    <section className="finance-block" aria-labelledby={`finance-${testId}-title`} data-finance={testId}>
+      <h2 id={`finance-${testId}-title`}>{title}</h2>
+      {groups.length === 0 ? (
+        <p className="muted small">Aucune ligne.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">{title.replace('Par ', '').replace(/^./, (c) => c.toUpperCase())}</th>
+                <th scope="col">Lignes</th>
+                {measures.map((m) => (
+                  <th scope="col" key={m.key} className="finance-num">
+                    {m.label}
+                  </th>
+                ))}
+                <th scope="col">Alerte</th>
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((g) => (
+                <tr key={g.key}>
+                  <th scope="row">{g.label}</th>
+                  <td>{g.count}</td>
+                  {measures.map((m) => (
+                    <td key={m.key} className="finance-num">
+                      <Amount value={g.totals[m.key as keyof BudgetAmounts]} currency={summary.currency} />
+                    </td>
+                  ))}
+                  <td>{g.overrun ? <span className="finance-flag finance-flag-danger">Dépassement</span> : <span className="muted small">—</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
+  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
+  const q = useQuery(() => call('finance.budget', { projectId: ctx.project.id }), [ctx.project.id], concerns);
+  const s = q.data;
+  if (q.error) return <ErrorBanner error={q.error} title="Impossible de calculer le budget." />;
+  if (!s) return <Spinner />;
+  if (!s.configured) return <NotConfigured what="Budget" text={s.explanations[0]?.text ?? ''} issues={s.issues} testId="budget-non-configure" />;
+
+  const def = ctx.method.definition;
+  const writable = ctx.project.status === 'active';
+  const explanation = (key: string) => s.explanations.find((e) => e.key === key);
+  const kpis = [
+    ...s.measures.filter((m) => m.available).map((m) => ({ key: m.key, label: `Total ${m.label.toLowerCase()}`, value: s.totals[m.key] })),
+    ...(['committed', 'actual'] as const)
+      .filter((m) => explanation(`variance_${m}`))
+      .map((m) => ({ key: `variance_${m}`, label: explanation(`variance_${m}`)!.label, value: s.variances[m] })),
+  ];
+  const measures = s.measures.filter((m) => m.available);
+  const others = s.explanations.filter((e) => !kpis.some((k) => k.key === e.key));
+
+  return (
+    <div className="finance">
+      <div className="finance-toolbar">
+        {writable &&
+          s.types.map((t) => (
+            <Button key={t.typeKey} variant="primary" onClick={() => ctx.createItem(t.typeKey)}>
+              Nouvel élément : {t.label}
+            </Button>
+          ))}
+      </div>
+
+      <div className="finance-kpis">
+        {kpis.map((k) => (
+          <section key={k.key} className="finance-kpi" aria-labelledby={`finance-kpi-${k.key}`} data-finance={`total-${k.key}`}>
+            <h2 id={`finance-kpi-${k.key}`}>{k.label}</h2>
+            <p className="finance-kpi-value">
+              <Amount value={k.value} currency={s.currency} />
+            </p>
+            <p className="small muted finance-how">{explanation(k.key)?.text}</p>
+          </section>
+        ))}
+      </div>
+
+      <section className={`finance-block ${s.alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} aria-labelledby="finance-alerts-title" data-finance="alertes">
+        <h2 id="finance-alerts-title">Alertes ({s.alerts.length})</h2>
+        {s.alerts.length === 0 ? (
+          <p className="muted small">Aucun dépassement.</p>
+        ) : (
+          <ul className="finance-alerts">
+            {s.alerts.map((a, k) => (
+              <li key={k} className={`finance-alert-${a.level}`}>
+                <span className={`finance-flag finance-flag-${a.level}`}>{a.level === 'danger' ? 'Dépassement' : 'Attention'}</span> {a.message}
+                {a.itemId && (
+                  <>
+                    {' '}
+                    <button type="button" className="link-button small" onClick={() => ctx.openItem(a.itemId!)}>
+                      Ouvrir la fiche
+                    </button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="finance-block" aria-labelledby="finance-lines-title" data-finance="lignes">
+        <h2 id="finance-lines-title">Lignes ({s.lines.length})</h2>
+        {s.lines.length === 0 ? (
+          <p className="muted small">Aucune ligne budgétaire.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">Réf.</th>
+                  <th scope="col">Objet</th>
+                  <th scope="col">État</th>
+                  <th scope="col">Catégorie</th>
+                  {measures.map((m) => (
+                    <th scope="col" key={m.key} className="finance-num">
+                      {m.label}
+                    </th>
+                  ))}
+                  <th scope="col">Alerte</th>
+                </tr>
+              </thead>
+              <tbody>
+                {s.lines.map((l) => (
+                  <tr key={l.id} data-item-ref={l.ref} className={l.excluded ? 'finance-excluded' : undefined}>
+                    <td className="ref">{l.ref}</td>
+                    <td>
+                      <button type="button" className="link-button" onClick={() => ctx.openItem(l.id)}>
+                        {l.title}
+                      </button>
+                      {l.excluded && <span className="small muted"> (exclue des totaux)</span>}
+                    </td>
+                    <td>
+                      <StateBadge workflow={findWorkflow(def, l.typeKey)} state={l.state} />
+                    </td>
+                    <td>{l.budgetCategoryLabel ?? <span className="muted">—</span>}</td>
+                    {measures.map((m) => (
+                      <td key={m.key} className="finance-num">
+                        <Amount value={l[m.key]} currency={s.currency} />
+                      </td>
+                    ))}
+                    <td>
+                      {!l.excluded && l.overruns.length > 0 ? (
+                        <span className="finance-flag finance-flag-danger">Dépassement ({l.overruns.map((o) => (o === 'committed' ? 'engagé' : 'réalisé')).join(', ')})</span>
+                      ) : (
+                        <span className="muted small">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <div className="finance-grid">
+        {s.byCategory.length > 0 && <GroupTable title="Par catégorie" groups={s.byCategory} summary={s} testId="par-categorie" />}
+        <GroupTable title="Par état" groups={s.byState} summary={s} testId="par-etat" />
+      </div>
+
+      {others.length > 0 && (
+        <section className="finance-block" aria-labelledby="finance-explain-title" data-finance="explications">
+          <h2 id="finance-explain-title">Comment ces résultats sont calculés</h2>
+          <ul className="finance-explain">
+            {others.map((e) => (
+              <li key={e.key}>
+                <strong>{e.label} :</strong> {e.text}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
