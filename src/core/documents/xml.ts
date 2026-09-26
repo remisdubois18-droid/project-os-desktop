@@ -1,0 +1,185 @@
+/**
+ * Analyseur et sérialiseur XML minimal, maîtrisé, pour les parties WordprocessingML (DOCX).
+ * Non validant, mais strict sur la structure : balises équilibrées, attributs entre guillemets.
+ * Les attributs et les nœuds non modifiés sont réémis tels quels (texte brut conservé) afin de ne
+ * rien altérer du fichier d'origine en dehors des emplacements traités.
+ * Ne gère ni DTD ni entités externes (refusées) : aucune résolution externe possible.
+ */
+
+export interface XmlElement {
+  type: 'element';
+  name: string;
+  /** Attributs dans l'ordre d'origine ; valeurs brutes (entités non décodées). */
+  attrs: { name: string; raw: string }[];
+  children: XmlNode[];
+}
+export interface XmlText {
+  type: 'text';
+  /** Texte brut (entités non décodées). */
+  raw: string;
+}
+/** Déclaration, commentaire, instruction de traitement, CDATA : réémis tels quels. */
+export interface XmlRaw {
+  type: 'raw';
+  raw: string;
+}
+export type XmlNode = XmlElement | XmlText | XmlRaw;
+
+export interface XmlDocument {
+  /** Nœuds de premier niveau (déclaration, élément racine…). */
+  nodes: XmlNode[];
+}
+
+export class XmlError extends Error {}
+
+const NAME_RE = /[A-Za-z_][\w.:-]*/y;
+const ATTR_RE = /\s*([A-Za-z_][\w.:-]*)\s*=\s*("[^"<]*"|'[^'<]*')/y;
+
+export function parseXml(text: string): XmlDocument {
+  const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  const root: XmlElement = { type: 'element', name: '#root', attrs: [], children: [] };
+  const stack: XmlElement[] = [root];
+  let i = 0;
+  const fail = (msg: string): never => {
+    throw new XmlError(`${msg} (position ${i})`);
+  };
+  while (i < src.length) {
+    const lt = src.indexOf('<', i);
+    const top = stack[stack.length - 1]!;
+    if (lt < 0) {
+      top.children.push({ type: 'text', raw: src.slice(i) });
+      break;
+    }
+    if (lt > i) top.children.push({ type: 'text', raw: src.slice(i, lt) });
+    i = lt;
+    if (src.startsWith('<!--', i)) {
+      const end = src.indexOf('-->', i + 4);
+      if (end < 0) fail('Commentaire non terminé');
+      top.children.push({ type: 'raw', raw: src.slice(i, end + 3) });
+      i = end + 3;
+    } else if (src.startsWith('<![CDATA[', i)) {
+      const end = src.indexOf(']]>', i);
+      if (end < 0) fail('Section CDATA non terminée');
+      top.children.push({ type: 'raw', raw: src.slice(i, end + 3) });
+      i = end + 3;
+    } else if (src.startsWith('<?', i)) {
+      const end = src.indexOf('?>', i);
+      if (end < 0) fail('Instruction de traitement non terminée');
+      top.children.push({ type: 'raw', raw: src.slice(i, end + 2) });
+      i = end + 2;
+    } else if (src.startsWith('<!', i)) {
+      fail('Déclaration de type de document non prise en charge');
+    } else if (src.startsWith('</', i)) {
+      NAME_RE.lastIndex = i + 2;
+      const m = NAME_RE.exec(src);
+      if (!m) fail('Balise fermante invalide');
+      const name = m![0];
+      const close = src.indexOf('>', i);
+      if (close < 0 || src.slice(i + 2 + name.length, close).trim() !== '') fail('Balise fermante invalide');
+      if (top === root || top.name !== name) fail(`Balise fermante inattendue </${name}>`);
+      stack.pop();
+      i = close + 1;
+    } else {
+      NAME_RE.lastIndex = i + 1;
+      const m = NAME_RE.exec(src);
+      if (!m) fail('Balise invalide');
+      const el: XmlElement = { type: 'element', name: m![0], attrs: [], children: [] };
+      let p = i + 1 + el.name.length;
+      for (;;) {
+        ATTR_RE.lastIndex = p;
+        const a = ATTR_RE.exec(src);
+        if (!a) break;
+        el.attrs.push({ name: a[1]!, raw: a[2]!.slice(1, -1) });
+        p = ATTR_RE.lastIndex;
+      }
+      while (p < src.length && /\s/.test(src[p]!)) p++;
+      top.children.push(el);
+      if (src.startsWith('/>', p)) {
+        i = p + 2;
+      } else if (src[p] === '>') {
+        stack.push(el);
+        i = p + 1;
+      } else {
+        fail(`Balise <${el.name}> mal formée`);
+      }
+    }
+  }
+  if (stack.length !== 1) throw new XmlError(`Balise <${stack[stack.length - 1]!.name}> non fermée`);
+  if (!root.children.some((n) => n.type === 'element')) throw new XmlError('Aucun élément racine');
+  return { nodes: root.children };
+}
+
+export function serializeNode(n: XmlNode): string {
+  if (n.type === 'text' || n.type === 'raw') return n.raw;
+  const attrs = n.attrs.map((a) => ` ${a.name}="${a.raw.replace(/"/g, '&quot;')}"`).join('');
+  if (n.children.length === 0) return `<${n.name}${attrs}/>`;
+  return `<${n.name}${attrs}>${n.children.map(serializeNode).join('')}</${n.name}>`;
+}
+
+export function serializeXml(doc: XmlDocument): string {
+  return doc.nodes.map(serializeNode).join('');
+}
+
+/* ------------------------------------------------------------------ Aides */
+
+export function escapeXml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+export function decodeXml(raw: string): string {
+  return raw.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_, e: string) => {
+    if (e.startsWith('#x')) return String.fromCodePoint(parseInt(e.slice(2), 16));
+    if (e.startsWith('#')) return String.fromCodePoint(parseInt(e.slice(1), 10));
+    return ENTITIES[e]!;
+  });
+}
+
+export function el(name: string, attrs: Record<string, string> = {}, children: XmlNode[] = []): XmlElement {
+  return { type: 'element', name, attrs: Object.entries(attrs).map(([k, v]) => ({ name: k, raw: escapeXml(v) })), children };
+}
+
+export function textNode(text: string): XmlText {
+  return { type: 'text', raw: escapeXml(text) };
+}
+
+export function attr(e: XmlElement, name: string): string | undefined {
+  const a = e.attrs.find((x) => x.name === name);
+  return a ? decodeXml(a.raw) : undefined;
+}
+
+export function elements(e: XmlElement, name?: string): XmlElement[] {
+  return e.children.filter((c): c is XmlElement => c.type === 'element' && (name === undefined || c.name === name));
+}
+
+export function firstElement(e: XmlElement, name: string): XmlElement | undefined {
+  return elements(e, name)[0];
+}
+
+/** Élément racine d'un document. */
+export function rootElement(doc: XmlDocument): XmlElement {
+  const r = doc.nodes.find((n): n is XmlElement => n.type === 'element');
+  if (!r) throw new XmlError('Aucun élément racine');
+  return r;
+}
+
+/** Copie profonde (pour dupliquer une ligne de tableau ou des propriétés de mise en forme). */
+export function cloneNode<T extends XmlNode>(n: T): T {
+  if (n.type !== 'element') return { ...n };
+  return { ...n, attrs: n.attrs.map((a) => ({ ...a })), children: n.children.map(cloneNode) } as T;
+}
+
+/** Parcours en profondeur (préfixe) ; `visit` renvoie `false` pour ne pas descendre. */
+export function walk(e: XmlElement, visit: (el: XmlElement, parent: XmlElement) => boolean | void): void {
+  for (const c of e.children) {
+    if (c.type !== 'element') continue;
+    if (visit(c, e) === false) continue;
+    walk(c, visit);
+  }
+}
+
+/** Texte décodé d'un élément `w:t` (ou de tout élément ne contenant que du texte). */
+export function innerText(e: XmlElement): string {
+  return e.children.map((c) => (c.type === 'text' ? decodeXml(c.raw) : c.type === 'raw' && c.raw.startsWith('<![CDATA[') ? c.raw.slice(9, -3) : '')).join('');
+}
