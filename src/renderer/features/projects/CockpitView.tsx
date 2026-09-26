@@ -1,0 +1,190 @@
+/**
+ * Tableau de bord du projet (UC-15) : avancement, retards, blocages, prochaine action, décisions attendues,
+ * prochaine réunion et prochain jalon, calculés à partir des données réelles (computeCockpit).
+ */
+import { useMemo, type ReactNode } from 'react';
+import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { formatDateTime } from '../../components/ui';
+import type { ProjectContext } from '../types';
+import { describeProjectEvent } from './history-text';
+
+function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string }) {
+  return (
+    <li className="cockpit-entry" data-item-ref={e.ref}>
+      <button type="button" className="link-button" onClick={() => ctx.openItem(e.id)}>
+        <span className="ref">{e.ref}</span> {e.title}
+      </button>
+      <span className="small muted">
+        {[e.stateLabel, e.assignee, e.date ? `${dateLabel ?? 'le'} ${formatDateFr(e.date)}` : null].filter(Boolean).join(' · ')}
+      </span>
+    </li>
+  );
+}
+
+function Card({ title, count, tone, children, testId }: { title: string; count?: number; tone?: 'danger' | 'warning'; children: ReactNode; testId: string }) {
+  return (
+    <section className={`card cockpit-card ${tone ? `cockpit-${tone}` : ''}`} aria-labelledby={`${testId}-title`} data-cockpit={testId}>
+      <h2 id={`${testId}-title`}>
+        {title}
+        {count !== undefined && <span className="cockpit-count">{count}</span>}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function EntryList({ entries, ctx, empty, dateLabel, max = 6 }: { entries: CockpitEntry[]; ctx: ProjectContext; empty: string; dateLabel?: string; max?: number }) {
+  if (entries.length === 0) return <p className="muted small">{empty}</p>;
+  return (
+    <ul className="cockpit-list">
+      {entries.slice(0, max).map((e) => (
+        <EntryLine key={e.id} e={e} ctx={ctx} {...(dateLabel ? { dateLabel } : {})} />
+      ))}
+      {entries.length > max && <li className="small muted">… et {entries.length - max} autre(s)</li>}
+    </ul>
+  );
+}
+
+export function CockpitView({ ctx }: { ctx: ProjectContext }) {
+  const today = toIsoDate(new Date());
+  const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today), [ctx.method.definition, ctx.items, today]);
+  const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
+  const pending = useQuery(() => call('proposals.list', { projectId: ctx.project.id, status: ['pending'] }), [ctx.project.id], concerns);
+  const recent = useQuery(() => call('history.list', { projectId: ctx.project.id, limit: 8 }), [ctx.project.id], concerns);
+  const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
+
+  return (
+    <div className="cockpit">
+      <Card title="Avancement" testId="avancement">
+        {cockpit.progress.length === 0 ? (
+          <p className="muted small">Aucun élément suivi pour l’instant.</p>
+        ) : (
+          <ul className="cockpit-progress">
+            {cockpit.progress.map((p) => {
+              const pct = p.ratio === null ? 0 : Math.round(p.ratio * 100);
+              return (
+                <li key={p.typeKey}>
+                  <div className="cockpit-progress-head">
+                    <strong>{p.label}</strong>
+                    <span className="small muted">
+                      {p.done} terminé(s) sur {p.total - p.cancelled}
+                      {p.cancelled > 0 ? ` · ${p.cancelled} annulé(s)` : ''}
+                    </span>
+                  </div>
+                  <div className="progress" role="progressbar" aria-label={`Avancement : ${p.label}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                    <div className="progress-bar" style={{ width: `${pct}%` }} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+
+      <div className="cockpit-grid">
+        <Card title="Prochaine action" testId="prochaine-action">
+          {cockpit.nextAction ? (
+            <ul className="cockpit-list">
+              <EntryLine e={cockpit.nextAction} ctx={ctx} dateLabel="échéance" />
+            </ul>
+          ) : (
+            <p className="muted small">Aucune action ouverte.</p>
+          )}
+        </Card>
+        <Card title="Prochaine réunion" testId="prochaine-reunion">
+          {cockpit.noMeetingType ? (
+            <p className="muted small">La méthode du projet ne prévoit pas de réunions.</p>
+          ) : cockpit.nextMeeting ? (
+            <ul className="cockpit-list">
+              <EntryLine e={cockpit.nextMeeting} ctx={ctx} />
+            </ul>
+          ) : (
+            <p className="muted small">Aucune réunion à venir.</p>
+          )}
+        </Card>
+        <Card title="Prochain jalon" testId="prochain-jalon">
+          {cockpit.noMilestoneType ? (
+            <p className="muted small">La méthode du projet ne définit pas de jalons.</p>
+          ) : cockpit.nextMilestone ? (
+            <ul className="cockpit-list">
+              <EntryLine e={cockpit.nextMilestone} ctx={ctx} />
+            </ul>
+          ) : (
+            <p className="muted small">Aucun jalon à venir.</p>
+          )}
+        </Card>
+      </div>
+
+      <div className="cockpit-grid">
+        <Card title="En retard" count={cockpit.overdue.length} tone={cockpit.overdue.length ? 'danger' : undefined} testId="retards">
+          <EntryList entries={cockpit.overdue} ctx={ctx} empty="Aucun élément en retard." dateLabel="échéance" />
+        </Card>
+        <Card title="Blocages" count={cockpit.blocked.length} tone={cockpit.blocked.length ? 'warning' : undefined} testId="blocages">
+          <EntryList entries={cockpit.blocked} ctx={ctx} empty="Aucun élément bloqué." dateLabel="échéance" />
+        </Card>
+        <Card title="Décisions attendues" count={cockpit.pendingDecisions.length} testId="decisions">
+          <EntryList entries={cockpit.pendingDecisions} ctx={ctx} empty="Aucune décision en attente." />
+        </Card>
+      </div>
+
+      <div className="cockpit-grid">
+        <Card title="À vérifier" count={cockpit.warnings.length} tone={cockpit.warnings.length ? 'warning' : undefined} testId="alertes">
+          {cockpit.warnings.length === 0 ? (
+            <p className="muted small">Aucune alerte de contrôle.</p>
+          ) : (
+            <ul className="cockpit-list">
+              {cockpit.warnings.slice(0, 6).map((w) => (
+                <li key={w.id} className="cockpit-entry" data-item-ref={w.ref}>
+                  <button type="button" className="link-button" onClick={() => ctx.openItem(w.id)}>
+                    <span className="ref">{w.ref}</span> {w.title}
+                  </button>
+                  <span className="small muted">{w.messages.join(' ; ')}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card title="Propositions à valider" count={pending.data?.length ?? 0} testId="propositions">
+          {pending.data && pending.data.length > 0 ? (
+            <ul className="cockpit-list">
+              {pending.data.slice(0, 6).map((p) => (
+                <li key={p.id} className="cockpit-entry">
+                  <span>{p.payload.title}</span>
+                  <span className="small muted">
+                    {p.sourceKind} · proposé par {p.createdBy} le {formatDateTime(p.createdAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted small">Aucune proposition en attente de validation.</p>
+          )}
+        </Card>
+        <Card title="Dernières modifications" testId="activite">
+          {recent.data && recent.data.length > 0 ? (
+            <ul className="cockpit-list">
+              {recent.data.map((ev) => {
+                const d = describeProjectEvent(ev, ctx.method, byId);
+                return (
+                  <li key={ev.id} className="cockpit-entry">
+                    <span>
+                      {d.subject} — {d.detail}
+                    </span>
+                    <span className="small muted">
+                      {formatDateTime(ev.at)} · {ev.actorName}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="muted small">Aucune activité.</p>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

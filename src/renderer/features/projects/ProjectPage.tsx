@@ -10,6 +10,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner, Tabs } from '../../components/ui';
 import { projectTabs } from '../registry';
 import type { ProjectContext } from '../types';
+import { CockpitView } from './CockpitView';
 import { ItemEditor, type EditorTarget } from './ItemEditor';
 import { ProjectHistory } from './ProjectHistory';
 import { ProjectSheet } from './ProjectSheet';
@@ -59,6 +60,7 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
   const def = ctx.method.definition;
   const moduleTabs = projectTabs().filter((t) => t.isAvailable(ctx));
   const tabs = [
+    { key: 'cockpit', label: 'Tableau de bord' },
     ...def.views.map((v) => ({ key: `view:${v.key}`, label: v.label })),
     ...moduleTabs.map((t) => ({ key: `tab:${t.key}`, label: t.label })),
     { key: 'sheet', label: 'Fiche projet' },
@@ -68,7 +70,8 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
   const activeView = active.startsWith('view:') ? def.views.find((v) => `view:${v.key}` === active) : undefined;
   const activeModuleTab = active.startsWith('tab:') ? moduleTabs.find((t) => `tab:${t.key}` === active) : undefined;
   const creatable = def.objectTypes;
-  const primaryType = (activeView && creatable.find((t) => activeView.typeKeys.includes(t.key))) ?? creatable.find((t) => t.traits.includes('action')) ?? creatable[0];
+  const primaryType =
+    (activeView && creatable.find((t) => activeView.typeKeys.includes(t.key))) ?? creatable.find((t) => t.traits.includes('action')) ?? creatable[0];
   const { project } = ctx;
 
   return (
@@ -122,6 +125,7 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
       </header>
       <Tabs label="Vues du projet" tabs={tabs} active={active} onChange={setTab} />
       <div className="tab-panel" role="tabpanel">
+        {active === 'cockpit' && <CockpitView ctx={ctx} />}
         {activeView && renderView(activeView, ctx)}
         {activeModuleTab && activeModuleTab.render(ctx)}
         {active === 'sheet' && <ProjectSheet project={project} method={ctx.method} />}
