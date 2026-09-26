@@ -292,7 +292,7 @@ sur l'assemblage de référence à faire). Non vérifié sous Windows.
 ## Compte rendu — durcissement avant le pilote Windows (2026-09-26)
 
 Statut honnête : **réalisé et vérifié sous Linux sur la branche `claude/chantier-a-resilience`** (base :
-coordination `bb42ffb`) ; **non intégré** (fusion par la coordination à faire) ; **Windows non vérifié** (aucune
+coordination `bb42ffb`, puis `7c61495`) ; **non intégré** (fusion par la coordination à faire) ; **Windows non vérifié** (aucune
 exécution réelle sous Windows : chemins, renommages, antivirus, lecteurs réseau restent à éprouver lors du pilote).
 
 ### Risques examinés, mesures et corrections
@@ -350,7 +350,12 @@ requête servie pendant une sauvegarde. Exécutés trois fois de suite sans éch
   entrée de 4,6 Go — sans erreur.
 - Contrôle dans Electron sous xvfb (script hors dépôt) : sauvegarde de 300 Mo avec progression visible, navigation
   pendant l'opération, retour à l'écran avec progression conservée, annulation sans fichier résiduel.
-- `npm run verify` final et `npm run licenses` : résultats consignés ci-dessous au moment du dernier envoi.
+- Fusion de `origin/claude/cool-curie-c6snmd` arrivée entre-temps (`7c61495` : chantier E, UC-19, UC-09/20/22,
+  onglets regroupés ; libellés ajoutés par la coordination dans `audit.ts` et `JournalPage.tsx`, sans conflit).
+- `npm run verify` final sur la branche fusionnée (`7210700`) : types OK, frontières conformes,
+  **26 fichiers / 225 tests verts, 15 e2e verts** (dont `resilience.spec.ts`) ; `npm run licenses` : composants
+  distribués inchangés (electron, react, react-dom, scheduler, zod — MIT). Tests d'interruption relancés deux fois
+  de plus sur cette base : verts.
 
 ### Limites restantes
 
