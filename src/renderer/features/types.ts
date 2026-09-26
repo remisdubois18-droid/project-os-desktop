@@ -25,10 +25,18 @@ export interface ProjectContext {
   createItem(typeKey: string, preset?: { title?: string; fields?: Record<string, unknown> }): void;
 }
 
+/**
+ * Groupes d'onglets de la page projet : pilotage (tableau de bord, jalons, risques, budget…), vues de la méthode,
+ * suivi (réunions, documents…) et projet (fiche, historique). Un module choisit son groupe ; défaut : `suivi`.
+ */
+export type ProjectTabGroup = 'pilotage' | 'vues' | 'suivi' | 'projet';
+
 export interface ProjectTab {
   key: string;
   label: string;
   order: number;
+  /** Groupe d'affichage de l'onglet (défaut : `suivi`). */
+  group?: ProjectTabGroup;
   /** Onglet affiché seulement si la méthode du projet le permet (ex. un type de trait `meeting`). */
   isAvailable(ctx: ProjectContext): boolean;
   render(ctx: ProjectContext): ReactNode;

@@ -1,0 +1,268 @@
+/**
+ * Budget et achats (UC-18) : totaux prévu / engagé / réalisé, écarts, alertes de dépassement, ventilations par
+ * catégorie et par état du cycle d'achat (workflow du type). Chaque total est accompagné de son explication.
+ * Fonctions pures ; les lignes annulées (catégorie d'état `cancelled`) sont exclues des totaux.
+ */
+import type { FieldValues, Item } from '../contracts/entities';
+import type {
+  BudgetAlert,
+  BudgetAmounts,
+  BudgetConfig,
+  BudgetGroup,
+  BudgetLine,
+  BudgetMeasure,
+  BudgetSummary,
+  BudgetTypeConfig,
+  FinanceConfigState,
+} from '../contracts/api/finance';
+import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import { findState, findType, findWorkflow } from '../domain/method-model';
+import { formatAmount, roundAmount } from './format';
+
+const FIELD_OF: Record<BudgetMeasure, keyof BudgetTypeConfig> = { planned: 'plannedField', committed: 'committedField', actual: 'actualField' };
+const MEASURE_NAME: Record<BudgetMeasure, string> = { planned: 'prévu', committed: 'engagé', actual: 'réalisé' };
+
+const zero = (): BudgetAmounts => ({ planned: 0, committed: 0, actual: 0 });
+
+function num(values: FieldValues, key: string | undefined): number | null {
+  if (!key) return null;
+  const v = values[key];
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+function fieldIn(type: ObjectTypeDef | undefined, key: string | undefined): FieldDef | undefined {
+  return key ? type?.fields.find((f) => f.key === key) : undefined;
+}
+
+function add(totals: BudgetAmounts, line: BudgetLine): void {
+  totals.planned = roundAmount(totals.planned + (line.planned ?? 0));
+  totals.committed = roundAmount(totals.committed + (line.committed ?? 0));
+  totals.actual = roundAmount(totals.actual + (line.actual ?? 0));
+}
+
+const overrun = (t: BudgetAmounts, has: Record<BudgetMeasure, boolean>) =>
+  has.planned && ((has.committed && t.committed > t.planned) || (has.actual && t.actual > t.planned));
+
+function emptySummary(state: FinanceConfigState, config: BudgetConfig | undefined): BudgetSummary {
+  return {
+    configured: false,
+    issues: state.issues,
+    currency: config?.currency ?? '€',
+    measures: [],
+    totals: zero(),
+    variances: { committed: 0, actual: 0 },
+    envelope: null,
+    lines: [],
+    byCategory: [],
+    byState: [],
+    alerts: [],
+    explanations: [
+      {
+        key: 'config',
+        label: 'Configuration',
+        value: null,
+        text: state.issues.length
+          ? 'La configuration du module Finance de la méthode est invalide : corrigez le bloc « modules.finance » dans le Studio.'
+          : 'La méthode de ce projet ne configure pas de budget (partie « budget » du bloc « modules.finance » absente).',
+      },
+    ],
+    types: [],
+  };
+}
+
+export function computeBudget(def: MethodDefinition, state: FinanceConfigState, items: Item[], projectFields: FieldValues = {}): BudgetSummary {
+  const config = state.config?.budget;
+  if (!config) return emptySummary(state, config);
+  const currency = config.currency ?? '€';
+  const money = (n: number) => `${formatAmount(n)} ${currency}`;
+  const cfgs = config.types.filter((c) => findType(def, c.typeKey));
+  const cfgOf = new Map(cfgs.map((c) => [c.typeKey, c]));
+
+  const lines: BudgetLine[] = items
+    .filter((i) => !i.deletedAt && cfgOf.has(i.typeKey))
+    .map((i): BudgetLine => {
+      const cfg = cfgOf.get(i.typeKey)!;
+      const type = findType(def, i.typeKey);
+      const st = findState(findWorkflow(def, i.typeKey), i.state);
+      const catField = fieldIn(type, cfg.categoryField);
+      const cat = catField ? i.fields[catField.key] : undefined;
+      const catKey = typeof cat === 'string' ? cat : null;
+      const planned = num(i.fields, cfg.plannedField);
+      const committed = num(i.fields, cfg.committedField);
+      const actual = num(i.fields, cfg.actualField);
+      const overruns: BudgetLine['overruns'] = [];
+      if (planned !== null && committed !== null && committed > planned) overruns.push('committed');
+      if (planned !== null && actual !== null && actual > planned) overruns.push('actual');
+      return {
+        id: i.id,
+        ref: i.ref,
+        title: i.title,
+        typeKey: i.typeKey,
+        typeLabel: type?.label ?? i.typeKey,
+        state: i.state,
+        stateLabel: st?.label ?? null,
+        category: st?.category ?? null,
+        budgetCategory: catKey,
+        budgetCategoryLabel: catKey ? catField?.options?.find((o) => o.key === catKey)?.label ?? catKey : null,
+        planned,
+        committed,
+        actual,
+        excluded: st?.category === 'cancelled',
+        overruns,
+      };
+    })
+    .sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
+
+  const counted = lines.filter((l) => !l.excluded);
+  const excluded = lines.length - counted.length;
+  const totals = zero();
+  for (const l of counted) add(totals, l);
+
+  const has: Record<BudgetMeasure, boolean> = {
+    planned: cfgs.some((c) => c.plannedField),
+    committed: cfgs.some((c) => c.committedField),
+    actual: cfgs.some((c) => c.actualField),
+  };
+  const labelsOf = (m: BudgetMeasure) =>
+    [...new Set(cfgs.map((c) => fieldIn(findType(def, c.typeKey), c[FIELD_OF[m]] as string | undefined)?.label).filter((x): x is string => !!x))];
+  const measures = (['planned', 'committed', 'actual'] as const).map((m) => ({
+    key: m,
+    label: labelsOf(m).join(' / ') || `Montant ${MEASURE_NAME[m]}`,
+    available: has[m],
+  }));
+  const typeNames = cfgs.map((c) => findType(def, c.typeKey)!.pluralLabel).join(', ');
+
+  /* Explications. */
+  const explanations: BudgetSummary['explanations'] = [];
+  for (const m of measures) {
+    if (!m.available) continue;
+    const empty = counted.filter((l) => l[m.key] === null).length;
+    const parts = [`Somme du champ « ${m.label} » des ${counted.length} ligne(s) non annulée(s) (${typeNames})`];
+    if (empty) parts.push(`${empty} ligne(s) sans valeur comptée(s) pour 0`);
+    if (excluded) parts.push(`${excluded} ligne(s) annulée(s) exclue(s)`);
+    explanations.push({ key: m.key, label: `Total ${MEASURE_NAME[m.key]}`, value: totals[m.key], text: `${parts.join(' ; ')} = ${money(totals[m.key])}.` });
+  }
+  const variances = { committed: roundAmount(totals.planned - totals.committed), actual: roundAmount(totals.planned - totals.actual) };
+  for (const m of ['committed', 'actual'] as const) {
+    if (!has.planned || !has[m]) continue;
+    const v = variances[m];
+    explanations.push({
+      key: `variance_${m}`,
+      label: `Écart prévu − ${MEASURE_NAME[m]}`,
+      value: v,
+      text: `Total prévu − total ${MEASURE_NAME[m]} = ${money(totals.planned)} − ${money(totals[m])} = ${money(v)}${v < 0 ? ' (négatif : dépassement)' : ' (marge restante)'}.`,
+    });
+  }
+
+  /* Enveloppe du projet. */
+  let envelope: BudgetSummary['envelope'] = null;
+  if (config.envelopeField) {
+    const f = def.projectFields.find((x) => x.key === config.envelopeField);
+    const value = num(projectFields, config.envelopeField);
+    envelope = { label: f?.label ?? config.envelopeField, value };
+    explanations.push({
+      key: 'envelope',
+      label: envelope.label,
+      value,
+      text: value === null ? `Champ « ${envelope.label} » de la fiche projet non renseigné : pas de comparaison à l’enveloppe.` : `Valeur du champ « ${envelope.label} » de la fiche projet : ${money(value)}.`,
+    });
+  }
+
+  /* Alertes. */
+  const alerts: BudgetAlert[] = [];
+  if (has.planned) {
+    for (const m of ['committed', 'actual'] as const) {
+      if (!has[m]) continue;
+      if (totals[m] > totals.planned) {
+        alerts.push({ level: 'danger', itemId: null, message: `Dépassement : le total ${MEASURE_NAME[m]} (${money(totals[m])}) dépasse le total prévu (${money(totals.planned)}) de ${money(roundAmount(totals[m] - totals.planned))}.` });
+      } else if (config.warningRatio !== undefined && totals.planned > 0 && totals[m] >= config.warningRatio * totals.planned) {
+        alerts.push({
+          level: 'warning',
+          itemId: null,
+          message: `Seuil d’alerte atteint : le total ${MEASURE_NAME[m]} (${money(totals[m])}) atteint ${Math.round((totals[m] / totals.planned) * 100)} % du prévu (seuil : ${Math.round(config.warningRatio * 100)} %).`,
+        });
+      }
+    }
+  }
+  if (envelope?.value != null) {
+    for (const m of ['planned', 'committed', 'actual'] as const) {
+      if (has[m] && totals[m] > envelope.value) {
+        alerts.push({ level: 'danger', itemId: null, message: `Le total ${MEASURE_NAME[m]} (${money(totals[m])}) dépasse « ${envelope.label} » (${money(envelope.value)}).` });
+      }
+    }
+  }
+  for (const l of counted) {
+    for (const m of l.overruns) {
+      alerts.push({ level: 'danger', itemId: l.id, message: `${l.ref} « ${l.title} » : ${MEASURE_NAME[m]} ${money(l[m]!)} supérieur au prévu ${money(l.planned!)}.` });
+    }
+    if (l.planned === null && has.planned && ((l.committed ?? 0) > 0 || (l.actual ?? 0) > 0)) {
+      alerts.push({ level: 'warning', itemId: l.id, message: `${l.ref} « ${l.title} » : montant engagé ou réalisé sans montant prévu.` });
+    }
+  }
+
+  /* Ventilations. */
+  const byCategoryMap = new Map<string, BudgetGroup>();
+  for (const c of cfgs) {
+    for (const o of fieldIn(findType(def, c.typeKey), c.categoryField)?.options ?? []) {
+      if (!byCategoryMap.has(o.key)) byCategoryMap.set(o.key, { key: o.key, label: o.label, count: 0, totals: zero(), overrun: false });
+    }
+  }
+  const NONE = '__none__';
+  for (const l of counted) {
+    const key = l.budgetCategory ?? NONE;
+    if (!byCategoryMap.has(key)) byCategoryMap.set(key, { key, label: key === NONE ? 'Sans catégorie' : l.budgetCategoryLabel ?? key, count: 0, totals: zero(), overrun: false });
+    const g = byCategoryMap.get(key)!;
+    g.count++;
+    add(g.totals, l);
+  }
+  const byCategory = [...byCategoryMap.values()].filter((g) => g.count > 0).map((g) => ({ ...g, overrun: overrun(g.totals, has) }));
+  if (cfgs.some((c) => c.categoryField)) {
+    explanations.push({
+      key: 'by_category',
+      label: 'Ventilation par catégorie',
+      value: null,
+      text: `Sommes par option du champ de catégorie, sur les mêmes lignes non annulées ; la somme des catégories égale les totaux.`,
+    });
+  }
+
+  const byStateMap = new Map<string, BudgetGroup>();
+  const multiType = cfgs.length > 1;
+  for (const c of cfgs) {
+    const type = findType(def, c.typeKey)!;
+    for (const s of findWorkflow(def, c.typeKey)?.states ?? []) {
+      const key = `${c.typeKey}:${s.key}`;
+      const label = `${multiType ? `${type.label} — ` : ''}${s.label}${s.category === 'cancelled' ? ' (exclu des totaux)' : ''}`;
+      byStateMap.set(key, { key, label, count: 0, totals: zero(), overrun: false });
+    }
+  }
+  for (const l of lines) {
+    const key = `${l.typeKey}:${l.state ?? ''}`;
+    if (!byStateMap.has(key)) byStateMap.set(key, { key, label: l.stateLabel ?? 'Sans état', count: 0, totals: zero(), overrun: false });
+    const g = byStateMap.get(key)!;
+    g.count++;
+    add(g.totals, l);
+  }
+  const byState = [...byStateMap.values()].filter((g) => g.count > 0).map((g) => ({ ...g, overrun: overrun(g.totals, has) }));
+  explanations.push({
+    key: 'by_state',
+    label: 'Ventilation par état',
+    value: null,
+    text: 'Sommes par état du workflow du type (cycle d’achat configuré dans la méthode), dans l’ordre des états ; les états « annulé » sont affichés pour information et exclus des totaux.',
+  });
+
+  return {
+    configured: true,
+    issues: [],
+    currency,
+    measures,
+    totals,
+    variances,
+    envelope,
+    lines,
+    byCategory,
+    byState,
+    alerts,
+    explanations,
+    types: cfgs.map((c) => ({ typeKey: c.typeKey, label: findType(def, c.typeKey)!.label })),
+  };
+}
