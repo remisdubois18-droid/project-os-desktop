@@ -11,7 +11,9 @@ import {
   type ObjectTypeDef,
 } from '../contracts/method';
 import { conditionFields } from './conditions';
+import { COMPUTABLE_TYPES, expressionFields, formulaOrder } from './expressions';
 import { normalizeFieldValue } from './fields';
+import type { Expression } from '../contracts/method';
 
 export type MethodValidation =
   | { ok: true; definition: MethodDefinition; issues: [] }
@@ -66,7 +68,51 @@ function checkFields(fields: FieldDef[], path: string, typeKeys: Set<string>, is
       const r = normalizeFieldValue(f, f.defaultValue);
       if (r.issue) issues.push({ path: `${p}.defaultValue`, message: `Valeur par défaut invalide : ${r.issue}` });
     }
+    if (f.formula) checkFormula(f.formula, f, fields, `${p}.formula`, issues);
   });
+  const { cycle } = formulaOrder(fields);
+  if (cycle) issues.push({ path, message: `Les champs calculés dépendent les uns des autres en boucle : ${cycle.join(' → ')}.` });
+}
+
+function lookups(expr: Expression): Extract<Expression, { op: 'lookup' }>[] {
+  if ('value' in expr || !('op' in expr)) return [];
+  switch (expr.op) {
+    case 'lookup':
+      return [expr];
+    case 'round':
+      return lookups(expr.arg);
+    case 'days_between':
+      return [...lookups(expr.from), ...lookups(expr.to)];
+    case 'add_days':
+      return [...lookups(expr.date), ...lookups(expr.days)];
+    case 'if':
+      return [...lookups(expr.then), ...lookups(expr.else)];
+    default:
+      return expr.args.flatMap(lookups);
+  }
+}
+
+function checkFormula(formula: Expression, f: FieldDef, fields: FieldDef[], path: string, issues: Issue[]) {
+  if (!COMPUTABLE_TYPES.includes(f.type)) issues.push({ path, message: `Un champ de type « ${f.type} » ne peut pas être calculé (« ${f.label} »).` });
+  if (f.required) issues.push({ path, message: `Un champ calculé ne peut pas être obligatoire (« ${f.label} »).` });
+  if (f.defaultValue !== undefined) issues.push({ path, message: `Un champ calculé n’a pas de valeur par défaut (« ${f.label} »).` });
+  const known = new Set(['title', ...fields.map((x) => x.key)]);
+  for (const ref of expressionFields(formula)) {
+    if (ref === f.key) issues.push({ path, message: `Le champ « ${f.label} » ne peut pas se calculer à partir de lui-même.` });
+    else if (!known.has(ref)) issues.push({ path, message: `La formule de « ${f.label} » utilise un champ inconnu : ${ref}.` });
+  }
+  for (const l of lookups(formula)) {
+    const target = fields.find((x) => x.key === l.field);
+    if (!target) continue;
+    if (target.type !== 'enum') {
+      issues.push({ path, message: `La correspondance de « ${f.label} » doit porter sur un champ à options (« ${target.label} »).` });
+      continue;
+    }
+    const options = new Set((target.options ?? []).map((o) => o.key));
+    for (const k of Object.keys(l.table)) {
+      if (!options.has(k)) issues.push({ path, message: `La correspondance de « ${f.label} » cite une option inconnue de « ${target.label} » : ${k}.` });
+    }
+  }
 }
 
 const ROLE_TYPES: Record<string, string[]> = {
@@ -95,6 +141,14 @@ function checkType(t: ObjectTypeDef, i: number, def: MethodDefinition, typeKeys:
   for (const d of new Set(t.traits.filter((x, j) => t.traits.indexOf(x) !== j))) {
     issues.push({ path: `${p}.traits`, message: `Trait en double : ${d}.` });
   }
+  const rules = t.rules ?? [];
+  for (const d of duplicates(rules.map((r) => r.key))) issues.push({ path: `${p}.rules`, message: `Contrôle en double : ${d}.` });
+  const known = new Set(['title', 'state', ...t.fields.map((f) => f.key)]);
+  rules.forEach((r, j) => {
+    for (const field of conditionFields(r.condition)) {
+      if (!known.has(field)) issues.push({ path: `${p}.rules[${j}]`, message: `Le contrôle « ${r.key} » utilise un champ inconnu : ${field}.` });
+    }
+  });
 }
 
 function crossCheck(def: MethodDefinition): Issue[] {

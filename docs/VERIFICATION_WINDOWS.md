@@ -13,7 +13,10 @@ Un succès sous Wine n'aurait de toute façon pas valeur de preuve sur Windows.
 
 ## Option A — Recette manuelle (5 minutes, aucun outil de développement)
 
-1. Récupérez l'installateur `Project-OS-Setup-<version>.exe` (fourni par la session Cloud, ou construit par l'option B).
+1. Récupérez l'installateur `Project-OS-Setup-<version>.exe`. La session Cloud le transmet en **morceaux de moins de
+   30 Mo** (limite de transfert) accompagnés de `assembler-installateur.cmd` : placez tous les fichiers dans un même
+   dossier et double-cliquez sur ce script ; il reconstitue l'installateur et **vérifie son empreinte SHA-256**
+   (fichier supprimé en cas d'écart). Vous pouvez aussi le construire avec l'option B.
 2. Lancez-le. L'installateur n'est pas signé (choix de distribution non arbitré) : si Windows affiche
    « Windows a protégé votre ordinateur », cliquez sur **Informations complémentaires** puis **Exécuter quand même**.
    L'installation se fait dans votre profil, **sans droits administrateur** ; vous pouvez choisir le dossier.
@@ -59,6 +62,7 @@ Les données de test sont créées dans des dossiers temporaires et n'affectent 
 ```bash
 sudo bash scripts/cloud/install-wine.sh   # une fois par session (Wine 32/64 bits, ~1 Go)
 npm run dist:win                          # → release/Project-OS-Setup-<version>.exe
+node scripts/split-installer.mjs          # → release/parts/ : morceaux < 30 Mo + assembler-installateur.cmd
 ```
 
 Sous Windows, `npm run dist:win` fonctionne sans Wine.
