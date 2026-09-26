@@ -81,10 +81,6 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
   const openRestored = () =>
     run('Ouverture de l’espace restauré…', async () => {
       if (!done) return;
-      // Même identifiant que l'espace ouvert (restauration de l'espace courant) : le cadre de l'application
-      // est indexé par identifiant ; on ferme d'abord pour que toutes les vues soient rechargées.
-      const current = await call('workspace.current');
-      if (current && current.id === done.workspace.id) await call('workspace.close');
       await call('workspace.open', { directory: done.directory });
       onClose();
     });

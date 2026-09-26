@@ -2,7 +2,7 @@
  * Archive ZIP en flux pour les sauvegardes (chantier A) : mémoire bornée quelle que soit la taille des
  * fichiers, ZIP64 au-delà de 4 Gio ou de 65 535 entrées, lecture des archives existantes (v1, non ZIP64).
  *
- * Écriture : chaque fichier est lu par blocs de 1 Mio ; chaque bloc est compressé indépendamment
+ * Écriture : chaque fichier est lu par blocs de 256 Kio ; chaque bloc est compressé indépendamment
  * (`deflateRawSync` + vidage complet) et les blocs sont concaténés en un flux « deflate » unique et
  * standard, lisible par tout outil ZIP. L'écriture est un générateur : le pilote synchrone (sauvegarde
  * automatique avant migration, crochet synchrone) l'exécute d'un trait ; le pilote asynchrone rend la
@@ -31,7 +31,7 @@ export const METHOD_DEFLATE = 8;
 const U32 = 0xffffffff;
 const U16 = 0xffff;
 /** Taille des blocs lus, compressés et écrits (mémoire utilisée par entrée ≈ 2 blocs). */
-export const CHUNK = 1024 * 1024;
+export const CHUNK = 256 * 1024;
 /** Au-delà, l'entrée est écrite en ZIP64 dès l'en-tête local (la taille compressée peut dépasser l'originale). */
 const Z64_ENTRY_THRESHOLD = U32 - 64 * CHUNK;
 
