@@ -36,7 +36,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         return;
       }
       if (!option.allowed) {
-        toast.error(`${item.ref} ne peut pas passer à « ${target} »`, option.reasons);
+        toast.error(
+          `${item.ref} ne peut pas passer à « ${target} »`,
+          option.derogable ? [...option.reasons, 'Une dérogation justifiée est possible depuis la fiche de l’élément.'] : option.reasons,
+        );
         return;
       }
       if (option.commentRequired && withComment === undefined) {

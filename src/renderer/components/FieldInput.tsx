@@ -1,6 +1,7 @@
 /** Saisie d'une valeur selon la définition de champ configurée dans la méthode (UC-07/UC-08). */
 import type { FieldValue } from '../../core/contracts/entities';
 import type { FieldDef } from '../../core/contracts/method';
+import { displayValue } from '../../core/domain/fields';
 
 export interface ReferenceOption {
   id: string;
@@ -23,6 +24,15 @@ export function FieldInput({
   disabled?: boolean;
 }) {
   const common = { id, name: def.key, disabled, 'aria-describedby': def.description ? `${id}-desc` : undefined };
+  if (def.formula) {
+    const shown = displayValue(def, value ?? null);
+    return (
+      <output id={id} className="computed-value" aria-live="polite">
+        {shown || '—'}
+        <span className="computed-tag">calculé</span>
+      </output>
+    );
+  }
   switch (def.type) {
     case 'longtext':
       return <textarea {...common} rows={4} value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;

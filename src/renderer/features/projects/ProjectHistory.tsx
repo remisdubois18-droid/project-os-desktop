@@ -1,62 +1,26 @@
 /** Historique du projet : qui a changé quoi, quand (socle UC-37). */
-import type { FieldValue, HistoryEvent } from '../../../core/contracts/entities';
-import { displayValue } from '../../../core/domain/fields';
-import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
+import { useState } from 'react';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { ProjectContext } from '../types';
-
-const ACTIONS: Record<string, string> = {
-  created: 'création',
-  updated: 'modification',
-  transitioned: 'changement de statut',
-  deleted: 'suppression',
-  restored: 'restauration',
-  accepted: 'proposition acceptée',
-  rejected: 'proposition rejetée',
-};
+import { ACTION_LABELS, describeProjectEvent, isDerogation } from './history-text';
 
 export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
   const history = useQuery(() => call('history.list', { projectId: ctx.project.id, limit: 300 }), [ctx.project.id]);
-  const def = ctx.method.definition;
   const byId = new Map(ctx.items.map((i) => [i.id, i]));
-
-  const describe = (ev: HistoryEvent): { subject: string; detail: string } => {
-    if (ev.entityKind === 'project') {
-      return { subject: 'Projet', detail: ev.action === 'created' ? 'Création du projet' : ev.changes.map((c) => c.field).join(', ') };
-    }
-    const data = (ev.data ?? {}) as { ref?: string; title?: string; comment?: string };
-    const item = byId.get(ev.entityId);
-    const type = item ? findType(def, item.typeKey) : undefined;
-    const subject = `${item?.ref ?? data.ref ?? ev.entityKind}${item ? ` « ${item.title} »` : data.title ? ` « ${data.title} »` : ''}`;
-    if (ev.action === 'transitioned' && item) {
-      const wf = findWorkflow(def, item.typeKey);
-      const c = ev.changes[0];
-      return {
-        subject,
-        detail: `${findState(wf, String(c?.before))?.label ?? c?.before} → ${findState(wf, String(c?.after))?.label ?? c?.after}${data.comment ? ` — « ${data.comment} »` : ''}`,
-      };
-    }
-    if (ev.action === 'updated') {
-      return {
-        subject,
-        detail: ev.changes
-          .map((c) => {
-            const f = type?.fields.find((x) => `fields.${x.key}` === c.field);
-            const label = c.field === 'title' ? 'Titre' : f?.label ?? c.field;
-            const show = (v: unknown) => (v === null || v === undefined ? '(vide)' : displayValue(f, v as FieldValue) || String(v));
-            return `${label} : ${show(c.before)} → ${show(c.after)}`;
-          })
-          .join(' ; '),
-      };
-    }
-    return { subject, detail: ACTIONS[ev.action] ?? ev.action };
-  };
+  const [onlyDerogations, setOnlyDerogations] = useState(false);
+  const events = (history.data ?? []).filter((ev) => !onlyDerogations || isDerogation(ev));
 
   return (
     <div className="project-history">
       <ErrorBanner error={history.error} />
+      <div className="view-toolbar">
+        <label className="checkbox">
+          <input type="checkbox" checked={onlyDerogations} onChange={(e) => setOnlyDerogations(e.target.checked)} />
+          Dérogations uniquement
+        </label>
+      </div>
       {history.data && history.data.length === 0 && <EmptyState title="Aucun événement" />}
       <table className="table">
         <thead>
@@ -69,10 +33,10 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
           </tr>
         </thead>
         <tbody>
-          {history.data?.map((ev) => {
-            const d = describe(ev);
+          {events.map((ev) => {
+            const d = describeProjectEvent(ev, ctx.method, byId);
             return (
-              <tr key={ev.id}>
+              <tr key={ev.id} className={isDerogation(ev) ? 'row-derogation' : undefined}>
                 <td className="nowrap">{formatDateTime(ev.at)}</td>
                 <td>{ev.actorName}</td>
                 <td>
@@ -84,7 +48,7 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
                     d.subject
                   )}
                 </td>
-                <td>{ACTIONS[ev.action] ?? ev.action}</td>
+                <td>{isDerogation(ev) ? 'dérogation' : ACTION_LABELS[ev.action] ?? ev.action}</td>
                 <td>{d.detail}</td>
               </tr>
             );

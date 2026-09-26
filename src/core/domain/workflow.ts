@@ -12,6 +12,8 @@ export interface TransitionCheck {
   reasons: string[];
   transition: TransitionDef | null;
   commentRequired: boolean;
+  /** Vrai si la transition est prévue, bloquée par ses conditions, et déclarée dérogeable. */
+  derogable: boolean;
 }
 
 export function stateLabels(workflow: WorkflowDef): Record<string, string> {
@@ -32,11 +34,11 @@ export function checkTransition(
 ): TransitionCheck {
   const labels = stateLabels(workflow);
   const target = workflow.states.find((s) => s.key === to);
-  if (!target) return { allowed: false, reasons: [`État inconnu : ${to}.`], transition: null, commentRequired: false };
+  if (!target) return { allowed: false, reasons: [`État inconnu : ${to}.`], transition: null, commentRequired: false, derogable: false };
   if (subject.state === to) {
-    return { allowed: false, reasons: [`L’objet est déjà à l’état « ${target.label} ».`], transition: null, commentRequired: false };
+    return { allowed: false, reasons: [`L’objet est déjà à l’état « ${target.label} ».`], transition: null, commentRequired: false, derogable: false };
   }
-  if (!workflow.transitions) return { allowed: true, reasons: [], transition: null, commentRequired: false };
+  if (!workflow.transitions) return { allowed: true, reasons: [], transition: null, commentRequired: false, derogable: false };
 
   const candidates = matchingTransitions(workflow, subject.state, to);
   if (candidates.length === 0) {
@@ -46,16 +48,28 @@ export function checkTransition(
       reasons: [`Le passage de « ${from} » à « ${target.label} » n’est pas prévu par le workflow.`],
       transition: null,
       commentRequired: false,
+      derogable: false,
     };
   }
   // Plusieurs transitions peuvent mener au même état : une seule suffit.
   let firstFailure: string[] = [];
+  let failed: TransitionDef | null = null;
   for (const t of candidates) {
     const r = evaluateAll(t.conditions, subject, { fields, stateLabels: labels });
-    if (r.ok) return { allowed: true, reasons: [], transition: t, commentRequired: t.commentRequired ?? false };
-    if (firstFailure.length === 0) firstFailure = r.reasons;
+    if (r.ok) return { allowed: true, reasons: [], transition: t, commentRequired: t.commentRequired ?? false, derogable: false };
+    if (firstFailure.length === 0) {
+      firstFailure = r.reasons;
+      failed = t;
+    }
   }
-  return { allowed: false, reasons: firstFailure, transition: candidates[0] ?? null, commentRequired: false };
+  const derogableTransition = candidates.find((t) => t.derogable) ?? null;
+  return {
+    allowed: false,
+    reasons: firstFailure,
+    transition: derogableTransition ?? failed,
+    commentRequired: false,
+    derogable: derogableTransition !== null,
+  };
 }
 
 /** Transitions présentées à l'utilisateur depuis l'état courant, autorisées ou non avec raisons. */
@@ -72,6 +86,7 @@ export function transitionOptions(workflow: WorkflowDef, subject: ConditionSubje
       allowed: check.allowed,
       commentRequired: check.commentRequired || declared.some((t) => t.commentRequired),
       reasons: check.reasons,
+      derogable: check.derogable,
     });
   }
   return options;

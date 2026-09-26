@@ -153,6 +153,8 @@ export interface TransitionOption {
   commentRequired: boolean;
   /** Explications lorsque `allowed` est faux (UC-10). */
   reasons: string[];
+  /** Transition bloquée mais dérogeable avec justification (UC-11). */
+  derogable: boolean;
 }
 
 /* ------------------------------------------------------------------- Liens */
