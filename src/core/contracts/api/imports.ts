@@ -1,11 +1,293 @@
 /**
  * CONTRAT DE MODULE « imports » — responsable : Chantier H — Import d'un projet déjà commencé (UC-06).
  * Les méthodes de ce module sont préfixées par `imports.`. Seul le responsable du module modifie ce fichier.
+ *
+ * Principe : rien n'est écrit avant une confirmation humaine. `imports.preview` lit le fichier, propose les
+ * correspondances (modifiables), convertit les valeurs, signale les erreurs ligne par ligne et propose les
+ * rapprochements, sans rien écrire. `imports.execute` rejoue exactement la même analyse et n'écrit que si son
+ * empreinte (`fingerprint`) est identique à celle de l'aperçu confirmé ; sinon, refus explicite (CONFLICT).
  */
-import { type ModuleApi } from './common';
+import { z } from 'zod';
+import type { FieldType } from '../method';
+import { idSchema, type ModuleApi } from './common';
 
-export const importsParams = {} as const;
+/** Encodages reconnus ; `auto` = BOM, sinon UTF-8 s'il est valide, sinon Windows-1252. */
+export const IMPORT_ENCODINGS = ['auto', 'utf-8', 'windows-1252'] as const;
+export type ImportEncodingChoice = (typeof IMPORT_ENCODINGS)[number];
+/** Encodage effectivement utilisé (UTF-16 LE seulement si le fichier commence par son BOM). */
+export type ImportEncoding = 'utf-8' | 'windows-1252' | 'utf-16le';
 
-export interface ImportsResults {}
+/** Séparateurs reconnus ; `auto` = détection sur les premières lignes. `\t` = tabulation. */
+export const IMPORT_DELIMITERS = ['auto', ';', ',', '\t'] as const;
+export type ImportDelimiterChoice = (typeof IMPORT_DELIMITERS)[number];
+export type ImportDelimiter = Exclude<ImportDelimiterChoice, 'auto'>;
+
+/** Décision humaine sur une ligne : créer un objet, mettre à jour l'objet rapproché, ou ignorer la ligne. */
+export const IMPORT_DECISIONS = ['create', 'update', 'skip'] as const;
+export type ImportDecision = (typeof IMPORT_DECISIONS)[number];
+
+/**
+ * Cible d'une colonne : `''` (colonne ignorée), `title`, `ref` (référence, pour le rapprochement), `state`
+ * (statut du workflow), `phase`, ou `field:<clé du champ>`.
+ */
+export const IMPORT_TARGET_PATTERN = /^(|title|ref|state|phase|field:[a-z][a-z0-9_]*)$/;
+
+/** Taille maximale d'un fichier importé et nombre maximal de lignes de données. */
+export const IMPORT_MAX_BYTES = 10 * 1024 * 1024;
+export const IMPORT_MAX_ROWS = 5000;
+
+const pathParam = z.string().min(1).max(4096);
+
+export const importSettingsSchema = z.strictObject({
+  encoding: z.enum(IMPORT_ENCODINGS).optional(),
+  delimiter: z.enum(IMPORT_DELIMITERS).optional(),
+  /**
+   * Cible de chaque colonne, dans l'ordre des colonnes du fichier. Absent : correspondances proposées
+   * automatiquement. Doit avoir autant d'entrées que le fichier a de colonnes.
+   */
+  mapping: z.array(z.string().regex(IMPORT_TARGET_PATTERN).max(80)).max(500).optional(),
+  /**
+   * Correspondances de valeurs choisies par l'humain : cible (`state`, `phase`, `field:<clé>`) → valeur lue
+   * (telle qu'écrite dans le fichier, espaces de bord retirés) → clé retenue (état, phase ou option). `''` = laisser
+   * vide (choix explicite, affiché dans l'aperçu).
+   */
+  valueMappings: z.record(z.string().max(80), z.record(z.string().max(500), z.string().max(80))).optional(),
+  /** Décision par ligne (clé : index de la ligne de données, à partir de 0). Absent : décision proposée. */
+  decisions: z.record(z.string().regex(/^\d+$/), z.enum(IMPORT_DECISIONS)).optional(),
+});
+export type ImportSettings = z.infer<typeof importSettingsSchema>;
+
+/** Projet cible : existant, ou nouveau projet créé avec sa méthode au moment de l'exécution (jamais avant). */
+export const importTargetSchema = z.union([
+  z.strictObject({ projectId: idSchema }),
+  z.strictObject({
+    newProject: z.strictObject({
+      name: z.string().trim().min(1).max(200),
+      methodKey: z.string().min(1).max(120),
+      methodVersion: z.string().min(1).max(32).optional(),
+    }),
+  }),
+]);
+export type ImportTarget = z.infer<typeof importTargetSchema>;
+
+const previewParams = z.strictObject({
+  target: importTargetSchema,
+  sourcePath: pathParam,
+  typeKey: z.string().min(1).max(80),
+  settings: importSettingsSchema.optional(),
+});
+
+export const importsParams = {
+  /** Aperçu complet de l'import, sans aucune écriture. */
+  'imports.preview': previewParams,
+  /** Exécution de l'aperçu confirmé (empreinte identique), dans une seule transaction. */
+  'imports.execute': previewParams.extend({ fingerprint: z.string().min(1).max(128) }),
+  /** Lots d'import d'un projet (du plus récent au plus ancien). */
+  'imports.list': z.strictObject({ projectId: idSchema }),
+  /** Détail d'un lot : paramètres, fichier conservé, résultat de chaque ligne. */
+  'imports.get': z.strictObject({ id: idSchema }),
+  /**
+   * Annulation d'un lot (proposition du chantier) : possible tant que les objets créés ou mis à jour n'ont pas été
+   * modifiés depuis l'import et qu'aucun statut n'a été changé par une mise à jour ; refus expliqué sinon.
+   */
+  'imports.revert': z.strictObject({ id: idSchema, reason: z.string().trim().min(1).max(2000) }),
+  /** Écrit le compte rendu d'un lot en CSV (UTF-8 avec BOM, séparateur `;`) à l'emplacement choisi. */
+  'imports.exportReport': z.strictObject({ id: idSchema, targetPath: pathParam }),
+  /**
+   * Documents existants : liste les fichiers d'un dossier (sans sous-dossiers) comme documents à importer dans un
+   * projet dont la méthode a un type de trait `document`, avec rapprochement par titre. Aucune écriture.
+   */
+  'imports.scanDocuments': z.strictObject({ projectId: idSchema, directory: pathParam, typeKey: z.string().min(1).max(80).optional() }),
+  /**
+   * Enregistre le lot d'un import de documents réalisé par `documents.importFile` (appelé fichier par fichier par
+   * l'interface) : trace qui, quand, quel dossier, quels fichiers et quels résultats.
+   */
+  'imports.recordDocuments': z.strictObject({
+    projectId: idSchema,
+    directory: pathParam,
+    typeKey: z.string().min(1).max(80),
+    results: z
+      .array(
+        z.strictObject({
+          fileName: z.string().min(1).max(500),
+          outcome: z.enum(['created', 'skipped', 'error']),
+          itemId: idSchema.optional(),
+          message: z.string().max(2000).optional(),
+        }),
+      )
+      .min(1)
+      .max(IMPORT_MAX_ROWS),
+  }),
+} as const;
+
+/* ------------------------------------------------------------------ Résultats */
+
+export interface ImportTargetOption {
+  /** Valeur de correspondance (voir `IMPORT_TARGET_PATTERN`). */
+  key: string;
+  label: string;
+  kind: 'title' | 'ref' | 'state' | 'phase' | 'field';
+  fieldType: FieldType | null;
+  required: boolean;
+  /** Valeurs admises (états, phases, options), pour les correspondances de valeurs. */
+  values: { key: string; label: string }[];
+}
+
+export interface ImportColumn {
+  index: number;
+  header: string;
+  /** Cible retenue (`''` = ignorée). */
+  target: string;
+  /** Cible proposée automatiquement. */
+  suggested: string;
+  /** Premières valeurs non vides de la colonne. */
+  samples: string[];
+}
+
+/** Valeur lue qui ne correspond à aucun état, phase ou option : une correspondance humaine est nécessaire. */
+export interface ImportValueChoice {
+  target: string;
+  targetLabel: string;
+  raw: string;
+  /** Nombre de lignes concernées. */
+  count: number;
+  /** Clé choisie (`''` = laisser vide), `null` = pas encore choisie (les lignes sont en erreur). */
+  mappedTo: string | null;
+  /** Correspondance automatique (libellé ou clé identique), s'il y en a une. */
+  automatic: string | null;
+  candidates: { key: string; label: string }[];
+}
+
+export type ImportRowStatus = 'create' | 'update' | 'unchanged' | 'skip' | 'error';
+
+export interface ImportRowPreview {
+  /** Index de la ligne de données (0 = première ligne après l'en-tête). */
+  index: number;
+  /** Numéro de ligne dans le fichier (1 = première ligne physique). */
+  line: number;
+  title: string;
+  status: ImportRowStatus;
+  /** Décision proposée et décision retenue ; `null` pour une ligne en erreur. */
+  proposed: ImportDecision | null;
+  decision: ImportDecision | null;
+  allowed: ImportDecision[];
+  /** Objet existant rapproché. */
+  match: { itemId: string; ref: string; title: string; by: 'ref' | 'title' } | null;
+  /** Plusieurs objets possibles : aucun rapprochement automatique. */
+  ambiguous: { itemId: string; ref: string; title: string }[];
+  /** Ligne du fichier dont celle-ci est le doublon (même référence ou même titre). */
+  duplicateOf: number | null;
+  /** Valeurs converties, telles qu'elles seront enregistrées. */
+  cells: { target: string; label: string; raw: string; display: string }[];
+  /** Statut visé et étapes du workflow parcourues pour l'atteindre. */
+  state: { key: string; label: string; steps: string[] } | null;
+  /** Mise à jour : valeurs modifiées. */
+  changes: { label: string; before: string; after: string }[];
+  errors: { column: string | null; message: string }[];
+  warnings: string[];
+}
+
+export interface ImportSource {
+  fileName: string;
+  size: number;
+  sha256: string;
+  encoding: ImportEncoding;
+  /** Vrai si l'encodage a été déterminé automatiquement. */
+  encodingDetected: boolean;
+  bom: boolean;
+  delimiter: ImportDelimiter;
+  delimiterDetected: boolean;
+  headerLine: number;
+  dataRows: number;
+  emptyLines: number;
+}
+
+export interface ImportPreview {
+  project: { id: string | null; name: string; methodKey: string; methodVersion: string; isNew: boolean };
+  type: { key: string; label: string };
+  source: ImportSource;
+  columns: ImportColumn[];
+  targets: ImportTargetOption[];
+  valueChoices: ImportValueChoice[];
+  rows: ImportRowPreview[];
+  counts: Record<ImportRowStatus, number>;
+  /** Problèmes qui empêchent toute exécution (ex. aucune colonne pour le titre). */
+  problems: string[];
+  /** Empreinte de l'aperçu : à renvoyer à `imports.execute`. */
+  fingerprint: string;
+}
+
+export type ImportOutcome = 'created' | 'updated' | 'unchanged' | 'skipped' | 'error';
+
+export interface ImportRowResult {
+  index: number;
+  line: number;
+  outcome: ImportOutcome;
+  itemId: string | null;
+  ref: string | null;
+  title: string;
+  message: string | null;
+}
+
+export interface ImportBatch {
+  id: string;
+  projectId: string;
+  kind: 'items' | 'documents';
+  typeKey: string;
+  typeLabel: string;
+  /** Nom du fichier (ou du dossier pour un import de documents). */
+  fileName: string;
+  fileSha256: string | null;
+  size: number | null;
+  encoding: ImportEncoding | null;
+  delimiter: ImportDelimiter | null;
+  /** Copie du fichier source conservée dans l'espace (chemin relatif), si applicable. */
+  storedPath: string | null;
+  counts: Record<ImportOutcome, number>;
+  createdAt: string;
+  createdBy: string;
+  revertedAt: string | null;
+  revertedBy: string | null;
+  revertReason: string | null;
+  /** Annulation possible, sinon motifs du refus. */
+  revertible: { ok: boolean; reasons: string[] };
+}
+
+export interface ImportBatchDetail extends ImportBatch {
+  /** Paramètres confirmés (correspondances, décisions). */
+  settings: ImportSettings;
+  rows: ImportRowResult[];
+}
+
+export interface DocumentCandidate {
+  fileName: string;
+  path: string;
+  size: number;
+  extension: string;
+  /** Titre proposé : nom du fichier sans extension. */
+  title: string;
+  /** Document existant du même titre (normalisé) dans le projet. */
+  match: { itemId: string; ref: string; title: string } | null;
+  /** Motif si le fichier ne peut pas être importé (taille, fichier temporaire…). */
+  problem: string | null;
+}
+
+export interface DocumentScan {
+  directory: string;
+  types: { key: string; label: string }[];
+  typeKey: string | null;
+  files: DocumentCandidate[];
+}
+
+export interface ImportsResults {
+  'imports.preview': ImportPreview;
+  'imports.execute': ImportBatchDetail;
+  'imports.list': ImportBatch[];
+  'imports.get': ImportBatchDetail;
+  'imports.revert': ImportBatchDetail;
+  'imports.exportReport': { path: string };
+  'imports.scanDocuments': DocumentScan;
+  'imports.recordDocuments': ImportBatchDetail;
+}
 
 export type ImportsApi = ModuleApi<typeof importsParams, ImportsResults>;

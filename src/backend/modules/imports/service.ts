@@ -1,0 +1,732 @@
+/**
+ * Service d'import d'un projet déjà commencé (UC-06).
+ *
+ * - `preview` : lit le fichier, calcule le plan (logique pure `core/imports`) puis rejoue les écritures du noyau
+ *   dans une transaction **annulée** (un point de reprise par ligne) : contrôles bloquants de la méthode, champs
+ *   obligatoires, conditions de transition et révisions sont vérifiés exactement comme à l'exécution. Rien n'est
+ *   conservé : ni objet, ni événement, ni compteur de référence.
+ * - `execute` : refait la même analyse ; si son empreinte diffère de l'aperçu confirmé (fichier, correspondances,
+ *   objets du projet modifiés entre-temps), refus explicite. Sinon, une seule transaction : projet éventuel, objets
+ *   créés avec leur provenance `import`, mises à jour, transitions par le workflow, lot et résultat de chaque ligne,
+ *   événement d'historique. Le fichier source est conservé en lecture seule sous `files/imports/<lot>/`.
+ * Les écritures passent toutes par les services du noyau (`session.items`, `session.projects`).
+ */
+import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename, extname, join } from 'node:path';
+import type {
+  DocumentScan,
+  ImportBatch,
+  ImportBatchDetail,
+  ImportDelimiter,
+  ImportEncoding,
+  ImportOutcome,
+  ImportPreview,
+  ImportRowResult,
+  ImportSettings,
+  ImportTarget,
+} from '../../../core/contracts/api/imports';
+import { IMPORT_MAX_BYTES } from '../../../core/contracts/api/imports';
+import type { FieldValues, Item, MethodVersionRecord, Project } from '../../../core/contracts/entities';
+import { PosError, isPosErrorData, type Issue } from '../../../core/contracts/errors';
+import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import { newId } from '../../../core/domain/ids';
+import { findType, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { evaluateRules } from '../../../core/domain/rules';
+import { buildPlan, countStatuses, decodeBytes, detectDelimiter, normalizeLabel, readTable, reportCsv, toPreviewRow, type PlannedRow } from '../../../core/imports';
+import { checksumOf, sha256 } from '../../util/hash';
+import { parseJson } from '../../util/json';
+import { workspacePaths } from '../../workspace/layout';
+import type { WorkspaceSession } from '../../workspace/session';
+
+export const IMPORT_ENTITY = 'import';
+
+interface BatchRow {
+  id: string;
+  project_id: string;
+  kind: 'items' | 'documents';
+  type_key: string;
+  file_name: string;
+  file_sha256: string | null;
+  size: number | null;
+  encoding: string | null;
+  delimiter: string | null;
+  stored_path: string | null;
+  settings: string;
+  counts: string;
+  created_at: string;
+  created_by: string;
+  reverted_at: string | null;
+  reverted_by: string | null;
+  revert_reason: string | null;
+}
+
+interface RowRecord {
+  batch_id: string;
+  row_index: number;
+  line: number;
+  outcome: ImportOutcome;
+  item_id: string | null;
+  item_ref: string | null;
+  item_rev: number | null;
+  title: string;
+  message: string | null;
+  before: string | null;
+}
+
+/** État d'un objet avant sa mise à jour par un import (pour l'annulation du lot). */
+interface BeforeSnapshot {
+  title: string;
+  fields: FieldValues;
+  state: string | null;
+  phase: string | null;
+  stateChanged: boolean;
+}
+
+interface Analysis {
+  preview: ImportPreview;
+  plan: PlannedRow[];
+  context: { project: Project | null; method: MethodVersionRecord; def: MethodDefinition; type: ObjectTypeDef };
+  content: Uint8Array;
+  settings: ImportSettings;
+}
+
+/** Résultat de l'écriture d'une ligne. */
+interface Applied {
+  item: Item;
+  before: BeforeSnapshot | null;
+  warnings: string[];
+}
+
+class RollbackSignal extends Error {}
+
+const OUTCOME_OF_STATUS = { create: 'created', update: 'updated', unchanged: 'unchanged', skip: 'skipped', error: 'error' } as const;
+
+/** Messages lisibles d'une erreur du noyau (détails `Issue[]` ou `reasons`). */
+function errorMessages(e: unknown): string[] {
+  if (PosError.is(e)) {
+    const details = e.details as { reasons?: unknown } | Issue[] | undefined;
+    if (Array.isArray(details) && details.length) return details.map((i) => (i as Issue).message);
+    if (details && !Array.isArray(details) && Array.isArray(details.reasons) && details.reasons.length) return details.reasons.map(String);
+    return [e.message];
+  }
+  if (isPosErrorData(e)) return [e.message];
+  return [e instanceof Error ? e.message : String(e)];
+}
+
+function safeFileName(name: string): string {
+  const cleaned = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim();
+  return cleaned.slice(0, 150) || 'fichier';
+}
+
+function writeFileAtomic(target: string, content: Uint8Array | string, readOnly: boolean): void {
+  mkdirSync(join(target, '..'), { recursive: true });
+  const temp = `${target}.part`;
+  try {
+    if (existsSync(temp)) unlinkSync(temp);
+    const fd = openSync(temp, 'wx');
+    try {
+      writeFileSync(fd, content);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(temp, target);
+    if (readOnly) chmodSync(target, 0o444);
+  } catch (e) {
+    if (existsSync(temp)) unlinkSync(temp);
+    throw new PosError('INTERNAL', 'L’écriture du fichier a échoué ; rien n’a été enregistré.', { message: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+export class ImportService {
+  constructor(private readonly s: WorkspaceSession) {}
+
+  /* ------------------------------------------------------------------------------ Analyse */
+
+  private readSource(sourcePath: string): { content: Uint8Array; size: number } {
+    let size: number;
+    try {
+      const st = statSync(sourcePath);
+      if (!st.isFile()) throw new Error('not a file');
+      size = st.size;
+    } catch {
+      throw new PosError('NOT_FOUND', `Fichier introuvable ou illisible : ${sourcePath}`);
+    }
+    if (size > IMPORT_MAX_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${IMPORT_MAX_BYTES / 1024 / 1024} Mo pour un import.`);
+    const ext = extname(sourcePath).toLowerCase();
+    if (ext === '.xlsx' || ext === '.xls' || ext === '.ods') {
+      throw new PosError('UNSUPPORTED', 'Ce format de classeur n’est pas lu directement : enregistrez la feuille au format CSV depuis votre tableur, puis importez le fichier CSV.');
+    }
+    return { content: new Uint8Array(readFileSync(sourcePath)), size };
+  }
+
+  private targetContext(target: ImportTarget, typeKey: string): Analysis['context'] {
+    let project: Project | null = null;
+    let method: MethodVersionRecord;
+    if ('projectId' in target) {
+      project = this.s.projects.get(target.projectId);
+      method = this.s.methods.get(project.methodKey, project.methodVersion);
+    } else {
+      const version = target.newProject.methodVersion ?? this.s.methods.latestPublished(target.newProject.methodKey);
+      if (!version) throw new PosError('VALIDATION', 'Aucune version publiée de cette méthode n’est disponible.');
+      method = this.s.methods.get(target.newProject.methodKey, version);
+    }
+    const def = method.definition;
+    const type = findType(def, typeKey);
+    if (!type) throw new PosError('VALIDATION', `Le type « ${typeKey} » n’existe pas dans la méthode du projet.`);
+    return { project, method, def, type };
+  }
+
+  private analyse(p: { target: ImportTarget; sourcePath: string; typeKey: string; settings?: ImportSettings | undefined }): Analysis {
+    const settings = p.settings ?? {};
+    const { content, size } = this.readSource(p.sourcePath);
+    const context = this.targetContext(p.target, p.typeKey);
+    const { project, method, def, type } = context;
+    const decoded = decodeBytes(content, settings.encoding ?? 'auto');
+    const detected = settings.delimiter && settings.delimiter !== 'auto' ? null : detectDelimiter(decoded.text);
+    const delimiter: ImportDelimiter = detected ? detected.delimiter : (settings.delimiter as ImportDelimiter);
+    const table = readTable(decoded.text, delimiter);
+    const fileName = basename(p.sourcePath);
+    const existing = project ? this.s.items.list({ projectId: project.id }) : [];
+    const plan = buildPlan({ table, def, type, existing, currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null, settings, fileName });
+
+    const problems = [...plan.problems];
+    if (decoded.text.includes('�')) {
+      problems.push('Des caractères sont illisibles avec l’encodage choisi (UTF-8) : essayez « Windows-1252 ».');
+    }
+    for (const issue of table.issues) problems.push(issue.message);
+    if (project && project.status !== 'active') problems.push('Ce projet est clôturé ou archivé : il est consultable mais plus modifiable, l’import est impossible.');
+
+    // Contrôle par le noyau, dans une transaction annulée.
+    if (problems.length === 0) {
+      const simulation = this.simulate(context, p.target, plan.rows);
+      if (simulation.projectError) problems.push(simulation.projectError);
+      for (const row of plan.rows) {
+        const r = simulation.rows.get(row.index);
+        if (!r) continue;
+        if ('errors' in r) {
+          row.errors.push(...r.errors.map((message) => ({ column: null, message })));
+          row.status = 'error';
+          row.decision = null;
+          row.allowed = [];
+        } else {
+          row.warnings.push(...r.warnings);
+        }
+      }
+    }
+
+    const rows = plan.rows.map(toPreviewRow);
+    const preview: Omit<ImportPreview, 'fingerprint'> = {
+      project: project
+        ? { id: project.id, name: project.name, methodKey: method.key, methodVersion: method.version, isNew: false }
+        : { id: null, name: 'newProject' in p.target ? p.target.newProject.name : '', methodKey: method.key, methodVersion: method.version, isNew: true },
+      type: { key: type.key, label: type.label },
+      source: {
+        fileName,
+        size,
+        sha256: sha256(content),
+        encoding: decoded.encoding as ImportEncoding,
+        encodingDetected: decoded.detected,
+        bom: decoded.bom,
+        delimiter,
+        delimiterDetected: !!detected,
+        headerLine: table.headerLine,
+        dataRows: table.rows.length,
+        emptyLines: table.emptyLines,
+      },
+      columns: plan.columns,
+      targets: plan.targets,
+      valueChoices: plan.valueChoices,
+      rows,
+      counts: countStatuses(rows),
+      problems,
+    };
+    // Empreinte : l'aperçu tel qu'affiché + l'état des objets du projet (révisions) au moment de l'aperçu.
+    const fingerprint = checksumOf({ preview, target: p.target, revisions: existing.map((i) => [i.id, i.rev]), project: project ? [project.id, project.rev] : null });
+    return { preview: { ...preview, fingerprint }, plan: plan.rows, context, content, settings };
+  }
+
+  /** Rejoue les écritures dans une transaction annulée ; un point de reprise isole chaque ligne. */
+  private simulate(
+    context: Analysis['context'],
+    target: ImportTarget,
+    rows: PlannedRow[],
+  ): { projectError: string | null; rows: Map<number, { errors: string[] } | { warnings: string[] }> } {
+    const results = new Map<number, { errors: string[] } | { warnings: string[] }>();
+    let projectError: string | null = null;
+    const batchId = newId();
+    try {
+      this.s.tx(() => {
+        let projectId: string;
+        try {
+          projectId = this.ensureProject(context, target);
+        } catch (e) {
+          projectError = `Le projet ne peut pas être créé : ${errorMessages(e).join(' ; ')}`;
+          throw new RollbackSignal();
+        }
+        for (const row of rows) {
+          if (row.status !== 'create' && row.status !== 'update') continue;
+          this.s.db.exec('SAVEPOINT import_row');
+          try {
+            const applied = this.applyRow(projectId, context, row, batchId);
+            results.set(row.index, { warnings: applied.warnings });
+            this.s.db.exec('RELEASE import_row');
+          } catch (e) {
+            this.s.db.exec('ROLLBACK TO import_row');
+            this.s.db.exec('RELEASE import_row');
+            results.set(row.index, { errors: errorMessages(e) });
+          }
+        }
+        throw new RollbackSignal();
+      });
+    } catch (e) {
+      if (!(e instanceof RollbackSignal)) throw e;
+    }
+    return { projectError, rows: results };
+  }
+
+  private ensureProject(context: Analysis['context'], target: ImportTarget): string {
+    if ('projectId' in target) {
+      this.s.projects.assertWritable(this.s.projects.get(target.projectId));
+      return target.projectId;
+    }
+    return this.s.projects.create({ name: target.newProject.name, methodKey: context.method.key, methodVersion: context.method.version }).id;
+  }
+
+  /** Écrit une ligne par les services du noyau : création ou mise à jour, puis transitions du workflow. */
+  private applyRow(projectId: string, context: Analysis['context'], row: PlannedRow, batchId: string): Applied {
+    const { def, type } = context;
+    let item: Item;
+    let before: BeforeSnapshot | null = null;
+    if (row.decision === 'create') {
+      item = this.s.items.create({
+        projectId,
+        typeKey: type.key,
+        title: row.titleValue ?? '',
+        fields: row.patch,
+        ...(row.phaseValue !== undefined ? { phase: row.phaseValue } : {}),
+        origin: { kind: 'import', importId: batchId, sourceLabel: row.sourceLabel },
+        correlationId: batchId,
+      });
+    } else {
+      item = this.s.items.get(row.match!.itemId);
+      const fieldKeys = Object.keys(row.patch);
+      before = {
+        title: item.title,
+        fields: Object.fromEntries(fieldKeys.map((k) => [k, item.fields[k] ?? null])),
+        state: item.state,
+        phase: item.phase,
+        stateChanged: row.statePath.length > 0,
+      };
+      if (row.titleValue !== null || fieldKeys.length || row.phaseValue !== undefined) {
+        item = this.s.items.update({
+          id: item.id,
+          rev: item.rev,
+          ...(row.titleValue !== null ? { title: row.titleValue } : {}),
+          ...(fieldKeys.length ? { fields: row.patch } : {}),
+          ...(row.phaseValue !== undefined ? { phase: row.phaseValue } : {}),
+        });
+      }
+    }
+    for (const to of row.statePath) {
+      item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Import : statut repris de ${row.sourceLabel}` });
+    }
+    const workflow = findWorkflow(def, type.key);
+    const category = workflow?.states.find((s) => s.key === item.state)?.category ?? null;
+    const warnings = evaluateRules(type, { title: item.title, state: item.state, fields: item.fields, category }).warnings.map((w) => `Alerte de la méthode : ${w.message}`);
+    return { item, before, warnings };
+  }
+
+  preview(p: { target: ImportTarget; sourcePath: string; typeKey: string; settings?: ImportSettings | undefined }): ImportPreview {
+    return this.analyse(p).preview;
+  }
+
+  /* ----------------------------------------------------------------------------- Exécution */
+
+  execute(p: { target: ImportTarget; sourcePath: string; typeKey: string; settings?: ImportSettings | undefined; fingerprint: string }): ImportBatchDetail {
+    const a = this.analyse(p);
+    if (a.preview.problems.length) throw new PosError('VALIDATION', 'L’import ne peut pas être exécuté.', a.preview.problems.map((message) => ({ message })));
+    if (a.preview.fingerprint !== p.fingerprint) {
+      throw new PosError('CONFLICT', 'Le fichier, les correspondances ou les objets du projet ont changé depuis l’aperçu : rien n’a été importé. Vérifiez le nouvel aperçu puis confirmez à nouveau.');
+    }
+    const toWrite = a.plan.filter((r) => r.status === 'create' || r.status === 'update');
+    if (toWrite.length === 0) throw new PosError('VALIDATION', 'Aucune ligne à importer : toutes les lignes sont ignorées, inchangées ou en erreur.');
+
+    const batchId = newId();
+    const { source } = a.preview;
+    const relativePath = `files/imports/${batchId}/${safeFileName(source.fileName)}`;
+    const absolute = join(this.s.info.directory, relativePath);
+    writeFileAtomic(absolute, a.content, true);
+    try {
+      this.s.tx(() => {
+        const projectId = this.ensureProject(a.context, p.target);
+        const results = new Map<number, Applied>();
+        for (const row of toWrite) {
+          try {
+            results.set(row.index, this.applyRow(projectId, a.context, row, batchId));
+          } catch (e) {
+            throw new PosError('CONFLICT', `La ligne ${row.line} ne peut plus être importée (${errorMessages(e).join(' ; ')}) : rien n’a été importé. Relancez l’aperçu.`);
+          }
+        }
+        const outcomes: RowRecord[] = a.plan.map((row) => {
+          const applied = results.get(row.index);
+          const outcome = OUTCOME_OF_STATUS[row.status];
+          const item = applied?.item ?? (row.match ? { id: row.match.itemId, ref: row.match.ref, rev: null } : null);
+          const messages = [...row.errors.map((e) => (e.column ? `${e.column} : ${e.message}` : e.message)), ...row.warnings];
+          return {
+            batch_id: batchId,
+            row_index: row.index,
+            line: row.line,
+            outcome,
+            item_id: item?.id ?? null,
+            item_ref: item?.ref ?? null,
+            item_rev: applied ? applied.item.rev : null,
+            title: applied?.item.title ?? row.title,
+            message: messages.length ? messages.join(' ') : null,
+            before: applied?.before ? JSON.stringify(applied.before) : null,
+          };
+        });
+        const counts = this.countOutcomes(outcomes.map((o) => o.outcome));
+        this.s.db.run(
+          `INSERT INTO import_batches (id, project_id, kind, type_key, file_name, file_sha256, size, encoding, delimiter, stored_path, settings, counts, created_at, created_by)
+           VALUES (?, ?, 'items', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          batchId,
+          projectId,
+          a.context.type.key,
+          source.fileName,
+          source.sha256,
+          source.size,
+          source.encoding,
+          source.delimiter,
+          relativePath,
+          JSON.stringify(this.confirmedSettings(a)),
+          JSON.stringify(counts),
+          this.s.now(),
+          this.s.actor.name,
+        );
+        for (const o of outcomes) this.insertRow(o);
+        this.s.record({
+          projectId,
+          entityKind: IMPORT_ENTITY,
+          entityId: batchId,
+          action: 'created',
+          data: {
+            ref: 'Import',
+            title: source.fileName,
+            summary: `Import de « ${source.fileName} » (${a.context.type.label}) : ${this.countsText(counts)}`,
+            sha256: source.sha256,
+            counts,
+          },
+          correlationId: batchId,
+        });
+      });
+    } catch (e) {
+      removeQuietly(join(absolute, '..'));
+      throw e;
+    }
+    return this.get(batchId);
+  }
+
+  /** Paramètres effectivement confirmés (correspondances complètes et décisions retenues). */
+  private confirmedSettings(a: Analysis): ImportSettings {
+    return {
+      encoding: a.preview.source.encoding === 'utf-16le' ? 'auto' : a.preview.source.encoding,
+      delimiter: a.preview.source.delimiter,
+      mapping: a.preview.columns.map((c) => c.target),
+      valueMappings: a.settings.valueMappings ?? {},
+      decisions: Object.fromEntries(a.plan.filter((r) => r.decision).map((r) => [String(r.index), r.decision!])),
+    };
+  }
+
+  private countOutcomes(outcomes: ImportOutcome[]): Record<ImportOutcome, number> {
+    const counts: Record<ImportOutcome, number> = { created: 0, updated: 0, unchanged: 0, skipped: 0, error: 0 };
+    for (const o of outcomes) counts[o]++;
+    return counts;
+  }
+
+  private countsText(c: Record<ImportOutcome, number>): string {
+    return `${c.created} créé(s), ${c.updated} mis à jour, ${c.unchanged} inchangé(s), ${c.skipped} ignoré(s), ${c.error} en erreur`;
+  }
+
+  private insertRow(o: RowRecord): void {
+    this.s.db.run(
+      `INSERT INTO import_rows (batch_id, row_index, line, outcome, item_id, item_ref, item_rev, title, message, before) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      o.batch_id,
+      o.row_index,
+      o.line,
+      o.outcome,
+      o.item_id,
+      o.item_ref,
+      o.item_rev,
+      o.title,
+      o.message,
+      o.before,
+    );
+  }
+
+  /* ---------------------------------------------------------------------------------- Lots */
+
+  private batchRow(id: string): BatchRow {
+    const row = this.s.db.get<BatchRow>('SELECT * FROM import_batches WHERE id = ?', id);
+    if (!row) throw new PosError('NOT_FOUND', `Lot d’import introuvable : ${id}`);
+    return row;
+  }
+
+  private rowRecords(batchId: string): RowRecord[] {
+    return this.s.db.all<RowRecord>('SELECT * FROM import_rows WHERE batch_id = ? ORDER BY row_index', batchId);
+  }
+
+  private typeLabel(projectId: string, typeKey: string): string {
+    try {
+      const def = this.s.projects.methodOf(this.s.projects.get(projectId));
+      return findType(def, typeKey)?.label ?? typeKey;
+    } catch {
+      return typeKey;
+    }
+  }
+
+  /** Motifs empêchant l'annulation d'un lot (vide = annulation possible). */
+  private revertBlockers(b: BatchRow, rows: RowRecord[]): string[] {
+    if (b.reverted_at) return [`Ce lot a déjà été annulé le ${b.reverted_at.slice(0, 10)} par ${b.reverted_by}.`];
+    if (b.kind === 'documents') return ['L’annulation d’un import de documents n’est pas prise en charge : chaque document garde ses versions (supprimez-les depuis l’onglet Documents si nécessaire).'];
+    const reasons: string[] = [];
+    const project = this.s.projects.get(b.project_id);
+    if (project.status !== 'active') reasons.push('Le projet est clôturé ou archivé.');
+    for (const r of rows) {
+      if (r.outcome !== 'created' && r.outcome !== 'updated') continue;
+      const current = r.item_id ? this.s.db.get<{ rev: number; deleted_at: string | null; ref: string }>('SELECT rev, deleted_at, ref FROM items WHERE id = ?', r.item_id) : undefined;
+      if (!current) {
+        reasons.push(`L’objet de la ligne ${r.line} est introuvable.`);
+        continue;
+      }
+      if (current.deleted_at) reasons.push(`${current.ref} a été supprimé depuis l’import.`);
+      else if (Number(current.rev) !== Number(r.item_rev)) reasons.push(`${current.ref} a été modifié depuis l’import.`);
+      if (r.outcome === 'updated' && parseJson<BeforeSnapshot | null>(r.before ?? 'null', null)?.stateChanged) {
+        reasons.push(`L’import a changé le statut de ${current.ref} : ce changement ne s’annule que par le workflow, depuis la fiche de l’objet.`);
+      }
+    }
+    return reasons;
+  }
+
+  private toBatch(b: BatchRow, rows: RowRecord[]): ImportBatch {
+    const reasons = this.revertBlockers(b, rows);
+    return {
+      id: b.id,
+      projectId: b.project_id,
+      kind: b.kind,
+      typeKey: b.type_key,
+      typeLabel: this.typeLabel(b.project_id, b.type_key),
+      fileName: b.file_name,
+      fileSha256: b.file_sha256,
+      size: b.size === null ? null : Number(b.size),
+      encoding: b.encoding as ImportEncoding | null,
+      delimiter: b.delimiter as ImportDelimiter | null,
+      storedPath: b.stored_path,
+      counts: parseJson<Record<ImportOutcome, number>>(b.counts, { created: 0, updated: 0, unchanged: 0, skipped: 0, error: 0 }),
+      createdAt: b.created_at,
+      createdBy: b.created_by,
+      revertedAt: b.reverted_at,
+      revertedBy: b.reverted_by,
+      revertReason: b.revert_reason,
+      revertible: { ok: reasons.length === 0, reasons },
+    };
+  }
+
+  list(projectId: string): ImportBatch[] {
+    this.s.projects.get(projectId);
+    return this.s.db
+      .all<BatchRow>('SELECT * FROM import_batches WHERE project_id = ? ORDER BY created_at DESC, id DESC', projectId)
+      .map((b) => this.toBatch(b, this.rowRecords(b.id)));
+  }
+
+  get(id: string): ImportBatchDetail {
+    const b = this.batchRow(id);
+    const rows = this.rowRecords(id);
+    return {
+      ...this.toBatch(b, rows),
+      settings: parseJson<ImportSettings>(b.settings, {}),
+      rows: rows.map(
+        (r): ImportRowResult => ({
+          index: Number(r.row_index),
+          line: Number(r.line),
+          outcome: r.outcome,
+          itemId: r.item_id,
+          ref: r.item_ref,
+          title: r.title,
+          message: r.message,
+        }),
+      ),
+    };
+  }
+
+  /** Annule un lot : objets créés supprimés (suppression logique), objets mis à jour remis à leurs valeurs d'avant. */
+  revert(id: string, reason: string): ImportBatchDetail {
+    this.s.tx(() => {
+      const b = this.batchRow(id);
+      const rows = this.rowRecords(id);
+      const blockers = this.revertBlockers(b, rows);
+      if (blockers.length) throw new PosError('CONFLICT', 'Ce lot ne peut pas être annulé.', blockers.map((message) => ({ message })));
+      let deleted = 0;
+      let restored = 0;
+      for (const r of rows) {
+        if (r.outcome === 'created') {
+          this.s.items.delete({ id: r.item_id!, rev: Number(r.item_rev) });
+          deleted++;
+        } else if (r.outcome === 'updated') {
+          const before = parseJson<BeforeSnapshot | null>(r.before ?? 'null', null);
+          if (!before) continue;
+          const current = this.s.items.get(r.item_id!);
+          this.s.items.update({
+            id: current.id,
+            rev: current.rev,
+            ...(before.title !== current.title ? { title: before.title } : {}),
+            ...(Object.keys(before.fields).length ? { fields: before.fields } : {}),
+            ...(before.phase !== current.phase ? { phase: before.phase } : {}),
+          });
+          restored++;
+        }
+      }
+      const at = this.s.now();
+      this.s.db.run('UPDATE import_batches SET reverted_at = ?, reverted_by = ?, revert_reason = ? WHERE id = ?', at, this.s.actor.name, reason.trim(), id);
+      this.s.record({
+        projectId: b.project_id,
+        entityKind: IMPORT_ENTITY,
+        entityId: id,
+        action: 'imports.reverted',
+        data: {
+          ref: 'Import',
+          title: b.file_name,
+          summary: `Import de « ${b.file_name} » annulé : ${deleted} objet(s) supprimé(s), ${restored} remis à leurs valeurs d’avant — motif : « ${reason.trim()} »`,
+          reason: reason.trim(),
+        },
+        correlationId: id,
+      });
+    });
+    return this.get(id);
+  }
+
+  exportReport(id: string, targetPath: string): { path: string } {
+    const text = reportCsv(this.get(id));
+    const bom = '﻿';
+    const tmp = `${targetPath}.part`;
+    try {
+      writeFileSync(tmp, bom + text, 'utf8');
+      renameSync(tmp, targetPath);
+    } catch (e) {
+      removeQuietly(tmp);
+      throw new PosError('INTERNAL', 'Le compte rendu n’a pas pu être écrit à cet emplacement.', { message: e instanceof Error ? e.message : String(e) });
+    }
+    return { path: targetPath };
+  }
+
+  /* ----------------------------------------------------------------------------- Documents */
+
+  private documentTypes(def: MethodDefinition): ObjectTypeDef[] {
+    return typesWithTrait(def, 'document');
+  }
+
+  scanDocuments(p: { projectId: string; directory: string; typeKey?: string | undefined }): DocumentScan {
+    const project = this.s.projects.get(p.projectId);
+    const def = this.s.projects.methodOf(project);
+    const types = this.documentTypes(def);
+    if (types.length === 0) throw new PosError('VALIDATION', 'La méthode de ce projet n’a pas de type de document géré : l’import de documents n’est pas disponible.');
+    const type = p.typeKey ? types.find((t) => t.key === p.typeKey) : types[0];
+    if (!type) throw new PosError('VALIDATION', `Le type « ${p.typeKey} » n’est pas un type de document de la méthode.`);
+    let entries: string[];
+    try {
+      entries = readdirSync(p.directory, { withFileTypes: true })
+        .filter((e) => e.isFile())
+        .map((e) => e.name)
+        .sort((a, b) => a.localeCompare(b, 'fr'));
+    } catch {
+      throw new PosError('NOT_FOUND', `Dossier introuvable ou illisible : ${p.directory}`);
+    }
+    const existing = this.s.items.list({ projectId: project.id, typeKeys: [type.key] });
+    const byTitle = new Map(existing.map((i) => [normalizeLabel(i.title), i]));
+    const files = entries.map((name) => {
+      const path = join(p.directory, name);
+      const size = statSync(path).size;
+      const extension = extname(name).toLowerCase();
+      const title = (extension ? name.slice(0, -extension.length) : name).trim() || name;
+      const same = byTitle.get(normalizeLabel(title));
+      let problem: string | null = null;
+      if (name.startsWith('~$') || name.startsWith('.')) problem = 'Fichier temporaire ou caché : non importé.';
+      else if (size === 0) problem = 'Fichier vide : non importé.';
+      return { fileName: name, path, size, extension, title: title.slice(0, 500), match: same ? { itemId: same.id, ref: same.ref, title: same.title } : null, problem };
+    });
+    return { directory: p.directory, types: types.map((t) => ({ key: t.key, label: t.label })), typeKey: type.key, files };
+  }
+
+  recordDocuments(p: {
+    projectId: string;
+    directory: string;
+    typeKey: string;
+    results: { fileName: string; outcome: 'created' | 'skipped' | 'error'; itemId?: string | undefined; message?: string | undefined }[];
+  }): ImportBatchDetail {
+    const batchId = newId();
+    this.s.tx(() => {
+      const project = this.s.projects.get(p.projectId);
+      this.s.projects.assertWritable(project);
+      const def = this.s.projects.methodOf(project);
+      const type = this.documentTypes(def).find((t) => t.key === p.typeKey);
+      if (!type) throw new PosError('VALIDATION', `Le type « ${p.typeKey} » n’est pas un type de document de la méthode.`);
+      const rows: RowRecord[] = p.results.map((r, index) => {
+        let item: Item | null = null;
+        if (r.outcome === 'created') {
+          if (!r.itemId) throw new PosError('VALIDATION', `Ligne ${index + 1} : objet créé non indiqué.`);
+          item = this.s.items.get(r.itemId);
+          if (item.projectId !== project.id || item.typeKey !== type.key) throw new PosError('VALIDATION', `${item.ref} n’est pas un document de ce projet.`);
+        }
+        return {
+          batch_id: batchId,
+          row_index: index,
+          line: index + 1,
+          outcome: r.outcome,
+          item_id: item?.id ?? null,
+          item_ref: item?.ref ?? null,
+          item_rev: item?.rev ?? null,
+          title: item?.title ?? r.fileName,
+          message: r.outcome === 'created' ? `Fichier : ${r.fileName}` : r.message ?? null,
+          before: null,
+        };
+      });
+      const counts = this.countOutcomes(rows.map((r) => r.outcome));
+      const folder = basename(p.directory) || p.directory;
+      this.s.db.run(
+        `INSERT INTO import_batches (id, project_id, kind, type_key, file_name, settings, counts, created_at, created_by)
+         VALUES (?, ?, 'documents', ?, ?, ?, ?, ?, ?)`,
+        batchId,
+        project.id,
+        type.key,
+        folder,
+        JSON.stringify({ directory: p.directory }),
+        JSON.stringify(counts),
+        this.s.now(),
+        this.s.actor.name,
+      );
+      for (const r of rows) this.insertRow(r);
+      this.s.record({
+        projectId: project.id,
+        entityKind: IMPORT_ENTITY,
+        entityId: batchId,
+        action: 'created',
+        data: { ref: 'Import', title: folder, summary: `Import de documents du dossier « ${folder} » (${type.label}) : ${counts.created} importé(s), ${counts.skipped} ignoré(s), ${counts.error} en erreur`, counts },
+        correlationId: batchId,
+      });
+    });
+    return this.get(batchId);
+  }
+}
+
+/** Supprime un fichier ou un dossier (fichiers en lecture seule compris), sans lever d'erreur. */
+function removeQuietly(path: string): void {
+  try {
+    if (!existsSync(path)) return;
+    if (statSync(path).isDirectory()) for (const name of readdirSync(path)) chmodSync(join(path, name), 0o644);
+    else chmodSync(path, 0o644);
+    rmSync(path, { recursive: true, force: true });
+  } catch {
+    /* sans conséquence : le fichier orphelin n'est référencé par aucun lot */
+  }
+}
+
