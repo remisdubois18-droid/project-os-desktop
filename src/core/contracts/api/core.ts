@@ -62,6 +62,10 @@ export const coreParams = {
   'methods.updateDraft': z.strictObject({ key: z.string(), version: z.string(), definition: z.unknown() }),
   'methods.deleteDraft': methodRef,
   'methods.publish': methodRef,
+  /** Déprécie une version publiée (motif obligatoire) : plus proposée pour les nouveaux projets ni les migrations. */
+  'methods.deprecate': z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32), reason: shortText(1000).min(1) }),
+  /** Remet en service une version dépréciée. */
+  'methods.reinstate': methodRef,
   /**
    * Importe une définition publiée ailleurs (UC-13). Jamais de remplacement silencieux :
    * même clé et version déjà présentes → aucun changement si identique, CONFLICT sinon.
@@ -226,6 +230,8 @@ export interface CoreResults {
   'methods.updateDraft': MethodVersionRecord;
   'methods.deleteDraft': null;
   'methods.publish': MethodVersionRecord;
+  'methods.deprecate': MethodVersionRecord;
+  'methods.reinstate': MethodVersionRecord;
   'methods.importDefinition': { record: MethodVersionRecord; created: boolean };
   'projects.list': ProjectSummary[];
   'projects.get': ProjectDetail;

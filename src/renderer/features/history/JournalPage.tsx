@@ -27,6 +27,8 @@ export const ACTION_LABELS: Record<string, string> = {
   draft_deleted: 'Brouillon supprimé',
   imported: 'Import',
   published: 'Publication',
+  deprecated: 'Dépréciation',
+  reinstated: 'Remise en service',
   migrated: 'Migration de méthode',
   migration_reverted: 'Annulation de migration',
   milestone_decided: 'Décision de jalon',

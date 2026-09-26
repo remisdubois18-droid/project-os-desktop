@@ -26,6 +26,8 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'methods.updateDraft': (p) => s().methods.updateDraft(p.key, p.version, p.definition),
     'methods.deleteDraft': (p) => s().methods.deleteDraft(p.key, p.version),
     'methods.publish': (p) => s().methods.publish(p.key, p.version),
+    'methods.deprecate': (p) => s().methods.deprecate(p.key, p.version, p.reason),
+    'methods.reinstate': (p) => s().methods.reinstate(p.key, p.version),
     'methods.importDefinition': (p) => s().methods.importDefinition(p.definition),
 
     'projects.list': (p) => s().projects.list(p ?? {}),
