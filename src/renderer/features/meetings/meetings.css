@@ -1,0 +1,56 @@
+/* Module Réunions — classes préfixées « meetings- » (ne pas modifier styles.css). */
+.meetings-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
+.meetings-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+.meetings-list h3 { font-size: 0.95rem; margin: 14px 0 6px; }
+.meetings-schedule-btn { width: 100%; justify-content: center; }
+.meetings-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.meetings-row { width: 100%; display: grid; gap: 3px; justify-items: start; text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; padding: 7px 8px; font: inherit; color: inherit; cursor: pointer; }
+.meetings-row:hover { background: var(--surface-2); }
+.meetings-row.selected { border-color: var(--primary); background: var(--primary-soft); }
+.meetings-row-title { font-weight: 600; }
+.meetings-row-meta { color: var(--text-2); }
+.meetings-detail { min-width: 0; }
+.meetings-meeting-header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+.meetings-meeting-header h2 { margin: 0 0 6px; }
+.meetings-meeting-actions { display: flex; gap: 10px; align-items: flex-end; }
+.meetings-meeting-actions .form-field { margin-bottom: 0; }
+.meetings-no-audio { margin: 10px 0; padding: 6px 10px; border-left: 3px solid var(--border-strong); background: var(--surface-2); border-radius: 4px; }
+.meetings-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
+.meetings-block h3 { margin-top: 0; }
+.meetings-agenda { margin: 0 0 10px; padding-left: 22px; display: grid; gap: 6px; }
+.meetings-agenda li { padding: 4px 0; }
+.meetings-agenda-title { font-weight: 560; margin-right: 6px; }
+.meetings-agenda-tools { display: inline-flex; gap: 4px; margin-left: 8px; }
+.meetings-add-point label { font-weight: 560; white-space: nowrap; }
+.meetings-dossier-section h4 { margin: 12px 0 4px; font-size: 0.95rem; }
+.meetings-dossier, .meetings-attachments, .meetings-produced, .meetings-proposals { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.meetings-dossier li, .meetings-attachments li { display: flex; justify-content: space-between; gap: 10px; align-items: center; border-bottom: 1px solid var(--border); padding: 4px 0; }
+.meetings-inline-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 10px; }
+.meetings-inline-form label { display: block; font-weight: 560; margin-bottom: 4px; }
+.meetings-participants { margin-bottom: 6px; }
+.meetings-points { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.meetings-point { display: grid; gap: 6px; }
+.meetings-point-title { font-weight: 620; }
+.meetings-point-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.meetings-dirty { color: var(--warning); font-style: italic; }
+.meetings-alerts { margin: 8px 0; padding: 8px 12px; border: 1px solid #f0cf94; border-left-width: 4px; border-radius: 6px; background: var(--warning-soft); color: #6b4000; }
+.meetings-alerts ul { margin: 4px 0 0; padding-left: 18px; }
+.meetings-alert-kind { font-weight: 650; }
+.meetings-proposal { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 6px; }
+.meetings-proposal-head { display: flex; gap: 8px; align-items: center; }
+.meetings-proposal-tools { display: flex; gap: 6px; }
+.meetings-fields { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; }
+.meetings-fields div { display: flex; gap: 4px; }
+.meetings-fields dt { font-weight: 600; }
+.meetings-fields dt::after { content: ' :'; }
+.meetings-fields dd { margin: 0; }
+.meetings-excerpt { margin: 0; padding: 6px 10px; border-left: 3px solid var(--primary); background: var(--surface-2); white-space: pre-wrap; font-style: italic; }
+.meetings-minutes-sections textarea { font-family: inherit; }
+.meetings-publish { display: flex; gap: 12px; align-items: flex-end; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.meetings-publish .form-field { margin-bottom: 0; flex: 1; }
+.meetings-confirm { display: inline-flex; gap: 6px; align-items: center; color: var(--warning); }
+.meetings-version { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; margin-bottom: 8px; }
+.meetings-version summary { cursor: pointer; font-weight: 600; }
+.meetings-version-section h4 { margin: 10px 0 2px; font-size: 0.95rem; }
+.meetings-pre { white-space: pre-wrap; margin: 0; }
+@media (max-width: 1100px) { .meetings-layout { grid-template-columns: 1fr; } }

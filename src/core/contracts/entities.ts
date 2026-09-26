@@ -107,6 +107,54 @@ export interface ProjectDetail {
   method: MethodVersionRecord;
 }
 
+/* ------------------------------------------------------ Migration de méthode */
+
+/** Impact d'un changement de version de méthode sur un projet (UC-14). */
+export interface MigrationPlan {
+  projectId: Id;
+  methodKey: string;
+  fromVersion: string;
+  toVersion: string;
+  itemCount: number;
+  types: { typeKey: string; label: string; change: 'kept' | 'added' | 'removed'; itemCount: number }[];
+  fields: {
+    typeKey: string | null; // null = champ de la fiche projet
+    fieldKey: string;
+    label: string;
+    change: 'added' | 'removed' | 'type_changed' | 'options_removed' | 'became_required' | 'became_computed' | 'formula_changed';
+    /** Objets dont une valeur sera perdue, recalculée ou à compléter. */
+    affectedItems: number;
+  }[];
+  /** États qui n'existent plus et qui sont utilisés : une correspondance est requise. */
+  stateMappings: {
+    typeKey: string;
+    fromState: string;
+    fromLabel: string;
+    itemCount: number;
+    candidates: { key: string; label: string }[];
+    suggested: string;
+  }[];
+  /** Objets qui ne respecteraient pas un contrôle bloquant de la nouvelle version. */
+  ruleViolations: { itemId: Id; ref: string; messages: string[] }[];
+  /** Valeurs qui seraient perdues (conservées dans l'instantané et l'historique). */
+  dataLoss: { itemId: Id | null; ref: string; field: string; value: unknown }[];
+  /** Motifs empêchant la migration. */
+  blocking: string[];
+}
+
+export interface MigrationRecord {
+  id: Id;
+  projectId: Id;
+  fromVersion: string;
+  toVersion: string;
+  at: Timestamp;
+  by: string;
+  revertedAt: Timestamp | null;
+  revertedBy: string | null;
+  /** Vrai si aucune modification n'a eu lieu depuis : le retour arrière est possible. */
+  revertible: boolean;
+}
+
 /* ------------------------------------------------------------------ Objets */
 
 /**

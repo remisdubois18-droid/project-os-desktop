@@ -1,11 +1,145 @@
 /**
  * CONTRAT DE MODULE « backup » — responsable : Chantier A — Résilience de l'espace (UC-03, UC-37).
  * Les méthodes de ce module sont préfixées par `backup.`. Seul le responsable du module modifie ce fichier.
+ *
+ * - Sauvegarde, inspection, restauration, export lisible (UC-03) ;
+ * - journal d'audit de l'espace (UC-37) : méthodes `backup.audit*`, en lecture seule.
  */
-import { type ModuleApi } from './common';
+import { z } from 'zod';
+import type { BackupReason, BackupSummary } from '../../backup/format';
+import type { HistoryEvent } from '../entities';
+import { idSchema, noParams, type ModuleApi } from './common';
 
-export const backupParams = {} as const;
+const filePath = z.string().min(1).max(1024);
 
-export interface BackupResults {}
+/** Filtres du journal. `projectId: null` = événements de l'espace hors projet (méthodes, espace…). */
+const auditFilters = {
+  projectId: idSchema.nullable().optional(),
+  /** Types d'élément : genre d'entité (`project`, `link`, `method`…) ou type d'objet `item:<clé>`. */
+  elementTypes: z.array(z.string().min(1).max(160)).max(50).optional(),
+  actorIds: z.array(z.string().min(1).max(64)).max(50).optional(),
+  /** Bornes ISO 8601 : `from` inclus, `to` exclu. */
+  from: z.string().min(1).max(40).optional(),
+  to: z.string().min(1).max(40).optional(),
+  text: z.string().trim().max(200).optional(),
+};
+
+export const backupParams = {
+  /** Crée une archive `.posbackup` de l'espace ouvert à l'emplacement choisi (hors du dossier de l'espace). */
+  'backup.create': z.strictObject({ destination: filePath }),
+  /** Contrôle complet d'une archive sans rien modifier (format, empreintes, base, migrations). */
+  'backup.inspect': z.strictObject({ path: filePath }),
+  /** Restaure une archive dans un dossier vide ou inexistant ; n'ouvre pas l'espace restauré. */
+  'backup.restore': z.strictObject({ path: filePath, directory: filePath }),
+  /** Export JSON lisible et documenté de toutes les données de l'espace ouvert (format `project-os/export` v1). */
+  'backup.exportData': z.strictObject({ destination: filePath }),
+  /** Sauvegardes automatiques créées avant migration dans l'espace ouvert (plus récentes d'abord). */
+  'backup.listAutomatic': noParams,
+
+  /** Journal de l'espace, filtré et paginé (plus récents d'abord). */
+  'backup.auditQuery': z.strictObject({
+    ...auditFilters,
+    limit: z.number().int().min(1).max(200).optional(),
+    offset: z.number().int().min(0).optional(),
+  }),
+  /** Valeurs disponibles pour les filtres du journal. */
+  'backup.auditFacets': noParams,
+  /** Export CSV de tous les événements correspondant aux filtres. */
+  'backup.auditExportCsv': z.strictObject({ ...auditFilters, destination: filePath }),
+  /** Contrôle d'intégrité du journal : protections actives et continuité des numéros. */
+  'backup.auditIntegrity': noParams,
+} as const;
+
+export interface BackupInfo {
+  path: string;
+  /** Taille de l'archive en octets. */
+  size: number;
+  createdAt: string;
+  createdBy: { id: string; name: string } | null;
+  appVersion: string;
+  reason: BackupReason;
+  workspace: { id: string; name: string; createdAt: string };
+  migrations: string[];
+  pendingMigrations: string[];
+  summary: BackupSummary;
+}
+
+export interface BackupInspection extends BackupInfo {
+  /** Vrai : toutes les vérifications ont réussi (sinon l'appel échoue avec une erreur explicite). */
+  valid: true;
+  /** Migrations connues de ce logiciel non encore appliquées dans l'archive (appliquées à l'ouverture). */
+  migrationsToApply: string[];
+  checks: string[];
+}
+
+export interface RestoreResult {
+  directory: string;
+  workspace: { id: string; name: string };
+  summary: BackupSummary;
+}
+
+export interface ExportResult {
+  path: string;
+  size: number;
+  counts: { methods: number; projects: number; items: number; links: number; proposals: number; events: number; files: number };
+}
+
+export interface AutomaticBackup {
+  path: string;
+  fileName: string;
+  size: number;
+  createdAt: string;
+  appVersion: string;
+  pendingMigrations: string[];
+  /** Faux si l'archive est illisible (le message est dans `error`). */
+  valid: boolean;
+  error: string | null;
+}
+
+export interface AuditEvent extends HistoryEvent {
+  /** Libellé lisible de l'élément concerné (ex. `A-3 « Rédiger »`, nom du projet, `clé@version`). */
+  subject: string;
+  projectName: string | null;
+  /** Type d'objet si l'élément est un objet. */
+  itemTypeKey: string | null;
+}
+
+export interface AuditPage {
+  events: AuditEvent[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface AuditFacets {
+  projects: { id: string; name: string }[];
+  actors: { id: string; name: string }[];
+  /** Valeur de filtre (`project`, `item:action`…) et libellé lisible. */
+  elementTypes: { value: string; label: string }[];
+  hasWorkspaceEvents: boolean;
+}
+
+export interface AuditIntegrity {
+  ok: boolean;
+  events: number;
+  firstSeq: number | null;
+  lastSeq: number | null;
+  /** Numéros manquants dans la séquence (suppression hors application). */
+  missing: number;
+  protections: { noUpdate: boolean; noDelete: boolean };
+  messages: string[];
+}
+
+export interface BackupResults {
+  'backup.create': BackupInfo;
+  'backup.inspect': BackupInspection;
+  'backup.restore': RestoreResult;
+  'backup.exportData': ExportResult;
+  'backup.listAutomatic': AutomaticBackup[];
+  'backup.auditQuery': AuditPage;
+  'backup.auditFacets': AuditFacets;
+  'backup.auditExportCsv': { path: string; rows: number };
+  'backup.auditIntegrity': AuditIntegrity;
+}
 
 export type BackupApi = ModuleApi<typeof backupParams, BackupResults>;

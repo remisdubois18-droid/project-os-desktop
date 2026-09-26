@@ -256,6 +256,11 @@ input:disabled, select:disabled, textarea:disabled { background: var(--surface-2
 .calendar-chip { width: 100%; text-align: left; font: inherit; font-size: 0.78rem; background: var(--surface-2); border: none; border-left: 3px solid var(--primary); border-radius: 3px; padding: 1px 4px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .calendar-chip.closed { text-decoration: line-through; color: var(--muted); }
 
+.sheet-layout { display: grid; gap: 16px; max-width: 860px; }
+.migration-panel h2 { font-size: 1rem; }
+.migration-targets, .migration-history { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.migration-targets li, .migration-history li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.migration-plan h3 { margin-top: 18px; }
 .sheet { max-width: 860px; background: var(--surface); padding: 20px; border: 1px solid var(--border); border-radius: var(--radius); }
 .project-history .table { border: 1px solid var(--border); }
 

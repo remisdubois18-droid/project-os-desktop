@@ -1,0 +1,97 @@
+/** Schéma du module Réunions. Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
+import type { Migration } from '../../db/migrations';
+
+export const meetingsMigrations: Migration[] = [
+  {
+    id: 'meetings.0001_init',
+    description: 'Réunions : compléments, ordre du jour, participants, pièces jointes, propositions, comptes rendus',
+    up(db) {
+      db.exec(`
+        -- Compléments d'un objet réunion (créés à la première écriture).
+        CREATE TABLE meeting_details (
+          meeting_id TEXT PRIMARY KEY REFERENCES items (id),
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          meeting_type TEXT NOT NULL,
+          general_notes TEXT NOT NULL DEFAULT '',
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+
+        CREATE TABLE meeting_agenda (
+          id TEXT PRIMARY KEY,
+          meeting_id TEXT NOT NULL REFERENCES items (id),
+          position INTEGER NOT NULL,
+          title TEXT NOT NULL,
+          item_id TEXT REFERENCES items (id),
+          notes TEXT NOT NULL DEFAULT '',
+          uncertain INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE INDEX meeting_agenda_meeting ON meeting_agenda (meeting_id, position);
+
+        CREATE TABLE meeting_participants (
+          id TEXT PRIMARY KEY,
+          meeting_id TEXT NOT NULL REFERENCES items (id),
+          position INTEGER NOT NULL,
+          name TEXT NOT NULL,
+          role TEXT,
+          attendance TEXT NOT NULL CHECK (attendance IN ('unknown', 'present', 'excused', 'absent'))
+        );
+        CREATE INDEX meeting_participants_meeting ON meeting_participants (meeting_id, position);
+
+        -- Pièces jointes : fichiers copiés sous files/meetings/<réunion>/.
+        CREATE TABLE meeting_attachments (
+          id TEXT PRIMARY KEY,
+          meeting_id TEXT NOT NULL REFERENCES items (id),
+          file_name TEXT NOT NULL,
+          relative_path TEXT NOT NULL UNIQUE,
+          size INTEGER NOT NULL,
+          sha256 TEXT NOT NULL,
+          added_at TEXT NOT NULL,
+          added_by TEXT NOT NULL
+        );
+        CREATE INDEX meeting_attachments_meeting ON meeting_attachments (meeting_id);
+
+        -- Rattachement d'une proposition du noyau à la réunion et au point d'où elle vient.
+        CREATE TABLE meeting_proposals (
+          proposal_id TEXT PRIMARY KEY REFERENCES proposals (id),
+          meeting_id TEXT NOT NULL REFERENCES items (id),
+          agenda_id TEXT
+        );
+        CREATE INDEX meeting_proposals_meeting ON meeting_proposals (meeting_id);
+
+        -- Brouillon du compte rendu (un par réunion), corrigeable jusqu'à publication.
+        CREATE TABLE meeting_minutes_drafts (
+          meeting_id TEXT PRIMARY KEY REFERENCES items (id),
+          meeting_type TEXT NOT NULL,
+          sections TEXT NOT NULL,
+          generated_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1
+        );
+
+        -- Versions publiées : figées. Une correction est une nouvelle version.
+        CREATE TABLE meeting_minutes (
+          id TEXT PRIMARY KEY,
+          meeting_id TEXT NOT NULL REFERENCES items (id),
+          version INTEGER NOT NULL,
+          meeting_type TEXT NOT NULL,
+          sections TEXT NOT NULL,
+          published_at TEXT NOT NULL,
+          published_by TEXT NOT NULL,
+          reason TEXT,
+          checksum TEXT NOT NULL,
+          UNIQUE (meeting_id, version)
+        );
+        CREATE TRIGGER meeting_minutes_no_update BEFORE UPDATE ON meeting_minutes
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: compte rendu publié'); END;
+        CREATE TRIGGER meeting_minutes_no_delete BEFORE DELETE ON meeting_minutes
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: compte rendu publié'); END;
+      `);
+    },
+  },
+];

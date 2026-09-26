@@ -42,6 +42,12 @@ function describeEvent(ev: HistoryEvent, type: ObjectTypeDef | undefined, method
       return 'Suppression';
     case 'restored':
       return 'Restauration';
+    case 'migrated':
+    case 'migration_reverted': {
+      const d = ev.data as { fromVersion?: string; toVersion?: string } | null;
+      const what = ev.changes.map((c) => `${label(c.field)} : ${value(c.field, c.before)} → ${value(c.field, c.after)}`).join(' ; ');
+      return `${ev.action === 'migrated' ? `Migration ${d?.fromVersion ?? ''} → ${d?.toVersion ?? ''}` : 'Annulation de migration'}${what ? ` (${what})` : ''}`;
+    }
     default:
       return ev.action;
   }

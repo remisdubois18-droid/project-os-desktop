@@ -128,7 +128,7 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
         {active === 'cockpit' && <CockpitView ctx={ctx} />}
         {activeView && renderView(activeView, ctx)}
         {activeModuleTab && activeModuleTab.render(ctx)}
-        {active === 'sheet' && <ProjectSheet project={project} method={ctx.method} />}
+        {active === 'sheet' && <ProjectSheet key={`${project.id}:${project.rev}`} project={project} method={ctx.method} />}
         {active === 'history' && <ProjectHistory ctx={ctx} />}
       </div>
       {editor && (

@@ -128,5 +128,8 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-26 | API noyau / entités | `items.transition` accepte `derogation: { reason }` ; `TransitionOption.derogable` ; détails `TRANSITION_BLOCKED` : `{ reasons, derogable }` | Additif |
 | 2026-09-26 | Méthodes fournies | `builtin.simple` 1.2.0 : durée calculée, contrôle « échéance ≥ début », alerte « action en cours sans responsable » ; 1.1.0 figée | Additif |
 
+| 2026-09-26 | API noyau / entités | UC-14 : `projects.migrationPlan`, `projects.migrate`, `projects.migrations`, `projects.revertMigration` ; entités `MigrationPlan`, `MigrationRecord` | Additif |
+| 2026-09-26 | Schéma du noyau | Migration `core.0002_project_migrations` (instantanés de migration de projet) | Additif (appliquée à l'ouverture des espaces existants) |
+
 À l'intention du chantier B : l'éditeur du Studio devra, à terme, permettre de saisir formules, contrôles et
 transitions dérogeables ; en attendant, il doit **conserver** ces propriétés quand il réécrit une définition.
