@@ -48,7 +48,7 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 | C-4 `proposals.reject` sans contrôle | Corrigé dans le noyau, avec test |
 | C-5 Bouton « Marquer comme tenue » | Non retenu pour l'instant (le workflow du noyau suffit) |
 | Nouvelle fonction | « Modifier mon nom » dans le menu latéral (nom utilisé par l'historique) |
-| B-1 Mise en page des formulaires | Retenue pour la vague suivante (UC-08) : bloc `ObjectTypeDef.form` à concevoir avec les droits (UC-36) |
+| B-1 Mise en page des formulaires | Contrat et exécution faits : `ObjectTypeDef.form` (sections repliables), rendu dans la fiche ; édition dans le Studio à faire ; visibilité selon les droits avec UC-36 |
 | B-2 Phases exécutables | Pris en charge par la coordination avec UC-09/UC-20 (jalons) |
 | B-3 `methods.deprecate` | Fait : `methods.deprecate` (motif) et `methods.reinstate`, boutons du Studio, bandeau, journal |
 | B-4 Éditeur de formules | Retenu pour une vague ultérieure ; les formules sont conservées et affichées |
