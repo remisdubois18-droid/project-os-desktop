@@ -144,6 +144,7 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-26 | Méthodes fournies | `builtin.phases` 1.0.0 « Méthode par phases » (exemple générique : Cadrage, Réalisation, Clôture) ; type « Demande de changement » (trait `change`, arbitrage avec impact obligatoire) ; version figée (empreinte vérifiée) | Additif |
 | 2026-09-26 | Entités / API noyau | UC-19 : `baselines.list`, `baselines.capture` (changement lié facultatif, approuvé et unique), `baselines.compare` ; entités `Baseline`, `BaselineItem`, `BaselineComparison` ; événement `baseline_captured` | Additif |
 | 2026-09-26 | Schéma du noyau | Migration `core.0004_baselines` (`project_baselines` en ajout seul, déclencheurs `IMMUTABLE`) | Additif (appliquée à l'ouverture des espaces existants) |
+| 2026-09-26 | Interface (`features/types.ts`) | `ProjectTab.group` facultatif (`pilotage`, `vues`, `suivi`, `projet` ; défaut `suivi`) : onglets du projet regroupés sous des intitulés, sans défilement horizontal ; Risques, Budget et Charge rangés dans « Pilotage » | Additif |
 
 Décision de coordination sur la demande A-3 : la lecture **en lecture seule** des tables du noyau par le module
 `backup` (journal, export, résumé de sauvegarde) est tolérée. Toute évolution du schéma du noyau doit donc vérifier
