@@ -1,0 +1,410 @@
+/**
+ * Chantier A — sauvegarde, inspection, restauration, export (UC-03).
+ * Backend réel sur SQLite temporaire ; la « nouvelle installation » est une application avec un autre
+ * dossier de réglages (autre profil local).
+ */
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { readArchiveManifest } from '../../src/backend/modules/backup/archive';
+import { ZipReader, ZipWriter } from '../../src/backend/modules/backup/zip';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import type { BackendModule } from '../../src/backend/modules/types';
+
+const roots: string[] = [];
+const apps: BackendApp[] = [];
+afterEach(() => {
+  for (const a of apps.splice(0)) a.dispose();
+  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
+});
+
+function root(): string {
+  const r = mkdtempSync(join(tmpdir(), 'pos-backup-'));
+  roots.push(r);
+  mkdirSync(join(r, 'sorties'), { recursive: true });
+  return r;
+}
+
+function makeApp(r: string, installation: string, modules: BackendModule[] = BACKEND_MODULES, userName = 'Testeur'): BackendApp {
+  const app = new BackendApp({
+    settingsDir: join(r, `reglages-${installation}`),
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: join(r, 'espaces'),
+    defaultUserName: userName,
+    modules,
+  });
+  apps.push(app);
+  return app;
+}
+
+/** Espace peuplé : projets, objets (champs, états, révisions, suppression), liens, propositions, brouillon, fichier. */
+async function populate(app: BackendApp, dir: string) {
+  await app.call('workspace.create', { directory: dir, name: 'Espace à sauvegarder' });
+  const p1 = await app.call('projects.create', { name: 'Refonte intranet', code: 'INTRA', methodKey: 'builtin.simple', fields: { objectif: 'Moderniser' } });
+  const p2 = await app.call('projects.create', { name: 'Projet vierge', methodKey: 'builtin.blank' });
+  const a1 = await app.call('items.create', { projectId: p1.id, typeKey: 'action', title: 'Recenser les besoins', fields: { responsable: 'Alex', echeance: '2026-11-02', priorite: 'haute' } });
+  const a1b = await app.call('items.update', { id: a1.id, rev: a1.rev, title: 'Recenser les besoins métier' });
+  await app.call('items.transition', { id: a1.id, rev: a1b.rev, to: 'en_cours' });
+  const d1 = await app.call('items.create', { projectId: p1.id, typeKey: 'decision', title: 'Choisir la solution' });
+  const gone = await app.call('items.create', { projectId: p1.id, typeKey: 'action', title: 'À supprimer' });
+  await app.call('items.delete', { id: gone.id, rev: gone.rev });
+  await app.call('links.create', { projectId: p1.id, fromId: a1.id, toId: d1.id, kind: 'relates' });
+  const prop = await app.call('proposals.create', { projectId: p1.id, sourceKind: 'meeting', sourceExcerpt: 'Alex fera le point', targetTypeKey: 'action', payload: { title: 'Faire le point' } });
+  await app.call('proposals.accept', { id: prop.id, note: 'OK' });
+  await app.call('proposals.create', { projectId: p1.id, sourceKind: 'import', targetTypeKey: 'action', payload: { title: 'En attente' } });
+  await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.0.0' } });
+  mkdirSync(join(dir, 'files', 'demo', 'sous-dossier'), { recursive: true });
+  writeFileSync(join(dir, 'files', 'demo', 'compte-rendu.txt'), 'Contenu du compte rendu — accentué ✓\n');
+  writeFileSync(join(dir, 'files', 'demo', 'sous-dossier', 'image.bin'), Buffer.from(Array.from({ length: 4096 }, (_, i) => (i * 7919) % 256)));
+  return { p1, p2 };
+}
+
+/** État complet observable par l'API (base de comparaison après restauration). */
+async function snapshot(app: BackendApp) {
+  const projects = (await app.call('projects.list')).sort((a, b) => a.id.localeCompare(b.id));
+  const perProject = [];
+  for (const p of projects) {
+    perProject.push({
+      items: await app.call('items.list', { projectId: p.id, includeDeleted: true }),
+      links: await app.call('links.list', { projectId: p.id }),
+      proposals: await app.call('proposals.list', { projectId: p.id }),
+    });
+  }
+  const methods = [];
+  for (const m of await app.call('methods.list', { includeDrafts: true })) methods.push(await app.call('methods.get', { key: m.key, version: m.version }));
+  methods.sort((a, b) => `${a.key}@${a.version}`.localeCompare(`${b.key}@${b.version}`));
+  const history = await app.call('history.list', { limit: 1000 });
+  const ws = await app.call('workspace.current');
+  return { projects, perProject, methods, history, workspace: { id: ws!.id, name: ws!.name, createdAt: ws!.createdAt, modules: ws!.modules } };
+}
+
+function filesOf(dir: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const walk = (abs: string, rel: string) => {
+    if (!existsSync(abs)) return;
+    for (const n of readdirSync(abs, { withFileTypes: true })) {
+      if (n.isDirectory()) walk(join(abs, n.name), `${rel}/${n.name}`);
+      else out[`${rel}/${n.name}`] = readFileSync(join(abs, n.name)).toString('base64');
+    }
+  };
+  walk(join(dir, 'files'), 'files');
+  return out;
+}
+
+/** Réécrit une archive en transformant ses entrées (fabrication d'archives piégées ou modifiées). */
+function rewriteArchive(src: string, dest: string, transform: (name: string, data: Buffer) => { name: string; data: Buffer } | null, extra: { name: string; data: Buffer }[] = []): void {
+  const r = ZipReader.open(src);
+  const w = new ZipWriter(dest);
+  for (const e of r.entries) {
+    const t = transform(e.name, r.read(e));
+    if (t) w.add(t.name, t.data);
+  }
+  for (const x of extra) w.add(x.name, x.data);
+  w.finish();
+  r.close();
+}
+
+describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () => {
+  it('restitue à l’identique projets, objets, liens, propositions, méthodes, historique et fichiers', async () => {
+    const r = root();
+    const source = join(r, 'espaces', 'source');
+    const app1 = makeApp(r, 'poste1', BACKEND_MODULES, 'Camille');
+    await populate(app1, source);
+    const before = await snapshot(app1);
+    const filesBefore = filesOf(source);
+
+    const archive = join(r, 'sorties', 'sauvegarde.posbackup');
+    const info = await app1.call('backup.create', { destination: archive });
+    expect(info.path).toBe(archive);
+    expect(info.reason).toBe('manual');
+    expect(info.createdBy?.name).toBe('Camille');
+    expect(info.summary).toMatchObject({ projects: 2, items: 4, links: 1, proposals: 2, files: 2, events: before.history.length, lastEventSeq: before.history[0]!.seq });
+    expect(info.migrations).toContain('core.0001_init');
+    // Traçabilité : la sauvegarde est inscrite dans le journal de l'espace source.
+    expect((await app1.call('history.list', { limit: 1 }))[0]).toMatchObject({ action: 'backup.created', entityKind: 'workspace' });
+    // Aucun fichier temporaire ne subsiste à côté de l'archive ; verrou exclu.
+    expect(readdirSync(join(r, 'sorties'))).toEqual(['sauvegarde.posbackup']);
+    const entries = readArchiveManifest(archive).entries.map((e) => e.path).sort();
+    expect(entries).toEqual(['files/demo/compte-rendu.txt', 'files/demo/sous-dossier/image.bin', 'project-os-workspace.json', 'workspace.sqlite']);
+    app1.dispose();
+
+    // Nouvelle installation : autres réglages, autre profil, aucun espace connu.
+    const app2 = makeApp(r, 'poste2', BACKEND_MODULES, 'Dominique');
+    expect(await app2.call('workspace.recent')).toEqual([]);
+    const inspection = await app2.call('backup.inspect', { path: archive });
+    expect(inspection).toMatchObject({ valid: true, workspace: { name: 'Espace à sauvegarder' }, migrationsToApply: [] });
+    expect(inspection.checks.length).toBeGreaterThanOrEqual(4);
+
+    const target = join(r, 'restauration', 'espace restauré');
+    const restored = await app2.call('backup.restore', { path: archive, directory: target });
+    expect(restored.directory).toBe(target);
+    expect(restored.workspace.id).toBe(before.workspace.id);
+    expect(existsSync(join(target, '.project-os.lock'))).toBe(false);
+    expect(readdirSync(join(r, 'restauration'))).toEqual(['espace restauré']);
+    expect(existsSync(join(target, 'project-os-backup.json'))).toBe(false);
+
+    await app2.call('workspace.open', { directory: target });
+    const after = await snapshot(app2);
+    expect(after).toEqual(before);
+    expect(filesOf(target)).toEqual(filesBefore);
+    // L'espace restauré est pleinement utilisable.
+    const again = await app2.call('items.create', { projectId: before.projects[0]!.id, typeKey: 'action', title: 'Après restauration' });
+    expect(again.createdBy).toBe('Dominique');
+  });
+
+  it('restaure dans un dossier vide existant ; refuse un dossier non vide, un fichier ou l’espace ouvert', async () => {
+    const r = root();
+    const source = join(r, 'espaces', 'source');
+    const app = makeApp(r, 'poste1');
+    await populate(app, source);
+    const archive = join(r, 'sorties', 's.posbackup');
+    await app.call('backup.create', { destination: archive });
+
+    const empty = join(r, 'vide');
+    mkdirSync(empty);
+    await app.call('backup.restore', { path: archive, directory: empty });
+    expect(existsSync(join(empty, 'workspace.sqlite'))).toBe(true);
+
+    const occupied = join(r, 'occupe');
+    mkdirSync(occupied);
+    writeFileSync(join(occupied, 'note.txt'), 'à conserver');
+    await expect(app.call('backup.restore', { path: archive, directory: occupied })).rejects.toMatchObject({ code: 'WORKSPACE_EXISTS' });
+    expect(readdirSync(occupied)).toEqual(['note.txt']);
+    // Par-dessus un espace existant (l'espace restauré juste avant) : refus, rien n'est touché.
+    await expect(app.call('backup.restore', { path: archive, directory: empty })).rejects.toMatchObject({ code: 'WORKSPACE_EXISTS' });
+    writeFileSync(join(r, 'fichier'), 'x');
+    await expect(app.call('backup.restore', { path: archive, directory: join(r, 'fichier') })).rejects.toMatchObject({ code: 'WORKSPACE_EXISTS' });
+    await expect(app.call('backup.restore', { path: archive, directory: join(source, 'files', 'dedans') })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('backup.create', { destination: join(source, 'files', 'x.posbackup') })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('backup.create', { destination: join(r, 'absent', 'x.posbackup') })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Noms de fichiers en conflit de casse : refus explicite à la création (archive non restaurable sous Windows).
+    writeFileSync(join(source, 'files', 'demo', 'COMPTE-RENDU.txt'), 'y');
+    if (readdirSync(join(source, 'files', 'demo')).length === 3) {
+      await expect(app.call('backup.create', { destination: join(r, 'sorties', 'casse.posbackup') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/casse/) });
+      expect(existsSync(join(r, 'sorties', 'casse.posbackup'))).toBe(false);
+    }
+  });
+
+  it('exige un espace ouvert pour sauvegarder ou exporter, mais pas pour vérifier ou restaurer', async () => {
+    const r = root();
+    const app = makeApp(r, 'poste1');
+    await expect(app.call('backup.create', { destination: join(r, 'sorties', 'x.posbackup') })).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
+    await expect(app.call('backup.exportData', { destination: join(r, 'sorties', 'x.json') })).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
+    await expect(app.call('backup.inspect', { path: join(r, 'sorties', 'absent.posbackup') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('archives invalides : refusées avant toute écriture, espace ouvert intact (UC-03)', () => {
+  it('refuse archive tronquée, octet modifié, empreinte falsifiée, format inconnu, chemin dangereux, migration inconnue', async () => {
+    const r = root();
+    const source = join(r, 'espaces', 'source');
+    const app = makeApp(r, 'poste1');
+    const { p1 } = await populate(app, source);
+    const good = join(r, 'sorties', 'bonne.posbackup');
+    await app.call('backup.create', { destination: good });
+    const bytes = readFileSync(good);
+    const reference = await snapshot(app);
+
+    const cases: { name: string; make: (p: string) => void; code: string; message: RegExp }[] = [
+      {
+        name: 'tronquée',
+        make: (p) => {
+          writeFileSync(p, bytes);
+          truncateSync(p, Math.floor(bytes.length / 2));
+        },
+        code: 'WORKSPACE_INVALID',
+        message: /tronqu/,
+      },
+      {
+        name: 'octet modifié',
+        make: (p) => {
+          const b = Buffer.from(bytes);
+          const offset = ZipReader.open(good).entries.find((e) => e.name === 'workspace.sqlite')!.dataOffset + 100;
+          b[offset] = b[offset]! ^ 0xff;
+          writeFileSync(p, b);
+        },
+        code: 'WORKSPACE_INVALID',
+        message: /endommagée/,
+      },
+      {
+        name: 'contenu remplacé (CRC recalculé, empreinte du manifeste fausse)',
+        make: (p) => rewriteArchive(good, p, (name, data) => ({ name, data: name === 'files/demo/compte-rendu.txt' ? Buffer.from('falsifié') : data })),
+        code: 'WORKSPACE_INVALID',
+        message: /Taille incorrecte|Empreinte incorrecte/,
+      },
+      {
+        name: 'fichier ajouté non déclaré',
+        make: (p) => rewriteArchive(good, p, (name, data) => ({ name, data }), [{ name: 'files/intrus.txt', data: Buffer.from('x') }]),
+        code: 'WORKSPACE_INVALID',
+        message: /non déclarée/,
+      },
+      {
+        name: 'chemin dangereux',
+        make: (p) => rewriteArchive(good, p, (name, data) => ({ name, data }), [{ name: '../../evasion.txt', data: Buffer.from('x') }]),
+        code: 'WORKSPACE_INVALID',
+        message: /chemin non autorisé/,
+      },
+      {
+        name: 'entrée en double (casse différente)',
+        make: (p) => rewriteArchive(good, p, (name, data) => ({ name, data }), [{ name: 'files/DEMO/compte-rendu.txt', data: Buffer.from('x') }]),
+        code: 'WORKSPACE_INVALID',
+        message: /deux fois|non déclarée/,
+      },
+      {
+        name: 'format inconnu (manifeste étranger)',
+        make: (p) =>
+          rewriteArchive(good, p, (name, data) => ({ name, data: name === 'project-os-backup.json' ? Buffer.from(JSON.stringify({ format: 'autre/chose', formatVersion: 1 })) : data })),
+        code: 'WORKSPACE_INVALID',
+        message: /format inconnu/,
+      },
+      {
+        name: 'format de sauvegarde plus récent',
+        make: (p) =>
+          rewriteArchive(good, p, (name, data) => ({
+            name,
+            data: name === 'project-os-backup.json' ? Buffer.from(JSON.stringify({ ...JSON.parse(data.toString('utf8')), formatVersion: 99 })) : data,
+          })),
+        code: 'WORKSPACE_TOO_NEW',
+        message: /plus récent/,
+      },
+      { name: 'fichier texte', make: (p) => writeFileSync(p, 'ceci n’est pas une archive'), code: 'WORKSPACE_INVALID', message: /n’est pas une sauvegarde/ },
+      { name: 'fichier vide', make: (p) => writeFileSync(p, ''), code: 'WORKSPACE_INVALID', message: /n’est pas une sauvegarde/ },
+    ];
+
+    for (const c of cases) {
+      const bad = join(r, 'sorties', `${c.name}.posbackup`);
+      c.make(bad);
+      await expect(app.call('backup.inspect', { path: bad }), c.name).rejects.toMatchObject({ code: c.code, message: expect.stringMatching(c.message) });
+      const target = join(r, 'cibles', c.name, 'espace');
+      await expect(app.call('backup.restore', { path: bad, directory: target }), c.name).rejects.toMatchObject({ code: c.code });
+      expect(existsSync(join(r, 'cibles')), `${c.name} : aucun dossier ne doit subsister`).toBe(false);
+    }
+    expect(existsSync(join(r, 'evasion.txt'))).toBe(false);
+
+    // Migration inconnue : sauvegarde produite par une version « plus récente » (module supplémentaire).
+    app.dispose();
+    const future: BackendModule = { id: 'futur', migrations: [{ id: 'futur.0001_table', description: 'x', up: (db) => db.exec('CREATE TABLE futur_x (id TEXT)') }] };
+    const newer = makeApp(r, 'poste1', [...BACKEND_MODULES, future]);
+    await newer.call('workspace.open', { directory: source });
+    const fromFuture = join(r, 'sorties', 'future.posbackup');
+    await newer.call('backup.create', { destination: fromFuture });
+    newer.dispose();
+
+    const current = makeApp(r, 'poste3');
+    await current.call('workspace.create', { directory: join(r, 'espaces', 'courant'), name: 'Courant' });
+    const pc = await current.call('projects.create', { name: 'P', methodKey: 'builtin.simple' });
+    const eventsBefore = await current.call('history.list', { limit: 1000 });
+    await expect(current.call('backup.inspect', { path: fromFuture })).rejects.toMatchObject({ code: 'WORKSPACE_TOO_NEW', details: { unknownMigrations: ['futur.0001_table'] } });
+    await expect(current.call('backup.restore', { path: fromFuture, directory: join(r, 'cibles', 'futur') })).rejects.toMatchObject({ code: 'WORKSPACE_TOO_NEW' });
+    expect(existsSync(join(r, 'cibles'))).toBe(false);
+    // L'espace ouvert n'a pas été altéré par ces tentatives.
+    expect(await current.call('history.list', { limit: 1000 })).toEqual(eventsBefore);
+    expect((await current.call('workspace.current'))?.name).toBe('Courant');
+    await current.call('items.create', { projectId: pc.id, typeKey: 'action', title: 'Toujours utilisable' });
+    current.dispose();
+
+    // L'espace source est toujours identique (hors l'événement de sauvegarde).
+    const check = makeApp(r, 'poste1', [...BACKEND_MODULES, future]);
+    await check.call('workspace.open', { directory: source });
+    expect((await check.call('items.list', { projectId: p1.id, includeDeleted: true }))).toEqual(reference.perProject[reference.projects.findIndex((p) => p.id === p1.id)]!.items);
+  });
+});
+
+describe('sauvegarde automatique avant migration (crochet beforeMigrate)', () => {
+  const demo: BackendModule = {
+    id: 'demo',
+    migrations: [{ id: 'demo.0001_table', description: 'table de démonstration', up: (db) => db.exec('CREATE TABLE demo_x (id TEXT)') }],
+  };
+
+  it('crée une sauvegarde restaurable avant une nouvelle migration de module, exclue des sauvegardes suivantes', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'e');
+    const v1 = makeApp(r, 'poste1');
+    await populate(v1, dir);
+    const eventsV1 = await v1.call('history.list', { limit: 1000 });
+    expect(await v1.call('backup.listAutomatic')).toEqual([]);
+    v1.dispose();
+
+    const v2 = makeApp(r, 'poste1', [...BACKEND_MODULES, demo]);
+    const info = await v2.call('workspace.open', { directory: dir });
+    expect(info.modules).toContain('demo');
+    const autos = await v2.call('backup.listAutomatic');
+    expect(autos).toHaveLength(1);
+    expect(autos[0]).toMatchObject({ valid: true, pendingMigrations: ['demo.0001_table'], appVersion: '0.0.0-test' });
+    expect(autos[0]!.path.startsWith(join(dir, 'files', 'backup', 'auto'))).toBe(true);
+    const inspected = await v2.call('backup.inspect', { path: autos[0]!.path });
+    expect(inspected).toMatchObject({ reason: 'before-migration', migrationsToApply: ['demo.0001_table'], createdBy: null });
+    expect(inspected.migrations).not.toContain('demo.0001_table');
+    expect(inspected.summary.events).toBe(eventsV1.length);
+
+    // La sauvegarde manuelle suivante n'embarque pas les sauvegardes automatiques.
+    const manual = join(r, 'sorties', 'apres.posbackup');
+    await v2.call('backup.create', { destination: manual });
+    expect(readArchiveManifest(manual).entries.some((e) => e.path.startsWith('files/backup/'))).toBe(false);
+
+    // Réouverture sans nouvelle migration : pas de nouvelle sauvegarde automatique.
+    v2.dispose();
+    const v3 = makeApp(r, 'poste1', [...BACKEND_MODULES, demo]);
+    await v3.call('workspace.open', { directory: dir });
+    expect(await v3.call('backup.listAutomatic')).toHaveLength(1);
+
+    // La sauvegarde automatique se restaure avec la version d'avant la migration.
+    const restored = join(r, 'retour-arriere');
+    await v3.call('backup.restore', { path: autos[0]!.path, directory: restored });
+    v3.dispose();
+    const old = makeApp(r, 'poste2');
+    const reopened = await old.call('workspace.open', { directory: restored });
+    expect(reopened.modules).not.toContain('demo');
+    expect(await old.call('history.list', { limit: 1000 })).toEqual(eventsV1);
+  });
+
+  it('un échec de la sauvegarde automatique annule l’ouverture sans migrer', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'e');
+    const v1 = makeApp(r, 'poste1');
+    await v1.call('workspace.create', { directory: dir, name: 'E' });
+    v1.dispose();
+    // Un fichier occupe l'emplacement du dossier des sauvegardes automatiques : écriture impossible.
+    writeFileSync(join(dir, 'files', 'backup'), 'obstacle');
+
+    const v2 = makeApp(r, 'poste1', [...BACKEND_MODULES, demo]);
+    await expect(v2.call('workspace.open', { directory: dir })).rejects.toMatchObject({
+      code: 'INTERNAL',
+      message: expect.stringMatching(/sauvegarde automatique.*ouverture annulée/),
+    });
+    expect(v2.currentSession).toBeNull();
+    v2.dispose();
+    expect(existsSync(join(dir, '.project-os.lock'))).toBe(false);
+    const v3 = makeApp(r, 'poste1');
+    const info = await v3.call('workspace.open', { directory: dir });
+    expect(info.modules).not.toContain('demo');
+  });
+});
+
+describe('export lisible des données (D-02)', () => {
+  it('exporte méthodes (brouillons compris), projets, objets supprimés, liens, propositions, historique et fichiers', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'e');
+    const app = makeApp(r, 'poste1');
+    await populate(app, dir);
+    const events = await app.call('history.list', { limit: 1000 });
+    const dest = join(r, 'sorties', 'export.json');
+    const res = await app.call('backup.exportData', { destination: dest });
+    expect(res.counts).toMatchObject({ projects: 2, items: 4, links: 1, proposals: 2, events: events.length, files: 2 });
+    const doc = JSON.parse(readFileSync(dest, 'utf8'));
+    expect(doc).toMatchObject({ format: 'project-os/export', formatVersion: 1, workspace: { name: 'Espace à sauvegarder' } });
+    expect(Object.keys(doc.documentation)).toEqual(expect.arrayContaining(['methods', 'projects', 'items', 'links', 'proposals', 'events', 'files']));
+    expect(doc.methods.some((m: { status: string; definition: unknown }) => m.status === 'draft' && m.definition)).toBe(true);
+    expect(doc.items.some((i: { deletedAt: string | null }) => i.deletedAt !== null)).toBe(true);
+    expect(doc.events.map((e: { seq: number }) => e.seq)).toEqual(events.map((e) => e.seq).reverse());
+    expect(doc.files.map((f: { path: string }) => f.path).sort()).toEqual(['files/demo/compte-rendu.txt', 'files/demo/sous-dossier/image.bin']);
+    expect(readdirSync(join(r, 'sorties'))).toEqual(['export.json']);
+    expect((await app.call('history.list', { limit: 1 }))[0]).toMatchObject({ action: 'data.exported' });
+    await expect(app.call('backup.exportData', { destination: join(dir, 'export.json') })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+});

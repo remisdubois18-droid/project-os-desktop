@@ -1,0 +1,307 @@
+/**
+ * Journal d'audit de l'espace (UC-37) : consultation filtrée, export CSV, contrôle d'intégrité.
+ * Lecture seule sur les tables du noyau (`events`, `items`, `projects`, `proposals`) : aucune écriture.
+ */
+import type { AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
+import type { Change } from '../../../core/contracts/entities';
+import { toCsv } from '../../../core/backup/csv';
+import type { Db } from '../../db/sqlite';
+import { parseJson } from '../../util/json';
+import type { WorkspaceSession } from '../../workspace/session';
+
+export interface AuditFilters {
+  projectId?: string | null | undefined;
+  elementTypes?: string[] | undefined;
+  actorIds?: string[] | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  text?: string | undefined;
+}
+
+/** Libellés neutres des genres d'entité du noyau (les types d'objets prennent le libellé de la méthode). */
+export const ENTITY_KIND_LABELS: Record<string, string> = {
+  workspace: 'Espace',
+  method: 'Méthode',
+  project: 'Projet',
+  item: 'Objet',
+  link: 'Lien',
+  proposal: 'Proposition',
+};
+
+interface Row {
+  seq: number;
+  id: string;
+  at: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  project_id: string | null;
+  entity_kind: string;
+  entity_id: string;
+  action: string;
+  changes: string;
+  data: string | null;
+  correlation_id: string | null;
+  item_ref: string | null;
+  item_title: string | null;
+  item_type: string | null;
+  project_name: string | null;
+}
+
+const FROM = `FROM events e
+  LEFT JOIN items i ON e.entity_kind = 'item' AND i.id = e.entity_id
+  LEFT JOIN projects p ON p.id = e.project_id`;
+
+const likeEscape = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+function whereClause(f: AuditFilters): { sql: string; params: unknown[] } {
+  const conds: string[] = [];
+  const params: unknown[] = [];
+  if (f.projectId === null) conds.push('e.project_id IS NULL');
+  else if (f.projectId !== undefined) {
+    conds.push('e.project_id = ?');
+    params.push(f.projectId);
+  }
+  if (f.elementTypes && f.elementTypes.length > 0) {
+    const ors = f.elementTypes.map((t) => {
+      if (t.startsWith('item:')) {
+        params.push(t.slice(5));
+        return `(e.entity_kind = 'item' AND i.type_key = ?)`;
+      }
+      params.push(t);
+      return 'e.entity_kind = ?';
+    });
+    conds.push(`(${ors.join(' OR ')})`);
+  }
+  if (f.actorIds && f.actorIds.length > 0) {
+    conds.push(`e.actor_id IN (${f.actorIds.map(() => '?').join(', ')})`);
+    params.push(...f.actorIds);
+  }
+  if (f.from) {
+    conds.push('e.at >= ?');
+    params.push(f.from);
+  }
+  if (f.to) {
+    conds.push('e.at < ?');
+    params.push(f.to);
+  }
+  if (f.text) {
+    const cols = ['e.action', 'e.actor_name', 'e.entity_id', 'e.changes', 'e.data', 'i.ref', 'i.title', 'p.name'];
+    conds.push(`(${cols.map((c) => `${c} LIKE ? ESCAPE '\\'`).join(' OR ')})`);
+    params.push(...cols.map(() => likeEscape(f.text!)));
+  }
+  return { sql: conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '', params };
+}
+
+export class AuditService {
+  constructor(private readonly s: WorkspaceSession) {}
+
+  private get db(): Db {
+    return this.s.db;
+  }
+
+  private rows(f: AuditFilters, limit: number, offset: number): Row[] {
+    const w = whereClause(f);
+    return this.db.all<Row>(
+      `SELECT e.*, i.ref AS item_ref, i.title AS item_title, i.type_key AS item_type, p.name AS project_name
+       ${FROM} ${w.sql} ORDER BY e.seq DESC LIMIT ? OFFSET ?`,
+      ...w.params,
+      limit,
+      offset,
+    );
+  }
+
+  private enrich(rows: Row[]): AuditEvent[] {
+    // Libellés des éléments référencés indirectement (liens, propositions).
+    const linkItemIds = new Set<string>();
+    const proposalIds: string[] = [];
+    for (const r of rows) {
+      if (r.entity_kind === 'link') {
+        const d = parseJson<{ fromId?: string; toId?: string }>(r.data, {});
+        if (d.fromId) linkItemIds.add(d.fromId);
+        if (d.toId) linkItemIds.add(d.toId);
+      }
+      if (r.entity_kind === 'proposal') proposalIds.push(r.entity_id);
+    }
+    const refs = new Map<string, string>();
+    if (linkItemIds.size > 0) {
+      const ids = [...linkItemIds];
+      for (const x of this.db.all<{ id: string; ref: string }>(`SELECT id, ref FROM items WHERE id IN (${ids.map(() => '?').join(', ')})`, ...ids)) refs.set(x.id, x.ref);
+    }
+    const proposals = new Map<string, string>();
+    if (proposalIds.length > 0) {
+      for (const x of this.db.all<{ id: string; payload: string }>(`SELECT id, payload FROM proposals WHERE id IN (${proposalIds.map(() => '?').join(', ')})`, ...proposalIds)) {
+        proposals.set(x.id, parseJson<{ title?: string }>(x.payload, {}).title ?? '');
+      }
+    }
+    const projectNames = new Map(this.db.all<{ id: string; name: string }>('SELECT id, name FROM projects').map((p) => [p.id, p.name]));
+    const workspaceName = this.s.info.name;
+
+    return rows.map((r) => {
+      const data = parseJson<unknown>(r.data, null);
+      const d = (data ?? {}) as Record<string, unknown>;
+      let subject: string;
+      switch (r.entity_kind) {
+        case 'item': {
+          const ref = r.item_ref ?? (typeof d.ref === 'string' ? d.ref : null);
+          const title = r.item_title ?? (typeof d.title === 'string' ? d.title : null);
+          subject = `${ref ?? r.entity_id}${title ? ` « ${title} »` : ''}`;
+          break;
+        }
+        case 'project':
+          subject = projectNames.get(r.entity_id) ?? r.project_name ?? r.entity_id;
+          break;
+        case 'link': {
+          const from = typeof d.fromId === 'string' ? (refs.get(d.fromId) ?? '?') : '?';
+          const to = typeof d.toId === 'string' ? (refs.get(d.toId) ?? '?') : '?';
+          subject = `${from} → ${to}${typeof d.kind === 'string' ? ` (${d.kind})` : ''}`;
+          break;
+        }
+        case 'proposal': {
+          const title = proposals.get(r.entity_id);
+          subject = title ? `« ${title} »` : r.entity_id;
+          break;
+        }
+        case 'workspace':
+          subject = workspaceName;
+          break;
+        default:
+          subject = r.entity_id;
+      }
+      return {
+        seq: Number(r.seq),
+        id: r.id,
+        at: r.at,
+        actorId: r.actor_id,
+        actorName: r.actor_name,
+        projectId: r.project_id,
+        entityKind: r.entity_kind,
+        entityId: r.entity_id,
+        action: r.action,
+        changes: parseJson<Change[]>(r.changes, []),
+        data,
+        correlationId: r.correlation_id,
+        subject,
+        projectName: r.project_id ? (projectNames.get(r.project_id) ?? r.project_name) : null,
+        itemTypeKey: r.item_type,
+      };
+    });
+  }
+
+  query(f: AuditFilters & { limit?: number | undefined; offset?: number | undefined }): AuditPage {
+    const limit = f.limit ?? 50;
+    const offset = f.offset ?? 0;
+    const w = whereClause(f);
+    const total = Number(this.db.get<{ n: number }>(`SELECT COUNT(*) AS n ${FROM} ${w.sql}`, ...w.params)?.n ?? 0);
+    return { events: this.enrich(this.rows(f, limit, offset)), total, limit, offset };
+  }
+
+  /** Tous les événements correspondant aux filtres, par lots (export). */
+  *all(f: AuditFilters, batch = 500): Generator<AuditEvent[]> {
+    for (let offset = 0; ; offset += batch) {
+      const rows = this.rows(f, batch, offset);
+      if (rows.length === 0) return;
+      yield this.enrich(rows);
+      if (rows.length < batch) return;
+    }
+  }
+
+  facets(): AuditFacets {
+    const projects = this.db.all<{ id: string; name: string }>(
+      'SELECT DISTINCT p.id, p.name FROM events e JOIN projects p ON p.id = e.project_id ORDER BY p.name',
+    );
+    const actors = this.db
+      .all<{ id: string; name: string | null }>(
+        `SELECT e.actor_id AS id,
+                (SELECT e2.actor_name FROM events e2 WHERE e2.actor_id = e.actor_id ORDER BY e2.seq DESC LIMIT 1) AS name
+         FROM events e WHERE e.actor_id IS NOT NULL GROUP BY e.actor_id`,
+      )
+      .map((a) => ({ id: a.id, name: a.name ?? a.id }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+
+    const kinds = this.db.all<{ k: string }>('SELECT DISTINCT entity_kind AS k FROM events ORDER BY entity_kind').map((r) => r.k);
+    const itemTypes = this.db.all<{ type_key: string; method_key: string; method_version: string }>(
+      `SELECT DISTINCT i.type_key, p.method_key, p.method_version
+       FROM events e JOIN items i ON e.entity_kind = 'item' AND i.id = e.entity_id JOIN projects p ON p.id = i.project_id`,
+    );
+    const typeLabels = new Map<string, Set<string>>();
+    for (const t of itemTypes) {
+      let label = t.type_key;
+      try {
+        label = this.s.methods.definition(t.method_key, t.method_version).objectTypes.find((o) => o.key === t.type_key)?.label ?? t.type_key;
+      } catch {
+        /* méthode introuvable : clé brute */
+      }
+      if (!typeLabels.has(t.type_key)) typeLabels.set(t.type_key, new Set());
+      typeLabels.get(t.type_key)!.add(label);
+    }
+    const elementTypes: { value: string; label: string }[] = [];
+    for (const k of kinds) {
+      if (k === 'item') {
+        for (const [key, labels] of [...typeLabels].sort((a, b) => a[0].localeCompare(b[0]))) {
+          elementTypes.push({ value: `item:${key}`, label: `Objet — ${[...labels].join(' / ')}` });
+        }
+        continue;
+      }
+      elementTypes.push({ value: k, label: ENTITY_KIND_LABELS[k] ?? k });
+    }
+    const hasWorkspaceEvents = !!this.db.get('SELECT 1 AS x FROM events WHERE project_id IS NULL LIMIT 1');
+    return { projects, actors, elementTypes, hasWorkspaceEvents };
+  }
+
+  integrity(): AuditIntegrity {
+    const triggers = new Set(
+      this.db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'events'`).map((t) => t.name),
+    );
+    const stats = this.db.get<{ n: number; lo: number | null; hi: number | null }>('SELECT COUNT(*) AS n, MIN(seq) AS lo, MAX(seq) AS hi FROM events');
+    const n = Number(stats?.n ?? 0);
+    const seqRow = this.db.get<{ seq: number }>(`SELECT seq FROM sqlite_sequence WHERE name = 'events'`);
+    const highest = Math.max(Number(stats?.hi ?? 0), Number(seqRow?.seq ?? 0));
+    const missing = Math.max(0, highest - n);
+    const protections = { noUpdate: triggers.has('events_no_update'), noDelete: triggers.has('events_no_delete') };
+    const messages: string[] = [];
+    messages.push(
+      protections.noUpdate && protections.noDelete
+        ? 'Protections actives : la base refuse toute modification ou suppression d’événement.'
+        : 'Attention : les protections du journal sont absentes ou incomplètes.',
+    );
+    messages.push(missing === 0 ? `Numérotation continue : ${n} événement(s), sans lacune.` : `Attention : ${missing} numéro(s) d’événement manquant(s).`);
+    return {
+      ok: protections.noUpdate && protections.noDelete && missing === 0,
+      events: n,
+      firstSeq: stats?.lo === null || stats?.lo === undefined ? null : Number(stats.lo),
+      lastSeq: stats?.hi === null || stats?.hi === undefined ? null : Number(stats.hi),
+      missing,
+      protections,
+      messages,
+    };
+  }
+
+  /** Contenu CSV de tous les événements filtrés (colonnes documentées dans la fiche du chantier A). */
+  csv(f: AuditFilters): { content: string; rows: number } {
+    const header = ['N°', 'Date (UTC)', 'Auteur', 'Projet', 'Genre', 'Type d’objet', 'Élément', 'Action', 'Changements', 'Données', 'Identifiant de l’élément'];
+    const rows: unknown[][] = [];
+    for (const batch of this.all(f)) {
+      for (const e of batch) {
+        rows.push([
+          e.seq,
+          e.at,
+          e.actorName ?? '',
+          e.projectName ?? '',
+          ENTITY_KIND_LABELS[e.entityKind] ?? e.entityKind,
+          e.itemTypeKey ?? '',
+          e.subject,
+          e.action,
+          e.changes.map((c) => `${c.field} : ${fmt(c.before)} → ${fmt(c.after)}`).join(' ; '),
+          e.data === null ? '' : JSON.stringify(e.data),
+          e.entityId,
+        ]);
+      }
+    }
+    return { content: toCsv(header, rows), rows: rows.length };
+  }
+}
+
+function fmt(v: unknown): string {
+  if (v === null || v === undefined) return '(vide)';
+  return typeof v === 'string' ? v : JSON.stringify(v);
+}

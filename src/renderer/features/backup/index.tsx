@@ -1,11 +1,15 @@
 /**
  * Module d'interface « backup » — responsable : Chantier A — Résilience de l'espace (UC-03).
- * Aucune section n'est déclarée tant que la fonctionnalité n'est pas réellement disponible.
+ * Section d'espace « Sauvegarde et restauration ». `RestoreBackupDialog` est exporté pour une
+ * éventuelle entrée « Restaurer une sauvegarde » sur l'accueil (demande au coordinateur).
  */
 import type { FeatureModule } from '../types';
+import { BackupPage } from './BackupPage';
+
+export { RestoreBackupDialog } from './RestoreBackupDialog';
 
 export const backupFeature: FeatureModule = {
   id: 'backup',
-  sections: [],
+  sections: [{ key: 'backup', label: 'Sauvegarde et restauration', order: 90, render: () => <BackupPage /> }],
   projectTabs: [],
 };
