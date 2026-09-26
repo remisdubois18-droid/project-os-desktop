@@ -1,0 +1,361 @@
+/**
+ * Éditeur de brouillon de méthode (UC-07, UC-08, UC-09, UC-10, UC-12) : édition locale, validation
+ * en continu par le noyau (`methods.validate`) avec erreurs cliquables, enregistrement explicite
+ * (`methods.updateDraft`), simulation et publication confirmée (`methods.publish`).
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { MethodVersionRecord } from '../../../core/contracts/entities';
+import type { Issue } from '../../../core/contracts/errors';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { canonicalJson } from '../../../core/domain/canonical';
+import { simulateMethod, type SimulationReport } from '../../../core/studio/simulation';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
+import { useToast } from '../../components/toast';
+import { FieldsEditor } from './FieldsEditor';
+import { FindingsList, Sandbox } from './SimulationPanel';
+import { TypesEditor } from './TypesEditor';
+import { PhasesEditor, ViewsEditor } from './ViewsPhasesEditor';
+import { WorkflowsEditor } from './WorkflowsEditor';
+import { STATUS_LABELS } from './labels';
+import { fid, focusFirst, targetOf, type EditorTab } from './paths';
+
+const TABS: { key: EditorTab; label: string }[] = [
+  { key: 'general', label: 'Général' },
+  { key: 'projectFields', label: 'Champs du projet' },
+  { key: 'types', label: 'Types d’objets' },
+  { key: 'workflows', label: 'Workflows' },
+  { key: 'views', label: 'Vues' },
+  { key: 'phases', label: 'Phases' },
+  { key: 'simulation', label: 'Simulation' },
+];
+
+function safeSimulate(def: MethodDefinition): SimulationReport | null {
+  try {
+    return simulateMethod(def);
+  } catch {
+    return null;
+  }
+}
+
+export function IssuesList({ issues, onNavigate }: { issues: Issue[]; onNavigate: (path: string | undefined) => void }) {
+  return (
+    <ul className="studio-issues">
+      {issues.map((issue, i) => (
+        <li key={i}>
+          <button type="button" className="link-button" onClick={() => onNavigate(issue.path)}>
+            {issue.message}
+          </button>
+          {issue.path && <span className="muted small"> ({issue.path})</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PublishDialog({
+  def,
+  issues,
+  report,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  def: MethodDefinition;
+  issues: Issue[];
+  report: SimulationReport | null;
+  busy: boolean;
+  error: ApiError | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const [acknowledged, setAcknowledged] = useState(false);
+  const warnings = report?.findings.filter((f) => f.severity === 'warning') ?? [];
+  const blocked = issues.length > 0;
+  return (
+    <Modal
+      title={`Publier « ${def.name} » version ${def.version}`}
+      onClose={onCancel}
+      wide
+      footer={
+        <>
+          <Button onClick={onCancel}>Annuler</Button>
+          <Button variant="primary" disabled={busy || blocked || (warnings.length > 0 && !acknowledged)} onClick={onConfirm}>
+            Publier définitivement la version {def.version}
+          </Button>
+        </>
+      }
+    >
+      <ErrorBanner error={error} />
+      <div className="banner banner-warning">
+        La publication est <strong>irréversible</strong> : la version {def.version} ne pourra plus être modifiée. Les projets existants restent sur
+        leur version ; les nouveaux projets pourront choisir celle-ci. Pour faire évoluer la méthode, créez ensuite une nouvelle version.
+      </div>
+      {blocked ? (
+        <div className="banner banner-error" role="alert">
+          <strong>Publication impossible : {issues.length} erreur(s) de validation à corriger.</strong>
+          <ul>
+            {issues.map((i, n) => (
+              <li key={n}>{i.message}</li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p>Validation : aucune erreur bloquante.</p>
+      )}
+      {!blocked && warnings.length > 0 && (
+        <>
+          <p>La simulation signale {warnings.length} alerte(s) :</p>
+          <FindingsList findings={warnings} />
+          <label className="checkbox">
+            <input type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} />
+            J’ai pris connaissance de ces alertes et je confirme la publication
+          </label>
+        </>
+      )}
+      {!blocked && warnings.length === 0 && <p>Simulation : aucune alerte.</p>}
+    </Modal>
+  );
+}
+
+export function DraftEditor({
+  methodKey,
+  version,
+  onBack,
+  onPublished,
+}: {
+  methodKey: string;
+  version: string;
+  onBack: () => void;
+  onPublished: (record: MethodVersionRecord) => void;
+}) {
+  const toast = useToast();
+  const record = useQuery(() => call('methods.get', { key: methodKey, version }), [methodKey, version], () => false);
+  const [def, setDef] = useState<MethodDefinition | null>(null);
+  const [saved, setSaved] = useState<string>('');
+  const [tab, setTab] = useState<EditorTab>('general');
+  const [typeIndex, setTypeIndex] = useState(0);
+  const [workflowIndex, setWorkflowIndex] = useState(0);
+  const [issues, setIssues] = useState<Issue[]>([]);
+  const [validating, setValidating] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const pendingFocus = useRef<string[] | null>(null);
+
+  useEffect(() => {
+    if (record.data && def === null) {
+      setDef(record.data.definition);
+      setSaved(canonicalJson(record.data.definition));
+    }
+  }, [record.data, def]);
+
+  // Validation en continu par le noyau (source de vérité), avec un léger délai de saisie.
+  useEffect(() => {
+    if (!def) return;
+    let cancelled = false;
+    setValidating(true);
+    const timer = setTimeout(() => {
+      call('methods.validate', { definition: def }).then(
+        (r) => {
+          if (!cancelled) {
+            setIssues(r.issues);
+            setValidating(false);
+          }
+        },
+        (e) => {
+          if (!cancelled) {
+            setIssues([{ message: toApiError(e).message }]);
+            setValidating(false);
+          }
+        },
+      );
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [def]);
+
+  useEffect(() => {
+    if (pendingFocus.current) {
+      const ids = pendingFocus.current;
+      pendingFocus.current = null;
+      requestAnimationFrame(() => focusFirst(ids));
+    }
+  });
+
+  const report = useMemo(() => (def ? safeSimulate(def) : null), [def]);
+
+  if (record.error) return <ErrorBanner error={record.error} />;
+  if (!record.data || !def) return <Spinner />;
+  if (record.data.status !== 'draft') {
+    return (
+      <div className="banner banner-warning">
+        Cette version est {STATUS_LABELS[record.data.status].toLowerCase()} : elle ne peut plus être modifiée.{' '}
+        <Button size="sm" onClick={onBack}>
+          Retour au catalogue
+        </Button>
+      </div>
+    );
+  }
+
+  const dirty = canonicalJson(def) !== saved;
+  const navigate = (path: string | undefined) => {
+    const t = targetOf(path);
+    setTab(t.tab);
+    if (t.typeIndex !== undefined) setTypeIndex(t.typeIndex);
+    if (t.workflowIndex !== undefined) setWorkflowIndex(t.workflowIndex);
+    pendingFocus.current = t.ids.length > 0 ? t.ids : [`studio-tab-${t.tab}`];
+  };
+
+  const save = async (): Promise<boolean> => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await call('methods.updateDraft', { key: methodKey, version, definition: def });
+      setSaved(canonicalJson(r.definition));
+      toast.success('Brouillon enregistré');
+      return true;
+    } catch (e) {
+      setError(toApiError(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const publish = async () => {
+    if (dirty && !(await save())) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await call('methods.publish', { key: methodKey, version });
+      toast.success(`Version ${r.version} publiée`);
+      setPublishing(false);
+      onPublished(r);
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const back = () => {
+    if (dirty && !window.confirm('Des modifications ne sont pas enregistrées. Quitter l’éditeur sans les enregistrer ?')) return;
+    onBack();
+  };
+
+  const warnings = report?.warnings ?? 0;
+
+  return (
+    <div className="page studio-editor">
+      <header className="page-header">
+        <div>
+          <h1>
+            {def.name} <span className="muted">v{version}</span>
+          </h1>
+          <div className="project-meta">
+            <Badge tone="warning">Brouillon</Badge>
+            <code className="studio-key">{methodKey}</code>
+            <span className="small" role="status" aria-live="polite">
+              {dirty ? 'Modifications non enregistrées' : 'Toutes les modifications sont enregistrées'}
+            </span>
+          </div>
+        </div>
+        <div className="create-group">
+          <Button onClick={back}>Retour au catalogue</Button>
+          <Button variant={dirty ? 'primary' : 'secondary'} disabled={busy || !dirty} onClick={() => void save()}>
+            Enregistrer le brouillon
+          </Button>
+          <Button variant="primary" disabled={busy} onClick={() => setPublishing(true)}>
+            Publier…
+          </Button>
+        </div>
+      </header>
+
+      <ErrorBanner error={error} title={error ? 'Enregistrement impossible' : undefined} />
+
+      <section className={`studio-validation ${issues.length ? 'has-errors' : ''}`} aria-label="Validation de la méthode" aria-live="polite">
+        {validating && issues.length === 0 ? (
+          <span className="muted">Validation en cours…</span>
+        ) : issues.length === 0 ? (
+          <span className="studio-ok">
+            Validation : aucune erreur bloquante. Simulation : {warnings === 0 ? 'aucune alerte' : `${warnings} alerte(s)`}
+            {warnings > 0 && (
+              <>
+                {' '}
+                —{' '}
+                <button type="button" className="link-button" onClick={() => setTab('simulation')}>
+                  voir la simulation
+                </button>
+              </>
+            )}
+            .
+          </span>
+        ) : (
+          <>
+            <strong>{issues.length} erreur(s) de validation bloquent la publication :</strong>
+            <IssuesList issues={issues} onNavigate={navigate} />
+          </>
+        )}
+      </section>
+
+      <Tabs label="Parties de la méthode" tabs={TABS} active={tab} onChange={setTab} />
+      <div className="tab-panel" role="tabpanel" id={`studio-tab-${tab}`} tabIndex={-1}>
+        {tab === 'general' && (
+          <div className="studio-panel">
+            <div className="studio-label">
+              <label htmlFor={fid('name')}>
+                Nom de la méthode
+              </label>
+              <input id={fid('name')} value={def.name} maxLength={120} onChange={(e) => setDef({ ...def, name: e.target.value })} />
+            </div>
+            <div className="studio-label">
+              <label htmlFor={fid('description')}>
+                Description
+              </label>
+              <textarea id={fid('description')} rows={4} value={def.description} maxLength={5000} onChange={(e) => setDef({ ...def, description: e.target.value })} />
+            </div>
+            <p className="muted small">
+              Clé <code>{def.key}</code> · version {def.version} · format {def.format} v{def.formatVersion}. La clé et la version sont fixées à la création du
+              brouillon.
+            </p>
+          </div>
+        )}
+        {tab === 'projectFields' && (
+          <div className="studio-panel">
+            <p className="muted">Champs supplémentaires de la fiche projet, en plus du nom, du code et de la description.</p>
+            <FieldsEditor
+              fields={def.projectFields}
+              idBase={['projectFields']}
+              types={def.objectTypes}
+              scopeLabel="fiche projet"
+              onChange={(projectFields) => setDef({ ...def, projectFields })}
+            />
+          </div>
+        )}
+        {tab === 'types' && <TypesEditor def={def} onChange={setDef} selected={typeIndex} onSelect={setTypeIndex} />}
+        {tab === 'workflows' && <WorkflowsEditor def={def} onChange={setDef} selected={workflowIndex} onSelect={setWorkflowIndex} />}
+        {tab === 'views' && <ViewsEditor def={def} onChange={setDef} />}
+        {tab === 'phases' && <PhasesEditor def={def} onChange={setDef} />}
+        {tab === 'simulation' && (
+          <div className="studio-panel">
+            <h2>Contrôles de la méthode</h2>
+            {issues.length > 0 && <p className="banner banner-warning">Corrigez d’abord les erreurs de validation : la simulation porte sur une méthode cohérente.</p>}
+            {report ? <FindingsList findings={report.findings} onNavigate={navigate} /> : <p className="muted">Simulation indisponible tant que la définition est mal formée.</p>}
+            <h2>Simulateur interactif</h2>
+            <p className="muted">Renseignez un élément d’exemple : les transitions sont calculées par le moteur de workflow du logiciel, sans rien enregistrer.</p>
+            <Sandbox def={def} />
+          </div>
+        )}
+      </div>
+
+      {publishing && (
+        <PublishDialog def={def} issues={issues} report={report} busy={busy} error={error} onCancel={() => setPublishing(false)} onConfirm={() => void publish()} />
+      )}
+    </div>
+  );
+}
