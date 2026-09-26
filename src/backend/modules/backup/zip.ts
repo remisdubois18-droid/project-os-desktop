@@ -1,0 +1,266 @@
+/**
+ * Lecture et écriture ZIP minimales, sans dépendance externe (node:zlib), pour les archives de
+ * sauvegarde. Écriture : méthode « deflate », noms UTF-8, sans ZIP64 (limites : 4 Gio par fichier et
+ * pour l'archive, 65 535 entrées — refus explicite au-delà). Lecture défensive : seules les archives
+ * produites selon ces règles sont acceptées ; chaque entrée est contrôlée (CRC-32, tailles, bornes).
+ */
+import { closeSync, fstatSync, openSync, readSync, writeSync } from 'node:fs';
+import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
+import { PosError } from '../../../core/contracts/errors';
+
+const SIG_LOCAL = 0x04034b50;
+const SIG_CENTRAL = 0x02014b50;
+const SIG_END = 0x06054b50;
+const FLAG_UTF8 = 0x0800;
+const METHOD_STORE = 0;
+const METHOD_DEFLATE = 8;
+const MAX_U32 = 0xffffffff;
+const MAX_ENTRIES = 0xffff;
+
+function dosDateTime(d: Date): { time: number; date: number } {
+  const year = Math.max(1980, d.getFullYear());
+  return {
+    time: (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2),
+    date: ((year - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(),
+  };
+}
+
+const tooLarge = () =>
+  new PosError('VALIDATION', 'La sauvegarde dépasse les limites du format actuel (4 Go par fichier ou pour l’archive, 65 535 fichiers).');
+
+interface CentralRecord {
+  name: Buffer;
+  crc: number;
+  method: number;
+  compressedSize: number;
+  size: number;
+  offset: number;
+  time: number;
+  date: number;
+}
+
+export class ZipWriter {
+  private readonly fd: number;
+  private offset = 0;
+  private readonly records: CentralRecord[] = [];
+  private closed = false;
+
+  constructor(path: string) {
+    this.fd = openSync(path, 'wx');
+  }
+
+  private write(buf: Buffer): void {
+    let done = 0;
+    while (done < buf.length) done += writeSync(this.fd, buf, done, buf.length - done);
+    this.offset += buf.length;
+  }
+
+  add(name: string, data: Buffer, mtime: Date = new Date()): void {
+    if (this.records.length >= MAX_ENTRIES) throw tooLarge();
+    const nameBuf = Buffer.from(name, 'utf8');
+    const deflated = deflateRawSync(data, { level: 6 });
+    // Données déjà compressées (images, documents Office…) : stockées telles quelles.
+    const method = deflated.length < data.length ? METHOD_DEFLATE : METHOD_STORE;
+    const payload = method === METHOD_DEFLATE ? deflated : data;
+    if (data.length > MAX_U32 || payload.length > MAX_U32 || this.offset > MAX_U32) throw tooLarge();
+    const { time, date } = dosDateTime(mtime);
+    const crc = crc32(data);
+    const header = Buffer.alloc(30);
+    header.writeUInt32LE(SIG_LOCAL, 0);
+    header.writeUInt16LE(20, 4);
+    header.writeUInt16LE(FLAG_UTF8, 6);
+    header.writeUInt16LE(method, 8);
+    header.writeUInt16LE(time, 10);
+    header.writeUInt16LE(date, 12);
+    header.writeUInt32LE(crc, 14);
+    header.writeUInt32LE(payload.length, 18);
+    header.writeUInt32LE(data.length, 22);
+    header.writeUInt16LE(nameBuf.length, 26);
+    header.writeUInt16LE(0, 28);
+    const offset = this.offset;
+    this.write(header);
+    this.write(nameBuf);
+    this.write(payload);
+    this.records.push({ name: nameBuf, crc, method, compressedSize: payload.length, size: data.length, offset, time, date });
+  }
+
+  /** Écrit le répertoire central et ferme le fichier. */
+  finish(): void {
+    const cdStart = this.offset;
+    for (const r of this.records) {
+      const h = Buffer.alloc(46);
+      h.writeUInt32LE(SIG_CENTRAL, 0);
+      h.writeUInt16LE((3 << 8) | 20, 4); // créé sous Unix, version 2.0
+      h.writeUInt16LE(20, 6);
+      h.writeUInt16LE(FLAG_UTF8, 8);
+      h.writeUInt16LE(r.method, 10);
+      h.writeUInt16LE(r.time, 12);
+      h.writeUInt16LE(r.date, 14);
+      h.writeUInt32LE(r.crc, 16);
+      h.writeUInt32LE(r.compressedSize, 20);
+      h.writeUInt32LE(r.size, 24);
+      h.writeUInt16LE(r.name.length, 28);
+      h.writeUInt32LE((0o100644 << 16) >>> 0, 38); // fichier ordinaire rw-r--r--
+      h.writeUInt32LE(r.offset, 42);
+      this.write(h);
+      this.write(r.name);
+    }
+    const cdSize = this.offset - cdStart;
+    if (this.offset > MAX_U32) throw tooLarge();
+    const end = Buffer.alloc(22);
+    end.writeUInt32LE(SIG_END, 0);
+    end.writeUInt16LE(this.records.length, 8);
+    end.writeUInt16LE(this.records.length, 10);
+    end.writeUInt32LE(cdSize, 12);
+    end.writeUInt32LE(cdStart, 16);
+    this.write(end);
+    this.close();
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    closeSync(this.fd);
+  }
+}
+
+export interface ZipEntry {
+  name: string;
+  size: number;
+  compressedSize: number;
+  crc: number;
+  method: number;
+  dataOffset: number;
+}
+
+const corrupted = (detail: string) =>
+  new PosError('WORKSPACE_INVALID', 'L’archive est endommagée ou tronquée : elle ne peut pas être utilisée.', { detail });
+
+/** Archive ZIP ouverte en lecture ; `read` contrôle le CRC-32 et la taille de chaque entrée. */
+export class ZipReader {
+  readonly entries: ZipEntry[];
+  private readonly fd: number;
+  private readonly fileSize: number;
+
+  private constructor(fd: number, fileSize: number) {
+    this.fd = fd;
+    this.fileSize = fileSize;
+    try {
+      this.entries = this.readDirectory();
+    } catch (e) {
+      closeSync(fd);
+      throw e;
+    }
+  }
+
+  static open(path: string): ZipReader {
+    let fd: number;
+    try {
+      fd = openSync(path, 'r');
+    } catch (e) {
+      throw new PosError('NOT_FOUND', 'Le fichier de sauvegarde est introuvable ou illisible.', { path, message: e instanceof Error ? e.message : String(e) });
+    }
+    const st = fstatSync(fd);
+    if (!st.isFile()) {
+      closeSync(fd);
+      throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier de sauvegarde.', { path });
+    }
+    return new ZipReader(fd, st.size);
+  }
+
+  private readAt(position: number, length: number): Buffer {
+    if (position < 0 || length < 0 || position + length > this.fileSize) throw corrupted('lecture hors des bornes du fichier');
+    const buf = Buffer.alloc(length);
+    let done = 0;
+    while (done < length) {
+      const n = readSync(this.fd, buf, done, length - done, position + done);
+      if (n === 0) throw corrupted('fin de fichier inattendue');
+      done += n;
+    }
+    return buf;
+  }
+
+  private readDirectory(): ZipEntry[] {
+    if (this.fileSize < 22) throw new PosError('WORKSPACE_INVALID', 'Ce fichier n’est pas une sauvegarde Project OS (archive vide ou tronquée).');
+    const tailLen = Math.min(this.fileSize, 22 + 0xffff);
+    const tail = this.readAt(this.fileSize - tailLen, tailLen);
+    let endPos = -1;
+    for (let i = tail.length - 22; i >= 0; i--) {
+      if (tail.readUInt32LE(i) === SIG_END && i + 22 + tail.readUInt16LE(i + 20) === tail.length) {
+        endPos = i;
+        break;
+      }
+    }
+    if (endPos < 0) throw new PosError('WORKSPACE_INVALID', 'Ce fichier n’est pas une sauvegarde Project OS ou il est tronqué (fin d’archive introuvable).');
+    const count = tail.readUInt16LE(endPos + 10);
+    if (tail.readUInt16LE(endPos + 4) !== 0 || tail.readUInt16LE(endPos + 6) !== 0 || tail.readUInt16LE(endPos + 8) !== count) {
+      throw corrupted('archive multi-volumes non prise en charge');
+    }
+    const cdSize = tail.readUInt32LE(endPos + 12);
+    const cdOffset = tail.readUInt32LE(endPos + 16);
+    const endAbs = this.fileSize - tailLen + endPos;
+    if (cdOffset + cdSize !== endAbs) throw corrupted('répertoire central incohérent');
+    const cd = this.readAt(cdOffset, cdSize);
+    const entries: ZipEntry[] = [];
+    let p = 0;
+    for (let i = 0; i < count; i++) {
+      if (p + 46 > cd.length || cd.readUInt32LE(p) !== SIG_CENTRAL) throw corrupted('entrée du répertoire central invalide');
+      const flags = cd.readUInt16LE(p + 8);
+      const method = cd.readUInt16LE(p + 10);
+      const crc = cd.readUInt32LE(p + 16);
+      const compressedSize = cd.readUInt32LE(p + 20);
+      const size = cd.readUInt32LE(p + 24);
+      const nameLen = cd.readUInt16LE(p + 28);
+      const extraLen = cd.readUInt16LE(p + 30);
+      const commentLen = cd.readUInt16LE(p + 32);
+      const offset = cd.readUInt32LE(p + 42);
+      if (p + 46 + nameLen + extraLen + commentLen > cd.length) throw corrupted('nom d’entrée tronqué');
+      const name = cd.subarray(p + 46, p + 46 + nameLen).toString('utf8');
+      p += 46 + nameLen + extraLen + commentLen;
+      if (flags & 0x0001) throw new PosError('VALIDATION', 'Les archives chiffrées ne sont pas prises en charge.');
+      if (method !== METHOD_STORE && method !== METHOD_DEFLATE) throw corrupted(`méthode de compression ${method} non prise en charge`);
+      if (compressedSize === MAX_U32 || size === MAX_U32 || offset === MAX_U32) throw corrupted('format ZIP64 non pris en charge');
+      const local = this.readAt(offset, 30);
+      if (local.readUInt32LE(0) !== SIG_LOCAL) throw corrupted(`en-tête local invalide (${name})`);
+      const localNameLen = local.readUInt16LE(26);
+      const localExtraLen = local.readUInt16LE(28);
+      if (this.readAt(offset + 30, localNameLen).toString('utf8') !== name) throw corrupted(`nom incohérent (${name})`);
+      const dataOffset = offset + 30 + localNameLen + localExtraLen;
+      if (dataOffset + compressedSize > cdOffset) throw corrupted(`données hors des bornes (${name})`);
+      entries.push({ name, size, compressedSize, crc, method, dataOffset });
+    }
+    if (p !== cd.length) throw corrupted('répertoire central incohérent');
+    return entries;
+  }
+
+  find(name: string): ZipEntry | undefined {
+    return this.entries.find((e) => e.name === name);
+  }
+
+  /** Contenu décompressé d'une entrée, contrôlé (taille déclarée et CRC-32). */
+  read(entry: ZipEntry): Buffer {
+    const raw = this.readAt(entry.dataOffset, entry.compressedSize);
+    let data: Buffer;
+    if (entry.method === METHOD_STORE) {
+      data = raw;
+    } else {
+      try {
+        // Borne la décompression à la taille déclarée (protection contre les archives piégées).
+        data = inflateRawSync(raw, { maxOutputLength: Math.max(1, entry.size) });
+      } catch (e) {
+        throw corrupted(`décompression impossible (${entry.name}) : ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    if (data.length !== entry.size) throw corrupted(`taille incorrecte (${entry.name})`);
+    if (crc32(data) !== entry.crc) throw corrupted(`somme de contrôle incorrecte (${entry.name})`);
+    return data;
+  }
+
+  close(): void {
+    try {
+      closeSync(this.fd);
+    } catch {
+      /* déjà fermé */
+    }
+  }
+}
