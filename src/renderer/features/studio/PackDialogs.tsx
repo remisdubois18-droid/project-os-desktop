@@ -1,0 +1,249 @@
+/**
+ * Packs de méthode (UC-13) : export d'une version publiée vers un fichier choisi, import avec
+ * aperçu (contenu, validation, simulation, conflits) et sans remplacement silencieux.
+ */
+import { useState, type FormEvent } from 'react';
+import type { PackPreview } from '../../../core/contracts/api/studio';
+import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
+import { METHOD_KEY_PATTERN } from '../../../core/contracts/method';
+import { ApiError, call, toApiError } from '../../api/client';
+import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
+import { useToast } from '../../components/toast';
+import { FindingsList } from './SimulationPanel';
+import { ORIGIN_LABELS, STATUS_LABELS } from './labels';
+
+const FILTERS = [{ name: 'Pack de méthode Project OS', extensions: ['json'] }];
+
+async function browse(kind: 'open' | 'save', defaultPath?: string): Promise<string | null> {
+  const opts = { title: kind === 'open' ? 'Choisir un pack de méthode' : 'Exporter la méthode', filters: FILTERS, ...(defaultPath ? { defaultPath } : {}) };
+  return kind === 'open' ? call('shell.chooseFile', opts) : call('shell.chooseSaveFile', opts);
+}
+
+export function ExportDialog({ method, onClose }: { method: MethodVersionSummary; onClose: () => void }) {
+  const toast = useToast();
+  const [path, setPath] = useState('');
+  const [error, setError] = useState<ApiError | null>(null);
+  const [existing, setExisting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const fileName = `${method.key}-${method.version}.json`;
+
+  const run = async (overwrite: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await call('studio.exportPack', { key: method.key, version: method.version, path: path.trim(), overwrite });
+      toast.success(`Pack exporté : ${r.path}`);
+      onClose();
+    } catch (e) {
+      const err = toApiError(e);
+      if (err.code === 'CONFLICT' && !overwrite) setExisting(true);
+      else setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void run(false);
+  };
+
+  return (
+    <Modal
+      title={`Exporter « ${method.name} » v${method.version}`}
+      onClose={onClose}
+      footer={
+        existing ? (
+          <>
+            <Button onClick={() => setExisting(false)}>Choisir un autre fichier</Button>
+            <Button variant="danger" disabled={busy} onClick={() => void run(true)}>
+              Remplacer le fichier existant
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button onClick={onClose}>Annuler</Button>
+            <Button variant="primary" type="submit" form="studio-export-form" disabled={busy || !path.trim()}>
+              Exporter
+            </Button>
+          </>
+        )
+      }
+    >
+      <form id="studio-export-form" onSubmit={submit}>
+        <ErrorBanner error={error} />
+        <p className="muted">
+          Le pack contient la définition complète de cette version, son auteur, sa date et son empreinte d’intégrité. Il peut être importé dans un autre espace
+          sans remplacer aucune version existante.
+        </p>
+        <FormField label="Fichier de destination" htmlFor="studio-export-path" hint={`Chemin complet, par exemple …/${fileName}`}>
+          <div className="input-row">
+            <input id="studio-export-path" value={path} onChange={(e) => { setPath(e.target.value); setExisting(false); }} />
+            <Button
+              onClick={async () => {
+                try {
+                  const chosen = await browse('save', fileName);
+                  if (chosen) setPath(chosen);
+                } catch (e) {
+                  setError(toApiError(e));
+                }
+              }}
+            >
+              Parcourir…
+            </Button>
+          </div>
+        </FormField>
+        {existing && (
+          <div className="banner banner-warning" role="alert">
+            Le fichier existe déjà. Le remplacer ?
+          </div>
+        )}
+      </form>
+    </Modal>
+  );
+}
+
+function Preview({ preview }: { preview: PackPreview }) {
+  return (
+    <div className="studio-preview" aria-label="Aperçu du pack">
+      <h3>
+        {preview.name} <span className="muted">v{preview.version}</span>
+      </h3>
+      <p className="small">
+        Clé <code className="studio-key">{preview.key}</code> · exporté le {formatDateTime(preview.exportedAt)} par {preview.author || 'auteur inconnu'} avec{' '}
+        {preview.software.name} {preview.software.version} · empreinte vérifiée
+      </p>
+      {preview.description && <p>{preview.description}</p>}
+      <ul className="small">
+        <li>Types d’objets : {preview.summary.objectTypes.join(', ') || 'aucun'}</li>
+        <li>Workflows : {preview.summary.workflows.join(', ') || 'aucun'}</li>
+        <li>Vues : {preview.summary.views.join(', ') || 'aucune'}</li>
+        <li>Phases : {preview.summary.phases.join(' → ') || 'aucune'}</li>
+      </ul>
+      {preview.installedVersions.length > 0 && (
+        <p className="small">
+          Versions déjà présentes pour cette clé :{' '}
+          {preview.installedVersions.map((v) => `${v.version} (${STATUS_LABELS[v.status].toLowerCase()}, ${ORIGIN_LABELS[v.origin].toLowerCase()})`).join(', ')}
+        </p>
+      )}
+      {preview.issues.length > 0 && (
+        <div className="banner banner-error" role="alert">
+          <strong>La méthode contient des erreurs : elle ne peut pas être importée.</strong>
+          <ul>
+            {preview.issues.map((i, n) => (
+              <li key={n}>{i.message}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {preview.issues.length === 0 && (
+        <details className="studio-details">
+          <summary>Simulation : {preview.findings.filter((f) => f.severity === 'warning').length} alerte(s)</summary>
+          <FindingsList findings={preview.findings} />
+        </details>
+      )}
+    </div>
+  );
+}
+
+export function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported: (record: MethodVersionRecord) => void }) {
+  const toast = useToast();
+  const [path, setPath] = useState('');
+  const [preview, setPreview] = useState<PackPreview | null>(null);
+  const [targetKey, setTargetKey] = useState('');
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const read = async (e?: FormEvent) => {
+    e?.preventDefault();
+    setBusy(true);
+    setError(null);
+    setPreview(null);
+    try {
+      const p = await call('studio.readPack', { path: path.trim() });
+      setPreview(p);
+      setTargetKey(p.suggestedKey ?? p.key);
+    } catch (err) {
+      setError(toApiError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const needsOtherKey = preview?.install === 'conflict' || preview?.install === 'reserved';
+  const keyInvalid = needsOtherKey && (!METHOD_KEY_PATTERN.test(targetKey) || targetKey.startsWith('builtin.') || targetKey === preview?.key);
+
+  const doImport = async () => {
+    if (!preview) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await call('studio.importPack', { path: preview.path, checksum: preview.checksum, ...(needsOtherKey ? { targetKey } : {}) });
+      toast.success(r.created ? `Méthode importée : ${r.record.name} v${r.record.version}` : 'Méthode déjà présente à l’identique : rien n’a été modifié.');
+      onImported(r.record);
+    } catch (err) {
+      setError(toApiError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const tone = preview?.install === 'absent' ? 'success' : preview?.install === 'identical' ? 'info' : 'warning';
+
+  return (
+    <Modal
+      title="Importer un pack de méthode"
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" disabled={busy || !preview || preview.issues.length > 0 || keyInvalid} onClick={() => void doImport()}>
+            {needsOtherKey ? 'Importer sous la nouvelle clé' : 'Importer'}
+          </Button>
+        </>
+      }
+    >
+      <ErrorBanner error={error} />
+      <form onSubmit={read}>
+        <FormField label="Fichier du pack" htmlFor="studio-import-path" hint="Chemin complet d’un fichier exporté depuis Project OS.">
+          <div className="input-row">
+            <input id="studio-import-path" value={path} onChange={(e) => setPath(e.target.value)} />
+            <Button
+              onClick={async () => {
+                try {
+                  const chosen = await browse('open');
+                  if (chosen) setPath(chosen);
+                } catch (e) {
+                  setError(toApiError(e));
+                }
+              }}
+            >
+              Parcourir…
+            </Button>
+            <Button type="submit" disabled={busy || !path.trim()}>
+              Lire le pack
+            </Button>
+          </div>
+        </FormField>
+      </form>
+      {preview && (
+        <>
+          <Preview preview={preview} />
+          <div className={`banner ${tone === 'warning' ? 'banner-warning' : 'studio-banner-info'}`} role="status">
+            <Badge tone={tone}>{preview.install === 'absent' ? 'Nouvelle version' : preview.install === 'identical' ? 'Déjà présente' : 'Conflit'}</Badge> {preview.installMessage}
+          </div>
+          {needsOtherKey && (
+            <FormField
+              label="Importer sous la clé"
+              htmlFor="studio-import-key"
+              hint="La version existante reste intacte ; la méthode importée devient une méthode distincte."
+              error={keyInvalid ? 'Clé invalide ou identique à la clé en conflit.' : undefined}
+            >
+              <input id="studio-import-key" value={targetKey} maxLength={120} onChange={(e) => setTargetKey(e.target.value)} />
+            </FormField>
+          )}
+        </>
+      )}
+    </Modal>
+  );
+}

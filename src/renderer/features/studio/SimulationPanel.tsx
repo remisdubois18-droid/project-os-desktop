@@ -1,0 +1,138 @@
+/**
+ * Simulation d'une méthode (UC-12) : alertes de la simulation statique et simulateur interactif
+ * (objet d'exemple → transitions autorisées, bloquées ou non prévues, avec raisons).
+ */
+import { useMemo, useState } from 'react';
+import type { FieldValue } from '../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { findWorkflow } from '../../../core/domain/method-model';
+import { runSandbox } from '../../../core/studio/sandbox';
+import type { SimulationFinding } from '../../../core/studio/simulation';
+import { FieldInput } from '../../components/FieldInput';
+import { Badge, Button } from '../../components/ui';
+
+const RULE_LABELS: Record<SimulationFinding['rule'], string> = {
+  unreachable_state: 'État inaccessible',
+  dead_end: 'Impasse',
+  impossible_condition: 'Condition impossible',
+  trapped_cycle: 'Cycle sans issue',
+  no_final_state: 'Aucun état final',
+  unused_workflow: 'Workflow inutilisé',
+  type_without_view: 'Type sans vue',
+  unusable_view: 'Vue inexploitable',
+};
+
+export function FindingsList({ findings, onNavigate }: { findings: SimulationFinding[]; onNavigate?: ((path: string) => void) | undefined }) {
+  if (findings.length === 0) return <p className="studio-ok">Aucune alerte : aucun état inaccessible, impasse, condition impossible ni cycle sans issue détecté.</p>;
+  return (
+    <ul className="studio-findings">
+      {findings.map((f, i) => (
+        <li key={i} className={`studio-finding studio-finding-${f.severity}`}>
+          <Badge tone={f.severity === 'warning' ? 'warning' : 'info'}>{f.severity === 'warning' ? 'Alerte' : 'Information'}</Badge>{' '}
+          <strong>{RULE_LABELS[f.rule]}</strong> — {f.message}{' '}
+          {onNavigate && (
+            <Button size="sm" variant="ghost" onClick={() => onNavigate(f.path)}>
+              Voir
+            </Button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Sandbox({ def }: { def: MethodDefinition }) {
+  const typed = def.objectTypes.filter((t) => t.workflow);
+  const [typeKey, setTypeKey] = useState(typed[0]?.key ?? '');
+  const type = def.objectTypes.find((t) => t.key === typeKey) ?? typed[0];
+  const workflow = type ? findWorkflow(def, type.key) : undefined;
+  const [state, setState] = useState<string | null>(null);
+  const [title, setTitle] = useState('Élément d’exemple');
+  const [fields, setFields] = useState<Record<string, FieldValue>>({});
+  const currentState = state && workflow?.states.some((s) => s.key === state) ? state : workflow?.initial ?? null;
+  const result = useMemo(
+    () => (type ? runSandbox(def, { typeKey: type.key, state: currentState, title, fields }) : null),
+    [def, type, currentState, title, fields],
+  );
+
+  if (!type || !workflow) return <p className="muted">Aucun type d’objet n’a de workflow : rien à simuler.</p>;
+  return (
+    <div className="studio-sandbox">
+      <div className="studio-grid">
+        <div className="studio-label">
+          <label htmlFor="studio-sb-type">
+            Type de l’élément d’exemple
+          </label>
+          <select
+            id="studio-sb-type"
+            value={type.key}
+            onChange={(e) => {
+              setTypeKey(e.target.value);
+              setState(null);
+              setFields({});
+            }}
+          >
+            {typed.map((t) => (
+              <option key={t.key} value={t.key}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="studio-label">
+          <label htmlFor="studio-sb-state">
+            État actuel de l’exemple
+          </label>
+          <select id="studio-sb-state" value={currentState ?? ''} onChange={(e) => setState(e.target.value)}>
+            {workflow.states.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="studio-label">
+          <label htmlFor="studio-sb-title">
+            {type.titleLabel ?? 'Titre'} de l’exemple
+          </label>
+          <input id="studio-sb-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </div>
+        {type.fields.map((f) => (
+          <div key={f.key} className="studio-label">
+            <label htmlFor={`studio-sb-f-${f.key}`}>
+              {f.label} (exemple)
+            </label>
+            <FieldInput def={f} id={`studio-sb-f-${f.key}`} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} />
+          </div>
+        ))}
+      </div>
+      {result && result.issues.length > 0 && (
+        <div className="banner banner-warning" role="status">
+          Saisie de l’exemple :
+          <ul>
+            {result.issues.map((i, n) => (
+              <li key={n}>{i.message}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <h4>Transitions depuis « {workflow.states.find((s) => s.key === currentState)?.label} »</h4>
+      <ul className="studio-sandbox-results" aria-live="polite" aria-label="Résultat de la simulation interactive">
+        {result?.targets.map((t) => (
+          <li key={t.to} className={`studio-target studio-target-${t.status}`} data-target={t.to}>
+            <strong>{t.label}</strong> —{' '}
+            {t.status === 'allowed' ? 'autorisée' : t.status === 'blocked' ? 'bloquée' : 'non prévue'}
+            {t.commentRequired && ' (commentaire obligatoire)'}
+            {t.status !== 'allowed' && t.reasons.length > 0 && (
+              <ul>
+                {t.reasons.map((r, i) => (
+                  <li key={i}>{r}</li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

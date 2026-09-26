@@ -74,7 +74,8 @@ export function toBuilder(conditions: Condition[] | undefined): ConditionBuilder
 }
 
 function conditionFrom(row: BuilderRow): Condition {
-  const msg = row.message?.trim() ? { message: row.message.trim() } : {};
+  // Le message n'est pas rogné : la saisie se fait caractère par caractère.
+  const msg = row.message?.trim() ? { message: row.message } : {};
   switch (row.op) {
     case 'filled':
       return { op: 'filled', field: row.field, ...msg };

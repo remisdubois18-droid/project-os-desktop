@@ -1,0 +1,183 @@
+/** Consultation lisible d'une version de méthode (types, champs, workflows, vues, phases) et de sa simulation. */
+import type { MethodVersionRecord } from '../../../core/contracts/entities';
+import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
+import { displayValue } from '../../../core/domain/fields';
+import { describeConditions } from '../../../core/studio/condition-builder';
+import { simulateMethod } from '../../../core/studio/simulation';
+import { Badge, formatDateTime } from '../../components/ui';
+import { FindingsList } from './SimulationPanel';
+import { BUILTIN_COLUMNS, CATEGORY_LABELS, FIELD_TYPE_LABELS, ORIGIN_LABELS, ROLE_LABELS, STATUS_LABELS, STATUS_TONES, TRAIT_LABELS, VIEW_KIND_LABELS } from './labels';
+
+function fieldDetails(f: FieldDef, def: MethodDefinition): string {
+  const parts: string[] = [];
+  if (f.options) parts.push(`options : ${f.options.map((o) => o.label).join(', ')}`);
+  if (f.min !== undefined) parts.push(`minimum ${f.min}`);
+  if (f.max !== undefined) parts.push(`maximum ${f.max}`);
+  if (f.refType) parts.push(`référence vers ${def.objectTypes.find((t) => t.key === f.refType)?.label ?? f.refType}`);
+  if (f.defaultValue !== undefined && f.defaultValue !== null) parts.push(`par défaut : ${displayValue(f, f.defaultValue as never)}`);
+  if (f.description) parts.push(f.description);
+  return parts.join(' ; ');
+}
+
+function FieldsTable({ fields, def, caption }: { fields: FieldDef[]; def: MethodDefinition; caption: string }) {
+  if (fields.length === 0) return <p className="muted">Aucun champ.</p>;
+  return (
+    <div className="table-wrap">
+      <table className="table">
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Champ</th>
+            <th scope="col">Type</th>
+            <th scope="col">Obligatoire</th>
+            <th scope="col">Détails</th>
+          </tr>
+        </thead>
+        <tbody>
+          {fields.map((f) => (
+            <tr key={f.key}>
+              <td>
+                {f.label} <code className="studio-key">{f.key}</code>
+              </td>
+              <td>{FIELD_TYPE_LABELS[f.type]}</td>
+              <td>{f.required ? 'Oui' : 'Non'}</td>
+              <td className="small">{fieldDetails(f, def)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
+  return (
+    <div className="studio-viewer">
+      <section aria-labelledby="sv-project">
+        <h2 id="sv-project">Champs du projet</h2>
+        <FieldsTable fields={def.projectFields} def={def} caption="Champs du projet" />
+      </section>
+
+      <section aria-labelledby="sv-types">
+        <h2 id="sv-types">Types d’objets</h2>
+        {def.objectTypes.length === 0 && <p className="muted">Aucun type d’objet.</p>}
+        {def.objectTypes.map((t) => (
+          <article key={t.key} className="studio-card" aria-label={`Type ${t.label}`}>
+            <h3>
+              {t.label} <span className="muted">({t.pluralLabel})</span> <Badge>{t.refPrefix}-n</Badge>
+            </h3>
+            <p className="small">
+              Workflow : {def.workflows.find((w) => w.key === t.workflow)?.label ?? 'aucun'}
+              {t.traits.length > 0 && <> · Usages : {t.traits.map((x) => TRAIT_LABELS[x]).join(', ')}</>}
+              {t.roles && Object.keys(t.roles).length > 0 && (
+                <>
+                  {' '}
+                  · Rôles :{' '}
+                  {Object.entries(t.roles)
+                    .map(([role, key]) => `${ROLE_LABELS[role as keyof typeof ROLE_LABELS]} = ${t.fields.find((f) => f.key === key)?.label ?? key}`)
+                    .join(', ')}
+                </>
+              )}
+            </p>
+            {t.description && <p className="muted small">{t.description}</p>}
+            <FieldsTable fields={t.fields} def={def} caption={`Champs du type ${t.label}`} />
+          </article>
+        ))}
+      </section>
+
+      <section aria-labelledby="sv-workflows">
+        <h2 id="sv-workflows">Workflows</h2>
+        {def.workflows.map((w) => {
+          const fields = def.objectTypes.filter((t) => t.workflow === w.key).flatMap((t) => t.fields);
+          const stateLabels = Object.fromEntries(w.states.map((s) => [s.key, s.label]));
+          return (
+            <article key={w.key} className="studio-card" aria-label={`Workflow ${w.label}`}>
+              <h3>{w.label}</h3>
+              <ol className="studio-states">
+                {w.states.map((s) => (
+                  <li key={s.key}>
+                    {s.label} <span className="muted small">({CATEGORY_LABELS[s.category]}{s.key === w.initial ? ', état initial' : ''})</span>
+                  </li>
+                ))}
+              </ol>
+              {!w.transitions ? (
+                <p className="small">Transitions libres : tout passage d’un état à un autre est permis.</p>
+              ) : (
+                <ul className="small">
+                  {w.transitions.map((t, i) => (
+                    <li key={i}>
+                      {t.from === '*' ? 'Tout état' : t.from.map((k) => stateLabels[k] ?? k).join(', ')} → {stateLabels[t.to] ?? t.to}
+                      {t.label && <> « {t.label} »</>} : {describeConditions(t.conditions, { fields, stateLabels })}
+                      {t.commentRequired && ', commentaire obligatoire'}
+                    </li>
+                  ))}
+                  {w.transitions.length === 0 && <li>Aucune transition déclarée.</li>}
+                </ul>
+              )}
+            </article>
+          );
+        })}
+        {def.workflows.length === 0 && <p className="muted">Aucun workflow.</p>}
+      </section>
+
+      <section aria-labelledby="sv-views">
+        <h2 id="sv-views">Vues</h2>
+        {def.views.length === 0 ? (
+          <p className="muted">Aucune vue.</p>
+        ) : (
+          <ul>
+            {def.views.map((v) => (
+              <li key={v.key}>
+                <strong>{v.label}</strong> — {VIEW_KIND_LABELS[v.kind]} de {v.typeKeys.map((k) => def.objectTypes.find((t) => t.key === k)?.pluralLabel ?? k).join(', ')}
+                {v.columns && (
+                  <span className="muted small">
+                    {' '}
+                    (colonnes : {v.columns.map((c) => BUILTIN_COLUMNS[c] ?? def.objectTypes.flatMap((t) => t.fields).find((f) => f.key === c)?.label ?? c).join(', ')})
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="sv-phases">
+        <h2 id="sv-phases">Phases</h2>
+        {def.phases.length === 0 ? (
+          <p className="muted">Aucune phase imposée.</p>
+        ) : (
+          <ol>
+            {def.phases.map((p) => (
+              <li key={p.key}>
+                {p.label}
+                {p.description && <span className="muted small"> — {p.description}</span>}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export function MethodViewer({ record }: { record: MethodVersionRecord }) {
+  const report = simulateMethod(record.definition);
+  return (
+    <>
+      <p className="project-meta">
+        <Badge tone={STATUS_TONES[record.status]}>{STATUS_LABELS[record.status]}</Badge>
+        <Badge>{ORIGIN_LABELS[record.origin]}</Badge>
+        <code className="studio-key">{record.key}</code>
+        <span className="small muted">
+          {record.publishedAt ? `publiée le ${formatDateTime(record.publishedAt)}` : `créée le ${formatDateTime(record.createdAt)}`} · {record.projectCount} projet(s)
+        </span>
+      </p>
+      {record.definition.description && <p>{record.definition.description}</p>}
+      <details className="studio-details">
+        <summary>Simulation : {report.warnings === 0 ? 'aucune alerte' : `${report.warnings} alerte(s)`}</summary>
+        <FindingsList findings={report.findings} />
+      </details>
+      <MethodDefinitionView def={record.definition} />
+    </>
+  );
+}

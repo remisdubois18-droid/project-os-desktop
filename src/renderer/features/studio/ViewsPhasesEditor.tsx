@@ -1,0 +1,250 @@
+/**
+ * Édition des vues (UC-08 : genre, types, colonnes) et des phases déclaratives (UC-09 : liste ordonnée).
+ */
+import { useState, type FormEvent } from 'react';
+import { VIEW_KINDS, type MethodDefinition, type PhaseDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
+import { move, uniqueKey } from '../../../core/studio/editing';
+import { Button } from '../../components/ui';
+import { BUILTIN_COLUMNS, VIEW_KIND_LABELS } from './labels';
+import { fid } from './paths';
+
+function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; onChange: (def: MethodDefinition) => void }) {
+  const view = def.views[vi]!;
+  const base = ['views', vi] as const;
+  const [column, setColumn] = useState('');
+  const setView = (next: ViewDef) => onChange({ ...def, views: def.views.map((v, i) => (i === vi ? next : v)) });
+  const available: Record<string, string> = { ...BUILTIN_COLUMNS };
+  for (const t of def.objectTypes.filter((x) => view.typeKeys.includes(x.key))) for (const f of t.fields) available[f.key] ??= f.label;
+  const columns = view.columns;
+  const addable = Object.keys(available).filter((k) => !(columns ?? []).includes(k));
+
+  return (
+    <fieldset className="studio-card" id={fid(...base)}>
+      <legend>Vue {view.label || '(sans libellé)'}</legend>
+      <div className="studio-card-actions">
+        <code className="studio-key">{view.key}</code>
+        <Button size="sm" variant="ghost" aria-label={`Monter la vue ${view.label}`} disabled={vi === 0} onClick={() => onChange({ ...def, views: move(def.views, vi, -1) })}>
+          ↑
+        </Button>
+        <Button size="sm" variant="ghost" aria-label={`Descendre la vue ${view.label}`} disabled={vi === def.views.length - 1} onClick={() => onChange({ ...def, views: move(def.views, vi, 1) })}>
+          ↓
+        </Button>
+        <Button size="sm" variant="danger" aria-label={`Retirer la vue ${view.label}`} onClick={() => onChange({ ...def, views: def.views.filter((_, i) => i !== vi) })}>
+          Retirer
+        </Button>
+      </div>
+      <div className="studio-grid">
+        <div className="studio-label">
+          <label htmlFor={fid(...base, 'label')}>
+            Libellé
+          </label>
+          <input id={fid(...base, 'label')} value={view.label} maxLength={120} onChange={(e) => setView({ ...view, label: e.target.value })} />
+        </div>
+        <div className="studio-label">
+          <label htmlFor={fid(...base, 'kind')}>
+            Genre de vue
+          </label>
+          <select
+            id={fid(...base, 'kind')}
+            value={view.kind}
+            onChange={(e) => {
+              const kind = e.target.value as ViewKind;
+              const { columns: _c, ...rest } = view;
+              setView(kind === 'list' ? { ...rest, kind, ...(columns ? { columns } : {}) } : { ...rest, kind });
+            }}
+          >
+            {VIEW_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {VIEW_KIND_LABELS[k]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="studio-label" role="group" aria-label={`Types affichés dans la vue ${view.label}`} id={fid(...base, 'typeKeys')}>
+        <span>Types affichés</span>
+        <div className="checkbox-group">
+          {def.objectTypes.map((t) => (
+            <label key={t.key} className="checkbox">
+              <input
+                type="checkbox"
+                checked={view.typeKeys.includes(t.key)}
+                onChange={(e) => setView({ ...view, typeKeys: e.target.checked ? [...view.typeKeys, t.key] : view.typeKeys.filter((k) => k !== t.key) })}
+              />
+              {t.pluralLabel}
+            </label>
+          ))}
+        </div>
+      </div>
+      {view.kind === 'list' && (
+        <div className="studio-label" id={fid(...base, 'columns')} role="group" aria-label={`Colonnes de la vue ${view.label}`}>
+          <span>Colonnes {columns ? '' : '(par défaut : référence, titre, statut et champs principaux)'}</span>
+          {columns && (
+            <ol className="studio-list">
+              {columns.map((c, i) => (
+                <li key={c} className="studio-row">
+                  <span className="studio-grow">{available[c] ?? `${c} (inconnue)`}</span>
+                  <Button size="sm" variant="ghost" aria-label={`Monter la colonne ${available[c] ?? c}`} disabled={i === 0} onClick={() => setView({ ...view, columns: move(columns, i, -1) })}>
+                    ↑
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Descendre la colonne ${available[c] ?? c}`}
+                    disabled={i === columns.length - 1}
+                    onClick={() => setView({ ...view, columns: move(columns, i, 1) })}
+                  >
+                    ↓
+                  </Button>
+                  <Button size="sm" variant="danger" aria-label={`Retirer la colonne ${available[c] ?? c}`} onClick={() => setView({ ...view, columns: columns.filter((x) => x !== c) })}>
+                    Retirer
+                  </Button>
+                </li>
+              ))}
+            </ol>
+          )}
+          <div className="studio-row">
+            <select aria-label={`Colonne à ajouter à la vue ${view.label}`} value={column} onChange={(e) => setColumn(e.target.value)}>
+              <option value="">— colonne —</option>
+              {addable.map((k) => (
+                <option key={k} value={k}>
+                  {available[k]}
+                </option>
+              ))}
+            </select>
+            <Button
+              size="sm"
+              disabled={!column}
+              onClick={() => {
+                setView({ ...view, columns: [...(columns ?? ['ref', 'title', 'state']).filter((c) => c !== column), column] });
+                setColumn('');
+              }}
+            >
+              Ajouter la colonne
+            </Button>
+          </div>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+export function ViewsEditor({ def, onChange }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void }) {
+  const [label, setLabel] = useState('');
+  const [kind, setKind] = useState<ViewKind>('list');
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    const first = def.objectTypes[0];
+    if (!label.trim() || !first) return;
+    const view: ViewDef = { key: uniqueKey(label, def.views.map((v) => v.key)), label: label.trim(), kind, typeKeys: [first.key] };
+    onChange({ ...def, views: [...def.views, view] });
+    setLabel('');
+  };
+  return (
+    <div id="studio-views">
+      <p className="muted">Les vues apparaissent comme onglets des projets, dans cet ordre.</p>
+      {def.views.map((v, i) => (
+        <ViewCard key={`${v.key}-${i}`} def={def} vi={i} onChange={onChange} />
+      ))}
+      <form className="studio-add" onSubmit={add} aria-label="Ajouter une vue">
+        <div className="studio-label">
+          <label htmlFor="studio-new-view-label">
+            Libellé de la nouvelle vue
+          </label>
+          <input id="studio-new-view-label" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
+        </div>
+        <div className="studio-label">
+          <label htmlFor="studio-new-view-kind">
+            Genre de la nouvelle vue
+          </label>
+          <select id="studio-new-view-kind" value={kind} onChange={(e) => setKind(e.target.value as ViewKind)}>
+            {VIEW_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {VIEW_KIND_LABELS[k]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Button type="submit" disabled={!label.trim() || def.objectTypes.length === 0}>
+          Ajouter la vue
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+export function PhasesEditor({ def, onChange }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void }) {
+  const [label, setLabel] = useState('');
+  const setPhases = (phases: PhaseDef[]) => onChange({ ...def, phases });
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    if (!label.trim()) return;
+    setPhases([...def.phases, { key: uniqueKey(label, def.phases.map((p) => p.key)), label: label.trim() }]);
+    setLabel('');
+  };
+  return (
+    <div id="studio-phases">
+      <div className="banner banner-warning">
+        Phases déclaratives : elles décrivent le déroulement prévu et sont affichées avec la méthode. Leur pilotage (passage d’une phase à la
+        suivante, prérequis, jalons) n’est pas encore exécuté par le logiciel.
+      </div>
+      {def.phases.length === 0 && <p className="muted">Aucune phase : la méthode n’impose pas de déroulement.</p>}
+      <ol className="studio-phases">
+        {def.phases.map((p, i) => (
+          <li key={p.key} id={fid('phases', i)} className="studio-card">
+            <div className="studio-grid">
+              <div className="studio-label">
+                <label htmlFor={fid('phases', i, 'label')}>
+                  Phase {i + 1}
+                </label>
+                <input id={fid('phases', i, 'label')} value={p.label} maxLength={120} onChange={(e) => setPhases(def.phases.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
+              </div>
+              <div className="studio-label">
+                <label htmlFor={fid('phases', i, 'description')}>
+                  Description de la phase {i + 1}
+                </label>
+                <input
+                  id={fid('phases', i, 'description')}
+                  value={p.description ?? ''}
+                  maxLength={2000}
+                  onChange={(e) =>
+                    setPhases(
+                      def.phases.map((x, j) => {
+                        if (j !== i) return x;
+                        const { description: _d, ...rest } = x;
+                        return e.target.value ? { ...rest, description: e.target.value } : rest;
+                      }),
+                    )
+                  }
+                />
+              </div>
+            </div>
+            <div className="studio-card-actions">
+              <code className="studio-key">{p.key}</code>
+              <Button size="sm" variant="ghost" aria-label={`Monter la phase ${p.label}`} disabled={i === 0} onClick={() => setPhases(move(def.phases, i, -1))}>
+                ↑
+              </Button>
+              <Button size="sm" variant="ghost" aria-label={`Descendre la phase ${p.label}`} disabled={i === def.phases.length - 1} onClick={() => setPhases(move(def.phases, i, 1))}>
+                ↓
+              </Button>
+              <Button size="sm" variant="danger" aria-label={`Retirer la phase ${p.label}`} onClick={() => setPhases(def.phases.filter((_, j) => j !== i))}>
+                Retirer
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <form className="studio-add" onSubmit={add} aria-label="Ajouter une phase">
+        <div className="studio-label">
+          <label htmlFor="studio-new-phase">
+            Libellé de la nouvelle phase
+          </label>
+          <input id="studio-new-phase" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
+        </div>
+        <Button type="submit" disabled={!label.trim()}>
+          Ajouter la phase
+        </Button>
+      </form>
+    </div>
+  );
+}

@@ -1,0 +1,256 @@
+/**
+ * Constructeur de conditions d'une transition (UC-10) : lignes champ / opérateur / valeur,
+ * combinées par « et » ou « ou », message d'explication facultatif.
+ */
+import { useState } from 'react';
+import type { Condition, FieldDef, Scalar, WorkflowStateDef } from '../../../core/contracts/method';
+import {
+  OPERATOR_LABELS,
+  defaultRowFor,
+  describeConditions,
+  fromBuilder,
+  operatorsFor,
+  toBuilder,
+  type BuilderOperator,
+  type BuilderRow,
+  type ConditionBuilder,
+} from '../../../core/studio/condition-builder';
+import { Button } from '../../components/ui';
+import { fid } from './paths';
+
+type FieldChoice = { key: string; label: string; def: FieldDef | 'title' | 'state' | undefined };
+
+function parseScalar(text: string, def: FieldChoice['def']): Scalar {
+  if (def !== 'title' && def !== 'state' && def?.type === 'number') {
+    const n = Number(text.replace(',', '.'));
+    return text.trim() === '' || !Number.isFinite(n) ? null : n;
+  }
+  return text;
+}
+
+/** Liste de valeurs libres : saisie locale, prise en compte à la sortie du champ. */
+function ListInput({ id, label, values, onCommit }: { id: string; label: string; values: Scalar[]; onCommit: (text: string) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input
+      id={id}
+      aria-label={label}
+      value={text ?? values.map(String).join(' ; ')}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => {
+        if (text !== null) onCommit(text);
+        setText(null);
+      }}
+    />
+  );
+}
+
+function ValueInput({
+  row,
+  choice,
+  states,
+  id,
+  label,
+  onChange,
+}: {
+  row: BuilderRow;
+  choice: FieldChoice | undefined;
+  states: WorkflowStateDef[];
+  id: string;
+  label: string;
+  onChange: (row: BuilderRow) => void;
+}) {
+  const def = choice?.def;
+  const options: { key: string; label: string }[] | null =
+    def === 'state' ? states.map((s) => ({ key: s.key, label: s.label })) : def && def !== 'title' && def.options ? def.options : null;
+  if (row.op === 'filled' || row.op === 'empty') return null;
+  if (row.op === 'in') {
+    const values = row.values ?? [];
+    if (options) {
+      return (
+        <div className="checkbox-group" role="group" aria-label={label} id={id}>
+          {options.map((o) => (
+            <label key={o.key} className="checkbox">
+              <input
+                type="checkbox"
+                checked={values.includes(o.key)}
+                onChange={(e) => onChange({ ...row, values: e.target.checked ? [...values, o.key] : values.filter((v) => v !== o.key) })}
+              />
+              {o.label}
+            </label>
+          ))}
+        </div>
+      );
+    }
+    return (
+      <ListInput
+        id={id}
+        label={`${label} (séparées par « ; »)`}
+        values={values}
+        onCommit={(text) => onChange({ ...row, values: text.split(';').map((s) => parseScalar(s.trim(), def)).filter((v) => v !== null && v !== '') })}
+      />
+    );
+  }
+  if (options) {
+    return (
+      <select id={id} aria-label={label} value={String(row.value ?? '')} onChange={(e) => onChange({ ...row, value: e.target.value })}>
+        {options.map((o) => (
+          <option key={o.key} value={o.key}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  if (def && def !== 'title' && def !== 'state' && def.type === 'boolean') {
+    return (
+      <select id={id} aria-label={label} value={row.value === false ? 'false' : 'true'} onChange={(e) => onChange({ ...row, value: e.target.value === 'true' })}>
+        <option value="true">Oui</option>
+        <option value="false">Non</option>
+      </select>
+    );
+  }
+  const type = def && def !== 'title' && def !== 'state' ? (def.type === 'number' ? 'number' : def.type === 'date' ? 'date' : 'text') : 'text';
+  return (
+    <input
+      id={id}
+      aria-label={label}
+      type={type}
+      step={type === 'number' ? 'any' : undefined}
+      value={row.value === null || row.value === undefined ? '' : String(row.value)}
+      onChange={(e) => onChange({ ...row, value: parseScalar(e.target.value, def) })}
+    />
+  );
+}
+
+export function ConditionsEditor({
+  conditions,
+  fields,
+  states,
+  idBase,
+  onChange,
+}: {
+  conditions: Condition[] | undefined;
+  /** Champs des types qui utilisent le workflow. */
+  fields: FieldDef[];
+  states: WorkflowStateDef[];
+  idBase: (string | number)[];
+  onChange: (conditions: Condition[] | undefined) => void;
+}) {
+  const builder = toBuilder(conditions);
+  const stateLabels = Object.fromEntries(states.map((s) => [s.key, s.label]));
+  const choices: FieldChoice[] = [
+    { key: 'title', label: 'Titre', def: 'title' },
+    { key: 'state', label: 'Statut', def: 'state' },
+    ...fields.map((f) => ({ key: f.key, label: f.label, def: f })),
+  ];
+
+  if (!builder) {
+    return (
+      <div className="studio-conditions" id={fid(...idBase)} role="group" aria-label="Conditions">
+        <p>
+          Conditions avancées : <em>{describeConditions(conditions, { fields, stateLabels })}</em>
+        </p>
+        <Button size="sm" onClick={() => onChange(undefined)}>
+          Remplacer par le constructeur simple (efface ces conditions)
+        </Button>
+      </div>
+    );
+  }
+
+  const update = (next: ConditionBuilder) => onChange(fromBuilder(next));
+  const setRow = (i: number, row: BuilderRow) => update({ ...builder, rows: builder.rows.map((r, j) => (j === i ? row : r)) });
+  const firstField = fields[0];
+
+  return (
+    <div className="studio-conditions" id={fid(...idBase)} role="group" aria-label="Conditions">
+      <div className="studio-subtitle">Conditions</div>
+      {builder.rows.length === 0 && <p className="muted small">Aucune condition : la transition est toujours autorisée.</p>}
+      {builder.rows.length > 1 && (
+        <div className="studio-label studio-inline">
+          <label htmlFor={fid(...idBase, 'combinator')}>
+            Combinaison
+          </label>
+          <select id={fid(...idBase, 'combinator')} value={builder.combinator} onChange={(e) => update({ ...builder, combinator: e.target.value as 'and' | 'or' })}>
+            <option value="and">Toutes les conditions (et)</option>
+            <option value="or">Au moins une condition (ou)</option>
+          </select>
+        </div>
+      )}
+      <ol className="studio-list">
+        {builder.rows.map((row, i) => {
+          const n = i + 1;
+          const choice = choices.find((c) => c.key === row.field);
+          const ops = operatorsFor(choice?.def);
+          const rowId = (s: string) => fid(...idBase, i, s);
+          return (
+            <li key={i} className="studio-condition">
+              {i > 0 && <span className="studio-combinator">{builder.combinator === 'and' ? 'et' : 'ou'}</span>}
+              <select
+                id={rowId('field')}
+                aria-label={`Champ de la condition ${n}`}
+                value={row.field}
+                onChange={(e) => {
+                  const c = choices.find((x) => x.key === e.target.value);
+                  const def = c?.def === 'title' || c?.def === 'state' ? undefined : c?.def;
+                  const op = operatorsFor(c?.def)[0] ?? 'filled';
+                  setRow(i, { ...defaultRowFor(e.target.value, def, op, states.map((s) => s.key)), ...(row.message ? { message: row.message } : {}) });
+                }}
+              >
+                {!choice && <option value={row.field}>{row.field} (inconnu)</option>}
+                {choices.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                id={rowId('op')}
+                aria-label={`Opérateur de la condition ${n}`}
+                value={row.op}
+                onChange={(e) => {
+                  const op = e.target.value as BuilderOperator;
+                  const def = choice?.def === 'title' || choice?.def === 'state' ? undefined : choice?.def;
+                  setRow(i, { ...defaultRowFor(row.field, def, op, states.map((s) => s.key)), ...(row.message ? { message: row.message } : {}) });
+                }}
+              >
+                {(ops.includes(row.op) ? ops : [row.op, ...ops]).map((op) => (
+                  <option key={op} value={op}>
+                    {OPERATOR_LABELS[op]}
+                  </option>
+                ))}
+              </select>
+              <ValueInput row={row} choice={choice} states={states} id={rowId('value')} label={`Valeur de la condition ${n}`} onChange={(r) => setRow(i, r)} />
+              <input
+                id={rowId('message')}
+                aria-label={`Message si la condition ${n} n’est pas remplie (facultatif)`}
+                placeholder="Message d’explication (facultatif)"
+                value={row.message ?? ''}
+                maxLength={500}
+                onChange={(e) => {
+                  const { message: _m, ...rest } = row;
+                  setRow(i, e.target.value ? { ...rest, message: e.target.value } : rest);
+                }}
+              />
+              <Button size="sm" variant="danger" aria-label={`Retirer la condition ${n}`} onClick={() => update({ ...builder, rows: builder.rows.filter((_, j) => j !== i) })}>
+                Retirer
+              </Button>
+            </li>
+          );
+        })}
+      </ol>
+      <Button
+        size="sm"
+        onClick={() =>
+          update({
+            ...builder,
+            rows: [...builder.rows, defaultRowFor(firstField?.key ?? 'title', firstField, 'filled', states.map((s) => s.key))],
+          })
+        }
+      >
+        Ajouter une condition
+      </Button>
+      {builder.rows.length > 0 && <p className="muted small">Résumé : {describeConditions(conditions, { fields, stateLabels })}.</p>}
+    </div>
+  );
+}
