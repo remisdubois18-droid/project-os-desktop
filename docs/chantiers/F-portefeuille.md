@@ -100,3 +100,78 @@ Aucune n'est bloquante : chaque point a un contournement dans les fichiers du ch
   (`node scripts/run-e2e.mjs tests/e2e/portfolio.spec.ts`). `npm run licenses` : OK (aucune dépendance ajoutée).
   Reste : `npm run verify` complet, fusion de la coordination, compte rendu final.
 
+- 2026-09-26 — `npm run verify` avant fusion : 244 tests verts, mais 1 e2e en échec (`tranche1.spec.ts`, liste figée
+  des onglets d'un projet en méthode vierge, qui voyait « Dépendances ») → contournement et demande F-7. Fusion de
+  `origin/claude/cool-curie-c6snmd` (`9f2ee02`, chantier D et B-3) sans conflit ; `npm run verify` sur l'assemblage :
+  **275 tests (30 fichiers) et 18 parcours e2e verts** ; `npm run licenses` : OK.
+
+## Compte rendu final (2026-09-26)
+
+**UC couvert** : UC-21 (« Les indicateurs peuvent remonter aux projets sources ; dépendances et charge partagée sont
+visibles »). Statut proposé : *en développement → à intégrer* (l'intégration et le statut relèvent de la coordination).
+
+### Résultats vérifiés
+
+1. **Section « Portefeuille »** (menu latéral, onglet « Indicateurs ») : un tableau par projet — méthode et version,
+   phase courante (rang / nombre), prochain jalon (jalon de sortie de la phase, ou prochain objet de trait
+   `milestone`), avancement (règle du tableau de bord : `computeCockpit`), éléments en retard, bloqués, décisions
+   attendues, risques (niveau le plus élevé atteint par un risque ouvert, effectif, nombre ouvert), budget (prévu /
+   engagé / réalisé, dépassement), dépendances en conflit, dernière activité. « Non applicable » avec sa raison (jamais
+   0) quand la méthode ne permet pas l'indicateur. Synthèses (projets, avancement global, retards, bloqués, décisions,
+   risques ouverts, projets au niveau de risque maximal de leur échelle, budget **par devise**, projets en dépassement,
+   dépendances en conflit), chacune avec sa règle et les projets contributeurs cliquables. Chaque valeur ouvre le
+   projet source sur l'onglet pertinent (`cockpit`, `phases`, `tab:risks`, `tab:finance`, `tab:dependencies`,
+   `history`). Filtre « Inclure les projets clôturés et archivés » (exclus par défaut, nombre exclu affiché).
+2. **Dépendances** : onglet de projet « Dépendances » (groupe Pilotage) — « Dépend de » et « Nécessaire à (autres
+   projets) », ajout (élément aval du projet, recherche de la cible parmi les objets non supprimés des projets actifs,
+   sans accents ni casse) et retrait via `links.create` / `links.delete` du noyau ; vue d'ensemble dans le
+   portefeuille. **Conflits expliqués** (aval encore ouvert) : amont supprimé, annulé, en retard, échéance amont
+   postérieure au début de l'aval (ou, sans début, à son échéance). Cycles refusés par le noyau (message affiché).
+3. **Charge partagée** : charge par ressource et par semaine ou par mois (période commune choisie), sommée sur les
+   projets avec la règle de l'onglet « Charge » de chaque projet (`computeWorkload` sur la période commune), un
+   tableau par unité (jamais d'addition d'unités différentes), détail par projet et par objet, charge non planifiée,
+   capacité partagée saisie (table `portfolio_capacities`, écriture tracée `portfolio.capacity_set`), surcharges
+   signalées par texte et marque ; projets dont la méthode ne configure pas la charge listés « non applicable ».
+4. **Cohérence** : aucune donnée métier recopiée (tout est recalculé à la lecture) ; les vues se rechargent sur
+   `data.changed` ; persistance vérifiée après réouverture (intégration et e2e).
+
+### Fichiers (tous attribués)
+
+`src/core/contracts/api/portfolio.ts` (6 méthodes : `overview`, `dependencies`, `targets`, `workload`, `capacities`,
+`setCapacity`) ; `src/core/portfolio/{indicators,dependencies,workload,index}.ts` ;
+`src/backend/modules/portfolio/{index,service,migrations}.ts` (migration `portfolio.0001_capacities`) ;
+`src/renderer/features/portfolio/{index.tsx,PortfolioPage.tsx,IndicatorsPanel.tsx,WorkloadPanel.tsx,DependenciesTab.tsx,shared.tsx,portfolio.css}` ;
+`tests/unit/portfolio.test.ts` (8), `tests/integration/portfolio.test.ts` (8), `tests/e2e/portfolio.spec.ts` (1) ;
+cette fiche. Vérifié : `git diff --name-only origin/claude/cool-curie-c6snmd HEAD` ne liste que ces fichiers.
+
+### Commandes exécutées et résultats
+
+| Commande | Résultat |
+|---|---|
+| `npm ci` puis `npm run verify` (base) | 228 tests, 15 e2e verts |
+| `npx vitest run tests/unit/portfolio.test.ts tests/integration/portfolio.test.ts` | 16 tests verts |
+| `node scripts/run-e2e.mjs tests/e2e/portfolio.spec.ts` | 1 parcours vert (Electron réel, relance comprise) ; captures `test-results/screens/f01…f03` relues |
+| `npm run verify` (avant fusion) | 244 tests verts ; 1 e2e en échec (`tranche1.spec.ts`, voir F-7) |
+| `npm run verify` (après fusion de `9f2ee02` et contournement F-7) | **275 tests, 18 e2e verts** |
+| `npm run licenses` | OK — aucune dépendance ajoutée |
+
+### Décisions, hypothèses, limites
+
+- *Décision (coordination)* : dépendances = liens `depends_on` du noyau ; aucune autre forme de lien créée.
+- *Hypothèse réversible (E-5 / A5)* : ressource = valeur libre d'un champ personne, comparée après suppression des
+  espaces de bord.
+- *Hypothèse* : la « date du jour » est celle du poste (paramètre `today` envoyé par l'interface) ; les calculs purs
+  n'y accèdent pas eux-mêmes.
+- *Proposition* : « Projets au niveau de risque maximal » compare chaque projet à **sa propre** échelle (les niveaux de
+  méthodes différentes ne sont pas comparés).
+- *Limites* : un jalon de phase n'a pas de date (F-3) ; l'onglet « Dépendances » n'apparaît pas pour une méthode qui
+  ne planifie pas (F-7), le lien du portefeuille retombe alors sur le tableau de bord ; les indicateurs sont
+  recalculés à chaque lecture (non mesuré au-delà de quelques projets et centaines d'objets) ; pas d'encart de tableau
+  de bord (`cockpitCards`) ajouté.
+- *Aucune* règle propre à une organisation, aucune IA ni réseau, aucune validation officielle exécutée.
+
+### Questions ouvertes
+
+F-3 (date d'un jalon de phase), F-4 (capacité par projet vs capacité partagée, avec A5), F-5 (avertir avant de
+supprimer un objet dont d'autres projets dépendent), F-6 (trace dans l'historique du projet amont), F-7 (onglet pour
+toute méthode et mise à jour de `tranche1.spec.ts`) ; F-1 et F-2 sont des mises à jour documentaires ou de rangement.
