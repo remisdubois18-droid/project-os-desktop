@@ -11,8 +11,8 @@ dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de
 | C — Réunions et décisions | [C-reunions.md](C-reunions.md) | `claude/chantier-c-reunions` | `session_01RvMVEwFUVduyiTEzc4UHSM` | UC-29, 30, 32, 33, 34, 35 | **intégré** le 2026-09-26 (`b1b3361`) |
 | D — Documents | [D-documents.md](D-documents.md) | `claude/chantier-d-documents` | `session_01VDbuTkErgLeV7o2RYRo7GQ` | UC-23 à UC-28 | lancé le 2026-09-26 (vague 4) |
 | E — Risques et budget | [E-risques-budget.md](E-risques-budget.md) | `claude/chantier-e-risques-budget` | `session_01SPjCdKvM9NuAHk4y9qwkM8` | UC-17, UC-18 | **intégré** le 2026-09-26 (fusion de `e1981ed`) |
-| F — Portefeuille | [F-portefeuille.md](F-portefeuille.md) | `claude/chantier-f-portefeuille` | (à lancer) | UC-21 | préparé le 2026-09-26 (vague 5) |
-| Coordination (vague 4) | `STATUS.md` | `claude/cool-curie-c6snmd` | session de coordination | UC-09 (exécution), UC-19, UC-20, UC-22 | en cours |
+| F — Portefeuille | [F-portefeuille.md](F-portefeuille.md) | `claude/chantier-f-portefeuille` | `session_0174ajFbPeCozgKbKr8p3Zgm` | UC-21 | lancé le 2026-09-26 à 23:01 UTC (vague 5) |
+| Coordination | `STATUS.md` | `claude/cool-curie-c6snmd` | session de coordination | UC-09 (exécution), UC-19, UC-20, UC-22 (faits) ; intégration E ; Studio (B-3, UC-08, UC-11) | en cours |
 
 Session de coordination : `session_01DicSTsgHcvBZyier39WbgU`. Les sessions sont consultables dans claude.ai/code.
 Intégration : la coordination fusionne chaque branche dans `claude/cool-curie-c6snmd` après `npm run verify` sur
