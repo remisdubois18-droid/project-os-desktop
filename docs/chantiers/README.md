@@ -4,11 +4,15 @@ Coordination : session Claude Code de la branche `claude/cool-curie-c6snmd` (res
 l'intégration et de `docs/STATUS.md`). Chaque chantier travaille dans sa propre session Cloud, sur sa branche,
 dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de reprise si une session s'arrête**.
 
-| Chantier | Fiche | Branche | UC | État |
-|---|---|---|---|---|
-| A — Résilience de l'espace | [A-resilience.md](A-resilience.md) | `claude/chantier-a-resilience` | UC-03, UC-37 | lancé |
-| B — Studio de méthodes | [B-studio.md](B-studio.md) | `claude/chantier-b-studio` | UC-07, 08 (vues), 09 (déclaratif), 10, 12, 13 | lancé |
-| C — Réunions et décisions | [C-reunions.md](C-reunions.md) | `claude/chantier-c-reunions` | UC-29, 30, 32, 33, 34, 35 | lancé |
+| Chantier | Fiche | Branche | Session Cloud | UC | État |
+|---|---|---|---|---|---|
+| A — Résilience de l'espace | [A-resilience.md](A-resilience.md) | `claude/chantier-a-resilience` | `session_01TRU6Auo2sqLsqeBwzjPvMs` | UC-03, UC-37 | lancé le 2026-09-26 |
+| B — Studio de méthodes | [B-studio.md](B-studio.md) | `claude/chantier-b-studio` | `session_01Vy4z2Z4rU1sTStPciyf4ob` | UC-07, 08 (vues), 09 (déclaratif), 10, 12, 13 | lancé le 2026-09-26 |
+| C — Réunions et décisions | [C-reunions.md](C-reunions.md) | `claude/chantier-c-reunions` | `session_01RvMVEwFUVduyiTEzc4UHSM` | UC-29, 30, 32, 33, 34, 35 | lancé le 2026-09-26 |
+
+Session de coordination : `session_01DicSTsgHcvBZyier39WbgU`. Les sessions sont consultables dans claude.ai/code.
+Intégration : la coordination fusionne chaque branche dans `claude/cool-curie-c6snmd` après `npm run verify` sur
+l'assemblage, puis met à jour `docs/STATUS.md`.
 
 ## Règles communes
 
