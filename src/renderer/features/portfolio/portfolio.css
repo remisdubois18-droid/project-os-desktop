@@ -1,0 +1,42 @@
+/* Module Portefeuille — classes préfixées « portfolio- » (ne pas modifier styles.css). */
+.portfolio-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.portfolio-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.portfolio-toolbar select { width: auto; }
+.portfolio-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.portfolio-total { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
+.portfolio-total h3 { font-size: 0.9rem; margin: 0 0 4px; color: var(--text-2); }
+.portfolio-total-value { font-size: 1.25rem; font-weight: 650; margin: 0 0 6px; }
+.portfolio-rule, .portfolio-sources { margin: 4px 0 0; }
+.portfolio-table th, .portfolio-table td { vertical-align: middle; }
+.portfolio-num { text-align: right !important; white-space: nowrap; }
+.portfolio-link { text-align: left; }
+.portfolio-na { color: var(--muted); font-style: italic; font-size: 0.86rem; white-space: nowrap; }
+.portfolio-alert { color: var(--danger); font-weight: 650; }
+.portfolio-level { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.portfolio-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0, 0, 0, 0.2); }
+.portfolio-budget { display: grid; gap: 1px; }
+.portfolio-flag { display: inline-block; font-size: 0.78rem; font-weight: 650; border-radius: 999px; padding: 0 8px; border: 1px solid var(--border-strong); margin-left: 6px; color: var(--text-2); background: var(--surface-2); }
+.portfolio-flag-danger { color: var(--danger); background: var(--danger-soft); border-color: #f3b8b2; }
+.portfolio-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
+.portfolio-block h3 { font-size: 1rem; margin-top: 0; }
+.portfolio-summary { margin: 0 0 12px; }
+.portfolio-deps td { vertical-align: top; }
+.portfolio-conflict-row { background: #fff8f7; }
+.portfolio-conflicts { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 0.88rem; }
+.portfolio-end .link-button { font-weight: 500; }
+.portfolio-add-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 8px; }
+.portfolio-add-grid label, .portfolio-new-capacity label { display: block; font-weight: 560; margin-bottom: 4px; }
+.portfolio-workload td, .portfolio-workload th { vertical-align: middle; }
+.portfolio-overload { background: var(--danger-soft); color: var(--danger); font-weight: 650; }
+.portfolio-overload-mark { font-size: 0.8rem; }
+.portfolio-capacity { display: flex; gap: 6px; align-items: center; }
+.portfolio-capacity input { width: 80px; }
+.portfolio-new-capacity { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 12px; }
+.portfolio-details { margin-top: 10px; display: grid; gap: 4px; }
+.portfolio-details ul, .portfolio-unscheduled ul, .portfolio-plain { margin: 6px 0; padding-left: 20px; }
+.portfolio-unscheduled h4 { margin: 12px 0 4px; font-size: 0.92rem; }
+.portfolio-alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.portfolio-alerts .portfolio-flag { margin-left: 0; }
+.portfolio-rules summary { cursor: pointer; font-weight: 560; }
+.portfolio-rules ul { margin: 6px 0; padding-left: 20px; display: grid; gap: 4px; }
+@media (max-width: 1100px) { .portfolio-add-grid { grid-template-columns: 1fr; } }

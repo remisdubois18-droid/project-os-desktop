@@ -1,0 +1,251 @@
+/**
+ * Charge partagée : charge par ressource et par période sur l'ensemble des projets (règle de l'onglet « Charge »
+ * de chaque projet), détail par projet et par objet, capacité partagée saisie ici, surcharge signalée par un texte
+ * et une marque (jamais la seule couleur), charge non planifiée visible.
+ */
+import { useState, type FormEvent } from 'react';
+import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
+import type { SharedResource, SharedWorkload, SharedWorkloadGroup } from '../../../core/contracts/api/portfolio';
+import { formatAmount } from '../../../core/finance/format';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { useToast } from '../../components/toast';
+import { NotApplicable, Rules, SourceLink } from './shared';
+
+function useSaveCapacity() {
+  const toast = useToast();
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async (resource: string, unit: string, period: WorkloadPeriodKind, capacity: number | null): Promise<boolean> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await call('portfolio.setCapacity', { resource, unit, period, capacity });
+      toast.success(capacity === null ? `Capacité partagée de ${resource.trim()} retirée` : `Capacité partagée de ${resource.trim()} enregistrée`);
+      return true;
+    } catch (e) {
+      setError(toApiError(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { save, error, busy };
+}
+
+const slug = (s: string) => s.replace(/\W+/g, '-');
+
+function CapacityInput({ r, unit, periodWord, disabled, onSave }: { r: SharedResource; unit: string; periodWord: string; disabled: boolean; onSave: (v: number | null) => Promise<boolean> }) {
+  const initial = r.capacity === null ? '' : String(r.capacity);
+  const [value, setValue] = useState(initial);
+  const id = `portfolio-capacity-${slug(unit)}-${slug(r.label)}`;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const n = value.trim() === '' ? null : Number(value.replace(',', '.'));
+    if (n !== null && !Number.isFinite(n)) return;
+    await onSave(n);
+  };
+  return (
+    <form className="portfolio-capacity" onSubmit={submit}>
+      <label htmlFor={id} className="sr-only">
+        Capacité partagée de {r.label} ({unit} par {periodWord})
+      </label>
+      <input id={id} type="number" min={0} step="0.5" value={value} onChange={(e) => setValue(e.target.value)} disabled={disabled} placeholder="—" />
+      <Button type="submit" size="sm" disabled={disabled || value.trim() === initial}>
+        Enregistrer
+      </Button>
+    </form>
+  );
+}
+
+function GroupTable({ g, period }: { g: SharedWorkloadGroup; period: WorkloadPeriodKind }) {
+  const { save, error, busy } = useSaveCapacity();
+  const periodWord = period === 'week' ? 'semaine' : 'mois';
+  const label = (key: string) => g.periods.find((p) => p.key === key)?.label ?? key;
+  return (
+    <section className="portfolio-block" data-portfolio-unit={g.unit} aria-labelledby={`portfolio-wl-${slug(g.unit)}`}>
+      <h3 id={`portfolio-wl-${slug(g.unit)}`}>
+        Charge en {g.unit} par ressource et par {periodWord}
+      </h3>
+      <ErrorBanner error={error} title="Capacité non enregistrée." />
+      <div className="table-wrap">
+        <table className="table portfolio-workload">
+          <thead>
+            <tr>
+              <th scope="col">Ressource</th>
+              <th scope="col">
+                Capacité partagée ({g.unit} / {periodWord})
+              </th>
+              {g.periods.map((p) => (
+                <th scope="col" key={p.key} className="portfolio-num">
+                  {p.label}
+                </th>
+              ))}
+              <th scope="col" className="portfolio-num">
+                Non planifiée
+              </th>
+              <th scope="col" className="portfolio-num">
+                Total
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {g.resources.map((r) => (
+              <tr key={r.label} data-resource={r.label}>
+                <th scope="row">
+                  {r.label}
+                  {r.overloadedPeriods > 0 && <span className="portfolio-flag portfolio-flag-danger">Surcharge</span>}
+                </th>
+                <td>
+                  {r.resource === null ? (
+                    <span className="muted small">sans objet</span>
+                  ) : (
+                    <CapacityInput key={`${r.label}:${r.capacity}`} r={r} unit={g.unit} periodWord={periodWord} disabled={busy} onSave={(v) => save(r.resource!, g.unit, period, v)} />
+                  )}
+                </td>
+                {r.cells.map((c) => (
+                  <td
+                    key={c.period}
+                    className={`portfolio-num ${c.overload ? 'portfolio-overload' : ''}`}
+                    data-period={c.period}
+                    title={c.contributions.map((x) => `${x.projectName} · ${x.ref} ${x.title} : ${formatAmount(x.load)} ${g.unit}`).join('\n')}
+                  >
+                    {c.load === 0 ? <span className="muted">—</span> : `${formatAmount(c.load)} ${g.unit}`}
+                    {c.overload && <span className="portfolio-overload-mark"> ▲ surcharge</span>}
+                  </td>
+                ))}
+                <td className="portfolio-num">{r.unscheduled ? `${formatAmount(r.unscheduled)} ${g.unit}` : <span className="muted">—</span>}</td>
+                <td className="portfolio-num">
+                  {formatAmount(r.total)} {g.unit}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="portfolio-details">
+        {g.resources
+          .filter((r) => r.total > 0)
+          .map((r) => (
+            <details key={r.label} data-detail={r.label}>
+              <summary>
+                Détail de {r.label} : {r.byProject.map((p) => `${p.projectName} ${formatAmount(p.total)} ${g.unit}`).join(' · ')}
+              </summary>
+              <ul>
+                {r.cells
+                  .filter((c) => c.contributions.length)
+                  .flatMap((c) =>
+                    c.contributions.map((x) => (
+                      <li key={`${c.period}:${x.itemId}`}>
+                        {label(c.period)} —{' '}
+                        <SourceLink projectId={x.projectId} tab="tab:workload" label={`${x.projectName} · ${x.ref} ${x.title} : ${formatAmount(x.load)} ${g.unit} — ouvrir la charge du projet`}>
+                          {x.projectName} · {x.ref} {x.title}
+                        </SourceLink>{' '}
+                        : {formatAmount(x.load)} {g.unit}
+                      </li>
+                    )),
+                  )}
+              </ul>
+            </details>
+          ))}
+      </div>
+      {g.unscheduled.length > 0 && (
+        <div className="portfolio-unscheduled" data-portfolio="non-planifiee">
+          <h4>Charge non planifiée (sans date)</h4>
+          <ul>
+            {g.unscheduled.map((x) => (
+              <li key={x.itemId}>
+                <SourceLink projectId={x.projectId} tab="tab:workload" label={`${x.projectName} · ${x.ref} ${x.title} — ouvrir la charge du projet`}>
+                  {x.projectName} · {x.ref} {x.title}
+                </SourceLink>{' '}
+                : {formatAmount(x.load)} {g.unit}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <NewCapacity unit={g.unit} periodWord={periodWord} busy={busy} onSave={(name, v) => save(name, g.unit, period, v)} />
+    </section>
+  );
+}
+
+function NewCapacity({ unit, periodWord, busy, onSave }: { unit: string; periodWord: string; busy: boolean; onSave: (r: string, v: number) => Promise<boolean> }) {
+  const [name, setName] = useState('');
+  const [value, setValue] = useState('');
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const n = Number(value.replace(',', '.'));
+    if (!name.trim() || value.trim() === '' || !Number.isFinite(n)) return;
+    if (await onSave(name, n)) {
+      setName('');
+      setValue('');
+    }
+  };
+  const id = `portfolio-new-${slug(unit)}`;
+  return (
+    <form className="portfolio-new-capacity" onSubmit={submit}>
+      <div>
+        <label htmlFor={`${id}-name`}>Ressource</label>
+        <input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} />
+      </div>
+      <div>
+        <label htmlFor={`${id}-value`}>
+          Capacité partagée ({unit} par {periodWord})
+        </label>
+        <input id={`${id}-value`} type="number" min={0} step="0.5" value={value} onChange={(e) => setValue(e.target.value)} />
+      </div>
+      <Button type="submit" disabled={busy || !name.trim() || value.trim() === ''}>
+        Ajouter la capacité
+      </Button>
+    </form>
+  );
+}
+
+export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
+  const [period, setPeriod] = useState<WorkloadPeriodKind>('week');
+  const q = useQuery<SharedWorkload>(() => call('portfolio.workload', { period, includeClosed }), [period, includeClosed]);
+  const w = q.data;
+  return (
+    <div className="portfolio-panel" data-portfolio="charge">
+      <div className="portfolio-toolbar">
+        <label htmlFor="portfolio-period">Période</label>
+        <select id="portfolio-period" value={period} onChange={(e) => setPeriod(e.target.value as WorkloadPeriodKind)}>
+          <option value="week">Semaine</option>
+          <option value="month">Mois</option>
+        </select>
+      </div>
+      <ErrorBanner error={q.error} />
+      {!w ? (
+        <Spinner />
+      ) : (
+        <>
+          {w.alerts.length > 0 && (
+            <ul className="portfolio-alerts" data-portfolio="surcharges" aria-label="Surcharges">
+              {w.alerts.map((a) => (
+                <li key={`${a.unit}:${a.resource}:${a.period}`}>
+                  <span className="portfolio-flag portfolio-flag-danger">Surcharge</span> {a.message}
+                </li>
+              ))}
+            </ul>
+          )}
+          {w.groups.length === 0 ? <p className="muted">Aucune charge renseignée dans les projets retenus.</p> : w.groups.map((g) => <GroupTable key={g.unit} g={g} period={period} />)}
+          <section className="portfolio-block" aria-labelledby="portfolio-wl-projects">
+            <h3 id="portfolio-wl-projects">Projets retenus</h3>
+            <ul className="portfolio-plain">
+              {w.projects.map((p) => (
+                <li key={p.projectId}>
+                  <SourceLink projectId={p.projectId} tab={p.configured ? 'tab:workload' : 'cockpit'} label={`Ouvrir le projet ${p.projectName}`}>
+                    {p.projectName}
+                  </SourceLink>{' '}
+                  : {p.configured ? <span>charge en {p.unit}</span> : <NotApplicable reason={p.reason ?? ''} />}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <Rules rules={w.explanations} />
+        </>
+      )}
+    </div>
+  );
+}

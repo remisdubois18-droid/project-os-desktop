@@ -1,0 +1,158 @@
+/**
+ * Onglet de projet « Dépendances » (UC-21) : ce dont les éléments du projet dépendent et ce à quoi ils sont
+ * nécessaires, y compris entre projets ; ajout (cible choisie parmi les objets des projets actifs) et retrait ;
+ * conflits expliqués. Les dépendances sont des liens `depends_on` du noyau (`links.create` / `links.delete`).
+ */
+import { useState, type FormEvent } from 'react';
+import type { DependencyOverview, DependencyTarget } from '../../../core/contracts/api/portfolio';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { useToast } from '../../components/toast';
+import type { ProjectContext } from '../types';
+import { DependencyTable, Rules, todayIso } from './shared';
+
+function AddDependency({ ctx }: { ctx: ProjectContext }) {
+  const toast = useToast();
+  const sources = ctx.items.filter((i) => !i.deletedAt);
+  const [fromId, setFromId] = useState('');
+  const [query, setQuery] = useState('');
+  const [toId, setToId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const targets = useQuery<DependencyTarget[]>(
+    () => call('portfolio.targets', { projectId: ctx.project.id, ...(fromId ? { fromId } : {}), ...(query.trim() ? { query: query.trim() } : {}), limit: 100 }),
+    [ctx.project.id, fromId, query],
+  );
+  const list = targets.data ?? [];
+  const selected = list.some((t) => t.itemId === toId) ? toId : '';
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!fromId || !selected) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await call('links.create', { projectId: ctx.project.id, fromId, toId: selected, kind: 'depends_on' });
+      const from = sources.find((s) => s.id === fromId);
+      const to = list.find((t) => t.itemId === selected);
+      toast.success(`Dépendance ajoutée : ${from?.ref ?? ''} dépend de ${to?.ref ?? ''}`);
+      setToId('');
+    } catch (err) {
+      setError(toApiError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="portfolio-block portfolio-add" onSubmit={submit} aria-labelledby="portfolio-add-title">
+      <h3 id="portfolio-add-title">Ajouter une dépendance</h3>
+      <ErrorBanner error={error} title="Dépendance non ajoutée." />
+      <div className="portfolio-add-grid">
+        <div>
+          <label htmlFor="portfolio-dep-from">Élément du projet (aval)</label>
+          <select id="portfolio-dep-from" value={fromId} onChange={(e) => setFromId(e.target.value)}>
+            <option value="">— Choisir —</option>
+            {sources.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.ref} — {i.title}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="portfolio-dep-search">Rechercher la cible (référence, titre, projet)</label>
+          <input id="portfolio-dep-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        <div>
+          <label htmlFor="portfolio-dep-to">Dépend de (amont)</label>
+          <select id="portfolio-dep-to" value={selected} onChange={(e) => setToId(e.target.value)}>
+            <option value="">{list.length ? '— Choisir —' : 'Aucun élément trouvé'}</option>
+            {list.map((t) => (
+              <option key={t.itemId} value={t.itemId}>
+                {t.projectId === ctx.project.id ? '' : `${t.projectName} — `}
+                {t.ref} {t.title} ({t.typeLabel}
+                {t.stateLabel ? `, ${t.stateLabel}` : ''})
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <p className="muted small">Cibles : éléments non supprimés des projets actifs. Une dépendance circulaire est refusée.</p>
+      <Button type="submit" variant="primary" disabled={busy || !fromId || !selected}>
+        Ajouter la dépendance
+      </Button>
+    </form>
+  );
+}
+
+export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
+  const toast = useToast();
+  const today = todayIso();
+  const q = useQuery<DependencyOverview>(() => call('portfolio.dependencies', { today, projectId: ctx.project.id }), [ctx.project.id, today]);
+  const [error, setError] = useState<ApiError | null>(null);
+  const writable = ctx.project.status === 'active';
+  const pid = ctx.project.id;
+
+  const remove = async (linkId: string, label: string) => {
+    setError(null);
+    try {
+      await call('links.delete', { id: linkId });
+      toast.success(`Dépendance retirée : ${label}`);
+    } catch (e) {
+      setError(toApiError(e));
+    }
+  };
+
+  if (q.error) return <ErrorBanner error={q.error} />;
+  if (!q.data) return <Spinner />;
+  const outgoing = q.data.edges.filter((e) => e.downstream.projectId === pid);
+  const incoming = q.data.edges.filter((e) => e.upstream.projectId === pid && e.downstream.projectId !== pid);
+  const conflicts = outgoing.filter((e) => e.conflicts.length > 0).length;
+
+  return (
+    <div className="portfolio portfolio-tab">
+      <ErrorBanner error={error} title="Dépendance non retirée." />
+      <p className="portfolio-summary" data-portfolio="conflits-projet">
+        {outgoing.length} dépendance(s) de ce projet, dont <strong>{conflicts} en conflit</strong> ; {incoming.length} élément(s) d’autres projets dépendent de ce projet.
+      </p>
+      <section className="portfolio-block" aria-labelledby="portfolio-out-title">
+        <h3 id="portfolio-out-title">Dépend de</h3>
+        {outgoing.length === 0 ? (
+          <p className="muted small">Aucun élément de ce projet ne dépend d’un autre élément.</p>
+        ) : (
+          <DependencyTable
+            edges={outgoing}
+            currentProjectId={pid}
+            onItem={ctx.openItem}
+            caption="Dépendances des éléments de ce projet"
+            testId="depend-de"
+            actions={
+              writable
+                ? (e) => (
+                    <Button size="sm" variant="ghost" onClick={() => remove(e.linkId, `${e.downstream.ref} → ${e.upstream.ref}`)} aria-label={`Retirer la dépendance ${e.downstream.ref} dépend de ${e.upstream.ref}`}>
+                      Retirer
+                    </Button>
+                  )
+                : undefined
+            }
+          />
+        )}
+      </section>
+      <section className="portfolio-block" aria-labelledby="portfolio-in-title">
+        <h3 id="portfolio-in-title">Nécessaire à (autres projets)</h3>
+        {incoming.length === 0 ? (
+          <p className="muted small">Aucun élément d’un autre projet ne dépend de ce projet.</p>
+        ) : (
+          <>
+            <DependencyTable edges={incoming} currentProjectId={pid} onItem={ctx.openItem} caption="Éléments d’autres projets qui dépendent de ce projet" testId="necessaire-a" />
+            <p className="muted small">Ces dépendances appartiennent au projet de l’élément aval : elles se retirent depuis ce projet.</p>
+          </>
+        )}
+      </section>
+      {writable ? <AddDependency ctx={ctx} /> : <p className="muted">Projet clôturé ou archivé : ses dépendances sont consultables mais plus modifiables.</p>}
+      <Rules rules={q.data.rules} />
+    </div>
+  );
+}
