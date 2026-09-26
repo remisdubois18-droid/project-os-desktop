@@ -9,7 +9,7 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 | Tranche | Contenu | État | Preuve |
 |---|---|---|---|
 | T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 39 tests unitaires/intégration, 3 parcours e2e ; e2e sur `release/linux-unpacked` |
-| T1-W — installateur Windows | NSIS par utilisateur | Installateur **construit** dans le Cloud (111 Mo) ; **exécution sur Windows non vérifiée** | `npm run dist:win` ; vérification : option A ou B de `VERIFICATION_WINDOWS.md` |
+| T1-W — installateur Windows | NSIS par utilisateur | Installateur **construit** dans le Cloud (111 Mo, commit 1917871, SHA-256 `66b24c26…62bed`) et **transmis** en 4 morceaux ; **exécution sur Windows non vérifiée** | `npm run dist:win` ; vérification : option A ou B de `VERIFICATION_WINDOWS.md` |
 | Vague 3 — chantiers A, B, C | Résilience, Studio, Réunions | Lancement en cours | `docs/chantiers/` |
 
 ## Cas d'usage
