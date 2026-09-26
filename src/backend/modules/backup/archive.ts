@@ -34,7 +34,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { SqliteDb, type Db } from '../../db/sqlite';
 import { sha256 } from '../../util/hash';
 import { ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
-import { ZipReader, ZipWriter } from './zip';
+import { ZipReader, ZipWriter } from '../../util/zip';
 
 /* ------------------------------------------------------------------ Lecture de la base */
 

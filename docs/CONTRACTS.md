@@ -136,6 +136,8 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-26 | Convention d'historique | Les événements d'un module peuvent porter un résumé français dans `data.summary`, affiché par l'historique | Additif |
 | 2026-09-26 | Méthodes fournies | `builtin.simple` 1.3.0 : vue liste « Registre des réunions » (l'onglet « Réunions » est celui du module) ; 1.2.0 figée | Additif |
 | 2026-09-26 | Noyau | `proposals.reject` refuse désormais un projet clôturé ou archivé (comme `accept`) | Correctif |
+| 2026-09-26 | Méthode | Trait `document` (documents gérés : le statut documentaire est le workflow du type) | Additif |
+| 2026-09-26 | Registres | Modules pré-câblés pour la vague 4 : `documents` (chantier D), `risks` et `finance` (chantier E) | Additif |
 
 Décision de coordination sur la demande A-3 : la lecture **en lecture seule** des tables du noyau par le module
 `backup` (journal, export, résumé de sauvegarde) est tolérée. Toute évolution du schéma du noyau doit donc vérifier

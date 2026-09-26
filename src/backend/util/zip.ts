@@ -1,12 +1,13 @@
 /**
- * Lecture et écriture ZIP minimales, sans dépendance externe (node:zlib), pour les archives de
+ * Lecture et écriture ZIP minimales, sans dépendance externe (node:zlib) — utilitaire partagé (sauvegardes,
+ * documents Office). Écrit par le chantier A ; responsable : coordination. Archives de
  * sauvegarde. Écriture : méthode « deflate », noms UTF-8, sans ZIP64 (limites : 4 Gio par fichier et
  * pour l'archive, 65 535 entrées — refus explicite au-delà). Lecture défensive : seules les archives
  * produites selon ces règles sont acceptées ; chaque entrée est contrôlée (CRC-32, tailles, bornes).
  */
 import { closeSync, fstatSync, openSync, readSync, writeSync } from 'node:fs';
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
-import { PosError } from '../../../core/contracts/errors';
+import { PosError } from '../../core/contracts/errors';
 
 const SIG_LOCAL = 0x04034b50;
 const SIG_CENTRAL = 0x02014b50;

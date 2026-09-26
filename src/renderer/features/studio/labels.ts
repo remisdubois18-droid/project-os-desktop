@@ -30,6 +30,7 @@ export const TRAIT_LABELS: Record<Trait, string> = {
   deliverable: 'Livrable (réservé)',
   change: 'Changement (réservé)',
   cost: 'Coût (réservé)',
+  document: 'Document (réservé)',
 };
 
 export const ROLE_LABELS: Record<RoleKey, string> = {

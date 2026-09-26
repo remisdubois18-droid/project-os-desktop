@@ -9,8 +9,11 @@ import { shellParams, type ShellApi } from './shell';
 import { backupParams, type BackupApi } from './backup';
 import { studioParams, type StudioApi } from './studio';
 import { meetingsParams, type MeetingsApi } from './meetings';
+import { documentsParams, type DocumentsApi } from './documents';
+import { risksParams, type RisksApi } from './risks';
+import { financeParams, type FinanceApi } from './finance';
 
-export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi;
+export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & RisksApi & FinanceApi;
 export type ApiMethod = keyof ApiSpec & string;
 export type ApiParams<M extends ApiMethod> = ApiSpec[M]['params'];
 export type ApiParsedParams<M extends ApiMethod> = ApiSpec[M]['parsed'];
@@ -25,10 +28,13 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   backup: backupParams,
   studio: studioParams,
   meetings: meetingsParams,
+  documents: documentsParams,
+  risks: risksParams,
+  finance: financeParams,
 };
 
 /** Toutes les méthodes connues → schéma de paramètres. */
 export const API_PARAM_SCHEMAS: ParamSchemas = Object.assign({}, ...Object.values(API_MODULE_PARAMS));
 
-export { coreParams, shellParams, backupParams, studioParams, meetingsParams };
-export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi };
+export { coreParams, shellParams, backupParams, studioParams, meetingsParams, documentsParams, risksParams, financeParams };
+export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi };
