@@ -292,7 +292,7 @@ sur l'assemblage de référence à faire). Non vérifié sous Windows.
 ## Compte rendu — durcissement avant le pilote Windows (2026-09-26)
 
 Statut honnête : **réalisé et vérifié sous Linux sur la branche `claude/chantier-a-resilience`** (base :
-coordination `bb42ffb`, puis `7c61495`) ; **non intégré** (fusion par la coordination à faire) ; **Windows non vérifié** (aucune
+coordination `bb42ffb`, puis `7c61495` et `1aa8223`) ; **non intégré** (fusion par la coordination à faire) ; **Windows non vérifié** (aucune
 exécution réelle sous Windows : chemins, renommages, antivirus, lecteurs réseau restent à éprouver lors du pilote).
 
 ### Risques examinés, mesures et corrections
@@ -356,6 +356,8 @@ requête servie pendant une sauvegarde. Exécutés trois fois de suite sans éch
   **26 fichiers / 225 tests verts, 15 e2e verts** (dont `resilience.spec.ts`) ; `npm run licenses` : composants
   distribués inchangés (electron, react, react-dom, scheduler, zod — MIT). Tests d'interruption relancés deux fois
   de plus sur cette base : verts.
+- Dernière fusion avant envoi : `1aa8223` (méthodes fournies enrichies, demande E-1) ; `npm run verify` :
+  **26 fichiers / 229 tests verts, 15 e2e verts** ; `npm run licenses` : 5 composants distribués, tous permissifs.
 
 ### Limites restantes
 
