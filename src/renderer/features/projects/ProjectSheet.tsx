@@ -5,6 +5,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { MigrationPanel } from './MigrationPanel';
 
 export function ProjectSheet({ project, method }: { project: Project; method: MethodVersionRecord }) {
   const toast = useToast();
@@ -32,6 +33,7 @@ export function ProjectSheet({ project, method }: { project: Project; method: Me
   };
 
   return (
+    <div className="sheet-layout">
     <form className="sheet" onSubmit={save}>
       <ErrorBanner error={error} />
       <div className="form-grid">
@@ -63,5 +65,7 @@ export function ProjectSheet({ project, method }: { project: Project; method: Me
         </Button>
       )}
     </form>
+    <MigrationPanel project={project} methodName={method.name} />
+    </div>
   );
 }
