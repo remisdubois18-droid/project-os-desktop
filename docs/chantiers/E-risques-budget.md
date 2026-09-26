@@ -64,3 +64,9 @@ recommandée (types, workflows, champs, formules, bloc de module) ; la coordinat
 ## Journal
 
 - 2026-09-26 — fiche créée par la coordination.
+- 2026-09-26 — étape 1 (session E) : base constatée verte (`npm run verify` : 167 tests, 10 e2e). Contrats `risks.*`
+  (3 méthodes) et `finance.*` (6 méthodes) ; logique pure `src/core/risks` (bloc `modules.risks`, registre et matrice
+  calculés sur la même sélection, niveaux par seuils) et `src/core/finance` (bloc `modules.finance`, budget expliqué,
+  charge par période) ; configurations recommandées ; backend (`finance.0001_capacities`). Vérifié :
+  `npm run typecheck`, `npm run lint:boundaries`, `npx vitest run tests/unit/risks.test.ts tests/unit/finance.test.ts`
+  (29 tests). Reste : intégration API, interface, e2e.
