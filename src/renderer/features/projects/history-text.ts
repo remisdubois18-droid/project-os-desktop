@@ -22,7 +22,15 @@ export const ACTION_LABELS: Record<string, string> = {
 };
 
 /** Libellé d'action : actions du noyau, sinon nom du module (`meetings.agenda_added` → « réunion »). */
-const MODULE_LABELS: Record<string, string> = { meetings: 'réunion', backup: 'sauvegarde', studio: 'méthode', data: 'données' };
+const MODULE_LABELS: Record<string, string> = {
+  meetings: 'réunion',
+  backup: 'sauvegarde',
+  studio: 'méthode',
+  data: 'données',
+  documents: 'document',
+  risks: 'risques',
+  finance: 'budget et charge',
+};
 export function actionLabel(ev: HistoryEvent): string {
   if (ACTION_LABELS[ev.action]) return ACTION_LABELS[ev.action]!;
   const module = ev.action.includes('.') ? ev.action.split('.')[0]! : '';
