@@ -9,7 +9,7 @@ dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de
 | A — Résilience de l'espace | [A-resilience.md](A-resilience.md) | `claude/chantier-a-resilience` | `session_01TRU6Auo2sqLsqeBwzjPvMs` | UC-03, UC-37 | **intégré** le 2026-09-26 (`5a22350`) |
 | B — Studio de méthodes | [B-studio.md](B-studio.md) | `claude/chantier-b-studio` | `session_01Vy4z2Z4rU1sTStPciyf4ob` | UC-07, 08 (vues), 09 (déclaratif), 10, 12, 13 | **intégré** le 2026-09-26 (`d8c6f53`) |
 | C — Réunions et décisions | [C-reunions.md](C-reunions.md) | `claude/chantier-c-reunions` | `session_01RvMVEwFUVduyiTEzc4UHSM` | UC-29, 30, 32, 33, 34, 35 | **intégré** le 2026-09-26 (`b1b3361`) |
-| D — Documents | [D-documents.md](D-documents.md) | `claude/chantier-d-documents` | `session_01VDbuTkErgLeV7o2RYRo7GQ` | UC-23 à UC-28 | lancé le 2026-09-26 (vague 4) |
+| D — Documents | [D-documents.md](D-documents.md) | `claude/chantier-d-documents` | `session_01VDbuTkErgLeV7o2RYRo7GQ` | UC-23 à UC-28 | **intégré** le 2026-09-26 (fusion de `5d048bb`) |
 | E — Risques et budget | [E-risques-budget.md](E-risques-budget.md) | `claude/chantier-e-risques-budget` | `session_01SPjCdKvM9NuAHk4y9qwkM8` | UC-17, UC-18 | **intégré** le 2026-09-26 (fusion de `e1981ed`) |
 | F — Portefeuille | [F-portefeuille.md](F-portefeuille.md) | `claude/chantier-f-portefeuille` | `session_0174ajFbPeCozgKbKr8p3Zgm` | UC-21 | lancé le 2026-09-26 à 23:01 UTC (vague 5) |
 | Coordination | `STATUS.md` | `claude/cool-curie-c6snmd` | session de coordination | UC-09 (exécution), UC-19, UC-20, UC-22 (faits) ; intégration E ; Studio (B-3, UC-08, UC-11) | en cours |
@@ -60,3 +60,9 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 | E-4 Risques critiques et dépassements au cockpit | Fait : point d'extension `cockpitCards`, encarts « Risques principaux » et « Budget » |
 | E-5 Ressources et comptes | Dépend de l'arbitrage A5 (UC-36) ; hypothèse réversible conservée |
 | E-6 Niveau de risque dans les vues génériques | Non retenue pour l'instant : le niveau reste visible dans l'onglet « Risques » |
+| D-1 Type de document dans une méthode fournie | Retenue : type générique « Document » (exemple modifiable) dans de nouvelles versions des méthodes fournies ; les statuts historiques ne deviennent pas des statuts du noyau |
+| D-2 Libellé du trait dans le Studio | Fait : « Document géré (module Documents) » ; autres traits exploités renommés |
+| D-3 Impact documentaire d'une nouvelle version de méthode | Retenue (Studio avant publication et écran de migration) |
+| D-4 Documentation partagée | Fait (`ARCHITECTURE.md` §7 bis, `DEPENDENCIES.md`, `CONTRACTS.md`) |
+| D-5 Libellés d'historique | Fait : « Document », « Modèle de document » dans le journal |
+| D-6 Messages de l'utilitaire ZIP | Noté : paramètre de libellé à ajouter si d'autres usages apparaissent |
