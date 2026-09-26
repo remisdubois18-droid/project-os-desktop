@@ -313,10 +313,10 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
                     </td>
                     <td>{v.stateAtCreation ? (findState(wf, v.stateAtCreation)?.label ?? v.stateAtCreation) : '—'}</td>
                     <td>{v.report ? v.report.missing.length : '—'}</td>
-                    <td className="nowrap">
+                    <td className="documents-version-actions">
                       <Button size="sm" disabled={busy || !v.intact} onClick={() => void open(v.id)} aria-label={`Consulter la version ${v.version}`}>
                         Consulter
-                      </Button>{' '}
+                      </Button>
                       <Button size="sm" disabled={v.id === version?.id} onClick={() => setSelectedVersion(v.id)} aria-label={`Comparer la version ${v.version}`}>
                         Comparer
                       </Button>

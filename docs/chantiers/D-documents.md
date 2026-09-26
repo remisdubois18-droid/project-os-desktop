@@ -152,3 +152,75 @@ une transition), méthode, données de génération, références d'objet, valeu
   1.2 + lxml (outil local non distribué) : ZIP intègre, XML bien formé, contrôles relus. LibreOffice est présent dans
   le conteneur mais refuse de charger tout fichier (« source file could not be loaded ») : non utilisé.
   Reste : interface (section Modèles, onglet Documents), e2e, documentation.
+- 2026-09-26 — **Étape 2 (interface + e2e)**. Section « Modèles de documents » et onglet « Documents » ;
+  `tests/e2e/documents.spec.ts`. Vérifié : `node scripts/run-e2e.mjs tests/e2e/documents.spec.ts` → 1 passé ;
+  `npm run verify` → 21 fichiers / 194 tests + 11 e2e verts.
+- 2026-09-26 — **Étape 3 (fusions de la coordination)**. Fusion de `origin/claude/cool-curie-c6snmd` (phases, clôture,
+  chantier E) puis de `7c61495` (onglets regroupés) : tests adaptés (`Item.phase`, `Project.currentPhase`,
+  `projects.close`). Test d'intégration ajouté : sauvegarde puis restauration d'un espace contenant des documents.
+  Vérifié : `npm run verify` → 27 fichiers / 247 tests + 16 e2e verts ; `npm run licenses` → OK.
+
+## Compte rendu final (2026-09-26)
+
+**Statut honnête : réalisé et vérifié sur la branche `claude/chantier-d-documents` (qui contient la dernière branche de
+coordination fusionnée) ; pas encore intégré ni vérifié sur l'assemblage de coordination.**
+
+### UC couverts
+
+| UC | Réalisation | Preuves |
+|---|---|---|
+| UC-23 Modèles | Import DOCX/DOTX copié dans l'espace, emplacements détectés (runs découpés), problèmes de syntaxe signalés, aperçu (données d'exemple ou d'un projet), versions immuables (brouillon → publiée), rattachement méthode + type de document, archivage ; données jamais enfermées dans un format propriétaire (SQLite + fichiers Word standards) | `documents.test.ts` (import, refus, publication, versions, aperçu, paquet Word réel) ; e2e étapes 1-2 |
+| UC-24 Correspondances | Chaque emplacement relié explicitement ; publication refusée si un emplacement n'est pas relié ; champ/type/colonne supprimé ou renommé détecté (avec suggestion) avant publication ; `documents.checkMethodVersion` pour la migration de méthode | unitaires `validateBindings` ; intégration « champ supprimé ou renommé… » (méthode 1.1.0) ; e2e étape 2 |
+| UC-25 Génération | Document = objet de trait `document` (même référence partout) ; valeurs des données de référence ; valeur absente signalée (marqueur surligné + compte rendu avec motif) ; nouvelle version à chaque génération ; relecture de contrôle du fichier produit | intégration « parcours complet » ; e2e étape 3 ; contrôle indépendant python-docx/lxml |
+| UC-26 Ouverture | Copie de travail ouverte avec l'éditeur par défaut du poste (`shell.openPath`, restreint à l'espace) ; versions ouvertes en lecture seule ; au retour (focus), modification détectée par empreinte et enregistrée comme version « modifiée hors application » ; copie supprimée recréée sans perte | intégration (sync, copie supprimée, version altérée) ; e2e étape 4 (ouverture simulée : bon fichier) |
+| UC-27 Statut, versions, recherche, archivage | Statut = workflow du type via la fiche du noyau ; « version validée » conservée et signalée quand une version plus récente existe ; versions jamais remplacées (déclencheurs + fichiers en lecture seule + empreintes) ; recherche titre/référence/statut/texte ; archivage (figé, masqué, consultable) ; sauvegarde/restauration intactes | intégration (statut, v3 après validation, recherche, archivage, réouverture, sauvegarde) ; e2e étapes 6-7 |
+| UC-28 Divergences | Relecture des contrôles balisés ; écarts à trois points avec provenance ; aucune correction automatique ; report humain par le noyau (tracé) ou régénération | intégration (6 natures d'écart, report projet et objet listé, historique) ; e2e étape 5 et après redémarrage (statut modifié) |
+
+### Fichiers
+
+- Contrat : `src/core/contracts/api/documents.ts` (23 méthodes `documents.*`).
+- Logique pure : `src/core/documents/xml.ts`, `wordml.ts`, `sources.ts`.
+- Backend : `src/backend/modules/documents/index.ts`, `migrations.ts` (`documents.0001_init`), `service.ts`, `docx.ts`.
+- Interface : `src/renderer/features/documents/` (`index.tsx`, `TemplatesPage.tsx`, `TemplateView.tsx`,
+  `DocumentsTab.tsx`, `DocumentView.tsx`, `GenerateDialog.tsx`, `common.ts`, `documents.css`).
+- Tests : `tests/unit/documents.test.ts` (15), `tests/integration/documents.test.ts` (13), `tests/e2e/documents.spec.ts`
+  (1 parcours avec relance) ; fixtures `tests/fixtures/documents/` (`docx-builder.ts`, `method.ts`,
+  `modele-word.docx` produit par python-docx à partir de son paquet de base Word, projet MIT).
+- Aucune dépendance ajoutée (`package.json` inchangé).
+
+### Commandes exécutées et résultats
+
+- `npm run verify` (après la dernière fusion de coordination `7c61495`) : typecheck OK, frontières conformes,
+  27 fichiers / 247 tests Vitest verts, 16 parcours e2e Electron verts (dont `documents.spec.ts`).
+- `npm run licenses` : OK (aucun composant distribué ajouté).
+- Contrôle indépendant (hors dépôt, outil local non distribué) : python-docx 1.2 + lxml ouvrent 4 DOCX générés
+  (modèle construit et modèle Word réel, avant/après modification) ; `zipfile.testzip()` OK ; toutes les parties XML
+  bien formées ; contrôles `pos:*` relus avec les valeurs attendues.
+
+### Limites
+
+- **Ouverture dans Word non vérifiée** : pas de Word ni de LibreOffice fonctionnel dans le conteneur (LibreOffice
+  présent mais refuse de charger tout fichier). À vérifier sur le poste Windows : générer une note, l'ouvrir dans Word,
+  modifier une valeur dans un contrôle, enregistrer, revenir dans l'application (voir `VERIFICATION_WINDOWS.md`).
+- Éditeur : application par défaut du système uniquement (pas de choix d'éditeur ni d'éditeur intégré ; OnlyOffice
+  AGPL écarté, `DEPENDENCIES.md`).
+- Un fichier ouvert et verrouillé par Word empêche la régénération (erreur explicite, rien n'est écrit) ; la
+  détection des modifications se fait au retour dans la fenêtre ou sur demande, pas en continu.
+- Emplacements dans des zones de texte, liens hypertexte, révisions suivies ou champs Word : non remplacés (laissés
+  visibles ; un emplacement non reconnu n'est jamais supprimé en silence). Un seul niveau de liste (pas de listes
+  imbriquées), une liste par ligne de tableau. Images non gérées.
+- Un contrôle de contenu supprimé dans Word est signalé « emplacement retiré du document » ; si l'utilisateur tape
+  hors des contrôles, ce texte n'est pas comparé (il reste dans la version et dans la recherche).
+- Recherche par contenu de la **dernière** version seulement ; recherche simple (sous-chaîne sans accents), sans index.
+- Les modèles se valident contre la dernière version **publiée** de la méthode ; la compatibilité avec un brouillon du
+  Studio passe par `documents.checkMethodVersion` (pas encore affichée dans le Studio : demande D-3).
+- Les numéros de version des documents et modèles sont propres au module (pas de lien avec les « versions » de la
+  méthodologie Exempleville, qui reste un pack facultatif non utilisé ici).
+
+### Questions ouvertes
+
+- A4 (formats documentaires) : DOCX d'abord reste une hypothèse ; ODT/Markdown s'ajouteraient par un adaptateur.
+- Faut-il qu'une nouvelle version d'un document validé repasse automatiquement à un état « brouillon » ? Non fait : ce
+  serait une règle métier ; la version validée reste marquée et l'historique signale la nouvelle version.
+- D-1 à D-6 ci-dessus (méthode fournie avec type de document, libellés Studio/journal, impact en migration, docs
+  partagées, messages ZIP).
