@@ -168,6 +168,25 @@ export function computeRiskRegister(def: MethodDefinition, state: RisksConfigSta
     unratedIds: rows.filter((r) => !r.rated).map((r) => r.id),
   };
 
+  // Une échelle modifiée sans mettre à jour la formule laisse des cases et des risques sans criticité : le signaler.
+  const issues: RiskRegister['issues'] = [];
+  const scoreDef = fieldOf(type, cfg.scoreField);
+  if (scoreDef?.formula) {
+    const missing = cells.filter((c) => c.score === null);
+    if (missing.length) {
+      const first = missing[0]!;
+      const pl = probabilities.find((p) => p.key === first.probability)!.label;
+      const il = impacts.find((i) => i.key === first.impact)!.label;
+      issues.push({
+        path: `modules.risks.types.${config.types.indexOf(cfg)}.scoreField`,
+        message: `La formule de « ${scoreDef.label} » ne donne aucune valeur pour ${missing.length} case(s) de la matrice (ex. « ${pl} » × « ${il} ») : vérifiez qu’elle couvre toutes les options de « ${fieldOf(type, cfg.probabilityField)?.label ?? cfg.probabilityField} » et « ${fieldOf(type, cfg.impactField)?.label ?? cfg.impactField} ».`,
+      });
+    }
+    for (const r of rows) {
+      if (r.rated && r.score === null) issues.push({ path: `rows.${r.ref}`, message: `${r.ref} est coté mais sa criticité n’est pas calculable : il n’a pas de niveau.` });
+    }
+  }
+
   const legend = config.levels.map((l) => ({ key: l.key, label: l.label, color: l.color ?? null, min: l.min }));
   const thresholds = legend.map((l) => `${l.label} à partir de ${l.min}`).join(', ');
   const scopeText =
@@ -177,7 +196,7 @@ export function computeRiskRegister(def: MethodDefinition, state: RisksConfigSta
 
   return {
     configured: true,
-    issues: [],
+    issues,
     types: configured.map((x) => ({ typeKey: x.type.key, label: x.type.pluralLabel })),
     typeKey: type.key,
     scope,

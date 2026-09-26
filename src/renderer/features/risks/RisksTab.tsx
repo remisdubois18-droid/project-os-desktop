@@ -252,6 +252,16 @@ export function RisksTab({ ctx }: { ctx: ProjectContext }) {
           </Button>
         )}
       </div>
+      {reg.issues.length > 0 && (
+        <div className="banner banner-warning" role="status" data-risks="anomalies">
+          <strong>Cotation incomplète : vérifiez la configuration de la méthode.</strong>
+          <ul>
+            {reg.issues.map((i, k) => (
+              <li key={k}>{i.message}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {reg.matrix && <Matrix reg={reg} matrix={reg.matrix} rowsById={rowsById} ctx={ctx} />}
       <Register reg={reg} ctx={ctx} />
       <details className="risks-block risks-explain" data-risks="explications">

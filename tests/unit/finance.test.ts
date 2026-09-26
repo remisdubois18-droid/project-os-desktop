@@ -239,3 +239,49 @@ describe('charge par ressource', () => {
     expect(w.resources.map((r) => r.label)).toEqual(['Alice']);
   });
 });
+
+describe('relance 2 : défauts corrigés', () => {
+  // Deux types budgétaires : le second ne configure que le montant engagé.
+  const multi: MethodDefinition = structuredClone(def);
+  multi.objectTypes.push({
+    key: 'frais',
+    label: 'Frais',
+    pluralLabel: 'Frais',
+    refPrefix: 'F',
+    traits: ['cost'],
+    fields: [{ key: 'engage', label: 'Engagé', type: 'number' }],
+  });
+  (multi.modules!.finance as { budget: { types: unknown[] } }).budget.types.push({ typeKey: 'frais', committedField: 'engage' });
+  const multiState = resolveFinanceConfig(multi);
+
+  it('configuration à deux types valide', () => {
+    expect(multiState.issues).toEqual([]);
+  });
+
+  it('pas d’alerte « sans montant prévu » pour un type qui ne configure pas de prévu', () => {
+    const frais = { ...item('frais', { engage: 50 }, ''), ref: 'F-1', state: null };
+    const b = computeBudget(multi, multiState, [line({ montant_prevu: 100, montant_engage: 10 }), frais]);
+    expect(b.alerts.map((a) => a.message).filter((m) => m.includes('sans montant prévu'))).toEqual([]);
+    expect(b.totals).toEqual({ planned: 100, committed: 60, actual: 0 });
+  });
+
+  it('l’explication ne compte comme « sans valeur » que les lignes dont le type configure le montant', () => {
+    const frais = { ...item('frais', { engage: 50 }, ''), ref: 'F-1', state: null };
+    const b = computeBudget(multi, multiState, [line({ montant_prevu: 100 }), frais]);
+    const planned = b.explanations.find((e) => e.key === 'planned')!.text;
+    expect(planned).not.toContain('sans valeur');
+    expect(planned).toContain('1 ligne(s) dont le type ne configure pas ce montant');
+  });
+
+  it('refuse un seuil d’alerte supérieur à 1 (sans effet : le dépassement est déjà une alerte)', () => {
+    expect(validateFinanceConfig({ budget: { types: [{ typeKey: 'x', plannedField: 'a' }], warningRatio: 1.2 } }).issues.map((i) => i.message)).toEqual([
+      'Le seuil d’alerte est une part du prévu, comprise entre 0 et 1 (ex. 0,9 pour 90 %).',
+    ]);
+  });
+
+  it('l’explication de charge ne parle pas de « charge restante » (la charge saisie est comptée entière)', () => {
+    const w = computeWorkload(def, state, [action({ responsable: 'Alice', charge: 2, echeance: '2026-10-06' }, 'en_cours')], {});
+    expect(w.explanations.join(' ')).not.toContain('charge restante');
+    expect(w.explanations.join(' ')).toContain('charge saisie des objets non terminés');
+  });
+});

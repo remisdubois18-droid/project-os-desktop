@@ -23,7 +23,12 @@ export const BudgetTypeConfigSchema = z.strictObject({
 export const BudgetConfigSchema = z.strictObject({
   types: z.array(BudgetTypeConfigSchema).min(1, 'Au moins un type de ligne budgétaire.').max(20),
   currency: z.string().trim().min(1).max(8).optional(),
-  warningRatio: z.number().gt(0, 'Le seuil d’alerte doit être positif.').max(10).optional(),
+  /** Part du prévu (0 < ratio ≤ 1) : au-delà de 1, le dépassement déclenche déjà une alerte, un seuil n'aurait aucun effet. */
+  warningRatio: z
+    .number()
+    .gt(0, 'Le seuil d’alerte est une part du prévu, comprise entre 0 et 1 (ex. 0,9 pour 90 %).')
+    .max(1, 'Le seuil d’alerte est une part du prévu, comprise entre 0 et 1 (ex. 0,9 pour 90 %).')
+    .optional(),
   envelopeField: keySchema.optional(),
 });
 

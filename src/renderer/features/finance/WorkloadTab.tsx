@@ -3,7 +3,7 @@
  * capacité saisie par ressource, surcharges signalées (texte et marque, jamais la seule couleur).
  * Hypothèse réversible : une ressource est la valeur d'un champ personne (pas de comptes, UC-36 / A5).
  */
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import type { WorkloadResource, WorkloadSummary } from '../../../core/contracts/api/finance';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
@@ -38,12 +38,18 @@ function useSaveCapacity(projectId: string) {
 /** Saisie de la capacité d'une ressource ; vide = retirer la capacité. */
 function CapacityInput({ r, unit, period, disabled, onSave }: { r: WorkloadResource; unit: string; period: string; disabled: boolean; onSave: (v: number | null) => Promise<boolean> }) {
   const [value, setValue] = useState(r.capacity === null ? '' : String(r.capacity));
-  const id = `finance-capacity-${r.label.replace(/\W+/g, '-')}`;
+  // Identifiant unique par instance : un nom de ressource (accents, espaces) ne doit pas servir d'identifiant.
+  const id = `finance-capacity-${useId()}`;
+  const [invalid, setInvalid] = useState<string | null>(null);
   const changed = value.trim() !== (r.capacity === null ? '' : String(r.capacity));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const n = value.trim() === '' ? null : Number(value.replace(',', '.'));
-    if (n !== null && !Number.isFinite(n)) return;
+    if (n !== null && (!Number.isFinite(n) || n < 0)) {
+      setInvalid('Saisissez un nombre positif ou nul, ou videz le champ pour retirer la capacité.');
+      return;
+    }
+    setInvalid(null);
     await onSave(n);
   };
   return (
@@ -51,10 +57,26 @@ function CapacityInput({ r, unit, period, disabled, onSave }: { r: WorkloadResou
       <label htmlFor={id} className="sr-only">
         Capacité de {r.label} ({unit} par {period})
       </label>
-      <input id={id} type="number" min={0} step="0.5" value={value} onChange={(e) => setValue(e.target.value)} disabled={disabled} placeholder="—" />
+      <input
+        id={id}
+        type="number"
+        min={0}
+        step="0.5"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        disabled={disabled}
+        placeholder="—"
+        aria-invalid={invalid ? true : undefined}
+        aria-describedby={invalid ? `${id}-error` : undefined}
+      />
       <Button type="submit" size="sm" disabled={disabled || !changed}>
         Enregistrer
       </Button>
+      {invalid && (
+        <span id={`${id}-error`} className="field-error" role="alert">
+          {invalid}
+        </span>
+      )}
     </form>
   );
 }
@@ -140,10 +162,15 @@ function Grid({ w, ctx, writable }: { w: WorkloadSummary; ctx: ProjectContext; w
 function NewCapacity({ onSave, busy, unit, period }: { onSave: (r: string, v: number | null) => Promise<boolean>; busy: boolean; unit: string; period: string }) {
   const [name, setName] = useState('');
   const [value, setValue] = useState('');
+  const [invalid, setInvalid] = useState<string | null>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const n = Number(value.replace(',', '.'));
-    if (!name.trim() || value.trim() === '' || !Number.isFinite(n)) return;
+    if (!name.trim() || value.trim() === '' || !Number.isFinite(n) || n < 0) {
+      setInvalid('Indiquez une ressource et une capacité positive ou nulle.');
+      return;
+    }
+    setInvalid(null);
     if (await onSave(name, n)) {
       setName('');
       setValue('');
@@ -164,6 +191,11 @@ function NewCapacity({ onSave, busy, unit, period }: { onSave: (r: string, v: nu
       <Button type="submit" disabled={busy || !name.trim() || value.trim() === ''}>
         Ajouter une capacité
       </Button>
+      {invalid && (
+        <span className="field-error" role="alert">
+          {invalid}
+        </span>
+      )}
     </form>
   );
 }
