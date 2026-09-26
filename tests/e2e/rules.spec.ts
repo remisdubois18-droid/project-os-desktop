@@ -1,6 +1,7 @@
 /** UC-11 — calculs, contrôles et dérogations dans l'application assemblée. */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 
@@ -14,7 +15,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
 
   // Méthode de l'espace dérivée de la méthode simple, avec une transition dérogeable (préparée par l'API).
   await page.evaluate(async () => {
-    const b = window.projectOs!;
+    const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
     const draft = (await b.invoke('methods.createDraft', { from: { key: 'builtin.simple', version: '1.2.0' }, key: 'org.derog', name: 'Méthode avec dérogation' })) as {
       ok: true;
       data: { key: string; version: string; definition: { workflows: { key: string; transitions?: { derogable?: boolean }[] }[] } };
