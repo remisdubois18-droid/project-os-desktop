@@ -12,7 +12,7 @@ dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de
 | D — Documents | [D-documents.md](D-documents.md) | `claude/chantier-d-documents` | `session_01VDbuTkErgLeV7o2RYRo7GQ` | UC-23 à UC-28 | **intégré** le 2026-09-26 (fusion de `5d048bb`) |
 | E — Risques et budget | [E-risques-budget.md](E-risques-budget.md) | `claude/chantier-e-risques-budget` | `session_01SPjCdKvM9NuAHk4y9qwkM8` | UC-17, UC-18 | **intégré** le 2026-09-26 (fusion de `e1981ed`) |
 | F — Portefeuille | [F-portefeuille.md](F-portefeuille.md) | `claude/chantier-f-portefeuille` | `session_0174ajFbPeCozgKbKr8p3Zgm` | UC-21 | **intégré** le 2026-09-26 (fusion de `1db69d6`) |
-| G — Studio 2 | [G-studio-2.md](G-studio-2.md) | `claude/chantier-g-studio-2` | (à lancer) | UC-08 (formulaires), UC-11 (formules), UC-13, E-3, D-3 | préparé le 2026-09-26 (vague 5) |
+| G — Studio 2 | [G-studio-2.md](G-studio-2.md) | `claude/chantier-g-studio-2` | `session_01EH1Lst7xDfpzM5mu6YJLm1` | UC-08 (formulaires), UC-11 (formules), UC-13, E-3, D-3 | lancé le 2026-09-26 à 23:28 UTC (vague 5) |
 | Coordination | `STATUS.md` | `claude/cool-curie-c6snmd` | session de coordination | UC-09 (exécution), UC-19, UC-20, UC-22 (faits) ; intégration E ; Studio (B-3, UC-08, UC-11) | en cours |
 
 Session de coordination : `session_01DicSTsgHcvBZyier39WbgU`. Les sessions sont consultables dans claude.ai/code.
