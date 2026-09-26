@@ -10,7 +10,7 @@
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import type { WorkloadPeriodKind } from '../contracts/api/finance';
-import type { SharedCapacity, SharedContribution, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../contracts/api/portfolio';
+import type { SharedCapacity, SharedContribution, SharedNameWarning, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../contracts/api/portfolio';
 import { computeWorkload, formatAmount, periodsBetween, resolveFinanceConfig, roundAmount } from '../finance';
 
 export interface WorkloadProjectInput {
@@ -21,8 +21,47 @@ export interface WorkloadProjectInput {
 
 interface Acc {
   cells: Map<string, SharedContribution[]>;
+  /** Charge de la cellule = somme des cellules telles que l'onglet « Charge » de chaque projet les affiche (arrondies). */
+  loads: Map<string, number>;
   unscheduled: number;
   byProject: Map<string, { projectId: string; projectName: string; total: number }>;
+}
+
+/** Forme de comparaison d'un nom : sans accents, sans casse, espaces réduits (pour signaler, jamais pour additionner). */
+export function nameKey(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Signalements sur les noms de ressources d'un tableau : homonymie possible, écritures voisines. */
+export function nameWarnings(group: SharedWorkloadGroup): SharedNameWarning[] {
+  const out: SharedNameWarning[] = [];
+  const named = group.resources.filter((r): r is SharedResource & { resource: string } => r.resource !== null);
+  for (const r of named) {
+    if (r.byProject.length < 2) continue;
+    out.push({
+      unit: group.unit,
+      kind: 'several_projects',
+      names: [r.resource],
+      message: `« ${r.resource} » apparaît dans ${r.byProject.length} projets (${r.byProject.map((p) => p.projectName).join(', ')}) : les charges sont additionnées comme s’il s’agissait d’une seule personne. S’il s’agit d’homonymes, la somme et la surcharge sont fausses : distinguez les noms dans les projets.`,
+    });
+  }
+  const byKey = new Map<string, string[]>();
+  for (const r of named) byKey.set(nameKey(r.resource), [...(byKey.get(nameKey(r.resource)) ?? []), r.resource]);
+  for (const names of byKey.values()) {
+    if (names.length < 2) continue;
+    out.push({
+      unit: group.unit,
+      kind: 'variants',
+      names,
+      message: `Écritures voisines comptées comme des ressources distinctes : ${names.map((n) => `« ${n} »`).join(', ')}. Si c’est la même personne, harmonisez le nom dans les projets : la charge et la capacité ne s’appliquent aujourd’hui qu’à l’écriture exacte.`,
+    });
+  }
+  return out;
 }
 
 export function computeSharedWorkload(projects: WorkloadProjectInput[], period: WorkloadPeriodKind, capacities: SharedCapacity[], includeClosed = false): SharedWorkload {
@@ -51,13 +90,14 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
     groups.set(config.unit, g);
     for (const p of w.periods) g.periodKeys.add(p.key);
     for (const r of w.resources) {
-      const acc = g.resources.get(r.resource) ?? { cells: new Map(), unscheduled: 0, byProject: new Map() };
+      const acc = g.resources.get(r.resource) ?? { cells: new Map(), loads: new Map(), unscheduled: 0, byProject: new Map() };
       g.resources.set(r.resource, acc);
       for (const c of r.cells) {
         if (c.contributions.length === 0) continue;
         const list = acc.cells.get(c.period) ?? [];
         list.push(...c.contributions.map((x) => ({ projectId: project.id, projectName: project.name, ...x })));
         acc.cells.set(c.period, list);
+        acc.loads.set(c.period, roundAmount((acc.loads.get(c.period) ?? 0) + c.load));
       }
       acc.unscheduled = roundAmount(acc.unscheduled + r.unscheduled);
       if (r.total > 0) acc.byProject.set(project.id, { projectId: project.id, projectName: project.name, total: r.total });
@@ -75,14 +115,14 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
       const keys = [...g.periodKeys].map((k) => (period === 'week' ? k : `${k}-01`)).sort();
       const periods = keys.length ? periodsBetween(period, keys[0]!, keys[keys.length - 1]!) : [];
       // Ressources ayant une capacité partagée dans cette unité et cette période, même sans charge.
-      for (const c of capacities) if (c.unit === unit && c.period === period && !g.resources.has(c.resource)) g.resources.set(c.resource, { cells: new Map(), unscheduled: 0, byProject: new Map() });
+      for (const c of capacities) if (c.unit === unit && c.period === period && !g.resources.has(c.resource)) g.resources.set(c.resource, { cells: new Map(), loads: new Map(), unscheduled: 0, byProject: new Map() });
       const resources: SharedResource[] = [...g.resources.entries()]
         .sort(([a], [b]) => (a === null ? 1 : b === null ? -1 : a.localeCompare(b, 'fr')))
         .map(([resource, acc]) => {
           const capacity = capacityOf(unit, resource);
           const cells = periods.map((p) => {
             const contributions = acc.cells.get(p.key) ?? [];
-            const load = roundAmount(contributions.reduce((a, x) => a + x.load, 0));
+            const load = acc.loads.get(p.key) ?? 0;
             const overload = capacity !== null && load > capacity + 1e-9;
             if (overload) {
               const projectsCount = new Set(contributions.map((x) => x.projectId)).size;
@@ -118,12 +158,15 @@ export function computeSharedWorkload(projects: WorkloadProjectInput[], period: 
     groups: out,
     projects: status,
     alerts,
+    nameWarnings: out.flatMap(nameWarnings),
     explanations: [
       `Charge d’une ressource par ${periodWord} = somme, sur les ${configured} projet(s) dont la méthode configure la charge, de la charge calculée par la règle de l’onglet « Charge » de chaque projet (répartition au prorata des jours calendaires entre début et fin ; une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
       includeClosed ? 'Tous les projets sont retenus, y compris clôturés et archivés.' : 'Seuls les projets actifs sont retenus.',
       `Seule la charge restante compte (objets terminés et annulés exclus), sauf si la méthode d’un projet demande de compter les objets terminés${includeDoneProjects ? ` (${includeDoneProjects} projet(s) concerné(s))` : ''}.`,
       'Les charges d’unités différentes ne sont jamais additionnées : un tableau par unité.',
-      `Surcharge = charge de la période supérieure à la capacité partagée saisie ici pour la ressource (dans l’unité du tableau, par ${periodWord}). Ressource = valeur libre du champ, comparée après suppression des espaces de bord, faute de comptes utilisateurs.`,
+      `Surcharge = charge de la période supérieure à la capacité partagée saisie ici pour la ressource (dans l’unité du tableau, par ${periodWord}). Les capacités saisies dans l’onglet « Charge » de chaque projet ne sont pas reprises : elles ne valent que pour ce projet.`,
+      'Charge d’une cellule = somme des cellules affichées dans l’onglet « Charge » de chaque projet (mêmes arrondis au centième).',
+      'Ressource = valeur libre du champ, comparée à l’écriture exacte après suppression des espaces de bord, faute de comptes utilisateurs : un même nom dans plusieurs projets est additionné (homonymie possible) et des écritures voisines ne le sont pas ; les deux cas sont signalés.',
     ],
   };
 }
