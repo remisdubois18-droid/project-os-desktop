@@ -2,6 +2,8 @@
  * Méthode fournie « par phases » : exemple générique de cycle de vie (Cadrage → Réalisation → Clôture) avec un
  * jalon de validation humaine à la fin de chaque phase. Aucune règle Montluçon ; modifiable par copie dans le Studio.
  * Définition autonome (aucun import d'une autre méthode) : une version publiée doit rester figée.
+ * Version 1.0.0 FIGÉE (empreinte vérifiée par tests/unit/builtin-frozen.test.ts) : toute évolution passe par
+ * une nouvelle version, après avoir copié celle-ci dans `phases-1.0.0.ts`.
  */
 import type { Condition, MethodDefinition } from '../../contracts/method';
 
@@ -93,6 +95,23 @@ export const phasesMethod: MethodDefinition = {
       roles: { date: 'date_decision', assignee: 'decideur', description: 'description' },
     },
     {
+      key: 'changement',
+      label: 'Demande de changement',
+      pluralLabel: 'Demandes de changement',
+      refPrefix: 'C',
+      traits: ['change'],
+      workflow: 'changement',
+      fields: [
+        { key: 'demandeur', label: 'Demandeur', type: 'person' },
+        { key: 'description', label: 'Changement demandé', type: 'longtext' },
+        { key: 'justification', label: 'Justification', type: 'longtext' },
+        { key: 'impact_delai', label: 'Impact sur le délai (jours)', type: 'number' },
+        { key: 'impact_cout', label: 'Impact sur le coût', type: 'number' },
+        { key: 'impact_perimetre', label: 'Impact sur le périmètre', type: 'longtext' },
+      ],
+      roles: { assignee: 'demandeur', description: 'description' },
+    },
+    {
       key: 'reunion',
       label: 'Réunion',
       pluralLabel: 'Réunions',
@@ -158,6 +177,38 @@ export const phasesMethod: MethodDefinition = {
       ],
     },
     {
+      key: 'changement',
+      label: 'Arbitrage des changements',
+      initial: 'demandee',
+      states: [
+        { key: 'demandee', label: 'Demandée', category: 'todo' },
+        { key: 'en_instruction', label: 'En instruction', category: 'active' },
+        { key: 'approuvee', label: 'Approuvée', category: 'done' },
+        { key: 'rejetee', label: 'Rejetée', category: 'cancelled' },
+      ],
+      transitions: [
+        { from: ['demandee'], to: 'en_instruction', label: 'Instruire' },
+        {
+          from: ['en_instruction'],
+          to: 'approuvee',
+          label: 'Approuver',
+          commentRequired: true,
+          conditions: [
+            {
+              op: 'any',
+              message: 'Décrivez au moins un impact (délai, coût ou périmètre) avant l’arbitrage.',
+              conditions: [
+                { op: 'filled', field: 'impact_delai' },
+                { op: 'filled', field: 'impact_cout' },
+                { op: 'filled', field: 'impact_perimetre' },
+              ],
+            },
+          ],
+        },
+        { from: ['demandee', 'en_instruction'], to: 'rejetee', label: 'Rejeter', commentRequired: true },
+      ],
+    },
+    {
       key: 'reunion',
       label: 'Cycle des réunions',
       initial: 'planifiee',
@@ -213,6 +264,7 @@ export const phasesMethod: MethodDefinition = {
     checks: [
       { kind: 'all_items', typeKeys: ['action'], scope: 'project', condition: closed, message: 'Aucune action ne reste ouverte.' },
       { kind: 'all_items', typeKeys: ['decision'], scope: 'project', condition: closed, message: 'Aucune décision ne reste à instruire.' },
+      { kind: 'all_items', typeKeys: ['changement'], scope: 'project', condition: closed, message: 'Aucune demande de changement ne reste en cours d’arbitrage.' },
     ],
   },
   views: [
@@ -222,6 +274,13 @@ export const phasesMethod: MethodDefinition = {
     { key: 'planning', label: 'Planning', kind: 'timeline', typeKeys: ['livrable', 'action'] },
     { key: 'calendrier', label: 'Calendrier', kind: 'calendar', typeKeys: ['livrable', 'action', 'reunion'] },
     { key: 'decisions', label: 'Décisions', kind: 'list', typeKeys: ['decision'], columns: ['ref', 'title', 'state', 'decideur', 'date_decision'] },
+    {
+      key: 'changements',
+      label: 'Changements',
+      kind: 'list',
+      typeKeys: ['changement'],
+      columns: ['ref', 'title', 'state', 'demandeur', 'impact_delai', 'impact_cout'],
+    },
     { key: 'reunions', label: 'Registre des réunions', kind: 'list', typeKeys: ['reunion'], columns: ['ref', 'title', 'state', 'date_reunion', 'lieu'] },
   ],
 };

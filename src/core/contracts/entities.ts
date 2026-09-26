@@ -269,6 +269,46 @@ export interface ClosureOverview {
   decisions: MilestoneDecision[];
 }
 
+/* ------------------------------------------------ Références et changements */
+
+/** Élément tel qu'enregistré dans une référence (UC-19). */
+export interface BaselineItem {
+  id: Id;
+  ref: string;
+  typeKey: string;
+  title: string;
+  state: string | null;
+  phase: string | null;
+  start: string | null;
+  due: string | null;
+  fields: FieldValues;
+}
+
+/** Référence approuvée du projet : instantané immuable du périmètre et du planning. */
+export interface Baseline {
+  id: Id;
+  projectId: Id;
+  number: number;
+  label: string;
+  /** Demande de changement approuvée à l'origine de cette référence (null : référence initiale). */
+  changeId: Id | null;
+  capturedAt: Timestamp;
+  capturedBy: string;
+  itemCount: number;
+}
+
+export interface BaselineComparison {
+  baseline: Baseline;
+  added: { id: Id; ref: string; title: string }[];
+  removed: { id: Id; ref: string; title: string }[];
+  changed: {
+    id: Id;
+    ref: string;
+    title: string;
+    changes: { field: string; label: string; baseline: unknown; current: unknown; days?: number }[];
+  }[];
+}
+
 /* ------------------------------------------------------------------- Liens */
 
 /**

@@ -6,6 +6,8 @@ import { z } from 'zod';
 import type {
   Actor,
   AppInfo,
+  Baseline,
+  BaselineComparison,
   ClosureOverview,
   HistoryEvent,
   Item,
@@ -108,6 +110,11 @@ export const coreParams = {
   'projects.reopen': z.strictObject({ id: idSchema, rev: revSchema, reason: shortText(2000).min(1) }),
   'projects.archive': z.strictObject({ id: idSchema, rev: revSchema }),
   'projects.unarchive': z.strictObject({ id: idSchema, rev: revSchema }),
+
+  /** Références (UC-19) : instantanés immuables, liés le cas échéant à un changement approuvé. */
+  'baselines.list': z.strictObject({ projectId: idSchema }),
+  'baselines.capture': z.strictObject({ projectId: idSchema, label: shortText(200).min(1), changeId: idSchema.optional() }),
+  'baselines.compare': z.strictObject({ projectId: idSchema, baselineId: idSchema }),
 
   /** Phases et jalons (UC-09, UC-20). */
   'phases.overview': z.strictObject({ projectId: idSchema }),
@@ -227,6 +234,9 @@ export interface CoreResults {
   'projects.reopen': Project;
   'projects.archive': Project;
   'projects.unarchive': Project;
+  'baselines.list': Baseline[];
+  'baselines.capture': Baseline;
+  'baselines.compare': BaselineComparison;
   'phases.overview': PhaseOverview;
   'phases.decide': PhaseOverview;
   'items.list': Item[];
