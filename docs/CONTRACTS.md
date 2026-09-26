@@ -122,3 +122,5 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-26 | Tous | Version 1 initiale (tranche 1) | — |
 | 2026-09-26 | API noyau | Ajout `methods.importDefinition`, `app.startup` | Additif |
 | 2026-09-26 | Module backend | Ajout du crochet `beforeMigrate` | Additif |
+| 2026-09-26 | Méthode | Ajout de l'indicateur facultatif `blocked` sur les états de workflow (blocages du cockpit, UC-15) | Additif |
+| 2026-09-26 | Méthodes fournies | `builtin.simple` 1.1.0 (état « Bloquée » marqué `blocked`) ; 1.0.0 figée et toujours installée ; empreintes des versions figées vérifiées par `tests/unit/builtin-frozen.test.ts` | Additif |
