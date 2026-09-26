@@ -68,3 +68,20 @@
   .studio-split { grid-template-columns: 1fr; }
   .studio-side { position: static; }
 }
+
+/* Studio 2 (chantier G) : formulaires, formules, modules, impact documentaire. */
+.studio-form-layout { display: grid; gap: 8px; }
+.studio-form-preview { background: var(--surface-2); }
+.studio-formula { border-top: 1px dashed var(--border); margin-top: 10px; padding-top: 8px; display: grid; gap: 8px; }
+.studio-formula-summary em { font-style: normal; font-weight: 560; }
+.studio-formula-node { border-left: 3px solid var(--primary-soft); padding: 4px 0 4px 10px; display: grid; gap: 6px; }
+.studio-formula-head { flex-wrap: wrap; }
+.studio-formula-head select, .studio-formula-head input { width: auto; min-width: 140px; }
+.studio-formula-children { list-style: none; margin: 0; padding: 0 0 0 8px; display: grid; gap: 6px; }
+.studio-formula-slot { font-size: 0.85rem; font-weight: 600; color: var(--text-2); }
+.studio-formula-table { max-width: 520px; }
+.studio-formula-result strong { font-size: 1.05rem; }
+.studio-formula-issues .badge-danger { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+.studio-module h3 { margin-top: 0; }
+.studio-module-row { border-bottom: 1px dashed var(--border); padding-bottom: 8px; margin-bottom: 8px; }
+.studio-doc-impact ul { margin: 4px 0; }
