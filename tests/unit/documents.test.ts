@@ -68,6 +68,42 @@ describe('emplacements des modèles', () => {
   });
 });
 
+describe('emplacements non remplaçables (liens, révisions, champs, contrôles, sauts de ligne)', () => {
+  const cases: [string, string, string][] = [
+    ['lien hypertexte', '<w:p><w:hyperlink r:id="rId9"><w:r><w:t>{{lien}}</w:t></w:r></w:hyperlink></w:p>', '{{lien}}'],
+    ['révision suivie non acceptée', '<w:p><w:ins w:id="1" w:author="A" w:date="2026-01-01T00:00:00Z"><w:r><w:t>{{revise}}</w:t></w:r></w:ins></w:p>', '{{revise}}'],
+    ['champ Word', '<w:p><w:fldSimple w:instr=" PAGE "><w:r><w:t>{{champ}}</w:t></w:r></w:fldSimple></w:p>', '{{champ}}'],
+    ['contrôle de contenu existant', '<w:p><w:sdt><w:sdtPr><w:tag w:val="x"/></w:sdtPr><w:sdtContent><w:r><w:t>{{ctl}}</w:t></w:r></w:sdtContent></w:sdt></w:p>', '{{ctl}}'],
+    ['coupé par un saut de ligne, une tabulation, une image ou un champ', '<w:p><w:r><w:t>{{cou</w:t><w:br/><w:t>pe}}</w:t></w:r></w:p>', '{{coupe}}'],
+  ];
+  it.each(cases)('%s : signalé à l’import (bloque la publication) et au compte rendu de génération', (reason, body, placeholder) => {
+    const r = inspect(documentXml(p('{{ok}}') + body));
+    expect(r.slots.map((x) => x.slot)).toEqual(['ok']);
+    expect(r.problems.map((x) => x.message)).toEqual([expect.stringMatching(new RegExp(`Emplacement non remplaçable : ${placeholder.replace(/[{}]/g, '\\$&')} \\(${reason}\\)`))]);
+    const doc = parseXml(documentXml(p('{{ok}}') + body));
+    const renderer = new Renderer({ scalars: { ok: { text: 'Valeur {{pas un emplacement}}', label: 'Ok' } }, lists: {} });
+    renderer.renderPart(doc);
+    // Le texte d'une valeur insérée n'est pas pris pour un emplacement ; l'emplacement ignoré, lui, est signalé.
+    expect(renderer.report.leftover).toEqual([placeholder]);
+  });
+
+  it('zone de texte : emplacement détecté et remplacé', () => {
+    const body =
+      '<w:p><w:r><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx><w:txbxContent><w:p><w:r><w:t>{{zone}}</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+    expect(inspect(documentXml(body))).toEqual({ slots: [{ slot: 'zone', kind: 'scalar', columns: [], occurrences: 1 }], problems: [] });
+    const doc = parseXml(documentXml(body));
+    const renderer = new Renderer({ scalars: { zone: { text: 'Dans la zone', label: 'Zone' } }, lists: {} });
+    renderer.renderPart(doc);
+    expect(serializeXml(doc)).toContain('Dans la zone');
+    expect(renderer.report.leftover).toEqual([]);
+  });
+
+  it('texte supprimé d’une révision suivie : ignoré (ce n’est plus du contenu)', () => {
+    const body = '<w:p><w:del w:id="2" w:author="A" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>{{ancien}}</w:delText></w:r></w:del></w:p>';
+    expect(inspect(documentXml(body)).problems).toEqual([]);
+  });
+});
+
 describe('rendu et relecture', () => {
   const model = {
     scalars: {

@@ -578,7 +578,7 @@ export class DocumentService {
     t: TemplateRow | null,
     v: TemplateVersionRow | null,
     methodVersion: string | null,
-    rendered: { filled: string[]; missing: { slot: string; rowKey: string | null; column: string | null; label: string }[]; unbound: string[] },
+    rendered: { filled: string[]; missing: { slot: string; rowKey: string | null; column: string | null; label: string }[]; unbound: string[]; leftover?: string[] },
     issues: BindingIssue[],
     rows: Record<string, string[]>,
     missingWithReasons: GenerationReport['missing'],
@@ -596,7 +596,14 @@ export class DocumentService {
       methodVersion,
       filled: rendered.filled,
       missing,
-      issues: issues.filter((i) => i.severity === 'error'),
+      issues: [
+        ...issues.filter((i) => i.severity === 'error'),
+        ...(rendered.leftover ?? []).map<BindingIssue>((x) => ({
+          slot: null,
+          severity: 'error',
+          message: `Emplacement non remplacé, laissé tel quel dans le document : ${x} (lien, révision, champ ou saut de ligne dans le modèle).`,
+        })),
+      ],
       lists: Object.entries(rows).map(([slot, r]) => ({ slot, label: bindings.find((b) => b.slot === slot)?.label ?? slot, rows: r.length })),
     };
   }
@@ -673,16 +680,19 @@ export class DocumentService {
     const type = findType(def, item.typeKey);
     const latest = versions[versions.length - 1];
     const template = details?.template_id ? this.s.db.get<TemplateRow>('SELECT * FROM document_templates WHERE id = ?', details.template_id) : undefined;
+    const category = stateCategory(def, item.typeKey, item.state);
+    const validated = category === 'done' ? this.lastValidatedVersion(item, def, versions) : null;
     return {
       item,
       typeLabel: type?.label ?? item.typeKey,
       stateLabel: findState(findWorkflow(def, item.typeKey), item.state)?.label ?? item.state,
-      category: stateCategory(def, item.typeKey, item.state),
+      category,
       templateId: details?.template_id ?? null,
       templateName: template?.name ?? null,
       currentVersion: latest ? Number(latest.version) : null,
       archived: !!details?.archived_at,
       workingCopy: this.workingStatus(details, latest),
+      awaitingReview: validated !== null && latest !== undefined && Number(latest.version) > validated,
       updatedAt: latest && latest.created_at > item.updatedAt ? latest.created_at : item.updatedAt,
     };
   }
