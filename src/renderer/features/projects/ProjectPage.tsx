@@ -11,6 +11,7 @@ import { Badge, Button, ErrorBanner, Spinner, Tabs } from '../../components/ui';
 import { projectTabs } from '../registry';
 import type { ProjectContext } from '../types';
 import { CockpitView } from './CockpitView';
+import { PhaseStepper, PhasesTab } from './PhasesTab';
 import { ItemEditor, type EditorTarget } from './ItemEditor';
 import { ProjectHistory } from './ProjectHistory';
 import { ProjectSheet } from './ProjectSheet';
@@ -36,6 +37,11 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
   const detail = useQuery(() => call('projects.get', { id: projectId }), [projectId], concerns);
   const items = useQuery(() => call('items.list', { projectId }), [projectId], concerns);
+  const phases = useQuery(
+    () => (detail.data && detail.data.method.definition.phases.length > 0 ? call('phases.overview', { projectId }) : Promise.resolve(null)),
+    [projectId, detail.data?.method.key, detail.data?.method.version],
+    concerns,
+  );
   const [tab, setTab] = useState<string | null>(initialTab ?? null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [createMenu, setCreateMenu] = useState(false);
@@ -63,6 +69,7 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
     { key: 'cockpit', label: 'Tableau de bord' },
     ...def.views.map((v) => ({ key: `view:${v.key}`, label: v.label })),
     ...moduleTabs.map((t) => ({ key: `tab:${t.key}`, label: t.label })),
+    ...(def.phases.length > 0 ? [{ key: 'phases', label: 'Phases et jalons' }] : []),
     { key: 'sheet', label: 'Fiche projet' },
     { key: 'history', label: 'Historique' },
   ];
@@ -123,12 +130,14 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
           </div>
         )}
       </header>
+      {phases.data && <PhaseStepper overview={phases.data} />}
       <Tabs label="Vues du projet" tabs={tabs} active={active} onChange={setTab} />
       <div className="tab-panel" role="tabpanel">
         {active === 'cockpit' && <CockpitView ctx={ctx} />}
         {activeView && renderView(activeView, ctx)}
         {activeModuleTab && activeModuleTab.render(ctx)}
-        {active === 'sheet' && <ProjectSheet key={`${project.id}:${project.rev}`} project={project} method={ctx.method} />}
+        {active === 'sheet' && <ProjectSheet key={`${project.id}:${project.rev}`} project={project} method={ctx.method} ctx={ctx} />}
+        {active === 'phases' && <PhasesTab ctx={ctx} />}
         {active === 'history' && <ProjectHistory ctx={ctx} />}
       </div>
       {editor && (

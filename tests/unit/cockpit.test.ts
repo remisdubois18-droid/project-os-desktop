@@ -22,6 +22,7 @@ function item(typeKey: string, state: string | null, fields: Item['fields'] = {}
     updatedBy: '',
     rev: 1,
     deletedAt: null,
+    phase: null,
     ...extra,
   };
 }
