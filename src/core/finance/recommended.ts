@@ -70,7 +70,7 @@ export const RECOMMENDED_PURCHASE_WORKFLOW: WorkflowDef = {
     { from: ['demande'], to: 'commandee', label: 'Commander', conditions: [{ op: 'filled', field: 'montant_engage', message: 'Renseignez le montant engagé.' }] },
     { from: ['commandee'], to: 'receptionnee', label: 'Réceptionner' },
     { from: ['receptionnee'], to: 'payee', label: 'Payer', conditions: [{ op: 'filled', field: 'montant_realise', message: 'Renseignez le montant réalisé.' }] },
-    { from: ['demande', 'commandee', 'receptionnee'], to: 'annulee', label: 'Annuler', commentRequired: true },
+    { from: ['demande', 'commandee', 'receptionnee'], to: 'annulee', label: 'Annuler l’achat', commentRequired: true },
     { from: ['annulee'], to: 'demande', label: 'Rouvrir', commentRequired: true },
   ],
 };

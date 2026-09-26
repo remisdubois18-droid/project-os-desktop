@@ -49,34 +49,36 @@ function GroupTable({ title, groups, summary, testId }: { title: string; groups:
       {groups.length === 0 ? (
         <p className="muted small">Aucune ligne.</p>
       ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th scope="col">{title.replace('Par ', '').replace(/^./, (c) => c.toUpperCase())}</th>
-              <th scope="col">Lignes</th>
-              {measures.map((m) => (
-                <th scope="col" key={m.key} className="finance-num">
-                  {m.label}
-                </th>
-              ))}
-              <th scope="col">Alerte</th>
-            </tr>
-          </thead>
-          <tbody>
-            {groups.map((g) => (
-              <tr key={g.key}>
-                <th scope="row">{g.label}</th>
-                <td>{g.count}</td>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">{title.replace('Par ', '').replace(/^./, (c) => c.toUpperCase())}</th>
+                <th scope="col">Lignes</th>
                 {measures.map((m) => (
-                  <td key={m.key} className="finance-num">
-                    <Amount value={g.totals[m.key as keyof BudgetAmounts]} currency={summary.currency} />
-                  </td>
+                  <th scope="col" key={m.key} className="finance-num">
+                    {m.label}
+                  </th>
                 ))}
-                <td>{g.overrun ? <span className="finance-flag finance-flag-danger">Dépassement</span> : <span className="muted small">—</span>}</td>
+                <th scope="col">Alerte</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {groups.map((g) => (
+                <tr key={g.key}>
+                  <th scope="row">{g.label}</th>
+                  <td>{g.count}</td>
+                  {measures.map((m) => (
+                    <td key={m.key} className="finance-num">
+                      <Amount value={g.totals[m.key as keyof BudgetAmounts]} currency={summary.currency} />
+                    </td>
+                  ))}
+                  <td>{g.overrun ? <span className="finance-flag finance-flag-danger">Dépassement</span> : <span className="muted small">—</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
