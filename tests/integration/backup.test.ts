@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { readArchiveManifest } from '../../src/backend/modules/backup/archive';
-import { ZipReader, ZipWriter } from '../../src/backend/modules/backup/zip';
+import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
 

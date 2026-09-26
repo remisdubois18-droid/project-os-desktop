@@ -7,6 +7,18 @@ import { coreModule } from './core';
 import { meetingsModule } from './meetings';
 import { shellModule } from './shell';
 import { studioModule } from './studio';
+import { documentsModule } from './documents';
+import { risksModule } from './risks';
+import { financeModule } from './finance';
 import type { BackendModule } from './types';
 
-export const BACKEND_MODULES: BackendModule[] = [coreModule, shellModule, backupModule, studioModule, meetingsModule];
+export const BACKEND_MODULES: BackendModule[] = [
+  coreModule,
+  shellModule,
+  backupModule,
+  studioModule,
+  meetingsModule,
+  documentsModule,
+  risksModule,
+  financeModule,
+];
