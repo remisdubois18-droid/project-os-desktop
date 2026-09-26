@@ -6,6 +6,7 @@
  *
  * 1.1.0 : l'état « Bloquée » des actions signale un blocage (remonté par le cockpit).
  * 1.2.0 : durée calculée des actions ; contrôle « échéance ≥ début » ; alerte « action en cours sans responsable ».
+ * 1.3.0 : la vue liste des réunions devient « Registre des réunions » (l'onglet « Réunions » est celui du module).
  */
 import type { MethodDefinition } from '../../contracts/method';
 
@@ -13,7 +14,7 @@ export const simpleMethod: MethodDefinition = {
   format: 'project-os/method',
   formatVersion: 1,
   key: 'builtin.simple',
-  version: '1.2.0',
+  version: '1.3.0',
   name: 'Méthode simple',
   description:
     'Pour démarrer vite : actions suivies en liste, Kanban, planning et calendrier ; registre des décisions ; réunions. Aucune phase imposée.',
@@ -180,7 +181,7 @@ export const simpleMethod: MethodDefinition = {
     },
     {
       key: 'reunions',
-      label: 'Réunions',
+      label: 'Registre des réunions',
       kind: 'list',
       typeKeys: ['reunion'],
       columns: ['ref', 'title', 'state', 'date_reunion', 'lieu'],

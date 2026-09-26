@@ -87,14 +87,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   // ---------------------------------------------------------------- Poste 2 : nouvelle installation
   ({ app, page } = await launch(poste2));
   await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
-  // Accès à l'écran de restauration : un espace est nécessaire tant que l'accueil n'offre pas l'entrée (demande au coordinateur).
-  await page.getByLabel('Nom de l’espace').fill('Poste 2');
-  await page.getByLabel('Dossier de l’espace').fill(join(poste2.workspaces, 'Poste 2'));
-  await page.getByLabel('Votre nom').fill('Dominique Test');
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.locator('.sidebar-ws-name')).toHaveText('Poste 2');
-
-  await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+  // Restauration directement depuis l'accueil, sans créer d'espace au préalable.
   await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
   const restore = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
   await stubDialogs(app, { open: archive });
@@ -109,6 +102,11 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await expect(done).toContainText(target);
   await done.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
+  // La personne du poste 2 indique son nom (utilisé dans l'historique).
+  await page.getByRole('button', { name: 'Modifier mon nom' }).click();
+  await page.getByLabel('Nom affiché dans l’historique').fill('Dominique Test');
+  await page.getByRole('dialog', { name: 'Votre nom' }).getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.locator('.sidebar-footer')).toContainText('Dominique Test');
 
   // Données visibles dans les vues.
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();

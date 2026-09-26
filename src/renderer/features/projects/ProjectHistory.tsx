@@ -4,7 +4,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { ACTION_LABELS, describeProjectEvent, isDerogation } from './history-text';
+import { actionLabel, describeProjectEvent, isDerogation } from './history-text';
 
 export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
   const history = useQuery(() => call('history.list', { projectId: ctx.project.id, limit: 300 }), [ctx.project.id]);
@@ -48,7 +48,7 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
                     d.subject
                   )}
                 </td>
-                <td>{isDerogation(ev) ? 'dérogation' : ACTION_LABELS[ev.action] ?? ev.action}</td>
+                <td>{isDerogation(ev) ? 'dérogation' : actionLabel(ev)}</td>
                 <td>{d.detail}</td>
               </tr>
             );

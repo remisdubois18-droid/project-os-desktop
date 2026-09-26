@@ -15,6 +15,20 @@ export const ACTION_LABELS: Record<string, string> = {
   migration_reverted: 'annulation de migration',
 };
 
+/** Libellé d'action : actions du noyau, sinon nom du module (`meetings.agenda_added` → « réunion »). */
+const MODULE_LABELS: Record<string, string> = { meetings: 'réunion', backup: 'sauvegarde', studio: 'méthode', data: 'données' };
+export function actionLabel(ev: HistoryEvent): string {
+  if (ACTION_LABELS[ev.action]) return ACTION_LABELS[ev.action]!;
+  const module = ev.action.includes('.') ? ev.action.split('.')[0]! : '';
+  return MODULE_LABELS[module] ?? ev.action;
+}
+
+/** Résumé en français fourni par un module dans `data.summary`, s'il existe. */
+export function moduleSummary(ev: HistoryEvent): string | null {
+  const summary = (ev.data as { summary?: unknown } | null)?.summary;
+  return typeof summary === 'string' && summary.trim() ? summary : null;
+}
+
 export function isDerogation(ev: HistoryEvent): boolean {
   return ev.action === 'transitioned' && !!(ev.data as { derogation?: unknown } | null)?.derogation;
 }
@@ -32,6 +46,8 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
   const item = itemsById.get(ev.entityId);
   const type = item ? findType(def, item.typeKey) : undefined;
   const subject = `${item?.ref ?? data.ref ?? ev.entityKind}${item ? ` « ${item.title} »` : data.title ? ` « ${data.title} »` : ''}`;
+  const summary = moduleSummary(ev);
+  if (summary) return { subject, detail: summary };
   if (ev.action === 'transitioned' && item) {
     const wf = findWorkflow(def, item.typeKey);
     const c = ev.changes[0];
@@ -59,5 +75,5 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
         .join(' ; '),
     };
   }
-  return { subject, detail: ACTION_LABELS[ev.action] ?? ev.action };
+  return { subject, detail: actionLabel(ev) };
 }
