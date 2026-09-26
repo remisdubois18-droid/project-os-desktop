@@ -119,7 +119,12 @@ describe('indicateurs par projet', () => {
     };
     const row = computeProjectRow(input(p, phasesMethod, [], phases), TODAY);
     expect(row.phase).toEqual({ applicable: true, value: { key: phasesMethod.phases[1]!.key, label: phasesMethod.phases[1]!.label, position: 2, count: 3 } });
-    expect(row.nextMilestone).toEqual({ applicable: true, value: { label: 'Recette prononcée', date: '2026-12-15', item: null, source: 'phase' } });
+    expect(row.nextMilestone).toEqual({ applicable: true, value: { label: 'Recette prononcée', date: '2026-12-15', late: false, item: null, source: 'phase' } });
+    // Même règle que le tableau de bord : date prévue passée, projet actif → « date dépassée ».
+    const late = computeProjectRow(input(p, phasesMethod, [], { ...phases, phases: phases.phases.map((x) => ({ ...x, plannedEnd: x.status === 'active' ? '2026-09-01' : null })) }), TODAY);
+    expect(late.nextMilestone).toMatchObject({ applicable: true, value: { date: '2026-09-01', late: true } });
+    expect(computeTotals([late]).find((t) => t.key === 'lateMilestones')).toMatchObject({ value: '1', projectIds: [p.id] });
+    expect(computeProjectRow(input({ ...p, status: 'closed' }, phasesMethod, [], late.phase.applicable ? { ...phases, phases: phases.phases.map((x) => ({ ...x, plannedEnd: x.status === 'active' ? '2026-09-01' : null })) } : null), TODAY).nextMilestone).toMatchObject({ value: { late: false } });
     // Aucun objet : avancement applicable mais sans ratio ; aucun risque ouvert.
     expect(row.progress).toMatchObject({ applicable: true, value: { counted: 0, ratio: null } });
     expect(row.risks).toMatchObject({ applicable: true, value: { open: 0, highest: null } });
