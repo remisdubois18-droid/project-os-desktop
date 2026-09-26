@@ -23,6 +23,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     if (col === 'ref') return 'Réf.';
     if (col === 'title') return types[0]?.titleLabel ?? 'Titre';
     if (col === 'state') return 'Statut';
+    if (col === 'phase') return 'Phase';
     for (const t of types) {
       const f = t.fields.find((x) => x.key === col);
       if (f) return f.label;
@@ -43,6 +44,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     const value = (i: Item): string | number => {
       if (sort.key === 'ref') return refNumber(i.ref) + view.typeKeys.indexOf(i.typeKey) * 1e6;
       if (sort.key === 'title') return i.title.toLowerCase();
+      if (sort.key === 'phase') return def.phases.findIndex((p) => p.key === i.phase);
       if (sort.key === 'state') {
         const wf = findWorkflow(def, i.typeKey);
         return wf?.states.findIndex((s) => s.key === i.state) ?? -1;
@@ -104,7 +106,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                           </button>
                         )}
                         {c === 'state' && <StateBadge workflow={findWorkflow(def, i.typeKey)} state={i.state} />}
-                        {c !== 'ref' && c !== 'title' && c !== 'state' && displayValue(type?.fields.find((f) => f.key === c), i.fields[c])}
+                        {c === 'phase' && (def.phases.find((p) => p.key === i.phase)?.label ?? '')}
+                        {c !== 'ref' && c !== 'title' && c !== 'state' && c !== 'phase' && displayValue(type?.fields.find((f) => f.key === c), i.fields[c])}
                       </td>
                     ))}
                   </tr>

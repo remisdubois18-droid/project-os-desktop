@@ -269,11 +269,51 @@ export type ObjectTypeDef = z.infer<typeof ObjectTypeSchema>;
 
 /* ------------------------------------------------------------------ Phases */
 
-/** Réservé à UC-09/UC-20 : la progression par phases n'est pas encore exécutée par le noyau. */
+/**
+ * Prérequis contrôlé automatiquement avant une décision de jalon (UC-20) ou de clôture (UC-22).
+ * - `all_items` : tous les objets des types cités (de la phase ou du projet) satisfont la condition ;
+ * - `min_items` : au moins `min` objets des types cités (satisfaisant la condition si elle est donnée) ;
+ * - `project`   : les champs de la fiche projet satisfont la condition.
+ * Les conditions peuvent utiliser le pseudo-champ `category` (catégorie de l'état : todo, active, done, cancelled).
+ */
+export const PhaseCheckSchema = z.union([
+  z.strictObject({
+    kind: z.literal('all_items'),
+    typeKeys: z.array(keySchema).min(1),
+    scope: z.enum(['phase', 'project']),
+    condition: ConditionSchema,
+    message: z.string().trim().min(1).max(500),
+  }),
+  z.strictObject({
+    kind: z.literal('min_items'),
+    typeKeys: z.array(keySchema).min(1),
+    scope: z.enum(['phase', 'project']),
+    min: z.number().int().min(1),
+    condition: ConditionSchema.optional(),
+    message: z.string().trim().min(1).max(500),
+  }),
+  z.strictObject({ kind: z.literal('project'), condition: ConditionSchema, message: z.string().trim().min(1).max(500) }),
+]);
+export type PhaseCheck = z.infer<typeof PhaseCheckSchema>;
+
+/** Jalon de décision : prérequis contrôlés, puis décision humaine obligatoire (D-08, UC-20). */
+export const MilestoneSchema = z.strictObject({
+  label: z.string().trim().min(1).max(120).optional(),
+  checks: z.array(PhaseCheckSchema),
+  /** Autorise le passage par dérogation motivée quand des prérequis ne sont pas remplis. */
+  derogable: z.boolean().optional(),
+});
+export type MilestoneDef = z.infer<typeof MilestoneSchema>;
+
+/** Phase exécutée par le noyau (UC-09) : une seule phase courante, sortie par décision de jalon. */
 export const PhaseSchema = z.strictObject({
   key: keySchema,
   label: labelSchema,
   description: z.string().max(2000).optional(),
+  /** Types d'objets attendus dans la phase (livrables, activités) : proposés et suivis dans la phase. */
+  deliverableTypes: z.array(keySchema).optional(),
+  /** Jalon de sortie de la phase. Absent : passage par simple décision humaine sans prérequis. */
+  exit: MilestoneSchema.optional(),
 });
 export type PhaseDef = z.infer<typeof PhaseSchema>;
 
@@ -307,6 +347,8 @@ export const MethodDefinitionSchema = z.strictObject({
   workflows: z.array(WorkflowSchema),
   phases: z.array(PhaseSchema),
   views: z.array(ViewSchema),
+  /** Jalon de clôture du projet (UC-22). Absent : clôture par simple décision humaine. */
+  closure: MilestoneSchema.optional(),
   /**
    * Blocs de configuration propres aux modules, indexés par identifiant de module
    * (`meetings`, `documents`…). Chaque module valide son propre bloc.

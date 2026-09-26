@@ -37,6 +37,7 @@ function item(typeKey: string, title: string, over: Partial<Item> = {}): Item {
     updatedBy: 'T',
     rev: 1,
     deletedAt: null,
+    phase: null,
     ...over,
   };
 }

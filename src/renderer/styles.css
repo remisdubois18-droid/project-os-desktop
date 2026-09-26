@@ -274,6 +274,28 @@ input:disabled, select:disabled, textarea:disabled { background: var(--surface-2
 .rule-warning { background: var(--warning-soft); color: #6b4000; }
 .row-derogation td { background: var(--warning-soft); }
 
+/* ---------- Phases, jalons, clôture ---------- */
+.phase-stepper { list-style: none; display: flex; gap: 0; margin: 0 0 14px; padding: 0; counter-reset: phase; flex-wrap: wrap; }
+.phase-step { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border: 1px solid var(--border); background: var(--surface); margin-right: -1px; }
+.phase-step:first-child { border-radius: 999px 0 0 999px; }
+.phase-step:last-child { border-radius: 0 999px 999px 0; }
+.phase-index { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border-strong); }
+.phase-active { background: var(--primary-soft); border-color: var(--primary); font-weight: 650; }
+.phase-active .phase-index { background: var(--primary); color: #fff; border-color: var(--primary); }
+.phase-passed .phase-index { background: var(--success); color: #fff; border-color: var(--success); }
+.phase-pending { color: var(--muted); }
+.phases-tab { display: grid; gap: 14px; }
+.check-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.check-list > li { display: flex; gap: 10px; align-items: flex-start; }
+.check-icon { font-weight: 700; width: 18px; }
+.check-ok .check-icon { color: var(--success); }
+.check-ko .check-icon { color: var(--danger); }
+.check-failing { margin: 4px 0 0; padding-left: 18px; }
+.decision-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.decision-kinds { border: none; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
+.decision-kinds legend { font-weight: 600; margin-bottom: 6px; }
+.closure-actions { display: flex; gap: 8px; }
+
 /* ---------- Tableau de bord ---------- */
 .cockpit { display: grid; gap: 14px; }
 .cockpit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }

@@ -55,6 +55,9 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
   const pending = useQuery(() => call('proposals.list', { projectId: ctx.project.id, status: ['pending'] }), [ctx.project.id], concerns);
   const recent = useQuery(() => call('history.list', { projectId: ctx.project.id, limit: 8 }), [ctx.project.id], concerns);
   const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
+  const hasPhases = ctx.method.definition.phases.length > 0;
+  const phases = useQuery(() => (hasPhases ? call('phases.overview', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, hasPhases], concerns);
+  const phaseLabel = (key: string | null) => ctx.method.definition.phases.find((p) => p.key === key)?.label ?? '';
 
   return (
     <div className="cockpit">
@@ -106,7 +109,16 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
           )}
         </Card>
         <Card title="Prochain jalon" testId="prochain-jalon">
-          {cockpit.noMilestoneType ? (
+          {hasPhases && phases.data ? (
+            phases.data.current ? (
+              <p className="small">
+                <strong>{phases.data.milestoneLabel}</strong> (fin de la phase « {phaseLabel(phases.data.current)} ») :{' '}
+                {phases.data.checks.filter((c) => c.ok).length} prérequis rempli(s) sur {phases.data.checks.length}.
+              </p>
+            ) : (
+              <p className="muted small">Toutes les phases sont passées : le projet peut être clôturé.</p>
+            )
+          ) : cockpit.noMilestoneType ? (
             <p className="muted small">La méthode du projet ne définit pas de jalons.</p>
           ) : cockpit.nextMilestone ? (
             <ul className="cockpit-list">
