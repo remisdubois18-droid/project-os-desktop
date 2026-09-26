@@ -85,8 +85,10 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
   const isOpen = (i: Item) => OPEN.includes(category(i));
   const hasTrait = (i: Item, t: ObjectTypeDef['traits'][number]) => !!findType(def, i.typeKey)?.traits.includes(t);
 
+  // Avancement : objets de travail. Les risques et les lignes budgétaires ont leurs propres encarts (modules) :
+  // un risque clos ou une dépense payée ne mesure pas l'avancement du projet.
   const progress: TypeProgress[] = def.objectTypes
-    .filter((t) => t.workflow)
+    .filter((t) => t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost'))
     .map((t) => {
       const list = live.filter((i) => i.typeKey === t.key);
       const done = list.filter((i) => category(i) === 'done').length;

@@ -127,7 +127,7 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await app.close();
 });
 
-test('méthode simple fournie : risques, budget et charge prêts à l’emploi', async () => {
+test('méthode simple fournie : risques, budget et charge prêts à l’emploi, synthèse au tableau de bord', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Simple');
@@ -152,10 +152,32 @@ test('méthode simple fournie : risques, budget et charge prêts à l’emploi',
   await expect(page.locator('td.risks-cell[data-probability="probable"][data-impact="critique"]')).toHaveAttribute('data-count', '1');
   await expect(page.locator('[data-risks="registre"] tr[data-item-ref="RQ-1"]')).toContainText('12');
 
-  // Budget et charge : onglets disponibles avec la méthode fournie.
+  // Budget et charge : onglets disponibles avec la méthode fournie ; une ligne dont l'engagé dépasse le prévu.
   await page.getByRole('tab', { name: 'Budget', exact: true }).click();
-  await expect(page.locator('[data-finance="lignes"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
+  await dialog.getByLabel('Objet de la dépense').fill('Serveurs');
+  await dialog.getByLabel('Montant prévu').fill('10000');
+  await dialog.getByLabel('Montant engagé').fill('12500');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('[data-finance="lignes"] tr[data-item-ref="B-1"]')).toContainText('Dépassement (engagé)');
   await page.getByRole('tab', { name: 'Charge', exact: true }).click();
   await expect(page.getByRole('tab', { name: 'Charge', exact: true })).toHaveAttribute('aria-selected', 'true');
+
+  // Tableau de bord (E-4) : risque le plus critique et dépassement budgétaire, avec accès aux onglets détaillés.
+  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  const risksCard = page.locator('[data-cockpit="risques"]');
+  await expect(risksCard.locator('[data-item-ref="RQ-1"]')).toContainText('Critique');
+  await expect(risksCard).toContainText('1 au niveau le plus élevé');
+  const budgetCard = page.locator('[data-cockpit="budget"]');
+  await expect(budgetCard.locator('[data-measure="planned"]')).toHaveText(/10\s000\s€/);
+  await expect(budgetCard.locator('[data-measure="committed"]')).toHaveText(/12\s500\s€/);
+  await expect(budgetCard).toContainText('B-1 « Serveurs » : engagé');
+  await shot(page, '15-cockpit-risques-budget');
+  await risksCard.getByRole('button', { name: 'Voir la matrice et le registre' }).click();
+  await expect(page.getByRole('tab', { name: 'Risques', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await budgetCard.getByRole('button', { name: 'Voir le budget détaillé' }).click();
+  await expect(page.getByRole('tab', { name: 'Budget', exact: true })).toHaveAttribute('aria-selected', 'true');
   await app.close();
 });

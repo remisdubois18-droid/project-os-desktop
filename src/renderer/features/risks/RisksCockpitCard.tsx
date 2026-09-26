@@ -1,0 +1,66 @@
+/**
+ * Encart « Risques principaux » du tableau de bord (UC-15, UC-17) : risques ouverts les plus critiques, avec leur
+ * niveau écrit, issus du même calcul que le registre (`risks.register`, sélection « ouverts »).
+ */
+import type { ChangeNotice } from '../../../core/contracts/entities';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
+import type { ProjectContext } from '../types';
+import { LevelTag } from './RisksTab';
+
+const MAX = 5;
+
+export function RisksCockpitCard({ ctx }: { ctx: ProjectContext }) {
+  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
+  const reg = useQuery(() => call('risks.register', { projectId: ctx.project.id, scope: 'open' }), [ctx.project.id], concerns);
+  const r = reg.data;
+  if (!r) {
+    return (
+      <DashboardCard title="Risques principaux" testId="risques">
+        {reg.error ? <ErrorBanner error={reg.error} /> : <Spinner />}
+      </DashboardCard>
+    );
+  }
+  if (!r.configured) {
+    return (
+      <DashboardCard title="Risques principaux" testId="risques">
+        <p className="muted small">{r.explanations[0]}</p>
+      </DashboardCard>
+    );
+  }
+  const top = r.legend.at(-1)?.key ?? null;
+  const atTop = r.rows.filter((row) => top !== null && row.level?.key === top).length;
+  const rated = r.rows.filter((row) => row.score !== null);
+  const unrated = r.rows.length - rated.length;
+  return (
+    <DashboardCard title="Risques principaux" count={r.rows.length} tone={atTop > 0 ? 'danger' : undefined} testId="risques">
+      {r.rows.length === 0 ? (
+        <p className="muted small">Aucun risque ouvert.</p>
+      ) : (
+        <>
+          <ul className="cockpit-list">
+            {rated.slice(0, MAX).map((row) => (
+              <li key={row.id} className="cockpit-entry" data-item-ref={row.ref}>
+                <button type="button" className="link-button" onClick={() => ctx.openItem(row.id)}>
+                  <span className="ref">{row.ref}</span> {row.title}
+                </button>
+                <span className="small">
+                  <LevelTag level={row.level} /> <span className="muted">· {r.scoreLabel.toLowerCase()} {row.score}</span>
+                  {row.owner && <span className="muted"> · {row.owner}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="small muted">
+            {atTop > 0 ? `${atTop} au niveau le plus élevé. ` : ''}
+            {unrated > 0 ? `${unrated} risque(s) sans cotation complète.` : ''}
+          </p>
+        </>
+      )}
+      <Button size="sm" variant="ghost" onClick={() => ctx.showTab('risks')}>
+        Voir la matrice et le registre
+      </Button>
+    </DashboardCard>
+  );
+}

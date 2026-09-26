@@ -228,6 +228,31 @@ export function TabGroups<K extends string>({
   );
 }
 
+/** Encart du tableau de bord d'un projet (noyau et modules, `FeatureModule.cockpitCards`). */
+export function DashboardCard({
+  title,
+  count,
+  tone,
+  children,
+  testId,
+}: {
+  title: string;
+  count?: number | undefined;
+  tone?: 'danger' | 'warning' | undefined;
+  children: ReactNode;
+  testId: string;
+}) {
+  return (
+    <section className={`card cockpit-card ${tone ? `cockpit-${tone}` : ''}`} aria-labelledby={`${testId}-title`} data-cockpit={testId}>
+      <h2 id={`${testId}-title`}>
+        {title}
+        {count !== undefined && <span className="cockpit-count">{count}</span>}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
 export function formatDateTime(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });

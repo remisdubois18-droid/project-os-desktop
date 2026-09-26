@@ -307,6 +307,10 @@ input:disabled, select:disabled, textarea:disabled { background: var(--surface-2
 .text-warning { color: var(--warning); font-weight: 600; }
 
 /* ---------- Tableau de bord ---------- */
+.cockpit-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 0 0 10px; }
+.cockpit-figures dt { font-size: 0.78rem; color: var(--muted); }
+.cockpit-figures dd { margin: 0; font-weight: 650; }
+.text-danger { color: var(--danger); }
 .cockpit { display: grid; gap: 14px; }
 .cockpit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .cockpit-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
