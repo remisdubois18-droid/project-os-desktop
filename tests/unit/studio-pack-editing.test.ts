@@ -3,12 +3,13 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { canonicalJson } from '../../src/core/domain/canonical';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
-import { simpleMethod } from '../../src/core/methods/builtin/simple';
+import { simpleMethod, simpleMethod_1_0_0 } from '../../src/core/methods/builtin';
 import {
   buildPack,
   changeFieldType,
   declareAllTransitions,
   describeConditions,
+  describeExpression,
   fromBuilder,
   makeFree,
   move,
@@ -151,7 +152,7 @@ describe('aides d’édition', () => {
   });
 
   it('retire champs, types et workflows en gardant une méthode valide', () => {
-    let def = removeTypeField(simpleMethod, 'action', 'echeance');
+    let def = removeTypeField(simpleMethod_1_0_0, 'action', 'echeance');
     expect(def.objectTypes[0]!.roles).not.toHaveProperty('due');
     expect(def.views[0]!.columns).not.toContain('echeance');
     // Incohérence restante laissée à la validation, qui l'explique : le calendrier n'a plus de date.
@@ -173,5 +174,20 @@ describe('aides d’édition', () => {
     const def = { ...simpleMethod, workflows: [...simpleMethod.workflows, wf], objectTypes: [...simpleMethod.objectTypes, t] };
     expect(t).toMatchObject({ key: 'risque', refPrefix: 'RI', workflow: 'suivi_des_risques' });
     expect(validateMethodDefinition(def).ok).toBe(true);
+  });
+});
+
+describe('constructeur : comparaison entre champs et formules (UC-11)', () => {
+  it('conserve otherField dans l’aller-retour et le décrit', () => {
+    const conds = [{ op: 'gte' as const, field: 'echeance', otherField: 'debut' }];
+    const b = toBuilder(conds)!;
+    expect(b.rows[0]).toEqual({ field: 'echeance', op: 'gte', otherField: 'debut' });
+    expect(fromBuilder(b)).toEqual(conds);
+    const fields = simpleMethod.objectTypes[0]!.fields;
+    expect(describeConditions(conds, { fields })).toBe('Échéance est supérieur ou égal à Début');
+  });
+  it('décrit une formule en français', () => {
+    const duree = simpleMethod.objectTypes[0]!.fields.find((f) => f.key === 'duree')!;
+    expect(describeExpression(duree.formula!, { fields: simpleMethod.objectTypes[0]!.fields })).toBe('(jours entre Début et Échéance + 1)');
   });
 });

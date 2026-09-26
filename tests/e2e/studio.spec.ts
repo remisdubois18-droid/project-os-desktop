@@ -26,13 +26,13 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
 
   // 1. Catalogue : méthodes fournies, publiées, sans projet.
   await openMethods(page);
-  const simpleRow = page.locator('tr[data-method="builtin.simple@1.0.0"]');
+  const simpleRow = page.locator('tr[data-method="builtin.simple@1.2.0"]');
   await expect(simpleRow).toContainText('Publiée');
   await expect(simpleRow).toContainText('Fournie');
   await shot(page, 'studio-01-catalogue');
 
   // 2. Copier « Méthode simple » : nouvelle clé user.*.
-  await page.getByRole('button', { name: 'Copier « Méthode simple » v1.0.0' }).click();
+  await page.getByRole('button', { name: 'Copier « Méthode simple » v1.2.0' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('Nom de la méthode')).toHaveValue('Méthode simple (copie)');
   await expect(dialog.getByLabel('Clé technique')).toHaveValue('user.methode_simple_copie');
@@ -101,6 +101,11 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { name: /Méthode simple \(copie\) v1\.0\.0/ })).toBeVisible();
   await expect(page.getByRole('article', { name: 'Workflow Suivi des actions' })).toContainText('En cours → En validation : Responsable est renseigné');
+  // Les propriétés UC-11 et UC-15 de la méthode copiée (formule, contrôles, blocage) sont conservées.
+  const actionType = page.getByRole('article', { name: 'Type Action' });
+  await expect(actionType).toContainText('calculé : (jours entre Début et Échéance + 1)');
+  await expect(actionType).toContainText('L’échéance ne peut pas précéder la date de début.');
+  await expect(page.getByRole('article', { name: 'Workflow Suivi des actions' })).toContainText('signale un blocage');
   await shot(page, 'studio-05-publiee');
 
   // 8. Créer un projet avec cette méthode, puis une action avec une charge.
@@ -116,6 +121,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await dialog.getByLabel('Charge (j)').fill('2.5');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
+  await page.getByRole('tab', { name: 'Actions' }).click();
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Chiffrer la solution');
 
   // 9. Kanban : la colonne « En validation » existe ; le passage sans responsable est bloqué et expliqué.

@@ -18,6 +18,8 @@ import {
 import { Button } from '../../components/ui';
 import { fid } from './paths';
 
+const COMPARE_OPS: BuilderOperator[] = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'];
+
 type FieldChoice = { key: string; label: string; def: FieldDef | 'title' | 'state' | undefined };
 
 function parseScalar(text: string, def: FieldChoice['def']): Scalar {
@@ -220,7 +222,29 @@ export function ConditionsEditor({
                   </option>
                 ))}
               </select>
-              <ValueInput row={row} choice={choice} states={states} id={rowId('value')} label={`Valeur de la condition ${n}`} onChange={(r) => setRow(i, r)} />
+              {COMPARE_OPS.includes(row.op) && row.field !== 'state' && (
+                <select
+                  id={rowId('otherField')}
+                  aria-label={`Comparer la condition ${n} à`}
+                  value={row.otherField ?? ''}
+                  onChange={(e) => {
+                    const { otherField: _o, value: _v, ...rest } = row;
+                    setRow(i, e.target.value ? { ...rest, otherField: e.target.value } : { ...rest, value: defaultRowFor(row.field, choice?.def === 'title' || choice?.def === 'state' ? undefined : choice?.def, row.op).value ?? null });
+                  }}
+                >
+                  <option value="">une valeur</option>
+                  {choices
+                    .filter((c) => c.key !== 'state' && c.key !== row.field)
+                    .map((c) => (
+                      <option key={c.key} value={c.key}>
+                        le champ {c.label}
+                      </option>
+                    ))}
+                </select>
+              )}
+              {!row.otherField && (
+                <ValueInput row={row} choice={choice} states={states} id={rowId('value')} label={`Valeur de la condition ${n}`} onChange={(r) => setRow(i, r)} />
+              )}
               <input
                 id={rowId('message')}
                 aria-label={`Message si la condition ${n} n’est pas remplie (facultatif)`}

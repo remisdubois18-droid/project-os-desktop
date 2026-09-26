@@ -104,6 +104,18 @@ function TransitionCard({
         <label className="checkbox studio-check">
           <input
             type="checkbox"
+            id={fid(...base, 'derogable')}
+            checked={t.derogable === true}
+            onChange={(e) => {
+              const { derogable: _d, ...rest } = t;
+              onChange(e.target.checked ? { ...rest, derogable: true } : rest);
+            }}
+          />
+          Dérogation possible (justification obligatoire)
+        </label>
+        <label className="checkbox studio-check">
+          <input
+            type="checkbox"
             id={fid(...base, 'commentRequired')}
             checked={t.commentRequired === true}
             onChange={(e) => {
@@ -187,6 +199,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
           <tr>
             <th scope="col">Libellé</th>
             <th scope="col">Catégorie</th>
+            <th scope="col">Blocage</th>
             <th scope="col">Clé</th>
             <th scope="col">
               <span className="sr-only">Actions</span>
@@ -220,6 +233,27 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
                     </option>
                   ))}
                 </select>
+              </td>
+              <td>
+                <label className="checkbox">
+                  <input
+                    type="checkbox"
+                    id={fid(...base, 'states', i, 'blocked')}
+                    checked={s.blocked === true}
+                    disabled={s.category === 'done' || s.category === 'cancelled'}
+                    onChange={(e) =>
+                      setWf({
+                        ...workflow,
+                        states: workflow.states.map((x, j) => {
+                          if (j !== i) return x;
+                          const { blocked: _b, ...rest } = x;
+                          return e.target.checked ? { ...rest, blocked: true } : rest;
+                        }),
+                      })
+                    }
+                  />
+                  <span className="sr-only">L’état {s.label} </span>signale un blocage
+                </label>
               </td>
               <td>
                 <code className="studio-key">{s.key}</code>
