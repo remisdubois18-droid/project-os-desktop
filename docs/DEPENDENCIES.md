@@ -1,0 +1,49 @@
+# Dépendances, licences et modèles IA
+
+Contrôle automatique : `npm run licenses` (échoue si un composant distribué n'a pas de licence permissive connue).
+Aucun modèle IA n'est utilisé ni distribué à ce jour.
+
+## Composants distribués dans le logiciel
+
+Tout le code applicatif est regroupé par esbuild/Vite : l'application installée ne contient **aucun** `node_modules`.
+
+| Composant | Version | Licence | Rôle | Revue |
+|---|---|---|---|---|
+| Electron (Chromium + Node) | 44.4.5 | MIT (+ licences Chromium fournies dans `LICENSES.chromium.html`) | Shell desktop | 2026-09-26 |
+| React, React DOM, scheduler | 19.3 / 0.28 | MIT | Interface | 2026-09-26 |
+| zod | 4.6.5 | MIT | Validation des contrats | 2026-09-26 |
+| SQLite (via `node:sqlite` d'Electron) | 3.53 | Domaine public | Base locale | 2026-09-26 |
+
+## Outils de développement (non distribués)
+
+| Outil | Licence | Rôle |
+|---|---|---|
+| TypeScript 7 | Apache-2.0 | Contrôle des types |
+| Vite 8, @vitejs/plugin-react | MIT | Construction de l'interface |
+| esbuild | MIT | Construction du processus principal et du preload |
+| Vitest | MIT | Tests unitaires et d'intégration |
+| Playwright | Apache-2.0 | Tests de bout en bout Electron |
+| electron-builder | MIT | Empaquetage et installateur NSIS |
+| Wine (session Cloud uniquement, paquet Ubuntu) | LGPL-2.1 | Génération du désinstalleur NSIS sous Linux ; non distribué |
+
+Paquets transitifs de développement à licence non permissive (signalés par `npm run licenses`) : `lightningcss`
+(MPL-2.0), `truncate-utf8-bytes` (WTFPL) — non distribués.
+
+## Règles d'adoption d'un nouveau composant
+
+1. Fonction réelle et nécessité (éviter une dépendance pour quelques lignes de code).
+2. Licence du code **et** des données/modèles distribués ; permissive tant que le modèle de licence du produit n'est
+   pas arbitré (point A3). Copyleft fort (GPL/AGPL) exclu des composants distribués sans décision explicite.
+3. Fonctionnement hors ligne, activité du projet, sécurité, taille.
+4. Consigner la revue ici (date, version, licence, alternatives) et ajouter le paquet à la liste `SHIPPED` de
+   `scripts/check-licenses.mjs` s'il est distribué.
+
+## Candidats notés pour les vagues suivantes (non adoptés, à évaluer)
+
+| Besoin | Candidats | Point d'attention |
+|---|---|---|
+| Documents DOCX (UC-23..28) | docxtemplater (MIT pour le cœur, modules payants), `docx` (MIT), JSZip (MIT/GPL double) | Choisir la licence MIT ; formats à arbitrer (A4) |
+| Éditeur Office intégré (UC-26) | OnlyOffice (AGPL), Collabora (MPL) | Licence incompatible avec une distribution fermée : ouvrir d'abord avec l'éditeur du poste |
+| Transcription locale (UC-31) | whisper.cpp (MIT) + modèles Whisper (MIT) | Taille des modèles, confidentialité (A6) |
+| Diagramme de Gantt avancé | frappe-gantt (MIT), dhtmlx-gantt (GPL/commercial) | Vue planning actuelle sans dépendance |
+| Archive de sauvegarde (UC-03) | fflate (MIT), yazl/yauzl (MIT) | Au choix du chantier A, après revue |

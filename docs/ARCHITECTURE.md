@@ -1,0 +1,157 @@
+# Architecture — Project OS Desktop
+
+Statut : **proposition de la coordination, réalisée et vérifiée pour la tranche 1**. La stack (ADR-0001) reste une
+hypothèse de travail réversible tant que vous ne l'avez pas confirmée (voir `ANALYSE.md` §5, point A1).
+Les décisions datées sont dans [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) ; les contrats partagés et leurs
+responsables dans [CONTRACTS.md](CONTRACTS.md).
+
+## 1. Vue d'ensemble
+
+```
+┌──────────────────────────── Application desktop (un seul processus utilisateur) ───────────────────────────┐
+│                                                                                                            │
+│  Processus de rendu (Chromium, bac à sable)          Processus principal (Node, Electron)                  │
+│  ┌──────────────────────────────────────┐            ┌───────────────────────────────────────────────────┐  │
+│  │ src/renderer  (React, français)      │  IPC       │ src/main    fenêtre, menus, dialogues natifs       │  │
+│  │  shell/ accueil, cadre, navigation   │ un seul    │ src/backend application locale :                   │  │
+│  │  features/projects  vues, fiches     │ canal      │   api/dispatcher  validation zod des paramètres    │  │
+│  │  features/<module>  modules          │◄─────────► │   modules/<id>    services + migrations + API      │  │
+│  │  api/client  appel typé              │ pos:invoke │   workspace/      espace, verrou, session, tx      │  │
+│  └───────────────▲──────────────────────┘ pos:event  │   db/             SQLite intégré (node:sqlite)     │  │
+│                  │ window.projectOs (preload)         └──────────────────────────┬────────────────────────┘  │
+│                  │                                                               │                           │
+│         src/core  noyau pur TypeScript : contrats, validation, workflow, conditions, méthodes fournies       │
+│         (aucune dépendance à Node, Electron ou au DOM : réutilisable dans un futur serveur de collaboration)  │
+└──────────────────────────────────────────────────────────────────────────────────┼──────────────────────────┘
+                                                                                   ▼
+                                                      Dossier de l'espace de travail (sur le disque)
+                                                      project-os-workspace.json · workspace.sqlite · files/
+```
+
+Correspondance avec les frontières des garde-fous (`ARCHITECTURE_GUARDRAILS.md`) :
+
+| Frontière recherchée | Réalisation |
+|---|---|
+| Noyau technique | `src/backend/workspace`, `src/backend/db`, `src/backend/modules/core`, `src/core/contracts` |
+| Définitions configurables | `src/core/contracts/method.ts` (format de méthode), table `method_versions` |
+| Exécution projet | tables `projects`, `items`, `links`, `proposals`, `events` ; services du module `core` |
+| Modules de présentation | `src/renderer/features/*` (vues Liste, Kanban, Planning, Calendrier ; modules à venir) |
+| Fournisseurs et connecteurs | contrat `shell.*` (capacités natives) ; contrat de capacités à définir (vague 5) |
+
+## 2. Couches et règles de dépendance
+
+| Couche | Peut importer | Dépendances externes autorisées |
+|---|---|---|
+| `src/core` | `core` | `zod` |
+| `src/backend` | `core`, `backend` | `zod`, modules `node:*` |
+| `src/main` | `core`, `backend`, `main` | `electron`, `node:*`, `zod` |
+| `src/preload` | `core` (contrat du pont) | `electron` |
+| `src/renderer` | `core`, `renderer` | `react`, `react-dom` |
+
+Règles d'isolement pour le travail parallèle : `backend/modules/<a>` n'importe que `modules/core` et `modules/types` ;
+`renderer/features/<a>` n'importe que `features/projects`, `features/types` et le registre.
+**Vérification automatique** : `npm run lint:boundaries` (échoue au moindre écart, y compris l'usage de `process`,
+`window`, `document` ou `Buffer` dans le noyau pur).
+
+## 3. Modèle de données
+
+### 3.1 Méthode (définition configurable, versionnée)
+
+Une méthode est un document JSON au format `project-os/method` v1 (`src/core/contracts/method.ts`) :
+
+- `projectFields` : champs de la fiche projet ;
+- `objectTypes` : types d'objets (action, décision, réunion… ou tout type créé dans le Studio), chacun avec
+  `fields` (10 types de champ), `refPrefix` (références lisibles), `workflow`, `traits`, `roles` ;
+- `workflows` : états (avec une **catégorie** `todo | active | done | cancelled`), état initial, transitions
+  facultatives avec **conditions déclaratives** et commentaire obligatoire ;
+- `views` : vues `list | kanban | timeline | calendar` et leurs types/colonnes ;
+- `phases` : déclaratives (exécution prévue avec UC-09/UC-20) ;
+- `modules` : blocs de configuration propres à chaque module (réunions, documents…).
+
+Le noyau ne connaît **aucun libellé métier**. Il ne comprend que :
+- les catégories d'état (pour « ouvert / terminé » dans le cockpit et les vues) ;
+- les **traits** (`action`, `decision`, `meeting`, et réservés : `risk`, `milestone`, `deliverable`, `change`, `cost`)
+  qui indiquent à quel usage transverse un type participe ;
+- les **rôles de champs** (`start`, `due`, `date`, `assignee`, `priority`, `description`) qui disent aux vues
+  génériques quel champ utiliser (planning, calendrier, cartes) ;
+- les **conditions** (`all`, `any`, `not`, `filled`, `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`), évaluées de façon
+  déterministe, sans exécution de code, avec explication en français de chaque échec.
+
+### 3.2 Exécution
+
+| Entité | Clé | Points clés |
+|---|---|---|
+| Projet | UUID v7 | épingle `methodKey` + `methodVersion` ; champs selon la méthode ; statut `active/closed/archived` (clôturé = lecture seule) |
+| Objet (`Item`) | UUID v7 + `ref` lisible (`A-12`) | type, titre, état, champs validés, **provenance** (`manual`, `proposal`, `import`), `rev` (concurrence optimiste), suppression logique |
+| Lien | UUID v7 | relation typée entre deux objets du même projet (`relates`, `depends_on`, `produced_by`, `decided_in`, ou `module.genre`) |
+| Proposition | UUID v7 | objet proposé (réunion, import, IA) ; n'entre au registre qu'après **acceptation humaine** ; garde source et extrait |
+| Événement | `seq` + UUID v7 | historique en **ajout seul** : acteur, date, avant/après, données, corrélation |
+
+### 3.3 Stockage
+
+Tables SQLite du module `core` (migration `core.0001_init`) : `workspace_meta`, `actors`, `method_versions`,
+`projects`, `ref_counters`, `items`, `links`, `proposals`, `events`, plus `_migrations`.
+Les valeurs de champs sont stockées en JSON (schéma défini par la méthode, pas par la base) : un nouveau champ
+configuré dans le Studio ne demande aucune migration de schéma.
+
+## 4. Persistance locale et format d'espace
+
+- Un espace = un **dossier** (sauvegardable, déplaçable) : manifeste `project-os-workspace.json`
+  (`format`, `formatVersion`, `id`), base `workspace.sqlite`, dossier `files/` pour les fichiers gérés,
+  verrou `.project-os.lock` pendant l'ouverture.
+- SQLite via le module intégré `node:sqlite` (aucune compilation native) derrière le port `Db`
+  (`src/backend/db/sqlite.ts`), remplaçable par `better-sqlite3` sans toucher aux services.
+- `journal_mode = DELETE` et `synchronous = FULL` : durabilité maximale et fonctionnement sur lecteur réseau
+  (le mode WAL y est déconseillé) ; `foreign_keys = ON` ; `quick_check` à chaque ouverture.
+- **Migrations par module**, identifiants `module.NNNN_nom`, jamais modifiées après livraison. Un espace contenant une
+  migration inconnue est refusé (`WORKSPACE_TOO_NEW`) sans être modifié. Un crochet `beforeMigrate` permet une
+  sauvegarde automatique avant toute migration (chantier A).
+- **Verrou** : une seule instance écrit dans un espace ; un verrou orphelin (processus disparu) est repris.
+- **Réglages du poste** (profil local, espaces récents, dernier espace) hors de l'espace, dans le dossier utilisateur
+  de l'application ; écriture atomique.
+
+## 5. API interne
+
+- Un seul canal IPC `pos:invoke` ; chaque appel `{ method, params }` est validé par le schéma zod du contrat
+  (`src/core/contracts/api/*.ts`) avant d'atteindre un service. Réponse `{ ok: true, data }` ou
+  `{ ok: false, error: { code, message, details } }` (codes stables, `src/core/contracts/errors.ts`).
+- Notifications `pos:event` : `data.changed` (après validation de la transaction) et `workspace.changed`.
+  L'interface recharge ses données à chaque notification pertinente : **une seule source de vérité**, le backend.
+- Les méthodes sont regroupées par module : `app.*`, `profile.*`, `workspace.*`, `methods.*`, `projects.*`, `items.*`,
+  `links.*`, `proposals.*`, `history.*` (noyau), `shell.*` (capacités desktop), puis `backup.*`, `studio.*`,
+  `meetings.*`… (un fichier de contrat par module).
+- Le même dispatcher sert l'application et les tests d'intégration (`BackendApp.call`) : les tests passent par la même
+  frontière que l'interface.
+
+## 6. Invariants : mécanisme et preuve
+
+| Invariant (garde-fous) | Mécanisme | Preuve automatisée |
+|---|---|---|
+| Démarrage, édition, sauvegarde sans réseau ni IA | Aucun appel réseau dans le code ; tout est local | e2e `tranche1.spec.ts` (exécuté sans service externe) |
+| Identité stable, pas de copie par vue | Un seul enregistrement `items` ; vues = lectures | e2e : A-1 modifiée dans le Kanban, vue modifiée dans la liste, le planning, le calendrier |
+| Champs et règles versionnés ; publication sans changement silencieux | `method_versions` immuable (déclencheurs SQL) ; projet épinglé | `methods.test.ts` (projet resté en 1.0.0 après publication de 1.1.0 ; modification refusée) |
+| Aucune décision officielle issue directement d'une proposition | Propositions → acceptation humaine explicite → objet avec provenance | `items.test.ts` (propositions acceptées/rejetées) |
+| Historique non modifiable | Table `events` en ajout seul (déclencheurs SQL) | `items.test.ts` (UPDATE/DELETE refusés) |
+| Divergences visibles | Contrôle de révision (`rev`) : refus explicite `CONFLICT` | `items.test.ts` (révision obsolète refusée) |
+| Données exportables, restaurables, intégrité vérifiée | Espace = dossier ; empreintes SHA-256 des méthodes ; `quick_check` | partiel ; sauvegarde/restauration : chantier A |
+| Échec externe sans corruption | Transactions atomiques ; manifeste écrit en dernier à la création | `workspace.test.ts` (base endommagée, dossier invalide, verrou) |
+
+## 7. Sécurité du poste
+
+- Rendu isolé : `contextIsolation`, `sandbox`, pas de `nodeIntegration`, politique CSP stricte, navigation et
+  ouverture de fenêtres bloquées, expéditeur IPC vérifié.
+- Toute entrée de l'interface est validée par schéma ; l'ouverture de fichiers (`shell.openPath`) est limitée au
+  dossier de l'espace ouvert.
+- Les extensions (vague 5) n'auront accès qu'aux capacités déclarées, via le même dispatcher (contrôle des droits
+  centralisé à ajouter avec UC-36).
+
+## 8. Limites connues et dette assumée
+
+| Sujet | État | Suite prévue |
+|---|---|---|
+| Le backend s'exécute dans le processus principal (SQLite synchrone) | Suffisant à l'échelle visée (quelques milliers d'objets) ; non mesuré à grande échelle | Déplacer le backend dans un `utilityProcess` si nécessaire : le contrat IPC ne change pas |
+| `node:sqlite` est marqué « en développement actif » par Node | Fonctionne dans Electron 44 (Node 24) et Node 22 ; API minimale utilisée | Bascule vers `better-sqlite3` possible derrière le port `Db` |
+| Droits et rôles | Non implémentés (mode local individuel) | UC-36, après arbitrage A5 |
+| Glisser-déposer du Kanban | Alternative clavier par la fiche de l'objet (boutons de transition) | Raccourcis clavier dédiés à étudier |
+| Internationalisation | Interface en français uniquement | Non demandé à ce stade |
+| Installateur Windows | Construit dans le Cloud avec Wine (`npm run dist:win`) ; exécution non vérifiable hors Windows | Vérification sur votre PC : `VERIFICATION_WINDOWS.md` |

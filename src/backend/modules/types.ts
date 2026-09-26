@@ -4,6 +4,7 @@
  */
 import type { ApiMethod, ApiParsedParams, ApiResult } from '../../core/contracts/api';
 import type { Migration } from '../db/migrations';
+import type { Db } from '../db/sqlite';
 import type { BackendApp } from '../app/backend-app';
 import type { WorkspaceSession } from '../workspace/session';
 
@@ -14,6 +15,16 @@ export type HandlerTable = Record<string, HandlerFn>;
 export type Handlers<M extends ApiMethod> = {
   [K in M]: (params: ApiParsedParams<K>) => ApiResult<K> | Promise<ApiResult<K>>;
 };
+
+export interface BeforeMigrateInput {
+  /** Dossier de l'espace. */
+  directory: string;
+  /** Connexion ouverte sur la base, avant migration (lecture ou `VACUUM INTO` uniquement). */
+  db: Db;
+  /** Identifiants des migrations qui vont être appliquées. */
+  pending: string[];
+  appVersion: string;
+}
 
 export interface ModuleContext {
   app: BackendApp;
@@ -28,4 +39,9 @@ export interface BackendModule {
   createHandlers?(ctx: ModuleContext): HandlerTable;
   /** Appelé après ouverture ou création d'un espace (installation de données par défaut…). */
   onSessionOpen?(session: WorkspaceSession): void;
+  /**
+   * Appelé à l'ouverture d'un espace existant, AVANT l'application de migrations en attente
+   * (ex. sauvegarde automatique). Une exception annule l'ouverture sans rien modifier.
+   */
+  beforeMigrate?(input: BeforeMigrateInput): void;
 }

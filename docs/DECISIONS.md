@@ -32,6 +32,24 @@ Ce registre évite de transformer une ancienne proposition en exigence confirmé
 - Format exact des packs de méthode, plugins et espaces de travail.
 - Fournisseurs de modèles IA et leur mode de distribution.
 
+## Hypothèses de travail adoptées pour avancer (non validées, 2026-09-26)
+
+Pour construire la première tranche sans attendre, la coordination a retenu des hypothèses **réversibles**, prototypées
+et documentées. Elles ne sont pas des décisions de l'utilisateur tant qu'elles ne figurent pas dans le tableau des
+décisions confirmées ci-dessus.
+
+| ID | Hypothèse | Référence | Réversibilité |
+|---|---|---|---|
+| H-01 | Stack Electron + TypeScript + React | ADR-0001 | Noyau et interface réutilisables ; backend Node à réécrire si Tauri, tout à réécrire si .NET |
+| H-02 | SQLite intégré (`node:sqlite`), un dossier par espace | ADR-0002, ADR-0008 | Port `Db` : bascule `better-sqlite3` en un fichier |
+| H-03 | Métamodèle : types configurables, traits, rôles, conditions déclaratives | ADR-0003 | Structurant : à valider avec le Studio (chantier B) |
+| H-04 | API interne unique validée ; historique en ajout seul ; propositions validées par un humain | ADR-0004, ADR-0005 | Structurant, conforme à D-04, D-05, D-08 |
+| H-05 | Installateur NSIS par utilisateur, non signé, sans mise à jour automatique | ADR-0009 | Paramétrage de packaging |
+| H-06 | Vérification Windows sur le poste de l'utilisateur (pas de GitHub Actions, confirmé le 2026-09-26) | `VERIFICATION_WINDOWS.md` | Procédure |
+
+Les méthodes fournies « simple » et « vierge » sont des exemples génériques de produit, modifiables par copie ; elles ne
+contiennent aucune règle Exempleville.
+
 ## Arbitrages à documenter avant la tranche concernée
 
 Voir [Questions ouvertes](OPEN_QUESTIONS.md). Toute nouvelle décision doit préciser sa date, sa motivation, ses conséquences et les alternatives examinées. Une proposition technique n'est pas validée par sa simple présence dans ce dépôt.

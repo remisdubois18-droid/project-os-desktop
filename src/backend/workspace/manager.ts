@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import type { Actor, WorkspaceInfo } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
-import { migrate, type ModuleMigrations } from '../db/migrations';
+import { migrate, pendingMigrations, type ModuleMigrations } from '../db/migrations';
 import { SqliteDb, type Db } from '../db/sqlite';
 import type { BackendModule } from '../modules/types';
 import { WorkspaceLock } from './lock';
@@ -149,6 +149,10 @@ export class WorkspaceManager {
           directory,
           message: e instanceof Error ? e.message : String(e),
         });
+      }
+      const pending = pendingMigrations(db, this.migrations());
+      if (pending.length > 0) {
+        for (const m of this.opts.modules) m.beforeMigrate?.({ directory, db, pending, appVersion: this.opts.appVersion });
       }
       migrate(db, this.migrations(), this.opts.appVersion, this.now());
       const meta = readMeta(db);

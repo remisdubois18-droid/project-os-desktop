@@ -102,3 +102,35 @@ describe('brouillons et publication versionnée (socle UC-13/UC-14)', () => {
     await expect(app.call('methods.createDraft', { key: 'builtin.pirate' })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });
+
+describe('import de méthode sans remplacement silencieux (socle UC-13)', () => {
+  it('importe une version absente, ignore une version identique, refuse une version divergente', async () => {
+    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.0.0' }, key: 'org.partagee', name: 'Partagée' });
+    const published = await app.call('methods.publish', { key: draft.key, version: draft.version });
+
+    // Autre espace : import d'une version absente puis réimport identique.
+    const other = env.makeApp();
+    await other.call('workspace.create', { directory: join(env.workspacesDir, 'autre'), name: 'Autre' });
+    const first = await other.call('methods.importDefinition', { definition: published.definition });
+    expect(first.created).toBe(true);
+    expect(first.record).toMatchObject({ key: 'org.partagee', version: '1.0.0', status: 'published', origin: 'imported' });
+    const again = await other.call('methods.importDefinition', { definition: published.definition });
+    expect(again.created).toBe(false);
+
+    // Même clé et version mais contenu différent : refus explicite.
+    const altered = structuredClone(published.definition);
+    altered.description = 'Contenu modifié ailleurs';
+    await expect(other.call('methods.importDefinition', { definition: altered })).rejects.toMatchObject({ code: 'CONFLICT' });
+    const unchanged = await other.call('methods.get', { key: 'org.partagee', version: '1.0.0' });
+    expect(unchanged.definition.description).toBe(published.definition.description);
+  });
+
+  it('refuse une définition invalide ou usurpant une méthode fournie', async () => {
+    await expect(app.call('methods.importDefinition', { definition: { format: 'autre' } })).rejects.toMatchObject({ code: 'VALIDATION' });
+    const builtin = await app.call('methods.get', { key: 'builtin.simple', version: '1.0.0' });
+    const fake = { ...structuredClone(builtin.definition), version: '9.0.0' };
+    await expect(app.call('methods.importDefinition', { definition: fake })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Réimporter la méthode fournie identique est sans effet.
+    await expect(app.call('methods.importDefinition', { definition: builtin.definition })).resolves.toMatchObject({ created: false });
+  });
+});

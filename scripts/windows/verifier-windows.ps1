@@ -1,0 +1,94 @@
+﻿<#
+.SYNOPSIS
+  Vérification de Project OS sur un vrai poste Windows (remplace une CI Windows).
+
+.DESCRIPTION
+  Exécute, dans l'ordre : installation des dépendances, contrôle des types, frontières d'architecture,
+  tests unitaires et d'intégration, parcours de bout en bout sur les sources, construction de
+  l'installateur, installation silencieuse (profil utilisateur, sans droits administrateur) puis
+  parcours de bout en bout sur l'application réellement installée.
+  Un rapport est écrit dans verification-windows.txt à la racine du dépôt.
+
+.PARAMETER SansInstallateur
+  Ne construit ni n'installe l'application (vérification des sources uniquement).
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File scripts\windows\verifier-windows.ps1
+#>
+param([switch]$SansInstallateur)
+
+$ErrorActionPreference = 'Stop'
+$racine = Resolve-Path (Join-Path $PSScriptRoot '..\..')
+Set-Location $racine
+$rapport = Join-Path $racine 'verification-windows.txt'
+$resultats = New-Object System.Collections.Generic.List[string]
+
+function Ecrire([string]$texte) {
+  Write-Host $texte
+  Add-Content -Path $rapport -Value $texte -Encoding UTF8
+}
+
+function Etape([string]$nom, [scriptblock]$bloc) {
+  Ecrire ''
+  Ecrire "=== $nom ==="
+  $debut = Get-Date
+  try {
+    & $bloc
+    if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "code de sortie $LASTEXITCODE" }
+    $duree = [int]((Get-Date) - $debut).TotalSeconds
+    $resultats.Add("OK     $nom ($duree s)")
+    Ecrire "-> OK ($duree s)"
+  } catch {
+    $resultats.Add("ÉCHEC  $nom : $($_.Exception.Message)")
+    Ecrire "-> ÉCHEC : $($_.Exception.Message)"
+    Resume
+    exit 1
+  }
+}
+
+function Resume {
+  Ecrire ''
+  Ecrire '=== Résumé ==='
+  foreach ($r in $resultats) { Ecrire $r }
+  Ecrire "Rapport : $rapport"
+}
+
+Set-Content -Path $rapport -Value "Vérification Project OS sur Windows — $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" -Encoding UTF8
+Ecrire "Système : $((Get-CimInstance Win32_OperatingSystem).Caption) $((Get-CimInstance Win32_OperatingSystem).Version)"
+foreach ($outil in 'node', 'npm', 'git') {
+  if (-not (Get-Command $outil -ErrorAction SilentlyContinue)) {
+    Ecrire "Prérequis manquant : $outil. Installez Node.js 24 LTS (https://nodejs.org) et Git (https://git-scm.com)."
+    exit 1
+  }
+}
+Ecrire "Node : $(node --version) · npm : $(npm --version)"
+Ecrire "Révision : $(git rev-parse --short HEAD) ($(git rev-parse --abbrev-ref HEAD))"
+
+Etape 'Installation des dépendances (npm ci)' { npm ci --no-audit --no-fund }
+Etape 'Contrôle des types' { npm run typecheck }
+Etape 'Frontières d''architecture' { npm run lint:boundaries }
+Etape 'Tests unitaires et d''intégration' { npm test }
+Etape 'Parcours de bout en bout (sources)' { npm run test:e2e }
+
+if (-not $SansInstallateur) {
+  Etape 'Construction de l''installateur' { npm run dist:win }
+  $script:exe = $null
+  Etape 'Installation silencieuse (profil utilisateur)' {
+    $setup = Get-ChildItem (Join-Path $racine 'release') -Filter 'Project-OS-Setup-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $setup) { throw 'installateur introuvable dans release\' }
+    Ecrire "Installateur : $($setup.Name) ($([math]::Round($setup.Length / 1MB)) Mo)"
+    $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "l'installateur a renvoyé $($p.ExitCode)" }
+    $script:exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Project OS.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $script:exe) { throw 'application installée introuvable' }
+    Ecrire "Installée : $($script:exe.FullName)"
+    $global:LASTEXITCODE = 0
+  }
+  Etape 'Parcours de bout en bout (application installée)' {
+    $env:PROJECT_OS_E2E_EXECUTABLE = $script:exe.FullName
+    try { node scripts/run-e2e.mjs } finally { Remove-Item Env:PROJECT_OS_E2E_EXECUTABLE -ErrorAction SilentlyContinue }
+  }
+}
+
+Resume
+Ecrire 'Toutes les vérifications ont réussi.'

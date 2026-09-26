@@ -263,6 +263,52 @@ export class MethodService {
     });
   }
 
+  /**
+   * Importe une version de méthode publiée ailleurs, avec sa clé et sa version d'origine.
+   * - absente : ajoutée comme version publiée d'origine « imported » ;
+   * - présente et identique (même empreinte) : rien n'est modifié ;
+   * - présente et différente : refus (CONFLICT), jamais de remplacement silencieux.
+   */
+  importDefinition(input: unknown): { record: MethodVersionRecord; created: boolean } {
+    return this.s.tx(() => {
+      const v = validateMethodDefinition(input);
+      if (!v.ok || !v.definition) throw new PosError('VALIDATION', 'La méthode importée contient des erreurs.', v.issues);
+      const def = v.definition;
+      if (def.key.startsWith('builtin.')) {
+        const existing = this.s.db.get<MethodRow>(`${SELECT} WHERE m.method_key = ? AND m.version = ?`, def.key, def.version);
+        if (existing && existing.checksum === checksumOf(def)) return { record: this.record(existing), created: false };
+        throw new PosError('VALIDATION', 'Le préfixe « builtin. » est réservé aux méthodes fournies avec le logiciel.');
+      }
+      const checksum = checksumOf(def);
+      const existing = this.s.db.get<MethodRow>(`${SELECT} WHERE m.method_key = ? AND m.version = ?`, def.key, def.version);
+      if (existing) {
+        if (existing.checksum === checksum && existing.status !== 'draft') return { record: this.record(existing), created: false };
+        throw new PosError(
+          'CONFLICT',
+          `La version ${def.version} de la méthode « ${def.key} » existe déjà dans cet espace avec un contenu différent. Importez-la sous une autre clé ou une autre version.`,
+          { key: def.key, version: def.version, existingChecksum: existing.checksum, importedChecksum: checksum },
+        );
+      }
+      const now = this.s.now();
+      this.s.db.run(
+        `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by, published_at, published_by)
+         VALUES (?, ?, 'published', 'imported', ?, ?, ?, ?, ?, ?, ?, ?)`,
+        def.key,
+        def.version,
+        def.name,
+        def.description,
+        JSON.stringify(def),
+        checksum,
+        now,
+        this.s.actor.name,
+        now,
+        this.s.actor.name,
+      );
+      this.s.record({ projectId: null, entityKind: 'method', entityId: `${def.key}@${def.version}`, action: 'imported', data: { checksum } });
+      return { record: this.get(def.key, def.version), created: true };
+    });
+  }
+
   publish(key: string, version: string): MethodVersionRecord {
     return this.s.tx(() => {
       const row = this.row(key, version);

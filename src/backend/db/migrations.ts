@@ -31,6 +31,22 @@ export function appliedMigrations(db: Db): { id: string; module: string }[] {
   return db.all<{ id: string; module: string }>('SELECT id, module FROM _migrations ORDER BY rowid');
 }
 
+/** Migrations connues non encore appliquées (vérifie d'abord la compatibilité). */
+export function pendingMigrations(db: Db, modules: ModuleMigrations[]): string[] {
+  const known = new Set(modules.flatMap((m) => m.migrations.map((x) => x.id)));
+  const applied = appliedMigrations(db);
+  const unknown = applied.filter((a) => !known.has(a.id));
+  if (unknown.length > 0) {
+    throw new PosError(
+      'WORKSPACE_TOO_NEW',
+      'Cet espace a été créé ou modifié par une version plus récente du logiciel. Mettez le logiciel à jour pour l’ouvrir.',
+      { unknownMigrations: unknown.map((u) => u.id) },
+    );
+  }
+  const done = new Set(applied.map((a) => a.id));
+  return modules.flatMap((m) => m.migrations.map((x) => x.id)).filter((id) => !done.has(id));
+}
+
 /** Vérifie la compatibilité puis applique les migrations manquantes dans une transaction. */
 export function migrate(db: Db, modules: ModuleMigrations[], appVersion: string, now: string): string[] {
   const known = new Set(modules.flatMap((m) => m.migrations.map((x) => x.id)));

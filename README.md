@@ -1,6 +1,25 @@
 # Project OS Desktop — référentiel de conception
 
-Ce dépôt neuf rassemble le contexte nécessaire pour concevoir et développer le futur logiciel desktop de gestion de projets. Il ne contient **pas encore de code applicatif**. Il ne reprend pas automatiquement le code de l'application actuelle de la DSI.
+Ce dépôt rassemble le contexte nécessaire pour concevoir et développer le futur logiciel desktop de gestion de projets. Il ne reprend pas automatiquement le code de l'application actuelle de la DSI.
+
+## État au 2026-09-26
+
+Le dépôt contient désormais le **code de la première tranche** (branche `claude/cool-curie-c6snmd`) : application
+Electron lançable, espace de travail local persistant, méthodes « simple » et « vierge », projets, actions, décisions et
+réunions en Liste, Kanban, Planning et Calendrier, workflow configurable avec blocages expliqués, historique en ajout
+seul. Vérifiée par tests automatisés et parcours de bout en bout avec redémarrage réel sous Linux ; installateur Windows
+construit, **exécution sur Windows à vérifier** ([procédure](docs/VERIFICATION_WINDOWS.md)). La stack est une
+hypothèse de travail en attente de votre arbitrage ([ADR-0001](docs/ARCHITECTURE_DECISIONS.md)).
+
+```bash
+npm ci            # dépendances (Node.js ≥ 22.13)
+npm run dev       # construire et lancer l'application
+npm run verify    # types, frontières, tests, parcours de bout en bout
+npm run dist:win  # installateur Windows (release/)
+```
+
+Suivi détaillé : [STATUS.md](docs/STATUS.md) · arbitrages attendus : [ANALYSE.md §5](docs/ANALYSE.md) ·
+chantiers parallèles : [docs/chantiers](docs/chantiers/README.md).
 
 ## Point de départ
 
@@ -16,6 +35,14 @@ Le produit visé est un logiciel de projet tout-en-un, installable sur un PC et 
 6. [Exécution Cloud avec Claude](docs/CLAUDE_CLOUD.md) — lancement et coordination des sessions.
 
 Les consignes toujours applicables aux agents sont dans [CLAUDE.md](CLAUDE.md).
+
+Documents produits par la réalisation :
+
+7. [Analyse des exigences et dépendances](docs/ANALYSE.md) — dépendances entre UC, découpage, arbitrages attendus.
+8. [Architecture](docs/ARCHITECTURE.md) et [registre des décisions d'architecture](docs/ARCHITECTURE_DECISIONS.md).
+9. [Contrats communs](docs/CONTRACTS.md) — modèle de données, persistance, méthodes, interfaces, critères de qualité.
+10. [Développement](docs/DEVELOPMENT.md), [vérification sur Windows](docs/VERIFICATION_WINDOWS.md), [dépendances et licences](docs/DEPENDENCIES.md).
+11. [Suivi UC → preuve](docs/STATUS.md) et [chantiers parallèles](docs/chantiers/README.md).
 
 ## Statut des informations
 
