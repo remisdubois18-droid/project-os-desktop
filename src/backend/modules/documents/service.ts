@@ -1,0 +1,1331 @@
+/**
+ * Service du module Documents (UC-23 à UC-28).
+ * Un document géré est un objet du noyau (trait `document`) : son statut est le workflow du type, écrit par le
+ * noyau. Ce service gère les compléments dans les tables `document_*` et les fichiers sous `files/documents/` :
+ * - modèles importés, versionnés (versions publiées figées), rattachés à une méthode et à un type de document ;
+ * - correspondances explicites emplacement → donnée, validées contre une version de méthode ;
+ * - génération (valeurs absentes signalées, jamais inventées), versions jamais remplacées (fichiers en lecture
+ *   seule, lignes figées par déclencheurs), copie de travail ouverte avec l'éditeur du poste ;
+ * - détection des modifications hors application (empreinte SHA-256) et des divergences avec la donnée de
+ *   référence, présentées avec leur provenance ; le report d'une valeur passe par le noyau, sur action humaine.
+ * Toute écriture est transactionnelle et tracée dans l'historique (entités `document` et `document_template`).
+ */
+import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, type Stats } from 'node:fs';
+import { basename, extname, join } from 'node:path';
+import type {
+  Binding,
+  BindingIssue,
+  BindingValidation,
+  Divergence,
+  DivergenceReport,
+  DocumentDetail,
+  DocumentSummary,
+  DocumentVersion,
+  GenerationReport,
+  SearchHit,
+  SourceCatalog,
+  TemplateDetail,
+  TemplatePreview,
+  TemplateSlot,
+  TemplateSummary,
+  TemplateVersion,
+  VersionSource,
+  WorkingCopyStatus,
+} from '../../../core/contracts/api/documents';
+import type { FieldValue, FieldValues, Item, Project } from '../../../core/contracts/entities';
+import { type Issue, PosError } from '../../../core/contracts/errors';
+import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import {
+  buildRenderModel,
+  parseColumn,
+  parseDocumentValue,
+  parseSource,
+  sameText,
+  sampleRenderModel,
+  sourceCatalog,
+  validateBindings,
+  valueKey,
+  type BuiltModel,
+  type DataContext,
+} from '../../../core/documents/sources';
+import type { ReadControl } from '../../../core/documents/wordml';
+import { toIsoDate } from '../../../core/domain/dates';
+import { newId } from '../../../core/domain/ids';
+import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
+import { sha256 } from '../../util/hash';
+import { parseJson } from '../../util/json';
+import type { WorkspaceSession } from '../../workspace/session';
+import { adapterFor, adapterOf, MAX_DOCUMENT_BYTES, type DocumentFormatAdapter } from './docx';
+
+export const DOCUMENT_ENTITY = 'document';
+export const TEMPLATE_ENTITY = 'document_template';
+
+/* ------------------------------------------------------------------ Lignes */
+
+interface TemplateRow {
+  id: string;
+  name: string;
+  description: string;
+  method_key: string;
+  type_key: string;
+  format: string;
+  archived_at: string | null;
+  created_at: string;
+  created_by: string;
+  updated_at: string;
+  updated_by: string;
+}
+interface TemplateVersionRow {
+  id: string;
+  template_id: string;
+  version: number;
+  status: 'draft' | 'published';
+  file_name: string;
+  relative_path: string;
+  size: number;
+  sha256: string;
+  slots: string;
+  problems: string;
+  bindings: string;
+  note: string | null;
+  created_at: string;
+  created_by: string;
+  published_at: string | null;
+  published_by: string | null;
+  validated_method_version: string | null;
+}
+interface DetailsRow {
+  document_id: string;
+  project_id: string;
+  template_id: string | null;
+  working_path: string;
+  archived_at: string | null;
+  archived_by: string | null;
+  created_at: string;
+  created_by: string;
+}
+interface VersionRow {
+  id: string;
+  document_id: string;
+  version: number;
+  source: VersionSource;
+  file_name: string;
+  relative_path: string;
+  size: number;
+  sha256: string;
+  template_version_id: string | null;
+  bindings: string | null;
+  reference_values: string | null;
+  report: string | null;
+  content_text: string;
+  state_at_creation: string | null;
+  note: string | null;
+  created_at: string;
+  created_by: string;
+}
+
+type ReferenceValues = BuiltModel['values'];
+
+/* ------------------------------------------------------------------ Aides fichiers */
+
+/** Nom de fichier sûr sur Windows comme sous Linux. */
+export function safeFileName(name: string, fallback = 'document'): string {
+  const cleaned = name
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[.\s]+|[.\s]+$/g, '');
+  return (cleaned || fallback).slice(0, 100);
+}
+
+function fileSize(path: string): number {
+  try {
+    const st = statSync(path);
+    if (!st.isFile()) throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier.', { path });
+    return st.size;
+  } catch (e) {
+    if (PosError.is(e)) throw e;
+    throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path });
+  }
+}
+
+/** Écrit un contenu dans l'espace (fichier temporaire puis renommage) ; `readOnly` pour une version figée. */
+function writeFileAtomic(target: string, content: Buffer, readOnly: boolean): void {
+  mkdirSync(join(target, '..'), { recursive: true });
+  const temp = `${target}.part`;
+  try {
+    if (existsSync(temp)) unlinkSync(temp);
+    // Écriture exclusive : une version existante n'est jamais écrasée.
+    const fd = openSync(temp, 'wx');
+    try {
+      writeFileSync(fd, content);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    if (readOnly && existsSync(target)) throw new PosError('CONFLICT', 'Un fichier de version existe déjà à cet emplacement : rien n’a été remplacé.', { target });
+    if (existsSync(target)) makeWritable(target);
+    renameSync(temp, target);
+    if (readOnly) chmodSync(target, 0o444);
+  } catch (e) {
+    if (existsSync(temp)) unlinkSync(temp);
+    if (PosError.is(e)) throw e;
+    throw new PosError('INTERNAL', 'L’écriture du fichier dans l’espace a échoué (fichier encore ouvert dans un éditeur ?) ; rien n’a été enregistré. Fermez le document puis réessayez.', { message: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+function makeWritable(path: string): void {
+  try {
+    chmodSync(path, 0o644);
+  } catch {
+    /* sans effet */
+  }
+}
+
+function removeQuietly(path: string): void {
+  try {
+    if (existsSync(path)) {
+      makeWritable(path);
+      unlinkSync(path);
+    }
+  } catch {
+    /* fichier orphelin : sans conséquence sur les données */
+  }
+}
+
+const normSearch = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase();
+
+/* ------------------------------------------------------------------ Service */
+
+export class DocumentService {
+  /** Empreintes des copies de travail (chemin → taille, date, empreinte) : évite de relire un fichier inchangé. */
+  private readonly shaCache = new Map<string, { size: number; mtimeMs: number; sha: string }>();
+
+  constructor(private readonly s: WorkspaceSession) {}
+
+  private abs(relative: string): string {
+    return join(this.s.info.directory, ...relative.split('/'));
+  }
+
+  private fileSha(path: string): string | null {
+    let st: Stats;
+    try {
+      st = statSync(path);
+    } catch {
+      return null;
+    }
+    const cached = this.shaCache.get(path);
+    if (cached && cached.size === st.size && cached.mtimeMs === st.mtimeMs) return cached.sha;
+    let sha: string;
+    try {
+      sha = sha256(readFileSync(path));
+    } catch {
+      return null;
+    }
+    this.shaCache.set(path, { size: st.size, mtimeMs: st.mtimeMs, sha });
+    return sha;
+  }
+
+  private record(projectId: string | null, entityKind: string, entityId: string, action: string, summary: string, data: Record<string, unknown> = {}): void {
+    this.s.record({ projectId, entityKind, entityId, action: `documents.${action}`, data: { ...data, summary } });
+  }
+
+  /* ============================================================ Méthodes et types */
+
+  private latestMethodVersion(methodKey: string): string {
+    const v = this.s.methods.latestPublished(methodKey);
+    if (!v) throw new PosError('VALIDATION', `La méthode « ${methodKey} » n’a aucune version publiée.`);
+    return v;
+  }
+
+  private documentType(def: MethodDefinition, typeKey: string): ObjectTypeDef {
+    const type = findType(def, typeKey);
+    if (!type) throw new PosError('VALIDATION', `Le type « ${typeKey} » n’existe pas dans la méthode ${def.key} ${def.version}.`);
+    if (!type.traits.includes('document')) throw new PosError('VALIDATION', `Le type « ${type.label} » n’est pas un type de document (trait « document »).`);
+    return type;
+  }
+
+  sources(methodKey: string, methodVersion: string | undefined, typeKey: string): SourceCatalog {
+    const version = methodVersion ?? this.latestMethodVersion(methodKey);
+    const def = this.s.methods.definition(methodKey, version);
+    const type = this.documentType(def, typeKey);
+    return { methodKey, methodVersion: version, typeKey, ...sourceCatalog(def, type) };
+  }
+
+  /* ============================================================ Modèles */
+
+  private templateRow(id: string): TemplateRow {
+    const row = this.s.db.get<TemplateRow>('SELECT * FROM document_templates WHERE id = ?', id);
+    if (!row) throw new PosError('NOT_FOUND', 'Modèle introuvable.', { id });
+    return row;
+  }
+
+  private versionRow(id: string): TemplateVersionRow {
+    const row = this.s.db.get<TemplateVersionRow>('SELECT * FROM document_template_versions WHERE id = ?', id);
+    if (!row) throw new PosError('NOT_FOUND', 'Version de modèle introuvable.', { id });
+    return row;
+  }
+
+  private templateVersions(templateId: string): TemplateVersionRow[] {
+    return this.s.db.all<TemplateVersionRow>('SELECT * FROM document_template_versions WHERE template_id = ? ORDER BY version', templateId);
+  }
+
+  private toTemplateVersion(r: TemplateVersionRow): TemplateVersion {
+    return {
+      id: r.id,
+      templateId: r.template_id,
+      version: Number(r.version),
+      status: r.status,
+      fileName: r.file_name,
+      relativePath: r.relative_path,
+      absolutePath: this.abs(r.relative_path),
+      size: Number(r.size),
+      sha256: r.sha256,
+      slots: parseJson<TemplateSlot[]>(r.slots, []),
+      problems: parseJson<string[]>(r.problems, []),
+      bindings: parseJson<Binding[]>(r.bindings, []),
+      note: r.note,
+      createdAt: r.created_at,
+      createdBy: r.created_by,
+      publishedAt: r.published_at,
+      publishedBy: r.published_by,
+      validatedMethodVersion: r.validated_method_version,
+    };
+  }
+
+  private labels(methodKey: string, typeKey: string): { methodName: string | null; typeLabel: string | null } {
+    const v = this.s.methods.latestPublished(methodKey);
+    if (!v) return { methodName: null, typeLabel: null };
+    const def = this.s.methods.definition(methodKey, v);
+    return { methodName: def.name, typeLabel: findType(def, typeKey)?.label ?? null };
+  }
+
+  private toTemplateSummary(r: TemplateRow, versions = this.templateVersions(r.id)): TemplateSummary {
+    const published = versions.filter((v) => v.status === 'published').map((v) => Number(v.version));
+    const draft = versions.find((v) => v.status === 'draft');
+    return {
+      id: r.id,
+      name: r.name,
+      description: r.description,
+      methodKey: r.method_key,
+      typeKey: r.type_key,
+      ...this.labels(r.method_key, r.type_key),
+      format: r.format as TemplateSummary['format'],
+      archived: r.archived_at !== null,
+      publishedVersion: published.length ? Math.max(...published) : null,
+      draftVersion: draft ? Number(draft.version) : null,
+      updatedAt: r.updated_at,
+    };
+  }
+
+  listTemplates(opts: { methodKey?: string | undefined; includeArchived?: boolean | undefined } = {}): TemplateSummary[] {
+    return this.s.db
+      .all<TemplateRow>('SELECT * FROM document_templates ORDER BY name COLLATE NOCASE, created_at')
+      .filter((r) => (!opts.methodKey || r.method_key === opts.methodKey) && (opts.includeArchived || r.archived_at === null))
+      .map((r) => this.toTemplateSummary(r));
+  }
+
+  getTemplate(templateId: string): TemplateDetail {
+    const r = this.templateRow(templateId);
+    const versions = this.templateVersions(r.id);
+    return { ...this.toTemplateSummary(r, versions), versions: versions.map((v) => this.toTemplateVersion(v)) };
+  }
+
+  /** Copie le fichier source d'un modèle dans l'espace après inspection ; retourne l'inspection. */
+  private storeTemplateFile(sourcePath: string, templateId: string, version: number) {
+    const adapter = adapterFor(sourcePath);
+    fileSize(sourcePath);
+    const inspection = adapter.inspect(sourcePath);
+    const content = readFileSync(sourcePath);
+    const fileName = safeFileName(basename(sourcePath), `modele${adapter.extensions[0]}`);
+    const relativePath = `files/documents/modeles/${templateId}/v${version}-${fileName}`;
+    writeFileAtomic(this.abs(relativePath), content, false);
+    return { adapter, inspection, fileName, relativePath, size: content.length, sha: sha256(content) };
+  }
+
+  importTemplate(p: { sourcePath: string; name: string; description?: string | undefined; methodKey: string; typeKey: string }): TemplateDetail {
+    const def = this.s.methods.definition(p.methodKey, this.latestMethodVersion(p.methodKey));
+    const type = this.documentType(def, p.typeKey);
+    const id = newId();
+    const stored = this.storeTemplateFile(p.sourcePath, id, 1);
+    try {
+      this.s.tx(() => {
+        const now = this.s.now();
+        const who = this.s.actor.name;
+        this.s.db.run(
+          `INSERT INTO document_templates (id, name, description, method_key, type_key, format, archived_at, created_at, created_by, updated_at, updated_by)
+           VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
+          id, p.name, p.description ?? '', p.methodKey, p.typeKey, stored.adapter.format, now, who, now, who,
+        );
+        this.insertTemplateVersion(id, 1, stored, [], null);
+        this.record(null, TEMPLATE_ENTITY, id, 'template_imported', `Modèle « ${p.name} » importé (${type.label}, ${stored.inspection.slots.length} emplacement(s))`, {
+          name: p.name,
+          methodKey: p.methodKey,
+          typeKey: p.typeKey,
+          fileName: stored.fileName,
+        });
+      });
+    } catch (e) {
+      removeQuietly(this.abs(stored.relativePath));
+      throw e;
+    }
+    return this.getTemplate(id);
+  }
+
+  private insertTemplateVersion(templateId: string, version: number, stored: ReturnType<DocumentService['storeTemplateFile']>, bindings: Binding[], note: string | null): string {
+    const vid = newId();
+    this.s.db.run(
+      `INSERT INTO document_template_versions (id, template_id, version, status, file_name, relative_path, size, sha256, slots, problems, bindings, note, created_at, created_by)
+       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      vid,
+      templateId,
+      version,
+      stored.fileName,
+      stored.relativePath,
+      stored.size,
+      stored.sha,
+      JSON.stringify(stored.inspection.slots),
+      JSON.stringify(stored.inspection.problems),
+      JSON.stringify(bindings),
+      note,
+      this.s.now(),
+      this.s.actor.name,
+    );
+    return vid;
+  }
+
+  importTemplateVersion(p: { templateId: string; sourcePath: string; note?: string | undefined }): TemplateDetail {
+    const t = this.templateRow(p.templateId);
+    if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant d’en importer une nouvelle version.');
+    const versions = this.templateVersions(t.id);
+    if (versions.some((v) => v.status === 'draft')) {
+      throw new PosError('CONFLICT', 'Une version brouillon de ce modèle existe déjà : publiez-la ou abandonnez-la avant d’en importer une autre.');
+    }
+    const last = versions[versions.length - 1];
+    const next = (last ? Number(last.version) : 0) + 1;
+    if (adapterFor(p.sourcePath).format !== t.format) throw new PosError('VALIDATION', 'Le nouveau fichier doit être du même format que le modèle.');
+    const stored = this.storeTemplateFile(p.sourcePath, t.id, next);
+    // Reprise des correspondances des emplacements conservés (même nom, même nature) : explicites, visibles.
+    const previous = last ? parseJson<Binding[]>(last.bindings, []) : [];
+    const kept = previous.filter((b) => stored.inspection.slots.some((s) => s.slot === b.slot && s.kind === b.kind));
+    try {
+      this.s.tx(() => {
+        this.insertTemplateVersion(t.id, next, stored, kept, p.note ?? null);
+        this.touchTemplate(t.id);
+        this.record(null, TEMPLATE_ENTITY, t.id, 'template_version_imported', `Modèle « ${t.name} » : version ${next} importée (brouillon)`, { version: next, fileName: stored.fileName });
+      });
+    } catch (e) {
+      removeQuietly(this.abs(stored.relativePath));
+      throw e;
+    }
+    return this.getTemplate(t.id);
+  }
+
+  private touchTemplate(id: string): void {
+    this.s.db.run('UPDATE document_templates SET updated_at = ?, updated_by = ? WHERE id = ?', this.s.now(), this.s.actor.name, id);
+  }
+
+  updateTemplate(p: { templateId: string; name?: string | undefined; description?: string | undefined; archived?: boolean | undefined }): TemplateDetail {
+    this.s.tx(() => {
+      const t = this.templateRow(p.templateId);
+      const changes: string[] = [];
+      if (p.name !== undefined && p.name !== t.name) {
+        this.s.db.run('UPDATE document_templates SET name = ? WHERE id = ?', p.name, t.id);
+        changes.push(`renommé en « ${p.name} »`);
+      }
+      if (p.description !== undefined && p.description !== t.description) {
+        this.s.db.run('UPDATE document_templates SET description = ? WHERE id = ?', p.description, t.id);
+        changes.push('description modifiée');
+      }
+      if (p.archived !== undefined && p.archived !== (t.archived_at !== null)) {
+        this.s.db.run('UPDATE document_templates SET archived_at = ? WHERE id = ?', p.archived ? this.s.now() : null, t.id);
+        changes.push(p.archived ? 'archivé' : 'désarchivé');
+      }
+      if (changes.length === 0) return;
+      this.touchTemplate(t.id);
+      this.record(null, TEMPLATE_ENTITY, t.id, 'template_updated', `Modèle « ${t.name} » ${changes.join(', ')}`);
+    });
+    return this.getTemplate(p.templateId);
+  }
+
+  setBindings(versionId: string, bindings: Binding[]): TemplateVersion {
+    return this.s.tx(() => {
+      const v = this.versionRow(versionId);
+      if (v.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version du modèle est publiée : ses correspondances sont figées. Importez une nouvelle version pour les modifier.');
+      const t = this.templateRow(v.template_id);
+      this.s.db.run('UPDATE document_template_versions SET bindings = ? WHERE id = ?', JSON.stringify(bindings), v.id);
+      this.touchTemplate(t.id);
+      this.record(null, TEMPLATE_ENTITY, t.id, 'bindings_updated', `Modèle « ${t.name} » v${v.version} : correspondances enregistrées (${bindings.length})`, { version: Number(v.version) });
+      return this.toTemplateVersion(this.versionRow(v.id));
+    });
+  }
+
+  private issuesFor(v: TemplateVersionRow, t: TemplateRow, def: MethodDefinition): BindingIssue[] {
+    const fileProblems: BindingIssue[] = parseJson<string[]>(v.problems, []).map((m) => ({ slot: null, severity: 'error', message: m }));
+    return [...fileProblems, ...validateBindings(parseJson<Binding[]>(v.bindings, []), parseJson<TemplateSlot[]>(v.slots, []), { def, docTypeKey: t.type_key })];
+  }
+
+  validateBindingsOf(versionId: string, methodVersion?: string): BindingValidation {
+    const v = this.versionRow(versionId);
+    const t = this.templateRow(v.template_id);
+    const version = methodVersion ?? this.latestMethodVersion(t.method_key);
+    const def = this.s.methods.definition(t.method_key, version);
+    const issues = this.issuesFor(v, t, def);
+    return { versionId, methodKey: t.method_key, methodVersion: version, issues, valid: !issues.some((i) => i.severity === 'error') };
+  }
+
+  /** Modèles publiés d'une méthode dont les correspondances ne tiennent plus dans une version (brouillon compris). */
+  checkMethodVersion(methodKey: string, version: string): { templateId: string; templateName: string; version: number; issues: BindingIssue[] }[] {
+    const def = this.s.methods.definition(methodKey, version);
+    const out: { templateId: string; templateName: string; version: number; issues: BindingIssue[] }[] = [];
+    for (const t of this.s.db.all<TemplateRow>('SELECT * FROM document_templates WHERE method_key = ? AND archived_at IS NULL ORDER BY name', methodKey)) {
+      const published = this.templateVersions(t.id).filter((v) => v.status === 'published');
+      const last = published[published.length - 1];
+      if (!last) continue;
+      out.push({ templateId: t.id, templateName: t.name, version: Number(last.version), issues: this.issuesFor(last, t, def) });
+    }
+    return out;
+  }
+
+  publishTemplateVersion(versionId: string): TemplateDetail {
+    const templateId = this.s.tx(() => {
+      const v = this.versionRow(versionId);
+      if (v.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version du modèle est déjà publiée.');
+      const t = this.templateRow(v.template_id);
+      if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant de publier.');
+      const validation = this.validateBindingsOf(v.id);
+      const errors = validation.issues.filter((i) => i.severity === 'error');
+      if (errors.length) {
+        throw new PosError(
+          'VALIDATION',
+          `Le modèle ne peut pas être publié : ${errors.length} problème(s) de correspondance avec la méthode ${t.method_key} ${validation.methodVersion}.`,
+          errors.map<Issue>((i) => ({ path: i.slot ?? undefined, message: i.message })),
+        );
+      }
+      this.s.db.run(
+        `UPDATE document_template_versions SET status = 'published', published_at = ?, published_by = ?, validated_method_version = ? WHERE id = ?`,
+        this.s.now(),
+        this.s.actor.name,
+        validation.methodVersion,
+        v.id,
+      );
+      this.touchTemplate(t.id);
+      this.record(null, TEMPLATE_ENTITY, t.id, 'template_published', `Modèle « ${t.name} » : version ${v.version} publiée (méthode ${t.method_key} ${validation.methodVersion})`, {
+        version: Number(v.version),
+        methodVersion: validation.methodVersion,
+      });
+      return t.id;
+    });
+    const v = this.versionRow(versionId);
+    try {
+      chmodSync(this.abs(v.relative_path), 0o444);
+    } catch {
+      /* la protection du fichier est une précaution ; l'empreinte reste contrôlée à l'usage */
+    }
+    return this.getTemplate(templateId);
+  }
+
+  discardTemplateDraft(versionId: string): null {
+    const v = this.versionRow(versionId);
+    this.s.tx(() => {
+      if (v.status !== 'draft') throw new PosError('IMMUTABLE', 'Une version publiée ne peut pas être supprimée.');
+      const t = this.templateRow(v.template_id);
+      this.s.db.run('DELETE FROM document_template_versions WHERE id = ?', v.id);
+      const remaining = this.templateVersions(t.id).length;
+      if (remaining === 0) this.s.db.run('DELETE FROM document_templates WHERE id = ?', t.id);
+      else this.touchTemplate(t.id);
+      this.record(null, TEMPLATE_ENTITY, t.id, 'template_draft_discarded', remaining === 0 ? `Modèle « ${t.name} » abandonné avant publication` : `Modèle « ${t.name} » : brouillon v${v.version} abandonné`, {
+        version: Number(v.version),
+      });
+    });
+    removeQuietly(this.abs(v.relative_path));
+    return null;
+  }
+
+  /** Fichier d'une version de modèle, contrôlé par son empreinte. */
+  private templateFile(v: TemplateVersionRow): string {
+    const path = this.abs(v.relative_path);
+    const sha = this.fileSha(path);
+    if (sha === null) throw new PosError('NOT_FOUND', `Le fichier du modèle (version ${v.version}) est introuvable dans l’espace.`, { path });
+    if (sha !== v.sha256) throw new PosError('WORKSPACE_INVALID', `Le fichier du modèle (version ${v.version}) a été modifié sur le disque : il ne correspond plus à la version enregistrée.`, { path });
+    return path;
+  }
+
+  previewTemplate(versionId: string, projectId?: string): TemplatePreview {
+    const v = this.versionRow(versionId);
+    const t = this.templateRow(v.template_id);
+    const adapter = adapterOf(t.format);
+    const bindings = parseJson<Binding[]>(v.bindings, []);
+    const slots = parseJson<TemplateSlot[]>(v.slots, []);
+    if (!projectId) {
+      const out = adapter.preview(this.templateFile(v), sampleRenderModel(bindings, slots));
+      return { versionId, mode: 'sample', paragraphs: out.paragraphs, report: this.report(t, v, null, out.report, [], {}, []) };
+    }
+    const project = this.s.projects.get(projectId);
+    if (project.methodKey !== t.method_key) throw new PosError('VALIDATION', 'Ce modèle n’est pas rattaché à la méthode de ce projet.');
+    const def = this.s.projects.methodOf(project);
+    const type = this.documentType(def, t.type_key);
+    const built = buildRenderModel(bindings, this.dataContext(project, def, type, null, null));
+    const out = adapter.preview(this.templateFile(v), built.model);
+    return { versionId, mode: 'project', paragraphs: out.paragraphs, report: this.report(t, v, def.version, out.report, validateBindings(bindings, slots, { def, docTypeKey: t.type_key }), built.rows, built.missing) };
+  }
+
+  private report(
+    t: TemplateRow | null,
+    v: TemplateVersionRow | null,
+    methodVersion: string | null,
+    rendered: { filled: string[]; missing: { slot: string; rowKey: string | null; column: string | null; label: string }[]; unbound: string[] },
+    issues: BindingIssue[],
+    rows: Record<string, string[]>,
+    missingWithReasons: GenerationReport['missing'],
+  ): GenerationReport {
+    const missing = rendered.missing.map((m) => ({
+      ...m,
+      reason:
+        missingWithReasons.find((x) => x.slot === m.slot && x.rowKey === m.rowKey && x.column === m.column)?.reason ??
+        (rendered.unbound.includes(m.slot) ? 'Emplacement sans correspondance' : 'Valeur absente'),
+    }));
+    const bindings = v ? parseJson<Binding[]>(v.bindings, []) : [];
+    return {
+      templateId: t?.id ?? null,
+      templateVersion: v ? Number(v.version) : null,
+      methodVersion,
+      filled: rendered.filled,
+      missing,
+      issues: issues.filter((i) => i.severity === 'error'),
+      lists: Object.entries(rows).map(([slot, r]) => ({ slot, label: bindings.find((b) => b.slot === slot)?.label ?? slot, rows: r.length })),
+    };
+  }
+
+  /* ============================================================ Données de référence */
+
+  private dataContext(project: Project, def: MethodDefinition, docType: ObjectTypeDef, doc: Item | null, version: number | null): DataContext {
+    return {
+      def,
+      project,
+      methodName: def.name,
+      doc,
+      docType,
+      items: this.s.items.list({ projectId: project.id }),
+      generation: { date: toIsoDate(new Date(this.s.now())), author: this.s.actor.name, version },
+    };
+  }
+
+  /* ============================================================ Documents */
+
+  private details(documentId: string): DetailsRow | undefined {
+    return this.s.db.get<DetailsRow>('SELECT * FROM document_details WHERE document_id = ?', documentId);
+  }
+
+  private versionRows(documentId: string): VersionRow[] {
+    return this.s.db.all<VersionRow>('SELECT * FROM document_versions WHERE document_id = ? ORDER BY version', documentId);
+  }
+
+  private docContext(documentId: string): { item: Item; project: Project; def: MethodDefinition; type: ObjectTypeDef; details: DetailsRow | undefined } {
+    const item = this.s.items.get(documentId);
+    const project = this.s.projects.get(item.projectId);
+    const def = this.s.projects.methodOf(project);
+    const type = findType(def, item.typeKey);
+    if (!type?.traits.includes('document')) throw new PosError('VALIDATION', 'Cet élément n’est pas un document géré.');
+    return { item, project, def, type, details: this.details(item.id) };
+  }
+
+  private assertDocWritable(c: { item: Item; project: Project; details: DetailsRow | undefined }): void {
+    this.s.projects.assertWritable(c.project);
+    if (c.item.deletedAt) throw new PosError('IMMUTABLE', 'Ce document a été supprimé : restaurez-le avant de le modifier.');
+    if (c.details?.archived_at) throw new PosError('IMMUTABLE', 'Ce document est archivé : désarchivez-le avant de le modifier.');
+  }
+
+  private workingStatus(details: DetailsRow | undefined, latest: VersionRow | undefined): WorkingCopyStatus {
+    if (!details || !latest) return 'unchanged';
+    const sha = this.fileSha(this.abs(details.working_path));
+    if (sha === null) return 'missing';
+    return sha === latest.sha256 ? 'unchanged' : 'modified';
+  }
+
+  private toVersion(r: VersionRow): DocumentVersion {
+    const path = this.abs(r.relative_path);
+    return {
+      id: r.id,
+      documentId: r.document_id,
+      version: Number(r.version),
+      source: r.source,
+      fileName: r.file_name,
+      relativePath: r.relative_path,
+      absolutePath: path,
+      size: Number(r.size),
+      sha256: r.sha256,
+      templateVersionId: r.template_version_id,
+      report: parseJson<GenerationReport | null>(r.report, null),
+      stateAtCreation: r.state_at_creation,
+      note: r.note,
+      createdAt: r.created_at,
+      createdBy: r.created_by,
+      intact: this.fileSha(path) === r.sha256,
+    };
+  }
+
+  private summary(item: Item, def: MethodDefinition, details: DetailsRow | undefined, versions: VersionRow[]): DocumentSummary {
+    const type = findType(def, item.typeKey);
+    const latest = versions[versions.length - 1];
+    const template = details?.template_id ? this.s.db.get<TemplateRow>('SELECT * FROM document_templates WHERE id = ?', details.template_id) : undefined;
+    return {
+      item,
+      typeLabel: type?.label ?? item.typeKey,
+      stateLabel: findState(findWorkflow(def, item.typeKey), item.state)?.label ?? item.state,
+      category: stateCategory(def, item.typeKey, item.state),
+      templateId: details?.template_id ?? null,
+      templateName: template?.name ?? null,
+      currentVersion: latest ? Number(latest.version) : null,
+      archived: !!details?.archived_at,
+      workingCopy: this.workingStatus(details, latest),
+      updatedAt: latest && latest.created_at > item.updatedAt ? latest.created_at : item.updatedAt,
+    };
+  }
+
+  list(projectId: string, includeArchived = false): DocumentSummary[] {
+    const project = this.s.projects.get(projectId);
+    const def = this.s.projects.methodOf(project);
+    const typeKeys = typesWithTrait(def, 'document').map((t) => t.key);
+    if (typeKeys.length === 0) return [];
+    return this.s.items
+      .list({ projectId, typeKeys })
+      .map((item) => this.summary(item, def, this.details(item.id), this.versionRows(item.id)))
+      .filter((d) => includeArchived || !d.archived)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  get(documentId: string): DocumentDetail {
+    const c = this.docContext(documentId);
+    const rows = this.versionRows(documentId);
+    const base = this.summary(c.item, c.def, c.details, rows);
+    return {
+      ...base,
+      archivedAt: c.details?.archived_at ?? null,
+      archivedBy: c.details?.archived_by ?? null,
+      workingPath: c.details ? this.abs(c.details.working_path) : null,
+      versions: rows.map((r) => this.toVersion(r)),
+      lastValidatedVersion: this.lastValidatedVersion(c.item, c.def, rows),
+    };
+  }
+
+  /**
+   * Version validée : la plus récente version en place lorsque le document est entré dans un état de catégorie
+   * « terminé » (d'après l'historique des transitions). Une version validée reste consultable (UC-27).
+   */
+  private lastValidatedVersion(item: Item, def: MethodDefinition, rows: VersionRow[]): number | null {
+    const wf = findWorkflow(def, item.typeKey);
+    if (!wf || rows.length === 0) return null;
+    const doneStates = new Set(wf.states.filter((s) => s.category === 'done').map((s) => s.key));
+    const events = this.s.history.list({ entityId: item.id, limit: 100_000 });
+    let validated: number | null = null;
+    for (const e of events) {
+      if (e.action !== 'transitioned') continue;
+      const to = e.changes.find((ch) => ch.field === 'state')?.after;
+      if (typeof to !== 'string' || !doneStates.has(to)) continue;
+      const current = rows.filter((r) => r.created_at <= e.at).pop();
+      if (current && (validated === null || Number(current.version) > validated)) validated = Number(current.version);
+    }
+    return validated;
+  }
+
+  /** Crée l'objet document (noyau) et ses compléments ; retourne l'objet. */
+  private createDocumentItem(project: Project, type: ObjectTypeDef, title: string, fields: FieldValues | undefined, templateId: string | null, extension: string): Item {
+    const item = this.s.items.create({ projectId: project.id, typeKey: type.key, title, fields: fields ?? {} });
+    const workingPath = `files/documents/${item.id}/${safeFileName(`${item.ref} ${title}`)}${extension}`;
+    this.s.db.run(
+      `INSERT INTO document_details (document_id, project_id, template_id, working_path, archived_at, archived_by, created_at, created_by)
+       VALUES (?, ?, ?, ?, NULL, NULL, ?, ?)`,
+      item.id,
+      project.id,
+      templateId,
+      workingPath,
+      this.s.now(),
+      this.s.actor.name,
+    );
+    return item;
+  }
+
+  private nextVersion(documentId: string): number {
+    const row = this.s.db.get<{ v: number | null }>('SELECT MAX(version) AS v FROM document_versions WHERE document_id = ?', documentId);
+    return Number(row?.v ?? 0) + 1;
+  }
+
+  private versionPath(details: DetailsRow, version: number): { relativePath: string; fileName: string } {
+    const working = basename(details.working_path);
+    const fileName = `v${version}-${working}`;
+    return { relativePath: `files/documents/${details.document_id}/versions/${fileName}`, fileName };
+  }
+
+  private insertVersion(v: {
+    id: string;
+    documentId: string;
+    version: number;
+    source: VersionSource;
+    fileName: string;
+    relativePath: string;
+    content: Buffer;
+    templateVersionId: string | null;
+    bindings: Binding[] | null;
+    referenceValues: ReferenceValues | null;
+    report: GenerationReport | null;
+    text: string;
+    state: string | null;
+    note: string | null;
+  }): void {
+    this.s.db.run(
+      `INSERT INTO document_versions (id, document_id, version, source, file_name, relative_path, size, sha256, template_version_id, bindings, reference_values, report,
+        content_text, state_at_creation, note, created_at, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      v.id,
+      v.documentId,
+      v.version,
+      v.source,
+      v.fileName,
+      v.relativePath,
+      v.content.length,
+      sha256(v.content),
+      v.templateVersionId,
+      v.bindings ? JSON.stringify(v.bindings) : null,
+      v.referenceValues ? JSON.stringify(v.referenceValues) : null,
+      v.report ? JSON.stringify(v.report) : null,
+      v.text,
+      v.state,
+      v.note,
+      this.s.now(),
+      this.s.actor.name,
+    );
+  }
+
+  /** Texte d'un fichier pour la recherche (formats connus) ; vide sinon. */
+  private textOf(path: string): string {
+    try {
+      return adapterFor(path).read(path).text;
+    } catch {
+      return '';
+    }
+  }
+
+  generate(p: { projectId: string; templateId: string; documentId?: string | undefined; title?: string | undefined; fields?: FieldValues | undefined }): {
+    document: DocumentDetail;
+    version: DocumentVersion;
+    report: GenerationReport;
+  } {
+    // Une modification hors application non encore enregistrée est conservée d'abord : rien n'est perdu.
+    if (p.documentId) this.syncOne(p.documentId);
+    const written: string[] = [];
+    try {
+      const result = this.s.tx(() => {
+        const t = this.templateRow(p.templateId);
+        if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé.');
+        const published = this.templateVersions(t.id).filter((v) => v.status === 'published');
+        const tv = published[published.length - 1];
+        if (!tv) throw new PosError('VALIDATION', `Le modèle « ${t.name} » n’a aucune version publiée.`);
+        const project = this.s.projects.get(p.projectId);
+        this.s.projects.assertWritable(project);
+        if (project.methodKey !== t.method_key) throw new PosError('VALIDATION', `Le modèle « ${t.name} » est rattaché à une autre méthode que celle du projet.`);
+        const def = this.s.projects.methodOf(project);
+        const type = this.documentType(def, t.type_key);
+        const adapter = adapterOf(t.format);
+        const templatePath = this.templateFile(tv);
+
+        let item: Item;
+        let details: DetailsRow;
+        if (p.documentId) {
+          const c = this.docContext(p.documentId);
+          if (c.item.projectId !== project.id) throw new PosError('VALIDATION', 'Ce document appartient à un autre projet.');
+          if (c.item.typeKey !== t.type_key) throw new PosError('VALIDATION', 'Ce modèle ne correspond pas au type de ce document.');
+          this.assertDocWritable(c);
+          item = c.item;
+          if (!c.details) {
+            // Document créé hors du module : ses compléments sont créés à la première génération.
+            this.s.db.run(
+              `INSERT INTO document_details (document_id, project_id, template_id, working_path, archived_at, archived_by, created_at, created_by) VALUES (?, ?, ?, ?, NULL, NULL, ?, ?)`,
+              item.id, project.id, t.id, `files/documents/${item.id}/${safeFileName(`${item.ref} ${item.title}`)}${adapter.outputExtension}`, this.s.now(), this.s.actor.name,
+            );
+          } else if (c.details.template_id !== t.id) {
+            this.s.db.run('UPDATE document_details SET template_id = ? WHERE document_id = ?', t.id, item.id);
+          }
+          details = this.details(item.id)!;
+        } else {
+          item = this.createDocumentItem(project, type, p.title ?? t.name, p.fields, t.id, adapter.outputExtension);
+          details = this.details(item.id)!;
+        }
+
+        const version = this.nextVersion(item.id);
+        const bindings = parseJson<Binding[]>(tv.bindings, []);
+        const slots = parseJson<TemplateSlot[]>(tv.slots, []);
+        const ctx = this.dataContext(project, def, type, item, version);
+        const built = buildRenderModel(bindings, ctx);
+        const { relativePath, fileName } = this.versionPath(details, version);
+        const target = this.abs(relativePath);
+        mkdirSync(join(target, '..'), { recursive: true });
+        const temp = `${target}.gen`;
+        written.push(temp);
+        const rendered = adapter.render(templatePath, built.model, temp);
+        const content = readFileSync(temp);
+        removeQuietly(temp);
+        writeFileAtomic(target, content, true);
+        written.push(target);
+        // Relecture de contrôle : le fichier produit doit être lisible et contenir ses emplacements balisés.
+        const readBack = adapter.read(target);
+        const issues = validateBindings(bindings, slots, { def, docTypeKey: t.type_key });
+        const report = this.report(t, tv, def.version, rendered, issues, built.rows, built.missing);
+        const workingPath = this.abs(details.working_path);
+        writeFileAtomic(workingPath, content, false);
+        this.shaCache.delete(workingPath);
+        const versionId = newId();
+        this.insertVersion({
+          id: versionId,
+          documentId: item.id,
+          version,
+          source: 'generated',
+          fileName,
+          relativePath,
+          content,
+          templateVersionId: tv.id,
+          bindings,
+          referenceValues: built.values,
+          report,
+          text: readBack.text,
+          state: item.state,
+          note: null,
+        });
+        const missingCount = report.missing.length;
+        this.record(
+          project.id,
+          DOCUMENT_ENTITY,
+          item.id,
+          'generated',
+          `Version ${version} générée depuis le modèle « ${t.name} » v${tv.version}${missingCount ? ` — ${missingCount} valeur(s) absente(s) signalée(s)` : ''}`,
+          { ref: item.ref, version, templateId: t.id, templateVersion: Number(tv.version), missing: missingCount },
+        );
+        if (this.lastValidatedVersion(item, def, this.versionRows(item.id).filter((r) => r.id !== versionId)) !== null && stateCategory(def, item.typeKey, item.state) === 'done') {
+          this.record(project.id, DOCUMENT_ENTITY, item.id, 'new_version_after_validation', `Nouvelle version ${version} créée alors que le document est dans un état terminé : la version validée reste consultable`, {
+            version,
+          });
+        }
+        return { documentId: item.id, versionId, report };
+      });
+      const document = this.get(result.documentId);
+      return { document, version: document.versions.find((v) => v.id === result.versionId)!, report: result.report };
+    } catch (e) {
+      // Aucune écriture partielle : fichiers produits retirés si la transaction échoue. La copie de travail
+      // d'un document existant a été conservée comme version juste avant (syncOne).
+      for (const f of written) removeQuietly(f);
+      throw e;
+    }
+  }
+
+  importFile(p: { projectId: string; typeKey: string; sourcePath: string; title: string; fields?: FieldValues | undefined }): DocumentDetail {
+    fileSize(p.sourcePath);
+    if (fileSize(p.sourcePath) > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_DOCUMENT_BYTES / 1024 / 1024} Mo.`);
+    const content = readFileSync(p.sourcePath);
+    const text = this.textOf(p.sourcePath);
+    const written: string[] = [];
+    try {
+      const id = this.s.tx(() => {
+        const project = this.s.projects.get(p.projectId);
+        this.s.projects.assertWritable(project);
+        const def = this.s.projects.methodOf(project);
+        const type = this.documentType(def, p.typeKey);
+        const item = this.createDocumentItem(project, type, p.title, p.fields, null, extname(p.sourcePath).toLowerCase());
+        const details = this.details(item.id)!;
+        this.addFileVersion(item, details, content, 'imported', text, null, written);
+        this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', `Document importé : ${basename(p.sourcePath)} (version 1)`, { ref: item.ref, fileName: basename(p.sourcePath) });
+        return item.id;
+      });
+      return this.get(id);
+    } catch (e) {
+      for (const f of written) removeQuietly(f);
+      throw e;
+    }
+  }
+
+  private addFileVersion(item: Item, details: DetailsRow, content: Buffer, source: VersionSource, text: string, note: string | null, written: string[]): number {
+    const version = this.nextVersion(item.id);
+    const { relativePath, fileName } = this.versionPath(details, version);
+    const target = this.abs(relativePath);
+    writeFileAtomic(target, content, true);
+    written.push(target);
+    if (source !== 'external') {
+      const workingPath = this.abs(details.working_path);
+      writeFileAtomic(workingPath, content, false);
+      this.shaCache.delete(workingPath);
+    }
+    this.insertVersion({
+      id: newId(),
+      documentId: item.id,
+      version,
+      source,
+      fileName,
+      relativePath,
+      content,
+      templateVersionId: null,
+      bindings: null,
+      referenceValues: null,
+      report: null,
+      text,
+      state: item.state,
+      note,
+    });
+    return version;
+  }
+
+  importVersion(p: { documentId: string; sourcePath: string; note?: string | undefined }): DocumentDetail {
+    if (fileSize(p.sourcePath) > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_DOCUMENT_BYTES / 1024 / 1024} Mo.`);
+    this.syncOne(p.documentId);
+    const content = readFileSync(p.sourcePath);
+    const text = this.textOf(p.sourcePath);
+    const written: string[] = [];
+    try {
+      this.s.tx(() => {
+        const c = this.docContext(p.documentId);
+        this.assertDocWritable(c);
+        if (!c.details) throw new PosError('VALIDATION', 'Ce document n’a pas encore de fichier : générez-le ou importez-le d’abord.');
+        const current = extname(c.details.working_path).toLowerCase();
+        if (current && extname(p.sourcePath).toLowerCase() !== current) {
+          throw new PosError('VALIDATION', `Le fichier doit avoir la même extension que le document (${current}).`);
+        }
+        const version = this.addFileVersion(c.item, c.details, content, 'imported', text, p.note ?? null, written);
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${version} importée : ${basename(p.sourcePath)}`, { ref: c.item.ref, version });
+      });
+      return this.get(p.documentId);
+    } catch (e) {
+      for (const f of written) removeQuietly(f);
+      throw e;
+    }
+  }
+
+  /** Enregistre la copie de travail modifiée hors application comme nouvelle version ; `null` si inchangée. */
+  private syncOne(documentId: string): { documentId: string; ref: string; version: number } | null {
+    const details = this.details(documentId);
+    if (!details) return null;
+    const rows = this.versionRows(documentId);
+    const latest = rows[rows.length - 1];
+    if (this.workingStatus(details, latest) !== 'modified') return null;
+    const workingPath = this.abs(details.working_path);
+    let content: Buffer;
+    try {
+      content = readFileSync(workingPath);
+    } catch (e) {
+      throw new PosError('INTERNAL', 'La copie de travail modifiée n’a pas pu être lue (fichier encore verrouillé par l’éditeur ?). Réessayez après l’avoir fermée.', {
+        message: e instanceof Error ? e.message : String(e),
+      });
+    }
+    const text = this.textOf(workingPath);
+    const written: string[] = [];
+    try {
+      return this.s.tx(() => {
+        const c = this.docContext(documentId);
+        // Un document archivé, supprimé ou d'un projet clôturé n'accepte pas de nouvelle version : signalé tel quel.
+        if (c.item.deletedAt || c.details?.archived_at || c.project.status !== 'active') return null;
+        const version = this.addFileVersion(c.item, details, content, 'external', text, null, written);
+        this.shaCache.delete(workingPath);
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${version}`, { ref: c.item.ref, version });
+        return { documentId, ref: c.item.ref, version };
+      });
+    } catch (e) {
+      for (const f of written) removeQuietly(f);
+      throw e;
+    }
+  }
+
+  syncExternal(p: { projectId: string } | { documentId: string }): { documentId: string; ref: string; version: number }[] {
+    const ids = 'documentId' in p ? [p.documentId] : this.list(p.projectId).map((d) => d.item.id);
+    const out: { documentId: string; ref: string; version: number }[] = [];
+    for (const id of ids) {
+      const r = this.syncOne(id);
+      if (r) out.push(r);
+    }
+    return out;
+  }
+
+  pathToOpen(documentId: string, versionId?: string): { path: string; readOnly: boolean } {
+    const c = this.docContext(documentId);
+    const rows = this.versionRows(documentId);
+    if (versionId) {
+      const r = rows.find((x) => x.id === versionId);
+      if (!r) throw new PosError('NOT_FOUND', 'Version introuvable.', { versionId });
+      const path = this.abs(r.relative_path);
+      const sha = this.fileSha(path);
+      if (sha === null) throw new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est introuvable dans l’espace.`, { path });
+      if (sha !== r.sha256) throw new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte.`, { path });
+      return { path, readOnly: true };
+    }
+    if (!c.details || rows.length === 0) throw new PosError('VALIDATION', 'Ce document n’a pas encore de fichier : générez-le ou importez-le d’abord.');
+    const path = this.abs(c.details.working_path);
+    if (c.details.archived_at || c.item.deletedAt || c.project.status !== 'active') {
+      // Document figé : consultation de la dernière version, en lecture seule.
+      return this.pathToOpen(documentId, rows[rows.length - 1]!.id);
+    }
+    if (!existsSync(path)) {
+      // Copie de travail supprimée hors application : recréée depuis la dernière version (aucune donnée perdue).
+      const latest = rows[rows.length - 1]!;
+      writeFileAtomic(path, readFileSync(this.abs(latest.relative_path)), false);
+      this.shaCache.delete(path);
+    }
+    return { path, readOnly: false };
+  }
+
+  search(projectId: string, query: string, includeArchived = false): SearchHit[] {
+    const q = normSearch(query.trim());
+    const docs = this.list(projectId, includeArchived);
+    if (!q) return docs.map((d) => ({ document: d, matchedIn: [], excerpt: null }));
+    const hits: SearchHit[] = [];
+    for (const d of docs) {
+      const matchedIn: SearchHit['matchedIn'] = [];
+      if (normSearch(d.item.title).includes(q)) matchedIn.push('title');
+      if (normSearch(d.item.ref).includes(q)) matchedIn.push('ref');
+      if (d.stateLabel && normSearch(d.stateLabel).includes(q)) matchedIn.push('state');
+      let excerpt: string | null = null;
+      const latest = this.s.db.get<{ content_text: string }>('SELECT content_text FROM document_versions WHERE document_id = ? ORDER BY version DESC LIMIT 1', d.item.id);
+      const text = latest?.content_text ?? '';
+      const at = normSearch(text).indexOf(q);
+      if (at >= 0) {
+        matchedIn.push('text');
+        const start = Math.max(0, at - 60);
+        excerpt = `${start > 0 ? '…' : ''}${text.slice(start, at + q.length + 60).replace(/\s+/g, ' ').trim()}${at + q.length + 60 < text.length ? '…' : ''}`;
+      }
+      if (matchedIn.length) hits.push({ document: d, matchedIn, excerpt });
+    }
+    return hits;
+  }
+
+  setArchived(documentId: string, archived: boolean): DocumentDetail {
+    this.s.tx(() => {
+      const c = this.docContext(documentId);
+      this.s.projects.assertWritable(c.project);
+      if (!c.details) {
+        throw new PosError('VALIDATION', 'Ce document n’a pas encore de fichier géré : rien à archiver.');
+      }
+      if ((c.details.archived_at !== null) === archived) return;
+      this.s.db.run('UPDATE document_details SET archived_at = ?, archived_by = ? WHERE document_id = ?', archived ? this.s.now() : null, archived ? this.s.actor.name : null, c.item.id);
+      this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, archived ? 'archived' : 'unarchived', archived ? 'Document archivé (versions conservées)' : 'Document désarchivé', { ref: c.item.ref });
+    });
+    return this.get(documentId);
+  }
+
+  /* ============================================================ Divergences (UC-28) */
+
+  divergences(documentId: string, versionId?: string): DivergenceReport {
+    const c = this.docContext(documentId);
+    const rows = this.versionRows(documentId);
+    const target = versionId ? rows.find((r) => r.id === versionId) : rows[rows.length - 1];
+    if (!target) {
+      if (versionId) throw new PosError('NOT_FOUND', 'Version introuvable.', { versionId });
+      return { documentId, versionId: '', version: 0, baseVersion: null, divergences: [], unavailable: 'Ce document n’a encore aucune version.' };
+    }
+    const head = { documentId, versionId: target.id, version: Number(target.version) };
+    const base = rows.filter((r) => r.source === 'generated' && Number(r.version) <= Number(target.version)).pop();
+    if (!base || !base.bindings || !base.reference_values) {
+      return { ...head, baseVersion: null, divergences: [], unavailable: 'Cette version n’est pas issue d’un modèle : aucune donnée de référence à comparer.' };
+    }
+    let controls: ReadControl[];
+    try {
+      controls = adapterFor(target.relative_path).read(this.abs(target.relative_path)).controls;
+    } catch (e) {
+      return { ...head, baseVersion: Number(base.version), divergences: [], unavailable: `Le fichier de la version ${target.version} n’a pas pu être relu : ${e instanceof Error ? e.message : String(e)}` };
+    }
+    const bindings = parseJson<Binding[]>(base.bindings, []);
+    const generated = parseJson<ReferenceValues>(base.reference_values, {});
+    const current = buildRenderModel(bindings, this.dataContext(c.project, c.def, c.type, c.item, Number(target.version)));
+    return { ...head, baseVersion: Number(base.version), divergences: this.compare(c, bindings, generated, current, controls), unavailable: null };
+  }
+
+  private compare(
+    c: { item: Item; project: Project; def: MethodDefinition; type: ObjectTypeDef },
+    bindings: Binding[],
+    generated: ReferenceValues,
+    current: BuiltModel,
+    controls: ReadControl[],
+  ): Divergence[] {
+    const docValues = new Map<string, (string | null)[]>();
+    const docRows = new Map<string, Set<string>>();
+    for (const ctl of controls) {
+      const p = ctl.parsed;
+      const key = p.kind === 'scalar' ? p.slot : p.kind === 'cell' ? valueKey(p.slot, p.rowKey, p.column) : null;
+      if (p.kind === 'cell') {
+        if (!docRows.has(p.slot)) docRows.set(p.slot, new Set());
+        docRows.get(p.slot)!.add(p.rowKey);
+      }
+      if (key === null) continue;
+      if (!docValues.has(key)) docValues.set(key, []);
+      docValues.get(key)!.push(ctl.text);
+    }
+    const out: Divergence[] = [];
+    const push = (d: Omit<Divergence, 'applicable' | 'notApplicableReason'>) => {
+      const a = this.applicability(c, bindings, d);
+      out.push({ ...d, ...a });
+    };
+    for (const b of bindings) {
+      if (b.kind === 'scalar') {
+        const gen = generated[b.slot];
+        if (!gen) continue;
+        const cur = current.values[b.slot];
+        const docs = docValues.get(b.slot);
+        const base = { key: b.slot, slot: b.slot, rowKey: null, column: null, label: b.label || b.slot, source: b.source };
+        if (!docs) {
+          push({ ...base, kind: 'removed_from_document', provenance: cur?.provenance ?? gen.provenance, itemId: cur?.itemId ?? null, documentValue: null, referenceValue: cur?.text ?? null, generatedValue: gen.text });
+          continue;
+        }
+        const doc = docs.find((d) => !sameText(d, gen.text)) ?? docs[0]!;
+        const kind = this.kindOf(doc, gen.text, cur?.text ?? null);
+        if (kind) push({ ...base, kind, provenance: cur?.provenance ?? gen.provenance, itemId: cur?.itemId ?? null, documentValue: doc, referenceValue: cur?.text ?? null, generatedValue: gen.text });
+        continue;
+      }
+      // Listes : lignes générées, lignes actuelles, lignes présentes dans le document.
+      const genRows = [...new Set(Object.keys(generated).filter((k) => k.startsWith(`${b.slot}[`)).map((k) => k.slice(b.slot.length + 1, k.indexOf(']'))))];
+      const curRows = current.rows[b.slot] ?? [];
+      const inDoc = docRows.get(b.slot) ?? new Set<string>();
+      const itemOf = (ref: string) => this.s.items.list({ projectId: c.project.id }).find((i) => i.ref === ref && i.typeKey === b.typeKey) ?? null;
+      for (const ref of curRows) {
+        if (!genRows.includes(ref)) {
+          const it = itemOf(ref);
+          push({
+            key: `${b.slot}[${ref}]`, kind: 'row_added', slot: b.slot, rowKey: ref, column: null, label: `${b.label} — ${ref}${it ? ` « ${it.title} »` : ''}`,
+            provenance: `${ref} fait désormais partie de la liste « ${b.label} » du projet`, source: null, itemId: it?.id ?? null, documentValue: null, referenceValue: it?.title ?? ref, generatedValue: null,
+          });
+        }
+      }
+      for (const ref of genRows) {
+        if (!curRows.includes(ref)) {
+          const it = itemOf(ref);
+          push({
+            key: `${b.slot}[${ref}]`, kind: 'row_removed', slot: b.slot, rowKey: ref, column: null, label: `${b.label} — ${ref}`,
+            provenance: it ? `${ref} ne fait plus partie de la liste « ${b.label} » (état ou filtre)` : `${ref} n’existe plus dans le projet`,
+            source: null, itemId: it?.id ?? null, documentValue: inDoc.has(ref) ? ref : null, referenceValue: null, generatedValue: ref,
+          });
+          continue;
+        }
+        for (const col of b.columns) {
+          const key = valueKey(b.slot, ref, col.column);
+          const gen = generated[key];
+          if (!gen) continue;
+          const cur = current.values[key];
+          const docs = docValues.get(key);
+          const base = { key, slot: b.slot, rowKey: ref, column: col.column, label: cur?.label ?? gen.label, source: col.source };
+          if (!docs) {
+            push({ ...base, kind: 'removed_from_document', provenance: cur?.provenance ?? gen.provenance, itemId: cur?.itemId ?? gen.itemId, documentValue: null, referenceValue: cur?.text ?? null, generatedValue: gen.text });
+            continue;
+          }
+          const doc = docs.find((d) => !sameText(d, gen.text)) ?? docs[0]!;
+          const kind = this.kindOf(doc, gen.text, cur?.text ?? null);
+          if (kind) push({ ...base, kind, provenance: cur?.provenance ?? gen.provenance, itemId: cur?.itemId ?? gen.itemId, documentValue: doc, referenceValue: cur?.text ?? null, generatedValue: gen.text });
+        }
+      }
+    }
+    return out;
+  }
+
+  private kindOf(doc: string | null, gen: string | null, cur: string | null): Divergence['kind'] | null {
+    const docChanged = !sameText(doc, gen);
+    const dataChanged = !sameText(cur, gen);
+    if (!docChanged && !dataChanged) return null;
+    if (docChanged && !dataChanged) return 'document_changed';
+    if (!docChanged && dataChanged) return 'data_changed';
+    return sameText(doc, cur) ? null : 'both_changed';
+  }
+
+  /** Cible d'écriture d'une divergence (donnée de référence modifiable), ou raison du refus. */
+  private writeTarget(
+    c: { item: Item; project: Project; def: MethodDefinition; type: ObjectTypeDef },
+    bindings: Binding[],
+    d: Pick<Divergence, 'slot' | 'rowKey' | 'column' | 'kind' | 'itemId'>,
+  ): { kind: 'project'; attr?: 'name' | 'description'; field?: FieldDef } | { kind: 'item'; itemId: string; title?: true; field?: FieldDef } | { reason: string } {
+    if (d.kind !== 'document_changed' && d.kind !== 'both_changed') {
+      return { reason: d.kind === 'data_changed' ? 'La donnée de référence a évolué : régénérez le document pour la reprendre.' : 'Écart structurel : régénérez le document ou modifiez la donnée depuis sa fiche.' };
+    }
+    const b = bindings.find((x) => x.slot === d.slot);
+    if (!b) return { reason: 'Correspondance introuvable.' };
+    if (b.kind === 'scalar') {
+      const p = parseSource(b.source);
+      if (!p || p.scope === 'generation') return { reason: 'Donnée de génération : elle ne se modifie pas.' };
+      if (p.scope === 'project') {
+        if ('field' in p) {
+          const f = c.def.projectFields.find((x) => x.key === p.field);
+          return f ? { kind: 'project', field: f } : { reason: 'Ce champ n’existe plus dans la méthode du projet.' };
+        }
+        if (p.attr === 'name' || p.attr === 'description') return { kind: 'project', attr: p.attr };
+        return { reason: p.attr === 'method' ? 'La méthode du projet se change par une migration.' : 'Le code du projet se modifie depuis la fiche du projet.' };
+      }
+      if ('field' in p) {
+        const f = c.type.fields.find((x) => x.key === p.field);
+        return f ? { kind: 'item', itemId: c.item.id, field: f } : { reason: 'Ce champ n’existe plus dans le type de document.' };
+      }
+      if (p.attr === 'title') return { kind: 'item', itemId: c.item.id, title: true };
+      return { reason: p.attr === 'state' ? 'Le statut change par une transition du workflow, depuis la fiche.' : 'La référence d’un objet est stable et ne se modifie pas.' };
+    }
+    const col = b.columns.find((x) => x.column === d.column);
+    const type = findType(c.def, b.typeKey);
+    if (!col || !type || !d.itemId) return { reason: 'Objet ou colonne introuvable.' };
+    const p = parseColumn(col.source);
+    if (!p) return { reason: 'Colonne inconnue.' };
+    if ('field' in p) {
+      const f = type.fields.find((x) => x.key === p.field);
+      return f ? { kind: 'item', itemId: d.itemId, field: f } : { reason: 'Ce champ n’existe plus dans la méthode du projet.' };
+    }
+    if (p.attr === 'title') return { kind: 'item', itemId: d.itemId, title: true };
+    return { reason: p.attr === 'state' ? 'Le statut change par une transition du workflow, depuis la fiche de l’objet.' : 'La référence d’un objet est stable et ne se modifie pas.' };
+  }
+
+  private applicability(
+    c: { item: Item; project: Project; def: MethodDefinition; type: ObjectTypeDef },
+    bindings: Binding[],
+    d: Omit<Divergence, 'applicable' | 'notApplicableReason'>,
+  ): { applicable: boolean; notApplicableReason: string | null } {
+    if (c.project.status !== 'active') return { applicable: false, notApplicableReason: 'Le projet est clôturé ou archivé : ses données ne se modifient plus.' };
+    const t = this.writeTarget(c, bindings, d);
+    if ('reason' in t) return { applicable: false, notApplicableReason: t.reason };
+    if (t.field) {
+      const parsed = parseDocumentValue(t.field, d.documentValue);
+      if ('issue' in parsed) return { applicable: false, notApplicableReason: parsed.issue };
+    } else if (d.documentValue === null || d.documentValue.trim() === '') {
+      return { applicable: false, notApplicableReason: 'La valeur du document est vide : ce champ est obligatoire.' };
+    }
+    return { applicable: true, notApplicableReason: null };
+  }
+
+  applyDivergence(documentId: string, versionId: string, key: string): { divergences: DivergenceReport; issues: Issue[] } {
+    this.s.tx(() => {
+      const report = this.divergences(documentId, versionId);
+      const d = report.divergences.find((x) => x.key === key);
+      if (!d) throw new PosError('NOT_FOUND', 'Cet écart n’existe plus (données ou document déjà alignés).', { key });
+      if (!d.applicable) throw new PosError('VALIDATION', d.notApplicableReason ?? 'Cette valeur ne peut pas être reportée.');
+      const c = this.docContext(documentId);
+      const rows = this.versionRows(documentId);
+      const base = rows.filter((r) => r.source === 'generated' && Number(r.version) <= report.version).pop()!;
+      const bindings = parseJson<Binding[]>(base.bindings, []);
+      const t = this.writeTarget(c, bindings, d);
+      if ('reason' in t) throw new PosError('VALIDATION', t.reason);
+      let value: FieldValue = d.documentValue;
+      if (t.field) {
+        const parsed = parseDocumentValue(t.field, d.documentValue);
+        if ('issue' in parsed) throw new PosError('VALIDATION', parsed.issue);
+        value = parsed.value;
+      }
+      if (t.kind === 'project') {
+        const project = this.s.projects.get(c.project.id);
+        if (t.field) this.s.projects.update({ id: project.id, rev: project.rev, fields: { [t.field.key]: value } });
+        else if (t.attr === 'name') this.s.projects.update({ id: project.id, rev: project.rev, name: String(value ?? '').trim() });
+        else this.s.projects.update({ id: project.id, rev: project.rev, description: String(value ?? '') });
+      } else {
+        const item = this.s.items.get(t.itemId);
+        if (t.field) this.s.items.update({ id: item.id, rev: item.rev, fields: { [t.field.key]: value } });
+        else this.s.items.update({ id: item.id, rev: item.rev, title: String(value ?? '').trim() });
+      }
+      this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'divergence_applied', `Valeur du document v${report.version} reportée dans la donnée de référence : ${d.label} (${d.provenance})`, {
+        ref: c.item.ref,
+        version: report.version,
+        key,
+        from: d.referenceValue,
+        to: d.documentValue,
+      });
+    });
+    return { divergences: this.divergences(documentId, versionId), issues: [] };
+  }
+}

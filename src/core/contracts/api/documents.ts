@@ -1,11 +1,408 @@
 /**
  * CONTRAT DE MODULE « documents » — responsable : Chantier D — Documents (UC-23 à UC-28).
  * Les méthodes de ce module sont préfixées par `documents.`. Seul le responsable du module modifie ce fichier.
+ *
+ * Principes :
+ * - un document géré EST un objet (`Item`) d'un type portant le trait `document` ; son statut documentaire est le
+ *   workflow du type (configuré dans la méthode). Le module stocke les compléments : versions de fichier, modèle
+ *   d'origine, correspondances utilisées, valeurs de référence au moment de la génération ;
+ * - un modèle est un fichier (DOCX d'abord, hypothèse réversible derrière un adaptateur de format) importé dans
+ *   l'espace, versionné (versions publiées immuables), rattaché à une méthode et à un type de document ;
+ * - chaque emplacement du modèle est relié EXPLICITEMENT à une donnée ; une valeur absente est signalée, jamais
+ *   inventée ; une divergence est présentée avec sa provenance, l'humain choisit ; aucune correction silencieuse ;
+ * - une nouvelle version de document ne remplace jamais une version existante.
  */
-import { type ModuleApi } from './common';
+import { z } from 'zod';
+import type { Item, Timestamp } from '../entities';
+import type { Issue } from '../errors';
+import type { StateCategory } from '../method';
+import { fieldValuesSchema, idSchema, type ModuleApi } from './common';
 
-export const documentsParams = {} as const;
+/* ------------------------------------------------------------------ Sources de données et correspondances */
 
-export interface DocumentsResults {}
+/**
+ * Source d'une valeur simple, sous forme de chemin :
+ * - `project.name`, `project.code`, `project.description`, `project.method`, `project.fields.<clé>` ;
+ * - `doc.ref`, `doc.title`, `doc.state`, `doc.fields.<clé>` (l'objet document lui-même) ;
+ * - `generation.date`, `generation.author`, `generation.version`.
+ * Colonne d'une liste : `ref`, `title`, `state`, `fields.<clé>` (champ du type listé).
+ */
+export type SourcePath = string;
+
+export const LIST_FILTERS = ['all', 'open', 'closed'] as const;
+/** Objets listés : tous, ouverts (catégories à faire / en cours ou sans workflow), terminés ou annulés. */
+export type ListFilter = (typeof LIST_FILTERS)[number];
+
+export interface ScalarBinding {
+  slot: string;
+  kind: 'scalar';
+  source: SourcePath;
+  /** Libellé de la source au moment de la correspondance (détection d'un champ renommé). */
+  label: string;
+}
+
+export interface ListColumnBinding {
+  column: string;
+  source: SourcePath;
+  label: string;
+}
+
+export interface ListBinding {
+  slot: string;
+  kind: 'list';
+  /** Type d'objet listé (clé dans la méthode). */
+  typeKey: string;
+  /** Libellé du type au moment de la correspondance. */
+  label: string;
+  filter: ListFilter;
+  columns: ListColumnBinding[];
+}
+
+export type Binding = ScalarBinding | ListBinding;
+
+export interface SourceOption {
+  source: SourcePath;
+  label: string;
+  group: string;
+}
+
+export interface ListSourceOption {
+  typeKey: string;
+  label: string;
+  columns: SourceOption[];
+}
+
+/** Catalogue des données disponibles pour un type de document d'une version de méthode. */
+export interface SourceCatalog {
+  methodKey: string;
+  methodVersion: string;
+  typeKey: string;
+  scalars: SourceOption[];
+  lists: ListSourceOption[];
+}
+
+export interface BindingIssue {
+  slot: string | null;
+  severity: 'error' | 'warning';
+  message: string;
+  /** Correction proposée (ex. champ renommé) : jamais appliquée sans action humaine. */
+  suggestion?: { source?: SourcePath; typeKey?: string; column?: string; label: string } | undefined;
+}
+
+/* ------------------------------------------------------------------ Modèles */
+
+export const TEMPLATE_FORMATS = ['docx'] as const;
+export type TemplateFormat = (typeof TEMPLATE_FORMATS)[number];
+
+/** Emplacement détecté dans un fichier modèle. */
+export interface TemplateSlot {
+  slot: string;
+  kind: 'scalar' | 'list';
+  /** Colonnes utilisées (`{{liste.colonne}}`), pour une liste. */
+  columns: string[];
+  occurrences: number;
+}
+
+export interface TemplateVersion {
+  id: string;
+  templateId: string;
+  version: number;
+  status: 'draft' | 'published';
+  fileName: string;
+  relativePath: string;
+  absolutePath: string;
+  size: number;
+  sha256: string;
+  slots: TemplateSlot[];
+  /** Problèmes de syntaxe détectés dans le fichier (emplacement mal formé, liste hors tableau…). */
+  problems: string[];
+  bindings: Binding[];
+  note: string | null;
+  createdAt: Timestamp;
+  createdBy: string;
+  publishedAt: Timestamp | null;
+  publishedBy: string | null;
+  /** Version de méthode contre laquelle les correspondances ont été validées à la publication. */
+  validatedMethodVersion: string | null;
+}
+
+export interface TemplateSummary {
+  id: string;
+  name: string;
+  description: string;
+  methodKey: string;
+  methodName: string | null;
+  typeKey: string;
+  typeLabel: string | null;
+  format: TemplateFormat;
+  archived: boolean;
+  /** Dernière version publiée (utilisée pour générer). */
+  publishedVersion: number | null;
+  /** Brouillon en cours, s'il existe. */
+  draftVersion: number | null;
+  updatedAt: Timestamp;
+}
+
+export interface TemplateDetail extends TemplateSummary {
+  versions: TemplateVersion[];
+}
+
+export interface BindingValidation {
+  versionId: string;
+  methodKey: string;
+  methodVersion: string;
+  issues: BindingIssue[];
+  /** Vrai si aucune erreur bloquante. */
+  valid: boolean;
+}
+
+/** Aperçu d'un modèle rendu avec des données d'exemple ou celles d'un projet. */
+export interface TemplatePreview {
+  versionId: string;
+  /** `sample` : valeurs d'exemple (libellés des sources) ; `project` : données réelles du projet. */
+  mode: 'sample' | 'project';
+  paragraphs: string[];
+  report: GenerationReport;
+}
+
+/* ------------------------------------------------------------------ Documents */
+
+export const VERSION_SOURCES = ['generated', 'external', 'imported'] as const;
+/** Origine d'une version : générée depuis un modèle, modifiée hors application, importée. */
+export type VersionSource = (typeof VERSION_SOURCES)[number];
+
+export interface MissingValue {
+  slot: string;
+  /** Référence de l'objet (ligne de liste), le cas échéant. */
+  rowKey: string | null;
+  column: string | null;
+  label: string;
+  reason: string;
+}
+
+export interface GenerationReport {
+  templateId: string | null;
+  templateVersion: number | null;
+  methodVersion: string | null;
+  filled: string[];
+  missing: MissingValue[];
+  /** Problèmes de correspondance rencontrés (champ supprimé, emplacement sans correspondance…). */
+  issues: BindingIssue[];
+  /** Nombre de lignes par liste. */
+  lists: { slot: string; label: string; rows: number }[];
+}
+
+export interface DocumentVersion {
+  id: string;
+  documentId: string;
+  version: number;
+  source: VersionSource;
+  fileName: string;
+  relativePath: string;
+  absolutePath: string;
+  size: number;
+  sha256: string;
+  templateVersionId: string | null;
+  /** Compte rendu de génération (versions générées). */
+  report: GenerationReport | null;
+  /** État de workflow du document au moment de la création de la version. */
+  stateAtCreation: string | null;
+  note: string | null;
+  createdAt: Timestamp;
+  createdBy: string;
+  /** Faux si le fichier de la version a disparu ou a été altéré sur le disque. */
+  intact: boolean;
+}
+
+/** État de la copie de travail (fichier ouvert dans l'éditeur du poste). */
+export type WorkingCopyStatus = 'unchanged' | 'modified' | 'missing';
+
+export interface DocumentSummary {
+  item: Item;
+  typeLabel: string;
+  stateLabel: string | null;
+  category: StateCategory | null;
+  templateId: string | null;
+  templateName: string | null;
+  currentVersion: number | null;
+  archived: boolean;
+  workingCopy: WorkingCopyStatus;
+  updatedAt: Timestamp;
+}
+
+export interface DocumentDetail extends DocumentSummary {
+  archivedAt: Timestamp | null;
+  archivedBy: string | null;
+  /** Chemin absolu de la copie de travail (à ouvrir avec l'éditeur du poste). */
+  workingPath: string | null;
+  versions: DocumentVersion[];
+  /** Version la plus récente déjà passée par un état « terminé » (validée), si elle existe. */
+  lastValidatedVersion: number | null;
+}
+
+export type DivergenceKind =
+  /** La valeur a été modifiée dans le document depuis la génération ; la donnée n'a pas changé. */
+  | 'document_changed'
+  /** La donnée de référence a changé depuis la génération ; le document n'a pas changé. */
+  | 'data_changed'
+  /** Les deux ont changé et diffèrent. */
+  | 'both_changed'
+  /** L'emplacement a été supprimé du document. */
+  | 'removed_from_document'
+  /** Ligne de liste : l'objet n'est plus dans la liste, ou un objet nouveau n'y figure pas. */
+  | 'row_removed'
+  | 'row_added';
+
+export interface Divergence {
+  key: string;
+  kind: DivergenceKind;
+  slot: string;
+  rowKey: string | null;
+  column: string | null;
+  label: string;
+  /** Provenance lisible de la donnée de référence (ex. « Champ « Objectif » du projet PRJ »). */
+  provenance: string;
+  source: SourcePath | null;
+  /** Objet de référence concerné (document, objet listé), pour ouvrir sa fiche. */
+  itemId: string | null;
+  documentValue: string | null;
+  referenceValue: string | null;
+  generatedValue: string | null;
+  /** La valeur du document peut être reportée dans la donnée de référence (par le noyau). */
+  applicable: boolean;
+  /** Raison lorsque `applicable` est faux. */
+  notApplicableReason: string | null;
+}
+
+export interface DivergenceReport {
+  documentId: string;
+  versionId: string;
+  version: number;
+  /** Version générée servant de base de comparaison. */
+  baseVersion: number | null;
+  divergences: Divergence[];
+  /** Pourquoi la comparaison n'est pas possible (version importée, fichier illisible…). */
+  unavailable: string | null;
+}
+
+export interface SearchHit {
+  document: DocumentSummary;
+  /** Où le texte a été trouvé. */
+  matchedIn: ('title' | 'ref' | 'state' | 'text')[];
+  excerpt: string | null;
+}
+
+/* ------------------------------------------------------------------ Paramètres */
+
+const text = (max: number) => z.string().trim().max(max);
+const pathParam = z.string().min(1).max(4096);
+const slotName = z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/, 'Nom d’emplacement invalide.');
+const sourcePath = z.string().min(1).max(200);
+
+export const bindingSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ slot: slotName, kind: z.literal('scalar'), source: sourcePath, label: text(300) }),
+  z.strictObject({
+    slot: slotName,
+    kind: z.literal('list'),
+    typeKey: z.string().min(1).max(64),
+    label: text(300),
+    filter: z.enum(LIST_FILTERS),
+    columns: z.array(z.strictObject({ column: slotName, source: sourcePath, label: text(300) })).max(50),
+  }),
+]);
+
+export const documentsParams = {
+  /** Données disponibles pour un type de document (version de méthode : dernière publiée par défaut). */
+  'documents.sources': z.strictObject({ methodKey: z.string().min(1), methodVersion: z.string().min(1).optional(), typeKey: z.string().min(1) }),
+
+  'documents.listTemplates': z.strictObject({ methodKey: z.string().min(1).optional(), includeArchived: z.boolean().optional() }).optional(),
+  'documents.getTemplate': z.strictObject({ templateId: idSchema }),
+  /** Importe un fichier modèle : crée le modèle et son brouillon v1 (emplacements détectés). */
+  'documents.importTemplate': z.strictObject({
+    sourcePath: pathParam,
+    name: text(200).min(1, 'Le nom du modèle est obligatoire.'),
+    description: text(2000).optional(),
+    methodKey: z.string().min(1),
+    typeKey: z.string().min(1),
+  }),
+  /** Nouveau brouillon à partir d'un nouveau fichier ; les correspondances des emplacements conservés sont reprises. */
+  'documents.importTemplateVersion': z.strictObject({ templateId: idSchema, sourcePath: pathParam, note: text(2000).optional() }),
+  'documents.updateTemplate': z.strictObject({
+    templateId: idSchema,
+    name: text(200).min(1).optional(),
+    description: text(2000).optional(),
+    archived: z.boolean().optional(),
+  }),
+  'documents.setBindings': z.strictObject({ versionId: idSchema, bindings: z.array(bindingSchema).max(500) }),
+  /** Valide les correspondances d'une version contre une version de méthode (dernière publiée par défaut). */
+  'documents.validateBindings': z.strictObject({ versionId: idSchema, methodVersion: z.string().min(1).optional() }),
+  /** Impact d'une version de méthode (y compris brouillon) sur les modèles publiés rattachés : pour la migration. */
+  'documents.checkMethodVersion': z.strictObject({ methodKey: z.string().min(1), version: z.string().min(1) }),
+  'documents.publishTemplateVersion': z.strictObject({ versionId: idSchema }),
+  'documents.discardTemplateDraft': z.strictObject({ versionId: idSchema }),
+  'documents.previewTemplate': z.strictObject({ versionId: idSchema, projectId: idSchema.optional() }),
+
+  'documents.list': z.strictObject({ projectId: idSchema, includeArchived: z.boolean().optional() }),
+  'documents.get': z.strictObject({ documentId: idSchema }),
+  /**
+   * Génère un document depuis la dernière version publiée d'un modèle : nouveau document (objet du type du
+   * modèle) ou nouvelle version d'un document existant (`documentId`).
+   */
+  'documents.generate': z.strictObject({
+    projectId: idSchema,
+    templateId: idSchema,
+    documentId: idSchema.optional(),
+    title: text(500).min(1).optional(),
+    fields: fieldValuesSchema.optional(),
+  }),
+  /** Importe un fichier existant comme document géré (sans modèle). */
+  'documents.importFile': z.strictObject({
+    projectId: idSchema,
+    typeKey: z.string().min(1),
+    sourcePath: pathParam,
+    title: text(500).min(1),
+    fields: fieldValuesSchema.optional(),
+  }),
+  /** Ajoute un fichier comme nouvelle version d'un document existant. */
+  'documents.importVersion': z.strictObject({ documentId: idSchema, sourcePath: pathParam, note: text(2000).optional() }),
+  /**
+   * Détecte les copies de travail modifiées hors application (empreinte) et les enregistre comme nouvelles
+   * versions (source `external`). Sans paramètre de document : tous les documents du projet.
+   */
+  'documents.syncExternal': z.union([z.strictObject({ projectId: idSchema }), z.strictObject({ documentId: idSchema })]),
+  /** Prépare l'ouverture : copie de travail (modifiable) ou fichier d'une version (lecture seule). */
+  'documents.pathToOpen': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
+  'documents.search': z.strictObject({ projectId: idSchema, query: text(200), includeArchived: z.boolean().optional() }),
+  'documents.setArchived': z.strictObject({ documentId: idSchema, archived: z.boolean() }),
+  'documents.divergences': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
+  /** Reporte la valeur lue dans le document vers la donnée de référence (écriture par le noyau, tracée). */
+  'documents.applyDivergence': z.strictObject({ documentId: idSchema, versionId: idSchema, key: z.string().min(1).max(300) }),
+} as const;
+
+export interface DocumentsResults {
+  'documents.sources': SourceCatalog;
+  'documents.listTemplates': TemplateSummary[];
+  'documents.getTemplate': TemplateDetail;
+  'documents.importTemplate': TemplateDetail;
+  'documents.importTemplateVersion': TemplateDetail;
+  'documents.updateTemplate': TemplateDetail;
+  'documents.setBindings': TemplateVersion;
+  'documents.validateBindings': BindingValidation;
+  'documents.checkMethodVersion': { templateId: string; templateName: string; version: number; issues: BindingIssue[] }[];
+  'documents.publishTemplateVersion': TemplateDetail;
+  'documents.discardTemplateDraft': null;
+  'documents.previewTemplate': TemplatePreview;
+  'documents.list': DocumentSummary[];
+  'documents.get': DocumentDetail;
+  'documents.generate': { document: DocumentDetail; version: DocumentVersion; report: GenerationReport };
+  'documents.importFile': DocumentDetail;
+  'documents.importVersion': DocumentDetail;
+  'documents.syncExternal': { documentId: string; ref: string; version: number }[];
+  'documents.pathToOpen': { path: string; readOnly: boolean };
+  'documents.search': SearchHit[];
+  'documents.setArchived': DocumentDetail;
+  'documents.divergences': DivergenceReport;
+  'documents.applyDivergence': { divergences: DivergenceReport; issues: Issue[] };
+}
 
 export type DocumentsApi = ModuleApi<typeof documentsParams, DocumentsResults>;

@@ -25,12 +25,12 @@ export const TRAIT_LABELS: Record<Trait, string> = {
   action: 'Action suivie',
   decision: 'Décision',
   meeting: 'Réunion',
-  risk: 'Risque (réservé)',
-  milestone: 'Jalon (réservé)',
-  deliverable: 'Livrable (réservé)',
-  change: 'Changement (réservé)',
-  cost: 'Coût (réservé)',
-  document: 'Document (réservé)',
+  risk: 'Risque (module Risques : matrice et registre)',
+  milestone: 'Jalon (prochain jalon du tableau de bord)',
+  deliverable: 'Livrable',
+  change: 'Demande de changement (références du projet)',
+  cost: 'Ligne budgétaire (module Budget)',
+  document: 'Document géré (module Documents)',
 };
 
 export const ROLE_LABELS: Record<RoleKey, string> = {

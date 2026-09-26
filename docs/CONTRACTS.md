@@ -152,6 +152,7 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-26 | Registres | Module `portfolio` pré-câblé (chantier F) | Additif |
 | 2026-09-26 | Entités / API noyau | B-3 : `methods.deprecate` (motif obligatoire), `methods.reinstate` ; `MethodVersionSummary.deprecation` ; une version dépréciée n'est plus proposée pour un nouveau projet ni comme cible de migration ; une nouvelle version doit dépasser toutes les versions diffusées, dépréciées comprises ; événements `deprecated` / `reinstated` | Additif |
 | 2026-09-26 | Schéma du noyau | Migration `core.0005_method_deprecation` (colonnes de dépréciation ; définition toujours immuable) | Additif (appliquée à l'ouverture des espaces existants) |
+| 2026-09-26 | Module `documents` | Contrat `documents.*` (23 méthodes) intégré ; migration `documents.0001_init` ; événements `document` et `document_template` (`data.summary`) | Additif (module) |
 
 Décision de coordination sur la demande A-3 : la lecture **en lecture seule** des tables du noyau par le module
 `backup` (journal, export, résumé de sauvegarde) est tolérée. Toute évolution du schéma du noyau doit donc vérifier

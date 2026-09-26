@@ -8,7 +8,7 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 
 | Tranche | Contenu | État | Preuve |
 |---|---|---|---|
-| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 231 tests unitaires/intégration, 16 parcours e2e (assemblage A + B + C + E + T5 + T6) ; e2e sur `release/linux-unpacked` (tranche 1) |
+| T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 259 tests unitaires/intégration, 17 parcours e2e (assemblage A + B + C + D + E + T5 + T6) ; e2e sur `release/linux-unpacked` (tranche 1) |
 | T1-W — installateur Windows | NSIS par utilisateur | Installateur **construit** dans le Cloud (111 Mo, commit 1917871, SHA-256 `66b24c26…62bed`) et **transmis** en 4 morceaux ; **exécution sur Windows non vérifiée** | `npm run dist:win` ; vérification : option A ou B de `VERIFICATION_WINDOWS.md` |
 | T2 — cockpit (coordination) | Onglet « Tableau de bord » du projet | **Intégré, vérifié sous Linux** (hors jalons, faute de type jalon fourni) | `tests/unit/cockpit.test.ts`, `tests/e2e/cockpit.spec.ts` |
 | T6 — changements et références (coordination) | Demandes de changement arbitrées, références immuables successives, comparaison avec l'état initial ; méthode « par phases » 1.0.0 | **Intégré, vérifié sous Linux** | `tests/integration/baselines.test.ts`, `tests/e2e/baselines.spec.ts` |
@@ -17,6 +17,7 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 | T3 — règles, calculs, dérogations (coordination) | Champs calculés, contrôles, comparaison entre champs, dérogations ; méthode simple 1.2.0 | **Intégré, exécution vérifiée sous Linux** | `tests/unit/rules-formulas.test.ts`, `tests/integration/rules.test.ts`, `tests/e2e/rules.spec.ts` |
 | Vague 3 — chantier A | Résilience : sauvegarde, restauration, export, journal | **Intégré le 2026-09-26, vérifié sous Linux** | `b1b3361` ; `npm run verify` sur l'assemblage |
 | Vague 3 — chantier C | Réunions et décisions sans IA | **Intégré le 2026-09-26, vérifié sous Linux** | `b1b3361` ; `npm run verify` sur l'assemblage |
+| Vague 4 — chantier D | Documents : modèles, génération, versions, divergences | **Intégré le 2026-09-26, vérifié sous Linux** (ouverture dans Word à vérifier sur Windows) | fusion de `5d048bb` ; `npm run verify` sur l'assemblage (259 tests, 17 e2e), `npm run licenses` |
 | Vague 4 — chantier E | Risques ; budget, achats, ressources et charge | **Intégré le 2026-09-26, vérifié sous Linux** | fusion de `e1981ed` ; `npm run verify` sur l'assemblage (219 tests, 15 e2e), `npm run licenses` |
 | Vague 3 — chantier B | Studio de méthodes | **Intégré le 2026-09-26, vérifié sous Linux** | `d8c6f53` ; `npm run verify` sur l'assemblage |
 
@@ -46,12 +47,12 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 | UC-20 | Valider un jalon | T5 (coordination) | Coordination | vérifié (Linux) | Prérequis contrôlés et expliqués (éléments en cause cités), décision humaine : validé, avec réserves, refus motivé, dérogation motivée si autorisée ; décisions immuables avec auteur, date, motif et état des prérequis ; e2e + `phases.test.ts` |
 | UC-21 | Portefeuille | Chantier F (vague 5) | F | en développement | Contrat noyau fourni : dépendances `depends_on` entre projets, cycles refusés, liens entrants (`links.test.ts`) ; module `portfolio` pré-câblé ; indicateurs consolidés et charge partagée confiés au chantier F |
 | UC-22 | Clôturer et archiver | T5 (coordination) | Coordination | vérifié (Linux) | Contrôles de clôture, bilan obligatoire, projet clôturé en lecture seule et consultable, archivage, réouverture motivée tracée ; persistance après relance (e2e). Droits de consultation : avec UC-36 |
-| UC-23 | Modèles documentaires | Vague 4 | D | non commencé | Formats à arbitrer (A4) |
-| UC-24 | Lier modèle et champs | Vague 4 | D | non commencé | — |
-| UC-25 | Générer un document | Vague 4 | D | non commencé | — |
-| UC-26 | Ouvrir avec un éditeur | Vague 4 | D | en conception | `shell.openPath` restreint à l'espace (réalisé) |
-| UC-27 | Statut, version, recherche | Vague 4 | D | non commencé | — |
-| UC-28 | Divergence documentaire | Vague 4 | D | non commencé | — |
+| UC-23 | Modèles documentaires | Chantier D (intégré) | D | vérifié (Linux) | Import DOCX/DOTX, emplacements détectés, aperçu, versions immuables, rattachement méthode et type (e2e `documents.spec.ts`, `documents.test.ts`). Formats : DOCX d'abord (A4 ouvert) |
+| UC-24 | Lier modèle et champs | Chantier D (intégré) | D | vérifié (Linux) | Correspondances explicites ; champ/type supprimé ou renommé détecté avant publication (suggestion appliquée par un humain) ; `documents.checkMethodVersion` (affichage Studio/migration : demande D-3) |
+| UC-25 | Générer un document | Chantier D (intégré) | D | vérifié (Linux) | Génération depuis les données de référence ; valeur absente signalée (marqueur + compte rendu), jamais inventée ; nouvelle version à chaque génération |
+| UC-26 | Ouvrir avec un éditeur | Chantier D (intégré) | D | intégré | Copie de travail ouverte avec l'éditeur du poste (`shell.openPath` restreint à l'espace), modification détectée au retour (version « modifiée hors application »). **Ouverture dans Word à vérifier sur Windows** |
+| UC-27 | Statut, version, recherche | Chantier D (intégré) | D | vérifié (Linux) | Statut = workflow du type ; versions jamais remplacées (déclencheurs, fichiers en lecture seule, empreintes) ; version validée signalée ; recherche titre/statut/texte ; archivage ; sauvegarde/restauration |
+| UC-28 | Divergence documentaire | Chantier D (intégré) | D | vérifié (Linux) | Relecture des contrôles balisés ; écarts à trois points avec provenance ; report humain par le noyau (tracé) ou régénération ; aucune correction silencieuse |
 | UC-29 | Préparer une réunion | Chantier C (intégré) | C | vérifié (Linux) | e2e `meetings.spec.ts` : ordre du jour et dossier calculés sur les données réelles (actions ouvertes, en retard, décisions à instruire, suites) |
 | UC-30 | Tenir une réunion | Chantier C (intégré) | C | vérifié (Linux), sans audio | Participants, notes, points incertains, pièces jointes copiées dans l'espace ; enregistrement audio absent tant que A6 n'est pas arbitré |
 | UC-31 | Transcrire | Vague 5 | G | bloqué | Confidentialité et conservation à arbitrer (A6) |
@@ -71,7 +72,7 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 
 | Parcours | État |
 |---|---|
-| 1. Sans IA (installer → … → clôture) | Partiel : tout sauf le document (chantier D) ; installation Windows à vérifier |
+| 1. Sans IA (installer → … → clôture) | Partiel : toutes les étapes existent sous Linux ; document disponible avec une méthode ayant un type de trait `document` (demande D-1) ; installation Windows et ouverture dans Word à vérifier |
 | 2. Méthode personnalisée | **Vérifié (Linux)** : copier → objet/champ/workflow → simuler → publier → projet → nouvelle version sans changement silencieux (projet resté sur sa version ; migration explicite UC-14) |
 | 3. Réunion assistée | Partiel : préparation, notes, propositions, validation humaine, même action dans toutes les vues ; transcription (A6) et assistance IA à venir |
 | 4. Résilience | **Vérifié (Linux)** : sauvegarder → fermer → restaurer sur installation propre → données, versions, relations, historique |
