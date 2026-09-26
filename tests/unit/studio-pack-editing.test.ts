@@ -169,10 +169,10 @@ describe('aides d’édition', () => {
   });
 
   it('crée un type et un workflow génériques valides', () => {
-    const wf = newWorkflow(simpleMethod.workflows, 'Suivi des risques');
-    const t = newObjectType(simpleMethod, 'Risque', wf.key);
+    const wf = newWorkflow(simpleMethod.workflows, 'Suivi des opportunités');
+    const t = newObjectType(simpleMethod, 'Opportunité', wf.key);
     const def = { ...simpleMethod, workflows: [...simpleMethod.workflows, wf], objectTypes: [...simpleMethod.objectTypes, t] };
-    expect(t).toMatchObject({ key: 'risque', refPrefix: 'RI', workflow: 'suivi_des_risques' });
+    expect(t).toMatchObject({ key: 'opportunite', refPrefix: 'O', workflow: 'suivi_des_opportunites' });
     expect(validateMethodDefinition(def).ok).toBe(true);
   });
 });

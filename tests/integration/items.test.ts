@@ -51,7 +51,7 @@ describe('actions dans plusieurs vues (UC-16)', () => {
     await expect(app.call('items.create', { projectId, typeKey: 'action', title: 'X', fields: { inconnu: 'v' } })).rejects.toMatchObject({
       code: 'VALIDATION',
     });
-    await expect(app.call('items.create', { projectId, typeKey: 'risque', title: 'X' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('items.create', { projectId, typeKey: 'inexistant', title: 'X' })).rejects.toMatchObject({ code: 'VALIDATION' });
     // Réunion : date obligatoire.
     await expect(app.call('items.create', { projectId, typeKey: 'reunion', title: 'Copil' })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(await app.call('items.list', { projectId })).toHaveLength(0);
