@@ -61,13 +61,13 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 | D-B3 (reprise B) Condition sur un champ absent d'un type | Ouverte : `TransitionDef.typeKeys` proposé ; la simulation signale déjà le cas |
 | D-B4 (reprise B) Extension des packs | Retenue telle quelle : `.json`, le champ `format` fait foi |
 | D-B5 / D-B6 (reprise B) Phases exécutables, Kanban | Faits (T5, B-6) |
-| E-1 Configuration recommandée dans une méthode fournie | Fait : `builtin.simple` 1.4.0 et `builtin.phases` 1.1.0 ; échelles, seuils, catégories et cycle d'achat présentés comme **exemples modifiables** (validation métier à faire par un humain) |
+| E-1 Configuration recommandée dans une méthode fournie | **Retirée avant diffusion** (demande de l'utilisateur : pas de seuils figés sans sa réponse) ; exemple applicable explicitement ; décision au registre R-06 |
 | E-2 Libellés d'historique du module | Fait : « budget et charge » dans l'historique du projet, « Capacité » et libellés de module dans le journal |
 | E-3 Saisie des blocs de module dans le Studio | Retenue pour une vague ultérieure (avec l'éditeur de formules, B-4) |
 | E-4 Risques critiques et dépassements au cockpit | Fait : point d'extension `cockpitCards`, encarts « Risques principaux » et « Budget » |
 | E-5 Ressources et comptes | Dépend de l'arbitrage A5 (UC-36) ; hypothèse réversible conservée |
 | E-6 Niveau de risque dans les vues génériques | Non retenue pour l'instant : le niveau reste visible dans l'onglet « Risques » |
-| D-1 Type de document dans une méthode fournie | Fait : type générique « Document » (cycle d'exemple modifiable) dans `builtin.simple` 1.5.0 et `builtin.phases` 1.2.0 ; les statuts historiques ne deviennent pas des statuts du noyau |
+| D-1 Type de document dans une méthode fournie | **Retiré avant diffusion** (choix métier soumis à l'utilisateur, registre R-07) ; type « Document » d'exemple applicable explicitement (`src/core/documents/recommended.ts`) |
 | D-2 Libellé du trait dans le Studio | Fait : « Document géré (module Documents) » ; autres traits exploités renommés |
 | D-3 Impact documentaire d'une nouvelle version de méthode | Écran de migration : fait (modèles à revoir, suggestions ; e2e `migration.spec.ts`) ; Studio avant publication : confié au chantier G |
 | D-4 Documentation partagée | Fait (`ARCHITECTURE.md` §7 bis, `DEPENDENCIES.md`, `CONTRACTS.md`) |
