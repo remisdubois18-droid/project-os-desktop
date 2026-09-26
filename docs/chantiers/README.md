@@ -70,7 +70,7 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 | D-6 Messages de l'utilitaire ZIP | Noté : paramètre de libellé à ajouter si d'autres usages apparaissent |
 | F-1 Documentation partagée | Fait (`CONTRACTS.md`, `ARCHITECTURE.md` §7 bis, `STATUS.md`) |
 | F-2 Libellés d'action partagés | Retenue (rangement) : table à déplacer dans `src/core/domain` |
-| F-3 Date d'un jalon de phase | Retenue pour une évolution du format de phase (date prévue facultative) |
+| F-3 Date d'un jalon de phase | Fait : date prévue planifiée par projet (`phases.plan`), affichée dans les phases, au tableau de bord (date dépassée signalée) et au portefeuille |
 | F-4 Capacité par projet et capacité partagée | **Question ouverte** liée à A5 (ressources et comptes) : laquelle fait foi |
 | F-5 Suppression d'un élément dont d'autres dépendent | Fait : la confirmation de suppression indique le nombre d'éléments qui en dépendent |
 | F-6 Trace dans l'historique du projet amont | Retenue : l'onglet « Dépendances » du projet amont montre déjà « Nécessaire à » ; événement miroir à étudier |

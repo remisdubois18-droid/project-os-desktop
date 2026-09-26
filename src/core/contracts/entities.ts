@@ -250,6 +250,8 @@ export interface PhaseState {
   status: PhaseStatus;
   enteredAt: Timestamp | null;
   exitedAt: Timestamp | null;
+  /** Date prévue (AAAA-MM-JJ) du jalon de sortie de la phase, planifiée pour ce projet ; null si non planifiée. */
+  plannedEnd: string | null;
 }
 
 export interface PhaseOverview {
