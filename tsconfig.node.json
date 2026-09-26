@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"]
+  },
+  "include": [
+    "src/core",
+    "src/backend",
+    "src/main",
+    "src/preload",
+    "tests",
+    "vite.config.mts",
+    "vitest.config.mts",
+    "playwright.config.ts"
+  ]
+}

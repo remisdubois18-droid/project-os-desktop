@@ -1,0 +1,182 @@
+/**
+ * CONTRAT PARTAGÉ — API interne du noyau (responsable : coordination).
+ * Utilisée par l'interface via le pont IPC et par les tests d'intégration directement.
+ */
+import { z } from 'zod';
+import type {
+  Actor,
+  AppInfo,
+  HistoryEvent,
+  Item,
+  Link,
+  MethodVersionRecord,
+  MethodVersionSummary,
+  Project,
+  ProjectDetail,
+  ProjectSummary,
+  Proposal,
+  RecentWorkspace,
+  TransitionOption,
+  WorkspaceInfo,
+} from '../entities';
+import { PROJECT_STATUSES, PROPOSAL_STATUSES } from '../entities';
+import type { Issue, PosErrorData } from '../errors';
+import { fieldValuesSchema, idSchema, noParams, revSchema, type ModuleApi } from './common';
+
+const methodRef = z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32) });
+const shortText = (max: number) => z.string().trim().max(max);
+
+export const coreParams = {
+  'app.info': noParams,
+  /** État du démarrage : dernier espace et éventuelle erreur de réouverture automatique (UC-02). */
+  'app.startup': noParams,
+
+  'profile.get': noParams,
+  'profile.update': z.strictObject({ name: shortText(120).min(1) }),
+
+  'workspace.current': noParams,
+  'workspace.recent': noParams,
+  'workspace.suggestDirectory': z.strictObject({ name: shortText(120) }),
+  'workspace.create': z.strictObject({ directory: z.string().min(1).max(1024), name: shortText(120).min(1) }),
+  'workspace.open': z.strictObject({ directory: z.string().min(1).max(1024) }),
+  'workspace.close': noParams,
+  'workspace.forgetRecent': z.strictObject({ directory: z.string().min(1).max(1024) }),
+  'workspace.rename': z.strictObject({ name: shortText(120).min(1) }),
+
+  'methods.list': z.strictObject({ includeDrafts: z.boolean().optional() }).optional(),
+  'methods.get': methodRef,
+  'methods.validate': z.strictObject({ definition: z.unknown() }),
+  /** Crée un brouillon, vide ou copié d'une version existante (nouvelle clé ou nouvelle version). */
+  'methods.createDraft': z.strictObject({
+    from: methodRef.optional(),
+    key: z.string().min(1).max(120).optional(),
+    version: z.string().min(1).max(32).optional(),
+    name: shortText(120).min(1).optional(),
+  }),
+  'methods.updateDraft': z.strictObject({ key: z.string(), version: z.string(), definition: z.unknown() }),
+  'methods.deleteDraft': methodRef,
+  'methods.publish': methodRef,
+
+  'projects.list': z.strictObject({ status: z.array(z.enum(PROJECT_STATUSES)).optional() }).optional(),
+  'projects.get': z.strictObject({ id: idSchema }),
+  'projects.create': z.strictObject({
+    name: shortText(200).min(1),
+    code: shortText(40).optional(),
+    description: shortText(10000).optional(),
+    methodKey: z.string().min(1).max(120),
+    methodVersion: z.string().min(1).max(32).optional(),
+    fields: fieldValuesSchema.optional(),
+  }),
+  'projects.update': z.strictObject({
+    id: idSchema,
+    rev: revSchema,
+    name: shortText(200).min(1).optional(),
+    code: shortText(40).nullable().optional(),
+    description: shortText(10000).optional(),
+    fields: fieldValuesSchema.optional(),
+  }),
+
+  'items.list': z.strictObject({
+    projectId: idSchema,
+    typeKeys: z.array(z.string()).optional(),
+    ids: z.array(idSchema).optional(),
+    includeDeleted: z.boolean().optional(),
+  }),
+  'items.get': z.strictObject({ id: idSchema }),
+  'items.create': z.strictObject({
+    projectId: idSchema,
+    typeKey: z.string().min(1),
+    title: shortText(500).min(1),
+    fields: fieldValuesSchema.optional(),
+  }),
+  'items.update': z.strictObject({
+    id: idSchema,
+    rev: revSchema,
+    title: shortText(500).min(1).optional(),
+    /** Correctif partiel : clé absente = inchangé ; `null` = effacer la valeur. */
+    fields: fieldValuesSchema.optional(),
+  }),
+  'items.availableTransitions': z.strictObject({ id: idSchema }),
+  'items.transition': z.strictObject({ id: idSchema, rev: revSchema, to: z.string().min(1), comment: shortText(2000).optional() }),
+  'items.delete': z.strictObject({ id: idSchema, rev: revSchema }),
+  'items.restore': z.strictObject({ id: idSchema, rev: revSchema }),
+
+  'links.list': z.strictObject({ projectId: idSchema, itemId: idSchema.optional(), kind: z.string().optional() }),
+  'links.create': z.strictObject({ projectId: idSchema, fromId: idSchema, toId: idSchema, kind: z.string().min(1).max(64) }),
+  'links.delete': z.strictObject({ id: idSchema }),
+
+  'proposals.list': z.strictObject({
+    projectId: idSchema,
+    status: z.array(z.enum(PROPOSAL_STATUSES)).optional(),
+    sourceKind: z.string().optional(),
+    sourceId: idSchema.optional(),
+  }),
+  'proposals.create': z.strictObject({
+    projectId: idSchema,
+    sourceKind: z.string().min(1).max(64),
+    sourceId: idSchema.nullable().optional(),
+    sourceExcerpt: shortText(10000).nullable().optional(),
+    targetTypeKey: z.string().min(1),
+    payload: z.strictObject({ title: shortText(500).min(1), fields: fieldValuesSchema.optional() }),
+  }),
+  /** Validation humaine : l'appelant est l'acteur courant. `overrides` = acceptation avec modification. */
+  'proposals.accept': z.strictObject({
+    id: idSchema,
+    overrides: z.strictObject({ title: shortText(500).min(1).optional(), fields: fieldValuesSchema.optional() }).optional(),
+    note: shortText(2000).optional(),
+  }),
+  'proposals.reject': z.strictObject({ id: idSchema, note: shortText(2000).optional() }),
+
+  'history.list': z
+    .strictObject({
+      projectId: idSchema.optional(),
+      entityId: z.string().optional(),
+      limit: z.number().int().min(1).max(1000).optional(),
+      beforeSeq: z.number().int().optional(),
+    })
+    .optional(),
+} as const;
+
+export interface CoreResults {
+  'app.info': AppInfo;
+  'app.startup': { lastWorkspace: string | null; reopenError: PosErrorData | null };
+  'profile.get': Actor;
+  'profile.update': Actor;
+  'workspace.current': WorkspaceInfo | null;
+  'workspace.recent': RecentWorkspace[];
+  'workspace.suggestDirectory': string;
+  'workspace.create': WorkspaceInfo;
+  'workspace.open': WorkspaceInfo;
+  'workspace.close': null;
+  'workspace.forgetRecent': RecentWorkspace[];
+  'workspace.rename': WorkspaceInfo;
+  'methods.list': MethodVersionSummary[];
+  'methods.get': MethodVersionRecord;
+  'methods.validate': { issues: Issue[] };
+  'methods.createDraft': MethodVersionRecord;
+  'methods.updateDraft': MethodVersionRecord;
+  'methods.deleteDraft': null;
+  'methods.publish': MethodVersionRecord;
+  'projects.list': ProjectSummary[];
+  'projects.get': ProjectDetail;
+  'projects.create': Project;
+  'projects.update': Project;
+  'items.list': Item[];
+  'items.get': Item;
+  'items.create': Item;
+  'items.update': Item;
+  'items.availableTransitions': TransitionOption[];
+  'items.transition': Item;
+  'items.delete': Item;
+  'items.restore': Item;
+  'links.list': Link[];
+  'links.create': Link;
+  'links.delete': null;
+  'proposals.list': Proposal[];
+  'proposals.create': Proposal;
+  'proposals.accept': { proposal: Proposal; item: Item };
+  'proposals.reject': Proposal;
+  'history.list': HistoryEvent[];
+}
+
+export type CoreApi = ModuleApi<typeof coreParams, CoreResults>;

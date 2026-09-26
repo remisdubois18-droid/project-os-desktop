@@ -1,0 +1,144 @@
+/**
+ * Tranche 1 — parcours réel dans l'application assemblée :
+ * espace local → méthode simple → projet → action → plusieurs vues → fermeture → réouverture.
+ * UC couverts (partiellement) : UC-01, UC-02, UC-04, UC-05, UC-10, UC-16, UC-37.
+ */
+import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
+import { isoToday, launch, sandbox, shot } from './app';
+
+test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
+  const s = sandbox();
+  const wsDir = join(s.workspaces, 'Espace DSI');
+  const today = isoToday();
+
+  // 1. Premier lancement : aucun espace, aucun serveur.
+  let { app, page } = await launch(s);
+  await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
+  await shot(page, '01-accueil');
+
+  // 2. Création de l'espace local.
+  await page.getByLabel('Nom de l’espace').fill('Espace DSI');
+  await page.getByLabel('Dossier de l’espace').fill(wsDir);
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
+  await expect(page.getByText('Aucun projet pour l’instant')).toBeVisible();
+
+  // 3. Choix explicite de la méthode simple puis création du projet.
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await expect(page.getByText(/Contenu :.*Actions, Décisions, Réunions/)).toBeVisible();
+  await shot(page, '02-choix-methode');
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Refonte intranet');
+  await page.getByRole('button', { name: 'Paramètres avancés' }).click();
+  await page.getByLabel('Code du projet').fill('INTRA');
+  await page.getByLabel('Objectif').fill('Moderniser l’intranet municipal');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
+  await expect(page.getByText('Méthode simple · v1.0.0')).toBeVisible();
+
+  // 4. Création d'une action.
+  await page.getByRole('button', { name: '+ Action' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Titre').fill('Recenser les besoins');
+  await dialog.getByLabel('Responsable', { exact: true }).fill('Alex');
+  await dialog.getByLabel('Début').fill(today);
+  await dialog.getByLabel('Échéance').fill(today);
+  await dialog.getByLabel('Priorité').selectOption('haute');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+
+  // 5. Vue Liste.
+  const listRow = page.locator('.view-list tr[data-item-ref="A-1"]');
+  await expect(listRow).toContainText('Recenser les besoins');
+  await expect(listRow).toContainText('À faire');
+  await expect(listRow).toContainText('Haute');
+  await shot(page, '03-liste');
+
+  // 6. Vue Kanban : glisser l'action de « À faire » vers « En cours ».
+  await page.getByRole('tab', { name: 'Kanban' }).click();
+  const card = page.locator('.kanban-card[data-item-ref="A-1"]');
+  await expect(page.locator('.kanban-col[data-state="a_faire"]')).toContainText('Recenser les besoins');
+  await card.dragTo(page.locator('.kanban-col[data-state="en_cours"]'));
+  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+  await shot(page, '04-kanban');
+
+  // 7. Vue Planning et vue Calendrier : même objet, même référence.
+  await page.getByRole('tab', { name: 'Planning' }).click();
+  await expect(page.locator('.timeline-row[data-item-ref="A-1"] .timeline-bar')).toBeVisible();
+  await shot(page, '05-planning');
+  await page.getByRole('tab', { name: 'Calendrier' }).click();
+  await expect(page.locator(`td[data-date="${today}"] [data-item-ref="A-1"]`)).toContainText('Recenser les besoins');
+  await shot(page, '06-calendrier');
+
+  // 8. Retour à la liste : le changement fait dans le Kanban y apparaît.
+  await page.getByRole('tab', { name: 'Actions' }).click();
+  await expect(listRow).toContainText('En cours');
+
+  // 9. Workflow configurable : une décision ne peut être « prise » sans décideur ni date (explication visible).
+  await page.getByRole('button', { name: 'Créer un autre type d’élément' }).click();
+  await page.getByRole('menuitem', { name: 'Décision' }).click();
+  await dialog.getByLabel('Titre').fill('Choisir l’hébergement');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('tab', { name: 'Décisions' }).click();
+  await page.getByRole('button', { name: 'Choisir l’hébergement' }).click();
+  await expect(dialog.getByRole('button', { name: 'Enregistrer la décision' })).toBeDisabled();
+  await expect(dialog.getByText('Le champ « Décideur » doit être renseigné.')).toBeVisible();
+  await shot(page, '07-transition-bloquee');
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+
+  // 10. Fermeture complète de l'application.
+  await app.close();
+
+  // 11. Relance : l'espace est rouvert automatiquement avec ses données.
+  ({ app, page } = await launch(s));
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
+  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await expect(page.getByText('Méthode simple · v1.0.0')).toBeVisible();
+  const rowAfter = page.locator('.view-list tr[data-item-ref="A-1"]');
+  await expect(rowAfter).toContainText('Recenser les besoins');
+  await expect(rowAfter).toContainText('En cours');
+  await page.getByRole('tab', { name: 'Kanban' }).click();
+  await expect(page.locator('.kanban-col[data-state="en_cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
+
+  // 12. Historique : auteur, changement de statut, création.
+  await page.getByRole('tab', { name: 'Historique' }).click();
+  const history = page.locator('.project-history');
+  await expect(history).toContainText('Camille Test');
+  await expect(history).toContainText('À faire → En cours');
+  await shot(page, '08-historique-apres-redemarrage');
+
+  // 13. Fiche projet : champ avancé conservé.
+  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await expect(page.getByLabel('Objectif')).toHaveValue('Moderniser l’intranet municipal');
+  await expect(page.getByLabel('Code')).toHaveValue('INTRA');
+  await app.close();
+});
+
+test('changer d’espace puis rouvrir depuis la liste des espaces récents ; refus d’un dossier invalide', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Premier');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Premier'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Premier');
+
+  await page.getByRole('button', { name: 'Changer d’espace' }).click();
+  await expect(page.getByRole('heading', { name: 'Espaces récents' })).toBeVisible();
+
+  await page.getByPlaceholder('Chemin d’un espace existant').fill(s.root);
+  await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('ne contient pas d’espace de travail');
+
+  await page.getByRole('button', { name: /Premier/ }).first().click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Premier');
+  await app.close();
+
+  // Espace fermé volontairement puis application relancée : pas de réouverture forcée d'un espace absent.
+  ({ app, page } = await launch(s));
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Premier');
+  await app.close();
+});

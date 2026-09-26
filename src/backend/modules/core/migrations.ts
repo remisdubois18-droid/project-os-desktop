@@ -1,0 +1,156 @@
+/** Schéma du noyau. Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
+import type { Migration } from '../../db/migrations';
+
+export const coreMigrations: Migration[] = [
+  {
+    id: 'core.0001_init',
+    description: 'Espace, acteurs, méthodes, projets, objets, liens, propositions, historique',
+    up(db) {
+      db.exec(`
+        CREATE TABLE workspace_meta (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL
+        );
+
+        CREATE TABLE actors (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          first_seen_at TEXT NOT NULL,
+          last_seen_at TEXT NOT NULL
+        );
+
+        CREATE TABLE method_versions (
+          method_key TEXT NOT NULL,
+          version TEXT NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('draft', 'published', 'deprecated')),
+          origin TEXT NOT NULL CHECK (origin IN ('builtin', 'user', 'imported')),
+          name TEXT NOT NULL,
+          description TEXT NOT NULL DEFAULT '',
+          definition TEXT NOT NULL,
+          checksum TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          published_at TEXT,
+          published_by TEXT,
+          PRIMARY KEY (method_key, version)
+        );
+
+        -- Invariant : une version publiée est immuable (seul le passage à « deprecated » est permis).
+        CREATE TRIGGER method_versions_immutable
+        BEFORE UPDATE ON method_versions
+        WHEN OLD.status <> 'draft' AND (
+          NEW.definition IS NOT OLD.definition OR NEW.checksum IS NOT OLD.checksum
+          OR NEW.method_key IS NOT OLD.method_key OR NEW.version IS NOT OLD.version
+          OR NEW.status = 'draft'
+        )
+        BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: version de méthode publiée');
+        END;
+
+        CREATE TRIGGER method_versions_no_delete_published
+        BEFORE DELETE ON method_versions
+        WHEN OLD.status <> 'draft'
+        BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: version de méthode publiée');
+        END;
+
+        CREATE TABLE projects (
+          id TEXT PRIMARY KEY,
+          code TEXT UNIQUE,
+          name TEXT NOT NULL,
+          description TEXT NOT NULL DEFAULT '',
+          method_key TEXT NOT NULL,
+          method_version TEXT NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('active', 'closed', 'archived')),
+          fields TEXT NOT NULL DEFAULT '{}',
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1,
+          FOREIGN KEY (method_key, method_version) REFERENCES method_versions (method_key, version)
+        );
+
+        CREATE TABLE ref_counters (
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          prefix TEXT NOT NULL,
+          next INTEGER NOT NULL,
+          PRIMARY KEY (project_id, prefix)
+        );
+
+        CREATE TABLE items (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          type_key TEXT NOT NULL,
+          ref TEXT NOT NULL,
+          seq INTEGER NOT NULL,
+          title TEXT NOT NULL,
+          state TEXT,
+          fields TEXT NOT NULL DEFAULT '{}',
+          origin TEXT NOT NULL DEFAULT '{"kind":"manual"}',
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1,
+          deleted_at TEXT,
+          UNIQUE (project_id, ref)
+        );
+        CREATE INDEX items_project_type ON items (project_id, type_key);
+
+        CREATE TABLE links (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          from_id TEXT NOT NULL REFERENCES items (id),
+          to_id TEXT NOT NULL REFERENCES items (id),
+          kind TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          UNIQUE (from_id, to_id, kind)
+        );
+        CREATE INDEX links_to ON links (to_id);
+
+        CREATE TABLE proposals (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          source_kind TEXT NOT NULL,
+          source_id TEXT,
+          source_excerpt TEXT,
+          target_type_key TEXT NOT NULL,
+          payload TEXT NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('pending', 'accepted', 'rejected')),
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          decided_at TEXT,
+          decided_by TEXT,
+          decision_note TEXT,
+          result_item_id TEXT REFERENCES items (id)
+        );
+        CREATE INDEX proposals_project ON proposals (project_id, status);
+
+        CREATE TABLE events (
+          seq INTEGER PRIMARY KEY AUTOINCREMENT,
+          id TEXT NOT NULL UNIQUE,
+          at TEXT NOT NULL,
+          actor_id TEXT,
+          actor_name TEXT,
+          project_id TEXT,
+          entity_kind TEXT NOT NULL,
+          entity_id TEXT NOT NULL,
+          action TEXT NOT NULL,
+          changes TEXT NOT NULL DEFAULT '[]',
+          data TEXT,
+          correlation_id TEXT
+        );
+        CREATE INDEX events_project ON events (project_id, seq);
+        CREATE INDEX events_entity ON events (entity_id, seq);
+
+        -- Invariant : l'historique est en ajout seul.
+        CREATE TRIGGER events_no_update BEFORE UPDATE ON events
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: historique en ajout seul'); END;
+        CREATE TRIGGER events_no_delete BEFORE DELETE ON events
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: historique en ajout seul'); END;
+      `);
+    },
+  },
+];

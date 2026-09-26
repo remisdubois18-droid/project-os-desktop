@@ -1,0 +1,12 @@
+/**
+ * Registre des modules backend, dans l'ordre d'application des migrations.
+ * Ajouter un module = une ligne ici (responsable : coordination).
+ */
+import { backupModule } from './backup';
+import { coreModule } from './core';
+import { meetingsModule } from './meetings';
+import { shellModule } from './shell';
+import { studioModule } from './studio';
+import type { BackendModule } from './types';
+
+export const BACKEND_MODULES: BackendModule[] = [coreModule, shellModule, backupModule, studioModule, meetingsModule];

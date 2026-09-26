@@ -1,0 +1,288 @@
+/**
+ * Méthodes stockées dans l'espace : installation des méthodes fournies, brouillons,
+ * publication versionnée et immuable (UC-04, UC-13 ; invariant « publication sans modification
+ * silencieuse des projets existants »).
+ */
+import { PosError, type Issue } from '../../../core/contracts/errors';
+import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
+import {
+  METHOD_FORMAT,
+  METHOD_FORMAT_VERSION,
+  METHOD_KEY_PATTERN,
+  MethodDefinitionSchema,
+  SEMVER_PATTERN,
+  type MethodDefinition,
+  type MethodOrigin,
+  type MethodStatus,
+} from '../../../core/contracts/method';
+import { validateMethodDefinition } from '../../../core/domain/method-validation';
+import { bumpMinor, compareSemver, maxSemver } from '../../../core/domain/semver';
+import { slugify } from '../../../core/domain/text';
+import { BUILTIN_METHODS } from '../../../core/methods/builtin';
+import { checksumOf } from '../../util/hash';
+import type { WorkspaceSession } from '../../workspace/session';
+import { notFound } from './errors';
+
+interface MethodRow {
+  method_key: string;
+  version: string;
+  status: MethodStatus;
+  origin: MethodOrigin;
+  name: string;
+  description: string;
+  definition: string;
+  checksum: string;
+  created_at: string;
+  created_by: string;
+  published_at: string | null;
+  project_count: number;
+}
+
+const SELECT = `SELECT m.*, (SELECT COUNT(*) FROM projects p WHERE p.method_key = m.method_key AND p.method_version = m.version) AS project_count
+  FROM method_versions m`;
+
+export function emptyDefinition(key: string, version: string, name: string): MethodDefinition {
+  return {
+    format: METHOD_FORMAT,
+    formatVersion: METHOD_FORMAT_VERSION,
+    key,
+    version,
+    name,
+    description: '',
+    projectFields: [],
+    objectTypes: [],
+    workflows: [],
+    phases: [],
+    views: [],
+  };
+}
+
+export class MethodService {
+  private readonly cache = new Map<string, MethodDefinition>();
+
+  constructor(private readonly s: WorkspaceSession) {}
+
+  private summary(row: MethodRow): MethodVersionSummary {
+    return {
+      key: row.method_key,
+      version: row.version,
+      name: row.name,
+      description: row.description,
+      status: row.status,
+      origin: row.origin,
+      createdAt: row.created_at,
+      publishedAt: row.published_at,
+      projectCount: Number(row.project_count),
+    };
+  }
+
+  private row(key: string, version: string): MethodRow {
+    const row = this.s.db.get<MethodRow>(`${SELECT} WHERE m.method_key = ? AND m.version = ?`, key, version);
+    if (!row) throw notFound('Méthode', `${key}@${version}`);
+    return row;
+  }
+
+  private record(row: MethodRow): MethodVersionRecord {
+    return { ...this.summary(row), definition: this.parseDefinition(row), checksum: row.checksum };
+  }
+
+  private parseDefinition(row: MethodRow): MethodDefinition {
+    const cacheKey = `${row.method_key}@${row.version}`;
+    if (row.status !== 'draft') {
+      const cached = this.cache.get(cacheKey);
+      if (cached) return cached;
+    }
+    const def = JSON.parse(row.definition) as MethodDefinition;
+    if (row.status !== 'draft') {
+      if (checksumOf(def) !== row.checksum) {
+        throw new PosError('WORKSPACE_INVALID', `La méthode ${cacheKey} a été altérée (empreinte invalide).`, { method: cacheKey });
+      }
+      this.cache.set(cacheKey, def);
+    }
+    return def;
+  }
+
+  /** Installe les méthodes fournies absentes. Une version déjà présente n'est jamais remplacée. */
+  installBuiltins(defs: readonly MethodDefinition[] = BUILTIN_METHODS): string[] {
+    const installed: string[] = [];
+    this.s.tx(() => {
+      for (const def of defs) {
+        const v = validateMethodDefinition(def);
+        if (!v.ok) throw new Error(`Méthode fournie invalide ${def.key}@${def.version} : ${v.issues.map((i) => i.message).join(' ')}`);
+        const exists = this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ? AND version = ?', def.key, def.version);
+        if (exists) continue;
+        const now = this.s.now();
+        this.s.db.run(
+          `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by, published_at, published_by)
+           VALUES (?, ?, 'published', 'builtin', ?, ?, ?, ?, ?, 'Project OS', ?, 'Project OS')`,
+          def.key,
+          def.version,
+          def.name,
+          def.description,
+          JSON.stringify(def),
+          checksumOf(def),
+          now,
+          now,
+        );
+        this.s.record({ projectId: null, entityKind: 'method', entityId: `${def.key}@${def.version}`, action: 'installed', data: { origin: 'builtin' } });
+        installed.push(`${def.key}@${def.version}`);
+      }
+    });
+    return installed;
+  }
+
+  list(opts: { includeDrafts?: boolean } = {}): MethodVersionSummary[] {
+    const rows = this.s.db.all<MethodRow>(`${SELECT} WHERE ? = 1 OR m.status <> 'draft'`, opts.includeDrafts ? 1 : 0);
+    return rows
+      .map((r) => this.summary(r))
+      .sort((a, b) => (a.key === b.key ? compareSemver(b.version, a.version) : a.name.localeCompare(b.name, 'fr')));
+  }
+
+  get(key: string, version: string): MethodVersionRecord {
+    return this.record(this.row(key, version));
+  }
+
+  definition(key: string, version: string): MethodDefinition {
+    return this.parseDefinition(this.row(key, version));
+  }
+
+  latestPublished(key: string): string | null {
+    const rows = this.s.db.all<{ version: string }>(
+      `SELECT version FROM method_versions WHERE method_key = ? AND status = 'published'`,
+      key,
+    );
+    return maxSemver(rows.map((r) => r.version));
+  }
+
+  validate(definition: unknown): Issue[] {
+    return validateMethodDefinition(definition).issues;
+  }
+
+  private uniqueKey(base: string): string {
+    let key = base;
+    for (let i = 2; this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ?', key); i++) key = `${base}_${i}`;
+    return key;
+  }
+
+  createDraft(params: { from?: { key: string; version: string }; key?: string; version?: string; name?: string }): MethodVersionRecord {
+    return this.s.tx(() => {
+      let key: string;
+      let version: string;
+      let definition: MethodDefinition;
+      const source = params.from ? this.get(params.from.key, params.from.version) : null;
+
+      if (params.key !== undefined) {
+        if (!METHOD_KEY_PATTERN.test(params.key)) throw new PosError('VALIDATION', 'Clé de méthode invalide.', [{ path: 'key', message: 'Clé invalide.' }]);
+        if (params.key.startsWith('builtin.')) throw new PosError('VALIDATION', 'Le préfixe « builtin. » est réservé aux méthodes fournies.');
+      }
+      if (params.version !== undefined && !SEMVER_PATTERN.test(params.version)) {
+        throw new PosError('VALIDATION', 'Version attendue au format MAJEUR.MINEUR.CORRECTIF.');
+      }
+
+      if (source && (params.key === undefined || params.key === source.key) && !source.key.startsWith('builtin.')) {
+        // Nouvelle version d'une méthode de l'utilisateur.
+        key = source.key;
+        const versions = this.s.db.all<{ version: string }>('SELECT version FROM method_versions WHERE method_key = ?', key).map((r) => r.version);
+        version = params.version ?? bumpMinor(maxSemver(versions) ?? source.version);
+        definition = { ...structuredClone(source.definition), key, version, name: params.name ?? source.definition.name };
+      } else {
+        const name = params.name ?? (source ? `${source.name} (copie)` : 'Nouvelle méthode');
+        key = params.key ?? this.uniqueKey(`user.${slugify(name)}`);
+        if (params.key !== undefined && this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ?', key)) {
+          throw new PosError('CONFLICT', `Une méthode utilise déjà la clé ${key}.`);
+        }
+        version = params.version ?? '1.0.0';
+        definition = source
+          ? { ...structuredClone(source.definition), key, version, name }
+          : emptyDefinition(key, version, name);
+      }
+
+      if (this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ? AND version = ?', key, version)) {
+        throw new PosError('CONFLICT', `La version ${version} de la méthode ${key} existe déjà.`);
+      }
+      const now = this.s.now();
+      this.s.db.run(
+        `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by)
+         VALUES (?, ?, 'draft', 'user', ?, ?, ?, ?, ?, ?)`,
+        key,
+        version,
+        definition.name,
+        definition.description,
+        JSON.stringify(definition),
+        checksumOf(definition),
+        now,
+        this.s.actor.name,
+      );
+      this.s.record({
+        projectId: null,
+        entityKind: 'method',
+        entityId: `${key}@${version}`,
+        action: 'draft_created',
+        data: { from: params.from ?? null },
+      });
+      return this.get(key, version);
+    });
+  }
+
+  updateDraft(key: string, version: string, input: unknown): MethodVersionRecord {
+    return this.s.tx(() => {
+      const row = this.row(key, version);
+      if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Une version publiée ne peut plus être modifiée : créez une nouvelle version.');
+      const parsed = MethodDefinitionSchema.safeParse(input);
+      if (!parsed.success) {
+        throw new PosError(
+          'VALIDATION',
+          'La définition de méthode est mal formée.',
+          parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),
+        );
+      }
+      const definition: MethodDefinition = { ...parsed.data, key, version };
+      const checksum = checksumOf(definition);
+      if (checksum === row.checksum) return this.record(row);
+      this.s.db.run(
+        'UPDATE method_versions SET name = ?, description = ?, definition = ?, checksum = ? WHERE method_key = ? AND version = ?',
+        definition.name,
+        definition.description,
+        JSON.stringify(definition),
+        checksum,
+        key,
+        version,
+      );
+      this.s.record({ projectId: null, entityKind: 'method', entityId: `${key}@${version}`, action: 'draft_updated', data: { checksum } });
+      return this.get(key, version);
+    });
+  }
+
+  deleteDraft(key: string, version: string): null {
+    return this.s.tx(() => {
+      const row = this.row(key, version);
+      if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Seul un brouillon peut être supprimé.');
+      this.s.db.run('DELETE FROM method_versions WHERE method_key = ? AND version = ?', key, version);
+      this.s.record({ projectId: null, entityKind: 'method', entityId: `${key}@${version}`, action: 'draft_deleted' });
+      return null;
+    });
+  }
+
+  publish(key: string, version: string): MethodVersionRecord {
+    return this.s.tx(() => {
+      const row = this.row(key, version);
+      if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version est déjà publiée.');
+      const v = validateMethodDefinition(JSON.parse(row.definition));
+      if (!v.ok) throw new PosError('VALIDATION', 'La méthode contient des erreurs à corriger avant publication.', v.issues);
+      const latest = this.latestPublished(key);
+      if (latest && compareSemver(version, latest) <= 0) {
+        throw new PosError('VALIDATION', `La version doit être supérieure à la dernière version publiée (${latest}).`);
+      }
+      const now = this.s.now();
+      this.s.db.run(
+        `UPDATE method_versions SET status = 'published', published_at = ?, published_by = ? WHERE method_key = ? AND version = ?`,
+        now,
+        this.s.actor.name,
+        key,
+        version,
+      );
+      this.s.record({ projectId: null, entityKind: 'method', entityId: `${key}@${version}`, action: 'published', data: { checksum: row.checksum } });
+      return this.get(key, version);
+    });
+  }
+}

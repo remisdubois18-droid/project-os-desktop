@@ -1,0 +1,180 @@
+/**
+ * Création guidée d'un projet (UC-04, UC-05) : 1) choix explicite d'une méthode et de sa version,
+ * 2) informations minimales, avec paramètres avancés facultatifs sans perte de saisie.
+ */
+import { useMemo, useState, type FormEvent } from 'react';
+import type { FieldValue, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
+import { compareSemver } from '../../../core/domain/semver';
+import { ApiError, call, toApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { FieldInput } from '../../components/FieldInput';
+import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
+
+function latestByKey(methods: MethodVersionSummary[]): MethodVersionSummary[] {
+  const byKey = new Map<string, MethodVersionSummary>();
+  for (const m of methods.filter((x) => x.status === 'published')) {
+    const cur = byKey.get(m.key);
+    if (!cur || compareSemver(m.version, cur.version) > 0) byKey.set(m.key, m);
+  }
+  return [...byKey.values()].sort((a, b) => (a.origin === b.origin ? a.name.localeCompare(b.name, 'fr') : a.origin === 'builtin' ? -1 : 1));
+}
+
+function MethodSummary({ record }: { record: MethodVersionRecord | undefined }) {
+  if (!record) return null;
+  const d = record.definition;
+  return (
+    <div className="method-summary">
+      <div>
+        <strong>Contenu :</strong> {d.objectTypes.map((t) => t.pluralLabel).join(', ') || 'aucun type d’objet'}
+      </div>
+      <div>
+        <strong>Vues :</strong> {d.views.map((v) => v.label).join(', ') || 'aucune'}
+      </div>
+      <div>
+        <strong>Phases :</strong> {d.phases.length ? d.phases.map((p) => p.label).join(' → ') : 'aucune phase imposée'}
+      </div>
+    </div>
+  );
+}
+
+export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+  const methods = useQuery(() => call('methods.list'), []);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [methodKey, setMethodKey] = useState<string | null>(null);
+  const [version, setVersion] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [description, setDescription] = useState('');
+  const [advanced, setAdvanced] = useState(false);
+  const [fields, setFields] = useState<Record<string, FieldValue>>({});
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const choices = useMemo(() => latestByKey(methods.data ?? []), [methods.data]);
+  const selectedKey = methodKey ?? choices[0]?.key ?? null;
+  const versions = (methods.data ?? []).filter((m) => m.key === selectedKey && m.status === 'published').sort((a, b) => compareSemver(b.version, a.version));
+  const selectedVersion = version ?? versions[0]?.version ?? null;
+  const record = useQuery(
+    () => (selectedKey && selectedVersion ? call('methods.get', { key: selectedKey, version: selectedVersion }) : Promise.resolve(undefined)),
+    [selectedKey, selectedVersion],
+  );
+  const fieldIssues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedKey || !selectedVersion) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const p = await call('projects.create', {
+        name,
+        methodKey: selectedKey,
+        methodVersion: selectedVersion,
+        ...(code.trim() ? { code } : {}),
+        ...(description.trim() ? { description } : {}),
+        fields,
+      });
+      onCreated(p.id);
+    } catch (err) {
+      setError(toApiError(err));
+      // Une erreur sur un champ avancé ouvre la section pour la montrer.
+      if (toApiError(err).issues.some((i) => i.path?.startsWith('fields.'))) setAdvanced(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      title={step === 1 ? 'Nouveau projet — choisir une méthode' : 'Nouveau projet — informations'}
+      onClose={onClose}
+      wide
+      footer={
+        step === 1 ? (
+          <>
+            <Button onClick={onClose}>Annuler</Button>
+            <Button variant="primary" disabled={!selectedKey} onClick={() => setStep(2)}>
+              Continuer
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button onClick={() => setStep(1)}>Retour</Button>
+            <Button variant="primary" type="submit" form="new-project-form" disabled={busy || !name.trim()}>
+              Créer le projet
+            </Button>
+          </>
+        )
+      }
+    >
+      {methods.loading && !methods.data && <Spinner />}
+      <ErrorBanner error={methods.error} />
+      {step === 1 && (
+        <fieldset className="method-choices">
+          <legend>Méthode du projet</legend>
+          {choices.map((m) => (
+            <label key={m.key} className={m.key === selectedKey ? 'method-choice selected' : 'method-choice'}>
+              <input
+                type="radio"
+                name="method"
+                value={m.key}
+                checked={m.key === selectedKey}
+                onChange={() => {
+                  setMethodKey(m.key);
+                  setVersion(null);
+                  setFields({});
+                }}
+              />
+              <span className="method-choice-body">
+                <span className="method-choice-title">
+                  {m.name} <span className="muted">v{m.version}</span>
+                  {m.origin !== 'builtin' && <span className="muted"> · méthode de l’espace</span>}
+                </span>
+                <span className="muted">{m.description}</span>
+                {m.key === selectedKey && <MethodSummary record={record.data} />}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {step === 2 && (
+        <form id="new-project-form" onSubmit={submit}>
+          <ErrorBanner error={error} />
+          <p className="muted">
+            Méthode : <strong>{record.data?.name}</strong> v{selectedVersion}. Seul le nom est obligatoire.
+          </p>
+          <FormField label="Nom du projet" htmlFor="np-name" required error={fieldIssues.get('name')}>
+            <input id="np-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} autoFocus />
+          </FormField>
+          <button type="button" className="disclosure" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
+            {advanced ? '▾' : '▸'} Paramètres avancés
+          </button>
+          <div hidden={!advanced} className="advanced">
+            <div className="form-grid">
+              <FormField label="Code du projet" htmlFor="np-code" hint="Identifiant court et unique, facultatif.">
+                <input id="np-code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={40} />
+              </FormField>
+              <FormField label="Version de la méthode" htmlFor="np-version">
+                <select id="np-version" value={selectedVersion ?? ''} onChange={(e) => setVersion(e.target.value)}>
+                  {versions.map((v) => (
+                    <option key={v.version} value={v.version}>
+                      {v.version}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            </div>
+            <FormField label="Description" htmlFor="np-desc">
+              <textarea id="np-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+            </FormField>
+            {record.data?.definition.projectFields.map((f) => (
+              <FormField key={f.key} label={f.label} htmlFor={`np-f-${f.key}`} required={f.required} hint={f.description} error={fieldIssues.get(`fields.${f.key}`)}>
+                <FieldInput def={f} id={`np-f-${f.key}`} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} />
+              </FormField>
+            ))}
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}

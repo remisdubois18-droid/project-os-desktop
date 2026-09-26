@@ -1,0 +1,34 @@
+/**
+ * Agrégat de l'API interne. Chaque module déclare ses méthodes dans son propre fichier ;
+ * ce fichier se contente de les assembler (une ligne par module).
+ */
+import type { PosErrorData } from '../errors';
+import type { ParamSchemas } from './common';
+import { coreParams, type CoreApi } from './core';
+import { shellParams, type ShellApi } from './shell';
+import { backupParams, type BackupApi } from './backup';
+import { studioParams, type StudioApi } from './studio';
+import { meetingsParams, type MeetingsApi } from './meetings';
+
+export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi;
+export type ApiMethod = keyof ApiSpec & string;
+export type ApiParams<M extends ApiMethod> = ApiSpec[M]['params'];
+export type ApiParsedParams<M extends ApiMethod> = ApiSpec[M]['parsed'];
+export type ApiResult<M extends ApiMethod> = ApiSpec[M]['result'];
+
+export type ApiResponse<T = unknown> = { ok: true; data: T } | { ok: false; error: PosErrorData };
+
+/** Schémas de paramètres par module (validation à la frontière IPC). */
+export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
+  core: coreParams,
+  shell: shellParams,
+  backup: backupParams,
+  studio: studioParams,
+  meetings: meetingsParams,
+};
+
+/** Toutes les méthodes connues → schéma de paramètres. */
+export const API_PARAM_SCHEMAS: ParamSchemas = Object.assign({}, ...Object.values(API_MODULE_PARAMS));
+
+export { coreParams, shellParams, backupParams, studioParams, meetingsParams };
+export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi };
