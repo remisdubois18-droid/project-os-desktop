@@ -610,6 +610,27 @@ describe('relance 3 (NOUVEAU-J2-2, J2-3, J2-5)', () => {
     db().exec('DROP TRIGGER echec_restauration');
   });
 
+  it('échec après la création du fichier, retrait impossible : message, résumé et issue « fichier créé » (NOUVEAU-J4-1)', async () => {
+    await action('Recenser');
+    const c = await connect();
+    expect(existsSync(file)).toBe(false);
+    // Fonction SQL de test : remplace le fichier créé par un dossier juste avant l'échec, pour que son retrait échoue.
+    db().db.function('j_bloquer_retrait', () => {
+      rmSync(file, { force: true });
+      mkdirSync(join(file, 'occupe'), { recursive: true });
+      return 0;
+    });
+    db().exec(`CREATE TEMP TRIGGER echec_creation BEFORE INSERT ON events WHEN NEW.entity_kind = 'connector_sync' AND NEW.data NOT LIKE '%"error"%' BEGIN SELECT j_bloquer_retrait(); SELECT RAISE(ABORT, 'panne après écriture'); END;`);
+    const err = await apply(c.id, await analyse(c.id)).catch((e) => e);
+    expect(err.message).toContain('Project OS n’a pas été modifié, mais le fichier « suivi.csv » a été créé et il n’a pas pu être retiré');
+    const failed = (await app.call('connectors.syncs', { connectionId: c.id }))[0]!;
+    expect(failed).toMatchObject({ outcome: 'failed', fileOutcome: 'created', previousCopy: null });
+    expect((await app.call('connectors.get', { id: c.id })).lastSync).toMatchObject({ outcome: 'failed', fileOutcome: 'created' });
+    const summary = (await app.call('history.list', { projectId, limit: 1 }))[0]!.data as { summary: string };
+    expect(summary.summary).toContain('mais le fichier « suivi.csv » créé n’a pas pu être remis en état');
+    db().exec('DROP TRIGGER echec_creation');
+  });
+
   it('fichier à fins de ligne LF avec un CRLF dans une cellule : les lignes ajoutées finissent par LF', async () => {
     const a1 = await action('Recenser');
     const cfg: SpreadsheetConfig = { typeKey: 'action', idColumn: 'Ref', fields: [{ target: 'title', column: 'Titre', master: 'project' }] };
