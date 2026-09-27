@@ -451,4 +451,4 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheur : `trig_01WiW5aQJPs4vez6stbsXyad`, tiré puis supprimé.
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T08:38:26.572500342Z`,
   `session_id = cse_01ANMFnwm1563gqy1ZdHoxgW`.
-- Résultat : **livrée**. Accusé de réception : attendu dans la fiche I (« LIV-20260927-0838-I-CLOTURE reçu »).
+- Résultat : **livrée**. Accusé de réception : **reçu** (fiche I : notification 08:38:26Z, accusé écrit à 08:38:48Z ; commit `cff2f09`, 2026-09-27T08:38:48Z, fiche seule, intégré).
