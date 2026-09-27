@@ -1,0 +1,240 @@
+/**
+ * Section d'espace « Connecteurs » (UC-39) : connexions de chaque projet et leur état (dernière synchronisation,
+ * erreurs, conflits en attente), création et modification d'une connexion, analyse puis application confirmée,
+ * historique des synchronisations, retrait motivé. Aucun onglet de projet tant que l'écart EC-21 n'est pas livré.
+ */
+import { useId, useState } from 'react';
+import type { ConnectorSummary } from '../../../core/contracts/api/connectors';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
+import { ConnectionForm } from './ConnectionForm';
+import { KIND_LABELS, MASTER_LABELS } from './labels';
+import { SyncHistory } from './SyncHistory';
+import { SyncPanel } from './SyncPanel';
+
+type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'edit'; id: string } | { kind: 'sync'; id: string } | { kind: 'detail'; id: string };
+
+function StateCell({ c }: { c: ConnectorSummary }) {
+  if (!c.lastSync) return <Badge tone="neutral">Jamais synchronisée</Badge>;
+  return (
+    <div className="connectors-state">
+      <span>
+        {formatDateTime(c.lastSync.at)} par {c.lastSync.by}
+      </span>
+      {c.lastSync.outcome === 'failed' ? (
+        <Badge tone="danger" title={c.lastSync.error ?? undefined}>
+          Échec : rien n’a été modifié
+        </Badge>
+      ) : (
+        <Badge tone="success">Appliquée</Badge>
+      )}
+      {c.lastSync.outcome === 'failed' && c.lastSync.error && <span className="connectors-error">{c.lastSync.error}</span>}
+      {c.pendingConflicts > 0 && <Badge tone="warning">{c.pendingConflicts} conflit(s) en attente</Badge>}
+      {c.lastSync.outcome === 'applied' && c.lastSync.counts.errors > 0 && <Badge tone="warning">{c.lastSync.counts.errors} ligne(s) en erreur</Badge>}
+    </div>
+  );
+}
+
+export function ConnectorsPage() {
+  const uid = useId();
+  const [mode, setMode] = useState<Mode>({ kind: 'none' });
+  const [archiving, setArchiving] = useState<ConnectorSummary | null>(null);
+  const list = useQuery(() => call('connectors.list'), [], (n) => n.some((x) => x.entityKind === 'connector' || x.entityKind === 'connector_sync' || x.entityKind === 'project'));
+  const selected = 'id' in mode ? list.data?.find((c) => c.id === mode.id) ?? null : null;
+  const selectedProject = useQuery(() => (selected ? call('projects.get', { id: selected.projectId }) : Promise.resolve(null)), [selected?.projectId]);
+  const fieldLabel = (target: string): string => {
+    if (target === 'title') return 'Titre';
+    if (target === 'state') return 'Statut';
+    if (target === 'phase') return 'Phase';
+    const type = selectedProject.data?.method.definition.objectTypes.find((t) => t.key === selected?.typeKey);
+    return type?.fields.find((f) => f.key === target.slice(6))?.label ?? target.slice(6);
+  };
+
+  return (
+    <div className="page connectors">
+      <header className="page-header">
+        <div>
+          <h1>Connecteurs</h1>
+          <p className="muted">
+            Échangez avec d’autres outils par des fichiers que vous choisissez : un tableur d’échange synchronisé dans les deux sens, un agenda exporté. Aucun
+            réseau, aucun compte ; chaque synchronisation est analysée, puis appliquée après votre confirmation.
+          </p>
+        </div>
+        <Button variant="primary" onClick={() => setMode({ kind: 'new' })}>
+          Nouvelle connexion
+        </Button>
+      </header>
+
+      {mode.kind === 'new' && <ConnectionForm onDone={(c) => setMode({ kind: 'detail', id: c.id })} onCancel={() => setMode({ kind: 'none' })} />}
+
+      {list.loading && !list.data && <Spinner />}
+      <ErrorBanner error={list.error} />
+      {list.data && list.data.length === 0 && mode.kind !== 'new' && (
+        <EmptyState title="Aucune connexion" action={<Button onClick={() => setMode({ kind: 'new' })}>Créer une connexion</Button>}>
+          Une connexion relie un projet à un fichier : tableur d’échange (CSV) ou agenda (ICS).
+        </EmptyState>
+      )}
+      {list.data && list.data.length > 0 && (
+        <div className="table-wrap">
+          <table className="table connectors-list" aria-labelledby={`${uid}-caption`}>
+            <caption id={`${uid}-caption`} className="sr-only">
+              Connexions de l’espace
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Connexion</th>
+                <th scope="col">Projet</th>
+                <th scope="col">Genre</th>
+                <th scope="col">Fichier</th>
+                <th scope="col">Dernière synchronisation</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.data.map((c) => (
+                <tr key={c.id} data-connection={c.label} aria-current={selected?.id === c.id ? 'true' : undefined}>
+                  <td>
+                    <strong>{c.label}</strong>
+                    {c.typeLabel && <div className="muted">{c.typeLabel}</div>}
+                  </td>
+                  <td>{c.projectName}</td>
+                  <td>{KIND_LABELS[c.kind]}</td>
+                  <td title={c.filePath}>{c.fileName}</td>
+                  <td>
+                    <StateCell c={c} />
+                  </td>
+                  <td>
+                    <div className="connectors-actions">
+                      <Button size="sm" variant="primary" aria-label={`Synchroniser « ${c.label} »`} onClick={() => setMode({ kind: 'sync', id: c.id })}>
+                        Synchroniser
+                      </Button>
+                      <Button size="sm" aria-label={`Détail de « ${c.label} »`} onClick={() => setMode({ kind: 'detail', id: c.id })}>
+                        Détail
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {selected && mode.kind === 'sync' && <SyncPanel key={selected.id} connection={selected} onClose={() => setMode({ kind: 'detail', id: selected.id })} />}
+      {selected && mode.kind === 'edit' && (
+        <ConnectionForm existing={selected} onDone={(c) => setMode({ kind: 'detail', id: c.id })} onCancel={() => setMode({ kind: 'detail', id: selected.id })} />
+      )}
+      {selected && (mode.kind === 'detail' || mode.kind === 'sync') && (
+        <section className="connectors-card" aria-labelledby={`${uid}-detail`}>
+          <div className="connectors-head">
+            <h2 id={`${uid}-detail`}>Connexion « {selected.label} »</h2>
+            <div className="connectors-actions">
+              {mode.kind === 'detail' && (
+                <Button variant="primary" onClick={() => setMode({ kind: 'sync', id: selected.id })}>
+                  Analyser la synchronisation
+                </Button>
+              )}
+              <Button onClick={() => setMode({ kind: 'edit', id: selected.id })}>Modifier</Button>
+              <Button variant="danger" onClick={() => setArchiving(selected)}>
+                Retirer…
+              </Button>
+            </div>
+          </div>
+          <dl className="connectors-facts">
+            <div>
+              <dt>Projet</dt>
+              <dd>{selected.projectName}</dd>
+            </div>
+            <div>
+              <dt>Genre</dt>
+              <dd>{KIND_LABELS[selected.kind]}</dd>
+            </div>
+            <div>
+              <dt>Fichier</dt>
+              <dd>{selected.filePath}</dd>
+            </div>
+            <div>
+              <dt>Objets reliés</dt>
+              <dd>{selected.linked}</dd>
+            </div>
+          </dl>
+          {selected.spreadsheet && (
+            <div className="table-wrap">
+              <table className="table">
+                <caption className="connectors-caption">
+                  Correspondances ({selected.typeLabel}) — colonne des références : « {selected.spreadsheet.idColumn} »
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Colonne du fichier</th>
+                    <th scope="col">Champ</th>
+                    <th scope="col">Système maître</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selected.spreadsheet.fields.map((f) => (
+                    <tr key={f.target}>
+                      <td>{f.column}</td>
+                      <td>{fieldLabel(f.target)}</td>
+                      <td>{MASTER_LABELS[f.master]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {selected.calendar && (
+            <p>
+              Agenda « {selected.calendar.calendarName} » :{' '}
+              {[selected.calendar.include.actions && 'échéances des actions', selected.calendar.include.milestones && 'jalons de phase', selected.calendar.include.meetings && 'réunions']
+                .filter(Boolean)
+                .join(', ')}{' '}
+              (Project OS maître).
+            </p>
+          )}
+          <h3>Historique des synchronisations</h3>
+          <SyncHistory connectionId={selected.id} />
+        </section>
+      )}
+
+      {archiving && <ArchiveDialog connection={archiving} onClose={() => setArchiving(null)} onDone={() => { setArchiving(null); setMode({ kind: 'none' }); }} />}
+    </div>
+  );
+}
+
+function ArchiveDialog({ connection, onClose, onDone }: { connection: ConnectorSummary; onClose: () => void; onDone: () => void }) {
+  const uid = useId();
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<ApiError | null>(null);
+  const submit = async () => {
+    try {
+      await call('connectors.archive', { id: connection.id, rev: connection.rev, reason: reason.trim() });
+      onDone();
+    } catch (e) {
+      setError(toApiError(e));
+    }
+  };
+  return (
+    <Modal
+      title={`Retirer la connexion « ${connection.label} »`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="danger" disabled={!reason.trim()} onClick={() => void submit()}>
+            Retirer la connexion
+          </Button>
+          <Button variant="ghost" onClick={onClose}>
+            Annuler
+          </Button>
+        </>
+      }
+    >
+      <p>La connexion ne se synchronisera plus. Les objets, le fichier et l’historique sont conservés ; rien n’est supprimé.</p>
+      <FormField label="Motif" htmlFor={`${uid}-reason`} required>
+        <textarea id={`${uid}-reason`} value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
+      </FormField>
+      <ErrorBanner error={error} />
+    </Modal>
+  );
+}
