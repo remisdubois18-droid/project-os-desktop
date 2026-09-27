@@ -141,4 +141,6 @@ la méthode, pas par chaque utilisateur (écart EC-13, UC-08 : « l'administrate
 présentation seulement ; noms de fichiers réservés par Windows (`CON`, `NUL`, `COM1`…, liste de la documentation
 Microsoft telle que connue, non consultable depuis l'environnement de développement : à confirmer en recette) : jamais
 produits par le logiciel, acceptés dans une sauvegarde ou une extension, refusés seulement à la restauration sous
-Windows avec un message explicite (revue de la coordination, NOUVEAU-C-1 à C-3).
+Windows avec un message explicite (revue de la coordination, NOUVEAU-C-1 à C-3) ; classeur XLSX d'un connecteur
+(écart EC-30) : une seule feuille synchronisée, toujours nommée dans la connexion ; cellule à formule jamais remplacée ;
+ligne retirée vidée sans décalage ; lignes ajoutées après la dernière ligne remplie.

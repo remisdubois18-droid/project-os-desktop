@@ -1,21 +1,46 @@
 /**
- * Fichiers d'échange des connecteurs (UC-39) : lecture (réutilise le décodage et la lecture CSV de l'import,
+ * Fichiers d'échange des connecteurs (UC-39) : lecture (réutilise le décodage et la lecture CSV et XLSX de l'import,
  * `core/imports`), écriture sûre (fichier temporaire, contrôle que le fichier n'a pas changé depuis l'analyse, copie de
  * la version précédente dans l'espace, renommage), messages lisibles en cas de fichier verrouillé ou protégé.
+ * Classeur XLSX (écart EC-30) : une seule feuille est synchronisée ; seules ses cellules synchronisées changent
+ * (`core/connectors/xlsx-sheet.ts`), toutes les autres parties du classeur sont reprises avec un contenu identique.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join } from 'node:path';
-import { CONNECTOR_MAX_BYTES } from '../../../core/contracts/api/connectors';
-import type { ImportDelimiter } from '../../../core/contracts/api/imports';
+import { CONNECTOR_DEFAULT_SHEET, CONNECTOR_MAX_BYTES } from '../../../core/contracts/api/connectors';
+import { IMPORT_MAX_XLSX_PART_BYTES, type ImportDelimiter } from '../../../core/contracts/api/imports';
 import { PosError } from '../../../core/contracts/errors';
-import { readCsvCell } from '../../../core/domain/csv';
+import { CsvVerbatim, readCsvCell } from '../../../core/domain/csv';
 import { slugify } from '../../../core/domain/text';
-import type { SheetTable } from '../../../core/connectors';
-import { decodeBytes, detectDelimiter, encodeWindows1252, parseCsv, tableFromRecords, type DecodedText } from '../../../core/imports';
+import { editSheetXml, minimalWorkbook, type SheetPart, type SheetTable, type XlsxSheetEdits } from '../../../core/connectors';
+import { dateStyles, decodeBytes, detectDelimiter, encodeWindows1252, parseCsv, readSheet, sharedStrings, tableFromRecords, workbookSheets, type DecodedText } from '../../../core/imports';
 import { writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
+import { ZipReader, ZipWriter } from '../../util/zip';
+
+/** Formats du tableur d'échange, selon l'extension du fichier. */
+export type ExchangeFormat = 'csv' | 'xlsx';
+
+/** Nom de la feuille d'un nouveau classeur d'échange, sans feuille choisie (contrat). */
+export const DEFAULT_SHEET_NAME = CONNECTOR_DEFAULT_SHEET;
+
+/** Classeur XLSX lu : octets d'origine (toutes les parties reprises à la réécriture) et feuille synchronisée. */
+export interface ExchangeWorkbook {
+  bytes: Uint8Array;
+  sheets: string[];
+  sheet: string;
+  /** Partie de la feuille dans l'archive (ex. `xl/worksheets/sheet1.xml`). */
+  sheetPath: string;
+  /** Styles de cellule au format date, système de dates : une date écrite dans une cellule datée reste une date. */
+  dates: Set<number>;
+  date1904: boolean;
+}
 
 export interface ExchangeFile {
+  format: ExchangeFormat;
+  /** Classeur XLSX ; `null` pour un CSV (les champs d'encodage ci-dessous ne concernent que le CSV). */
+  workbook: ExchangeWorkbook | null;
   /** Tableau (logique de l'import) et enregistrements bruts, pour réécrire à l'identique ce qui ne change pas. */
   table: SheetTable;
   sha256: string;
@@ -49,17 +74,27 @@ export function readBytes(path: string): Uint8Array | null {
   }
 }
 
-/** Refus d'un autre format que CSV, identique à la création d'une connexion et à la lecture. */
-export const CSV_ONLY_MESSAGE = 'Le tableur d’échange s’écrit en CSV : enregistrez la feuille au format CSV depuis votre tableur, puis choisissez ce fichier.';
+/** Refus d'un autre format que CSV ou XLSX, identique à la création d'une connexion et à la lecture. */
+export const EXCHANGE_FORMAT_MESSAGE =
+  'Le tableur d’échange est un fichier CSV ou un classeur Excel (.xlsx) : enregistrez la feuille dans l’un de ces formats depuis votre tableur, puis choisissez ce fichier.';
+
+/** Format d'un fichier d'échange selon son extension, `null` s'il n'est pas pris en charge. */
+export function exchangeFormat(path: string): ExchangeFormat | null {
+  const ext = extname(path).toLowerCase();
+  return ext === '.csv' ? 'csv' : ext === '.xlsx' ? 'xlsx' : null;
+}
 
 /**
- * Tableur d'échange CSV : décodage (UTF-8 avec ou sans BOM, Windows-1252), séparateur détecté, tableau. `ownFile` :
+ * Tableur d'échange. CSV : décodage (UTF-8 avec ou sans BOM, Windows-1252), séparateur détecté, tableau. `ownFile` :
  * fichier déjà écrit par Project OS, relu par `readCsvCell` (aller-retour fidèle) ; sinon lu tel quel, comme l'import.
+ * XLSX : feuille `sheet` (par défaut la première), lue comme à l'import (valeurs enregistrées, dates en `AAAA-MM-JJ`).
  */
-export function readExchange(path: string, ownFile: boolean): ExchangeFile | null {
-  if (extname(path).toLowerCase() !== '.csv') throw new PosError('UNSUPPORTED', CSV_ONLY_MESSAGE);
+export function readExchange(path: string, ownFile: boolean, sheet?: string): ExchangeFile | null {
+  const format = exchangeFormat(path);
+  if (!format) throw new PosError('UNSUPPORTED', EXCHANGE_FORMAT_MESSAGE);
   const bytes = readBytes(path);
   if (!bytes) return null;
+  if (format === 'xlsx') return readWorkbook(bytes, sheet);
   const decoded = decodeBytes(bytes, 'auto');
   if (decoded.encoding === 'utf-16le') throw new PosError('UNSUPPORTED', 'Ce fichier est en UTF-16 : enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».');
   const delimiter = decoded.text.trim() ? detectDelimiter(decoded.text).delimiter : ';';
@@ -69,7 +104,158 @@ export function readExchange(path: string, ownFile: boolean): ExchangeFile | nul
   if (ownFile) for (const r of table.rows) r.cells = r.cells.map(readCsvCell);
   // Fin de ligne des lignes ajoutées : celle qui termine les enregistrements (pas celle d'une cellule, NOUVEAU-J2-5).
   const eol = (parsed.records.find((r) => r.end)?.end ?? '\r\n') as ExchangeFile['eol'];
-  return { table, sha256: sha256(bytes), size: bytes.length, delimiter, encoding: decoded.encoding, bom: decoded.bom, eol, ascii: bytes.every((b) => b < 0x80) };
+  return { format, workbook: null, table, sha256: sha256(bytes), size: bytes.length, delimiter, encoding: decoded.encoding, bom: decoded.bom, eol, ascii: bytes.every((b) => b < 0x80) };
+}
+
+/** Taille décompressée maximale de l'ensemble d'un classeur d'échange (protection contre les archives piégées). */
+const WORKBOOK_MAX_TOTAL_BYTES = 4 * IMPORT_MAX_XLSX_PART_BYTES;
+
+const unreadableWorkbook = (detail: string) =>
+  new PosError('VALIDATION', 'Ce fichier n’est pas un classeur XLSX lisible (archive endommagée, protégée par mot de passe ou d’un autre format).', { detail });
+
+/**
+ * Parties d'un classeur (dans l'ordre de l'archive), contenu contrôlé. Lues depuis une copie temporaire des octets
+ * déjà lus : le contenu analysé est exactement celui dont l'empreinte est contrôlée à l'écriture.
+ */
+function workbookEntries(bytes: Uint8Array): { name: string; data: Buffer }[] {
+  const dir = mkdtempSync(join(tmpdir(), 'pos-connecteur-'));
+  try {
+    const copy = join(dir, 'classeur.xlsx');
+    writeFileSync(copy, bytes);
+    let zip: ZipReader;
+    try {
+      zip = ZipReader.open(copy);
+    } catch (e) {
+      throw unreadableWorkbook(e instanceof Error ? e.message : String(e));
+    }
+    try {
+      const total = zip.entries.reduce((n, e) => n + e.size, 0);
+      if (total > WORKBOOK_MAX_TOTAL_BYTES) throw new PosError('VALIDATION', `Le classeur est trop volumineux une fois décompressé (plus de ${WORKBOOK_MAX_TOTAL_BYTES / 1024 / 1024} Mo) pour un connecteur.`);
+      const names = new Set<string>();
+      return zip.entries.map((e) => {
+        if (names.has(e.name)) throw unreadableWorkbook(`partie en double : ${e.name}`);
+        names.add(e.name);
+        try {
+          return { name: e.name, data: zip.read(e) };
+        } catch (err) {
+          throw unreadableWorkbook(err instanceof Error ? err.message : String(err));
+        }
+      });
+    } finally {
+      zip.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function readWorkbook(bytes: Uint8Array, sheetName: string | undefined): ExchangeFile {
+  const entries = workbookEntries(bytes);
+  const part = (name: string, optional = false): string | null => {
+    const e = entries.find((x) => x.name === name);
+    if (!e) {
+      if (optional) return null;
+      throw unreadableWorkbook(`partie absente : ${name}`);
+    }
+    if (e.data.length > IMPORT_MAX_XLSX_PART_BYTES) throw new PosError('VALIDATION', `La feuille est trop volumineuse pour un connecteur (${name}).`);
+    return e.data.toString('utf8');
+  };
+  try {
+    const { sheets, date1904 } = workbookSheets(part('xl/workbook.xml')!, part('xl/_rels/workbook.xml.rels')!);
+    if (!sheets.length) throw unreadableWorkbook('aucune feuille');
+    const chosen = sheetName ? sheets.find((x) => x.name === sheetName) : sheets[0];
+    if (!chosen) {
+      throw new PosError('VALIDATION', `La feuille « ${sheetName} » n’existe pas dans ce classeur (feuilles : ${sheets.map((x) => `« ${x.name} »`).join(', ')}). Choisissez-en une autre dans la connexion.`);
+    }
+    const strings = part('xl/sharedStrings.xml', true);
+    const styles = part('xl/styles.xml', true);
+    const dates = styles ? dateStyles(styles) : new Set<number>();
+    const parsed = readSheet(part(chosen.path)!, strings ? sharedStrings(strings) : [], dates, date1904);
+    // Enregistrements par numéro de ligne du tableur : les lignes conservées gardent leur numéro à la réécriture.
+    const table: SheetTable = { ...tableFromRecords(parsed), raw: { records: parsed.records, delimiter: ';' } };
+    return {
+      format: 'xlsx',
+      workbook: { bytes, sheets: sheets.map((x) => x.name), sheet: chosen.name, sheetPath: chosen.path, dates, date1904 },
+      table,
+      sha256: sha256(bytes),
+      size: bytes.length,
+      delimiter: ';',
+      encoding: 'utf-8',
+      bom: false,
+      ascii: false,
+      eol: '\r\n',
+    };
+  } catch (e) {
+    if (PosError.is(e)) throw e;
+    throw unreadableWorkbook(e instanceof Error ? e.message : String(e));
+  }
+}
+
+/**
+ * Octets du classeur après application (EC-30) : les parties du tableur d'échange (`SheetPart`, comme pour le CSV)
+ * deviennent des modifications de cellules de la seule feuille synchronisée — valeur différente de celle lue, lignes
+ * retirées vidées, lignes ajoutées après la dernière ligne remplie. Nouveau fichier : classeur minimal d'une feuille.
+ * `blocked` : cellules à formule qui auraient dû changer (l'écriture est alors refusée par l'appelant).
+ */
+export function renderWorkbook(
+  file: ExchangeFile | null,
+  parts: SheetPart[],
+  newSheetName: string,
+): { bytes: Uint8Array; blocked: string[]; tables: number; appended: number } {
+  const records = file?.table.raw?.records ?? [];
+  const original = new Map(records.map((r) => [r.line, r.cells]));
+  const lastDataLine = file?.table.rows.length ? file.table.rows[file.table.rows.length - 1]!.line : undefined;
+  const edits: XlsxSheetEdits = { cells: [], appended: [], cleared: [], ...(lastDataLine !== undefined ? { styleFrom: lastDataLine } : {}) };
+  const kept = new Set<number>();
+  for (const part of parts) {
+    if (part.line === undefined) {
+      edits.appended.push(part.cells.map((c) => (c instanceof CsvVerbatim ? c.text : c)));
+      continue;
+    }
+    const line = part.line;
+    kept.add(line);
+    const before = original.get(line) ?? [];
+    part.cells.forEach((c, col) => {
+      if (c instanceof CsvVerbatim || String(c) === (before[col] ?? '')) return;
+      edits.cells.push({ line, col, value: c });
+    });
+  }
+  for (const line of original.keys()) if (!kept.has(line)) edits.cleared.push(line);
+
+  const source = file?.workbook ?? null;
+  const entries = source
+    ? workbookEntries(source.bytes)
+    : Object.entries(minimalWorkbook(newSheetName)).map(([name, xml]) => ({ name, data: Buffer.from(xml, 'utf8') }));
+  const sheetPath = source?.sheetPath ?? 'xl/worksheets/sheet1.xml';
+  const sheet = entries.find((e) => e.name === sheetPath);
+  if (!sheet) throw unreadableWorkbook(`partie absente : ${sheetPath}`);
+  let result: ReturnType<typeof editSheetXml>;
+  try {
+    result = editSheetXml(sheet.data.toString('utf8'), edits, { dates: source?.dates ?? new Set(), date1904: source?.date1904 ?? false });
+  } catch (e) {
+    throw unreadableWorkbook(e instanceof Error ? e.message : String(e));
+  }
+  sheet.data = Buffer.from(result.xml, 'utf8');
+  return { bytes: zipEntries(entries), blocked: result.blocked, tables: result.tables, appended: edits.appended.length };
+}
+
+/** Archive des parties, dans leur ordre (`[Content_Types].xml` d'abord pour un nouveau classeur), en mémoire. */
+function zipEntries(entries: { name: string; data: Buffer }[]): Uint8Array {
+  const dir = mkdtempSync(join(tmpdir(), 'pos-connecteur-'));
+  try {
+    const out = join(dir, 'classeur.xlsx');
+    const w = new ZipWriter(out);
+    try {
+      for (const e of entries) w.add(e.name, e.data);
+      w.finish();
+    } catch (e) {
+      w.close();
+      throw e;
+    }
+    return new Uint8Array(readFileSync(out));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /**

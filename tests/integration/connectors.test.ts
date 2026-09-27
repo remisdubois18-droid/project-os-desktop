@@ -13,7 +13,9 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ConnectorAnalysis, SpreadsheetConfig, SyncChoices } from '../../src/core/contracts/api/connectors';
 import { unfoldIcs } from '../../src/core/connectors';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
-import { decodeBytes, encodeWindows1252, readTable } from '../../src/core/imports';
+import { dateStyles, decodeBytes, encodeWindows1252, readTable, readSheet as readXlsxSheet, sharedStrings, workbookSheets } from '../../src/core/imports';
+import { ZipReader } from '../../src/backend/util/zip';
+import { excelSerial, writeXlsx } from '../fixtures/imports/xlsx-builder';
 import { writeExchange } from '../../src/backend/modules/connectors/files';
 import { TEMP_SUFFIX } from '../../src/backend/util/files';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
@@ -419,9 +421,13 @@ describe('relance (C-J-5 à C-J-11)', () => {
     expect(sync.outcome).toBe('applied');
   });
 
-  it('refus d’un classeur XLSX à la création, avec le message de la lecture ; chemin dans l’espace refusé (lien, dossier « ..x »)', async () => {
-    await expect(app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(env.root, 'suivi.xlsx'), spreadsheet: CONFIG })).rejects.toMatchObject({
-      details: expect.arrayContaining([{ message: 'Le tableur d’échange s’écrit en CSV : enregistrez la feuille au format CSV depuis votre tableur, puis choisissez ce fichier.' }]),
+  it('refus d’un autre format que CSV ou XLSX à la création, avec le message de la lecture ; chemin dans l’espace refusé (lien, dossier « ..x »)', async () => {
+    await expect(app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(env.root, 'suivi.ods'), spreadsheet: CONFIG })).rejects.toMatchObject({
+      details: expect.arrayContaining([{ message: 'Le tableur d’échange est un fichier CSV ou un classeur Excel (.xlsx) : enregistrez la feuille dans l’un de ces formats depuis votre tableur, puis choisissez ce fichier.' }]),
+    });
+    // Choix d'une feuille : classeur seulement (EC-30).
+    await expect(app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(env.root, 'suivi.csv'), spreadsheet: { ...CONFIG, sheet: 'Suivi' } })).rejects.toMatchObject({
+      details: expect.arrayContaining([{ message: expect.stringContaining('ne vaut que pour un classeur Excel') }]),
     });
     const refused = { code: 'VALIDATION', details: expect.arrayContaining([{ message: expect.stringContaining('hors du dossier de l’espace') }]) };
     mkdirSync(join(wsDir, '..x'));
@@ -551,11 +557,11 @@ describe('relance 2 (NOUVEAU-J-5 à J-8)', () => {
     expect(ev.data).toMatchObject({ comment: 'Synchronisation confirmée de « Suivi partagé » : statut repris de « suivi.csv »' });
   });
 
-  it('refus d’un classeur XLSX à l’analyse (chemin enregistré avant la règle), avec le message de la création', async () => {
+  it('refus d’un autre format à l’analyse (chemin enregistré avant la règle), avec le message de la création', async () => {
     const c = await connect();
-    db().run('UPDATE connector_connections SET file_path = ? WHERE id = ?', join(env.root, 'echange', 'suivi.xlsx'), c.id);
+    db().run('UPDATE connector_connections SET file_path = ? WHERE id = ?', join(env.root, 'echange', 'suivi.ods'), c.id);
     const a = await analyse(c.id);
-    expect(a.problems).toEqual(['Le tableur d’échange s’écrit en CSV : enregistrez la feuille au format CSV depuis votre tableur, puis choisissez ce fichier.']);
+    expect(a.problems).toEqual(['Le tableur d’échange est un fichier CSV ou un classeur Excel (.xlsx) : enregistrez la feuille dans l’un de ces formats depuis votre tableur, puis choisissez ce fichier.']);
   });
 });
 
@@ -686,5 +692,129 @@ describe('relance 4 (CH-11, NOUVEAU-J3-1 à J3-3)', () => {
     expect(updated.spreadsheet?.valueMappings).toBeUndefined();
     const ev = (await app.call('history.list', { projectId, limit: 1 }))[0]!;
     expect((ev.data as { summary: string }).summary).toContain('correspondances de valeurs de l’ancien type retirées');
+  });
+});
+
+/** Classeur écrit « dans le tableur » (remplace le fichier existant). */
+function rewriteXlsx(path: string, sheets: Parameters<typeof writeXlsx>[1]): void {
+  rmSync(path, { force: true });
+  writeXlsx(path, sheets);
+}
+
+/** Classeur relu comme par la lecture de l'import : contenu de chaque partie (ordre de l'archive) et lignes d'une feuille. */
+function readWorkbookFile(path: string, sheetName?: string): { parts: Map<string, Buffer>; rows: string[][] } {
+  const zip = ZipReader.open(path);
+  const parts = new Map(zip.entries.map((e) => [e.name, zip.read(e)] as const));
+  zip.close();
+  const text = (n: string) => parts.get(n)?.toString('utf8');
+  const { sheets, date1904 } = workbookSheets(text('xl/workbook.xml')!, text('xl/_rels/workbook.xml.rels')!);
+  const sheet = sheetName ? sheets.find((x) => x.name === sheetName)! : sheets[0]!;
+  const strings = text('xl/sharedStrings.xml');
+  const styles = text('xl/styles.xml');
+  const rows = readXlsxSheet(text(sheet.path)!, strings ? sharedStrings(strings) : [], styles ? dateStyles(styles) : new Set(), date1904).records.map((r) => r.cells);
+  return { parts, rows };
+}
+
+describe('classeur XLSX (écart EC-30)', () => {
+  let xlsx: string;
+  beforeEach(() => {
+    xlsx = join(env.root, 'echange', 'suivi.xlsx');
+  });
+  const connectXlsx = (config: SpreadsheetConfig = { ...CONFIG, sheet: 'Suivi' }) =>
+    app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Classeur partagé', filePath: xlsx, spreadsheet: config });
+  const HEADER = ['Référence', 'Titre', 'Responsable', 'Échéance', 'Statut'];
+
+  it('nouveau classeur : export dans la feuille nommée, relu par la lecture de l’import ; modification du classeur reprise', async () => {
+    const a1 = await action('Recenser les besoins', { responsable: 'Camille', echeance: '2026-10-01' });
+    const c = await connectXlsx();
+    const a = await analyse(c.id);
+    expect(a.file).toMatchObject({ format: 'xlsx', sheet: 'Suivi', exists: false });
+    await apply(c.id, a);
+    expect(readWorkbookFile(xlsx, 'Suivi').rows).toEqual([HEADER, [a1.ref, 'Recenser les besoins', 'Camille', '01/10/2026', 'À faire']]);
+    expect((await analyse(c.id)).nothingToDo).toBe(true);
+    // Le classeur est modifié dans le tableur (échéance au format date, statut) : repris pour les champs dont il est maître.
+    rewriteXlsx(xlsx, [{ name: 'Suivi', rows: [HEADER, [a1.ref, 'Recenser les besoins', 'Camille', { date: excelSerial('2026-10-15'), style: 'custom' }, 'En cours']] }]);
+    const b = await analyse(c.id);
+    expect(b.counts).toMatchObject({ toProject: 1 });
+    await apply(c.id, b);
+    const item = (await app.call('items.list', { projectId })).find((i) => i.id === a1.id)!;
+    expect(item.fields.echeance).toBe('2026-10-15');
+    expect(item.state).toBe('en_cours');
+  });
+
+  it('classeur existant : seules les cellules synchronisées de la feuille changent ; autres feuilles, styles, formules et textes partagés conservés', async () => {
+    const a1 = await action('Recenser les besoins', { responsable: 'Camille' });
+    rewriteXlsx(xlsx, [
+      { name: 'Notes', rows: [['Libre'], ['Texte', 12]] },
+      {
+        name: 'Suivi',
+        rows: [
+          [...HEADER, 'Commentaire'],
+          ['', 'Recenser les besoins', 'Dominique', { date: excelSerial('2026-10-01'), style: 'custom' }, 'À faire', { formulaText: 'ab' }],
+          ['', 'Former les agents', '', null, 'À faire', 'libre'],
+        ],
+      },
+    ]);
+    const before = readWorkbookFile(xlsx, 'Suivi');
+    // Inspection : feuilles du classeur, feuille choisie.
+    expect((await app.call('connectors.inspect', { projectId, typeKey: 'action', filePath: xlsx })).file).toMatchObject({ format: 'xlsx', sheets: ['Notes', 'Suivi'], sheet: 'Notes' });
+    expect((await app.call('connectors.inspect', { projectId, typeKey: 'action', filePath: xlsx, sheet: 'Suivi' })).file).toMatchObject({ headers: [...HEADER, 'Commentaire'], dataRows: 2, sheet: 'Suivi' });
+    const c = await connectXlsx();
+    await apply(c.id, await analyse(c.id));
+    const after = readWorkbookFile(xlsx, 'Suivi');
+    expect([...after.parts.keys()]).toEqual([...before.parts.keys()]);
+    for (const [name, data] of before.parts) if (name !== 'xl/worksheets/sheet2.xml') expect(after.parts.get(name), name).toEqual(data);
+    const xml = after.parts.get('xl/worksheets/sheet2.xml')!.toString('utf8');
+    expect(xml).toContain('<f>CONCATENATE("a","b")</f>');
+    expect(xml).toContain(`<c r="D2" s="2"><v>${excelSerial('2026-10-01')}</v></c>`);
+    const created = (await app.call('items.list', { projectId })).find((i) => i.title === 'Former les agents')!;
+    expect(after.rows).toEqual([
+      [...HEADER, 'Commentaire'],
+      [a1.ref, 'Recenser les besoins', 'Camille', '2026-10-01', 'À faire', 'ab'],
+      [created.ref, 'Former les agents', '', '', 'À faire', 'libre'],
+    ]);
+    expect((await app.call('items.list', { projectId })).find((i) => i.id === a1.id)!.fields.echeance).toBe('2026-10-01');
+    expect((await analyse(c.id)).nothingToDo).toBe(true);
+    // Feuille renommée ou retirée dans le classeur : refus expliqué, rien n'est écrit.
+    rewriteXlsx(xlsx, [{ name: 'Autre', rows: [HEADER] }]);
+    const missing = await analyse(c.id);
+    expect(missing.problems[0], JSON.stringify(missing.problems)).toContain('La feuille « Suivi » n’existe pas dans ce classeur (feuilles : « Autre »)');
+    expect(missing.problems.length, JSON.stringify(missing.problems)).toBe(1);
+  });
+
+  it('cellule à formule que la synchronisation modifierait : analyse bloquée avant confirmation, classeur intact ; le fichier maître de la colonne débloque', async () => {
+    await action('Recenser les besoins', { responsable: 'Camille' });
+    rewriteXlsx(xlsx, [{ name: 'Suivi', rows: [HEADER, ['', 'Recenser les besoins', { formulaText: 'ab' }, null, 'À faire']] }]);
+    const bytes = readFileSync(xlsx);
+    const c = await connectXlsx();
+    const a = await analyse(c.id);
+    expect(a.problems).toEqual([expect.stringContaining('Feuille « Suivi » : la cellule C2 contient une formule, que Project OS ne remplace jamais. Rien ne sera écrit')]);
+    expect(a.rows).toEqual([]);
+    await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(readFileSync(xlsx)).toEqual(bytes);
+    const fields = CONFIG.fields.map((f) => (f.target === 'field:responsable' ? { ...f, master: 'file' as const } : f));
+    const updated = await app.call('connectors.update', { id: c.id, rev: c.rev, spreadsheet: { ...CONFIG, fields, sheet: 'Suivi' } });
+    const b = await analyse(updated.id);
+    expect(b.problems).toEqual([]);
+    await apply(updated.id, b);
+    const [item] = await app.call('items.list', { projectId });
+    expect(item!.fields.responsable).toBe('ab');
+    expect(readWorkbookFile(xlsx).parts.get('xl/worksheets/sheet1.xml')!.toString('utf8')).toContain('<f>CONCATENATE("a","b")</f>');
+  });
+
+  it('ligne retirée sur choix explicite : vidée sans décaler les suivantes', async () => {
+    const [a1, a2, a3] = [await action('Un'), await action('Deux'), await action('Trois')];
+    const c = await connectXlsx();
+    await apply(c.id, await analyse(c.id));
+    await app.call('items.delete', { id: a2.id, rev: a2.rev });
+    const probe = await analyse(c.id);
+    const row = probe.rows.find((r) => r.ref === a2.ref)!;
+    const choices: SyncChoices = { rows: { [row.id]: 'remove_row' } };
+    await apply(c.id, await analyse(c.id, choices), choices);
+    const { rows } = readWorkbookFile(xlsx);
+    expect(rows).toHaveLength(4);
+    expect(rows[1]![0]).toBe(a1.ref);
+    expect(rows[2]!.every((cell) => cell === '')).toBe(true);
+    expect(rows[3]![0]).toBe(a3.ref);
   });
 });

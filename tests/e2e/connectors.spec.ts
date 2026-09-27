@@ -12,12 +12,39 @@ import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
 import { decodeBytes, readTable } from '../../src/core/imports';
 import { unfoldIcs } from '../../src/core/connectors/ics';
 import { TEMP_SUFFIX } from '../../src/backend/util/files';
+import { ZipReader } from '../../src/backend/util/zip';
+import { dateStyles, readSheet as readXlsxSheet, sharedStrings, workbookSheets } from '../../src/core/imports';
+import { excelSerial, writeXlsx, type XlsxSheet } from '../fixtures/imports/xlsx-builder';
 import { launch, sandbox, shot } from './app';
 
 async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
     (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
   }, path);
+}
+
+async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
+  }, path);
+}
+
+/** Parties d'un classeur (contenu) et lignes d'une feuille, relues comme par l'import. */
+function readWorkbook(path: string, sheetName: string): { parts: Map<string, Buffer>; rows: string[][] } {
+  const zip = ZipReader.open(path);
+  const parts = new Map(zip.entries.map((e) => [e.name, zip.read(e)] as const));
+  zip.close();
+  const text = (n: string) => parts.get(n)?.toString('utf8');
+  const { sheets, date1904 } = workbookSheets(text('xl/workbook.xml')!, text('xl/_rels/workbook.xml.rels')!);
+  const sheet = sheets.find((x) => x.name === sheetName)!;
+  const strings = text('xl/sharedStrings.xml');
+  const styles = text('xl/styles.xml');
+  return { parts, rows: readXlsxSheet(text(sheet.path)!, strings ? sharedStrings(strings) : [], styles ? dateStyles(styles) : new Set(), date1904).records.map((r) => r.cells) };
+}
+
+function rewriteXlsx(path: string, sheets: XlsxSheet[]): void {
+  rmSync(path, { force: true });
+  writeXlsx(path, sheets);
 }
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -62,7 +89,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await page.getByLabel('Nom de la connexion').fill('Suivi partagé');
   await stubSaveDialog(app, sheet);
   await page.getByRole('button', { name: 'Nouveau fichier…' }).click();
-  await expect(page.getByLabel('Fichier d’échange (CSV)')).toHaveValue(sheet);
+  await expect(page.getByLabel('Fichier d’échange (CSV ou Excel .xlsx)')).toHaveValue(sheet);
   await expect(page.getByLabel('Type d’objet synchronisé')).toHaveValue('action');
   await expect(page.getByLabel('Colonne de « Titre »')).toHaveValue('Titre');
   for (const label of ['Description', 'Début', 'Priorité', 'Responsable']) await page.getByLabel(`Synchroniser « ${label} »`).uncheck();
@@ -206,5 +233,76 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   const tab = page.getByRole('list', { name: 'Connexions du projet' });
   await expect(tab.locator('li[data-connection="Suivi partagé"]')).toContainText('Appliquée');
   await expect(tab.locator('li[data-connection="Agenda du projet"]')).toContainText('Agenda (ICS)');
+  await app.close();
+});
+
+test('classeur XLSX : feuille choisie, seules les cellules synchronisées changent, formule jamais remplacée (EC-30)', async () => {
+  const s = sandbox();
+  const book = join(s.root, 'suivi-partage.xlsx');
+  const HEADER = ['Référence', 'Titre', 'Responsable', 'Échéance', 'Statut'];
+  const sheets = (responsable: string | { formulaText: string }): XlsxSheet[] => [
+    { name: 'Notes', rows: [['Notes libres'], ['À garder', 12]] },
+    { name: 'Suivi', rows: [[...HEADER, 'Calcul'], ['', 'Recenser les besoins', responsable, { date: excelSerial('2026-10-01'), style: 'custom' }, 'À faire', { formulaText: 'ab' }]] },
+  ];
+  rewriteXlsx(book, sheets('Dominique'));
+
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace classeur');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace classeur'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace classeur');
+  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
+  const a1 = await api<{ id: string; ref: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Recenser les besoins', fields: { responsable: 'Camille' } });
+
+  // Connexion au classeur existant : feuille choisie parmi celles du classeur, colonnes relues.
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  await nav.getByRole('button', { name: 'Connecteurs', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
+  await page.getByLabel('Nom de la connexion').fill('Classeur partagé');
+  await stubOpenDialog(app, book);
+  await page.getByRole('button', { name: 'Fichier existant…' }).click();
+  await expect(page.getByLabel('Fichier d’échange (CSV ou Excel .xlsx)')).toHaveValue(book);
+  const sheetField = page.getByLabel('Feuille synchronisée');
+  await expect(sheetField).toHaveValue('Notes');
+  await sheetField.selectOption('Suivi');
+  await expect(page.getByText('Colonnes lues dans le fichier : Référence, Titre, Responsable, Échéance, Statut, Calcul (1 ligne(s))')).toBeVisible();
+  for (const label of ['Description', 'Début', 'Priorité']) {
+    const box = page.getByLabel(`Synchroniser « ${label} »`);
+    if (await box.isChecked()) await box.uncheck();
+  }
+  await page.getByLabel('Maître de « Échéance »').selectOption('file');
+  await page.getByLabel('Maître de « Statut »').selectOption('file');
+  await page.getByRole('button', { name: 'Créer la connexion' }).click();
+  await expect(page.getByRole('heading', { name: 'Connexion « Classeur partagé »' })).toBeVisible();
+
+  // Analyse puis application : seules les cellules synchronisées de la feuille changent.
+  const before = readWorkbook(book, 'Suivi');
+  await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
+  await expect(page.getByText('Première synchronisation avec « suivi-partage.xlsx », feuille « Suivi » (1 ligne(s) ou événement(s)).')).toBeVisible();
+  await expect(page.locator('[data-xlsx-note]')).toContainText('Une cellule qui contient une formule n’est jamais remplacée');
+  await shot(page, 'ec30-01-analyse');
+  await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Classeur partagé » appliquée' })).toBeVisible();
+  const after = readWorkbook(book, 'Suivi');
+  for (const [name, data] of before.parts) if (name !== 'xl/worksheets/sheet2.xml') expect(after.parts.get(name), name).toEqual(data);
+  expect(after.rows).toEqual([
+    [...HEADER, 'Calcul'],
+    [a1.ref, 'Recenser les besoins', 'Camille', '2026-10-01', 'À faire', 'ab'],
+  ]);
+  expect(after.parts.get('xl/worksheets/sheet2.xml')!.toString('utf8')).toContain('<f>CONCATENATE("a","b")</f>');
+
+  // Le responsable devient une formule dans le classeur : Project OS ne la remplace pas, l'analyse l'explique.
+  const withFormula = sheets({ formulaText: 'ab' });
+  withFormula[1]!.rows[1]![0] = a1.ref;
+  rewriteXlsx(book, withFormula);
+  const bytes = readFileSync(book);
+  await page.getByRole('button', { name: 'Nouvelle analyse' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'La synchronisation ne peut pas être appliquée' })).toContainText(
+    'Feuille « Suivi » : la cellule C2 contient une formule, que Project OS ne remplace jamais.',
+  );
+  await expect(page.getByText('Rien à synchroniser : Project OS et le fichier sont à jour.')).toHaveCount(0);
+  await shot(page, 'ec30-02-formule');
+  expect(readFileSync(book)).toEqual(bytes);
   await app.close();
 });

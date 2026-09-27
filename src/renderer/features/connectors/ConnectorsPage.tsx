@@ -73,7 +73,7 @@ export function ConnectorsPage() {
       <ErrorBanner error={list.error} />
       {list.data && list.data.length === 0 && mode.kind !== 'new' && (
         <EmptyState title="Aucune connexion" action={<Button onClick={() => setMode({ kind: 'new' })}>Créer une connexion</Button>}>
-          Une connexion relie un projet à un fichier : tableur d’échange (CSV) ou agenda (ICS).
+          Une connexion relie un projet à un fichier : tableur d’échange (CSV ou classeur Excel .xlsx) ou agenda (ICS).
         </EmptyState>
       )}
       {list.data && list.data.length > 0 && (

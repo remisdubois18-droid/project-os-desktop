@@ -119,8 +119,15 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
         <>
           <p>
             {analysis.first ? 'Première synchronisation' : 'Synchronisation'} avec « {analysis.file.fileName} »
+            {analysis.file.sheet ? `, feuille « ${analysis.file.sheet} »` : ''}
             {analysis.file.exists ? ` (${analysis.file.dataRows} ligne(s) ou événement(s))` : ' (le fichier sera créé)'}.
           </p>
+          {analysis.file.format === 'xlsx' && (
+            <p className="muted small" data-xlsx-note>
+              Classeur : seules les cellules synchronisées de cette feuille changent ; les autres feuilles, les styles et les formules sont conservés. Une
+              cellule qui contient une formule n’est jamais remplacée ; une ligne retirée est vidée sans décaler les suivantes.
+            </p>
+          )}
           {analysis.problems.length > 0 && (
             <div className="banner banner-error" role="alert">
               <strong>La synchronisation ne peut pas être appliquée :</strong>

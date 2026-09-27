@@ -21,7 +21,7 @@ import { z } from 'zod';
 import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, type ImportTargetOption } from './imports';
 import { idSchema, revSchema, type ModuleApi } from './common';
 
-/** Genres de connecteur : tableur d'échange bidirectionnel (CSV) et agenda sortant (fichier ICS, RFC 5545). */
+/** Genres de connecteur : tableur d'échange bidirectionnel (CSV ou classeur XLSX, écart EC-30) et agenda sortant (fichier ICS, RFC 5545). */
 export const CONNECTOR_KINDS = ['spreadsheet', 'calendar'] as const;
 export type ConnectorKind = (typeof CONNECTOR_KINDS)[number];
 
@@ -36,8 +36,13 @@ export const CONNECTOR_TARGET_PATTERN = /^(title|state|phase|field:[a-z][a-z0-9_
 export const CONNECTOR_MAX_BYTES = IMPORT_MAX_BYTES;
 export const CONNECTOR_MAX_ROWS = IMPORT_MAX_ROWS;
 
+/** Nom de la feuille d'un nouveau classeur d'échange XLSX, sans nom choisi (écart EC-30). */
+export const CONNECTOR_DEFAULT_SHEET = 'Feuille1';
+
 const pathParam = z.string().min(1).max(4096);
 const labelParam = z.string().trim().min(1).max(200);
+/** Nom d'une feuille de classeur : 31 caractères au plus, sans `: \ / ? * [ ]` (règle des tableurs). */
+const sheetParam = z.string().trim().min(1).max(31).regex(/^[^:\\/?*[\]]+$/, 'Nom de feuille invalide : 31 caractères au plus, sans : \\ / ? * [ ].');
 
 export const spreadsheetConfigSchema = z.strictObject({
   /** Type d'objet synchronisé (un type par connexion). */
@@ -63,6 +68,11 @@ export const spreadsheetConfigSchema = z.strictObject({
    * retenue (`''` = laisser vide). Sans correspondance, seuls le libellé ou la clé exacts sont reconnus.
    */
   valueMappings: z.record(z.string().max(80), z.record(z.string().max(500), z.string().max(80))).optional(),
+  /**
+   * Classeur XLSX (écart EC-30) : feuille synchronisée (par défaut la première ; nom de la feuille d'un nouveau
+   * classeur, par défaut « Feuille1 »). Seules les cellules synchronisées de cette feuille changent.
+   */
+  sheet: sheetParam.optional(),
 });
 export type SpreadsheetConfig = z.infer<typeof spreadsheetConfigSchema>;
 
@@ -106,7 +116,7 @@ export const connectorsParams = {
    * Préparation d'un tableur d'échange, sans écriture : champs du type (cibles), et, si le fichier existe, ses
    * colonnes et les correspondances proposées (modifiables).
    */
-  'connectors.inspect': z.strictObject({ projectId: idSchema, typeKey: z.string().min(1).max(80), filePath: pathParam.optional() }),
+  'connectors.inspect': z.strictObject({ projectId: idSchema, typeKey: z.string().min(1).max(80), filePath: pathParam.optional(), sheet: sheetParam.optional() }),
   'connectors.create': z.strictObject({
     projectId: idSchema,
     kind: z.enum(CONNECTOR_KINDS),
@@ -281,7 +291,9 @@ export interface ConnectorAnalysis {
     path: string;
     fileName: string;
     exists: boolean;
-    format: 'csv' | 'ics';
+    format: 'csv' | 'xlsx' | 'ics';
+    /** Classeur XLSX : feuille synchronisée ; `null` pour un CSV ou un agenda. */
+    sheet: string | null;
     size: number | null;
     sha256: string | null;
     headers: string[];
@@ -334,7 +346,8 @@ export interface ConnectorInspection {
   type: { key: string; label: string };
   /** Cibles possibles (titre, statut, phase, champs saisissables). */
   targets: ImportTargetOption[];
-  file: { path: string; exists: boolean; format: 'csv'; headers: string[]; dataRows: number } | null;
+  /** `sheets` : feuilles d'un classeur XLSX existant (vide sinon) ; `sheet` : feuille lue. */
+  file: { path: string; exists: boolean; format: 'csv' | 'xlsx'; headers: string[]; dataRows: number; sheets: string[]; sheet: string | null } | null;
   /** Correspondances proposées (modifiables) : colonne du fichier existant ou libellé du champ. */
   suggestion: SpreadsheetConfig;
   problems: string[];

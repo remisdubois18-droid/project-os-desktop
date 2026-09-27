@@ -1,17 +1,19 @@
 /**
  * Création ou modification d'une connexion (UC-39) : projet, genre (tableur d'échange ou agenda), nom, fichier choisi
- * par le dialogue natif ; pour un tableur : type d'objet, colonne des références, et pour chaque champ la colonne et
- * le système maître (Project OS ou le fichier), proposés puis modifiables ; pour un agenda : événements exportés.
+ * par le dialogue natif ; pour un tableur (CSV ou classeur XLSX, écart EC-30 : feuille synchronisée) : type d'objet,
+ * colonne des références, et pour chaque champ la colonne et le système maître (Project OS ou le fichier), proposés
+ * puis modifiables ; pour un agenda : événements exportés.
  * Rien n'est synchronisé à la création : la première synchronisation passe par l'analyse puis la confirmation.
  */
 import { useEffect, useId, useState } from 'react';
-import type {
-  CalendarConfig,
-  ConnectorInspection,
-  ConnectorKind,
-  ConnectorMaster,
-  ConnectorSummary,
-  SpreadsheetConfig,
+import {
+  CONNECTOR_DEFAULT_SHEET,
+  type CalendarConfig,
+  type ConnectorInspection,
+  type ConnectorKind,
+  type ConnectorMaster,
+  type ConnectorSummary,
+  type SpreadsheetConfig,
 } from '../../../core/contracts/api/connectors';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -25,6 +27,8 @@ interface FieldRow {
   column: string;
   master: ConnectorMaster;
 }
+
+const isWorkbook = (path: string) => /\.xlsx$/i.test(path.trim());
 
 function rowsFrom(inspection: ConnectorInspection, config: SpreadsheetConfig | null): FieldRow[] {
   const chosen = config ?? inspection.suggestion;
@@ -43,6 +47,8 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   const [filePath, setFilePath] = useState(existing?.filePath ?? '');
   const [typeKey, setTypeKey] = useState(existing?.typeKey ?? '');
   const [idColumn, setIdColumn] = useState(existing?.spreadsheet?.idColumn ?? 'Référence');
+  /** Classeur XLSX : feuille synchronisée (celle d'un classeur existant, ou nom de la feuille d'un nouveau classeur). */
+  const [sheet, setSheet] = useState(existing?.spreadsheet?.sheet ?? '');
   const [fields, setFields] = useState<FieldRow[] | null>(null);
   const [inspection, setInspection] = useState<ConnectorInspection | null>(null);
   const [calendar, setCalendar] = useState<CalendarConfig>(existing?.calendar ?? { calendarName: '', include: { actions: true, milestones: true, meetings: true } });
@@ -64,12 +70,14 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   }, [detail.data, typeKey, calendar.calendarName]);
 
   // Tableur : cibles du type, et correspondances existantes (modification) ou proposées.
-  const inspect = async (path: string | null) => {
+  const inspect = async (path: string | null, sheetName?: string) => {
     if (!projectId || !typeKey) return;
     setError(null);
     try {
-      const i = await call('connectors.inspect', { projectId, typeKey, ...(path ? { filePath: path } : {}) });
+      const i = await call('connectors.inspect', { projectId, typeKey, ...(path ? { filePath: path } : {}), ...(path && sheetName ? { sheet: sheetName } : {}) });
       setInspection(i);
+      // Classeur existant : la feuille lue est retenue explicitement (l'ordre des onglets peut changer ensuite).
+      if (i.file?.sheet) setSheet(i.file.sheet);
       const keep = existing?.spreadsheet && existing.typeKey === typeKey && !path ? existing.spreadsheet : null;
       setFields(rowsFrom(i, keep));
       if (!keep) setIdColumn(i.suggestion.idColumn);
@@ -82,13 +90,27 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   }, [projectId, typeKey, kind]);
 
   const choose = async (mode: 'open' | 'save') => {
-    const filters = kind === 'spreadsheet' ? [{ name: 'Fichier CSV', extensions: ['csv'] }] : [{ name: 'Agenda iCalendar', extensions: ['ics'] }];
+    // Ouverture : CSV et classeurs ensemble ; nouveau fichier : le filtre choisi donne l'extension (CSV ou classeur).
+    const filters =
+      kind === 'spreadsheet'
+        ? mode === 'open'
+          ? [
+              { name: 'Tableur (CSV ou Excel)', extensions: ['csv', 'xlsx'] },
+              { name: 'Classeur Excel', extensions: ['xlsx'] },
+              { name: 'Fichier CSV', extensions: ['csv'] },
+            ]
+          : [
+              { name: 'Fichier CSV', extensions: ['csv'] },
+              { name: 'Classeur Excel', extensions: ['xlsx'] },
+            ]
+        : [{ name: 'Agenda iCalendar', extensions: ['ics'] }];
     const path =
       mode === 'open'
         ? await call('shell.chooseFile', { title: 'Choisir le fichier d’échange', filters })
         : await call('shell.chooseSaveFile', { title: 'Nouveau fichier d’échange', filters });
     if (!path) return;
     setFilePath(path);
+    setSheet('');
     if (kind === 'spreadsheet' && mode === 'open') await inspect(path);
   };
 
@@ -106,6 +128,8 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
               fields: (fields ?? []).filter((f) => f.enabled).map((f) => ({ target: f.target, column: f.column.trim(), master: f.master })),
               // Les correspondances de valeurs (éditées dans l'analyse) sont conservées, jamais effacées ici (C-J-7).
               ...(existing?.spreadsheet?.valueMappings && existing.typeKey === typeKey ? { valueMappings: existing.spreadsheet.valueMappings } : {}),
+              // Classeur : feuille toujours enregistrée, pour ne jamais changer de feuille si l'ordre des onglets change.
+              ...(isWorkbook(filePath) ? { sheet: sheet.trim() || CONNECTOR_DEFAULT_SHEET } : {}),
             }
           : undefined;
       const payload = kind === 'spreadsheet' ? { spreadsheet: spreadsheet! } : { calendar };
@@ -159,7 +183,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
           </p>
         </fieldset>
       )}
-      <FormField label={kind === 'spreadsheet' ? 'Fichier d’échange (CSV)' : 'Fichier d’agenda (ICS)'} htmlFor={`${uid}-file`} required hint="Hors du dossier de l’espace. Un fichier n’appartient qu’à une connexion.">
+      <FormField label={kind === 'spreadsheet' ? 'Fichier d’échange (CSV ou Excel .xlsx)' : 'Fichier d’agenda (ICS)'} htmlFor={`${uid}-file`} required hint="Hors du dossier de l’espace. Un fichier n’appartient qu’à une connexion.">
         <div className="connectors-file">
           <input id={`${uid}-file`} value={filePath} onChange={(e) => setFilePath(e.target.value)} />
           {kind === 'spreadsheet' && (
@@ -194,6 +218,33 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
               <input id={`${uid}-id`} value={idColumn} onChange={(e) => setIdColumn(e.target.value)} />
             </FormField>
           </div>
+          {isWorkbook(filePath) && (
+            <FormField
+              label="Feuille synchronisée"
+              htmlFor={`${uid}-sheet`}
+              hint="Seules les cellules synchronisées de cette feuille changent ; les autres feuilles, les styles et les formules du classeur sont conservés. Une cellule qui contient une formule n’est jamais remplacée."
+            >
+              {inspection?.file?.exists && inspection.file.sheets.length > 0 ? (
+                <select
+                  id={`${uid}-sheet`}
+                  value={sheet || inspection.file.sheet || ''}
+                  onChange={(e) => {
+                    setSheet(e.target.value);
+                    void inspect(filePath, e.target.value);
+                  }}
+                >
+                  {!inspection.file.sheets.includes(sheet) && sheet && <option value={sheet}>{sheet} (absente du classeur)</option>}
+                  {inspection.file.sheets.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input id={`${uid}-sheet`} value={sheet} maxLength={31} placeholder={CONNECTOR_DEFAULT_SHEET} onChange={(e) => setSheet(e.target.value)} />
+              )}
+            </FormField>
+          )}
           {inspection?.file?.exists && (
             <p className="muted">
               Colonnes lues dans le fichier : {inspection.file.headers.join(', ') || 'aucune'} ({inspection.file.dataRows} ligne(s)). Correspondances proposées,

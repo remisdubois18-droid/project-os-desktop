@@ -10,7 +10,7 @@ import type {
   ConnectorRowStatus,
 } from '../../../core/contracts/api/connectors';
 
-export const SYNC_KIND_LABELS: Record<ConnectorKind, string> = { spreadsheet: 'Tableur d’échange (CSV)', calendar: 'Agenda (ICS)' };
+export const SYNC_KIND_LABELS: Record<ConnectorKind, string> = { spreadsheet: 'Tableur d’échange (CSV ou Excel)', calendar: 'Agenda (ICS)' };
 
 export const SYNC_MASTER_LABELS: Record<ConnectorMaster, string> = { project: 'Project OS', file: 'Fichier' };
 
