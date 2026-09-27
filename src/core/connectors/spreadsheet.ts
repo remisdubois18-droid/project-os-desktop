@@ -59,6 +59,21 @@ export interface SheetLink {
  */
 export type SheetTable = CsvTable & { raw?: { records: CsvRecord[]; delimiter: string } };
 
+/**
+ * Début du tableau d'un tableur d'échange (revue NOUVEAU-D-7) : index de l'enregistrement d'en-tête. Par défaut la
+ * première ligne non vide ; si elle ne porte aucune des colonnes attendues (`labels` : colonne des références,
+ * colonnes associées) alors qu'une des 20 premières lignes non vides en porte, c'est cette ligne : une ligne de titre
+ * au-dessus du tableau reste alors telle quelle, hors du tableau (jamais écrite).
+ */
+export function headerStart(records: CsvRecord[], labels: string[]): number {
+  const wanted = new Set(labels.map(normalizeLabel).filter((l) => l !== ''));
+  if (!wanted.size) return 0;
+  const matches = (r: CsvRecord) => r.cells.some((c) => wanted.has(normalizeLabel(c)));
+  const filled = records.map((r, i) => ({ r, i })).filter((x) => !isBlankRecord(x.r)).slice(0, 20);
+  if (!filled.length || matches(filled[0]!.r)) return 0;
+  return filled.find((x) => matches(x.r))?.i ?? 0;
+}
+
 /** Partie du fichier réécrit : enregistrement inchangé (`raw`, recopié à l'octet près) ou cellules à écrire. */
 export interface SheetPart {
   cells: (string | number | CsvVerbatim)[];

@@ -49,6 +49,9 @@ describe('chemin sûr d’une entrée d’archive', () => {
     expect(portableFileName('  Compte  rendu : v2?.docx. ', 'fichier', 150)).toBe('Compte rendu _ v2_.docx');
     expect(portableFileName('...', 'fichier', 150)).toBe('fichier');
     expect(portableFileName('abc. def', 'fichier', 4)).toBe('abc');
+    // Le `_` d'un nom réservé ne fait pas dépasser la longueur (NOUVEAU-D-15).
+    expect(portableFileName('auxx', 'fichier', 3)).toBe('au');
+    expect(portableFileName('aux.csv', 'fichier', 7)).toBe('aux_.cs');
     for (const n of ['aux.csv', 'x'.repeat(300), 'a/b\\c', ' NUL ', 'lpt¹.json']) {
       const out = portableFileName(n, 'fichier', 120);
       expect(isPortableSegment(out), out).toBe(true);

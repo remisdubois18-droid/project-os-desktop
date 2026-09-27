@@ -42,7 +42,8 @@ export const CONNECTOR_DEFAULT_SHEET = 'Feuille1';
 const pathParam = z.string().min(1).max(4096);
 const labelParam = z.string().trim().min(1).max(200);
 /** Nom d'une feuille de classeur : 31 caractères au plus, sans `: \ / ? * [ ]` (règle des tableurs). */
-const sheetParam = z.string().trim().min(1).max(31).regex(/^[^:\\/?*[\]]+$/, 'Nom de feuille invalide : 31 caractères au plus, sans : \\ / ? * [ ].');
+// Nom lu tel quel dans le classeur (une espace initiale fait partie du nom, revue NOUVEAU-D-6), jamais vide.
+const sheetParam = z.string().min(1).max(31).refine((s) => s.trim() !== '', 'Nom de feuille vide.').regex(/^[^:\\/?*[\]]+$/, 'Nom de feuille invalide : 31 caractères au plus, sans : \\ / ? * [ ].');
 
 export const spreadsheetConfigSchema = z.strictObject({
   /** Type d'objet synchronisé (un type par connexion). */
