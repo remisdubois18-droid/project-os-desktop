@@ -34,7 +34,7 @@ describe('espace de travail local (UC-02)', () => {
 
     // « Redémarrage » : nouvelle instance, mêmes réglages du poste.
     const app2 = env.makeApp();
-    const reopened = app2.reopenLast();
+    const reopened = await app2.reopenLast();
     expect(reopened.error).toBeNull();
     expect(reopened.info?.id).toBe(ws.id);
     const projects = await app2.call('projects.list');

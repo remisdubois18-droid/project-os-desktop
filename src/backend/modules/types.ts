@@ -3,7 +3,7 @@
  * `<module>.`) et ses gestionnaires d'API (méthodes préfixées par son identifiant).
  */
 import type { ApiMethod, ApiParsedParams, ApiResult } from '../../core/contracts/api';
-import type { ModuleCell, Project } from '../../core/contracts/entities';
+import type { ModuleCell, Project, WorkspaceOpening } from '../../core/contracts/entities';
 import type { Issue } from '../../core/contracts/errors';
 import type { MethodDefinition } from '../../core/contracts/method';
 import type { Migration } from '../db/migrations';
@@ -27,7 +27,14 @@ export interface BeforeMigrateInput {
   /** Identifiants des migrations qui vont être appliquées. */
   pending: string[];
   appVersion: string;
+  /** Progression à afficher pendant l'ouverture (EC-25) ; facultatif pour le crochet. */
+  progress?: (step: BeforeMigrateStep) => void;
+  /** Annulation demandée par l'utilisateur : un crochet asynchrone s'arrête et lève `CANCELLED` (EC-25). */
+  signal?: AbortSignal;
 }
+
+/** Étape d'un crochet `beforeMigrate`, telle qu'affichée à l'ouverture. */
+export type BeforeMigrateStep = Pick<WorkspaceOpening, 'phase' | 'detail' | 'doneBytes' | 'totalBytes' | 'currentEntry'>;
 
 export interface ModuleContext {
   app: BackendApp;
@@ -45,8 +52,10 @@ export interface BackendModule {
   /**
    * Appelé à l'ouverture d'un espace existant, AVANT l'application de migrations en attente
    * (ex. sauvegarde automatique). Une exception annule l'ouverture sans rien modifier.
+   * Synchrone ou asynchrone (EC-25, réponse A-9) : une promesse est attendue avant les migrations ; un crochet long
+   * la préfère, rend compte de sa progression (`progress`) et respecte `signal`.
    */
-  beforeMigrate?(input: BeforeMigrateInput): void;
+  beforeMigrate?(input: BeforeMigrateInput): void | Promise<void>;
   /**
    * Contrôle du bloc `modules.<id>` d'une définition de méthode (écart EC-15, réponse G-1) : appelé par
    * `methods.publish` (bloquant : une version publiée est immuable), `methods.validate` (problèmes affichés) et

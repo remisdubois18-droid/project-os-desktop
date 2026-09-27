@@ -33,6 +33,8 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
+/* Enveloppe sans boîte de l'écran courant (rendue inerte pendant une mise à jour d'espace, EC-25). */
+.app-content { display: contents; }
 body { background: var(--bg); }
 h1 { font-size: 1.55rem; margin: 0 0 4px; font-weight: 650; }
 h2 { font-size: 1.15rem; margin: 0 0 8px; font-weight: 620; }
@@ -106,6 +108,14 @@ details.form-section:not([open]) > summary { margin-bottom: 0; }
 .lock-takeover { border-color: var(--warning); margin-bottom: 16px; }
 .lock-takeover .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
 .network-share .button, .network-share button { margin-left: 6px; }
+/* Écart EC-25 : ouverture qui met l'espace à jour (sauvegarde de sécurité), par-dessus tout autre écran. */
+.opening-overlay { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 24px 16px; z-index: 90; overflow-y: auto; }
+.opening-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-lg); width: 100%; max-width: 620px; padding: 20px 24px; outline: none; }
+.opening-card h2 { margin-top: 0; }
+.opening-path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85rem; color: var(--muted); word-break: break-all; }
+.opening-progress { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-top: 12px; }
+.opening-progress progress { width: 100%; height: 12px; margin: 8px 0; }
+.opening-progress-head, .opening-progress-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 100; max-width: 420px; }
 .toast { position: relative; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 10px 36px 10px 14px; border-left: 4px solid var(--info); }
 .toast ul { margin: 4px 0 0; padding-left: 18px; }

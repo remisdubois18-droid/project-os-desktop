@@ -4,9 +4,9 @@
  *
  * Écriture : chaque fichier est lu par blocs de 256 Kio ; chaque bloc est compressé indépendamment
  * (`deflateRawSync` + vidage complet) et les blocs sont concaténés en un flux « deflate » unique et
- * standard, lisible par tout outil ZIP. L'écriture est un générateur : le pilote synchrone (sauvegarde
- * automatique avant migration, crochet synchrone) l'exécute d'un trait ; le pilote asynchrone rend la
- * main à la boucle d'événements entre deux blocs (interface réactive, annulation possible).
+ * standard, lisible par tout outil ZIP. L'écriture est un générateur : le pilote asynchrone rend la
+ * main à la boucle d'événements entre deux blocs (interface réactive, annulation possible), y compris
+ * pour la sauvegarde automatique avant migration depuis l'écart EC-25.
  *
  * Lecture : répertoire central (ZIP64 compris) contrôlé ; contenu décompressé en flux avec contrôle
  * de la taille déclarée, du CRC-32 et, par l'appelant, de l'empreinte SHA-256.

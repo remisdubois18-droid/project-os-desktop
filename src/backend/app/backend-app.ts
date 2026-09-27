@@ -6,13 +6,13 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ApiMethod, ApiParams, ApiResponse, ApiResult } from '../../core/contracts/api';
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
-import type { Actor, AppInfo, ChangeNotice, RecentWorkspace, WorkspaceInfo } from '../../core/contracts/entities';
+import type { Actor, AppInfo, ChangeNotice, RecentWorkspace, WorkspaceInfo, WorkspaceOpening } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
 import { ApiDispatcher, toErrorData } from '../api/dispatcher';
 import { BACKEND_MODULES } from '../modules/registry';
 import type { BackendModule, HandlerTable, ModuleContext } from '../modules/types';
 import { MANIFEST_FILE } from '../workspace/layout';
-import { WorkspaceManager, workspaceInfo } from '../workspace/manager';
+import { WorkspaceManager, openingCancelledError, workspaceInfo, type OpeningStep } from '../workspace/manager';
 import type { Clock, WorkspaceSession } from '../workspace/session';
 import type { LockTakeOver } from '../workspace/lock';
 import { AppSettingsStore, MAX_RECENT } from './settings';
@@ -33,6 +33,18 @@ export interface BackendAppOptions {
 
 const INVALID_FILENAME = /[<>:"/\\|?*\u0000-\u001f]/g;
 
+/** Intervalle minimal entre deux annonces de progression d'une ouverture (hors changement d'étape). */
+const OPENING_EMIT_INTERVAL_MS = 100;
+
+/** Ouverture d'espace en cours (EC-25) : une seule à la fois ; `step` n'est connu que si l'espace est mis à jour. */
+interface Opening {
+  directory: string;
+  startedAt: string;
+  controller: AbortController;
+  step: OpeningStep | null;
+  lastEmit: number;
+}
+
 export function sanitizeFileName(name: string): string {
   return name.replace(INVALID_FILENAME, ' ').replace(/\s+/g, ' ').trim().replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 80);
 }
@@ -46,7 +58,10 @@ export class BackendApp {
   private unsubscribeSession: (() => void) | null = null;
   private readonly changeListeners = new Set<(n: ChangeNotice[]) => void>();
   private readonly workspaceListeners = new Set<(w: WorkspaceInfo | null) => void>();
+  private readonly openingListeners = new Set<(o: WorkspaceOpening | null) => void>();
   private startup: { lastWorkspace: string | null; reopenError: PosErrorData | null } = { lastWorkspace: null, reopenError: null };
+  private opening: Opening | null = null;
+  private disposed = false;
 
   constructor(readonly opts: BackendAppOptions) {
     this.settings = new AppSettingsStore(opts.settingsDir);
@@ -86,6 +101,12 @@ export class BackendApp {
   onWorkspaceChanged(listener: (w: WorkspaceInfo | null) => void): () => void {
     this.workspaceListeners.add(listener);
     return () => this.workspaceListeners.delete(listener);
+  }
+
+  /** Progression d'une ouverture qui met l'espace à jour (EC-25) ; `null` à la fin, réussie ou non. */
+  onWorkspaceOpening(listener: (o: WorkspaceOpening | null) => void): () => void {
+    this.openingListeners.add(listener);
+    return () => this.openingListeners.delete(listener);
   }
 
   /* ------------------------------------------------------------ Profil */
@@ -156,16 +177,75 @@ export class BackendApp {
     this.session = null;
   }
 
+  private refuseWhileOpening(): void {
+    if (this.opening) {
+      throw new PosError('CONFLICT', 'Un espace est en cours d’ouverture. Attendez la fin de l’ouverture ou annulez-la.', { directory: this.opening.directory });
+    }
+  }
+
   createWorkspace(directory: string, name: string): WorkspaceInfo {
+    this.refuseWhileOpening();
     this.closeWorkspace();
     return this.attach(this.manager.create(directory, name, this.profile()));
   }
 
-  openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver } = {}): WorkspaceInfo {
+  /**
+   * Ouvre un espace (UC-02). Asynchrone (EC-25) : une ouverture qui met l'espace à jour annonce sa progression
+   * (`onWorkspaceOpening`, `app.startup`) et s'annule pendant la sauvegarde de sécurité (`cancelOpening`).
+   */
+  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver } = {}): Promise<WorkspaceInfo> {
     const target = resolve(directory);
     if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
+    this.refuseWhileOpening();
     this.closeWorkspace();
-    return this.attach(this.manager.open(target, this.profile(), opts));
+    const opening: Opening = { directory: target, startedAt: new Date().toISOString(), controller: new AbortController(), step: null, lastEmit: 0 };
+    this.opening = opening;
+    try {
+      const session = await this.manager.open(target, this.profile(), {
+        ...(opts.takeOverLock ? { takeOverLock: opts.takeOverLock } : {}),
+        signal: opening.controller.signal,
+        onProgress: (step) => this.reportOpening(opening, step),
+      });
+      if (this.disposed) {
+        session.close();
+        throw openingCancelledError();
+      }
+      return this.attach(session);
+    } finally {
+      this.opening = null;
+      if (opening.step) this.emitOpening(null);
+    }
+  }
+
+  /** Ouverture en cours qui met l'espace à jour (EC-25), sinon `null`. */
+  openingStatus(): WorkspaceOpening | null {
+    const o = this.opening;
+    if (!o?.step) return null;
+    return { directory: o.directory, startedAt: o.startedAt, ...o.step, cancelling: o.controller.signal.aborted };
+  }
+
+  /** Annule l'ouverture en cours tant que l'espace n'est pas modifié (sauvegarde de sécurité) ; faux sinon. */
+  cancelOpening(): { cancelled: boolean } {
+    const o = this.opening;
+    if (!o?.step?.cancellable || o.controller.signal.aborted) return { cancelled: false };
+    o.controller.abort();
+    this.emitOpening(this.openingStatus());
+    return { cancelled: true };
+  }
+
+  private reportOpening(o: Opening, step: OpeningStep): void {
+    const prev = o.step;
+    o.step = step;
+    const now = Date.now();
+    const changed = !prev || prev.phase !== step.phase || prev.detail !== step.detail || prev.cancellable !== step.cancellable;
+    if (changed || now - o.lastEmit >= OPENING_EMIT_INTERVAL_MS) {
+      o.lastEmit = now;
+      this.emitOpening(this.openingStatus());
+    }
+  }
+
+  private emitOpening(status: WorkspaceOpening | null): void {
+    for (const l of this.openingListeners) l(status);
   }
 
   closeWorkspace(): null {
@@ -196,20 +276,21 @@ export class BackendApp {
    * Réouvre le dernier espace utilisé au démarrage (UC-02). En cas d'échec, l'erreur est
    * retournée pour être affichée ; les réglages ne sont pas effacés.
    */
-  reopenLast(): { info: WorkspaceInfo | null; error: PosErrorData | null } {
+  async reopenLast(): Promise<{ info: WorkspaceInfo | null; error: PosErrorData | null }> {
     const last = this.settings.get().lastWorkspace;
     this.startup = { lastWorkspace: last, reopenError: null };
     if (!last) return { info: null, error: null };
     try {
-      return { info: this.openWorkspace(last), error: null };
+      return { info: await this.openWorkspace(last), error: null };
     } catch (e) {
       this.startup.reopenError = toErrorData(e);
       return { info: null, error: this.startup.reopenError };
     }
   }
 
-  startupStatus(): { lastWorkspace: string | null; reopenError: PosErrorData | null } {
-    return { ...this.startup };
+  /** `opening` : ouverture en cours qui met l'espace à jour, pour l'écran chargé pendant la réouverture (EC-25). */
+  startupStatus(): { lastWorkspace: string | null; reopenError: PosErrorData | null; opening: WorkspaceOpening | null } {
+    return { ...this.startup, opening: this.openingStatus() };
   }
 
   recent(): RecentWorkspace[] {
@@ -231,6 +312,9 @@ export class BackendApp {
   }
 
   dispose(): void {
+    this.disposed = true;
+    // Une ouverture en cours s'arrête : l'espace n'est pas modifié, son verrou est libéré.
+    this.opening?.controller.abort();
     this.detach();
   }
 }

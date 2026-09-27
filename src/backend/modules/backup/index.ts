@@ -12,7 +12,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { isWithinDirectory } from '../../util/paths';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, BeforeMigrateInput, Handlers, ModuleContext } from '../types';
-import { LEGACY_CREATE_TEMP_PREFIX, createArchive, createArchiveSync, inspectArchive, readArchiveManifest, restoreArchive, toInfo } from './archive';
+import { LEGACY_CREATE_TEMP_PREFIX, createArchive, inspectArchive, readArchiveManifest, restoreArchive, toInfo } from './archive';
 import { OperationTracker, cleanStaleTemps } from './operation';
 import { AuditService } from './audit';
 import { exportData } from './export';
@@ -29,8 +29,15 @@ const knownMigrations = (ctx: ModuleContext) => ctx.app.modules.flatMap((m) => m
 const audit = (s: WorkspaceSession) => s.service('backup.audit', (x) => new AuditService(x));
 const autoDir = (directory: string) => join(directory, ...AUTO_BACKUP_DIR.split('/'));
 
-/** Sauvegarde automatique avant migration (crochet `beforeMigrate`, synchrone) ; un échec annule l'ouverture. */
-export function backupBeforeMigrate(input: BeforeMigrateInput, now: Date = new Date()): string {
+/** Étape affichée à l'ouverture pendant la sauvegarde automatique (EC-25). */
+export const BEFORE_MIGRATE_PHASE = 'Sauvegarde de sécurité avant mise à jour';
+
+/**
+ * Sauvegarde automatique avant migration (crochet `beforeMigrate`), asynchrone depuis l'écart EC-25 : l'application
+ * reste réactive et affiche la progression ; l'annulation (`input.signal`) ou un échec annule l'ouverture, sans
+ * rien laisser (sauvegarde partielle et dossier créé supprimés).
+ */
+export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date = new Date()): Promise<string> {
   const dir = autoDir(input.directory);
   let created: string | undefined;
   try {
@@ -38,19 +45,34 @@ export function backupBeforeMigrate(input: BeforeMigrateInput, now: Date = new D
     cleanAutoTemps(input.directory);
     const stamp = now.toISOString().replace(/[:.]/g, '-');
     const destination = join(dir, `avant-migration-${stamp}.${BACKUP_EXTENSION}`);
-    createArchiveSync({
-      db: input.db,
-      directory: input.directory,
-      destination,
-      appVersion: input.appVersion,
-      createdBy: null,
-      reason: 'before-migration',
-      pendingMigrations: input.pending,
-      now,
-    });
+    input.progress?.({ phase: BEFORE_MIGRATE_PHASE, detail: null, doneBytes: 0, totalBytes: 0, currentEntry: null });
+    await createArchive(
+      {
+        db: input.db,
+        directory: input.directory,
+        destination,
+        appVersion: input.appVersion,
+        createdBy: null,
+        reason: 'before-migration',
+        pendingMigrations: input.pending,
+        now,
+      },
+      {
+        signal: input.signal,
+        onProgress: (p) =>
+          input.progress?.({ phase: BEFORE_MIGRATE_PHASE, detail: p.phase, doneBytes: p.doneBytes, totalBytes: p.totalBytes, currentEntry: p.currentEntry }),
+      },
+    );
     return destination;
   } catch (e) {
     if (created) rmSync(created, { recursive: true, force: true });
+    if (PosError.is(e) && e.code === 'CANCELLED') {
+      throw new PosError(
+        'CANCELLED',
+        'Ouverture annulée à votre demande : la sauvegarde de sécurité a été interrompue et supprimée ; l’espace n’a pas été modifié.',
+        { cancelled: true, pending: input.pending },
+      );
+    }
     throw new PosError(
       'INTERNAL',
       `La sauvegarde automatique préalable à la mise à jour de l’espace a échoué : ouverture annulée, l’espace n’a pas été modifié. ${e instanceof Error ? e.message : String(e)}`,
@@ -99,8 +121,8 @@ function writeAtomic(destination: string, content: string): void {
 export const backupModule: BackendModule = {
   id: 'backup',
   migrations: [],
-  beforeMigrate: (input) => {
-    backupBeforeMigrate(input);
+  beforeMigrate: async (input) => {
+    await backupBeforeMigrate(input);
   },
   onSessionOpen: (session) => {
     cleanAutoTemps(session.info.directory);

@@ -42,6 +42,28 @@ export interface WorkspaceInfo {
   networkShare: boolean;
 }
 
+/**
+ * Ouverture d'un espace en cours, quand elle met l'espace à jour (écart EC-25, réponse A-9) : sauvegarde de sécurité
+ * puis migrations. Diffusée par l'événement `workspace.opening` (puis `null` à la fin, réussie ou non) et par
+ * `app.startup` pour une réouverture au démarrage. Une ouverture sans mise à jour n'est pas annoncée.
+ */
+export interface WorkspaceOpening {
+  directory: string;
+  /** Étape de l'ouverture, en français (ex. « Sauvegarde de sécurité avant mise à jour »). */
+  phase: string;
+  /** Sous-étape en cours (ex. « Copie des fichiers »), si l'étape en donne une. */
+  detail: string | null;
+  doneBytes: number;
+  /** 0 si le volume n'est pas connu. */
+  totalBytes: number;
+  currentEntry: string | null;
+  startedAt: Timestamp;
+  /** Faux dès que l'espace commence à être modifié (application des migrations) : l'ouverture ne s'annule plus. */
+  cancellable: boolean;
+  /** Vrai si l'annulation a été demandée et n'a pas encore abouti. */
+  cancelling: boolean;
+}
+
 export interface RecentWorkspace {
   directory: string;
   name: string;

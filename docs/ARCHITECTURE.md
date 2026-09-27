@@ -114,7 +114,9 @@ configuré dans le Studio ne demande aucune migration de schéma.
 - **Migrations par module**, identifiants `module.NNNN_nom`, jamais modifiées après livraison. Un espace contenant une
   migration inconnue est refusé (`WORKSPACE_TOO_NEW`) sans être modifié. Avant toute migration d'un espace existant,
   le module `backup` crée une **sauvegarde automatique** (`files/backup/auto/avant-migration-<horodatage>.posbackup`,
-  exclue des sauvegardes suivantes) ; si elle échoue, l'ouverture est annulée.
+  exclue des sauvegardes suivantes) ; si elle échoue, l'ouverture est annulée. L'ouverture est asynchrone (écart
+  EC-25) : la sauvegarde rend la main entre deux blocs, l'écran « Mise à jour de l'espace » en montre la progression
+  (événement `workspace.opening`) et l'utilisateur peut l'annuler jusqu'au début des migrations, sans rien modifier.
 - **Sauvegarde** : archive `.posbackup` (ZIP standard lisible par tout outil, manifeste `project-os/backup` v1 avec
   empreinte SHA-256 de chaque entrée, instantané `VACUUM INTO`), relue et contrôlée avant d'être conservée ;
   **restauration** uniquement dans un dossier vide, après contrôle complet, sans jamais toucher l'espace ouvert.

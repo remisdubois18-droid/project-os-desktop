@@ -16,6 +16,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'workspace.create': (p) => ctx.app.createWorkspace(p.directory, p.name),
     'workspace.open': (p) => ctx.app.openWorkspace(p.directory, p.takeOverLock ? { takeOverLock: p.takeOverLock } : {}),
     'workspace.close': () => ctx.app.closeWorkspace(),
+    'workspace.cancelOpening': () => ctx.app.cancelOpening(),
     'workspace.forgetRecent': (p) => ctx.app.forgetRecent(p.directory),
     'workspace.rename': (p) => ctx.app.renameWorkspace(p.name),
 
