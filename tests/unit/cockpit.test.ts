@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { blankMethod, simpleMethod } from '../../src/core/methods/builtin';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
 
 let n = 0;
 function item(typeKey: string, state: string | null, fields: Item['fields'] = {}, extra: Partial<Item> = {}): Item {
@@ -89,7 +90,7 @@ describe('cockpit (UC-15)', () => {
 
 describe('cockpit et modules (E-4)', () => {
   it('l’avancement ne compte ni les risques ni les lignes budgétaires (encarts des modules)', () => {
-    const c = computeCockpit(simpleMethod, [item('action', 'terminee'), item('risque', 'identifie'), item('ligne_budgetaire', 'payee')], TODAY);
+    const c = computeCockpit(pilotageSimpleMethod(), [item('action', 'terminee'), item('risque', 'identifie'), item('ligne_budgetaire', 'payee')], TODAY);
     expect(c.progress.map((p) => p.typeKey)).toEqual(['action']);
   });
 });

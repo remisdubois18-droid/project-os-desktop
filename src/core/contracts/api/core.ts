@@ -130,6 +130,12 @@ export const coreParams = {
     comment: shortText(5000).optional(),
     reserves: shortText(5000).optional(),
   }),
+  /** Planifie (ou déplanifie avec `null`) la date prévue du jalon de sortie d'une phase non passée. */
+  'phases.plan': z.strictObject({
+    projectId: idSchema,
+    phaseKey: z.string().min(1),
+    plannedEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').nullable(),
+  }),
   /** Retour arrière d'une migration, possible tant que rien n'a été modifié depuis. */
   'projects.revertMigration': z.strictObject({ id: idSchema, rev: revSchema, migrationId: idSchema }),
 
@@ -251,6 +257,7 @@ export interface CoreResults {
   'baselines.compare': BaselineComparison;
   'phases.overview': PhaseOverview;
   'phases.decide': PhaseOverview;
+  'phases.plan': PhaseOverview;
   'items.list': Item[];
   'items.get': Item;
   'items.create': Item;

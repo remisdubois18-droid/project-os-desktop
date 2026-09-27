@@ -247,4 +247,11 @@ export const coreMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'core.0006_phase_planning',
+    description: 'Date prévue du jalon de sortie de chaque phase d’un projet (planification, demande F-3)',
+    up(db) {
+      db.exec(`ALTER TABLE project_phases ADD COLUMN planned_end TEXT;`);
+    },
+  },
 ];

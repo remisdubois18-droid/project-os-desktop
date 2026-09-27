@@ -56,7 +56,9 @@ function phaseIndicator(def: MethodDefinition, phases: PhaseOverview | null): In
 
 function milestoneIndicator(def: MethodDefinition, phases: PhaseOverview | null, next: CockpitEntry | null, noMilestoneType: boolean): Indicator<PortfolioMilestone | null> {
   if (phases && phases.current && phases.milestoneLabel) {
-    return ok({ label: phases.milestoneLabel, date: null, item: null, source: 'phase' });
+    // Date prévue du jalon planifiée pour le projet (demande F-3), sinon aucune.
+    const date = phases.phases.find((p) => p.key === phases.current)?.plannedEnd ?? null;
+    return ok({ label: phases.milestoneLabel, date, item: null, source: 'phase' });
   }
   if (!noMilestoneType) return ok(next ? { label: next.title, date: next.date, item: refOf(next), source: 'item' } : null);
   if (def.phases.length > 0) return ok(null);
