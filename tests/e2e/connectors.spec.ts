@@ -5,7 +5,7 @@
  * réécrit → export d'agenda ICS → fermer, relancer : connexions, état et historique conservés.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
@@ -95,7 +95,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
         ['Référence', 'Titre', 'Échéance', 'Statut', 'Remarque'],
         [a1.ref, 'Recenser les besoins', '15/10/2026', 'En cours', 'relancé'],
         [a2.ref, 'Choisir le prestataire', '20/10/2026', 'À faire', ''],
-        ['', 'Former les agents', '02/11/2026', 'À faire', 'nouvelle'],
+        ['', 'Former les agents', '02/11/2026', 'Suspendue', 'nouvelle'],
       ]),
   );
 
@@ -109,12 +109,28 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   const r2 = page.locator(`tr[data-row="${a2.ref}"]`);
   await expect(r2).toHaveAttribute('data-status', 'conflict');
   await expect(r2).toContainText('dernier état « 10/10/2026 » ; Project OS « 12/10/2026 » ; fichier « 20/10/2026 »');
+  // Statut inconnu « Suspendue » : ligne en erreur, correspondance de valeur choisie dans l'éditeur (C-J-7).
+  await expect(page.locator('tr[data-row="ligne-4"]')).toHaveAttribute('data-status', 'error');
+  await expect(page.locator('tr[data-row="ligne-4"]')).toContainText('Statut inconnu(e) : « Suspendue »');
+  await page.getByLabel('Correspondance de « Suspendue » (Statut)').selectOption('bloquee');
   await expect(page.locator('tr[data-row="ligne-4"]')).toHaveAttribute('data-status', 'create');
   await expect(page.getByLabel('Décision pour « Former les agents »')).toHaveValue('create');
   await shot(page, 'j02-analyse-conflit');
 
   // 5. Choix : prendre la valeur du fichier, puis application.
   const conflict = page.getByRole('group', { name: `Conflit sur « Échéance » de ${a2.ref} « Choisir le prestataire »` });
+  await conflict.getByLabel('Prendre la valeur du fichier').check();
+  await expect(r2).toHaveAttribute('data-status', 'update');
+  // Échec d'écriture du fichier (le fichier temporaire ne peut pas être créé) : rien n'est modifié, cause affichée.
+  mkdirSync(`${sheet}.project-os-tmp`);
+  await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'La synchronisation n’a pas été appliquée : rien n’a été modifié' })).toContainText('suivi-partage.csv');
+  expect(readSheet(sheet)[3]).toEqual(['', 'Former les agents', '02/11/2026', 'Suspendue', 'nouvelle']);
+  await shot(page, 'j02b-echec');
+  // Reprise : cause levée, analyse relancée, conflit tranché à nouveau, application.
+  rmSync(`${sheet}.project-os-tmp`, { recursive: true });
+  await page.getByRole('button', { name: 'Relancer l’analyse' }).click();
+  await expect(r2).toHaveAttribute('data-status', 'conflict');
   await conflict.getByLabel('Prendre la valeur du fichier').check();
   await expect(r2).toHaveAttribute('data-status', 'update');
   await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
@@ -124,7 +140,8 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   expect(rows[1]).toEqual([a1.ref, 'Recenser tous les besoins', '15/10/2026', 'En cours', 'relancé']);
   expect(rows[2]).toEqual([a2.ref, 'Choisir le prestataire', '20/10/2026', 'À faire', '']);
   expect(rows[3]![0]).toMatch(/^A-\d+$/);
-  expect(rows[3]!.slice(1)).toEqual(['Former les agents', '02/11/2026', 'À faire', 'nouvelle']);
+  // Le libellé du fichier est conservé : il désigne toujours l'état « Bloquée » par la correspondance choisie.
+  expect(rows[3]!.slice(1)).toEqual(['Former les agents', '02/11/2026', 'Suspendue', 'nouvelle']);
 
   // 6. Vues du projet à jour ; provenance de l'objet créé ; historique lisible.
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
@@ -167,7 +184,8 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await expect(page.locator('tr[data-connection="Agenda du projet"]')).toContainText('Appliquée');
   await page.getByRole('button', { name: 'Détail de « Suivi partagé »' }).click();
   const history = page.getByRole('list', { name: 'Historique des synchronisations' });
-  await expect(history.locator(':scope > li')).toHaveCount(2);
+  await expect(history.locator(':scope > li')).toHaveCount(3);
+  await expect(history).toContainText('Échouée');
   await expect(history).toContainText('Camille Test');
   await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
   await expect(page.getByText('Rien à synchroniser : Project OS et le fichier sont à jour.')).toBeVisible();

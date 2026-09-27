@@ -31,7 +31,7 @@ import type {
   SpreadsheetConfig,
   SyncChoices,
 } from '../contracts/api/connectors';
-import { CONNECTOR_MAX_ROWS } from '../contracts/api/connectors';
+import { CONNECTOR_MAX_ROWS, type ConnectorValueChoice } from '../contracts/api/connectors';
 import type { FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { applyFormulas } from '../domain/expressions';
@@ -39,8 +39,9 @@ import { applyFieldPatch, initialFieldValues, missingRequired } from '../domain/
 import { findState, findWorkflow } from '../domain/method-model';
 import { evaluateRules } from '../domain/rules';
 import { checkTransition } from '../domain/workflow';
-import { buildPlan, normalizeLabel, statePath, type CsvTable } from '../imports';
-import { connectorTargets, itemValue, readTarget, sameValue, showTarget, targetLabel, writeTarget, type TargetValue, type ValueContext } from './values';
+import { csvVerbatim, type CsvVerbatim } from '../domain/csv';
+import { autoMatch, buildPlan, isBlankRecord, normalizeLabel, resolveChoice, splitMulti, statePath, type CsvRecord, type CsvTable } from '../imports';
+import { connectorTargets, fieldOf, itemValue, readTarget, sameValue, showTarget, targetLabel, writeTarget, type TargetValue, type ValueContext } from './values';
 
 /** Dernier état synchronisé d'un objet relié à une ligne du fichier. */
 export interface SheetLink {
@@ -51,12 +52,18 @@ export interface SheetLink {
   base: Record<string, TargetValue>;
 }
 
+/**
+ * Tableau lu (logique de l'import) et, si le fichier existe, ses enregistrements bruts dans l'ordre du fichier (lignes
+ * vides et en-tête compris, cellules telles qu'écrites) : tout ce qui n'est pas modifié est réécrit à l'identique.
+ */
+export type SheetTable = CsvTable & { raw?: { records: CsvRecord[] } };
+
 export interface SheetInput {
   def: MethodDefinition;
   type: ObjectTypeDef;
   config: SpreadsheetConfig;
   /** Tableau lu ; `null` si le fichier n'existe pas. */
-  table: CsvTable | null;
+  table: SheetTable | null;
   /** Objets du projet, supprimés compris. */
   items: Item[];
   links: SheetLink[];
@@ -94,6 +101,8 @@ export interface PlannedSheetRow extends ConnectorSyncRow {
 
 export interface SheetPlan {
   rows: PlannedSheetRow[];
+  /** Valeurs lues dans les colonnes de statut, de phase ou d'option, et leur correspondance (C-J-7). */
+  valueChoices: ConnectorValueChoice[];
   problems: string[];
   warnings: string[];
   counts: ConnectorSyncCounts;
@@ -272,8 +281,12 @@ export function planSheetSync(input: SheetInput): SheetPlan {
       });
       for (const row of plan.rows) {
         const n = note(row.index);
-        n.warnings.push(...row.warnings.filter((w) => !w.startsWith('Décision importée')));
-        if (row.duplicateOf !== null) n.proposeSkip = true;
+        // Messages construits à partir des données du plan (jamais en filtrant le texte de ses avertissements).
+        if (row.ambiguous.length) n.warnings.push(`${row.ambiguous.length} objets portent déjà ce titre (${row.ambiguous.map((a) => a.ref).join(', ')}) : aucun rapprochement proposé.`);
+        if (row.duplicateOf !== null) {
+          n.proposeSkip = true;
+          n.warnings.push(`Doublon probable de la ligne ${row.duplicateOf} : ignorée par défaut.`);
+        }
         if (row.match && row.duplicateOf === null && !paired.has(row.match.itemId)) {
           pairs.set(row.index, { item: itemById.get(row.match.itemId)!, by: row.match.by });
           paired.add(row.match.itemId);
@@ -281,6 +294,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
       }
     } else {
       const seen = new Map<string, number>();
+      const unlinkedByRef = new Map(typeItems.filter((it) => !it.deletedAt && !linkByItem.has(it.id)).map((it) => [it.ref.toUpperCase(), it]));
       table.rows.forEach((r, i) => {
         const key = idIdx >= 0 ? r.cells[idIdx]!.trim() : '';
         if (!key) return;
@@ -298,7 +312,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           paired.add(linked.id);
           return;
         }
-        const byRef = typeItems.find((it) => it.ref.toUpperCase() === k && !it.deletedAt && !linkByItem.has(it.id));
+        const byRef = unlinkedByRef.get(k);
         if (byRef) {
           pairs.set(i, { item: byRef, by: 'ref' });
           paired.add(byRef.id);
@@ -398,13 +412,23 @@ export function planSheetSync(input: SheetInput): SheetPlan {
     if (table) {
       table.rows.forEach((r, i) => {
         if (pairs.has(i)) return;
-        rows.push(newFileRow(ctx, input, r.line, i, cellsOf(i), colIdx, rowNotes.get(i)));
+        rows.push(newFileRow(ctx, input, r.line, i, cellsOf(i), idIdx, colIdx, rowNotes.get(i)));
       });
     }
   }
 
   rows.sort((a, b) => (a.line ?? Number.MAX_SAFE_INTEGER) - (b.line ?? Number.MAX_SAFE_INTEGER));
-  return { rows, problems, warnings, counts: countRows(rows), decisionsTaken: rows.filter((r) => r.decisionTaken).length };
+  // Même limite à l'écriture qu'à la relecture : le fichier réécrit doit rester relisable.
+  const finalRows = (table?.rows.length ?? 0) - rows.filter((r) => r.fileOp?.kind === 'remove').length + rows.filter((r) => r.fileIndex === null && r.fileOp?.kind === 'fill').length;
+  if (finalRows > CONNECTOR_MAX_ROWS) problems.push(`Le fichier réécrit compterait ${finalRows} lignes : la limite est de ${CONNECTOR_MAX_ROWS}.`);
+  return {
+    rows,
+    valueChoices: sheetValueChoices(ctx, config, table),
+    problems,
+    warnings,
+    counts: countRows(rows),
+    decisionsTaken: rows.filter((r) => r.decisionTaken).length,
+  };
 }
 
 function fieldChange(
@@ -534,7 +558,11 @@ function compareRow(
     if (noteText && direction !== 'conflict' && direction !== 'none' && link) warnings.push(`${targetLabel(ctx.type, f.target)} : ${noteText}`);
   }
 
-  const needsId = idIdx < 0 || cells[idIdx]!.trim().toUpperCase() !== item.ref.toUpperCase();
+  const idCell = idIdx >= 0 ? cells[idIdx]!.trim() : '';
+  const needsId = idIdx < 0 || idCell.toUpperCase() !== item.ref.toUpperCase();
+  if (needsId && idCell) {
+    warnings.push(`Réécriture : l’identifiant « ${idCell} » de la colonne « ${input.config.idColumn} » sera remplacé par la référence ${item.ref}.`);
+  }
   const row: PlannedSheetRow = {
     id,
     kind: link ? 'linked' : 'matched',
@@ -598,10 +626,12 @@ function newFileRow(
   line: number,
   fileIndex: number,
   cells: string[],
+  idIdx: number,
   colIdx: Map<string, number>,
   notes: { errors: string[]; warnings: string[]; proposeSkip: boolean } | undefined,
 ): PlannedSheetRow {
   const id = `line:${line}`;
+  const originalId = idIdx >= 0 ? cells[idIdx]!.trim() : '';
   const errors = [...(notes?.errors ?? [])];
   const warnings = [...(notes?.warnings ?? [])];
   const values: Record<string, TargetValue> = {};
@@ -665,8 +695,14 @@ function newFileRow(
           fields,
           ...('phase' in values && values.phase !== null ? { phase: values.phase as string } : {}),
           path: check.path,
-          sourceLabel: `${input.fileName}, ligne ${line}`,
+          // Référence d'origine d'un autre outil : conservée dans la provenance (comme l'import).
+          sourceLabel: `${input.fileName}, ligne ${line}${originalId ? ` (référence d’origine « ${originalId} »)` : ''}`,
         };
+        row.warnings.push(
+          originalId
+            ? `Réécriture : l’identifiant « ${originalId} » sera remplacé par la référence Project OS de l’objet créé ; il reste dans la provenance de l’objet.`
+            : `La référence Project OS de l’objet créé sera écrite dans la colonne « ${input.config.idColumn} ».`,
+        );
         row.fileOp = { kind: 'fill' };
         row.linkOp = { kind: 'fromItem' };
       } else {
@@ -695,76 +731,144 @@ export function countRows(rows: (ConnectorSyncRow & { op?: unknown; fileOp?: unk
 }
 
 /**
- * Contenu du fichier après application : en-têtes du fichier (colonnes manquantes ajoutées à la fin ; nouveau fichier :
- * références puis colonnes associées), lignes existantes dans leur ordre (colonnes non associées conservées telles
- * quelles), cellules modifiées, lignes ajoutées à la fin. `itemFor` rend l'objet après écriture (ligne créée ou
- * remplie). Le résultat s'écrit avec `csvLines` de `core/domain/csv.ts`.
+ * Contenu du fichier après application. Rien de ce qui n'est pas modifié ne change (C-J-6) : les enregistrements du
+ * fichier sont repris dans leur ordre (lignes vides, en-tête et colonnes libres compris) et chaque cellule conservée est
+ * réécrite à l'identique (`csvVerbatim` de `core/domain/csv.ts`) ; seules changent les cellules dont la valeur change
+ * (écrites par `csvCell`, neutralisées), les colonnes ajoutées (à la fin), les lignes retirées sur choix explicite et les
+ * lignes ajoutées (à la fin). Nouveau fichier : références puis colonnes associées. `itemFor` rend l'objet après
+ * écriture (ligne créée ou remplie). Le résultat s'écrit avec `csvLines`.
  */
 export function buildSheetFile(p: {
-  table: CsvTable | null;
+  table: SheetTable | null;
   config: SpreadsheetConfig;
   ctx: ValueContext;
   rows: PlannedSheetRow[];
   itemFor: (row: PlannedSheetRow) => Item | null;
-}): { headers: string[]; rows: (string | number)[][] } {
-  const { config, ctx } = p;
-  const headers = p.table && p.table.headers.length ? [...p.table.headers] : [config.idColumn, ...config.fields.map((f) => f.column)];
-  const ensure = (column: string) => {
-    let i = columnIndex(headers, column);
-    if (i < 0) {
-      headers.push(column);
-      i = headers.length - 1;
-    }
-    return i;
+}): { rows: (string | number | CsvVerbatim)[][] } {
+  const { config, ctx, table } = p;
+  const hasHeader = !!table && table.headers.length > 0;
+  const headers = hasHeader ? [...table!.headers] : [config.idColumn, ...config.fields.map((f) => f.column)];
+  // Sans enregistrements bruts (tableau construit ailleurs), l'en-tête et les lignes du tableau en tiennent lieu.
+  const records = hasHeader
+    ? table!.raw?.records ?? [{ line: table!.headerLine, cells: table!.headers }, ...table!.rows.map((r) => ({ line: r.line, cells: r.cells }))]
+    : null;
+  const headerRecord = records?.find((r) => r.line === table!.headerLine) ?? null;
+  // Largeur d'origine : en-tête brut (colonnes vides de fin comprises), pour ajouter les colonnes après lui.
+  const baseWidth = Math.max(headers.length, headerRecord?.cells.length ?? 0);
+  const added: string[] = [];
+  const indexOf = (column: string): number => {
+    const i = columnIndex(headers, column);
+    if (i >= 0) return i;
+    const j = added.findIndex((a) => normalizeLabel(a) === normalizeLabel(column));
+    if (j >= 0) return baseWidth + j;
+    added.push(column);
+    return baseWidth + added.length - 1;
   };
-  const idIdx = ensure(config.idColumn);
-  const colIdx = new Map(config.fields.map((f) => [f.target, ensure(f.column)]));
-  const width = headers.length;
-  const out: ((string | number)[] | null)[] = (p.table?.rows ?? []).map((r) => {
-    const cells: (string | number)[] = r.cells.map(keepCell);
-    while (cells.length < width) cells.push('');
-    return cells;
-  });
-  const fill = (cells: (string | number)[], item: Item) => {
+  const idIdx = indexOf(config.idColumn);
+  const colIdx = new Map(config.fields.map((f) => [f.target, indexOf(f.column)]));
+  const width = baseWidth + added.length;
+
+  type Cell = string | number | CsvVerbatim;
+  const set = (cells: Cell[], i: number, v: Cell) => {
+    while (cells.length <= i) cells.push('');
+    cells[i] = v;
+  };
+  const fill = (cells: Cell[], current: string[], item: Item) => {
     for (const f of config.fields) {
       const idx = colIdx.get(f.target)!;
-      const current = readTarget(ctx, f.target, String(cells[idx] ?? ''));
+      const read = readTarget(ctx, f.target, current[idx] ?? '');
       const value = itemValue(item, f.target);
-      if (!(current.ok && sameValue(current.value, value))) cells[idx] = writeTarget(ctx, f.target, value);
+      if (!(read.ok && sameValue(read.value, value))) set(cells, idx, writeTarget(ctx, f.target, value));
     }
-    cells[idIdx] = item.ref;
+    if ((current[idIdx] ?? '').trim() !== item.ref) set(cells, idIdx, item.ref);
   };
-  const appended: (string | number)[][] = [];
+
+  const byFileIndex = new Map(p.rows.filter((r) => r.fileIndex !== null && r.fileOp).map((r) => [r.fileIndex!, r]));
+  const lineToIndex = new Map((table?.rows ?? []).map((r, i) => [r.line, i]));
+  const out: Cell[][] = [];
+  if (records) {
+    for (const rec of records) {
+      const cells: Cell[] = rec.cells.map((c) => csvVerbatim(c));
+      if (rec.line === table!.headerLine) {
+        added.forEach((a, k) => set(cells, baseWidth + k, a));
+        out.push(cells);
+        continue;
+      }
+      const index = lineToIndex.get(rec.line);
+      const row = index === undefined ? undefined : byFileIndex.get(index);
+      if (!row || isBlankRecord(rec)) {
+        out.push(cells);
+        continue;
+      }
+      const op = row.fileOp!;
+      if (op.kind === 'remove') continue;
+      // Colonnes ajoutées (annoncées par l'analyse) : la ligne modifiée reçoit leurs cellules.
+      if (added.length) while (cells.length < width) cells.push('');
+      const current = table!.rows[index!]!.cells;
+      if (op.kind === 'set') {
+        for (const [target, value] of Object.entries(op.values)) set(cells, colIdx.get(target)!, writeTarget(ctx, target, value));
+        if (op.id && row.ref) set(cells, idIdx, row.ref);
+      } else {
+        const item = p.itemFor(row);
+        if (item) fill(cells, current, item);
+      }
+      out.push(cells);
+    }
+  } else {
+    out.push([...headers, ...added]);
+  }
   for (const row of p.rows) {
-    if (!row.fileOp) continue;
-    const existing = row.fileIndex !== null ? out[row.fileIndex] : null;
-    if (row.fileOp.kind === 'remove') {
-      if (row.fileIndex !== null) out[row.fileIndex] = null;
-      continue;
-    }
-    if (row.fileOp.kind === 'set') {
-      if (!existing) continue;
-      for (const [target, value] of Object.entries(row.fileOp.values)) existing[colIdx.get(target)!] = writeTarget(ctx, target, value);
-      if (row.fileOp.id && row.ref) existing[idIdx] = row.ref;
-      continue;
-    }
+    if (row.fileIndex !== null || row.fileOp?.kind !== 'fill') continue;
     const item = p.itemFor(row);
     if (!item) continue;
-    if (existing) fill(existing, item);
-    else {
-      const cells: (string | number)[] = new Array(width).fill('');
-      fill(cells, item);
-      appended.push(cells);
-    }
+    const cells: Cell[] = new Array<Cell>(width).fill('');
+    fill(cells, [], item);
+    out.push(cells);
   }
-  return { headers, rows: [...out.filter((r): r is (string | number)[] => r !== null), ...appended] };
+  return { rows: out };
 }
 
 /**
- * Cellule conservée telle quelle. Un nombre écrit sans séparateur de milliers (`-5`, `12.5`) est rendu comme nombre,
- * pour que `csvCell` ne le préfixe pas d'une apostrophe (un nombre n'est jamais une formule).
+ * Valeurs lues dans les colonnes de statut, de phase ou d'option (options multiples découpées comme à l'import), avec
+ * leur correspondance : automatique (libellé ou clé identiques), choisie par l'humain (`valueMappings`), ou aucune
+ * (les lignes concernées sont en erreur tant qu'une correspondance n'est pas choisie).
  */
-function keepCell(text: string): string | number {
-  if (/^-?\d+(\.\d+)?$/.test(text) && String(Number(text)) === text) return Number(text);
-  return text;
+export function sheetValueChoices(ctx: ValueContext, config: SpreadsheetConfig, table: CsvTable | null): ConnectorValueChoice[] {
+  if (!table) return [];
+  const out: ConnectorValueChoice[] = [];
+  for (const f of config.fields) {
+    const field = fieldOf(ctx.type, f.target);
+    const candidates =
+      f.target === 'state'
+        ? (findWorkflow(ctx.def, ctx.type.key)?.states ?? []).map((st) => ({ key: st.key, label: st.label }))
+        : f.target === 'phase'
+          ? ctx.def.phases.map((ph) => ({ key: ph.key, label: ph.label }))
+          : field && (field.type === 'enum' || field.type === 'multienum')
+            ? (field.options ?? []).map((o) => ({ key: o.key, label: o.label }))
+            : null;
+    const idx = columnIndex(table.headers, f.column);
+    if (!candidates || idx < 0) continue;
+    const human = config.valueMappings?.[f.target];
+    const counts = new Map<string, number>();
+    for (const r of table.rows) {
+      const cell = (r.cells[idx] ?? '').trim();
+      if (!cell) continue;
+      for (const raw of field?.type === 'multienum' ? splitMulti(cell) : [cell]) counts.set(raw, (counts.get(raw) ?? 0) + 1);
+    }
+    for (const [raw, count] of counts) {
+      if (out.length >= 1000) return out;
+      const humanChoice = human && Object.prototype.hasOwnProperty.call(human, raw) ? human[raw]! : null;
+      out.push({
+        target: f.target,
+        targetLabel: targetLabel(ctx.type, f.target),
+        raw,
+        count,
+        automatic: autoMatch(candidates, raw),
+        mappedTo: humanChoice,
+        resolved: resolveChoice(candidates, raw, human) !== undefined,
+        candidates,
+      });
+    }
+  }
+  return out;
 }
