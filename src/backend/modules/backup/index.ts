@@ -4,11 +4,12 @@
  * sous `files/backup/auto/`). Méthodes d'API : `backup.*` (contrat : src/core/contracts/api/backup.ts).
  */
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import type { BackupApi } from '../../../core/contracts/api';
 import type { AutomaticBackup } from '../../../core/contracts/api/backup';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
+import { isWithinDirectory } from '../../util/paths';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, BeforeMigrateInput, Handlers, ModuleContext } from '../types';
 import { LEGACY_CREATE_TEMP_PREFIX, createArchive, createArchiveSync, inspectArchive, readArchiveManifest, restoreArchive, toInfo } from './archive';
@@ -16,14 +17,10 @@ import { OperationTracker, cleanStaleTemps } from './operation';
 import { AuditService } from './audit';
 import { exportData } from './export';
 
-function isInside(dir: string, target: string): boolean {
-  const rel = relative(resolve(dir), resolve(target));
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
-}
-
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
   const s = ctx.app.currentSession;
-  if (s && isInside(s.info.directory, target)) {
+  // Chemin réel : un lien vers l'espace ou un dossier nommé « ..x » dans l'espace sont refusés (écart EC-32).
+  if (s && isWithinDirectory(s.info.directory, target)) {
     throw new PosError('VALIDATION', `${what} doit être situé(e) en dehors du dossier de l’espace ouvert.`, { path: target });
   }
 }

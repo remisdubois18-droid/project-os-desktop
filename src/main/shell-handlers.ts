@@ -1,14 +1,10 @@
 /** Capacités natives du shell desktop (dialogues, ouverture de fichiers) — contrat ShellApi. */
 import { dialog, shell, type BrowserWindow } from 'electron';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import type { ShellApi } from '../core/contracts/api';
 import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
-
-function insideDirectory(dir: string, target: string): boolean {
-  const rel = relative(resolve(dir), resolve(target));
-  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
-}
+import { isWithinDirectory } from '../backend/util/paths';
 
 export function createShellHandlers(
   getWindow: () => BrowserWindow | null,
@@ -36,7 +32,8 @@ export function createShellHandlers(
       }),
     'shell.openPath': async (p) => {
       const dir = getWorkspaceDir();
-      if (!dir || !insideDirectory(dir, p.path)) {
+      // Chemin réel (écart EC-32) : un lien de l'espace vers un fichier extérieur n'ouvre pas ce fichier.
+      if (!dir || !isWithinDirectory(dir, p.path, { strict: true })) {
         throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert peuvent être ouverts ainsi.');
       }
       const error = await shell.openPath(resolve(p.path));

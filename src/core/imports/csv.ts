@@ -9,6 +9,13 @@ export interface CsvRecord {
   /** Numéro de la première ligne physique de l'enregistrement (1 = première ligne du fichier). */
   line: number;
   cells: string[];
+  /**
+   * Avec l'option `raw` seulement : texte exact de l'enregistrement (guillemets, espaces et fins de ligne internes
+   * compris) et fin de ligne qui le termine (`''` en fin de fichier), pour réécrire tel quel un enregistrement
+   * inchangé (revue de la relance 1 de J, NOUVEAU-J-4).
+   */
+  raw?: string;
+  end?: string;
 }
 
 export interface CsvIssue {
@@ -23,8 +30,8 @@ export interface CsvParseResult {
 
 export const DELIMITER_LABELS: Record<ImportDelimiter, string> = { ';': 'point-virgule', ',': 'virgule', '\t': 'tabulation' };
 
-/** Analyse complète du texte avec le séparateur donné. */
-export function parseCsv(text: string, delimiter: ImportDelimiter): CsvParseResult {
+/** Analyse complète du texte avec le séparateur donné ; `raw` : garde aussi le texte exact de chaque enregistrement. */
+export function parseCsv(text: string, delimiter: ImportDelimiter, opts: { raw?: boolean } = {}): CsvParseResult {
   const records: CsvRecord[] = [];
   const issues: CsvIssue[] = [];
   let cells: string[] = [];
@@ -35,6 +42,7 @@ export function parseCsv(text: string, delimiter: ImportDelimiter): CsvParseResu
   let recordLine = 1;
   let quoteLine = 1;
   let i = 0;
+  let recordStart = 0;
   const n = text.length;
 
   const endCell = () => {
@@ -42,9 +50,9 @@ export function parseCsv(text: string, delimiter: ImportDelimiter): CsvParseResu
     cell = '';
     wasQuoted = false;
   };
-  const endRecord = () => {
+  const endRecord = (end: string) => {
     endCell();
-    records.push({ line: recordLine, cells });
+    records.push(opts.raw ? { line: recordLine, cells, raw: text.slice(recordStart, i), end } : { line: recordLine, cells });
     cells = [];
   };
 
@@ -87,8 +95,10 @@ export function parseCsv(text: string, delimiter: ImportDelimiter): CsvParseResu
       continue;
     }
     if (ch === '\r' || ch === '\n') {
-      endRecord();
-      i += ch === '\r' && text[i + 1] === '\n' ? 2 : 1;
+      const end = ch === '\r' && text[i + 1] === '\n' ? '\r\n' : ch;
+      endRecord(end);
+      i += end.length;
+      recordStart = i;
       line++;
       recordLine = line;
       continue;
@@ -100,7 +110,7 @@ export function parseCsv(text: string, delimiter: ImportDelimiter): CsvParseResu
   if (quoted) {
     issues.push({ line: quoteLine, message: `Guillemet ouvert à la ligne ${quoteLine} et jamais refermé : la fin du fichier a été lue comme une seule valeur.` });
   }
-  if (cell !== '' || cells.length > 0 || wasQuoted) endRecord();
+  if (cell !== '' || cells.length > 0 || wasQuoted) endRecord('');
   return { records, issues };
 }
 
