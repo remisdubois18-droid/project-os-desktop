@@ -324,6 +324,13 @@ export interface PhaseState {
   exitedAt: Timestamp | null;
   /** Date prévue (AAAA-MM-JJ) du jalon de sortie de la phase, planifiée pour ce projet ; null si non planifiée. */
   plannedEnd: string | null;
+  /**
+   * Date suggérée par la méthode (durée indicative de la phase, écart EC-38) pour une phase non passée ; jamais
+   * appliquée d'office. Fournie par `phases.overview` ; null ou absente sans suggestion.
+   */
+  suggestedEnd?: string | null;
+  /** Comment la date suggérée est obtenue (ex. « 30 jours après l'entrée dans la phase (01/10/2026) »). */
+  suggestionBasis?: string | null;
 }
 
 export interface PhaseOverview {

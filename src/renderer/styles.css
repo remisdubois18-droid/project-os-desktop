@@ -316,6 +316,7 @@ details.form-section:not([open]) > summary { margin-bottom: 0; }
 .phase-passed .phase-index { background: var(--success); color: #fff; border-color: var(--success); }
 .phase-pending { color: var(--muted); }
 .phase-date { font-weight: 400; font-size: 0.8rem; color: var(--text-2); }
+.milestone-suggestion { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
 .phases-tab { display: grid; gap: 14px; }
 .check-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
 .check-list > li { display: flex; gap: 10px; align-items: flex-start; }

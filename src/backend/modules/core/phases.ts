@@ -16,7 +16,7 @@ import type {
 import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/method';
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
-import { evaluateMilestone } from '../../../core/domain/phases';
+import { evaluateMilestone, suggestMilestoneDates } from '../../../core/domain/phases';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from './errors';
@@ -125,11 +125,7 @@ export class PhaseService {
     const def = this.s.projects.methodOf(project);
     this.sync(project, def);
     const fresh = this.s.projects.get(projectId);
-    const rows = this.rows(projectId);
-    const phases: PhaseState[] = def.phases.map((p) => {
-      const r = rows.find((x) => x.phase_key === p.key);
-      return { key: p.key, label: p.label, status: r?.status ?? 'pending', enteredAt: r?.entered_at ?? null, exitedAt: r?.exited_at ?? null, plannedEnd: r?.planned_end ?? null };
-    });
+    const phases = this.phaseStates(fresh, def);
     const current = def.phases.find((p) => p.key === fresh.currentPhase);
     const checks = current ? this.checks(fresh, def, current.exit, current.key) : [];
     return {
@@ -143,7 +139,24 @@ export class PhaseService {
     };
   }
 
-  /** Planification du jalon de sortie d'une phase (demande F-3) : date prévue, modifiable tant que la phase n'est pas passée. */
+  /**
+   * États des phases du projet, avec la date suggérée par la méthode (durée indicative, écart EC-38) : une suggestion
+   * n'est jamais enregistrée comme date prévue.
+   */
+  private phaseStates(project: Project, def: MethodDefinition): PhaseState[] {
+    const rows = this.rows(project.id);
+    const phases = def.phases.map((p) => {
+      const r = rows.find((x) => x.phase_key === p.key);
+      return { key: p.key, label: p.label, status: r?.status ?? 'pending', enteredAt: r?.entered_at ?? null, exitedAt: r?.exited_at ?? null, plannedEnd: r?.planned_end ?? null };
+    });
+    const suggestions = suggestMilestoneDates(def, phases, project.createdAt);
+    return phases.map((p) => ({ ...p, suggestedEnd: suggestions.get(p.key)?.suggestedEnd ?? null, suggestionBasis: suggestions.get(p.key)?.suggestionBasis ?? null }));
+  }
+
+  /**
+   * Planification du jalon de sortie d'une phase (demande F-3) : date prévue, modifiable tant que la phase n'est pas
+   * passée. Une date égale à la date suggérée par la méthode (EC-38) est tracée comme telle ; la date reste libre.
+   */
   plan(params: { projectId: string; phaseKey: string; plannedEnd: string | null }): PhaseOverview {
     this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
@@ -156,6 +169,8 @@ export class PhaseService {
       const row = this.rows(project.id).find((r) => r.phase_key === phase.key)!;
       if (row.status === 'passed') throw new PosError('VALIDATION', `La phase « ${phase.label} » est déjà passée : son jalon n'est plus planifiable.`);
       if (row.planned_end === params.plannedEnd) return;
+      const suggested = this.phaseStates(project, def).find((p) => p.key === phase.key)?.suggestedEnd ?? null;
+      const fromSuggestion = params.plannedEnd !== null && params.plannedEnd === suggested;
       this.s.db.run('UPDATE project_phases SET planned_end = ? WHERE project_id = ? AND phase_key = ?', params.plannedEnd, project.id, phase.key);
       const milestone = phase.exit?.label ?? `Fin de la phase « ${phase.label} »`;
       this.s.record({
@@ -169,7 +184,8 @@ export class PhaseService {
           summary:
             params.plannedEnd === null
               ? `Jalon « ${milestone} » : date prévue retirée`
-              : `Jalon « ${milestone} » prévu le ${formatDateFr(params.plannedEnd)}${row.planned_end ? ` (au lieu du ${formatDateFr(row.planned_end)})` : ''}`,
+              : `Jalon « ${milestone} » prévu le ${formatDateFr(params.plannedEnd)}${fromSuggestion ? ' (date suggérée par la méthode)' : ''}${row.planned_end ? ` (au lieu du ${formatDateFr(row.planned_end)})` : ''}`,
+          ...(suggested ? { suggestedEnd: suggested, fromSuggestion } : {}),
         },
       });
     });

@@ -149,6 +149,11 @@ Les recommandations antérieures non retenues restent lisibles dans l'historique
   **suggestion par un workflow prédéfini non implémentée**.
 - **Relance** : coordination (écart EC-38). Rapports : REP-20260927-2150-R-11 (précisions demandées),
   REP-20260927-2206-R-11 (décision).
+- **Suite (2026-09-27, vers 23:45Z)** : suggestion réalisée par la coordination (écart EC-38 fermé, vérifié sous
+  Linux ; Windows non vérifié) : durée indicative facultative par phase déclarée par la méthode, date suggérée
+  affichée avec son calcul, retenue seulement sur action de l'utilisateur, puis libre ; modifications tracées. Choix
+  réversibles de la coordination : jours calendaires ; enchaînement des phases par la date prévue ou suggérée de la
+  précédente. La ligne « État du code » ci-dessus décrit l'état au moment de la décision et reste pour l'historique.
 
 ### R-12 — Capacité par projet et partagée — **confirmé**
 - **Confirmé** : les deux coexistent ; indication claire de celle utilisée.

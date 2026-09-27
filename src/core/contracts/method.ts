@@ -345,6 +345,12 @@ export const PhaseSchema = z.strictObject({
   deliverableTypes: z.array(keySchema).optional(),
   /** Jalon de sortie de la phase. Absent : passage par simple décision humaine sans prérequis. */
   exit: MilestoneSchema.optional(),
+  /**
+   * Durée indicative de la phase, en jours calendaires (décision R-11, écart EC-38) : sert seulement à suggérer la
+   * date prévue de son jalon de sortie. Chaque projet garde sa date libre ; rien n'est appliqué sans action de
+   * l'utilisateur.
+   */
+  suggestedDurationDays: z.number().int().min(1).max(3650).optional(),
 });
 export type PhaseDef = z.infer<typeof PhaseSchema>;
 

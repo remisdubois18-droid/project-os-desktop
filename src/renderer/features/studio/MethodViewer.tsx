@@ -211,6 +211,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
               <li key={p.key}>
                 {p.label}
                 {p.description && <span className="muted small"> — {p.description}</span>}
+                {p.suggestedDurationDays && <span className="muted small"> · durée indicative : {p.suggestedDurationDays} jour{p.suggestedDurationDays > 1 ? 's' : ''} (date de jalon suggérée, jamais imposée)</span>}
               </li>
             ))}
           </ol>

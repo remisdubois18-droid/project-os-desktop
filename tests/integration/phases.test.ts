@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { addDays, formatDateFr, toIsoDate } from '../../src/core/domain/dates';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -55,6 +57,67 @@ describe('jalons (UC-20)', () => {
     await app.call('phases.decide', { projectId, rev: await rev(), phaseKey: 'cadrage', kind: 'derogation', comment: 'Urgence' });
     await expect(app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-12-01' })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect((await app.call('phases.overview', { projectId })).phases[0]).toMatchObject({ status: 'passed', plannedEnd: '2026-11-30' });
+  });
+
+  it('date suggérée par la méthode (R-11, EC-38) : calculée, jamais appliquée d’office, retenue sur action, libre, tracée', async () => {
+    // Méthode par phases copiée avec des durées indicatives (20 jours pour le cadrage, 60 pour la réalisation).
+    const project = (await app.call('projects.get', { id: projectId })).project;
+    const draft = await app.call('methods.createDraft', { from: { key: project.methodKey, version: project.methodVersion }, key: 'test.durees', name: 'Phases avec durées' });
+    const def: MethodDefinition = structuredClone(draft.definition);
+    def.phases[0]!.suggestedDurationDays = 20;
+    def.phases[1]!.suggestedDurationDays = 60;
+    await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
+    await app.call('methods.publish', { key: draft.key, version: draft.version });
+    const id = (await app.call('projects.create', { name: 'Durées', methodKey: draft.key })).id;
+
+    let o = await app.call('phases.overview', { projectId: id });
+    const entered = toIsoDate(new Date(o.phases[0]!.enteredAt!));
+    const cadrage = addDays(entered, 20);
+    expect(o.phases.map((p) => [p.key, p.plannedEnd, p.suggestedEnd])).toEqual([
+      ['cadrage', null, cadrage],
+      ['realisation', null, addDays(cadrage, 60)],
+      ['cloture', null, null], // sans durée indicative : pas de suggestion
+    ]);
+    expect(o.phases[0]!.suggestionBasis).toBe(`20 jours après l’entrée dans la phase (${formatDateFr(entered)})`);
+    expect(o.phases[1]!.suggestionBasis).toBe(`60 jours après la date suggérée du jalon précédent (${formatDateFr(cadrage)})`);
+    expect((await app.call('history.list', { projectId: id })).some((e) => e.action === 'milestone_planned')).toBe(false);
+
+    // Retenue sur action de l'utilisateur, tracée comme suggestion ; la phase suivante part de la date prévue.
+    o = await app.call('phases.plan', { projectId: id, phaseKey: 'cadrage', plannedEnd: cadrage });
+    // Puis modifiée librement : la suggestion suivante suit la nouvelle date prévue.
+    const moved = addDays(cadrage, 7);
+    o = await app.call('phases.plan', { projectId: id, phaseKey: 'cadrage', plannedEnd: moved });
+    expect(o.phases[0]).toMatchObject({ plannedEnd: moved, suggestedEnd: cadrage });
+    expect(o.phases[1]).toMatchObject({ plannedEnd: null, suggestedEnd: addDays(moved, 60) });
+    expect(o.phases[1]!.suggestionBasis).toBe(`60 jours après la date prévue du jalon précédent (${formatDateFr(moved)})`);
+    const planned = (await app.call('history.list', { projectId: id })).filter((e) => e.action === 'milestone_planned');
+    expect(planned.map((e) => e.data)).toEqual([
+      {
+        phaseKey: 'cadrage',
+        summary: `Jalon « Validation du cadrage » prévu le ${formatDateFr(moved)} (au lieu du ${formatDateFr(cadrage)})`,
+        suggestedEnd: cadrage,
+        fromSuggestion: false,
+      },
+      { phaseKey: 'cadrage', summary: `Jalon « Validation du cadrage » prévu le ${formatDateFr(cadrage)} (date suggérée par la méthode)`, suggestedEnd: cadrage, fromSuggestion: true },
+    ]);
+    expect(planned[0]!.changes).toEqual([{ field: 'phases.cadrage.plannedEnd', before: cadrage, after: moved }]);
+
+    // Phase passée : plus de suggestion ; la phase suivante part du passage du jalon.
+    await app.call('phases.decide', { projectId: id, rev: (await app.call('projects.get', { id })).project.rev, phaseKey: 'cadrage', kind: 'derogation', comment: 'Essai' });
+    o = await app.call('phases.overview', { projectId: id });
+    expect(o.phases[0]).toMatchObject({ status: 'passed', suggestedEnd: null, suggestionBasis: null });
+    const realisationStart = toIsoDate(new Date(o.phases[1]!.enteredAt!));
+    expect(o.phases[1]).toMatchObject({ status: 'active', suggestedEnd: addDays(realisationStart, 60) });
+
+    // Méthode sans durée indicative : aucune suggestion (projet du début de ce fichier).
+    expect((await app.call('phases.overview', { projectId })).phases.every((p) => p.suggestedEnd === null)).toBe(true);
+    // Durée invalide (nulle, non entière) : expliquée par la validation, refusée à l'enregistrement.
+    const bad = structuredClone(def);
+    bad.phases[0]!.suggestedDurationDays = 0;
+    bad.phases[1]!.suggestedDurationDays = 1.5;
+    expect((await app.call('methods.validate', { definition: bad })).issues.filter((i) => /suggestedDurationDays/.test(i.path ?? '')).length).toBe(2);
+    const v2 = await app.call('methods.createDraft', { from: { key: draft.key, version: draft.version } });
+    await expect(app.call('methods.updateDraft', { key: v2.key, version: v2.version, definition: bad })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
   it('contrôle les prérequis, explique les manques et refuse la validation simple', async () => {
