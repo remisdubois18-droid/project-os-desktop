@@ -75,6 +75,8 @@ const KIND_LABELS: Record<string, string> = {
   portfolio_capacity: 'Capacité partagée',
   import: 'Import',
   extension: 'Extension',
+  connector: 'Connecteur',
+  connector_sync: 'Synchronisation de connecteur',
 };
 
 function fieldLabel(field: string): string {
