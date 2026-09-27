@@ -23,6 +23,8 @@ export interface ExchangeFile {
   /** Encodage, BOM et fins de ligne d'origine, conservés à la réécriture si possible. */
   encoding: DecodedText['encoding'];
   bom: boolean;
+  /** Fichier entièrement ASCII : son encodage réel n'est pas connu (UTF-8 et Windows-1252 s'y confondent). */
+  ascii: boolean;
   eol: '\r\n' | '\n';
 }
 
@@ -46,13 +48,13 @@ export function readBytes(path: string): Uint8Array | null {
   }
 }
 
+/** Refus d'un autre format que CSV, identique à la création d'une connexion et à la lecture. */
+export const CSV_ONLY_MESSAGE = 'Le tableur d’échange s’écrit en CSV : enregistrez la feuille au format CSV depuis votre tableur, puis choisissez ce fichier.';
+
 /**
  * Tableur d'échange CSV : décodage (UTF-8 avec ou sans BOM, Windows-1252), séparateur détecté, tableau. `ownFile` :
  * fichier déjà écrit par Project OS, relu par `readCsvCell` (aller-retour fidèle) ; sinon lu tel quel, comme l'import.
  */
-/** Refus d'un autre format que CSV, identique à la création d'une connexion et à la lecture. */
-export const CSV_ONLY_MESSAGE = 'Le tableur d’échange s’écrit en CSV : enregistrez la feuille au format CSV depuis votre tableur, puis choisissez ce fichier.';
-
 export function readExchange(path: string, ownFile: boolean): ExchangeFile | null {
   if (extname(path).toLowerCase() !== '.csv') throw new PosError('UNSUPPORTED', CSV_ONLY_MESSAGE);
   const bytes = readBytes(path);
@@ -60,27 +62,48 @@ export function readExchange(path: string, ownFile: boolean): ExchangeFile | nul
   const decoded = decodeBytes(bytes, 'auto');
   if (decoded.encoding === 'utf-16le') throw new PosError('UNSUPPORTED', 'Ce fichier est en UTF-16 : enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».');
   const delimiter = decoded.text.trim() ? detectDelimiter(decoded.text).delimiter : ';';
-  const parsed = parseCsv(decoded.text, delimiter);
-  const table: SheetTable = { ...tableFromRecords(parsed), raw: { records: parsed.records } };
+  // Texte brut de chaque enregistrement (`raw` + `end`) : un enregistrement inchangé est réécrit à l'octet près.
+  const parsed = parseCsv(decoded.text, delimiter, { raw: true });
+  const table: SheetTable = { ...tableFromRecords(parsed), raw: { records: parsed.records, delimiter } };
   if (ownFile) for (const r of table.rows) r.cells = r.cells.map(readCsvCell);
   const eol = /\r\n/.test(decoded.text) || !decoded.text.includes('\n') ? '\r\n' : '\n';
-  return { table, sha256: sha256(bytes), size: bytes.length, delimiter, encoding: decoded.encoding, bom: decoded.bom, eol };
+  return { table, sha256: sha256(bytes), size: bytes.length, delimiter, encoding: decoded.encoding, bom: decoded.bom, eol, ascii: bytes.every((b) => b < 0x80) };
 }
 
 /**
- * Octets d'un tableur d'échange : encodage et BOM d'origine conservés (nouveau fichier : UTF-8 avec BOM). Un texte
- * non représentable en Windows-1252 est écrit en UTF-8 avec BOM : `converted` le dit, pour l'analyse et la trace.
+ * Octets d'un tableur d'échange (NOUVEAU-J-5). Encodage et BOM d'origine conservés quand c'est sûr :
+ * - nouveau fichier : UTF-8 avec BOM ;
+ * - Windows-1252, ou UTF-8 avec BOM, ou UTF-8 sans BOM contenant déjà des caractères non ASCII : conservé ;
+ * - fichier ASCII sans BOM dont la réécriture contient des caractères non ASCII (encodage inconnu : un tableur lirait
+ *   de l'UTF-8 sans BOM comme « RÃ©union ») : Windows-1252 si tout y est représentable, sinon UTF-8 avec BOM ;
+ * - Windows-1252 dont une valeur n'y est pas représentable : UTF-8 avec BOM.
+ * `note` décrit tout changement d'encodage, pour l'analyse (avant confirmation) et la trace.
  */
-export function encodeExchange(text: string, source: Pick<ExchangeFile, 'encoding' | 'bom'> | null): { bytes: Uint8Array; converted: boolean } {
-  if (source?.encoding === 'windows-1252') {
+export function encodeExchange(
+  text: string,
+  source: Pick<ExchangeFile, 'encoding' | 'bom' | 'ascii'> | null,
+): { bytes: Uint8Array; converted: boolean; note: string | null } {
+  const utf8Bom = (): Uint8Array => new TextEncoder().encode(`\uFEFF${text}`);
+  if (!source) return { bytes: utf8Bom(), converted: false, note: null };
+  const asciiText = /^[\x00-\x7f]*$/.test(text);
+  if (source.encoding === 'windows-1252' || (source.encoding === 'utf-8' && !source.bom && source.ascii && !asciiText)) {
     try {
-      return { bytes: encodeWindows1252(text), converted: false };
+      const bytes = encodeWindows1252(text);
+      return source.encoding === 'windows-1252'
+        ? { bytes, converted: false, note: null }
+        : { bytes, converted: true, note: 'le fichier, jusqu’ici en ASCII sans indication d’encodage, sera réécrit en Windows-1252 (encodage des tableurs en français) pour ses caractères accentués' };
     } catch {
-      return { bytes: new TextEncoder().encode(`\uFEFF${text}`), converted: true };
+      return {
+        bytes: utf8Bom(),
+        converted: true,
+        note:
+          source.encoding === 'windows-1252'
+            ? 'une valeur n’est pas représentable en Windows-1252 (encodage d’origine) : le fichier sera réécrit en UTF-8 avec BOM'
+            : 'le fichier, jusqu’ici en ASCII sans indication d’encodage, sera réécrit en UTF-8 avec BOM (une valeur n’est pas représentable en Windows-1252)',
+      };
     }
   }
-  const bom = source ? source.bom : true;
-  return { bytes: new TextEncoder().encode(bom ? `\uFEFF${text}` : text), converted: false };
+  return { bytes: source.bom ? utf8Bom() : new TextEncoder().encode(text), converted: false, note: null };
 }
 
 function lockedMessage(path: string, e: unknown, verb: 'lu' | 'écrit'): string {
@@ -147,8 +170,11 @@ export function writeExchange(path: string, content: string | Uint8Array, expect
     previousCopy,
     restore() {
       try {
-        if (previousCopy) copyFileSync(previousCopy, path);
-        else if (existsSync(path)) unlinkSync(path);
+        if (previousCopy) {
+          copyFileSync(previousCopy, path);
+          // Version remise en place : la copie n'est référencée par aucune synchronisation, elle est retirée.
+          rmSync(dirname(previousCopy), { recursive: true, force: true });
+        } else if (existsSync(path)) unlinkSync(path);
         return null;
       } catch (e) {
         return `la version précédente n’a pas pu être remise en place (${e instanceof Error ? e.message : String(e)}) ; elle reste disponible dans l’espace : ${previousCopy ?? 'aucune copie (le fichier n’existait pas)'}`;
