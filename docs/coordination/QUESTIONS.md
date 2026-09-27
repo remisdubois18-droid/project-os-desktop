@@ -141,6 +141,51 @@ Livraisons : réponses H-1 à H-6 → LIV-20260927-H-REP ; réponses D-Q6, D-Q7,
 demande H-3 → LIV-20260927-D-REP (`LIVRAISONS.md`). Les autres (chantiers clos) : sans envoi, appliquées par la
 coordination.
 
+## Questions reçues le 2026-09-27 à 01:25Z — relances A, C, E, F et contrôle des chevauchements
+
+Relances poussées le 2026-09-26 (22:35–23:57Z) et intégrées le 2026-09-27 ; audit de la session de contrôle des
+chevauchements (lancée par le propriétaire, session `session_01BSSctPtZnNSbC9rsWRW8X1`, branche
+`claude/youthful-brown-6f5hvz`, non intégrée). ID attribués par la coordination dans l'ordre des fiches quand ils
+manquaient (C-6 à C-9, E-Q4 à E-Q8, F-8 à F-12). Texte exact : fiches aux commits indiqués. `Réponse en vigueur : aucune`
+pour toutes, sauf E-7 (appliquée à l'intégration de F).
+
+| ID | Statut | Répondant attendu | Pris en charge par | Session destinataire | Posée par (chantier · session · branche · commit) | Objet | Rattachée à |
+|---|---|---|---|---|---|---|---|
+| A-6 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01DicSTsgHcvBZyier39WbgU | A · session_01TRU6Auo2sqLsqeBwzjPvMs · claude/chantier-a-resilience · dada806 | Lecteur réseau partagé : formulation « une seule personne à la fois », reprise guidée du verrou d’un autre poste, avertissement sur chemin réseau | R-03 (option b) |
+| A-7 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01DicSTsgHcvBZyier39WbgU | A · … · dada806 | Deux moteurs ZIP (`util/zip.ts`, `backup/stream-zip.ts`, ZIP64) : promouvoir le moteur en flux ou documenter les deux (contrôle CH-07) | — |
+| A-8 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01DicSTsgHcvBZyier39WbgU | A · … · dada806 | Code d’erreur `CANCELLED` additif au lieu de `CONFLICT` + `details.cancelled` | — |
+| A-9 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01DicSTsgHcvBZyier39WbgU | A · … · dada806 | Crochet `beforeMigrate` asynchrone et progression « Sauvegarde de sécurité avant mise à jour… » | — |
+| A-10 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01DicSTsgHcvBZyier39WbgU | A · … · dada806 | `VACUUM INTO` synchrone : sortie du backend dans un `utilityProcess` (dette connue) | — |
+| A-11 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01DicSTsgHcvBZyier39WbgU | A · … · dada806 | Journal des contrats (`backup.progress`, `backup.cancel`) et `DEPENDENCIES.md` (ZIP64) | — |
+| A-12 | rattachée | propriétaire | aucune | session_01DicSTsgHcvBZyier39WbgU | A · … · dada806 | Décisions sur les hypothèses : identité à la restauration, conservation des sauvegardes, permission du journal | R-14, R-03 |
+| C-6 | rattachée | propriétaire | aucune | session_01DicSTsgHcvBZyier39WbgU | C · session_01RvMVEwFUVduyiTEzc4UHSM · claude/chantier-c-reunions · d339477 | Future permission `minutes.publish` (avec UC-36) | R-03 |
+| C-7 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01DicSTsgHcvBZyier39WbgU | C · … · d339477 | Exemples de types de réunion `EXAMPLE_MEETINGS_CONFIG` : brancher « Partir de l’exemple » du Studio dessus (contrôle CH-09) | — |
+| C-8 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01DicSTsgHcvBZyier39WbgU | C · … · d339477 | Journal des contrats : changements additifs du module Réunions | — |
+| C-9 | sans objet | — | — | session_01DicSTsgHcvBZyier39WbgU | C · … · d339477 | Cycle de vie d’une réunion inchangé (information) | — |
+| E-7 | traitée | coordination | — | session_01DicSTsgHcvBZyier39WbgU | E · session_01SPjCdKvM9NuAHk4y9qwkM8 · claude/chantier-e-risques-budget · 9b3c804 | Libellé « charge restante » du portefeuille : formulation d’E reprise dans `src/core/portfolio/workload.ts` à l’intégration de F | — |
+| E-8 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01DicSTsgHcvBZyier39WbgU | E · … · 9b3c804 | Capacité : mémoriser unité et période (`finance.0002`), capacité signalée si elles changent | R-12 pour la source de vérité |
+| E-9 | sans objet | — | — | session_01DicSTsgHcvBZyier39WbgU | E · … · 9b3c804 | Ligne E-3 du tableau historique : la boîte fait foi (E-3 répondue, livrée par G) | — |
+| E-Q4 | rattachée | propriétaire | aucune | session_01DicSTsgHcvBZyier39WbgU | E · … · 9b3c804 | Risques : niveaux de probabilité et d’impact, libellés, criticité | R-06 |
+| E-Q5 | rattachée | propriétaire | aucune | session_01DicSTsgHcvBZyier39WbgU | E · … · 9b3c804 | Traitement et statuts des risques | R-06 |
+| E-Q6 | rattachée | propriétaire | aucune | session_01DicSTsgHcvBZyier39WbgU | E · … · 9b3c804 | Budget : catégories, étapes du cycle d’achat | R-06 |
+| E-Q7 | rattachée | propriétaire | aucune | session_01DicSTsgHcvBZyier39WbgU | E · … · 9b3c804 | Alerte préventive avant dépassement (pourcentage, base) | R-06 |
+| E-Q8 | rattachée | propriétaire | aucune | session_01DicSTsgHcvBZyier39WbgU | E · … · 9b3c804 | Montants : devise, HT ou TTC | R-06 |
+| F-8 | rattachée | propriétaire | aucune | session_01DicSTsgHcvBZyier39WbgU | F · session_0174ajFbPeCozgKbKr8p3Zgm · claude/chantier-f-portefeuille · 27ee8a4 | F-4 : source de vérité de la capacité (proposé : capacité partagée) et allocations par projet | R-12 |
+| F-9 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01DicSTsgHcvBZyier39WbgU | F · … · 27ee8a4 | F-6 : confirmer « pas d’événement miroir » ; `toProjectId` à l’événement de suppression d’un lien | — |
+| F-10 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01DicSTsgHcvBZyier39WbgU | F · … · 27ee8a4 | F-3 : `rev` sur `phases.plan`, dates prévues dans les références, export JSON de l’état des phases | — |
+| F-11 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01DicSTsgHcvBZyier39WbgU | F · … · 27ee8a4 | Performance : optimiser seulement au seuil proposé ; mesure à refaire sous Windows et dans Electron (EC-19) | — |
+| F-12 | rattachée | propriétaire | aucune | session_01DicSTsgHcvBZyier39WbgU | F · … · 27ee8a4 | Identité des ressources (homonymes, écritures voisines) | R-03 |
+| CTRL-1 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Tableau des chantiers à mettre en accord avec les branches, chantier CTRL ajouté | — |
+| CTRL-2 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Deux règles communes à ajouter aux règles des chantiers | — |
+| CTRL-3 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Annoter les lettres de modules de `docs/ANALYSE.md` §4 | — |
+| CTRL-4 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | `docs/STATUS.md` : responsable d’UC-11 et sens de la colonne | — |
+| CTRL-5 | en attente d'une réponse | propriétaire | aucune | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Ajouter une consigne à la section « Construction » de `CLAUDE.md` (document du propriétaire) | — |
+| CTRL-6 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Lignes « UC » des fiches G et E | — |
+| CTRL-7 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Consigner les relances de A, C, E, F et corriger EC-19 | — |
+| CTRL-8 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Contrôle statique des chevauchements dans `npm run check` (deux scripts) | — |
+| CTRL-9 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Commandes du contrôle dans `docs/DEVELOPMENT.md` | — |
+| CTRL-10 | en attente d'une réponse | coordination | coordination — depuis 2026-09-27T01:40Z | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Responsable des fichiers du Studio après l’intégration de G | — |
+
 ## Réponses récentes
 
 ### R-16 — Modèles documentaires génériques, anonymes et sans rattachement
