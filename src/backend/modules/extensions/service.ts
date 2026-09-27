@@ -36,6 +36,7 @@ import type { PackPreview } from '../../../core/contracts/api/studio';
 import { PosError } from '../../../core/contracts/errors';
 import { METHOD_FORMAT, METHOD_FORMAT_VERSION, type MethodStatus } from '../../../core/contracts/method';
 import { compareSemver } from '../../../core/domain/semver';
+import { slugify } from '../../../core/domain/text';
 import {
   EXTENSION_FILE_SUFFIX,
   EXTENSION_FORMAT,
@@ -124,18 +125,6 @@ function requireAbsolute(path: string): string {
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-/** Nom de fichier simple et sûr à partir d'un libellé (création d'une extension). */
-function slug(text: string): string {
-  const s = text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
-  return s || 'modele';
-}
 
 export class ExtensionService {
   constructor(
@@ -734,8 +723,9 @@ export class ExtensionService {
         const chosen =
           detail.versions.find((v) => v.version === detail.publishedVersion) ?? [...detail.versions].sort((a, b) => b.version - a.version)[0];
         if (!chosen) throw new PosError('VALIDATION', `Le modèle « ${detail.name} » n’a aucune version à partager.`);
-        let file = `templates/${slug(detail.name)}.docx`;
-        for (let n = 2; usedFiles.has(file); n++) file = `templates/${slug(detail.name)}-${n}.docx`;
+        // Nom de fichier sûr : règle unique du noyau (`slugify`, CH-12 ; revue du moment C, C-I-1).
+        let file = `templates/${slugify(detail.name, 60)}.docx`;
+        for (let n = 2; usedFiles.has(file); n++) file = `templates/${slugify(detail.name, 60)}-${n}.docx`;
         usedFiles.add(file);
         const path = join(tmp, `t${i}.docx`);
         const out = await this.app.call('documents.exportTemplateFile', { versionId: chosen.id, targetPath: path, anonymize: t.anonymize });
