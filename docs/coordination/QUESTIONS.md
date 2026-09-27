@@ -143,7 +143,7 @@ stables : demandes D-7 à D-10, questions ouvertes D-Q11 à D-Q14, dans l'ordre 
 | D-10 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Impact documentaire dans le Studio : fait par G, intégré (`89561c8`) | REP-20260927-0040-D-10 | aucun |
 | D-Q11 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Principe général confirmé par le propriétaire | REP-20260927-0040-D-Q11 | aucun |
 | D-Q12 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Trois modèles de bibliothèque gardés (provisoire) | REP-20260927-0040-D-Q12 | aucun |
-| D-Q13 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Anonymisation cochée par défaut à l'import (provisoire) | REP-20260927-0040-D-Q13 | fait par D (`ef4fbad`), intégré (`f1b790d`) |
+| D-Q13 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Anonymisation cochée par défaut à l'import (provisoire) ; précision du 2026-09-27 : il s'agit du retrait des métadonnées identifiantes, le contenu visible reste à relire (EC-33) | REP-20260927-0040-D-Q13 | fait par D (`ef4fbad`), intégré (`f1b790d`) |
 | D-Q14 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Association d'un modèle publié : copie (provisoire) | REP-20260927-0040-D-Q14 | aucun |
 
 Livraisons : réponses H-1 à H-6 → LIV-20260927-H-REP ; réponses D-Q6, D-Q7, D-7 à D-10, D-Q11 à D-Q14 et
@@ -226,10 +226,10 @@ pour J-1 à J-4, introduites par `4171db6` (03:06:25Z) ; l'heure du commit fait 
 - Pris en charge par : chantier D (travaux) — session session_01VDbuTkErgLeV7o2RYRo7GQ
 - Posée par : propriétaire — message dans la session session_01DicSTsgHcvBZyier39WbgU — 2026-09-27T00:12Z, rectifié à 00:14Z
 - Session destinataire : session_01VDbuTkErgLeV7o2RYRo7GQ
-- Réponse en vigueur : REP-20260927-0026-R-16 (confirmé : principe, modèles anonymisés sans appartenance, aucun retrait automatique ; provisoire : trois exemples, anonymisation par défaut à l'import, changement d'association d'un modèle publié)
+- Réponse en vigueur : REP-20260927-0026-R-16 (confirmé : principe, modèles anonymisés sans appartenance, aucun retrait automatique ; provisoire : trois exemples, anonymisation par défaut à l'import, changement d'association d'un modèle publié) — précision du 2026-09-27 (contrôle ciblé du propriétaire, `REGISTRE_DECISIONS.md`) : le choix provisoire est le retrait des métadonnées identifiantes par défaut à l'import ; il ne rend pas le contenu anonyme (relecture du contenu visible demandée, EC-33)
 - Historique des réponses : REP-20260927-0012-R-16 (formulation initiale, remplacée) ; REP-20260927-0014-R-16 (décision, remplacée par la précision de portée) ; REP-20260927-0026-R-16 (en vigueur)
 - Livraison : LIV-20260927-D-R16 — livrée le 2026-09-27T00:17:35Z (preuve dans `LIVRAISONS.md`)
-- Travaux : livrés par le chantier D (`162ce8c`, à intégrer et vérifier sur l'assemblage) ; critères UC-23 et UC-24 complétés dans `docs/USE_CASES.md`
+- Travaux : livrés par le chantier D (`162ce8c`), intégrés et vérifiés sur l'assemblage (`31c6089`, puis suites `f1b790d` ; `npm run verify`) ; critères UC-23 et UC-24 complétés dans `docs/USE_CASES.md` ; distinction « métadonnées retirées de la copie » / « modèle anonymisé » et invitation à relire le contenu visible appliquées le 2026-09-27 (coordination, EC-33)
 
 ### F-7 — Onglet « Dépendances » pour toute méthode
 - Statut : traitée

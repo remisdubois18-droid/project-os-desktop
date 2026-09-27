@@ -7,6 +7,13 @@ import { useToast } from '../../components/toast';
 
 export const DOCX_FILTERS = [{ name: 'Documents Word', extensions: ['docx', 'dotx'] }];
 
+/**
+ * Contrôle R-16 : retirer les métadonnées identifiantes d'une copie ne rend pas un modèle anonyme ; le contenu visible
+ * est copié tel quel et reste à relire avant tout partage ou ajout à la bibliothèque générique.
+ */
+export const CONTENT_REVIEW_WARNING =
+  'Retirer les métadonnées ne rend pas le modèle anonyme : son contenu visible (texte, noms, logos, images) est copié tel quel. Relisez-le avant de le partager ou de le verser dans la bibliothèque générique.';
+
 export const SOURCE_LABELS: Record<VersionSource, string> = {
   generated: 'Générée depuis le modèle',
   external: 'Modifiée hors application',

@@ -29,8 +29,19 @@ votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant
     - aucun modèle utilisateur n'est retiré automatiquement quand un catalogue évolue.
   - **Choix techniques provisoires, révisables sans votre décision** (chantier D, `162ce8c`) :
     - les trois modèles d'exemple neutres ;
-    - l'anonymisation appliquée par défaut à l'import ;
+    - le retrait des métadonnées identifiantes coché par défaut à l'import (D-Q13 ; formulation initiale :
+      « l'anonymisation appliquée par défaut à l'import », précisée le 2026-09-27 à la suite de votre contrôle ciblé) ;
     - la façon de changer l'association d'un modèle publié.
+  - **Contrôle ciblé du propriétaire** (messages du 2026-09-27, reçus vers 07:00Z) :
+    - l'intégration du chantier D et ses tests sont confirmés ; la mention « défaut à inverser » de `STATUS.md` était
+      obsolète (corrigée) ;
+    - **consigne** : retirer les métadonnées ne garantit pas que le contenu soit anonyme (texte libre, noms, logos,
+      images) ; l'interface et la documentation distinguent « métadonnées retirées de la copie » d'un modèle
+      entièrement anonymisé et invitent à relire le contenu visible avant partage ou ajout à la bibliothèque
+      générique ;
+    - les trois modèles fournis ont été contrôlés comme neutres ;
+    - application par la coordination (dialogues d'import et de copie, fiche d'un modèle de la bibliothèque de
+      l'espace, messages d'inspection) et écart restant consigné (`ECARTS.md`, EC-33).
   - Historique :
     - REP-20260927-0012-R-16 : formulation initiale, retirée par vous comme erreur de cadrage ;
     - REP-20260927-0014-R-16 : décision ;

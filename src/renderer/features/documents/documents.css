@@ -43,6 +43,8 @@
 .documents-banner { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .documents-note { margin: 6px 0 12px; padding: 6px 10px; border-left: 3px solid var(--border-strong); background: var(--surface-2); border-radius: 4px; }
 .documents-active { border-left-color: var(--warning); background: var(--warning-soft); }
+/* Contrôle R-16 : invitation à relire le contenu visible (le retrait des métadonnées ne suffit pas). */
+.documents-review { border-left-color: var(--warning); }
 .documents-active ul { margin: 4px 0; padding-left: 20px; }
 .documents-value { white-space: pre-wrap; }
 .documents-missing { margin: 4px 0 0; padding-left: 20px; }
