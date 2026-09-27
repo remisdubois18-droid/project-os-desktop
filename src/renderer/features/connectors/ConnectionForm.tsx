@@ -1,0 +1,266 @@
+/**
+ * Création ou modification d'une connexion (UC-39) : projet, genre (tableur d'échange ou agenda), nom, fichier choisi
+ * par le dialogue natif ; pour un tableur : type d'objet, colonne des références, et pour chaque champ la colonne et
+ * le système maître (Project OS ou le fichier), proposés puis modifiables ; pour un agenda : événements exportés.
+ * Rien n'est synchronisé à la création : la première synchronisation passe par l'analyse puis la confirmation.
+ */
+import { useEffect, useId, useState } from 'react';
+import type {
+  CalendarConfig,
+  ConnectorInspection,
+  ConnectorKind,
+  ConnectorMaster,
+  ConnectorSummary,
+  SpreadsheetConfig,
+} from '../../../core/contracts/api/connectors';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Button, ErrorBanner, FormField } from '../../components/ui';
+import { KIND_LABELS, MASTER_LABELS } from './labels';
+
+interface FieldRow {
+  target: string;
+  label: string;
+  enabled: boolean;
+  column: string;
+  master: ConnectorMaster;
+}
+
+function rowsFrom(inspection: ConnectorInspection, config: SpreadsheetConfig | null): FieldRow[] {
+  const chosen = config ?? inspection.suggestion;
+  return inspection.targets.map((t) => {
+    const f = chosen.fields.find((x) => x.target === t.key);
+    return { target: t.key, label: t.label, enabled: !!f, column: f?.column ?? t.label, master: f?.master ?? 'project' };
+  });
+}
+
+export function ConnectionForm({ existing, onDone, onCancel }: { existing?: ConnectorSummary; onDone: (c: ConnectorSummary) => void; onCancel: () => void }) {
+  const uid = useId();
+  const projects = useQuery(() => call('projects.list', { status: ['active'] }), []);
+  const [projectId, setProjectId] = useState(existing?.projectId ?? '');
+  const [kind, setKind] = useState<ConnectorKind>(existing?.kind ?? 'spreadsheet');
+  const [label, setLabel] = useState(existing?.label ?? '');
+  const [filePath, setFilePath] = useState(existing?.filePath ?? '');
+  const [typeKey, setTypeKey] = useState(existing?.typeKey ?? '');
+  const [idColumn, setIdColumn] = useState(existing?.spreadsheet?.idColumn ?? 'Référence');
+  const [fields, setFields] = useState<FieldRow[] | null>(null);
+  const [inspection, setInspection] = useState<ConnectorInspection | null>(null);
+  const [calendar, setCalendar] = useState<CalendarConfig>(existing?.calendar ?? { calendarName: '', include: { actions: true, milestones: true, meetings: true } });
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const detail = useQuery(() => (projectId ? call('projects.get', { id: projectId }) : Promise.resolve(null)), [projectId]);
+  const types = detail.data?.method.definition.objectTypes ?? [];
+
+  useEffect(() => {
+    if (!projectId && projects.data?.length === 1) setProjectId(projects.data[0]!.id);
+  }, [projects.data, projectId]);
+  useEffect(() => {
+    if (detail.data && !typeKey) {
+      const def = detail.data.method.definition;
+      setTypeKey((def.objectTypes.find((t) => t.traits.includes('action')) ?? def.objectTypes[0])?.key ?? '');
+    }
+    if (detail.data && !calendar.calendarName) setCalendar((c) => ({ ...c, calendarName: detail.data!.project.name }));
+  }, [detail.data, typeKey, calendar.calendarName]);
+
+  // Tableur : cibles du type, et correspondances existantes (modification) ou proposées.
+  const inspect = async (path: string | null) => {
+    if (!projectId || !typeKey) return;
+    setError(null);
+    try {
+      const i = await call('connectors.inspect', { projectId, typeKey, ...(path ? { filePath: path } : {}) });
+      setInspection(i);
+      const keep = existing?.spreadsheet && existing.typeKey === typeKey && !path ? existing.spreadsheet : null;
+      setFields(rowsFrom(i, keep));
+      if (!keep) setIdColumn(i.suggestion.idColumn);
+    } catch (e) {
+      setError(toApiError(e));
+    }
+  };
+  useEffect(() => {
+    if (kind === 'spreadsheet') void inspect(null);
+  }, [projectId, typeKey, kind]);
+
+  const choose = async (mode: 'open' | 'save') => {
+    const filters = kind === 'spreadsheet' ? [{ name: 'Fichier CSV', extensions: ['csv'] }] : [{ name: 'Agenda iCalendar', extensions: ['ics'] }];
+    const path =
+      mode === 'open'
+        ? await call('shell.chooseFile', { title: 'Choisir le fichier d’échange', filters })
+        : await call('shell.chooseSaveFile', { title: 'Nouveau fichier d’échange', filters });
+    if (!path) return;
+    setFilePath(path);
+    if (kind === 'spreadsheet' && mode === 'open') await inspect(path);
+  };
+
+  const setField = (target: string, patch: Partial<FieldRow>) => setFields((all) => all?.map((f) => (f.target === target ? { ...f, ...patch } : f)) ?? null);
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const spreadsheet: SpreadsheetConfig | undefined =
+        kind === 'spreadsheet'
+          ? { typeKey, idColumn: idColumn.trim(), fields: (fields ?? []).filter((f) => f.enabled).map((f) => ({ target: f.target, column: f.column.trim(), master: f.master })) }
+          : undefined;
+      const payload = kind === 'spreadsheet' ? { spreadsheet: spreadsheet! } : { calendar };
+      const result = existing
+        ? await call('connectors.update', { id: existing.id, rev: existing.rev, label: label.trim(), filePath, ...payload })
+        : await call('connectors.create', { projectId, kind, label: label.trim(), filePath, ...payload });
+      onDone(result);
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="connectors-card" aria-labelledby={`${uid}-title`}>
+      <h2 id={`${uid}-title`}>{existing ? `Modifier la connexion « ${existing.label} »` : 'Nouvelle connexion'}</h2>
+      <p className="muted">
+        Échange par un fichier que vous choisissez : aucun réseau ni compte. Rien n’est synchronisé à la création ; chaque synchronisation est analysée puis
+        confirmée.
+      </p>
+      <div className="connectors-grid">
+        <FormField label="Projet" htmlFor={`${uid}-project`} required>
+          <select id={`${uid}-project`} value={projectId} disabled={!!existing} onChange={(e) => { setProjectId(e.target.value); setTypeKey(''); setFields(null); }}>
+            <option value="">— Choisir —</option>
+            {projects.data?.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </FormField>
+        <FormField label="Nom de la connexion" htmlFor={`${uid}-label`} required>
+          <input id={`${uid}-label`} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ex. Suivi partagé avec l’équipe" />
+        </FormField>
+      </div>
+      {!existing && (
+        <fieldset className="connectors-fieldset">
+          <legend>Genre de connecteur</legend>
+          <div className="connectors-radios">
+            {(['spreadsheet', 'calendar'] as ConnectorKind[]).map((k) => (
+              <label key={k}>
+                <input type="radio" name={`${uid}-kind`} checked={kind === k} onChange={() => { setKind(k); setFilePath(''); }} /> {KIND_LABELS[k]}
+              </label>
+            ))}
+          </div>
+          <p className="hint">
+            {kind === 'spreadsheet'
+              ? 'Bidirectionnel : chaque champ a un système maître ; les conflits sont tranchés un à un.'
+              : 'Sortant : Project OS est maître ; échéances, jalons et réunions, lisibles par les agendas courants.'}
+          </p>
+        </fieldset>
+      )}
+      <FormField label={kind === 'spreadsheet' ? 'Fichier d’échange (CSV)' : 'Fichier d’agenda (ICS)'} htmlFor={`${uid}-file`} required hint="Hors du dossier de l’espace. Un fichier n’appartient qu’à une connexion.">
+        <div className="connectors-file">
+          <input id={`${uid}-file`} value={filePath} onChange={(e) => setFilePath(e.target.value)} />
+          {kind === 'spreadsheet' && (
+            <Button onClick={() => void choose('open')}>Fichier existant…</Button>
+          )}
+          <Button onClick={() => void choose('save')}>Nouveau fichier…</Button>
+        </div>
+      </FormField>
+
+      {kind === 'spreadsheet' && (
+        <>
+          <div className="connectors-grid">
+            <FormField label="Type d’objet synchronisé" htmlFor={`${uid}-type`} required>
+              <select id={`${uid}-type`} value={typeKey} disabled={!!existing?.lastAppliedAt} onChange={(e) => setTypeKey(e.target.value)}>
+                {types.map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label="Colonne des références" htmlFor={`${uid}-id`} required hint="Écrite par Project OS (ex. A-12) : elle reconnaît chaque ligne après la première synchronisation.">
+              <input id={`${uid}-id`} value={idColumn} onChange={(e) => setIdColumn(e.target.value)} />
+            </FormField>
+          </div>
+          {inspection?.file?.exists && (
+            <p className="muted">
+              Colonnes lues dans le fichier : {inspection.file.headers.join(', ') || 'aucune'} ({inspection.file.dataRows} ligne(s)). Correspondances proposées,
+              modifiables.
+            </p>
+          )}
+          {inspection?.problems.map((p, i) => (
+            <p key={i} className="connectors-warning">
+              {p}
+            </p>
+          ))}
+          {fields && (
+            <div className="table-wrap">
+              <table className="table connectors-mapping">
+                <caption className="sr-only">Correspondances et système maître de chaque champ</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Synchroniser</th>
+                    <th scope="col">Champ</th>
+                    <th scope="col">Colonne du fichier</th>
+                    <th scope="col">Système maître</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fields.map((f) => (
+                    <tr key={f.target}>
+                      <td>
+                        <input type="checkbox" aria-label={`Synchroniser « ${f.label} »`} checked={f.enabled} onChange={(e) => setField(f.target, { enabled: e.target.checked })} />
+                      </td>
+                      <td>{f.label}</td>
+                      <td>
+                        <input aria-label={`Colonne de « ${f.label} »`} value={f.column} disabled={!f.enabled} onChange={(e) => setField(f.target, { column: e.target.value })} />
+                      </td>
+                      <td>
+                        <select aria-label={`Maître de « ${f.label} »`} value={f.master} disabled={!f.enabled} onChange={(e) => setField(f.target, { master: e.target.value as ConnectorMaster })}>
+                          {(['project', 'file'] as ConnectorMaster[]).map((m) => (
+                            <option key={m} value={m}>
+                              {MASTER_LABELS[m]}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+
+      {kind === 'calendar' && (
+        <>
+          <FormField label="Nom de l’agenda" htmlFor={`${uid}-calname`} required>
+            <input id={`${uid}-calname`} value={calendar.calendarName} onChange={(e) => setCalendar({ ...calendar, calendarName: e.target.value })} />
+          </FormField>
+          <fieldset className="connectors-fieldset">
+            <legend>Événements exportés</legend>
+            {(
+              [
+                ['actions', 'Échéances des actions'],
+                ['milestones', 'Dates prévues des jalons de phase'],
+                ['meetings', 'Réunions'],
+              ] as const
+            ).map(([k, text]) => (
+              <label key={k} className="connectors-check">
+                <input type="checkbox" checked={calendar.include[k]} onChange={(e) => setCalendar({ ...calendar, include: { ...calendar.include, [k]: e.target.checked } })} /> {text}
+              </label>
+            ))}
+          </fieldset>
+        </>
+      )}
+
+      <ErrorBanner error={error} />
+      <div className="connectors-actions">
+        <Button variant="primary" disabled={busy || !projectId || !label.trim() || !filePath} onClick={() => void submit()}>
+          {existing ? 'Enregistrer la connexion' : 'Créer la connexion'}
+        </Button>
+        <Button variant="ghost" onClick={onCancel}>
+          Annuler
+        </Button>
+      </div>
+    </section>
+  );
+}

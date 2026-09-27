@@ -1,0 +1,71 @@
+/** Libellés français du module Connecteurs (UC-39). */
+import type {
+  ConnectorFieldChange,
+  ConnectorKind,
+  ConnectorMaster,
+  ConnectorResolution,
+  ConnectorRowDecision,
+  ConnectorRowKind,
+  ConnectorRowStatus,
+} from '../../../core/contracts/api/connectors';
+
+export const KIND_LABELS: Record<ConnectorKind, string> = { spreadsheet: 'Tableur d’échange (CSV)', calendar: 'Agenda (ICS)' };
+
+export const MASTER_LABELS: Record<ConnectorMaster, string> = { project: 'Project OS', file: 'Fichier' };
+
+export const STATUS_LABELS: Record<ConnectorRowStatus, string> = {
+  update: 'À synchroniser',
+  create: 'À ajouter',
+  remove: 'À retirer',
+  unchanged: 'Inchangée',
+  conflict: 'Conflit à trancher',
+  error: 'En erreur',
+  signal: 'Signalée',
+  skip: 'Ignorée',
+};
+
+export const STATUS_TONES: Record<ConnectorRowStatus, string> = {
+  update: 'info',
+  create: 'success',
+  remove: 'warning',
+  unchanged: 'neutral',
+  conflict: 'warning',
+  error: 'danger',
+  signal: 'warning',
+  skip: 'neutral',
+};
+
+export const ROW_KIND_LABELS: Record<ConnectorRowKind, string> = {
+  linked: 'Ligne reliée',
+  matched: 'Ligne rapprochée',
+  new_in_file: 'Nouvelle ligne du fichier',
+  new_in_project: 'Nouvel objet de Project OS',
+  missing_in_file: 'Ligne disparue du fichier',
+  deleted_in_project: 'Objet supprimé dans Project OS',
+  event: 'Événement',
+};
+
+export const DECISION_LABELS: Record<ConnectorRowDecision, string> = {
+  create: 'Créer l’objet dans Project OS',
+  skip: 'Ignorer pour cette fois',
+  add: 'Ajouter la ligne au fichier',
+  keep: 'Ne rien faire (signalé à nouveau)',
+  restore_row: 'Remettre la ligne dans le fichier',
+  delete_item: 'Supprimer l’objet dans Project OS',
+  unlink: 'Ne plus synchroniser cet objet',
+  remove_row: 'Retirer la ligne du fichier',
+};
+
+export const RESOLUTION_LABELS: Record<ConnectorResolution, string> = {
+  project: 'Garder la valeur de Project OS',
+  file: 'Prendre la valeur du fichier',
+  ignore: 'Ignorer (rien n’est écrit)',
+};
+
+export const DIRECTION_LABELS: Record<ConnectorFieldChange['direction'], string> = {
+  to_project: 'vers Project OS',
+  to_file: 'vers le fichier',
+  conflict: 'conflit',
+  none: 'identique',
+  error: 'valeur illisible',
+};

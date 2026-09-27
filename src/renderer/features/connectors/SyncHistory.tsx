@@ -1,0 +1,86 @@
+/** Historique des synchronisations d'une connexion (UC-39) : qui, quand, fichier et empreintes, résultats, causes. */
+import { useState } from 'react';
+import type { ConnectorSyncCounts } from '../../../core/contracts/api/connectors';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
+import { STATUS_LABELS } from './labels';
+
+export function CountsList({ counts }: { counts: ConnectorSyncCounts }) {
+  const items: [string, number][] = [
+    ['Vers le projet', counts.toProject],
+    ['Vers le fichier', counts.toFile],
+    ['Inchangées', counts.unchanged],
+    ['Conflits', counts.conflicts],
+    ['Conflits à trancher', counts.unresolved],
+    ['En erreur', counts.errors],
+    ['Signalées ou ignorées', counts.signals],
+  ];
+  return (
+    <ul className="connectors-counts" aria-label="Résumé">
+      {items.map(([label, n]) => (
+        <li key={label}>
+          {label} : <strong>{n}</strong>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function SyncHistory({ connectionId }: { connectionId: string }) {
+  const syncs = useQuery(() => call('connectors.syncs', { connectionId }), [connectionId], (n) => n.some((x) => x.entityKind === 'connector_sync'));
+  const [open, setOpen] = useState<string | null>(null);
+  const detail = useQuery(() => (open ? call('connectors.getSync', { id: open }) : Promise.resolve(null)), [open]);
+  if (!syncs.data?.length) return <p className="muted">Aucune synchronisation pour l’instant.</p>;
+  return (
+    <>
+      <ErrorBanner error={syncs.error} />
+      <ol className="connectors-history" aria-label="Historique des synchronisations">
+        {syncs.data.map((s) => (
+          <li key={s.id}>
+            <div className="connectors-history-head">
+              <span>
+                {formatDateTime(s.at)} — {s.by} — « {s.fileName} »{' '}
+                <Badge tone={s.outcome === 'applied' ? 'success' : 'danger'}>{s.outcome === 'applied' ? 'Appliquée' : 'Échouée'}</Badge>
+              </span>
+              <Button size="sm" variant="ghost" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)}>
+                {open === s.id ? 'Masquer le détail' : 'Détail'}
+              </Button>
+            </div>
+            {s.error ? (
+              <p className="connectors-error">Cause : {s.error}</p>
+            ) : (
+              <p className="muted">
+                {s.counts.toProject} vers le projet, {s.counts.toFile} vers le fichier, {s.counts.conflicts} conflit(s), {s.counts.errors} en erreur
+                {s.decisionConfirmation ? ` — ${s.decisionConfirmation.count} décision(s) confirmée(s) par ${s.decisionConfirmation.confirmedBy}` : ''}
+              </p>
+            )}
+            {open === s.id && detail.data && (
+              <div className="connectors-history-detail">
+                <p className="muted">
+                  Empreinte du fichier lu : {detail.data.fileBefore?.slice(0, 12) ?? 'absent'} ; écrit : {detail.data.fileAfter?.slice(0, 12) ?? '—'}
+                  {detail.data.previousCopy ? ` ; version précédente : ${detail.data.previousCopy}` : ''}
+                </p>
+                <ul className="connectors-messages">
+                  {detail.data.rows
+                    .filter((r) => r.status !== 'unchanged')
+                    .map((r) => (
+                      <li key={r.id}>
+                        {r.line ? `Ligne ${r.line} — ` : ''}
+                        {r.ref ? `${r.ref} ` : ''}« {r.title} » : {STATUS_LABELS[r.status]}
+                        {r.changes
+                          .filter((c) => c.direction !== 'none')
+                          .map((c) => ` ; ${c.label} : ${c.direction === 'conflict' ? `conflit (${c.resolution ? `choix : ${c.resolution === 'project' ? 'Project OS' : c.resolution === 'file' ? 'fichier' : 'ignoré'}` : 'non tranché'})` : c.result}`)
+                          .join('')}
+                        {r.errors.length ? ` — ${r.errors.join(' ; ')}` : ''}
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
