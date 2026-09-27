@@ -118,7 +118,10 @@ configuré dans le Studio ne demande aucune migration de schéma.
 - **Sauvegarde** : archive `.posbackup` (ZIP standard lisible par tout outil, manifeste `project-os/backup` v1 avec
   empreinte SHA-256 de chaque entrée, instantané `VACUUM INTO`), relue et contrôlée avant d'être conservée ;
   **restauration** uniquement dans un dossier vide, après contrôle complet, sans jamais toucher l'espace ouvert.
-- **Verrou** : une seule instance écrit dans un espace ; un verrou orphelin (processus disparu) est repris.
+- **Verrou** : une seule instance écrit dans un espace ; un verrou orphelin (processus disparu) est repris. Un verrou
+  posé par un autre poste (espace dans un dossier réseau) n'est repris qu'après une confirmation explicite qui cite ce
+  verrou (poste, personne, date) ; la reprise est tracée (`lock_taken_over`). Un espace dans un dossier réseau reconnu
+  est signalé (`WorkspaceInfo.networkShare`), jamais refusé : une seule personne à la fois (écart EC-24, réponse A-6).
 - **Réglages du poste** (profil local, espaces récents, dernier espace) hors de l'espace, dans le dossier utilisateur
   de l'application ; écriture atomique.
 
