@@ -1,6 +1,7 @@
 /**
  * UC-19 — changement majeur : référence initiale, demande instruite puis approuvée avec son impact,
- * nouvelle référence liée au changement, comparaison avec l'état initial conservé, persistance après relance.
+ * nouvelle référence liée au changement, comparaison avec l'état initial conservé (dates des livrables et dates
+ * prévues des jalons de phase, écart EC-27), persistance après relance.
  */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
@@ -26,6 +27,13 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await dialog.getByLabel('Échéance').fill('2027-03-01');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
+
+  // Jalon de sortie du cadrage planifié : sa date prévue est capturée avec la référence (écart EC-27).
+  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  const milestone = page.getByLabel('Date prévue du jalon « Validation du cadrage »');
+  await milestone.fill('2027-01-15');
+  await milestone.press('Enter');
+  await expect(page.getByText('jalon le 15/01/2027')).toBeVisible();
 
   // Référence initiale.
   await page.getByRole('tab', { name: 'Références' }).click();
@@ -67,6 +75,10 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await dialog.getByLabel('Échéance').fill('2027-03-15');
   await dialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(dialog).toBeHidden();
+  await page.getByRole('tab', { name: 'Phases et jalons' }).click();
+  await milestone.fill('2027-01-29');
+  await milestone.press('Enter');
+  await expect(page.getByText('jalon le 29/01/2027')).toBeVisible();
 
   // Écarts avec la référence initiale, puis nouvelle référence liée au changement approuvé.
   await page.getByRole('tab', { name: 'Références' }).click();
@@ -75,6 +87,10 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await expect(dueGap).toContainText('01/03/2027');
   await expect(dueGap).toContainText('15/03/2027');
   await expect(dueGap).toContainText('+14 jours');
+  const milestoneGap = page.locator('[data-baseline="jalons"] tr[data-phase="cadrage"]');
+  await expect(milestoneGap).toContainText('15/01/2027');
+  await expect(milestoneGap).toContainText('29/01/2027');
+  await expect(milestoneGap).toContainText('+14 jours');
   await expect(page.getByRole('list', { name: 'Éléments ajoutés depuis la référence' })).toContainText('C-1');
   await page.getByRole('button', { name: 'Créer une référence…' }).click();
   await expect(dialog.getByLabel('Demande de changement approuvée')).toHaveValue(/.+/);
@@ -103,5 +119,6 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await expect(page.locator('.baselines-list tbody tr')).toHaveCount(2);
   await page.getByRole('button', { name: 'Comparer à la référence n° 1' }).click();
   await expect(page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]')).toContainText('+14 jours');
+  await expect(page.locator('[data-baseline="jalons"] tr[data-phase="cadrage"]')).toContainText('+14 jours');
   await app.close();
 });
