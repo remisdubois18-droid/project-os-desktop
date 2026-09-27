@@ -4,8 +4,8 @@
  * décalage, lignes ajoutées après la dernière ligne remplie, reste de la feuille réémis tel quel.
  */
 import { describe, expect, it } from 'vitest';
-import { columnLetters, dateToSerial, editSheetXml, minimalWorkbook, type XlsxSheetEdits } from '../../src/core/connectors';
-import { readSheet, workbookSheets } from '../../src/core/imports';
+import { columnLetters, dateToSerial, editSheetXml, encodeXstring, minimalWorkbook, requestRecalcOnLoad, sheetHasFormula, type XlsxSheetEdits } from '../../src/core/connectors';
+import { decodeXstring, readSheet, sharedStrings, workbookSheets } from '../../src/core/imports';
 
 const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const sheet = (rows: string, extra = '') =>
@@ -49,11 +49,29 @@ describe('écriture d’une feuille XLSX (EC-30)', () => {
     expect(r.xml).toContain('<c r="C2"><f>A2&amp;"!"</f><v>x</v></c>');
   });
 
-  it('ligne retirée : valeurs vidées, styles conservés, lignes suivantes non décalées ; formule dans la ligne : signalée', () => {
+  it('ligne retirée : valeurs vidées, styles conservés, lignes suivantes non décalées ; formule dans la ligne : ligne non vidée, signalée à part', () => {
     const r = editSheetXml(BASE, edits({ cleared: [3] }), ctx);
     expect(r.xml).toContain('<row r="3"><c r="A3" s="1"/><c r="B3" s="2"/></row>');
     expect(read(r.xml).map((x) => x[0])).toEqual([1, 2, 3]);
-    expect(editSheetXml(BASE, edits({ cleared: [2] }), ctx).blocked).toEqual(['C2']);
+    const blocked = editSheetXml(BASE, edits({ cleared: [2] }), ctx);
+    expect(blocked.blocked).toEqual([]);
+    expect(blocked.blockedRows).toEqual([{ line: 2, cells: ['C2'] }]);
+    expect(blocked.xml).toBe(BASE);
+  });
+
+  it('cellules calculées sans élément « f » : formule matricielle, débordement d’une formule dynamique, table de données (NOUVEAU-D-1)', () => {
+    const arrays = sheet(
+      '<row r="1"><c r="A1" t="s"><v>0</v></c></row>' +
+        '<row r="2"><c r="A2"><v>1</v></c><c r="C2" cm="1"><f t="array" ref="C2:C4">SEQUENCE(3)</f><v>1</v></c><c r="E2"><f t="dataTable" ref="E2:F2" dt2D="0" dtr="0" r1="A1"/><v>5</v></c></row>' +
+        '<row r="3"><c r="A3"><v>2</v></c><c r="C3"><v>2</v></c></row>',
+    );
+    const r = editSheetXml(arrays, edits({ cells: [{ line: 3, col: 2, value: 'écrasé' }, { line: 4, col: 2, value: 'débordement' }, { line: 2, col: 5, value: 'table' }, { line: 3, col: 0, value: 9 }] }), ctx);
+    expect(r.blocked).toEqual(['C3', 'C4', 'F2']);
+    expect(r.xml).toContain('<c r="C3"><v>2</v></c>');
+    expect(r.xml).not.toContain('débordement');
+    expect(r.xml).toContain('<c r="A3"><v>9</v></c>');
+    // Ligne couverte par une plage calculée : non vidée.
+    expect(editSheetXml(arrays, edits({ cleared: [3] }), ctx).blockedRows).toEqual([{ line: 3, cells: ['C3'] }]);
   });
 
   it('lignes ajoutées après la dernière ligne remplie ; ligne vide mise en forme remplie ; style de la ligne modèle repris', () => {
@@ -77,10 +95,34 @@ describe('écriture d’une feuille XLSX (EC-30)', () => {
     expect(r.xml).toContain('<dimension ref="A1:E3"/>');
   });
 
-  it('métadonnées de valeur retirées avec l’ancienne valeur ; caractère de contrôle écrit sous forme échappée', () => {
-    const rich = sheet('<row r="1"><c r="A1" s="1" t="e" vm="1"><v>#VALUE!</v></c></row>');
-    const r = editSheetXml(rich, edits({ cells: [{ line: 1, col: 0, value: 'a\u0001b' }] }), ctx);
-    expect(r.xml).toContain('<c r="A1" s="1" t="inlineStr"><is><t xml:space="preserve">a_x0001_b</t></is></c>');
+  it('métadonnées de valeur retirées avec l’ancienne valeur ; texte échappé comme dans les classeurs, relu à l’identique (NOUVEAU-D-5)', () => {
+    const rich = sheet('<row r="1"><c r="A1" s="1" t="e" vm="1" cm="2"><v>#VALUE!</v></c></row>');
+    const text = 'a\u0001b _x0041_ \uFFFE';
+    const r = editSheetXml(rich, edits({ cells: [{ line: 1, col: 0, value: text }] }), ctx);
+    expect(r.xml).toContain('<c r="A1" s="1" t="inlineStr"><is><t xml:space="preserve">a_x0001_b _x005F_x0041_ _xFFFE_</t></is></c>');
+    expect(readSheet(r.xml, [], new Set(), false).records[0]!.cells).toEqual([text]);
+    expect(decodeXstring(encodeXstring(text))).toBe(text);
+    // Textes partagés d'un tableur : `_x0041_` désigne « A ».
+    expect(sharedStrings(`<sst xmlns="${NS}"><si><t>R_x00E9_union _x005F_x0041_</t></si></sst>`)).toEqual(['Réunion _x0041_']);
+  });
+
+  it('une valeur vide ne remplit pas une ligne ; date enregistrée en texte ISO (t="d") lue comme une date', () => {
+    const s2 = sheet('<row r="1"><c r="A1" t="s"><v>0</v></c></row><row r="2"><c r="A2"><v></v></c></row><row r="3"><c r="B3" t="d"><v>2026-10-01T00:00:00</v></c></row>');
+    const r = editSheetXml(s2, edits({ appended: [['x']] }), ctx);
+    expect(r.xml).toContain('<row r="4"><c r="A4" t="inlineStr">');
+    expect(readSheet(s2, [], new Set(), false).records[2]!.cells).toEqual(['', '2026-10-01']);
+  });
+
+  it('recalcul demandé à l’ouverture : attribut ajouté ou posé à sa place, le reste réémis tel quel (NOUVEAU-D-8)', () => {
+    const wb = `<workbook xmlns="${NS}"><sheets><sheet name="A" sheetId="1"/></sheets><definedNames><definedName name="x">A!$A$1</definedName></definedNames><extLst><ext uri="u"/></extLst></workbook>`;
+    const added = requestRecalcOnLoad(wb);
+    expect(added).toBe(wb.replace('</definedNames>', '</definedNames><calcPr fullCalcOnLoad="1"/>'));
+    const withCalc = `<workbook xmlns="${NS}"><sheets/><calcPr calcId="191029"/></workbook>`;
+    expect(requestRecalcOnLoad(withCalc)).toBe(`<workbook xmlns="${NS}"><sheets/><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`);
+    expect(requestRecalcOnLoad(requestRecalcOnLoad(withCalc))).toBe(requestRecalcOnLoad(withCalc));
+    expect(sheetHasFormula(BASE)).toBe(true);
+    expect(sheetHasFormula(sheet('<row r="1"><c r="A1"><v>1</v></c></row>'))).toBe(false);
+    expect(sheetHasFormula('<x:worksheet><x:c><x:f>1</x:f></x:c></x:worksheet>')).toBe(true);
   });
 
   it('tableaux mis en forme comptés (ils ne s’étendent pas d’eux-mêmes)', () => {

@@ -14,7 +14,7 @@ import {
   type WorkflowStateDef,
 } from '../../../core/contracts/method';
 import { TRAIT_LABELS } from '../../../core/domain/method-model';
-import { newObjectType, newWorkflow, removeObjectType, removeTypeField, uniqueKey } from '../../../core/studio/editing';
+import { newObjectType, newWorkflow, removeObjectType, removeTypeField, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
 import { ConditionsEditor } from './ConditionsEditor';
 import { Button } from '../../components/ui';
 import { FieldsEditor } from './FieldsEditor';
@@ -196,7 +196,11 @@ function TypeEditor({ def, ti, onChange }: { def: MethodDefinition; ti: number; 
               <input
                 type="checkbox"
                 checked={type.traits.includes(trait)}
-                onChange={(e) => setType({ ...type, traits: e.target.checked ? [...type.traits, trait] : type.traits.filter((x) => x !== trait) })}
+                onChange={(e) => {
+                  const next = { ...type, traits: e.target.checked ? [...type.traits, trait] : type.traits.filter((x) => x !== trait) };
+                  // Usage retiré : l'encart de module du tableau de bord qui n'a plus de type concerné part avec lui (NOUVEAU-D-13).
+                  onChange(withoutUnavailableCards({ ...def, objectTypes: def.objectTypes.map((t, i) => (i === ti ? next : t)) }));
+                }}
               />
               {TRAIT_LABELS[trait]}
             </label>

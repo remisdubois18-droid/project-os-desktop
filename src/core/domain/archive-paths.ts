@@ -71,5 +71,7 @@ export function portableFileName(name: string, fallback: string, maxLength: numb
     .replace(/^[.\s]+|[.\s]+$/g, '');
   // Troncature puis nettoyage des bords à nouveau : la coupe ne doit pas laisser de point ni d'espace final.
   const bounded = (cleaned || fallback).slice(0, maxLength).replace(/[.\s]+$/g, '') || fallback;
-  return avoidReservedName(bounded);
+  const out = avoidReservedName(bounded);
+  // Le `_` d'un nom réservé ne fait pas dépasser la longueur (revue NOUVEAU-D-15) : le nom est raccourci d'un caractère.
+  return out.length <= maxLength ? out : avoidReservedName(bounded.slice(0, Math.max(1, maxLength - 1)).replace(/[.\s]+$/g, '') || fallback);
 }
