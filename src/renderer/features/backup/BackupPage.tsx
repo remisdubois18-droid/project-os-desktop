@@ -3,10 +3,10 @@ import { useState } from 'react';
 import type { BackupInfo, BackupInspection } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Badge, Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorBanner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
-import { BACKUP_FILTERS, InspectionSummary, SummaryLine, defaultBackupName, formatBytes } from './common';
+import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, defaultBackupName, formatBytes, isCancelled, useBackupProgress } from './common';
 import './backup.css';
 
 type Result = { kind: 'created'; info: BackupInfo } | { kind: 'inspected'; info: BackupInspection } | { kind: 'exported'; path: string; size: number };
@@ -19,6 +19,9 @@ export function BackupPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [restore, setRestore] = useState<{ path: string | null } | null>(null);
+  // Suivi permanent : une opération lancée avant l'affichage de l'écran (navigation) reste visible et annulable.
+  const progress = useBackupProgress(true);
+  const running = !!busy || !!progress;
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
@@ -26,7 +29,8 @@ export function BackupPage() {
     try {
       await fn();
     } catch (e) {
-      setError(toApiError(e));
+      if (isCancelled(e)) toast.info('Opération annulée : aucun fichier partiel n’a été conservé.');
+      else setError(toApiError(e));
     } finally {
       setBusy(null);
     }
@@ -79,7 +83,7 @@ export function BackupPage() {
         </div>
       </header>
 
-      {busy && <Spinner label={busy} />}
+      {running && <OperationProgress key={busy ?? progress?.startedAt} label={busy ?? progress?.phase ?? 'Opération en cours'} progress={progress} />}
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
 
       {result && (
@@ -116,28 +120,28 @@ export function BackupPage() {
         <section className="card backup-card" aria-labelledby="backup-save">
           <h2 id="backup-save">Sauvegarder cet espace</h2>
           <p className="muted">Instantané cohérent de toutes les données, relu et vérifié avant d’être enregistré.</p>
-          <Button variant="primary" disabled={!!busy} onClick={() => void create()}>
+          <Button variant="primary" disabled={running} onClick={() => void create()}>
             Créer une sauvegarde…
           </Button>
         </section>
         <section className="card backup-card" aria-labelledby="backup-check">
           <h2 id="backup-check">Vérifier une sauvegarde</h2>
           <p className="muted">Contrôle le format, les empreintes, la base et la compatibilité, sans rien modifier.</p>
-          <Button disabled={!!busy} onClick={() => void inspect()}>
+          <Button disabled={running} onClick={() => void inspect()}>
             Vérifier une sauvegarde…
           </Button>
         </section>
         <section className="card backup-card" aria-labelledby="backup-restore">
           <h2 id="backup-restore">Restaurer une sauvegarde</h2>
           <p className="muted">Crée un nouvel espace dans un dossier vide. L’espace ouvert n’est pas modifié.</p>
-          <Button disabled={!!busy} onClick={() => setRestore({ path: null })}>
+          <Button disabled={running} onClick={() => setRestore({ path: null })}>
             Restaurer une sauvegarde…
           </Button>
         </section>
         <section className="card backup-card" aria-labelledby="backup-export">
           <h2 id="backup-export">Exporter les données</h2>
           <p className="muted">Fichier JSON lisible : méthodes, projets, objets, liens, propositions et historique.</p>
-          <Button disabled={!!busy} onClick={() => void exportData()}>
+          <Button disabled={running} onClick={() => void exportData()}>
             Exporter les données (JSON)…
           </Button>
         </section>

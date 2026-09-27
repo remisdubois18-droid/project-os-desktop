@@ -1,15 +1,14 @@
 /** Éléments partagés des écrans de sauvegarde. */
-import type { BackupInspection } from '../../../core/contracts/api/backup';
+import { useEffect, useState } from 'react';
+import type { BackupInspection, BackupProgress } from '../../../core/contracts/api/backup';
 import type { BackupSummary } from '../../../core/backup/format';
-import { formatDateTime } from '../../components/ui';
+import { formatBytesFr } from '../../../core/backup/errors';
+import { call } from '../../api/client';
+import { Button, formatDateTime } from '../../components/ui';
 
 export const BACKUP_FILTERS = [{ name: 'Sauvegarde Project OS', extensions: ['posbackup'] }];
 
-export function formatBytes(n: number): string {
-  if (n < 1024) return `${n} o`;
-  if (n < 1024 * 1024) return `${(n / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Ko`;
-  return `${(n / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo`;
-}
+export const formatBytes = formatBytesFr;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -60,6 +59,69 @@ export function InspectionSummary({ info }: { info: BackupInspection }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** Suit l'opération longue en cours (sauvegarde, vérification, restauration, export) tant que `active`. */
+export function useBackupProgress(active: boolean): BackupProgress | null {
+  const [progress, setProgress] = useState<BackupProgress | null>(null);
+  useEffect(() => {
+    if (!active) {
+      setProgress(null);
+      return;
+    }
+    let stop = false;
+    const tick = () =>
+      void call('backup.progress').then(
+        (p) => {
+          if (stop) return;
+          setProgress(p);
+          timer = setTimeout(tick, 250);
+        },
+        () => undefined,
+      );
+    let timer = setTimeout(tick, 150);
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [active]);
+  return progress;
+}
+
+/** Vrai si l'erreur correspond à une annulation demandée par la personne. */
+export function isCancelled(e: unknown): boolean {
+  return !!(e as { details?: { cancelled?: unknown } } | null)?.details?.cancelled;
+}
+
+/** Barre de progression accessible et bouton d'annulation. */
+export function OperationProgress({ label, progress }: { label: string; progress: BackupProgress | null }) {
+  const [asked, setAsked] = useState(false);
+  const pct = progress && progress.totalBytes > 0 ? Math.min(100, Math.round((progress.doneBytes / progress.totalBytes) * 100)) : null;
+  return (
+    <div className="backup-progress" role="group" aria-label="Opération en cours">
+      <div className="backup-progress-head">
+        <strong aria-live="polite">{progress?.phase ?? label}</strong>
+        {pct !== null && <span>{pct} %</span>}
+      </div>
+      <progress max={100} value={pct ?? undefined} aria-label={progress?.phase ?? label} />
+      <div className="backup-progress-foot">
+        <span className="muted small">
+          {progress && progress.totalBytes > 0 ? `${formatBytes(progress.doneBytes)} sur ${formatBytes(progress.totalBytes)}` : 'Préparation…'}
+          {progress?.currentEntry ? ` · ${progress.currentEntry}` : ''}
+        </span>
+        <Button
+          size="sm"
+          disabled={asked || progress?.cancelling || !progress}
+          onClick={() => {
+            setAsked(true);
+            void call('backup.cancel');
+          }}
+        >
+          {asked || progress?.cancelling ? 'Annulation…' : 'Annuler'}
+        </Button>
+      </div>
     </div>
   );
 }

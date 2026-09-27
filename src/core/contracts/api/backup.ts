@@ -35,6 +35,10 @@ export const backupParams = {
   'backup.exportData': z.strictObject({ destination: filePath }),
   /** Sauvegardes automatiques créées avant migration dans l'espace ouvert (plus récentes d'abord). */
   'backup.listAutomatic': noParams,
+  /** Progression de l'opération longue en cours (sauvegarde, vérification, restauration, export), ou `null`. */
+  'backup.progress': noParams,
+  /** Demande l'annulation de l'opération en cours ; rien de partiel n'est conservé. */
+  'backup.cancel': noParams,
 
   /** Journal de l'espace, filtré et paginé (plus récents d'abord). */
   'backup.auditQuery': z.strictObject({
@@ -49,6 +53,20 @@ export const backupParams = {
   /** Contrôle d'intégrité du journal : protections actives et continuité des numéros. */
   'backup.auditIntegrity': noParams,
 } as const;
+
+export type BackupOperationKind = 'create' | 'inspect' | 'restore' | 'export';
+
+export interface BackupProgress {
+  operation: BackupOperationKind;
+  /** Étape en cours, en français (ex. « Copie des fichiers »). */
+  phase: string;
+  doneBytes: number;
+  /** 0 si le volume total n'est pas encore connu. */
+  totalBytes: number;
+  currentEntry: string | null;
+  startedAt: string;
+  cancelling: boolean;
+}
 
 export interface BackupInfo {
   path: string;
@@ -136,6 +154,8 @@ export interface BackupResults {
   'backup.restore': RestoreResult;
   'backup.exportData': ExportResult;
   'backup.listAutomatic': AutomaticBackup[];
+  'backup.progress': BackupProgress | null;
+  'backup.cancel': { cancelled: boolean };
   'backup.auditQuery': AuditPage;
   'backup.auditFacets': AuditFacets;
   'backup.auditExportCsv': { path: string; rows: number };
