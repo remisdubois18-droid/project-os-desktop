@@ -166,6 +166,10 @@ une transition), méthode, données de génération, références d'objet, valeu
 
 - 2026-09-27 00:29 UTC — **LIV-20260927-D-R16 reçu** (décision produit R-16 transmise par la coordination,
   session `session_01DicSTsgHcvBZyier39WbgU`). Traitement : section « Relance 3 — R-16 » en fin de fiche.
+- 2026-09-27 00:55 UTC — **LIV-20260927-D-INT reçu** (coordination, commit `fcf2b35`) : relances 3 et 4 intégrées
+  (`f1b790d`, verify sur l'assemblage : 35 fichiers / 345 tests, 27 e2e, licences en règle) ; `documents.0002` identique
+  à la version livrée, `documents.0003_portee` acceptée (figée par `tests/unit/migrations-frozen.test.ts`). Chantier
+  clos pour cette vague ; D-8 attend l'indicateur EC-21 de la coordination.
 - 2026-09-27 00:48 UTC — Correction des migrations signalée à la coordination (livraison LIV-20260927-0048-D) :
   déclencheur `trig_01313AcF1iCgr1Ro75FKw6AC` vers `session_01DicSTsgHcvBZyier39WbgU`, `fired_at`
   2026-09-27T00:48:11Z, `status` `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id` `cse_01DicSTsgHcvBZyier39WbgU` →
