@@ -47,6 +47,7 @@ import {
   EXTENSION_MAX_ENTRY_BYTES,
   EXTENSION_MAX_TOTAL_BYTES,
   buildInstallPlan,
+  deprecationReason,
   checkArchive,
   checkCompatibility,
   checkNewManifestFields,
@@ -259,7 +260,7 @@ export class ExtensionService {
           if (file) {
             try {
               const i = await this.app.call('documents.inspectFile', { sourcePath: file });
-              facts.inspection = { slots: i.slots.length, problems: i.problems, identifying: i.identifying };
+              facts.inspection = { slots: i.slots.length, problems: i.problems, notices: i.notices, identifying: i.identifying };
             } catch (e) {
               facts.readError = message(e);
             }
@@ -387,7 +388,15 @@ export class ExtensionService {
         throw e;
       }
 
-      const reactivated = before?.state === 'uninstalled' ? await this.reinstateDisabled(manifest.id) : 0;
+      let reactivated = 0;
+      if (before?.state === 'uninstalled') {
+        try {
+          reactivated = await this.reinstateDisabled(manifest.id);
+        } catch (e) {
+          this.traceInterruption(manifest.id, 'extensions.install_interrupted', `Installation de l’extension « ${manifest.name} » ${manifest.version} interrompue pendant la remise en service des contributions : ${message(e)} (réinstallez pour compléter)`, { version: manifest.version, added });
+          throw e;
+        }
+      }
       this.s.tx(() => {
         const current = this.row(manifest.id)!;
         const newest = compareSemver(manifest.version, current.current_version) >= 0;
@@ -572,18 +581,24 @@ export class ExtensionService {
     const methods = await this.currentMethods();
     const templates = await this.currentTemplates();
     let count = 0;
-    for (const c of this.addedContributions(id)) {
-      if (c.kind === 'method') {
-        // Seules les versions en service sont dépréciées ; une version déjà dépréciée par l'utilisateur reste telle quelle.
-        if (methods.get(`${c.method_key}@${c.method_version}`)?.status !== 'published') continue;
-        await this.app.call('methods.deprecate', { key: c.method_key!, version: c.method_version!, reason: `Extension « ${r.name} » désactivée : ${reason}` });
-      } else {
-        const t = templates.get(c.template_id!);
-        if (!t || t.archived) continue;
-        await this.app.call('documents.updateTemplate', { templateId: c.template_id!, archived: true });
+    try {
+      for (const c of this.addedContributions(id)) {
+        if (c.kind === 'method') {
+          // Seules les versions en service sont dépréciées ; une version déjà dépréciée par l'utilisateur reste telle quelle.
+          if (methods.get(`${c.method_key}@${c.method_version}`)?.status !== 'published') continue;
+          await this.app.call('methods.deprecate', { key: c.method_key!, version: c.method_version!, reason: deprecationReason(r.name, reason) });
+        } else {
+          const t = templates.get(c.template_id!);
+          if (!t || t.archived) continue;
+          await this.app.call('documents.updateTemplate', { templateId: c.template_id!, archived: true });
+        }
+        this.setDisabledFlag(c, 1);
+        count++;
       }
-      this.setDisabledFlag(c, 1);
-      count++;
+    } catch (e) {
+      // L'extension reste active ; ce qui a déjà été mis hors service est connu (réactivation) ; relancer complète.
+      this.traceInterruption(id, 'extensions.disable_interrupted', `Désactivation de l’extension « ${r.name} » interrompue après ${count} contribution(s) mise(s) hors service : ${message(e)} (l’extension reste active ; relancez la désactivation pour la compléter)`, { count });
+      throw e;
     }
     this.s.tx(() => {
       this.s.db.run("UPDATE extensions SET state = 'disabled', state_reason = ?, updated_at = ?, updated_by = ? WHERE id = ?", reason, this.s.now(), this.s.actor.name, id);
@@ -596,6 +611,11 @@ export class ExtensionService {
       });
     });
     return this.get(id);
+  }
+
+  /** Événement d'interruption : une opération faite contribution par contribution ne reste jamais partielle sans trace. */
+  private traceInterruption(id: string, action: string, summary: string, data: Record<string, unknown>): void {
+    this.s.tx(() => this.s.record({ projectId: null, entityKind: EXTENSION_ENTITY, entityId: id, action, data: { summary, ...data } }));
   }
 
   /** Remet en service ce que la désactivation avait mis hors service ; retourne le nombre de contributions. */
@@ -627,7 +647,13 @@ export class ExtensionService {
   async enable(id: string): Promise<ExtensionDetail> {
     const r = this.requireRow(id);
     if (r.state !== 'disabled') throw new PosError('VALIDATION', r.state === 'active' ? 'Cette extension est déjà active.' : 'Cette extension est désinstallée : réinstallez-la depuis son fichier.');
-    const count = await this.reinstateDisabled(id);
+    let count: number;
+    try {
+      count = await this.reinstateDisabled(id);
+    } catch (e) {
+      this.traceInterruption(id, 'extensions.enable_interrupted', `Réactivation de l’extension « ${r.name} » interrompue : ${message(e)} (l’extension reste désactivée ; relancez la réactivation pour la compléter)`, {});
+      throw e;
+    }
     this.s.tx(() => {
       this.s.db.run("UPDATE extensions SET state = 'active', state_reason = NULL, updated_at = ?, updated_by = ? WHERE id = ?", this.s.now(), this.s.actor.name, id);
       this.s.record({
@@ -711,7 +737,8 @@ export class ExtensionService {
         if (record.status === 'draft') throw new PosError('VALIDATION', `« ${record.name} » ${record.version} est un brouillon : seules les versions publiées se partagent.`);
         const file = `methods/${m.key}-${m.version}.json`;
         const path = join(tmp, `${contributions.length}.json`);
-        await this.app.call('studio.exportPack', { key: m.key, version: m.version, path });
+        // Aucun nom de profil dans le fichier partagé : seul l'éditeur choisi par l'utilisateur y figure (C-I-7).
+        await this.app.call('studio.exportPack', { key: m.key, version: m.version, path, anonymous: true });
         contributions.push({ id: `methode-${m.key}-${m.version}`, kind: 'method', file, sha256: sha256(readFileSync(path)), name: record.name, description: record.description });
         payload.push({ name: file, path });
       }
