@@ -134,8 +134,8 @@ votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant
 ## Hypothèses réversibles en vigueur (sans décision de votre part)
 
 DOCX d'abord ; un utilisateur par espace ; ressource = nom libre d'un champ personne ; date prévue des jalons
-facultative ; version de travail 0.5.0 sous le nom provisoire « Project OS » (correction du 2026-09-27 : ce paragraphe
-citait encore 0.3.0) ; installateur non signé ; aucune valeur d'exemple (seuils, catégories, statuts) dans les méthodes
+facultative ; version de travail 0.6.0 sous le nom provisoire « Project OS » (corrections du 2026-09-27 : ce paragraphe
+citait encore 0.3.0, puis 0.5.0) ; installateur non signé ; aucune valeur d'exemple (seuils, catégories, statuts) dans les méthodes
 fournies ; onglet « Dépendances » pour toute méthode (REP-20260927-0020-F-7) ; tableau de bord d'un projet composé par
 la méthode, pas par chaque utilisateur (écart EC-13, UC-08 : « l'administrateur compose … tableaux de bord »),
 présentation seulement ; noms de fichiers réservés par Windows (`CON`, `NUL`, `COM1`…, liste de la documentation
