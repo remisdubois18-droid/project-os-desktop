@@ -768,16 +768,18 @@ export class ImportService {
       else if (size === 0) problem = 'Fichier vide : non importé.';
       return { fileName: name, path, size, extension, title: title.slice(0, 500), match: same ? { itemId: same.id, ref: same.ref, title: same.title } : null, problem };
     });
-    return { directory: p.directory, types: types.map((t) => ({ key: t.key, label: t.label })), typeKey: type.key, files };
+    return { batchId: newId(), directory: p.directory, types: types.map((t) => ({ key: t.key, label: t.label })), typeKey: type.key, files };
   }
 
   recordDocuments(p: {
     projectId: string;
     directory: string;
     typeKey: string;
+    batchId?: string | undefined;
     results: { fileName: string; outcome: 'created' | 'skipped' | 'error'; itemId?: string | undefined; message?: string | undefined }[];
   }): ImportBatchDetail {
-    const batchId = newId();
+    const batchId = p.batchId ?? newId();
+    if (this.s.db.get('SELECT 1 FROM import_batches WHERE id = ?', batchId)) throw new PosError('CONFLICT', 'Ce lot d’import est déjà enregistré.');
     this.s.tx(() => {
       const project = this.s.projects.get(p.projectId);
       this.s.projects.assertWritable(project);
@@ -790,6 +792,9 @@ export class ImportService {
           if (!r.itemId) throw new PosError('VALIDATION', `Ligne ${index + 1} : objet créé non indiqué.`);
           item = this.s.items.get(r.itemId);
           if (item.projectId !== project.id || item.typeKey !== type.key) throw new PosError('VALIDATION', `${item.ref} n’est pas un document de ce projet.`);
+          if (p.batchId && (item.origin.kind !== 'import' || item.origin.importId !== p.batchId)) {
+            throw new PosError('VALIDATION', `${item.ref} ne porte pas la provenance de ce lot d’import.`);
+          }
         }
         return {
           batch_id: batchId,
