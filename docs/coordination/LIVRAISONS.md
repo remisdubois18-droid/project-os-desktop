@@ -230,7 +230,9 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheur : `trig_01AWRUR8AaQmd6aRsmhCMvf8`, tiré puis supprimé.
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T01:05:48.319044131Z`,
   `session_id = cse_01X5Y37pc8Cgf8nDRpad6wmc`.
-- Résultat : **livrée**. Accusé de réception : attendu au journal de la fiche H.
+- Résultat : **livrée**. Accusé de réception : **reçu** (fiche H ; message de H, 01:09:09Z,
+  `trig_01GX7JionXHQ6Jmx83rXvT3c`). Application : H-4 (`d509a4b`). Limite signalée par H : la suppression logique
+  lors d'une annulation n'était pas corrélée ; option ajoutée au noyau par la coordination (`ItemService.delete`).
 
 ## Relances hors coordination (consignées, sans preuve de livraison détenue par la coordination)
 
