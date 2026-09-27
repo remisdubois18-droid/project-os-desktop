@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
 import { decodeBytes, readTable } from '../../src/core/imports';
 import { unfoldIcs } from '../../src/core/connectors/ics';
+import { TEMP_SUFFIX } from '../../src/backend/util/files';
 import { launch, sandbox, shot } from './app';
 
 async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
@@ -122,13 +123,14 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await conflict.getByLabel('Prendre la valeur du fichier').check();
   await expect(r2).toHaveAttribute('data-status', 'update');
   // Échec d'écriture du fichier (le fichier temporaire ne peut pas être créé) : rien n'est modifié, cause affichée.
-  mkdirSync(`${sheet}.project-os-tmp`);
+  mkdirSync(`${sheet}${TEMP_SUFFIX}`);
   await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'La synchronisation n’a pas été appliquée : rien n’a été modifié' })).toContainText('suivi-partage.csv');
+  await expect(page.getByRole('alert').filter({ hasText: 'La synchronisation n’a pas été appliquée' })).toContainText('suivi-partage.csv');
+  await expect(page.getByRole('alert').filter({ hasText: 'La synchronisation n’a pas été appliquée' })).toContainText('Rien n’a été modifié');
   expect(readSheet(sheet)[3]).toEqual(['', 'Former les agents', '02/11/2026', 'Suspendue', 'nouvelle']);
   await shot(page, 'j02b-echec');
   // Reprise : cause levée, analyse relancée, conflit tranché à nouveau, application.
-  rmSync(`${sheet}.project-os-tmp`, { recursive: true });
+  rmSync(`${sheet}${TEMP_SUFFIX}`, { recursive: true });
   await page.getByRole('button', { name: 'Relancer l’analyse' }).click();
   await expect(r2).toHaveAttribute('data-status', 'conflict');
   await conflict.getByLabel('Prendre la valeur du fichier').check();
@@ -185,7 +187,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await page.getByRole('button', { name: 'Détail de « Suivi partagé »' }).click();
   const history = page.getByRole('list', { name: 'Historique des synchronisations' });
   await expect(history.locator(':scope > li')).toHaveCount(3);
-  await expect(history).toContainText('Échouée');
+  await expect(history).toContainText('Échec : rien n’a été modifié');
   await expect(history).toContainText('Camille Test');
   // Modification par le formulaire (NOUVEAU-J-6) : les correspondances de valeurs sont conservées.
   await page.getByRole('button', { name: 'Modifier', exact: true }).click();

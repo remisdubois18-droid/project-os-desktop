@@ -181,7 +181,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
               Je confirme que {analysis.decisionsTaken} décision(s) arrivent dans un état terminé (décisions prises), comme indiqué ci-dessus.
             </label>
           )}
-          <ErrorBanner error={applyError} title="La synchronisation n’a pas été appliquée : rien n’a été modifié" />
+          <ErrorBanner error={applyError} title="La synchronisation n’a pas été appliquée" />
           <div className="connectors-actions">
             <Button variant="primary" disabled={blocked || loading} onClick={() => void apply()}>
               Appliquer la synchronisation

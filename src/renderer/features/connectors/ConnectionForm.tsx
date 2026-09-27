@@ -172,7 +172,16 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
       {kind === 'spreadsheet' && (
         <>
           <div className="connectors-grid">
-            <FormField label="Type d’objet synchronisé" htmlFor={`${uid}-type`} required>
+            <FormField
+              label="Type d’objet synchronisé"
+              htmlFor={`${uid}-type`}
+              required
+              hint={
+                existing?.spreadsheet?.valueMappings && Object.keys(existing.spreadsheet.valueMappings).length > 0 && existing.typeKey !== typeKey
+                  ? 'Changer de type retire les correspondances de valeurs de l’ancien type.'
+                  : undefined
+              }
+            >
               <select id={`${uid}-type`} value={typeKey} disabled={!!existing?.lastAppliedAt} onChange={(e) => setTypeKey(e.target.value)}>
                 {types.map((t) => (
                   <option key={t.key} value={t.key}>

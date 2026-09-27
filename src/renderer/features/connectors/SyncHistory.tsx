@@ -4,7 +4,7 @@ import type { ConnectorSyncCounts } from '../../../core/contracts/api/connectors
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
-import { SYNC_STATUS_LABELS } from './labels';
+import { SYNC_FAILURE_LABELS, SYNC_STATUS_LABELS } from './labels';
 
 export function CountsList({ counts }: { counts: ConnectorSyncCounts }) {
   const items: [string, number][] = [
@@ -41,7 +41,7 @@ export function SyncHistory({ connectionId }: { connectionId: string }) {
             <div className="connectors-history-head">
               <span>
                 {formatDateTime(s.at)} — {s.by} — « {s.fileName} »{' '}
-                <Badge tone={s.outcome === 'applied' ? 'success' : 'danger'}>{s.outcome === 'applied' ? 'Appliquée' : 'Échouée'}</Badge>
+                <Badge tone={s.outcome === 'applied' ? 'success' : 'danger'}>{s.outcome === 'applied' ? 'Appliquée' : SYNC_FAILURE_LABELS[s.fileOutcome]}</Badge>
               </span>
               <Button size="sm" variant="ghost" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)}>
                 {open === s.id ? 'Masquer le détail' : 'Détail'}
