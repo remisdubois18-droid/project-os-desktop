@@ -1,0 +1,69 @@
+/**
+ * Migrations livrées figées. Une migration incluse dans une version diffusée n'est jamais modifiée (règle de
+ * `src/backend/db/migrations.ts`) : un espace qui l'a déjà appliquée ne la rejouerait pas, et le schéma divergerait
+ * sans erreur. Ce test rejoue chaque migration sur une base factice, enregistre le SQL exécuté et compare son empreinte
+ * à la valeur figée lors de la diffusion. Pour changer un schéma : ajouter une nouvelle migration. À chaque nouvelle
+ * diffusion : ajouter ici les migrations qu'elle contient.
+ */
+import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { Db } from '../../src/backend/db/sqlite';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+
+/** SQL exécuté par une migration (texte seul, espaces normalisés ; les paramètres ne comptent pas). */
+function recordedSql(up: (db: Db) => void): string {
+  const statements: string[] = [];
+  const db = {
+    exec: (sql: string) => void statements.push(sql),
+    run: (sql: string) => {
+      statements.push(sql);
+      return { changes: 0, lastInsertRowid: 0 };
+    },
+    get: () => undefined,
+    all: () => [],
+    transaction: <T>(fn: () => T): T => fn(),
+    inTransaction: true,
+    path: ':memory:',
+    close: () => undefined,
+  } as unknown as Db;
+  up(db);
+  return statements.map((s) => s.replace(/\s+/g, ' ').trim()).join('\n');
+}
+
+export function migrationFingerprints(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const mod of BACKEND_MODULES) {
+    for (const m of mod.migrations ?? []) out[m.id] = createHash('sha256').update(recordedSql(m.up)).digest('hex');
+  }
+  return out;
+}
+
+/** Migrations diffusées dans l'installateur 0.3.0 (commit cb19038, 2026-09-27) : empreinte du SQL exécuté. */
+const FROZEN: Record<string, string> = {
+  'core.0001_init': 'd6698ca2a59a50541e70aa4ce6d86fa5f112dbc096304f42ab9070d560bd54a9',
+  'core.0002_project_migrations': '30290c41e4cfdbb86e55c57e06c3c0b8218b384a2a1e65e1f6c69feef9588a68',
+  'core.0003_phases': '56ca5697509ddc0e1611930ed6b0e9ac5423125c28138bb19c475df593d44760',
+  'core.0004_baselines': 'c67b149a744953fb389a3bba14e99398a2450b391aa7cd408adf46b53f93d4a9',
+  'core.0005_method_deprecation': 'fd98791c9e86a5d9f2430413d9db8dae80ac66dbc6295c6738a681fe1a4e01fc',
+  'core.0006_phase_planning': 'bfbd3a2b33ac36c5b88c14b1bdcc635664a438565cc9e7a6b0087ebdaefa9c62',
+  'meetings.0001_init': '2d802e8fa3be9a6e398f82574bdd8bddf4fd21564e06471907ed1473fff7cbdf',
+  'documents.0001_init': 'a24004e2cbb79d53bbd0fd1c3ee52f822f0a4c5683107eaf658ae286b8839cd2',
+  'documents.0002_bibliotheque': '49fd2347880ccf0ede364798487711126a5458c365ea69544a7822e55aea15ae',
+  'finance.0001_capacities': '2b10df317a82d2bce4f7c14393034b9bf77c715706476453f558a728ed71f5e8',
+  'portfolio.0001_capacities': '05bb02372e675a4ab328f802a83adf6f7a2cd4c1accabdfbc86901da3396431e',
+};
+
+describe('migrations livrées figées', () => {
+  const current = migrationFingerprints();
+  it('l’empreinte du SQL est stable', () => {
+    expect(migrationFingerprints()).toEqual(current);
+  });
+  it.each(Object.entries(FROZEN))('%s n’est ni modifiée ni retirée', (id, hash) => {
+    expect(current[id], `Migration livrée retirée ou renommée : ${id}. Une migration diffusée reste dans le catalogue.`).toBeDefined();
+    expect(current[id], `Migration livrée modifiée : ${id}. Ajoutez une nouvelle migration au lieu de modifier celle-ci.`).toBe(hash);
+  });
+  it.skipIf(!process.env.MIGRATIONS_FINGERPRINTS_OUT)('écrit les empreintes actuelles (préparation d’une diffusion)', () => {
+    writeFileSync(process.env.MIGRATIONS_FINGERPRINTS_OUT!, JSON.stringify(current, null, 2));
+  });
+});

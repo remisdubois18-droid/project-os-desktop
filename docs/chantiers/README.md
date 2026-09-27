@@ -43,6 +43,9 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
    réception d'un message, ajouter au journal de la fiche « LIV-… reçu », avec la date et l'heure UTC.
 10. **Principe directeur** : l'outil ne doit pas limiter l'utilisateur. Un besoin que la technique ne couvre pas encore
    devient un écart (`docs/coordination/ECARTS.md`) avec le travail à faire, jamais une réduction du cas d'usage.
+11. **Migrations** : une migration intégrée dans la branche de coordination ou diffusée dans un installateur n'est
+   jamais modifiée ni renommée ; tout changement de schéma passe par une nouvelle migration. Le test
+   `tests/unit/migrations-frozen.test.ts` fige le SQL des migrations diffusées.
 
 ## Suites données aux demandes (2026-09-26)
 
