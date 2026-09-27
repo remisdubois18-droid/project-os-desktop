@@ -1,0 +1,29 @@
+/**
+ * Origine « extension » des méthodes et des modèles de documents (écart EC-29, réponse I-1) : lue par
+ * `extensions.origins` et affichée à côté de l'origine technique dans le Studio, l'assistant de projet et la
+ * bibliothèque des modèles. Une lecture en échec n'empêche rien : l'écran s'affiche sans cette information.
+ */
+import type { ContributionOrigin, ExtensionState } from '../../../core/contracts/api/extensions';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+
+const STATE_SUFFIX: Record<ExtensionState, string> = { active: '', disabled: ', désactivée', uninstalled: ', désinstallée' };
+
+/** « issue de l’extension « Nom » 1.0.0 », avec l'état de l'extension s'il n'est pas actif. */
+export function extensionOriginText(origin: ContributionOrigin | undefined): string | null {
+  return origin ? `issue de l’extension « ${origin.extensionName} » ${origin.extensionVersion}${STATE_SUFFIX[origin.state]}` : null;
+}
+
+export interface ExtensionOrigins {
+  method(key: string, version: string): string | null;
+  template(templateId: string): string | null;
+}
+
+export function useExtensionOrigins(): ExtensionOrigins {
+  const origins = useQuery(() => call('extensions.origins', {}), [], (n) => n.some((x) => x.entityKind === 'extension'));
+  const data = origins.error ? undefined : origins.data;
+  return {
+    method: (key, version) => extensionOriginText(data?.methods[`${key}@${version}`]),
+    template: (templateId) => extensionOriginText(data?.templates[templateId]),
+  };
+}

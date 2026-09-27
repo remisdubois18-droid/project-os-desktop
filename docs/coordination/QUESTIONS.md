@@ -20,8 +20,8 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
 |---|---|---|
 | `en attente d'une réponse` — propriétaire | 19 | R-01 à R-15, R-17 à R-19 ; CTRL-5 (consigne à ajouter à `CLAUDE.md`, document du propriétaire) |
 | `en attente d'une réponse` — coordination | 0 | — |
-| `répondue` | 22 | R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, E-8, F-10, F-11 ; I-1 ; J-2, J-3 |
-| `traitée` | 66 | 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 ; I-2, I-3, I-4 ; J-1, J-4 |
+| `répondue` | 21 | R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, E-8, F-10, F-11 ; J-2, J-3 |
+| `traitée` | 67 | 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 ; I-1 à I-4 ; J-1, J-4 |
 | `rattachée` | 28 | 15 questions de l'historique, D-Q4, D-Q5, D-Q8, D-Q9 ; A-12, C-6, E-Q4 à E-Q8, F-8, F-12 |
 | `sans objet` | 3 | D-Q3, C-9, E-9 |
 
@@ -209,7 +209,7 @@ pour J-1 à J-4, introduites par `4171db6` (03:06:25Z) ; l'heure du commit fait 
 
 | ID | Statut | Répondant attendu | Pris en charge par | Session destinataire | Posée par (chantier · session · branche · commit) | Objet | Rattachée à | Réponse en vigueur |
 |---|---|---|---|---|---|---|---|---|
-| I-1 | répondue | coordination | — | session_01ANMFnwm1563gqy1ZdHoxgW | I · session_01ANMFnwm1563gqy1ZdHoxgW · claude/chantier-i-extensions · a318c19 (fiche 3dc77ae) | Origine « issue de l'extension X » dans le Studio, l'assistant de projet et la bibliothèque des modèles | — | REP-20260927-0310-I-1 (travaux : EC-29, coordination) |
+| I-1 | traitée | coordination | — | session_01ANMFnwm1563gqy1ZdHoxgW | I · session_01ANMFnwm1563gqy1ZdHoxgW · claude/chantier-i-extensions · a318c19 (fiche 3dc77ae) | Origine « issue de l'extension X » dans le Studio, l'assistant de projet et la bibliothèque des modèles | — | REP-20260927-0310-I-1 (fait par la coordination : EC-29, 2026-09-27T03:15Z) |
 | I-2 | traitée | coordination | — | session_01ANMFnwm1563gqy1ZdHoxgW | I · … · a318c19 (fiche 3dc77ae) | Libellés du journal pour les événements d'extension | — | REP-20260927-0310-I-2 (fait à l'intégration) |
 | I-3 | traitée | coordination | — | session_01ANMFnwm1563gqy1ZdHoxgW | I · … · a318c19 (fiche 3dc77ae) | Documentation partagée et registre pour UC-38 | — | REP-20260927-0310-I-3 (fait à l'intégration) |
 | I-4 | traitée | coordination | — | session_01ANMFnwm1563gqy1ZdHoxgW | I · … · a318c19 (fiche 3dc77ae) | Inspection sans trace dans l'historique (choix de I confirmé) | — | REP-20260927-0310-I-4 |

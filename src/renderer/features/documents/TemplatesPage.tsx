@@ -10,6 +10,7 @@ import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } fro
 import { AssociationFields, type Association } from './AssociationFields';
 import { concernsDocuments, DOCX_FILTERS, useRunner } from './common';
 import { TemplateView } from './TemplateView';
+import { useExtensionOrigins } from '../projects/extension-origins';
 
 export const ORIGIN_LABELS: Record<TemplateSummary['origin'], string> = {
   imported: 'Importé',
@@ -217,6 +218,8 @@ export function TemplatesPage() {
     [archived, filter],
     concernsDocuments(null),
   );
+  // Origine « extension » affichée à côté de l'origine du modèle (écart EC-29).
+  const origins = useExtensionOrigins();
   const [selected, setSelected] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const templates = list.data ?? [];
@@ -267,6 +270,7 @@ export function TemplatesPage() {
                     <span className="documents-row-title">{t.name}</span>
                     <span className="documents-row-meta small">
                       {t.methodKey ? `${t.typeLabel ?? t.typeKey} · ${t.methodName ?? t.methodKey}` : 'Sans rattachement'} · {ORIGIN_LABELS[t.origin]}
+                      {origins.template(t.id) ? ` · ${origins.template(t.id)}` : ''}
                       {t.scope === 'library' ? ' · bibliothèque générique' : ''}
                     </span>
                     <span className="documents-row-badges">
