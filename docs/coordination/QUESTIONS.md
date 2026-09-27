@@ -14,15 +14,15 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
 
 | Statut | Nombre | ID |
 |---|---|---|
-| `en attente d'une réponse` — propriétaire | 16 | R-01 à R-15 ; CTRL-5 (consigne à ajouter à `CLAUDE.md`, document du propriétaire) |
+| `en attente d'une réponse` — propriétaire | 19 | R-01 à R-15, R-17 à R-19 ; CTRL-5 (consigne à ajouter à `CLAUDE.md`, document du propriétaire) |
 | `en attente d'une réponse` — coordination | 0 | — |
 | `répondue` | 24 | R-16 ; G-1, G-3, D-Q7, D-8, D-9 ; 13 questions de l'historique, dont D-B1, D-B3, E-6 ; A-6, A-9, E-8, F-10, F-11 |
 | `traitée` | 56 | 24 de l'historique (dont F-7 révisée) ; G-2, D-7, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 |
 | `rattachée` | 28 | 15 questions de l'historique, D-Q4, D-Q5, D-Q8, D-Q9 ; A-12, C-6, E-Q4 à E-Q8, F-8, F-12 |
 | `sans objet` | 3 | D-Q3, C-9, E-9 |
 
-Total : 127 identifiants (53 de l'historique, R-01 à R-16, G-1 à G-3, H-1 à H-6, D-7 à D-10, D-Q4 à D-Q14, et les
-34 questions reçues le 2026-09-27 à 01:25Z). Travaux restants des questions `répondue` : `ECARTS.md` (colonne
+Total : 130 identifiants (53 de l'historique, R-01 à R-19, G-1 à G-3, H-1 à H-6, D-7 à D-10, D-Q4 à D-Q14, et les
+34 questions reçues le 2026-09-27 à 01:25Z ; R-17 à R-19 ajoutées au lancement de la vague 6). Travaux restants des questions `répondue` : `ECARTS.md` (colonne
 « Dépend de »).
 
 ## Questions en attente d'une réponse — propriétaire
@@ -90,7 +90,7 @@ recommandation n'est une décision. Les chantiers poursuivent leurs tâches ind�
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
-### R-06 à R-15 — Autres sujets
+### R-06 à R-15, R-17 à R-19 — Autres sujets
 Une ligne par ID. Pour toutes : `Répondant attendu : propriétaire`, `Pris en charge par : aucune`,
 `Réponse en vigueur : aucune`, posées par la coordination (même session, branche et commit que R-01). Options et
 recommandation au registre.
@@ -107,6 +107,9 @@ recommandation au registre.
 | R-13 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Quels types de réunion par défaut ? » | C-Q2 | types plus riches | types génériques du module |
 | R-14 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Restaurer comme copie ? Purger des sauvegardes automatiques, au-delà de combien ? » | A-Q1, A-Q2 | toute purge | sauvegardes toutes conservées |
 | R-15 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Quelles méthodes et quels modèles d'organisation fournir en pack, à partir de quelles sources officielles ? » | A7 | tout pack d'organisation | méthodes génériques |
+| R-17 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Une extension peut-elle exécuter du code, et si oui avec quelles garanties (processus isolé, permissions accordées, signature) ? » | revue du lancement de I (2026-09-27) | extensions exécutant du code | extensions déclaratives (chantier I) |
+| R-18 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Quels outils externes connecter en priorité, et un connecteur réseau (compte, données échangées) est-il souhaité ? » | revue du lancement de J (2026-09-27) | connecteurs réseau | connecteurs par fichiers (chantier J) |
+| R-19 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Faut-il des assistants IA ? Si oui : local ou service externe, quelles données envoyées, quel consentement ? » | UC-40, UC-41 | assistants IA, fournisseurs de modèles | tout le reste (produit complet sans IA) |
 
 ## Réponses du 2026-09-27T00:40Z aux questions prises en charge
 

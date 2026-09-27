@@ -10,6 +10,8 @@
   unique `src/core/domain/csv.ts`, réunions (`meetings.*`, lecture), dialogues natifs (`shell.*`), historique
   (`history.*`), utilitaire ZIP partagé `src/backend/util/zip.ts` (petits fichiers)
 - **Session** : à consigner au lancement ; **responsable** au registre des responsabilités : ligne `UC39.connecteurs`
+- **Question au propriétaire déjà posée** : R-18 (outils externes prioritaires, connecteur réseau) ; ne pas la
+  reposer, avancer sur les connecteurs par fichiers
 
 ## Principes (décidés par la coordination)
 
@@ -30,7 +32,27 @@
 - **Aucune suppression automatique** : un objet absent du fichier, ou une ligne disparue, est signalé et n'est jamais
   supprimé sans choix explicite.
 - Les changements passent par les services du noyau (révision optimiste, workflows, contrôles bloquants de la
-  méthode) ; une ligne en erreur n'est pas appliquée ; la provenance des objets créés est conservée.
+  méthode, option `correlationId`) ; une ligne en erreur n'est pas appliquée.
+- **Acceptation humaine** (règle 5 de `docs/CONTRACTS.md`, étendue aux connecteurs le 2026-09-27) : la confirmation
+  explicite de l'application vaut acceptation, à quatre conditions — changements et états visés montrés ligne par
+  ligne, conflits tranchés un à un ; décision arrivant dans un état terminé signalée et confirmée à part ;
+  provenance `{ kind: 'connector', connectionId, syncId, sourceLabel }` et auteur enregistrés ; aucune condition de
+  transition contournée.
+- **Réutilisation imposée, jamais de réécriture** (revue indépendante du lancement, 2026-09-27) :
+  - lecture : `src/core/imports/csv.ts`, `xlsx.ts`, `encoding.ts` ; correspondances : `src/core/imports/mapping.ts`
+    (`importTargets`, `suggestMapping`, `statePath`) ; conversions : `src/core/imports/convert.ts` ; rapprochement
+    initial (première synchronisation, par référence puis titre) : `buildPlan` de `src/core/imports/plan.ts` ; tout
+    changement nécessaire dans `src/core/imports/**` est une **demande** au coordinateur (moment B), jamais une copie ;
+  - écriture : `csvCell` et `csvLines` de `src/core/domain/csv.ts`, relecture de ce que J a écrit par `readCsvCell`
+    (aller-retour fidèle, nombres jamais préfixés) ; une option à choix multiples dont un libellé contient un
+    séparateur (`;`, `,`, `|`) est écrite par sa clé ; aller-retour prouvé par des tests ;
+  - dates des événements d'agenda : `roleDate` de `src/core/domain/method-model.ts` (règle unique, CH-25) ;
+  - **application d'une synchronisation** : moteur propre à J (maître par champ, conflits, valeur vidée côté maître =
+    valeur effacée, identifiants stables après la première synchronisation), qui compose les services du noyau ; ce
+    n'est pas une seconde implémentation de l'import (sémantique différente : une cellule vide ne vaut pas « valeur
+    conservée »), inscrit au registre ; il ne recopie ni `simulate` ni `applyRow` du module d'import ;
+  - un écrivain XLSX éventuel est une fonction nouvelle, inscrite au registre au nom de J (ligne `TECH.xlsx-ecriture`
+    à demander) ; à défaut, le tableur d'échange s'écrit en CSV.
 - Aucune IA ; aucune règle métier propre à une organisation ; aucune dépendance nouvelle sans revue de licence
   consignée (préférer aucune).
 
@@ -39,7 +61,8 @@
 - `src/core/contracts/api/connectors.ts` (méthodes `connectors.*`)
 - `src/core/connectors/**` (logique pure : connexions, comparaison, conflits, formats d'échange)
 - `src/backend/modules/connectors/**` (migrations `connectors.NNNN_nom`, service, état de synchronisation)
-- `src/renderer/features/connectors/**` (onglet ou section « Connecteurs »)
+- `src/renderer/features/connectors/**` (section d'espace « Connecteurs » ; onglet de projet seulement pour un projet
+  qui a une connexion)
 - `tests/unit/connectors*.test.ts`, `tests/integration/connectors*.test.ts`, `tests/e2e/connectors.spec.ts`,
   fichiers de test sous `tests/fixtures/connectors/`
 - `docs/chantiers/J-connecteurs.md`
@@ -56,8 +79,10 @@ coordinateur » (ex. une provenance « connecteur » dans le contrat des entité
 2. **Agenda (fichier ICS, RFC 5545)**, connecteur sortant (Project OS maître) : échéances d'actions, dates prévues des
    jalons de phase et réunions, exportées dans un fichier lisible par les agendas courants ; identifiants stables pour
    que la mise à jour remplace les événements au lieu de les dupliquer.
-3. **Écran des connexions** d'un projet : état de chaque connexion (dernière synchronisation, erreurs, conflits en
-   attente), historique des synchronisations, reprise.
+3. **Section « Connecteurs » de l'espace** (création d'une connexion pour un projet, état de chaque connexion :
+   dernière synchronisation, erreurs, conflits en attente, historique, reprise) ; un onglet de projet n'est affiché
+   que pour un projet qui a au moins une connexion (`isAvailable`), pour ne pas modifier la liste des onglets figée
+   par `tests/e2e/tranche1.spec.ts` (ligne partagée, CH-23).
 4. Historique du projet lisible (`data.summary`) ; événements d'une synchronisation corrélés (`correlationId`).
 
 ## Critères de validation

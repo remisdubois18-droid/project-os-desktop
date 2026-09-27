@@ -9,10 +9,25 @@
 export const CSV_SEPARATOR = ';';
 export const CSV_BOM = '﻿';
 
+/** Caractères qui font d'une cellule une formule pour un tableur. */
+const FORMULA_START = /^[=+\-@\t\r]/;
+
 export function csvCell(value: unknown, delimiter: string = CSV_SEPARATOR): string {
   let text = value === null || value === undefined ? '' : typeof value === 'string' ? value : typeof value === 'object' ? JSON.stringify(value) : String(value);
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  // Un nombre n'est jamais une formule : « -5 » reste un nombre pour le tableur et pour la relecture.
+  const isNumber = typeof value === 'number' && Number.isFinite(value);
+  if (!isNumber && FORMULA_START.test(text)) text = `'${text}`;
   return /["\r\n]/.test(text) || text.includes(delimiter) || /^\s|\s$/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/**
+ * Relecture d'une cellule écrite par `csvCell` : l'apostrophe ajoutée devant `=`, `+`, `-`, `@`, une tabulation ou un
+ * retour chariot est retirée, pour retrouver la valeur d'origine (aller-retour d'un fichier d'échange). Une apostrophe
+ * suivie d'un autre caractère est conservée. Limite (convention des tableurs) : une valeur qui commence elle-même par une
+ * apostrophe suivie de l'un de ces caractères perd cette apostrophe.
+ */
+export function readCsvCell(text: string): string {
+  return text.startsWith("'") && FORMULA_START.test(text.slice(1)) ? text.slice(1) : text;
 }
 
 /** Lignes CSV sans BOM, fins de ligne Windows (la dernière ligne comprise). */
