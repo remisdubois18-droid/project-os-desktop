@@ -1,0 +1,134 @@
+/**
+ * Valeurs d'un tableur d'échange (UC-39) : lecture d'une cellule vers la valeur d'une cible (titre, statut, phase,
+ * champ) et écriture de la valeur d'une cible dans une cellule. La lecture réutilise les conversions de l'import
+ * (`convertCell`, `resolveChoice` de `core/imports`, jamais réécrites) ; l'écriture produit une valeur que ces
+ * mêmes conversions relisent à l'identique (aller-retour prouvé par les tests) :
+ * - date → `JJ/MM/AAAA` ; booléen → « Oui » / « Non » ; nombre → nombre (jamais préfixé par `csvCell`) ;
+ * - option → libellé ; options multiples → libellés séparés par « ; », sauf une option dont le libellé contient
+ *   un séparateur (`;`, `,`, `|`) : elle est écrite par sa clé ;
+ * - référence à un objet → référence lisible de l'objet (`A-12`).
+ */
+import type { ImportTargetOption } from '../contracts/api/imports';
+import type { FieldValue, Item } from '../contracts/entities';
+import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import { jsonEqual } from '../domain/canonical';
+import { displayValue } from '../domain/fields';
+import { findState, findWorkflow } from '../domain/method-model';
+import { convertCell, importTargets, resolveChoice } from '../imports';
+
+/** Valeur d'une cible : titre (texte), statut ou phase (clé), champ (valeur du champ) ; `null` = vide. */
+export type TargetValue = FieldValue;
+
+/** Cibles d'un type pour un tableur d'échange : celles de l'import, sauf la référence (colonne d'identifiants). */
+export function connectorTargets(def: MethodDefinition, type: ObjectTypeDef): ImportTargetOption[] {
+  return importTargets(def, type).filter((t) => t.kind !== 'ref');
+}
+
+export function fieldOf(type: ObjectTypeDef, target: string): FieldDef | undefined {
+  return target.startsWith('field:') ? type.fields.find((f) => f.key === target.slice(6)) : undefined;
+}
+
+/** Valeur actuelle d'une cible dans Project OS. */
+export function itemValue(item: Pick<Item, 'title' | 'state' | 'phase' | 'fields'>, target: string): TargetValue {
+  if (target === 'title') return item.title;
+  if (target === 'state') return item.state;
+  if (target === 'phase') return item.phase;
+  return item.fields[target.slice(6)] ?? null;
+}
+
+/** Forme de comparaison : l'ordre des options multiples ne compte pas. */
+export function sameValue(a: TargetValue | undefined, b: TargetValue | undefined): boolean {
+  const canon = (v: TargetValue | undefined) => (Array.isArray(v) ? [...v].sort() : v ?? null);
+  return jsonEqual(canon(a), canon(b));
+}
+
+export interface ValueContext {
+  def: MethodDefinition;
+  type: ObjectTypeDef;
+  /** Objets du projet (références). */
+  items: Item[];
+  valueMappings?: Record<string, Record<string, string>> | undefined;
+}
+
+export type ReadResult = { ok: true; value: TargetValue } | { ok: false; error: string };
+
+/** Lecture d'une cellule (déjà relue par `readCsvCell` pour un fichier écrit par Project OS). */
+export function readTarget(ctx: ValueContext, target: string, raw: string): ReadResult {
+  const trimmed = raw.trim();
+  if (target === 'title') {
+    if (trimmed.length > 500) return { ok: false, error: 'Le titre dépasse 500 caractères.' };
+    return { ok: true, value: trimmed || null };
+  }
+  if (target === 'state' || target === 'phase') {
+    if (!trimmed) return { ok: true, value: null };
+    const values =
+      target === 'state'
+        ? (findWorkflow(ctx.def, ctx.type.key)?.states ?? []).map((s) => ({ key: s.key, label: s.label }))
+        : ctx.def.phases.map((p) => ({ key: p.key, label: p.label }));
+    const resolved = resolveChoice(values, trimmed, ctx.valueMappings?.[target]);
+    if (resolved === undefined) {
+      const what = target === 'state' ? 'Statut' : 'Phase';
+      return { ok: false, error: `${what} inconnu(e) : « ${trimmed} » (valeurs : ${values.map((v) => v.label).join(', ')}).` };
+    }
+    return { ok: true, value: resolved };
+  }
+  const f = fieldOf(ctx.type, target);
+  if (!f) return { ok: false, error: `Champ inconnu : ${target}.` };
+  const byRef = new Map(ctx.items.filter((i) => !i.deletedAt).map((i) => [i.ref.toUpperCase(), i]));
+  const c = convertCell(f, raw, {
+    valueMap: ctx.valueMappings?.[target],
+    lookupRef: (ref) => {
+      const it = byRef.get(ref.trim().toUpperCase());
+      return it ? { id: it.id, typeKey: it.typeKey } : null;
+    },
+  });
+  return c.error ? { ok: false, error: c.error } : { ok: true, value: c.value };
+}
+
+const SEPARATOR = /[;,|]/;
+
+/** Valeur écrite dans une cellule (chaîne, ou nombre laissé tel quel pour le tableur). */
+export function writeTarget(ctx: ValueContext, target: string, value: TargetValue): string | number {
+  if (value === null || value === undefined) return '';
+  if (target === 'title') return String(value);
+  if (target === 'state') return findState(findWorkflow(ctx.def, ctx.type.key), String(value))?.label ?? String(value);
+  if (target === 'phase') return ctx.def.phases.find((p) => p.key === value)?.label ?? String(value);
+  const f = fieldOf(ctx.type, target);
+  if (!f) return String(value);
+  switch (f.type) {
+    case 'number':
+      return typeof value === 'number' ? value : String(value);
+    case 'date':
+    case 'boolean':
+    case 'enum':
+      return displayValue(f, value);
+    case 'multienum':
+      return (Array.isArray(value) ? value : [String(value)])
+        .map((k) => {
+          const label = f.options?.find((o) => o.key === k)?.label ?? k;
+          return SEPARATOR.test(label) ? k : label;
+        })
+        .join('; ');
+    case 'reference':
+      return ctx.items.find((i) => i.id === value)?.ref ?? '';
+    default:
+      return Array.isArray(value) ? value.join('; ') : String(value);
+  }
+}
+
+/** Libellé d'affichage d'une valeur de cible (analyse, historique). */
+export function showTarget(ctx: ValueContext, target: string, value: TargetValue | undefined): string {
+  if (value === null || value === undefined) return '';
+  if (target === 'state' || target === 'phase' || target === 'title') return String(writeTarget(ctx, target, value));
+  const f = fieldOf(ctx.type, target);
+  if (f?.type === 'reference') return ctx.items.find((i) => i.id === value)?.ref ?? String(value);
+  return displayValue(f, value);
+}
+
+/** Libellé d'une cible (« Titre », « Statut », libellé du champ). */
+export function targetLabel(type: ObjectTypeDef, target: string): string {
+  if (target === 'title') return 'Titre';
+  if (target === 'state') return 'Statut';
+  if (target === 'phase') return 'Phase';
+  return fieldOf(type, target)?.label ?? target;
+}
