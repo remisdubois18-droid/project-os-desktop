@@ -174,6 +174,9 @@ test('créer une extension depuis l’espace puis l’inspecter : contributions 
   await nav(page, 'Extensions');
   await page.getByRole('button', { name: 'Créer une extension…' }).click();
   const dialog = page.getByRole('dialog');
+  // EC-33 : retirer les métadonnées ne rend pas un modèle anonyme.
+  await expect(dialog.locator('[data-warning="contenu-visible"]')).toContainText('Retirer les métadonnées ne rend pas un modèle anonyme');
+  await expect(dialog).not.toContainText('Anonymiser');
   await dialog.getByLabel('Nom de l’extension').fill('Suivi partagé');
   await dialog.getByLabel('Identifiant').fill('partage.suivi');
   await dialog.getByRole('checkbox', { name: /Suivi partagé 1\.0\.0/ }).check();

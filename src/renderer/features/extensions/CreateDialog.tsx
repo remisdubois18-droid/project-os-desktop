@@ -1,6 +1,6 @@
 /**
- * Création d'une extension depuis l'espace (partage, UC-38) : méthodes publiées et modèles choisis, anonymisation des
- * modèles proposée par défaut (R-16), fichier de destination choisi par l'utilisateur.
+ * Création d'une extension depuis l'espace (partage, UC-38) : méthodes publiées et modèles choisis, retrait des métadonnées
+ * identifiantes des modèles proposé par défaut (R-16, EC-33 : ce retrait ne rend pas un modèle anonyme), fichier de destination choisi par l'utilisateur.
  */
 import { useState, type FormEvent } from 'react';
 import { ApiError, call, toApiError } from '../../api/client';
@@ -76,8 +76,8 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
         <ErrorBanner error={error} />
         <p className="muted">
           Le fichier créé contient les versions publiées et les modèles choisis, avec leurs empreintes, et la date de création. Il ne contient aucune
-          donnée de projet ni votre nom de profil : seul l’éditeur, si vous l’indiquez, y est inscrit ; un modèle non anonymisé garde ses métadonnées
-          (auteur, société…). Rien n’est modifié dans cet espace.
+          donnée de projet ni votre nom de profil : seul l’éditeur, si vous l’indiquez, y est inscrit ; un modèle dont les métadonnées identifiantes ne
+          sont pas retirées les garde (auteur, société…). Rien n’est modifié dans cet espace.
         </p>
         <div className="form-grid">
           <FormField label="Nom de l’extension" htmlFor="ext-name" required>
@@ -114,6 +114,10 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
         </fieldset>
         <fieldset className="checkbox-group">
           <legend>Modèles de documents</legend>
+          <p className="banner banner-warning small" data-warning="contenu-visible">
+            Retirer les métadonnées ne rend pas un modèle anonyme : son contenu visible (texte, noms, logos, images) est copié tel quel. Relisez-le
+            avant de partager l’extension.
+          </p>
           {(templates.data ?? []).length === 0 && <p className="muted small">Aucun modèle dans cet espace.</p>}
           {(templates.data ?? []).map((t) => {
             const chosen = t.id in chosenTemplates;
@@ -137,7 +141,7 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
                 {chosen && (
                   <label className="checkbox extension-sub">
                     <input type="checkbox" checked={chosenTemplates[t.id]} onChange={(e) => setChosenTemplates((all) => ({ ...all, [t.id]: e.target.checked }))} />
-                    Anonymiser « {t.name} » (retirer auteur, société et autres métadonnées identifiantes)
+                    Retirer les métadonnées identifiantes de « {t.name} » (auteur, société…)
                   </label>
                 )}
               </div>
