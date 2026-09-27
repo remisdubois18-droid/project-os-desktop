@@ -16,7 +16,7 @@ import type {
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
-import { KIND_LABELS, MASTER_LABELS } from './labels';
+import { SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
 
 interface FieldRow {
   target: string;
@@ -142,7 +142,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
           <div className="connectors-radios">
             {(['spreadsheet', 'calendar'] as ConnectorKind[]).map((k) => (
               <label key={k}>
-                <input type="radio" name={`${uid}-kind`} checked={kind === k} onChange={() => { setKind(k); setFilePath(''); }} /> {KIND_LABELS[k]}
+                <input type="radio" name={`${uid}-kind`} checked={kind === k} onChange={() => { setKind(k); setFilePath(''); }} /> {SYNC_KIND_LABELS[k]}
               </label>
             ))}
           </div>
@@ -216,7 +216,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
                         <select aria-label={`Maître de « ${f.label} »`} value={f.master} disabled={!f.enabled} onChange={(e) => setField(f.target, { master: e.target.value as ConnectorMaster })}>
                           {(['project', 'file'] as ConnectorMaster[]).map((m) => (
                             <option key={m} value={m}>
-                              {MASTER_LABELS[m]}
+                              {SYNC_MASTER_LABELS[m]}
                             </option>
                           ))}
                         </select>

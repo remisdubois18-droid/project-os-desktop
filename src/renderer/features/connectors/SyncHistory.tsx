@@ -4,7 +4,7 @@ import type { ConnectorSyncCounts } from '../../../core/contracts/api/connectors
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
-import { STATUS_LABELS } from './labels';
+import { SYNC_STATUS_LABELS } from './labels';
 
 export function CountsList({ counts }: { counts: ConnectorSyncCounts }) {
   const items: [string, number][] = [
@@ -67,7 +67,7 @@ export function SyncHistory({ connectionId }: { connectionId: string }) {
                     .map((r) => (
                       <li key={r.id}>
                         {r.line ? `Ligne ${r.line} — ` : ''}
-                        {r.ref ? `${r.ref} ` : ''}« {r.title} » : {STATUS_LABELS[r.status]}
+                        {r.ref ? `${r.ref} ` : ''}« {r.title} » : {SYNC_STATUS_LABELS[r.status]}
                         {r.changes
                           .filter((c) => c.direction !== 'none')
                           .map((c) => ` ; ${c.label} : ${c.direction === 'conflict' ? `conflit (${c.resolution ? `choix : ${c.resolution === 'project' ? 'Project OS' : c.resolution === 'file' ? 'fichier' : 'ignoré'}` : 'non tranché'})` : c.result}`)
