@@ -197,8 +197,10 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   commit `eb66349` (03:46:29Z), dont l'heure fait foi (NOUVEAU-R-2) ; le code 2 de `npm run overlaps -- --chantier I`
   venait de la branche J introuvable localement (seule la branche de coordination avait été récupérée), pas du constat
   `STATUT_CONTRADICTOIRE` (NOUVEAU-R-3) ; C-I-13 est désormais couvert par un test unitaire (NOUVEAU-R-6).
+- 2026-09-27 — LIV-20260927-0537-I-RELANCE3 reçu le 2026-09-27 à 05:37:30Z (dépôt de la notification ; `date -u` à la
+  lecture : 05:37:47Z) ; branche de coordination fusionnée dès réception ; traité dans la section « Relance 3 ».
 
-## Compte rendu final (2026-09-27, mis à jour à la relance 2)
+## Compte rendu final (2026-09-27, mis à jour à la relance 3)
 
 **UC couvert** : UC-38 (installer et gérer une extension déclarative ; son absence n'empêche rien).
 
@@ -223,17 +225,18 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   création) est tracée et se complète en la relançant (testé par échecs simulés) ; désinstallation = changement
   d'état, aucune suppression. Origine affichée dans la section et, par la coordination (EC-29), dans le Studio,
   l'assistant de projet et la bibliothèque des modèles.
-- Création d'une extension depuis l'espace : packs sans nom de profil (`anonymous`), cités dans l'historique de la
-  méthode (`forArchive`), modèles exportés par `documents.exportTemplateFile` (anonymisation proposée) ; un modèle à
-  contenu actif fait refuser la création sans rien écrire (même règle que l'inspection) ; le manifeste produit est
-  contrôlé par les règles du manifeste de l'inspection.
+- Création d'une extension depuis l'espace : tous les contrôles avant le premier export (modèles inspectés comme à
+  l'installation : contenu actif ou problèmes → refus ; méthodes existantes et publiées ; manifeste, dont la longueur
+  des identifiants), refus sans rien écrire ; puis packs sans nom de profil (`anonymous`), cités dans l'historique de
+  la méthode (`forArchive`), modèles par `documents.exportTemplateFile` (anonymisation proposée) ; tout échec après le
+  premier export est tracé (`extensions.create_failed`) et ne laisse aucune archive partielle (testé).
 - Interface : section « Extensions » (liste, détail avec origine et état de chaque contribution, installation en deux
   temps, désactivation, réactivation, désinstallation, création).
 
 **Fichiers** : `src/core/contracts/api/extensions.ts`, `src/core/extensions/{index,manifest,plan}.ts`,
 `src/backend/modules/extensions/{index,migrations,service}.ts` (migration `extensions.0001_registry`),
 `src/renderer/features/extensions/{index.tsx,ExtensionsPage.tsx,InstallDialog.tsx,CreateDialog.tsx,labels.ts,extensions.css}`,
-`tests/unit/extensions.test.ts` (25), `tests/integration/extensions.test.ts` (17), `tests/e2e/extensions.spec.ts` (2),
+`tests/unit/extensions.test.ts` (25), `tests/integration/extensions.test.ts` (20), `tests/e2e/extensions.spec.ts` (2),
 `tests/fixtures/extensions/builder.ts`, cette fiche.
 
 **Commandes exécutées** (dernière fois : relance 2, voir sa section) : `npm ci` ; `npm run verify` ;
@@ -300,8 +303,8 @@ incomplète » (code 2) dû à la branche J introuvable localement, pas à ce co
 | Constat | Correctif | Vérification |
 |---|---|---|
 | C-I-8 | `remarks` lues au lieu de `notices` ; `active_content` (constat bloquant à part) et `identifying_metadata` (copie anonymisée) non répétés ; `images` repris ; constats non bloquants (attention et information) inscrits dans `extensions.installed` (`data.findings`) | unitaire « C-I-8 » ; intégration « C-I-8 » |
-| NOUVEAU-R-5 | `METHOD_DEPRECATION_REASON_MAX` importé du contrat du noyau | unitaire « C-I-4 » |
-| NOUVEAU-R-10 | `forArchive` = archive visée transmis à `studio.exportPack` ; échec de l'archive tracé (`extensions.create_failed`) | intégration « NOUVEAU-R-10 » |
+| NOUVEAU-R-5 | `METHOD_DEPRECATION_REASON_MAX` importé du contrat du noyau | vérifié par lecture du code (le test « C-I-4 » passerait aussi avec une valeur recopiée) |
+| NOUVEAU-R-10 | `forArchive` = archive visée transmis à `studio.exportPack` ; échec tracé seulement pour l'écriture de l'archive, sans test (correction en relance 3 : contrôles avant tout export, tout échec après le premier export tracé et testé, NOUVEAU-R2-1) | intégration « NOUVEAU-R-10 » (réussite seulement) |
 | NOUVEAU-R-8 | Création : chaque modèle exporté inspecté ; contenu actif → refus sans rien écrire (modèles contrôlés avant tout export de méthode), liste des modèles et invitation à les retirer ; phrase de la fiche corrigée | intégration « NOUVEAU-R-8 » |
 | NOUVEAU-R-9 | « Code exécutable : aucun signalé » seulement sans constat de code ou de contenu actif ; sinon mention exacte | e2e `extensions.spec.ts` (deux cas) |
 | NOUVEAU-R-4 | — (comportement déjà en place) | intégration « NOUVEAU-R-4 » : échecs simulés de `methods.reinstate` (réactivation, réinstallation), état conservé, reprise complète |
@@ -311,3 +314,17 @@ incomplète » (code 2) dû à la branche J introuvable localement, pas à ce co
 2026-09-27T04:48:33Z) : `npm run verify` code 0 (vitest 575 réussis / 4 ignorés ; e2e 43 réussis) ;
 `npm run licenses` code 0 ; `npm run overlaps -- --chantier I` code 0, « aucun chevauchement trouvé » (seul constat :
 `STATUT_CONTRADICTOIRE` attendu, commits de la relance 2 non encore intégrés).
+
+## Relance 3 du 2026-09-27 (LIV-20260927-0537-I-RELANCE3, revue du moment C de la relance 2)
+
+| Constat | Correctif | Vérification |
+|---|---|---|
+| NOUVEAU-R2-1 | Création en deux temps : contrôles complets (modèles, méthodes existantes et publiées, manifeste avec empreintes provisoires) avant le premier export ; exports, contrôle final du manifeste, `new ZipWriter` et écriture dans le bloc qui trace `extensions.create_failed` | intégration « méthode introuvable ou identifiant trop long » (aucun `exported`, aucun événement) et « écriture impossible à la destination » (`create_failed` inscrit, aucune archive) |
+| NOUVEAU-R2-3 | `documents.inspectFile(...).problems` non vide pour un modèle choisi → création refusée sans rien écrire, modèles et problèmes listés | intégration « modèle présentant des problèmes » |
+| NOUVEAU-R2-4 | — | e2e `extensions.spec.ts` : modèle à macros, mention « Code exécutable, script ou contenu actif signalé », installation impossible |
+| NOUVEAU-R2-2, NOUVEAU-R-5 | Fiche : lignes NOUVEAU-R-10 et NOUVEAU-R-5 rectifiées, compte rendu final à jour | relecture |
+
+**Vérifications de la relance 3** (après `git fetch --all --prune` et fusion de `origin/claude/cool-curie-c6snmd`, tête
+`3b9f792`, 2026-09-27T05:39:46Z) : `npm run verify` code 0 (vitest 593 réussis / 4 ignorés ; e2e 43 réussis) ;
+`npm run licenses` code 0 ; `npm run overlaps -- --chantier I` code 0, « aucun chevauchement trouvé » (seul constat :
+`STATUT_CONTRADICTOIRE` attendu, commits de la relance 3 non encore intégrés). Aucune question ouverte de I.
