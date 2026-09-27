@@ -9,7 +9,7 @@
   `src/core/imports/xlsx.ts`, `src/core/imports/convert.ts` : **à réutiliser, jamais à réécrire**), écriture CSV
   unique `src/core/domain/csv.ts`, réunions (`meetings.*`, lecture), dialogues natifs (`shell.*`), historique
   (`history.*`), utilitaire ZIP partagé `src/backend/util/zip.ts` (petits fichiers)
-- **Session** : à consigner au lancement ; **responsable** au registre des responsabilités : ligne `UC39.connecteurs`
+- **Session** : `session_01TmewG1KrtoHLBsLMRLpV79` (lancée le 2026-09-27) ; **responsable** au registre des responsabilités : ligne `UC39.connecteurs`
 - **Question au propriétaire déjà posée** : R-18 (outils externes prioritaires, connecteur réseau) ; ne pas la
   reposer, avancer sur les connecteurs par fichiers
 
@@ -109,3 +109,8 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 ## Journal
 
 - 2026-09-27 — fiche créée par la coordination (moment A de `docs/chantiers/controle/PROCEDURE.md`).
+- 2026-09-27 — lancement du chantier (session `session_01TmewG1KrtoHLBsLMRLpV79`), branche créée depuis
+  `origin/claude/cool-curie-c6snmd` (`12d9b60`). Base constatée verte : `npm ci` puis `npm run verify` (types,
+  frontières, chevauchements statiques, 475 tests unitaires et d'intégration, 35 e2e : code 0). `git fetch --all` :
+  aucune écriture ICS ni moteur de synchronisation dans les branches non intégrées. Reste à faire : contrat
+  `connectors.*`, logique pure, backend, section « Connecteurs », e2e.
