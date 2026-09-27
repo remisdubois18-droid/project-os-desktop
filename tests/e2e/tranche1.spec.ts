@@ -173,7 +173,7 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   await page.getByLabel('Nom du projet').fill('Projet minimal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText('Méthode vierge · v1.0.0')).toBeVisible();
-  await expect(page.getByRole('tab')).toHaveText(['Tableau de bord', 'Liste', 'Kanban', 'Calendrier', 'Fiche projet', 'Historique']);
+  await expect(page.getByRole('tab')).toHaveText(['Tableau de bord', 'Dépendances', 'Liste', 'Kanban', 'Calendrier', 'Fiche projet', 'Historique']);
   await page.getByRole('button', { name: '+ Action' }).click();
   await page.getByRole('dialog').getByLabel('Titre').fill('Première action');
   await page.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();

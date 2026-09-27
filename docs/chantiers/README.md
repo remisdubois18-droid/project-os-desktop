@@ -31,11 +31,23 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 5. Mettre à jour la fiche à chaque étape significative (journal daté : fait, vérifié, reste à faire).
 6. En fin de chantier : fusionner la dernière branche de coordination, relancer `npm run verify`, pousser, rédiger le
    compte rendu final dans la fiche (UC, fichiers, commandes et résultats, limites, questions ouvertes).
-7. Ne pas inventer de règle métier (en particulier Montluçon), ne pas réintroduire `Expression_Besoin`, aucune IA ni
-   réseau dans les parcours essentiels, aucune dépendance distribuée sans revue de licence.
+7. Ne pas inventer de règle métier propre à une organisation ; ne jamais retirer automatiquement un modèle, un
+   document ou une donnée de l'utilisateur ; aucune IA ni réseau dans les parcours essentiels ; aucune dépendance
+   distribuée sans revue de licence.
 8. Ne pas poser de question bloquante à l'utilisateur (il peut être absent) : consigner la question, avancer sur le reste.
+9. **Questions** (protocole `docs/coordination/README.md`, depuis le 2026-09-27) : dans la section « Demandes au
+   coordinateur » de la fiche, une entrée par question avec ID stable (`<lettre>-<n>`), statut exact
+   `en attente d'une réponse`, session et branche du chantier, commit, contexte, options, ce qui est bloqué, ce qui peut
+   continuer. Pousser la branche. La coordination centralise dans `docs/coordination/QUESTIONS.md` ; les réponses sont
+   des rapports datés dans `docs/coordination/reponses/`, livrés à la session avec preuve (`LIVRAISONS.md`). À la
+   réception d'un message, ajouter au journal de la fiche « LIV-… reçu », avec la date et l'heure UTC.
+10. **Principe directeur** : l'outil ne doit pas limiter l'utilisateur. Un besoin que la technique ne couvre pas encore
+   devient un écart (`docs/coordination/ECARTS.md`) avec le travail à faire, jamais une réduction du cas d'usage.
 
 ## Suites données aux demandes (2026-09-26)
+
+Historique figé au 2026-09-27 : depuis, les questions et les réponses vivent dans `docs/coordination/`
+(`QUESTIONS.md`, `reponses/`). Une ligne ci-dessous peut y avoir été révisée (ex. F-7 : `REP-20260927-0020-F-7`).
 
 | Demande | Suite |
 |---|---|
