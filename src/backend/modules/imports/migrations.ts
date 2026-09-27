@@ -24,7 +24,9 @@ export const importsMigrations: Migration[] = [
           created_by TEXT NOT NULL,
           reverted_at TEXT,
           reverted_by TEXT,
-          revert_reason TEXT
+          revert_reason TEXT,
+          -- Confirmation distincte des décisions importées comme prises (JSON : nombre, auteur, date), sinon NULL.
+          decision_confirmation TEXT
         );
         CREATE INDEX import_batches_project ON import_batches (project_id, created_at);
         CREATE TABLE import_rows (
