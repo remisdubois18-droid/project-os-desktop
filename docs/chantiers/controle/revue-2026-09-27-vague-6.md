@@ -192,3 +192,30 @@ connexions retirées (l'onglet de projet est le seul endroit où leur historique
 attribués à J, après les ajouts de la coordination (fonction pure des correspondances de valeurs, codes des
 avertissements de `buildPlan`, texte brut des enregistrements CSV, aide de chemin commune) ; aucune fonction nouvelle ;
 contrôle automatique `--chantier J` sans constat bloquant ; revue indépendante : celle-ci, qui a établi le périmètre.
+
+## Moment C — intégration de la relance 2 du chantier I (2026-09-27)
+
+Revue en lecture seule par un agent distinct de la coordination, sur la branche `claude/chantier-i-extensions` (tête
+`8194e30` ; commits de la relance 2 `37da1eb`, `60d0906` (fusion sans adaptation), `8194e30`, base `213e74d`) et les
+têtes de l'assemblage `7bdcb35` puis `18bf1e7`. Contrôle automatique `--chantier I` : « aucun chevauchement trouvé »,
+seul constat à examiner `STATUT_CONTRADICTOIRE` (levé par l'intégration) ; fusion à blanc sans conflit (`ae08dc4`,
+arbre identique à `git merge-tree`) : `npm run verify` (584 tests, 43 parcours e2e), `npm run licenses` (code 0) ;
+tests ciblés rejoués (79 sur 79) ; essais réels par l'API (modèles à macros, à métadonnées, avec images ; création
+refusée ; échecs simulés). Périmètre : 7 fichiers, tous attribués à I ; aucune fonction nouvelle hormis la trace
+`extensions.create_failed` qu'impose le contrat de `forArchive` ; aucune détection de contenu actif recopiée ;
+remarques lues par leur code, jamais par leur texte ; `acceptActiveContent` jamais transmis.
+
+**Verdict : aucun chevauchement trouvé.** Intégration sur la tête courante (`c339c56`, vérifiée : `npm run verify`,
+590 tests, 43 parcours e2e).
+
+| Constat | Objet | Décision de la coordination |
+|---|---|---|
+| NOUVEAU-R2-1 | `forArchive` : si la création échoue après l'export d'une méthode (méthode suivante introuvable ou en brouillon, destination non inscriptible, identifiant trop long), l'historique de la méthode cite une archive jamais écrite et l'échec n'est pas tracé | Relance 3 de I : contrôler toutes les contributions avant le premier export ; tout ce qui suit le premier export dans le bloc qui trace `extensions.create_failed` ; tests (méthode introuvable, destination où l'écriture échoue) |
+| NOUVEAU-R2-2 | Fiche : l'échec de la création annoncé « tracé » et « testé » ; NOUVEAU-R-5 cité comme vérifié par un test qui ne le distingue pas | Relance 3 de I : fiche corrigée |
+| NOUVEAU-R2-3 | Un modèle dont un emplacement est mal placé s'importe, la création d'une extension réussit, puis l'extension est refusée à l'inspection (`template_invalid`) | Décision de la coordination : même règle que pour le contenu actif (une extension qui serait refusée à l'inspection n'est pas créée) ; relance 3 de I : refus à la création par `documents.inspectFile(...).problems`, avec les modèles concernés ; test |
+| NOUVEAU-R2-4 | Message « code exécutable » dans le cas « contenu actif » vérifié par lecture seulement | Relance 3 de I (facultatif) : test du message |
+| CH-29 | Limite du motif de dépréciation | Copie retirée par I (`METHOD_DEPRECATION_REASON_MAX` importé, `37da1eb`) ; l'entrée reste « acceptée » pour les autres copies |
+
+**Relance 3 de I (moment A)** : périmètre = NOUVEAU-R2-1 à R2-4, sur les seuls fichiers attribués à I ; aucune
+fonction nouvelle ; contrôle automatique `--chantier I` sans constat bloquant ; revue indépendante : celle-ci, qui a
+établi le périmètre.
