@@ -62,8 +62,9 @@ export function readExchange(path: string, ownFile: boolean): ExchangeFile | nul
   const decoded = decodeBytes(bytes, 'auto');
   if (decoded.encoding === 'utf-16le') throw new PosError('UNSUPPORTED', 'Ce fichier est en UTF-16 : enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».');
   const delimiter = decoded.text.trim() ? detectDelimiter(decoded.text).delimiter : ';';
-  const parsed = parseCsv(decoded.text, delimiter);
-  const table: SheetTable = { ...tableFromRecords(parsed), raw: { records: parsed.records } };
+  // Texte brut de chaque enregistrement (`raw` + `end`) : un enregistrement inchangé est réécrit à l'octet près.
+  const parsed = parseCsv(decoded.text, delimiter, { raw: true });
+  const table: SheetTable = { ...tableFromRecords(parsed), raw: { records: parsed.records, delimiter } };
   if (ownFile) for (const r of table.rows) r.cells = r.cells.map(readCsvCell);
   const eol = /\r\n/.test(decoded.text) || !decoded.text.includes('\n') ? '\r\n' : '\n';
   return { table, sha256: sha256(bytes), size: bytes.length, delimiter, encoding: decoded.encoding, bom: decoded.bom, eol, ascii: bytes.every((b) => b < 0x80) };
