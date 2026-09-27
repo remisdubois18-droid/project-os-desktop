@@ -372,3 +372,40 @@ Intégration sur la tête courante (`bd59c1a`, vérifiée : `npm run verify`, 64
 | NOUVEAU-J4-6, J4-8 | Garde d'encodage non provoquée par un test ; libellé du refus d'un fichier protégé | Information, aucune action |
 | NOUVEAU-J4-7 | Colonne des références placée après l'enregistrement le plus large : l'en-tête reçoit une cellule vide (relue « Colonne 3 ») ; une valeur hors colonne, en erreur à la première synchronisation, est ensuite proposée à la création sur décision humaine | Effet confirmé par la coordination : rien n'est écrasé, l'humain décide |
 | CH-26, CH-29, CH-31 | Partages acceptés, non touchés | Aucune action pour J ; EC-30 et CH-31 restent à la coordination |
+
+## Moment C — intégration de la relance 5 du chantier I (2026-09-27)
+
+Revue en lecture seule par un agent distinct de la coordination, sur la branche `claude/chantier-i-extensions` (tête
+`f637b6d` ; commits `3898b85` (code), `d139862` (fusion de l'assemblage sans adaptation, vérifiée par
+`git diff-tree --cc`), `f637b6d` (fiche)) et la tête `b4dfb44` de l'assemblage. Contrôle automatique `--chantier I` :
+« aucun chevauchement trouvé », seul constat à examiner `STATUT_CONTRADICTOIRE` (attendu avant l'intégration) ;
+contrôle global : seul CH-08, connu (décision R-12 du propriétaire, sans lien avec I) ; fusion à blanc sans conflit
+(`fac5c80` : 664 tests, 45 e2e, licences ; `git merge-tree` : même arbre) ; dix essais réels par l'API (`.part` de
+l'utilisateur voisin de la destination, destination protégée existante ou apparue pendant l'export, dossier
+`.project-os-tmp` à la destination, pack de 5 Mo pile et de 5 Mo + 1 octet, archive trop grosse, collision réelle de
+l'empreinte courte, deux modèles distincts de même nom, retrait des métadonnées) ; 17 mutations jetables, 13 détectées.
+Périmètre : 9 fichiers, tous attribués à I ; écriture par l'aide commune `writeFileAtomic` (l'archive est composée dans
+le dossier temporaire du système) ; limites, taille des packs, empreintes et inspection des modèles repris des sources
+communes, jamais recopiés ; contrat `extensions.ts` : commentaires seulement.
+
+**Verdict : aucun chevauchement trouvé.** CH-11 (partie I) corrigé et testé ; NOUVEAU-R4-1 à R4-6 traités ; EC-33
+(partie extensions : dialogue de création, résumé, plan d'installation) fait. Intégration sur la tête courante
+(`c10a1df`, après EC-25 `d451ddf` ; vérifiée : `npm run verify`, 669 tests, 46 parcours e2e ; licences). **Clôture de
+I** : plus rien de bloquant à lui confier ; les suites sont reprises par la coordination, qui maintient désormais les
+fichiers du module (comme pour J). Non vérifié par la revue : Windows (attribut lecture seule, noms longs), refus
+`EACCES` du dossier de destination (impossible à provoquer en administrateur).
+
+| Constat | Objet | Décision de la coordination |
+|---|---|---|
+| CH-11 (partie I, NOUVEAU-R4-3) | Archive composée dans le dossier temporaire du système puis écrite par `writeFileAtomic` ; `.part` de l'utilisateur conservé ; message d'échec en français | **Résolu** pour la partie I (intégration vérifiée) |
+| NOUVEAU-R5-1 | Sur l'assemblage (aide commune `dd5ecac`), la cause technique d'un échec d'écriture n'est plus gardée dans la trace `extensions.create_failed` | Coordination : trace complétée par le détail de l'erreur déjà expliquée ; test |
+| NOUVEAU-R5-2 | Quatre mutations non détectées : estimation de la taille d'un pack, manifeste non compté, identifiants non rendus uniques, second contrôle d'existence retiré | Coordination : tests « pack de 5 Mo pile accepté, un octet de plus refusé avant tout export », « collision réelle de l'empreinte courte par l'API », « fichier apparu à la destination pendant l'export » (trois mutations désormais détectées) ; manifeste non compté : non testé (quelques kilo-octets sur une limite totale de 50 Mo), limite acceptée |
+| NOUVEAU-R5-3 | Tests : littéral `.project-os-tmp` au lieu de `TEMP_SUFFIX` | Coordination : `TEMP_SUFFIX` importé |
+| NOUVEAU-R5-4 | Import `renameSync` inutilisé | Coordination : retiré |
+| NOUVEAU-R5-5 | Aide commune : un nom de destination de 241 à 250 caractères échoue (nom du temporaire trop long) ; message correct, rien laissé | Limite consignée de l'aide (`CONTRACTS.md`) |
+| Fenêtre de concurrence | Un fichier modifiable apparu entre le second contrôle d'existence et le renommage serait remplacé (lecture du code, non provoqué) | Limite acceptée (fenêtre de quelques microsecondes, fichier choisi par l'utilisateur) |
+| NOUVEAU-R5-6, R5-7 | Numérotation d'un identifiant en doublon selon l'ordre de sélection (mise à jour non affectée) ; deux lignes de refus indiscernables pour deux modèles homonymes | Information ; R5-7 facultatif, non retenu pour cette vague |
+| Fiche I | Deux affirmations excessives (« détail technique dans l'événement » ; « rien n'a été créé » pour tout échec, alors qu'un échec de `studio.exportPack` garde son propre message) ; textes de mission « anonymisation proposée » | Annotation de la coordination à la clôture (fiche close) |
+| EC-33 | Partie extensions faite ; reste l'aide facultative à la relecture (textes hors emplacements et images listés avant partage) | EC-33 reste ouvert pour cette seule aide, à la coordination |
+
+C-I-6, C-I-7, C-I-10, CH-29 et EC-31 ne demandent rien à I ; R-17 reste une décision du propriétaire.
