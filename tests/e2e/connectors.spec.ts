@@ -187,6 +187,13 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await expect(history.locator(':scope > li')).toHaveCount(3);
   await expect(history).toContainText('Échouée');
   await expect(history).toContainText('Camille Test');
+  // Modification par le formulaire (NOUVEAU-J-6) : les correspondances de valeurs sont conservées.
+  await page.getByRole('button', { name: 'Modifier', exact: true }).click();
+  await page.getByLabel('Nom de la connexion').fill('Suivi partagé');
+  await page.getByRole('button', { name: 'Enregistrer la connexion' }).click();
+  await expect(page.getByRole('heading', { name: 'Connexion « Suivi partagé »' })).toBeVisible();
+  const saved = await api<{ id: string; label: string; spreadsheet: { valueMappings?: unknown } }[]>(page, 'connectors.list', {});
+  expect(saved.find((c) => c.label === 'Suivi partagé')!.spreadsheet.valueMappings).toEqual({ state: { Suspendue: 'bloquee' } });
   await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
   await expect(page.getByText('Rien à synchroniser : Project OS et le fichier sont à jour.')).toBeVisible();
   await shot(page, 'j04-apres-redemarrage');
