@@ -1,11 +1,25 @@
 /**
  * Module d'interface « imports » — responsable : Chantier H — Import d'un projet déjà commencé (UC-06).
- * Aucune section n'est déclarée tant que la fonctionnalité n'est pas réellement disponible.
+ * Section d'espace « Import » (assistant : projet existant ou nouveau, fichier, correspondances, aperçu, compte rendu)
+ * et onglet de projet « Imports », disponible pour tout projet (réponse H-1) : lots tracés, annulation, nouvel import,
+ * documents existants (si la méthode a un type de trait `document`).
  */
 import type { FeatureModule } from '../types';
+import { ImportsPage } from './ImportsPage';
+import { ImportsTab } from './ImportsTab';
+import './imports.css';
 
 export const importsFeature: FeatureModule = {
   id: 'imports',
-  sections: [],
-  projectTabs: [],
+  sections: [{ key: 'imports', label: 'Import', order: 6, render: () => <ImportsPage /> }],
+  projectTabs: [
+    {
+      key: 'imports',
+      label: 'Imports',
+      order: 90,
+      group: 'projet',
+      isAvailable: () => true,
+      render: (ctx) => <ImportsTab ctx={ctx} />,
+    },
+  ],
 };

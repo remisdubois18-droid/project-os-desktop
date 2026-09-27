@@ -1,0 +1,52 @@
+/* Module Import — classes préfixées « imports- » (ne pas modifier styles.css). */
+.imports-wizard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.imports-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.imports-card h2 { font-size: 1.1rem; margin: 0; }
+.imports-card h3 { font-size: 1rem; margin: 8px 0 4px; }
+.imports-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
+.imports-steps li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); background: var(--surface-2); font-size: 0.9rem; }
+.imports-steps .imports-step-current { border-color: var(--primary); color: var(--text); font-weight: 650; background: var(--surface); }
+.imports-steps .imports-step-done { color: var(--success); }
+.imports-step-index { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid currentColor; font-size: 0.8rem; }
+.imports-fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin: 0; display: grid; gap: 8px; }
+.imports-fieldset legend { font-weight: 600; padding: 0 4px; }
+.imports-radios { display: flex; flex-wrap: wrap; gap: 16px; }
+.imports-radios label { display: inline-flex; gap: 6px; align-items: center; }
+.imports-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.imports-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
+.imports-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.imports-source p { margin: 0 0 8px; }
+.imports-fingerprint code { font-size: 0.85rem; }
+.imports-columns select, .imports-values select, .imports-preview select { width: auto; max-width: 100%; }
+.imports-values { display: grid; gap: 6px; }
+.imports-row-error { background: #fff8f0; }
+.imports-flag { color: var(--warning); font-weight: 650; font-size: 0.85rem; }
+.imports-counts { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; }
+.imports-counts li { padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.imports-toolbar { display: flex; gap: 8px; align-items: center; }
+.imports-toolbar select { width: auto; }
+.imports-preview td { vertical-align: top; }
+.imports-preview .imports-col-title { min-width: 150px; }
+.imports-preview .imports-col-cells { min-width: 200px; }
+.imports-preview .imports-col-details { min-width: 220px; }
+.imports-cells { margin: 0; display: grid; gap: 2px; }
+.imports-cells div { display: block; }
+.imports-cells dt { display: inline; color: var(--text-2); }
+.imports-cells dt::after { content: ' : '; }
+.imports-cells dd { display: inline; margin: 0; }
+.imports-messages { margin: 0; padding-left: 16px; display: grid; gap: 2px; }
+.imports-error { color: var(--danger); }
+.imports-warning { color: var(--warning); }
+.imports-confirm { border-top: 1px solid var(--border); padding-top: 12px; display: grid; gap: 8px; }
+.imports-confirm p { margin: 0; }
+.imports-done { margin: 0; font-weight: 600; }
+.imports-report { display: grid; gap: 8px; }
+.imports-tab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.imports-batches { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.imports-batch { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 8px; }
+.imports-batch-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.imports-batch-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.imports-revert-reasons ul { margin: 4px 0 0; padding-left: 18px; }
+@media (max-width: 900px) { .imports-grid, .imports-grid-3 { grid-template-columns: minmax(0, 1fr); } }
+.imports-decisions-confirm { display: flex; gap: 8px; align-items: flex-start; }
+.imports-decisions-confirm input { margin-top: 4px; }

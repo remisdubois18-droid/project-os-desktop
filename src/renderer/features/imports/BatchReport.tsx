@@ -1,0 +1,193 @@
+/** Compte rendu d'un lot d'import (UC-06) : résultat de chaque ligne, export CSV, annulation expliquée. */
+import { useState } from 'react';
+import type { ImportBatch, ImportBatchDetail, ImportOutcome } from '../../../core/contracts/api/imports';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
+import { useToast } from '../../components/toast';
+
+export const OUTCOME_LABELS: Record<ImportOutcome, string> = {
+  created: 'Créé',
+  updated: 'Mis à jour',
+  unchanged: 'Inchangé',
+  skipped: 'Ignoré',
+  error: 'En erreur',
+};
+const OUTCOME_TONES: Record<ImportOutcome, string> = { created: 'success', updated: 'info', unchanged: 'neutral', skipped: 'neutral', error: 'warning' };
+
+export function countsText(b: ImportBatch): string {
+  const c = b.counts;
+  return b.kind === 'documents'
+    ? `${c.created} document(s) importé(s), ${c.skipped} ignoré(s), ${c.error} en erreur`
+    : `${c.created} créé(s), ${c.updated} mis à jour, ${c.unchanged} inchangé(s), ${c.skipped} ignoré(s), ${c.error} en erreur`;
+}
+
+/** Tableau des lignes d'un lot et bouton d'export du compte rendu. */
+export function BatchReport({ batch }: { batch: ImportBatchDetail }) {
+  const toast = useToast();
+  const [error, setError] = useState<ApiError | null>(null);
+  const exportReport = async () => {
+    setError(null);
+    try {
+      const target = await call('shell.chooseSaveFile', {
+        title: 'Enregistrer le compte rendu d’import',
+        defaultPath: `compte-rendu-import-${batch.fileName.replace(/\.[^.]+$/, '')}.csv`,
+        filters: [{ name: 'CSV', extensions: ['csv'] }],
+      });
+      if (!target) return;
+      await call('imports.exportReport', { id: batch.id, targetPath: target });
+      toast.success('Compte rendu enregistré.');
+    } catch (e) {
+      setError(toApiError(e));
+    }
+  };
+  return (
+    <div className="imports-report">
+      <ErrorBanner error={error} />
+      {batch.decisionConfirmation && (
+        <p className="small" data-decision-confirmation>
+          {batch.decisionConfirmation.count} décision(s) importée(s) comme prise(s), confirmation distincte de {batch.decisionConfirmation.confirmedBy} le{' '}
+          {formatDateTime(batch.decisionConfirmation.confirmedAt)}.
+        </p>
+      )}
+      <div className="table-wrap">
+        <table className="table">
+          <caption className="sr-only">Résultat de chaque ligne</caption>
+          <thead>
+            <tr>
+              <th scope="col">{batch.kind === 'documents' ? 'Fichier n°' : 'Ligne'}</th>
+              <th scope="col">Résultat</th>
+              <th scope="col">Objet</th>
+              <th scope="col">Message</th>
+            </tr>
+          </thead>
+          <tbody>
+            {batch.rows.map((r) => (
+              <tr key={r.index} data-line={r.line} data-outcome={r.outcome}>
+                <td>{r.line}</td>
+                <td>
+                  <Badge tone={OUTCOME_TONES[r.outcome]}>{OUTCOME_LABELS[r.outcome]}</Badge>
+                </td>
+                <td>
+                  {r.ref && <span className="ref">{r.ref}</span>} {r.title}
+                </td>
+                <td className="small">{r.message}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="imports-actions">
+        <Button onClick={() => void exportReport()}>Exporter le compte rendu…</Button>
+      </div>
+    </div>
+  );
+}
+
+/** Lot d'import dans la liste d'un projet : résumé, détail dépliable, annulation. */
+export function BatchEntry({ batch, writable }: { batch: ImportBatch; writable: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [detail, setDetail] = useState<ImportBatchDetail | null>(null);
+  const [reverting, setReverting] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const toggle = async () => {
+    if (!open && !detail) {
+      try {
+        setDetail(await call('imports.get', { id: batch.id }));
+      } catch (e) {
+        setError(toApiError(e));
+      }
+    }
+    setOpen(!open);
+  };
+  return (
+    <li className="imports-batch" data-batch={batch.fileName}>
+      <div className="imports-batch-head">
+        <div>
+          <strong>{batch.fileName}</strong> — {batch.kind === 'documents' ? 'documents' : batch.typeLabel} — {formatDateTime(batch.createdAt)} par {batch.createdBy}
+          <div className="small">{countsText(batch)}</div>
+          {batch.revertedAt && (
+            <div className="small">
+              <Badge tone="muted">Annulé</Badge> le {formatDateTime(batch.revertedAt)} par {batch.revertedBy} — motif : « {batch.revertReason} »
+            </div>
+          )}
+          {batch.fileSha256 && <div className="small muted">Empreinte SHA-256 : {batch.fileSha256.slice(0, 16)}…</div>}
+        </div>
+        <div className="imports-batch-actions">
+          <Button size="sm" onClick={() => void toggle()} aria-expanded={open}>
+            {open ? 'Masquer le détail' : 'Voir le détail'}
+          </Button>
+          {writable && !batch.revertedAt && batch.kind === 'items' && (
+            <Button size="sm" variant="danger" disabled={!batch.revertible.ok} onClick={() => setReverting(true)}>
+              Annuler ce lot…
+            </Button>
+          )}
+        </div>
+      </div>
+      {!batch.revertedAt && !batch.revertible.ok && batch.kind === 'items' && writable && (
+        <details className="small imports-revert-reasons">
+          <summary>Pourquoi ce lot ne peut-il plus être annulé ?</summary>
+          <ul>
+            {batch.revertible.reasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <ErrorBanner error={error} />
+      {open && detail && <BatchReport batch={detail} />}
+      {reverting && (
+        <RevertDialog
+          batch={batch}
+          onClose={() => setReverting(false)}
+          onDone={(d) => {
+            setDetail(d);
+            setReverting(false);
+          }}
+        />
+      )}
+    </li>
+  );
+}
+
+function RevertDialog({ batch, onClose, onDone }: { batch: ImportBatch; onClose: () => void; onDone: (d: ImportBatchDetail) => void }) {
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const d = await call('imports.revert', { id: batch.id, reason });
+      toast.success('Lot d’import annulé.');
+      onDone(d);
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title={`Annuler l’import « ${batch.fileName} »`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Fermer</Button>
+          <Button variant="danger" disabled={busy || !reason.trim()} onClick={() => void submit()}>
+            Annuler le lot
+          </Button>
+        </>
+      }
+    >
+      <p>
+        Les {batch.counts.created} objet(s) créé(s) par ce lot seront supprimés (suppression logique : ils restent dans l’historique) et les {batch.counts.updated} objet(s) mis à jour
+        retrouveront leurs valeurs d’avant l’import. L’annulation est tracée dans l’historique.
+      </p>
+      <ErrorBanner error={error} />
+      <FormField label="Motif de l’annulation" htmlFor="imports-revert-reason" required>
+        <textarea id="imports-revert-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={2000} />
+      </FormField>
+    </Modal>
+  );
+}
