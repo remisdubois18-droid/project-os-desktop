@@ -42,3 +42,10 @@ Verdict : **chevauchement à résoudre** pour quelques parties restreintes ; tou
 | NOUVEAU-6 (reste) | Deux règles de relecture CSV | Tranché : l'import lit les fichiers d'autres outils tels quels, J relit ses propres fichiers par `readCsvCell` ; toute correction dans `csv.ts` par la coordination ; registre complété |
 | CH-26 (précision) | Explication des contrôles dans l'analyse de J | Fiche J : fonctions pures du noyau imposées, aucun rejeu en transaction annulée |
 
+## Décision de lancement
+
+Les trois parties encore bloquées après la contre-revue (onglet de projet de J avant EC-21, anonymisation à la création
+d'une extension, retrait de contribution) sont levées par `12d9b60` (fiches et `documents.exportTemplateFile`), vérifié
+par `npm run verify` (475 tests, 35 e2e). Chantiers I et J lancés le 2026-09-27 à 02:40Z (LIV-20260927-0240-I et -J) ;
+aucune partie retirée.
+
