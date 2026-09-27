@@ -5,7 +5,7 @@
  * ligne seulement, empreinte, échec au milieu sans effet partiel et reprise, projet clôturé refusé, décision prise
  * confirmée à part, agenda ICS aux identifiants stables, persistance après réouverture.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -15,6 +15,7 @@ import { unfoldIcs } from '../../src/core/connectors';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
 import { decodeBytes, encodeWindows1252, readTable } from '../../src/core/imports';
 import { writeExchange } from '../../src/backend/modules/connectors/files';
+import { TEMP_SUFFIX } from '../../src/backend/util/files';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -238,7 +239,7 @@ describe('tableur d’échange', () => {
     const a = await analyse(c.id);
     expect(a.counts).toMatchObject({ toProject: 1, toFile: 1 });
     // Le fichier temporaire ne peut pas être créé (un dossier porte son nom) : l'écriture du fichier, en dernier, échoue.
-    mkdirSync(`${file}.part`);
+    mkdirSync(`${file}${TEMP_SUFFIX}`);
     const before = await snapshot();
     const err = await apply(c.id, a).catch((e) => e);
     expect(err).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('Rien n’a été modifié') });
@@ -250,8 +251,9 @@ describe('tableur d’échange', () => {
     expect(await app.call('connectors.get', { id: c.id })).toMatchObject({ lastSync: { outcome: 'failed' } });
     const failed = (await app.call('history.list', { projectId, limit: 1 }))[0]!;
     expect(failed.data).toMatchObject({ summary: expect.stringContaining('échouée, rien n’a été modifié') });
+    expect(syncs[0]!.fileOutcome).toBe('intact');
     // Reprise : cause levée, nouvelle analyse, application.
-    rmSync(`${file}.part`, { recursive: true });
+    rmSync(`${file}${TEMP_SUFFIX}`, { recursive: true });
     const retry = await analyse(c.id);
     expect(await apply(c.id, retry)).toMatchObject({ outcome: 'applied' });
     expect(await app.call('items.get', { id: a1.id })).toMatchObject({ state: 'terminee', fields: { echeance: '2026-10-05' } });
@@ -454,7 +456,7 @@ describe('relance (C-J-5 à C-J-11)', () => {
     const c = await connect();
     await apply(c.id, await analyse(c.id));
     editSheet((rows) => [...rows, ['', 'Nouvelle', '', '', 'À faire']]);
-    mkdirSync(`${file}.part`);
+    mkdirSync(`${file}${TEMP_SUFFIX}`);
     await expect(apply(c.id, await analyse(c.id))).rejects.toMatchObject({ code: 'CONFLICT' });
     const failed = (await app.call('connectors.syncs', { connectionId: c.id }))[0]!;
     expect(failed.outcome).toBe('failed');
@@ -599,6 +601,12 @@ describe('relance 3 (NOUVEAU-J2-2, J2-3, J2-5)', () => {
     const written = createHash('sha256').update(readFileSync(file)).digest('hex');
     expect(failed).toMatchObject({ outcome: 'failed', fileAfter: written, previousCopy: expect.stringContaining(`files/connectors/${c.id}/`) });
     expect(failed.error).toContain('n’a pas pu être remise en place');
+    // Issue réelle (NOUVEAU-J3-1) : état de la connexion et résumé d'historique.
+    expect(failed.fileOutcome).toBe('rewritten');
+    expect((await app.call('connectors.get', { id: c.id })).lastSync).toMatchObject({ outcome: 'failed', fileOutcome: 'rewritten' });
+    const summary = (await app.call('history.list', { projectId, limit: 1 }))[0]!.data as { summary: string };
+    expect(summary.summary).toContain('échouée : Project OS inchangé, mais le fichier « suivi.csv » réécrit n’a pas pu être remis en état');
+    expect(summary.summary).not.toContain('rien n’a été modifié');
     db().exec('DROP TRIGGER echec_restauration');
   });
 
@@ -612,5 +620,50 @@ describe('relance 3 (NOUVEAU-J2-2, J2-3, J2-5)', () => {
     await apply(c.id, await analyse(c.id));
     const text = readFileSync(file, 'utf8');
     expect(text).toMatch(/"deux\r\nlignes"\nA-2;Choisir;\n$/);
+  });
+});
+
+describe('relance 4 (CH-11, NOUVEAU-J3-1 à J3-3)', () => {
+  it('un fichier « suivi.csv.part » de l’utilisateur est conservé après l’application', async () => {
+    await action('Recenser');
+    writeFileSync(`${file}.part`, 'fichier de l’utilisateur');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    expect(readFileSync(`${file}.part`, 'utf8')).toBe('fichier de l’utilisateur');
+    expect(existsSync(`${file}${TEMP_SUFFIX}`)).toBe(false);
+  });
+
+  it('fichier d’échange protégé en écriture : refus expliqué, rien n’est modifié', async () => {
+    await action('Recenser');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    await action('Choisir');
+    chmodSync(file, 0o444);
+    const before = await snapshot();
+    const err = await apply(c.id, await analyse(c.id)).catch((e) => e);
+    expect(err).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('verrouillé ou protégé en écriture') });
+    expect((await snapshot()).items).toEqual(before.items);
+    expect(readFileSync(file, 'utf8')).toBe(before.file);
+    chmodSync(file, 0o644);
+  });
+
+  it('méthode à phases : la phase par défaut écrite vers le fichier est annoncée', async () => {
+    projectId = (await app.call('projects.create', { name: 'Phases', methodKey: 'builtin.phases' })).id;
+    const cfg: SpreadsheetConfig = { typeKey: 'action', idColumn: 'Ref', fields: [{ target: 'title', column: 'Titre', master: 'project' }, { target: 'phase', column: 'Phase', master: 'file' }] };
+    writeFileSync(file, 'Ref;Titre;Phase\r\n;Nouvelle;\r\n');
+    const c = await connect(cfg);
+    const a = await analyse(c.id);
+    expect(a.rows[0]!.warnings.join(' ')).toContain('Phase « Cadrage »');
+    await apply(c.id, a);
+    expect(readFileSync(file, 'utf8')).toMatch(/;Nouvelle;Cadrage\r\n$/);
+  });
+
+  it('changement de type d’une connexion jamais synchronisée : retrait des correspondances de valeurs tracé', async () => {
+    const c = await connect({ ...CONFIG, valueMappings: { state: { Suspendue: 'bloquee' } } });
+    const decisionCfg: SpreadsheetConfig = { typeKey: 'decision', idColumn: 'Référence', fields: [{ target: 'title', column: 'Titre', master: 'project' }] };
+    const updated = await app.call('connectors.update', { id: c.id, rev: c.rev, spreadsheet: decisionCfg });
+    expect(updated.spreadsheet?.valueMappings).toBeUndefined();
+    const ev = (await app.call('history.list', { projectId, limit: 1 }))[0]!;
+    expect((ev.data as { summary: string }).summary).toContain('correspondances de valeurs de l’ancien type retirées');
   });
 });

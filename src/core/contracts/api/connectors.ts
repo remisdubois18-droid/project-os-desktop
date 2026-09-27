@@ -158,11 +158,15 @@ export interface ConnectorSyncCounts {
   signals: number;
 }
 
+/** Ce qu'une synchronisation a fait du fichier : laissé intact, réécrit ou créé (même en cas d'échec, NOUVEAU-J3-1). */
+export type ConnectorFileOutcome = 'intact' | 'rewritten' | 'created';
+
 export interface ConnectorLastSync {
   id: string;
   at: string;
   by: string;
   outcome: 'applied' | 'failed';
+  fileOutcome: ConnectorFileOutcome;
   error: string | null;
   counts: ConnectorSyncCounts;
 }
@@ -306,7 +310,8 @@ export interface ConnectorSync {
   at: string;
   by: string;
   outcome: 'applied' | 'failed';
-  /** Cause lisible d'un échec (rien n'a été modifié). */
+  fileOutcome: ConnectorFileOutcome;
+  /** Cause lisible d'un échec ; le projet n'est jamais modifié par un échec, le fichier selon `fileOutcome`. */
   error: string | null;
   fileName: string;
   /** Empreintes du fichier lu et du fichier écrit (`null` : absent ou inchangé). */
