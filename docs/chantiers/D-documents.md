@@ -172,6 +172,8 @@ une transition), méthode, données de génération, références d'objet, valeu
   migration `documents.0003_portee` (colonne `scope`, défaut `private`) ; tests d'intégration « migration 0003 sur un
   espace au schéma livré 0002 » et « migrations 0001 → 0002 → 0003 ». Hypothèses renommées D-H1 à D-H3 (le préfixe
   H- désigne le chantier H).
+  Vérifié après fusion de la coordination (≥ `d95df47`, fusion `c484f0f`) : `npm run verify` → 34 fichiers /
+  333 tests, 27 e2e verts ; `npm run licenses` → OK.
 - 2026-09-27 00:44 UTC — Compte rendu de la relance 4 envoyé à la coordination (livraison LIV-20260927-0044-D) :
   déclencheur `trig_01KA16UVvbydsC8qtPmYeTyj` vers `session_01DicSTsgHcvBZyier39WbgU`, `fired_at`
   2026-09-27T00:44:23Z, `status` `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id` `cse_01DicSTsgHcvBZyier39WbgU` →
