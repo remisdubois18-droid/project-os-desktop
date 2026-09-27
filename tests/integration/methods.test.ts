@@ -198,3 +198,49 @@ describe('dépréciation d’une version de méthode (demande B-3)', () => {
     await expect(app.call('projects.create', { name: 'X', methodKey: 'builtin.blank' })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });
+
+describe('blocs de modules contrôlés hors du Studio (écart EC-15, réponse G-1)', () => {
+  // Bloc « modules.risks » invalide : échelle sans niveau (le validateur du module Risques le refuse).
+  const invalidRisks = { types: [{ typeKey: 'inexistant' }] };
+
+  it('publication refusée tant que le bloc d’un module est invalide ; validation qui le signale', async () => {
+    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.blocs', name: 'Blocs' });
+    const definition = { ...draft.definition, modules: { ...(draft.definition.modules ?? {}), risks: invalidRisks } };
+    await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition });
+
+    const issues = (await app.call('methods.validate', { definition })).issues;
+    expect(issues.length).toBeGreaterThan(0);
+    expect(issues.every((i) => i.path?.startsWith('modules.risks'))).toBe(true);
+
+    const refused = app.call('methods.publish', { key: draft.key, version: draft.version });
+    await expect(refused).rejects.toMatchObject({ code: 'VALIDATION', message: 'La configuration d’un module contient des erreurs à corriger avant publication.' });
+    await expect(refused).rejects.toMatchObject({ details: expect.arrayContaining([expect.objectContaining({ path: expect.stringMatching(/^modules\.risks/) })]) });
+    expect((await app.call('methods.get', { key: draft.key, version: draft.version })).status).toBe('draft');
+
+    // Bloc retiré : publication acceptée.
+    const { risks: _risks, ...others } = definition.modules;
+    await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: { ...definition, modules: others } });
+    expect((await app.call('methods.publish', { key: draft.key, version: draft.version })).status).toBe('published');
+  });
+
+  it('import d’une définition au bloc invalide : accepté avec avertissements, tracé ; bloc valide sans avertissement', async () => {
+    const base = (await app.call('methods.get', { key: 'builtin.simple', version: '1.3.0' })).definition;
+    const imported = await app.call('methods.importDefinition', { definition: { ...base, key: 'venue.ailleurs', name: 'Venue d’ailleurs', modules: { risks: invalidRisks } } });
+    expect(imported.created).toBe(true);
+    expect(imported.warnings?.length).toBeGreaterThan(0);
+    expect(imported.warnings?.every((i) => i.path?.startsWith('modules.risks'))).toBe(true);
+    const event = (await app.call('history.list', { limit: 5 })).find((e) => e.entityKind === 'method' && e.action === 'imported');
+    expect(event?.data).toMatchObject({ moduleWarnings: imported.warnings!.length });
+
+    const clean = await app.call('methods.importDefinition', { definition: { ...base, key: 'venue.propre', name: 'Propre' } });
+    expect(clean.created).toBe(true);
+    expect(clean.warnings).toBeUndefined();
+  });
+
+  it('bloc d’un module absent de cette installation : conservé sans contrôle', async () => {
+    const base = (await app.call('methods.get', { key: 'builtin.simple', version: '1.3.0' })).definition;
+    const imported = await app.call('methods.importDefinition', { definition: { ...base, key: 'venue.autre', name: 'Autre', modules: { module_futur: { reglage: 1 } } } });
+    expect(imported.warnings).toBeUndefined();
+    expect(imported.record.definition.modules).toEqual({ module_futur: { reglage: 1 } });
+  });
+});

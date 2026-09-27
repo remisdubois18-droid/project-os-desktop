@@ -20,9 +20,17 @@ export function stateLabels(workflow: WorkflowDef): Record<string, string> {
   return Object.fromEntries(workflow.states.map((s) => [s.key, s.label]));
 }
 
-function matchingTransitions(workflow: WorkflowDef, from: string | null, to: string): TransitionDef[] {
+/**
+ * Vrai si la transition s'applique au type d'objet (EC-11) : sans `typeKeys`, à tous les types du workflow. Sans
+ * type connu (appelant qui ne le précise pas), la portée n'est pas restreinte.
+ */
+export function appliesToType(t: TransitionDef, typeKey: string | undefined): boolean {
+  return !t.typeKeys || typeKey === undefined || t.typeKeys.includes(typeKey);
+}
+
+function matchingTransitions(workflow: WorkflowDef, from: string | null, to: string, typeKey?: string): TransitionDef[] {
   return (workflow.transitions ?? []).filter(
-    (t) => t.to === to && (t.from === '*' || (from !== null && t.from.includes(from))),
+    (t) => t.to === to && (t.from === '*' || (from !== null && t.from.includes(from))) && appliesToType(t, typeKey),
   );
 }
 
@@ -31,6 +39,7 @@ export function checkTransition(
   subject: ConditionSubject,
   to: string,
   fields: FieldDef[] = [],
+  typeKey?: string,
 ): TransitionCheck {
   const labels = stateLabels(workflow);
   const target = workflow.states.find((s) => s.key === to);
@@ -40,12 +49,14 @@ export function checkTransition(
   }
   if (!workflow.transitions) return { allowed: true, reasons: [], transition: null, commentRequired: false, derogable: false };
 
-  const candidates = matchingTransitions(workflow, subject.state, to);
+  const candidates = matchingTransitions(workflow, subject.state, to, typeKey);
   if (candidates.length === 0) {
     const from = subject.state ? labels[subject.state] ?? subject.state : '(aucun)';
+    // Transition prévue pour d'autres types du workflow seulement : le dire (EC-11).
+    const forOthers = matchingTransitions(workflow, subject.state, to).length > 0;
     return {
       allowed: false,
-      reasons: [`Le passage de « ${from} » à « ${target.label} » n’est pas prévu par le workflow.`],
+      reasons: [`Le passage de « ${from} » à « ${target.label} » n’est pas prévu ${forOthers ? 'pour ce type d’objet' : 'par le workflow'}.`],
       transition: null,
       commentRequired: false,
       derogable: false,
@@ -73,13 +84,13 @@ export function checkTransition(
 }
 
 /** Transitions présentées à l'utilisateur depuis l'état courant, autorisées ou non avec raisons. */
-export function transitionOptions(workflow: WorkflowDef, subject: ConditionSubject, fields: FieldDef[] = []): TransitionOption[] {
+export function transitionOptions(workflow: WorkflowDef, subject: ConditionSubject, fields: FieldDef[] = [], typeKey?: string): TransitionOption[] {
   const options: TransitionOption[] = [];
   for (const state of workflow.states) {
     if (state.key === subject.state) continue;
-    const declared = workflow.transitions ? matchingTransitions(workflow, subject.state, state.key) : [];
-    if (workflow.transitions && declared.length === 0) continue; // non prévu : pas proposé
-    const check = checkTransition(workflow, subject, state.key, fields);
+    const declared = workflow.transitions ? matchingTransitions(workflow, subject.state, state.key, typeKey) : [];
+    if (workflow.transitions && declared.length === 0) continue; // non prévu (pour ce type) : pas proposé
+    const check = checkTransition(workflow, subject, state.key, fields, typeKey);
     options.push({
       to: state.key,
       label: declared.find((t) => t.label)?.label ?? state.label,

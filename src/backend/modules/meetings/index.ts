@@ -42,6 +42,7 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
 
 export const meetingsModule: BackendModule = {
   id: 'meetings',
+  validateMethodBlock: (block) => validateMeetingsConfig(block).issues,
   migrations: meetingsMigrations,
   createHandlers: createMeetingsHandlers,
 };

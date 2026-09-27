@@ -47,15 +47,6 @@ function safeSimulate(def: MethodDefinition): SimulationReport | null {
 
 type TemplateImpact = { templateId: string; templateName: string; version: number; issues: BindingIssue[] };
 
-/** Validation des blocs de modules par les modules eux-mêmes (API `<module>.validateConfig`). */
-async function validateModules(def: MethodDefinition): Promise<Issue[]> {
-  const modules = def.modules ?? {};
-  const out: Issue[] = [];
-  if (modules.risks !== undefined) out.push(...(await call('risks.validateConfig', { block: modules.risks, definition: def })).issues);
-  if (modules.finance !== undefined) out.push(...(await call('finance.validateConfig', { block: modules.finance, definition: def })).issues);
-  if (modules.meetings !== undefined) out.push(...(await call('meetings.validateConfig', { block: modules.meetings })).issues);
-  return out;
-}
 
 /** Impact documentaire de la version (D-3) : modèles publiés dont les correspondances ne tiennent plus. */
 function DocumentImpact({ impact, error }: { impact: TemplateImpact[] | null; error: ApiError | null }) {
@@ -209,8 +200,9 @@ export function DraftEditor({
   const [tab, setTab] = useState<EditorTab>('general');
   const [typeIndex, setTypeIndex] = useState(0);
   const [workflowIndex, setWorkflowIndex] = useState(0);
-  const [coreIssues, setIssues] = useState<Issue[]>([]);
-  const [moduleIssues, setModuleIssues] = useState<Issue[]>([]);
+  // Problèmes rendus par le noyau : structure de la méthode ET blocs de modules, contrôlés par les modules installés
+  // (écart EC-15) — une seule source, la même que pour la publication.
+  const [issues, setIssues] = useState<Issue[]>([]);
   const [impact, setImpact] = useState<TemplateImpact[] | null>(null);
   const [impactError, setImpactError] = useState<ApiError | null>(null);
   const [validating, setValidating] = useState(false);
@@ -232,18 +224,16 @@ export function DraftEditor({
     let cancelled = false;
     setValidating(true);
     const timer = setTimeout(() => {
-      Promise.all([call('methods.validate', { definition: def }), validateModules(def)]).then(
-        ([r, modules]) => {
+      call('methods.validate', { definition: def }).then(
+        (r) => {
           if (!cancelled) {
             setIssues(r.issues);
-            setModuleIssues(modules);
             setValidating(false);
           }
         },
         (e) => {
           if (!cancelled) {
             setIssues([{ message: toApiError(e).message }]);
-            setModuleIssues([]);
             setValidating(false);
           }
         },
@@ -264,7 +254,7 @@ export function DraftEditor({
   });
 
   const report = useMemo(() => (def ? safeSimulate(def) : null), [def]);
-  const issues = useMemo(() => [...coreIssues, ...moduleIssues], [coreIssues, moduleIssues]);
+  const moduleIssues = useMemo(() => issues.filter((i) => i.path?.startsWith('modules.')), [issues]);
 
   if (record.error) return <ErrorBanner error={record.error} />;
   if (!record.data || !def) return <Spinner />;

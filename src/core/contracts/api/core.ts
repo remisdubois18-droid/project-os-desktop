@@ -238,7 +238,8 @@ export interface CoreResults {
   'methods.publish': MethodVersionRecord;
   'methods.deprecate': MethodVersionRecord;
   'methods.reinstate': MethodVersionRecord;
-  'methods.importDefinition': { record: MethodVersionRecord; created: boolean };
+  /** `warnings` : problèmes des blocs de modules, signalés sans refuser l'import (EC-15). */
+  'methods.importDefinition': { record: MethodVersionRecord; created: boolean; warnings?: Issue[] };
   'projects.list': ProjectSummary[];
   'projects.get': ProjectDetail;
   'projects.create': Project;

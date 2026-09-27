@@ -22,6 +22,7 @@ function createFinanceHandlers(ctx: ModuleContext): Handlers<keyof FinanceApi & 
 
 export const financeModule: BackendModule = {
   id: 'finance',
+  validateMethodBlock: (block, definition) => validateFinanceBlock(block, definition),
   migrations: financeMigrations,
   createHandlers: createFinanceHandlers,
 };

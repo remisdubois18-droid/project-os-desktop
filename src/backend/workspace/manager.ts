@@ -74,6 +74,7 @@ export class WorkspaceManager {
       actor,
       appVersion: this.opts.appVersion,
       lock,
+      methodBlockValidators: new Map(this.opts.modules.flatMap((m) => (m.validateMethodBlock ? [[m.id, m.validateMethodBlock.bind(m)] as const] : []))),
       ...(this.opts.clock ? { clock: this.opts.clock } : {}),
     });
     session.methods.installBuiltins();
