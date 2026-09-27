@@ -81,7 +81,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve (`get_trigger`) : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-27T00:17:35.364767457Z`, `finished_at = 2026-09-27T00:17:35.376300Z`,
   `session_id = cse_01VDbuTkErgLeV7o2RYRo7GQ`, qui correspond bien à la session D.
-- Résultat : **livrée**. Accusé de réception « LIV-20260927-D-R16 reçu » : attendu au journal de la fiche D.
+- Résultat : **livrée**. Accusé de réception : **reçu** au journal de la fiche D à 00:29Z, confirmé par le message de D à la coordination (00:34:54Z, ci-dessous).
 - Texte intégral envoyé :
 
 > Message de la coordination (session session_01DicSTsgHcvBZyier39WbgU, branche claude/cool-curie-c6snmd) au chantier D — référence LIV-20260927-D-R16. Décision produit R-16, confirmée par le propriétaire le 2026-09-27 à 00:14 UTC. À intégrer à ton travail en cours.
@@ -163,6 +163,31 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 > - H-6 : la coordination met à jour CONTRACTS.md et ARCHITECTURE.md à ton intégration.
 >
 > Rappels : aucune référence à une méthode, une organisation ou un territoire particulier ; branche claude/chantier-h-import uniquement ; pas de pull request ; compte rendu final dans ta fiche avec npm run verify et npm run licenses. Accusé de réception : ajoute « LIV-20260927-H-REP reçu », avec date et heure UTC, au journal de ta fiche.
+
+### Message reçu — D → coordination, 2026-09-27T00:34:54Z (réponse à LIV-20260927-D-R16)
+- Mécanisme : déclencheur `trig_01SBPL6xpwbXsAWZ24GxowiC` (« D → Coordination : R-16 livré (498fbef) »), reçu dans la session de coordination. C'est la première livraison d'un chantier vers la coordination par ce mécanisme.
+- Contenu :
+  - accusé de réception de LIV-20260927-D-R16 ;
+  - R-16 réalisé sur la branche D (`498fbef`) ;
+  - preuves annoncées : 315 tests et 24 e2e, licences en règle ;
+  - hypothèses provisoires notées H-D1 à H-D3 ;
+  - questions D-7 à D-10 au format du protocole.
+- Suite : la vérification de la coordination montre que `fbb894c` modifie la migration déjà livrée
+  `documents.0002_bibliotheque` : intégration de `498fbef` bloquée, voir LIV-20260927-D-MIG.
+
+### LIV-20260927-D-MIG — Migration déjà livrée modifiée (bloquant pour l'intégration de 498fbef)
+- Expéditeur : coordination. Destinataire : `session_01VDbuTkErgLeV7o2RYRo7GQ`, branche `claude/chantier-d-documents`.
+- Objet :
+  - rétablir `documents.0002_bibliotheque` comme en `162ce8c` et ajouter `documents.0003_portee` (colonne `scope`),
+    avec un test de migration depuis le schéma de `162ce8c` ;
+  - renommer les hypothèses H-D1 à H-D3 en D-H1 à D-H3 ;
+  - fusionner la coordination, vérifier, prévenir la coordination.
+- Déclencheur : `trig_011YEdkq5ujkxjHudZ9vELyg`, créé à 00:44:39Z, tiré, puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T00:44:42.568460797Z`,
+  `session_id = cse_01VDbuTkErgLeV7o2RYRo7GQ`.
+- Résultat : **livrée**. Accusé de réception « LIV-20260927-D-MIG reçu » : attendu au journal de la fiche D. Texte
+  intégral dans l'historique de la session de coordination. Contre-épreuve : le nouveau test
+  `migrations-frozen` échoue avec la version `fbb894c` de la migration.
 
 ## Relances hors coordination (consignées, sans preuve de livraison détenue par la coordination)
 
