@@ -285,8 +285,12 @@ export interface DocumentDetail extends DocumentSummary {
   /** Chemin absolu de la copie de travail (à ouvrir avec l'éditeur du poste). */
   workingPath: string | null;
   versions: DocumentVersion[];
-  /** Version la plus récente déjà passée par un état « terminé » (validée), si elle existe. */
+  /**
+   * Version validée : version en place au passage à un état de catégorie `done` (confirmé, D-Q6), et libellé de cet
+   * état dans la méthode (ex. « Validé », « Diffusé »).
+   */
   lastValidatedVersion: number | null;
+  lastValidatedStateLabel: string | null;
 }
 
 export type DivergenceKind =
@@ -397,6 +401,8 @@ export const documentsParams = {
     })
     .refine((p) => !!p.methodKey === !!p.typeKey, 'Indiquez la méthode et le type de document ensemble, ou aucun des deux.')
     .refine((p) => !p.library || (!p.methodKey && p.metadata !== 'keep'), 'Un modèle de la bibliothèque générique est anonymisé et sans rattachement.'),
+  /** Inspection d'un fichier avant import (rien n'est écrit) : emplacements, problèmes, métadonnées identifiantes. */
+  'documents.inspectFile': z.strictObject({ sourcePath: pathParam }),
   /** Bibliothèque générique fournie : modèles anonymes, sans appartenance, avec aperçu. */
   'documents.library': z.strictObject({}).optional(),
   /** Ajoute à l'espace une copie d'un modèle de la bibliothèque (brouillon, association facultative). */
@@ -467,6 +473,8 @@ export const documentsParams = {
     sourcePath: pathParam,
     title: text(500).min(1),
     fields: fieldValuesSchema.optional(),
+    /** Provenance facultative (reprise d'un projet déjà commencé, demande H-3), enregistrée sur l'objet document. */
+    origin: z.strictObject({ kind: z.literal('import'), importId: idSchema, sourceLabel: text(500).min(1) }).optional(),
   }),
   /** Ajoute un fichier comme nouvelle version d'un document existant. */
   'documents.importVersion': z.strictObject({ documentId: idSchema, sourcePath: pathParam, note: text(2000).optional() }),
@@ -489,6 +497,7 @@ export interface DocumentsResults {
   'documents.listTemplates': TemplateSummary[];
   'documents.getTemplate': TemplateDetail;
   'documents.importTemplate': TemplateDetail;
+  'documents.inspectFile': { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; identifying: string[] };
   'documents.library': LibraryEntry[];
   'documents.addFromLibrary': TemplateDetail;
   'documents.copyTemplate': TemplateDetail;

@@ -166,6 +166,8 @@ une transition), méthode, données de génération, références d'objet, valeu
 
 - 2026-09-27 00:29 UTC — **LIV-20260927-D-R16 reçu** (décision produit R-16 transmise par la coordination,
   session `session_01DicSTsgHcvBZyier39WbgU`). Traitement : section « Relance 3 — R-16 » en fin de fiche.
+- 2026-09-27 00:39 UTC — **LIV-20260927-D-REP reçu** (réponses de la coordination, commit `0f3e73a`). Fusion de
+  l'assemblage ≥ `0f3e73a` ; travaux D-Q13, D-Q6, D-Q7, H-3 réalisés (section « Relance 4 »).
 - 2026-09-27 00:34 UTC — Compte rendu R-16 envoyé à la coordination (livraison LIV-20260927-0034-D) : déclencheur
   `trig_01SBPL6xpwbXsAWZ24GxowiC` vers `session_01DicSTsgHcvBZyier39WbgU`, `fired_at` 2026-09-27T00:34:54Z,
   `status` `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id` `cse_01DicSTsgHcvBZyier39WbgU` → **livré** ; déclencheur
@@ -436,10 +438,8 @@ generique.note v1`). Un modèle retiré du catalogue ne peut simplement plus êt
 
 ### Demandes au coordinateur (relance 2)
 
-- **D-7 — Registre des décisions.** *(Mis à jour en relance 3 : principe **confirmé** par le propriétaire le
-  2026-09-27, voir « Relance 3 — R-16 », principe directeur et R-16 du registre.)* Reporter dans `DECISIONS.md` / `CLAUDE.md` /
-  `ANALYSE.md` et les fiches ; reformuler la consigne historique sur un livrable retiré pour qu'elle ne puisse pas être
-  lue comme une interdiction du produit.
+- **D-7 — Registre des décisions.** Répondue (relance 4) : principe directeur et R-16 confirmés et inscrits au registre ;
+  documents du propriétaire non modifiés.
 - **D-8 — Onglet « Documents » d'un projet sans type de document.** `ProjectTab.isAvailable` ne voit que la méthode :
   un projet ayant des documents gérés mais dont la méthode n'a plus de type `document` n'affiche pas l'onglet (les
   documents restent accessibles par l'API et les vues génériques). Proposition : exposer au `ProjectContext` un
@@ -485,7 +485,7 @@ Les détails de mise en œuvre restent révisables.
 | ID | Hypothèse | Mise en œuvre | Réversibilité |
 |---|---|---|---|
 | H-D1 | Les 3 modèles fournis (note, compte rendu, tableau de suivi) sont des **exemples provisoires et modifiables** | `src/core/documents/library.ts` ; interface « Modèles fournis (exemples modifiables) » | Catalogue à compléter/retirer sans effet sur les copies |
-| H-D2 | Anonymisation **imposée** quand un modèle rejoint la bibliothèque générique (import ou copie vers la bibliothèque) ; pour un modèle **privé**, choix **visible** à l'import, pré-positionné sur « retirer » (anonymat par défaut demandé par R-16) avec « conserver » possible explicitement | `importTemplate.library` / `metadata`, `copyTemplate.library` ; boutons radio dans le dialogue d'import | Changement de valeur par défaut sans migration |
+| H-D2 | Anonymisation **imposée** quand un modèle rejoint la bibliothèque générique ; pour un modèle **privé**, case « Retirer les métadonnées identifiantes » **cochée par défaut** et décochable, avec la liste de ce qui sera retiré affichée avant l'import (D-Q13, choix réversible de la coordination) ; seule la copie est anonymisée, jamais le fichier source | `importTemplate.library` / `metadata`, `copyTemplate.library`, `documents.inspectFile` ; dialogue d'import | Changement de valeur par défaut sans migration |
 | H-D3 | Changer le rattachement d'un modèle **déjà publié** : la version publiée et son rattachement sont conservés ; une **copie** avec un autre rattachement est proposée (« Copier… » → « Une autre méthode ou un autre type ») ; une nouvelle version rattachée ailleurs n'est pas mise en œuvre (le rattachement est au niveau du modèle) | `copyTemplate` avec `methodKey`/`typeKey` ; `associateTemplate` / `dissociateTemplate` refusés (`CONFLICT`) sur un modèle publié | Rattachement par version possible plus tard (migration additive) |
 
 ### Couverture de R-16 (point par point) et preuves
@@ -508,22 +508,22 @@ Aucun contrat du noyau modifié (`method.ts`, `entities.ts`, `api/core.ts` intac
 Les demandes D-7 à D-10 de la relance 2 sont reprises ici au format du protocole (publié après leur rédaction) ; ce
 bloc fait foi.
 
-### D-7 — Consignes historiques et principe directeur
-- Statut : en attente d'une réponse
+### D-7 — Principe directeur et modèles génériques au registre
+- Statut : répondue
 - Répondant attendu : propriétaire
-- Pris en charge par : aucune
-- Posée par : chantier D — session session_01VDbuTkErgLeV7o2RYRo7GQ — branche claude/chantier-d-documents — commit cc83eee — 2026-09-27T00:35Z
+- Pris en charge par : coordination — session_01DicSTsgHcvBZyier39WbgU
+- Posée par : chantier D — session session_01VDbuTkErgLeV7o2RYRo7GQ — branche claude/chantier-d-documents — commit 498fbef — 2026-09-27T00:35Z
 - Session destinataire : session_01VDbuTkErgLeV7o2RYRo7GQ
-- Question exacte : « Les consignes historiques sur un livrable retiré (`CLAUDE.md` l. 11, `DECISIONS.md` l. 23, `ANALYSE.md` l. 19, `chantiers/README.md` règle 7) doivent-elles être reformulées pour ne plus se lire comme une interdiction du produit, conformément au principe directeur et à R-16 ? »
-- Contexte : le principe directeur et R-16 sont confirmés et inscrits au registre ; ces lignes n'ont pas été modifiées. Aucune conclusion n'est tirée ici sur le contenu d'un pack particulier.
-- Options : (1) reformulation générale (« le retrait ou l'évolution d'un modèle fourni ne réduit jamais les possibilités de l'utilisateur ») ; (2) laisser en l'état en renvoyant au principe directeur.
-- Bloqué : rien dans D (aucune exclusion codée en dur ; audit de la relance 2).
+- Question exacte : « Le principe "l'outil ne doit pas limiter l'utilisateur" et les modèles documentaires anonymisés et sans appartenance sont-ils à inscrire au registre, et faut-il reformuler les consignes générales existantes ? »
+- Contexte : question reformulée en termes généraux (sans référence à une méthode, une organisation ni un territoire particulier).
+- Options : —
+- Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260927-0040-D-7 — confirmé (décision du propriétaire, 00:26 UTC), inscrit au registre (R-16) ; `CLAUDE.md`, `DECISIONS.md`, `ANALYSE.md` sont des documents du propriétaire et ne sont pas modifiés par D.
+- Historique des réponses : REP-20260927-0040-D-7
 
 ### D-8 — Onglet « Documents » d'un projet sans type de document
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier D — session session_01VDbuTkErgLeV7o2RYRo7GQ — branche claude/chantier-d-documents — commit cc83eee — 2026-09-27T00:35Z
@@ -533,11 +533,11 @@ bloc fait foi.
 - Options : (1) indicateur « le module a des données pour ce projet » dans `ProjectContext` ; (2) `isAvailable` asynchrone.
 - Bloqué : l'affichage de l'onglet dans ce seul cas.
 - Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260927-0040-D-8 — retenue (option 1), écart EC-21 de la coordination ; D l'utilisera dans `isAvailable` à sa publication.
+- Historique des réponses : REP-20260927-0040-D-8
 
 ### D-9 — Plan de migration : trait retiré d'un type utilisé
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier D — session session_01VDbuTkErgLeV7o2RYRo7GQ — branche claude/chantier-d-documents — commit cc83eee — 2026-09-27T00:35Z
@@ -547,12 +547,12 @@ bloc fait foi.
 - Options : ajouter un changement « trait retiré » à `MigrationPlan` (contrat du noyau : coordination).
 - Bloqué : rien dans D.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260927-0040-D-9 — retenue, écart EC-22 (coordination).
+- Historique des réponses : REP-20260927-0040-D-9
 
 ### D-10 — Impact documentaire dans le Studio
 - Statut : rattachée
-- Rattachée à : D-Q10 (répondue : livré par G, intégration en cours)
+- Rattachée à : D-Q10 (fait par le chantier G, intégré dans la coordination en `89561c8`)
 - Posée par : chantier D — session session_01VDbuTkErgLeV7o2RYRo7GQ — branche claude/chantier-d-documents — commit cc83eee — 2026-09-27T00:35Z
 - Question exacte : « Afficher `documents.checkMethodVersion` sur un brouillon de méthode dans le Studio avant publication. »
 - Contexte : vérifié fonctionnel sur un brouillon (test d'intégration).
@@ -568,3 +568,22 @@ Non vérifié : ouverture dans Word sous Windows (aucune session ne l'a fait).
 
 Statut honnête : réalisé et vérifié sur la branche `claude/chantier-d-documents` ; **intégration et vérification sur
 l'assemblage de coordination à faire par la coordination**.
+
+## Relance 4 du 2026-09-27 — réponses de la coordination (LIV-20260927-D-REP)
+
+Cadre général uniquement : aucune référence à une méthode, une organisation ou un territoire particulier (vérifié par
+`grep` sur la fiche : les sections récentes n'en contiennent plus ; la seule trace est la mention, au point 4 de la note
+de la relance 1, qu'une référence antérieure a été retirée).
+
+| Réponse | Nature | Travaux D | Preuves |
+|---|---|---|---|
+| D-7, D-Q11 : principe directeur et modèles génériques | décision du propriétaire (confirmée, 00:26 UTC) | aucun (documents du propriétaire non modifiés) | — |
+| D-Q12 : garder les trois modèles de la bibliothèque | choix technique provisoire (classé par le propriétaire) | aucun | `library.ts` inchangé |
+| D-Q14 : copie pour changer l'association d'un modèle publié | choix technique provisoire | aucun (déjà en place) | intégration « association puis dissociation… » |
+| D-Q13 : case d'anonymisation cochée par défaut, notice de ce qui sera retiré, décochable ; copie seule anonymisée | choix technique réversible (coordination) | case cochée par défaut ; `documents.inspectFile` (inspection sans écriture) ; liste « Seront retirées de la copie : … » dans le dialogue | intégration « inspection avant import… » ; e2e « tableau de bord… import : ce qui sera retiré » |
+| D-Q6 : « version validée » = version en place au passage à un état `done` ; afficher le libellé de l'état | confirmé | `DocumentDetail.lastValidatedStateLabel` ; badge « Version validée : v1 (état « Validée ») » | intégration « parcours complet » ; e2e ci-dessus |
+| D-Q7 : encart au tableau de bord | retenu | `FeatureModule.cockpitCards` : encart « Documents à examiner » (version postérieure à la validation, fichier modifié hors application) ; vues génériques après EC-09 (coordination) | e2e « tableau de bord : encart « Documents à examiner »… » |
+| D-8, D-9 | retenues (EC-21, EC-22) | à reprendre quand la coordination publiera l'indicateur | — |
+| H-3 (chantier H) : provenance à l'import d'un document | demande transmise | `documents.importFile.origin` facultatif `{ kind: 'import', importId, sourceLabel }`, enregistré par le noyau sur l'objet document | intégration « provenance d'un document importé (H-3) » |
+
+Vérifications : voir le journal (npm run verify, npm run licenses après fusion ≥ `0f3e73a`).

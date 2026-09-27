@@ -14,6 +14,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.listTemplates': (p) => d().listTemplates(p ?? {}),
     'documents.getTemplate': (p) => d().getTemplate(p.templateId),
     'documents.importTemplate': (p) => d().importTemplate(p),
+    'documents.inspectFile': (p) => d().inspectFile(p.sourcePath),
     'documents.library': () => d().library(),
     'documents.addFromLibrary': (p) => d().addFromLibrary(p),
     'documents.copyTemplate': (p) => d().copyTemplate(p),
