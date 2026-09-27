@@ -333,6 +333,9 @@ export function checkExpression(formula: Expression, ctx: ExpressionContext): Ex
           expectOperand(a, 'number', at(`args[${i}]`), `L’opérande ${i + 1} de « ${name} »`);
           if (e.op === 'div' && i > 0 && 'value' in a && a.value === 0) {
             issues.push({ severity: 'error', path: at(`args[${i}]`), message: 'Division par zéro : le résultat serait toujours vide.' });
+          } else if (e.op === 'div' && i > 0 && !('value' in a)) {
+            // Chantier G : un diviseur variable peut valoir 0 ; signalé sans bloquer (résultat vide dans ce cas).
+            issues.push({ severity: 'warning', path: at(`args[${i}]`), message: 'Division par zéro possible : si ce diviseur vaut 0, le résultat est vide.' });
           }
           visit(a, at(`args[${i}]`));
         });

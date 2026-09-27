@@ -11,7 +11,9 @@
  * - `type_without_view`   type d'objet affiché dans aucune vue ;
  * - `unusable_view`       vue qui ne peut rien montrer d'utile (liste sans colonne, Kanban à un seul état) ;
  * - `impossible_rule`     contrôle de cohérence (UC-11) jamais satisfait : bloquant, il interdit tout enregistrement ;
- * - `formula_problem`     formule de champ calculé dont le résultat serait toujours vide ou incohérent (UC-11).
+ * - `formula_problem`     formule de champ calculé dont le résultat serait toujours vide ou incohérent (UC-11) ;
+ * - `form_section`        mise en page de formulaire (UC-08) déroutante : sections de même intitulé (alerte), toutes
+ *                         repliées ou champ obligatoire dans une section repliée (information).
  *
  * Les transitions dont les conditions sont impossibles ne comptent pas dans l'accessibilité, sauf si elles
  * sont dérogeables (UC-11) : un prérequis impossible rend donc aussi visibles les états qu'il isole.
@@ -33,6 +35,7 @@ export const SIMULATION_RULES = [
   'unusable_view',
   'impossible_rule',
   'formula_problem',
+  'form_section',
 ] as const;
 export type SimulationRule = (typeof SIMULATION_RULES)[number];
 
@@ -240,6 +243,33 @@ function analyzeWorkflow(def: MethodDefinition, wi: number, findings: Simulation
   }
 }
 
+/** Mise en page du formulaire (UC-08) : sections déroutantes pour la personne qui remplit la fiche. */
+function analyzeForm(t: ObjectTypeDef, i: number, findings: SimulationFinding[]): void {
+  const sections = t.form!.sections;
+  const norm = (label: string) => label.trim().toLowerCase();
+  const counts = new Map<string, number>();
+  for (const s of sections) counts.set(norm(s.label), (counts.get(norm(s.label)) ?? 0) + 1);
+  sections.forEach((s, j) => {
+    const path = `objectTypes[${i}].form.sections[${j}]`;
+    if ((counts.get(norm(s.label)) ?? 0) > 1) {
+      findings.push({ rule: 'form_section', severity: 'warning', path, message: `Plusieurs sections du formulaire de « ${t.label} » s’intitulent « ${s.label} ».` });
+    }
+    const required = s.fields.map((k) => t.fields.find((f) => f.key === k)).filter((f) => f?.required);
+    if (s.collapsed && required.length > 0) {
+      findings.push({
+        rule: 'form_section',
+        severity: 'info',
+        path,
+        message: `La section repliée « ${s.label} » (type « ${t.label} ») contient un champ obligatoire (${required.map((f) => f!.label).join(', ')}) : elle ne s’ouvrira qu’en cas d’erreur.`,
+      });
+    }
+  });
+  const placed = new Set(sections.flatMap((s) => s.fields));
+  if (sections.every((s) => s.collapsed) && t.fields.every((f) => placed.has(f.key))) {
+    findings.push({ rule: 'form_section', severity: 'info', path: `objectTypes[${i}].form`, message: `Toutes les sections du formulaire de « ${t.label} » sont repliées : la fiche s’ouvre sans champ visible.` });
+  }
+}
+
 export function simulateMethod(def: MethodDefinition): SimulationReport {
   const findings: SimulationFinding[] = [];
   def.workflows.forEach((_, wi) => analyzeWorkflow(def, wi, findings));
@@ -270,6 +300,7 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
             : `L’alerte « ${r.message} » (type « ${t.label} ») sera toujours affichée : sa condition n’est jamais satisfaite. ${reasons.join(' ')}`,
       });
     });
+    if (t.form) analyzeForm(t, i, findings);
     if (!def.views.some((v) => v.typeKeys.includes(t.key))) {
       findings.push({
         rule: 'type_without_view',
