@@ -1,0 +1,33 @@
+# Revue indépendante des tranches de la coordination — 2026-09-27
+
+Revue en lecture seule, par un agent distinct de la coordination, des commits `d451ddf` (EC-25 : ouverture qui met
+l'espace à jour, progression et annulation), `8a73345` (suites de la revue de la relance 5 de I), `61bf439` (CH-29,
+C-I-10 : règle commune de chemin d'archive, copies retirées) et `816bbcc` (EC-13 : tableau de bord composé par la
+méthode), sur une copie jetable à `816bbcc`. Vérifications de la revue : lecture complète des quatre diffs et des
+fichiers touchés ; vitest ciblé (8 fichiers, 99 tests) ; `npm run typecheck` et `lint:boundaries` ; une mutation ; essais
+jetables B1 à B6, C1 à C3, D1, E1 (conservés hors dépôt, dans le dossier de travail de la session). Non vérifié par la
+revue : comportement sous Electron (arrêt réel, course au démarrage, délai d'apparition de la fenêtre), liste officielle
+des noms réservés de Windows (documentation inaccessible depuis l'environnement).
+
+**Verdict : aucun défaut bloquant ; un défaut à corriger en priorité (NOUVEAU-C-1), introduit par CH-29.** Pour EC-25,
+le point essentiel tient : aucun espace à moitié migré n'est possible (dernier contrôle d'annulation avant les
+migrations, synchrones). `8a73345` : rien à signaler.
+
+| Constat | Gravité | Objet | Décision et traitement de la coordination |
+|---|---|---|---|
+| NOUVEAU-C-1 | à corriger (prioritaire) | Les noms réservés de Windows (`nul.txt`, `aux/`…) étaient refusés partout, à la création **et à la restauration** : une sauvegarde antérieure n'était plus ni inspectable ni restaurable ; l'import gardait le nom d'origine (`aux.csv`) et l'application refusait ensuite sa propre sauvegarde ; avec EC-25, un tel espace ne s'ouvrait plus après une mise à jour | **Corrigé.** Le nom réservé n'est plus une règle de sécurité du chemin (`isSafeArchivePath`) mais une question d'écriture possible : `unwritableEntries(chemins, système)` le refuse seulement à la restauration sous Windows, avant toute écriture, avec un message qui nomme les fichiers et indique la marche à suivre ; création, inspection et restauration ailleurs acceptées. Les fichiers écrits par le logiciel portent un nom portable (`portableFileName`, `avoidReservedName` : `aux.csv` → `aux_.csv`) : import, documents, pièces des réunions, extensions (règle unique au lieu de trois copies de `safeFileName`). Extensions : un nom réservé dans une archive n'est plus refusé (l'archive n'est jamais extraite sous ses noms, chaque contribution est lue sous un nom portable). Rupture de `61bf439` consignée et annulée dans `CONTRACTS.md` |
+| NOUVEAU-C-2 | mineur | Modèle nommé « Aux », « Con »… : `extensions.create` échouait avec un message trompeur | **Corrigé** : nom de fichier portable (`templates/aux_.docx`) ; test |
+| NOUVEAU-C-3 | information (hypothèse) | Liste partielle : `COM0`, `LPT0`, chiffres en exposant, `CONIN$`, `CONOUT$`, `nul .txt` acceptés | **Aligné** sur la liste de la page Microsoft « Naming Files, Paths, and Namespaces » telle que connue (source non consultable ici : hypothèse à confirmer sur un poste Windows, recette) ; espaces finaux du nom ignorés ; tests |
+| NOUVEAU-C-4 | mineur | `app.startup.reopenError` jamais remis à zéro : le bandeau « Le dernier espace utilisé n'a pas pu être rouvert » (et la reprise du verrou) réapparaissait après l'échec ou l'annulation d'une ouverture ultérieure | **Corrigé** : toute autre ouverture ou création oublie l'échec de la réouverture du démarrage ; test |
+| NOUVEAU-C-5 | mineur | Réouverture lancée avant la création de la fenêtre : son premier pas synchrone (contrôle, instantané de la base, inventaire) retardait l'affichage | **Corrigé** : réouverture annoncée avant la fenêtre (`prepareReopen`, `app.startup.reopening`), lancée une fois la fenêtre affichée ; l'écran de chargement attend sa fin, toujours signalée (`workspace.opening` à `null`) ; test d'intégration. Délai d'affichage non mesuré (Electron) |
+| NOUVEAU-C-6 | mineur | À l'arrêt de l'application, l'annulation n'était pas attendue : verrou et base libérés seulement si un tour de boucle suivait | **Corrigé** : `will-quit` attend `shutdown()` (annulation puis fin de l'ouverture, espace fermé) avant de quitter ; test d'intégration (crochet qui ignore l'annulation : l'arrêt attend, verrou libéré ensuite). Comportement réel sous Electron non vérifié |
+| NOUVEAU-C-7 | information (course) | Espace rouvert entre les deux appels initiaux de l'écran : l'accueil restait affiché | **Corrigé** : un événement d'espace reçu avant la réponse initiale la rend périmée (même garde que pour l'ouverture). Non provoqué par un test (course) |
+| NOUVEAU-C-8 | information | (a) branche `disposed` inatteignable ; (b) `workspace.close` accepté puis ignoré pendant une ouverture ; (c) annulation pendant un crochet suivant celui de la sauvegarde : sauvegarde de sécurité complète laissée | (a) **retirée** ; (b) **refusée** (`CONFLICT`, test) ; (c) **contrat précisé** (`beforeMigrate` : ce qu'un crochet terminé a produit reste en place et doit être sans effet si les migrations n'ont pas lieu) ; aucun module actuel concerné |
+| NOUVEAU-C-9 | mineur | Projet avec documents mais méthode sans type « document » : l'encart « Documents à examiner » du défaut disparaissait à la composition | **Corrigé** : encart possible pour toute méthode (`anyMethod`), affiché selon le projet comme le défaut ; « Composer » le garde ; test |
+| NOUVEAU-C-10 | mineur | Cocher « À faire » et « En cours » excluait les types sans workflow, que le défaut inclut ; constante inutilisée et contradictoire | **Corrigé** : un élément sans catégorie d'état compte comme ouvert, retenu dès qu'un état ouvert l'est ; constante remplacée par `OPEN_STATE_CATEGORIES` (utilisée) ; indication dans l'éditeur ; test |
+| NOUVEAU-C-11 | mineur (texte) | Message avec la clé brute de l'usage (« risk ») | **Corrigé** : libellé de l'usage (`TRAIT_LABELS`) |
+| NOUVEAU-C-12 | mineur | Retrait d'un type : la vue vidée était retirée, pas l'encart qui la citait | **Corrigé** : `withoutViewCards` retire les encarts d'une vue disparue (retrait d'un type ou d'une vue) ; plus aucun encart : tableau de bord par défaut ; test |
+| NOUVEAU-C-13 | mineur | Nombre d'éléments listés : saisie vide ou hors limites ramenée en silence à 6 ; clés de liste par index | **Corrigé** : saisie invalide signalée (la valeur retenue reste affichée), clés stables qui suivent l'encart |
+
+Incident de la revue (consigné) : un lien `node_modules/node_modules` créé par erreur dans le dépôt principal, supprimé
+aussitôt par l'agent ; aucun fichier suivi modifié, rien de commité.
