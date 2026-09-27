@@ -7,7 +7,7 @@
  *   est refusée (CONFLICT) ;
  * - toute écriture produit au moins un événement d'historique, dans la même transaction.
  */
-import type { MethodDefinition, MethodOrigin, MethodStatus } from './method';
+import type { MethodDefinition, MethodOrigin, MethodStatus, Trait } from './method';
 
 /** Identifiant stable (UUID v7, triable chronologiquement). */
 export type Id = string;
@@ -129,6 +129,12 @@ export interface MigrationPlan {
   toVersion: string;
   itemCount: number;
   types: { typeKey: string; label: string; change: 'kept' | 'added' | 'removed'; itemCount: number }[];
+  /**
+   * Usages (traits) retirés d'un type conservé (écart EC-22) : signalés, jamais bloquants. Les éléments et leurs
+   * données restent ; les fonctions liées à cet usage (registre, onglet, encart) ne les présentent plus comme tels.
+   * `itemCount` compte les éléments du type, supprimés compris, comme `types`.
+   */
+  lostTraits: { typeKey: string; label: string; trait: Trait; itemCount: number }[];
   fields: {
     typeKey: string | null; // null = champ de la fiche projet
     fieldKey: string;
