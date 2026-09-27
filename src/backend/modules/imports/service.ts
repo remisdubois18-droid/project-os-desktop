@@ -413,6 +413,7 @@ export class ImportService {
         item = this.s.items.update({
           id: item.id,
           rev: item.rev,
+          correlationId: batchId,
           ...(row.titleValue !== null ? { title: row.titleValue } : {}),
           ...(fieldKeys.length ? { fields: row.patch } : {}),
           ...(row.phaseValue !== undefined ? { phase: row.phaseValue } : {}),
@@ -420,7 +421,7 @@ export class ImportService {
       }
     }
     for (const to of row.statePath) {
-      item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Import : statut repris de ${row.sourceLabel}` });
+      item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Import : statut repris de ${row.sourceLabel}`, correlationId: batchId });
     }
     const workflow = findWorkflow(def, type.key);
     const category = workflow?.states.find((s) => s.key === item.state)?.category ?? null;
@@ -693,6 +694,7 @@ export class ImportService {
           this.s.items.update({
             id: current.id,
             rev: current.rev,
+            correlationId: id,
             ...(before.title !== current.title ? { title: before.title } : {}),
             ...(Object.keys(before.fields).length ? { fields: before.fields } : {}),
             ...(before.phase !== current.phase ? { phase: before.phase } : {}),

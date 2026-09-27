@@ -236,6 +236,16 @@ describe('exécution', () => {
     expect(a2.origin).toMatchObject({ kind: 'import', sourceLabel: expect.stringContaining('suivi-projet.csv') });
     expect(batch.rows[1]).toMatchObject({ outcome: 'updated', ref: 'A-2' });
     const ev = (await app.call('history.list', { entityId: a2.id })).find((e) => e.action === 'updated')!;
+    // Réponse H-4 : tous les événements d'écriture du lot (créations, mises à jour, transitions, lot) portent son identifiant.
+    expect(ev.correlationId).toBe(batch.id);
+    const all = await app.call('history.list', { projectId });
+    const first = (await app.call('imports.list', { projectId }))[1]!;
+    for (const lot of [first, batch]) {
+      const events = all.filter((e) => e.correlationId === lot.id);
+      expect(events.filter((e) => e.entityKind === 'import').map((e) => e.action)).toEqual(['created']);
+      expect(events.length).toBe(1 + lot.counts.created + lot.counts.updated + all.filter((e) => e.action === 'transitioned' && e.correlationId === lot.id).length);
+    }
+    expect(all.filter((e) => e.entityKind === 'item' && e.action !== 'created' && e.correlationId === null)).toEqual([]);
     expect(ev.changes).toEqual([
       { field: 'fields.duree', before: 15, after: 22 },
       { field: 'fields.echeance', before: '2026-09-30', after: '2026-10-07' },
@@ -355,6 +365,9 @@ describe('lots', () => {
     const b3 = await execute(path3, p3);
     expect(b3.counts).toMatchObject({ created: 1, updated: 1 });
     const reverted = await app.call('imports.revert', { id: b3.id, reason: 'Mauvaise version du fichier' });
+    // L'annulation met à jour l'objet rapproché avec l'identifiant du lot (réponse H-4).
+    const revertEvents = (await app.call('history.list', { projectId })).filter((e) => e.correlationId === b3.id);
+    expect(revertEvents.map((e) => `${e.entityKind}:${e.action}`).sort()).toEqual(['import:created', 'import:imports.reverted', 'item:created', 'item:updated', 'item:updated'].sort());
     expect(reverted).toMatchObject({ revertedBy: 'Testeur', revertReason: 'Mauvaise version du fichier', revertible: { ok: false } });
     const after = await app.call('items.list', { projectId });
     expect(after.find((i) => i.title === 'Nouvelle tâche')).toBeUndefined();
