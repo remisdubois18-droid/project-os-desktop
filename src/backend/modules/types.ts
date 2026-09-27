@@ -53,7 +53,16 @@ export interface BackendModule {
    * problèmes ; sans ce crochet, le noyau ne contrôle pas le bloc.
    */
   validateMethodBlock?(block: unknown, definition: MethodDefinition): Issue[];
+  /**
+   * Vrai si le module a des données pour ce projet (écart EC-21, réponse D-8) : l'interface peut alors afficher
+   * l'onglet du module même si la méthode du projet ne le configure plus (ex. documents d'un type qui a perdu le
+   * trait `document`). Lecture seule et peu coûteuse (une requête).
+   */
+  hasProjectData?(session: WorkspaceSession, projectId: string): boolean;
 }
 
 /** Contrôleurs des blocs de modules d'une définition de méthode, par identifiant de module. */
 export type MethodBlockValidators = ReadonlyMap<string, (block: unknown, definition: MethodDefinition) => Issue[]>;
+
+/** Indicateurs « le module a des données pour ce projet », par identifiant de module (EC-21). */
+export type ProjectDataProbes = ReadonlyMap<string, (session: WorkspaceSession, projectId: string) => boolean>;
