@@ -17,7 +17,7 @@
 
 Aucun contrat, registre de modules, fichier de la coordination (`CLAUDE.md`, `README.md`, `docs/STATUS.md`,
 `docs/chantiers/README.md`, `docs/coordination/**`, `package.json`) ni fichier d'un autre chantier n'est modifié :
-les changements nécessaires sont les questions CTRL-1 à CTRL-9 ci-dessous.
+les changements nécessaires sont les questions CTRL-1 à CTRL-10 ci-dessous.
 
 ## Résultats livrés
 
@@ -32,7 +32,8 @@ les changements nécessaires sont les questions CTRL-1 à CTRL-9 ci-dessous.
 ## Demandes au coordinateur
 
 Pour toutes : `Répondant attendu : coordination`, `Pris en charge par : aucune`, `Posée par : chantier CTRL — session
-session_01BSSctPtZnNSbC9rsWRW8X1 — branche claude/youthful-brown-6f5hvz — commit 42a887a — 2026-09-27T00:35Z`,
+session_01BSSctPtZnNSbC9rsWRW8X1 — branche claude/youthful-brown-6f5hvz — commit 42a887a (CTRL-10 : 5aad48c) —
+2026-09-27T00:35Z (CTRL-10 : 00:50Z)`,
 `Session destinataire : session_01DicSTsgHcvBZyier39WbgU` (la coordination applique : ces fichiers sont les siens),
 `Réponse en vigueur : aucune`, `Historique des réponses : aucune`. Aucune ne bloque ce chantier.
 
@@ -128,6 +129,18 @@ session_01BSSctPtZnNSbC9rsWRW8X1 — branche claude/youthful-brown-6f5hvz — co
   complet avec branches et fusions à blanc, après `git fetch`).
 - Bloqué : rien. Peut continuer : tout.
 
+### CTRL-10 — Responsable des fichiers du Studio après l'intégration de G
+- Statut : en attente d'une réponse
+- Question exacte : « Qui possède désormais les fichiers du Studio (`src/core/studio/**`, `src/renderer/features/studio/**`) ? »
+- Contexte : G est intégré (`89561c8`) et n'a plus de travail en attente ; restent à faire dans ces fichiers : le
+  défaut résiduel de CH-02 (`moveFieldToSection` et `forgetField` produisent des sections vides refusées par le
+  contrat, test qui le consacre), le branchement de l'exemple « Réunions » de C (CH-09), et les parties Studio des
+  écarts EC-10 (`projectForm`) et EC-11 (`TransitionDef.typeKeys`). Sans responsable désigné, le risque est de voir
+  la coordination et un futur chantier y travailler en même temps (comme B, G et la coordination avant le 23:47).
+- Options : (a) relancer G pour ces quatre points (moment A de la procédure) ; (b) un nouveau chantier « Studio 3 » ;
+  (c) la coordination, en l'inscrivant au registre et en déclarant G clos.
+- Bloqué : CH-02 et CH-09 (partie Studio). Peut continuer : tout le reste.
+
 ## Journal
 
 - 2026-09-27 00:10 UTC — alertes A-1 à A-3 poussées (`b9f05e2`) : tests de G et H bâtis sur des méthodes fournies
@@ -136,4 +149,8 @@ session_01BSSctPtZnNSbC9rsWRW8X1 — branche claude/youthful-brown-6f5hvz — co
 - 2026-09-27 00:35 UTC — audit, procédure, message (`7e5e5e3`) ; coordination `1e7af4f` fusionnée (`42a887a`) ;
   registre aligné sur `docs/coordination/` (écarts EC, protocole des questions) ; questions renumérotées CTRL-n pour
   éviter la collision avec les questions C-1 à C-5 du chantier C.
+- 2026-09-27 00:50 UTC — coordination `0f3e73a` fusionnée (`5aad48c` : G intégré, réponses H-3 et H-5) ;
+  `npm run verify` sur cette branche : 36 fichiers / 345 tests, 25 parcours e2e, code 0 — preuve indépendante de
+  l'intégration de G ; CH-01 et CH-03 passés à « résolu » ; faux positif de fusion croisée (intégration partielle de
+  D) corrigé, test d'intégration qui échoue avec l'ancienne méthode ; question CTRL-10.
 - Vérifications : voir l'audit, § 6.

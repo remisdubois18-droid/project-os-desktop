@@ -576,6 +576,26 @@ export function checkTracking({ statusText, readmeText, trackingDocs = [], regis
 
 /* ------------------------------------------------------------------------------------ Branches (git) */
 
+/**
+ * Chemins touchés par une suite de commits, à partir de la sortie de `git log --no-merges --no-renames --format=
+ * --name-status a..b` (commits les plus récents d'abord). Un chemin vaut `D` si son dernier changement est une
+ * suppression, `A` s'il a été créé dans ces commits, `M` sinon. Raisonner sur les commits propres à chaque côté (et non
+ * sur un diff depuis UNE base commune) évite de compter deux fois un commit présent des deux côtés, par exemple
+ * quand la coordination a intégré une partie d'une branche qui continue ensuite (fusions croisées).
+ */
+export function aggregateNameStatus(logOutput) {
+  const seen = new Map();
+  for (const line of String(logOutput ?? '').split('\n')) {
+    const m = /^([ACDMRTUXB])[0-9]*\t(.+)$/.exec(line.trim());
+    if (!m) continue;
+    const [, status, path] = m;
+    const entry = seen.get(path) ?? { newest: status, added: false };
+    if (status === 'A') entry.added = true;
+    seen.set(path, entry);
+  }
+  return [...seen].map(([path, e]) => ({ path, status: e.newest === 'D' ? 'D' : e.added ? 'A' : 'M' }));
+}
+
 /** Premier mot significatif d'un nom de fichier : `expression-editing.ts` → `expression`. */
 export function nameStem(path) {
   const base = path.split('/').pop() ?? path;
@@ -605,7 +625,8 @@ export function exportedNames(source) {
  * Constats sur les branches, à partir de données préparées :
  * - `owners` : `[{ id, patterns }]` (fiches) ;
  * - `branches` : `[{ id, ref, mergeBase, ahead, changed: [{ status, path }], baseChanged: [{ status, path }],
- *   exports: Map(nom → Set(chemins)) }]` — `changed` depuis la base commune, `baseChanged` = assemblage depuis la base ;
+ *   exports: Map(nom → Set(chemins)) }]` — `changed` = commits propres à la branche, `baseChanged` = commits de
+ *   l'assemblage absents de la branche (voir `aggregateNameStatus`) ;
  * - `baseExports` : `Map(nom → Set(chemins))` de l'assemblage.
  */
 export function detectBranchOverlaps({ owners, branches, baseExports = new Map() }) {

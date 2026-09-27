@@ -120,6 +120,26 @@ describe.skipIf(!hasGit)('contrôle des chevauchements sur un dépôt git', () =
     expect(git('status', '--porcelain')).toBe('');
   });
 
+  it('intégration partielle puis suite de la branche (fusion croisée) : pas de faux « ajout double »', () => {
+    // Cas réel du 2026-09-27 : la coordination intègre une relance de D pendant que D continue.
+    git('checkout', '-q', 'chantier-a');
+    write('src/a/calcul.ts', 'export function calculer() { return 1; }\n');
+    commit('A : relance 2');
+    git('checkout', '-q', 'main');
+    write('src/shared/autre.ts', 'export const x = 1;\n');
+    commit('assemblage : autre travail');
+    git('merge', '-q', '--no-edit', 'chantier-a');
+    git('checkout', '-q', 'chantier-a');
+    git('merge', '-q', '--no-edit', 'main~1');
+    write('src/a/calcul.ts', 'export function calculer() { return 2; }\n');
+    commit('A : relance 3');
+    git('checkout', '-q', 'main');
+    const r = run(['--racine', root, '--json']);
+    const onFile = (r.findings ?? []).filter((f) => f.paths.includes('src/a/calcul.ts'));
+    expect(onFile.map((f) => f.code)).toEqual([]);
+    expect(r.code).toBe(0);
+  });
+
   it('fiche élargie sur sa branche : lue sur la branche, double attribution détectée', () => {
     git('checkout', '-q', 'chantier-b');
     write('docs/chantiers/B.md', fiche('B', 'UC-02', 'b').replace('- `src/b/**`', '- `src/b/**`\n- `src/a/calcul.ts` (élargissement)'));
