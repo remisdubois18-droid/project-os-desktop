@@ -104,11 +104,11 @@ describe('ressources et charge (UC-18)', () => {
     expect(w.alerts).toEqual([]);
 
     const caps = await app.call('finance.setCapacity', { projectId, resource: ' Alice ', capacity: 5 });
-    expect(caps.map((c) => [c.resource, c.capacity])).toEqual([['Alice', 5]]);
+    expect(caps.map((c) => [c.resource, c.capacity, c.unit, c.period])).toEqual([['Alice', 5, 'j', 'week']]);
     w = await app.call('finance.workload', { projectId });
     expect(w.alerts.map((a) => a.message)).toEqual(['Surcharge : Alice — Semaine du 05/10/2026 : 7 j pour une capacité de 5 j (dépassement de 2 j).']);
     const hist = await app.call('history.list', { projectId, limit: 1 });
-    expect(hist[0]).toMatchObject({ entityKind: 'finance_capacity', entityId: `${projectId}:Alice`, action: 'finance.capacity_set', data: { summary: 'Capacité de Alice : 5 par période' } });
+    expect(hist[0]).toMatchObject({ entityKind: 'finance_capacity', entityId: `${projectId}:Alice`, action: 'finance.capacity_set', data: { summary: 'Capacité de Alice : 5 j par semaine', unit: 'j', period: 'week' } });
 
     // Terminer une action retire sa charge (objets non terminés seulement).
     await app.call('items.transition', { id: a2.id, rev: a2.rev, to: 'terminee' });
@@ -121,6 +121,36 @@ describe('ressources et charge (UC-18)', () => {
     expect((await app.call('history.list', { projectId })).length).toBe(before);
     expect(await app.call('finance.setCapacity', { projectId, resource: 'Alice', capacity: null })).toEqual([]);
     expect((await app.call('history.list', { projectId, limit: 1 }))[0]!.data).toMatchObject({ summary: 'Capacité de Alice retirée' });
+  });
+
+  it('capacité saisie en j par semaine, méthode passée en h par mois : non appliquée, signalée, jamais convertie (EC-26)', async () => {
+    await createAction('Analyse', { responsable: 'Alice', charge: 4, echeance: '2026-10-06' });
+    await app.call('finance.setCapacity', { projectId, resource: 'Alice', capacity: 5 });
+    // Nouvelle version de la méthode : la charge se compte en heures par mois ; le projet y migre explicitement.
+    const v2 = await app.call('methods.createDraft', { from: { key: 'test.finance', version: '1.0.0' } });
+    const def: MethodDefinition = structuredClone(v2.definition);
+    const finance = def.modules!.finance as { workload: { unit: string; period: string } };
+    finance.workload = { ...finance.workload, unit: 'h', period: 'month' };
+    await app.call('methods.updateDraft', { key: v2.key, version: v2.version, definition: def });
+    await app.call('methods.publish', { key: v2.key, version: v2.version });
+    const { project } = await app.call('projects.get', { id: projectId });
+    await app.call('projects.migrate', { id: projectId, rev: project.rev, toVersion: v2.version });
+
+    let w = await app.call('finance.workload', { projectId });
+    expect(w).toMatchObject({ unit: 'h', period: 'month' });
+    expect(w.resources.map((r) => [r.label, r.capacity])).toEqual([['Alice', null]]);
+    expect(w.ignoredCapacities).toEqual([{ resource: 'Alice', capacity: 5, unit: 'j', period: 'week' }]);
+    expect(w.alerts).toEqual([]);
+
+    // Nouvelle saisie : mémorisée dans l'unité et la période actuelles, appliquée.
+    const caps = await app.call('finance.setCapacity', { projectId, resource: 'Alice', capacity: 120 });
+    expect(caps.map((c) => [c.resource, c.capacity, c.unit, c.period])).toEqual([['Alice', 120, 'h', 'month']]);
+    w = await app.call('finance.workload', { projectId });
+    expect(w.resources.map((r) => [r.label, r.capacity])).toEqual([['Alice', 120]]);
+    expect(w.ignoredCapacities).toEqual([]);
+    expect((await app.call('history.list', { projectId, limit: 1 }))[0]!.data).toMatchObject({
+      summary: 'Capacité de Alice : 120 h par mois (au lieu de 5 j par semaine)',
+    });
   });
 
   it('refuse une capacité invalide, un projet inconnu ou clôturé, sans rien écrire', async () => {

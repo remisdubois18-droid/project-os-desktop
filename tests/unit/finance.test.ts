@@ -11,6 +11,7 @@ import {
   periodOf,
   periodsBetween,
   resolveFinanceConfig,
+  splitCapacities,
   validateFinanceConfig,
   withRecommendedFinance,
 } from '../../src/core/finance';
@@ -283,5 +284,27 @@ describe('relance 2 : défauts corrigés', () => {
     const w = computeWorkload(def, state, [action({ responsable: 'Alice', charge: 2, echeance: '2026-10-06' }, 'en_cours')], {});
     expect(w.explanations.join(' ')).not.toContain('charge restante');
     expect(w.explanations.join(' ')).toContain('charge saisie des objets non terminés');
+  });
+});
+
+describe('capacités : unité et période de la saisie (EC-26)', () => {
+  const config = { types: [{ typeKey: 'action', loadField: 'charge' }], period: 'week' as const, unit: 'j' };
+
+  it('applique une capacité saisie dans l’unité et la période de la méthode, ignore les autres sans conversion', () => {
+    const { applied, ignored } = splitCapacities(config, [
+      { resource: 'Alice', capacity: 5, unit: 'j', period: 'week' },
+      { resource: 'Bruno', capacity: 30, unit: 'h', period: 'week' },
+      { resource: 'Carole', capacity: 20, unit: 'j', period: 'month' },
+    ]);
+    expect(applied).toEqual({ Alice: 5 });
+    expect(ignored).toEqual([
+      { resource: 'Bruno', capacity: 30, unit: 'h', period: 'week' },
+      { resource: 'Carole', capacity: 20, unit: 'j', period: 'month' },
+    ]);
+  });
+
+  it('applique telle quelle une capacité sans unité mémorisée, et toutes les capacités si la charge n’est pas configurée', () => {
+    expect(splitCapacities(config, [{ resource: 'Alice', capacity: 5, unit: null, period: null }])).toEqual({ applied: { Alice: 5 }, ignored: [] });
+    expect(splitCapacities(undefined, [{ resource: 'Bruno', capacity: 30, unit: 'h', period: 'week' }])).toEqual({ applied: { Bruno: 30 }, ignored: [] });
   });
 });
