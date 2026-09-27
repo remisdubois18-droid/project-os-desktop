@@ -11,6 +11,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ImportPreview, ImportSettings } from '../../src/core/contracts/api/imports';
 import { encodeWindows1252 } from '../../src/core/imports';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { excelSerial, writeXlsx } from '../fixtures/imports/xlsx-builder';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -120,11 +121,54 @@ describe('aperçu', () => {
     const empty = join(env.root, 'vide.csv');
     writeFileSync(empty, '');
     expect((await preview(empty)).problems).toContain('Le fichier est vide : aucune ligne d’en-tête.');
-    const xlsx = join(env.root, 'classeur.xlsx');
-    writeFileSync(xlsx, 'PK');
-    await expect(preview(xlsx)).rejects.toMatchObject({ code: 'UNSUPPORTED' });
     await expect(preview(join(env.root, 'absent.csv'))).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(preview(utf, undefined, 'inconnu')).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+});
+
+describe('classeur XLSX', () => {
+  it('feuille choisie, dates au format date, nombres, booléens et erreurs de formule convertis ou signalés', async () => {
+    const path = join(env.root, 'suivi.xlsx');
+    writeXlsx(path, [
+      { name: 'Notes', rows: [['Remarque'], ['Rien à importer ici']] },
+      {
+        name: 'Actions',
+        rows: [
+          ['Intitulé', 'Responsable', 'Début', 'Échéance', 'Statut', 'Charge (j)'],
+          ['Recenser les besoins', { inline: 'Camille Martin' }, { date: excelSerial('2026-09-01') }, { date: excelSerial('2026-09-15'), style: 'custom' }, 'Terminée', 3.5],
+          ['Rédiger le cahier des charges', { formulaText: 'Alex Durand' }, { date: excelSerial('2026-09-16') }, { date: excelSerial('2026-09-30') + 0.5 }, 'En cours', { number: 5, style: 'quotedDays' }],
+          ['Choisir le prestataire', null, null, null, 'À faire', { error: '#DIV/0!' }],
+        ],
+      },
+    ]);
+    const first = await preview(path);
+    expect(first.source).toMatchObject({ format: 'xlsx', encoding: null, delimiter: null, sheets: ['Notes', 'Actions'], sheet: 'Notes' });
+    expect(first.problems.join(' ')).toContain('Associez une colonne au titre');
+    const p = await preview(path, { sheet: 'Actions' });
+    expect(p.problems).toEqual([]);
+    expect(p.columns.map((c) => c.target)).toEqual(['title', 'field:responsable', 'field:debut', 'field:echeance', 'state', 'field:charge']);
+    const [r1, r2, r3] = p.rows;
+    expect(r1!.status).toBe('create');
+    expect(r1!.cells.map((c) => c.display)).toEqual(['Recenser les besoins', 'Camille Martin', '01/09/2026', '15/09/2026', 'Terminée', '3.5']);
+    // Date avec une heure : refusée explicitement, jamais tronquée.
+    expect(r2!.status).toBe('error');
+    expect(r2!.errors[0]).toMatchObject({ column: 'Échéance', message: expect.stringContaining('heure') });
+    // Erreur de formule dans une colonne numérique : signalée.
+    expect(r3!.errors[0]).toMatchObject({ column: 'Charge (j)', message: expect.stringContaining('#DIV/0!') });
+    const batch = await execute(path, p, { sheet: 'Actions' });
+    expect(batch).toMatchObject({ encoding: null, delimiter: null, counts: { created: 1, error: 2 } });
+    expect((await app.call('imports.get', { id: batch.id })).settings.sheet).toBe('Actions');
+    const [item] = await app.call('items.list', { projectId });
+    expect(item!.fields).toMatchObject({ responsable: 'Camille Martin', debut: '2026-09-01', echeance: '2026-09-15', charge: 3.5 });
+    expect(item!.state).toBe('terminee');
+    // Feuille inconnue, classeur endommagé, ancien format.
+    expect((await preview(path, { sheet: 'Absente' })).problems).toContain('La feuille « Absente » n’existe pas dans ce classeur.');
+    const broken = join(env.root, 'abime.xlsx');
+    writeFileSync(broken, readFileSync(path).subarray(0, 200));
+    await expect(preview(broken)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('classeur XLSX lisible') });
+    const xls = join(env.root, 'ancien.xls');
+    writeFileSync(xls, 'x');
+    await expect(preview(xls)).rejects.toMatchObject({ code: 'UNSUPPORTED' });
   });
 });
 

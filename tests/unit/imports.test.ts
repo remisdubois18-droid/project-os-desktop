@@ -23,6 +23,12 @@ import {
   reportCsv,
   statePath,
   suggestMapping,
+  dateStyles,
+  isDateFormat,
+  readSheet,
+  serialToIso,
+  sharedStrings,
+  workbookSheets,
 } from '../../src/core/imports';
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
@@ -82,6 +88,52 @@ describe('lecture CSV', () => {
     ]);
     expect(t.rows[1]!.issue).toContain('« 3 », « 4 »');
     expect(t.rows[0]!.issue).toBeNull();
+  });
+});
+
+describe('classeur XLSX (feuille simple)', () => {
+  it('numéros de série de date (systèmes 1900 et 1904), heure conservée pour être refusée', () => {
+    expect(serialToIso(46266, false)).toBe('2026-09-01');
+    expect(serialToIso(1, false)).toBe('1900-01-01');
+    expect(serialToIso(59, false)).toBe('1900-02-28');
+    expect(serialToIso(60, false)).toBe('1900-02-29');
+    expect(serialToIso(61, false)).toBe('1900-03-01');
+    expect(serialToIso(0, true)).toBe('1904-01-01');
+    expect(serialToIso(46266.5, false)).toBe('2026-09-01 12:00:00');
+    expect(parseDate(serialToIso(46266.5, false)).ok).toBe(false);
+  });
+
+  it('formats de date : jetons jour ou année hors texte cité', () => {
+    expect(isDateFormat('dd/mm/yyyy')).toBe(true);
+    expect(isDateFormat('[$-40C]d mmmm yyyy;@')).toBe(true);
+    expect(isDateFormat('#,##0.00" days"')).toBe(false);
+    expect(isDateFormat('0.00%')).toBe(false);
+    expect(isDateFormat('[h]:mm')).toBe(false);
+    const styles =
+      '<styleSheet xmlns="x"><numFmts><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="0.0&quot; d&quot;"/></numFmts>' +
+      '<cellXfs><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="4"/></cellXfs></styleSheet>';
+    expect([...dateStyles(styles)]).toEqual([1, 2]);
+  });
+
+  it('feuilles, textes partagés enrichis, types de cellules, colonnes vides et lignes sautées', () => {
+    const wb = workbookSheets(
+      '<x:workbook xmlns:x="m" xmlns:r="rel"><x:workbookPr date1904="1"/><x:sheets><x:sheet name="Suivi" sheetId="1" r:id="rId2"/><x:sheet name="Notes" sheetId="2" r:id="rId1"/></x:sheets></x:workbook>',
+      '<Relationships><Relationship Id="rId1" Target="worksheets/sheet2.xml"/><Relationship Id="rId2" Target="/xl/worksheets/sheet1.xml"/></Relationships>',
+    );
+    expect(wb).toEqual({ date1904: true, sheets: [{ name: 'Suivi', path: 'xl/worksheets/sheet1.xml' }, { name: 'Notes', path: 'xl/worksheets/sheet2.xml' }] });
+    const strings = sharedStrings('<sst><si><r><t>Ti</t></r><r><t>tre</t></r><rPh><t>X</t></rPh></si><si><t>A &amp; B</t></si></sst>');
+    expect(strings).toEqual(['Titre', 'A & B']);
+    const sheet =
+      '<worksheet><sheetData>' +
+      '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row>' +
+      '<row r="3"><c r="A3" t="inlineStr"><is><t>En ligne</t></is></c><c r="B3" s="1"><v>46266</v></c><c r="C3"><v>3.5</v></c><c r="D3" t="b"><v>1</v></c><c r="E3" t="e"><v>#N/A</v></c><c r="F3" t="str"><f>A1</f><v>calculé</v></c></row>' +
+      '</sheetData></worksheet>';
+    const r = readSheet(sheet, strings, new Set([1]), false);
+    expect(r.issues).toEqual([]);
+    expect(r.records).toEqual([
+      { line: 1, cells: ['Titre', '', 'A & B'] },
+      { line: 3, cells: ['En ligne', '2026-09-01', '3.5', 'VRAI', '#N/A', 'calculé'] },
+    ]);
   });
 });
 

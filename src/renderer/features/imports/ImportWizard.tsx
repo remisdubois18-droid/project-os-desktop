@@ -35,7 +35,7 @@ const DECISION_LABELS: Record<ImportDecision, string> = { create: 'Créer', upda
 const ENCODING_LABELS: Record<string, string> = { 'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'utf-16le': 'UTF-16' };
 const DELIMITER_LABELS: Record<string, string> = { ';': 'point-virgule', ',': 'virgule', '\t': 'tabulation' };
 const CSV_FILTERS = [
-  { name: 'Fichiers CSV ou texte', extensions: ['csv', 'txt', 'tsv'] },
+  { name: 'Fichiers CSV, texte ou classeurs XLSX', extensions: ['csv', 'txt', 'tsv', 'xlsx'] },
   { name: 'Tous les fichiers', extensions: ['*'] },
 ];
 
@@ -224,7 +224,12 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
             </fieldset>
           )}
           <div className="imports-grid">
-            <FormField label="Fichier à importer (CSV)" htmlFor="imports-file" hint="Export d’un tableur ou d’un autre outil : UTF-8 ou Windows-1252, séparateur point-virgule, virgule ou tabulation." required>
+            <FormField
+              label="Fichier à importer (CSV ou XLSX)"
+              htmlFor="imports-file"
+              hint="Export d’un tableur ou d’un autre outil : CSV (UTF-8 ou Windows-1252 ; point-virgule, virgule ou tabulation) ou feuille simple d’un classeur XLSX."
+              required
+            >
               <div className="input-row">
                 <input id="imports-file" value={sourcePath} onChange={(e) => setSourcePath(e.target.value)} placeholder="Chemin du fichier" />
                 <Button onClick={() => void browse()}>Parcourir…</Button>
@@ -278,34 +283,49 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
   return (
     <div className="imports-source">
       <p>
-        <strong>{s.fileName}</strong> — {s.dataRows} ligne(s) de données (en-tête ligne {s.headerLine}
+        <strong>{s.fileName}</strong>
+        {s.format === 'xlsx' ? ` (feuille « ${s.sheet} »)` : ''} — {s.dataRows} ligne(s) de données (en-tête ligne {s.headerLine}
         {s.emptyLines ? `, ${s.emptyLines} ligne(s) vide(s) ignorée(s)` : ''}) — projet « {preview.project.name} »
         {preview.project.isNew ? ' (nouveau, créé à l’import)' : ''} — {preview.type.label}
       </p>
       <div className="imports-grid imports-grid-3">
-        <FormField label="Encodage" htmlFor="imports-encoding" hint={s.encodingDetected ? `Détecté : ${ENCODING_LABELS[s.encoding]}${s.bom ? ' (avec BOM)' : ''}` : undefined}>
-          <select
-            id="imports-encoding"
-            value={settings.encoding ?? 'auto'}
-            onChange={(e) => onChange({ ...omit(settings, 'mapping'), encoding: e.target.value as NonNullable<ImportSettings['encoding']> })}
-          >
-            <option value="auto">Automatique ({ENCODING_LABELS[s.encoding]})</option>
-            <option value="utf-8">UTF-8</option>
-            <option value="windows-1252">Windows-1252</option>
-          </select>
-        </FormField>
-        <FormField label="Séparateur" htmlFor="imports-delimiter" hint={s.delimiterDetected ? `Détecté : ${DELIMITER_LABELS[s.delimiter]}` : undefined}>
-          <select
-            id="imports-delimiter"
-            value={settings.delimiter ?? 'auto'}
-            onChange={(e) => onChange({ ...omit(settings, 'mapping', 'decisions'), delimiter: e.target.value as NonNullable<ImportSettings['delimiter']> })}
-          >
-            <option value="auto">Automatique ({DELIMITER_LABELS[s.delimiter]})</option>
-            <option value=";">Point-virgule</option>
-            <option value=",">Virgule</option>
-            <option value={'\t'}>Tabulation</option>
-          </select>
-        </FormField>
+        {s.format === 'xlsx' ? (
+          <FormField label="Feuille du classeur" htmlFor="imports-sheet" hint={`${s.sheets.length} feuille(s) ; les valeurs lues sont celles enregistrées par le tableur.`}>
+            <select id="imports-sheet" value={s.sheet ?? ''} onChange={(e) => onChange({ ...omit(settings, 'mapping', 'decisions', 'valueMappings'), sheet: e.target.value })}>
+              {s.sheets.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        ) : (
+          <>
+            <FormField label="Encodage" htmlFor="imports-encoding" hint={s.encodingDetected && s.encoding ? `Détecté : ${ENCODING_LABELS[s.encoding]}${s.bom ? ' (avec BOM)' : ''}` : undefined}>
+              <select
+                id="imports-encoding"
+                value={settings.encoding ?? 'auto'}
+                onChange={(e) => onChange({ ...omit(settings, 'mapping'), encoding: e.target.value as NonNullable<ImportSettings['encoding']> })}
+              >
+                <option value="auto">Automatique ({s.encoding ? ENCODING_LABELS[s.encoding] : '—'})</option>
+                <option value="utf-8">UTF-8</option>
+                <option value="windows-1252">Windows-1252</option>
+              </select>
+            </FormField>
+            <FormField label="Séparateur" htmlFor="imports-delimiter" hint={s.delimiterDetected && s.delimiter ? `Détecté : ${DELIMITER_LABELS[s.delimiter]}` : undefined}>
+              <select
+                id="imports-delimiter"
+                value={settings.delimiter ?? 'auto'}
+                onChange={(e) => onChange({ ...omit(settings, 'mapping', 'decisions'), delimiter: e.target.value as NonNullable<ImportSettings['delimiter']> })}
+              >
+                <option value="auto">Automatique ({s.delimiter ? DELIMITER_LABELS[s.delimiter] : '—'})</option>
+                <option value=";">Point-virgule</option>
+                <option value=",">Virgule</option>
+                <option value={'\t'}>Tabulation</option>
+              </select>
+            </FormField>
+          </>
+        )}
         <div className="imports-fingerprint small muted">
           Empreinte SHA-256 du fichier : <code>{s.sha256.slice(0, 16)}…</code>
         </div>
