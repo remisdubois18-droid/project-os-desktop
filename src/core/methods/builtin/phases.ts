@@ -5,20 +5,13 @@
  * figer la version courante dans `phases-<version>.ts` (définition autonome, en littéral) et l'ajouter au catalogue.
  *
  * 1.0.0 : phases, livrables, jalons, clôture ; demandes de changement et références (UC-19).
- * 1.1.0 : risques, lignes budgétaires et cycle d'achat, enveloppe du projet, charge des actions (configurations
- *         recommandées des modules Risques et Finance ; échelles, seuils et catégories d'exemple).
- * 1.2.0 : type « Document » (trait `document`, module Documents) avec un cycle documentaire d'exemple.
  *
- * La version courante est composée de la version figée précédente et d'éléments d'exemple ; son empreinte est
- * vérifiée par tests/unit/builtin-frozen.test.ts : toute modification exige une nouvelle version.
+ * Versions 1.1.0 et 1.2.0 : proposées (risques, budget, charge et type « Document » d'exemple) puis RETIRÉES AVANT
+ * TOUTE DIFFUSION, en attente d'une décision humaine (registre de décisions). Numéros réservés : la prochaine version
+ * sera au moins 1.3.0 (contrôlé par tests/unit/builtin-frozen.test.ts).
+ *
+ * Version courante : 1.0.0 (définition autonome dans `phases-1.0.0.ts`).
  */
-import type { MethodDefinition } from '../../contracts/method';
-import { withExampleDocuments } from './examples';
-import { phasesMethod_1_1_0 } from './phases-1.1.0';
+import { phasesMethod_1_0_0 } from './phases-1.0.0';
 
-export const phasesMethod: MethodDefinition = withExampleDocuments({
-  ...phasesMethod_1_1_0,
-  version: '1.2.0',
-  description:
-    'Projet découpé en phases génériques (Cadrage, Réalisation, Clôture) avec un jalon de validation à la fin de chaque phase : les prérequis sont contrôlés automatiquement, la décision reste humaine. Changements et références, documents, risques, budget et charge (échelles, seuils et statuts d’exemple, modifiables).',
-});
+export const phasesMethod = phasesMethod_1_0_0;
