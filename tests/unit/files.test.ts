@@ -1,9 +1,9 @@
 /** Écriture atomique commune (C-J-2, CH-11) : temporaire synchronisé puis renommé, rien de partiel en cas d'échec. */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { writeFileAtomic } from '../../src/backend/util/files';
+import { TEMP_SUFFIX, writeFileAtomic } from '../../src/backend/util/files';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -33,6 +33,32 @@ describe('écriture atomique', () => {
     expect(() => writeFileAtomic(target, 'autre', { readOnly: true, failure: 'échec' })).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
     expect(readFileSync(target, 'utf8')).toBe('figée');
     expect(existsSync(`${target}.part`)).toBe(false);
+  });
+
+  it('un fichier de l’utilisateur voisin de la cible n’est jamais touché ; seul un temporaire du logiciel est remplacé (revue de la relance 3 de J)', () => {
+    const r = root();
+    const target = join(r, 'suivi.csv');
+    writeFileSync(target, 'ancien');
+    writeFileSync(`${target}.part`, 'téléchargement en cours');
+    writeFileSync(`${target}.tmp`, 'autre fichier');
+    writeFileSync(`${target}${TEMP_SUFFIX}`, 'reste d’une écriture interrompue');
+    writeFileAtomic(target, 'nouveau', { failure: 'échec' });
+    expect(readFileSync(target, 'utf8')).toBe('nouveau');
+    expect(readFileSync(`${target}.part`, 'utf8')).toBe('téléchargement en cours');
+    expect(readFileSync(`${target}.tmp`, 'utf8')).toBe('autre fichier');
+    expect(existsSync(`${target}${TEMP_SUFFIX}`)).toBe(false);
+  });
+
+  it('un fichier protégé en écriture n’est remplacé que sur demande (fichiers de l’espace)', () => {
+    const r = root();
+    const target = join(r, 'protege.csv');
+    writeFileSync(target, 'protégé');
+    chmodSync(target, 0o444);
+    expect(() => writeFileAtomic(target, 'x', { failure: 'échec' })).toThrow(expect.objectContaining({ code: 'CONFLICT', message: expect.stringContaining('protégé en écriture') }));
+    expect(readFileSync(target, 'utf8')).toBe('protégé');
+    expect(existsSync(`${target}${TEMP_SUFFIX}`)).toBe(false);
+    writeFileAtomic(target, 'remplacé', { replaceReadOnly: true, failure: 'échec' });
+    expect(readFileSync(target, 'utf8')).toBe('remplacé');
   });
 
   it('un échec rend le message demandé et retire le temporaire', () => {

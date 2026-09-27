@@ -8,6 +8,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { join } from 'node:path';
 import { existsSync } from 'node:fs';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { writeDocx } from '../fixtures/documents/docx-builder';
 import { buildExtension, neutralDocx, neutralMethod } from '../fixtures/extensions/builder';
 import { launch, sandbox, shot } from './app';
 
@@ -52,6 +53,20 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   await expect(dialog.getByLabel('Rapport d’inspection')).not.toContainText('Code exécutable : aucun');
   await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
   await shot(page, 'extensions-01-refus-code');
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+
+  // Modèle à contenu actif (macros) : même mention exacte, installation impossible (NOUVEAU-R2-4).
+  const macros = buildExtension(join(s.root, 'avec-macros.posext'), {
+    id: 'exemple.avec_macros',
+    templates: [{ name: 'Modèle à macros', docx: writeDocx(join(s.root, 'macros.docx'), undefined, 'Titre {{titre}}', [{ name: 'word/vbaProject.bin', text: 'code' }]) }],
+  });
+  await stubOpenDialog(app, macros);
+  await page.getByRole('button', { name: 'Installer une extension…' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  await expect(dialog.getByLabel('Rapport d’inspection')).toContainText('contenu actif');
+  await expect(dialog.getByLabel('Rapport d’inspection')).toContainText('Code exécutable, script ou contenu actif signalé');
+  await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(page.getByText('Aucune extension installée')).toBeVisible();
 

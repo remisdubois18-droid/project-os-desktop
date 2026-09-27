@@ -388,7 +388,10 @@ describe('lots', () => {
     const path = writeLegacy();
     const batch = await execute(path, await preview(path));
     const out = join(env.root, 'compte-rendu.csv');
+    writeFileSync(`${out}.part`, 'fichier de l’utilisateur');
     await app.call('imports.exportReport', { id: batch.id, targetPath: out });
+    // Un fichier de l'utilisateur voisin de la cible n'est jamais touché (CH-11, revue de la relance 3 de J).
+    expect(readFileSync(`${out}.part`, 'utf8')).toBe('fichier de l’utilisateur');
     const text = readFileSync(out, 'utf8');
     expect(text.startsWith('﻿Compte rendu d’import')).toBe(true);
     expect(text).toContain('2;Créé;A-1;Recenser les besoins;');
