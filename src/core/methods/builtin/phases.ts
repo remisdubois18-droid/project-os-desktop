@@ -1,6 +1,6 @@
 /**
  * Méthode fournie « par phases » : exemple générique de cycle de vie (Cadrage → Réalisation → Clôture) avec un
- * jalon de validation humaine à la fin de chaque phase. Aucune règle Montluçon ; modifiable par copie dans le Studio.
+ * jalon de validation humaine à la fin de chaque phase. Aucune règle propre à une organisation ; modifiable par copie.
  * Toute modification doit incrémenter `version` : une version publiée est immuable. Avant de modifier,
  * figer la version courante dans `phases-<version>.ts` (définition autonome, en littéral) et l'ajouter au catalogue.
  *
