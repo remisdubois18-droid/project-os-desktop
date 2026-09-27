@@ -1,7 +1,7 @@
 # Boîte de réception des questions
 
 Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche de référence
-`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-27T00:20Z.
+`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-27T00:40Z.
 
 - **Posée par … commit** : pour les questions de la coordination (`R-…`), le commit est celui qui a ajouté ce fichier
   (`git log --diff-filter=A -- docs/coordination/QUESTIONS.md`).
@@ -10,16 +10,18 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
   rapports complets seront reconstitués dans `reponses/` ; en attendant, la réponse fait foi dans
   `docs/chantiers/README.md` au commit indiqué. Voir le tableau d'historique en fin de fichier.
 
-## Synthèse au 2026-09-27T00:20Z
+## Synthèse au 2026-09-27T00:40Z
 
 | Statut | Nombre | ID |
 |---|---|---|
 | `en attente d'une réponse` — propriétaire | 15 | R-01 à R-15 |
-| `en attente d'une réponse` — coordination (prise en charge) | 14 | G-1, G-2, G-3, H-1 à H-6, D-Q6, D-Q7, D-B1, D-B3, E-6 |
-| `répondue` | 12 | R-16 (décision du propriétaire), D-Q10 et 10 questions de l'historique |
-| `traitée` | 24 | historique, dont F-7 (révisée) |
+| `en attente d'une réponse` — coordination | 0 | — |
+| `répondue` | 27 | R-16 ; 13 réponses du 2026-09-27T00:40Z (G-1, G-3, H-1 à H-6, D-Q6, D-Q7, D-8, D-9, D-Q13) ; 13 questions de l'historique, dont D-B1, D-B3, E-6 |
+| `traitée` | 31 | 24 de l'historique (dont F-7 révisée) ; G-2, D-7, D-10, D-Q10, D-Q11, D-Q12, D-Q14 |
 | `rattachée` | 19 | 15 questions de l'historique, D-Q4, D-Q5, D-Q8, D-Q9 |
 | `sans objet` | 1 | D-Q3 |
+
+Total : 93 identifiants (53 de l'historique, R-01 à R-16, G-1 à G-3, H-1 à H-6, D-7 à D-10, D-Q4 à D-Q14).
 
 ## Questions en attente d'une réponse — propriétaire
 
@@ -104,86 +106,40 @@ recommandation au registre.
 | R-14 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Restaurer comme copie ? Purger des sauvegardes automatiques, au-delà de combien ? » | A-Q1, A-Q2 | toute purge | sauvegardes toutes conservées |
 | R-15 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Quelles méthodes et quels modèles d'organisation fournir en pack, à partir de quelles sources officielles ? » | A7 | tout pack d'organisation | méthodes génériques |
 
-## Questions en attente d'une réponse — coordination (prises en charge)
+## Réponses du 2026-09-27T00:40Z aux questions prises en charge
 
-La coordination y répond elle-même. Tant que la prise en charge a moins de 2 heures, la veille horaire vérifie sans
-répondre.
+Rapports complets : `reponses/REP-20260927-0040-<ID>.md`. Nature : hypothèse technique réversible (agent), sauf
+D-7 et D-Q11 (décision du propriétaire, confirmée). Les questions de la relance 2 de D (`162ce8c`) ont reçu leurs ID
+stables : demandes D-7 à D-10, questions ouvertes D-Q11 à D-Q14, dans l'ordre de la fiche.
 
-### G-1 — Blocs de modules contrôlés à la publication
-- Statut : en attente d'une réponse
-- Répondant attendu : coordination
-- Pris en charge par : coordination — session session_01DicSTsgHcvBZyier39WbgU — depuis 2026-09-27T00:20Z
-- Posée par : chantier G — session session_01EH1Lst7xDfpzM5mu6YJLm1 — branche claude/chantier-g-studio-2 — commit c28c9ca — 2026-09-26T23:55Z
-- Session destinataire : session_01DicSTsgHcvBZyier39WbgU (chantier G clos : la coordination applique la réponse)
-- Question exacte : fiche G, « Demandes au coordinateur », point 1 : « `methods.publish` ne valide pas `modules.*` … Proposition : un crochet facultatif `BackendModule.validateMethodBlock` appelé par `methods.publish` (additif). »
-- Contexte : le Studio bloque déjà une publication dont un bloc est invalide ; un pack importé ou l'API ne sont pas contrôlés.
-- Options : crochet à la publication seulement ; aussi à l'import ; statu quo
-- Bloqué : rien
-- Peut continuer : intégration de G
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
-
-### G-2 — Clé d'une section après renommage
-- Statut : en attente d'une réponse
-- Répondant attendu : coordination
-- Pris en charge par : coordination — session session_01DicSTsgHcvBZyier39WbgU — depuis 2026-09-27T00:20Z
-- Posée par : chantier G — session session_01EH1Lst7xDfpzM5mu6YJLm1 — branche claude/chantier-g-studio-2 — commit c28c9ca — 2026-09-26T23:55Z
-- Session destinataire : session_01DicSTsgHcvBZyier39WbgU
-- Question exacte : fiche G, point 2 : « La clé d'une section est dérivée de son premier intitulé et fixée ensuite … à garder tel quel sauf avis contraire. »
-- Bloqué : rien
-- Peut continuer : tout
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
-
-### G-3 — Libellés des natures de section de compte rendu partagés
-- Statut : en attente d'une réponse
-- Répondant attendu : coordination
-- Pris en charge par : coordination — session session_01DicSTsgHcvBZyier39WbgU — depuis 2026-09-27T00:20Z
-- Posée par : chantier G — session session_01EH1Lst7xDfpzM5mu6YJLm1 — branche claude/chantier-g-studio-2 — commit c28c9ca — 2026-09-26T23:55Z
-- Session destinataire : session_01DicSTsgHcvBZyier39WbgU
-- Question exacte : fiche G, point 3 : « déplacer ces libellés dans `src/core/meetings` (rangement, comme F-2). »
-- Bloqué : rien (copie locale dans le Studio)
-- Peut continuer : tout
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
-
-### H-1 à H-6 — Demandes du chantier H (import)
-Posées par : chantier H — session session_01X5Y37pc8Cgf8nDRpad6wmc — branche claude/chantier-h-import — commit 562fb94
-— 2026-09-27. Texte exact : fiche H sur sa branche, section « Demandes au coordinateur ». Pour toutes :
-`Répondant attendu : coordination`, `Pris en charge par : coordination — session_01DicSTsgHcvBZyier39WbgU — depuis 2026-09-27T00:20Z`, `Réponse en vigueur : aucune`.
-
-| ID | Statut | Session destinataire | Objet | Bloqué | Peut continuer |
-|---|---|---|---|---|---|
-| H-1 | en attente d'une réponse | session_01X5Y37pc8Cgf8nDRpad6wmc | Onglet « Imports » pour tout projet (attendu de `tranche1.spec.ts:176`) | rien (onglet conditionnel en attendant) | tout |
-| H-2 | en attente d'une réponse | session_01X5Y37pc8Cgf8nDRpad6wmc | Libellés d'historique `imports` (fichiers de la coordination) | rien (libellé brut affiché) | tout |
-| H-3 | en attente d'une réponse | session_01X5Y37pc8Cgf8nDRpad6wmc | Provenance `import` pour `documents.importFile` (contrat du chantier D) | provenance précise des documents importés | lot d'import tracé |
-| H-4 | en attente d'une réponse | session_01X5Y37pc8Cgf8nDRpad6wmc | `correlationId` facultatif pour `ItemService.update` et les transitions (noyau) | corrélation des mises à jour | trace dans `import_rows` |
-| H-5 | en attente d'une réponse | session_01X5Y37pc8Cgf8nDRpad6wmc | Arbitrage : la confirmation de l'aperçu vaut-elle validation (règle 5 de `CONTRACTS.md`) ? | rien (hypothèse en place) | tout |
-| H-6 | en attente d'une réponse | session_01X5Y37pc8Cgf8nDRpad6wmc | Documentation partagée (`CONTRACTS.md`, `ARCHITECTURE.md`) | rien | tout |
-
-### D-Q6, D-Q7 — Questions de la relance du chantier D
-Posées par : chantier D — session session_01VDbuTkErgLeV7o2RYRo7GQ — branche claude/chantier-d-documents — commit
-a08bbba — 2026-09-26T23:47Z. Texte exact : fiche D sur sa branche, « Questions ouvertes (relance du 2026-09-26) ». ID
-attribués par la coordination dans l'ordre de la liste : D-Q4 (format, rattachée à R-02), D-Q5 (nouvelle version d'un
-document terminé, rattachée à R-07), D-Q6, D-Q7, D-Q8 (modèles officiels, rattachée à R-02), D-Q9 (recette Windows et
-Word, rattachée à R-10), D-Q10 (impact documentaire côté Studio : répondue, livré par G, intégration en cours).
-Pour D-Q6 et D-Q7 : `Répondant attendu : coordination`, `Pris en charge par : coordination — session_01DicSTsgHcvBZyier39WbgU — depuis 2026-09-27T00:20Z`,
-`Réponse en vigueur : aucune`.
-
-| ID | Statut | Session destinataire | Question exacte | Bloqué | Peut continuer |
-|---|---|---|---|---|---|
-| D-Q6 | en attente d'une réponse | session_01VDbuTkErgLeV7o2RYRo7GQ | « Libellé "version validée" : il désigne la version en place lors du passage à un état de catégorie `done`, quel que soit le libellé de cet état dans la méthode ; à confirmer. » | rien | tout |
-| D-Q7 | en attente d'une réponse | session_01VDbuTkErgLeV7o2RYRo7GQ | « Faut-il signaler "à examiner" aussi dans les vues génériques et le tableau de bord (fichiers de la coordination) ? » | signal hors du module | signal dans le module |
-
-### D-B1, D-B3, E-6 — Questions techniques de l'historique encore ouvertes
-Chantiers clos : la coordination reçoit et applique la réponse. Pour toutes : `Répondant attendu : coordination`,
-`Pris en charge par : coordination — session_01DicSTsgHcvBZyier39WbgU — depuis 2026-09-27T00:20Z`, `Réponse en vigueur : aucune`.
-
-| ID | Statut | Session destinataire | Posée par | Objet | Bloqué | Peut continuer |
+| ID | Statut | Session destinataire | Posée par — commit | Réponse (résumé) | Réponse en vigueur | Travaux |
 |---|---|---|---|---|---|---|
-| D-B1 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | reprise B · session_01Vy4z2Z4rU1sTStPciyf4ob · claude/chantier-b-studio · 447cba7 | Sections de la fiche projet (`projectForm`) ; la partie `form` des types est traitée | sections de la fiche projet | tout le reste |
-| D-B3 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | reprise B · session_01Vy4z2Z4rU1sTStPciyf4ob · claude/chantier-b-studio · 447cba7 | Condition de transition sur un champ absent d'un des types du workflow (`TransitionDef.typeKeys` proposé) ; reprend B-5 | rien (la simulation le signale) | tout |
-| E-6 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | chantier E · session_01SPjCdKvM9NuAHk4y9qwkM8 · claude/chantier-e-risques-budget · e1981ed | Niveau de risque dans les vues génériques : réponse « non retenue » à réviser selon le principe directeur | niveau hors de l'onglet Risques | tout |
+| G-1 | répondue | session_01DicSTsgHcvBZyier39WbgU | G — c28c9ca | Blocs de modules contrôlés à la publication | REP-20260927-0040-G-1 | coordination : crochet de validation (EC-15) |
+| G-2 | traitée | session_01DicSTsgHcvBZyier39WbgU | G — c28c9ca | Clé de section stable après renommage | REP-20260927-0040-G-2 | aucun |
+| G-3 | répondue | session_01DicSTsgHcvBZyier39WbgU | G — c28c9ca | Libellés des natures de section partagés | REP-20260927-0040-G-3 | coordination, avec F-2 |
+| D-B1 | répondue | session_01DicSTsgHcvBZyier39WbgU | reprise B — 447cba7 | Sections de la fiche projet (`projectForm`) | REP-20260927-0040-D-B1 | coordination (EC-10) |
+| D-B3 | répondue | session_01DicSTsgHcvBZyier39WbgU | reprise B — 447cba7 | `TransitionDef.typeKeys` sans nouveau blocage (reprend B-5) | REP-20260927-0040-D-B3 | coordination (EC-11) |
+| E-6 | répondue | session_01DicSTsgHcvBZyier39WbgU | E — e1981ed | Niveau de risque dans les vues (révision : retenue, EC-09) | REP-20260927-0040-E-6 | coordination (EC-09) |
+| H-1 | répondue | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Onglet « Imports » permanent ; ligne 176 de `tranche1.spec.ts` autorisée | REP-20260927-0040-H-1 | chantier H |
+| H-2 | répondue | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Libellés d'historique `imports` | REP-20260927-0040-H-2 | coordination |
+| H-3 | répondue | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Provenance `import` de `documents.importFile` : transmise à D | REP-20260927-0040-H-3 | chantier D, puis H |
+| H-4 | répondue | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | `correlationId` facultatif côté service | REP-20260927-0040-H-4 | coordination |
+| H-5 | répondue | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Confirmation de l'aperçu = acceptation humaine, à quatre conditions | REP-20260927-0040-H-5 | chantier H ; coordination (`CONTRACTS.md`) |
+| H-6 | répondue | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Documentation partagée à l'intégration | REP-20260927-0040-H-6 | coordination |
+| D-Q6 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — a08bbba | « Version validée » confirmée (avec libellé de l'état) | REP-20260927-0040-D-Q6 | chantier D |
+| D-Q7 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — a08bbba | Signal « à examiner » : encart au tableau de bord, vues après EC-09 | REP-20260927-0040-D-Q7 | chantier D ; coordination (EC-09) |
+| D-7 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Principe et modèles anonymisés confirmés par le propriétaire, au registre (R-16) | REP-20260927-0040-D-7 | aucun |
+| D-8 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Indicateur « le module a des données pour ce projet » | REP-20260927-0040-D-8 | coordination (EC-21) |
+| D-9 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Migration : type qui perd un trait signalé | REP-20260927-0040-D-9 | coordination (EC-22) |
+| D-10 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Impact documentaire dans le Studio : fait par G, intégré (`89561c8`) | REP-20260927-0040-D-10 | aucun |
+| D-Q11 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Principe général confirmé par le propriétaire | REP-20260927-0040-D-Q11 | aucun |
+| D-Q12 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Trois modèles de bibliothèque gardés (provisoire) | REP-20260927-0040-D-Q12 | aucun |
+| D-Q13 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Anonymisation cochée par défaut à l'import (provisoire) | REP-20260927-0040-D-Q13 | chantier D |
+| D-Q14 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Association d'un modèle publié : copie (provisoire) | REP-20260927-0040-D-Q14 | aucun |
+
+Livraisons : réponses H-1 à H-6 → LIV-20260927-H-REP ; réponses D-Q6, D-Q7, D-7 à D-10, D-Q11 à D-Q14 et
+demande H-3 → LIV-20260927-D-REP (`LIVRAISONS.md`). Les autres (chantiers clos) : sans envoi, appliquées par la
+coordination.
 
 ## Réponses récentes
 
@@ -225,9 +181,9 @@ sont réservés à la reconstitution des rapports.
 | B-4 | Éditeur de formules | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `a523256` 2026-09-26 22:06 | traitée |  | REP-20260926-2210-B-4 (`6bb9d34`)<br>REP-20260926-2346-B-4 (`0f3b248`) |
 | B-5 | Validation croisée des conditions | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `a523256` 2026-09-26 22:06 | rattachée | rattachée à D-B3 | REP-20260926-2210-B-5 (`6bb9d34`) |
 | B-6 | Glisser vers une colonne hors écran | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `a523256` 2026-09-26 22:06 | traitée |  | REP-20260926-2210-B-6 (`6bb9d34`)<br>REP-20260926-2319-B-6 (`5bfc07a`) |
-| D-B1 | Sections de formulaire | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | en attente d'une réponse | partie `projectForm` seulement ; la partie `form` est traitée | REP-20260926-2346-D-B1 (`0f3b248`) |
+| D-B1 | Sections de formulaire | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | répondue | partie `projectForm` : EC-10 | REP-20260926-2346-D-B1 (`0f3b248`)<br>REP-20260927-0040-D-B1 |
 | D-B2 | Déprécier une version | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | traitée |  | REP-20260926-2346-D-B2 (`0f3b248`) |
-| D-B3 | Condition sur un champ absent d'un type | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | en attente d'une réponse |  | REP-20260926-2346-D-B3 (`0f3b248`) |
+| D-B3 | Condition sur un champ absent d'un type | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | répondue | EC-11 | REP-20260926-2346-D-B3 (`0f3b248`)<br>REP-20260927-0040-D-B3 |
 | D-B4 | Extension des packs | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | traitée |  | REP-20260926-2346-D-B4 (`0f3b248`) |
 | D-B5 | Phases exécutables | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | traitée |  | REP-20260926-2346-D-B5 (`0f3b248`) |
 | D-B6 | Kanban | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | traitée |  | REP-20260926-2346-D-B6 (`0f3b248`) |
@@ -253,7 +209,7 @@ sont réservés à la reconstitution des rapports.
 | E-3 | Saisie des blocs de module dans le Studio | E · `session_01SPjCdKvM9NuAHk4y9qwkM8` · `claude/chantier-e-risques-budget` | `e1981ed` 2026-09-26 22:32 | répondue | éditeurs de blocs livrés par G, intégration en cours | REP-20260926-2239-E-3 (`16e2524`) |
 | E-4 | Risques critiques et dépassements au cockpit | E · `session_01SPjCdKvM9NuAHk4y9qwkM8` · `claude/chantier-e-risques-budget` | `e1981ed` 2026-09-26 22:32 | traitée |  | REP-20260926-2239-E-4 (`16e2524`)<br>REP-20260926-2255-E-4 (`d341b9a`) |
 | E-5 | Ressources et comptes | E · `session_01SPjCdKvM9NuAHk4y9qwkM8` · `claude/chantier-e-risques-budget` | `e1981ed` 2026-09-26 22:32 | rattachée | rattachée à R-03 | REP-20260926-2239-E-5 (`16e2524`) |
-| E-6 | Niveau de risque dans les vues génériques | E · `session_01SPjCdKvM9NuAHk4y9qwkM8` · `claude/chantier-e-risques-budget` | `e1981ed` 2026-09-26 22:32 | en attente d'une réponse | réponse « non retenue » à réviser selon le principe directeur | REP-20260926-2239-E-6 (`16e2524`) |
+| E-6 | Niveau de risque dans les vues génériques | E · `session_01SPjCdKvM9NuAHk4y9qwkM8` · `claude/chantier-e-risques-budget` | `e1981ed` 2026-09-26 22:32 | répondue | révisée : EC-09 | REP-20260926-2239-E-6 (`16e2524`)<br>REP-20260927-0040-E-6 (révision) |
 | E-Q1 | Échelles et seuils d’exemple | E · `session_01SPjCdKvM9NuAHk4y9qwkM8` · `claude/chantier-e-risques-budget` | `e1981ed` 2026-09-26 22:32 | rattachée | rattachée à R-06 | — |
 | E-Q2 | Ressources et comptes | E · `session_01SPjCdKvM9NuAHk4y9qwkM8` · `claude/chantier-e-risques-budget` | `e1981ed` 2026-09-26 22:32 | rattachée | rattachée à R-03 | — |
 | E-Q3 | Risques et budget au tableau de bord | E · `session_01SPjCdKvM9NuAHk4y9qwkM8` · `claude/chantier-e-risques-budget` | `e1981ed` 2026-09-26 22:32 | répondue |  | — |

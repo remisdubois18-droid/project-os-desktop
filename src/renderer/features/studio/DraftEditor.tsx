@@ -2,11 +2,14 @@
  * Éditeur de brouillon de méthode (UC-07, UC-08, UC-09, UC-10, UC-12) : édition locale, validation
  * en continu par le noyau (`methods.validate`) avec erreurs cliquables, enregistrement explicite
  * (`methods.updateDraft`), simulation et publication confirmée (`methods.publish`).
+ * Studio 2 : configuration des modules validée par les modules eux-mêmes (`*.validateConfig`, bloquante pour la
+ * publication) et impact documentaire affiché avant publication (`documents.checkMethodVersion`, D-3).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import type { BindingIssue } from '../../../core/contracts/api/documents';
 import { canonicalJson } from '../../../core/domain/canonical';
 import { simulateMethod, type SimulationReport } from '../../../core/studio/simulation';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -14,6 +17,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { FieldsEditor } from './FieldsEditor';
+import { ModulesEditor } from './ModulesEditor';
 import { FindingsList, Sandbox } from './SimulationPanel';
 import { TypesEditor } from './TypesEditor';
 import { PhasesEditor, ViewsEditor } from './ViewsPhasesEditor';
@@ -29,6 +33,7 @@ const TABS: { key: EditorTab; label: string }[] = [
   { key: 'workflows', label: 'Workflows' },
   { key: 'views', label: 'Vues' },
   { key: 'phases', label: 'Phases' },
+  { key: 'modules', label: 'Modules' },
   { key: 'simulation', label: 'Simulation' },
 ];
 
@@ -38,6 +43,56 @@ function safeSimulate(def: MethodDefinition): SimulationReport | null {
   } catch {
     return null;
   }
+}
+
+type TemplateImpact = { templateId: string; templateName: string; version: number; issues: BindingIssue[] };
+
+/** Validation des blocs de modules par les modules eux-mêmes (API `<module>.validateConfig`). */
+async function validateModules(def: MethodDefinition): Promise<Issue[]> {
+  const modules = def.modules ?? {};
+  const out: Issue[] = [];
+  if (modules.risks !== undefined) out.push(...(await call('risks.validateConfig', { block: modules.risks, definition: def })).issues);
+  if (modules.finance !== undefined) out.push(...(await call('finance.validateConfig', { block: modules.finance, definition: def })).issues);
+  if (modules.meetings !== undefined) out.push(...(await call('meetings.validateConfig', { block: modules.meetings })).issues);
+  return out;
+}
+
+/** Impact documentaire de la version (D-3) : modèles publiés dont les correspondances ne tiennent plus. */
+function DocumentImpact({ impact, error }: { impact: TemplateImpact[] | null; error: ApiError | null }) {
+  if (error) return <p className="banner banner-warning">Impact documentaire non vérifié : {error.message}</p>;
+  if (!impact) return <p className="muted">Vérification des modèles de documents…</p>;
+  if (impact.length === 0) return <p>Modèles de documents : aucun modèle publié pour cette méthode.</p>;
+  const affected = impact.filter((t) => t.issues.length > 0);
+  if (affected.length === 0) return <p>Modèles de documents : {impact.length} modèle(s) vérifié(s), toutes les correspondances tiennent dans cette version.</p>;
+  return (
+    <section className="banner banner-warning studio-doc-impact" aria-label="Impact sur les modèles de documents">
+      <strong>
+        Impact documentaire : {affected.length} modèle(s) sur {impact.length} ne correspondent plus entièrement à cette version.
+      </strong>
+      <ul>
+        {affected.map((t) => (
+          <li key={t.templateId} data-template={t.templateName}>
+            <strong>
+              « {t.templateName} » (version {t.version})
+            </strong>
+            <ul>
+              {t.issues.map((i, n) => (
+                <li key={n}>
+                  {i.severity === 'error' ? 'Correspondance cassée' : 'À vérifier'}
+                  {i.slot ? ` (emplacement « ${i.slot} »)` : ''} : {i.message}
+                  {i.suggestion && <em> — suggestion : {i.suggestion.label}</em>}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      <p className="small">
+        Les modèles publiés ne sont pas modifiés : les projets passés sur cette version devront utiliser une nouvelle version du modèle, à relier dans «
+        Modèles de documents ». Aucune correction n’est appliquée automatiquement.
+      </p>
+    </section>
+  );
 }
 
 export function IssuesList({ issues, onNavigate }: { issues: Issue[]; onNavigate: (path: string | undefined) => void }) {
@@ -59,6 +114,8 @@ function PublishDialog({
   def,
   issues,
   report,
+  impact,
+  impactError,
   busy,
   error,
   onCancel,
@@ -66,6 +123,8 @@ function PublishDialog({
 }: {
   def: MethodDefinition;
   issues: Issue[];
+  impact: TemplateImpact[] | null;
+  impactError: ApiError | null;
   report: SimulationReport | null;
   busy: boolean;
   error: ApiError | null;
@@ -73,8 +132,12 @@ function PublishDialog({
   onConfirm: () => void;
 }) {
   const [acknowledged, setAcknowledged] = useState(false);
+  const [docsAcknowledged, setDocsAcknowledged] = useState(false);
   const warnings = report?.findings.filter((f) => f.severity === 'warning') ?? [];
   const blocked = issues.length > 0;
+  // Publication possible après confirmation explicite si des modèles cassent ou si l'impact n'a pas pu être vérifié.
+  const docsAtRisk = impactError !== null || (impact ?? []).some((t) => t.issues.length > 0);
+  const docsPending = impact === null && impactError === null;
   return (
     <Modal
       title={`Publier « ${def.name} » version ${def.version}`}
@@ -83,7 +146,7 @@ function PublishDialog({
       footer={
         <>
           <Button onClick={onCancel}>Annuler</Button>
-          <Button variant="primary" disabled={busy || blocked || (warnings.length > 0 && !acknowledged)} onClick={onConfirm}>
+          <Button variant="primary" disabled={busy || blocked || docsPending || (warnings.length > 0 && !acknowledged) || (docsAtRisk && !docsAcknowledged)} onClick={onConfirm}>
             Publier définitivement la version {def.version}
           </Button>
         </>
@@ -117,6 +180,13 @@ function PublishDialog({
         </>
       )}
       {!blocked && warnings.length === 0 && <p>Simulation : aucune alerte.</p>}
+      {!blocked && <DocumentImpact impact={impact} error={impactError} />}
+      {!blocked && docsAtRisk && (
+        <label className="checkbox">
+          <input type="checkbox" checked={docsAcknowledged} onChange={(e) => setDocsAcknowledged(e.target.checked)} />
+          Je confirme la publication malgré l’impact sur les modèles de documents
+        </label>
+      )}
     </Modal>
   );
 }
@@ -139,7 +209,10 @@ export function DraftEditor({
   const [tab, setTab] = useState<EditorTab>('general');
   const [typeIndex, setTypeIndex] = useState(0);
   const [workflowIndex, setWorkflowIndex] = useState(0);
-  const [issues, setIssues] = useState<Issue[]>([]);
+  const [coreIssues, setIssues] = useState<Issue[]>([]);
+  const [moduleIssues, setModuleIssues] = useState<Issue[]>([]);
+  const [impact, setImpact] = useState<TemplateImpact[] | null>(null);
+  const [impactError, setImpactError] = useState<ApiError | null>(null);
   const [validating, setValidating] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -159,16 +232,18 @@ export function DraftEditor({
     let cancelled = false;
     setValidating(true);
     const timer = setTimeout(() => {
-      call('methods.validate', { definition: def }).then(
-        (r) => {
+      Promise.all([call('methods.validate', { definition: def }), validateModules(def)]).then(
+        ([r, modules]) => {
           if (!cancelled) {
             setIssues(r.issues);
+            setModuleIssues(modules);
             setValidating(false);
           }
         },
         (e) => {
           if (!cancelled) {
             setIssues([{ message: toApiError(e).message }]);
+            setModuleIssues([]);
             setValidating(false);
           }
         },
@@ -189,6 +264,7 @@ export function DraftEditor({
   });
 
   const report = useMemo(() => (def ? safeSimulate(def) : null), [def]);
+  const issues = useMemo(() => [...coreIssues, ...moduleIssues], [coreIssues, moduleIssues]);
 
   if (record.error) return <ErrorBanner error={record.error} />;
   if (!record.data || !def) return <Spinner />;
@@ -244,6 +320,18 @@ export function DraftEditor({
     }
   };
 
+  /** Ouvre la publication : enregistre d'abord le brouillon (l'impact documentaire porte sur la version enregistrée). */
+  const openPublish = async () => {
+    if (dirty && !(await save())) return;
+    setImpact(null);
+    setImpactError(null);
+    setPublishing(true);
+    call('documents.checkMethodVersion', { methodKey, version }).then(
+      (r) => setImpact(r),
+      (e) => setImpactError(toApiError(e)),
+    );
+  };
+
   const back = () => {
     if (dirty && !window.confirm('Des modifications ne sont pas enregistrées. Quitter l’éditeur sans les enregistrer ?')) return;
     onBack();
@@ -271,7 +359,7 @@ export function DraftEditor({
           <Button variant={dirty ? 'primary' : 'secondary'} disabled={busy || !dirty} onClick={() => void save()}>
             Enregistrer le brouillon
           </Button>
-          <Button variant="primary" disabled={busy} onClick={() => setPublishing(true)}>
+          <Button variant="primary" disabled={busy} onClick={() => void openPublish()}>
             Publier…
           </Button>
         </div>
@@ -342,6 +430,7 @@ export function DraftEditor({
         {tab === 'workflows' && <WorkflowsEditor def={def} onChange={setDef} selected={workflowIndex} onSelect={setWorkflowIndex} />}
         {tab === 'views' && <ViewsEditor def={def} onChange={setDef} />}
         {tab === 'phases' && <PhasesEditor def={def} onChange={setDef} />}
+        {tab === 'modules' && <ModulesEditor def={def} issues={moduleIssues} onChange={setDef} onNavigate={navigate} />}
         {tab === 'simulation' && (
           <div className="studio-panel">
             <h2>Contrôles de la méthode</h2>
@@ -355,7 +444,7 @@ export function DraftEditor({
       </div>
 
       {publishing && (
-        <PublishDialog def={def} issues={issues} report={report} busy={busy} error={error} onCancel={() => setPublishing(false)} onConfirm={() => void publish()} />
+        <PublishDialog def={def} issues={issues} report={report} impact={impact} impactError={impactError} busy={busy} error={error} onCancel={() => setPublishing(false)} onConfirm={() => void publish()} />
       )}
     </div>
   );
