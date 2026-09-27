@@ -510,7 +510,10 @@ describe('bibliothèque générique, association facultative, personnalisation, 
     const exported = await app.call('documents.exportTemplateFile', { versionId: kept.versions[0]!.id, targetPath: join(env.root, 'partage-fidele.docx') });
     expect(exported.removed).toEqual([]);
     expect(exported.sha256).toBe(sha256(readFileSync(kept.versions[0]!.absolutePath)));
+    // Un fichier de l'utilisateur voisin de la cible (`.part`) n'est jamais touché (CH-11, revue de la relance 3 de J).
+    writeFileSync(join(env.root, 'partage-anonyme.docx.part'), 'fichier de l’utilisateur');
     const shared = await app.call('documents.exportTemplateFile', { versionId: kept.versions[0]!.id, targetPath: join(env.root, 'partage-anonyme.docx'), anonymize: true });
+    expect(readFileSync(join(env.root, 'partage-anonyme.docx.part'), 'utf8')).toBe('fichier de l’utilisateur');
     expect(shared.removed).toEqual(expect.arrayContaining(['Auteur : Camille Martin', 'Société : Exemple SA']));
     expect(readPart(shared.path, 'docProps/core.xml')).not.toContain('Camille Martin');
     expect(readPart(kept.versions[0]!.absolutePath, 'docProps/core.xml')).toContain('Camille Martin');
