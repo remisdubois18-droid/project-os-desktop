@@ -586,4 +586,8 @@ de la relance 1, qu'une référence antérieure a été retirée).
 | D-8, D-9 | retenues (EC-21, EC-22) | à reprendre quand la coordination publiera l'indicateur | — |
 | H-3 (chantier H) : provenance à l'import d'un document | demande transmise | `documents.importFile.origin` facultatif `{ kind: 'import', importId, sourceLabel }`, enregistré par le noyau sur l'objet document | intégration « provenance d'un document importé (H-3) » |
 
-Vérifications : voir le journal (npm run verify, npm run licenses après fusion ≥ `0f3e73a`).
+Vérifications (après fusion de `origin/claude/cool-curie-c6snmd` en `cb19038`, qui intègre déjà les relances 1 à 3 de
+D) : `npm run verify` → typecheck OK, frontières conformes, 34 fichiers / 332 tests Vitest, 27 parcours e2e Electron
+réels (Linux, dont 3 parcours `documents.spec.ts` avec relance) ; `npm run licenses` → OK, aucune dépendance ajoutée.
+Word sous Windows : non vérifié. Statut : relance 4 réalisée et vérifiée sur la branche D ; intégration de la
+relance 4 sur l'assemblage à faire par la coordination.
