@@ -65,7 +65,8 @@
 - `src/core/contracts/api/connectors.ts` (méthodes `connectors.*`)
 - `src/core/connectors/**` (logique pure : connexions, comparaison, conflits, formats d'échange)
 - `src/backend/modules/connectors/**` (migrations `connectors.NNNN_nom`, service, état de synchronisation)
-- `src/renderer/features/connectors/**` (section d'espace « Connecteurs » ; aucun onglet de projet avant EC-21)
+- `src/renderer/features/connectors/**` (section d'espace « Connecteurs » ; onglet de projet « Connecteurs »
+  seulement pour un projet qui a une connexion, depuis la livraison d'EC-21 : LIV-20260927-0248-J-EC21)
 - `tests/unit/connectors*.test.ts`, `tests/integration/connectors*.test.ts`, `tests/e2e/connectors.spec.ts`,
   fichiers de test sous `tests/fixtures/connectors/`
 - `docs/chantiers/J-connecteurs.md`
@@ -84,9 +85,11 @@ provenance `connector` existe déjà dans le contrat des entités.
    jalons de phase et réunions, exportées dans un fichier lisible par les agendas courants ; identifiants stables pour
    que la mise à jour remplace les événements au lieu de les dupliquer.
 3. **Section « Connecteurs » de l'espace** (création d'une connexion pour un projet, état de chaque connexion :
-   dernière synchronisation, erreurs, conflits en attente, historique, reprise). **Pas d'onglet de projet** tant que
-   l'écart EC-21 (indicateur « le module a des données pour ce projet » dans `ProjectContext`, coordination) n'est
-   pas livré : la liste des onglets figée par `tests/e2e/tranche1.spec.ts` (ligne partagée, CH-23) ne change pas.
+   dernière synchronisation, erreurs, conflits en attente, historique, reprise) : entrée principale. **Onglet de
+   projet « Connecteurs »** permis depuis la livraison d'EC-21 (LIV-20260927-0248-J-EC21) **seulement** par
+   `isAvailable: (ctx) => ctx.moduleData.connectors === true`, avec `hasProjectData` déclaré dans le module backend
+   de J (une connexion existe pour le projet) : la liste des onglets figée par `tests/e2e/tranche1.spec.ts` (ligne
+   partagée, CH-23) ne change pas.
 4. Historique du projet lisible (`data.summary`) ; événements d'une synchronisation corrélés (`correlationId`).
 
 ## Critères de validation
@@ -106,6 +109,62 @@ provenance `connector` existe déjà dans le contrat des entités.
 Format du protocole `docs/coordination/README.md` (une entrée par question, ID stable `J-<n>`, statut exact
 `en attente d'une réponse`, session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut continuer).
 
+### J-1 — Libellés du Journal pour les événements des connecteurs
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier J — session session_01TmewG1KrtoHLBsLMRLpV79 — branche claude/chantier-j-connecteurs — commit 28b7bc9 — 2026-09-27T03:10Z
+- Session destinataire : session_01TmewG1KrtoHLBsLMRLpV79
+- Question exacte : « Ajouter aux libellés d'entité du Journal (`src/renderer/features/history/JournalPage.tsx`) `connector: 'Connecteur'` et `connector_sync: 'Synchronisation de connecteur'` ? »
+- Contexte : les événements du module portent `entityKind` `connector` (connexion créée, modifiée, retirée : actions du noyau `created`, `updated`, `archived`, déjà libellées) et `connector_sync` (synchronisation appliquée ou échouée : action `created`), tous avec `data.summary` ; l'historique du projet est donc lisible, mais le filtre « genre » du Journal affichera la clé brute.
+- Options : (a) libellés ajoutés par la coordination (fichier de la coordination) ; (b) statu quo (clé brute dans le Journal).
+- Bloqué : rien
+- Peut continuer : tout
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### J-2 — Écriture du tableur d'échange en XLSX
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier J — session session_01TmewG1KrtoHLBsLMRLpV79 — branche claude/chantier-j-connecteurs — commit 28b7bc9 — 2026-09-27T03:10Z
+- Session destinataire : session_01TmewG1KrtoHLBsLMRLpV79
+- Question exacte : « Faut-il un écrivain XLSX pour le tableur d'échange (ligne de registre `TECH.xlsx-ecriture` au nom de J), ou le CSV suffit-il en V1 ? »
+- Contexte : la fiche prévoit « à défaut, le tableur d'échange s'écrit en CSV » ; c'est ce qui est livré (CSV UTF-8 avec BOM, séparateur conservé, lisible et enregistrable par les tableurs courants). Une connexion refuse un fichier `.xlsx` avec un message qui invite à enregistrer la feuille en CSV. Un écrivain XLSX serait une fonction nouvelle (parties XML + `ZipWriter` de `src/backend/util/zip.ts`), sans dépendance.
+- Options : (a) CSV seul en V1 (livré) ; (b) ligne `TECH.xlsx-ecriture` attribuée à J, écrivain XLSX et lecture par `readSheet` de `src/core/imports/xlsx.ts` (réutilisée) ; (c) écrivain XLSX confié à un autre responsable.
+- Bloqué : format XLSX du tableur d'échange seulement
+- Peut continuer : tout le reste
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### J-3 — Documentation partagée à l'intégration
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier J — session session_01TmewG1KrtoHLBsLMRLpV79 — branche claude/chantier-j-connecteurs — commit 28b7bc9 — 2026-09-27T03:10Z
+- Session destinataire : session_01TmewG1KrtoHLBsLMRLpV79
+- Question exacte : « À l'intégration, la coordination peut-elle inscrire le module `connectors` dans `docs/ARCHITECTURE.md` §7 bis, le contrat `connectors.*` et la migration `connectors.0001_init` au journal de `docs/CONTRACTS.md`, et UC-39 dans `docs/STATUS.md` ? »
+- Contexte : fichiers de la coordination. Texte proposé pour §7 bis : « `connectors` (chantier J) — Connexions par fichier : tableur d'échange CSV bidirectionnel (maître par champ, conflits tranchés un à un), agenda ICS sortant — Tables `connector_connections`, `connector_links` (dernier état synchronisé), `connector_syncs` (trace immuable par déclencheurs) ; fichier écrit en dernier (temporaire puis renommage, version précédente sous `files/connectors/<connexion>/`) ; événements `connector` et `connector_sync` avec `data.summary`, corrélés à la synchronisation ; provenance `connector` ; confirmation de l'application = acceptation humaine (règle 5) ».
+- Options : (a) inscrit par la coordination à l'intégration ; (b) autre rédaction.
+- Bloqué : rien
+- Peut continuer : tout
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### J-4 — `tests/integration/module-data.test.ts` compare `moduleData` à l'identique
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier J — session session_01TmewG1KrtoHLBsLMRLpV79 — branche claude/chantier-j-connecteurs — commit 28b7bc9 — 2026-09-27T03:12Z
+- Session destinataire : session_01TmewG1KrtoHLBsLMRLpV79
+- Question exacte : « Remplacer, dans `tests/integration/module-data.test.ts` (lignes 29, 33 et 45), `expect(….moduleData).toEqual({ documents: X })` par `expect(….moduleData.documents).toBe(X)` (ou `toMatchObject`), pour que la déclaration de `hasProjectData` par un autre module ne casse pas le test ? »
+- Contexte : la livraison LIV-20260927-0248-J-EC21 demande à J de déclarer `hasProjectData` dans son module backend (fait). `moduleData` contient alors `{ documents, connectors }` et les trois assertions `toEqual` échouent : `npm run verify` sur la branche J = 1 test en échec (`module-data.test.ts:29`), tout le reste vert. Fichier de la coordination : J ne le modifie pas (règle 13). Preuve que le correctif suffit : `npm run verify` vert dans un arbre temporaire avec ce seul changement (journal ci-dessous).
+- Options : (a) assertions ciblées sur `documents` (proposé) ; (b) J retire `hasProjectData` et l'onglet de projet (contraire à la livraison EC-21).
+- Bloqué : `npm run verify` vert sur la branche J (un seul test) et donc l'intégration de J telle quelle
+- Peut continuer : tout le reste
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 - 2026-09-27 — fiche créée par la coordination (moment A de `docs/chantiers/controle/PROCEDURE.md`).
@@ -124,3 +183,15 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   `npx vitest run tests/unit/connectors.test.ts tests/integration/connectors.test.ts` (23 + 11 tests), mutation de
   la détection de conflit → 2 échecs (tests probants), puis `npm run check` (509 tests, chevauchements : aucun).
   Reste à faire : section « Connecteurs », e2e, compte rendu.
+- 2026-09-27T03:03Z — **LIV-20260927-0248-J-EC21 reçu** (écart EC-21 livré, `cbcb381`), lu dans `LIVRAISONS.md` de la
+  branche de coordination au moment de sa fusion (le message n'a pas été vu plus tôt dans la session). Fait : fusion
+  de `origin/claude/cool-curie-c6snmd` (`784af3e`) sans conflit ; `hasProjectData` du module backend (une connexion
+  existe pour le projet) ; onglet de projet « Connecteurs » (`isAvailable: (ctx) => ctx.moduleData.connectors ===
+  true`) ; section 3 et fichiers attribués de la fiche mis à jour. Vérifié : test d'intégration (`moduleData.connectors`
+  faux puis vrai), e2e `connectors.spec.ts` (onglet présent après relance) et `tranche1.spec.ts` (liste des onglets
+  inchangée) : 4 e2e passés.
+- 2026-09-27 — tranche 3 faite : section d'espace « Connecteurs » (création et modification d'une connexion, fichier
+  par dialogue natif, correspondances et maître par champ, analyse avec conflits et décisions par ligne, application
+  confirmée, état, historique, retrait motivé), e2e `tests/e2e/connectors.spec.ts`. Défaut trouvé par l'e2e et
+  corrigé : le choix d'un conflit s'affichait seulement au retour de l'analyse (bouton radio contrôlé par la réponse)
+  → choix affichés tout de suite. Questions J-1 à J-3 consignées (aucune bloquante).

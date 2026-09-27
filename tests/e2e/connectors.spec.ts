@@ -172,5 +172,12 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
   await expect(page.getByText('Rien à synchroniser : Project OS et le fichier sont à jour.')).toBeVisible();
   await shot(page, 'j04-apres-redemarrage');
+
+  // 9. Onglet de projet « Connecteurs » (écart EC-21) : présent parce que le projet a des connexions.
+  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await page.getByRole('tab', { name: 'Connecteurs' }).click();
+  const tab = page.getByRole('list', { name: 'Connexions du projet' });
+  await expect(tab.locator('li[data-connection="Suivi partagé"]')).toContainText('Appliquée');
+  await expect(tab.locator('li[data-connection="Agenda du projet"]')).toContainText('Agenda (ICS)');
   await app.close();
 });

@@ -74,7 +74,10 @@ async function connect(config: SpreadsheetConfig = CONFIG) {
 
 describe('connexion', () => {
   it('correspondances et maître par champ explicites, contrôlés ; fichier unique ; historique lisible', async () => {
+    // Écart EC-21 : l'onglet de projet « Connecteurs » n'apparaît que pour un projet qui a une connexion.
+    expect((await app.call('projects.get', { id: projectId })).moduleData.connectors).toBe(false);
     const c = await connect();
+    expect((await app.call('projects.get', { id: projectId })).moduleData.connectors).toBe(true);
     expect(c).toMatchObject({ kind: 'spreadsheet', typeKey: 'action', typeLabel: 'Action', lastSync: null, linked: 0, spreadsheet: CONFIG });
     await expect(connect()).rejects.toMatchObject({ code: 'VALIDATION', details: [{ message: expect.stringContaining('déjà utilisé') }] });
     await expect(

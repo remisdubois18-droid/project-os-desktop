@@ -15,6 +15,8 @@ const service = (s: WorkspaceSession) => s.service('connectors', (x) => new Conn
 
 export const connectorsModule: BackendModule = {
   id: 'connectors',
+  // Onglet de projet « Connecteurs » affiché seulement pour un projet qui a une connexion (écart EC-21).
+  hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM connector_connections WHERE project_id = ? LIMIT 1', projectId),
   migrations: connectorsMigrations,
   createHandlers: (ctx): Handlers<keyof ConnectorsApi & string> => ({
     'connectors.list': (p) => service(ctx.requireSession()).list(p ?? {}),

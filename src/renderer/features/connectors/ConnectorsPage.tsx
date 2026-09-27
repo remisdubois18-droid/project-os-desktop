@@ -15,7 +15,7 @@ import { SyncPanel } from './SyncPanel';
 
 type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'edit'; id: string } | { kind: 'sync'; id: string } | { kind: 'detail'; id: string };
 
-function StateCell({ c }: { c: ConnectorSummary }) {
+export function StateCell({ c }: { c: ConnectorSummary }) {
   if (!c.lastSync) return <Badge tone="neutral">Jamais synchronisée</Badge>;
   return (
     <div className="connectors-state">
