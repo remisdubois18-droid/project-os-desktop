@@ -7,6 +7,7 @@ import type { Item } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../contracts/method';
 import { findState, findType, findWorkflow, roleDate } from './method-model';
 import { evaluateRules } from './rules';
+import { OPEN_STATE_CATEGORIES } from './dashboard';
 
 export interface CockpitEntry {
   id: string;
@@ -85,7 +86,9 @@ export function viewCardEntries(
     .filter((i) => !i.deletedAt && typeKeys.includes(i.typeKey))
     .filter((i) => {
       const category = findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
-      return wanted ? category !== null && wanted.includes(category) : OPEN.includes(category);
+      // Sans catégorie (type sans workflow) : élément ouvert, retenu dès qu'un état ouvert l'est (NOUVEAU-C-10).
+      if (!wanted) return OPEN.includes(category);
+      return category === null ? wanted.some((c) => OPEN_STATE_CATEGORIES.includes(c)) : wanted.includes(category);
     })
     .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due', 'date', 'start')))
     .sort(byDateThenRef);

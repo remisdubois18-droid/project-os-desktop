@@ -124,7 +124,9 @@ describe('manifeste « project-os/extension » v1', () => {
     expect(isSafeEntryName('methods/a.json')).toBe(true);
     for (const n of ['/etc/passwd', 'a/../b', 'C:/x', 'a\\b', '', 'a//b', './a']) expect(isSafeEntryName(n)).toBe(false);
     // Règle commune des archives (CH-29, C-I-10) : segments utilisables sous Windows.
-    for (const n of ['templates/CON.docx', 'methods/nul.json', 'templates/a.', 'templates/a ', 'x'.repeat(201)]) expect(isSafeEntryName(n), n).toBe(false);
+    for (const n of ['templates/a.', 'templates/a ', 'x'.repeat(201)]) expect(isSafeEntryName(n), n).toBe(false);
+    // Nom réservé par Windows : accepté (archive d'une version antérieure), lu sous un nom portable (NOUVEAU-C-1).
+    for (const n of ['templates/CON.docx', 'methods/nul.json']) expect(isSafeEntryName(n), n).toBe(true);
   });
 });
 
@@ -167,7 +169,9 @@ describe('contrôle de l’archive', () => {
     // Entrée « dossier » : rien n'est écrit sous son nom, mais un chemin non sûr fait refuser l'archive (C-I-10).
     expect(checkArchive(m, [...ok, { name: 'templates/', size: 0, sha256: null }])).toEqual([]);
     expect(codes(checkArchive(m, [...ok, { name: '../hors/', size: 0, sha256: null }]))).toEqual(['unsafe_path']);
-    expect(codes(checkArchive(m, [...ok, { name: 'templates/AUX/', size: 0, sha256: null }]))).toEqual(['unsafe_path']);
+    expect(codes(checkArchive(m, [...ok, { name: 'templates/x./', size: 0, sha256: null }]))).toEqual(['unsafe_path']);
+    // Nom réservé par Windows : pas un chemin dangereux, l'archive n'est jamais extraite sous ses noms (NOUVEAU-C-1).
+    expect(checkArchive(m, [...ok, { name: 'templates/AUX/', size: 0, sha256: null }])).toEqual([]);
   });
 });
 

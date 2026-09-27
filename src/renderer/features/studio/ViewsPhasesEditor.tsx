@@ -3,7 +3,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import { VIEW_KINDS, type MethodDefinition, type PhaseDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
-import { move, uniqueKey } from '../../../core/studio/editing';
+import { move, uniqueKey, withoutViewCards } from '../../../core/studio/editing';
 import { moduleColumnsFor } from '../../../core/domain/view-columns';
 import { Button } from '../../components/ui';
 import { BUILTIN_COLUMNS, VIEW_KIND_LABELS } from './labels';
@@ -33,7 +33,13 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
         <Button size="sm" variant="ghost" aria-label={`Descendre la vue ${view.label}`} disabled={vi === def.views.length - 1} onClick={() => onChange({ ...def, views: move(def.views, vi, 1) })}>
           ↓
         </Button>
-        <Button size="sm" variant="danger" aria-label={`Retirer la vue ${view.label}`} onClick={() => onChange({ ...def, views: def.views.filter((_, i) => i !== vi) })}>
+        <Button
+          size="sm"
+          variant="danger"
+          aria-label={`Retirer la vue ${view.label}`}
+          title={def.dashboard?.cards.some((c) => c.kind === 'view' && c.view === view.key) ? 'Les encarts du tableau de bord qui listent cette vue sont retirés avec elle.' : undefined}
+          onClick={() => onChange(withoutViewCards({ ...def, views: def.views.filter((_, i) => i !== vi) }))}
+        >
           Retirer
         </Button>
       </div>

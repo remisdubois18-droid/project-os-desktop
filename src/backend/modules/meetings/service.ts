@@ -27,6 +27,7 @@ import type { FieldValues, Item, Project, Proposal } from '../../../core/contrac
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
+import { portableFileName } from '../../../core/domain/archive-paths';
 import { newId } from '../../../core/domain/ids';
 import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { buildMinutes } from '../../../core/meetings/minutes';
@@ -151,14 +152,9 @@ const toVersion = (r: MinutesRow): MinutesVersion => ({
   checksum: r.checksum,
 });
 
-/** Nom de fichier sûr sur Windows comme sous Linux. */
+/** Nom de fichier sûr sur Windows comme sous Linux : règle unique `portableFileName` (noms réservés évités, NOUVEAU-C-1). */
 export function safeFileName(name: string): string {
-  const cleaned = name
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^[.\s]+|[.\s]+$/g, '');
-  return (cleaned || 'fichier').slice(0, 120);
+  return portableFileName(name, 'fichier', 120);
 }
 
 const ioCode = (e: unknown): string | null => (e && typeof e === 'object' && 'code' in e ? String((e as { code: unknown }).code) : null);

@@ -11,6 +11,7 @@ import { viewCardEntries } from '../../src/core/domain/cockpit';
 import { MODULE_DASHBOARD_CARDS, dashboardCardLabel, defaultDashboard } from '../../src/core/domain/dashboard';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { simpleMethod } from '../../src/core/methods/builtin';
+import { removeObjectType, withoutViewCards } from '../../src/core/studio/editing';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 
 const def: MethodDefinition = simpleMethod;
@@ -52,13 +53,17 @@ describe('composition du tableau de bord', () => {
       'En retard',
       'Blocages',
       'Décisions attendues',
+      // Encart possible pour toute méthode, affiché selon le projet (documents sans type « document », NOUVEAU-C-9).
+      'Documents à examiner',
       'À vérifier',
       'Propositions à valider',
       'Dernières modifications',
     ]);
     const withRisks = withRecommendedRisks(def);
     const cards = defaultDashboard(withRisks);
-    expect(cards.map((c) => (c.kind === 'module' ? `module:${c.key}` : c.kind === 'builtin' ? c.key : c.view)).slice(6, 9)).toEqual(['decisions', 'module:risks', 'alertes']);
+    expect(cards.map((c) => (c.kind === 'module' ? `module:${c.key}` : c.kind === 'builtin' ? c.key : c.view)).slice(6, 10)).toEqual(['decisions', 'module:risks', 'module:documents', 'alertes']);
+    // « Composer » à partir du défaut garde l'encart des documents : la composition est valide.
+    expect(issuesOf({ ...def, dashboard: { cards: defaultDashboard(def) } })).toEqual([]);
   });
 
   it('une composition valide passe la validation et la forme du format', () => {
@@ -94,7 +99,7 @@ describe('composition du tableau de bord', () => {
     expect(issuesOf(bad)).toEqual([
       'Encart en double dans le tableau de bord : « En retard ».',
       'Encart de module inconnu : meteo (encarts disponibles : risks, finance, documents).',
-      'L’encart « Risques principaux » exige un type d’objet qui porte l’usage « risk » : aucun type de la méthode ne le porte.',
+      'L’encart « Risques principaux » exige un type d’objet qui porte l’usage « Risque (module Risques : matrice et registre) » : aucun type de la méthode ne le porte.',
       'L’encart de liste cite une vue inconnue : inconnue.',
     ]);
     expect(issuesOf({ ...withRecommendedRisks(def), dashboard: { cards: [{ kind: 'module', key: 'risks' }] } })).toEqual([]);
@@ -117,12 +122,40 @@ describe('encart « liste d’une vue »', () => {
     expect(r.entries[0]).toMatchObject({ stateLabel: 'À faire', date: '2026-10-01' });
   });
 
+  it('un type sans workflow compte comme ouvert, avec ou sans états choisis (NOUVEAU-C-10)', () => {
+    const free: MethodDefinition = { ...def, objectTypes: def.objectTypes.map((t) => (t.key === 'decision' ? (({ workflow: _w, ...rest }) => rest)(t) : t)) };
+    const open = viewCardEntries(free, ['decision'], [d1], { limit: 6 });
+    expect(open.total).toBe(1);
+    expect(viewCardEntries(free, ['decision'], [d1], { categories: ['todo', 'active'], limit: 6 }).total).toBe(1);
+    expect(viewCardEntries(free, ['decision'], [d1], { categories: ['active'], limit: 6 }).total).toBe(1);
+    expect(viewCardEntries(free, ['decision'], [d1], { categories: ['done'], limit: 6 }).total).toBe(0);
+  });
+
   it('catégories choisies et limite : total conservé', () => {
     expect(viewCardEntries(def, ['action'], items, { categories: ['active'], limit: 6 }).entries.map((e) => e.ref)).toEqual([a1.ref, a4.ref]);
     expect(viewCardEntries(def, ['action'], items, { categories: ['done'], limit: 6 }).entries.map((e) => e.ref)).toEqual([a3.ref]);
     const limited = viewCardEntries(def, ['action', 'decision'], items, { limit: 2 });
     expect(limited.total).toBe(4);
     expect(limited.entries).toHaveLength(2);
+  });
+});
+
+describe('Studio : retrait d’un type ou d’une vue (NOUVEAU-C-12)', () => {
+  it('les encarts qui listent une vue disparue sont retirés avec elle ; plus aucun encart : tableau de bord par défaut', () => {
+    const composed: MethodDefinition = {
+      ...def,
+      dashboard: { cards: [{ kind: 'builtin', key: 'retards' }, { kind: 'view', view: 'decisions' }] },
+    };
+    const onlyDecisions = composed.views.filter((v) => v.typeKeys.length === 1 && v.typeKeys[0] === 'decision').map((v) => v.key);
+    expect(onlyDecisions).toContain('decisions');
+    const after = removeObjectType(composed, 'decision');
+    expect(after.views.some((v) => v.key === 'decisions')).toBe(false);
+    expect(after.dashboard?.cards).toEqual([{ kind: 'builtin', key: 'retards' }]);
+    // Retirer ce type peut laisser d'autres références à corriger ailleurs, jamais dans le tableau de bord.
+    const v = validateMethodDefinition(after);
+    expect(v.ok ? [] : v.issues.filter((i) => i.path?.startsWith('dashboard'))).toEqual([]);
+    const onlyView: MethodDefinition = { ...def, dashboard: { cards: [{ kind: 'view', view: 'decisions' }] } };
+    expect(withoutViewCards({ ...onlyView, views: onlyView.views.filter((v) => v.key !== 'decisions') }).dashboard).toBeUndefined();
   });
 });
 

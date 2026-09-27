@@ -6,6 +6,7 @@
 import type { Issue } from '../contracts/errors';
 import type { DashboardBuiltinCard, DashboardCardDef, MethodDefinition, StateCategory, Trait } from '../contracts/method';
 import { DASHBOARD_BUILTIN_CARDS } from '../contracts/method';
+import { TRAIT_LABELS } from './method-model';
 
 export const BUILTIN_CARD_LABELS: Record<DashboardBuiltinCard, string> = {
   avancement: 'Avancement',
@@ -22,25 +23,30 @@ export const BUILTIN_CARD_LABELS: Record<DashboardBuiltinCard, string> = {
 
 /**
  * Encarts apportés par les modules d'interface, avec le trait de type qui les rend utiles (même condition que leur
- * affichage). Un test vérifie que chaque encart enregistré par un module figure ici.
+ * affichage). `anyMethod` : encart possible pour toute méthode, affiché selon le projet (Documents à examiner : un
+ * projet peut avoir des documents sans type « document », EC-21 ; revue NOUVEAU-C-9). Un test vérifie que chaque
+ * encart enregistré par un module figure ici.
  */
-export const MODULE_DASHBOARD_CARDS: readonly { key: string; label: string; trait: Trait }[] = [
+export const MODULE_DASHBOARD_CARDS: readonly { key: string; label: string; trait: Trait; anyMethod?: boolean }[] = [
   { key: 'risks', label: 'Risques principaux', trait: 'risk' },
   { key: 'finance', label: 'Budget', trait: 'cost' },
-  { key: 'documents', label: 'Documents à examiner', trait: 'document' },
+  { key: 'documents', label: 'Documents à examiner', trait: 'document', anyMethod: true },
 ];
 
-/** Catégories d'état d'une liste de vue sans filtre : éléments ouverts (les types sans workflow sont compris). */
-export const DEFAULT_VIEW_CARD_CATEGORIES: readonly StateCategory[] = ['todo', 'active'];
+/**
+ * Un élément sans catégorie d'état (type sans workflow) est un élément ouvert : il figure dans une liste de vue sans
+ * filtre, et dans une liste filtrée dès qu'un état ouvert (« À faire » ou « En cours ») est retenu (revue NOUVEAU-C-10).
+ */
+export const OPEN_STATE_CATEGORIES: readonly StateCategory[] = ['todo', 'active'];
 
 /** Nombre d'éléments listés par défaut dans un encart de vue. */
 export const DEFAULT_VIEW_CARD_LIMIT = 6;
 
 const hasTrait = (def: MethodDefinition, trait: Trait) => def.objectTypes.some((t) => t.traits.includes(trait));
 
-/** Encarts de modules utiles pour cette méthode (un type porte le trait du module). */
-export function moduleCardsFor(def: MethodDefinition): { key: string; label: string; trait: Trait }[] {
-  return MODULE_DASHBOARD_CARDS.filter((c) => hasTrait(def, c.trait));
+/** Encarts de modules possibles pour cette méthode (un type porte le trait du module, ou encart pour toute méthode). */
+export function moduleCardsFor(def: MethodDefinition): { key: string; label: string; trait: Trait; anyMethod?: boolean }[] {
+  return MODULE_DASHBOARD_CARDS.filter((c) => c.anyMethod || hasTrait(def, c.trait));
 }
 
 /**
@@ -77,8 +83,8 @@ export function checkDashboard(def: MethodDefinition): Issue[] {
       const known = MODULE_DASHBOARD_CARDS.find((c) => c.key === card.key);
       if (!known) {
         issues.push({ path, message: `Encart de module inconnu : ${card.key} (encarts disponibles : ${MODULE_DASHBOARD_CARDS.map((c) => c.key).join(', ')}).` });
-      } else if (!hasTrait(def, known.trait)) {
-        issues.push({ path, message: `L’encart « ${known.label} » exige un type d’objet qui porte l’usage « ${known.trait} » : aucun type de la méthode ne le porte.` });
+      } else if (!known.anyMethod && !hasTrait(def, known.trait)) {
+        issues.push({ path, message: `L’encart « ${known.label} » exige un type d’objet qui porte l’usage « ${TRAIT_LABELS[known.trait]} » : aucun type de la méthode ne le porte.` });
       }
     }
     if (card.kind === 'view' && !def.views.some((v) => v.key === card.view)) {

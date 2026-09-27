@@ -423,3 +423,9 @@ taille d'une extension recontrôlée sur les octets lus (le fichier a pu grandir
 provoqué par un test) ; `requireAbsolute`, `errorMessages` et les libellés du statut d'une version de méthode en un
 seul exemplaire. Reste consigné en limite : les dossiers temporaires d'une inspection ou d'une création interrompue
 brutalement ne sont pas nettoyés au démarrage (dossier temporaire du système).
+
+Révision (même jour, revue indépendante des tranches de la coordination, NOUVEAU-C-1) : le refus des noms réservés de
+Windows à la création et à la restauration rendait des sauvegardes antérieures non restaurables et faisait refuser la
+sauvegarde d'un espace dont l'import avait gardé un tel nom. Le refus ne s'applique plus qu'à la restauration sous
+Windows ; les fichiers écrits par le logiciel portent un nom portable. Détail :
+`docs/chantiers/controle/revue-2026-09-27-coordination.md`.

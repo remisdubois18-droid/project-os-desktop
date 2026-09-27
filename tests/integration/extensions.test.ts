@@ -211,6 +211,20 @@ describe('installation, gestion, désinstallation', () => {
 });
 
 describe('création d’une extension depuis l’espace (partage)', () => {
+  it('nom de modèle réservé par Windows : fichier portable à la création, archive antérieure acceptée (NOUVEAU-C-1, C-2)', async () => {
+    await app.call('methods.importDefinition', { definition: neutralMethod('2.0.0', 'partage.suivi', 'Suivi partagé') });
+    const tpl = await app.call('documents.importTemplate', { sourcePath: neutralDocx(env.root, 'aux.docx'), name: 'Aux', metadata: 'keep' });
+    const target = file('reserve.posext');
+    await app.call('extensions.create', { targetPath: target, id: 'partage.reserve', name: 'Réservé', version: '1.0.0', methods: [], templates: [{ templateId: tpl.id, anonymize: false }] });
+    const zip = ZipReader.open(target);
+    expect(zip.entries.map((e) => e.name)).toEqual(['extension.json', 'templates/aux_.docx']);
+    zip.close();
+    // Archive d'une version antérieure nommant son fichier `aux.docx` : inspectée et installée, jamais refusée en bloc.
+    const older = buildExtension(file('ancienne.posext'), { id: 'ancienne.reserve', templates: [{ name: 'Aux', docx: neutralDocx(env.root, 'b.docx'), file: 'templates/aux.docx' }] });
+    const { inspection } = await install(older);
+    expect(inspection.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
+  });
+
   it('méthode publiée et modèle anonymisé → fichier inspecté et installé dans un autre espace', async () => {
     await app.call('methods.importDefinition', { definition: neutralMethod('2.0.0', 'partage.suivi', 'Suivi partagé') });
     const tpl = await app.call('documents.importTemplate', { sourcePath: neutralDocx(env.root, 'perso.docx', true), name: 'Compte rendu', metadata: 'keep' });

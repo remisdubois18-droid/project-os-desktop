@@ -153,15 +153,30 @@ if (!app.requestSingleInstanceLock()) {
     b.onChange((notices) => send('data.changed', notices));
     b.onWorkspaceChanged((info) => send('workspace.changed', info));
     b.onWorkspaceOpening((opening) => send('workspace.opening', opening));
-    // Réouverture asynchrone (EC-25) : la fenêtre s'affiche pendant une éventuelle sauvegarde de sécurité.
-    void b.reopenLast();
+    // Réouverture annoncée avant la fenêtre, lancée une fois la fenêtre affichée (EC-25, revue NOUVEAU-C-5) : son
+    // premier pas synchrone (contrôle et instantané de la base) ne retarde plus l'affichage.
+    const reopen = b.prepareReopen() !== null;
     buildMenu();
     createWindow();
+    if (reopen) mainWindow?.once('show', () => setImmediate(() => void b.reopenLast()));
   });
 
   app.on('window-all-closed', () => app.quit());
-  app.on('will-quit', () => {
-    backend?.dispose();
+  let shuttingDown = false;
+  app.on('will-quit', (event) => {
+    const b = backend;
+    if (!b) return;
+    if (b.isOpening && !shuttingDown) {
+      // Ouverture en cours (revue NOUVEAU-C-6) : annulée puis attendue, pour libérer verrou et base avant de quitter.
+      event.preventDefault();
+      shuttingDown = true;
+      void b.shutdown().finally(() => {
+        backend = null;
+        app.quit();
+      });
+      return;
+    }
+    b.dispose();
     backend = null;
   });
 }

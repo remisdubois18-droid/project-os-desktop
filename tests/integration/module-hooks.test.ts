@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -228,6 +228,70 @@ describe('ouverture qui met l’espace à jour (EC-25)', () => {
     expect(await opening).toMatchObject({ info: null, error: { code: 'CANCELLED' } });
     expect(v2.currentSession).toBeNull();
     expect(existsSync(join(dir, '.project-os.lock'))).toBe(false);
+  });
+});
+
+describe('ouverture d’un espace : suites de la revue de la coordination (NOUVEAU-C-4 à C-8)', () => {
+  it('arrêt attendu (shutdown) : l’ouverture s’achève avant, verrou et base libérés ; fermeture refusée pendant l’ouverture', async () => {
+    const { root, dir } = await workspaceV1();
+    const g = gatedHook();
+    const deaf: BackendModule = {
+      id: 'demo',
+      migrations: [demoMigration],
+      beforeMigrate: async () => {
+        g.started();
+        await g.gate;
+      },
+    };
+    const v2 = makeApp(root, [...BACKEND_MODULES, deaf]);
+    const opening = v2.reopenLast();
+    await g.reached;
+    expect(v2.isOpening).toBe(true);
+    // Fermer pendant l'ouverture : refusé, la demande serait sans effet (C-8).
+    await expect(v2.call('workspace.close')).rejects.toMatchObject({ code: 'CONFLICT' });
+    let stopped = false;
+    const stopping = v2.shutdown().then(() => (stopped = true));
+    await new Promise((r) => setTimeout(r, 20));
+    // Le crochet ignore l'annulation : l'arrêt attend sa fin au lieu de laisser le verrou pris (C-6).
+    expect(stopped).toBe(false);
+    expect(existsSync(join(dir, '.project-os.lock'))).toBe(true);
+    g.release();
+    await stopping;
+    expect(await opening).toMatchObject({ info: null, error: { code: 'CANCELLED' } });
+    expect(v2.isOpening).toBe(false);
+    expect(v2.currentSession).toBeNull();
+    expect(existsSync(join(dir, '.project-os.lock'))).toBe(false);
+  });
+
+  it('réouverture annoncée avant la fenêtre ; sa fin toujours signalée ; son échec ne réapparaît pas après une autre ouverture', async () => {
+    const { root, dir } = await workspaceV1();
+    const v2 = makeApp(root, BACKEND_MODULES);
+    const events: (WorkspaceOpening | null)[] = [];
+    v2.onWorkspaceOpening((s) => events.push(s));
+    expect(v2.prepareReopen()).toBe(dir);
+    expect(await v2.call('app.startup')).toMatchObject({ lastWorkspace: dir, reopening: true, reopenError: null });
+    // Réouverture sans mise à jour : aucune progression, mais la fin est signalée à l'écran qui l'attend (C-5).
+    expect((await v2.reopenLast()).info?.directory).toBe(dir);
+    expect(events).toEqual([null]);
+    expect(await v2.call('app.startup')).toMatchObject({ reopening: false, reopenError: null });
+    await v2.call('workspace.close');
+    v2.dispose();
+
+    // Échec de la réouverture (dossier disparu), puis autre ouverture : l'échec du démarrage est oublié (C-4).
+    const moved = `${dir}-deplace`;
+    renameSync(dir, moved);
+    const v4 = makeApp(root, BACKEND_MODULES);
+    v4.settings.update((x) => {
+      x.lastWorkspace = dir;
+    });
+    expect((await v4.reopenLast()).error).not.toBeNull();
+    expect((await v4.call('app.startup')).reopenError).not.toBeNull();
+    await v4.call('workspace.open', { directory: moved });
+    expect((await v4.call('app.startup')).reopenError).toBeNull();
+    await v4.call('workspace.close');
+    await expect(v4.call('workspace.open', { directory: join(root, 'absent') })).rejects.toBeTruthy();
+    expect((await v4.call('app.startup')).reopenError).toBeNull();
+    v4.dispose();
   });
 });
 

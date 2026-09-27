@@ -15,7 +15,7 @@
  */
 import { z } from 'zod';
 import type { Issue } from '../contracts/errors';
-import { isSafeArchivePath } from '../domain/archive-paths';
+import { isSafeArchivePath, windowsReservedSegment } from '../domain/archive-paths';
 
 export const BACKUP_FORMAT = 'project-os/backup';
 export const BACKUP_FORMAT_VERSION = 1;
@@ -98,13 +98,24 @@ export function parseBackupManifest(raw: unknown): ManifestParse {
 
 /**
  * Chemin d'entrée sûr : règle commune des archives (`isSafeArchivePath` : relatif, séparateur `/`, sans `..` ni
- * segment vide, sans caractère réservé, segments utilisables sous Windows), limité aux éléments du format
- * (manifestes, base, `files/…`).
+ * segment vide, sans caractère réservé, sans point ni espace final de segment), limité aux éléments du format
+ * (manifestes, base, `files/…`). Un nom réservé par Windows n'y est pas refusé (NOUVEAU-C-1) : voir
+ * `unwritableEntries`, contrôlé à la restauration sous Windows seulement.
  */
 export function isSafeEntryPath(path: string): boolean {
   if (!isSafeArchivePath(path, 1024)) return false;
   if (path === BACKUP_MANIFEST_ENTRY || path === WORKSPACE_MANIFEST_ENTRY || path === DB_ENTRY) return true;
   return path.startsWith(FILES_PREFIX) && path.split('/').length >= 2;
+}
+
+/**
+ * Entrées qu'une restauration ne pourrait pas écrire sur le système `platform` : noms de périphériques réservés par
+ * Windows (`nul.txt`, `COM1.docx`…), qu'un espace créé sous macOS ou Linux peut contenir. La sauvegarde reste valide
+ * et restaurable ailleurs ; seule la restauration sous Windows est refusée, avant toute écriture (revue NOUVEAU-C-1).
+ */
+export function unwritableEntries(paths: string[], platform: string): string[] {
+  if (platform !== 'win32') return [];
+  return paths.filter((p) => windowsReservedSegment(p) !== null);
 }
 
 /** Vrai si le chemin (relatif à l'espace) fait partie des sauvegardes automatiques, exclues des archives. */

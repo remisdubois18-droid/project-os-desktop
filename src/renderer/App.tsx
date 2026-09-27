@@ -18,16 +18,22 @@ export function App() {
   useEffect(() => {
     if (!hasBridge()) return;
     let active = true;
-    // Un événement d'ouverture reçu avant la réponse initiale la rend périmée.
+    // Un événement reçu avant la réponse initiale la rend périmée : ouverture en cours (EC-25) comme espace ouvert ou
+    // fermé (revue NOUVEAU-C-7, l'espace rouvert entre les deux appels initiaux n'est pas écrasé).
     let openingEventSeen = false;
+    let workspaceEventSeen = false;
     Promise.all([call('workspace.current'), call('app.startup')]).then(([current, startup]) => {
       if (!active) return;
-      setWorkspace(current);
-      setStartupError(current ? null : startup.reopenError);
+      // Réouverture du démarrage pas encore terminée (NOUVEAU-C-5) : l'écran de chargement reste jusqu'à sa fin.
+      if (!workspaceEventSeen && (current || !startup.reopening)) {
+        setWorkspace(current);
+        setStartupError(current ? null : startup.reopenError);
+      }
       setStartupDirectory(startup.lastWorkspace);
       if (!openingEventSeen) setOpening(startup.opening);
     });
     const off = onAppEvent('workspace.changed', (info) => {
+      workspaceEventSeen = true;
       setWorkspace(info);
       if (info) setStartupError(null);
     });
@@ -35,9 +41,12 @@ export function App() {
       openingEventSeen = true;
       setOpening(status);
       if (status) return;
-      // Fin d'une ouverture : l'échec éventuel de la réouverture du démarrage est affiché sur l'accueil.
+      // Fin d'une ouverture (ou de la réouverture du démarrage) : l'échec éventuel de la réouverture du démarrage est
+      // affiché sur l'accueil ; un écran encore en chargement le quitte.
       void Promise.all([call('workspace.current'), call('app.startup')]).then(([current, startup]) => {
-        if (active && !current) setStartupError(startup.reopenError);
+        if (!active || current) return;
+        setWorkspace((w) => (w === undefined ? null : w));
+        setStartupError(startup.reopenError);
       });
     });
     return () => {

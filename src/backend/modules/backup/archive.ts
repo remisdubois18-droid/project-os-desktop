@@ -31,6 +31,7 @@ import {
   isExcludedFromBackup,
   isSafeEntryPath,
   migrationCompatibility,
+  unwritableEntries,
   parseBackupManifest,
   type BackupEntry,
   type BackupManifest,
@@ -415,6 +416,15 @@ export async function verifyArchive(path: string, opts: VerifyOptions): Promise<
 
   const total = content.reduce((n, e) => n + e.size, 0);
   if (opts.extractTo) {
+    // Nom réservé par Windows (espace venu de macOS ou Linux) : restauration refusée sur ce poste avant toute écriture.
+    const unwritable = unwritableEntries(content.map((e) => e.name), process.platform);
+    if (unwritable.length > 0) {
+      throw new PosError(
+        'VALIDATION',
+        `Cette sauvegarde contient ${unwritable.length === 1 ? 'un fichier dont le nom est réservé' : `${unwritable.length} fichiers dont le nom est réservé`} par Windows (${unwritable.slice(0, 3).join(', ')}${unwritable.length > 3 ? '…' : ''}) : elle ne peut pas être restaurée sur ce poste. Rien n’a été modifié. La sauvegarde reste intacte : restaurez-la sur un poste macOS ou Linux, renommez ces fichiers, puis refaites une sauvegarde.`,
+        { paths: unwritable },
+      );
+    }
     const free = freeSpace(opts.extractTo);
     if (free !== null && free < total + 16 * 1024 * 1024) {
       throw new PosError('VALIDATION', `Espace disque insuffisant pour restaurer : ${formatBytesFr(total)} nécessaires, ${formatBytesFr(free)} disponibles.`, {

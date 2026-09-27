@@ -246,7 +246,8 @@ export const coreParams = {
 export interface CoreResults {
   'app.info': AppInfo;
   /** `opening` : réouverture du dernier espace encore en cours de mise à jour (EC-25), sinon `null`. */
-  'app.startup': { lastWorkspace: string | null; reopenError: PosErrorData | null; opening: WorkspaceOpening | null };
+  /** `reopening` : réouverture du démarrage annoncée et pas encore terminée (sa fin est signalée par `workspace.opening` à `null`). */
+  'app.startup': { lastWorkspace: string | null; reopenError: PosErrorData | null; opening: WorkspaceOpening | null; reopening: boolean };
   'profile.get': Actor;
   'profile.update': Actor;
   'workspace.current': WorkspaceInfo | null;

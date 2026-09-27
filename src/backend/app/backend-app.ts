@@ -12,7 +12,7 @@ import { ApiDispatcher, toErrorData } from '../api/dispatcher';
 import { BACKEND_MODULES } from '../modules/registry';
 import type { BackendModule, HandlerTable, ModuleContext } from '../modules/types';
 import { MANIFEST_FILE } from '../workspace/layout';
-import { WorkspaceManager, openingCancelledError, workspaceInfo, type OpeningStep } from '../workspace/manager';
+import { WorkspaceManager, workspaceInfo, type OpeningStep } from '../workspace/manager';
 import type { Clock, WorkspaceSession } from '../workspace/session';
 import type { LockTakeOver } from '../workspace/lock';
 import { AppSettingsStore, MAX_RECENT } from './settings';
@@ -43,6 +43,8 @@ interface Opening {
   controller: AbortController;
   step: OpeningStep | null;
   lastEmit: number;
+  /** Résolue quand l'ouverture est finie (réussie, échouée ou annulée) et l'espace rattaché le cas échéant. */
+  settled: Promise<void>;
 }
 
 export function sanitizeFileName(name: string): string {
@@ -61,7 +63,8 @@ export class BackendApp {
   private readonly openingListeners = new Set<(o: WorkspaceOpening | null) => void>();
   private startup: { lastWorkspace: string | null; reopenError: PosErrorData | null } = { lastWorkspace: null, reopenError: null };
   private opening: Opening | null = null;
-  private disposed = false;
+  /** Réouverture du démarrage annoncée (`prepareReopen`) et pas encore terminée (revue NOUVEAU-C-5). */
+  private reopening = false;
 
   constructor(readonly opts: BackendAppOptions) {
     this.settings = new AppSettingsStore(opts.settingsDir);
@@ -186,7 +189,16 @@ export class BackendApp {
   createWorkspace(directory: string, name: string): WorkspaceInfo {
     this.refuseWhileOpening();
     this.closeWorkspace();
+    this.forgetReopenError();
     return this.attach(this.manager.create(directory, name, this.profile()));
+  }
+
+  /**
+   * Une autre ouverture est demandée : l'échec de la réouverture du démarrage n'est plus d'actualité et ne doit pas
+   * réapparaître après l'échec ou l'annulation d'une ouverture ultérieure (revue NOUVEAU-C-4).
+   */
+  private forgetReopenError(): void {
+    this.startup = { ...this.startup, reopenError: null };
   }
 
   /**
@@ -198,7 +210,10 @@ export class BackendApp {
     if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
     this.refuseWhileOpening();
     this.closeWorkspace();
-    const opening: Opening = { directory: target, startedAt: new Date().toISOString(), controller: new AbortController(), step: null, lastEmit: 0 };
+    this.forgetReopenError();
+    let settle!: () => void;
+    const settled = new Promise<void>((done) => (settle = done));
+    const opening: Opening = { directory: target, startedAt: new Date().toISOString(), controller: new AbortController(), step: null, lastEmit: 0, settled };
     this.opening = opening;
     try {
       const session = await this.manager.open(target, this.profile(), {
@@ -206,15 +221,17 @@ export class BackendApp {
         signal: opening.controller.signal,
         onProgress: (step) => this.reportOpening(opening, step),
       });
-      if (this.disposed) {
-        session.close();
-        throw openingCancelledError();
-      }
       return this.attach(session);
     } finally {
       this.opening = null;
       if (opening.step) this.emitOpening(null);
+      settle();
     }
+  }
+
+  /** Vrai pendant une ouverture d'espace (mise à jour comprise), pour attendre sa fin avant de quitter (NOUVEAU-C-6). */
+  get isOpening(): boolean {
+    return this.opening !== null;
   }
 
   /** Ouverture en cours qui met l'espace à jour (EC-25), sinon `null`. */
@@ -248,7 +265,12 @@ export class BackendApp {
     for (const l of this.openingListeners) l(status);
   }
 
+  /**
+   * Ferme l'espace ouvert. Refusé pendant une ouverture (revue NOUVEAU-C-8) : la demande serait sans effet, l'espace
+   * en cours d'ouverture s'ouvrant ensuite ; l'ouverture s'annule par `cancelOpening`.
+   */
   closeWorkspace(): null {
+    this.refuseWhileOpening();
     if (!this.session) return null;
     this.detach();
     this.settings.update((s) => {
@@ -273,24 +295,43 @@ export class BackendApp {
   }
 
   /**
-   * Réouvre le dernier espace utilisé au démarrage (UC-02). En cas d'échec, l'erreur est
-   * retournée pour être affichée ; les réglages ne sont pas effacés.
+   * Annonce la réouverture du démarrage (lecture des réglages seulement, avant la création de la fenêtre) : l'écran
+   * chargé avant qu'elle ne commence sait qu'elle aura lieu (`app.startup.reopening`) et attend sa fin au lieu
+   * d'afficher l'accueil (revue NOUVEAU-C-5). Rend le dossier à rouvrir, `null` s'il n'y en a pas.
    */
-  async reopenLast(): Promise<{ info: WorkspaceInfo | null; error: PosErrorData | null }> {
+  prepareReopen(): string | null {
     const last = this.settings.get().lastWorkspace;
     this.startup = { lastWorkspace: last, reopenError: null };
+    this.reopening = !!last;
+    return last;
+  }
+
+  /**
+   * Réouvre le dernier espace utilisé au démarrage (UC-02), une fois la fenêtre affichée (NOUVEAU-C-5). En cas
+   * d'échec, l'erreur est retournée pour être affichée ; les réglages ne sont pas effacés. La fin de la réouverture
+   * est toujours signalée (`workspace.opening` à `null`), réussie ou non, pour l'écran qui l'attend.
+   */
+  async reopenLast(): Promise<{ info: WorkspaceInfo | null; error: PosErrorData | null }> {
+    const last = this.reopening ? this.startup.lastWorkspace : this.prepareReopen();
     if (!last) return { info: null, error: null };
     try {
       return { info: await this.openWorkspace(last), error: null };
     } catch (e) {
-      this.startup.reopenError = toErrorData(e);
-      return { info: null, error: this.startup.reopenError };
+      const error = toErrorData(e);
+      this.startup = { ...this.startup, reopenError: error };
+      return { info: null, error };
+    } finally {
+      this.reopening = false;
+      this.emitOpening(null);
     }
   }
 
-  /** `opening` : ouverture en cours qui met l'espace à jour, pour l'écran chargé pendant la réouverture (EC-25). */
-  startupStatus(): { lastWorkspace: string | null; reopenError: PosErrorData | null; opening: WorkspaceOpening | null } {
-    return { ...this.startup, opening: this.openingStatus() };
+  /**
+   * `opening` : ouverture en cours qui met l'espace à jour, pour l'écran chargé pendant la réouverture (EC-25) ;
+   * `reopening` : réouverture du démarrage annoncée et pas encore terminée.
+   */
+  startupStatus(): { lastWorkspace: string | null; reopenError: PosErrorData | null; opening: WorkspaceOpening | null; reopening: boolean } {
+    return { ...this.startup, opening: this.openingStatus(), reopening: this.reopening };
   }
 
   recent(): RecentWorkspace[] {
@@ -311,10 +352,25 @@ export class BackendApp {
     return candidate;
   }
 
+  /**
+   * Arrêt immédiat : une ouverture en cours est annulée et se termine d'elle-même (l'espace n'est pas modifié, son
+   * verrou est libéré au terme de l'annulation). Pour attendre ce terme avant de quitter : `shutdown`.
+   */
   dispose(): void {
-    this.disposed = true;
-    // Une ouverture en cours s'arrête : l'espace n'est pas modifié, son verrou est libéré.
     this.opening?.controller.abort();
+    this.detach();
+  }
+
+  /**
+   * Arrêt de l'application (NOUVEAU-C-6) : une ouverture en cours est annulée puis attendue (si la mise à jour de
+   * l'espace a déjà commencé, elle se termine), puis l'espace est fermé : verrou et base libérés avant de quitter.
+   */
+  async shutdown(): Promise<void> {
+    const o = this.opening;
+    if (o) {
+      o.controller.abort();
+      await o.settled;
+    }
     this.detach();
   }
 }

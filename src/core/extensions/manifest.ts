@@ -109,7 +109,11 @@ const blocking = (code: string, message: string, contributionId?: string): Exten
   ...(contributionId !== undefined ? { contributionId } : {}),
 });
 
-/** Nom de fichier sûr dans l'archive : règle commune des archives (`isSafeArchivePath`), 200 caractères au plus. */
+/**
+ * Nom de fichier sûr dans l'archive : règle commune des archives (`isSafeArchivePath`), 200 caractères au plus. Un nom
+ * réservé par Windows n'est pas refusé (NOUVEAU-C-1) : l'archive n'est jamais extraite sous ses noms d'entrée, chaque
+ * contribution est lue sous un nom portable (`avoidReservedName`).
+ */
 export function isSafeEntryName(name: string): boolean {
   return isSafeArchivePath(name, 200);
 }

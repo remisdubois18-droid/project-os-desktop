@@ -117,13 +117,22 @@ export function removeTypeField(def: MethodDefinition, typeKey: string, fieldKey
 
 /** Retire un type d'objet et ses mentions dans les vues (une vue vidée de ses types est retirée). */
 export function removeObjectType(def: MethodDefinition, typeKey: string): MethodDefinition {
-  return {
-    ...def,
-    objectTypes: def.objectTypes.filter((t) => t.key !== typeKey),
-    views: def.views
-      .map((v) => ({ ...v, typeKeys: v.typeKeys.filter((k) => k !== typeKey) }))
-      .filter((v) => v.typeKeys.length > 0),
-  };
+  const views = def.views.map((v) => ({ ...v, typeKeys: v.typeKeys.filter((k) => k !== typeKey) })).filter((v) => v.typeKeys.length > 0);
+  return withoutViewCards({ ...def, objectTypes: def.objectTypes.filter((t) => t.key !== typeKey), views });
+}
+
+/**
+ * Encarts de tableau de bord qui citent une vue disparue : retirés avec elle (revue NOUVEAU-C-12). Un tableau de bord
+ * composé qui n'aurait plus d'encart revient au tableau de bord par défaut.
+ */
+export function withoutViewCards(def: MethodDefinition): MethodDefinition {
+  if (!def.dashboard) return def;
+  const keys = new Set(def.views.map((v) => v.key));
+  const cards = def.dashboard.cards.filter((c) => c.kind !== 'view' || keys.has(c.view));
+  if (cards.length === def.dashboard.cards.length) return def;
+  if (cards.length > 0) return { ...def, dashboard: { cards } };
+  const { dashboard: _removed, ...rest } = def;
+  return rest;
 }
 
 /** Retire un workflow ; les types qui l'utilisaient n'ont plus de workflow. */

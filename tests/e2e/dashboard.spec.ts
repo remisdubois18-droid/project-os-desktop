@@ -37,15 +37,22 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await expect(page.getByText(/Par défaut : Avancement, Prochaine action/)).toBeVisible();
   await page.getByRole('button', { name: 'Composer le tableau de bord' }).click();
   const list = page.getByRole('list', { name: 'Encarts du tableau de bord' });
-  await expect(list.locator(':scope > li')).toHaveCount(10);
+  // Défaut : dix encarts du logiciel et « Documents à examiner », possible pour toute méthode (NOUVEAU-C-9).
+  await expect(list.locator(':scope > li')).toHaveCount(11);
+  await expect(list.locator('li[data-dashboard-card="module:documents"]')).toHaveCount(1);
   await page.getByRole('button', { name: 'Retirer l’encart Dernières modifications' }).click();
   await page.getByLabel('Encart à ajouter au tableau de bord').selectOption({ label: 'Liste de la vue « Actions »' });
   await page.getByRole('button', { name: 'Ajouter l’encart' }).click();
-  await expect(list.locator(':scope > li')).toHaveCount(10);
+  await expect(list.locator(':scope > li')).toHaveCount(11);
   const added = list.locator('li[data-dashboard-card="view:actions"]');
   await added.getByLabel('Titre de l’encart').fill('Actions en cours');
   await page.getByRole('group', { name: 'États retenus dans l’encart Actions en cours' }).getByLabel('En cours').check();
-  for (let i = 0; i < 9; i++) await page.getByRole('button', { name: 'Monter l’encart Actions en cours' }).click();
+  // Nombre d'éléments hors limites : signalé, la valeur retenue ne change pas en silence (NOUVEAU-C-13).
+  await added.getByLabel('Éléments listés (au plus)').fill('25');
+  await expect(added.getByRole('alert')).toContainText('la valeur retenue reste 6');
+  await added.getByLabel('Éléments listés (au plus)').fill('6');
+  await expect(added.getByRole('alert')).toHaveCount(0);
+  for (let i = 0; i < 10; i++) await page.getByRole('button', { name: 'Monter l’encart Actions en cours' }).click();
   await expect(list.locator(':scope > li').first()).toHaveAttribute('data-dashboard-card', 'view:actions');
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
   await shot(page, 'ec13-01-studio');

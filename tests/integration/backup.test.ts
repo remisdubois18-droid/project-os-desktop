@@ -200,20 +200,26 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     }
   });
 
-  it('refuse de sauvegarder un fichier dont le nom n’est pas utilisable sous Windows, sans rien écrire (CH-29)', async () => {
+  it('sauvegarde, inspecte et restaure hors Windows un fichier au nom réservé par Windows (NOUVEAU-C-1)', async () => {
     const r = root();
     const dir = join(r, 'espaces', 'e');
     const app = makeApp(r, 'poste1');
     await app.call('workspace.create', { directory: dir, name: 'E' });
-    mkdirSync(join(dir, 'files', 'pieces'), { recursive: true });
+    // Espace créé sous macOS ou Linux, ou sauvegarde d'une version antérieure : jamais refusé en bloc.
+    mkdirSync(join(dir, 'files', 'pieces', 'aux'), { recursive: true });
     writeFileSync(join(dir, 'files', 'pieces', 'nul.txt'), 'nom de périphérique réservé sous Windows');
+    writeFileSync(join(dir, 'files', 'pieces', 'aux', 'note.txt'), 'dossier au nom réservé');
     mkdirSync(join(r, 'sorties'), { recursive: true });
     const dest = join(r, 'sorties', 'reserve.posbackup');
-    await expect(app.call('backup.create', { destination: dest })).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message: expect.stringMatching(/Nom de fichier non pris en charge.*files\/pieces\/nul\.txt.*Renommez ce fichier/),
-    });
-    expect(readdirSync(join(r, 'sorties'))).toEqual([]);
+    await app.call('backup.create', { destination: dest });
+    await app.call('workspace.close');
+    expect((await app.call('backup.inspect', { path: dest })).checks.length).toBeGreaterThan(0);
+    if (process.platform !== 'win32') {
+      const target = join(r, 'restaure');
+      await app.call('backup.restore', { path: dest, directory: target });
+      expect(readFileSync(join(target, 'files', 'pieces', 'nul.txt'), 'utf8')).toBe('nom de périphérique réservé sous Windows');
+      expect(readFileSync(join(target, 'files', 'pieces', 'aux', 'note.txt'), 'utf8')).toBe('dossier au nom réservé');
+    }
   });
 
   it('exige un espace ouvert pour sauvegarder ou exporter, mais pas pour vérifier ou restaurer', async () => {

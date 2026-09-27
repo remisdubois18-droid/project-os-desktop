@@ -53,7 +53,10 @@ export interface BackendModule {
    * Appelé à l'ouverture d'un espace existant, AVANT l'application de migrations en attente
    * (ex. sauvegarde automatique). Une exception annule l'ouverture sans rien modifier.
    * Synchrone ou asynchrone (EC-25, réponse A-9) : une promesse est attendue avant les migrations ; un crochet long
-   * la préfère, rend compte de sa progression (`progress`) et respecte `signal`.
+   * la préfère, rend compte de sa progression (`progress`) et respecte `signal`. Une annulation n'interrompt que le
+   * crochet en cours : ce qu'un crochet déjà terminé a produit reste en place (revue NOUVEAU-C-8 : une sauvegarde de
+   * sécurité complète demeure si l'annulation survient pendant un crochet suivant). Un crochet ne modifie donc jamais
+   * l'espace lui-même, et ce qu'il produit doit rester sans effet si les migrations n'ont pas lieu.
    */
   beforeMigrate?(input: BeforeMigrateInput): void | Promise<void>;
   /**

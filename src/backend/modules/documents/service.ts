@@ -58,6 +58,7 @@ import type { ReadControl } from '../../../core/documents/wordml';
 import { LIBRARY, libraryTemplate, previewLibrary } from '../../../core/documents/library';
 import { toIsoDate } from '../../../core/domain/dates';
 import { compareSemver, maxSemver } from '../../../core/domain/semver';
+import { portableFileName } from '../../../core/domain/archive-paths';
 import { newId } from '../../../core/domain/ids';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { makeWritable, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
@@ -141,14 +142,9 @@ type ReferenceValues = BuiltModel['values'];
 
 /* ------------------------------------------------------------------ Aides fichiers */
 
-/** Nom de fichier sûr sur Windows comme sous Linux. */
+/** Nom de fichier sûr sur Windows comme sous Linux : règle unique `portableFileName` (noms réservés évités, NOUVEAU-C-1). */
 export function safeFileName(name: string, fallback = 'document'): string {
-  const cleaned = name
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^[.\s]+|[.\s]+$/g, '');
-  return (cleaned || fallback).slice(0, 100);
+  return portableFileName(name, fallback, 100);
 }
 
 function fileSize(path: string): number {
