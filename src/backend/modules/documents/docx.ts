@@ -4,7 +4,7 @@
  * XML maîtrisé du noyau (`core/documents`). Aucune dépendance externe, aucun réseau.
  */
 import { existsSync, renameSync, statSync, unlinkSync } from 'node:fs';
-import type { TemplateFormat, TemplateSlot } from '../../../core/contracts/api/documents';
+import type { TemplateFormat, TemplateRemark, TemplateSlot } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import { extractText, inspectPart, paragraphTexts, readControls, Renderer, summarizeInspection, type PartInspection, type ReadControl, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
 import { parseXml, serializeXml, XmlError, type XmlDocument } from '../../../core/documents/xml';
@@ -16,8 +16,10 @@ import { ZipReader, ZipWriter } from '../../util/zip';
 export interface Inspection {
   slots: TemplateSlot[];
   problems: string[];
-  /** Informations non bloquantes : métadonnées identifiantes, images. */
+  /** Informations non bloquantes : contenu actif, métadonnées identifiantes, images (textes de `remarks`). */
   notices: string[];
+  /** Les mêmes, avec un code stable. */
+  remarks: TemplateRemark[];
   /** Métadonnées identifiantes présentes (« Auteur : … »), retirées d'une copie anonymisée. */
   identifying: string[];
   /**
@@ -160,7 +162,9 @@ export const docxAdapter: DocumentFormatAdapter = {
     for (const e of textParts(entries)) inspectPart(parsePart(e), acc);
     const { slots, problems } = summarizeInspection(acc);
     const activeContent = activeContentOf(entries);
-    return { slots, problems: problems.map((p) => p.message), notices: [...activeContent.map((a) => `Contenu actif : ${a}`), ...noticesOf(entries)], identifying: identifyingOf(entries), activeContent };
+    const identifying = identifyingOf(entries);
+    const remarks: TemplateRemark[] = [...activeContent.map((a) => ({ code: 'active_content' as const, message: `Contenu actif : ${a}` })), ...remarksOf(entries, identifying)];
+    return { slots, problems: problems.map((p) => p.message), notices: remarks.map((r) => r.message), remarks, identifying, activeContent };
   },
 
   render(template, model, out) {
@@ -215,13 +219,12 @@ function identifyingOf(entries: Entry[]): string[] {
 }
 
 /** Informations non bloquantes sur un paquet : métadonnées identifiantes, images (logo possible). */
-function noticesOf(entries: Entry[]): string[] {
-  const notices: string[] = [];
-  const unique = identifyingOf(entries);
-  if (unique.length) notices.push(`Métadonnées identifiantes présentes (${unique.join(' ; ')}) : faites une copie anonymisée si le modèle doit rester sans appartenance.`);
+function remarksOf(entries: Entry[], identifying: string[]): TemplateRemark[] {
+  const remarks: TemplateRemark[] = [];
+  if (identifying.length) remarks.push({ code: 'identifying_metadata', message: `Métadonnées identifiantes présentes (${identifying.join(' ; ')}) : faites une copie anonymisée si le modèle doit rester sans appartenance.` });
   const images = entries.filter((e) => /^word\/media\//.test(e.name)).length;
-  if (images) notices.push(`${images} image(s) dans le modèle : vérifiez qu’il ne s’agit pas d’un logo ou d’une donnée réelle.`);
-  return notices;
+  if (images) remarks.push({ code: 'images', message: `${images} image(s) dans le modèle : vérifiez qu’il ne s’agit pas d’un logo ou d’une donnée réelle.` });
+  return remarks;
 }
 
 /** Écrit le paquet DOCX d'un modèle de la bibliothèque générique (sans aucune métadonnée). */

@@ -26,6 +26,12 @@ export const studioParams = {
     overwrite: z.boolean().optional(),
     /** N'inscrit pas le nom du profil comme auteur de l'export (partage anonyme ; revue C-I-7). */
     anonymous: z.boolean().optional(),
+    /**
+     * Archive à laquelle ce pack est destiné quand `path` n'est qu'un fichier intermédiaire (création d'une extension) :
+     * l'historique de la méthode la cite, avec un résumé lisible, au lieu du seul fichier intermédiaire (revue de la
+     * relance 1 de I, NOUVEAU-R-10). L'appelant trace lui-même la réussite ou l'échec de l'archive.
+     */
+    forArchive: pathSchema.optional(),
   }),
   /** Lit et vérifie un pack, sans rien modifier : aperçu, validation, simulation, conflits. */
   'studio.readPack': z.strictObject({ path: pathSchema }),
