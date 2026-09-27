@@ -8,12 +8,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | Chantier | Session | Branche | État au 2026-09-27T00:55Z |
 |---|---|---|---|
 | Coordination | `session_01DicSTsgHcvBZyier39WbgU` | `claude/cool-curie-c6snmd` | active |
-| A — résilience | `session_01TRU6Auo2sqLsqeBwzjPvMs` | `claude/chantier-a-resilience` | clos, intégré |
+| A — résilience | `session_01TRU6Auo2sqLsqeBwzjPvMs` | `claude/chantier-a-resilience` | intégré le 2026-09-26 ; **relance poussée non intégrée** (6 commits, `82bbcd4` → `dada806`, 22:43–22:55Z), constatée le 2026-09-27 à 01:25Z |
 | B — Studio | `session_01Vy4z2Z4rU1sTStPciyf4ob` | `claude/chantier-b-studio` | clos, intégré (reprise comprise) |
-| C — réunions | `session_01RvMVEwFUVduyiTEzc4UHSM` | `claude/chantier-c-reunions` | clos, intégré |
+| C — réunions | `session_01RvMVEwFUVduyiTEzc4UHSM` | `claude/chantier-c-reunions` | intégré le 2026-09-26 ; **relance poussée non intégrée** (3 commits, `e2ef225` → `d339477`, 22:35–22:38Z), constatée le 2026-09-27 à 01:25Z |
 | D — documents | `session_01VDbuTkErgLeV7o2RYRo7GQ` | `claude/chantier-d-documents` | relances intégrées (`f1b790d`) ; clos pour cette vague |
-| E — risques et budget | `session_01SPjCdKvM9NuAHk4y9qwkM8` | `claude/chantier-e-risques-budget` | clos, intégré |
-| F — portefeuille | `session_0174ajFbPeCozgKbKr8p3Zgm` | `claude/chantier-f-portefeuille` | clos, intégré |
+| E — risques et budget | `session_01SPjCdKvM9NuAHk4y9qwkM8` | `claude/chantier-e-risques-budget` | intégré le 2026-09-26 ; **relance 2 poussée non intégrée** (`9b3c804`, 23:47Z), constatée le 2026-09-27 à 01:25Z |
+| F — portefeuille | `session_0174ajFbPeCozgKbKr8p3Zgm` | `claude/chantier-f-portefeuille` | intégré le 2026-09-26 ; **relance poussée non intégrée** (6 commits, `fb86179` → `27ee8a4`, 23:44–23:57Z ; conflit à résoudre sur `tests/e2e/portfolio.spec.ts`), constatée le 2026-09-27 à 01:25Z |
 | G — Studio 2 | `session_01EH1Lst7xDfpzM5mu6YJLm1` | `claude/chantier-g-studio-2` | intégré (`89561c8`), clos |
 | H — import | `session_01X5Y37pc8Cgf8nDRpad6wmc` | `claude/chantier-h-import` | intégré (jusqu'à `9ca0b14`) ; clos pour cette vague |
 
@@ -244,6 +244,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   `trig_01NkUANfrKXBYymh5t2KAVzb`). Application : `303cec7` ; fin du travail de H pour cette vague.
 
 ## Relances hors coordination (consignées, sans preuve de livraison détenue par la coordination)
+
+- **Correction du 2026-09-27 à 01:25Z** : les états « clos, intégré » publiés plus haut pour A, C, E et F étaient
+  faux depuis leurs relances du 2026-09-26 (22:35–23:57Z), poussées sur leurs branches et non intégrées. Signalé
+  par la session de contrôle des chevauchements (branche `claude/youthful-brown-6f5hvz`, message au coordinateur),
+  vérifié par la coordination (`git log HEAD..origin/claude/chantier-*`). Intégration en cours, dans l'ordre E, A, C,
+  puis F avec le conflit résolu.
 
 - Reprise du chantier B, demandée par le propriétaire le 2026-09-26. Travail constaté sur la branche B, puis intégré
   (`0f3b248`, 23:46Z).
