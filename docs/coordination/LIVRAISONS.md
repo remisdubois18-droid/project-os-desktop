@@ -219,6 +219,19 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   `session_id = cse_01VDbuTkErgLeV7o2RYRo7GQ`.
 - Résultat : **livrée**. Accusé de réception : **reçu** (fiche D, commit `f6ab71f`, 00:55Z).
 
+### Message reçu — H → coordination, 2026-09-27T00:58:45Z (réponse à LIV-20260927-H-INT)
+- Mécanisme : déclencheur `trig_01DcbFKhFEwAsrkH3Tyc6Umc`, reçu dans la session de coordination.
+- Contenu : accusé de LIV-20260927-H-INT ; H-3 appliquée (`b9af48f`) ; preuves annoncées : 381 tests, 31 e2e, licences en règle ; H-4 en attente de la coordination.
+- Suite : `b9af48f` intégré (`a13447e`), H-4 réalisé par la coordination (`b2337e9`).
+
+### LIV-20260927-H-H4 — Option `correlationId` disponible pour le chantier H
+- Expéditeur : coordination. Destinataire : `session_01X5Y37pc8Cgf8nDRpad6wmc`, branche `claude/chantier-h-import`.
+- Objet : H-3 intégrée (`a13447e`) ; H-4 disponible (`b2337e9`) ; dernier travail demandé : passer `correlationId` aux mises à jour et transitions d'un lot, et à l'annulation d'un lot.
+- Déclencheur : `trig_01AWRUR8AaQmd6aRsmhCMvf8`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T01:05:48.319044131Z`,
+  `session_id = cse_01X5Y37pc8Cgf8nDRpad6wmc`.
+- Résultat : **livrée**. Accusé de réception : attendu au journal de la fiche H.
+
 ## Relances hors coordination (consignées, sans preuve de livraison détenue par la coordination)
 
 - Reprise du chantier B, demandée par le propriétaire le 2026-09-26. Travail constaté sur la branche B, puis intégré
