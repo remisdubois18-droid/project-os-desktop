@@ -685,7 +685,7 @@ export class ImportService {
       let restored = 0;
       for (const r of rows) {
         if (r.outcome === 'created') {
-          this.s.items.delete({ id: r.item_id!, rev: Number(r.item_rev) });
+          this.s.items.delete({ id: r.item_id!, rev: Number(r.item_rev), correlationId: id });
           deleted++;
         } else if (r.outcome === 'updated') {
           const before = parseJson<BeforeSnapshot | null>(r.before ?? 'null', null);

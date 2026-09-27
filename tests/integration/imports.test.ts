@@ -364,10 +364,17 @@ describe('lots', () => {
     const p3 = await preview(path3);
     const b3 = await execute(path3, p3);
     expect(b3.counts).toMatchObject({ created: 1, updated: 1 });
+    const seqBeforeRevert = Math.max(...(await app.call('history.list', { projectId })).map((e) => e.seq));
     const reverted = await app.call('imports.revert', { id: b3.id, reason: 'Mauvaise version du fichier' });
     // L'annulation met à jour l'objet rapproché avec l'identifiant du lot (réponse H-4).
     const revertEvents = (await app.call('history.list', { projectId })).filter((e) => e.correlationId === b3.id);
-    expect(revertEvents.map((e) => `${e.entityKind}:${e.action}`).sort()).toEqual(['import:created', 'import:imports.reverted', 'item:created', 'item:updated', 'item:updated'].sort());
+    expect(revertEvents.map((e) => `${e.entityKind}:${e.action}`).sort()).toEqual(
+      ['import:created', 'import:imports.reverted', 'item:created', 'item:deleted', 'item:updated', 'item:updated'].sort(),
+    );
+    // Tous les événements écrits par l'annulation (suppression, remise en état, lot) portent l'identifiant du lot.
+    const writtenByRevert = (await app.call('history.list', { projectId })).filter((e) => e.seq > seqBeforeRevert);
+    expect(writtenByRevert.map((e) => e.action).sort()).toEqual(['deleted', 'imports.reverted', 'updated']);
+    expect(writtenByRevert.every((e) => e.correlationId === b3.id)).toBe(true);
     expect(reverted).toMatchObject({ revertedBy: 'Testeur', revertReason: 'Mauvaise version du fichier', revertible: { ok: false } });
     const after = await app.call('items.list', { projectId });
     expect(after.find((i) => i.title === 'Nouvelle tâche')).toBeUndefined();
