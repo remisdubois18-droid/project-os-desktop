@@ -144,6 +144,7 @@ export declare function directoryPattern(pattern: string): string;
 export declare function knownCovers(entry: KnownOverlap, finding: Finding, files?: readonly string[]): boolean;
 export declare function mergeConflictFindings(branchId: string, ref: string, conflicted: readonly string[]): Finding[];
 export declare function applyKnown(findings: Finding[], known: KnownOverlap[], files?: readonly string[]): Finding[];
+export declare function relaxUntouched(findings: Finding[], branch: BranchData | undefined, files?: readonly string[]): Finding[];
 export declare function inScope(findings: Finding[], scope: string | null | undefined): Finding[];
 export declare function computeVerdict(findings: Finding[], incomplete?: readonly string[]): Verdict;
 export declare function exitCodeOf(verdict: Verdict): 0 | 1 | 2;

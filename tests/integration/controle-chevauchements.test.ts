@@ -143,6 +143,24 @@ describe.skipIf(!hasGit)('contrôle des chevauchements sur un dépôt git', () =
     expect(noGit.output).toContain('--sans-git');
   });
 
+  it('mode statique (garde-fou de npm run check) : conforme, puis double attribution d’un chemin → code 1', () => {
+    const clean = run(['--racine', root, '--statique']);
+    expect(clean.code).toBe(0);
+    expect(clean.output).toContain('Mode : statique (sans git)');
+    write('docs/chantiers/B.md', fiche('B', 'UC-02', 'b').replace('- `src/b/**`', '- `src/b/**`\n- `src/a/**`'));
+    const doubled = run(['--racine', root, '--statique']);
+    expect(doubled.code).toBe(1);
+    expect((doubled.findings ?? []).find((f) => f.code === 'ATTRIBUTION_DOUBLE')).toMatchObject({ severity: 'bloquant', owners: ['A', 'B'] });
+  });
+
+  it('mode statique : un chevauchement connu non résolu est rappelé sans bloquer', () => {
+    write('docs/chantiers/controle/REGISTRE.md', `${REGISTRY}| CH-01 | Doublon connu | \`src/a/calcul.ts\` | A, B | à résoudre | décision attendue |\n`);
+    const r = run(['--racine', root, '--statique']);
+    expect(r.code).toBe(0);
+    expect((r.findings ?? []).find((f) => f.code === 'CONNU_NON_RESOLU')).toMatchObject({ severity: 'information', known: 'CH-01' });
+    expect(run(['--racine', root]).code).toBe(1);
+  });
+
   it('registre absent : « vérification incomplète »', () => {
     const r = run(['--racine', root, '--registre', 'docs/absent.md']);
     expect(r.code).toBe(2);
