@@ -273,3 +273,9 @@ rendu par `documents.inspectFile` pour une contribution « modèle » est un con
 `acceptActiveContent`. Vérifié : unitaire « contenu actif des modèles (EC-31) », intégration « un modèle à macros est
 un constat bloquant dès l'inspection » (rien n'est écrit), et `tests/integration/extension-active-content.test.ts` de la
 coordination (non modifié) toujours vert. La limite « contenu actif non détecté » ci-dessus est levée.
+
+**Vérification finale de la relance** (2026-09-27 vers 03:50Z, après fusion de `origin/claude/cool-curie-c6snmd`
+jusqu'à `2116ca2` — EC-31 et EC-20 compris —, tête `c3aff75`) : `npm run verify` code 0 (vitest 532 réussis /
+4 ignorés, e2e 42 réussis) ; `npm run licenses` code 0 ; `npm run overlaps -- --chantier I` : aucun chevauchement,
+seul constat `STATUT_CONTRADICTOIRE` attendu (commits de la relance non encore intégrés ; verdict « vérification
+incomplète », code 2, à lever par l'intégration). Aucune question ouverte de I ; R-17 reste au propriétaire.
