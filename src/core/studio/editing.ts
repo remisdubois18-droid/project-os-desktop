@@ -17,6 +17,7 @@ import {
 } from '../contracts/method';
 import { COMPUTABLE_TYPES } from '../domain/expressions';
 import { slugify } from '../domain/text';
+import { isModuleColumn } from '../domain/view-columns';
 
 /** Clé technique unique dérivée d'un libellé (`Charge (j)` → `charge_j`). */
 export function uniqueKey(label: string, existing: readonly string[], reserved: readonly string[] = []): string {
@@ -106,7 +107,9 @@ export function removeTypeField(def: MethodDefinition, typeKey: string, fieldKey
   const views = def.views.map((v) => {
     if (!v.columns || !v.typeKeys.includes(typeKey)) return v;
     const stillKnown = (c: string) =>
-      ['ref', 'title', 'state'].includes(c) || objectTypes.some((t) => v.typeKeys.includes(t.key) && t.fields.some((f) => f.key === c));
+      ['ref', 'title', 'state', 'phase'].includes(c) ||
+      isModuleColumn(c) ||
+      objectTypes.some((t) => v.typeKeys.includes(t.key) && t.fields.some((f) => f.key === c));
     return { ...v, columns: v.columns.filter(stillKnown) };
   });
   return { ...def, objectTypes, views };

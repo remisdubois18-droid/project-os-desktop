@@ -14,6 +14,7 @@ import type {
   Link,
   MethodVersionRecord,
   MigrationPlan,
+  ModuleColumnValues,
   MigrationRecord,
   PhaseOverview,
   MethodVersionSummary,
@@ -27,6 +28,7 @@ import type {
 } from '../entities';
 import { MILESTONE_DECISIONS, PROJECT_STATUSES, PROPOSAL_STATUSES } from '../entities';
 import type { Issue, PosErrorData } from '../errors';
+import { MODULE_COLUMN_PATTERN } from '../method';
 import { fieldValuesSchema, idSchema, noParams, revSchema, type ModuleApi } from './common';
 
 const methodRef = z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32) });
@@ -77,6 +79,15 @@ export const coreParams = {
 
   'projects.list': z.strictObject({ status: z.array(z.enum(PROJECT_STATUSES)).optional() }).optional(),
   'projects.get': z.strictObject({ id: idSchema }),
+  /**
+   * Valeurs des colonnes calculées par les modules pour les objets du projet (écarts EC-09, EC-16) : chaque module
+   * applique sa propre règle (niveau de risque, document à examiner). Une colonne d'un module absent ou qui ne
+   * concerne pas la méthode du projet rend des valeurs vides.
+   */
+  'projects.columnValues': z.strictObject({
+    projectId: idSchema,
+    keys: z.array(z.string().regex(MODULE_COLUMN_PATTERN, 'Colonne calculée invalide : « module.colonne » attendu.')).min(1).max(20),
+  }),
   'projects.create': z.strictObject({
     name: shortText(200).min(1),
     code: shortText(40).optional(),
@@ -245,6 +256,7 @@ export interface CoreResults {
   'methods.importDefinition': { record: MethodVersionRecord; created: boolean; warnings?: Issue[] };
   'projects.list': ProjectSummary[];
   'projects.get': ProjectDetail;
+  'projects.columnValues': ModuleColumnValues;
   'projects.create': Project;
   'projects.update': Project;
   'projects.migrationPlan': MigrationPlan;

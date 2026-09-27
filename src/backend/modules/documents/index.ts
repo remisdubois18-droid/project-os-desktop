@@ -3,6 +3,8 @@
  * Migrations : identifiants `documents.NNNN_nom`. Méthodes d'API : `documents.*` (contrat : src/core/contracts/api/documents.ts).
  */
 import type { DocumentsApi } from '../../../core/contracts/api';
+import type { ModuleCell } from '../../../core/contracts/entities';
+import { DOCUMENT_REVIEW_COLUMN, documentReviewCell } from '../../../core/documents/columns';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { documentsMigrations } from './migrations';
 import { DocumentService } from './service';
@@ -47,6 +49,16 @@ export const documentsModule: BackendModule = {
   id: 'documents',
   // Documents gérés du projet, même si le type a perdu le trait `document` (EC-21).
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM document_details WHERE project_id = ? LIMIT 1', projectId),
+  // Colonne « À examiner » des vues génériques (EC-16) : même signal que l'encart du tableau de bord.
+  viewColumnValues: (session, project, _definition, column) => {
+    if (column !== DOCUMENT_REVIEW_COLUMN) return {};
+    const out: Record<string, ModuleCell> = {};
+    for (const d of session.service('documents', (s) => new DocumentService(s)).list(project.id)) {
+      const cell = documentReviewCell(d);
+      if (cell) out[d.item.id] = cell;
+    }
+    return out;
+  },
   migrations: documentsMigrations,
   createHandlers: createDocumentsHandlers,
 };

@@ -1,6 +1,6 @@
 /** Projets : création rattachée à une version de méthode publiée (UC-04, UC-05). */
 import { PosError, type Issue } from '../../../core/contracts/errors';
-import type { FieldValues, Project, ProjectDetail, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
+import type { FieldValues, ModuleColumnValues, Project, ProjectDetail, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
@@ -67,6 +67,21 @@ export class ProjectService {
     const project = this.get(id);
     const moduleData = Object.fromEntries([...this.s.projectDataProbes].map(([moduleId, probe]) => [moduleId, probe(this.s, project.id)]));
     return { project, method: this.s.methods.get(project.methodKey, project.methodVersion), moduleData };
+  }
+
+  /**
+   * Valeurs des colonnes calculées par les modules (écarts EC-09, EC-16) : chaque colonne `<module>.<colonne>` est
+   * calculée par son module ; module absent ou sans calcul : valeurs vides.
+   */
+  columnValues(projectId: string, columns: string[]): ModuleColumnValues {
+    const project = this.get(projectId);
+    const definition = this.methodOf(project);
+    const out: ModuleColumnValues = {};
+    for (const column of new Set(columns)) {
+      const provider = this.s.viewColumnProviders.get(column.split('.')[0]!);
+      out[column] = provider ? provider(this.s, project, definition, column) : {};
+    }
+    return out;
   }
 
   methodOf(project: Project): MethodDefinition {

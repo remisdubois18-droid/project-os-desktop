@@ -1,17 +1,21 @@
 /**
  * Vue Kanban : colonnes = états du workflow configuré. Glisser une carte déclenche la même
- * transition contrôlée que depuis la fiche (conditions, commentaire obligatoire).
+ * transition contrôlée que depuis la fiche (conditions, commentaire obligatoire). Les valeurs calculées par un
+ * module pour les types de la vue (niveau de risque, document à examiner : écarts EC-09, EC-16) s'affichent sur
+ * les cartes.
  */
 import { useRef, useState, type DragEvent } from 'react';
 import type { Item, TransitionOption } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { displayValue } from '../../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
+import { moduleColumnsFor } from '../../../../core/domain/view-columns';
 import { call, toApiError } from '../../../api/client';
 import { Button, FormField, Modal } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
 import type { ProjectContext } from '../../types';
 import { dateOf, refNumber, roleOf } from './common';
+import { ModuleCellView, useModuleColumnValues } from './module-columns';
 
 export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -22,6 +26,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const [commentFor, setCommentFor] = useState<{ item: Item; option: TransitionOption } | null>(null);
   const [comment, setComment] = useState('');
   const boardRef = useRef<HTMLDivElement>(null);
+  const computedDefs = moduleColumnsFor(def, view.typeKeys);
+  const computed = useModuleColumnValues(
+    ctx,
+    computedDefs.map((c) => c.key),
+  );
 
   if (!workflow) return <p className="muted">Cette vue nécessite un workflow.</p>;
   const items = ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)).sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
@@ -133,6 +142,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
                       {assignee ? <span>{String(assignee)}</span> : null}
                       {due ? <span>Échéance {displayValue({ key: 'd', label: 'd', type: 'date' }, due)}</span> : null}
                       {priority ? <span className={`prio prio-${String(priority)}`}>{displayValue(priorityField, priority)}</span> : null}
+                      {computedDefs.map((c) => (
+                        <ModuleCellView key={c.key} cell={computed.data?.[c.key]?.[i.id]} column={c.key} />
+                      ))}
                     </div>
                   </li>
                 );
