@@ -169,12 +169,12 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
     if (f.existingTemplateId) {
       return { ...base, template, action: 'unchanged', message: `Le modèle « ${c.name} » est déjà dans la bibliothèque de l’espace à l’identique : aucun doublon.` };
     }
-    const anonymized = f.inspection.identifying.length > 0 ? ` ; métadonnées identifiantes retirées de la copie (${f.inspection.identifying.join(', ')})` : '';
+    const stripped = f.inspection.identifying.length > 0 ? ` ; métadonnées identifiantes retirées de la copie (${f.inspection.identifying.join(', ')})` : '';
     return {
       ...base,
       template,
       action: 'add',
-      message: `Modèle « ${c.name} » ajouté à la bibliothèque de l’espace (générique, sans association, ${f.inspection.slots} emplacement(s))${anonymized}.`,
+      message: `Modèle « ${c.name} » ajouté à la bibliothèque de l’espace (générique, sans association, ${f.inspection.slots} emplacement(s))${stripped}. Relisez son contenu visible (texte, noms, logos, images) : il est copié tel quel.`,
     };
   });
   return { mode, contributions, findings };

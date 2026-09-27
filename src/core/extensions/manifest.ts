@@ -385,7 +385,7 @@ export interface PlannedEntry {
 
 /**
  * Limites de l'archive contrôlées AVANT la création (NOUVEAU-R3-3), les mêmes qu'à l'inspection : taille de chaque
- * fichier, taille totale décompressée, nombre de fichiers (manifeste compris). La taille de l'archive compressée n'est
+ * fichier, taille totale décompressée, nombre de fichiers. `entries` comprend le manifeste (NOUVEAU-R4-1). La taille de l'archive compressée n'est
  * connue qu'après écriture : elle est contrôlée à ce moment-là par l'appelant.
  */
 export function checkPlannedEntries(entries: PlannedEntry[]): string[] {
@@ -399,8 +399,28 @@ export function checkPlannedEntries(entries: PlannedEntry[]): string[] {
   if (total > EXTENSION_MAX_TOTAL_BYTES) {
     problems.push(`Le contenu choisi dépasse la taille totale maximale d’une extension (${EXTENSION_MAX_TOTAL_BYTES / 1024 / 1024} Mo une fois décompressé).`);
   }
-  if (entries.length + 1 > EXTENSION_MAX_ENTRIES) {
+  if (entries.length > EXTENSION_MAX_ENTRIES) {
     problems.push(`Trop de contributions : une extension contient au plus ${EXTENSION_MAX_ENTRIES} fichiers, manifeste compris.`);
   }
   return problems;
+}
+
+/**
+ * Identifiants de contribution dérivés, bornés et uniques (NOUVEAU-R4-4) : chaque identifiant est borné par
+ * `boundedContributionId` ; un doublon (collision de l'empreinte courte après troncature) est numéroté `-2`, `-3`…
+ * dans la limite de longueur, dans l'ordre des contributions : une contribution valide n'est jamais refusée pour son
+ * identifiant.
+ */
+export function uniqueContributionIds(items: { base: string; digest: string }[], max = CONTRIBUTION_ID_MAX): string[] {
+  const taken = new Set<string>();
+  return items.map(({ base, digest }) => {
+    const first = boundedContributionId(base, digest, max);
+    let id = first;
+    for (let n = 2; taken.has(id); n++) {
+      const suffix = `-${n}`;
+      id = `${first.slice(0, max - suffix.length)}${suffix}`;
+    }
+    taken.add(id);
+    return id;
+  });
 }
