@@ -143,7 +143,14 @@ export class ProjectMigrationService {
         entityId: project.id,
         action: 'migrated',
         changes: [{ field: 'methodVersion', before: project.methodVersion, after: params.toVersion }, ...diffRecords(project.fields, projectValues.values, 'fields.')],
-        data: { migrationId, stateMappings: mappings, dataLoss: plan.dataLoss.length, ruleViolations: plan.ruleViolations.length },
+        data: {
+          migrationId,
+          stateMappings: mappings,
+          dataLoss: plan.dataLoss.length,
+          ruleViolations: plan.ruleViolations.length,
+          // Usages retirés alors que des éléments les utilisent (EC-22) : tracés, sans blocage.
+          lostTraits: plan.lostTraits.filter((t) => t.itemCount > 0).map(({ typeKey, trait, itemCount }) => ({ typeKey, trait, itemCount })),
+        },
         correlationId: migrationId,
       });
       // Méthode cible à phases : état des phases créé ou complété (phase courante inchangée si elle existe).

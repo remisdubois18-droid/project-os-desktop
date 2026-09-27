@@ -128,4 +128,30 @@ describe('migration de méthode (UC-14)', () => {
       code: 'VALIDATION',
     });
   });
+
+  it('signale sans bloquer un type qui perd un usage utilisé, puis le trace (EC-22)', async () => {
+    const v1 = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'org.usages', name: 'Usages' });
+    await app.call('methods.publish', { key: v1.key, version: v1.version });
+    const p = await app.call('projects.create', { name: 'Usages', methodKey: 'org.usages' });
+    const kept = await app.call('items.create', { projectId: p.id, typeKey: 'reunion', title: 'Point d’étape', fields: { date_reunion: '2026-10-01' } });
+    const removed = await app.call('items.create', { projectId: p.id, typeKey: 'reunion', title: 'Point annulé', fields: { date_reunion: '2026-10-02' } });
+    await app.call('items.delete', { id: removed.id, rev: removed.rev });
+
+    const v2 = await app.call('methods.createDraft', { from: { key: 'org.usages', version: '1.0.0' } });
+    const def: MethodDefinition = structuredClone(v2.definition);
+    def.objectTypes = def.objectTypes.map((t) => (t.key === 'reunion' ? { ...t, traits: [] } : t));
+    await app.call('methods.updateDraft', { key: v2.key, version: v2.version, definition: def });
+    await app.call('methods.publish', { key: v2.key, version: v2.version });
+
+    const plan = await app.call('projects.migrationPlan', { id: p.id, toVersion: '1.1.0' });
+    expect(plan.lostTraits).toEqual([{ typeKey: 'reunion', label: 'Réunion', trait: 'meeting', itemCount: 2 }]);
+    expect(plan).toMatchObject({ blocking: [], dataLoss: [] });
+
+    // Aucune confirmation de perte n'est exigée : rien n'est supprimé.
+    const { project } = await app.call('projects.migrate', { id: p.id, rev: p.rev, toVersion: '1.1.0' });
+    expect(project.methodVersion).toBe('1.1.0');
+    expect(await app.call('items.get', { id: kept.id })).toMatchObject({ title: 'Point d’étape', fields: { date_reunion: '2026-10-01' }, deletedAt: null });
+    const [ev] = await app.call('history.list', { entityId: p.id, limit: 1 });
+    expect(ev).toMatchObject({ action: 'migrated', data: { lostTraits: [{ typeKey: 'reunion', trait: 'meeting', itemCount: 2 }] } });
+  });
 });

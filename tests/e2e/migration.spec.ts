@@ -1,8 +1,12 @@
-/** UC-14 — migration d'un projet vers une nouvelle version de sa méthode, puis retour arrière ; impact documentaire (D-3). */
+/**
+ * UC-14 — migration d'un projet vers une nouvelle version de sa méthode, puis retour arrière ; impact documentaire (D-3) ;
+ * usage retiré d'un type signalé sans blocage (EC-22).
+ */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import type { MethodDefinition } from '../../src/core/contracts/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod, noteMethodRenamed } from '../fixtures/documents/method';
 import { isoToday, launch, sandbox, shot } from './app';
@@ -94,5 +98,53 @@ test('impact documentaire de la version cible affiché avant la migration (D-3)'
   await expect(impact).toContainText('Modèles de documents à revoir');
   await expect(impact).toContainText('Note de lancement');
   await expect(impact).toContainText('suggestion');
+  await app.close();
+});
+
+test('usage retiré d’un type utilisé : signalé sans blocage, éléments conservés (EC-22)', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Migration usages');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Migration usages'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Migration usages');
+
+  // Méthode 1.0.0 copiée de la méthode simple, projet et réunion ; version 1.1.0 où le type « Réunion » perd son usage.
+  await page.evaluate(async () => {
+    const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+    const call = async <T,>(method: string, params: unknown): Promise<T> => {
+      const r = await b.invoke(method as never, params as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as T;
+    };
+    const v1 = await call<{ key: string; version: string }>('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'org.usages', name: 'Méthode à usages' });
+    await call('methods.publish', { key: v1.key, version: v1.version });
+    const p = await call<{ id: string }>('projects.create', { name: 'Suivi des usages', methodKey: 'org.usages' });
+    await call('items.create', { projectId: p.id, typeKey: 'reunion', title: 'Point d’étape', fields: { date_reunion: '2026-10-01' } });
+    const v2 = await call<{ key: string; version: string; definition: MethodDefinition }>('methods.createDraft', { from: { key: 'org.usages', version: '1.0.0' } });
+    const definition = { ...v2.definition, objectTypes: v2.definition.objectTypes.map((t) => (t.key === 'reunion' ? { ...t, traits: [] } : t)) };
+    await call('methods.updateDraft', { key: v2.key, version: v2.version, definition });
+    await call('methods.publish', { key: v2.key, version: v2.version });
+  });
+  await page.getByRole('button', { name: 'Suivi des usages' }).first().click();
+  const moduleTab = page.getByRole('tab', { name: 'Réunions', exact: true });
+  await expect(moduleTab).toHaveCount(1);
+
+  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
+  const dialog = page.getByRole('dialog');
+  const row = dialog.locator('[data-migration="trait"]');
+  await expect(row).toContainText('Usage retiré : Réunion');
+  await expect(row.locator('td').last()).toHaveText('1');
+  await expect(dialog.locator('[data-migration="traits"]')).toContainText('ces éléments et leurs données sont conservés');
+  // Rien n'est bloquant ni à confirmer : la migration est proposée directement.
+  await dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Méthode à usages · v1.1.0')).toBeVisible();
+
+  // Le module ne présente plus la réunion ; la vue de la méthode la garde, avec ses données.
+  await expect(moduleTab).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Registre des réunions' }).click();
+  await expect(page.getByText('Point d’étape')).toBeVisible();
   await app.close();
 });

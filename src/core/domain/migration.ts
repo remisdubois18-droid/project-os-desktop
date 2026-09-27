@@ -118,6 +118,13 @@ export function planMethodMigration(input: {
     }
     return { typeKey: key, label: (b ?? a)!.label, change, itemCount };
   });
+  // Écart EC-22 : un type conservé qui perd un usage est signalé (sans blocage) ; rien n'est supprimé.
+  const lostTraits: MigrationPlan['lostTraits'] = from.objectTypes.flatMap((a) => {
+    const b = findType(to, a.key);
+    if (!b) return [];
+    const itemCount = items.filter((i) => i.typeKey === a.key).length;
+    return a.traits.filter((t) => !b.traits.includes(t)).map((trait) => ({ typeKey: a.key, label: b.label, trait, itemCount }));
+  });
 
   if (input.currentPhase && to.phases.length > 0 && !to.phases.some((p) => p.key === input.currentPhase)) {
     const label = from.phases.find((p) => p.key === input.currentPhase)?.label ?? input.currentPhase;
@@ -178,6 +185,7 @@ export function planMethodMigration(input: {
     toVersion: to.version,
     itemCount: live.length,
     types,
+    lostTraits,
     fields,
     stateMappings,
     ruleViolations,
