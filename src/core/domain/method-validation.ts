@@ -7,6 +7,7 @@ import {
   MethodDefinitionSchema,
   RESERVED_FIELD_KEYS,
   type FieldDef,
+  type FormLayoutDef,
   type MethodDefinition,
   type ObjectTypeDef,
 } from '../contracts/method';
@@ -32,6 +33,21 @@ export function validateMethodDefinition(input: unknown): MethodValidation {
   return issues.length === 0
     ? { ok: true, definition: parsed.data, issues: [] }
     : { ok: false, definition: parsed.data, issues };
+}
+
+/** Mise en page d'un formulaire (type d'objet ou fiche projet) : sections uniques, champs existants cités une fois. */
+function checkFormLayout(form: FormLayoutDef, fields: FieldDef[], path: string, issues: Issue[]): void {
+  const sections = form.sections;
+  for (const d of duplicates(sections.map((x) => x.key))) issues.push({ path: `${path}.sections`, message: `Section de formulaire en double : ${d}.` });
+  const fieldKeys = new Set(fields.map((f) => f.key));
+  const seen = new Set<string>();
+  sections.forEach((section, j) => {
+    for (const k of section.fields) {
+      if (!fieldKeys.has(k)) issues.push({ path: `${path}.sections[${j}].fields`, message: `La section « ${section.label} » cite un champ absent : ${k}.` });
+      else if (seen.has(k)) issues.push({ path: `${path}.sections[${j}].fields`, message: `Le champ « ${k} » figure dans plusieurs sections du formulaire.` });
+      seen.add(k);
+    }
+  });
 }
 
 function duplicates(keys: string[]): string[] {
@@ -141,19 +157,7 @@ function checkType(t: ObjectTypeDef, i: number, def: MethodDefinition, typeKeys:
   for (const d of new Set(t.traits.filter((x, j) => t.traits.indexOf(x) !== j))) {
     issues.push({ path: `${p}.traits`, message: `Trait en double : ${d}.` });
   }
-  if (t.form) {
-    const sections = t.form.sections;
-    for (const d of duplicates(sections.map((x) => x.key))) issues.push({ path: `${p}.form.sections`, message: `Section de formulaire en double : ${d}.` });
-    const fieldKeys = new Set(t.fields.map((f) => f.key));
-    const seen = new Set<string>();
-    sections.forEach((section, j) => {
-      for (const k of section.fields) {
-        if (!fieldKeys.has(k)) issues.push({ path: `${p}.form.sections[${j}].fields`, message: `La section « ${section.label} » cite un champ absent : ${k}.` });
-        else if (seen.has(k)) issues.push({ path: `${p}.form.sections[${j}].fields`, message: `Le champ « ${k} » figure dans plusieurs sections du formulaire.` });
-        seen.add(k);
-      }
-    });
-  }
+  if (t.form) checkFormLayout(t.form, t.fields, `${p}.form`, issues);
   const rules = t.rules ?? [];
   for (const d of duplicates(rules.map((r) => r.key))) issues.push({ path: `${p}.rules`, message: `Contrôle en double : ${d}.` });
   const known = new Set(['title', 'state', ...t.fields.map((f) => f.key)]);
@@ -175,6 +179,8 @@ function crossCheck(def: MethodDefinition): Issue[] {
   for (const d of duplicates(def.views.map((v) => v.key))) issues.push({ path: 'views', message: `Vue en double : ${d}.` });
 
   checkFields(def.projectFields, 'projectFields', typeKeys, issues);
+  // Mise en page de la fiche projet (EC-10) : mêmes règles que les formulaires d'objet.
+  if (def.projectForm) checkFormLayout(def.projectForm, def.projectFields, 'projectForm', issues);
   def.objectTypes.forEach((t, i) => checkType(t, i, def, typeKeys, issues));
 
   def.workflows.forEach((w, i) => {

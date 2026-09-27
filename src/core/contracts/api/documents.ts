@@ -403,6 +403,12 @@ export const documentsParams = {
     .refine((p) => !p.library || (!p.methodKey && p.metadata !== 'keep'), 'Un modèle de la bibliothèque générique est anonymisé et sans rattachement.'),
   /** Inspection d'un fichier avant import (rien n'est écrit) : emplacements, problèmes, métadonnées identifiantes. */
   'documents.inspectFile': z.strictObject({ sourcePath: pathParam }),
+  /**
+   * Écrit hors de l'espace une copie du fichier d'une version de modèle (partage, création d'une extension : revue du
+   * lancement de I, NOUVEAU-3) ; `anonymize` retire les métadonnées identifiantes par l'adaptateur du format. Aucune
+   * écriture dans l'espace ; un fichier existant n'est jamais remplacé.
+   */
+  'documents.exportTemplateFile': z.strictObject({ versionId: idSchema, targetPath: pathParam, anonymize: z.boolean().optional() }),
   /** Bibliothèque générique fournie : modèles anonymes, sans appartenance, avec aperçu. */
   'documents.library': z.strictObject({}).optional(),
   /** Ajoute à l'espace une copie d'un modèle de la bibliothèque (brouillon, association facultative). */
@@ -498,6 +504,8 @@ export interface DocumentsResults {
   'documents.getTemplate': TemplateDetail;
   'documents.importTemplate': TemplateDetail;
   'documents.inspectFile': { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; identifying: string[] };
+  /** `removed` : métadonnées retirées par l'anonymisation ; `sha256` : empreinte du fichier écrit. */
+  'documents.exportTemplateFile': { path: string; removed: string[]; sha256: string };
   'documents.library': LibraryEntry[];
   'documents.addFromLibrary': TemplateDetail;
   'documents.copyTemplate': TemplateDetail;

@@ -823,6 +823,30 @@ export class DocumentService {
     return null;
   }
 
+  /**
+   * Copie hors de l'espace du fichier d'une version de modèle, anonymisée à la demande (même adaptateur que
+   * `copyTemplate`). Le fichier cible ne doit pas exister ; écriture par fichier temporaire puis renommage.
+   */
+  exportTemplateFile(p: { versionId: string; targetPath: string; anonymize?: boolean | undefined }): { path: string; removed: string[]; sha256: string } {
+    const v = this.versionRow(p.versionId);
+    const t = this.templateRow(v.template_id);
+    const source = this.templateFile(v);
+    if (existsSync(p.targetPath)) throw new PosError('CONFLICT', 'Un fichier porte déjà ce nom à cet emplacement : choisissez un autre nom.', { path: p.targetPath });
+    const temp = `${p.targetPath}.part`;
+    removeQuietly(temp);
+    let removed: string[] = [];
+    try {
+      if (p.anonymize) removed = adapterOf(t.format).anonymizedCopy(source, temp);
+      else writeFileSync(temp, readFileSync(source));
+      renameSync(temp, p.targetPath);
+    } catch (e) {
+      removeQuietly(temp);
+      if (PosError.is(e)) throw e;
+      throw new PosError('INTERNAL', 'Le fichier du modèle n’a pas pu être écrit à cet emplacement.', { message: e instanceof Error ? e.message : String(e) });
+    }
+    return { path: p.targetPath, removed, sha256: sha256(readFileSync(p.targetPath)) };
+  }
+
   /** Fichier d'une version de modèle, contrôlé par son empreinte. */
   private templateFile(v: TemplateVersionRow): string {
     const path = this.abs(v.relative_path);

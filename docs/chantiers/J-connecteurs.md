@@ -17,7 +17,7 @@
 
 - **Local d'abord** : en V1, un connecteur échange par des **fichiers** choisis par l'utilisateur (aucun réseau,
   aucun compte, aucun service externe). Un connecteur réseau vers un outil précis relève d'une décision du propriétaire
-  (question à consigner, sans la bloquer).
+  (question R-18, déjà posée).
 - **Connexion explicite** : une connexion appartient à un projet et décrit l'outil (genre de connecteur), le fichier,
   le type d'objet, les **correspondances** (colonne ↔ champ, libellé ↔ état ou option) et le **système maître de chaque
   champ** (Project OS ou le fichier externe), modifiables et affichés.
@@ -44,9 +44,13 @@
     initial (première synchronisation, par référence puis titre) : `buildPlan` de `src/core/imports/plan.ts` ; tout
     changement nécessaire dans `src/core/imports/**` est une **demande** au coordinateur (moment B), jamais une copie ;
   - écriture : `csvCell` et `csvLines` de `src/core/domain/csv.ts`, relecture de ce que J a écrit par `readCsvCell`
-    (aller-retour fidèle, nombres jamais préfixés) ; une option à choix multiples dont un libellé contient un
+    (aller-retour fidèle, nombres jamais préfixés ; une correction de cette règle se fait dans `csv.ts` par la
+    coordination, jamais dans J) ; l'import (H) lit les fichiers d'autres outils tels quels, sans `readCsvCell` ; une option à choix multiples dont un libellé contient un
     séparateur (`;`, `,`, `|`) est écrite par sa clé ; aller-retour prouvé par des tests ;
   - dates des événements d'agenda : `roleDate` de `src/core/domain/method-model.ts` (règle unique, CH-25) ;
+  - **analyse** : les contrôles du noyau sont expliqués par ses fonctions pures (`checkTransition`,
+    `transitionOptions` de `src/core/domain/workflow.ts`, `evaluateRules`, `applyFieldPatch`, `missingRequired`),
+    jamais par un rejeu dans une transaction annulée (ce serait une copie de `simulate` de l'import) ;
   - **application d'une synchronisation** : moteur propre à J (maître par champ, conflits, valeur vidée côté maître =
     valeur effacée, identifiants stables après la première synchronisation), qui compose les services du noyau ; ce
     n'est pas une seconde implémentation de l'import (sémantique différente : une cellule vide ne vaut pas « valeur
@@ -61,15 +65,15 @@
 - `src/core/contracts/api/connectors.ts` (méthodes `connectors.*`)
 - `src/core/connectors/**` (logique pure : connexions, comparaison, conflits, formats d'échange)
 - `src/backend/modules/connectors/**` (migrations `connectors.NNNN_nom`, service, état de synchronisation)
-- `src/renderer/features/connectors/**` (section d'espace « Connecteurs » ; onglet de projet seulement pour un projet
-  qui a une connexion)
+- `src/renderer/features/connectors/**` (section d'espace « Connecteurs » ; aucun onglet de projet avant EC-21)
 - `tests/unit/connectors*.test.ts`, `tests/integration/connectors*.test.ts`, `tests/e2e/connectors.spec.ts`,
   fichiers de test sous `tests/fixtures/connectors/`
 - `docs/chantiers/J-connecteurs.md`
 
 Le module est pré-câblé par la coordination (contrat vide, backend, interface, registres). Tout autre fichier est en
 lecture seule, en particulier `src/core/imports/**` (à réutiliser tel quel) : les demandes vont dans « Demandes au
-coordinateur » (ex. une provenance « connecteur » dans le contrat des entités), avec un contournement si possible.
+coordinateur » (ex. une option d'une fonction de `src/core/imports/**`), avec un contournement si possible. La
+provenance `connector` existe déjà dans le contrat des entités.
 
 ## Résultats attendus
 
@@ -80,9 +84,9 @@ coordinateur » (ex. une provenance « connecteur » dans le contrat des entité
    jalons de phase et réunions, exportées dans un fichier lisible par les agendas courants ; identifiants stables pour
    que la mise à jour remplace les événements au lieu de les dupliquer.
 3. **Section « Connecteurs » de l'espace** (création d'une connexion pour un projet, état de chaque connexion :
-   dernière synchronisation, erreurs, conflits en attente, historique, reprise) ; un onglet de projet n'est affiché
-   que pour un projet qui a au moins une connexion (`isAvailable`), pour ne pas modifier la liste des onglets figée
-   par `tests/e2e/tranche1.spec.ts` (ligne partagée, CH-23).
+   dernière synchronisation, erreurs, conflits en attente, historique, reprise). **Pas d'onglet de projet** tant que
+   l'écart EC-21 (indicateur « le module a des données pour ce projet » dans `ProjectContext`, coordination) n'est
+   pas livré : la liste des onglets figée par `tests/e2e/tranche1.spec.ts` (ligne partagée, CH-23) ne change pas.
 4. Historique du projet lisible (`data.summary`) ; événements d'une synchronisation corrélés (`correlationId`).
 
 ## Critères de validation
