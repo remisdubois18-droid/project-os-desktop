@@ -10,6 +10,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { findType, findWorkflow } from '../../src/core/domain/method-model';
 import {
   buildPlan,
+  columnValueChoices,
   convertCell,
   countStatuses,
   decodeBytes,
@@ -64,6 +65,19 @@ describe('lecture CSV', () => {
       { line: 5, cells: ['Simple', ''] },
       { line: 6, cells: ['Fin', 'x'] },
     ]);
+    // Option `raw` (NOUVEAU-J-4) : texte exact et fin de ligne de chaque enregistrement ; leur concaténation redonne le fichier.
+    const raw = parseCsv(text, ';', { raw: true }).records;
+    expect(raw.map((x) => [x.raw, x.end])).toEqual([
+      ['Titre;Description', '\r\n'],
+      ['"Préparer ""le"" comité";"Ligne 1\r\nLigne 2; suite"', '\n'],
+      ['', '\n'],
+      ['Simple;', '\r'],
+      ['"Fin";x', ''],
+    ]);
+    expect(raw.map((x) => x.raw! + x.end!).join('')).toBe(text);
+    expect(raw.map((x) => x.cells)).toEqual(r.records.map((x) => x.cells));
+    const spaced = ' "libre" ;  x \n';
+    expect(parseCsv(spaced, ';', { raw: true }).records.map((x) => x.raw! + x.end!).join('')).toBe(spaced);
   });
 
   it('un guillemet jamais refermé est signalé avec sa ligne', () => {
@@ -203,6 +217,20 @@ describe('conversions', () => {
     expect(convertCell(multi, 'Basse, Moyenne').error).toContain('« Moyenne »');
   });
 
+  it('valeurs lues d’une colonne de choix et leurs correspondances : règle commune (NOUVEAU-J-1)', () => {
+    const values = [{ key: 'basse', label: 'Basse' }, { key: 'haute', label: 'Haute' }];
+    const found = columnValueChoices([' Haute', 'Urgente', '', 'haute ', 'Urgente;Basse', 'Faible'], values, { multi: false, human: { Urgente: 'haute', Faible: '' } });
+    expect(found).toEqual([
+      { raw: 'Haute', count: 1, automatic: 'haute', chosen: null, resolved: 'haute' },
+      { raw: 'Urgente', count: 1, automatic: null, chosen: 'haute', resolved: 'haute' },
+      { raw: 'haute', count: 1, automatic: 'haute', chosen: null, resolved: 'haute' },
+      { raw: 'Urgente;Basse', count: 1, automatic: null, chosen: null, resolved: undefined },
+      { raw: 'Faible', count: 1, automatic: null, chosen: '', resolved: null },
+    ]);
+    const multi = columnValueChoices(['Urgente;Basse', 'basse | Autre'], values, { multi: true });
+    expect(multi.map((c) => [c.raw, c.count, c.resolved])).toEqual([['Urgente', 1, undefined], ['Basse', 1, 'basse'], ['basse', 1, 'basse'], ['Autre', 1, undefined]]);
+  });
+
   it('personnes, textes, URL, nombres bornés, références', () => {
     expect(convertCell({ key: 'r', label: 'Responsable', type: 'person' }, '  Camille Martin ').value).toBe('Camille Martin');
     expect(convertCell({ key: 'u', label: 'Lien', type: 'url' }, 'intranet/page').error).toContain('http');
@@ -307,6 +335,20 @@ describe('plan d’import', () => {
     expect(r7!.decision).toBe('create');
     expect(r8!.duplicateOf).toBe(8);
     expect(countStatuses(p.rows)).toEqual({ create: 3, update: 1, unchanged: 0, skip: 2, error: 2 });
+    // Avertissements codés (NOUVEAU-J-3) : mêmes textes que `warnings`, dans le même ordre.
+    for (const r of p.rows) expect(r.warningDetails.map((w) => w.message)).toEqual(r.warnings);
+    expect(r2!.warningDetails.map((w) => w.code)).toEqual(['duplicate_title']);
+    expect(r5!.warningDetails.map((w) => w.code)).toEqual(['ambiguous_title']);
+    expect(r6!.warningDetails.map((w) => w.code)).toEqual(['unknown_ref']);
+    expect(r8!.warningDetails.map((w) => w.code)).toEqual(['duplicate_title']);
+  });
+
+  it('avertissements codés : référence d’un autre type, même titre avec une autre référence', () => {
+    const other: Item[] = [...existing, { ...item('d1', 'D-1', 'Choisir un outil', {}, 'a_faire'), typeKey: findType(simpleMethod, 'decision')!.key }];
+    const text = ['Réf;Titre', 'D-1;Une action', 'B-1;Publier la charte', 'B-2;Publier la charte'].join('\n');
+    const p = buildPlan({ table: readTable(text, ';'), def: simpleMethod, type: action, existing: other, currentPhase: null, settings: {}, fileName: 'x.csv' });
+    expect(p.rows[0]!.warningDetails.map((w) => w.code)).toEqual(['other_type_ref', 'unknown_ref']);
+    expect(p.rows[2]!.warningDetails.map((w) => w.code)).toEqual(['unknown_ref', 'same_title_other_ref']);
   });
 
   it('les correspondances de valeurs et les décisions humaines sont appliquées', () => {

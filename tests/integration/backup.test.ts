@@ -3,7 +3,7 @@
  * Backend réel sur SQLite temporaire ; la « nouvelle installation » est une application avec un autre
  * dossier de réglages (autre profil local).
  */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -182,6 +182,14 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     await expect(app.call('backup.restore', { path: archive, directory: join(source, 'files', 'dedans') })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(app.call('backup.create', { destination: join(source, 'files', 'x.posbackup') })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(app.call('backup.create', { destination: join(r, 'absent', 'x.posbackup') })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Chemin réel (écart EC-32) : un dossier nommé « ..x » dans l'espace, ou un lien vers l'espace, restent « dedans ».
+    mkdirSync(join(source, '..x'));
+    await expect(app.call('backup.create', { destination: join(source, '..x', 'b.posbackup') })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(readdirSync(join(source, '..x'))).toEqual([]);
+    symlinkSync(source, join(r, 'lien-espace'), 'dir');
+    await expect(app.call('backup.create', { destination: join(r, 'lien-espace', 'c.posbackup') })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('backup.exportData', { destination: join(r, 'lien-espace', 'nouveau', 'export.json') })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(existsSync(join(source, 'c.posbackup'))).toBe(false);
     // Noms de fichiers en conflit de casse : refus explicite à la création (archive non restaurable sous Windows).
     writeFileSync(join(source, 'files', 'demo', 'COMPTE-RENDU.txt'), 'y');
     if (readdirSync(join(source, 'files', 'demo')).length === 3) {

@@ -8,9 +8,11 @@ import type {
   ImportColumn,
   ImportDecision,
   ImportRowPreview,
+  ImportRowWarning,
   ImportSettings,
   ImportTargetOption,
   ImportValueChoice,
+  ImportWarningCode,
 } from '../contracts/api/imports';
 import { IMPORT_MAX_ROWS } from '../contracts/api/imports';
 import type { FieldValue, FieldValues, Item } from '../contracts/entities';
@@ -18,7 +20,7 @@ import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { jsonEqual } from '../domain/canonical';
 import { displayValue } from '../domain/fields';
 import { findState, findWorkflow } from '../domain/method-model';
-import { autoMatch, convertCell, normalizeLabel, resolveChoice, splitMulti } from './convert';
+import { columnValueChoices, convertCell, normalizeLabel, resolveChoice } from './convert';
 import type { CsvTable } from './csv';
 import { importTargets, statePath, suggestMapping } from './mapping';
 
@@ -112,27 +114,17 @@ export function buildPlan(input: PlanInput): Plan {
 
   /* ---------------------------------------------- Correspondances de valeurs (états, phases, options) */
   const valueChoices: ImportValueChoice[] = [];
-  const choiceIndex = new Map<string, ImportValueChoice>();
   mapping.forEach((key, index) => {
     const t = targetByKey.get(key);
     if (!t || !isChoiceTarget(t)) return;
-    const human = settings.valueMappings?.[key];
-    for (const r of table.rows) {
-      const cell = r.cells[index]!.trim();
-      if (!cell) continue;
-      const parts = t.fieldType === 'multienum' ? splitMulti(cell) : [cell];
-      for (const raw of parts) {
-        const id = `${key}\u0000${raw}`;
-        let choice = choiceIndex.get(id);
-        if (!choice) {
-          const automatic = autoMatch(targetValues(t), raw);
-          const resolved = resolveChoice(targetValues(t), raw, human);
-          choice = { target: key, targetLabel: t.label, raw, count: 0, mappedTo: resolved === undefined ? null : (resolved ?? ''), automatic, candidates: targetValues(t) };
-          choiceIndex.set(id, choice);
-          if (valueChoices.length < 1000) valueChoices.push(choice);
-        }
-        choice.count++;
-      }
+    const found = columnValueChoices(
+      table.rows.map((r) => r.cells[index]!),
+      targetValues(t),
+      { multi: t.fieldType === 'multienum', human: settings.valueMappings?.[key] },
+    );
+    for (const c of found) {
+      if (valueChoices.length >= 1000) break;
+      valueChoices.push({ target: key, targetLabel: t.label, raw: c.raw, count: c.count, mappedTo: c.resolved === undefined ? null : (c.resolved ?? ''), automatic: c.automatic, candidates: targetValues(t) });
     }
   });
 
@@ -161,6 +153,11 @@ export function buildPlan(input: PlanInput): Plan {
   const rows: PlannedRow[] = table.rows.map((r, index) => {
     const errors: { column: string | null; message: string }[] = [];
     const warnings: string[] = [];
+    const warningDetails: ImportRowWarning[] = [];
+    const warn = (code: ImportWarningCode, message: string) => {
+      warningDetails.push({ code, message });
+      warnings.push(message);
+    };
     if (r.issue) errors.push({ column: null, message: r.issue });
     const cells: ImportRowPreview['cells'] = [];
     const patch: FieldValues = {};
@@ -216,18 +213,18 @@ export function buildPlan(input: PlanInput): Plan {
     if (rv) {
       const it = byRef.get(rv.toUpperCase());
       if (it && it.typeKey === type.key) match = { itemId: it.id, ref: it.ref, title: it.title, by: 'ref' };
-      else if (it) warnings.push(`La référence « ${rv} » désigne un élément d’un autre type (${it.ref} « ${it.title} ») : pas de rapprochement par référence.`);
+      else if (it) warn('other_type_ref', `La référence « ${rv} » désigne un élément d’un autre type (${it.ref} « ${it.title} ») : pas de rapprochement par référence.`);
     }
     if (!match && tv) {
       const same = byTitle.get(normalizeLabel(tv)) ?? [];
       if (same.length === 1) match = { itemId: same[0]!.id, ref: same[0]!.ref, title: same[0]!.title, by: 'title' };
       else if (same.length > 1) {
         ambiguous = same.map((i) => ({ itemId: i.id, ref: i.ref, title: i.title }));
-        warnings.push(`${same.length} objets portent déjà ce titre (${same.map((i) => i.ref).join(', ')}) : aucun rapprochement proposé.`);
+        warn('ambiguous_title', `${same.length} objets portent déjà ce titre (${same.map((i) => i.ref).join(', ')}) : aucun rapprochement proposé.`);
       }
     }
     if (rv && !match) {
-      warnings.push(`Référence « ${rv} » absente du projet : l’objet reçoit une référence du projet, « ${rv} » est gardée dans sa provenance.`);
+      warn('unknown_ref', `Référence « ${rv} » absente du projet : l’objet reçoit une référence du projet, « ${rv} » est gardée dans sa provenance.`);
     }
 
     /* --------------------------------------------------------------------------------- Doublons */
@@ -237,24 +234,24 @@ export function buildPlan(input: PlanInput): Plan {
       const first = refSeen.get(normalizeLabel(rv));
       if (first !== undefined) {
         duplicateOf = first;
-        warnings.push(`Doublon de la ligne ${first} (même référence).`);
+        warn('duplicate_ref', `Doublon de la ligne ${first} (même référence).`);
       } else refSeen.set(normalizeLabel(rv), r.line);
     }
     if (duplicateOf === null && tv) {
       const first = titleSeen.get(normalizeLabel(tv));
       if (!first) titleSeen.set(normalizeLabel(tv), { line: r.line, ref: rv ? normalizeLabel(rv) : null });
       else if (first.ref && rv && first.ref !== normalizeLabel(rv)) {
-        warnings.push(`Même titre que la ligne ${first.line}, avec une autre référence : vérifiez qu’il ne s’agit pas d’un doublon.`);
+        warn('same_title_other_ref', `Même titre que la ligne ${first.line}, avec une autre référence : vérifiez qu’il ne s’agit pas d’un doublon.`);
       } else {
         duplicateOf = first.line;
-        warnings.push(`Doublon de la ligne ${first.line} (même titre).`);
+        warn('duplicate_title', `Doublon de la ligne ${first.line} (même titre).`);
       }
     }
     if (match && duplicateOf === null) {
       const other = claimed.get(match.itemId);
       if (other !== undefined) {
         duplicateOf = other;
-        warnings.push(`La ligne ${other} est déjà rapprochée de ${match.ref} : doublon probable.`);
+        warn('already_matched', `La ligne ${other} est déjà rapprochée de ${match.ref} : doublon probable.`);
       } else claimed.set(match.itemId, r.line);
     }
 
@@ -326,7 +323,7 @@ export function buildPlan(input: PlanInput): Plan {
       type.traits.includes('decision') &&
       !!state &&
       findState(workflow, state.key)?.category === 'done';
-    if (decisionTaken) warnings.push(`Décision importée comme prise (statut « ${state!.label} ») : confirmation distincte demandée avant l’import.`);
+    if (decisionTaken) warn('decision_taken', `Décision importée comme prise (statut « ${state!.label} ») : confirmation distincte demandée avant l’import.`);
     const sourceLabel = `${input.fileName}, ligne ${r.line}${rv && !(match && match.by === 'ref') ? ` (référence d’origine « ${rv} »)` : ''}`;
     return {
       index,
@@ -344,6 +341,7 @@ export function buildPlan(input: PlanInput): Plan {
       changes,
       errors,
       warnings,
+      warningDetails,
       decisionTaken,
       titleValue: finalDecision === 'update' && titleValue === current?.title ? null : titleValue,
       patch,

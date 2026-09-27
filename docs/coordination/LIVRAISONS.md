@@ -350,3 +350,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T04:45:45.995616911Z`,
   `session_id = cse_01ANMFnwm1563gqy1ZdHoxgW`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche I (« LIV-20260927-0445-I-RELANCE2 reçu »).
+
+### LIV-20260927-0513-J-RELANCE2 — Intégration de la relance 1 de J, revue du moment C, relance 2 (première partie)
+- Expéditeur : coordination. Destinataire : `session_01TmewG1KrtoHLBsLMRLpV79`, branche `claude/chantier-j-connecteurs`.
+- Objet : relance 1 intégrée (`0d3f791`, documentation `c67ffcf` ; vérifié : 579 tests, 43 e2e, licences) ; verdict de
+  la revue indépendante du moment C (chevauchement limité à NOUVEAU-J-1, accepté comme dette, CH-31) ; relance 2 de J
+  (moment A) : NOUVEAU-J-5 à J-9 dès maintenant ; NOUVEAU-J-1, J-3, J-4 et l'aide de chemin commune (J-7, EC-32) en
+  complément, après les ajouts de la coordination ; consigne d'horodatage réel.
+- Déclencheur : `trig_01QwtQJ3nC28yRsZfxfbJYm8`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T05:13:28.219803023Z`,
+  `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0513-J-RELANCE2 reçu »).
