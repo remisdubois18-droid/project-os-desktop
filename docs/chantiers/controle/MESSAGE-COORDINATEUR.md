@@ -17,8 +17,10 @@
 > 3. **Studio** : G étant intégré, désigne qui possède ses fichiers (CTRL-10) : défaut résiduel de CH-02
 >    (`moveFieldToSection` produit des sections vides refusées par le contrat, et le test le consacre), exemple
 >    « Réunions » de C à brancher (CH-09), parties Studio de EC-10 et EC-11.
-> 4. **H** : neutralisation des formules du compte rendu CSV comme `src/core/backup/csv.ts` (CH-05) ; application de
->    REP-H-5 (CH-19) ; désignation de la fonction de référence « texte → valeur » avant d'intégrer `convert.ts` (CH-06).
+> 4. **H** (revue indépendante, audit § 7 : « vérification incomplète ») : livre à H la consigne CH-05 (CSV non
+>    neutralisé, toujours à `fa20c1f`) ; désigne la référence « texte → valeur » (CH-06, qui retient toute la chaîne
+>    d'import) ; consigne dans la fiche H l'autorisation de modifier `tests/e2e/tranche1.spec.ts` (CH-23) ; précise la
+>    règle 5 (CH-19, appliquée par H) ; refais la fusion à blanc de `fa20c1f`, e2e compris, avant d'intégrer.
 > 5. **Ordre d'intégration proposé** : E (CH-08 non concerné, revue faite), A, C (avant le branchement de CH-09), fin
 >    de la relance 3 de D, H, puis F avec le conflit résolu.
 > 6. **Décisions** : ZIP en double (A-7, CH-07) ; capacité de référence (F-4 / E-8 : E et F ont rédigé la même
