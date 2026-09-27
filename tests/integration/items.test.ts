@@ -182,5 +182,10 @@ describe('corrélation des événements d’une opération d’ensemble (demande
     const t = await app.call('items.update', { id: a.id, rev: 3, title: 'Titre final' });
     expect((await app.call('history.list', { entityId: a.id }))[0]!.correlationId).toBeNull();
     await expect(app.call('items.update', { id: a.id, rev: t.rev, title: 'X', correlationId: 'lot-2' } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Suppression logique corrélée (annulation d'un lot) ; l'API publique n'expose pas l'option.
+    await expect(app.call('items.delete', { id: a.id, rev: t.rev, correlationId: 'lot-1' } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
+    items.delete({ id: a.id, rev: t.rev, correlationId: 'lot-1' });
+    const last = (await app.call('history.list', { entityId: a.id }))[0]!;
+    expect([last.action, last.correlationId]).toEqual(['deleted', 'lot-1']);
   });
 });

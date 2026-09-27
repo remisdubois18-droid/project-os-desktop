@@ -314,14 +314,22 @@ export class ItemService {
     });
   }
 
-  delete(params: { id: string; rev: number }): Item {
+  /** `correlationId` : option de service, hors API publique (voir `update`). */
+  delete(params: { id: string; rev: number; correlationId?: string | undefined }): Item {
     return this.s.tx(() => {
       const current = this.get(params.id);
       requireRev(current.rev, params.rev);
       if (current.deletedAt) return current;
       this.s.projects.assertWritable(this.s.projects.get(current.projectId));
       this.s.db.run('UPDATE items SET deleted_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.now(), this.s.actor.name, current.id);
-      this.s.record({ projectId: current.projectId, entityKind: 'item', entityId: current.id, action: 'deleted', data: { ref: current.ref, title: current.title } });
+      this.s.record({
+        projectId: current.projectId,
+        entityKind: 'item',
+        entityId: current.id,
+        action: 'deleted',
+        data: { ref: current.ref, title: current.title },
+        correlationId: params.correlationId ?? null,
+      });
       return this.get(current.id);
     });
   }
