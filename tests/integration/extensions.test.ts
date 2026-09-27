@@ -7,6 +7,7 @@ import { BackendApp } from '../../src/backend/app/backend-app';
 import { PosError } from '../../src/core/contracts/errors';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
+import { TEMP_SUFFIX } from '../../src/backend/util/files';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { sha256 } from '../../src/backend/util/hash';
 import { boundedContributionId } from '../../src/core/extensions';
@@ -481,7 +482,7 @@ describe('relance 3 du moment C', () => {
   it('NOUVEAU-R2-1 : écriture impossible à la destination après l’export → `extensions.create_failed` inscrit, rien de partiel', async () => {
     await share();
     const target = file('bloquee.posext');
-    mkdirSync(`${target}.project-os-tmp`); // temporaire du logiciel occupé par un dossier : l'écriture échoue après l'export
+    mkdirSync(`${target}${TEMP_SUFFIX}`); // temporaire du logiciel occupé par un dossier : l'écriture échoue après l'export
     await expect(
       app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [] }),
     ).rejects.toThrow(/^Extension non créée : le fichier n’a pas pu être écrit à l’emplacement choisi .*Rien n’a été créé\.$/);
@@ -492,6 +493,8 @@ describe('relance 3 du moment C', () => {
     expect(failed).toBeDefined();
     expect((failed.data as { path: string; summary: string }).path).toBe(target);
     expect((failed.data as { summary: string }).summary).toMatch(/échouée.*aucune archive écrite/);
+    // Cause technique gardée dans la trace (NOUVEAU-R5-1) ; jamais montrée telle quelle à l'utilisateur.
+    expect((failed.data as { detail: string | null }).detail).toContain(`bloquee.posext${TEMP_SUFFIX}`);
   });
 
   it('NOUVEAU-R2-3 : modèle présentant des problèmes (emplacement dans un lien) → création refusée sans rien écrire', async () => {
@@ -581,7 +584,7 @@ describe('relance 5 du moment C', () => {
     await app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [] });
     expect(readFileSync(`${target}.part`, 'utf8')).toBe('fichier de l’utilisateur');
     expect(existsSync(target)).toBe(true);
-    expect(existsSync(`${target}.project-os-tmp`)).toBe(false);
+    expect(existsSync(`${target}${TEMP_SUFFIX}`)).toBe(false);
   });
 
   it('NOUVEAU-R4-1 : pack de plus de 5 Mo refusé avant tout export, rien d’inscrit', async () => {
@@ -614,7 +617,7 @@ describe('relance 5 du moment C', () => {
       app.call('extensions.create', { targetPath: target, id: 'partage.lourde', name: 'Lourde', version: '1.0.0', methods: [], templates: ids.slice(0, 3).map((templateId) => ({ templateId, anonymize: false })) }),
     ).rejects.toThrow(/l’archive dépasse la taille maximale d’une extension \(20 Mo une fois compressée\)\. Rien n’a été créé\./);
     expect(existsSync(target)).toBe(false);
-    expect(existsSync(`${target}.project-os-tmp`)).toBe(false);
+    expect(existsSync(`${target}${TEMP_SUFFIX}`)).toBe(false);
     const failed = (await app.call('history.list', { entityId: 'partage.lourde' })).map((e) => e.action);
     expect(failed).toEqual(['extensions.create_failed']);
   }, 60000);
@@ -639,6 +642,70 @@ describe('relance 5 du moment C', () => {
       .catch((e: unknown) => e)) as PosError;
     expect(err.message).toMatch(/2 modèle\(s\) seraient refusés/);
     expect(err.details as unknown[]).toHaveLength(2);
+  });
+
+  it('NOUVEAU-R5-2 : pack de 5 Mo pile accepté, un octet de plus refusé avant tout export (taille exacte, pas une estimation)', async () => {
+    const LIMIT = 5 * 1024 * 1024;
+    const FIELDS = 2500;
+    // Même structure pour chaque méthode (clés de même longueur) : la taille du pack ne dépend que du nombre total de
+    // caractères des descriptions, réparti sur les champs (2 000 au plus chacun).
+    const sized = async (key: string, total: number) => {
+      const def = neutralMethod('1.0.0', key, 'Méthode au bord');
+      for (let i = 0; i < FIELDS; i++) {
+        const length = Math.floor(total / FIELDS) + (i < total % FIELDS ? 1 : 0);
+        def.objectTypes[0]!.fields.push({ key: `champ_${i}`, label: `Champ ${i}`, type: 'text', description: 'd'.repeat(length) } as never);
+      }
+      await app.call('methods.importDefinition', { definition: def });
+      return (await app.call('studio.exportPack', { key, version: '1.0.0', path: file(`${key}.json`), anonymous: true })).bytes;
+    };
+    const probeTotal = FIELDS * 1900;
+    const probe = await sized('partage.bord_a', probeTotal);
+    expect(probe).toBeLessThan(LIMIT);
+    expect(await sized('partage.bord_b', probeTotal + LIMIT - probe)).toBe(LIMIT);
+    expect(await sized('partage.bord_c', probeTotal + LIMIT - probe + 1)).toBe(LIMIT + 1);
+    const created = await app.call('extensions.create', { targetPath: file('bord.posext'), id: 'partage.bord', name: 'Bord', version: '1.0.0', methods: [{ key: 'partage.bord_b', version: '1.0.0' }], templates: [] });
+    expect(existsSync(created.path)).toBe(true);
+    const before = await events();
+    await expect(
+      app.call('extensions.create', { targetPath: file('hors.posext'), id: 'partage.hors', name: 'Hors', version: '1.0.0', methods: [{ key: 'partage.bord_c', version: '1.0.0' }], templates: [] }),
+    ).rejects.toThrow(/« Méthode au bord » 1\.0\.0 dépasse la taille maximale d’un pack de méthode \(5 Mo\)/);
+    expect(await events()).toBe(before);
+    expect(existsSync(file('hors.posext'))).toBe(false);
+  }, 120000);
+
+  it('NOUVEAU-R5-2 : collision réelle de l’empreinte courte entre deux clés → identifiants distincts, extension installable', async () => {
+    // Deux clés de méthode dont l'identifiant borné coïncide (même début, empreinte courte « cc228d7f » identique) :
+    // collision trouvée par recherche exhaustive, reproduite ici telle quelle.
+    const [a, b] = [57861, 77185].map((n) => `partage.${'c'.repeat(60)}${n}`) as [string, string];
+    const bounded = (key: string) => boundedContributionId(`methode-${key}-1.0.0`, sha256(`${key}@1.0.0`));
+    expect(bounded(a)).toBe(bounded(b));
+    await app.call('methods.importDefinition', { definition: neutralMethod('1.0.0', a, 'Collision A') });
+    await app.call('methods.importDefinition', { definition: neutralMethod('1.0.0', b, 'Collision B') });
+    const created = await app.call('extensions.create', { targetPath: file('collision.posext'), id: 'partage.collision', name: 'Collision', version: '1.0.0', methods: [{ key: a, version: '1.0.0' }, { key: b, version: '1.0.0' }], templates: [] });
+    const ids = created.manifest.contributions.map((c) => c.id);
+    expect(ids).toEqual([bounded(a), `${bounded(a).slice(0, 78)}-2`]);
+    await app.call('workspace.close');
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'collision'), name: 'Collision' });
+    const inspection = await app.call('extensions.inspect', { path: created.path });
+    expect(inspection.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
+    expect(inspection.installable).toBe(true);
+  });
+
+  it('NOUVEAU-R5-2 : fichier apparu à la destination pendant l’export → rien de remplacé, échec tracé', async () => {
+    await share();
+    const target = file('apparue.posext');
+    // Le fichier apparaît après le premier contrôle, pendant l'export des packs (événement « exported »).
+    const off = app.onChange(() => {
+      if (!existsSync(target)) writeFileSync(target, 'fichier apparu entre-temps');
+    });
+    await expect(
+      app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [] }),
+    ).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('rien n’a été créé ni remplacé') });
+    off();
+    expect(readFileSync(target, 'utf8')).toBe('fichier apparu entre-temps');
+    expect(existsSync(`${target}${TEMP_SUFFIX}`)).toBe(false);
+    const actions = (await app.call('history.list', { entityId: 'partage.suivi' })).map((e) => e.action);
+    expect(actions).toContain('extensions.create_failed');
   });
 
   it('EC-33 : résumé d’historique « métadonnées identifiantes retirées de N modèle(s) », jamais « anonymisé »', async () => {
