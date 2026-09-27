@@ -61,3 +61,27 @@
 .backup-restore-form .input-row input {
   flex: 1;
 }
+.backup-progress {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.backup-progress progress {
+  width: 100%;
+  height: 10px;
+  margin: 6px 0;
+}
+.backup-progress-head,
+.backup-progress-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.backup-progress-foot span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

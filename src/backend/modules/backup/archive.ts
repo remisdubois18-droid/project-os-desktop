@@ -4,14 +4,22 @@
  *
  * Garanties :
  * - l'instantané de la base est cohérent (`VACUUM INTO`) et contrôlé (`quick_check`) ;
- * - l'archive est écrite dans un fichier temporaire voisin, relue et vérifiée, puis renommée ;
- * - une restauration n'écrit que dans un dossier vide ou inexistant, après extraction complète dans un
- *   dossier temporaire voisin et contrôle de toutes les empreintes, de la base et des migrations ;
- *   en cas d'échec, rien ne subsiste (ni dossier temporaire, ni dossier cible créé).
+ * - fichiers lus, compressés, hachés et écrits par blocs de 256 Kio : mémoire bornée, interface réactive
+ *   (pilote asynchrone), annulation possible entre deux blocs ; ZIP64 au-delà des limites ZIP classiques ;
+ * - l'archive est écrite dans un dossier temporaire voisin marqué, relue sur le disque (octets
+ *   compressés et répertoire), synchronisée, puis renommée : jamais de fichier de sauvegarde partiel ;
+ * - une restauration n'écrit que dans un dossier vide ou inexistant : structure contrôlée avant toute
+ *   écriture, espace disque vérifié, extraction dans un dossier temporaire voisin marqué, manifeste de
+ *   l'espace écrit en dernier (un dossier interrompu n'est jamais pris pour un espace), contrôle des
+ *   empreintes, de la base et des migrations, puis renommage final ; en cas d'échec, rien ne subsiste ;
+ *   après un arrêt brutal, les dossiers temporaires orphelins sont supprimés à l'opération suivante.
  */
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statfsSync, statSync } from 'node:fs';
+import { open as openAsync, rename as renameAsync } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { fsErrorMessage, formatBytesFr, isTransientFsError } from '../../../core/backup/errors';
 import {
   BACKUP_FORMAT,
   BACKUP_FORMAT_VERSION,
@@ -32,9 +40,16 @@ import {
 import type { BackupInfo } from '../../../core/contracts/api/backup';
 import { PosError } from '../../../core/contracts/errors';
 import { SqliteDb, type Db } from '../../db/sqlite';
-import { sha256 } from '../../util/hash';
 import { ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
-import { ZipReader, ZipWriter } from '../../util/zip';
+import { MARKER_FILE, cleanStaleTemps, runAsync, runSync, throwIfAborted, writeMarker, type RunControl } from './operation';
+import { StreamZipReader, StreamZipWriter, readRangeChunks, type StreamZipEntry } from './stream-zip';
+
+/** Préfixes des dossiers temporaires (voisins de la destination), reconnus pour le nettoyage après interruption. */
+export const CREATE_TEMP_PREFIX = '.posbackup-en-cours-';
+/** Préfixe commun (dossiers des versions antérieures compris). */
+export const LEGACY_CREATE_TEMP_PREFIX = '.posbackup-';
+const restoreTempPrefix = (target: string) => `.${basename(target)}.restauration-`;
+const PARTIAL_SUFFIX = '.partiel';
 
 /* ------------------------------------------------------------------ Lecture de la base */
 
@@ -74,6 +89,56 @@ export function summarize(db: Db, files: number): BackupSummary {
 function quickCheck(db: Db): void {
   const r = db.get<{ quick_check: string }>('PRAGMA quick_check');
   if (r?.quick_check !== 'ok') throw new Error(r?.quick_check ?? 'contrôle impossible');
+}
+
+/* ------------------------------------------------------------------ Erreurs et utilitaires disque */
+
+const errMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const errCode = (e: unknown) => (e as NodeJS.ErrnoException | undefined)?.code;
+
+/** Convertit une erreur système en erreur explicite (`PosError` inchangées). */
+function explain(e: unknown, action: string, details: Record<string, unknown>): PosError {
+  if (PosError.is(e)) return e;
+  const known = fsErrorMessage(errCode(e));
+  if (known) return new PosError('VALIDATION', `${action} : ${known}`, { ...details, code: errCode(e), message: errMessage(e) });
+  return new PosError('INTERNAL', `${action} : ${errMessage(e)}`, details);
+}
+
+const sleepSync = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/** Renommage avec nouveaux essais : sous Windows, un antivirus ou l'indexation retient brièvement les fichiers neufs. */
+function renameWithRetrySync(from: string, to: string): void {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (e) {
+      if (attempt >= 8 || !isTransientFsError(errCode(e))) throw e;
+      sleepSync(50 * (attempt + 1));
+    }
+  }
+}
+
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await renameAsync(from, to);
+      return;
+    } catch (e) {
+      if (attempt >= 8 || !isTransientFsError(errCode(e))) throw e;
+      await new Promise((r) => setTimeout(r, 50 * (attempt + 1)));
+    }
+  }
+}
+
+/** Espace libre (octets) sur le volume d'un dossier, ou `null` si le système ne le fournit pas. */
+function freeSpace(dir: string): number | null {
+  try {
+    const s = statfsSync(dir);
+    return Number(s.bavail) * Number(s.bsize);
+  } catch {
+    return null;
+  }
 }
 
 /* ------------------------------------------------------------------ Fichiers gérés */
@@ -125,31 +190,41 @@ export interface CreateArchiveInput {
   reason: BackupReason;
   pendingMigrations?: string[];
   now?: Date;
+  /** Contrôle de compatibilité : structures ZIP64 même pour une petite archive. */
+  forceZip64?: boolean;
 }
 
-const errMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-export function createArchive(input: CreateArchiveInput): BackupInfo {
+/**
+ * Création d'une archive, en pas élémentaires (un par bloc de 256 Kio). Le premier pas — instantané
+ * de la base — est exécuté dès le premier `next()`, avant toute reprise de la boucle d'événements.
+ */
+function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<void, BackupInfo> {
   const destination = resolve(input.destination);
   const destDir = dirname(destination);
   if (!existsSync(destDir) || !statSync(destDir).isDirectory()) {
-    throw new PosError('VALIDATION', 'Le dossier de destination de la sauvegarde est introuvable.', { destination });
+    throw new PosError('VALIDATION', 'Le dossier de destination de la sauvegarde est introuvable (support retiré ou lecteur réseau déconnecté ?).', { destination });
   }
   if (existsSync(destination) && !statSync(destination).isFile()) {
     throw new PosError('VALIDATION', 'Un dossier porte déjà ce nom : choisissez un autre nom de fichier.', { destination });
   }
   const now = input.now ?? new Date();
+  // Restes d'une sauvegarde interrompue brutalement vers ce même dossier.
+  cleanStaleTemps(destDir, CREATE_TEMP_PREFIX);
   let tmp: string;
   try {
-    tmp = mkdtempSync(join(destDir, '.posbackup-'));
+    tmp = mkdtempSync(join(destDir, CREATE_TEMP_PREFIX));
+    writeMarker(tmp, 'sauvegarde');
   } catch (e) {
-    throw new PosError('VALIDATION', 'Impossible d’écrire dans le dossier de destination de la sauvegarde.', { destination, message: errMessage(e) });
+    throw explain(e, 'Impossible d’écrire dans le dossier de destination de la sauvegarde', { destination });
   }
+  const progress = (phase: string, doneBytes: number, totalBytes: number, currentEntry: string | null) =>
+    ctl?.onProgress?.({ phase, doneBytes, totalBytes, currentEntry });
   try {
     // 1. Instantané cohérent de la base, contrôlé.
+    progress('Instantané de la base', 0, 0, DB_ENTRY);
     const snapshot = join(tmp, DB_ENTRY);
     input.db.run('VACUUM INTO ?', snapshot);
-    const files = listManagedFiles(input.directory);
+    const files = listManagedFiles(input.directory).map((f) => ({ ...f, stat: statSync(f.abs) }));
     let meta: Record<string, string>;
     let migrations: { id: string; module: string }[];
     let summary: BackupSummary;
@@ -164,19 +239,33 @@ export function createArchive(input: CreateArchiveInput): BackupInfo {
     }
     const wsManifestRaw = readFileSync(workspacePaths(input.directory).manifest);
     const wsManifest = ManifestSchema.parse(JSON.parse(wsManifestRaw.toString('utf8')));
+    yield;
 
-    // 2. Archive : manifeste de l'espace, base, fichiers, puis manifeste de sauvegarde.
+    // 2. Archive en flux : manifeste de l'espace, base, fichiers, puis manifeste de sauvegarde.
+    const dbSize = statSync(snapshot).size;
+    const total = wsManifestRaw.length + dbSize + files.reduce((n, f) => n + f.stat.size, 0);
+    let done = 0;
     const zipPath = join(tmp, 'archive.zip');
     const entries: BackupEntry[] = [];
-    const writer = new ZipWriter(zipPath);
+    const writer = new StreamZipWriter(zipPath, input.forceZip64 ? { forceZip64: true } : {});
     try {
-      const add = (path: string, data: Buffer, mtime?: Date) => {
-        writer.add(path, data, mtime);
-        entries.push({ path, size: data.length, sha256: sha256(data) });
+      const add = function* (path: string, source: { kind: 'file'; path: string; size: number } | { kind: 'buffer'; data: Buffer }, mtime: Date) {
+        const hash = createHash('sha256');
+        const w = yield* (function* () {
+          const gen = writer.add(path, source, mtime, (c) => hash.update(c));
+          for (;;) {
+            const r = gen.next();
+            if (r.done) return r.value;
+            done += r.value.bytes;
+            progress('Copie et compression', done, total, path);
+            yield;
+          }
+        })();
+        entries.push({ path, size: w.size, sha256: hash.digest('hex') });
       };
-      add(WORKSPACE_MANIFEST_ENTRY, wsManifestRaw);
-      add(DB_ENTRY, readFileSync(snapshot));
-      for (const f of files) add(f.rel, readFileSync(f.abs), statSync(f.abs).mtime);
+      yield* add(WORKSPACE_MANIFEST_ENTRY, { kind: 'buffer', data: wsManifestRaw }, now);
+      yield* add(DB_ENTRY, { kind: 'file', path: snapshot, size: dbSize }, now);
+      for (const f of files) yield* add(f.rel, { kind: 'file', path: f.abs, size: f.stat.size }, f.stat.mtime);
       const manifest: BackupManifest = {
         format: BACKUP_FORMAT,
         formatVersion: BACKUP_FORMAT_VERSION,
@@ -195,22 +284,52 @@ export function createArchive(input: CreateArchiveInput): BackupInfo {
         summary,
         entries,
       };
-      writer.add(BACKUP_MANIFEST_ENTRY, Buffer.from(JSON.stringify(manifest, null, 2), 'utf8'), now);
+      yield* (function* () {
+        const gen = writer.add(BACKUP_MANIFEST_ENTRY, { kind: 'buffer', data: Buffer.from(JSON.stringify(manifest, null, 2), 'utf8') }, now);
+        while (!gen.next().done) yield;
+      })();
       writer.finish();
+
+      // 3. Relecture sur le disque : répertoire central et octets compressés de chaque entrée.
+      const reread = StreamZipReader.open(zipPath);
+      if (reread.entries.length !== writer.written.length) throw new Error('relecture : nombre d’entrées incohérent');
+      let checked = 0;
+      const checkTotal = writer.written.reduce((n, w) => n + w.compressedSize, 0);
+      for (let i = 0; i < writer.written.length; i++) {
+        const w = writer.written[i]!;
+        const r = reread.entries[i]!;
+        if (r.name !== w.name || r.size !== w.size || r.compressedSize !== w.compressedSize || r.crc !== w.crc || r.dataOffset !== w.dataOffset) {
+          throw new Error(`relecture : entrée ${w.name} incohérente`);
+        }
+        const h = createHash('sha256');
+        for (const chunk of readRangeChunks(zipPath, w.dataOffset, w.compressedSize)) {
+          h.update(chunk);
+          checked += chunk.length;
+          progress('Relecture de contrôle', checked, checkTotal, w.name);
+          yield;
+        }
+        if (h.digest('hex') !== w.payloadSha256) throw new Error(`relecture : contenu écrit différent pour ${w.name} (support défaillant ?)`);
+      }
+      renameWithRetrySync(zipPath, destination);
+      return toInfo(destination, manifest);
     } finally {
       writer.close();
     }
-
-    // 3. Relecture complète de l'archive écrite avant de la mettre à sa place.
-    const verified = verifyArchive(zipPath, { known: null, workDir: tmp });
-    renameSync(zipPath, destination);
-    return toInfo(destination, verified.manifest);
   } catch (e) {
-    if (PosError.is(e)) throw e;
-    throw new PosError('INTERNAL', `La sauvegarde n’a pas pu être créée : ${errMessage(e)}`, { destination });
+    throw explain(e, 'La sauvegarde n’a pas pu être créée', { destination });
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+}
+
+/** Création synchrone (crochet `beforeMigrate`, synchrone par contrat) : mémoire bornée, sans rendre la main. */
+export function createArchiveSync(input: CreateArchiveInput): BackupInfo {
+  return runSync(createSteps(input));
+}
+
+/** Création asynchrone : rend la main entre deux blocs (interface réactive) ; annulable. */
+export function createArchive(input: CreateArchiveInput, ctl?: RunControl): Promise<BackupInfo> {
+  return runAsync(createSteps(input, ctl), ctl);
 }
 
 export function toInfo(path: string, m: BackupManifest): BackupInfo {
@@ -231,12 +350,13 @@ export function toInfo(path: string, m: BackupManifest): BackupInfo {
 /* ------------------------------------------------------------------ Vérification */
 
 export interface VerifyOptions {
-  /** Migrations connues du logiciel ; `null` = ne pas contrôler la compatibilité (relecture après écriture). */
-  known: string[] | null;
+  /** Migrations connues du logiciel. */
+  known: string[];
   /** Dossier de travail temporaire (la base y est extraite pour contrôle). */
   workDir: string;
   /** Si fourni, toutes les entrées (sauf le manifeste de sauvegarde) y sont extraites. */
   extractTo?: string;
+  ctl?: RunControl | undefined;
 }
 
 export interface VerifiedArchive {
@@ -248,21 +368,16 @@ export interface VerifiedArchive {
 const invalid = (message: string, details?: unknown) => new PosError('WORKSPACE_INVALID', message, details);
 
 /** Lit le manifeste de sauvegarde seul (liste des sauvegardes automatiques) ; ne contrôle pas le contenu. */
-export function readArchiveManifest(path: string): BackupManifest {
-  const reader = ZipReader.open(path);
-  try {
-    return readManifestEntry(reader);
-  } finally {
-    reader.close();
-  }
+export async function readArchiveManifest(path: string): Promise<BackupManifest> {
+  return readManifestEntry(StreamZipReader.open(path));
 }
 
-function readManifestEntry(reader: ZipReader): BackupManifest {
+async function readManifestEntry(reader: StreamZipReader): Promise<BackupManifest> {
   const entry = reader.find(BACKUP_MANIFEST_ENTRY);
   if (!entry) throw invalid('Ce fichier n’est pas une sauvegarde Project OS (manifeste de sauvegarde absent).');
   let raw: unknown;
   try {
-    raw = JSON.parse(reader.read(entry).toString('utf8'));
+    raw = JSON.parse((await reader.readSmall(entry)).toString('utf8'));
   } catch (e) {
     if (PosError.is(e)) throw e;
     throw invalid('Le manifeste de la sauvegarde est illisible.');
@@ -272,45 +387,91 @@ function readManifestEntry(reader: ZipReader): BackupManifest {
   return parsed.manifest;
 }
 
-export function verifyArchive(path: string, opts: VerifyOptions): VerifiedArchive {
-  const reader = ZipReader.open(path);
-  const checks: string[] = [];
-  let manifest: BackupManifest;
-  const dbPath = opts.extractTo ? join(opts.extractTo, DB_ENTRY) : join(opts.workDir, `controle-${DB_ENTRY}`);
-  let wsManifestRaw: Buffer | null = null;
-  try {
-    manifest = readManifestEntry(reader);
-    checks.push('Format de sauvegarde reconnu (project-os/backup v1).');
-
-    // Chemins, sommes de contrôle et empreintes de chaque entrée.
-    const actual: BackupEntry[] = [];
+/** Contrôles de structure faisables sans rien extraire : chemins, doublons, liste et tailles des entrées. */
+function checkStructure(reader: StreamZipReader, manifest: BackupManifest): StreamZipEntry[] {
+  const seen = new Set<string>();
+  const content: StreamZipEntry[] = [];
+  for (const entry of reader.entries) {
+    if (entry.name === BACKUP_MANIFEST_ENTRY) continue;
+    if (!isSafeEntryPath(entry.name)) throw invalid(`La sauvegarde contient un chemin non autorisé : ${entry.name}.`, { path: entry.name });
     // Noms comparés sans tenir compte de la casse : deux entrées « a » et « A » se chevaucheraient sous Windows.
-    const seen = new Set<string>();
-    for (const entry of reader.entries) {
-      if (entry.name === BACKUP_MANIFEST_ENTRY) continue;
-      if (!isSafeEntryPath(entry.name)) throw invalid(`La sauvegarde contient un chemin non autorisé : ${entry.name}.`, { path: entry.name });
-      const folded = entry.name.toLowerCase();
-      if (seen.has(folded)) throw invalid(`La sauvegarde contient deux fois le même élément : ${entry.name}.`, { path: entry.name });
-      seen.add(folded);
-      const data = reader.read(entry);
-      actual.push({ path: entry.name, size: data.length, sha256: sha256(data) });
-      if (entry.name === WORKSPACE_MANIFEST_ENTRY) wsManifestRaw = data;
-      if (opts.extractTo) {
-        const target = join(opts.extractTo, ...entry.name.split('/'));
-        mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, data, { flag: 'wx' });
-      } else if (entry.name === DB_ENTRY) {
-        writeFileSync(dbPath, data, { flag: 'wx' });
-      }
-    }
-    const issues = compareEntries(manifest.entries, actual);
-    if (issues.length > 0) {
-      throw invalid(`La sauvegarde a été modifiée ou est endommagée : ${issues[0]!.message}`, { issues });
-    }
-    checks.push(`Empreintes SHA-256 conformes (${actual.length} éléments).`);
-  } finally {
-    reader.close();
+    const folded = entry.name.toLowerCase();
+    if (seen.has(folded)) throw invalid(`La sauvegarde contient deux fois le même élément : ${entry.name}.`, { path: entry.name });
+    seen.add(folded);
+    content.push(entry);
   }
+  const declared = new Map(manifest.entries.map((e) => [e.path, e]));
+  const structural = compareEntries(
+    manifest.entries,
+    content.map((e) => ({ path: e.name, size: e.size, sha256: declared.get(e.name)?.sha256 ?? '0'.repeat(64) })),
+  );
+  if (structural.length > 0) throw invalid(`La sauvegarde a été modifiée ou est endommagée : ${structural[0]!.message}`, { issues: structural });
+  return content;
+}
+
+export async function verifyArchive(path: string, opts: VerifyOptions): Promise<VerifiedArchive> {
+  const ctl = opts.ctl;
+  const reader = StreamZipReader.open(path);
+  const checks: string[] = [];
+  const manifest = await readManifestEntry(reader);
+  checks.push('Format de sauvegarde reconnu (project-os/backup v1).');
+  const content = checkStructure(reader, manifest);
+  checks.push(`Structure conforme au manifeste (${content.length} éléments).`);
+
+  const total = content.reduce((n, e) => n + e.size, 0);
+  if (opts.extractTo) {
+    const free = freeSpace(opts.extractTo);
+    if (free !== null && free < total + 16 * 1024 * 1024) {
+      throw new PosError('VALIDATION', `Espace disque insuffisant pour restaurer : ${formatBytesFr(total)} nécessaires, ${formatBytesFr(free)} disponibles.`, {
+        required: total,
+        available: free,
+      });
+    }
+  }
+
+  // Extraction en flux, empreintes SHA-256 calculées au passage.
+  const dbPath = opts.extractTo ? join(opts.extractTo, DB_ENTRY) : join(opts.workDir, `controle-${DB_ENTRY}`);
+  const actual: BackupEntry[] = [];
+  let wsManifestRaw: Buffer | null = null;
+  let done = 0;
+  for (const entry of content) {
+    throwIfAborted(ctl);
+    const hash = createHash('sha256');
+    let target: string | null = null;
+    if (opts.extractTo) {
+      target = join(opts.extractTo, ...entry.name.split('/'));
+      // Le manifeste de l'espace est écrit sous un nom provisoire : renommé en tout dernier.
+      if (entry.name === WORKSPACE_MANIFEST_ENTRY) target += PARTIAL_SUFFIX;
+      mkdirSync(dirname(target), { recursive: true });
+    } else if (entry.name === DB_ENTRY) {
+      target = dbPath;
+    }
+    const keep = entry.name === WORKSPACE_MANIFEST_ENTRY ? ([] as Buffer[]) : null;
+    const fh = target ? await openAsync(target, 'wx') : null;
+    try {
+      await reader.readEntry(
+        entry,
+        async (chunk) => {
+          hash.update(chunk);
+          keep?.push(Buffer.from(chunk));
+          if (fh) await fh.write(chunk);
+          done += chunk.length;
+          ctl?.onProgress?.({ phase: opts.extractTo ? 'Extraction et contrôle' : 'Contrôle des empreintes', doneBytes: done, totalBytes: total, currentEntry: entry.name });
+          throwIfAborted(ctl);
+        },
+      );
+      if (fh) await fh.sync();
+    } finally {
+      await fh?.close();
+    }
+    if (keep) wsManifestRaw = Buffer.concat(keep);
+    actual.push({ path: entry.name, size: entry.size, sha256: hash.digest('hex') });
+  }
+  const issues = compareEntries(manifest.entries, actual);
+  if (issues.length > 0) {
+    throw invalid(`La sauvegarde a été modifiée ou est endommagée : ${issues[0]!.message}`, { issues });
+  }
+  checks.push(`Empreintes SHA-256 conformes (${actual.length} éléments).`);
 
   // Manifeste de l'espace.
   let wsManifest;
@@ -345,22 +506,20 @@ export function verifyArchive(path: string, opts: VerifyOptions): VerifiedArchiv
     if (applied.join('\n') !== manifest.migrations.map((m) => m.id).join('\n')) {
       throw invalid('Les migrations de la base ne correspondent pas au manifeste de la sauvegarde.');
     }
-    if (opts.known) {
-      const compat = migrationCompatibility(applied, opts.known);
-      if (compat.unknown.length > 0) {
-        throw new PosError(
-          'WORKSPACE_TOO_NEW',
-          'Cette sauvegarde provient d’une version plus récente du logiciel (migrations inconnues). Mettez le logiciel à jour pour la restaurer.',
-          { unknownMigrations: compat.unknown },
-        );
-      }
-      migrationsToApply = compat.pending;
-      checks.push(
-        compat.pending.length > 0
-          ? `Compatible : ${compat.pending.length} mise(s) à jour de structure seront appliquées à l’ouverture.`
-          : 'Compatible avec cette version du logiciel.',
+    const compat = migrationCompatibility(applied, opts.known);
+    if (compat.unknown.length > 0) {
+      throw new PosError(
+        'WORKSPACE_TOO_NEW',
+        'Cette sauvegarde provient d’une version plus récente du logiciel (migrations inconnues). Mettez le logiciel à jour pour la restaurer.',
+        { unknownMigrations: compat.unknown },
       );
     }
+    migrationsToApply = compat.pending;
+    checks.push(
+      compat.pending.length > 0
+        ? `Compatible : ${compat.pending.length} mise(s) à jour de structure seront appliquées à l’ouverture.`
+        : 'Compatible avec cette version du logiciel.',
+    );
     const summary = summarize(db, manifest.entries.filter((e) => e.path.startsWith(FILES_PREFIX)).length);
     if (JSON.stringify(summary) !== JSON.stringify(manifest.summary)) {
       throw invalid('Le contenu de la base ne correspond pas au résumé de la sauvegarde.', { expected: manifest.summary, actual: summary });
@@ -372,11 +531,15 @@ export function verifyArchive(path: string, opts: VerifyOptions): VerifiedArchiv
   return { manifest, migrationsToApply, checks };
 }
 
-/** Vérification complète sans rien modifier (extraction de contrôle dans un dossier temporaire du système). */
-export function inspectArchive(path: string, known: string[]): VerifiedArchive {
+/** Vérification complète sans rien modifier (extraction de contrôle de la base dans le dossier temporaire du système). */
+export async function inspectArchive(path: string, known: string[], ctl?: RunControl): Promise<VerifiedArchive> {
+  cleanStaleTemps(tmpdir(), 'pos-controle-');
   const work = mkdtempSync(join(tmpdir(), 'pos-controle-'));
+  writeMarker(work, 'vérification');
   try {
-    return verifyArchive(resolve(path), { known, workDir: work });
+    return await verifyArchive(resolve(path), { known, workDir: work, ctl });
+  } catch (e) {
+    throw explain(e, 'La vérification n’a pas pu être menée', { path });
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -384,7 +547,7 @@ export function inspectArchive(path: string, known: string[]): VerifiedArchive {
 
 /* ------------------------------------------------------------------ Restauration */
 
-export function restoreArchive(path: string, directoryInput: string, known: string[]): { directory: string; manifest: BackupManifest } {
+export async function restoreArchive(path: string, directoryInput: string, known: string[], ctl?: RunControl): Promise<{ directory: string; manifest: BackupManifest }> {
   const target = resolve(directoryInput);
   if (existsSync(target)) {
     if (!statSync(target).isDirectory()) throw new PosError('WORKSPACE_EXISTS', 'Un fichier porte déjà ce nom : choisissez un dossier vide ou un nouveau dossier.', { directory: target });
@@ -401,17 +564,25 @@ export function restoreArchive(path: string, directoryInput: string, known: stri
   let staging: string | null = null;
   try {
     createdRoot = mkdirSync(parent, { recursive: true });
-    staging = mkdtempSync(join(parent, `.${basename(target)}.restauration-`));
-    const verified = verifyArchive(resolve(path), { known, workDir: staging, extractTo: staging });
+    // Restes d'une restauration interrompue brutalement vers la même cible.
+    cleanStaleTemps(parent, restoreTempPrefix(target), { legacyWithoutMarker: true });
+    staging = mkdtempSync(join(parent, restoreTempPrefix(target)));
+    writeMarker(staging, 'restauration');
+    const verified = await verifyArchive(resolve(path), { known, workDir: staging, extractTo: staging, ctl });
+    throwIfAborted(ctl);
     mkdirSync(join(staging, 'files'), { recursive: true });
+    rmSync(join(staging, MARKER_FILE), { force: true });
+    // Le dossier ne devient un espace qu'à cet instant : le manifeste est écrit en dernier.
+    await renameWithRetry(join(staging, WORKSPACE_MANIFEST_ENTRY + PARTIAL_SUFFIX), join(staging, WORKSPACE_MANIFEST_ENTRY));
     if (existsSync(target)) rmdirSync(target); // dossier vide vérifié ci-dessus ; rmdir échoue s'il ne l'est plus
-    renameSync(staging, target);
+    await renameWithRetry(staging, target);
     staging = null;
     return { directory: target, manifest: verified.manifest };
   } catch (e) {
     if (staging) rmSync(staging, { recursive: true, force: true });
     if (createdRoot) rmSync(createdRoot, { recursive: true, force: true });
-    if (PosError.is(e)) throw e;
-    throw new PosError('INTERNAL', `La restauration a échoué : ${errMessage(e)}. Aucun espace n’a été créé.`, { directory: target });
+    const err = explain(e, 'La restauration a échoué', { directory: target });
+    if (err.code === 'INTERNAL') return Promise.reject(new PosError('INTERNAL', `${err.message}. Aucun espace n’a été créé.`, err.details));
+    throw err;
   }
 }
