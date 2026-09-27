@@ -166,12 +166,22 @@ une transition), méthode, données de génération, références d'objet, valeu
 
 - 2026-09-27 00:29 UTC — **LIV-20260927-D-R16 reçu** (décision produit R-16 transmise par la coordination,
   session `session_01DicSTsgHcvBZyier39WbgU`). Traitement : section « Relance 3 — R-16 » en fin de fiche.
+- 2026-09-27 00:55 UTC — **LIV-20260927-D-INT reçu** (coordination, commit `fcf2b35`) : relances 3 et 4 intégrées
+  (`f1b790d`, verify sur l'assemblage : 35 fichiers / 345 tests, 27 e2e, licences en règle) ; `documents.0002` identique
+  à la version livrée, `documents.0003_portee` acceptée (figée par `tests/unit/migrations-frozen.test.ts`). Chantier
+  clos pour cette vague ; D-8 attend l'indicateur EC-21 de la coordination.
+- 2026-09-27 00:48 UTC — Correction des migrations signalée à la coordination (livraison LIV-20260927-0048-D) :
+  déclencheur `trig_01313AcF1iCgr1Ro75FKw6AC` vers `session_01DicSTsgHcvBZyier39WbgU`, `fired_at`
+  2026-09-27T00:48:11Z, `status` `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id` `cse_01DicSTsgHcvBZyier39WbgU` →
+  **livré** ; déclencheur supprimé.
 - 2026-09-27 00:47 UTC — **LIV-20260927-D-MIG reçu** (coordination, commit `d95df47`) : migration livrée modifiée
   par erreur en `fbb894c` (colonne `scope` ajoutée à `documents.0002_bibliotheque`). Correction : `documents.0002`
   rétablie à l'identique de `162ce8c` (SQL et description, `git diff 162ce8c` = ajout de 0003 seulement) ; nouvelle
   migration `documents.0003_portee` (colonne `scope`, défaut `private`) ; tests d'intégration « migration 0003 sur un
   espace au schéma livré 0002 » et « migrations 0001 → 0002 → 0003 ». Hypothèses renommées D-H1 à D-H3 (le préfixe
   H- désigne le chantier H).
+  Vérifié après fusion de la coordination (≥ `d95df47`, fusion `c484f0f`) : `npm run verify` → 34 fichiers /
+  333 tests, 27 e2e verts ; `npm run licenses` → OK.
 - 2026-09-27 00:44 UTC — Compte rendu de la relance 4 envoyé à la coordination (livraison LIV-20260927-0044-D) :
   déclencheur `trig_01KA16UVvbydsC8qtPmYeTyj` vers `session_01DicSTsgHcvBZyier39WbgU`, `fired_at`
   2026-09-27T00:44:23Z, `status` `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id` `cse_01DicSTsgHcvBZyier39WbgU` →
