@@ -18,6 +18,7 @@ import {
   readTarget,
   unfoldIcs,
   writeTarget,
+  sheetText,
   sheetValueChoices,
   type SheetInput,
   type SheetTable,
@@ -336,8 +337,8 @@ describe('agenda ICS (RFC 5545)', () => {
 describe('relance : réécriture fidèle, identifiants tiers, correspondances de valeurs (C-J-5 à C-J-7)', () => {
   /** Tableau lu comme le backend lit un fichier : enregistrements bruts conservés. */
   function rawTable(text: string): SheetTable {
-    const parsed = parseCsv(text, ';');
-    return { ...tableFromRecords(parsed), raw: { records: parsed.records } };
+    const parsed = parseCsv(text, ';', { raw: true });
+    return { ...tableFromRecords(parsed), raw: { records: parsed.records, delimiter: ';' } };
   }
   const cfg: SpreadsheetConfig = {
     typeKey: 'action',
@@ -365,7 +366,7 @@ describe('relance : réécriture fidèle, identifiants tiers, correspondances de
     const plan = planSheetSync(input({ config: cfg, table: t, items: [moved], links }));
     expect(plan.rows[0]).toMatchObject({ status: 'update', fileOp: { kind: 'set', values: { title: 'Recenser tout' } } });
     const out = buildSheetFile({ table: t, config: cfg, ctx: { def, type: action, items: [moved] }, rows: plan.rows, itemFor: () => moved });
-    expect(csvLines(out.rows)).toBe(text.replace('Recenser;', 'Recenser tout;'));
+    expect(sheetText(out.parts, ';')).toBe(text.replace('Recenser;', 'Recenser tout;'));
   });
 
   it('identifiants d’un autre outil : remplacement annoncé, référence d’origine gardée dans la provenance (données, pas le texte de l’import)', () => {
@@ -397,5 +398,68 @@ describe('relance : réécriture fidèle, identifiants tiers, correspondances de
 describe('agenda : caractères de contrôle', () => {
   it('retirés d’une valeur TEXT', () => {
     expect(escapeText('a\u0000b\u0007c\u001fd\u007fe\tf')).toBe('abcde\tf');
+  });
+});
+
+describe('limite d’écriture (NOUVEAU-J-8)', () => {
+  it('5 000 lignes après réécriture acceptées, 5 001 refusées', () => {
+    const lines = ['Titre;Échéance;Statut', ...Array.from({ length: 4999 }, (_, i) => `Tâche ${i};;À faire`)];
+    const t = readTable(lines.join('\r\n'), ';');
+    const cfg: SpreadsheetConfig = { typeKey: 'action', idColumn: 'Référence', fields: [{ target: 'title', column: 'Titre', master: 'project' }, { target: 'field:echeance', column: 'Échéance', master: 'file' }, { target: 'state', column: 'Statut', master: 'file' }] };
+    const one = [item({ title: 'Nouvelle A' })];
+    expect(planSheetSync(input({ first: true, config: cfg, table: t, items: one })).problems).toEqual([]);
+    const two = [...one, item({ title: 'Nouvelle B' })];
+    expect(planSheetSync(input({ first: true, config: cfg, table: t, items: two })).problems).toEqual(['Le fichier réécrit compterait 5001 lignes : la limite est de 5000.']);
+  });
+});
+
+describe('relance 2 : texte brut des enregistrements et avertissements par code (NOUVEAU-J-3, J-4)', () => {
+  const cfg: SpreadsheetConfig = { typeKey: 'action', idColumn: 'N°', fields: [{ target: 'title', column: 'Intitulé', master: 'project' }] };
+  function rawTable(text: string): SheetTable {
+    const parsed = parseCsv(text, ';', { raw: true });
+    const t: SheetTable = { ...tableFromRecords(parsed), raw: { records: parsed.records, delimiter: ';' } };
+    for (const r of t.rows) r.cells = r.cells.map(readCsvCell);
+    return t;
+  }
+
+  it('enregistrements inchangés recopiés à l’octet près (guillemets, espaces, CRLF dans une cellule, sans fin de ligne finale) ; normalisation d’une ligne modifiée annoncée', () => {
+    const a = item({ title: 'Recenser' });
+    const b = item({ title: 'Choisir' });
+    const text = [`N°;Intitulé;Note`, `${a.ref};"Recenser"; "libre" `, `${b.ref};Choisir;"deux\r\nlignes"`].join('\r\n');
+    const t = rawTable(text);
+    const links: SheetLink[] = [a, b].map((x) => ({ itemId: x.id, rowKey: x.ref, base: { title: x.title } }));
+    // Seul B change (titre, Project OS maître) : A, voisine, reste identique à l'octet près.
+    const moved = { ...b, title: 'Choisir vite' };
+    const plan = planSheetSync(input({ config: cfg, table: t, items: [a, moved], links }));
+    const rb = plan.rows.find((r) => r.itemId === b.id)!;
+    expect(rb.warnings).toEqual(expect.arrayContaining([expect.stringContaining('mise en forme sera normalisée')]));
+    const ra = plan.rows.find((r) => r.itemId === a.id)!;
+    expect(ra).toMatchObject({ status: 'unchanged', fileOp: null });
+    const out = buildSheetFile({ table: t, config: cfg, ctx: { def, type: action, items: [a, moved] }, rows: plan.rows, itemFor: () => null });
+    const written = sheetText(out.parts, ';');
+    expect(written.startsWith(`N°;Intitulé;Note\r\n${a.ref};"Recenser"; "libre" \r\n`)).toBe(true);
+    expect(written).toBe(`N°;Intitulé;Note\r\n${a.ref};"Recenser"; "libre" \r\n${b.ref};Choisir vite;"deux\nlignes"`);
+    // Aucune fin de ligne finale ajoutée ; sans modification, le fichier est identique.
+    const same = planSheetSync(input({ config: cfg, table: t, items: [a, b], links }));
+    expect(sheetText(buildSheetFile({ table: t, config: cfg, ctx: { def, type: action, items: [a, b] }, rows: same.rows, itemFor: () => null }).parts, ';')).toBe(text);
+  });
+
+  it('ligne ajoutée à un fichier sans fin de ligne finale : une fin de ligne la sépare, le fichier reste sans fin de ligne finale', () => {
+    const a = item({ title: 'Recenser' });
+    const n = item({ title: 'Nouvelle' });
+    const t = rawTable(`N°;Intitulé\n${a.ref};Recenser`);
+    const plan = planSheetSync(input({ config: cfg, table: t, items: [a, n], links: [{ itemId: a.id, rowKey: a.ref, base: { title: 'Recenser' } }] }));
+    const out = buildSheetFile({ table: t, config: cfg, ctx: { def, type: action, items: [a, n] }, rows: plan.rows, itemFor: (r) => (r.itemId === n.id ? n : a), eol: '\n' });
+    expect(sheetText(out.parts, ';')).toBe(`N°;Intitulé\n${a.ref};Recenser\n${n.ref};Nouvelle`);
+  });
+
+  it('première synchronisation : avertissements du plan repris par leur code (référence d’un autre type, même titre avec une autre référence)', () => {
+    const d = item({ title: 'Choisir', typeKey: 'decision', ref: 'D-1' });
+    const a = item({ title: 'Recenser' });
+    const t = rawTable(['N°;Intitulé', 'D-1;Préparer', 'X-1;Former', 'X-2;Former'].join('\r\n'));
+    const plan = planSheetSync(input({ first: true, config: cfg, table: t, items: [d, a] }));
+    const all = plan.rows.flatMap((r) => r.warnings).join(' | ');
+    expect(all).toContain('La référence « D-1 » désigne un élément d’un autre type');
+    expect(all).toContain('Même titre que la ligne 3, avec une autre référence');
   });
 });

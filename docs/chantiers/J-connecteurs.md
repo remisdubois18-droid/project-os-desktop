@@ -135,8 +135,8 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) CSV seul en V1 (livré) ; (b) ligne `TECH.xlsx-ecriture` attribuée à J, écrivain XLSX et lecture par `readSheet` de `src/core/imports/xlsx.ts` (réutilisée) ; (c) écrivain XLSX confié à un autre responsable.
 - Bloqué : format XLSX du tableur d'échange seulement
 - Peut continuer : tout le reste
-- Réponse en vigueur : REP-20260927-0313-J-2
-- Historique des réponses : REP-20260927-0313-J-2
+- Réponse en vigueur : REP-20260927-0404-J-2 (remplace REP-20260927-0313-J-2)
+- Historique des réponses : REP-20260927-0313-J-2, REP-20260927-0404-J-2
 - Travaux : aucun pour J : le tableur d'échange reste en CSV, refus expliqué d'un `.xlsx` conservé ; écriture fidèle dans un classeur XLSX suivie par la coordination (écart EC-30).
 
 ### J-3 — Documentation partagée à l'intégration
@@ -216,6 +216,13 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   de la coordination dans les fichiers de J, consignée ici : C-J-1, `backupFileName` de
   `src/backend/modules/connectors/files.ts` passe par `slugify` du noyau (`53b7028`). Fusion de
   `origin/claude/cool-curie-c6snmd` (`f0e7640`) sans conflit. Travaux : section « Relance du 2026-09-27 ».
+- 2026-09-27T05:13:48Z — **LIV-20260927-0513-J-RELANCE2 reçu** : relance 1 intégrée (fusion `0d3f791`,
+  documentation `c67ffcf`), revue du moment C de la relance 1 (NOUVEAU-J-1 accepté comme dette, CH-31), relance 2 :
+  NOUVEAU-J-5 à J-9 tout de suite, NOUVEAU-J-1, J-3, J-4 et l'aide commune de J-7 après le complément annoncé. Fusion de
+  `origin/claude/cool-curie-c6snmd` (`c67ffcf`) sans conflit. Travaux : section « Relance 2 du 2026-09-27 ».
+- 2026-09-27T05:24:08Z — **LIV-20260927-0523-J-COMPLEMENT reçu** (ajouts de la coordination `df4bc71` :
+  `columnValueChoices`, `warningDetails`, `parseCsv(…, { raw: true })`, `isWithinDirectory` / `realPathOf`). Fusion sans
+  conflit, puis NOUVEAU-J-1, J-3, J-4 et J-7 faits (voir section « Relance 2 »).
 
 ## Relance du 2026-09-27 (LIV-20260927-0409-J-RELANCE, points C-J-5 à C-J-11)
 
@@ -224,9 +231,9 @@ relance : `df5d02a` (vérifié sur `df5d02a`).
 
 | Point | Fait | Preuve |
 |---|---|---|
-| C-J-5 | Plus aucun filtre sur le texte des avertissements de l'import : messages de la première synchronisation construits à partir des données du plan (`ambiguous`, `duplicateOf`). Référence d'origine d'une ligne nouvelle gardée dans la provenance (`sourceLabel` « … (référence d'origine « T-2 ») », comme `plan.ts`) et message exact | unitaire « identifiants d'un autre outil » ; intégration « fichier d'un autre outil » |
-| C-J-6 | Réécriture fidèle : enregistrements bruts repris dans l'ordre du fichier (lignes vides, en-tête et colonnes libres compris), cellules conservées réécrites par `csvVerbatim` ; séparateur, encodage (Windows-1252 conservé), BOM et fins de ligne d'origine conservés. Réécritures restantes montrées dans l'analyse avant confirmation : identifiant tiers remplacé par la référence Project OS (par ligne), colonne ajoutée, conversion en UTF-8 si une valeur n'est pas représentable en Windows-1252 | unitaire « cellules conservées réécrites à l'identique » (« -1,5 », « +33 6 … », `=A1`, lignes vides, en-tête vide) ; intégration « séparateur `,`, Windows-1252, fins de ligne `\n` » (octets relus) ; mutation (`csvVerbatim` retiré) → 2 échecs |
-| C-J-7 | Éditeur des correspondances de valeurs dans l'analyse (valeurs lues, correspondance automatique, choix, « laisser vide ») ; `ConnectorAnalysis.valueChoices` (contrat de J) ; enregistrées dans la connexion (`valueMappings`) ; conservées par une modification de la connexion (API et formulaire) | unitaire « correspondances de valeurs » ; intégration « proposées, choisies, conservées » ; e2e (« Suspendue » → « Bloquée ») |
+| C-J-5 | *(complété par NOUVEAU-J-3 : avertissements de `buildPlan` repris par leur code)* Plus aucun filtre sur le texte des avertissements de l'import : messages de la première synchronisation construits à partir des données du plan (`ambiguous`, `duplicateOf`). Référence d'origine d'une ligne nouvelle gardée dans la provenance (`sourceLabel` « … (référence d'origine « T-2 ») », comme `plan.ts`) et message exact | unitaire « identifiants d'un autre outil » ; intégration « fichier d'un autre outil » |
+| C-J-6 | *(complété par NOUVEAU-J-4 : texte brut des enregistrements inchangés recopié)* Réécriture des cellules conservées : enregistrements bruts repris dans l'ordre du fichier (lignes vides, en-tête et colonnes libres compris), cellules conservées réécrites par `csvVerbatim` ; séparateur, encodage (Windows-1252 conservé), BOM et fins de ligne d'origine conservés. Réécritures restantes montrées dans l'analyse avant confirmation : identifiant tiers remplacé par la référence Project OS (par ligne), colonne ajoutée, conversion en UTF-8 si une valeur n'est pas représentable en Windows-1252 | unitaire « cellules conservées réécrites à l'identique » (« -1,5 », « +33 6 … », `=A1`, lignes vides, en-tête vide) ; intégration « séparateur `,`, Windows-1252, fins de ligne `\n` » (octets relus) ; mutation (`csvVerbatim` retiré) → 2 échecs |
+| C-J-7 | *(calcul remplacé par `columnValueChoices`, NOUVEAU-J-1)* Éditeur des correspondances de valeurs dans l'analyse (valeurs lues, correspondance automatique, choix, « laisser vide ») ; `ConnectorAnalysis.valueChoices` (contrat de J) ; enregistrées dans la connexion (`valueMappings`) ; conservées par une modification de la connexion (API et formulaire) | unitaire « correspondances de valeurs » ; intégration « proposées, choisies, conservées » ; e2e (« Suspendue » → « Bloquée ») |
 | C-J-8 | Index des références et des identifiants construit une fois par liste d'objets ; recherche des références non reliées par table | revue du code (`refIndex`, `unlinkedByRef`) |
 | C-J-9 | Tests ajoutés : échec au milieu des écritures du noyau (déclencheur SQLite de test sur la 2ᵉ mise à jour : objets, fichier inchangés, cause tracée, reprise), séparateur `,`, refus `.xlsx` à la création (message identique à la lecture), identifiants tiers, cellules conservées ; e2e d'un échec d'écriture puis reprise | 5 tests d'intégration et 4 unitaires nouveaux ; e2e `connectors.spec.ts` étendu |
 | C-J-10 | Fiche : commit réel des questions (`4171db6`), journal remis dans l'ordre chronologique (entrée 03:14Z), entrée « tranche 3 » corrigée (J-4 bloquait `verify`) | cette fiche |
@@ -235,6 +242,29 @@ relance : `df5d02a` (vérifié sur `df5d02a`).
 Décision prise dans le périmètre (hypothèse réversible) : `hasProjectData` compte aussi les connexions retirées, car
 l'onglet de projet est le seul endroit où leur historique reste consultable (la section d'espace ne liste que les
 connexions actives).
+
+## Relance 2 du 2026-09-27 (LIV-20260927-0513-J-RELANCE2)
+
+Périmètre fixé par la revue du moment C de la relance 1 ; seuls les fichiers attribués à J. Première partie
+(NOUVEAU-J-5 à J-9) faite tout de suite (`b24a617`) ; NOUVEAU-J-1, J-3, J-4 et l'aide commune de J-7 (EC-32) faits
+après le complément de la coordination (LIV-20260927-0523-J-COMPLEMENT, `df4bc71`).
+
+| Point | Fait | Preuve |
+|---|---|---|
+| NOUVEAU-J-5 | Encodage sûr (`encodeExchange`) : fichier ASCII sans BOM dont la réécriture contient des caractères non ASCII → Windows-1252 si tout y est représentable, sinon UTF-8 avec BOM ; Windows-1252 non représentable → UTF-8 avec BOM ; tout changement d'encodage annoncé dans l'analyse avant confirmation (« Réécriture de l'encodage : … ») | intégration « fichier ASCII sans BOM et caractères accentués » (octets relus, « Réunion de clôture » lisible en Windows-1252 ; « Ω » → UTF-8 avec BOM) ; mutation → échec |
+| NOUVEAU-J-6 | Fusion côté service : une modification sans `valueMappings` garde les correspondances ; un objet fourni les remplace (objet vide = retrait explicite) | intégration (API avec et sans `valueMappings`, objet vide) ; e2e (modification par le formulaire, correspondance « Suspendue » → « Bloquée » gardée) ; mutation → échec |
+| NOUVEAU-J-7 (partie J) | Contrôle « fichier hors de l'espace » refait à chaque analyse, donc à chaque application (problème bloquant) ; copie de la version précédente retirée après une restauration réussie. L'aide commune sur le chemin réel (EC-32) sera adoptée avec le complément | intégration « dossier devenu un lien vers l'espace » ; « échec après l'écriture du fichier : version précédente remise en place, copie retirée, échec tracé » |
+| NOUVEAU-J-8 | Tests ajoutés : limite d'écriture (5 000 acceptées, 5 001 refusées, unitaire), cause d'un échec de `restore()` (copie supprimée → message), commentaire de transition, refus `.xlsx` à l'analyse (REP-20260927-0404-J-2), liens inchangés dans « échec au milieu » | `tests/unit/connectors.test.ts` (28), `tests/integration/connectors.test.ts` (23) |
+| NOUVEAU-J-1 | `sheetValueChoices` passe par `columnValueChoices` de `src/core/imports` (règle unique ; `mappedTo = chosen`, `resolved = resolved !== undefined`) : plus aucune recopie | unitaire et intégration « correspondances de valeurs » inchangés et verts ; e2e |
+| NOUVEAU-J-3 | Avertissements de `buildPlan` repris par leur code (`warningDetails`) : `other_type_ref`, `same_title_other_ref`, `ambiguous_title` montrés tels quels ; doublons, référence inconnue, décision prise et règles de méthode formulés par la synchronisation ; aucun filtre sur le texte | unitaire « avertissements du plan repris par leur code » ; mutation (codes vidés) → échec |
+| NOUVEAU-J-4 | Lecture `parseCsv(…, { raw: true })` : tout enregistrement inchangé (lignes voisines, en-tête sans colonne ajoutée, lignes vides) est recopié à l'octet près (`raw + end`) ; enregistrement modifié écrit par `csvLines`, et toute normalisation de ses autres cellules (guillemets, espaces de bord, fin de ligne dans une cellule) annoncée dans l'analyse ; fin de fichier sans fin de ligne conservée | unitaires « enregistrements inchangés recopiés à l'octet près » (`"Recenser"`, ` "libre" `, CRLF dans une cellule, sans fin de ligne finale, ligne voisine), « ligne ajoutée à un fichier sans fin de ligne finale » ; mutation → échec |
+| NOUVEAU-J-7 (aide commune) | `isWithinDirectory` / `realPathOf` de `src/backend/util/paths.ts` à la création, à l'analyse et à l'application (ma copie `isInside`/`realPath` retirée) ; même fichier = chacun « dans » l'autre selon la même règle | intégration : lien vers l'espace suivi d'un sous-dossier absent refusé, « ..x », dossier devenu un lien |
+| NOUVEAU-J-9 | Fiche : J-2 cite REP-20260927-0404-J-2 ; nombres de tests à jour ; « aucune réécriture » remplacé par la dette connue (NOUVEAU-J-1) ; lignes C-J-5 à C-J-7 ramenées à ce que fait le code ; commentaire de `readExchange` rattaché à sa fonction (`files.ts`) | cette fiche |
+
+Vérifié (sur `c67ffcf` avant ce commit de fiche) : `npx vitest run tests/unit/connectors.test.ts tests/integration/connectors.test.ts`
+(28 + 23 tests) ; `node scripts/run-e2e.mjs tests/e2e/connectors.spec.ts` (1 passé). Puis, sur l'arbre de ce commit :
+`npm run verify` **code 0** (587 tests passés, 4 ignorés ; 43 e2e passés ; chevauchements : aucun) et `npm run licenses`
+**code 0**. La vérification de fin de relance (`verify`, `licenses`, `overlaps`) suivra le complément.
 
 ## Compte rendu final (2026-09-27)
 
@@ -269,10 +299,10 @@ intégration ; « vérifié » relève de la coordination après intégration de
 ics,calendar,index}.ts` ; `src/backend/modules/connectors/{index,migrations,service,files}.ts` (migration
 `connectors.0001_init`) ; `src/renderer/features/connectors/{index.tsx,ConnectorsPage.tsx,ConnectionForm.tsx,
 SyncPanel.tsx,SyncHistory.tsx,ProjectConnectorsTab.tsx,labels.ts,connectors.css}` ; `tests/unit/connectors.test.ts`
-(23 tests) ; `tests/integration/connectors.test.ts` (11 tests) ; `tests/e2e/connectors.spec.ts` (1 parcours) ; cette
+(23 tests au premier compte rendu, 27 après la relance 1, 31 après la relance 2) ; `tests/integration/connectors.test.ts` (11, puis 16, puis 23 tests) ; `tests/e2e/connectors.spec.ts` (1 parcours, étendu) ; cette
 fiche. Aucun autre fichier modifié ; aucune dépendance ajoutée (`package.json` et `package-lock.json` inchangés).
 
-**Réutilisations (aucune réécriture)** : `src/core/imports/**` (`decodeBytes`, `detectDelimiter`, `readTable`,
+**Réutilisations** (plus aucune recopie connue depuis la relance 2 : `columnValueChoices`, `warningDetails`, texte brut de `parseCsv`, `isWithinDirectory`) : `src/core/imports/**` (`decodeBytes`, `detectDelimiter`, `readTable`,
 `convertCell`, `resolveChoice`, `importTargets`, `suggestMapping`, `statePath`, `buildPlan`) ; `csvLines`,
 `CSV_BOM`, `readCsvCell` de `src/core/domain/csv.ts` (J relit ses propres fichiers par `readCsvCell`, un fichier
 tiers tel quel à la première synchronisation) ; `roleDate` ; `applyFieldPatch`, `initialFieldValues`,
@@ -320,6 +350,12 @@ Aucun rejeu en transaction annulée ; ni `simulate` ni `applyRow` de l'import re
 « intégré » du README des chantiers alors que la relance n'est pas encore intégrée, attendu). Tests du module :
 27 unitaires, 16 d'intégration, 1 parcours e2e.
 
+
+**Vérification de fin de relance 2** (sur `ec17079`, dernière `origin/claude/cool-curie-c6snmd` fusionnée) :
+`npm run verify` **code 0** — 596 tests passés (4 ignorés), 43 e2e passés ; `npm run licenses` **code 0** ;
+`npm run overlaps -- --chantier J` **code 0**, « aucun chevauchement trouvé » (seul signalement :
+`STATUT_CONTRADICTOIRE`, la relance 2 n'étant pas encore intégrée). Tests du module : 31 unitaires, 23 d'intégration,
+1 parcours e2e.
 **Décisions encore ouvertes** : J-1 et J-4 traitées ; J-2 répondue (CSV en V1, XLSX suivi en EC-30) ; J-3
 répondue (documentation inscrite par la coordination à l'intégration) ; connecteur réseau vers un outil précis : décision R-18 du
 propriétaire (non reposée).
