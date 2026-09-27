@@ -1,11 +1,13 @@
 /**
  * Module d'interface « extensions » — responsable : Chantier I — Extensions déclaratives (UC-38).
- * Aucune section n'est déclarée tant que la fonctionnalité n'est pas réellement disponible.
+ * Section d'espace « Extensions » : installation en deux temps (inspection puis confirmation), gestion sans retrait
+ * automatique, origine des contributions, création d'une extension à partager.
  */
 import type { FeatureModule } from '../types';
+import { ExtensionsPage } from './ExtensionsPage';
 
 export const extensionsFeature: FeatureModule = {
   id: 'extensions',
-  sections: [],
+  sections: [{ key: 'extensions', label: 'Extensions', order: 15, render: () => <ExtensionsPage /> }],
   projectTabs: [],
 };
