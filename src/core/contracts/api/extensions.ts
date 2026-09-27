@@ -5,7 +5,7 @@
  * Une extension (format « project-os/extension » v1) est une archive ZIP qui apporte du CONTENU, jamais du code :
  * des méthodes (packs « project-os/method-pack » v1, importés uniquement par `studio.readPack` / `studio.importPack`)
  * et des modèles documentaires génériques (versés dans la bibliothèque de l'espace par `documents.importTemplate`,
- * anonymisés). Deux temps : inspection sans écriture, puis installation confirmée par l'utilisateur. Rien n'est
+ * métadonnées identifiantes retirées). Deux temps : inspection sans écriture, puis installation confirmée par l'utilisateur. Rien n'est
  * jamais retiré automatiquement : désactiver = déprécier les versions de méthode apportées et archiver les modèles
  * (réversible) ; désinstaller = marquer l'extension désinstallée, ses contributions restent avec leur origine.
  */
@@ -204,7 +204,7 @@ export const extensionsParams = {
       .array(
         z.strictObject({
           templateId: z.string().min(1).max(64),
-          /** Anonymisation du fichier (proposée par défaut, R-16). */
+          /** Retrait des métadonnées identifiantes du fichier (proposé par défaut, R-16 ; ne rend pas le contenu anonyme, EC-33). */
           anonymize: z.boolean(),
         }),
       )

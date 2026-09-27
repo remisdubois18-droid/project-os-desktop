@@ -9,6 +9,7 @@ import {
   boundedContributionId,
   checkNewManifestFields,
   checkPlannedEntries,
+  uniqueContributionIds,
   deprecationReason,
   installMode,
   isSafeEntryName,
@@ -362,6 +363,32 @@ describe('relance 4 : identifiant borné et limites avant création', () => {
     expect(checkPlannedEntries([{ label: 'A', size: 1 }])).toEqual([]);
     expect(checkPlannedEntries([{ label: 'Le modèle « X »', size: 11 * 1024 * 1024 }])[0]).toMatch(/« X » dépasse.*10 Mo/);
     expect(checkPlannedEntries(Array.from({ length: 6 }, (_, i) => ({ label: `F${i}`, size: 9 * 1024 * 1024 })))[0]).toMatch(/50 Mo/);
-    expect(checkPlannedEntries(Array.from({ length: 200 }, (_, i) => ({ label: `F${i}`, size: 1 })))[0]).toMatch(/200 fichiers/);
+    expect(checkPlannedEntries(Array.from({ length: 200 }, (_, i) => ({ label: `F${i}`, size: 1 })))).toEqual([]);
+    expect(checkPlannedEntries(Array.from({ length: 201 }, (_, i) => ({ label: `F${i}`, size: 1 })))[0]).toMatch(/200 fichiers/);
+  });
+});
+
+describe('relance 5 : identifiants dérivés uniques (NOUVEAU-R4-4) et lecture du manifeste (M12)', () => {
+  it('collision de l’empreinte courte provoquée : numérotée dans la limite, ordre déterministe, identifiants valides', () => {
+    const prefix = `methode-${'p'.repeat(63)}`;
+    const items = [
+      { base: `${prefix}aaaaaaaaaaaaaaaaaaaa-1.0.0`, digest: 'deadbeef00' },
+      { base: `${prefix}bbbbbbbbbbbbbbbbbbbb-1.0.0`, digest: 'deadbeef11' },
+      { base: `${prefix}cccccccccccccccccccc-1.0.0`, digest: 'deadbeef22' },
+    ];
+    const ids = uniqueContributionIds(items);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids[1]).toBe(`${ids[0]!.slice(0, 78)}-2`);
+    expect(ids[2]).toBe(`${ids[0]!.slice(0, 78)}-3`);
+    for (const id of ids) expect(id.length).toBeLessThanOrEqual(80);
+    expect(uniqueContributionIds(items)).toEqual(ids);
+    const contributions = ids.map((id, i) => ({ id, kind: 'method', file: `methods/m${i}.json`, sha256: SHA, name: `M${i}` }));
+    expect(parse(manifest({ contributions })).findings).toEqual([]);
+  });
+  it('M12 : identifiant de plus de 80 caractères refusé à la lecture du manifeste', () => {
+    const r = parse(manifest({ contributions: [{ id: 'a'.repeat(81), kind: 'method', file: 'methods/a.json', sha256: SHA, name: 'A' }] }));
+    expect(r.findings.map((f) => f.code)).toEqual(['contribution']);
+    expect(r.findings[0]!.message).toMatch(/80 caractères au plus/);
+    expect(parse(manifest({ contributions: [{ id: 'a'.repeat(80), kind: 'method', file: 'methods/a.json', sha256: SHA, name: 'A' }] })).findings).toEqual([]);
   });
 });
