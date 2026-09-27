@@ -49,7 +49,14 @@ export const coreParams = {
   'workspace.recent': noParams,
   'workspace.suggestDirectory': z.strictObject({ name: shortText(120) }),
   'workspace.create': z.strictObject({ directory: z.string().min(1).max(1024), name: shortText(120).min(1) }),
-  'workspace.open': z.strictObject({ directory: z.string().min(1).max(1024) }),
+  /**
+   * `takeOverLock` : reprise d'un espace ouvert sur un autre poste (écart EC-24), après confirmation explicite ; poste
+   * et date du verrou tels qu'affichés (un verrou qui a changé entre-temps n'est pas repris). Reprise tracée.
+   */
+  'workspace.open': z.strictObject({
+    directory: z.string().min(1).max(1024),
+    takeOverLock: z.strictObject({ host: z.string().min(1).max(255), since: z.string().min(1).max(64) }).optional(),
+  }),
   'workspace.close': noParams,
   'workspace.forgetRecent': z.strictObject({ directory: z.string().min(1).max(1024) }),
   'workspace.rename': z.strictObject({ name: shortText(120).min(1) }),

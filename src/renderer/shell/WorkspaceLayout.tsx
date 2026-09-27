@@ -4,6 +4,7 @@ import type { WorkspaceInfo } from '../../core/contracts/entities';
 import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
 import { Button, FormField, Modal } from '../components/ui';
+import { NetworkShareNotice } from './NetworkShareNotice';
 import { useToast } from '../components/toast';
 import { workspaceSections } from '../features/registry';
 import { ProjectPage } from '../features/projects/ProjectPage';
@@ -120,6 +121,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           </Modal>
         )}
         <div className="content">
+          {workspace.networkShare && <NetworkShareNotice />}
           {route.kind === 'projects' && <ProjectsPage />}
           {route.kind === 'project' && <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} />}
           {route.kind === 'section' && current && current.render()}

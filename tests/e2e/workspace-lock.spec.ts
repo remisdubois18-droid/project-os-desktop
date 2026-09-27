@@ -1,0 +1,54 @@
+/**
+ * Écart EC-24 dans l'application assemblée : un espace ouvert sur un autre poste (verrou déposé par le test) est
+ * signalé avec le poste, la personne et la date ; la reprise exige une confirmation explicite, ouvre l'espace et
+ * apparaît dans le journal ; l'espace se rouvre ensuite normalement.
+ */
+import { expect, test } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { launch, sandbox, shot } from './app';
+
+test('espace ouvert sur un autre poste : reprise confirmée, tracée, puis réouverture normale', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  const wsDir = join(s.workspaces, 'Partage');
+  await page.getByLabel('Nom de l’espace').fill('Espace partagé');
+  await page.getByLabel('Dossier de l’espace').fill(wsDir);
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Espace partagé');
+  // Espace local : aucun avertissement « dossier réseau ».
+  await expect(page.locator('[data-network-share]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Changer d’espace' }).click();
+
+  // Un autre poste a laissé son verrou (arrêt brutal, fermeture oubliée).
+  writeFileSync(
+    join(wsDir, '.project-os.lock'),
+    JSON.stringify({ pid: 4242, host: 'poste-bureau-2', since: '2026-09-26T17:30:00.000Z', appVersion: '0.4.0', user: 'Camille' }),
+  );
+  await page.locator('.recent-open', { hasText: 'Espace partagé' }).click();
+  const panel = page.locator('[data-lock-takeover]');
+  await expect(panel).toContainText('Espace ouvert sur un autre poste');
+  await expect(panel).toContainText('est ouvert sur le poste « poste-bureau-2 » par « Camille » depuis le');
+  await expect(panel).toContainText('Un espace s’utilise par une seule personne à la fois.');
+  const takeOver = panel.getByRole('button', { name: 'Reprendre l’espace sur ce poste' });
+  await expect(takeOver).toBeDisabled();
+  await shot(page, 'ec24-reprise-verrou');
+  await panel.getByLabel('Je confirme que le poste « poste-bureau-2 » n’utilise plus cet espace').check();
+  await takeOver.click();
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Espace partagé');
+
+  // La reprise est inscrite au journal.
+  await page.getByRole('button', { name: 'Journal', exact: true }).click();
+  const journal = page.locator('.history-audit-table');
+  const row = journal.locator('tr', { hasText: 'Reprise de l’espace' });
+  await expect(row).toHaveCount(1);
+  await row.getByRole('button', { name: 'Détail' }).click();
+  await expect(journal).toContainText('il était ouvert sur le poste « poste-bureau-2 » par « Camille »');
+
+  // Fermer et relancer : l'espace se rouvre sans demande (le verrou de ce poste a été libéré).
+  await app.close();
+  ({ app, page } = await launch(s));
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Espace partagé');
+  await expect(page.locator('[data-lock-takeover]')).toHaveCount(0);
+  await app.close();
+});

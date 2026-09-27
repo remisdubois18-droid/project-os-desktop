@@ -35,6 +35,11 @@ export interface WorkspaceInfo {
   createdAt: Timestamp;
   /** Modules dont les migrations sont appliquées, ex. `core`, `backup`. */
   modules: string[];
+  /**
+   * Vrai si le dossier de l'espace est sur un partage réseau reconnu (écart EC-24) : avertissement non bloquant, une
+   * seule personne à la fois ; le travail à plusieurs n'est pas pris en charge.
+   */
+  networkShare: boolean;
 }
 
 export interface RecentWorkspace {

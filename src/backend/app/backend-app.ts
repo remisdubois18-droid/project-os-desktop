@@ -14,6 +14,7 @@ import type { BackendModule, HandlerTable, ModuleContext } from '../modules/type
 import { MANIFEST_FILE } from '../workspace/layout';
 import { WorkspaceManager, workspaceInfo } from '../workspace/manager';
 import type { Clock, WorkspaceSession } from '../workspace/session';
+import type { LockTakeOver } from '../workspace/lock';
 import { AppSettingsStore, MAX_RECENT } from './settings';
 
 export interface BackendAppOptions {
@@ -160,11 +161,11 @@ export class BackendApp {
     return this.attach(this.manager.create(directory, name, this.profile()));
   }
 
-  openWorkspace(directory: string): WorkspaceInfo {
+  openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver } = {}): WorkspaceInfo {
     const target = resolve(directory);
     if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
     this.closeWorkspace();
-    return this.attach(this.manager.open(target, this.profile()));
+    return this.attach(this.manager.open(target, this.profile(), opts));
   }
 
   closeWorkspace(): null {
