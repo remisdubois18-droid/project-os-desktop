@@ -223,6 +223,9 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - 2026-09-27T05:24:08Z — **LIV-20260927-0523-J-COMPLEMENT reçu** (ajouts de la coordination `df4bc71` :
   `columnValueChoices`, `warningDetails`, `parseCsv(…, { raw: true })`, `isWithinDirectory` / `realPathOf`). Fusion sans
   conflit, puis NOUVEAU-J-1, J-3, J-4 et J-7 faits (voir section « Relance 2 »).
+- 2026-09-27T06:05:54Z — **LIV-20260927-0605-J-RELANCE3 reçu** : relance 2 intégrée (fusion `b53dbe7`,
+  documentation `369be37`), revue du moment C « aucun chevauchement trouvé », relance 3 (NOUVEAU-J2-1 à J2-7, CH-11).
+  Fusion de `origin/claude/cool-curie-c6snmd` (`369be37`) sans conflit. Travaux : section « Relance 3 du 2026-09-27 ».
 
 ## Relance du 2026-09-27 (LIV-20260927-0409-J-RELANCE, points C-J-5 à C-J-11)
 
@@ -266,6 +269,27 @@ Vérifié (sur `c67ffcf` avant ce commit de fiche) : `npx vitest run tests/unit/
 `npm run verify` **code 0** (587 tests passés, 4 ignorés ; 43 e2e passés ; chevauchements : aucun) et `npm run licenses`
 **code 0**. La vérification de fin de relance (`verify`, `licenses`, `overlaps`) suivra le complément.
 
+## Relance 3 du 2026-09-27 (LIV-20260927-0605-J-RELANCE3)
+
+Périmètre fixé par la revue du moment C de la relance 2 ; seuls les fichiers attribués à J ; aucune fonction nouvelle.
+Commit de la relance : `ec70404`, fusionné avec la coordination dans `ce413a2`.
+
+| Point | Fait | Preuve |
+|---|---|---|
+| NOUVEAU-J2-1 | Ligne nouvelle du fichier : toutes les valeurs écrites vers le fichier annoncées par ligne avant confirmation (« Écriture dans le fichier (cellules de la ligne) : Priorité « Normale » ; Statut « À faire » ; Ref « référence Project OS de l'objet créé » ») | unitaire « ligne nouvelle du fichier : toutes les valeurs écrites… » ; mutation (annonce retirée) → 2 échecs |
+| NOUVEAU-J2-2 | Aperçu d'un objet créé calculé comme le noyau le créera (`predictedItem` : valeurs par défaut, champs calculés, statut, phase par défaut) ; encodage annoncé calculé sur ce rendu ; application refusée (CONFLICT, rien de modifié) si l'encodage réel diffère de l'annonce | intégration « valeur par défaut accentuée dans un fichier ASCII » (« Médiane » annoncé, Windows-1252 annoncé puis appliqué) |
+| NOUVEAU-J2-3 | Échec de la restauration : message exact (« Project OS n'a pas été modifié, mais le fichier … a été réécrit et la version précédente n'a pas pu être remise en place ») ; trace avec `fileAfter` (empreinte écrite) et `previousCopy` | intégration « échec de la restauration » (fonction SQL de test qui retire la copie avant l'échec) : message, trace et empreinte vérifiés |
+| NOUVEAU-J2-4 | Tests des cas corrects non testés : `ambiguous_title` repris, retrait de la dernière ligne d'un fichier sans fin de ligne finale, en-tête normalisé annoncé, en-tête recopié tel quel | 2 tests unitaires « relance 3 » |
+| NOUVEAU-J2-5 | Fin de ligne des lignes ajoutées tirée des fins d'enregistrements (`end`), plus du texte entier | intégration « fichier LF avec un CRLF dans une cellule » ; mutation → échec |
+| NOUVEAU-J2-7 | Formulation neutre (« réécrit en Windows-1252 pour ses caractères non ASCII ») ; `KEPT_PLAN_WARNINGS: Set<ImportWarningCode>` ; retrait des correspondances de valeurs annoncé quand le type d'une connexion jamais synchronisée change (formulaire : indication sous le type ; historique : « correspondances de valeurs de l'ancien type retirées ») | revue du code ; tests existants |
+| CH-11 | Écriture par `writeFileAtomic` de `src/backend/util/files.ts` (temporaire `.part`) ; copie de la version précédente, restauration et message de fichier verrouillé conservés | tests d'échec d'écriture adaptés au temporaire `.part` (intégration, e2e) |
+| NOUVEAU-J2-6 | Fiche : fin de fichier sans fin de ligne conservée ; recopies restantes nommées (lecture de cellule par cible CH-31/C-J-4, `errorMessages` CH-29) ; statut à jour ; C-J-5 (avertissements par code) ; J-2 (tests faits) ; `readTable` retiré des réutilisations | cette fiche |
+
+Vérifié sur `ce413a2` (dernière `origin/claude/cool-curie-c6snmd` fusionnée) : `npm run verify` **code 0** — 611 tests
+passés (4 ignorés), 43 e2e passés ; `npm run licenses` **code 0** ; `npm run overlaps -- --chantier J` **code 0**,
+« aucun chevauchement trouvé » (seul signalement : `STATUT_CONTRADICTOIRE`, relance 3 non encore intégrée). Tests du
+module : 34 unitaires, 26 d'intégration, 1 parcours e2e.
+
 ## Compte rendu final (2026-09-27)
 
 **UC couvert** : UC-39 (« Expert : connecter un outil externe. Correspondances et système maître sont explicites ;
@@ -299,7 +323,7 @@ relance 3 est à intégrer ; « vérifié » relève de la coordination. Rien n'
 ics,calendar,index}.ts` ; `src/backend/modules/connectors/{index,migrations,service,files}.ts` (migration
 `connectors.0001_init`) ; `src/renderer/features/connectors/{index.tsx,ConnectorsPage.tsx,ConnectionForm.tsx,
 SyncPanel.tsx,SyncHistory.tsx,ProjectConnectorsTab.tsx,labels.ts,connectors.css}` ; `tests/unit/connectors.test.ts`
-(23 tests au premier compte rendu, 27 après la relance 1, 31 après la relance 2) ; `tests/integration/connectors.test.ts` (11, puis 16, puis 23 tests) ; `tests/e2e/connectors.spec.ts` (1 parcours, étendu) ; cette
+(23 tests au premier compte rendu, 27 après la relance 1, 31 après la relance 2, 34 après la relance 3) ; `tests/integration/connectors.test.ts` (11, 16, 23, puis 26 tests) ; `tests/e2e/connectors.spec.ts` (1 parcours, étendu) ; cette
 fiche. Aucun autre fichier modifié ; aucune dépendance ajoutée (`package.json` et `package-lock.json` inchangés).
 
 **Réutilisations** (depuis la relance 2 : `columnValueChoices`, `warningDetails`, texte brut de `parseCsv`, `isWithinDirectory` ;
