@@ -7,6 +7,7 @@
  * « deflate », noms UTF-8, sans ZIP64 (limites : 4 Gio par fichier et pour l'archive, 65 535 entrées — refus
  * explicite au-delà). Lecture défensive : chaque entrée est contrôlée (CRC-32, tailles, bornes). Les tests du module
  * de sauvegarde s'en servent encore pour fabriquer des archives de l'ancien format (compatibilité ascendante).
+ * Messages neutres (« archive », « fichier ») : chaque module les reformule pour son usage (écart EC-20).
  */
 import { closeSync, fstatSync, openSync, readSync, writeSync } from 'node:fs';
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
@@ -30,7 +31,7 @@ function dosDateTime(d: Date): { time: number; date: number } {
 }
 
 const tooLarge = () =>
-  new PosError('VALIDATION', 'La sauvegarde dépasse les limites du format actuel (4 Go par fichier ou pour l’archive, 65 535 fichiers).');
+  new PosError('VALIDATION', 'L’archive dépasse les limites du format ZIP pris en charge ici (4 Go par fichier ou pour l’archive, 65 535 fichiers).');
 
 interface CentralRecord {
   name: Buffer;
@@ -162,12 +163,12 @@ export class ZipReader {
     try {
       fd = openSync(path, 'r');
     } catch (e) {
-      throw new PosError('NOT_FOUND', 'Le fichier de sauvegarde est introuvable ou illisible.', { path, message: e instanceof Error ? e.message : String(e) });
+      throw new PosError('NOT_FOUND', 'Le fichier est introuvable ou illisible.', { path, message: e instanceof Error ? e.message : String(e) });
     }
     const st = fstatSync(fd);
     if (!st.isFile()) {
       closeSync(fd);
-      throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier de sauvegarde.', { path });
+      throw new PosError('VALIDATION', 'Le chemin indiqué n’est pas un fichier.', { path });
     }
     return new ZipReader(fd, st.size);
   }
@@ -185,7 +186,7 @@ export class ZipReader {
   }
 
   private readDirectory(): ZipEntry[] {
-    if (this.fileSize < 22) throw new PosError('WORKSPACE_INVALID', 'Ce fichier n’est pas une sauvegarde Project OS (archive vide ou tronquée).');
+    if (this.fileSize < 22) throw new PosError('WORKSPACE_INVALID', 'Ce fichier n’est pas une archive ZIP lisible (vide ou tronquée).');
     const tailLen = Math.min(this.fileSize, 22 + 0xffff);
     const tail = this.readAt(this.fileSize - tailLen, tailLen);
     let endPos = -1;
@@ -195,7 +196,7 @@ export class ZipReader {
         break;
       }
     }
-    if (endPos < 0) throw new PosError('WORKSPACE_INVALID', 'Ce fichier n’est pas une sauvegarde Project OS ou il est tronqué (fin d’archive introuvable).');
+    if (endPos < 0) throw new PosError('WORKSPACE_INVALID', 'Ce fichier n’est pas une archive ZIP lisible ou il est tronqué (fin d’archive introuvable).');
     const count = tail.readUInt16LE(endPos + 10);
     if (tail.readUInt16LE(endPos + 4) !== 0 || tail.readUInt16LE(endPos + 6) !== 0 || tail.readUInt16LE(endPos + 8) !== count) {
       throw corrupted('archive multi-volumes non prise en charge');
