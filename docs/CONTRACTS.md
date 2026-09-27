@@ -32,7 +32,16 @@ Voir `ARCHITECTURE.md` §3. Règles à respecter par tous les modules :
    dans la définition de méthode.
 4. **Valeurs de champs** validées par `applyFieldPatch` / `initialFieldValues` (`src/core/domain/fields.ts`).
 5. **Propositions** : tout ce qui vient d'une réunion, d'un import ou d'une IA et doit devenir officiel passe par
-   `proposals.create` puis une acceptation humaine explicite (`proposals.accept`).
+   `proposals.create` puis une acceptation humaine explicite (`proposals.accept`). **Import confirmé** (réponse
+   H-5 du 2026-09-27, hypothèse réversible) : la confirmation explicite de l'aperçu d'import vaut acceptation
+   humaine, à quatre conditions :
+   1. l'état visé est montré ligne par ligne ;
+   2. une ligne qui arrive dans un état terminé d'un type de trait `decision` est signalée « décision importée comme
+      prise » et demande une confirmation distincte ;
+   3. la provenance (`import`), le fichier, la ligne et l'auteur de la confirmation sont enregistrés ;
+   4. aucune condition de transition n'est contournée.
+
+   Qui peut confirmer un import relève des droits (R-03).
 6. **Liens** : genres du noyau `relates`, `depends_on`, `produced_by`, `decided_in` ; genres propres à un module
    préfixés (`meetings.agenda_item`).
 
@@ -163,6 +172,8 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-27 | Studio (G) | Intégration du chantier G : `form-layout.ts` (opérations de sections sur `ObjectTypeDef.form`), `module-blocks.ts` (blocs `modules.risks`, `modules.finance`, `modules.meetings`), règle de simulation `form_section` ; aucun contrat partagé modifié | Additif |
 | 2026-09-27 | API documents (D) | Relances de D : bibliothèque générique (`documents.library`, `addFromLibrary`), `copyTemplate`, `associateTemplate`, association facultative (`methodKey`/`typeKey` nullables), `anonymize`, `templateVersion` à la génération, `TemplateVersion.notices` ; migration `documents.0002_bibliotheque` | Additif |
 | 2026-09-27 | Schéma (règle) | **Migrations livrées figées** : `tests/unit/migrations-frozen.test.ts` fige le SQL des 11 migrations diffusées dans l'installateur 0.3.0 (`cb19038`) ; toute modification ou tout retrait échoue ; un changement de schéma passe par une nouvelle migration | Contrôle ajouté |
+| 2026-09-27 | API documents (D) | Relances 3 et 4 : `dissociateTemplate`, `inspectFile`, portée bibliothèque, signaux de catalogue, `DocumentDetail.lastValidatedStateLabel`, provenance `origin` facultative pour `importFile` (H-3) ; migration `documents.0003_portee` | Additif |
+| 2026-09-27 | Module imports (H) | Contrat `imports.*` (8 méthodes : `preview`, `execute`, `list`, `get`, `revert`, `exportReport`, `scanDocuments`, `recordDocuments`) ; migration `imports.0001_batches` (tables `import_batches`, `import_rows`) ; événements `entityKind: 'import'` (`created`, `imports.reverted`) avec `data.summary` ; fichiers sources sous `files/imports/<lot>/` en lecture seule ; libellés d'historique ajoutés par la coordination (H-2) ; règle 5 précisée (H-5) | Additif |
 
 Décision de coordination sur la demande A-3 : la lecture **en lecture seule** des tables du noyau par le module
 `backup` (journal, export, résumé de sauvegarde) est tolérée. Toute évolution du schéma du noyau doit donc vérifier

@@ -166,6 +166,7 @@ configuré dans le Studio ne demande aucune migration de schéma.
 | `risks` (chantier E) | Registre et matrice des risques calculés à la lecture | Aucune table : un risque est un objet ; configuration par le bloc `modules.risks` |
 | `finance` (chantier E) | Budget expliqué, charge et capacités | Table `finance_capacities` ; configuration par le bloc `modules.finance` ; événements `finance_capacity` |
 | `portfolio` (chantier F) | Indicateurs consolidés, dépendances entre projets, charge partagée | Recalcule à la lecture par les services du noyau (aucune donnée recopiée) ; dépendances = liens `depends_on` du noyau ; table `portfolio_capacities` (capacité partagée) ; événements `portfolio_capacity` |
+| `imports` (chantier H) | Import d'un projet déjà commencé (CSV, XLSX simple) : aperçu, correspondances, conversions, rapprochement, exécution confirmée, lots annulables, import de documents existants | Tables `import_batches`, `import_rows` (résultats de ligne immuables par déclencheurs) ; fichiers sources sous `files/imports/<lot>/`, en lecture seule ; événements `entityKind: 'import'` (`created`, `imports.reverted`) avec `data.summary` ; provenance `import` sur les objets ; confirmation de l'aperçu = acceptation humaine (`CONTRACTS.md` §2 règle 5) |
 
 ## 8. Limites connues et dette assumée
 

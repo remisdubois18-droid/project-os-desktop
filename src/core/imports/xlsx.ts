@@ -1,0 +1,193 @@
+/**
+ * Lecture d'une feuille simple d'un classeur XLSX (UC-06), sans dépendance : les parties XML du classeur (extraites
+ * du ZIP par le backend) sont analysées avec l'analyseur maîtrisé du noyau (`core/documents/xml.ts`, sans DTD).
+ * Chaque cellule est rendue sous forme de texte, puis convertie par les mêmes règles que le CSV :
+ * - texte partagé ou en ligne → texte ; booléen → « VRAI »/« FAUX » ; erreur de formule (`#N/A`…) → texte (signalé
+ *   à la conversion) ; formule → dernière valeur calculée enregistrée par le tableur ;
+ * - nombre → écriture décimale du fichier (point décimal) ;
+ * - nombre au format date (formats intégrés de date, ou format personnalisé contenant jour/mois/année) →
+ *   `AAAA-MM-JJ`, suivi de l'heure si elle n'est pas minuit (l'import la refuse alors explicitement).
+ * Non pris en charge (limites documentées) : cellules fusionnées (valeur dans la première cellule seulement), mise en
+ * forme conditionnelle, plusieurs tableaux dans une même feuille, calcul des formules (valeur enregistrée seulement).
+ */
+import { attr, innerText, parseXml, rootElement, type XmlElement } from '../documents/xml';
+import type { CsvIssue, CsvParseResult, CsvRecord } from './csv';
+
+const localName = (name: string): string => (name.includes(':') ? name.slice(name.indexOf(':') + 1) : name);
+
+function children(e: XmlElement, name: string): XmlElement[] {
+  return e.children.filter((c): c is XmlElement => c.type === 'element' && localName(c.name) === name);
+}
+
+function descendants(e: XmlElement, name: string, skip: string[] = []): XmlElement[] {
+  const out: XmlElement[] = [];
+  const visit = (x: XmlElement) => {
+    for (const c of x.children) {
+      if (c.type !== 'element') continue;
+      const n = localName(c.name);
+      if (skip.includes(n)) continue;
+      if (n === name) out.push(c);
+      else visit(c);
+    }
+  };
+  visit(e);
+  return out;
+}
+
+function attrLocal(e: XmlElement, name: string): string | undefined {
+  const a = e.attrs.find((x) => localName(x.name) === name);
+  return a ? attr(e, a.name) : undefined;
+}
+
+export interface XlsxSheetRef {
+  name: string;
+  /** Chemin de la partie dans l'archive (ex. `xl/worksheets/sheet1.xml`). */
+  path: string;
+}
+
+/** Feuilles du classeur (dans l'ordre des onglets) et système de dates (1900 ou 1904). */
+export function workbookSheets(workbookXml: string, relsXml: string): { sheets: XlsxSheetRef[]; date1904: boolean } {
+  const rels = new Map<string, string>();
+  for (const r of descendants(rootElement(parseXml(relsXml)), 'Relationship')) {
+    const id = attrLocal(r, 'Id');
+    const target = attrLocal(r, 'Target');
+    if (id && target) rels.set(id, target);
+  }
+  const wb = rootElement(parseXml(workbookXml));
+  const pr = descendants(wb, 'workbookPr')[0];
+  const date1904 = pr ? ['1', 'true'].includes(attrLocal(pr, 'date1904') ?? '') : false;
+  const sheets: XlsxSheetRef[] = [];
+  for (const sh of descendants(wb, 'sheet')) {
+    const name = attrLocal(sh, 'name') ?? `Feuille ${sheets.length + 1}`;
+    const target = rels.get(attrLocal(sh, 'id') ?? '');
+    if (!target) continue;
+    sheets.push({ name, path: resolvePartPath(target) });
+  }
+  return { sheets, date1904 };
+}
+
+/** Chemin d'une partie cible d'une relation de `xl/workbook.xml`. */
+function resolvePartPath(target: string): string {
+  const parts = (target.startsWith('/') ? target.slice(1) : `xl/${target}`).split('/');
+  const out: string[] = [];
+  for (const p of parts) {
+    if (p === '..') out.pop();
+    else if (p !== '.' && p !== '') out.push(p);
+  }
+  return out.join('/');
+}
+
+/** Table des textes partagés (texte enrichi concaténé, indications phonétiques ignorées). */
+export function sharedStrings(xml: string): string[] {
+  return children(rootElement(parseXml(xml)), 'si').map((si) =>
+    descendants(si, 't', ['rPh', 'phoneticPr'])
+      .map((t) => innerText(t))
+      .join(''),
+  );
+}
+
+/** Formats de nombre intégrés d'Excel qui représentent une date (avec ou sans heure). */
+const BUILTIN_DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58]);
+
+/**
+ * Un format personnalisé est une date s'il contient un jeton jour (`d`) ou année (`y`), hors texte entre guillemets,
+ * crochets et caractères échappés (les codes de format XLSX sont enregistrés avec ces jetons quelle que soit la langue).
+ */
+export function isDateFormat(code: string): boolean {
+  const cleaned = code
+    .replace(/"[^"]*"/g, '')
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/\\./g, '')
+    .toLowerCase();
+  return /[dy]/.test(cleaned);
+}
+
+/** Index des styles de cellule (`cellXfs`) dont le format de nombre est une date. */
+export function dateStyles(stylesXml: string): Set<number> {
+  const root = rootElement(parseXml(stylesXml));
+  const custom = new Map<number, string>();
+  for (const f of descendants(root, 'numFmt')) custom.set(Number(attrLocal(f, 'numFmtId')), attrLocal(f, 'formatCode') ?? '');
+  const xfs = descendants(root, 'cellXfs')[0];
+  const result = new Set<number>();
+  if (!xfs) return result;
+  children(xfs, 'xf').forEach((xf, index) => {
+    const id = Number(attrLocal(xf, 'numFmtId') ?? 0);
+    if (BUILTIN_DATE_FORMATS.has(id) || (custom.has(id) && isDateFormat(custom.get(id)!))) result.add(index);
+  });
+  return result;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Numéro de série de date → `AAAA-MM-JJ` (suivi de ` HH:MM:SS` si l'heure n'est pas minuit). Système 1900 : le
+ * tableur compte un 29 février 1900 inexistant (numéro 60), rendu tel quel pour être refusé à la conversion.
+ */
+export function serialToIso(serial: number, date1904: boolean): string {
+  const days = Math.floor(serial);
+  const seconds = Math.round((serial - days) * 86400);
+  let iso: string;
+  if (!date1904 && days === 60) iso = '1900-02-29';
+  else {
+    const base = date1904 ? Date.UTC(1904, 0, 1) : days < 60 ? Date.UTC(1899, 11, 31) : Date.UTC(1899, 11, 30);
+    const d = new Date(base + days * 86_400_000);
+    iso = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+  }
+  if (seconds === 0 || seconds === 86400) return iso;
+  return `${iso} ${pad(Math.floor(seconds / 3600))}:${pad(Math.floor((seconds % 3600) / 60))}:${pad(seconds % 60)}`;
+}
+
+function columnIndex(ref: string): number | null {
+  const m = /^([A-Z]{1,3})\d*$/.exec(ref.toUpperCase());
+  if (!m) return null;
+  let n = 0;
+  for (const ch of m[1]!) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n - 1;
+}
+
+/** Lignes d'une feuille, cellules rendues en texte ; numéro de ligne = numéro de ligne du tableur. */
+export function readSheet(sheetXml: string, strings: string[], dates: Set<number>, date1904: boolean): CsvParseResult {
+  const root = rootElement(parseXml(sheetXml));
+  const data = descendants(root, 'sheetData')[0];
+  const records: CsvRecord[] = [];
+  const issues: CsvIssue[] = [];
+  if (!data) return { records, issues };
+  let expectedRow = 1;
+  for (const row of children(data, 'row')) {
+    const line = Number(attrLocal(row, 'r') ?? expectedRow);
+    expectedRow = line + 1;
+    const cells: string[] = [];
+    let next = 0;
+    for (const c of children(row, 'c')) {
+      const ref = attrLocal(c, 'r');
+      const col = ref ? columnIndex(ref) : next;
+      if (col === null) {
+        issues.push({ line, message: `Ligne ${line} : référence de cellule illisible (${ref}).` });
+        continue;
+      }
+      next = col + 1;
+      const type = attrLocal(c, 't') ?? 'n';
+      const v = children(c, 'v')[0];
+      const raw = v ? innerText(v) : '';
+      let text = '';
+      if (type === 's') {
+        const s = strings[Number(raw)];
+        if (s === undefined) issues.push({ line, message: `Ligne ${line} : texte partagé introuvable (${ref ?? ''}).` });
+        text = s ?? '';
+      } else if (type === 'inlineStr') {
+        const is = children(c, 'is')[0];
+        text = is ? descendants(is, 't', ['rPh']).map((t) => innerText(t)).join('') : '';
+      } else if (type === 'b') {
+        text = raw === '1' ? 'VRAI' : raw === '0' ? 'FAUX' : raw;
+      } else if (type === 'n' && raw !== '' && dates.has(Number(attrLocal(c, 's') ?? 0)) && Number.isFinite(Number(raw))) {
+        text = serialToIso(Number(raw), date1904);
+      } else {
+        text = raw; // nombre (écriture du fichier), texte de formule (`str`), erreur (`e`)
+      }
+      while (cells.length < col) cells.push('');
+      cells[col] = text;
+    }
+    records.push({ line, cells });
+  }
+  return { records, issues };
+}

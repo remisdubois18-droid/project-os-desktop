@@ -1,7 +1,7 @@
 # Boîte de réception des questions
 
 Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche de référence
-`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-27T00:40Z.
+`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-27T00:55Z.
 
 - **Posée par … commit** : pour les questions de la coordination (`R-…`), le commit est celui qui a ajouté ce fichier
   (`git log --diff-filter=A -- docs/coordination/QUESTIONS.md`).
@@ -10,14 +10,14 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
   rapports complets seront reconstitués dans `reponses/` ; en attendant, la réponse fait foi dans
   `docs/chantiers/README.md` au commit indiqué. Voir le tableau d'historique en fin de fichier.
 
-## Synthèse au 2026-09-27T00:40Z
+## Synthèse au 2026-09-27T00:55Z
 
 | Statut | Nombre | ID |
 |---|---|---|
 | `en attente d'une réponse` — propriétaire | 15 | R-01 à R-15 |
 | `en attente d'une réponse` — coordination | 0 | — |
-| `répondue` | 27 | R-16 ; 13 réponses du 2026-09-27T00:40Z (G-1, G-3, H-1 à H-6, D-Q6, D-Q7, D-8, D-9, D-Q13) ; 13 questions de l'historique, dont D-B1, D-B3, E-6 |
-| `traitée` | 31 | 24 de l'historique (dont F-7 révisée) ; G-2, D-7, D-10, D-Q10, D-Q11, D-Q12, D-Q14 |
+| `répondue` | 21 | R-16 ; G-1, G-3, H-3, H-4, D-Q7, D-8, D-9 ; 13 questions de l'historique, dont D-B1, D-B3, E-6 |
+| `traitée` | 37 | 24 de l'historique (dont F-7 révisée) ; G-2, D-7, D-10, D-Q6, D-Q10 à D-Q14, H-1, H-2, H-5, H-6 |
 | `rattachée` | 19 | 15 questions de l'historique, D-Q4, D-Q5, D-Q8, D-Q9 |
 | `sans objet` | 1 | D-Q3 |
 
@@ -120,21 +120,21 @@ stables : demandes D-7 à D-10, questions ouvertes D-Q11 à D-Q14, dans l'ordre 
 | D-B1 | répondue | session_01DicSTsgHcvBZyier39WbgU | reprise B — 447cba7 | Sections de la fiche projet (`projectForm`) | REP-20260927-0040-D-B1 | coordination (EC-10) |
 | D-B3 | répondue | session_01DicSTsgHcvBZyier39WbgU | reprise B — 447cba7 | `TransitionDef.typeKeys` sans nouveau blocage (reprend B-5) | REP-20260927-0040-D-B3 | coordination (EC-11) |
 | E-6 | répondue | session_01DicSTsgHcvBZyier39WbgU | E — e1981ed | Niveau de risque dans les vues (révision : retenue, EC-09) | REP-20260927-0040-E-6 | coordination (EC-09) |
-| H-1 | répondue | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Onglet « Imports » permanent ; ligne 176 de `tranche1.spec.ts` autorisée | REP-20260927-0040-H-1 | chantier H |
-| H-2 | répondue | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Libellés d'historique `imports` | REP-20260927-0040-H-2 | coordination |
-| H-3 | répondue | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Provenance `import` de `documents.importFile` : transmise à D | REP-20260927-0040-H-3 | chantier D, puis H |
+| H-1 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Onglet « Imports » permanent ; ligne 176 de `tranche1.spec.ts` autorisée | REP-20260927-0040-H-1 | fait par H (`fa20c1f`), intégré avec H |
+| H-2 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Libellés d'historique `imports` | REP-20260927-0040-H-2 | fait par la coordination (intégration de H) |
+| H-3 | répondue | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Provenance `import` de `documents.importFile` : transmise à D | REP-20260927-0040-H-3 | paramètre `origin` disponible (`f1b790d`) ; à utiliser par H |
 | H-4 | répondue | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | `correlationId` facultatif côté service | REP-20260927-0040-H-4 | coordination |
-| H-5 | répondue | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Confirmation de l'aperçu = acceptation humaine, à quatre conditions | REP-20260927-0040-H-5 | chantier H ; coordination (`CONTRACTS.md`) |
-| H-6 | répondue | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Documentation partagée à l'intégration | REP-20260927-0040-H-6 | coordination |
-| D-Q6 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — a08bbba | « Version validée » confirmée (avec libellé de l'état) | REP-20260927-0040-D-Q6 | chantier D |
-| D-Q7 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — a08bbba | Signal « à examiner » : encart au tableau de bord, vues après EC-09 | REP-20260927-0040-D-Q7 | chantier D ; coordination (EC-09) |
+| H-5 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Confirmation de l'aperçu = acceptation humaine, à quatre conditions | REP-20260927-0040-H-5 | fait par H (`fa20c1f`) ; règle 5 de `CONTRACTS.md` précisée |
+| H-6 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Documentation partagée à l'intégration | REP-20260927-0040-H-6 | fait par la coordination (`CONTRACTS.md`, `ARCHITECTURE.md`) |
+| D-Q6 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — a08bbba | « Version validée » confirmée (avec libellé de l'état) | REP-20260927-0040-D-Q6 | fait par D (`ef4fbad`), intégré (`f1b790d`) |
+| D-Q7 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — a08bbba | Signal « à examiner » : encart au tableau de bord, vues après EC-09 | REP-20260927-0040-D-Q7 | encart fait par D, intégré (`f1b790d`) ; vues génériques : EC-09 (coordination) |
 | D-7 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Principe et modèles anonymisés confirmés par le propriétaire, au registre (R-16) | REP-20260927-0040-D-7 | aucun |
 | D-8 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Indicateur « le module a des données pour ce projet » | REP-20260927-0040-D-8 | coordination (EC-21) |
 | D-9 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Migration : type qui perd un trait signalé | REP-20260927-0040-D-9 | coordination (EC-22) |
 | D-10 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Impact documentaire dans le Studio : fait par G, intégré (`89561c8`) | REP-20260927-0040-D-10 | aucun |
 | D-Q11 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Principe général confirmé par le propriétaire | REP-20260927-0040-D-Q11 | aucun |
 | D-Q12 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Trois modèles de bibliothèque gardés (provisoire) | REP-20260927-0040-D-Q12 | aucun |
-| D-Q13 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Anonymisation cochée par défaut à l'import (provisoire) | REP-20260927-0040-D-Q13 | chantier D |
+| D-Q13 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Anonymisation cochée par défaut à l'import (provisoire) | REP-20260927-0040-D-Q13 | fait par D (`ef4fbad`), intégré (`f1b790d`) |
 | D-Q14 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Association d'un modèle publié : copie (provisoire) | REP-20260927-0040-D-Q14 | aucun |
 
 Livraisons : réponses H-1 à H-6 → LIV-20260927-H-REP ; réponses D-Q6, D-Q7, D-7 à D-10, D-Q11 à D-Q14 et

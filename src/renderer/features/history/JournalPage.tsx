@@ -31,6 +31,7 @@ export const ACTION_LABELS: Record<string, string> = {
   reinstated: 'Remise en service',
   migrated: 'Migration de méthode',
   migration_reverted: 'Annulation de migration',
+  'imports.reverted': 'Annulation d’import',
   milestone_decided: 'Décision de jalon',
   milestone_planned: 'Planification de jalon',
   baseline_captured: 'Nouvelle référence',
@@ -52,6 +53,7 @@ const MODULE_ACTION_LABELS: Record<string, string> = {
   risks: 'Risques',
   finance: 'Budget et charge',
   portfolio: 'Portefeuille',
+  imports: 'Import',
 };
 
 function actionText(action: string): string {
@@ -70,6 +72,7 @@ const KIND_LABELS: Record<string, string> = {
   document: 'Document',
   document_template: 'Modèle de document',
   portfolio_capacity: 'Capacité partagée',
+  import: 'Import',
 };
 
 function fieldLabel(field: string): string {

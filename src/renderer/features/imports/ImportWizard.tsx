@@ -1,0 +1,686 @@
+/**
+ * Assistant d'import d'un projet déjà commencé (UC-06), en quatre étapes :
+ * 1) projet (existant ou nouveau, créé seulement à l'exécution), fichier et type d'objet ;
+ * 2) correspondances proposées puis modifiables (colonnes, statuts, options), encodage et séparateur ;
+ * 3) aperçu ligne par ligne (valeurs converties, erreurs expliquées, rapprochements, décision par ligne) ;
+ * 4) exécution confirmée puis compte rendu exportable.
+ * Aucune écriture avant la confirmation : chaque étape appelle `imports.preview`, qui n'écrit rien.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  ImportBatchDetail,
+  ImportDecision,
+  ImportPreview,
+  ImportRowPreview,
+  ImportRowStatus,
+  ImportSettings,
+  ImportTarget,
+} from '../../../core/contracts/api/imports';
+import type { MethodVersionSummary } from '../../../core/contracts/entities';
+import { compareSemver } from '../../../core/domain/semver';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { BatchReport } from './BatchReport';
+
+export const STATUS_LABELS: Record<ImportRowStatus, string> = {
+  create: 'À créer',
+  update: 'À mettre à jour',
+  unchanged: 'Inchangée',
+  skip: 'Ignorée',
+  error: 'En erreur',
+};
+const STATUS_TONES: Record<ImportRowStatus, string> = { create: 'success', update: 'info', unchanged: 'neutral', skip: 'neutral', error: 'warning' };
+const DECISION_LABELS: Record<ImportDecision, string> = { create: 'Créer', update: 'Mettre à jour', skip: 'Ignorer' };
+const ENCODING_LABELS: Record<string, string> = { 'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'utf-16le': 'UTF-16' };
+const DELIMITER_LABELS: Record<string, string> = { ';': 'point-virgule', ',': 'virgule', '\t': 'tabulation' };
+const CSV_FILTERS = [
+  { name: 'Fichiers CSV, texte ou classeurs XLSX', extensions: ['csv', 'txt', 'tsv', 'xlsx'] },
+  { name: 'Tous les fichiers', extensions: ['*'] },
+];
+
+type Step = 'source' | 'mapping' | 'preview' | 'done';
+
+/** Copie des paramètres sans certaines clés (ex. correspondances à reproposer après un changement de séparateur). */
+function omit(settings: ImportSettings, ...keys: (keyof ImportSettings)[]): ImportSettings {
+  const copy = { ...settings };
+  for (const k of keys) delete copy[k];
+  return copy;
+}
+
+function latestPublished(methods: MethodVersionSummary[]): MethodVersionSummary[] {
+  const byKey = new Map<string, MethodVersionSummary>();
+  for (const m of methods.filter((x) => x.status === 'published')) {
+    const cur = byKey.get(m.key);
+    if (!cur || compareSemver(m.version, cur.version) > 0) byKey.set(m.key, m);
+  }
+  return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+}
+
+function StepIndicator({ step }: { step: Step }) {
+  const steps: { key: Step; label: string }[] = [
+    { key: 'source', label: 'Projet et fichier' },
+    { key: 'mapping', label: 'Correspondances' },
+    { key: 'preview', label: 'Aperçu' },
+    { key: 'done', label: 'Compte rendu' },
+  ];
+  const index = steps.findIndex((s) => s.key === step);
+  return (
+    <ol className="imports-steps" aria-label="Étapes de l’import">
+      {steps.map((s, i) => (
+        <li key={s.key} className={i === index ? 'imports-step-current' : i < index ? 'imports-step-done' : ''} aria-current={i === index ? 'step' : undefined}>
+          <span className="imports-step-index">{i + 1}</span> {s.label}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fixedProjectId?: string; onFinished?: () => void; onOpenProject?: (projectId: string) => void }) {
+  const projects = useQuery(() => call('projects.list', { status: ['active'] }), []);
+  const methods = useQuery(() => call('methods.list'), []);
+  const [step, setStep] = useState<Step>('source');
+  const [mode, setMode] = useState<'existing' | 'new'>('existing');
+  const [projectId, setProjectId] = useState<string>(fixedProjectId ?? '');
+  const [newName, setNewName] = useState('');
+  const [methodKey, setMethodKey] = useState('');
+  const [sourcePath, setSourcePath] = useState('');
+  const [typeKey, setTypeKey] = useState('');
+  const [settings, setSettings] = useState<ImportSettings>({});
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [result, setResult] = useState<ImportBatchDetail | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const generation = useRef(0);
+
+  const methodChoices = useMemo(() => latestPublished(methods.data ?? []), [methods.data]);
+  const selectedProjectId = fixedProjectId ?? (projectId || projects.data?.[0]?.id || '');
+  const selectedMethod = methodKey || methodChoices[0]?.key || '';
+  const selectedMethodVersion = methodChoices.find((m) => m.key === selectedMethod)?.version;
+  const definition = useQuery(async () => {
+    if (mode === 'existing' || fixedProjectId) return selectedProjectId ? (await call('projects.get', { id: selectedProjectId })).method.definition : undefined;
+    return selectedMethod && selectedMethodVersion ? (await call('methods.get', { key: selectedMethod, version: selectedMethodVersion })).definition : undefined;
+  }, [mode, selectedProjectId, selectedMethod, selectedMethodVersion, fixedProjectId]);
+  const types = definition.data?.objectTypes.filter((t) => !t.traits.includes('document')) ?? [];
+  const selectedType = types.some((t) => t.key === typeKey) ? typeKey : (types[0]?.key ?? '');
+
+  const target: ImportTarget | null =
+    mode === 'existing' || fixedProjectId
+      ? selectedProjectId
+        ? { projectId: selectedProjectId }
+        : null
+      : newName.trim() && selectedMethod
+        ? { newProject: { name: newName.trim(), methodKey: selectedMethod, ...(selectedMethodVersion ? { methodVersion: selectedMethodVersion } : {}) } }
+        : null;
+
+  /** Recalcule l'aperçu (aucune écriture) avec les paramètres donnés. */
+  const analyse = async (next: ImportSettings, nextStep?: Step) => {
+    if (!target || !sourcePath.trim() || !selectedType) return;
+    const g = ++generation.current;
+    setBusy(true);
+    setError(null);
+    try {
+      const p = await call('imports.preview', { target, sourcePath: sourcePath.trim(), typeKey: selectedType, settings: next });
+      if (g !== generation.current) return;
+      setSettings(next);
+      setPreview(p);
+      if (nextStep) setStep(nextStep);
+    } catch (e) {
+      if (g === generation.current) setError(toApiError(e));
+    } finally {
+      if (g === generation.current) setBusy(false);
+    }
+  };
+
+  const browse = async () => {
+    try {
+      const chosen = await call('shell.chooseFile', { title: 'Choisir le fichier à importer', filters: CSV_FILTERS });
+      if (chosen) setSourcePath(chosen);
+    } catch (e) {
+      setError(toApiError(e));
+    }
+  };
+
+  const execute = async (confirmDecisionsTaken: boolean) => {
+    if (!preview || !target) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const batch = await call('imports.execute', {
+        target,
+        sourcePath: sourcePath.trim(),
+        typeKey: selectedType,
+        settings,
+        fingerprint: preview.fingerprint,
+        ...(confirmDecisionsTaken ? { confirmDecisionsTaken } : {}),
+      });
+      setResult(batch);
+      setStep('done');
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const restart = () => {
+    setStep('source');
+    setPreview(null);
+    setResult(null);
+    setSettings({});
+    setError(null);
+  };
+
+  if (projects.error) return <ErrorBanner error={projects.error} />;
+  if (!projects.data || !methods.data) return <Spinner />;
+
+  return (
+    <div className="imports-wizard">
+      <StepIndicator step={step} />
+      <ErrorBanner error={error} />
+      {step === 'source' && (
+        <form
+          className="imports-card"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void analyse({}, 'mapping');
+          }}
+        >
+          <h2>1. Projet, fichier et type d’objet</h2>
+          {!fixedProjectId && (
+            <fieldset className="imports-fieldset">
+              <legend>Projet cible</legend>
+              <div className="imports-radios">
+                <label>
+                  <input type="radio" name="imports-mode" checked={mode === 'existing'} onChange={() => setMode('existing')} /> Projet existant
+                </label>
+                <label>
+                  <input type="radio" name="imports-mode" checked={mode === 'new'} onChange={() => setMode('new')} /> Nouveau projet (créé au moment de l’import)
+                </label>
+              </div>
+              {mode === 'existing' ? (
+                projects.data.length === 0 ? (
+                  <p className="muted">Aucun projet actif : choisissez « Nouveau projet ».</p>
+                ) : (
+                  <FormField label="Projet" htmlFor="imports-project">
+                    <select id="imports-project" value={selectedProjectId} onChange={(e) => setProjectId(e.target.value)}>
+                      {projects.data.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} — {p.methodName} {p.methodVersion}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                )
+              ) : (
+                <div className="imports-grid">
+                  <FormField label="Nom du nouveau projet" htmlFor="imports-new-name" required>
+                    <input id="imports-new-name" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={200} />
+                  </FormField>
+                  <FormField label="Méthode" htmlFor="imports-method">
+                    <select id="imports-method" value={selectedMethod} onChange={(e) => setMethodKey(e.target.value)}>
+                      {methodChoices.map((m) => (
+                        <option key={m.key} value={m.key}>
+                          {m.name} ({m.version})
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
+                </div>
+              )}
+            </fieldset>
+          )}
+          <div className="imports-grid">
+            <FormField
+              label="Fichier à importer (CSV ou XLSX)"
+              htmlFor="imports-file"
+              hint="Export d’un tableur ou d’un autre outil : CSV (UTF-8 ou Windows-1252 ; point-virgule, virgule ou tabulation) ou feuille simple d’un classeur XLSX."
+              required
+            >
+              <div className="input-row">
+                <input id="imports-file" value={sourcePath} onChange={(e) => setSourcePath(e.target.value)} placeholder="Chemin du fichier" />
+                <Button onClick={() => void browse()}>Parcourir…</Button>
+              </div>
+            </FormField>
+            <FormField label="Type d’objet à importer" htmlFor="imports-type" required>
+              <select id="imports-type" value={selectedType} onChange={(e) => setTypeKey(e.target.value)} disabled={types.length === 0}>
+                {types.map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {t.pluralLabel}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          </div>
+          <div className="imports-actions">
+            <Button type="submit" variant="primary" disabled={!target || !sourcePath.trim() || !selectedType || busy}>
+              {busy ? 'Analyse…' : 'Analyser le fichier'}
+            </Button>
+            {onFinished && <Button onClick={onFinished}>Annuler</Button>}
+          </div>
+        </form>
+      )}
+      {step === 'mapping' && preview && (
+        <MappingStep preview={preview} settings={settings} busy={busy} onChange={(s) => void analyse(s)} onBack={() => setStep('source')} onNext={() => setStep('preview')} />
+      )}
+      {step === 'preview' && preview && (
+        <PreviewStep preview={preview} settings={settings} busy={busy} onChange={(s) => void analyse(s)} onBack={() => setStep('mapping')} onConfirm={(confirmDecisionsTaken) => void execute(confirmDecisionsTaken)} />
+      )}
+      {step === 'done' && result && (
+        <section className="imports-card" aria-labelledby="imports-done-title">
+          <h2 id="imports-done-title">4. Compte rendu</h2>
+          <p role="status" className="imports-done">
+            Import terminé : {result.counts.created} créé(s), {result.counts.updated} mis à jour, {result.counts.unchanged} inchangé(s), {result.counts.skipped} ignoré(s),{' '}
+            {result.counts.error} en erreur.
+          </p>
+          <BatchReport batch={result} />
+          <div className="imports-actions">
+            {onOpenProject && <Button variant="primary" onClick={() => onOpenProject(result.projectId)}>Ouvrir le projet</Button>}
+            <Button onClick={restart}>Nouvel import</Button>
+            {onFinished && <Button onClick={onFinished}>Fermer</Button>}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview; settings: ImportSettings; onChange: (s: ImportSettings) => void }) {
+  const s = preview.source;
+  return (
+    <div className="imports-source">
+      <p>
+        <strong>{s.fileName}</strong>
+        {s.format === 'xlsx' ? ` (feuille « ${s.sheet} »)` : ''} — {s.dataRows} ligne(s) de données (en-tête ligne {s.headerLine}
+        {s.emptyLines ? `, ${s.emptyLines} ligne(s) vide(s) ignorée(s)` : ''}) — projet « {preview.project.name} »
+        {preview.project.isNew ? ' (nouveau, créé à l’import)' : ''} — {preview.type.label}
+      </p>
+      <div className="imports-grid imports-grid-3">
+        {s.format === 'xlsx' ? (
+          <FormField label="Feuille du classeur" htmlFor="imports-sheet" hint={`${s.sheets.length} feuille(s) ; les valeurs lues sont celles enregistrées par le tableur.`}>
+            <select id="imports-sheet" value={s.sheet ?? ''} onChange={(e) => onChange({ ...omit(settings, 'mapping', 'decisions', 'valueMappings'), sheet: e.target.value })}>
+              {s.sheets.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        ) : (
+          <>
+            <FormField label="Encodage" htmlFor="imports-encoding" hint={s.encodingDetected && s.encoding ? `Détecté : ${ENCODING_LABELS[s.encoding]}${s.bom ? ' (avec BOM)' : ''}` : undefined}>
+              <select
+                id="imports-encoding"
+                value={settings.encoding ?? 'auto'}
+                onChange={(e) => onChange({ ...omit(settings, 'mapping'), encoding: e.target.value as NonNullable<ImportSettings['encoding']> })}
+              >
+                <option value="auto">Automatique ({s.encoding ? ENCODING_LABELS[s.encoding] : '—'})</option>
+                <option value="utf-8">UTF-8</option>
+                <option value="windows-1252">Windows-1252</option>
+              </select>
+            </FormField>
+            <FormField label="Séparateur" htmlFor="imports-delimiter" hint={s.delimiterDetected && s.delimiter ? `Détecté : ${DELIMITER_LABELS[s.delimiter]}` : undefined}>
+              <select
+                id="imports-delimiter"
+                value={settings.delimiter ?? 'auto'}
+                onChange={(e) => onChange({ ...omit(settings, 'mapping', 'decisions'), delimiter: e.target.value as NonNullable<ImportSettings['delimiter']> })}
+              >
+                <option value="auto">Automatique ({s.delimiter ? DELIMITER_LABELS[s.delimiter] : '—'})</option>
+                <option value=";">Point-virgule</option>
+                <option value=",">Virgule</option>
+                <option value={'\t'}>Tabulation</option>
+              </select>
+            </FormField>
+          </>
+        )}
+        <div className="imports-fingerprint small muted">
+          Empreinte SHA-256 du fichier : <code>{s.sha256.slice(0, 16)}…</code>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Problems({ problems }: { problems: string[] }) {
+  if (!problems.length) return null;
+  return (
+    <div className="banner banner-error" role="alert">
+      <strong>L’import ne peut pas être exécuté en l’état :</strong>
+      <ul>
+        {problems.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function MappingStep({
+  preview,
+  settings,
+  busy,
+  onChange,
+  onBack,
+  onNext,
+}: {
+  preview: ImportPreview;
+  settings: ImportSettings;
+  busy: boolean;
+  onChange: (s: ImportSettings) => void;
+  onBack: () => void;
+  onNext: () => void;
+}) {
+  const mapping = preview.columns.map((c) => c.target);
+  const setTarget = (index: number, value: string) => {
+    const next = mapping.map((m, i) => (i === index ? value : m === value && value !== '' ? '' : m));
+    onChange({ ...settings, mapping: next });
+  };
+  const setValue = (target: string, raw: string, key: string) => {
+    const current = { ...(settings.valueMappings ?? {}) };
+    const forTarget = { ...(current[target] ?? {}) };
+    if (key === '__auto') delete forTarget[raw];
+    else forTarget[raw] = key === '__empty' ? '' : key;
+    current[target] = forTarget;
+    onChange({ ...settings, valueMappings: current });
+  };
+  const pending = preview.valueChoices.filter((c) => c.mappedTo === null).length;
+  return (
+    <section className="imports-card" aria-labelledby="imports-mapping-title">
+      <h2 id="imports-mapping-title">2. Correspondances</h2>
+      <SourceSummary preview={preview} settings={settings} onChange={onChange} />
+      <Problems problems={preview.problems} />
+      <div className="table-wrap">
+        <table className="table imports-columns">
+          <caption className="sr-only">Correspondance des colonnes du fichier</caption>
+          <thead>
+            <tr>
+              <th scope="col">Colonne du fichier</th>
+              <th scope="col">Exemples</th>
+              <th scope="col">Donnée de destination</th>
+            </tr>
+          </thead>
+          <tbody>
+            {preview.columns.map((c) => (
+              <tr key={c.index} data-column={c.header}>
+                <th scope="row">{c.header}</th>
+                <td className="small">{c.samples.join(' · ') || <span className="muted">(vide)</span>}</td>
+                <td>
+                  <label className="sr-only" htmlFor={`imports-col-${c.index}`}>
+                    Destination de la colonne « {c.header} »
+                  </label>
+                  <select id={`imports-col-${c.index}`} value={c.target} onChange={(e) => setTarget(c.index, e.target.value)} disabled={busy}>
+                    <option value="">— Ne pas importer —</option>
+                    {preview.targets.map((t) => (
+                      <option key={t.key} value={t.key}>
+                        {t.label}
+                        {t.required ? ' *' : ''}
+                      </option>
+                    ))}
+                  </select>
+                  {c.suggested && c.suggested !== c.target && (
+                    <div className="small muted">Proposé : {preview.targets.find((t) => t.key === c.suggested)?.label}</div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {preview.valueChoices.length > 0 && (
+        <div className="imports-values">
+          <h3>Valeurs lues et valeurs retenues</h3>
+          <p className="small muted">
+            Proposées automatiquement quand le libellé correspond ; modifiables. Une valeur sans correspondance met ses lignes en erreur
+            {pending ? ` (${pending} à choisir)` : ''}.
+          </p>
+          <div className="table-wrap">
+            <table className="table">
+              <caption className="sr-only">Correspondance des valeurs</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Donnée</th>
+                  <th scope="col">Valeur lue</th>
+                  <th scope="col">Lignes</th>
+                  <th scope="col">Valeur retenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                {preview.valueChoices.map((c) => {
+                  const human = settings.valueMappings?.[c.target]?.[c.raw];
+                  const value = human === undefined ? '__auto' : human === '' ? '__empty' : human;
+                  const id = `imports-value-${c.target}-${c.raw}`;
+                  return (
+                    <tr key={`${c.target}:${c.raw}`} className={c.mappedTo === null ? 'imports-row-error' : undefined}>
+                      <td>{c.targetLabel}</td>
+                      <td>« {c.raw} »</td>
+                      <td>{c.count}</td>
+                      <td>
+                        <label className="sr-only" htmlFor={id}>
+                          Valeur retenue pour « {c.raw} » ({c.targetLabel})
+                        </label>
+                        <select id={id} value={value} onChange={(e) => setValue(c.target, c.raw, e.target.value)} disabled={busy}>
+                          <option value="__auto">
+                            {c.automatic ? `Automatique : ${c.candidates.find((x) => x.key === c.automatic)?.label}` : '— À choisir —'}
+                          </option>
+                          {c.candidates.map((x) => (
+                            <option key={x.key} value={x.key}>
+                              {x.label}
+                            </option>
+                          ))}
+                          <option value="__empty">Laisser vide</option>
+                        </select>
+                        {c.mappedTo === null && <span className="imports-flag"> Sans correspondance</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      <div className="imports-actions">
+        <Button onClick={onBack}>Retour</Button>
+        <Button variant="primary" onClick={onNext} disabled={busy}>
+          Voir l’aperçu
+        </Button>
+        {busy && <Spinner label="Mise à jour de l’aperçu…" />}
+      </div>
+    </section>
+  );
+}
+
+function Counts({ counts }: { counts: Record<ImportRowStatus, number> }) {
+  return (
+    <ul className="imports-counts" aria-label="Synthèse de l’aperçu">
+      {(Object.keys(STATUS_LABELS) as ImportRowStatus[]).map((k) => (
+        <li key={k} data-count={k}>
+          <strong>{counts[k]}</strong> {STATUS_LABELS[k].toLowerCase()}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function RowMessages({ row }: { row: ImportRowPreview }) {
+  return (
+    <ul className="imports-messages">
+      {row.errors.map((e, i) => (
+        <li key={`e${i}`} className="imports-error">
+          Erreur{e.column ? ` (${e.column})` : ''} : {e.message}
+        </li>
+      ))}
+      {row.warnings.map((w, i) => (
+        <li key={`w${i}`} className="imports-warning">
+          Attention : {w}
+        </li>
+      ))}
+      {row.changes.map((c, i) => (
+        <li key={`c${i}`}>
+          {c.label} : {c.before || '(vide)'} → {c.after || '(vide)'}
+        </li>
+      ))}
+      {row.state && row.state.steps.length > 0 && <li>Statut : {row.state.steps.join(' → ')} (par le workflow)</li>}
+    </ul>
+  );
+}
+
+const FILTERS: { key: 'all' | ImportRowStatus; label: string }[] = [
+  { key: 'all', label: 'Toutes les lignes' },
+  { key: 'error', label: 'En erreur' },
+  { key: 'create', label: 'À créer' },
+  { key: 'update', label: 'À mettre à jour' },
+  { key: 'skip', label: 'Ignorées' },
+];
+
+function PreviewStep({
+  preview,
+  settings,
+  busy,
+  onChange,
+  onBack,
+  onConfirm,
+}: {
+  preview: ImportPreview;
+  settings: ImportSettings;
+  busy: boolean;
+  onChange: (s: ImportSettings) => void;
+  onBack: () => void;
+  onConfirm: (confirmDecisionsTaken: boolean) => void;
+}) {
+  const [decisionsConfirmed, setDecisionsConfirmed] = useState(false);
+  useEffect(() => setDecisionsConfirmed(false), [preview.fingerprint]);
+  const [filter, setFilter] = useState<'all' | ImportRowStatus>('all');
+  const [limit, setLimit] = useState(200);
+  useEffect(() => setLimit(200), [filter]);
+  const rows = preview.rows.filter((r) => filter === 'all' || r.status === filter);
+  const toWrite = preview.counts.create + preview.counts.update;
+  const setDecision = (index: number, decision: ImportDecision) => onChange({ ...settings, decisions: { ...(settings.decisions ?? {}), [String(index)]: decision } });
+  const columns = preview.columns.filter((c) => c.target && c.target !== 'title');
+  return (
+    <section className="imports-card" aria-labelledby="imports-preview-title">
+      <h2 id="imports-preview-title">3. Aperçu (rien n’est encore enregistré)</h2>
+      <Counts counts={preview.counts} />
+      <Problems problems={preview.problems} />
+      <div className="imports-toolbar">
+        <label htmlFor="imports-filter">Afficher</label>
+        <select id="imports-filter" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+          {FILTERS.map((f) => (
+            <option key={f.key} value={f.key}>
+              {f.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="table-wrap">
+        <table className="table imports-preview">
+          <caption className="sr-only">Aperçu ligne par ligne</caption>
+          <thead>
+            <tr>
+              <th scope="col">Ligne</th>
+              <th scope="col">Titre</th>
+              <th scope="col">Résultat</th>
+              <th scope="col">Décision</th>
+              <th scope="col">Rapprochement</th>
+              <th scope="col">Valeurs converties</th>
+              <th scope="col">Détails</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(0, limit).map((r) => (
+              <tr key={r.index} data-line={r.line} data-status={r.status} className={r.status === 'error' ? 'imports-row-error' : undefined}>
+                <td>{r.line}</td>
+                <td className="imports-col-title">{r.title || <span className="muted">(sans titre)</span>}</td>
+                <td>
+                  <Badge tone={STATUS_TONES[r.status]}>{STATUS_LABELS[r.status]}</Badge>
+                  {r.duplicateOf !== null && <div className="small">Doublon de la ligne {r.duplicateOf}</div>}
+                  {r.decisionTaken && (
+                    <div>
+                      <Badge tone="warning">Décision importée comme prise</Badge>
+                    </div>
+                  )}
+                </td>
+                <td>
+                  {r.allowed.length > 0 ? (
+                    <>
+                      <label className="sr-only" htmlFor={`imports-decision-${r.index}`}>
+                        Décision pour la ligne {r.line}
+                      </label>
+                      <select id={`imports-decision-${r.index}`} value={r.decision ?? ''} onChange={(e) => setDecision(r.index, e.target.value as ImportDecision)} disabled={busy}>
+                        {r.allowed.map((d) => (
+                          <option key={d} value={d}>
+                            {DECISION_LABELS[d]}
+                            {d === r.proposed ? ' (proposé)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  ) : (
+                    <span className="small muted">Non importée</span>
+                  )}
+                </td>
+                <td className="small">
+                  {r.match ? (
+                    <>
+                      <span className="ref">{r.match.ref}</span> {r.match.title}
+                      <div className="muted">par {r.match.by === 'ref' ? 'référence' : 'titre'}</div>
+                    </>
+                  ) : (
+                    <span className="muted">aucun</span>
+                  )}
+                </td>
+                <td className="small imports-col-cells">
+                  <dl className="imports-cells">
+                    {r.cells
+                      .filter((c) => c.target !== 'title' && columns.some((col) => col.target === c.target))
+                      .map((c) => (
+                        <div key={c.target}>
+                          <dt>{c.label}</dt>
+                          <dd>{c.display || (c.raw.trim() ? <span className="imports-error">non converti</span> : <span className="muted">—</span>)}</dd>
+                        </div>
+                      ))}
+                  </dl>
+                </td>
+                <td className="small imports-col-details">
+                  <RowMessages row={r} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {rows.length > limit && (
+        <Button size="sm" onClick={() => setLimit(limit + 500)}>
+          Afficher plus de lignes ({rows.length - limit} restantes)
+        </Button>
+      )}
+      <div className="imports-confirm">
+        <p>
+          Confirmer enregistre {toWrite} ligne(s) dans le projet « {preview.project.name} »
+          {preview.project.isNew ? ' (créé à cette occasion)' : ''}, en une seule opération tracée dans l’historique. Les lignes en erreur ou ignorées ne sont pas
+          importées. Le fichier est conservé dans l’espace comme provenance.
+        </p>
+        {preview.decisionsTaken > 0 && (
+          <div className="banner banner-warning imports-decisions-confirm">
+            <input id="imports-confirm-decisions" type="checkbox" checked={decisionsConfirmed} onChange={(e) => setDecisionsConfirmed(e.target.checked)} />
+            <label htmlFor="imports-confirm-decisions">
+              Je confirme que les {preview.decisionsTaken} décision(s) signalée(s) « décision importée comme prise » ont bien été prises : elles entreront au
+              registre avec ce statut, et ma confirmation sera enregistrée avec le lot.
+            </label>
+          </div>
+        )}
+        <div className="imports-actions">
+          <Button onClick={onBack}>Retour aux correspondances</Button>
+          <Button
+            variant="primary"
+            onClick={() => onConfirm(decisionsConfirmed)}
+            disabled={busy || preview.problems.length > 0 || toWrite === 0 || (preview.decisionsTaken > 0 && !decisionsConfirmed)}
+          >
+            {`Importer ${toWrite} ligne(s)`}
+          </Button>
+          {busy && <Spinner label="Traitement…" />}
+        </div>
+      </div>
+    </section>
+  );
+}
