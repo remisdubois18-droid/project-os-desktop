@@ -430,3 +430,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T07:26:46.171450985Z`,
   `session_id = cse_01ANMFnwm1563gqy1ZdHoxgW`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche I (« LIV-20260927-0726-I-RELANCE5 reçu »).
+
+### LIV-20260927-0745-J-CLOTURE — Intégration des relances 3 et 4 de J, revue du moment C, clôture
+- Expéditeur : coordination. Destinataire : `session_01TmewG1KrtoHLBsLMRLpV79`, branche `claude/chantier-j-connecteurs`.
+- Objet : relances 3 et 4 intégrées ensemble (`bd59c1a` ; documentation `edb7a08` ; vérifié : 648 tests, 45 e2e,
+  licences) ; verdict de la revue indépendante du moment C (aucun chevauchement ; CH-11 partie J résolu ; UC-39 vérifié
+  sous Linux) ; clôture du chantier pour cette vague, points restants repris par la coordination (J4-1 à J4-5, J4-7,
+  EC-30, CH-31) ; accusé demandé, puis plus aucun commit sur la branche.
+- Déclencheur : `trig_0188SdXa6j6bdgdsmx7iGtum`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T07:45:53.720617351Z`,
+  `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0745-J-CLOTURE reçu »).
