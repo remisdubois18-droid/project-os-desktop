@@ -9,7 +9,7 @@ pour UC-01, la vérification sur Windows reste à faire (voir `VERIFICATION_WIND
 | Tranche | Contenu | État | Preuve |
 |---|---|---|---|
 | T1 — socle et première tranche complète | Espace local → méthode simple → projet → action → Liste/Kanban/Planning/Calendrier → fermeture → réouverture | **Intégrée et vérifiée sous Linux** (sources et application empaquetée) | `npm run verify` : 608 tests unitaires/intégration (58 fichiers ; 4 ignorés : bancs désactivés), 43 parcours e2e, contrôle statique des chevauchements compris (assemblage des chantiers A à J avec leurs relances — relances 1 à 3 de I, `cf3d9bd`, `c339c56`, `22b9997`, et 1 et 2 de J, `0d3f791`, `b53dbe7`, comprises ; version de travail 0.4.0, `a83905b` —, du contrôle des chevauchements et de la coordination, écarts EC-10, EC-11, EC-15, EC-21, EC-22, EC-28 et EC-32 et CH-06 compris, le 2026-09-27 ; méthodes fournies simple 1.3.0 et phases 1.0.0) ; `npm run licenses` OK ; e2e sur `release/linux-unpacked` (tranche 1) |
-| T1-W — installateur Windows | NSIS par utilisateur | Version de travail **0.3.0 construite** dans le Cloud le 2026-09-27 (111,7 Mo, commit `cb19038`, SHA-256 `02203db7…60e86`), découpée en 4 morceaux dont le réassemblage redonne la même empreinte ; non signée (R-05) ; **exécution sur Windows et ouverture dans Word non vérifiées** (0.1.0 et 0.2.0 périmées) | `npm run dist:win` ; vérification : option A ou B de `VERIFICATION_WINDOWS.md` |
+| T1-W — installateur Windows | NSIS par utilisateur | Version de travail **0.4.0 construite** dans le Cloud le 2026-09-27 (111,8 Mo, commit `22b9997`, SHA-256 `500293f2…2665f`), découpée en 4 morceaux dont le réassemblage redonne la même empreinte ; non signée (R-05) ; **exécution sur Windows et ouverture dans Word non vérifiées** (0.1.0 à 0.3.0 périmées) | `npm run dist:win` ; vérification : option A ou B de `VERIFICATION_WINDOWS.md` |
 | T2 — cockpit (coordination) | Onglet « Tableau de bord » du projet | **Intégré, vérifié sous Linux** (hors jalons, faute de type jalon fourni) | `tests/unit/cockpit.test.ts`, `tests/e2e/cockpit.spec.ts` |
 | T6 — changements et références (coordination) | Demandes de changement arbitrées, références immuables successives, comparaison avec l'état initial ; méthode « par phases » 1.0.0 | **Intégré, vérifié sous Linux** | `tests/integration/baselines.test.ts`, `tests/e2e/baselines.spec.ts` |
 | T5 — phases, jalons, clôture (coordination) | Phases exécutées, décisions de jalon, clôture/archivage/réouverture ; méthode fournie « par phases » | **Intégré, vérifié sous Linux** | `tests/integration/phases.test.ts`, `tests/e2e/phases.spec.ts` |
@@ -93,6 +93,6 @@ seul à la faire évoluer, est inscrit au registre des responsabilités
 
 ## Points bloquants et actions attendues de vous
 
-Décisions attendues : `docs/coordination/REGISTRE_DECISIONS.md` (R-01 à R-15) et boîte `docs/coordination/QUESTIONS.md`.
+Décisions attendues : `docs/coordination/REGISTRE_DECISIONS.md` (R-01 à R-15, R-17 à R-19) et boîte `docs/coordination/QUESTIONS.md`.
 Action concrète la plus utile maintenant : exécuter la recette Windows courte (option A de `VERIFICATION_WINDOWS.md`,
-version 0.3.0, étapes 1 à 18, Word compris).
+version 0.4.0, étapes 1 à 18, Word compris ; étapes 19 et 20 facultatives).
