@@ -555,14 +555,38 @@ describe('bibliothèque générique, association facultative, personnalisation, 
     expect(await app.call('documents.listTemplates')).toHaveLength(1);
   });
 
-  it('migration documents.0002 sur un espace existant : aucun modèle perdu, rattachements conservés, sauvegarde préalable', async () => {
+  it('migration 0003 sur un espace au schéma livré 0002 (sans portée) : aucun modèle perdu, portée « privé » par défaut', async () => {
+    const t = await publishedTemplate();
+    const lib = await app.call('documents.addFromLibrary', { libraryKey: 'generique.note' });
+    const free = await app.call('documents.importTemplate', { sourcePath: templatePath, name: 'Sans rattachement' });
+    const before = await app.call('documents.listTemplates', { includeArchived: true });
+    // Espace tel que produit par la version livrée (0001 puis 0002, sans la colonne scope).
+    const s = (app as unknown as { session: { db: { exec: (q: string) => void; run: (q: string, ...a: unknown[]) => void; all: <T>(q: string) => T[] } } }).session;
+    s.db.exec(`ALTER TABLE document_templates DROP COLUMN scope;`);
+    s.db.run(`DELETE FROM _migrations WHERE id = 'documents.0003_portee'`);
+    app.dispose();
+    app = env.makeApp();
+    await app.call('workspace.open', { directory: wsDir });
+    const after = await app.call('documents.listTemplates', { includeArchived: true });
+    expect(after.map((x) => [x.id, x.name, x.methodKey, x.origin, x.originRef, x.publishedVersion, x.draftVersion])).toEqual(
+      before.map((x) => [x.id, x.name, x.methodKey, x.origin, x.originRef, x.publishedVersion, x.draftVersion]),
+    );
+    expect(after.every((x) => x.scope === 'private')).toBe(true);
+    expect(after.map((x) => x.id).sort()).toEqual([t.id, lib.id, free.id].sort());
+    const s2 = (app as unknown as { session: { db: { all: <T>(q: string) => T[] } } }).session;
+    const ids = s2.db.all<{ id: string }>(`SELECT id FROM _migrations WHERE module = 'documents' ORDER BY rowid`).map((r) => r.id);
+    expect(ids.slice(-2)).toEqual(['documents.0002_bibliotheque', 'documents.0003_portee']);
+    expect((await app.call('documents.generate', { projectId, templateId: t.id, title: 'Après 0003' })).version.version).toBe(1);
+  });
+
+  it('migrations 0001 → 0002 → 0003 sur un espace existant : aucun modèle perdu, rattachements conservés, sauvegarde préalable', async () => {
     const t = await publishedTemplate();
     const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Note' });
     // Ramène l'espace à l'état d'avant 0002 (schéma 0001), comme un espace créé par une version antérieure.
     const s = (app as unknown as { session: { db: { exec: (q: string) => void; run: (q: string, ...a: unknown[]) => void } } }).session;
     s.db.exec(`ALTER TABLE document_templates DROP COLUMN origin; ALTER TABLE document_templates DROP COLUMN origin_ref;
       ALTER TABLE document_templates DROP COLUMN scope; ALTER TABLE document_template_versions DROP COLUMN notices;`);
-    s.db.run(`DELETE FROM _migrations WHERE id = 'documents.0002_bibliotheque'`);
+    s.db.run(`DELETE FROM _migrations WHERE id IN ('documents.0002_bibliotheque', 'documents.0003_portee')`);
     app.dispose();
     app = env.makeApp();
     await app.call('workspace.open', { directory: wsDir });
