@@ -15,6 +15,7 @@ import { basename, extname, join } from 'node:path';
 import type {
   Binding,
   BindingIssue,
+  ContentReview,
   BindingValidation,
   Divergence,
   DivergenceReport,
@@ -493,11 +494,37 @@ export class DocumentService {
    * Inspection d'un fichier AVANT import (rien n'est écrit) : emplacements, problèmes, et métadonnées identifiantes
    * qui seraient retirées de la copie.
    */
-  inspectFile(sourcePath: string): { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; remarks: TemplateRemark[]; identifying: string[]; activeContent: string[] } {
+  inspectFile(sourcePath: string): {
+    format: TemplateFormat;
+    slots: TemplateSlot[];
+    problems: string[];
+    notices: string[];
+    remarks: TemplateRemark[];
+    identifying: string[];
+    activeContent: string[];
+    review: ContentReview;
+  } {
     const adapter = adapterFor(sourcePath);
     fileSize(sourcePath);
     const i = adapter.inspect(sourcePath);
-    return { format: adapter.format, slots: i.slots, problems: i.problems, notices: i.notices, remarks: i.remarks, identifying: i.identifying, activeContent: i.activeContent };
+    return { format: adapter.format, slots: i.slots, problems: i.problems, notices: i.notices, remarks: i.remarks, identifying: i.identifying, activeContent: i.activeContent, review: i.review };
+  }
+
+  /**
+   * Aide à la relecture d'un modèle de l'espace (EC-33) : version donnée, ou dernière version publiée du modèle (à
+   * défaut la dernière version). Lecture seule.
+   */
+  reviewTemplate(p: { versionId: string } | { templateId: string }): ContentReview {
+    let v: TemplateVersionRow;
+    if ('versionId' in p) v = this.versionRow(p.versionId);
+    else {
+      this.templateRow(p.templateId);
+      const versions = this.templateVersions(p.templateId);
+      const chosen = [...versions].reverse().find((x) => x.status === 'published') ?? versions[versions.length - 1];
+      if (!chosen) throw new PosError('NOT_FOUND', 'Ce modèle n’a aucune version.', { templateId: p.templateId });
+      v = chosen;
+    }
+    return adapterOf(this.templateRow(v.template_id).format).review(this.templateFile(v));
   }
 
   /* ------------------------------------------------------------ Bibliothèque générique, copie, association */

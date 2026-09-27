@@ -4,12 +4,13 @@
  * XML maîtrisé du noyau (`core/documents`). Aucune dépendance externe, aucun réseau.
  */
 import { copyFileSync, existsSync, renameSync, statSync, unlinkSync } from 'node:fs';
-import type { TemplateFormat, TemplateRemark, TemplateSlot } from '../../../core/contracts/api/documents';
+import type { ContentReview, TemplateFormat, TemplateRemark, TemplateSlot } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import { extractText, inspectPart, paragraphTexts, readControls, Renderer, summarizeInspection, type PartInspection, type ReadControl, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
 import { parseXml, serializeXml, XmlError, type XmlDocument } from '../../../core/documents/xml';
 import { anonymizePart, findIdentifyingMetadata, libraryDocumentXml, type LibraryTemplate } from '../../../core/documents/library';
 import { findActiveContent } from '../../../core/documents/active-content';
+import { reviewContent } from '../../../core/documents/content-review';
 import { minimalPackageParts } from '../../../core/documents/wordml-build';
 import { ZipReader, ZipWriter } from '../../util/zip';
 
@@ -27,6 +28,8 @@ export interface Inspection {
    * jamais exécuté par l'application ; son import exige une confirmation explicite.
    */
   activeContent: string[];
+  /** Aide à la relecture du contenu visible (EC-33) : texte hors emplacements, images. */
+  review: ContentReview;
 }
 
 export interface DocumentFormatAdapter {
@@ -43,6 +46,8 @@ export interface DocumentFormatAdapter {
   preview(template: string, model: RenderModel): { paragraphs: string[]; report: RenderReport };
   /** Copie `source` vers `out` en retirant les métadonnées identifiantes ; retourne ce qui a été retiré. */
   anonymizedCopy(source: string, out: string): string[];
+  /** Aide à la relecture du contenu visible d'un modèle (EC-33) ; lecture seule. */
+  review(file: string): ContentReview;
 }
 
 /** Taille maximale d'un modèle ou d'un document traité. */
@@ -164,7 +169,11 @@ export const docxAdapter: DocumentFormatAdapter = {
     const activeContent = activeContentOf(entries);
     const identifying = identifyingOf(entries);
     const remarks: TemplateRemark[] = [...activeContent.map((a) => ({ code: 'active_content' as const, message: `Contenu actif : ${a}` })), ...remarksOf(entries, identifying)];
-    return { slots, problems: problems.map((p) => p.message), notices: remarks.map((r) => r.message), remarks, identifying, activeContent };
+    return { slots, problems: problems.map((p) => p.message), notices: remarks.map((r) => r.message), remarks, identifying, activeContent, review: reviewOf(entries) };
+  },
+
+  review(file) {
+    return reviewOf(readEntries(file));
   },
 
   render(template, model, out) {
@@ -218,6 +227,14 @@ function activeContentOf(entries: Entry[]): string[] {
 function identifyingOf(entries: Entry[]): string[] {
   const found = entries.filter((e) => /\.xml$/.test(e.name)).flatMap((e) => findIdentifyingMetadata(e.name, e.data.toString('utf8')));
   return [...new Set(found.map((f) => `${f.label} : ${f.value}`))];
+}
+
+/** Aide à la relecture (EC-33) : texte visible des parties de texte (analysées à part), images du paquet. */
+function reviewOf(entries: Entry[]): ContentReview {
+  const comments = entries.filter((e) => e.name === 'word/comments.xml');
+  const parts = [...textParts(entries), ...comments].map((e) => ({ name: e.name, doc: parsePart(e) }));
+  const images = entries.filter((e) => /^word\/media\//.test(e.name)).map((e) => ({ name: e.name.slice('word/media/'.length), bytes: e.data.length }));
+  return reviewContent(parts, images);
 }
 
 /** Informations non bloquantes sur un paquet : métadonnées identifiantes, images (logo possible). */

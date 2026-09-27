@@ -705,6 +705,27 @@ describe('demandes de la coordination (LIV-20260927-D-REP)', () => {
     await expect(app.call('documents.inspectFile', { sourcePath: join(env.root, 'absent.docx') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
+  it('aide à la relecture (EC-33) : texte visible hors emplacements et images, avant import et pour un modèle de l’espace', async () => {
+    const body = '<w:p><w:r><w:t xml:space="preserve">Rédigé par Camille Martin pour {{projet}}.</w:t></w:r></w:p><w:p><w:r><w:t>{{objectif}}</w:t></w:r></w:p>';
+    const src = writeDocx(join(env.root, 'relire.docx'), body, 'Société Exemple', [{ name: 'word/media/logo.png', text: 'PNG-factice' }]);
+    const r = await app.call('documents.inspectFile', { sourcePath: src });
+    expect(r.review).toEqual({
+      texts: [
+        { part: 'Corps du document', text: 'Rédigé par Camille Martin pour […].' },
+        { part: 'En-tête', text: 'Société Exemple' },
+      ],
+      totalTexts: 2,
+      images: [{ name: 'logo.png', bytes: 'PNG-factice'.length }],
+    });
+    // Modèle de l'espace : par version, ou dernière version du modèle ; lecture seule.
+    const t = await app.call('documents.importTemplate', { sourcePath: src, name: 'À relire' });
+    const events = (await app.call('history.list', { limit: 1000 })).length;
+    expect(await app.call('documents.reviewTemplate', { versionId: t.versions[0]!.id })).toEqual(r.review);
+    expect(await app.call('documents.reviewTemplate', { templateId: t.id })).toEqual(r.review);
+    expect((await app.call('history.list', { limit: 1000 })).length).toBe(events);
+    await expect(app.call('documents.reviewTemplate', { templateId: 'inconnu' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
   it('provenance d’un document importé (H-3) : enregistrée sur l’objet par le noyau', async () => {
     const src = writeDocx(join(env.root, 'repris.docx'), '<w:p><w:r><w:t>Document repris</w:t></w:r></w:p>', 'x');
     const origin = { kind: 'import' as const, importId: 'imp-2026-001', sourceLabel: 'Dossier du projet repris' };

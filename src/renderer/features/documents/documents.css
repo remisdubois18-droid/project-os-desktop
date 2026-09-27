@@ -52,3 +52,10 @@
 @media (max-width: 1180px) { .documents-layout { grid-template-columns: 1fr; } }
 .documents-choice { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; margin: 0 0 12px; display: grid; gap: 4px; }
 .documents-choice legend { font-weight: 600; padding: 0 4px; }
+
+/* Aide à la relecture du contenu visible (EC-33). */
+.content-review { margin: 8px 0; }
+.content-review > summary { cursor: pointer; font-weight: 600; }
+.content-review-list { max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; margin-top: 6px; background: var(--surface); }
+.content-review-list h4 { margin: 6px 0 2px; font-size: 0.85rem; }
+.content-review-list ul { margin: 0 0 6px; padding-left: 18px; }
