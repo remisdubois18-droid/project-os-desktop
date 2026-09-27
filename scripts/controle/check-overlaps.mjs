@@ -31,7 +31,7 @@ import {
   renderReport,
 } from './overlaps-lib.mjs';
 
-const DEFAULT_REGISTRY = 'docs/chantiers/controle/REGISTRE.md';
+const DEFAULT_REGISTRY = 'docs/chantiers/controle/REGISTRE_RESPONSABILITES.md';
 
 function parseArgs(argv) {
   const opts = { scope: null, base: null, registry: DEFAULT_REGISTRY, root: process.cwd(), git: true, json: false, static: false };
@@ -207,7 +207,14 @@ export function run(argv) {
   let findings = [
     ...detectAttributionOverlaps(owners, fileList),
     ...checkRegistry(registry, fiches, fileList),
-    ...checkTracking({ statusText: readText(root, 'docs/STATUS.md'), readmeText: readText(root, 'docs/chantiers/README.md'), registry, fiches, ahead }),
+    ...checkTracking({
+      statusText: readText(root, 'docs/STATUS.md'),
+      readmeText: readText(root, 'docs/chantiers/README.md'),
+      trackingDocs: [{ name: 'docs/coordination/LIVRAISONS.md', text: readText(root, 'docs/coordination/LIVRAISONS.md') }],
+      registry,
+      fiches,
+      ahead,
+    }),
     ...(branches.length ? detectBranchOverlaps({ owners, branches, baseExports }) : []),
     ...branches.flatMap((b) => mergeConflictFindings(b.id, b.ref, b.conflicts)),
     ...(gitOk && base ? detectBaseDuplicates(baseExports) : []),

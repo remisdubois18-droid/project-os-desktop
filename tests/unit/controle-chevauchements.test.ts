@@ -232,6 +232,14 @@ describe('suivi', () => {
     expect(found.map((f) => [f.code, f.severity])).toEqual([['RESPONSABLE_CLOS_SUIVI', 'information']]);
   });
 
+  it('registre des livraisons : « clos, intégré » contredit par des commits non intégrés ; « non intégrée » respecté', () => {
+    const livraisons = '| Chantier | Session | Branche | État au 2026-09-27T00:20Z |\n|---|---|---|---|\n| A — résilience | s | b | clos, intégré |\n| D — documents | s | b | relancé, actif ; relance `a08bbba` non intégrée |\n| G — Studio 2 | s | b | compte rendu final, intégration en cours |';
+    const registry = parseRegistry(REGISTRY.replace('| COORD | Coordination |', '| A | Résilience | `claude/chantier-a-resilience` | — | à intégrer | |\n| D | Documents | `claude/chantier-d-documents` | — | à intégrer | |\n| COORD | Coordination |'));
+    const found = checkTracking({ trackingDocs: [{ name: 'LIVRAISONS.md', text: livraisons }], registry, fiches: fiches(), ahead: { A: 6, D: 2, G: 5 } });
+    expect(found.map((f) => [f.code, f.owners[0]])).toEqual([['STATUT_CONTRADICTOIRE', 'A']]);
+    expect(found[0]!.message).toContain('LIVRAISONS.md ligne 3');
+  });
+
   it('README « intégré » alors que la branche porte des commits non intégrés ; chantier clos non intégré', () => {
     const readme = '| Chantier | Fiche | Branche | Session Cloud | UC | État |\n|---|---|---|---|---|---|\n| G — Studio 2 | f | b | s | UC-08 | **intégré** le 2026-09-26 |\n| H — Import | f | b | s | UC-06 | lancé |';
     const found = checkTracking({ readmeText: readme, registry: parseRegistry(REGISTRY), fiches: fiches(), ahead: { G: 5, H: 2, B: 1 } });

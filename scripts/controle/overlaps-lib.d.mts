@@ -128,6 +128,7 @@ export declare function checkRegistry(registry: Registry, fiches: Record<string,
 export declare function checkTracking(input: {
   statusText?: string | null;
   readmeText?: string | null;
+  trackingDocs?: { name: string; text: string | null }[];
   registry: Registry;
   fiches: Record<string, Fiche>;
   ahead?: Record<string, number>;

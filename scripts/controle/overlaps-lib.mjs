@@ -1,6 +1,6 @@
 // Contrôle des chevauchements entre chantiers — fonctions pures (aucun accès au disque ni à git).
 //
-// Entrées : le registre des responsabilités (docs/chantiers/controle/REGISTRE.md), les fiches de chantier, le suivi
+// Entrées : le registre des responsabilités (docs/chantiers/controle/REGISTRE_RESPONSABILITES.md), les fiches de chantier, le suivi
 // (docs/STATUS.md, docs/chantiers/README.md) et, si disponibles, les changements de chaque branche par rapport à
 // l'assemblage de coordination (préparés par check-overlaps.mjs).
 //
@@ -528,10 +528,11 @@ export function checkRegistry(registry, fiches, files = []) {
 }
 
 /**
- * Suivi : un responsable de `docs/STATUS.md` ou un état « intégré » de `docs/chantiers/README.md` contredit les fiches,
- * le registre ou les branches.
+ * Suivi : un responsable de `docs/STATUS.md`, ou un état « intégré » d'un tableau des chantiers (README des chantiers,
+ * `docs/coordination/LIVRAISONS.md`…), contredit les fiches, le registre ou les branches.
+ * `trackingDocs` : `[{ name, text }]` en plus de `readmeText`.
  */
-export function checkTracking({ statusText, readmeText, registry, fiches, ahead = {} }) {
+export function checkTracking({ statusText, readmeText, trackingDocs = [], registry, fiches, ahead = {} }) {
   const out = [];
   const ids = new Set(registry.chantiers.map((c) => c.id));
   if (statusText) {
@@ -553,14 +554,15 @@ export function checkTracking({ statusText, readmeText, registry, fiches, ahead 
       }
     }
   }
-  if (readmeText) {
-    const table = parseMarkdownTables(readmeText).find((t) => hasColumns(t, ['chantier', 'etat']));
+  const docs = [...(readmeText ? [{ name: 'README des chantiers', text: readmeText }] : []), ...trackingDocs.filter((d) => d.text)];
+  for (const doc of docs) {
+    const table = parseMarkdownTables(doc.text).find((t) => hasColumns(t, ['chantier', 'etat']));
     for (const row of table?.rows ?? []) {
       const id = ownerId(plain(cell(table, row, 'chantier')).split(/\s+[—–-]\s+/)[0]);
       const state = norm(plain(cell(table, row, 'etat')));
       const count = ahead[id] ?? 0;
       if (count > 0 && /\bintegre\b/.test(state) && !/non integre/.test(state)) {
-        out.push(finding('STATUT_CONTRADICTOIRE', 'à examiner', `README des chantiers ligne ${row.line} : ${id} indiqué « intégré », mais sa branche porte ${count} commit(s) non intégré(s).`, { owners: [id] }));
+        out.push(finding('STATUT_CONTRADICTOIRE', 'à examiner', `${doc.name} ligne ${row.line} : ${id} indiqué « intégré », mais sa branche porte ${count} commit(s) non intégré(s).`, { owners: [id] }));
       }
     }
   }
