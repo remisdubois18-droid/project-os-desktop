@@ -114,12 +114,16 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await createAction('Analyse des besoins', '2026-10-05', '2026-10-06', '4');
   await createAction('Recette', null, '2026-10-09', '3');
   await page.getByRole('tab', { name: 'Charge', exact: true }).click();
+  // Capacité appliquée nommée (R-12, EC-36) : celle du projet ; la capacité partagée n'est pas appliquée ici.
+  await expect(page.locator('[data-finance="capacite-appliquee"]')).toContainText('Capacité appliquée ici : la capacité du projet');
+  await expect(page.getByRole('columnheader', { name: 'Capacité du projet, appliquée ici (j / semaine)' })).toBeVisible();
+  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici.');
   const alice = page.locator('tr[data-resource="Alice"]');
   await expect(alice.locator('td[data-period="2026-10-05"]')).toContainText('7 j');
   await expect(page.locator('[data-finance="surcharges"]')).toContainText('Aucune surcharge');
   await alice.getByLabel('Capacité de Alice (j par semaine)').fill('5');
   await alice.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.locator('[data-finance="surcharges"]')).toContainText('Alice — Semaine du 05/10/2026 : 7 j pour une capacité de 5 j (dépassement de 2 j).');
+  await expect(page.locator('[data-finance="surcharges"]')).toContainText('Alice — Semaine du 05/10/2026 : 7 j pour une capacité du projet de 5 j (dépassement de 2 j).');
   await expect(alice.locator('td[data-period="2026-10-05"]')).toContainText('surcharge');
   await expect(alice.locator('th')).toContainText('Surcharge');
   await expect(page.locator('[data-finance="explications-charge"]')).toContainText('au prorata des jours calendaires');
@@ -134,7 +138,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await expect(page.locator('[data-finance="alertes"]')).toContainText('B-1 « Serveurs » : engagé');
   await page.getByRole('tab', { name: 'Charge', exact: true }).click();
   await expect(page.getByLabel('Capacité de Alice (j par semaine)')).toHaveValue('5');
-  await expect(page.locator('[data-finance="surcharges"]')).toContainText('7 j pour une capacité de 5 j');
+  await expect(page.locator('[data-finance="surcharges"]')).toContainText('7 j pour une capacité du projet de 5 j');
   await app.close();
 });
 
@@ -166,7 +170,7 @@ test('capacité : deux ressources dont les noms ne diffèrent que par un accent 
   // saisie pour Chloë était enregistrée pour Chloé.
   await page.getByLabel('Capacité de Chloë (j par semaine)').fill('1');
   await page.locator('tr[data-resource="Chloë"]').getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.locator('[data-finance="surcharges"]')).toContainText('Chloë — Semaine du 05/10/2026 : 3 j pour une capacité de 1 j');
+  await expect(page.locator('[data-finance="surcharges"]')).toContainText('Chloë — Semaine du 05/10/2026 : 3 j pour une capacité du projet de 1 j');
   await expect(page.locator('[data-finance="surcharges"]')).not.toContainText('Chloé');
   await expect(page.getByLabel('Capacité de Chloé (j par semaine)')).toHaveValue('');
   await app.close();

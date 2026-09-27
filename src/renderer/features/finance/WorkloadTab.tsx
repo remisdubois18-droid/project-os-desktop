@@ -2,9 +2,12 @@
  * Onglet « Charge » d'un projet (UC-18) : charge par ressource et par période calculée à partir des objets,
  * capacité saisie par ressource, surcharges signalées (texte et marque, jamais la seule couleur).
  * Hypothèse réversible : une ressource est la valeur d'un champ personne (pas de comptes, UC-36 / A5).
+ * Capacité appliquée (décision R-12, écart EC-36) : la capacité du projet ; l'écran le dit, et montre à titre
+ * d'information la capacité partagée du portefeuille de la même ressource (même unité et période), jamais appliquée ici.
  */
 import { useId, useState, type FormEvent } from 'react';
 import type { WorkloadResource, WorkloadSummary } from '../../../core/contracts/api/finance';
+import type { SharedCapacity } from '../../../core/contracts/api/portfolio';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -81,12 +84,33 @@ function CapacityInput({ r, unit, period, disabled, onSave }: { r: WorkloadResou
   );
 }
 
+/**
+ * Capacité partagée (portefeuille) de chaque ressource, dans l'unité et la période de la méthode du projet ; lue à
+ * titre d'information seulement. Illisible (module absent, erreur) : rien n'est affiché, la charge reste juste.
+ */
+function useSharedCapacities(w: WorkloadSummary): Map<string, number> {
+  const q = useQuery<SharedCapacity[]>(
+    () => call('portfolio.capacities'),
+    [],
+    (n) => n.some((x) => x.entityKind === 'portfolio_capacity'),
+  );
+  const out = new Map<string, number>();
+  for (const c of q.data ?? []) if (c.unit === w.unit && c.period === w.period) out.set(c.resource.trim(), c.capacity);
+  return out;
+}
+
 function Grid({ w, ctx, writable }: { w: WorkloadSummary; ctx: ProjectContext; writable: boolean }) {
   const { save, error, busy } = useSaveCapacity(ctx.project.id);
+  const shared = useSharedCapacities(w);
   const periodWord = w.period === 'week' ? 'semaine' : 'mois';
   return (
     <section className="finance-block" aria-labelledby="finance-workload-title" data-finance="charge">
       <h2 id="finance-workload-title">Charge par ressource et par {periodWord}</h2>
+      <p className="finance-applied" role="note" data-finance="capacite-appliquee">
+        <strong>Capacité appliquée ici : la capacité du projet</strong>, saisie dans cet onglet pour chaque ressource. Les surcharges de cet onglet ne
+        tiennent compte que d’elle. La capacité partagée, saisie dans le portefeuille (onglet « Charge partagée ») pour la charge de tous les projets,
+        n’est pas appliquée ici ; elle est rappelée sous la capacité du projet quand elle existe.
+      </p>
       <ErrorBanner error={error} title="Capacité non enregistrée." />
       {w.resources.length === 0 ? (
         <p className="muted small">Aucune charge renseignée sur les objets du projet.</p>
@@ -97,7 +121,7 @@ function Grid({ w, ctx, writable }: { w: WorkloadSummary; ctx: ProjectContext; w
               <tr>
                 <th scope="col">Ressource</th>
                 <th scope="col">
-                  Capacité ({w.unit} / {periodWord})
+                  Capacité du projet, appliquée ici ({w.unit} / {periodWord})
                 </th>
                 {w.periods.map((p) => (
                   <th scope="col" key={p.key} className="finance-num">
@@ -123,14 +147,21 @@ function Grid({ w, ctx, writable }: { w: WorkloadSummary; ctx: ProjectContext; w
                     {r.resource === null ? (
                       <span className="muted small">sans objet</span>
                     ) : (
-                      <CapacityInput
-                        key={`${r.label}:${r.capacity}`}
-                        r={r}
-                        unit={w.unit}
-                        period={periodWord}
-                        disabled={!writable || busy}
-                        onSave={(v) => save(r.resource!, v)}
-                      />
+                      <>
+                        <CapacityInput
+                          key={`${r.label}:${r.capacity}`}
+                          r={r}
+                          unit={w.unit}
+                          period={periodWord}
+                          disabled={!writable || busy}
+                          onSave={(v) => save(r.resource!, v)}
+                        />
+                        {shared.has(r.resource.trim()) && (
+                          <span className="finance-shared-capacity muted small" data-finance="capacite-partagee">
+                            Capacité partagée (portefeuille) : {formatAmount(shared.get(r.resource.trim())!)} {w.unit} — non appliquée ici
+                          </span>
+                        )}
+                      </>
                     )}
                   </td>
                   {r.cells.map((c) => (
@@ -199,7 +230,7 @@ function NewCapacity({ onSave, busy, unit, period }: { onSave: (r: string, v: nu
       </div>
       <div>
         <label htmlFor="finance-new-capacity">
-          Capacité ({unit} / {period})
+          Capacité du projet ({unit} / {period})
         </label>
         <input id="finance-new-capacity" type="number" min={0} step="0.5" value={value} onChange={(e) => setValue(e.target.value)} />
       </div>
@@ -228,7 +259,7 @@ export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
       <section className={`finance-block ${w.alerts.length ? 'finance-block-danger' : ''}`} aria-labelledby="finance-overload-title" data-finance="surcharges">
         <h2 id="finance-overload-title">Surcharges ({w.alerts.length})</h2>
         {w.alerts.length === 0 ? (
-          <p className="muted small">Aucune surcharge par rapport aux capacités saisies.</p>
+          <p className="muted small">Aucune surcharge par rapport aux capacités du projet.</p>
         ) : (
           <ul className="finance-alerts">
             {w.alerts.map((a, k) => (

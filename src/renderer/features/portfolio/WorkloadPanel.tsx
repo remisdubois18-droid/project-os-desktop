@@ -2,10 +2,13 @@
  * Charge partagée : charge par ressource et par période sur l'ensemble des projets (règle de l'onglet « Charge »
  * de chaque projet), détail par projet et par objet, capacité partagée saisie ici, surcharge signalée par un texte
  * et une marque (jamais la seule couleur), charge non planifiée visible.
+ * Capacité appliquée (décision R-12, écart EC-36) : la capacité partagée ; l'écran le dit, et rappelle à titre
+ * d'information la capacité de chaque projet pour la même ressource (celle de son onglet « Charge »), jamais appliquée ici.
  */
 import { useState, type FormEvent } from 'react';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
 import type { SharedResource, SharedWorkload, SharedWorkloadGroup } from '../../../core/contracts/api/portfolio';
+import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -36,6 +39,45 @@ function useSaveCapacity() {
 
 const slug = (s: string) => s.replace(/\W+/g, '-');
 
+/** Capacité appliquée dans un projet (onglet « Charge » du projet) pour une ressource. */
+interface ProjectCapacity {
+  resource: string;
+  projectId: string;
+  projectName: string;
+  capacity: number;
+  unit: string;
+  period: WorkloadPeriodKind | null;
+}
+
+/**
+ * Capacités appliquées dans chaque projet retenu, lues par l'API du module Budget et charge (règle de l'onglet
+ * « Charge », unité et période de la méthode du projet) ; information seulement. Un projet illisible est omis.
+ */
+function useProjectCapacities(projects: SharedWorkload['projects'] | undefined): ProjectCapacity[] {
+  const configured = (projects ?? []).filter((p) => p.configured);
+  const q = useQuery<ProjectCapacity[]>(
+    async () => {
+      const out: ProjectCapacity[] = [];
+      for (const p of configured) {
+        try {
+          const wl = await call('finance.workload', { projectId: p.projectId });
+          if (!wl.configured) continue;
+          for (const r of wl.resources) {
+            if (r.resource === null || r.capacity === null) continue;
+            out.push({ resource: r.resource.trim(), projectId: p.projectId, projectName: p.projectName, capacity: r.capacity, unit: wl.unit, period: wl.period });
+          }
+        } catch {
+          // Information seulement : la charge partagée reste juste sans ce rappel.
+        }
+      }
+      return out;
+    },
+    [configured.map((p) => p.projectId).join('|')],
+    (n: ChangeNotice[]) => n.some((x) => x.entityKind === 'finance_capacity' || x.entityKind === 'project'),
+  );
+  return q.data ?? [];
+}
+
 function CapacityInput({ r, unit, periodWord, disabled, onSave }: { r: SharedResource; unit: string; periodWord: string; disabled: boolean; onSave: (v: number | null) => Promise<boolean> }) {
   const initial = r.capacity === null ? '' : String(r.capacity);
   const [value, setValue] = useState(initial);
@@ -59,9 +101,10 @@ function CapacityInput({ r, unit, periodWord, disabled, onSave }: { r: SharedRes
   );
 }
 
-function GroupTable({ g, period, warned }: { g: SharedWorkloadGroup; period: WorkloadPeriodKind; warned: Set<string> }) {
+function GroupTable({ g, period, warned, projectCapacities }: { g: SharedWorkloadGroup; period: WorkloadPeriodKind; warned: Set<string>; projectCapacities: ProjectCapacity[] }) {
   const { save, error, busy } = useSaveCapacity();
   const periodWord = period === 'week' ? 'semaine' : 'mois';
+  const perProject = (resource: string) => projectCapacities.filter((c) => c.unit === g.unit && c.resource === resource.trim());
   const label = (key: string) => g.periods.find((p) => p.key === key)?.label ?? key;
   return (
     <section className="portfolio-block" data-portfolio-unit={g.unit} aria-labelledby={`portfolio-wl-${slug(g.unit)}`}>
@@ -75,7 +118,7 @@ function GroupTable({ g, period, warned }: { g: SharedWorkloadGroup; period: Wor
             <tr>
               <th scope="col">Ressource</th>
               <th scope="col">
-                Capacité partagée ({g.unit} / {periodWord})
+                Capacité partagée, appliquée ici ({g.unit} / {periodWord})
               </th>
               {g.periods.map((p) => (
                 <th scope="col" key={p.key} className="portfolio-num">
@@ -103,7 +146,17 @@ function GroupTable({ g, period, warned }: { g: SharedWorkloadGroup; period: Wor
                   {r.resource === null ? (
                     <span className="muted small">sans objet</span>
                   ) : (
-                    <CapacityInput key={`${r.label}:${r.capacity}`} r={r} unit={g.unit} periodWord={periodWord} disabled={busy} onSave={(v) => save(r.resource!, g.unit, period, v)} />
+                    <>
+                      <CapacityInput key={`${r.label}:${r.capacity}`} r={r} unit={g.unit} periodWord={periodWord} disabled={busy} onSave={(v) => save(r.resource!, g.unit, period, v)} />
+                      {perProject(r.resource).length > 0 && (
+                        <span className="portfolio-project-capacity muted small" data-portfolio="capacites-projet">
+                          Dans les projets (non appliquées ici) :{' '}
+                          {perProject(r.resource)
+                            .map((c) => `${c.projectName} ${formatAmount(c.capacity)} ${c.unit}${c.period ? ` / ${c.period === 'week' ? 'semaine' : 'mois'}` : ''}`)
+                            .join(' · ')}
+                        </span>
+                      )}
+                    </>
                   )}
                 </td>
                 {r.cells.map((c) => (
@@ -208,8 +261,14 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
   const [period, setPeriod] = useState<WorkloadPeriodKind>('week');
   const q = useQuery<SharedWorkload>(() => call('portfolio.workload', { period, includeClosed }), [period, includeClosed]);
   const w = q.data;
+  const projectCapacities = useProjectCapacities(w?.projects);
   return (
     <div className="portfolio-panel" data-portfolio="charge">
+      <p className="portfolio-applied" role="note" data-portfolio="capacite-appliquee">
+        <strong>Capacité appliquée ici : la capacité partagée</strong>, saisie dans cet écran par ressource, unité et période, pour la charge de tous
+        les projets retenus. Les surcharges de cet écran ne tiennent compte que d’elle. Chaque projet a aussi sa propre capacité (onglet « Charge »
+        du projet), appliquée seulement dans ce projet ; elle est rappelée sous la capacité partagée quand elle existe.
+      </p>
       <div className="portfolio-toolbar">
         <label htmlFor="portfolio-period">Période</label>
         <select id="portfolio-period" value={period} onChange={(e) => setPeriod(e.target.value as WorkloadPeriodKind)}>
@@ -247,7 +306,13 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
             <p className="muted">Aucune charge renseignée dans les projets retenus.</p>
           ) : (
             w.groups.map((g) => (
-              <GroupTable key={g.unit} g={g} period={period} warned={new Set(w.nameWarnings.filter((n) => n.unit === g.unit && n.kind === 'variants').flatMap((n) => n.names))} />
+              <GroupTable
+                key={g.unit}
+                g={g}
+                period={period}
+                warned={new Set(w.nameWarnings.filter((n) => n.unit === g.unit && n.kind === 'variants').flatMap((n) => n.names))}
+                projectCapacities={projectCapacities}
+              />
             ))
           )}
           <section className="portfolio-block" aria-labelledby="portfolio-wl-projects">
