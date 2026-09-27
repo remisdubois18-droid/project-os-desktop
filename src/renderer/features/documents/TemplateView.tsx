@@ -6,7 +6,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { AssociationFields, type Association } from './AssociationFields';
-import { concernsDocuments, DOCX_FILTERS, FILTER_LABELS, formatSize, useRunner } from './common';
+import { concernsDocuments, CONTENT_REVIEW_WARNING, DOCX_FILTERS, FILTER_LABELS, formatSize, useRunner } from './common';
 
 const NONE = '';
 
@@ -330,7 +330,7 @@ function CopyDialog({ t, versionId, onClose, onCopied }: { t: TemplateDetail; ve
           </label>
           <label className="checkbox">
             <input type="radio" name="documents-copy-target" checked={target === 'library'} onChange={() => setTarget('library')} /> Bibliothèque générique de
-            l’espace (anonymisée)
+            l’espace (sans rattachement, métadonnées identifiantes retirées de la copie)
           </label>
         </fieldset>
         {target === 'other' && <AssociationFields idPrefix="documents-copy" value={other} onChange={setOther} allowNone={false} />}
@@ -338,6 +338,11 @@ function CopyDialog({ t, versionId, onClose, onCopied }: { t: TemplateDetail; ve
           <label className="checkbox">
             <input type="checkbox" checked={anonymize} onChange={(e) => setAnonymize(e.target.checked)} /> Retirer les métadonnées identifiantes de la copie
           </label>
+        )}
+        {(target === 'library' || anonymize) && (
+          <p className="documents-note documents-review small" role="note" data-content-review="true">
+            {CONTENT_REVIEW_WARNING}
+          </p>
         )}
       </form>
     </Modal>
@@ -538,8 +543,9 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
       {!t.methodKey && !t.archived && t.scope === 'private' && <AssociatePanel t={t} />}
       {t.scope === 'library' && (
         <p className="documents-note small" role="note">
-          Modèle de la bibliothèque générique de l’espace : anonymisé et sans rattachement. Copiez-le pour l’adapter et l’associer à une
-          méthode.
+          Modèle de la bibliothèque générique de l’espace : sans rattachement, métadonnées identifiantes retirées. Ce retrait ne rend pas le
+          modèle anonyme : relisez son contenu visible (texte, noms, logos, images) avant de le partager. Copiez-le pour l’adapter et
+          l’associer à une méthode.
         </p>
       )}
       {catalog.error && <ErrorBanner error={catalog.error} />}

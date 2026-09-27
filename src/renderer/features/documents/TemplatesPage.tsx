@@ -8,7 +8,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { AssociationFields, type Association } from './AssociationFields';
-import { concernsDocuments, DOCX_FILTERS, useRunner } from './common';
+import { concernsDocuments, CONTENT_REVIEW_WARNING, DOCX_FILTERS, useRunner } from './common';
 import { TemplateView } from './TemplateView';
 import { useExtensionOrigins } from '../projects/extension-origins';
 
@@ -24,9 +24,12 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
   const [description, setDescription] = useState('');
   const [association, setAssociation] = useState<Association | null>(null);
   const [destination, setDestination] = useState<'private' | 'library'>('private');
-  /** D-Q13 : anonymisation cochée par défaut ; seule la copie conservée est anonymisée. */
+  /**
+   * D-Q13 : retrait des métadonnées identifiantes coché par défaut ; seule la copie conservée est concernée, et son
+   * contenu visible n'est pas modifié (contrôle R-16 : l'écran invite à le relire).
+   */
   const [anonymize, setAnonymize] = useState(true);
-  const [found, setFound] = useState<{ identifying: string[]; slots: number; problems: string[]; activeContent: string[] } | null>(null);
+  const [found, setFound] = useState<{ identifying: string[]; slots: number; problems: string[]; activeContent: string[]; images: string[] } | null>(null);
   // Contenu actif (écart EC-31) : l'import exige une confirmation explicite.
   const [acceptActive, setAcceptActive] = useState(false);
   const { run, error, busy } = useRunner();
@@ -39,7 +42,15 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
     let alive = true;
     const timer = setTimeout(() => {
       call('documents.inspectFile', { sourcePath: path.trim() }).then(
-        (r) => alive && setFound({ identifying: r.identifying, slots: r.slots.length, problems: r.problems, activeContent: r.activeContent }),
+        (r) =>
+          alive &&
+          setFound({
+            identifying: r.identifying,
+            slots: r.slots.length,
+            problems: r.problems,
+            activeContent: r.activeContent,
+            images: r.remarks.filter((x) => x.code === 'images').map((x) => x.message),
+          }),
         () => undefined,
       );
     }, 250);
@@ -120,7 +131,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
           </label>
           <label className="checkbox">
             <input type="radio" name="documents-import-destination" checked={destination === 'library'} onChange={() => setDestination('library')} />{' '}
-            Bibliothèque générique de l’espace (anonymisé, sans rattachement)
+            Bibliothèque générique de l’espace (sans rattachement, métadonnées identifiantes retirées de la copie)
           </label>
         </fieldset>
         {destination === 'private' && <AssociationFields idPrefix="documents-import" value={association} onChange={setAssociation} allowNone />}
@@ -134,6 +145,9 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
           Retirer les métadonnées identifiantes de la copie (auteur, dernier modificateur, société, responsable, modèle d’origine, auteurs des
           révisions)
         </label>
+        <p className="documents-note documents-review small" role="note" data-content-review="true">
+          {CONTENT_REVIEW_WARNING}
+        </p>
         {found && (
           <div className="documents-note small" role="status" data-import-inspection="true">
             {found.slots} emplacement(s) détecté(s).{' '}
@@ -141,6 +155,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
               ? 'Aucune métadonnée identifiante détectée.'
               : `${destination === 'library' || anonymize ? 'Seront retirées de la copie' : 'Seront conservées'} : ${found.identifying.join(' ; ')}.`}
             {found.problems.length > 0 && ` ${found.problems.length} problème(s) de syntaxe signalé(s) après import.`}
+            {found.images.map((m) => ` ${m}`)}
           </div>
         )}
         {found && found.activeContent.length > 0 && (
