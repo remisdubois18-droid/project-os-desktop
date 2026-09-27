@@ -105,7 +105,7 @@ Format du protocole `docs/coordination/README.md` (questions posées avant le pr
 - Travaux : coordination (fichiers de la coordination ; le chantier ne les modifie pas).
 
 ### H-3 — Provenance des documents importés
-- Statut : répondue
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : chantier D
 - Posée par : chantier H — session session_01X5Y37pc8Cgf8nDRpad6wmc — branche claude/chantier-h-import — commit 562fb94 — 2026-09-27
@@ -114,10 +114,10 @@ Format du protocole `docs/coordination/README.md` (questions posées avant le pr
 - Contexte : Les documents importés portent `{ kind: 'manual' }` ; le lot `documents` trace fichier → objet.
 - Options : (a) paramètre facultatif dans le contrat `documents.*` ; (b) statu quo.
 - Bloqué : provenance `import` sur les documents
-- Peut continuer : trace du lot `documents` (en place)
+- Peut continuer : tout
 - Réponse en vigueur : REP-20260927-0040-H-3
 - Historique des réponses : REP-20260927-0040-H-3
-- Travaux : chantier D (contrat `documents.*`) ; puis le chantier H transmettra la provenance.
+- Travaux : chantier D : paramètre `origin` de `documents.importFile` (intégré `f1b790d`) ; chantier H : fait le 2026-09-27 — `imports.scanDocuments` réserve l'identifiant du lot (`batchId`, rien d'écrit), l'interface passe `origin: { kind: 'import', importId, sourceLabel: « fichier (dossier « … ») » }` à chaque `documents.importFile`, `imports.recordDocuments` enregistre le lot sous cet identifiant et refuse un document qui ne porte pas cette provenance ; test d'intégration et assertion e2e (provenance affichée dans la fiche du document).
 
 ### H-4 — Corrélation des mises à jour et transitions
 - Statut : répondue
@@ -192,6 +192,10 @@ Format du protocole `docs/coordination/README.md` (questions posées avant le pr
   et `imports.execute`), confirmation tracée (colonne `decision_confirmation` ajoutée à `imports.0001_batches`, migration
   non encore fusionnée dans la branche de coordination), e2e « décisions déjà prises » ; demandes reformulées au format
   du protocole. Vérifié : `npm run verify` → 345 tests (36 fichiers), 29 parcours e2e ; `npm run licenses` → conforme.
+- 2026-09-27T00:54Z — LIV-20260927-H-INT reçu (intégration de `fa20c1f` dans `fcf2b35` ; H-3 à brancher).
+- 2026-09-27 — **H-3 appliquée** : fusion de `origin/claude/cool-curie-c6snmd` (`fcf2b35`) ; provenance « import » des
+  documents existants (voir H-3). Vérifié : `npm run verify` → 381 tests réussis + 1 ignoré (écriture d'empreintes de
+  migrations, conditionnelle, hors chantier), 37 fichiers, 31 parcours e2e ; `npm run licenses` → conforme.
 
 ## Compte rendu final (2026-09-27)
 
@@ -256,7 +260,8 @@ relèvent de la coordination).
 | `npm run check` (tranches 1-2) | vert : 313 tests |
 | `npm run verify` (tranche 3, puis tranche 4) | vert : 313 tests / 23 e2e, puis 317 tests / 24 e2e |
 | fusion `origin/claude/cool-curie-c6snmd` (`63c344c`) puis `npm run verify` | vert : 330 tests (35 fichiers), 26 parcours e2e |
-| fusion `origin/claude/cool-curie-c6snmd` (`0f3e73a`), réponses H-1 et H-5 appliquées, `npm run verify` | **vert : 345 tests (36 fichiers), 29 parcours e2e, frontières conformes** |
+| fusion `origin/claude/cool-curie-c6snmd` (`0f3e73a`), réponses H-1 et H-5 appliquées, `npm run verify` | vert : 345 tests (36 fichiers), 29 parcours e2e |
+| fusion `origin/claude/cool-curie-c6snmd` (`fcf2b35`), H-3 appliquée, `npm run verify` | **vert : 381 tests + 1 ignoré (37 fichiers), 31 parcours e2e, frontières conformes** ; `npm run licenses` conforme |
 | `npm run licenses` | **conforme** ; aucune dépendance ajoutée (`package.json` inchangé) |
 
 Parcours e2e (`tests/e2e/imports.spec.ts`, Electron réel, dialogues natifs simulés) : (1) CSV Windows-1252 à
@@ -279,7 +284,7 @@ confirmation tracée dans le compte rendu et l'historique.
   choisi pour une option).
 - Champs calculés jamais importés (recalculés par le noyau) ; champs `reference` : référence d'un objet déjà présent
   dans le projet uniquement (pas d'une ligne du même fichier).
-- Documents : provenance `manual` sur l'objet (demande H-3), import non annulable par lot, sous-dossiers non parcourus.
+- Documents : import non annulable par lot, sous-dossiers non parcourus (provenance « import » en place depuis H-3).
 - Libellé brut de l'action `imports.reverted` dans l'historique jusqu'aux libellés de la coordination (H-2) ;
   jusqu'à 5 000 lignes et 10 Mo par import.
 
@@ -289,5 +294,4 @@ confirmation tracée dans le compte rendu et l'historique.
   des droits (R-03, décision du propriétaire).
 - Commentaire automatique « Import : statut repris de … » sur les transitions à commentaire obligatoire —
   hypothèse, à confirmer.
-- H-2, H-3, H-4, H-6 : répondues, travaux chez la coordination et le chantier D ; le chantier H branchera la provenance
-  des documents (H-3) et `correlationId` (H-4) quand ils seront disponibles.
+- H-4 : `correlationId` côté service, travail de la coordination ; le chantier H le passera quand il sera disponible.

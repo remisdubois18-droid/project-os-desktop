@@ -10,6 +10,10 @@ import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { BatchReport } from './BatchReport';
 
+function folderName(directory: string): string {
+  return directory.split(/[\\/]/).filter(Boolean).pop() ?? directory;
+}
+
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} o`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
@@ -60,14 +64,20 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
       }
       setProgress(`Import du fichier ${files.indexOf(f) + 1} sur ${files.length} : ${f.fileName}`);
       try {
-        const doc = await call('documents.importFile', { projectId: ctx.project.id, typeKey, sourcePath: f.path, title: f.title });
+        const doc = await call('documents.importFile', {
+          projectId: ctx.project.id,
+          typeKey,
+          sourcePath: f.path,
+          title: f.title,
+          origin: { kind: 'import', importId: scan.batchId, sourceLabel: `${f.fileName} (dossier « ${folderName(scan.directory)} »)` },
+        });
         results.push({ fileName: f.fileName, outcome: 'created', itemId: doc.item.id });
       } catch (e) {
         results.push({ fileName: f.fileName, outcome: 'error', message: toApiError(e).message });
       }
     }
     try {
-      setResult(await call('imports.recordDocuments', { projectId: ctx.project.id, directory: scan.directory, typeKey, results }));
+      setResult(await call('imports.recordDocuments', { projectId: ctx.project.id, batchId: scan.batchId, directory: scan.directory, typeKey, results }));
     } catch (e) {
       setError(toApiError(e));
     } finally {
