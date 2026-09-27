@@ -116,6 +116,11 @@ export const importsParams = {
    */
   'imports.recordDocuments': z.strictObject({
     projectId: idSchema,
+    /**
+     * Identifiant du lot réservé par `imports.scanDocuments` et déjà porté par la provenance des documents créés
+     * (`documents.importFile`, `origin.importId`) ; absent : nouvel identifiant (documents sans provenance d'import).
+     */
+    batchId: idSchema.optional(),
     directory: pathParam,
     typeKey: z.string().min(1).max(80),
     results: z
@@ -301,6 +306,8 @@ export interface DocumentCandidate {
 }
 
 export interface DocumentScan {
+  /** Identifiant réservé pour le lot (rien n'est écrit) : à passer en `origin.importId` puis à `imports.recordDocuments`. */
+  batchId: string;
   directory: string;
   types: { key: string; label: string }[];
   typeKey: string | null;
