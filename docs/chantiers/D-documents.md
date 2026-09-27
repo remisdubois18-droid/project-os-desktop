@@ -166,6 +166,10 @@ une transition), méthode, données de génération, références d'objet, valeu
 
 - 2026-09-27 00:29 UTC — **LIV-20260927-D-R16 reçu** (décision produit R-16 transmise par la coordination,
   session `session_01DicSTsgHcvBZyier39WbgU`). Traitement : section « Relance 3 — R-16 » en fin de fiche.
+- 2026-09-27 00:34 UTC — Compte rendu R-16 envoyé à la coordination (livraison LIV-20260927-0034-D) : déclencheur
+  `trig_01SBPL6xpwbXsAWZ24GxowiC` vers `session_01DicSTsgHcvBZyier39WbgU`, `fired_at` 2026-09-27T00:34:54Z,
+  `status` `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id` `cse_01DicSTsgHcvBZyier39WbgU` → **livré** ; déclencheur
+  supprimé. Objet : réalisation R-16 au commit `498fbef`, preuves, hypothèses H-D1 à H-D3, questions D-7 à D-10.
 - 2026-09-27 — **Relance 2** (bibliothèque générique, association facultative, conservation) : voir la section
   « Relance 2 » en fin de fiche ; fusion de l'assemblage `63c344c`. Vérifié : `npm run verify` (312 tests, 24 e2e), `npm run licenses`.
   Session de coordination non joignable depuis ce conteneur : demande D-7 (registre) consignée ici.
