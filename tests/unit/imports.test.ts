@@ -353,6 +353,7 @@ describe('plan d’import', () => {
       revertReason: null,
       revertible: { ok: true, reasons: [] },
       settings: {},
+      decisionConfirmation: { count: 1, confirmedBy: 'Camille', confirmedAt: '2026-09-26T10:00:00.000Z' },
       rows: [
         { index: 0, line: 2, outcome: 'created', itemId: 'x', ref: 'A-5', title: 'Installer; les postes', message: null },
         { index: 1, line: 3, outcome: 'error', itemId: null, ref: null, title: 'B', message: 'Date "invalide"' },
@@ -360,6 +361,7 @@ describe('plan d’import', () => {
     });
     expect(text).toContain('2;Créé;A-5;"Installer; les postes";\r\n');
     expect(text).toContain('3;En erreur;;B;"Date ""invalide"""');
+    expect(text).toContain('Décisions importées comme prises;1;confirmées par Camille le 2026-09-26T10:00:00.000Z');
   });
 });
 

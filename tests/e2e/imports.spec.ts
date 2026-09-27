@@ -266,3 +266,38 @@ test('classeur XLSX : choix de la feuille, dates du tableur, import', async () =
   await shot(page, 'h08-classeur');
   await app.close();
 });
+
+test('décisions déjà prises : signalées, confirmation distincte obligatoire, confirmation tracée (réponse H-5)', async () => {
+  const s = sandbox();
+  const csv = join(s.root, 'decisions.csv');
+  writeFileSync(csv, 'Titre;Décideur;Date de décision;Statut\nChoix de l’outil;Direction;12/09/2026;Prise\nHébergement;;;À instruire\n');
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace décisions');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace décisions'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace décisions');
+  await api(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByLabel('Fichier à importer (CSV ou XLSX)').fill(csv);
+  await page.getByLabel('Type d’objet à importer').selectOption('decision');
+  await page.getByRole('button', { name: 'Analyser le fichier' }).click();
+  await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  const taken = page.locator('.imports-preview tr[data-line="2"]');
+  await expect(taken).toContainText('Décision importée comme prise');
+  await expect(taken).toContainText('Statut : Prise (par le workflow)');
+  await expect(page.locator('.imports-preview tr[data-line="3"]')).not.toContainText('Décision importée comme prise');
+  const importButton = page.getByRole('button', { name: 'Importer 2 ligne(s)' });
+  await expect(importButton).toBeDisabled();
+  await page.getByLabel(/Je confirme que les 1 décision\(s\) signalée\(s\)/).check();
+  await expect(importButton).toBeEnabled();
+  await importButton.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('2 créé(s)');
+  await expect(page.locator('[data-decision-confirmation]')).toContainText('1 décision(s) importée(s) comme prise(s), confirmation distincte de Camille Test');
+  await expect(page.locator('.imports-report tr[data-line="2"]')).toContainText('Décision importée comme prise, confirmée par Camille Test.');
+  await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
+  await page.getByRole('tab', { name: 'Historique' }).click();
+  await expect(page.locator('.project-history')).toContainText('confirmation distincte de Camille Test');
+  await shot(page, 'h09-decisions');
+  await app.close();
+});

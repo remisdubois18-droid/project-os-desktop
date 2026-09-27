@@ -265,8 +265,21 @@ describe('exécution', () => {
     expect(p.rows[1]!.errors.map((e) => e.message).join(' ')).toMatch(/Décideur/);
     // Transition à commentaire obligatoire : le commentaire d'import la justifie, l'étape est affichée.
     expect(p.rows[2]).toMatchObject({ status: 'create', state: { key: 'abandonnee', steps: ['Abandonnée'] } });
-    const batch = await execute(path, p, undefined, 'decision');
+    // Réponse H-5 : la décision qui arrive dans un état terminé est signalée et exige une confirmation distincte.
+    expect(p.rows[0]!.decisionTaken).toBe(true);
+    expect(p.rows[0]!.warnings.join(' ')).toContain('Décision importée comme prise (statut « Prise »)');
+    expect(p.rows[2]!.decisionTaken).toBe(false);
+    expect(p.decisionsTaken).toBe(1);
+    await expect(execute(path, p, undefined, 'decision')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('confirmation distincte') });
+    expect(await app.call('items.list', { projectId })).toHaveLength(0);
+    const batch = await app.call('imports.execute', { target: { projectId }, sourcePath: path, typeKey: 'decision', fingerprint: p.fingerprint, confirmDecisionsTaken: true });
     expect(batch.counts).toMatchObject({ created: 2, error: 1 });
+    expect(batch.decisionConfirmation).toMatchObject({ count: 1, confirmedBy: 'Testeur' });
+    expect(batch.rows[0]!.message).toBe('Décision importée comme prise, confirmée par Testeur.');
+    const [decision] = await app.call('items.list', { projectId });
+    expect(decision).toMatchObject({ state: 'prise', origin: { kind: 'import', importId: batch.id, sourceLabel: 'decisions.csv, ligne 2' } });
+    const lot = (await app.call('history.list', { projectId })).find((e) => e.entityKind === 'import')!;
+    expect((lot.data as { summary: string }).summary).toContain('dont 1 décision(s) importée(s) comme prise(s), confirmation distincte de Testeur');
   });
 
   it('empreinte : un changement dans le projet ou les correspondances après l’aperçu est refusé sans écriture', async () => {

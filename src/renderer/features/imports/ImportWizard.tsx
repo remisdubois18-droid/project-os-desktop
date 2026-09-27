@@ -141,12 +141,19 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
     }
   };
 
-  const execute = async () => {
+  const execute = async (confirmDecisionsTaken: boolean) => {
     if (!preview || !target) return;
     setBusy(true);
     setError(null);
     try {
-      const batch = await call('imports.execute', { target, sourcePath: sourcePath.trim(), typeKey: selectedType, settings, fingerprint: preview.fingerprint });
+      const batch = await call('imports.execute', {
+        target,
+        sourcePath: sourcePath.trim(),
+        typeKey: selectedType,
+        settings,
+        fingerprint: preview.fingerprint,
+        ...(confirmDecisionsTaken ? { confirmDecisionsTaken } : {}),
+      });
       setResult(batch);
       setStep('done');
     } catch (e) {
@@ -257,7 +264,7 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
         <MappingStep preview={preview} settings={settings} busy={busy} onChange={(s) => void analyse(s)} onBack={() => setStep('source')} onNext={() => setStep('preview')} />
       )}
       {step === 'preview' && preview && (
-        <PreviewStep preview={preview} settings={settings} busy={busy} onChange={(s) => void analyse(s)} onBack={() => setStep('mapping')} onConfirm={() => void execute()} />
+        <PreviewStep preview={preview} settings={settings} busy={busy} onChange={(s) => void analyse(s)} onBack={() => setStep('mapping')} onConfirm={(confirmDecisionsTaken) => void execute(confirmDecisionsTaken)} />
       )}
       {step === 'done' && result && (
         <section className="imports-card" aria-labelledby="imports-done-title">
@@ -539,8 +546,10 @@ function PreviewStep({
   busy: boolean;
   onChange: (s: ImportSettings) => void;
   onBack: () => void;
-  onConfirm: () => void;
+  onConfirm: (confirmDecisionsTaken: boolean) => void;
 }) {
+  const [decisionsConfirmed, setDecisionsConfirmed] = useState(false);
+  useEffect(() => setDecisionsConfirmed(false), [preview.fingerprint]);
   const [filter, setFilter] = useState<'all' | ImportRowStatus>('all');
   const [limit, setLimit] = useState(200);
   useEffect(() => setLimit(200), [filter]);
@@ -585,6 +594,11 @@ function PreviewStep({
                 <td>
                   <Badge tone={STATUS_TONES[r.status]}>{STATUS_LABELS[r.status]}</Badge>
                   {r.duplicateOf !== null && <div className="small">Doublon de la ligne {r.duplicateOf}</div>}
+                  {r.decisionTaken && (
+                    <div>
+                      <Badge tone="warning">Décision importée comme prise</Badge>
+                    </div>
+                  )}
                 </td>
                 <td>
                   {r.allowed.length > 0 ? (
@@ -646,9 +660,22 @@ function PreviewStep({
           {preview.project.isNew ? ' (créé à cette occasion)' : ''}, en une seule opération tracée dans l’historique. Les lignes en erreur ou ignorées ne sont pas
           importées. Le fichier est conservé dans l’espace comme provenance.
         </p>
+        {preview.decisionsTaken > 0 && (
+          <div className="banner banner-warning imports-decisions-confirm">
+            <input id="imports-confirm-decisions" type="checkbox" checked={decisionsConfirmed} onChange={(e) => setDecisionsConfirmed(e.target.checked)} />
+            <label htmlFor="imports-confirm-decisions">
+              Je confirme que les {preview.decisionsTaken} décision(s) signalée(s) « décision importée comme prise » ont bien été prises : elles entreront au
+              registre avec ce statut, et ma confirmation sera enregistrée avec le lot.
+            </label>
+          </div>
+        )}
         <div className="imports-actions">
           <Button onClick={onBack}>Retour aux correspondances</Button>
-          <Button variant="primary" onClick={onConfirm} disabled={busy || preview.problems.length > 0 || toWrite === 0}>
+          <Button
+            variant="primary"
+            onClick={() => onConfirm(decisionsConfirmed)}
+            disabled={busy || preview.problems.length > 0 || toWrite === 0 || (preview.decisionsTaken > 0 && !decisionsConfirmed)}
+          >
             {`Importer ${toWrite} ligne(s)`}
           </Button>
           {busy && <Spinner label="Traitement…" />}

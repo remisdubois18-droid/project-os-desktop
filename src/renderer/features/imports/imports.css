@@ -48,3 +48,5 @@
 .imports-batch-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .imports-revert-reasons ul { margin: 4px 0 0; padding-left: 18px; }
 @media (max-width: 900px) { .imports-grid, .imports-grid-3 { grid-template-columns: minmax(0, 1fr); } }
+.imports-decisions-confirm { display: flex; gap: 8px; align-items: flex-start; }
+.imports-decisions-confirm input { margin-top: 4px; }
