@@ -229,6 +229,10 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - 2026-09-27T06:48:08Z — **LIV-20260927-0646-J-RELANCE4 reçu** : revue du moment C de la relance 3 (NOUVEAU-J2-1 et
   J2-2 levés ; chevauchement limité à CH-11, défaut de l'aide commune corrigé par la coordination, `197289b`), relance 4.
   Fusion de `origin/claude/cool-curie-c6snmd` sans conflit. Travaux : section « Relance 4 du 2026-09-27 ».
+- 2026-09-27T07:46:24Z — **LIV-20260927-0745-J-CLOTURE reçu** : relances 3 et 4 intégrées (fusion `bd59c1a`, documentation
+  `edb7a08`), revue du moment C sans chevauchement, UC-39 « vérifié » sous Linux (Windows non vérifié). Chantier J clos
+  pour cette vague ; points restants (NOUVEAU-J4-1 à J4-7, EC-30, CH-31) repris par la coordination, qui maintient
+  désormais les fichiers des connecteurs. Dernier changement poussé sur `claude/chantier-j-connecteurs`.
 
 ## Relance du 2026-09-27 (LIV-20260927-0409-J-RELANCE, points C-J-5 à C-J-11)
 
