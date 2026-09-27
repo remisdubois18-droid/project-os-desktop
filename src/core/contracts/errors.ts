@@ -16,6 +16,7 @@ export const ERROR_CODES = [
   'WORKSPACE_TOO_NEW', // espace créé par une version plus récente du logiciel
   'FORBIDDEN', // opération refusée par le contrôle des droits
   'UNSUPPORTED', // opération non disponible dans ce contexte (ex. sans shell desktop)
+  'CANCELLED', // opération longue annulée à la demande de la personne (aucun résultat partiel conservé)
   'INTERNAL',
 ] as const;
 

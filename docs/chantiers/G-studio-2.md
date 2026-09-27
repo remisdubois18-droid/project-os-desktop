@@ -3,7 +3,9 @@
 - **Branche** : `claude/chantier-g-studio-2` (créée depuis `origin/claude/cool-curie-c6snmd`)
 - **UC** : UC-08 (édition de la mise en page des formulaires), UC-11 (saisie des formules), UC-13 (publication
   éclairée : impact documentaire), demandes E-3 (blocs de modules éditables) et D-3 (impact documentaire d'une nouvelle
-  version de méthode) ; suite du chantier B (Studio v1, intégré)
+  version de méthode) ; suite du chantier B (Studio v1, intégré) : maintenance du Studio v1 (UC-07, UC-09, UC-10,
+  UC-12) ; blocs de modules (UC-17, UC-18). **Clos le 2026-09-27** : les fichiers du Studio sont repris par la
+  coordination (réponse CTRL-10, registre des responsabilités)
 - **Dépend de** (lecture seule) : contrat de méthode `src/core/contracts/method.ts` (dont `ObjectTypeDef.form`,
   `FieldDef.formula`, `Expression`, `Condition`, `modules`), `validateMethodDefinition`, `evaluateExpression` et
   `describeExpression`, API `methods.*`, `risks.validateConfig`, `finance.validateConfig`, `MeetingsConfigSchema`

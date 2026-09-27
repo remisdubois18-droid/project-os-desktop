@@ -387,13 +387,13 @@ function item(id: string, ref: string, title: string, fields: Item['fields'], st
 
 describe('compte rendu CSV : aucune formule exécutable par un tableur (contrôle CH-05)', () => {
   it('préfixe d’une apostrophe les valeurs commençant par =, +, -, @, tabulation ou retour chariot', async () => {
-    const { csvCell, toCsv } = await import('../../src/core/imports/csv');
+    const { csvCell, csvLines } = await import('../../src/core/domain/csv');
     expect(csvCell('=HYPERLINK("http://exemple")')).toBe(`"'=HYPERLINK(""http://exemple"")"`);
     expect(csvCell('+33 1 23')).toBe("'+33 1 23");
     expect(csvCell('-5')).toBe("'-5");
     expect(csvCell('@SOMME(A1)')).toBe("'@SOMME(A1)");
     expect(csvCell('\tcaché')).toBe("'\tcaché");
     expect(csvCell('Titre ordinaire')).toBe('Titre ordinaire');
-    expect(toCsv([['A-1', '=1+1']])).toBe("A-1;'=1+1\r\n");
+    expect(csvLines([['A-1', '=1+1']])).toBe("A-1;'=1+1\r\n");
   });
 });

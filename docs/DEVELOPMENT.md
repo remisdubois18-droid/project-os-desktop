@@ -15,9 +15,11 @@
 | `npm start` | Lance l'application construite (`npm run dev` = build + lancement) |
 | `npm run typecheck` | Contrôle des types (Node et interface) |
 | `npm run lint:boundaries` | Frontières d'architecture et isolement des modules |
+| `npm run lint:overlaps` | Contrôle statique des chevauchements entre chantiers (registre des responsabilités, fiches, suivi ; sans git) — compris dans `check` |
+| `npm run overlaps` | Contrôle complet des chevauchements (branches, fusions à blanc, symboles), après `git fetch --all --prune` ; procédure : `docs/chantiers/controle/PROCEDURE.md` |
 | `npm test` | Tests unitaires et d'intégration (Vitest, backend réel sur SQLite temporaire) |
 | `npm run test:e2e` | Build + parcours de bout en bout dans l'application Electron réelle (Playwright) |
-| `npm run check` | typecheck + frontières + tests |
+| `npm run check` | typecheck + frontières + chevauchements (statique) + tests |
 | `npm run verify` | `check` + e2e — **à passer avant toute demande d'intégration** |
 | `npm run licenses` | Inventaire des licences ; échoue si un composant distribué n'est pas permissif |
 | `npm run dist:linux` | Application empaquetée Linux (`release/linux-unpacked`) |

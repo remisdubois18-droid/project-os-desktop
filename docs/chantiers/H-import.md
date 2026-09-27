@@ -44,6 +44,9 @@
 - `tests/unit/imports*.test.ts`, `tests/integration/imports*.test.ts`, `tests/e2e/imports.spec.ts`, fichiers de test
   sous `tests/fixtures/imports/`
 - `docs/chantiers/H-import.md`
+- `tests/e2e/tranche1.spec.ts` : uniquement la ligne de la liste des onglets du projet (ajout de « Imports »),
+  autorisation REP-20260927-0040-H-1, consignée le 2026-09-27 par la coordination (moment B de la procédure de
+  contrôle, CH-23)
 
 ## Résultats attendus
 
