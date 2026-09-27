@@ -9,7 +9,7 @@
   `src/core/imports/xlsx.ts`, `src/core/imports/convert.ts` : **à réutiliser, jamais à réécrire**), écriture CSV
   unique `src/core/domain/csv.ts`, réunions (`meetings.*`, lecture), dialogues natifs (`shell.*`), historique
   (`history.*`), utilitaire ZIP partagé `src/backend/util/zip.ts` (petits fichiers)
-- **Session** : à consigner au lancement ; **responsable** au registre des responsabilités : ligne `UC39.connecteurs`
+- **Session** : `session_01TmewG1KrtoHLBsLMRLpV79` (lancée le 2026-09-27 à 02:40Z) ; **responsable** au registre des responsabilités : ligne `UC39.connecteurs`
 - **Question au propriétaire déjà posée** : R-18 (outils externes prioritaires, connecteur réseau) ; ne pas la
   reposer, avancer sur les connecteurs par fichiers
 
@@ -109,3 +109,4 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 ## Journal
 
 - 2026-09-27 — fiche créée par la coordination (moment A de `docs/chantiers/controle/PROCEDURE.md`).
+- 2026-09-27 02:40 UTC — session `session_01TmewG1KrtoHLBsLMRLpV79` lancée par la coordination depuis `12d9b60` (LIV-20260927-0240-J).
