@@ -73,10 +73,10 @@ seul à la faire évoluer, est inscrit au registre des responsabilités
 | UC-35 | Intégrer les éléments validés | Noyau T1 + C (intégré) | Coordination / C | vérifié (Linux) | Même référence dans Actions, Kanban, Planning, Calendrier ; provenance cliquable vers la réunion ; suggestion à la réunion suivante ; persistance après relance |
 | UC-36 | Comptes, rôles, droits | **Non attribué** | — | bloqué | Décision R-03 (usage individuel local ou collaboration, identité, droits) ; mode local individuel actuel : un utilisateur par espace (verrou) |
 | UC-37 | Historique | Noyau T1 + A (intégré) | Coordination / A | vérifié (Linux) | Journal en ajout seul (déclencheurs SQL) ; écran « Journal » : filtres projet/type/auteur/période/texte, détail avant/après, export CSV, contrôle d'intégrité (e2e `resilience.spec.ts`, `audit.test.ts`). Limite : un accès direct au fichier de base hors application reste possible (contrôle, pas preuve cryptographique) |
-| UC-38 | Extensions | **Non attribué** | — | non commencé | Piste réversible : paquets d'extension déclaratifs (méthodes, modèles, configurations) sans exécution de code, à proposer |
-| UC-39 | Connecteurs | **Non attribué** | — | non commencé | — |
-| UC-40 | Fournisseurs | **Non attribué** | — | non commencé | Adaptateurs existants à généraliser : format documentaire (`DocumentFormatAdapter`), stockage local |
-| UC-41 | Assistants IA | **Non attribué** | — | non commencé | Facultatif (D-07) ; dépend de UC-40 |
+| UC-38 | Extensions | Chantier I (lancement le 2026-09-27) | — | en conception | Extensions déclaratives (méthodes par packs, modèles génériques), inspection puis installation confirmée, aucun retrait automatique ; code exécutable : décision R-17 |
+| UC-39 | Connecteurs | Chantier J (lancement le 2026-09-27) | — | en conception | Connecteurs par fichiers : tableur d'échange bidirectionnel (maître par champ, conflits, reprise), agenda ICS sortant ; connecteur réseau : décision R-18 |
+| UC-40 | Fournisseurs | **Non attribué** | — | non commencé | Adaptateurs existants à généraliser : format documentaire (`DocumentFormatAdapter`), stockage local ; contrat de fournisseurs (D-05) à concevoir par la coordination ; IA et transcription : décisions R-19 et R-04 |
+| UC-41 | Assistants IA | **Non attribué** | — | non commencé | Facultatif (D-07) ; dépend de UC-40 ; décision R-19 |
 | UC-42 | Collaboration future | Préparation continue | Coordination | en conception | UUID v7, journal d'événements, contrôle de révision |
 
 ## Parcours transversaux de recette

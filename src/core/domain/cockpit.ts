@@ -3,10 +3,9 @@
  * configuration de la méthode (traits, rôles, catégories d'état, indicateur `blocked`). Aucun libellé
  * métier n'est interprété.
  */
-import type { FieldValue, Item } from '../contracts/entities';
+import type { Item } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../contracts/method';
-import { isIsoDate } from './dates';
-import { findState, findType, findWorkflow } from './method-model';
+import { findState, findType, findWorkflow, roleDate } from './method-model';
 import { evaluateRules } from './rules';
 
 export interface CockpitEntry {
@@ -48,15 +47,6 @@ export interface Cockpit {
 }
 
 const OPEN: (StateCategory | null)[] = ['todo', 'active', null];
-
-function roleDate(type: ObjectTypeDef | undefined, item: Item, ...roles: ('due' | 'date' | 'start')[]): string | null {
-  for (const r of roles) {
-    const key = type?.roles?.[r];
-    const v: FieldValue | undefined = key ? item.fields[key] : undefined;
-    if (isIsoDate(v)) return v;
-  }
-  return null;
-}
 
 function entry(def: MethodDefinition, item: Item, date: string | null): CockpitEntry {
   const type = findType(def, item.typeKey);
@@ -108,29 +98,29 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
 
   const overdue = live
     .filter((i) => isOpen(i))
-    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i, 'due')))
+    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
     .filter((e) => e.date !== null && e.date < today)
     .sort(byDateThenRef);
 
   const blocked = live
     .filter((i) => findState(findWorkflow(def, i.typeKey), i.state)?.blocked === true)
-    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i, 'due')))
+    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
     .sort(byDateThenRef);
 
   const openActions = live
     .filter((i) => hasTrait(i, 'action') && isOpen(i) && findState(findWorkflow(def, i.typeKey), i.state)?.blocked !== true)
-    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i, 'due')))
+    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
     .sort(byDateThenRef);
 
   const pendingDecisions = live
     .filter((i) => hasTrait(i, 'decision') && isOpen(i))
-    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i, 'date', 'due')))
+    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'date', 'due')))
     .sort(byDateThenRef);
 
   const upcoming = (trait: 'meeting' | 'milestone') =>
     live
       .filter((i) => hasTrait(i, trait) && isOpen(i))
-      .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i, 'date', 'due', 'start')))
+      .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'date', 'due', 'start')))
       .filter((e) => e.date !== null && e.date >= today)
       .sort(byDateThenRef)[0] ?? null;
 
@@ -139,7 +129,7 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
     .map((i) => {
       const type = findType(def, i.typeKey);
       const messages = type ? evaluateRules(type, { title: i.title, state: i.state, fields: i.fields }).warnings.map((w) => w.message) : [];
-      return { ...entry(def, i, roleDate(type, i, 'due')), messages };
+      return { ...entry(def, i, roleDate(type, i.fields, 'due')), messages };
     })
     .filter((e) => e.messages.length > 0)
     .sort(byDateThenRef);

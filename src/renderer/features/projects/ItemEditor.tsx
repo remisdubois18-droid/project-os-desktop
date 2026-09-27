@@ -392,6 +392,12 @@ export function ItemEditor({
                     Importée depuis {item.origin.sourceLabel}
                   </>
                 )}
+                {item.origin.kind === 'connector' && (
+                  <>
+                    <br />
+                    Issue d’une synchronisation de connecteur : {item.origin.sourceLabel}
+                  </>
+                )}
               </p>
               <Badge title="Référence stable, identique dans toutes les vues">{item.ref}</Badge>
             </section>

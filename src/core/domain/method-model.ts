@@ -1,6 +1,7 @@
 /** Accès en lecture aux éléments d'une définition de méthode. */
 import type { FieldDef, MethodDefinition, ObjectTypeDef, RoleKey, StateCategory, WorkflowDef, WorkflowStateDef } from '../contracts/method';
 import type { FieldValues } from '../contracts/entities';
+import { isIsoDate } from './dates';
 
 export function findType(method: MethodDefinition, typeKey: string): ObjectTypeDef | undefined {
   return method.objectTypes.find((t) => t.key === typeKey);
@@ -25,6 +26,18 @@ export function stateCategory(method: MethodDefinition, typeKey: string, stateKe
 export function roleValue(type: ObjectTypeDef | undefined, role: RoleKey, fields: FieldValues): unknown {
   const key = type?.roles?.[role];
   return key ? fields[key] : undefined;
+}
+
+/**
+ * Première date (AAAA-MM-JJ) renseignée parmi les rôles donnés, dans l'ordre (ex. échéance, sinon date ponctuelle) :
+ * règle unique des vues, du tableau de bord, du portefeuille et des connecteurs (contrôle des chevauchements, CH-25).
+ */
+export function roleDate(type: ObjectTypeDef | undefined, fields: FieldValues, ...roles: RoleKey[]): string | null {
+  for (const r of roles) {
+    const v = roleValue(type, r, fields);
+    if (isIsoDate(v)) return v;
+  }
+  return null;
 }
 
 export function roleField(type: ObjectTypeDef | undefined, role: RoleKey) {

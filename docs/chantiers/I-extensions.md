@@ -9,6 +9,8 @@
   appartenance), historique (`history.*`), dialogues natifs (`shell.*`), utilitaire ZIP partagé
   `src/backend/util/zip.ts` (petits fichiers, réponse A-7), écriture CSV `src/core/domain/csv.ts` si besoin
 - **Session** : à consigner au lancement ; **responsable** au registre des responsabilités : ligne `UC38.extensions`
+- **Question au propriétaire déjà posée** : R-17 (extensions exécutant du code) ; ne pas la reposer, avancer sur les
+  extensions déclaratives
 
 ## Principes (décidés par la coordination)
 
@@ -29,6 +31,21 @@
 - **Pas de remplacement silencieux** : une nouvelle version d'extension apporte de nouvelles versions de méthodes
   (les projets existants restent sur leur version, migration explicite UC-14) ; une clé déjà utilisée par une méthode
   de l'espace est signalée à l'inspection.
+- **Réutilisation imposée, jamais de réécriture** (revue indépendante du lancement, 2026-09-27) :
+  - une contribution « méthode » est un fichier `project-os/method-pack` v1, inspecté et installé **uniquement** par
+    `studio.readPack` et `studio.importPack` (appelés par l'API depuis le module, la frontière interdit d'importer le
+    module Studio) ; le champ `dependencies` des packs reste vide en v1 ;
+  - empreintes par `src/backend/util/hash.ts`, versions par `src/core/domain/semver.ts`, archive par
+    `src/backend/util/zip.ts` (petits fichiers) ;
+  - un modèle documentaire est installé par `documents.importTemplate` ; l'anonymisation d'un modèle à la création
+    d'une extension utilise les fonctions de `src/core/documents/library.ts` (`anonymizePart`,
+    `findIdentifyingMetadata`) ; une origine « extension » des modèles ou des méthodes est une **demande** au
+    coordinateur (contrats de D et du noyau), pas une modification de ces fichiers ;
+  - **désactiver** une contribution méthode = `methods.deprecate` motivé, **réactiver** = `methods.reinstate` ;
+    désactiver un modèle = son archivage (`documents.updateTemplate`) ; aucune API ne supprime une version publiée
+    ni un modèle : il n'y a pas de « retrait » de contribution en v1.
+- Les « capacités » d'une extension v1 sont des **contributions de contenu** ; ce ne sont pas les capacités
+  exécutables du contrat de fournisseurs (D-05, UC-40), qui n'a pas encore de responsable.
 - **L'absence d'extension ne bloque rien** : le noyau, les méthodes fournies et les espaces existants fonctionnent sans
   aucune extension ; un espace qui contient des contributions d'une extension désinstallée s'ouvre normalement.
 - **Partage** : créer une extension à partir de méthodes et de modèles de l'espace (export), anonymisation proposée
@@ -59,9 +76,10 @@ méthodes ou de modèles), avec un contournement si possible.
    modèles documentaires ajoutés à la bibliothèque de l'espace ; table du module : extensions installées, version,
    contributions et leur origine ; réinstallation de la même version sans doublon.
 3. **Gestion** : liste des extensions (version, capacités, permissions, compatibilité, état), désactivation et
-   réactivation (contributions non proposées pour un nouveau projet quand l'extension est désactivée, jamais retirées
-   des projets qui les utilisent), désinstallation sans retrait automatique, retrait explicite d'une contribution non
-   utilisée.
+   réactivation par la dépréciation réversible des versions de méthodes (`methods.deprecate` / `methods.reinstate`)
+   et l'archivage des modèles (contributions non proposées pour un nouveau projet, jamais retirées des projets qui les
+   utilisent), désinstallation sans retrait automatique (l'extension est marquée désinstallée, ses contributions
+   restent avec leur origine).
 4. **Création d'une extension** depuis l'espace (méthodes publiées et modèles choisis, anonymisation proposée).
 5. **Section « Extensions »** de l'espace, avec l'origine des contributions visible.
 

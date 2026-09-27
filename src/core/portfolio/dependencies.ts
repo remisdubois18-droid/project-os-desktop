@@ -8,20 +8,10 @@
 import type { Item, Link, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import type { DependencyConflict, DependencyEdge, DependencyEnd } from '../contracts/api/portfolio';
-import { formatDateFr, isIsoDate } from '../domain/dates';
-import { findState, findType, findWorkflow } from '../domain/method-model';
+import { formatDateFr } from '../domain/dates';
+import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
 
 export const DEPENDENCY_KIND = 'depends_on';
-
-function roleDate(def: MethodDefinition, item: Item, ...roles: ('start' | 'due' | 'date')[]): string | null {
-  const type = findType(def, item.typeKey);
-  for (const r of roles) {
-    const key = type?.roles?.[r];
-    const v = key ? item.fields[key] : undefined;
-    if (isIsoDate(v)) return v;
-  }
-  return null;
-}
 
 /** Extrémité d'une dépendance, décrite selon la méthode de son projet. */
 export function dependencyEnd(item: Item, def: MethodDefinition, project: Project): DependencyEnd {
@@ -35,8 +25,8 @@ export function dependencyEnd(item: Item, def: MethodDefinition, project: Projec
     typeLabel: type?.label ?? item.typeKey,
     stateLabel: state?.label ?? null,
     category: state?.category ?? null,
-    start: roleDate(def, item, 'start'),
-    due: roleDate(def, item, 'due', 'date'),
+    start: roleDate(findType(def, item.typeKey), item.fields, 'start'),
+    due: roleDate(findType(def, item.typeKey), item.fields, 'due', 'date'),
     projectId: project.id,
     projectName: project.name,
     projectStatus: project.status,

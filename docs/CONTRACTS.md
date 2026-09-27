@@ -41,7 +41,13 @@ Voir `ARCHITECTURE.md` §3. Règles à respecter par tous les modules :
    3. la provenance (`import`), le fichier, la ligne et l'auteur de la confirmation sont enregistrés ;
    4. aucune condition de transition n'est contournée.
 
-   Qui peut confirmer un import relève des droits (R-03).
+   **Synchronisation confirmée d'un connecteur** (revue du lancement de J, 2026-09-27, hypothèse réversible) : la
+   confirmation explicite de l'application d'une synchronisation (UC-39) vaut acceptation humaine, aux mêmes quatre
+   conditions : changements et états visés montrés ligne par ligne, conflits tranchés un à un ; décision arrivant
+   dans un état terminé signalée et confirmée à part ; provenance `connector` (connexion, synchronisation, source
+   lisible) et auteur de la confirmation enregistrés ; aucune condition de transition contournée.
+
+   Qui peut confirmer un import ou une synchronisation relève des droits (R-03).
 6. **Liens** : genres du noyau `relates`, `depends_on`, `produced_by`, `decided_in` ; genres propres à un module
    préfixés (`meetings.agenda_item`).
 
@@ -184,6 +190,8 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-27 | Méthode | EC-11 (réponse D-B3) : `TransitionDef.typeKeys` facultatif — transition d'un workflow partagé limitée à certains types ; moteur (`checkTransition`, `transitionOptions` reçoivent le type), validation (types du workflow, conditions sur leurs seuls champs), simulation et Studio (« Types concernés ») ; sans `typeKeys`, comportement inchangé | Additif |
 | 2026-09-27 | Modules backend / API noyau | EC-15 (réponse G-1) : crochet facultatif `BackendModule.validateMethodBlock(bloc, définition)` (modules `risks`, `finance`, `meetings`), transmis à la session (`methodBlockValidators`) ; `methods.publish` refuse un bloc invalide, `methods.validate` le signale, `methods.importDefinition` rend `warnings` sans refuser (événement `imported` avec `moduleWarnings`) ; le Studio n'appelle plus `<module>.validateConfig` : `methods.validate` est sa seule source de validation, la même que la publication | Additif |
 | 2026-09-27 | Registres | Modules `extensions` (chantier I, UC-38) et `connectors` (chantier J, UC-39) pré-câblés : contrats vides, backend, interface | Additif |
+| 2026-09-27 | Entités | Provenance `{ kind: 'connector', connectionId, syncId, sourceLabel }` (UC-39) affichée dans la fiche de l'objet ; règle 5 étendue à la synchronisation confirmée d'un connecteur (mêmes quatre conditions que l'import) | Additif |
+| 2026-09-27 | Noyau (utilitaires) | `roleDate(type, champs, ...rôles)` exporté par `src/core/domain/method-model.ts` : règle unique de date par rôle (tableau de bord, portefeuille, vues, futurs connecteurs ; CH-25) ; `readCsvCell` (relecture d'une cellule écrite par `csvCell`) et nombres jamais préfixés d'une apostrophe (aller-retour d'un fichier d'échange) | Additif |
 
 Décision de coordination sur la demande A-3 : la lecture **en lecture seule** des tables du noyau par le module
 `backup` (journal, export, résumé de sauvegarde) est tolérée. Toute évolution du schéma du noyau doit donc vérifier

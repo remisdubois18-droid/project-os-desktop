@@ -165,9 +165,9 @@ export interface MigrationRecord {
 /* ------------------------------------------------------------------ Objets */
 
 /**
- * Provenance d'un objet : manuelle, issue d'une proposition validée par un humain,
- * ou d'un import. Contrat de validation humaine (D-08) : un objet dont la provenance est
- * `proposal` a toujours `validatedBy` et `validatedAt`.
+ * Provenance d'un objet : manuelle, issue d'une proposition validée par un humain, d'un import ou d'une
+ * synchronisation de connecteur confirmée (UC-39, règle 5 de `docs/CONTRACTS.md`). Contrat de validation humaine
+ * (D-08) : un objet dont la provenance est `proposal` a toujours `validatedBy` et `validatedAt`.
  */
 export type Provenance =
   | { kind: 'manual' }
@@ -180,7 +180,9 @@ export type Provenance =
       validatedAt: Timestamp;
       modified: boolean;
     }
-  | { kind: 'import'; importId: Id; sourceLabel: string };
+  | { kind: 'import'; importId: Id; sourceLabel: string }
+  /** Synchronisation confirmée d'une connexion (UC-39) : connexion, synchronisation et source lisible (fichier, ligne). */
+  | { kind: 'connector'; connectionId: Id; syncId: Id; sourceLabel: string };
 
 export interface Item {
   id: Id;
