@@ -23,7 +23,7 @@ export interface RunControl {
 }
 
 export const cancelledError = () =>
-  new PosError('CONFLICT', 'Opération annulée à votre demande. Aucun fichier partiel n’a été conservé.', { cancelled: true });
+  new PosError('CANCELLED', 'Opération annulée à votre demande. Aucun fichier partiel n’a été conservé.', { cancelled: true });
 
 export function throwIfAborted(ctl: RunControl | undefined): void {
   if (ctl?.signal?.aborted) throw cancelledError();

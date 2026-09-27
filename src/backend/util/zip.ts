@@ -1,9 +1,12 @@
 /**
- * Lecture et écriture ZIP minimales, sans dépendance externe (node:zlib) — utilitaire partagé (sauvegardes,
- * documents Office). Écrit par le chantier A ; responsable : coordination. Archives de
- * sauvegarde. Écriture : méthode « deflate », noms UTF-8, sans ZIP64 (limites : 4 Gio par fichier et
- * pour l'archive, 65 535 entrées — refus explicite au-delà). Lecture défensive : seules les archives
- * produites selon ces règles sont acceptées ; chaque entrée est contrôlée (CRC-32, tailles, bornes).
+ * Lecture et écriture ZIP minimales, sans dépendance externe (node:zlib) — utilitaire partagé pour les PETITS
+ * fichiers traités en mémoire : documents Office (DOCX, DOTX) et classeurs importés (XLSX). Écrit par le chantier A ;
+ * responsable : coordination. Les sauvegardes utilisent le moteur en flux `modules/backup/stream-zip.ts` (mémoire
+ * bornée, ZIP64) : deux moteurs aux rôles distincts, aucun troisième (réponse A-7, contrôle des chevauchements
+ * CH-07) ; un besoin de gros fichiers hors sauvegarde fera promouvoir le moteur en flux ici. Écriture : méthode
+ * « deflate », noms UTF-8, sans ZIP64 (limites : 4 Gio par fichier et pour l'archive, 65 535 entrées — refus
+ * explicite au-delà). Lecture défensive : chaque entrée est contrôlée (CRC-32, tailles, bornes). Les tests du module
+ * de sauvegarde s'en servent encore pour fabriquer des archives de l'ancien format (compatibilité ascendante).
  */
 import { closeSync, fstatSync, openSync, readSync, writeSync } from 'node:fs';
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';

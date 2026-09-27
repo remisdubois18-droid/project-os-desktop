@@ -1,7 +1,8 @@
 # Chantier E — Risques ; budget, achats, ressources et charge
 
 - **Branche** : `claude/chantier-e-risques-budget` (créée depuis `origin/claude/cool-curie-c6snmd`)
-- **UC** : UC-17 (risques), UC-18 (budget, achats, ressources, charge)
+- **UC** : UC-17 (risques), UC-18 (budget, achats, ressources, charge), UC-15 (encarts « Risques principaux » et
+  « Budget » du tableau de bord, écrits dans les dossiers du chantier ; réponse CTRL-6)
 - **Dépend de** (lecture seule) : objets et workflows du noyau, champs calculés et correspondances d'options
   (`formula`, `lookup` : UC-11), contrôles, traits `risk` et `cost`, cockpit (lecture)
 

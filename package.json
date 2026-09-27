@@ -16,8 +16,10 @@
     "test:watch": "vitest",
     "test:e2e": "node scripts/build.mjs && node scripts/run-e2e.mjs",
     "lint:boundaries": "node scripts/check-boundaries.mjs",
+    "lint:overlaps": "node scripts/controle/check-overlaps.mjs --statique",
+    "overlaps": "node scripts/controle/check-overlaps.mjs",
     "licenses": "node scripts/check-licenses.mjs",
-    "check": "npm run typecheck && npm run lint:boundaries && npm run test",
+    "check": "npm run typecheck && npm run lint:boundaries && npm run lint:overlaps && npm run test",
     "verify": "npm run check && npm run test:e2e",
     "dist:win": "node scripts/dist-win.mjs",
     "dist:linux": "node scripts/build.mjs && electron-builder --linux dir --publish never"

@@ -104,6 +104,11 @@ transcription et IA (`UC-31/41`) et connecteurs (`UC-39`).
 | G — Extensions, fournisseurs, IA, transcription | UC-38, 40, 41, 31 | contrat de capacités | 5 |
 | H — Droits, portefeuille, import, connecteurs, collaboration | UC-36, 21, 06, 39, 42 | modèle de permissions | 5-6 |
 
+Les lettres A à H de ce tableau désignent des modules de planification de la vague 0, pas les chantiers réels de
+`docs/chantiers/` (par exemple, le chantier G réel est le Studio 2 et le chantier H réel l'import d'un projet) ;
+responsables actuels : `docs/chantiers/controle/REGISTRE_RESPONSABILITES.md` (annotation du 2026-09-27, réponse
+CTRL-3).
+
 ## 5. Points nécessitant votre arbitrage
 
 Classés par urgence. Aucun ne bloque la vague 3 ; chacun bloque la tranche indiquée.

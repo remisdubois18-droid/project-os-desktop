@@ -46,4 +46,4 @@ Paquets transitifs de développement à licence non permissive (signalés par `n
 | Éditeur Office intégré (UC-26) | OnlyOffice (AGPL), Collabora (MPL) | Licence incompatible avec une distribution fermée : ouvrir d'abord avec l'éditeur du poste |
 | Transcription locale (UC-31) | whisper.cpp (MIT) + modèles Whisper (MIT) | Taille des modèles, confidentialité (A6) |
 | Diagramme de Gantt avancé | frappe-gantt (MIT), dhtmlx-gantt (GPL/commercial) | Vue planning actuelle sans dépendance |
-| Archive de sauvegarde (UC-03) | **Aucune dépendance adoptée** : codec ZIP interne sur `node:zlib` (chantier A) | Sans ZIP64 (4 Go, 65 535 fichiers), refus explicite au-delà |
+| Archive de sauvegarde (UC-03) | **Aucune dépendance adoptée** : moteur ZIP en flux sur `node:zlib` (`modules/backup/stream-zip.ts`, chantier A, relance du 2026-09-26) ; `util/zip.ts` réservé aux petits fichiers Office (réponse A-7) | ZIP64 pris en charge (au-delà de 4 Gio ou de 65 535 fichiers), mémoire bornée ; anciennes archives (sans ZIP64) toujours lues |

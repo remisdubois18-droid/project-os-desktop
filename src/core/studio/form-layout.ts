@@ -12,17 +12,23 @@
 import type { FormLayoutDef, FormSectionDef, ObjectTypeDef } from '../contracts/method';
 import { move, uniqueKey } from './editing';
 
-/** Place un champ en fin de section (`sectionKey`), ou le retire de toutes les sections (`null`). */
+/**
+ * Place un champ en fin de section (`sectionKey`), ou le retire de toutes les sections (`null`). Une section vidée
+ * est retirée (le contrat exige au moins un champ par section) ; si aucune section ne reste, `sections` est vide et
+ * l'appelant retire le bloc `form` (voir `withSections`).
+ */
 export function moveFieldToSection(layout: FormLayoutDef, fieldKey: string, sectionKey: string | null): FormLayoutDef {
   return {
-    sections: layout.sections.map((s) => {
-      const without = s.fields.filter((k) => k !== fieldKey);
-      return s.key === sectionKey ? { ...s, fields: [...without, fieldKey] } : { ...s, fields: without };
-    }),
+    sections: layout.sections
+      .map((s) => {
+        const without = s.fields.filter((k) => k !== fieldKey);
+        return s.key === sectionKey ? { ...s, fields: [...without, fieldKey] } : { ...s, fields: without };
+      })
+      .filter((s) => s.fields.length > 0),
   };
 }
 
-/** Retire un champ supprimé de toutes les sections. */
+/** Retire un champ supprimé de toutes les sections (une section vidée est retirée). */
 export function forgetField(layout: FormLayoutDef, fieldKey: string): FormLayoutDef {
   return moveFieldToSection(layout, fieldKey, null);
 }

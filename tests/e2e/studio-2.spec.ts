@@ -213,9 +213,13 @@ test('Studio 2 : blocs Budget et charge et Réunions saisis sans JSON, conservé
   // Méthode vierge sans type « action » : la charge n'est pas suivie par l'exemple.
   await expect(finance).toContainText('Charge non suivie.');
 
-  // Réunions : type par défaut du module, puis un second type avec une section supplémentaire.
+  // Réunions : exemples génériques du module (une seule source d'exemple, CH-09), puis un type ajouté avec une
+  // section supplémentaire.
   const meetings = page.getByRole('region', { name: 'Module Réunions' });
   await meetings.getByRole('button', { name: 'Partir de l’exemple recommandé' }).click();
+  for (const label of ['Réunion de pilotage', 'Point d’équipe', 'Atelier']) {
+    await expect(meetings.getByRole('group', { name: `Type de réunion ${label}` })).toBeVisible();
+  }
   await meetings.getByLabel('Libellé du nouveau type de réunion').fill('Comité de pilotage');
   await meetings.getByRole('button', { name: 'Ajouter le type de réunion' }).click();
   const committee = meetings.getByRole('group', { name: 'Type de réunion Comité de pilotage' });
