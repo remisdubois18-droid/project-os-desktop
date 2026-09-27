@@ -11,6 +11,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ImportPreview, ImportSettings } from '../../src/core/contracts/api/imports';
 import { encodeWindows1252 } from '../../src/core/imports';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { documentsSimpleMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import { excelSerial, writeXlsx } from '../fixtures/imports/xlsx-builder';
 
 let env: TestEnv;
@@ -47,7 +48,9 @@ beforeEach(async () => {
   app = env.makeApp();
   wsDir = join(env.workspacesDir, 'ws');
   await app.call('workspace.create', { directory: wsDir, name: 'WS' });
-  projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
+  // Méthode simple + exemple de pilotage (charge des actions, cycle d'achat) : méthode d'exemple des tests.
+  await app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+  projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'exemple.simple_pilotage' })).id;
 });
 afterEach(() => env.cleanup());
 
@@ -380,6 +383,8 @@ describe('lots', () => {
 
 describe('documents existants', () => {
   it('liste un dossier, rapproche par titre, enregistre le lot après import par le module Documents', async () => {
+    await app.call('methods.importDefinition', { definition: documentsSimpleMethod() });
+    projectId = (await app.call('projects.create', { name: 'Documentation', methodKey: 'exemple.simple_documents' })).id;
     const dir = join(env.root, 'documents');
     mkdirSync(dir);
     writeFileSync(join(dir, 'Note de cadrage.docx'), 'contenu');

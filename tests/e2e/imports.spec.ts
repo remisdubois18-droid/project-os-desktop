@@ -9,6 +9,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { writeLegacyCsv } from '../fixtures/imports/legacy';
 import { excelSerial, writeXlsx } from '../fixtures/imports/xlsx-builder';
 import { launch, sandbox, shot } from './app';
@@ -55,7 +56,7 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   await expect(page.getByRole('heading', { name: 'Importer un projet déjà commencé' })).toBeVisible();
   await page.getByRole('radio', { name: /Nouveau projet/ }).check();
   await page.getByLabel('Nom du nouveau projet').fill('Reprise messagerie');
-  await page.getByLabel('Méthode').selectOption({ label: 'Méthode simple (1.5.0)' });
+  await page.getByLabel('Méthode').selectOption('builtin.simple');
   await stubOpenDialog(app, csv);
   await page.getByRole('button', { name: 'Parcourir…' }).click();
   await expect(page.getByLabel('Fichier à importer (CSV ou XLSX)')).toHaveValue(csv);
@@ -70,9 +71,14 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   await expect(page.getByLabel('Destination de la colonne « Échéance »')).toHaveValue('field:echeance');
   await expect(page.getByLabel('Destination de la colonne « Statut »')).toHaveValue('state');
   await expect(page.getByLabel('Destination de la colonne « N° »')).toHaveValue('ref');
-  // Modifiable : la charge n'est pas importée.
-  await page.getByLabel('Destination de la colonne « Charge (j) »').selectOption('');
+  // Aucun champ ne correspond à « Charge (j) » dans cette méthode : colonne non importée, sauf choix contraire.
   await expect(page.getByLabel('Destination de la colonne « Charge (j) »')).toHaveValue('');
+  // Modifiable : le responsable n'est pas importé, puis la correspondance est rétablie.
+  await page.getByLabel('Destination de la colonne « Responsable »').selectOption('');
+  await expect(page.getByLabel('Destination de la colonne « Responsable »')).toHaveValue('');
+  await expect(page.getByText('Proposé : Responsable')).toBeVisible();
+  await page.getByLabel('Destination de la colonne « Responsable »').selectOption('field:responsable');
+  await expect(page.getByText('Proposé : Responsable')).toBeHidden();
   // Statut sans équivalent automatique : choix humain explicite.
   const suspendue = page.getByLabel('Valeur retenue pour « Suspendue » (Statut)');
   await expect(suspendue.locator('option:checked')).toHaveText('— À choisir —');
@@ -166,7 +172,9 @@ test('projet existant : mise à jour rapprochée, annulation du lot, import de d
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace suite'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace suite');
-  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
+  // Méthode d'exemple des tests : méthode simple + type « Document » (import de documents existants).
+  await api(page, 'methods.importDefinition', { definition: documentsSimpleMethod() });
+  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'exemple.simple_documents' });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Rédiger le cahier des charges', fields: { echeance: '2026-09-30', responsable: 'Alex Durand' } });
 
   // 1. Projet existant, fichier UTF-8 à virgule : rapprochement par titre, changement affiché avant/après.
