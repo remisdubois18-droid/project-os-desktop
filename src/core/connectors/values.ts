@@ -14,7 +14,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/met
 import { jsonEqual } from '../domain/canonical';
 import { displayValue } from '../domain/fields';
 import { findState, findWorkflow } from '../domain/method-model';
-import { convertCell, importTargets, resolveChoice } from '../imports';
+import { importTargets, readTargetCell } from '../imports';
 
 /** Valeur d'une cible : titre (texte), statut ou phase (clé), champ (valeur du champ) ; `null` = vide. */
 export type TargetValue = FieldValue;
@@ -67,37 +67,30 @@ function idIndex(items: Item[]): Map<string, Item> {
 
 export type ReadResult = { ok: true; value: TargetValue } | { ok: false; error: string };
 
-/** Lecture d'une cellule (déjà relue par `readCsvCell` pour un fichier écrit par Project OS). */
+/** Cibles d'un type indexées par clé, calculées une fois par type (pas à chaque cellule). */
+const TARGETS = new WeakMap<ObjectTypeDef, Map<string, ImportTargetOption>>();
+function targetOf(ctx: ValueContext, target: string): ImportTargetOption | undefined {
+  let byKey = TARGETS.get(ctx.type);
+  if (!byKey) TARGETS.set(ctx.type, (byKey = new Map(connectorTargets(ctx.def, ctx.type).map((t) => [t.key, t]))));
+  return byKey.get(target);
+}
+
+/**
+ * Lecture d'une cellule (déjà relue par `readCsvCell` pour un fichier écrit par Project OS) : règle de lecture de
+ * l'import (`readTargetCell`, CH-31), sans copie.
+ */
 export function readTarget(ctx: ValueContext, target: string, raw: string): ReadResult {
-  const trimmed = raw.trim();
-  if (target === 'title') {
-    if (trimmed.length > 500) return { ok: false, error: 'Le titre dépasse 500 caractères.' };
-    return { ok: true, value: trimmed || null };
-  }
-  if (target === 'state' || target === 'phase') {
-    if (!trimmed) return { ok: true, value: null };
-    const values =
-      target === 'state'
-        ? (findWorkflow(ctx.def, ctx.type.key)?.states ?? []).map((s) => ({ key: s.key, label: s.label }))
-        : ctx.def.phases.map((p) => ({ key: p.key, label: p.label }));
-    const resolved = resolveChoice(values, trimmed, ctx.valueMappings?.[target]);
-    if (resolved === undefined) {
-      const what = target === 'state' ? 'Statut' : 'Phase';
-      return { ok: false, error: `${what} inconnu(e) : « ${trimmed} » (valeurs : ${values.map((v) => v.label).join(', ')}).` };
-    }
-    return { ok: true, value: resolved };
-  }
-  const f = fieldOf(ctx.type, target);
-  if (!f) return { ok: false, error: `Champ inconnu : ${target}.` };
+  const t = targetOf(ctx, target);
+  if (!t) return { ok: false, error: `Champ inconnu : ${target}.` };
   const byRef = refIndex(ctx.items);
-  const c = convertCell(f, raw, {
+  const read = readTargetCell(t, fieldOf(ctx.type, target), raw, {
     valueMap: ctx.valueMappings?.[target],
     lookupRef: (ref) => {
       const it = byRef.get(ref.trim().toUpperCase());
       return it ? { id: it.id, typeKey: it.typeKey } : null;
     },
   });
-  return c.error ? { ok: false, error: c.error } : { ok: true, value: c.value };
+  return read.error ? { ok: false, error: read.error } : { ok: true, value: read.value };
 }
 
 const SEPARATOR = /[;,|]/;

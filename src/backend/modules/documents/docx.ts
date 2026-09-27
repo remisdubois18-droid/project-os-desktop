@@ -3,7 +3,7 @@
  * `DocumentFormatAdapter`). Lecture et écriture par l'utilitaire ZIP partagé (`util/zip.ts`) et le traitement
  * XML maîtrisé du noyau (`core/documents`). Aucune dépendance externe, aucun réseau.
  */
-import { existsSync, renameSync, statSync, unlinkSync } from 'node:fs';
+import { copyFileSync, existsSync, renameSync, statSync, unlinkSync } from 'node:fs';
 import type { TemplateFormat, TemplateRemark, TemplateSlot } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import { extractText, inspectPart, paragraphTexts, readControls, Renderer, summarizeInspection, type PartInspection, type ReadControl, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
@@ -197,7 +197,9 @@ export const docxAdapter: DocumentFormatAdapter = {
       removed.push(...found.map((f) => `${f.label} : ${f.value}`));
       return { name: e.name, data: Buffer.from(cleaned, 'utf8') };
     });
-    writeEntries(out, entries);
+    // Rien à retirer : copie à l'identique (mêmes octets, mêmes dates des parties), jamais une archive réécrite.
+    if (removed.length === 0) copyFileSync(source, out);
+    else writeEntries(out, entries);
     return [...new Set(removed)];
   },
 

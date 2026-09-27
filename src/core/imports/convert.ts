@@ -3,6 +3,7 @@
  * Règle : aucune correction silencieuse. Une valeur est convertie seulement si sa lecture est sans ambiguïté ;
  * sinon, une erreur explique le motif (jamais de valeur devinée). Les formats reconnus sont documentés ici.
  */
+import type { ImportTargetOption } from '../contracts/api/imports';
 import type { FieldValue } from '../contracts/entities';
 import type { FieldDef } from '../contracts/method';
 import { displayValue, normalizeFieldValue } from '../domain/fields';
@@ -97,6 +98,47 @@ export interface Converted {
   error: string | null;
   /** Valeurs d'options non reconnues (pour proposer une correspondance). */
   unknown: string[];
+}
+
+/** Longueur maximale d'un titre lu dans un fichier (import, connecteurs). */
+export const TITLE_MAX_LENGTH = 500;
+
+/** Lecture d'une cellule vers une cible : valeur (`null` = vide), texte d'aperçu, motif du refus. */
+export interface CellRead {
+  value: FieldValue;
+  display: string;
+  error: string | null;
+}
+
+/**
+ * Lecture d'une cellule vers une cible titre, référence, statut, phase ou champ : règle unique de l'import et des
+ * connecteurs (CH-31, C-J-4). Titre borné ; statut et phase par leurs correspondances (`resolveChoice`, `''` choisi =
+ * vide) ; champ par `convertCell`. Chaque appelant présente le motif à sa façon (colonne, invitation à choisir).
+ */
+export function readTargetCell(target: Pick<ImportTargetOption, 'kind' | 'label' | 'values'>, field: FieldDef | undefined, raw: string, ctx: ConvertContext = {}): CellRead {
+  const trimmed = raw.trim();
+  switch (target.kind) {
+    case 'title':
+      return trimmed.length > TITLE_MAX_LENGTH
+        ? { value: null, display: trimmed, error: `Le titre dépasse ${TITLE_MAX_LENGTH} caractères.` }
+        : { value: trimmed || null, display: trimmed, error: null };
+    case 'ref':
+      return { value: trimmed || null, display: trimmed, error: null };
+    case 'state':
+    case 'phase': {
+      if (!trimmed) return { value: null, display: '', error: null };
+      const resolved = resolveChoice(target.values, trimmed, ctx.valueMap);
+      if (resolved === undefined) {
+        return { value: null, display: '', error: `${target.label} inconnu(e) : « ${trimmed} » (valeurs : ${target.values.map((v) => v.label).join(', ')}).` };
+      }
+      return { value: resolved, display: target.values.find((v) => v.key === resolved)?.label ?? '', error: null };
+    }
+    case 'field': {
+      if (!field) return { value: null, display: '', error: `Champ inconnu : ${target.label}.` };
+      const c = convertCell(field, raw, ctx);
+      return { value: c.value, display: c.display, error: c.error };
+    }
+  }
 }
 
 /** Convertit une cellule selon la définition du champ. Une cellule vide donne `null`. */

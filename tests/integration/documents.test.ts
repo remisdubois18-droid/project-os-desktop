@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { sha256 } from '../../src/backend/util/hash';
+import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
 import { editDocx, IDENTIFYING_PROPS, readPart, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod, noteMethodRenamed } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -61,6 +62,20 @@ describe('modèles (UC-23, UC-24)', () => {
     expect(sha256(readFileSync(v.absolutePath))).toBe(v.sha256);
     const hist = await app.call('history.list', { entityId: t.id });
     expect(hist[0]).toMatchObject({ action: 'documents.template_imported', data: expect.objectContaining({ summary: expect.stringContaining('8 emplacement(s)') }) });
+  });
+
+  it('aucune métadonnée à retirer : la copie conservée est identique au fichier choisi, octet pour octet (dates des parties comprises)', async () => {
+    // Fichier dont les parties portent une date ancienne : une archive réécrite aurait l'heure courante.
+    const aged = join(env.root, 'ancien.docx');
+    const z = ZipReader.open(templatePath);
+    const entries = z.entries.map((e) => ({ name: e.name, data: z.read(e) }));
+    z.close();
+    const w = new ZipWriter(aged);
+    for (const e of entries) w.add(e.name, e.data, new Date('2020-01-01T00:00:00Z'));
+    w.finish();
+    const t = await app.call('documents.importTemplate', { sourcePath: aged, name: 'Ancien' });
+    expect(t.versions[0]!.notices.join(' ')).not.toContain('Métadonnées identifiantes retirées');
+    expect(sha256(readFileSync(t.versions[0]!.absolutePath))).toBe(sha256(readFileSync(aged)));
   });
 
   it('refuse un fichier qui n’est pas un DOCX, un type non documentaire, une méthode sans version publiée — sans rien écrire', async () => {
