@@ -164,6 +164,24 @@ une transition), méthode, données de génération, références d'objet, valeu
   remplaçables ignorés en silence ; nouvelle version d'un document validé non signalée) ; note de décision et protocole
   Windows/Word ajoutés (section « Relance » en fin de fiche). Vérifications : voir cette section.
 
+- 2026-09-27 00:29 UTC — **LIV-20260927-D-R16 reçu** (décision produit R-16 transmise par la coordination,
+  session `session_01DicSTsgHcvBZyier39WbgU`). Traitement : section « Relance 3 — R-16 » en fin de fiche.
+- 2026-09-27 00:47 UTC — **LIV-20260927-D-MIG reçu** (coordination, commit `d95df47`) : migration livrée modifiée
+  par erreur en `fbb894c` (colonne `scope` ajoutée à `documents.0002_bibliotheque`). Correction : `documents.0002`
+  rétablie à l'identique de `162ce8c` (SQL et description, `git diff 162ce8c` = ajout de 0003 seulement) ; nouvelle
+  migration `documents.0003_portee` (colonne `scope`, défaut `private`) ; tests d'intégration « migration 0003 sur un
+  espace au schéma livré 0002 » et « migrations 0001 → 0002 → 0003 ». Hypothèses renommées D-H1 à D-H3 (le préfixe
+  H- désigne le chantier H).
+- 2026-09-27 00:44 UTC — Compte rendu de la relance 4 envoyé à la coordination (livraison LIV-20260927-0044-D) :
+  déclencheur `trig_01KA16UVvbydsC8qtPmYeTyj` vers `session_01DicSTsgHcvBZyier39WbgU`, `fired_at`
+  2026-09-27T00:44:23Z, `status` `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id` `cse_01DicSTsgHcvBZyier39WbgU` →
+  **livré** ; déclencheur supprimé. Objet : D-Q13, D-Q6, D-Q7, H-3 faits au commit `52de9fd`, preuves.
+- 2026-09-27 00:39 UTC — **LIV-20260927-D-REP reçu** (réponses de la coordination, commit `0f3e73a`). Fusion de
+  l'assemblage ≥ `0f3e73a` ; travaux D-Q13, D-Q6, D-Q7, H-3 réalisés (section « Relance 4 »).
+- 2026-09-27 00:34 UTC — Compte rendu R-16 envoyé à la coordination (livraison LIV-20260927-0034-D) : déclencheur
+  `trig_01SBPL6xpwbXsAWZ24GxowiC` vers `session_01DicSTsgHcvBZyier39WbgU`, `fired_at` 2026-09-27T00:34:54Z,
+  `status` `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id` `cse_01DicSTsgHcvBZyier39WbgU` → **livré** ; déclencheur
+  supprimé. Objet : réalisation R-16 au commit `498fbef`, preuves, hypothèses D-H1 à D-H3, questions D-7 à D-10.
 - 2026-09-27 — **Relance 2** (bibliothèque générique, association facultative, conservation) : voir la section
   « Relance 2 » en fin de fiche ; fusion de l'assemblage `63c344c`. Vérifié : `npm run verify` (312 tests, 24 e2e), `npm run licenses`.
   Session de coordination non joignable depuis ce conteneur : demande D-7 (registre) consignée ici.
@@ -430,12 +448,8 @@ generique.note v1`). Un modèle retiré du catalogue ne peut simplement plus êt
 
 ### Demandes au coordinateur (relance 2)
 
-- **D-7 — Registre des décisions.** Reformuler, dans `DECISIONS.md` / `CLAUDE.md` / `ANALYSE.md` et les fiches, la
-  consigne historique sur un livrable retiré afin qu'elle ne puisse pas être lue comme une interdiction du produit :
-  principe général proposé (à faire valider par le propriétaire, **non validé à ce jour**) : « le retrait ou l'évolution
-  d'un modèle fourni ne réduit jamais la capacité de l'utilisateur à créer, importer, adapter, conserver ou réutiliser
-  ses modèles et documents ; aucune suppression ni conversion automatique ». Ajouter au registre, **comme proposition**
-  : bibliothèque générique anonyme et sans appartenance, association facultative.
+- **D-7 — Registre des décisions.** Répondue (relance 4) : principe directeur et R-16 confirmés et inscrits au registre ;
+  documents du propriétaire non modifiés.
 - **D-8 — Onglet « Documents » d'un projet sans type de document.** `ProjectTab.isAvailable` ne voit que la méthode :
   un projet ayant des documents gérés mais dont la méthode n'a plus de type `document` n'affiche pas l'onglet (les
   documents restent accessibles par l'API et les vues génériques). Proposition : exposer au `ProjectContext` un
@@ -447,9 +461,143 @@ generique.note v1`). Un modèle retiré du catalogue ne peut simplement plus êt
 
 ### Questions ouvertes (relance 2) — aucune n'est une décision validée
 
-- Valider le principe général proposé en D-7 et son inscription au registre.
+- ~~Valider le principe général proposé en D-7~~ : confirmé le 2026-09-27 (principe directeur et R-16, relance 3) ; reste son report au registre par la coordination.
 - Contenu de la bibliothèque générique : les 3 modèles actuels (note, compte rendu, tableau de suivi) sont une
   **proposition** ; en ajouter, en retirer, en renommer ?
 - L'anonymisation doit-elle être proposée par défaut à l'import (aujourd'hui : case décochée, notice affichée) ?
 - Faut-il permettre de changer l'association d'un modèle déjà publié (aujourd'hui refusé : copie proposée, pour ne pas
   altérer les documents déjà générés) ?
+
+## Relance 3 du 2026-09-27 — décision R-16 (modèles génériques)
+
+Référence : message de la coordination LIV-20260927-D-R16 (reçu 00:17 UTC, accusé 00:29 UTC). Cadre : Project OS en
+général, aucun contexte métier, aucune méthode, aucun pack ni territoire particulier.
+
+### Décision de produit confirmée (propriétaire, 2026-09-27)
+
+**Principe directeur « l'outil ne doit pas limiter l'utilisateur » et R-16 — modèles documentaires anonymisés et sans
+appartenance** (identifiants du registre `docs/coordination/REGISTRE_DECISIONS.md` ; réponse en vigueur
+`REP-20260927-0026-R-16`). Décision de produit **confirmée par le propriétaire** le 2026-09-27, dans cette conversation
+et auprès de la coordination (00:14 et 00:26 UTC). Citations du propriétaire dans cette conversation :
+- « je ne veux pas que l'outil limite l'utilisateur » ;
+- « retirer un modèle documentaire ne doit jamais réduire les possibilités de l'utilisateur. Vérifie que l'utilisateur
+  peut créer, importer, modifier, conserver, archiver, restaurer et réutiliser ses propres modèles et documents, même
+  lorsqu'un modèle fourni change ou disparaît d'un catalogue. Ne supprime ni données ni anciens modèles
+  automatiquement » ;
+- « la nouvelle application doit proposer aussi des modèles documentaires ANONYMISÉS et SANS APPARTENANCE. Un modèle de
+  la bibliothèque générique peut exister sans être rattaché à une méthode, un pack, une organisation ou un projet » ;
+- « le principe D-7 est confirmé […] Marque cela comme décision de produit confirmée […] les détails restent révisables ».
+
+Les détails de mise en œuvre restent révisables.
+
+### Hypothèses techniques provisoires (PAS des décisions du propriétaire)
+
+| ID | Hypothèse | Mise en œuvre | Réversibilité |
+|---|---|---|---|
+| D-H1 | Les 3 modèles fournis (note, compte rendu, tableau de suivi) sont des **exemples provisoires et modifiables** | `src/core/documents/library.ts` ; interface « Modèles fournis (exemples modifiables) » | Catalogue à compléter/retirer sans effet sur les copies |
+| D-H2 | Anonymisation **imposée** quand un modèle rejoint la bibliothèque générique ; pour un modèle **privé**, case « Retirer les métadonnées identifiantes » **cochée par défaut** et décochable, avec la liste de ce qui sera retiré affichée avant l'import (D-Q13, choix réversible de la coordination) ; seule la copie est anonymisée, jamais le fichier source | `importTemplate.library` / `metadata`, `copyTemplate.library`, `documents.inspectFile` ; dialogue d'import | Changement de valeur par défaut sans migration |
+| D-H3 | Changer le rattachement d'un modèle **déjà publié** : la version publiée et son rattachement sont conservés ; une **copie** avec un autre rattachement est proposée (« Copier… » → « Une autre méthode ou un autre type ») ; une nouvelle version rattachée ailleurs n'est pas mise en œuvre (le rattachement est au niveau du modèle) | `copyTemplate` avec `methodKey`/`typeKey` ; `associateTemplate` / `dissociateTemplate` refusés (`CONFLICT`) sur un modèle publié | Rattachement par version possible plus tard (migration additive) |
+
+### Couverture de R-16 (point par point) et preuves
+
+| R-16 | Réalisé | Preuves |
+|---|---|---|
+| (a) Contrat | Rattachement facultatif (`methodKey`/`typeKey` nullables) ; `associateTemplate`, `dissociateTemplate` (volontaires) ; `copyTemplate` (même rattachement, aucun, autre, bibliothèque) ; archivage/restauration (`updateTemplate.archived`) ; aperçu sans projet sur valeurs neutres (`‹nom›`) ; `library`, `addFromLibrary` ; filtres `listTemplates.association` / `scope` ; tout est additif (appels existants inchangés) | tests d'intégration du module ; typecheck |
+| (b) Persistance | Migrations additives `documents.0002_bibliotheque` (`origin`, `origin_ref`, `notices`, livrée) et `documents.0003_portee` (`scope`) ; `''` = sans rattachement dans les colonnes existantes ; rien de converti ni supprimé | intégration « migrations 0001 → 0002 → 0003 » (espace ramené au schéma 0001) et « migration 0003 sur un espace au schéma livré 0002 » : réouverture → sauvegarde automatique préalable, modèles, versions (id, statut, empreinte, correspondances), rattachements et documents conservés, génération possible |
+| (c) Anonymat par défaut | À l'import : auteur, dernier modificateur, société, responsable, modèle d'origine, base des liens, propriétés personnalisées, auteurs/initiales des révisions et commentaires retirés **par défaut** de la copie ; notice « Métadonnées identifiantes retirées de cette copie : … » ; conservation = choix explicite (modèle privé) ; bibliothèque : anonymisation imposée ; source jamais modifiée | intégration « import sans rattachement : métadonnées retirées par défaut… » ; unitaires d'anonymisation |
+| (d) Évolution d'un catalogue | Aucun retrait automatique ; signaux `catalogNotices` : méthode retirée (dépréciée), version de méthode plus récente que la publication, modèle fourni retiré ou mis à jour ; modèles restent utilisables, restaurables, copiables | intégration « évolution du catalogue… », « méthode retirée du catalogue… » |
+| (e) Interface | Bibliothèque (modèles fournis : aperçu, ajout) ; import (destination privée/bibliothèque, rattachement facultatif, choix des métadonnées) ; filtre « Sans rattachement » / « Rattachés » / « Bibliothèque générique de l'espace » ; Copier (4 rattachements), Associer, Dissocier, Archiver, **Restaurer** ; bandeaux « Évolution du catalogue » et « À vérifier dans ce fichier » | e2e `documents.spec.ts` « bibliothèque générique… » (aperçu, ajout, copie, rattachement, filtre, dissociation, archivage, restauration, relance) |
+| (f) Tests | Unitaires (anonymisation dont modèle d'origine, bibliothèque anonyme) ; intégration (migration existante, aucun modèle perdu, rattachements conservés, copie, association/dissociation, catalogue) ; e2e Electron réel avec relance | voir « Vérifications » ci-dessous |
+
+Constat de la coordination confirmé par l'audit de la branche intégrée : rattachement obligatoire, pas de copie,
+restauration non visible (« Désarchiver » seulement dans la vue), aucune métadonnée retirée. Tous traités ci-dessus.
+Aucun contrat du noyau modifié (`method.ts`, `entities.ts`, `api/core.ts` intacts).
+
+### Demandes au coordinateur (relance 3) — format de `docs/coordination/README.md`
+
+Les demandes D-7 à D-10 de la relance 2 sont reprises ici au format du protocole (publié après leur rédaction) ; ce
+bloc fait foi.
+
+### D-7 — Principe directeur et modèles génériques au registre
+- Statut : répondue
+- Répondant attendu : propriétaire
+- Pris en charge par : coordination — session_01DicSTsgHcvBZyier39WbgU
+- Posée par : chantier D — session session_01VDbuTkErgLeV7o2RYRo7GQ — branche claude/chantier-d-documents — commit 498fbef — 2026-09-27T00:35Z
+- Session destinataire : session_01VDbuTkErgLeV7o2RYRo7GQ
+- Question exacte : « Le principe "l'outil ne doit pas limiter l'utilisateur" et les modèles documentaires anonymisés et sans appartenance sont-ils à inscrire au registre, et faut-il reformuler les consignes générales existantes ? »
+- Contexte : question reformulée en termes généraux (sans référence à une méthode, une organisation ni un territoire particulier).
+- Options : —
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : REP-20260927-0040-D-7 — confirmé (décision du propriétaire, 00:26 UTC), inscrit au registre (R-16) ; `CLAUDE.md`, `DECISIONS.md`, `ANALYSE.md` sont des documents du propriétaire et ne sont pas modifiés par D.
+- Historique des réponses : REP-20260927-0040-D-7
+
+### D-8 — Onglet « Documents » d'un projet sans type de document
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier D — session session_01VDbuTkErgLeV7o2RYRo7GQ — branche claude/chantier-d-documents — commit cc83eee — 2026-09-27T00:35Z
+- Session destinataire : session_01VDbuTkErgLeV7o2RYRo7GQ
+- Question exacte : « Comment afficher l'onglet "Documents" d'un projet qui a des documents gérés alors que sa méthode n'a plus de type de trait `document` (`ProjectTab.isAvailable` ne voit que la méthode) ? »
+- Contexte : après une migration où un type perd le trait, les documents restent accessibles par l'API (test « type qui perd le trait document ») et dans les vues génériques, mais l'onglet n'apparaît pas.
+- Options : (1) indicateur « le module a des données pour ce projet » dans `ProjectContext` ; (2) `isAvailable` asynchrone.
+- Bloqué : l'affichage de l'onglet dans ce seul cas.
+- Peut continuer : tout le reste.
+- Réponse en vigueur : REP-20260927-0040-D-8 — retenue (option 1), écart EC-21 de la coordination ; D l'utilisera dans `isAvailable` à sa publication.
+- Historique des réponses : REP-20260927-0040-D-8
+
+### D-9 — Plan de migration : trait retiré d'un type utilisé
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier D — session session_01VDbuTkErgLeV7o2RYRo7GQ — branche claude/chantier-d-documents — commit cc83eee — 2026-09-27T00:35Z
+- Session destinataire : session_01VDbuTkErgLeV7o2RYRo7GQ
+- Question exacte : « Le plan de migration (UC-14) peut-il signaler un type qui perd un trait (document, réunion, risque…) alors que des objets l'utilisent, comme il signale un type supprimé ? »
+- Contexte : `core/domain/migration.ts` bloque la suppression d'un type utilisé, mais un retrait de trait passe sans signal.
+- Options : ajouter un changement « trait retiré » à `MigrationPlan` (contrat du noyau : coordination).
+- Bloqué : rien dans D.
+- Peut continuer : tout.
+- Réponse en vigueur : REP-20260927-0040-D-9 — retenue, écart EC-22 (coordination).
+- Historique des réponses : REP-20260927-0040-D-9
+
+### D-10 — Impact documentaire dans le Studio
+- Statut : rattachée
+- Rattachée à : D-Q10 (fait par le chantier G, intégré dans la coordination en `89561c8`)
+- Posée par : chantier D — session session_01VDbuTkErgLeV7o2RYRo7GQ — branche claude/chantier-d-documents — commit cc83eee — 2026-09-27T00:35Z
+- Question exacte : « Afficher `documents.checkMethodVersion` sur un brouillon de méthode dans le Studio avant publication. »
+- Contexte : vérifié fonctionnel sur un brouillon (test d'intégration).
+
+### Vérifications (relance 3)
+
+Après fusion de `origin/claude/cool-curie-c6snmd` (`1e7af4f`, protocole de coordination, version 0.2.0) :
+- `npm run verify` → typecheck OK, frontières conformes, 33 fichiers / 315 tests Vitest, 24 parcours e2e Electron réels
+  (Linux, xvfb, dont `documents.spec.ts` : bibliothèque, filtre, dissociation, archivage, restauration, relance) ;
+- `npm run licenses` → OK, aucune dépendance ajoutée ;
+- relecture indépendante python-docx/lxml des paquets de bibliothèque et d'une copie anonymisée (relance 2).
+Non vérifié : ouverture dans Word sous Windows (aucune session ne l'a fait).
+
+Statut honnête : réalisé et vérifié sur la branche `claude/chantier-d-documents` ; **intégration et vérification sur
+l'assemblage de coordination à faire par la coordination**.
+
+## Relance 4 du 2026-09-27 — réponses de la coordination (LIV-20260927-D-REP)
+
+Cadre général uniquement : aucune référence à une méthode, une organisation ou un territoire particulier (vérifié par
+`grep` sur la fiche : les sections récentes n'en contiennent plus ; la seule trace est la mention, au point 4 de la note
+de la relance 1, qu'une référence antérieure a été retirée).
+
+| Réponse | Nature | Travaux D | Preuves |
+|---|---|---|---|
+| D-7, D-Q11 : principe directeur et modèles génériques | décision du propriétaire (confirmée, 00:26 UTC) | aucun (documents du propriétaire non modifiés) | — |
+| D-Q12 : garder les trois modèles de la bibliothèque | choix technique provisoire (classé par le propriétaire) | aucun | `library.ts` inchangé |
+| D-Q14 : copie pour changer l'association d'un modèle publié | choix technique provisoire | aucun (déjà en place) | intégration « association puis dissociation… » |
+| D-Q13 : case d'anonymisation cochée par défaut, notice de ce qui sera retiré, décochable ; copie seule anonymisée | choix technique réversible (coordination) | case cochée par défaut ; `documents.inspectFile` (inspection sans écriture) ; liste « Seront retirées de la copie : … » dans le dialogue | intégration « inspection avant import… » ; e2e « tableau de bord… import : ce qui sera retiré » |
+| D-Q6 : « version validée » = version en place au passage à un état `done` ; afficher le libellé de l'état | confirmé | `DocumentDetail.lastValidatedStateLabel` ; badge « Version validée : v1 (état « Validée ») » | intégration « parcours complet » ; e2e ci-dessus |
+| D-Q7 : encart au tableau de bord | retenu | `FeatureModule.cockpitCards` : encart « Documents à examiner » (version postérieure à la validation, fichier modifié hors application) ; vues génériques après EC-09 (coordination) | e2e « tableau de bord : encart « Documents à examiner »… » |
+| D-8, D-9 | retenues (EC-21, EC-22) | à reprendre quand la coordination publiera l'indicateur | — |
+| H-3 (chantier H) : provenance à l'import d'un document | demande transmise | `documents.importFile.origin` facultatif `{ kind: 'import', importId, sourceLabel }`, enregistré par le noyau sur l'objet document | intégration « provenance d'un document importé (H-3) » |
+
+Vérifications (après fusion de `origin/claude/cool-curie-c6snmd` en `cb19038`, qui intègre déjà les relances 1 à 3 de
+D) : `npm run verify` → typecheck OK, frontières conformes, 34 fichiers / 332 tests Vitest, 27 parcours e2e Electron
+réels (Linux, dont 3 parcours `documents.spec.ts` avec relance) ; `npm run licenses` → OK, aucune dépendance ajoutée.
+Word sous Windows : non vérifié. Statut : relance 4 réalisée et vérifiée sur la branche D ; intégration de la
+relance 4 sur l'assemblage à faire par la coordination.

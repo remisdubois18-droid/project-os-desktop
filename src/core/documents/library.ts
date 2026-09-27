@@ -110,6 +110,8 @@ const IDENTIFYING_ELEMENTS: Record<string, string> = {
   'cp:lastModifiedBy': 'Dernière modification par',
   'Company': 'Société',
   'Manager': 'Responsable',
+  'Template': 'Modèle d’origine',
+  'HyperlinkBase': 'Base des liens',
 };
 /** Attributs d'auteur (révisions, commentaires, personnes). */
 const IDENTIFYING_ATTRS = ['w:author', 'w:initials', 'w15:author', 'w15:userId', 'w15:providerId'];
