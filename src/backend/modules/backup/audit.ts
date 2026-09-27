@@ -4,7 +4,7 @@
  */
 import type { AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
 import type { Change } from '../../../core/contracts/entities';
-import { toCsv } from '../../../core/backup/csv';
+import { toCsv } from '../../../core/domain/csv';
 import type { Db } from '../../db/sqlite';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';

@@ -183,17 +183,3 @@ export function tableFromRecords(parsed: CsvParseResult): CsvTable {
   }
   return { headers, headerLine: header.line, rows, emptyLines, issues: parsed.issues };
 }
-
-/**
- * Échappe une valeur pour un CSV (séparateur donné) : guillemets si nécessaire, guillemets doublés. Une valeur qui
- * commence par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot est préfixée d'une apostrophe, pour qu'un tableur
- * ne l'exécute pas comme une formule (même règle que `core/backup/csv.ts` ; contrôle des chevauchements, CH-05).
- */
-export function csvCell(value: string, delimiter: ImportDelimiter = ';'): string {
-  const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /["\r\n]/.test(text) || text.includes(delimiter) || /^\s|\s$/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-export function toCsv(rows: string[][], delimiter: ImportDelimiter = ';'): string {
-  return rows.map((r) => r.map((c) => csvCell(c, delimiter)).join(delimiter)).join('\r\n') + '\r\n';
-}

@@ -17,10 +17,11 @@ import type {
   ImportTarget,
 } from '../../../core/contracts/api/imports';
 import type { MethodVersionSummary } from '../../../core/contracts/entities';
-import { compareSemver } from '../../../core/domain/semver';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { DELIMITER_LABELS } from '../../../core/imports/csv';
+import { latestPublishedMethods } from '../projects/method-choices';
 import { BatchReport } from './BatchReport';
 
 export const STATUS_LABELS: Record<ImportRowStatus, string> = {
@@ -33,7 +34,6 @@ export const STATUS_LABELS: Record<ImportRowStatus, string> = {
 const STATUS_TONES: Record<ImportRowStatus, string> = { create: 'success', update: 'info', unchanged: 'neutral', skip: 'neutral', error: 'warning' };
 const DECISION_LABELS: Record<ImportDecision, string> = { create: 'Créer', update: 'Mettre à jour', skip: 'Ignorer' };
 const ENCODING_LABELS: Record<string, string> = { 'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'utf-16le': 'UTF-16' };
-const DELIMITER_LABELS: Record<string, string> = { ';': 'point-virgule', ',': 'virgule', '\t': 'tabulation' };
 const CSV_FILTERS = [
   { name: 'Fichiers CSV, texte ou classeurs XLSX', extensions: ['csv', 'txt', 'tsv', 'xlsx'] },
   { name: 'Tous les fichiers', extensions: ['*'] },
@@ -46,15 +46,6 @@ function omit(settings: ImportSettings, ...keys: (keyof ImportSettings)[]): Impo
   const copy = { ...settings };
   for (const k of keys) delete copy[k];
   return copy;
-}
-
-function latestPublished(methods: MethodVersionSummary[]): MethodVersionSummary[] {
-  const byKey = new Map<string, MethodVersionSummary>();
-  for (const m of methods.filter((x) => x.status === 'published')) {
-    const cur = byKey.get(m.key);
-    if (!cur || compareSemver(m.version, cur.version) > 0) byKey.set(m.key, m);
-  }
-  return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 }
 
 function StepIndicator({ step }: { step: Step }) {
@@ -93,7 +84,7 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
 
-  const methodChoices = useMemo(() => latestPublished(methods.data ?? []), [methods.data]);
+  const methodChoices = useMemo(() => latestPublishedMethods(methods.data ?? []), [methods.data]);
   const selectedProjectId = fixedProjectId ?? (projectId || projects.data?.[0]?.id || '');
   const selectedMethod = methodKey || methodChoices[0]?.key || '';
   const selectedMethodVersion = methodChoices.find((m) => m.key === selectedMethod)?.version;

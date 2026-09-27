@@ -3,7 +3,7 @@
  * par le noyau (une seule implémentation, voir aussi tests/unit/forms.test.ts).
  */
 import { describe, expect, it } from 'vitest';
-import type { FieldDef, FormLayoutDef, ObjectTypeDef } from '../../src/core/contracts/method';
+import { FormLayoutSchema, type FieldDef, type FormLayoutDef, type ObjectTypeDef } from '../../src/core/contracts/method';
 import { formSections } from '../../src/core/domain/method-model';
 import { forgetField, moveFieldToSection } from '../../src/core/studio/form-layout';
 
@@ -16,7 +16,11 @@ describe('aides d’édition des sections', () => {
     layout = moveFieldToSection(layout, 'a', 's2');
     expect(layout.sections.map((s) => s.fields)).toEqual([['b'], ['c', 'a']]);
     layout = forgetField(layout, 'b');
-    expect(layout.sections.map((s) => s.fields)).toEqual([[], ['c', 'a']]);
+    // Section vidée retirée : le résultat reste conforme au contrat (au moins un champ par section).
+    expect(layout.sections.map((s) => [s.key, s.fields])).toEqual([['s2', ['c', 'a']]]);
+    expect(FormLayoutSchema.safeParse(layout).success).toBe(true);
+    // Dernier champ retiré : plus aucune section ; l'appelant retire alors le bloc `form`.
+    expect(forgetField(forgetField(layout, 'c'), 'a').sections).toEqual([]);
   });
 
   it('le rendu est celui du noyau : un champ retiré des sections reste affiché dans « Autres informations »', () => {

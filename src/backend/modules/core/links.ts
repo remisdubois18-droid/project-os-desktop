@@ -111,8 +111,17 @@ export class LinkService {
       const row = this.s.db.get<LinkRow>('SELECT * FROM links WHERE id = ?', id);
       if (!row) throw notFound('Lien', id);
       this.s.projects.assertWritable(this.s.projects.get(row.project_id));
+      // Projet de la cible lu avant la suppression, pour tracer une dépendance entre projets comme à sa création
+      // (`toProjectId`, demande F-6 / F-9) ; une cible supprimée logiquement garde son projet.
+      const target = this.s.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', row.to_id);
       this.s.db.run('DELETE FROM links WHERE id = ?', id);
-      this.s.record({ projectId: row.project_id, entityKind: 'link', entityId: id, action: 'deleted', data: { fromId: row.from_id, toId: row.to_id, kind: row.kind } });
+      this.s.record({
+        projectId: row.project_id,
+        entityKind: 'link',
+        entityId: id,
+        action: 'deleted',
+        data: { fromId: row.from_id, toId: row.to_id, kind: row.kind, ...(target && target.project_id !== row.project_id ? { toProjectId: target.project_id } : {}) },
+      });
       return null;
     });
   }

@@ -12,9 +12,10 @@ dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de
 | D — Documents | [D-documents.md](D-documents.md) | `claude/chantier-d-documents` | `session_01VDbuTkErgLeV7o2RYRo7GQ` | UC-23 à UC-28 | **intégré** le 2026-09-26 (fusion de `5d048bb`) ; relances intégrées le 2026-09-27 (fusions de `162ce8c` et `4633a51`) |
 | E — Risques et budget | [E-risques-budget.md](E-risques-budget.md) | `claude/chantier-e-risques-budget` | `session_01SPjCdKvM9NuAHk4y9qwkM8` | UC-17, UC-18 | **intégré** le 2026-09-26 (fusion de `e1981ed`) ; relance 2 (`9b3c804`) intégrée le 2026-09-27 (`e64cd5b`) |
 | F — Portefeuille | [F-portefeuille.md](F-portefeuille.md) | `claude/chantier-f-portefeuille` | `session_0174ajFbPeCozgKbKr8p3Zgm` | UC-21 | **intégré** le 2026-09-26 (fusion de `1db69d6`) ; relance (`27ee8a4`) intégrée le 2026-09-27 (`2715b19`, conflit résolu) |
-| G — Studio 2 | [G-studio-2.md](G-studio-2.md) | `claude/chantier-g-studio-2` | `session_01EH1Lst7xDfpzM5mu6YJLm1` | UC-08 (formulaires), UC-11 (formules), UC-13, E-3, D-3 | **intégré** le 2026-09-27 (fusion de `c28c9ca`, `89561c8`) ; clos |
+| G — Studio 2 | [G-studio-2.md](G-studio-2.md) | `claude/chantier-g-studio-2` | `session_01EH1Lst7xDfpzM5mu6YJLm1` | UC-08 (formulaires), UC-11 (formules), UC-13, E-3, D-3 ; maintenance du Studio v1 | **intégré** le 2026-09-27 (fusion de `c28c9ca`, `89561c8`) ; **clos** : fichiers du Studio repris par la coordination (CTRL-10) |
 | H — Import | [H-import.md](H-import.md) | `claude/chantier-h-import` | `session_01X5Y37pc8Cgf8nDRpad6wmc` | UC-06 | **intégré** le 2026-09-27 (fusions jusqu'à `9ca0b14`) ; clos pour cette vague |
-| Coordination | `STATUS.md` | `claude/cool-curie-c6snmd` | session de coordination | UC-09 (exécution), UC-19, UC-20, UC-22 (faits) ; intégration E ; Studio (B-3, UC-08, UC-11) | en cours |
+| CTRL — Contrôle des chevauchements | [controle/FICHE.md](controle/FICHE.md) | `claude/youthful-brown-6f5hvz` | `session_01BSSctPtZnNSbC9rsWRW8X1` | transversal (aucun UC) : registre des responsabilités, procédure, contrôle automatique | **intégré** le 2026-09-27 (fusion de `a8ed693`, `11e8e3a`) ; clos ; registre et procédure adoptés par la coordination, qui tient le registre |
+| Coordination | `STATUS.md` | `claude/cool-curie-c6snmd` | `session_01DicSTsgHcvBZyier39WbgU` | contrats, noyau, écrans du noyau, méthodes fournies, intégration, suivi ; UC-09 (exécution), UC-14, UC-15, UC-19, UC-20, UC-22 ; Studio depuis la clôture de G (CTRL-10) ; registre des responsabilités | en cours |
 
 Session de coordination : `session_01DicSTsgHcvBZyier39WbgU`. Les sessions sont consultables dans claude.ai/code.
 Intégration : la coordination fusionne chaque branche dans `claude/cool-curie-c6snmd` après `npm run verify` sur
@@ -46,6 +47,16 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 11. **Migrations** : une migration intégrée dans la branche de coordination ou diffusée dans un installateur n'est
    jamais modifiée ni renommée ; tout changement de schéma passe par une nouvelle migration. Le test
    `tests/unit/migrations-frozen.test.ts` fige le SQL des migrations diffusées.
+12. **Contrôle des chevauchements** (adopté le 2026-09-27, réponse CTRL-2) : avant de lancer ou relancer un
+   chantier, d'élargir un périmètre ou d'intégrer une branche, la coordination applique
+   `docs/chantiers/controle/PROCEDURE.md` (contrôle automatique `npm run overlaps` et revue indépendante en lecture
+   seule). Un chevauchement non résolu bloque la partie concernée, pas le reste. Chaque fonction a un seul
+   responsable, inscrit au registre `docs/chantiers/controle/REGISTRE_RESPONSABILITES.md`, que seule la coordination
+   modifie ; `npm run check` comprend le contrôle statique (`lint:overlaps`).
+13. **Périmètre** : un chantier n'élargit jamais seul son périmètre ni ne reprend une fonction d'un autre chantier ;
+   il le demande. Toute modification des fichiers d'un chantier actif est annoncée dans le journal de sa fiche ; toute
+   demande qui vise les fichiers d'un autre chantier est recopiée par la coordination dans la fiche du destinataire
+   et livrée à sa session. Avant d'affirmer qu'une fonction manque, chercher aussi dans les branches non intégrées.
 
 ## Suites données aux demandes (2026-09-26)
 

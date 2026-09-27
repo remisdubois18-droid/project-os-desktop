@@ -1,7 +1,7 @@
 /**
  * Exemples de types de réunion GÉNÉRIQUES, proposés comme point de départ modifiable d'un bloc
  * `modules.meetings` (Studio, méthode de l'utilisateur). Ils ne sont appliqués à aucune méthode
- * fournie et ne portent aucune règle métier propre à une organisation (aucune règle Exempleville) :
+ * fournie et ne portent aucune règle métier propre à une organisation :
  * seulement des intitulés de sections et d'ordre du jour, tous renommables ou supprimables.
  */
 import type { MeetingsConfig } from '../contracts/api/meetings';

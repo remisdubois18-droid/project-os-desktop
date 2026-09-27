@@ -36,8 +36,8 @@ votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant
     - REP-20260927-0014-R-16 : décision ;
     - REP-20260927-0026-R-16 : portée de la confirmation précisée.
 
-    Critères ajoutés à UC-23 et UC-24 ; travaux livrés par le chantier D (LIV-20260927-D-R16), **intégration et
-    vérification sur l'assemblage en cours**.
+    Critères ajoutés à UC-23 et UC-24 ; travaux livrés par le chantier D (LIV-20260927-D-R16), intégrés et vérifiés
+    sur l'assemblage (`31c6089`, `f1b790d` ; `npm run verify`) ; ouverture dans Word non vérifiée (recette Windows).
 
 ## Les cinq décisions à vous soumettre en priorité
 
@@ -114,11 +114,12 @@ votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant
 | R-12 | Capacité par projet ou partagée (F-4) | proposé | Les deux coexistent et l'écran dit laquelle est utilisée. **Reco** : décider avec R-03 (ressources rattachées aux comptes) | Rattachement par migration | non |
 | R-13 | Types de réunion par défaut (C) | proposé | Types génériques actuels du module, ou types plus riches (comité de pilotage, point d'équipe…). **Reco** : attendre vos types, sans règle propre à une organisation | Configuration de méthode | non |
 | R-14 | Sauvegardes (A-1, A-2) | proposé | Espace restauré : même identifiant (actuel) ou copie avec nouvel identifiant ; sauvegardes automatiques : toutes gardées (actuel) ou purge des N plus anciennes. **Reco** : ajouter « restaurer comme copie » ; purge seulement au-delà d'un nombre que vous fixez | Réversible ; une purge supprime des fichiers : jamais sans votre accord | non |
+| CTRL-5 | Consigne commune dans `CLAUDE.md` (contrôle des chevauchements, proposée par la session de contrôle) | proposé | Ajouter à la section « Construction » : « Avant de lancer, d'élargir ou d'intégrer un chantier, applique la procédure de contrôle des chevauchements (`docs/chantiers/controle/PROCEDURE.md`) ; chaque fonction a un seul responsable, inscrit au registre (`docs/chantiers/controle/REGISTRE_RESPONSABILITES.md`) ; cherche aussi dans les branches non intégrées avant d'affirmer qu'une fonction manque. » ; ou ne rien ajouter (la règle 12 des chantiers l'impose déjà aux sessions qui lisent `docs/chantiers/README.md`). **Reco** : ajouter, car toutes les sessions lisent `CLAUDE.md` | `CLAUDE.md` est votre document : la coordination ne le modifie pas sans votre réponse ; retirable à tout moment | non |
 | R-15 | Packs d'organisation : méthodes et modèles (A7) | reporté | Rien n'est construit tant qu'une source officielle n'est pas désignée (voir R-02) ; les modèles génériques restent possibles (R-16) | — | non (V1 générique) |
 
 ## Hypothèses réversibles en vigueur (sans décision de votre part)
 
 DOCX d'abord ; un utilisateur par espace ; ressource = nom libre d'un champ personne ; date prévue des jalons
-facultative ; version de travail 0.2.0 sous le nom provisoire « Project OS » ; installateur non signé ; aucune valeur
+facultative ; version de travail 0.3.0 sous le nom provisoire « Project OS » ; installateur non signé ; aucune valeur
 d'exemple (seuils, catégories, statuts) dans les méthodes fournies ; onglet « Dépendances » pour toute méthode
 (REP-20260927-0020-F-7).

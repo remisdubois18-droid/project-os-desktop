@@ -90,9 +90,10 @@ export function useBackupProgress(active: boolean): BackupProgress | null {
   return progress;
 }
 
-/** Vrai si l'erreur correspond à une annulation demandée par la personne. */
+/** Vrai si l'erreur correspond à une annulation demandée par la personne (code `CANCELLED`, réponse A-8). */
 export function isCancelled(e: unknown): boolean {
-  return !!(e as { details?: { cancelled?: unknown } } | null)?.details?.cancelled;
+  const err = e as { code?: unknown; details?: { cancelled?: unknown } } | null;
+  return err?.code === 'CANCELLED' || !!err?.details?.cancelled;
 }
 
 /** Barre de progression accessible et bouton d'annulation. */

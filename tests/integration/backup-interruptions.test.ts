@@ -288,7 +288,7 @@ describe('espace ouvert préservé pendant les opérations longues', () => {
     const running = app.call('backup.restore', { path: archive, directory: join(parent, 'Copie') });
     while (!(await app.call('backup.progress'))?.doneBytes) await new Promise((x) => setTimeout(x, 1));
     expect(await app.call('backup.cancel')).toEqual({ cancelled: true });
-    await expect(running).rejects.toMatchObject({ code: 'CONFLICT', details: { cancelled: true } });
+    await expect(running).rejects.toMatchObject({ code: 'CANCELLED', details: { cancelled: true } });
     expect(existsSync(parent)).toBe(false);
     expect(await app.call('history.list', { limit: 1000 })).toEqual(eventsBefore);
     await app.call('items.create', { projectId, typeKey: 'action', title: 'Toujours utilisable' });

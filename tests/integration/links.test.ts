@@ -33,6 +33,21 @@ describe('dépendances entre projets (UC-21)', () => {
 
     const created = (await app.call('history.list', { projectId: p2 })).find((e) => e.entityKind === 'link');
     expect(created?.data).toMatchObject({ kind: 'depends_on', toProjectId: p1 });
+
+    // Suppression : même trace de la cible que la création (demande F-9), aucun événement dans le projet amont.
+    await app.call('links.delete', { id: link.id });
+    const deleted = (await app.call('history.list', { projectId: p2 })).find((e) => e.entityKind === 'link' && e.action === 'deleted');
+    expect(deleted?.data).toEqual({ fromId: bascule.id, toId: serveurs.id, kind: 'depends_on', toProjectId: p1 });
+    expect((await app.call('history.list', { projectId: p1 })).filter((e) => e.entityKind === 'link')).toEqual([]);
+  });
+
+  it('suppression d’un lien interne au projet : pas de projet cible dans la trace', async () => {
+    const a = await app.call('items.create', { projectId: p1, typeKey: 'action', title: 'A' });
+    const b = await app.call('items.create', { projectId: p1, typeKey: 'action', title: 'B' });
+    const link = await app.call('links.create', { projectId: p1, fromId: a.id, toId: b.id, kind: 'depends_on' });
+    await app.call('links.delete', { id: link.id });
+    const deleted = (await app.call('history.list', { projectId: p1 })).find((e) => e.entityKind === 'link' && e.action === 'deleted');
+    expect(deleted?.data).toEqual({ fromId: a.id, toId: b.id, kind: 'depends_on' });
   });
 
   it('refuse les autres genres de lien entre projets et un élément source d’un autre projet', async () => {

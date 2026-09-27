@@ -4,14 +4,9 @@ import type { ImportBatch, ImportBatchDetail, ImportOutcome } from '../../../cor
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+// Libellés des résultats : table unique du module (`src/core/imports/report.ts`, aussi utilisée par le compte rendu CSV).
+import { OUTCOME_LABELS } from '../../../core/imports/report';
 
-export const OUTCOME_LABELS: Record<ImportOutcome, string> = {
-  created: 'Créé',
-  updated: 'Mis à jour',
-  unchanged: 'Inchangé',
-  skipped: 'Ignoré',
-  error: 'En erreur',
-};
 const OUTCOME_TONES: Record<ImportOutcome, string> = { created: 'success', updated: 'info', unchanged: 'neutral', skipped: 'neutral', error: 'warning' };
 
 export function countsText(b: ImportBatch): string {

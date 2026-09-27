@@ -4,8 +4,9 @@
  *
  * Absence de bloc = module non configuré pour la méthode (Risques, Finance) ou configuration par défaut du module
  * (Réunions). « Partir de l'exemple recommandé » reprend les configurations d'exemple des modules
- * (`core/risks/recommended.ts`, `core/finance/recommended.ts`, `DEFAULT_MEETINGS_CONFIG`) : ce sont des EXEMPLES
- * génériques à valider par un humain, aucune règle propre à une organisation.
+ * (`core/risks/recommended.ts`, `core/finance/recommended.ts`, `core/meetings/examples.ts`) : ce sont des EXEMPLES
+ * génériques à valider par un humain, aucune règle propre à une organisation. Une seule source d'exemple par module
+ * (contrôle des chevauchements, CH-09).
  */
 import type { BudgetTypeConfig, FinanceConfig, WorkloadTypeConfig } from '../contracts/api/finance';
 import type { MeetingsConfig, MeetingTypeConfig, MinutesSectionConfig } from '../contracts/api/meetings';
@@ -14,7 +15,8 @@ import type { Issue } from '../contracts/errors';
 import type { FieldDef, FieldType, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { validateFinanceConfig } from '../finance/config';
 import { withRecommendedFinance } from '../finance/recommended';
-import { DEFAULT_MEETINGS_CONFIG, DEFAULT_MEETING_TYPE, validateMeetingsConfig } from '../meetings/config';
+import { DEFAULT_MEETING_TYPE, validateMeetingsConfig } from '../meetings/config';
+import { exampleMeetingsConfig } from '../meetings/examples';
 import { validateRisksConfig } from '../risks/config';
 import { withRecommendedRisks } from '../risks/recommended';
 import { uniqueKey } from './editing';
@@ -66,7 +68,7 @@ export function startFromRecommended(def: MethodDefinition, id: EditableModule):
   if (moduleBlock(def, id) !== undefined) return def;
   if (id === 'risks') return withRecommendedRisks(def);
   if (id === 'finance') return withRecommendedFinance(def);
-  return setModuleBlock(def, 'meetings', structuredClone(DEFAULT_MEETINGS_CONFIG));
+  return setModuleBlock(def, 'meetings', exampleMeetingsConfig());
 }
 
 /** Problèmes d'un bloc, par les validateurs des modules (les mêmes que `risks.validateConfig`, etc.). */

@@ -1,6 +1,6 @@
 /** Compte rendu d'un lot d'import (UC-06) : texte CSV lisible par un tableur (séparateur `;`). */
 import type { ImportBatchDetail, ImportOutcome } from '../contracts/api/imports';
-import { toCsv } from './csv';
+import { csvLines } from '../domain/csv';
 
 export const OUTCOME_LABELS: Record<ImportOutcome, string> = {
   created: 'Créé',
@@ -30,5 +30,5 @@ export function reportRows(batch: ImportBatchDetail): string[][] {
 }
 
 export function reportCsv(batch: ImportBatchDetail): string {
-  return toCsv(reportRows(batch), ';');
+  return csvLines(reportRows(batch), ';');
 }

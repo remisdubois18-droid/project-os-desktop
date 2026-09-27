@@ -9,6 +9,7 @@ import { validateMethodDefinition } from '../../src/core/domain/method-validatio
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { validateRisksConfig } from '../../src/core/risks/config';
+import { EXAMPLE_MEETINGS_CONFIG } from '../../src/core/meetings/examples';
 import {
   addSection,
   disableForm,
@@ -78,7 +79,10 @@ describe('mise en page des formulaires (UC-08)', () => {
   it('opérations de la coordination : déplacer un champ, oublier un champ supprimé', () => {
     const layout = addSection(enableForm(action), 'Planification', ['debut']).form!;
     expect(moveFieldToSection(layout, 'echeance', 'planification').sections[1]!.fields).toEqual(['debut', 'echeance']);
-    expect(forgetField(layout, 'debut').sections[1]!.fields).toEqual([]);
+    // Section vidée retirée dès l'aide d'édition (contrôle des chevauchements, CH-02) : jamais de section vide.
+    const forgotten = forgetField(layout, 'debut');
+    expect(forgotten.sections.map((s) => s.key)).toEqual([layout.sections[0]!.key]);
+    expect(forgotten.sections.every((s) => s.fields.length > 0)).toBe(true);
     // L'éditeur retire la section vidée pour rester conforme au contrat.
     expect(placeField(addSection(enableForm(action), 'Planification', ['debut']), 'debut', null).form!.sections).toHaveLength(1);
   });
@@ -130,6 +134,9 @@ describe('blocs de modules (E-3)', () => {
     expect(moduleBlockIssues(finance, 'finance')).toEqual([]);
     const meetings = startFromRecommended(def, 'meetings');
     expect(moduleBlockIssues(meetings, 'meetings')).toEqual([]);
+    // Une seule source d'exemple pour les réunions : les exemples génériques du module (CH-09), copiés.
+    expect(meetings.modules?.meetings).toEqual(EXAMPLE_MEETINGS_CONFIG);
+    expect(meetings.modules?.meetings).not.toBe(EXAMPLE_MEETINGS_CONFIG);
     // Bloc déjà présent : aucun changement.
     expect(startFromRecommended(risks, 'risks')).toBe(risks);
   });

@@ -1,6 +1,6 @@
 /** Chantier A — règles pures du format de sauvegarde et de l'export CSV. */
 import { describe, expect, it } from 'vitest';
-import { csvCell, toCsv } from '../../src/core/backup/csv';
+import { csvCell, toCsv } from '../../src/core/domain/csv';
 import { compareEntries, isExcludedFromBackup, isSafeEntryPath, migrationCompatibility, parseBackupManifest } from '../../src/core/backup/format';
 
 const h = (c: string) => c.repeat(64);

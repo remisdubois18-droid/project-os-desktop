@@ -1,7 +1,8 @@
 # Chantier D — Documents : modèles, génération, versions, divergences
 
 - **Branche** : `claude/chantier-d-documents` (créée depuis `origin/claude/cool-curie-c6snmd`)
-- **UC** : UC-23, UC-24, UC-25, UC-26, UC-27, UC-28 ; étape « document » du parcours transversal 1
+- **UC** : UC-23, UC-24, UC-25, UC-26, UC-27, UC-28 ; étape « document » du parcours transversal 1 ; UC-06 pour la
+  provenance « import » de `documents.importFile` (demande H-3, relance 3)
 - **Dépend de** (lecture seule) : objets et workflows du noyau (`items.*`), méthodes (`methods.*`), fichiers de
   l'espace (`files/`), `shell.openPath` (restreint à l'espace), utilitaire ZIP partagé `src/backend/util/zip.ts`
 

@@ -9,15 +9,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
-
-function latestByKey(methods: MethodVersionSummary[]): MethodVersionSummary[] {
-  const byKey = new Map<string, MethodVersionSummary>();
-  for (const m of methods.filter((x) => x.status === 'published')) {
-    const cur = byKey.get(m.key);
-    if (!cur || compareSemver(m.version, cur.version) > 0) byKey.set(m.key, m);
-  }
-  return [...byKey.values()].sort((a, b) => (a.origin === b.origin ? a.name.localeCompare(b.name, 'fr') : a.origin === 'builtin' ? -1 : 1));
-}
+import { latestPublishedMethods } from './method-choices';
 
 function MethodSummary({ record }: { record: MethodVersionRecord | undefined }) {
   if (!record) return null;
@@ -50,7 +42,7 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const choices = useMemo(() => latestByKey(methods.data ?? []), [methods.data]);
+  const choices = useMemo(() => latestPublishedMethods(methods.data ?? []), [methods.data]);
   const selectedKey = methodKey ?? choices[0]?.key ?? null;
   const versions = (methods.data ?? []).filter((m) => m.key === selectedKey && m.status === 'published').sort((a, b) => compareSemver(b.version, a.version));
   const selectedVersion = version ?? versions[0]?.version ?? null;
