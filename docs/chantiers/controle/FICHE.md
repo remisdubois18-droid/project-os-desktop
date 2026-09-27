@@ -22,7 +22,7 @@ les changements nécessaires sont les questions CTRL-1 à CTRL-10 ci-dessous.
 ## Résultats livrés
 
 1. Audit daté des chevauchements, classé par urgence, avec preuves : `audit-2026-09-27.md`.
-2. Registre des responsabilités (un responsable par fonction, chevauchements connus CH-01 à CH-21) :
+2. Registre des responsabilités (un responsable par fonction, chevauchements connus CH-01 à CH-22) :
    `REGISTRE_RESPONSABILITES.md` (distinct du registre des décisions `docs/coordination/REGISTRE_DECISIONS.md`).
 3. Procédure obligatoire en trois moments et consigne de l'agent de revue indépendant : `PROCEDURE.md`.
 4. Contrôle automatique et tests : `scripts/controle/check-overlaps.mjs`, `scripts/controle/overlaps-lib.mjs`,
