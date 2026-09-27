@@ -195,3 +195,85 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   confirmée, état, historique, retrait motivé), e2e `tests/e2e/connectors.spec.ts`. Défaut trouvé par l'e2e et
   corrigé : le choix d'un conflit s'affichait seulement au retour de l'analyse (bouton radio contrôlé par la réponse)
   → choix affichés tout de suite. Questions J-1 à J-3 consignées (aucune bloquante).
+- 2026-09-27 — fusion de `origin/claude/cool-curie-c6snmd` (`c0c8c51`, EC-22) sans conflit ; libellés du module
+  préfixés `SYNC_…` (homonymes signalés par `check-overlaps --chantier J`, désormais sans constat). Compte rendu
+  final ci-dessous.
+
+## Compte rendu final (2026-09-27)
+
+**UC couvert** : UC-39 (« Expert : connecter un outil externe. Correspondances et système maître sont explicites ;
+conflit, erreur de synchronisation et reprise sont visibles »), par des connecteurs **par fichiers** (V1, aucun
+réseau ni compte). Statut proposé : **en développement → prêt pour intégration**, sous réserve de J-4 (un test de
+la coordination). Rien n'est « terminé » avant l'intégration vérifiée par la coordination.
+
+**Résultat vérifié**
+
+1. Tableur d'échange CSV bidirectionnel : connexion (fichier, type, colonne des références, colonne et maître de
+   chaque champ), première synchronisation (export, ou rapprochement d'un fichier existant par `buildPlan`), puis
+   comparaison à trois points ; conflits tranchés un à un (Project OS / fichier / ignorer ; un conflit non tranché
+   bloque sa ligne seulement) ; lignes nouvelles créées sur décision ; ligne disparue ou objet supprimé signalés,
+   jamais retirés sans choix explicite ; erreurs par ligne expliquées (valeur illisible, contrôle bloquant, condition
+   de transition) par les fonctions pures du noyau ; application par les services du noyau avec `correlationId` ;
+   provenance `connector` sur les objets créés ; décision arrivant dans un état terminé confirmée à part.
+2. Agenda ICS sortant (RFC 5545) : échéances d'actions (`roleDate` rôle `due`), dates prévues des jalons de phase,
+   réunions (`date`, sinon `start`) ; événements journée entière, UID stables, `SEQUENCE` incrémentée, fichier
+   modifié hors de Project OS signalé puis remplacé à la confirmation (version précédente conservée).
+3. Section d'espace « Connecteurs » (création, modification, analyse, application, état : dernière synchronisation,
+   échec et cause, conflits en attente, lignes en erreur ; historique détaillé ; retrait motivé) et onglet de projet
+   « Connecteurs » affiché seulement pour un projet qui a une connexion (EC-21).
+4. Échec sans effet partiel : transaction ; fichier écrit en dernier (contrôle d'empreinte, copie de la version
+   précédente sous `files/connectors/<connexion>/`, fichier temporaire puis renommage ; verrou d'un tableur expliqué) ;
+   l'échec est tracé avec sa cause ; reprendre = relancer l'analyse. Empreinte d'analyse (fichier, objets, connexion,
+   choix) : une analyse périmée est refusée.
+5. Historique du projet lisible (`data.summary`) ; événements d'une synchronisation corrélés ; trace immuable
+   (`connector_syncs`, déclencheurs).
+
+**Fichiers** (tous attribués) : `src/core/contracts/api/connectors.ts` ; `src/core/connectors/{values,spreadsheet,
+ics,calendar,index}.ts` ; `src/backend/modules/connectors/{index,migrations,service,files}.ts` (migration
+`connectors.0001_init`) ; `src/renderer/features/connectors/{index.tsx,ConnectorsPage.tsx,ConnectionForm.tsx,
+SyncPanel.tsx,SyncHistory.tsx,ProjectConnectorsTab.tsx,labels.ts,connectors.css}` ; `tests/unit/connectors.test.ts`
+(23 tests) ; `tests/integration/connectors.test.ts` (11 tests) ; `tests/e2e/connectors.spec.ts` (1 parcours) ; cette
+fiche. Aucun autre fichier modifié ; aucune dépendance ajoutée (`package.json` et `package-lock.json` inchangés).
+
+**Réutilisations (aucune réécriture)** : `src/core/imports/**` (`decodeBytes`, `detectDelimiter`, `readTable`,
+`convertCell`, `resolveChoice`, `importTargets`, `suggestMapping`, `statePath`, `buildPlan`) ; `csvLines`,
+`CSV_BOM`, `readCsvCell` de `src/core/domain/csv.ts` (J relit ses propres fichiers par `readCsvCell`, un fichier
+tiers tel quel à la première synchronisation) ; `roleDate` ; `applyFieldPatch`, `initialFieldValues`,
+`missingRequired`, `applyFormulas`, `evaluateRules`, `checkTransition` ; `ZipWriter` non utilisé (pas d'XLSX, J-2).
+Aucun rejeu en transaction annulée ; ni `simulate` ni `applyRow` de l'import recopiés.
+
+**Commandes exécutées et résultats**
+
+- `npm ci` puis `npm run verify` au lancement : code 0 (475 tests, 35 e2e).
+- `npx vitest run tests/unit/connectors.test.ts tests/integration/connectors.test.ts` : 34 tests passés ; mutation
+  volontaire de la détection de conflit → 2 échecs (tests probants), correction remise.
+- `node scripts/run-e2e.mjs tests/e2e/connectors.spec.ts tests/e2e/tranche1.spec.ts` : 4 passés (liste des onglets
+  de `tranche1` inchangée).
+- `node scripts/controle/check-overlaps.mjs --chantier J` (après `git fetch --all`) : aucun constat, verdict « aucun
+  chevauchement trouvé ».
+- `npm run verify` sur la branche (`e30376d`, coordination `c0c8c51` fusionnée) : **1 échec**,
+  `tests/integration/module-data.test.ts:29` (assertion `toEqual({ documents: false })` de la coordination, qui ne
+  tolère pas le `hasProjectData` demandé à J par LIV-20260927-0248-J-EC21) ; 514 autres tests passés ; e2e non lancés
+  par `verify` à cause de cet échec.
+- Même commit, arbre temporaire avec le seul correctif proposé en J-4 (3 assertions ciblées sur `documents`, non
+  commité) : `npm run verify` **code 0** — 515 tests, 38 e2e, chevauchements : aucun.
+- `npm run licenses` : code 0.
+
+**Limites (assumées, documentées)**
+
+- Tableur d'échange en CSV seulement (UTF-8 avec BOM à l'écriture, séparateur du fichier conservé) : un `.xlsx` est
+  refusé avec une invite à enregistrer en CSV (question J-2). Lignes vides du fichier non conservées à la réécriture ;
+  en-têtes vides ou en double renommés comme à l'import (« Colonne N », « X (2) »).
+- Nombres écrits au format décimal à point (`1234.5`, relu à l'identique) ; une cellule non associée qui commence par
+  `-`, `=`, `+` ou `@` est neutralisée par `csvCell` (apostrophe) à la réécriture, sauf un nombre simple.
+- Maître par champ : une modification faite du côté non maître est remplacée par la valeur du maître, montrée et
+  expliquée ligne par ligne dans l'analyse (jamais en silence) ; seules les modifications des deux côtés sont des
+  conflits à trancher.
+- Agenda : événements journée entière (pas d'heure de réunion dans le modèle de méthode fourni) ; un objet annulé,
+  supprimé ou sans date disparaît du fichier (signalé), sans `STATUS:CANCELLED`.
+- Un seul type d'objet par connexion ; une connexion par fichier ; fichier hors du dossier de l'espace.
+- Qui peut confirmer une synchronisation relève des droits (R-03), non implémentés.
+
+**Décisions encore ouvertes** : J-1 (libellés du Journal), J-2 (XLSX), J-3 (documentation partagée), J-4 (test
+`module-data`, seul obstacle à `verify` vert) ; connecteur réseau vers un outil précis : décision R-18 du
+propriétaire (non reposée).
