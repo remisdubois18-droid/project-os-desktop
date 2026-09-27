@@ -1,0 +1,42 @@
+/* Module Connecteurs — classes préfixées « connectors- » (ne pas modifier styles.css). */
+.connectors-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 14px; }
+.connectors-card h2 { font-size: 1.1rem; margin: 0; }
+.connectors-card h3 { font-size: 1rem; margin: 6px 0 0; }
+.connectors-card p { margin: 0; }
+.connectors-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.connectors-fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin: 0; display: grid; gap: 8px; }
+.connectors-fieldset legend { font-weight: 600; padding: 0 4px; }
+.connectors-fieldset .hint { color: var(--muted); font-size: 0.85rem; margin: 0; }
+.connectors-radios { display: flex; flex-wrap: wrap; gap: 16px; }
+.connectors-radios label, .connectors-check { display: inline-flex; gap: 6px; align-items: center; }
+.connectors-decisions { align-items: flex-start; }
+.connectors-file { display: flex; gap: 8px; align-items: center; }
+.connectors-file input { flex: 1; }
+.connectors-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.connectors-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.connectors-mapping input, .connectors-mapping select, .connectors-rows select { width: auto; max-width: 100%; }
+.connectors-state { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.connectors-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 16px; margin: 0; }
+.connectors-facts dt { color: var(--text-2); font-size: 0.85rem; }
+.connectors-facts dd { margin: 0; overflow-wrap: anywhere; }
+.connectors-caption { caption-side: top; text-align: left; padding: 8px 12px; font-weight: 600; }
+.connectors-counts { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; }
+.connectors-counts li { padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.connectors-changes { margin: 0; display: grid; gap: 6px; }
+.connectors-changes dt { font-weight: 600; }
+.connectors-changes dd { margin: 0; }
+.connectors-resolution { border: 1px dashed var(--warning); border-radius: var(--radius); padding: 6px 10px; margin: 4px 0 0; display: grid; gap: 4px; }
+.connectors-resolution legend { font-size: 0.85rem; padding: 0 4px; }
+.connectors-resolution label { display: inline-flex; gap: 6px; align-items: center; }
+.connectors-messages { margin: 4px 0 0; padding-left: 16px; display: grid; gap: 2px; }
+.connectors-error { color: var(--danger); }
+.connectors-warning { color: var(--warning); }
+.connectors-row-error { background: #fff5f5; }
+.connectors-row-conflict { background: #fffaf0; }
+.connectors-done { font-weight: 600; }
+.connectors-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.connectors-history > li { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; display: grid; gap: 4px; }
+.connectors-history-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.connectors-rows td { vertical-align: top; }
+@media (max-width: 900px) { .connectors-grid { grid-template-columns: minmax(0, 1fr); } }
+.connectors .badge-danger { background: var(--danger-soft); border-color: #f1b8b2; color: var(--danger); }
