@@ -1,5 +1,5 @@
 /** Extensions déclaratives (UC-38) au niveau de l'API, sur un espace réel. */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
@@ -450,5 +450,60 @@ describe('relance 2 du moment C', () => {
     expect(result.extension.state).toBe('active');
     expect((await app.call('methods.get', { key: EXT_METHOD_KEY, version: '1.0.0' })).status).toBe('published');
     expect(result.extension.contributions.every((c) => !c.disabledByExtension)).toBe(true);
+  });
+});
+
+describe('relance 3 du moment C', () => {
+  const share = async () => app.call('methods.importDefinition', { definition: neutralMethod('2.0.0', 'partage.suivi', 'Suivi partagé') });
+  const exportedEvents = async (ref: string) => (await app.call('history.list', { entityId: ref })).filter((e) => e.action === 'exported');
+
+  it('NOUVEAU-R2-1 : méthode introuvable ou identifiant de contribution trop long → refus avant tout export, rien d’inscrit', async () => {
+    await share();
+    const before = await events();
+    const target = file('introuvable.posext');
+    await expect(
+      app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'X', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }, { key: 'partage.absente', version: '1.0.0' }], templates: [] }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const longKey = `partage.${'k'.repeat(90)}`;
+    await app.call('methods.importDefinition', { definition: neutralMethod('1.0.0', longKey, 'Clé longue') });
+    const afterImport = await events();
+    await expect(
+      app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'X', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }, { key: longKey, version: '1.0.0' }], templates: [] }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await exportedEvents('partage.suivi@2.0.0')).toEqual([]);
+    expect(await events()).toBe(afterImport);
+    expect(afterImport).toBeGreaterThan(before);
+    expect(existsSync(target)).toBe(false);
+  });
+
+  it('NOUVEAU-R2-1 : écriture impossible à la destination après l’export → `extensions.create_failed` inscrit, rien de partiel', async () => {
+    await share();
+    const target = file('bloquee.posext');
+    mkdirSync(`${target}.part`); // l'écriture de l'archive échoue après l'export de la méthode
+    await expect(
+      app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [] }),
+    ).rejects.toBeInstanceOf(PosError);
+    expect(existsSync(target)).toBe(false);
+    const exported = await exportedEvents('partage.suivi@2.0.0');
+    expect(exported).toHaveLength(1);
+    const failed = (await app.call('history.list', { entityId: 'partage.suivi' })).find((e) => e.action === 'extensions.create_failed')!;
+    expect(failed).toBeDefined();
+    expect((failed.data as { path: string; summary: string }).path).toBe(target);
+    expect((failed.data as { summary: string }).summary).toMatch(/échouée.*aucune archive écrite/);
+  });
+
+  it('NOUVEAU-R2-3 : modèle présentant des problèmes (emplacement dans un lien) → création refusée sans rien écrire', async () => {
+    const src = writeDocx(join(env.root, 'lien.docx'), `<w:p><w:r><w:t>{{projet}} </w:t></w:r><w:hyperlink r:id="rId9"><w:r><w:t>{{site}}</w:t></w:r></w:hyperlink></w:p>`, 'x');
+    const tpl = await app.call('documents.importTemplate', { sourcePath: src, name: 'Avec lien' });
+    const before = await events();
+    const target = file('probleme.posext');
+    const err = (await app
+      .call('extensions.create', { targetPath: target, id: 'partage.modeles', name: 'Modèles', version: '1.0.0', methods: [], templates: [{ templateId: tpl.id, anonymize: true }] })
+      .catch((e: unknown) => e)) as PosError;
+    expect(err).toMatchObject({ code: 'VALIDATION' });
+    expect(err.message).toMatch(/refusés à l’installation/);
+    expect(JSON.stringify(err.details)).toMatch(/Avec lien.*lien hypertexte/);
+    expect(existsSync(target)).toBe(false);
+    expect(await events()).toBe(before);
   });
 });
