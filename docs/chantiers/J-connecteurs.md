@@ -233,6 +233,10 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   `edb7a08`), revue du moment C sans chevauchement, UC-39 « vérifié » sous Linux (Windows non vérifié). Chantier J clos
   pour cette vague ; points restants (NOUVEAU-J4-1 à J4-7, EC-30, CH-31) repris par la coordination, qui maintient
   désormais les fichiers des connecteurs. Dernier changement poussé sur `claude/chantier-j-connecteurs`.
+- 2026-09-27 — **Annotation de la coordination** (fiche close, revue du moment C des relances 3 et 4, NOUVEAU-J4-5) : le
+  test cité « ligne plus large que l'en-tête » (tableau de la relance 4, NOUVEAU-J3-5) est le test unitaire de
+  `tests/unit/connectors.test.ts` sur la colonne des références placée après l'enregistrement le plus large ; dans la
+  section « Relance 4 », lire « les relances » au lieu de « la relances ». Accusé de clôture intégré (`9b959c6`).
 
 ## Relance du 2026-09-27 (LIV-20260927-0409-J-RELANCE, points C-J-5 à C-J-11)
 

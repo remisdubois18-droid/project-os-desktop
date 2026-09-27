@@ -440,4 +440,4 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheur : `trig_0188SdXa6j6bdgdsmx7iGtum`, tiré puis supprimé.
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T07:45:53.720617351Z`,
   `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
-- Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0745-J-CLOTURE reçu »).
+- Résultat : **livrée**. Accusé de réception : **reçu** (fiche J : 2026-09-27T07:46:24Z ; commit `9b959c6`, 2026-09-27T07:46:24Z, fiche seule, intégré).
