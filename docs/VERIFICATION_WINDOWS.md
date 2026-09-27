@@ -13,12 +13,12 @@ Un succès sous Wine n'aurait de toute façon pas valeur de preuve sur Windows.
 
 ## Option A — Recette courte (environ 15 minutes, aucun outil de développement)
 
-**Version à vérifier : 0.2.0**, construite dans le Cloud depuis le commit `692ebaa` de `claude/cool-curie-c6snmd`
-(installateur `Project-OS-Setup-0.2.0.exe`, SHA-256 `9B7A0613988DD186F2AEE77D535FE0D2D9ED5D47E0981C0A00E385887B535C99`).
-L'installateur 0.1.0 transmis auparavant ne contient ni les documents ni les modules récents : ne pas l'utiliser pour
-cette recette. **Rien de ce qui suit n'est vérifié sur Windows tant que vous ne l'avez pas exécuté.**
+**Version à vérifier : 0.3.0**, construite dans le Cloud depuis le commit `cb19038` de `claude/cool-curie-c6snmd`
+(installateur `Project-OS-Setup-0.3.0.exe`, SHA-256 `02203DB7E30556DE8DEEE709C31BFFFB76F19CD3AD360FFD5474EB7538160E86`). Elle contient le Studio 2 (chantier G), la
+bibliothèque de modèles génériques (chantier D, décision R-16) et l'onglet « Dépendances » pour toute méthode. Les
+installateurs 0.1.0 et 0.2.0 sont périmés : ne pas les utiliser pour cette recette. **Rien de ce qui suit n'est vérifié sur Windows tant que vous ne l'avez pas exécuté.**
 
-Fichiers : les 4 morceaux `Project-OS-Setup-0.2.0.exe.part1` à `.part4`, `assembler-installateur.cmd`, et
+Fichiers : les morceaux `Project-OS-Setup-0.3.0.exe.part1`, `.part2`, etc., `assembler-installateur.cmd`, et
 `exemple-methode-documentaire.json` (aussi dans le dépôt : `docs/exemples/`). Il vous faut Microsoft Word.
 
 ### 1. Installation et parcours de base
@@ -26,7 +26,7 @@ Fichiers : les 4 morceaux `Project-OS-Setup-0.2.0.exe.part1` à `.part4`, `assem
 | # | Action | Résultat attendu |
 |---|---|---|
 | 1 | Placer les fichiers dans un même dossier, double-cliquer `assembler-installateur.cmd` | [« Installateur reconstitué et vérifié », empreinte affichée] |
-| 2 | Lancer `Project-OS-Setup-0.2.0.exe` ; si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires → Exécuter quand même** (installateur non signé, décision R-05) | [Installation dans votre profil, sans droits administrateur] |
+| 2 | Lancer `Project-OS-Setup-0.3.0.exe` ; si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires → Exécuter quand même** (installateur non signé, décision R-05) | [Installation dans votre profil, sans droits administrateur] |
 | 3 | Lancer « Project OS » depuis le menu Démarrer | [Écran « Créer un espace de travail », aucune connexion demandée] |
 | 4 | Créer l'espace « Recette » (dossier proposé) | [Menu latéral « Espace : Recette »] |
 | 5 | « Nouveau projet » → « Méthode simple » → Continuer → nom « Essai » → Créer | [Badge « Méthode simple · v1.3.0 »] |
@@ -39,12 +39,22 @@ Fichiers : les 4 morceaux `Project-OS-Setup-0.2.0.exe.part1` à `.part4`, `assem
 |---|---|---|
 | 8 | Menu « Méthodes » → « Importer un pack… » → Parcourir… → `exemple-methode-documentaire.json` → Importer | [« Méthode simple — exemple documentaire » v1.0.0 au catalogue ; c'est un **exemple non validé**] |
 | 9 | Dans Word : nouveau document contenant deux lignes `Projet : {{projet}}` et `Rédacteur : {{redacteur}}` ; enregistrer en `Modèle recette.docx` | [Fichier .docx enregistré] |
-| 10 | Menu « Modèles de documents » → « Importer un modèle… » → Parcourir… → `Modèle recette.docx` ; Méthode = « Méthode simple — exemple documentaire (1.0.0) » ; Importer | [Modèle « Modèle recette » : 2 emplacements détectés] |
+| 10 | Menu « Modèles de documents » → « Importer un modèle… » → Parcourir… → `Modèle recette.docx` ; Méthode = « Méthode simple — exemple documentaire (1.0.0) », Type de document = « Document » ; laisser la case « Retirer les métadonnées identifiantes… » telle qu'elle est proposée ; Importer | [Modèle « Modèle recette » : 2 emplacements détectés ; les métadonnées identifiantes éventuelles du fichier sont signalées] |
 | 11 | « Donnée pour « projet » » = « Projet — Nom » ; « Donnée pour « redacteur » » = « Document — Rédacteur » ; « Enregistrer les correspondances » puis « Publier la version 1 » | [« Publiée v1 »] |
 | 12 | « Nouveau projet » → « Méthode simple — exemple documentaire » → nom « Recette Word » → Créer ; onglet « Documents » → « Générer un document » → Générer | [DOC-1, version 1 ; « Rédacteur » signalé comme valeur absente] |
 | 13 | « Ouvrir pour modifier » | [**Word s'ouvre** sur le document : « Projet : Recette Word » et un marqueur surligné « [Valeur absente : Document — Rédacteur] »] |
 | 14 | Dans Word, remplacer « Recette Word » par « Recette Word modifiée » (à l'intérieur de la zone du champ), enregistrer, fermer Word, revenir dans Project OS (sinon bouton « Vérifier les fichiers modifiés ») | [Version 2 « Modifiée hors application » ; écart « projet » présenté avec sa provenance, sans correction automatique] |
 | 15 | Fermer puis relancer Project OS, rouvrir le projet, onglet Documents, sélectionner DOC-1 | [Versions 1 et 2 conservées ; « Consulter la version 1 » l'ouvre dans Word en lecture seule] |
+
+### 3. Modèle générique de la bibliothèque dans Word (UC-23, décision R-16)
+
+Ces modèles sont fabriqués par l'application elle-même : c'est leur première ouverture dans Word.
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| 16 | « Modèles de documents » → « Bibliothèque générique » → « Aperçu » de « Note (modèle générique) » → « Ajouter à mes modèles » | [Modèle ajouté « Sans association », origine « Bibliothèque générique (generique.note v1) »] |
+| 17 | Dans ce modèle : Méthode = « Méthode simple — exemple documentaire (1.0.0) », Type de document = « Document » → « Associer ». Relier `titre` → « Document — Titre », `projet` → « Projet — Nom », `reference` → « Document — Référence », `redacteur` → « Document — Rédacteur », `date` → « Date de génération », `objet` → « Document — Description », `contenu` → « Projet — Description » ; « Enregistrer les correspondances » puis « Publier la version 1 » | [« Publiée v1 »] |
+| 18 | Projet « Recette Word » → Documents → « Générer un document » avec ce modèle → « Ouvrir pour modifier » ; dans Word : Fichier → Informations | [Word ouvre le document **sans message de réparation** ; aucun auteur ni société renseignés dans les propriétés] |
 
 Transmettez à la coordination les numéros d'étape en écart (une capture d'écran suffit) : c'est la preuve attendue
 pour R-01 et R-10 du registre de décisions (`docs/coordination/REGISTRE_DECISIONS.md`).
