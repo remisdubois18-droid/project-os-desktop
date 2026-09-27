@@ -159,7 +159,8 @@ configuré dans le Studio ne demande aucune migration de schéma.
   passerait par le même dispatcher (contrôle des droits centralisé à ajouter avec UC-36).
 - Modèles de documents : le contenu actif d'un DOCX (macros, objets incorporés ou ActiveX, ressources externes chargées à
   l'ouverture) n'est jamais exécuté par l'application ; il est détecté à l'inspection et n'entre dans l'espace que sur
-  confirmation explicite (écart EC-31), faute de quoi l'import est refusé sans rien écrire.
+  confirmation explicite (écart EC-31), faute de quoi l'import est refusé sans rien écrire ; une extension qui apporte un tel
+  modèle est refusée dès son inspection (aucune confirmation possible par ce chemin).
 
 ## 7 bis. Modules intégrés
 
