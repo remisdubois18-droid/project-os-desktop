@@ -393,7 +393,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheur : `trig_01RppRDZTywDkzuujGhUjASM`, tiré puis supprimé.
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T06:05:38.803410828Z`,
   `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
-- Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0605-J-RELANCE3 reçu »).
+- Résultat : **livrée**. Accusé de réception : **reçu** (fiche J : 2026-09-27T06:05:54Z ; commit `ec70404`, 2026-09-27T06:10:19Z).
 
 ### LIV-20260927-0614-I-RELANCE4 — Intégration de la relance 3 de I, revue du moment C, relance 4
 - Expéditeur : coordination. Destinataire : `session_01ANMFnwm1563gqy1ZdHoxgW`, branche `claude/chantier-i-extensions`.
@@ -417,7 +417,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheur : `trig_01E4MqL9hvAH3AVcxWUm9Eqk`, tiré puis supprimé.
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T06:47:53.425307475Z`,
   `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
-- Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0646-J-RELANCE4 reçu »).
+- Résultat : **livrée**. Accusé de réception : **reçu** (fiche J : 2026-09-27T06:48:08Z ; commit `c080d54`, 2026-09-27T06:50:39Z).
 
 ### LIV-20260927-0726-I-RELANCE5 — Intégration de la relance 4 de I, revue du moment C, relance 5
 - Expéditeur : coordination. Destinataire : `session_01ANMFnwm1563gqy1ZdHoxgW`, branche `claude/chantier-i-extensions`.

@@ -342,3 +342,33 @@ très courte.
 | EC-33 (contrôle ciblé R-16 du propriétaire) | Création d'une extension : « Anonymiser « modèle » » et « modèles anonymisés » pour un simple retrait des métadonnées ; installation : modèle ajouté à la bibliothèque sans invitation à relire son contenu | Relance 5 : « Retirer les métadonnées identifiantes de « modèle » », avertissement de relecture du contenu visible (texte, noms, logos, images) avant partage, même invitation à l'installation d'un modèle dans la bibliothèque ; test |
 
 C-I-6, C-I-7, C-I-10, CH-29 et EC-31 ne demandent rien à I.
+
+## Moment C — intégration des relances 3 et 4 du chantier J (2026-09-27)
+
+Revue en lecture seule par un agent distinct de la coordination, sur la branche `claude/chantier-j-connecteurs` (tête
+`450ef94` ; relance 3 : `ec70404`, `ce413a2`, `bd5a589` ; relance 4 : `db8d5ab`, `c080d54`, `2c5be2b`, `450ef94` ; fusions
+sans adaptation) et les têtes `4b33b55`, `c61bdac` puis `09fa98d` de l'assemblage. Contrôle automatique `--chantier J` :
+« aucun chevauchement trouvé », seul constat à examiner `STATUT_CONTRADICTOIRE` ; fusions à blanc sans conflit
+(`b54fd55` : 622 tests, 43 e2e, licences ; `c61bdac` + J refaite par la revue : 637 tests, 44 e2e, licences) ;
+13 essais réels par l'API (référence écrite dans une cellule vide, fichier protégé en écriture, `.part` de
+l'utilisateur voisin, échec provoqué par un dossier `.project-os-tmp`, fichier réécrit puis fichier créé,
+ligne plus large que l'en-tête, changement de type, phase et valeur par défaut, encodage) ; 16 mutations utiles,
+13 détectées. Périmètre : 13 fichiers, tous attribués à J ; seul chemin d'écriture : `writeFileAtomic`.
+
+**Verdict : aucun chevauchement trouvé.** CH-11 (partie J) corrigé et testé ; NOUVEAU-J3-2 levé (l'annonce
+correspond aux octets écrits) ; NOUVEAU-J2-1 et J2-2 toujours levés ; NOUVEAU-J3-1, J3-3, J3-4 et J3-5 traités.
+Intégration sur la tête courante (`bd59c1a`, vérifiée : `npm run verify`, 648 tests, 45 parcours e2e ; licences). **UC-39 « vérifié » (Linux)** ; Windows non vérifié.
+**Clôture de J** : plus rien de bloquant à lui confier.
+
+| Constat | Objet | Décision de la coordination |
+|---|---|---|
+| CH-11 (partie J) | Écriture du fichier d'échange par `writeFileAtomic` corrigée ; `.part` de l'utilisateur conservé ; fichier protégé refusé | **Résolu** pour la partie J (intégration vérifiée) |
+| Contrat `connectors.*` | `ConnectorFileOutcome`, champ `fileOutcome` (issue réelle d'un échec) | Additif, inscrit au journal des contrats ; limite : une trace antérieure à la relance 3 dont la restauration avait échoué se relit « intact » |
+| NOUVEAU-J4-1 | « Fichier créé » : formulation exacte à l'essai, sans test | Accepté sur la preuve de l'essai ; test repris par la coordination avec les suites de l'aide commune |
+| NOUVEAU-J4-2 | Aide commune : si le temporaire est un dossier, le nettoyage lève une erreur brute et le message d'échec est perdu | Coordination : nettoyage protégé, test |
+| NOUVEAU-J4-3 | Aide commune : un fichier remplacé perd ses droits (0600 → 0644) ; défaut antérieur aux relances | Décision de la coordination : le fichier remplacé garde les droits de la cible ; test |
+| NOUVEAU-J4-4 | `tests/unit/files.test.ts` : deux assertions visent encore `<cible>.part` | Coordination : viser `<cible>` + `TEMP_SUFFIX` |
+| NOUVEAU-J4-5 | Fiche : un nom de test cité inexact, une coquille | Annotation de la coordination (fiche close) |
+| NOUVEAU-J4-6, J4-8 | Garde d'encodage non provoquée par un test ; libellé du refus d'un fichier protégé | Information, aucune action |
+| NOUVEAU-J4-7 | Colonne des références placée après l'enregistrement le plus large : l'en-tête reçoit une cellule vide (relue « Colonne 3 ») ; une valeur hors colonne, en erreur à la première synchronisation, est ensuite proposée à la création sur décision humaine | Effet confirmé par la coordination : rien n'est écrasé, l'humain décide |
+| CH-26, CH-29, CH-31 | Partages acceptés, non touchés | Aucune action pour J ; EC-30 et CH-31 restent à la coordination |
