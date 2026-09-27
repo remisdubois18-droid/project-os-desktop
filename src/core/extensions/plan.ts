@@ -1,0 +1,154 @@
+/**
+ * Plan d'installation d'une extension (UC-38) : pour chaque contribution, ce qui sera ajouté, ce qui existe déjà et
+ * ce qui est refusé, et la situation de l'extension (nouvelle, mise à jour, réinstallation, version plus ancienne).
+ * Logique pure : les faits de l'espace sont lus par le module (aperçu des packs par `studio.readPack`, inspection des
+ * modèles par `documents.inspectFile`, contributions déjà installées) et passés ici.
+ *
+ * Règles : aucun remplacement silencieux (une version de méthode déjà présente avec un autre contenu est refusée,
+ * jamais remplacée) ; une clé de méthode déjà utilisée dans l'espace hors de cette extension est signalée ; une
+ * version plus ancienne que la version installée est refusée ; une contribution identique ne crée aucun doublon.
+ */
+import type {
+  ExtensionFinding,
+  ExtensionInstallMode,
+  ExtensionManifest,
+  ExtensionState,
+  InspectedContribution,
+} from '../contracts/api/extensions';
+import type { PackPreview } from '../contracts/api/studio';
+import { compareSemver } from '../domain/semver';
+
+export interface MethodFacts {
+  contributionId: string;
+  /** Aperçu du pack par `studio.readPack`, ou erreur de lecture (pack illisible, altéré…). */
+  preview: PackPreview | null;
+  readError: string | null;
+  /** Versions de la même clé déjà présentes dans l'espace et apportées par CETTE extension. */
+  ownVersions: string[];
+}
+
+export interface TemplateFacts {
+  contributionId: string;
+  inspection: { slots: number; problems: string[]; identifying: string[] } | null;
+  readError: string | null;
+  /** Modèle déjà installé par cette extension avec le même fichier (même empreinte), s'il existe encore. */
+  existingTemplateId: string | null;
+}
+
+export interface InstallPlanInput {
+  manifest: ExtensionManifest;
+  /** Extension déjà connue de l'espace : version, état, contributions mises hors service par sa désactivation. */
+  installed: { version: string; state: ExtensionState; disabledContributions: number } | null;
+  methods: MethodFacts[];
+  templates: TemplateFacts[];
+}
+
+export interface InstallPlan {
+  mode: ExtensionInstallMode;
+  contributions: InspectedContribution[];
+  findings: ExtensionFinding[];
+}
+
+export function installMode(manifestVersion: string, installed: { version: string } | null): ExtensionInstallMode {
+  if (!installed) return 'new';
+  const c = compareSemver(manifestVersion, installed.version);
+  return c > 0 ? 'upgrade' : c === 0 ? 'reinstall' : 'downgrade';
+}
+
+export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
+  const { manifest } = input;
+  const findings: ExtensionFinding[] = [];
+  const mode = installMode(manifest.version, input.installed);
+  if (mode === 'downgrade') {
+    findings.push({
+      severity: 'blocking',
+      code: 'downgrade',
+      message: `La version ${input.installed!.version} de cette extension est déjà installée ; la version ${manifest.version} est plus ancienne et n’est pas installée (rien n’est remplacé).`,
+    });
+  }
+  if (mode === 'upgrade') {
+    findings.push({
+      severity: 'info',
+      code: 'upgrade',
+      message: `Mise à jour de la version ${input.installed!.version} vers ${manifest.version} : les nouvelles versions de méthodes s’ajoutent aux précédentes ; les projets existants restent sur leur version (migration explicite).`,
+    });
+  }
+  if (input.installed?.state === 'uninstalled') {
+    const n = input.installed.disabledContributions;
+    findings.push({
+      severity: 'info',
+      code: 'reinstall_uninstalled',
+      message: `Cette extension avait été désinstallée : elle sera de nouveau active${n > 0 ? ` et ses ${n} contribution(s) mise(s) hors service par sa désactivation seront remises en service` : ''}.`,
+    });
+  }
+  if (input.installed?.state === 'disabled') {
+    findings.push({
+      severity: 'blocking',
+      code: 'disabled',
+      message: 'Cette extension est désactivée dans l’espace : réactivez-la avant d’en installer une autre version (rien n’est remis en service sans votre décision).',
+    });
+  }
+
+  const methods = new Map(input.methods.map((m) => [m.contributionId, m]));
+  const templates = new Map(input.templates.map((t) => [t.contributionId, t]));
+  const contributions: InspectedContribution[] = manifest.contributions.map((c) => {
+    if (c.kind === 'method') {
+      const f = methods.get(c.id);
+      const base = { ...c, template: null };
+      if (!f || !f.preview) {
+        const message = `Pack de méthode illisible : ${f?.readError ?? 'aucune information'}`;
+        findings.push({ severity: 'blocking', code: 'method_pack', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
+        return { ...base, method: null, action: 'refused', message };
+      }
+      const p = f.preview;
+      const method = { key: p.key, version: p.version, name: p.name, summary: p.summary };
+      if (p.issues.length > 0) {
+        const message = `La méthode « ${p.name} » contient ${p.issues.length} erreur(s) de validation : elle ne peut pas être installée.`;
+        findings.push({ severity: 'blocking', code: 'method_invalid', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
+        return { ...base, method, action: 'refused', message };
+      }
+      if (p.install === 'conflict' || p.install === 'reserved') {
+        const message = `${p.installMessage} L’extension doit être corrigée par son auteur (nouvelle version ou autre clé) : rien n’est remplacé.`;
+        findings.push({ severity: 'blocking', code: 'method_conflict', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
+        return { ...base, method, action: 'refused', message };
+      }
+      const others = p.installedVersions.filter((v) => v.version !== p.version && !f.ownVersions.includes(v.version));
+      if (others.length > 0) {
+        findings.push({
+          severity: 'warning',
+          code: 'method_key_used',
+          message: `Contribution « ${c.id} » : la clé « ${p.key} » est déjà utilisée dans l’espace par une méthode qui n’est pas issue de cette extension (version(s) ${others
+            .map((v) => v.version)
+            .join(', ')}) : la version ${p.version} s’ajoutera à cette méthode et pourra être proposée comme cible de migration de ses projets.`,
+          contributionId: c.id,
+        });
+      }
+      if (p.install === 'identical') return { ...base, method, action: 'unchanged', message: p.installMessage };
+      return { ...base, method, action: 'add', message: `Méthode « ${p.name} » ${p.version} ajoutée à l’espace, publiée et non modifiable.` };
+    }
+    const f = templates.get(c.id);
+    const base = { ...c, method: null };
+    if (!f || !f.inspection) {
+      const message = `Modèle illisible : ${f?.readError ?? 'aucune information'}`;
+      findings.push({ severity: 'blocking', code: 'template_file', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
+      return { ...base, template: null, action: 'refused', message };
+    }
+    const template = { slots: f.inspection.slots, identifying: f.inspection.identifying };
+    if (f.inspection.problems.length > 0) {
+      const message = `Le modèle « ${c.name} » présente des problèmes : ${f.inspection.problems.join(' ; ')}`;
+      findings.push({ severity: 'blocking', code: 'template_invalid', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
+      return { ...base, template, action: 'refused', message };
+    }
+    if (f.existingTemplateId) {
+      return { ...base, template, action: 'unchanged', message: `Le modèle « ${c.name} » est déjà dans la bibliothèque de l’espace à l’identique : aucun doublon.` };
+    }
+    const anonymized = f.inspection.identifying.length > 0 ? ` ; métadonnées identifiantes retirées de la copie (${f.inspection.identifying.join(', ')})` : '';
+    return {
+      ...base,
+      template,
+      action: 'add',
+      message: `Modèle « ${c.name} » ajouté à la bibliothèque de l’espace (générique, sans association, ${f.inspection.slots} emplacement(s))${anonymized}.`,
+    };
+  });
+  return { mode, contributions, findings };
+}
