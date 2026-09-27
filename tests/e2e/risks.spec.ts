@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 
 async function publishTestMethod(page: Page): Promise<void> {
@@ -127,18 +128,37 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await app.close();
 });
 
-test('méthode simple fournie : risques, budget et charge prêts à l’emploi, synthèse au tableau de bord', async () => {
+test('exemple de pilotage appliqué explicitement : risques, budget et charge, synthèse au tableau de bord', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Simple');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Simple'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+
+  // La méthode simple fournie ne contient ni risques ni budget (seuils non validés) : pas d'onglet ni d'encart.
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet fourni');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByText('Méthode simple · v1.3.0')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Risques', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Budget', exact: true })).toHaveCount(0);
+  await expect(page.locator('[data-cockpit="risques"]')).toHaveCount(0);
+
+  // Méthode d'exemple importée : configurations recommandées appliquées explicitement.
+  await page.evaluate(async (definition) => {
+    const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+    const r = await b.invoke('methods.importDefinition', { definition });
+    if (!r.ok) throw new Error(r.error.message);
+  }, pilotageSimpleMethod());
+  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /exemple de pilotage/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet simple');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode simple · v1.5.0')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Projet simple' })).toBeVisible();
 
   // Configuration d'exemple : probabilité « Probable » (3) × impact « Critique » (4) = 12 → niveau « Critique ».
   const dialog = page.getByRole('dialog');
@@ -152,7 +172,7 @@ test('méthode simple fournie : risques, budget et charge prêts à l’emploi, 
   await expect(page.locator('td.risks-cell[data-probability="probable"][data-impact="critique"]')).toHaveAttribute('data-count', '1');
   await expect(page.locator('[data-risks="registre"] tr[data-item-ref="RQ-1"]')).toContainText('12');
 
-  // Budget et charge : onglets disponibles avec la méthode fournie ; une ligne dont l'engagé dépasse le prévu.
+  // Budget et charge : onglets disponibles avec la méthode d'exemple ; une ligne dont l'engagé dépasse le prévu.
   await page.getByRole('tab', { name: 'Budget', exact: true }).click();
   await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
   await dialog.getByLabel('Objet de la dépense').fill('Serveurs');
