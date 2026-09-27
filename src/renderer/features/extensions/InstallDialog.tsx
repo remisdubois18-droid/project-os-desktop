@@ -19,7 +19,7 @@ function Report({ inspection }: { inspection: ExtensionInspection }) {
         {m.name} <span className="muted">v{m.version}</span>
       </h3>
       <p className="small">
-        Identifiant <code>{m.id}</code> · {MODE_LABELS[inspection.mode!]}
+        Identifiant <code>{m.id}</code>{inspection.mode && ` · ${MODE_LABELS[inspection.mode]}`}
         {inspection.installed && ` (version installée : ${inspection.installed.version})`} · éditeur : {m.publisher ?? 'non indiqué'} · licence :{' '}
         {m.license ?? 'non indiquée'} · empreinte du fichier vérifiée
       </p>

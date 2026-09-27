@@ -15,7 +15,7 @@ export const MODE_LABELS: Record<ExtensionInstallMode, string> = {
 export const SEVERITY_LABELS: Record<ExtensionFindingSeverity, string> = { blocking: 'Bloquant', warning: 'Attention', info: 'Information' };
 export const SEVERITY_BANNERS: Record<ExtensionFindingSeverity, string> = { blocking: 'banner-error', warning: 'banner-warning', info: 'banner-info' };
 export const METHOD_STATUS_LABELS: Record<string, string> = {
-  published: 'En service',
+  published: 'Publiée',
   deprecated: 'Dépréciée',
   draft: 'Brouillon',
   missing: 'Absente de l’espace',

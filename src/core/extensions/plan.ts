@@ -16,6 +16,7 @@ import type {
   InspectedContribution,
 } from '../contracts/api/extensions';
 import type { PackPreview } from '../contracts/api/studio';
+import { SEMVER_PATTERN } from '../contracts/method';
 import { compareSemver } from '../domain/semver';
 
 export interface MethodFacts {
@@ -29,7 +30,7 @@ export interface MethodFacts {
 
 export interface TemplateFacts {
   contributionId: string;
-  inspection: { slots: number; problems: string[]; identifying: string[] } | null;
+  inspection: { slots: number; problems: string[]; notices?: string[]; identifying: string[]; activeContent?: string[] } | null;
   readError: string | null;
   /** Modèle déjà installé par cette extension avec le même fichier (même empreinte), s'il existe encore. */
   existingTemplateId: string | null;
@@ -44,13 +45,18 @@ export interface InstallPlanInput {
 }
 
 export interface InstallPlan {
-  mode: ExtensionInstallMode;
+  mode: ExtensionInstallMode | null;
   contributions: InspectedContribution[];
   findings: ExtensionFinding[];
 }
 
-export function installMode(manifestVersion: string, installed: { version: string } | null): ExtensionInstallMode {
+/**
+ * Situation de l'extension ; `null` si la version du manifeste est invalide (le constat « version » l'explique :
+ * aucune comparaison n'est tentée, revue du moment C, C-I-3).
+ */
+export function installMode(manifestVersion: string, installed: { version: string } | null): ExtensionInstallMode | null {
   if (!installed) return 'new';
+  if (!SEMVER_PATTERN.test(manifestVersion) || !SEMVER_PATTERN.test(installed.version)) return null;
   const c = compareSemver(manifestVersion, installed.version);
   return c > 0 ? 'upgrade' : c === 0 ? 'reinstall' : 'downgrade';
 }
@@ -102,6 +108,10 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
       }
       const p = f.preview;
       const method = { key: p.key, version: p.version, name: p.name, summary: p.summary };
+      // Alertes de la simulation du pack (`studio.readPack`) : reprises telles quelles (revue du moment C, C-I-8).
+      for (const sf of p.issues.length === 0 ? p.findings : []) {
+        findings.push({ severity: sf.severity, code: 'method_simulation', message: `Méthode « ${p.name} » ${p.version} : ${sf.message}`, contributionId: c.id });
+      }
       if (p.issues.length > 0) {
         const message = `La méthode « ${p.name} » contient ${p.issues.length} erreur(s) de validation : elle ne peut pas être installée.`;
         findings.push({ severity: 'blocking', code: 'method_invalid', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
@@ -134,6 +144,18 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
       return { ...base, template: null, action: 'refused', message };
     }
     const template = { slots: f.inspection.slots, identifying: f.inspection.identifying };
+    // Remarques de l'inspection du modèle (`documents.inspectFile`), reprises comme informations (C-I-8).
+    for (const n of f.inspection.notices ?? []) {
+      findings.push({ severity: 'info', code: 'template_notice', message: `Modèle « ${c.name} » : ${n}`, contributionId: c.id });
+    }
+    // Contenu actif (macros, objets incorporés, ActiveX, ressources externes ; EC-31) : toujours bloquant pour une
+    // extension, confirmer l'installation ne vaut pas accepter ce contenu (décision d'ensemble : R-17).
+    const active = f.inspection.activeContent ?? [];
+    if (active.length > 0) {
+      const message = `Le modèle « ${c.name} » contient du contenu actif (${active.join(' ; ')}) : une extension ne peut pas l’installer.`;
+      findings.push({ severity: 'blocking', code: 'template_active_content', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
+      return { ...base, template, action: 'refused', message };
+    }
     if (f.inspection.problems.length > 0) {
       const message = `Le modèle « ${c.name} » présente des problèmes : ${f.inspection.problems.join(' ; ')}`;
       findings.push({ severity: 'blocking', code: 'template_invalid', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
@@ -151,4 +173,18 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
     };
   });
   return { mode, contributions, findings };
+}
+
+/** Limite du motif de `methods.deprecate` (contrat du noyau). */
+export const DEPRECATION_REASON_MAX = 1000;
+
+/**
+ * Motif de dépréciation posé par la désactivation d'une extension, borné à la limite du contrat du noyau (revue du
+ * moment C, C-I-4) : le motif de l'utilisateur est abrégé si besoin, jamais le nom de l'extension au point de
+ * disparaître.
+ */
+export function deprecationReason(extensionName: string, reason: string, max = DEPRECATION_REASON_MAX): string {
+  const name = extensionName.length > 200 ? `${extensionName.slice(0, 199)}…` : extensionName;
+  const full = `Extension « ${name} » désactivée : ${reason.trim()}`;
+  return full.length <= max ? full : `${full.slice(0, max - 1)}…`;
 }
