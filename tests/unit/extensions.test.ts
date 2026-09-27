@@ -312,3 +312,18 @@ describe('relance du moment C', () => {
     expect(plan.contributions.map((c) => c.action)).toEqual(['add', 'add']);
   });
 });
+
+describe('contenu actif des modèles (EC-31)', () => {
+  it('constat bloquant et contribution refusée', () => {
+    const m = parse(manifest()).manifest;
+    const plan = buildInstallPlan({
+      manifest: m,
+      installed: null,
+      methods: [{ contributionId: 'm1', preview: preview(), readError: null, ownVersions: [] }],
+      templates: [{ contributionId: 't1', inspection: { slots: 1, problems: [], identifying: [], activeContent: ['Macros (word/vbaProject.bin)'] }, readError: null, existingTemplateId: null }],
+    });
+    expect(codes(plan.findings)).toEqual(['template_active_content']);
+    expect(plan.findings[0]!.message).toContain('vbaProject.bin');
+    expect(plan.contributions.map((c) => c.action)).toEqual(['add', 'refused']);
+  });
+});

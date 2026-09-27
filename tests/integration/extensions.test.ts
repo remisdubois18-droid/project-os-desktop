@@ -6,6 +6,7 @@ import { BackendApp } from '../../src/backend/app/backend-app';
 import { PosError } from '../../src/core/contracts/errors';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
+import { writeDocx } from '../fixtures/documents/docx-builder';
 import { EXT_ID, EXT_METHOD_KEY, buildExtension, neutralDocx, neutralMethod } from '../fixtures/extensions/builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -362,5 +363,23 @@ describe('relance du moment C', () => {
     zip.close();
     expect((await app.call('profile.get')).name).toBe('Testeur');
     for (const t of texts) expect(t).not.toContain('Testeur');
+  });
+});
+
+describe('contenu actif des modèles (EC-31, LIV-20260927-0339-I-EC31)', () => {
+  it('un modèle à macros est un constat bloquant dès l’inspection ; l’installation est refusée sans rien écrire', async () => {
+    const docx = writeDocx(join(env.root, 'macros.docx'), undefined, 'Titre {{titre}}', [{ name: 'word/vbaProject.bin', text: 'code' }]);
+    const path = buildExtension(file('macros.posext'), { templates: [{ name: 'Modèle à macros', docx }] });
+    const before = await events();
+    const inspection = await app.call('extensions.inspect', { path });
+    expect(inspection.installable).toBe(false);
+    const finding = inspection.findings.find((f) => f.code === 'template_active_content')!;
+    expect(finding).toMatchObject({ severity: 'blocking', contributionId: 'modele-1' });
+    expect(finding.message).toMatch(/contenu actif/);
+    expect(inspection.contributions.find((c) => c.kind === 'template')!.action).toBe('refused');
+    await expect(app.call('extensions.install', { path, checksum: inspection.checksum })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await events()).toBe(before);
+    expect(await app.call('extensions.list')).toEqual([]);
+    expect(await app.call('documents.listTemplates', { includeArchived: true })).toEqual([]);
   });
 });
