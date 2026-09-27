@@ -114,3 +114,13 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   frontières, chevauchements statiques, 475 tests unitaires et d'intégration, 35 e2e : code 0). `git fetch --all` :
   aucune écriture ICS ni moteur de synchronisation dans les branches non intégrées. Reste à faire : contrat
   `connectors.*`, logique pure, backend, section « Connecteurs », e2e.
+- 2026-09-27 — tranches 1 et 2 faites : contrat `connectors.*` (10 méthodes), logique pure `src/core/connectors/`
+  (valeurs, comparaison à trois points, conflits, lignes disparues, fichier de sortie ; ICS ; agenda), module backend
+  (migration `connectors.0001_init`, service, écriture sûre du fichier). Réutilisés sans copie : `convertCell`,
+  `resolveChoice`, `importTargets`, `suggestMapping`, `statePath`, `buildPlan` (première synchronisation),
+  `decodeBytes`, `detectDelimiter`, `readTable` de `src/core/imports/**` ; `csvLines`, `CSV_BOM`, `readCsvCell` de
+  `src/core/domain/csv.ts` ; `roleDate` ; `applyFieldPatch`, `initialFieldValues`, `missingRequired`,
+  `applyFormulas`, `evaluateRules`, `checkTransition` du noyau ; services d'objets avec `correlationId`. Vérifié :
+  `npx vitest run tests/unit/connectors.test.ts tests/integration/connectors.test.ts` (23 + 11 tests), mutation de
+  la détection de conflit → 2 échecs (tests probants), puis `npm run check` (509 tests, chevauchements : aucun).
+  Reste à faire : section « Connecteurs », e2e, compte rendu.

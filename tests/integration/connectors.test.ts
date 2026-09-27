@@ -1,0 +1,361 @@
+/**
+ * Chantier J — connecteurs (UC-39) via l'API réelle (SQLite temporaire) : première synchronisation (export), analyse
+ * sans aucune écriture, application confirmée (objets modifiés par les services du noyau, provenance `connector`,
+ * événements corrélés, fichier réécrit pour les champs dont Project OS est maître), conflit non tranché bloquant sa
+ * ligne seulement, empreinte, échec au milieu sans effet partiel et reprise, projet clôturé refusé, décision prise
+ * confirmée à part, agenda ICS aux identifiants stables, persistance après réouverture.
+ */
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { ConnectorAnalysis, SpreadsheetConfig, SyncChoices } from '../../src/core/contracts/api/connectors';
+import { unfoldIcs } from '../../src/core/connectors';
+import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
+import { decodeBytes, readTable } from '../../src/core/imports';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let wsDir: string;
+let projectId: string;
+let file: string;
+
+const CONFIG: SpreadsheetConfig = {
+  typeKey: 'action',
+  idColumn: 'Référence',
+  fields: [
+    { target: 'title', column: 'Titre', master: 'project' },
+    { target: 'field:responsable', column: 'Responsable', master: 'project' },
+    { target: 'field:echeance', column: 'Échéance', master: 'file' },
+    { target: 'state', column: 'Statut', master: 'file' },
+  ],
+};
+
+/** Contenu du fichier d'échange, relu comme Project OS relit ses fichiers. */
+function readSheet(path = file): string[][] {
+  const t = readTable(decodeBytes(new Uint8Array(readFileSync(path))).text, ';');
+  return [t.headers, ...t.rows.map((r) => r.cells.map(readCsvCell))];
+}
+
+/** Modification du fichier « dans le tableur ». */
+function editSheet(fn: (rows: string[][]) => string[][], path = file): void {
+  writeFileSync(path, CSV_BOM + csvLines(fn(readSheet(path))));
+}
+
+async function snapshot() {
+  const items = await app.call('items.list', { projectId, includeDeleted: true });
+  const events = await app.call('history.list', { limit: 1000 });
+  return { items, events: events.length, file: existsSync(file) ? readFileSync(file, 'utf8') : null };
+}
+
+async function action(title: string, fields: Record<string, string | number | null> = {}) {
+  return app.call('items.create', { projectId, typeKey: 'action', title, fields });
+}
+
+const analyse = (id: string, choices?: SyncChoices) => app.call('connectors.analyse', { id, ...(choices ? { choices } : {}) });
+const apply = (id: string, a: ConnectorAnalysis, choices?: SyncChoices, confirmDecisionsTaken?: boolean) =>
+  app.call('connectors.apply', { id, fingerprint: a.fingerprint, ...(choices ? { choices } : {}), ...(confirmDecisionsTaken ? { confirmDecisionsTaken } : {}) });
+
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  wsDir = join(env.workspacesDir, 'ws');
+  await app.call('workspace.create', { directory: wsDir, name: 'WS' });
+  projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
+  file = join(env.root, 'echange', 'suivi.csv');
+  mkdirSync(join(env.root, 'echange'), { recursive: true });
+});
+afterEach(() => env.cleanup());
+
+async function connect(config: SpreadsheetConfig = CONFIG) {
+  return app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Suivi partagé', filePath: file, spreadsheet: config });
+}
+
+describe('connexion', () => {
+  it('correspondances et maître par champ explicites, contrôlés ; fichier unique ; historique lisible', async () => {
+    const c = await connect();
+    expect(c).toMatchObject({ kind: 'spreadsheet', typeKey: 'action', typeLabel: 'Action', lastSync: null, linked: 0, spreadsheet: CONFIG });
+    await expect(connect()).rejects.toMatchObject({ code: 'VALIDATION', details: [{ message: expect.stringContaining('déjà utilisé') }] });
+    await expect(
+      app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(env.root, 'y.csv'), spreadsheet: { ...CONFIG, fields: [{ target: 'field:inconnu', column: 'X', master: 'file' }] } }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(wsDir, 'dedans.csv'), spreadsheet: CONFIG })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: expect.arrayContaining([{ message: expect.stringContaining('hors du dossier de l’espace') }]),
+    });
+    const events = await app.call('history.list', { projectId, limit: 10 });
+    expect(events[0]).toMatchObject({ entityKind: 'connector', action: 'created', data: { summary: expect.stringContaining('Connexion « Suivi partagé » créée') } });
+  });
+
+  it('inspection d’un fichier existant : colonnes lues, correspondances proposées, aucune écriture', async () => {
+    writeFileSync(file, CSV_BOM + csvLines([['N°', 'Intitulé', 'Échéance', 'Statut', 'Remarque'], ['T-1', 'Recenser', '01/10/2026', 'À faire', '']]));
+    const before = await snapshot();
+    const i = await app.call('connectors.inspect', { projectId, typeKey: 'action', filePath: file });
+    expect(i.file).toMatchObject({ exists: true, headers: ['N°', 'Intitulé', 'Échéance', 'Statut', 'Remarque'], dataRows: 1 });
+    expect(i.suggestion).toMatchObject({
+      idColumn: 'N°',
+      fields: [
+        { target: 'title', column: 'Intitulé', master: 'project' },
+        { target: 'field:echeance', column: 'Échéance', master: 'project' },
+        { target: 'state', column: 'Statut', master: 'project' },
+      ],
+    });
+    expect(await snapshot()).toEqual(before);
+  });
+});
+
+describe('tableur d’échange', () => {
+  it('première synchronisation : analyse sans écriture, puis export confirmé, tracé et corrélé', async () => {
+    const a1 = await action('Recenser les besoins', { responsable: 'Camille', echeance: '2026-10-01' });
+    const a2 = await action('Rédiger le cahier des charges');
+    const c = await connect();
+    const before = await snapshot();
+    const a = await analyse(c.id);
+    expect(await snapshot()).toEqual(before);
+    expect(a).toMatchObject({ first: true, problems: [], file: { exists: false }, counts: { toFile: 2, toProject: 0 } });
+    expect(a.rows.map((r) => [r.kind, r.ref, r.status])).toEqual([
+      ['new_in_project', a1.ref, 'create'],
+      ['new_in_project', a2.ref, 'create'],
+    ]);
+    const sync = await apply(c.id, a);
+    expect(sync).toMatchObject({ outcome: 'applied', fileBefore: null, previousCopy: null, counts: { toFile: 2 } });
+    expect(readSheet()).toEqual([
+      ['Référence', 'Titre', 'Responsable', 'Échéance', 'Statut'],
+      [a1.ref, 'Recenser les besoins', 'Camille', '01/10/2026', 'À faire'],
+      [a2.ref, 'Rédiger le cahier des charges', '', '', 'À faire'],
+    ]);
+    expect(await app.call('items.list', { projectId })).toEqual(before.items);
+    const events = await app.call('history.list', { projectId, limit: 5 });
+    expect(events[0]).toMatchObject({ entityKind: 'connector_sync', correlationId: sync.id, data: { summary: expect.stringContaining('0 ligne(s) reportée(s) dans le projet, 2 dans le fichier') } });
+    expect(await app.call('connectors.get', { id: c.id })).toMatchObject({ linked: 2, lastSync: { id: sync.id, outcome: 'applied' }, lastAppliedAt: sync.at });
+    const again = await analyse(c.id);
+    expect(again).toMatchObject({ first: false, nothingToDo: true, counts: { unchanged: 2 } });
+  });
+
+  it('modifications des deux côtés : maître par champ, conflit tranché un à un, ligne nouvelle, ligne disparue', async () => {
+    const a1 = await action('Recenser les besoins', { echeance: '2026-10-01' });
+    const a2 = await action('Choisir le prestataire', { echeance: '2026-10-10' });
+    const a3 = await action('Installer les postes');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+
+    // Project OS : titre de A-1 (Project OS maître) et échéance de A-2 (le fichier est maître : conflit si le fichier change aussi).
+    await app.call('items.update', { id: a1.id, rev: a1.rev, title: 'Recenser tous les besoins' });
+    await app.call('items.update', { id: a2.id, rev: a2.rev, fields: { echeance: '2026-10-12' } });
+    // Fichier : échéance et statut de A-1, échéance de A-2, ligne nouvelle, ligne de A-3 retirée, colonne libre ajoutée.
+    editSheet((rows) => [
+      [...rows[0]!, 'Remarque'],
+      [a1.ref, 'Recenser les besoins', '', '15/10/2026', 'En cours', 'urgent'],
+      [a2.ref, 'Choisir le prestataire', '', '20/10/2026', 'À faire', ''],
+      ['', 'Former les agents', 'Dominique', '02/11/2026', 'À faire', 'nouvelle'],
+    ]);
+    const fileBefore = readFileSync(file);
+    const before = await snapshot();
+    const a = await analyse(c.id);
+    expect(await snapshot()).toEqual(before);
+    const row = (ref: string | null, kind?: string) => a.rows.find((r) => (ref ? r.ref === ref : r.kind === kind))!;
+    expect(row(a1.ref)).toMatchObject({ status: 'update', state: { from: 'À faire', to: 'En cours' } });
+    expect(row(a1.ref).changes.map((x) => [x.label, x.direction, x.result])).toEqual([
+      ['Titre', 'to_file', 'Recenser tous les besoins'],
+      ['Échéance', 'to_project', '15/10/2026'],
+      ['Statut', 'to_project', 'En cours'],
+    ]);
+    const conflict = row(a2.ref).changes[0]!;
+    expect(row(a2.ref).status).toBe('conflict');
+    expect(conflict).toMatchObject({ direction: 'conflict', base: '10/10/2026', project: '12/10/2026', file: '20/10/2026', resolution: null });
+    expect(row(null, 'new_in_file')).toMatchObject({ status: 'create', decision: 'create', title: 'Former les agents' });
+    expect(row(a3.ref)).toMatchObject({ kind: 'missing_in_file', status: 'signal', decision: 'keep' });
+    expect(a.counts).toMatchObject({ conflicts: 1, unresolved: 1 });
+
+    // Application sans trancher le conflit : la ligne de A-2 seulement est bloquée.
+    const sync = await apply(c.id, a);
+    expect(sync.outcome).toBe('applied');
+    const items = await app.call('items.list', { projectId });
+    const get = (id: string) => items.find((i) => i.id === id)!;
+    expect(get(a1.id)).toMatchObject({ title: 'Recenser tous les besoins', state: 'en_cours', fields: { echeance: '2026-10-15' } });
+    expect(get(a2.id).fields.echeance).toBe('2026-10-12');
+    expect(get(a3.id).deletedAt).toBeNull();
+    const created = items.find((i) => i.title === 'Former les agents')!;
+    expect(created).toMatchObject({ origin: { kind: 'connector', connectionId: c.id, syncId: sync.id, sourceLabel: expect.stringContaining('suivi.csv, ligne 4') }, fields: { responsable: 'Dominique', echeance: '2026-11-02' } });
+    expect(readSheet()).toEqual([
+      ['Référence', 'Titre', 'Responsable', 'Échéance', 'Statut', 'Remarque'],
+      [a1.ref, 'Recenser tous les besoins', '', '15/10/2026', 'En cours', 'urgent'],
+      [a2.ref, 'Choisir le prestataire', '', '20/10/2026', 'À faire', ''],
+      [created.ref, 'Former les agents', 'Dominique', '02/11/2026', 'À faire', 'nouvelle'],
+    ]);
+    // Version précédente conservée dans l'espace ; événements corrélés à la synchronisation.
+    expect(readFileSync(join(wsDir, sync.previousCopy!))).toEqual(fileBefore);
+    const events = (await app.call('history.list', { projectId, limit: 50 })).filter((e) => e.correlationId === sync.id);
+    expect(events.map((e) => e.action).sort()).toEqual(['created', 'created', 'transitioned', 'updated'].sort());
+    expect(await app.call('connectors.get', { id: c.id })).toMatchObject({ pendingConflicts: 1 });
+
+    // Le conflit réapparaît ; tranché « prendre le fichier ».
+    const b = await analyse(c.id);
+    const id = row(a2.ref).changes[0]!.conflictId!;
+    expect(b.rows.find((r) => r.ref === a2.ref)!.changes[0]).toMatchObject({ conflictId: id, resolution: null });
+    const chosen = await analyse(c.id, { conflicts: { [id]: 'file' } });
+    await apply(c.id, chosen, { conflicts: { [id]: 'file' } });
+    expect((await app.call('items.get', { id: a2.id })).fields.echeance).toBe('2026-10-20');
+    expect(await app.call('connectors.get', { id: c.id })).toMatchObject({ pendingConflicts: 0 });
+
+    // Ligne disparue : rien n'est supprimé sans choix ; remise dans le fichier sur choix explicite.
+    const d = await analyse(c.id, { rows: { [`item:${a3.id}`]: 'restore_row' } });
+    await apply(c.id, d, { rows: { [`item:${a3.id}`]: 'restore_row' } });
+    expect(readSheet().at(-1)).toEqual([a3.ref, 'Installer les postes', '', '', 'À faire', '']);
+    expect((await analyse(c.id)).nothingToDo).toBe(true);
+  });
+
+  it('empreinte : objet ou fichier modifié après l’analyse → refus, rien n’est modifié', async () => {
+    const a1 = await action('Recenser');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    editSheet((rows) => [rows[0]!, [a1.ref, 'Recenser', '', '05/10/2026', 'À faire']]);
+    const a = await analyse(c.id);
+    await app.call('items.update', { id: a1.id, rev: a1.rev, fields: { responsable: 'Alex' } });
+    const before = await snapshot();
+    await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'CONFLICT' });
+    const b = await analyse(c.id);
+    editSheet((rows) => rows);
+    writeFileSync(file, readFileSync(file, 'utf8') + '\r\n');
+    await expect(apply(c.id, b)).rejects.toMatchObject({ code: 'CONFLICT' });
+    const after = await snapshot();
+    expect(after.items).toEqual(before.items);
+  });
+
+  it('échec au milieu (fichier impossible à écrire) : rien n’est modifié, cause tracée, reprise après correction', async () => {
+    const a1 = await action('Recenser');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    editSheet((rows) => [rows[0]!, [a1.ref, 'Recenser', '', '05/10/2026', 'Terminée']]);
+    await app.call('items.update', { id: a1.id, rev: a1.rev, title: 'Recenser les besoins' });
+    const a = await analyse(c.id);
+    expect(a.counts).toMatchObject({ toProject: 1, toFile: 1 });
+    // Le fichier temporaire ne peut pas être créé (un dossier porte son nom) : l'écriture du fichier, en dernier, échoue.
+    mkdirSync(`${file}.project-os-tmp`);
+    const before = await snapshot();
+    const err = await apply(c.id, a).catch((e) => e);
+    expect(err).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('Rien n’a été modifié') });
+    const after = await snapshot();
+    expect(after.items).toEqual(before.items);
+    expect(after.file).toEqual(before.file);
+    const syncs = await app.call('connectors.syncs', { connectionId: c.id });
+    expect(syncs[0]).toMatchObject({ outcome: 'failed', error: expect.stringContaining('suivi.csv') });
+    expect(await app.call('connectors.get', { id: c.id })).toMatchObject({ lastSync: { outcome: 'failed' } });
+    const failed = (await app.call('history.list', { projectId, limit: 1 }))[0]!;
+    expect(failed.data).toMatchObject({ summary: expect.stringContaining('échouée, rien n’a été modifié') });
+    // Reprise : cause levée, nouvelle analyse, application.
+    rmSync(`${file}.project-os-tmp`, { recursive: true });
+    const retry = await analyse(c.id);
+    expect(await apply(c.id, retry)).toMatchObject({ outcome: 'applied' });
+    expect(await app.call('items.get', { id: a1.id })).toMatchObject({ state: 'terminee', fields: { echeance: '2026-10-05' } });
+  });
+
+  it('valeur illisible et contrôle bloquant : ligne en erreur expliquée, non appliquée ; les autres le sont', async () => {
+    const a1 = await action('Recenser', { debut: '2026-10-10' });
+    const a2 = await action('Choisir');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    editSheet((rows) => [rows[0]!, [a1.ref, 'Recenser', '', '01/10/2026', 'À faire'], [a2.ref, 'Choisir', '', '31/02/2026', 'Suspendue']]);
+    const a = await analyse(c.id);
+    const [r1, r2] = a.rows;
+    expect(r1).toMatchObject({ status: 'error' });
+    expect(r1!.errors.join(' ')).toMatch(/chéance/);
+    expect(r2!.errors).toEqual([expect.stringContaining('cette date n’existe pas'), expect.stringContaining('Statut inconnu')]);
+    const fileBefore = readFileSync(file, 'utf8');
+    await apply(c.id, a);
+    expect((await app.call('items.get', { id: a1.id })).fields.echeance).toBeUndefined();
+    expect(readFileSync(file, 'utf8')).toBe(fileBefore);
+  });
+
+  it('décision arrivant dans un état terminé : confirmation distincte exigée et enregistrée', async () => {
+    const d = await app.call('items.create', { projectId, typeKey: 'decision', title: 'Retenir la solution', fields: { decideur: 'Camille', date_decision: '2026-09-20' } });
+    const cfg: SpreadsheetConfig = { typeKey: 'decision', idColumn: 'Référence', fields: [{ target: 'title', column: 'Titre', master: 'project' }, { target: 'state', column: 'Statut', master: 'file' }] };
+    const c = await connect(cfg);
+    await apply(c.id, await analyse(c.id));
+    editSheet((rows) => [rows[0]!, [d.ref, 'Retenir la solution', 'Prise']]);
+    const a = await analyse(c.id);
+    expect(a).toMatchObject({ decisionsTaken: 1, rows: [{ decisionTaken: true, state: { to: 'Prise' } }] });
+    await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await app.call('items.get', { id: d.id })).state).toBe('a_instruire');
+    const sync = await apply(c.id, a, undefined, true);
+    expect(sync.decisionConfirmation).toMatchObject({ count: 1, confirmedBy: 'Testeur' });
+    expect((await app.call('items.get', { id: d.id })).state).toBe('prise');
+  });
+
+  it('projet clôturé : analyse bloquée, application refusée ; connexion retirée : plus de synchronisation', async () => {
+    await action('Recenser');
+    const c = await connect();
+    const project = await app.call('projects.close', { id: projectId, rev: 1, kind: 'approved', comment: 'Terminé.' }).catch(async () => {
+      const p = (await app.call('projects.get', { id: projectId })).project;
+      return app.call('projects.close', { id: projectId, rev: p.rev, kind: 'derogation', comment: 'Clôture pour le test.' });
+    });
+    expect(project.status).toBe('closed');
+    const a = await analyse(c.id);
+    expect(a.problems.join(' ')).toContain('clôturé');
+    await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it('persistance après réouverture : connexion, état synchronisé, historique des synchronisations', async () => {
+    await action('Recenser');
+    const c = await connect();
+    const sync = await apply(c.id, await analyse(c.id));
+    const list = await app.call('connectors.list', { projectId });
+    const detail = await app.call('connectors.getSync', { id: sync.id });
+    app.dispose();
+    app = env.makeApp();
+    await app.call('workspace.open', { directory: wsDir });
+    expect(await app.call('connectors.list', { projectId })).toEqual(list);
+    expect(await app.call('connectors.getSync', { id: sync.id })).toEqual(detail);
+    expect((await analyse(c.id)).nothingToDo).toBe(true);
+    // Retrait : motif obligatoire, historique conservé, plus d'analyse.
+    const archived = await app.call('connectors.archive', { id: c.id, rev: c.rev, reason: 'Outil abandonné' });
+    expect(archived).toMatchObject({ archivedBy: 'Testeur', archiveReason: 'Outil abandonné' });
+    await expect(analyse(c.id)).rejects.toMatchObject({ code: 'IMMUTABLE' });
+    expect(await app.call('connectors.list', { projectId })).toEqual([]);
+    expect(await app.call('connectors.syncs', { connectionId: c.id })).toHaveLength(1);
+  });
+});
+
+describe('agenda ICS', () => {
+  it('échéances, jalons et réunions exportés ; mise à jour : mêmes UID, SEQUENCE incrémentée', async () => {
+    const ics = join(env.root, 'echange', 'agenda.ics');
+    const a1 = await action('Livrer la maquette', { echeance: '2026-10-15' });
+    await action('Sans date');
+    const r = await app.call('items.create', { projectId, typeKey: 'reunion', title: 'Comité de pilotage', fields: { date_reunion: '2026-10-20' } });
+    const c = await app.call('connectors.create', {
+      projectId,
+      kind: 'calendar',
+      label: 'Agenda du projet',
+      filePath: ics,
+      calendar: { calendarName: 'Refonte intranet', include: { actions: true, milestones: true, meetings: true } },
+    });
+    const a = await analyse(c.id);
+    expect(existsSync(ics)).toBe(false);
+    expect(a.rows.map((x) => [x.ref, x.status])).toEqual([
+      [a1.ref, 'create'],
+      [r.ref, 'create'],
+    ]);
+    await apply(c.id, a);
+    let lines = unfoldIcs(readFileSync(ics, 'utf8'));
+    expect(lines).toEqual(expect.arrayContaining([`UID:${a1.id}@project-os`, 'DTSTART;VALUE=DATE:20261015', 'SEQUENCE:0', `UID:${r.id}@project-os`, 'X-WR-CALNAME:Refonte intranet']));
+    expect(lines.filter((l) => l === 'BEGIN:VEVENT')).toHaveLength(2);
+
+    await app.call('items.update', { id: a1.id, rev: a1.rev, fields: { echeance: '2026-10-18' } });
+    const b = await analyse(c.id);
+    expect(b.rows.find((x) => x.ref === a1.ref)).toMatchObject({ status: 'update', changes: [{ label: 'Date', base: '15/10/2026', result: '18/10/2026' }] });
+    await apply(c.id, b);
+    lines = unfoldIcs(readFileSync(ics, 'utf8'));
+    const start = lines.indexOf(`UID:${a1.id}@project-os`);
+    expect(lines.slice(start, start + 6)).toEqual(expect.arrayContaining(['SEQUENCE:1', 'DTSTART;VALUE=DATE:20261018']));
+    expect(lines.filter((l) => l.startsWith(`UID:${a1.id}`))).toHaveLength(1);
+    // Modifié hors de Project OS : signalé, remplacé à la confirmation (Project OS maître).
+    writeFileSync(ics, 'autre contenu');
+    const d = await analyse(c.id);
+    expect(d.file.changedOutside).toBe(true);
+    expect(d.warnings[0]).toMatch(/modifié hors de Project OS/);
+    const sync = await apply(c.id, d);
+    expect(readFileSync(join(wsDir, sync.previousCopy!), 'utf8')).toBe('autre contenu');
+  });
+});
