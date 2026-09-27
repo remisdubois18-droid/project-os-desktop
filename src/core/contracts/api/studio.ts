@@ -24,6 +24,8 @@ export const studioParams = {
     path: pathSchema,
     /** Autorise le remplacement d'un fichier existant (confirmé par l'utilisateur). */
     overwrite: z.boolean().optional(),
+    /** N'inscrit pas le nom du profil comme auteur de l'export (partage anonyme ; revue C-I-7). */
+    anonymous: z.boolean().optional(),
   }),
   /** Lit et vérifie un pack, sans rien modifier : aperçu, validation, simulation, conflits. */
   'studio.readPack': z.strictObject({ path: pathSchema }),

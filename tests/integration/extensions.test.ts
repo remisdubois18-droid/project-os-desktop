@@ -222,8 +222,8 @@ describe('création d’une extension depuis l’espace (partage)', () => {
     expect(created.manifest.publisher).toBeNull();
     expect(created.removed.length).toBeGreaterThan(0);
     const zip = ZipReader.open(target);
-    expect(zip.entries.map((e) => e.name)).toEqual(['extension.json', 'methods/partage.suivi-2.0.0.json', 'templates/compte-rendu.docx']);
-    const docx = zip.read(zip.find('templates/compte-rendu.docx')!);
+    expect(zip.entries.map((e) => e.name)).toEqual(['extension.json', 'methods/partage.suivi-2.0.0.json', 'templates/compte_rendu.docx']);
+    const docx = zip.read(zip.find('templates/compte_rendu.docx')!);
     zip.close();
     expect(docx.toString('latin1')).not.toContain('Personne Exemple');
     expect((await app.call('history.list', { entityId: 'partage.suivi' })).map((e) => e.action)).toContain('extensions.created');

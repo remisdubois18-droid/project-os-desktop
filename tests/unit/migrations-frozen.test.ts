@@ -3,7 +3,8 @@
  * `src/backend/db/migrations.ts`) : un espace qui l'a déjà appliquée ne la rejouerait pas, et le schéma divergerait
  * sans erreur. Ce test rejoue chaque migration sur une base factice, enregistre le SQL exécuté et compare son empreinte
  * à la valeur figée lors de la diffusion. Pour changer un schéma : ajouter une nouvelle migration. À chaque nouvelle
- * diffusion : ajouter ici les migrations qu'elle contient.
+ * diffusion : ajouter ici les migrations qu'elle contient. Règle 11 des chantiers : une migration est figée dès son
+ * intégration, avant même d'être diffusée (liste `INTEGRATED`).
  */
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -54,12 +55,19 @@ const FROZEN: Record<string, string> = {
   'portfolio.0001_capacities': '05bb02372e675a4ab328f802a83adf6f7a2cd4c1accabdfbc86901da3396431e',
 };
 
+/** Migrations intégrées à l'assemblage depuis 0.3.0, pas encore diffusées : figées dès l'intégration (revue C-I-17). */
+const INTEGRATED: Record<string, string> = {
+  'documents.0003_portee': 'd1f10b4cf272d0685fe71503582e7e6969ccbbab1779dd7eb027ba9fbe0f29e8',
+  'imports.0001_batches': '1b1465d645eafb609ce379abff952612c01161ed5f141b1604f29ebb4aa919dc',
+  'extensions.0001_registry': 'e4e2ddf3716ff9e092e66ff0a4ec1c64d8abda19a1bdd22a8b41b73d351557d2',
+};
+
 describe('migrations livrées figées', () => {
   const current = migrationFingerprints();
   it('l’empreinte du SQL est stable', () => {
     expect(migrationFingerprints()).toEqual(current);
   });
-  it.each(Object.entries(FROZEN))('%s n’est ni modifiée ni retirée', (id, hash) => {
+  it.each(Object.entries({ ...FROZEN, ...INTEGRATED }))('%s n’est ni modifiée ni retirée', (id, hash) => {
     expect(current[id], `Migration livrée retirée ou renommée : ${id}. Une migration diffusée reste dans le catalogue.`).toBeDefined();
     expect(current[id], `Migration livrée modifiée : ${id}. Ajoutez une nouvelle migration au lieu de modifier celle-ci.`).toBe(hash);
   });

@@ -109,7 +109,7 @@ function Preview({ preview }: { preview: PackPreview }) {
         {preview.name} <span className="muted">v{preview.version}</span>
       </h3>
       <p className="small">
-        Clé <code className="studio-key">{preview.key}</code> · exporté le {formatDateTime(preview.exportedAt)} par {preview.author || 'auteur inconnu'} avec{' '}
+        Clé <code className="studio-key">{preview.key}</code> · exporté le {formatDateTime(preview.exportedAt)} par {preview.author || 'auteur non indiqué'} avec{' '}
         {preview.software.name} {preview.software.version} · empreinte vérifiée
       </p>
       {preview.description && <p>{preview.description}</p>}
