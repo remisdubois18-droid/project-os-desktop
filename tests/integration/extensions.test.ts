@@ -1,5 +1,6 @@
 /** Extensions déclaratives (UC-38) au niveau de l'API, sur un espace réel. */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
@@ -457,22 +458,21 @@ describe('relance 3 du moment C', () => {
   const share = async () => app.call('methods.importDefinition', { definition: neutralMethod('2.0.0', 'partage.suivi', 'Suivi partagé') });
   const exportedEvents = async (ref: string) => (await app.call('history.list', { entityId: ref })).filter((e) => e.action === 'exported');
 
-  it('NOUVEAU-R2-1 : méthode introuvable ou identifiant de contribution trop long → refus avant tout export, rien d’inscrit', async () => {
+  it('NOUVEAU-R2-1 : méthode introuvable, ou brouillon après une méthode publiée → refus avant tout export, aucun événement', async () => {
     await share();
     const before = await events();
     const target = file('introuvable.posext');
     await expect(
       app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'X', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }, { key: 'partage.absente', version: '1.0.0' }], templates: [] }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    const longKey = `partage.${'k'.repeat(90)}`;
-    await app.call('methods.importDefinition', { definition: neutralMethod('1.0.0', longKey, 'Clé longue') });
-    const afterImport = await events();
+    expect(await events()).toBe(before);
+    const draft = await app.call('methods.createDraft', { from: { key: 'partage.suivi', version: '2.0.0' }, name: 'Brouillon' });
+    const afterDraft = await events();
     await expect(
-      app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'X', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }, { key: longKey, version: '1.0.0' }], templates: [] }),
+      app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'X', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }, { key: draft.key, version: draft.version }], templates: [] }),
     ).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await events()).toBe(afterDraft);
     expect(await exportedEvents('partage.suivi@2.0.0')).toEqual([]);
-    expect(await events()).toBe(afterImport);
-    expect(afterImport).toBeGreaterThan(before);
     expect(existsSync(target)).toBe(false);
   });
 
@@ -505,5 +505,54 @@ describe('relance 3 du moment C', () => {
     expect(JSON.stringify(err.details)).toMatch(/Avec lien.*lien hypertexte/);
     expect(existsSync(target)).toBe(false);
     expect(await events()).toBe(before);
+  });
+});
+
+describe('relance 4 du moment C', () => {
+  it('NOUVEAU-R3-1 : clé de méthode de 120 caractères → identifiant de contribution borné et stable, création et inspection sans constat bloquant', async () => {
+    const key = `partage.${'k'.repeat(112)}`;
+    expect(key).toHaveLength(120);
+    await app.call('methods.importDefinition', { definition: neutralMethod('1.0.0', key, 'Clé longue') });
+    const created = await app.call('extensions.create', { targetPath: file('longue.posext'), id: 'partage.longue', name: 'Longue', version: '1.0.0', methods: [{ key, version: '1.0.0' }], templates: [] });
+    const id = created.manifest.contributions[0]!.id;
+    expect(id.length).toBeLessThanOrEqual(80);
+    const again = await app.call('extensions.create', { targetPath: file('longue-2.posext'), id: 'partage.longue', name: 'Longue', version: '1.0.1', methods: [{ key, version: '1.0.0' }], templates: [] });
+    expect(again.manifest.contributions[0]!.id).toBe(id);
+    await app.call('workspace.close');
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'autre'), name: 'Autre' });
+    const inspection = await app.call('extensions.inspect', { path: created.path });
+    expect(inspection.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
+    expect(inspection.installable).toBe(true);
+  });
+
+  it('NOUVEAU-R3-3 : modèle de plus de 10 Mo → création refusée sans rien écrire, avec le modèle et la limite', async () => {
+    const big = writeDocx(join(env.root, 'gros.docx'), undefined, 'Titre {{titre}}', [{ name: 'word/media/image1.bin', text: randomBytes(11 * 1024 * 1024).toString('latin1') }]);
+    const tpl = await app.call('documents.importTemplate', { sourcePath: big, name: 'Gros modèle' });
+    const before = await events();
+    const target = file('gros.posext');
+    const err = (await app
+      .call('extensions.create', { targetPath: target, id: 'partage.gros', name: 'Gros', version: '1.0.0', methods: [], templates: [{ templateId: tpl.id, anonymize: false }] })
+      .catch((e: unknown) => e)) as PosError;
+    expect(err).toMatchObject({ code: 'VALIDATION' });
+    expect(err.message).toMatch(/« Gros modèle » dépasse la taille maximale d’un fichier d’extension \(10 Mo\)/);
+    expect(existsSync(target)).toBe(false);
+    expect(await events()).toBe(before);
+  });
+
+  it('NOUVEAU-R3-2 : un modèle à la fois actif et à problème compte une fois', async () => {
+    const both = writeDocx(
+      join(env.root, 'deux.docx'),
+      `<w:p><w:r><w:t>{{projet}} </w:t></w:r><w:hyperlink r:id="rId9"><w:r><w:t>{{site}}</w:t></w:r></w:hyperlink></w:p>`,
+      'x',
+      [{ name: 'word/vbaProject.bin', text: 'code' }],
+    );
+    const tpl = await app.call('documents.importTemplate', { sourcePath: both, name: 'Double défaut', acceptActiveContent: true });
+    const err = (await app
+      .call('extensions.create', { targetPath: file('deux.posext'), id: 'partage.deux', name: 'Deux', version: '1.0.0', methods: [], templates: [{ templateId: tpl.id, anonymize: true }] })
+      .catch((e: unknown) => e)) as PosError;
+    expect(err.message).toMatch(/Extension non créée : 1 modèle\(s\) seraient refusés/);
+    const details = err.details as { message: string }[];
+    expect(details).toHaveLength(1);
+    expect(details[0]!.message).toMatch(/Double défaut.*contenu actif.*problèmes/);
   });
 });

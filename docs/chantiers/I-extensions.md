@@ -199,8 +199,10 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   `STATUT_CONTRADICTOIRE` (NOUVEAU-R-3) ; C-I-13 est désormais couvert par un test unitaire (NOUVEAU-R-6).
 - 2026-09-27 — LIV-20260927-0537-I-RELANCE3 reçu le 2026-09-27 à 05:37:30Z (dépôt de la notification ; `date -u` à la
   lecture : 05:37:47Z) ; branche de coordination fusionnée dès réception ; traité dans la section « Relance 3 ».
+- 2026-09-27 — LIV-20260927-0614-I-RELANCE4 reçu le 2026-09-27 à 06:14:21Z (dépôt de la notification ; `date -u` à la
+  lecture : 06:14:35Z) ; branche de coordination fusionnée dès réception ; traité dans la section « Relance 4 ».
 
-## Compte rendu final (2026-09-27, mis à jour à la relance 3)
+## Compte rendu final (2026-09-27, mis à jour à la relance 4)
 
 **UC couvert** : UC-38 (installer et gérer une extension déclarative ; son absence n'empêche rien).
 
@@ -226,8 +228,10 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   d'état, aucune suppression. Origine affichée dans la section et, par la coordination (EC-29), dans le Studio,
   l'assistant de projet et la bibliothèque des modèles.
 - Création d'une extension depuis l'espace : tous les contrôles avant le premier export (modèles inspectés comme à
-  l'installation : contenu actif ou problèmes → refus ; méthodes existantes et publiées ; manifeste, dont la longueur
-  des identifiants), refus sans rien écrire ; puis packs sans nom de profil (`anonymous`), cités dans l'historique de
+  l'installation : contenu actif ou problèmes → refus, chaque modèle compté une fois ; méthodes existantes et
+  publiées ; limites de l'archive, taille des packs estimée ; manifeste, avec des identifiants de contribution dérivés
+  et bornés, stables, qui ne font jamais refuser une méthode valide), refus sans rien écrire ; taille de l'archive
+  compressée contrôlée après écriture (échec tracé, rien de partiel) ; puis packs sans nom de profil (`anonymous`), cités dans l'historique de
   la méthode (`forArchive`), modèles par `documents.exportTemplateFile` (anonymisation proposée) ; tout échec après le
   premier export est tracé (`extensions.create_failed`) et ne laisse aucune archive partielle (testé).
 - Interface : section « Extensions » (liste, détail avec origine et état de chaque contribution, installation en deux
@@ -236,10 +240,10 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 **Fichiers** : `src/core/contracts/api/extensions.ts`, `src/core/extensions/{index,manifest,plan}.ts`,
 `src/backend/modules/extensions/{index,migrations,service}.ts` (migration `extensions.0001_registry`),
 `src/renderer/features/extensions/{index.tsx,ExtensionsPage.tsx,InstallDialog.tsx,CreateDialog.tsx,labels.ts,extensions.css}`,
-`tests/unit/extensions.test.ts` (25), `tests/integration/extensions.test.ts` (20), `tests/e2e/extensions.spec.ts` (2),
+`tests/unit/extensions.test.ts` (27), `tests/integration/extensions.test.ts` (23), `tests/e2e/extensions.spec.ts` (2),
 `tests/fixtures/extensions/builder.ts`, cette fiche.
 
-**Commandes exécutées** (dernière fois : relance 2, voir sa section) : `npm ci` ; `npm run verify` ;
+**Commandes exécutées** (résultats de la dernière exécution : section de la dernière relance, ci-dessous) : `npm ci` ; `npm run verify` ;
 `npm run licenses` ; `npm run overlaps -- --chantier I` ; tests ciblés à chaque tranche.
 
 **Limites** : une application sans le module ne peut pas ouvrir un espace où sa migration a été appliquée (règle
@@ -328,3 +332,15 @@ incomplète » (code 2) dû à la branche J introuvable localement, pas à ce co
 `3b9f792`, 2026-09-27T05:39:46Z) : `npm run verify` code 0 (vitest 593 réussis / 4 ignorés ; e2e 43 réussis) ;
 `npm run licenses` code 0 ; `npm run overlaps -- --chantier I` code 0, « aucun chevauchement trouvé » (seul constat :
 `STATUT_CONTRADICTOIRE` attendu, commits de la relance 3 non encore intégrés). Aucune question ouverte de I.
+
+## Relance 4 du 2026-09-27 (LIV-20260927-0614-I-RELANCE4, revue du moment C de la relance 3)
+
+| Constat | Correctif | Vérification |
+|---|---|---|
+| NOUVEAU-R3-1 | Identifiant de contribution d'une méthode dérivé et borné (`boundedContributionId` : troncature et 8 caractères de l'empreinte SHA-256 de `clé@version`), stable pour une même méthode | unitaire « identifiant dérivé borné » ; intégration « clé de 120 caractères » (création réussie deux fois avec le même identifiant, inspection dans un autre espace sans constat bloquant) |
+| NOUVEAU-R3-3 | Limites de l'archive contrôlées avant le premier export (`checkPlannedEntries` : 10 Mo par fichier, 50 Mo au total, 200 fichiers ; taille des packs estimée) ; taille de l'archive compressée (20 Mo) contrôlée après écriture, dans le bloc qui trace `extensions.create_failed` | unitaire « limites » ; intégration « modèle de plus de 10 Mo » (refus sans rien écrire, modèle et limite cités) |
+| NOUVEAU-R3-2 | Refus comptés par modèle distinct, raisons regroupées | intégration « un modèle à la fois actif et à problème compte une fois » |
+| NOUVEAU-R3-4 | Fiche : ligne « Commandes exécutées » ; le test « méthode introuvable » vérifie l'absence de tout événement ; cas du brouillon après une méthode publiée ajouté | intégration « méthode introuvable, ou brouillon après une méthode publiée » |
+
+Limite : la taille des packs est estimée avant l'export (définition indentée et enveloppe) ; la limite de 20 Mo de
+l'archive compressée n'est connue qu'après écriture (refus tracé, aucune archive laissée).
