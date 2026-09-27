@@ -310,3 +310,35 @@ le sera avec la relance 4, au moment C suivant.
 
 UC-39 reste « intégré » : « vérifié » après l'intégration vérifiée des relances 3 et 4 (CH-11 partie J corrigé et
 testé, NOUVEAU-J3-2 levé).
+
+## Moment C — intégration de la relance 4 du chantier I (2026-09-27)
+
+Revue en lecture seule par un agent distinct de la coordination, sur la branche `claude/chantier-i-extensions` (tête
+`7fe88b5` ; commits `d4689ca` (code), `65b70a6` (fusion de `cc950eb` sans adaptation), `7fe88b5` (fiche)) et les
+têtes `579ca81` puis `4b33b55` de l'assemblage. Contrôle automatique `--chantier I` : « aucun chevauchement trouvé »,
+seul constat à examiner `STATUT_CONTRADICTOIRE` ; fusions à blanc sans conflit (`0df80e8` : 615 tests, 43 e2e,
+licences ; `4b33b55` + I : vitest complet refait par la revue) ; essais réels par l'API (clés de 120 caractères, même
+préfixe tronqué, collision provoquée de l'empreinte courte, modèle de 11 Mo, modèle à la fois actif et à problème,
+deux modèles de même nom, `.part` de l'utilisateur voisin de la destination) ; 12 mutations jetables (8 détectées).
+Périmètre : 5 fichiers, tous attribués à I ; `documents.inspectFile` et `sha256` réutilisés ; constantes de limites à
+source unique (`src/core/extensions/manifest.ts`).
+
+**Verdict : chevauchement à résoudre**, limité à CH-11 (partie I, NOUVEAU-R4-3) : défaut **antérieur** à la relance 4,
+déjà dans l'assemblage (création d'une extension, depuis `4a11373`) : l'archive est écrite dans un temporaire
+`<destination>.part`, qui **supprime un fichier `.part` de l'utilisateur** voisin de la destination, et un échec dû à un
+dossier `.part` donne un message technique en anglais. La relance 4 ne touche pas ces lignes : **tout son contenu est
+intégrable** ; intégration sur la tête courante (vérifiée : voir le commit d'intégration). I n'est pas clos : relance 5
+très courte.
+
+| Constat | Objet | Décision de la coordination |
+|---|---|---|
+| NOUVEAU-R3-1 | Identifiant dérivé borné (troncature et empreinte), stable, valide : fait | Levé ; test à deux clés longues de même préfixe (relance 5) |
+| NOUVEAU-R4-4 | Collision de l'empreinte courte : deux méthodes valides refusées (improbable hors clés fabriquées) ; la fiche dit « jamais » | Décision : en cas de doublon, numéroter l'identifiant dérivé dans la limite de longueur (ordre déterministe) : une méthode valide n'est jamais refusée ; test par collision provoquée |
+| NOUVEAU-R4-2 (R3-2 partiel) | Refus comptés par nom : deux modèles distincts de même nom comptés pour un | Relance 5 : compter et regrouper par identifiant de modèle (le nom sert à l'affichage) ; test |
+| NOUVEAU-R4-1 (R3-3 partiel) | Une extension peut encore être créée puis refusée : taille d'un pack estimée (−10,9 %) et limite des packs (5 Mo) non appliquée avant l'export ; manifeste non compté ; limite de 20 Mo de l'archive contrôlée après l'export | Décision : tailles exactes avant tout export (`serializePack(buildPack(…))`, `METHOD_PACK_MAX_BYTES` importé, manifeste compté) ; la taille compressée de l'archive n'étant connue qu'après compression, son contrôle après l'export est une limite acceptée **à condition** qu'il ait lieu avant que l'archive n'atteigne la destination, dans le bloc qui trace l'échec, sans rien laisser ; tests |
+| NOUVEAU-R4-3 (CH-11, partie I) | Temporaire `<destination>.part` : fichier de l'utilisateur supprimé ; message technique en anglais | Relance 5 : temporaire `<destination>.project-os-tmp` (`TEMP_SUFFIX` importé), aucun fichier de l'utilisateur touché, test « `.part` de l'utilisateur conservé », test NOUVEAU-R2-1 adapté (dossier `.project-os-tmp`), message d'échec en français ; CH-11 : mention « voisinage accepté » corrigée |
+| NOUVEAU-R4-5 | Tests absents (empreinte de la clé seule, limite des 20 Mo, méthodes hors du contrôle, identifiant de 80 caractères à la lecture du manifeste) | Relance 5 : quatre tests |
+| NOUVEAU-R3-4, NOUVEAU-R4-6 | Fiche : accusé et section faits ; deux phrases à nuancer (« par modèle distinct », « jamais ») | Relance 5 |
+| EC-33 (contrôle ciblé R-16 du propriétaire) | Création d'une extension : « Anonymiser « modèle » » et « modèles anonymisés » pour un simple retrait des métadonnées ; installation : modèle ajouté à la bibliothèque sans invitation à relire son contenu | Relance 5 : « Retirer les métadonnées identifiantes de « modèle » », avertissement de relecture du contenu visible (texte, noms, logos, images) avant partage, même invitation à l'installation d'un modèle dans la bibliothèque ; test |
+
+C-I-6, C-I-7, C-I-10, CH-29 et EC-31 ne demandent rien à I.
