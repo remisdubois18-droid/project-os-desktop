@@ -219,3 +219,38 @@ remarques lues par leur code, jamais par leur texte ; `acceptActiveContent` jama
 **Relance 3 de I (moment A)** : périmètre = NOUVEAU-R2-1 à R2-4, sur les seuls fichiers attribués à I ; aucune
 fonction nouvelle ; contrôle automatique `--chantier I` sans constat bloquant ; revue indépendante : celle-ci, qui a
 établi le périmètre.
+
+## Moment C — intégration de la relance 2 du chantier J (2026-09-27)
+
+Revue en lecture seule par un agent distinct de la coordination, sur la branche `claude/chantier-j-connecteurs` (tête
+`89911de` ; commits de la relance 2 `b24a617`, `04c8bb5` et la fiche, fusions `2c9d9ed`, `ec17079`) et les têtes
+successives de l'assemblage (`f1d1d46`, `6696b52`, `d0f34e9`). Contrôle automatique `--chantier J` : « aucun
+chevauchement trouvé » sur chaque tête, seul constat à examiner `STATUT_CONTRADICTOIRE` (levé par l'intégration) ;
+fusion à blanc sans conflit (`faf7e89` : 596 tests, 43 e2e, licences) ; vérifications refaites par la revue sur
+`6696b52`+J et `d0f34e9`+J (types, frontières, vitest 601 et 602) ; 21 mutations jetables (15 détectées) ; essais réels
+par l'API (aller-retour de fichiers d'autres outils en `;` et `,`, Windows-1252, UTF-8 avec BOM, sans fin de ligne
+finale ; encodage ; avertissements ; chemins par un lien ; modification d'une connexion). Périmètre : 7 fichiers,
+tous attribués à J ; aucun contrat ni fichier d'un autre modifié. Le complément (`04c8bb5`) est un travail réel : plus
+aucune recopie de la règle des correspondances de valeurs ni du contrôle de chemin.
+
+**Verdict : aucun chevauchement trouvé.** Intégration sur la tête courante (`b53dbe7`, vérifiée : `npm run verify`,
+605 tests, 43 parcours e2e).
+
+| Constat | Objet | Décision de la coordination |
+|---|---|---|
+| CH-31 (NOUVEAU-J-1) | Correspondances de valeurs | **Résolu** par l'intégration vérifiée (`columnValueChoices`) ; reste accepté : lecture de cellule par cible (C-J-4) |
+| CH-29 (NOUVEAU-J-2), EC-32 | Contrôle de chemin | **Résolu** pour cette partie (aide commune) ; EC-32 fermé |
+| NOUVEAU-J2-1 | Ligne nouvelle : l'état initial et les valeurs par défaut sont écrits dans les cellules vides du fichier sans annonce | Relance 3 de J : annoncer par ligne toute valeur écrite vers le fichier, test ; condition de « vérifié » |
+| NOUVEAU-J2-2 | Encodage : l'aperçu ignore les valeurs par défaut du noyau ; un fichier ASCII peut passer en Windows-1252 sans annonce | Relance 3 de J : aperçu calculé avec les valeurs réellement écrites, ou refus à l'application si l'encodage diffère de l'annonce ; test ; condition de « vérifié » |
+| NOUVEAU-J2-3 | Échec de `restore()` : message « Rien n'a été modifié » inexact, trace incomplète | Relance 3 de J : message exact, trace complète, test de la trace |
+| NOUVEAU-J2-4 | Tests absents (titre ambigu, dernière ligne sans fin de ligne, en-têtes) | Relance 3 de J |
+| NOUVEAU-J2-5 | Fin de ligne déduite de tout le texte (lignes ajoutées en CRLF dans un fichier LF) | Relance 3 de J : déduite des fins d'enregistrements, test |
+| NOUVEAU-J2-6 | Fiche : affirmations inexactes ou périmées | Relance 3 de J |
+| NOUVEAU-J2-7 | Formulation de l'encodage, typage des codes d'avertissement gardés, retrait des correspondances non annoncé au changement de type | Relance 3 de J |
+| CH-11 | Écriture atomique propre à J | Aide commune poussée (`628b7d7`) : relance 3 de J pour l'adopter |
+
+UC-39 reste « intégré » : « vérifié » après la relance 3 (NOUVEAU-J2-1 et J2-2 levés et intégrés).
+
+**Relance 3 de J (moment A)** : périmètre = NOUVEAU-J2-1 à J2-7 et adoption de `writeFileAtomic` (CH-11), sur les
+seuls fichiers attribués à J ; aucune fonction nouvelle ; contrôle automatique `--chantier J` sans constat bloquant ;
+revue indépendante : celle-ci, qui a établi le périmètre.
