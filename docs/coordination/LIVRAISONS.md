@@ -340,3 +340,13 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0409-J-RELANCE reçu »).
 
+### LIV-20260927-0445-I-RELANCE2 — Intégration de la relance 1 de I, revue du moment C, contrats, relance 2
+- Expéditeur : coordination. Destinataire : `session_01ANMFnwm1563gqy1ZdHoxgW`, branche `claude/chantier-i-extensions`.
+- Objet : relance 1 intégrée (`cf3d9bd`, documentation `f0eeef4` ; vérifié : 570 tests, 43 e2e, licences) ; verdict de
+  la revue indépendante du moment C (aucun chevauchement) ; ajouts de contrat de la coordination (`22851b6` :
+  `remarks` de `documents.inspectFile`, `METHOD_DEPRECATION_REASON_MAX`, `forArchive` de `studio.exportPack`) ;
+  relance 2 de I (moment A) pour C-I-8 et NOUVEAU-R-2 à R-10 sur ses seuls fichiers ; consigne d'horodatage réel.
+- Déclencheur : `trig_019VV12mzSbJpZuNy8hmtEWE`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T04:45:45.995616911Z`,
+  `session_id = cse_01ANMFnwm1563gqy1ZdHoxgW`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche I (« LIV-20260927-0445-I-RELANCE2 reçu »).
