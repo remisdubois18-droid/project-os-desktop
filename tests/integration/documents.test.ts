@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { sha256 } from '../../src/backend/util/hash';
-import { editDocx, readPart, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
+import { editDocx, IDENTIFYING_PROPS, readPart, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod, noteMethodRenamed } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -426,5 +426,143 @@ describe('génération, modification externe, divergences, statut (UC-25 à UC-2
     expect(readPart(g.version.absolutePath, 'word/header1.xml')).toContain('N-1');
     // Les autres parties du paquet sont reprises à l'identique.
     expect(readPart(g.version.absolutePath, 'word/styles.xml')).toBe(readPart(src, 'word/styles.xml'));
+  });
+});
+
+describe('bibliothèque générique, association facultative, personnalisation, conservation', () => {
+  it('bibliothèque : modèles anonymes et sans appartenance, prévisualisables, sans métadonnées ni noms d’organisation', async () => {
+    const lib = await app.call('documents.library');
+    expect(lib.map((l) => l.key)).toEqual(['generique.note', 'generique.compte_rendu', 'generique.suivi']);
+    const note = lib[0]!;
+    expect(note.slots.map((x) => x.slot)).toEqual(['contenu', 'date', 'objet', 'projet', 'redacteur', 'reference', 'titre']);
+    expect(note.paragraphs).toContain('Rédaction : ‹redacteur›');
+    // Ajout à l'espace : copie propre à l'espace, brouillon, sans association.
+    const t = await app.call('documents.addFromLibrary', { libraryKey: 'generique.compte_rendu' });
+    expect(t).toMatchObject({ origin: 'library', originRef: 'generique.compte_rendu v1', methodKey: null, typeKey: null, methodName: null, draftVersion: 1, publishedVersion: null });
+    const v = t.versions[0]!;
+    expect(v.notices).toEqual([]);
+    expect(v.slots.find((x) => x.slot === 'elements')).toMatchObject({ kind: 'list', columns: ['ref', 'statut', 'titre'] });
+    const { ZipReader } = await import('../../src/backend/util/zip');
+    const z = ZipReader.open(v.absolutePath);
+    expect(z.entries.map((e) => e.name).sort()).toEqual(['[Content_Types].xml', '_rels/.rels', 'word/document.xml']);
+    z.close();
+    // Conservée sans association : aperçu possible, publication et génération expliquées, rien de supprimé.
+    const pv = await app.call('documents.previewTemplate', { versionId: v.id });
+    expect(pv.paragraphs).toContain('Date : ‹date›');
+    expect((await app.call('documents.validateBindings', { versionId: v.id })).issues[0]!.message).toContain('Modèle sans association');
+    await expect(app.call('documents.publishTemplateVersion', { versionId: v.id })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('associez-le') });
+    await expect(app.call('documents.previewTemplate', { versionId: v.id, projectId })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await app.call('documents.listTemplates', { methodKey: NOTE_METHOD_KEY })).toEqual([]);
+    expect((await app.call('documents.listTemplates')).map((x) => x.id)).toEqual([t.id]);
+    await expect(app.call('documents.addFromLibrary', { libraryKey: 'inconnu' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+    // Association décidée ensuite par l'utilisateur, puis correspondances, publication, génération.
+    const a = await app.call('documents.associateTemplate', { templateId: t.id, methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+    expect(a).toMatchObject({ methodKey: NOTE_METHOD_KEY, typeKey: 'note', typeLabel: 'Note' });
+    await app.call('documents.setBindings', {
+      versionId: v.id,
+      bindings: [
+        { slot: 'titre', kind: 'scalar', source: 'doc.title', label: 'Note — Titre' },
+        { slot: 'date', kind: 'scalar', source: 'generation.date', label: 'Date de génération' },
+        { slot: 'participants', kind: 'scalar', source: 'project.fields.responsable', label: 'Projet — Responsable du projet' },
+        { slot: 'synthese', kind: 'scalar', source: 'project.fields.objectif', label: 'Projet — Objectif' },
+        { slot: 'elements', kind: 'list', typeKey: 'action', label: 'Actions', filter: 'all', columns: [
+          { column: 'ref', source: 'ref', label: 'Référence' }, { column: 'titre', source: 'title', label: 'Titre' }, { column: 'statut', source: 'state', label: 'Statut' },
+        ] },
+      ],
+    });
+    await app.call('documents.publishTemplateVersion', { versionId: v.id });
+    await actions();
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Compte rendu' });
+    expect(readPart(g.version.absolutePath)).toContain('Moderniser l’intranet');
+    expect(g.report.lists).toEqual([{ slot: 'elements', label: 'Actions', rows: 3 }]);
+    // Une fois publié, le modèle ne change plus d'association : une copie permet de l'associer ailleurs.
+    const other = noteMethod();
+    other.key = 'test.autre';
+    other.name = 'Autre méthode';
+    await app.call('methods.importDefinition', { definition: other });
+    await expect(app.call('documents.associateTemplate', { templateId: t.id, methodKey: 'test.autre', typeKey: 'note' })).rejects.toMatchObject({ code: 'CONFLICT' });
+    const copy = await app.call('documents.copyTemplate', { templateId: t.id, name: 'Compte rendu (autre méthode)', detach: true });
+    expect((await app.call('documents.associateTemplate', { templateId: copy.id, methodKey: 'test.autre', typeKey: 'note' })).methodName).toBe('Autre méthode');
+  });
+
+  it('import sans association conservé ; métadonnées signalées ; copie anonymisée à la demande, source intacte', async () => {
+    const src = writeDocx(join(env.root, 'avec-auteur.docx'), `<w:p><w:ins w:id="1" w:author="Camille Martin" w:initials="CM" w:date="2026-01-01T00:00:00Z"><w:r><w:t>Texte ajouté</w:t></w:r></w:ins><w:r><w:t> {{objet}}</w:t></w:r></w:p>`, 'x', IDENTIFYING_PROPS);
+    const before = sha256(readFileSync(src));
+    const t = await app.call('documents.importTemplate', { sourcePath: src, name: 'À préparer' });
+    expect(t).toMatchObject({ methodKey: null, typeKey: null, origin: 'imported' });
+    expect(t.versions[0]!.notices[0]).toMatch(/Métadonnées identifiantes présentes \(.*Auteur : Camille Martin.*Société : Exemple SA/);
+    const anon = await app.call('documents.copyTemplate', { templateId: t.id, name: 'À préparer (anonyme)', anonymize: true });
+    expect(anon).toMatchObject({ origin: 'copy', originRef: 'À préparer v1', methodKey: null });
+    const av = anon.versions[0]!;
+    expect(av.notices).toEqual([expect.stringContaining('Métadonnées identifiantes retirées de cette copie')]);
+    const core = readPart(av.absolutePath, 'docProps/core.xml');
+    const appXml = readPart(av.absolutePath, 'docProps/app.xml');
+    const body = readPart(av.absolutePath);
+    for (const x of ['Camille Martin', 'Dominique Durand', 'Exemple SA', 'Alex Petit', 'CM']) expect(core + appXml + body).not.toContain(`>${x}<`);
+    expect(body).not.toContain('Camille Martin');
+    expect(body).toContain('w:author="Anonyme"');
+    expect(core).toContain('<dc:title>Note</dc:title>');
+    // L'original et le fichier source restent inchangés.
+    expect(sha256(readFileSync(src))).toBe(before);
+    expect(readPart(t.versions[0]!.absolutePath, 'docProps/core.xml')).toContain('Camille Martin');
+    // Import direct anonymisé.
+    const t2 = await app.call('documents.importTemplate', { sourcePath: src, name: 'Anonyme dès l’import', anonymize: true });
+    expect(readPart(t2.versions[0]!.absolutePath, 'docProps/core.xml')).not.toContain('Camille Martin');
+    await expect(app.call('documents.importTemplate', { sourcePath: src, name: 'X', methodKey: NOTE_METHOD_KEY })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('copie d’un modèle publié : association et correspondances reprises (ou détachées), original intact', async () => {
+    const t = await publishedTemplate();
+    const c = await app.call('documents.copyTemplate', { templateId: t.id, name: 'Note adaptée' });
+    expect(c).toMatchObject({ methodKey: NOTE_METHOD_KEY, typeKey: 'note', draftVersion: 1, publishedVersion: null });
+    expect(c.versions[0]!.bindings).toEqual(t.versions[0]!.bindings);
+    const d = await app.call('documents.copyTemplate', { templateId: t.id, name: 'Note libre', detach: true });
+    expect(d).toMatchObject({ methodKey: null, typeKey: null });
+    expect(d.versions[0]!.bindings).toEqual([]);
+    expect(await app.call('documents.getTemplate', { templateId: t.id })).toEqual(t);
+  });
+
+  it('méthode retirée du catalogue (dépréciée) : import, validation, publication et génération restent possibles', async () => {
+    const t = await publishedTemplate();
+    await app.call('methods.deprecate', { key: NOTE_METHOD_KEY, version: '1.0.0', reason: 'Remplacée' });
+    expect((await app.call('documents.listTemplates'))[0]!.methodName).toBe('Méthode de test documentaire');
+    expect((await app.call('documents.sources', { methodKey: NOTE_METHOD_KEY, typeKey: 'note' })).methodVersion).toBe('1.0.0');
+    const t2 = await app.call('documents.importTemplate', { sourcePath: templatePath, name: 'Nouveau', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+    expect(t2.typeLabel).toBe('Note');
+    const nv = await app.call('documents.importTemplateVersion', { templateId: t.id, sourcePath: templatePath });
+    const pub = await app.call('documents.publishTemplateVersion', { versionId: nv.versions[1]!.id });
+    expect(pub.publishedVersion).toBe(2);
+    expect((await app.call('documents.generate', { projectId, templateId: t.id, title: 'Note' })).version.version).toBe(1);
+  });
+
+  it('projet historique : une version publiée antérieure du modèle reste utilisable explicitement', async () => {
+    const t = await publishedTemplate();
+    const v2src = writeDocx(join(env.root, 'v2.docx'), `<w:p><w:r><w:t>Version 2 : {{projet}}</w:t></w:r></w:p>`, 'x');
+    const nv = await app.call('documents.importTemplateVersion', { templateId: t.id, sourcePath: v2src });
+    await app.call('documents.publishTemplateVersion', { versionId: nv.versions[1]!.id });
+    const g1 = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Ancienne présentation', templateVersion: 1 });
+    expect(g1.report.templateVersion).toBe(1);
+    expect(readPart(g1.version.absolutePath)).toContain('pos:objectif');
+    const g2 = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Nouvelle' });
+    expect(g2.report.templateVersion).toBe(2);
+    await expect(app.call('documents.generate', { projectId, templateId: t.id, title: 'X', templateVersion: 9 })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('type qui perd le trait « document » après migration : documents toujours listés, versions consultables', async () => {
+    const t = await publishedTemplate();
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Note conservée' });
+    const next = noteMethod('1.1.0');
+    next.objectTypes.find((x) => x.key === 'note')!.traits = [];
+    await app.call('methods.importDefinition', { definition: next });
+    const p = (await app.call('projects.get', { id: projectId })).project;
+    await app.call('projects.migrate', { id: projectId, rev: p.rev, toVersion: '1.1.0' });
+    const list = await app.call('documents.list', { projectId });
+    expect(list.map((d) => d.item.ref)).toEqual(['N-1']);
+    const d = await app.call('documents.get', { documentId: g.document.item.id });
+    expect(d.versions.map((v) => v.intact)).toEqual([true]);
+    expect((await app.call('documents.pathToOpen', { documentId: d.item.id, versionId: d.versions[0]!.id })).readOnly).toBe(true);
+    // Aucun modèle supprimé : il reste listé, avec l'impact signalé.
+    expect((await app.call('documents.listTemplates')).map((x) => x.id)).toEqual([t.id]);
   });
 });

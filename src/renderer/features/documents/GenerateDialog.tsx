@@ -10,21 +10,27 @@ import { useRunner } from './common';
 export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }: { ctx: ProjectContext; documentId?: string; templateId?: string | null; onClose: () => void; onDone: (id: string) => void }) {
   const templates = useQuery(() => call('documents.listTemplates', { methodKey: ctx.project.methodKey }), [ctx.project.methodKey]);
   const docTypes = typesWithTrait(ctx.method.definition, 'document').map((t) => t.key);
-  const usable = (templates.data ?? []).filter((t) => t.publishedVersion !== null && docTypes.includes(t.typeKey));
+  const usable = (templates.data ?? []).filter((t) => t.publishedVersion !== null && !!t.typeKey && docTypes.includes(t.typeKey));
   const [chosen, setChosen] = useState(templateId ?? '');
   const [title, setTitle] = useState('');
+  /** Version publiée choisie (projet historique) ; vide = la dernière publiée. */
+  const [version, setVersion] = useState('');
   const { run, error, busy } = useRunner();
   const template = usable.find((t) => t.id === chosen) ?? (chosen ? undefined : usable[0]);
 
+  const detail = useQuery(() => (template ? call('documents.getTemplate', { templateId: template.id }) : Promise.resolve(null)), [template?.id]);
+  const published = (detail.data?.versions ?? []).filter((v) => v.status === 'published').reverse();
+
   useEffect(() => {
     if (!title && template && !documentId) setTitle(template.name);
+    setVersion('');
   }, [template?.id]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!template) return;
     const r = await run(
-      () => call('documents.generate', { projectId: ctx.project.id, templateId: template.id, ...(documentId ? { documentId } : { title }) }),
+      () => call('documents.generate', { projectId: ctx.project.id, templateId: template.id, ...(documentId ? { documentId } : { title }), ...(version ? { templateVersion: Number(version) } : {}) }),
       (g) => `${g.document.item.ref} : version ${g.version.version} générée${g.report.missing.length ? ` — ${g.report.missing.length} valeur(s) absente(s) signalée(s)` : ''}`,
     );
     if (r) onDone(r.document.item.id);
@@ -60,6 +66,18 @@ export function GenerateDialog({ ctx, documentId, templateId, onClose, onDone }:
             ))}
           </select>
         </FormField>
+        {published.length > 1 && (
+          <FormField label="Version du modèle" htmlFor="documents-generate-version" hint="Une version antérieure reste utilisable, par exemple pour un projet resté sur une ancienne version de méthode.">
+            <select id="documents-generate-version" value={version} onChange={(e) => setVersion(e.target.value)}>
+              <option value="">Dernière publiée (v{published[0]!.version})</option>
+              {published.slice(1).map((v) => (
+                <option key={v.id} value={v.version}>
+                  Version {v.version} (publiée pour la méthode {v.validatedMethodVersion})
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
         {!documentId && (
           <FormField label="Titre du document" htmlFor="documents-generate-title" required>
             <input id="documents-generate-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={500} />

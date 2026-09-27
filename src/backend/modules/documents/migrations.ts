@@ -93,4 +93,17 @@ export const documentsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'documents.0002_bibliotheque',
+    description: 'Documents : association facultative des modèles (bibliothèque générique), origine, informations d’import',
+    up(db) {
+      // Association facultative : '' dans method_key / type_key signifie « non associé » (colonnes NOT NULL de la
+      // migration 0001, conservées telles quelles : aucune donnée existante n'est convertie ni supprimée).
+      db.exec(`
+        ALTER TABLE document_templates ADD COLUMN origin TEXT NOT NULL DEFAULT 'imported' CHECK (origin IN ('imported', 'library', 'copy'));
+        ALTER TABLE document_templates ADD COLUMN origin_ref TEXT;
+        ALTER TABLE document_template_versions ADD COLUMN notices TEXT NOT NULL DEFAULT '[]';
+      `);
+    },
+  },
 ];

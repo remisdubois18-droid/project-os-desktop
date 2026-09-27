@@ -8,11 +8,15 @@ import type { TemplateFormat, TemplateSlot } from '../../../core/contracts/api/d
 import { PosError } from '../../../core/contracts/errors';
 import { extractText, inspectPart, paragraphTexts, readControls, Renderer, summarizeInspection, type PartInspection, type ReadControl, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
 import { parseXml, serializeXml, XmlError, type XmlDocument } from '../../../core/documents/xml';
+import { anonymizePart, findIdentifyingMetadata, libraryDocumentXml, type LibraryTemplate } from '../../../core/documents/library';
+import { minimalPackageParts } from '../../../core/documents/wordml-build';
 import { ZipReader, ZipWriter } from '../../util/zip';
 
 export interface Inspection {
   slots: TemplateSlot[];
   problems: string[];
+  /** Informations non bloquantes : métadonnées identifiantes, images. */
+  notices: string[];
 }
 
 export interface DocumentFormatAdapter {
@@ -27,6 +31,8 @@ export interface DocumentFormatAdapter {
   read(file: string): { controls: ReadControl[]; text: string };
   /** Texte de chaque paragraphe du rendu (aperçu). */
   preview(template: string, model: RenderModel): { paragraphs: string[]; report: RenderReport };
+  /** Copie `source` vers `out` en retirant les métadonnées identifiantes ; retourne ce qui a été retiré. */
+  anonymizedCopy(source: string, out: string): string[];
 }
 
 /** Taille maximale d'un modèle ou d'un document traité. */
@@ -142,9 +148,10 @@ export const docxAdapter: DocumentFormatAdapter = {
 
   inspect(file) {
     const acc: PartInspection = { slots: new Map(), malformed: [] };
-    for (const e of textParts(readEntries(file))) inspectPart(parsePart(e), acc);
+    const entries = readEntries(file);
+    for (const e of textParts(entries)) inspectPart(parsePart(e), acc);
     const { slots, problems } = summarizeInspection(acc);
-    return { slots, problems: problems.map((p) => p.message) };
+    return { slots, problems: problems.map((p) => p.message), notices: noticesOf(entries) };
   },
 
   render(template, model, out) {
@@ -165,12 +172,49 @@ export const docxAdapter: DocumentFormatAdapter = {
     return { controls, text: texts.join('\n') };
   },
 
+  anonymizedCopy(source, out) {
+    const removed: string[] = [];
+    const entries = readEntries(source).map((e) => {
+      if (!/\.xml$/.test(e.name)) return e;
+      const text = e.data.toString('utf8');
+      const found = findIdentifyingMetadata(e.name, text);
+      if (found.length === 0) return e;
+      const cleaned = anonymizePart(e.name, text);
+      if (cleaned === null) return e;
+      removed.push(...found.map((f) => `${f.label} : ${f.value}`));
+      return { name: e.name, data: Buffer.from(cleaned, 'utf8') };
+    });
+    writeEntries(out, entries);
+    return [...new Set(removed)];
+  },
+
   preview(template, model) {
     const { report, docs } = renderEntries(template, model);
     const main = docs.get(MAIN_PART);
     return { paragraphs: main ? paragraphTexts(main) : [], report };
   },
 };
+
+/** Informations non bloquantes sur un paquet : métadonnées identifiantes, images (logo possible). */
+function noticesOf(entries: Entry[]): string[] {
+  const notices: string[] = [];
+  const found = entries
+    .filter((e) => /\.xml$/.test(e.name))
+    .flatMap((e) => findIdentifyingMetadata(e.name, e.data.toString('utf8')));
+  const unique = [...new Set(found.map((f) => `${f.label} : ${f.value}`))];
+  if (unique.length) notices.push(`Métadonnées identifiantes présentes (${unique.join(' ; ')}) : faites une copie anonymisée si le modèle doit rester sans appartenance.`);
+  const images = entries.filter((e) => /^word\/media\//.test(e.name)).length;
+  if (images) notices.push(`${images} image(s) dans le modèle : vérifiez qu’il ne s’agit pas d’un logo ou d’une donnée réelle.`);
+  return notices;
+}
+
+/** Écrit le paquet DOCX d'un modèle de la bibliothèque générique (sans aucune métadonnée). */
+export function writeLibraryPackage(t: LibraryTemplate, out: string): void {
+  writeEntries(
+    out,
+    minimalPackageParts(libraryDocumentXml(t)).map((p) => ({ name: p.name, data: Buffer.from(p.text, 'utf8') })),
+  );
+}
 
 export const ADAPTERS: DocumentFormatAdapter[] = [docxAdapter];
 

@@ -50,7 +50,7 @@ export function headerXml(text: string): string {
 }
 
 /** Écrit un DOCX minimal valide (document, en-tête, relations). */
-export function writeDocx(path: string, body = noteBody(), header = 'Référence {{reference}}'): string {
+export function writeDocx(path: string, body = noteBody(), header = 'Référence {{reference}}', extra: { name: string; text: string }[] = []): string {
   if (existsSync(path)) unlinkSync(path);
   const w = new ZipWriter(path);
   w.add('[Content_Types].xml', Buffer.from(CONTENT_TYPES));
@@ -58,6 +58,7 @@ export function writeDocx(path: string, body = noteBody(), header = 'Référence
   w.add('word/_rels/document.xml.rels', Buffer.from(DOC_RELS));
   w.add('word/document.xml', Buffer.from(documentXml(body)));
   w.add('word/header1.xml', Buffer.from(headerXml(header)));
+  for (const e of extra) w.add(e.name, Buffer.from(e.text));
   w.finish();
   return path;
 }
@@ -95,3 +96,15 @@ export function setControlText(xml: string, tag: string, text: string): string {
   if (!re.test(xml)) throw new Error(`Contrôle introuvable : ${tag}`);
   return xml.replace(re, (_, a: string, _b: string, c: string) => `${a}<w:r><w:t xml:space="preserve">${text}</w:t></w:r>${c}`);
 }
+
+/** Propriétés de document identifiantes (auteur, société) pour les tests d'anonymisation. */
+export const IDENTIFYING_PROPS = [
+  {
+    name: 'docProps/core.xml',
+    text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Note</dc:title><dc:creator>Camille Martin</dc:creator><cp:lastModifiedBy>Dominique Durand</cp:lastModifiedBy></cp:coreProperties>',
+  },
+  {
+    name: 'docProps/app.xml',
+    text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Company>Exemple SA</Company><Manager>Alex Petit</Manager></Properties>',
+  },
+];
