@@ -433,7 +433,7 @@ generique.note v1`). Un modèle retiré du catalogue ne peut simplement plus êt
 ### Demandes au coordinateur (relance 2)
 
 - **D-7 — Registre des décisions.** *(Mis à jour en relance 3 : principe **confirmé** par le propriétaire le
-  2026-09-27, voir « Relance 3 — R-16 », décision produit D-P1.)* Reporter dans `DECISIONS.md` / `CLAUDE.md` /
+  2026-09-27, voir « Relance 3 — R-16 », principe directeur et R-16 du registre.)* Reporter dans `DECISIONS.md` / `CLAUDE.md` /
   `ANALYSE.md` et les fiches ; reformuler la consigne historique sur un livrable retiré pour qu'elle ne puisse pas être
   lue comme une interdiction du produit.
 - **D-8 — Onglet « Documents » d'un projet sans type de document.** `ProjectTab.isAvailable` ne voit que la méthode :
@@ -447,7 +447,7 @@ generique.note v1`). Un modèle retiré du catalogue ne peut simplement plus êt
 
 ### Questions ouvertes (relance 2) — aucune n'est une décision validée
 
-- ~~Valider le principe général proposé en D-7~~ : confirmé le 2026-09-27 (D-P1, relance 3) ; reste son report au registre par la coordination.
+- ~~Valider le principe général proposé en D-7~~ : confirmé le 2026-09-27 (principe directeur et R-16, relance 3) ; reste son report au registre par la coordination.
 - Contenu de la bibliothèque générique : les 3 modèles actuels (note, compte rendu, tableau de suivi) sont une
   **proposition** ; en ajouter, en retirer, en renommer ?
 - L'anonymisation doit-elle être proposée par défaut à l'import (aujourd'hui : case décochée, notice affichée) ?
@@ -461,9 +461,10 @@ général, aucun contexte métier, aucune méthode, aucun pack ni territoire par
 
 ### Décision de produit confirmée (propriétaire, 2026-09-27)
 
-**D-P1 — L'outil ne limite pas l'utilisateur ; modèles documentaires anonymisés et sans appartenance.** Confirmée par
-le propriétaire dans cette conversation le 2026-09-27, puis par la coordination (R-16, confirmée à 00:14 UTC). Citations
-du propriétaire :
+**Principe directeur « l'outil ne doit pas limiter l'utilisateur » et R-16 — modèles documentaires anonymisés et sans
+appartenance** (identifiants du registre `docs/coordination/REGISTRE_DECISIONS.md` ; réponse en vigueur
+`REP-20260927-0026-R-16`). Décision de produit **confirmée par le propriétaire** le 2026-09-27, dans cette conversation
+et auprès de la coordination (00:14 et 00:26 UTC). Citations du propriétaire dans cette conversation :
 - « je ne veux pas que l'outil limite l'utilisateur » ;
 - « retirer un modèle documentaire ne doit jamais réduire les possibilités de l'utilisateur. Vérifie que l'utilisateur
   peut créer, importer, modifier, conserver, archiver, restaurer et réutiliser ses propres modèles et documents, même
@@ -498,18 +499,68 @@ Constat de la coordination confirmé par l'audit de la branche intégrée : ratt
 restauration non visible (« Désarchiver » seulement dans la vue), aucune métadonnée retirée. Tous traités ci-dessus.
 Aucun contrat du noyau modifié (`method.ts`, `entities.ts`, `api/core.ts` intacts).
 
-### Demandes au coordinateur (relance 3)
+### Demandes au coordinateur (relance 3) — format de `docs/coordination/README.md`
 
-`docs/coordination/README.md` n'existe pas encore sur `origin/claude/cool-curie-c6snmd` (vérifié après fusion) : format
-repris des champs demandés dans LIV-20260927-D-R16.
+Les demandes D-7 à D-10 de la relance 2 sont reprises ici au format du protocole (publié après leur rédaction) ; ce
+bloc fait foi.
 
-| ID | Statut | Session / branche / commit | Contexte | Options | Bloqué | Peut continuer |
-|---|---|---|---|---|---|---|
-| D-7 | en attente d'une réponse (report au registre) | `session_01VDbuTkErgLeV7o2RYRo7GQ` / `claude/chantier-d-documents` / voir journal | D-P1 confirmée par le propriétaire ; `DECISIONS.md`, `CLAUDE.md`, `ANALYSE.md`, `chantiers/README.md` et d'autres fiches gardent une consigne historique pouvant se lire comme une interdiction | (1) reformuler en principe général D-P1 ; (2) ajouter D-P1 et R-16 au registre | Rien dans D | Tout |
-| D-8 | en attente d'une réponse | idem | Onglet « Documents » absent si la méthode du projet n'a plus de type `document` alors que des documents existent | (1) indicateur « le module a des données » dans `ProjectContext` ; (2) `isAvailable` asynchrone | Affichage de l'onglet dans ce cas seulement | Documents accessibles par l'API et les vues génériques |
-| D-9 | en attente d'une réponse | idem | Plan de migration : un type qui perd un trait (document, réunion…) avec des objets n'est pas signalé | Ajouter un changement « trait retiré » à `MigrationPlan` | Rien dans D | Tout |
-| D-10 | en attente d'une réponse | idem | Studio (chantier G) : impact documentaire avant publication d'une méthode | Afficher `documents.checkMethodVersion` sur le brouillon (vérifié fonctionnel) | Rien dans D | Tout |
+### D-7 — Consignes historiques et principe directeur
+- Statut : en attente d'une réponse
+- Répondant attendu : propriétaire
+- Pris en charge par : aucune
+- Posée par : chantier D — session session_01VDbuTkErgLeV7o2RYRo7GQ — branche claude/chantier-d-documents — commit cc83eee — 2026-09-27T00:35Z
+- Session destinataire : session_01VDbuTkErgLeV7o2RYRo7GQ
+- Question exacte : « Les consignes historiques sur un livrable retiré (`CLAUDE.md` l. 11, `DECISIONS.md` l. 23, `ANALYSE.md` l. 19, `chantiers/README.md` règle 7) doivent-elles être reformulées pour ne plus se lire comme une interdiction du produit, conformément au principe directeur et à R-16 ? »
+- Contexte : le principe directeur et R-16 sont confirmés et inscrits au registre ; ces lignes n'ont pas été modifiées. Aucune conclusion n'est tirée ici sur le contenu d'un pack particulier.
+- Options : (1) reformulation générale (« le retrait ou l'évolution d'un modèle fourni ne réduit jamais les possibilités de l'utilisateur ») ; (2) laisser en l'état en renvoyant au principe directeur.
+- Bloqué : rien dans D (aucune exclusion codée en dur ; audit de la relance 2).
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### D-8 — Onglet « Documents » d'un projet sans type de document
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier D — session session_01VDbuTkErgLeV7o2RYRo7GQ — branche claude/chantier-d-documents — commit cc83eee — 2026-09-27T00:35Z
+- Session destinataire : session_01VDbuTkErgLeV7o2RYRo7GQ
+- Question exacte : « Comment afficher l'onglet "Documents" d'un projet qui a des documents gérés alors que sa méthode n'a plus de type de trait `document` (`ProjectTab.isAvailable` ne voit que la méthode) ? »
+- Contexte : après une migration où un type perd le trait, les documents restent accessibles par l'API (test « type qui perd le trait document ») et dans les vues génériques, mais l'onglet n'apparaît pas.
+- Options : (1) indicateur « le module a des données pour ce projet » dans `ProjectContext` ; (2) `isAvailable` asynchrone.
+- Bloqué : l'affichage de l'onglet dans ce seul cas.
+- Peut continuer : tout le reste.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### D-9 — Plan de migration : trait retiré d'un type utilisé
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier D — session session_01VDbuTkErgLeV7o2RYRo7GQ — branche claude/chantier-d-documents — commit cc83eee — 2026-09-27T00:35Z
+- Session destinataire : session_01VDbuTkErgLeV7o2RYRo7GQ
+- Question exacte : « Le plan de migration (UC-14) peut-il signaler un type qui perd un trait (document, réunion, risque…) alors que des objets l'utilisent, comme il signale un type supprimé ? »
+- Contexte : `core/domain/migration.ts` bloque la suppression d'un type utilisé, mais un retrait de trait passe sans signal.
+- Options : ajouter un changement « trait retiré » à `MigrationPlan` (contrat du noyau : coordination).
+- Bloqué : rien dans D.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### D-10 — Impact documentaire dans le Studio
+- Statut : rattachée
+- Rattachée à : D-Q10 (répondue : livré par G, intégration en cours)
+- Posée par : chantier D — session session_01VDbuTkErgLeV7o2RYRo7GQ — branche claude/chantier-d-documents — commit cc83eee — 2026-09-27T00:35Z
+- Question exacte : « Afficher `documents.checkMethodVersion` sur un brouillon de méthode dans le Studio avant publication. »
+- Contexte : vérifié fonctionnel sur un brouillon (test d'intégration).
 
 ### Vérifications (relance 3)
 
-Voir le journal : `npm run verify` et `npm run licenses` après fusion de la dernière branche de coordination.
+Après fusion de `origin/claude/cool-curie-c6snmd` (`1e7af4f`, protocole de coordination, version 0.2.0) :
+- `npm run verify` → typecheck OK, frontières conformes, 33 fichiers / 315 tests Vitest, 24 parcours e2e Electron réels
+  (Linux, xvfb, dont `documents.spec.ts` : bibliothèque, filtre, dissociation, archivage, restauration, relance) ;
+- `npm run licenses` → OK, aucune dépendance ajoutée ;
+- relecture indépendante python-docx/lxml des paquets de bibliothèque et d'une copie anonymisée (relance 2).
+Non vérifié : ouverture dans Word sous Windows (aucune session ne l'a fait).
+
+Statut honnête : réalisé et vérifié sur la branche `claude/chantier-d-documents` ; **intégration et vérification sur
+l'assemblage de coordination à faire par la coordination**.
