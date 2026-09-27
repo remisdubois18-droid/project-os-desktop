@@ -129,9 +129,14 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   await page.getByRole('button', { name: /Projet étendu/ }).first().click();
   await expect(page.getByText('Suivi léger · v1.0.0')).toBeVisible();
   await nav(page, 'Journal');
-  // Événements tracés (libellés lisibles du journal : demande I-2 à la coordination).
-  await expect(page.locator('.history-audit-table')).toContainText('extensions.uninstalled');
-  await expect(page.locator('.history-audit-table')).toContainText('extensions.installed');
+  // Événements tracés avec des libellés lisibles (réponse I-2 : nature et action « Extension ») ; le résumé de
+  // l'opération est dans le détail de l'événement (le plus récent d'abord : la désinstallation).
+  const table = page.locator('.history-audit-table');
+  await expect(table).not.toContainText('extensions.uninstalled');
+  const extensionRows = table.locator('tbody tr', { hasText: 'exemple.suivi_leger' });
+  await expect(extensionRows.first()).toContainText('Extension · exemple.suivi_leger');
+  await extensionRows.first().getByRole('button', { name: /Détail/ }).click();
+  await expect(table.locator('.history-audit-detail').first()).toContainText('désinstallée');
   await app.close();
 });
 
