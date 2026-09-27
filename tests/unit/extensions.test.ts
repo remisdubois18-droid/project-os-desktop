@@ -6,7 +6,9 @@ import {
   buildInstallPlan,
   checkArchive,
   checkCompatibility,
+  boundedContributionId,
   checkNewManifestFields,
+  checkPlannedEntries,
   deprecationReason,
   installMode,
   isSafeEntryName,
@@ -345,5 +347,21 @@ describe('libellés (C-I-13)', () => {
   it('statut de méthode harmonisé avec le Studio', () => {
     expect(METHOD_STATUS_LABELS.published).toBe('Publiée');
     expect(METHOD_STATUS_LABELS.deprecated).toBe('Dépréciée');
+  });
+});
+
+describe('relance 4 : identifiant borné et limites avant création', () => {
+  it('identifiant dérivé borné, stable, valide', () => {
+    expect(boundedContributionId('methode-a-1.0.0', 'f'.repeat(64))).toBe('methode-a-1.0.0');
+    const long = boundedContributionId(`methode-${'k'.repeat(120)}-1.0.0`, 'abcdef0123456789');
+    expect(long).toHaveLength(80);
+    expect(long.endsWith('-abcdef01')).toBe(true);
+    expect(parse(manifest({ contributions: [{ id: long, kind: 'method', file: 'methods/a.json', sha256: SHA, name: 'A' }] })).findings).toEqual([]);
+  });
+  it('limites : fichier, total, nombre', () => {
+    expect(checkPlannedEntries([{ label: 'A', size: 1 }])).toEqual([]);
+    expect(checkPlannedEntries([{ label: 'Le modèle « X »', size: 11 * 1024 * 1024 }])[0]).toMatch(/« X » dépasse.*10 Mo/);
+    expect(checkPlannedEntries(Array.from({ length: 6 }, (_, i) => ({ label: `F${i}`, size: 9 * 1024 * 1024 })))[0]).toMatch(/50 Mo/);
+    expect(checkPlannedEntries(Array.from({ length: 200 }, (_, i) => ({ label: `F${i}`, size: 1 })))[0]).toMatch(/200 fichiers/);
   });
 });
