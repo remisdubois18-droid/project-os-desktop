@@ -254,7 +254,7 @@ export class ItemService {
     const { def, type } = this.context(item.projectId, item.typeKey);
     const workflow = findWorkflow(def, type.key);
     if (!workflow || item.deletedAt) return [];
-    return transitionOptions(workflow, item, type.fields);
+    return transitionOptions(workflow, item, type.fields, type.key);
   }
 
   /** `correlationId` : option de service, hors API publique (voir `update`). */
@@ -274,7 +274,7 @@ export class ItemService {
       this.s.projects.assertWritable(project);
       const workflow = findWorkflow(def, type.key);
       if (!workflow) throw new PosError('TRANSITION_BLOCKED', `Le type « ${type.label} » n’a pas de workflow.`, { reasons: [] });
-      const check = checkTransition(workflow, current, params.to, type.fields);
+      const check = checkTransition(workflow, current, params.to, type.fields, type.key);
       const derogationReason = params.derogation?.reason.trim() || null;
       let derogation: { reason: string; unmetConditions: string[] } | null = null;
       if (!check.allowed && check.derogable && derogationReason) {

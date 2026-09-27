@@ -1,6 +1,7 @@
 /**
  * Édition des workflows (UC-10) : états et catégories, état initial, mode libre ou transitions
- * déclarées (états de départ, cible, libellé, commentaire obligatoire, conditions).
+ * déclarées (états de départ, cible, libellé, commentaire obligatoire, conditions, types concernés quand le
+ * workflow est partagé : écart EC-11).
  */
 import { useState, type FormEvent } from 'react';
 import { STATE_CATEGORIES, type MethodDefinition, type StateCategory, type TransitionDef, type WorkflowDef } from '../../../core/contracts/method';
@@ -34,9 +35,14 @@ function TransitionCard({
   const label = (k: string) => workflow.states.find((s) => s.key === k)?.label ?? k;
   const base = ['workflows', wi, 'transitions', ti] as const;
   const fromText = t.from === '*' ? 'Tout état' : t.from.map(label).join(', ') || '(aucun)';
-  const fields = def.objectTypes.filter((ty) => ty.workflow === workflow.key).flatMap((ty) => ty.fields);
+  // Types qui partagent le workflow ; une transition peut n'en viser que certains (EC-11), ses conditions portent
+  // alors sur leurs seuls champs.
+  const users = def.objectTypes.filter((ty) => ty.workflow === workflow.key);
+  const scope = t.typeKeys ? users.filter((ty) => t.typeKeys!.includes(ty.key)) : users;
+  const fields = scope.flatMap((ty) => ty.fields);
   const uniqueFields = fields.filter((f, i) => fields.findIndex((x) => x.key === f.key) === i);
   const from = t.from === '*' ? null : t.from;
+  const typeKeys = t.typeKeys;
   return (
     <fieldset className="studio-card" id={fid(...base)}>
       <legend>
@@ -125,6 +131,35 @@ function TransitionCard({
           />
           Commentaire obligatoire
         </label>
+        {(users.length > 1 || typeKeys) && (
+          <div className="studio-label" role="group" aria-label="Types concernés par la transition" id={fid(...base, 'typeKeys')}>
+            <span>Types concernés</span>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={!typeKeys}
+                onChange={(e) => {
+                  const { typeKeys: _k, ...rest } = t;
+                  onChange(e.target.checked || users.length === 0 ? rest : { ...rest, typeKeys: [users[0]!.key] });
+                }}
+              />
+              Tous les types du workflow
+            </label>
+            {typeKeys &&
+              users.map((u) => (
+                <label key={u.key} className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={typeKeys.includes(u.key)}
+                    // Au moins un type reste coché (sinon « Tous les types du workflow »).
+                    disabled={typeKeys.length === 1 && typeKeys[0] === u.key}
+                    onChange={(e) => onChange({ ...t, typeKeys: e.target.checked ? [...typeKeys, u.key] : typeKeys.filter((k) => k !== u.key) })}
+                  />
+                  {u.label}
+                </label>
+              ))}
+          </div>
+        )}
       </div>
       <ConditionsEditor
         conditions={t.conditions}

@@ -25,6 +25,7 @@ function createRisksHandlers(ctx: ModuleContext): Handlers<keyof RisksApi & stri
 
 export const risksModule: BackendModule = {
   id: 'risks',
+  validateMethodBlock: (block, definition) => validateRisksBlock(block, definition),
   migrations: [],
   createHandlers: createRisksHandlers,
 };
