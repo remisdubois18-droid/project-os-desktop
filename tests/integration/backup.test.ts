@@ -411,6 +411,19 @@ describe('export lisible des données (D-02)', () => {
     expect(doc.items.some((i: { deletedAt: string | null }) => i.deletedAt !== null)).toBe(true);
     expect(doc.events.map((e: { seq: number }) => e.seq)).toEqual(events.map((e) => e.seq).reverse());
     expect(doc.files.map((f: { path: string }) => f.path).sort()).toEqual(['files/demo/compte-rendu.txt', 'files/demo/sous-dossier/image.bin']);
+    // Écart EC-28 : toutes les autres tables, ligne à ligne ; les sections structurées ne sont pas répétées.
+    type Dump = { name: string; columns: string[]; rows: Record<string, unknown>[] };
+    const tables = doc.tables as Dump[];
+    const names = tables.map((t) => t.name);
+    expect(res.counts.tables).toBe(tables.length);
+    expect(names).toEqual([...names].sort());
+    expect(names).toEqual(expect.arrayContaining(['_migrations', 'milestone_decisions', 'project_baselines', 'project_phases', 'ref_counters', 'workspace_meta']));
+    for (const structured of ['method_versions', 'projects', 'items', 'links', 'proposals', 'events']) expect(names).not.toContain(structured);
+    const migrations = tables.find((t) => t.name === '_migrations')!;
+    expect(migrations.rows.length).toBeGreaterThan(5);
+    expect(Object.keys(migrations.rows[0]!)).toEqual(migrations.columns);
+    expect(tables.find((t) => t.name === 'ref_counters')!.rows.length).toBeGreaterThan(0);
+    expect(Object.keys(doc.documentation)).toContain('tables');
     expect(readdirSync(join(r, 'sorties'))).toEqual(['export.json']);
     expect((await app.call('history.list', { limit: 1 }))[0]).toMatchObject({ action: 'data.exported' });
     await expect(app.call('backup.exportData', { destination: join(dir, 'export.json') })).rejects.toMatchObject({ code: 'VALIDATION' });

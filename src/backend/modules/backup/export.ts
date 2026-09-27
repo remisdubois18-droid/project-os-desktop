@@ -26,7 +26,36 @@ const DOCUMENTATION = {
   proposals: 'Propositions (réunion, import, IA) et leur décision humaine.',
   events: 'Historique complet en ajout seul, dans l’ordre (seq) : auteur, date, action, changements avant/après, données.',
   files: 'Inventaire des fichiers gérés (chemin relatif au dossier de l’espace, taille, SHA-256). Leur contenu figure dans la sauvegarde .posbackup (archive ZIP standard) ou dans le dossier de l’espace.',
+  tables:
+    'Toutes les autres tables de l’espace, ligne à ligne, triées par nom (colonnes telles qu’enregistrées ; un texte JSON reste un texte ; un contenu binaire est donné en base64) : phases, décisions et dates prévues des jalons, références (instantanés), migrations de méthode des projets, compteurs de références, réunions, documents et modèles, capacités, lots d’import, extensions, connecteurs, et les tables des modules à venir.',
 };
+
+/** Tables déjà reprises ci-dessus sous une forme structurée ; toutes les autres le sont ligne à ligne (écart EC-28). */
+const STRUCTURED_TABLES = new Set(['method_versions', 'projects', 'items', 'links', 'proposals', 'events']);
+
+type TableDump = { name: string; columns: string[]; rows: Record<string, unknown>[] };
+
+/** Tables de l'espace hors sections structurées : tables virtuelles et tables internes de SQLite exclues. */
+function otherTables(s: WorkspaceSession): TableDump[] {
+  const all = s.db.all<{ name: string; sql: string | null }>("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name");
+  const virtual = all.filter((t) => /^\s*CREATE\s+VIRTUAL\s+TABLE/i.test(t.sql ?? '')).map((t) => t.name);
+  const shadow = (name: string) => virtual.some((v) => name === v || name.startsWith(`${v}_`));
+  return all
+    .filter((t) => !STRUCTURED_TABLES.has(t.name) && !shadow(t.name))
+    .map((t) => {
+      const quoted = `"${t.name.replace(/"/g, '""')}"`;
+      const columns = s.db.all<{ name: string }>(`PRAGMA table_info(${quoted})`).map((c) => c.name);
+      const rows = s.db.all<Record<string, unknown>>(`SELECT * FROM ${quoted} ORDER BY rowid`).map((row) => {
+        const out: Record<string, unknown> = {};
+        for (const c of columns) {
+          const v = row[c];
+          out[c] = v instanceof Uint8Array ? { base64: Buffer.from(v).toString('base64') } : v;
+        }
+        return out;
+      });
+      return { name: t.name, columns, rows };
+    });
+}
 
 export async function exportData(s: WorkspaceSession, destination: string, ctl?: RunControl): Promise<ExportResult> {
   const methods = s.methods.list({ includeDrafts: true }).map((m) => s.methods.get(m.key, m.version));
@@ -42,6 +71,7 @@ export async function exportData(s: WorkspaceSession, destination: string, ctl?:
     before = page[page.length - 1]!.seq;
   }
   events.reverse();
+  const tables = otherTables(s);
   // Inventaire des fichiers : empreintes calculées par blocs (mémoire bornée), en rendant la main entre deux blocs.
   const files: { path: string; size: number; sha256: string }[] = [];
   const managed = listManagedFiles(s.info.directory).map((f) => ({ ...f, size: statSync(f.abs).size }));
@@ -73,6 +103,7 @@ export async function exportData(s: WorkspaceSession, destination: string, ctl?:
     proposals,
     events,
     files,
+    tables,
   };
   const tmp = `${destination}.tmp-${process.pid}`;
   try {
@@ -93,6 +124,7 @@ export async function exportData(s: WorkspaceSession, destination: string, ctl?:
       proposals: proposals.length,
       events: events.length,
       files: files.length,
+      tables: tables.length,
     },
   };
 }
