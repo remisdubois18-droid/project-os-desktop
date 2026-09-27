@@ -48,6 +48,8 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   let dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Parcourir…' }).click();
   await expect(dialog.getByLabel('Rapport d’inspection')).toContainText('ne peut apporter que du contenu');
+  await expect(dialog.getByLabel('Rapport d’inspection')).toContainText('Code exécutable, script ou contenu actif signalé');
+  await expect(dialog.getByLabel('Rapport d’inspection')).not.toContainText('Code exécutable : aucun');
   await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
   await shot(page, 'extensions-01-refus-code');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
@@ -62,6 +64,7 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   await expect(report).toContainText('Suivi léger (exemple)');
   await expect(report).toContainText('Nouvelle extension');
   await expect(report).toContainText('Permissions demandées : aucune');
+  await expect(report).toContainText('Code exécutable : aucun signalé');
   await expect(report.locator('tbody tr')).toHaveCount(2);
   await expect(report.locator('tbody')).toContainText('Méthode « Suivi léger » 1.0.0 ajoutée');
   await expect(report.locator('tbody')).toContainText('bibliothèque de l’espace');

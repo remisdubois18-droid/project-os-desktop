@@ -9,6 +9,9 @@ import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/u
 import { useToast } from '../../components/toast';
 import { ACTION_LABELS, ACTION_TONES, FILE_FILTERS, KIND_LABELS, MODE_LABELS, SEVERITY_BANNERS, SEVERITY_LABELS } from './labels';
 
+/** Constats qui signalent du code, un script ou du contenu actif (macros…) : NOUVEAU-R-9. */
+const CODE_FINDINGS = new Set(['executable', 'template_active_content']);
+
 function Report({ inspection }: { inspection: ExtensionInspection }) {
   const m = inspection.manifest!;
   const order = { blocking: 0, warning: 1, info: 2 } as const;
@@ -27,7 +30,11 @@ function Report({ inspection }: { inspection: ExtensionInspection }) {
       <ul className="small">
         <li>Compatibilité : Project OS {m.compatibility.minAppVersion} ou plus récent</li>
         <li>Permissions demandées : {m.permissions.length ? m.permissions.join(', ') : 'aucune'}</li>
-        <li>Code exécutable : aucun (une extension n’apporte que du contenu)</li>
+        <li>
+          {findings.some((f) => CODE_FINDINGS.has(f.code))
+            ? 'Code exécutable, script ou contenu actif signalé : voir les constats bloquants ci-dessous (rien ne sera exécuté ni installé)'
+            : 'Code exécutable : aucun signalé (une extension n’apporte que du contenu)'}
+        </li>
       </ul>
       {findings.length > 0 && (
         <div className="extension-findings">

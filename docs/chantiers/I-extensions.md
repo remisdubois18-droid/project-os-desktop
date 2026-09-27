@@ -189,6 +189,14 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   lieu de `slug()`, nom de fichier attendu `templates/compte_rendu.docx`, `0527029`).
 - 2026-09-27 — correction : les questions I-1 à I-4 portaient « 03:05Z » alors que leur commit (`3dc77ae`) date de
   02:58:21Z ; l'heure du commit fait foi (mention ajoutée à chaque question).
+- 2026-09-27 — LIV-20260927-0339-I-EC31 reçu le 2026-09-27 à 03:39:13Z (dépôt de la notification ; `date -u` à la
+  lecture : 03:39:18Z) ; traité dans la section « Relance du 2026-09-27 », complément EC-31.
+- 2026-09-27 — LIV-20260927-0445-I-RELANCE2 reçu le 2026-09-27 à 04:45:45Z (dépôt de la notification ; `date -u` à la
+  lecture : 04:46:03Z) ; branche de coordination fusionnée dès réception ; traité dans la section « Relance 2 ».
+- 2026-09-27 — corrections (relance 2) : la vérification finale de la relance 1 était datée « vers 03:50Z », après son
+  commit `eb66349` (03:46:29Z), dont l'heure fait foi (NOUVEAU-R-2) ; le code 2 de `npm run overlaps -- --chantier I`
+  venait de la branche J introuvable localement (seule la branche de coordination avait été récupérée), pas du constat
+  `STATUT_CONTRADICTOIRE` (NOUVEAU-R-3) ; C-I-13 est désormais couvert par un test unitaire (NOUVEAU-R-6).
 
 ## Compte rendu final (2026-09-27)
 
@@ -252,7 +260,7 @@ d'installer sur une extension désactivée ; champs inconnus refusés plutôt qu
 | C-I-8 | Alertes de simulation de `studio.readPack` (avertissement/information) et remarques de `documents.inspectFile` (information) reprises dans le rapport | unitaire « C-I-8 » |
 | C-I-9 | Tests ajoutés : limites (entrée > 10 Mo, total > 50 Mo, > 200 entrées, fichier > 20 Mo), entrée en double, installation interrompue puis complétée sans doublon | intégration « C-I-9 » (2 tests) |
 | C-I-12 | Messages sans « R-17 » (référence en commentaire) | unitaire (refus du code) |
-| C-I-13 | Statut de méthode « Publiée » (au lieu de « En service ») | typecheck, e2e |
+| C-I-13 | Statut de méthode « Publiée » (au lieu de « En service ») | vérifié par lecture du code ; test unitaire « libellés (C-I-13) » ajouté en relance 2 |
 
 Hors périmètre (coordination) : C-I-6 (EC-31, un message dira comment reconnaître le contenu actif pour le rendre
 bloquant), C-I-10, C-I-11, C-I-14, C-I-16, C-I-17.
@@ -260,22 +268,22 @@ bloquant), C-I-10, C-I-11, C-I-14, C-I-16, C-I-17.
 **Vérifications** (après fusion de `origin/claude/cool-curie-c6snmd` jusqu'à `15b3b16`, tête `c59ae8b`) :
 `npm run verify` code 0 (vitest 524 réussis / 4 ignorés dont 23 unitaires et 12 d'intégration d'extensions ; e2e 41
 réussis) ; `npm run licenses` code 0 ; `npm run overlaps -- --chantier I` : aucun chevauchement, un seul constat
-`STATUT_CONTRADICTOIRE` attendu (README : I « intégré » alors que les commits de la relance ne le sont pas encore),
-d'où le verdict « vérification incomplète » (code 2), à lever par l'intégration.
+`STATUT_CONTRADICTOIRE` attendu (README : I « intégré » alors que les commits de la relance ne le sont pas encore) ;
+verdict « vérification incomplète » (code 2) dû en réalité à la branche J introuvable localement (voir journal,
+NOUVEAU-R-3).
 
 **Limites mises à jour** : dossiers temporaires orphelins possibles si le processus est tué pendant une analyse
 (C-I-10, accepté) ; contenu actif des DOCX non détecté tant que EC-31 n'est pas livré.
 
-**Complément EC-31** — LIV-20260927-0339-I-EC31 reçu le 2026-09-27 à 03:39:13Z (dépôt de la notification ; `date -u`
-à la lecture : 03:39:18Z). Branche de coordination fusionnée (`d7497d2`). À l'inspection, un `activeContent` non vide
+**Complément EC-31** (réception au journal). Branche de coordination fusionnée (`d7497d2`). À l'inspection, un `activeContent` non vide
 rendu par `documents.inspectFile` pour une contribution « modèle » est un constat **bloquant**
 (`template_active_content`, contribution refusée, liste affichée dans le rapport) ; l'installation ne transmet jamais
 `acceptActiveContent`. Vérifié : unitaire « contenu actif des modèles (EC-31) », intégration « un modèle à macros est
 un constat bloquant dès l'inspection » (rien n'est écrit), et `tests/integration/extension-active-content.test.ts` de la
 coordination (non modifié) toujours vert. La limite « contenu actif non détecté » ci-dessus est levée.
 
-**Vérification finale de la relance** (2026-09-27 vers 03:50Z, après fusion de `origin/claude/cool-curie-c6snmd`
+**Vérification finale de la relance** (commit `eb66349`, 2026-09-27T03:46:29Z, après fusion de `origin/claude/cool-curie-c6snmd`
 jusqu'à `2116ca2` — EC-31 et EC-20 compris —, tête `c3aff75`) : `npm run verify` code 0 (vitest 532 réussis /
 4 ignorés, e2e 42 réussis) ; `npm run licenses` code 0 ; `npm run overlaps -- --chantier I` : aucun chevauchement,
-seul constat `STATUT_CONTRADICTOIRE` attendu (commits de la relance non encore intégrés ; verdict « vérification
-incomplète », code 2, à lever par l'intégration). Aucune question ouverte de I ; R-17 reste au propriétaire.
+seul constat `STATUT_CONTRADICTOIRE` attendu (commits de la relance non encore intégrés) ; verdict « vérification
+incomplète » (code 2) dû à la branche J introuvable localement, pas à ce constat (NOUVEAU-R-3). Aucune question ouverte de I ; R-17 reste au propriétaire.

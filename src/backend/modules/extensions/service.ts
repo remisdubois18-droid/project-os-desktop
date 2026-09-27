@@ -260,7 +260,7 @@ export class ExtensionService {
           if (file) {
             try {
               const i = await this.app.call('documents.inspectFile', { sourcePath: file });
-              facts.inspection = { slots: i.slots.length, problems: i.problems, notices: i.notices, identifying: i.identifying, activeContent: i.activeContent };
+              facts.inspection = { slots: i.slots.length, problems: i.problems, remarks: i.remarks, identifying: i.identifying, activeContent: i.activeContent };
             } catch (e) {
               facts.readError = message(e);
             }
@@ -410,7 +410,8 @@ export class ExtensionService {
           now, who, manifest.id,
         );
         this.s.db.run('UPDATE extension_versions SET complete = 1 WHERE extension_id = ? AND version = ?', manifest.id, manifest.version);
-        const warnings = inspection.findings.filter((f) => f.severity === 'warning').map((f) => f.message);
+        // Constats non bloquants montrés à la confirmation (attention et information), conservés tels quels (C-I-8).
+        const shown = inspection.findings.filter((f) => f.severity !== 'blocking').map((f) => ({ severity: f.severity, code: f.code, message: f.message }));
         this.s.record({
           projectId: null,
           entityKind: EXTENSION_ENTITY,
@@ -423,7 +424,7 @@ export class ExtensionService {
             mode: inspection.mode,
             added,
             unchanged,
-            warnings,
+            findings: shown,
             contributions: inspection.contributions.map((c) => ({ id: c.id, kind: c.kind, action: c.action })),
           },
         });
@@ -729,19 +730,8 @@ export class ExtensionService {
       const payload: { name: string; path: string }[] = [];
       const removed: string[] = [];
       const seen = new Set<string>();
-      for (const m of p.methods) {
-        const ref = `${m.key}@${m.version}`;
-        if (seen.has(ref)) continue;
-        seen.add(ref);
-        const record = await this.app.call('methods.get', { key: m.key, version: m.version });
-        if (record.status === 'draft') throw new PosError('VALIDATION', `« ${record.name} » ${record.version} est un brouillon : seules les versions publiées se partagent.`);
-        const file = `methods/${m.key}-${m.version}.json`;
-        const path = join(tmp, `${contributions.length}.json`);
-        // Aucun nom de profil dans le fichier partagé : seul l'éditeur choisi par l'utilisateur y figure (C-I-7).
-        await this.app.call('studio.exportPack', { key: m.key, version: m.version, path, anonymous: true });
-        contributions.push({ id: `methode-${m.key}-${m.version}`, kind: 'method', file, sha256: sha256(readFileSync(path)), name: record.name, description: record.description });
-        payload.push({ name: file, path });
-      }
+      // Modèles d'abord : un refus (contenu actif) intervient avant tout export de méthode, donc sans aucune écriture.
+      const active: string[] = [];
       const usedFiles = new Set<string>();
       for (const [i, t] of p.templates.entries()) {
         if (seen.has(`t:${t.templateId}`)) continue;
@@ -756,10 +746,38 @@ export class ExtensionService {
         usedFiles.add(file);
         const path = join(tmp, `t${i}.docx`);
         const out = await this.app.call('documents.exportTemplateFile', { versionId: chosen.id, targetPath: path, anonymize: t.anonymize });
+        // Même règle que l'inspection : un modèle à contenu actif ne part pas dans une extension (NOUVEAU-R-8).
+        const inspected = await this.app.call('documents.inspectFile', { sourcePath: path });
+        if (inspected.activeContent.length > 0) active.push(`« ${detail.name} » : ${inspected.activeContent.join(' ; ')}`);
         removed.push(...out.removed.map((r) => `${detail.name} : ${r}`));
         contributions.push({ id: `modele-${i + 1}`, kind: 'template', file, sha256: out.sha256, name: detail.name, description: detail.description });
         payload.push({ name: file, path });
       }
+      if (active.length > 0) {
+        throw new PosError(
+          'VALIDATION',
+          `Extension non créée : ${active.length} modèle(s) contiennent du contenu actif, qu’une extension ne peut pas installer. Retirez-les de la sélection.`,
+          active.map((message) => ({ message })),
+        );
+      }
+      const methodContributions: ExtensionContributionDecl[] = [];
+      const methodPayload: { name: string; path: string }[] = [];
+      for (const m of p.methods) {
+        const ref = `${m.key}@${m.version}`;
+        if (seen.has(ref)) continue;
+        seen.add(ref);
+        const record = await this.app.call('methods.get', { key: m.key, version: m.version });
+        if (record.status === 'draft') throw new PosError('VALIDATION', `« ${record.name} » ${record.version} est un brouillon : seules les versions publiées se partagent.`);
+        const file = `methods/${m.key}-${m.version}.json`;
+        const path = join(tmp, `${methodContributions.length}.json`);
+        // Aucun nom de profil dans le fichier partagé : seul l'éditeur choisi par l'utilisateur y figure (C-I-7).
+        // `forArchive` : l'historique de la méthode cite l'archive visée (NOUVEAU-R-10).
+        await this.app.call('studio.exportPack', { key: m.key, version: m.version, path, anonymous: true, forArchive: target });
+        methodContributions.push({ id: `methode-${m.key}-${m.version}`, kind: 'method', file, sha256: sha256(readFileSync(path)), name: record.name, description: record.description });
+        methodPayload.push({ name: file, path });
+      }
+      contributions.unshift(...methodContributions);
+      payload.unshift(...methodPayload);
       const manifest: ExtensionManifest = {
         format: EXTENSION_FORMAT,
         formatVersion: EXTENSION_FORMAT_VERSION,
@@ -779,7 +797,7 @@ export class ExtensionService {
         contributions,
         createdAt: this.s.now(),
       };
-      // Contrôle de l'extension produite par les mêmes règles que l'inspection.
+      // Contrôle du manifeste produit par les règles du manifeste de l'inspection (le contenu actif est contrôlé plus haut).
       const check = parseManifest(serializeManifest(manifest)).findings.filter((f) => f.severity === 'blocking');
       if (check.length > 0) throw new PosError('VALIDATION', check.map((f) => f.message).join(' '));
 
@@ -794,6 +812,8 @@ export class ExtensionService {
       } catch (e) {
         zip.close();
         rmSync(part, { force: true });
+        // Les méthodes ont déjà été exportées « pour » cette archive : l'échec est tracé (contrat de `forArchive`).
+        this.traceInterruption(p.id, 'extensions.create_failed', `Création de l’extension « ${manifest.name} » ${manifest.version} échouée : ${message(e)} (aucun fichier écrit à ${target})`, { path: target });
         if (PosError.is(e)) throw e;
         throw new PosError('INTERNAL', `Impossible d’écrire le fichier de l’extension : ${message(e)}`);
       }
