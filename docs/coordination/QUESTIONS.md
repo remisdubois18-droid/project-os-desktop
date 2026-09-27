@@ -1,7 +1,7 @@
 # Boîte de réception des questions
 
 Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche de référence
-`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-27T01:50Z.
+`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-27T03:04Z.
 
 - **Posée par … commit** : pour les questions de la coordination (`R-…`), le commit est celui qui a ajouté ce fichier
   (`git log --diff-filter=A -- docs/coordination/QUESTIONS.md`).
@@ -10,14 +10,18 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
   rapports complets seront reconstitués dans `reponses/` ; en attendant, la réponse fait foi dans
   `docs/chantiers/README.md` au commit indiqué. Voir le tableau d'historique en fin de fichier.
 
-## Synthèse au 2026-09-27T01:50Z
+- Mise à jour du 2026-09-27T03:04Z : G-1, D-B1, D-B3, D-8 et D-9 passent de `répondue` à `traitée`, leurs écarts
+  étant fermés par la coordination (EC-15, EC-10, EC-11, EC-21, EC-22). Pour G-1, D-B1, D-B3 et D-8, ce passage aurait
+  dû accompagner la fermeture de l'écart (`c6630ad`, `12d9b60`, `cbcb381`) : il est fait avec retard.
+
+## Synthèse au 2026-09-27T03:04Z
 
 | Statut | Nombre | ID |
 |---|---|---|
 | `en attente d'une réponse` — propriétaire | 19 | R-01 à R-15, R-17 à R-19 ; CTRL-5 (consigne à ajouter à `CLAUDE.md`, document du propriétaire) |
 | `en attente d'une réponse` — coordination | 0 | — |
-| `répondue` | 24 | R-16 ; G-1, G-3, D-Q7, D-8, D-9 ; 13 questions de l'historique, dont D-B1, D-B3, E-6 ; A-6, A-9, E-8, F-10, F-11 |
-| `traitée` | 56 | 24 de l'historique (dont F-7 révisée) ; G-2, D-7, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 |
+| `répondue` | 19 | R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, E-8, F-10, F-11 |
+| `traitée` | 61 | 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 |
 | `rattachée` | 28 | 15 questions de l'historique, D-Q4, D-Q5, D-Q8, D-Q9 ; A-12, C-6, E-Q4 à E-Q8, F-8, F-12 |
 | `sans objet` | 3 | D-Q3, C-9, E-9 |
 
@@ -119,11 +123,11 @@ stables : demandes D-7 à D-10, questions ouvertes D-Q11 à D-Q14, dans l'ordre 
 
 | ID | Statut | Session destinataire | Posée par — commit | Réponse (résumé) | Réponse en vigueur | Travaux |
 |---|---|---|---|---|---|---|
-| G-1 | répondue | session_01DicSTsgHcvBZyier39WbgU | G — c28c9ca | Blocs de modules contrôlés à la publication | REP-20260927-0040-G-1 | coordination : crochet de validation (EC-15) |
+| G-1 | traitée | session_01DicSTsgHcvBZyier39WbgU | G — c28c9ca | Blocs de modules contrôlés à la publication | REP-20260927-0040-G-1 | fait par la coordination : crochet de validation (EC-15, `c6630ad`) |
 | G-2 | traitée | session_01DicSTsgHcvBZyier39WbgU | G — c28c9ca | Clé de section stable après renommage | REP-20260927-0040-G-2 | aucun |
 | G-3 | répondue | session_01DicSTsgHcvBZyier39WbgU | G — c28c9ca | Libellés des natures de section partagés | REP-20260927-0040-G-3 | coordination, avec F-2 |
-| D-B1 | répondue | session_01DicSTsgHcvBZyier39WbgU | reprise B — 447cba7 | Sections de la fiche projet (`projectForm`) | REP-20260927-0040-D-B1 | coordination (EC-10) |
-| D-B3 | répondue | session_01DicSTsgHcvBZyier39WbgU | reprise B — 447cba7 | `TransitionDef.typeKeys` sans nouveau blocage (reprend B-5) | REP-20260927-0040-D-B3 | coordination (EC-11) |
+| D-B1 | traitée | session_01DicSTsgHcvBZyier39WbgU | reprise B — 447cba7 | Sections de la fiche projet (`projectForm`) | REP-20260927-0040-D-B1 | fait par la coordination (EC-10, `12d9b60`) |
+| D-B3 | traitée | session_01DicSTsgHcvBZyier39WbgU | reprise B — 447cba7 | `TransitionDef.typeKeys` sans nouveau blocage (reprend B-5) | REP-20260927-0040-D-B3 | fait par la coordination (EC-11, `c6630ad`) |
 | E-6 | répondue | session_01DicSTsgHcvBZyier39WbgU | E — e1981ed | Niveau de risque dans les vues (révision : retenue, EC-09) | REP-20260927-0040-E-6 | coordination (EC-09) |
 | H-1 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Onglet « Imports » permanent ; ligne 176 de `tranche1.spec.ts` autorisée | REP-20260927-0040-H-1 | fait par H (`fa20c1f`), intégré avec H |
 | H-2 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Libellés d'historique `imports` | REP-20260927-0040-H-2 | fait par la coordination (intégration de H) |
@@ -134,8 +138,8 @@ stables : demandes D-7 à D-10, questions ouvertes D-Q11 à D-Q14, dans l'ordre 
 | D-Q6 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — a08bbba | « Version validée » confirmée (avec libellé de l'état) | REP-20260927-0040-D-Q6 | fait par D (`ef4fbad`), intégré (`f1b790d`) |
 | D-Q7 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — a08bbba | Signal « à examiner » : encart au tableau de bord, vues après EC-09 | REP-20260927-0040-D-Q7 | encart fait par D, intégré (`f1b790d`) ; vues génériques : EC-09 (coordination) |
 | D-7 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Principe et modèles anonymisés confirmés par le propriétaire, au registre (R-16) | REP-20260927-0040-D-7 | aucun |
-| D-8 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Indicateur « le module a des données pour ce projet » | REP-20260927-0040-D-8 | coordination (EC-21) |
-| D-9 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Migration : type qui perd un trait signalé | REP-20260927-0040-D-9 | coordination (EC-22) |
+| D-8 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Indicateur « le module a des données pour ce projet » | REP-20260927-0040-D-8 | fait par la coordination (EC-21, `cbcb381`) |
+| D-9 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Migration : type qui perd un trait signalé | REP-20260927-0040-D-9 | fait par la coordination (EC-22, 2026-09-27T03:04Z) |
 | D-10 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Impact documentaire dans le Studio : fait par G, intégré (`89561c8`) | REP-20260927-0040-D-10 | aucun |
 | D-Q11 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Principe général confirmé par le propriétaire | REP-20260927-0040-D-Q11 | aucun |
 | D-Q12 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Trois modèles de bibliothèque gardés (provisoire) | REP-20260927-0040-D-Q12 | aucun |
@@ -236,9 +240,9 @@ sont réservés à la reconstitution des rapports.
 | B-4 | Éditeur de formules | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `a523256` 2026-09-26 22:06 | traitée |  | REP-20260926-2210-B-4 (`6bb9d34`)<br>REP-20260926-2346-B-4 (`0f3b248`) |
 | B-5 | Validation croisée des conditions | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `a523256` 2026-09-26 22:06 | rattachée | rattachée à D-B3 | REP-20260926-2210-B-5 (`6bb9d34`) |
 | B-6 | Glisser vers une colonne hors écran | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `a523256` 2026-09-26 22:06 | traitée |  | REP-20260926-2210-B-6 (`6bb9d34`)<br>REP-20260926-2319-B-6 (`5bfc07a`) |
-| D-B1 | Sections de formulaire | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | répondue | partie `projectForm` : EC-10 | REP-20260926-2346-D-B1 (`0f3b248`)<br>REP-20260927-0040-D-B1 |
+| D-B1 | Sections de formulaire | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | traitée | partie `projectForm` : EC-10, fermé (`12d9b60`) | REP-20260926-2346-D-B1 (`0f3b248`)<br>REP-20260927-0040-D-B1 |
 | D-B2 | Déprécier une version | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | traitée |  | REP-20260926-2346-D-B2 (`0f3b248`) |
-| D-B3 | Condition sur un champ absent d'un type | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | répondue | EC-11 | REP-20260926-2346-D-B3 (`0f3b248`)<br>REP-20260927-0040-D-B3 |
+| D-B3 | Condition sur un champ absent d'un type | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | traitée | EC-11, fermé (`c6630ad`) | REP-20260926-2346-D-B3 (`0f3b248`)<br>REP-20260927-0040-D-B3 |
 | D-B4 | Extension des packs | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | traitée |  | REP-20260926-2346-D-B4 (`0f3b248`) |
 | D-B5 | Phases exécutables | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | traitée |  | REP-20260926-2346-D-B5 (`0f3b248`) |
 | D-B6 | Kanban | B · `session_01Vy4z2Z4rU1sTStPciyf4ob` · `claude/chantier-b-studio` | `447cba7` 2026-09-26 22:39 | traitée |  | REP-20260926-2346-D-B6 (`0f3b248`) |

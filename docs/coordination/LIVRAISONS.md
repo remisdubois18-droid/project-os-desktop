@@ -275,7 +275,8 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   (`SESSION_STATUS_RUNNING`, mise à jour 02:40:23Z, tâche « Inspecting repository state », branche courante
   `claude/chantier-j-connecteurs`).
 - Résultat : **livrées** (I et J).
-- Correction du 2026-09-27 vers 02:57Z : la coordination avait aussi inscrit la session et le lancement dans les
+- Correction du 2026-09-27 à 02:53Z (commit `784af3e`, 02:53:54Z ; la première rédaction de cette ligne indiquait
+  « vers 02:57Z », heure postérieure au commit, rectifiée le 2026-09-27 à 03:03Z) : la coordination avait aussi inscrit la session et le lancement dans les
   fiches I et J (`d5dfa24`), fichiers des chantiers actifs. Le contrôle ciblé (`npm run overlaps -- --chantier I`,
   puis `J`) a signalé `MODIF_CONCURRENTE` et un conflit de fusion sur chaque fiche, les chantiers ayant consigné
   eux-mêmes leur session et leur base vérifiée. Ces ajouts de la coordination sont retirés (fiches remises à
