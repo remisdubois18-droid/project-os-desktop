@@ -21,7 +21,7 @@
   (table `portfolio_*`) : ne pas modifier le module finance ni ses tables.
 - **Calculs visibles** : chaque agrégat affiche sa règle (quels projets, quels objets, quelles exclusions).
 - Projets clôturés ou archivés exclus par défaut, avec un filtre pour les inclure.
-- Aucune IA, aucun réseau ; aucune règle métier propre à une organisation (en particulier aucune règle Exempleville).
+- Aucune IA, aucun réseau ; aucune règle métier propre à une organisation.
 
 ## Contrat noyau fourni par la coordination (lecture seule pour le chantier)
 
