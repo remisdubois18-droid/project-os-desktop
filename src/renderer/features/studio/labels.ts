@@ -1,5 +1,6 @@
 /** Libellés français des notions du format de méthode, pour le Studio. */
 import type { MethodOrigin, MethodStatus, FieldType, RoleKey, StateCategory, ViewKind } from '../../../core/contracts/method';
+import { METHOD_STATUS_LABELS } from '../projects/method-choices';
 
 export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   text: 'Texte court',
@@ -53,11 +54,8 @@ export const ORIGIN_LABELS: Record<MethodOrigin, string> = {
   imported: 'Importée',
 };
 
-export const STATUS_LABELS: Record<MethodStatus, string> = {
-  draft: 'Brouillon',
-  published: 'Publiée',
-  deprecated: 'Dépréciée',
-};
+/** Statut d'une version de méthode : libellés communs (`features/projects/method-choices.ts`, CH-29). */
+export const STATUS_LABELS: Record<MethodStatus, string> = METHOD_STATUS_LABELS;
 
 export const STATUS_TONES: Record<MethodStatus, string> = {
   draft: 'warning',

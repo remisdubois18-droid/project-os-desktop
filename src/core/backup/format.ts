@@ -15,6 +15,7 @@
  */
 import { z } from 'zod';
 import type { Issue } from '../contracts/errors';
+import { isSafeArchivePath } from '../domain/archive-paths';
 
 export const BACKUP_FORMAT = 'project-os/backup';
 export const BACKUP_FORMAT_VERSION = 1;
@@ -96,16 +97,14 @@ export function parseBackupManifest(raw: unknown): ManifestParse {
 }
 
 /**
- * Chemin d'entrée sûr : relatif, séparateur `/`, sans `..`, sans segment vide, sans caractère
- * réservé, et limité aux éléments du format (manifestes, base, `files/…`).
+ * Chemin d'entrée sûr : règle commune des archives (`isSafeArchivePath` : relatif, séparateur `/`, sans `..` ni
+ * segment vide, sans caractère réservé, segments utilisables sous Windows), limité aux éléments du format
+ * (manifestes, base, `files/…`).
  */
 export function isSafeEntryPath(path: string): boolean {
-  if (path.length === 0 || path.length > 1024) return false;
-  if (path.startsWith('/') || path.includes('\\') || /[\u0000-\u001f:*?"<>|]/.test(path)) return false;
-  const segments = path.split('/');
-  if (segments.some((s) => s === '' || s === '.' || s === '..' || /[. ]$/.test(s))) return false;
+  if (!isSafeArchivePath(path, 1024)) return false;
   if (path === BACKUP_MANIFEST_ENTRY || path === WORKSPACE_MANIFEST_ENTRY || path === DB_ENTRY) return true;
-  return path.startsWith(FILES_PREFIX) && segments.length >= 2;
+  return path.startsWith(FILES_PREFIX) && path.split('/').length >= 2;
 }
 
 /** Vrai si le chemin (relatif à l'espace) fait partie des sauvegardes automatiques, exclues des archives. */

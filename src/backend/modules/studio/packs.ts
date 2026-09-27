@@ -4,7 +4,7 @@
  * Seuls les fichiers explicitement choisis par l'utilisateur sont lus ou écrits.
  */
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import type { PackInstallState, PackPreview } from '../../../core/contracts/api/studio';
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -14,12 +14,11 @@ import { validateMethodDefinition } from '../../../core/domain/method-validation
 import { METHOD_PACK_MAX_BYTES, buildPack, parsePack, serializePack, type ParsedPack } from '../../../core/studio/pack';
 import { simulateMethod } from '../../../core/studio/simulation';
 import { checksumOf } from '../../util/hash';
+import { requireAbsolute } from '../../util/paths';
 import type { WorkspaceSession } from '../../workspace/session';
 
-function requireAbsolute(path: string): string {
-  if (!isAbsolute(path)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du fichier (par exemple C:\\Dossier\\methode.json).');
-  return resolve(path);
-}
+/** Chemin donné en exemple quand un chemin complet est attendu. */
+const PACK_PATH_EXAMPLE = 'C:\\Dossier\\methode.json';
 
 export function exportPack(
   s: WorkspaceSession,
@@ -30,8 +29,8 @@ export function exportPack(
   if (record.status === 'draft') {
     throw new PosError('VALIDATION', 'Seule une version publiée peut être exportée : publiez d’abord ce brouillon.');
   }
-  const path = requireAbsolute(params.path);
-  const forArchive = params.forArchive === undefined ? null : requireAbsolute(params.forArchive);
+  const path = requireAbsolute(params.path, PACK_PATH_EXAMPLE);
+  const forArchive = params.forArchive === undefined ? null : requireAbsolute(params.forArchive, PACK_PATH_EXAMPLE);
   if (!existsSync(dirname(path)) || !statSync(dirname(path)).isDirectory()) {
     throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${dirname(path)}`);
   }
@@ -69,7 +68,7 @@ export function exportPack(
 }
 
 function readPackFile(path: string): ParsedPack {
-  const abs = requireAbsolute(path);
+  const abs = requireAbsolute(path, PACK_PATH_EXAMPLE);
   if (!existsSync(abs) || !statSync(abs).isFile()) throw new PosError('NOT_FOUND', `Fichier introuvable : ${abs}`);
   if (statSync(abs).size > METHOD_PACK_MAX_BYTES) {
     throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale d’un pack (${METHOD_PACK_MAX_BYTES / 1024 / 1024} Mo).`);
