@@ -55,8 +55,11 @@ const FROZEN: Record<string, string> = {
   'portfolio.0001_capacities': '05bb02372e675a4ab328f802a83adf6f7a2cd4c1accabdfbc86901da3396431e',
 };
 
-/** Migrations intégrées à l'assemblage depuis 0.3.0, pas encore diffusées : figées dès l'intégration (revue C-I-17). */
-const INTEGRATED: Record<string, string> = {
+/**
+ * Migrations diffusées dans l'installateur 0.4.0 (2026-09-27 ; commit de construction : `docs/VERIFICATION_WINDOWS.md`),
+ * figées dès leur intégration (revue C-I-17).
+ */
+const RELEASED_0_4_0: Record<string, string> = {
   'documents.0003_portee': 'd1f10b4cf272d0685fe71503582e7e6969ccbbab1779dd7eb027ba9fbe0f29e8',
   'imports.0001_batches': '1b1465d645eafb609ce379abff952612c01161ed5f141b1604f29ebb4aa919dc',
   'extensions.0001_registry': 'e4e2ddf3716ff9e092e66ff0a4ec1c64d8abda19a1bdd22a8b41b73d351557d2',
@@ -64,12 +67,15 @@ const INTEGRATED: Record<string, string> = {
   'connectors.0001_init': '0230039fe2217e64fc513b131f29f43c92f7d9017aa3101b06f7007daa8a4f35',
 };
 
+/** Migrations intégrées à l'assemblage depuis 0.4.0, pas encore diffusées : figées dès l'intégration (règle 11). */
+const INTEGRATED: Record<string, string> = {};
+
 describe('migrations livrées figées', () => {
   const current = migrationFingerprints();
   it('l’empreinte du SQL est stable', () => {
     expect(migrationFingerprints()).toEqual(current);
   });
-  it.each(Object.entries({ ...FROZEN, ...INTEGRATED }))('%s n’est ni modifiée ni retirée', (id, hash) => {
+  it.each(Object.entries({ ...FROZEN, ...RELEASED_0_4_0, ...INTEGRATED }))('%s n’est ni modifiée ni retirée', (id, hash) => {
     expect(current[id], `Migration livrée retirée ou renommée : ${id}. Une migration diffusée reste dans le catalogue.`).toBeDefined();
     expect(current[id], `Migration livrée modifiée : ${id}. Ajoutez une nouvelle migration au lieu de modifier celle-ci.`).toBe(hash);
   });
