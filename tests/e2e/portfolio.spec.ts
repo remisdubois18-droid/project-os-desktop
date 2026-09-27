@@ -2,13 +2,14 @@
  * UC-21 — portefeuille dans l'application assemblée : deux projets de méthodes différentes créés par l'interface,
  * dépendance entre projets ajoutée depuis l'onglet « Dépendances » (conflit expliqué), tableau du portefeuille
  * (indicateurs, « non applicable », dépendance en conflit), valeur cliquée → projet source ouvert sur le bon onglet,
- * charge partagée, puis fermeture et relance : tout est conservé.
+ * charge partagée, onglet « Dépendances » d'un projet dont la méthode n'a aucune date (F-7), puis fermeture et
+ * relance : tout est conservé.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays, formatDateFr } from '../../src/core/domain/dates';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
+import { pilotagePhasesMethod, pilotageSimpleMethod, sansDatesMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 
 async function createProject(page: Page, method: RegExp, name: string): Promise<void> {
@@ -53,7 +54,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
         if (!r.ok) throw new Error(r.error.message);
       }
     },
-    [pilotageSimpleMethod(), pilotagePhasesMethod()],
+    [pilotageSimpleMethod(), pilotagePhasesMethod(), sansDatesMethod()],
   );
 
   // Deux projets de méthodes différentes, une action chacun (même ressource, même semaine).
@@ -127,6 +128,22 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await page.getByRole('button', { name: 'Infrastructure' }).first().click();
   await page.getByRole('tab', { name: 'Dépendances' }).click();
   await expect(page.locator('[data-portfolio="necessaire-a"]')).toContainText('Basculer la messagerie');
+  await expect(page.locator('[data-portfolio="sans-dates"]')).toHaveCount(0);
+
+  // F-7 : l'onglet existe aussi pour une méthode sans aucune date ; il le dit, et la dépendance se gère quand même.
+  await createProject(page, /Méthode sans dates — essai/, 'Veille');
+  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('dialog').getByLabel('Titre').fill('Mettre à jour la veille');
+  await page.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByRole('tab', { name: 'Dépendances' }).click();
+  await expect(page.locator('[data-portfolio="sans-dates"]')).toContainText('ne déclare pas de dates');
+  await page.getByLabel('Élément du projet (aval)').selectOption({ label: 'A-1 — Mettre à jour la veille' });
+  await page.getByLabel('Rechercher la cible (référence, titre, projet)').fill('serveurs');
+  await page.getByLabel('Dépend de (amont)').selectOption({ label: 'Infrastructure — A-1 Installer les serveurs (Action, À faire)' });
+  await page.getByRole('button', { name: 'Ajouter la dépendance' }).click();
+  await expect(page.locator('[data-portfolio="depend-de"] tr[data-dependency="A-1->A-1"]')).toContainText('Projet Infrastructure');
+  await expect(page.locator('[data-portfolio="conflits-projet"]')).toContainText('1 dépendance(s) de ce projet, dont 0 en conflit');
 
   // Fermer et relancer : dépendance, conflit, capacité et indicateurs conservés.
   await app.close();
