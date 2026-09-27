@@ -1,6 +1,7 @@
 /** Libellés français du module Connecteurs (UC-39). */
 import type {
   ConnectorFieldChange,
+  ConnectorFileOutcome,
   ConnectorKind,
   ConnectorMaster,
   ConnectorResolution,
@@ -68,4 +69,11 @@ export const SYNC_DIRECTION_LABELS: Record<ConnectorFieldChange['direction'], st
   conflict: 'conflit',
   none: 'identique',
   error: 'valeur illisible',
+};
+
+/** Issue d'un échec pour le fichier (NOUVEAU-J3-1) : le projet n'est jamais modifié par un échec. */
+export const SYNC_FAILURE_LABELS: Record<ConnectorFileOutcome, string> = {
+  intact: 'Échec : rien n’a été modifié',
+  rewritten: 'Échec : projet inchangé, fichier réécrit',
+  created: 'Échec : projet inchangé, fichier créé',
 };

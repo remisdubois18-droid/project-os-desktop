@@ -137,7 +137,7 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Peut continuer : tout le reste
 - Réponse en vigueur : REP-20260927-0404-J-2 (remplace REP-20260927-0313-J-2)
 - Historique des réponses : REP-20260927-0313-J-2, REP-20260927-0404-J-2
-- Travaux : aucun pour J : le tableur d'échange reste en CSV, refus expliqué d'un `.xlsx` conservé ; écriture fidèle dans un classeur XLSX suivie par la coordination (écart EC-30).
+- Travaux : faits par J (tests : refus d'un `.xlsx` à la création, relance 1, et à l'analyse, relance 2, message identique) ; le tableur d'échange reste en CSV, refus expliqué d'un `.xlsx` conservé ; écriture fidèle dans un classeur XLSX suivie par la coordination (écart EC-30).
 
 ### J-3 — Documentation partagée à l'intégration
 - Statut : répondue
@@ -223,6 +223,12 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - 2026-09-27T05:24:08Z — **LIV-20260927-0523-J-COMPLEMENT reçu** (ajouts de la coordination `df4bc71` :
   `columnValueChoices`, `warningDetails`, `parseCsv(…, { raw: true })`, `isWithinDirectory` / `realPathOf`). Fusion sans
   conflit, puis NOUVEAU-J-1, J-3, J-4 et J-7 faits (voir section « Relance 2 »).
+- 2026-09-27T06:05:54Z — **LIV-20260927-0605-J-RELANCE3 reçu** : relance 2 intégrée (fusion `b53dbe7`,
+  documentation `369be37`), revue du moment C « aucun chevauchement trouvé », relance 3 (NOUVEAU-J2-1 à J2-7, CH-11).
+  Fusion de `origin/claude/cool-curie-c6snmd` (`369be37`) sans conflit. Travaux : section « Relance 3 du 2026-09-27 ».
+- 2026-09-27T06:48:08Z — **LIV-20260927-0646-J-RELANCE4 reçu** : revue du moment C de la relance 3 (NOUVEAU-J2-1 et
+  J2-2 levés ; chevauchement limité à CH-11, défaut de l'aide commune corrigé par la coordination, `197289b`), relance 4.
+  Fusion de `origin/claude/cool-curie-c6snmd` sans conflit. Travaux : section « Relance 4 du 2026-09-27 ».
 
 ## Relance du 2026-09-27 (LIV-20260927-0409-J-RELANCE, points C-J-5 à C-J-11)
 
@@ -231,7 +237,7 @@ relance : `df5d02a` (vérifié sur `df5d02a`).
 
 | Point | Fait | Preuve |
 |---|---|---|
-| C-J-5 | *(complété par NOUVEAU-J-3 : avertissements de `buildPlan` repris par leur code)* Plus aucun filtre sur le texte des avertissements de l'import : messages de la première synchronisation construits à partir des données du plan (`ambiguous`, `duplicateOf`). Référence d'origine d'une ligne nouvelle gardée dans la provenance (`sourceLabel` « … (référence d'origine « T-2 ») », comme `plan.ts`) et message exact | unitaire « identifiants d'un autre outil » ; intégration « fichier d'un autre outil » |
+| C-J-5 | *(depuis NOUVEAU-J-3 : avertissements de `buildPlan` repris par leur code, `warningDetails` ; les doublons restent formulés à partir de `duplicateOf`)* Plus aucun filtre sur le texte des avertissements de l'import. Référence d'origine d'une ligne nouvelle gardée dans la provenance (`sourceLabel` « … (référence d'origine « T-2 ») », comme `plan.ts`) et message exact | unitaire « identifiants d'un autre outil » ; intégration « fichier d'un autre outil » |
 | C-J-6 | *(complété par NOUVEAU-J-4 : texte brut des enregistrements inchangés recopié)* Réécriture des cellules conservées : enregistrements bruts repris dans l'ordre du fichier (lignes vides, en-tête et colonnes libres compris), cellules conservées réécrites par `csvVerbatim` ; séparateur, encodage (Windows-1252 conservé), BOM et fins de ligne d'origine conservés. Réécritures restantes montrées dans l'analyse avant confirmation : identifiant tiers remplacé par la référence Project OS (par ligne), colonne ajoutée, conversion en UTF-8 si une valeur n'est pas représentable en Windows-1252 | unitaire « cellules conservées réécrites à l'identique » (« -1,5 », « +33 6 … », `=A1`, lignes vides, en-tête vide) ; intégration « séparateur `,`, Windows-1252, fins de ligne `\n` » (octets relus) ; mutation (`csvVerbatim` retiré) → 2 échecs |
 | C-J-7 | *(calcul remplacé par `columnValueChoices`, NOUVEAU-J-1)* Éditeur des correspondances de valeurs dans l'analyse (valeurs lues, correspondance automatique, choix, « laisser vide ») ; `ConnectorAnalysis.valueChoices` (contrat de J) ; enregistrées dans la connexion (`valueMappings`) ; conservées par une modification de la connexion (API et formulaire) | unitaire « correspondances de valeurs » ; intégration « proposées, choisies, conservées » ; e2e (« Suspendue » → « Bloquée ») |
 | C-J-8 | Index des références et des identifiants construit une fois par liste d'objets ; recherche des références non reliées par table | revue du code (`refIndex`, `unlinkedByRef`) |
@@ -266,12 +272,52 @@ Vérifié (sur `c67ffcf` avant ce commit de fiche) : `npx vitest run tests/unit/
 `npm run verify` **code 0** (587 tests passés, 4 ignorés ; 43 e2e passés ; chevauchements : aucun) et `npm run licenses`
 **code 0**. La vérification de fin de relance (`verify`, `licenses`, `overlaps`) suivra le complément.
 
+## Relance 3 du 2026-09-27 (LIV-20260927-0605-J-RELANCE3)
+
+Périmètre fixé par la revue du moment C de la relance 2 ; seuls les fichiers attribués à J ; aucune fonction nouvelle.
+Commit de la relance : `ec70404`, fusionné avec la coordination dans `ce413a2`.
+
+| Point | Fait | Preuve |
+|---|---|---|
+| NOUVEAU-J2-1 | Ligne nouvelle du fichier : toutes les valeurs écrites vers le fichier annoncées par ligne avant confirmation (« Écriture dans le fichier (cellules de la ligne) : Priorité « Normale » ; Statut « À faire » ; Ref « référence Project OS de l'objet créé » ») | unitaire « ligne nouvelle du fichier : toutes les valeurs écrites… » ; mutation (annonce retirée) → 2 échecs |
+| NOUVEAU-J2-2 | Aperçu d'un objet créé calculé comme le noyau le créera (`predictedItem` : valeurs par défaut, champs calculés, statut, phase par défaut) ; encodage annoncé calculé sur ce rendu ; application refusée (CONFLICT, rien de modifié) si l'encodage réel diffère de l'annonce | intégration « valeur par défaut accentuée dans un fichier ASCII » (« Médiane » annoncé, Windows-1252 annoncé puis appliqué) |
+| NOUVEAU-J2-3 | Échec de la restauration : message qui ne dit plus « Rien n'a été modifié » (« Project OS n'a pas été modifié, mais le fichier … a été réécrit et la version précédente n'a pas pu être remise en place ») ; trace avec `fileAfter` (empreinte écrite) et `previousCopy`. **Restait** (fait en relance 4, NOUVEAU-J3-1) : issue réelle dans la bannière, le badge d'état et le résumé d'historique ; formulation propre au fichier créé | intégration « échec de la restauration » (fonction SQL de test qui retire la copie avant l'échec) : message, trace et empreinte vérifiés |
+| NOUVEAU-J2-4 | Tests des cas corrects non testés : `ambiguous_title` repris, retrait de la dernière ligne d'un fichier sans fin de ligne finale, en-tête normalisé annoncé, en-tête recopié tel quel | 2 tests unitaires « relance 3 » |
+| NOUVEAU-J2-5 | Fin de ligne des lignes ajoutées tirée des fins d'enregistrements (`end`), plus du texte entier | intégration « fichier LF avec un CRLF dans une cellule » ; mutation → échec |
+| NOUVEAU-J2-7 | Formulation neutre (« réécrit en Windows-1252 pour ses caractères non ASCII ») ; `KEPT_PLAN_WARNINGS: Set<ImportWarningCode>` ; retrait des correspondances de valeurs annoncé quand le type d'une connexion jamais synchronisée change (formulaire : indication sous le type ; historique : « correspondances de valeurs de l'ancien type retirées ») | revue du code ; tests existants |
+| CH-11 | Écriture par `writeFileAtomic` de `src/backend/util/files.ts` ; copie de la version précédente, restauration et message de fichier verrouillé conservés. **Défaut constaté par la revue** : l'aide, conçue pour les fichiers de l'espace, utilisait un temporaire `<fichier>.part` (supprimait un fichier `.part` de l'utilisateur voisin) et levait la lecture seule de la cible ; **corrigé par la coordination** (`197289b` : `TEMP_SUFFIX` = `.project-os-tmp`, `replaceReadOnly`) ; tests de J adaptés en relance 4 | tests d'échec d'écriture (intégration, e2e) ; en relance 4 : `.part` de l'utilisateur conservé, fichier protégé refusé |
+| NOUVEAU-J2-6 | Fiche : fin de fichier sans fin de ligne conservée ; recopies restantes nommées (lecture de cellule par cible CH-31/C-J-4, `errorMessages` CH-29) ; statut à jour ; C-J-5 (avertissements par code) ; J-2 (tests faits) ; `readTable` retiré des réutilisations | cette fiche |
+
+Vérifié sur `ce413a2` (dernière `origin/claude/cool-curie-c6snmd` fusionnée) : `npm run verify` **code 0** — 611 tests
+passés (4 ignorés), 43 e2e passés ; `npm run licenses` **code 0** ; `npm run overlaps -- --chantier J` **code 0**,
+« aucun chevauchement trouvé » (seul signalement : `STATUT_CONTRADICTOIRE`, relance 3 non encore intégrée). Tests du
+module : 34 unitaires, 26 d'intégration, 1 parcours e2e.
+
+## Relance 4 du 2026-09-27 (LIV-20260927-0646-J-RELANCE4)
+
+Périmètre fixé par la revue du moment C de la relance 3 ; seuls les fichiers attribués à J ; aucune fonction nouvelle.
+Commit de la relance : `c080d54`, fusionné avec la coordination dans `2c5be2b`.
+
+| Point | Fait | Preuve |
+|---|---|---|
+| CH-11 (partie J) | Tests d'échec d'écriture sur un dossier `<fichier>` + `TEMP_SUFFIX` (importé de `src/backend/util/files.ts`) ; refus de l'aide (fichier protégé en écriture, CONFLICT) rendu par le message de fichier verrouillé ou protégé de J | intégration « un fichier suivi.csv.part de l'utilisateur est conservé », « fichier d'échange protégé en écriture : refus expliqué, rien n'est modifié » ; e2e (échec puis reprise) |
+| NOUVEAU-J3-2 | Première synchronisation : ligne rapprochée dont la cellule de référence est vide → « La référence A-1 sera écrite dans la colonne « … ». » | unitaire ; mutation → échec |
+| NOUVEAU-J3-1 | Issue réelle d'une synchronisation pour le fichier (`fileOutcome` : `intact`, `rewritten`, `created`, contrat de J) dans la trace, l'état de la connexion, le badge (« Échec : projet inchangé, fichier réécrit »…), l'historique des synchronisations et le résumé d'historique du projet ; bannière neutre (« La synchronisation n'a pas été appliquée », la cause dit l'issue) ; fichier créé : « a été créé et il n'a pas pu être retiré » | intégration « échec de la restauration » (résumé, `fileOutcome` `rewritten`) et « échec au milieu » (`intact`) ; e2e (badge « Échec : rien n'a été modifié ») |
+| NOUVEAU-J3-3 | Tests : phase par défaut annoncée et écrite (méthode `builtin.phases`, « Phase « Cadrage » ») ; retrait des correspondances tracé au changement de type | intégration (2 tests) |
+| NOUVEAU-J3-4 | Une seule fonction, `fillEntries`, produit les cellules écrites : l'annonce (`describeFill`) et l'écriture (`buildSheetFile`) l'utilisent | revue du code ; tests d'annonce et d'écriture inchangés et verts |
+| NOUVEAU-J3-5 | Colonnes ajoutées placées après l'enregistrement le plus large (en-tête et lignes), jamais sur une valeur existante | unitaire « ligne plus large que l'en-tête » ; mutation → échec |
+
+Vérifié sur `2c5be2b` (dernière `origin/claude/cool-curie-c6snmd` fusionnée) : `npm run verify` **code 0** — 622 tests
+passés (4 ignorés), 43 e2e passés ; `npm run licenses` **code 0** ; `npm run overlaps -- --chantier J` **code 0**,
+« aucun chevauchement trouvé » (seul signalement : `STATUT_CONTRADICTOIRE`, relances 3 et 4 non encore intégrées).
+Tests du module : 36 unitaires, 30 d'intégration, 1 parcours e2e.
+
 ## Compte rendu final (2026-09-27)
 
 **UC couvert** : UC-39 (« Expert : connecter un outil externe. Correspondances et système maître sont explicites ;
 conflit, erreur de synchronisation et reprise sont visibles »), par des connecteurs **par fichiers** (V1, aucun
-réseau ni compte). Statut : **intégré** le 2026-09-27 (fusions `1457325`, `53b7028`) ; la relance (C-J-5 à C-J-11) est prête pour
-intégration ; « vérifié » relève de la coordination après intégration de la relance. Rien n'est « terminé » avant l'intégration vérifiée par la coordination.
+réseau ni compte). Statut : **intégré** (chantier : fusions `1457325`, `53b7028` ; relance 1 : `0d3f791` ; relance 2 : `b53dbe7`) ; la
+relances 3 et 4 sont à intégrer ; « vérifié » relève de la coordination. Rien n'est « terminé » avant l'intégration vérifiée par la coordination.
 
 **Résultat vérifié**
 
@@ -299,10 +345,13 @@ intégration ; « vérifié » relève de la coordination après intégration de
 ics,calendar,index}.ts` ; `src/backend/modules/connectors/{index,migrations,service,files}.ts` (migration
 `connectors.0001_init`) ; `src/renderer/features/connectors/{index.tsx,ConnectorsPage.tsx,ConnectionForm.tsx,
 SyncPanel.tsx,SyncHistory.tsx,ProjectConnectorsTab.tsx,labels.ts,connectors.css}` ; `tests/unit/connectors.test.ts`
-(23 tests au premier compte rendu, 27 après la relance 1, 31 après la relance 2) ; `tests/integration/connectors.test.ts` (11, puis 16, puis 23 tests) ; `tests/e2e/connectors.spec.ts` (1 parcours, étendu) ; cette
+(23 tests au premier compte rendu, puis 27, 31, 34 et 36 après les relances 1 à 4) ; `tests/integration/connectors.test.ts` (11, puis 16, 23, 26 et 30 tests) ; `tests/e2e/connectors.spec.ts` (1 parcours, étendu) ; cette
 fiche. Aucun autre fichier modifié ; aucune dépendance ajoutée (`package.json` et `package-lock.json` inchangés).
 
-**Réutilisations** (plus aucune recopie connue depuis la relance 2 : `columnValueChoices`, `warningDetails`, texte brut de `parseCsv`, `isWithinDirectory`) : `src/core/imports/**` (`decodeBytes`, `detectDelimiter`, `readTable`,
+**Réutilisations** (depuis la relance 2 : `columnValueChoices`, `warningDetails`, texte brut de `parseCsv`, `isWithinDirectory` ;
+relance 3 : `writeFileAtomic`). **Recopies restantes, acceptées comme dettes** : la lecture d'une cellule par cible
+(`readTarget` reprend les règles de lecture du titre de `buildPlan` ; CH-31, C-J-4) et `errorMessages` (CH-29, à
+factoriser près de `PosError` par la coordination). Réutilisés : `src/core/imports/**` (`decodeBytes`, `detectDelimiter`, `parseCsv`, `tableFromRecords`,
 `convertCell`, `resolveChoice`, `importTargets`, `suggestMapping`, `statePath`, `buildPlan`) ; `csvLines`,
 `CSV_BOM`, `readCsvCell` de `src/core/domain/csv.ts` (J relit ses propres fichiers par `readCsvCell`, un fichier
 tiers tel quel à la première synchronisation) ; `roleDate` ; `applyFieldPatch`, `initialFieldValues`,
@@ -332,7 +381,7 @@ Aucun rejeu en transaction annulée ; ni `simulate` ni `applyRow` de l'import re
 **Limites (assumées, documentées)**
 
 - Tableur d'échange en CSV seulement : un `.xlsx` est refusé avec une invite à enregistrer en CSV (J-2 ; écriture
-  dans un classeur suivie par l'écart EC-30). Un fichier sans fin de ligne finale en reçoit une à la réécriture.
+  dans un classeur suivie par l'écart EC-30). Un fichier sans fin de ligne finale le reste (relance 2, NOUVEAU-J-4).
 - Valeurs écrites par Project OS : nombres au format décimal à point (`1234.5`, relu à l'identique) ; une valeur
   produite qui commence par `=`, `+`, `-` ou `@` est neutralisée par `csvCell`. Les cellules conservées sont, elles,
   réécrites à l'identique (relance, C-J-6).
