@@ -30,6 +30,8 @@ export interface ProjectContext {
   createItem(typeKey: string, preset?: { title?: string; fields?: Record<string, unknown> }): void;
   /** Affiche l'onglet de module de clé donnée (`ProjectTab.key`), s'il est disponible pour le projet. */
   showTab(tabKey: string): void;
+  /** Affiche une vue de la méthode du projet (clé de la vue) : encarts de liste du tableau de bord (EC-13). */
+  showView(viewKey: string): void;
 }
 
 /**

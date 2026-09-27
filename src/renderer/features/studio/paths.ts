@@ -2,7 +2,7 @@
  * Chemins dans une définition de méthode (`objectTypes[0].fields[2].key` ou `objectTypes.0.fields.2.key`)
  * → onglet de l'éditeur, élément sélectionné et identifiant HTML du contrôle à mettre au point.
  */
-export type EditorTab = 'general' | 'projectFields' | 'types' | 'workflows' | 'views' | 'phases' | 'modules' | 'simulation';
+export type EditorTab = 'general' | 'projectFields' | 'types' | 'workflows' | 'views' | 'dashboard' | 'phases' | 'modules' | 'simulation';
 
 export function pathSegments(path: string | undefined): string[] {
   if (!path) return [];
@@ -39,6 +39,8 @@ export function targetOf(path: string | undefined): PathTarget {
       return { tab: 'workflows', ...(index !== undefined ? { workflowIndex: index } : {}), ids };
     case 'views':
       return { tab: 'views', ids };
+    case 'dashboard':
+      return { tab: 'dashboard', ids };
     case 'phases':
       return { tab: 'phases', ids };
     case 'modules':

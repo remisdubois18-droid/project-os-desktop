@@ -22,6 +22,7 @@ import { FormLayoutEditor } from './FormLayoutEditor';
 import { ModulesEditor } from './ModulesEditor';
 import { FindingsList, Sandbox } from './SimulationPanel';
 import { TypesEditor } from './TypesEditor';
+import { DashboardEditor } from './DashboardEditor';
 import { PhasesEditor, ViewsEditor } from './ViewsPhasesEditor';
 import { WorkflowsEditor } from './WorkflowsEditor';
 import { STATUS_LABELS } from './labels';
@@ -34,6 +35,7 @@ const TABS: { key: EditorTab; label: string }[] = [
   { key: 'types', label: 'Types d’objets' },
   { key: 'workflows', label: 'Workflows' },
   { key: 'views', label: 'Vues' },
+  { key: 'dashboard', label: 'Tableau de bord' },
   { key: 'phases', label: 'Phases' },
   { key: 'modules', label: 'Modules' },
   { key: 'simulation', label: 'Simulation' },
@@ -425,6 +427,7 @@ export function DraftEditor({
         {tab === 'types' && <TypesEditor def={def} onChange={setDef} selected={typeIndex} onSelect={setTypeIndex} />}
         {tab === 'workflows' && <WorkflowsEditor def={def} onChange={setDef} selected={workflowIndex} onSelect={setWorkflowIndex} />}
         {tab === 'views' && <ViewsEditor def={def} onChange={setDef} />}
+        {tab === 'dashboard' && <DashboardEditor def={def} onChange={setDef} />}
         {tab === 'phases' && <PhasesEditor def={def} onChange={setDef} />}
         {tab === 'modules' && <ModulesEditor def={def} issues={moduleIssues} onChange={setDef} onNavigate={navigate} />}
         {tab === 'simulation' && (

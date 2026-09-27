@@ -9,6 +9,7 @@ import { moduleColumns } from '../../../core/domain/view-columns';
 import { Badge, formatDateTime } from '../../components/ui';
 import { useExtensionOrigins } from '../projects/extension-origins';
 import { FindingsList } from './SimulationPanel';
+import { DEFAULT_VIEW_CARD_LIMIT, dashboardCardLabel, defaultDashboard } from '../../../core/domain/dashboard';
 import { BUILTIN_COLUMNS, CATEGORY_LABELS, FIELD_TYPE_LABELS, ORIGIN_LABELS, ROLE_LABELS, STATUS_LABELS, STATUS_TONES, VIEW_KIND_LABELS } from './labels';
 
 function fieldDetails(f: FieldDef, def: MethodDefinition, siblings: FieldDef[]): string {
@@ -175,6 +176,28 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="sv-dashboard">
+        <h2 id="sv-dashboard">Tableau de bord</h2>
+        {def.dashboard ? (
+          <ol data-dashboard="composed">
+            {def.dashboard.cards.map((c, i) => (
+              <li key={i}>
+                {dashboardCardLabel(def, c)}
+                {c.kind === 'view' && (
+                  <span className="muted small">
+                    {' '}
+                    — liste de la vue « {def.views.find((v) => v.key === c.view)?.label ?? c.view} »,{' '}
+                    {c.categories ? c.categories.map((k) => CATEGORY_LABELS[k].toLowerCase()).join(', ') : 'éléments ouverts'}, {c.limit ?? DEFAULT_VIEW_CARD_LIMIT} au plus
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="muted">Tableau de bord par défaut : {defaultDashboard(def).map((c) => dashboardCardLabel(def, c)).join(', ')}.</p>
         )}
       </section>
 
