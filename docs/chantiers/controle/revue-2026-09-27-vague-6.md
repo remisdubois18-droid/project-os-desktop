@@ -155,3 +155,40 @@ complément EC-31 traités, avec tests, sauf les réserves ci-dessous.
 **Relance 2 de I (moment A)** : périmètre = C-I-8 (partie I), NOUVEAU-R-2 à R-10 (parts de I), sur les seuls fichiers
 attribués à I, après les ajouts de contrat de la coordination (C-I-8, R-5, R-10) ; aucune fonction nouvelle ; contrôle
 automatique `--chantier I` sans constat bloquant ; revue indépendante : celle-ci, qui a établi le périmètre.
+
+## Moment C — intégration de la relance 1 du chantier J (2026-09-27)
+
+Revue en lecture seule par un agent distinct de la coordination, sur la branche `claude/chantier-j-connecteurs` (tête
+`cbaa3c7` ; commits de la relance `df5d02a` et `cbaa3c7`, base `f0e7640`) et l'assemblage `22851b6`. Contrôle
+automatique `--chantier J` : « aucun chevauchement trouvé », seul constat à examiner `STATUT_CONTRADICTOIRE` (levé par
+l'intégration) ; fusion à blanc sans conflit dans un arbre séparé (`eabbb91`, arbre identique à `git merge-tree`) :
+`npm run verify` (579 tests unitaires et d'intégration dans 56 fichiers, 43 parcours e2e), `npm run licenses` (code 0) ;
+tests ciblés et suite vitest complète rejoués par la revue ; essais réels par l'API sur des copies jetables (aller-retour
+de fichiers d'autres outils, chemins, 5 000 lignes). Périmètre : 14 fichiers, tous attribués à J ; aucun contrat d'un
+autre modifié ; aucun réseau ni dépendance ; réutilisations imposées respectées (`parseCsv`, `tableFromRecords`,
+`decodeBytes`, `detectDelimiter`, `encodeWindows1252`, `buildPlan`, `autoMatch`, `resolveChoice`, `splitMulti`,
+`csvVerbatim`, `csvLines`, `IMPORT_MAX_*` ; ni `simulate` ni `applyRow` recopiés).
+
+**Verdict : chevauchement à résoudre**, limité à NOUVEAU-J-1 ; tout le reste libre.
+
+| Constat | Objet | Décision de la coordination |
+|---|---|---|
+| NOUVEAU-J-1 | Calcul des valeurs lues et de leurs correspondances (`sheetValueChoices`, `ConnectorValueChoice`) recopié de `buildPlan(...).valueChoices` (même algorithme ; sens de `mappedTo` différent) | **Accepté comme dette** (option (c) de la revue, CH-31 étendu) : la partie bloquée est intégrée avec la relance, parce que l'éditeur qu'elle sert est demandé par le contrat de J et que le reste de la relance corrige des réécritures du fichier de l'utilisateur ; la coordination extrait ce calcul en une fonction pure de `src/core/imports/`, que J adopte dans sa relance 2 ; l'entrée reste ouverte jusqu'à cette adoption vérifiée |
+| NOUVEAU-J-2 | Contrôle « chemin dans un dossier » en trois exemplaires divergents ; la sauvegarde accepte une destination dans l'espace (« ..x », lien) | Écart EC-32 (coordination) : aide unique sur le chemin réel dans `src/backend/util/` (TECH.chemin-dans-dossier), sauvegarde corrigée et testée ; J l'adopte dans sa relance 2 (CH-29 étendu) |
+| NOUVEAU-J-3 | Régression de C-J-5 : deux avertissements de la première synchronisation (même titre avec une autre référence ; référence d'un autre type) ne sont plus montrés | Coordination : avertissements de `buildPlan` avec un code ; relance 2 de J : filtrer sur le code, test |
+| NOUVEAU-J-4 | Réécritures encore non annoncées : guillemets retirés ou ajoutés, espaces de bord, fin de ligne dans une cellule, fin de ligne finale, lignes inchangées normalisées dès qu'une autre change | Coordination : lecture CSV qui rend aussi le texte brut de chaque enregistrement ; relance 2 de J : réécrire tel quel le texte brut des enregistrements inchangés, annoncer toute normalisation restante, tests (cellules entre guillemets, fichier sans fin de ligne finale) ; condition de « vérifié » |
+| NOUVEAU-J-5 | Fichier ASCII sans BOM réécrit en UTF-8 sans BOM et sans annonce (risque d'affichage erroné dans un tableur) | Relance 2 de J : encodage choisi et annoncé, test |
+| NOUVEAU-J-6 | Une modification de la connexion par l'API sans `valueMappings` efface les correspondances (le formulaire les reprend) | Relance 2 de J : fusion côté service, test du chemin du formulaire |
+| NOUVEAU-J-7 | Chemin par un lien vers l'espace avec un sous-dossier absent accepté ; contrôle non refait à l'analyse ni à l'application ; copie précédente sans référence après un `restore()` réussi | Relance 2 de J (avec l'aide commune d'EC-32), test |
+| NOUVEAU-J-8 | Tests absents : limite d'écriture, trace d'un échec de `restore()`, commentaire de transition, refus `.xlsx` à l'analyse (REP-20260927-0404-J-2) ; le test « échec au milieu » ne vérifie pas les liens | Relance 2 de J |
+| NOUVEAU-J-9 | Fiche : J-2 cite encore la réponse remplacée ; nombres de tests du compte rendu ; « aucune réécriture » inexact ; lignes C-J-5 à C-J-7 plus larges que le code | Relance 2 de J |
+| CH-11, CH-26, CH-29, CH-31 | Réutilisations et dettes déjà acceptées | Inchangées (CH-29 et CH-31 étendus ci-dessus) |
+
+Hypothèse de J vérifiée exacte par la revue et gardée comme hypothèse réversible : `hasProjectData` compte aussi les
+connexions retirées (l'onglet de projet est le seul endroit où leur historique reste consultable). UC-39 reste
+« intégré » : non « vérifié » tant que NOUVEAU-J-1, J-3 et J-4 ne sont pas levés.
+
+**Relance 2 de J (moment A)** : périmètre = NOUVEAU-J-1 et NOUVEAU-J-3 à J-9 (parts de J), sur les seuls fichiers
+attribués à J, après les ajouts de la coordination (fonction pure des correspondances de valeurs, codes des
+avertissements de `buildPlan`, texte brut des enregistrements CSV, aide de chemin commune) ; aucune fonction nouvelle ;
+contrôle automatique `--chantier J` sans constat bloquant ; revue indépendante : celle-ci, qui a établi le périmètre.
