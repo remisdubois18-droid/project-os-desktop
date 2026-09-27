@@ -1,0 +1,175 @@
+/**
+ * Opérations longues du module de sauvegarde : une seule à la fois, progression consultable,
+ * annulation coopérative, dossiers temporaires marqués pour être nettoyés après une interruption
+ * brutale (arrêt de l'application, coupure de courant).
+ */
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { hostname } from 'node:os';
+import { join } from 'node:path';
+import type { BackupOperationKind, BackupProgress } from '../../../core/contracts/api/backup';
+import { PosError } from '../../../core/contracts/errors';
+
+export interface Progress {
+  phase: string;
+  doneBytes: number;
+  totalBytes: number;
+  currentEntry: string | null;
+}
+
+/** Contrôle d'une opération : annulation et remontée de progression. */
+export interface RunControl {
+  signal?: AbortSignal | undefined;
+  onProgress?: ((p: Progress) => void) | undefined;
+}
+
+export const cancelledError = () =>
+  new PosError('CONFLICT', 'Opération annulée à votre demande. Aucun fichier partiel n’a été conservé.', { cancelled: true });
+
+export function throwIfAborted(ctl: RunControl | undefined): void {
+  if (ctl?.signal?.aborted) throw cancelledError();
+}
+
+/** Rend la main à la boucle d'événements (IPC, minuteurs) entre deux blocs de travail. */
+export const yieldToLoop = () => new Promise<void>((r) => setImmediate(r));
+
+/** Exécute un générateur de travail d'un trait (crochet synchrone `beforeMigrate`). */
+export function runSync<T>(gen: Generator<unknown, T>): T {
+  for (;;) {
+    const r = gen.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** Exécute un générateur en rendant la main entre deux pas ; l'annulation est injectée dans le générateur. */
+export async function runAsync<T>(gen: Generator<unknown, T>, ctl?: RunControl): Promise<T> {
+  let r = gen.next();
+  while (!r.done) {
+    await yieldToLoop();
+    r = ctl?.signal?.aborted ? gen.throw(cancelledError()) : gen.next();
+  }
+  return r.value;
+}
+
+/* ------------------------------------------------------------------ Suivi dans l'application */
+
+interface Current extends Progress {
+  operation: BackupOperationKind;
+  startedAt: string;
+  controller: AbortController;
+}
+
+export class OperationTracker {
+  private current: Current | null = null;
+
+  async run<T>(operation: BackupOperationKind, phase: string, fn: (ctl: RunControl) => Promise<T>): Promise<T> {
+    if (this.current) {
+      throw new PosError('CONFLICT', 'Une sauvegarde, une vérification, une restauration ou un export est déjà en cours. Attendez sa fin ou annulez-la.', {
+        running: this.current.operation,
+      });
+    }
+    const controller = new AbortController();
+    const cur: Current = { operation, phase, doneBytes: 0, totalBytes: 0, currentEntry: null, startedAt: new Date().toISOString(), controller };
+    this.current = cur;
+    try {
+      return await fn({
+        signal: controller.signal,
+        onProgress: (p) => Object.assign(cur, p),
+      });
+    } finally {
+      this.current = null;
+    }
+  }
+
+  progress(): BackupProgress | null {
+    const c = this.current;
+    if (!c) return null;
+    return {
+      operation: c.operation,
+      phase: c.phase,
+      doneBytes: c.doneBytes,
+      totalBytes: c.totalBytes,
+      currentEntry: c.currentEntry,
+      startedAt: c.startedAt,
+      cancelling: c.controller.signal.aborted,
+    };
+  }
+
+  cancel(): boolean {
+    if (!this.current || this.current.controller.signal.aborted) return false;
+    this.current.controller.abort();
+    return true;
+  }
+}
+
+/* ------------------------------------------------------------------ Dossiers temporaires marqués */
+
+export const MARKER_FILE = '.operation-project-os.json';
+
+interface Marker {
+  pid: number;
+  host: string;
+  startedAt: string;
+  kind: string;
+}
+
+export function writeMarker(dir: string, kind: string): void {
+  const m: Marker = { pid: process.pid, host: hostname(), startedAt: new Date().toISOString(), kind };
+  writeFileSync(join(dir, MARKER_FILE), JSON.stringify(m), { flag: 'wx' });
+}
+
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/** Délai au-delà duquel un dossier temporaire d'un autre poste (lecteur partagé) est considéré abandonné. */
+const FOREIGN_STALE_MS = 24 * 3600 * 1000;
+
+/**
+ * Supprime, dans `parent`, les dossiers temporaires `prefix*` laissés par une opération interrompue :
+ * marqueur d'un processus disparu sur ce poste, marqueur d'un autre poste vieux de plus de 24 h, ou
+ * (`legacyWithoutMarker`) dossier sans marqueur créé par une version antérieure. Retourne les dossiers supprimés.
+ */
+export function cleanStaleTemps(parent: string, prefix: string, opts: { legacyWithoutMarker?: boolean } = {}): string[] {
+  if (!existsSync(parent)) return [];
+  const removed: string[] = [];
+  let names: string[];
+  try {
+    names = readdirSync(parent);
+  } catch {
+    return [];
+  }
+  for (const name of names) {
+    if (!name.startsWith(prefix)) continue;
+    const dir = join(parent, name);
+    try {
+      if (!statSync(dir).isDirectory()) continue;
+      const markerPath = join(dir, MARKER_FILE);
+      let stale = false;
+      if (existsSync(markerPath)) {
+        let m: Marker | null = null;
+        try {
+          m = JSON.parse(readFileSync(markerPath, 'utf8')) as Marker;
+        } catch {
+          m = null;
+        }
+        if (!m) stale = Date.now() - statSync(markerPath).mtimeMs > FOREIGN_STALE_MS;
+        else if (m.host === hostname()) stale = m.pid !== process.pid && !processAlive(m.pid);
+        else stale = Date.now() - Date.parse(m.startedAt) > FOREIGN_STALE_MS;
+      } else {
+        stale = !!opts.legacyWithoutMarker;
+      }
+      if (stale) {
+        rmSync(dir, { recursive: true, force: true });
+        removed.push(dir);
+      }
+    } catch {
+      /* dossier inaccessible : laissé en place */
+    }
+  }
+  return removed;
+}
