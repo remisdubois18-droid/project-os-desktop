@@ -1,0 +1,355 @@
+/**
+ * Manifeste d'extension « project-os/extension » v1 (UC-38) : lecture, validation, compatibilité et contrôle du
+ * contenu de l'archive. Logique pure : aucune lecture de fichier, aucune primitive cryptographique (les empreintes
+ * sont calculées par l'appelant, comme pour les packs de méthode).
+ *
+ * Archive (ZIP) :
+ *   extension.json          manifeste (JSON indenté, lisible)
+ *   methods/<nom>.json      packs « project-os/method-pack » v1
+ *   templates/<nom>.docx    modèles documentaires génériques
+ *
+ * Une extension apporte du CONTENU, jamais du code : une contribution d'une autre nature, un fichier exécutable ou
+ * un fichier non déclaré sont refusés avec une explication (le code exécutable relève de la décision R-17).
+ */
+import { z } from 'zod';
+import {
+  EXTENSION_CONTRIBUTION_KINDS,
+  type ExtensionContributionKind,
+  type ExtensionFinding,
+  type ExtensionManifest,
+} from '../contracts/api/extensions';
+import { PosError } from '../contracts/errors';
+import { METHOD_FORMAT, METHOD_FORMAT_VERSION } from '../contracts/method';
+import { compareSemver } from '../domain/semver';
+import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION } from '../studio/pack';
+
+export const EXTENSION_FORMAT = 'project-os/extension' as const;
+export const EXTENSION_FORMAT_VERSION = 1 as const;
+export const EXTENSION_MANIFEST_FILE = 'extension.json';
+/** Extension de fichier proposée (archive ZIP) ; `.zip` est aussi accepté. */
+export const EXTENSION_FILE_SUFFIX = 'posext';
+/** Limites : une extension est un petit fichier traité en mémoire. */
+export const EXTENSION_MAX_BYTES = 20 * 1024 * 1024;
+export const EXTENSION_MAX_ENTRIES = 200;
+export const EXTENSION_MAX_ENTRY_BYTES = 10 * 1024 * 1024;
+
+/** Formats connus de cette version du logiciel et version maximale lisible. */
+export const KNOWN_FORMATS: Readonly<Record<string, number>> = {
+  [METHOD_PACK_FORMAT]: METHOD_PACK_FORMAT_VERSION,
+  [METHOD_FORMAT]: METHOD_FORMAT_VERSION,
+};
+
+/** Dossier et suffixes de fichier attendus pour chaque nature de contribution. */
+export const CONTRIBUTION_FILES: Readonly<Record<ExtensionContributionKind, { dir: string; suffixes: string[] }>> = {
+  method: { dir: 'methods/', suffixes: ['.json'] },
+  template: { dir: 'templates/', suffixes: ['.docx'] },
+};
+
+/** Natures qui désignent du code : refusées avec une explication propre (R-17). */
+const CODE_KINDS = new Set([
+  'code', 'script', 'scripts', 'module', 'plugin', 'executable', 'binary', 'hook', 'hooks', 'command', 'commands',
+  'javascript', 'js', 'native', 'library', 'macro', 'action', 'provider', 'connector',
+]);
+
+/** Champs qui désignent du code à exécuter (manifeste ou contribution). */
+const CODE_FIELDS = new Set(['main', 'entry', 'entrypoint', 'script', 'scripts', 'code', 'command', 'commands', 'exec', 'run', 'hooks', 'activate', 'activationEvents', 'module', 'modules', 'binary', 'executable']);
+
+const MANIFEST_KEYS = new Set(['format', 'formatVersion', 'id', 'name', 'version', 'description', 'publisher', 'license', 'compatibility', 'permissions', 'contributions', 'createdAt']);
+
+/** Suffixes de fichiers exécutables ou interprétables : refusés où qu'ils soient dans l'archive. */
+const EXECUTABLE_SUFFIXES = [
+  '.js', '.mjs', '.cjs', '.ts', '.jsx', '.tsx', '.wasm', '.node', '.exe', '.dll', '.so', '.dylib', '.bat', '.cmd',
+  '.com', '.ps1', '.psm1', '.vbs', '.vbe', '.wsf', '.sh', '.bash', '.py', '.pyc', '.rb', '.pl', '.jar', '.class',
+  '.msi', '.scr', '.hta', '.lnk', '.app', '.docm', '.dotm', '.xlsm', '.pptm',
+];
+
+export const EXTENSION_ID_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$/;
+const SEMVER_PATTERN = /^\d+\.\d+\.\d+$/;
+const SHA256_PATTERN = /^[0-9a-f]{64}$/;
+const CONTRIBUTION_ID_PATTERN = /^[a-z0-9][a-z0-9_.-]*$/;
+/** Identifiant de licence SPDX (ou expression simple : `MIT OR Apache-2.0`, `CC-BY-4.0`). */
+const SPDX_PATTERN = /^[A-Za-z0-9.+-]+( (AND|OR|WITH) [A-Za-z0-9.+-]+)*$/;
+
+const text = (max: number) => z.string().max(max);
+
+/** Enveloppe tolérante : les champs sont contrôlés un à un pour produire des constats lisibles. */
+const RawManifestSchema = z.object({
+  format: z.literal(EXTENSION_FORMAT),
+  formatVersion: z.literal(EXTENSION_FORMAT_VERSION),
+  id: z.string(),
+  name: z.string(),
+  version: z.string(),
+  description: text(2000).optional(),
+  publisher: text(200).nullable().optional(),
+  license: text(100).nullable().optional(),
+  compatibility: z.object({ minAppVersion: z.string(), formats: z.record(z.string(), z.number().int()).optional() }),
+  permissions: z.array(z.string().max(200)).max(100).optional(),
+  contributions: z.array(z.record(z.string(), z.unknown())).max(100),
+  createdAt: text(64).nullable().optional(),
+});
+
+export interface ParsedManifest {
+  /** Manifeste normalisé ; les contributions refusées n'y figurent pas. */
+  manifest: ExtensionManifest;
+  findings: ExtensionFinding[];
+}
+
+const blocking = (code: string, message: string, contributionId?: string): ExtensionFinding => ({
+  severity: 'blocking',
+  code,
+  message,
+  ...(contributionId !== undefined ? { contributionId } : {}),
+});
+
+/** Nom de fichier sûr dans l'archive : relatif, sans remontée, sans caractère de contrôle. */
+export function isSafeEntryName(name: string): boolean {
+  if (name.length === 0 || name.length > 200) return false;
+  if (name.startsWith('/') || name.includes('\\') || /^[A-Za-z]:/.test(name)) return false;
+  if (/[\u0000-\u001f<>:"|?*]/.test(name)) return false;
+  return name.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
+}
+
+export function isExecutableName(name: string): boolean {
+  const lower = name.toLowerCase();
+  return EXECUTABLE_SUFFIXES.some((s) => lower.endsWith(s));
+}
+
+/**
+ * Lit et vérifie le manifeste. Lève une `PosError` VALIDATION si le texte n'est pas un manifeste d'extension
+ * exploitable (JSON invalide, autre format, format plus récent, structure mal formée) ; sinon retourne le manifeste
+ * normalisé et les constats (champs invalides, contributions refusées…).
+ */
+export function parseManifest(text: string): ParsedManifest {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text.replace(/^﻿/, ''));
+  } catch {
+    throw new PosError('VALIDATION', 'Le manifeste de l’extension (extension.json) n’est pas un JSON lisible.');
+  }
+  const head = raw as { format?: unknown; formatVersion?: unknown } | null;
+  if (typeof head !== 'object' || head === null || head.format !== EXTENSION_FORMAT) {
+    throw new PosError('VALIDATION', 'Ce fichier n’est pas une extension Project OS (format « project-os/extension » attendu).');
+  }
+  if (typeof head.formatVersion === 'number' && head.formatVersion > EXTENSION_FORMAT_VERSION) {
+    throw new PosError(
+      'VALIDATION',
+      `Cette extension utilise un format plus récent (version ${head.formatVersion}) : mettez à jour Project OS pour l’installer.`,
+    );
+  }
+  const parsed = RawManifestSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new PosError(
+      'VALIDATION',
+      'Le manifeste de l’extension est mal formé.',
+      parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),
+    );
+  }
+  const m = parsed.data;
+  const findings: ExtensionFinding[] = [];
+  const unknownTop = Object.keys(raw as object).filter((k) => !MANIFEST_KEYS.has(k));
+  const codeTop = unknownTop.filter((k) => CODE_FIELDS.has(k));
+  if (codeTop.length > 0) {
+    findings.push(
+      blocking(
+        'executable',
+        `Le manifeste déclare du code à exécuter (${codeTop.join(', ')}) : une extension ne peut apporter que du contenu. L’exécution de code par une extension n’est pas autorisée (décision en attente du propriétaire, R-17).`,
+      ),
+    );
+  }
+  const otherTop = unknownTop.filter((k) => !CODE_FIELDS.has(k));
+  if (otherTop.length > 0) {
+    findings.push(blocking('unknown_field', `Le manifeste contient des champs inconnus de cette version du logiciel (${otherTop.join(', ')}) : l’extension est refusée plutôt que partiellement comprise.`));
+  }
+
+  if (!EXTENSION_ID_PATTERN.test(m.id) || m.id.length > 120) {
+    findings.push(blocking('id', `Identifiant d’extension invalide (« ${m.id} ») : minuscules, chiffres, « _ » et « . », commençant par une lettre.`));
+  }
+  if (m.name.trim() === '' || m.name.length > 200) findings.push(blocking('name', 'Le nom de l’extension est obligatoire (200 caractères au plus).'));
+  if (!SEMVER_PATTERN.test(m.version)) {
+    findings.push(blocking('version', `Version invalide (« ${m.version} ») : format MAJEUR.MINEUR.CORRECTIF attendu, par exemple 1.0.0.`));
+  }
+  if (!SEMVER_PATTERN.test(m.compatibility.minAppVersion)) {
+    findings.push(blocking('compatibility', `Version minimale de l’application invalide (« ${m.compatibility.minAppVersion} ») : format 1.0.0 attendu.`));
+  }
+  const license = m.license?.trim() || null;
+  if (license !== null && !SPDX_PATTERN.test(license)) {
+    findings.push({ severity: 'warning', code: 'license', message: `La licence « ${license} » n’est pas un identifiant SPDX reconnaissable : vérifiez les conditions d’utilisation avant de partager.` });
+  }
+  const permissions = [...new Set((m.permissions ?? []).map((p) => p.trim()).filter((p) => p !== ''))];
+  for (const p of permissions) {
+    findings.push(blocking('permission', `L’extension demande la permission « ${p} » : cette version du logiciel n’accorde aucune permission aux extensions.`));
+  }
+
+  const contributions: ExtensionManifest['contributions'] = [];
+  const seenIds = new Set<string>();
+  const seenFiles = new Set<string>();
+  m.contributions.forEach((c, index) => {
+    const id = typeof c.id === 'string' && c.id !== '' ? c.id : `#${index + 1}`;
+    const kind = typeof c.kind === 'string' ? c.kind : '';
+    if (!(EXTENSION_CONTRIBUTION_KINDS as readonly string[]).includes(kind)) {
+      if (CODE_KINDS.has(kind.toLowerCase()) || (typeof c.file === 'string' && isExecutableName(c.file)) || Object.keys(c).some((key) => CODE_FIELDS.has(key))) {
+        findings.push(
+          blocking(
+            'executable',
+            `La contribution « ${id} » déclare du code (${kind || 'nature non précisée'}) : une extension ne peut apporter que du contenu (méthodes, modèles documentaires). L’exécution de code par une extension n’est pas autorisée (décision en attente du propriétaire, R-17).`,
+            id,
+          ),
+        );
+      } else {
+        findings.push(
+          blocking('unknown_kind', `La contribution « ${id} » est d’une nature inconnue (« ${kind || 'non précisée'} ») : seules les méthodes et les modèles documentaires sont pris en charge.`, id),
+        );
+      }
+      return;
+    }
+    const k = kind as ExtensionContributionKind;
+    const problems: string[] = [];
+    if (!CONTRIBUTION_ID_PATTERN.test(id) || id.length > 80) problems.push('identifiant invalide (minuscules, chiffres, « _ », « - » et « . »)');
+    if (seenIds.has(id)) problems.push('identifiant déjà utilisé par une autre contribution');
+    const file = typeof c.file === 'string' ? c.file : '';
+    const rule = CONTRIBUTION_FILES[k];
+    if (!isSafeEntryName(file)) problems.push('chemin de fichier absent ou non sûr');
+    else if (!file.startsWith(rule.dir) || !rule.suffixes.some((s) => file.toLowerCase().endsWith(s))) {
+      problems.push(`fichier attendu dans « ${rule.dir} » avec l’extension ${rule.suffixes.join(', ')}`);
+    }
+    if (seenFiles.has(file)) problems.push('fichier déjà déclaré par une autre contribution');
+    const sha = typeof c.sha256 === 'string' ? c.sha256.toLowerCase() : '';
+    if (!SHA256_PATTERN.test(sha)) problems.push('empreinte SHA-256 absente ou invalide');
+    const name = typeof c.name === 'string' ? c.name.trim() : '';
+    if (k === 'template' && (name === '' || name.length > 200)) problems.push('nom du modèle obligatoire (200 caractères au plus)');
+    const description = typeof c.description === 'string' ? c.description.trim().slice(0, 2000) : '';
+    const extra = Object.keys(c).filter((key) => !['id', 'kind', 'file', 'sha256', 'name', 'description'].includes(key));
+    if (extra.some((key) => CODE_FIELDS.has(key))) {
+      findings.push(
+        blocking(
+          'executable',
+          `La contribution « ${id} » déclare du code à exécuter (${extra.filter((key) => CODE_FIELDS.has(key)).join(', ')}) : une extension ne peut apporter que du contenu (R-17).`,
+          id,
+        ),
+      );
+      return;
+    }
+    if (extra.length > 0) problems.push(`champ(s) inconnu(s) : ${extra.join(', ')}`);
+    seenIds.add(id);
+    seenFiles.add(file);
+    if (problems.length > 0) {
+      findings.push(blocking('contribution', `Contribution « ${id} » invalide : ${problems.join(' ; ')}.`, id));
+      return;
+    }
+    contributions.push({ id, kind: k, file, sha256: sha, name, description });
+  });
+  if (m.contributions.length === 0) {
+    findings.push({ severity: 'warning', code: 'empty', message: 'L’extension n’apporte aucune contribution : son installation ne changera rien.' });
+  }
+
+  const manifest: ExtensionManifest = {
+    format: EXTENSION_FORMAT,
+    formatVersion: EXTENSION_FORMAT_VERSION,
+    id: m.id,
+    name: m.name.trim(),
+    version: m.version,
+    description: (m.description ?? '').trim(),
+    publisher: m.publisher?.trim() || null,
+    license,
+    compatibility: { minAppVersion: m.compatibility.minAppVersion, formats: { ...(m.compatibility.formats ?? {}) } },
+    permissions,
+    contributions,
+    createdAt: m.createdAt ?? null,
+  };
+  return { manifest, findings };
+}
+
+/** Version de l'application réduite à MAJEUR.MINEUR.CORRECTIF (`0.3.0-beta` → `0.3.0`), ou `null`. */
+export function normalizeAppVersion(appVersion: string): string | null {
+  const m = /^(\d+\.\d+\.\d+)(?:[-+].*)?$/.exec(appVersion.trim());
+  return m ? m[1]! : null;
+}
+
+/** Compatibilité avec cette version de l'application : version minimale et formats déclarés. */
+export function checkCompatibility(manifest: ExtensionManifest, appVersion: string): ExtensionFinding[] {
+  const findings: ExtensionFinding[] = [];
+  const app = normalizeAppVersion(appVersion);
+  if (SEMVER_PATTERN.test(manifest.compatibility.minAppVersion) && app !== null && compareSemver(app, manifest.compatibility.minAppVersion) < 0) {
+    findings.push(
+      blocking(
+        'compatibility',
+        `Cette extension demande Project OS ${manifest.compatibility.minAppVersion} ou plus récent ; cette application est en version ${appVersion} : mettez-la à jour pour installer l’extension.`,
+      ),
+    );
+  }
+  for (const [format, version] of Object.entries(manifest.compatibility.formats)) {
+    const known = KNOWN_FORMATS[format];
+    if (known === undefined) {
+      findings.push(blocking('compatibility', `L’extension utilise le format « ${format} », inconnu de cette version du logiciel.`));
+    } else if (version > known) {
+      findings.push(blocking('compatibility', `L’extension utilise le format « ${format} » en version ${version} ; cette application lit jusqu’à la version ${known} : mettez-la à jour.`));
+    }
+  }
+  return findings;
+}
+
+/** Entrée de l'archive avec l'empreinte de son contenu (calculée par l'appelant). */
+export interface ArchiveEntryFact {
+  name: string;
+  size: number;
+  sha256: string | null;
+}
+
+/**
+ * Contrôle le contenu de l'archive par rapport au manifeste : fichiers exécutables, noms non sûrs, fichiers non
+ * déclarés, fichiers manquants, empreintes. Retourne les constats (bloquants).
+ */
+export function checkArchive(manifest: ExtensionManifest, entries: ArchiveEntryFact[]): ExtensionFinding[] {
+  const findings: ExtensionFinding[] = [];
+  const declared = new Map(manifest.contributions.map((c) => [c.file, c]));
+  const byName = new Map<string, ArchiveEntryFact>();
+  for (const e of entries) {
+    if (e.name.endsWith('/') && e.size === 0) continue; // dossier
+    if (!isSafeEntryName(e.name)) {
+      findings.push(blocking('unsafe_path', `L’archive contient un chemin non sûr (« ${e.name} ») : l’extension est refusée.`));
+      continue;
+    }
+    if (isExecutableName(e.name)) {
+      findings.push(
+        blocking(
+          'executable',
+          `L’archive contient un fichier exécutable ou un script (« ${e.name} ») : une extension ne peut apporter que du contenu. L’exécution de code par une extension n’est pas autorisée (R-17).`,
+        ),
+      );
+      continue;
+    }
+    if (byName.has(e.name)) {
+      findings.push(blocking('duplicate_entry', `L’archive contient deux fois le fichier « ${e.name} ».`));
+      continue;
+    }
+    byName.set(e.name, e);
+    if (e.name !== EXTENSION_MANIFEST_FILE && !declared.has(e.name)) {
+      findings.push(blocking('undeclared', `Le fichier « ${e.name} » n’est pas déclaré dans le manifeste : l’extension a pu être modifiée, elle est refusée.`));
+    }
+  }
+  for (const c of manifest.contributions) {
+    const e = byName.get(c.file);
+    if (!e) {
+      findings.push(blocking('missing_file', `Le fichier « ${c.file} » de la contribution « ${c.id} » est absent de l’archive.`, c.id));
+    } else if (e.sha256 !== c.sha256) {
+      findings.push(
+        blocking('checksum', `Le fichier « ${c.file} » ne correspond pas à son empreinte déclarée : il a été modifié après la création de l’extension.`, c.id),
+      );
+    }
+  }
+  return findings;
+}
+
+/** Texte du manifeste : JSON indenté, lisible et comparable ligne à ligne. */
+export function serializeManifest(manifest: ExtensionManifest): string {
+  return `${JSON.stringify(manifest, null, 2)}\n`;
+}
+
+/** Contrôle des paramètres d'une extension à créer (identifiant, version, licence). */
+export function checkNewManifestFields(p: { id: string; version: string; license?: string | undefined }): string[] {
+  const problems: string[] = [];
+  if (!EXTENSION_ID_PATTERN.test(p.id)) problems.push('Identifiant invalide : minuscules, chiffres, « _ » et « . », commençant par une lettre (ex. « partage.suivi_simple »).');
+  if (!SEMVER_PATTERN.test(p.version)) problems.push('Version invalide : format MAJEUR.MINEUR.CORRECTIF attendu, par exemple 1.0.0.');
+  if (p.license && !SPDX_PATTERN.test(p.license)) problems.push('Licence : indiquez un identifiant SPDX (ex. « CC-BY-4.0 », « MIT ») ou laissez vide.');
+  return problems;
+}

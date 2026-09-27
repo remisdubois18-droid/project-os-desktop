@@ -8,7 +8,7 @@
   documentaires (`documents.importTemplate`, `documents.library` ; décision R-16 : modèles génériques, anonymes, sans
   appartenance), historique (`history.*`), dialogues natifs (`shell.*`), utilitaire ZIP partagé
   `src/backend/util/zip.ts` (petits fichiers, réponse A-7), écriture CSV `src/core/domain/csv.ts` si besoin
-- **Session** : à consigner au lancement ; **responsable** au registre des responsabilités : ligne `UC38.extensions`
+- **Session** : `session_01ANMFnwm1563gqy1ZdHoxgW` (lancée le 2026-09-27) ; **responsable** au registre des responsabilités : ligne `UC38.extensions`
 - **Question au propriétaire déjà posée** : R-17 (extensions exécutant du code) ; ne pas la reposer, avancer sur les
   extensions déclaratives
 
@@ -106,3 +106,8 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 ## Journal
 
 - 2026-09-27 — fiche créée par la coordination (moment A de `docs/chantiers/controle/PROCEDURE.md`).
+- 2026-09-27 — lancement (session `session_01ANMFnwm1563gqy1ZdHoxgW`) : branche créée depuis `origin/claude/cool-curie-c6snmd`
+  (`12d9b60`). Base constatée verte : `npm ci` puis `npm run verify` (vitest 475 réussis / 4 ignorés, e2e 35 réussis).
+- 2026-09-27 — tranche 1 (logique pure) : contrat `extensions.*` (`src/core/contracts/api/extensions.ts`), manifeste,
+  compatibilité, contrôle de l'archive et plan d'installation (`src/core/extensions/`). Vérifié :
+  `npx vitest run tests/unit/extensions.test.ts` (19 réussis). Reste : backend, interface, e2e.
