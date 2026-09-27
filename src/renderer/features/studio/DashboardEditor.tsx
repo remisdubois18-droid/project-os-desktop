@@ -2,7 +2,7 @@
  * Composition du tableau de bord des projets de la méthode (UC-08, écart EC-13) : encarts affichés et leur ordre,
  * listes d'éléments issues des vues (filtrées par catégorie d'état). Présentation seulement.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   DASHBOARD_BUILTIN_CARDS,
   STATE_CATEGORIES,
@@ -14,6 +14,7 @@ import {
 import {
   BUILTIN_CARD_LABELS,
   DEFAULT_VIEW_CARD_LIMIT,
+  OPEN_STATE_CATEGORIES,
   dashboardCardLabel,
   defaultDashboard,
   moduleCardsFor,
@@ -26,6 +27,61 @@ import { fid } from './paths';
 type ViewCardDef = Extract<DashboardCardDef, { kind: 'view' }>;
 
 const KIND_LABELS: Record<DashboardCardDef['kind'], string> = { builtin: 'encart du logiciel', module: 'encart de module', view: 'liste d’une vue' };
+
+const LIMIT_MIN = 1;
+const LIMIT_MAX = 20;
+
+/**
+ * Nombre d'éléments listés : une saisie vide ou hors limites est signalée et ne change pas la valeur retenue (revue
+ * NOUVEAU-C-13), au lieu de revenir en silence à la valeur par défaut.
+ */
+function LimitField({ id, value, onChange }: { id: string; value: number; onChange: (n: number) => void }) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft((d) => (Number(d) === value ? d : String(value))), [value]);
+  const parse = (text: string) => {
+    const n = Number(text);
+    return text.trim() !== '' && Number.isInteger(n) && n >= LIMIT_MIN && n <= LIMIT_MAX ? n : null;
+  };
+  const valid = parse(draft) !== null;
+  return (
+    <>
+      <input
+        id={id}
+        type="number"
+        min={LIMIT_MIN}
+        max={LIMIT_MAX}
+        step={1}
+        value={draft}
+        aria-invalid={!valid}
+        aria-describedby={valid ? undefined : `${id}-error`}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          const n = parse(e.target.value);
+          if (n !== null) onChange(n);
+        }}
+        onBlur={() => {
+          if (!valid) setDraft(String(value));
+        }}
+      />
+      {!valid && (
+        <span id={`${id}-error`} className="field-error" role="alert">
+          Indiquez un nombre entier de {LIMIT_MIN} à {LIMIT_MAX} ; la valeur retenue reste {value}.
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Clé de rendu stable d'un encart : elle suit l'encart quand il change de place (revue NOUVEAU-C-13). */
+function cardKeys(cards: DashboardCardDef[]): string[] {
+  const seen = new Map<string, number>();
+  return cards.map((c) => {
+    const id = c.kind === 'view' ? `view:${c.view}` : `${c.kind}:${c.key}`;
+    const n = seen.get(id) ?? 0;
+    seen.set(id, n + 1);
+    return `${id}#${n}`;
+  });
+}
 
 /** Réglages d'un encart « liste d'une vue » : vue, titre, catégories d'état, nombre d'éléments. */
 function ViewCardFields({ def, card, index, onChange }: { def: MethodDefinition; card: ViewCardDef; index: number; onChange: (card: ViewCardDef) => void }) {
@@ -63,7 +119,13 @@ function ViewCardFields({ def, card, index, onChange }: { def: MethodDefinition;
         />
       </div>
       <div className="studio-label" role="group" aria-label={`États retenus dans l’encart ${card.label ?? view?.label ?? card.view}`} id={fid(...base, 'categories')}>
-        <span>États retenus {categories.length === 0 ? '(par défaut : éléments ouverts)' : ''}</span>
+        <span>
+          États retenus {categories.length === 0 ? '(par défaut : éléments ouverts)' : ''}
+          <span className="muted small">
+            {' '}
+            Un type sans cycle de vie compte comme ouvert : ses éléments figurent dès que « {OPEN_STATE_CATEGORIES.map((c) => CATEGORY_LABELS[c]).join(' » ou « ')} » est retenu.
+          </span>
+        </span>
         <div className="checkbox-group">
           {STATE_CATEGORIES.map((c) => (
             <label key={c} className="checkbox">
@@ -79,16 +141,12 @@ function ViewCardFields({ def, card, index, onChange }: { def: MethodDefinition;
       </div>
       <div className="studio-label">
         <label htmlFor={fid(...base, 'limit')}>Éléments listés (au plus)</label>
-        <input
+        <LimitField
           id={fid(...base, 'limit')}
-          type="number"
-          min={1}
-          max={20}
           value={card.limit ?? DEFAULT_VIEW_CARD_LIMIT}
-          onChange={(e) => {
-            const n = Math.trunc(Number(e.target.value));
+          onChange={(n) => {
             const { limit: _l, ...rest } = card;
-            onChange(Number.isFinite(n) && n >= 1 && n <= 20 && n !== DEFAULT_VIEW_CARD_LIMIT ? { ...rest, limit: n } : rest);
+            onChange(n !== DEFAULT_VIEW_CARD_LIMIT ? { ...rest, limit: n } : rest);
           }}
         />
       </div>
@@ -116,6 +174,7 @@ export function DashboardEditor({ def, onChange }: { def: MethodDefinition; onCh
   }
 
   const present = new Set(cards.filter((c) => c.kind !== 'view').map((c) => `${c.kind}:${c.key}`));
+  const keys = cardKeys(cards);
   const options: { value: string; label: string }[] = [
     ...DASHBOARD_BUILTIN_CARDS.filter((k) => !present.has(`builtin:${k}`)).map((k) => ({ value: `builtin:${k}`, label: BUILTIN_CARD_LABELS[k] })),
     ...moduleCardsFor(def)
@@ -134,12 +193,15 @@ export function DashboardEditor({ def, onChange }: { def: MethodDefinition; onCh
 
   return (
     <div className="studio-panel" id={fid('dashboard')}>
-      <p className="muted">Encarts du tableau de bord, dans l’ordre d’affichage. Présentation seulement : aucune donnée n’en dépend.</p>
+      <p className="muted">
+        Encarts du tableau de bord, dans l’ordre d’affichage. Présentation seulement : aucune donnée n’en dépend. Un encart de module ne s’affiche que
+        pour les projets où il a un contenu possible (ex. « Documents à examiner » : projet qui gère des documents).
+      </p>
       <ol className="studio-list studio-dashboard" aria-label="Encarts du tableau de bord">
         {cards.map((card, i) => {
           const label = dashboardCardLabel(def, card);
           return (
-            <li key={i} className="studio-dashboard-item" id={fid('dashboard', 'cards', i)} data-dashboard-card={card.kind === 'view' ? `view:${card.view}` : `${card.kind}:${card.key}`}>
+            <li key={keys[i]} className="studio-dashboard-item" id={fid('dashboard', 'cards', i)} data-dashboard-card={card.kind === 'view' ? `view:${card.view}` : `${card.kind}:${card.key}`}>
               <div className="studio-row">
                 <span className="studio-grow">
                   {label} <span className="muted small">({KIND_LABELS[card.kind]})</span>

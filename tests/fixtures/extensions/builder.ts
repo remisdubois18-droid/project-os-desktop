@@ -26,8 +26,8 @@ export interface ExtensionSpec {
   version?: string;
   minAppVersion?: string;
   methods?: MethodDefinition[];
-  /** Modèles : nom et chemin d'un DOCX existant. */
-  templates?: { name: string; docx: string }[];
+  /** Modèles : nom et chemin d'un DOCX existant ; `file` : nom d'entrée imposé (par défaut `templates/modele-<n>.docx`). */
+  templates?: { name: string; docx: string; file?: string }[];
   /** Modification libre du manifeste avant écriture (cas d'erreur). */
   mutate?: (manifest: Record<string, unknown>) => void;
   /** Entrées supplémentaires de l'archive (non déclarées, exécutables…). */
@@ -48,7 +48,7 @@ export function buildExtension(path: string, spec: ExtensionSpec = {}): string {
   }
   (spec.templates ?? []).forEach((t, i) => {
     const data = readFileSync(t.docx);
-    const name = `templates/modele-${i + 1}.docx`;
+    const name = t.file ?? `templates/modele-${i + 1}.docx`;
     files.push({ name, data });
     contributions.push({ id: `modele-${i + 1}`, kind: 'template', file: name, sha256: sha256(data), name: t.name, description: 'Modèle générique de test.' });
   });

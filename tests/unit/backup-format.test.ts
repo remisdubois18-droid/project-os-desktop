@@ -1,7 +1,7 @@
 /** Chantier A — règles pures du format de sauvegarde et de l'export CSV. */
 import { describe, expect, it } from 'vitest';
 import { csvCell, toCsv } from '../../src/core/domain/csv';
-import { compareEntries, isExcludedFromBackup, isSafeEntryPath, migrationCompatibility, parseBackupManifest } from '../../src/core/backup/format';
+import { compareEntries, isExcludedFromBackup, isSafeEntryPath, migrationCompatibility, parseBackupManifest, unwritableEntries } from '../../src/core/backup/format';
 
 const h = (c: string) => c.repeat(64);
 
@@ -10,8 +10,15 @@ describe('chemins d’entrée', () => {
     for (const ok of ['workspace.sqlite', 'project-os-workspace.json', 'project-os-backup.json', 'files/a.txt', 'files/réunions/CR 1.docx']) expect(isSafeEntryPath(ok), ok).toBe(true);
     for (const ko of ['', '/etc/passwd', '../x', 'files/../x', 'files//x', 'files/./x', 'files\\x', 'C:/x', 'autre.txt', 'files', 'files/x.', 'files/x ', 'files/a\u0000b'])
       expect(isSafeEntryPath(ko), ko).toBe(false);
-    // Règle commune des archives (CH-29) : noms de périphériques réservés de Windows refusés.
-    for (const ko of ['files/CON', 'files/x/nul.txt', 'files/COM1.docx', 'files/lpt9']) expect(isSafeEntryPath(ko), ko).toBe(false);
+  });
+  it('accepte un nom réservé par Windows, refusé seulement à la restauration sous Windows (NOUVEAU-C-1)', () => {
+    const reserved = ['files/CON', 'files/x/nul.txt', 'files/COM1.docx', 'files/lpt9', 'files/aux/a.txt'];
+    // Une sauvegarde d'une version antérieure ou faite sous macOS ou Linux reste inspectable et restaurable ailleurs.
+    for (const ok of reserved) expect(isSafeEntryPath(ok), ok).toBe(true);
+    const all = [...reserved, 'files/a.txt', 'workspace.sqlite'];
+    expect(unwritableEntries(all, 'win32')).toEqual(reserved);
+    expect(unwritableEntries(all, 'linux')).toEqual([]);
+    expect(unwritableEntries(all, 'darwin')).toEqual([]);
   });
   it('exclut les sauvegardes automatiques', () => {
     expect(isExcludedFromBackup('files/backup/auto')).toBe(true);

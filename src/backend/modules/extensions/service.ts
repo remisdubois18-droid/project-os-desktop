@@ -36,6 +36,7 @@ import type { PackPreview } from '../../../core/contracts/api/studio';
 import { PosError } from '../../../core/contracts/errors';
 import { METHOD_FORMAT, METHOD_FORMAT_VERSION, type MethodStatus } from '../../../core/contracts/method';
 import { compareSemver } from '../../../core/domain/semver';
+import { avoidReservedName } from '../../../core/domain/archive-paths';
 import { slugify } from '../../../core/domain/text';
 import {
   EXTENSION_FILE_SUFFIX,
@@ -239,7 +240,8 @@ export class ExtensionService {
         if (!e || e.sha256 !== c.sha256 || !e.data) return;
         const dir = join(tmp, String(i));
         mkdirSync(dir);
-        const file = join(dir, basename(c.file));
+        // Nom portable (NOUVEAU-C-1) : une archive d'une version antérieure peut nommer un fichier `aux.docx`.
+        const file = join(dir, avoidReservedName(basename(c.file)));
         writeFileSync(file, e.data);
         files.set(c.id, file);
       });
@@ -751,8 +753,10 @@ export class ExtensionService {
           detail.versions.find((v) => v.version === detail.publishedVersion) ?? [...detail.versions].sort((a, b) => b.version - a.version)[0];
         if (!chosen) throw new PosError('VALIDATION', `Le modèle « ${detail.name} » n’a aucune version à partager.`);
         // Nom de fichier sûr : règle unique du noyau (`slugify`, CH-12 ; revue du moment C, C-I-1).
-        let file = `templates/${slugify(detail.name, 60)}.docx`;
-        for (let n = 2; usedFiles.has(file); n++) file = `templates/${slugify(detail.name, 60)}-${n}.docx`;
+        // Nom réservé par Windows évité (« Aux » → `aux_.docx`, revue NOUVEAU-C-2) : l'extension reste installable partout.
+        const base = avoidReservedName(slugify(detail.name, 60));
+        let file = `templates/${base}.docx`;
+        for (let n = 2; usedFiles.has(file); n++) file = `templates/${base}-${n}.docx`;
         usedFiles.add(file);
         const path = join(tmp, `t${i}.docx`);
         const out = await this.app.call('documents.exportTemplateFile', { versionId: chosen.id, targetPath: path, anonymize: t.anonymize });

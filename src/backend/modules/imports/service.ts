@@ -30,6 +30,7 @@ import { IMPORT_MAX_BYTES, IMPORT_MAX_XLSX_PART_BYTES } from '../../../core/cont
 import type { FieldValues, Item, MethodVersionRecord, Project } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import { portableFileName } from '../../../core/domain/archive-paths';
 import { newId } from '../../../core/domain/ids';
 import { findType, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { evaluateRules } from '../../../core/domain/rules';
@@ -121,9 +122,9 @@ class RollbackSignal extends Error {}
 
 const OUTCOME_OF_STATUS = { create: 'created', update: 'updated', unchanged: 'unchanged', skip: 'skipped', error: 'error' } as const;
 
+/** Nom de la copie du fichier importé : règle unique des noms portables (`portableFileName`, revue NOUVEAU-C-1). */
 function safeFileName(name: string): string {
-  const cleaned = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim();
-  return cleaned.slice(0, 150) || 'fichier';
+  return portableFileName(name, 'fichier', 150);
 }
 
 export class ImportService {

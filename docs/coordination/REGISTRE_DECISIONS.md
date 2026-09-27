@@ -138,4 +138,7 @@ facultative ; version de travail 0.5.0 sous le nom provisoire « Project OS » (
 citait encore 0.3.0) ; installateur non signé ; aucune valeur d'exemple (seuils, catégories, statuts) dans les méthodes
 fournies ; onglet « Dépendances » pour toute méthode (REP-20260927-0020-F-7) ; tableau de bord d'un projet composé par
 la méthode, pas par chaque utilisateur (écart EC-13, UC-08 : « l'administrateur compose … tableaux de bord »),
-présentation seulement.
+présentation seulement ; noms de fichiers réservés par Windows (`CON`, `NUL`, `COM1`…, liste de la documentation
+Microsoft telle que connue, non consultable depuis l'environnement de développement : à confirmer en recette) : jamais
+produits par le logiciel, acceptés dans une sauvegarde ou une extension, refusés seulement à la restauration sous
+Windows avec un message explicite (revue de la coordination, NOUVEAU-C-1 à C-3).

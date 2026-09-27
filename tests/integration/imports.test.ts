@@ -176,6 +176,17 @@ describe('classeur XLSX', () => {
 });
 
 describe('exécution', () => {
+  it('range la copie du fichier source sous un nom portable : un nom réservé par Windows est évité (NOUVEAU-C-1)', async () => {
+    const path = writeLegacy('aux.csv');
+    const batch = await execute(path, await preview(path));
+    expect(batch.fileName).toBe('aux.csv');
+    expect(batch.storedPath).toMatch(/^files\/imports\/[^/]+\/aux_\.csv$/);
+    expect(readFileSync(join(wsDir, batch.storedPath!))).toEqual(readFileSync(path));
+    // L'espace reste sauvegardable et restaurable sous Windows.
+    mkdirSync(join(env.root, 'sorties'), { recursive: true });
+    await app.call('backup.create', { destination: join(env.root, 'sorties', 'apres-import.posbackup') });
+  });
+
   it('crée les objets avec leur provenance, n’importe pas les lignes en erreur, trace le lot et l’historique', async () => {
     const path = writeLegacy();
     const p = await preview(path);

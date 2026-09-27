@@ -1,22 +1,75 @@
 /**
- * Chemin sûr d'une entrée d'archive (CH-29, C-I-10) : règle unique des sauvegardes (`src/core/backup/format.ts`) et
- * des extensions (`src/core/extensions/manifest.ts`), qui y ajoutent leurs propres restrictions. Le chemin est relatif,
- * à séparateur `/`, sans remontée ni segment vide, sans caractère de contrôle ni caractère interdit sous Windows, et
- * chaque segment reste utilisable tel quel sous Windows : ni point ni espace final (retirés par le système, deux noms
- * distincts s'y confondraient), ni nom de périphérique réservé (`CON`, `NUL`, `COM1`…, avec ou sans extension).
+ * Chemins d'archive et noms de fichiers (CH-29, C-I-10, revue NOUVEAU-C-1) : règle unique des sauvegardes
+ * (`src/core/backup/format.ts`) et des extensions (`src/core/extensions/manifest.ts`), qui y ajoutent leurs propres
+ * restrictions, et nom de fichier portable des fichiers que le logiciel écrit dans l'espace.
+ * - Chemin sûr (`isSafeArchivePath`) : relatif, à séparateur `/`, sans remontée ni segment vide, sans caractère de
+ *   contrôle ni caractère interdit sous Windows, sans point ni espace final de segment (retirés par Windows, deux noms
+ *   distincts s'y confondraient). C'est une règle de sécurité, appliquée partout.
+ * - Nom réservé par Windows (`windowsReservedSegment`) : `CON`, `NUL`, `COM1`…, avec ou sans extension. Ce n'est pas
+ *   une question de sécurité mais d'écriture possible : le refus ne s'applique que là où le fichier ne pourrait pas
+ *   être écrit (restauration ou installation sous Windows). Une sauvegarde d'une version antérieure ou faite sur un
+ *   autre système n'est jamais refusée en bloc ailleurs (NOUVEAU-C-1).
+ * - Nom portable (`portableFileName`, `avoidReservedName`) : les fichiers écrits par le logiciel ne portent jamais de
+ *   nom réservé, quel que soit le système.
  */
 
-/** Noms de périphériques réservés par Windows, avec ou sans extension (`CON`, `nul.txt`, `COM1.docx`…). */
-const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+/**
+ * Noms de périphériques réservés par Windows : `CON`, `PRN`, `AUX`, `NUL`, `COM0` à `COM9`, `LPT0` à `LPT9`, avec les
+ * chiffres en exposant (`COM¹`, `LPT³`), et les consoles `CONIN$`, `CONOUT$`. Hypothèse (revue NOUVEAU-C-3, source
+ * Microsoft non consultable depuis l'environnement de développement) : liste de la page « Naming Files, Paths, and
+ * Namespaces » ; à confirmer sur un poste Windows (recette).
+ */
+const WINDOWS_RESERVED_BASE = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)$/i;
+
+/**
+ * Vrai si Windows traite `segment` comme un périphérique : nom réservé seul ou suivi d'une extension (`nul.txt`,
+ * `COM1.tar.gz`), espaces finaux du nom ignorés (`nul .txt`).
+ */
+export function isWindowsReservedName(segment: string): boolean {
+  const dot = segment.indexOf('.');
+  const base = (dot < 0 ? segment : segment.slice(0, dot)).replace(/ +$/, '');
+  return WINDOWS_RESERVED_BASE.test(base);
+}
 
 /** Vrai si `segment` est un nom de fichier ou de dossier utilisable tel quel sous Windows, macOS et Linux. */
 export function isPortableSegment(segment: string): boolean {
-  return segment !== '' && segment !== '.' && segment !== '..' && !/[. ]$/.test(segment) && !WINDOWS_RESERVED.test(segment);
+  return segment !== '' && segment !== '.' && segment !== '..' && !/[. ]$/.test(segment) && !isWindowsReservedName(segment);
 }
 
-/** Vrai si `path` est un chemin d'entrée d'archive sûr, d'au plus `maxLength` caractères. */
+/**
+ * Vrai si `path` est un chemin d'entrée d'archive sûr, d'au plus `maxLength` caractères. Les noms réservés par Windows
+ * n'en font pas partie : voir `windowsReservedSegment`, à contrôler là où le fichier serait écrit sous Windows.
+ */
 export function isSafeArchivePath(path: string, maxLength: number): boolean {
   if (path.length === 0 || path.length > maxLength) return false;
   if (path.startsWith('/') || path.includes('\\') || /[\u0000-\u001f:*?"<>|]/.test(path)) return false;
-  return path.split('/').every(isPortableSegment);
+  return path.split('/').every((s) => s !== '' && s !== '.' && s !== '..' && !/[. ]$/.test(s));
+}
+
+/** Premier segment de `path` dont le nom est réservé par Windows, `null` s'il n'y en a pas. */
+export function windowsReservedSegment(path: string): string | null {
+  return path.split('/').find(isWindowsReservedName) ?? null;
+}
+
+/** Nom réservé par Windows rendu utilisable : `_` ajouté au nom avant l'extension (`aux.csv` → `aux_.csv`). */
+export function avoidReservedName(name: string): string {
+  if (!isWindowsReservedName(name)) return name;
+  const dot = name.indexOf('.');
+  return dot < 0 ? `${name}_` : `${name.slice(0, dot).replace(/ +$/, '')}_${name.slice(dot)}`;
+}
+
+/**
+ * Nom de fichier portable à partir d'un nom quelconque (nom d'origine d'un fichier, titre) : caractères interdits
+ * remplacés par `_`, blancs regroupés, points et espaces de bord retirés, longueur bornée, nom réservé évité ;
+ * `fallback` si rien ne reste. Règle unique des fichiers que le logiciel écrit dans l'espace.
+ */
+export function portableFileName(name: string, fallback: string, maxLength: number): string {
+  const cleaned = name
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[.\s]+|[.\s]+$/g, '');
+  // Troncature puis nettoyage des bords à nouveau : la coupe ne doit pas laisser de point ni d'espace final.
+  const bounded = (cleaned || fallback).slice(0, maxLength).replace(/[.\s]+$/g, '') || fallback;
+  return avoidReservedName(bounded);
 }
