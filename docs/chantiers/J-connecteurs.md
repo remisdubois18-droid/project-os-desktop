@@ -217,11 +217,31 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   `src/backend/modules/connectors/files.ts` passe par `slugify` du noyau (`53b7028`). Fusion de
   `origin/claude/cool-curie-c6snmd` (`f0e7640`) sans conflit. Travaux : section « Relance du 2026-09-27 ».
 
+## Relance du 2026-09-27 (LIV-20260927-0409-J-RELANCE, points C-J-5 à C-J-11)
+
+Périmètre fixé par la revue indépendante du moment C ; seuls les fichiers attribués à J sont modifiés. Commit de la
+relance : `df5d02a` (vérifié sur `df5d02a`).
+
+| Point | Fait | Preuve |
+|---|---|---|
+| C-J-5 | Plus aucun filtre sur le texte des avertissements de l'import : messages de la première synchronisation construits à partir des données du plan (`ambiguous`, `duplicateOf`). Référence d'origine d'une ligne nouvelle gardée dans la provenance (`sourceLabel` « … (référence d'origine « T-2 ») », comme `plan.ts`) et message exact | unitaire « identifiants d'un autre outil » ; intégration « fichier d'un autre outil » |
+| C-J-6 | Réécriture fidèle : enregistrements bruts repris dans l'ordre du fichier (lignes vides, en-tête et colonnes libres compris), cellules conservées réécrites par `csvVerbatim` ; séparateur, encodage (Windows-1252 conservé), BOM et fins de ligne d'origine conservés. Réécritures restantes montrées dans l'analyse avant confirmation : identifiant tiers remplacé par la référence Project OS (par ligne), colonne ajoutée, conversion en UTF-8 si une valeur n'est pas représentable en Windows-1252 | unitaire « cellules conservées réécrites à l'identique » (« -1,5 », « +33 6 … », `=A1`, lignes vides, en-tête vide) ; intégration « séparateur `,`, Windows-1252, fins de ligne `\n` » (octets relus) ; mutation (`csvVerbatim` retiré) → 2 échecs |
+| C-J-7 | Éditeur des correspondances de valeurs dans l'analyse (valeurs lues, correspondance automatique, choix, « laisser vide ») ; `ConnectorAnalysis.valueChoices` (contrat de J) ; enregistrées dans la connexion (`valueMappings`) ; conservées par une modification de la connexion (API et formulaire) | unitaire « correspondances de valeurs » ; intégration « proposées, choisies, conservées » ; e2e (« Suspendue » → « Bloquée ») |
+| C-J-8 | Index des références et des identifiants construit une fois par liste d'objets ; recherche des références non reliées par table | revue du code (`refIndex`, `unlinkedByRef`) |
+| C-J-9 | Tests ajoutés : échec au milieu des écritures du noyau (déclencheur SQLite de test sur la 2ᵉ mise à jour : objets, fichier inchangés, cause tracée, reprise), séparateur `,`, refus `.xlsx` à la création (message identique à la lecture), identifiants tiers, cellules conservées ; e2e d'un échec d'écriture puis reprise | 5 tests d'intégration et 4 unitaires nouveaux ; e2e `connectors.spec.ts` étendu |
+| C-J-10 | Fiche : commit réel des questions (`4171db6`), journal remis dans l'ordre chronologique (entrée 03:14Z), entrée « tranche 3 » corrigée (J-4 bloquait `verify`) | cette fiche |
+| C-J-11 | Commentaire de `ConnectorsPage.tsx` à jour ; `.badge-danger` commun utilisé, copie locale retirée ; échec de `restore()` ajouté à la cause tracée ; copie de la version précédente retirée si l'écriture échoue ; « hors de l'espace » contrôlé sur le chemin réel (liens symboliques résolus, casse ignorée sous Windows, dossier « ..x » reconnu comme dedans, voisin « ..voisin » accepté) ; limite d'écriture = 5 000 lignes (comme la relecture) ; `CONNECTOR_MAX_BYTES`/`MAX_ROWS` repris d'`IMPORT_MAX_BYTES`/`IMPORT_MAX_ROWS` (contrat d'import lu, non modifié) ; caractères de contrôle retirés de l'ICS ; commentaire de transition « Synchronisation confirmée de … » | intégration « refus XLSX ; chemin dans l'espace refusé (lien, « ..x ») », « aucune copie orpheline » (mutation → échec) ; unitaire « caractères de contrôle » |
+
+Décision prise dans le périmètre (hypothèse réversible) : `hasProjectData` compte aussi les connexions retirées, car
+l'onglet de projet est le seul endroit où leur historique reste consultable (la section d'espace ne liste que les
+connexions actives).
+
 ## Compte rendu final (2026-09-27)
 
 **UC couvert** : UC-39 (« Expert : connecter un outil externe. Correspondances et système maître sont explicites ;
 conflit, erreur de synchronisation et reprise sont visibles »), par des connecteurs **par fichiers** (V1, aucun
-réseau ni compte). Statut proposé : **en développement → prêt pour intégration** (J-4 traitée par la coordination). Rien n'est « terminé » avant l'intégration vérifiée par la coordination.
+réseau ni compte). Statut : **intégré** le 2026-09-27 (fusions `1457325`, `53b7028`) ; la relance (C-J-5 à C-J-11) est prête pour
+intégration ; « vérifié » relève de la coordination après intégration de la relance. Rien n'est « terminé » avant l'intégration vérifiée par la coordination.
 
 **Résultat vérifié**
 
@@ -281,11 +301,11 @@ Aucun rejeu en transaction annulée ; ni `simulate` ni `applyRow` de l'import re
 
 **Limites (assumées, documentées)**
 
-- Tableur d'échange en CSV seulement (UTF-8 avec BOM à l'écriture, séparateur du fichier conservé) : un `.xlsx` est
-  refusé avec une invite à enregistrer en CSV (question J-2). Lignes vides du fichier non conservées à la réécriture ;
-  en-têtes vides ou en double renommés comme à l'import (« Colonne N », « X (2) »).
-- Nombres écrits au format décimal à point (`1234.5`, relu à l'identique) ; une cellule non associée qui commence par
-  `-`, `=`, `+` ou `@` est neutralisée par `csvCell` (apostrophe) à la réécriture, sauf un nombre simple.
+- Tableur d'échange en CSV seulement : un `.xlsx` est refusé avec une invite à enregistrer en CSV (J-2 ; écriture
+  dans un classeur suivie par l'écart EC-30). Un fichier sans fin de ligne finale en reçoit une à la réécriture.
+- Valeurs écrites par Project OS : nombres au format décimal à point (`1234.5`, relu à l'identique) ; une valeur
+  produite qui commence par `=`, `+`, `-` ou `@` est neutralisée par `csvCell`. Les cellules conservées sont, elles,
+  réécrites à l'identique (relance, C-J-6).
 - Maître par champ : une modification faite du côté non maître est remplacée par la valeur du maître, montrée et
   expliquée ligne par ligne dans l'analyse (jamais en silence) ; seules les modifications des deux côtés sont des
   conflits à trancher.
@@ -293,6 +313,12 @@ Aucun rejeu en transaction annulée ; ni `simulate` ni `applyRow` de l'import re
   supprimé ou sans date disparaît du fichier (signalé), sans `STATUS:CANCELLED`.
 - Un seul type d'objet par connexion ; une connexion par fichier ; fichier hors du dossier de l'espace.
 - Qui peut confirmer une synchronisation relève des droits (R-03), non implémentés.
+
+**Vérification de la relance** (sur `df5d02a`, dernière `origin/claude/cool-curie-c6snmd` fusionnée, `f0e7640`) :
+`npm run verify` **code 0** — 569 tests passés (4 ignorés), 43 e2e passés ; `npm run licenses` **code 0** ;
+`npm run overlaps -- --chantier J` **code 0**, « aucun chevauchement trouvé » (seul signalement : statut
+« intégré » du README des chantiers alors que la relance n'est pas encore intégrée, attendu). Tests du module :
+27 unitaires, 16 d'intégration, 1 parcours e2e.
 
 **Décisions encore ouvertes** : J-1 et J-4 traitées ; J-2 répondue (CSV en V1, XLSX suivi en EC-30) ; J-3
 répondue (documentation inscrite par la coordination à l'intégration) ; connecteur réseau vers un outil précis : décision R-18 du
