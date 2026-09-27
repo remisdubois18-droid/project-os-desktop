@@ -13,12 +13,13 @@ import {
   type RuleDef,
   type WorkflowStateDef,
 } from '../../../core/contracts/method';
+import { TRAIT_LABELS } from '../../../core/domain/method-model';
 import { newObjectType, newWorkflow, removeObjectType, removeTypeField, uniqueKey } from '../../../core/studio/editing';
 import { ConditionsEditor } from './ConditionsEditor';
 import { Button } from '../../components/ui';
 import { FieldsEditor } from './FieldsEditor';
 import { FormLayoutEditor } from './FormLayoutEditor';
-import { ROLE_FIELD_TYPES, ROLE_LABELS, TRAIT_LABELS } from './labels';
+import { ROLE_FIELD_TYPES, ROLE_LABELS } from './labels';
 import { fid } from './paths';
 
 const ROLE_KEYS = Object.keys(ROLE_LABELS) as RoleKey[];

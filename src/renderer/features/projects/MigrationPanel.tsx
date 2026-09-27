@@ -4,6 +4,7 @@
  */
 import { useMemo, useState } from 'react';
 import type { MigrationPlan, Project } from '../../../core/contracts/entities';
+import { TRAIT_LABELS } from '../../../core/domain/method-model';
 import { compareSemver } from '../../../core/domain/semver';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -99,7 +100,7 @@ function MigrationDialog({ project, toVersion, onClose }: { project: Project; to
             </section>
           )}
           <h3>Changements de configuration</h3>
-          {p.fields.length === 0 && p.types.every((t) => t.change === 'kept') ? (
+          {p.fields.length === 0 && p.lostTraits.length === 0 && p.types.every((t) => t.change === 'kept') ? (
             <p className="muted">Aucun changement de type ni de champ.</p>
           ) : (
             <table className="table">
@@ -122,6 +123,14 @@ function MigrationDialog({ project, toVersion, onClose }: { project: Project; to
                       <td>{t.itemCount}</td>
                     </tr>
                   ))}
+                {p.lostTraits.map((t) => (
+                  <tr key={`u-${t.typeKey}-${t.trait}`} data-migration="trait">
+                    <td>{t.label}</td>
+                    <td>—</td>
+                    <td>Usage retiré : {TRAIT_LABELS[t.trait]}</td>
+                    <td>{t.itemCount}</td>
+                  </tr>
+                ))}
                 {p.fields.map((f) => (
                   <tr key={`${f.typeKey}-${f.fieldKey}-${f.change}`}>
                     <td>{typeLabel(f.typeKey)}</td>
@@ -132,6 +141,13 @@ function MigrationDialog({ project, toVersion, onClose }: { project: Project; to
                 ))}
               </tbody>
             </table>
+          )}
+          {p.lostTraits.some((t) => t.itemCount > 0) && (
+            <p className="small muted" data-migration="traits">
+              Un type perd un usage alors que des éléments l’utilisent : ces éléments et leurs données sont conservés et restent visibles dans les vues du
+              projet, mais les fonctions liées à cet usage (registre, onglet ou encart dédié) ne les présentent plus comme tels. Une version ultérieure de la
+              méthode peut rétablir l’usage.
+            </p>
           )}
           {p.stateMappings.length > 0 && (
             <>
