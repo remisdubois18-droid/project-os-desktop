@@ -32,6 +32,8 @@ export const EXTENSION_FILE_SUFFIX = 'posext';
 export const EXTENSION_MAX_BYTES = 20 * 1024 * 1024;
 export const EXTENSION_MAX_ENTRIES = 200;
 export const EXTENSION_MAX_ENTRY_BYTES = 10 * 1024 * 1024;
+/** Taille totale décompressée maximale (protection contre les archives piégées). */
+export const EXTENSION_MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 
 /** Formats connus de cette version du logiciel et version maximale lisible. */
 export const KNOWN_FORMATS: Readonly<Record<string, number>> = {

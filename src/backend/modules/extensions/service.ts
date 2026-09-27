@@ -44,6 +44,7 @@ import {
   EXTENSION_MAX_BYTES,
   EXTENSION_MAX_ENTRIES,
   EXTENSION_MAX_ENTRY_BYTES,
+  EXTENSION_MAX_TOTAL_BYTES,
   buildInstallPlan,
   checkArchive,
   checkCompatibility,
@@ -168,6 +169,10 @@ export class ExtensionService {
     try {
       if (zip.entries.length > EXTENSION_MAX_ENTRIES) {
         throw new PosError('VALIDATION', `L’extension contient trop de fichiers (${zip.entries.length} ; ${EXTENSION_MAX_ENTRIES} au plus).`);
+      }
+      const total = zip.entries.reduce((n, e) => n + e.size, 0);
+      if (total > EXTENSION_MAX_TOTAL_BYTES) {
+        throw new PosError('VALIDATION', `Le contenu de l’extension dépasse la taille maximale (${EXTENSION_MAX_TOTAL_BYTES / 1024 / 1024} Mo une fois décompressé).`);
       }
       const manifestEntry = zip.find(EXTENSION_MANIFEST_FILE);
       if (!manifestEntry) throw new PosError('VALIDATION', 'Ce fichier n’est pas une extension Project OS : le manifeste « extension.json » est absent.');
