@@ -1,5 +1,5 @@
 /** Accès en lecture aux éléments d'une définition de méthode. */
-import type { FieldDef, MethodDefinition, ObjectTypeDef, RoleKey, StateCategory, WorkflowDef, WorkflowStateDef } from '../contracts/method';
+import type { FieldDef, FormLayoutDef, MethodDefinition, ObjectTypeDef, RoleKey, StateCategory, WorkflowDef, WorkflowStateDef } from '../contracts/method';
 import type { FieldValues } from '../contracts/entities';
 import { isIsoDate } from './dates';
 
@@ -66,16 +66,26 @@ export const OTHER_FIELDS_SECTION = '_autres';
  * une seule fois), puis « Autres informations » pour les champs non cités. Sans mise en page : une section sans titre.
  */
 export function formSections(type: ObjectTypeDef): FormSectionView[] {
-  if (!type.form) return [{ key: OTHER_FIELDS_SECTION, label: null, description: null, collapsed: false, fields: type.fields }];
-  const byKey = new Map(type.fields.map((f) => [f.key, f]));
+  return layoutSections(type.fields, type.form);
+}
+
+/** Sections de la fiche projet (EC-10) : mêmes règles que `formSections`, sur les champs de projet. */
+export function projectFormSections(def: MethodDefinition): FormSectionView[] {
+  return layoutSections(def.projectFields, def.projectForm);
+}
+
+/** Règle commune aux formulaires d'objet et à la fiche projet : rien n'est masqué par la mise en page. */
+export function layoutSections(allFields: FieldDef[], form: FormLayoutDef | undefined): FormSectionView[] {
+  if (!form) return [{ key: OTHER_FIELDS_SECTION, label: null, description: null, collapsed: false, fields: allFields }];
+  const byKey = new Map(allFields.map((f) => [f.key, f]));
   const placed = new Set<string>();
   const sections: FormSectionView[] = [];
-  for (const s of type.form.sections) {
+  for (const s of form.sections) {
     const fields = s.fields.filter((k) => byKey.has(k) && !placed.has(k)).map((k) => byKey.get(k)!);
     fields.forEach((f) => placed.add(f.key));
     if (fields.length) sections.push({ key: s.key, label: s.label, description: s.description ?? null, collapsed: !!s.collapsed, fields });
   }
-  const rest = type.fields.filter((f) => !placed.has(f.key));
+  const rest = allFields.filter((f) => !placed.has(f.key));
   if (rest.length) sections.push({ key: OTHER_FIELDS_SECTION, label: 'Autres informations', description: null, collapsed: false, fields: rest });
   return sections;
 }

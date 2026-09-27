@@ -63,8 +63,19 @@ function FormPreview({ type }: { type: ObjectTypeDef }) {
   );
 }
 
-export function FormLayoutEditor({ type, ti, onChange }: { type: ObjectTypeDef; ti: number; onChange: (type: ObjectTypeDef) => void }) {
-  const base = ['objectTypes', ti, 'form'] as const;
+export function FormLayoutEditor({
+  type,
+  ti,
+  onChange,
+  idBase,
+}: {
+  type: ObjectTypeDef;
+  ti: number;
+  onChange: (type: ObjectTypeDef) => void;
+  /** Chemin des identifiants (erreurs cliquables) ; par défaut le formulaire du type `ti` (`projectForm` : fiche projet, EC-10). */
+  idBase?: readonly (string | number)[];
+}) {
+  const base = idBase ?? (['objectTypes', ti, 'form'] as const);
   const unplaced = unplacedFields(type);
   const [label, setLabel] = useState('');
   const [first, setFirst] = useState('');

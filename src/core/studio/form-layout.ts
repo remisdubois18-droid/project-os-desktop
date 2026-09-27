@@ -9,7 +9,7 @@
  * Présentation uniquement : une section regroupe et ordonne des champs ; ce n'est jamais une permission (un champ
  * reste lu, validé, historisé, exporté et affiché dans les vues quelle que soit sa section ; droits : UC-36).
  */
-import type { FormLayoutDef, FormSectionDef, ObjectTypeDef } from '../contracts/method';
+import type { FieldDef, FormLayoutDef, FormSectionDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { move, uniqueKey } from './editing';
 
 /**
@@ -128,4 +128,41 @@ export function moveFieldInSection(type: ObjectTypeDef, sectionKey: string, fiel
     type,
     sectionsOf(type).map((s) => (s.key === sectionKey ? { ...s, fields: move(s.fields, s.fields.indexOf(fieldKey), delta) } : s)),
   );
+}
+
+/* ------------------------------------------------------------------------------------------------------------
+ * Fiche projet (écart EC-10) : mêmes opérations sur `MethodDefinition.projectForm`, par un type d'édition qui porte
+ * les champs de projet. L'éditeur de sections reste unique.
+ * ------------------------------------------------------------------------------------------------------------ */
+
+/** Type d'édition de la fiche projet : champs de projet et leur mise en page, pour l'éditeur de sections. */
+export function projectLayoutType(def: MethodDefinition): ObjectTypeDef {
+  return {
+    key: 'fiche_projet',
+    label: 'Fiche projet',
+    pluralLabel: 'Fiches projet',
+    refPrefix: 'P',
+    traits: [],
+    fields: def.projectFields,
+    ...(def.projectForm ? { form: def.projectForm } : {}),
+  };
+}
+
+/** Reporte dans la méthode la mise en page éditée sur le type d'édition de la fiche projet. */
+export function withProjectForm(def: MethodDefinition, edited: ObjectTypeDef): MethodDefinition {
+  const next: MethodDefinition = { ...def };
+  if (edited.form) next.projectForm = edited.form;
+  else delete next.projectForm;
+  return next;
+}
+
+/** Champs de projet modifiés : les champs retirés quittent les sections, une section vidée est retirée. */
+export function withProjectFields(def: MethodDefinition, projectFields: FieldDef[]): MethodDefinition {
+  const known = new Set(projectFields.map((f) => f.key));
+  let layout = def.projectForm;
+  for (const k of layout?.sections.flatMap((s) => s.fields) ?? []) if (!known.has(k) && layout) layout = forgetField(layout, k);
+  const next: MethodDefinition = { ...def, projectFields };
+  if (layout && layout.sections.length > 0) next.projectForm = layout;
+  else delete next.projectForm;
+  return next;
 }

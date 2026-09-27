@@ -506,6 +506,15 @@ describe('bibliothèque générique, association facultative, personnalisation, 
     const kept = await app.call('documents.importTemplate', { sourcePath: src, name: 'Avec métadonnées', metadata: 'keep' });
     expect(readPart(kept.versions[0]!.absolutePath, 'docProps/core.xml')).toContain('Camille Martin');
     expect(kept.versions[0]!.notices[0]).toMatch(/Métadonnées identifiantes présentes \(.*Auteur : Camille Martin/);
+    // Export hors de l'espace (partage, création d'une extension) : copie fidèle, ou anonymisée par l'adaptateur de D.
+    const exported = await app.call('documents.exportTemplateFile', { versionId: kept.versions[0]!.id, targetPath: join(env.root, 'partage-fidele.docx') });
+    expect(exported.removed).toEqual([]);
+    expect(exported.sha256).toBe(sha256(readFileSync(kept.versions[0]!.absolutePath)));
+    const shared = await app.call('documents.exportTemplateFile', { versionId: kept.versions[0]!.id, targetPath: join(env.root, 'partage-anonyme.docx'), anonymize: true });
+    expect(shared.removed).toEqual(expect.arrayContaining(['Auteur : Camille Martin', 'Société : Exemple SA']));
+    expect(readPart(shared.path, 'docProps/core.xml')).not.toContain('Camille Martin');
+    expect(readPart(kept.versions[0]!.absolutePath, 'docProps/core.xml')).toContain('Camille Martin');
+    await expect(app.call('documents.exportTemplateFile', { versionId: kept.versions[0]!.id, targetPath: shared.path })).rejects.toMatchObject({ code: 'CONFLICT' });
     const anon = await app.call('documents.copyTemplate', { templateId: kept.id, name: 'Copie anonyme', anonymize: true });
     expect(anon).toMatchObject({ origin: 'copy', originRef: 'Avec métadonnées v1', methodKey: null });
     expect(readPart(anon.versions[0]!.absolutePath, 'docProps/core.xml')).not.toContain('Camille Martin');

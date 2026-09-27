@@ -1,12 +1,11 @@
 /** Aides communes aux vues génériques pilotées par la configuration de la méthode. */
 import type { FieldValue, Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, RoleKey } from '../../../../core/contracts/method';
-import { findType, roleDate } from '../../../../core/domain/method-model';
+import { findType, roleDate, roleValue } from '../../../../core/domain/method-model';
 
+/** Valeur du champ qui tient un rôle : règle du noyau (`roleValue`). */
 export function roleOf(def: MethodDefinition, item: Item, role: RoleKey): FieldValue | undefined {
-  const type = findType(def, item.typeKey);
-  const key = type?.roles?.[role];
-  return key ? item.fields[key] : undefined;
+  return roleValue(findType(def, item.typeKey), role, item.fields) as FieldValue | undefined;
 }
 
 /** Date de l'objet selon les rôles donnés : règle unique du noyau (`roleDate`, CH-25). */

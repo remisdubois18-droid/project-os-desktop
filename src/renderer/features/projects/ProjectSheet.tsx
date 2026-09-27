@@ -1,4 +1,4 @@
-/** Fiche projet : informations générales et champs définis par la méthode. */
+/** Fiche projet : informations générales et champs définis par la méthode, dans ses sections (UC-08, EC-10). */
 import { useState, type FormEvent } from 'react';
 import type { FieldValue, MethodVersionRecord, Project } from '../../../core/contracts/entities';
 import { ApiError, call, toApiError } from '../../api/client';
@@ -6,7 +6,9 @@ import { FieldInput } from '../../components/FieldInput';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
+import { projectFormSections } from '../../../core/domain/method-model';
 import { ClosurePanel } from './ClosurePanel';
+import { FormSections } from './FormSections';
 import { MigrationPanel } from './MigrationPanel';
 
 export function ProjectSheet({ project, method, ctx }: { project: Project; method: MethodVersionRecord; ctx: ProjectContext }) {
@@ -50,14 +52,19 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
             <textarea id="ps-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} disabled={readOnly} />
           </FormField>
         </div>
-        {method.definition.projectFields.map((f) => (
+      </div>
+      {/* Champs de la méthode, dans les sections de la fiche projet (EC-10 : `projectForm`). */}
+      <FormSections
+        sections={projectFormSections(method.definition)}
+        hasError={(f) => issues.has(`fields.${f.key}`)}
+        renderField={(f) => (
           <div key={f.key} className={f.type === 'longtext' ? 'span-2' : ''}>
             <FormField label={f.label} htmlFor={`ps-f-${f.key}`} required={f.required} error={issues.get(`fields.${f.key}`)}>
               <FieldInput def={f} id={`ps-f-${f.key}`} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} disabled={readOnly} />
             </FormField>
           </div>
-        ))}
-      </div>
+        )}
+      />
       <p className="muted small">
         Méthode {method.name} v{project.methodVersion} · créé par {project.createdBy} le {formatDateTime(project.createdAt)} · révision {project.rev}
       </p>
