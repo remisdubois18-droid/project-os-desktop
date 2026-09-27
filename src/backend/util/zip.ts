@@ -8,6 +8,8 @@
  * explicite au-delà). Lecture défensive : chaque entrée est contrôlée (CRC-32, tailles, bornes). Les tests du module
  * de sauvegarde s'en servent encore pour fabriquer des archives de l'ancien format (compatibilité ascendante).
  * Messages neutres (« archive », « fichier ») : chaque module les reformule pour son usage (écart EC-20).
+ * En mémoire (revue NOUVEAU-D-10) : `ZipReader.fromBytes` et `ZipWriter.inMemory` évitent toute copie temporaire d'un
+ * fichier de l'utilisateur (classeur d'un connecteur). Une entrée de dossier (nom terminé par `/`) garde sa nature.
  */
 import { closeSync, fstatSync, openSync, readSync, writeSync } from 'node:fs';
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
@@ -42,19 +44,38 @@ interface CentralRecord {
   offset: number;
   time: number;
   date: number;
+  directory: boolean;
 }
 
 export class ZipWriter {
-  private readonly fd: number;
+  /** Fichier de destination, ou `null` : archive composée en mémoire (`bytes()` après `finish()`). */
+  private readonly fd: number | null;
+  private readonly chunks: Buffer[] = [];
   private offset = 0;
   private readonly records: CentralRecord[] = [];
   private closed = false;
 
-  constructor(path: string) {
-    this.fd = openSync(path, 'wx');
+  constructor(path: string | null) {
+    this.fd = path === null ? null : openSync(path, 'wx');
+  }
+
+  /** Archive composée en mémoire, sans fichier. */
+  static inMemory(): ZipWriter {
+    return new ZipWriter(null);
+  }
+
+  /** Octets de l'archive composée en mémoire (après `finish()`). */
+  bytes(): Buffer {
+    if (this.fd !== null) throw new Error('archive écrite dans un fichier');
+    return Buffer.concat(this.chunks);
   }
 
   private write(buf: Buffer): void {
+    if (this.fd === null) {
+      this.chunks.push(Buffer.from(buf));
+      this.offset += buf.length;
+      return;
+    }
     let done = 0;
     while (done < buf.length) done += writeSync(this.fd, buf, done, buf.length - done);
     this.offset += buf.length;
@@ -86,7 +107,7 @@ export class ZipWriter {
     this.write(header);
     this.write(nameBuf);
     this.write(payload);
-    this.records.push({ name: nameBuf, crc, method, compressedSize: payload.length, size: data.length, offset, time, date });
+    this.records.push({ name: nameBuf, crc, method, compressedSize: payload.length, size: data.length, offset, time, date, directory: name.endsWith('/') && data.length === 0 });
   }
 
   /** Écrit le répertoire central et ferme le fichier. */
@@ -105,7 +126,8 @@ export class ZipWriter {
       h.writeUInt32LE(r.compressedSize, 20);
       h.writeUInt32LE(r.size, 24);
       h.writeUInt16LE(r.name.length, 28);
-      h.writeUInt32LE((0o100644 << 16) >>> 0, 38); // fichier ordinaire rw-r--r--
+      // Fichier ordinaire rw-r--r--, ou dossier rwxr-xr-x (attribut MS-DOS « répertoire » compris).
+      h.writeUInt32LE(r.directory ? ((0o40755 << 16) | 0x10) >>> 0 : (0o100644 << 16) >>> 0, 38);
       h.writeUInt32LE(r.offset, 42);
       this.write(h);
       this.write(r.name);
@@ -125,7 +147,7 @@ export class ZipWriter {
   close(): void {
     if (this.closed) return;
     this.closed = true;
-    closeSync(this.fd);
+    if (this.fd !== null) closeSync(this.fd);
   }
 }
 
@@ -144,18 +166,27 @@ const corrupted = (detail: string) =>
 /** Archive ZIP ouverte en lecture ; `read` contrôle le CRC-32 et la taille de chaque entrée. */
 export class ZipReader {
   readonly entries: ZipEntry[];
-  private readonly fd: number;
+  /** Fichier ouvert, ou octets de l'archive lue en mémoire (`fromBytes`). */
+  private readonly fd: number | null;
+  private readonly data: Buffer | null;
   private readonly fileSize: number;
 
-  private constructor(fd: number, fileSize: number) {
+  private constructor(fd: number | null, fileSize: number, data: Buffer | null = null) {
     this.fd = fd;
+    this.data = data;
     this.fileSize = fileSize;
     try {
       this.entries = this.readDirectory();
     } catch (e) {
-      closeSync(fd);
+      if (fd !== null) closeSync(fd);
       throw e;
     }
+  }
+
+  /** Archive lue en mémoire, sans fichier. */
+  static fromBytes(bytes: Uint8Array): ZipReader {
+    const data = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return new ZipReader(null, data.length, data);
   }
 
   static open(path: string): ZipReader {
@@ -175,10 +206,11 @@ export class ZipReader {
 
   private readAt(position: number, length: number): Buffer {
     if (position < 0 || length < 0 || position + length > this.fileSize) throw corrupted('lecture hors des bornes du fichier');
+    if (this.data) return Buffer.from(this.data.subarray(position, position + length));
     const buf = Buffer.alloc(length);
     let done = 0;
     while (done < length) {
-      const n = readSync(this.fd, buf, done, length - done, position + done);
+      const n = readSync(this.fd!, buf, done, length - done, position + done);
       if (n === 0) throw corrupted('fin de fichier inattendue');
       done += n;
     }
@@ -262,6 +294,7 @@ export class ZipReader {
   }
 
   close(): void {
+    if (this.fd === null) return;
     try {
       closeSync(this.fd);
     } catch {

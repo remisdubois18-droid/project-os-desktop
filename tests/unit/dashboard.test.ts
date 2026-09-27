@@ -11,7 +11,7 @@ import { viewCardEntries } from '../../src/core/domain/cockpit';
 import { MODULE_DASHBOARD_CARDS, dashboardCardLabel, defaultDashboard } from '../../src/core/domain/dashboard';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { simpleMethod } from '../../src/core/methods/builtin';
-import { removeObjectType, withoutViewCards } from '../../src/core/studio/editing';
+import { removeObjectType, withoutUnavailableCards } from '../../src/core/studio/editing';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 
 const def: MethodDefinition = simpleMethod;
@@ -155,7 +155,18 @@ describe('Studio : retrait d’un type ou d’une vue (NOUVEAU-C-12)', () => {
     const v = validateMethodDefinition(after);
     expect(v.ok ? [] : v.issues.filter((i) => i.path?.startsWith('dashboard'))).toEqual([]);
     const onlyView: MethodDefinition = { ...def, dashboard: { cards: [{ kind: 'view', view: 'decisions' }] } };
-    expect(withoutViewCards({ ...onlyView, views: onlyView.views.filter((v) => v.key !== 'decisions') }).dashboard).toBeUndefined();
+    expect(withoutUnavailableCards({ ...onlyView, views: onlyView.views.filter((v) => v.key !== 'decisions') }).dashboard).toBeUndefined();
+  });
+
+  it('un encart de module dont plus aucun type ne porte l’usage est retiré avec le type (NOUVEAU-D-13)', () => {
+    const withRisks = withRecommendedRisks(def);
+    const riskType = withRisks.objectTypes.find((t) => t.traits.includes('risk'))!;
+    const composed: MethodDefinition = { ...withRisks, dashboard: { cards: [{ kind: 'module', key: 'risks' }, { kind: 'module', key: 'documents' }, { kind: 'builtin', key: 'retards' }] } };
+    const after = removeObjectType(composed, riskType.key);
+    // « Documents à examiner » reste possible pour toute méthode.
+    expect(after.dashboard?.cards).toEqual([{ kind: 'module', key: 'documents' }, { kind: 'builtin', key: 'retards' }]);
+    const v = validateMethodDefinition(after);
+    expect(v.ok ? [] : v.issues.filter((i) => i.path?.startsWith('dashboard'))).toEqual([]);
   });
 });
 

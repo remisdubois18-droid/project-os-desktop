@@ -4,10 +4,14 @@
  * l'analyseur maîtrisé du noyau (`core/documents/xml.ts`). Règles :
  * - une cellule modifiée garde son style ; texte écrit « en ligne » (`inlineStr`, sans toucher aux textes partagés) ;
  *   nombre écrit comme nombre ; date écrite comme numéro de série si la cellule a déjà un format de date ;
- * - une cellule qui contient une formule n'est jamais remplacée : elle est signalée (`blocked`), l'appelant refuse
- *   l'écriture avant toute confirmation ;
- * - une ligne retirée du tableur d'échange est vidée (valeurs retirées, styles conservés) sans décaler les lignes
- *   suivantes, pour ne pas altérer formules, fusions et mises en forme qui y renvoient ;
+ * - une cellule calculée n'est jamais remplacée : elle contient une formule, ou elle est couverte par une formule
+ *   matricielle, le débordement d'une formule dynamique ou une table de données (plage `ref`, revue NOUVEAU-D-1) ;
+ *   elle est signalée (`blocked`), l'appelant refuse l'écriture avant toute confirmation ;
+ * - une ligne retirée du tableur d'échange est vidée entièrement (valeurs retirées, styles conservés) sans décaler les
+ *   lignes suivantes, pour ne pas altérer formules, fusions et mises en forme qui y renvoient ; une ligne qui contient
+ *   une cellule calculée n'est pas vidée (`blockedRows`) ;
+ * - texte écrit avec l'échappement `_xHHHH_` des classeurs (caractères interdits en XML, `_x` littéral), que la lecture
+ *   de l'import décode (revue NOUVEAU-D-5) ;
  * - les lignes ajoutées suivent la dernière ligne qui contient une valeur (une ligne vide déjà mise en forme est
  *   remplie, sa mise en forme conservée) ; leurs cellules reprennent le style de la même colonne d'une ligne modèle
  *   (`styleFrom`, la dernière ligne de données) ; la zone utilisée (`dimension`) est mise à jour.
@@ -42,8 +46,10 @@ export interface XlsxSheetContext {
 
 export interface XlsxSheetResult {
   xml: string;
-  /** Cellules non modifiées parce qu'elles contiennent une formule (références « C5 »). */
+  /** Cellules non modifiées parce qu'elles sont calculées (références « C5 »). */
   blocked: string[];
+  /** Lignes à retirer non vidées parce qu'elles contiennent une cellule calculée. */
+  blockedRows: { line: number; cells: string[] }[];
   /** Tableaux mis en forme (objets « Tableau ») de la feuille : ils ne s'étendent pas d'eux-mêmes aux lignes ajoutées. */
   tables: number;
 }
@@ -51,8 +57,16 @@ export interface XlsxSheetResult {
 const localName = (name: string): string => (name.includes(':') ? name.slice(name.indexOf(':') + 1) : name);
 const prefixOf = (name: string): string => (name.includes(':') ? name.slice(0, name.indexOf(':') + 1) : '');
 const escapeXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/** Caractères de contrôle interdits en XML : écrits sous la forme `_xHHHH_` des classeurs (sinon le tableur répare le fichier). */
-const escapeControls = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, (c) => `_x${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}_`);
+/**
+ * Texte d'une cellule pour un classeur (type `ST_Xstring`) : un `_xHHHH_` littéral est protégé (`_x005F_xHHHH_`), les
+ * caractères interdits en XML (contrôles, U+FFFE, U+FFFF) sont écrits `_xHHHH_` (sinon le tableur répare le fichier).
+ * Inverse : `decodeXstring` (`core/imports/xlsx.ts`).
+ */
+export function encodeXstring(s: string): string {
+  return s
+    .replace(/_x([0-9A-Fa-f]{4})_/g, '_x005F_x$1_')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, (c) => `_x${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}_`);
+}
 
 function childElements(e: XmlElement, name: string): XmlElement[] {
   return e.children.filter((c): c is XmlElement => c.type === 'element' && localName(c.name) === name);
@@ -126,6 +140,7 @@ export function editSheetXml(sheetXml: string, edits: XlsxSheetEdits, ctx: XlsxS
   const sheetData = childElements(root, 'sheetData')[0];
   if (!sheetData) throw new Error('feuille sans données (sheetData absent)');
   const blocked: string[] = [];
+  const blockedRows: { line: number; cells: string[] }[] = [];
 
   // Lignes existantes, numérotées comme à la lecture (attribut `r`, sinon à la suite de la précédente).
   const rows: RowRef[] = [];
@@ -160,8 +175,24 @@ export function editSheetXml(sheetXml: string, edits: XlsxSheetEdits, ctx: XlsxS
     return out;
   };
 
+  // Plages dont les cellules sont calculées sans porter d'élément `f` : formule matricielle ou dynamique (débordement),
+  // table de données (NOUVEAU-D-1). Une formule partagée, elle, porte un `f` dans chaque cellule.
+  const computedRanges: { r1: number; c1: number; r2: number; c2: number }[] = [];
+  for (const r of rows) {
+    for (const x of cellsOf(r.el)) {
+      for (const f of childElements(x.el, 'f')) {
+        const kind = attrValue(f, 't');
+        const range = kind === 'array' || kind === 'dataTable' ? parseRange(attrValue(f, 'ref') ?? '') : null;
+        if (range) computedRanges.push(range);
+      }
+    }
+  }
+  const inComputedRange = (line: number, col: number) => computedRanges.some((g) => line >= g.r1 && line <= g.r2 && col >= g.c1 && col <= g.c2);
   const hasFormula = (c: XmlElement) => childElements(c, 'f').length > 0;
-  const hasValue = (c: XmlElement) => c.children.some((n) => n.type === 'element' && ['v', 'is', 'f'].includes(localName(n.name)));
+  const isComputed = (line: number, x: { col: number; el: XmlElement }) => hasFormula(x.el) || inComputedRange(line, x.col);
+  // Une valeur vide (`<v></v>`) ne remplit pas la ligne (NOUVEAU-D-11).
+  const hasValue = (c: XmlElement) =>
+    c.children.some((n) => n.type === 'element' && (['is', 'f'].includes(localName(n.name)) || (localName(n.name) === 'v' && n.children.some((t) => t.type !== 'text' || t.raw !== ''))));
   // Dernière ligne qui contient une valeur, relevée avant toute modification : les lignes ajoutées la suivent.
   const lastFilled = rows.reduce((m, r) => (cellsOf(r.el).some((x) => hasValue(x.el)) ? Math.max(m, r.line) : m), 0);
   const modelStyles = new Map<number, string>();
@@ -195,7 +226,7 @@ export function editSheetXml(sheetXml: string, edits: XlsxSheetEdits, ctx: XlsxS
       return;
     }
     setAttr(c, 't', 'inlineStr');
-    const t: XmlElement = { type: 'element', name: `${p}t`, attrs: [{ name: 'xml:space', raw: 'preserve' }], children: [{ type: 'text', raw: escapeXml(escapeControls(String(value))) }] };
+    const t: XmlElement = { type: 'element', name: `${p}t`, attrs: [{ name: 'xml:space', raw: 'preserve' }], children: [{ type: 'text', raw: escapeXml(encodeXstring(String(value))) }] };
     c.children.push({ type: 'element', name: `${p}is`, attrs: [], children: [t] });
   };
 
@@ -205,7 +236,7 @@ export function editSheetXml(sheetXml: string, edits: XlsxSheetEdits, ctx: XlsxS
     const existing = cells.find((x) => x.col === col);
     const ref = `${columnLetters(col)}${line}`;
     if (existing) {
-      if (hasFormula(existing.el)) {
+      if (isComputed(line, existing)) {
         blocked.push(ref);
         return;
       }
@@ -213,6 +244,11 @@ export function editSheetXml(sheetXml: string, edits: XlsxSheetEdits, ctx: XlsxS
       return;
     }
     if (value === '') return;
+    // Cellule absente mais dans une plage calculée (débordement d'une formule dynamique) : jamais écrite.
+    if (inComputedRange(line, col)) {
+      blocked.push(ref);
+      return;
+    }
     const c: XmlElement = { type: 'element', name: `${p}c`, attrs: [{ name: 'r', raw: ref }, ...(style !== undefined ? [{ name: 's', raw: style }] : [])], children: [] };
     writeValue(c, value);
     const after = cells.find((x) => x.col > col);
@@ -228,9 +264,9 @@ export function editSheetXml(sheetXml: string, edits: XlsxSheetEdits, ctx: XlsxS
     const row = rows.find((r) => r.line === line)?.el;
     if (!row) continue;
     const cells = cellsOf(row);
-    const withFormula = cells.filter((x) => hasFormula(x.el));
-    if (withFormula.length) {
-      blocked.push(...withFormula.map((x) => `${columnLetters(x.col)}${line}`));
+    const computed = cells.filter((x) => isComputed(line, x));
+    if (computed.length) {
+      blockedRows.push({ line, cells: computed.map((x) => `${columnLetters(x.col)}${line}`) });
       continue;
     }
     for (const x of cells) clearValue(x.el);
@@ -259,7 +295,47 @@ export function editSheetXml(sheetXml: string, edits: XlsxSheetEdits, ctx: XlsxS
   }
 
   const tableParts = childElements(root, 'tableParts')[0];
-  return { xml: serializeXml(doc), blocked: [...new Set(blocked)], tables: tableParts ? childElements(tableParts, 'tablePart').length : 0 };
+  return { xml: serializeXml(doc), blocked: [...new Set(blocked)], blockedRows, tables: tableParts ? childElements(tableParts, 'tablePart').length : 0 };
+}
+
+/** Plage `A1:C3` (ou cellule `B2`) d'une feuille, `null` si illisible. */
+function parseRange(ref: string): { r1: number; c1: number; r2: number; c2: number } | null {
+  const m = /^\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?$/.exec(ref.toUpperCase());
+  if (!m) return null;
+  const c1 = columnOfRef(m[1]!);
+  const c2 = columnOfRef(m[3] ?? m[1]!);
+  if (c1 === null || c2 === null) return null;
+  const r1 = Number(m[2]);
+  const r2 = Number(m[4] ?? m[2]);
+  return { r1: Math.min(r1, r2), c1: Math.min(c1, c2), r2: Math.max(r1, r2), c2: Math.max(c1, c2) };
+}
+
+/** Éléments de `workbook.xml` qui suivent `calcPr` (ordre du schéma). */
+const AFTER_CALC_PR = ['oleSize', 'customWorkbookViews', 'pivotCaches', 'smartTagPr', 'smartTagTypes', 'webPublishing', 'fileRecoveryPr', 'webPublishObjects', 'extLst'];
+
+/**
+ * Demande au tableur de recalculer le classeur à l'ouverture (`calcPr fullCalcOnLoad="1"`) : les valeurs enregistrées
+ * des formules qui dépendent des cellules écrites seraient sinon périmées (revue NOUVEAU-D-8). Seul cet attribut change
+ * dans `workbook.xml` ; le reste est réémis tel quel.
+ */
+export function requestRecalcOnLoad(workbookXml: string): string {
+  const doc = parseXml(workbookXml);
+  const root = rootElement(doc);
+  const existing = childElements(root, 'calcPr')[0];
+  if (existing) {
+    if (attrValue(existing, 'fullCalcOnLoad') === '1' || attrValue(existing, 'fullCalcOnLoad') === 'true') return workbookXml;
+    setAttr(existing, 'fullCalcOnLoad', '1');
+    return serializeXml(doc);
+  }
+  const calcPr: XmlElement = { type: 'element', name: `${prefixOf(root.name)}calcPr`, attrs: [{ name: 'fullCalcOnLoad', raw: '1' }], children: [] };
+  const next = root.children.findIndex((n) => n.type === 'element' && AFTER_CALC_PR.includes(localName(n.name)));
+  root.children.splice(next < 0 ? root.children.length : next, 0, calcPr);
+  return serializeXml(doc);
+}
+
+/** Vrai si la partie d'une feuille contient au moins une formule. */
+export function sheetHasFormula(sheetXml: string): boolean {
+  return /<(?:[A-Za-z_][\w.-]*:)?f[\s>/]/.test(sheetXml);
 }
 
 /** Parties d'un classeur minimal d'une feuille (nouveau tableur d'échange), en texte. */

@@ -116,10 +116,20 @@ function createWindow(): void {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  /** Arrêt attendu d'une ouverture en cours (`will-quit`, revue NOUVEAU-C-6). */
+  let shuttingDown = false;
   app.on('second-instance', () => {
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
+    } else if (shuttingDown) {
+      // Relance pendant l'arrêt (plus de fenêtre) : dite, au lieu d'être ignorée en silence (revue NOUVEAU-D-14).
+      void dialog.showMessageBox({
+        type: 'info',
+        title: APP_NAME,
+        message: `${APP_NAME} termine la fermeture d’un espace en cours d’ouverture.`,
+        detail: 'Relancez l’application dans un instant.',
+      });
     }
   });
 
@@ -162,7 +172,6 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('window-all-closed', () => app.quit());
-  let shuttingDown = false;
   app.on('will-quit', (event) => {
     const b = backend;
     if (!b) return;

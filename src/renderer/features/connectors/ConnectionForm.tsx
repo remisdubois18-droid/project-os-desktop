@@ -129,7 +129,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
               // Les correspondances de valeurs (éditées dans l'analyse) sont conservées, jamais effacées ici (C-J-7).
               ...(existing?.spreadsheet?.valueMappings && existing.typeKey === typeKey ? { valueMappings: existing.spreadsheet.valueMappings } : {}),
               // Classeur : feuille toujours enregistrée, pour ne jamais changer de feuille si l'ordre des onglets change.
-              ...(isWorkbook(filePath) ? { sheet: sheet.trim() || CONNECTOR_DEFAULT_SHEET } : {}),
+              ...(isWorkbook(filePath) ? { sheet: sheet.trim() ? sheet : CONNECTOR_DEFAULT_SHEET } : {}),
             }
           : undefined;
       const payload = kind === 'spreadsheet' ? { spreadsheet: spreadsheet! } : { calendar };

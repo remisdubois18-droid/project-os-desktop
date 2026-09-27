@@ -143,4 +143,5 @@ Microsoft telle que connue, non consultable depuis l'environnement de développe
 produits par le logiciel, acceptés dans une sauvegarde ou une extension, refusés seulement à la restauration sous
 Windows avec un message explicite (revue de la coordination, NOUVEAU-C-1 à C-3) ; classeur XLSX d'un connecteur
 (écart EC-30) : une seule feuille synchronisée, toujours nommée dans la connexion ; cellule à formule jamais remplacée ;
-ligne retirée vidée sans décalage ; lignes ajoutées après la dernière ligne remplie.
+ligne retirée vidée entièrement sans décalage (annoncé avant confirmation) ; lignes ajoutées après la dernière ligne remplie ;
+classeur qui contient des formules marqué pour être recalculé à l'ouverture après une écriture (revue NOUVEAU-D-8).

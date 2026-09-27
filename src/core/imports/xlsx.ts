@@ -2,7 +2,7 @@
  * Lecture d'une feuille simple d'un classeur XLSX (UC-06), sans dépendance : les parties XML du classeur (extraites
  * du ZIP par le backend) sont analysées avec l'analyseur maîtrisé du noyau (`core/documents/xml.ts`, sans DTD).
  * Chaque cellule est rendue sous forme de texte, puis convertie par les mêmes règles que le CSV :
- * - texte partagé ou en ligne → texte ; booléen → « VRAI »/« FAUX » ; erreur de formule (`#N/A`…) → texte (signalé
+ * - texte partagé ou en ligne → texte (échappement `_xHHHH_` des classeurs décodé) ; booléen → « VRAI »/« FAUX » ; erreur de formule (`#N/A`…) → texte (signalé
  *   à la conversion) ; formule → dernière valeur calculée enregistrée par le tableur ;
  * - nombre → écriture décimale du fichier (point décimal) ;
  * - nombre au format date (formats intégrés de date, ou format personnalisé contenant jour/mois/année) →
@@ -77,12 +77,22 @@ function resolvePartPath(target: string): string {
   return out.join('/');
 }
 
+/**
+ * Texte d'une cellule de classeur (type `ST_Xstring`) : `_xHHHH_` désigne le caractère U+HHHH (`_x005F_` : le trait
+ * bas), comme dans les tableurs. Inverse : `encodeXstring` (`core/connectors/xlsx-sheet.ts`, revue NOUVEAU-D-5).
+ */
+export function decodeXstring(s: string): string {
+  return s.includes('_x') ? s.replace(/_x([0-9A-Fa-f]{4})_/g, (_, h: string) => String.fromCharCode(parseInt(h, 16))) : s;
+}
+
 /** Table des textes partagés (texte enrichi concaténé, indications phonétiques ignorées). */
 export function sharedStrings(xml: string): string[] {
   return children(rootElement(parseXml(xml)), 'si').map((si) =>
-    descendants(si, 't', ['rPh', 'phoneticPr'])
-      .map((t) => innerText(t))
-      .join(''),
+    decodeXstring(
+      descendants(si, 't', ['rPh', 'phoneticPr'])
+        .map((t) => innerText(t))
+        .join(''),
+    ),
   );
 }
 
@@ -176,11 +186,17 @@ export function readSheet(sheetXml: string, strings: string[], dates: Set<number
         text = s ?? '';
       } else if (type === 'inlineStr') {
         const is = children(c, 'is')[0];
-        text = is ? descendants(is, 't', ['rPh']).map((t) => innerText(t)).join('') : '';
+        text = is ? decodeXstring(descendants(is, 't', ['rPh']).map((t) => innerText(t)).join('')) : '';
       } else if (type === 'b') {
         text = raw === '1' ? 'VRAI' : raw === '0' ? 'FAUX' : raw;
       } else if (type === 'n' && raw !== '' && dates.has(Number(attrLocal(c, 's') ?? 0)) && Number.isFinite(Number(raw))) {
         text = serialToIso(Number(raw), date1904);
+      } else if (type === 'd') {
+        // Date ISO 8601 enregistrée telle quelle (`t="d"`) : minuit rendu comme une date seule (revue NOUVEAU-D-11).
+        const m = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}:\d{2})(?:\.\d+)?Z?)?$/.exec(raw);
+        text = m ? (m[2] && m[2] !== '00:00:00' ? `${m[1]} ${m[2]}` : m[1]!) : raw;
+      } else if (type === 'str') {
+        text = decodeXstring(raw);
       } else {
         text = raw; // nombre (écriture du fichier), texte de formule (`str`), erreur (`e`)
       }

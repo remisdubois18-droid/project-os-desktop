@@ -421,7 +421,7 @@ export async function verifyArchive(path: string, opts: VerifyOptions): Promise<
     if (unwritable.length > 0) {
       throw new PosError(
         'VALIDATION',
-        `Cette sauvegarde contient ${unwritable.length === 1 ? 'un fichier dont le nom est réservé' : `${unwritable.length} fichiers dont le nom est réservé`} par Windows (${unwritable.slice(0, 3).join(', ')}${unwritable.length > 3 ? '…' : ''}) : elle ne peut pas être restaurée sur ce poste. Rien n’a été modifié. La sauvegarde reste intacte : restaurez-la sur un poste macOS ou Linux, renommez ces fichiers, puis refaites une sauvegarde.`,
+        `Cette sauvegarde contient ${unwritable.length === 1 ? 'un fichier dont le nom est réservé' : `${unwritable.length} fichiers dont le nom est réservé`} par Windows (${unwritable.slice(0, 3).join(', ')}${unwritable.length > 3 ? '…' : ''}) : elle ne peut pas être restaurée sur ce poste. Rien n’a été modifié. La sauvegarde reste intacte et restaurable sur un poste macOS ou Linux ; ne renommez pas ces fichiers à la main : l’espace y fait référence.`,
         { paths: unwritable },
       );
     }

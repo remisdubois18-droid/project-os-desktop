@@ -65,20 +65,31 @@ import {
   type ExchangeFormat,
 } from './files';
 
-/** Tableur rendu : octets, changement d'encodage (CSV), cellules à formule bloquantes et tableaux mis en forme (XLSX). */
+/**
+ * Tableur rendu : octets, changement d'encodage (CSV) ; classeur (XLSX) : cellules calculées bloquantes, lignes à retirer
+ * bloquées, lignes vidées et ajoutées, tableaux mis en forme.
+ */
 interface RenderedSheet {
   bytes: Uint8Array;
   converted: boolean;
   note: string | null;
   blocked: string[];
+  blockedRows: { line: number; cells: string[] }[];
+  cleared: number[];
   tables: number;
   appended: number;
 }
 
-/** Cellules à formule qu'une synchronisation devrait modifier (EC-30) : problème qui bloque avant confirmation. */
+const cellList = (cells: string[]) => cells.slice(0, 10).join(', ') + (cells.length > 10 ? ` (et ${cells.length - 10} autre(s))` : '');
+
+/** Cellules calculées qu'une synchronisation devrait modifier (EC-30) : problème qui bloque avant confirmation. */
 function formulaProblem(sheet: string, cells: string[]): string {
-  const shown = cells.slice(0, 10).join(', ') + (cells.length > 10 ? ` (et ${cells.length - 10} autre(s))` : '');
-  return `Feuille « ${sheet} » : ${cells.length === 1 ? 'la cellule' : 'les cellules'} ${shown} ${cells.length === 1 ? 'contient une formule' : 'contiennent une formule'}, que Project OS ne remplace jamais. Rien ne sera écrit : remplacez la formule par une valeur dans votre tableur, ou choisissez le fichier comme maître de cette colonne.`;
+  return `Feuille « ${sheet} » : ${cells.length === 1 ? 'la cellule' : 'les cellules'} ${cellList(cells)} ${cells.length === 1 ? 'contient une formule' : 'contiennent une formule'} (ou un résultat de formule matricielle), que Project OS ne remplace jamais. Rien ne sera écrit : remplacez la formule par une valeur dans votre tableur, ou choisissez le fichier comme maître de cette colonne.`;
+}
+
+/** Ligne à retirer qui contient une cellule calculée (NOUVEAU-D-3) : elle n'est pas vidée, l'analyse bloque. */
+function removedRowProblem(sheet: string, line: number, cells: string[]): string {
+  return `Feuille « ${sheet} » : la ligne ${line} à retirer contient une formule (${cellList(cells)}), que Project OS ne vide jamais. Rien ne sera écrit : gardez cette ligne (décision de la ligne), ou retirez-la vous-même dans votre tableur.`;
 }
 
 /** Issue réelle d'une synchronisation pour le fichier (NOUVEAU-J3-1). */
@@ -275,6 +286,23 @@ export class ConnectorService {
     return { calendar: p.calendar! };
   }
 
+  /**
+   * Classeur XLSX : la feuille synchronisée est toujours enregistrée (revue NOUVEAU-D-2), pour ne jamais passer sur une
+   * autre feuille si l'ordre des onglets change. Sans feuille choisie : la première du classeur existant, sinon le nom
+   * par défaut d'un nouveau classeur ; classeur illisible : rien n'est choisi, l'analyse le demandera.
+   */
+  private withSheet(cfg: Config, filePath: string): Config {
+    if (!('spreadsheet' in cfg) || cfg.spreadsheet.sheet || exchangeFormat(filePath) !== 'xlsx') return cfg;
+    let sheet: string | null = null;
+    try {
+      const read = readExchange(filePath, false);
+      sheet = read ? (read.workbook?.sheet ?? null) : DEFAULT_SHEET_NAME;
+    } catch {
+      sheet = null;
+    }
+    return sheet ? { spreadsheet: { ...cfg.spreadsheet, sheet } } : cfg;
+  }
+
   create(p: {
     projectId: string;
     kind: ConnectorKind;
@@ -287,7 +315,7 @@ export class ConnectorService {
     this.s.tx(() => {
       const project = this.s.projects.get(p.projectId);
       this.s.projects.assertWritable(project);
-      const cfg = this.configOf(p.kind, p);
+      const cfg = this.withSheet(this.configOf(p.kind, p), p.filePath);
       this.validate(project, p.kind, p.filePath, cfg, null);
       const now = this.s.now();
       const who = this.s.actor.name;
@@ -342,6 +370,7 @@ export class ConnectorService {
       }
       const filePath = p.filePath ?? r.file_path;
       const label = p.label?.trim() ?? r.label;
+      cfg = this.withSheet(cfg, filePath);
       this.validate(project, r.kind, filePath, cfg, r.id);
       this.s.db.run(
         'UPDATE connector_connections SET label = ?, file_path = ?, config = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?',
@@ -415,7 +444,8 @@ export class ConnectorService {
     };
     if (p.filePath) {
       try {
-        const read = readExchange(p.filePath, false, p.sheet);
+        // En-tête reconnu sous une éventuelle ligne de titre : libellés des champs et colonne des références proposée.
+        const read = readExchange(p.filePath, false, p.sheet, ['Référence', ...importTargets(def, type).map((t) => t.label)]);
         file = {
           path: p.filePath,
           exists: !!read,
@@ -469,10 +499,14 @@ export class ConnectorService {
       let file: ExchangeFile | null = null;
       const problems: string[] = [];
       const format: ExchangeFormat = exchangeFormat(conn.file_path) ?? 'csv';
-      try {
-        file = readExchange(conn.file_path, !first, config.sheet);
-      } catch (e) {
-        problems.push(...errorMessages(e));
+      if (format === 'xlsx' && !config.sheet) {
+        problems.push('Choisissez la feuille synchronisée du classeur (« Modifier » la connexion) : sans elle, un changement d’ordre des onglets ferait synchroniser une autre feuille.');
+      } else {
+        try {
+          file = readExchange(conn.file_path, !first, config.sheet, [config.idColumn, ...config.fields.map((f) => f.column)]);
+        } catch (e) {
+          problems.push(...errorMessages(e));
+        }
       }
       const plan = planSheetSync({
         def,
@@ -489,8 +523,10 @@ export class ConnectorService {
         currentPhase: project.currentPhase,
       });
       const allProblems = [...insideWorkspace, ...problems, ...plan.problems];
-      let rows = allProblems.length ? [] : plan.rows;
+      const rows = allProblems.length ? [] : plan.rows;
       const warnings = [...plan.warnings];
+      // Blocages dus au classeur (cellule calculée) : les lignes restent affichées, pour changer une décision (NOUVEAU-D-3).
+      const fileProblems: string[] = [];
       let encodingNote: string | null = null;
       if (file && rows.some((r) => r.fileOp)) {
         // Réécritures qui ne tiennent pas à une cellule : montrées avant confirmation (C-J-6). Un objet créé est rendu
@@ -502,11 +538,16 @@ export class ConnectorService {
         });
         encodingNote = preview.note;
         if (preview.note) warnings.push(`Réécriture de l’encodage : ${preview.note}.`);
-        // Classeur (EC-30) : une cellule à formule n'est jamais remplacée ; l'analyse bloque avant toute confirmation.
-        if (preview.blocked.length) {
-          allProblems.push(formulaProblem(file.workbook?.sheet ?? '', preview.blocked));
-          rows = [];
-        } else if (preview.tables > 0 && preview.appended > 0) {
+        // Classeur (EC-30) : une cellule calculée n'est jamais remplacée ; l'analyse bloque avant toute confirmation.
+        const sheetName = file.workbook?.sheet ?? '';
+        if (preview.blocked.length) fileProblems.push(formulaProblem(sheetName, preview.blocked));
+        for (const b of preview.blockedRows) fileProblems.push(removedRowProblem(sheetName, b.line, b.cells));
+        if (format === 'xlsx' && preview.cleared.length) {
+          warnings.push(
+            `Classeur : ${preview.cleared.length === 1 ? `la ligne ${preview.cleared[0]} sera vidée` : `les lignes ${preview.cleared.join(', ')} seront vidées`} entièrement, colonnes non synchronisées comprises, sans décaler les suivantes.`,
+          );
+        }
+        if (preview.tables > 0 && preview.appended > 0) {
           warnings.push('La feuille contient un tableau mis en forme : les lignes ajoutées le suivent sans l’étendre ; étendez-le depuis votre tableur si besoin.');
         }
       }
@@ -537,11 +578,12 @@ export class ConnectorService {
           valueChoices: plan.valueChoices,
           counts: allProblems.length ? EMPTY_COUNTS : plan.counts,
           decisionsTaken: allProblems.length ? 0 : plan.decisionsTaken,
-          problems: allProblems,
+          problems: [...allProblems, ...fileProblems],
           warnings,
           // Un problème bloquant n'est jamais présenté comme « rien à synchroniser » (lignes vidées par le blocage).
           nothingToDo:
             allProblems.length === 0 &&
+            fileProblems.length === 0 &&
             !first &&
             rows.every((r) => !r.op && !r.fileOp && (!r.linkOp || r.linkOp.kind === 'set')) &&
             rows.every((r) => r.status === 'unchanged' || r.status === 'signal' || r.status === 'skip'),
@@ -646,8 +688,12 @@ export class ConnectorService {
         let fileAfter: string | null = null;
         let previousCopy: string | null = null;
         const rendered = a.sheet ? this.sheetContent(a, rows as PlannedSheetRow[]) : null;
-        if (rendered?.blocked.length) {
-          throw new PosError('VALIDATION', 'La synchronisation ne peut pas être appliquée.', [{ message: formulaProblem(a.sheet!.file?.workbook?.sheet ?? '', rendered.blocked) }]);
+        if (rendered && (rendered.blocked.length || rendered.blockedRows.length)) {
+          const sheetName = a.sheet!.file?.workbook?.sheet ?? '';
+          throw new PosError('VALIDATION', 'La synchronisation ne peut pas être appliquée.', [
+            ...(rendered.blocked.length ? [{ message: formulaProblem(sheetName, rendered.blocked) }] : []),
+            ...rendered.blockedRows.map((b) => ({ message: removedRowProblem(sheetName, b.line, b.cells) })),
+          ]);
         }
         if (rendered && rendered.note !== (a.encodingNote ?? null)) {
           throw new PosError('CONFLICT', `L’encodage du fichier réécrit diffère de celui annoncé par l’analyse${rendered.note ? ` (${rendered.note})` : ''} : rien n’a été modifié. Relancez l’analyse.`);
@@ -821,10 +867,12 @@ export class ConnectorService {
   ): RenderedSheet {
     const out = buildSheetFile({ table: file?.table ?? null, config, ctx: { def, type, items, valueMappings: config.valueMappings }, rows, itemFor, eol: file?.eol ?? '\r\n' });
     if (format === 'xlsx') {
-      const w = renderWorkbook(file, out.parts, config.sheet ?? DEFAULT_SHEET_NAME);
-      return { bytes: w.bytes, converted: false, note: null, blocked: w.blocked, tables: w.tables, appended: w.appended };
+      // Lignes vidées : seulement celles retirées sur choix explicite (NOUVEAU-D-4).
+      const removed = rows.filter((r) => r.fileOp?.kind === 'remove' && r.fileIndex !== null).map((r) => file!.table.rows[r.fileIndex!]!.line);
+      const w = renderWorkbook(file, out.parts, config.sheet ?? DEFAULT_SHEET_NAME, removed);
+      return { bytes: w.bytes, converted: false, note: null, blocked: w.blocked, blockedRows: w.blockedRows, cleared: w.cleared, tables: w.tables, appended: w.appended };
     }
-    return { ...encodeExchange(sheetText(out.parts, file?.delimiter ?? ';'), file), blocked: [], tables: 0, appended: 0 };
+    return { ...encodeExchange(sheetText(out.parts, file?.delimiter ?? ';'), file), blocked: [], blockedRows: [], cleared: [], tables: 0, appended: 0 };
   }
 
   private applyCalendar(a: Analysis, syncId: string): ConnectorSyncRow[] {

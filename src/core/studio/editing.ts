@@ -18,6 +18,7 @@ import {
 import { COMPUTABLE_TYPES } from '../domain/expressions';
 import { slugify } from '../domain/text';
 import { isModuleColumn } from '../domain/view-columns';
+import { MODULE_DASHBOARD_CARDS, moduleCardsFor } from '../domain/dashboard';
 
 /** Clé technique unique dérivée d'un libellé (`Charge (j)` → `charge_j`). */
 export function uniqueKey(label: string, existing: readonly string[], reserved: readonly string[] = []): string {
@@ -118,17 +119,19 @@ export function removeTypeField(def: MethodDefinition, typeKey: string, fieldKey
 /** Retire un type d'objet et ses mentions dans les vues (une vue vidée de ses types est retirée). */
 export function removeObjectType(def: MethodDefinition, typeKey: string): MethodDefinition {
   const views = def.views.map((v) => ({ ...v, typeKeys: v.typeKeys.filter((k) => k !== typeKey) })).filter((v) => v.typeKeys.length > 0);
-  return withoutViewCards({ ...def, objectTypes: def.objectTypes.filter((t) => t.key !== typeKey), views });
+  return withoutUnavailableCards({ ...def, objectTypes: def.objectTypes.filter((t) => t.key !== typeKey), views });
 }
 
 /**
- * Encarts de tableau de bord qui citent une vue disparue : retirés avec elle (revue NOUVEAU-C-12). Un tableau de bord
- * composé qui n'aurait plus d'encart revient au tableau de bord par défaut.
+ * Encarts de tableau de bord devenus impossibles, retirés avec ce qui les portait : liste d'une vue disparue (revue
+ * NOUVEAU-C-12), encart d'un module dont plus aucun type ne porte l'usage (NOUVEAU-D-13). Un tableau de bord composé
+ * qui n'aurait plus d'encart revient au tableau de bord par défaut.
  */
-export function withoutViewCards(def: MethodDefinition): MethodDefinition {
+export function withoutUnavailableCards(def: MethodDefinition): MethodDefinition {
   if (!def.dashboard) return def;
   const keys = new Set(def.views.map((v) => v.key));
-  const cards = def.dashboard.cards.filter((c) => c.kind !== 'view' || keys.has(c.view));
+  const modules = new Set(moduleCardsFor(def).map((c) => c.key));
+  const cards = def.dashboard.cards.filter((c) => (c.kind === 'view' ? keys.has(c.view) : c.kind === 'module' ? modules.has(c.key) || !MODULE_DASHBOARD_CARDS.some((m) => m.key === c.key) : true));
   if (cards.length === def.dashboard.cards.length) return def;
   if (cards.length > 0) return { ...def, dashboard: { cards } };
   const { dashboard: _removed, ...rest } = def;

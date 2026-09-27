@@ -14,9 +14,9 @@ import type { ConnectorAnalysis, SpreadsheetConfig, SyncChoices } from '../../sr
 import { unfoldIcs } from '../../src/core/connectors';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
 import { dateStyles, decodeBytes, encodeWindows1252, readTable, readSheet as readXlsxSheet, sharedStrings, workbookSheets } from '../../src/core/imports';
-import { ZipReader } from '../../src/backend/util/zip';
+import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
 import { excelSerial, writeXlsx } from '../fixtures/imports/xlsx-builder';
-import { writeExchange } from '../../src/backend/modules/connectors/files';
+import { workbookEntries, writeExchange } from '../../src/backend/modules/connectors/files';
 import { TEMP_SUFFIX } from '../../src/backend/util/files';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -763,7 +763,9 @@ describe('classeur XLSX (écart EC-30)', () => {
     await apply(c.id, await analyse(c.id));
     const after = readWorkbookFile(xlsx, 'Suivi');
     expect([...after.parts.keys()]).toEqual([...before.parts.keys()]);
-    for (const [name, data] of before.parts) if (name !== 'xl/worksheets/sheet2.xml') expect(after.parts.get(name), name).toEqual(data);
+    for (const [name, data] of before.parts) if (name !== 'xl/worksheets/sheet2.xml' && name !== 'xl/workbook.xml') expect(after.parts.get(name), name).toEqual(data);
+    // Classeur avec formules : seul l'attribut de recalcul à l'ouverture est ajouté à `workbook.xml` (NOUVEAU-D-8).
+    expect(after.parts.get('xl/workbook.xml')!.toString('utf8')).toBe(before.parts.get('xl/workbook.xml')!.toString('utf8').replace('</sheets>', '</sheets><calcPr fullCalcOnLoad="1"/>'));
     const xml = after.parts.get('xl/worksheets/sheet2.xml')!.toString('utf8');
     expect(xml).toContain('<f>CONCATENATE("a","b")</f>');
     expect(xml).toContain(`<c r="D2" s="2"><v>${excelSerial('2026-10-01')}</v></c>`);
@@ -788,8 +790,9 @@ describe('classeur XLSX (écart EC-30)', () => {
     const bytes = readFileSync(xlsx);
     const c = await connectXlsx();
     const a = await analyse(c.id);
-    expect(a.problems).toEqual([expect.stringContaining('Feuille « Suivi » : la cellule C2 contient une formule, que Project OS ne remplace jamais. Rien ne sera écrit')]);
-    expect(a.rows).toEqual([]);
+    expect(a.problems).toEqual([expect.stringContaining('Feuille « Suivi » : la cellule C2 contient une formule (ou un résultat de formule matricielle), que Project OS ne remplace jamais. Rien ne sera écrit')]);
+    // Lignes affichées : les décisions restent modifiables (NOUVEAU-D-3).
+    expect(a.rows.length).toBeGreaterThan(0);
     await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(readFileSync(xlsx)).toEqual(bytes);
     const fields = CONFIG.fields.map((f) => (f.target === 'field:responsable' ? { ...f, master: 'file' as const } : f));
@@ -802,6 +805,95 @@ describe('classeur XLSX (écart EC-30)', () => {
     expect(readWorkbookFile(xlsx).parts.get('xl/worksheets/sheet1.xml')!.toString('utf8')).toContain('<f>CONCATENATE("a","b")</f>');
   });
 
+  it('feuille toujours enregistrée par le serveur, même sans choix de l’interface (NOUVEAU-D-2)', async () => {
+    const withoutSheet = { ...CONFIG };
+    const created = await connectXlsx(withoutSheet);
+    expect(created.spreadsheet?.sheet).toBe('Feuille1');
+    rmSync(xlsx, { force: true });
+    await app.call('connectors.archive', { id: created.id, rev: created.rev, reason: 'essai' });
+    rewriteXlsx(xlsx, [{ name: 'Suivi', rows: [HEADER] }, { name: 'Notes', rows: [['x']] }]);
+    const existing = await connectXlsx(withoutSheet);
+    expect(existing.spreadsheet?.sheet).toBe('Suivi');
+    // Onglets réordonnés ensuite : la feuille enregistrée reste celle synchronisée.
+    rewriteXlsx(xlsx, [{ name: 'Notes', rows: [['x']] }, { name: 'Suivi', rows: [HEADER] }]);
+    expect((await analyse(existing.id)).file.sheet).toBe('Suivi');
+    // Nom de feuille lu tel quel, espace initiale comprise (NOUVEAU-D-6).
+    rewriteXlsx(xlsx, [{ name: ' Suivi', rows: [HEADER] }]);
+    const spaced = await app.call('connectors.update', { id: existing.id, rev: existing.rev, spreadsheet: { ...CONFIG, sheet: ' Suivi' } });
+    const a = await analyse(spaced.id);
+    expect(a.problems).toEqual([]);
+    expect(a.file.sheet).toBe(' Suivi');
+  });
+
+  it('ligne de titre au-dessus du tableau : en-tête reconnu dessous, titre jamais écrit (NOUVEAU-D-7)', async () => {
+    const a1 = await action('Recenser les besoins', { responsable: 'Camille' });
+    rewriteXlsx(xlsx, [{ name: 'Suivi', rows: [['Suivi des actions'], [], HEADER, ['', 'Recenser les besoins', 'Camille', null, 'À faire']] }]);
+    const inspected = await app.call('connectors.inspect', { projectId, typeKey: 'action', filePath: xlsx, sheet: 'Suivi' });
+    expect(inspected.file).toMatchObject({ headers: HEADER, dataRows: 1 });
+    const c = await connectXlsx();
+    const a = await analyse(c.id);
+    expect(a.warnings.join(' ')).not.toContain('sera ajoutée');
+    await apply(c.id, a);
+    expect(readWorkbookFile(xlsx, 'Suivi').rows).toEqual([['Suivi des actions'], [], HEADER, [a1.ref, 'Recenser les besoins', 'Camille', '', 'À faire']]);
+  });
+
+  it('ligne ajoutée : styles de la dernière ligne de données repris (date au format date) ; classeur sans formule : `workbook.xml` inchangé', async () => {
+    await action('Recenser les besoins');
+    const a2 = await action('Former les agents', { echeance: '2026-11-02' });
+    rewriteXlsx(xlsx, [{ name: 'Suivi', rows: [HEADER, ['', 'Recenser les besoins', '', { date: excelSerial('2026-10-01'), style: 'custom' }, 'À faire']] }]);
+    const before = readWorkbookFile(xlsx, 'Suivi');
+    const c = await connectXlsx({ ...CONFIG, fields: CONFIG.fields.map((f) => ({ ...f, master: 'project' as const })), sheet: 'Suivi' });
+    await apply(c.id, await analyse(c.id));
+    const after = readWorkbookFile(xlsx, 'Suivi');
+    expect(after.parts.get('xl/workbook.xml')).toEqual(before.parts.get('xl/workbook.xml'));
+    expect(after.parts.get('xl/worksheets/sheet1.xml')!.toString('utf8')).toContain(`<c r="D3" s="2"><v>${excelSerial('2026-11-02')}</v></c>`);
+    expect(after.rows[2]!.slice(0, 2)).toEqual([a2.ref, 'Former les agents']);
+  });
+
+  it('ligne à retirer qui contient une formule (colonne non synchronisée) : bloquée avec un message propre, lignes affichées, décision modifiable (NOUVEAU-D-3)', async () => {
+    const [a1, a2] = [await action('Un'), await action('Deux')];
+    const c = await connectXlsx();
+    await apply(c.id, await analyse(c.id));
+    rewriteXlsx(xlsx, [{ name: 'Suivi', rows: [[...HEADER, 'Calcul'], [a1.ref, 'Un', '', '', 'À faire'], [a2.ref, 'Deux', '', '', 'À faire', { formulaText: 'ab' }]] }]);
+    await app.call('items.delete', { id: a2.id, rev: a2.rev });
+    const row = (await analyse(c.id)).rows.find((r) => r.ref === a2.ref)!;
+    const choices: SyncChoices = { rows: { [row.id]: 'remove_row' } };
+    const blocked = await analyse(c.id, choices);
+    expect(blocked.problems).toEqual([expect.stringContaining('Feuille « Suivi » : la ligne 3 à retirer contient une formule (F3), que Project OS ne vide jamais.')]);
+    expect(blocked.rows.length).toBeGreaterThan(0);
+    expect(blocked.nothingToDo).toBe(false);
+    const bytes = readFileSync(xlsx);
+    await expect(apply(c.id, blocked, choices)).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(readFileSync(xlsx)).toEqual(bytes);
+    // Garder la ligne : plus de blocage.
+    const keep: SyncChoices = { rows: { [row.id]: 'keep' } };
+    expect((await analyse(c.id, keep)).problems).toEqual([]);
+  });
+
+  it('archive piégée : partie en double, taille décompressée déclarée excessive (refus avant lecture)', () => {
+    const dup = ZipWriter.inMemory();
+    dup.add('xl/workbook.xml', Buffer.from('<workbook/>'));
+    dup.add('xl/workbook.xml', Buffer.from('<workbook/>'));
+    dup.finish();
+    const caught = (fn: () => unknown) => {
+      try {
+        fn();
+      } catch (e) {
+        return e;
+      }
+      return null;
+    };
+    expect(caught(() => workbookEntries(dup.bytes()))).toMatchObject({ code: 'VALIDATION', details: { detail: 'partie en double : xl/workbook.xml' } });
+    const big = ZipWriter.inMemory();
+    big.add('xl/worksheets/sheet1.xml', Buffer.from('<worksheet/>'));
+    big.finish();
+    const bytes = Buffer.from(big.bytes());
+    // Taille décompressée déclarée dans le répertoire central : 4 Go - 2.
+    const central = bytes.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    bytes.writeUInt32LE(0xfffffffe, central + 24);
+    expect(() => workbookEntries(bytes)).toThrow(/trop volumineux une fois décompressé/);
+  });
+
   it('ligne retirée sur choix explicite : vidée sans décaler les suivantes', async () => {
     const [a1, a2, a3] = [await action('Un'), await action('Deux'), await action('Trois')];
     const c = await connectXlsx();
@@ -810,7 +902,9 @@ describe('classeur XLSX (écart EC-30)', () => {
     const probe = await analyse(c.id);
     const row = probe.rows.find((r) => r.ref === a2.ref)!;
     const choices: SyncChoices = { rows: { [row.id]: 'remove_row' } };
-    await apply(c.id, await analyse(c.id, choices), choices);
+    const chosen = await analyse(c.id, choices);
+    expect(chosen.warnings).toContain('Classeur : la ligne 3 sera vidée entièrement, colonnes non synchronisées comprises, sans décaler les suivantes.');
+    await apply(c.id, chosen, choices);
     const { rows } = readWorkbookFile(xlsx);
     expect(rows).toHaveLength(4);
     expect(rows[1]![0]).toBe(a1.ref);

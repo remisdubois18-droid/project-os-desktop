@@ -285,7 +285,9 @@ test('classeur XLSX : feuille choisie, seules les cellules synchronisées change
   await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Classeur partagé » appliquée' })).toBeVisible();
   const after = readWorkbook(book, 'Suivi');
-  for (const [name, data] of before.parts) if (name !== 'xl/worksheets/sheet2.xml') expect(after.parts.get(name), name).toEqual(data);
+  for (const [name, data] of before.parts) if (name !== 'xl/worksheets/sheet2.xml' && name !== 'xl/workbook.xml') expect(after.parts.get(name), name).toEqual(data);
+  // Classeur avec formules : recalcul demandé à l'ouverture, seul changement de `workbook.xml`.
+  expect(after.parts.get('xl/workbook.xml')!.toString('utf8')).toContain('<calcPr fullCalcOnLoad="1"/>');
   expect(after.rows).toEqual([
     [...HEADER, 'Calcul'],
     [a1.ref, 'Recenser les besoins', 'Camille', '2026-10-01', 'À faire', 'ab'],
@@ -299,7 +301,7 @@ test('classeur XLSX : feuille choisie, seules les cellules synchronisées change
   const bytes = readFileSync(book);
   await page.getByRole('button', { name: 'Nouvelle analyse' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'La synchronisation ne peut pas être appliquée' })).toContainText(
-    'Feuille « Suivi » : la cellule C2 contient une formule, que Project OS ne remplace jamais.',
+    'Feuille « Suivi » : la cellule C2 contient une formule (ou un résultat de formule matricielle), que Project OS ne remplace jamais.',
   );
   await expect(page.getByText('Rien à synchroniser : Project OS et le fichier sont à jour.')).toHaveCount(0);
   await shot(page, 'ec30-02-formule');
