@@ -224,3 +224,88 @@ test('packs : export, import dans un autre espace sans remplacement, persistance
   await expect(page.locator('tr[data-method="user.methode_partagee@1.0.0"]')).toContainText('Importée');
   await app.close();
 });
+
+test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utiliser dans un projet, redémarrer', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  await createWorkspace(page, join(s.workspaces, 'Formules'), 'Formules');
+  let dialog = page.getByRole('dialog');
+
+  // 1. Copie de la dernière « Méthode simple » ; trois champs pour Action dont un calculé.
+  await openMethods(page);
+  await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
+  await dialog.getByLabel('Nom de la méthode').fill('Méthode chiffrée');
+  await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await expect(page.getByRole('heading', { name: /Méthode chiffrée/ })).toBeVisible();
+  await page.getByRole('tab', { name: 'Types d’objets' }).click();
+  for (const label of ['Charge (j)', 'Taux journalier', 'Coût (€)']) {
+    await page.getByLabel('Libellé du nouveau champ').fill(label);
+    await page.getByLabel('Type du nouveau champ').selectOption({ label: 'Nombre' });
+    await page.getByRole('button', { name: 'Ajouter le champ' }).click();
+  }
+  const cout = page.getByRole('group', { name: 'Champ Coût (€)' });
+  await cout.getByLabel('Champ calculé (formule)').check();
+  await expect(cout.getByLabel('Obligatoire')).toHaveCount(0);
+
+  // 2. Conception guidée : Multiplication de deux champs choisis dans des listes (aucun code saisi).
+  await cout.getByLabel('Opération — Formule', { exact: true }).selectOption({ label: 'Multiplication' });
+  await cout.getByLabel('Champ — Formule › opérande 1', { exact: true }).selectOption({ label: 'Charge (j) — nombre' });
+  // Erreur compréhensible immédiate : un texte ne se multiplie pas.
+  await cout.getByLabel('Champ — Formule › opérande 2', { exact: true }).selectOption({ label: 'Titre — texte' });
+  await expect(cout).toContainText('L’opérande 2 de « Multiplication » doit être un nombre : « Titre » est un texte.');
+  await expect(cout.getByRole('status', { name: 'Contrôle de la formule de Coût (€)' })).toContainText('1 erreur(s)');
+  await cout.getByLabel('Champ — Formule › opérande 2', { exact: true }).selectOption({ label: 'Taux journalier — nombre' });
+  await expect(cout.getByRole('status', { name: 'Contrôle de la formule de Coût (€)' })).toHaveText('Formule cohérente.');
+
+  // 3. Aperçu sur des valeurs d'exemple, calculé par le moteur du noyau.
+  const preview = cout.getByRole('region', { name: 'Aperçu de la formule de Coût (€)' });
+  await expect(preview).toContainText('Résultat vide : « Charge (j) », « Taux journalier » ne sont pas renseignés');
+  await preview.getByLabel('Charge (j) (exemple)').fill('2.5');
+  await preview.getByLabel('Taux journalier (exemple)').fill('450');
+  await expect(preview.getByRole('status')).toContainText('Résultat : 1125');
+  await shot(page, 'studio-09-formule');
+
+  // 4. Colonne « Coût (€) » dans la liste des actions, puis publication (simulation sans alerte).
+  await page.getByRole('tab', { name: 'Vues' }).click();
+  await page.getByLabel('Colonne à ajouter à la vue Actions').selectOption({ label: 'Coût (€)' });
+  await page.getByRole('group', { name: 'Vue Actions' }).getByRole('button', { name: 'Ajouter la colonne' }).click();
+  await expect(page.getByText('Validation : aucune erreur bloquante. Simulation : aucune alerte')).toBeVisible();
+  await page.getByRole('button', { name: 'Publier…' }).click();
+  await expect(dialog).toContainText('Simulation : aucune alerte.');
+  await dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0' }).click();
+  await expect(page.getByRole('article', { name: 'Type Action' })).toContainText('calculé : (Charge (j) × Taux journalier)');
+
+  // 5. Utilisation dans un projet : le coût est calculé à l'enregistrement.
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode chiffrée/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet chiffré');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
+  await dialog.getByLabel('Titre').fill('Développer le connecteur');
+  await dialog.getByLabel('Charge (j)', { exact: true }).fill('2.5');
+  await dialog.getByLabel('Taux journalier', { exact: true }).fill('450');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('tab', { name: 'Actions' }).click();
+  await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('1125');
+  await app.close();
+
+  // 6. Redémarrage : valeur conservée, puis recalculée après modification.
+  ({ app, page } = await launch(s));
+  dialog = page.getByRole('dialog');
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projet chiffré' }).click();
+  await page.getByRole('tab', { name: 'Actions' }).click();
+  const row = page.locator('.view-list tr[data-item-ref="A-1"]');
+  await expect(row).toContainText('1125');
+  await row.getByRole('button', { name: 'Développer le connecteur' }).click();
+  // Dans la fiche, le champ calculé est affiché en lecture seule (non saisissable).
+  await expect(dialog.locator('output.computed-value').filter({ hasText: '1125' })).toContainText('calculé');
+  await dialog.getByLabel('Charge (j)', { exact: true }).fill('3');
+  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toContainText('1350');
+  await shot(page, 'studio-10-formule-projet');
+  await app.close();
+});

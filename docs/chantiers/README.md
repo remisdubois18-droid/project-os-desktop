@@ -7,7 +7,7 @@ dans ses fichiers, et consigne son avancement dans sa fiche : **c'est l'état de
 | Chantier | Fiche | Branche | Session Cloud | UC | État |
 |---|---|---|---|---|---|
 | A — Résilience de l'espace | [A-resilience.md](A-resilience.md) | `claude/chantier-a-resilience` | `session_01TRU6Auo2sqLsqeBwzjPvMs` | UC-03, UC-37 | **intégré** le 2026-09-26 (`5a22350`) |
-| B — Studio de méthodes | [B-studio.md](B-studio.md) | `claude/chantier-b-studio` | `session_01Vy4z2Z4rU1sTStPciyf4ob` | UC-07, 08 (vues), 09 (déclaratif), 10, 12, 13 | **intégré** le 2026-09-26 (`d8c6f53`) |
+| B — Studio de méthodes | [B-studio.md](B-studio.md) | `claude/chantier-b-studio` | `session_01Vy4z2Z4rU1sTStPciyf4ob` | UC-07, 08 (vues), 09 (déclaratif), 10, 11 (formules), 12, 13 | **intégré** le 2026-09-26 (`d8c6f53`, reprise `447cba7`) ; **clos** : la suite du Studio relève du chantier G |
 | C — Réunions et décisions | [C-reunions.md](C-reunions.md) | `claude/chantier-c-reunions` | `session_01RvMVEwFUVduyiTEzc4UHSM` | UC-29, 30, 32, 33, 34, 35 | **intégré** le 2026-09-26 (`b1b3361`) |
 | D — Documents | [D-documents.md](D-documents.md) | `claude/chantier-d-documents` | `session_01VDbuTkErgLeV7o2RYRo7GQ` | UC-23 à UC-28 | **intégré** le 2026-09-26 (fusion de `5d048bb`) |
 | E — Risques et budget | [E-risques-budget.md](E-risques-budget.md) | `claude/chantier-e-risques-budget` | `session_01SPjCdKvM9NuAHk4y9qwkM8` | UC-17, UC-18 | **intégré** le 2026-09-26 (fusion de `e1981ed`) |
@@ -53,16 +53,21 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 | B-1 Mise en page des formulaires | Contrat et exécution faits : `ObjectTypeDef.form` (sections repliables), rendu dans la fiche ; édition dans le Studio à faire ; visibilité selon les droits avec UC-36 |
 | B-2 Phases exécutables | Pris en charge par la coordination avec UC-09/UC-20 (jalons) |
 | B-3 `methods.deprecate` | Fait : `methods.deprecate` (motif) et `methods.reinstate`, boutons du Studio, bandeau, journal |
-| B-4 Éditeur de formules | Retenu pour une vague ultérieure ; les formules sont conservées et affichées |
+| B-4 Éditeur de formules | **Fait par la reprise de B** (éditeur guidé, aperçu), intégré le 2026-09-26 ; implémentation unique : le chantier G n'en développe pas d'autre et corrige les écarts éventuels dans ces fichiers |
 | B-5 Validation croisée des conditions | Conservée telle quelle (union des champs) ; la simulation signale le cas |
 | B-6 Glisser vers une colonne hors écran | Fait : défilement automatique du tableau pendant le glisser (zone de 96 px, vitesse croissante vers le bord ; le défilement natif de Chromium n'agissait qu'au ras du bord) ; l'échec observé venait aussi de `dragTo` de Playwright ; e2e `kanban-scroll.spec.ts` (échoue sans le correctif) |
-| E-1 Configuration recommandée dans une méthode fournie | Fait : `builtin.simple` 1.4.0 et `builtin.phases` 1.1.0 ; échelles, seuils, catégories et cycle d'achat présentés comme **exemples modifiables** (validation métier à faire par un humain) |
+| D-B1 (reprise B) Sections de formulaire | Contrat fait par la coordination (`ObjectTypeDef.form`, même forme que la proposition) ; rendu et validation dans le noyau ; `projectForm` (fiche projet) : proposé, non fait |
+| D-B2 (reprise B) Déprécier une version | Fait (`methods.deprecate` / `methods.reinstate`, comparaison aux versions dépréciées à la publication) |
+| D-B3 (reprise B) Condition sur un champ absent d'un type | Ouverte : `TransitionDef.typeKeys` proposé ; la simulation signale déjà le cas |
+| D-B4 (reprise B) Extension des packs | Retenue telle quelle : `.json`, le champ `format` fait foi |
+| D-B5 / D-B6 (reprise B) Phases exécutables, Kanban | Faits (T5, B-6) |
+| E-1 Configuration recommandée dans une méthode fournie | **Retirée avant diffusion** (demande de l'utilisateur : pas de seuils figés sans sa réponse) ; exemple applicable explicitement ; décision au registre R-06 |
 | E-2 Libellés d'historique du module | Fait : « budget et charge » dans l'historique du projet, « Capacité » et libellés de module dans le journal |
 | E-3 Saisie des blocs de module dans le Studio | Retenue pour une vague ultérieure (avec l'éditeur de formules, B-4) |
 | E-4 Risques critiques et dépassements au cockpit | Fait : point d'extension `cockpitCards`, encarts « Risques principaux » et « Budget » |
 | E-5 Ressources et comptes | Dépend de l'arbitrage A5 (UC-36) ; hypothèse réversible conservée |
 | E-6 Niveau de risque dans les vues génériques | Non retenue pour l'instant : le niveau reste visible dans l'onglet « Risques » |
-| D-1 Type de document dans une méthode fournie | Fait : type générique « Document » (cycle d'exemple modifiable) dans `builtin.simple` 1.5.0 et `builtin.phases` 1.2.0 ; les statuts historiques ne deviennent pas des statuts du noyau |
+| D-1 Type de document dans une méthode fournie | **Retiré avant diffusion** (choix métier soumis à l'utilisateur, registre R-07) ; type « Document » d'exemple applicable explicitement (`src/core/documents/recommended.ts`) |
 | D-2 Libellé du trait dans le Studio | Fait : « Document géré (module Documents) » ; autres traits exploités renommés |
 | D-3 Impact documentaire d'une nouvelle version de méthode | Écran de migration : fait (modèles à revoir, suggestions ; e2e `migration.spec.ts`) ; Studio avant publication : confié au chantier G |
 | D-4 Documentation partagée | Fait (`ARCHITECTURE.md` §7 bis, `DEPENDENCIES.md`, `CONTRACTS.md`) |
@@ -70,7 +75,7 @@ l'assemblage, puis met à jour `docs/STATUS.md`.
 | D-6 Messages de l'utilitaire ZIP | Noté : paramètre de libellé à ajouter si d'autres usages apparaissent |
 | F-1 Documentation partagée | Fait (`CONTRACTS.md`, `ARCHITECTURE.md` §7 bis, `STATUS.md`) |
 | F-2 Libellés d'action partagés | Retenue (rangement) : table à déplacer dans `src/core/domain` |
-| F-3 Date d'un jalon de phase | Retenue pour une évolution du format de phase (date prévue facultative) |
+| F-3 Date d'un jalon de phase | Fait : date prévue planifiée par projet (`phases.plan`), affichée dans les phases, au tableau de bord (date dépassée signalée) et au portefeuille |
 | F-4 Capacité par projet et capacité partagée | **Question ouverte** liée à A5 (ressources et comptes) : laquelle fait foi |
 | F-5 Suppression d'un élément dont d'autres dépendent | Fait : la confirmation de suppression indique le nombre d'éléments qui en dépendent |
 | F-6 Trace dans l'historique du projet amont | Retenue : l'onglet « Dépendances » du projet amont montre déjà « Nécessaire à » ; événement miroir à étudier |
