@@ -155,7 +155,9 @@ export function writeExchange(path: string, content: string | Uint8Array, expect
     if (previousCopy) rmSync(dirname(previousCopy), { recursive: true, force: true });
     const cause = PosError.is(e) ? ((e.details as { message?: string } | undefined)?.message ?? e.message) : e instanceof Error ? e.message : String(e);
     // Code système (EBUSY, EPERM…) repris du message d'origine, pour expliquer un fichier verrouillé.
-    const errno = Object.assign(new Error(cause), { code: /\bE[A-Z]{2,}\b/.exec(cause)?.[0] });
+    // Refus de l'aide commune (fichier protégé en écriture) : même explication qu'un refus du système (EACCES).
+    const code = PosError.is(e) && e.code === 'CONFLICT' ? 'EACCES' : /\bE[A-Z]{2,}\b/.exec(cause)?.[0];
+    const errno = Object.assign(new Error(cause), { code });
     throw new PosError('CONFLICT', lockedMessage(path, errno, 'écrit'), { message: cause });
   }
   return {
@@ -170,7 +172,10 @@ export function writeExchange(path: string, content: string | Uint8Array, expect
         } else if (existsSync(path)) unlinkSync(path);
         return null;
       } catch (e) {
-        return `la version précédente n’a pas pu être remise en place (${e instanceof Error ? e.message : String(e)}) ; elle reste disponible dans l’espace : ${previousCopy ?? 'aucune copie (le fichier n’existait pas)'}`;
+        const why = e instanceof Error ? e.message : String(e);
+        return previousCopy
+          ? `la version précédente n’a pas pu être remise en place (${why}) ; elle reste disponible dans l’espace : ${previousCopy}`
+          : `il n’a pas pu être retiré (${why})`;
       }
     },
   };

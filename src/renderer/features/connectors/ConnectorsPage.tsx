@@ -10,7 +10,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { ConnectionForm } from './ConnectionForm';
-import { SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
+import { SYNC_FAILURE_LABELS, SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
 import { SyncHistory } from './SyncHistory';
 import { SyncPanel } from './SyncPanel';
 
@@ -25,7 +25,7 @@ export function StateCell({ c }: { c: ConnectorSummary }) {
       </span>
       {c.lastSync.outcome === 'failed' ? (
         <Badge tone="danger" title={c.lastSync.error ?? undefined}>
-          Échec : rien n’a été modifié
+          {SYNC_FAILURE_LABELS[c.lastSync.fileOutcome]}
         </Badge>
       ) : (
         <Badge tone="success">Appliquée</Badge>
