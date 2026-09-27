@@ -32,7 +32,7 @@ describe('écriture atomique', () => {
     if (process.platform !== 'win32') expect(statSync(target).mode & 0o222).toBe(0);
     expect(() => writeFileAtomic(target, 'autre', { readOnly: true, failure: 'échec' })).toThrow(expect.objectContaining({ code: 'CONFLICT' }));
     expect(readFileSync(target, 'utf8')).toBe('figée');
-    expect(existsSync(`${target}.part`)).toBe(false);
+    expect(existsSync(`${target}${TEMP_SUFFIX}`)).toBe(false);
   });
 
   it('un fichier de l’utilisateur voisin de la cible n’est jamais touché ; seul un temporaire du logiciel est remplacé (revue de la relance 3 de J)', () => {
@@ -68,7 +68,32 @@ describe('écriture atomique', () => {
     expect(() => writeFileAtomic(target, 'x', { failure: 'L’écriture a échoué ; rien n’a été enregistré.' })).toThrow(
       expect.objectContaining({ code: 'INTERNAL', message: 'L’écriture a échoué ; rien n’a été enregistré.' }),
     );
-    expect(existsSync(`${target}.part`)).toBe(false);
+    expect(existsSync(`${target}${TEMP_SUFFIX}`)).toBe(false);
     expect(readdirSync(target)).toEqual(['occupé']);
+  });
+
+  it('un temporaire qui serait un dossier : message demandé, rien remplacé, dossier intact (revue des relances 3 et 4 de J, NOUVEAU-J4-2)', () => {
+    const r = root();
+    const target = join(r, 'suivi.csv');
+    writeFileSync(target, 'ancien');
+    mkdirSync(join(`${target}${TEMP_SUFFIX}`, 'contenu'), { recursive: true });
+    expect(() => writeFileAtomic(target, 'nouveau', { failure: 'Le fichier « suivi.csv » n’a pas pu être écrit.' })).toThrow(
+      expect.objectContaining({ code: 'INTERNAL', message: 'Le fichier « suivi.csv » n’a pas pu être écrit.' }),
+    );
+    expect(readFileSync(target, 'utf8')).toBe('ancien');
+    expect(readdirSync(`${target}${TEMP_SUFFIX}`)).toEqual(['contenu']);
+  });
+
+  it('un fichier remplacé garde les droits de la cible : un fichier privé reste privé (NOUVEAU-J4-3)', () => {
+    if (process.platform === 'win32') return;
+    const r = root();
+    for (const mode of [0o600, 0o640, 0o664]) {
+      const target = join(r, `prive-${mode.toString(8)}.csv`);
+      writeFileSync(target, 'ancien');
+      chmodSync(target, mode);
+      writeFileAtomic(target, 'nouveau', { failure: 'échec' });
+      expect(readFileSync(target, 'utf8')).toBe('nouveau');
+      expect(statSync(target).mode & 0o777).toBe(mode);
+    }
   });
 });
