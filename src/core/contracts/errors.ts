@@ -67,3 +67,18 @@ export function isPosErrorData(value: unknown): value is PosErrorData {
     typeof (value as PosErrorData).message === 'string'
   );
 }
+
+/**
+ * Messages lisibles d'une erreur (CH-29 : règle unique de l'import et des connecteurs) : détails `Issue[]` d'une
+ * validation, raisons d'un blocage (`details.reasons`), sinon le message ; une erreur quelconque donne son message.
+ */
+export function errorMessages(e: unknown): string[] {
+  if (PosError.is(e)) {
+    const details = e.details as { reasons?: unknown } | Issue[] | undefined;
+    if (Array.isArray(details) && details.length) return details.map((i) => (i as Issue).message);
+    if (details && !Array.isArray(details) && Array.isArray(details.reasons) && details.reasons.length) return details.reasons.map(String);
+    return [e.message];
+  }
+  if (isPosErrorData(e)) return [e.message];
+  return [e instanceof Error ? e.message : String(e)];
+}

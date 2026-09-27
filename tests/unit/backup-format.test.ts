@@ -10,6 +10,8 @@ describe('chemins d’entrée', () => {
     for (const ok of ['workspace.sqlite', 'project-os-workspace.json', 'project-os-backup.json', 'files/a.txt', 'files/réunions/CR 1.docx']) expect(isSafeEntryPath(ok), ok).toBe(true);
     for (const ko of ['', '/etc/passwd', '../x', 'files/../x', 'files//x', 'files/./x', 'files\\x', 'C:/x', 'autre.txt', 'files', 'files/x.', 'files/x ', 'files/a\u0000b'])
       expect(isSafeEntryPath(ko), ko).toBe(false);
+    // Règle commune des archives (CH-29) : noms de périphériques réservés de Windows refusés.
+    for (const ko of ['files/CON', 'files/x/nul.txt', 'files/COM1.docx', 'files/lpt9']) expect(isSafeEntryPath(ko), ko).toBe(false);
   });
   it('exclut les sauvegardes automatiques', () => {
     expect(isExcludedFromBackup('files/backup/auto')).toBe(true);

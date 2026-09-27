@@ -414,3 +414,12 @@ Suites faites par la coordination après la clôture (LIV-20260927-0838-I-CLOTUR
 l'échec gardée dans la trace, test), R5-2 (trois tests ; les mutations « estimation de la taille », « identifiants non
 rendus uniques » et « second contrôle d'existence retiré » sont désormais détectées, essai par mutation jetable), R5-3,
 R5-4 ; R5-5 consigné dans `CONTRACTS.md`.
+
+Suites de C-I-10 et CH-29 faites par la coordination après la clôture de I et de J : règle unique de chemin sûr d'une
+entrée d'archive (`src/core/domain/archive-paths.ts`) adoptée par les sauvegardes et les extensions, qui refuse
+désormais aussi un segment terminé par un point ou une espace et les noms de périphériques réservés de Windows
+(`CON`, `NUL`, `COM1`…, avec ou sans extension) ; entrée « dossier » d'une extension contrôlée comme les fichiers ;
+taille d'une extension recontrôlée sur les octets lus (le fichier a pu grandir depuis son examen ; défensif, non
+provoqué par un test) ; `requireAbsolute`, `errorMessages` et les libellés du statut d'une version de méthode en un
+seul exemplaire. Reste consigné en limite : les dossiers temporaires d'une inspection ou d'une création interrompue
+brutalement ne sont pas nettoyés au démarrage (dossier temporaire du système).

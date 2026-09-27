@@ -123,6 +123,8 @@ describe('manifeste « project-os/extension » v1', () => {
   it('noms d’entrée sûrs', () => {
     expect(isSafeEntryName('methods/a.json')).toBe(true);
     for (const n of ['/etc/passwd', 'a/../b', 'C:/x', 'a\\b', '', 'a//b', './a']) expect(isSafeEntryName(n)).toBe(false);
+    // Règle commune des archives (CH-29, C-I-10) : segments utilisables sous Windows.
+    for (const n of ['templates/CON.docx', 'methods/nul.json', 'templates/a.', 'templates/a ', 'x'.repeat(201)]) expect(isSafeEntryName(n), n).toBe(false);
   });
 });
 
@@ -162,6 +164,10 @@ describe('contrôle de l’archive', () => {
     expect(exe[0]!.message).toContain('outil.exe');
     expect(codes(checkArchive(m, [...ok, { name: '../hors.txt', size: 1, sha256: 'y' }]))).toEqual(['unsafe_path']);
     expect(codes(checkArchive(m, [...ok, { name: 'templates/macro.docm', size: 1, sha256: 'y' }]))).toEqual(['executable']);
+    // Entrée « dossier » : rien n'est écrit sous son nom, mais un chemin non sûr fait refuser l'archive (C-I-10).
+    expect(checkArchive(m, [...ok, { name: 'templates/', size: 0, sha256: null }])).toEqual([]);
+    expect(codes(checkArchive(m, [...ok, { name: '../hors/', size: 0, sha256: null }]))).toEqual(['unsafe_path']);
+    expect(codes(checkArchive(m, [...ok, { name: 'templates/AUX/', size: 0, sha256: null }]))).toEqual(['unsafe_path']);
   });
 });
 

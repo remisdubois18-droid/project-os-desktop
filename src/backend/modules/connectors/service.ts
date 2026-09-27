@@ -26,7 +26,7 @@ import type {
   SyncChoices,
 } from '../../../core/contracts/api/connectors';
 import type { Item, Project } from '../../../core/contracts/entities';
-import { PosError, isPosErrorData, type Issue } from '../../../core/contracts/errors';
+import { PosError, errorMessages, type Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import {
   buildIcs,
@@ -123,17 +123,6 @@ interface Analysis {
 }
 
 const EMPTY_COUNTS: ConnectorSyncCounts = { toProject: 0, toFile: 0, unchanged: 0, conflicts: 0, unresolved: 0, errors: 0, signals: 0 };
-
-function errorMessages(e: unknown): string[] {
-  if (PosError.is(e)) {
-    const details = e.details as { reasons?: unknown } | Issue[] | undefined;
-    if (Array.isArray(details) && details.length) return details.map((i) => (i as Issue).message);
-    if (details && !Array.isArray(details) && Array.isArray(details.reasons) && details.reasons.length) return details.reasons.map(String);
-    return [e.message];
-  }
-  if (isPosErrorData(e)) return [e.message];
-  return [e instanceof Error ? e.message : String(e)];
-}
 
 /** Ligne publique (sans les données d'exécution). */
 function publicRow(r: ConnectorSyncRow & Partial<PlannedSheetRow>): ConnectorSyncRow {

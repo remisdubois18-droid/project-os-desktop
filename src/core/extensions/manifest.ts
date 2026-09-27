@@ -22,6 +22,7 @@ import { PosError } from '../contracts/errors';
 import { METHOD_FORMAT, METHOD_FORMAT_VERSION, SEMVER_PATTERN } from '../contracts/method';
 import { compareSemver } from '../domain/semver';
 import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION } from '../studio/pack';
+import { isSafeArchivePath } from '../domain/archive-paths';
 
 export const EXTENSION_FORMAT = 'project-os/extension' as const;
 export const EXTENSION_FORMAT_VERSION = 1 as const;
@@ -108,12 +109,9 @@ const blocking = (code: string, message: string, contributionId?: string): Exten
   ...(contributionId !== undefined ? { contributionId } : {}),
 });
 
-/** Nom de fichier sûr dans l'archive : relatif, sans remontée, sans caractère de contrôle. */
+/** Nom de fichier sûr dans l'archive : règle commune des archives (`isSafeArchivePath`), 200 caractères au plus. */
 export function isSafeEntryName(name: string): boolean {
-  if (name.length === 0 || name.length > 200) return false;
-  if (name.startsWith('/') || name.includes('\\') || /^[A-Za-z]:/.test(name)) return false;
-  if (/[\u0000-\u001f<>:"|?*]/.test(name)) return false;
-  return name.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
+  return isSafeArchivePath(name, 200);
 }
 
 export function isExecutableName(name: string): boolean {
@@ -315,7 +313,11 @@ export function checkArchive(manifest: ExtensionManifest, entries: ArchiveEntryF
   const declared = new Map(manifest.contributions.map((c) => [c.file, c]));
   const byName = new Map<string, ArchiveEntryFact>();
   for (const e of entries) {
-    if (e.name.endsWith('/') && e.size === 0) continue; // dossier
+    if (e.name.endsWith('/') && e.size === 0) {
+      // Entrée « dossier » : rien n'est écrit sous son nom, mais un chemin non sûr trahit une archive fabriquée (C-I-10).
+      if (!isSafeEntryName(e.name.slice(0, -1))) findings.push(blocking('unsafe_path', `L’archive contient un chemin non sûr (« ${e.name} ») : l’extension est refusée.`));
+      continue;
+    }
     if (!isSafeEntryName(e.name)) {
       findings.push(blocking('unsafe_path', `L’archive contient un chemin non sûr (« ${e.name} ») : l’extension est refusée.`));
       continue;

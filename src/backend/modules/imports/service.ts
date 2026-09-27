@@ -28,7 +28,7 @@ import type {
 } from '../../../core/contracts/api/imports';
 import { IMPORT_MAX_BYTES, IMPORT_MAX_XLSX_PART_BYTES } from '../../../core/contracts/api/imports';
 import type { FieldValues, Item, MethodVersionRecord, Project } from '../../../core/contracts/entities';
-import { PosError, isPosErrorData, type Issue } from '../../../core/contracts/errors';
+import { PosError, errorMessages } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { newId } from '../../../core/domain/ids';
 import { findType, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
@@ -120,18 +120,6 @@ interface Applied {
 class RollbackSignal extends Error {}
 
 const OUTCOME_OF_STATUS = { create: 'created', update: 'updated', unchanged: 'unchanged', skip: 'skipped', error: 'error' } as const;
-
-/** Messages lisibles d'une erreur du noyau (détails `Issue[]` ou `reasons`). */
-function errorMessages(e: unknown): string[] {
-  if (PosError.is(e)) {
-    const details = e.details as { reasons?: unknown } | Issue[] | undefined;
-    if (Array.isArray(details) && details.length) return details.map((i) => (i as Issue).message);
-    if (details && !Array.isArray(details) && Array.isArray(details.reasons) && details.reasons.length) return details.reasons.map(String);
-    return [e.message];
-  }
-  if (isPosErrorData(e)) return [e.message];
-  return [e instanceof Error ? e.message : String(e)];
-}
 
 function safeFileName(name: string): string {
   const cleaned = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim();

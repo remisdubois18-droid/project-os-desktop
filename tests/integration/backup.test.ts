@@ -200,6 +200,22 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     }
   });
 
+  it('refuse de sauvegarder un fichier dont le nom n’est pas utilisable sous Windows, sans rien écrire (CH-29)', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'e');
+    const app = makeApp(r, 'poste1');
+    await app.call('workspace.create', { directory: dir, name: 'E' });
+    mkdirSync(join(dir, 'files', 'pieces'), { recursive: true });
+    writeFileSync(join(dir, 'files', 'pieces', 'nul.txt'), 'nom de périphérique réservé sous Windows');
+    mkdirSync(join(r, 'sorties'), { recursive: true });
+    const dest = join(r, 'sorties', 'reserve.posbackup');
+    await expect(app.call('backup.create', { destination: dest })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringMatching(/Nom de fichier non pris en charge.*files\/pieces\/nul\.txt.*Renommez ce fichier/),
+    });
+    expect(readdirSync(join(r, 'sorties'))).toEqual([]);
+  });
+
   it('exige un espace ouvert pour sauvegarder ou exporter, mais pas pour vérifier ou restaurer', async () => {
     const r = root();
     const app = makeApp(r, 'poste1');

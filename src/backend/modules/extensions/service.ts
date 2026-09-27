@@ -19,7 +19,7 @@
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import type {
   ContributionOrigin,
   ExtensionContributionDecl,
@@ -64,6 +64,7 @@ import {
 import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION, METHOD_PACK_MAX_BYTES, buildPack, serializePack } from '../../../core/studio/pack';
 import type { BackendApp } from '../../app/backend-app';
 import { writeFileAtomic } from '../../util/files';
+import { requireAbsolute } from '../../util/paths';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { ZipReader, ZipWriter } from '../../util/zip';
@@ -124,10 +125,8 @@ interface Analysis {
   existingTemplates: Map<string, string>;
 }
 
-function requireAbsolute(path: string): string {
-  if (!isAbsolute(path)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du fichier (par exemple C:\\Dossier\\extension.posext).');
-  return resolve(path);
-}
+/** Chemin donné en exemple quand un chemin complet est attendu. */
+const EXTENSION_PATH_EXAMPLE = 'C:\\Dossier\\extension.posext';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -140,7 +139,7 @@ export class ExtensionService {
   /* ------------------------------------------------------------ Lecture de l'archive */
 
   private readArchive(path: string, tmp: string): { bytes: Buffer; checksum: string; entries: (ArchiveEntryFact & { data: Buffer | null })[]; manifestText: string } {
-    const abs = requireAbsolute(path);
+    const abs = requireAbsolute(path, EXTENSION_PATH_EXAMPLE);
     if (!existsSync(abs) || !statSync(abs).isFile()) throw new PosError('NOT_FOUND', `Fichier introuvable : ${abs}`);
     if (statSync(abs).size > EXTENSION_MAX_BYTES) {
       throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale d’une extension (${EXTENSION_MAX_BYTES / 1024 / 1024} Mo).`);
@@ -150,6 +149,10 @@ export class ExtensionService {
       bytes = readFileSync(abs);
     } catch (e) {
       throw new PosError('INTERNAL', `Impossible de lire le fichier : ${message(e)}`);
+    }
+    // Taille recontrôlée sur les octets lus : le fichier a pu grandir depuis `statSync` (C-I-10).
+    if (bytes.length > EXTENSION_MAX_BYTES) {
+      throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale d’une extension (${EXTENSION_MAX_BYTES / 1024 / 1024} Mo).`);
     }
     // L'archive est lue depuis une copie : le fichier choisi peut changer pendant l'analyse sans effet.
     const copy = join(tmp, 'archive.zip');
@@ -282,7 +285,7 @@ export class ExtensionService {
       const plan = buildInstallPlan({ manifest, installed: installed ? { ...installed, disabledContributions: disabledCount } : null, methods, templates });
       const all = [...findings, ...plan.findings];
       const inspection: ExtensionInspection = {
-        path: requireAbsolute(path),
+        path: requireAbsolute(path, EXTENSION_PATH_EXAMPLE),
         checksum: archive.checksum,
         bytes: archive.bytes.length,
         manifest,
@@ -720,7 +723,7 @@ export class ExtensionService {
     const problems = checkNewManifestFields(p);
     if (problems.length > 0) throw new PosError('VALIDATION', problems.join(' '), problems.map((m) => ({ message: m })));
     if (p.methods.length === 0 && p.templates.length === 0) throw new PosError('VALIDATION', 'Choisissez au moins une méthode publiée ou un modèle à partager.');
-    const target = requireAbsolute(p.targetPath);
+    const target = requireAbsolute(p.targetPath, EXTENSION_PATH_EXAMPLE);
     if (!existsSync(dirname(target)) || !statSync(dirname(target)).isDirectory()) throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${dirname(target)}`);
     if (existsSync(target)) throw new PosError('CONFLICT', 'Un fichier porte déjà ce nom à cet emplacement : choisissez un autre nom.', { path: target });
 
