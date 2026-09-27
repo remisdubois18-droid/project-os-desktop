@@ -160,6 +160,14 @@ une transition), méthode, données de génération, références d'objet, valeu
   `projects.close`). Test d'intégration ajouté : sauvegarde puis restauration d'un espace contenant des documents.
   Vérifié : `npm run verify` → 27 fichiers / 247 tests + 16 e2e verts ; `npm run licenses` → OK.
 
+- 2026-09-26 — **Relance** : fusion de l'assemblage `61b6a3c` ; 2 défauts reproduits puis corrigés (emplacements non
+  remplaçables ignorés en silence ; nouvelle version d'un document validé non signalée) ; note de décision et protocole
+  Windows/Word ajoutés (section « Relance » en fin de fiche). Vérifications : voir cette section.
+
+- 2026-09-27 — **Relance 2** (bibliothèque générique, association facultative, conservation) : voir la section
+  « Relance 2 » en fin de fiche ; fusion de l'assemblage `63c344c`. Vérifié : `npm run verify` (312 tests, 24 e2e), `npm run licenses`.
+  Session de coordination non joignable depuis ce conteneur : demande D-7 (registre) consignée ici.
+
 ## Compte rendu final (2026-09-26)
 
 **Statut honnête : réalisé et vérifié sur la branche `claude/chantier-d-documents` (qui contient la dernière branche de
@@ -206,21 +214,242 @@ coordination fusionnée) ; pas encore intégré ni vérifié sur l'assemblage de
   AGPL écarté, `DEPENDENCIES.md`).
 - Un fichier ouvert et verrouillé par Word empêche la régénération (erreur explicite, rien n'est écrit) ; la
   détection des modifications se fait au retour dans la fenêtre ou sur demande, pas en continu.
-- Emplacements dans des zones de texte, liens hypertexte, révisions suivies ou champs Word : non remplacés (laissés
-  visibles ; un emplacement non reconnu n'est jamais supprimé en silence). Un seul niveau de liste (pas de listes
-  imbriquées), une liste par ligne de tableau. Images non gérées.
+- Emplacements dans un lien hypertexte, une révision suivie non acceptée, un champ Word simple, un contrôle de contenu
+  existant, ou coupés par un saut de ligne/une tabulation/une image : **non remplacés**. Depuis la relance du
+  2026-09-26, ils sont signalés à l'import (« Emplacement non remplaçable », publication bloquée) et, s'ils subsistent,
+  au compte rendu de génération ; auparavant ils étaient ignorés sans signalement (défaut corrigé). Zones de texte :
+  remplacées. Un seul niveau de liste, une liste par ligne de tableau ; aucune image insérée depuis les données.
 - Un contrôle de contenu supprimé dans Word est signalé « emplacement retiré du document » ; si l'utilisateur tape
   hors des contrôles, ce texte n'est pas comparé (il reste dans la version et dans la recherche).
 - Recherche par contenu de la **dernière** version seulement ; recherche simple (sous-chaîne sans accents), sans index.
 - Les modèles se valident contre la dernière version **publiée** de la méthode ; la compatibilité avec un brouillon du
-  Studio passe par `documents.checkMethodVersion` (pas encore affichée dans le Studio : demande D-3).
-- Les numéros de version des documents et modèles sont propres au module (pas de lien avec les « versions » de la
-  méthodologie Exempleville, qui reste un pack facultatif non utilisé ici).
+  Studio passe par `documents.checkMethodVersion` (vérifié sur un brouillon ; affichage dans le Studio confié à G).
+- Les numéros de version des documents et modèles sont propres au module.
 
 ### Questions ouvertes
 
-- A4 (formats documentaires) : DOCX d'abord reste une hypothèse ; ODT/Markdown s'ajouteraient par un adaptateur.
-- Faut-il qu'une nouvelle version d'un document validé repasse automatiquement à un état « brouillon » ? Non fait : ce
-  serait une règle métier ; la version validée reste marquée et l'historique signale la nouvelle version.
-- D-1 à D-6 ci-dessus (méthode fournie avec type de document, libellés Studio/journal, impact en migration, docs
-  partagées, messages ZIP).
+Voir la section « Questions ouvertes (relance du 2026-09-26) » ci-dessous, qui remplace cette liste.
+
+## Relance du 2026-09-26 — instruction des choix ouverts
+
+### Comparaison avec l'assemblage de coordination
+
+- D est **intégré** dans `claude/cool-curie-c6snmd` (`9f2ee02`) ; la branche D a refusionné l'assemblage (`61b6a3c`).
+  Seul écart dans les fichiers de D : `tests/fixtures/documents/method.ts` part désormais de `simple-1.3.0` (figée),
+  modification de la coordination conservée.
+- Demandes : D-1 (type « Document » d'exemple dans `builtin.simple` 1.5.0 et `builtin.phases` 1.2.0), D-2, D-4, D-5
+  faites ; D-6 notée ; **D-3** : écran de migration fait (`MigrationPanel.tsx`, e2e `migration.spec.ts`) ; Studio
+  « avant publication » **pas encore livré** : prévu par la fiche G §4, la branche G (`5039a09`) ne contient à ce jour
+  que des aides pures, aucun appel à `documents.checkMethodVersion`. Aucun fichier de G modifié.
+- Preuve fournie à G : `documents.checkMethodVersion` fonctionne sur un **brouillon** de méthode sans rien publier
+  (test « impact documentaire d'un brouillon de méthode »).
+
+### Défauts corrigés (fichiers de D uniquement)
+
+1. **Emplacements ignorés en silence.** Reproduction : un `{{…}}` dans un lien hypertexte, une révision suivie
+   (`w:ins`), un champ simple (`w:fldSimple`), un contrôle de contenu existant, ou coupé par un saut de ligne, n'était ni
+   détecté, ni signalé, et restait brut dans le document généré sans figurer au compte rendu. Correction
+   (`src/core/documents/wordml.ts`, `service.ts`) : problème « Emplacement non remplaçable : {{x}} (motif) » à l'import,
+   qui bloque la publication ; contrôle après rendu (`RenderReport.leftover`) reporté comme erreur au compte rendu de
+   génération (couvre les modèles publiés avant la correction). Le texte des valeurs insérées n'est pas confondu avec
+   un emplacement ; le texte supprimé d'une révision est ignoré. Preuves : 7 tests unitaires, 1 test d'intégration.
+2. **Nouvelle version d'un document validé non signalée dans la liste.** Reproduction : document au statut « Validée »
+   (v1), régénéré ou modifié hors application (v2) → la liste affichait « version 2 · Validée » sans signal. Correction
+   additive au contrat de D : `DocumentSummary.awaitingReview` (état de catégorie `done` et version courante postérieure
+   à la dernière version validée), badge « Version N à examiner » dans la liste et l'en-tête, bandeau explicatif.
+   **Aucun statut n'est changé automatiquement.** Preuves : tests d'intégration (régénération ; modification externe
+   puis revalidation par le workflow, v1 intacte).
+
+Vérifications exécutées (branche D après fusion de `61b6a3c`, corrections incluses) : `npx vitest run
+tests/unit/documents.test.ts tests/integration/documents.test.ts` → 38 tests verts ; `npm run verify` → typecheck OK,
+frontières conformes, 31 fichiers / 291 tests Vitest, 22 parcours e2e Electron (Linux, xvfb) verts ; `npm run licenses`
+→ OK (aucune dépendance ajoutée). Word n'a pas été ouvert : rien n'est affirmé sur son comportement réel.
+
+### Note de décision (courte, vérifiable)
+
+**1. DOCX/DOTX comme premier format.** Constaté : Word est l'outil des modèles existants (hypothèse A4, non
+confirmée) ; le format est ouvert (ISO/IEC 29500) et traité sans dépendance (ZIP partagé + XML sans DTD) ; les contrôles
+de contenu balisés `pos:…` survivent à l'édition dans Word (vérifié par relecture python-docx/lxml, **pas encore dans
+Word**). Autres formats, par un nouvel `DocumentFormatAdapter` (`inspect`, `render`, `read`, `preview`) :
+- ODT (LibreOffice) : `content.xml` dans un ZIP, texte en `text:p`/`text:span` ; il faut choisir un repère qui survit à
+  l'édition (champs utilisateur ou signets) et le vérifier dans LibreOffice : ~1 adaptateur + tests + vérification
+  réelle ; aucune dépendance nécessaire a priori.
+- Markdown/texte : rendu simple, mais repères de relecture fragiles (commentaires HTML) : divergences moins fiables.
+- PDF : sortie seulement (non modifiable, pas de relecture) ; exigerait un moteur de conversion (ex. LibreOffice
+  headless, MPL, à évaluer) : non recommandé comme format de modèle.
+Décision attendue : confirmer DOCX/DOTX comme format unique de la V1, ODT ensuite seulement si un besoin est exprimé.
+
+**2. Version et validation quand un document validé change.** État réalisé : toute génération, modification hors
+application ou import crée une **nouvelle version** ; les versions antérieures sont figées (base + fichier en lecture
+seule + empreinte) ; le statut est le workflow du type et **n'est jamais modifié par le module** ; la « version
+validée » est la dernière version en place lors d'une transition vers un état de catégorie `done` ; depuis la relance,
+une version postérieure est signalée « à examiner ». Options :
+- A (**recommandée, réalisée**) : nouvelle version à examiner, ancienne version validée conservée et consultable,
+  statut inchangé ; l'humain utilise le workflow de sa méthode (ex. repasser « à valider »). Aucun statut universel.
+- B : réglage **par méthode** (bloc `modules.documents`, à créer) « à chaque nouvelle version d'un document terminé,
+  proposer/effectuer la transition vers l'état X ». Nécessite une décision, un format de bloc validé, et l'éditeur de
+  blocs du Studio (G). Ne pas l'activer par défaut.
+- C : interdire toute nouvelle version d'un document validé : impossible à garantir pour une modification faite dans
+  Word (le fichier change quand même) ; non recommandé.
+Limite de A : ailleurs que dans le module (listes génériques, tableau de bord), l'objet reste affiché « Validé ».
+
+**3. Limites réelles du remplacement Word** (constatées par tests, sauf mention) :
+
+| Cas | Comportement |
+|---|---|
+| Texte simple, runs découpés par Word, correcteur, mise en forme | Remplacé (tests unitaires, paquet Word réel) |
+| En-têtes, pieds de page, notes | Remplacés |
+| Zone de texte | Remplacée (test unitaire) ; non vérifié dans Word |
+| Ligne de tableau `{{liste.colonne}}` | Répétée par objet ; une liste par ligne, pas d'imbrication |
+| Lien hypertexte, révision suivie non acceptée, champ simple, contrôle de contenu existant, emplacement coupé par un saut de ligne/une tabulation/une image | **Non remplacé**, signalé à l'import (publication bloquée) et à la génération |
+| Texte supprimé d'une révision | Ignoré |
+| Résultat d'un champ complexe (TOC, date…) | Non testé : un emplacement placé dans le résultat d'un champ peut être écrasé par une mise à jour du champ dans Word |
+| Images du modèle | Conservées à l'identique (parties recopiées) ; aucune image insérée depuis les données |
+| Texte tapé hors des contrôles dans Word | Conservé et cherchable, mais non comparé aux données |
+
+**4. Modèles fournis avec l'application** (*révisé le 2026-09-27 sur rectification du propriétaire : cadre général
+uniquement ; la version précédente de ce point citait un pack et un livrable particuliers, référence retirée*).
+L'application fournit une **bibliothèque générique** de modèles anonymes et sans appartenance (voir la section
+« Relance 2 »). Tout autre modèle fourni (propre à une organisation ou à un pack) ne serait ajouté qu'à partir de
+fichiers remis par le propriétaire, jamais déduit d'archives, et **sans jamais restreindre** la capacité de l'utilisateur à
+créer, importer, adapter, conserver ou réutiliser ses propres modèles. Aucune décision sur le contenu d'un pack
+particulier n'est prise ni présentée comme validée dans cette fiche.
+
+### Protocole de vérification Windows / Word (non exécuté : aucune session n'a ouvert Word sous Windows)
+
+Prérequis : application installée (`VERIFICATION_WINDOWS.md`), Word installé, un espace de test neuf.
+
+| Étape | Action | Résultat attendu |
+|---|---|---|
+| 1 | Créer un projet avec la « Méthode simple » (version 1.5.0 ou plus) ; renseigner « Objectif » ; créer une action avec échéance | Onglet « Documents » visible |
+| 2 | Dans Word, créer `Note.docx` : `Projet : {{projet}}`, `Objectif : {{objectif}}`, `Responsable : {{responsable}}`, un tableau avec une ligne `{{actions.ref}} / {{actions.titre}} / {{actions.echeance}}`, `Réf. {{reference}}` dans l'en-tête | — |
+| 3 | « Modèles de documents » → Importer → relier chaque emplacement → Publier | 5 emplacements détectés (dont la liste « actions ») ; publication acceptée seulement quand tout est relié |
+| 4 | Projet → Documents → « Générer un document » | DOC-1 en version 1 ; compte rendu : « Responsable » absent |
+| 5 | « Ouvrir pour modifier » | Word ouvre `…\files\documents\<id>\DOC-1 ….docx` **sans message de réparation** ; valeurs présentes ; marqueur jaune `[Valeur absente : …]` ; contrôles visibles en mode Développeur |
+| 6 | Dans Word, changer le texte du contrôle « Objectif », enregistrer, fermer Word, revenir dans l'application | Nouvelle version 2 « Modifiée hors application » ; écart « Objectif » avec provenance ; v1 intacte (« Consulter » l'ouvre en lecture seule) |
+| 7 | Laisser Word ouvert sur le document puis « Régénérer depuis le modèle » | Refus explicite (fichier verrouillé), rien d'écrit ; après fermeture de Word, la régénération réussit |
+| 8 | Valider le document par la fiche (workflow), puis refaire l'étape 6 | Statut inchangé, badge « Version 3 à examiner », v2 marquée validée |
+| 9 | Placer un emplacement dans un lien hypertexte, importer comme nouvelle version du modèle | « Emplacement non remplaçable … (lien hypertexte) », publication bloquée |
+| 10 | Fermer et relancer l'application | Documents, versions, statut et écarts conservés |
+
+Signaler une anomalie : numéro d'étape, message affiché (capture d'écran), fichier concerné (copie du `.docx` de
+`files\documents\…`), version de Word et de Windows, et l'export du journal (« Journal ») ; à consigner dans cette
+fiche (Journal) ou à transmettre à la coordination. Tant que ce protocole n'a pas été exécuté, UC-26 et la
+compatibilité Word restent **non vérifiés sous Windows**.
+
+### Questions ouvertes (relance du 2026-09-26)
+
+Aucune n'est une décision validée.
+- A4 : confirmer DOCX/DOTX comme format unique de la V1 (ODT plus tard si besoin exprimé) ?
+- Traitement d'une nouvelle version d'un document terminé : garder l'option A (signal « à examiner », recommandée) ou
+  prévoir le réglage par méthode B ? Qui peut valider (UC-36 non arbitré) ?
+- Libellé « version validée » : il désigne la version en place lors du passage à un état de catégorie `done`, quel
+  que soit le libellé de cet état dans la méthode (ex. « Diffusé ») ; à confirmer.
+- Faut-il signaler « à examiner » aussi dans les vues génériques et le tableau de bord (fichiers de la coordination) ?
+- Modèles supplémentaires à fournir avec l'application (au-delà de la bibliothèque générique) : lesquels, remis par
+  qui ? (aucune décision prise).
+- Vérification Windows/Word : protocole ci-dessus à exécuter sur votre poste.
+- D-3 côté Studio : attendu du chantier G.
+
+## Relance 2 du 2026-09-27 — bibliothèque générique, association facultative, conservation
+
+Cadre fixé par le propriétaire (rectifications successives du 2026-09-27) : **principe général de la nouvelle application**,
+sans référence à une méthode, un pack ou un territoire particulier. Retirer ou faire évoluer un modèle fourni ne doit
+jamais réduire les possibilités de l'utilisateur ; aucune donnée ni aucun ancien modèle n'est supprimé automatiquement ;
+la bibliothèque propose des modèles anonymes et sans appartenance ; l'association à une méthode est facultative et
+décidée par l'utilisateur. Rien ci-dessous ne conclut sur le contenu d'un pack métier.
+
+### Trois notions distinctes
+
+| Notion | Ce que c'est | Garanties (preuves) |
+|---|---|---|
+| **Bibliothèque générique fournie** (`src/core/documents/library.ts`) | 3 modèles livrés avec l'application (note, compte rendu, tableau de suivi) : aucun nom, logo, coordonnée, auteur ni donnée réelle ; paquet DOCX sans partie `docProps` (3 parties) ; emplacements aux noms neutres (`titre`, `date`, `redacteur`, `elements.ref`…) ; rattachés à aucune méthode | Test unitaire « chaque modèle fourni est anonyme » ; intégration « bibliothèque » (liste des parties du paquet = 3, aucune notice) ; relecture python-docx/lxml des 3 paquets |
+| **Modèles de l'espace (personnalisation)** | Ce que l'utilisateur possède : importé d'un fichier, ajouté depuis la bibliothèque (copie), ou copié d'un autre modèle ; conservé **même sans association** ; aperçu avec les noms d'emplacements ; copie avec ou sans association et avec anonymisation facultative ; association à une méthode et à un type de document **quand l'utilisateur le décide** ; puis correspondances, publication, génération | Intégration : « import sans association conservé… », « copie d'un modèle publié… », « bibliothèque… association… génération » ; e2e « bibliothèque générique : aperçu, ajout sans association, copie, association ultérieure, conservation après relance » |
+| **Conservation historique** | Versions de modèle publiées et versions de document figées ; rien n'est supprimé ni converti par une évolution de la bibliothèque ou d'une méthode ; les projets restés sur une version (ou une méthode retirée du catalogue) gardent l'usage complet de leurs modèles | Intégration : « méthode retirée du catalogue… », « projet historique : version antérieure du modèle… », « type qui perd le trait document… », « sauvegarde puis restauration… » ; déclencheurs `IMMUTABLE` (tests existants) |
+
+Une évolution ou un retrait d'un modèle dans la bibliothèque (nouvelle version de l'application) **ne touche pas** les
+copies déjà ajoutées : elles sont des fichiers de l'espace, avec leur origine notée (`origin = library`, `origin_ref =
+generique.note v1`). Un modèle retiré du catalogue ne peut simplement plus être *ajouté* (message explicite
+`NOT_FOUND`), les copies existantes restent intactes.
+
+### Audit « aucune exclusion codée en dur »
+
+- `git grep -i` sur les intitulés de livrables et le mot « besoin » dans `src/`, `tests/`, migrations : **aucune**
+  liste d'exclusion, aucun filtre par nom de modèle ou de type ; seules occurrences dans la documentation (`CLAUDE.md`,
+  `DECISIONS.md`, `ANALYSE.md`, fiches), hors code. Nom, description et contenu d'un modèle sont libres.
+- Suppressions dans le module : une seule, `discardTemplateDraft`, **sur action explicite** et seulement pour un
+  brouillon ; quand c'est la seule version d'un modèle jamais publié, l'interface demande désormais une confirmation
+  (« Supprimer définitivement », avec rappel « Archiver » pour retirer sans perdre). Aucun `DELETE` ailleurs ; versions
+  de document et versions publiées protégées par déclencheurs.
+- Noyau : une migration de projet qui retirerait un type encore utilisé est **bloquée** (`core/domain/migration.ts`),
+  aucune suppression silencieuse.
+
+### Défauts trouvés et corrigés (fichiers de D)
+
+1. **Méthode retirée du catalogue** (dépréciée) : import, validation, nouvelle version et publication des modèles
+   devenaient impossibles (« aucune version publiée ») pour les projets qui l'utilisent encore. Corrigé : version de
+   référence = dernière en service, sinon dernière dépréciée. Preuve : reproduction puis test « méthode retirée du
+   catalogue… ».
+2. **Association obligatoire** : un modèle ne pouvait pas être importé ni conservé sans méthode et type. Corrigé :
+   association facultative (contrat, persistance `''` = non associé, interface « — Aucune (associer plus tard) — »),
+   publication et génération expliquées tant que l'association manque.
+3. **Version antérieure d'un modèle inutilisable** : la génération prenait toujours la dernière version publiée.
+   Corrigé : `templateVersion` facultatif (projet historique), choix dans le dialogue de génération.
+4. **Document devenu invisible** si son type perdait le trait `document` après une migration : corrigé (liste et
+   consultation fondées aussi sur les compléments du module). Limite restante : l'onglet « Documents » ne s'affiche que
+   si la méthode du projet a au moins un type de document (voir D-8).
+5. **Anonymisation** : l'auteur neutre « Anonyme » était resignalé comme métadonnée identifiante : corrigé.
+
+### Contrat, persistance, interface
+
+- Contrat `documents.*` (additif, 27 méthodes) : `documents.library`, `addFromLibrary`, `copyTemplate`,
+  `associateTemplate` ; `importTemplate` avec `methodKey`/`typeKey` facultatifs (les deux ou aucun) et `anonymize` ;
+  `publishTemplateVersion` avec `methodVersion` facultatif ; `generate` avec `templateVersion` ; `TemplateSummary`
+  : `methodKey`/`typeKey` nullables, `origin`, `originRef` ; `TemplateVersion.notices` (métadonnées identifiantes, images
+  à vérifier : informations non bloquantes).
+- Persistance : migration **additive** `documents.0002_bibliotheque` (colonnes `origin`, `origin_ref`, `notices`) ;
+  `documents.0001` inchangée ; aucune donnée existante convertie.
+- Anonymisation (`anonymizePart`) : vide auteur, dernière modification, société, responsable, valeurs des propriétés
+  personnalisées ; remplace les auteurs de révisions/commentaires par « Anonyme ». Toujours sur une **copie** ; le fichier
+  source et le modèle d'origine ne sont jamais modifiés (test). Logos et images : signalés, jamais retirés
+  automatiquement (décision humaine).
+- Interface : section « Bibliothèque générique » (aperçu, ajout) ; import avec association facultative et case
+  d'anonymisation ; vue du modèle : origine, informations d'import, « Copier… », panneau « Association » ; génération :
+  choix de la version publiée.
+
+### Vérifications exécutées (2026-09-27)
+
+- `npx vitest run tests/unit/documents.test.ts tests/integration/documents.test.ts` → 24 + 22 tests verts.
+- `node scripts/run-e2e.mjs tests/e2e/documents.spec.ts` → 2 parcours verts (dont bibliothèque avec relance).
+- Relecture indépendante (python-docx 1.2 + lxml, outil local non distribué) : 3 modèles de bibliothèque, 1 document
+  généré depuis l'un d'eux, 1 copie anonymisée → ZIP intègre, XML bien formé ; paquets de bibliothèque sans
+  `docProps` ; propriétés vides dans la copie anonymisée.
+- `npm run verify` (branche D après fusion de `63c344c`) → typecheck OK, frontières conformes, 33 fichiers / 312 tests
+  Vitest, 24 parcours e2e Electron (Linux) verts ; `npm run licenses` → OK (aucune dépendance ajoutée).
+- Word n'a pas été ouvert : rien n'est affirmé sur son comportement réel.
+
+### Demandes au coordinateur (relance 2)
+
+- **D-7 — Registre des décisions.** Reformuler, dans `DECISIONS.md` / `CLAUDE.md` / `ANALYSE.md` et les fiches, la
+  consigne historique sur un livrable retiré afin qu'elle ne puisse pas être lue comme une interdiction du produit :
+  principe général proposé (à faire valider par le propriétaire, **non validé à ce jour**) : « le retrait ou l'évolution
+  d'un modèle fourni ne réduit jamais la capacité de l'utilisateur à créer, importer, adapter, conserver ou réutiliser
+  ses modèles et documents ; aucune suppression ni conversion automatique ». Ajouter au registre, **comme proposition**
+  : bibliothèque générique anonyme et sans appartenance, association facultative.
+- **D-8 — Onglet « Documents » d'un projet sans type de document.** `ProjectTab.isAvailable` ne voit que la méthode :
+  un projet ayant des documents gérés mais dont la méthode n'a plus de type `document` n'affiche pas l'onglet (les
+  documents restent accessibles par l'API et les vues génériques). Proposition : exposer au `ProjectContext` un
+  indicateur « le module a des données pour ce projet », ou autoriser `isAvailable` asynchrone.
+- **D-9 — Migration de projet.** Signaler dans le plan de migration un type qui **perd un trait** alors que des objets
+  l'utilisent (document, réunion, risque…), au même titre qu'un type supprimé.
+- **D-10 — Studio avant publication** (rappel D-3, chantier G) : afficher `documents.checkMethodVersion` sur le
+  brouillon (vérifié fonctionnel).
+
+### Questions ouvertes (relance 2) — aucune n'est une décision validée
+
+- Valider le principe général proposé en D-7 et son inscription au registre.
+- Contenu de la bibliothèque générique : les 3 modèles actuels (note, compte rendu, tableau de suivi) sont une
+  **proposition** ; en ajouter, en retirer, en renommer ?
+- L'anonymisation doit-elle être proposée par défaut à l'import (aujourd'hui : case décochée, notice affichée) ?
+- Faut-il permettre de changer l'association d'un modèle déjà publié (aujourd'hui refusé : copie proposée, pour ne pas
+  altérer les documents déjà générés) ?

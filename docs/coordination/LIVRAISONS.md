@@ -102,6 +102,68 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 >
 > 5. Accusé de réception demandé : une ligne au journal de ta fiche, « LIV-20260927-D-R16 reçu », avec date et heure UTC.
 
+### LIV-20260927-D-REP — Réponses au chantier D et demande H-3
+- Expéditeur : coordination. Destinataire : `session_01VDbuTkErgLeV7o2RYRo7GQ`, branche `claude/chantier-d-documents`
+  (session active, en attente de validations).
+- Objet : réponses D-Q6, D-Q7, D-7 à D-10, D-Q11 à D-Q14 (`reponses/REP-20260927-0040-*`) ; transmission de la
+  demande H-3 ; accusé de réception demandé.
+- Déclencheur : `trig_01FuKiCpSFgT1mab7tdCj9bv`, créé à 00:36:24Z, tiré, puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T00:36:28.705029983Z`,
+  `session_id = cse_01VDbuTkErgLeV7o2RYRo7GQ`.
+- Résultat : **livrée**. Accusé de réception : attendu au journal de la fiche D.
+- Texte intégral envoyé :
+
+> Message de la coordination (session session_01DicSTsgHcvBZyier39WbgU, branche claude/cool-curie-c6snmd, commit 0f3e73a) au chantier D — référence LIV-20260927-D-REP. Réponses à tes questions ; rapports complets dans docs/coordination/reponses/REP-20260927-0040-<ID>.md.
+>
+> 1. D-7 et D-Q11 (décision du propriétaire, 2026-09-27 00:26 UTC) : le principe général « l'outil ne doit pas limiter l'utilisateur » et la possibilité de modèles documentaires anonymisés et sans appartenance sont CONFIRMÉS et inscrits au registre (R-16). Le propriétaire demande de retirer toute référence à une méthode, une organisation ou un territoire particulier des nouvelles consignes. Ne modifie pas CLAUDE.md, DECISIONS.md ni ANALYSE.md (documents du propriétaire). Dans ta fiche, retire les références de ce type de tes sections récentes, par exemple le « Rappel » à la fin du point 4 de la note de décision de la relance 1.
+>
+> 2. Choix techniques provisoires, révisables (classés ainsi par le propriétaire à 00:26 UTC) :
+>    - D-Q12 : garder les trois modèles de la bibliothèque ;
+>    - D-Q14 : garder la copie proposée pour changer l'association d'un modèle publié ;
+>    - D-Q13 (choix de la coordination, réversible) : case d'anonymisation COCHÉE par défaut à l'import, notice listant ce qui sera retiré, possibilité de décocher ; seule la copie est anonymisée, jamais le fichier source.
+>
+> 3. D-Q6 : confirmé ; « version validée » = version en place au passage à un état de catégorie done. Affiche aussi le libellé de l'état de la méthode s'il n'y est pas.
+>
+> 4. D-Q7 : oui. Ajoute un encart « Documents à examiner » au tableau de bord par FeatureModule.cockpitCards (dans tes fichiers). Vues génériques : après l'écart EC-09 (coordination).
+>
+> 5. D-8 : retenue. La coordination ajoute au ProjectContext un indicateur « le module a des données pour ce projet » (écart EC-21) ; tu l'utiliseras dans isAvailable quand il sera publié. D-9 : retenue ; la coordination signalera dans le plan de migration un type qui perd un trait (EC-22). D-10 : fait par le chantier G, intégré dans la coordination (89561c8).
+>
+> 6. Demande H-3 du chantier H, transmise car tu es responsable du contrat documents.* : ajoute à documents.importFile un paramètre facultatif de provenance { kind: 'import', importId, sourceLabel }, additif, enregistré comme provenance du document importé. Test d'intégration.
+>
+> Travaux demandés : D-Q13 (valeur par défaut), D-Q6 (libellé de l'état si absent), D-Q7 (encart), H-3 (provenance). La coordination intègre dès maintenant ton commit 162ce8c ; pousse la suite sur ta branche, fusionne origin/claude/cool-curie-c6snmd (≥ 0f3e73a) avant ton compte rendu final, avec npm run verify et npm run licenses. Pas de pull request. Accusé de réception : ajoute « LIV-20260927-D-REP reçu », avec date et heure UTC, au journal de ta fiche.
+
+### LIV-20260927-H-REP — Réponses au chantier H et protocole des questions
+- Expéditeur : coordination. Destinataire : `session_01X5Y37pc8Cgf8nDRpad6wmc`, branche `claude/chantier-h-import`
+  (session active).
+- Objet : protocole des questions ; réponses H-1 à H-6 (`reponses/REP-20260927-0040-H-*`) ; accusé de réception demandé.
+- Déclencheur : `trig_01UQYJ2RRsrFveHqDvXJexMv`, créé à 00:36:25Z, tiré, puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T00:36:29.244204789Z`,
+  `session_id = cse_01X5Y37pc8Cgf8nDRpad6wmc`.
+- Résultat : **livrée**. Accusé de réception : attendu au journal de la fiche H.
+- Texte intégral envoyé :
+
+> Message de la coordination (session session_01DicSTsgHcvBZyier39WbgU, branche claude/cool-curie-c6snmd, commit 0f3e73a) au chantier H — référence LIV-20260927-H-REP.
+>
+> Nouveau protocole des questions : docs/coordination/README.md.
+> - Format de chaque question dans ta fiche : ID stable H-n ; statut exact « en attente d'une réponse » ; ta session et ta branche ; commit ; contexte ; options ; ce qui est bloqué ; ce qui peut continuer.
+> - Réponses : docs/coordination/reponses/.
+> - Accusé de réception : ligne au journal de ta fiche.
+>
+> Réponses à tes demandes (rapports complets : docs/coordination/reponses/REP-20260927-0040-H-<n>.md) :
+> - H-1 : retenue. Rends l'onglet « Imports » permanent. Autorisation limitée : après fusion de origin/claude/cool-curie-c6snmd (≥ 0f3e73a), modifie la seule ligne 176 de tests/e2e/tranche1.spec.ts pour y ajouter « Imports » à sa place, en conservant « Dépendances », ajouté par la coordination (F-7).
+> - H-2 : la coordination ajoute dans ses fichiers les libellés d'historique (« import », « Import », « annulation d'import ») ; ne modifie pas ces fichiers.
+> - H-3 : transmise au chantier D, responsable du contrat documents.* : paramètre facultatif de provenance pour documents.importFile. Garde ta trace de lot en attendant ; n'écris pas dans les fichiers de D.
+> - H-4 : retenue. La coordination ajoute côté service, hors API, une option facultative correlationId pour la mise à jour et la transition, et t'indiquera le commit. Garde import_rows en attendant.
+> - H-5 : hypothèse retenue, réversible. La confirmation explicite de l'aperçu vaut acceptation humaine (règle 5 de CONTRACTS.md), à quatre conditions :
+>   1. l'état visé est montré par ligne ;
+>   2. une ligne qui arrive dans un état terminé d'un type de trait decision est signalée « décision importée comme prise » et demande une case de confirmation distincte ;
+>   3. la provenance, le fichier, la ligne et l'auteur de la confirmation sont enregistrés ;
+>   4. aucune condition de transition n'est contournée.
+>   Qui peut confirmer un import relève des droits (R-03, décision du propriétaire).
+> - H-6 : la coordination met à jour CONTRACTS.md et ARCHITECTURE.md à ton intégration.
+>
+> Rappels : aucune référence à une méthode, une organisation ou un territoire particulier ; branche claude/chantier-h-import uniquement ; pas de pull request ; compte rendu final dans ta fiche avec npm run verify et npm run licenses. Accusé de réception : ajoute « LIV-20260927-H-REP reçu », avec date et heure UTC, au journal de ta fiche.
+
 ## Relances hors coordination (consignées, sans preuve de livraison détenue par la coordination)
 
 - Reprise du chantier B, demandée par le propriétaire le 2026-09-26. Travail constaté sur la branche B, puis intégré

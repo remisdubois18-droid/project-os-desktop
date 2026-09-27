@@ -24,7 +24,9 @@ import type {
   GenerationReport,
   SearchHit,
   SourceCatalog,
+  LibraryEntry,
   TemplateDetail,
+  TemplateOrigin,
   TemplatePreview,
   TemplateSlot,
   TemplateSummary,
@@ -49,13 +51,15 @@ import {
   type DataContext,
 } from '../../../core/documents/sources';
 import type { ReadControl } from '../../../core/documents/wordml';
+import { LIBRARY, libraryTemplate, previewLibrary } from '../../../core/documents/library';
 import { toIsoDate } from '../../../core/domain/dates';
+import { maxSemver } from '../../../core/domain/semver';
 import { newId } from '../../../core/domain/ids';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
-import { adapterFor, adapterOf, MAX_DOCUMENT_BYTES, type DocumentFormatAdapter } from './docx';
+import { adapterFor, adapterOf, MAX_DOCUMENT_BYTES, writeLibraryPackage, type DocumentFormatAdapter } from './docx';
 
 export const DOCUMENT_ENTITY = 'document';
 export const TEMPLATE_ENTITY = 'document_template';
@@ -70,6 +74,8 @@ interface TemplateRow {
   type_key: string;
   format: string;
   archived_at: string | null;
+  origin: TemplateOrigin;
+  origin_ref: string | null;
   created_at: string;
   created_by: string;
   updated_at: string;
@@ -86,6 +92,7 @@ interface TemplateVersionRow {
   sha256: string;
   slots: string;
   problems: string;
+  notices: string;
   bindings: string;
   note: string | null;
   created_at: string;
@@ -236,10 +243,34 @@ export class DocumentService {
 
   /* ============================================================ Méthodes et types */
 
+  /**
+   * Version de référence d'une méthode : la dernière version en service ; si la méthode a été retirée du catalogue
+   * (toutes ses versions dépréciées), la dernière version dépréciée — les projets qui l'utilisent gardent l'usage
+   * complet de leurs modèles (import, adaptation, publication).
+   */
+  private referenceMethodVersion(methodKey: string): string | null {
+    const inService = this.s.methods.latestPublished(methodKey);
+    if (inService) return inService;
+    return maxSemver(this.s.methods.list().filter((m) => m.key === methodKey && m.status === 'deprecated').map((m) => m.version));
+  }
+
   private latestMethodVersion(methodKey: string): string {
-    const v = this.s.methods.latestPublished(methodKey);
+    const v = this.referenceMethodVersion(methodKey);
     if (!v) throw new PosError('VALIDATION', `La méthode « ${methodKey} » n’a aucune version publiée.`);
     return v;
+  }
+
+  /** Association facultative : `null` si le modèle n'est rattaché à aucune méthode. */
+  private association(t: TemplateRow): { methodKey: string; typeKey: string } | null {
+    return t.method_key && t.type_key ? { methodKey: t.method_key, typeKey: t.type_key } : null;
+  }
+
+  private requireAssociation(t: TemplateRow, action: string): { methodKey: string; typeKey: string } {
+    const a = this.association(t);
+    if (!a) {
+      throw new PosError('VALIDATION', `Le modèle « ${t.name} » n’est associé à aucune méthode : associez-le à une méthode et à un type de document pour ${action}.`);
+    }
+    return a;
   }
 
   private documentType(def: MethodDefinition, typeKey: string): ObjectTypeDef {
@@ -287,6 +318,7 @@ export class DocumentService {
       sha256: r.sha256,
       slots: parseJson<TemplateSlot[]>(r.slots, []),
       problems: parseJson<string[]>(r.problems, []),
+      notices: parseJson<string[]>(r.notices, []),
       bindings: parseJson<Binding[]>(r.bindings, []),
       note: r.note,
       createdAt: r.created_at,
@@ -298,7 +330,8 @@ export class DocumentService {
   }
 
   private labels(methodKey: string, typeKey: string): { methodName: string | null; typeLabel: string | null } {
-    const v = this.s.methods.latestPublished(methodKey);
+    if (!methodKey) return { methodName: null, typeLabel: null };
+    const v = this.referenceMethodVersion(methodKey);
     if (!v) return { methodName: null, typeLabel: null };
     const def = this.s.methods.definition(methodKey, v);
     return { methodName: def.name, typeLabel: findType(def, typeKey)?.label ?? null };
@@ -311,9 +344,11 @@ export class DocumentService {
       id: r.id,
       name: r.name,
       description: r.description,
-      methodKey: r.method_key,
-      typeKey: r.type_key,
+      methodKey: r.method_key || null,
+      typeKey: r.type_key || null,
       ...this.labels(r.method_key, r.type_key),
+      origin: r.origin ?? 'imported',
+      originRef: r.origin_ref ?? null,
       format: r.format as TemplateSummary['format'],
       archived: r.archived_at !== null,
       publishedVersion: published.length ? Math.max(...published) : null,
@@ -335,38 +370,67 @@ export class DocumentService {
     return { ...this.toTemplateSummary(r, versions), versions: versions.map((v) => this.toTemplateVersion(v)) };
   }
 
-  /** Copie le fichier source d'un modèle dans l'espace après inspection ; retourne l'inspection. */
-  private storeTemplateFile(sourcePath: string, templateId: string, version: number) {
-    const adapter = adapterFor(sourcePath);
+  /**
+   * Copie un fichier modèle dans l'espace (inspection préalable ; le fichier source n'est jamais modifié). Avec
+   * `anonymize`, la copie conservée est débarrassée des métadonnées identifiantes (retirées : `removed`).
+   */
+  private storeTemplateFile(sourcePath: string, templateId: string, version: number, opts: { anonymize?: boolean | undefined; fileName?: string } = {}) {
+    const adapter = adapterFor(opts.fileName ?? sourcePath);
     fileSize(sourcePath);
-    const inspection = adapter.inspect(sourcePath);
-    const content = readFileSync(sourcePath);
-    const fileName = safeFileName(basename(sourcePath), `modele${adapter.extensions[0]}`);
+    adapter.inspect(sourcePath);
+    const fileName = opts.fileName ?? safeFileName(basename(sourcePath), `modele${adapter.extensions[0]}`);
     const relativePath = `files/documents/modeles/${templateId}/v${version}-${fileName}`;
-    writeFileAtomic(this.abs(relativePath), content, false);
-    return { adapter, inspection, fileName, relativePath, size: content.length, sha: sha256(content) };
+    const target = this.abs(relativePath);
+    let removed: string[] = [];
+    if (opts.anonymize) {
+      mkdirSync(join(target, '..'), { recursive: true });
+      const temp = `${target}.anon`;
+      removeQuietly(temp);
+      try {
+        removed = adapter.anonymizedCopy(sourcePath, temp);
+        writeFileAtomic(target, readFileSync(temp), false);
+      } finally {
+        removeQuietly(temp);
+      }
+    } else {
+      writeFileAtomic(target, readFileSync(sourcePath), false);
+    }
+    const content = readFileSync(target);
+    const inspection = adapter.inspect(target);
+    return { adapter, inspection, fileName, relativePath, size: content.length, sha: sha256(content), removed };
   }
 
-  importTemplate(p: { sourcePath: string; name: string; description?: string | undefined; methodKey: string; typeKey: string }): TemplateDetail {
-    const def = this.s.methods.definition(p.methodKey, this.latestMethodVersion(p.methodKey));
-    const type = this.documentType(def, p.typeKey);
+  private insertTemplate(p: { id: string; name: string; description: string; methodKey: string | null; typeKey: string | null; format: string; origin: TemplateOrigin; originRef: string | null }): void {
+    const now = this.s.now();
+    const who = this.s.actor.name;
+    this.s.db.run(
+      `INSERT INTO document_templates (id, name, description, method_key, type_key, format, archived_at, origin, origin_ref, created_at, created_by, updated_at, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
+      p.id, p.name, p.description, p.methodKey ?? '', p.typeKey ?? '', p.format, p.origin, p.originRef, now, who, now, who,
+    );
+  }
+
+  /** Contrôle d'une association demandée (méthode existante, type de document) ; retourne le libellé du type. */
+  private checkAssociation(methodKey: string, typeKey: string): string {
+    const def = this.s.methods.definition(methodKey, this.latestMethodVersion(methodKey));
+    return this.documentType(def, typeKey).label;
+  }
+
+  importTemplate(p: { sourcePath: string; name: string; description?: string | undefined; methodKey?: string | undefined; typeKey?: string | undefined; anonymize?: boolean | undefined }): TemplateDetail {
+    const typeLabel = p.methodKey && p.typeKey ? this.checkAssociation(p.methodKey, p.typeKey) : null;
     const id = newId();
-    const stored = this.storeTemplateFile(p.sourcePath, id, 1);
+    const stored = this.storeTemplateFile(p.sourcePath, id, 1, { anonymize: p.anonymize });
     try {
       this.s.tx(() => {
-        const now = this.s.now();
-        const who = this.s.actor.name;
-        this.s.db.run(
-          `INSERT INTO document_templates (id, name, description, method_key, type_key, format, archived_at, created_at, created_by, updated_at, updated_by)
-           VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
-          id, p.name, p.description ?? '', p.methodKey, p.typeKey, stored.adapter.format, now, who, now, who,
-        );
+        this.insertTemplate({ id, name: p.name, description: p.description ?? '', methodKey: p.methodKey ?? null, typeKey: p.typeKey ?? null, format: stored.adapter.format, origin: 'imported', originRef: null });
         this.insertTemplateVersion(id, 1, stored, [], null);
-        this.record(null, TEMPLATE_ENTITY, id, 'template_imported', `Modèle « ${p.name} » importé (${type.label}, ${stored.inspection.slots.length} emplacement(s))`, {
+        const where = typeLabel ? typeLabel : 'sans association';
+        this.record(null, TEMPLATE_ENTITY, id, 'template_imported', `Modèle « ${p.name} » importé (${where}, ${stored.inspection.slots.length} emplacement(s))${stored.removed.length ? ' — métadonnées identifiantes retirées de la copie' : ''}`, {
           name: p.name,
-          methodKey: p.methodKey,
-          typeKey: p.typeKey,
+          methodKey: p.methodKey ?? null,
+          typeKey: p.typeKey ?? null,
           fileName: stored.fileName,
+          anonymized: stored.removed,
         });
       });
     } catch (e) {
@@ -376,11 +440,95 @@ export class DocumentService {
     return this.getTemplate(id);
   }
 
+  /* ------------------------------------------------------------ Bibliothèque générique, copie, association */
+
+  library(): LibraryEntry[] {
+    return LIBRARY.map((t) => {
+      const pv = previewLibrary(t);
+      return { key: t.key, version: t.version, name: t.name, description: t.description, slots: pv.slots, paragraphs: pv.paragraphs };
+    });
+  }
+
+  addFromLibrary(p: { libraryKey: string; name?: string | undefined }): TemplateDetail {
+    const lib = libraryTemplate(p.libraryKey);
+    if (!lib) throw new PosError('NOT_FOUND', 'Ce modèle ne figure pas (ou plus) dans la bibliothèque de cette version de l’application.', { key: p.libraryKey });
+    const id = newId();
+    const fileName = safeFileName(`${lib.name}.docx`);
+    const dir = this.abs(`files/documents/modeles/${id}`);
+    mkdirSync(dir, { recursive: true });
+    const built = join(dir, '.bibliotheque.docx');
+    removeQuietly(built);
+    let stored: ReturnType<DocumentService['storeTemplateFile']>;
+    try {
+      writeLibraryPackage(lib, built);
+      stored = this.storeTemplateFile(built, id, 1, { fileName });
+    } finally {
+      removeQuietly(built);
+    }
+    const name = p.name ?? lib.name;
+    try {
+      this.s.tx(() => {
+        this.insertTemplate({ id, name, description: lib.description, methodKey: null, typeKey: null, format: stored.adapter.format, origin: 'library', originRef: `${lib.key} v${lib.version}` });
+        this.insertTemplateVersion(id, 1, stored, [], null);
+        this.record(null, TEMPLATE_ENTITY, id, 'template_added_from_library', `Modèle « ${name} » ajouté depuis la bibliothèque générique (copie propre à l’espace, sans association)`, {
+          libraryKey: lib.key,
+          libraryVersion: lib.version,
+        });
+      });
+    } catch (e) {
+      removeQuietly(this.abs(stored.relativePath));
+      throw e;
+    }
+    return this.getTemplate(id);
+  }
+
+  copyTemplate(p: { templateId: string; versionId?: string | undefined; name: string; detach?: boolean | undefined; anonymize?: boolean | undefined }): TemplateDetail {
+    const src = this.templateRow(p.templateId);
+    const versions = this.templateVersions(src.id);
+    const v = p.versionId ? versions.find((x) => x.id === p.versionId) : versions[versions.length - 1];
+    if (!v) throw new PosError('NOT_FOUND', 'Version de modèle introuvable.', { versionId: p.versionId });
+    const path = this.templateFile(v);
+    const keep = !p.detach ? this.association(src) : null;
+    const id = newId();
+    const stored = this.storeTemplateFile(path, id, 1, { anonymize: p.anonymize, fileName: v.file_name });
+    const bindings = keep ? parseJson<Binding[]>(v.bindings, []).filter((b) => stored.inspection.slots.some((x) => x.slot === b.slot && x.kind === b.kind)) : [];
+    try {
+      this.s.tx(() => {
+        this.insertTemplate({ id, name: p.name, description: src.description, methodKey: keep?.methodKey ?? null, typeKey: keep?.typeKey ?? null, format: src.format, origin: 'copy', originRef: `${src.name} v${v.version}` });
+        this.insertTemplateVersion(id, 1, stored, bindings, null);
+        this.record(null, TEMPLATE_ENTITY, id, 'template_copied', `Modèle « ${p.name} » créé par copie de « ${src.name} » v${v.version}${keep ? '' : ' (sans association)'}${stored.removed.length ? ' — métadonnées identifiantes retirées' : ''}`, {
+          sourceTemplateId: src.id,
+          sourceVersion: Number(v.version),
+          anonymized: stored.removed,
+        });
+      });
+    } catch (e) {
+      removeQuietly(this.abs(stored.relativePath));
+      throw e;
+    }
+    return this.getTemplate(id);
+  }
+
+  associateTemplate(p: { templateId: string; methodKey: string; typeKey: string }): TemplateDetail {
+    const typeLabel = this.checkAssociation(p.methodKey, p.typeKey);
+    this.s.tx(() => {
+      const t = this.templateRow(p.templateId);
+      if (t.method_key === p.methodKey && t.type_key === p.typeKey) return;
+      if (this.templateVersions(t.id).some((v) => v.status === 'published')) {
+        throw new PosError('CONFLICT', 'Ce modèle a déjà des versions publiées pour une autre association : copiez-le pour l’associer à une autre méthode (l’original et ses documents restent inchangés).');
+      }
+      this.s.db.run('UPDATE document_templates SET method_key = ?, type_key = ? WHERE id = ?', p.methodKey, p.typeKey, t.id);
+      this.touchTemplate(t.id);
+      this.record(null, TEMPLATE_ENTITY, t.id, 'template_associated', `Modèle « ${t.name} » associé à la méthode ${p.methodKey} (${typeLabel})`, { methodKey: p.methodKey, typeKey: p.typeKey });
+    });
+    return this.getTemplate(p.templateId);
+  }
+
   private insertTemplateVersion(templateId: string, version: number, stored: ReturnType<DocumentService['storeTemplateFile']>, bindings: Binding[], note: string | null): string {
     const vid = newId();
     this.s.db.run(
-      `INSERT INTO document_template_versions (id, template_id, version, status, file_name, relative_path, size, sha256, slots, problems, bindings, note, created_at, created_by)
-       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO document_template_versions (id, template_id, version, status, file_name, relative_path, size, sha256, slots, problems, notices, bindings, note, created_at, created_by)
+       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       vid,
       templateId,
       version,
@@ -390,6 +538,7 @@ export class DocumentService {
       stored.sha,
       JSON.stringify(stored.inspection.slots),
       JSON.stringify(stored.inspection.problems),
+      JSON.stringify([...stored.inspection.notices, ...(stored.removed.length ? [`Métadonnées identifiantes retirées de cette copie : ${stored.removed.join(' ; ')}.`] : [])]),
       JSON.stringify(bindings),
       note,
       this.s.now(),
@@ -466,16 +615,27 @@ export class DocumentService {
 
   private issuesFor(v: TemplateVersionRow, t: TemplateRow, def: MethodDefinition): BindingIssue[] {
     const fileProblems: BindingIssue[] = parseJson<string[]>(v.problems, []).map((m) => ({ slot: null, severity: 'error', message: m }));
-    return [...fileProblems, ...validateBindings(parseJson<Binding[]>(v.bindings, []), parseJson<TemplateSlot[]>(v.slots, []), { def, docTypeKey: t.type_key })];
+    return [...fileProblems, ...validateBindings(parseJson<Binding[]>(v.bindings, []), parseJson<TemplateSlot[]>(v.slots, []), { def, docTypeKey: this.requireAssociation(t, 'valider ses correspondances').typeKey })];
   }
 
   validateBindingsOf(versionId: string, methodVersion?: string): BindingValidation {
     const v = this.versionRow(versionId);
     const t = this.templateRow(v.template_id);
-    const version = methodVersion ?? this.latestMethodVersion(t.method_key);
-    const def = this.s.methods.definition(t.method_key, version);
+    const a = this.association(t);
+    if (!a) {
+      // Modèle conservé sans association : rien n'est bloqué, seule la publication attend une association.
+      return {
+        versionId,
+        methodKey: '',
+        methodVersion: '',
+        issues: [{ slot: null, severity: 'error', message: 'Modèle sans association : associez-le à une méthode et à un type de document pour relier ses emplacements et le publier.' }],
+        valid: false,
+      };
+    }
+    const version = methodVersion ?? this.latestMethodVersion(a.methodKey);
+    const def = this.s.methods.definition(a.methodKey, version);
     const issues = this.issuesFor(v, t, def);
-    return { versionId, methodKey: t.method_key, methodVersion: version, issues, valid: !issues.some((i) => i.severity === 'error') };
+    return { versionId, methodKey: a.methodKey, methodVersion: version, issues, valid: !issues.some((i) => i.severity === 'error') };
   }
 
   /** Modèles publiés d'une méthode dont les correspondances ne tiennent plus dans une version (brouillon compris). */
@@ -491,13 +651,14 @@ export class DocumentService {
     return out;
   }
 
-  publishTemplateVersion(versionId: string): TemplateDetail {
+  publishTemplateVersion(versionId: string, methodVersion?: string): TemplateDetail {
     const templateId = this.s.tx(() => {
       const v = this.versionRow(versionId);
       if (v.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version du modèle est déjà publiée.');
       const t = this.templateRow(v.template_id);
       if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant de publier.');
-      const validation = this.validateBindingsOf(v.id);
+      this.requireAssociation(t, 'le publier');
+      const validation = this.validateBindingsOf(v.id, methodVersion);
       const errors = validation.issues.filter((i) => i.severity === 'error');
       if (errors.length) {
         throw new PosError(
@@ -566,7 +727,9 @@ export class DocumentService {
       return { versionId, mode: 'sample', paragraphs: out.paragraphs, report: this.report(t, v, null, out.report, [], {}, []) };
     }
     const project = this.s.projects.get(projectId);
-    if (project.methodKey !== t.method_key) throw new PosError('VALIDATION', 'Ce modèle n’est pas rattaché à la méthode de ce projet.');
+    if (project.methodKey !== this.requireAssociation(t, 'le prévisualiser avec les données d’un projet').methodKey) {
+      throw new PosError('VALIDATION', 'Ce modèle n’est pas rattaché à la méthode de ce projet.');
+    }
     const def = this.s.projects.methodOf(project);
     const type = this.documentType(def, t.type_key);
     const built = buildRenderModel(bindings, this.dataContext(project, def, type, null, null));
@@ -578,7 +741,7 @@ export class DocumentService {
     t: TemplateRow | null,
     v: TemplateVersionRow | null,
     methodVersion: string | null,
-    rendered: { filled: string[]; missing: { slot: string; rowKey: string | null; column: string | null; label: string }[]; unbound: string[] },
+    rendered: { filled: string[]; missing: { slot: string; rowKey: string | null; column: string | null; label: string }[]; unbound: string[]; leftover?: string[] },
     issues: BindingIssue[],
     rows: Record<string, string[]>,
     missingWithReasons: GenerationReport['missing'],
@@ -596,7 +759,14 @@ export class DocumentService {
       methodVersion,
       filled: rendered.filled,
       missing,
-      issues: issues.filter((i) => i.severity === 'error'),
+      issues: [
+        ...issues.filter((i) => i.severity === 'error'),
+        ...(rendered.leftover ?? []).map<BindingIssue>((x) => ({
+          slot: null,
+          severity: 'error',
+          message: `Emplacement non remplacé, laissé tel quel dans le document : ${x} (lien, révision, champ ou saut de ligne dans le modèle).`,
+        })),
+      ],
       lists: Object.entries(rows).map(([slot, r]) => ({ slot, label: bindings.find((b) => b.slot === slot)?.label ?? slot, rows: r.length })),
     };
   }
@@ -630,8 +800,10 @@ export class DocumentService {
     const project = this.s.projects.get(item.projectId);
     const def = this.s.projects.methodOf(project);
     const type = findType(def, item.typeKey);
-    if (!type?.traits.includes('document')) throw new PosError('VALIDATION', 'Cet élément n’est pas un document géré.');
-    return { item, project, def, type, details: this.details(item.id) };
+    const details = this.details(item.id);
+    // Un document déjà géré reste accessible (versions, consultation, archivage) même si la méthode a évolué.
+    if (!type || (!type.traits.includes('document') && !details)) throw new PosError('VALIDATION', 'Cet élément n’est pas un document géré.');
+    return { item, project, def, type, details };
   }
 
   private assertDocWritable(c: { item: Item; project: Project; details: DetailsRow | undefined }): void {
@@ -673,16 +845,19 @@ export class DocumentService {
     const type = findType(def, item.typeKey);
     const latest = versions[versions.length - 1];
     const template = details?.template_id ? this.s.db.get<TemplateRow>('SELECT * FROM document_templates WHERE id = ?', details.template_id) : undefined;
+    const category = stateCategory(def, item.typeKey, item.state);
+    const validated = category === 'done' ? this.lastValidatedVersion(item, def, versions) : null;
     return {
       item,
       typeLabel: type?.label ?? item.typeKey,
       stateLabel: findState(findWorkflow(def, item.typeKey), item.state)?.label ?? item.state,
-      category: stateCategory(def, item.typeKey, item.state),
+      category,
       templateId: details?.template_id ?? null,
       templateName: template?.name ?? null,
       currentVersion: latest ? Number(latest.version) : null,
       archived: !!details?.archived_at,
       workingCopy: this.workingStatus(details, latest),
+      awaitingReview: validated !== null && latest !== undefined && Number(latest.version) > validated,
       updatedAt: latest && latest.created_at > item.updatedAt ? latest.created_at : item.updatedAt,
     };
   }
@@ -691,9 +866,12 @@ export class DocumentService {
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
     const typeKeys = typesWithTrait(def, 'document').map((t) => t.key);
-    if (typeKeys.length === 0) return [];
+    // Conservation : un document déjà géré reste listé même si son type n'a plus le trait « document ».
+    const managed = new Set(this.s.db.all<{ document_id: string }>('SELECT document_id FROM document_details WHERE project_id = ?', projectId).map((r) => r.document_id));
+    if (typeKeys.length === 0 && managed.size === 0) return [];
     return this.s.items
-      .list({ projectId, typeKeys })
+      .list({ projectId })
+      .filter((i) => typeKeys.includes(i.typeKey) || managed.has(i.id))
       .map((item) => this.summary(item, def, this.details(item.id), this.versionRows(item.id)))
       .filter((d) => includeArchived || !d.archived)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -810,7 +988,7 @@ export class DocumentService {
     }
   }
 
-  generate(p: { projectId: string; templateId: string; documentId?: string | undefined; title?: string | undefined; fields?: FieldValues | undefined }): {
+  generate(p: { projectId: string; templateId: string; documentId?: string | undefined; title?: string | undefined; fields?: FieldValues | undefined; templateVersion?: number | undefined }): {
     document: DocumentDetail;
     version: DocumentVersion;
     report: GenerationReport;
@@ -821,10 +999,14 @@ export class DocumentService {
     try {
       const result = this.s.tx(() => {
         const t = this.templateRow(p.templateId);
-        if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé.');
+        if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le pour l’utiliser de nouveau.');
+        this.requireAssociation(t, 'générer un document');
         const published = this.templateVersions(t.id).filter((v) => v.status === 'published');
-        const tv = published[published.length - 1];
-        if (!tv) throw new PosError('VALIDATION', `Le modèle « ${t.name} » n’a aucune version publiée.`);
+        // Projet historique : une version publiée antérieure peut être choisie explicitement.
+        const tv = p.templateVersion ? published.find((v) => Number(v.version) === p.templateVersion) : published[published.length - 1];
+        if (!tv) {
+          throw new PosError('VALIDATION', p.templateVersion ? `Le modèle « ${t.name} » n’a pas de version publiée ${p.templateVersion}.` : `Le modèle « ${t.name} » n’a aucune version publiée.`);
+        }
         const project = this.s.projects.get(p.projectId);
         this.s.projects.assertWritable(project);
         if (project.methodKey !== t.method_key) throw new PosError('VALIDATION', `Le modèle « ${t.name} » est rattaché à une autre méthode que celle du projet.`);

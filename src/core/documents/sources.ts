@@ -408,13 +408,16 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
   return out;
 }
 
-/** Données d'exemple pour l'aperçu d'un modèle : le libellé de chaque source, entre chevrons. */
+/**
+ * Données d'exemple pour l'aperçu d'un modèle : le libellé de chaque source reliée, ou le nom neutre de l'emplacement
+ * s'il n'est pas encore relié (modèle de bibliothèque, modèle sans association), entre chevrons.
+ */
 export function sampleRenderModel(bindings: Binding[], slots: TemplateSlot[]): RenderModel {
   const model: RenderModel = { scalars: {}, lists: {} };
   for (const s of slots) {
     const b = bindings.find((x) => x.slot === s.slot);
     if (s.kind === 'scalar') {
-      model.scalars[s.slot] = b && b.kind === 'scalar' ? { text: `‹${b.label}›`, label: b.label } : { text: null, label: `${s.slot} (sans correspondance)` };
+      model.scalars[s.slot] = b && b.kind === 'scalar' ? { text: `‹${b.label}›`, label: b.label } : { text: `‹${s.slot}›`, label: s.slot };
     } else {
       const lb = b && b.kind === 'list' ? b : null;
       model.lists[s.slot] = {
@@ -424,7 +427,7 @@ export function sampleRenderModel(bindings: Binding[], slots: TemplateSlot[]): R
           cells: Object.fromEntries(
             s.columns.map((c) => {
               const col = lb?.columns.find((x) => x.column === c);
-              return [c, col ? { text: `‹${col.label} ${n}›`, label: col.label } : { text: null, label: `${s.slot}.${c} (sans correspondance)` }];
+              return [c, col ? { text: `‹${col.label} ${n}›`, label: col.label } : { text: `‹${s.slot}.${c} ${n}›`, label: `${s.slot}.${c}` }];
             }),
           ),
         })),
