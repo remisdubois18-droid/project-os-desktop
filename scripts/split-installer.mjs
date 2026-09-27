@@ -1,17 +1,23 @@
 // Découpe l'installateur Windows en morceaux de moins de 30 Mo (limite de transfert de fichiers vers
 // l'utilisateur) et produit un script de réassemblage Windows qui vérifie l'empreinte SHA-256.
-// Usage : node scripts/split-installer.mjs  (après npm run dist:win) → release/parts/
+// Usage : node scripts/split-installer.mjs [release/Project-OS-Setup-<version>.exe]  (après npm run dist:win)
+//         → release/parts/ ; sans argument : l'installateur le plus récent de release/.
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 
 const PART_SIZE = 28 * 1024 * 1024;
-const exe = readdirSync('release').find((f) => /^Project-OS-Setup-.*\.exe$/.test(f));
-if (!exe) {
+const candidates = readdirSync('release')
+  .filter((f) => /^Project-OS-Setup-.*\.exe$/.test(f))
+  .map((f) => join('release', f))
+  .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+const source = process.argv[2] ?? candidates[0];
+if (!source) {
   console.error('Aucun installateur dans release/ : lancez « npm run dist:win ».');
   process.exit(1);
 }
-const data = readFileSync(join('release', exe));
+const exe = basename(source);
+const data = readFileSync(source);
 const hash = createHash('sha256').update(data).digest('hex').toUpperCase();
 const out = join('release', 'parts');
 rmSync(out, { recursive: true, force: true });
