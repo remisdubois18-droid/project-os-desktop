@@ -18,7 +18,7 @@ import type {
 } from '../../../core/contracts/api/connectors';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
-import { DECISION_LABELS, DIRECTION_LABELS, MASTER_LABELS, RESOLUTION_LABELS, ROW_KIND_LABELS, STATUS_LABELS, STATUS_TONES } from './labels';
+import { SYNC_DECISION_LABELS, SYNC_DIRECTION_LABELS, SYNC_MASTER_LABELS, SYNC_RESOLUTION_LABELS, SYNC_ROW_KIND_LABELS, SYNC_STATUS_LABELS, SYNC_STATUS_TONES } from './labels';
 import { CountsList } from './SyncHistory';
 
 export function SyncPanel({ connection, onClose }: { connection: ConnectorSummary; onClose: () => void }) {
@@ -217,10 +217,10 @@ function SyncRowView({
       <td>
         <div>{row.ref ?? ''}</div>
         <div>{row.title}</div>
-        <div className="muted">{ROW_KIND_LABELS[row.kind]}</div>
+        <div className="muted">{SYNC_ROW_KIND_LABELS[row.kind]}</div>
       </td>
       <td>
-        <Badge tone={STATUS_TONES[row.status]}>{STATUS_LABELS[row.status]}</Badge>
+        <Badge tone={SYNC_STATUS_TONES[row.status]}>{SYNC_STATUS_LABELS[row.status]}</Badge>
         {row.state && (
           <div className="muted">
             Statut : {row.state.from} → {row.state.steps.join(' → ')}
@@ -233,7 +233,7 @@ function SyncRowView({
             {row.changes.map((c) => (
               <div key={c.target}>
                 <dt>
-                  {c.label} <span className="muted">(maître : {MASTER_LABELS[c.master]})</span>
+                  {c.label} <span className="muted">(maître : {SYNC_MASTER_LABELS[c.master]})</span>
                 </dt>
                 <dd>
                   {c.direction === 'conflict' ? (
@@ -243,7 +243,7 @@ function SyncRowView({
                   ) : (
                     <>
                       {c.direction === 'to_project' ? `« ${c.project} » → « ${c.result} »` : c.direction === 'to_file' ? `« ${c.file} » → « ${c.result} »` : c.file}{' '}
-                      <span className="muted">({DIRECTION_LABELS[c.direction]})</span>
+                      <span className="muted">({SYNC_DIRECTION_LABELS[c.direction]})</span>
                     </>
                   )}
                   {c.note && <div className="muted">{c.note}</div>}
@@ -256,7 +256,7 @@ function SyncRowView({
                       </legend>
                       {(['project', 'file', 'ignore'] as ConnectorResolution[]).map((r) => (
                         <label key={r}>
-                          <input type="radio" name={c.conflictId!} checked={(choices.conflicts?.[c.conflictId!] ?? c.resolution) === r} onChange={() => onResolve(c.conflictId!, r)} /> {RESOLUTION_LABELS[r]}
+                          <input type="radio" name={c.conflictId!} checked={(choices.conflicts?.[c.conflictId!] ?? c.resolution) === r} onChange={() => onResolve(c.conflictId!, r)} /> {SYNC_RESOLUTION_LABELS[r]}
                         </label>
                       ))}
                     </fieldset>
@@ -272,7 +272,7 @@ function SyncRowView({
           <select aria-label={`Décision pour ${name}`} value={choices.rows?.[row.id] ?? row.decision ?? ''} onChange={(e) => onDecide(row.id, e.target.value as ConnectorRowDecision)}>
             {row.allowed.map((d) => (
               <option key={d} value={d}>
-                {DECISION_LABELS[d]}
+                {SYNC_DECISION_LABELS[d]}
               </option>
             ))}
           </select>
