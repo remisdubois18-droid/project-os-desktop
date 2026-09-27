@@ -399,3 +399,15 @@ describe('agenda : caractères de contrôle', () => {
     expect(escapeText('a\u0000b\u0007c\u001fd\u007fe\tf')).toBe('abcde\tf');
   });
 });
+
+describe('limite d’écriture (NOUVEAU-J-8)', () => {
+  it('5 000 lignes après réécriture acceptées, 5 001 refusées', () => {
+    const lines = ['Titre;Échéance;Statut', ...Array.from({ length: 4999 }, (_, i) => `Tâche ${i};;À faire`)];
+    const t = readTable(lines.join('\r\n'), ';');
+    const cfg: SpreadsheetConfig = { typeKey: 'action', idColumn: 'Référence', fields: [{ target: 'title', column: 'Titre', master: 'project' }, { target: 'field:echeance', column: 'Échéance', master: 'file' }, { target: 'state', column: 'Statut', master: 'file' }] };
+    const one = [item({ title: 'Nouvelle A' })];
+    expect(planSheetSync(input({ first: true, config: cfg, table: t, items: one })).problems).toEqual([]);
+    const two = [...one, item({ title: 'Nouvelle B' })];
+    expect(planSheetSync(input({ first: true, config: cfg, table: t, items: two })).problems).toEqual(['Le fichier réécrit compterait 5001 lignes : la limite est de 5000.']);
+  });
+});

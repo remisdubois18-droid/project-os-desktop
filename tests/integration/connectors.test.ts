@@ -5,7 +5,8 @@
  * ligne seulement, empreinte, échec au milieu sans effet partiel et reprise, projet clôturé refusé, décision prise
  * confirmée à part, agenda ICS aux identifiants stables, persistance après réouverture.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -13,6 +14,7 @@ import type { ConnectorAnalysis, SpreadsheetConfig, SyncChoices } from '../../sr
 import { unfoldIcs } from '../../src/core/connectors';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
 import { decodeBytes, encodeWindows1252, readTable } from '../../src/core/imports';
+import { writeExchange } from '../../src/backend/modules/connectors/files';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -364,7 +366,8 @@ describe('agenda ICS', () => {
 });
 
 describe('relance (C-J-5 à C-J-11)', () => {
-  type Db = { exec: (q: string) => void };
+  type Db = { exec: (q: string) => void; all: <T>(q: string, ...a: unknown[]) => T[]; run: (q: string, ...a: unknown[]) => void };
+  const links = (id: string) => db().all('SELECT * FROM connector_links WHERE connection_id = ? ORDER BY entry_key', id);
   const db = () => (app as unknown as { session: { db: Db } }).session.db;
 
   it('échec au milieu des écritures du noyau : rien n’est modifié (objets, liens, fichier), cause tracée, reprise', async () => {
@@ -378,11 +381,13 @@ describe('relance (C-J-5 à C-J-11)', () => {
     // La deuxième écriture du noyau échoue (déclencheur de test) après la première.
     db().exec(`CREATE TEMP TRIGGER echec_test BEFORE UPDATE ON items WHEN NEW.id = '${a2.id}' BEGIN SELECT RAISE(ABORT, 'panne simulée'); END;`);
     const before = await snapshot();
+    const linksBefore = links(c.id);
     const err = await apply(c.id, a).catch((e) => e);
     expect(err).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('panne simulée') });
     const after = await snapshot();
     expect(after.items).toEqual(before.items);
     expect(after.file).toEqual(before.file);
+    expect(links(c.id)).toEqual(linksBefore);
     expect((await app.call('connectors.syncs', { connectionId: c.id }))[0]).toMatchObject({ outcome: 'failed', error: expect.stringContaining('panne simulée') });
     db().exec('DROP TRIGGER echec_test');
     await apply(c.id, await analyse(c.id));
@@ -451,5 +456,100 @@ describe('relance (C-J-5 à C-J-11)', () => {
     const failed = (await app.call('connectors.syncs', { connectionId: c.id }))[0]!;
     expect(failed.outcome).toBe('failed');
     expect(readdirSync(join(wsDir, 'files', 'connectors', c.id))).not.toContain(failed.id);
+  });
+});
+
+describe('relance 2 (NOUVEAU-J-5 à J-8)', () => {
+  type Db = { exec: (q: string) => void; run: (q: string, ...a: unknown[]) => void };
+  const db = () => (app as unknown as { session: { db: Db } }).session.db;
+  const asciiCfg: SpreadsheetConfig = { typeKey: 'action', idColumn: 'Ref', fields: [{ target: 'title', column: 'Titre', master: 'project' }] };
+
+  it('fichier ASCII sans BOM et caractères accentués : Windows-1252 choisi et annoncé avant confirmation ; hors Windows-1252 : UTF-8 avec BOM', async () => {
+    await action('Reunion de lancement');
+    writeFileSync(file, 'Ref;Titre\r\n');
+    const c = await connect(asciiCfg);
+    await apply(c.id, await analyse(c.id));
+    expect(readFileSync(file).every((b) => b < 0x80)).toBe(true);
+    await action('Réunion de clôture');
+    const a = await analyse(c.id);
+    expect(a.warnings).toEqual(expect.arrayContaining([expect.stringContaining('sera réécrit en Windows-1252')]));
+    await apply(c.id, a);
+    const bytes = new Uint8Array(readFileSync(file));
+    expect(decodeBytes(bytes)).toMatchObject({ encoding: 'windows-1252', bom: false });
+    expect(decodeBytes(bytes).text).toContain('Réunion de clôture');
+
+    const ics = join(env.root, 'echange', 'autre.csv');
+    writeFileSync(ics, 'Ref;Titre\r\n');
+    const d = await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Autre', filePath: ics, spreadsheet: { ...asciiCfg, typeKey: 'decision' } });
+    await app.call('items.create', { projectId, typeKey: 'decision', title: 'Choix Ω' });
+    const b = await analyse(d.id);
+    expect(b.warnings).toEqual(expect.arrayContaining([expect.stringContaining('sera réécrit en UTF-8 avec BOM')]));
+    await apply(d.id, b);
+    expect(decodeBytes(new Uint8Array(readFileSync(ics)))).toMatchObject({ encoding: 'utf-8', bom: true });
+  });
+
+  it('modification de la connexion sans `valueMappings` (API) : correspondances gardées ; objet vide : retirées explicitement', async () => {
+    const c = await connect({ ...CONFIG, valueMappings: { state: { Suspendue: 'bloquee' } } });
+    const kept = await app.call('connectors.update', { id: c.id, rev: c.rev, spreadsheet: CONFIG });
+    expect(kept.spreadsheet?.valueMappings).toEqual({ state: { Suspendue: 'bloquee' } });
+    const cleared = await app.call('connectors.update', { id: c.id, rev: kept.rev, spreadsheet: { ...CONFIG, valueMappings: {} } });
+    expect(cleared.spreadsheet?.valueMappings).toEqual({});
+  });
+
+  it('dossier devenu un lien vers l’espace : refus à l’analyse et à l’application', async () => {
+    const dir = join(env.root, 'externe');
+    mkdirSync(dir);
+    const path = join(dir, 'suivi.csv');
+    const c = await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Externe', filePath: path, spreadsheet: CONFIG });
+    const ok = await analyse(c.id);
+    renameSync(dir, `${dir}-ancien`);
+    symlinkSync(wsDir, dir);
+    const a = await analyse(c.id);
+    expect(a.problems[0]).toContain('désormais dans le dossier de l’espace');
+    await expect(apply(c.id, ok)).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(existsSync(join(wsDir, 'suivi.csv'))).toBe(false);
+  });
+
+  it('échec après l’écriture du fichier : version précédente remise en place, sa copie retirée, échec tracé', async () => {
+    await action('Recenser');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    await action('Choisir');
+    const before = readFileSync(file);
+    // L'événement d'une synchronisation réussie est refusé (déclencheur de test) : l'échec survient après le renommage.
+    db().exec(`CREATE TEMP TRIGGER echec_evenement BEFORE INSERT ON events WHEN NEW.entity_kind = 'connector_sync' AND NEW.data NOT LIKE '%"error"%' BEGIN SELECT RAISE(ABORT, 'panne après écriture'); END;`);
+    const err = await apply(c.id, await analyse(c.id)).catch((e) => e);
+    expect(err.message).toContain('panne après écriture');
+    expect(readFileSync(file)).toEqual(before);
+    const failed = (await app.call('connectors.syncs', { connectionId: c.id }))[0]!;
+    expect(failed).toMatchObject({ outcome: 'failed' });
+    expect(existsSync(join(wsDir, 'files', 'connectors', c.id, failed.id))).toBe(false);
+    db().exec('DROP TRIGGER echec_evenement');
+  });
+
+  it('échec de la restauration : la cause est rendue (copie laissée dans l’espace)', () => {
+    const target = join(env.root, 'echange', 'r.csv');
+    writeFileSync(target, 'avant');
+    const backup = join(env.root, 'copies', 'sync', 'avant-r.csv');
+    const w = writeExchange(target, 'après', createHash('sha256').update('avant').digest('hex'), backup);
+    rmSync(backup);
+    expect(w.restore()).toContain('n’a pas pu être remise en place');
+  });
+
+  it('commentaire de transition : il dit venir de la synchronisation confirmée', async () => {
+    const a1 = await action('Recenser');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    editSheet((rows) => [rows[0]!, [a1.ref, 'Recenser', '', '', 'En cours']]);
+    await apply(c.id, await analyse(c.id));
+    const ev = (await app.call('history.list', { projectId, limit: 20 })).find((e) => e.action === 'transitioned')!;
+    expect(ev.data).toMatchObject({ comment: 'Synchronisation confirmée de « Suivi partagé » : statut repris de « suivi.csv »' });
+  });
+
+  it('refus d’un classeur XLSX à l’analyse (chemin enregistré avant la règle), avec le message de la création', async () => {
+    const c = await connect();
+    db().run('UPDATE connector_connections SET file_path = ? WHERE id = ?', join(env.root, 'echange', 'suivi.xlsx'), c.id);
+    const a = await analyse(c.id);
+    expect(a.problems).toEqual(['Le tableur d’échange s’écrit en CSV : enregistrez la feuille au format CSV depuis votre tableur, puis choisissez ce fichier.']);
   });
 });
