@@ -6,6 +6,7 @@
  */
 import { realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { PosError } from '../../core/contracts/errors';
 
 /** Chemin réel de `path`, même s'il n'existe pas encore : l'ancêtre existant le plus proche est résolu. */
 export function realPathOf(path: string): string {
@@ -34,4 +35,13 @@ export function isWithinDirectory(directory: string, target: string, opts: { str
   const rel = relative(fold(realPathOf(directory)), fold(realPathOf(target)));
   if (rel === '') return !opts.strict;
   return !isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`);
+}
+
+/**
+ * Chemin complet exigé pour un fichier choisi par l'utilisateur (CH-29 : règle unique des packs de méthode et des
+ * extensions) ; `example` illustre le chemin attendu dans le message (ex. `C:\\Dossier\\methode.json`).
+ */
+export function requireAbsolute(path: string, example: string): string {
+  if (!isAbsolute(path)) throw new PosError('VALIDATION', `Indiquez le chemin complet du fichier (par exemple ${example}).`);
+  return resolve(path);
 }

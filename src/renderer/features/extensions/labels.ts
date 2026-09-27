@@ -1,5 +1,6 @@
 /** Libellés de la section « Extensions » (UC-38). */
 import type { ContributionAction, ExtensionContributionKind, ExtensionFindingSeverity, ExtensionInstallMode, ExtensionState } from '../../../core/contracts/api/extensions';
+import { METHOD_STATUS_LABELS as COMMON_METHOD_STATUS_LABELS } from '../projects/method-choices';
 
 export const STATE_LABELS: Record<ExtensionState, string> = { active: 'Active', disabled: 'Désactivée', uninstalled: 'Désinstallée' };
 export const STATE_TONES: Record<ExtensionState, string> = { active: 'success', disabled: 'warning', uninstalled: 'neutral' };
@@ -14,12 +15,8 @@ export const MODE_LABELS: Record<ExtensionInstallMode, string> = {
 };
 export const SEVERITY_LABELS: Record<ExtensionFindingSeverity, string> = { blocking: 'Bloquant', warning: 'Attention', info: 'Information' };
 export const SEVERITY_BANNERS: Record<ExtensionFindingSeverity, string> = { blocking: 'banner-error', warning: 'banner-warning', info: 'banner-info' };
-export const METHOD_STATUS_LABELS: Record<string, string> = {
-  published: 'Publiée',
-  deprecated: 'Dépréciée',
-  draft: 'Brouillon',
-  missing: 'Absente de l’espace',
-};
+/** Statut d'une méthode apportée : libellés communs du statut d'une version (CH-29), plus « absente de l'espace ». */
+export const METHOD_STATUS_LABELS: Record<string, string> = { ...COMMON_METHOD_STATUS_LABELS, missing: 'Absente de l’espace' };
 
 export const FILE_FILTERS = [{ name: 'Extension Project OS', extensions: ['posext', 'zip'] }];
 
