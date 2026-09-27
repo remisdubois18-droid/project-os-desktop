@@ -378,3 +378,11 @@ l'archive compressée n'est connue qu'après écriture (refus tracé, aucune arc
 - LIV-20260927-0838-I-CLOTURE reçu le 2026-09-27 à 08:38:26Z (dépôt de la notification) ; accusé écrit à 2026-09-27T08:38:48Z
   (`date -u`). Chantier I clos pour cette vague : les fichiers du module extensions passent sous la responsabilité de
   la coordination ; NOUVEAU-R5-1 à R5-5 repris par elle. Dernier commit de la branche : cet accusé (fiche seule).
+- 2026-09-27 — **Annotation de la coordination** (fiche close, revue du moment C de la relance 5) : « détail technique
+  dans l'événement » (tableau de la relance 5, NOUVEAU-R4-3) n'était plus exact sur l'assemblage, l'aide commune
+  (`dd5ecac`) rendant une erreur déjà expliquée ; rétabli par la coordination (`8a73345`, NOUVEAU-R5-1). « Un message
+  en français qui dit que rien n'a été créé » vaut pour les échecs d'écriture et de contrôle ; un échec de
+  `studio.exportPack` garde son propre message. Les mentions « anonymisation proposée », « copie anonymisée » ou
+  « modèle non anonymisé » des sections de mission et des premières relances désignent le retrait des métadonnées
+  identifiantes, qui ne rend pas un modèle anonyme (EC-33 : contenu visible à relire). Accusé de clôture intégré
+  (`cff2f09`).
