@@ -138,14 +138,16 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await app.close();
 });
 
-test('capacité : deux ressources dont les noms ne diffèrent que par un accent restent distinctes (méthode fournie)', async () => {
+test('capacité : deux ressources dont les noms ne diffèrent que par un accent restent distinctes', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Accents');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Accents'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  // Les méthodes fournies n'ont plus de charge d'exemple (retrait avant diffusion) : méthode de test publiée explicitement.
+  await publishTestMethod(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
-  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('radio', { name: /Méthode de test finance/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet accents');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
