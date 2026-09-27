@@ -318,3 +318,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0327-J-REP reçu ») ; la réception
   de LIV-20260927-0248-J-EC21 est consignée par J (`6245a49`).
 
+### LIV-20260927-0339-I-EC31 — Contenu actif des modèles (complément de la relance de I)
+- Expéditeur : coordination. Destinataire : `session_01ANMFnwm1563gqy1ZdHoxgW`, branche `claude/chantier-i-extensions`.
+- Objet : écart EC-31 livré (`d7497d2`, vérifié : 522 tests, 42 e2e, licences) ; `documents.inspectFile` rend
+  `activeContent`, l'import d'un modèle à contenu actif exige `acceptActiveContent` ; à ajouter à la relance de I : un
+  `activeContent` non vide est un constat bloquant à l'inspection d'une extension, jamais d'`acceptActiveContent`
+  transmis par une installation (décision d'ensemble : R-17).
+- Déclencheur : `trig_018hiGXM5bPKncuDkjPGL29d`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T03:39:13.209927010Z`,
+  `session_id = cse_01ANMFnwm1563gqy1ZdHoxgW`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche I (« LIV-20260927-0339-I-EC31 reçu »).
+
