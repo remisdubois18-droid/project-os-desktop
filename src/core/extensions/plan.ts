@@ -15,6 +15,8 @@ import type {
   ExtensionState,
   InspectedContribution,
 } from '../contracts/api/extensions';
+import { METHOD_DEPRECATION_REASON_MAX } from '../contracts/api/core';
+import type { TemplateRemark } from '../contracts/api/documents';
 import type { PackPreview } from '../contracts/api/studio';
 import { SEMVER_PATTERN } from '../contracts/method';
 import { compareSemver } from '../domain/semver';
@@ -30,7 +32,7 @@ export interface MethodFacts {
 
 export interface TemplateFacts {
   contributionId: string;
-  inspection: { slots: number; problems: string[]; notices?: string[]; identifying: string[]; activeContent?: string[] } | null;
+  inspection: { slots: number; problems: string[]; remarks?: TemplateRemark[]; identifying: string[]; activeContent?: string[] } | null;
   readError: string | null;
   /** Modèle déjà installé par cette extension avec le même fichier (même empreinte), s'il existe encore. */
   existingTemplateId: string | null;
@@ -144,9 +146,12 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
       return { ...base, template: null, action: 'refused', message };
     }
     const template = { slots: f.inspection.slots, identifying: f.inspection.identifying };
-    // Remarques de l'inspection du modèle (`documents.inspectFile`), reprises comme informations (C-I-8).
-    for (const n of f.inspection.notices ?? []) {
-      findings.push({ severity: 'info', code: 'template_notice', message: `Modèle « ${c.name} » : ${n}`, contributionId: c.id });
+    // Remarques de l'inspection du modèle (`documents.inspectFile`), reprises comme informations (C-I-8), sauf ce qui
+    // est déjà couvert : le contenu actif est un constat bloquant ci-dessous, et les métadonnées identifiantes sont
+    // retirées de la copie versée en bibliothèque (annoncé dans le message de la contribution).
+    for (const r of f.inspection.remarks ?? []) {
+      if (r.code === 'active_content' || r.code === 'identifying_metadata') continue;
+      findings.push({ severity: 'info', code: 'template_notice', message: `Modèle « ${c.name} » : ${r.message}`, contributionId: c.id });
     }
     // Contenu actif (macros, objets incorporés, ActiveX, ressources externes ; EC-31) : toujours bloquant pour une
     // extension, confirmer l'installation ne vaut pas accepter ce contenu (décision d'ensemble : R-17).
@@ -175,15 +180,13 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
   return { mode, contributions, findings };
 }
 
-/** Limite du motif de `methods.deprecate` (contrat du noyau). */
-export const DEPRECATION_REASON_MAX = 1000;
 
 /**
  * Motif de dépréciation posé par la désactivation d'une extension, borné à la limite du contrat du noyau (revue du
  * moment C, C-I-4) : le motif de l'utilisateur est abrégé si besoin, jamais le nom de l'extension au point de
  * disparaître.
  */
-export function deprecationReason(extensionName: string, reason: string, max = DEPRECATION_REASON_MAX): string {
+export function deprecationReason(extensionName: string, reason: string, max = METHOD_DEPRECATION_REASON_MAX): string {
   const name = extensionName.length > 200 ? `${extensionName.slice(0, 199)}…` : extensionName;
   const full = `Extension « ${name} » désactivée : ${reason.trim()}`;
   return full.length <= max ? full : `${full.slice(0, max - 1)}…`;
