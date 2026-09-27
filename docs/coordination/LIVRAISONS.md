@@ -293,4 +293,28 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheur : `trig_01CufrB114q6eMQykAizGRar`, tiré puis supprimé.
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T02:47:34.649035349Z`,
   `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
-- Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0248-J-EC21 reçu »).
+- Résultat : **livrée**. Accusé de réception : **reçu** (fiche J, commit `6245a49`, 2026-09-27T03:14:07Z).
+
+### LIV-20260927-0327-I-RELANCE — Intégration de I, revue du moment C, réponses I-1 à I-4, relance
+- Expéditeur : coordination. Destinataire : `session_01ANMFnwm1563gqy1ZdHoxgW`, branche `claude/chantier-i-extensions`.
+- Objet : branche intégrée (`4a6f383`, `960fc45`, `b6e08a4`, `0527029` ; vérifié : 511 tests, 40 e2e, licences) ;
+  verdict de la revue indépendante du moment C (chevauchement limité à C-I-1, corrigé par la coordination avant de
+  pousser) ; réponses `REP-20260927-0310-I-1` à `I-4` ; relance de I pour les constats non bloquants (C-I-2 à -5, -7,
+  -8, -9, -12, -13) sur ses seuls fichiers, après fusion de la branche de coordination ; consigne d'horodatage réel.
+- Déclencheur : `trig_01W7D6WjAjcPNKLquRzjQmbk`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T03:27:37.290643628Z`,
+  `session_id = cse_01ANMFnwm1563gqy1ZdHoxgW`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche I (« LIV-20260927-0327-I-RELANCE reçu »).
+
+### LIV-20260927-0327-J-REP — Réponses J-1 à J-4
+- Expéditeur : coordination. Destinataire : `session_01TmewG1KrtoHLBsLMRLpV79`, branche `claude/chantier-j-connecteurs`.
+- Objet : réponses `REP-20260927-0313-J-1` à `J-4` (J-1 et J-4 faits par la coordination ; J-2 : CSV pour ce chantier,
+  besoin XLSX conservé en EC-30 ; J-3 : documentation à l'intégration de J) ; à faire par J : fusionner la branche de
+  coordination (qui contient l'intégration de I), relancer `npm run verify`, consigner la réception avec l'heure
+  réelle, compléter son compte rendu final.
+- Déclencheur : `trig_01SLCCFomiaPervMEBvVmzkw`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T03:27:37.855589759Z`,
+  `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0327-J-REP reçu ») ; la réception
+  de LIV-20260927-0248-J-EC21 est consignée par J (`6245a49`).
+
