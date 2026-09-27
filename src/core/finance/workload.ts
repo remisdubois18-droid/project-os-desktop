@@ -8,11 +8,13 @@
 import type { Item } from '../contracts/entities';
 import type {
   FinanceConfigState,
+  IgnoredCapacity,
   WorkloadCell,
   WorkloadContribution,
   WorkloadPeriod,
   WorkloadPeriodKind,
   WorkloadResource,
+  WorkloadConfig,
   WorkloadSummary,
   WorkloadTypeConfig,
 } from '../contracts/api/finance';
@@ -87,12 +89,39 @@ function emptySummary(state: FinanceConfigState): WorkloadSummary {
     resources: [],
     unscheduled: [],
     alerts: [],
+    ignoredCapacities: [],
     explanations: [
       state.issues.length
         ? 'La configuration du module Finance de la méthode est invalide : corrigez le bloc « modules.finance » dans le Studio.'
         : 'La méthode de ce projet ne configure pas la charge (partie « workload » du bloc « modules.finance » absente).',
     ],
   };
+}
+
+/** Capacité mémorisée avec l'unité et la période de sa saisie (EC-26). */
+export interface StoredCapacity {
+  resource: string;
+  capacity: number;
+  unit: string | null;
+  period: WorkloadPeriodKind | null;
+}
+
+/**
+ * Écart EC-26 : une capacité ne s'applique que dans l'unité et pour la période où elle a été saisie ; elle n'est jamais
+ * convertie. Une capacité sans unité ni période mémorisées (méthode sans configuration de la charge lors de la saisie)
+ * s'applique telle quelle.
+ */
+export function splitCapacities(config: WorkloadConfig | undefined, stored: StoredCapacity[]): { applied: Record<string, number>; ignored: IgnoredCapacity[] } {
+  const applied: Record<string, number> = {};
+  const ignored: IgnoredCapacity[] = [];
+  for (const c of stored) {
+    if (config && c.unit !== null && c.period !== null && (c.unit !== config.unit || c.period !== config.period)) {
+      ignored.push({ resource: c.resource, capacity: c.capacity, unit: c.unit, period: c.period });
+    } else {
+      applied[c.resource] = c.capacity;
+    }
+  }
+  return { applied, ignored };
 }
 
 export function computeWorkload(def: MethodDefinition, state: FinanceConfigState, items: Item[], capacities: Record<string, number> = {}): WorkloadSummary {
@@ -190,6 +219,7 @@ export function computeWorkload(def: MethodDefinition, state: FinanceConfigState
     resources,
     unscheduled: entries.filter((e) => e.shares.size === 0).map((e) => e.contribution),
     alerts,
+    ignoredCapacities: [],
     explanations: [
       `Charge d’une ressource sur une ${kind === 'week' ? 'semaine' : 'période mensuelle'} = somme des charges des objets dont elle est la ressource, réparties au prorata des jours calendaires entre début et fin (une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
       `${typeTexts.join(' ; ')}.`,
