@@ -1,0 +1,129 @@
+# Formats des suites bureautiques — matrice format × opération × fidélité et plan (R-02)
+
+Tenu par la coordination. Créé le 2026-09-27. Sources : `docs/coordination/reponses/REP-20260927-2150-R-02.md`
+(décision) et `REP-20260927-2203-R-02.md` (précision des opérations).
+
+## 1. Besoin confirmé par le propriétaire
+
+- **Tous les formats des suites Microsoft et LibreOffice**, pas seulement DOCX. L'objectif de couverture large est
+  conservé ; aucune réduction silencieuse.
+- **Opérations attendues dans Project OS** : **importer, prévisualiser, générer, exporter**.
+- **L'édition directe de ces fichiers dans Project OS n'est pas demandée** par cette réponse. L'ouverture dans
+  l'éditeur disponible sur le poste (UC-26) reste le moyen de modifier un fichier.
+- **Matrice explicite** format × opération × fidélité ; **aucun format n'est déclaré couvert sans test**.
+- Les modèles génériques sans appartenance restent possibles (R-16).
+- **À préciser** : l'inventaire exact (R-20) — la coordination propose l'inventaire ci-dessous et demande sa
+  validation, en particulier pour les produits vendus à part des suites (planification de projet, diagrammes,
+  publication, notes).
+
+## 2. Définitions
+
+**Opérations** :
+- **Importer** : faire entrer un fichier dans l'espace (modèle, document géré, pièce, ou données tabulaires), avec
+  inspection (contenu actif, métadonnées identifiantes, texte visible hors emplacements).
+- **Prévisualiser** : afficher le contenu dans Project OS, sans éditeur externe.
+- **Générer** : produire un nouveau fichier depuis un modèle et les données du projet (emplacements).
+- **Exporter** : produire un fichier de ce format depuis des données de Project OS (vue, registre, rapport, compte
+  rendu), ou convertir un document de l'espace vers ce format.
+
+**Fidélité** (pour chaque case) :
+- **F0** : non pris en charge.
+- **F1** : texte seul (structure perdue).
+- **F2** : structure conservée (paragraphes, tableaux, feuilles, diapositives, styles nommés) ; mise en forme
+  approchée.
+- **F3** : fidèle — tout ce qui n'est pas un emplacement est repris à l'identique (génération, export) ou affiché
+  comme dans la suite d'origine (prévisualisation).
+
+**État** : **couvert** seulement si un test automatisé le prouve (fichier de test cité) ; **non testé** si le code
+l'accepte sans test ; **à faire** sinon. L'ouverture réelle dans Word, Excel ou LibreOffice n'est vérifiée pour
+aucun format (recette Windows, R-10).
+
+## 3. Matrice au 2026-09-27
+
+Abréviations : I = importer, P = prévisualiser, G = générer, E = exporter. Cible proposée entre crochets.
+
+### 3.1 Traitement de texte
+
+| Format | Suite | I | P | G | E | Preuve |
+|---|---|---|---|---|---|---|
+| `.docx` (document) | Microsoft, LibreOffice | **couvert F3** (modèle, document géré, pièce) | **couvert F1** (texte des paragraphes) [F3] | **couvert F3** (emplacements) | **couvert F3** (copie d'un modèle, métadonnées retirées au choix) | `tests/integration/documents.test.ts`, `tests/e2e/documents.spec.ts`, `tests/integration/imports.test.ts` |
+| `.dotx` (modèle) | Microsoft | non testé (accepté comme modèle) [F3] | non testé [F3] | non testé (produit un `.docx`) [F3] | à faire [F3] | aucune |
+| `.docm`, `.dotm` (avec macros) | Microsoft | à faire [F2, macros jamais exécutées, signalées : EC-31] | à faire | à faire | à faire | — |
+| `.doc`, `.dot` (97-2003, binaire) | Microsoft | à faire [F2 par conversion] | à faire | à faire | à faire | — |
+| `.rtf` | Microsoft, LibreOffice | à faire [F2] | à faire | à faire | à faire | — |
+| `.odt`, `.ott` (ODF) | LibreOffice (et Microsoft) | à faire [F3] | à faire [F3] | à faire [F3] | à faire [F3] | — |
+| `.fodt` (ODF à plat) | LibreOffice | à faire [F2] | à faire | à faire | à faire | — |
+| `.xml` Word 2003 | Microsoft | à faire [F1] | à faire | — | — | — |
+
+### 3.2 Tableur
+
+| Format | Suite | I | P | G | E | Preuve |
+|---|---|---|---|---|---|---|
+| `.xlsx` | Microsoft, LibreOffice | **couvert F2** (données d'une feuille : import d'un projet, connecteur) | **couvert F1** (aperçu tabulaire de l'import) [F3] | à faire [F3 : modèle avec emplacements de cellules] | **couvert F3** pour une feuille de connecteur (seules les cellules synchronisées changent) ; export d'une vue à faire | `tests/integration/imports.test.ts`, `tests/e2e/imports.spec.ts`, `tests/integration/connectors.test.ts`, `tests/unit/xlsx-sheet.test.ts`, `tests/e2e/connectors.spec.ts` |
+| `.xlsm`, `.xltx`, `.xltm` | Microsoft | à faire [F2 ; macros jamais exécutées] | à faire | à faire | à faire | — |
+| `.xlsb` (binaire) | Microsoft | à faire [F2 par conversion] | à faire | — | à faire | — |
+| `.xls`, `.xlt` (97-2003) | Microsoft | à faire [F2 par conversion] | à faire | à faire | à faire | — |
+| `.ods`, `.ots` (ODF) | LibreOffice (et Microsoft) | à faire [F2] | à faire | à faire [F3] | à faire [F3] | — |
+| `.fods` | LibreOffice | à faire [F2] | à faire | à faire | à faire | — |
+| `.csv` | les deux | **couvert F2** (import, connecteur) | **couvert F1** (aperçu de l'import) | — | **couvert F2** (connecteur, journal) | `tests/integration/imports.test.ts`, `tests/integration/connectors.test.ts`, `tests/integration/audit.test.ts` |
+
+### 3.3 Présentation
+
+| Format | Suite | I | P | G | E | Preuve |
+|---|---|---|---|---|---|---|
+| `.pptx`, `.potx`, `.ppsx` | Microsoft, LibreOffice | à faire [F2] | à faire [F3] | à faire [F3 : emplacements dans les diapositives] | à faire [F3] | — |
+| `.pptm`, `.potm` | Microsoft | à faire [macros jamais exécutées] | à faire | à faire | à faire | — |
+| `.ppt`, `.pot`, `.pps` (97-2003) | Microsoft | à faire [par conversion] | à faire | à faire | à faire | — |
+| `.odp`, `.otp`, `.fodp` | LibreOffice | à faire [F2] | à faire [F3] | à faire [F3] | à faire [F3] | — |
+
+### 3.4 Autres familles des suites
+
+| Famille | Formats | Suite | Cible proposée | État |
+|---|---|---|---|---|
+| Dessin | `.odg`, `.otg`, `.fodg` | LibreOffice | I, P, E (F2) | à faire |
+| Formules | `.odf` | LibreOffice | I, P (F1) | à faire |
+| Base de données | `.odb` ; `.accdb`, `.mdb` | LibreOffice ; Microsoft | I des tables (F1/F2) | à faire |
+| Messagerie | `.msg`, `.eml` | Microsoft | I comme pièce, P (F1) | à faire |
+| Agenda, contacts | `.ics` ; `.vcf` | les deux | `.ics` : **E couvert F2** (connecteur agenda, `tests/integration/connectors.test.ts`) ; I à faire ; `.vcf` : I à faire | partiel |
+| PDF (sortie commune aux deux suites) | `.pdf` | les deux | E de tout document (F3), P (F3) | à faire |
+
+### 3.5 Produits vendus à part des suites — inventaire à confirmer (R-20)
+
+| Produit | Formats | Pertinence | État |
+|---|---|---|---|
+| Planification de projet | `.mpp`, `.mpx`, XML de projet | forte (import d'un planning existant) | à faire, à confirmer |
+| Diagrammes | `.vsdx`, `.vsd` | moyenne | à confirmer |
+| Publication | `.pub` | faible | à confirmer |
+| Prise de notes | `.one` | moyenne | à confirmer |
+
+## 4. Approche technique proposée (réversible, à consigner en ADR avant chaque lot)
+
+- **Formats ouverts à base d'archive et de XML** (familles OOXML et ODF) : lecture et écriture maîtrisées dans le
+  noyau, comme le DOCX aujourd'hui (analyseur XML sans DTD, utilitaire ZIP partagé), avec la même règle de fidélité :
+  ce qui n'est pas un emplacement est repris à l'identique.
+- **Formats binaires anciens** (`.doc`, `.xls`, `.ppt`, `.xlsb`, `.msg`, `.mpp`…) et **prévisualisation fidèle
+  (F3)** : conversion par un convertisseur **facultatif** (par exemple une suite bureautique installée sur le poste,
+  utilisée en arrière-plan), détecté à l'exécution ; licences évaluées avant adoption ; aucune dépendance
+  obligatoire. Sans convertisseur, l'écran le dit et propose l'ouverture dans l'éditeur du poste : aucun format n'est
+  retiré silencieusement.
+- **Prévisualisation fidèle** : conversion en PDF puis affichage dans la fenêtre (Chromium affiche le PDF nativement).
+- **Contenu actif** (macros, objets incorporés, liens externes) : jamais exécuté, signalé, import sur confirmation
+  explicite (règle d'EC-31, étendue à chaque famille).
+- **Contrat** : un adaptateur par famille (`DocumentFormatAdapter`, déjà en place pour le DOCX), déclaré avec ses
+  opérations et sa fidélité ; la matrice ci-dessus est produite à partir des adaptateurs et des tests (proposition :
+  un test de corpus par format, fichiers d'essai produits par chaque suite).
+
+## 5. Plan de livraison proposé (ordre de dépendance, sans date)
+
+| Lot | Contenu | Vérification attendue |
+|---|---|---|
+| FMT-0 | Corpus d'essai par format (fichiers produits par chaque suite), banc de tests de la matrice, adaptateurs déclarant opérations et fidélité | La matrice est générée par les tests |
+| FMT-1 | Traitement de texte ODF (`.odt`, `.ott`) et `.dotx` testé : I, P, G, E | Tests de corpus ; ouverture réelle dans Word et LibreOffice en recette |
+| FMT-2 | Tableurs : génération depuis un modèle (`.xlsx`, `.ods`), export des vues et registres | Idem |
+| FMT-3 | Présentations (`.pptx`, `.odp`) : I, P, G, E | Idem |
+| FMT-4 | PDF : export de tout document et prévisualisation fidèle (convertisseur facultatif) | Idem ; comportement sans convertisseur vérifié |
+| FMT-5 | Formats binaires anciens et variantes avec macros, par conversion | Idem |
+| FMT-6 | Autres familles (dessin, messagerie, bases de données, formules) et produits à part confirmés par R-20 | Idem |
+
+**Relance nécessaire** : un chantier « Formats » (FMT-0 à FMT-3 d'abord). Aucun de ces lots n'est commencé au
+2026-09-27. État actuel : DOCX et, pour les données, XLSX et CSV ; export ICS.
