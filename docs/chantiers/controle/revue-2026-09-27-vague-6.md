@@ -280,3 +280,33 @@ détection recopiée (lecture de `documents.inspectFile`) ; aucun symbole export
 **Relance 4 de I (moment A)** : périmètre = NOUVEAU-R3-1 à R3-4, sur les seuls fichiers attribués à I ; aucune
 fonction nouvelle ; contrôle automatique `--chantier I` sans constat bloquant ; revue indépendante : celle-ci, qui a
 établi le périmètre. Clôture de I proposée si la revue de la relance 4 ne relève plus rien à lui confier.
+
+## Moment C — relance 3 du chantier J (2026-09-27) : partie bloquée, intégration reportée
+
+Revue en lecture seule par un agent distinct de la coordination, sur la branche `claude/chantier-j-connecteurs` (tête
+`bd5a589` ; commits `ec70404` (code), `ce413a2` (fusion sans adaptation), `bd5a589` (fiche)) et l'assemblage `cc950eb`.
+Contrôle automatique `--chantier J` : « aucun chevauchement trouvé », seul constat `STATUT_CONTRADICTOIRE` ; fusion à
+blanc sans conflit (`7aa2d0d` : 614 tests, 43 e2e, licences) ; 20 essais réels par l'API et 14 mutations (11
+détectées). NOUVEAU-J2-1 et J2-2 sont levés : l'annonce correspond aux octets écrits, l'encodage annoncé à
+l'encodage écrit.
+
+**Verdict : chevauchement à résoudre**, limité à CH-11 (partie J) : l'aide commune `writeFileAtomic` (coordination,
+`628b7d7`), conçue pour les fichiers de l'espace, supprimait un fichier de l'utilisateur `<fichier>.part` voisin du
+fichier d'échange et levait la lecture seule de la cible. **Défaut de l'aide de la coordination**, corrigé par elle
+(`197289b`) : temporaire propre au logiciel (`.project-os-tmp`), aucun fichier de l'utilisateur touché, fichier protégé en
+écriture jamais remplacé sans demande explicite ; même correction pour l'export d'un fichier de modèle et du compte
+rendu d'import, qui avaient le même défaut. Les tests de J provoquent un échec d'écriture par un dossier `.part` : J
+les adapte dans sa relance 4. La relance 3 n'est pas intégrée seule (le commit de code mêle la partie bloquée) : elle
+le sera avec la relance 4, au moment C suivant.
+
+| Constat | Objet | Décision de la coordination |
+|---|---|---|
+| CH-11 (partie J) | Suppression d'un `.part` de l'utilisateur, lecture seule levée | Aide corrigée par COORD (`197289b`) ; relance 4 de J : tests adaptés (dossier `.project-os-tmp`), test « `.part` de l'utilisateur conservé », fichier protégé en écriture refusé avec explication |
+| NOUVEAU-J3-1 | Bannière, badge et résumé d'historique disent « rien n'a été modifié » alors que le fichier a été réécrit | Relance 4 de J : textes selon l'issue réelle (fichier réécrit, créé ou intact), test du résumé |
+| NOUVEAU-J3-2 | Première synchronisation : référence écrite dans une cellule vide sans annonce explicite | Relance 4 de J ; **condition de « vérifié »** (même règle que NOUVEAU-J2-1) |
+| NOUVEAU-J3-3 | Tests absents : phase par défaut, retrait des correspondances tracé | Relance 4 de J |
+| NOUVEAU-J3-4 | `fillWrites` (annonce) et `fill` (écriture) : deux copies de la même comparaison ; règle de phase par défaut recopiée | Relance 4 de J : une seule fonction produit la liste des écritures ; règle de phase par défaut inscrite à CH-26 |
+| NOUVEAU-J3-5 | Colonne des références ajoutée par-dessus une valeur hors en-tête (lue ensuite comme référence inconnue) | Décision de la coordination : la colonne ajoutée se place après l'enregistrement le plus large, jamais sur une valeur existante ; relance 4 de J, test |
+
+UC-39 reste « intégré » : « vérifié » après l'intégration vérifiée des relances 3 et 4 (CH-11 partie J corrigé et
+testé, NOUVEAU-J3-2 levé).
