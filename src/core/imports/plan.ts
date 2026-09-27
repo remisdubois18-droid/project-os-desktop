@@ -320,6 +320,13 @@ export function buildPlan(input: PlanInput): Plan {
           : changes.length
             ? 'update'
             : 'unchanged';
+    // Réponse H-5 : une décision qui arrive dans un état terminé est signalée et demandera une confirmation distincte.
+    const decisionTaken =
+      (status === 'create' || (status === 'update' && path.length > 0)) &&
+      type.traits.includes('decision') &&
+      !!state &&
+      findState(workflow, state.key)?.category === 'done';
+    if (decisionTaken) warnings.push(`Décision importée comme prise (statut « ${state!.label} ») : confirmation distincte demandée avant l’import.`);
     const sourceLabel = `${input.fileName}, ligne ${r.line}${rv && !(match && match.by === 'ref') ? ` (référence d’origine « ${rv} »)` : ''}`;
     return {
       index,
@@ -337,6 +344,7 @@ export function buildPlan(input: PlanInput): Plan {
       changes,
       errors,
       warnings,
+      decisionTaken,
       titleValue: finalDecision === 'update' && titleValue === current?.title ? null : titleValue,
       patch,
       statePath: path,

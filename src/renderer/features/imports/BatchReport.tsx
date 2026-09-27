@@ -43,6 +43,12 @@ export function BatchReport({ batch }: { batch: ImportBatchDetail }) {
   return (
     <div className="imports-report">
       <ErrorBanner error={error} />
+      {batch.decisionConfirmation && (
+        <p className="small" data-decision-confirmation>
+          {batch.decisionConfirmation.count} décision(s) importée(s) comme prise(s), confirmation distincte de {batch.decisionConfirmation.confirmedBy} le{' '}
+          {formatDateTime(batch.decisionConfirmation.confirmedAt)}.
+        </p>
+      )}
       <div className="table-wrap">
         <table className="table">
           <caption className="sr-only">Résultat de chaque ligne</caption>

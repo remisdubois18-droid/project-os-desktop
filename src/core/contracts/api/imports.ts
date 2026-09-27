@@ -86,7 +86,14 @@ export const importsParams = {
   /** Aperçu complet de l'import, sans aucune écriture. */
   'imports.preview': previewParams,
   /** Exécution de l'aperçu confirmé (empreinte identique), dans une seule transaction. */
-  'imports.execute': previewParams.extend({ fingerprint: z.string().min(1).max(128) }),
+  'imports.execute': previewParams.extend({
+    fingerprint: z.string().min(1).max(128),
+    /**
+     * Confirmation distincte (réponse H-5) : obligatoire si l'aperçu contient des décisions importées comme prises
+     * (ligne d'un type de trait `decision` qui arrive dans un état terminé).
+     */
+    confirmDecisionsTaken: z.boolean().optional(),
+  }),
   /** Lots d'import d'un projet (du plus récent au plus ancien). */
   'imports.list': z.strictObject({ projectId: idSchema }),
   /** Détail d'un lot : paramètres, fichier conservé, résultat de chaque ligne. */
@@ -190,6 +197,11 @@ export interface ImportRowPreview {
   changes: { label: string; before: string; after: string }[];
   errors: { column: string | null; message: string }[];
   warnings: string[];
+  /**
+   * Décision importée comme prise : type de trait `decision` qui arrive dans un état terminé. Exige une confirmation
+   * distincte à l'exécution (réponse H-5).
+   */
+  decisionTaken: boolean;
 }
 
 export interface ImportSource {
@@ -223,6 +235,8 @@ export interface ImportPreview {
   valueChoices: ImportValueChoice[];
   rows: ImportRowPreview[];
   counts: Record<ImportRowStatus, number>;
+  /** Nombre de lignes à écrire signalées « décision importée comme prise ». */
+  decisionsTaken: number;
   /** Problèmes qui empêchent toute exécution (ex. aucune colonne pour le titre). */
   problems: string[];
   /** Empreinte de l'aperçu : à renvoyer à `imports.execute`. */
@@ -266,6 +280,8 @@ export interface ImportBatch {
 }
 
 export interface ImportBatchDetail extends ImportBatch {
+  /** Confirmation distincte des décisions importées comme prises : qui, quand, combien (`null` s'il n'y en avait pas). */
+  decisionConfirmation: { count: number; confirmedBy: string; confirmedAt: string } | null;
   /** Paramètres confirmés (correspondances, décisions). */
   settings: ImportSettings;
   rows: ImportRowResult[];

@@ -19,6 +19,9 @@ export function reportRows(batch: ImportBatchDetail): string[][] {
     ['Le', batch.createdAt],
     ['Type', batch.typeLabel],
     ...(Object.keys(OUTCOME_LABELS) as ImportOutcome[]).map((k) => [OUTCOME_LABELS[k], String(batch.counts[k])]),
+    ...(batch.decisionConfirmation
+      ? [['Décisions importées comme prises', String(batch.decisionConfirmation.count), `confirmées par ${batch.decisionConfirmation.confirmedBy} le ${batch.decisionConfirmation.confirmedAt}`]]
+      : []),
     ...(batch.revertedAt ? [['Annulé le', batch.revertedAt], ['Annulé par', batch.revertedBy ?? ''], ['Motif', batch.revertReason ?? '']] : []),
     [],
     ['Ligne', 'Résultat', 'Référence', 'Titre', 'Message'],

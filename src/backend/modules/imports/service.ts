@@ -76,6 +76,7 @@ interface BatchRow {
   reverted_at: string | null;
   reverted_by: string | null;
   revert_reason: string | null;
+  decision_confirmation: string | null;
 }
 
 interface RowRecord {
@@ -298,6 +299,8 @@ export class ImportService {
         if ('errors' in r) {
           row.errors.push(...r.errors.map((message) => ({ column: null, message })));
           row.status = 'error';
+          row.decisionTaken = false;
+          row.warnings = row.warnings.filter((w) => !w.startsWith('Décision importée comme prise'));
           row.decision = null;
           row.allowed = [];
         } else {
@@ -326,6 +329,7 @@ export class ImportService {
       valueChoices: plan.valueChoices,
       rows,
       counts: countStatuses(rows),
+      decisionsTaken: rows.filter((r) => r.decisionTaken).length,
       problems,
     };
     // Empreinte : l'aperçu tel qu'affiché + l'état des objets du projet (révisions) au moment de l'aperçu.
@@ -430,12 +434,27 @@ export class ImportService {
 
   /* ----------------------------------------------------------------------------- Exécution */
 
-  execute(p: { target: ImportTarget; sourcePath: string; typeKey: string; settings?: ImportSettings | undefined; fingerprint: string }): ImportBatchDetail {
+  execute(p: {
+    target: ImportTarget;
+    sourcePath: string;
+    typeKey: string;
+    settings?: ImportSettings | undefined;
+    fingerprint: string;
+    confirmDecisionsTaken?: boolean | undefined;
+  }): ImportBatchDetail {
     const a = this.analyse(p);
     if (a.preview.problems.length) throw new PosError('VALIDATION', 'L’import ne peut pas être exécuté.', a.preview.problems.map((message) => ({ message })));
     if (a.preview.fingerprint !== p.fingerprint) {
       throw new PosError('CONFLICT', 'Le fichier, les correspondances ou les objets du projet ont changé depuis l’aperçu : rien n’a été importé. Vérifiez le nouvel aperçu puis confirmez à nouveau.');
     }
+    const decisionsTaken = a.preview.decisionsTaken;
+    if (decisionsTaken > 0 && p.confirmDecisionsTaken !== true) {
+      throw new PosError(
+        'VALIDATION',
+        `${decisionsTaken} ligne(s) importent une décision comme prise : cochez la confirmation distincte avant d’importer. Rien n’a été importé.`,
+      );
+    }
+    const decisionConfirmation = decisionsTaken > 0 ? { count: decisionsTaken, confirmedBy: this.s.actor.name, confirmedAt: this.s.now() } : null;
     const toWrite = a.plan.filter((r) => r.status === 'create' || r.status === 'update');
     if (toWrite.length === 0) throw new PosError('VALIDATION', 'Aucune ligne à importer : toutes les lignes sont ignorées, inchangées ou en erreur.');
 
@@ -459,7 +478,8 @@ export class ImportService {
           const applied = results.get(row.index);
           const outcome = OUTCOME_OF_STATUS[row.status];
           const item = applied?.item ?? (row.match ? { id: row.match.itemId, ref: row.match.ref, rev: null } : null);
-          const messages = [...row.errors.map((e) => (e.column ? `${e.column} : ${e.message}` : e.message)), ...row.warnings];
+          const confirmed = row.decisionTaken ? [`Décision importée comme prise, confirmée par ${this.s.actor.name}.`] : [];
+          const messages = [...confirmed, ...row.errors.map((e) => (e.column ? `${e.column} : ${e.message}` : e.message)), ...row.warnings];
           return {
             batch_id: batchId,
             row_index: row.index,
@@ -469,14 +489,14 @@ export class ImportService {
             item_ref: item?.ref ?? null,
             item_rev: applied ? applied.item.rev : null,
             title: applied?.item.title ?? row.title,
-            message: messages.length ? messages.join(' ') : null,
+            message: messages.filter((m) => !m.startsWith('Décision importée comme prise (statut')).join(' ') || null,
             before: applied?.before ? JSON.stringify(applied.before) : null,
           };
         });
         const counts = this.countOutcomes(outcomes.map((o) => o.outcome));
         this.s.db.run(
-          `INSERT INTO import_batches (id, project_id, kind, type_key, file_name, file_sha256, size, encoding, delimiter, stored_path, settings, counts, created_at, created_by)
-           VALUES (?, ?, 'items', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO import_batches (id, project_id, kind, type_key, file_name, file_sha256, size, encoding, delimiter, stored_path, settings, counts, created_at, created_by, decision_confirmation)
+           VALUES (?, ?, 'items', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           batchId,
           projectId,
           a.context.type.key,
@@ -490,6 +510,7 @@ export class ImportService {
           JSON.stringify(counts),
           this.s.now(),
           this.s.actor.name,
+          decisionConfirmation ? JSON.stringify(decisionConfirmation) : null,
         );
         for (const o of outcomes) this.insertRow(o);
         this.s.record({
@@ -500,7 +521,10 @@ export class ImportService {
           data: {
             ref: 'Import',
             title: source.fileName,
-            summary: `Import de « ${source.fileName} » (${a.context.type.label}) : ${this.countsText(counts)}`,
+            summary:
+              `Import de « ${source.fileName} » (${a.context.type.label}) : ${this.countsText(counts)}` +
+              (decisionConfirmation ? ` — dont ${decisionConfirmation.count} décision(s) importée(s) comme prise(s), confirmation distincte de ${decisionConfirmation.confirmedBy}` : ''),
+            decisionConfirmation,
             sha256: source.sha256,
             counts,
           },
@@ -634,6 +658,7 @@ export class ImportService {
     return {
       ...this.toBatch(b, rows),
       settings: parseJson<ImportSettings>(b.settings, {}),
+      decisionConfirmation: parseJson<ImportBatchDetail['decisionConfirmation']>(b.decision_confirmation ?? 'null', null),
       rows: rows.map(
         (r): ImportRowResult => ({
           index: Number(r.row_index),
