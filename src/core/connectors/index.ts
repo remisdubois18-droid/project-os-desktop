@@ -3,3 +3,4 @@ export * from './values';
 export * from './spreadsheet';
 export * from './ics';
 export * from './calendar';
+export * from './xlsx-sheet';

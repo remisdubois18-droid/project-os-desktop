@@ -63,6 +63,8 @@ export type SheetTable = CsvTable & { raw?: { records: CsvRecord[]; delimiter: s
 export interface SheetPart {
   cells: (string | number | CsvVerbatim)[];
   raw?: string;
+  /** Enregistrement d'origine (numéro de ligne du fichier) ; absent pour une ligne ajoutée (écriture XLSX, EC-30). */
+  line?: number;
   /** Fin de ligne qui termine la partie (`''` : fin de fichier sans fin de ligne). */
   end: string;
 }
@@ -87,6 +89,11 @@ export interface SheetInput {
   config: SpreadsheetConfig;
   /** Tableau lu ; `null` si le fichier n'existe pas. */
   table: SheetTable | null;
+  /**
+   * Le fichier existe mais n'a pas pu être lu (cause déjà expliquée par l'appelant : format, feuille absente, fichier
+   * verrouillé…) : aucune conclusion n'est tirée de son contenu (ni « fichier vide », ni colonne absente).
+   */
+  unreadable?: boolean;
   /** Objets du projet, supprimés compris. */
   items: Item[];
   links: SheetLink[];
@@ -255,7 +262,9 @@ export function planSheetSync(input: SheetInput): SheetPlan {
   const headers = table?.headers ?? [];
   const idIdx = table ? columnIndex(headers, config.idColumn) : -1;
   const colIdx = new Map(config.fields.map((f) => [f.target, table ? columnIndex(headers, f.column) : -1]));
-  if (!table) {
+  if (input.unreadable) {
+    // Cause déjà rendue par l'appelant : rien d'autre à dire du contenu.
+  } else if (!table) {
     if (!first) problems.push(`Le fichier d’échange « ${input.fileName} » est introuvable (déplacé, renommé ou supprimé ?) : rien n’est écrit. Rétablissez-le ou modifiez le chemin de la connexion.`);
   } else {
     for (const issue of table.issues) problems.push(issue.message);
@@ -896,7 +905,8 @@ export function buildSheetFile(p: {
   const out: SheetPart[] = [];
   // Enregistrement sans texte brut (tableau construit ailleurs) : fin de ligne par défaut.
   const endOf = (rec: CsvRecord) => rec.end ?? eol;
-  const keep = (rec: CsvRecord, cells: Cell[]): SheetPart => (rec.raw !== undefined ? { cells, raw: rec.raw, end: endOf(rec) } : { cells, end: endOf(rec) });
+  const keep = (rec: CsvRecord, cells: Cell[]): SheetPart =>
+    rec.raw !== undefined ? { cells, raw: rec.raw, end: endOf(rec), line: rec.line } : { cells, end: endOf(rec), line: rec.line };
   if (records) {
     for (const rec of records) {
       const cells: Cell[] = rec.cells.map((c) => csvVerbatim(c));
@@ -906,7 +916,7 @@ export function buildSheetFile(p: {
           continue;
         }
         added.forEach((a, k) => set(cells, baseWidth + k, a));
-        out.push({ cells, end: endOf(rec) });
+        out.push({ cells, end: endOf(rec), line: rec.line });
         continue;
       }
       const index = lineToIndex.get(rec.line);
@@ -927,7 +937,7 @@ export function buildSheetFile(p: {
         const item = p.itemFor(row);
         if (item) fill(cells, current, item);
       }
-      out.push({ cells, end: endOf(rec) });
+      out.push({ cells, end: endOf(rec), line: rec.line });
     }
   } else {
     out.push({ cells: [...headers, ...added], end: eol });
