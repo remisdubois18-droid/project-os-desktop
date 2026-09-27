@@ -49,3 +49,43 @@ d'une extension, retrait de contribution) sont levées par `12d9b60` (fiches et 
 par `npm run verify` (475 tests, 35 e2e). Chantiers I et J lancés le 2026-09-27 à 02:40Z (LIV-20260927-0240-I et -J) ;
 aucune partie retirée.
 
+## Moment C — intégration du chantier I (2026-09-27)
+
+Revue en lecture seule par un agent distinct de la coordination, sur la branche `claude/chantier-i-extensions`
+(tête `bf6503f`) et l'assemblage (`784af3e` puis `c0c8c51`). Contrôle automatique `--chantier I` : « aucun
+chevauchement trouvé » (deux `SYMBOLE_DOUBLE` à examiner) ; fusion à blanc sans conflit ; périmètre : 18 fichiers,
+tous attribués ; réutilisations imposées (packs, empreintes, semver, ZIP, modèles, dépréciation) toutes respectées ;
+aucun code exécuté, aucune suppression, aucune dépendance nouvelle ; migration `extensions.0001_registry` limitée au
+module ; tests annoncés recomptés (19, 8, 2). La revue a été lancée pendant que la coordination fusionnait en local :
+elle signale que la documentation de cette fusion (`960fc45`) annonçait le moment C avant la fin de la revue (C-I-15).
+
+**Verdict : chevauchement à résoudre**, limité à C-I-1 ; tout le reste libre.
+
+| Constat | Objet | Décision de la coordination |
+|---|---|---|
+| C-I-1 | `slug()` privé recopiait `slugify` du noyau (CH-12 : aucune nouvelle copie) | **Corrigé avant de pousser** par la coordination : `slugify(nom, 60)` de `src/core/domain/text.ts`, attente du test d'intégration adaptée (`templates/compte_rendu.docx`) |
+| C-I-2 | `SEMVER_PATTERN` recopié | Relance de I : importer le motif du contrat de méthode ; identifiant d'extension gardé à part, commenté |
+| C-I-3 | Version invalide d'une extension déjà installée : erreur interne au lieu du constat « version » | Relance de I : comparer seulement une version valide, test unitaire |
+| C-I-4 | Motif de dépréciation composé pouvant dépasser la limite de `methods.deprecate` : désactivation partielle sans trace | Relance de I : borner le motif, tracer une interruption |
+| C-I-5 | Champs inconnus de `compatibility` ignorés | Relance de I : objet strict, test |
+| C-I-6 | Contenu actif des DOCX (macros, objets OLE/ActiveX, relations externes) non détecté | Écart EC-31 (coordination : signalement par `documents.inspectFile`, bloquant pour une extension) ; question ajoutée au contexte de R-17 |
+| C-I-7 | L'extension créée porte le nom du profil dans ses packs alors que le dialogue promet l'anonymat | Coordination : option d'auteur non indiqué pour `studio.exportPack` ; relance de I : l'utiliser et corriger le texte du dialogue |
+| C-I-8 | Avertissements de `documents.inspectFile` et de la simulation des packs absents du rapport d'inspection | Relance de I : repris comme constats d'avertissement |
+| C-I-9 | Points annoncés « vérifiés » sans test (limites de taille, reprise d'une installation interrompue, entrées en double) | Relance de I : tests ajoutés ou compte rendu corrigé |
+| C-I-10 | Chemins d'archive : manques mineurs, règle en deux copies ; dossiers temporaires orphelins | Accepté (CH-29) : règle de chemin sûr commune à factoriser par la coordination ; nettoyage des temporaires consigné en limite |
+| C-I-11 | Écritures dans le dossier temporaire du système | `CONTRACTS.md` §3 : exception consignée (fichiers temporaires supprimés après usage, comme la sauvegarde) |
+| C-I-12 | Messages à l'utilisateur citant la gouvernance interne (« R-17 ») | Relance de I : formulation neutre, référence en commentaire |
+| C-I-13 | Copies imposées par les frontières (`requireAbsolute`, libellés de statut de méthode, « En service » contre « Publiée ») | Accepté (CH-29) ; relance de I : libellé harmonisé (« Publiée ») |
+| C-I-14 | Homonymies `ACTION_LABELS` et `CreateDialog` | Acceptées sans doublon (CH-27, CH-28) |
+| C-I-15 | Documentation de la fusion écrite avant la fin de la revue ; fichier de I modifié sans ligne à son journal | Registre et README alignés sur ce verdict ; la relance de I consigne dans sa fiche les deux modifications de la coordination (assertion du journal, I-2 ; C-I-1) |
+| C-I-16 | Inventaire de CH-12 incomplet | CH-12 complété (`nameKey`, `uniqueRefPrefix`) |
+| C-I-17 | Migrations intégrées hors de la liste figée | Liste `FROZEN` étendue aux migrations intégrées depuis 0.3.0 (règle 11) |
+
+Avis de la revue sur I-1 à I-4 : option (a) pour chacune, comme les réponses `REP-20260927-0310-I-1` à `I-4`, lues
+après l'analyse du code. Décisions locales de I (suffixe `.posext`, refus d'une version plus ancienne, refus sur une
+extension désactivée, champs inconnus refusés) : avis favorable.
+
+**Relance de I (moment A)** : périmètre = C-I-2, -3, -4, -5, -7 (partie I), -8, -9, -12, -13 (libellé), sur les seuls
+fichiers attribués à I ; aucune fonction nouvelle ni élargissement ; contrôle automatique `--chantier I` sans constat
+bloquant ; revue indépendante : celle-ci, qui a établi le périmètre. Intégration de la relance au moment C suivant.
+
