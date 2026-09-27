@@ -19,6 +19,11 @@ export interface ProjectContext {
   method: MethodVersionRecord;
   /** Objets non supprimés du projet (rechargés automatiquement après chaque écriture). */
   items: Item[];
+  /**
+   * Modules qui ont des données pour ce projet (écart EC-21) : `isAvailable` peut afficher l'onglet d'un module
+   * même si la méthode ne le configure plus.
+   */
+  moduleData: Readonly<Record<string, boolean>>;
   /** Ouvre la fiche d'un objet existant. */
   openItem(id: string): void;
   /** Ouvre le formulaire de création d'un objet du type donné, avec valeurs initiales facultatives. */

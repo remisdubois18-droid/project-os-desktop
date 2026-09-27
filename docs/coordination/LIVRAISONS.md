@@ -5,7 +5,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 
 ## Sessions et branches
 
-| Chantier | Session | Branche | État au 2026-09-27T00:55Z |
+| Chantier | Session | Branche | État au 2026-09-27T02:45Z |
 |---|---|---|---|
 | Coordination | `session_01DicSTsgHcvBZyier39WbgU` | `claude/cool-curie-c6snmd` | active |
 | A — résilience | `session_01TRU6Auo2sqLsqeBwzjPvMs` | `claude/chantier-a-resilience` | intégré le 2026-09-26 ; relance (6 commits, `82bbcd4` → `dada806`) intégrée le 2026-09-27 (`61a746a`), après signalement à 01:25Z ; clos |
@@ -16,6 +16,9 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | F — portefeuille | `session_0174ajFbPeCozgKbKr8p3Zgm` | `claude/chantier-f-portefeuille` | intégré le 2026-09-26 ; relance (6 commits, `fb86179` → `27ee8a4`) intégrée le 2026-09-27 (`2715b19`, conflit résolu) ; clos |
 | G — Studio 2 | `session_01EH1Lst7xDfpzM5mu6YJLm1` | `claude/chantier-g-studio-2` | intégré (`89561c8`), clos |
 | H — import | `session_01X5Y37pc8Cgf8nDRpad6wmc` | `claude/chantier-h-import` | intégré (jusqu'à `9ca0b14`) ; clos pour cette vague |
+| CTRL — contrôle des chevauchements | `session_01BSSctPtZnNSbC9rsWRW8X1` | `claude/youthful-brown-6f5hvz` | intégré (`11e8e3a`) ; clos ; registre et procédure adoptés par la coordination |
+| I — extensions | `session_01ANMFnwm1563gqy1ZdHoxgW` | `claude/chantier-i-extensions` | lancé le 2026-09-27 à 02:40:00Z (vague 6) |
+| J — connecteurs | `session_01TmewG1KrtoHLBsLMRLpV79` | `claude/chantier-j-connecteurs` | lancé le 2026-09-27 à 02:40:01Z (vague 6) |
 
 ## Registre
 
@@ -256,3 +259,37 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Relance du chantier D constatée par le commit `a08bbba` (2026-09-26T23:47Z), initiateur non consigné. Nouvelle
   relance par le propriétaire, annoncée le 2026-09-27 vers 00:12Z, pour un audit ; elle est suivie de
   LIV-20260927-D-R16.
+
+### LIV-20260927-0240-I et LIV-20260927-0240-J — Messages initiaux des chantiers I et J (vague 6)
+- Expéditeur : coordination. Destinataires : `session_01ANMFnwm1563gqy1ZdHoxgW` (I, branche
+  `claude/chantier-i-extensions`) et `session_01TmewG1KrtoHLBsLMRLpV79` (J, branche `claude/chantier-j-connecteurs`).
+- Préalable : moment A de la procédure de contrôle (contrôles automatiques ciblés sans constat ; revue indépendante
+  « chevauchement à résoudre » puis contre-revue, décisions appliquées : `4fd6cbf`, `12d9b60` ;
+  `docs/chantiers/controle/revue-2026-09-27-vague-6.md`), base `12d9b60` vérifiée (`npm run verify` : 475 tests,
+  35 e2e).
+- Mécanisme : `create_session` avec message initial (texte dans l'historique de la session de coordination) ;
+  sessions créées depuis `claude/cool-curie-c6snmd` (`12d9b60`).
+- Preuve : sessions créées à 02:40:00Z (I) et 02:40:01Z (J). `get_session` : I en cours d'exécution
+  (`SESSION_STATUS_RUNNING`, branche courante `claude/chantier-i-extensions`) ; J d'abord inactive
+  (`SESSION_STATUS_IDLE`, démarrage du conteneur), puis en cours d'exécution à la vérification suivante
+  (`SESSION_STATUS_RUNNING`, mise à jour 02:40:23Z, tâche « Inspecting repository state », branche courante
+  `claude/chantier-j-connecteurs`).
+- Résultat : **livrées** (I et J).
+- Correction du 2026-09-27 vers 02:57Z : la coordination avait aussi inscrit la session et le lancement dans les
+  fiches I et J (`d5dfa24`), fichiers des chantiers actifs. Le contrôle ciblé (`npm run overlaps -- --chantier I`,
+  puis `J`) a signalé `MODIF_CONCURRENTE` et un conflit de fusion sur chaque fiche, les chantiers ayant consigné
+  eux-mêmes leur session et leur base vérifiée. Ces ajouts de la coordination sont retirés (fiches remises à
+  `12d9b60`) : les chantiers restent seuls à écrire leur fiche (règle 13) ; l'information de lancement reste ici.
+
+
+### LIV-20260927-0248-J-EC21 — Écart EC-21 livré au chantier J
+- Expéditeur : coordination. Destinataire : `session_01TmewG1KrtoHLBsLMRLpV79`, branche `claude/chantier-j-connecteurs`.
+- Objet : EC-21 livré (`cbcb381`, vérifié : 476 tests, 36 e2e) ; un onglet de projet « Connecteurs » est désormais
+  permis **seulement** par `isAvailable: (ctx) => ctx.moduleData.connectors === true`, avec `hasProjectData` déclaré
+  dans le module backend de J (fichier attribué) ; la section d'espace reste l'entrée principale ; à faire par J :
+  fusionner la branche de coordination, consigner la réception dans sa fiche et mettre à jour sa section 3 (J est
+  seul à modifier sa fiche, règle 13).
+- Déclencheur : `trig_01CufrB114q6eMQykAizGRar`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T02:47:34.649035349Z`,
+  `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0248-J-EC21 reçu »).
