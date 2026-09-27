@@ -160,6 +160,10 @@ Les recommandations antérieures non retenues restent lisibles dans l'historique
 - **État du code** : aucune purge (conforme) ; restauration avec le **même identifiant** que l'original : « comme
   copie » **non implémenté**.
 - **Relance** : coordination (écart EC-35). Rapport : REP-20260927-2150-R-14.
+- **Suite (2026-09-27, vers 22:40Z)** : restauration comme copie réalisée par la coordination (écart EC-35 fermé,
+  vérifié sous Linux par `npm run verify` ; Windows non vérifié). La ligne « État du code » ci-dessus décrit l'état au
+  moment de la décision et reste pour l'historique. Présélection de « Comme copie » dans l'écran : choix de la
+  coordination, réversible.
 
 ### R-15 — Packs créés et partagés par les utilisateurs, sans appartenance obligatoire — **confirmé**
 - **Confirmé** : les utilisateurs créent, versionnent et partagent des packs de workflows, formulaires et modèles,

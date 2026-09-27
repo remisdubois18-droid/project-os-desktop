@@ -12,10 +12,13 @@
  *   écriture, espace disque vérifié, extraction dans un dossier temporaire voisin marqué, manifeste de
  *   l'espace écrit en dernier (un dossier interrompu n'est jamais pris pour un espace), contrôle des
  *   empreintes, de la base et des migrations, puis renommage final ; en cas d'échec, rien ne subsiste ;
- *   après un arrêt brutal, les dossiers temporaires orphelins sont supprimés à l'opération suivante.
+ *   après un arrêt brutal, les dossiers temporaires orphelins sont supprimés à l'opération suivante ;
+ * - une restauration « comme copie » (R-14, écart EC-35) donne à l'espace extrait un nouvel identifiant et un nom
+ *   distinct avant qu'il ne devienne un espace (dans le dossier temporaire, avant l'écriture du manifeste) ; tout
+ *   l'historique est conservé et la restauration y est inscrite.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statfsSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { open as openAsync, rename as renameAsync } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -39,7 +42,9 @@ import {
   type BackupSummary,
 } from '../../../core/backup/format';
 import type { BackupInfo } from '../../../core/contracts/api/backup';
+import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
+import { newId } from '../../../core/domain/ids';
 import { SqliteDb, type Db } from '../../db/sqlite';
 import { ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
 import { MARKER_FILE, cleanStaleTemps, runAsync, throwIfAborted, writeMarker, type RunControl } from './operation';
@@ -552,7 +557,75 @@ export async function inspectArchive(path: string, known: string[], ctl?: RunCon
 
 /* ------------------------------------------------------------------ Restauration */
 
-export async function restoreArchive(path: string, directoryInput: string, known: string[], ctl?: RunControl): Promise<{ directory: string; manifest: BackupManifest }> {
+/** Restauration comme copie (R-14, écart EC-35). */
+export interface RestoreCopy {
+  /** Nom de la copie ; par défaut « <nom de l'espace sauvegardé> (copie) ». */
+  name?: string | undefined;
+  /** Auteur et date inscrits au journal de la copie. */
+  actor: Actor;
+  at: Date;
+}
+
+export interface RestoredArchive {
+  directory: string;
+  manifest: BackupManifest;
+  /** Identité de l'espace restauré (nouvelle pour une copie). */
+  workspace: { id: string; name: string };
+  copiedFrom: { id: string; name: string } | null;
+}
+
+export const copyName = (name: string) => `${name} (copie)`.slice(0, 120);
+
+/**
+ * Donne une nouvelle identité à l'espace extrait dans `staging` (base et manifeste provisoire), dans une transaction,
+ * et inscrit la restauration comme copie au journal de la copie (table `events`, inchangée depuis `core.0001` : la
+ * copie d'un espace sauvegardé par une version antérieure reçoit la même inscription). Les événements antérieurs
+ * sont conservés tels quels.
+ */
+function makeCopy(staging: string, path: string, manifest: BackupManifest, copy: RestoreCopy): { id: string; name: string } {
+  const id = newId();
+  const name = (copy.name?.trim() || copyName(manifest.workspace.name)).slice(0, 120);
+  const db = new SqliteDb(join(staging, DB_ENTRY));
+  try {
+    db.transaction(() => {
+      const set = (key: string, value: string) =>
+        db.run(`INSERT INTO workspace_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value);
+      set('id', id);
+      set('name', name);
+      db.run(
+        `INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id)
+         VALUES (?, ?, ?, ?, NULL, 'workspace', ?, 'backup.restored_as_copy', ?, ?, NULL)`,
+        newId(),
+        copy.at.toISOString(),
+        copy.actor.id,
+        copy.actor.name,
+        id,
+        JSON.stringify([
+          { field: 'id', before: manifest.workspace.id, after: id },
+          { field: 'name', before: manifest.workspace.name, after: name },
+        ]),
+        JSON.stringify({
+          source: { id: manifest.workspace.id, name: manifest.workspace.name },
+          backup: { fileName: basename(path), createdAt: manifest.createdAt, reason: manifest.reason },
+        }),
+      );
+    });
+  } finally {
+    db.close();
+  }
+  const partial = join(staging, WORKSPACE_MANIFEST_ENTRY + PARTIAL_SUFFIX);
+  const wsManifest = JSON.parse(readFileSync(partial, 'utf8')) as Record<string, unknown>;
+  writeFileSync(partial, JSON.stringify({ ...wsManifest, id }, null, 2), 'utf8');
+  return { id, name };
+}
+
+export async function restoreArchive(
+  path: string,
+  directoryInput: string,
+  known: string[],
+  ctl?: RunControl,
+  copy?: RestoreCopy,
+): Promise<RestoredArchive> {
   const target = resolve(directoryInput);
   if (existsSync(target)) {
     if (!statSync(target).isDirectory()) throw new PosError('WORKSPACE_EXISTS', 'Un fichier porte déjà ce nom : choisissez un dossier vide ou un nouveau dossier.', { directory: target });
@@ -575,6 +648,13 @@ export async function restoreArchive(path: string, directoryInput: string, known
     writeMarker(staging, 'restauration');
     const verified = await verifyArchive(resolve(path), { known, workDir: staging, extractTo: staging, ctl });
     throwIfAborted(ctl);
+    const { manifest } = verified;
+    let workspace = { id: manifest.workspace.id, name: manifest.workspace.name };
+    if (copy) {
+      ctl?.onProgress?.({ phase: 'Création de la copie', doneBytes: 0, totalBytes: 0, currentEntry: null });
+      workspace = makeCopy(staging, path, manifest, copy);
+      throwIfAborted(ctl);
+    }
     mkdirSync(join(staging, 'files'), { recursive: true });
     rmSync(join(staging, MARKER_FILE), { force: true });
     // Le dossier ne devient un espace qu'à cet instant : le manifeste est écrit en dernier.
@@ -582,7 +662,7 @@ export async function restoreArchive(path: string, directoryInput: string, known
     if (existsSync(target)) rmdirSync(target); // dossier vide vérifié ci-dessus ; rmdir échoue s'il ne l'est plus
     await renameWithRetry(staging, target);
     staging = null;
-    return { directory: target, manifest: verified.manifest };
+    return { directory: target, manifest, workspace, copiedFrom: copy ? { id: manifest.workspace.id, name: manifest.workspace.name } : null };
   } catch (e) {
     if (staging) rmSync(staging, { recursive: true, force: true });
     if (createdRoot) rmSync(createdRoot, { recursive: true, force: true });

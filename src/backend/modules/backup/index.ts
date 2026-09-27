@@ -163,8 +163,10 @@ export const backupModule: BackendModule = {
         ops.run('restore', 'Restauration', async (ctl) => {
           const directory = resolve(p.directory);
           refuseInsideWorkspace(ctx, directory, 'Le dossier de restauration');
-          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctl);
-          return { directory: r.directory, workspace: { id: r.manifest.workspace.id, name: r.manifest.workspace.name }, summary: r.manifest.summary };
+          // Comme copie (R-14, écart EC-35) : nouvel identifiant et nom distinct ; auteur = profil local du poste.
+          const copy = p.copy ? { name: p.copy.name, actor: ctx.app.profile(), at: ctx.app.opts.clock?.() ?? new Date() } : undefined;
+          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctl, copy);
+          return { directory: r.directory, workspace: r.workspace, summary: r.manifest.summary, copiedFrom: r.copiedFrom };
         }),
       'backup.exportData': (p) =>
         ops.run('export', 'Export des données', async (ctl) => {

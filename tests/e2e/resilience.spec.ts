@@ -96,10 +96,16 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await expect(restore).toContainText('Camille Test');
   const target = join(poste2.root, 'restaurations', 'Espace DSI');
   await restore.getByLabel('Dossier du nouvel espace').fill(target);
+  // Nouveau poste, espace d'origine inaccessible : restauration à l'identique (la copie est présélectionnée, R-14).
+  await expect(restore.getByRole('radio', { name: 'Comme copie' })).toBeChecked();
+  await expect(restore.getByLabel('Nom de la copie')).toHaveValue('Espace DSI (copie)');
+  await restore.getByRole('radio', { name: 'À l’identique' }).check();
+  await expect(restore.getByLabel('Nom de la copie')).toBeHidden();
   await shot(page, 'a-02-restauration');
   await restore.getByRole('button', { name: 'Restaurer', exact: true }).click();
   const done = page.getByRole('dialog', { name: 'Espace restauré' });
   await expect(done).toContainText(target);
+  await expect(done).toContainText('restauré à l’identique');
   await done.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   // La personne du poste 2 indique son nom (utilisé dans l'historique).
@@ -161,5 +167,36 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
   await page.getByRole('tab', { name: 'Actions' }).click();
   await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toContainText('Action de Dominique');
+
+  // Restauration comme copie (R-14, EC-35) de la même sauvegarde, l'espace restauré restant connu du poste :
+  // nom choisi, nouvel identifiant, historique conservé et copie inscrite au journal.
+  await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+  await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
+  const restoreCopy = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
+  await stubDialogs(app, { open: archive });
+  await restoreCopy.getByRole('button', { name: 'Parcourir…' }).first().click();
+  await expect(restoreCopy.getByText('Sauvegarde valide.')).toBeVisible();
+  const copyTarget = join(poste2.root, 'restaurations', 'Espace DSI copie');
+  await restoreCopy.getByLabel('Dossier du nouvel espace').fill(copyTarget);
+  await expect(restoreCopy.getByRole('radio', { name: 'Comme copie' })).toBeChecked();
+  await restoreCopy.getByLabel('Nom de la copie').fill('Espace DSI — essai');
+  await restoreCopy.getByRole('button', { name: 'Restaurer', exact: true }).click();
+  const copyDone = page.getByRole('dialog', { name: 'Espace restauré' });
+  await expect(copyDone).toContainText('Copie « Espace DSI — essai » de l’espace « Espace DSI »');
+  await expect(copyDone).toContainText(copyTarget);
+  await copyDone.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI — essai');
+  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await page.getByRole('tab', { name: 'Actions' }).click();
+  await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Recenser les besoins des services');
+  await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Journal', exact: true }).click();
+  const journal3 = page.locator('.history-audit-table');
+  const copied = journal3.locator('tr', { hasText: 'Restauration comme copie' });
+  await expect(copied).toContainText('Dominique Test');
+  await copied.getByRole('button', { name: /Détail/ }).click();
+  await expect(journal3.locator('.history-audit-detail')).toContainText('Espace DSI — essai');
+  await expect(journal3).toContainText('Recenser les besoins des services');
+  await shot(page, 'a-04-restauration-copie');
   await app.close();
 });
