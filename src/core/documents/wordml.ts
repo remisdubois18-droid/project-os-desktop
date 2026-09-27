@@ -638,6 +638,29 @@ export function paragraphTexts(doc: XmlDocument): string[] {
   return paragraphsOf(root).map(paragraphTextWithControls);
 }
 
+/**
+ * Texte des paragraphes des zones de texte (DrawingML ou VML) d'une partie, absent de `paragraphTexts` : aide à la
+ * relecture du contenu visible (écart EC-33).
+ */
+export function textBoxParagraphTexts(doc: XmlDocument): string[] {
+  const out: string[] = [];
+  const visit = (e: XmlElement) => {
+    for (const c of elements(e)) {
+      if (c.name === 'w:txbxContent') out.push(...paragraphsOf(c).map(paragraphTextWithControls));
+      else visit(c);
+    }
+  };
+  visit(rootElement(doc));
+  return out;
+}
+
+/** Texte des commentaires de relecture (`word/comments.xml`) : aide à la relecture du contenu visible (EC-33). */
+export function commentParagraphTexts(doc: XmlDocument): string[] {
+  const root = rootElement(doc);
+  if (root.name !== 'w:comments') return [];
+  return paragraphsOf(root).map(paragraphTextWithControls);
+}
+
 function paragraphTextWithControls(p: XmlElement): string {
   let s = '';
   for (const c of elements(p)) {
