@@ -193,6 +193,12 @@ export const TransitionSchema = z.strictObject({
    * avec une justification obligatoire, tracée dans l'historique avec les conditions non remplies.
    */
   derogable: z.boolean().optional(),
+  /**
+   * Types d'objet auxquels la transition s'applique, dans un workflow partagé par plusieurs types (écart EC-11,
+   * réponse D-B3). Absent : la transition vaut pour tous les types du workflow. Ses conditions ne peuvent alors
+   * porter que sur les champs de ces types.
+   */
+  typeKeys: z.array(keySchema).min(1).optional(),
 });
 export type TransitionDef = z.infer<typeof TransitionSchema>;
 

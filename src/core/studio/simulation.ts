@@ -72,6 +72,7 @@ function usableEdges(workflow: WorkflowDef, type: ObjectTypeDef | null): Map<str
   }
   for (const t of workflow.transitions) {
     if (!keys.includes(t.to)) continue;
+    if (type !== null && t.typeKeys && !t.typeKeys.includes(type.key)) continue; // transition d'autres types (EC-11)
     for (const from of fromStates(t, workflow)) {
       if (!edges.has(from)) continue;
       const blocked =
@@ -162,6 +163,7 @@ function analyzeWorkflow(def: MethodDefinition, wi: number, findings: Simulation
   // Conditions impossibles : pour chaque type, une transition dont aucun état de départ ne permet de la franchir.
   (workflow.transitions ?? []).forEach((t, ti) => {
     for (const type of users) {
+      if (t.typeKeys && !t.typeKeys.includes(type.key)) continue; // portée limitée (EC-11)
       const starts = fromStates(t, workflow);
       if (starts.length === 0) continue;
       const perStart = starts.map((from) =>

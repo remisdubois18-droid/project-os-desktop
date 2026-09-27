@@ -44,7 +44,7 @@ export function runSandbox(def: MethodDefinition, sample: SandboxSample): Sandbo
   const workflow = findWorkflow(def, type.key);
   if (!workflow) return { issues, targets: [], noWorkflow: true };
   const state = sample.state ?? workflow.initial;
-  const options: TransitionOption[] = transitionOptions(workflow, { title: sample.title, state, fields: values }, type.fields);
+  const options: TransitionOption[] = transitionOptions(workflow, { title: sample.title, state, fields: values }, type.fields, type.key);
   const targets: SandboxTarget[] = workflow.states
     .filter((s) => s.key !== state)
     .map((s) => {

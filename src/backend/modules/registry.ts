@@ -12,6 +12,8 @@ import { risksModule } from './risks';
 import { financeModule } from './finance';
 import { portfolioModule } from './portfolio';
 import { importsModule } from './imports';
+import { extensionsModule } from './extensions';
+import { connectorsModule } from './connectors';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -25,4 +27,6 @@ export const BACKEND_MODULES: BackendModule[] = [
   financeModule,
   portfolioModule,
   importsModule,
+  extensionsModule,
+  connectorsModule,
 ];

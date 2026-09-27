@@ -183,11 +183,18 @@ function crossCheck(def: MethodDefinition): Issue[] {
     for (const d of duplicates(w.states.map((s) => s.key))) issues.push({ path: `${p}.states`, message: `État en double : ${d}.` });
     if (!states.has(w.initial)) issues.push({ path: `${p}.initial`, message: `L’état initial « ${w.initial} » n’existe pas.` });
     const users = def.objectTypes.filter((t) => t.workflow === w.key);
-    const knownFields = new Set(['title', 'state', 'category', ...users.flatMap((t) => t.fields.map((f) => f.key))]);
     (w.transitions ?? []).forEach((t, j) => {
       const tp = `${p}.transitions[${j}]`;
       if (!states.has(t.to)) issues.push({ path: `${tp}.to`, message: `État cible inconnu : ${t.to}.` });
       if (t.from !== '*') for (const f of t.from) if (!states.has(f)) issues.push({ path: `${tp}.from`, message: `État source inconnu : ${f}.` });
+      // Portée limitée à certains types (EC-11) : types existants qui utilisent ce workflow ; conditions sur leurs champs.
+      for (const d of duplicates(t.typeKeys ?? [])) issues.push({ path: `${tp}.typeKeys`, message: `Type cité deux fois : ${d}.` });
+      for (const k of t.typeKeys ?? []) {
+        if (!typeKeys.has(k)) issues.push({ path: `${tp}.typeKeys`, message: `La transition cite un type inconnu : ${k}.` });
+        else if (!users.some((u) => u.key === k)) issues.push({ path: `${tp}.typeKeys`, message: `La transition cite le type « ${k} », qui n’utilise pas ce workflow.` });
+      }
+      const scope = t.typeKeys ? users.filter((u) => t.typeKeys!.includes(u.key)) : users;
+      const knownFields = new Set(['title', 'state', 'category', ...scope.flatMap((u) => u.fields.map((f) => f.key))]);
       for (const c of t.conditions ?? []) {
         for (const field of conditionFields(c)) {
           if (!knownFields.has(field)) issues.push({ path: `${tp}.conditions`, message: `La condition utilise un champ inconnu : ${field}.` });

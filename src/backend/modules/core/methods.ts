@@ -167,7 +167,26 @@ export class MethodService {
   }
 
   validate(definition: unknown): Issue[] {
-    return validateMethodDefinition(definition).issues;
+    const v = validateMethodDefinition(definition);
+    return v.ok && v.definition ? this.moduleBlockIssues(v.definition) : v.issues;
+  }
+
+  /**
+   * Problèmes des blocs `modules.<id>` selon les modules installés (EC-15). Un bloc d'un module absent de cette
+   * installation n'est pas contrôlé (méthode venue d'une installation plus riche) : il est conservé tel quel.
+   */
+  moduleBlockIssues(def: MethodDefinition): Issue[] {
+    const issues: Issue[] = [];
+    for (const [id, block] of Object.entries(def.modules ?? {})) {
+      const validate = this.s.methodBlockValidators.get(id);
+      if (!validate) continue;
+      for (const issue of validate(block, def)) {
+        const prefix = `modules.${id}`;
+        const path = issue.path === undefined ? prefix : issue.path.startsWith(prefix) ? issue.path : `${prefix}.${issue.path}`;
+        issues.push({ ...issue, path });
+      }
+    }
+    return issues;
   }
 
   private uniqueKey(base: string): string {
@@ -281,7 +300,7 @@ export class MethodService {
    * - présente et identique (même empreinte) : rien n'est modifié ;
    * - présente et différente : refus (CONFLICT), jamais de remplacement silencieux.
    */
-  importDefinition(input: unknown): { record: MethodVersionRecord; created: boolean } {
+  importDefinition(input: unknown): { record: MethodVersionRecord; created: boolean; warnings?: Issue[] } {
     return this.s.tx(() => {
       const v = validateMethodDefinition(input);
       if (!v.ok || !v.definition) throw new PosError('VALIDATION', 'La méthode importée contient des erreurs.', v.issues);
@@ -316,8 +335,16 @@ export class MethodService {
         now,
         this.s.actor.name,
       );
-      this.s.record({ projectId: null, entityKind: 'method', entityId: `${def.key}@${def.version}`, action: 'imported', data: { checksum } });
-      return { record: this.get(def.key, def.version), created: true };
+      // Blocs de modules invalides : signalés, jamais refusés (le pack vient d'ailleurs ; l'onglet du module les signale aussi).
+      const warnings = this.moduleBlockIssues(def);
+      this.s.record({
+        projectId: null,
+        entityKind: 'method',
+        entityId: `${def.key}@${def.version}`,
+        action: 'imported',
+        data: warnings.length ? { checksum, moduleWarnings: warnings.length } : { checksum },
+      });
+      return warnings.length ? { record: this.get(def.key, def.version), created: true, warnings } : { record: this.get(def.key, def.version), created: true };
     });
   }
 
@@ -327,6 +354,9 @@ export class MethodService {
       if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version est déjà publiée.');
       const v = validateMethodDefinition(JSON.parse(row.definition));
       if (!v.ok) throw new PosError('VALIDATION', 'La méthode contient des erreurs à corriger avant publication.', v.issues);
+      // Blocs de modules : une version publiée est immuable, un bloc invalide y serait figé (EC-15).
+      const moduleIssues = v.definition ? this.moduleBlockIssues(v.definition) : [];
+      if (moduleIssues.length) throw new PosError('VALIDATION', 'La configuration d’un module contient des erreurs à corriger avant publication.', moduleIssues);
       const latest = this.latestReleased(key);
       if (latest && compareSemver(version, latest) <= 0) {
         throw new PosError('VALIDATION', `La version doit être supérieure à la dernière version publiée (${latest}).`);
