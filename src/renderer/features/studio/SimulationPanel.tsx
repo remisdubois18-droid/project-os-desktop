@@ -21,6 +21,7 @@ const RULE_LABELS: Record<SimulationFinding['rule'], string> = {
   type_without_view: 'Type sans vue',
   unusable_view: 'Vue inexploitable',
   impossible_rule: 'Contrôle jamais satisfait',
+  formula_problem: 'Formule incohérente',
 };
 
 export function FindingsList({ findings, onNavigate }: { findings: SimulationFinding[]; onNavigate?: ((path: string) => void) | undefined }) {
