@@ -44,3 +44,13 @@ et `vitest run` (sans e2e) ; rien n'a été poussé ailleurs que sur la branche 
 Détecté et recadré par la coordination à 23:47 UTC ; G a abandonné `expression-builder.ts` et `FormulaEditor.tsx`
 (`21dc934`) et ne garde qu'une implémentation (`expression-editing.ts`, `ExpressionEditor.tsx`). **Non résolu** au
 sens du contrôle tant que l'intégration de G n'est pas vérifiée (voir A-1).
+
+## 2026-09-27 00:30 UTC — suivi des alertes du 00:10
+
+- A-1 : **H l'avait déjà traitée seul** à 00:09 (`8e963aa`, `ab510bf` : fusion de `63c344c`, tests sur
+  `tests/fixtures/example-methods.ts` ; fusion à blanc conforme, 330 tests) — entrée CH-20 « corrigé sur branche ».
+  **Toujours ouverte pour G** (CH-03 : `c28c9ca` inchangé, 5 tests en échec sur l'assemblage).
+- A-2 : inchangée (CH-04, conflit de F).
+- A-3 : inchangée (`csvCell` de H à `ab510bf` sans neutralisation) ; H est inactif, en attente de la décision H-5.
+- Nouvelle : H-5 (CH-19) — la règle 5 de `CONTRACTS.md` et la fiche H se contredisent ; la session H attend la
+  réponse de la coordination.

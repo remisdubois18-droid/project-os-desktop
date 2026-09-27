@@ -727,9 +727,10 @@ export function detectBaseDuplicates(baseExports) {
 /**
  * Rapproche les constats des chevauchements connus du registre :
  * - « accepté » : le constat devient une information ;
- * - « à résoudre », « corrigé sur branche » : le constat reste, marqué connu ;
+ * - « à résoudre », « corrigé sur branche » : le constat reste, marqué connu (un signe encore détecté garde sa gravité) ;
  * - « résolu » : le constat est une régression (bloquant).
- * Les chevauchements connus non résolus sans constat automatique sont ajoutés (ils restent à lever).
+ * Chaque chevauchement connu non résolu est rappelé : bloquant s'il est « à résoudre », à examiner s'il est « corrigé
+ * sur branche ».
  */
 /**
  * Un chevauchement connu couvre-t-il un constat ? Codes de constat cités (s'il y en a), responsables communs, puis
@@ -756,16 +757,34 @@ export function applyKnown(findings, known, files = []) {
   });
   for (const k of known) {
     if (k.state !== 'à résoudre' && k.state !== 'corrigé sur branche') continue;
+    // « corrigé sur branche » : la revue confirme la correction sur la fusion à blanc, la coordination intègre puis
+    // passe l'entrée à « résolu ». Ce n'est pas un blocage en soi (un signe encore détecté, lui, reste bloquant).
+    const fixed = k.state === 'corrigé sur branche';
     out.push(
       finding(
         'CONNU_NON_RESOLU',
-        'bloquant',
-        `${k.id} — ${k.objet} : ${k.state}${matched.has(k.id) ? '' : ' (aucun signe automatique : vérification par la revue)'}. ${k.action}`.trim(),
+        fixed ? 'à examiner' : 'bloquant',
+        `${k.id} — ${k.objet} : ${k.state}${fixed ? ' — correction à confirmer par la revue sur la fusion à blanc, puis « résolu » après intégration vérifiée' : ''}${matched.has(k.id) ? '' : ' (aucun signe automatique : vérification par la revue)'}. ${k.action}`.trim(),
         { owners: k.owners, paths: k.paths, functionIds: k.functionIds, known: k.id },
       ),
     );
   }
   return out;
+}
+
+/**
+ * Contrôle ciblé sur un chantier : un chevauchement connu non résolu dont les chemins ne sont pas touchés par la
+ * branche du chantier ne bloque pas SON intégration (« la partie concernée est bloquée, le reste avance ») ; il reste
+ * listé « à examiner ». Sans chemins dans le registre, l'entrée reste bloquante (la revue conclut).
+ */
+export function relaxUntouched(findings, branch, files = []) {
+  if (!branch) return findings;
+  const touched = branch.changed.map((c) => c.path);
+  return findings.map((f) => {
+    if (f.code !== 'CONNU_NON_RESOLU' || f.paths.length === 0) return f;
+    const hit = f.paths.some((kp) => touched.some((p) => globsOverlap(kp, p, files)));
+    return hit ? f : { ...f, severity: 'à examiner', message: `${f.message} — chemins non touchés par la branche de ${branch.id} : n'en bloque pas l'intégration.` };
+  });
 }
 
 /** Constats qui concernent un chantier (ou tous, sans portée). Les défauts de structure du registre restent. */

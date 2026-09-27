@@ -3,8 +3,10 @@
 //
 // Usage :
 //   node scripts/controle/check-overlaps.mjs [--chantier <Id>] [--base <réf git>] [--registre <chemin>]
-//                                            [--racine <dossier>] [--sans-git] [--json]
+//                                            [--racine <dossier>] [--sans-git | --statique] [--json]
 // Codes de sortie : 0 « aucun chevauchement trouvé », 1 « chevauchement à résoudre », 2 « vérification incomplète ».
+// --statique : registre, fiches et suivi seulement, sans git (garde-fou de `npm run check`) ; les chevauchements
+// connus y sont rappelés sans bloquer.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -23,6 +25,7 @@ import {
   exportedNames,
   inScope,
   mergeConflictFindings,
+  relaxUntouched,
   parseFiche,
   parseRegistry,
   renderReport,
@@ -31,7 +34,7 @@ import {
 const DEFAULT_REGISTRY = 'docs/chantiers/controle/REGISTRE.md';
 
 function parseArgs(argv) {
-  const opts = { scope: null, base: null, registry: DEFAULT_REGISTRY, root: process.cwd(), git: true, json: false };
+  const opts = { scope: null, base: null, registry: DEFAULT_REGISTRY, root: process.cwd(), git: true, json: false, static: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -44,6 +47,10 @@ function parseArgs(argv) {
     else if (a === '--registre') opts.registry = value();
     else if (a === '--racine') opts.root = resolve(value());
     else if (a === '--sans-git') opts.git = false;
+    else if (a === '--statique') {
+      opts.git = false;
+      opts.static = true;
+    }
     else if (a === '--json') opts.json = true;
     else if (a === '--aide' || a === '--help') opts.help = true;
     else throw new Error(`Option inconnue : ${a}`);
@@ -133,7 +140,8 @@ export function run(argv) {
   incomplete.push(...registry.errors);
 
   const gitOk = opts.git && git(root, ['rev-parse', '--is-inside-work-tree'])?.trim() === 'true';
-  if (!opts.git) incomplete.push('contrôles de branches non exécutés (--sans-git)');
+  if (!opts.git && !opts.static) incomplete.push('contrôles de branches non exécutés (--sans-git)');
+  if (opts.static) notes.push('Mode statique : registre, fiches et suivi seulement ; branches, fusions à blanc et symboles non contrôlés.');
   else if (!gitOk) incomplete.push(`dépôt git introuvable dans ${root} : contrôles de branches non exécutés`);
 
   let base = null;
@@ -205,7 +213,11 @@ export function run(argv) {
     ...(gitOk && base ? detectBaseDuplicates(baseExports) : []),
   ];
   findings = applyKnown(findings, registry.known, fileList);
+  if (opts.static) {
+    findings = findings.map((f) => (f.code === 'CONNU_NON_RESOLU' ? { ...f, severity: 'information' } : f));
+  }
   findings = inScope(findings, opts.scope);
+  if (opts.scope) findings = relaxUntouched(findings, branches.find((b) => b.id === opts.scope), fileList);
   const seen = new Set();
   findings = findings.filter((f) => {
     const key = `${f.code}|${f.message}`;
@@ -219,6 +231,7 @@ export function run(argv) {
     Registre: opts.registry,
     Assemblage: base ? `${base.ref} ${base.sha.slice(0, 7)}` : 'non déterminé',
     Portée: opts.scope ? `chantier ${opts.scope}` : 'tous les chantiers',
+    Mode: opts.static ? 'statique (sans git)' : opts.git ? 'complet' : 'sans git',
   };
   const output = opts.json
     ? JSON.stringify({ verdict, meta, findings, incomplete, notes }, null, 2)

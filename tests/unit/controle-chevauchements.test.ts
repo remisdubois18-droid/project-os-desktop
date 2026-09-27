@@ -28,6 +28,7 @@ import {
   parseMarkdownTables,
   parseRegistry,
   parseUcList,
+  relaxUntouched,
   renderReport,
   splitOwners,
   type BranchData,
@@ -333,7 +334,10 @@ describe('chevauchements connus, portée et verdict', () => {
   it('accepté → information ; connu non résolu → reste bloquant et listé ; résolu revu → régression', () => {
     const out = applyKnown([f({ code: 'ATTRIBUTION_DOUBLE', owners: ['A', 'D'], paths: ['package.json'] })], registry.known);
     expect(out[0]).toMatchObject({ severity: 'information', known: 'CH-09' });
-    expect(out.find((x) => x.code === 'CONNU_NON_RESOLU')).toMatchObject({ severity: 'bloquant', known: 'CH-01', owners: ['B', 'G'] });
+    // CH-01 est « corrigé sur branche » : rappelé, à confirmer par la revue, sans bloquer.
+    expect(out.find((x) => x.code === 'CONNU_NON_RESOLU')).toMatchObject({ severity: 'à examiner', known: 'CH-01', owners: ['B', 'G'] });
+    const open = registry.known.map((k) => (k.id === 'CH-01' ? { ...k, state: 'à résoudre' } : k));
+    expect(applyKnown([], open).find((x) => x.code === 'CONNU_NON_RESOLU')).toMatchObject({ severity: 'bloquant', known: 'CH-01' });
     const resolved = registry.known.map((k) => (k.id === 'CH-01' ? { ...k, state: 'résolu' } : k));
     const again = applyKnown([f({ code: 'AJOUT_VOISIN', owners: ['G'], paths: ['src/core/studio/expression-builder.ts'] })], resolved);
     expect(again[0]!.message).toMatch(/^Régression de CH-01/);
@@ -364,5 +368,22 @@ describe('chevauchements connus, portée et verdict', () => {
     const report = renderReport({ verdict: VERDICTS.overlap, findings: [f({ message: 'doublon' })] });
     expect(report).toContain('**Verdict : chevauchement à résoudre**');
     expect(report).toContain('Signes seulement');
+  });
+});
+
+describe('contrôle ciblé : partie concernée seulement', () => {
+  const known = (paths: string[]): Finding => ({ code: 'CONNU_NON_RESOLU', severity: 'bloquant', message: 'CH-06 — conversion', owners: ['D', 'H'], paths, functionIds: [], known: 'CH-06' });
+  const branch = (paths: string[]): BranchData => ({ id: 'D', ref: 'origin/claude/chantier-d-documents', mergeBase: '61b6a3c', ahead: 1, changed: paths.map((p) => ({ status: 'M', path: p })), baseChanged: [] });
+
+  it('chevauchement connu sur des chemins que la branche ne touche pas : à examiner, pas bloquant', () => {
+    const [f] = relaxUntouched([known(['src/core/documents/sources.ts', 'src/core/imports/convert.ts'])], branch(['src/core/documents/wordml.ts']));
+    expect(f).toMatchObject({ severity: 'à examiner' });
+    expect(f!.message).toContain("n'en bloque pas l'intégration");
+  });
+
+  it('chemins touchés, ou entrée sans chemins : reste bloquant', () => {
+    expect(relaxUntouched([known(['src/core/documents/sources.ts'])], branch(['src/core/documents/sources.ts']))[0]!.severity).toBe('bloquant');
+    expect(relaxUntouched([known([])], branch(['src/core/documents/wordml.ts']))[0]!.severity).toBe('bloquant');
+    expect(relaxUntouched([known(['src/core/documents/sources.ts'])], undefined)[0]!.severity).toBe('bloquant');
   });
 });
