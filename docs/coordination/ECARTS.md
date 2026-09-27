@@ -8,7 +8,7 @@ par un commit et une vérification, jamais par une redéfinition du besoin. Tenu
 
 | ID | Besoin | État actuel | Travail à faire | Dépend de | Responsable |
 |---|---|---|---|---|---|
-| EC-01 | Installateur vérifié sous Windows | Construit dans le Cloud (0.5.0, commit `e36414c`, le 2026-09-27 ; correction du même jour : l'écart citait encore 0.2.0), jamais exécuté sous Windows | Recette `docs/VERIFICATION_WINDOWS.md` sur votre poste | R-10 | propriétaire, puis coordination |
+| EC-01 | Installateur vérifié sous Windows | Construit dans le Cloud (0.6.0, commit `4ca40ef`, le 2026-09-27 ; 0.5.0 et précédents périmés), jamais exécuté sous Windows | Recette `docs/VERIFICATION_WINDOWS.md` sur votre poste | R-10 | propriétaire, puis coordination |
 | EC-02 | Documents ouverts et modifiés dans Word | Vérifié sous Linux par relecture du fichier ; Word jamais ouvert | Étapes 8 à 15 de la recette | R-10 | propriétaire |
 | EC-03 | Droits, comptes et rôles (UC-36) | Un utilisateur par espace, nom saisi pour l'historique | Comptes et rôles locaux, puis rattachement des ressources et des capacités | R-03 | non attribué |
 | EC-04 | Audio et transcription (UC-30 audio, UC-31) | Comptes rendus saisis à la main | Enregistrement, consentement, conservation, transcription | R-04 | non attribué |
