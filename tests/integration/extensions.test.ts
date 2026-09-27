@@ -8,6 +8,8 @@ import { PosError } from '../../src/core/contracts/errors';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
 import { writeDocx } from '../fixtures/documents/docx-builder';
+import { sha256 } from '../../src/backend/util/hash';
+import { boundedContributionId } from '../../src/core/extensions';
 import { EXT_ID, EXT_METHOD_KEY, buildExtension, neutralDocx, neutralMethod } from '../fixtures/extensions/builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -479,10 +481,10 @@ describe('relance 3 du moment C', () => {
   it('NOUVEAU-R2-1 : écriture impossible à la destination après l’export → `extensions.create_failed` inscrit, rien de partiel', async () => {
     await share();
     const target = file('bloquee.posext');
-    mkdirSync(`${target}.part`); // l'écriture de l'archive échoue après l'export de la méthode
+    mkdirSync(`${target}.project-os-tmp`); // temporaire du logiciel occupé par un dossier : l'écriture échoue après l'export
     await expect(
       app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [] }),
-    ).rejects.toBeInstanceOf(PosError);
+    ).rejects.toThrow(/^Extension non créée : le fichier n’a pas pu être écrit à l’emplacement choisi .*Rien n’a été créé\.$/);
     expect(existsSync(target)).toBe(false);
     const exported = await exportedEvents('partage.suivi@2.0.0');
     expect(exported).toHaveLength(1);
@@ -554,5 +556,103 @@ describe('relance 4 du moment C', () => {
     const details = err.details as { message: string }[];
     expect(details).toHaveLength(1);
     expect(details[0]!.message).toMatch(/Double défaut.*contenu actif.*problèmes/);
+  });
+});
+
+describe('relance 5 du moment C', () => {
+  const share = async () => app.call('methods.importDefinition', { definition: neutralMethod('2.0.0', 'partage.suivi', 'Suivi partagé') });
+  /** Méthode dont le pack dépasse `sizeMb` Mo (champs décrits). */
+  const bigMethod = async (key: string, fields: number) => {
+    const def = neutralMethod('1.0.0', key, 'Grosse méthode');
+    for (let i = 0; i < fields; i++) def.objectTypes[0]!.fields.push({ key: `champ_${i}`, label: `Champ ${i}`, type: 'text', description: 'd'.repeat(1990) } as never);
+    await app.call('methods.importDefinition', { definition: def });
+  };
+  /** Modèle contenant `mb` Mo d'octets ASCII aléatoires (peu compressibles : fichier DOCX d'environ 0,88 × `mb` Mo). */
+  const bigTemplate = async (name: string, mb: number) => {
+    const bytes = randomBytes(Math.floor(mb * 1024 * 1024)).map((b) => b & 0x7f);
+    const docx = writeDocx(join(env.root, `${name}.docx`), undefined, 'Titre {{titre}}', [{ name: 'word/media/image1.bin', text: Buffer.from(bytes).toString('latin1') }]);
+    return (await app.call('documents.importTemplate', { sourcePath: docx, name })).id;
+  };
+
+  it('NOUVEAU-R4-3 : un fichier `.part` de l’utilisateur voisin de la destination est conservé après une création réussie', async () => {
+    await share();
+    const target = file('partage.posext');
+    writeFileSync(`${target}.part`, 'fichier de l’utilisateur');
+    await app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [] });
+    expect(readFileSync(`${target}.part`, 'utf8')).toBe('fichier de l’utilisateur');
+    expect(existsSync(target)).toBe(true);
+    expect(existsSync(`${target}.project-os-tmp`)).toBe(false);
+  });
+
+  it('NOUVEAU-R4-1 : pack de plus de 5 Mo refusé avant tout export, rien d’inscrit', async () => {
+    await bigMethod('partage.grosse', 3000);
+    const before = await events();
+    const target = file('grosse.posext');
+    await expect(
+      app.call('extensions.create', { targetPath: target, id: 'partage.grosse', name: 'Grosse', version: '1.0.0', methods: [{ key: 'partage.grosse', version: '1.0.0' }], templates: [] }),
+    ).rejects.toThrow(/« Grosse méthode » 1\.0\.0 dépasse la taille maximale d’un pack de méthode \(5 Mo\)/);
+    expect(await events()).toBe(before);
+    expect(existsSync(target)).toBe(false);
+  });
+
+  it('NOUVEAU-R4-5 (M6, M11) : méthodes comptées dans les limites ; archive de plus de 20 Mo : échec tracé, rien à la destination', async () => {
+    const ids = [];
+    for (let i = 0; i < 5; i++) ids.push(await bigTemplate(`Image ${i}`, 11.1));
+    await bigMethod('partage.moyenne', 1400); // pack d'environ 2,8 Mo : 5 modèles d'environ 9,7 Mo + 2,8 > 50 Mo seulement si la méthode est comptée
+    const before = await events();
+    await expect(
+      app.call('extensions.create', { targetPath: file('total.posext'), id: 'partage.total', name: 'Total', version: '1.0.0', methods: [{ key: 'partage.moyenne', version: '1.0.0' }], templates: ids.map((templateId) => ({ templateId, anonymize: false })) }),
+    ).rejects.toThrow(/taille totale maximale/);
+    expect(await events()).toBe(before);
+    // Témoin : sans la méthode, les mêmes modèles restent sous 50 Mo (refus seulement par la taille compressée).
+    await expect(
+      app.call('extensions.create', { targetPath: file('temoin.posext'), id: 'partage.temoin', name: 'Témoin', version: '1.0.0', methods: [], templates: ids.map((templateId) => ({ templateId, anonymize: false })) }),
+    ).rejects.toThrow(/20 Mo une fois compressée/);
+    // Trois modèles (environ 29 Mo, peu compressibles) : limites respectées avant l'export, archive trop grosse après compression.
+    const target = file('lourde.posext');
+    await expect(
+      app.call('extensions.create', { targetPath: target, id: 'partage.lourde', name: 'Lourde', version: '1.0.0', methods: [], templates: ids.slice(0, 3).map((templateId) => ({ templateId, anonymize: false })) }),
+    ).rejects.toThrow(/l’archive dépasse la taille maximale d’une extension \(20 Mo une fois compressée\)\. Rien n’a été créé\./);
+    expect(existsSync(target)).toBe(false);
+    expect(existsSync(`${target}.project-os-tmp`)).toBe(false);
+    const failed = (await app.call('history.list', { entityId: 'partage.lourde' })).map((e) => e.action);
+    expect(failed).toEqual(['extensions.create_failed']);
+  }, 60000);
+
+  it('NOUVEAU-R4-5 (M2) : identifiant dérivé de la clé ET de la version', async () => {
+    const key = `partage.${'k'.repeat(112)}`;
+    await app.call('methods.importDefinition', { definition: neutralMethod('1.0.0', key, 'Clé longue') });
+    await app.call('methods.importDefinition', { definition: neutralMethod('1.1.0', key, 'Clé longue') });
+    const created = await app.call('extensions.create', { targetPath: file('deux-versions.posext'), id: 'partage.longue', name: 'Longue', version: '1.0.0', methods: [{ key, version: '1.0.0' }, { key, version: '1.1.0' }], templates: [] });
+    expect(created.manifest.contributions.map((c) => c.id)).toEqual([
+      boundedContributionId(`methode-${key}-1.0.0`, sha256(`${key}@1.0.0`)),
+      boundedContributionId(`methode-${key}-1.1.0`, sha256(`${key}@1.1.0`)),
+    ]);
+  });
+
+  it('NOUVEAU-R4-2 : deux modèles distincts de même nom, refusés, comptent deux fois', async () => {
+    const macros = (n: string) => writeDocx(join(env.root, `${n}.docx`), undefined, 'Titre {{titre}}', [{ name: 'word/vbaProject.bin', text: 'code' }]);
+    const a = await app.call('documents.importTemplate', { sourcePath: macros('a'), name: 'Même nom', acceptActiveContent: true });
+    const b = await app.call('documents.importTemplate', { sourcePath: macros('b'), name: 'Même nom', acceptActiveContent: true });
+    const err = (await app
+      .call('extensions.create', { targetPath: file('homonymes.posext'), id: 'partage.homonymes', name: 'H', version: '1.0.0', methods: [], templates: [{ templateId: a.id, anonymize: true }, { templateId: b.id, anonymize: true }] })
+      .catch((e: unknown) => e)) as PosError;
+    expect(err.message).toMatch(/2 modèle\(s\) seraient refusés/);
+    expect(err.details as unknown[]).toHaveLength(2);
+  });
+
+  it('EC-33 : résumé d’historique « métadonnées identifiantes retirées de N modèle(s) », jamais « anonymisé »', async () => {
+    const tpl = await app.call('documents.importTemplate', { sourcePath: neutralDocx(env.root, 'meta.docx', true), name: 'Avec métadonnées', metadata: 'keep' });
+    await app.call('extensions.create', { targetPath: file('meta.posext'), id: 'partage.meta', name: 'Méta', version: '1.0.0', methods: [], templates: [{ templateId: tpl.id, anonymize: true }] });
+    const summary = ((await app.call('history.list', { entityId: 'partage.meta' }))[0]!.data as { summary: string }).summary;
+    expect(summary).toContain('métadonnées identifiantes retirées de 1 modèle(s)');
+    expect(summary).not.toMatch(/anonymis/);
+    // À l'installation, le plan invite à relire le contenu visible du modèle ajouté.
+    await app.call('workspace.close');
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'autre'), name: 'Autre' });
+    const inspection = await app.call('extensions.inspect', { path: file('meta.posext') });
+    const tplLine = inspection.contributions.find((c) => c.kind === 'template')!;
+    expect(tplLine.message).toMatch(/Relisez son contenu visible \(texte, noms, logos, images\) : il est copié tel quel/);
+    expect(tplLine.message).not.toMatch(/anonymis/);
   });
 });
