@@ -36,7 +36,8 @@ function gap(days: number | undefined): string {
 }
 
 function Comparison({ comparison, ctx }: { comparison: BaselineComparison; ctx: ProjectContext }) {
-  const { baseline, added, removed, changed } = comparison;
+  const { baseline, added, removed, changed, milestones, milestonesCaptured } = comparison;
+  const hasPhases = ctx.method.definition.phases.length > 0;
   const open = (id: string, ref: string, title: string) =>
     ctx.items.some((i) => i.id === id) ? (
       <button type="button" className="link-button" onClick={() => ctx.openItem(id)}>
@@ -47,7 +48,7 @@ function Comparison({ comparison, ctx }: { comparison: BaselineComparison; ctx: 
         <span className="ref">{ref}</span> {title}
       </span>
     );
-  const none = added.length === 0 && removed.length === 0 && changed.length === 0;
+  const none = added.length === 0 && removed.length === 0 && changed.length === 0 && milestones.length === 0;
   return (
     <section className="card" aria-labelledby="baseline-compare-title">
       <h2 id="baseline-compare-title">
@@ -56,10 +57,40 @@ function Comparison({ comparison, ctx }: { comparison: BaselineComparison; ctx: 
       <p className="small muted">
         {changed.length} élément(s) modifié(s), {added.length} ajouté(s), {removed.length} retiré(s) depuis le {formatDateTime(baseline.capturedAt)}.
       </p>
+      {hasPhases && !milestonesCaptured && (
+        <p className="small muted" data-baseline="jalons-non-captures">
+          Cette référence est antérieure à la capture des dates prévues des jalons : leurs écarts ne peuvent pas être calculés.
+        </p>
+      )}
       {none ? (
         <p className="muted">L’état actuel du projet est identique à cette référence.</p>
       ) : (
         <>
+          {milestones.length > 0 && (
+            <div className="table-wrap">
+              <table className="table baseline-compare" data-baseline="jalons">
+                <caption>Dates prévues des jalons de phase</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Phase</th>
+                    <th scope="col">Référence</th>
+                    <th scope="col">Actuel</th>
+                    <th scope="col">Écart</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {milestones.map((m) => (
+                    <tr key={m.phaseKey} data-phase={m.phaseKey}>
+                      <td>{m.label}</td>
+                      <td>{show(m.baseline)}</td>
+                      <td>{show(m.current)}</td>
+                      <td className={m.days && m.days > 0 ? 'text-warning' : undefined}>{gap(m.days)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {changed.length > 0 && (
             <div className="table-wrap">
               <table className="table baseline-compare">

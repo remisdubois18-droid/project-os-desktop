@@ -317,8 +317,21 @@ export interface Baseline {
   itemCount: number;
 }
 
+/** Date prévue d'un jalon de sortie de phase capturée dans une référence (écart EC-27). */
+export interface BaselineMilestone {
+  phaseKey: string;
+  label: string;
+  plannedEnd: string | null;
+}
+
 export interface BaselineComparison {
   baseline: Baseline;
+  /**
+   * Jalons de phase dont la date prévue a changé depuis la référence (écart EC-27) ; `milestonesCaptured` est faux pour
+   * une référence antérieure qui ne les capturait pas (aucune comparaison possible, rien n'est supposé).
+   */
+  milestonesCaptured: boolean;
+  milestones: { phaseKey: string; label: string; baseline: string | null; current: string | null; days?: number }[];
   added: { id: Id; ref: string; title: string }[];
   removed: { id: Id; ref: string; title: string }[];
   changed: {

@@ -1,5 +1,5 @@
 /** Références de projet (UC-19) : instantané et comparaison, en logique pure. */
-import type { BaselineComparison, BaselineItem, Item } from '../contracts/entities';
+import type { BaselineComparison, BaselineItem, BaselineMilestone, Item, PhaseState } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { jsonEqual } from './canonical';
 import { dayNumber } from './dates';
@@ -23,7 +23,7 @@ export function snapshotItems(def: MethodDefinition, items: Item[]): BaselineIte
 }
 
 /** Écarts entre une référence et l'état actuel (dates en jours, périmètre, titre, statut, champs). */
-export function compareBaseline(def: MethodDefinition, baselineItems: BaselineItem[], current: Item[]): Omit<BaselineComparison, 'baseline'> {
+export function compareBaseline(def: MethodDefinition, baselineItems: BaselineItem[], current: Item[]): Omit<BaselineComparison, 'baseline' | 'milestonesCaptured' | 'milestones'> {
   const now = snapshotItems(def, current);
   const before = new Map(baselineItems.map((b) => [b.id, b]));
   const after = new Map(now.map((c) => [c.id, c]));
@@ -58,3 +58,26 @@ export function compareBaseline(def: MethodDefinition, baselineItems: BaselineIt
   }
   return { added, removed, changed };
 }
+
+/** Dates prévues des jalons de sortie de phase au moment de la référence (écart EC-27). */
+export function snapshotMilestones(phases: PhaseState[]): BaselineMilestone[] {
+  return phases.map((p) => ({ phaseKey: p.key, label: p.label, plannedEnd: p.plannedEnd }));
+}
+
+/** Jalons dont la date prévue a changé (écart en jours quand les deux dates existent) ; phases nouvelles comprises. */
+export function compareMilestones(baseline: BaselineMilestone[], current: PhaseState[]): BaselineComparison['milestones'] {
+  const before = new Map(baseline.map((m) => [m.phaseKey, m]));
+  const out: BaselineComparison['milestones'] = [];
+  for (const p of current) {
+    const b = before.get(p.key);
+    const was = b?.plannedEnd ?? null;
+    if (was === p.plannedEnd) continue;
+    const days = was && p.plannedEnd ? dayNumber(p.plannedEnd) - dayNumber(was) : undefined;
+    out.push({ phaseKey: p.key, label: p.label, baseline: was, current: p.plannedEnd, ...(days !== undefined ? { days } : {}) });
+  }
+  for (const m of baseline) {
+    if (!current.some((p) => p.key === m.phaseKey) && m.plannedEnd !== null) out.push({ phaseKey: m.phaseKey, label: m.label, baseline: m.plannedEnd, current: null });
+  }
+  return out;
+}
+
