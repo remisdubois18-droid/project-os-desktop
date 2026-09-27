@@ -24,7 +24,7 @@ function requireAbsolute(path: string): string {
 export function exportPack(
   s: WorkspaceSession,
   softwareName: string,
-  params: { key: string; version: string; path: string; overwrite?: boolean | undefined },
+  params: { key: string; version: string; path: string; overwrite?: boolean | undefined; anonymous?: boolean | undefined },
 ): { path: string; checksum: string; bytes: number } {
   const record = s.methods.get(params.key, params.version);
   if (record.status === 'draft') {
@@ -40,7 +40,7 @@ export function exportPack(
   }
   const pack = buildPack(
     record.definition,
-    { author: s.actor.name, exportedAt: s.now(), software: { name: softwareName, version: s.appVersion } },
+    { author: params.anonymous ? '' : s.actor.name, exportedAt: s.now(), software: { name: softwareName, version: s.appVersion } },
     checksumOf,
   );
   const text = serializePack(pack);

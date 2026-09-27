@@ -57,7 +57,9 @@ Voir `ARCHITECTURE.md` §3. Règles à respecter par tous les modules :
   après fusion** ; tables préfixées par le module (`meeting_…`, `backup_…`).
 - Fichiers gérés : sous `files/<module>/…` dans le dossier de l'espace, métadonnées en base.
 - Interdits : écrire hors du dossier de l'espace (sauf export explicite choisi par l'utilisateur), modifier
-  `events`, modifier une version de méthode publiée, contourner le verrou.
+  `events`, modifier une version de méthode publiée, contourner le verrou. Exception consignée (revue du moment C de I,
+  C-I-11) : des fichiers de travail peuvent être écrits dans le dossier temporaire du système pendant une opération
+  (sauvegarde, inspection et installation d'une extension) et sont supprimés à sa fin, y compris en cas d'échec.
 - Sauvegarde automatique avant migration : via le crochet `beforeMigrate` (module `backup`).
 
 ## 4. Configuration des méthodes
@@ -195,6 +197,9 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-27 | Méthode | EC-10 (réponse D-B1) : `MethodDefinition.projectForm` facultatif (sections sur les champs de projet, même forme et mêmes règles de validation que `ObjectTypeDef.form`) ; rendu par `projectFormSections` (règle commune `layoutSections`) ; Studio : `projectLayoutType`, `withProjectForm`, `withProjectFields` (éditeur de sections unique) | Additif |
 | 2026-09-27 | API documents | `documents.exportTemplateFile` (copie hors de l'espace du fichier d'une version de modèle, anonymisée à la demande par l'adaptateur du format ; jamais de remplacement d'un fichier existant) : réutilisable par la création d'une extension (contre-revue du lancement de I, NOUVEAU-3) | Additif |
 | 2026-09-27 | Modules backend / entités / interface | EC-21 (réponse D-8) : crochet facultatif `BackendModule.hasProjectData(session, projectId)` (module `documents`) ; `ProjectDetail.moduleData` (rendu par `projects.get`) et `ProjectContext.moduleData` : un onglet ou un encart de module peut s'afficher quand le projet a des données du module, même si la méthode ne le configure plus | Additif |
+| 2026-09-27 | Module `extensions` (I) | Contrat `extensions.*` (9 méthodes : `inspect`, `install` avec l'empreinte inspectée, `list`, `get`, `disable`, `enable`, `uninstall`, `origins`, `create`) ; format d'archive `project-os/extension` v1 (`extension.json` : identifiant, nom, version semver, compatibilité, permissions vides en v1, contributions `method` et `template` avec SHA-256 ; suffixe `.posext` provisoire, `.zip` accepté) ; migration `extensions.0001_registry` ; événements `entityKind: 'extension'` (`extensions.installed`, `install_interrupted`, `disabled`, `enabled`, `uninstalled`, `created`) avec `data.summary` ; libellés du journal ajoutés par la coordination (I-2) | Additif (module) |
+| 2026-09-27 | API Studio | `studio.exportPack` accepte `anonymous` (facultatif) : le pack n'inscrit pas le nom du profil comme auteur (partage d'une extension ; revue du moment C de I, C-I-7) ; définition et empreinte inchangées | Additif |
+| 2026-09-27 | Schéma (règle) | Liste figée étendue aux migrations **intégrées** depuis 0.3.0 (`documents.0003_portee`, `imports.0001_batches`, `extensions.0001_registry`) : une migration est figée dès son intégration (règle 11 ; revue C-I-17) | Contrôle étendu |
 | 2026-09-27 | Entités / noyau | EC-22 (réponse D-9) : `MigrationPlan.lostTraits` (usages retirés d'un type conservé, avec le nombre d'éléments du type, supprimés compris) : signalés dans l'écran de migration, jamais bloquants, sans confirmation de perte (rien n'est supprimé) ; l'événement `migrated` du projet porte `data.lostTraits` quand des éléments sont concernés ; libellés des usages `TRAIT_LABELS` déplacés du Studio vers `src/core/domain/method-model.ts` (une seule table pour le Studio et la migration) | Additif |
 
 Décision de coordination sur la demande A-3 : la lecture **en lecture seule** des tables du noyau par le module

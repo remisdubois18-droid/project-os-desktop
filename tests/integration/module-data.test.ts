@@ -26,11 +26,12 @@ describe('données de module par projet (EC-21)', () => {
     const def = documentsSimpleMethod();
     await app.call('methods.importDefinition', { definition: def });
     const project = await app.call('projects.create', { name: 'Archives', methodKey: def.key, methodVersion: def.version });
-    expect((await app.call('projects.get', { id: project.id })).moduleData).toEqual({ documents: false });
+    // Assertions ciblées sur le module Documents : d'autres modules peuvent déclarer leurs données (réponse J-4).
+    expect((await app.call('projects.get', { id: project.id })).moduleData.documents).toBe(false);
 
     const src = writeDocx(join(env.root, 'note.docx'));
     await app.call('documents.importFile', { projectId: project.id, typeKey: 'document', sourcePath: src, title: 'Note existante' });
-    expect((await app.call('projects.get', { id: project.id })).moduleData).toEqual({ documents: true });
+    expect((await app.call('projects.get', { id: project.id })).moduleData.documents).toBe(true);
 
     // Nouvelle version : le type « Document » perd son trait ; le projet y migre explicitement.
     const next: MethodDefinition = {
@@ -42,7 +43,7 @@ describe('données de module par projet (EC-21)', () => {
     const { project: migrated } = await app.call('projects.migrate', { id: project.id, rev: (await app.call('projects.get', { id: project.id })).project.rev, toVersion: '1.1.0' });
     const detail = await app.call('projects.get', { id: migrated.id });
     expect(detail.method.definition.objectTypes.some((t) => t.traits.includes('document'))).toBe(false);
-    expect(detail.moduleData).toEqual({ documents: true });
+    expect(detail.moduleData.documents).toBe(true);
     // Les documents restent consultables par l'API du module.
     expect((await app.call('documents.list', { projectId: project.id })).map((d) => d.item.title)).toEqual(['Note existante']);
   });

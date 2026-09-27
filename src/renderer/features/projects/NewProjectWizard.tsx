@@ -9,6 +9,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
+import { useExtensionOrigins } from './extension-origins';
 import { latestPublishedMethods } from './method-choices';
 
 function MethodSummary({ record }: { record: MethodVersionRecord | undefined }) {
@@ -43,6 +44,7 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
   const [busy, setBusy] = useState(false);
 
   const choices = useMemo(() => latestPublishedMethods(methods.data ?? []), [methods.data]);
+  const origins = useExtensionOrigins();
   const selectedKey = methodKey ?? choices[0]?.key ?? null;
   const versions = (methods.data ?? []).filter((m) => m.key === selectedKey && m.status === 'published').sort((a, b) => compareSemver(b.version, a.version));
   const selectedVersion = version ?? versions[0]?.version ?? null;
@@ -121,6 +123,7 @@ export function NewProjectWizard({ onClose, onCreated }: { onClose: () => void; 
                 <span className="method-choice-title">
                   {m.name} <span className="muted">v{m.version}</span>
                   {m.origin !== 'builtin' && <span className="muted"> · méthode de l’espace</span>}
+                  {origins.method(m.key, m.version) && <span className="muted" data-origin="extension"> · {origins.method(m.key, m.version)}</span>}
                 </span>
                 <span className="muted">{m.description}</span>
                 {m.key === selectedKey && <MethodSummary record={record.data} />}
