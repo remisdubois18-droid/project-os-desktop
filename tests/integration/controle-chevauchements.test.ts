@@ -53,7 +53,7 @@ describe.skipIf(!hasGit)('contrôle des chevauchements sur un dépôt git', () =
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'pos-chevauchements-'));
     git('init', '-q', '-b', 'main');
-    write('docs/chantiers/controle/REGISTRE.md', REGISTRY);
+    write('docs/chantiers/controle/REGISTRE_RESPONSABILITES.md', REGISTRY);
     write('docs/chantiers/A.md', fiche('A', 'UC-01', 'a'));
     write('docs/chantiers/B.md', fiche('B', 'UC-02', 'b'));
     write('src/shared/format.ts', 'export function formatSize(n: number) { return `${n}`; }\n');
@@ -154,7 +154,7 @@ describe.skipIf(!hasGit)('contrôle des chevauchements sur un dépôt git', () =
   });
 
   it('mode statique : un chevauchement connu non résolu est rappelé sans bloquer', () => {
-    write('docs/chantiers/controle/REGISTRE.md', `${REGISTRY}| CH-01 | Doublon connu | \`src/a/calcul.ts\` | A, B | à résoudre | décision attendue |\n`);
+    write('docs/chantiers/controle/REGISTRE_RESPONSABILITES.md', `${REGISTRY}| CH-01 | Doublon connu | \`src/a/calcul.ts\` | A, B | à résoudre | décision attendue |\n`);
     const r = run(['--racine', root, '--statique']);
     expect(r.code).toBe(0);
     expect((r.findings ?? []).find((f) => f.code === 'CONNU_NON_RESOLU')).toMatchObject({ severity: 'information', known: 'CH-01' });
