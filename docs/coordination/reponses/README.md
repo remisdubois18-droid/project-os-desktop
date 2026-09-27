@@ -62,6 +62,7 @@ de leurs rapports.
 | REP-20260927-0310-I-3 | I-3 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
 | REP-20260927-0310-I-4 | I-4 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
 | REP-20260927-0313-J-1 | J-1 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
-| REP-20260927-0313-J-2 | J-2 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260927-0313-J-2 | J-2 | coordination | hypothèse technique réversible (agent) | remplacée par REP-20260927-0404-J-2 (champ « Tests » inexact) | aucune |
 | REP-20260927-0313-J-3 | J-3 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
 | REP-20260927-0313-J-4 | J-4 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260927-0404-J-2 | J-2 | coordination | hypothèse technique réversible (agent) | en vigueur (révision) | REP-20260927-0313-J-2 |

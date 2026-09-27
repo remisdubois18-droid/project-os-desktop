@@ -293,7 +293,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheur : `trig_01CufrB114q6eMQykAizGRar`, tiré puis supprimé.
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T02:47:34.649035349Z`,
   `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
-- Résultat : **livrée**. Accusé de réception : **reçu** (fiche J, commit `6245a49`, 2026-09-27T03:14:07Z).
+- Résultat : **livrée**. Accusé de réception : **reçu** (fiche J : première mention dans `4171db6`, 2026-09-27T03:06:25Z ; ligne datée ajoutée par `6245a49`, 03:14:07Z ; correction du 2026-09-27 à 04:04Z, revue du moment C de J, C-J-10 : cette entrée citait seulement `6245a49`).
 
 ### LIV-20260927-0327-I-RELANCE — Intégration de I, revue du moment C, réponses I-1 à I-4, relance
 - Expéditeur : coordination. Destinataire : `session_01ANMFnwm1563gqy1ZdHoxgW`, branche `claude/chantier-i-extensions`.
@@ -315,8 +315,8 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheur : `trig_01SLCCFomiaPervMEBvVmzkw`, tiré puis supprimé.
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T03:27:37.855589759Z`,
   `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
-- Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0327-J-REP reçu ») ; la réception
-  de LIV-20260927-0248-J-EC21 est consignée par J (`6245a49`).
+- Résultat : **livrée**. Accusé de réception : **reçu** (fiche J, 2026-09-27T03:27:53Z, commit `5eeaee8` ; mis à jour le 2026-09-27
+  à 04:04Z, revue du moment C de J, C-J-10).
 
 ### LIV-20260927-0339-I-EC31 — Contenu actif des modèles (complément de la relance de I)
 - Expéditeur : coordination. Destinataire : `session_01ANMFnwm1563gqy1ZdHoxgW`, branche `claude/chantier-i-extensions`.
