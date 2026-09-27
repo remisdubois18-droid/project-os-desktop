@@ -21,6 +21,7 @@ function AcceptDialog({ mp, ctx, onClose }: { mp: MeetingProposal; ctx: ProjectC
   const [title, setTitle] = useState(p.payload.title);
   const [values, setValues] = useState<Record<string, FieldValue>>(p.payload.fields);
   const [note, setNote] = useState('');
+  const [checked, setChecked] = useState(mp.alerts.length === 0);
   const { run, error, busy } = useRunner();
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
 
@@ -52,13 +53,20 @@ function AcceptDialog({ mp, ctx, onClose }: { mp: MeetingProposal; ctx: ProjectC
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="meetings-accept" disabled={busy || !title.trim()}>
+          <Button variant="primary" type="submit" form="meetings-accept" disabled={busy || !title.trim() || !checked}>
             Accepter avec ces modifications
           </Button>
         </>
       }
     >
       <ErrorBanner error={error} />
+      <AlertList alerts={mp.alerts} ctx={ctx} />
+      {mp.alerts.length > 0 && (
+        <label className="checkbox">
+          <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+          J’ai vérifié les alertes ci-dessus
+        </label>
+      )}
       <form id="meetings-accept" onSubmit={submit}>
         <FormField label={type?.titleLabel ?? 'Intitulé'} htmlFor="meetings-acc-title" required error={issues.get('title')}>
           <input id="meetings-acc-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={500} />
@@ -93,6 +101,7 @@ function PendingCard({ mp, detail, ctx }: { mp: MeetingProposal; detail: Meeting
   const point = detail.agenda.find((a) => a.id === mp.agendaId);
   const [editing, setEditing] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState('');
   const { run, error, busy } = useRunner();
   const writable = ctx.project.status === 'active';
@@ -131,9 +140,14 @@ function PendingCard({ mp, detail, ctx }: { mp: MeetingProposal; detail: Meeting
       )}
       <AlertList alerts={mp.alerts} ctx={ctx} />
       <ErrorBanner error={error} />
-      {writable && !rejecting && (
+      {writable && !rejecting && !confirming && (
         <div className="meetings-proposal-tools">
-          <Button variant="primary" size="sm" disabled={busy} onClick={() => void run(() => call('meetings.acceptProposal', { id: p.id }), (r) => `Proposition acceptée : ${r.item.ref}`)}>
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={busy}
+            onClick={() => (mp.alerts.length > 0 ? setConfirming(true) : void run(() => call('meetings.acceptProposal', { id: p.id }), (r) => `Proposition acceptée : ${r.item.ref}`))}
+          >
             Accepter
           </Button>
           <Button size="sm" disabled={busy} onClick={() => setEditing(true)}>
@@ -141,6 +155,24 @@ function PendingCard({ mp, detail, ctx }: { mp: MeetingProposal; detail: Meeting
           </Button>
           <Button size="sm" variant="danger" disabled={busy} onClick={() => setRejecting(true)}>
             Rejeter
+          </Button>
+        </div>
+      )}
+      {confirming && (
+        <div className="comment-box" role="group" aria-label="Confirmation de l’acceptation">
+          <p className="small">
+            {mp.alerts.length} alerte(s) signalée(s) ci-dessus. L’acceptation créera l’élément officiel : confirmez que vous les avez vérifiées.
+          </p>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy}
+            onClick={() => void run(() => call('meetings.acceptProposal', { id: p.id, note: `Acceptée après vérification de ${mp.alerts.length} alerte(s)` }), (r) => `Proposition acceptée : ${r.item.ref}`)}
+          >
+            J’ai vérifié : accepter
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+            Annuler
           </Button>
         </div>
       )}
@@ -189,7 +221,7 @@ export function ReviewPanel({ detail, ctx }: { detail: MeetingDetail; ctx: Proje
               <tr>
                 <th scope="col">Décision</th>
                 <th scope="col">Proposition</th>
-                <th scope="col">Par</th>
+                <th scope="col">Examinée par</th>
                 <th scope="col">Motif ou note</th>
               </tr>
             </thead>
@@ -209,9 +241,11 @@ export function ReviewPanel({ detail, ctx }: { detail: MeetingDetail; ctx: Proje
                   </td>
                   <td>
                     [{findType(def, p.targetTypeKey)?.label ?? p.targetTypeKey}] {p.payload.title}
+                    {p.sourceExcerpt && <div className="small muted">Extrait source : « {p.sourceExcerpt} »</div>}
                   </td>
                   <td>
                     {p.decidedBy} {p.decidedAt ? `le ${formatDateTime(p.decidedAt)}` : ''}
+                    {resultItem?.origin.kind === 'proposal' && resultItem.origin.modified && <div className="small">Modifiée avant validation</div>}
                   </td>
                   <td>{p.decisionNote ?? '—'}</td>
                 </tr>

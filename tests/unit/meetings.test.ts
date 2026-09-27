@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { AgendaPoint, Participant } from '../../src/core/contracts/api/meetings';
 import type { Item, Link, Proposal } from '../../src/core/contracts/entities';
 import {
+  ALERT_LABELS,
   DEFAULT_MEETING_TYPE,
+  EXAMPLE_MEETINGS_CONFIG,
+  changedSections,
+  exampleMeetingsConfig,
   EMPTY_SECTION,
   buildMinutes,
   buildPreparation,
@@ -154,7 +158,8 @@ describe('similarité et alertes (UC-34)', () => {
     const decisionAlerts = proposalAlerts({ method: simpleMethod, targetTypeKey: 'decision', title: 'Choisir un hébergement', items: [taken, cancelled], pendingProposals: [] });
     expect(decisionAlerts).toHaveLength(1);
     expect(decisionAlerts[0]).toMatchObject({ kind: 'already_decided', targetRef: taken.ref });
-    expect(decisionAlerts[0]!.message).toContain('déjà décidé');
+    expect(decisionAlerts[0]!.message).toMatch(/^Contradiction possible avec D-\d+ « Choisir l’hébergement », décision déjà prise/);
+    expect(decisionAlerts[0]!.message).toContain('Rien n’est prouvé');
   });
 
   it('n’alerte pas sur la proposition elle-même ni sur un autre type', () => {
@@ -254,5 +259,63 @@ describe('génération du compte rendu (UC-32)', () => {
   it('indique explicitement les sections vides', () => {
     const sections = buildMinutes({ method: simpleMethod, meetingType: DEFAULT_MEETING_TYPE, meeting: item('reunion', 'R'), agenda: [], participants: [], generalNotes: '', proposals: [], resultItems: new Map() });
     expect(sections.every((s) => s.body === EMPTY_SECTION)).toBe(true);
+  });
+});
+
+describe('formulation prudente des alertes (UC-34)', () => {
+  it('chaque alerte est présentée comme « possible », jamais comme un conflit établi', () => {
+    expect(Object.values(ALERT_LABELS).sort()).toEqual(['Contradiction possible', 'Doublon possible', 'Doublon possible']);
+    const a = item('action', 'Former les agents au nouvel outil');
+    const d = item('decision', 'Retenir le prestataire B', { state: 'prise' });
+    const p1 = proposal('decision', 'Retenir le prestataire B pour le lot 1');
+    const all = [
+      ...proposalAlerts({ method: simpleMethod, targetTypeKey: 'action', title: 'Former les agents à l’outil', items: [a], pendingProposals: [] }),
+      ...proposalAlerts({ method: simpleMethod, targetTypeKey: 'decision', title: 'Retenir le prestataire B', items: [d], pendingProposals: [p1] }),
+    ];
+    expect(all.map((x) => x.kind).sort()).toEqual(['already_decided', 'duplicate_item', 'duplicate_proposal']);
+    for (const x of all) {
+      expect(x.message).toMatch(/^(Doublon possible|Contradiction possible) /);
+      expect(x.message).toMatch(/similarité \d+ %/);
+      expect(x.message).not.toMatch(/\b(est un doublon|contredit|conflit avéré|prouvé que)\b/);
+    }
+  });
+
+  it('plusieurs propositions proches se signalent mutuellement', () => {
+    const p1 = proposal('action', 'Rédiger le cahier des charges');
+    const p2 = proposal('action', 'Rédiger un cahier des charges');
+    const p3 = proposal('action', 'Rédaction du cahier des charges');
+    const pending = [p1, p2, p3];
+    for (const self of pending) {
+      const alerts = proposalAlerts({ method: simpleMethod, targetTypeKey: 'action', title: self.payload.title, items: [], pendingProposals: pending, selfProposalId: self.id });
+      expect(alerts.map((x) => x.targetId).sort()).toEqual(pending.filter((p) => p !== self).map((p) => p.id).sort());
+    }
+  });
+});
+
+describe('exemples de types de réunion', () => {
+  it('pilotage, point d’équipe et atelier forment un bloc valide, copiable sans altérer l’exemple', () => {
+    expect(EXAMPLE_MEETINGS_CONFIG.meetingTypes.map((t) => t.key)).toEqual(['pilotage', 'point_equipe', 'atelier']);
+    expect(validateMeetingsConfig(EXAMPLE_MEETINGS_CONFIG).issues).toEqual([]);
+    const copy = exampleMeetingsConfig();
+    copy.meetingTypes[0]!.label = 'Comité modifié';
+    expect(EXAMPLE_MEETINGS_CONFIG.meetingTypes[0]!.label).toBe('Réunion de pilotage');
+  });
+
+  it('n’est appliqué à aucune méthode fournie', () => {
+    expect(simpleMethod.modules?.meetings).toBeUndefined();
+    expect(resolveMeetingsConfig(simpleMethod).source).toBe('default');
+  });
+});
+
+describe('sections modifiées depuis la dernière version publiée', () => {
+  const s = (key: string, body: string, title = key) => ({ key, kind: 'facts' as const, title, body });
+  it('liste les sections modifiées, ajoutées ou retirées', () => {
+    expect(changedSections(undefined, [s('a', 'x')])).toEqual([]);
+    expect(changedSections([s('a', 'x'), s('b', 'y')], [s('a', 'x'), s('b', 'y')])).toEqual([]);
+    expect(changedSections([s('a', 'x'), s('b', 'y')], [s('a', 'x2'), s('c', 'z')])).toEqual([
+      { key: 'a', title: 'a', change: 'modified' },
+      { key: 'c', title: 'c', change: 'added' },
+      { key: 'b', title: 'b', change: 'removed' },
+    ]);
   });
 });

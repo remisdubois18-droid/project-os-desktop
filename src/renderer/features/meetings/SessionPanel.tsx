@@ -4,7 +4,8 @@ import { ATTENDANCES, type AgendaPoint, type Attendance, type MeetingDetail } fr
 import { call, hasBridge } from '../../api/client';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { ATTENDANCE_LABELS, formatSize, useRunner } from './common';
+import { ATTENDANCE_LABELS, formatSize, useRecoverableText, useRunner } from './common';
+import { RecoveredBanner } from './RecoveredBanner';
 import { ProposalDialog } from './ProposalDialog';
 
 type ProposalSource = { agendaId?: string; label: string; excerpt: string };
@@ -105,15 +106,16 @@ function Participants({ detail }: { detail: MeetingDetail }) {
 }
 
 function PointNotes({ point, index, editable, onPropose }: { point: AgendaPoint; index: number; editable: boolean; onPropose: (s: ProposalSource) => void }) {
-  const [notes, setNotes] = useState(point.notes);
+  const text = useRecoverableText(`notes:${point.id}`, point.notes);
+  const { value: notes, setValue: setNotes, dirty } = text;
   const { run, error, busy } = useRunner();
-  const dirty = notes !== point.notes;
   const id = `meetings-notes-${point.id}`;
   return (
     <li className="meetings-point" data-agenda-title={point.title}>
       <label htmlFor={id} className="meetings-point-title">
         {index + 1}. {point.title}
       </label>
+      {text.recovered && editable && <RecoveredBanner what={`notes du point « ${point.title} »`} copy={text.recovered} onRestore={text.restore} onDiscard={text.discard} />}
       <textarea id={id} rows={3} value={notes} disabled={!editable} onChange={(e) => setNotes(e.target.value)} />
       <ErrorBanner error={error} />
       <div className="meetings-point-tools">
@@ -128,7 +130,7 @@ function PointNotes({ point, index, editable, onPropose }: { point: AgendaPoint;
         </label>
         {editable && (
           <>
-            <Button size="sm" disabled={!dirty || busy} onClick={() => void run(() => call('meetings.updateAgendaPoint', { id: point.id, notes }), 'Notes enregistrées')}>
+            <Button size="sm" disabled={!dirty || busy} onClick={() => void run(() => call('meetings.updateAgendaPoint', { id: point.id, notes }), 'Notes enregistrées').then((r) => r && text.markSaved())}>
               Enregistrer les notes
             </Button>
             <Button size="sm" onClick={() => onPropose({ agendaId: point.id, label: point.title, excerpt: notes })} aria-label={`Proposer une action ou une décision depuis « ${point.title} »`}>
@@ -143,20 +145,21 @@ function PointNotes({ point, index, editable, onPropose }: { point: AgendaPoint;
 }
 
 function GeneralNotes({ detail, onPropose }: { detail: MeetingDetail; onPropose: (s: ProposalSource) => void }) {
-  const [notes, setNotes] = useState(detail.generalNotes);
+  const text = useRecoverableText(`general:${detail.meeting.id}`, detail.generalNotes);
+  const { value: notes, setValue: setNotes, dirty } = text;
   const { run, error, busy } = useRunner();
-  const dirty = notes !== detail.generalNotes;
   const editable = detail.editable.content;
   return (
     <section className="meetings-block">
       <label htmlFor="meetings-general-notes" className="meetings-point-title">
         Notes générales
       </label>
+      {text.recovered && editable && <RecoveredBanner what="notes générales" copy={text.recovered} onRestore={text.restore} onDiscard={text.discard} />}
       <textarea id="meetings-general-notes" rows={4} value={notes} disabled={!editable} onChange={(e) => setNotes(e.target.value)} />
       <ErrorBanner error={error} />
       {editable && (
         <div className="meetings-point-tools">
-          <Button size="sm" disabled={!dirty || busy} onClick={() => void run(() => call('meetings.updateNotes', { meetingId: detail.meeting.id, generalNotes: notes }), 'Notes générales enregistrées')}>
+          <Button size="sm" disabled={!dirty || busy} onClick={() => void run(() => call('meetings.updateNotes', { meetingId: detail.meeting.id, generalNotes: notes }), 'Notes générales enregistrées').then((r) => r && text.markSaved())}>
             Enregistrer les notes générales
           </Button>
           <Button size="sm" onClick={() => onPropose({ label: 'Notes générales', excerpt: notes })} aria-label="Proposer une action ou une décision depuis les notes générales">
@@ -232,7 +235,6 @@ export function SessionPanel({ detail, ctx }: { detail: MeetingDetail; ctx: Proj
   const editable = detail.editable.content;
   return (
     <div className="meetings-session">
-      {!editable && <div className="banner banner-warning">Cette réunion est annulée : son contenu n’est plus modifiable.</div>}
       <Participants detail={detail} />
       <section className="meetings-block" aria-labelledby="meetings-points-h">
         <h3 id="meetings-points-h">Notes par point</h3>

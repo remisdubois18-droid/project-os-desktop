@@ -233,3 +233,130 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(page.locator(`td[data-date="${today}"] [data-item-ref="A-2"]`)).toBeVisible();
   await app.close();
 });
+
+/**
+ * Parcours difficiles dans l'application assemblée : alertes « possibles » et confirmation explicite,
+ * pièce jointe introuvable, correction d'un compte rendu publié (nouvelle version), saisies non
+ * enregistrées retrouvées après fermeture, réunion tenue puis réunion annulée.
+ */
+test('réunion : alertes, correction publiée, reprise après fermeture, réunion tenue et annulée', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace cas limites');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace cas limites'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet limites');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  let dialog = page.getByRole('dialog');
+
+  await meetingsTab(page).click();
+  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await dialog.getByLabel('Objet').fill('Réunion de lancement');
+  await dialog.getByRole('button', { name: 'Planifier' }).click();
+  const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+  await r1.getByLabel('Nouveau point').fill('Cahier des charges');
+  await r1.getByRole('button', { name: 'Ajouter le point' }).click();
+
+  // Pièce jointe introuvable : message explicite, rien n'est joint.
+  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByLabel('Chemin du fichier à joindre').fill(join(s.root, 'absent.pdf'));
+  await r1.getByRole('button', { name: 'Joindre' }).click();
+  await expect(r1.getByRole('alert').filter({ hasText: 'Fichier introuvable ou illisible.' })).toBeVisible();
+  await expect(r1.getByText('Aucune pièce jointe.')).toBeVisible();
+
+  // Deux propositions proches : « doublon possible », jamais un conflit affirmé.
+  const point = r1.locator('li.meetings-point').first();
+  for (const title of ['Rédiger le cahier des charges', 'Rédiger un cahier des charges']) {
+    await point.getByRole('button', { name: /Proposer une action ou une décision/ }).click();
+    await dialog.getByLabel('Intitulé').fill(title);
+    await dialog.getByRole('button', { name: 'Enregistrer la proposition' }).click();
+    await expect(dialog).toBeHidden();
+  }
+  await r1.getByRole('tab', { name: /^Propositions/ }).click();
+  const first = r1.locator('li.meetings-proposal[data-proposal-title="Rédiger le cahier des charges"]');
+  await expect(first.locator('[data-alert="duplicate_proposal"]')).toContainText(/^Doublon possible avec une autre proposition en attente/);
+  await expect(first).toContainText('aucun conflit n’est établi');
+  // Acceptation explicite : avec une alerte, une confirmation est demandée.
+  await first.getByRole('button', { name: 'Accepter', exact: true }).click();
+  await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toHaveCount(0);
+  await first.getByRole('button', { name: 'J’ai vérifié : accepter' }).click();
+  await expect(r1.locator('tr[data-proposal-title="Rédiger le cahier des charges"]')).toContainText('Acceptée A-1');
+  const second = r1.locator('li.meetings-proposal[data-proposal-title="Rédiger un cahier des charges"]');
+  await expect(second.locator('[data-alert="duplicate_item"]')).toContainText('Doublon possible de A-1');
+
+  // Compte rendu publié puis corrigé : nouvelle version motivée, version 1 intacte.
+  await r1.getByRole('tab', { name: 'Compte rendu' }).click();
+  await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+  await expect(r1.locator('[data-publish-info]')).toContainText('Première publication');
+  await r1.getByRole('button', { name: 'Publier la version 1' }).click();
+  await expect(r1.locator('details[data-version="1"]')).toBeVisible();
+  await expect(r1.locator('[data-publish-info]')).toContainText('La version 1 est publiée et figée');
+  await expect(r1.locator('[data-publish-info]')).toContainText('Aucune différence avec la version 1 : rien à publier.');
+  await expect(r1.getByRole('button', { name: 'Publier la version 2' })).toBeDisabled();
+  await r1.getByLabel('Faits et échanges').fill('Erratum : périmètre réduit au lot 1.');
+  await expect(r1.locator('[data-publish-info]')).toContainText('Sections qui changeront : Faits et échanges (modifiée)');
+
+  // Saisie de notes non enregistrée, puis fermeture au milieu du brouillon.
+  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await point.getByRole('textbox').fill('Note tapée juste avant la fermeture');
+  await app.close();
+
+  ({ app, page } = await launch(s));
+  dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Projet limites' }).first().click();
+  await meetingsTab(page).click();
+  await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+  const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+  await again.getByRole('tab', { name: 'Compte rendu' }).click();
+  await expect(again.getByLabel('Faits et échanges')).not.toHaveValue(/Erratum/);
+  await expect(again.locator('.meetings-recovered')).toContainText('Saisie non enregistrée retrouvée');
+  await again.getByRole('button', { name: 'Reprendre la saisie' }).click();
+  await expect(again.getByLabel('Faits et échanges')).toHaveValue('Erratum : périmètre réduit au lot 1.');
+  await again.getByLabel('Motif de la correction').fill('Erratum sur le périmètre');
+  await again.getByRole('button', { name: 'Publier la version 2' }).click();
+  await expect(again.locator('details[data-version="2"]')).toContainText('correction : Erratum sur le périmètre');
+  await again.locator('details[data-version="1"] summary').click();
+  await expect(again.locator('details[data-version="1"]')).not.toContainText('Erratum');
+  await again.getByRole('tab', { name: 'Tenue' }).click();
+  const pointAgain = again.locator('li.meetings-point').first();
+  await expect(pointAgain.getByRole('textbox')).toHaveValue('');
+  await pointAgain.getByRole('button', { name: 'Reprendre la saisie' }).click();
+  await expect(pointAgain.getByRole('textbox')).toHaveValue('Note tapée juste avant la fermeture');
+  await pointAgain.getByRole('button', { name: 'Enregistrer les notes' }).click();
+  await expect(pointAgain.getByText('Modifications non enregistrées')).toBeHidden();
+  await shot(page, 'c07-reprise-apres-fermeture');
+
+  // Réunion tenue : ordre du jour figé, le reste modifiable.
+  await again.getByRole('button', { name: 'Fiche et statut' }).click();
+  await dialog.getByRole('button', { name: 'Tenue', exact: true }).click();
+  await expect(dialog.locator('[data-state="tenue"]')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(again.locator('[data-meeting-state="held"]')).toContainText('L’ordre du jour est figé');
+  await again.getByRole('tab', { name: /^Préparation/ }).click();
+  await expect(again.getByLabel('Nouveau point')).toHaveCount(0);
+  await again.getByRole('tab', { name: 'Tenue' }).click();
+  await expect(again.getByLabel('Nom du participant')).toBeEditable();
+
+  // Réunion annulée : contenu en lecture seule, examen des propositions toujours possible.
+  await again.getByRole('button', { name: 'Fiche et statut' }).click();
+  await dialog.getByRole('button', { name: 'Annulée', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(again.locator('[data-meeting-state="cancelled"]')).toContainText('lecture seule');
+  await expect(again.getByLabel('Nom du participant')).toHaveCount(0);
+  await expect(again.locator('li.meetings-point').first().getByRole('textbox')).toBeDisabled();
+  await again.getByRole('tab', { name: /^Propositions/ }).click();
+  const pending = again.locator('li.meetings-proposal[data-proposal-title="Rédiger un cahier des charges"]');
+  await pending.getByRole('button', { name: 'Rejeter' }).click();
+  await pending.getByLabel('Motif du rejet').fill('Doublon de A-1');
+  await pending.getByRole('button', { name: 'Confirmer le rejet' }).click();
+  await expect(again.locator('tr[data-proposal-title="Rédiger un cahier des charges"]')).toContainText('Doublon de A-1');
+  await again.getByRole('tab', { name: 'Compte rendu' }).click();
+  await expect(again.getByRole('button', { name: /Publier la version/ })).toHaveCount(0);
+  await expect(again.locator('details[data-version="2"]')).toBeVisible();
+  await shot(page, 'c08-reunion-annulee');
+  await app.close();
+});

@@ -13,7 +13,7 @@ import { z } from 'zod';
 import type { Item, Proposal, Timestamp } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
-import { fieldValuesSchema, idSchema, revSchema, type ModuleApi } from './common';
+import { fieldValuesSchema, idSchema, noParams, revSchema, type ModuleApi } from './common';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.meetings`) */
 
@@ -229,6 +229,8 @@ export const meetingsParams = {
   'meetings.config': z.strictObject({ projectId: idSchema }),
   /** Valide un bloc `modules.meetings` (Studio, import). */
   'meetings.validateConfig': z.strictObject({ block: z.unknown() }),
+  /** Exemples génériques de types de réunion (pilotage, point d'équipe, atelier), à copier et adapter. N'écrit rien. */
+  'meetings.examples': noParams,
 
   'meetings.list': z.strictObject({ projectId: idSchema }),
   'meetings.get': z.strictObject({ meetingId: idSchema }),
@@ -316,6 +318,7 @@ export const meetingsParams = {
 export interface MeetingsResults {
   'meetings.config': MeetingsConfigState;
   'meetings.validateConfig': { issues: Issue[] };
+  'meetings.examples': MeetingsConfig;
   'meetings.list': MeetingSummary[];
   'meetings.get': MeetingDetail;
   'meetings.schedule': MeetingDetail;
