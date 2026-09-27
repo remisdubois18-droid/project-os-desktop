@@ -177,6 +177,28 @@ export interface ImportValueChoice {
 
 export type ImportRowStatus = 'create' | 'update' | 'unchanged' | 'skip' | 'error';
 
+/**
+ * Codes stables des avertissements d'une ligne (revue de la relance 1 de J, NOUVEAU-J-3) : un appelant écarte ou
+ * reformule ceux qu'il couvre déjà sans filtrer sur le texte. `method_rule` : alerte d'une règle de la méthode,
+ * relevée par le contrôle du noyau.
+ */
+export const IMPORT_WARNING_CODES = [
+  'other_type_ref',
+  'ambiguous_title',
+  'unknown_ref',
+  'duplicate_ref',
+  'same_title_other_ref',
+  'duplicate_title',
+  'already_matched',
+  'decision_taken',
+  'method_rule',
+] as const;
+export type ImportWarningCode = (typeof IMPORT_WARNING_CODES)[number];
+export interface ImportRowWarning {
+  code: ImportWarningCode;
+  message: string;
+}
+
 export interface ImportRowPreview {
   /** Index de la ligne de données (0 = première ligne après l'en-tête). */
   index: number;
@@ -202,6 +224,8 @@ export interface ImportRowPreview {
   changes: { label: string; before: string; after: string }[];
   errors: { column: string | null; message: string }[];
   warnings: string[];
+  /** Les mêmes avertissements avec un code stable, dans le même ordre. */
+  warningDetails: ImportRowWarning[];
   /**
    * Décision importée comme prise : type de trait `decision` qui arrive dans un état terminé. Exige une confirmation
    * distincte à l'exécution (réponse H-5).
