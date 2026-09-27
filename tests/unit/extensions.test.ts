@@ -1,0 +1,265 @@
+/** Extensions déclaratives (UC-38) : manifeste, compatibilité, contrôle de l'archive, plan d'installation. */
+import { describe, expect, it } from 'vitest';
+import type { PackPreview } from '../../src/core/contracts/api/studio';
+import {
+  buildInstallPlan,
+  checkArchive,
+  checkCompatibility,
+  checkNewManifestFields,
+  installMode,
+  isSafeEntryName,
+  normalizeAppVersion,
+  parseManifest,
+  serializeManifest,
+  type MethodFacts,
+} from '../../src/core/extensions';
+
+const SHA = 'a'.repeat(64);
+const SHA2 = 'b'.repeat(64);
+
+function manifest(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    format: 'project-os/extension',
+    formatVersion: 1,
+    id: 'exemple.suivi',
+    name: 'Suivi (exemple)',
+    version: '1.0.0',
+    description: 'Démonstration',
+    publisher: null,
+    license: 'MIT',
+    compatibility: { minAppVersion: '0.3.0', formats: { 'project-os/method-pack': 1 } },
+    permissions: [],
+    contributions: [
+      { id: 'm1', kind: 'method', file: 'methods/suivi.json', sha256: SHA, name: 'Suivi' },
+      { id: 't1', kind: 'template', file: 'templates/synthese.docx', sha256: SHA2, name: 'Synthèse' },
+    ],
+    ...overrides,
+  };
+}
+
+const parse = (m: Record<string, unknown>) => parseManifest(JSON.stringify(m));
+const codes = (f: { code: string; severity: string }[], severity = 'blocking') => f.filter((x) => x.severity === severity).map((x) => x.code);
+
+describe('manifeste « project-os/extension » v1', () => {
+  it('manifeste valide : normalisé, sans constat, et relu à l’identique après sérialisation', () => {
+    const { manifest: m, findings } = parse(manifest());
+    expect(findings).toEqual([]);
+    expect(m).toMatchObject({ id: 'exemple.suivi', version: '1.0.0', license: 'MIT', permissions: [] });
+    expect(m.contributions.map((c) => c.kind)).toEqual(['method', 'template']);
+    expect(parseManifest(serializeManifest(m)).manifest).toEqual(m);
+  });
+
+  it('refuse un fichier qui n’est pas un manifeste d’extension, un format plus récent, une structure mal formée', () => {
+    expect(() => parseManifest('pas du json')).toThrow(/JSON/);
+    expect(() => parse({ format: 'project-os/method-pack' })).toThrow(/n’est pas une extension/);
+    expect(() => parse(manifest({ formatVersion: 2 }))).toThrow(/plus récent/);
+    const { contributions: _c, ...withoutContributions } = manifest();
+    expect(() => parse(withoutContributions)).toThrow(/mal formé/);
+    expect(() => parse(manifest({ compatibility: {} }))).toThrow(/mal formé/);
+  });
+
+  it('champs obligatoires et semver : identifiant, nom, version, version minimale', () => {
+    expect(codes(parse(manifest({ id: 'Mauvais Id' })).findings)).toContain('id');
+    expect(codes(parse(manifest({ name: '  ' })).findings)).toContain('name');
+    expect(codes(parse(manifest({ version: '1.0' })).findings)).toContain('version');
+    expect(codes(parse(manifest({ version: 'v1.0.0' })).findings)).toContain('version');
+    expect(codes(parse(manifest({ compatibility: { minAppVersion: 'dernière' } })).findings)).toContain('compatibility');
+  });
+
+  it('licence non SPDX signalée sans bloquer ; permissions demandées refusées (aucune en v1)', () => {
+    const lic = parse(manifest({ license: 'libre pour tous !' }));
+    expect(codes(lic.findings, 'warning')).toEqual(['license']);
+    expect(codes(lic.findings)).toEqual([]);
+    const perm = parse(manifest({ permissions: ['network'] }));
+    expect(codes(perm.findings)).toEqual(['permission']);
+    expect(perm.findings[0]!.message).toContain('network');
+    expect(perm.manifest.permissions).toEqual(['network']);
+  });
+
+  it('refuse une contribution exécutable avec une explication (R-17)', () => {
+    const script = parse(manifest({ contributions: [{ id: 's', kind: 'script', file: 'scripts/installer.js', sha256: SHA }] }));
+    expect(codes(script.findings)).toEqual(['executable']);
+    expect(script.findings[0]!.message).toMatch(/ne peut apporter que du contenu/);
+    expect(script.findings[0]!.message).toContain('R-17');
+    expect(script.manifest.contributions).toEqual([]);
+    // Nature connue mais champ de code : refusée aussi.
+    const hook = parse(manifest({ contributions: [{ id: 'm', kind: 'method', file: 'methods/a.json', sha256: SHA, main: 'index.js' }] }));
+    expect(codes(hook.findings)).toEqual(['executable']);
+    // Code déclaré au niveau du manifeste.
+    expect(codes(parse(manifest({ main: 'dist/index.js' })).findings)).toEqual(['executable']);
+    expect(codes(parse(manifest({ scripts: { postinstall: 'x' } })).findings)).toEqual(['executable']);
+  });
+
+  it('refuse une contribution inconnue ou mal décrite ; champ inconnu refusé plutôt qu’ignoré', () => {
+    const unknown = parse(manifest({ contributions: [{ id: 'x', kind: 'theme', file: 'themes/a.css', sha256: SHA }] }));
+    expect(codes(unknown.findings)).toEqual(['unknown_kind']);
+    expect(unknown.findings[0]!.message).toContain('theme');
+    const bad = parse(
+      manifest({
+        contributions: [
+          { id: 'm', kind: 'method', file: '../evasion.json', sha256: SHA },
+          { id: 'n', kind: 'method', file: 'templates/a.json', sha256: SHA },
+          { id: 't', kind: 'template', file: 'templates/a.docx', sha256: 'abc', name: 'A' },
+          { id: 'u', kind: 'template', file: 'templates/b.docx', sha256: SHA },
+        ],
+      }),
+    );
+    expect(bad.findings.map((f) => f.contributionId)).toEqual(['m', 'n', 't', 'u']);
+    expect(bad.findings[0]!.message).toMatch(/non sûr/);
+    expect(bad.findings[1]!.message).toMatch(/methods\//);
+    expect(bad.findings[2]!.message).toMatch(/SHA-256/);
+    expect(bad.findings[3]!.message).toMatch(/nom du modèle/);
+    expect(codes(parse(manifest({ theme: 'sombre' })).findings)).toEqual(['unknown_field']);
+    expect(codes(parse(manifest({ contributions: [] })).findings, 'warning')).toEqual(['empty']);
+  });
+
+  it('noms d’entrée sûrs', () => {
+    expect(isSafeEntryName('methods/a.json')).toBe(true);
+    for (const n of ['/etc/passwd', 'a/../b', 'C:/x', 'a\\b', '', 'a//b', './a']) expect(isSafeEntryName(n)).toBe(false);
+  });
+});
+
+describe('compatibilité', () => {
+  const m = parse(manifest()).manifest;
+  it('version minimale de l’application', () => {
+    expect(checkCompatibility(m, '0.3.0')).toEqual([]);
+    expect(checkCompatibility(m, '1.0.0')).toEqual([]);
+    const refused = checkCompatibility(m, '0.2.9');
+    expect(codes(refused)).toEqual(['compatibility']);
+    expect(refused[0]!.message).toMatch(/0\.3\.0 ou plus récent.*mettez-la à jour/);
+    expect(normalizeAppVersion('0.3.0-beta.1')).toBe('0.3.0');
+    expect(checkCompatibility(m, '0.3.0-beta.1')).toEqual([]);
+  });
+  it('formats inconnus ou trop récents refusés avec explication', () => {
+    const newer = parse(manifest({ compatibility: { minAppVersion: '0.0.0', formats: { 'project-os/method-pack': 2 } } })).manifest;
+    expect(checkCompatibility(newer, '0.3.0')[0]!.message).toMatch(/version 2.*jusqu’à la version 1/);
+    const unknown = parse(manifest({ compatibility: { minAppVersion: '0.0.0', formats: { 'autre/format': 1 } } })).manifest;
+    expect(checkCompatibility(unknown, '0.3.0')[0]!.message).toMatch(/inconnu/);
+  });
+});
+
+describe('contrôle de l’archive', () => {
+  const m = parse(manifest()).manifest;
+  const ok = [
+    { name: 'extension.json', size: 10, sha256: 'x' },
+    { name: 'methods/suivi.json', size: 10, sha256: SHA },
+    { name: 'templates/synthese.docx', size: 10, sha256: SHA2 },
+  ];
+  it('archive conforme', () => expect(checkArchive(m, ok)).toEqual([]));
+  it('empreinte fausse, fichier manquant, fichier non déclaré, exécutable, chemin non sûr', () => {
+    expect(codes(checkArchive(m, [ok[0]!, { ...ok[1]!, sha256: SHA2 }, ok[2]!]))).toEqual(['checksum']);
+    expect(codes(checkArchive(m, [ok[0]!, ok[1]!]))).toEqual(['missing_file']);
+    expect(codes(checkArchive(m, [...ok, { name: 'notes.txt', size: 1, sha256: 'y' }]))).toEqual(['undeclared']);
+    const exe = checkArchive(m, [...ok, { name: 'bin/outil.exe', size: 1, sha256: 'y' }]);
+    expect(codes(exe)).toEqual(['executable']);
+    expect(exe[0]!.message).toContain('outil.exe');
+    expect(codes(checkArchive(m, [...ok, { name: '../hors.txt', size: 1, sha256: 'y' }]))).toEqual(['unsafe_path']);
+    expect(codes(checkArchive(m, [...ok, { name: 'templates/macro.docm', size: 1, sha256: 'y' }]))).toEqual(['executable']);
+  });
+});
+
+function preview(over: Partial<PackPreview> = {}): PackPreview {
+  return {
+    path: '/tmp/x.json',
+    exportedAt: '',
+    author: '',
+    software: { name: 'Project OS', version: '0.3.0' },
+    checksum: SHA,
+    key: 'exemple.suivi',
+    version: '1.0.0',
+    name: 'Suivi',
+    description: '',
+    summary: { objectTypes: ['Actions'], workflows: [], views: [], phases: [] },
+    issues: [],
+    findings: [],
+    install: 'absent',
+    installMessage: 'La version 1.0.0 de « exemple.suivi » sera ajoutée.',
+    installedVersions: [],
+    suggestedKey: null,
+    ...over,
+  };
+}
+
+describe('plan d’installation', () => {
+  const m = parse(manifest()).manifest;
+  const tpl = { contributionId: 't1', inspection: { slots: 1, problems: [], identifying: ['Auteur'] }, readError: null, existingTemplateId: null };
+  const meth = (over: Partial<MethodFacts> = {}): MethodFacts => ({ contributionId: 'm1', preview: preview(), readError: null, ownVersions: [], ...over });
+
+  it('mode : nouvelle, mise à jour, réinstallation, version plus ancienne', () => {
+    expect(installMode('1.0.0', null)).toBe('new');
+    expect(installMode('1.1.0', { version: '1.0.0' })).toBe('upgrade');
+    expect(installMode('1.0.0', { version: '1.0.0' })).toBe('reinstall');
+    expect(installMode('1.0.0', { version: '1.10.0' })).toBe('downgrade');
+  });
+
+  it('nouvelle extension : méthode et modèle ajoutés, anonymisation annoncée', () => {
+    const plan = buildInstallPlan({ manifest: m, installed: null, methods: [meth()], templates: [tpl] });
+    expect(plan.mode).toBe('new');
+    expect(plan.findings).toEqual([]);
+    expect(plan.contributions.map((c) => c.action)).toEqual(['add', 'add']);
+    expect(plan.contributions[1]!.message).toMatch(/bibliothèque.*Auteur/);
+  });
+
+  it('réinstallation : contributions identiques, aucun doublon', () => {
+    const plan = buildInstallPlan({
+      manifest: m,
+      installed: { version: '1.0.0', state: 'active', disabledContributions: 0 },
+      methods: [meth({ preview: preview({ install: 'identical', installMessage: 'déjà présente' }), ownVersions: ['1.0.0'] })],
+      templates: [{ ...tpl, existingTemplateId: 'T1' }],
+    });
+    expect(plan.mode).toBe('reinstall');
+    expect(plan.contributions.map((c) => c.action)).toEqual(['unchanged', 'unchanged']);
+    expect(codes(plan.findings)).toEqual([]);
+  });
+
+  it('conflit de clé et de version : refusé, jamais remplacé ; clé réservée refusée', () => {
+    const plan = buildInstallPlan({ manifest: m, installed: null, methods: [meth({ preview: preview({ install: 'conflict', installMessage: 'Contenu différent.' }) })], templates: [tpl] });
+    expect(plan.contributions[0]!.action).toBe('refused');
+    expect(codes(plan.findings)).toEqual(['method_conflict']);
+    expect(plan.findings[0]!.message).toMatch(/rien n’est remplacé/);
+    const reserved = buildInstallPlan({ manifest: m, installed: null, methods: [meth({ preview: preview({ install: 'reserved', installMessage: 'Réservé.' }) })], templates: [tpl] });
+    expect(codes(reserved.findings)).toEqual(['method_conflict']);
+  });
+
+  it('clé déjà utilisée par une méthode de l’espace hors de l’extension : signalée', () => {
+    const used = preview({ installedVersions: [{ version: '2.0.0', status: 'published', origin: 'user', checksum: SHA2 }] });
+    const plan = buildInstallPlan({ manifest: m, installed: null, methods: [meth({ preview: used })], templates: [tpl] });
+    expect(codes(plan.findings, 'warning')).toEqual(['method_key_used']);
+    expect(plan.findings[0]!.message).toContain('2.0.0');
+    // Versions apportées par l'extension elle-même : rien à signaler.
+    const own = buildInstallPlan({ manifest: m, installed: { version: '0.9.0', state: 'active', disabledContributions: 0 }, methods: [meth({ preview: used, ownVersions: ['2.0.0'] })], templates: [tpl] });
+    expect(codes(own.findings, 'warning')).toEqual([]);
+  });
+
+  it('pack illisible, méthode invalide, modèle en erreur : refusés', () => {
+    const plan = buildInstallPlan({
+      manifest: m,
+      installed: null,
+      methods: [meth({ preview: null, readError: 'empreinte invalide' })],
+      templates: [{ ...tpl, inspection: { slots: 0, problems: ['balise mal fermée'], identifying: [] } }],
+    });
+    expect(codes(plan.findings)).toEqual(['method_pack', 'template_invalid']);
+    const invalid = buildInstallPlan({ manifest: m, installed: null, methods: [meth({ preview: preview({ issues: [{ message: 'x' }] }) })], templates: [tpl] });
+    expect(codes(invalid.findings)).toEqual(['method_invalid']);
+  });
+
+  it('version plus ancienne refusée ; extension désactivée : réactivation demandée ; désinstallée : remise en service annoncée', () => {
+    const older = buildInstallPlan({ manifest: m, installed: { version: '2.0.0', state: 'active', disabledContributions: 0 }, methods: [meth()], templates: [tpl] });
+    expect(codes(older.findings)).toEqual(['downgrade']);
+    const disabled = buildInstallPlan({ manifest: m, installed: { version: '1.0.0', state: 'disabled', disabledContributions: 2 }, methods: [meth()], templates: [tpl] });
+    expect(codes(disabled.findings)).toEqual(['disabled']);
+    const back = buildInstallPlan({ manifest: m, installed: { version: '1.0.0', state: 'uninstalled', disabledContributions: 2 }, methods: [meth()], templates: [tpl] });
+    expect(codes(back.findings)).toEqual([]);
+    expect(back.findings.find((f) => f.code === 'reinstall_uninstalled')!.message).toMatch(/2 contribution\(s\).*remises en service/);
+    const up = buildInstallPlan({ manifest: parse(manifest({ version: '1.1.0' })).manifest, installed: { version: '1.0.0', state: 'active', disabledContributions: 0 }, methods: [meth()], templates: [tpl] });
+    expect(up.mode).toBe('upgrade');
+    expect(up.findings[0]!.message).toMatch(/restent sur leur version/);
+  });
+});
+
+describe('création : contrôle des champs', () => {
+  it('identifiant, version, licence', () => {
+    expect(checkNewManifestFields({ id: 'partage.suivi', version: '1.0.0', license: 'CC-BY-4.0' })).toEqual([]);
+    expect(checkNewManifestFields({ id: 'Partage', version: '1', license: 'n’importe quoi !' })).toHaveLength(3);
+  });
+});
