@@ -276,3 +276,15 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   `claude/chantier-j-connecteurs`).
 - Résultat : **livrées** (I et J).
 
+
+### LIV-20260927-0248-J-EC21 — Écart EC-21 livré au chantier J
+- Expéditeur : coordination. Destinataire : `session_01TmewG1KrtoHLBsLMRLpV79`, branche `claude/chantier-j-connecteurs`.
+- Objet : EC-21 livré (`cbcb381`, vérifié : 476 tests, 36 e2e) ; un onglet de projet « Connecteurs » est désormais
+  permis **seulement** par `isAvailable: (ctx) => ctx.moduleData.connectors === true`, avec `hasProjectData` déclaré
+  dans le module backend de J (fichier attribué) ; la section d'espace reste l'entrée principale ; à faire par J :
+  fusionner la branche de coordination, consigner la réception dans sa fiche et mettre à jour sa section 3 (J est
+  seul à modifier sa fiche, règle 13).
+- Déclencheur : `trig_01CufrB114q6eMQykAizGRar`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T02:47:34.649035349Z`,
+  `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0248-J-EC21 reçu »).
