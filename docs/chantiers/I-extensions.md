@@ -344,3 +344,8 @@ incomplète » (code 2) dû à la branche J introuvable localement, pas à ce co
 
 Limite : la taille des packs est estimée avant l'export (définition indentée et enveloppe) ; la limite de 20 Mo de
 l'archive compressée n'est connue qu'après écriture (refus tracé, aucune archive laissée).
+
+**Vérifications de la relance 4** (après `git fetch --all --prune` et fusion de `origin/claude/cool-curie-c6snmd`, tête
+`65b70a6`, 2026-09-27T06:16:17Z) : `npm run verify` code 0 (vitest 613 réussis / 4 ignorés ; e2e 43 réussis) ;
+`npm run licenses` code 0 ; `npm run overlaps -- --chantier I` code 0, « aucun chevauchement trouvé » (seul constat :
+`STATUT_CONTRADICTOIRE` attendu, commits de la relance 4 non encore intégrés). Aucune question ouverte de I.
