@@ -342,6 +342,8 @@ details.form-section:not([open]) > summary { margin-bottom: 0; }
 .cockpit { display: grid; gap: 14px; }
 .cockpit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .cockpit-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Tableau de bord composé par la méthode (UC-08, écart EC-13) : l'avancement occupe toute la largeur. */
+.cockpit-composed .cockpit-card[data-cockpit="avancement"] { grid-column: 1 / -1; }
 .cockpit-card { padding: 14px 16px; }
 .cockpit-card h2 { font-size: 1rem; display: flex; align-items: center; gap: 8px; }
 .cockpit-count { background: var(--surface-2); border-radius: 999px; padding: 0 9px; font-size: 0.85rem; }

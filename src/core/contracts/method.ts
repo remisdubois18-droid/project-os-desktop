@@ -372,6 +372,53 @@ export const ViewSchema = z.strictObject({
 });
 export type ViewDef = z.infer<typeof ViewSchema>;
 
+/* --------------------------------------------------------- Tableau de bord */
+
+/** Encarts fixes du tableau de bord d'un projet (UC-15), calculés par le noyau à partir des données réelles. */
+export const DASHBOARD_BUILTIN_CARDS = [
+  'avancement',
+  'prochaine-action',
+  'prochaine-reunion',
+  'prochain-jalon',
+  'retards',
+  'blocages',
+  'decisions',
+  'alertes',
+  'propositions',
+  'activite',
+] as const;
+export type DashboardBuiltinCard = (typeof DASHBOARD_BUILTIN_CARDS)[number];
+
+/**
+ * Encart d'un tableau de bord composé par la méthode (UC-08, écart EC-13) : encart fixe du noyau (`builtin`), encart
+ * d'un module (`module`, clé de l'encart : `risks`, `finance`, `documents`) ou liste des éléments d'une vue de la
+ * méthode (`view`), filtrés par catégorie d'état (éléments ouverts par défaut).
+ */
+export const DashboardCardSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('builtin'), key: z.enum(DASHBOARD_BUILTIN_CARDS) }),
+  z.strictObject({ kind: z.literal('module'), key: keySchema }),
+  z.strictObject({
+    kind: z.literal('view'),
+    view: keySchema,
+    /** Titre de l'encart ; absent : libellé de la vue. */
+    label: labelSchema.optional(),
+    /** Catégories d'état retenues ; absentes : éléments ouverts (à faire, en cours, sans workflow). */
+    categories: z.array(z.enum(STATE_CATEGORIES)).min(1).optional(),
+    /** Nombre maximal d'éléments listés (6 par défaut) ; le total est toujours indiqué. */
+    limit: z.number().int().min(1).max(20).optional(),
+  }),
+]);
+export type DashboardCardDef = z.infer<typeof DashboardCardSchema>;
+
+/**
+ * Tableau de bord composé par la méthode (UC-08, écart EC-13) : encarts dans l'ordre d'affichage. Absent : tableau
+ * de bord par défaut (encarts fixes, puis encarts des modules). Présentation seulement : aucune donnée n'en dépend.
+ */
+export const DashboardSchema = z.strictObject({
+  cards: z.array(DashboardCardSchema).min(1).max(30),
+});
+export type DashboardDef = z.infer<typeof DashboardSchema>;
+
 /* ----------------------------------------------------------------- Méthode */
 
 export const MethodDefinitionSchema = z.strictObject({
@@ -392,6 +439,8 @@ export const MethodDefinitionSchema = z.strictObject({
   workflows: z.array(WorkflowSchema),
   phases: z.array(PhaseSchema),
   views: z.array(ViewSchema),
+  /** Tableau de bord du projet composé par la méthode (UC-08, écart EC-13) ; absent : tableau de bord par défaut. */
+  dashboard: DashboardSchema.optional(),
   /** Jalon de clôture du projet (UC-22). Absent : clôture par simple décision humaine. */
   closure: MilestoneSchema.optional(),
   /**
