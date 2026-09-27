@@ -20,8 +20,8 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
 |---|---|---|
 | `en attente d'une réponse` — propriétaire | 19 | R-01 à R-15, R-17 à R-19 ; CTRL-5 (consigne à ajouter à `CLAUDE.md`, document du propriétaire) |
 | `en attente d'une réponse` — coordination | 0 | — |
-| `répondue` | 21 | R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, E-8, F-10, F-11 ; J-2, J-3 |
-| `traitée` | 67 | 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 ; I-1 à I-4 ; J-1, J-4 |
+| `répondue` | 20 | R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, F-10, F-11 ; J-2, J-3 |
+| `traitée` | 68 | 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, E-8, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 ; I-1 à I-4 ; J-1, J-4 |
 | `rattachée` | 28 | 15 questions de l'historique, D-Q4, D-Q5, D-Q8, D-Q9 ; A-12, C-6, E-Q4 à E-Q8, F-8, F-12 |
 | `sans objet` | 3 | D-Q3, C-9, E-9 |
 
@@ -177,7 +177,7 @@ depuis répondues ou traitées, sauf CTRL-5 (propriétaire).
 | C-8 | traitée | coordination | — | session_01DicSTsgHcvBZyier39WbgU | C · … · d339477 | Journal des contrats : changements additifs du module Réunions | — | REP-20260927-0150-C-8 |
 | C-9 | sans objet | — | — | session_01DicSTsgHcvBZyier39WbgU | C · … · d339477 | Cycle de vie d’une réunion inchangé (information) | — | aucune |
 | E-7 | traitée | coordination | — | session_01DicSTsgHcvBZyier39WbgU | E · session_01SPjCdKvM9NuAHk4y9qwkM8 · claude/chantier-e-risques-budget · 9b3c804 | Libellé « charge restante » du portefeuille : formulation d’E reprise dans `src/core/portfolio/workload.ts` à l’intégration de F | — | appliquée à l’intégration de F (`2715b19`) |
-| E-8 | répondue | coordination | — | session_01DicSTsgHcvBZyier39WbgU | E · … · 9b3c804 | Capacité : mémoriser unité et période (`finance.0002`), capacité signalée si elles changent | R-12 pour la source de vérité | REP-20260927-0150-E-8 (travaux : EC-26) |
+| E-8 | traitée | coordination | — | session_01DicSTsgHcvBZyier39WbgU | E · … · 9b3c804 | Capacité : mémoriser unité et période (`finance.0002`), capacité signalée si elles changent | R-12 pour la source de vérité | REP-20260927-0150-E-8 (fait par la coordination : EC-26, 2026-09-27T03:29Z) |
 | E-9 | sans objet | — | — | session_01DicSTsgHcvBZyier39WbgU | E · … · 9b3c804 | Ligne E-3 du tableau historique : la boîte fait foi (E-3 répondue, livrée par G) | — | aucune |
 | E-Q4 | rattachée | propriétaire | aucune | session_01DicSTsgHcvBZyier39WbgU | E · … · 9b3c804 | Risques : niveaux de probabilité et d’impact, libellés, criticité | R-06 | aucune |
 | E-Q5 | rattachée | propriétaire | aucune | session_01DicSTsgHcvBZyier39WbgU | E · … · 9b3c804 | Traitement et statuts des risques | R-06 | aucune |

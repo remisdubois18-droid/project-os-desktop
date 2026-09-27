@@ -154,6 +154,21 @@ function Grid({ w, ctx, writable }: { w: WorkloadSummary; ctx: ProjectContext; w
           </table>
         </div>
       )}
+      {w.ignoredCapacities.length > 0 && (
+        <div className="finance-ignored" role="note" data-finance="capacites-ignorees">
+          <p>
+            <strong>Capacités non appliquées</strong> : saisies dans une autre unité ou pour une autre période que celles de la méthode du projet
+            ({w.unit} par {periodWord}). Elles ne sont jamais converties : saisissez-les de nouveau si elles restent valables.
+          </p>
+          <ul>
+            {w.ignoredCapacities.map((c) => (
+              <li key={c.resource} data-resource={c.resource}>
+                {c.resource} : {formatAmount(c.capacity)} {c.unit} par {c.period === 'week' ? 'semaine' : 'mois'}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {writable && <NewCapacity onSave={save} busy={busy} unit={w.unit} period={periodWord} />}
     </section>
   );
