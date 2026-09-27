@@ -11,7 +11,7 @@
  *   événement d'historique. Le fichier source est conservé en lecture seule sous `files/imports/<lot>/`.
  * Les écritures passent toutes par les services du noyau (`session.items`, `session.projects`).
  */
-import { chmodSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import type {
   DocumentScan,
@@ -707,14 +707,8 @@ export class ImportService {
   exportReport(id: string, targetPath: string): { path: string } {
     const text = reportCsv(this.get(id));
     const bom = '﻿';
-    const tmp = `${targetPath}.part`;
-    try {
-      writeFileSync(tmp, bom + text, 'utf8');
-      renameSync(tmp, targetPath);
-    } catch (e) {
-      removeQuietly(tmp);
-      throw new PosError('INTERNAL', 'Le compte rendu n’a pas pu être écrit à cet emplacement.', { message: e instanceof Error ? e.message : String(e) });
-    }
+    // Écriture atomique commune (CH-11) : un fichier de l'utilisateur voisin de la cible n'est jamais touché.
+    writeFileAtomic(targetPath, bom + text, { failure: 'Le compte rendu n’a pas pu être écrit à cet emplacement.' });
     return { path: targetPath };
   }
 

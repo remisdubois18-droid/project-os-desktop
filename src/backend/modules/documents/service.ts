@@ -59,7 +59,7 @@ import { toIsoDate } from '../../../core/domain/dates';
 import { compareSemver, maxSemver } from '../../../core/domain/semver';
 import { newId } from '../../../core/domain/ids';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
-import { makeWritable, writeFileAtomic } from '../../util/files';
+import { makeWritable, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -405,12 +405,12 @@ export class DocumentService {
       removeQuietly(temp);
       try {
         removed = adapter.anonymizedCopy(sourcePath, temp);
-        writeFileAtomic(target, readFileSync(temp), { readOnly: false, failure: WRITE_FAILURE });
+        writeFileAtomic(target, readFileSync(temp), { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
       } finally {
         removeQuietly(temp);
       }
     } else {
-      writeFileAtomic(target, readFileSync(sourcePath), { readOnly: false, failure: WRITE_FAILURE });
+      writeFileAtomic(target, readFileSync(sourcePath), { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
     }
     const content = readFileSync(target);
     const inspection = adapter.inspect(target);
@@ -819,7 +819,8 @@ export class DocumentService {
     const t = this.templateRow(v.template_id);
     const source = this.templateFile(v);
     if (existsSync(p.targetPath)) throw new PosError('CONFLICT', 'Un fichier porte déjà ce nom à cet emplacement : choisissez un autre nom.', { path: p.targetPath });
-    const temp = `${p.targetPath}.part`;
+    // Temporaire propre au logiciel : un fichier de l'utilisateur voisin de la cible n'est jamais touché (CH-11).
+    const temp = `${p.targetPath}${TEMP_SUFFIX}`;
     removeQuietly(temp);
     let removed: string[] = [];
     try {
@@ -1201,7 +1202,7 @@ export class DocumentService {
         const issues = validateBindings(bindings, slots, { def, docTypeKey: t.type_key });
         const report = this.report(t, tv, def.version, rendered, issues, built.rows, built.missing);
         const workingPath = this.abs(details.working_path);
-        writeFileAtomic(workingPath, content, { readOnly: false, failure: WRITE_FAILURE });
+        writeFileAtomic(workingPath, content, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
         this.shaCache.delete(workingPath);
         const versionId = newId();
         this.insertVersion({
@@ -1287,7 +1288,7 @@ export class DocumentService {
     written.push(target);
     if (source !== 'external') {
       const workingPath = this.abs(details.working_path);
-      writeFileAtomic(workingPath, content, { readOnly: false, failure: WRITE_FAILURE });
+      writeFileAtomic(workingPath, content, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
       this.shaCache.delete(workingPath);
     }
     this.insertVersion({
@@ -1399,7 +1400,7 @@ export class DocumentService {
     if (!existsSync(path)) {
       // Copie de travail supprimée hors application : recréée depuis la dernière version (aucune donnée perdue).
       const latest = rows[rows.length - 1]!;
-      writeFileAtomic(path, readFileSync(this.abs(latest.relative_path)), { readOnly: false, failure: WRITE_FAILURE });
+      writeFileAtomic(path, readFileSync(this.abs(latest.relative_path)), { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
       this.shaCache.delete(path);
     }
     return { path, readOnly: false };
