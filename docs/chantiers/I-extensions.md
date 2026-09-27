@@ -237,3 +237,31 @@ l'identité) ; modèles seulement DOCX, versés en bibliothèque sans associatio
 d'installer sur une extension désactivée ; champs inconnus refusés plutôt qu'ignorés ; inspection non tracée (I-4).
 
 **Questions ouvertes** : I-1, I-2, I-3, I-4 (aucune bloquante) ; R-17 (code exécutable) reste au propriétaire.
+
+## Relance du 2026-09-27 (LIV-20260927-0327-I-RELANCE, revue du moment C)
+
+**Constats traités** (fichiers attribués à I seulement, aucune fonction nouvelle) :
+
+| Constat | Correctif | Vérification |
+|---|---|---|
+| C-I-2 | `SEMVER_PATTERN` importé de `src/core/contracts/method.ts` ; `EXTENSION_ID_PATTERN` gardé à part, commenté | unitaires existants (version, compatibilité) |
+| C-I-3 | `installMode` ne compare que des versions valides (sinon `null`, le constat « version » s'affiche) ; interface tolérante | unitaire « C-I-3 » |
+| C-I-4 | Motif de dépréciation borné à 1000 caractères (`deprecationReason`) ; désactivation, réactivation et remise en service à l'installation interrompues tracées (`extensions.disable_interrupted`, `extensions.enable_interrupted`, `extensions.install_interrupted`), extension laissée dans son état, reprise complète | unitaire « C-I-4 » ; intégration « C-I-4 » (échec simulé de `documents.updateTemplate`) |
+| C-I-5 | Champ inconnu de `compatibility` refusé (constat bloquant `unknown_field`) | unitaire « C-I-5 » |
+| C-I-7 | Packs exportés avec `anonymous: true` (toujours) ; texte du dialogue de création : ni nom de profil ni donnée de projet, seul l'éditeur indiqué est inscrit, un modèle non anonymisé garde ses métadonnées | intégration « C-I-7 » (aucun « Testeur » dans l'archive) |
+| C-I-8 | Alertes de simulation de `studio.readPack` (avertissement/information) et remarques de `documents.inspectFile` (information) reprises dans le rapport | unitaire « C-I-8 » |
+| C-I-9 | Tests ajoutés : limites (entrée > 10 Mo, total > 50 Mo, > 200 entrées, fichier > 20 Mo), entrée en double, installation interrompue puis complétée sans doublon | intégration « C-I-9 » (2 tests) |
+| C-I-12 | Messages sans « R-17 » (référence en commentaire) | unitaire (refus du code) |
+| C-I-13 | Statut de méthode « Publiée » (au lieu de « En service ») | typecheck, e2e |
+
+Hors périmètre (coordination) : C-I-6 (EC-31, un message dira comment reconnaître le contenu actif pour le rendre
+bloquant), C-I-10, C-I-11, C-I-14, C-I-16, C-I-17.
+
+**Vérifications** (après fusion de `origin/claude/cool-curie-c6snmd` jusqu'à `15b3b16`, tête `c59ae8b`) :
+`npm run verify` code 0 (vitest 524 réussis / 4 ignorés dont 23 unitaires et 12 d'intégration d'extensions ; e2e 41
+réussis) ; `npm run licenses` code 0 ; `npm run overlaps -- --chantier I` : aucun chevauchement, un seul constat
+`STATUT_CONTRADICTOIRE` attendu (README : I « intégré » alors que les commits de la relance ne le sont pas encore),
+d'où le verdict « vérification incomplète » (code 2), à lever par l'intégration.
+
+**Limites mises à jour** : dossiers temporaires orphelins possibles si le processus est tué pendant une analyse
+(C-I-10, accepté) ; contenu actif des DOCX non détecté tant que EC-31 n'est pas livré.
