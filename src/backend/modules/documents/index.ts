@@ -18,6 +18,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.addFromLibrary': (p) => d().addFromLibrary(p),
     'documents.copyTemplate': (p) => d().copyTemplate(p),
     'documents.associateTemplate': (p) => d().associateTemplate(p),
+    'documents.dissociateTemplate': (p) => d().dissociateTemplate(p.templateId),
     'documents.importTemplateVersion': (p) => d().importTemplateVersion(p),
     'documents.updateTemplate': (p) => d().updateTemplate(p),
     'documents.setBindings': (p) => d().setBindings(p.versionId, p.bindings),

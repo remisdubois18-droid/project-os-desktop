@@ -22,7 +22,8 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [association, setAssociation] = useState<Association | null>(null);
-  const [anonymize, setAnonymize] = useState(false);
+  const [destination, setDestination] = useState<'private' | 'library'>('private');
+  const [metadata, setMetadata] = useState<'remove' | 'keep'>('remove');
   const { run, error, busy } = useRunner();
 
   const browse = async () => {
@@ -41,8 +42,8 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
           sourcePath: path,
           name,
           description: description || undefined,
-          ...(association ? { methodKey: association.methodKey, typeKey: association.typeKey } : {}),
-          ...(anonymize ? { anonymize: true } : {}),
+          ...(destination === 'library' ? { library: true } : { metadata }),
+          ...(destination === 'private' && association ? { methodKey: association.methodKey, typeKey: association.typeKey } : {}),
         }),
       (t) => `Modèle importé : ${t.name} (${t.versions[0]?.slots.length ?? 0} emplacement(s) détecté(s))`,
     );
@@ -57,7 +58,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="documents-import" disabled={busy || !path || !name.trim() || (!!association && !association.typeKey)}>
+          <Button variant="primary" type="submit" form="documents-import" disabled={busy || !path || !name.trim() || (destination === 'private' && !!association && !association.typeKey)}>
             Importer
           </Button>
         </>
@@ -82,11 +83,33 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
         <FormField label="Description" htmlFor="documents-import-description">
           <input id="documents-import-description" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
         </FormField>
-        <AssociationFields idPrefix="documents-import" value={association} onChange={setAssociation} allowNone />
-        <label className="checkbox">
-          <input type="checkbox" checked={anonymize} onChange={(e) => setAnonymize(e.target.checked)} /> Retirer les métadonnées identifiantes de la
-          copie (auteur, société, auteurs des révisions et commentaires)
-        </label>
+        <fieldset className="documents-choice">
+          <legend>Destination</legend>
+          <label className="checkbox">
+            <input type="radio" name="documents-import-destination" checked={destination === 'private'} onChange={() => setDestination('private')} /> Modèle
+            privé (à adapter, à associer maintenant ou plus tard)
+          </label>
+          <label className="checkbox">
+            <input type="radio" name="documents-import-destination" checked={destination === 'library'} onChange={() => setDestination('library')} />{' '}
+            Bibliothèque générique de l’espace (anonymisé, sans rattachement)
+          </label>
+        </fieldset>
+        {destination === 'private' && (
+          <>
+            <AssociationFields idPrefix="documents-import" value={association} onChange={setAssociation} allowNone />
+            <fieldset className="documents-choice">
+              <legend>Métadonnées identifiantes du fichier (auteur, dernier modificateur, société, responsable, modèle d’origine, auteurs des révisions)</legend>
+              <label className="checkbox">
+                <input type="radio" name="documents-import-metadata" checked={metadata === 'remove'} onChange={() => setMetadata('remove')} /> Les retirer de la
+                copie conservée (par défaut)
+              </label>
+              <label className="checkbox">
+                <input type="radio" name="documents-import-metadata" checked={metadata === 'keep'} onChange={() => setMetadata('keep')} /> Les conserver
+              </label>
+            </fieldset>
+          </>
+        )}
+        <p className="muted small">Le fichier d’origine n’est jamais modifié ; ce qui a été retiré est indiqué sur la fiche du modèle.</p>
       </form>
     </Modal>
   );
@@ -105,10 +128,11 @@ function LibraryPanel({ onAdded }: { onAdded: (id: string) => void }) {
   };
   return (
     <section className="documents-block documents-library" aria-labelledby="documents-library-title">
-      <h2 id="documents-library-title">Bibliothèque générique</h2>
+      <h2 id="documents-library-title">Modèles fournis (exemples modifiables)</h2>
       <p className="muted small">
-        Modèles fournis avec l’application, anonymes et sans appartenance : aucun nom, logo, coordonnée ni auteur, des emplacements
-        neutres. Ajoutez-en une copie à votre espace pour l’adapter et l’associer ensuite, si vous le souhaitez, à une méthode.
+        Exemples livrés avec l’application, anonymes et sans appartenance : aucun nom, logo, coordonnée ni auteur, des emplacements
+        neutres. Ajoutez-en une copie à votre espace pour l’adapter et l’associer ensuite, si vous le souhaitez, à une méthode. Une
+        évolution de ces exemples ne modifie jamais vos copies.
       </p>
       <ErrorBanner error={lib.error ?? error} />
       <ul className="documents-rows">
@@ -155,15 +179,27 @@ function LibraryPanel({ onAdded }: { onAdded: (id: string) => void }) {
   );
 }
 
+type Filter = 'all' | 'none' | 'associated' | 'library';
+
 export function TemplatesPage() {
   const [archived, setArchived] = useState(false);
-  const list = useQuery(() => call('documents.listTemplates', { includeArchived: archived }), [archived], concernsDocuments(null));
+  const [filter, setFilter] = useState<Filter>('all');
+  const list = useQuery(
+    () =>
+      call('documents.listTemplates', {
+        includeArchived: archived,
+        ...(filter === 'library' ? { scope: 'library' as const } : filter === 'all' ? {} : { association: filter }),
+      }),
+    [archived, filter],
+    concernsDocuments(null),
+  );
   const [selected, setSelected] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const templates = list.data ?? [];
   const current = templates.some((t) => t.id === selected) ? selected : null;
   const show = (id: string) => {
     setArchived(false);
+    setFilter('all');
     setSelected(id);
   };
 
@@ -184,6 +220,14 @@ export function TemplatesPage() {
       </header>
       <div className="documents-layout">
         <nav className="documents-list" aria-label="Modèles de documents">
+          <FormField label="Afficher" htmlFor="documents-filter">
+            <select id="documents-filter" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
+              <option value="all">Tous les modèles</option>
+              <option value="none">Sans rattachement</option>
+              <option value="associated">Rattachés à une méthode</option>
+              <option value="library">Bibliothèque générique de l’espace</option>
+            </select>
+          </FormField>
           <label className="checkbox small">
             <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Afficher les modèles archivés
           </label>
@@ -198,12 +242,18 @@ export function TemplatesPage() {
                   <button type="button" className={`documents-row ${t.id === current ? 'selected' : ''}`} aria-current={t.id === current ? 'true' : undefined} onClick={() => setSelected(t.id)} data-template={t.name}>
                     <span className="documents-row-title">{t.name}</span>
                     <span className="documents-row-meta small">
-                      {t.methodKey ? `${t.typeLabel ?? t.typeKey} · ${t.methodName ?? t.methodKey}` : 'Sans association'} · {ORIGIN_LABELS[t.origin]}
+                      {t.methodKey ? `${t.typeLabel ?? t.typeKey} · ${t.methodName ?? t.methodKey}` : 'Sans rattachement'} · {ORIGIN_LABELS[t.origin]}
+                      {t.scope === 'library' ? ' · bibliothèque générique' : ''}
                     </span>
                     <span className="documents-row-badges">
                       {t.publishedVersion !== null ? <Badge tone="success">Publiée v{t.publishedVersion}</Badge> : <Badge tone="warning">Non publiée</Badge>}
                       {t.draftVersion !== null && <Badge tone="info">Brouillon v{t.draftVersion}</Badge>}
                       {t.archived && <Badge tone="muted">Archivé</Badge>}
+                      {t.catalogNotices.length > 0 && (
+                        <Badge tone="warning" title={t.catalogNotices.join('\n')}>
+                          Catalogue à vérifier
+                        </Badge>
+                      )}
                     </span>
                   </button>
                 </li>

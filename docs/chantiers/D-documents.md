@@ -164,6 +164,8 @@ une transition), méthode, données de génération, références d'objet, valeu
   remplaçables ignorés en silence ; nouvelle version d'un document validé non signalée) ; note de décision et protocole
   Windows/Word ajoutés (section « Relance » en fin de fiche). Vérifications : voir cette section.
 
+- 2026-09-27 00:29 UTC — **LIV-20260927-D-R16 reçu** (décision produit R-16 transmise par la coordination,
+  session `session_01DicSTsgHcvBZyier39WbgU`). Traitement : section « Relance 3 — R-16 » en fin de fiche.
 - 2026-09-27 — **Relance 2** (bibliothèque générique, association facultative, conservation) : voir la section
   « Relance 2 » en fin de fiche ; fusion de l'assemblage `63c344c`. Vérifié : `npm run verify` (312 tests, 24 e2e), `npm run licenses`.
   Session de coordination non joignable depuis ce conteneur : demande D-7 (registre) consignée ici.
@@ -430,12 +432,10 @@ generique.note v1`). Un modèle retiré du catalogue ne peut simplement plus êt
 
 ### Demandes au coordinateur (relance 2)
 
-- **D-7 — Registre des décisions.** Reformuler, dans `DECISIONS.md` / `CLAUDE.md` / `ANALYSE.md` et les fiches, la
-  consigne historique sur un livrable retiré afin qu'elle ne puisse pas être lue comme une interdiction du produit :
-  principe général proposé (à faire valider par le propriétaire, **non validé à ce jour**) : « le retrait ou l'évolution
-  d'un modèle fourni ne réduit jamais la capacité de l'utilisateur à créer, importer, adapter, conserver ou réutiliser
-  ses modèles et documents ; aucune suppression ni conversion automatique ». Ajouter au registre, **comme proposition**
-  : bibliothèque générique anonyme et sans appartenance, association facultative.
+- **D-7 — Registre des décisions.** *(Mis à jour en relance 3 : principe **confirmé** par le propriétaire le
+  2026-09-27, voir « Relance 3 — R-16 », décision produit D-P1.)* Reporter dans `DECISIONS.md` / `CLAUDE.md` /
+  `ANALYSE.md` et les fiches ; reformuler la consigne historique sur un livrable retiré pour qu'elle ne puisse pas être
+  lue comme une interdiction du produit.
 - **D-8 — Onglet « Documents » d'un projet sans type de document.** `ProjectTab.isAvailable` ne voit que la méthode :
   un projet ayant des documents gérés mais dont la méthode n'a plus de type `document` n'affiche pas l'onglet (les
   documents restent accessibles par l'API et les vues génériques). Proposition : exposer au `ProjectContext` un
@@ -447,9 +447,69 @@ generique.note v1`). Un modèle retiré du catalogue ne peut simplement plus êt
 
 ### Questions ouvertes (relance 2) — aucune n'est une décision validée
 
-- Valider le principe général proposé en D-7 et son inscription au registre.
+- ~~Valider le principe général proposé en D-7~~ : confirmé le 2026-09-27 (D-P1, relance 3) ; reste son report au registre par la coordination.
 - Contenu de la bibliothèque générique : les 3 modèles actuels (note, compte rendu, tableau de suivi) sont une
   **proposition** ; en ajouter, en retirer, en renommer ?
 - L'anonymisation doit-elle être proposée par défaut à l'import (aujourd'hui : case décochée, notice affichée) ?
 - Faut-il permettre de changer l'association d'un modèle déjà publié (aujourd'hui refusé : copie proposée, pour ne pas
   altérer les documents déjà générés) ?
+
+## Relance 3 du 2026-09-27 — décision R-16 (modèles génériques)
+
+Référence : message de la coordination LIV-20260927-D-R16 (reçu 00:17 UTC, accusé 00:29 UTC). Cadre : Project OS en
+général, aucun contexte métier, aucune méthode, aucun pack ni territoire particulier.
+
+### Décision de produit confirmée (propriétaire, 2026-09-27)
+
+**D-P1 — L'outil ne limite pas l'utilisateur ; modèles documentaires anonymisés et sans appartenance.** Confirmée par
+le propriétaire dans cette conversation le 2026-09-27, puis par la coordination (R-16, confirmée à 00:14 UTC). Citations
+du propriétaire :
+- « je ne veux pas que l'outil limite l'utilisateur » ;
+- « retirer un modèle documentaire ne doit jamais réduire les possibilités de l'utilisateur. Vérifie que l'utilisateur
+  peut créer, importer, modifier, conserver, archiver, restaurer et réutiliser ses propres modèles et documents, même
+  lorsqu'un modèle fourni change ou disparaît d'un catalogue. Ne supprime ni données ni anciens modèles
+  automatiquement » ;
+- « la nouvelle application doit proposer aussi des modèles documentaires ANONYMISÉS et SANS APPARTENANCE. Un modèle de
+  la bibliothèque générique peut exister sans être rattaché à une méthode, un pack, une organisation ou un projet » ;
+- « le principe D-7 est confirmé […] Marque cela comme décision de produit confirmée […] les détails restent révisables ».
+
+Les détails de mise en œuvre restent révisables.
+
+### Hypothèses techniques provisoires (PAS des décisions du propriétaire)
+
+| ID | Hypothèse | Mise en œuvre | Réversibilité |
+|---|---|---|---|
+| H-D1 | Les 3 modèles fournis (note, compte rendu, tableau de suivi) sont des **exemples provisoires et modifiables** | `src/core/documents/library.ts` ; interface « Modèles fournis (exemples modifiables) » | Catalogue à compléter/retirer sans effet sur les copies |
+| H-D2 | Anonymisation **imposée** quand un modèle rejoint la bibliothèque générique (import ou copie vers la bibliothèque) ; pour un modèle **privé**, choix **visible** à l'import, pré-positionné sur « retirer » (anonymat par défaut demandé par R-16) avec « conserver » possible explicitement | `importTemplate.library` / `metadata`, `copyTemplate.library` ; boutons radio dans le dialogue d'import | Changement de valeur par défaut sans migration |
+| H-D3 | Changer le rattachement d'un modèle **déjà publié** : la version publiée et son rattachement sont conservés ; une **copie** avec un autre rattachement est proposée (« Copier… » → « Une autre méthode ou un autre type ») ; une nouvelle version rattachée ailleurs n'est pas mise en œuvre (le rattachement est au niveau du modèle) | `copyTemplate` avec `methodKey`/`typeKey` ; `associateTemplate` / `dissociateTemplate` refusés (`CONFLICT`) sur un modèle publié | Rattachement par version possible plus tard (migration additive) |
+
+### Couverture de R-16 (point par point) et preuves
+
+| R-16 | Réalisé | Preuves |
+|---|---|---|
+| (a) Contrat | Rattachement facultatif (`methodKey`/`typeKey` nullables) ; `associateTemplate`, `dissociateTemplate` (volontaires) ; `copyTemplate` (même rattachement, aucun, autre, bibliothèque) ; archivage/restauration (`updateTemplate.archived`) ; aperçu sans projet sur valeurs neutres (`‹nom›`) ; `library`, `addFromLibrary` ; filtres `listTemplates.association` / `scope` ; tout est additif (appels existants inchangés) | tests d'intégration du module ; typecheck |
+| (b) Persistance | Migration additive `documents.0002_bibliotheque` : `origin`, `origin_ref`, `scope`, `notices` ; `''` = sans rattachement dans les colonnes existantes ; rien de converti ni supprimé | intégration « migration documents.0002 sur un espace existant » : espace ramené au schéma 0001, réouverture → sauvegarde automatique préalable, modèles, versions (id, statut, empreinte, correspondances), rattachements et documents conservés, génération possible |
+| (c) Anonymat par défaut | À l'import : auteur, dernier modificateur, société, responsable, modèle d'origine, base des liens, propriétés personnalisées, auteurs/initiales des révisions et commentaires retirés **par défaut** de la copie ; notice « Métadonnées identifiantes retirées de cette copie : … » ; conservation = choix explicite (modèle privé) ; bibliothèque : anonymisation imposée ; source jamais modifiée | intégration « import sans rattachement : métadonnées retirées par défaut… » ; unitaires d'anonymisation |
+| (d) Évolution d'un catalogue | Aucun retrait automatique ; signaux `catalogNotices` : méthode retirée (dépréciée), version de méthode plus récente que la publication, modèle fourni retiré ou mis à jour ; modèles restent utilisables, restaurables, copiables | intégration « évolution du catalogue… », « méthode retirée du catalogue… » |
+| (e) Interface | Bibliothèque (modèles fournis : aperçu, ajout) ; import (destination privée/bibliothèque, rattachement facultatif, choix des métadonnées) ; filtre « Sans rattachement » / « Rattachés » / « Bibliothèque générique de l'espace » ; Copier (4 rattachements), Associer, Dissocier, Archiver, **Restaurer** ; bandeaux « Évolution du catalogue » et « À vérifier dans ce fichier » | e2e `documents.spec.ts` « bibliothèque générique… » (aperçu, ajout, copie, rattachement, filtre, dissociation, archivage, restauration, relance) |
+| (f) Tests | Unitaires (anonymisation dont modèle d'origine, bibliothèque anonyme) ; intégration (migration existante, aucun modèle perdu, rattachements conservés, copie, association/dissociation, catalogue) ; e2e Electron réel avec relance | voir « Vérifications » ci-dessous |
+
+Constat de la coordination confirmé par l'audit de la branche intégrée : rattachement obligatoire, pas de copie,
+restauration non visible (« Désarchiver » seulement dans la vue), aucune métadonnée retirée. Tous traités ci-dessus.
+Aucun contrat du noyau modifié (`method.ts`, `entities.ts`, `api/core.ts` intacts).
+
+### Demandes au coordinateur (relance 3)
+
+`docs/coordination/README.md` n'existe pas encore sur `origin/claude/cool-curie-c6snmd` (vérifié après fusion) : format
+repris des champs demandés dans LIV-20260927-D-R16.
+
+| ID | Statut | Session / branche / commit | Contexte | Options | Bloqué | Peut continuer |
+|---|---|---|---|---|---|---|
+| D-7 | en attente d'une réponse (report au registre) | `session_01VDbuTkErgLeV7o2RYRo7GQ` / `claude/chantier-d-documents` / voir journal | D-P1 confirmée par le propriétaire ; `DECISIONS.md`, `CLAUDE.md`, `ANALYSE.md`, `chantiers/README.md` et d'autres fiches gardent une consigne historique pouvant se lire comme une interdiction | (1) reformuler en principe général D-P1 ; (2) ajouter D-P1 et R-16 au registre | Rien dans D | Tout |
+| D-8 | en attente d'une réponse | idem | Onglet « Documents » absent si la méthode du projet n'a plus de type `document` alors que des documents existent | (1) indicateur « le module a des données » dans `ProjectContext` ; (2) `isAvailable` asynchrone | Affichage de l'onglet dans ce cas seulement | Documents accessibles par l'API et les vues génériques |
+| D-9 | en attente d'une réponse | idem | Plan de migration : un type qui perd un trait (document, réunion…) avec des objets n'est pas signalé | Ajouter un changement « trait retiré » à `MigrationPlan` | Rien dans D | Tout |
+| D-10 | en attente d'une réponse | idem | Studio (chantier G) : impact documentaire avant publication d'une méthode | Afficher `documents.checkMethodVersion` sur le brouillon (vérifié fonctionnel) | Rien dans D | Tout |
+
+### Vérifications (relance 3)
+
+Voir le journal : `npm run verify` et `npm run licenses` après fusion de la dernière branche de coordination.

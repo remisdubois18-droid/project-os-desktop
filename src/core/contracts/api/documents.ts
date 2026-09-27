@@ -139,6 +139,13 @@ export interface TemplateVersion {
 export const TEMPLATE_ORIGINS = ['imported', 'library', 'copy'] as const;
 export type TemplateOrigin = (typeof TEMPLATE_ORIGINS)[number];
 
+/**
+ * Portée d'un modèle de l'espace : `library` = versé dans la bibliothèque générique de l'espace (anonymisé, sans
+ * rattachement : à copier pour l'associer) ; `private` = modèle de travail de l'utilisateur.
+ */
+export const TEMPLATE_SCOPES = ['private', 'library'] as const;
+export type TemplateScope = (typeof TEMPLATE_SCOPES)[number];
+
 export interface TemplateSummary {
   id: string;
   name: string;
@@ -154,6 +161,12 @@ export interface TemplateSummary {
   origin: TemplateOrigin;
   /** Clé du modèle de bibliothèque ou nom du modèle copié, pour information. */
   originRef: string | null;
+  scope: TemplateScope;
+  /**
+   * Signaux d'évolution du catalogue (méthode retirée, version de méthode plus récente que celle de la publication,
+   * modèle fourni retiré ou mis à jour dans la bibliothèque). Information seulement : rien n'est retiré ni converti.
+   */
+  catalogNotices: string[];
   format: TemplateFormat;
   archived: boolean;
   /** Dernière version publiée (utilisée pour générer). */
@@ -351,7 +364,15 @@ export const documentsParams = {
   /** Données disponibles pour un type de document (version de méthode : dernière publiée par défaut). */
   'documents.sources': z.strictObject({ methodKey: z.string().min(1), methodVersion: z.string().min(1).optional(), typeKey: z.string().min(1) }),
 
-  'documents.listTemplates': z.strictObject({ methodKey: z.string().min(1).optional(), includeArchived: z.boolean().optional() }).optional(),
+  'documents.listTemplates': z
+    .strictObject({
+      methodKey: z.string().min(1).optional(),
+      includeArchived: z.boolean().optional(),
+      /** Filtre de rattachement : `none` = sans rattachement. */
+      association: z.enum(['all', 'none', 'associated']).optional(),
+      scope: z.enum(TEMPLATE_SCOPES).optional(),
+    })
+    .optional(),
   'documents.getTemplate': z.strictObject({ templateId: idSchema }),
   /** Importe un fichier modèle : crée le modèle et son brouillon v1 (emplacements détectés). */
   /**
@@ -366,9 +387,16 @@ export const documentsParams = {
       description: text(2000).optional(),
       methodKey: z.string().min(1).optional(),
       typeKey: z.string().min(1).optional(),
-      anonymize: z.boolean().optional(),
+      /**
+       * Métadonnées identifiantes du fichier (auteur, dernier modificateur, société, responsable, modèle d'origine…) :
+       * retirées par défaut (`remove`) ; `keep` = conservation choisie explicitement (modèle privé seulement).
+       */
+      metadata: z.enum(['remove', 'keep']).optional(),
+      /** Verser directement dans la bibliothèque générique de l'espace (anonymisation imposée, sans rattachement). */
+      library: z.boolean().optional(),
     })
-    .refine((p) => !!p.methodKey === !!p.typeKey, 'Indiquez la méthode et le type de document ensemble, ou aucun des deux.'),
+    .refine((p) => !!p.methodKey === !!p.typeKey, 'Indiquez la méthode et le type de document ensemble, ou aucun des deux.')
+    .refine((p) => !p.library || (!p.methodKey && p.metadata !== 'keep'), 'Un modèle de la bibliothèque générique est anonymisé et sans rattachement.'),
   /** Bibliothèque générique fournie : modèles anonymes, sans appartenance, avec aperçu. */
   'documents.library': z.strictObject({}).optional(),
   /** Ajoute à l'espace une copie d'un modèle de la bibliothèque (brouillon, association facultative). */
@@ -377,15 +405,25 @@ export const documentsParams = {
    * Copie un modèle de l'espace (version donnée, dernière par défaut) en un nouveau modèle, pour l'adapter sans toucher
    * l'original ; association et correspondances reprises sauf `detach` ; `anonymize` retire les métadonnées.
    */
-  'documents.copyTemplate': z.strictObject({
-    templateId: idSchema,
-    versionId: idSchema.optional(),
-    name: text(200).min(1, 'Le nom de la copie est obligatoire.'),
-    detach: z.boolean().optional(),
-    anonymize: z.boolean().optional(),
-  }),
+  'documents.copyTemplate': z
+    .strictObject({
+      templateId: idSchema,
+      versionId: idSchema.optional(),
+      name: text(200).min(1, 'Le nom de la copie est obligatoire.'),
+      detach: z.boolean().optional(),
+      anonymize: z.boolean().optional(),
+      /** Rattacher la copie à une autre méthode / un autre type (l'original et ses versions restent inchangés). */
+      methodKey: z.string().min(1).optional(),
+      typeKey: z.string().min(1).optional(),
+      /** Verser la copie dans la bibliothèque générique (anonymisée, sans rattachement). */
+      library: z.boolean().optional(),
+    })
+    .refine((p) => !!p.methodKey === !!p.typeKey, 'Indiquez la méthode et le type de document ensemble, ou aucun des deux.')
+    .refine((p) => !p.library || !p.methodKey, 'Un modèle de la bibliothèque générique est sans rattachement.'),
   /** Associe un modèle non encore publié à une méthode et à un type de document (décision de l'utilisateur). */
   'documents.associateTemplate': z.strictObject({ templateId: idSchema, methodKey: z.string().min(1), typeKey: z.string().min(1) }),
+  /** Retire volontairement le rattachement d'un modèle non publié (correspondances conservées dans la version). */
+  'documents.dissociateTemplate': z.strictObject({ templateId: idSchema }),
   /** Nouveau brouillon à partir d'un nouveau fichier ; les correspondances des emplacements conservés sont reprises. */
   'documents.importTemplateVersion': z.strictObject({ templateId: idSchema, sourcePath: pathParam, note: text(2000).optional() }),
   'documents.updateTemplate': z.strictObject({
@@ -455,6 +493,7 @@ export interface DocumentsResults {
   'documents.addFromLibrary': TemplateDetail;
   'documents.copyTemplate': TemplateDetail;
   'documents.associateTemplate': TemplateDetail;
+  'documents.dissociateTemplate': TemplateDetail;
   'documents.importTemplateVersion': TemplateDetail;
   'documents.updateTemplate': TemplateDetail;
   'documents.setBindings': TemplateVersion;

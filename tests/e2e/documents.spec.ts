@@ -225,9 +225,9 @@ test('bibliothèque générique : aperçu, ajout sans association, copie, associ
 
   // Conservé sans association : origine visible, publication expliquée.
   const tpl = page.locator('.documents-template[data-template="Note (modèle générique)"]');
-  await expect(tpl.locator('.documents-header')).toContainText('Sans association');
+  await expect(tpl.locator('.documents-header')).toContainText('Sans rattachement');
   await expect(tpl.locator('.documents-header')).toContainText('Bibliothèque générique (generique.note v1)');
-  await expect(tpl.getByText('Publication possible après association à une méthode.')).toBeVisible();
+  await expect(tpl.getByText('Publication possible après rattachement à une méthode.')).toBeVisible();
   await expect(tpl.locator('.documents-preview')).toContainText('Objet');
 
   // Copie pour adaptation : l'original reste inchangé.
@@ -246,10 +246,31 @@ test('bibliothèque générique : aperçu, ajout sans association, copie, associ
   await expect(copy.getByLabel('Donnée pour « objet »')).toBeVisible();
   await shot(page, 'd05-bibliotheque');
 
+  // Filtre « Sans rattachement » : seul le modèle fourni ajouté y figure.
+  const filterSel = page.getByLabel('Afficher', { exact: true });
+  await filterSel.selectOption('none');
+  await expect(page.locator('.documents-row')).toHaveText([/Note \(modèle générique\)/]);
+  await filterSel.selectOption('all');
+
+  // Dissociation volontaire : le modèle est conservé sans rattachement.
+  await page.locator('.documents-row[data-template="Note adaptée"]').click();
+  await copy.getByRole('button', { name: 'Dissocier' }).click();
+  await expect(copy.locator('.documents-header')).toContainText('Sans rattachement');
+
+  // Archivage puis restauration (aucune suppression).
+  await copy.getByRole('button', { name: 'Archiver' }).click();
+  await expect(page.locator('.documents-row[data-template="Note adaptée"]')).toHaveCount(0);
+  await page.getByLabel('Afficher les modèles archivés').check();
+  await page.locator('.documents-row[data-template="Note adaptée"]').click();
+  await copy.getByRole('button', { name: 'Restaurer' }).click();
+  await expect(copy.locator('.documents-header')).not.toContainText('Archivé');
+  await page.getByLabel('Afficher les modèles archivés').uncheck();
+  await expect(page.locator('.documents-row[data-template="Note adaptée"]')).toBeVisible();
+
   await app.close();
   ({ app, page } = await launch(s));
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
-  await expect(page.locator('.documents-row[data-template="Note (modèle générique)"]')).toContainText('Sans association');
-  await expect(page.locator('.documents-row[data-template="Note adaptée"]')).toContainText('Méthode de test documentaire');
+  await expect(page.locator('.documents-row[data-template="Note (modèle générique)"]')).toContainText('Sans rattachement');
+  await expect(page.locator('.documents-row[data-template="Note adaptée"]')).toContainText('Sans rattachement');
   await app.close();
 });

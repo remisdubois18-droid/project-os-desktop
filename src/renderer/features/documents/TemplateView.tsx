@@ -269,14 +269,29 @@ function PreviewPanel({ version, associated }: { version: TemplateVersion; assoc
   );
 }
 
+type CopyTarget = 'same' | 'none' | 'other' | 'library';
+
 function CopyDialog({ t, versionId, onClose, onCopied }: { t: TemplateDetail; versionId: string; onClose: () => void; onCopied: (id: string) => void }) {
   const [name, setName] = useState(`${t.name} (copie)`);
-  const [detach, setDetach] = useState(!t.methodKey);
+  const [target, setTarget] = useState<CopyTarget>(t.methodKey ? 'same' : 'none');
+  const [other, setOther] = useState<Association | null>(null);
   const [anonymize, setAnonymize] = useState(false);
   const { run, error, busy } = useRunner();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const r = await run(() => call('documents.copyTemplate', { templateId: t.id, versionId, name, detach, anonymize }), (c) => `Copie créée : ${c.name}`);
+    const r = await run(
+      () =>
+        call('documents.copyTemplate', {
+          templateId: t.id,
+          versionId,
+          name,
+          anonymize,
+          ...(target === 'none' ? { detach: true } : {}),
+          ...(target === 'library' ? { library: true } : {}),
+          ...(target === 'other' && other ? { methodKey: other.methodKey, typeKey: other.typeKey } : {}),
+        }),
+      (c) => `Copie créée : ${c.name}`,
+    );
     if (r) onCopied(r.id);
   };
   return (
@@ -286,7 +301,7 @@ function CopyDialog({ t, versionId, onClose, onCopied }: { t: TemplateDetail; ve
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="documents-copy" disabled={busy || !name.trim()}>
+          <Button variant="primary" type="submit" form="documents-copy" disabled={busy || !name.trim() || (target === 'other' && !other?.typeKey)}>
             Copier
           </Button>
         </>
@@ -297,14 +312,33 @@ function CopyDialog({ t, versionId, onClose, onCopied }: { t: TemplateDetail; ve
         <FormField label="Nom de la copie" htmlFor="documents-copy-name" required hint="L’original, ses versions et les documents déjà générés restent inchangés.">
           <input id="documents-copy-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
         </FormField>
-        {t.methodKey && (
+        <fieldset className="documents-choice">
+          <legend>Rattachement de la copie</legend>
+          {t.methodKey && (
+            <label className="checkbox">
+              <input type="radio" name="documents-copy-target" checked={target === 'same'} onChange={() => setTarget('same')} /> Même rattachement
+              (correspondances reprises)
+            </label>
+          )}
           <label className="checkbox">
-            <input type="checkbox" checked={detach} onChange={(e) => setDetach(e.target.checked)} /> Copie sans association (à associer plus tard)
+            <input type="radio" name="documents-copy-target" checked={target === 'none'} onChange={() => setTarget('none')} /> Sans rattachement (à associer
+            plus tard)
+          </label>
+          <label className="checkbox">
+            <input type="radio" name="documents-copy-target" checked={target === 'other'} onChange={() => setTarget('other')} /> Une autre méthode ou un autre
+            type
+          </label>
+          <label className="checkbox">
+            <input type="radio" name="documents-copy-target" checked={target === 'library'} onChange={() => setTarget('library')} /> Bibliothèque générique de
+            l’espace (anonymisée)
+          </label>
+        </fieldset>
+        {target === 'other' && <AssociationFields idPrefix="documents-copy" value={other} onChange={setOther} allowNone={false} />}
+        {target !== 'library' && (
+          <label className="checkbox">
+            <input type="checkbox" checked={anonymize} onChange={(e) => setAnonymize(e.target.checked)} /> Retirer les métadonnées identifiantes de la copie
           </label>
         )}
-        <label className="checkbox">
-          <input type="checkbox" checked={anonymize} onChange={(e) => setAnonymize(e.target.checked)} /> Retirer les métadonnées identifiantes de la copie
-        </label>
       </form>
     </Modal>
   );
@@ -374,9 +408,10 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
         <div>
           <h2>{t.name}</h2>
           <div className="project-meta">
-            <span>{t.methodKey ? `${t.typeLabel ?? t.typeKey} · méthode ${t.methodName ?? t.methodKey}` : 'Sans association'}</span>
+            <span>{t.methodKey ? `${t.typeLabel ?? t.typeKey} · méthode ${t.methodName ?? t.methodKey}` : 'Sans rattachement'}</span>
             {t.origin === 'library' && <Badge tone="info">Bibliothèque générique ({t.originRef})</Badge>}
             {t.origin === 'copy' && <Badge tone="neutral">Copie de « {t.originRef} »</Badge>}
+            {t.scope === 'library' && <Badge tone="info">Bibliothèque générique de l’espace</Badge>}
             {t.publishedVersion !== null ? <Badge tone="success">Publiée v{t.publishedVersion}</Badge> : <Badge tone="warning">Non publiée</Badge>}
             {t.archived && <Badge tone="muted">Archivé</Badge>}
           </div>
@@ -384,8 +419,11 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
         </div>
         <div className="documents-actions">
           <Button onClick={() => setCopying(true)}>Copier…</Button>
-          <Button onClick={() => void run(() => call('documents.updateTemplate', { templateId: t.id, archived: !t.archived }), t.archived ? 'Modèle désarchivé' : 'Modèle archivé')}>
-            {t.archived ? 'Désarchiver' : 'Archiver'}
+          {t.methodKey && t.publishedVersion === null && t.draftVersion !== null && (
+            <Button onClick={() => void run(() => call('documents.dissociateTemplate', { templateId: t.id }), 'Rattachement retiré (modèle conservé)')}>Dissocier</Button>
+          )}
+          <Button onClick={() => void run(() => call('documents.updateTemplate', { templateId: t.id, archived: !t.archived }), t.archived ? 'Modèle restauré' : 'Modèle archivé')}>
+            {t.archived ? 'Restaurer' : 'Archiver'}
           </Button>
         </div>
       </header>
@@ -464,14 +502,30 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
         </div>
       )}
 
-      {!t.methodKey && !t.archived && <AssociatePanel t={t} />}
+      {t.catalogNotices.length > 0 && (
+        <div className="banner banner-warning" role="status" data-catalog-notices="true">
+          <strong>Évolution du catalogue</strong> (information : rien n’a été retiré ni modifié)
+          <ul>
+            {t.catalogNotices.map((n, i) => (
+              <li key={i}>{n}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {!t.methodKey && !t.archived && t.scope === 'private' && <AssociatePanel t={t} />}
+      {t.scope === 'library' && (
+        <p className="documents-note small" role="note">
+          Modèle de la bibliothèque générique de l’espace : anonymisé et sans rattachement. Copiez-le pour l’adapter et l’associer à une
+          méthode.
+        </p>
+      )}
       {catalog.error && <ErrorBanner error={catalog.error} />}
       {t.methodKey &&
         (catalog.data ? <BindingsEditor version={version} catalog={catalog.data} issues={v?.issues ?? []} editable={editable} onSaved={() => validation.reload()} /> : <Spinner />)}
 
       <section className="documents-block" aria-labelledby="documents-validation-title">
         <h3 id="documents-validation-title">Validation</h3>
-        {v && !t.methodKey && <p role="status">Publication possible après association à une méthode.</p>}
+        {v && !t.methodKey && <p role="status">Publication possible après rattachement à une méthode.</p>}
         {v && t.methodKey && (
           <p role="status" className={v.valid ? 'documents-ok' : 'documents-ko'}>
             {v.valid
