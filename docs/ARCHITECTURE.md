@@ -152,8 +152,11 @@ configuré dans le Studio ne demande aucune migration de schéma.
   ouverture de fenêtres bloquées, expéditeur IPC vérifié.
 - Toute entrée de l'interface est validée par schéma ; l'ouverture de fichiers (`shell.openPath`) est limitée au
   dossier de l'espace ouvert.
-- Les extensions (vague 5) n'auront accès qu'aux capacités déclarées, via le même dispatcher (contrôle des droits
-  centralisé à ajouter avec UC-36).
+- Extensions (UC-38, chantier I) : **déclaratives seulement** en v1 — une extension apporte des méthodes (packs du
+  Studio) et des modèles de documents, jamais de code ; toute nature, tout champ ou tout fichier exécutable est refusé
+  avec explication (code exécutable : décision R-17 du propriétaire). Archive contrôlée avant toute écriture (chemins
+  sûrs, tailles, empreintes SHA-256, champs connus) ; aucune permission accordée en v1. Un futur accès à des capacités
+  passerait par le même dispatcher (contrôle des droits centralisé à ajouter avec UC-36).
 
 ## 7 bis. Modules intégrés
 
@@ -166,6 +169,7 @@ configuré dans le Studio ne demande aucune migration de schéma.
 | `risks` (chantier E) | Registre et matrice des risques calculés à la lecture | Aucune table : un risque est un objet ; configuration par le bloc `modules.risks` |
 | `finance` (chantier E) | Budget expliqué, charge et capacités | Table `finance_capacities` ; configuration par le bloc `modules.finance` ; événements `finance_capacity` |
 | `portfolio` (chantier F) | Indicateurs consolidés, dépendances entre projets, charge partagée | Recalcule à la lecture par les services du noyau (aucune donnée recopiée) ; dépendances = liens `depends_on` du noyau ; table `portfolio_capacities` (capacité partagée) ; événements `portfolio_capacity` |
+| `extensions` (chantier I) | Extensions déclaratives : inspection sans écriture, installation confirmée, désactivation réversible, désinstallation sans retrait, création depuis l'espace | Tables `extensions`, `extension_versions`, `extension_contributions` (suppression interdite par déclencheurs : une désinstallation est un changement d'état) ; contributions installées **par l'API des autres modules** (`studio.readPack` / `studio.importPack`, `documents.inspectFile` / `documents.importTemplate`, `methods.deprecate` / `methods.reinstate`, `documents.updateTemplate`, `studio.exportPack`, `documents.exportTemplateFile`), jamais par import de code ; origine des contributions par `extensions.origins` ; événements `entityKind: 'extension'` avec `data.summary` |
 | `imports` (chantier H) | Import d'un projet déjà commencé (CSV, XLSX simple) : aperçu, correspondances, conversions, rapprochement, exécution confirmée, lots annulables, import de documents existants | Tables `import_batches`, `import_rows` (résultats de ligne immuables par déclencheurs) ; fichiers sources sous `files/imports/<lot>/`, en lecture seule ; événements `entityKind: 'import'` (`created`, `imports.reverted`) avec `data.summary` ; provenance `import` sur les objets ; confirmation de l'aperçu = acceptation humaine (`CONTRACTS.md` §2 règle 5) |
 
 ## 8. Limites connues et dette assumée
