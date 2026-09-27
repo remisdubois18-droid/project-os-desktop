@@ -372,3 +372,9 @@ l'archive compressée n'est connue qu'après écriture (refus tracé, aucune arc
 `d139862`, 2026-09-27T07:31:51Z) : `npm run verify` code 0 (vitest 633 réussis / 4 ignorés ; e2e 44 réussis) ;
 `npm run licenses` code 0 ; `npm run overlaps -- --chantier I` code 0, « aucun chevauchement trouvé » (seul constat :
 `STATUT_CONTRADICTOIRE` attendu, commits de la relance 5 non encore intégrés). Aucune question ouverte de I.
+
+## Clôture
+
+- LIV-20260927-0838-I-CLOTURE reçu le 2026-09-27 à 08:38:26Z (dépôt de la notification) ; accusé écrit à 2026-09-27T08:38:48Z
+  (`date -u`). Chantier I clos pour cette vague : les fichiers du module extensions passent sous la responsabilité de
+  la coordination ; NOUVEAU-R5-1 à R5-5 repris par elle. Dernier commit de la branche : cet accusé (fiche seule).
