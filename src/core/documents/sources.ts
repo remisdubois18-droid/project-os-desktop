@@ -17,8 +17,9 @@ import type {
 } from '../contracts/api/documents';
 import type { FieldValue, Item, Project } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
-import { formatDateFr, isIsoDate } from '../domain/dates';
+import { formatDateFr } from '../domain/dates';
 import { displayValue } from '../domain/fields';
+import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import type { RenderCell, RenderModel } from './wordml';
 
@@ -452,7 +453,8 @@ export function sameText(a: string | null, b: string | null): boolean {
 
 /**
  * Convertit un texte relu dans un document en valeur de champ, selon le type du champ.
- * Retourne une explication si la conversion n'est pas sûre (jamais de valeur devinée).
+ * Retourne une explication si la conversion n'est pas sûre (jamais de valeur devinée). Nombres, dates et oui/non :
+ * règle unique du noyau (`src/core/domain/values.ts`, CH-06), la même qu'à l'import.
  */
 export function parseDocumentValue(def: FieldDef, text: string | null): { value: FieldValue } | { issue: string } {
   const t = normalizeForCompare(text);
@@ -466,19 +468,16 @@ export function parseDocumentValue(def: FieldDef, text: string | null): { value:
     case 'longtext':
       return { value: t };
     case 'number': {
-      const n = Number(t.replace(/[\s  ]/g, '').replace(',', '.'));
-      return Number.isFinite(n) ? { value: n } : { issue: `« ${t} » n’est pas un nombre.` };
+      const p = parseNumber(t);
+      return p.ok ? { value: p.value } : { issue: p.error };
     }
     case 'boolean': {
-      const v = norm(t);
-      if (['oui', 'vrai', 'true'].includes(v)) return { value: true };
-      if (['non', 'faux', 'false'].includes(v)) return { value: false };
-      return { issue: `« ${t} » : attendu « Oui » ou « Non ».` };
+      const p = parseBoolean(t);
+      return p.ok ? { value: p.value } : { issue: p.error };
     }
     case 'date': {
-      const fr = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
-      const iso = fr ? `${fr[3]}-${fr[2]!.padStart(2, '0')}-${fr[1]!.padStart(2, '0')}` : t;
-      return isIsoDate(iso) ? { value: iso } : { issue: `« ${t} » n’est pas une date (JJ/MM/AAAA).` };
+      const p = parseDate(t);
+      return p.ok ? { value: p.value } : { issue: p.error };
     }
     case 'enum': {
       const o = def.options?.find((x) => norm(x.label) === norm(t) || x.key === t);

@@ -277,6 +277,23 @@ describe('conversion d’une valeur relue', () => {
     expect(parseDocumentValue(f('text'), null)).toEqual({ value: null });
     expect(normalizeForCompare(' a   b \r\n c ')).toBe('a b\nc');
   });
+
+  it('même règle que l’import pour les nombres, dates et oui/non (CH-06)', async () => {
+    const { parseBoolean, parseDate, parseNumber } = await import('../../src/core/domain/values');
+    const { normalizeFieldValue } = await import('../../src/core/domain/fields');
+    const same = (type: string, text: string, parse: (t: string) => { ok: boolean; value?: unknown; error?: string }) => {
+      const p = parse(text);
+      expect(parseDocumentValue(f(type), text)).toEqual(p.ok ? { value: p.value } : { issue: p.error });
+    };
+    for (const text of ['1.234,5', '1,234.5', '1 234,5', '12 €', '1,5E+3', '0x10', '.5', '12%', 'beaucoup']) same('number', text, parseNumber);
+    for (const text of ['05/11/2026', '5.11.2026', '2026-11-05', '2026-11-05 00:00', '2026-11-05 10:30', '05/11/26', '31/02/2026']) same('date', text, parseDate);
+    for (const text of ['Oui', 'non', '1', '0', 'yes', 'peut-être']) same('boolean', text, parseBoolean);
+    expect(parseDocumentValue(f('number'), '0x10')).toHaveProperty('issue');
+    // Normalisation des champs : un nombre reçu sous forme de texte suit la même règle ; aucune valeur devinée.
+    expect(normalizeFieldValue(f('number'), '1 234,5')).toEqual({ value: 1234.5 });
+    expect(normalizeFieldValue(f('number'), '0x10')).toMatchObject({ value: null, issue: expect.stringContaining('nombre') });
+    expect(normalizeFieldValue(f('number'), 12)).toEqual({ value: 12 });
+  });
 });
 
 describe('bibliothèque générique et anonymisation (logique pure)', () => {
