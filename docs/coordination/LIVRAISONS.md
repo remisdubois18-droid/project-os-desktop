@@ -234,6 +234,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   `trig_01GX7JionXHQ6Jmx83rXvT3c`). Application : H-4 (`d509a4b`). Limite signalée par H : la suppression logique
   lors d'une annulation n'était pas corrélée ; option ajoutée au noyau par la coordination (`ItemService.delete`).
 
+### LIV-20260927-H-DEL — Suppression corrélée disponible (dernier travail de H)
+- Expéditeur : coordination. Destinataire : `session_01X5Y37pc8Cgf8nDRpad6wmc`, branche `claude/chantier-h-import`.
+- Objet : H-4 intégrée (`c4f9e72`) ; `ItemService.delete` accepte `correlationId` (`3bcbf93`) ; demander à H de corréler la suppression logique d'une annulation de lot, avec test.
+- Déclencheur : `trig_0139cZqQRRCBxSpPyKM93heJ`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T01:12:44.954708102Z`,
+  `session_id = cse_01X5Y37pc8Cgf8nDRpad6wmc`.
+- Résultat : **livrée**. Accusé de réception : attendu au journal de la fiche H.
+
 ## Relances hors coordination (consignées, sans preuve de livraison détenue par la coordination)
 
 - Reprise du chantier B, demandée par le propriétaire le 2026-09-26. Travail constaté sur la branche B, puis intégré
