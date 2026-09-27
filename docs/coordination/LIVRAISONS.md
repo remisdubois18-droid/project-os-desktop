@@ -382,7 +382,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheur : `trig_01BFMbAEB1aes49XSmFUG7Yu`, tiré puis supprimé.
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T05:37:30.923914044Z`,
   `session_id = cse_01ANMFnwm1563gqy1ZdHoxgW`.
-- Résultat : **livrée**. Accusé de réception : attendu dans la fiche I (« LIV-20260927-0537-I-RELANCE3 reçu »).
+- Résultat : **livrée**. Accusé de réception : **reçu** (fiche I : dépôt à 05:37:30Z, lecture à 05:37:47Z ; commit `f912453`, 2026-09-27T05:39:43Z).
 
 ### LIV-20260927-0605-J-RELANCE3 — Intégration de la relance 2 de J, revue du moment C, relance 3
 - Expéditeur : coordination. Destinataire : `session_01TmewG1KrtoHLBsLMRLpV79`, branche `claude/chantier-j-connecteurs`.
