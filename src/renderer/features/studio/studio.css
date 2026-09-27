@@ -88,3 +88,10 @@
 .studio-expr-result { font-weight: 600; margin: 6px 0 0; }
 .studio-lookup { max-width: 480px; }
 .studio-expr-body > .btn, .studio-expr-args .btn { justify-self: start; }
+
+/* Studio 2 (chantier G) : formulaires, modules, impact documentaire. */
+.studio-form-layout { display: grid; gap: 8px; }
+.studio-form-preview { background: var(--surface-2); }
+.studio-module h3 { margin-top: 0; }
+.studio-module-row { border-bottom: 1px dashed var(--border); padding-bottom: 8px; margin-bottom: 8px; }
+.studio-doc-impact ul { margin: 4px 0; }

@@ -91,6 +91,11 @@ describe('diagnostics immédiats', () => {
     expect(errors({ field: 'inconnu' })[0]!.message).toContain('Champ inconnu');
     expect(errors({ op: 'div', args: [{ field: 'charge' }, { value: 0 }] })[0]!.message).toContain('Division par zéro');
   });
+  it('chantier G : une division par un champ signale un zéro possible, sans bloquer', () => {
+    const issues = checkExpression({ op: 'div', args: [{ field: 'taux' }, { field: 'charge' }] }, ctx());
+    expect(issues).toEqual([expect.objectContaining({ severity: 'warning', message: expect.stringContaining('Division par zéro possible') })]);
+    expect(checkExpression({ op: 'div', args: [{ field: 'taux' }, { value: 2 }] }, ctx())).toEqual([]);
+  });
   it('résultat incompatible avec le type du champ calculé', () => {
     expect(errors({ op: 'add_days', date: { field: 'debut' }, days: { value: 2 } })[0]!.message).toBe(
       'Le champ « Coût » attend un nombre, mais la formule donne une date : le résultat serait toujours vide.',

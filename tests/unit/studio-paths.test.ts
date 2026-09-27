@@ -22,4 +22,12 @@ describe('chemins de l’éditeur de méthode', () => {
     expect(targetOf(undefined)).toEqual({ tab: 'general', ids: [] });
     expect(fid('objectTypes', 0, 'label')).toBe('studio-objectTypes-0-label');
   });
+  it('Studio 2 : blocs de modules, sections de formulaire et formules', () => {
+    expect(targetOf('modules.risks.levels.2.min')).toEqual({
+      tab: 'modules',
+      ids: ['studio-modules-risks-levels-2-min', 'studio-modules-risks-levels-2', 'studio-modules-risks-levels', 'studio-modules-risks', 'studio-modules'],
+    });
+    expect(targetOf('objectTypes[0].form.sections[1].fields')).toMatchObject({ tab: 'types', typeIndex: 0, ids: expect.arrayContaining(['studio-objectTypes-0-form-sections-1-fields']) });
+    expect(targetOf('objectTypes[3].fields[2].formula').ids[0]).toBe(fid('objectTypes', 3, 'fields', 2, 'formula'));
+  });
 });
