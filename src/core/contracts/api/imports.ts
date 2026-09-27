@@ -34,13 +34,18 @@ export const IMPORT_TARGET_PATTERN = /^(|title|ref|state|phase|field:[a-z][a-z0-
 
 /** Taille maximale d'un fichier importé et nombre maximal de lignes de données. */
 export const IMPORT_MAX_BYTES = 10 * 1024 * 1024;
+/** Taille maximale d'une partie XML décompressée d'un classeur (protection contre les archives piégées). */
+export const IMPORT_MAX_XLSX_PART_BYTES = 64 * 1024 * 1024;
 export const IMPORT_MAX_ROWS = 5000;
 
 const pathParam = z.string().min(1).max(4096);
 
 export const importSettingsSchema = z.strictObject({
+  /** CSV : encodage et séparateur (`auto` par défaut). */
   encoding: z.enum(IMPORT_ENCODINGS).optional(),
   delimiter: z.enum(IMPORT_DELIMITERS).optional(),
+  /** XLSX : nom de la feuille à lire (par défaut la première). */
+  sheet: z.string().min(1).max(200).optional(),
   /**
    * Cible de chaque colonne, dans l'ordre des colonnes du fichier. Absent : correspondances proposées
    * automatiquement. Doit avoir autant d'entrées que le fichier a de colonnes.
@@ -189,14 +194,21 @@ export interface ImportRowPreview {
 
 export interface ImportSource {
   fileName: string;
+  /** Format lu : texte délimité (CSV) ou classeur XLSX (feuille simple). */
+  format: 'csv' | 'xlsx';
   size: number;
   sha256: string;
-  encoding: ImportEncoding;
+  /** CSV : encodage retenu (`null` pour un classeur). */
+  encoding: ImportEncoding | null;
   /** Vrai si l'encodage a été déterminé automatiquement. */
   encodingDetected: boolean;
   bom: boolean;
-  delimiter: ImportDelimiter;
+  /** CSV : séparateur retenu (`null` pour un classeur). */
+  delimiter: ImportDelimiter | null;
   delimiterDetected: boolean;
+  /** XLSX : feuilles du classeur et feuille lue. */
+  sheets: string[];
+  sheet: string | null;
   headerLine: number;
   dataRows: number;
   emptyLines: number;
