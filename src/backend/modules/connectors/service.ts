@@ -36,6 +36,7 @@ import {
   itemValue,
   planCalendar,
   planSheetSync,
+  predictedItem,
   type CalendarLinkBase,
   type PlannedSheetRow,
   type SheetLink,
@@ -110,6 +111,8 @@ interface Analysis {
   sheet?: { type: ObjectTypeDef; config: SpreadsheetConfig; file: ExchangeFile | null; rows: PlannedSheetRow[] };
   calendar?: { config: CalendarConfig; ics: (stamp: string) => string; links: Map<string, CalendarLinkBase & { itemId: string | null }> };
   fileSha: string | null;
+  /** Changement d'encodage annoncé par l'analyse (`null` : aucun) ; l'application refuse un encodage réel différent. */
+  encodingNote?: string | null;
 }
 
 const EMPTY_COUNTS: ConnectorSyncCounts = { toProject: 0, toFile: 0, unchanged: 0, conflicts: 0, unresolved: 0, errors: 0, signals: 0 };
@@ -322,7 +325,15 @@ export class ConnectorService {
         this.s.actor.name,
         r.id,
       );
-      const what = [label !== r.label ? 'nom' : null, filePath !== r.file_path ? 'fichier' : null, JSON.stringify(cfg) !== JSON.stringify(before) ? 'correspondances' : null].filter(Boolean);
+      // Type changé (connexion jamais synchronisée) : les correspondances de valeurs de l'ancien type ne s'appliquent plus.
+      const droppedValueMappings =
+        'spreadsheet' in cfg && 'spreadsheet' in before && cfg.spreadsheet.typeKey !== before.spreadsheet.typeKey && !!before.spreadsheet.valueMappings && Object.keys(before.spreadsheet.valueMappings).length > 0 && !cfg.spreadsheet.valueMappings;
+      const what = [
+        label !== r.label ? 'nom' : null,
+        filePath !== r.file_path ? 'fichier' : null,
+        JSON.stringify(cfg) !== JSON.stringify(before) ? 'correspondances' : null,
+        droppedValueMappings ? 'correspondances de valeurs de l’ancien type retirées' : null,
+      ].filter(Boolean);
       this.s.record({
         projectId: r.project_id,
         entityKind: CONNECTOR_ENTITY,
@@ -443,16 +454,16 @@ export class ConnectorService {
       const allProblems = [...insideWorkspace, ...problems, ...plan.problems];
       const rows = allProblems.length ? [] : plan.rows;
       const warnings = [...plan.warnings];
+      let encodingNote: string | null = null;
       if (file && rows.some((r) => r.fileOp)) {
-        // Réécritures qui ne tiennent pas à une cellule : montrées avant confirmation (C-J-6).
-        const workflow = findWorkflow(def, type.key);
+        // Réécritures qui ne tiennent pas à une cellule : montrées avant confirmation (C-J-6). Un objet créé est rendu
+        // tel que le noyau le créera (valeurs par défaut, statut, phase ; NOUVEAU-J2-2).
         const byId = new Map(items.map((i) => [i.id, i]));
         const preview = this.renderSheet(def, type, config, file, rows, items, (r) => {
           if (r.itemId) return byId.get(r.itemId) ?? null;
-          if (r.op?.kind !== 'create') return null;
-          const fields = Object.fromEntries(Object.entries(r.op.fields).filter(([, v]) => v !== null)) as Item['fields'];
-          return { ...items[0]!, id: r.id, ref: 'X-0', typeKey: type.key, title: r.op.title, fields, state: r.op.path.at(-1) ?? workflow?.initial ?? null, phase: r.op.phase ?? null, deletedAt: null };
+          return r.op?.kind === 'create' ? predictedItem(def, type, r.op, project.currentPhase, 'X-0') : null;
         });
+        encodingNote = preview.note;
         if (preview.note) warnings.push(`Réécriture de l’encodage : ${preview.note}.`);
       }
       result = {
@@ -461,6 +472,7 @@ export class ConnectorService {
         def,
         items,
         fileSha: file?.sha256 ?? null,
+        encodingNote,
         sheet: { type, config, file, rows },
         public: {
           connection: summary,
@@ -583,11 +595,15 @@ export class ConnectorService {
         // Le fichier, en dernier.
         let fileAfter: string | null = null;
         let previousCopy: string | null = null;
-        const content = a.sheet ? this.sheetContent(a, rows as PlannedSheetRow[]) : new TextEncoder().encode(a.calendar!.ics(this.s.now()));
+        const rendered = a.sheet ? this.sheetContent(a, rows as PlannedSheetRow[]) : null;
+        if (rendered && rendered.note !== (a.encodingNote ?? null)) {
+          throw new PosError('CONFLICT', `L’encodage du fichier réécrit diffère de celui annoncé par l’analyse${rendered.note ? ` (${rendered.note})` : ''} : rien n’a été modifié. Relancez l’analyse.`);
+        }
+        const content = a.sheet ? (rendered?.bytes ?? null) : new TextEncoder().encode(a.calendar!.ics(this.s.now()));
         if (content !== null && (a.calendar ? !pub.nothingToDo : true)) {
           written = writeExchange(a.conn.file_path, content, a.fileSha, backupAbs);
           fileAfter = written.sha256;
-          previousCopy = written.previousCopy ? relative(this.s.info.directory, written.previousCopy).split('\\').join('/') : null;
+          previousCopy = written.previousCopy ? this.relativeCopy(written.previousCopy) : null;
         }
         this.insertSync({
           id: syncId,
@@ -626,8 +642,16 @@ export class ConnectorService {
     } catch (e) {
       // Le fichier n'a été renommé que si tout le reste a réussi ; si la validation de la transaction échoue ensuite,
       // la version précédente est remise en place.
-      const restoreError = written ? (written as ReturnType<typeof writeExchange>).restore() : null;
-      const cause = errorMessages(e).join(' ; ') + (restoreError ? ` ; ${restoreError}` : '');
+      const w = written as ReturnType<typeof writeExchange> | null;
+      const restoreError = w ? w.restore() : null;
+      const cause = errorMessages(e).join(' ; ');
+      if (w && restoreError) {
+        // Le fichier a été réécrit et n'a pas pu être remis en place (NOUVEAU-J2-3) : le dire exactement, et tracer
+        // l'empreinte écrite et la copie de la version précédente.
+        const message = `La synchronisation a échoué après l’écriture du fichier : ${cause}. Project OS n’a pas été modifié, mais le fichier « ${basename(a.conn.file_path)} » a été réécrit et ${restoreError}.`;
+        this.recordFailure(a, syncId, message, { fileAfter: w.sha256, previousCopy: w.previousCopy ? this.relativeCopy(w.previousCopy) : null });
+        throw new PosError('INTERNAL', message);
+      }
       this.recordFailure(a, syncId, cause);
       if (PosError.is(e)) throw e;
       throw new PosError('INTERNAL', `La synchronisation a échoué : ${cause}. Rien n’a été modifié.`);
@@ -718,12 +742,12 @@ export class ConnectorService {
   }
 
   /** Octets du tableur après application, `null` si le fichier ne change pas. */
-  private sheetContent(a: Analysis, rows: PlannedSheetRow[]): Uint8Array | null {
+  private sheetContent(a: Analysis, rows: PlannedSheetRow[]): { bytes: Uint8Array; note: string | null } | null {
     const { sheet } = a;
     if (!rows.some((r) => r.fileOp) && sheet!.file) return null;
     const items = this.s.items.list({ projectId: a.project.id, includeDeleted: true });
     const byId = new Map(items.map((i) => [i.id, i]));
-    return this.renderSheet(a.def, sheet!.type, sheet!.config, sheet!.file, rows, items, (r) => (r.itemId ? byId.get(r.itemId) ?? null : null)).bytes;
+    return this.renderSheet(a.def, sheet!.type, sheet!.config, sheet!.file, rows, items, (r) => (r.itemId ? byId.get(r.itemId) ?? null : null));
   }
 
   /** Rendu du tableur : séparateur, fins de ligne, encodage et BOM d'origine conservés (nouveau fichier : `;`, CRLF, UTF-8 avec BOM). */
@@ -781,7 +805,11 @@ export class ConnectorService {
   }
 
   /** Trace d'une application échouée (rien n'a été modifié), avec sa cause. */
-  private recordFailure(a: Analysis, syncId: string, cause: string): void {
+  private relativeCopy(path: string): string {
+    return relative(this.s.info.directory, path).split('\\').join('/');
+  }
+
+  private recordFailure(a: Analysis, syncId: string, cause: string, file: { fileAfter: string; previousCopy: string | null } | null = null): void {
     try {
       this.s.tx(() => {
         this.insertSync({
@@ -794,8 +822,8 @@ export class ConnectorService {
           error: cause,
           file_name: basename(a.conn.file_path),
           file_before: a.fileSha,
-          file_after: null,
-          previous_copy: null,
+          file_after: file?.fileAfter ?? null,
+          previous_copy: file?.previousCopy ?? null,
           counts: JSON.stringify(a.public.counts),
           pending_conflicts: 0,
           details: JSON.stringify({ rows: a.public.rows, warnings: a.public.warnings }),

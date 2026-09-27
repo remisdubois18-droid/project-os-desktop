@@ -122,13 +122,13 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await conflict.getByLabel('Prendre la valeur du fichier').check();
   await expect(r2).toHaveAttribute('data-status', 'update');
   // Échec d'écriture du fichier (le fichier temporaire ne peut pas être créé) : rien n'est modifié, cause affichée.
-  mkdirSync(`${sheet}.project-os-tmp`);
+  mkdirSync(`${sheet}.part`);
   await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'La synchronisation n’a pas été appliquée : rien n’a été modifié' })).toContainText('suivi-partage.csv');
   expect(readSheet(sheet)[3]).toEqual(['', 'Former les agents', '02/11/2026', 'Suspendue', 'nouvelle']);
   await shot(page, 'j02b-echec');
   // Reprise : cause levée, analyse relancée, conflit tranché à nouveau, application.
-  rmSync(`${sheet}.project-os-tmp`, { recursive: true });
+  rmSync(`${sheet}.part`, { recursive: true });
   await page.getByRole('button', { name: 'Relancer l’analyse' }).click();
   await expect(r2).toHaveAttribute('data-status', 'conflict');
   await conflict.getByLabel('Prendre la valeur du fichier').check();

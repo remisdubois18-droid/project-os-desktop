@@ -32,6 +32,7 @@ import type {
   SyncChoices,
 } from '../contracts/api/connectors';
 import { CONNECTOR_MAX_ROWS, type ConnectorValueChoice } from '../contracts/api/connectors';
+import type { ImportWarningCode } from '../contracts/api/imports';
 import type { FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { applyFormulas } from '../domain/expressions';
@@ -134,7 +135,7 @@ export interface SheetPlan {
 const MASTER_LABEL = { project: 'Project OS', file: 'le fichier' } as const;
 
 /** Codes d'avertissement de `buildPlan` montrés tels quels à la première synchronisation. */
-const KEPT_PLAN_WARNINGS = new Set(['other_type_ref', 'same_title_other_ref', 'ambiguous_title']);
+const KEPT_PLAN_WARNINGS = new Set<ImportWarningCode>(['other_type_ref', 'same_title_other_ref', 'ambiguous_title']);
 
 /** Index d'une colonne par son intitulé (sans accents ni casse), -1 si absente. */
 export function columnIndex(headers: string[], column: string): number {
@@ -744,12 +745,14 @@ function newFileRow(
           // Référence d'origine d'un autre outil : conservée dans la provenance (comme l'import).
           sourceLabel: `${input.fileName}, ligne ${line}${originalId ? ` (référence d’origine « ${originalId} »)` : ''}`,
         };
-        row.warnings.push(
-          originalId
-            ? `Réécriture : l’identifiant « ${originalId} » sera remplacé par la référence Project OS de l’objet créé ; il reste dans la provenance de l’objet.`
-            : `La référence Project OS de l’objet créé sera écrite dans la colonne « ${input.config.idColumn} ».`,
-        );
+        if (originalId) {
+          row.warnings.push(`Réécriture : l’identifiant « ${originalId} » sera remplacé par la référence Project OS de l’objet créé ; il reste dans la provenance de l’objet.`);
+        }
         row.fileOp = { kind: 'fill' };
+        // Toutes les valeurs écrites vers le fichier, annoncées avant confirmation (NOUVEAU-J2-1) : état initial,
+        // valeurs et phase par défaut du noyau comprises (NOUVEAU-J2-2).
+        const written = fillWrites(ctx, input.config, colIdx, cells, predictedItem(ctx.def, ctx.type, row.op, input.currentPhase, 'X-0'));
+        if (written.length) row.warnings.push(`Écriture dans le fichier (cellules de la ligne) : ${written.join(' ; ')}.`);
         row.linkOp = { kind: 'fromItem' };
       } else {
         row.warnings.push('Ligne ignorée : elle sera proposée à nouveau à la prochaine synchronisation.');
@@ -774,6 +777,50 @@ export function countRows(rows: (ConnectorSyncRow & { op?: unknown; fileOp?: unk
     }
   }
   return counts;
+}
+
+/**
+ * Objet tel que le noyau le créera pour une ligne nouvelle (aperçu) : valeurs par défaut de la définition, champs
+ * calculés, statut final, phase par défaut (phase courante du projet). `ref` : référence provisoire affichée.
+ */
+export function predictedItem(
+  def: MethodDefinition,
+  type: ObjectTypeDef,
+  op: Extract<SheetProjectOp, { kind: 'create' }>,
+  currentPhase: string | null,
+  ref: string,
+): Item {
+  const fields = applyFormulas(type.fields, initialFieldValues(type.fields, Object.fromEntries(Object.entries(op.fields).filter(([, v]) => v !== null))).values, op.title);
+  return {
+    id: `apercu:${ref}`,
+    projectId: '',
+    typeKey: type.key,
+    ref,
+    title: op.title,
+    state: op.path.at(-1) ?? findWorkflow(def, type.key)?.initial ?? null,
+    fields,
+    phase: op.phase !== undefined ? op.phase : def.phases.length ? currentPhase : null,
+    origin: { kind: 'manual' },
+    createdAt: '',
+    createdBy: '',
+    updatedAt: '',
+    updatedBy: '',
+    rev: 0,
+    deletedAt: null,
+  };
+}
+
+/** Valeurs que `fill` écrira dans une ligne (libellé « valeur »), référence comprise, pour l'annonce de l'analyse. */
+export function fillWrites(ctx: ValueContext, config: SpreadsheetConfig, colIdx: Map<string, number>, current: string[], item: Item): string[] {
+  const out: string[] = [];
+  for (const f of config.fields) {
+    const idx = colIdx.get(f.target)!;
+    const read = readTarget(ctx, f.target, idx >= 0 ? current[idx] ?? '' : '');
+    const value = itemValue(item, f.target);
+    if (!(read.ok && sameValue(read.value, value))) out.push(`${f.column} « ${String(writeTarget(ctx, f.target, value))} »`);
+  }
+  out.push(`${config.idColumn} « référence Project OS de l’objet créé »`);
+  return out;
 }
 
 /**
