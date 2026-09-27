@@ -132,7 +132,7 @@ Format du protocole `docs/coordination/README.md` (questions posées avant le pr
 - Peut continuer : tout
 - Réponse en vigueur : REP-20260927-0040-H-4
 - Historique des réponses : REP-20260927-0040-H-4
-- Travaux : coordination : option de service `correlationId` de `ItemService.update` et `transition` (`b2337e9`) ; chantier H : fait le 2026-09-27 — `correlationId: <lot>` passé aux mises à jour et transitions d'un import, et aux mises à jour de l'annulation d'un lot ; test d'intégration (tous les événements d'écriture du lot portent son identifiant). Reste non corrélée : la suppression logique d'un objet lors d'une annulation (`ItemService.delete` n'a pas l'option ; tracée par le résumé de l'événement d'annulation).
+- Travaux : coordination : option de service `correlationId` de `ItemService.update` et `transition` (`b2337e9`) ; chantier H : fait le 2026-09-27 — `correlationId: <lot>` passé aux mises à jour et transitions d'un import, et aux mises à jour de l'annulation d'un lot ; test d'intégration (tous les événements d'écriture du lot portent son identifiant). Suppression logique lors d'une annulation corrélée elle aussi depuis `3bcbf93` (option de `ItemService.delete`) : tous les événements d'une annulation portent l'identifiant du lot (test d'intégration).
 
 ### H-5 — La confirmation de l'aperçu vaut-elle validation ?
 - Statut : traitée
@@ -206,6 +206,14 @@ Format du protocole `docs/coordination/README.md` (questions posées avant le pr
 - 2026-09-27T01:09Z — coordination prévenue (session `session_01DicSTsgHcvBZyier39WbgU`) : déclencheur
   `trig_01GX7JionXHQ6Jmx83rXvT3c`, `fired_at` 2026-09-27T01:09:09Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id`
   `cse_01DicSTsgHcvBZyier39WbgU` (livraison prouvée), déclencheur supprimé ; objet : H-4 appliquée (`d509a4b`).
+- 2026-09-27T01:12Z — LIV-20260927-H-DEL reçu (H-4 intégrée en `c4f9e72` ; `ItemService.delete` corrélable en `3bcbf93`).
+- 2026-09-27 — fusion de `origin/claude/cool-curie-c6snmd` (`3bcbf93`) ; `correlationId` du lot sur la suppression logique
+  faite par une annulation ; test : tous les événements d'une annulation portent l'identifiant du lot. Vérifié :
+  `npm run verify` → 382 tests réussis + 1 ignoré (conditionnel, hors chantier), 37 fichiers, 31 parcours e2e ;
+  `npm run licenses` → conforme. Dernier travail du chantier pour cette vague.
+- 2026-09-27T01:15Z — coordination prévenue (session `session_01DicSTsgHcvBZyier39WbgU`) : déclencheur
+  `trig_01NkUANfrKXBYymh5t2KAVzb`, `fired_at` 2026-09-27T01:15:53Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id`
+  `cse_01DicSTsgHcvBZyier39WbgU` (livraison prouvée), déclencheur supprimé ; objet : suppression corrélée (`303cec7`).
 
 ## Compte rendu final (2026-09-27)
 
@@ -304,5 +312,4 @@ confirmation tracée dans le compte rendu et l'historique.
   des droits (R-03, décision du propriétaire).
 - Commentaire automatique « Import : statut repris de … » sur les transitions à commentaire obligatoire —
   hypothèse, à confirmer.
-- Toutes les demandes H-1 à H-6 sont traitées ou répondues ; seule la suppression logique lors d'une annulation reste
-  non corrélée au lot (`ItemService.delete` sans option `correlationId`).
+- Toutes les demandes H-1 à H-6 sont traitées ou répondues.

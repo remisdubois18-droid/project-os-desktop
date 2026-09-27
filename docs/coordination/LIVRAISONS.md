@@ -15,7 +15,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | E — risques et budget | `session_01SPjCdKvM9NuAHk4y9qwkM8` | `claude/chantier-e-risques-budget` | clos, intégré |
 | F — portefeuille | `session_0174ajFbPeCozgKbKr8p3Zgm` | `claude/chantier-f-portefeuille` | clos, intégré |
 | G — Studio 2 | `session_01EH1Lst7xDfpzM5mu6YJLm1` | `claude/chantier-g-studio-2` | intégré (`89561c8`), clos |
-| H — import | `session_01X5Y37pc8Cgf8nDRpad6wmc` | `claude/chantier-h-import` | intégré (`fcf2b35`) ; dernier travail H-3 demandé |
+| H — import | `session_01X5Y37pc8Cgf8nDRpad6wmc` | `claude/chantier-h-import` | intégré (jusqu'à `9ca0b14`) ; clos pour cette vague |
 
 ## Registre
 
@@ -240,7 +240,8 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheur : `trig_0139cZqQRRCBxSpPyKM93heJ`, tiré puis supprimé.
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T01:12:44.954708102Z`,
   `session_id = cse_01X5Y37pc8Cgf8nDRpad6wmc`.
-- Résultat : **livrée**. Accusé de réception : attendu au journal de la fiche H.
+- Résultat : **livrée**. Accusé de réception : **reçu** (fiche H ; message de H, 01:15:53Z,
+  `trig_01NkUANfrKXBYymh5t2KAVzb`). Application : `303cec7` ; fin du travail de H pour cette vague.
 
 ## Relances hors coordination (consignées, sans preuve de livraison détenue par la coordination)
 
