@@ -6,6 +6,7 @@ import {
   checkArchive,
   checkCompatibility,
   checkNewManifestFields,
+  deprecationReason,
   installMode,
   isSafeEntryName,
   normalizeAppVersion,
@@ -80,7 +81,9 @@ describe('manifeste « project-os/extension » v1', () => {
     const script = parse(manifest({ contributions: [{ id: 's', kind: 'script', file: 'scripts/installer.js', sha256: SHA }] }));
     expect(codes(script.findings)).toEqual(['executable']);
     expect(script.findings[0]!.message).toMatch(/ne peut apporter que du contenu/);
-    expect(script.findings[0]!.message).toContain('R-17');
+    // Référence de gouvernance interne en commentaire seulement (C-I-12).
+    expect(script.findings[0]!.message).not.toContain('R-17');
+    expect(script.findings[0]!.message).toMatch(/n’est pas autorisée dans cette version du logiciel/);
     expect(script.manifest.contributions).toEqual([]);
     // Nature connue mais champ de code : refusée aussi.
     const hook = parse(manifest({ contributions: [{ id: 'm', kind: 'method', file: 'methods/a.json', sha256: SHA, main: 'index.js' }] }));
@@ -261,5 +264,66 @@ describe('création : contrôle des champs', () => {
   it('identifiant, version, licence', () => {
     expect(checkNewManifestFields({ id: 'partage.suivi', version: '1.0.0', license: 'CC-BY-4.0' })).toEqual([]);
     expect(checkNewManifestFields({ id: 'Partage', version: '1', license: 'n’importe quoi !' })).toHaveLength(3);
+  });
+});
+
+describe('relance du moment C', () => {
+  it('C-I-3 : version invalide avec une extension déjà installée → constat « version », aucune erreur interne', () => {
+    const { manifest: m, findings } = parse(manifest({ version: '1.0' }));
+    expect(codes(findings)).toContain('version');
+    expect(installMode('1.0', { version: '1.0.0' })).toBeNull();
+    expect(installMode('1.0', null)).toBe('new');
+    const plan = buildInstallPlan({
+      manifest: m,
+      installed: { version: '1.0.0', state: 'active', disabledContributions: 0 },
+      methods: [{ contributionId: 'm1', preview: preview(), readError: null, ownVersions: [] }],
+      templates: [{ contributionId: 't1', inspection: { slots: 1, problems: [], identifying: [] }, readError: null, existingTemplateId: null }],
+    });
+    expect(plan.mode).toBeNull();
+  });
+
+  it('C-I-5 : champ inconnu dans la compatibilité refusé', () => {
+    const r = parse(manifest({ compatibility: { minAppVersion: '0.3.0', formats: {}, maxAppVersion: '9.0.0' } }));
+    expect(codes(r.findings)).toEqual(['unknown_field']);
+    expect(r.findings[0]!.message).toContain('maxAppVersion');
+  });
+
+  it('C-I-4 : motif de dépréciation borné à la limite du contrat', () => {
+    expect(deprecationReason('Suivi', 'Essai terminé')).toBe('Extension « Suivi » désactivée : Essai terminé');
+    const long = deprecationReason('N'.repeat(200), 'm'.repeat(1000));
+    expect(long.length).toBe(1000);
+    expect(long.startsWith(`Extension « ${'N'.repeat(200)} » désactivée : mmm`)).toBe(true);
+    expect(long.endsWith('…')).toBe(true);
+  });
+
+  it('C-I-8 : alertes de simulation et remarques des modèles reprises dans le rapport', () => {
+    const m = parse(manifest()).manifest;
+    const plan = buildInstallPlan({
+      manifest: m,
+      installed: null,
+      methods: [{ contributionId: 'm1', preview: preview({ findings: [{ rule: 'unreachable_state' as never, severity: 'warning', path: 'workflows[0]', message: 'État inatteignable.' }] }), readError: null, ownVersions: [] }],
+      templates: [{ contributionId: 't1', inspection: { slots: 1, problems: [], notices: ['Emplacement répété.'], identifying: [] }, readError: null, existingTemplateId: null }],
+    });
+    expect(plan.findings.map((f) => [f.severity, f.code, f.contributionId])).toEqual([
+      ['warning', 'method_simulation', 'm1'],
+      ['info', 'template_notice', 't1'],
+    ]);
+    expect(plan.findings[0]!.message).toContain('État inatteignable.');
+    expect(plan.contributions.map((c) => c.action)).toEqual(['add', 'add']);
+  });
+});
+
+describe('contenu actif des modèles (EC-31)', () => {
+  it('constat bloquant et contribution refusée', () => {
+    const m = parse(manifest()).manifest;
+    const plan = buildInstallPlan({
+      manifest: m,
+      installed: null,
+      methods: [{ contributionId: 'm1', preview: preview(), readError: null, ownVersions: [] }],
+      templates: [{ contributionId: 't1', inspection: { slots: 1, problems: [], identifying: [], activeContent: ['Macros (word/vbaProject.bin)'] }, readError: null, existingTemplateId: null }],
+    });
+    expect(codes(plan.findings)).toEqual(['template_active_content']);
+    expect(plan.findings[0]!.message).toContain('vbaProject.bin');
+    expect(plan.contributions.map((c) => c.action)).toEqual(['add', 'refused']);
   });
 });
