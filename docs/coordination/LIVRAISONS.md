@@ -196,8 +196,9 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T00:44:42.568460797Z`,
   `session_id = cse_01VDbuTkErgLeV7o2RYRo7GQ`.
 - Résultat : **livrée**. Application constatée : D a rétabli `documents.0002_bibliotheque` à l'identique et ajouté
-  `documents.0003_portee` (`4633a51`, 00:45:35Z). Accusé de réception : à relever dans la fiche D. Texte intégral dans
-  l'historique de la session de coordination. Contre-épreuve : le nouveau test
+  `documents.0003_portee` (`4633a51`, 00:45:35Z), avec tests de migration depuis le schéma livré. Accusé de réception :
+  **reçu** (fiche D, 00:47Z ; message de D à la coordination, 00:48:11Z, `trig_01313AcF1iCgr1Ro75FKw6AC`). Hypothèses
+  renommées D-H1 à D-H3. Texte intégral dans l'historique de la session de coordination. Contre-épreuve : le nouveau test
   `migrations-frozen` échoue avec la version `fbb894c` de la migration.
 
 ### LIV-20260927-H-INT — H intégré ; H-3 à brancher sur `origin`
@@ -215,7 +216,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheur : `trig_013ak4imEjzsveGPPtjLfZ7q`, tiré puis supprimé.
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T00:54:45.427233528Z`,
   `session_id = cse_01VDbuTkErgLeV7o2RYRo7GQ`.
-- Résultat : **livrée**. Accusé de réception : attendu au journal de la fiche D.
+- Résultat : **livrée**. Accusé de réception : **reçu** (fiche D, commit `f6ab71f`, 00:55Z).
 
 ## Relances hors coordination (consignées, sans preuve de livraison détenue par la coordination)
 
