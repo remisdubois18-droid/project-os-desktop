@@ -11,31 +11,43 @@ Ce qui a été tenté puis écarté, pour mémoire : exécuter l'application Win
 s'y construit, mais l'application Windows n'y est pas observable (fenêtre non rendue, port de pilotage injoignable).
 Un succès sous Wine n'aurait de toute façon pas valeur de preuve sur Windows.
 
-## Option A — Recette manuelle (5 minutes, aucun outil de développement)
+## Option A — Recette courte (environ 15 minutes, aucun outil de développement)
 
-1. Récupérez l'installateur `Project-OS-Setup-<version>.exe`. La session Cloud le transmet en **morceaux de moins de
-   30 Mo** (limite de transfert) accompagnés de `assembler-installateur.cmd` : placez tous les fichiers dans un même
-   dossier et double-cliquez sur ce script ; il reconstitue l'installateur et **vérifie son empreinte SHA-256**
-   (fichier supprimé en cas d'écart). Vous pouvez aussi le construire avec l'option B.
-2. Lancez-le. L'installateur n'est pas signé (choix de distribution non arbitré) : si Windows affiche
-   « Windows a protégé votre ordinateur », cliquez sur **Informations complémentaires** puis **Exécuter quand même**.
-   L'installation se fait dans votre profil, **sans droits administrateur** ; vous pouvez choisir le dossier.
-3. Parcours à vérifier (résultat attendu entre crochets) :
+**Version à vérifier : 0.2.0**, construite dans le Cloud depuis le commit `692ebaa` de `claude/cool-curie-c6snmd`
+(installateur `Project-OS-Setup-0.2.0.exe`, SHA-256 `9B7A0613988DD186F2AEE77D535FE0D2D9ED5D47E0981C0A00E385887B535C99`).
+L'installateur 0.1.0 transmis auparavant ne contient ni les documents ni les modules récents : ne pas l'utiliser pour
+cette recette. **Rien de ce qui suit n'est vérifié sur Windows tant que vous ne l'avez pas exécuté.**
+
+Fichiers : les 4 morceaux `Project-OS-Setup-0.2.0.exe.part1` à `.part4`, `assembler-installateur.cmd`, et
+`exemple-methode-documentaire.json` (aussi dans le dépôt : `docs/exemples/`). Il vous faut Microsoft Word.
+
+### 1. Installation et parcours de base
 
 | # | Action | Résultat attendu |
 |---|---|---|
-| 1 | Lancer « Project OS » depuis le menu Démarrer | [Écran « Créer un espace de travail », aucune connexion demandée] |
-| 2 | Créer l'espace « Test » (dossier proposé dans Documents\Project OS) | [Menu latéral « Espace : Test », « Aucun projet »] |
-| 3 | « Nouveau projet » → cocher « Méthode simple » → Continuer → nom « Essai » → Créer | [Badge « Méthode simple · v1.0.0 »] |
-| 4 | « + Action » → titre « Première action », Début et Échéance = aujourd'hui → Créer | [Ligne A-1 « À faire » dans l'onglet Actions] |
-| 5 | Onglet Kanban : glisser A-1 vers « En cours » | [A-1 dans la colonne En cours] |
-| 6 | Onglets Planning puis Calendrier | [Barre A-1 au planning ; A-1 à la date du jour] |
-| 7 | Onglet Actions | [A-1 affichée « En cours »] |
-| 8 | Fermer complètement l'application puis la relancer | [L'espace « Test » est rouvert automatiquement] |
-| 9 | Ouvrir le projet « Essai » | [A-1 toujours « En cours »] |
-| 10 | Onglet Historique | [Création et passage « À faire → En cours » avec votre nom] |
+| 1 | Placer les fichiers dans un même dossier, double-cliquer `assembler-installateur.cmd` | [« Installateur reconstitué et vérifié », empreinte affichée] |
+| 2 | Lancer `Project-OS-Setup-0.2.0.exe` ; si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires → Exécuter quand même** (installateur non signé, décision R-05) | [Installation dans votre profil, sans droits administrateur] |
+| 3 | Lancer « Project OS » depuis le menu Démarrer | [Écran « Créer un espace de travail », aucune connexion demandée] |
+| 4 | Créer l'espace « Recette » (dossier proposé) | [Menu latéral « Espace : Recette »] |
+| 5 | « Nouveau projet » → « Méthode simple » → Continuer → nom « Essai » → Créer | [Badge « Méthode simple · v1.3.0 »] |
+| 6 | « + Action » → titre « Première action », échéance = aujourd'hui → Créer ; onglet Kanban : glisser A-1 vers « En cours » | [A-1 dans « En cours »] |
+| 7 | Fermer complètement l'application puis la relancer | [Espace « Recette » rouvert ; A-1 toujours « En cours » ; onglet Historique : création et passage avec votre nom] |
 
-Indiquez à la session de coordination les numéros d'étape en écart (une capture d'écran suffit).
+### 2. Document réel dans Word (UC-25, UC-26, UC-28)
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| 8 | Menu « Méthodes » → « Importer un pack… » → Parcourir… → `exemple-methode-documentaire.json` → Importer | [« Méthode simple — exemple documentaire » v1.0.0 au catalogue ; c'est un **exemple non validé**] |
+| 9 | Dans Word : nouveau document contenant deux lignes `Projet : {{projet}}` et `Rédacteur : {{redacteur}}` ; enregistrer en `Modèle recette.docx` | [Fichier .docx enregistré] |
+| 10 | Menu « Modèles de documents » → « Importer un modèle… » → Parcourir… → `Modèle recette.docx` ; Méthode = « Méthode simple — exemple documentaire (1.0.0) » ; Importer | [Modèle « Modèle recette » : 2 emplacements détectés] |
+| 11 | « Donnée pour « projet » » = « Projet — Nom » ; « Donnée pour « redacteur » » = « Document — Rédacteur » ; « Enregistrer les correspondances » puis « Publier la version 1 » | [« Publiée v1 »] |
+| 12 | « Nouveau projet » → « Méthode simple — exemple documentaire » → nom « Recette Word » → Créer ; onglet « Documents » → « Générer un document » → Générer | [DOC-1, version 1 ; « Rédacteur » signalé comme valeur absente] |
+| 13 | « Ouvrir pour modifier » | [**Word s'ouvre** sur le document : « Projet : Recette Word » et un marqueur surligné « [Valeur absente : Document — Rédacteur] »] |
+| 14 | Dans Word, remplacer « Recette Word » par « Recette Word modifiée » (à l'intérieur de la zone du champ), enregistrer, fermer Word, revenir dans Project OS (sinon bouton « Vérifier les fichiers modifiés ») | [Version 2 « Modifiée hors application » ; écart « projet » présenté avec sa provenance, sans correction automatique] |
+| 15 | Fermer puis relancer Project OS, rouvrir le projet, onglet Documents, sélectionner DOC-1 | [Versions 1 et 2 conservées ; « Consulter la version 1 » l'ouvre dans Word en lecture seule] |
+
+Transmettez à la coordination les numéros d'étape en écart (une capture d'écran suffit) : c'est la preuve attendue
+pour R-01 et R-10 du registre de décisions (`docs/coordination/REGISTRE_DECISIONS.md`).
 
 ## Option B — Vérification automatisée (recommandée pour un développeur)
 

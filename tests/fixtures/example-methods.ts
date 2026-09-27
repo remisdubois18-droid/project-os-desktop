@@ -6,7 +6,7 @@
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedDocuments } from '../../src/core/documents/recommended';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
-import { phasesMethod, simpleMethod } from '../../src/core/methods/builtin';
+import { blankMethod, phasesMethod, simpleMethod } from '../../src/core/methods/builtin';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 
 const named = (def: MethodDefinition, key: string, name: string): MethodDefinition => ({ ...def, key, version: '1.0.0', name });
@@ -24,4 +24,18 @@ export function pilotagePhasesMethod(): MethodDefinition {
 /** Méthode simple + type « Document » d'exemple. */
 export function documentsSimpleMethod(): MethodDefinition {
   return named(withRecommendedDocuments(simpleMethod), 'exemple.simple_documents', 'Méthode simple — exemple documentaire');
+}
+
+/** Méthode vierge sans aucune date (ni échéance, ni calendrier) : les dépendances doivent rester gérables (F-7). */
+export function sansDatesMethod(): MethodDefinition {
+  const base = named(blankMethod, 'exemple.sans_dates', 'Méthode sans dates — essai');
+  return {
+    ...base,
+    objectTypes: base.objectTypes.map((t) => ({
+      ...t,
+      fields: t.fields.filter((f) => f.type !== 'date'),
+      roles: { description: 'description' },
+    })),
+    views: base.views.filter((v) => v.kind !== 'calendar').map((v) => (v.kind === 'list' ? { ...v, columns: ['ref', 'title', 'state'] } : v)),
+  };
 }
