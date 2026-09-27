@@ -166,6 +166,10 @@ une transition), méthode, données de génération, références d'objet, valeu
 
 - 2026-09-27 00:29 UTC — **LIV-20260927-D-R16 reçu** (décision produit R-16 transmise par la coordination,
   session `session_01DicSTsgHcvBZyier39WbgU`). Traitement : section « Relance 3 — R-16 » en fin de fiche.
+- 2026-09-27 00:44 UTC — Compte rendu de la relance 4 envoyé à la coordination (livraison LIV-20260927-0044-D) :
+  déclencheur `trig_01KA16UVvbydsC8qtPmYeTyj` vers `session_01DicSTsgHcvBZyier39WbgU`, `fired_at`
+  2026-09-27T00:44:23Z, `status` `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id` `cse_01DicSTsgHcvBZyier39WbgU` →
+  **livré** ; déclencheur supprimé. Objet : D-Q13, D-Q6, D-Q7, H-3 faits au commit `52de9fd`, preuves.
 - 2026-09-27 00:39 UTC — **LIV-20260927-D-REP reçu** (réponses de la coordination, commit `0f3e73a`). Fusion de
   l'assemblage ≥ `0f3e73a` ; travaux D-Q13, D-Q6, D-Q7, H-3 réalisés (section « Relance 4 »).
 - 2026-09-27 00:34 UTC — Compte rendu R-16 envoyé à la coordination (livraison LIV-20260927-0034-D) : déclencheur
