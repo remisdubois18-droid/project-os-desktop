@@ -39,8 +39,8 @@ import { applyFieldPatch, initialFieldValues, missingRequired } from '../domain/
 import { findState, findWorkflow } from '../domain/method-model';
 import { evaluateRules } from '../domain/rules';
 import { checkTransition } from '../domain/workflow';
-import { csvVerbatim, type CsvVerbatim } from '../domain/csv';
-import { autoMatch, buildPlan, isBlankRecord, normalizeLabel, resolveChoice, splitMulti, statePath, type CsvRecord, type CsvTable } from '../imports';
+import { csvLines, csvVerbatim, type CsvVerbatim } from '../domain/csv';
+import { buildPlan, columnValueChoices, isBlankRecord, normalizeLabel, statePath, type CsvRecord, type CsvTable } from '../imports';
 import { connectorTargets, fieldOf, itemValue, readTarget, sameValue, showTarget, targetLabel, writeTarget, type TargetValue, type ValueContext } from './values';
 
 /** Dernier état synchronisé d'un objet relié à une ligne du fichier. */
@@ -56,7 +56,29 @@ export interface SheetLink {
  * Tableau lu (logique de l'import) et, si le fichier existe, ses enregistrements bruts dans l'ordre du fichier (lignes
  * vides et en-tête compris, cellules telles qu'écrites) : tout ce qui n'est pas modifié est réécrit à l'identique.
  */
-export type SheetTable = CsvTable & { raw?: { records: CsvRecord[] } };
+export type SheetTable = CsvTable & { raw?: { records: CsvRecord[]; delimiter: string } };
+
+/** Partie du fichier réécrit : enregistrement inchangé (`raw`, recopié à l'octet près) ou cellules à écrire. */
+export interface SheetPart {
+  cells: (string | number | CsvVerbatim)[];
+  raw?: string;
+  /** Fin de ligne qui termine la partie (`''` : fin de fichier sans fin de ligne). */
+  end: string;
+}
+
+/**
+ * Vrai si réécrire les cellules d'un enregistrement (valeurs identiques, `csvVerbatim`) en changerait le texte :
+ * guillemets retirés ou ajoutés, espaces de bord, fin de ligne dans une cellule. Sert à l'annoncer avant confirmation.
+ */
+export function recordNormalized(rec: CsvRecord, delimiter: string): boolean {
+  if (rec.raw === undefined) return false;
+  return csvLines([rec.cells.map((c) => csvVerbatim(c))], delimiter).slice(0, -2) !== rec.raw;
+}
+
+/** Texte du fichier : enregistrements inchangés recopiés tels quels, les autres écrits par `csvLines` (neutralisés). */
+export function sheetText(parts: SheetPart[], delimiter: string): string {
+  return parts.map((p) => (p.raw !== undefined ? p.raw : csvLines([p.cells], delimiter).slice(0, -2)) + p.end).join('');
+}
 
 export interface SheetInput {
   def: MethodDefinition;
@@ -110,6 +132,9 @@ export interface SheetPlan {
 }
 
 const MASTER_LABEL = { project: 'Project OS', file: 'le fichier' } as const;
+
+/** Codes d'avertissement de `buildPlan` montrés tels quels à la première synchronisation. */
+const KEPT_PLAN_WARNINGS = new Set(['other_type_ref', 'same_title_other_ref', 'ambiguous_title']);
 
 /** Index d'une colonne par son intitulé (sans accents ni casse), -1 si absente. */
 export function columnIndex(headers: string[], column: string): number {
@@ -281,8 +306,12 @@ export function planSheetSync(input: SheetInput): SheetPlan {
       });
       for (const row of plan.rows) {
         const n = note(row.index);
-        // Messages construits à partir des données du plan (jamais en filtrant le texte de ses avertissements).
-        if (row.ambiguous.length) n.warnings.push(`${row.ambiguous.length} objets portent déjà ce titre (${row.ambiguous.map((a) => a.ref).join(', ')}) : aucun rapprochement proposé.`);
+        // Avertissements du plan repris par leur code (NOUVEAU-J-3), jamais par leur texte. Ceux que la synchronisation
+        // formule elle-même sont écartés : doublons (ci-dessous), référence inconnue (message de la ligne nouvelle),
+        // décision prise et règles de la méthode (contrôlées par la synchronisation).
+        for (const w of row.warningDetails) {
+          if (KEPT_PLAN_WARNINGS.has(w.code)) n.warnings.push(w.message);
+        }
         if (row.duplicateOf !== null) {
           n.proposeSkip = true;
           n.warnings.push(`Doublon probable de la ligne ${row.duplicateOf} : ignorée par défaut.`);
@@ -418,6 +447,23 @@ export function planSheetSync(input: SheetInput): SheetPlan {
   }
 
   rows.sort((a, b) => (a.line ?? Number.MAX_SAFE_INTEGER) - (b.line ?? Number.MAX_SAFE_INTEGER));
+  // Normalisations du texte d'un enregistrement modifié (NOUVEAU-J-4) : annoncées avant confirmation. Les
+  // enregistrements inchangés sont recopiés tels quels.
+  if (table?.raw) {
+    const recByLine = new Map(table.raw.records.map((r) => [r.line, r]));
+    for (const r of rows) {
+      if (r.fileIndex === null || !r.fileOp || r.fileOp.kind === 'remove') continue;
+      const rec = recByLine.get(table.rows[r.fileIndex]!.line);
+      if (rec && recordNormalized(rec, table.raw.delimiter)) {
+        r.warnings.push('Réécriture : les autres cellules de cette ligne gardent leur valeur, mais leur mise en forme sera normalisée (guillemets, espaces de bord ou fin de ligne dans une cellule).');
+      }
+    }
+    const header = recByLine.get(table.headerLine);
+    const addsColumns = [config.idColumn, ...config.fields.map((f) => f.column)].some((c) => columnIndex(table.headers, c) < 0);
+    if (header && addsColumns && rows.some((r) => r.fileOp) && recordNormalized(header, table.raw.delimiter)) {
+      warnings.push('Réécriture : la mise en forme de la ligne d’en-tête sera normalisée (guillemets ou espaces de bord), les intitulés restant identiques.');
+    }
+  }
   // Même limite à l'écriture qu'à la relecture : le fichier réécrit doit rester relisable.
   const finalRows = (table?.rows.length ?? 0) - rows.filter((r) => r.fileOp?.kind === 'remove').length + rows.filter((r) => r.fileIndex === null && r.fileOp?.kind === 'fill').length;
   if (finalRows > CONNECTOR_MAX_ROWS) problems.push(`Le fichier réécrit compterait ${finalRows} lignes : la limite est de ${CONNECTOR_MAX_ROWS}.`);
@@ -744,7 +790,10 @@ export function buildSheetFile(p: {
   ctx: ValueContext;
   rows: PlannedSheetRow[];
   itemFor: (row: PlannedSheetRow) => Item | null;
-}): { rows: (string | number | CsvVerbatim)[][] } {
+  /** Fin de ligne des lignes ajoutées (celle du fichier ; nouveau fichier : CRLF). */
+  eol?: string;
+}): { rows: (string | number | CsvVerbatim)[][]; parts: SheetPart[] } {
+  const eol = p.eol ?? '\r\n';
   const { config, ctx, table } = p;
   const hasHeader = !!table && table.headers.length > 0;
   const headers = hasHeader ? [...table!.headers] : [config.idColumn, ...config.fields.map((f) => f.column)];
@@ -785,19 +834,26 @@ export function buildSheetFile(p: {
 
   const byFileIndex = new Map(p.rows.filter((r) => r.fileIndex !== null && r.fileOp).map((r) => [r.fileIndex!, r]));
   const lineToIndex = new Map((table?.rows ?? []).map((r, i) => [r.line, i]));
-  const out: Cell[][] = [];
+  const out: SheetPart[] = [];
+  // Enregistrement sans texte brut (tableau construit ailleurs) : fin de ligne par défaut.
+  const endOf = (rec: CsvRecord) => rec.end ?? eol;
+  const keep = (rec: CsvRecord, cells: Cell[]): SheetPart => (rec.raw !== undefined ? { cells, raw: rec.raw, end: endOf(rec) } : { cells, end: endOf(rec) });
   if (records) {
     for (const rec of records) {
       const cells: Cell[] = rec.cells.map((c) => csvVerbatim(c));
       if (rec.line === table!.headerLine) {
+        if (!added.length) {
+          out.push(keep(rec, cells));
+          continue;
+        }
         added.forEach((a, k) => set(cells, baseWidth + k, a));
-        out.push(cells);
+        out.push({ cells, end: endOf(rec) });
         continue;
       }
       const index = lineToIndex.get(rec.line);
       const row = index === undefined ? undefined : byFileIndex.get(index);
       if (!row || isBlankRecord(rec)) {
-        out.push(cells);
+        out.push(keep(rec, cells));
         continue;
       }
       const op = row.fileOp!;
@@ -812,20 +868,33 @@ export function buildSheetFile(p: {
         const item = p.itemFor(row);
         if (item) fill(cells, current, item);
       }
-      out.push(cells);
+      out.push({ cells, end: endOf(rec) });
     }
   } else {
-    out.push([...headers, ...added]);
+    out.push({ cells: [...headers, ...added], end: eol });
   }
+  const appended: SheetPart[] = [];
   for (const row of p.rows) {
     if (row.fileIndex !== null || row.fileOp?.kind !== 'fill') continue;
     const item = p.itemFor(row);
     if (!item) continue;
     const cells: Cell[] = new Array<Cell>(width).fill('');
     fill(cells, [], item);
-    out.push(cells);
+    appended.push({ cells, end: eol });
   }
-  return { rows: out };
+  // Dernier enregistrement retiré d'un fichier sans fin de ligne finale : la nouvelle dernière ligne n'en a pas non plus.
+  const lastRecord = records?.[records.length - 1];
+  if (lastRecord?.end === '' && out.length && out[out.length - 1]!.end !== '' && !appended.length) out[out.length - 1]!.end = '';
+  if (appended.length) {
+    // Fichier sans fin de ligne finale : la dernière ligne en reçoit une, et la dernière ligne ajoutée n'en a pas.
+    const last = out[out.length - 1];
+    if (last && last.end === '') {
+      last.end = eol;
+      appended[appended.length - 1]!.end = '';
+    }
+    out.push(...appended);
+  }
+  return { rows: out.map((part) => part.cells), parts: out };
 }
 
 /**
@@ -848,24 +917,22 @@ export function sheetValueChoices(ctx: ValueContext, config: SpreadsheetConfig, 
             : null;
     const idx = columnIndex(table.headers, f.column);
     if (!candidates || idx < 0) continue;
-    const human = config.valueMappings?.[f.target];
-    const counts = new Map<string, number>();
-    for (const r of table.rows) {
-      const cell = (r.cells[idx] ?? '').trim();
-      if (!cell) continue;
-      for (const raw of field?.type === 'multienum' ? splitMulti(cell) : [cell]) counts.set(raw, (counts.get(raw) ?? 0) + 1);
-    }
-    for (const [raw, count] of counts) {
+    // Règle unique de l'import (NOUVEAU-J-1) : valeurs lues, correspondance automatique, choix humain, valeur retenue.
+    const choices = columnValueChoices(
+      table.rows.map((r) => r.cells[idx] ?? ''),
+      candidates,
+      { multi: field?.type === 'multienum', human: config.valueMappings?.[f.target] },
+    );
+    for (const c of choices) {
       if (out.length >= 1000) return out;
-      const humanChoice = human && Object.prototype.hasOwnProperty.call(human, raw) ? human[raw]! : null;
       out.push({
         target: f.target,
         targetLabel: targetLabel(ctx.type, f.target),
-        raw,
-        count,
-        automatic: autoMatch(candidates, raw),
-        mappedTo: humanChoice,
-        resolved: resolveChoice(candidates, raw, human) !== undefined,
+        raw: c.raw,
+        count: c.count,
+        automatic: c.automatic,
+        mappedTo: c.chosen,
+        resolved: c.resolved !== undefined,
         candidates,
       });
     }

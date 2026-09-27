@@ -425,6 +425,8 @@ describe('relance (C-J-5 à C-J-11)', () => {
     await expect(app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(wsDir, '..x', 'f.csv'), spreadsheet: CONFIG })).rejects.toMatchObject(refused);
     symlinkSync(wsDir, join(env.root, 'lien'));
     await expect(app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(env.root, 'lien', 'f.csv'), spreadsheet: CONFIG })).rejects.toMatchObject(refused);
+    // Lien vers l'espace suivi d'un sous-dossier encore absent (NOUVEAU-J-7, aide commune sur le chemin réel).
+    await expect(app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(env.root, 'lien', 'absent', 'f.csv'), spreadsheet: CONFIG })).rejects.toMatchObject(refused);
     mkdirSync(join(env.root, '..voisin'));
     expect(await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Voisin', filePath: join(env.root, '..voisin', 'f.csv'), spreadsheet: CONFIG })).toMatchObject({ label: 'Voisin' });
   });
