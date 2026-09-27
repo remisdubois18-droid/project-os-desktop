@@ -372,6 +372,8 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
   const t: TemplateDetail | undefined = detail.data;
   const [versionId, setVersionId] = useState<string | null>(null);
   const [newVersionPath, setNewVersionPath] = useState('');
+  // Dernier fichier proposé comme nouvelle version : réutilisé si son contenu actif est accepté (écart EC-31).
+  const [lastVersionPath, setLastVersionPath] = useState('');
   const [copying, setCopying] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const { run, error, busy } = useRunner();
@@ -388,19 +390,26 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
   const v = validation.data;
   const errors = v?.issues.filter((i) => i.severity === 'error') ?? [];
 
-  const importVersion = async () => {
-    let path = newVersionPath;
+  const importVersion = async (acceptActiveContent = false) => {
+    let path = acceptActiveContent ? lastVersionPath : newVersionPath;
     if (!path) {
       const chosen = await run(() => call('shell.chooseFile', { title: 'Nouvelle version du modèle', filters: DOCX_FILTERS }));
       if (!chosen) return;
       path = chosen;
     }
-    const r = await run(() => call('documents.importTemplateVersion', { templateId: t.id, sourcePath: path }), (d) => `Version ${d.versions.at(-1)!.version} importée (brouillon)`);
+    setLastVersionPath(path);
+    const r = await run(
+      () => call('documents.importTemplateVersion', { templateId: t.id, sourcePath: path, ...(acceptActiveContent ? { acceptActiveContent: true } : {}) }),
+      (d) => `Version ${d.versions.at(-1)!.version} importée (brouillon)`,
+    );
     if (r) {
       setNewVersionPath('');
       setVersionId(r.versions.at(-1)!.id);
     }
   };
+  // Refus pour contenu actif : liste des constats et confirmation explicite.
+  const refusedActive = (error?.details as { activeContent?: unknown } | undefined)?.activeContent;
+  const activeItems = Array.isArray(refusedActive) ? (refusedActive as string[]) : null;
 
   return (
     <article className="documents-template" data-template={t.name}>
@@ -475,6 +484,20 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
             </FormField>
             <Button disabled={busy} onClick={() => void importVersion()}>
               {newVersionPath ? 'Importer la version' : 'Parcourir…'}
+            </Button>
+          </div>
+        )}
+        {activeItems && (
+          <div className="documents-note documents-active" role="alert" data-import-active="true">
+            <strong>Contenu actif détecté dans ce fichier.</strong> L’application ne l’exécute jamais, mais le traitement de texte pourrait le faire
+            à l’ouverture des documents produits :
+            <ul>
+              {activeItems.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ul>
+            <Button disabled={busy} onClick={() => void importVersion(true)}>
+              Je connais l’origine de ce fichier : importer avec son contenu actif
             </Button>
           </div>
         )}

@@ -26,17 +26,20 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
   const [destination, setDestination] = useState<'private' | 'library'>('private');
   /** D-Q13 : anonymisation cochée par défaut ; seule la copie conservée est anonymisée. */
   const [anonymize, setAnonymize] = useState(true);
-  const [found, setFound] = useState<{ identifying: string[]; slots: number; problems: string[] } | null>(null);
+  const [found, setFound] = useState<{ identifying: string[]; slots: number; problems: string[]; activeContent: string[] } | null>(null);
+  // Contenu actif (écart EC-31) : l'import exige une confirmation explicite.
+  const [acceptActive, setAcceptActive] = useState(false);
   const { run, error, busy } = useRunner();
 
   // Inspection préalable (rien n'est écrit) : ce qui sera retiré de la copie.
   useEffect(() => {
     setFound(null);
+    setAcceptActive(false);
     if (!/\.(docx|dotx)$/i.test(path.trim())) return;
     let alive = true;
     const timer = setTimeout(() => {
       call('documents.inspectFile', { sourcePath: path.trim() }).then(
-        (r) => alive && setFound({ identifying: r.identifying, slots: r.slots.length, problems: r.problems }),
+        (r) => alive && setFound({ identifying: r.identifying, slots: r.slots.length, problems: r.problems, activeContent: r.activeContent }),
         () => undefined,
       );
     }, 250);
@@ -64,6 +67,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
           description: description || undefined,
           ...(destination === 'library' ? { library: true } : { metadata: anonymize ? ('remove' as const) : ('keep' as const) }),
           ...(destination === 'private' && association ? { methodKey: association.methodKey, typeKey: association.typeKey } : {}),
+          ...(acceptActive ? { acceptActiveContent: true } : {}),
         }),
       (t) => `Modèle importé : ${t.name} (${t.versions[0]?.slots.length ?? 0} emplacement(s) détecté(s))`,
     );
@@ -78,7 +82,12 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="documents-import" disabled={busy || !path || !name.trim() || (destination === 'private' && !!association && !association.typeKey)}>
+          <Button
+            variant="primary"
+            type="submit"
+            form="documents-import"
+            disabled={busy || !path || !name.trim() || (destination === 'private' && !!association && !association.typeKey) || (!!found && found.activeContent.length > 0 && !acceptActive)}
+          >
             Importer
           </Button>
         </>
@@ -132,6 +141,21 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
               ? 'Aucune métadonnée identifiante détectée.'
               : `${destination === 'library' || anonymize ? 'Seront retirées de la copie' : 'Seront conservées'} : ${found.identifying.join(' ; ')}.`}
             {found.problems.length > 0 && ` ${found.problems.length} problème(s) de syntaxe signalé(s) après import.`}
+          </div>
+        )}
+        {found && found.activeContent.length > 0 && (
+          <div className="documents-note documents-active" role="alert" data-import-active="true">
+            <strong>Contenu actif détecté.</strong> L’application ne l’exécute jamais, mais le traitement de texte pourrait le faire à l’ouverture
+            des documents produits à partir de ce modèle :
+            <ul>
+              {found.activeContent.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ul>
+            <label className="checkbox">
+              <input type="checkbox" checked={acceptActive} onChange={(e) => setAcceptActive(e.target.checked)} /> Je connais l’origine de ce fichier
+              et j’accepte d’importer son contenu actif
+            </label>
           </div>
         )}
         <p className="muted small">Le fichier d’origine n’est jamais modifié ; ce qui a été retiré est indiqué sur la fiche du modèle.</p>
