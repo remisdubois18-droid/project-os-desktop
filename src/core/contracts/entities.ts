@@ -112,6 +112,11 @@ export interface ProjectSummary extends Project {
 export interface ProjectDetail {
   project: Project;
   method: MethodVersionRecord;
+  /**
+   * Modules qui ont des données pour ce projet (écart EC-21) : un onglet de module peut s'afficher même si la méthode
+   * ne le configure plus. Seuls les modules qui savent le dire figurent ici.
+   */
+  moduleData: Record<string, boolean>;
 }
 
 /* ------------------------------------------------------ Migration de méthode */
