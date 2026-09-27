@@ -12,7 +12,7 @@
 import { buildSync } from 'esbuild';
 import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, rmSync, statSync, closeSync, writeSync } from 'node:fs';
+import { type Dirent, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, rmSync, statSync, closeSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -113,11 +113,22 @@ afterAll(() => rmSync(childDir, { recursive: true, force: true }));
 
 /** Taille cumulée des fichiers d'un dossier (récursif). */
 function bytesUnder(dir: string): number {
-  if (!existsSync(dir)) return 0;
+  // Le processus observé écrit et supprime des fichiers pendant la mesure (journal SQLite, dossier temporaire) :
+  // un élément disparu entre la liste et la lecture ne compte pas, au lieu de lever une erreur hors du test.
+  let entries: Dirent[] | undefined;
+  try {
+    entries = existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : undefined;
+  } catch {
+    return 0;
+  }
   let n = 0;
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
+  for (const e of entries ?? []) {
     const p = join(dir, e.name);
-    n += e.isDirectory() ? bytesUnder(p) : statSync(p).size;
+    try {
+      n += e.isDirectory() ? bytesUnder(p) : statSync(p).size;
+    } catch {
+      /* supprimé entre-temps */
+    }
   }
   return n;
 }
