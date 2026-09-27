@@ -9,6 +9,7 @@ import { CONNECTOR_MAX_BYTES } from '../../../core/contracts/api/connectors';
 import type { ImportDelimiter } from '../../../core/contracts/api/imports';
 import { PosError } from '../../../core/contracts/errors';
 import { readCsvCell } from '../../../core/domain/csv';
+import { slugify } from '../../../core/domain/text';
 import { decodeBytes, detectDelimiter, readTable, type CsvTable } from '../../../core/imports';
 import { sha256 } from '../../util/hash';
 
@@ -125,7 +126,8 @@ export function writeExchange(path: string, content: string, expectedSha: string
   };
 }
 
+/** Copie de la version précédente, rangée par synchronisation : nom sûr par la règle unique du noyau (`slugify` ; CH-11, revue du moment C de J, C-J-1). */
 export function backupFileName(syncId: string, path: string): string {
-  const name = basename(path).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 150) || 'fichier';
-  return join(syncId, `avant-${name}`);
+  const ext = extname(path).toLowerCase().replace(/[^.a-z0-9]/g, '');
+  return join(syncId, `avant-${slugify(basename(path, extname(path)), 60)}${ext}`);
 }

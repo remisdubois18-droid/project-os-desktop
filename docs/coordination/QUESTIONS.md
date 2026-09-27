@@ -20,8 +20,8 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
 |---|---|---|
 | `en attente d'une réponse` — propriétaire | 19 | R-01 à R-15, R-17 à R-19 ; CTRL-5 (consigne à ajouter à `CLAUDE.md`, document du propriétaire) |
 | `en attente d'une réponse` — coordination | 0 | — |
-| `répondue` | 20 | R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, F-10, F-11 ; J-2, J-3 |
-| `traitée` | 68 | 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, E-8, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 ; I-1 à I-4 ; J-1, J-4 |
+| `répondue` | 19 | R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, F-10, F-11 ; J-2 |
+| `traitée` | 69 | 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, E-8, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 ; I-1 à I-4 ; J-1, J-3, J-4 |
 | `rattachée` | 28 | 15 questions de l'historique, D-Q4, D-Q5, D-Q8, D-Q9 ; A-12, C-6, E-Q4 à E-Q8, F-8, F-12 |
 | `sans objet` | 3 | D-Q3, C-9, E-9 |
 
@@ -214,8 +214,8 @@ pour J-1 à J-4, introduites par `4171db6` (03:06:25Z) ; l'heure du commit fait 
 | I-3 | traitée | coordination | — | session_01ANMFnwm1563gqy1ZdHoxgW | I · … · a318c19 (fiche 3dc77ae) | Documentation partagée et registre pour UC-38 | — | REP-20260927-0310-I-3 (fait à l'intégration) |
 | I-4 | traitée | coordination | — | session_01ANMFnwm1563gqy1ZdHoxgW | I · … · a318c19 (fiche 3dc77ae) | Inspection sans trace dans l'historique (choix de I confirmé) | — | REP-20260927-0310-I-4 |
 | J-1 | traitée | coordination | — | session_01TmewG1KrtoHLBsLMRLpV79 | J · session_01TmewG1KrtoHLBsLMRLpV79 · claude/chantier-j-connecteurs · 4171db6 | Libellés du journal `connector`, `connector_sync` | — | REP-20260927-0313-J-1 (fait) |
-| J-2 | répondue | coordination | — | session_01TmewG1KrtoHLBsLMRLpV79 | J · … · 4171db6 | Tableur d'échange XLSX : CSV pour ce chantier, besoin conservé (EC-30) | — | REP-20260927-0313-J-2 (travaux : EC-30, coordination) |
-| J-3 | répondue | coordination | — | session_01TmewG1KrtoHLBsLMRLpV79 | J · … · 4171db6 | Documentation partagée à l'intégration de J | — | REP-20260927-0313-J-3 (travaux : intégration de J) |
+| J-2 | répondue | coordination | — | session_01TmewG1KrtoHLBsLMRLpV79 | J · … · 4171db6 | Tableur d'échange XLSX : CSV pour ce chantier, besoin conservé (EC-30) | — | REP-20260927-0404-J-2 (révision : le test de refus `.xlsx` est à écrire ; remplace REP-20260927-0313-J-2) |
+| J-3 | traitée | coordination | — | session_01TmewG1KrtoHLBsLMRLpV79 | J · … · 4171db6 | Documentation partagée à l'intégration de J | — | REP-20260927-0313-J-3 (fait à l'intégration, `1457325` et suite) |
 | J-4 | traitée | coordination | — | session_01TmewG1KrtoHLBsLMRLpV79 | J · … · 4171db6 | Assertions de `module-data.test.ts` limitées au module Documents | — | REP-20260927-0313-J-4 (fait) |
 
 ## Réponses récentes

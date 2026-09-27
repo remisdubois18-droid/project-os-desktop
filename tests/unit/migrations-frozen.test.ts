@@ -61,6 +61,7 @@ const INTEGRATED: Record<string, string> = {
   'imports.0001_batches': '1b1465d645eafb609ce379abff952612c01161ed5f141b1604f29ebb4aa919dc',
   'extensions.0001_registry': 'e4e2ddf3716ff9e092e66ff0a4ec1c64d8abda19a1bdd22a8b41b73d351557d2',
   'finance.0002_capacity_unit': 'fce26f2291746d6669208cc2f80d6d7023b8938e139efd98d0efe4c2911c6a97',
+  'connectors.0001_init': '0230039fe2217e64fc513b131f29f43c92f7d9017aa3101b06f7007daa8a4f35',
 };
 
 describe('migrations livrées figées', () => {
