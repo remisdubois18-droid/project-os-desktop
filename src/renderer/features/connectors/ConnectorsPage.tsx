@@ -9,7 +9,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { ConnectionForm } from './ConnectionForm';
-import { KIND_LABELS, MASTER_LABELS } from './labels';
+import { SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
 import { SyncHistory } from './SyncHistory';
 import { SyncPanel } from './SyncPanel';
 
@@ -99,7 +99,7 @@ export function ConnectorsPage() {
                     {c.typeLabel && <div className="muted">{c.typeLabel}</div>}
                   </td>
                   <td>{c.projectName}</td>
-                  <td>{KIND_LABELS[c.kind]}</td>
+                  <td>{SYNC_KIND_LABELS[c.kind]}</td>
                   <td title={c.filePath}>{c.fileName}</td>
                   <td>
                     <StateCell c={c} />
@@ -148,7 +148,7 @@ export function ConnectorsPage() {
             </div>
             <div>
               <dt>Genre</dt>
-              <dd>{KIND_LABELS[selected.kind]}</dd>
+              <dd>{SYNC_KIND_LABELS[selected.kind]}</dd>
             </div>
             <div>
               <dt>Fichier</dt>
@@ -177,7 +177,7 @@ export function ConnectorsPage() {
                     <tr key={f.target}>
                       <td>{f.column}</td>
                       <td>{fieldLabel(f.target)}</td>
-                      <td>{MASTER_LABELS[f.master]}</td>
+                      <td>{SYNC_MASTER_LABELS[f.master]}</td>
                     </tr>
                   ))}
                 </tbody>

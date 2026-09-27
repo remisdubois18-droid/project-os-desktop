@@ -10,7 +10,7 @@ import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
 import type { ProjectContext } from '../types';
 import { StateCell } from './ConnectorsPage';
-import { KIND_LABELS } from './labels';
+import { SYNC_KIND_LABELS } from './labels';
 import { SyncHistory } from './SyncHistory';
 import { SyncPanel } from './SyncPanel';
 
@@ -37,7 +37,7 @@ export function ProjectConnectorsTab({ ctx }: { ctx: ProjectContext }) {
           <li key={c.id} data-connection={c.label}>
             <div className="connectors-history-head">
               <span>
-                <strong>{c.label}</strong> — {KIND_LABELS[c.kind]} — « {c.fileName} »{c.archivedAt ? ' — retirée' : ''}
+                <strong>{c.label}</strong> — {SYNC_KIND_LABELS[c.kind]} — « {c.fileName} »{c.archivedAt ? ' — retirée' : ''}
               </span>
               {!c.archivedAt && (
                 <div className="connectors-actions">

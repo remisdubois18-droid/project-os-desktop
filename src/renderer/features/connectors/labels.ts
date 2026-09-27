@@ -9,11 +9,11 @@ import type {
   ConnectorRowStatus,
 } from '../../../core/contracts/api/connectors';
 
-export const KIND_LABELS: Record<ConnectorKind, string> = { spreadsheet: 'Tableur d’échange (CSV)', calendar: 'Agenda (ICS)' };
+export const SYNC_KIND_LABELS: Record<ConnectorKind, string> = { spreadsheet: 'Tableur d’échange (CSV)', calendar: 'Agenda (ICS)' };
 
-export const MASTER_LABELS: Record<ConnectorMaster, string> = { project: 'Project OS', file: 'Fichier' };
+export const SYNC_MASTER_LABELS: Record<ConnectorMaster, string> = { project: 'Project OS', file: 'Fichier' };
 
-export const STATUS_LABELS: Record<ConnectorRowStatus, string> = {
+export const SYNC_STATUS_LABELS: Record<ConnectorRowStatus, string> = {
   update: 'À synchroniser',
   create: 'À ajouter',
   remove: 'À retirer',
@@ -24,7 +24,7 @@ export const STATUS_LABELS: Record<ConnectorRowStatus, string> = {
   skip: 'Ignorée',
 };
 
-export const STATUS_TONES: Record<ConnectorRowStatus, string> = {
+export const SYNC_STATUS_TONES: Record<ConnectorRowStatus, string> = {
   update: 'info',
   create: 'success',
   remove: 'warning',
@@ -35,7 +35,7 @@ export const STATUS_TONES: Record<ConnectorRowStatus, string> = {
   skip: 'neutral',
 };
 
-export const ROW_KIND_LABELS: Record<ConnectorRowKind, string> = {
+export const SYNC_ROW_KIND_LABELS: Record<ConnectorRowKind, string> = {
   linked: 'Ligne reliée',
   matched: 'Ligne rapprochée',
   new_in_file: 'Nouvelle ligne du fichier',
@@ -45,7 +45,7 @@ export const ROW_KIND_LABELS: Record<ConnectorRowKind, string> = {
   event: 'Événement',
 };
 
-export const DECISION_LABELS: Record<ConnectorRowDecision, string> = {
+export const SYNC_DECISION_LABELS: Record<ConnectorRowDecision, string> = {
   create: 'Créer l’objet dans Project OS',
   skip: 'Ignorer pour cette fois',
   add: 'Ajouter la ligne au fichier',
@@ -56,13 +56,13 @@ export const DECISION_LABELS: Record<ConnectorRowDecision, string> = {
   remove_row: 'Retirer la ligne du fichier',
 };
 
-export const RESOLUTION_LABELS: Record<ConnectorResolution, string> = {
+export const SYNC_RESOLUTION_LABELS: Record<ConnectorResolution, string> = {
   project: 'Garder la valeur de Project OS',
   file: 'Prendre la valeur du fichier',
   ignore: 'Ignorer (rien n’est écrit)',
 };
 
-export const DIRECTION_LABELS: Record<ConnectorFieldChange['direction'], string> = {
+export const SYNC_DIRECTION_LABELS: Record<ConnectorFieldChange['direction'], string> = {
   to_project: 'vers Project OS',
   to_file: 'vers le fichier',
   conflict: 'conflit',
