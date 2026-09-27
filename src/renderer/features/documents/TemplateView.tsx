@@ -6,6 +6,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { AssociationFields, type Association } from './AssociationFields';
+import { ContentReviewDetails } from '../projects/content-review';
 import { concernsDocuments, CONTENT_REVIEW_WARNING, DOCX_FILTERS, FILTER_LABELS, formatSize, useRunner } from './common';
 
 const NONE = '';
@@ -344,6 +345,7 @@ function CopyDialog({ t, versionId, onClose, onCopied }: { t: TemplateDetail; ve
             {CONTENT_REVIEW_WARNING}
           </p>
         )}
+        <ContentReviewDetails load={() => call('documents.reviewTemplate', { versionId })} />
       </form>
     </Modal>
   );

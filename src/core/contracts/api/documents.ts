@@ -107,6 +107,20 @@ export interface TemplateRemark {
   message: string;
 }
 
+/**
+ * Aide à la relecture d'un modèle avant partage ou ajout à la bibliothèque générique (écart EC-33, contrôle R-16) :
+ * texte visible hors emplacements, par partie, et images du paquet. Aide seulement, sans garantie d'anonymat : le
+ * contenu des images (logos, photos) n'est pas lu.
+ */
+export interface ContentReview {
+  /** Paragraphes non vides (emplacements remplacés par « […] »), dans l'ordre des parties ; liste bornée. */
+  texts: { part: string; text: string }[];
+  /** Nombre total de paragraphes non vides (la liste peut être tronquée). */
+  totalTexts: number;
+  /** Images du modèle : nom du fichier dans le paquet et taille en octets. */
+  images: { name: string; bytes: number }[];
+}
+
 export interface TemplateSlot {
   slot: string;
   kind: 'scalar' | 'list';
@@ -430,6 +444,11 @@ export const documentsParams = {
   'documents.exportTemplateFile': z.strictObject({ versionId: idSchema, targetPath: pathParam, anonymize: z.boolean().optional() }),
   /** Bibliothèque générique fournie : modèles anonymes, sans appartenance, avec aperçu. */
   'documents.library': z.strictObject({}).optional(),
+  /**
+   * Aide à la relecture d'un modèle de l'espace (EC-33) : version donnée, ou dernière version publiée du modèle (à
+   * défaut la dernière version). Lecture seule.
+   */
+  'documents.reviewTemplate': z.union([z.strictObject({ versionId: idSchema }), z.strictObject({ templateId: idSchema })]),
   /** Ajoute à l'espace une copie d'un modèle de la bibliothèque (brouillon, association facultative). */
   'documents.addFromLibrary': z.strictObject({ libraryKey: z.string().min(1).max(100), name: text(200).min(1).optional() }),
   /**
@@ -530,7 +549,9 @@ export interface DocumentsResults {
   'documents.importTemplate': TemplateDetail;
   /** `activeContent` : contenu actif détecté (écart EC-31), dont l'import exige une confirmation explicite. */
   /** `notices` : textes de `remarks`, dans le même ordre. */
-  'documents.inspectFile': { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; remarks: TemplateRemark[]; identifying: string[]; activeContent: string[] };
+  /** `review` : aide à la relecture du contenu visible (EC-33). */
+  'documents.inspectFile': { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; remarks: TemplateRemark[]; identifying: string[]; activeContent: string[]; review: ContentReview };
+  'documents.reviewTemplate': ContentReview;
   /** `removed` : métadonnées retirées par l'anonymisation ; `sha256` : empreinte du fichier écrit. */
   'documents.exportTemplateFile': { path: string; removed: string[]; sha256: string };
   'documents.library': LibraryEntry[];

@@ -3,11 +3,12 @@
  * copiés), bibliothèque générique anonyme, import avec association facultative, modèle sélectionné.
  */
 import { useEffect, useState, type FormEvent } from 'react';
-import type { LibraryEntry, TemplateSummary } from '../../../core/contracts/api/documents';
+import type { ContentReview, LibraryEntry, TemplateSummary } from '../../../core/contracts/api/documents';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { AssociationFields, type Association } from './AssociationFields';
+import { ContentReviewDetails } from '../projects/content-review';
 import { concernsDocuments, CONTENT_REVIEW_WARNING, DOCX_FILTERS, useRunner } from './common';
 import { TemplateView } from './TemplateView';
 import { useExtensionOrigins } from '../projects/extension-origins';
@@ -29,7 +30,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
    * contenu visible n'est pas modifié (contrôle R-16 : l'écran invite à le relire).
    */
   const [anonymize, setAnonymize] = useState(true);
-  const [found, setFound] = useState<{ identifying: string[]; slots: number; problems: string[]; activeContent: string[]; images: string[] } | null>(null);
+  const [found, setFound] = useState<{ identifying: string[]; slots: number; problems: string[]; activeContent: string[]; images: string[]; review: ContentReview } | null>(null);
   // Contenu actif (écart EC-31) : l'import exige une confirmation explicite.
   const [acceptActive, setAcceptActive] = useState(false);
   const { run, error, busy } = useRunner();
@@ -50,6 +51,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
             problems: r.problems,
             activeContent: r.activeContent,
             images: r.remarks.filter((x) => x.code === 'images').map((x) => x.message),
+            review: r.review,
           }),
         () => undefined,
       );
@@ -158,6 +160,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
             {found.images.map((m) => ` ${m}`)}
           </div>
         )}
+        {found && <ContentReviewDetails review={found.review} />}
         {found && found.activeContent.length > 0 && (
           <div className="documents-note documents-active" role="alert" data-import-active="true">
             <strong>Contenu actif détecté.</strong> L’application ne l’exécute jamais, mais le traitement de texte pourrait le faire à l’ouverture

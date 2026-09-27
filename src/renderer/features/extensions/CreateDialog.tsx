@@ -8,6 +8,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { FILE_FILTERS } from './labels';
+import { ContentReviewDetails } from '../projects/content-review';
 
 export function CreateDialog({ onClose }: { onClose: () => void }) {
   const toast = useToast();
@@ -143,6 +144,11 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
                     <input type="checkbox" checked={chosenTemplates[t.id]} onChange={(e) => setChosenTemplates((all) => ({ ...all, [t.id]: e.target.checked }))} />
                     Retirer les métadonnées identifiantes de « {t.name} » (auteur, société…)
                   </label>
+                )}
+                {chosen && (
+                  <div className="extension-sub">
+                    <ContentReviewDetails label={`Relire le contenu visible de « ${t.name} »`} load={() => call('documents.reviewTemplate', { templateId: t.id })} />
+                  </div>
                 )}
               </div>
             );

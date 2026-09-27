@@ -171,12 +171,27 @@ test('créer une extension depuis l’espace puis l’inspecter : contributions 
     if (!r.ok) throw new Error(r.error.message);
   }, neutralMethod('1.0.0', 'partage.suivi', 'Suivi partagé') as unknown);
 
+  // Modèle de l'espace à partager (import par l'API), pour l'aide à la relecture (EC-33).
+  const docx = writeDocx(join(s.root, 'a-partager.docx'), '<w:p><w:r><w:t xml:space="preserve">Préparé par Camille Martin</w:t></w:r></w:p>', 'Entête libre');
+  await page.evaluate(async (sourcePath) => {
+    const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke('documents.importTemplate', { sourcePath, name: 'À partager' } as never);
+    if (!r.ok) throw new Error(r.error.message);
+  }, docx);
+
   await nav(page, 'Extensions');
   await page.getByRole('button', { name: 'Créer une extension…' }).click();
   const dialog = page.getByRole('dialog');
   // EC-33 : retirer les métadonnées ne rend pas un modèle anonyme.
   await expect(dialog.locator('[data-warning="contenu-visible"]')).toContainText('Retirer les métadonnées ne rend pas un modèle anonyme');
   await expect(dialog).not.toContainText('Anonymiser');
+  // Aide à la relecture d'un modèle choisi : lue à la première ouverture, texte visible par partie.
+  await dialog.getByRole('checkbox', { name: 'À partager', exact: true }).check();
+  const review = dialog.locator('[data-content-review-list]');
+  await review.locator('summary').click();
+  await expect(review.locator('summary')).toHaveText('Relire le contenu visible de « À partager » : 2 paragraphes, 0 image');
+  await expect(review.getByRole('region', { name: 'Corps du document' })).toContainText('Préparé par Camille Martin');
+  await expect(review.getByRole('region', { name: 'En-tête' })).toContainText('Entête libre');
+  await dialog.getByRole('checkbox', { name: 'À partager', exact: true }).uncheck();
   await dialog.getByLabel('Nom de l’extension').fill('Suivi partagé');
   await dialog.getByLabel('Identifiant').fill('partage.suivi');
   await dialog.getByRole('checkbox', { name: /Suivi partagé 1\.0\.0/ }).check();
