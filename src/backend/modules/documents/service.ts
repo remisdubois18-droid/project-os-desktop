@@ -10,7 +10,7 @@
  *   référence, présentées avec leur provenance ; le report d'une valeur passe par le noyau, sur action humaine.
  * Toute écriture est transactionnelle et tracée dans l'historique (entités `document` et `document_template`).
  */
-import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, type Stats } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, type Stats } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import type {
   Binding,
@@ -59,6 +59,7 @@ import { toIsoDate } from '../../../core/domain/dates';
 import { compareSemver, maxSemver } from '../../../core/domain/semver';
 import { newId } from '../../../core/domain/ids';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
+import { makeWritable, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -160,38 +161,7 @@ function fileSize(path: string): number {
   }
 }
 
-/** Écrit un contenu dans l'espace (fichier temporaire puis renommage) ; `readOnly` pour une version figée. */
-function writeFileAtomic(target: string, content: Buffer, readOnly: boolean): void {
-  mkdirSync(join(target, '..'), { recursive: true });
-  const temp = `${target}.part`;
-  try {
-    if (existsSync(temp)) unlinkSync(temp);
-    // Écriture exclusive : une version existante n'est jamais écrasée.
-    const fd = openSync(temp, 'wx');
-    try {
-      writeFileSync(fd, content);
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
-    }
-    if (readOnly && existsSync(target)) throw new PosError('CONFLICT', 'Un fichier de version existe déjà à cet emplacement : rien n’a été remplacé.', { target });
-    if (existsSync(target)) makeWritable(target);
-    renameSync(temp, target);
-    if (readOnly) chmodSync(target, 0o444);
-  } catch (e) {
-    if (existsSync(temp)) unlinkSync(temp);
-    if (PosError.is(e)) throw e;
-    throw new PosError('INTERNAL', 'L’écriture du fichier dans l’espace a échoué (fichier encore ouvert dans un éditeur ?) ; rien n’a été enregistré. Fermez le document puis réessayez.', { message: e instanceof Error ? e.message : String(e) });
-  }
-}
-
-function makeWritable(path: string): void {
-  try {
-    chmodSync(path, 0o644);
-  } catch {
-    /* sans effet */
-  }
-}
+const WRITE_FAILURE = 'L’écriture du fichier dans l’espace a échoué (fichier encore ouvert dans un éditeur ?) ; rien n’a été enregistré. Fermez le document puis réessayez.';
 
 function removeQuietly(path: string): void {
   try {
@@ -435,12 +405,12 @@ export class DocumentService {
       removeQuietly(temp);
       try {
         removed = adapter.anonymizedCopy(sourcePath, temp);
-        writeFileAtomic(target, readFileSync(temp), false);
+        writeFileAtomic(target, readFileSync(temp), { readOnly: false, failure: WRITE_FAILURE });
       } finally {
         removeQuietly(temp);
       }
     } else {
-      writeFileAtomic(target, readFileSync(sourcePath), false);
+      writeFileAtomic(target, readFileSync(sourcePath), { readOnly: false, failure: WRITE_FAILURE });
     }
     const content = readFileSync(target);
     const inspection = adapter.inspect(target);
@@ -1224,14 +1194,14 @@ export class DocumentService {
         const rendered = adapter.render(templatePath, built.model, temp);
         const content = readFileSync(temp);
         removeQuietly(temp);
-        writeFileAtomic(target, content, true);
+        writeFileAtomic(target, content, { readOnly: true, failure: WRITE_FAILURE });
         written.push(target);
         // Relecture de contrôle : le fichier produit doit être lisible et contenir ses emplacements balisés.
         const readBack = adapter.read(target);
         const issues = validateBindings(bindings, slots, { def, docTypeKey: t.type_key });
         const report = this.report(t, tv, def.version, rendered, issues, built.rows, built.missing);
         const workingPath = this.abs(details.working_path);
-        writeFileAtomic(workingPath, content, false);
+        writeFileAtomic(workingPath, content, { readOnly: false, failure: WRITE_FAILURE });
         this.shaCache.delete(workingPath);
         const versionId = newId();
         this.insertVersion({
@@ -1313,11 +1283,11 @@ export class DocumentService {
     const version = this.nextVersion(item.id);
     const { relativePath, fileName } = this.versionPath(details, version);
     const target = this.abs(relativePath);
-    writeFileAtomic(target, content, true);
+    writeFileAtomic(target, content, { readOnly: true, failure: WRITE_FAILURE });
     written.push(target);
     if (source !== 'external') {
       const workingPath = this.abs(details.working_path);
-      writeFileAtomic(workingPath, content, false);
+      writeFileAtomic(workingPath, content, { readOnly: false, failure: WRITE_FAILURE });
       this.shaCache.delete(workingPath);
     }
     this.insertVersion({
@@ -1429,7 +1399,7 @@ export class DocumentService {
     if (!existsSync(path)) {
       // Copie de travail supprimée hors application : recréée depuis la dernière version (aucune donnée perdue).
       const latest = rows[rows.length - 1]!;
-      writeFileAtomic(path, readFileSync(this.abs(latest.relative_path)), false);
+      writeFileAtomic(path, readFileSync(this.abs(latest.relative_path)), { readOnly: false, failure: WRITE_FAILURE });
       this.shaCache.delete(path);
     }
     return { path, readOnly: false };

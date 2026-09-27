@@ -11,7 +11,7 @@
  *   événement d'historique. Le fichier source est conservé en lecture seule sous `files/imports/<lot>/`.
  * Les écritures passent toutes par les services du noyau (`session.items`, `session.projects`).
  */
-import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import type {
   DocumentScan,
@@ -50,6 +50,7 @@ import {
   type CsvTable,
   type PlannedRow,
 } from '../../../core/imports';
+import { writeFileAtomic } from '../../util/files';
 import { ZipReader } from '../../util/zip';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
@@ -135,26 +136,6 @@ function errorMessages(e: unknown): string[] {
 function safeFileName(name: string): string {
   const cleaned = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim();
   return cleaned.slice(0, 150) || 'fichier';
-}
-
-function writeFileAtomic(target: string, content: Uint8Array | string, readOnly: boolean): void {
-  mkdirSync(join(target, '..'), { recursive: true });
-  const temp = `${target}.part`;
-  try {
-    if (existsSync(temp)) unlinkSync(temp);
-    const fd = openSync(temp, 'wx');
-    try {
-      writeFileSync(fd, content);
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
-    }
-    renameSync(temp, target);
-    if (readOnly) chmodSync(target, 0o444);
-  } catch (e) {
-    if (existsSync(temp)) unlinkSync(temp);
-    throw new PosError('INTERNAL', 'L’écriture du fichier a échoué ; rien n’a été enregistré.', { message: e instanceof Error ? e.message : String(e) });
-  }
 }
 
 export class ImportService {
@@ -465,7 +446,7 @@ export class ImportService {
     const { source } = a.preview;
     const relativePath = `files/imports/${batchId}/${safeFileName(source.fileName)}`;
     const absolute = join(this.s.info.directory, relativePath);
-    writeFileAtomic(absolute, a.content, true);
+    writeFileAtomic(absolute, a.content, { readOnly: true, failure: 'L’écriture du fichier a échoué ; rien n’a été enregistré.' });
     try {
       this.s.tx(() => {
         const projectId = this.ensureProject(a.context, p.target);
