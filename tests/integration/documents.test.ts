@@ -284,6 +284,7 @@ describe('génération, modification externe, divergences, statut (UC-25 à UC-2
     const validated = await app.call('documents.get', { documentId: doc.item.id });
     expect(validated).toMatchObject({ stateLabel: 'Validée', category: 'done', lastValidatedVersion: 2 });
     expect(validated.awaitingReview).toBe(false);
+    expect(validated.lastValidatedStateLabel).toBe('Validée');
     const g3 = await app.call('documents.generate', { projectId, templateId: t.id, documentId: doc.item.id });
     expect(g3.version).toMatchObject({ version: 3, source: 'generated', stateAtCreation: 'validee' });
     expect(g3.document.lastValidatedVersion).toBe(2);
@@ -626,5 +627,29 @@ describe('bibliothèque générique, association facultative, personnalisation, 
     expect((await app.call('documents.pathToOpen', { documentId: d.item.id, versionId: d.versions[0]!.id })).readOnly).toBe(true);
     // Aucun modèle supprimé : il reste listé, avec l'impact signalé.
     expect((await app.call('documents.listTemplates')).map((x) => x.id)).toEqual([t.id]);
+  });
+});
+
+describe('demandes de la coordination (LIV-20260927-D-REP)', () => {
+  it('inspection avant import (D-Q13) : liste ce qui sera retiré, n’écrit rien', async () => {
+    const src = writeDocx(join(env.root, 'meta.docx'), undefined, undefined, IDENTIFYING_PROPS);
+    const r = await app.call('documents.inspectFile', { sourcePath: src });
+    expect(r.format).toBe('docx');
+    expect(r.slots.length).toBe(8);
+    expect(r.identifying).toEqual(expect.arrayContaining(['Auteur : Camille Martin', 'Dernière modification par : Dominique Durand', 'Société : Exemple SA', 'Responsable : Alex Petit']));
+    expect(await app.call('documents.listTemplates')).toEqual([]);
+    expect(existsSync(join(wsDir, 'files', 'documents'))).toBe(false);
+    await expect(app.call('documents.inspectFile', { sourcePath: join(env.root, 'absent.docx') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('provenance d’un document importé (H-3) : enregistrée sur l’objet par le noyau', async () => {
+    const src = writeDocx(join(env.root, 'repris.docx'), '<w:p><w:r><w:t>Document repris</w:t></w:r></w:p>', 'x');
+    const origin = { kind: 'import' as const, importId: 'imp-2026-001', sourceLabel: 'Dossier du projet repris' };
+    const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: src, title: 'Repris', origin });
+    expect(d.item.origin).toEqual(origin);
+    expect((await app.call('items.get', { id: d.item.id })).origin).toEqual(origin);
+    const plain = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: src, title: 'Sans provenance' });
+    expect(plain.item.origin).toEqual({ kind: 'manual' });
+    await expect(app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: src, title: 'X', origin: { kind: 'import', importId: '', sourceLabel: 'x' } })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });

@@ -2,7 +2,7 @@
  * Section « Modèles de documents » (UC-23, UC-24) : modèles de l'espace (importés, ajoutés depuis la bibliothèque,
  * copiés), bibliothèque générique anonyme, import avec association facultative, modèle sélectionné.
  */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { LibraryEntry, TemplateSummary } from '../../../core/contracts/api/documents';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -23,8 +23,27 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
   const [description, setDescription] = useState('');
   const [association, setAssociation] = useState<Association | null>(null);
   const [destination, setDestination] = useState<'private' | 'library'>('private');
-  const [metadata, setMetadata] = useState<'remove' | 'keep'>('remove');
+  /** D-Q13 : anonymisation cochée par défaut ; seule la copie conservée est anonymisée. */
+  const [anonymize, setAnonymize] = useState(true);
+  const [found, setFound] = useState<{ identifying: string[]; slots: number; problems: string[] } | null>(null);
   const { run, error, busy } = useRunner();
+
+  // Inspection préalable (rien n'est écrit) : ce qui sera retiré de la copie.
+  useEffect(() => {
+    setFound(null);
+    if (!/\.(docx|dotx)$/i.test(path.trim())) return;
+    let alive = true;
+    const timer = setTimeout(() => {
+      call('documents.inspectFile', { sourcePath: path.trim() }).then(
+        (r) => alive && setFound({ identifying: r.identifying, slots: r.slots.length, problems: r.problems }),
+        () => undefined,
+      );
+    }, 250);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [path]);
 
   const browse = async () => {
     const chosen = await run(() => call('shell.chooseFile', { title: 'Choisir un modèle de document', filters: DOCX_FILTERS }));
@@ -42,7 +61,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
           sourcePath: path,
           name,
           description: description || undefined,
-          ...(destination === 'library' ? { library: true } : { metadata }),
+          ...(destination === 'library' ? { library: true } : { metadata: anonymize ? ('remove' as const) : ('keep' as const) }),
           ...(destination === 'private' && association ? { methodKey: association.methodKey, typeKey: association.typeKey } : {}),
         }),
       (t) => `Modèle importé : ${t.name} (${t.versions[0]?.slots.length ?? 0} emplacement(s) détecté(s))`,
@@ -94,20 +113,25 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
             Bibliothèque générique de l’espace (anonymisé, sans rattachement)
           </label>
         </fieldset>
-        {destination === 'private' && (
-          <>
-            <AssociationFields idPrefix="documents-import" value={association} onChange={setAssociation} allowNone />
-            <fieldset className="documents-choice">
-              <legend>Métadonnées identifiantes du fichier (auteur, dernier modificateur, société, responsable, modèle d’origine, auteurs des révisions)</legend>
-              <label className="checkbox">
-                <input type="radio" name="documents-import-metadata" checked={metadata === 'remove'} onChange={() => setMetadata('remove')} /> Les retirer de la
-                copie conservée (par défaut)
-              </label>
-              <label className="checkbox">
-                <input type="radio" name="documents-import-metadata" checked={metadata === 'keep'} onChange={() => setMetadata('keep')} /> Les conserver
-              </label>
-            </fieldset>
-          </>
+        {destination === 'private' && <AssociationFields idPrefix="documents-import" value={association} onChange={setAssociation} allowNone />}
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={destination === 'library' || anonymize}
+            disabled={destination === 'library'}
+            onChange={(e) => setAnonymize(e.target.checked)}
+          />{' '}
+          Retirer les métadonnées identifiantes de la copie (auteur, dernier modificateur, société, responsable, modèle d’origine, auteurs des
+          révisions)
+        </label>
+        {found && (
+          <div className="documents-note small" role="status" data-import-inspection="true">
+            {found.slots} emplacement(s) détecté(s).{' '}
+            {found.identifying.length === 0
+              ? 'Aucune métadonnée identifiante détectée.'
+              : `${destination === 'library' || anonymize ? 'Seront retirées de la copie' : 'Seront conservées'} : ${found.identifying.join(' ; ')}.`}
+            {found.problems.length > 0 && ` ${found.problems.length} problème(s) de syntaxe signalé(s) après import.`}
+          </div>
         )}
         <p className="muted small">Le fichier d’origine n’est jamais modifié ; ce qui a été retiré est indiqué sur la fiche du modèle.</p>
       </form>

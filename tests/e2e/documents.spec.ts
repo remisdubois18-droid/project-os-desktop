@@ -9,8 +9,8 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { editDocx, readPart, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
-import { noteMethod } from '../fixtures/documents/method';
+import { editDocx, IDENTIFYING_PROPS, readPart, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
+import { NOTE_BINDINGS, noteMethod } from '../fixtures/documents/method';
 import { isoToday, launch, sandbox, shot } from './app';
 
 const documentsTab = (page: Page) => page.getByRole('tab', { name: 'Documents', exact: true });
@@ -272,5 +272,48 @@ test('bibliothèque générique : aperçu, ajout sans association, copie, associ
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
   await expect(page.locator('.documents-row[data-template="Note (modèle générique)"]')).toContainText('Sans rattachement');
   await expect(page.locator('.documents-row[data-template="Note adaptée"]')).toContainText('Sans rattachement');
+  await app.close();
+});
+
+test('tableau de bord : encart « Documents à examiner » pour une nouvelle version d’un document validé ; import : ce qui sera retiré', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace examen');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace examen'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace examen');
+  await api(page, 'methods.importDefinition', { definition: noteMethod() });
+  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet examen', methodKey: 'test.documents' });
+  const tpl = writeDocx(join(s.root, 'Note.docx'), undefined, undefined, IDENTIFYING_PROPS);
+  const t = await api<{ id: string; versions: { id: string }[] }>(page, 'documents.importTemplate', { sourcePath: tpl, name: 'Note', methodKey: 'test.documents', typeKey: 'note' });
+  await api(page, 'documents.setBindings', { versionId: t.versions[0]!.id, bindings: NOTE_BINDINGS });
+  await api(page, 'documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
+  const g = await api<{ document: { item: { id: string; rev: number }; workingPath: string } }>(page, 'documents.generate', { projectId: project.id, templateId: t.id, title: 'Note validée' });
+  let item = await api<{ id: string; rev: number }>(page, 'items.transition', { id: g.document.item.id, rev: g.document.item.rev, to: 'a_valider' });
+  item = await api<{ id: string; rev: number }>(page, 'items.transition', { id: item.id, rev: item.rev, to: 'validee' });
+  await api(page, 'documents.generate', { projectId: project.id, templateId: t.id, documentId: item.id });
+
+  await page.getByRole('button', { name: 'Projet examen' }).first().click();
+  const card = page.locator('[data-cockpit="documents"]');
+  await expect(card).toContainText('Documents à examiner');
+  await expect(card.locator('li[data-item-ref="N-1"]')).toContainText('version 2 postérieure à la version au statut « Validée »');
+  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await expect(page.locator('.documents-row[data-item-ref="N-1"]')).toContainText('Version 2 à examiner');
+  await page.locator('.documents-row[data-item-ref="N-1"]').click();
+  const doc = page.locator('.documents-document[data-document-ref="N-1"]');
+  await expect(doc.locator('.documents-header')).toContainText('Version validée : v1 (état « Validée »)');
+  await expect(doc.locator('.documents-header')).toContainText('Version 2 à examiner');
+  await shot(page, 'd06-a-examiner');
+
+  // Import : la liste de ce qui sera retiré s'affiche avant l'import ; case cochée par défaut.
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await page.getByRole('button', { name: 'Importer un modèle…' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Fichier modèle (.docx)').fill(tpl);
+  await expect(dialog.getByRole('checkbox', { name: /Retirer les métadonnées identifiantes/ })).toBeChecked();
+  await expect(dialog.locator('[data-import-inspection]')).toContainText('Seront retirées de la copie : ');
+  await expect(dialog.locator('[data-import-inspection]')).toContainText('Auteur : Camille Martin');
+  await dialog.getByRole('checkbox', { name: /Retirer les métadonnées identifiantes/ }).uncheck();
+  await expect(dialog.locator('[data-import-inspection]')).toContainText('Seront conservées');
   await app.close();
 });
