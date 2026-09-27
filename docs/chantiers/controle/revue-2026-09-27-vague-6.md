@@ -89,3 +89,35 @@ extension désactivée, champs inconnus refusés) : avis favorable.
 fichiers attribués à I ; aucune fonction nouvelle ni élargissement ; contrôle automatique `--chantier I` sans constat
 bloquant ; revue indépendante : celle-ci, qui a établi le périmètre. Intégration de la relance au moment C suivant.
 
+## Moment C — intégration du chantier J (2026-09-27)
+
+Revue en lecture seule par un agent distinct de la coordination, sur la branche `claude/chantier-j-connecteurs` (tête
+`5eeaee8`, base commune `0527029`) et les têtes successives de l'assemblage (`15b3b16`, `2116ca2`, `11557fc`).
+Contrôle automatique `--chantier J` : « aucun chevauchement trouvé » sur chaque tête ; fusion à blanc sans conflit
+(arbre `831e60a` sur `11557fc`, identique à la fusion `1457325` vérifiée par la coordination) ; périmètre : 22 fichiers,
+tous attribués ; réutilisations imposées respectées (lecture, correspondances, conversions, `buildPlan`, `csvLines`,
+`readCsvCell`, `roleDate`, fonctions pures du noyau, services avec `correlationId`) ; moteur de synchronisation propre
+sans rejeu ni copie de `simulate` (CH-26) ; aucun réseau, aucune dépendance ; migration limitée au module ; règle 5 et
+provenance `connector` respectées ; tests recomptés (23, 11, 1) ; horodatages nouveaux antérieurs à leurs commits.
+
+**Verdict : chevauchement à résoudre**, limité à C-J-1 ; tout le reste libre.
+
+| Constat | Objet | Décision de la coordination |
+|---|---|---|
+| C-J-1 | `backupFileName` recopiait la règle « nom de fichier sûr » (CH-11) | **Corrigé avant de pousser** par la coordination : `slugify` du noyau, copie rangée par synchronisation ; tests inchangés |
+| C-J-2 | Écriture atomique (temporaire, `fsync`, renommage) recopiée | Accepté (CH-11 étendu) : aide partagée à créer par la coordination dans `src/backend/util/` |
+| C-J-3 | `errorMessages` recopié de l'import (frontière entre modules) | Accepté (CH-29 étendu) : à factoriser près de `PosError` |
+| C-J-4 | Règles de lecture de cellule de `buildPlan` (titre, messages) recopiées | Accepté comme dette (CH-31) : la coordination exposera une lecture de cellule par cible dans `src/core/imports/convert.ts` |
+| C-J-5 | Filtre sur le texte d'un message de l'import ; message « gardée dans sa provenance » inexact pour une référence inconnue | Relance de J |
+| C-J-6 | Réécritures non montrées : apostrophe ajoutée à une cellule conservée (« -1,5 »), identifiants tiers remplacés, lignes vides, en-têtes, encodage | Coordination : `csvVerbatim` (cellules conservées d'un fichier tiers réécrites à l'identique) ; relance de J : l'utiliser, montrer dans l'analyse toute réécriture, tests d'aller-retour. UC-39 reste « intégré », pas « vérifié », jusque-là |
+| C-J-7 | Correspondances de valeurs (libellé ↔ statut, phase, option) prévues au contrat mais ni affichées ni modifiables ; effacées par une modification de la connexion | Relance de J : éditeur des correspondances de valeurs, ou limite déclarée et écart ouvert |
+| C-J-8 | Index des références reconstruit à chaque cellule | Relance de J |
+| C-J-9 | Tests absents (échec au milieu des écritures, e2e d'échec et reprise, séparateur `,`, refus `.xlsx`, identifiants tiers, cellules neutralisées) ; message de refus `.xlsx` à la création ; rapport REP J-2 inexact sur un test | Relance de J pour les tests et le message ; rapport J-2 révisé par la coordination |
+| C-J-10 | Traçabilité : commit cité, preuve de J-4 postérieure à la question, ordre du journal ; preuves de réception mal citées dans `LIVRAISONS.md` | Relance de J pour sa fiche ; `LIVRAISONS.md` corrigé par la coordination |
+| C-J-11 | Divers (commentaire périmé, style local, connexions retirées comptées, restauration ignorée, copie orpheline, contrôle de chemin, limite d'écriture, constantes recopiées, caractères de contrôle ICS, commentaire automatique de transition) | Relance de J pour son code ; badge « danger » commun ajouté par la coordination ; commentaire automatique de transition accepté au regard de la règle 5, comme pour l'import (CH-19) : la confirmation de la synchronisation est l'acceptation humaine, le commentaire dit qu'il vient de la synchronisation |
+| C-J-12 | Actions de la coordination à l'intégration | Faites : migration `connectors.0001_init` figée, documentation (J-3), `CONTRACTS.md` §3, registre, suivi |
+
+**Relance de J (moment A)** : périmètre = C-J-5 à C-J-11 (parts de J), sur les seuls fichiers attribués à J ; aucune
+fonction nouvelle hors de l'éditeur des correspondances de valeurs, déjà prévu par le contrat et la fiche ; contrôle
+automatique `--chantier J` sans constat bloquant ; revue indépendante : celle-ci, qui a établi le périmètre.
+
