@@ -166,6 +166,10 @@ une transition), méthode, données de génération, références d'objet, valeu
 
 - 2026-09-27 00:29 UTC — **LIV-20260927-D-R16 reçu** (décision produit R-16 transmise par la coordination,
   session `session_01DicSTsgHcvBZyier39WbgU`). Traitement : section « Relance 3 — R-16 » en fin de fiche.
+- 2026-09-27 00:48 UTC — Correction des migrations signalée à la coordination (livraison LIV-20260927-0048-D) :
+  déclencheur `trig_01313AcF1iCgr1Ro75FKw6AC` vers `session_01DicSTsgHcvBZyier39WbgU`, `fired_at`
+  2026-09-27T00:48:11Z, `status` `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id` `cse_01DicSTsgHcvBZyier39WbgU` →
+  **livré** ; déclencheur supprimé.
 - 2026-09-27 00:47 UTC — **LIV-20260927-D-MIG reçu** (coordination, commit `d95df47`) : migration livrée modifiée
   par erreur en `fbb894c` (colonne `scope` ajoutée à `documents.0002_bibliotheque`). Correction : `documents.0002`
   rétablie à l'identique de `162ce8c` (SQL et description, `git diff 162ce8c` = ajout de 0003 seulement) ; nouvelle
