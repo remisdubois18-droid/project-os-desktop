@@ -1,7 +1,7 @@
 # Procédure de contrôle des chevauchements — obligatoire à trois moments
 
 Proposée par le chantier CTRL le 2026-09-27 ; applicable dès son adoption par la coordination. Elle s'appuie sur le
-registre (`REGISTRE.md`), le contrôle automatique (`scripts/controle/check-overlaps.mjs`) et une **revue indépendante
+registre (`REGISTRE_RESPONSABILITES.md`), le contrôle automatique (`scripts/controle/check-overlaps.mjs`) et une **revue indépendante
 en lecture seule**. Elle complète les règles communes de `docs/chantiers/README.md` sans les remplacer.
 
 ## Règles
@@ -25,8 +25,12 @@ en lecture seule**. Elle complète les règles communes de `docs/chantiers/READM
   moment A : fiche complétée (mission de la relance), état « actif » au registre et au README.
 - **P-8 — Branches non intégrées comprises.** Tout contrôle commence par `git fetch --all --prune` et regarde le
   travail **poussé mais non intégré** de toutes les branches, pas seulement l'assemblage (cause du doublon CH-01).
-- **P-9 — Demandes croisées transmises.** Une demande d'un chantier qui vise les fichiers d'un autre (ex. E-7 vers F)
-  est recopiée par la coordination dans la fiche du destinataire ; sinon elle est perdue (constat CH-10).
+- **P-9 — Demandes croisées transmises.** Une demande d'un chantier qui vise les fichiers d'un autre (ex. E-7 vers F,
+  H-3 vers D) est recopiée par la coordination dans la fiche du destinataire et livrée à sa session ; sinon elle est
+  perdue (constat CH-10).
+- **P-10 — Un seul canal.** Les questions passent par le protocole de `docs/coordination/README.md` (`QUESTIONS.md`) ;
+  une consigne d'attribution, de transfert ou de levée est une livraison avec preuve (`LIVRAISONS.md`). Le registre
+  des responsabilités, `ECARTS.md` (colonne « Responsable ») et `STATUS.md` ne doivent jamais se contredire.
 
 ## Moment A — avant de lancer (ou relancer) un chantier
 
@@ -49,7 +53,8 @@ attributions, nouvelle fonction absente de la fiche, consigne ajoutée à une se
 1. Le chantier n'élargit jamais seul : il écrit sa demande dans « Demandes au coordinateur ».
 2. La coordination met à jour le registre (lignes déplacées) et la fiche (fichiers attribués, ligne UC).
 3. Contrôle automatique ciblé, puis revue indépendante (`MOMENT = élargissement`).
-4. Consigne envoyée **à chaque session concernée** (nouveau et ancien responsable), consignée dans leurs fiches.
+4. Consigne livrée **à chaque session concernée** (nouveau et ancien responsable) avec preuve (`LIVRAISONS.md`),
+   et consignée dans leurs fiches.
 
 ## Moment C — avant d'intégrer une branche
 
@@ -87,7 +92,7 @@ PÉRIMÈTRE PRÉVU : <fonctions, UC, fichiers ou interfaces ; pour une intégrat
 
 Étapes obligatoires :
 1. git fetch --all --prune ; relève la tête de chaque branche claude/* et le nombre de commits non intégrés.
-2. Lis CLAUDE.md, docs/chantiers/controle/REGISTRE.md, docs/chantiers/README.md (dont « Suites données aux
+2. Lis CLAUDE.md, docs/chantiers/controle/REGISTRE_RESPONSABILITES.md, docs/chantiers/README.md (dont « Suites données aux
    demandes »), docs/STATUS.md et TOUTES les fiches de docs/chantiers/, en version coordination ET en version de la
    branche de chaque chantier (git show origin/<branche>:docs/chantiers/<fiche>).
 3. Exécute : node scripts/controle/check-overlaps.mjs --chantier <Id>  (et sans --chantier pour le contexte).
@@ -100,7 +105,8 @@ PÉRIMÈTRE PRÉVU : <fonctions, UC, fichiers ou interfaces ; pour une intégrat
    / seconde implémentation concurrente (même comportement réécrit) / partage accepté au registre.
 6. Pour une intégration : prends en compte la fusion à blanc (conflits, typage, tests, e2e) fournie ou refais-la
    dans un arbre temporaire que tu supprimes ensuite.
-7. Vérifie les statuts : registre, README et STATUS.md contre l'état réel des branches.
+7. Vérifie les statuts : registre, README, STATUS.md et docs/coordination (LIVRAISONS.md, ECARTS.md, QUESTIONS.md)
+   contre l'état réel des branches.
 
 Rends exactement ce format :
 VERDICT : <aucun chevauchement trouvé | chevauchement à résoudre | vérification incomplète>
@@ -118,8 +124,11 @@ faite ; sépare faits vérifiés, hypothèses et propositions.
 - Le registre dit **qui possède quoi maintenant** ; `STATUS.md` dit **où en est chaque UC** et garde les preuves
   détaillées. Une ligne du registre ne contient qu'un commit et le test principal.
 - Mises à jour aux seuls moments A, B, C (et à la levée d'un chevauchement) ; la coordination est seule à l'éditer.
-- Le mode `--statique` du contrôle, ajouté à `npm run check` (demande C-8), empêche d'intégrer un registre ou une
-  fiche qui attribue un même chemin à deux chantiers actifs ou une fonction à deux responsables.
+- Le mode `--statique` du contrôle, ajouté à `npm run check` (question CTRL-8), empêche d'intégrer un registre ou
+  une fiche qui attribue un même chemin à deux chantiers actifs ou une fonction à deux responsables.
+- Un écart de `docs/coordination/ECARTS.md` qui a un responsable a sa ligne au registre (même responsable, écart cité
+  dans la preuve) ; un travail déjà livré sur une branche ferme l'écart par son intégration, il n'est pas refait
+  (constat CH-21).
 
 ## Contrôle automatique
 
