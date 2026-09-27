@@ -9,6 +9,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { extractText, inspectPart, paragraphTexts, readControls, Renderer, summarizeInspection, type PartInspection, type ReadControl, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
 import { parseXml, serializeXml, XmlError, type XmlDocument } from '../../../core/documents/xml';
 import { anonymizePart, findIdentifyingMetadata, libraryDocumentXml, type LibraryTemplate } from '../../../core/documents/library';
+import { findActiveContent } from '../../../core/documents/active-content';
 import { minimalPackageParts } from '../../../core/documents/wordml-build';
 import { ZipReader, ZipWriter } from '../../util/zip';
 
@@ -19,6 +20,11 @@ export interface Inspection {
   notices: string[];
   /** Métadonnées identifiantes présentes (« Auteur : … »), retirées d'une copie anonymisée. */
   identifying: string[];
+  /**
+   * Contenu actif (macros, objets incorporés ou ActiveX, ressources externes chargées à l'ouverture ; écart EC-31) :
+   * jamais exécuté par l'application ; son import exige une confirmation explicite.
+   */
+  activeContent: string[];
 }
 
 export interface DocumentFormatAdapter {
@@ -153,7 +159,8 @@ export const docxAdapter: DocumentFormatAdapter = {
     const entries = readEntries(file);
     for (const e of textParts(entries)) inspectPart(parsePart(e), acc);
     const { slots, problems } = summarizeInspection(acc);
-    return { slots, problems: problems.map((p) => p.message), notices: noticesOf(entries), identifying: identifyingOf(entries) };
+    const activeContent = activeContentOf(entries);
+    return { slots, problems: problems.map((p) => p.message), notices: [...activeContent.map((a) => `Contenu actif : ${a}`), ...noticesOf(entries)], identifying: identifyingOf(entries), activeContent };
   },
 
   render(template, model, out) {
@@ -196,6 +203,11 @@ export const docxAdapter: DocumentFormatAdapter = {
     return { paragraphs: main ? paragraphTexts(main) : [], report };
   },
 };
+
+/** Contenu actif du paquet : le texte des seules parties de relations et de types est lu. */
+function activeContentOf(entries: Entry[]): string[] {
+  return findActiveContent(entries.map((e) => ({ name: e.name, text: /\.rels$|^\[Content_Types\]\.xml$/i.test(e.name) ? e.data.toString('utf8') : undefined })));
+}
 
 function identifyingOf(entries: Entry[]): string[] {
   const found = entries.filter((e) => /\.xml$/.test(e.name)).flatMap((e) => findIdentifyingMetadata(e.name, e.data.toString('utf8')));

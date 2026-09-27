@@ -398,6 +398,11 @@ export const documentsParams = {
       metadata: z.enum(['remove', 'keep']).optional(),
       /** Verser directement dans la bibliothèque générique de l'espace (anonymisation imposée, sans rattachement). */
       library: z.boolean().optional(),
+      /**
+       * Contenu actif accepté explicitement (macros, objets incorporés, ressources externes : écart EC-31) ; sans cette
+       * confirmation, un fichier qui en contient est refusé (VALIDATION, `details.activeContent`).
+       */
+      acceptActiveContent: z.boolean().optional(),
     })
     .refine((p) => !!p.methodKey === !!p.typeKey, 'Indiquez la méthode et le type de document ensemble, ou aucun des deux.')
     .refine((p) => !p.library || (!p.methodKey && p.metadata !== 'keep'), 'Un modèle de la bibliothèque générique est anonymisé et sans rattachement.'),
@@ -437,7 +442,13 @@ export const documentsParams = {
   /** Retire volontairement le rattachement d'un modèle non publié (correspondances conservées dans la version). */
   'documents.dissociateTemplate': z.strictObject({ templateId: idSchema }),
   /** Nouveau brouillon à partir d'un nouveau fichier ; les correspondances des emplacements conservés sont reprises. */
-  'documents.importTemplateVersion': z.strictObject({ templateId: idSchema, sourcePath: pathParam, note: text(2000).optional() }),
+  'documents.importTemplateVersion': z.strictObject({
+    templateId: idSchema,
+    sourcePath: pathParam,
+    note: text(2000).optional(),
+    /** Même règle que `documents.importTemplate` (écart EC-31). */
+    acceptActiveContent: z.boolean().optional(),
+  }),
   'documents.updateTemplate': z.strictObject({
     templateId: idSchema,
     name: text(200).min(1).optional(),
@@ -503,7 +514,8 @@ export interface DocumentsResults {
   'documents.listTemplates': TemplateSummary[];
   'documents.getTemplate': TemplateDetail;
   'documents.importTemplate': TemplateDetail;
-  'documents.inspectFile': { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; identifying: string[] };
+  /** `activeContent` : contenu actif détecté (écart EC-31), dont l'import exige une confirmation explicite. */
+  'documents.inspectFile': { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; identifying: string[]; activeContent: string[] };
   /** `removed` : métadonnées retirées par l'anonymisation ; `sha256` : empreinte du fichier écrit. */
   'documents.exportTemplateFile': { path: string; removed: string[]; sha256: string };
   'documents.library': LibraryEntry[];

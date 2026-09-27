@@ -407,10 +407,23 @@ export class DocumentService {
    * Copie un fichier modèle dans l'espace (inspection préalable ; le fichier source n'est jamais modifié). Avec
    * `anonymize`, la copie conservée est débarrassée des métadonnées identifiantes (retirées : `removed`).
    */
-  private storeTemplateFile(sourcePath: string, templateId: string, version: number, opts: { anonymize?: boolean | undefined; fileName?: string } = {}) {
+  private storeTemplateFile(
+    sourcePath: string,
+    templateId: string,
+    version: number,
+    opts: { anonymize?: boolean | undefined; fileName?: string; acceptActiveContent?: boolean | undefined } = {},
+  ) {
     const adapter = adapterFor(opts.fileName ?? sourcePath);
     fileSize(sourcePath);
-    adapter.inspect(sourcePath);
+    const before = adapter.inspect(sourcePath);
+    // Écart EC-31 : un contenu actif (jamais exécuté ici) n'entre dans l'espace que sur confirmation explicite.
+    if (before.activeContent.length > 0 && !opts.acceptActiveContent) {
+      throw new PosError(
+        'VALIDATION',
+        `Ce fichier contient du contenu actif (${before.activeContent.join(' ; ')}) : confirmez que vous en connaissez l’origine pour l’importer.`,
+        { activeContent: before.activeContent },
+      );
+    }
     const fileName = opts.fileName ?? safeFileName(basename(sourcePath), `modele${adapter.extensions[0]}`);
     const relativePath = `files/documents/modeles/${templateId}/v${version}-${fileName}`;
     const target = this.abs(relativePath);
@@ -467,11 +480,12 @@ export class DocumentService {
     typeKey?: string | undefined;
     metadata?: 'remove' | 'keep' | undefined;
     library?: boolean | undefined;
+    acceptActiveContent?: boolean | undefined;
   }): TemplateDetail {
     const typeLabel = p.methodKey && p.typeKey ? this.checkAssociation(p.methodKey, p.typeKey) : null;
     const id = newId();
     // Anonymat par défaut : les métadonnées identifiantes ne sont conservées que sur choix explicite (modèle privé).
-    const stored = this.storeTemplateFile(p.sourcePath, id, 1, { anonymize: p.library || p.metadata !== 'keep' });
+    const stored = this.storeTemplateFile(p.sourcePath, id, 1, { anonymize: p.library || p.metadata !== 'keep', acceptActiveContent: p.acceptActiveContent });
     try {
       this.s.tx(() => {
         this.insertTemplate({
@@ -493,6 +507,7 @@ export class DocumentService {
           typeKey: p.typeKey ?? null,
           fileName: stored.fileName,
           anonymized: stored.removed,
+          activeContent: stored.inspection.activeContent,
         });
       });
     } catch (e) {
@@ -506,11 +521,11 @@ export class DocumentService {
    * Inspection d'un fichier AVANT import (rien n'est écrit) : emplacements, problèmes, et métadonnées identifiantes
    * qui seraient retirées de la copie.
    */
-  inspectFile(sourcePath: string): { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; identifying: string[] } {
+  inspectFile(sourcePath: string): { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; identifying: string[]; activeContent: string[] } {
     const adapter = adapterFor(sourcePath);
     fileSize(sourcePath);
     const i = adapter.inspect(sourcePath);
-    return { format: adapter.format, slots: i.slots, problems: i.problems, notices: i.notices, identifying: i.identifying };
+    return { format: adapter.format, slots: i.slots, problems: i.problems, notices: i.notices, identifying: i.identifying, activeContent: i.activeContent };
   }
 
   /* ------------------------------------------------------------ Bibliothèque générique, copie, association */
@@ -576,7 +591,8 @@ export class DocumentService {
     if (p.methodKey && p.typeKey) this.checkAssociation(p.methodKey, p.typeKey);
     const sameTarget = !!target && !!source && target.methodKey === source.methodKey && target.typeKey === source.typeKey;
     const id = newId();
-    const stored = this.storeTemplateFile(path, id, 1, { anonymize: p.anonymize || p.library, fileName: v.file_name });
+    // Copie d'un fichier déjà dans l'espace : son contenu actif éventuel a été accepté à son import (EC-31).
+    const stored = this.storeTemplateFile(path, id, 1, { anonymize: p.anonymize || p.library, fileName: v.file_name, acceptActiveContent: true });
     // Correspondances reprises seulement pour le même rattachement (elles seront revalidées à la publication).
     const bindings = sameTarget ? parseJson<Binding[]>(v.bindings, []).filter((b) => stored.inspection.slots.some((x) => x.slot === b.slot && x.kind === b.kind)) : [];
     const keep = target;
@@ -663,7 +679,7 @@ export class DocumentService {
     return vid;
   }
 
-  importTemplateVersion(p: { templateId: string; sourcePath: string; note?: string | undefined }): TemplateDetail {
+  importTemplateVersion(p: { templateId: string; sourcePath: string; note?: string | undefined; acceptActiveContent?: boolean | undefined }): TemplateDetail {
     const t = this.templateRow(p.templateId);
     if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant d’en importer une nouvelle version.');
     const versions = this.templateVersions(t.id);
@@ -673,7 +689,7 @@ export class DocumentService {
     const last = versions[versions.length - 1];
     const next = (last ? Number(last.version) : 0) + 1;
     if (adapterFor(p.sourcePath).format !== t.format) throw new PosError('VALIDATION', 'Le nouveau fichier doit être du même format que le modèle.');
-    const stored = this.storeTemplateFile(p.sourcePath, t.id, next);
+    const stored = this.storeTemplateFile(p.sourcePath, t.id, next, { acceptActiveContent: p.acceptActiveContent });
     // Reprise des correspondances des emplacements conservés (même nom, même nature) : explicites, visibles.
     const previous = last ? parseJson<Binding[]>(last.bindings, []) : [];
     const kept = previous.filter((b) => stored.inspection.slots.some((s) => s.slot === b.slot && s.kind === b.kind));
