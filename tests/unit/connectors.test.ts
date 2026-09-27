@@ -463,3 +463,52 @@ describe('relance 2 : texte brut des enregistrements et avertissements par code 
     expect(all).toContain('Même titre que la ligne 3, avec une autre référence');
   });
 });
+
+describe('relance 3 (NOUVEAU-J2-1, J2-4)', () => {
+  function rawTable(text: string): SheetTable {
+    const parsed = parseCsv(text, ';', { raw: true });
+    return { ...tableFromRecords(parsed), raw: { records: parsed.records, delimiter: ';' } };
+  }
+  const cfg: SpreadsheetConfig = {
+    typeKey: 'action',
+    idColumn: 'Ref',
+    fields: [
+      { target: 'title', column: 'Titre', master: 'project' },
+      { target: 'field:priorite', column: 'Priorité', master: 'file' },
+      { target: 'state', column: 'Statut', master: 'file' },
+    ],
+  };
+
+  it('ligne nouvelle du fichier : toutes les valeurs écrites vers le fichier sont annoncées (référence, état initial, valeur par défaut)', () => {
+    const t = rawTable('Ref;Titre;Priorité;Statut\r\n;Nouvelle;;\r\n');
+    const row = planSheetSync(input({ first: true, config: cfg, table: t, items: [] })).rows[0]!;
+    expect(row).toMatchObject({ kind: 'new_in_file', status: 'create' });
+    expect(row.warnings).toContain('Écriture dans le fichier (cellules de la ligne) : Priorité « Normale » ; Statut « À faire » ; Ref « référence Project OS de l’objet créé ».');
+  });
+
+  it('titre ambigu repris par son code ; en-tête recopié tel quel ; en-tête normalisé annoncé quand une colonne est ajoutée', () => {
+    const a = item({ title: 'Doublon' });
+    const b = item({ title: 'Doublon' });
+    const t = rawTable('"Ref";Titre\r\n;Doublon\r\n');
+    const plan = planSheetSync(input({ first: true, config: { ...cfg, fields: [cfg.fields[0]!] }, table: t, items: [a, b] }));
+    expect(plan.rows.find((r) => r.kind === 'new_in_file')!.warnings.join(' ')).toContain('objets portent déjà ce titre');
+    // Aucune colonne ajoutée : en-tête « "Ref" » recopié tel quel.
+    const out = buildSheetFile({ table: t, config: { ...cfg, fields: [cfg.fields[0]!] }, ctx: { def, type: action, items: [a, b] }, rows: [], itemFor: () => null });
+    expect(sheetText(out.parts, ';')).toBe('"Ref";Titre\r\n;Doublon\r\n');
+    // Colonne ajoutée (Priorité, Project OS maître) : la normalisation de l'en-tête (guillemets retirés) est annoncée.
+    const added: SpreadsheetConfig = { ...cfg, fields: [cfg.fields[0]!, { target: 'field:priorite', column: 'Priorité', master: 'project' }] };
+    const withAdded = planSheetSync(input({ first: true, config: added, table: t, items: [a, b] }));
+    expect(withAdded.warnings).toEqual(expect.arrayContaining([expect.stringContaining('la mise en forme de la ligne d’en-tête sera normalisée')]));
+  });
+
+  it('retrait de la dernière ligne d’un fichier sans fin de ligne finale : le fichier reste sans fin de ligne finale', () => {
+    const a = item({ title: 'Garder' });
+    const d = item({ title: 'Retirer', deletedAt: '2026-09-20T00:00:00.000Z' });
+    const c1: SpreadsheetConfig = { ...cfg, fields: [cfg.fields[0]!] };
+    const t = rawTable(`Ref;Titre\r\n${a.ref};Garder\r\n${d.ref};Retirer`);
+    const links: SheetLink[] = [a, d].map((x) => ({ itemId: x.id, rowKey: x.ref, base: { title: x.title } }));
+    const plan = planSheetSync(input({ config: c1, table: t, items: [a, d], links, choices: { rows: { [`item:${d.id}`]: 'remove_row' } } }));
+    const out = buildSheetFile({ table: t, config: c1, ctx: { def, type: action, items: [a, d] }, rows: plan.rows, itemFor: () => null });
+    expect(sheetText(out.parts, ';')).toBe(`Ref;Titre\r\n${a.ref};Garder`);
+  });
+});

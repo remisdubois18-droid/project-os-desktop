@@ -137,7 +137,7 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Peut continuer : tout le reste
 - Réponse en vigueur : REP-20260927-0404-J-2 (remplace REP-20260927-0313-J-2)
 - Historique des réponses : REP-20260927-0313-J-2, REP-20260927-0404-J-2
-- Travaux : aucun pour J : le tableur d'échange reste en CSV, refus expliqué d'un `.xlsx` conservé ; écriture fidèle dans un classeur XLSX suivie par la coordination (écart EC-30).
+- Travaux : faits par J (tests : refus d'un `.xlsx` à la création, relance 1, et à l'analyse, relance 2, message identique) ; le tableur d'échange reste en CSV, refus expliqué d'un `.xlsx` conservé ; écriture fidèle dans un classeur XLSX suivie par la coordination (écart EC-30).
 
 ### J-3 — Documentation partagée à l'intégration
 - Statut : répondue
@@ -231,7 +231,7 @@ relance : `df5d02a` (vérifié sur `df5d02a`).
 
 | Point | Fait | Preuve |
 |---|---|---|
-| C-J-5 | *(complété par NOUVEAU-J-3 : avertissements de `buildPlan` repris par leur code)* Plus aucun filtre sur le texte des avertissements de l'import : messages de la première synchronisation construits à partir des données du plan (`ambiguous`, `duplicateOf`). Référence d'origine d'une ligne nouvelle gardée dans la provenance (`sourceLabel` « … (référence d'origine « T-2 ») », comme `plan.ts`) et message exact | unitaire « identifiants d'un autre outil » ; intégration « fichier d'un autre outil » |
+| C-J-5 | *(depuis NOUVEAU-J-3 : avertissements de `buildPlan` repris par leur code, `warningDetails` ; les doublons restent formulés à partir de `duplicateOf`)* Plus aucun filtre sur le texte des avertissements de l'import. Référence d'origine d'une ligne nouvelle gardée dans la provenance (`sourceLabel` « … (référence d'origine « T-2 ») », comme `plan.ts`) et message exact | unitaire « identifiants d'un autre outil » ; intégration « fichier d'un autre outil » |
 | C-J-6 | *(complété par NOUVEAU-J-4 : texte brut des enregistrements inchangés recopié)* Réécriture des cellules conservées : enregistrements bruts repris dans l'ordre du fichier (lignes vides, en-tête et colonnes libres compris), cellules conservées réécrites par `csvVerbatim` ; séparateur, encodage (Windows-1252 conservé), BOM et fins de ligne d'origine conservés. Réécritures restantes montrées dans l'analyse avant confirmation : identifiant tiers remplacé par la référence Project OS (par ligne), colonne ajoutée, conversion en UTF-8 si une valeur n'est pas représentable en Windows-1252 | unitaire « cellules conservées réécrites à l'identique » (« -1,5 », « +33 6 … », `=A1`, lignes vides, en-tête vide) ; intégration « séparateur `,`, Windows-1252, fins de ligne `\n` » (octets relus) ; mutation (`csvVerbatim` retiré) → 2 échecs |
 | C-J-7 | *(calcul remplacé par `columnValueChoices`, NOUVEAU-J-1)* Éditeur des correspondances de valeurs dans l'analyse (valeurs lues, correspondance automatique, choix, « laisser vide ») ; `ConnectorAnalysis.valueChoices` (contrat de J) ; enregistrées dans la connexion (`valueMappings`) ; conservées par une modification de la connexion (API et formulaire) | unitaire « correspondances de valeurs » ; intégration « proposées, choisies, conservées » ; e2e (« Suspendue » → « Bloquée ») |
 | C-J-8 | Index des références et des identifiants construit une fois par liste d'objets ; recherche des références non reliées par table | revue du code (`refIndex`, `unlinkedByRef`) |
@@ -270,8 +270,8 @@ Vérifié (sur `c67ffcf` avant ce commit de fiche) : `npx vitest run tests/unit/
 
 **UC couvert** : UC-39 (« Expert : connecter un outil externe. Correspondances et système maître sont explicites ;
 conflit, erreur de synchronisation et reprise sont visibles »), par des connecteurs **par fichiers** (V1, aucun
-réseau ni compte). Statut : **intégré** le 2026-09-27 (fusions `1457325`, `53b7028`) ; la relance (C-J-5 à C-J-11) est prête pour
-intégration ; « vérifié » relève de la coordination après intégration de la relance. Rien n'est « terminé » avant l'intégration vérifiée par la coordination.
+réseau ni compte). Statut : **intégré** (chantier : fusions `1457325`, `53b7028` ; relance 1 : `0d3f791` ; relance 2 : `b53dbe7`) ; la
+relance 3 est à intégrer ; « vérifié » relève de la coordination. Rien n'est « terminé » avant l'intégration vérifiée par la coordination.
 
 **Résultat vérifié**
 
@@ -302,7 +302,10 @@ SyncPanel.tsx,SyncHistory.tsx,ProjectConnectorsTab.tsx,labels.ts,connectors.css}
 (23 tests au premier compte rendu, 27 après la relance 1, 31 après la relance 2) ; `tests/integration/connectors.test.ts` (11, puis 16, puis 23 tests) ; `tests/e2e/connectors.spec.ts` (1 parcours, étendu) ; cette
 fiche. Aucun autre fichier modifié ; aucune dépendance ajoutée (`package.json` et `package-lock.json` inchangés).
 
-**Réutilisations** (plus aucune recopie connue depuis la relance 2 : `columnValueChoices`, `warningDetails`, texte brut de `parseCsv`, `isWithinDirectory`) : `src/core/imports/**` (`decodeBytes`, `detectDelimiter`, `readTable`,
+**Réutilisations** (depuis la relance 2 : `columnValueChoices`, `warningDetails`, texte brut de `parseCsv`, `isWithinDirectory` ;
+relance 3 : `writeFileAtomic`). **Recopies restantes, acceptées comme dettes** : la lecture d'une cellule par cible
+(`readTarget` reprend les règles de lecture du titre de `buildPlan` ; CH-31, C-J-4) et `errorMessages` (CH-29, à
+factoriser près de `PosError` par la coordination). Réutilisés : `src/core/imports/**` (`decodeBytes`, `detectDelimiter`, `parseCsv`, `tableFromRecords`,
 `convertCell`, `resolveChoice`, `importTargets`, `suggestMapping`, `statePath`, `buildPlan`) ; `csvLines`,
 `CSV_BOM`, `readCsvCell` de `src/core/domain/csv.ts` (J relit ses propres fichiers par `readCsvCell`, un fichier
 tiers tel quel à la première synchronisation) ; `roleDate` ; `applyFieldPatch`, `initialFieldValues`,
@@ -332,7 +335,7 @@ Aucun rejeu en transaction annulée ; ni `simulate` ni `applyRow` de l'import re
 **Limites (assumées, documentées)**
 
 - Tableur d'échange en CSV seulement : un `.xlsx` est refusé avec une invite à enregistrer en CSV (J-2 ; écriture
-  dans un classeur suivie par l'écart EC-30). Un fichier sans fin de ligne finale en reçoit une à la réécriture.
+  dans un classeur suivie par l'écart EC-30). Un fichier sans fin de ligne finale le reste (relance 2, NOUVEAU-J-4).
 - Valeurs écrites par Project OS : nombres au format décimal à point (`1234.5`, relu à l'identique) ; une valeur
   produite qui commence par `=`, `+`, `-` ou `@` est neutralisée par `csvCell`. Les cellules conservées sont, elles,
   réécrites à l'identique (relance, C-J-6).

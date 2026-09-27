@@ -3,7 +3,7 @@
  * `core/imports`), écriture sûre (fichier temporaire, contrôle que le fichier n'a pas changé depuis l'analyse, copie de
  * la version précédente dans l'espace, renommage), messages lisibles en cas de fichier verrouillé ou protégé.
  */
-import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { CONNECTOR_MAX_BYTES } from '../../../core/contracts/api/connectors';
 import type { ImportDelimiter } from '../../../core/contracts/api/imports';
@@ -12,6 +12,7 @@ import { readCsvCell } from '../../../core/domain/csv';
 import { slugify } from '../../../core/domain/text';
 import type { SheetTable } from '../../../core/connectors';
 import { decodeBytes, detectDelimiter, encodeWindows1252, parseCsv, tableFromRecords, type DecodedText } from '../../../core/imports';
+import { writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 
 export interface ExchangeFile {
@@ -25,7 +26,7 @@ export interface ExchangeFile {
   bom: boolean;
   /** Fichier entièrement ASCII : son encodage réel n'est pas connu (UTF-8 et Windows-1252 s'y confondent). */
   ascii: boolean;
-  eol: '\r\n' | '\n';
+  eol: '\r\n' | '\n' | '\r';
 }
 
 /** Octets d'un fichier existant, `null` s'il n'existe pas. */
@@ -66,7 +67,8 @@ export function readExchange(path: string, ownFile: boolean): ExchangeFile | nul
   const parsed = parseCsv(decoded.text, delimiter, { raw: true });
   const table: SheetTable = { ...tableFromRecords(parsed), raw: { records: parsed.records, delimiter } };
   if (ownFile) for (const r of table.rows) r.cells = r.cells.map(readCsvCell);
-  const eol = /\r\n/.test(decoded.text) || !decoded.text.includes('\n') ? '\r\n' : '\n';
+  // Fin de ligne des lignes ajoutées : celle qui termine les enregistrements (pas celle d'une cellule, NOUVEAU-J2-5).
+  const eol = (parsed.records.find((r) => r.end)?.end ?? '\r\n') as ExchangeFile['eol'];
   return { table, sha256: sha256(bytes), size: bytes.length, delimiter, encoding: decoded.encoding, bom: decoded.bom, eol, ascii: bytes.every((b) => b < 0x80) };
 }
 
@@ -91,7 +93,7 @@ export function encodeExchange(
       const bytes = encodeWindows1252(text);
       return source.encoding === 'windows-1252'
         ? { bytes, converted: false, note: null }
-        : { bytes, converted: true, note: 'le fichier, jusqu’ici en ASCII sans indication d’encodage, sera réécrit en Windows-1252 (encodage des tableurs en français) pour ses caractères accentués' };
+        : { bytes, converted: true, note: 'le fichier, jusqu’ici en ASCII sans indication d’encodage, sera réécrit en Windows-1252 pour ses caractères non ASCII' };
     } catch {
       return {
         bytes: utf8Bom(),
@@ -144,26 +146,17 @@ export function writeExchange(path: string, content: string | Uint8Array, expect
     writeFileSync(backupPath, current);
     previousCopy = backupPath;
   }
-  const temp = `${path}.project-os-tmp`;
   const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
   try {
-    const fd = openSync(temp, 'w');
-    try {
-      writeFileSync(fd, bytes);
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
-    }
-    renameSync(temp, path);
+    // Écriture atomique commune (CH-11) : temporaire exclusif synchronisé, puis renommé sur le fichier.
+    writeFileAtomic(path, bytes, { failure: `Le fichier « ${basename(path)} » n’a pas pu être écrit.` });
   } catch (e) {
-    try {
-      if (existsSync(temp) && statSync(temp).isFile()) unlinkSync(temp);
-    } catch {
-      /* fichier temporaire resté : sans effet sur le fichier d'origine */
-    }
     // Rien n'a été écrit : la copie de la version précédente n'a plus d'objet (pas de copie orpheline).
     if (previousCopy) rmSync(dirname(previousCopy), { recursive: true, force: true });
-    throw new PosError('CONFLICT', lockedMessage(path, e, 'écrit'), { message: e instanceof Error ? e.message : String(e) });
+    const cause = PosError.is(e) ? ((e.details as { message?: string } | undefined)?.message ?? e.message) : e instanceof Error ? e.message : String(e);
+    // Code système (EBUSY, EPERM…) repris du message d'origine, pour expliquer un fichier verrouillé.
+    const errno = Object.assign(new Error(cause), { code: /\bE[A-Z]{2,}\b/.exec(cause)?.[0] });
+    throw new PosError('CONFLICT', lockedMessage(path, errno, 'écrit'), { message: cause });
   }
   return {
     sha256: sha256(bytes),
