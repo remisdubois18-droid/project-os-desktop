@@ -1,6 +1,8 @@
 /**
  * Dialogue de restauration (UC-03) : choisir une sauvegarde, la vérifier, choisir un dossier vide ou
  * nouveau, restaurer, puis ouvrir l'espace restauré. Utilisable sans espace ouvert (accueil).
+ * Mode « comme copie » présélectionné (R-14, écart EC-35) : nouvel identifiant et nom distinct ; le mode
+ * « à l'identique » reste au choix (reprise d'un espace perdu, nouveau poste).
  */
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { BackupInspection, RestoreResult } from '../../../core/contracts/api/backup';
@@ -11,9 +13,12 @@ import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, isCa
 export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: string | null; onClose: () => void }) {
   const fileId = useId();
   const dirId = useId();
+  const nameId = useId();
   const [path, setPath] = useState(initialPath ?? '');
   const [inspection, setInspection] = useState<BackupInspection | null>(null);
   const [directory, setDirectory] = useState('');
+  const [asCopy, setAsCopy] = useState(true);
+  const [name, setName] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<RestoreResult | null>(null);
@@ -44,6 +49,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
       setInspection(null);
       const info = await call('backup.inspect', { path: p });
       setInspection(info);
+      setName(`${info.workspace.name} (copie)`.slice(0, 120));
       if (!directory) setDirectory(await call('workspace.suggestDirectory', { name: `${info.workspace.name} (restauré)` }));
     });
 
@@ -74,7 +80,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
       return;
     }
     void run('Restauration en cours…', async () => {
-      setDone(await call('backup.restore', { path: inspection.path, directory: directory.trim() }));
+      setDone(await call('backup.restore', { path: inspection.path, directory: directory.trim(), ...(asCopy ? { copy: { name: name.trim() } } : {}) }));
     });
   };
 
@@ -101,10 +107,19 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
       >
         <div role="status">
           <p>
-            L’espace « {done.workspace.name} » a été restauré dans :
+            {done.copiedFrom ? (
+              <>
+                Copie « {done.workspace.name} » de l’espace « {done.copiedFrom.name} » restaurée dans :
+              </>
+            ) : (
+              <>L’espace « {done.workspace.name} » a été restauré à l’identique dans :</>
+            )}
             <br />
             <span className="backup-path">{done.directory}</span>
           </p>
+          {done.copiedFrom && (
+            <p className="muted">Nouvel identifiant d’espace : la copie ne se confond pas avec l’original. Tout l’historique est conservé ; la restauration y est inscrite.</p>
+          )}
           <p>
             <SummaryLine summary={done.summary} />
           </p>
@@ -123,7 +138,12 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
       footer={
         <>
           <Button onClick={close}>Annuler</Button>
-          <Button variant="primary" type="submit" form={`${fileId}-form`} disabled={!!busy || !path.trim() || (!!inspection && !directory.trim())}>
+          <Button
+            variant="primary"
+            type="submit"
+            form={`${fileId}-form`}
+            disabled={!!busy || !path.trim() || (!!inspection && (!directory.trim() || (asCopy && !name.trim())))}
+          >
             {inspection ? 'Restaurer' : 'Vérifier la sauvegarde'}
           </Button>
         </>
@@ -154,6 +174,27 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
               </p>
               <InspectionSummary info={inspection} />
             </section>
+            <fieldset className="backup-restore-mode">
+              <legend>Mode de restauration</legend>
+              <div className="backup-restore-radios">
+                <label>
+                  <input type="radio" name={`${fileId}-mode`} checked={asCopy} onChange={() => setAsCopy(true)} /> Comme copie
+                </label>
+                <label>
+                  <input type="radio" name={`${fileId}-mode`} checked={!asCopy} onChange={() => setAsCopy(false)} /> À l’identique
+                </label>
+              </div>
+              <p className="hint">
+                {asCopy
+                  ? 'Nouvel identifiant d’espace et nom distinct : la copie ne se confond pas avec l’espace d’origine s’il existe encore. Tout l’historique est conservé ; la restauration y est inscrite.'
+                  : 'Même identifiant que l’espace sauvegardé : pour reprendre un espace perdu ou sur un nouveau poste. Si l’original existe encore, les deux porteront le même identifiant.'}
+              </p>
+              {asCopy && (
+                <FormField label="Nom de la copie" htmlFor={nameId} required>
+                  <input id={nameId} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} required />
+                </FormField>
+              )}
+            </fieldset>
             <FormField
               label="Dossier du nouvel espace"
               htmlFor={dirId}
