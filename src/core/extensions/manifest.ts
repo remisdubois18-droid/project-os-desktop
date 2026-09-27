@@ -72,6 +72,8 @@ const EXECUTABLE_SUFFIXES = [
 export const EXTENSION_ID_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$/;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const CONTRIBUTION_ID_PATTERN = /^[a-z0-9][a-z0-9_.-]*$/;
+/** Longueur maximale d'un identifiant de contribution. */
+export const CONTRIBUTION_ID_MAX = 80;
 /** Identifiant de licence SPDX (ou expression simple : `MIT OR Apache-2.0`, `CC-BY-4.0`). */
 const SPDX_PATTERN = /^[A-Za-z0-9.+-]+( (AND|OR|WITH) [A-Za-z0-9.+-]+)*$/;
 
@@ -213,7 +215,7 @@ export function parseManifest(text: string): ParsedManifest {
     }
     const k = kind as ExtensionContributionKind;
     const problems: string[] = [];
-    if (!CONTRIBUTION_ID_PATTERN.test(id) || id.length > 80) problems.push('identifiant invalide (minuscules, chiffres, « _ », « - » et « . »)');
+    if (!CONTRIBUTION_ID_PATTERN.test(id) || id.length > CONTRIBUTION_ID_MAX) problems.push(`identifiant invalide (minuscules, chiffres, « _ », « - » et « . », ${CONTRIBUTION_ID_MAX} caractères au plus)`);
     if (seenIds.has(id)) problems.push('identifiant déjà utilisé par une autre contribution');
     const file = typeof c.file === 'string' ? c.file : '';
     const rule = CONTRIBUTION_FILES[k];
@@ -360,5 +362,45 @@ export function checkNewManifestFields(p: { id: string; version: string; license
   if (!EXTENSION_ID_PATTERN.test(p.id)) problems.push('Identifiant invalide : minuscules, chiffres, « _ » et « . », commençant par une lettre (ex. « partage.suivi_simple »).');
   if (!SEMVER_PATTERN.test(p.version)) problems.push('Version invalide : format MAJEUR.MINEUR.CORRECTIF attendu, par exemple 1.0.0.');
   if (p.license && !SPDX_PATTERN.test(p.license)) problems.push('Licence : indiquez un identifiant SPDX (ex. « CC-BY-4.0 », « MIT ») ou laissez vide.');
+  return problems;
+}
+
+/**
+ * Identifiant de contribution dérivé et borné (NOUVEAU-R3-1) : `base` s'il tient dans la limite, sinon sa troncature
+ * suivie des 8 premiers caractères de `digest` (empreinte de ce qui identifie la contribution, fournie par l'appelant).
+ * Stable pour une même contribution ; un identifiant dérivé ne fait jamais refuser une contribution valide.
+ */
+export function boundedContributionId(base: string, digest: string, max = CONTRIBUTION_ID_MAX): string {
+  if (base.length <= max) return base;
+  const suffix = `-${digest.slice(0, 8)}`;
+  return `${base.slice(0, max - suffix.length).replace(/[-_.]+$/, '')}${suffix}`;
+}
+
+/** Fichier prévu dans l'archive d'une extension à créer, avec sa taille (connue ou estimée). */
+export interface PlannedEntry {
+  /** Contribution concernée, pour le message (ex. « modèle « Compte rendu » »). */
+  label: string;
+  size: number;
+}
+
+/**
+ * Limites de l'archive contrôlées AVANT la création (NOUVEAU-R3-3), les mêmes qu'à l'inspection : taille de chaque
+ * fichier, taille totale décompressée, nombre de fichiers (manifeste compris). La taille de l'archive compressée n'est
+ * connue qu'après écriture : elle est contrôlée à ce moment-là par l'appelant.
+ */
+export function checkPlannedEntries(entries: PlannedEntry[]): string[] {
+  const problems: string[] = [];
+  for (const e of entries) {
+    if (e.size > EXTENSION_MAX_ENTRY_BYTES) {
+      problems.push(`${e.label} dépasse la taille maximale d’un fichier d’extension (${EXTENSION_MAX_ENTRY_BYTES / 1024 / 1024} Mo).`);
+    }
+  }
+  const total = entries.reduce((n, e) => n + e.size, 0);
+  if (total > EXTENSION_MAX_TOTAL_BYTES) {
+    problems.push(`Le contenu choisi dépasse la taille totale maximale d’une extension (${EXTENSION_MAX_TOTAL_BYTES / 1024 / 1024} Mo une fois décompressé).`);
+  }
+  if (entries.length + 1 > EXTENSION_MAX_ENTRIES) {
+    problems.push(`Trop de contributions : une extension contient au plus ${EXTENSION_MAX_ENTRIES} fichiers, manifeste compris.`);
+  }
   return problems;
 }
