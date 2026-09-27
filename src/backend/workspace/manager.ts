@@ -9,7 +9,7 @@ import type { Actor, WorkspaceInfo } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
 import { migrate, pendingMigrations, type ModuleMigrations } from '../db/migrations';
 import { SqliteDb, type Db } from '../db/sqlite';
-import type { BackendModule } from '../modules/types';
+import type { BackendModule, BeforeMigrateStep } from '../modules/types';
 import { WorkspaceLock, type LockTakeOver } from './lock';
 import { isNetworkDirectory } from './network';
 import {
@@ -21,6 +21,21 @@ import {
   type WorkspaceManifest,
 } from './layout';
 import { WorkspaceSession, type Clock } from './session';
+
+/** Étape d'une ouverture qui met l'espace à jour (EC-25). */
+export type OpeningStep = BeforeMigrateStep & { cancellable: boolean };
+
+export interface OpenOptions {
+  /** Reprise d'un verrou posé par un autre poste, confirmée par l'utilisateur (EC-24). */
+  takeOverLock?: LockTakeOver;
+  /** Progression, annoncée seulement si l'ouverture met l'espace à jour (migrations en attente). */
+  onProgress?: (step: OpeningStep) => void;
+  /** Annulation par l'utilisateur, possible jusqu'au début des migrations (l'espace n'est alors pas modifié). */
+  signal?: AbortSignal;
+}
+
+export const openingCancelledError = () =>
+  new PosError('CANCELLED', 'Ouverture annulée à votre demande : l’espace n’a pas été modifié.', { cancelled: true });
 
 export interface ManagerOptions {
   appVersion: string;
@@ -137,7 +152,11 @@ export class WorkspaceManager {
     }
   }
 
-  open(directoryInput: string, actor: Actor, opts: { takeOverLock?: LockTakeOver } = {}): WorkspaceSession {
+  /**
+   * Ouvre un espace existant. Asynchrone (EC-25, réponse A-9) : si des migrations sont en attente, les crochets
+   * `beforeMigrate` (sauvegarde de sécurité) sont attendus avec progression et annulation, avant toute modification.
+   */
+  async open(directoryInput: string, actor: Actor, opts: OpenOptions = {}): Promise<WorkspaceSession> {
     const directory = resolve(directoryInput);
     const paths = workspacePaths(directory);
     const manifest = readManifest(directory);
@@ -160,7 +179,32 @@ export class WorkspaceManager {
       }
       const pending = pendingMigrations(db, this.migrations());
       if (pending.length > 0) {
-        for (const m of this.opts.modules) m.beforeMigrate?.({ directory, db, pending, appVersion: this.opts.appVersion });
+        const report = (step: BeforeMigrateStep, cancellable = true) => opts.onProgress?.({ ...step, cancellable });
+        report({ phase: 'Préparation de la mise à jour de l’espace', detail: null, doneBytes: 0, totalBytes: 0, currentEntry: null });
+        for (const m of this.opts.modules) {
+          if (!m.beforeMigrate) continue;
+          if (opts.signal?.aborted) throw openingCancelledError();
+          await m.beforeMigrate({
+            directory,
+            db,
+            pending,
+            appVersion: this.opts.appVersion,
+            progress: (step) => report(step),
+            ...(opts.signal ? { signal: opts.signal } : {}),
+          });
+        }
+        // Dernier moment où l'annulation est possible : ensuite l'espace est modifié.
+        if (opts.signal?.aborted) throw openingCancelledError();
+        report(
+          {
+            phase: 'Mise à jour de l’espace',
+            detail: pending.length > 1 ? `${pending.length} évolutions de la structure des données` : '1 évolution de la structure des données',
+            doneBytes: 0,
+            totalBytes: 0,
+            currentEntry: null,
+          },
+          false,
+        );
       }
       migrate(db, this.migrations(), this.opts.appVersion, this.now());
       const meta = readMeta(db);

@@ -152,7 +152,9 @@ if (!app.requestSingleInstanceLock()) {
     });
     b.onChange((notices) => send('data.changed', notices));
     b.onWorkspaceChanged((info) => send('workspace.changed', info));
-    b.reopenLast();
+    b.onWorkspaceOpening((opening) => send('workspace.opening', opening));
+    // Réouverture asynchrone (EC-25) : la fenêtre s'affiche pendant une éventuelle sauvegarde de sécurité.
+    void b.reopenLast();
     buildMenu();
     createWindow();
   });
