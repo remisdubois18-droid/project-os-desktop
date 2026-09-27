@@ -1,0 +1,43 @@
+/**
+ * Encart « Documents à examiner » du tableau de bord (D-Q7) : documents terminés (validés) dont une version plus
+ * récente attend examen, et copies de travail modifiées hors application. Signal seulement : aucun statut changé.
+ */
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
+import type { ProjectContext } from '../types';
+import { concernsDocuments } from './common';
+
+const MAX = 5;
+
+export function DocumentsCockpitCard({ ctx }: { ctx: ProjectContext }) {
+  const docs = useQuery(() => call('documents.list', { projectId: ctx.project.id }), [ctx.project.id], concernsDocuments(ctx.project.id));
+  if (!docs.data) {
+    return (
+      <DashboardCard title="Documents à examiner" testId="documents">
+        {docs.error ? <ErrorBanner error={docs.error} /> : <Spinner />}
+      </DashboardCard>
+    );
+  }
+  const toReview = docs.data.filter((d) => d.awaitingReview || d.workingCopy === 'modified');
+  return (
+    <DashboardCard title="Documents à examiner" count={toReview.length} tone={toReview.length > 0 ? 'warning' : undefined} testId="documents">
+      {toReview.length === 0 ? (
+        <p className="muted small">Aucun document à examiner.</p>
+      ) : (
+        <ul className="cockpit-list">
+          {toReview.slice(0, MAX).map((d) => (
+            <li key={d.item.id} className="cockpit-entry" data-item-ref={d.item.ref}>
+              <button type="button" className="link-button" onClick={() => ctx.openItem(d.item.id)}>
+                <span className="ref">{d.item.ref}</span> {d.item.title}
+              </button>
+              <span className="small muted">
+                {d.awaitingReview ? `version ${d.currentVersion} postérieure à la version au statut « ${d.stateLabel} »` : 'fichier modifié hors application, à enregistrer'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </DashboardCard>
+  );
+}

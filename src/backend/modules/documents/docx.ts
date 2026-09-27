@@ -17,6 +17,8 @@ export interface Inspection {
   problems: string[];
   /** Informations non bloquantes : métadonnées identifiantes, images. */
   notices: string[];
+  /** Métadonnées identifiantes présentes (« Auteur : … »), retirées d'une copie anonymisée. */
+  identifying: string[];
 }
 
 export interface DocumentFormatAdapter {
@@ -151,7 +153,7 @@ export const docxAdapter: DocumentFormatAdapter = {
     const entries = readEntries(file);
     for (const e of textParts(entries)) inspectPart(parsePart(e), acc);
     const { slots, problems } = summarizeInspection(acc);
-    return { slots, problems: problems.map((p) => p.message), notices: noticesOf(entries) };
+    return { slots, problems: problems.map((p) => p.message), notices: noticesOf(entries), identifying: identifyingOf(entries) };
   },
 
   render(template, model, out) {
@@ -195,13 +197,15 @@ export const docxAdapter: DocumentFormatAdapter = {
   },
 };
 
+function identifyingOf(entries: Entry[]): string[] {
+  const found = entries.filter((e) => /\.xml$/.test(e.name)).flatMap((e) => findIdentifyingMetadata(e.name, e.data.toString('utf8')));
+  return [...new Set(found.map((f) => `${f.label} : ${f.value}`))];
+}
+
 /** Informations non bloquantes sur un paquet : métadonnées identifiantes, images (logo possible). */
 function noticesOf(entries: Entry[]): string[] {
   const notices: string[] = [];
-  const found = entries
-    .filter((e) => /\.xml$/.test(e.name))
-    .flatMap((e) => findIdentifyingMetadata(e.name, e.data.toString('utf8')));
-  const unique = [...new Set(found.map((f) => `${f.label} : ${f.value}`))];
+  const unique = identifyingOf(entries);
   if (unique.length) notices.push(`Métadonnées identifiantes présentes (${unique.join(' ; ')}) : faites une copie anonymisée si le modèle doit rester sans appartenance.`);
   const images = entries.filter((e) => /^word\/media\//.test(e.name)).length;
   if (images) notices.push(`${images} image(s) dans le modèle : vérifiez qu’il ne s’agit pas d’un logo ou d’une donnée réelle.`);

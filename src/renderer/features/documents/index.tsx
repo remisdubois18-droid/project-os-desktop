@@ -5,6 +5,7 @@
  */
 import { typesWithTrait } from '../../../core/domain/method-model';
 import type { FeatureModule } from '../types';
+import { DocumentsCockpitCard } from './DocumentsCockpitCard';
 import { DocumentsTab } from './DocumentsTab';
 import { TemplatesPage } from './TemplatesPage';
 import './documents.css';
@@ -19,6 +20,14 @@ export const documentsFeature: FeatureModule = {
       order: 20,
       isAvailable: (ctx) => typesWithTrait(ctx.method.definition, 'document').length > 0,
       render: (ctx) => <DocumentsTab ctx={ctx} />,
+    },
+  ],
+  cockpitCards: [
+    {
+      key: 'documents',
+      order: 40,
+      isAvailable: (ctx) => typesWithTrait(ctx.method.definition, 'document').length > 0,
+      render: (ctx) => <DocumentsCockpitCard ctx={ctx} />,
     },
   ],
 };

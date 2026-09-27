@@ -110,7 +110,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheur : `trig_01FuKiCpSFgT1mab7tdCj9bv`, créé à 00:36:24Z, tiré, puis supprimé.
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T00:36:28.705029983Z`,
   `session_id = cse_01VDbuTkErgLeV7o2RYRo7GQ`.
-- Résultat : **livrée**. Accusé de réception : attendu au journal de la fiche D.
+- Résultat : **livrée**. Accusé de réception : **reçu** (fiche D, 00:39Z ; message de D, 00:44:22Z). Application : relance 4 de D (`ef4fbad`, `52de9fd`).
 - Texte intégral envoyé :
 
 > Message de la coordination (session session_01DicSTsgHcvBZyier39WbgU, branche claude/cool-curie-c6snmd, commit 0f3e73a) au chantier D — référence LIV-20260927-D-REP. Réponses à tes questions ; rapports complets dans docs/coordination/reponses/REP-20260927-0040-<ID>.md.
@@ -139,7 +139,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheur : `trig_01UQYJ2RRsrFveHqDvXJexMv`, créé à 00:36:25Z, tiré, puis supprimé.
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T00:36:29.244204789Z`,
   `session_id = cse_01X5Y37pc8Cgf8nDRpad6wmc`.
-- Résultat : **livrée**. Accusé de réception : attendu au journal de la fiche H.
+- Résultat : **livrée**. Accusé de réception : **reçu** (fiche H, 00:36Z). Application : H-1 et H-5 (`fa20c1f`).
 - Texte intégral envoyé :
 
 > Message de la coordination (session session_01DicSTsgHcvBZyier39WbgU, branche claude/cool-curie-c6snmd, commit 0f3e73a) au chantier H — référence LIV-20260927-H-REP.
@@ -175,6 +175,16 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Suite : la vérification de la coordination montre que `fbb894c` modifie la migration déjà livrée
   `documents.0002_bibliotheque` : intégration de `498fbef` bloquée, voir LIV-20260927-D-MIG.
 
+### Message reçu — D → coordination, 2026-09-27T00:44:22Z (réponse à LIV-20260927-D-REP)
+- Mécanisme : déclencheur `trig_01KA16UVvbydsC8qtPmYeTyj`, reçu dans la session de coordination.
+- Contenu : accusé de LIV-20260927-D-REP (00:39Z) ; relance 4 (`52de9fd`) :
+  - D-Q13 : case d'anonymisation cochée par défaut, et inspection préalable `documents.inspectFile` ;
+  - D-Q6 : libellé de l'état validé ;
+  - D-Q7 : encart « Documents à examiner » ;
+  - H-3 : paramètre `origin` de `documents.importFile`.
+
+  Preuves annoncées sur la branche D : 332 tests, 27 e2e, licences en règle.
+
 ### LIV-20260927-D-MIG — Migration déjà livrée modifiée (bloquant pour l'intégration de 498fbef)
 - Expéditeur : coordination. Destinataire : `session_01VDbuTkErgLeV7o2RYRo7GQ`, branche `claude/chantier-d-documents`.
 - Objet :
@@ -185,8 +195,9 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheur : `trig_011YEdkq5ujkxjHudZ9vELyg`, créé à 00:44:39Z, tiré, puis supprimé.
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T00:44:42.568460797Z`,
   `session_id = cse_01VDbuTkErgLeV7o2RYRo7GQ`.
-- Résultat : **livrée**. Accusé de réception « LIV-20260927-D-MIG reçu » : attendu au journal de la fiche D. Texte
-  intégral dans l'historique de la session de coordination. Contre-épreuve : le nouveau test
+- Résultat : **livrée**. Application constatée : D a rétabli `documents.0002_bibliotheque` à l'identique et ajouté
+  `documents.0003_portee` (`4633a51`, 00:45:35Z). Accusé de réception : à relever dans la fiche D. Texte intégral dans
+  l'historique de la session de coordination. Contre-épreuve : le nouveau test
   `migrations-frozen` échoue avec la version `fbb894c` de la migration.
 
 ## Relances hors coordination (consignées, sans preuve de livraison détenue par la coordination)

@@ -310,5 +310,10 @@ describe('bibliothèque générique et anonymisation (logique pure)', () => {
     expect(b2).toContain('w:author="Anonyme"');
     expect(findIdentifyingMetadata('word/document.xml', b2)).toEqual([]);
     expect(anonymizePart('word/document.xml', b2)).toBeNull();
+    const appXml = '<Properties><Template>C:\\Users\\cmartin\\Modeles\\Service.dotm</Template><Company>Org</Company><Pages>1</Pages></Properties>';
+    expect(findIdentifyingMetadata('docProps/app.xml', appXml).map((f) => f.label)).toEqual(['Modèle d’origine', 'Société']);
+    const a2 = anonymizePart('docProps/app.xml', appXml)!;
+    expect(a2).toContain('<Pages>1</Pages>');
+    expect(a2).not.toContain('cmartin');
   });
 });
