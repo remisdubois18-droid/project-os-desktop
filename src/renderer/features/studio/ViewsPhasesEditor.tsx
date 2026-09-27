@@ -194,9 +194,10 @@ export function PhasesEditor({ def, onChange }: { def: MethodDefinition; onChang
   };
   return (
     <div id="studio-phases">
-      <div className="banner banner-warning">
-        Phases déclaratives : elles décrivent le déroulement prévu et sont affichées avec la méthode. Leur pilotage (passage d’une phase à la
-        suivante, prérequis, jalons) n’est pas encore exécuté par le logiciel.
+      <div className="banner banner-info">
+        Phases : le déroulement des projets de cette méthode. Chaque projet passe d’une phase à la suivante par une décision de jalon (onglet
+        « Phases » du projet), avec les prérequis déclarés par la méthode ; ces prérequis ne se modifient pas encore ici et sont conservés. La
+        durée indicative, facultative, sert seulement à suggérer la date d’un jalon : chaque projet garde sa date libre.
       </div>
       {def.phases.length === 0 && <p className="muted">Aucune phase : la méthode n’impose pas de déroulement.</p>}
       <ol className="studio-phases">
@@ -227,6 +228,30 @@ export function PhasesEditor({ def, onChange }: { def: MethodDefinition; onChang
                     )
                   }
                 />
+              </div>
+              <div className="studio-label">
+                <label htmlFor={fid('phases', i, 'suggestedDurationDays')}>
+                  Durée indicative de la phase {i + 1} (jours, facultatif)
+                </label>
+                <input
+                  id={fid('phases', i, 'suggestedDurationDays')}
+                  type="number"
+                  min={1}
+                  max={3650}
+                  step={1}
+                  value={p.suggestedDurationDays ?? ''}
+                  onChange={(e) =>
+                    setPhases(
+                      def.phases.map((x, j) => {
+                        if (j !== i) return x;
+                        const { suggestedDurationDays: _s, ...rest } = x;
+                        // Valeur saisie telle quelle (même invalide) : la validation de la méthode l'explique.
+                        return e.target.value === '' ? rest : { ...rest, suggestedDurationDays: Number(e.target.value) };
+                      }),
+                    )
+                  }
+                />
+                <span className="hint">Sert à suggérer la date du jalon de sortie ; jamais imposée.</span>
               </div>
             </div>
             <div className="studio-card-actions">
