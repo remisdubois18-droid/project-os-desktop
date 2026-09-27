@@ -5,14 +5,14 @@
  * ligne seulement, empreinte, échec au milieu sans effet partiel et reprise, projet clôturé refusé, décision prise
  * confirmée à part, agenda ICS aux identifiants stables, persistance après réouverture.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ConnectorAnalysis, SpreadsheetConfig, SyncChoices } from '../../src/core/contracts/api/connectors';
 import { unfoldIcs } from '../../src/core/connectors';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
-import { decodeBytes, readTable } from '../../src/core/imports';
+import { decodeBytes, encodeWindows1252, readTable } from '../../src/core/imports';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -360,5 +360,96 @@ describe('agenda ICS', () => {
     expect(d.warnings[0]).toMatch(/modifié hors de Project OS/);
     const sync = await apply(c.id, d);
     expect(readFileSync(join(wsDir, sync.previousCopy!), 'utf8')).toBe('autre contenu');
+  });
+});
+
+describe('relance (C-J-5 à C-J-11)', () => {
+  type Db = { exec: (q: string) => void };
+  const db = () => (app as unknown as { session: { db: Db } }).session.db;
+
+  it('échec au milieu des écritures du noyau : rien n’est modifié (objets, liens, fichier), cause tracée, reprise', async () => {
+    const a1 = await action('Recenser');
+    const a2 = await action('Choisir');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    editSheet((rows) => [rows[0]!, [a1.ref, 'Recenser', '', '05/10/2026', 'À faire'], [a2.ref, 'Choisir', '', '06/10/2026', 'À faire']]);
+    const a = await analyse(c.id);
+    expect(a.counts.toProject).toBe(2);
+    // La deuxième écriture du noyau échoue (déclencheur de test) après la première.
+    db().exec(`CREATE TEMP TRIGGER echec_test BEFORE UPDATE ON items WHEN NEW.id = '${a2.id}' BEGIN SELECT RAISE(ABORT, 'panne simulée'); END;`);
+    const before = await snapshot();
+    const err = await apply(c.id, a).catch((e) => e);
+    expect(err).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('panne simulée') });
+    const after = await snapshot();
+    expect(after.items).toEqual(before.items);
+    expect(after.file).toEqual(before.file);
+    expect((await app.call('connectors.syncs', { connectionId: c.id }))[0]).toMatchObject({ outcome: 'failed', error: expect.stringContaining('panne simulée') });
+    db().exec('DROP TRIGGER echec_test');
+    await apply(c.id, await analyse(c.id));
+    expect((await app.call('items.get', { id: a2.id })).fields.echeance).toBe('2026-10-06');
+  });
+
+  it('fichier d’un autre outil : séparateur « , », Windows-1252 et fins de ligne conservés ; cellules libres identiques ; identifiants remplacés et gardés dans la provenance', async () => {
+    const a1 = await action('Recenser les besoins');
+    const text = ['N°,Intitulé,Échéance,Statut,Écart,Téléphone', 'T-1,Recenser les besoins,01/10/2026,À faire,"-1,5",+33 6 12 34 56 78', 'T-2,Former les agents,02/11/2026,À faire,,', ''].join('\n');
+    writeFileSync(file, encodeWindows1252(text));
+    const cfg: SpreadsheetConfig = { typeKey: 'action', idColumn: 'N°', fields: [{ target: 'title', column: 'Intitulé', master: 'project' }, { target: 'field:echeance', column: 'Échéance', master: 'file' }, { target: 'state', column: 'Statut', master: 'file' }] };
+    const c = await connect(cfg);
+    const a = await analyse(c.id);
+    const shown = a.rows.flatMap((r) => r.warnings).join(' ');
+    expect(shown).toContain(`l’identifiant « T-1 » de la colonne « N° » sera remplacé par la référence ${a1.ref}`);
+    expect(shown).toContain('« T-2 » sera remplacé par la référence Project OS de l’objet créé');
+    const sync = await apply(c.id, a);
+    const created = (await app.call('items.list', { projectId })).find((i) => i.title === 'Former les agents')!;
+    expect(created.origin).toMatchObject({ kind: 'connector', sourceLabel: expect.stringContaining('(référence d’origine « T-2 »)') });
+    const bytes = new Uint8Array(readFileSync(file));
+    expect(decodeBytes(bytes)).toMatchObject({ encoding: 'windows-1252', bom: false });
+    const after = decodeBytes(bytes).text;
+    expect(after).toBe(
+      [`N°,Intitulé,Échéance,Statut,Écart,Téléphone`, `${a1.ref},Recenser les besoins,01/10/2026,À faire,"-1,5",+33 6 12 34 56 78`, `${created.ref},Former les agents,02/11/2026,À faire,,`, ''].join('\n'),
+    );
+    expect(sync.outcome).toBe('applied');
+  });
+
+  it('refus d’un classeur XLSX à la création, avec le message de la lecture ; chemin dans l’espace refusé (lien, dossier « ..x »)', async () => {
+    await expect(app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(env.root, 'suivi.xlsx'), spreadsheet: CONFIG })).rejects.toMatchObject({
+      details: expect.arrayContaining([{ message: 'Le tableur d’échange s’écrit en CSV : enregistrez la feuille au format CSV depuis votre tableur, puis choisissez ce fichier.' }]),
+    });
+    const refused = { code: 'VALIDATION', details: expect.arrayContaining([{ message: expect.stringContaining('hors du dossier de l’espace') }]) };
+    mkdirSync(join(wsDir, '..x'));
+    await expect(app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(wsDir, '..x', 'f.csv'), spreadsheet: CONFIG })).rejects.toMatchObject(refused);
+    symlinkSync(wsDir, join(env.root, 'lien'));
+    await expect(app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(env.root, 'lien', 'f.csv'), spreadsheet: CONFIG })).rejects.toMatchObject(refused);
+    mkdirSync(join(env.root, '..voisin'));
+    expect(await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Voisin', filePath: join(env.root, '..voisin', 'f.csv'), spreadsheet: CONFIG })).toMatchObject({ label: 'Voisin' });
+  });
+
+  it('correspondances de valeurs : proposées dans l’analyse, choisies, conservées par une modification de la connexion', async () => {
+    const a1 = await action('Recenser');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    editSheet((rows) => [rows[0]!, [a1.ref, 'Recenser', '', '', 'Suspendue']]);
+    const a = await analyse(c.id);
+    expect(a.valueChoices).toEqual([expect.objectContaining({ target: 'state', raw: 'Suspendue', resolved: false })]);
+    expect(a.rows[0]).toMatchObject({ status: 'error' });
+    const mapped = await app.call('connectors.update', { id: c.id, rev: c.rev, spreadsheet: { ...CONFIG, valueMappings: { state: { Suspendue: 'bloquee' } } } });
+    const renamed = await app.call('connectors.update', { id: c.id, rev: mapped.rev, label: 'Suivi renommé' });
+    expect(renamed.spreadsheet?.valueMappings).toEqual({ state: { Suspendue: 'bloquee' } });
+    const b = await analyse(c.id);
+    expect(b.rows[0]).toMatchObject({ status: 'update', state: { to: 'Bloquée' } });
+    await apply(c.id, b);
+    expect((await app.call('items.get', { id: a1.id })).state).toBe('bloquee');
+  });
+
+  it('échec d’écriture : aucune copie orpheline de la version précédente', async () => {
+    await action('Recenser');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    editSheet((rows) => [...rows, ['', 'Nouvelle', '', '', 'À faire']]);
+    mkdirSync(`${file}.project-os-tmp`);
+    await expect(apply(c.id, await analyse(c.id))).rejects.toMatchObject({ code: 'CONFLICT' });
+    const failed = (await app.call('connectors.syncs', { connectionId: c.id }))[0]!;
+    expect(failed.outcome).toBe('failed');
+    expect(readdirSync(join(wsDir, 'files', 'connectors', c.id))).not.toContain(failed.id);
   });
 });

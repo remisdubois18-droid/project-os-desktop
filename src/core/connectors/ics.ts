@@ -20,9 +20,13 @@ export interface CalendarEvent {
   lastModified: string | null;
 }
 
-/** Échappement d'une valeur TEXT (RFC 5545 §3.3.11). */
+/**
+ * Échappement d'une valeur TEXT (RFC 5545 §3.3.11). Les caractères de contrôle, interdits dans une valeur TEXT (hors
+ * tabulation et retour à la ligne, échappé), sont retirés.
+ */
 export function escapeText(value: string): string {
   return value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .replace(/\\/g, '\\\\')
     .replace(/;/g, '\\;')
     .replace(/,/g, '\\,')

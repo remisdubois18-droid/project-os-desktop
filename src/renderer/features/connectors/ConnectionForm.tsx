@@ -100,7 +100,13 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
     try {
       const spreadsheet: SpreadsheetConfig | undefined =
         kind === 'spreadsheet'
-          ? { typeKey, idColumn: idColumn.trim(), fields: (fields ?? []).filter((f) => f.enabled).map((f) => ({ target: f.target, column: f.column.trim(), master: f.master })) }
+          ? {
+              typeKey,
+              idColumn: idColumn.trim(),
+              fields: (fields ?? []).filter((f) => f.enabled).map((f) => ({ target: f.target, column: f.column.trim(), master: f.master })),
+              // Les correspondances de valeurs (éditées dans l'analyse) sont conservées, jamais effacées ici (C-J-7).
+              ...(existing?.spreadsheet?.valueMappings && existing.typeKey === typeKey ? { valueMappings: existing.spreadsheet.valueMappings } : {}),
+            }
           : undefined;
       const payload = kind === 'spreadsheet' ? { spreadsheet: spreadsheet! } : { calendar };
       const result = existing
