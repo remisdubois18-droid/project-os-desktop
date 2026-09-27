@@ -116,6 +116,11 @@ export interface TemplateVersion {
   slots: TemplateSlot[];
   /** Problèmes de syntaxe détectés dans le fichier (emplacement mal formé, liste hors tableau…). */
   problems: string[];
+  /**
+   * Informations non bloquantes à l'import : métadonnées identifiantes présentes (auteur, société…), images (logo
+   * possible) ; l'utilisateur décide de les conserver ou de faire une copie anonymisée.
+   */
+  notices: string[];
   bindings: Binding[];
   note: string | null;
   createdAt: Timestamp;
@@ -126,14 +131,29 @@ export interface TemplateVersion {
   validatedMethodVersion: string | null;
 }
 
+/**
+ * Origine d'un modèle de l'espace : importé depuis un fichier, ajouté depuis la bibliothèque générique (copie), ou
+ * copie d'un autre modèle de l'espace. Dans tous les cas le modèle appartient à l'espace : une évolution ou un
+ * retrait dans la bibliothèque ne le modifie ni ne le supprime.
+ */
+export const TEMPLATE_ORIGINS = ['imported', 'library', 'copy'] as const;
+export type TemplateOrigin = (typeof TEMPLATE_ORIGINS)[number];
+
 export interface TemplateSummary {
   id: string;
   name: string;
   description: string;
-  methodKey: string;
+  /**
+   * Association FACULTATIVE à une méthode et à un type de document : `null` tant que l'utilisateur ne l'a pas décidée
+   * (modèle de bibliothèque, modèle en préparation). Nécessaire seulement pour publier et générer.
+   */
+  methodKey: string | null;
   methodName: string | null;
-  typeKey: string;
+  typeKey: string | null;
   typeLabel: string | null;
+  origin: TemplateOrigin;
+  /** Clé du modèle de bibliothèque ou nom du modèle copié, pour information. */
+  originRef: string | null;
   format: TemplateFormat;
   archived: boolean;
   /** Dernière version publiée (utilisée pour générer). */
@@ -163,6 +183,17 @@ export interface TemplatePreview {
   mode: 'sample' | 'project';
   paragraphs: string[];
   report: GenerationReport;
+}
+
+/** Modèle de la bibliothèque générique (fourni avec l'application, anonyme et sans appartenance). */
+export interface LibraryEntry {
+  key: string;
+  version: number;
+  name: string;
+  description: string;
+  slots: TemplateSlot[];
+  /** Aperçu : texte de chaque paragraphe, emplacements affichés par leur nom. */
+  paragraphs: string[];
 }
 
 /* ------------------------------------------------------------------ Documents */
@@ -323,13 +354,38 @@ export const documentsParams = {
   'documents.listTemplates': z.strictObject({ methodKey: z.string().min(1).optional(), includeArchived: z.boolean().optional() }).optional(),
   'documents.getTemplate': z.strictObject({ templateId: idSchema }),
   /** Importe un fichier modèle : crée le modèle et son brouillon v1 (emplacements détectés). */
-  'documents.importTemplate': z.strictObject({
-    sourcePath: pathParam,
-    name: text(200).min(1, 'Le nom du modèle est obligatoire.'),
-    description: text(2000).optional(),
-    methodKey: z.string().min(1),
-    typeKey: z.string().min(1),
+  /**
+   * Importe un fichier modèle : crée le modèle et son brouillon v1 (emplacements détectés). L'association à une méthode
+   * et à un type de document est facultative (les deux ou aucun) ; `anonymize` retire les métadonnées identifiantes
+   * de la copie conservée dans l'espace (le fichier source n'est jamais modifié).
+   */
+  'documents.importTemplate': z
+    .strictObject({
+      sourcePath: pathParam,
+      name: text(200).min(1, 'Le nom du modèle est obligatoire.'),
+      description: text(2000).optional(),
+      methodKey: z.string().min(1).optional(),
+      typeKey: z.string().min(1).optional(),
+      anonymize: z.boolean().optional(),
+    })
+    .refine((p) => !!p.methodKey === !!p.typeKey, 'Indiquez la méthode et le type de document ensemble, ou aucun des deux.'),
+  /** Bibliothèque générique fournie : modèles anonymes, sans appartenance, avec aperçu. */
+  'documents.library': z.strictObject({}).optional(),
+  /** Ajoute à l'espace une copie d'un modèle de la bibliothèque (brouillon, association facultative). */
+  'documents.addFromLibrary': z.strictObject({ libraryKey: z.string().min(1).max(100), name: text(200).min(1).optional() }),
+  /**
+   * Copie un modèle de l'espace (version donnée, dernière par défaut) en un nouveau modèle, pour l'adapter sans toucher
+   * l'original ; association et correspondances reprises sauf `detach` ; `anonymize` retire les métadonnées.
+   */
+  'documents.copyTemplate': z.strictObject({
+    templateId: idSchema,
+    versionId: idSchema.optional(),
+    name: text(200).min(1, 'Le nom de la copie est obligatoire.'),
+    detach: z.boolean().optional(),
+    anonymize: z.boolean().optional(),
   }),
+  /** Associe un modèle non encore publié à une méthode et à un type de document (décision de l'utilisateur). */
+  'documents.associateTemplate': z.strictObject({ templateId: idSchema, methodKey: z.string().min(1), typeKey: z.string().min(1) }),
   /** Nouveau brouillon à partir d'un nouveau fichier ; les correspondances des emplacements conservés sont reprises. */
   'documents.importTemplateVersion': z.strictObject({ templateId: idSchema, sourcePath: pathParam, note: text(2000).optional() }),
   'documents.updateTemplate': z.strictObject({
@@ -343,7 +399,11 @@ export const documentsParams = {
   'documents.validateBindings': z.strictObject({ versionId: idSchema, methodVersion: z.string().min(1).optional() }),
   /** Impact d'une version de méthode (y compris brouillon) sur les modèles publiés rattachés : pour la migration. */
   'documents.checkMethodVersion': z.strictObject({ methodKey: z.string().min(1), version: z.string().min(1) }),
-  'documents.publishTemplateVersion': z.strictObject({ versionId: idSchema }),
+  /**
+   * Publie une version ; les correspondances sont validées contre `methodVersion` (par défaut la dernière version en
+   * service de la méthode, ou la dernière version dépréciée si la méthode est retirée du catalogue).
+   */
+  'documents.publishTemplateVersion': z.strictObject({ versionId: idSchema, methodVersion: z.string().min(1).optional() }),
   'documents.discardTemplateDraft': z.strictObject({ versionId: idSchema }),
   'documents.previewTemplate': z.strictObject({ versionId: idSchema, projectId: idSchema.optional() }),
 
@@ -359,6 +419,8 @@ export const documentsParams = {
     documentId: idSchema.optional(),
     title: text(500).min(1).optional(),
     fields: fieldValuesSchema.optional(),
+    /** Version publiée du modèle à utiliser (projet historique) ; la dernière publiée par défaut. */
+    templateVersion: z.number().int().positive().optional(),
   }),
   /** Importe un fichier existant comme document géré (sans modèle). */
   'documents.importFile': z.strictObject({
@@ -389,6 +451,10 @@ export interface DocumentsResults {
   'documents.listTemplates': TemplateSummary[];
   'documents.getTemplate': TemplateDetail;
   'documents.importTemplate': TemplateDetail;
+  'documents.library': LibraryEntry[];
+  'documents.addFromLibrary': TemplateDetail;
+  'documents.copyTemplate': TemplateDetail;
+  'documents.associateTemplate': TemplateDetail;
   'documents.importTemplateVersion': TemplateDetail;
   'documents.updateTemplate': TemplateDetail;
   'documents.setBindings': TemplateVersion;

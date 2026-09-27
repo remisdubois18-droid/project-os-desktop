@@ -226,7 +226,7 @@ describe('sources de données et correspondances', () => {
     expect(built.values['actions[A-1].titre']).toMatchObject({ text: 'Recenser', provenance: 'Titre de A-1 « Recenser »', itemId: 'a1' });
     const sample = sampleRenderModel(bindings, [{ slot: 'objectif', kind: 'scalar', columns: [], occurrences: 1 }, { slot: 'libre', kind: 'scalar', columns: [], occurrences: 1 }]);
     expect(sample.scalars.objectif!.text).toBe('‹Projet — Objectif›');
-    expect(sample.scalars.libre!.text).toBeNull();
+    expect(sample.scalars.libre!.text).toBe('‹libre›');
   });
 
   it('validation : tout est relié dans la version de référence', () => {
@@ -276,5 +276,39 @@ describe('conversion d’une valeur relue', () => {
     expect(parseDocumentValue(f('reference'), 'A-1')).toHaveProperty('issue');
     expect(parseDocumentValue(f('text'), null)).toEqual({ value: null });
     expect(normalizeForCompare(' a   b \r\n c ')).toBe('a b\nc');
+  });
+});
+
+describe('bibliothèque générique et anonymisation (logique pure)', () => {
+  it('chaque modèle fourni est anonyme : noms d’emplacements neutres, aucun problème, aucune donnée identifiante', async () => {
+    const { LIBRARY, libraryDocumentXml, previewLibrary, findIdentifyingMetadata } = await import('../../src/core/documents/library');
+    const { minimalPackageParts } = await import('../../src/core/documents/wordml-build');
+    for (const t of LIBRARY) {
+      const pv = previewLibrary(t);
+      expect(pv.problems).toEqual([]);
+      expect(pv.slots.length).toBeGreaterThan(0);
+      for (const s of pv.slots) expect(s.slot).toMatch(/^[a-z_]+$/);
+      const xml = libraryDocumentXml(t);
+      expect(findIdentifyingMetadata('word/document.xml', xml)).toEqual([]);
+      expect(minimalPackageParts(xml).map((p) => p.name)).not.toContain('docProps/core.xml');
+      expect(() => parseXml(xml)).not.toThrow();
+    }
+  });
+
+  it('anonymisation : auteurs, société, propriétés personnalisées ; valeurs neutres non resignalées', async () => {
+    const { anonymizePart, findIdentifyingMetadata } = await import('../../src/core/documents/library');
+    const core = '<cp:coreProperties xmlns:cp="c" xmlns:dc="d"><dc:title>Titre</dc:title><dc:creator>Camille</dc:creator><cp:lastModifiedBy>Dom</cp:lastModifiedBy></cp:coreProperties>';
+    expect(findIdentifyingMetadata('docProps/core.xml', core).map((f) => f.label)).toEqual(['Auteur', 'Dernière modification par']);
+    const clean = anonymizePart('docProps/core.xml', core)!;
+    expect(clean).toContain('<dc:title>Titre</dc:title>');
+    expect(findIdentifyingMetadata('docProps/core.xml', clean)).toEqual([]);
+    const custom = '<Properties xmlns:vt="v"><property name="Service"><vt:lpwstr>Direction X</vt:lpwstr></property></Properties>';
+    expect(findIdentifyingMetadata('docProps/custom.xml', custom)).toHaveLength(1);
+    expect(findIdentifyingMetadata('docProps/custom.xml', anonymizePart('docProps/custom.xml', custom)!)).toEqual([]);
+    const body = '<w:document xmlns:w="w"><w:body><w:p><w:ins w:author="Camille" w:initials="C"><w:r><w:t>x</w:t></w:r></w:ins></w:p></w:body></w:document>';
+    const b2 = anonymizePart('word/document.xml', body)!;
+    expect(b2).toContain('w:author="Anonyme"');
+    expect(findIdentifyingMetadata('word/document.xml', b2)).toEqual([]);
+    expect(anonymizePart('word/document.xml', b2)).toBeNull();
   });
 });
