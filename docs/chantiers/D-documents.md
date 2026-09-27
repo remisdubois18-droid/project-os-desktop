@@ -166,6 +166,12 @@ une transition), méthode, données de génération, références d'objet, valeu
 
 - 2026-09-27 00:29 UTC — **LIV-20260927-D-R16 reçu** (décision produit R-16 transmise par la coordination,
   session `session_01DicSTsgHcvBZyier39WbgU`). Traitement : section « Relance 3 — R-16 » en fin de fiche.
+- 2026-09-27 00:47 UTC — **LIV-20260927-D-MIG reçu** (coordination, commit `d95df47`) : migration livrée modifiée
+  par erreur en `fbb894c` (colonne `scope` ajoutée à `documents.0002_bibliotheque`). Correction : `documents.0002`
+  rétablie à l'identique de `162ce8c` (SQL et description, `git diff 162ce8c` = ajout de 0003 seulement) ; nouvelle
+  migration `documents.0003_portee` (colonne `scope`, défaut `private`) ; tests d'intégration « migration 0003 sur un
+  espace au schéma livré 0002 » et « migrations 0001 → 0002 → 0003 ». Hypothèses renommées D-H1 à D-H3 (le préfixe
+  H- désigne le chantier H).
 - 2026-09-27 00:44 UTC — Compte rendu de la relance 4 envoyé à la coordination (livraison LIV-20260927-0044-D) :
   déclencheur `trig_01KA16UVvbydsC8qtPmYeTyj` vers `session_01DicSTsgHcvBZyier39WbgU`, `fired_at`
   2026-09-27T00:44:23Z, `status` `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id` `cse_01DicSTsgHcvBZyier39WbgU` →
@@ -175,7 +181,7 @@ une transition), méthode, données de génération, références d'objet, valeu
 - 2026-09-27 00:34 UTC — Compte rendu R-16 envoyé à la coordination (livraison LIV-20260927-0034-D) : déclencheur
   `trig_01SBPL6xpwbXsAWZ24GxowiC` vers `session_01DicSTsgHcvBZyier39WbgU`, `fired_at` 2026-09-27T00:34:54Z,
   `status` `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id` `cse_01DicSTsgHcvBZyier39WbgU` → **livré** ; déclencheur
-  supprimé. Objet : réalisation R-16 au commit `498fbef`, preuves, hypothèses H-D1 à H-D3, questions D-7 à D-10.
+  supprimé. Objet : réalisation R-16 au commit `498fbef`, preuves, hypothèses D-H1 à D-H3, questions D-7 à D-10.
 - 2026-09-27 — **Relance 2** (bibliothèque générique, association facultative, conservation) : voir la section
   « Relance 2 » en fin de fiche ; fusion de l'assemblage `63c344c`. Vérifié : `npm run verify` (312 tests, 24 e2e), `npm run licenses`.
   Session de coordination non joignable depuis ce conteneur : demande D-7 (registre) consignée ici.
@@ -488,16 +494,16 @@ Les détails de mise en œuvre restent révisables.
 
 | ID | Hypothèse | Mise en œuvre | Réversibilité |
 |---|---|---|---|
-| H-D1 | Les 3 modèles fournis (note, compte rendu, tableau de suivi) sont des **exemples provisoires et modifiables** | `src/core/documents/library.ts` ; interface « Modèles fournis (exemples modifiables) » | Catalogue à compléter/retirer sans effet sur les copies |
-| H-D2 | Anonymisation **imposée** quand un modèle rejoint la bibliothèque générique ; pour un modèle **privé**, case « Retirer les métadonnées identifiantes » **cochée par défaut** et décochable, avec la liste de ce qui sera retiré affichée avant l'import (D-Q13, choix réversible de la coordination) ; seule la copie est anonymisée, jamais le fichier source | `importTemplate.library` / `metadata`, `copyTemplate.library`, `documents.inspectFile` ; dialogue d'import | Changement de valeur par défaut sans migration |
-| H-D3 | Changer le rattachement d'un modèle **déjà publié** : la version publiée et son rattachement sont conservés ; une **copie** avec un autre rattachement est proposée (« Copier… » → « Une autre méthode ou un autre type ») ; une nouvelle version rattachée ailleurs n'est pas mise en œuvre (le rattachement est au niveau du modèle) | `copyTemplate` avec `methodKey`/`typeKey` ; `associateTemplate` / `dissociateTemplate` refusés (`CONFLICT`) sur un modèle publié | Rattachement par version possible plus tard (migration additive) |
+| D-H1 | Les 3 modèles fournis (note, compte rendu, tableau de suivi) sont des **exemples provisoires et modifiables** | `src/core/documents/library.ts` ; interface « Modèles fournis (exemples modifiables) » | Catalogue à compléter/retirer sans effet sur les copies |
+| D-H2 | Anonymisation **imposée** quand un modèle rejoint la bibliothèque générique ; pour un modèle **privé**, case « Retirer les métadonnées identifiantes » **cochée par défaut** et décochable, avec la liste de ce qui sera retiré affichée avant l'import (D-Q13, choix réversible de la coordination) ; seule la copie est anonymisée, jamais le fichier source | `importTemplate.library` / `metadata`, `copyTemplate.library`, `documents.inspectFile` ; dialogue d'import | Changement de valeur par défaut sans migration |
+| D-H3 | Changer le rattachement d'un modèle **déjà publié** : la version publiée et son rattachement sont conservés ; une **copie** avec un autre rattachement est proposée (« Copier… » → « Une autre méthode ou un autre type ») ; une nouvelle version rattachée ailleurs n'est pas mise en œuvre (le rattachement est au niveau du modèle) | `copyTemplate` avec `methodKey`/`typeKey` ; `associateTemplate` / `dissociateTemplate` refusés (`CONFLICT`) sur un modèle publié | Rattachement par version possible plus tard (migration additive) |
 
 ### Couverture de R-16 (point par point) et preuves
 
 | R-16 | Réalisé | Preuves |
 |---|---|---|
 | (a) Contrat | Rattachement facultatif (`methodKey`/`typeKey` nullables) ; `associateTemplate`, `dissociateTemplate` (volontaires) ; `copyTemplate` (même rattachement, aucun, autre, bibliothèque) ; archivage/restauration (`updateTemplate.archived`) ; aperçu sans projet sur valeurs neutres (`‹nom›`) ; `library`, `addFromLibrary` ; filtres `listTemplates.association` / `scope` ; tout est additif (appels existants inchangés) | tests d'intégration du module ; typecheck |
-| (b) Persistance | Migration additive `documents.0002_bibliotheque` : `origin`, `origin_ref`, `scope`, `notices` ; `''` = sans rattachement dans les colonnes existantes ; rien de converti ni supprimé | intégration « migration documents.0002 sur un espace existant » : espace ramené au schéma 0001, réouverture → sauvegarde automatique préalable, modèles, versions (id, statut, empreinte, correspondances), rattachements et documents conservés, génération possible |
+| (b) Persistance | Migrations additives `documents.0002_bibliotheque` (`origin`, `origin_ref`, `notices`, livrée) et `documents.0003_portee` (`scope`) ; `''` = sans rattachement dans les colonnes existantes ; rien de converti ni supprimé | intégration « migrations 0001 → 0002 → 0003 » (espace ramené au schéma 0001) et « migration 0003 sur un espace au schéma livré 0002 » : réouverture → sauvegarde automatique préalable, modèles, versions (id, statut, empreinte, correspondances), rattachements et documents conservés, génération possible |
 | (c) Anonymat par défaut | À l'import : auteur, dernier modificateur, société, responsable, modèle d'origine, base des liens, propriétés personnalisées, auteurs/initiales des révisions et commentaires retirés **par défaut** de la copie ; notice « Métadonnées identifiantes retirées de cette copie : … » ; conservation = choix explicite (modèle privé) ; bibliothèque : anonymisation imposée ; source jamais modifiée | intégration « import sans rattachement : métadonnées retirées par défaut… » ; unitaires d'anonymisation |
 | (d) Évolution d'un catalogue | Aucun retrait automatique ; signaux `catalogNotices` : méthode retirée (dépréciée), version de méthode plus récente que la publication, modèle fourni retiré ou mis à jour ; modèles restent utilisables, restaurables, copiables | intégration « évolution du catalogue… », « méthode retirée du catalogue… » |
 | (e) Interface | Bibliothèque (modèles fournis : aperçu, ajout) ; import (destination privée/bibliothèque, rattachement facultatif, choix des métadonnées) ; filtre « Sans rattachement » / « Rattachés » / « Bibliothèque générique de l'espace » ; Copier (4 rattachements), Associer, Dissocier, Archiver, **Restaurer** ; bandeaux « Évolution du catalogue » et « À vérifier dans ce fichier » | e2e `documents.spec.ts` « bibliothèque générique… » (aperçu, ajout, copie, rattachement, filtre, dissociation, archivage, restauration, relance) |
