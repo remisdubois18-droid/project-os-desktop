@@ -670,6 +670,9 @@ describe('demandes de la coordination (LIV-20260927-D-REP)', () => {
     expect(r.format).toBe('docx');
     expect(r.slots.length).toBe(8);
     expect(r.identifying).toEqual(expect.arrayContaining(['Auteur : Camille Martin', 'Dernière modification par : Dominique Durand', 'Société : Exemple SA', 'Responsable : Alex Petit']));
+    // Remarques codées (revue de la relance 1 de I, C-I-8) : mêmes textes que `notices`, dans le même ordre.
+    expect(r.remarks.map((x) => x.code)).toEqual(['identifying_metadata']);
+    expect(r.remarks.map((x) => x.message)).toEqual(r.notices);
     expect(await app.call('documents.listTemplates')).toEqual([]);
     expect(existsSync(join(wsDir, 'files', 'documents'))).toBe(false);
     await expect(app.call('documents.inspectFile', { sourcePath: join(env.root, 'absent.docx') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
@@ -705,6 +708,8 @@ describe('contenu actif d’un modèle (écart EC-31)', () => {
       'Macros (word/vbaProject.bin) : du code que le traitement de texte peut exécuter.',
       'Ressource externe chargée à l’ouverture (modèle attaché : http://exemple.invalid/modele.dotm).',
     ]);
+    expect(inspection.remarks.filter((x) => x.code === 'active_content').map((x) => x.message)).toEqual(inspection.activeContent.map((a) => `Contenu actif : ${a}`));
+    expect(inspection.remarks.map((x) => x.message)).toEqual(inspection.notices);
     expect((await app.call('documents.inspectFile', { sourcePath: templatePath })).activeContent).toEqual([]);
 
     const before = (await app.call('documents.listTemplates', { includeArchived: true })).length;

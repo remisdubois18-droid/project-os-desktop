@@ -4,7 +4,7 @@
  * Seuls les fichiers explicitement choisis par l'utilisateur sont lus ou écrits.
  */
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import type { PackInstallState, PackPreview } from '../../../core/contracts/api/studio';
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -24,13 +24,14 @@ function requireAbsolute(path: string): string {
 export function exportPack(
   s: WorkspaceSession,
   softwareName: string,
-  params: { key: string; version: string; path: string; overwrite?: boolean | undefined; anonymous?: boolean | undefined },
+  params: { key: string; version: string; path: string; overwrite?: boolean | undefined; anonymous?: boolean | undefined; forArchive?: string | undefined },
 ): { path: string; checksum: string; bytes: number } {
   const record = s.methods.get(params.key, params.version);
   if (record.status === 'draft') {
     throw new PosError('VALIDATION', 'Seule une version publiée peut être exportée : publiez d’abord ce brouillon.');
   }
   const path = requireAbsolute(params.path);
+  const forArchive = params.forArchive === undefined ? null : requireAbsolute(params.forArchive);
   if (!existsSync(dirname(path)) || !statSync(dirname(path)).isDirectory()) {
     throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${dirname(path)}`);
   }
@@ -59,7 +60,9 @@ export function exportPack(
       entityKind: 'method',
       entityId: `${record.key}@${record.version}`,
       action: 'exported',
-      data: { path, checksum: pack.checksum },
+      data: forArchive
+        ? { path, checksum: pack.checksum, forArchive, summary: `Version ${record.version} exportée pour l’archive ${basename(forArchive)} (${forArchive})` }
+        : { path, checksum: pack.checksum },
     }),
   );
   return { path, checksum: pack.checksum, bytes: Buffer.byteLength(text, 'utf8') };

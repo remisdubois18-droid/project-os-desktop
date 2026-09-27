@@ -50,6 +50,12 @@ describe('packs de méthode (UC-13)', () => {
     expect(anonymous.checksum).toBe(published.checksum);
     expect(JSON.parse(readFileSync(anonymousFile, 'utf8')).author).toBe('');
     expect(readFileSync(anonymousFile, 'utf8')).not.toContain('Testeur');
+    // Fichier intermédiaire destiné à une archive (création d'une extension, NOUVEAU-R-10) : l'historique cite l'archive.
+    const archive = join(env.root, 'partage.posext');
+    await app.call('studio.exportPack', { key: published.key, version: published.version, path: join(env.root, 'intermediaire.json'), anonymous: true, forArchive: archive });
+    const last = (await app.call('history.list', { entityId: `${published.key}@${published.version}` })).find((e) => (e.data as { forArchive?: string } | null)?.forArchive);
+    expect(last?.data).toMatchObject({ forArchive: archive, summary: `Version 1.0.0 exportée pour l’archive partage.posext (${archive})` });
+    await expect(app.call('studio.exportPack', { key: published.key, version: published.version, path: join(env.root, 'x.json'), forArchive: 'relatif.posext' })).rejects.toMatchObject({ code: 'VALIDATION' });
 
     await switchTo('cible');
     const preview = await app.call('studio.readPack', { path: file });

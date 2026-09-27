@@ -32,6 +32,9 @@ import { fieldValuesSchema, idSchema, noParams, revSchema, type ModuleApi } from
 const methodRef = z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32) });
 const shortText = (max: number) => z.string().trim().max(max);
 
+/** Longueur maximale du motif de dépréciation d'une version de méthode (`methods.deprecate`). */
+export const METHOD_DEPRECATION_REASON_MAX = 1000;
+
 export const coreParams = {
   'app.info': noParams,
   /** État du démarrage : dernier espace et éventuelle erreur de réouverture automatique (UC-02). */
@@ -63,7 +66,7 @@ export const coreParams = {
   'methods.deleteDraft': methodRef,
   'methods.publish': methodRef,
   /** Déprécie une version publiée (motif obligatoire) : plus proposée pour les nouveaux projets ni les migrations. */
-  'methods.deprecate': z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32), reason: shortText(1000).min(1) }),
+  'methods.deprecate': z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32), reason: shortText(METHOD_DEPRECATION_REASON_MAX).min(1) }),
   /** Remet en service une version dépréciée. */
   'methods.reinstate': methodRef,
   /**

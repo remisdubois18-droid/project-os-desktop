@@ -95,6 +95,18 @@ export const TEMPLATE_FORMATS = ['docx'] as const;
 export type TemplateFormat = (typeof TEMPLATE_FORMATS)[number];
 
 /** Emplacement détecté dans un fichier modèle. */
+/**
+ * Remarque non bloquante d'une inspection, avec un code stable pour qu'un appelant écarte ce qu'il couvre déjà
+ * sans filtrer sur le texte (revue de la relance 1 de I, C-I-8) : contenu actif (aussi rendu par `activeContent`),
+ * métadonnées identifiantes (aussi rendues par `identifying`), images (logo possible).
+ */
+export const TEMPLATE_REMARK_CODES = ['active_content', 'identifying_metadata', 'images'] as const;
+export type TemplateRemarkCode = (typeof TEMPLATE_REMARK_CODES)[number];
+export interface TemplateRemark {
+  code: TemplateRemarkCode;
+  message: string;
+}
+
 export interface TemplateSlot {
   slot: string;
   kind: 'scalar' | 'list';
@@ -515,7 +527,8 @@ export interface DocumentsResults {
   'documents.getTemplate': TemplateDetail;
   'documents.importTemplate': TemplateDetail;
   /** `activeContent` : contenu actif détecté (écart EC-31), dont l'import exige une confirmation explicite. */
-  'documents.inspectFile': { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; identifying: string[]; activeContent: string[] };
+  /** `notices` : textes de `remarks`, dans le même ordre. */
+  'documents.inspectFile': { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; remarks: TemplateRemark[]; identifying: string[]; activeContent: string[] };
   /** `removed` : métadonnées retirées par l'anonymisation ; `sha256` : empreinte du fichier écrit. */
   'documents.exportTemplateFile': { path: string; removed: string[]; sha256: string };
   'documents.library': LibraryEntry[];
