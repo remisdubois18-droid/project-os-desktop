@@ -30,8 +30,8 @@
   guillemets et retours à la ligne dans les champs ; dates `JJ/MM/AAAA` et ISO ; nombres `1 234,5`) ; **XLSX
   facultatif** (feuilles simples, sans dépendance si possible, sinon revue de licence consignée). Aucun format
   propriétaire n'est imposé aux données.
-- Aucune IA ni réseau ; aucune règle métier propre à une organisation (en particulier aucune règle Montluçon) ; ne pas
-  réintroduire `Expression_Besoin`.
+- Aucune IA ni réseau ; aucune règle métier propre à une organisation ; aucune donnée de l'utilisateur retirée
+  automatiquement.
 
 ## Fichiers attribués (seuls modifiables)
 

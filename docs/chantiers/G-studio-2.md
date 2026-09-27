@@ -23,7 +23,7 @@
 - **Rien ne se perd** : l'éditeur conserve toutes les propriétés qu'il ne sait pas encore éditer (voir les tests
   d'aller-retour du chantier B).
 - Les échelles, seuils et catégories proposés par défaut sont des **exemples** (validation métier par un humain).
-- Aucune règle propre à une organisation (en particulier aucune règle Montluçon), aucune IA ni réseau.
+- Aucune règle propre à une organisation, aucune IA ni réseau.
 
 ## Fichiers attribués (seuls modifiables)
 
