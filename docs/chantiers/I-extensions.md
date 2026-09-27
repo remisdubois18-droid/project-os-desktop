@@ -201,8 +201,10 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   lecture : 05:37:47Z) ; branche de coordination fusionnée dès réception ; traité dans la section « Relance 3 ».
 - 2026-09-27 — LIV-20260927-0614-I-RELANCE4 reçu le 2026-09-27 à 06:14:21Z (dépôt de la notification ; `date -u` à la
   lecture : 06:14:35Z) ; branche de coordination fusionnée dès réception ; traité dans la section « Relance 4 ».
+- 2026-09-27 — LIV-20260927-0726-I-RELANCE5 reçu le 2026-09-27 à 07:26:46Z (dépôt de la notification ; `date -u` à la
+  lecture : 07:27:07Z) ; branche de coordination fusionnée dès réception ; traité dans la section « Relance 5 ».
 
-## Compte rendu final (2026-09-27, mis à jour à la relance 4)
+## Compte rendu final (2026-09-27, mis à jour à la relance 5)
 
 **UC couvert** : UC-38 (installer et gérer une extension déclarative ; son absence n'empêche rien).
 
@@ -219,7 +221,7 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   modèles, sans doublon ; installation confirmée, refusée si le fichier a changé ; constats non bloquants montrés à
   la confirmation conservés dans l'événement `extensions.installed`. Méthodes : uniquement `studio.readPack` /
   `studio.importPack`. Modèles : `documents.inspectFile` puis `documents.importTemplate` (bibliothèque de l'espace,
-  anonymisés, sans association ; `acceptActiveContent` jamais transmis). Réinstallation sans doublon ; nouvelle
+  métadonnées identifiantes retirées (sans rendre le contenu anonyme, EC-33), sans association ; `acceptActiveContent` jamais transmis). Réinstallation sans doublon ; nouvelle
   version = nouvelles versions de méthodes, projets existants inchangés ; conflit refusé, jamais remplacé.
 - Gestion : désactivation motivée (`methods.deprecate`, motif borné par `METHOD_DEPRECATION_REASON_MAX` ; archivage
   par `documents.updateTemplate`), réactivation limitée à ce que la désactivation avait mis hors service
@@ -227,20 +229,24 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   création) est tracée et se complète en la relançant (testé par échecs simulés) ; désinstallation = changement
   d'état, aucune suppression. Origine affichée dans la section et, par la coordination (EC-29), dans le Studio,
   l'assistant de projet et la bibliothèque des modèles.
-- Création d'une extension depuis l'espace : tous les contrôles avant le premier export (modèles inspectés comme à
-  l'installation : contenu actif ou problèmes → refus, chaque modèle compté une fois ; méthodes existantes et
-  publiées ; limites de l'archive, taille des packs estimée ; manifeste, avec des identifiants de contribution dérivés
-  et bornés, stables, qui ne font jamais refuser une méthode valide), refus sans rien écrire ; taille de l'archive
-  compressée contrôlée après écriture (échec tracé, rien de partiel) ; puis packs sans nom de profil (`anonymous`), cités dans l'historique de
-  la méthode (`forArchive`), modèles par `documents.exportTemplateFile` (anonymisation proposée) ; tout échec après le
-  premier export est tracé (`extensions.create_failed`) et ne laisse aucune archive partielle (testé).
+- Création d'une extension depuis l'espace : tous les contrôles avant le premier export, refus sans rien écrire :
+  modèles inspectés comme à l'installation (contenu actif ou problèmes → refus, refus regroupés par identifiant de
+  modèle) ; méthodes existantes et publiées ; taille exacte de chaque pack (fonctions pures du format, limite des
+  packs) et limites de l'archive, manifeste compris ; manifeste avec des identifiants de contribution dérivés, bornés
+  et numérotés en cas de doublon, de sorte qu'un identifiant dérivé ne fasse pas refuser une méthode valide. Puis
+  packs sans nom de profil (`anonymous`), cités dans l'historique de la méthode (`forArchive`), modèles par
+  `documents.exportTemplateFile` avec retrait des métadonnées identifiantes proposé (qui ne rend pas un modèle anonyme,
+  EC-33 : avertissement affiché) ; archive construite et contrôlée (20 Mo compressée) dans le dossier temporaire du
+  logiciel, puis écrite par l'écriture atomique commune (temporaire `<destination>.project-os-tmp` : aucun fichier de
+  l'utilisateur voisin touché) ; tout échec après le premier export est tracé (`extensions.create_failed`), avec un
+  message en français qui dit que rien n'a été créé, et ne laisse rien sur le disque (testé).
 - Interface : section « Extensions » (liste, détail avec origine et état de chaque contribution, installation en deux
   temps, désactivation, réactivation, désinstallation, création).
 
 **Fichiers** : `src/core/contracts/api/extensions.ts`, `src/core/extensions/{index,manifest,plan}.ts`,
 `src/backend/modules/extensions/{index,migrations,service}.ts` (migration `extensions.0001_registry`),
 `src/renderer/features/extensions/{index.tsx,ExtensionsPage.tsx,InstallDialog.tsx,CreateDialog.tsx,labels.ts,extensions.css}`,
-`tests/unit/extensions.test.ts` (27), `tests/integration/extensions.test.ts` (23), `tests/e2e/extensions.spec.ts` (2),
+`tests/unit/extensions.test.ts` (29), `tests/integration/extensions.test.ts` (29), `tests/e2e/extensions.spec.ts` (2),
 `tests/fixtures/extensions/builder.ts`, cette fiche.
 
 **Commandes exécutées** (résultats de la dernière exécution : section de la dernière relance, ci-dessous) : `npm ci` ; `npm run verify` ;
@@ -337,15 +343,27 @@ incomplète » (code 2) dû à la branche J introuvable localement, pas à ce co
 
 | Constat | Correctif | Vérification |
 |---|---|---|
-| NOUVEAU-R3-1 | Identifiant de contribution d'une méthode dérivé et borné (`boundedContributionId` : troncature et 8 caractères de l'empreinte SHA-256 de `clé@version`), stable pour une même méthode | unitaire « identifiant dérivé borné » ; intégration « clé de 120 caractères » (création réussie deux fois avec le même identifiant, inspection dans un autre espace sans constat bloquant) |
+| NOUVEAU-R3-1 | Identifiant de contribution d'une méthode dérivé et borné (`boundedContributionId` : troncature et 8 caractères de l'empreinte SHA-256 de `clé@version`), stable pour une même méthode ; une collision de l'empreinte courte restait possible (doublon refusé) : numérotation ajoutée en relance 5 (NOUVEAU-R4-4) | unitaire « identifiant dérivé borné » ; intégration « clé de 120 caractères » (création réussie deux fois avec le même identifiant, inspection dans un autre espace sans constat bloquant) |
 | NOUVEAU-R3-3 | Limites de l'archive contrôlées avant le premier export (`checkPlannedEntries` : 10 Mo par fichier, 50 Mo au total, 200 fichiers ; taille des packs estimée) ; taille de l'archive compressée (20 Mo) contrôlée après écriture, dans le bloc qui trace `extensions.create_failed` | unitaire « limites » ; intégration « modèle de plus de 10 Mo » (refus sans rien écrire, modèle et limite cités) |
-| NOUVEAU-R3-2 | Refus comptés par modèle distinct, raisons regroupées | intégration « un modèle à la fois actif et à problème compte une fois » |
+| NOUVEAU-R3-2 | Refus regroupés par NOM de modèle (deux modèles de même nom comptaient une fois ; corrigé en relance 5 : regroupement par identifiant, NOUVEAU-R4-2) | intégration « un modèle à la fois actif et à problème compte une fois » |
 | NOUVEAU-R3-4 | Fiche : ligne « Commandes exécutées » ; le test « méthode introuvable » vérifie l'absence de tout événement ; cas du brouillon après une méthode publiée ajouté | intégration « méthode introuvable, ou brouillon après une méthode publiée » |
 
-Limite : la taille des packs est estimée avant l'export (définition indentée et enveloppe) ; la limite de 20 Mo de
+Limite (levée en relance 5 : taille exacte, NOUVEAU-R4-1) : la taille des packs est estimée avant l'export (définition indentée et enveloppe) ; la limite de 20 Mo de
 l'archive compressée n'est connue qu'après écriture (refus tracé, aucune archive laissée).
 
 **Vérifications de la relance 4** (après `git fetch --all --prune` et fusion de `origin/claude/cool-curie-c6snmd`, tête
 `65b70a6`, 2026-09-27T06:16:17Z) : `npm run verify` code 0 (vitest 613 réussis / 4 ignorés ; e2e 43 réussis) ;
 `npm run licenses` code 0 ; `npm run overlaps -- --chantier I` code 0, « aucun chevauchement trouvé » (seul constat :
 `STATUT_CONTRADICTOIRE` attendu, commits de la relance 4 non encore intégrés). Aucune question ouverte de I.
+
+## Relance 5 du 2026-09-27 (LIV-20260927-0726-I-RELANCE5, revue du moment C de la relance 4)
+
+| Constat | Correctif | Vérification |
+|---|---|---|
+| NOUVEAU-R4-3 (CH-11) | Archive construite dans le dossier temporaire du logiciel puis écrite par `writeFileAtomic` (`TEMP_SUFFIX`, `<destination>.project-os-tmp`) ; copie conservée dans l'espace écrite de même ; échec : message en français « Extension non créée : le fichier n’a pas pu être écrit à l’emplacement choisi (…). Rien n’a été créé. » (détail technique dans l'événement) | intégration « un fichier `.part` de l'utilisateur est conservé » ; test NOUVEAU-R2-1 adapté (dossier `.project-os-tmp`, texte exact du message) |
+| NOUVEAU-R4-1 | Taille exacte de chaque pack par `serializePack(buildPack(…))`, limite `METHOD_PACK_MAX_BYTES` importée ; manifeste compté dans les limites ; archive compressée contrôlée (20 Mo) dans le temporaire, avant la destination, dans le bloc qui trace `extensions.create_failed` | intégration « pack de plus de 5 Mo » (refus avant export, rien d'inscrit) ; « archive de plus de 20 Mo » (échec tracé, rien à la destination ni temporaire) |
+| NOUVEAU-R4-4 | `uniqueContributionIds` : doublon numéroté (`-2`, `-3`…) dans la limite, dans l'ordre des méthodes | unitaire « collision provoquée » (empreintes injectées, préfixe commun de 63 caractères) |
+| NOUVEAU-R4-2 | Refus regroupés par identifiant de modèle | intégration « deux modèles distincts de même nom » |
+| NOUVEAU-R4-5 | M2 : identifiant dérivé de la clé et de la version ; M6 : limite de 20 Mo ; M11 : méthodes comptées (cas témoin sans la méthode) ; M12 : identifiant de plus de 80 caractères refusé à la lecture | intégration « M2 », « M6, M11 » ; unitaire « M12 » |
+| EC-33 | Dialogue : « Retirer les métadonnées identifiantes de « modèle » (auteur, société…) », paragraphe sans « non anonymisé », avertissement sur le contenu visible ; historique : « métadonnées identifiantes retirées de N modèle(s) » ; plan d'installation : invitation à relire le contenu visible ; commentaires et contrat sans « anonymisé » pour ce retrait | intégration « EC-33 » (résumé, plan) ; e2e (avertissement du dialogue, aucun « Anonymiser ») |
+| Fiche | Phrases nuancées (NOUVEAU-R3-1, NOUVEAU-R3-2) ; compte rendu final à jour | relecture |
