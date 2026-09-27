@@ -509,7 +509,7 @@ export class ExtensionService {
   }
 
   private versionRows(id: string): VersionRow[] {
-    return this.s.db.all<VersionRow>('SELECT * FROM extension_versions WHERE extension_id = ? ORDER BY installed_at', id);
+    return this.s.db.all<VersionRow>('SELECT * FROM extension_versions WHERE extension_id = ?', id).sort((a, b) => compareSemver(a.version, b.version));
   }
 
   async get(id: string): Promise<ExtensionDetail> {
