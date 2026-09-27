@@ -16,8 +16,8 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
 |---|---|---|
 | `en attente d'une réponse` — propriétaire | 15 | R-01 à R-15 |
 | `en attente d'une réponse` — coordination | 0 | — |
-| `répondue` | 21 | R-16 ; G-1, G-3, H-3, H-4, D-Q7, D-8, D-9 ; 13 questions de l'historique, dont D-B1, D-B3, E-6 |
-| `traitée` | 37 | 24 de l'historique (dont F-7 révisée) ; G-2, D-7, D-10, D-Q6, D-Q10 à D-Q14, H-1, H-2, H-5, H-6 |
+| `répondue` | 19 | R-16 ; G-1, G-3, D-Q7, D-8, D-9 ; 13 questions de l'historique, dont D-B1, D-B3, E-6 |
+| `traitée` | 39 | 24 de l'historique (dont F-7 révisée) ; G-2, D-7, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 |
 | `rattachée` | 19 | 15 questions de l'historique, D-Q4, D-Q5, D-Q8, D-Q9 |
 | `sans objet` | 1 | D-Q3 |
 
@@ -122,8 +122,8 @@ stables : demandes D-7 à D-10, questions ouvertes D-Q11 à D-Q14, dans l'ordre 
 | E-6 | répondue | session_01DicSTsgHcvBZyier39WbgU | E — e1981ed | Niveau de risque dans les vues (révision : retenue, EC-09) | REP-20260927-0040-E-6 | coordination (EC-09) |
 | H-1 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Onglet « Imports » permanent ; ligne 176 de `tranche1.spec.ts` autorisée | REP-20260927-0040-H-1 | fait par H (`fa20c1f`), intégré avec H |
 | H-2 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Libellés d'historique `imports` | REP-20260927-0040-H-2 | fait par la coordination (intégration de H) |
-| H-3 | répondue | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Provenance `import` de `documents.importFile` : transmise à D | REP-20260927-0040-H-3 | paramètre `origin` disponible (`f1b790d`) ; à utiliser par H |
-| H-4 | répondue | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | `correlationId` facultatif côté service | REP-20260927-0040-H-4 | coordination |
+| H-3 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Provenance `import` de `documents.importFile` : transmise à D | REP-20260927-0040-H-3 | fait par D (`origin`, `f1b790d`) et H (`b9af48f`), intégré |
+| H-4 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | `correlationId` facultatif côté service | REP-20260927-0040-H-4 | fait par la coordination (option de service, test d’intégration) ; à utiliser par H |
 | H-5 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Confirmation de l'aperçu = acceptation humaine, à quatre conditions | REP-20260927-0040-H-5 | fait par H (`fa20c1f`) ; règle 5 de `CONTRACTS.md` précisée |
 | H-6 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Documentation partagée à l'intégration | REP-20260927-0040-H-6 | fait par la coordination (`CONTRACTS.md`, `ARCHITECTURE.md`) |
 | D-Q6 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — a08bbba | « Version validée » confirmée (avec libellé de l'état) | REP-20260927-0040-D-Q6 | fait par D (`ef4fbad`), intégré (`f1b790d`) |
