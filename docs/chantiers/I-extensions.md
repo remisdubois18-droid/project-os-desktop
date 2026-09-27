@@ -104,60 +104,60 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 `en attente d'une réponse`, session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut continuer).
 
 ### I-1 — Origine « extension » visible dans le catalogue des méthodes, l'assistant de projet et la bibliothèque des modèles
-- Statut : en attente d'une réponse
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier I — session session_01ANMFnwm1563gqy1ZdHoxgW — branche claude/chantier-i-extensions — commit a318c19 — 2026-09-27T03:05Z
+- Posée par : chantier I — session session_01ANMFnwm1563gqy1ZdHoxgW — branche claude/chantier-i-extensions — commit a318c19 — 2026-09-27T03:05Z (heure erronée, postérieure au commit : le commit de la fiche 3dc77ae date de 02:58:21Z, qui fait foi)
 - Session destinataire : session_01ANMFnwm1563gqy1ZdHoxgW
 - Question exacte : « Comment afficher “issue de l'extension X” là où une méthode ou un modèle apporté par une extension apparaît hors de la section Extensions (Studio, assistant de projet, bibliothèque des modèles) ? »
 - Contexte : les méthodes sont importées par `studio.importPack` (origine `imported`) et les modèles par `documents.importTemplate` (origine `imported`, portée `library`), comme imposé par la revue du lancement. Le module fournit l'origine exacte par `extensions.origins` (méthodes par `clé@version`, modèles par identifiant, avec nom, version et état de l'extension). Ces écrans sont dans des fichiers de la coordination (Studio, projets) et de D (documents), en lecture seule pour I.
 - Options : (a) recommandée : les écrans concernés appellent `extensions.origins` (déjà livrée, aucun changement de contrat partagé) et affichent « issue de l'extension X » à côté de l'origine actuelle ; (b) ajouter une valeur `extension` à `MethodOrigin` et `TemplateOrigin` (contrats du noyau et de D, migration, reprise des données) ; (c) ne rien afficher hors de la section Extensions.
 - Bloqué : rien. Contournement en place : la section « Extensions » affiche l'origine de chaque contribution et son état dans l'espace ; les motifs de dépréciation posés par la désactivation citent l'extension (« Extension « X » désactivée : motif »), visibles dans le Studio.
 - Peut continuer : tout le reste du chantier.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260927-0310-I-1 — Retenue (a) : l'origine est affichée par la coordination (EC-29, `b6e08a4`) en appelant `extensions.origins`. Vérifié sur l'assemblage par la coordination (`npm run verify` : 511 tests, 40 e2e) puis sur la branche I après fusion (relance, voir journal).
+- Historique des réponses : REP-20260927-0310-I-1 (2026-09-27, LIV-20260927-0327-I-RELANCE)
 
 ### I-2 — Libellés du journal pour les événements d'extension
-- Statut : en attente d'une réponse
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier I — session session_01ANMFnwm1563gqy1ZdHoxgW — branche claude/chantier-i-extensions — commit a318c19 — 2026-09-27T03:05Z
+- Posée par : chantier I — session session_01ANMFnwm1563gqy1ZdHoxgW — branche claude/chantier-i-extensions — commit a318c19 — 2026-09-27T03:05Z (heure erronée, postérieure au commit : le commit de la fiche 3dc77ae date de 02:58:21Z, qui fait foi)
 - Session destinataire : session_01ANMFnwm1563gqy1ZdHoxgW
 - Question exacte : « Pouvez-vous ajouter les libellés `extension` → « Extension » (`KIND_LABELS`) et `extensions` → « Extension » (`MODULE_ACTION_LABELS`) dans `src/renderer/features/history/JournalPage.tsx` ? »
 - Contexte : le module trace `extensions.installed`, `extensions.install_interrupted`, `extensions.disabled`, `extensions.enabled`, `extensions.uninstalled` et `extensions.created` (entité `extension`, identifiant de l'extension), chacun avec `data.summary` lisible. Le journal affiche aujourd'hui les identifiants bruts (`extension`, `extensions.uninstalled`) : constaté dans l'e2e `extensions.spec.ts`, qui vérifie la présence des événements par ces identifiants.
 - Options : (a) ajouter les deux libellés (même mécanisme que C-2, E-2, D-5) ; (b) laisser les identifiants bruts.
 - Bloqué : rien (les événements sont tracés et lisibles dans le détail). Après (a), l'assertion e2e sur `extensions.uninstalled` sera à adapter par I ou par la coordination.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260927-0310-I-2 — Retenue (a) : libellés ajoutés par la coordination (`960fc45`), assertion de l'e2e adaptée aux libellés lisibles. Vérifié sur l'assemblage par la coordination (`npm run verify` : 511 tests, 40 e2e) puis sur la branche I après fusion (relance, voir journal).
+- Historique des réponses : REP-20260927-0310-I-2 (2026-09-27, LIV-20260927-0327-I-RELANCE)
 
 ### I-3 — Documentation partagée et registre pour UC-38
-- Statut : en attente d'une réponse
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier I — session session_01ANMFnwm1563gqy1ZdHoxgW — branche claude/chantier-i-extensions — commit a318c19 — 2026-09-27T03:05Z
+- Posée par : chantier I — session session_01ANMFnwm1563gqy1ZdHoxgW — branche claude/chantier-i-extensions — commit a318c19 — 2026-09-27T03:05Z (heure erronée, postérieure au commit : le commit de la fiche 3dc77ae date de 02:58:21Z, qui fait foi)
 - Session destinataire : session_01ANMFnwm1563gqy1ZdHoxgW
 - Question exacte : « Pouvez-vous reporter l'état d'UC-38 dans `docs/STATUS.md`, le module `extensions` dans `docs/ARCHITECTURE.md`, l'API `extensions.*` et le format `project-os/extension` v1 dans `docs/CONTRACTS.md`, et l'état de la ligne `UC38.extensions` du registre, à l'intégration ? »
 - Contexte : ces fichiers ne sont pas attribués à I. Contenu à reporter : compte rendu final ci-dessous (format, API, règles, limites). Aucune dépendance nouvelle (`docs/DEPENDENCIES.md` inchangé).
 - Options : (a) report par la coordination à l'intégration ; (b) autoriser I à modifier ces fichiers.
 - Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260927-0310-I-3 — Retenue (a) : documentation et registre reportés par la coordination (`960fc45`). Vérifié sur l'assemblage par la coordination (`npm run verify` : 511 tests, 40 e2e) puis sur la branche I après fusion (relance, voir journal).
+- Historique des réponses : REP-20260927-0310-I-3 (2026-09-27, LIV-20260927-0327-I-RELANCE)
 
 ### I-4 — Trace de l'inspection dans l'historique
-- Statut : en attente d'une réponse
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier I — session session_01ANMFnwm1563gqy1ZdHoxgW — branche claude/chantier-i-extensions — commit a318c19 — 2026-09-27T03:05Z
+- Posée par : chantier I — session session_01ANMFnwm1563gqy1ZdHoxgW — branche claude/chantier-i-extensions — commit a318c19 — 2026-09-27T03:05Z (heure erronée, postérieure au commit : le commit de la fiche 3dc77ae date de 02:58:21Z, qui fait foi)
 - Session destinataire : session_01ANMFnwm1563gqy1ZdHoxgW
 - Question exacte : « L'inspection seule (sans installation) doit-elle laisser un événement dans l'historique, alors que la fiche demande aussi une inspection “sans rien écrire” ? »
 - Contexte : la fiche demande à la fois une inspection sans écriture et « chaque étape tracée dans l'historique ». Choix réversible appliqué : l'inspection n'écrit rien (vérifié par le test d'intégration « inspection ») ; l'événement `extensions.installed` porte ce que l'inspection a établi (empreinte du fichier, mode, action par contribution, constats d'attention). Une inspection non suivie d'installation ne laisse pas de trace.
 - Options : (a) garder ce choix ; (b) tracer aussi chaque inspection (un événement `extensions.inspected`, l'inspection écrit alors dans le journal).
 - Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260927-0310-I-4 — Retenue (a) : l'inspection n'écrit rien ; l'événement d'installation porte ce qu'elle a établi. Vérifié sur l'assemblage par la coordination (`npm run verify` : 511 tests, 40 e2e) puis sur la branche I après fusion (relance, voir journal).
+- Historique des réponses : REP-20260927-0310-I-4 (2026-09-27, LIV-20260927-0327-I-RELANCE)
 
 ## Journal
 
@@ -181,6 +181,14 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - 2026-09-27 — vérification finale sur l'assemblage fusionné (`a318c19` + fiche) : `npm run verify` code 0 (vitest
   503 réussis / 4 ignorés, e2e 38 réussis) ; `npm run licenses` code 0 (aucune dépendance ajoutée). Aucun nouveau
   commit de coordination à fusionner à 03:15Z.
+- 2026-09-27 — LIV-20260927-0327-I-RELANCE reçu le 2026-09-27 à 03:27:37Z (heure de dépôt de la notification ;
+  lecture et `date -u` à 03:27:53Z). Branche de coordination fusionnée dès réception (EC-29, I-2, I-3, C-I-1).
+- 2026-09-27 — modifications de la coordination dans les fichiers de I, consignées ici (règle 13) :
+  `tests/e2e/extensions.spec.ts` (assertion du journal adaptée aux libellés lisibles, réponse I-2, `960fc45`) ;
+  `src/backend/modules/extensions/service.ts` et `tests/integration/extensions.test.ts` (C-I-1 : `slugify` du noyau au
+  lieu de `slug()`, nom de fichier attendu `templates/compte_rendu.docx`, `0527029`).
+- 2026-09-27 — correction : les questions I-1 à I-4 portaient « 03:05Z » alors que leur commit (`3dc77ae`) date de
+  02:58:21Z ; l'heure du commit fait foi (mention ajoutée à chaque question).
 
 ## Compte rendu final (2026-09-27)
 

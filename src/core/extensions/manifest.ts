@@ -19,7 +19,7 @@ import {
   type ExtensionManifest,
 } from '../contracts/api/extensions';
 import { PosError } from '../contracts/errors';
-import { METHOD_FORMAT, METHOD_FORMAT_VERSION } from '../contracts/method';
+import { METHOD_FORMAT, METHOD_FORMAT_VERSION, SEMVER_PATTERN } from '../contracts/method';
 import { compareSemver } from '../domain/semver';
 import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION } from '../studio/pack';
 
@@ -65,8 +65,11 @@ const EXECUTABLE_SUFFIXES = [
   '.msi', '.scr', '.hta', '.lnk', '.app', '.docm', '.dotm', '.xlsm', '.pptm',
 ];
 
+/**
+ * Identifiant d'extension : même forme qu'une clé de méthode, mais notion distincte (une extension n'est pas une
+ * méthode, et son identifiant pourra évoluer indépendamment) ; les versions suivent `SEMVER_PATTERN` du contrat.
+ */
 export const EXTENSION_ID_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$/;
-const SEMVER_PATTERN = /^\d+\.\d+\.\d+$/;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const CONTRIBUTION_ID_PATTERN = /^[a-z0-9][a-z0-9_.-]*$/;
 /** Identifiant de licence SPDX (ou expression simple : `MIT OR Apache-2.0`, `CC-BY-4.0`). */
@@ -154,9 +157,13 @@ export function parseManifest(text: string): ParsedManifest {
     findings.push(
       blocking(
         'executable',
-        `Le manifeste déclare du code à exécuter (${codeTop.join(', ')}) : une extension ne peut apporter que du contenu. L’exécution de code par une extension n’est pas autorisée (décision en attente du propriétaire, R-17).`,
+        `Le manifeste déclare du code à exécuter (${codeTop.join(', ')}) : une extension ne peut apporter que du contenu. L’exécution de code par une extension n’est pas autorisée dans cette version du logiciel.`, // décision R-17
       ),
     );
+  }
+  const unknownCompat = Object.keys((raw as { compatibility: object }).compatibility).filter((k) => k !== 'minAppVersion' && k !== 'formats');
+  if (unknownCompat.length > 0) {
+    findings.push(blocking('unknown_field', `La compatibilité déclare des champs inconnus de cette version du logiciel (${unknownCompat.join(', ')}) : l’extension est refusée plutôt que partiellement comprise.`));
   }
   const otherTop = unknownTop.filter((k) => !CODE_FIELDS.has(k));
   if (otherTop.length > 0) {
@@ -193,7 +200,7 @@ export function parseManifest(text: string): ParsedManifest {
         findings.push(
           blocking(
             'executable',
-            `La contribution « ${id} » déclare du code (${kind || 'nature non précisée'}) : une extension ne peut apporter que du contenu (méthodes, modèles documentaires). L’exécution de code par une extension n’est pas autorisée (décision en attente du propriétaire, R-17).`,
+            `La contribution « ${id} » déclare du code (${kind || 'nature non précisée'}) : une extension ne peut apporter que du contenu (méthodes, modèles documentaires). L’exécution de code par une extension n’est pas autorisée dans cette version du logiciel.`, // décision R-17
             id,
           ),
         );
@@ -225,7 +232,7 @@ export function parseManifest(text: string): ParsedManifest {
       findings.push(
         blocking(
           'executable',
-          `La contribution « ${id} » déclare du code à exécuter (${extra.filter((key) => CODE_FIELDS.has(key)).join(', ')}) : une extension ne peut apporter que du contenu (R-17).`,
+          `La contribution « ${id} » déclare du code à exécuter (${extra.filter((key) => CODE_FIELDS.has(key)).join(', ')}) : une extension ne peut apporter que du contenu, l’exécution de code n’est pas autorisée dans cette version du logiciel.`, // R-17
           id,
         ),
       );
@@ -315,7 +322,7 @@ export function checkArchive(manifest: ExtensionManifest, entries: ArchiveEntryF
       findings.push(
         blocking(
           'executable',
-          `L’archive contient un fichier exécutable ou un script (« ${e.name} ») : une extension ne peut apporter que du contenu. L’exécution de code par une extension n’est pas autorisée (R-17).`,
+          `L’archive contient un fichier exécutable ou un script (« ${e.name} ») : une extension ne peut apporter que du contenu. L’exécution de code par une extension n’est pas autorisée dans cette version du logiciel.`, // R-17
         ),
       );
       continue;
