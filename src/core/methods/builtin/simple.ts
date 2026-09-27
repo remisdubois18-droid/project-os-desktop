@@ -1,6 +1,6 @@
 /**
  * Méthode fournie « simple » : actions, décisions et réunions, sans phase imposée.
- * Exemple générique de produit (aucune règle Montluçon). Modifiable par copie dans le Studio.
+ * Exemple générique de produit (aucune règle propre à une organisation). Modifiable par copie dans le Studio.
  * Toute modification doit incrémenter `version` : une version publiée est immuable. Avant de modifier,
  * figer la version courante dans `simple-<version>.ts` (définition autonome, en littéral) et l'ajouter au catalogue.
  *

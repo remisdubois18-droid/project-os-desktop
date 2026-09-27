@@ -1,8 +1,8 @@
 /**
- * Configuration RECOMMANDÉE du module Risques, proposée à la coordination pour la méthode fournie
- * `builtin.simple` (nouvelle version). Ce ne sont que des EXEMPLES génériques et modifiables dans le Studio :
- * échelles à quatre niveaux, criticité = probabilité × impact, seuils de niveau indicatifs. Aucune règle
- * propre à une organisation (en particulier aucune règle Montluçon) n'est codée ici.
+ * Configuration d'EXEMPLE du module Risques, non validée : elle n'est dans aucune méthode fournie (registre R-06) et
+ * s'applique seulement sur demande explicite (Studio : « Partir de l'exemple recommandé »). Échelles à quatre niveaux,
+ * criticité = probabilité × impact, seuils de niveau indicatifs, tous modifiables. Aucune règle propre à une
+ * organisation n'est codée ici.
  */
 import type { RisksConfig } from '../contracts/api/risks';
 import type { MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
