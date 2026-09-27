@@ -5,8 +5,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Item, PhaseOverview, Project } from '../../src/core/contracts/entities';
 import type { DependencyEnd, SharedCapacity } from '../../src/core/contracts/api/portfolio';
-import { blankMethod, phasesMethod, simpleMethod } from '../../src/core/methods/builtin';
+import { blankMethod } from '../../src/core/methods/builtin';
+import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import { computeProjectRow, computeSharedWorkload, computeTotals, dependencyConflicts, type ProjectInput } from '../../src/core/portfolio';
+
+// Méthodes d'exemple (risques, budget, charge appliqués explicitement) : les méthodes fournies ne contiennent pas ces
+// configurations tant qu'un humain ne les a pas validées (registre de décisions).
+const simpleMethod = pilotageSimpleMethod();
+const phasesMethod = pilotagePhasesMethod();
 
 const TODAY = '2026-09-26';
 let seq = 0;
@@ -102,7 +108,14 @@ describe('indicateurs par projet', () => {
   it('méthode à phases : phase courante et jalon de sortie', () => {
     const p = project('Phases', phasesMethod.key, phasesMethod.version);
     const phases: PhaseOverview = {
-      phases: phasesMethod.phases.map((ph, i) => ({ key: ph.key, label: ph.label, status: i === 0 ? 'passed' : i === 1 ? 'active' : 'pending', enteredAt: null, exitedAt: null })),
+      phases: phasesMethod.phases.map((ph, i) => ({
+        key: ph.key,
+        label: ph.label,
+        status: i === 0 ? 'passed' : i === 1 ? 'active' : 'pending',
+        enteredAt: null,
+        exitedAt: null,
+        plannedEnd: i === 1 ? '2026-12-15' : null,
+      })),
       current: phasesMethod.phases[1]!.key,
       milestoneLabel: 'Recette prononcée',
       checks: [],
@@ -112,7 +125,7 @@ describe('indicateurs par projet', () => {
     };
     const row = computeProjectRow(input(p, phasesMethod, [], phases), TODAY);
     expect(row.phase).toEqual({ applicable: true, value: { key: phasesMethod.phases[1]!.key, label: phasesMethod.phases[1]!.label, position: 2, count: 3 } });
-    expect(row.nextMilestone).toEqual({ applicable: true, value: { label: 'Recette prononcée', date: null, item: null, source: 'phase' } });
+    expect(row.nextMilestone).toEqual({ applicable: true, value: { label: 'Recette prononcée', date: '2026-12-15', item: null, source: 'phase' } });
     // Aucun objet : avancement applicable mais sans ratio ; aucun risque ouvert.
     expect(row.progress).toMatchObject({ applicable: true, value: { counted: 0, ratio: null } });
     expect(row.risks).toMatchObject({ applicable: true, value: { open: 0, highest: null } });

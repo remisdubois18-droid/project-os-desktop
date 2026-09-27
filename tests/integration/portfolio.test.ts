@@ -1,6 +1,7 @@
 /**
- * Portefeuille (UC-21) via l'API réelle (SQLite temporaire) : trois projets de méthodes différentes
- * (`builtin.simple` 1.4.0, `builtin.phases` 1.1.0, `builtin.blank`), indicateurs recalculés après modification et
+ * Portefeuille (UC-21) via l'API réelle (SQLite temporaire) : trois projets de méthodes différentes (méthodes
+ * simple et par phases avec risques, budget et charge d'exemple appliqués explicitement, `builtin.blank`),
+ * indicateurs recalculés après modification et
  * transition, dépendance entre projets créée puis conflit détecté et résolu, charge partagée avec capacité tracée,
  * projet clôturé exclu par défaut, persistance après réouverture, erreurs.
  */
@@ -8,6 +9,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { PortfolioProjectRow } from '../../src/core/contracts/api/portfolio';
+import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const TODAY = '2026-09-26';
@@ -24,8 +26,11 @@ beforeEach(async () => {
   app = env.makeApp();
   wsDir = join(env.workspacesDir, 'ws');
   await app.call('workspace.create', { directory: wsDir, name: 'WS' });
-  simple = (await app.call('projects.create', { name: 'Infrastructure', methodKey: 'builtin.simple', methodVersion: '1.4.0' })).id;
-  phased = (await app.call('projects.create', { name: 'Messagerie', methodKey: 'builtin.phases', methodVersion: '1.1.0' })).id;
+  // Configurations d'exemple non validées : appliquées explicitement, jamais par les méthodes fournies.
+  await app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+  await app.call('methods.importDefinition', { definition: pilotagePhasesMethod() });
+  simple = (await app.call('projects.create', { name: 'Infrastructure', methodKey: 'exemple.simple_pilotage' })).id;
+  phased = (await app.call('projects.create', { name: 'Messagerie', methodKey: 'exemple.phases_pilotage' })).id;
   blank = (await app.call('projects.create', { name: 'Vierge', methodKey: 'builtin.blank' })).id;
 });
 afterEach(() => env.cleanup());
@@ -37,8 +42,8 @@ describe('indicateurs du portefeuille', () => {
   it('trois méthodes : indicateurs selon la méthode, « non applicable » avec raison, onglets sources', async () => {
     const o = await overview();
     expect(o.rows.map((r) => [r.name, r.methodKey, r.methodVersion])).toEqual([
-      ['Infrastructure', 'builtin.simple', '1.4.0'],
-      ['Messagerie', 'builtin.phases', '1.1.0'],
+      ['Infrastructure', 'exemple.simple_pilotage', '1.0.0'],
+      ['Messagerie', 'exemple.phases_pilotage', '1.0.0'],
       ['Vierge', 'builtin.blank', '1.0.0'],
     ]);
     const [inf, mes, vie] = o.rows as [PortfolioProjectRow, PortfolioProjectRow, PortfolioProjectRow];

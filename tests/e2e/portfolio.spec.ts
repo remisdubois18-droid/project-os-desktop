@@ -7,6 +7,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays, formatDateFr } from '../../src/core/domain/dates';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 
 async function createProject(page: Page, method: RegExp, name: string): Promise<void> {
@@ -41,10 +43,23 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Portefeuille'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
+  // Méthodes d'exemple (risques, budget et charge non validés) importées explicitement : les méthodes fournies ne les
+  // contiennent pas tant qu'un humain n'a pas décidé des échelles et seuils.
+  await page.evaluate(
+    async (definitions) => {
+      const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+      for (const definition of definitions) {
+        const r = await b.invoke('methods.importDefinition', { definition });
+        if (!r.ok) throw new Error(r.error.message);
+      }
+    },
+    [pilotageSimpleMethod(), pilotagePhasesMethod()],
+  );
+
   // Deux projets de méthodes différentes, une action chacun (même ressource, même semaine).
-  await createProject(page, /Méthode simple/, 'Infrastructure');
+  await createProject(page, /Méthode simple — exemple de pilotage/, 'Infrastructure');
   await createAction(page, 'Installer les serveurs', { due: upDue, who: 'Claire', load: '3' });
-  await createProject(page, /Méthode par phases/, 'Messagerie');
+  await createProject(page, /Méthode par phases — exemple de pilotage/, 'Messagerie');
   await createAction(page, 'Basculer la messagerie', { start: downStart, due: addDays(today, 30), who: 'Claire', load: '4' });
 
   // Dépendance entre projets depuis l'onglet « Dépendances » du projet aval.

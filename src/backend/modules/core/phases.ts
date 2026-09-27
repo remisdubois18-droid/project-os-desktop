@@ -14,6 +14,7 @@ import type {
   Project,
 } from '../../../core/contracts/entities';
 import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/method';
+import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
 import { evaluateMilestone } from '../../../core/domain/phases';
 import { parseJson } from '../../util/json';
@@ -27,6 +28,7 @@ interface PhaseRow {
   status: PhaseStatus;
   entered_at: string | null;
   exited_at: string | null;
+  planned_end: string | null;
 }
 
 interface DecisionRow {
@@ -126,7 +128,7 @@ export class PhaseService {
     const rows = this.rows(projectId);
     const phases: PhaseState[] = def.phases.map((p) => {
       const r = rows.find((x) => x.phase_key === p.key);
-      return { key: p.key, label: p.label, status: r?.status ?? 'pending', enteredAt: r?.entered_at ?? null, exitedAt: r?.exited_at ?? null };
+      return { key: p.key, label: p.label, status: r?.status ?? 'pending', enteredAt: r?.entered_at ?? null, exitedAt: r?.exited_at ?? null, plannedEnd: r?.planned_end ?? null };
     });
     const current = def.phases.find((p) => p.key === fresh.currentPhase);
     const checks = current ? this.checks(fresh, def, current.exit, current.key) : [];
@@ -139,6 +141,39 @@ export class PhaseService {
       derogable: current?.exit?.derogable ?? false,
       decisions: this.decisions(projectId).filter((d) => d.phaseKey !== null),
     };
+  }
+
+  /** Planification du jalon de sortie d'une phase (demande F-3) : date prévue, modifiable tant que la phase n'est pas passée. */
+  plan(params: { projectId: string; phaseKey: string; plannedEnd: string | null }): PhaseOverview {
+    this.s.tx(() => {
+      const project = this.s.projects.get(params.projectId);
+      this.s.projects.assertWritable(project);
+      const def = this.s.projects.methodOf(project);
+      const phase = def.phases.find((p) => p.key === params.phaseKey);
+      if (!phase) throw new PosError('VALIDATION', `Phase inconnue pour la méthode du projet : ${params.phaseKey}.`);
+      if (params.plannedEnd !== null && !isIsoDate(params.plannedEnd)) throw new PosError('VALIDATION', 'Date prévue invalide.');
+      this.sync(project, def);
+      const row = this.rows(project.id).find((r) => r.phase_key === phase.key)!;
+      if (row.status === 'passed') throw new PosError('VALIDATION', `La phase « ${phase.label} » est déjà passée : son jalon n'est plus planifiable.`);
+      if (row.planned_end === params.plannedEnd) return;
+      this.s.db.run('UPDATE project_phases SET planned_end = ? WHERE project_id = ? AND phase_key = ?', params.plannedEnd, project.id, phase.key);
+      const milestone = phase.exit?.label ?? `Fin de la phase « ${phase.label} »`;
+      this.s.record({
+        projectId: project.id,
+        entityKind: 'project',
+        entityId: project.id,
+        action: 'milestone_planned',
+        changes: [{ field: `phases.${phase.key}.plannedEnd`, before: row.planned_end, after: params.plannedEnd }],
+        data: {
+          phaseKey: phase.key,
+          summary:
+            params.plannedEnd === null
+              ? `Jalon « ${milestone} » : date prévue retirée`
+              : `Jalon « ${milestone} » prévu le ${formatDateFr(params.plannedEnd)}${row.planned_end ? ` (au lieu du ${formatDateFr(row.planned_end)})` : ''}`,
+        },
+      });
+    });
+    return this.overview(params.projectId);
   }
 
   private recordDecision(project: Project, phaseKey: string | null, kind: MilestoneDecisionKind, comment: string | null, reserves: string | null, checks: CheckResult[]): string {
