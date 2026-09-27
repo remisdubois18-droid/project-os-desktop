@@ -165,3 +165,22 @@ describe('propositions et validation humaine (D-08, socle UC-33/35)', () => {
     expect(await app.call('items.list', { projectId })).toHaveLength(0);
   });
 });
+
+describe('corrélation des événements d’une opération d’ensemble (demande H-4)', () => {
+  it('mise à jour et transition acceptent un correlationId côté service ; l’API publique le refuse', async () => {
+    const a = await app.call('items.create', { projectId, typeKey: 'action', title: 'Importée' });
+    const items = app.requireSession().items;
+    const u = items.update({ id: a.id, rev: a.rev, title: 'Importée et complétée', correlationId: 'lot-1' });
+    items.transition({ id: a.id, rev: u.rev, to: 'en_cours', correlationId: 'lot-1' });
+    const hist = await app.call('history.list', { entityId: a.id });
+    expect(hist.map((h) => [h.action, h.correlationId])).toEqual([
+      ['transitioned', 'lot-1'],
+      ['updated', 'lot-1'],
+      ['created', null],
+    ]);
+    // Sans l'option, rien ne change ; et l'API n'expose pas ce paramètre.
+    const t = await app.call('items.update', { id: a.id, rev: 3, title: 'Titre final' });
+    expect((await app.call('history.list', { entityId: a.id }))[0]!.correlationId).toBeNull();
+    await expect(app.call('items.update', { id: a.id, rev: t.rev, title: 'X', correlationId: 'lot-2' } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+});
