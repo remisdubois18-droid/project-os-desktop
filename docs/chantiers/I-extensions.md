@@ -367,3 +367,8 @@ l'archive compressée n'est connue qu'après écriture (refus tracé, aucune arc
 | NOUVEAU-R4-5 | M2 : identifiant dérivé de la clé et de la version ; M6 : limite de 20 Mo ; M11 : méthodes comptées (cas témoin sans la méthode) ; M12 : identifiant de plus de 80 caractères refusé à la lecture | intégration « M2 », « M6, M11 » ; unitaire « M12 » |
 | EC-33 | Dialogue : « Retirer les métadonnées identifiantes de « modèle » (auteur, société…) », paragraphe sans « non anonymisé », avertissement sur le contenu visible ; historique : « métadonnées identifiantes retirées de N modèle(s) » ; plan d'installation : invitation à relire le contenu visible ; commentaires et contrat sans « anonymisé » pour ce retrait | intégration « EC-33 » (résumé, plan) ; e2e (avertissement du dialogue, aucun « Anonymiser ») |
 | Fiche | Phrases nuancées (NOUVEAU-R3-1, NOUVEAU-R3-2) ; compte rendu final à jour | relecture |
+
+**Vérifications de la relance 5** (après `git fetch --all --prune` et fusion de `origin/claude/cool-curie-c6snmd`, tête
+`d139862`, 2026-09-27T07:31:51Z) : `npm run verify` code 0 (vitest 633 réussis / 4 ignorés ; e2e 44 réussis) ;
+`npm run licenses` code 0 ; `npm run overlaps -- --chantier I` code 0, « aucun chevauchement trouvé » (seul constat :
+`STATUT_CONTRADICTOIRE` attendu, commits de la relance 5 non encore intégrés). Aucune question ouverte de I.
