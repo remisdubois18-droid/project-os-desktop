@@ -1,7 +1,7 @@
 # Boîte de réception des questions
 
 Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche de référence
-`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-27T03:04Z.
+`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-27T22:1xZ.
 
 - **Posée par … commit** : pour les questions de la coordination (`R-…`), le commit est celui qui a ajouté ce fichier
   (`git log --diff-filter=A -- docs/coordination/QUESTIONS.md`).
@@ -14,106 +14,77 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
   étant fermés par la coordination (EC-15, EC-10, EC-11, EC-21, EC-22). Pour G-1, D-B1, D-B3 et D-8, ce passage aurait
   dû accompagner la fermeture de l'écart (`c6630ad`, `12d9b60`, `cbcb381`) : il est fait avec retard.
 
-## Synthèse au 2026-09-27T03:04Z
+- Mise à jour du 2026-09-27 au soir (vers 22:1xZ) : vos décisions reçues vers 21:50Z–22:06Z sont consignées
+  (rapports `reponses/REP-20260927-2150-*`, `REP-20260927-2200-R-03`, `REP-20260927-2203-R-02`, `REP-20260927-2203-R-03`,
+  `REP-20260927-2206-*`). R-01 à R-15, R-17 à R-19 et CTRL-5 ne sont plus en attente : `répondue` (travaux à venir)
+  ou `traitée` (état du code conforme ou consigne appliquée). Les détails encore à préciser deviennent les questions de
+  suivi R-20 à R-30, en attente d'une réponse du propriétaire. Aucune fonction nouvelle n'est livrée par cette
+  consignation.
+
+## Synthèse au 2026-09-27T22:1xZ
 
 | Statut | Nombre | ID |
 |---|---|---|
-| `en attente d'une réponse` — propriétaire | 19 | R-01 à R-15, R-17 à R-19 ; CTRL-5 (consigne à ajouter à `CLAUDE.md`, document du propriétaire) |
+| `en attente d'une réponse` — propriétaire | 11 | R-20 à R-30 (questions de suivi des décisions du 2026-09-27 au soir) |
 | `en attente d'une réponse` — coordination | 0 | — |
-| `répondue` | 19 | R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, F-10, F-11 ; J-2 |
-| `traitée` | 69 | 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, E-8, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 ; I-1 à I-4 ; J-1, J-3, J-4 |
+| `répondue` | 33 | R-01 à R-06, R-09, R-11, R-12, R-14, R-15, R-17 à R-19 ; R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, F-10, F-11 ; J-2 |
+| `traitée` | 74 | R-07, R-08, R-10, R-13, CTRL-5 ; 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, E-8, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 ; I-1 à I-4 ; J-1, J-3, J-4 |
 | `rattachée` | 28 | 15 questions de l'historique, D-Q4, D-Q5, D-Q8, D-Q9 ; A-12, C-6, E-Q4 à E-Q8, F-8, F-12 |
 | `sans objet` | 3 | D-Q3, C-9, E-9 |
 
-Total : 138 identifiants (53 de l'historique, R-01 à R-19, G-1 à G-3, H-1 à H-6, D-7 à D-10, D-Q4 à D-Q14, les
+Total : 149 identifiants (53 de l'historique, R-01 à R-30, G-1 à G-3, H-1 à H-6, D-7 à D-10, D-Q4 à D-Q14, les
 34 questions reçues le 2026-09-27 à 01:25Z, I-1 à I-4 et J-1 à J-4 ; R-17 à R-19 ajoutées au lancement de la vague 6). Travaux restants des questions `répondue` : `ECARTS.md` (colonne
 « Dépend de »).
 
 ## Questions en attente d'une réponse — propriétaire
 
-Options, recommandation, conséquences et retour arrière : `REGISTRE_DECISIONS.md`, à l'entrée de même ID. Aucune
-recommandation n'est une décision. Les chantiers poursuivent leurs tâches indépendantes.
+Questions de suivi des décisions du 2026-09-27 au soir. Pour toutes : `Statut : en attente d'une réponse`,
+`Répondant attendu : propriétaire`, `Pris en charge par : aucune`, `Session destinataire : session_01DicSTsgHcvBZyier39WbgU`, posées par la
+coordination (session session_01DicSTsgHcvBZyier39WbgU, branche claude/cool-curie-c6snmd, commit : celui qui ajoute ces lignes, 2026-09-27T22:1xZ),
+`Réponse en vigueur : aucune`. Contexte, recommandation et conception : `REGISTRE_DECISIONS.md` (section « Questions
+de suivi ») et `docs/conception/`. Les travaux indépendants continuent.
 
-### R-01 — Périmètre de la première version Windows
-- Statut : en attente d'une réponse
-- Répondant attendu : propriétaire
-- Pris en charge par : aucune
-- Posée par : coordination — session session_01DicSTsgHcvBZyier39WbgU — branche claude/cool-curie-c6snmd — commit : ajout de ce fichier — 2026-09-27T00:20Z
-- Session destinataire : session_01DicSTsgHcvBZyier39WbgU
-- Question exacte : « Quel périmètre pour la première version Windows : (a) pilote individuel et local complet, (b) sans le Studio, (c) attendre l'import et les droits ? »
-- Bloqué : la diffusion d'une version, pas le développement
-- Peut continuer : tout le développement ; la recette Windows
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+| ID | Précise | Question exacte | Bloqué | Peut continuer |
+|---|---|---|---|---|
+| R-20 | R-02 | « Validez-vous l'inventaire et la matrice des formats de `docs/conception/FORMATS.md` ? Quels produits vendus à part des suites inclure (planification de projet, diagrammes, publication, notes) ? » | l'ordre définitif des lots Formats | FMT-0 à FMT-3 |
+| R-21 | R-03 | « Quelle matrice exacte des rôles et des droits : qui lit, crée, modifie, valide, publie, administre, par espace et par projet ? » | la finalisation du lot C2 | C1, C2 avec une matrice proposée configurable |
+| R-22 | R-03 | « Pour l'hébergement cloud : qui l'exploite (vous, chaque équipe, un prestataire) ; quelles exigences de localisation, de sécurité et de conservation des données ; comment éviter toute dépendance obligatoire à un abonnement ? » | le déploiement cloud (C6) | C1 à C5, hébergement local |
+| R-23 | R-04 | « Pour la transcription : moteur local, externe ou les deux au choix ; consentement des participants ; durée de conservation ; confidentialité ? » | P3, P4 | P1 |
+| R-24 | R-05 | « Quel nom final ? Faut-il signer l'installateur (certificat, identité juridique de l'éditeur) ? » | la diffusion | tout le développement |
+| R-25 | R-09 | « Quelles conditions la licence propriétaire doit-elle traduire (usages permis, revente par des tiers, gratuité ou vente, juridiction) ? Quel professionnel du droit rédige le texte ? » | la diffusion | tout le développement |
+| R-26 | R-18 | « Quels outils connecter en priorité, avec quels comptes, et quelles données échanger dans chaque sens ? » | P2 | P1 |
+| R-27 | R-19 | « Quels fournisseurs d'assistants envisagez-vous, et à quelles conditions (données envoyées, consentement, coût) ? » | P5 | P1 |
+| R-28 | R-06 | « La coordination propose une bibliothèque générique de modèles de workflow : souhaitez-vous en ajouter ou en retirer ? » | rien | la bibliothèque proposée (modifiable) |
+| R-29 | R-17 | « Qui accorde une permission à une extension (chaque utilisateur, un administrateur de l'espace) ? La signature d'un éditeur est-elle exigée ou seulement affichée ? » | X3 | X1, X2 |
+| R-30 | R-01 | « Validez-vous la définition révisée de la version diffusable proposée dans `docs/DELIVERY_PLAN.md` ? » | la planification de la sortie | tout le développement |
 
-### R-02 — Format documentaire prioritaire et sources des modèles officiels
-- Statut : en attente d'une réponse
-- Répondant attendu : propriétaire
-- Pris en charge par : aucune
-- Posée par : coordination — session session_01DicSTsgHcvBZyier39WbgU — branche claude/cool-curie-c6snmd — commit : ajout de ce fichier — 2026-09-27T00:20Z (reprend D-Q1, D-Q4, D-Q8)
-- Session destinataire : session_01DicSTsgHcvBZyier39WbgU
-- Question exacte : « Confirmez-vous DOCX comme premier format ? Qui fournit les modèles officiels de votre organisation, pour quels documents et quand ? »
-- Bloqué : tout pack de modèles officiels
-- Peut continuer : modèles génériques (R-16), autres formats par adaptateur
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+## Réponses du propriétaire du 2026-09-27 au soir
 
-### R-03 — Usage individuel ou collaboration ; identité et droits
-- Statut : en attente d'une réponse
-- Répondant attendu : propriétaire
-- Pris en charge par : aucune
-- Posée par : coordination — session session_01DicSTsgHcvBZyier39WbgU — branche claude/cool-curie-c6snmd — commit : ajout de ce fichier — 2026-09-27T00:20Z (reprend A-Q3, C-Q3, E-5, E-Q2)
-- Session destinataire : session_01DicSTsgHcvBZyier39WbgU
-- Question exacte : « V1 individuelle (un utilisateur par espace), espace partagé en réseau, comptes et rôles locaux, ou serveur ? Qui peut consulter le journal, publier un compte rendu, valider un document ? »
-- Bloqué : UC-36 (droits) et tout usage d'équipe
-- Peut continuer : usage individuel ; préparation technique (identifiants, journal, révisions)
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+Rapports complets dans `reponses/`. « Répondue » : décision consignée, travaux à venir ; « traitée » : état du code
+conforme ou consigne appliquée. Posées par la coordination (session session_01DicSTsgHcvBZyier39WbgU, 2026-09-27T00:20Z ; R-17 à R-19 au lancement
+de la vague 6 ; CTRL-5 par la session de contrôle). Session destinataire : session_01DicSTsgHcvBZyier39WbgU (chantiers clos).
 
-### R-04 — Audio et transcription ; confidentialité et conservation
-- Statut : en attente d'une réponse
-- Répondant attendu : propriétaire
-- Pris en charge par : aucune
-- Posée par : coordination — session session_01DicSTsgHcvBZyier39WbgU — branche claude/cool-curie-c6snmd — commit : ajout de ce fichier — 2026-09-27T00:20Z (reprend C-Q1)
-- Session destinataire : session_01DicSTsgHcvBZyier39WbgU
-- Question exacte : « Faut-il un enregistrement audio et une transcription ? Si oui : local ou externe, consentement, durée de conservation ? »
-- Bloqué : UC-31 et la partie audio d'UC-30 (voir `ECARTS.md`)
-- Peut continuer : comptes rendus saisis
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
-
-### R-05 — Nom, signature du code, mise à jour
-- Statut : en attente d'une réponse
-- Répondant attendu : propriétaire
-- Pris en charge par : aucune
-- Posée par : coordination — session session_01DicSTsgHcvBZyier39WbgU — branche claude/cool-curie-c6snmd — commit : ajout de ce fichier — 2026-09-27T00:20Z
-- Session destinataire : session_01DicSTsgHcvBZyier39WbgU
-- Question exacte : « Quel nom commercial ? Faut-il signer l'installateur (certificat) ? Mise à jour manuelle ou automatique ? »
-- Bloqué : une diffusion au-delà de quelques pilotes
-- Peut continuer : pilote sous le nom provisoire, non signé
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
-
-### R-06 à R-15, R-17 à R-19 — Autres sujets
-Une ligne par ID. Pour toutes : `Répondant attendu : propriétaire`, `Pris en charge par : aucune`,
-`Réponse en vigueur : aucune`, posées par la coordination (même session, branche et commit que R-01). Options et
-recommandation au registre.
-
-| ID | Statut | Session destinataire | Question exacte | Reprend | Bloqué | Peut continuer |
-|---|---|---|---|---|---|---|
-| R-06 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Quelles échelles et quels seuils pour les risques, le budget et la charge, ou aucune valeur par défaut ? » | E-1, E-Q1 | risques et budget dans les méthodes fournies | exemple applicable explicitement |
-| R-07 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Faut-il un cycle documentaire par défaut ? Que faire d'une nouvelle version d'un document validé ? » | D-1, D-Q2, D-Q5 | type Document dans les méthodes fournies | signal « à examiner », sans changement de statut |
-| R-08 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Confirmez-vous la stack Electron, TypeScript, React, SQLite intégré ? » | A1 | diffusion | tout |
-| R-09 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Sous quelle licence diffuser le produit ? » | A3 | diffusion hors de votre organisation | tout |
-| R-10 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « La vérification Windows se fait-elle par une recette sur votre poste à chaque version candidate ? » | A2, D-Q9 | l'annonce « vérifié sous Windows » | construction dans le Cloud |
-| R-11 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Garder la date prévue facultative des jalons de phase ? » | F-3 | rien | fonction en place, retirable |
-| R-12 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Capacité par projet ou partagée : laquelle fait foi ? » | F-4 | unification des capacités | les deux coexistent |
-| R-13 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Quels types de réunion par défaut ? » | C-Q2 | types plus riches | types génériques du module |
-| R-14 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Restaurer comme copie ? Purger des sauvegardes automatiques, au-delà de combien ? » | A-Q1, A-Q2 | toute purge | sauvegardes toutes conservées |
-| R-15 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Quelles méthodes et quels modèles d'organisation fournir en pack, à partir de quelles sources officielles ? » | A7 | tout pack d'organisation | méthodes génériques |
-| R-17 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Une extension peut-elle exécuter du code, et si oui avec quelles garanties (processus isolé, permissions accordées, signature) ? » | revue du lancement de I (2026-09-27) | extensions exécutant du code | extensions déclaratives (chantier I) |
-| R-18 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Quels outils externes connecter en priorité, et un connecteur réseau (compte, données échangées) est-il souhaité ? » | revue du lancement de J (2026-09-27) | connecteurs réseau | connecteurs par fichiers (chantier J) |
-| R-19 | en attente d'une réponse | session_01DicSTsgHcvBZyier39WbgU | « Faut-il des assistants IA ? Si oui : local ou service externe, quelles données envoyées, quel consentement ? » | UC-40, UC-41 | assistants IA, fournisseurs de modèles | tout le reste (produit complet sans IA) |
+| ID | Statut | Réponse en vigueur | Historique des réponses | Suivi | Travaux (écart) |
+|---|---|---|---|---|---|
+| R-01 | répondue | REP-20260927-2150-R-01 | idem | R-30 | feuille de route révisée (faite) ; chantiers à lancer |
+| R-02 | répondue | REP-20260927-2150-R-02 et REP-20260927-2203-R-02 (précision des opérations) | 2150 (décision), 2203 (précision) | R-20 | chantier Formats (EC-05) |
+| R-03 | répondue | REP-20260927-2150-R-03, REP-20260927-2200-R-03 (plusieurs ordinateurs), REP-20260927-2203-R-03 (choix local ou cloud) | 2150, 2200, 2203 | R-21, R-22 | chantiers Collaboration et Hébergements (EC-03, EC-34) |
+| R-04 | répondue | REP-20260927-2150-R-04 | idem | R-23 | chantier Fournisseurs (EC-04) |
+| R-05 | répondue | REP-20260927-2150-R-05 | idem | R-24 | aucune avant R-24 |
+| R-06 | répondue | REP-20260927-2150-R-06 | idem | R-28 | bibliothèque de modèles de workflow (EC-37) |
+| R-07 | traitée | REP-20260927-2150-R-07 | idem | — | état conforme |
+| R-08 | traitée | REP-20260927-2150-R-08 | idem | — | ADR-0001 et ADR-0002 confirmés |
+| R-09 | répondue | REP-20260927-2150-R-09 | idem | R-25 | texte juridique avant diffusion |
+| R-10 | traitée | REP-20260927-2150-R-10 | idem | — | recette Windows à exécuter (EC-01, EC-02) |
+| R-11 | répondue | REP-20260927-2206-R-11 | 2150 (précisions demandées), 2206 (décision) | — | date suggérée par la méthode (EC-38) |
+| R-12 | répondue | REP-20260927-2150-R-12 | idem | — | indication de la capacité utilisée (EC-36) |
+| R-13 | traitée | REP-20260927-2150-R-13 | idem | — | état conforme |
+| R-14 | répondue | REP-20260927-2150-R-14 | idem | — | restaurer comme copie (EC-35) |
+| R-15 | répondue | REP-20260927-2206-R-15 | 2150 (précisions demandées), 2206 (décision) | — | packs à grain fin (EC-39) |
+| R-17 | répondue | REP-20260927-2206-R-17 | 2150 (précisions demandées), 2206 (décision) | R-29 | chantier Extensions exécutables (EC-40) |
+| R-18 | répondue | REP-20260927-2150-R-18 | idem | R-26 | chantier Fournisseurs (EC-41) |
+| R-19 | répondue | REP-20260927-2150-R-19 | idem | R-27 | chantier Fournisseurs (EC-42) |
+| CTRL-5 | traitée | REP-20260927-2150-CTRL-5 | idem | — | consigne ajoutée à `CLAUDE.md` |
 
 ## Réponses du 2026-09-27T00:40Z aux questions prises en charge
 
@@ -161,7 +132,7 @@ la coordination) ; sans envoi (chantiers clos ; la session de contrôle a désig
 
 Correction du 2026-09-27T01:50Z : la colonne « Pris en charge par » indiquait « depuis 2026-09-27T01:40Z », heure
 postérieure au commit qui l'a inscrite (`6a86aa0`, 01:33Z). La prise en charge date de 01:33Z ; les questions sont
-depuis répondues ou traitées, sauf CTRL-5 (propriétaire).
+depuis répondues ou traitées ; CTRL-5 est traitée depuis la décision du propriétaire du 2026-09-27 au soir.
 
 | ID | Statut | Répondant attendu | Pris en charge par | Session destinataire | Posée par (chantier · session · branche · commit) | Objet | Rattachée à | Réponse en vigueur |
 |---|---|---|---|---|---|---|---|---|
@@ -193,7 +164,7 @@ depuis répondues ou traitées, sauf CTRL-5 (propriétaire).
 | CTRL-2 | traitée | coordination | — | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Deux règles communes à ajouter aux règles des chantiers | — | REP-20260927-0150-CTRL-2 |
 | CTRL-3 | traitée | coordination | — | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Annoter les lettres de modules de `docs/ANALYSE.md` §4 | — | REP-20260927-0150-CTRL-3 |
 | CTRL-4 | traitée | coordination | — | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | `docs/STATUS.md` : responsable d’UC-11 et sens de la colonne | — | REP-20260927-0150-CTRL-4 |
-| CTRL-5 | en attente d'une réponse | propriétaire | aucune | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Ajouter une consigne à la section « Construction » de `CLAUDE.md` (document du propriétaire) | — | aucune |
+| CTRL-5 | traitée | propriétaire | coordination (2026-09-27, soir) | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Ajouter une consigne à la section « Construction » de `CLAUDE.md` (document du propriétaire) | — | REP-20260927-2150-CTRL-5 (consigne ajoutée) |
 | CTRL-6 | traitée | coordination | — | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Lignes « UC » des fiches G et E | — | REP-20260927-0150-CTRL-6 |
 | CTRL-7 | traitée | coordination | — | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Consigner les relances de A, C, E, F et corriger EC-19 | — | REP-20260927-0150-CTRL-7 |
 | CTRL-8 | traitée | coordination | — | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Contrôle statique des chevauchements dans `npm run check` (deux scripts) | — | REP-20260927-0150-CTRL-8 |
@@ -235,6 +206,95 @@ pour J-1 à J-4, introduites par `4171db6` (03:06:25Z) ; l'heure du commit fait 
 - Statut : traitée
 - Réponse en vigueur : REP-20260927-0020-F-7 (hypothèse technique réversible, coordination)
 - Historique des réponses : REP-20260926-2327-F-7 (« non retenue », remplacée)
+
+## Archive — questions R-01 à R-19 telles que posées (état au 2026-09-27T03:04Z, avant les décisions du soir)
+
+Conservées pour l'historique ; statuts et réponses en vigueur : section « Réponses du propriétaire du 2026-09-27 au
+soir » ci-dessus.
+
+Options, recommandation, conséquences et retour arrière : `REGISTRE_DECISIONS.md`, à l'entrée de même ID. Aucune
+recommandation n'est une décision. Les chantiers poursuivent leurs tâches indépendantes.
+
+#### R-01 — Périmètre de la première version Windows
+- Statut : archivée — répondue le 2026-09-27 au soir (était : en attente)
+- Répondant attendu : propriétaire
+- Pris en charge par : aucune
+- Posée par : coordination — session session_01DicSTsgHcvBZyier39WbgU — branche claude/cool-curie-c6snmd — commit : ajout de ce fichier — 2026-09-27T00:20Z
+- Session destinataire : session_01DicSTsgHcvBZyier39WbgU
+- Question exacte : « Quel périmètre pour la première version Windows : (a) pilote individuel et local complet, (b) sans le Studio, (c) attendre l'import et les droits ? »
+- Bloqué : la diffusion d'une version, pas le développement
+- Peut continuer : tout le développement ; la recette Windows
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+#### R-02 — Format documentaire prioritaire et sources des modèles officiels
+- Statut : archivée — répondue le 2026-09-27 au soir (était : en attente)
+- Répondant attendu : propriétaire
+- Pris en charge par : aucune
+- Posée par : coordination — session session_01DicSTsgHcvBZyier39WbgU — branche claude/cool-curie-c6snmd — commit : ajout de ce fichier — 2026-09-27T00:20Z (reprend D-Q1, D-Q4, D-Q8)
+- Session destinataire : session_01DicSTsgHcvBZyier39WbgU
+- Question exacte : « Confirmez-vous DOCX comme premier format ? Qui fournit les modèles officiels de votre organisation, pour quels documents et quand ? »
+- Bloqué : tout pack de modèles officiels
+- Peut continuer : modèles génériques (R-16), autres formats par adaptateur
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+#### R-03 — Usage individuel ou collaboration ; identité et droits
+- Statut : archivée — répondue le 2026-09-27 au soir (était : en attente)
+- Répondant attendu : propriétaire
+- Pris en charge par : aucune
+- Posée par : coordination — session session_01DicSTsgHcvBZyier39WbgU — branche claude/cool-curie-c6snmd — commit : ajout de ce fichier — 2026-09-27T00:20Z (reprend A-Q3, C-Q3, E-5, E-Q2)
+- Session destinataire : session_01DicSTsgHcvBZyier39WbgU
+- Question exacte : « V1 individuelle (un utilisateur par espace), espace partagé en réseau, comptes et rôles locaux, ou serveur ? Qui peut consulter le journal, publier un compte rendu, valider un document ? »
+- Bloqué : UC-36 (droits) et tout usage d'équipe
+- Peut continuer : usage individuel ; préparation technique (identifiants, journal, révisions)
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+#### R-04 — Audio et transcription ; confidentialité et conservation
+- Statut : archivée — répondue le 2026-09-27 au soir (était : en attente)
+- Répondant attendu : propriétaire
+- Pris en charge par : aucune
+- Posée par : coordination — session session_01DicSTsgHcvBZyier39WbgU — branche claude/cool-curie-c6snmd — commit : ajout de ce fichier — 2026-09-27T00:20Z (reprend C-Q1)
+- Session destinataire : session_01DicSTsgHcvBZyier39WbgU
+- Question exacte : « Faut-il un enregistrement audio et une transcription ? Si oui : local ou externe, consentement, durée de conservation ? »
+- Bloqué : UC-31 et la partie audio d'UC-30 (voir `ECARTS.md`)
+- Peut continuer : comptes rendus saisis
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+#### R-05 — Nom, signature du code, mise à jour
+- Statut : archivée — répondue le 2026-09-27 au soir (était : en attente)
+- Répondant attendu : propriétaire
+- Pris en charge par : aucune
+- Posée par : coordination — session session_01DicSTsgHcvBZyier39WbgU — branche claude/cool-curie-c6snmd — commit : ajout de ce fichier — 2026-09-27T00:20Z
+- Session destinataire : session_01DicSTsgHcvBZyier39WbgU
+- Question exacte : « Quel nom commercial ? Faut-il signer l'installateur (certificat) ? Mise à jour manuelle ou automatique ? »
+- Bloqué : une diffusion au-delà de quelques pilotes
+- Peut continuer : pilote sous le nom provisoire, non signé
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+##### R-06 à R-15, R-17 à R-19 — Autres sujets
+Une ligne par ID. Pour toutes : `Répondant attendu : propriétaire`, `Pris en charge par : aucune`,
+`Réponse en vigueur : aucune`, posées par la coordination (même session, branche et commit que R-01). Options et
+recommandation au registre.
+
+| ID | Statut | Session destinataire | Question exacte | Reprend | Bloqué | Peut continuer |
+|---|---|---|---|---|---|---|
+| R-06 | archivée — répondue le 2026-09-27 au soir (était : en attente) | session_01DicSTsgHcvBZyier39WbgU | « Quelles échelles et quels seuils pour les risques, le budget et la charge, ou aucune valeur par défaut ? » | E-1, E-Q1 | risques et budget dans les méthodes fournies | exemple applicable explicitement |
+| R-07 | archivée — répondue le 2026-09-27 au soir (était : en attente) | session_01DicSTsgHcvBZyier39WbgU | « Faut-il un cycle documentaire par défaut ? Que faire d'une nouvelle version d'un document validé ? » | D-1, D-Q2, D-Q5 | type Document dans les méthodes fournies | signal « à examiner », sans changement de statut |
+| R-08 | archivée — répondue le 2026-09-27 au soir (était : en attente) | session_01DicSTsgHcvBZyier39WbgU | « Confirmez-vous la stack Electron, TypeScript, React, SQLite intégré ? » | A1 | diffusion | tout |
+| R-09 | archivée — répondue le 2026-09-27 au soir (était : en attente) | session_01DicSTsgHcvBZyier39WbgU | « Sous quelle licence diffuser le produit ? » | A3 | diffusion hors de votre organisation | tout |
+| R-10 | archivée — répondue le 2026-09-27 au soir (était : en attente) | session_01DicSTsgHcvBZyier39WbgU | « La vérification Windows se fait-elle par une recette sur votre poste à chaque version candidate ? » | A2, D-Q9 | l'annonce « vérifié sous Windows » | construction dans le Cloud |
+| R-11 | archivée — répondue le 2026-09-27 au soir (était : en attente) | session_01DicSTsgHcvBZyier39WbgU | « Garder la date prévue facultative des jalons de phase ? » | F-3 | rien | fonction en place, retirable |
+| R-12 | archivée — répondue le 2026-09-27 au soir (était : en attente) | session_01DicSTsgHcvBZyier39WbgU | « Capacité par projet ou partagée : laquelle fait foi ? » | F-4 | unification des capacités | les deux coexistent |
+| R-13 | archivée — répondue le 2026-09-27 au soir (était : en attente) | session_01DicSTsgHcvBZyier39WbgU | « Quels types de réunion par défaut ? » | C-Q2 | types plus riches | types génériques du module |
+| R-14 | archivée — répondue le 2026-09-27 au soir (était : en attente) | session_01DicSTsgHcvBZyier39WbgU | « Restaurer comme copie ? Purger des sauvegardes automatiques, au-delà de combien ? » | A-Q1, A-Q2 | toute purge | sauvegardes toutes conservées |
+| R-15 | archivée — répondue le 2026-09-27 au soir (était : en attente) | session_01DicSTsgHcvBZyier39WbgU | « Quelles méthodes et quels modèles d'organisation fournir en pack, à partir de quelles sources officielles ? » | A7 | tout pack d'organisation | méthodes génériques |
+| R-17 | archivée — répondue le 2026-09-27 au soir (était : en attente) | session_01DicSTsgHcvBZyier39WbgU | « Une extension peut-elle exécuter du code, et si oui avec quelles garanties (processus isolé, permissions accordées, signature) ? » | revue du lancement de I (2026-09-27) | extensions exécutant du code | extensions déclaratives (chantier I) |
+| R-18 | archivée — répondue le 2026-09-27 au soir (était : en attente) | session_01DicSTsgHcvBZyier39WbgU | « Quels outils externes connecter en priorité, et un connecteur réseau (compte, données échangées) est-il souhaité ? » | revue du lancement de J (2026-09-27) | connecteurs réseau | connecteurs par fichiers (chantier J) |
+| R-19 | archivée — répondue le 2026-09-27 au soir (était : en attente) | session_01DicSTsgHcvBZyier39WbgU | « Faut-il des assistants IA ? Si oui : local ou service externe, quelles données envoyées, quel consentement ? » | UC-40, UC-41 | assistants IA, fournisseurs de modèles | tout le reste (produit complet sans IA) |
 
 ## Historique des questions antérieures au protocole (53)
 

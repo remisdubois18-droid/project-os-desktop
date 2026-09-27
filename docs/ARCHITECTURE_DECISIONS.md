@@ -8,7 +8,7 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 
 ## ADR-0001 — Stack desktop : Electron + TypeScript + React
 
-- Date : 2026-09-26 · Statut : **Proposée** (arbitrage A1)
+- Date : 2026-09-26 · Statut : **Confirmée par le propriétaire le 2026-09-27** (R-08 ; auparavant « Proposée », arbitrage A1)
 - Contexte : logiciel installable sur PC Windows, hors ligne, interface pilotée par la configuration (Studio),
   nombreux composants de visualisation (Kanban, planning, calendrier), extensions, collaboration future possible,
   développement par plusieurs sessions Cloud Linux qui doivent pouvoir exécuter et tester l'application.
@@ -34,7 +34,7 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 
 ## ADR-0002 — Persistance : SQLite intégré (`node:sqlite`), un dossier par espace
 
-- Date : 2026-09-26 · Statut : **Proposée**
+- Date : 2026-09-26 · Statut : SQLite **confirmé par le propriétaire le 2026-09-27** (R-08 ; auparavant « Proposée ») ; le dossier par espace reste la copie locale de chaque poste, la synchronisation d'équipe (R-03) est à concevoir (`docs/conception/COLLABORATION.md`)
 - Décision : un espace est un dossier (manifeste JSON + `workspace.sqlite` + `files/`) ; accès SQLite par le module
   intégré de Node/Electron derrière un port `Db` d'une dizaine de méthodes.
 - Alternatives : `better-sqlite3` (MIT, mature, module natif à recompiler pour chaque version d'Electron) ;

@@ -1,6 +1,6 @@
 # Registre des décisions
 
-Mis à jour le 2026-09-27 par la coordination. Protocole, boîte de questions et historique des réponses :
+Mis à jour le 2026-09-27 (22:1xZ) par la coordination, après vos décisions du soir (rapports `reponses/REP-20260927-2150-*`, `-2200-R-03`, `-2203-R-02`, `-2203-R-03`, `-2206-*`). Protocole, boîte de questions et historique des réponses :
 `docs/coordination/README.md`, `QUESTIONS.md`, `reponses/`. **Aucune recommandation ci-dessous n'est une décision** : l'état d'un
 sujet ne devient « confirmé » que sur votre réponse explicite. États : **proposé** (recommandation en attente de
 votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant que vous n'avez pas répondu).
@@ -9,6 +9,9 @@ votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant
 ## Déjà confirmé par vous (consignes explicites)
 
 - Aucune dépendance obligatoire à un serveur, un cloud, un abonnement ou une IA pour les fonctions essentielles.
+  Articulation avec R-03 (2026-09-27) : le travail d'équipe sur plusieurs postes passe par un point de synchronisation
+  **au choix** (hébergement local de l'équipe ou cloud, aucun des deux obligatoire) ; un usage individuel reste sans
+  serveur ; l'autonomie hors ligne est conservée.
 - Aucune règle métier propre à une organisation dans le noyau : une méthodologie d'organisation reste un pack
   facultatif (consignes de `CLAUDE.md` et `docs/DECISIONS.md`). Ces consignes ne limitent jamais ce que l'utilisateur
   peut créer ou importer (R-16).
@@ -16,7 +19,9 @@ votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant
 - Pas de règle métier d'une organisation, de seuils de risques ou de budget, de droits multi-utilisateurs, d'audio ou de
   transcription, ni de nom commercial figés sans votre réponse (2026-09-26). En application, les versions de
   méthodes fournies qui contenaient des seuils et statuts d'exemple ont été **retirées avant toute diffusion**
-  (`CONTRACTS.md`, 2026-09-26).
+  (`CONTRACTS.md`, 2026-09-26). Suite du 2026-09-27 au soir : vous avez répondu pour les seuils (R-06 : aucun seuil
+  imposé), les droits (R-03), l'audio (R-04) et le nom provisoire (R-05) ; la règle métier d'une organisation reste
+  hors du noyau.
 - **Principe directeur — « l'outil ne doit pas limiter l'utilisateur »** (2026-09-26T23:57Z, confirmé le
   2026-09-27T00:26Z). Une limite technique devient un écart à résoudre (`ECARTS.md`) ; elle ne réduit ni le cas
   d'usage ni la vision.
@@ -50,9 +55,188 @@ votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant
     Critères ajoutés à UC-23 et UC-24 ; travaux livrés par le chantier D (LIV-20260927-D-R16), intégrés et vérifiés
     sur l'assemblage (`31c6089`, `f1b790d` ; `npm run verify`) ; ouverture dans Word non vérifiée (recette Windows).
 
-## Les cinq décisions à vous soumettre en priorité
+## Décisions du propriétaire du 2026-09-27 au soir — confirmées
 
-### R-01 — Périmètre de la première version Windows — proposé — **bloquant**
+Chaque entrée sépare : **confirmé** (votre décision), **à préciser** (question de suivi, voir `QUESTIONS.md`),
+**recommandation** de la coordination (pas une décision), **état du code** (version de travail 0.6.0, vérifié par
+lecture) et **relance nécessaire** (travaux à venir). Aucune fonction nouvelle n'est livrée par ces consignations.
+Les recommandations antérieures non retenues restent lisibles dans l'historique des rapports.
+
+### R-01 — Version diffusée : application finie avec droits d'équipe — **confirmé**
+- **Confirmé** : aucune diffusion avant une application finie ; droits d'équipe inclus ; le pilote individuel n'est
+  pas le périmètre cible (la recommandation (a) de la coordination n'est pas retenue) ; jalon de sortie à revoir.
+- **À préciser** : R-30 — validation de la définition révisée de la version diffusable (`docs/DELIVERY_PLAN.md`,
+  « Feuille de route révisée »).
+- **État du code** : 0.6.0 = version de travail individuelle, un poste à la fois par espace ; aucun droit.
+- **Relance** : feuille de route révisée (faite) ; chantiers Collaboration, Formats, Fournisseurs, Extensions
+  exécutables à lancer. Rapport : REP-20260927-2150-R-01.
+
+### R-02 — Formats des suites Microsoft et LibreOffice — **confirmé, précisé**
+- **Confirmé** : tous les formats des suites Microsoft et LibreOffice, pas seulement DOCX ; opérations attendues
+  **importer, prévisualiser, générer, exporter** ; **l'édition directe dans Project OS n'est pas demandée** ;
+  couverture large conservée ; matrice format × opération × fidélité ; **aucun format déclaré couvert sans test** ;
+  modèles génériques sans appartenance toujours possibles.
+- **À préciser** : R-20 — inventaire exact (notamment produits vendus à part des suites).
+- **Recommandation** : matrice et plan `docs/conception/FORMATS.md` (lots FMT-0 à FMT-6).
+- **État du code** : DOCX (import, génération, export de modèle testés ; prévisualisation en texte seul) ; XLSX et
+  CSV pour les données ; ICS en export.
+- **Relance** : chantier Formats. Rapports : REP-20260927-2150-R-02, REP-20260927-2203-R-02 (précision des
+  opérations).
+
+### R-03 — Comptes, rôles, travail d'équipe multi-postes — **confirmé, précisé**
+- **Confirmé** : comptes et rôles ; droits d'équipe sans serveur imposé par défaut ; **les membres travaillent sur le
+  même espace depuis plusieurs ordinateurs** (le verrou actuel « un utilisateur par espace sur un poste » ne répond
+  pas à la cible) ; **choix entre hébergement local de l'équipe et hébergement cloud, aucun des deux obligatoire** ;
+  comptes, rôles, synchronisation, travail hors ligne et conflits à concevoir, avec plan de livraison et décisions
+  techniques restantes. Principes conservés sauf indication contraire : autonomie hors ligne, aucune dépendance
+  obligatoire à un abonnement.
+- **À préciser** : R-21 (matrice exacte des rôles et des droits) ; R-22 (hébergement cloud : qui l'exploite,
+  exigences sur les données, condition « sans abonnement obligatoire »).
+- **Recommandation** : `docs/conception/COLLABORATION.md` (copie locale complète sur chaque poste, point de
+  synchronisation identique en local ou en cloud, espace individuel toujours sans serveur, conflits arbitrés et
+  jamais perdus ; lots C1 à C7).
+- **État du code** : aucun compte, aucun rôle, aucun contrôle d'accès ; verrou d'ouverture par poste (reprise guidée,
+  EC-24).
+- **Relance** : chantiers Collaboration (C1 à C5) et Hébergements (C6, C7). Rapports : REP-20260927-2150-R-03,
+  REP-20260927-2200-R-03 (complément multi-postes), REP-20260927-2203-R-03 (choix de l'hébergement).
+
+### R-04 — Audio et transcription — **confirmé (engagé)**
+- **Confirmé** : audio et transcription engagés ; aucun fournisseur figé.
+- **À préciser** : R-23 — moteur, local ou externe, consentement, conservation, confidentialité.
+- **Recommandation** : `docs/conception/FOURNISSEURS.md` (lots P3, P4).
+- **État du code** : aucun audio ; comptes rendus saisis (parcours sans transcription vérifié).
+- **Relance** : chantier Fournisseurs. Rapport : REP-20260927-2150-R-04.
+
+### R-05 — Nom et mises à jour — **confirmé (partiel)**
+- **Confirmé** : « Project OS » provisoire ; mises à jour manuelles au début.
+- **À préciser** : R-24 — nom final et signature du code.
+- **État du code** : installateur non signé, mise à jour manuelle : conforme. Rapport : REP-20260927-2150-R-05.
+
+### R-06 — Aucun seuil imposé ; modèles de workflow prédéfinis au choix — **confirmé**
+- **Confirmé** : aucun seuil imposé de risque, budget ou charge ; configuration libre ; choix possible de modèles
+  de workflow prédéfinis.
+- **À préciser** : R-28 — contenu des modèles prédéfinis (proposition générique de la coordination).
+- **État du code** : aucun seuil dans les méthodes fournies (exemples appliqués seulement explicitement) ; **aucune
+  bibliothèque de modèles de workflow** au Studio.
+- **Relance** : coordination (écart EC-37). Rapport : REP-20260927-2150-R-06.
+
+### R-07 — Aucun cycle documentaire imposé — **confirmé**
+- **État du code** : conforme (cycle d'exemple appliqué seulement explicitement). Rapport : REP-20260927-2150-R-07.
+
+### R-08 — Stack — **confirmé**
+- **Confirmé** : Electron, TypeScript, React, SQLite. ADR-0001 et ADR-0002 confirmés. Rapport : REP-20260927-2150-R-08.
+
+### R-09 — Licence propriétaire — **confirmé**
+- **Confirmé** : licence propriétaire (contrôle du code et de la revente par des tiers) ; commercialisation ou
+  distribution gratuite possibles ; **aucune licence open source appliquée au produit**.
+- **À préciser** : R-25 — conditions pour le texte juridique, à rédiger avec un professionnel du droit avant
+  diffusion (la coordination ne rédige pas de texte juridique).
+- **État du code** : `package.json` : `UNLICENSED`, `private` ; composants tiers permissifs contrôlés par
+  `npm run licenses` : conforme. Rapport : REP-20260927-2150-R-09.
+
+### R-10 — Vérification Windows — **confirmé (consigne antérieure maintenue)**
+- **Confirmé** : construction dans le Cloud, recette sur votre PC Windows ; **l'ouverture réelle dans Word reste un
+  test non fait** (Excel aussi). Rapport : REP-20260927-2150-R-10.
+
+### R-11 — Dates des jalons — **confirmé**
+- **Confirmé** : dates facultatives et modifiables par projet ; un workflow prédéfini peut suggérer une date, que
+  l'utilisateur garde libre de changer ; modifications tracées.
+- **État du code** : date prévue facultative, modifiable tant que la phase n'est pas passée, tracée (conforme) ;
+  **suggestion par un workflow prédéfini non implémentée**.
+- **Relance** : coordination (écart EC-38). Rapports : REP-20260927-2150-R-11 (précisions demandées),
+  REP-20260927-2206-R-11 (décision).
+
+### R-12 — Capacité par projet et partagée — **confirmé**
+- **Confirmé** : les deux coexistent ; indication claire de celle utilisée.
+- **État du code** : les deux existent ; chaque écran nomme la sienne **sans dire laquelle s'applique ni que l'autre
+  existe** (indication incomplète).
+- **Relance** : coordination (écart EC-36). Rapport : REP-20260927-2150-R-12.
+
+### R-13 — Types de réunion génériques et personnalisables — **confirmé**
+- **État du code** : conforme (types déclarés par la méthode, exemples génériques modifiables). Rapport :
+  REP-20260927-2150-R-13.
+
+### R-14 — Restaurer comme copie ; aucune purge automatique sans choix explicite — **confirmé**
+- **État du code** : aucune purge (conforme) ; restauration avec le **même identifiant** que l'original : « comme
+  copie » **non implémenté**.
+- **Relance** : coordination (écart EC-35). Rapport : REP-20260927-2150-R-14.
+
+### R-15 — Packs créés et partagés par les utilisateurs, sans appartenance obligatoire — **confirmé**
+- **Confirmé** : les utilisateurs créent, versionnent et partagent des packs de workflows, formulaires et modèles,
+  sans appartenance obligatoire ; installation et évolution sans effacer ni imposer des éléments personnalisés.
+- **État du code** : packs de méthode et extensions déclaratives (création, versions immuables, jamais de
+  remplacement, désinstallation sans retrait) ; **packs à grain fin (workflow, formulaire) non implémentés**.
+- **Relance** : écart EC-39. Rapports : REP-20260927-2150-R-15 (précisions demandées), REP-20260927-2206-R-15
+  (décision). La question des sources officielles de packs d'organisation devient sans objet.
+
+### R-17 — Extensions qui exécutent du code — **confirmé**
+- **Confirmé** : la cible autorise des extensions qui exécutent du code, avec exécution isolée et permissions
+  demandées explicitement ; aucun accès silencieux aux fichiers, au réseau ou aux données ; architecture et plan de
+  vérification de sécurité à préparer.
+- **À préciser** : R-29 — qui accorde les permissions ; signature d'éditeur exigée ou affichée.
+- **Recommandation** : `docs/conception/EXTENSIONS_CODE.md` (processus isolé, courtier de capacités, écriture par
+  propositions validées ; plan de vérification ; lots X1 à X4).
+- **État du code** : extensions déclaratives seulement ; toute permission demandée est bloquante (règle maintenue
+  jusqu'au lot X2).
+- **Relance** : chantier Extensions exécutables (écart EC-40). Rapports : REP-20260927-2150-R-17 (précisions
+  demandées), REP-20260927-2206-R-17 (décision).
+
+### R-18 — Connecteurs par fichiers et vers des outils — **confirmé**
+- **Confirmé** : connecteurs par fichiers et connexions à des outils ; architecture extensible.
+- **À préciser** : R-26 — outils prioritaires, comptes, données échangées.
+- **État du code** : connecteurs par fichiers (CSV, XLSX, ICS) ; aucun connecteur réseau.
+- **Relance** : chantier Fournisseurs (P1, P2 ; écart EC-41). Rapport : REP-20260927-2150-R-18.
+
+### R-19 — Application complète sans IA ; assistants facultatifs au fournisseur choisi — **confirmé**
+- **À préciser** : R-27 — fournisseurs et conditions d'intégration.
+- **État du code** : aucun assistant ; produit complet sans IA.
+- **Relance** : chantier Fournisseurs (P1, P5 ; écart EC-42). Rapport : REP-20260927-2150-R-19.
+
+### CTRL-5 — Contrôle des chevauchements dans les consignes communes — **confirmé, appliqué**
+- Consigne ajoutée à `CLAUDE.md` (section « Construction »). Rapport : REP-20260927-2150-CTRL-5.
+
+## Questions de suivi ouvertes (à préciser par vous)
+
+| Id | Précise | Question | Bloque |
+|---|---|---|---|
+| R-20 | R-02 | Inventaire exact des formats : validez-vous la matrice de `docs/conception/FORMATS.md`, et quels produits vendus à part des suites inclure (planification de projet, diagrammes, publication, notes) ? | l'ordre des lots Formats, pas leur début |
+| R-21 | R-03 | Matrice exacte des rôles et des droits (qui lit, crée, modifie, valide, publie, administre, par espace et par projet) | la finalisation du lot C2 |
+| R-22 | R-03 | Hébergement cloud : qui l'exploite (vous, chaque équipe cliente, un prestataire) ; exigences de localisation, de sécurité et de conservation des données ; comment garantir qu'il ne crée pas de dépendance obligatoire à un abonnement | le déploiement cloud (C6), pas le point de synchronisation local |
+| R-23 | R-04 | Moteur de transcription (local, externe, les deux au choix), consentement des participants, durée de conservation, confidentialité | les lots P3 et P4 |
+| R-24 | R-05 | Nom final ; signature de l'installateur (certificat, identité juridique de l'éditeur) | la diffusion |
+| R-25 | R-09 | Conditions de la licence propriétaire à traduire en texte juridique (usages permis, revente par des tiers, gratuité ou vente, juridiction) ; professionnel du droit chargé de la rédaction | la diffusion |
+| R-26 | R-18 | Outils à connecter en priorité ; comptes utilisés ; données échangées dans chaque sens | le lot P2 |
+| R-27 | R-19 | Fournisseurs d'assistants envisagés (locaux, externes) ; conditions d'intégration (données envoyées, consentement, coût) | le lot P5 |
+| R-28 | R-06 | Modèles de workflow prédéfinis : la coordination propose une bibliothèque générique ; souhaitez-vous en ajouter ou en retirer ? | rien (proposition modifiable) |
+| R-29 | R-17 | Qui accorde une permission à une extension (chaque utilisateur, un administrateur de l'espace) ; signature d'éditeur exigée ou seulement affichée | le lot X3 |
+| R-30 | R-01 | Validez-vous la définition révisée de la version diffusable (`docs/DELIVERY_PLAN.md`) ? | la planification de la sortie |
+
+## Hypothèses réversibles en vigueur (sans décision de votre part)
+
+État actuel, **pas la cible** (décisions du soir) : DOCX seul pour les documents (cible R-02) ; un utilisateur par espace
+sur un poste (cible R-03). Hypothèses : ressource = nom libre d'un champ personne (à rattacher aux comptes, R-03) ; version
+de travail 0.6.0 sous le nom provisoire « Project OS » (nom provisoire confirmé, R-05 ; corrections du 2026-09-27 : ce
+paragraphe citait encore 0.3.0, puis 0.5.0) ; installateur non signé (en attendant R-24) ; aucune valeur d'exemple (seuils, catégories, statuts) dans les méthodes
+fournies ; onglet « Dépendances » pour toute méthode (REP-20260927-0020-F-7) ; tableau de bord d'un projet composé par
+la méthode, pas par chaque utilisateur (écart EC-13, UC-08 : « l'administrateur compose … tableaux de bord »),
+présentation seulement ; noms de fichiers réservés par Windows (`CON`, `NUL`, `COM1`…, liste de la documentation
+Microsoft telle que connue, non consultable depuis l'environnement de développement : à confirmer en recette) : jamais
+produits par le logiciel, acceptés dans une sauvegarde ou une extension, refusés seulement à la restauration sous
+Windows avec un message explicite (revue de la coordination, NOUVEAU-C-1 à C-3) ; classeur XLSX d'un connecteur
+(écart EC-30) : une seule feuille synchronisée, toujours nommée dans la connexion ; cellule à formule jamais remplacée ;
+ligne retirée vidée entièrement sans décalage (annoncé avant confirmation) ; lignes ajoutées après la dernière ligne remplie ;
+classeur qui contient des formules marqué pour être recalculé à l'ouverture après une écriture (revue NOUVEAU-D-8).
+
+## Archive — options et recommandations soumises avant vos décisions (état au 2026-09-27, avant 21:50Z)
+
+Conservées pour l'historique. **Ces recommandations ne sont pas des décisions** ; vos décisions en vigueur sont dans
+la section « Décisions du propriétaire du 2026-09-27 au soir ». Recommandations non retenues : R-01 (a) pilote
+individuel ; R-02 « DOCX d'abord » comme cible ; R-03 (a) V1 individuelle ; R-04 (a) pas d'audio en V1 ; R-17 (a)
+déclaratives seulement ; R-19 (a) aucun assistant en V1.
+
+### Les cinq décisions soumises en priorité (texte d'origine)
+
+#### R-01 — Périmètre de la première version Windows — proposé — **bloquant**
 
 - **Options.** (a) Pilote individuel et local : espaces, méthodes fournies (simple, par phases, vierge), Studio
   (formules comprises), vues, tableau de bord, jalons et clôture, changements et références, réunions sans audio,
@@ -68,7 +252,7 @@ votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant
 - **Préalable à toute sortie.** Recette Windows réussie (`VERIFICATION_WINDOWS.md`), y compris l'ouverture réelle des
   documents dans Word — **non vérifiée à ce jour**.
 
-### R-02 — Format documentaire prioritaire et sources des modèles officiels (A4, A7) — proposé / reporté
+#### R-02 — Format documentaire prioritaire et sources des modèles officiels (A4, A7) — proposé / reporté
 
 - **Options (format).** DOCX d'abord (fait, sans dépendance, autres formats par adaptateur) ; ODT ; Markdown ou PDF ;
   plusieurs formats dès la V1.
@@ -80,7 +264,7 @@ votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant
 - **Retour arrière.** Oui pour le format (adaptateur `DocumentFormatAdapter`). **Bloquant** : non pour une V1
   générique ; oui pour un pack d'organisation.
 
-### R-03 — Usage individuel local ou collaboration ; identité et droits (A5, UC-36) — proposé — bloquant pour un usage d'équipe
+#### R-03 — Usage individuel local ou collaboration ; identité et droits (A5, UC-36) — proposé — bloquant pour un usage d'équipe
 
 - **Options.** (a) V1 individuelle : un utilisateur par espace (verrou), nom saisi pour l'historique, pas de droits.
   (b) Espace sur un lecteur réseau, un seul utilisateur à la fois. (c) Comptes locaux et rôles déclarés dans la
@@ -93,7 +277,7 @@ votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant
   (C), ressource = nom libre d'un champ personne (E-5), capacité par projet ou partagée (F-4, R-12).
 - **Retour arrière.** Oui : comptes et rôles ajoutables par migration, noms libres rattachables ensuite.
 
-### R-04 — Audio et transcription ; confidentialité et conservation (A6, UC-30 audio, UC-31) — reporté
+#### R-04 — Audio et transcription ; confidentialité et conservation (A6, UC-30 audio, UC-31) — reporté
 
 - **Options.** (a) Pas d'audio en V1 (état actuel). (b) Enregistrement local sans transcription. (c) Transcription
   locale (ex. whisper.cpp, licence MIT, modèles volumineux). (d) Service de transcription externe.
@@ -102,7 +286,7 @@ votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant
 - **Conséquences.** Comptes rendus saisis à la main (le parcours sans transcription fonctionne et est vérifié).
 - **Retour arrière.** Oui. **Bloquant** : non.
 
-### R-05 — Nom, signature du code, mise à jour (A8) — proposé — **bloquant pour une diffusion large**
+#### R-05 — Nom, signature du code, mise à jour (A8) — proposé — **bloquant pour une diffusion large**
 
 - **Options.** Nom : « Project OS » (provisoire) ou autre. Signature : aucune (alerte SmartScreen) ou certificat de
   signature (coût annuel, identité juridique de l'éditeur). Mise à jour : manuelle (nouvel installateur) ou
@@ -112,7 +296,7 @@ votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant
 - **Retour arrière.** Nom et signature modifiables avant diffusion large ; les identifiants techniques internes
   (`org.projectos.desktop`, formats `project-os/*`) sont à conserver pour ne pas casser les espaces existants.
 
-## Autres sujets ouverts
+### Autres sujets ouverts (texte d'origine)
 
 | Id | Sujet | État | Options et recommandation | Conséquences / retour arrière | Bloquant |
 |---|---|---|---|---|---|
@@ -130,18 +314,3 @@ votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant
 | R-18 | Connecteurs : outils externes prioritaires, connexion réseau (UC-39) | proposé | Connecteurs par fichiers (tableur d'échange, agenda ICS) — V1 en cours, chantier J, sans réseau ; connecteur réseau vers un outil précis (messagerie, agenda d'entreprise, outil de gestion de projet…) : lequel, avec quel compte, quelles données échangées ? **Reco** : fichiers d'abord ; un connecteur réseau seulement pour un outil que vous désignez | Un connecteur réseau suppose un compte et un transfert de données hors du poste | non |
 | R-19 | Assistants IA et fournisseurs de modèles (UC-40, UC-41) | reporté | (a) Aucun assistant IA en V1 ; (b) IA locale (modèle sur le poste, sans envoi de données) ; (c) service externe (abonnement, données envoyées). Dans tous les cas : désactivée par défaut, rien d'officiel sans validation humaine (D-08). **Reco** : (a) en V1, puis (b) si vous le souhaitez | Aucun fournisseur n'est choisi ni installé sans votre réponse ; le produit reste complet sans IA | non |
 | R-15 | Packs d'organisation : méthodes et modèles (A7) | reporté | Rien n'est construit tant qu'une source officielle n'est pas désignée (voir R-02) ; les modèles génériques restent possibles (R-16) | — | non (V1 générique) |
-
-## Hypothèses réversibles en vigueur (sans décision de votre part)
-
-DOCX d'abord ; un utilisateur par espace ; ressource = nom libre d'un champ personne ; date prévue des jalons
-facultative ; version de travail 0.6.0 sous le nom provisoire « Project OS » (corrections du 2026-09-27 : ce paragraphe
-citait encore 0.3.0, puis 0.5.0) ; installateur non signé ; aucune valeur d'exemple (seuils, catégories, statuts) dans les méthodes
-fournies ; onglet « Dépendances » pour toute méthode (REP-20260927-0020-F-7) ; tableau de bord d'un projet composé par
-la méthode, pas par chaque utilisateur (écart EC-13, UC-08 : « l'administrateur compose … tableaux de bord »),
-présentation seulement ; noms de fichiers réservés par Windows (`CON`, `NUL`, `COM1`…, liste de la documentation
-Microsoft telle que connue, non consultable depuis l'environnement de développement : à confirmer en recette) : jamais
-produits par le logiciel, acceptés dans une sauvegarde ou une extension, refusés seulement à la restauration sous
-Windows avec un message explicite (revue de la coordination, NOUVEAU-C-1 à C-3) ; classeur XLSX d'un connecteur
-(écart EC-30) : une seule feuille synchronisée, toujours nommée dans la connexion ; cellule à formule jamais remplacée ;
-ligne retirée vidée entièrement sans décalage (annoncé avant confirmation) ; lignes ajoutées après la dernière ligne remplie ;
-classeur qui contient des formules marqué pour être recalculé à l'ouverture après une écriture (revue NOUVEAU-D-8).
