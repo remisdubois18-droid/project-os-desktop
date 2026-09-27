@@ -383,3 +383,72 @@ describe('contenu actif des modèles (EC-31, LIV-20260927-0339-I-EC31)', () => {
     expect(await app.call('documents.listTemplates', { includeArchived: true })).toEqual([]);
   });
 });
+
+describe('relance 2 du moment C', () => {
+  it('C-I-8 : remarques reprises sans doublon, constats non bloquants conservés dans l’événement d’installation', async () => {
+    const docx = writeDocx(join(env.root, 'image.docx'), undefined, 'Titre {{titre}}', [
+      { name: 'word/media/image1.png', text: 'png' },
+      ...[{ name: 'docProps/core.xml', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:creator>Personne Exemple</dc:creator></cp:coreProperties>' }],
+    ]);
+    const path = buildExtension(file('image.posext'), { templates: [{ name: 'Avec image', docx }] });
+    const { inspection } = await install(path);
+    const notices = inspection.findings.filter((f) => f.code === 'template_notice');
+    expect(notices).toHaveLength(1);
+    expect(notices[0]!.message).toMatch(/image/);
+    expect(inspection.findings.some((f) => /Métadonnées identifiantes/.test(f.message))).toBe(false);
+    const event = (await app.call('history.list', { entityId: EXT_ID })).find((e) => e.action === 'extensions.installed')!;
+    const recorded = (event.data as { findings: { severity: string; code: string }[] }).findings;
+    expect(recorded).toEqual(inspection.findings.filter((f) => f.severity !== 'blocking').map((f) => ({ severity: f.severity, code: f.code, message: f.message })));
+    expect(recorded.map((f) => f.code)).toContain('template_notice');
+  });
+
+  it('NOUVEAU-R-10 : l’historique de la méthode cite l’archive créée', async () => {
+    await app.call('methods.importDefinition', { definition: neutralMethod('2.0.0', 'partage.suivi', 'Suivi partagé') });
+    const target = file('cite.posext');
+    await app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [] });
+    const exported = (await app.call('history.list', { entityId: 'partage.suivi@2.0.0' })).find((e) => e.action === 'exported')!;
+    expect((exported.data as { forArchive: string }).forArchive).toBe(target);
+  });
+
+  it('NOUVEAU-R-8 : création refusée sans rien écrire si un modèle choisi porte du contenu actif', async () => {
+    await app.call('methods.importDefinition', { definition: neutralMethod('2.0.0', 'partage.suivi', 'Suivi partagé') });
+    const macros = writeDocx(join(env.root, 'macros.docx'), undefined, 'Titre {{titre}}', [{ name: 'word/vbaProject.bin', text: 'code' }]);
+    const tpl = await app.call('documents.importTemplate', { sourcePath: macros, name: 'Modèle à macros', acceptActiveContent: true });
+    const before = await events();
+    const target = file('refus.posext');
+    const err = await app
+      .call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [{ templateId: tpl.id, anonymize: true }] })
+      .catch((e: unknown) => e as PosError);
+    expect(err).toMatchObject({ code: 'VALIDATION' });
+    expect((err as PosError).message).toMatch(/contenu actif.*Retirez-les de la sélection/);
+    expect(JSON.stringify((err as PosError).details)).toContain('Modèle à macros');
+    expect(existsSync(target)).toBe(false);
+    expect(existsSync(`${target}.part`)).toBe(false);
+    expect(await events()).toBe(before);
+  });
+
+  it('NOUVEAU-R-4 : remise en service interrompue (réactivation et réinstallation) tracée, état conservé, reprise complète', async () => {
+    const path = buildExtension(file('ext.posext'));
+    await install(path);
+    await app.call('extensions.disable', { id: EXT_ID, reason: 'Pause' });
+    let restore = failOnce('methods.reinstate');
+    await expect(app.call('extensions.enable', { id: EXT_ID })).rejects.toThrow(/échec simulé/);
+    restore();
+    expect((await app.call('extensions.get', { id: EXT_ID })).state).toBe('disabled');
+    expect((await app.call('history.list', { entityId: EXT_ID }))[0]!.action).toBe('extensions.enable_interrupted');
+
+    await app.call('extensions.uninstall', { id: EXT_ID });
+    const inspection = await app.call('extensions.inspect', { path });
+    restore = failOnce('methods.reinstate');
+    await expect(app.call('extensions.install', { path, checksum: inspection.checksum })).rejects.toThrow(/échec simulé/);
+    restore();
+    expect((await app.call('extensions.get', { id: EXT_ID })).state).toBe('uninstalled');
+    expect((await app.call('history.list', { entityId: EXT_ID }))[0]!.action).toBe('extensions.install_interrupted');
+    expect((await app.call('methods.get', { key: EXT_METHOD_KEY, version: '1.0.0' })).status).toBe('deprecated');
+
+    const { result } = await install(path);
+    expect(result.extension.state).toBe('active');
+    expect((await app.call('methods.get', { key: EXT_METHOD_KEY, version: '1.0.0' })).status).toBe('published');
+    expect(result.extension.contributions.every((c) => !c.disabledByExtension)).toBe(true);
+  });
+});
