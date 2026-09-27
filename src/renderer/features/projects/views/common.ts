@@ -1,8 +1,7 @@
 /** Aides communes aux vues génériques pilotées par la configuration de la méthode. */
 import type { FieldValue, Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, RoleKey } from '../../../../core/contracts/method';
-import { isIsoDate } from '../../../../core/domain/dates';
-import { findType } from '../../../../core/domain/method-model';
+import { findType, roleDate } from '../../../../core/domain/method-model';
 
 export function roleOf(def: MethodDefinition, item: Item, role: RoleKey): FieldValue | undefined {
   const type = findType(def, item.typeKey);
@@ -10,12 +9,9 @@ export function roleOf(def: MethodDefinition, item: Item, role: RoleKey): FieldV
   return key ? item.fields[key] : undefined;
 }
 
+/** Date de l'objet selon les rôles donnés : règle unique du noyau (`roleDate`, CH-25). */
 export function dateOf(def: MethodDefinition, item: Item, ...roles: RoleKey[]): string | null {
-  for (const r of roles) {
-    const v = roleOf(def, item, r);
-    if (isIsoDate(v)) return v;
-  }
-  return null;
+  return roleDate(findType(def, item.typeKey), item.fields, ...roles);
 }
 
 export function refNumber(ref: string): number {
