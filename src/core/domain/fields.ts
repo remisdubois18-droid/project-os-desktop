@@ -6,6 +6,7 @@ import type { FieldValue, FieldValues } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
 import type { FieldDef } from '../contracts/method';
 import { isIsoDate } from './dates';
+import { parseNumber } from './values';
 
 export const TEXT_MAX = 500;
 export const LONGTEXT_MAX = 100_000;
@@ -38,8 +39,10 @@ export function normalizeFieldValue(def: FieldDef, raw: unknown): { value: Field
       return { value };
     }
     case 'number': {
-      const n = typeof raw === 'string' ? (raw.trim() === '' ? NaN : Number(raw.replace(',', '.'))) : raw;
       if (typeof raw === 'string' && raw.trim() === '') return { value: null };
+      // Un nombre reçu sous forme de texte suit la règle unique du noyau (CH-06) : jamais de valeur devinée.
+      const parsed = typeof raw === 'string' ? parseNumber(raw) : null;
+      const n = parsed ? (parsed.ok ? parsed.value : NaN) : raw;
       if (typeof n !== 'number' || !Number.isFinite(n)) return { value: null, issue: `${label} doit être un nombre.` };
       if (def.min !== undefined && n < def.min) return { value: null, issue: `${label} doit être ≥ ${def.min}.` };
       if (def.max !== undefined && n > def.max) return { value: null, issue: `${label} doit être ≤ ${def.max}.` };
