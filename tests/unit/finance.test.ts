@@ -223,7 +223,7 @@ describe('charge par ressource', () => {
     expect(w.resources.find((r) => r.resource === 'Bob')).toMatchObject({ capacity: null, total: 6, unscheduled: 5 });
     expect(w.unscheduled.map((u) => u.ref)).toEqual(['A-4']);
     expect(w.alerts).toEqual([
-      { resource: 'Alice', period: '2026-10-05', message: 'Surcharge : Alice — Semaine du 05/10/2026 : 6 j pour une capacité de 5 j (dépassement de 1 j).' },
+      { resource: 'Alice', period: '2026-10-05', message: 'Surcharge : Alice — Semaine du 05/10/2026 : 6 j pour une capacité du projet de 5 j (dépassement de 1 j).' },
     ]);
     expect(w.explanations.join(' ')).toContain('objets terminés et annulés exclus (1 objet(s) terminé(s) ignoré(s))');
   });

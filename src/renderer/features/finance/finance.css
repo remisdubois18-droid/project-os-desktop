@@ -25,6 +25,8 @@
 .finance-overload-mark { font-size: 0.8rem; }
 .finance-capacity { display: flex; gap: 6px; align-items: center; }
 .finance-capacity input { width: 80px; }
+.finance-shared-capacity { display: block; margin-top: 2px; max-width: 260px; }
+.finance-applied { margin: 0 0 12px; padding: 8px 12px; border-left: 4px solid var(--primary); background: var(--surface); border-radius: var(--radius); }
 .finance-new-capacity { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 12px; }
 .finance-new-capacity label { display: block; font-weight: 560; margin-bottom: 4px; }
 .finance-ignored { margin-top: 12px; padding: 8px 12px; border-left: 4px solid var(--warning); background: var(--warning-soft); border-radius: var(--radius); }

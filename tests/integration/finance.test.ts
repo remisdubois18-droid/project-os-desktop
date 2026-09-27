@@ -106,7 +106,7 @@ describe('ressources et charge (UC-18)', () => {
     const caps = await app.call('finance.setCapacity', { projectId, resource: ' Alice ', capacity: 5 });
     expect(caps.map((c) => [c.resource, c.capacity, c.unit, c.period])).toEqual([['Alice', 5, 'j', 'week']]);
     w = await app.call('finance.workload', { projectId });
-    expect(w.alerts.map((a) => a.message)).toEqual(['Surcharge : Alice — Semaine du 05/10/2026 : 7 j pour une capacité de 5 j (dépassement de 2 j).']);
+    expect(w.alerts.map((a) => a.message)).toEqual(['Surcharge : Alice — Semaine du 05/10/2026 : 7 j pour une capacité du projet de 5 j (dépassement de 2 j).']);
     const hist = await app.call('history.list', { projectId, limit: 1 });
     expect(hist[0]).toMatchObject({ entityKind: 'finance_capacity', entityId: `${projectId}:Alice`, action: 'finance.capacity_set', data: { summary: 'Capacité de Alice : 5 j par semaine', unit: 'j', period: 'week' } });
 

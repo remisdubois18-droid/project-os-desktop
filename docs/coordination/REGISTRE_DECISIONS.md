@@ -151,6 +151,9 @@ Les recommandations antérieures non retenues restent lisibles dans l'historique
 - **État du code** : les deux existent ; chaque écran nomme la sienne **sans dire laquelle s'applique ni que l'autre
   existe** (indication incomplète).
 - **Relance** : coordination (écart EC-36). Rapport : REP-20260927-2150-R-12.
+- **Suite (2026-09-27, vers 23:00Z)** : indication réalisée par la coordination (écart EC-36 fermé, vérifié sous Linux ;
+  Windows non vérifié) : chaque écran nomme la capacité qu'il applique et rappelle l'autre sans l'appliquer. La ligne
+  « État du code » ci-dessus décrit l'état au moment de la décision et reste pour l'historique.
 
 ### R-13 — Types de réunion génériques et personnalisables — **confirmé**
 - **État du code** : conforme (types déclarés par la méthode, exemples génériques modifiables). Rapport :
