@@ -117,6 +117,10 @@ export interface RiskMatrix {
 
 export interface RiskRegister {
   configured: boolean;
+  /**
+   * Non configuré : problèmes du bloc. Configuré : anomalies non bloquantes du calcul (formule de criticité qui ne
+   * couvre pas toute l'échelle, risques cotés sans criticité), affichées au-dessus de la matrice.
+   */
   issues: Issue[];
   /** Types de risque configurés (sélecteur). */
   types: { typeKey: string; label: string }[];

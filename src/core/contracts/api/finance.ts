@@ -33,7 +33,7 @@ export interface BudgetConfig {
   types: BudgetTypeConfig[];
   /** Symbole ou code monétaire affiché (défaut « € »). */
   currency?: string | undefined;
-  /** Seuil d'alerte préventive : engagé ou réalisé ≥ ratio × prévu (ex. 0,9). Absent : pas d'alerte préventive. */
+  /** Seuil d'alerte préventive, part du prévu entre 0 et 1 : engagé ou réalisé ≥ ratio × prévu. Absent : pas d'alerte préventive. */
   warningRatio?: number | undefined;
   /** Champ `number` de la fiche projet donnant l'enveloppe budgétaire (facultatif). */
   envelopeField?: string | undefined;
@@ -58,7 +58,7 @@ export interface WorkloadConfig {
   period: WorkloadPeriodKind;
   /** Unité de charge affichée (ex. « j »). */
   unit: string;
-  /** Compter aussi les objets terminés (défaut : non, seule la charge restante compte). */
+  /** Compter aussi les objets terminés (défaut : non, seule la charge des objets non terminés compte). */
   includeDone?: boolean | undefined;
 }
 

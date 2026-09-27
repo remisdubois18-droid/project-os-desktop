@@ -144,3 +144,20 @@ describe('registre et matrice (UC-17)', () => {
     expect(await registerOf()).toEqual(before);
   });
 });
+
+describe('relance 2 : échelle étendue sans mise à jour de la formule', () => {
+  it('le registre signale la case et le risque sans criticité, sans bloquer le module', async () => {
+    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.echelle', name: 'Échelle étendue' });
+    const def: MethodDefinition = withRecommendedRisks(draft.definition);
+    def.objectTypes.find((t) => t.key === 'risque')!.fields.find((f) => f.key === 'impact')!.options!.push({ key: 'extreme', label: 'Extrême' });
+    await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
+    await app.call('methods.publish', { key: draft.key, version: draft.version });
+    const pid = (await app.call('projects.create', { name: 'Échelle', methodKey: draft.key })).id;
+    await app.call('items.create', { projectId: pid, typeKey: 'risque', title: 'Panne', fields: { probabilite: 'rare', impact: 'extreme' } });
+    const reg = await app.call('risks.register', { projectId: pid });
+    expect(reg.configured).toBe(true);
+    expect(reg.rows[0]).toMatchObject({ rated: true, score: null, level: null });
+    expect(reg.issues.map((i) => i.path)).toEqual(['modules.risks.types.0.scoreField', 'rows.RQ-1']);
+    expect(reg.issues[0]!.message).toContain('4 case(s)');
+  });
+});
