@@ -260,7 +260,7 @@ export class ExtensionService {
           if (file) {
             try {
               const i = await this.app.call('documents.inspectFile', { sourcePath: file });
-              facts.inspection = { slots: i.slots.length, problems: i.problems, notices: i.notices, identifying: i.identifying };
+              facts.inspection = { slots: i.slots.length, problems: i.problems, notices: i.notices, identifying: i.identifying, activeContent: i.activeContent };
             } catch (e) {
               facts.readError = message(e);
             }
