@@ -1,11 +1,13 @@
 /**
- * Demande D-1 — document géré avec la méthode simple fournie (type « Document » d'exemple) : l'étape documentaire du
- * parcours 1 sans passer par le Studio. Modèle importé et relié, document généré pour le projet, statut par le
- * workflow du type, conservation après relance.
+ * Demande D-1 — document géré avec une méthode d'exemple (méthode simple + type « Document » d'exemple, importée
+ * explicitement : le cycle documentaire proposé n'est dans aucune méthode fournie tant qu'un humain ne l'a pas
+ * validé). Modèle importé et relié, document généré pour le projet, statut par le workflow du type, relance.
  */
 import { expect, test, type ElectronApplication } from '@playwright/test';
 import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
+import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
@@ -14,7 +16,7 @@ async function stubOpenDialog(app: ElectronApplication, path: string): Promise<v
   }, path);
 }
 
-test('méthode simple fournie : modèle, génération et statut d’un document', async () => {
+test('méthode d’exemple documentaire : modèle, génération et statut d’un document', async () => {
   const s = sandbox();
   const template = writeDocx(
     join(s.root, 'Compte rendu de lancement.docx'),
@@ -25,12 +27,18 @@ test('méthode simple fournie : modèle, génération et statut d’un document'
   await page.getByLabel('Nom de l’espace').fill('Documents');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Documents'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Documents');
+  await page.evaluate(async (definition) => {
+    const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+    const r = await b.invoke('methods.importDefinition', { definition });
+    if (!r.ok) throw new Error(r.error.message);
+  }, documentsSimpleMethod());
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
-  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('radio', { name: /exemple documentaire/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte intranet');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode simple · v1.5.0')).toBeVisible();
+  await expect(page.getByText('Méthode simple — exemple documentaire · v1.0.0')).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Documents', exact: true })).toBeVisible();
 
   // Modèle rattaché à la méthode fournie et à son type « Document ».
@@ -40,7 +48,7 @@ test('méthode simple fournie : modèle, génération et statut d’un document'
   await stubOpenDialog(app, template);
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();
   await dialog.getByRole('button', { name: 'Parcourir…' }).click();
-  await dialog.getByRole('combobox', { name: 'Méthode', exact: true }).selectOption({ label: 'Méthode simple (1.5.0)' });
+  await dialog.getByRole('combobox', { name: 'Méthode', exact: true }).selectOption({ label: 'Méthode simple — exemple documentaire (1.0.0)' });
   await expect(dialog.getByLabel('Type de document')).toHaveValue('document');
   await dialog.getByRole('button', { name: 'Importer' }).click();
   await expect(dialog).toBeHidden();
@@ -49,7 +57,7 @@ test('méthode simple fournie : modèle, génération et statut d’un document'
   await tpl.getByLabel('Donnée pour « redacteur »').selectOption({ label: 'Document — Rédacteur' });
   await tpl.getByLabel('Donnée pour « reference »').selectOption({ label: 'Document — Référence' });
   await tpl.getByRole('button', { name: 'Enregistrer les correspondances' }).click();
-  await expect(tpl.locator('.documents-ok')).toContainText('Toutes les correspondances sont valides pour la méthode builtin.simple 1.5.0');
+  await expect(tpl.locator('.documents-ok')).toContainText('Toutes les correspondances sont valides pour la méthode exemple.simple_documents 1.0.0');
   await tpl.getByRole('button', { name: 'Publier la version 1' }).click();
   await expect(tpl.locator('.documents-header')).toContainText('Publiée v1');
 
