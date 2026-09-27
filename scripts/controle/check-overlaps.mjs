@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import {
   COORD,
   activeOwners,
+  aggregateNameStatus,
   applyKnown,
   checkRegistry,
   checkTracking,
@@ -91,15 +92,9 @@ function resolveRef(root, branch) {
   return null;
 }
 
-function nameStatus(root, from, to) {
-  const out = git(root, ['diff', '--name-status', '--no-renames', from, to]) ?? '';
-  return out
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => {
-      const [status, path] = line.split('\t');
-      return { status: status[0], path };
-    });
+/** Chemins touchés par les commits (hors fusions) atteignables depuis `to` mais pas depuis `from`. */
+function commitChanges(root, from, to) {
+  return aggregateNameStatus(git(root, ['log', '--no-merges', '--no-renames', '--format=', '--name-status', `${from}..${to}`]) ?? '');
 }
 
 /** Noms exportés déclarés dans les sources TypeScript de `src/` (tout l'arbre, ou les chemins donnés). */
@@ -169,8 +164,8 @@ export function run(argv) {
       }
       const count = Number(git(root, ['rev-list', '--count', `${base.sha}..${r.sha}`])?.trim() ?? 0);
       ahead[c.id] = count;
-      const changed = count > 0 ? nameStatus(root, mergeBase, r.sha) : [];
-      const baseChanged = count > 0 ? nameStatus(root, mergeBase, base.sha) : [];
+      const changed = count > 0 ? commitChanges(root, base.sha, r.sha) : [];
+      const baseChanged = count > 0 ? commitChanges(root, r.sha, base.sha) : [];
       const tsPaths = changed.filter((x) => x.status !== 'D' && /^src\/.*\.tsx?$/.test(x.path)).map((x) => x.path);
       const conflicts = count > 0 ? trialMerge(root, base.sha, r.sha) : [];
       if (conflicts === null) notes.push(`${c.id} : fusion à blanc non exécutée (git merge-tree --write-tree indisponible, git 2.38 ou plus requis).`);

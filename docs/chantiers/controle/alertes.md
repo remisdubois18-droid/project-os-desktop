@@ -54,3 +54,13 @@ sens du contrôle tant que l'intégration de G n'est pas vérifiée (voir A-1).
 - A-3 : inchangée (`csvCell` de H à `ab510bf` sans neutralisation) ; H est inactif, en attente de la décision H-5.
 - Nouvelle : H-5 (CH-19) — la règle 5 de `CONTRACTS.md` et la fiche H se contredisent ; la session H attend la
   réponse de la coordination.
+
+## 2026-09-27 00:50 UTC — suivi
+
+- A-1 : **levée pour G** — la coordination a adapté les 5 tests à l'intégration de G (`89561c8`) ; vérifié
+  indépendamment (`npm run verify` sur l'assemblage `0f3e73a` : 345 tests, 25 e2e). CH-03 « résolu ».
+- A-2 : toujours ouverte (conflit de F sur `tests/e2e/portfolio.spec.ts`, aussi sur `0f3e73a` ; `1e7af4f` a encore
+  modifié des fichiers de F).
+- A-3 : toujours ouverte (CH-05) ; H-5 tranchée par la coordination (REP-20260927-0040-H-5), H-3 transmise à D.
+- Nouvelle : A, C, E, F portent des relances poussées non intégrées alors que `LIVRAISONS.md` les dit « clos,
+  intégré » (risque de perte ; CTRL-7), et l'écart EC-19 serait refait alors que F l'a mesuré (CH-21).

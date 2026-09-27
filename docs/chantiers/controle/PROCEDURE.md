@@ -157,4 +157,7 @@ normalisation de texte en sept copies, CH-12), ni un changement de comportement 
 méthodes fournies qui casse les tests de G, CH-03 : seule la fusion à blanc avec tests le montre), ni une
 contradiction entre spécifications (règle 5 du contrat contre la fiche H, CH-19). Un nom commun à deux fichiers peut
 être une simple homonymie (CH-16). Les recouvrements de motifs à jokers croisés sont testés par témoins et sur les
-fichiers existants seulement. La revue du comportement et du code reste donc obligatoire à chaque moment.
+fichiers existants seulement. Les changements de chaque côté sont calculés sur les commits propres à ce côté
+(`git log assemblage..branche` et l'inverse, hors commits de fusion) : un commit intégré des deux côtés n'est pas
+compté deux fois (fusions croisées), mais une adaptation faite **dans** un commit de fusion n'est pas vue — la fusion
+à blanc la couvre. La revue du comportement et du code reste donc obligatoire à chaque moment.

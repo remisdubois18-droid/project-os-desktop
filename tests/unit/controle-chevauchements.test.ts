@@ -8,6 +8,7 @@ import {
   COORD,
   VERDICTS,
   activeOwners,
+  aggregateNameStatus,
   applyKnown,
   checkRegistry,
   checkTracking,
@@ -322,6 +323,16 @@ describe('branches', () => {
 
   it('branche sans commit non intégré : rien à signaler', () => {
     expect(detectBranchOverlaps({ owners: owners(), branches: [{ ...g, ahead: 0 }], baseExports })).toEqual([]);
+  });
+
+  it('chemins touchés par une suite de commits : création, modification, suppression finale', () => {
+    // Sortie de git log, commits les plus récents d'abord.
+    const log = ['M\tsrc/a.ts', 'D\tsrc/b.ts', '', 'A\tsrc/a.ts', 'M\tsrc/c.ts', '', 'A\tsrc/b.ts', 'M\tsrc/c.ts'].join('\n');
+    expect(aggregateNameStatus(log)).toEqual([
+      { path: 'src/a.ts', status: 'A' },
+      { path: 'src/b.ts', status: 'D' },
+      { path: 'src/c.ts', status: 'M' },
+    ]);
   });
 
   it('conflits textuels d’une fusion à blanc : bloquants', () => {
