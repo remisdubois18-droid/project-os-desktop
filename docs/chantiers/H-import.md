@@ -196,6 +196,9 @@ Format du protocole `docs/coordination/README.md` (questions posées avant le pr
 - 2026-09-27 — **H-3 appliquée** : fusion de `origin/claude/cool-curie-c6snmd` (`fcf2b35`) ; provenance « import » des
   documents existants (voir H-3). Vérifié : `npm run verify` → 381 tests réussis + 1 ignoré (écriture d'empreintes de
   migrations, conditionnelle, hors chantier), 37 fichiers, 31 parcours e2e ; `npm run licenses` → conforme.
+- 2026-09-27T00:58Z — coordination prévenue (session `session_01DicSTsgHcvBZyier39WbgU`) : déclencheur
+  `trig_01DcbFKhFEwAsrkH3Tyc6Umc`, `fired_at` 2026-09-27T00:58:45Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id`
+  `cse_01DicSTsgHcvBZyier39WbgU` (livraison prouvée), déclencheur supprimé ; objet : H-3 appliquée (`b9af48f`), branche prête.
 
 ## Compte rendu final (2026-09-27)
 
