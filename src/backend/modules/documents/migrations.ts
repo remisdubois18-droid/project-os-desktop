@@ -106,4 +106,12 @@ export const documentsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'documents.0003_portee',
+    description: 'Documents : portée des modèles (privé ou bibliothèque générique de l’espace)',
+    up(db) {
+      // Migration distincte : 0002 est déjà livrée et ne doit jamais être modifiée. Les modèles existants restent privés.
+      db.exec(`ALTER TABLE document_templates ADD COLUMN scope TEXT NOT NULL DEFAULT 'private' CHECK (scope IN ('private', 'library'));`);
+    },
+  },
 ];

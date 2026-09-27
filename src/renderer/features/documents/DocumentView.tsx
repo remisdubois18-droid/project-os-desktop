@@ -202,7 +202,12 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
             <StateBadge workflow={wf} state={d.item.state} />
             <span>{d.typeLabel}</span>
             {d.currentVersion !== null && <Badge tone="info">Version {d.currentVersion}</Badge>}
-            {d.lastValidatedVersion !== null && <Badge tone="success">Version validée : v{d.lastValidatedVersion}</Badge>}
+            {d.lastValidatedVersion !== null && (
+              <Badge tone="success">
+                Version validée : v{d.lastValidatedVersion}
+                {d.lastValidatedStateLabel ? ` (état « ${d.lastValidatedStateLabel} »)` : ''}
+              </Badge>
+            )}
             {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
             {d.archived && <Badge tone="muted">Archivé le {formatDateTime(d.archivedAt!)}</Badge>}
             {d.templateName && <span className="muted small">Modèle « {d.templateName} »</span>}
