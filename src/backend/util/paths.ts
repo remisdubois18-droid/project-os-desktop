@@ -1,0 +1,37 @@
+/**
+ * Chemins choisis par l'utilisateur, comparés sur le chemin réel (écart EC-32 ; CH-29, revue de la relance 1 de J,
+ * NOUVEAU-J-2) : liens symboliques résolus, y compris quand le fichier ou des dossiers intermédiaires n'existent pas
+ * encore (ancêtre existant le plus proche) ; casse ignorée sous Windows ; un dossier nommé « ..x » n'est pas un parent.
+ * Règle unique pour la sauvegarde, l'ouverture de fichiers et les connecteurs.
+ */
+import { realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+
+/** Chemin réel de `path`, même s'il n'existe pas encore : l'ancêtre existant le plus proche est résolu. */
+export function realPathOf(path: string): string {
+  const absolute = resolve(path);
+  const missing: string[] = [];
+  let current = absolute;
+  for (;;) {
+    try {
+      const real = realpathSync.native(current);
+      return missing.length ? join(real, ...missing.reverse()) : real;
+    } catch {
+      const parent = dirname(current);
+      if (parent === current) return absolute;
+      missing.push(basename(current));
+      current = parent;
+    }
+  }
+}
+
+/**
+ * Vrai si `target` est dans le dossier `directory` (ou est ce dossier, sauf avec `strict`), sur les chemins réels.
+ * `platform` : pour les tests seulement (casse ignorée sous Windows).
+ */
+export function isWithinDirectory(directory: string, target: string, opts: { strict?: boolean; platform?: NodeJS.Platform } = {}): boolean {
+  const fold = (p: string) => ((opts.platform ?? process.platform) === 'win32' ? p.toLowerCase() : p);
+  const rel = relative(fold(realPathOf(directory)), fold(realPathOf(target)));
+  if (rel === '') return !opts.strict;
+  return !isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`);
+}
