@@ -15,6 +15,7 @@ import { conditionFields } from './conditions';
 import { COMPUTABLE_TYPES, expressionFields, formulaOrder } from './expressions';
 import { normalizeFieldValue } from './fields';
 import { isModuleColumn, moduleColumns } from './view-columns';
+import { checkDashboard } from './dashboard';
 import type { Expression } from '../contracts/method';
 
 export type MethodValidation =
@@ -279,6 +280,9 @@ function crossCheck(def: MethodDefinition): Issue[] {
       }
     }
   });
+
+  // Tableau de bord composé (UC-08, écart EC-13).
+  issues.push(...checkDashboard(def));
 
   return issues;
 }

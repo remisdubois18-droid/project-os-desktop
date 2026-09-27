@@ -1,0 +1,92 @@
+/**
+ * UC-08, écart EC-13 dans l'application assemblée : le Studio compose le tableau de bord d'une méthode (encart retiré,
+ * liste d'une vue filtrée par catégorie d'état, ordre) ; après publication, le tableau de bord d'un projet suit cette
+ * composition, la liste renvoie vers sa vue, et la composition est conservée après relance.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { launch, sandbox, shot } from './app';
+
+async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ({ method, params }) => {
+      const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+      const r = await b.invoke(method as never, params as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as unknown;
+    },
+    { method, params },
+  ) as Promise<T>;
+}
+
+test('tableau de bord composé : Studio, publication, projet, lien vers la vue, relance', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Tableaux');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Tableaux'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  const dialog = page.getByRole('dialog');
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+
+  // Studio : copie de la méthode simple, tableau de bord composé.
+  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
+  await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await page.getByRole('tab', { name: 'Tableau de bord' }).click();
+  await expect(page.getByText(/Par défaut : Avancement, Prochaine action/)).toBeVisible();
+  await page.getByRole('button', { name: 'Composer le tableau de bord' }).click();
+  const list = page.getByRole('list', { name: 'Encarts du tableau de bord' });
+  await expect(list.locator(':scope > li')).toHaveCount(10);
+  await page.getByRole('button', { name: 'Retirer l’encart Dernières modifications' }).click();
+  await page.getByLabel('Encart à ajouter au tableau de bord').selectOption({ label: 'Liste de la vue « Actions »' });
+  await page.getByRole('button', { name: 'Ajouter l’encart' }).click();
+  await expect(list.locator(':scope > li')).toHaveCount(10);
+  const added = list.locator('li[data-dashboard-card="view:actions"]');
+  await added.getByLabel('Titre de l’encart').fill('Actions en cours');
+  await page.getByRole('group', { name: 'États retenus dans l’encart Actions en cours' }).getByLabel('En cours').check();
+  for (let i = 0; i < 9; i++) await page.getByRole('button', { name: 'Monter l’encart Actions en cours' }).click();
+  await expect(list.locator(':scope > li').first()).toHaveAttribute('data-dashboard-card', 'view:actions');
+  await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
+  await shot(page, 'ec13-01-studio');
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+  await page.getByRole('button', { name: 'Publier…' }).click();
+  await dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0' }).click();
+  await expect(page.getByRole('heading', { name: /Méthode simple \(copie\) v1\.0\.0/ })).toBeVisible();
+  // Fiche de la version publiée : composition lisible.
+  await expect(page.locator('ol[data-dashboard="composed"] > li').first()).toContainText('Actions en cours — liste de la vue « Actions », en cours, 6 au plus');
+
+  // Projet sur la copie : trois actions, une seule « en cours ».
+  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple \(copie\)/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet piloté');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.locator('[data-dashboard="composed"]')).toBeVisible();
+  const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
+  const projectId = projects.find((p) => p.name === 'Projet piloté')!.id;
+  const started = await api<{ id: string; rev: number }>(page, 'items.create', { projectId, typeKey: 'action', title: 'Rédiger le plan' });
+  await api(page, 'items.transition', { id: started.id, rev: started.rev, to: 'en_cours' });
+  await api(page, 'items.create', { projectId, typeKey: 'action', title: 'Planifier la revue' });
+  await api(page, 'items.create', { projectId, typeKey: 'action', title: 'Informer l’équipe' });
+
+  const cards = page.locator('[data-dashboard="composed"] .cockpit-card');
+  const first = cards.first();
+  await expect(first.getByRole('heading')).toHaveText('Actions en cours1');
+  await expect(first.locator('.cockpit-entry')).toHaveCount(1);
+  await expect(first.locator('.cockpit-entry')).toContainText('Rédiger le plan');
+  await expect(page.locator('[data-cockpit="activite"]')).toHaveCount(0);
+  await expect(page.locator('[data-cockpit="retards"]')).toBeVisible();
+  await shot(page, 'ec13-02-projet');
+  await first.getByRole('button', { name: 'Ouvrir la vue « Actions »' }).click();
+  await expect(page.getByRole('tab', { name: 'Actions', exact: true })).toHaveAttribute('aria-selected', 'true');
+
+  // Relance : même composition.
+  await app.close();
+  ({ app, page } = await launch(s));
+  await page.getByRole('button', { name: 'Projet piloté' }).first().click();
+  await expect(page.locator('[data-dashboard="composed"] .cockpit-card').first().getByRole('heading')).toHaveText('Actions en cours1');
+  await app.close();
+});

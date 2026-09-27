@@ -69,6 +69,29 @@ function byDateThenRef(a: CockpitEntry, b: CockpitEntry): number {
   return a.ref.localeCompare(b.ref, 'fr', { numeric: true });
 }
 
+/**
+ * Encart « liste d'une vue » d'un tableau de bord composé (UC-08, écart EC-13) : éléments des types de la vue dont la
+ * catégorie d'état est retenue (éléments ouverts par défaut, types sans workflow compris), triés par date utile puis
+ * par référence. Retourne le total et les `limit` premiers.
+ */
+export function viewCardEntries(
+  def: MethodDefinition,
+  typeKeys: readonly string[],
+  items: Item[],
+  opts: { categories?: readonly StateCategory[] | undefined; limit: number },
+): { total: number; entries: CockpitEntry[] } {
+  const wanted = opts.categories;
+  const matches = items
+    .filter((i) => !i.deletedAt && typeKeys.includes(i.typeKey))
+    .filter((i) => {
+      const category = findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
+      return wanted ? category !== null && wanted.includes(category) : OPEN.includes(category);
+    })
+    .map((i) => entry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due', 'date', 'start')))
+    .sort(byDateThenRef);
+  return { total: matches.length, entries: matches.slice(0, opts.limit) };
+}
+
 export function computeCockpit(def: MethodDefinition, items: Item[], today: string): Cockpit {
   const live = items.filter((i) => !i.deletedAt);
   const category = (i: Item): StateCategory | null => findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
