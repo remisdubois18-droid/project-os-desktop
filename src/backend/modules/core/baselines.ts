@@ -3,8 +3,8 @@
  * issue d'un changement exige une demande de changement approuvée ; les références précédentes restent.
  */
 import { PosError } from '../../../core/contracts/errors';
-import type { Baseline, BaselineComparison, BaselineItem } from '../../../core/contracts/entities';
-import { compareBaseline, snapshotItems } from '../../../core/domain/baselines';
+import type { Baseline, BaselineComparison, BaselineItem, BaselineMilestone } from '../../../core/contracts/entities';
+import { compareBaseline, compareMilestones, snapshotItems, snapshotMilestones } from '../../../core/domain/baselines';
 import { newId } from '../../../core/domain/ids';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
@@ -64,6 +64,8 @@ export class BaselineService {
       }
       const number = Number(this.s.db.get<{ n: number }>('SELECT COALESCE(MAX(number), 0) AS n FROM project_baselines WHERE project_id = ?', project.id)?.n ?? 0) + 1;
       const items = snapshotItems(def, this.s.items.list({ projectId: project.id }));
+      // Dates prévues des jalons de phase (écart EC-27) : capturées avec le périmètre.
+      const milestones = def.phases.length > 0 ? snapshotMilestones(this.s.phases.overview(project.id).phases) : [];
       const id = newId();
       this.s.db.run(
         'INSERT INTO project_baselines (id, project_id, number, label, change_id, captured_at, captured_by, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -74,7 +76,7 @@ export class BaselineService {
         params.changeId ?? null,
         this.s.now(),
         this.s.actor.name,
-        JSON.stringify({ methodVersion: project.methodVersion, items }),
+        JSON.stringify({ methodVersion: project.methodVersion, items, milestones }),
       );
       this.s.record({
         projectId: project.id,
@@ -91,8 +93,11 @@ export class BaselineService {
     const project = this.s.projects.get(projectId);
     const row = this.s.db.get<BaselineRow>('SELECT * FROM project_baselines WHERE id = ? AND project_id = ?', baselineId, projectId);
     if (!row) throw notFound('Référence', baselineId);
-    const snap = parseJson<{ items: BaselineItem[] }>(row.snapshot, { items: [] });
+    const snap = parseJson<{ items: BaselineItem[]; milestones?: BaselineMilestone[] }>(row.snapshot, { items: [] });
     const def = this.s.projects.methodOf(project);
-    return { baseline: this.toBaseline(row), ...compareBaseline(def, snap.items, this.s.items.list({ projectId })) };
+    // Référence antérieure à EC-27 : jalons non capturés, aucune comparaison supposée.
+    const captured = Array.isArray(snap.milestones);
+    const milestones = captured && def.phases.length > 0 ? compareMilestones(snap.milestones!, this.s.phases.overview(projectId).phases) : [];
+    return { baseline: this.toBaseline(row), milestonesCaptured: captured, milestones, ...compareBaseline(def, snap.items, this.s.items.list({ projectId })) };
   }
 }
