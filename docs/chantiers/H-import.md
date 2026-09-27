@@ -120,7 +120,7 @@ Format du protocole `docs/coordination/README.md` (questions posées avant le pr
 - Travaux : chantier D : paramètre `origin` de `documents.importFile` (intégré `f1b790d`) ; chantier H : fait le 2026-09-27 — `imports.scanDocuments` réserve l'identifiant du lot (`batchId`, rien d'écrit), l'interface passe `origin: { kind: 'import', importId, sourceLabel: « fichier (dossier « … ») » }` à chaque `documents.importFile`, `imports.recordDocuments` enregistre le lot sous cet identifiant et refuse un document qui ne porte pas cette provenance ; test d'intégration et assertion e2e (provenance affichée dans la fiche du document).
 
 ### H-4 — Corrélation des mises à jour et transitions
-- Statut : répondue
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : coordination
 - Posée par : chantier H — session session_01X5Y37pc8Cgf8nDRpad6wmc — branche claude/chantier-h-import — commit 562fb94 — 2026-09-27
@@ -129,10 +129,10 @@ Format du protocole `docs/coordination/README.md` (questions posées avant le pr
 - Contexte : Seules les créations sont corrélées au lot ; mises à jour et transitions tracées dans `import_rows`.
 - Options : (a) option côté service ; (b) statu quo.
 - Bloqué : corrélation des événements de mise à jour
-- Peut continuer : `import_rows` (en place)
+- Peut continuer : tout
 - Réponse en vigueur : REP-20260927-0040-H-4
 - Historique des réponses : REP-20260927-0040-H-4
-- Travaux : coordination (option côté service, commit à indiquer) ; puis le chantier H passera `correlationId`.
+- Travaux : coordination : option de service `correlationId` de `ItemService.update` et `transition` (`b2337e9`) ; chantier H : fait le 2026-09-27 — `correlationId: <lot>` passé aux mises à jour et transitions d'un import, et aux mises à jour de l'annulation d'un lot ; test d'intégration (tous les événements d'écriture du lot portent son identifiant). Reste non corrélée : la suppression logique d'un objet lors d'une annulation (`ItemService.delete` n'a pas l'option ; tracée par le résumé de l'événement d'annulation).
 
 ### H-5 — La confirmation de l'aperçu vaut-elle validation ?
 - Statut : traitée
@@ -196,6 +196,16 @@ Format du protocole `docs/coordination/README.md` (questions posées avant le pr
 - 2026-09-27 — **H-3 appliquée** : fusion de `origin/claude/cool-curie-c6snmd` (`fcf2b35`) ; provenance « import » des
   documents existants (voir H-3). Vérifié : `npm run verify` → 381 tests réussis + 1 ignoré (écriture d'empreintes de
   migrations, conditionnelle, hors chantier), 37 fichiers, 31 parcours e2e ; `npm run licenses` → conforme.
+- 2026-09-27T00:58Z — coordination prévenue (session `session_01DicSTsgHcvBZyier39WbgU`) : déclencheur
+  `trig_01DcbFKhFEwAsrkH3Tyc6Umc`, `fired_at` 2026-09-27T00:58:45Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id`
+  `cse_01DicSTsgHcvBZyier39WbgU` (livraison prouvée), déclencheur supprimé ; objet : H-3 appliquée (`b9af48f`), branche prête.
+- 2026-09-27T01:05Z — LIV-20260927-H-H4 reçu (H-3 intégrée en `a13447e` ; H-4 disponible en `b2337e9`).
+- 2026-09-27 — **H-4 appliquée** : fusion de `origin/claude/cool-curie-c6snmd` (`b2337e9`) ; `correlationId` du lot sur
+  les mises à jour et transitions d'un import et sur les mises à jour d'une annulation. Vérifié : `npm run verify` →
+  382 tests réussis + 1 ignoré (conditionnel, hors chantier), 37 fichiers, 31 parcours e2e ; `npm run licenses` → conforme.
+- 2026-09-27T01:09Z — coordination prévenue (session `session_01DicSTsgHcvBZyier39WbgU`) : déclencheur
+  `trig_01GX7JionXHQ6Jmx83rXvT3c`, `fired_at` 2026-09-27T01:09:09Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id`
+  `cse_01DicSTsgHcvBZyier39WbgU` (livraison prouvée), déclencheur supprimé ; objet : H-4 appliquée (`d509a4b`).
 
 ## Compte rendu final (2026-09-27)
 
@@ -294,4 +304,5 @@ confirmation tracée dans le compte rendu et l'historique.
   des droits (R-03, décision du propriétaire).
 - Commentaire automatique « Import : statut repris de … » sur les transitions à commentaire obligatoire —
   hypothèse, à confirmer.
-- H-4 : `correlationId` côté service, travail de la coordination ; le chantier H le passera quand il sera disponible.
+- Toutes les demandes H-1 à H-6 sont traitées ou répondues ; seule la suppression logique lors d'une annulation reste
+  non corrélée au lot (`ItemService.delete` sans option `correlationId`).
