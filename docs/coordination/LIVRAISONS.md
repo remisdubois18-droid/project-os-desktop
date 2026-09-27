@@ -405,3 +405,16 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T06:14:21.672825033Z`,
   `session_id = cse_01ANMFnwm1563gqy1ZdHoxgW`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche I (« LIV-20260927-0614-I-RELANCE4 reçu »).
+
+### LIV-20260927-0646-J-RELANCE4 — Revue du moment C de la relance 3 de J, aide commune corrigée, relance 4
+- Expéditeur : coordination. Destinataire : `session_01TmewG1KrtoHLBsLMRLpV79`, branche `claude/chantier-j-connecteurs`.
+- Objet : verdict de la revue indépendante du moment C de la relance 3 (tête `bd5a589` ; NOUVEAU-J2-1 et J2-2 levés ;
+  « chevauchement à résoudre » limité à CH-11, partie J : défaut de l'aide commune `writeFileAtomic`, corrigé par la
+  coordination, `197289b`) ; relance 3 non intégrée seule (elle le sera avec la relance 4) ; relance 4 (CH-11 partie J :
+  tests adaptés au temporaire `.project-os-tmp`, `.part` de l'utilisateur conservé, fichier protégé refusé ;
+  NOUVEAU-J3-2, condition de « vérifié » ; NOUVEAU-J3-1, J3-3, J3-4 ; NOUVEAU-J3-5, décision de la coordination) ;
+  consigne d'horodatage réel.
+- Déclencheur : `trig_01E4MqL9hvAH3AVcxWUm9Eqk`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T06:47:53.425307475Z`,
+  `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0646-J-RELANCE4 reçu »).
