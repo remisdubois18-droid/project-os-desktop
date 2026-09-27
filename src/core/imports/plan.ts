@@ -20,7 +20,7 @@ import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { jsonEqual } from '../domain/canonical';
 import { displayValue } from '../domain/fields';
 import { findState, findWorkflow } from '../domain/method-model';
-import { columnValueChoices, convertCell, normalizeLabel, resolveChoice } from './convert';
+import { columnValueChoices, normalizeLabel, readTargetCell } from './convert';
 import type { CsvTable } from './csv';
 import { importTargets, statePath, suggestMapping } from './mapping';
 
@@ -172,36 +172,28 @@ export function buildPlan(input: PlanInput): Plan {
       const raw = r.cells[ci]!;
       const trimmed = raw.trim();
       const header = table.headers[ci]!;
+      // Lecture de la cellule : règle commune de l'import et des connecteurs (CH-31).
+      const f = t.kind === 'field' ? type.fields.find((x) => `field:${x.key}` === key)! : undefined;
+      const read = readTargetCell(t, f, raw, { valueMap: settings.valueMappings?.[key], lookupRef });
       if (t.kind === 'title') {
-        if (trimmed.length > 500) errors.push({ column: header, message: 'Le titre dépasse 500 caractères.' });
-        else if (trimmed) titleValue = trimmed;
-        cells.push({ target: key, label: t.label, raw, display: trimmed });
+        if (read.error) errors.push({ column: header, message: read.error });
+        else if (read.value !== null) titleValue = read.value as string;
+        cells.push({ target: key, label: t.label, raw, display: read.display });
       } else if (t.kind === 'ref') {
-        refValue = trimmed || null;
-        cells.push({ target: key, label: t.label, raw, display: trimmed });
+        refValue = read.value as string | null;
+        cells.push({ target: key, label: t.label, raw, display: read.display });
       } else if (t.kind === 'state' || t.kind === 'phase') {
-        if (!trimmed) {
-          cells.push({ target: key, label: t.label, raw, display: '' });
-          return;
-        }
-        const resolved = resolveChoice(t.values, trimmed, settings.valueMappings?.[key]);
-        if (resolved === undefined) {
-          errors.push({ column: header, message: `${t.label} inconnu(e) : « ${trimmed} » (valeurs : ${t.values.map((v) => v.label).join(', ')}). Choisissez une correspondance.` });
-          cells.push({ target: key, label: t.label, raw, display: '' });
-          return;
-        }
-        const label = t.values.find((v) => v.key === resolved)?.label ?? '';
-        if (t.kind === 'state') stateKey = resolved;
-        else phaseValue = resolved;
-        cells.push({ target: key, label: t.label, raw, display: label });
+        if (read.error) errors.push({ column: header, message: `${read.error} Choisissez une correspondance.` });
+        else if (trimmed && t.kind === 'state') stateKey = read.value as string | null;
+        else if (trimmed) phaseValue = read.value as string | null;
+        cells.push({ target: key, label: t.label, raw, display: read.display });
       } else {
-        const f = type.fields.find((x) => `field:${x.key}` === key)!;
-        const c = convertCell(f, raw, { valueMap: settings.valueMappings?.[key], lookupRef });
+        const fd = f!;
         // La colonne est indiquée à part : le libellé du champ en tête du message serait redondant.
-        if (c.error) errors.push({ column: header, message: c.error.replace(`« ${f.label} » : `, '') });
-        else if (c.value !== null) patch[f.key] = c.value;
-        else if (trimmed && (f.type === 'enum' || f.type === 'multienum')) patch[f.key] = null; // « laisser vide » choisi
-        cells.push({ target: key, label: t.label, raw, display: f.type === 'reference' ? refLabel(c.value) : c.display });
+        if (read.error) errors.push({ column: header, message: read.error.replace(`« ${fd.label} » : `, '') });
+        else if (read.value !== null) patch[fd.key] = read.value;
+        else if (trimmed && (fd.type === 'enum' || fd.type === 'multienum')) patch[fd.key] = null; // « laisser vide » choisi
+        cells.push({ target: key, label: t.label, raw, display: fd.type === 'reference' ? refLabel(read.value) : read.display });
       }
     });
 
