@@ -29,6 +29,7 @@ import type {
   TemplateFormat,
   TemplateOrigin,
   TemplatePreview,
+  TemplateRemark,
   TemplateScope,
   TemplateSlot,
   TemplateSummary,
@@ -521,11 +522,11 @@ export class DocumentService {
    * Inspection d'un fichier AVANT import (rien n'est écrit) : emplacements, problèmes, et métadonnées identifiantes
    * qui seraient retirées de la copie.
    */
-  inspectFile(sourcePath: string): { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; identifying: string[]; activeContent: string[] } {
+  inspectFile(sourcePath: string): { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; remarks: TemplateRemark[]; identifying: string[]; activeContent: string[] } {
     const adapter = adapterFor(sourcePath);
     fileSize(sourcePath);
     const i = adapter.inspect(sourcePath);
-    return { format: adapter.format, slots: i.slots, problems: i.problems, notices: i.notices, identifying: i.identifying, activeContent: i.activeContent };
+    return { format: adapter.format, slots: i.slots, problems: i.problems, notices: i.notices, remarks: i.remarks, identifying: i.identifying, activeContent: i.activeContent };
   }
 
   /* ------------------------------------------------------------ Bibliothèque générique, copie, association */
