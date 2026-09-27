@@ -3,21 +3,27 @@
  * `core/imports`), écriture sûre (fichier temporaire, contrôle que le fichier n'a pas changé depuis l'analyse, copie de
  * la version précédente dans l'espace, renommage), messages lisibles en cas de fichier verrouillé ou protégé.
  */
-import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import { CONNECTOR_MAX_BYTES } from '../../../core/contracts/api/connectors';
 import type { ImportDelimiter } from '../../../core/contracts/api/imports';
 import { PosError } from '../../../core/contracts/errors';
 import { readCsvCell } from '../../../core/domain/csv';
 import { slugify } from '../../../core/domain/text';
-import { decodeBytes, detectDelimiter, readTable, type CsvTable } from '../../../core/imports';
+import type { SheetTable } from '../../../core/connectors';
+import { decodeBytes, detectDelimiter, encodeWindows1252, parseCsv, tableFromRecords, type DecodedText } from '../../../core/imports';
 import { sha256 } from '../../util/hash';
 
 export interface ExchangeFile {
-  table: CsvTable;
+  /** Tableau (logique de l'import) et enregistrements bruts, pour réécrire à l'identique ce qui ne change pas. */
+  table: SheetTable;
   sha256: string;
   size: number;
   delimiter: ImportDelimiter;
+  /** Encodage, BOM et fins de ligne d'origine, conservés à la réécriture si possible. */
+  encoding: DecodedText['encoding'];
+  bom: boolean;
+  eol: '\r\n' | '\n';
 }
 
 /** Octets d'un fichier existant, `null` s'il n'existe pas. */
@@ -44,18 +50,37 @@ export function readBytes(path: string): Uint8Array | null {
  * Tableur d'échange CSV : décodage (UTF-8 avec ou sans BOM, Windows-1252), séparateur détecté, tableau. `ownFile` :
  * fichier déjà écrit par Project OS, relu par `readCsvCell` (aller-retour fidèle) ; sinon lu tel quel, comme l'import.
  */
+/** Refus d'un autre format que CSV, identique à la création d'une connexion et à la lecture. */
+export const CSV_ONLY_MESSAGE = 'Le tableur d’échange s’écrit en CSV : enregistrez la feuille au format CSV depuis votre tableur, puis choisissez ce fichier.';
+
 export function readExchange(path: string, ownFile: boolean): ExchangeFile | null {
-  if (extname(path).toLowerCase() !== '.csv') {
-    throw new PosError('UNSUPPORTED', 'Le tableur d’échange s’écrit en CSV : enregistrez la feuille au format CSV depuis votre tableur, puis choisissez ce fichier.');
-  }
+  if (extname(path).toLowerCase() !== '.csv') throw new PosError('UNSUPPORTED', CSV_ONLY_MESSAGE);
   const bytes = readBytes(path);
   if (!bytes) return null;
   const decoded = decodeBytes(bytes, 'auto');
   if (decoded.encoding === 'utf-16le') throw new PosError('UNSUPPORTED', 'Ce fichier est en UTF-16 : enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».');
   const delimiter = decoded.text.trim() ? detectDelimiter(decoded.text).delimiter : ';';
-  const table = readTable(decoded.text, delimiter);
+  const parsed = parseCsv(decoded.text, delimiter);
+  const table: SheetTable = { ...tableFromRecords(parsed), raw: { records: parsed.records } };
   if (ownFile) for (const r of table.rows) r.cells = r.cells.map(readCsvCell);
-  return { table, sha256: sha256(bytes), size: bytes.length, delimiter };
+  const eol = /\r\n/.test(decoded.text) || !decoded.text.includes('\n') ? '\r\n' : '\n';
+  return { table, sha256: sha256(bytes), size: bytes.length, delimiter, encoding: decoded.encoding, bom: decoded.bom, eol };
+}
+
+/**
+ * Octets d'un tableur d'échange : encodage et BOM d'origine conservés (nouveau fichier : UTF-8 avec BOM). Un texte
+ * non représentable en Windows-1252 est écrit en UTF-8 avec BOM : `converted` le dit, pour l'analyse et la trace.
+ */
+export function encodeExchange(text: string, source: Pick<ExchangeFile, 'encoding' | 'bom'> | null): { bytes: Uint8Array; converted: boolean } {
+  if (source?.encoding === 'windows-1252') {
+    try {
+      return { bytes: encodeWindows1252(text), converted: false };
+    } catch {
+      return { bytes: new TextEncoder().encode(`\uFEFF${text}`), converted: true };
+    }
+  }
+  const bom = source ? source.bom : true;
+  return { bytes: new TextEncoder().encode(bom ? `\uFEFF${text}` : text), converted: false };
 }
 
 function lockedMessage(path: string, e: unknown, verb: 'lu' | 'écrit'): string {
@@ -71,8 +96,11 @@ export interface WriteOutcome {
   sha256: string;
   /** Copie de la version précédente (chemin absolu), `null` si le fichier n'existait pas. */
   previousCopy: string | null;
-  /** Remet la version précédente en place (échec après le renommage). */
-  restore(): void;
+  /**
+   * Remet la version précédente en place (échec après le renommage) ; rend `null` si c'est fait, sinon la cause, à
+   * tracer (la copie reste alors dans l'espace).
+   */
+  restore(): string | null;
 }
 
 /**
@@ -80,7 +108,7 @@ export interface WriteOutcome {
  * (`expectedSha`, `null` = absent), copie la version précédente dans `backupPath`, écrit un fichier temporaire à côté
  * de la cible puis le renomme. Toute erreur laisse le fichier d'origine intact.
  */
-export function writeExchange(path: string, content: string, expectedSha: string | null, backupPath: string): WriteOutcome {
+export function writeExchange(path: string, content: string | Uint8Array, expectedSha: string | null, backupPath: string): WriteOutcome {
   const current = readBytes(path);
   const currentSha = current ? sha256(current) : null;
   if (currentSha !== expectedSha) {
@@ -94,7 +122,7 @@ export function writeExchange(path: string, content: string, expectedSha: string
     previousCopy = backupPath;
   }
   const temp = `${path}.project-os-tmp`;
-  const bytes = new TextEncoder().encode(content);
+  const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
   try {
     const fd = openSync(temp, 'w');
     try {
@@ -106,10 +134,12 @@ export function writeExchange(path: string, content: string, expectedSha: string
     renameSync(temp, path);
   } catch (e) {
     try {
-      if (existsSync(temp)) unlinkSync(temp);
+      if (existsSync(temp) && statSync(temp).isFile()) unlinkSync(temp);
     } catch {
       /* fichier temporaire resté : sans effet sur le fichier d'origine */
     }
+    // Rien n'a été écrit : la copie de la version précédente n'a plus d'objet (pas de copie orpheline).
+    if (previousCopy) rmSync(dirname(previousCopy), { recursive: true, force: true });
     throw new PosError('CONFLICT', lockedMessage(path, e, 'écrit'), { message: e instanceof Error ? e.message : String(e) });
   }
   return {
@@ -119,8 +149,9 @@ export function writeExchange(path: string, content: string, expectedSha: string
       try {
         if (previousCopy) copyFileSync(previousCopy, path);
         else if (existsSync(path)) unlinkSync(path);
-      } catch {
-        /* restauration impossible : la copie reste disponible dans l'espace */
+        return null;
+      } catch (e) {
+        return `la version précédente n’a pas pu être remise en place (${e instanceof Error ? e.message : String(e)}) ; elle reste disponible dans l’espace : ${previousCopy ?? 'aucune copie (le fichier n’existait pas)'}`;
       }
     },
   };
