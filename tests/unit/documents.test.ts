@@ -68,6 +68,42 @@ describe('emplacements des modèles', () => {
   });
 });
 
+describe('emplacements non remplaçables (liens, révisions, champs, contrôles, sauts de ligne)', () => {
+  const cases: [string, string, string][] = [
+    ['lien hypertexte', '<w:p><w:hyperlink r:id="rId9"><w:r><w:t>{{lien}}</w:t></w:r></w:hyperlink></w:p>', '{{lien}}'],
+    ['révision suivie non acceptée', '<w:p><w:ins w:id="1" w:author="A" w:date="2026-01-01T00:00:00Z"><w:r><w:t>{{revise}}</w:t></w:r></w:ins></w:p>', '{{revise}}'],
+    ['champ Word', '<w:p><w:fldSimple w:instr=" PAGE "><w:r><w:t>{{champ}}</w:t></w:r></w:fldSimple></w:p>', '{{champ}}'],
+    ['contrôle de contenu existant', '<w:p><w:sdt><w:sdtPr><w:tag w:val="x"/></w:sdtPr><w:sdtContent><w:r><w:t>{{ctl}}</w:t></w:r></w:sdtContent></w:sdt></w:p>', '{{ctl}}'],
+    ['coupé par un saut de ligne, une tabulation, une image ou un champ', '<w:p><w:r><w:t>{{cou</w:t><w:br/><w:t>pe}}</w:t></w:r></w:p>', '{{coupe}}'],
+  ];
+  it.each(cases)('%s : signalé à l’import (bloque la publication) et au compte rendu de génération', (reason, body, placeholder) => {
+    const r = inspect(documentXml(p('{{ok}}') + body));
+    expect(r.slots.map((x) => x.slot)).toEqual(['ok']);
+    expect(r.problems.map((x) => x.message)).toEqual([expect.stringMatching(new RegExp(`Emplacement non remplaçable : ${placeholder.replace(/[{}]/g, '\\$&')} \\(${reason}\\)`))]);
+    const doc = parseXml(documentXml(p('{{ok}}') + body));
+    const renderer = new Renderer({ scalars: { ok: { text: 'Valeur {{pas un emplacement}}', label: 'Ok' } }, lists: {} });
+    renderer.renderPart(doc);
+    // Le texte d'une valeur insérée n'est pas pris pour un emplacement ; l'emplacement ignoré, lui, est signalé.
+    expect(renderer.report.leftover).toEqual([placeholder]);
+  });
+
+  it('zone de texte : emplacement détecté et remplacé', () => {
+    const body =
+      '<w:p><w:r><w:drawing><wp:inline><a:graphic><a:graphicData><wps:wsp><wps:txbx><w:txbxContent><w:p><w:r><w:t>{{zone}}</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+    expect(inspect(documentXml(body))).toEqual({ slots: [{ slot: 'zone', kind: 'scalar', columns: [], occurrences: 1 }], problems: [] });
+    const doc = parseXml(documentXml(body));
+    const renderer = new Renderer({ scalars: { zone: { text: 'Dans la zone', label: 'Zone' } }, lists: {} });
+    renderer.renderPart(doc);
+    expect(serializeXml(doc)).toContain('Dans la zone');
+    expect(renderer.report.leftover).toEqual([]);
+  });
+
+  it('texte supprimé d’une révision suivie : ignoré (ce n’est plus du contenu)', () => {
+    const body = '<w:p><w:del w:id="2" w:author="A" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>{{ancien}}</w:delText></w:r></w:del></w:p>';
+    expect(inspect(documentXml(body)).problems).toEqual([]);
+  });
+});
+
 describe('rendu et relecture', () => {
   const model = {
     scalars: {
@@ -190,7 +226,7 @@ describe('sources de données et correspondances', () => {
     expect(built.values['actions[A-1].titre']).toMatchObject({ text: 'Recenser', provenance: 'Titre de A-1 « Recenser »', itemId: 'a1' });
     const sample = sampleRenderModel(bindings, [{ slot: 'objectif', kind: 'scalar', columns: [], occurrences: 1 }, { slot: 'libre', kind: 'scalar', columns: [], occurrences: 1 }]);
     expect(sample.scalars.objectif!.text).toBe('‹Projet — Objectif›');
-    expect(sample.scalars.libre!.text).toBeNull();
+    expect(sample.scalars.libre!.text).toBe('‹libre›');
   });
 
   it('validation : tout est relié dans la version de référence', () => {
@@ -240,5 +276,39 @@ describe('conversion d’une valeur relue', () => {
     expect(parseDocumentValue(f('reference'), 'A-1')).toHaveProperty('issue');
     expect(parseDocumentValue(f('text'), null)).toEqual({ value: null });
     expect(normalizeForCompare(' a   b \r\n c ')).toBe('a b\nc');
+  });
+});
+
+describe('bibliothèque générique et anonymisation (logique pure)', () => {
+  it('chaque modèle fourni est anonyme : noms d’emplacements neutres, aucun problème, aucune donnée identifiante', async () => {
+    const { LIBRARY, libraryDocumentXml, previewLibrary, findIdentifyingMetadata } = await import('../../src/core/documents/library');
+    const { minimalPackageParts } = await import('../../src/core/documents/wordml-build');
+    for (const t of LIBRARY) {
+      const pv = previewLibrary(t);
+      expect(pv.problems).toEqual([]);
+      expect(pv.slots.length).toBeGreaterThan(0);
+      for (const s of pv.slots) expect(s.slot).toMatch(/^[a-z_]+$/);
+      const xml = libraryDocumentXml(t);
+      expect(findIdentifyingMetadata('word/document.xml', xml)).toEqual([]);
+      expect(minimalPackageParts(xml).map((p) => p.name)).not.toContain('docProps/core.xml');
+      expect(() => parseXml(xml)).not.toThrow();
+    }
+  });
+
+  it('anonymisation : auteurs, société, propriétés personnalisées ; valeurs neutres non resignalées', async () => {
+    const { anonymizePart, findIdentifyingMetadata } = await import('../../src/core/documents/library');
+    const core = '<cp:coreProperties xmlns:cp="c" xmlns:dc="d"><dc:title>Titre</dc:title><dc:creator>Camille</dc:creator><cp:lastModifiedBy>Dom</cp:lastModifiedBy></cp:coreProperties>';
+    expect(findIdentifyingMetadata('docProps/core.xml', core).map((f) => f.label)).toEqual(['Auteur', 'Dernière modification par']);
+    const clean = anonymizePart('docProps/core.xml', core)!;
+    expect(clean).toContain('<dc:title>Titre</dc:title>');
+    expect(findIdentifyingMetadata('docProps/core.xml', clean)).toEqual([]);
+    const custom = '<Properties xmlns:vt="v"><property name="Service"><vt:lpwstr>Direction X</vt:lpwstr></property></Properties>';
+    expect(findIdentifyingMetadata('docProps/custom.xml', custom)).toHaveLength(1);
+    expect(findIdentifyingMetadata('docProps/custom.xml', anonymizePart('docProps/custom.xml', custom)!)).toEqual([]);
+    const body = '<w:document xmlns:w="w"><w:body><w:p><w:ins w:author="Camille" w:initials="C"><w:r><w:t>x</w:t></w:r></w:ins></w:p></w:body></w:document>';
+    const b2 = anonymizePart('word/document.xml', body)!;
+    expect(b2).toContain('w:author="Anonyme"');
+    expect(findIdentifyingMetadata('word/document.xml', b2)).toEqual([]);
+    expect(anonymizePart('word/document.xml', b2)).toBeNull();
   });
 });

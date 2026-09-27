@@ -1,10 +1,11 @@
 /** Modèle sélectionné : versions, emplacements, correspondances explicites, validation, aperçu, publication. */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { Binding, BindingIssue, ListFilter, SourceCatalog, TemplateDetail, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
 import { LIST_FILTERS } from '../../../core/contracts/api/documents';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
+import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
+import { AssociationFields, type Association } from './AssociationFields';
 import { concernsDocuments, DOCX_FILTERS, FILTER_LABELS, formatSize, useRunner } from './common';
 
 const NONE = '';
@@ -230,7 +231,7 @@ function BindingsEditor({ version, catalog, issues, editable, onSaved }: { versi
   );
 }
 
-function PreviewPanel({ version }: { version: TemplateVersion }) {
+function PreviewPanel({ version, associated }: { version: TemplateVersion; associated: boolean }) {
   const [projectId, setProjectId] = useState('');
   const projects = useQuery(() => call('projects.list'), []);
   const preview = useQuery(() => call('documents.previewTemplate', { versionId: version.id, ...(projectId ? { projectId } : {}) }), [version.id, projectId, version.bindings]);
@@ -241,7 +242,7 @@ function PreviewPanel({ version }: { version: TemplateVersion }) {
       <FormField label="Données de l’aperçu" htmlFor={`documents-preview-source-${version.id}`}>
         <select id={`documents-preview-source-${version.id}`} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
           <option value="">Données d’exemple (libellés des sources)</option>
-          {(projects.data ?? []).map((pr) => (
+          {(associated ? (projects.data ?? []) : []).map((pr) => (
             <option key={pr.id} value={pr.id}>
               Projet « {pr.name} »
             </option>
@@ -268,14 +269,83 @@ function PreviewPanel({ version }: { version: TemplateVersion }) {
   );
 }
 
-export function TemplateView({ templateId }: { templateId: string }) {
+function CopyDialog({ t, versionId, onClose, onCopied }: { t: TemplateDetail; versionId: string; onClose: () => void; onCopied: (id: string) => void }) {
+  const [name, setName] = useState(`${t.name} (copie)`);
+  const [detach, setDetach] = useState(!t.methodKey);
+  const [anonymize, setAnonymize] = useState(false);
+  const { run, error, busy } = useRunner();
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const r = await run(() => call('documents.copyTemplate', { templateId: t.id, versionId, name, detach, anonymize }), (c) => `Copie créée : ${c.name}`);
+    if (r) onCopied(r.id);
+  };
+  return (
+    <Modal
+      title="Copier le modèle"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" type="submit" form="documents-copy" disabled={busy || !name.trim()}>
+            Copier
+          </Button>
+        </>
+      }
+    >
+      <ErrorBanner error={error} />
+      <form id="documents-copy" onSubmit={submit}>
+        <FormField label="Nom de la copie" htmlFor="documents-copy-name" required hint="L’original, ses versions et les documents déjà générés restent inchangés.">
+          <input id="documents-copy-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
+        </FormField>
+        {t.methodKey && (
+          <label className="checkbox">
+            <input type="checkbox" checked={detach} onChange={(e) => setDetach(e.target.checked)} /> Copie sans association (à associer plus tard)
+          </label>
+        )}
+        <label className="checkbox">
+          <input type="checkbox" checked={anonymize} onChange={(e) => setAnonymize(e.target.checked)} /> Retirer les métadonnées identifiantes de la copie
+        </label>
+      </form>
+    </Modal>
+  );
+}
+
+function AssociatePanel({ t }: { t: TemplateDetail }) {
+  const [value, setValue] = useState<Association | null>(null);
+  const { run, error, busy } = useRunner();
+  return (
+    <section className="documents-block" aria-labelledby="documents-associate-title">
+      <h3 id="documents-associate-title">Association</h3>
+      <p className="small">
+        Ce modèle n’est associé à aucune méthode : il est conservé tel quel. Associez-le quand vous le décidez pour relier ses
+        emplacements aux données, le publier et générer des documents.
+      </p>
+      <ErrorBanner error={error} />
+      <AssociationFields idPrefix="documents-associate" value={value} onChange={setValue} allowNone={false} />
+      <Button
+        variant="primary"
+        disabled={busy || !value?.typeKey}
+        onClick={() => value && void run(() => call('documents.associateTemplate', { templateId: t.id, methodKey: value.methodKey, typeKey: value.typeKey }), 'Modèle associé')}
+      >
+        Associer
+      </Button>
+    </section>
+  );
+}
+
+export function TemplateView({ templateId, onCopied }: { templateId: string; onCopied?: (id: string) => void }) {
   const detail = useQuery(() => call('documents.getTemplate', { templateId }), [templateId], concernsDocuments(null));
   const t: TemplateDetail | undefined = detail.data;
   const [versionId, setVersionId] = useState<string | null>(null);
   const [newVersionPath, setNewVersionPath] = useState('');
+  const [copying, setCopying] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const { run, error, busy } = useRunner();
   const version = t?.versions.find((v) => v.id === versionId) ?? t?.versions[t.versions.length - 1];
-  const catalog = useQuery(() => (t ? call('documents.sources', { methodKey: t.methodKey, typeKey: t.typeKey }) : Promise.resolve(null)), [t?.methodKey, t?.typeKey]);
+  const catalog = useQuery(
+    () => (t?.methodKey && t.typeKey ? call('documents.sources', { methodKey: t.methodKey, typeKey: t.typeKey }) : Promise.resolve(null)),
+    [t?.methodKey, t?.typeKey],
+  );
   const validation = useQuery(() => (version ? call('documents.validateBindings', { versionId: version.id }) : Promise.resolve(null)), [version?.id, version?.bindings], concernsDocuments(null));
 
   if (detail.error) return <ErrorBanner error={detail.error} />;
@@ -304,15 +374,16 @@ export function TemplateView({ templateId }: { templateId: string }) {
         <div>
           <h2>{t.name}</h2>
           <div className="project-meta">
-            <span>
-              {t.typeLabel ?? t.typeKey} · méthode {t.methodName ?? t.methodKey}
-            </span>
+            <span>{t.methodKey ? `${t.typeLabel ?? t.typeKey} · méthode ${t.methodName ?? t.methodKey}` : 'Sans association'}</span>
+            {t.origin === 'library' && <Badge tone="info">Bibliothèque générique ({t.originRef})</Badge>}
+            {t.origin === 'copy' && <Badge tone="neutral">Copie de « {t.originRef} »</Badge>}
             {t.publishedVersion !== null ? <Badge tone="success">Publiée v{t.publishedVersion}</Badge> : <Badge tone="warning">Non publiée</Badge>}
             {t.archived && <Badge tone="muted">Archivé</Badge>}
           </div>
           {t.description && <p className="muted">{t.description}</p>}
         </div>
         <div className="documents-actions">
+          <Button onClick={() => setCopying(true)}>Copier…</Button>
           <Button onClick={() => void run(() => call('documents.updateTemplate', { templateId: t.id, archived: !t.archived }), t.archived ? 'Modèle désarchivé' : 'Modèle archivé')}>
             {t.archived ? 'Désarchiver' : 'Archiver'}
           </Button>
@@ -371,6 +442,17 @@ export function TemplateView({ templateId }: { templateId: string }) {
         )}
       </section>
 
+      {version.notices.length > 0 && (
+        <div className="banner banner-warning" role="status" data-notices="true">
+          <strong>À vérifier dans ce fichier</strong>
+          <ul>
+            {version.notices.map((n, i) => (
+              <li key={i}>{n}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {version.problems.length > 0 && (
         <div className="banner banner-error" role="alert">
           <strong>Problèmes dans le fichier modèle</strong>
@@ -382,12 +464,15 @@ export function TemplateView({ templateId }: { templateId: string }) {
         </div>
       )}
 
+      {!t.methodKey && !t.archived && <AssociatePanel t={t} />}
       {catalog.error && <ErrorBanner error={catalog.error} />}
-      {catalog.data ? <BindingsEditor version={version} catalog={catalog.data} issues={v?.issues ?? []} editable={editable} onSaved={() => validation.reload()} /> : <Spinner />}
+      {t.methodKey &&
+        (catalog.data ? <BindingsEditor version={version} catalog={catalog.data} issues={v?.issues ?? []} editable={editable} onSaved={() => validation.reload()} /> : <Spinner />)}
 
       <section className="documents-block" aria-labelledby="documents-validation-title">
         <h3 id="documents-validation-title">Validation</h3>
-        {v && (
+        {v && !t.methodKey && <p role="status">Publication possible après association à une méthode.</p>}
+        {v && t.methodKey && (
           <p role="status" className={v.valid ? 'documents-ok' : 'documents-ko'}>
             {v.valid
               ? `Toutes les correspondances sont valides pour la méthode ${v.methodKey} ${v.methodVersion}.`
@@ -409,14 +494,57 @@ export function TemplateView({ templateId }: { templateId: string }) {
             >
               Publier la version {version.version}
             </Button>
-            <Button variant="ghost" disabled={busy} onClick={() => void run(() => call('documents.discardTemplateDraft', { versionId: version.id }), 'Brouillon abandonné')}>
-              Abandonner le brouillon
-            </Button>
+            {t.versions.length > 1 ? (
+              <Button variant="ghost" disabled={busy} onClick={() => void run(() => call('documents.discardTemplateDraft', { versionId: version.id }), 'Brouillon abandonné')}>
+                Abandonner le brouillon
+              </Button>
+            ) : (
+              <Button variant="ghost" disabled={busy} onClick={() => setConfirmDelete(true)}>
+                Supprimer ce modèle…
+              </Button>
+            )}
           </div>
         )}
       </section>
 
-      <PreviewPanel version={version} />
+      <PreviewPanel version={version} associated={!!t.methodKey} />
+      {copying && (
+        <CopyDialog
+          t={t}
+          versionId={version.id}
+          onClose={() => setCopying(false)}
+          onCopied={(id) => {
+            setCopying(false);
+            onCopied?.(id);
+          }}
+        />
+      )}
+      {confirmDelete && (
+        <Modal
+          title="Supprimer ce modèle ?"
+          onClose={() => setConfirmDelete(false)}
+          footer={
+            <>
+              <Button onClick={() => setConfirmDelete(false)}>Conserver</Button>
+              <Button
+                variant="danger"
+                disabled={busy}
+                onClick={async () => {
+                  setConfirmDelete(false);
+                  await run(() => call('documents.discardTemplateDraft', { versionId: version.id }), 'Modèle supprimé');
+                }}
+              >
+                Supprimer définitivement
+              </Button>
+            </>
+          }
+        >
+          <p>
+            « {t.name} » n’a jamais été publié : aucun document n’en dépend. Sa suppression est définitive (aucune suppression n’est
+            faite automatiquement). Pour le retirer de la liste sans le perdre, préférez « Archiver ».
+          </p>
+        </Modal>
+      )}
     </article>
   );
 }

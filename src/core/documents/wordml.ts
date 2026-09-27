@@ -232,6 +232,59 @@ export interface TemplateProblem {
 export interface PartInspection {
   slots: Map<string, { scalar: number; list: number; columns: Set<string>; outsideRow: number; rowsWithOtherList: number }>;
   malformed: string[];
+  /** Emplacements présents dans le texte mais non remplaçables (lien, révision, champ, contrôle, saut de ligne…). */
+  unsupported?: string[];
+}
+
+/** Conteneurs de paragraphe dont le texte n'est pas traité par le remplacement (libellés pour le message). */
+const UNSUPPORTED_CONTAINERS: Record<string, string> = {
+  'w:hyperlink': 'lien hypertexte',
+  'w:ins': 'révision suivie non acceptée',
+  'w:moveTo': 'révision suivie non acceptée',
+  'w:fldSimple': 'champ Word',
+  'w:sdt': 'contrôle de contenu existant',
+  'w:smartTag': 'balise active',
+  'w:customXml': 'balise XML personnalisée',
+};
+
+/**
+ * Texte brut d'un paragraphe, tous conteneurs confondus (hors paragraphes imbriqués et texte supprimé des
+ * révisions), sans séparateur : sert à repérer les emplacements que le remplacement ne peut pas atteindre.
+ */
+function rawParagraphText(p: XmlElement, skipPosControls = false): string {
+  let out = '';
+  const visit = (e: XmlElement) => {
+    for (const c of elements(e)) {
+      if (c.name === 'w:p' || c.name === 'w:del' || c.name === 'w:moveFrom') continue;
+      if (skipPosControls && c.name === 'w:sdt') {
+        const tagEl = firstElement(firstElement(c, 'w:sdtPr') ?? el('x'), 'w:tag');
+        if ((tagEl ? attr(tagEl, 'w:val') : '')?.startsWith(TAG_PREFIX)) continue;
+      }
+      if (c.name === 'w:t') out += innerText(c);
+      else visit(c);
+    }
+  };
+  visit(p);
+  return out;
+}
+
+function placeholdersIn(text: string): string[] {
+  return [...text.matchAll(PLACEHOLDER_RE)].map((m) => m[0]);
+}
+
+/** Motif lisible expliquant pourquoi des emplacements d'un paragraphe ne sont pas remplaçables. */
+function unsupportedReason(p: XmlElement): string {
+  const where = new Set<string>();
+  const visit = (e: XmlElement) => {
+    for (const c of elements(e)) {
+      if (c.name === 'w:p') continue;
+      const label = UNSUPPORTED_CONTAINERS[c.name];
+      if (label && placeholdersIn(rawParagraphText(el('w:p', {}, [c]))).length) where.add(label);
+      visit(c);
+    }
+  };
+  visit(p);
+  return where.size ? [...where].join(', ') : 'coupé par un saut de ligne, une tabulation, une image ou un champ';
 }
 
 const PART_ROOTS = new Set(['w:document', 'w:hdr', 'w:ftr', 'w:footnotes', 'w:endnotes']);
@@ -281,7 +334,18 @@ export function inspectPart(doc: XmlDocument, into?: PartInspection): PartInspec
         visit(c, slots[0] ?? null);
         for (const other of slots.slice(1)) entry(other).rowsWithOtherList++;
       } else if (c.name === 'w:p') {
-        for (const m of matchesOf(atomsOf(c))) {
+        const direct = matchesOf(atomsOf(c));
+        const all = placeholdersIn(rawParagraphText(c));
+        if (all.length > direct.length) {
+          const reachable = direct.map((m) => `{{${m.inner}}}`);
+          const missed = all.filter((x) => {
+            const i = reachable.indexOf(x);
+            if (i >= 0) reachable.splice(i, 1);
+            return i < 0;
+          });
+          (acc.unsupported ??= []).push(`${missed.join(', ')} (${unsupportedReason(c)})`);
+        }
+        for (const m of direct) {
           if (!m.name) {
             if (!acc.malformed.includes(m.inner)) acc.malformed.push(m.inner);
             continue;
@@ -312,6 +376,11 @@ export function summarizeInspection(acc: PartInspection): { slots: SlotUsage[]; 
   const problems: TemplateProblem[] = acc.malformed.map((m) => ({
     message: `Emplacement mal formé : « {{${m}}} » (attendu : {{nom}} ou {{liste.colonne}}, lettres, chiffres et « _ »).`,
   }));
+  for (const u of acc.unsupported ?? []) {
+    problems.push({
+      message: `Emplacement non remplaçable : ${u}. Placez-le dans du texte simple (acceptez les révisions, retirez le lien ou le champ, supprimez le saut de ligne), puis importez une nouvelle version.`,
+    });
+  }
   for (const [slot, e] of [...acc.slots.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     const kind = e.list > 0 ? 'list' : 'scalar';
     if (e.list > 0 && e.scalar > 0) problems.push({ message: `« ${slot} » est utilisé à la fois comme valeur simple et comme liste.` });
@@ -385,11 +454,13 @@ export interface RenderReport {
   missing: { slot: string; rowKey: string | null; column: string | null; label: string }[];
   /** Emplacements du document sans correspondance dans le modèle de rendu (laissés visibles). */
   unbound: string[];
+  /** Emplacements `{{…}}` restés tels quels après le rendu (non remplaçables) : signalés, jamais ignorés. */
+  leftover: string[];
 }
 
 export class Renderer {
   private nextId = 0x5f000000;
-  readonly report: RenderReport = { filled: [], missing: [], unbound: [] };
+  readonly report: RenderReport = { filled: [], missing: [], unbound: [], leftover: [] };
 
   constructor(private readonly model: RenderModel) {}
 
@@ -495,6 +566,10 @@ export class Renderer {
     const root = rootElement(doc);
     if (!PART_ROOTS.has(root.name)) return;
     this.renderContainer(root);
+    // Contrôle après rendu : un emplacement resté brut (hors valeurs insérées) est signalé au compte rendu.
+    for (const p of paragraphsOf(root)) {
+      for (const x of placeholdersIn(rawParagraphText(p, true))) if (!this.report.leftover.includes(x)) this.report.leftover.push(x);
+    }
   }
 }
 

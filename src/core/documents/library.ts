@@ -1,0 +1,178 @@
+/**
+ * Bibliothèque générique de modèles documentaires — logique pure.
+ *
+ * Un modèle de la bibliothèque est ANONYME et SANS APPARTENANCE : il n'est rattaché à aucune méthode, organisation ou
+ * projet ; il ne contient ni nom, ni logo, ni coordonnées, ni auteur, ni donnée réelle, ni métadonnée identifiante
+ * (aucune partie `docProps` n'est produite) ; il n'utilise que des emplacements aux noms neutres. L'utilisateur le
+ * prévisualise, l'ajoute à son espace (copie qui lui appartient), l'adapte, puis l'associe s'il le souhaite à une
+ * méthode et à un type de document. Une évolution ou un retrait d'un modèle de ce catalogue ne touche jamais les
+ * copies déjà ajoutées aux espaces.
+ *
+ * Aussi : repérage et retrait explicite des métadonnées identifiantes d'un fichier importé (anonymisation à la demande).
+ */
+import { documentXmlOf, type LibraryBlock } from './wordml-build';
+import { attr, elements, parseXml, rootElement, serializeXml, walk, type XmlElement } from './xml';
+import { inspectPart, Renderer, paragraphTexts, summarizeInspection, type PartInspection } from './wordml';
+import { sampleRenderModel } from './sources';
+
+export interface LibraryTemplate {
+  /** Clé stable du catalogue (ex. `generique.note`). */
+  key: string;
+  /** Version du modèle dans le catalogue (information ; la copie de l'espace ne change jamais). */
+  version: number;
+  name: string;
+  description: string;
+  blocks: LibraryBlock[];
+}
+
+/** Catalogue fourni. Noms d'emplacements neutres ; aucun contenu propre à une organisation. */
+export const LIBRARY: readonly LibraryTemplate[] = [
+  {
+    key: 'generique.note',
+    version: 1,
+    name: 'Note (modèle générique)',
+    description: 'Note courte : titre, objet, rédaction, contenu. Emplacements neutres à relier aux données de votre choix.',
+    blocks: [
+      { kind: 'title', text: '{{titre}}' },
+      { kind: 'field', label: 'Projet', text: '{{projet}}' },
+      { kind: 'field', label: 'Référence', text: '{{reference}}' },
+      { kind: 'field', label: 'Rédaction', text: '{{redacteur}}' },
+      { kind: 'field', label: 'Date', text: '{{date}}' },
+      { kind: 'heading', text: 'Objet' },
+      { kind: 'text', text: '{{objet}}' },
+      { kind: 'heading', text: 'Contenu' },
+      { kind: 'text', text: '{{contenu}}' },
+    ],
+  },
+  {
+    key: 'generique.compte_rendu',
+    version: 1,
+    name: 'Compte rendu (modèle générique)',
+    description: 'Compte rendu avec un tableau d’éléments suivis (une ligne par élément).',
+    blocks: [
+      { kind: 'title', text: '{{titre}}' },
+      { kind: 'field', label: 'Date', text: '{{date}}' },
+      { kind: 'field', label: 'Participants', text: '{{participants}}' },
+      { kind: 'heading', text: 'Synthèse' },
+      { kind: 'text', text: '{{synthese}}' },
+      { kind: 'heading', text: 'Éléments suivis' },
+      { kind: 'table', list: 'elements', columns: [{ header: 'Réf.', column: 'ref' }, { header: 'Intitulé', column: 'titre' }, { header: 'Statut', column: 'statut' }] },
+    ],
+  },
+  {
+    key: 'generique.suivi',
+    version: 1,
+    name: 'Tableau de suivi (modèle générique)',
+    description: 'État d’avancement : un tableau d’éléments avec responsable, échéance et statut.',
+    blocks: [
+      { kind: 'title', text: 'Suivi — {{projet}}' },
+      { kind: 'field', label: 'Date', text: '{{date}}' },
+      {
+        kind: 'table',
+        list: 'elements',
+        columns: [
+          { header: 'Réf.', column: 'ref' },
+          { header: 'Intitulé', column: 'titre' },
+          { header: 'Responsable', column: 'responsable' },
+          { header: 'Échéance', column: 'echeance' },
+          { header: 'Statut', column: 'statut' },
+        ],
+      },
+    ],
+  },
+];
+
+export function libraryTemplate(key: string): LibraryTemplate | undefined {
+  return LIBRARY.find((t) => t.key === key);
+}
+
+/** XML du corps d'un modèle de la bibliothèque. */
+export function libraryDocumentXml(t: LibraryTemplate): string {
+  return documentXmlOf(t.blocks);
+}
+
+/** Emplacements et aperçu (valeurs d'exemple = noms des emplacements) d'un modèle de la bibliothèque. */
+export function previewLibrary(t: LibraryTemplate) {
+  const doc = parseXml(libraryDocumentXml(t));
+  const acc: PartInspection = { slots: new Map(), malformed: [] };
+  inspectPart(doc, acc);
+  const { slots, problems } = summarizeInspection(acc);
+  const r = new Renderer(sampleRenderModel([], slots));
+  r.renderPart(doc);
+  return { slots, problems: problems.map((p) => p.message), paragraphs: paragraphTexts(doc) };
+}
+
+/* ------------------------------------------------------------------ Métadonnées identifiantes */
+
+/** Éléments de propriétés dont le texte identifie une personne ou une organisation. */
+const IDENTIFYING_ELEMENTS: Record<string, string> = {
+  'dc:creator': 'Auteur',
+  'cp:lastModifiedBy': 'Dernière modification par',
+  'Company': 'Société',
+  'Manager': 'Responsable',
+};
+/** Attributs d'auteur (révisions, commentaires, personnes). */
+const IDENTIFYING_ATTRS = ['w:author', 'w:initials', 'w15:author', 'w15:userId', 'w15:providerId'];
+export const ANONYMOUS = 'Anonyme';
+
+export interface MetadataFinding {
+  part: string;
+  label: string;
+  value: string;
+}
+
+function textOf(e: XmlElement): string {
+  return e.children.map((c) => (c.type === 'text' ? c.raw : '')).join('');
+}
+
+/** Métadonnées identifiantes présentes dans une partie (lecture seule). */
+export function findIdentifyingMetadata(part: string, xml: string): MetadataFinding[] {
+  const out: MetadataFinding[] = [];
+  let root: XmlElement;
+  try {
+    root = rootElement(parseXml(xml));
+  } catch {
+    return out;
+  }
+  const visit = (e: XmlElement) => {
+    const label = IDENTIFYING_ELEMENTS[e.name];
+    if (label && textOf(e).trim()) out.push({ part, label, value: textOf(e).trim() });
+    if (part === 'docProps/custom.xml' && e.name === 'property' && elements(e).some((v) => textOf(v).trim())) {
+      out.push({ part, label: 'Propriété personnalisée', value: attr(e, 'name') ?? '' });
+    }
+    for (const a of IDENTIFYING_ATTRS) {
+      const v = attr(e, a);
+      // Valeurs neutres posées par l'anonymisation : pas une donnée identifiante.
+      if (v && v.trim() && v !== ANONYMOUS && !(a.endsWith('initials') && v === 'A')) out.push({ part, label: a.endsWith('initials') ? 'Initiales (révision ou commentaire)' : 'Auteur (révision, commentaire ou personne)', value: v.trim() });
+    }
+  };
+  visit(root);
+  walk(root, (e) => {
+    visit(e);
+  });
+  return out;
+}
+
+/**
+ * Retire les métadonnées identifiantes d'une partie (texte des propriétés vidé, auteurs de révisions et commentaires
+ * remplacés par « Anonyme », propriétés personnalisées vidées). Retourne la partie modifiée, ou `null` si inchangée.
+ */
+export function anonymizePart(part: string, xml: string): string | null {
+  if (findIdentifyingMetadata(part, xml).length === 0) return null;
+  const doc = parseXml(xml);
+  const clean = (e: XmlElement) => {
+    if (IDENTIFYING_ELEMENTS[e.name]) e.children = [];
+    if (part === 'docProps/custom.xml' && e.name === 'property') {
+      for (const v of elements(e)) v.children = [];
+    }
+    for (const a of e.attrs) {
+      if (IDENTIFYING_ATTRS.includes(a.name) && a.raw.trim()) a.raw = a.name.endsWith('initials') ? 'A' : a.name.endsWith('author') ? ANONYMOUS : '';
+    }
+  };
+  const root = rootElement(doc);
+  clean(root);
+  walk(root, (e) => {
+    clean(e);
+  });
+  return serializeXml(doc);
+}

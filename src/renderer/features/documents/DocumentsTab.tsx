@@ -27,6 +27,7 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSumma
         <span className="documents-row-badges">
           <StateBadge workflow={findWorkflow(ctx.method.definition, d.item.typeKey)} state={d.item.state} />
           {d.workingCopy === 'modified' && <Badge tone="warning">Modifié hors application</Badge>}
+          {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
           {d.archived && <Badge tone="muted">Archivé</Badge>}
         </span>
         {excerpt && <span className="documents-excerpt small">{excerpt}</span>}
