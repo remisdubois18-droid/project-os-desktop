@@ -7,13 +7,13 @@
  *   l'espace.
  * - `install` : refait l'inspection ; refus si le fichier a changé depuis (empreinte) ou si un constat est bloquant.
  *   Méthodes importées UNIQUEMENT par `studio.importPack` (versions immuables, aucun remplacement), modèles versés dans
- *   la bibliothèque de l'espace par `documents.importTemplate` (anonymisés, sans association). Chaque contribution
+ *   la bibliothèque de l'espace par `documents.importTemplate` (métadonnées identifiantes retirées, sans association). Chaque contribution
  *   installée est enregistrée avec son origine ; la même version réinstallée ne crée aucun doublon.
  * - `disable` / `enable` : `methods.deprecate` / `methods.reinstate` et archivage des modèles
  *   (`documents.updateTemplate`), seulement pour ce que l'extension a apporté et qu'elle a elle-même mis hors service.
  * - `uninstall` : l'extension est marquée désinstallée ; aucune méthode, version, modèle ni donnée n'est retiré.
- * - `create` : packs par `studio.exportPack`, fichiers de modèles par `documents.exportTemplateFile` (anonymisation
- *   de l'adaptateur de D), archive par l'utilitaire ZIP partagé.
+ * - `create` : packs par `studio.exportPack`, fichiers de modèles par `documents.exportTemplateFile` (retrait des
+ *   métadonnées identifiantes par l'adaptateur de D), archive par l'utilitaire ZIP partagé.
  *
  * Les autres modules sont appelés par l'API (`app.call`), jamais importés (frontières d'architecture).
  */
@@ -46,10 +46,10 @@ import {
   EXTENSION_MAX_ENTRIES,
   EXTENSION_MAX_ENTRY_BYTES,
   EXTENSION_MAX_TOTAL_BYTES,
-  boundedContributionId,
   buildInstallPlan,
   checkPlannedEntries,
   deprecationReason,
+  uniqueContributionIds,
   checkArchive,
   checkCompatibility,
   checkNewManifestFields,
@@ -61,9 +61,10 @@ import {
   type PlannedEntry,
   type TemplateFacts,
 } from '../../../core/extensions';
-import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION } from '../../../core/studio/pack';
+import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION, METHOD_PACK_MAX_BYTES, buildPack, serializePack } from '../../../core/studio/pack';
 import type { BackendApp } from '../../app/backend-app';
-import { sha256 } from '../../util/hash';
+import { writeFileAtomic } from '../../util/files';
+import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { ZipReader, ZipWriter } from '../../util/zip';
 import { workspacePaths } from '../../workspace/layout';
@@ -459,12 +460,8 @@ export class ExtensionService {
   private storeArchive(manifest: ExtensionManifest, bytes: Buffer, checksum: string): string {
     const rel = join('extensions', manifest.id, `${manifest.version}-${checksum.slice(0, 12)}.${EXTENSION_FILE_SUFFIX}`);
     const abs = join(workspacePaths(this.s.info.directory).files, rel);
-    if (!existsSync(abs)) {
-      mkdirSync(dirname(abs), { recursive: true });
-      const part = `${abs}.part`;
-      writeFileSync(part, bytes);
-      renameSync(part, abs);
-    }
+    // Écriture atomique commune (temporaire `.project-os-tmp`, CH-11) : aucun fichier voisin n'est touché.
+    if (!existsSync(abs)) writeFileAtomic(abs, bytes, { failure: 'La copie de l’extension n’a pas pu être conservée dans l’espace.' });
     return rel.split('\\').join('/');
   }
 
@@ -736,9 +733,11 @@ export class ExtensionService {
       // 1. Contrôles, sans aucune écriture hors du dossier temporaire : modèles (exportés dans le dossier temporaire puis
       //    inspectés comme à l'installation), méthodes (existence, version publiée), manifeste (identifiants, champs).
       //    Une extension qui serait refusée à l'inspection n'est pas créée (NOUVEAU-R-8, NOUVEAU-R2-3).
-      // Refus par modèle (un modèle compte une fois, quelles que soient ses raisons ; NOUVEAU-R3-2).
-      const refusals = new Map<string, string[]>();
-      const refuse = (name: string, reason: string) => refusals.set(name, [...(refusals.get(name) ?? []), reason]);
+      // Refus regroupés par identifiant de modèle (le nom sert à l'affichage) : un modèle compte une fois, quelles que
+      // soient ses raisons, et deux modèles de même nom comptent deux fois (NOUVEAU-R3-2, NOUVEAU-R4-2).
+      const refusals = new Map<string, { name: string; reasons: string[] }>();
+      const refuse = (id: string, name: string, reason: string) => refusals.set(id, { name, reasons: [...(refusals.get(id)?.reasons ?? []), reason] });
+      let stripped = 0;
       const planned: PlannedEntry[] = [];
       const usedFiles = new Set<string>();
       for (const [i, t] of p.templates.entries()) {
@@ -755,8 +754,9 @@ export class ExtensionService {
         const path = join(tmp, `t${i}.docx`);
         const out = await this.app.call('documents.exportTemplateFile', { versionId: chosen.id, targetPath: path, anonymize: t.anonymize });
         const inspected = await this.app.call('documents.inspectFile', { sourcePath: path });
-        if (inspected.activeContent.length > 0) refuse(detail.name, `contenu actif : ${inspected.activeContent.join(' ; ')}`);
-        if (inspected.problems.length > 0) refuse(detail.name, `problèmes : ${inspected.problems.join(' ; ')}`);
+        if (inspected.activeContent.length > 0) refuse(detail.id, detail.name, `contenu actif : ${inspected.activeContent.join(' ; ')}`);
+        if (inspected.problems.length > 0) refuse(detail.id, detail.name, `problèmes : ${inspected.problems.join(' ; ')}`);
+        if (out.removed.length > 0) stripped++;
         planned.push({ label: `Le modèle « ${detail.name} »`, size: statSync(path).size });
         removed.push(...out.removed.map((r) => `${detail.name} : ${r}`));
         contributions.push({ id: `modele-${i + 1}`, kind: 'template', file, sha256: out.sha256, name: detail.name, description: detail.description });
@@ -766,10 +766,11 @@ export class ExtensionService {
         throw new PosError(
           'VALIDATION',
           `Extension non créée : ${refusals.size} modèle(s) seraient refusés à l’installation (contenu actif ou problèmes). Retirez-les de la sélection ou corrigez-les.`,
-          [...refusals].map(([name, reasons]) => ({ message: `« ${name} » — ${reasons.join(' ; ')}` })),
+          [...refusals.values()].map(({ name, reasons }) => ({ message: `« ${name} » — ${reasons.join(' ; ')}` })),
         );
       }
       const methodRecords: { key: string; version: string; name: string; description: string }[] = [];
+      const packLimits: string[] = [];
       for (const m of p.methods) {
         const ref = `${m.key}@${m.version}`;
         if (seen.has(ref)) continue;
@@ -777,15 +778,21 @@ export class ExtensionService {
         const record = await this.app.call('methods.get', { key: m.key, version: m.version });
         if (record.status === 'draft') throw new PosError('VALIDATION', `« ${record.name} » ${record.version} est un brouillon : seules les versions publiées se partagent.`);
         methodRecords.push({ key: m.key, version: m.version, name: record.name, description: record.description });
-        // Taille du pack estimée (définition indentée et enveloppe) : le pack n'est pas encore exporté.
-        planned.push({ label: `La méthode « ${record.name} » ${record.version}`, size: Buffer.byteLength(JSON.stringify(record.definition, null, 2), 'utf8') + 2048 });
+        // Taille EXACTE du pack, par les fonctions pures du format (celles de `studio.exportPack`, auteur non indiqué) :
+        // le pack n'est pas encore exporté (NOUVEAU-R4-1).
+        const packBytes = Buffer.byteLength(
+          serializePack(buildPack(record.definition, { author: '', exportedAt: this.s.now(), software: { name: this.app.info().name, version: this.s.appVersion } }, checksumOf)),
+          'utf8',
+        );
+        if (packBytes > METHOD_PACK_MAX_BYTES) {
+          packLimits.push(`La méthode « ${record.name} » ${record.version} dépasse la taille maximale d’un pack de méthode (${METHOD_PACK_MAX_BYTES / 1024 / 1024} Mo).`);
+        }
+        planned.push({ label: `La méthode « ${record.name} » ${record.version}`, size: packBytes });
       }
-      // Limites de l'archive, les mêmes qu'à l'inspection : une extension qui serait refusée n'est pas créée.
-      const limits = checkPlannedEntries(planned);
-      if (limits.length > 0) throw new PosError('VALIDATION', `Extension non créée : ${limits.join(' ')}`, limits.map((message) => ({ message })));
+      // Identifiants dérivés, bornés et uniques, dans l'ordre des méthodes (NOUVEAU-R3-1, NOUVEAU-R4-4).
+      const methodIds = uniqueContributionIds(methodRecords.map((m) => ({ base: `methode-${m.key}-${m.version}`, digest: sha256(`${m.key}@${m.version}`) })));
       const methodDecl = (m: (typeof methodRecords)[number], sha: string): ExtensionContributionDecl => ({
-        // Identifiant dérivé borné, stable pour une même méthode (NOUVEAU-R3-1).
-        id: boundedContributionId(`methode-${m.key}-${m.version}`, sha256(`${m.key}@${m.version}`)),
+        id: methodIds[methodRecords.indexOf(m)]!,
         kind: 'method',
         file: `methods/${m.key}-${m.version}.json`,
         sha256: sha,
@@ -812,16 +819,22 @@ export class ExtensionService {
         createdAt: this.s.now(),
       });
       // Manifeste contrôlé AVANT tout export (empreintes des méthodes provisoires, de forme valide).
-      const precheck = parseManifest(serializeManifest(buildManifest(methodRecords.map((m) => methodDecl(m, '0'.repeat(64)))))).findings.filter(
-        (f) => f.severity === 'blocking',
-      );
+      const draftManifest = serializeManifest(buildManifest(methodRecords.map((m) => methodDecl(m, '0'.repeat(64)))));
+      const precheck = parseManifest(draftManifest).findings.filter((f) => f.severity === 'blocking');
       if (precheck.length > 0) throw new PosError('VALIDATION', precheck.map((f) => f.message).join(' '), precheck.map((f) => ({ message: f.message })));
+      // Limites de l'archive, les mêmes qu'à l'inspection, manifeste compté : une extension qui serait refusée n'est pas
+      // créée (NOUVEAU-R3-3, NOUVEAU-R4-1).
+      planned.push({ label: 'Le manifeste', size: Buffer.byteLength(draftManifest, 'utf8') });
+      const limits = [...packLimits, ...checkPlannedEntries(planned)];
+      if (limits.length > 0) throw new PosError('VALIDATION', `Extension non créée : ${limits.join(' ')}`, limits.map((message) => ({ message })));
 
       // 2. Exports et écriture : à partir du premier export, tout échec est tracé (`extensions.create_failed`), car
       //    l'historique des méthodes cite déjà l'archive visée (`forArchive`, NOUVEAU-R-10, NOUVEAU-R2-1).
-      const part = `${target}.part`;
+      // L'archive est construite et contrôlée dans le dossier temporaire du logiciel ; elle n'atteint la destination que
+      // complète et dans les limites, par l'écriture atomique commune (temporaire `<destination>.project-os-tmp`, CH-11 :
+      // aucun fichier de l'utilisateur voisin de la destination n'est touché).
+      const failure = `Extension non créée : le fichier n’a pas pu être écrit à l’emplacement choisi (${target}). Rien n’a été créé.`;
       let manifest: ExtensionManifest;
-      let zip: ZipWriter | null = null;
       try {
         const methodContributions: ExtensionContributionDecl[] = [];
         const methodPayload: { name: string; path: string }[] = [];
@@ -836,26 +849,30 @@ export class ExtensionService {
         manifest = buildManifest(methodContributions);
         const check = parseManifest(serializeManifest(manifest)).findings.filter((f) => f.severity === 'blocking');
         if (check.length > 0) throw new PosError('VALIDATION', check.map((f) => f.message).join(' '));
-        rmSync(part, { force: true });
-        zip = new ZipWriter(part);
-        zip.add(EXTENSION_MANIFEST_FILE, Buffer.from(serializeManifest(manifest), 'utf8'));
-        for (const f of payload) zip.add(f.name, readFileSync(f.path));
-        zip.finish();
-        if (statSync(part).size > EXTENSION_MAX_BYTES) {
-          throw new PosError('VALIDATION', `Extension non créée : l’archive dépasse la taille maximale d’une extension (${EXTENSION_MAX_BYTES / 1024 / 1024} Mo).`);
+        const archivePath = join(tmp, 'archive.posext');
+        const zip = new ZipWriter(archivePath);
+        try {
+          zip.add(EXTENSION_MANIFEST_FILE, Buffer.from(serializeManifest(manifest), 'utf8'));
+          for (const f of payload) zip.add(f.name, readFileSync(f.path));
+          zip.finish();
+        } finally {
+          zip.close();
         }
-        renameSync(part, target);
+        // Taille compressée connue seulement maintenant : contrôlée avant que l'archive n'atteigne la destination.
+        if (statSync(archivePath).size > EXTENSION_MAX_BYTES) {
+          throw new PosError('VALIDATION', `Extension non créée : l’archive dépasse la taille maximale d’une extension (${EXTENSION_MAX_BYTES / 1024 / 1024} Mo une fois compressée). Rien n’a été créé.`);
+        }
+        if (existsSync(target)) throw new PosError('CONFLICT', 'Un fichier porte déjà ce nom à cet emplacement : rien n’a été créé ni remplacé.', { path: target });
+        writeFileAtomic(target, readFileSync(archivePath), { failure });
       } catch (e) {
-        zip?.close();
-        if (zip) rmSync(part, { force: true });
+        const err = PosError.is(e) ? e : new PosError('INTERNAL', failure, { message: message(e) });
         this.traceInterruption(
           p.id,
           'extensions.create_failed',
-          `Création de l’extension « ${p.name.trim()} » ${p.version} échouée : ${message(e)} (aucune archive écrite à ${target})`,
-          { path: target, methods: methodRecords.map((m) => `${m.key}@${m.version}`) },
+          `Création de l’extension « ${p.name.trim()} » ${p.version} échouée : ${err.message} (aucune archive écrite à ${target})`,
+          { path: target, methods: methodRecords.map((m) => `${m.key}@${m.version}`), detail: PosError.is(e) ? null : message(e) },
         );
-        if (PosError.is(e)) throw e;
-        throw new PosError('INTERNAL', `Impossible d’écrire le fichier de l’extension : ${message(e)}`);
+        throw err;
       }
       contributions.unshift(...manifest.contributions.filter((c) => c.kind === 'method'));
       const bytes = readFileSync(target);
@@ -867,7 +884,7 @@ export class ExtensionService {
           entityId: p.id,
           action: 'extensions.created',
           data: {
-            summary: `Extension « ${manifest.name} » ${manifest.version} créée pour partage (${p.methods.length} méthode(s), ${p.templates.length} modèle(s)${removed.length ? ', modèles anonymisés' : ''})`,
+            summary: `Extension « ${manifest.name} » ${manifest.version} créée pour partage (${p.methods.length} méthode(s), ${p.templates.length} modèle(s)${stripped ? `, métadonnées identifiantes retirées de ${stripped} modèle(s)` : ''})`,
             path: target,
             checksum,
             contributions: contributions.map((c) => ({ id: c.id, kind: c.kind, name: c.name })),
