@@ -110,60 +110,64 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 `en attente d'une réponse`, session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut continuer).
 
 ### J-1 — Libellés du Journal pour les événements des connecteurs
-- Statut : en attente d'une réponse
+- Statut : traitée
 - Répondant attendu : coordination
-- Pris en charge par : aucune
-- Posée par : chantier J — session session_01TmewG1KrtoHLBsLMRLpV79 — branche claude/chantier-j-connecteurs — commit 28b7bc9 — 2026-09-27T03:10Z
+- Pris en charge par : coordination
+- Posée par : chantier J — session session_01TmewG1KrtoHLBsLMRLpV79 — branche claude/chantier-j-connecteurs — commit 28b7bc9 — 2026-09-27T03:06Z
 - Session destinataire : session_01TmewG1KrtoHLBsLMRLpV79
 - Question exacte : « Ajouter aux libellés d'entité du Journal (`src/renderer/features/history/JournalPage.tsx`) `connector: 'Connecteur'` et `connector_sync: 'Synchronisation de connecteur'` ? »
 - Contexte : les événements du module portent `entityKind` `connector` (connexion créée, modifiée, retirée : actions du noyau `created`, `updated`, `archived`, déjà libellées) et `connector_sync` (synchronisation appliquée ou échouée : action `created`), tous avec `data.summary` ; l'historique du projet est donc lisible, mais le filtre « genre » du Journal affichera la clé brute.
 - Options : (a) libellés ajoutés par la coordination (fichier de la coordination) ; (b) statu quo (clé brute dans le Journal).
 - Bloqué : rien
 - Peut continuer : tout
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260927-0313-J-1
+- Historique des réponses : REP-20260927-0313-J-1
+- Travaux : fait par la coordination (`src/renderer/features/history/JournalPage.tsx` : « Connecteur », « Synchronisation de connecteur ») ; constaté après fusion de `origin/claude/cool-curie-c6snmd` et `npm run verify` vert (journal du 2026-09-27T03:27Z).
 
 ### J-2 — Écriture du tableur d'échange en XLSX
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
-- Pris en charge par : aucune
-- Posée par : chantier J — session session_01TmewG1KrtoHLBsLMRLpV79 — branche claude/chantier-j-connecteurs — commit 28b7bc9 — 2026-09-27T03:10Z
+- Pris en charge par : coordination
+- Posée par : chantier J — session session_01TmewG1KrtoHLBsLMRLpV79 — branche claude/chantier-j-connecteurs — commit 28b7bc9 — 2026-09-27T03:06Z
 - Session destinataire : session_01TmewG1KrtoHLBsLMRLpV79
 - Question exacte : « Faut-il un écrivain XLSX pour le tableur d'échange (ligne de registre `TECH.xlsx-ecriture` au nom de J), ou le CSV suffit-il en V1 ? »
 - Contexte : la fiche prévoit « à défaut, le tableur d'échange s'écrit en CSV » ; c'est ce qui est livré (CSV UTF-8 avec BOM, séparateur conservé, lisible et enregistrable par les tableurs courants). Une connexion refuse un fichier `.xlsx` avec un message qui invite à enregistrer la feuille en CSV. Un écrivain XLSX serait une fonction nouvelle (parties XML + `ZipWriter` de `src/backend/util/zip.ts`), sans dépendance.
 - Options : (a) CSV seul en V1 (livré) ; (b) ligne `TECH.xlsx-ecriture` attribuée à J, écrivain XLSX et lecture par `readSheet` de `src/core/imports/xlsx.ts` (réutilisée) ; (c) écrivain XLSX confié à un autre responsable.
 - Bloqué : format XLSX du tableur d'échange seulement
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260927-0313-J-2
+- Historique des réponses : REP-20260927-0313-J-2
+- Travaux : aucun pour J : le tableur d'échange reste en CSV, refus expliqué d'un `.xlsx` conservé ; écriture fidèle dans un classeur XLSX suivie par la coordination (écart EC-30).
 
 ### J-3 — Documentation partagée à l'intégration
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
-- Pris en charge par : aucune
-- Posée par : chantier J — session session_01TmewG1KrtoHLBsLMRLpV79 — branche claude/chantier-j-connecteurs — commit 28b7bc9 — 2026-09-27T03:10Z
+- Pris en charge par : coordination
+- Posée par : chantier J — session session_01TmewG1KrtoHLBsLMRLpV79 — branche claude/chantier-j-connecteurs — commit 28b7bc9 — 2026-09-27T03:06Z
 - Session destinataire : session_01TmewG1KrtoHLBsLMRLpV79
 - Question exacte : « À l'intégration, la coordination peut-elle inscrire le module `connectors` dans `docs/ARCHITECTURE.md` §7 bis, le contrat `connectors.*` et la migration `connectors.0001_init` au journal de `docs/CONTRACTS.md`, et UC-39 dans `docs/STATUS.md` ? »
 - Contexte : fichiers de la coordination. Texte proposé pour §7 bis : « `connectors` (chantier J) — Connexions par fichier : tableur d'échange CSV bidirectionnel (maître par champ, conflits tranchés un à un), agenda ICS sortant — Tables `connector_connections`, `connector_links` (dernier état synchronisé), `connector_syncs` (trace immuable par déclencheurs) ; fichier écrit en dernier (temporaire puis renommage, version précédente sous `files/connectors/<connexion>/`) ; événements `connector` et `connector_sync` avec `data.summary`, corrélés à la synchronisation ; provenance `connector` ; confirmation de l'application = acceptation humaine (règle 5) ».
 - Options : (a) inscrit par la coordination à l'intégration ; (b) autre rédaction.
 - Bloqué : rien
 - Peut continuer : tout
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260927-0313-J-3
+- Historique des réponses : REP-20260927-0313-J-3
+- Travaux : coordination, à l'intégration de J, à partir du compte rendu final.
 
 ### J-4 — `tests/integration/module-data.test.ts` compare `moduleData` à l'identique
-- Statut : en attente d'une réponse
+- Statut : traitée
 - Répondant attendu : coordination
-- Pris en charge par : aucune
-- Posée par : chantier J — session session_01TmewG1KrtoHLBsLMRLpV79 — branche claude/chantier-j-connecteurs — commit 28b7bc9 — 2026-09-27T03:12Z
+- Pris en charge par : coordination
+- Posée par : chantier J — session session_01TmewG1KrtoHLBsLMRLpV79 — branche claude/chantier-j-connecteurs — commit 28b7bc9 — 2026-09-27T03:06Z
 - Session destinataire : session_01TmewG1KrtoHLBsLMRLpV79
 - Question exacte : « Remplacer, dans `tests/integration/module-data.test.ts` (lignes 29, 33 et 45), `expect(….moduleData).toEqual({ documents: X })` par `expect(….moduleData.documents).toBe(X)` (ou `toMatchObject`), pour que la déclaration de `hasProjectData` par un autre module ne casse pas le test ? »
 - Contexte : la livraison LIV-20260927-0248-J-EC21 demande à J de déclarer `hasProjectData` dans son module backend (fait). `moduleData` contient alors `{ documents, connectors }` et les trois assertions `toEqual` échouent : `npm run verify` sur la branche J = 1 test en échec (`module-data.test.ts:29`), tout le reste vert. Fichier de la coordination : J ne le modifie pas (règle 13). Preuve que le correctif suffit : `npm run verify` vert dans un arbre temporaire avec ce seul changement (journal ci-dessous).
 - Options : (a) assertions ciblées sur `documents` (proposé) ; (b) J retire `hasProjectData` et l'onglet de projet (contraire à la livraison EC-21).
 - Bloqué : `npm run verify` vert sur la branche J (un seul test) et donc l'intégration de J telle quelle
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260927-0313-J-4
+- Historique des réponses : REP-20260927-0313-J-4
+- Travaux : fait par la coordination (assertions sur `moduleData.documents`) ; vérifié sur la branche J après fusion : `npm run verify` code 0 (journal du 2026-09-27T03:27Z).
 
 ## Journal
 
@@ -198,13 +202,17 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - 2026-09-27 — fusion de `origin/claude/cool-curie-c6snmd` (`c0c8c51`, EC-22) sans conflit ; libellés du module
   préfixés `SYNC_…` (homonymes signalés par `check-overlaps --chantier J`, désormais sans constat). Compte rendu
   final ci-dessous.
+- 2026-09-27T03:27:53Z — **LIV-20260927-0327-J-REP reçu** (réponses J-1 à J-4, rapports
+  `docs/coordination/reponses/REP-20260927-0313-J-<n>.md`). Fait : fusion de `origin/claude/cool-curie-c6snmd`
+  (intégration du chantier I comprise) sans conflit ; statuts J-1 à J-4 mis à jour ; horodatages des questions
+  corrigés (03:06Z, heure du commit `4171db6` qui les a introduites, et non 03:10Z / 03:12Z). Vérifié sur `33fd083` :
+  `npm run verify` code 0 (545 tests, 4 ignorés, 41 e2e ; chevauchements : aucun) et `npm run licenses` code 0.
 
 ## Compte rendu final (2026-09-27)
 
 **UC couvert** : UC-39 (« Expert : connecter un outil externe. Correspondances et système maître sont explicites ;
 conflit, erreur de synchronisation et reprise sont visibles »), par des connecteurs **par fichiers** (V1, aucun
-réseau ni compte). Statut proposé : **en développement → prêt pour intégration**, sous réserve de J-4 (un test de
-la coordination). Rien n'est « terminé » avant l'intégration vérifiée par la coordination.
+réseau ni compte). Statut proposé : **en développement → prêt pour intégration** (J-4 traitée par la coordination). Rien n'est « terminé » avant l'intégration vérifiée par la coordination.
 
 **Résultat vérifié**
 
@@ -258,6 +266,9 @@ Aucun rejeu en transaction annulée ; ni `simulate` ni `applyRow` de l'import re
 - Même commit, arbre temporaire avec le seul correctif proposé en J-4 (3 assertions ciblées sur `documents`, non
   commité) : `npm run verify` **code 0** — 515 tests, 38 e2e, chevauchements : aucun.
 - `npm run licenses` : code 0.
+- Après LIV-20260927-0327-J-REP (J-4 corrigé par la coordination, chantier I intégré), sur `33fd083` : `npm run verify`
+  **code 0** — 545 tests passés (4 ignorés), 41 e2e passés, chevauchements : aucun ; `npm run licenses` **code 0**,
+  aucune dépendance ajoutée.
 
 **Limites (assumées, documentées)**
 
@@ -274,8 +285,8 @@ Aucun rejeu en transaction annulée ; ni `simulate` ni `applyRow` de l'import re
 - Un seul type d'objet par connexion ; une connexion par fichier ; fichier hors du dossier de l'espace.
 - Qui peut confirmer une synchronisation relève des droits (R-03), non implémentés.
 
-**Décisions encore ouvertes** : J-1 (libellés du Journal), J-2 (XLSX), J-3 (documentation partagée), J-4 (test
-`module-data`, seul obstacle à `verify` vert) ; connecteur réseau vers un outil précis : décision R-18 du
+**Décisions encore ouvertes** : J-1 et J-4 traitées ; J-2 répondue (CSV en V1, XLSX suivi en EC-30) ; J-3
+répondue (documentation inscrite par la coordination à l'intégration) ; connecteur réseau vers un outil précis : décision R-18 du
 propriétaire (non reposée).
 - 2026-09-27T03:14Z — message de LIV-20260927-0248-J-EC21 (déclencheur `trig_01CufrB114q6eMQykAizGRar`, parti à 02:47:34Z) lu
   dans la file de notifications de la session, après le travail. Tout ce qu'il demande était déjà fait : fusion,
