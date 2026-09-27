@@ -495,6 +495,9 @@ describe('bibliothèque générique, association facultative, personnalisation, 
     expect(t).toMatchObject({ methodKey: null, typeKey: null, origin: 'imported', scope: 'private' });
     const v = t.versions[0]!;
     expect(v.notices).toEqual([expect.stringMatching(/Métadonnées identifiantes retirées de cette copie : .*Auteur : Camille Martin.*Société : Exemple SA.*Responsable : Alex Petit/)]);
+    // Contrôle R-16 : le retrait des métadonnées n'est pas présenté comme une anonymisation du contenu.
+    expect(v.notices[0]).toContain('Le contenu visible (texte, noms, logos, images) n’a pas été modifié : relisez-le avant de partager le modèle.');
+    expect(v.notices.join(' ')).not.toMatch(/anonymis/i);
     const core = readPart(v.absolutePath, 'docProps/core.xml');
     const appXml = readPart(v.absolutePath, 'docProps/app.xml');
     const body = readPart(v.absolutePath);
@@ -506,6 +509,7 @@ describe('bibliothèque générique, association facultative, personnalisation, 
     const kept = await app.call('documents.importTemplate', { sourcePath: src, name: 'Avec métadonnées', metadata: 'keep' });
     expect(readPart(kept.versions[0]!.absolutePath, 'docProps/core.xml')).toContain('Camille Martin');
     expect(kept.versions[0]!.notices[0]).toMatch(/Métadonnées identifiantes présentes \(.*Auteur : Camille Martin/);
+    expect(kept.versions[0]!.notices[0]).toContain('ce retrait ne modifie pas le contenu visible (texte, noms, logos, images), qui reste à relire');
     // Export hors de l'espace (partage, création d'une extension) : copie fidèle, ou anonymisée par l'adaptateur de D.
     const exported = await app.call('documents.exportTemplateFile', { versionId: kept.versions[0]!.id, targetPath: join(env.root, 'partage-fidele.docx') });
     expect(exported.removed).toEqual([]);
@@ -526,7 +530,12 @@ describe('bibliothèque générique, association facultative, personnalisation, 
     const lib = await app.call('documents.importTemplate', { sourcePath: src, name: 'Générique', library: true });
     expect(lib).toMatchObject({ scope: 'library', methodKey: null });
     expect(readPart(lib.versions[0]!.absolutePath, 'docProps/core.xml')).not.toContain('Camille Martin');
-    await expect(app.call('documents.importTemplate', { sourcePath: src, name: 'X', library: true, metadata: 'keep' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('documents.importTemplate', { sourcePath: src, name: 'X', library: true, metadata: 'keep' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: [expect.objectContaining({ message: expect.stringContaining('sans rattachement et ses métadonnées identifiantes sont retirées') })],
+    });
+    // Le contenu visible est copié tel quel : seul l'utilisateur peut le relire (l'interface l'y invite).
+    expect(readPart(lib.versions[0]!.absolutePath)).toContain('Texte ajouté');
     await expect(app.call('documents.associateTemplate', { templateId: lib.id, methodKey: NOTE_METHOD_KEY, typeKey: 'note' })).rejects.toMatchObject({ code: 'CONFLICT' });
     await expect(app.call('documents.importTemplate', { sourcePath: src, name: 'X', methodKey: NOTE_METHOD_KEY })).rejects.toMatchObject({ code: 'VALIDATION' });
     // Filtres de la bibliothèque.

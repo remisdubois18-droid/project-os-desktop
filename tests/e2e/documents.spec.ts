@@ -313,6 +313,11 @@ test('tableau de bord : encart « Documents à examiner » pour une nouvelle ver
   await expect(dialog.getByRole('checkbox', { name: /Retirer les métadonnées identifiantes/ })).toBeChecked();
   await expect(dialog.locator('[data-import-inspection]')).toContainText('Seront retirées de la copie : ');
   await expect(dialog.locator('[data-import-inspection]')).toContainText('Auteur : Camille Martin');
+  // Contrôle R-16 : retirer les métadonnées n'est pas anonymiser le contenu ; l'écran invite à relire le contenu visible.
+  await expect(dialog.locator('[data-content-review]')).toContainText('Retirer les métadonnées ne rend pas le modèle anonyme');
+  await expect(dialog.locator('[data-content-review]')).toContainText('Relisez-le avant de le partager ou de le verser dans la bibliothèque générique.');
+  await expect(dialog.getByRole('radio', { name: 'Bibliothèque générique de l’espace (sans rattachement, métadonnées identifiantes retirées de la copie)' })).toBeVisible();
+  await expect(dialog).not.toContainText('anonymisé');
   await dialog.getByRole('checkbox', { name: /Retirer les métadonnées identifiantes/ }).uncheck();
   await expect(dialog.locator('[data-import-inspection]')).toContainText('Seront conservées');
   await app.close();

@@ -130,7 +130,8 @@ export interface TemplateVersion {
   problems: string[];
   /**
    * Informations non bloquantes à l'import : métadonnées identifiantes présentes (auteur, société…), images (logo
-   * possible) ; l'utilisateur décide de les conserver ou de faire une copie anonymisée.
+   * possible) ; l'utilisateur décide de les conserver ou de faire une copie qui les retire (le contenu visible n'est
+   * pas modifié : il reste à relire, contrôle R-16).
    */
   notices: string[];
   bindings: Binding[];
@@ -152,8 +153,9 @@ export const TEMPLATE_ORIGINS = ['imported', 'library', 'copy'] as const;
 export type TemplateOrigin = (typeof TEMPLATE_ORIGINS)[number];
 
 /**
- * Portée d'un modèle de l'espace : `library` = versé dans la bibliothèque générique de l'espace (anonymisé, sans
- * rattachement : à copier pour l'associer) ; `private` = modèle de travail de l'utilisateur.
+ * Portée d'un modèle de l'espace : `library` = versé dans la bibliothèque générique de l'espace (métadonnées
+ * identifiantes retirées, sans rattachement : à copier pour l'associer ; contenu visible non modifié, à relire par
+ * l'utilisateur) ; `private` = modèle de travail de l'utilisateur.
  */
 export const TEMPLATE_SCOPES = ['private', 'library'] as const;
 export type TemplateScope = (typeof TEMPLATE_SCOPES)[number];
@@ -408,7 +410,7 @@ export const documentsParams = {
        * retirées par défaut (`remove`) ; `keep` = conservation choisie explicitement (modèle privé seulement).
        */
       metadata: z.enum(['remove', 'keep']).optional(),
-      /** Verser directement dans la bibliothèque générique de l'espace (anonymisation imposée, sans rattachement). */
+      /** Verser directement dans la bibliothèque générique de l'espace (retrait des métadonnées identifiantes imposé, sans rattachement). */
       library: z.boolean().optional(),
       /**
        * Contenu actif accepté explicitement (macros, objets incorporés, ressources externes : écart EC-31) ; sans cette
@@ -417,7 +419,7 @@ export const documentsParams = {
       acceptActiveContent: z.boolean().optional(),
     })
     .refine((p) => !!p.methodKey === !!p.typeKey, 'Indiquez la méthode et le type de document ensemble, ou aucun des deux.')
-    .refine((p) => !p.library || (!p.methodKey && p.metadata !== 'keep'), 'Un modèle de la bibliothèque générique est anonymisé et sans rattachement.'),
+    .refine((p) => !p.library || (!p.methodKey && p.metadata !== 'keep'), 'Un modèle de la bibliothèque générique est sans rattachement et ses métadonnées identifiantes sont retirées.'),
   /** Inspection d'un fichier avant import (rien n'est écrit) : emplacements, problèmes, métadonnées identifiantes. */
   'documents.inspectFile': z.strictObject({ sourcePath: pathParam }),
   /**

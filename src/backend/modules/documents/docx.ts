@@ -20,7 +20,7 @@ export interface Inspection {
   notices: string[];
   /** Les mêmes, avec un code stable. */
   remarks: TemplateRemark[];
-  /** Métadonnées identifiantes présentes (« Auteur : … »), retirées d'une copie anonymisée. */
+  /** Métadonnées identifiantes présentes (« Auteur : … »), retirées d'une copie à la demande. */
   identifying: string[];
   /**
    * Contenu actif (macros, objets incorporés ou ActiveX, ressources externes chargées à l'ouverture ; écart EC-31) :
@@ -221,7 +221,12 @@ function identifyingOf(entries: Entry[]): string[] {
 /** Informations non bloquantes sur un paquet : métadonnées identifiantes, images (logo possible). */
 function remarksOf(entries: Entry[], identifying: string[]): TemplateRemark[] {
   const remarks: TemplateRemark[] = [];
-  if (identifying.length) remarks.push({ code: 'identifying_metadata', message: `Métadonnées identifiantes présentes (${identifying.join(' ; ')}) : faites une copie anonymisée si le modèle doit rester sans appartenance.` });
+  if (identifying.length) {
+    remarks.push({
+      code: 'identifying_metadata',
+      message: `Métadonnées identifiantes présentes (${identifying.join(' ; ')}) : faites une copie qui les retire si le modèle doit rester sans appartenance ; ce retrait ne modifie pas le contenu visible (texte, noms, logos, images), qui reste à relire.`,
+    });
+  }
   const images = entries.filter((e) => /^word\/media\//.test(e.name)).length;
   if (images) remarks.push({ code: 'images', message: `${images} image(s) dans le modèle : vérifiez qu’il ne s’agit pas d’un logo ou d’une donnée réelle.` });
   return remarks;

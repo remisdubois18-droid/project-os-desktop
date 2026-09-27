@@ -455,7 +455,8 @@ export class DocumentService {
   }): TemplateDetail {
     const typeLabel = p.methodKey && p.typeKey ? this.checkAssociation(p.methodKey, p.typeKey) : null;
     const id = newId();
-    // Anonymat par défaut : les métadonnées identifiantes ne sont conservées que sur choix explicite (modèle privé).
+    // Retrait par défaut des métadonnées identifiantes : conservées seulement sur choix explicite (modèle privé). Le
+    // contenu visible n'est pas modifié (contrôle R-16 : l'interface invite à le relire).
     const stored = this.storeTemplateFile(p.sourcePath, id, 1, { anonymize: p.library || p.metadata !== 'keep', acceptActiveContent: p.acceptActiveContent });
     try {
       this.s.tx(() => {
@@ -641,7 +642,14 @@ export class DocumentService {
       stored.sha,
       JSON.stringify(stored.inspection.slots),
       JSON.stringify(stored.inspection.problems),
-      JSON.stringify([...stored.inspection.notices, ...(stored.removed.length ? [`Métadonnées identifiantes retirées de cette copie : ${stored.removed.join(' ; ')}.`] : [])]),
+      JSON.stringify([
+        ...stored.inspection.notices,
+        ...(stored.removed.length
+          ? [
+              `Métadonnées identifiantes retirées de cette copie : ${stored.removed.join(' ; ')}. Le contenu visible (texte, noms, logos, images) n’a pas été modifié : relisez-le avant de partager le modèle.`,
+            ]
+          : []),
+      ]),
       JSON.stringify(bindings),
       note,
       this.s.now(),
