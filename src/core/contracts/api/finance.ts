@@ -177,6 +177,14 @@ export interface WorkloadResource {
   overloadedPeriods: number;
 }
 
+/** Capacité saisie dans une autre unité ou pour une autre période que la méthode actuelle du projet (EC-26). */
+export interface IgnoredCapacity {
+  resource: string;
+  capacity: number;
+  unit: string;
+  period: WorkloadPeriodKind;
+}
+
 export interface WorkloadSummary {
   configured: boolean;
   issues: Issue[];
@@ -187,12 +195,20 @@ export interface WorkloadSummary {
   unscheduled: WorkloadContribution[];
   explanations: string[];
   alerts: { resource: string | null; period: string; message: string }[];
+  /** Capacités non appliquées (jamais converties) : unité ou période différentes de la méthode du projet (EC-26). */
+  ignoredCapacities: IgnoredCapacity[];
 }
 
 export interface ResourceCapacity {
   projectId: string;
   resource: string;
   capacity: number;
+  /**
+   * Unité et période dans lesquelles la capacité a été saisie (EC-26) ; `null` si la méthode du projet ne configurait
+   * pas la charge lors de la saisie (capacité appliquée telle quelle).
+   */
+  unit: string | null;
+  period: WorkloadPeriodKind | null;
   updatedAt: Timestamp;
   updatedBy: string;
 }
