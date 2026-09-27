@@ -23,6 +23,8 @@
 .studio-label { display: grid; gap: 3px; font-weight: 560; font-size: 0.92rem; }
 .studio-label > span:first-child { font-weight: 560; }
 .studio-label .hint { font-weight: normal; color: var(--muted); font-size: 0.82rem; }
+.studio-side-add .studio-label .hint { margin: 0; }
+.studio-side-add select { max-width: 100%; }
 .studio-inline { display: inline-grid; margin-bottom: 6px; }
 .studio-check { padding-bottom: 8px; }
 .studio-subtitle { font-weight: 600; margin: 8px 0 4px; }

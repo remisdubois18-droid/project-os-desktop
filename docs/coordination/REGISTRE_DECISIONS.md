@@ -119,6 +119,10 @@ Les recommandations antérieures non retenues restent lisibles dans l'historique
 - **État du code** : aucun seuil dans les méthodes fournies (exemples appliqués seulement explicitement) ; **aucune
   bibliothèque de modèles de workflow** au Studio.
 - **Relance** : coordination (écart EC-37). Rapport : REP-20260927-2150-R-06.
+- **Suite (2026-09-27, vers 23:20Z)** : bibliothèque réalisée par la coordination (écart EC-37 fermé, vérifié sous
+  Linux ; Windows non vérifié) : cinq modèles génériques proposés au Studio, copiés puis librement modifiables. Leur
+  contenu reste une **proposition** soumise au propriétaire (R-28). La ligne « État du code » ci-dessus décrit l'état
+  au moment de la décision et reste pour l'historique.
 
 ### R-07 — Aucun cycle documentaire imposé — **confirmé**
 - **État du code** : conforme (cycle d'exemple appliqué seulement explicitement). Rapport : REP-20260927-2150-R-07.
