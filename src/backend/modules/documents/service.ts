@@ -26,6 +26,7 @@ import type {
   SourceCatalog,
   LibraryEntry,
   TemplateDetail,
+  TemplateFormat,
   TemplateOrigin,
   TemplatePreview,
   TemplateScope,
@@ -35,7 +36,7 @@ import type {
   VersionSource,
   WorkingCopyStatus,
 } from '../../../core/contracts/api/documents';
-import type { FieldValue, FieldValues, Item, Project } from '../../../core/contracts/entities';
+import type { FieldValue, FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
 import { type Issue, PosError } from '../../../core/contracts/errors';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import {
@@ -499,6 +500,17 @@ export class DocumentService {
       throw e;
     }
     return this.getTemplate(id);
+  }
+
+  /**
+   * Inspection d'un fichier AVANT import (rien n'est écrit) : emplacements, problèmes, et métadonnées identifiantes
+   * qui seraient retirées de la copie.
+   */
+  inspectFile(sourcePath: string): { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; identifying: string[] } {
+    const adapter = adapterFor(sourcePath);
+    fileSize(sourcePath);
+    const i = adapter.inspect(sourcePath);
+    return { format: adapter.format, slots: i.slots, problems: i.problems, notices: i.notices, identifying: i.identifying };
   }
 
   /* ------------------------------------------------------------ Bibliothèque générique, copie, association */
@@ -992,6 +1004,7 @@ export class DocumentService {
       workingPath: c.details ? this.abs(c.details.working_path) : null,
       versions: rows.map((r) => this.toVersion(r)),
       lastValidatedVersion: this.lastValidatedVersion(c.item, c.def, rows),
+      lastValidatedStateLabel: this.lastValidation(c.item, c.def, rows)?.stateLabel ?? null,
     };
   }
 
@@ -1000,24 +1013,39 @@ export class DocumentService {
    * « terminé » (d'après l'historique des transitions). Une version validée reste consultable (UC-27).
    */
   private lastValidatedVersion(item: Item, def: MethodDefinition, rows: VersionRow[]): number | null {
+    return this.lastValidation(item, def, rows)?.version ?? null;
+  }
+
+  /** Dernière validation : version en place au passage à un état de catégorie `done`, et libellé de cet état. */
+  private lastValidation(item: Item, def: MethodDefinition, rows: VersionRow[]): { version: number; stateLabel: string } | null {
     const wf = findWorkflow(def, item.typeKey);
     if (!wf || rows.length === 0) return null;
     const doneStates = new Set(wf.states.filter((s) => s.category === 'done').map((s) => s.key));
     const events = this.s.history.list({ entityId: item.id, limit: 100_000 });
-    let validated: number | null = null;
+    let validated: { version: number; stateLabel: string } | null = null;
     for (const e of events) {
       if (e.action !== 'transitioned') continue;
       const to = e.changes.find((ch) => ch.field === 'state')?.after;
       if (typeof to !== 'string' || !doneStates.has(to)) continue;
       const current = rows.filter((r) => r.created_at <= e.at).pop();
-      if (current && (validated === null || Number(current.version) > validated)) validated = Number(current.version);
+      if (current && (validated === null || Number(current.version) > validated.version)) {
+        validated = { version: Number(current.version), stateLabel: wf.states.find((st) => st.key === to)?.label ?? to };
+      }
     }
     return validated;
   }
 
   /** Crée l'objet document (noyau) et ses compléments ; retourne l'objet. */
-  private createDocumentItem(project: Project, type: ObjectTypeDef, title: string, fields: FieldValues | undefined, templateId: string | null, extension: string): Item {
-    const item = this.s.items.create({ projectId: project.id, typeKey: type.key, title, fields: fields ?? {} });
+  private createDocumentItem(
+    project: Project,
+    type: ObjectTypeDef,
+    title: string,
+    fields: FieldValues | undefined,
+    templateId: string | null,
+    extension: string,
+    origin?: Provenance,
+  ): Item {
+    const item = this.s.items.create({ projectId: project.id, typeKey: type.key, title, fields: fields ?? {}, ...(origin ? { origin } : {}) });
     const workingPath = `files/documents/${item.id}/${safeFileName(`${item.ref} ${title}`)}${extension}`;
     this.s.db.run(
       `INSERT INTO document_details (document_id, project_id, template_id, working_path, archived_at, archived_by, created_at, created_by)
@@ -1207,7 +1235,14 @@ export class DocumentService {
     }
   }
 
-  importFile(p: { projectId: string; typeKey: string; sourcePath: string; title: string; fields?: FieldValues | undefined }): DocumentDetail {
+  importFile(p: {
+    projectId: string;
+    typeKey: string;
+    sourcePath: string;
+    title: string;
+    fields?: FieldValues | undefined;
+    origin?: { kind: 'import'; importId: string; sourceLabel: string } | undefined;
+  }): DocumentDetail {
     fileSize(p.sourcePath);
     if (fileSize(p.sourcePath) > MAX_DOCUMENT_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_DOCUMENT_BYTES / 1024 / 1024} Mo.`);
     const content = readFileSync(p.sourcePath);
@@ -1219,7 +1254,8 @@ export class DocumentService {
         this.s.projects.assertWritable(project);
         const def = this.s.projects.methodOf(project);
         const type = this.documentType(def, p.typeKey);
-        const item = this.createDocumentItem(project, type, p.title, p.fields, null, extname(p.sourcePath).toLowerCase());
+        // Provenance facultative (reprise d'un projet existant, chantier H) : enregistrée sur l'objet par le noyau.
+        const item = this.createDocumentItem(project, type, p.title, p.fields, null, extname(p.sourcePath).toLowerCase(), p.origin);
         const details = this.details(item.id)!;
         this.addFileVersion(item, details, content, 'imported', text, null, written);
         this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', `Document importé : ${basename(p.sourcePath)} (version 1)`, { ref: item.ref, fileName: basename(p.sourcePath) });
