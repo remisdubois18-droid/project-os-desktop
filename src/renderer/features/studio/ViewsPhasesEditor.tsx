@@ -4,6 +4,7 @@
 import { useState, type FormEvent } from 'react';
 import { VIEW_KINDS, type MethodDefinition, type PhaseDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
 import { move, uniqueKey } from '../../../core/studio/editing';
+import { moduleColumnsFor } from '../../../core/domain/view-columns';
 import { Button } from '../../components/ui';
 import { BUILTIN_COLUMNS, VIEW_KIND_LABELS } from './labels';
 import { fid } from './paths';
@@ -15,6 +16,9 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
   const setView = (next: ViewDef) => onChange({ ...def, views: def.views.map((v, i) => (i === vi ? next : v)) });
   const available: Record<string, string> = { ...BUILTIN_COLUMNS };
   for (const t of def.objectTypes.filter((x) => view.typeKeys.includes(x.key))) for (const f of t.fields) available[f.key] ??= f.label;
+  // Colonnes calculées par un module pour les types de la vue (écarts EC-09, EC-16).
+  const computed = moduleColumnsFor(def, view.typeKeys);
+  for (const c of computed) available[c.key] = `${c.label} (calculée par le module)`;
   const columns = view.columns;
   const addable = Object.keys(available).filter((k) => !(columns ?? []).includes(k));
 
@@ -107,7 +111,7 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
             <select aria-label={`Colonne à ajouter à la vue ${view.label}`} value={column} onChange={(e) => setColumn(e.target.value)}>
               <option value="">— colonne —</option>
               {addable.map((k) => (
-                <option key={k} value={k}>
+                <option key={k} value={k} title={computed.find((c) => c.key === k)?.description}>
                   {available[k]}
                 </option>
               ))}

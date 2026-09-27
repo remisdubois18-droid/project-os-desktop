@@ -15,7 +15,7 @@ import { PhaseService } from '../modules/core/phases';
 import { ProjectMigrationService } from '../modules/core/project-migration';
 import { ProjectService } from '../modules/core/projects';
 import { ProposalService } from '../modules/core/proposals';
-import type { MethodBlockValidators, ProjectDataProbes } from '../modules/types';
+import type { MethodBlockValidators, ProjectDataProbes, ViewColumnProviders } from '../modules/types';
 import type { WorkspaceLock } from './lock';
 
 export interface RecordInput {
@@ -41,6 +41,8 @@ export class WorkspaceSession {
   readonly methodBlockValidators: MethodBlockValidators;
   /** Indicateurs de données par module pour un projet, fournis par les modules installés (EC-21). */
   readonly projectDataProbes: ProjectDataProbes;
+  /** Calcul des colonnes de vue par module (EC-09, EC-16). */
+  readonly viewColumnProviders: ViewColumnProviders;
   private pending: ChangeNotice[] = [];
   private readonly listeners = new Set<(notices: ChangeNotice[]) => void>();
   private readonly services = new Map<string, unknown>();
@@ -55,6 +57,7 @@ export class WorkspaceSession {
     lock?: WorkspaceLock | null;
     methodBlockValidators?: MethodBlockValidators;
     projectDataProbes?: ProjectDataProbes;
+    viewColumnProviders?: ViewColumnProviders;
   }) {
     this.db = opts.db;
     this.info = opts.info;
@@ -64,6 +67,7 @@ export class WorkspaceSession {
     this.lock = opts.lock ?? null;
     this.methodBlockValidators = opts.methodBlockValidators ?? new Map();
     this.projectDataProbes = opts.projectDataProbes ?? new Map();
+    this.viewColumnProviders = opts.viewColumnProviders ?? new Map();
   }
 
   now(): string {

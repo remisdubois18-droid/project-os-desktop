@@ -14,6 +14,7 @@ import {
 import { conditionFields } from './conditions';
 import { COMPUTABLE_TYPES, expressionFields, formulaOrder } from './expressions';
 import { normalizeFieldValue } from './fields';
+import { isModuleColumn, moduleColumns } from './view-columns';
 import type { Expression } from '../contracts/method';
 
 export type MethodValidation =
@@ -260,7 +261,22 @@ function crossCheck(def: MethodDefinition): Issue[] {
     }
     if (v.columns) {
       const colKeys = new Set(['ref', 'title', 'state', 'phase', ...known.flatMap((t) => t.fields.map((f) => f.key))]);
-      for (const c of v.columns) if (!colKeys.has(c)) issues.push({ path: `${p}.columns`, message: `Colonne inconnue : ${c}.` });
+      for (const c of v.columns) {
+        if (!isModuleColumn(c)) {
+          if (!colKeys.has(c)) issues.push({ path: `${p}.columns`, message: `Colonne inconnue : ${c}.` });
+          continue;
+        }
+        // Colonne calculée par un module (EC-09, EC-16) : le module doit la calculer pour un type de la vue.
+        const computed = moduleColumns(def).find((m) => m.key === c);
+        if (!computed) {
+          issues.push({
+            path: `${p}.columns`,
+            message: `Colonne calculée indisponible : ${c} (le module qui la calcule n’est pas configuré pour cette méthode, ou sa configuration est invalide).`,
+          });
+        } else if (!computed.typeKeys.some((k) => v.typeKeys.includes(k))) {
+          issues.push({ path: `${p}.columns`, message: `La colonne « ${computed.label} » ne concerne aucun type affiché par la vue « ${v.label} ».` });
+        }
+      }
     }
   });
 

@@ -32,6 +32,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
 
     'projects.list': (p) => s().projects.list(p ?? {}),
     'projects.get': (p) => s().projects.detail(p.id),
+    'projects.columnValues': (p) => s().projects.columnValues(p.projectId, p.keys),
     'projects.create': (p) => s().projects.create(p),
     'projects.update': (p) => s().projects.update(p),
     'projects.migrationPlan': (p) => s().projectMigrations.plan(p.id, p.toVersion),
