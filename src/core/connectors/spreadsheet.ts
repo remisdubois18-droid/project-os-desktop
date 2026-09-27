@@ -607,6 +607,7 @@ function compareRow(
 
   const idCell = idIdx >= 0 ? cells[idIdx]!.trim() : '';
   const needsId = idIdx < 0 || idCell.toUpperCase() !== item.ref.toUpperCase();
+  if (needsId && !idCell) warnings.push(`La référence ${item.ref} sera écrite dans la colonne « ${input.config.idColumn} ».`);
   if (needsId && idCell) {
     warnings.push(`Réécriture : l’identifiant « ${idCell} » de la colonne « ${input.config.idColumn} » sera remplacé par la référence ${item.ref}.`);
   }
@@ -751,7 +752,7 @@ function newFileRow(
         row.fileOp = { kind: 'fill' };
         // Toutes les valeurs écrites vers le fichier, annoncées avant confirmation (NOUVEAU-J2-1) : état initial,
         // valeurs et phase par défaut du noyau comprises (NOUVEAU-J2-2).
-        const written = fillWrites(ctx, input.config, colIdx, cells, predictedItem(ctx.def, ctx.type, row.op, input.currentPhase, 'X-0'));
+        const written = describeFill(fillEntries(ctx, input.config, colIdx, idIdx, cells, predictedItem(ctx.def, ctx.type, row.op, input.currentPhase, 'X-0')));
         if (written.length) row.warnings.push(`Écriture dans le fichier (cellules de la ligne) : ${written.join(' ; ')}.`);
         row.linkOp = { kind: 'fromItem' };
       } else {
@@ -810,17 +811,33 @@ export function predictedItem(
   };
 }
 
-/** Valeurs que `fill` écrira dans une ligne (libellé « valeur »), référence comprise, pour l'annonce de l'analyse. */
-export function fillWrites(ctx: ValueContext, config: SpreadsheetConfig, colIdx: Map<string, number>, current: string[], item: Item): string[] {
-  const out: string[] = [];
+/**
+ * Cellules qu'écrit le remplissage d'une ligne à partir d'un objet (NOUVEAU-J3-4) : fonction unique, utilisée pour
+ * l'annonce de l'analyse et pour l'écriture. Une cellule n'est écrite que si sa valeur relue diffère de celle de l'objet ;
+ * la référence est écrite si la cellule ne la porte pas déjà. `colIdx` et `idIdx` : colonnes dans la ligne (-1 : absente).
+ */
+export function fillEntries(
+  ctx: ValueContext,
+  config: SpreadsheetConfig,
+  colIdx: Map<string, number>,
+  idIdx: number,
+  current: string[],
+  item: Item,
+): { idx: number; column: string; value: string | number; isRef: boolean }[] {
+  const out: { idx: number; column: string; value: string | number; isRef: boolean }[] = [];
   for (const f of config.fields) {
     const idx = colIdx.get(f.target)!;
     const read = readTarget(ctx, f.target, idx >= 0 ? current[idx] ?? '' : '');
     const value = itemValue(item, f.target);
-    if (!(read.ok && sameValue(read.value, value))) out.push(`${f.column} « ${String(writeTarget(ctx, f.target, value))} »`);
+    if (!(read.ok && sameValue(read.value, value))) out.push({ idx, column: f.column, value: writeTarget(ctx, f.target, value), isRef: false });
   }
-  out.push(`${config.idColumn} « référence Project OS de l’objet créé »`);
+  if ((idIdx >= 0 ? current[idIdx] ?? '' : '').trim() !== item.ref) out.push({ idx: idIdx, column: config.idColumn, value: item.ref, isRef: true });
   return out;
+}
+
+/** Texte de l'annonce des écritures d'une ligne créée (la référence n'est connue qu'à la création). */
+function describeFill(entries: ReturnType<typeof fillEntries>): string[] {
+  return entries.map((e) => (e.isRef ? `${e.column} « référence Project OS de l’objet créé »` : `${e.column} « ${String(e.value)} »`));
 }
 
 /**
@@ -850,7 +867,8 @@ export function buildSheetFile(p: {
     : null;
   const headerRecord = records?.find((r) => r.line === table!.headerLine) ?? null;
   // Largeur d'origine : en-tête brut (colonnes vides de fin comprises), pour ajouter les colonnes après lui.
-  const baseWidth = Math.max(headers.length, headerRecord?.cells.length ?? 0);
+  // Colonnes ajoutées après l'enregistrement le plus large (NOUVEAU-J3-5) : jamais sur une valeur existante hors en-tête.
+  const baseWidth = Math.max(headers.length, headerRecord?.cells.length ?? 0, ...(records ?? []).map((r) => r.cells.length));
   const added: string[] = [];
   const indexOf = (column: string): number => {
     const i = columnIndex(headers, column);
@@ -870,13 +888,7 @@ export function buildSheetFile(p: {
     cells[i] = v;
   };
   const fill = (cells: Cell[], current: string[], item: Item) => {
-    for (const f of config.fields) {
-      const idx = colIdx.get(f.target)!;
-      const read = readTarget(ctx, f.target, current[idx] ?? '');
-      const value = itemValue(item, f.target);
-      if (!(read.ok && sameValue(read.value, value))) set(cells, idx, writeTarget(ctx, f.target, value));
-    }
-    if ((current[idIdx] ?? '').trim() !== item.ref) set(cells, idIdx, item.ref);
+    for (const e of fillEntries(ctx, config, colIdx, idIdx, current, item)) set(cells, e.idx, e.value);
   };
 
   const byFileIndex = new Map(p.rows.filter((r) => r.fileIndex !== null && r.fileOp).map((r) => [r.fileIndex!, r]));

@@ -512,3 +512,27 @@ describe('relance 3 (NOUVEAU-J2-1, J2-4)', () => {
     expect(sheetText(out.parts, ';')).toBe(`Ref;Titre\r\n${a.ref};Garder`);
   });
 });
+
+describe('relance 4 (NOUVEAU-J3-2, J3-5)', () => {
+  function rawTable(text: string): SheetTable {
+    const parsed = parseCsv(text, ';', { raw: true });
+    return { ...tableFromRecords(parsed), raw: { records: parsed.records, delimiter: ';' } };
+  }
+  const cfg: SpreadsheetConfig = { typeKey: 'action', idColumn: 'Ref', fields: [{ target: 'title', column: 'Titre', master: 'project' }] };
+
+  it('première synchronisation : ligne rapprochée par son titre, cellule de référence vide → écriture de la référence annoncée', () => {
+    const a = item({ title: 'Recenser' });
+    const t = rawTable('Ref;Titre\r\n;Recenser\r\n');
+    const row = planSheetSync(input({ first: true, config: cfg, table: t, items: [a] })).rows[0]!;
+    expect(row).toMatchObject({ kind: 'matched', fileOp: { kind: 'set', id: true } });
+    expect(row.warnings).toContain(`La référence ${a.ref} sera écrite dans la colonne « Ref ».`);
+  });
+
+  it('colonne des références ajoutée après l’enregistrement le plus large, jamais sur une valeur existante', () => {
+    const a = item({ title: 'Recenser' });
+    const t = rawTable('Titre\r\nRecenser\r\nLarge;valeur hors colonne\r\n');
+    const plan = planSheetSync(input({ first: true, config: cfg, table: t, items: [a] }));
+    const out = buildSheetFile({ table: t, config: cfg, ctx: { def, type: action, items: [a] }, rows: plan.rows, itemFor: () => null });
+    expect(sheetText(out.parts, ';')).toBe(`Titre;;Ref\r\nRecenser;;${a.ref}\r\nLarge;valeur hors colonne\r\n`);
+  });
+});

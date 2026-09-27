@@ -14,6 +14,7 @@ import { join, basename, extname, isAbsolute, relative } from 'node:path';
 import type {
   CalendarConfig,
   ConnectorAnalysis,
+  ConnectorFileOutcome,
   ConnectorKind,
   ConnectorInspection,
   ConnectorSummary,
@@ -51,6 +52,12 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { backupFileName, CSV_ONLY_MESSAGE, encodeExchange, readBytes, readExchange, writeExchange, type ExchangeFile } from './files';
+
+/** Issue réelle d'une synchronisation pour le fichier (NOUVEAU-J3-1). */
+function fileOutcomeOf(r: Pick<SyncRow, 'file_before' | 'file_after'>): ConnectorFileOutcome {
+  if (!r.file_after || r.file_after === r.file_before) return 'intact';
+  return r.file_before ? 'rewritten' : 'created';
+}
 
 export const CONNECTOR_ENTITY = 'connector';
 export const CONNECTOR_SYNC_ENTITY = 'connector_sync';
@@ -190,7 +197,7 @@ export class ConnectorService {
       archivedAt: r.archived_at,
       archivedBy: r.archived_by,
       archiveReason: r.archive_reason,
-      lastSync: last ? { id: last.id, at: last.at, by: last.by_name, outcome: last.outcome, error: last.error, counts: parseJson(last.counts, EMPTY_COUNTS) } : null,
+      lastSync: last ? { id: last.id, at: last.at, by: last.by_name, outcome: last.outcome, fileOutcome: fileOutcomeOf(last), error: last.error, counts: parseJson(last.counts, EMPTY_COUNTS) } : null,
       lastAppliedAt: applied?.at ?? null,
       linked: Number(linked),
       pendingConflicts: applied ? Number(applied.pending_conflicts) : 0,
@@ -648,7 +655,7 @@ export class ConnectorService {
       if (w && restoreError) {
         // Le fichier a été réécrit et n'a pas pu être remis en place (NOUVEAU-J2-3) : le dire exactement, et tracer
         // l'empreinte écrite et la copie de la version précédente.
-        const message = `La synchronisation a échoué après l’écriture du fichier : ${cause}. Project OS n’a pas été modifié, mais le fichier « ${basename(a.conn.file_path)} » a été réécrit et ${restoreError}.`;
+        const message = `La synchronisation a échoué après l’écriture du fichier : ${cause}. Project OS n’a pas été modifié, mais le fichier « ${basename(a.conn.file_path)} » ${w.previousCopy ? 'a été réécrit' : 'a été créé'} et ${restoreError}.`;
         this.recordFailure(a, syncId, message, { fileAfter: w.sha256, previousCopy: w.previousCopy ? this.relativeCopy(w.previousCopy) : null });
         throw new PosError('INTERNAL', message);
       }
@@ -834,7 +841,9 @@ export class ConnectorService {
           entityKind: CONNECTOR_SYNC_ENTITY,
           entityId: syncId,
           action: 'created',
-          data: { ref: 'Connecteur', title: a.conn.label, summary: `Synchronisation « ${a.conn.label} » échouée, rien n’a été modifié : ${cause}`, connectionId: a.conn.id, error: cause },
+          data: { ref: 'Connecteur', title: a.conn.label, summary: file
+              ? `Synchronisation « ${a.conn.label} » échouée : Project OS inchangé, mais le fichier « ${basename(a.conn.file_path)} » ${file.previousCopy ? 'réécrit' : 'créé'} n’a pas pu être remis en état — ${cause}`
+              : `Synchronisation « ${a.conn.label} » échouée, rien n’a été modifié : ${cause}`, connectionId: a.conn.id, error: cause },
           correlationId: syncId,
         });
       });
@@ -847,6 +856,7 @@ export class ConnectorService {
 
   private toSync(r: SyncRow): ConnectorSync {
     return {
+      fileOutcome: fileOutcomeOf(r),
       id: r.id,
       connectionId: r.connection_id,
       projectId: r.project_id,
