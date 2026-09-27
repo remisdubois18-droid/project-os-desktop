@@ -57,3 +57,7 @@ de leurs rapports.
 | REP-20260927-0150-CTRL-8 | CTRL-8 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
 | REP-20260927-0150-CTRL-9 | CTRL-9 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
 | REP-20260927-0150-CTRL-10 | CTRL-10 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260927-0310-I-1 | I-1 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260927-0310-I-2 | I-2 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260927-0310-I-3 | I-3 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260927-0310-I-4 | I-4 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |

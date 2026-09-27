@@ -20,13 +20,13 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
 |---|---|---|
 | `en attente d'une réponse` — propriétaire | 19 | R-01 à R-15, R-17 à R-19 ; CTRL-5 (consigne à ajouter à `CLAUDE.md`, document du propriétaire) |
 | `en attente d'une réponse` — coordination | 0 | — |
-| `répondue` | 19 | R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, E-8, F-10, F-11 |
-| `traitée` | 61 | 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 |
+| `répondue` | 20 | R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, E-8, F-10, F-11 ; I-1 |
+| `traitée` | 64 | 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 ; I-2, I-3, I-4 |
 | `rattachée` | 28 | 15 questions de l'historique, D-Q4, D-Q5, D-Q8, D-Q9 ; A-12, C-6, E-Q4 à E-Q8, F-8, F-12 |
 | `sans objet` | 3 | D-Q3, C-9, E-9 |
 
-Total : 130 identifiants (53 de l'historique, R-01 à R-19, G-1 à G-3, H-1 à H-6, D-7 à D-10, D-Q4 à D-Q14, et les
-34 questions reçues le 2026-09-27 à 01:25Z ; R-17 à R-19 ajoutées au lancement de la vague 6). Travaux restants des questions `répondue` : `ECARTS.md` (colonne
+Total : 134 identifiants (53 de l'historique, R-01 à R-19, G-1 à G-3, H-1 à H-6, D-7 à D-10, D-Q4 à D-Q14, les
+34 questions reçues le 2026-09-27 à 01:25Z, et I-1 à I-4 ; R-17 à R-19 ajoutées au lancement de la vague 6). Travaux restants des questions `répondue` : `ECARTS.md` (colonne
 « Dépend de »).
 
 ## Questions en attente d'une réponse — propriétaire
@@ -199,6 +199,19 @@ depuis répondues ou traitées, sauf CTRL-5 (propriétaire).
 | CTRL-8 | traitée | coordination | — | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Contrôle statique des chevauchements dans `npm run check` (deux scripts) | — | REP-20260927-0150-CTRL-8 |
 | CTRL-9 | traitée | coordination | — | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Commandes du contrôle dans `docs/DEVELOPMENT.md` | — | REP-20260927-0150-CTRL-9 |
 | CTRL-10 | traitée | coordination | — | session_01BSSctPtZnNSbC9rsWRW8X1 | contrôle · session_01BSSctPtZnNSbC9rsWRW8X1 · claude/youthful-brown-6f5hvz · a8ed693 | Responsable des fichiers du Studio après l’intégration de G | — | REP-20260927-0150-CTRL-10 |
+
+## Questions de la vague 6 — chantiers I et J
+
+Questions consignées par les chantiers dans leur fiche (section « Demandes au coordinateur »), au format du
+protocole. Texte exact : fiche du chantier au commit indiqué. Horodatage : la fiche de I indique « 2026-09-27T03:05Z »
+pour I-1 à I-4, heure postérieure à son commit (`3dc77ae`, 02:58:21Z) ; l'heure du commit fait foi.
+
+| ID | Statut | Répondant attendu | Pris en charge par | Session destinataire | Posée par (chantier · session · branche · commit) | Objet | Rattachée à | Réponse en vigueur |
+|---|---|---|---|---|---|---|---|---|
+| I-1 | répondue | coordination | — | session_01ANMFnwm1563gqy1ZdHoxgW | I · session_01ANMFnwm1563gqy1ZdHoxgW · claude/chantier-i-extensions · a318c19 (fiche 3dc77ae) | Origine « issue de l'extension X » dans le Studio, l'assistant de projet et la bibliothèque des modèles | — | REP-20260927-0310-I-1 (travaux : EC-29, coordination) |
+| I-2 | traitée | coordination | — | session_01ANMFnwm1563gqy1ZdHoxgW | I · … · a318c19 (fiche 3dc77ae) | Libellés du journal pour les événements d'extension | — | REP-20260927-0310-I-2 (fait à l'intégration) |
+| I-3 | traitée | coordination | — | session_01ANMFnwm1563gqy1ZdHoxgW | I · … · a318c19 (fiche 3dc77ae) | Documentation partagée et registre pour UC-38 | — | REP-20260927-0310-I-3 (fait à l'intégration) |
+| I-4 | traitée | coordination | — | session_01ANMFnwm1563gqy1ZdHoxgW | I · … · a318c19 (fiche 3dc77ae) | Inspection sans trace dans l'historique (choix de I confirmé) | — | REP-20260927-0310-I-4 |
 
 ## Réponses récentes
 
