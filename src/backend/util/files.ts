@@ -1,15 +1,22 @@
 /**
- * Écriture atomique d'un fichier (C-J-2, CH-11) : temporaire exclusif `<cible>.part`, écrit puis synchronisé sur le
- * disque (`fsync`), puis renommé sur la cible ; en cas d'échec, le temporaire est retiré et rien n'est remplacé.
+ * Écriture atomique d'un fichier (C-J-2, CH-11) : temporaire exclusif `<cible>.project-os-tmp`, écrit puis synchronisé
+ * sur le disque (`fsync`), puis renommé sur la cible ; en cas d'échec, le temporaire est retiré et rien n'est remplacé.
+ * Le temporaire porte un suffixe propre au logiciel : un fichier de l'utilisateur voisin de la cible (`.part`, `.tmp`…)
+ * n'est jamais touché ; seul un temporaire laissé par une écriture interrompue du logiciel est remplacé (revue de la
+ * relance 3 de J). Les droits de la cible ne changent que sur demande (`replaceReadOnly`, fichiers de l'espace) : un
+ * fichier de l'utilisateur protégé en écriture n'est pas remplacé.
  * `readOnly` : version figée, mise en lecture seule, jamais écrite par-dessus une version existante.
  */
-import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 
-export function writeFileAtomic(target: string, content: Uint8Array | string, opts: { readOnly?: boolean; failure: string }): void {
+/** Suffixe du temporaire d'une écriture atomique (`CONTRACTS.md` §3 : fichier temporaire du logiciel, supprimé après usage). */
+export const TEMP_SUFFIX = '.project-os-tmp';
+
+export function writeFileAtomic(target: string, content: Uint8Array | string, opts: { readOnly?: boolean; replaceReadOnly?: boolean; failure: string }): void {
   mkdirSync(dirname(target), { recursive: true });
-  const temp = `${target}.part`;
+  const temp = `${target}${TEMP_SUFFIX}`;
   try {
     if (existsSync(temp)) unlinkSync(temp);
     // Écriture exclusive du temporaire : un autre fichier du même nom n'est jamais réutilisé.
@@ -21,7 +28,10 @@ export function writeFileAtomic(target: string, content: Uint8Array | string, op
       closeSync(fd);
     }
     if (opts.readOnly && existsSync(target)) throw new PosError('CONFLICT', 'Un fichier de version existe déjà à cet emplacement : rien n’a été remplacé.', { target });
-    if (existsSync(target)) makeWritable(target);
+    if (!opts.replaceReadOnly && existsSync(target) && (statSync(target).mode & 0o200) === 0) {
+      throw new PosError('CONFLICT', 'Le fichier est protégé en écriture : rien n’a été remplacé. Retirez la protection puis recommencez.', { target });
+    }
+    if (opts.replaceReadOnly && existsSync(target)) makeWritable(target);
     renameSync(temp, target);
     if (opts.readOnly) chmodSync(target, 0o444);
   } catch (e) {
