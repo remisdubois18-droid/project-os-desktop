@@ -4,6 +4,7 @@
  * dossier de réglages (autre profil local).
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,6 +13,7 @@ import { readArchiveManifest } from '../../src/backend/modules/backup/archive';
 import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
+import type { WorkspaceOpening } from '../../src/core/contracts/entities';
 
 const roots: string[] = [];
 const apps: BackendApp[] = [];
@@ -369,6 +371,53 @@ describe('sauvegarde automatique avant migration (crochet beforeMigrate)', () =>
     const reopened = await old.call('workspace.open', { directory: restored });
     expect(reopened.modules).not.toContain('demo');
     expect(await old.call('history.list', { limit: 1000 })).toEqual(eventsV1);
+  });
+
+  it('progression annoncée pendant la sauvegarde ; annulation sans rien laisser, puis sauvegarde menée à terme (EC-25)', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'e');
+    const v1 = makeApp(r, 'poste1');
+    await populate(v1, dir);
+    // 3 Mio non compressibles : une douzaine de blocs de 256 Kio, donc autant de pas de progression.
+    writeFileSync(join(dir, 'files', 'demo', 'volumineux.bin'), randomBytes(3 * 1024 * 1024));
+    v1.dispose();
+    expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
+
+    const v2 = makeApp(r, 'poste1', [...BACKEND_MODULES, demo]);
+    const seen: WorkspaceOpening[] = [];
+    v2.onWorkspaceOpening((s) => {
+      if (!s) return;
+      seen.push(s);
+      if (s.detail === 'Copie et compression' && s.doneBytes > 0) v2.cancelOpening();
+    });
+    await expect(v2.call('workspace.open', { directory: dir })).rejects.toMatchObject({
+      code: 'CANCELLED',
+      message: expect.stringContaining('la sauvegarde de sécurité a été interrompue et supprimée'),
+    });
+    expect(seen.some((s) => s.phase === 'Sauvegarde de sécurité avant mise à jour' && s.totalBytes > 3 * 1024 * 1024)).toBe(true);
+    expect(seen.at(-1)).toMatchObject({ cancelling: true });
+    // Rien n'est resté : ni sauvegarde partielle, ni dossier créé, ni verrou ; l'espace n'est pas mis à jour.
+    expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
+    expect(existsSync(join(dir, '.project-os.lock'))).toBe(false);
+    v2.dispose();
+
+    const v3 = makeApp(r, 'poste1', [...BACKEND_MODULES, demo]);
+    const steps = new Set<string>();
+    v3.onWorkspaceOpening((s) => {
+      if (s) steps.add(`${s.phase} · ${s.detail ?? ''}`);
+    });
+    const info = await v3.call('workspace.open', { directory: dir });
+    expect(info.modules).toContain('demo');
+    expect([...steps]).toEqual(
+      expect.arrayContaining([
+        'Sauvegarde de sécurité avant mise à jour · Copie et compression',
+        'Sauvegarde de sécurité avant mise à jour · Relecture de contrôle',
+        'Mise à jour de l’espace · 1 évolution de la structure des données',
+      ]),
+    );
+    const autos = await v3.call('backup.listAutomatic');
+    expect(autos).toHaveLength(1);
+    expect(autos[0]).toMatchObject({ valid: true, pendingMigrations: ['demo.0001_table'] });
   });
 
   it('un échec de la sauvegarde automatique annule l’ouverture sans migrer', async () => {

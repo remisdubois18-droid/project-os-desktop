@@ -5,6 +5,7 @@ import { ApiError, call, joinPath, toApiError } from '../api/client';
 import { useQuery } from '../api/hooks';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../components/ui';
 import { RestoreBackupDialog } from '../features/backup';
+import { isCancelled } from '../features/backup/common';
 import { foreignLockOf, LockTakeOverPanel, type ForeignLock } from './LockTakeOver';
 
 function sanitize(name: string): string {
@@ -20,6 +21,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [userName, setUserName] = useState('');
   const [openPath, setOpenPath] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
+  /** Ouverture annulée par l'utilisateur pendant la sauvegarde de sécurité (EC-25) : information, pas une erreur. */
+  const [cancelled, setCancelled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(false);
   /** Dossier de la dernière tentative d'ouverture : sert à proposer la reprise d'un espace ouvert sur un autre poste. */
@@ -41,10 +44,12 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
+    setCancelled(false);
     try {
       await fn();
     } catch (e) {
-      setError(toApiError(e));
+      if (isCancelled(e)) setCancelled(true);
+      else setError(toApiError(e));
     } finally {
       setBusy(false);
     }
@@ -98,8 +103,22 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         </p>
       </header>
 
-      {startupError && <ErrorBanner error={startupError} title="Le dernier espace utilisé n’a pas pu être rouvert." />}
+      {startupError &&
+        (isCancelled(startupError) ? (
+          <p className="banner banner-warning" role="status" data-startup-cancelled>
+            Réouverture du dernier espace annulée à votre demande : l’espace n’a pas été modifié. Sa mise à jour et la sauvegarde de
+            sécurité qui la précède seront refaites à sa prochaine ouverture.
+          </p>
+        ) : (
+          <ErrorBanner error={startupError} title="Le dernier espace utilisé n’a pas pu être rouvert." />
+        ))}
       <ErrorBanner error={error} />
+      {cancelled && (
+        <p className="banner banner-warning" role="status">
+          Ouverture annulée à votre demande : l’espace n’a pas été modifié. Vous pourrez l’ouvrir plus tard ; la mise à jour et
+          sa sauvegarde de sécurité seront alors refaites.
+        </p>
+      )}
       {foreignLock && <LockTakeOverPanel key={`${foreignLock.directory}:${foreignLock.since}`} lock={foreignLock} busy={busy} onTakeOver={takeOver} />}
 
       <div className="welcome-grid">

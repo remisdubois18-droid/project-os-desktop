@@ -16,7 +16,7 @@ fiche (`docs/chantiers/<X>.md`, section « Demandes au coordinateur ») et conto
 | API de module | `src/core/contracts/api/<module>.ts` | Méthodes `<module>.*` | **Le chantier du module** |
 | Pont interface | `src/core/contracts/bridge.ts` | `window.projectOs` : `invoke`, `on`, événements | Coordination |
 | Format d'espace | `src/backend/workspace/layout.ts` | Dossier, manifeste v1, base, `files/`, verrou | Coordination |
-| Module backend | `src/backend/modules/types.ts` | `BackendModule` : `id`, `migrations`, `createHandlers`, `onSessionOpen`, `beforeMigrate` | Coordination |
+| Module backend | `src/backend/modules/types.ts` | `BackendModule` : `id`, `migrations`, `createHandlers`, `onSessionOpen`, `beforeMigrate` (synchrone ou asynchrone, EC-25) | Coordination |
 | Module d'interface | `src/renderer/features/types.ts` | `FeatureModule` : sections d'espace, onglets de projet, `ProjectContext` | Coordination |
 | Méthodes fournies | `src/core/methods/builtin/*.ts` | `builtin.simple`, `builtin.blank` | Coordination |
 
@@ -63,7 +63,8 @@ Voir `ARCHITECTURE.md` §3. Règles à respecter par tous les modules :
   Connecteurs par fichiers (UC-39) : le fichier d'échange d'une connexion est choisi par l'utilisateur hors de l'espace
   et réécrit à chaque synchronisation confirmée ; l'écriture passe par un fichier temporaire placé à côté
   (`.project-os-tmp`), puis un renommage, la version précédente étant copiée dans l'espace (revue du moment C de J).
-- Sauvegarde automatique avant migration : via le crochet `beforeMigrate` (module `backup`).
+- Sauvegarde automatique avant migration : via le crochet `beforeMigrate` (module `backup`), asynchrone depuis l'écart
+  EC-25 : progression annoncée à l'ouverture (`workspace.opening`), annulable jusqu'au début des migrations.
 
 ## 4. Configuration des méthodes
 
@@ -231,6 +232,9 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-27 | Backend (utilitaire) | `writeFileAtomic` (revue des relances 3 et 4 de J) : un fichier remplacé garde les droits de la cible (NOUVEAU-J4-3) ; un temporaire qui serait un dossier n'est ni supprimé ni pris pour le fichier, et l'échec rend le message demandé (NOUVEAU-J4-2) | Comportement précisé, signature inchangée |
 | 2026-09-27 | Noyau (règle d'import) | CH-31 : lecture d'une cellule par cible, `readTargetCell(cible, champ, texte, contexte)` et `TITLE_MAX_LENGTH` (`src/core/imports/convert.ts`), règle unique de l'import (`buildPlan`) et des connecteurs (`readTarget`) ; messages inchangés | Additif |
 | 2026-09-27 | Module `documents` (adaptateur DOCX) | `anonymizedCopy` : sans métadonnée identifiante à retirer, la copie est le fichier d'origine à l'identique (mêmes octets et mêmes dates des parties) au lieu d'une archive réécrite à l'heure courante ; test d'intégration déterministe | Comportement précisé |
+| 2026-09-27 | Module backend | EC-25 (réponse A-9) : `beforeMigrate` peut rendre une promesse, attendue avant les migrations ; `BeforeMigrateInput.progress` (étape affichée, type `BeforeMigrateStep`) et `BeforeMigrateInput.signal` (annulation : lever `CANCELLED`) ; un crochet synchrone reste accepté | Additif |
+| 2026-09-27 | Espace (entités, API, pont) | EC-25 : entité `WorkspaceOpening` (étape, sous-étape, volumes, `cancellable`, `cancelling`) ; événement `workspace.opening` (progression, puis `null` à la fin) ; méthode `workspace.cancelOpening` → `{ cancelled }` ; champ `opening` du résultat de `app.startup` ; pendant une ouverture, `workspace.open` et `workspace.create` sont refusés (`CONFLICT`) | Additif |
+| 2026-09-27 | Backend (interne) | EC-25 : `WorkspaceManager.open`, `BackendApp.openWorkspace` et `BackendApp.reopenLast` deviennent asynchrones (promesses) ; `backupBeforeMigrate` asynchrone ; `createArchiveSync` et `runSync` retirés (sans usage) | Signature interne changée ; API IPC inchangée |
 
 Décision de coordination sur la demande A-3 : la lecture **en lecture seule** des tables du noyau par le module
 `backup` (journal, export, résumé de sauvegarde) est tolérée. Toute évolution du schéma du noyau doit donc vérifier

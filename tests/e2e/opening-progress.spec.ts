@@ -1,0 +1,80 @@
+/**
+ * Écart EC-25 (réponse A-9) : un espace à mettre à jour est rouvert au démarrage avec l'écran « Mise à jour de
+ * l'espace » (progression de la sauvegarde de sécurité), qui s'annule sans rien modifier ; ouvert ensuite depuis
+ * l'accueil, il est sauvegardé puis mis à jour, et la sauvegarde automatique est listée.
+ * L'espace « d'une version antérieure » est simulé en retirant la table et la trace d'une migration livrée
+ * (`portfolio.0001_capacities`) ; 30 000 petits fichiers rendent la sauvegarde assez longue pour être observée.
+ */
+import { expect, test } from '@playwright/test';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { launch, sandbox, shot } from './app';
+
+const MIGRATION = 'portfolio.0001_capacities';
+
+function pendingMigrationPresent(dir: string): boolean {
+  const db = new DatabaseSync(join(dir, 'workspace.sqlite'), { readOnly: true });
+  try {
+    return db.prepare('SELECT id FROM _migrations WHERE id = ?').get(MIGRATION) !== undefined;
+  } finally {
+    db.close();
+  }
+}
+
+test('mise à jour d’un espace à l’ouverture : progression, annulation sans modification, puis sauvegarde et ouverture (EC-25)', async () => {
+  test.setTimeout(180_000);
+  const s = sandbox();
+  const dir = join(s.workspaces, 'Ancien espace');
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Ancien espace');
+  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Ancien espace');
+  await app.close();
+
+  const db = new DatabaseSync(join(dir, 'workspace.sqlite'));
+  db.exec(`DROP TABLE portfolio_capacities; DELETE FROM _migrations WHERE id = '${MIGRATION}';`);
+  db.close();
+  const many = join(dir, 'files', 'pieces');
+  mkdirSync(many, { recursive: true });
+  const content = Buffer.alloc(1024, 'x');
+  for (let i = 0; i < 30_000; i++) writeFileSync(join(many, `piece-${i}.txt`), content);
+
+  // Réouverture au démarrage : écran de mise à jour, progression, annulation.
+  ({ app, page } = await launch(s));
+  const overlay = page.locator('[data-opening]');
+  await expect(overlay).toBeVisible();
+  await expect(overlay.getByRole('dialog', { name: 'Mise à jour de l’espace' })).toBeVisible();
+  await expect(overlay).toContainText(dir);
+  await expect(overlay.locator('[data-opening-phase]')).toHaveText('Sauvegarde de sécurité avant mise à jour…');
+  await expect(overlay.locator('[data-opening-percent]')).toBeVisible();
+  await shot(page, 'ec25-mise-a-jour-espace');
+  await overlay.getByRole('button', { name: 'Annuler l’ouverture' }).click();
+  await expect(overlay).toHaveCount(0);
+  await expect(page.locator('[data-startup-cancelled]')).toContainText('Réouverture du dernier espace annulée à votre demande');
+  await shot(page, 'ec25-reouverture-annulee');
+  expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
+  expect(existsSync(join(dir, '.project-os.lock'))).toBe(false);
+  expect(pendingMigrationPresent(dir)).toBe(false);
+
+  // Ouverture depuis les espaces récents, menée à son terme.
+  await page.locator('.recent-open', { hasText: 'Ancien espace' }).click();
+  await expect(overlay).toBeVisible();
+  await expect(overlay.locator('[data-opening-phase]')).toHaveText('Sauvegarde de sécurité avant mise à jour…');
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Ancien espace', { timeout: 120_000 });
+  await expect(overlay).toHaveCount(0);
+  expect(pendingMigrationPresent(dir)).toBe(true);
+  await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+  const autos = page.locator('.backup-autos');
+  await expect(autos.locator('tbody tr')).toHaveCount(1);
+  await expect(autos.locator('tbody tr')).toContainText(MIGRATION);
+  await app.close();
+
+  // Réouverture sans mise à jour en attente : aucun écran de mise à jour.
+  ({ app, page } = await launch(s));
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Ancien espace');
+  await expect(page.locator('[data-opening]')).toHaveCount(0);
+  await app.close();
+  rmSync(s.root, { recursive: true, force: true });
+});

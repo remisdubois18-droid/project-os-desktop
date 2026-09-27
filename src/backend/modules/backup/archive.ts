@@ -41,7 +41,7 @@ import type { BackupInfo } from '../../../core/contracts/api/backup';
 import { PosError } from '../../../core/contracts/errors';
 import { SqliteDb, type Db } from '../../db/sqlite';
 import { ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
-import { MARKER_FILE, cleanStaleTemps, runAsync, runSync, throwIfAborted, writeMarker, type RunControl } from './operation';
+import { MARKER_FILE, cleanStaleTemps, runAsync, throwIfAborted, writeMarker, type RunControl } from './operation';
 import { StreamZipReader, StreamZipWriter, readRangeChunks, type StreamZipEntry } from './stream-zip';
 
 /** Préfixes des dossiers temporaires (voisins de la destination), reconnus pour le nettoyage après interruption. */
@@ -320,11 +320,6 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
-}
-
-/** Création synchrone (crochet `beforeMigrate`, synchrone par contrat) : mémoire bornée, sans rendre la main. */
-export function createArchiveSync(input: CreateArchiveInput): BackupInfo {
-  return runSync(createSteps(input));
 }
 
 /** Création asynchrone : rend la main entre deux blocs (interface réactive) ; annulable. */

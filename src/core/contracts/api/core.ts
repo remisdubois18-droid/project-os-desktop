@@ -25,6 +25,7 @@ import type {
   RecentWorkspace,
   TransitionOption,
   WorkspaceInfo,
+  WorkspaceOpening,
 } from '../entities';
 import { MILESTONE_DECISIONS, PROJECT_STATUSES, PROPOSAL_STATUSES } from '../entities';
 import type { Issue, PosErrorData } from '../errors';
@@ -58,6 +59,11 @@ export const coreParams = {
     takeOverLock: z.strictObject({ host: z.string().min(1).max(255), since: z.string().min(1).max(64) }).optional(),
   }),
   'workspace.close': noParams,
+  /**
+   * Annule l'ouverture en cours pendant la sauvegarde de sécurité qui précède une mise à jour de l'espace (EC-25) :
+   * l'ouverture échoue avec `CANCELLED`, l'espace n'est pas modifié. `cancelled` : faux s'il n'y a rien à annuler.
+   */
+  'workspace.cancelOpening': noParams,
   'workspace.forgetRecent': z.strictObject({ directory: z.string().min(1).max(1024) }),
   'workspace.rename': z.strictObject({ name: shortText(120).min(1) }),
 
@@ -239,7 +245,8 @@ export const coreParams = {
 
 export interface CoreResults {
   'app.info': AppInfo;
-  'app.startup': { lastWorkspace: string | null; reopenError: PosErrorData | null };
+  /** `opening` : réouverture du dernier espace encore en cours de mise à jour (EC-25), sinon `null`. */
+  'app.startup': { lastWorkspace: string | null; reopenError: PosErrorData | null; opening: WorkspaceOpening | null };
   'profile.get': Actor;
   'profile.update': Actor;
   'workspace.current': WorkspaceInfo | null;
@@ -248,6 +255,7 @@ export interface CoreResults {
   'workspace.create': WorkspaceInfo;
   'workspace.open': WorkspaceInfo;
   'workspace.close': null;
+  'workspace.cancelOpening': { cancelled: boolean };
   'workspace.forgetRecent': RecentWorkspace[];
   'workspace.rename': WorkspaceInfo;
   'methods.list': MethodVersionSummary[];
