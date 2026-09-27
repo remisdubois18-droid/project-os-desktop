@@ -277,3 +277,6 @@ Aucun rejeu en transaction annulée ; ni `simulate` ni `applyRow` de l'import re
 **Décisions encore ouvertes** : J-1 (libellés du Journal), J-2 (XLSX), J-3 (documentation partagée), J-4 (test
 `module-data`, seul obstacle à `verify` vert) ; connecteur réseau vers un outil précis : décision R-18 du
 propriétaire (non reposée).
+- 2026-09-27T03:14Z — message de LIV-20260927-0248-J-EC21 (déclencheur `trig_01CufrB114q6eMQykAizGRar`, parti à 02:47:34Z) lu
+  dans la file de notifications de la session, après le travail. Tout ce qu'il demande était déjà fait : fusion,
+  accusé de réception à 03:03Z, section 3, `hasProjectData` et onglet conditionnel. Rien de plus à faire.
