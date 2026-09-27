@@ -4,10 +4,10 @@ import type { FieldDef, MethodDefinition } from '../../../core/contracts/method'
 import { displayValue } from '../../../core/domain/fields';
 import { describeCondition, describeConditions, describeExpression } from '../../../core/studio/condition-builder';
 import { simulateMethod } from '../../../core/studio/simulation';
-import { formSections } from '../../../core/domain/method-model';
+import { formSections, TRAIT_LABELS } from '../../../core/domain/method-model';
 import { Badge, formatDateTime } from '../../components/ui';
 import { FindingsList } from './SimulationPanel';
-import { BUILTIN_COLUMNS, CATEGORY_LABELS, FIELD_TYPE_LABELS, ORIGIN_LABELS, ROLE_LABELS, STATUS_LABELS, STATUS_TONES, TRAIT_LABELS, VIEW_KIND_LABELS } from './labels';
+import { BUILTIN_COLUMNS, CATEGORY_LABELS, FIELD_TYPE_LABELS, ORIGIN_LABELS, ROLE_LABELS, STATUS_LABELS, STATUS_TONES, VIEW_KIND_LABELS } from './labels';
 
 function fieldDetails(f: FieldDef, def: MethodDefinition, siblings: FieldDef[]): string {
   const parts: string[] = [];

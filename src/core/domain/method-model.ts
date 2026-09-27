@@ -1,5 +1,5 @@
 /** Accès en lecture aux éléments d'une définition de méthode. */
-import type { FieldDef, FormLayoutDef, MethodDefinition, ObjectTypeDef, RoleKey, StateCategory, WorkflowDef, WorkflowStateDef } from '../contracts/method';
+import type { FieldDef, FormLayoutDef, MethodDefinition, ObjectTypeDef, RoleKey, StateCategory, Trait, WorkflowDef, WorkflowStateDef } from '../contracts/method';
 import type { FieldValues } from '../contracts/entities';
 import { isIsoDate } from './dates';
 
@@ -48,6 +48,19 @@ export function roleField(type: ObjectTypeDef | undefined, role: RoleKey) {
 export function typesWithTrait(method: MethodDefinition, trait: ObjectTypeDef['traits'][number]): ObjectTypeDef[] {
   return method.objectTypes.filter((t) => t.traits.includes(trait));
 }
+
+/** Libellés des usages (traits) d'un type, avec la fonction qui s'en sert : Studio et écran de migration. */
+export const TRAIT_LABELS: Record<Trait, string> = {
+  action: 'Action suivie',
+  decision: 'Décision',
+  meeting: 'Réunion',
+  risk: 'Risque (module Risques : matrice et registre)',
+  milestone: 'Jalon (prochain jalon du tableau de bord)',
+  deliverable: 'Livrable',
+  change: 'Demande de changement (références du projet)',
+  cost: 'Ligne budgétaire (module Budget)',
+  document: 'Document géré (module Documents)',
+};
 
 export interface FormSectionView {
   key: string;
