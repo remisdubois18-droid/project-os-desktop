@@ -186,17 +186,21 @@ function PlannedDateInput({ label, value, onCommit }: { label: string; value: st
   );
 }
 
-/** Dates prévues des jalons de sortie (demande F-3) : planifiables tant que la phase n'est pas passée. */
+/**
+ * Dates prévues des jalons de sortie (demande F-3) : facultatives, planifiables tant que la phase n'est pas passée.
+ * Date suggérée par la méthode (durée indicative, décision R-11, écart EC-38) : affichée avec son calcul, appliquée
+ * seulement sur action de l'utilisateur, puis libre de changer ; chaque modification est tracée.
+ */
 function MilestonePlanning({ ctx, overview }: { ctx: ProjectContext; overview: PhaseOverview }) {
   const toast = useToast();
   const [error, setError] = useState<ApiError | null>(null);
   const def = ctx.method.definition;
   const writable = ctx.project.status === 'active';
-  const plan = async (phaseKey: string, plannedEnd: string | null) => {
+  const plan = async (phaseKey: string, plannedEnd: string | null, suggested = false) => {
     setError(null);
     try {
       await call('phases.plan', { projectId: ctx.project.id, phaseKey, plannedEnd });
-      toast.success(plannedEnd ? `Jalon prévu le ${formatDateFr(plannedEnd)}` : 'Date prévue retirée');
+      toast.success(plannedEnd ? `Jalon prévu le ${formatDateFr(plannedEnd)}${suggested ? ' (date suggérée par la méthode)' : ''}` : 'Date prévue retirée');
     } catch (e) {
       setError(toApiError(e));
     }
@@ -229,6 +233,19 @@ function MilestonePlanning({ ctx, overview }: { ctx: ProjectContext; overview: P
                       <PlannedDateInput label={`Date prévue du jalon « ${label} »`} value={p.plannedEnd} onCommit={(v) => void plan(p.key, v)} />
                     )}
                     {p.status === 'passed' && <span className="small muted"> (phase passée)</span>}
+                    {p.status !== 'passed' && p.suggestedEnd && (
+                      <div className="milestone-suggestion small" data-suggestion={p.key}>
+                        <span className="muted">
+                          Date suggérée par la méthode : <strong>{formatDateFr(p.suggestedEnd)}</strong> ({p.suggestionBasis})
+                          {p.plannedEnd === p.suggestedEnd ? ' — retenue' : ''}
+                        </span>
+                        {writable && p.plannedEnd !== p.suggestedEnd && (
+                          <Button size="sm" onClick={() => void plan(p.key, p.suggestedEnd!, true)} aria-label={`Utiliser la date suggérée pour le jalon « ${label} »`}>
+                            Utiliser cette date
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </td>
                 </tr>
               );
