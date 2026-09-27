@@ -30,7 +30,7 @@ export interface MethodFacts {
 
 export interface TemplateFacts {
   contributionId: string;
-  inspection: { slots: number; problems: string[]; notices?: string[]; identifying: string[] } | null;
+  inspection: { slots: number; problems: string[]; notices?: string[]; identifying: string[]; activeContent?: string[] } | null;
   readError: string | null;
   /** Modèle déjà installé par cette extension avec le même fichier (même empreinte), s'il existe encore. */
   existingTemplateId: string | null;
@@ -147,6 +147,14 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
     // Remarques de l'inspection du modèle (`documents.inspectFile`), reprises comme informations (C-I-8).
     for (const n of f.inspection.notices ?? []) {
       findings.push({ severity: 'info', code: 'template_notice', message: `Modèle « ${c.name} » : ${n}`, contributionId: c.id });
+    }
+    // Contenu actif (macros, objets incorporés, ActiveX, ressources externes ; EC-31) : toujours bloquant pour une
+    // extension, confirmer l'installation ne vaut pas accepter ce contenu (décision d'ensemble : R-17).
+    const active = f.inspection.activeContent ?? [];
+    if (active.length > 0) {
+      const message = `Le modèle « ${c.name} » contient du contenu actif (${active.join(' ; ')}) : une extension ne peut pas l’installer.`;
+      findings.push({ severity: 'blocking', code: 'template_active_content', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
+      return { ...base, template, action: 'refused', message };
     }
     if (f.inspection.problems.length > 0) {
       const message = `Le modèle « ${c.name} » présente des problèmes : ${f.inspection.problems.join(' ; ')}`;

@@ -265,3 +265,11 @@ d'où le verdict « vérification incomplète » (code 2), à lever par l'intég
 
 **Limites mises à jour** : dossiers temporaires orphelins possibles si le processus est tué pendant une analyse
 (C-I-10, accepté) ; contenu actif des DOCX non détecté tant que EC-31 n'est pas livré.
+
+**Complément EC-31** — LIV-20260927-0339-I-EC31 reçu le 2026-09-27 à 03:39:13Z (dépôt de la notification ; `date -u`
+à la lecture : 03:39:18Z). Branche de coordination fusionnée (`d7497d2`). À l'inspection, un `activeContent` non vide
+rendu par `documents.inspectFile` pour une contribution « modèle » est un constat **bloquant**
+(`template_active_content`, contribution refusée, liste affichée dans le rapport) ; l'installation ne transmet jamais
+`acceptActiveContent`. Vérifié : unitaire « contenu actif des modèles (EC-31) », intégration « un modèle à macros est
+un constat bloquant dès l'inspection » (rien n'est écrit), et `tests/integration/extension-active-content.test.ts` de la
+coordination (non modifié) toujours vert. La limite « contenu actif non détecté » ci-dessus est levée.
