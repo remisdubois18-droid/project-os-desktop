@@ -117,3 +117,21 @@ export function buildMinutes(input: MinutesInput): MinutesSection[] {
 export function minutesText(title: string, sections: MinutesSection[]): string {
   return [title, ...sections.map((s) => `${s.title}\n${s.body || EMPTY_SECTION}`)].join('\n\n');
 }
+
+/**
+ * Sections dont le contenu diffère entre la dernière version publiée et le brouillon :
+ * permet d'annoncer clairement ce qu'une nouvelle version corrigera. Sans version publiée : `[]`.
+ */
+export function changedSections(published: MinutesSection[] | undefined, draft: MinutesSection[]): { key: string; title: string; change: 'modified' | 'added' | 'removed' }[] {
+  if (!published) return [];
+  const before = new Map(published.map((s) => [s.key, s]));
+  const after = new Map(draft.map((s) => [s.key, s]));
+  const out: { key: string; title: string; change: 'modified' | 'added' | 'removed' }[] = [];
+  for (const s of draft) {
+    const prev = before.get(s.key);
+    if (!prev) out.push({ key: s.key, title: s.title, change: 'added' });
+    else if (prev.body !== s.body || prev.title !== s.title) out.push({ key: s.key, title: s.title, change: 'modified' });
+  }
+  for (const s of published) if (!after.has(s.key)) out.push({ key: s.key, title: s.title, change: 'removed' });
+  return out;
+}
