@@ -44,6 +44,12 @@ describe('packs de méthode (UC-13)', () => {
     expect(onDisk.software).toEqual({ name: 'Project OS', version: '0.0.0-test' });
     const history = await app.call('history.list', { entityId: `${published.key}@${published.version}` });
     expect(history.map((e) => e.action)).toContain('exported');
+    // Export anonyme (partage, revue C-I-7) : aucun nom de profil dans le pack ; même définition, même empreinte.
+    const anonymousFile = join(env.root, 'methode-anonyme.json');
+    const anonymous = await app.call('studio.exportPack', { key: published.key, version: published.version, path: anonymousFile, anonymous: true });
+    expect(anonymous.checksum).toBe(published.checksum);
+    expect(JSON.parse(readFileSync(anonymousFile, 'utf8')).author).toBe('');
+    expect(readFileSync(anonymousFile, 'utf8')).not.toContain('Testeur');
 
     await switchTo('cible');
     const preview = await app.call('studio.readPack', { path: file });

@@ -54,6 +54,7 @@ const MODULE_ACTION_LABELS: Record<string, string> = {
   finance: 'Budget et charge',
   portfolio: 'Portefeuille',
   imports: 'Import',
+  extensions: 'Extension',
 };
 
 function actionText(action: string): string {
@@ -73,6 +74,9 @@ const KIND_LABELS: Record<string, string> = {
   document_template: 'Modèle de document',
   portfolio_capacity: 'Capacité partagée',
   import: 'Import',
+  extension: 'Extension',
+  connector: 'Connecteur',
+  connector_sync: 'Synchronisation de connecteur',
 };
 
 function fieldLabel(field: string): string {

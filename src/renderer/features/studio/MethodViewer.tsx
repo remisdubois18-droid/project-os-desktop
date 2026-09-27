@@ -6,6 +6,7 @@ import { describeCondition, describeConditions, describeExpression } from '../..
 import { simulateMethod } from '../../../core/studio/simulation';
 import { formSections, TRAIT_LABELS } from '../../../core/domain/method-model';
 import { Badge, formatDateTime } from '../../components/ui';
+import { useExtensionOrigins } from '../projects/extension-origins';
 import { FindingsList } from './SimulationPanel';
 import { BUILTIN_COLUMNS, CATEGORY_LABELS, FIELD_TYPE_LABELS, ORIGIN_LABELS, ROLE_LABELS, STATUS_LABELS, STATUS_TONES, VIEW_KIND_LABELS } from './labels';
 
@@ -193,11 +194,13 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
 
 export function MethodViewer({ record }: { record: MethodVersionRecord }) {
   const report = simulateMethod(record.definition);
+  const extensionOrigin = useExtensionOrigins().method(record.key, record.version);
   return (
     <>
       <p className="project-meta">
         <Badge tone={STATUS_TONES[record.status]}>{STATUS_LABELS[record.status]}</Badge>
         <Badge>{ORIGIN_LABELS[record.origin]}</Badge>
+        {extensionOrigin && <span className="small muted" data-origin="extension">{extensionOrigin}</span>}
         <code className="studio-key">{record.key}</code>
         <span className="small muted">
           {record.publishedAt ? `publiée le ${formatDateTime(record.publishedAt)}` : `créée le ${formatDateTime(record.createdAt)}`} · {record.projectCount} projet(s)

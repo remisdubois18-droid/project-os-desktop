@@ -1,0 +1,287 @@
+/**
+ * Section d'espace « Extensions » (UC-38) : extensions installées (version, capacités, permissions, compatibilité,
+ * état), détail avec l'origine de chaque contribution, installation en deux temps, désactivation et réactivation,
+ * désinstallation sans retrait, création d'une extension à partager. L'absence d'extension ne bloque rien.
+ */
+import { useState } from 'react';
+import type { ExtensionDetail } from '../../../core/contracts/api/extensions';
+import { ApiError, call, toApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
+import { useToast } from '../../components/toast';
+import { CreateDialog } from './CreateDialog';
+import { InstallDialog } from './InstallDialog';
+import { KIND_LABELS, METHOD_STATUS_LABELS, STATE_LABELS, STATE_TONES, capabilitiesText } from './labels';
+import './extensions.css';
+
+const refreshOn = (n: { entityKind: string }[]) => n.some((x) => ['extension', 'method', 'document_template'].includes(x.entityKind));
+
+function ReasonDialog({
+  title,
+  intro,
+  confirm,
+  required,
+  onClose,
+  onConfirm,
+}: {
+  title: string;
+  intro: string;
+  confirm: string;
+  required: boolean;
+  onClose: () => void;
+  onConfirm: (reason: string) => Promise<void>;
+}) {
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button
+            variant="danger"
+            disabled={busy || (required && !reason.trim())}
+            onClick={async () => {
+              setBusy(true);
+              setError(null);
+              try {
+                await onConfirm(reason.trim());
+              } catch (e) {
+                setError(toApiError(e));
+                setBusy(false);
+              }
+            }}
+          >
+            {confirm}
+          </Button>
+        </>
+      }
+    >
+      <ErrorBanner error={error} />
+      <p>{intro}</p>
+      <FormField label={required ? 'Motif' : 'Motif (facultatif)'} htmlFor="extension-reason" required={required}>
+        <textarea id="extension-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </FormField>
+    </Modal>
+  );
+}
+
+function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: () => void }) {
+  const toast = useToast();
+  const [dialog, setDialog] = useState<'disable' | 'uninstall' | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const latest = ext.versions.find((v) => v.version === ext.version);
+  return (
+    <section className="card extension-detail" aria-label={`Extension ${ext.name}`}>
+      <header className="section-header">
+        <h2>
+          {ext.name} <span className="muted">v{ext.version}</span> <Badge tone={STATE_TONES[ext.state]}>{STATE_LABELS[ext.state]}</Badge>
+        </h2>
+        <div className="extension-actions">
+          {ext.state === 'active' && <Button onClick={() => setDialog('disable')}>Désactiver…</Button>}
+          {ext.state === 'disabled' && (
+            <Button
+              onClick={async () => {
+                setError(null);
+                try {
+                  const r = await call('extensions.enable', { id: ext.id });
+                  toast.success(`Extension « ${r.name} » réactivée`);
+                  onChanged();
+                } catch (e) {
+                  setError(toApiError(e));
+                }
+              }}
+            >
+              Réactiver
+            </Button>
+          )}
+          {ext.state !== 'uninstalled' && (
+            <Button variant="danger" onClick={() => setDialog('uninstall')}>
+              Désinstaller…
+            </Button>
+          )}
+        </div>
+      </header>
+      <ErrorBanner error={error} />
+      {ext.description && <p>{ext.description}</p>}
+      <ul className="small">
+        <li>
+          Identifiant <code>{ext.id}</code> · éditeur : {ext.publisher ?? 'non indiqué'} · licence : {ext.license ?? 'non indiquée'}
+        </li>
+        <li>Compatibilité : Project OS {ext.compatibility.minAppVersion} ou plus récent · permissions : {ext.permissions.length ? ext.permissions.join(', ') : 'aucune'}</li>
+        <li>
+          Installée le {formatDateTime(ext.installedAt)} par {ext.installedBy}
+          {latest && ` · version ${latest.version} installée le ${formatDateTime(latest.installedAt)}`} · versions installées :{' '}
+          {ext.versions.map((v) => v.version).join(', ')}
+        </li>
+        {ext.stateReason && <li>Motif : {ext.stateReason}</li>}
+      </ul>
+      {ext.incomplete && (
+        <div className="banner banner-warning" role="alert">
+          Une installation a été interrompue : réinstallez le même fichier pour la compléter (rien n’est installé en double).
+        </div>
+      )}
+      {ext.state === 'uninstalled' && (
+        <div className="banner banner-info">
+          Extension désinstallée : ses méthodes et modèles restent disponibles dans l’espace et dans les projets qui les utilisent, avec leur origine.
+        </div>
+      )}
+      <div className="table-wrap">
+        <table className="table">
+          <caption className="sr-only">Contributions de l’extension</caption>
+          <thead>
+            <tr>
+              <th>Contribution</th>
+              <th>Nature</th>
+              <th>État dans l’espace</th>
+              <th>Origine</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ext.contributions.map((c) => (
+              <tr key={`${c.version}-${c.contributionId}`}>
+                <td>
+                  <strong>{c.method ? `${c.name} ${c.method.version}` : (c.template?.name ?? c.name)}</strong>
+                  {c.method && (
+                    <div className="small muted">
+                      Clé <code>{c.method.key}</code> · {c.method.projectCount} projet(s)
+                    </div>
+                  )}
+                </td>
+                <td>{KIND_LABELS[c.kind]}</td>
+                <td>
+                  {c.method && METHOD_STATUS_LABELS[c.method.status]}
+                  {c.template && (!c.template.exists ? 'Absent de l’espace' : c.template.archived ? 'Archivé' : 'Dans la bibliothèque')}
+                  {c.disabledByExtension && <div className="small muted">mis hors service par la désactivation</div>}
+                </td>
+                <td className="small">
+                  {c.outcome === 'added' ? `Issue de l’extension « ${ext.name} » ${c.version}` : `Déjà présente avant l’installation de la version ${c.version}`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {dialog === 'disable' && (
+        <ReasonDialog
+          title={`Désactiver « ${ext.name} »`}
+          intro="Les méthodes apportées ne seront plus proposées pour un nouveau projet (dépréciation réversible) et les modèles seront archivés. Les projets qui les utilisent continuent de fonctionner ; rien n’est retiré."
+          confirm="Désactiver"
+          required
+          onClose={() => setDialog(null)}
+          onConfirm={async (reason) => {
+            await call('extensions.disable', { id: ext.id, reason });
+            toast.success(`Extension « ${ext.name} » désactivée`);
+            setDialog(null);
+            onChanged();
+          }}
+        />
+      )}
+      {dialog === 'uninstall' && (
+        <ReasonDialog
+          title={`Désinstaller « ${ext.name} »`}
+          intro="L’extension sera marquée désinstallée. Aucune méthode, version, modèle ni donnée n’est retiré : ses contributions restent disponibles avec leur origine. Pour qu’elles ne soient plus proposées, désactivez d’abord l’extension."
+          confirm="Désinstaller"
+          required={false}
+          onClose={() => setDialog(null)}
+          onConfirm={async (reason) => {
+            await call('extensions.uninstall', { id: ext.id, ...(reason ? { reason } : {}) });
+            toast.success(`Extension « ${ext.name} » désinstallée`);
+            setDialog(null);
+            onChanged();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+export function ExtensionsPage() {
+  const list = useQuery(() => call('extensions.list'), [], refreshOn);
+  const [selected, setSelected] = useState<string | null>(null);
+  const detail = useQuery(() => (selected ? call('extensions.get', { id: selected }) : Promise.resolve(null)), [selected], refreshOn);
+  const [dialog, setDialog] = useState<'install' | 'create' | null>(null);
+
+  return (
+    <div className="page extensions">
+      <header className="page-header">
+        <div>
+          <h1>Extensions</h1>
+          <p className="muted">
+            Des méthodes et des modèles de documents prêts à l’emploi, installés depuis un fichier. Une extension n’apporte jamais de code ; le logiciel
+            fonctionne entièrement sans extension.
+          </p>
+        </div>
+        <div className="extension-actions">
+          <Button onClick={() => setDialog('create')}>Créer une extension…</Button>
+          <Button variant="primary" onClick={() => setDialog('install')}>
+            Installer une extension…
+          </Button>
+        </div>
+      </header>
+      <ErrorBanner error={list.error} />
+      {list.loading && !list.data && <Spinner />}
+      {list.data && list.data.length === 0 && (
+        <EmptyState title="Aucune extension installée">Toutes les fonctions du logiciel sont disponibles sans extension.</EmptyState>
+      )}
+      {list.data && list.data.length > 0 && (
+        <div className="table-wrap">
+          <table className="table">
+            <caption className="sr-only">Extensions de l’espace</caption>
+            <thead>
+              <tr>
+                <th>Extension</th>
+                <th>Version</th>
+                <th>État</th>
+                <th>Capacités</th>
+                <th>Permissions</th>
+                <th>Compatibilité</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {list.data.map((e) => (
+                <tr key={e.id} className={selected === e.id ? 'extension-selected' : undefined}>
+                  <td>
+                    <strong>{e.name}</strong>
+                    <div className="small muted">{e.publisher ?? e.id}</div>
+                  </td>
+                  <td>{e.version}</td>
+                  <td>
+                    <Badge tone={STATE_TONES[e.state]}>{STATE_LABELS[e.state]}</Badge>
+                    {e.incomplete && <div className="small text-warning">installation incomplète</div>}
+                  </td>
+                  <td>{capabilitiesText(e.capabilities)}</td>
+                  <td>{e.permissions.length ? e.permissions.join(', ') : 'aucune'}</td>
+                  <td>Project OS {e.compatibility.minAppVersion}+</td>
+                  <td>
+                    <Button size="sm" onClick={() => setSelected(e.id)} aria-label={`Détails de ${e.name}`}>
+                      Détails
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <ErrorBanner error={detail.error} />
+      {detail.data && <Detail ext={detail.data} onChanged={() => { list.reload(); detail.reload(); }} />}
+      {dialog === 'install' && (
+        <InstallDialog
+          onClose={() => setDialog(null)}
+          onInstalled={(id) => {
+            setDialog(null);
+            setSelected(id);
+            list.reload();
+            detail.reload();
+          }}
+        />
+      )}
+      {dialog === 'create' && <CreateDialog onClose={() => setDialog(null)} />}
+    </div>
+  );
+}

@@ -1,0 +1,7 @@
+/* Section « Extensions » (UC-38). */
+.extensions .extension-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.extensions .extension-detail { margin-top: 16px; }
+.extensions .extension-selected { background: var(--surface-2); }
+.extension-report h3 { margin-bottom: 4px; }
+.extension-findings { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.extension-sub { margin-left: 24px; }

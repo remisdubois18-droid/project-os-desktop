@@ -9,6 +9,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { useExtensionOrigins } from '../projects/extension-origins';
 import { CreateDialog, type CreateRequest } from './CreateDialogs';
 import { DraftEditor } from './DraftEditor';
 import { MethodViewer } from './MethodViewer';
@@ -118,6 +119,7 @@ function DeprecateDialog({ summary, onClose }: { summary: MethodVersionSummary; 
 export function StudioPage() {
   const toast = useToast();
   const methods = useQuery(() => call('methods.list', { includeDrafts: true }), [], (n) => n.some((x) => x.entityKind === 'method' || x.entityKind === 'project'));
+  const origins = useExtensionOrigins();
   const [screen, setScreen] = useState<Screen>({ kind: 'catalog' });
   const [create, setCreate] = useState<CreateRequest | null>(null);
   const [exporting, setExporting] = useState<MethodVersionSummary | null>(null);
@@ -248,7 +250,10 @@ export function StudioPage() {
                       <td>
                         <Badge tone={STATUS_TONES[m.status]}>{STATUS_LABELS[m.status]}</Badge>
                       </td>
-                      <td>{ORIGIN_LABELS[m.origin]}</td>
+                      <td>
+                        {ORIGIN_LABELS[m.origin]}
+                        {origins.method(m.key, m.version) && <div className="muted small" data-origin="extension">{origins.method(m.key, m.version)}</div>}
+                      </td>
                       <td>{m.projectCount}</td>
                       <td className="studio-actions">
                         {m.status === 'draft' ? (

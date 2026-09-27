@@ -1,0 +1,176 @@
+/**
+ * Chantier I — extensions déclaratives (UC-38) dans l'application assemblée : extension refusée (code exécutable) →
+ * installer une extension de test depuis un fichier (dialogue natif simulé) → inspection → confirmation → méthode
+ * choisie dans l'assistant de projet → désactivation (plus proposée, projet intact) → désinstallation → projet toujours
+ * ouvrable → relance : état conservé.
+ */
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { buildExtension, neutralDocx, neutralMethod } from '../fixtures/extensions/builder';
+import { launch, sandbox, shot } from './app';
+
+async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
+  }, path);
+}
+
+const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+
+async function wizard(page: Page) {
+  await nav(page, 'Projets');
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  return page.getByRole('dialog');
+}
+
+test('extension : inspection, installation confirmée, projet, désactivation, désinstallation, relance', async () => {
+  const s = sandbox();
+  const good = buildExtension(join(s.root, 'suivi-leger.posext'), { templates: [{ name: 'Fiche de synthèse', docx: neutralDocx(s.root, 'synthese.docx', true) }] });
+  const bad = buildExtension(join(s.root, 'avec-code.posext'), {
+    id: 'exemple.avec_code',
+    mutate: (m) => (m.contributions as unknown[]).push({ id: 'installeur', kind: 'script', file: 'scripts/installer.js', sha256: 'a'.repeat(64) }),
+  });
+
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Extensions');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Extensions'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+
+  await nav(page, 'Extensions');
+  await expect(page.getByRole('heading', { name: 'Extensions', exact: true })).toBeVisible();
+  await expect(page.getByText('Aucune extension installée')).toBeVisible();
+
+  // Extension qui déclare du code : refusée avec une explication, rien n'est installé.
+  await stubOpenDialog(app, bad);
+  await page.getByRole('button', { name: 'Installer une extension…' }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  await expect(dialog.getByLabel('Rapport d’inspection')).toContainText('ne peut apporter que du contenu');
+  await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
+  await shot(page, 'extensions-01-refus-code');
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(page.getByText('Aucune extension installée')).toBeVisible();
+
+  // Extension de contenu : inspection lisible puis installation confirmée.
+  await stubOpenDialog(app, good);
+  await page.getByRole('button', { name: 'Installer une extension…' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  const report = dialog.getByLabel('Rapport d’inspection');
+  await expect(report).toContainText('Suivi léger (exemple)');
+  await expect(report).toContainText('Nouvelle extension');
+  await expect(report).toContainText('Permissions demandées : aucune');
+  await expect(report.locator('tbody tr')).toHaveCount(2);
+  await expect(report.locator('tbody')).toContainText('Méthode « Suivi léger » 1.0.0 ajoutée');
+  await expect(report.locator('tbody')).toContainText('bibliothèque de l’espace');
+  await shot(page, 'extensions-02-inspection');
+  await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
+  await expect(dialog).toBeHidden();
+  const detail = page.getByRole('region', { name: 'Extension Suivi léger (exemple)' });
+  await expect(detail).toContainText('Active');
+  await expect(detail).toContainText('Issue de l’extension « Suivi léger (exemple) » 1.0.0');
+  await expect(detail).toContainText('Dans la bibliothèque');
+  await shot(page, 'extensions-03-installee');
+
+  // La méthode apportée est choisie dans l'assistant de projet.
+  let w = await wizard(page);
+  await w.getByRole('radio', { name: /Suivi léger/ }).check();
+  await w.getByRole('button', { name: 'Continuer' }).click();
+  await w.getByLabel('Nom du projet').fill('Projet étendu');
+  await w.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByRole('heading', { name: /Projet étendu/ })).toBeVisible();
+  await expect(page.getByText('Suivi léger · v1.0.0')).toBeVisible();
+
+  // Désactivation : la méthode n'est plus proposée, le projet continue de fonctionner.
+  await nav(page, 'Extensions');
+  await page.getByRole('button', { name: 'Détails de Suivi léger (exemple)' }).click();
+  await page.getByRole('button', { name: 'Désactiver…' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Motif').fill('Essai terminé');
+  await dialog.getByRole('button', { name: 'Désactiver' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(detail).toContainText('Désactivée');
+  await expect(detail).toContainText('Dépréciée');
+  await expect(detail).toContainText('Archivé');
+  w = await wizard(page);
+  await expect(w.getByRole('radio', { name: /Méthode simple/ })).toBeVisible();
+  await expect(w.getByRole('radio', { name: /Suivi léger/ })).toHaveCount(0);
+  await w.getByRole('button', { name: 'Annuler' }).click();
+
+  // Désinstallation : rien n'est retiré, le projet reste ouvrable.
+  await nav(page, 'Extensions');
+  await page.getByRole('button', { name: 'Détails de Suivi léger (exemple)' }).click();
+  await page.getByRole('button', { name: 'Désinstaller…' }).click();
+  dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Aucune méthode, version, modèle ni donnée n’est retiré');
+  await dialog.getByRole('button', { name: 'Désinstaller' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(detail).toContainText('Désinstallée');
+  await expect(detail).toContainText('restent disponibles');
+  await shot(page, 'extensions-04-desinstallee');
+  await nav(page, 'Projets');
+  await page.getByRole('button', { name: /Projet étendu/ }).first().click();
+  await expect(page.getByRole('heading', { name: /Projet étendu/ })).toBeVisible();
+  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('dialog').getByLabel('Titre').fill('Action après désinstallation');
+  await page.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await app.close();
+
+  // Relance : état conservé.
+  ({ app, page } = await launch(s));
+  await nav(page, 'Extensions');
+  const row = page.locator('tbody tr', { hasText: 'Suivi léger (exemple)' });
+  await expect(row).toContainText('Désinstallée');
+  await expect(row).toContainText('1 méthode(s), 1 modèle(s)');
+  await nav(page, 'Projets');
+  await page.getByRole('button', { name: /Projet étendu/ }).first().click();
+  await expect(page.getByText('Suivi léger · v1.0.0')).toBeVisible();
+  await nav(page, 'Journal');
+  // Événements tracés avec des libellés lisibles (réponse I-2 : nature et action « Extension ») ; le résumé de
+  // l'opération est dans le détail de l'événement (le plus récent d'abord : la désinstallation).
+  const table = page.locator('.history-audit-table');
+  await expect(table).not.toContainText('extensions.uninstalled');
+  const extensionRows = table.locator('tbody tr', { hasText: 'exemple.suivi_leger' });
+  await expect(extensionRows.first()).toContainText('Extension · exemple.suivi_leger');
+  await extensionRows.first().getByRole('button', { name: /Détail/ }).click();
+  await expect(table.locator('.history-audit-detail').first()).toContainText('désinstallée');
+  await app.close();
+});
+
+test('créer une extension depuis l’espace puis l’inspecter : contributions déjà présentes, aucun doublon', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Partage');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Partage'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible();
+  // Méthode publiée de l'espace (import d'une définition par l'API du noyau).
+  await page.evaluate(async (definition) => {
+    const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke('methods.importDefinition', { definition } as never);
+    if (!r.ok) throw new Error(r.error.message);
+  }, neutralMethod('1.0.0', 'partage.suivi', 'Suivi partagé') as unknown);
+
+  await nav(page, 'Extensions');
+  await page.getByRole('button', { name: 'Créer une extension…' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nom de l’extension').fill('Suivi partagé');
+  await dialog.getByLabel('Identifiant').fill('partage.suivi');
+  await dialog.getByRole('checkbox', { name: /Suivi partagé 1\.0\.0/ }).check();
+  await expect(dialog).not.toContainText('Méthode simple');
+  const target = join(s.root, 'partage.posext');
+  await dialog.getByLabel('Fichier de destination').fill(target);
+  await dialog.getByRole('button', { name: 'Créer le fichier' }).click();
+  await expect(dialog).toBeHidden();
+  expect(existsSync(target)).toBe(true);
+
+  await stubOpenDialog(app, target);
+  await page.getByRole('button', { name: 'Installer une extension…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Parcourir…' }).click();
+  const report = page.getByRole('dialog').getByLabel('Rapport d’inspection');
+  await expect(report).toContainText('Suivi partagé');
+  await expect(report.locator('tbody')).toContainText('Déjà présente');
+  await app.close();
+});
