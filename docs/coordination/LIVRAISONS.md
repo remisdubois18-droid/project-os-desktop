@@ -5,17 +5,17 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 
 ## Sessions et branches
 
-| Chantier | Session | Branche | État au 2026-09-27T00:20Z |
+| Chantier | Session | Branche | État au 2026-09-27T00:55Z |
 |---|---|---|---|
 | Coordination | `session_01DicSTsgHcvBZyier39WbgU` | `claude/cool-curie-c6snmd` | active |
 | A — résilience | `session_01TRU6Auo2sqLsqeBwzjPvMs` | `claude/chantier-a-resilience` | clos, intégré |
 | B — Studio | `session_01Vy4z2Z4rU1sTStPciyf4ob` | `claude/chantier-b-studio` | clos, intégré (reprise comprise) |
 | C — réunions | `session_01RvMVEwFUVduyiTEzc4UHSM` | `claude/chantier-c-reunions` | clos, intégré |
-| D — documents | `session_01VDbuTkErgLeV7o2RYRo7GQ` | `claude/chantier-d-documents` | relancé, actif ; relance `a08bbba` non intégrée |
+| D — documents | `session_01VDbuTkErgLeV7o2RYRo7GQ` | `claude/chantier-d-documents` | relances intégrées (`f1b790d`) ; clos pour cette vague |
 | E — risques et budget | `session_01SPjCdKvM9NuAHk4y9qwkM8` | `claude/chantier-e-risques-budget` | clos, intégré |
 | F — portefeuille | `session_0174ajFbPeCozgKbKr8p3Zgm` | `claude/chantier-f-portefeuille` | clos, intégré |
-| G — Studio 2 | `session_01EH1Lst7xDfpzM5mu6YJLm1` | `claude/chantier-g-studio-2` | compte rendu final (`c28c9ca`), intégration en cours |
-| H — import | `session_01X5Y37pc8Cgf8nDRpad6wmc` | `claude/chantier-h-import` | actif (`562fb94`) |
+| G — Studio 2 | `session_01EH1Lst7xDfpzM5mu6YJLm1` | `claude/chantier-g-studio-2` | intégré (`89561c8`), clos |
+| H — import | `session_01X5Y37pc8Cgf8nDRpad6wmc` | `claude/chantier-h-import` | intégré (`fcf2b35`) ; dernier travail H-3 demandé |
 
 ## Registre
 
@@ -199,6 +199,23 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   `documents.0003_portee` (`4633a51`, 00:45:35Z). Accusé de réception : à relever dans la fiche D. Texte intégral dans
   l'historique de la session de coordination. Contre-épreuve : le nouveau test
   `migrations-frozen` échoue avec la version `fbb894c` de la migration.
+
+### LIV-20260927-H-INT — H intégré ; H-3 à brancher sur `origin`
+- Expéditeur : coordination. Destinataire : `session_01X5Y37pc8Cgf8nDRpad6wmc`, branche `claude/chantier-h-import`.
+- Objet : intégration de H (`fcf2b35`, 381 tests, 31 e2e) ; dernier travail H-3 (provenance `import` des documents
+  importés par le paramètre `origin`) ; H-4 reste à la coordination ; accusé de réception demandé.
+- Déclencheur : `trig_01Fx1AiCNfpWZ9JTVobefkc4`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T00:54:44.824708108Z`,
+  `session_id = cse_01X5Y37pc8Cgf8nDRpad6wmc`.
+- Résultat : **livrée**. Accusé de réception : attendu au journal de la fiche H.
+
+### LIV-20260927-D-INT — D intégré ; chantier clos pour cette vague
+- Expéditeur : coordination. Destinataire : `session_01VDbuTkErgLeV7o2RYRo7GQ`, branche `claude/chantier-d-documents`.
+- Objet : intégration des relances 3 et 4 (`f1b790d`) ; migration conforme ; aucune action demandée ; D-8 attend EC-21.
+- Déclencheur : `trig_013ak4imEjzsveGPPtjLfZ7q`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T00:54:45.427233528Z`,
+  `session_id = cse_01VDbuTkErgLeV7o2RYRo7GQ`.
+- Résultat : **livrée**. Accusé de réception : attendu au journal de la fiche D.
 
 ## Relances hors coordination (consignées, sans preuve de livraison détenue par la coordination)
 
