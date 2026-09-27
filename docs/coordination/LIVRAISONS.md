@@ -441,3 +441,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T07:45:53.720617351Z`,
   `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
 - Résultat : **livrée**. Accusé de réception : **reçu** (fiche J : 2026-09-27T07:46:24Z ; commit `9b959c6`, 2026-09-27T07:46:24Z, fiche seule, intégré).
+
+### LIV-20260927-0838-I-CLOTURE — Intégration de la relance 5 de I, revue du moment C, clôture
+- Expéditeur : coordination. Destinataire : `session_01ANMFnwm1563gqy1ZdHoxgW`, branche `claude/chantier-i-extensions`.
+- Objet : relance 5 intégrée (`c10a1df` ; documentation `2ea4217` ; vérifié : 669 tests, 46 e2e, licences) ; verdict
+  de la revue indépendante du moment C (aucun chevauchement ; CH-11 partie I résolu ; EC-33 partie extensions faite) ;
+  clôture du chantier pour cette vague, suites reprises par la coordination (NOUVEAU-R5-1 à R5-5) ; accusé demandé
+  (fiche seule), puis plus aucun commit sur la branche.
+- Déclencheur : `trig_01WiW5aQJPs4vez6stbsXyad`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T08:38:26.572500342Z`,
+  `session_id = cse_01ANMFnwm1563gqy1ZdHoxgW`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche I (« LIV-20260927-0838-I-CLOTURE reçu »).
