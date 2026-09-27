@@ -39,4 +39,4 @@
 .connectors-history-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .connectors-rows td { vertical-align: top; }
 @media (max-width: 900px) { .connectors-grid { grid-template-columns: minmax(0, 1fr); } }
-.connectors .badge-danger { background: var(--danger-soft); border-color: #f1b8b2; color: var(--danger); }
+.connectors-values select { width: auto; max-width: 100%; }

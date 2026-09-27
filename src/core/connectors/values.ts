@@ -50,6 +50,21 @@ export interface ValueContext {
   valueMappings?: Record<string, Record<string, string>> | undefined;
 }
 
+/** Index des références des objets non supprimés, construit une fois par liste d'objets (pas à chaque cellule). */
+const REF_INDEX = new WeakMap<Item[], Map<string, Item>>();
+export function refIndex(items: Item[]): Map<string, Item> {
+  let index = REF_INDEX.get(items);
+  if (!index) REF_INDEX.set(items, (index = new Map(items.filter((i) => !i.deletedAt).map((i) => [i.ref.toUpperCase(), i]))));
+  return index;
+}
+
+const ID_INDEX = new WeakMap<Item[], Map<string, Item>>();
+function idIndex(items: Item[]): Map<string, Item> {
+  let index = ID_INDEX.get(items);
+  if (!index) ID_INDEX.set(items, (index = new Map(items.map((i) => [i.id, i]))));
+  return index;
+}
+
 export type ReadResult = { ok: true; value: TargetValue } | { ok: false; error: string };
 
 /** Lecture d'une cellule (déjà relue par `readCsvCell` pour un fichier écrit par Project OS). */
@@ -74,7 +89,7 @@ export function readTarget(ctx: ValueContext, target: string, raw: string): Read
   }
   const f = fieldOf(ctx.type, target);
   if (!f) return { ok: false, error: `Champ inconnu : ${target}.` };
-  const byRef = new Map(ctx.items.filter((i) => !i.deletedAt).map((i) => [i.ref.toUpperCase(), i]));
+  const byRef = refIndex(ctx.items);
   const c = convertCell(f, raw, {
     valueMap: ctx.valueMappings?.[target],
     lookupRef: (ref) => {
@@ -110,7 +125,7 @@ export function writeTarget(ctx: ValueContext, target: string, value: TargetValu
         })
         .join('; ');
     case 'reference':
-      return ctx.items.find((i) => i.id === value)?.ref ?? '';
+      return idIndex(ctx.items).get(String(value))?.ref ?? '';
     default:
       return Array.isArray(value) ? value.join('; ') : String(value);
   }
@@ -121,7 +136,7 @@ export function showTarget(ctx: ValueContext, target: string, value: TargetValue
   if (value === null || value === undefined) return '';
   if (target === 'state' || target === 'phase' || target === 'title') return String(writeTarget(ctx, target, value));
   const f = fieldOf(ctx.type, target);
-  if (f?.type === 'reference') return ctx.items.find((i) => i.id === value)?.ref ?? String(value);
+  if (f?.type === 'reference') return idIndex(ctx.items).get(String(value))?.ref ?? String(value);
   return displayValue(f, value);
 }
 
