@@ -29,3 +29,16 @@ Un agent peut instruire ces sujets avec preuves et recommandations. Il ne doit p
 | Rôles, permissions, collaboration | Non commencé ; un utilisateur à la fois par espace (verrou) | `ANALYSE.md` A5 |
 | Confidentialité des enregistrements | Non commencé ; réunions sans enregistrement audio | `ANALYSE.md` A6 |
 | Nouvelles questions | Licence (A3), formats documentaires (A4), source du pack Montluçon (A7), nom/signature/mise à jour (A8) | `ANALYSE.md` §5 |
+
+## Suivi au 2026-09-27 (décisions du propriétaire, soir)
+
+| Sujet | Avancement | Référence |
+|---|---|---|
+| Stack desktop et stockage local | **Décidé** : Electron, TypeScript, React, SQLite (R-08) | `coordination/REGISTRE_DECISIONS.md` |
+| Périmètre de la version distribuable | **Décidé** : application finie avec droits d'équipe (R-01) ; définition proposée à valider (R-30) | `DELIVERY_PLAN.md` |
+| Modèle de licence | **Décidé** : licence propriétaire, aucune licence open source appliquée (R-09) ; texte juridique à préparer (R-25) | `coordination/REGISTRE_DECISIONS.md` |
+| Rôles, permissions, collaboration distante | **Décidé** : comptes, rôles, même espace depuis plusieurs ordinateurs, hébergement local ou cloud au choix, aucun obligatoire (R-03) ; matrice (R-21) et exploitation du cloud (R-22) à préciser ; non implémenté | `conception/COLLABORATION.md` |
+| Confidentialité et conservation des enregistrements | Audio et transcription engagés (R-04) ; moteur, consentement, conservation à préciser (R-23) | `conception/FOURNISSEURS.md` |
+| Synchronisation avec les systèmes externes | Fichiers et outils (R-18) ; outils prioritaires à préciser (R-26) | `conception/FOURNISSEURS.md` |
+| Formats documentaires | Tous les formats des suites Microsoft et LibreOffice : importer, prévisualiser, générer, exporter (R-02) ; inventaire à valider (R-20) | `conception/FORMATS.md` |
+| Nom définitif, signature, mise à jour | Nom provisoire et mises à jour manuelles confirmés (R-05) ; nom final et signature à préciser (R-24) | `coordination/REGISTRE_DECISIONS.md` |
