@@ -5,7 +5,8 @@
  */
 import { useState, type FormEvent } from 'react';
 import { STATE_CATEGORIES, type MethodDefinition, type StateCategory, type TransitionDef, type WorkflowDef } from '../../../core/contracts/method';
-import { declareAllTransitions, makeFree, move, newWorkflow, removeState, removeWorkflow, uniqueKey } from '../../../core/studio/editing';
+import { declareAllTransitions, makeFree, move, removeState, removeWorkflow, uniqueKey } from '../../../core/studio/editing';
+import { BLANK_WORKFLOW_MODEL_ID, WORKFLOW_MODELS, workflowFromModel, workflowModel } from '../../../core/studio/workflow-models';
 import { Button } from '../../components/ui';
 import { ConditionsEditor } from './ConditionsEditor';
 import { CATEGORY_LABELS } from './labels';
@@ -420,11 +421,14 @@ export function WorkflowsEditor({
   onSelect: (i: number) => void;
 }) {
   const [label, setLabel] = useState('');
+  // Modèle de départ (décision R-06, écart EC-37) : copié dans la méthode, puis librement modifiable.
+  const [modelId, setModelId] = useState(BLANK_WORKFLOW_MODEL_ID);
+  const model = workflowModel(modelId) ?? WORKFLOW_MODELS[0]!;
   const index = Math.min(selected, def.workflows.length - 1);
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!label.trim()) return;
-    onChange({ ...def, workflows: [...def.workflows, newWorkflow(def.workflows, label)] });
+    onChange({ ...def, workflows: [...def.workflows, workflowFromModel(def.workflows, model, label)] });
     onSelect(def.workflows.length);
     setLabel('');
   };
@@ -446,6 +450,19 @@ export function WorkflowsEditor({
               Nouveau workflow
             </label>
             <input id="studio-new-workflow" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
+          </div>
+          <div className="studio-label">
+            <label htmlFor="studio-new-workflow-model">Modèle de départ</label>
+            <select id="studio-new-workflow-model" value={model.id} onChange={(e) => setModelId(e.target.value)} aria-describedby="studio-new-workflow-model-hint">
+              {WORKFLOW_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+            <p id="studio-new-workflow-model-hint" className="hint">
+              {model.description} Copié dans la méthode, puis librement modifiable.
+            </p>
           </div>
           <Button size="sm" type="submit" disabled={!label.trim()}>
             Ajouter le workflow

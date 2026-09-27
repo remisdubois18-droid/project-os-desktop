@@ -58,6 +58,10 @@ de suivi ») et `docs/conception/`. Les travaux indépendants continuent.
 | R-29 | R-17 | « Qui accorde une permission à une extension (chaque utilisateur, un administrateur de l'espace) ? La signature d'un éditeur est-elle exigée ou seulement affichée ? » | X3 | X1, X2 |
 | R-30 | R-01 | « Validez-vous la définition révisée de la version diffusable proposée dans `docs/DELIVERY_PLAN.md` ? » | la planification de la sortie | tout le développement |
 
+Complément de contexte pour R-28 (2026-09-27, vers 23:20Z ; la question exacte ci-dessus est inchangée) : la
+bibliothèque proposée est en place au Studio (écart EC-37) avec cinq modèles génériques : « Simple : à faire, en cours, terminé » (transitions libres ; celui créé jusqu'ici par défaut), « Suivi avec blocage et abandon », « Séquentiel : une étape après l'autre » (transitions déclarées), « Rédaction et relecture » (abandon avec commentaire) et « Demande : soumise, examinée, acceptée ou refusée » (refus avec commentaire). Définition : `src/core/studio/workflow-models.ts`. Elle reste une proposition tant que le
+propriétaire ne l'a pas validée ; ajouter ou retirer un modèle ne modifie aucune méthode existante.
+
 ## Réponses du propriétaire du 2026-09-27 au soir
 
 Rapports complets dans `reponses/`. « Répondue » : décision consignée, travaux à venir ; « traitée » : état du code
