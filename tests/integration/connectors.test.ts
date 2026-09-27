@@ -15,6 +15,7 @@ import { unfoldIcs } from '../../src/core/connectors';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
 import { decodeBytes, encodeWindows1252, readTable } from '../../src/core/imports';
 import { writeExchange } from '../../src/backend/modules/connectors/files';
+import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -237,7 +238,7 @@ describe('tableur d’échange', () => {
     const a = await analyse(c.id);
     expect(a.counts).toMatchObject({ toProject: 1, toFile: 1 });
     // Le fichier temporaire ne peut pas être créé (un dossier porte son nom) : l'écriture du fichier, en dernier, échoue.
-    mkdirSync(`${file}.project-os-tmp`);
+    mkdirSync(`${file}.part`);
     const before = await snapshot();
     const err = await apply(c.id, a).catch((e) => e);
     expect(err).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('Rien n’a été modifié') });
@@ -250,7 +251,7 @@ describe('tableur d’échange', () => {
     const failed = (await app.call('history.list', { projectId, limit: 1 }))[0]!;
     expect(failed.data).toMatchObject({ summary: expect.stringContaining('échouée, rien n’a été modifié') });
     // Reprise : cause levée, nouvelle analyse, application.
-    rmSync(`${file}.project-os-tmp`, { recursive: true });
+    rmSync(`${file}.part`, { recursive: true });
     const retry = await analyse(c.id);
     expect(await apply(c.id, retry)).toMatchObject({ outcome: 'applied' });
     expect(await app.call('items.get', { id: a1.id })).toMatchObject({ state: 'terminee', fields: { echeance: '2026-10-05' } });
@@ -453,7 +454,7 @@ describe('relance (C-J-5 à C-J-11)', () => {
     const c = await connect();
     await apply(c.id, await analyse(c.id));
     editSheet((rows) => [...rows, ['', 'Nouvelle', '', '', 'À faire']]);
-    mkdirSync(`${file}.project-os-tmp`);
+    mkdirSync(`${file}.part`);
     await expect(apply(c.id, await analyse(c.id))).rejects.toMatchObject({ code: 'CONFLICT' });
     const failed = (await app.call('connectors.syncs', { connectionId: c.id }))[0]!;
     expect(failed.outcome).toBe('failed');
@@ -553,5 +554,63 @@ describe('relance 2 (NOUVEAU-J-5 à J-8)', () => {
     db().run('UPDATE connector_connections SET file_path = ? WHERE id = ?', join(env.root, 'echange', 'suivi.xlsx'), c.id);
     const a = await analyse(c.id);
     expect(a.problems).toEqual(['Le tableur d’échange s’écrit en CSV : enregistrez la feuille au format CSV depuis votre tableur, puis choisissez ce fichier.']);
+  });
+});
+
+describe('relance 3 (NOUVEAU-J2-2, J2-3, J2-5)', () => {
+  type Raw = { function: (name: string, fn: (...a: unknown[]) => unknown) => void };
+  type Db = { exec: (q: string) => void; db: Raw };
+  const db = () => (app as unknown as { session: { db: Db } }).session.db;
+
+  it('valeur par défaut accentuée dans un fichier ASCII : aperçu exact, Windows-1252 annoncé puis appliqué', async () => {
+    const def = structuredClone(simpleMethod);
+    const prio = def.objectTypes.find((t) => t.key === 'action')!.fields.find((f) => f.key === 'priorite')!;
+    prio.options = prio.options!.map((o) => (o.key === 'normale' ? { ...o, label: 'Médiane' } : o));
+    await app.call('methods.importDefinition', { definition: { ...def, key: 'exemple.defaut_accent', version: '1.0.0', name: 'Exemple valeur par défaut accentuée' } });
+    projectId = (await app.call('projects.create', { name: 'Accents', methodKey: 'exemple.defaut_accent' })).id;
+    writeFileSync(file, 'Ref;Titre;Priorite\r\n;Nouvelle;\r\n');
+    const cfg: SpreadsheetConfig = { typeKey: 'action', idColumn: 'Ref', fields: [{ target: 'title', column: 'Titre', master: 'project' }, { target: 'field:priorite', column: 'Priorite', master: 'file' }] };
+    const c = await connect(cfg);
+    const a = await analyse(c.id);
+    expect(a.rows[0]!.warnings.join(' ')).toContain('Priorite « Médiane »');
+    expect(a.warnings).toEqual(expect.arrayContaining([expect.stringContaining('sera réécrit en Windows-1252')]));
+    await apply(c.id, a);
+    const bytes = new Uint8Array(readFileSync(file));
+    expect(decodeBytes(bytes)).toMatchObject({ encoding: 'windows-1252' });
+    expect(decodeBytes(bytes).text).toMatch(/^Ref;Titre;Priorite\r\nA-1;Nouvelle;Médiane\r\n$/);
+  });
+
+  it('échec de la restauration : message exact (fichier réécrit), trace avec empreinte écrite et copie', async () => {
+    await action('Recenser');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    await action('Choisir');
+    const copies = join(wsDir, 'files', 'connectors', c.id);
+    // Fonction SQL de test : retire la copie de la version précédente juste avant l'échec, pour que la restauration échoue.
+    db().db.function('j_retirer_copie', () => {
+      rmSync(copies, { recursive: true, force: true });
+      return 0;
+    });
+    db().exec(`CREATE TEMP TRIGGER echec_restauration BEFORE INSERT ON events WHEN NEW.entity_kind = 'connector_sync' AND NEW.data NOT LIKE '%"error"%' BEGIN SELECT j_retirer_copie(); SELECT RAISE(ABORT, 'panne après écriture'); END;`);
+    const err = await apply(c.id, await analyse(c.id)).catch((e) => e);
+    expect(err.message).toContain('Project OS n’a pas été modifié, mais le fichier « suivi.csv » a été réécrit');
+    expect(err.message).not.toContain('Rien n’a été modifié');
+    const failed = (await app.call('connectors.syncs', { connectionId: c.id }))[0]!;
+    const written = createHash('sha256').update(readFileSync(file)).digest('hex');
+    expect(failed).toMatchObject({ outcome: 'failed', fileAfter: written, previousCopy: expect.stringContaining(`files/connectors/${c.id}/`) });
+    expect(failed.error).toContain('n’a pas pu être remise en place');
+    db().exec('DROP TRIGGER echec_restauration');
+  });
+
+  it('fichier à fins de ligne LF avec un CRLF dans une cellule : les lignes ajoutées finissent par LF', async () => {
+    const a1 = await action('Recenser');
+    const cfg: SpreadsheetConfig = { typeKey: 'action', idColumn: 'Ref', fields: [{ target: 'title', column: 'Titre', master: 'project' }] };
+    writeFileSync(file, `Ref;Titre;Note\n${a1.ref};Recenser;"deux\r\nlignes"\n`);
+    const c = await connect(cfg);
+    await apply(c.id, await analyse(c.id));
+    await action('Choisir');
+    await apply(c.id, await analyse(c.id));
+    const text = readFileSync(file, 'utf8');
+    expect(text).toMatch(/"deux\r\nlignes"\nA-2;Choisir;\n$/);
   });
 });
