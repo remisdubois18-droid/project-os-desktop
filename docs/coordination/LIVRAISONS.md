@@ -372,3 +372,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T05:24:01.099653263Z`,
   `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0523-J-COMPLEMENT reçu »).
+
+### LIV-20260927-0537-I-RELANCE3 — Intégration de la relance 2 de I, revue du moment C, relance 3
+- Expéditeur : coordination. Destinataire : `session_01ANMFnwm1563gqy1ZdHoxgW`, branche `claude/chantier-i-extensions`.
+- Objet : relance 2 intégrée (`c339c56`, documentation `50b7c08` ; vérifié : 590 tests, 43 e2e, licences) ; verdict de
+  la revue indépendante du moment C (aucun chevauchement) ; relance 3 courte (NOUVEAU-R2-1 : trace exacte d'une
+  création qui échoue après l'export ; NOUVEAU-R2-3 : refus à la création d'un modèle à problème bloquant, décision de
+  la coordination ; NOUVEAU-R2-4 facultatif ; NOUVEAU-R2-2 : fiche) ; consigne d'horodatage réel.
+- Déclencheur : `trig_01BFMbAEB1aes49XSmFUG7Yu`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T05:37:30.923914044Z`,
+  `session_id = cse_01ANMFnwm1563gqy1ZdHoxgW`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche I (« LIV-20260927-0537-I-RELANCE3 reçu »).
