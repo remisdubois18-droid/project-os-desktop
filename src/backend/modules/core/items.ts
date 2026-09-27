@@ -194,7 +194,18 @@ export class ItemService {
     });
   }
 
-  update(params: { id: string; rev: number; title?: string | undefined; fields?: FieldValues | undefined; phase?: string | null | undefined }): Item {
+  /**
+   * `correlationId` : option de service (hors API publique) qui relie l'événement à une opération d'ensemble, par
+   * exemple un lot d'import (demande H-4).
+   */
+  update(params: {
+    id: string;
+    rev: number;
+    title?: string | undefined;
+    fields?: FieldValues | undefined;
+    phase?: string | null | undefined;
+    correlationId?: string | undefined;
+  }): Item {
     return this.s.tx(() => {
       const current = this.get(params.id);
       requireRev(current.rev, params.rev);
@@ -225,7 +236,15 @@ export class ItemService {
         this.s.actor.name,
         current.id,
       );
-      this.s.record({ projectId: project.id, entityKind: 'item', entityId: current.id, action: 'updated', changes, data: { ref: current.ref } });
+      this.s.record({
+        projectId: project.id,
+        entityKind: 'item',
+        entityId: current.id,
+        action: 'updated',
+        changes,
+        data: { ref: current.ref },
+        correlationId: params.correlationId ?? null,
+      });
       return this.get(current.id);
     });
   }
@@ -238,7 +257,15 @@ export class ItemService {
     return transitionOptions(workflow, item, type.fields);
   }
 
-  transition(params: { id: string; rev: number; to: string; comment?: string | undefined; derogation?: { reason: string } | undefined }): Item {
+  /** `correlationId` : option de service, hors API publique (voir `update`). */
+  transition(params: {
+    id: string;
+    rev: number;
+    to: string;
+    comment?: string | undefined;
+    derogation?: { reason: string } | undefined;
+    correlationId?: string | undefined;
+  }): Item {
     return this.s.tx(() => {
       const current = this.get(params.id);
       requireRev(current.rev, params.rev);
@@ -281,6 +308,7 @@ export class ItemService {
         action: 'transitioned',
         changes: [{ field: 'state', before: current.state, after: params.to }],
         data: derogation ? { ref: current.ref, comment, derogation } : { ref: current.ref, comment },
+        correlationId: params.correlationId ?? null,
       });
       return this.get(current.id);
     });
