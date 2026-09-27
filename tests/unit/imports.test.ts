@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
 import type { FieldDef } from '../../src/core/contracts/method';
 import { simpleMethod } from '../../src/core/methods/builtin';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { findType, findWorkflow } from '../../src/core/domain/method-model';
 import {
   buildPlan,
@@ -241,9 +242,10 @@ describe('correspondances et workflow', () => {
   it('chemin de workflow : libre, déclaré, inatteignable', () => {
     const free = findWorkflow(simpleMethod, 'action')!;
     expect(statePath(free, 'a_faire', 'terminee')).toEqual(['terminee']);
-    const risk = findWorkflow(simpleMethod, 'risque')!;
+    const pilotage = pilotageSimpleMethod();
+    const risk = findWorkflow(pilotage, 'risque')!;
     expect(statePath(risk, 'identifie', 'en_traitement')).toEqual(['en_traitement']);
-    const achat = findWorkflow(simpleMethod, 'ligne_budgetaire')!;
+    const achat = findWorkflow(pilotage, 'ligne_budgetaire')!;
     expect(statePath(achat, 'demande', 'payee')).toEqual(['commandee', 'receptionnee', 'payee']);
     expect(statePath(achat, 'payee', 'demande')).toBeNull();
     expect(statePath(achat, 'demande', 'demande')).toEqual([]);
