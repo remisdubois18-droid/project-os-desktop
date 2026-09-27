@@ -327,7 +327,7 @@ source unique (`src/core/extensions/manifest.ts`).
 déjà dans l'assemblage (création d'une extension, depuis `4a11373`) : l'archive est écrite dans un temporaire
 `<destination>.part`, qui **supprime un fichier `.part` de l'utilisateur** voisin de la destination, et un échec dû à un
 dossier `.part` donne un message technique en anglais. La relance 4 ne touche pas ces lignes : **tout son contenu est
-intégrable** ; intégration sur la tête courante (vérifiée : voir le commit d'intégration). I n'est pas clos : relance 5
+intégrable** ; intégration sur la tête courante (`102a63a`, vérifiée : `npm run verify`, 625 tests, 44 parcours e2e ; licences). I n'est pas clos : relance 5
 très courte.
 
 | Constat | Objet | Décision de la coordination |
