@@ -323,3 +323,8 @@ incomplète » (code 2) dû à la branche J introuvable localement, pas à ce co
 | NOUVEAU-R2-3 | `documents.inspectFile(...).problems` non vide pour un modèle choisi → création refusée sans rien écrire, modèles et problèmes listés | intégration « modèle présentant des problèmes » |
 | NOUVEAU-R2-4 | — | e2e `extensions.spec.ts` : modèle à macros, mention « Code exécutable, script ou contenu actif signalé », installation impossible |
 | NOUVEAU-R2-2, NOUVEAU-R-5 | Fiche : lignes NOUVEAU-R-10 et NOUVEAU-R-5 rectifiées, compte rendu final à jour | relecture |
+
+**Vérifications de la relance 3** (après `git fetch --all --prune` et fusion de `origin/claude/cool-curie-c6snmd`, tête
+`3b9f792`, 2026-09-27T05:39:46Z) : `npm run verify` code 0 (vitest 593 réussis / 4 ignorés ; e2e 43 réussis) ;
+`npm run licenses` code 0 ; `npm run overlaps -- --chantier I` code 0, « aucun chevauchement trouvé » (seul constat :
+`STATUT_CONTRADICTOIRE` attendu, commits de la relance 3 non encore intégrés). Aucune question ouverte de I.
