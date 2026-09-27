@@ -3,6 +3,7 @@
  * `<module>.`) et ses gestionnaires d'API (méthodes préfixées par son identifiant).
  */
 import type { ApiMethod, ApiParsedParams, ApiResult } from '../../core/contracts/api';
+import type { ModuleCell, Project } from '../../core/contracts/entities';
 import type { Issue } from '../../core/contracts/errors';
 import type { MethodDefinition } from '../../core/contracts/method';
 import type { Migration } from '../db/migrations';
@@ -59,6 +60,11 @@ export interface BackendModule {
    * trait `document`). Lecture seule et peu coûteuse (une requête).
    */
   hasProjectData?(session: WorkspaceSession, projectId: string): boolean;
+  /**
+   * Valeurs d'une colonne calculée par le module (`<id>.<colonne>`) pour les objets d'un projet (écarts EC-09,
+   * EC-16) : même règle que l'écran du module, lecture seule. Colonne inconnue du module : `{}`.
+   */
+  viewColumnValues?(session: WorkspaceSession, project: Project, definition: MethodDefinition, column: string): Record<string, ModuleCell>;
 }
 
 /** Contrôleurs des blocs de modules d'une définition de méthode, par identifiant de module. */
@@ -66,3 +72,9 @@ export type MethodBlockValidators = ReadonlyMap<string, (block: unknown, definit
 
 /** Indicateurs « le module a des données pour ce projet », par identifiant de module (EC-21). */
 export type ProjectDataProbes = ReadonlyMap<string, (session: WorkspaceSession, projectId: string) => boolean>;
+
+/** Calcul des colonnes de vue par module, par identifiant de module (EC-09, EC-16). */
+export type ViewColumnProviders = ReadonlyMap<
+  string,
+  (session: WorkspaceSession, project: Project, definition: MethodDefinition, column: string) => Record<string, ModuleCell>
+>;

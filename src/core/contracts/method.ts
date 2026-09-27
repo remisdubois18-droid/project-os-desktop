@@ -22,6 +22,11 @@ export const KEY_PATTERN = /^[a-z][a-z0-9_]*$/;
 /** Clé de méthode : peut contenir un espace de noms (`builtin.simple`, `user.ma_methode`). */
 export const METHOD_KEY_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$/;
 export const SEMVER_PATTERN = /^\d+\.\d+\.\d+$/;
+/**
+ * Colonne calculée par un module dans une vue (écarts EC-09, EC-16) : `<module>.<colonne>` (ex. `risks.level`).
+ * Le module définit la règle ; la vue l'affiche (catalogue : `core/domain/view-columns.ts`).
+ */
+export const MODULE_COLUMN_PATTERN = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
 /** Préfixe des références lisibles des objets (`A` → A-12). */
 export const REF_PREFIX_PATTERN = /^[A-Z][A-Z0-9]{0,5}$/;
 
@@ -353,8 +358,17 @@ export const ViewSchema = z.strictObject({
   label: labelSchema,
   kind: z.enum(VIEW_KINDS),
   typeKeys: z.array(keySchema).min(1),
-  /** Liste : colonnes (clés de champ, ou `ref`, `title`, `state`). */
-  columns: z.array(keySchema).optional(),
+  /**
+   * Liste : colonnes (clés de champ, `ref`, `title`, `state`, `phase`, ou colonne calculée par un module
+   * `<module>.<colonne>`, écarts EC-09 et EC-16).
+   */
+  columns: z
+    .array(
+      z.string().refine((c) => KEY_PATTERN.test(c) || MODULE_COLUMN_PATTERN.test(c), {
+        message: 'Colonne invalide : clé de champ, ou « module.colonne » pour une colonne calculée par un module.',
+      }),
+    )
+    .optional(),
 });
 export type ViewDef = z.infer<typeof ViewSchema>;
 

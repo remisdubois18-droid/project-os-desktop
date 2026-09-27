@@ -76,6 +76,7 @@ export class WorkspaceManager {
       lock,
       methodBlockValidators: new Map(this.opts.modules.flatMap((m) => (m.validateMethodBlock ? [[m.id, m.validateMethodBlock.bind(m)] as const] : []))),
       projectDataProbes: new Map(this.opts.modules.flatMap((m) => (m.hasProjectData ? [[m.id, m.hasProjectData.bind(m)] as const] : []))),
+      viewColumnProviders: new Map(this.opts.modules.flatMap((m) => (m.viewColumnValues ? [[m.id, m.viewColumnValues.bind(m)] as const] : []))),
       ...(this.opts.clock ? { clock: this.opts.clock } : {}),
     });
     session.methods.installBuiltins();

@@ -65,7 +65,9 @@ Une méthode est un document JSON au format `project-os/method` v1 (`src/core/co
 - `workflows` : états (avec une **catégorie** `todo | active | done | cancelled` et un indicateur facultatif
   `blocked` signalant un blocage), état initial, transitions
   facultatives avec **conditions déclaratives** et commentaire obligatoire ;
-- `views` : vues `list | kanban | timeline | calendar` et leurs types/colonnes ;
+- `views` : vues `list | kanban | timeline | calendar` et leurs types/colonnes ; une colonne peut être calculée par un
+  module (`<module>.<colonne>` : niveau de risque, document à examiner), le module appliquant sa propre règle
+  (catalogue `src/core/domain/view-columns.ts`, valeurs par `projects.columnValues`, écarts EC-09 et EC-16) ;
 - `phases` : déclaratives (exécution prévue avec UC-09/UC-20) ;
 - `modules` : blocs de configuration propres à chaque module (réunions, documents…).
 

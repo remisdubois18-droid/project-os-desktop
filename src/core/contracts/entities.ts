@@ -119,6 +119,38 @@ export interface ProjectDetail {
   moduleData: Record<string, boolean>;
 }
 
+/* ------------------------------------------- Colonnes calculées par un module */
+
+/** Colonne qu'un module sait calculer pour les vues d'une méthode (écarts EC-09, EC-16). */
+export interface ModuleColumnDef {
+  /** Clé dans `ViewDef.columns` : `<module>.<colonne>`. */
+  key: string;
+  /** Identifiant du module qui calcule la valeur. */
+  module: string;
+  label: string;
+  /** Types d'objets pour lesquels le module calcule une valeur. */
+  typeKeys: string[];
+  /** Règle de calcul, en clair (en-tête de colonne, Studio). */
+  description: string;
+}
+
+/** Valeur calculée par un module pour un objet. */
+export interface ModuleCell {
+  /** Texte affiché. */
+  text: string;
+  /** Clé de tri (`null` : en dernier). */
+  sort: number | string | null;
+  /** Signal à mettre en évidence (ex. document à examiner). */
+  tone: 'warning' | 'danger' | 'success' | 'info' | null;
+  /** Couleur définie par la méthode (ex. couleur d'un niveau de risque), sinon `null`. */
+  color: string | null;
+  /** Explication (infobulle), sinon `null`. */
+  detail: string | null;
+}
+
+/** Valeurs par colonne demandée, puis par identifiant d'objet ; un objet sans valeur est absent. */
+export type ModuleColumnValues = Record<string, Record<string, ModuleCell>>;
+
 /* ------------------------------------------------------ Migration de méthode */
 
 /** Impact d'un changement de version de méthode sur un projet (UC-14). */

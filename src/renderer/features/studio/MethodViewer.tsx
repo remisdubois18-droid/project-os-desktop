@@ -5,6 +5,7 @@ import { displayValue } from '../../../core/domain/fields';
 import { describeCondition, describeConditions, describeExpression } from '../../../core/studio/condition-builder';
 import { simulateMethod } from '../../../core/studio/simulation';
 import { formSections, TRAIT_LABELS } from '../../../core/domain/method-model';
+import { moduleColumns } from '../../../core/domain/view-columns';
 import { Badge, formatDateTime } from '../../components/ui';
 import { useExtensionOrigins } from '../projects/extension-origins';
 import { FindingsList } from './SimulationPanel';
@@ -164,7 +165,11 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
                 {v.columns && (
                   <span className="muted small">
                     {' '}
-                    (colonnes : {v.columns.map((c) => BUILTIN_COLUMNS[c] ?? def.objectTypes.flatMap((t) => t.fields).find((f) => f.key === c)?.label ?? c).join(', ')})
+                    (colonnes :{' '}
+                    {v.columns
+                      .map((c) => BUILTIN_COLUMNS[c] ?? moduleColumns(def).find((m) => m.key === c)?.label ?? def.objectTypes.flatMap((t) => t.fields).find((f) => f.key === c)?.label ?? c)
+                      .join(', ')}
+                    )
                   </span>
                 )}
               </li>

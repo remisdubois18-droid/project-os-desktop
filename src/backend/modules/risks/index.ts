@@ -5,6 +5,7 @@
  */
 import type { RisksApi } from '../../../core/contracts/api';
 import { computeRiskRegister, resolveRisksConfig, validateRisksBlock } from '../../../core/risks';
+import { RISK_LEVEL_COLUMN, riskLevelCells } from '../../../core/risks/columns';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 
 function createRisksHandlers(ctx: ModuleContext): Handlers<keyof RisksApi & string> {
@@ -26,6 +27,9 @@ function createRisksHandlers(ctx: ModuleContext): Handlers<keyof RisksApi & stri
 export const risksModule: BackendModule = {
   id: 'risks',
   validateMethodBlock: (block, definition) => validateRisksBlock(block, definition),
+  // Colonne « Niveau de risque » des vues génériques (EC-09) : règle du registre, sans copie.
+  viewColumnValues: (session, project, definition, column) =>
+    column === RISK_LEVEL_COLUMN ? riskLevelCells(definition, session.items.list({ projectId: project.id })) : {},
   migrations: [],
   createHandlers: createRisksHandlers,
 };

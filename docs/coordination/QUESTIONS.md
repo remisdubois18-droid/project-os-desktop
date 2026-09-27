@@ -128,7 +128,7 @@ stables : demandes D-7 à D-10, questions ouvertes D-Q11 à D-Q14, dans l'ordre 
 | G-3 | répondue | session_01DicSTsgHcvBZyier39WbgU | G — c28c9ca | Libellés des natures de section partagés | REP-20260927-0040-G-3 | coordination, avec F-2 |
 | D-B1 | traitée | session_01DicSTsgHcvBZyier39WbgU | reprise B — 447cba7 | Sections de la fiche projet (`projectForm`) | REP-20260927-0040-D-B1 | fait par la coordination (EC-10, `12d9b60`) |
 | D-B3 | traitée | session_01DicSTsgHcvBZyier39WbgU | reprise B — 447cba7 | `TransitionDef.typeKeys` sans nouveau blocage (reprend B-5) | REP-20260927-0040-D-B3 | fait par la coordination (EC-11, `c6630ad`) |
-| E-6 | répondue | session_01DicSTsgHcvBZyier39WbgU | E — e1981ed | Niveau de risque dans les vues (révision : retenue, EC-09) | REP-20260927-0040-E-6 | coordination (EC-09) |
+| E-6 | répondue | session_01DicSTsgHcvBZyier39WbgU | E — e1981ed | Niveau de risque dans les vues (révision : retenue, EC-09) | REP-20260927-0040-E-6 | fait par la coordination (EC-09 fermé le 2026-09-27 : colonne « Niveau de risque » des vues Liste et Kanban) |
 | H-1 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Onglet « Imports » permanent ; ligne 176 de `tranche1.spec.ts` autorisée | REP-20260927-0040-H-1 | fait par H (`fa20c1f`), intégré avec H |
 | H-2 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Libellés d'historique `imports` | REP-20260927-0040-H-2 | fait par la coordination (intégration de H) |
 | H-3 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Provenance `import` de `documents.importFile` : transmise à D | REP-20260927-0040-H-3 | fait par D (`origin`, `f1b790d`) et H (`b9af48f`), intégré |
@@ -136,7 +136,7 @@ stables : demandes D-7 à D-10, questions ouvertes D-Q11 à D-Q14, dans l'ordre 
 | H-5 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Confirmation de l'aperçu = acceptation humaine, à quatre conditions | REP-20260927-0040-H-5 | fait par H (`fa20c1f`) ; règle 5 de `CONTRACTS.md` précisée |
 | H-6 | traitée | session_01X5Y37pc8Cgf8nDRpad6wmc | H — 562fb94 | Documentation partagée à l'intégration | REP-20260927-0040-H-6 | fait par la coordination (`CONTRACTS.md`, `ARCHITECTURE.md`) |
 | D-Q6 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — a08bbba | « Version validée » confirmée (avec libellé de l'état) | REP-20260927-0040-D-Q6 | fait par D (`ef4fbad`), intégré (`f1b790d`) |
-| D-Q7 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — a08bbba | Signal « à examiner » : encart au tableau de bord, vues après EC-09 | REP-20260927-0040-D-Q7 | encart fait par D, intégré (`f1b790d`) ; vues génériques : EC-09 (coordination) |
+| D-Q7 | répondue | session_01VDbuTkErgLeV7o2RYRo7GQ | D — a08bbba | Signal « à examiner » : encart au tableau de bord, vues après EC-09 | REP-20260927-0040-D-Q7 | encart fait par D, intégré (`f1b790d`) ; vues génériques : fait par la coordination (EC-16 fermé le 2026-09-27 : colonne « À examiner ») |
 | D-7 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Principe et modèles anonymisés confirmés par le propriétaire, au registre (R-16) | REP-20260927-0040-D-7 | aucun |
 | D-8 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Indicateur « le module a des données pour ce projet » | REP-20260927-0040-D-8 | fait par la coordination (EC-21, `cbcb381`) |
 | D-9 | traitée | session_01VDbuTkErgLeV7o2RYRo7GQ | D — 162ce8c | Migration : type qui perd un trait signalé | REP-20260927-0040-D-9 | fait par la coordination (EC-22, 2026-09-27T03:04Z) |
