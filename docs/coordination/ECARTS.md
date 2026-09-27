@@ -27,3 +27,6 @@ par un commit et une vérification, jamais par une redéfinition du besoin. Tenu
 | EC-18 | Installateur signé, mises à jour | Non signé, mise à jour manuelle | Certificat et canal de diffusion | R-05 | propriétaire |
 | EC-19 | Portefeuille sur de gros espaces | Performance non mesurée | Mesure sur un espace volumineux | — | coordination |
 | EC-20 | Messages neutres de l'utilitaire ZIP | Messages de « sauvegarde », reformulés par le module Documents | Paramètre de libellé ; à revoir avec l'import XLSX | D-6, H | coordination |
+| EC-21 | Onglet d'un module visible dès que le projet a des données de ce module | L'onglet dépend seulement de la méthode (ex. documents d'un type qui a perdu le trait `document`) | Indicateur « le module a des données pour ce projet » dans le `ProjectContext` | D-8 | coordination |
+| EC-22 | Migration : type qui perd un trait alors que des objets l'utilisent | Non signalé (un type supprimé l'est) | Signalement dans le plan de migration, sans blocage | D-9 | coordination |
+| EC-23 | Continuité des versions d'un modèle publié qui change d'association | Copie proposée (choix provisoire) | Nouvelle version du modèle avec une autre association, documents gardant leur version | D-Q14 | à décider plus tard |

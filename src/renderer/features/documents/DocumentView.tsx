@@ -203,6 +203,7 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
             <span>{d.typeLabel}</span>
             {d.currentVersion !== null && <Badge tone="info">Version {d.currentVersion}</Badge>}
             {d.lastValidatedVersion !== null && <Badge tone="success">Version validée : v{d.lastValidatedVersion}</Badge>}
+            {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
             {d.archived && <Badge tone="muted">Archivé le {formatDateTime(d.archivedAt!)}</Badge>}
             {d.templateName && <span className="muted small">Modèle « {d.templateName} »</span>}
           </div>
@@ -233,10 +234,19 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
           La copie de travail a été supprimée du disque : elle sera recréée à partir de la version {d.currentVersion} à la prochaine ouverture.
         </div>
       )}
-      {d.lastValidatedVersion !== null && d.currentVersion !== null && d.currentVersion > d.lastValidatedVersion && (
-        <p className="documents-note small" role="note">
-          La version {d.currentVersion} est plus récente que la version validée v{d.lastValidatedVersion}, qui reste consultable ci-dessous.
-        </p>
+      {d.awaitingReview ? (
+        <div className="banner banner-warning" role="status" data-awaiting-review="true">
+          Le statut « {d.stateLabel} » a été donné à la version v{d.lastValidatedVersion}, qui reste consultable ci-dessous. La version{' '}
+          {d.currentVersion} est plus récente et n’a pas été examinée : utilisez la fiche et le workflow de la méthode pour la faire valider.
+        </div>
+      ) : (
+        d.lastValidatedVersion !== null &&
+        d.currentVersion !== null &&
+        d.currentVersion > d.lastValidatedVersion && (
+          <p className="documents-note small" role="note">
+            La version {d.currentVersion} est plus récente que la version validée v{d.lastValidatedVersion}, qui reste consultable ci-dessous.
+          </p>
+        )
       )}
 
       {writable && (
