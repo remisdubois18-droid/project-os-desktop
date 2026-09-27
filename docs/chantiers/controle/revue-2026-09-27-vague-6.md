@@ -254,3 +254,29 @@ UC-39 reste « intégré » : « vérifié » après la relance 3 (NOUVEAU-J2-1 
 **Relance 3 de J (moment A)** : périmètre = NOUVEAU-J2-1 à J2-7 et adoption de `writeFileAtomic` (CH-11), sur les
 seuls fichiers attribués à J ; aucune fonction nouvelle ; contrôle automatique `--chantier J` sans constat bloquant ;
 revue indépendante : celle-ci, qui a établi le périmètre.
+
+## Moment C — intégration de la relance 3 du chantier I (2026-09-27)
+
+Revue en lecture seule par un agent distinct de la coordination, sur la branche `claude/chantier-i-extensions` (tête
+`e1ed5fe` ; commits `f912453`, `3b9f792` (fusion sans adaptation), `e1ed5fe`) et les têtes `6696b52` puis `df478e5` de
+l'assemblage. Contrôle automatique `--chantier I` : « aucun chevauchement trouvé », seul constat à examiner
+`STATUT_CONTRADICTOIRE` ; fusion à blanc sans conflit (`c43a4d3` : 593 tests, 43 e2e, licences) ; vitest complet
+refait par la revue sur `df478e5`+I (597) ; essais réels par l'API (méthode introuvable ou en brouillon, identifiant
+trop long, destination non inscriptible, échec pendant l'écriture ou l'export, modèle à problème, modèle à contenu
+actif, création réussie) ; 5 mutations jetables, toutes détectées. Périmètre : 4 fichiers, tous attribués à I ; aucune
+détection recopiée (lecture de `documents.inspectFile`) ; aucun symbole exporté nouveau.
+
+**Verdict : aucun chevauchement trouvé.** Intégration sur la tête courante (`22b9997`, vérifiée : `npm run verify`,
+608 tests, 43 parcours e2e).
+
+| Constat | Objet | Décision de la coordination |
+|---|---|---|
+| NOUVEAU-R3-1 | L'identifiant de contribution dérivé (`methode-<clé>-<version>`, 80 caractères au plus) fait refuser le partage d'une méthode à clé longue (clés jusqu'à 120 caractères), avec un message qui ne le dit pas | Décision : un identifiant dérivé ne doit jamais faire refuser une méthode valide ; relance 4 de I : identifiant borné (troncature et empreinte courte), test avec une clé de 120 caractères |
+| NOUVEAU-R3-2 | « 2 modèle(s) seraient refusés » pour un seul modèle à la fois actif et à problème | Relance 4 de I : compter les modèles distincts |
+| NOUVEAU-R3-3 | Les limites de l'archive (10 Mo par fichier, 50 Mo au total, 20 Mo d'archive, 200 fichiers) ne sont contrôlées qu'à l'inspection : une extension trop grosse est créée puis refusée | Décision (même règle que NOUVEAU-R2-3) : contrôle avant le premier export, refus expliqué ; relance 4 de I, test |
+| NOUVEAU-R3-4 | Fiche : ligne « dernière fois : relance 2 » ; test « méthode introuvable » limité à l'absence d'`exported` | Relance 4 de I (le test du brouillon après une méthode publiée est facultatif) |
+| NOUVEAU-R3-5, R3-6 | Informations : relecture de l'archive et `extensions.created` hors du bloc tracé ; écriture de l'archive au fil de l'eau (voisine de `writeFileAtomic`, rôle distinct) | Aucune action ; R3-6 inscrit à CH-11 comme voisinage accepté |
+
+**Relance 4 de I (moment A)** : périmètre = NOUVEAU-R3-1 à R3-4, sur les seuls fichiers attribués à I ; aucune
+fonction nouvelle ; contrôle automatique `--chantier I` sans constat bloquant ; revue indépendante : celle-ci, qui a
+établi le périmètre. Clôture de I proposée si la revue de la relance 4 ne relève plus rien à lui confier.
