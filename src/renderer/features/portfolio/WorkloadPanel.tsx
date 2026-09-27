@@ -59,7 +59,7 @@ function CapacityInput({ r, unit, periodWord, disabled, onSave }: { r: SharedRes
   );
 }
 
-function GroupTable({ g, period }: { g: SharedWorkloadGroup; period: WorkloadPeriodKind }) {
+function GroupTable({ g, period, warned }: { g: SharedWorkloadGroup; period: WorkloadPeriodKind; warned: Set<string> }) {
   const { save, error, busy } = useSaveCapacity();
   const periodWord = period === 'week' ? 'semaine' : 'mois';
   const label = (key: string) => g.periods.find((p) => p.key === key)?.label ?? key;
@@ -96,6 +96,8 @@ function GroupTable({ g, period }: { g: SharedWorkloadGroup; period: WorkloadPer
                 <th scope="row">
                   {r.label}
                   {r.overloadedPeriods > 0 && <span className="portfolio-flag portfolio-flag-danger">Surcharge</span>}
+                  {r.byProject.length > 1 && <span className="portfolio-flag portfolio-flag-warning">{r.byProject.length} projets : homonymie possible</span>}
+                  {r.resource !== null && warned.has(r.resource) && <span className="portfolio-flag portfolio-flag-warning">écriture voisine</span>}
                 </th>
                 <td>
                   {r.resource === null ? (
@@ -229,7 +231,25 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
               ))}
             </ul>
           )}
-          {w.groups.length === 0 ? <p className="muted">Aucune charge renseignée dans les projets retenus.</p> : w.groups.map((g) => <GroupTable key={g.unit} g={g} period={period} />)}
+          {w.nameWarnings.length > 0 && (
+            <section className="portfolio-block portfolio-block-warning" data-portfolio="noms" aria-labelledby="portfolio-names-title">
+              <h3 id="portfolio-names-title">Ressources identifiées par leur nom : à vérifier</h3>
+              <ul className="portfolio-alerts">
+                {w.nameWarnings.map((n) => (
+                  <li key={`${n.unit}:${n.kind}:${n.names.join('|')}`}>
+                    <span className="portfolio-flag portfolio-flag-warning">{n.kind === 'variants' ? 'Écritures voisines' : 'Homonymie possible'}</span> {n.message}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {w.groups.length === 0 ? (
+            <p className="muted">Aucune charge renseignée dans les projets retenus.</p>
+          ) : (
+            w.groups.map((g) => (
+              <GroupTable key={g.unit} g={g} period={period} warned={new Set(w.nameWarnings.filter((n) => n.unit === g.unit && n.kind === 'variants').flatMap((n) => n.names))} />
+            ))
+          )}
           <section className="portfolio-block" aria-labelledby="portfolio-wl-projects">
             <h3 id="portfolio-wl-projects">Projets retenus</h3>
             <ul className="portfolio-plain">

@@ -54,13 +54,21 @@ function phaseIndicator(def: MethodDefinition, phases: PhaseOverview | null): In
   return ok({ key: phases.current, label: phases.phases[index]!.label, position: index + 1, count: phases.phases.length });
 }
 
-function milestoneIndicator(def: MethodDefinition, phases: PhaseOverview | null, next: CockpitEntry | null, noMilestoneType: boolean): Indicator<PortfolioMilestone | null> {
+function milestoneIndicator(
+  def: MethodDefinition,
+  project: Project,
+  phases: PhaseOverview | null,
+  next: CockpitEntry | null,
+  noMilestoneType: boolean,
+  today: string,
+): Indicator<PortfolioMilestone | null> {
   if (phases && phases.current && phases.milestoneLabel) {
-    // Date prévue du jalon planifiée pour le projet (demande F-3), sinon aucune.
+    // Date prévue du jalon planifiée pour le projet (demande F-3), sinon aucune ; dépassée : règle du tableau de bord.
     const date = phases.phases.find((p) => p.key === phases.current)?.plannedEnd ?? null;
-    return ok({ label: phases.milestoneLabel, date, item: null, source: 'phase' });
+    return ok({ label: phases.milestoneLabel, date, late: !!date && date < today && project.status === 'active', item: null, source: 'phase' });
   }
-  if (!noMilestoneType) return ok(next ? { label: next.title, date: next.date, item: refOf(next), source: 'item' } : null);
+  // Prochain objet jalon : le tableau de bord ne retient que les dates à venir (jamais dépassé ici).
+  if (!noMilestoneType) return ok(next ? { label: next.title, date: next.date, late: false, item: refOf(next), source: 'item' } : null);
   if (def.phases.length > 0) return ok(null);
   return na('La méthode du projet ne définit ni phases ni type de jalon (trait « milestone »).');
 }
@@ -149,7 +157,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     methodName: input.methodName,
     methodVersion: project.methodVersion,
     phase: phaseIndicator(def, input.phases),
-    nextMilestone: milestoneIndicator(def, input.phases, cockpit.nextMilestone, cockpit.noMilestoneType),
+    nextMilestone: milestoneIndicator(def, project, input.phases, cockpit.nextMilestone, cockpit.noMilestoneType, today),
     progress: progressIndicator(cockpit, def),
     overdue: hasDue ? ok(cockpit.overdue.map(refOf)) : na('Aucun type à workflow de la méthode n’a d’échéance (rôle « due »).'),
     blocked: hasBlocked ? ok(cockpit.blocked.map(refOf)) : na('Aucun état de workflow de la méthode n’est marqué « bloqué ».'),
@@ -257,6 +265,15 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
     value: String(over.length),
     rule: 'Projets dont un montant engagé ou réalisé dépasse le prévu (total du projet ou d’une ligne), selon le module Finance.',
     projectIds: over.map((r) => r.projectId),
+  });
+
+  const late = rows.filter((r) => r.nextMilestone.applicable && r.nextMilestone.value?.late);
+  totals.push({
+    key: 'lateMilestones',
+    label: 'Jalons de phase dépassés',
+    value: String(late.length),
+    rule: 'Projets actifs dont la date prévue du jalon de la phase courante est passée (même règle que le tableau de bord ; jalon sans date prévue non compté).',
+    projectIds: late.map((r) => r.projectId),
   });
 
   const deps = rows.filter((r) => r.dependencyConflicts > 0);
