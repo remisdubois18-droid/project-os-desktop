@@ -1,10 +1,11 @@
 /** Extensions déclaratives (UC-38) au niveau de l'API, sur un espace réel. */
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
+import { PosError } from '../../src/core/contracts/errors';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { ZipReader } from '../../src/backend/util/zip';
+import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
 import { EXT_ID, EXT_METHOD_KEY, buildExtension, neutralDocx, neutralMethod } from '../fixtures/extensions/builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -258,5 +259,108 @@ describe('absence d’extension', () => {
     expect((await app.call('history.list', { limit: 1000 })).some((e) => e.entityKind === 'extension')).toBe(false);
     await app.call('workspace.close');
     without.dispose();
+  });
+});
+
+/** Remplace un gestionnaire d'API le temps d'un test (échec simulé) ; retourne la fonction de restauration. */
+function failOnce(method: string, error = 'échec simulé') {
+  const handlers = (app.dispatcher as unknown as { handlers: Map<string, (p: never) => unknown> }).handlers;
+  const original = handlers.get(method)!;
+  app.registerHandlers({ [method]: () => { throw new PosError('INTERNAL', error); } }, { override: true });
+  return () => app.registerHandlers({ [method]: original }, { override: true });
+}
+
+function writeZip(path: string, entries: { name: string; data: Buffer }[]): string {
+  const w = new ZipWriter(path);
+  for (const e of entries) w.add(e.name, e.data);
+  w.finish();
+  return path;
+}
+
+describe('relance du moment C', () => {
+  it('C-I-4 : motif borné avec un nom et un motif longs ; désactivation interrompue tracée, extension restée active, reprise complète', async () => {
+    const long = 'N'.repeat(200);
+    await install(buildExtension(file('ext.posext'), { name: long, templates: [{ name: 'Fiche', docx: neutralDocx(env.root) }] }));
+    // Échec simulé sur le modèle (traité après la méthode) : la méthode est déjà dépréciée.
+    const restore = failOnce('documents.updateTemplate');
+    await expect(app.call('extensions.disable', { id: EXT_ID, reason: 'm'.repeat(1000) })).rejects.toThrow(/échec simulé/);
+    restore();
+    const partial = await app.call('extensions.get', { id: EXT_ID });
+    expect(partial.state).toBe('active');
+    expect(partial.contributions.map((c) => [c.kind, c.disabledByExtension])).toEqual([['method', true], ['template', false]]);
+    const events = await app.call('history.list', { entityId: EXT_ID });
+    expect(events[0]!.action).toBe('extensions.disable_interrupted');
+    expect((events[0]!.data as { summary: string }).summary).toMatch(/interrompue après 1 contribution.*reste active/);
+    const reason = (await app.call('methods.get', { key: EXT_METHOD_KEY, version: '1.0.0' })).deprecation!.reason;
+    expect(reason.length).toBeLessThanOrEqual(1000);
+    // Reprise : la désactivation se complète ; la réactivation remet tout en service.
+    const done = await app.call('extensions.disable', { id: EXT_ID, reason: 'Pause' });
+    expect(done.contributions.every((c) => c.disabledByExtension)).toBe(true);
+    await app.call('extensions.enable', { id: EXT_ID });
+    expect((await app.call('methods.get', { key: EXT_METHOD_KEY, version: '1.0.0' })).status).toBe('published');
+    expect((await app.call('documents.listTemplates', { includeArchived: true }))[0]!.archived).toBe(false);
+  });
+
+  it('C-I-9 : installation interrompue (échec simulé) → tracée, incomplète, puis complétée sans doublon', async () => {
+    const path = buildExtension(file('ext.posext'), { templates: [{ name: 'Fiche', docx: neutralDocx(env.root) }] });
+    const inspection = await app.call('extensions.inspect', { path });
+    const restore = failOnce('documents.importTemplate');
+    await expect(app.call('extensions.install', { path, checksum: inspection.checksum })).rejects.toThrow(/échec simulé/);
+    restore();
+    const partial = await app.call('extensions.get', { id: EXT_ID });
+    expect(partial.incomplete).toBe(true);
+    expect(partial.contributions.map((c) => c.kind)).toEqual(['method']);
+    expect((await app.call('history.list', { entityId: EXT_ID }))[0]!.action).toBe('extensions.install_interrupted');
+    const { result } = await install(path);
+    expect(result).toMatchObject({ added: 1, unchanged: 1 });
+    expect(result.extension.incomplete).toBe(false);
+    expect(await app.call('documents.listTemplates', { includeArchived: true })).toHaveLength(1);
+    expect((await app.call('methods.list')).filter((m) => m.key === EXT_METHOD_KEY)).toHaveLength(1);
+  });
+
+  it('C-I-9 : limites de taille et entrées en double', async () => {
+    const manifestOnly = readFileSync(buildExtension(file('base.posext'), { methods: [] }));
+    const zip = ZipReader.open(file('base.posext'));
+    const manifestData = zip.read(zip.find('extension.json')!);
+    zip.close();
+    expect(manifestOnly.length).toBeGreaterThan(0);
+    // Entrée trop volumineuse une fois décompressée (10 Mo au plus).
+    const big = writeZip(file('grosse.posext'), [{ name: 'extension.json', data: manifestData }, { name: 'methods/a.json', data: Buffer.alloc(11 * 1024 * 1024) }]);
+    await expect(app.call('extensions.inspect', { path: big })).rejects.toThrow(/trop volumineux/);
+    // Total décompressé au-delà de 50 Mo.
+    const many = writeZip(file('total.posext'), [
+      { name: 'extension.json', data: manifestData },
+      ...Array.from({ length: 6 }, (_, i) => ({ name: `methods/${i}.json`, data: Buffer.alloc(9 * 1024 * 1024) })),
+    ]);
+    await expect(app.call('extensions.inspect', { path: many })).rejects.toThrow(/taille maximale.*décompressé/);
+    // Trop d'entrées.
+    const crowd = writeZip(file('nombreuses.posext'), [
+      { name: 'extension.json', data: manifestData },
+      ...Array.from({ length: 200 }, (_, i) => ({ name: `methods/${i}.json`, data: Buffer.from('{}') })),
+    ]);
+    await expect(app.call('extensions.inspect', { path: crowd })).rejects.toThrow(/trop de fichiers/);
+    // Fichier au-delà de 20 Mo.
+    writeFileSync(file('enorme.posext'), Buffer.alloc(20 * 1024 * 1024 + 1));
+    await expect(app.call('extensions.inspect', { path: file('enorme.posext') })).rejects.toThrow(/taille maximale d’une extension/);
+    // Entrée en double.
+    const dup = writeZip(file('double.posext'), [
+      { name: 'extension.json', data: manifestData },
+      { name: 'lisez-moi.txt', data: Buffer.from('a') },
+      { name: 'lisez-moi.txt', data: Buffer.from('b') },
+    ]);
+    const inspection = await app.call('extensions.inspect', { path: dup });
+    expect(inspection.findings.map((f) => f.code)).toEqual(expect.arrayContaining(['duplicate_entry']));
+    expect(inspection.installable).toBe(false);
+  });
+
+  it('C-I-7 : l’extension créée ne contient pas le nom du profil', async () => {
+    await app.call('methods.importDefinition', { definition: neutralMethod('2.0.0', 'partage.suivi', 'Suivi partagé') });
+    const target = file('anonyme.posext');
+    await app.call('extensions.create', { targetPath: target, id: 'partage.suivi', name: 'Suivi partagé', version: '1.0.0', methods: [{ key: 'partage.suivi', version: '2.0.0' }], templates: [] });
+    const zip = ZipReader.open(target);
+    const texts = zip.entries.map((e) => zip.read(e).toString('utf8'));
+    zip.close();
+    expect((await app.call('profile.get')).name).toBe('Testeur');
+    for (const t of texts) expect(t).not.toContain('Testeur');
   });
 });

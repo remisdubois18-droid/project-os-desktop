@@ -75,8 +75,9 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
       <form id="extension-create-form" onSubmit={(e) => void submit(e)}>
         <ErrorBanner error={error} />
         <p className="muted">
-          Le fichier créé contient les versions publiées et les modèles choisis, avec leurs empreintes. Il ne contient aucune donnée de projet. Rien n’est
-          modifié dans cet espace.
+          Le fichier créé contient les versions publiées et les modèles choisis, avec leurs empreintes, et la date de création. Il ne contient aucune
+          donnée de projet ni votre nom de profil : seul l’éditeur, si vous l’indiquez, y est inscrit ; un modèle non anonymisé garde ses métadonnées
+          (auteur, société…). Rien n’est modifié dans cet espace.
         </p>
         <div className="form-grid">
           <FormField label="Nom de l’extension" htmlFor="ext-name" required>
@@ -91,7 +92,7 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
           <FormField label="Licence (facultatif)" htmlFor="ext-license" hint="Identifiant SPDX, par exemple CC-BY-4.0.">
             <input id="ext-license" value={license} onChange={(e) => setLicense(e.target.value)} />
           </FormField>
-          <FormField label="Éditeur (facultatif)" htmlFor="ext-publisher" hint="Texte libre ; laissez vide pour ne pas vous identifier.">
+          <FormField label="Éditeur (facultatif)" htmlFor="ext-publisher" hint="Texte libre, inscrit tel quel dans le fichier ; laissez vide pour ne pas vous identifier.">
             <input id="ext-publisher" value={publisher} onChange={(e) => setPublisher(e.target.value)} />
           </FormField>
           <FormField label="Description (facultatif)" htmlFor="ext-description">
