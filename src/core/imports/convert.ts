@@ -120,6 +120,47 @@ export function resolveChoice(values: { key: string; label: string }[], raw: str
   return autoMatch(values, r) ?? undefined;
 }
 
+/** Valeur lue dans une colonne de statut, de phase ou d'option, et ses correspondances. */
+export interface ColumnValueChoice {
+  /** Valeur lue (espaces de bord retirés ; une option multiple par valeur). */
+  raw: string;
+  /** Nombre de cellules (ou de valeurs d'options multiples) qui la portent. */
+  count: number;
+  /** Correspondance automatique (libellé ou clé identiques), sinon `null`. */
+  automatic: string | null;
+  /** Correspondance choisie par l'humain pour cette valeur (`''` = laisser vide), sinon `null`. */
+  chosen: string | null;
+  /** Valeur retenue (`resolveChoice`) : clé, `null` = laisser vide, `undefined` = inconnue (ligne en erreur). */
+  resolved: string | null | undefined;
+}
+
+/**
+ * Valeurs lues dans une colonne de choix, dans l'ordre de leur première apparition, avec leurs correspondances :
+ * règle unique de l'import et des connecteurs (revue de la relance 1 de J, NOUVEAU-J-1 ; CH-31).
+ */
+export function columnValueChoices(
+  cells: Iterable<string>,
+  candidates: { key: string; label: string }[],
+  opts: { multi: boolean; human?: Record<string, string> | undefined },
+): ColumnValueChoice[] {
+  const byRaw = new Map<string, ColumnValueChoice>();
+  for (const cell of cells) {
+    const text = cell.trim();
+    if (!text) continue;
+    for (const raw of opts.multi ? splitMulti(text) : [text]) {
+      let choice = byRaw.get(raw);
+      if (!choice) {
+        const human = opts.human;
+        const chosen = human && Object.prototype.hasOwnProperty.call(human, raw) ? human[raw]! : null;
+        choice = { raw, count: 0, automatic: autoMatch(candidates, raw), chosen, resolved: resolveChoice(candidates, raw, human) };
+        byRaw.set(raw, choice);
+      }
+      choice.count++;
+    }
+  }
+  return [...byRaw.values()];
+}
+
 /** Découpe d'une cellule à valeurs multiples : `;`, `,`, `|` ou retour à la ligne. */
 export function splitMulti(raw: string): string[] {
   return raw

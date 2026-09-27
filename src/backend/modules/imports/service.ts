@@ -300,11 +300,13 @@ export class ImportService {
           row.errors.push(...r.errors.map((message) => ({ column: null, message })));
           row.status = 'error';
           row.decisionTaken = false;
-          row.warnings = row.warnings.filter((w) => !w.startsWith('Décision importée comme prise'));
+          row.warningDetails = row.warningDetails.filter((w) => w.code !== 'decision_taken');
+          row.warnings = row.warningDetails.map((w) => w.message);
           row.decision = null;
           row.allowed = [];
         } else {
-          row.warnings.push(...r.warnings);
+          for (const message of r.warnings) row.warningDetails.push({ code: 'method_rule', message });
+          row.warnings = row.warningDetails.map((w) => w.message);
         }
       }
     }
