@@ -189,7 +189,7 @@ export function computeWorkload(def: MethodDefinition, state: FinanceConfigState
           alerts.push({
             resource: name,
             period: p.key,
-            message: `Surcharge : ${name} — ${p.label} : ${formatAmount(load)} ${unit} pour une capacité de ${formatAmount(capacity)} ${unit} (dépassement de ${formatAmount(load - capacity)} ${unit}).`,
+            message: `Surcharge : ${name} — ${p.label} : ${formatAmount(load)} ${unit} pour une capacité du projet de ${formatAmount(capacity)} ${unit} (dépassement de ${formatAmount(load - capacity)} ${unit}).`,
           });
         }
         return { period: p.key, load, overload, contributions };
@@ -226,7 +226,7 @@ export function computeWorkload(def: MethodDefinition, state: FinanceConfigState
       config.includeDone
         ? 'Objets annulés exclus ; objets terminés comptés (réglage de la méthode).'
         : `Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus${skippedDone ? ` (${skippedDone} objet(s) terminé(s) ignoré(s))` : ''}.`,
-      `Surcharge = charge de la période supérieure à la capacité saisie pour la ressource (en ${unit} par ${kind === 'week' ? 'semaine' : 'mois'}). Ressource = valeur libre du champ, faute de comptes utilisateurs.`,
+      `Surcharge = charge de la période supérieure à la capacité du projet, saisie dans cet onglet pour la ressource (en ${unit} par ${kind === 'week' ? 'semaine' : 'mois'}). La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici. Ressource = valeur libre du champ, faute de comptes utilisateurs.`,
     ],
   };
 }
