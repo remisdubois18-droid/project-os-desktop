@@ -87,6 +87,10 @@ function AddDependency({ ctx }: { ctx: ProjectContext }) {
   );
 }
 
+/** La méthode déclare-t-elle des dates lisibles par les dépendances (rôles `start`, `due` ou `date`) ? */
+const declaresDates = (ctx: ProjectContext): boolean =>
+  ctx.method.definition.objectTypes.some((t) => !!(t.roles?.start || t.roles?.due || t.roles?.date));
+
 export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
   const toast = useToast();
   const today = todayIso();
@@ -117,6 +121,12 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
       <p className="portfolio-summary" data-portfolio="conflits-projet">
         {outgoing.length} dépendance(s) de ce projet, dont <strong>{conflicts} en conflit</strong> ; {incoming.length} élément(s) d’autres projets dépendent de ce projet.
       </p>
+      {declaresDates(ctx) ? null : (
+        <p className="muted small" data-portfolio="sans-dates">
+          La méthode de ce projet ne déclare pas de dates (début, échéance) : seuls les conflits d’état (amont supprimé ou
+          annulé) sont détectés. Une nouvelle version de la méthode peut ajouter ces dates dans le Studio.
+        </p>
+      )}
       <section className="portfolio-block" aria-labelledby="portfolio-out-title">
         <h3 id="portfolio-out-title">Dépend de</h3>
         {outgoing.length === 0 ? (

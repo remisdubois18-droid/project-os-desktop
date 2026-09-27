@@ -17,6 +17,7 @@ import { newObjectType, newWorkflow, removeObjectType, removeTypeField, uniqueKe
 import { ConditionsEditor } from './ConditionsEditor';
 import { Button } from '../../components/ui';
 import { FieldsEditor } from './FieldsEditor';
+import { FormLayoutEditor } from './FormLayoutEditor';
 import { ROLE_FIELD_TYPES, ROLE_LABELS, TRAIT_LABELS } from './labels';
 import { fid } from './paths';
 
@@ -237,6 +238,8 @@ function TypeEditor({ def, ti, onChange }: { def: MethodDefinition; ti: number; 
         onChange={(fields) => setType({ ...type, fields })}
         onRemove={(key) => onChange(removeTypeField(def, type.key, key))}
       />
+      <h3>Formulaire</h3>
+      <FormLayoutEditor type={type} ti={ti} onChange={setType} />
       <h3>Contrôles de cohérence</h3>
       <RulesEditor
         type={type}
