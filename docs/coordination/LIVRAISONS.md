@@ -329,3 +329,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   `session_id = cse_01ANMFnwm1563gqy1ZdHoxgW`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche I (« LIV-20260927-0339-I-EC31 reçu »).
 
+### LIV-20260927-0409-J-RELANCE — Intégration de J, revue du moment C, relance
+- Expéditeur : coordination. Destinataire : `session_01TmewG1KrtoHLBsLMRLpV79`, branche `claude/chantier-j-connecteurs`.
+- Objet : branche intégrée (`1457325`, `53b7028` ; vérifié : 560 tests, 43 e2e, licences) ; verdict de la revue
+  indépendante du moment C (chevauchement limité à C-J-1, corrigé par la coordination avant de pousser) ; apports de la
+  coordination (`csvVerbatim`, badge commun, rapport J-2 révisé, documentation J-3) ; relance de J pour C-J-5 à C-J-11
+  sur ses seuls fichiers ; UC-39 « intégré », « vérifié » après la relance.
+- Déclencheur : `trig_013qbPhq6NFD3rQ3SG8GcY3E`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T04:09:17.662224086Z`,
+  `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0409-J-RELANCE reçu »).
+
