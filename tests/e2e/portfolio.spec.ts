@@ -2,8 +2,8 @@
  * UC-21 — portefeuille dans l'application assemblée : deux projets de méthodes différentes créés par l'interface,
  * dépendance entre projets ajoutée depuis l'onglet « Dépendances » (conflit expliqué), tableau du portefeuille
  * (indicateurs, « non applicable », dépendance en conflit), valeur cliquée → projet source ouvert sur le bon onglet,
- * charge partagée, onglet « Dépendances » d'un projet dont la méthode n'a aucune date (F-7), puis fermeture et
- * relance : tout est conservé.
+ * jalon de phase dépassé (F-3), charge partagée avec homonymie signalée, onglet « Dépendances » d'un projet dont la
+ * méthode n'a aucune date (F-7), puis fermeture et relance : tout est conservé.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -79,6 +79,17 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await expect(page.locator('[data-portfolio="conflits-projet"]')).toContainText('1 dépendance(s) de ce projet, dont 1 en conflit');
   await shot(page, 'f01-dependances-projet');
 
+  // Jalon de phase de Messagerie planifié dans le passé (F-3) : « date dépassée », comme au tableau de bord.
+  const pastEnd = addDays(today, -2);
+  await page.evaluate(async (plannedEnd) => {
+    const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+    const list = await b.invoke('projects.list', undefined);
+    if (!list.ok) throw new Error(list.error.message);
+    const p = (list.data as { id: string; name: string; currentPhase: string }[]).find((x) => x.name === 'Messagerie')!;
+    const r = await b.invoke('phases.plan', { projectId: p.id, phaseKey: p.currentPhase, plannedEnd });
+    if (!r.ok) throw new Error(r.error.message);
+  }, pastEnd);
+
   // Le portefeuille : indicateurs par projet, non applicable, dépendance en conflit.
   await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
@@ -87,6 +98,9 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await expect(infra).toContainText('Méthode simple');
   await expect(infra.locator('td').nth(1)).toContainText('Non applicable'); // pas de phases dans la méthode simple
   await expect(mess.locator('[data-portfolio-link="phase"]')).toContainText('(1/3)');
+  await expect(mess.locator('[data-portfolio-link="milestone"]')).toContainText(`(${formatDateFr(pastEnd)})`);
+  await expect(mess.locator('[data-portfolio-link="milestone"]')).toContainText('Date dépassée');
+  await expect(page.locator('[data-total="lateMilestones"]')).toContainText('Messagerie');
   await expect(mess.locator('[data-portfolio-link="dependencies"]')).toContainText('⚠ 1');
   await expect(infra.locator('[data-portfolio-link="budget"]')).toContainText('Prévu 0 €');
   await expect(page.locator('[data-total="dependencyConflicts"]')).toContainText('1');
@@ -102,6 +116,9 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   const claire = page.locator('tr[data-resource="Claire"]');
   await expect(claire.locator('th')).toContainText('Claire');
   await expect(claire.locator('td').last()).toContainText('7 j');
+  // Ressource identifiée par son nom dans deux projets : sommée, mais l'homonymie possible est signalée.
+  await expect(claire.locator('th')).toContainText('2 projets : homonymie possible');
+  await expect(page.locator('[data-portfolio="noms"]')).toContainText('« Claire » apparaît dans 2 projets (Infrastructure, Messagerie)');
   await page.getByText(/^Détail de Claire/).click();
   await expect(page.locator('[data-detail="Claire"]')).toContainText('Infrastructure · A-1 Installer les serveurs');
   await expect(page.locator('[data-detail="Claire"]')).toContainText('Messagerie · A-1 Basculer la messagerie');

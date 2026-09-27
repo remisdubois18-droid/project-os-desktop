@@ -61,8 +61,10 @@ export interface PortfolioPhase {
 
 export interface PortfolioMilestone {
   label: string;
-  /** Date du jalon (objet de trait `milestone`) ; null pour le jalon de sortie d'une phase. */
+  /** Date du jalon : date de l'objet de trait `milestone`, ou date prévue du jalon de phase (F-3) ; null si non planifiée. */
   date: string | null;
+  /** Date prévue passée et projet actif (même règle que le tableau de bord). */
+  late: boolean;
   /** Objet jalon d'origine ; null pour le jalon de sortie d'une phase. */
   item: PortfolioItemRef | null;
   /** `phase` : jalon de sortie de la phase courante ; `item` : prochain objet de trait `milestone`. */
@@ -241,6 +243,17 @@ export interface SharedWorkloadGroup {
   unscheduled: SharedContribution[];
 }
 
+/**
+ * Limite des ressources identifiées par texte libre (hypothèse E-5, arbitrage A5) : un même nom dans plusieurs
+ * projets est additionné (homonymie possible) ; des écritures voisines (casse, accents, espaces) ne le sont pas.
+ */
+export interface SharedNameWarning {
+  unit: string;
+  kind: 'several_projects' | 'variants';
+  names: string[];
+  message: string;
+}
+
 export interface SharedWorkload {
   period: WorkloadPeriodKind;
   includeClosed: boolean;
@@ -248,6 +261,8 @@ export interface SharedWorkload {
   /** Projets retenus et, pour chacun, si la charge est configurée par sa méthode (sinon : non applicable, raison). */
   projects: { projectId: Id; projectName: string; configured: boolean; unit: string | null; reason: string | null }[];
   alerts: { unit: string; resource: string; period: string; message: string }[];
+  /** Signalements liés aux noms de ressources (jamais masqués par une somme). */
+  nameWarnings: SharedNameWarning[];
   explanations: string[];
 }
 

@@ -59,9 +59,10 @@ function ProjectRow({ row }: { row: PortfolioProjectRow }) {
           ind={row.nextMilestone}
           render={(m) =>
             m ? (
-              <SourceLink projectId={row.projectId} tab={row.tabs.nextMilestone} label={`Prochain jalon : ${m.label} — ouvrir le projet ${row.name}`} testId="milestone">
+              <SourceLink projectId={row.projectId} tab={row.tabs.nextMilestone} label={`Prochain jalon : ${m.label}${m.date ? `, prévu le ${formatDateFr(m.date)}` : ''}${m.late ? ', date dépassée' : ''} — ouvrir le projet ${row.name}`} testId="milestone">
                 {m.label}
                 {m.date && <span className="muted small"> ({formatDateFr(m.date)})</span>}
+                {m.late && <span className="portfolio-flag portfolio-flag-danger">Date dépassée</span>}
               </SourceLink>
             ) : (
               <span className="muted">Aucun</span>
