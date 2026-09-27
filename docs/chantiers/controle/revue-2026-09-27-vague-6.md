@@ -121,3 +121,37 @@ provenance `connector` respectées ; tests recomptés (23, 11, 1) ; horodatages 
 fonction nouvelle hors de l'éditeur des correspondances de valeurs, déjà prévu par le contrat et la fiche ; contrôle
 automatique `--chantier J` sans constat bloquant ; revue indépendante : celle-ci, qui a établi le périmètre.
 
+
+## Moment C — intégration de la relance 1 du chantier I (2026-09-27)
+
+Revue en lecture seule par un agent distinct de la coordination, sur la branche `claude/chantier-i-extensions` (tête
+`eb66349`, base commune `2116ca2`, 9 commits non intégrés dont 4 hors fusions : `79fe5fe`, `01638bf`, `230f2bf`,
+`eb66349`) et l'assemblage `f0e7640`. Contrôle automatique `--chantier I` : « aucun chevauchement trouvé », seul
+constat à examiner `STATUT_CONTRADICTOIRE` (levé par l'intégration) ; fusion à blanc sans conflit dans un arbre séparé
+(`cf3d9bd`, arbre identique à `git merge-tree`) : `npm run verify` (570 tests unitaires et d'intégration dans 56
+fichiers, 43 parcours e2e), `npm run licenses` (code 0) ; tests ciblés rejoués par la revue (38 sur 38). Périmètre :
+9 fichiers, tous attribués à I ; aucune fonction nouvelle ; aucune détection du contenu actif recopiée (lecture de
+`activeContent` par `documents.inspectFile`, jamais d'`acceptActiveContent` transmis) ; points C-I-2 à C-I-13 et
+complément EC-31 traités, avec tests, sauf les réserves ci-dessous.
+
+**Verdict : aucun chevauchement trouvé.** Intégration par avance rapide sur `cf3d9bd` ; aucune partie bloquée.
+
+| Constat | Objet | Décision de la coordination |
+|---|---|---|
+| NOUVEAU-R-1 | Statut contradictoire (README : I « intégré » avec 9 commits non intégrés) | Levé par l'intégration ; README, registre, `STATUS.md`, `ECARTS.md`, `LIVRAISONS.md` (accusés reçus), `CONTRACTS.md`, `ARCHITECTURE.md` à jour |
+| C-I-8 (qualité) | Contenu actif montré deux fois (information et bloquant) ; conseil « copie anonymisée » contraire à l'anonymisation annoncée par la contribution ; remarques d'information absentes de l'événement d'installation | Coordination : `documents.inspectFile` rend aussi ses remarques avec un code, pour écarter sans filtrer sur le texte ce qui est déjà couvert ; relance 2 de I : l'utiliser et garder dans l'événement ce qui a été montré à la confirmation |
+| NOUVEAU-R-2 | Heure « vers 03:50Z » postérieure au commit `eb66349` (03:46:29Z) | L'heure du commit fait foi ; relance 2 de I : correction dans la fiche |
+| NOUVEAU-R-3 | Code 2 attribué au seul `STATUT_CONTRADICTOIRE` (ce constat seul donne le code 0) | Relance 2 de I : rectifier ou consigner la cause réelle |
+| NOUVEAU-R-4 | Traces `install_interrupted` (remise en service) et `enable_interrupted` sans test | Relance 2 de I : test d'échec simulé de `methods.reinstate` |
+| NOUVEAU-R-5 | Limite du motif de dépréciation recopiée (`DEPRECATION_REASON_MAX = 1000`) | Coordination : limite exportée par le contrat du noyau ; relance 2 de I : l'importer (CH-29 étendu) |
+| NOUVEAU-R-6 | C-I-13 annoncé « vérifié : typecheck, e2e » | Relance 2 de I : « vérifié par lecture du code » ou test du libellé |
+| NOUVEAU-R-7 | Compte rendu final non complété (questions ouvertes, limites) ; accusé EC-31 hors du journal | Relance 2 de I |
+| NOUVEAU-R-8 | La création d'une extension n'applique pas la règle du contenu actif : l'extension produite est refusée à l'inspection | Correctif du comportement annoncé (« mêmes règles que l'inspection »), sans élargissement : relance 2 de I (refus à la création, avec les modèles concernés) |
+| NOUVEAU-R-9 | « Code exécutable : aucun » affiché même quand un constat bloquant signale du code ou des macros | Relance 2 de I |
+| NOUVEAU-R-10 | Créer une extension inscrit dans l'historique de la méthode un export vers un fichier temporaire aussitôt supprimé | Coordination : option de `studio.exportPack` qui inscrit l'archive de destination ; relance 2 de I : l'utiliser |
+| CH-27, CH-28 | Homonymies signalées par le contrôle global sous `SYMBOLE_DOUBLE_ASSEMBLAGE`, non rattachées | Registre : constat ajouté aux deux entrées |
+| NOUVEAU-R-11 | `src/backend/modules/documents/service.ts` partagé entre D et COORD sans entrée au registre | Registre : CH-32 (accepté) |
+
+**Relance 2 de I (moment A)** : périmètre = C-I-8 (partie I), NOUVEAU-R-2 à R-10 (parts de I), sur les seuls fichiers
+attribués à I, après les ajouts de contrat de la coordination (C-I-8, R-5, R-10) ; aucune fonction nouvelle ; contrôle
+automatique `--chantier I` sans constat bloquant ; revue indépendante : celle-ci, qui a établi le périmètre.
