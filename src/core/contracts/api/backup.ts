@@ -99,7 +99,8 @@ export interface RestoreResult {
 export interface ExportResult {
   path: string;
   size: number;
-  counts: { methods: number; projects: number; items: number; links: number; proposals: number; events: number; files: number };
+  /** `tables` : tables reprises ligne à ligne (phases, jalons, références, données des modules ; écart EC-28). */
+  counts: { methods: number; projects: number; items: number; links: number; proposals: number; events: number; files: number; tables: number };
 }
 
 export interface AutomaticBackup {
