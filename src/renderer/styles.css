@@ -102,6 +102,10 @@ details.form-section:not([open]) > summary { margin-bottom: 0; }
 .banner ul { margin: 6px 0 0; padding-left: 18px; }
 .banner-error { background: var(--danger-soft); border-color: #f1b8b1; color: #7a1a12; }
 .banner-warning { background: var(--warning-soft); border-color: #f0cf94; color: #6b4000; }
+/* Écart EC-24 : reprise d'un espace ouvert sur un autre poste, espace dans un dossier réseau. */
+.lock-takeover { border-color: var(--warning); margin-bottom: 16px; }
+.lock-takeover .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+.network-share .button, .network-share button { margin-left: 6px; }
 .toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 100; max-width: 420px; }
 .toast { position: relative; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 10px 36px 10px 14px; border-left: 4px solid var(--info); }
 .toast ul { margin: 4px 0 0; padding-left: 18px; }

@@ -5,12 +5,13 @@ import { ApiError, call, joinPath, toApiError } from '../api/client';
 import { useQuery } from '../api/hooks';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../components/ui';
 import { RestoreBackupDialog } from '../features/backup';
+import { foreignLockOf, LockTakeOverPanel, type ForeignLock } from './LockTakeOver';
 
 function sanitize(name: string): string {
   return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Mon espace';
 }
 
-export function Welcome({ startupError }: { startupError: PosErrorData | null }) {
+export function Welcome({ startupError, startupDirectory = null }: { startupError: PosErrorData | null; startupDirectory?: string | null }) {
   const info = useQuery(() => call('app.info'), []);
   const recent = useQuery(() => call('workspace.recent'), []);
   const [name, setName] = useState('Mon espace');
@@ -21,6 +22,8 @@ export function Welcome({ startupError }: { startupError: PosErrorData | null })
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  /** Dossier de la dernière tentative d'ouverture : sert à proposer la reprise d'un espace ouvert sur un autre poste. */
+  const [attempted, setAttempted] = useState<string | null>(null);
 
   useEffect(() => {
     void call('profile.get').then((p) => setUserName(p.name));
@@ -64,16 +67,25 @@ export function Welcome({ startupError }: { startupError: PosErrorData | null })
       }
     });
 
+  const open = (directory: string) => {
+    setAttempted(directory);
+    return call('workspace.open', { directory });
+  };
+
   const browseOpen = () =>
     void run(async () => {
       const dir = await call('shell.chooseDirectory', { title: 'Dossier de l’espace à ouvrir' });
-      if (dir) await call('workspace.open', { directory: dir });
+      if (dir) await open(dir);
     });
 
   const openTyped = (e: FormEvent) => {
     e.preventDefault();
-    if (openPath.trim()) void run(() => call('workspace.open', { directory: openPath.trim() }));
+    if (openPath.trim()) void run(() => open(openPath.trim()));
   };
+
+  const foreignLock = foreignLockOf(error, attempted) ?? (error ? null : foreignLockOf(startupError, startupDirectory));
+  const takeOver = (lock: ForeignLock) =>
+    void run(() => call('workspace.open', { directory: lock.directory, takeOverLock: { host: lock.host, since: lock.since } }));
 
   const desktop = info.data?.desktop ?? false;
 
@@ -88,6 +100,7 @@ export function Welcome({ startupError }: { startupError: PosErrorData | null })
 
       {startupError && <ErrorBanner error={startupError} title="Le dernier espace utilisé n’a pas pu être rouvert." />}
       <ErrorBanner error={error} />
+      {foreignLock && <LockTakeOverPanel key={`${foreignLock.directory}:${foreignLock.since}`} lock={foreignLock} busy={busy} onTakeOver={takeOver} />}
 
       <div className="welcome-grid">
         <section className="card" aria-labelledby="create-title">
@@ -158,7 +171,7 @@ export function Welcome({ startupError }: { startupError: PosErrorData | null })
                   type="button"
                   className="recent-open"
                   disabled={busy || !r.available}
-                  onClick={() => void run(() => call('workspace.open', { directory: r.directory }))}
+                  onClick={() => void run(() => open(r.directory))}
                 >
                   <span className="recent-name">{r.name}</span>
                   <span className="recent-path">{r.directory}</span>

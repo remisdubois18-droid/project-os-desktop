@@ -165,7 +165,7 @@ depuis répondues ou traitées, sauf CTRL-5 (propriétaire).
 
 | ID | Statut | Répondant attendu | Pris en charge par | Session destinataire | Posée par (chantier · session · branche · commit) | Objet | Rattachée à | Réponse en vigueur |
 |---|---|---|---|---|---|---|---|---|
-| A-6 | répondue | coordination | — | session_01DicSTsgHcvBZyier39WbgU | A · session_01TRU6Auo2sqLsqeBwzjPvMs · claude/chantier-a-resilience · dada806 | Lecteur réseau partagé : formulation « une seule personne à la fois », reprise guidée du verrou d’un autre poste, avertissement sur chemin réseau | R-03 (option b) | REP-20260927-0150-A-6 (travaux : EC-24) |
+| A-6 | répondue | coordination | — | session_01DicSTsgHcvBZyier39WbgU | A · session_01TRU6Auo2sqLsqeBwzjPvMs · claude/chantier-a-resilience · dada806 | Lecteur réseau partagé : formulation « une seule personne à la fois », reprise guidée du verrou d’un autre poste, avertissement sur chemin réseau | R-03 (option b) | REP-20260927-0150-A-6 (travaux : EC-24, fait par la coordination le 2026-09-27) |
 | A-7 | traitée | coordination | — | session_01DicSTsgHcvBZyier39WbgU | A · … · dada806 | Deux moteurs ZIP (`util/zip.ts`, `backup/stream-zip.ts`, ZIP64) : promouvoir le moteur en flux ou documenter les deux (contrôle CH-07) | — | REP-20260927-0150-A-7 |
 | A-8 | traitée | coordination | — | session_01DicSTsgHcvBZyier39WbgU | A · … · dada806 | Code d’erreur `CANCELLED` additif au lieu de `CONFLICT` + `details.cancelled` | — | REP-20260927-0150-A-8 |
 | A-9 | répondue | coordination | — | session_01DicSTsgHcvBZyier39WbgU | A · … · dada806 | Crochet `beforeMigrate` asynchrone et progression « Sauvegarde de sécurité avant mise à jour… » | — | REP-20260927-0150-A-9 (travaux : EC-25) |

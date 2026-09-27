@@ -10,7 +10,8 @@ import { newId } from '../../core/domain/ids';
 import { migrate, pendingMigrations, type ModuleMigrations } from '../db/migrations';
 import { SqliteDb, type Db } from '../db/sqlite';
 import type { BackendModule } from '../modules/types';
-import { WorkspaceLock } from './lock';
+import { WorkspaceLock, type LockTakeOver } from './lock';
+import { isNetworkDirectory } from './network';
 import {
   MANIFEST_FILE,
   WORKSPACE_FORMAT,
@@ -41,6 +42,7 @@ export function workspaceInfo(db: Db, directory: string): WorkspaceInfo {
     formatVersion: Number(meta.format_version ?? WORKSPACE_FORMAT_VERSION),
     createdAt: meta.created_at ?? '',
     modules,
+    networkShare: isNetworkDirectory(directory),
   };
 }
 
@@ -103,7 +105,7 @@ export class WorkspaceManager {
     let lock: WorkspaceLock | null = null;
     try {
       const now = this.now();
-      lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, now);
+      lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, now, { user: actor.name });
       mkdirSync(paths.files, { recursive: true });
       db = new SqliteDb(paths.db);
       migrate(db, this.migrations(), this.opts.appVersion, now);
@@ -135,11 +137,14 @@ export class WorkspaceManager {
     }
   }
 
-  open(directoryInput: string, actor: Actor): WorkspaceSession {
+  open(directoryInput: string, actor: Actor, opts: { takeOverLock?: LockTakeOver } = {}): WorkspaceSession {
     const directory = resolve(directoryInput);
     const paths = workspacePaths(directory);
     const manifest = readManifest(directory);
-    const lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, this.now());
+    const lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, this.now(), {
+      user: actor.name,
+      ...(opts.takeOverLock ? { takeOver: opts.takeOverLock } : {}),
+    });
     let db: Db | null = null;
     try {
       try {
@@ -164,7 +169,26 @@ export class WorkspaceManager {
       }
       const database = db;
       database.transaction(() => this.upsertActor(database, actor));
-      return this.startSession(db, directory, actor, lock);
+      const session = this.startSession(db, directory, actor, lock);
+      const previous = lock.takenOver;
+      if (previous) {
+        // Reprise d'un espace ouvert sur un autre poste, confirmée par l'utilisateur (EC-24) : tracée.
+        session.tx(() =>
+          session.record({
+            projectId: null,
+            entityKind: 'workspace',
+            entityId: session.info.id,
+            action: 'lock_taken_over',
+            data: {
+              previousHost: previous.host,
+              previousUser: previous.user ?? null,
+              previousSince: previous.since,
+              summary: `Espace repris sur ce poste après confirmation : il était ouvert sur le poste « ${previous.host} »${previous.user ? ` par « ${previous.user} »` : ''}`,
+            },
+          }),
+        );
+      }
+      return session;
     } catch (e) {
       db?.close();
       lock.release();

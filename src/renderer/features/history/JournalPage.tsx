@@ -41,6 +41,7 @@ export const ACTION_LABELS: Record<string, string> = {
   unarchived: 'Sortie des archives',
   'backup.created': 'Sauvegarde',
   'data.exported': 'Export des données',
+  lock_taken_over: 'Reprise de l’espace',
 };
 
 /** Actions propres à un module (`meetings.agenda_added`) : libellé du module, le détail est dans le résumé. */
