@@ -221,6 +221,13 @@ test('projet existant : mise à jour rapprochée, annulation du lot, import de d
   await expect(page.getByRole('status').filter({ hasText: 'document(s) importé(s)' })).toHaveText('1 document(s) importé(s), 1 ignoré(s), 0 en erreur.');
   await page.getByRole('button', { name: 'Voir les documents' }).click();
   await expect(page.locator('.documents-row[data-item-ref="DOC-1"]')).toContainText('Compte rendu de lancement');
+  // Provenance « import » portée par le document (réponse H-3), visible dans sa fiche.
+  await page.locator('.documents-row[data-item-ref="DOC-1"]').click();
+  await page.getByRole('button', { name: 'Fiche et statut' }).click();
+  const fiche = page.getByRole('dialog');
+  await expect(fiche).toContainText('Importée depuis Compte rendu de lancement.txt (dossier « Documents existants »)');
+  await fiche.getByRole('button', { name: 'Fermer' }).first().click();
+  await expect(fiche).toBeHidden();
   await page.getByRole('tab', { name: 'Historique' }).click();
   await expect(page.locator('.project-history')).toContainText('Import de documents du dossier « Documents existants » (Document) : 1 importé(s)');
   await shot(page, 'h07-documents');

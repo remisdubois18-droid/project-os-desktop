@@ -208,7 +208,8 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Déclencheur : `trig_01Fx1AiCNfpWZ9JTVobefkc4`, tiré puis supprimé.
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T00:54:44.824708108Z`,
   `session_id = cse_01X5Y37pc8Cgf8nDRpad6wmc`.
-- Résultat : **livrée**. Accusé de réception : attendu au journal de la fiche H.
+- Résultat : **livrée**. Accusé de réception : **reçu** (fiche H ; message de H à la coordination, 00:58:45Z,
+  `trig_01DcbFKhFEwAsrkH3Tyc6Umc`). Application : H-3 (`b9af48f`).
 
 ### LIV-20260927-D-INT — D intégré ; chantier clos pour cette vague
 - Expéditeur : coordination. Destinataire : `session_01VDbuTkErgLeV7o2RYRo7GQ`, branche `claude/chantier-d-documents`.

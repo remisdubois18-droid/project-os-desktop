@@ -410,9 +410,18 @@ describe('documents existants', () => {
       ['Note de cadrage.docx', 'Note de cadrage', true],
       ['vide.txt', 'vide', false],
     ]);
-    const doc = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: join(dir, 'Note de cadrage.docx'), title: 'Note de cadrage' });
+    // Provenance « import » transmise par documents.importFile (réponse H-3), avec l'identifiant réservé du lot.
+    const origin = { kind: 'import' as const, importId: scan.batchId, sourceLabel: 'Note de cadrage.docx (dossier « documents »)' };
+    const doc = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: join(dir, 'Note de cadrage.docx'), title: 'Note de cadrage', origin });
+    expect(doc.item.origin).toEqual(origin);
+    // Un document sans cette provenance ne peut pas être rattaché au lot.
+    const other = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: join(dir, 'Note de cadrage.docx'), title: 'Autre note' });
+    await expect(
+      app.call('imports.recordDocuments', { projectId, batchId: scan.batchId, directory: dir, typeKey: 'document', results: [{ fileName: 'x', outcome: 'created', itemId: other.item.id }] }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
     const lot = await app.call('imports.recordDocuments', {
       projectId,
+      batchId: scan.batchId,
       directory: dir,
       typeKey: 'document',
       results: [
@@ -422,6 +431,11 @@ describe('documents existants', () => {
     });
     expect(lot).toMatchObject({ kind: 'documents', fileName: 'documents', counts: { created: 1, skipped: 1 }, revertible: { ok: false } });
     expect(lot.rows[0]).toMatchObject({ outcome: 'created', ref: doc.item.ref });
+    expect(lot.id).toBe(scan.batchId);
+    expect((await app.call('items.get', { id: doc.item.id })).origin).toMatchObject({ kind: 'import', importId: lot.id });
+    await expect(
+      app.call('imports.recordDocuments', { projectId, batchId: scan.batchId, directory: dir, typeKey: 'document', results: [{ fileName: 'x', outcome: 'skipped' }] }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
     expect((await app.call('imports.scanDocuments', { projectId, directory: dir })).files[1]!.match).toMatchObject({ ref: doc.item.ref });
     await expect(
       app.call('imports.recordDocuments', { projectId, directory: dir, typeKey: 'action', results: [{ fileName: 'x', outcome: 'skipped' }] }),
