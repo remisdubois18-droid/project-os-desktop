@@ -211,6 +211,9 @@ Format du protocole `docs/coordination/README.md` (questions posées avant le pr
   faite par une annulation ; test : tous les événements d'une annulation portent l'identifiant du lot. Vérifié :
   `npm run verify` → 382 tests réussis + 1 ignoré (conditionnel, hors chantier), 37 fichiers, 31 parcours e2e ;
   `npm run licenses` → conforme. Dernier travail du chantier pour cette vague.
+- 2026-09-27T01:15Z — coordination prévenue (session `session_01DicSTsgHcvBZyier39WbgU`) : déclencheur
+  `trig_01NkUANfrKXBYymh5t2KAVzb`, `fired_at` 2026-09-27T01:15:53Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, `session_id`
+  `cse_01DicSTsgHcvBZyier39WbgU` (livraison prouvée), déclencheur supprimé ; objet : suppression corrélée (`303cec7`).
 
 ## Compte rendu final (2026-09-27)
 
