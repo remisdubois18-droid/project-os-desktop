@@ -18,7 +18,7 @@
  *   confirmée à part, provenance `connector` et auteur enregistrés, aucune condition de transition contournée.
  */
 import { z } from 'zod';
-import type { ImportTargetOption } from './imports';
+import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, type ImportTargetOption } from './imports';
 import { idSchema, revSchema, type ModuleApi } from './common';
 
 /** Genres de connecteur : tableur d'échange bidirectionnel (CSV) et agenda sortant (fichier ICS, RFC 5545). */
@@ -32,9 +32,9 @@ export type ConnectorMaster = (typeof CONNECTOR_MASTERS)[number];
 /** Cible d'une colonne du tableur d'échange : titre, statut, phase ou champ de la méthode. */
 export const CONNECTOR_TARGET_PATTERN = /^(title|state|phase|field:[a-z][a-z0-9_]*)$/;
 
-/** Limites d'un fichier d'échange (taille et nombre de lignes de données). */
-export const CONNECTOR_MAX_BYTES = 10 * 1024 * 1024;
-export const CONNECTOR_MAX_ROWS = 5000;
+/** Limites d'un fichier d'échange (taille et nombre de lignes de données) : celles de l'import, à la lecture comme à l'écriture. */
+export const CONNECTOR_MAX_BYTES = IMPORT_MAX_BYTES;
+export const CONNECTOR_MAX_ROWS = IMPORT_MAX_ROWS;
 
 const pathParam = z.string().min(1).max(4096);
 const labelParam = z.string().trim().min(1).max(200);
@@ -251,6 +251,24 @@ export interface ConnectorSyncRow {
   decisionTaken: boolean;
 }
 
+/** Valeur lue dans une colonne de statut, de phase ou d'option, et sa correspondance (éditeur, C-J-7). */
+export interface ConnectorValueChoice {
+  /** Cible (`state`, `phase`, `field:<clé>`), clé de `SpreadsheetConfig.valueMappings`. */
+  target: string;
+  targetLabel: string;
+  /** Libellé lu dans le fichier (espaces de bord retirés). */
+  raw: string;
+  /** Nombre de cellules (ou de valeurs d'options multiples) concernées. */
+  count: number;
+  /** Correspondance automatique (libellé ou clé identiques), sinon `null`. */
+  automatic: string | null;
+  /** Correspondance choisie par l'humain (`''` = laisser vide), sinon `null`. */
+  mappedTo: string | null;
+  /** Vrai si la valeur est reconnue (automatiquement ou par un choix) ; sinon les lignes concernées sont en erreur. */
+  resolved: boolean;
+  candidates: { key: string; label: string }[];
+}
+
 export interface ConnectorAnalysis {
   connection: ConnectorSummary;
   /** Première synchronisation : export des objets, ou rapprochement avec un fichier existant (référence puis titre). */
@@ -268,6 +286,8 @@ export interface ConnectorAnalysis {
     changedOutside: boolean;
   };
   rows: ConnectorSyncRow[];
+  /** Tableur : valeurs lues et correspondances (statuts, phases, options) ; vide pour un agenda. */
+  valueChoices: ConnectorValueChoice[];
   counts: ConnectorSyncCounts;
   decisionsTaken: number;
   /** Problèmes qui empêchent toute application (projet clôturé, colonne absente…). */

@@ -10,7 +10,8 @@
  *   version précédente copiée sous `files/connectors/<connexion>/`). Une erreur annule tout ; l'échec est tracé à part
  *   avec sa cause, et reprendre = relancer l'analyse.
  */
-import { join, basename, extname, isAbsolute, relative, resolve } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { join, basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import type {
   CalendarConfig,
   ConnectorAnalysis,
@@ -40,15 +41,36 @@ import {
   type SheetLink,
   type TargetValue,
 } from '../../../core/connectors';
-import { CSV_BOM, csvLines } from '../../../core/domain/csv';
+import { csvLines } from '../../../core/domain/csv';
 import { newId } from '../../../core/domain/ids';
-import { findType } from '../../../core/domain/method-model';
+import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { importTargets, suggestMapping } from '../../../core/imports';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
-import { backupFileName, readBytes, readExchange, writeExchange, type ExchangeFile } from './files';
+import { backupFileName, CSV_ONLY_MESSAGE, encodeExchange, readBytes, readExchange, writeExchange, type ExchangeFile } from './files';
+
+/** Chemin réel (liens symboliques résolus, y compris pour un fichier encore absent), casse ignorée sous Windows. */
+function realPath(path: string): string {
+  let real: string;
+  try {
+    real = realpathSync.native(path);
+  } catch {
+    try {
+      real = join(realpathSync.native(dirname(path)), basename(path));
+    } catch {
+      real = resolve(path);
+    }
+  }
+  return process.platform === 'win32' ? real.toLowerCase() : real;
+}
+
+/** Vrai si `path` est dans `directory` (ou est ce dossier) ; un dossier voisin nommé « ..x » n'est pas « dedans ». */
+export function isInside(directory: string, path: string): boolean {
+  const rel = relative(realPath(directory), realPath(path));
+  return rel === '' || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`));
+}
 
 export const CONNECTOR_ENTITY = 'connector';
 export const CONNECTOR_SYNC_ENTITY = 'connector_sync';
@@ -214,13 +236,12 @@ export class ConnectorService {
     const issues: string[] = [];
     if (!isAbsolute(filePath)) issues.push('Choisissez un fichier par son chemin complet.');
     const ext = extname(filePath).toLowerCase();
-    if (kind === 'spreadsheet' && ext !== '.csv') issues.push('Le tableur d’échange est un fichier CSV (extension .csv).');
+    if (kind === 'spreadsheet' && ext !== '.csv') issues.push(CSV_ONLY_MESSAGE);
     if (kind === 'calendar' && ext !== '.ics') issues.push('L’agenda est un fichier iCalendar (extension .ics).');
-    const inside = relative(resolve(this.s.info.directory), resolve(filePath));
-    if (!inside.startsWith('..') && !isAbsolute(inside)) issues.push('Le fichier d’échange doit être hors du dossier de l’espace (celui-ci est géré par Project OS).');
+    if (isInside(this.s.info.directory, filePath)) issues.push('Le fichier d’échange doit être hors du dossier de l’espace (celui-ci est géré par Project OS).');
     const same = this.s.db
       .all<{ id: string; label: string; file_path: string }>('SELECT id, label, file_path FROM connector_connections WHERE archived_at IS NULL')
-      .find((c) => c.id !== selfId && resolve(c.file_path) === resolve(filePath));
+      .find((c) => c.id !== selfId && realPath(c.file_path) === realPath(filePath));
     if (same) issues.push(`Ce fichier est déjà utilisé par la connexion « ${same.label} » : un fichier n’appartient qu’à une connexion.`);
     if (kind === 'spreadsheet') {
       if (!('spreadsheet' in cfg)) issues.push('Décrivez les correspondances du tableur d’échange.');
@@ -432,6 +453,19 @@ export class ConnectorService {
       });
       const allProblems = [...problems, ...plan.problems];
       const rows = allProblems.length ? [] : plan.rows;
+      const warnings = [...plan.warnings];
+      if (file && rows.some((r) => r.fileOp)) {
+        // Réécritures qui ne tiennent pas à une cellule : montrées avant confirmation (C-J-6).
+        const workflow = findWorkflow(def, type.key);
+        const byId = new Map(items.map((i) => [i.id, i]));
+        const preview = this.renderSheet(def, type, config, file, rows, items, (r) => {
+          if (r.itemId) return byId.get(r.itemId) ?? null;
+          if (r.op?.kind !== 'create') return null;
+          const fields = Object.fromEntries(Object.entries(r.op.fields).filter(([, v]) => v !== null)) as Item['fields'];
+          return { ...items[0]!, id: r.id, ref: 'X-0', typeKey: type.key, title: r.op.title, fields, state: r.op.path.at(-1) ?? workflow?.initial ?? null, phase: r.op.phase ?? null, deletedAt: null };
+        });
+        if (preview.converted) warnings.push(`Réécriture : une valeur n’est pas représentable dans l’encodage d’origine du fichier (Windows-1252) ; « ${fileName} » sera réécrit en UTF-8.`);
+      }
       result = {
         conn,
         project,
@@ -454,10 +488,11 @@ export class ConnectorService {
             changedOutside: !!(file && lastApplied?.file_after && lastApplied.file_after !== file.sha256),
           },
           rows: rows.map(publicRow),
+          valueChoices: plan.valueChoices,
           counts: allProblems.length ? EMPTY_COUNTS : plan.counts,
           decisionsTaken: allProblems.length ? 0 : plan.decisionsTaken,
           problems: allProblems,
-          warnings: plan.warnings,
+          warnings,
           nothingToDo: !first && rows.every((r) => !r.op && !r.fileOp && (!r.linkOp || r.linkOp.kind === 'set')) && rows.every((r) => r.status === 'unchanged' || r.status === 'signal' || r.status === 'skip'),
           fingerprint: '',
         },
@@ -505,6 +540,7 @@ export class ConnectorService {
           first,
           file: { path: conn.file_path, fileName, exists: !!bytes, format: 'ics', size: bytes?.length ?? null, sha256: fileSha, headers: [], dataRows: plan.events.length, changedOutside },
           rows,
+          valueChoices: [],
           counts: {
             ...EMPTY_COUNTS,
             toFile: rows.filter((r) => r.status !== 'unchanged').length,
@@ -558,7 +594,7 @@ export class ConnectorService {
         // Le fichier, en dernier.
         let fileAfter: string | null = null;
         let previousCopy: string | null = null;
-        const content = a.sheet ? this.sheetContent(a, rows as PlannedSheetRow[]) : a.calendar!.ics(this.s.now());
+        const content = a.sheet ? this.sheetContent(a, rows as PlannedSheetRow[]) : new TextEncoder().encode(a.calendar!.ics(this.s.now()));
         if (content !== null && (a.calendar ? !pub.nothingToDo : true)) {
           written = writeExchange(a.conn.file_path, content, a.fileSha, backupAbs);
           fileAfter = written.sha256;
@@ -601,8 +637,8 @@ export class ConnectorService {
     } catch (e) {
       // Le fichier n'a été renommé que si tout le reste a réussi ; si la validation de la transaction échoue ensuite,
       // la version précédente est remise en place.
-      if (written) (written as ReturnType<typeof writeExchange>).restore();
-      const cause = errorMessages(e).join(' ; ');
+      const restoreError = written ? (written as ReturnType<typeof writeExchange>).restore() : null;
+      const cause = errorMessages(e).join(' ; ') + (restoreError ? ` ; ${restoreError}` : '');
       this.recordFailure(a, syncId, cause);
       if (PosError.is(e)) throw e;
       throw new PosError('INTERNAL', `La synchronisation a échoué : ${cause}. Rien n’a été modifié.`);
@@ -639,7 +675,7 @@ export class ConnectorService {
             origin: { kind: 'connector', connectionId: conn.id, syncId, sourceLabel: `connexion « ${label} », ${op.sourceLabel}` },
             correlationId: syncId,
           });
-          for (const to of op.path) item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Synchronisation « ${label} » : statut repris de « ${fileName} »`, correlationId: syncId });
+          for (const to of op.path) item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Synchronisation confirmée de « ${label} » : statut repris de « ${fileName} »`, correlationId: syncId });
           created.set(row.id, item);
         } else if (op.kind === 'update') {
           let item = this.s.items.get(op.itemId);
@@ -653,7 +689,7 @@ export class ConnectorService {
               ...(op.phase !== undefined ? { phase: op.phase } : {}),
             });
           } else requireRev(item.rev, op.rev);
-          for (const to of op.path) item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Synchronisation « ${label} » : statut repris de « ${fileName} »`, correlationId: syncId });
+          for (const to of op.path) item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Synchronisation confirmée de « ${label} » : statut repris de « ${fileName} »`, correlationId: syncId });
         } else {
           this.s.items.delete({ id: op.itemId, rev: op.rev, correlationId: syncId });
         }
@@ -692,21 +728,29 @@ export class ConnectorService {
     return sheet!.rows;
   }
 
-  /** Contenu du tableur après application, `null` si le fichier ne change pas. */
-  private sheetContent(a: Analysis, rows: PlannedSheetRow[]): string | null {
+  /** Octets du tableur après application, `null` si le fichier ne change pas. */
+  private sheetContent(a: Analysis, rows: PlannedSheetRow[]): Uint8Array | null {
     const { sheet } = a;
     if (!rows.some((r) => r.fileOp) && sheet!.file) return null;
     const items = this.s.items.list({ projectId: a.project.id, includeDeleted: true });
     const byId = new Map(items.map((i) => [i.id, i]));
-    const file = buildSheetFile({
-      table: sheet!.file?.table ?? null,
-      config: sheet!.config,
-      ctx: { def: a.def, type: sheet!.type, items, valueMappings: sheet!.config.valueMappings },
-      rows,
-      itemFor: (r) => (r.itemId ? byId.get(r.itemId) ?? null : null),
-    });
-    const delimiter = sheet!.file?.delimiter ?? ';';
-    return CSV_BOM + csvLines([file.headers, ...file.rows], delimiter);
+    return this.renderSheet(a.def, sheet!.type, sheet!.config, sheet!.file, rows, items, (r) => (r.itemId ? byId.get(r.itemId) ?? null : null)).bytes;
+  }
+
+  /** Rendu du tableur : séparateur, fins de ligne, encodage et BOM d'origine conservés (nouveau fichier : `;`, CRLF, UTF-8 avec BOM). */
+  private renderSheet(
+    def: MethodDefinition,
+    type: ObjectTypeDef,
+    config: SpreadsheetConfig,
+    file: ExchangeFile | null,
+    rows: PlannedSheetRow[],
+    items: Item[],
+    itemFor: (r: PlannedSheetRow) => Item | null,
+  ): { bytes: Uint8Array; converted: boolean } {
+    const out = buildSheetFile({ table: file?.table ?? null, config, ctx: { def, type, items, valueMappings: config.valueMappings }, rows, itemFor });
+    let text = csvLines(out.rows, file?.delimiter ?? ';');
+    if (file?.eol === '\n') text = text.replace(/\r\n/g, '\n');
+    return encodeExchange(text, file);
   }
 
   private applyCalendar(a: Analysis, syncId: string): ConnectorSyncRow[] {
