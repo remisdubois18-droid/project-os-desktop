@@ -1,7 +1,8 @@
 /**
  * Section d'espace « Connecteurs » (UC-39) : connexions de chaque projet et leur état (dernière synchronisation,
  * erreurs, conflits en attente), création et modification d'une connexion, analyse puis application confirmée,
- * historique des synchronisations, retrait motivé. Aucun onglet de projet tant que l'écart EC-21 n'est pas livré.
+ * historique des synchronisations, retrait motivé. L'onglet de projet « Connecteurs » (EC-21) reprend ces éléments
+ * pour les connexions d'un projet.
  */
 import { useId, useState } from 'react';
 import type { ConnectorSummary } from '../../../core/contracts/api/connectors';

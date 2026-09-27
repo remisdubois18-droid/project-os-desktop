@@ -8,6 +8,7 @@
  */
 import { useEffect, useId, useState } from 'react';
 import type {
+  ConnectorValueChoice,
   ConnectorAnalysis,
   ConnectorResolution,
   ConnectorRowDecision,
@@ -140,6 +141,13 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
             </ul>
           )}
           <CountsList counts={analysis.counts} />
+          {analysis.valueChoices.length > 0 && (
+            <ValueMappingsEditor
+              analysis={analysis}
+              onSaved={() => void run(choices)}
+              onError={(e) => setError(e)}
+            />
+          )}
           {analysis.nothingToDo && <p className="connectors-done">Rien à synchroniser : Project OS et le fichier sont à jour.</p>}
           {rows.length > 0 && (
             <label className="connectors-check">
@@ -293,5 +301,86 @@ function SyncRowView({
         )}
       </td>
     </tr>
+  );
+}
+
+/**
+ * Correspondances de valeurs (C-J-7), sur le modèle de l'import : libellé lu dans le fichier ↔ statut, phase ou
+ * option. Proposées automatiquement (libellé ou clé identiques), modifiables ; enregistrées dans la connexion
+ * (`valueMappings`), puis l'analyse est relancée. Rien n'est écrit dans le projet ni dans le fichier.
+ */
+function ValueMappingsEditor({ analysis, onSaved, onError }: { analysis: ConnectorAnalysis; onSaved: () => void; onError: (e: ApiError) => void }) {
+  const [all, setAll] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const config = analysis.connection.spreadsheet;
+  if (!config) return null;
+  const shown = analysis.valueChoices.filter((v) => all || v.automatic === null || v.mappedTo !== null);
+  const save = async (v: ConnectorValueChoice, value: string) => {
+    const mappings = { ...(config.valueMappings ?? {}) };
+    const forTarget = { ...(mappings[v.target] ?? {}) };
+    if (value === '__auto__' || value === '__none__') delete forTarget[v.raw];
+    else forTarget[v.raw] = value;
+    if (Object.keys(forTarget).length) mappings[v.target] = forTarget;
+    else delete mappings[v.target];
+    setBusy(true);
+    try {
+      await call('connectors.update', { id: analysis.connection.id, rev: analysis.connection.rev, spreadsheet: { ...config, valueMappings: mappings } });
+      onSaved();
+    } catch (e) {
+      onError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const unresolved = analysis.valueChoices.filter((v) => !v.resolved).length;
+  return (
+    <fieldset className="connectors-fieldset connectors-values">
+      <legend>Correspondances de valeurs</legend>
+      <p className="hint">
+        Libellés lus dans le fichier pour les statuts, phases et options. {unresolved > 0 ? `${unresolved} valeur(s) sans correspondance : les lignes concernées sont en erreur.` : 'Toutes les valeurs sont reconnues.'}{' '}
+        Un choix est enregistré dans la connexion et relance l’analyse.
+      </p>
+      <label className="connectors-check">
+        <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Afficher aussi les valeurs reconnues automatiquement
+      </label>
+      {shown.length > 0 && (
+        <table className="table">
+          <caption className="sr-only">Correspondances de valeurs</caption>
+          <thead>
+            <tr>
+              <th scope="col">Champ</th>
+              <th scope="col">Valeur du fichier</th>
+              <th scope="col">Lignes</th>
+              <th scope="col">Correspondance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((v) => {
+              const auto = v.automatic ? v.candidates.find((c) => c.key === v.automatic)?.label ?? v.automatic : null;
+              const value = v.mappedTo ?? (auto ? '__auto__' : '__none__');
+              return (
+                <tr key={`${v.target}|${v.raw}`} data-value={v.raw}>
+                  <td>{v.targetLabel}</td>
+                  <td>« {v.raw} »</td>
+                  <td>{v.count}</td>
+                  <td>
+                    <select aria-label={`Correspondance de « ${v.raw} » (${v.targetLabel})`} value={value} disabled={busy} onChange={(e) => void save(v, e.target.value)}>
+                      {auto ? <option value="__auto__">Automatique : {auto}</option> : <option value="__none__">— À choisir —</option>}
+                      {v.candidates.map((c) => (
+                        <option key={c.key} value={c.key}>
+                          {c.label}
+                        </option>
+                      ))}
+                      <option value="">(laisser vide)</option>
+                    </select>
+                    {!v.resolved && <div className="connectors-error">Sans correspondance</div>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </fieldset>
   );
 }

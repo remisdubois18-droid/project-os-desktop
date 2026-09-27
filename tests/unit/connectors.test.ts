@@ -18,13 +18,15 @@ import {
   readTarget,
   unfoldIcs,
   writeTarget,
+  sheetValueChoices,
   type SheetInput,
+  type SheetTable,
   type SheetLink,
   type ValueContext,
 } from '../../src/core/connectors';
-import { csvLines, readCsvCell } from '../../src/core/domain/csv';
+import { CsvVerbatim, csvLines, readCsvCell } from '../../src/core/domain/csv';
 import { findType } from '../../src/core/domain/method-model';
-import { readTable } from '../../src/core/imports';
+import { parseCsv, readTable, tableFromRecords } from '../../src/core/imports';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 
 const def: MethodDefinition = simpleMethod;
@@ -68,6 +70,11 @@ function table(rows: (string | number)[][]) {
   const t = readTable(csvLines(rows), ';');
   for (const r of t.rows) r.cells = r.cells.map(readCsvCell);
   return t;
+}
+
+/** Cellules d'un fichier rendu, cellules conservées à l'identique comprises (texte brut). */
+function plain(rows: unknown[][]): unknown[][] {
+  return rows.map((r) => r.map((c) => (c instanceof CsvVerbatim ? c.text : c)));
 }
 
 function input(over: Partial<SheetInput>): SheetInput {
@@ -234,8 +241,8 @@ describe('comparaison à trois points et maître par champ', () => {
       ['new_in_project', 'create', 'fill'],
     ]);
     const file = buildSheetFile({ table: null, config: CONFIG, ctx: { def, type: action, items: [a, b] }, rows: exportPlan.rows, itemFor: (r) => [a, b].find((x) => x.id === r.itemId) ?? null });
-    expect(file.headers).toEqual(['Référence', 'Titre', 'Échéance', 'Statut', 'Responsable']);
-    expect(file.rows).toEqual([
+    expect(plain(file.rows)).toEqual([
+      ['Référence', 'Titre', 'Échéance', 'Statut', 'Responsable'],
       [a.ref, 'Recenser les besoins', '01/10/2026', 'À faire', ''],
       [b.ref, 'Former', '', 'En cours', ''],
     ]);
@@ -249,10 +256,10 @@ describe('comparaison à trois points et maître par champ', () => {
     expect(r2).toMatchObject({ kind: 'new_in_file', status: 'create', decision: 'create', op: { kind: 'create', title: 'Nouvelle tâche', fields: { echeance: '2026-10-03' }, path: ['en_cours'] } });
     const created = item({ title: 'Nouvelle tâche', state: 'en_cours', fields: { echeance: '2026-10-03' } });
     const out = buildSheetFile({ table: t, config: CONFIG, ctx: { def, type: action, items: [a, created] }, rows: plan.rows, itemFor: (r) => (r.kind === 'new_in_file' ? created : a) });
-    expect(out.headers).toEqual(['Titre', 'Échéance', 'Statut', 'Commentaire', 'Référence', 'Responsable']);
     // Colonne non associée conservée ; titre remplacé par celui de Project OS (maître, première synchronisation) ;
     // références écrites ; colonnes manquantes ajoutées à la fin.
-    expect(out.rows).toEqual([
+    expect(plain(out.rows)).toEqual([
+      ['Titre', 'Échéance', 'Statut', 'Commentaire', 'Référence', 'Responsable'],
       ['Recenser les besoins', '01/10/2026', 'À faire', 'x', a.ref, ''],
       ['Nouvelle tâche', '03/10/2026', 'En cours', 'y', created.ref, ''],
     ]);
@@ -323,5 +330,72 @@ describe('agenda ICS (RFC 5545)', () => {
     expect(next.rows.find((x) => x.id === `event:${a.id}@project-os`)).toMatchObject({ status: 'update', changes: [{ label: 'Date', base: '15/10/2026', result: '18/10/2026' }] });
     expect(next.rows.find((x) => x.id === `event:${r.id}@project-os`)).toMatchObject({ status: 'remove' });
     expect(next.rows.find((x) => x.id === 'event:p1-cadrage@project-os')).toMatchObject({ status: 'unchanged' });
+  });
+});
+
+describe('relance : réécriture fidèle, identifiants tiers, correspondances de valeurs (C-J-5 à C-J-7)', () => {
+  /** Tableau lu comme le backend lit un fichier : enregistrements bruts conservés. */
+  function rawTable(text: string): SheetTable {
+    const parsed = parseCsv(text, ';');
+    return { ...tableFromRecords(parsed), raw: { records: parsed.records } };
+  }
+  const cfg: SpreadsheetConfig = {
+    typeKey: 'action',
+    idColumn: 'N°',
+    fields: [
+      { target: 'title', column: 'Intitulé', master: 'project' },
+      { target: 'field:echeance', column: 'Échéance', master: 'file' },
+      { target: 'state', column: 'Statut', master: 'file' },
+    ],
+  };
+
+  it('cellules conservées réécrites à l’identique (« -1,5 », « +33 … », formule, lignes vides, en-tête vide) ; seule la valeur changée diffère', () => {
+    const a = item({ title: 'Recenser', fields: { echeance: '2026-10-01' } });
+    const text = [
+      'N°;Intitulé;Échéance;Statut;Écart;Téléphone;;Note',
+      '',
+      `${a.ref};Recenser;01/10/2026;À faire;-1,5;+33 6 12 34 56 78;;=A1`,
+      '',
+      '',
+    ].join('\r\n');
+    const t = rawTable(text);
+    for (const r of t.rows) r.cells = r.cells.map(readCsvCell);
+    const links: SheetLink[] = [{ itemId: a.id, rowKey: a.ref, base: { title: 'Recenser', 'field:echeance': '2026-10-01', state: 'a_faire' } }];
+    const moved = { ...a, title: 'Recenser tout' };
+    const plan = planSheetSync(input({ config: cfg, table: t, items: [moved], links }));
+    expect(plan.rows[0]).toMatchObject({ status: 'update', fileOp: { kind: 'set', values: { title: 'Recenser tout' } } });
+    const out = buildSheetFile({ table: t, config: cfg, ctx: { def, type: action, items: [moved] }, rows: plan.rows, itemFor: () => moved });
+    expect(csvLines(out.rows)).toBe(text.replace('Recenser;', 'Recenser tout;'));
+  });
+
+  it('identifiants d’un autre outil : remplacement annoncé, référence d’origine gardée dans la provenance (données, pas le texte de l’import)', () => {
+    const a = item({ title: 'Recenser les besoins' });
+    const t = rawTable(['N°;Intitulé;Échéance;Statut', 'T-7;Recenser les besoins;;À faire', 'T-9;Former les agents;;À faire'].join('\r\n'));
+    const plan = planSheetSync(input({ first: true, config: cfg, table: t, items: [a] }));
+    const [matched, created] = plan.rows;
+    expect(matched!.warnings).toEqual(expect.arrayContaining([`Réécriture : l’identifiant « T-7 » de la colonne « N° » sera remplacé par la référence ${a.ref}.`]));
+    expect(created).toMatchObject({ kind: 'new_in_file', op: { kind: 'create', sourceLabel: 'echange.csv, ligne 3 (référence d’origine « T-9 »)' } });
+    expect(created!.warnings.join(' ')).toContain('« T-9 » sera remplacé par la référence Project OS de l’objet créé ; il reste dans la provenance');
+    expect([...matched!.warnings, ...created!.warnings].join(' ')).not.toContain('gardée dans sa provenance');
+  });
+
+  it('correspondances de valeurs : valeur inconnue signalée ; choix humain appliqué ; « laisser vide » explicite', () => {
+    const a = item({ title: 'Recenser' });
+    const t = rawTable([`N°;Intitulé;Échéance;Statut`, `${a.ref};Recenser;;Suspendue`].join('\r\n'));
+    const links: SheetLink[] = [{ itemId: a.id, rowKey: a.ref, base: { title: 'Recenser', 'field:echeance': null, state: 'a_faire' } }];
+    const before = planSheetSync(input({ config: cfg, table: t, items: [a], links }));
+    expect(before.rows[0]).toMatchObject({ status: 'error' });
+    expect(before.valueChoices).toEqual([expect.objectContaining({ target: 'state', raw: 'Suspendue', count: 1, automatic: null, mappedTo: null, resolved: false })]);
+    const mapped = { ...cfg, valueMappings: { state: { Suspendue: 'bloquee' } } };
+    const after = planSheetSync(input({ config: mapped, table: t, items: [a], links }));
+    expect(after.valueChoices[0]).toMatchObject({ mappedTo: 'bloquee', resolved: true });
+    expect(after.rows[0]).toMatchObject({ status: 'update', op: { path: ['bloquee'] } });
+    expect(sheetValueChoices({ def, type: action, items: [a] }, cfg, null)).toEqual([]);
+  });
+});
+
+describe('agenda : caractères de contrôle', () => {
+  it('retirés d’une valeur TEXT', () => {
+    expect(escapeText('a\u0000b\u0007c\u001fd\u007fe\tf')).toBe('abcde\tf');
   });
 });
