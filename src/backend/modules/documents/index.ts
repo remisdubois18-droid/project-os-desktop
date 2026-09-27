@@ -45,6 +45,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
 
 export const documentsModule: BackendModule = {
   id: 'documents',
+  // Documents gérés du projet, même si le type a perdu le trait `document` (EC-21).
+  hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM document_details WHERE project_id = ? LIMIT 1', projectId),
   migrations: documentsMigrations,
   createHandlers: createDocumentsHandlers,
 };

@@ -15,7 +15,7 @@ import { PhaseService } from '../modules/core/phases';
 import { ProjectMigrationService } from '../modules/core/project-migration';
 import { ProjectService } from '../modules/core/projects';
 import { ProposalService } from '../modules/core/proposals';
-import type { MethodBlockValidators } from '../modules/types';
+import type { MethodBlockValidators, ProjectDataProbes } from '../modules/types';
 import type { WorkspaceLock } from './lock';
 
 export interface RecordInput {
@@ -39,6 +39,8 @@ export class WorkspaceSession {
   private readonly lock: WorkspaceLock | null;
   /** Contrôleurs des blocs `modules.<id>` des méthodes, fournis par les modules installés (EC-15). */
   readonly methodBlockValidators: MethodBlockValidators;
+  /** Indicateurs de données par module pour un projet, fournis par les modules installés (EC-21). */
+  readonly projectDataProbes: ProjectDataProbes;
   private pending: ChangeNotice[] = [];
   private readonly listeners = new Set<(notices: ChangeNotice[]) => void>();
   private readonly services = new Map<string, unknown>();
@@ -52,6 +54,7 @@ export class WorkspaceSession {
     clock?: Clock;
     lock?: WorkspaceLock | null;
     methodBlockValidators?: MethodBlockValidators;
+    projectDataProbes?: ProjectDataProbes;
   }) {
     this.db = opts.db;
     this.info = opts.info;
@@ -60,6 +63,7 @@ export class WorkspaceSession {
     this.clock = opts.clock ?? (() => new Date());
     this.lock = opts.lock ?? null;
     this.methodBlockValidators = opts.methodBlockValidators ?? new Map();
+    this.projectDataProbes = opts.projectDataProbes ?? new Map();
   }
 
   now(): string {

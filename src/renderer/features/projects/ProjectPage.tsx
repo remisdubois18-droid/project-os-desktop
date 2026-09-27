@@ -54,6 +54,7 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
             project: detail.data.project,
             method: detail.data.method,
             items: items.data,
+            moduleData: detail.data.moduleData,
             openItem: (id) => setEditor({ mode: 'edit', itemId: id }),
             createItem: (typeKey, preset) => setEditor({ mode: 'create', typeKey, ...(preset ? { preset } : {}) }),
             showTab: (tabKey) => setTab(`tab:${tabKey}`),

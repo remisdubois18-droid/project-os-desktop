@@ -65,7 +65,8 @@ export class ProjectService {
 
   detail(id: string): ProjectDetail {
     const project = this.get(id);
-    return { project, method: this.s.methods.get(project.methodKey, project.methodVersion) };
+    const moduleData = Object.fromEntries([...this.s.projectDataProbes].map(([moduleId, probe]) => [moduleId, probe(this.s, project.id)]));
+    return { project, method: this.s.methods.get(project.methodKey, project.methodVersion), moduleData };
   }
 
   methodOf(project: Project): MethodDefinition {
