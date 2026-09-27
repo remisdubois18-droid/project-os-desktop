@@ -133,6 +133,7 @@ export declare function checkTracking(input: {
   fiches: Record<string, Fiche>;
   ahead?: Record<string, number>;
 }): Finding[];
+export declare function aggregateNameStatus(logOutput: string): ChangedPath[];
 export declare function nameStem(path: string): string;
 export declare function exportedNames(source: string): Set<string>;
 export declare function detectBranchOverlaps(input: {
