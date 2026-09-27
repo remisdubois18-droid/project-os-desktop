@@ -8,7 +8,7 @@
   documentaires (`documents.importTemplate`, `documents.library` ; décision R-16 : modèles génériques, anonymes, sans
   appartenance), historique (`history.*`), dialogues natifs (`shell.*`), utilitaire ZIP partagé
   `src/backend/util/zip.ts` (petits fichiers, réponse A-7), écriture CSV `src/core/domain/csv.ts` si besoin
-- **Session** : à consigner au lancement ; **responsable** au registre des responsabilités : ligne `UC38.extensions`
+- **Session** : `session_01ANMFnwm1563gqy1ZdHoxgW` (lancée le 2026-09-27 à 02:40Z) ; **responsable** au registre des responsabilités : ligne `UC38.extensions`
 - **Question au propriétaire déjà posée** : R-17 (extensions exécutant du code) ; ne pas la reposer, avancer sur les
   extensions déclaratives
 
@@ -106,3 +106,4 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 ## Journal
 
 - 2026-09-27 — fiche créée par la coordination (moment A de `docs/chantiers/controle/PROCEDURE.md`).
+- 2026-09-27 02:40 UTC — session `session_01ANMFnwm1563gqy1ZdHoxgW` lancée par la coordination depuis `12d9b60` (LIV-20260927-0240-I).
