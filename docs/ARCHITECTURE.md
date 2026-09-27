@@ -151,7 +151,7 @@ configuré dans le Studio ne demande aucune migration de schéma.
 - Rendu isolé : `contextIsolation`, `sandbox`, pas de `nodeIntegration`, politique CSP stricte, navigation et
   ouverture de fenêtres bloquées, expéditeur IPC vérifié.
 - Toute entrée de l'interface est validée par schéma ; l'ouverture de fichiers (`shell.openPath`) est limitée au
-  dossier de l'espace ouvert.
+  dossier de l'espace ouvert, sur le chemin réel (liens résolus : `src/backend/util/paths.ts`, écart EC-32).
 - Extensions (UC-38, chantier I) : **déclaratives seulement** en v1 — une extension apporte des méthodes (packs du
   Studio) et des modèles de documents, jamais de code ; toute nature, tout champ ou tout fichier exécutable est refusé
   avec explication (code exécutable : décision R-17 du propriétaire). Archive contrôlée avant toute écriture (chemins
