@@ -1,6 +1,7 @@
 /** Extensions déclaratives (UC-38) : manifeste, compatibilité, contrôle de l'archive, plan d'installation. */
 import { describe, expect, it } from 'vitest';
 import type { PackPreview } from '../../src/core/contracts/api/studio';
+import { METHOD_STATUS_LABELS } from '../../src/renderer/features/extensions/labels';
 import {
   buildInstallPlan,
   checkArchive,
@@ -302,13 +303,25 @@ describe('relance du moment C', () => {
       manifest: m,
       installed: null,
       methods: [{ contributionId: 'm1', preview: preview({ findings: [{ rule: 'unreachable_state' as never, severity: 'warning', path: 'workflows[0]', message: 'État inatteignable.' }] }), readError: null, ownVersions: [] }],
-      templates: [{ contributionId: 't1', inspection: { slots: 1, problems: [], notices: ['Emplacement répété.'], identifying: [] }, readError: null, existingTemplateId: null }],
+      templates: [{ contributionId: 't1', inspection: {
+            slots: 1,
+            problems: [],
+            remarks: [
+              { code: 'images', message: 'Le modèle contient des images (logo possible).' },
+              { code: 'identifying_metadata', message: 'Métadonnées identifiantes présentes.' },
+              { code: 'active_content', message: 'Contenu actif.' },
+            ],
+            identifying: [],
+          }, readError: null, existingTemplateId: null }],
     });
     expect(plan.findings.map((f) => [f.severity, f.code, f.contributionId])).toEqual([
       ['warning', 'method_simulation', 'm1'],
       ['info', 'template_notice', 't1'],
     ]);
     expect(plan.findings[0]!.message).toContain('État inatteignable.');
+    // Relance 2 : seules les images sont reprises ; contenu actif (constat bloquant à part) et métadonnées (copie
+    // anonymisée) ne sont pas répétés.
+    expect(plan.findings[1]!.message).toContain('images');
     expect(plan.contributions.map((c) => c.action)).toEqual(['add', 'add']);
   });
 });
@@ -325,5 +338,12 @@ describe('contenu actif des modèles (EC-31)', () => {
     expect(codes(plan.findings)).toEqual(['template_active_content']);
     expect(plan.findings[0]!.message).toContain('vbaProject.bin');
     expect(plan.contributions.map((c) => c.action)).toEqual(['add', 'refused']);
+  });
+});
+
+describe('libellés (C-I-13)', () => {
+  it('statut de méthode harmonisé avec le Studio', () => {
+    expect(METHOD_STATUS_LABELS.published).toBe('Publiée');
+    expect(METHOD_STATUS_LABELS.deprecated).toBe('Dépréciée');
   });
 });

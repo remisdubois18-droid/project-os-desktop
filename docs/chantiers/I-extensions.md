@@ -189,54 +189,69 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   lieu de `slug()`, nom de fichier attendu `templates/compte_rendu.docx`, `0527029`).
 - 2026-09-27 — correction : les questions I-1 à I-4 portaient « 03:05Z » alors que leur commit (`3dc77ae`) date de
   02:58:21Z ; l'heure du commit fait foi (mention ajoutée à chaque question).
+- 2026-09-27 — LIV-20260927-0339-I-EC31 reçu le 2026-09-27 à 03:39:13Z (dépôt de la notification ; `date -u` à la
+  lecture : 03:39:18Z) ; traité dans la section « Relance du 2026-09-27 », complément EC-31.
+- 2026-09-27 — LIV-20260927-0445-I-RELANCE2 reçu le 2026-09-27 à 04:45:45Z (dépôt de la notification ; `date -u` à la
+  lecture : 04:46:03Z) ; branche de coordination fusionnée dès réception ; traité dans la section « Relance 2 ».
+- 2026-09-27 — corrections (relance 2) : la vérification finale de la relance 1 était datée « vers 03:50Z », après son
+  commit `eb66349` (03:46:29Z), dont l'heure fait foi (NOUVEAU-R-2) ; le code 2 de `npm run overlaps -- --chantier I`
+  venait de la branche J introuvable localement (seule la branche de coordination avait été récupérée), pas du constat
+  `STATUT_CONTRADICTOIRE` (NOUVEAU-R-3) ; C-I-13 est désormais couvert par un test unitaire (NOUVEAU-R-6).
 
-## Compte rendu final (2026-09-27)
+## Compte rendu final (2026-09-27, mis à jour à la relance 2)
 
 **UC couvert** : UC-38 (installer et gérer une extension déclarative ; son absence n'empêche rien).
 
 **Résultats vérifiés**
-- Format `project-os/extension` v1 : archive ZIP (`.posext`, `.zip` accepté) avec `extension.json` lisible
-  (identifiant, nom, version semver, description, éditeur et licence SPDX facultatifs, compatibilité : version
-  minimale de l'application et versions de formats, permissions : aucune accordée en v1, contributions `method` et
-  `template` avec empreinte SHA-256). Refus expliqués : code déclaré (nature, champ ou fichier exécutable, R-17),
-  nature ou champ inconnu, fichier non déclaré, empreinte fausse, chemin non sûr, permission demandée, format ou
-  application trop anciens, version plus ancienne que celle installée, extension désactivée (réactiver d'abord).
-  Limites de taille (20 Mo de fichier, 200 entrées, 10 Mo par entrée, 50 Mo décompressés).
-- Inspection sans écriture (vérifiée : aucun événement, aucune méthode, aucun modèle, aucun fichier) ; installation
-  confirmée, refusée si le fichier a changé depuis l'inspection. Méthodes : uniquement `studio.readPack` /
+- Format `project-os/extension` v1 : archive ZIP (`.posext` provisoire tant que le nom du produit n'est pas décidé,
+  R-05 ; `.zip` accepté) avec `extension.json` lisible (identifiant, nom, version semver, description, éditeur et
+  licence SPDX facultatifs, compatibilité stricte : version minimale et versions de formats, permissions : aucune
+  accordée en v1, contributions `method` et `template` avec empreinte SHA-256). Refus expliqués : code déclaré
+  (nature, champ ou fichier exécutable), contenu actif d'un modèle (EC-31), nature ou champ inconnu (y compris dans
+  la compatibilité), fichier non déclaré ou en double, empreinte fausse, chemin non sûr, permission demandée, format
+  ou application trop anciens, version plus ancienne que celle installée, extension désactivée (réactiver d'abord).
+  Limites de taille testées (20 Mo de fichier, 200 entrées, 10 Mo par entrée, 50 Mo décompressés).
+- Inspection sans écriture (vérifiée) ; rapport avec les alertes de simulation des méthodes et les remarques des
+  modèles, sans doublon ; installation confirmée, refusée si le fichier a changé ; constats non bloquants montrés à
+  la confirmation conservés dans l'événement `extensions.installed`. Méthodes : uniquement `studio.readPack` /
   `studio.importPack`. Modèles : `documents.inspectFile` puis `documents.importTemplate` (bibliothèque de l'espace,
-  anonymisés, sans association, R-16). Réinstallation sans doublon ; nouvelle version = nouvelles versions de méthodes,
-  projets existants inchangés ; clé déjà utilisée hors de l'extension signalée ; conflit de version refusé, jamais
-  remplacé.
-- Gestion : désactivation motivée (`methods.deprecate`, archivage par `documents.updateTemplate`), réactivation limitée
-  à ce que la désactivation avait mis hors service (`methods.reinstate`) ; désinstallation = changement d'état,
-  aucune suppression (déclencheurs SQL interdisant la suppression). Origine lisible (`extensions.origins`, section).
-- Création d'une extension depuis l'espace (`studio.exportPack`, `documents.exportTemplateFile` avec anonymisation
-  proposée), contrôlée par les mêmes règles que l'inspection.
+  anonymisés, sans association ; `acceptActiveContent` jamais transmis). Réinstallation sans doublon ; nouvelle
+  version = nouvelles versions de méthodes, projets existants inchangés ; conflit refusé, jamais remplacé.
+- Gestion : désactivation motivée (`methods.deprecate`, motif borné par `METHOD_DEPRECATION_REASON_MAX` ; archivage
+  par `documents.updateTemplate`), réactivation limitée à ce que la désactivation avait mis hors service
+  (`methods.reinstate`) ; toute opération interrompue (installation, désactivation, réactivation, remise en service,
+  création) est tracée et se complète en la relançant (testé par échecs simulés) ; désinstallation = changement
+  d'état, aucune suppression. Origine affichée dans la section et, par la coordination (EC-29), dans le Studio,
+  l'assistant de projet et la bibliothèque des modèles.
+- Création d'une extension depuis l'espace : packs sans nom de profil (`anonymous`), cités dans l'historique de la
+  méthode (`forArchive`), modèles exportés par `documents.exportTemplateFile` (anonymisation proposée) ; un modèle à
+  contenu actif fait refuser la création sans rien écrire (même règle que l'inspection) ; le manifeste produit est
+  contrôlé par les règles du manifeste de l'inspection.
 - Interface : section « Extensions » (liste, détail avec origine et état de chaque contribution, installation en deux
   temps, désactivation, réactivation, désinstallation, création).
 
 **Fichiers** : `src/core/contracts/api/extensions.ts`, `src/core/extensions/{index,manifest,plan}.ts`,
 `src/backend/modules/extensions/{index,migrations,service}.ts` (migration `extensions.0001_registry`),
 `src/renderer/features/extensions/{index.tsx,ExtensionsPage.tsx,InstallDialog.tsx,CreateDialog.tsx,labels.ts,extensions.css}`,
-`tests/unit/extensions.test.ts` (19), `tests/integration/extensions.test.ts` (8), `tests/e2e/extensions.spec.ts` (2),
+`tests/unit/extensions.test.ts` (25), `tests/integration/extensions.test.ts` (17), `tests/e2e/extensions.spec.ts` (2),
 `tests/fixtures/extensions/builder.ts`, cette fiche.
 
-**Commandes exécutées** : `npm ci` ; `npm run verify` (base : 475 / 35 e2e ; final : 503 / 38 e2e, code 0) ;
-`npm run licenses` (code 0) ; `npm run overlaps -- --chantier I` (aucun chevauchement) ; tests ciblés à chaque tranche.
+**Commandes exécutées** (dernière fois : relance 2, voir sa section) : `npm ci` ; `npm run verify` ;
+`npm run licenses` ; `npm run overlaps -- --chantier I` ; tests ciblés à chaque tranche.
 
-**Limites** : l'origine « extension » n'apparaît que dans la section Extensions et dans le motif de dépréciation
-(I-1) ; journal avec identifiants bruts (I-2) ; une application sans le module ne peut pas ouvrir un espace où sa
-migration a été appliquée (règle générale du noyau pour une migration inconnue : « espace plus récent »), alors qu'un
-espace sans extension s'ouvre normalement avec le module (vérifié) ; installation non atomique entre contributions
-(chaque API écrit dans sa propre transaction) : une interruption est tracée, l'extension est marquée incomplète et une
-réinstallation la complète sans doublon ; pas de signature d'éditeur (l'empreinte garantit l'intégrité, pas
-l'identité) ; modèles seulement DOCX, versés en bibliothèque sans association.
+**Limites** : une application sans le module ne peut pas ouvrir un espace où sa migration a été appliquée (règle
+générale du noyau pour une migration inconnue) ; installation non atomique entre contributions (interruption tracée,
+extension marquée incomplète, réinstallation sans doublon) ; pas de signature d'éditeur (l'empreinte garantit
+l'intégrité, pas l'identité) ; modèles seulement DOCX, versés en bibliothèque sans association ; dossiers temporaires
+orphelins possibles si le processus est tué pendant une analyse (C-I-10, accepté) ; règle de chemin sûr à factoriser
+par la coordination (CH-29).
 
-**Décisions locales (réversibles, à confirmer)** : suffixe `.posext` ; refus d'une version plus ancienne ; refus
-d'installer sur une extension désactivée ; champs inconnus refusés plutôt qu'ignorés ; inspection non tracée (I-4).
+**Décisions locales** (hypothèses techniques réversibles consignées par la coordination) : suffixe `.posext` ; refus
+d'une version plus ancienne ; refus d'installer sur une extension désactivée ; champs inconnus refusés ; inspection
+non tracée (I-4, confirmée).
 
-**Questions ouvertes** : I-1, I-2, I-3, I-4 (aucune bloquante) ; R-17 (code exécutable) reste au propriétaire.
+**Questions ouvertes** : aucune de I (I-1 à I-4 traitées) ; R-17 (code exécutable et contenu actif dans les
+extensions) reste au propriétaire.
 
 ## Relance du 2026-09-27 (LIV-20260927-0327-I-RELANCE, revue du moment C)
 
@@ -252,7 +267,7 @@ d'installer sur une extension désactivée ; champs inconnus refusés plutôt qu
 | C-I-8 | Alertes de simulation de `studio.readPack` (avertissement/information) et remarques de `documents.inspectFile` (information) reprises dans le rapport | unitaire « C-I-8 » |
 | C-I-9 | Tests ajoutés : limites (entrée > 10 Mo, total > 50 Mo, > 200 entrées, fichier > 20 Mo), entrée en double, installation interrompue puis complétée sans doublon | intégration « C-I-9 » (2 tests) |
 | C-I-12 | Messages sans « R-17 » (référence en commentaire) | unitaire (refus du code) |
-| C-I-13 | Statut de méthode « Publiée » (au lieu de « En service ») | typecheck, e2e |
+| C-I-13 | Statut de méthode « Publiée » (au lieu de « En service ») | vérifié par lecture du code ; test unitaire « libellés (C-I-13) » ajouté en relance 2 |
 
 Hors périmètre (coordination) : C-I-6 (EC-31, un message dira comment reconnaître le contenu actif pour le rendre
 bloquant), C-I-10, C-I-11, C-I-14, C-I-16, C-I-17.
@@ -260,22 +275,39 @@ bloquant), C-I-10, C-I-11, C-I-14, C-I-16, C-I-17.
 **Vérifications** (après fusion de `origin/claude/cool-curie-c6snmd` jusqu'à `15b3b16`, tête `c59ae8b`) :
 `npm run verify` code 0 (vitest 524 réussis / 4 ignorés dont 23 unitaires et 12 d'intégration d'extensions ; e2e 41
 réussis) ; `npm run licenses` code 0 ; `npm run overlaps -- --chantier I` : aucun chevauchement, un seul constat
-`STATUT_CONTRADICTOIRE` attendu (README : I « intégré » alors que les commits de la relance ne le sont pas encore),
-d'où le verdict « vérification incomplète » (code 2), à lever par l'intégration.
+`STATUT_CONTRADICTOIRE` attendu (README : I « intégré » alors que les commits de la relance ne le sont pas encore) ;
+verdict « vérification incomplète » (code 2) dû en réalité à la branche J introuvable localement (voir journal,
+NOUVEAU-R-3).
 
 **Limites mises à jour** : dossiers temporaires orphelins possibles si le processus est tué pendant une analyse
 (C-I-10, accepté) ; contenu actif des DOCX non détecté tant que EC-31 n'est pas livré.
 
-**Complément EC-31** — LIV-20260927-0339-I-EC31 reçu le 2026-09-27 à 03:39:13Z (dépôt de la notification ; `date -u`
-à la lecture : 03:39:18Z). Branche de coordination fusionnée (`d7497d2`). À l'inspection, un `activeContent` non vide
+**Complément EC-31** (réception au journal). Branche de coordination fusionnée (`d7497d2`). À l'inspection, un `activeContent` non vide
 rendu par `documents.inspectFile` pour une contribution « modèle » est un constat **bloquant**
 (`template_active_content`, contribution refusée, liste affichée dans le rapport) ; l'installation ne transmet jamais
 `acceptActiveContent`. Vérifié : unitaire « contenu actif des modèles (EC-31) », intégration « un modèle à macros est
 un constat bloquant dès l'inspection » (rien n'est écrit), et `tests/integration/extension-active-content.test.ts` de la
 coordination (non modifié) toujours vert. La limite « contenu actif non détecté » ci-dessus est levée.
 
-**Vérification finale de la relance** (2026-09-27 vers 03:50Z, après fusion de `origin/claude/cool-curie-c6snmd`
+**Vérification finale de la relance** (commit `eb66349`, 2026-09-27T03:46:29Z, après fusion de `origin/claude/cool-curie-c6snmd`
 jusqu'à `2116ca2` — EC-31 et EC-20 compris —, tête `c3aff75`) : `npm run verify` code 0 (vitest 532 réussis /
 4 ignorés, e2e 42 réussis) ; `npm run licenses` code 0 ; `npm run overlaps -- --chantier I` : aucun chevauchement,
-seul constat `STATUT_CONTRADICTOIRE` attendu (commits de la relance non encore intégrés ; verdict « vérification
-incomplète », code 2, à lever par l'intégration). Aucune question ouverte de I ; R-17 reste au propriétaire.
+seul constat `STATUT_CONTRADICTOIRE` attendu (commits de la relance non encore intégrés) ; verdict « vérification
+incomplète » (code 2) dû à la branche J introuvable localement, pas à ce constat (NOUVEAU-R-3). Aucune question ouverte de I ; R-17 reste au propriétaire.
+
+## Relance 2 du 2026-09-27 (LIV-20260927-0445-I-RELANCE2, revue du moment C de la relance 1)
+
+| Constat | Correctif | Vérification |
+|---|---|---|
+| C-I-8 | `remarks` lues au lieu de `notices` ; `active_content` (constat bloquant à part) et `identifying_metadata` (copie anonymisée) non répétés ; `images` repris ; constats non bloquants (attention et information) inscrits dans `extensions.installed` (`data.findings`) | unitaire « C-I-8 » ; intégration « C-I-8 » |
+| NOUVEAU-R-5 | `METHOD_DEPRECATION_REASON_MAX` importé du contrat du noyau | unitaire « C-I-4 » |
+| NOUVEAU-R-10 | `forArchive` = archive visée transmis à `studio.exportPack` ; échec de l'archive tracé (`extensions.create_failed`) | intégration « NOUVEAU-R-10 » |
+| NOUVEAU-R-8 | Création : chaque modèle exporté inspecté ; contenu actif → refus sans rien écrire (modèles contrôlés avant tout export de méthode), liste des modèles et invitation à les retirer ; phrase de la fiche corrigée | intégration « NOUVEAU-R-8 » |
+| NOUVEAU-R-9 | « Code exécutable : aucun signalé » seulement sans constat de code ou de contenu actif ; sinon mention exacte | e2e `extensions.spec.ts` (deux cas) |
+| NOUVEAU-R-4 | — (comportement déjà en place) | intégration « NOUVEAU-R-4 » : échecs simulés de `methods.reinstate` (réactivation, réinstallation), état conservé, reprise complète |
+| NOUVEAU-R-2, -3, -6, -7 | Fiche : heure du commit, cause réelle du code 2, test du libellé, compte rendu à jour, accusé EC-31 au journal | relecture |
+
+**Vérifications** (après `git fetch --all --prune` et fusion de `origin/claude/cool-curie-c6snmd`, tête `60d0906`,
+2026-09-27T04:48:33Z) : `npm run verify` code 0 (vitest 575 réussis / 4 ignorés ; e2e 43 réussis) ;
+`npm run licenses` code 0 ; `npm run overlaps -- --chantier I` code 0, « aucun chevauchement trouvé » (seul constat :
+`STATUT_CONTRADICTOIRE` attendu, commits de la relance 2 non encore intégrés).
