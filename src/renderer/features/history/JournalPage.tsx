@@ -40,6 +40,7 @@ export const ACTION_LABELS: Record<string, string> = {
   archived: 'Archivage',
   unarchived: 'Sortie des archives',
   'backup.created': 'Sauvegarde',
+  'backup.restored_as_copy': 'Restauration comme copie',
   'data.exported': 'Export des données',
   lock_taken_over: 'Reprise de l’espace',
 };
@@ -84,6 +85,7 @@ function fieldLabel(field: string): string {
   if (field === 'title') return 'Titre';
   if (field === 'state') return 'État';
   if (field === 'name') return 'Nom';
+  if (field === 'id') return 'Identifiant';
   return field.replace(/^fields\./, '');
 }
 

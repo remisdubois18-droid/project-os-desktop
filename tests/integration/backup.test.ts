@@ -159,6 +159,70 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     expect(again.createdBy).toBe('Dominique');
   });
 
+  it('restaure comme copie : nouvel identifiant, nom distinct, données et historique conservés, copie tracée (R-14, EC-35)', async () => {
+    const r = root();
+    const source = join(r, 'espaces', 'source');
+    const app = makeApp(r, 'poste1', BACKEND_MODULES, 'Camille');
+    await populate(app, source);
+    const before = await snapshot(app);
+    const filesBefore = filesOf(source);
+    const archive = join(r, 'sorties', 'sauvegarde.posbackup');
+    const info = await app.call('backup.create', { destination: archive });
+
+    // L'original reste ouvert : deux copies de la même sauvegarde, nom par défaut puis nom choisi.
+    const c1 = await app.call('backup.restore', { path: archive, directory: join(r, 'copies', 'c1'), copy: {} });
+    const c2 = await app.call('backup.restore', { path: archive, directory: join(r, 'copies', 'c2'), copy: { name: '  Espace de reprise  ' } });
+    expect(c1.copiedFrom).toEqual({ id: before.workspace.id, name: 'Espace à sauvegarder' });
+    expect(c1.workspace.name).toBe('Espace à sauvegarder (copie)');
+    expect(c2.workspace.name).toBe('Espace de reprise');
+    expect(new Set([before.workspace.id, c1.workspace.id, c2.workspace.id]).size).toBe(3);
+    expect(readdirSync(join(r, 'copies')).sort()).toEqual(['c1', 'c2']);
+    expect(JSON.parse(readFileSync(join(r, 'copies', 'c1', 'project-os-workspace.json'), 'utf8')).id).toBe(c1.workspace.id);
+    // La sauvegarde n'est pas modifiée : elle reste restaurable à l'identique.
+    expect((await app.call('backup.inspect', { path: archive })).workspace.id).toBe(before.workspace.id);
+    const identical = await app.call('backup.restore', { path: archive, directory: join(r, 'copies', 'identique') });
+    expect(identical).toMatchObject({ workspace: { id: before.workspace.id, name: 'Espace à sauvegarder' }, copiedFrom: null });
+
+    // Copie ouverte : mêmes données et fichiers, nouvelle identité, historique complet plus l'inscription de la copie.
+    const opened = await app.call('workspace.open', { directory: c1.directory });
+    expect(opened).toMatchObject({ id: c1.workspace.id, name: 'Espace à sauvegarder (copie)' });
+    const after = await snapshot(app);
+    expect({ ...after, history: undefined, workspace: undefined }).toEqual({ ...before, history: undefined, workspace: undefined });
+    expect(after.workspace).toEqual({ ...before.workspace, id: c1.workspace.id, name: 'Espace à sauvegarder (copie)' });
+    expect(after.history.slice(1)).toEqual(before.history);
+    expect(after.history[0]).toMatchObject({
+      action: 'backup.restored_as_copy',
+      entityKind: 'workspace',
+      entityId: c1.workspace.id,
+      actorName: 'Camille',
+      projectId: null,
+      changes: [
+        { field: 'id', before: before.workspace.id, after: c1.workspace.id },
+        { field: 'name', before: 'Espace à sauvegarder', after: 'Espace à sauvegarder (copie)' },
+      ],
+      data: { source: { id: before.workspace.id, name: 'Espace à sauvegarder' }, backup: { fileName: 'sauvegarde.posbackup', createdAt: info.createdAt, reason: 'manual' } },
+    });
+    expect(filesOf(c1.directory)).toEqual(filesBefore);
+    expect(await app.call('backup.auditIntegrity')).toMatchObject({ ok: true, missing: 0 });
+    // La copie est pleinement utilisable et se sauvegarde sous sa nouvelle identité.
+    await app.call('items.create', { projectId: before.projects[0]!.id, typeKey: 'action', title: 'Dans la copie' });
+    const copyBackup = await app.call('backup.create', { destination: join(r, 'sorties', 'copie.posbackup') });
+    expect(copyBackup.workspace).toMatchObject({ id: c1.workspace.id, name: 'Espace à sauvegarder (copie)' });
+
+    // Seconde copie et original : chacun garde son identité, rien de la copie n'a touché l'original.
+    expect(await app.call('workspace.open', { directory: c2.directory })).toMatchObject({ id: c2.workspace.id, name: 'Espace de reprise' });
+    const original = await app.call('workspace.open', { directory: source });
+    expect(original).toMatchObject({ id: before.workspace.id, name: 'Espace à sauvegarder' });
+    const items = await app.call('items.list', { projectId: before.projects[0]!.id, includeDeleted: true });
+    expect(items.some((i) => i.title === 'Dans la copie')).toBe(false);
+    const recent = await app.call('workspace.recent');
+    expect(recent.map((w) => w.name).sort()).toEqual(['Espace de reprise', 'Espace à sauvegarder', 'Espace à sauvegarder (copie)']);
+
+    // Nom vide refusé par le contrat ; échec de copie : rien ne subsiste.
+    await expect(app.call('backup.restore', { path: archive, directory: join(r, 'copies', 'c3'), copy: { name: '   ' } })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(existsSync(join(r, 'copies', 'c3'))).toBe(false);
+  });
+
   it('restaure dans un dossier vide existant ; refuse un dossier non vide, un fichier ou l’espace ouvert', async () => {
     const r = root();
     const source = join(r, 'espaces', 'source');
@@ -388,6 +452,16 @@ describe('sauvegarde automatique avant migration (crochet beforeMigrate)', () =>
     // La sauvegarde automatique se restaure avec la version d'avant la migration.
     const restored = join(r, 'retour-arriere');
     await v3.call('backup.restore', { path: autos[0]!.path, directory: restored });
+    // Comme copie (EC-35) : la base d'avant la migration reçoit sa nouvelle identité, puis la migration s'applique
+    // à l'ouverture de la copie.
+    const copy = await v3.call('backup.restore', { path: autos[0]!.path, directory: join(r, 'copie-avant-migration'), copy: {} });
+    const copyInfo = await v3.call('workspace.open', { directory: copy.directory });
+    expect(copyInfo).toMatchObject({ id: copy.workspace.id, name: `${inspected.workspace.name} (copie)` });
+    expect(copyInfo.id).not.toBe(inspected.workspace.id);
+    expect(copyInfo.modules).toContain('demo');
+    const copyEvents = await v3.call('history.list', { limit: 1000 });
+    expect(copyEvents[0]).toMatchObject({ action: 'backup.restored_as_copy', entityId: copy.workspace.id });
+    expect(copyEvents.slice(1)).toEqual(eventsV1);
     v3.dispose();
     const old = makeApp(r, 'poste2');
     const reopened = await old.call('workspace.open', { directory: restored });

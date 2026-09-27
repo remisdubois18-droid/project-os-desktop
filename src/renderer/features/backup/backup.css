@@ -61,6 +61,33 @@
 .backup-restore-form .input-row input {
   flex: 1;
 }
+.backup-restore-mode {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  margin: 0 0 12px;
+  display: grid;
+  gap: 8px;
+}
+.backup-restore-mode legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.backup-restore-mode .hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 0;
+}
+.backup-restore-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.backup-restore-radios label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
 .backup-progress {
   margin: 12px 0;
   padding: 12px;

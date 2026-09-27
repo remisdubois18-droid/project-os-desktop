@@ -29,8 +29,16 @@ export const backupParams = {
   'backup.create': z.strictObject({ destination: filePath }),
   /** Contrôle complet d'une archive sans rien modifier (format, empreintes, base, migrations). */
   'backup.inspect': z.strictObject({ path: filePath }),
-  /** Restaure une archive dans un dossier vide ou inexistant ; n'ouvre pas l'espace restauré. */
-  'backup.restore': z.strictObject({ path: filePath, directory: filePath }),
+  /**
+   * Restaure une archive dans un dossier vide ou inexistant ; n'ouvre pas l'espace restauré. Sans `copy` : à
+   * l'identique (même identifiant d'espace). Avec `copy` : comme copie (R-14, écart EC-35) — nouvel identifiant,
+   * nom distinct (`copy.name`, sinon « <nom> (copie) »), historique conservé et restauration inscrite au journal.
+   */
+  'backup.restore': z.strictObject({
+    path: filePath,
+    directory: filePath,
+    copy: z.strictObject({ name: z.string().trim().min(1).max(120).optional() }).optional(),
+  }),
   /** Export JSON lisible et documenté de toutes les données de l'espace ouvert (format `project-os/export` v1). */
   'backup.exportData': z.strictObject({ destination: filePath }),
   /** Sauvegardes automatiques créées avant migration dans l'espace ouvert (plus récentes d'abord). */
@@ -92,8 +100,11 @@ export interface BackupInspection extends BackupInfo {
 
 export interface RestoreResult {
   directory: string;
+  /** Espace restauré : pour une copie, son nouvel identifiant et son nom. */
   workspace: { id: string; name: string };
   summary: BackupSummary;
+  /** Restauration comme copie : espace d'origine décrit par la sauvegarde ; `null` pour une restauration à l'identique. */
+  copiedFrom: { id: string; name: string } | null;
 }
 
 export interface ExportResult {
