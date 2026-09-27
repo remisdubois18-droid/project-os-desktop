@@ -16,7 +16,7 @@
 
 - **Extensions déclaratives seulement** en V1 : une extension apporte du **contenu** (méthodes, modèles documentaires
   génériques), jamais du code. Une extension qui déclare du code, un script ou une capacité inconnue est **refusée avec
-  une explication** (le code exécutable relève d'une décision du propriétaire, question à consigner).
+  une explication** (le code exécutable relève d'une décision du propriétaire : question R-17, déjà posée).
 - **Manifeste** `project-os/extension` v1, lisible par un humain : identifiant stable, nom, version (semver),
   description, éditeur facultatif (texte libre, aucune identité imposée), licence facultative (identifiant SPDX),
   compatibilité (version minimale de l'application, versions de formats), **capacités** apportées (liste typée des
@@ -27,20 +27,21 @@
   chaque étape est tracée dans l'historique.
 - **Aucun retrait automatique** : désactiver, désinstaller ou remplacer une extension ne supprime ni méthode, ni
   version de méthode, ni modèle, ni donnée de l'utilisateur. Une contribution utilisée reste disponible et indique son
-  origine (« issue de l'extension X »). Retirer une contribution est un choix explicite, un par un.
+  origine (« issue de l'extension X »).
 - **Pas de remplacement silencieux** : une nouvelle version d'extension apporte de nouvelles versions de méthodes
   (les projets existants restent sur leur version, migration explicite UC-14) ; une clé déjà utilisée par une méthode
   de l'espace est signalée à l'inspection.
 - **Réutilisation imposée, jamais de réécriture** (revue indépendante du lancement, 2026-09-27) :
   - une contribution « méthode » est un fichier `project-os/method-pack` v1, inspecté et installé **uniquement** par
-    `studio.readPack` et `studio.importPack` (appelés par l'API depuis le module, la frontière interdit d'importer le
-    module Studio) ; le champ `dependencies` des packs reste vide en v1 ;
+    `studio.readPack` et `studio.importPack` (appelés par l'API depuis le module, `ctx.app.call(…)`, la frontière
+    interdisant d'importer le module Studio ; si cet appel pose problème, c'est une demande au coordinateur, jamais une
+    copie de `installState`) ; le champ `dependencies` des packs reste vide en v1 ;
   - empreintes par `src/backend/util/hash.ts`, versions par `src/core/domain/semver.ts`, archive par
     `src/backend/util/zip.ts` (petits fichiers) ;
-  - un modèle documentaire est installé par `documents.importTemplate` ; l'anonymisation d'un modèle à la création
-    d'une extension utilise les fonctions de `src/core/documents/library.ts` (`anonymizePart`,
-    `findIdentifyingMetadata`) ; une origine « extension » des modèles ou des méthodes est une **demande** au
-    coordinateur (contrats de D et du noyau), pas une modification de ces fichiers ;
+  - un modèle documentaire est installé par `documents.importTemplate` ; à la création d'une extension, le fichier
+    d'un modèle est obtenu par `documents.exportTemplateFile` (copie fidèle ou anonymisée par l'adaptateur de D ;
+    contre-revue, NOUVEAU-3), sans réécrire l'anonymisation ; une origine « extension » des modèles ou des méthodes
+    est une **demande** au coordinateur (contrats de D et du noyau), pas une modification de ces fichiers ;
   - **désactiver** une contribution méthode = `methods.deprecate` motivé, **réactiver** = `methods.reinstate` ;
     désactiver un modèle = son archivage (`documents.updateTemplate`) ; aucune API ne supprime une version publiée
     ni un modèle : il n'y a pas de « retrait » de contribution en v1.
@@ -72,7 +73,8 @@ méthodes ou de modèles), avec un contournement si possible.
 1. **Format et inspection** : manifeste validé (champs obligatoires, semver, compatibilité, empreintes, contributions
    connues), fichier d'extension lu sans dépendance ; rapport d'inspection lisible (ce qui sera ajouté, ce qui existe
    déjà, ce qui est refusé et pourquoi).
-2. **Installation confirmée** : méthodes importées comme versions immuables (par les API de packs ou de méthodes),
+2. **Installation confirmée** : méthodes importées comme versions immuables (uniquement par `studio.readPack` et
+   `studio.importPack`),
    modèles documentaires ajoutés à la bibliothèque de l'espace ; table du module : extensions installées, version,
    contributions et leur origine ; réinstallation de la même version sans doublon.
 3. **Gestion** : liste des extensions (version, capacités, permissions, compatibilité, état), désactivation et

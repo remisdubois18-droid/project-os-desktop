@@ -26,3 +26,19 @@ Contrôle automatique : `--chantier I` et `--chantier J` sans constat (code 0), 
 Les demandes de contrat de I puis de J (origine de méthode, libellés d'historique…) sont traitées une à une par la
 coordination. Non vérifié par la revue : fusions à blanc (branches inexistantes au moment A), `npm run verify`
 (lancé ensuite par la coordination).
+
+## Contre-revue ciblée (sur `4fd6cbf`)
+
+Verdict : **chevauchement à résoudre** pour quelques parties restreintes ; tout le reste levé ou tranché
+(NOUVEAU-1, -4, -5, -9, -10, -11 et CH-16 entièrement).
+
+| Constat | Objet | Décision de la coordination |
+|---|---|---|
+| NOUVEAU-12 | Copie privée de `roleDate` restée dans `src/core/domain/baselines.ts` ; variantes dans la préparation des réunions et les vues | Toutes routées par `roleDate` / `roleValue` du noyau ; CH-25 complété |
+| NOUVEAU-7 (reste) | L'onglet de projet conditionnel de J supposait l'écart EC-21 | Fiche J : section d'espace seule tant que EC-21 n'est pas livré |
+| NOUVEAU-3 (reste) | La copie anonymisée d'un DOCX existe dans l'adaptateur de D (`anonymizedCopy`), inaccessible à I | Nouvelle API `documents.exportTemplateFile` (copie fidèle ou anonymisée par l'adaptateur de D), test d'intégration ; fiche I l'impose |
+| NOUVEAU-2 (reste) | Phrase contradictoire sur le retrait d'une contribution | Supprimée de la fiche I |
+| Rédaction | Questions déjà posées, exemple de demande déjà réalisé, « API de packs ou de méthodes » | Fiches alignées (R-17, R-18 ; `studio.readPack`/`importPack` uniquement) |
+| NOUVEAU-6 (reste) | Deux règles de relecture CSV | Tranché : l'import lit les fichiers d'autres outils tels quels, J relit ses propres fichiers par `readCsvCell` ; toute correction dans `csv.ts` par la coordination ; registre complété |
+| CH-26 (précision) | Explication des contrôles dans l'analyse de J | Fiche J : fonctions pures du noyau imposées, aucun rejeu en transaction annulée |
+

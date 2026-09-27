@@ -369,6 +369,11 @@ export const MethodDefinitionSchema = z.strictObject({
   description: z.string().max(5000),
   /** Champs supplémentaires de la fiche projet. */
   projectFields: z.array(FieldDefSchema),
+  /**
+   * Mise en page de la fiche projet (UC-08, écart EC-10, réponse D-B1) : sections sur les champs de projet, même
+   * forme que `ObjectTypeDef.form`. Absente : champs dans l'ordre de `projectFields`. Présentation seulement.
+   */
+  projectForm: FormLayoutSchema.optional(),
   objectTypes: z.array(ObjectTypeSchema),
   workflows: z.array(WorkflowSchema),
   phases: z.array(PhaseSchema),

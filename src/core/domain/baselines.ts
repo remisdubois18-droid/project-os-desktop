@@ -2,19 +2,9 @@
 import type { BaselineComparison, BaselineItem, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { jsonEqual } from './canonical';
-import { dayNumber, isIsoDate } from './dates';
+import { dayNumber } from './dates';
 import { displayValue } from './fields';
-import { findState, findType, findWorkflow } from './method-model';
-
-function roleDate(def: MethodDefinition, item: Item, ...roles: ('start' | 'due' | 'date')[]): string | null {
-  const type = findType(def, item.typeKey);
-  for (const r of roles) {
-    const key = type?.roles?.[r];
-    const v = key ? item.fields[key] : undefined;
-    if (isIsoDate(v)) return v;
-  }
-  return null;
-}
+import { findState, findType, findWorkflow, roleDate } from './method-model';
 
 export function snapshotItems(def: MethodDefinition, items: Item[]): BaselineItem[] {
   return items
@@ -26,8 +16,8 @@ export function snapshotItems(def: MethodDefinition, items: Item[]): BaselineIte
       title: i.title,
       state: i.state,
       phase: i.phase,
-      start: roleDate(def, i, 'start', 'date'),
-      due: roleDate(def, i, 'due', 'date'),
+      start: roleDate(findType(def, i.typeKey), i.fields, 'start', 'date'),
+      due: roleDate(findType(def, i.typeKey), i.fields, 'due', 'date'),
       fields: i.fields,
     }));
 }

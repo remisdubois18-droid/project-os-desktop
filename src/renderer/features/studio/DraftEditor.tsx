@@ -16,7 +16,9 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { projectLayoutType, withProjectFields, withProjectForm } from '../../../core/studio/form-layout';
 import { FieldsEditor } from './FieldsEditor';
+import { FormLayoutEditor } from './FormLayoutEditor';
 import { ModulesEditor } from './ModulesEditor';
 import { FindingsList, Sandbox } from './SimulationPanel';
 import { TypesEditor } from './TypesEditor';
@@ -412,8 +414,12 @@ export function DraftEditor({
               idBase={['projectFields']}
               types={def.objectTypes}
               scopeLabel="fiche projet"
-              onChange={(projectFields) => setDef({ ...def, projectFields })}
+              onChange={(projectFields) => setDef(withProjectFields(def, projectFields))}
             />
+            <section aria-label="Mise en page de la fiche projet">
+              <h3>Mise en page de la fiche projet</h3>
+              <FormLayoutEditor type={projectLayoutType(def)} ti={-1} idBase={['projectForm']} onChange={(edited) => setDef(withProjectForm(def, edited))} />
+            </section>
           </div>
         )}
         {tab === 'types' && <TypesEditor def={def} onChange={setDef} selected={typeIndex} onSelect={setTypeIndex} />}

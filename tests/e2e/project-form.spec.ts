@@ -1,0 +1,70 @@
+/**
+ * Écart EC-10 (réponse D-B1) dans l'application assemblée : le Studio organise la fiche projet en sections avec
+ * l'éditeur de sections existant ; après publication, la « Fiche projet » d'un projet présente ces sections, une
+ * section repliée s'ouvre sur erreur, rien n'est masqué ; la mise en page est conservée après relance.
+ */
+import { expect, test } from '@playwright/test';
+import { join } from 'node:path';
+import { launch, sandbox, shot } from './app';
+
+test('fiche projet en sections : Studio, publication, projet, relance', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Fiches');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Fiches'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  const dialog = page.getByRole('dialog');
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+
+  // Studio : copie de la méthode simple, fiche projet organisée en deux sections.
+  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
+  await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await page.getByRole('tab', { name: 'Champs du projet' }).click();
+  const layout = page.getByRole('region', { name: 'Mise en page de la fiche projet' });
+  await layout.getByRole('button', { name: 'Organiser en sections' }).click();
+  await layout.getByLabel('Intitulé de la nouvelle section').fill('Calendrier');
+  await layout.getByLabel('Premier champ de la section').selectOption({ label: 'Date de début' });
+  await layout.getByRole('button', { name: 'Ajouter la section' }).click();
+  await layout.getByLabel('Section du champ Date de fin prévue').selectOption({ label: 'Calendrier' });
+  const calendrier = layout.getByRole('group', { name: 'Section Calendrier' });
+  await calendrier.getByLabel('Repliée à l’ouverture').check();
+  await expect(calendrier.getByRole('list', { name: 'Champs de la section Calendrier' })).toHaveText(/Date de début.*Date de fin prévue/s);
+  await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
+  await shot(page, 'ec10-01-studio');
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+  await page.getByRole('button', { name: 'Publier…' }).click();
+  await dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0' }).click();
+  await expect(page.getByRole('heading', { name: /Méthode simple \(copie\) v1\.0\.0/ })).toBeVisible();
+
+  // Projet sur la copie : la fiche projet présente les sections ; la section repliée reste lisible.
+  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple \(copie\)/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet en sections');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  const general = page.locator('fieldset.form-section[data-section="informations_generales"]');
+  await expect(general.locator('legend')).toHaveText('Informations générales');
+  await expect(general.getByLabel('Objectif')).toBeVisible();
+  const folded = page.locator('details.form-section[data-section="calendrier"]');
+  await expect(folded.locator('summary')).toHaveText('Calendrier');
+  await expect(folded).not.toHaveAttribute('open', '');
+  await folded.locator('summary').click();
+  await folded.getByLabel('Date de fin prévue').fill('2026-12-31');
+  await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
+  await expect(page.getByText('Fiche projet enregistrée')).toBeVisible();
+  await shot(page, 'ec10-02-fiche');
+  await app.close();
+
+  // Relance : mise en page et valeur conservées.
+  ({ app, page } = await launch(s));
+  await page.getByRole('button', { name: 'Projet en sections' }).first().click();
+  await page.getByRole('tab', { name: 'Fiche projet' }).click();
+  const again = page.locator('details.form-section[data-section="calendrier"]');
+  await again.locator('summary').click();
+  await expect(again.getByLabel('Date de fin prévue')).toHaveValue('2026-12-31');
+  await app.close();
+});

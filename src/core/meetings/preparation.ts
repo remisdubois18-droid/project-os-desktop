@@ -8,7 +8,7 @@ import type { Item, Link, Proposal } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { addDays, formatDateFr, isIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
-import { findState, findType, findWorkflow, roleField, roleValue, stateCategory } from '../domain/method-model';
+import { findState, findType, findWorkflow, roleDate, roleField, roleValue, stateCategory } from '../domain/method-model';
 
 /** Horizon « proche de l'échéance », en jours après la date de référence. */
 export const DUE_SOON_DAYS = 14;
@@ -29,8 +29,7 @@ export interface PreparationInput {
 }
 
 export function meetingDate(method: MethodDefinition, item: Item): string | null {
-  const v = roleValue(findType(method, item.typeKey), 'date', item.fields);
-  return isIsoDate(v) ? v : null;
+  return roleDate(findType(method, item.typeKey), item.fields, 'date');
 }
 
 function isMeeting(method: MethodDefinition, item: Item): boolean {

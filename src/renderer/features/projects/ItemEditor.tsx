@@ -2,7 +2,7 @@
  * Fiche d'un objet (création ou modification) : champs configurés, statut et transitions
  * expliquées, provenance et historique. Même fiche quelle que soit la vue d'origine (UC-16).
  */
-import { Fragment, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import type { FieldValue, HistoryEvent, Item, MethodVersionRecord, TransitionOption } from '../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { applyFormulas } from '../../../core/domain/expressions';
@@ -15,6 +15,7 @@ import { FieldInput } from '../../components/FieldInput';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { moduleSummary } from './history-text';
+import { FormSections } from './FormSections';
 import { StateBadge } from './StateBadge';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
@@ -263,42 +264,23 @@ export function ItemEditor({
               </select>
             </FormField>
           )}
-          {formSections(type).map((section) => {
-            const grid = (
-              <div className="form-grid">
-                {section.fields.map((f) => (
-                  <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
-                    <FormField label={f.label} htmlFor={`item-f-${f.key}`} required={f.required} hint={f.description} error={issues.get(`fields.${f.key}`)}>
-                      <FieldInput
-                        def={f}
-                        id={`item-f-${f.key}`}
-                        value={currentValues[f.key]}
-                        onChange={(v) => setValues({ ...currentValues, [f.key]: v })}
-                        referenceOptions={referenceOptions(f.refType)}
-                      />
-                    </FormField>
-                  </div>
-                ))}
+          <FormSections
+            sections={formSections(type)}
+            hasError={(f) => issues.has(`fields.${f.key}`)}
+            renderField={(f) => (
+              <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
+                <FormField label={f.label} htmlFor={`item-f-${f.key}`} required={f.required} hint={f.description} error={issues.get(`fields.${f.key}`)}>
+                  <FieldInput
+                    def={f}
+                    id={`item-f-${f.key}`}
+                    value={currentValues[f.key]}
+                    onChange={(v) => setValues({ ...currentValues, [f.key]: v })}
+                    referenceOptions={referenceOptions(f.refType)}
+                  />
+                </FormField>
               </div>
-            );
-            if (section.label === null) return <Fragment key={section.key}>{grid}</Fragment>;
-            const description = section.description && <p className="small muted">{section.description}</p>;
-            // Une section repliée s'ouvre d'elle-même si l'un de ses champs est en erreur.
-            const hasError = section.fields.some((f) => issues.has(`fields.${f.key}`));
-            return section.collapsed ? (
-              <details key={section.key} className="form-section" data-section={section.key} open={hasError || undefined}>
-                <summary>{section.label}</summary>
-                {description}
-                {grid}
-              </details>
-            ) : (
-              <fieldset key={section.key} className="form-section" data-section={section.key}>
-                <legend>{section.label}</legend>
-                {description}
-                {grid}
-              </fieldset>
-            );
-          })}
+            )}
+          />
         </form>
         {item && (
           <aside className="editor-side" aria-label="Statut et historique">
