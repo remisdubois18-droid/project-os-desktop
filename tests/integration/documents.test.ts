@@ -686,3 +686,48 @@ describe('demandes de la coordination (LIV-20260927-D-REP)', () => {
     await expect(app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: src, title: 'X', origin: { kind: 'import', importId: '', sourceLabel: 'x' } })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });
+
+describe('contenu actif d’un modèle (écart EC-31)', () => {
+  const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const activeDocx = (name: string) =>
+    writeDocx(join(env.root, name), undefined, 'Référence {{reference}}', [
+      { name: 'word/vbaProject.bin', text: 'code' },
+      {
+        name: 'word/_rels/settings.xml.rels',
+        text: `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/attachedTemplate" Target="http://exemple.invalid/modele.dotm" TargetMode="External"/></Relationships>`,
+      },
+    ]);
+
+  it('inspection : signalé ; import refusé sans confirmation, sans rien écrire ; accepté explicitement, tracé et visible', async () => {
+    const path = activeDocx('actif.docx');
+    const inspection = await app.call('documents.inspectFile', { sourcePath: path });
+    expect(inspection.activeContent).toEqual([
+      'Macros (word/vbaProject.bin) : du code que le traitement de texte peut exécuter.',
+      'Ressource externe chargée à l’ouverture (modèle attaché : http://exemple.invalid/modele.dotm).',
+    ]);
+    expect((await app.call('documents.inspectFile', { sourcePath: templatePath })).activeContent).toEqual([]);
+
+    const before = (await app.call('documents.listTemplates', { includeArchived: true })).length;
+    await expect(app.call('documents.importTemplate', { sourcePath: path, name: 'Actif' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: { activeContent: inspection.activeContent },
+    });
+    expect((await app.call('documents.listTemplates', { includeArchived: true })).length).toBe(before);
+
+    const t = await app.call('documents.importTemplate', { sourcePath: path, name: 'Actif', acceptActiveContent: true });
+    expect(t.versions[0]!.notices.filter((n) => n.startsWith('Contenu actif : '))).toHaveLength(2);
+    const [ev] = await app.call('history.list', { entityId: t.id, limit: 1 });
+    expect(ev!.data).toMatchObject({ activeContent: inspection.activeContent });
+    // Copie d'un modèle déjà accepté : aucune nouvelle confirmation.
+    await expect(app.call('documents.copyTemplate', { templateId: t.id, name: 'Copie de l’actif' })).resolves.toMatchObject({ name: 'Copie de l’actif' });
+  });
+
+  it('nouvelle version : même règle', async () => {
+    const t = await publishedTemplate();
+    const path = activeDocx('actif-v2.docx');
+    await expect(app.call('documents.importTemplateVersion', { templateId: t.id, sourcePath: path })).rejects.toMatchObject({ code: 'VALIDATION' });
+    const v2 = await app.call('documents.importTemplateVersion', { templateId: t.id, sourcePath: path, acceptActiveContent: true });
+    expect(v2.versions).toHaveLength(2);
+  });
+});
+

@@ -157,6 +157,9 @@ configuré dans le Studio ne demande aucune migration de schéma.
   avec explication (code exécutable : décision R-17 du propriétaire). Archive contrôlée avant toute écriture (chemins
   sûrs, tailles, empreintes SHA-256, champs connus) ; aucune permission accordée en v1. Un futur accès à des capacités
   passerait par le même dispatcher (contrôle des droits centralisé à ajouter avec UC-36).
+- Modèles de documents : le contenu actif d'un DOCX (macros, objets incorporés ou ActiveX, ressources externes chargées à
+  l'ouverture) n'est jamais exécuté par l'application ; il est détecté à l'inspection et n'entre dans l'espace que sur
+  confirmation explicite (écart EC-31), faute de quoi l'import est refusé sans rien écrire.
 
 ## 7 bis. Modules intégrés
 
