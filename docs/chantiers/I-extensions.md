@@ -178,3 +178,54 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
   aucun chevauchement. Demandes I-1 à I-4 consignées. Plafond de taille décompressée ajouté (50 Mo).
 - 2026-09-27 — fusion de `origin/claude/cool-curie-c6snmd` (`784af3e`, EC-21 et corrections de fiches) sans conflit
   (`a318c19`).
+- 2026-09-27 — vérification finale sur l'assemblage fusionné (`a318c19` + fiche) : `npm run verify` code 0 (vitest
+  503 réussis / 4 ignorés, e2e 38 réussis) ; `npm run licenses` code 0 (aucune dépendance ajoutée). Aucun nouveau
+  commit de coordination à fusionner à 03:15Z.
+
+## Compte rendu final (2026-09-27)
+
+**UC couvert** : UC-38 (installer et gérer une extension déclarative ; son absence n'empêche rien).
+
+**Résultats vérifiés**
+- Format `project-os/extension` v1 : archive ZIP (`.posext`, `.zip` accepté) avec `extension.json` lisible
+  (identifiant, nom, version semver, description, éditeur et licence SPDX facultatifs, compatibilité : version
+  minimale de l'application et versions de formats, permissions : aucune accordée en v1, contributions `method` et
+  `template` avec empreinte SHA-256). Refus expliqués : code déclaré (nature, champ ou fichier exécutable, R-17),
+  nature ou champ inconnu, fichier non déclaré, empreinte fausse, chemin non sûr, permission demandée, format ou
+  application trop anciens, version plus ancienne que celle installée, extension désactivée (réactiver d'abord).
+  Limites de taille (20 Mo de fichier, 200 entrées, 10 Mo par entrée, 50 Mo décompressés).
+- Inspection sans écriture (vérifiée : aucun événement, aucune méthode, aucun modèle, aucun fichier) ; installation
+  confirmée, refusée si le fichier a changé depuis l'inspection. Méthodes : uniquement `studio.readPack` /
+  `studio.importPack`. Modèles : `documents.inspectFile` puis `documents.importTemplate` (bibliothèque de l'espace,
+  anonymisés, sans association, R-16). Réinstallation sans doublon ; nouvelle version = nouvelles versions de méthodes,
+  projets existants inchangés ; clé déjà utilisée hors de l'extension signalée ; conflit de version refusé, jamais
+  remplacé.
+- Gestion : désactivation motivée (`methods.deprecate`, archivage par `documents.updateTemplate`), réactivation limitée
+  à ce que la désactivation avait mis hors service (`methods.reinstate`) ; désinstallation = changement d'état,
+  aucune suppression (déclencheurs SQL interdisant la suppression). Origine lisible (`extensions.origins`, section).
+- Création d'une extension depuis l'espace (`studio.exportPack`, `documents.exportTemplateFile` avec anonymisation
+  proposée), contrôlée par les mêmes règles que l'inspection.
+- Interface : section « Extensions » (liste, détail avec origine et état de chaque contribution, installation en deux
+  temps, désactivation, réactivation, désinstallation, création).
+
+**Fichiers** : `src/core/contracts/api/extensions.ts`, `src/core/extensions/{index,manifest,plan}.ts`,
+`src/backend/modules/extensions/{index,migrations,service}.ts` (migration `extensions.0001_registry`),
+`src/renderer/features/extensions/{index.tsx,ExtensionsPage.tsx,InstallDialog.tsx,CreateDialog.tsx,labels.ts,extensions.css}`,
+`tests/unit/extensions.test.ts` (19), `tests/integration/extensions.test.ts` (8), `tests/e2e/extensions.spec.ts` (2),
+`tests/fixtures/extensions/builder.ts`, cette fiche.
+
+**Commandes exécutées** : `npm ci` ; `npm run verify` (base : 475 / 35 e2e ; final : 503 / 38 e2e, code 0) ;
+`npm run licenses` (code 0) ; `npm run overlaps -- --chantier I` (aucun chevauchement) ; tests ciblés à chaque tranche.
+
+**Limites** : l'origine « extension » n'apparaît que dans la section Extensions et dans le motif de dépréciation
+(I-1) ; journal avec identifiants bruts (I-2) ; une application sans le module ne peut pas ouvrir un espace où sa
+migration a été appliquée (règle générale du noyau pour une migration inconnue : « espace plus récent »), alors qu'un
+espace sans extension s'ouvre normalement avec le module (vérifié) ; installation non atomique entre contributions
+(chaque API écrit dans sa propre transaction) : une interruption est tracée, l'extension est marquée incomplète et une
+réinstallation la complète sans doublon ; pas de signature d'éditeur (l'empreinte garantit l'intégrité, pas
+l'identité) ; modèles seulement DOCX, versés en bibliothèque sans association.
+
+**Décisions locales (réversibles, à confirmer)** : suffixe `.posext` ; refus d'une version plus ancienne ; refus
+d'installer sur une extension désactivée ; champs inconnus refusés plutôt qu'ignorés ; inspection non tracée (I-4).
+
+**Questions ouvertes** : I-1, I-2, I-3, I-4 (aucune bloquante) ; R-17 (code exécutable) reste au propriétaire.
