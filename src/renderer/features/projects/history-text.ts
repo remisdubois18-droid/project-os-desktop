@@ -13,6 +13,7 @@ export const ACTION_LABELS: Record<string, string> = {
   rejected: 'proposition rejetée',
   migrated: 'migration de méthode',
   migration_reverted: 'annulation de migration',
+  'imports.reverted': 'annulation d’import',
   milestone_decided: 'décision de jalon',
   milestone_planned: 'planification de jalon',
   baseline_captured: 'nouvelle référence',
@@ -31,6 +32,8 @@ const MODULE_LABELS: Record<string, string> = {
   documents: 'document',
   risks: 'risques',
   finance: 'budget et charge',
+  portfolio: 'portefeuille',
+  imports: 'import',
 };
 export function actionLabel(ev: HistoryEvent): string {
   if (ACTION_LABELS[ev.action]) return ACTION_LABELS[ev.action]!;
