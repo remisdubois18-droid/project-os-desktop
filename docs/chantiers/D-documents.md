@@ -164,6 +164,10 @@ une transition), méthode, données de génération, références d'objet, valeu
   remplaçables ignorés en silence ; nouvelle version d'un document validé non signalée) ; note de décision et protocole
   Windows/Word ajoutés (section « Relance » en fin de fiche). Vérifications : voir cette section.
 
+- 2026-09-27 — **Relance 2** (bibliothèque générique, association facultative, conservation) : voir la section
+  « Relance 2 » en fin de fiche ; fusion de l'assemblage `63c344c`. Vérifié : `npm run verify` (312 tests, 24 e2e), `npm run licenses`.
+  Session de coordination non joignable depuis ce conteneur : demande D-7 (registre) consignée ici.
+
 ## Compte rendu final (2026-09-26)
 
 **Statut honnête : réalisé et vérifié sur la branche `claude/chantier-d-documents` (qui contient la dernière branche de
@@ -220,8 +224,7 @@ coordination fusionnée) ; pas encore intégré ni vérifié sur l'assemblage de
 - Recherche par contenu de la **dernière** version seulement ; recherche simple (sous-chaîne sans accents), sans index.
 - Les modèles se valident contre la dernière version **publiée** de la méthode ; la compatibilité avec un brouillon du
   Studio passe par `documents.checkMethodVersion` (vérifié sur un brouillon ; affichage dans le Studio confié à G).
-- Les numéros de version des documents et modèles sont propres au module (pas de lien avec les « versions » de la
-  méthodologie Montluçon, qui reste un pack facultatif non utilisé ici).
+- Les numéros de version des documents et modèles sont propres au module.
 
 ### Questions ouvertes
 
@@ -304,13 +307,13 @@ Limite de A : ailleurs que dans le module (listes génériques, tableau de bord)
 | Images du modèle | Conservées à l'identique (parties recopiées) ; aucune image insérée depuis les données |
 | Texte tapé hors des contrôles dans Word | Conservé et cherchable, mais non comparé aux données |
 
-**4. Modèles officiels à fournir avant tout pack métier** (rien ne sera déduit d'une ancienne archive) : pour chaque
-livrable retenu, le fichier DOCX/DOTX **officiel en vigueur** avec sa version et son responsable ; la liste des
-informations à préremplir et leur source (champ projet, objet, liste d'actions/décisions…), et celles qui restent
-rédigées à la main ; le cycle de validation réellement pratiqué (états, qui valide, que faire d'une version modifiée
-après validation) ; la charte (en-têtes, pieds, logos, nommage des fichiers) ; la liste des livrables par phase.
-Rappel : `Expression_Besoin` n'est pas un livrable autonome (contenu absorbé par la Note de cadrage) et ne sera pas
-réintroduit sans décision explicite. La méthodologie Montluçon reste un pack facultatif.
+**4. Modèles fournis avec l'application** (*révisé le 2026-09-27 sur rectification du propriétaire : cadre général
+uniquement ; la version précédente de ce point citait un pack et un livrable particuliers, référence retirée*).
+L'application fournit une **bibliothèque générique** de modèles anonymes et sans appartenance (voir la section
+« Relance 2 »). Tout autre modèle fourni (propre à une organisation ou à un pack) ne serait ajouté qu'à partir de
+fichiers remis par le propriétaire, jamais déduit d'archives, et **sans jamais restreindre** la capacité de l'utilisateur à
+créer, importer, adapter, conserver ou réutiliser ses propres modèles. Aucune décision sur le contenu d'un pack
+particulier n'est prise ni présentée comme validée dans cette fiche.
 
 ### Protocole de vérification Windows / Word (non exécuté : aucune session n'a ouvert Word sous Windows)
 
@@ -343,6 +346,110 @@ Aucune n'est une décision validée.
 - Libellé « version validée » : il désigne la version en place lors du passage à un état de catégorie `done`, quel
   que soit le libellé de cet état dans la méthode (ex. « Diffusé ») ; à confirmer.
 - Faut-il signaler « à examiner » aussi dans les vues génériques et le tableau de bord (fichiers de la coordination) ?
-- Modèles officiels : fournis par qui, pour quels livrables, à quelle date (préalable à tout pack métier) ?
+- Modèles supplémentaires à fournir avec l'application (au-delà de la bibliothèque générique) : lesquels, remis par
+  qui ? (aucune décision prise).
 - Vérification Windows/Word : protocole ci-dessus à exécuter sur votre poste.
 - D-3 côté Studio : attendu du chantier G.
+
+## Relance 2 du 2026-09-27 — bibliothèque générique, association facultative, conservation
+
+Cadre fixé par le propriétaire (rectifications successives du 2026-09-27) : **principe général de la nouvelle application**,
+sans référence à une méthode, un pack ou un territoire particulier. Retirer ou faire évoluer un modèle fourni ne doit
+jamais réduire les possibilités de l'utilisateur ; aucune donnée ni aucun ancien modèle n'est supprimé automatiquement ;
+la bibliothèque propose des modèles anonymes et sans appartenance ; l'association à une méthode est facultative et
+décidée par l'utilisateur. Rien ci-dessous ne conclut sur le contenu d'un pack métier.
+
+### Trois notions distinctes
+
+| Notion | Ce que c'est | Garanties (preuves) |
+|---|---|---|
+| **Bibliothèque générique fournie** (`src/core/documents/library.ts`) | 3 modèles livrés avec l'application (note, compte rendu, tableau de suivi) : aucun nom, logo, coordonnée, auteur ni donnée réelle ; paquet DOCX sans partie `docProps` (3 parties) ; emplacements aux noms neutres (`titre`, `date`, `redacteur`, `elements.ref`…) ; rattachés à aucune méthode | Test unitaire « chaque modèle fourni est anonyme » ; intégration « bibliothèque » (liste des parties du paquet = 3, aucune notice) ; relecture python-docx/lxml des 3 paquets |
+| **Modèles de l'espace (personnalisation)** | Ce que l'utilisateur possède : importé d'un fichier, ajouté depuis la bibliothèque (copie), ou copié d'un autre modèle ; conservé **même sans association** ; aperçu avec les noms d'emplacements ; copie avec ou sans association et avec anonymisation facultative ; association à une méthode et à un type de document **quand l'utilisateur le décide** ; puis correspondances, publication, génération | Intégration : « import sans association conservé… », « copie d'un modèle publié… », « bibliothèque… association… génération » ; e2e « bibliothèque générique : aperçu, ajout sans association, copie, association ultérieure, conservation après relance » |
+| **Conservation historique** | Versions de modèle publiées et versions de document figées ; rien n'est supprimé ni converti par une évolution de la bibliothèque ou d'une méthode ; les projets restés sur une version (ou une méthode retirée du catalogue) gardent l'usage complet de leurs modèles | Intégration : « méthode retirée du catalogue… », « projet historique : version antérieure du modèle… », « type qui perd le trait document… », « sauvegarde puis restauration… » ; déclencheurs `IMMUTABLE` (tests existants) |
+
+Une évolution ou un retrait d'un modèle dans la bibliothèque (nouvelle version de l'application) **ne touche pas** les
+copies déjà ajoutées : elles sont des fichiers de l'espace, avec leur origine notée (`origin = library`, `origin_ref =
+generique.note v1`). Un modèle retiré du catalogue ne peut simplement plus être *ajouté* (message explicite
+`NOT_FOUND`), les copies existantes restent intactes.
+
+### Audit « aucune exclusion codée en dur »
+
+- `git grep -i` sur les intitulés de livrables et le mot « besoin » dans `src/`, `tests/`, migrations : **aucune**
+  liste d'exclusion, aucun filtre par nom de modèle ou de type ; seules occurrences dans la documentation (`CLAUDE.md`,
+  `DECISIONS.md`, `ANALYSE.md`, fiches), hors code. Nom, description et contenu d'un modèle sont libres.
+- Suppressions dans le module : une seule, `discardTemplateDraft`, **sur action explicite** et seulement pour un
+  brouillon ; quand c'est la seule version d'un modèle jamais publié, l'interface demande désormais une confirmation
+  (« Supprimer définitivement », avec rappel « Archiver » pour retirer sans perdre). Aucun `DELETE` ailleurs ; versions
+  de document et versions publiées protégées par déclencheurs.
+- Noyau : une migration de projet qui retirerait un type encore utilisé est **bloquée** (`core/domain/migration.ts`),
+  aucune suppression silencieuse.
+
+### Défauts trouvés et corrigés (fichiers de D)
+
+1. **Méthode retirée du catalogue** (dépréciée) : import, validation, nouvelle version et publication des modèles
+   devenaient impossibles (« aucune version publiée ») pour les projets qui l'utilisent encore. Corrigé : version de
+   référence = dernière en service, sinon dernière dépréciée. Preuve : reproduction puis test « méthode retirée du
+   catalogue… ».
+2. **Association obligatoire** : un modèle ne pouvait pas être importé ni conservé sans méthode et type. Corrigé :
+   association facultative (contrat, persistance `''` = non associé, interface « — Aucune (associer plus tard) — »),
+   publication et génération expliquées tant que l'association manque.
+3. **Version antérieure d'un modèle inutilisable** : la génération prenait toujours la dernière version publiée.
+   Corrigé : `templateVersion` facultatif (projet historique), choix dans le dialogue de génération.
+4. **Document devenu invisible** si son type perdait le trait `document` après une migration : corrigé (liste et
+   consultation fondées aussi sur les compléments du module). Limite restante : l'onglet « Documents » ne s'affiche que
+   si la méthode du projet a au moins un type de document (voir D-8).
+5. **Anonymisation** : l'auteur neutre « Anonyme » était resignalé comme métadonnée identifiante : corrigé.
+
+### Contrat, persistance, interface
+
+- Contrat `documents.*` (additif, 27 méthodes) : `documents.library`, `addFromLibrary`, `copyTemplate`,
+  `associateTemplate` ; `importTemplate` avec `methodKey`/`typeKey` facultatifs (les deux ou aucun) et `anonymize` ;
+  `publishTemplateVersion` avec `methodVersion` facultatif ; `generate` avec `templateVersion` ; `TemplateSummary`
+  : `methodKey`/`typeKey` nullables, `origin`, `originRef` ; `TemplateVersion.notices` (métadonnées identifiantes, images
+  à vérifier : informations non bloquantes).
+- Persistance : migration **additive** `documents.0002_bibliotheque` (colonnes `origin`, `origin_ref`, `notices`) ;
+  `documents.0001` inchangée ; aucune donnée existante convertie.
+- Anonymisation (`anonymizePart`) : vide auteur, dernière modification, société, responsable, valeurs des propriétés
+  personnalisées ; remplace les auteurs de révisions/commentaires par « Anonyme ». Toujours sur une **copie** ; le fichier
+  source et le modèle d'origine ne sont jamais modifiés (test). Logos et images : signalés, jamais retirés
+  automatiquement (décision humaine).
+- Interface : section « Bibliothèque générique » (aperçu, ajout) ; import avec association facultative et case
+  d'anonymisation ; vue du modèle : origine, informations d'import, « Copier… », panneau « Association » ; génération :
+  choix de la version publiée.
+
+### Vérifications exécutées (2026-09-27)
+
+- `npx vitest run tests/unit/documents.test.ts tests/integration/documents.test.ts` → 24 + 22 tests verts.
+- `node scripts/run-e2e.mjs tests/e2e/documents.spec.ts` → 2 parcours verts (dont bibliothèque avec relance).
+- Relecture indépendante (python-docx 1.2 + lxml, outil local non distribué) : 3 modèles de bibliothèque, 1 document
+  généré depuis l'un d'eux, 1 copie anonymisée → ZIP intègre, XML bien formé ; paquets de bibliothèque sans
+  `docProps` ; propriétés vides dans la copie anonymisée.
+- `npm run verify` (branche D après fusion de `63c344c`) → typecheck OK, frontières conformes, 33 fichiers / 312 tests
+  Vitest, 24 parcours e2e Electron (Linux) verts ; `npm run licenses` → OK (aucune dépendance ajoutée).
+- Word n'a pas été ouvert : rien n'est affirmé sur son comportement réel.
+
+### Demandes au coordinateur (relance 2)
+
+- **D-7 — Registre des décisions.** Reformuler, dans `DECISIONS.md` / `CLAUDE.md` / `ANALYSE.md` et les fiches, la
+  consigne historique sur un livrable retiré afin qu'elle ne puisse pas être lue comme une interdiction du produit :
+  principe général proposé (à faire valider par le propriétaire, **non validé à ce jour**) : « le retrait ou l'évolution
+  d'un modèle fourni ne réduit jamais la capacité de l'utilisateur à créer, importer, adapter, conserver ou réutiliser
+  ses modèles et documents ; aucune suppression ni conversion automatique ». Ajouter au registre, **comme proposition**
+  : bibliothèque générique anonyme et sans appartenance, association facultative.
+- **D-8 — Onglet « Documents » d'un projet sans type de document.** `ProjectTab.isAvailable` ne voit que la méthode :
+  un projet ayant des documents gérés mais dont la méthode n'a plus de type `document` n'affiche pas l'onglet (les
+  documents restent accessibles par l'API et les vues génériques). Proposition : exposer au `ProjectContext` un
+  indicateur « le module a des données pour ce projet », ou autoriser `isAvailable` asynchrone.
+- **D-9 — Migration de projet.** Signaler dans le plan de migration un type qui **perd un trait** alors que des objets
+  l'utilisent (document, réunion, risque…), au même titre qu'un type supprimé.
+- **D-10 — Studio avant publication** (rappel D-3, chantier G) : afficher `documents.checkMethodVersion` sur le
+  brouillon (vérifié fonctionnel).
+
+### Questions ouvertes (relance 2) — aucune n'est une décision validée
+
+- Valider le principe général proposé en D-7 et son inscription au registre.
+- Contenu de la bibliothèque générique : les 3 modèles actuels (note, compte rendu, tableau de suivi) sont une
+  **proposition** ; en ajouter, en retirer, en renommer ?
+- L'anonymisation doit-elle être proposée par défaut à l'import (aujourd'hui : case décochée, notice affichée) ?
+- Faut-il permettre de changer l'association d'un modèle déjà publié (aujourd'hui refusé : copie proposée, pour ne pas
+  altérer les documents déjà générés) ?

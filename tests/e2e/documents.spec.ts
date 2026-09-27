@@ -203,3 +203,53 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await shot(page, 'd04-apres-redemarrage');
   await app.close();
 });
+
+test('bibliothèque générique : aperçu, ajout sans association, copie, association ultérieure, conservation après relance', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace bibliothèque');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace bibliotheque'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace bibliothèque');
+  await api(page, 'methods.importDefinition', { definition: noteMethod() });
+
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const lib = page.locator('.documents-library');
+  await expect(lib.locator('[data-library]')).toHaveCount(3);
+  await lib.getByRole('button', { name: 'Aperçu de Note (modèle générique)' }).click();
+  await expect(dialog.locator('.documents-preview')).toContainText('Rédaction : ‹redacteur›');
+  await dialog.getByRole('button', { name: 'Ajouter à mes modèles' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Conservé sans association : origine visible, publication expliquée.
+  const tpl = page.locator('.documents-template[data-template="Note (modèle générique)"]');
+  await expect(tpl.locator('.documents-header')).toContainText('Sans association');
+  await expect(tpl.locator('.documents-header')).toContainText('Bibliothèque générique (generique.note v1)');
+  await expect(tpl.getByText('Publication possible après association à une méthode.')).toBeVisible();
+  await expect(tpl.locator('.documents-preview')).toContainText('Objet');
+
+  // Copie pour adaptation : l'original reste inchangé.
+  await tpl.getByRole('button', { name: 'Copier…' }).click();
+  await dialog.getByLabel('Nom de la copie').fill('Note adaptée');
+  await dialog.getByRole('button', { name: 'Copier' }).click();
+  await expect(dialog).toBeHidden();
+  const copy = page.locator('.documents-template[data-template="Note adaptée"]');
+  await expect(copy.locator('.documents-header')).toContainText('Copie de « Note (modèle générique) v1 »');
+
+  // Association décidée ensuite par l'utilisateur.
+  await copy.getByRole('combobox', { name: 'Méthode', exact: true }).selectOption({ label: 'Méthode de test documentaire (1.0.0)' });
+  await expect(copy.getByRole('combobox', { name: 'Type de document' })).toHaveValue('note');
+  await copy.getByRole('button', { name: 'Associer', exact: true }).click();
+  await expect(copy.locator('.documents-header')).toContainText('Note · méthode Méthode de test documentaire');
+  await expect(copy.getByLabel('Donnée pour « objet »')).toBeVisible();
+  await shot(page, 'd05-bibliotheque');
+
+  await app.close();
+  ({ app, page } = await launch(s));
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await expect(page.locator('.documents-row[data-template="Note (modèle générique)"]')).toContainText('Sans association');
+  await expect(page.locator('.documents-row[data-template="Note adaptée"]')).toContainText('Méthode de test documentaire');
+  await app.close();
+});
