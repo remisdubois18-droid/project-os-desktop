@@ -23,16 +23,34 @@ import type {
   ImportPreview,
   ImportRowResult,
   ImportSettings,
+  ImportSource,
   ImportTarget,
 } from '../../../core/contracts/api/imports';
-import { IMPORT_MAX_BYTES } from '../../../core/contracts/api/imports';
+import { IMPORT_MAX_BYTES, IMPORT_MAX_XLSX_PART_BYTES } from '../../../core/contracts/api/imports';
 import type { FieldValues, Item, MethodVersionRecord, Project } from '../../../core/contracts/entities';
 import { PosError, isPosErrorData, type Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { newId } from '../../../core/domain/ids';
 import { findType, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { evaluateRules } from '../../../core/domain/rules';
-import { buildPlan, countStatuses, decodeBytes, detectDelimiter, normalizeLabel, readTable, reportCsv, toPreviewRow, type PlannedRow } from '../../../core/imports';
+import {
+  buildPlan,
+  countStatuses,
+  dateStyles,
+  decodeBytes,
+  detectDelimiter,
+  normalizeLabel,
+  readSheet,
+  readTable,
+  reportCsv,
+  sharedStrings,
+  tableFromRecords,
+  toPreviewRow,
+  workbookSheets,
+  type CsvTable,
+  type PlannedRow,
+} from '../../../core/imports';
+import { ZipReader } from '../../util/zip';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { workspacePaths } from '../../workspace/layout';
@@ -154,10 +172,88 @@ export class ImportService {
     }
     if (size > IMPORT_MAX_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${IMPORT_MAX_BYTES / 1024 / 1024} Mo pour un import.`);
     const ext = extname(sourcePath).toLowerCase();
-    if (ext === '.xlsx' || ext === '.xls' || ext === '.ods') {
-      throw new PosError('UNSUPPORTED', 'Ce format de classeur n’est pas lu directement : enregistrez la feuille au format CSV depuis votre tableur, puis importez le fichier CSV.');
+    if (ext === '.xls' || ext === '.ods' || ext === '.xlsm' || ext === '.xlsb') {
+      throw new PosError('UNSUPPORTED', 'Ce format de classeur n’est pas lu directement : enregistrez la feuille au format XLSX ou CSV depuis votre tableur, puis importez ce fichier.');
     }
     return { content: new Uint8Array(readFileSync(sourcePath)), size };
+  }
+
+  /** Tableau lu dans le fichier : CSV (encodage et séparateur) ou feuille simple d'un classeur XLSX. */
+  private loadTable(
+    sourcePath: string,
+    content: Uint8Array,
+    settings: ImportSettings,
+  ): { table: CsvTable; problems: string[]; source: Omit<ImportSource, 'fileName' | 'size' | 'sha256' | 'headerLine' | 'dataRows' | 'emptyLines'> } {
+    const isZip = content.length >= 4 && content[0] === 0x50 && content[1] === 0x4b && content[2] === 0x03 && content[3] === 0x04;
+    if (extname(sourcePath).toLowerCase() === '.xlsx' || isZip) return this.loadWorkbook(sourcePath, settings);
+    const decoded = decodeBytes(content, settings.encoding ?? 'auto');
+    const detected = settings.delimiter && settings.delimiter !== 'auto' ? null : detectDelimiter(decoded.text);
+    const delimiter: ImportDelimiter = detected ? detected.delimiter : (settings.delimiter as ImportDelimiter);
+    const problems: string[] = [];
+    if (decoded.text.includes('\uFFFD')) problems.push('Des caractères sont illisibles avec l’encodage choisi (UTF-8) : essayez « Windows-1252 ».');
+    if (settings.sheet) problems.push('Le choix d’une feuille ne s’applique qu’à un classeur XLSX.');
+    return {
+      table: readTable(decoded.text, delimiter),
+      problems,
+      source: {
+        format: 'csv',
+        encoding: decoded.encoding,
+        encodingDetected: decoded.detected,
+        bom: decoded.bom,
+        delimiter,
+        delimiterDetected: !!detected,
+        sheets: [],
+        sheet: null,
+      },
+    };
+  }
+
+  private loadWorkbook(sourcePath: string, settings: ImportSettings): ReturnType<ImportService['loadTable']> {
+    const unreadable = (detail: string) => new PosError('VALIDATION', 'Ce fichier n’est pas un classeur XLSX lisible (archive endommagée, protégée par mot de passe ou d’un autre format).', { detail });
+    let zip: ZipReader;
+    try {
+      zip = ZipReader.open(sourcePath);
+    } catch (e) {
+      throw unreadable(e instanceof Error ? e.message : String(e));
+    }
+    try {
+      const part = (name: string, optional = false): string | null => {
+        const entry = zip.find(name);
+        if (!entry) {
+          if (optional) return null;
+          throw unreadable(`partie absente : ${name}`);
+        }
+        if (entry.size > IMPORT_MAX_XLSX_PART_BYTES) throw new PosError('VALIDATION', `La feuille est trop volumineuse pour être importée (${name}).`);
+        try {
+          return new TextDecoder('utf-8').decode(zip.read(entry));
+        } catch (e) {
+          throw unreadable(e instanceof Error ? e.message : String(e));
+        }
+      };
+      const settingsProblems: string[] = [];
+      if (settings.encoding && settings.encoding !== 'auto') settingsProblems.push('L’encodage ne s’applique qu’à un fichier CSV.');
+      if (settings.delimiter && settings.delimiter !== 'auto') settingsProblems.push('Le séparateur ne s’applique qu’à un fichier CSV.');
+      try {
+        const { sheets, date1904 } = workbookSheets(part('xl/workbook.xml')!, part('xl/_rels/workbook.xml.rels')!);
+        if (sheets.length === 0) throw unreadable('aucune feuille');
+        const chosen = settings.sheet ? sheets.find((x) => x.name === settings.sheet) : sheets[0];
+        if (!chosen) settingsProblems.push(`La feuille « ${settings.sheet} » n’existe pas dans ce classeur.`);
+        const sheet = chosen ?? sheets[0]!;
+        const strings = part('xl/sharedStrings.xml', true);
+        const styles = part('xl/styles.xml', true);
+        const parsed = readSheet(part(sheet.path)!, strings ? sharedStrings(strings) : [], styles ? dateStyles(styles) : new Set(), date1904);
+        return {
+          table: tableFromRecords(parsed),
+          problems: settingsProblems,
+          source: { format: 'xlsx', encoding: null, encodingDetected: false, bom: false, delimiter: null, delimiterDetected: false, sheets: sheets.map((x) => x.name), sheet: sheet.name },
+        };
+      } catch (e) {
+        if (PosError.is(e)) throw e;
+        throw unreadable(e instanceof Error ? e.message : String(e));
+      }
+    } finally {
+      zip.close();
+    }
   }
 
   private targetContext(target: ImportTarget, typeKey: string): Analysis['context'] {
@@ -182,18 +278,13 @@ export class ImportService {
     const { content, size } = this.readSource(p.sourcePath);
     const context = this.targetContext(p.target, p.typeKey);
     const { project, method, def, type } = context;
-    const decoded = decodeBytes(content, settings.encoding ?? 'auto');
-    const detected = settings.delimiter && settings.delimiter !== 'auto' ? null : detectDelimiter(decoded.text);
-    const delimiter: ImportDelimiter = detected ? detected.delimiter : (settings.delimiter as ImportDelimiter);
-    const table = readTable(decoded.text, delimiter);
+    const loaded = this.loadTable(p.sourcePath, content, settings);
+    const table = loaded.table;
     const fileName = basename(p.sourcePath);
     const existing = project ? this.s.items.list({ projectId: project.id }) : [];
     const plan = buildPlan({ table, def, type, existing, currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null, settings, fileName });
 
-    const problems = [...plan.problems];
-    if (decoded.text.includes('�')) {
-      problems.push('Des caractères sont illisibles avec l’encodage choisi (UTF-8) : essayez « Windows-1252 ».');
-    }
+    const problems = [...loaded.problems, ...plan.problems];
     for (const issue of table.issues) problems.push(issue.message);
     if (project && project.status !== 'active') problems.push('Ce projet est clôturé ou archivé : il est consultable mais plus modifiable, l’import est impossible.');
 
@@ -225,11 +316,7 @@ export class ImportService {
         fileName,
         size,
         sha256: sha256(content),
-        encoding: decoded.encoding as ImportEncoding,
-        encodingDetected: decoded.detected,
-        bom: decoded.bom,
-        delimiter,
-        delimiterDetected: !!detected,
+        ...loaded.source,
         headerLine: table.headerLine,
         dataRows: table.rows.length,
         emptyLines: table.emptyLines,
@@ -429,9 +516,11 @@ export class ImportService {
 
   /** Paramètres effectivement confirmés (correspondances complètes et décisions retenues). */
   private confirmedSettings(a: Analysis): ImportSettings {
+    const src = a.preview.source;
     return {
-      encoding: a.preview.source.encoding === 'utf-16le' ? 'auto' : a.preview.source.encoding,
-      delimiter: a.preview.source.delimiter,
+      ...(src.encoding && src.encoding !== 'utf-16le' ? { encoding: src.encoding } : {}),
+      ...(src.delimiter ? { delimiter: src.delimiter } : {}),
+      ...(src.sheet ? { sheet: src.sheet } : {}),
       mapping: a.preview.columns.map((c) => c.target),
       valueMappings: a.settings.valueMappings ?? {},
       decisions: Object.fromEntries(a.plan.filter((r) => r.decision).map((r) => [String(r.index), r.decision!])),

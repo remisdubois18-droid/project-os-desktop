@@ -143,7 +143,11 @@ export interface CsvTable {
  * vides est signalée (valeurs non attribuables à une colonne), jamais tronquée en silence.
  */
 export function readTable(text: string, delimiter: ImportDelimiter): CsvTable {
-  const parsed = parseCsv(text, delimiter);
+  return tableFromRecords(parseCsv(text, delimiter));
+}
+
+/** Tableau à partir d'enregistrements déjà lus (CSV ou feuille de classeur). */
+export function tableFromRecords(parsed: CsvParseResult): CsvTable {
   let emptyLines = 0;
   let header: CsvRecord | null = null;
   const rows: CsvTable['rows'] = [];

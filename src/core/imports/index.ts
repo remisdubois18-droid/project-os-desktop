@@ -5,3 +5,4 @@ export * from './convert';
 export * from './mapping';
 export * from './plan';
 export * from './report';
+export * from './xlsx';

@@ -92,4 +92,9 @@
 - 2026-09-26 — **tranche 3 (interface + e2e)** : section « Import » (assistant en 4 étapes), onglet « Imports »
   (lots, détail, annulation, export, documents existants), `tests/e2e/imports.spec.ts` (2 parcours). Vérifié :
   `npm run verify` → 313 tests, 23 parcours e2e verts. Demandes H-1 à H-5 consignées.
+- 2026-09-27 — **tranche 4 (XLSX facultatif, sans dépendance)** : `src/core/imports/xlsx.ts` (feuilles, textes
+  partagés, styles de date, numéros de série 1900/1904, booléens, formules, erreurs) sur l'utilitaire ZIP et l'analyseur
+  XML existants ; choix de la feuille dans l'assistant ; classeur de test construit par `tests/fixtures/imports/xlsx-builder.ts`
+  (LibreOffice Calc n'est pas installé dans l'image : pas de fichier produit par un vrai tableur). Vérifié :
+  `npm run verify` → 317 tests, 24 parcours e2e (dont 3 `imports.spec.ts`).
   Reste à faire : fusion de la dernière branche de coordination, `npm run verify`, `npm run licenses`, compte rendu.

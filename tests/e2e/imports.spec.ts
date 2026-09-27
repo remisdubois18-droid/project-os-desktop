@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { writeLegacyCsv } from '../fixtures/imports/legacy';
+import { excelSerial, writeXlsx } from '../fixtures/imports/xlsx-builder';
 import { launch, sandbox, shot } from './app';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
@@ -57,7 +58,7 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   await page.getByLabel('Méthode').selectOption({ label: 'Méthode simple (1.5.0)' });
   await stubOpenDialog(app, csv);
   await page.getByRole('button', { name: 'Parcourir…' }).click();
-  await expect(page.getByLabel('Fichier à importer (CSV)')).toHaveValue(csv);
+  await expect(page.getByLabel('Fichier à importer (CSV ou XLSX)')).toHaveValue(csv);
   await expect(page.getByLabel('Type d’objet à importer')).toHaveValue('action');
   await page.getByRole('button', { name: 'Analyser le fichier' }).click();
 
@@ -215,5 +216,45 @@ test('projet existant : mise à jour rapprochée, annulation du lot, import de d
   await page.getByRole('tab', { name: 'Historique' }).click();
   await expect(page.locator('.project-history')).toContainText('Import de documents du dossier « Documents existants » (Document) : 1 importé(s)');
   await shot(page, 'h07-documents');
+  await app.close();
+});
+
+test('classeur XLSX : choix de la feuille, dates du tableur, import', async () => {
+  const s = sandbox();
+  const xlsx = join(s.root, 'planning.xlsx');
+  writeXlsx(xlsx, [
+    { name: 'Lisez-moi', rows: [['Planning exporté du tableur']] },
+    {
+      name: 'Actions',
+      rows: [
+        ['Titre', 'Échéance', 'Priorité'],
+        ['Commander les postes', { date: excelSerial('2026-10-12') }, 'Haute'],
+        ['Installer les postes', { date: excelSerial('2026-11-03'), style: 'custom' }, 'Normale'],
+      ],
+    },
+  ]);
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace classeur');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace classeur'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace classeur');
+  await api(page, 'projects.create', { name: 'Postes de travail', methodKey: 'builtin.simple' });
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByLabel('Fichier à importer (CSV ou XLSX)').fill(xlsx);
+  await page.getByRole('button', { name: 'Analyser le fichier' }).click();
+  await expect(page.getByLabel('Feuille du classeur')).toHaveValue('Lisez-moi');
+  await expect(page.getByRole('alert')).toContainText('Associez une colonne au titre');
+  await page.getByLabel('Feuille du classeur').selectOption('Actions');
+  await expect(page.getByLabel('Destination de la colonne « Échéance »')).toHaveValue('field:echeance');
+  await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
+  await expect(page.locator('.imports-preview tr[data-line="2"]')).toContainText('12/10/2026');
+  await expect(page.locator('.imports-preview tr[data-line="3"]')).toContainText('03/11/2026');
+  await page.getByRole('button', { name: 'Importer 2 ligne(s)' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('2 créé(s)');
+  await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
+  await page.getByRole('tab', { name: 'Actions' }).click();
+  await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('12/10/2026');
+  await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toContainText('03/11/2026');
+  await shot(page, 'h08-classeur');
   await app.close();
 });
