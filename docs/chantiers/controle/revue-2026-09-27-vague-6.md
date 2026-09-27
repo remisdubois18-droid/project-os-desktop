@@ -409,3 +409,8 @@ fichiers du module (comme pour J). Non vérifié par la revue : Windows (attribu
 | EC-33 | Partie extensions faite ; reste l'aide facultative à la relecture (textes hors emplacements et images listés avant partage) | EC-33 reste ouvert pour cette seule aide, à la coordination |
 
 C-I-6, C-I-7, C-I-10, CH-29 et EC-31 ne demandent rien à I ; R-17 reste une décision du propriétaire.
+
+Suites faites par la coordination après la clôture (LIV-20260927-0838-I-CLOTURE) : NOUVEAU-R5-1 (cause technique de
+l'échec gardée dans la trace, test), R5-2 (trois tests ; les mutations « estimation de la taille », « identifiants non
+rendus uniques » et « second contrôle d'existence retiré » sont désormais détectées, essai par mutation jetable), R5-3,
+R5-4 ; R5-5 consigné dans `CONTRACTS.md`.

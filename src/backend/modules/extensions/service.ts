@@ -17,7 +17,7 @@
  *
  * Les autres modules sont appelés par l'API (`app.call`), jamais importés (frontières d'architecture).
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import type {
@@ -870,7 +870,7 @@ export class ExtensionService {
           p.id,
           'extensions.create_failed',
           `Création de l’extension « ${p.name.trim()} » ${p.version} échouée : ${err.message} (aucune archive écrite à ${target})`,
-          { path: target, methods: methodRecords.map((m) => `${m.key}@${m.version}`), detail: PosError.is(e) ? null : message(e) },
+          { path: target, methods: methodRecords.map((m) => `${m.key}@${m.version}`), detail: PosError.is(e) ? technicalDetail(e) : message(e) },
         );
         throw err;
       }
@@ -896,4 +896,13 @@ export class ExtensionService {
       rmSync(tmp, { recursive: true, force: true });
     }
   }
+}
+
+/**
+ * Détail technique d'une erreur déjà expliquée à l'utilisateur (ex. cause système d'un échec d'écriture rendue par
+ * `writeFileAtomic`), gardé dans la trace de l'échec (revue de la relance 5 de I, NOUVEAU-R5-1).
+ */
+function technicalDetail(e: PosError): string | null {
+  const m = (e.details as { message?: unknown } | undefined)?.message;
+  return typeof m === 'string' ? m : null;
 }
