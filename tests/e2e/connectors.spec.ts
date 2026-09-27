@@ -1,0 +1,183 @@
+/**
+ * Chantier J — parcours réel des connecteurs dans l'application assemblée (UC-39) : section « Connecteurs » →
+ * connexion à un tableur d'échange (dialogue natif simulé) avec maître par champ → première synchronisation (export)
+ * → modification des deux côtés → analyse avec un conflit → choix → application → vues du projet à jour et fichier
+ * réécrit → export d'agenda ICS → fermer, relancer : connexions, état et historique conservés.
+ */
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
+import { decodeBytes, readTable } from '../../src/core/imports';
+import { unfoldIcs } from '../../src/core/connectors/ics';
+import { launch, sandbox, shot } from './app';
+
+async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
+  }, path);
+}
+
+async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+
+function readSheet(path: string): string[][] {
+  const t = readTable(decodeBytes(new Uint8Array(readFileSync(path))).text, ';');
+  return [t.headers, ...t.rows.map((r) => r.cells.map(readCsvCell))];
+}
+
+test('tableur d’échange : export, modifications des deux côtés, conflit tranché, application ; agenda ; relance', async () => {
+  const s = sandbox();
+  const sheet = join(s.root, 'suivi-partage.csv');
+  const ics = join(s.root, 'agenda-projet.ics');
+
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace connecteurs');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace connecteurs'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace connecteurs');
+  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
+  type It = { id: string; ref: string; rev: number };
+  const a1 = await api<It>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Recenser les besoins', fields: { echeance: '2026-10-01' } });
+  const a2 = await api<It>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Choisir le prestataire', fields: { echeance: '2026-10-10' } });
+  await api(page, 'items.create', { projectId: project.id, typeKey: 'reunion', title: 'Comité de pilotage', fields: { date_reunion: '2026-10-20' } });
+
+  // 1. Section « Connecteurs » : nouvelle connexion, fichier choisi par le dialogue natif, maître par champ.
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  await nav.getByRole('button', { name: 'Connecteurs', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Connecteurs', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
+  await expect(page.getByRole('combobox', { name: 'Projet' })).toHaveValue(project.id);
+  await page.getByLabel('Nom de la connexion').fill('Suivi partagé');
+  await stubSaveDialog(app, sheet);
+  await page.getByRole('button', { name: 'Nouveau fichier…' }).click();
+  await expect(page.getByLabel('Fichier d’échange (CSV)')).toHaveValue(sheet);
+  await expect(page.getByLabel('Type d’objet synchronisé')).toHaveValue('action');
+  await expect(page.getByLabel('Colonne de « Titre »')).toHaveValue('Titre');
+  for (const label of ['Description', 'Début', 'Priorité', 'Responsable']) await page.getByLabel(`Synchroniser « ${label} »`).uncheck();
+  await page.getByLabel('Maître de « Échéance »').selectOption('file');
+  await page.getByLabel('Maître de « Statut »').selectOption('file');
+  await expect(page.getByLabel('Maître de « Titre »')).toHaveValue('project');
+  await shot(page, 'j01-connexion');
+  await page.getByRole('button', { name: 'Créer la connexion' }).click();
+  await expect(page.getByRole('heading', { name: 'Connexion « Suivi partagé »' })).toBeVisible();
+  await expect(page.locator('tr[data-connection="Suivi partagé"]')).toContainText('Jamais synchronisée');
+
+  // 2. Première synchronisation : analyse (rien d'écrit), puis application confirmée → fichier créé.
+  await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
+  await expect(page.getByText('Première synchronisation avec « suivi-partage.csv » (le fichier sera créé).')).toBeVisible();
+  await expect(page.locator(`tr[data-row="${a1.ref}"]`)).toHaveAttribute('data-status', 'create');
+  await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Suivi partagé » appliquée' })).toContainText('0 ligne(s) reportée(s) dans le projet, 2 dans le fichier');
+  expect(readSheet(sheet)).toEqual([
+    ['Référence', 'Titre', 'Statut', 'Échéance'],
+    [a1.ref, 'Recenser les besoins', 'À faire', '01/10/2026'],
+    [a2.ref, 'Choisir le prestataire', 'À faire', '10/10/2026'],
+  ]);
+
+  // 3. Modifications des deux côtés : dans Project OS (titre de A-1, échéance de A-2) et dans le tableur.
+  await api(page, 'items.update', { id: a1.id, rev: a1.rev, title: 'Recenser tous les besoins' });
+  await api(page, 'items.update', { id: a2.id, rev: a2.rev, fields: { echeance: '2026-10-12' } });
+  writeFileSync(
+    sheet,
+    CSV_BOM +
+      csvLines([
+        ['Référence', 'Titre', 'Échéance', 'Statut', 'Remarque'],
+        [a1.ref, 'Recenser les besoins', '15/10/2026', 'En cours', 'relancé'],
+        [a2.ref, 'Choisir le prestataire', '20/10/2026', 'À faire', ''],
+        ['', 'Former les agents', '02/11/2026', 'À faire', 'nouvelle'],
+      ]),
+  );
+
+  // 4. Analyse : changements par maître, un conflit à trancher, une ligne nouvelle.
+  await page.getByRole('button', { name: 'Nouvelle analyse' }).click();
+  const r1 = page.locator(`tr[data-row="${a1.ref}"]`);
+  await expect(r1).toHaveAttribute('data-status', 'update');
+  await expect(r1).toContainText('« Recenser les besoins » → « Recenser tous les besoins »');
+  await expect(r1).toContainText('« 01/10/2026 » → « 15/10/2026 »');
+  await expect(r1).toContainText('Statut : À faire → En cours');
+  const r2 = page.locator(`tr[data-row="${a2.ref}"]`);
+  await expect(r2).toHaveAttribute('data-status', 'conflict');
+  await expect(r2).toContainText('dernier état « 10/10/2026 » ; Project OS « 12/10/2026 » ; fichier « 20/10/2026 »');
+  await expect(page.locator('tr[data-row="ligne-4"]')).toHaveAttribute('data-status', 'create');
+  await expect(page.getByLabel('Décision pour « Former les agents »')).toHaveValue('create');
+  await shot(page, 'j02-analyse-conflit');
+
+  // 5. Choix : prendre la valeur du fichier, puis application.
+  const conflict = page.getByRole('group', { name: `Conflit sur « Échéance » de ${a2.ref} « Choisir le prestataire »` });
+  await conflict.getByLabel('Prendre la valeur du fichier').check();
+  await expect(r2).toHaveAttribute('data-status', 'update');
+  await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'appliquée' })).toContainText('3 ligne(s) reportée(s) dans le projet, 2 dans le fichier');
+  const rows = readSheet(sheet);
+  expect(rows[0]).toEqual(['Référence', 'Titre', 'Échéance', 'Statut', 'Remarque']);
+  expect(rows[1]).toEqual([a1.ref, 'Recenser tous les besoins', '15/10/2026', 'En cours', 'relancé']);
+  expect(rows[2]).toEqual([a2.ref, 'Choisir le prestataire', '20/10/2026', 'À faire', '']);
+  expect(rows[3]![0]).toMatch(/^A-\d+$/);
+  expect(rows[3]!.slice(1)).toEqual(['Former les agents', '02/11/2026', 'À faire', 'nouvelle']);
+
+  // 6. Vues du projet à jour ; provenance de l'objet créé ; historique lisible.
+  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await page.getByRole('tab', { name: 'Actions' }).click();
+  await expect(page.locator(`.view-list tr[data-item-ref="${a1.ref}"]`)).toContainText('En cours');
+  await expect(page.locator(`.view-list tr[data-item-ref="${a1.ref}"]`)).toContainText('15/10/2026');
+  await expect(page.locator(`.view-list tr[data-item-ref="${a2.ref}"]`)).toContainText('20/10/2026');
+  const created = page.locator(`.view-list tr[data-item-ref="${rows[3]![0]}"]`);
+  await expect(created).toContainText('Former les agents');
+  await created.getByText('Former les agents').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Issue d’une synchronisation de connecteur : connexion « Suivi partagé », suivi-partage.csv, ligne 4');
+  await dialog.getByRole('button', { name: 'Fermer' }).first().click();
+  await page.getByRole('tab', { name: 'Historique' }).click();
+  await expect(page.locator('.project-history')).toContainText('Synchronisation « Suivi partagé » (suivi-partage.csv) : 3 ligne(s) reportée(s) dans le projet');
+
+  // 7. Agenda : export ICS des échéances, jalons et réunions (Project OS maître).
+  await nav.getByRole('button', { name: 'Connecteurs', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
+  await page.getByLabel('Nom de la connexion').fill('Agenda du projet');
+  await page.getByRole('radio', { name: 'Agenda (ICS)' }).check();
+  await stubSaveDialog(app, ics);
+  await page.getByRole('button', { name: 'Nouveau fichier…' }).click();
+  await expect(page.getByLabel('Nom de l’agenda')).toHaveValue('Refonte intranet');
+  await page.getByRole('button', { name: 'Créer la connexion' }).click();
+  await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
+  await expect(page.locator(`tr[data-row="${a1.ref}"]`)).toHaveAttribute('data-status', 'create');
+  await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Synchronisation de « Agenda du projet » appliquée' })).toBeVisible();
+  const lines = unfoldIcs(readFileSync(ics, 'utf8'));
+  expect(lines).toEqual(expect.arrayContaining(['BEGIN:VCALENDAR', `UID:${a1.id}@project-os`, 'DTSTART;VALUE=DATE:20261015', 'X-WR-CALNAME:Refonte intranet']));
+  expect(lines.filter((l) => l === 'BEGIN:VEVENT')).toHaveLength(4);
+  await shot(page, 'j03-agenda');
+
+  // 8. Fermer, relancer : connexions, état et historique conservés ; rien à synchroniser.
+  await app.close();
+  ({ app, page } = await launch(s));
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+  await expect(page.locator('tr[data-connection="Suivi partagé"]')).toContainText('Appliquée');
+  await expect(page.locator('tr[data-connection="Agenda du projet"]')).toContainText('Appliquée');
+  await page.getByRole('button', { name: 'Détail de « Suivi partagé »' }).click();
+  const history = page.getByRole('list', { name: 'Historique des synchronisations' });
+  await expect(history.locator(':scope > li')).toHaveCount(2);
+  await expect(history).toContainText('Camille Test');
+  await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
+  await expect(page.getByText('Rien à synchroniser : Project OS et le fichier sont à jour.')).toBeVisible();
+  await shot(page, 'j04-apres-redemarrage');
+
+  // 9. Onglet de projet « Connecteurs » (écart EC-21) : présent parce que le projet a des connexions.
+  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await page.getByRole('tab', { name: 'Connecteurs' }).click();
+  const tab = page.getByRole('list', { name: 'Connexions du projet' });
+  await expect(tab.locator('li[data-connection="Suivi partagé"]')).toContainText('Appliquée');
+  await expect(tab.locator('li[data-connection="Agenda du projet"]')).toContainText('Agenda (ICS)');
+  await app.close();
+});

@@ -1,0 +1,770 @@
+/**
+ * Moteur de synchronisation d'un tableur d'échange (UC-39), calcul pur.
+ *
+ * Comparaison à trois points pour chaque objet relié à une ligne et chaque champ associé : dernier état synchronisé
+ * (base), valeur de Project OS, valeur du fichier.
+ * - aucun écart → rien ;
+ * - un seul côté a changé depuis la base → le **système maître** du champ fait foi : si c'est lui qui a changé, sa
+ *   valeur est reportée de l'autre côté ; sinon la modification de l'autre côté est remplacée par la valeur du maître,
+ *   ce que l'analyse montre et explique (jamais en silence) ;
+ * - les deux côtés ont changé différemment → **conflit**, tranché un à un par un humain (garder Project OS, prendre
+ *   le fichier, ignorer). Un conflit non tranché bloque sa ligne seulement ;
+ * - sans base (première synchronisation, champ ajouté aux correspondances) → le maître fait foi.
+ * Une cellule vide est une valeur : vider une cellule côté maître efface la valeur (sémantique distincte de l'import,
+ * où une cellule vide conserve la valeur ; CH-26).
+ *
+ * Première synchronisation : export des objets du type, ou rapprochement avec un fichier existant par `buildPlan` de
+ * l'import (référence puis titre) ; ensuite, une ligne n'est reconnue que par sa référence Project OS (colonne des
+ * identifiants), jamais par son titre. Aucune suppression automatique : une ligne disparue ou un objet supprimé est
+ * signalé, et ne disparaît que sur un choix explicite.
+ *
+ * Les contrôles du noyau sont expliqués par ses fonctions pures (`applyFieldPatch`, `initialFieldValues`,
+ * `missingRequired`, `evaluateRules`, `checkTransition`) ; les écritures sont faites ensuite par les services du noyau,
+ * qui refont ces contrôles.
+ */
+import type {
+  ConnectorFieldChange,
+  ConnectorResolution,
+  ConnectorRowDecision,
+  ConnectorSyncCounts,
+  ConnectorSyncRow,
+  SpreadsheetConfig,
+  SyncChoices,
+} from '../contracts/api/connectors';
+import { CONNECTOR_MAX_ROWS } from '../contracts/api/connectors';
+import type { FieldValues, Item } from '../contracts/entities';
+import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import { applyFormulas } from '../domain/expressions';
+import { applyFieldPatch, initialFieldValues, missingRequired } from '../domain/fields';
+import { findState, findWorkflow } from '../domain/method-model';
+import { evaluateRules } from '../domain/rules';
+import { checkTransition } from '../domain/workflow';
+import { buildPlan, normalizeLabel, statePath, type CsvTable } from '../imports';
+import { connectorTargets, itemValue, readTarget, sameValue, showTarget, targetLabel, writeTarget, type TargetValue, type ValueContext } from './values';
+
+/** Dernier état synchronisé d'un objet relié à une ligne du fichier. */
+export interface SheetLink {
+  itemId: string;
+  /** Référence écrite dans la colonne des identifiants. */
+  rowKey: string;
+  /** Valeurs synchronisées par cible. */
+  base: Record<string, TargetValue>;
+}
+
+export interface SheetInput {
+  def: MethodDefinition;
+  type: ObjectTypeDef;
+  config: SpreadsheetConfig;
+  /** Tableau lu ; `null` si le fichier n'existe pas. */
+  table: CsvTable | null;
+  /** Objets du projet, supprimés compris. */
+  items: Item[];
+  links: SheetLink[];
+  /** Aucune synchronisation réussie auparavant. */
+  first: boolean;
+  choices: SyncChoices;
+  projectWritable: boolean;
+  fileName: string;
+  currentPhase: string | null;
+}
+
+/** Écriture dans Project OS prévue pour une ligne. */
+export type SheetProjectOp =
+  | { kind: 'update'; itemId: string; rev: number; title?: string; fields: FieldValues; phase?: string | null; path: string[] }
+  | { kind: 'create'; title: string; fields: FieldValues; phase?: string | null; path: string[]; sourceLabel: string }
+  | { kind: 'delete'; itemId: string; rev: number };
+
+/**
+ * Écriture prévue dans le fichier : `set` (cellules modifiées et, si `id`, la référence), `fill` (toutes les cellules
+ * associées reprises de l'objet après écriture, seulement celles qui diffèrent, et la référence ; ligne ajoutée si
+ * elle n'existe pas), `remove` (ligne retirée, sur choix explicite).
+ */
+export type SheetFileOp = { kind: 'set'; values: Record<string, TargetValue>; id: boolean } | { kind: 'fill' } | { kind: 'remove' };
+
+/** Nouveau lien : base donnée, base reprise de l'objet après écriture, ou lien retiré. */
+export type SheetLinkOp = { kind: 'set'; base: Record<string, TargetValue> } | { kind: 'fromItem' } | { kind: 'unlink' };
+
+export interface PlannedSheetRow extends ConnectorSyncRow {
+  /** Index de la ligne dans `table.rows` (`null` : absente du fichier). */
+  fileIndex: number | null;
+  op: SheetProjectOp | null;
+  fileOp: SheetFileOp | null;
+  linkOp: SheetLinkOp | null;
+}
+
+export interface SheetPlan {
+  rows: PlannedSheetRow[];
+  problems: string[];
+  warnings: string[];
+  counts: ConnectorSyncCounts;
+  decisionsTaken: number;
+}
+
+const MASTER_LABEL = { project: 'Project OS', file: 'le fichier' } as const;
+
+/** Index d'une colonne par son intitulé (sans accents ni casse), -1 si absente. */
+export function columnIndex(headers: string[], column: string): number {
+  const exact = headers.indexOf(column);
+  if (exact >= 0) return exact;
+  const k = normalizeLabel(column);
+  return headers.findIndex((h) => normalizeLabel(h) === k);
+}
+
+/** Problèmes de configuration d'un tableur d'échange (cibles inconnues, doublons, titre non associé). */
+export function configProblems(def: MethodDefinition, type: ObjectTypeDef, config: SpreadsheetConfig): string[] {
+  const problems: string[] = [];
+  const targets = new Map(connectorTargets(def, type).map((t) => [t.key, t]));
+  const seenTargets = new Set<string>();
+  const seenColumns = new Set<string>([normalizeLabel(config.idColumn)]);
+  for (const f of config.fields) {
+    if (!targets.has(f.target)) problems.push(`« ${f.target} » n’est pas un champ saisissable du type « ${type.label} ».`);
+    if (seenTargets.has(f.target)) problems.push(`« ${targetLabel(type, f.target)} » est associé à plusieurs colonnes : gardez-en une seule.`);
+    seenTargets.add(f.target);
+    const c = normalizeLabel(f.column);
+    if (seenColumns.has(c)) problems.push(`La colonne « ${f.column} » est utilisée deux fois (ou porte le nom de la colonne des références).`);
+    seenColumns.add(c);
+  }
+  if (!seenTargets.has('title')) problems.push('Associez une colonne au titre : il identifie les objets pour les personnes et il est obligatoire à la création.');
+  return problems;
+}
+
+interface CheckResult {
+  errors: string[];
+  warnings: string[];
+  path: string[];
+  decisionTaken: boolean;
+  state: ConnectorSyncRow['state'];
+}
+
+/**
+ * Contrôle, par les fonctions pures du noyau, d'une écriture dans Project OS : valeurs, champs obligatoires, contrôles
+ * bloquants de la méthode, puis chaque étape du workflow jusqu'au statut visé (conditions de transition).
+ */
+function checkWrite(
+  def: MethodDefinition,
+  type: ObjectTypeDef,
+  current: { title: string; state: string | null; fields: FieldValues } | null,
+  patch: Record<string, TargetValue>,
+): CheckResult {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const workflow = findWorkflow(def, type.key);
+  const title = 'title' in patch ? String(patch.title ?? '').trim() : current?.title ?? '';
+  const fieldPatch = Object.fromEntries(Object.entries(patch).filter(([k]) => k.startsWith('field:')).map(([k, v]) => [k.slice(6), v]));
+  const normalized = current
+    ? applyFieldPatch(type.fields, current.fields, fieldPatch)
+    : initialFieldValues(
+        type.fields,
+        Object.fromEntries(Object.entries(fieldPatch).filter(([, v]) => v !== null)),
+      );
+  errors.push(...normalized.issues.map((i) => i.message));
+  const values = applyFormulas(type.fields, normalized.values, title);
+  if (!title) errors.push(current ? 'Le titre ne peut pas être vidé.' : 'Titre vide : la ligne ne peut pas créer d’objet.');
+  errors.push(...missingRequired(type.fields, values).map((i) => i.message));
+  const startState = current ? current.state : workflow?.initial ?? null;
+  if (errors.length === 0) errors.push(...evaluateRules(type, { title, state: startState, fields: values }).errors.map((e) => e.message));
+
+  let path: string[] = [];
+  let state: CheckResult['state'] = null;
+  if ('state' in patch && errors.length === 0 && workflow) {
+    const to = patch.state;
+    if (to === null) errors.push('Le statut ne peut pas être vidé.');
+    else if (to !== startState) {
+      const p = statePath(workflow, startState, String(to));
+      const label = (k: string | null) => findState(workflow, k)?.label ?? k ?? '';
+      if (p === null) errors.push(`Le statut « ${label(String(to))} » n’est pas atteignable depuis « ${label(startState)} » selon le workflow.`);
+      else {
+        let cur = startState;
+        for (const step of p) {
+          const check = checkTransition(workflow, { title, state: cur, fields: values, category: findState(workflow, cur)?.category ?? null }, step, type.fields, type.key);
+          if (!check.allowed) {
+            errors.push(`Passage de « ${label(cur)} » à « ${label(step)} » impossible : ${check.reasons.join(' ; ')}`);
+            break;
+          }
+          const ruleErrors = evaluateRules(type, { title, state: step, fields: values }).errors;
+          if (ruleErrors.length) {
+            errors.push(`Passage à « ${label(step)} » impossible : ${ruleErrors.map((e) => e.message).join(' ; ')}`);
+            break;
+          }
+          cur = step;
+        }
+        if (errors.length === 0) {
+          path = p;
+          state = { from: label(startState), to: label(String(to)), steps: p.map((k) => label(k)) };
+        }
+      }
+    }
+  }
+  const finalState = path.length ? path[path.length - 1]! : startState;
+  const category = findState(workflow, finalState)?.category ?? null;
+  if (errors.length === 0) {
+    warnings.push(...evaluateRules(type, { title, state: finalState, fields: values, category }).warnings.map((w) => `Alerte de la méthode : ${w.message}`));
+  }
+  const decisionTaken = errors.length === 0 && type.traits.includes('decision') && category === 'done' && (current ? path.length > 0 : finalState !== null);
+  if (decisionTaken) warnings.push(`Décision qui arrive dans l’état « ${findState(workflow, finalState)?.label ?? finalState} » : confirmation distincte demandée.`);
+  return { errors, warnings, path, decisionTaken, state };
+}
+
+function chosen(allowed: ConnectorRowDecision[], proposed: ConnectorRowDecision, requested: ConnectorRowDecision | undefined): ConnectorRowDecision {
+  return requested && allowed.includes(requested) ? requested : proposed;
+}
+
+export function planSheetSync(input: SheetInput): SheetPlan {
+  const { def, type, config, table, items, first, choices } = input;
+  const ctx: ValueContext = { def, type, items, valueMappings: config.valueMappings };
+  const problems = [...configProblems(def, type, config)];
+  const warnings: string[] = [];
+  if (!input.projectWritable) problems.push('Ce projet est clôturé ou archivé : il est consultable mais plus modifiable, la synchronisation est impossible.');
+
+  /* ------------------------------------------------------------------------ Colonnes du fichier */
+  const headers = table?.headers ?? [];
+  const idIdx = table ? columnIndex(headers, config.idColumn) : -1;
+  const colIdx = new Map(config.fields.map((f) => [f.target, table ? columnIndex(headers, f.column) : -1]));
+  if (!table) {
+    if (!first) problems.push(`Le fichier d’échange « ${input.fileName} » est introuvable (déplacé, renommé ou supprimé ?) : rien n’est écrit. Rétablissez-le ou modifiez le chemin de la connexion.`);
+  } else {
+    for (const issue of table.issues) problems.push(issue.message);
+    if (table.headers.length === 0) {
+      if (!first) problems.push('Le fichier d’échange est vide : aucune ligne d’en-tête.');
+    }
+    if (idIdx < 0 && table.headers.length) {
+      if (first) warnings.push(`La colonne des références « ${config.idColumn} » sera ajoutée au fichier.`);
+      else problems.push(`La colonne des références « ${config.idColumn} » est absente du fichier : les lignes ne peuvent plus être reconnues. Rétablissez-la.`);
+    }
+    for (const f of config.fields) {
+      if (colIdx.get(f.target)! >= 0 || table.headers.length === 0) continue;
+      if (f.master === 'file') problems.push(`La colonne « ${f.column} » est absente du fichier, alors que le fichier est maître de « ${targetLabel(type, f.target)} ».`);
+      else warnings.push(`La colonne « ${f.column} » sera ajoutée au fichier (Project OS est maître de « ${targetLabel(type, f.target)} »).`);
+    }
+    if (table.rows.length > CONNECTOR_MAX_ROWS) problems.push(`Le fichier contient ${table.rows.length} lignes : la limite est de ${CONNECTOR_MAX_ROWS}.`);
+  }
+
+  /* --------------------------------------------------------------- Rapprochement lignes ↔ objets */
+  const typeItems = items.filter((i) => i.typeKey === type.key);
+  const itemById = new Map(items.map((i) => [i.id, i]));
+  const linkByItem = new Map(input.links.map((l) => [l.itemId, l]));
+  const linkByKey = new Map(input.links.map((l) => [l.rowKey.toUpperCase(), l]));
+  const pairs = new Map<number, { item: Item; by: 'link' | 'ref' | 'title' }>();
+  const rowNotes = new Map<number, { errors: string[]; warnings: string[]; proposeSkip: boolean }>();
+  const note = (i: number) => {
+    let n = rowNotes.get(i);
+    if (!n) rowNotes.set(i, (n = { errors: [], warnings: [], proposeSkip: false }));
+    return n;
+  };
+  const paired = new Set<string>();
+  const cellsOf = (i: number): string[] => table!.rows[i]!.cells;
+
+  if (table && problems.length === 0) {
+    table.rows.forEach((r, i) => {
+      if (r.issue) note(i).errors.push(r.issue);
+    });
+    if (first) {
+      // Première synchronisation avec un fichier existant : rapprochement de l'import (référence, puis titre).
+      const mapping = headers.map((_, ci) => (ci === idIdx ? 'ref' : config.fields.find((f) => colIdx.get(f.target) === ci)?.target ?? ''));
+      const plan = buildPlan({
+        table,
+        def,
+        type,
+        existing: items.filter((i) => !i.deletedAt),
+        currentPhase: input.currentPhase,
+        settings: { mapping, ...(config.valueMappings ? { valueMappings: config.valueMappings } : {}) },
+        fileName: input.fileName,
+      });
+      for (const row of plan.rows) {
+        const n = note(row.index);
+        n.warnings.push(...row.warnings.filter((w) => !w.startsWith('Décision importée')));
+        if (row.duplicateOf !== null) n.proposeSkip = true;
+        if (row.match && row.duplicateOf === null && !paired.has(row.match.itemId)) {
+          pairs.set(row.index, { item: itemById.get(row.match.itemId)!, by: row.match.by });
+          paired.add(row.match.itemId);
+        }
+      }
+    } else {
+      const seen = new Map<string, number>();
+      table.rows.forEach((r, i) => {
+        const key = idIdx >= 0 ? r.cells[idIdx]!.trim() : '';
+        if (!key) return;
+        const k = key.toUpperCase();
+        const firstLine = seen.get(k);
+        if (firstLine !== undefined) {
+          note(i).errors.push(`Référence « ${key} » en double : déjà présente à la ligne ${firstLine}. Retirez ou corrigez l’une des deux lignes.`);
+          return;
+        }
+        seen.set(k, r.line);
+        const link = linkByKey.get(k);
+        const linked = link ? itemById.get(link.itemId) : undefined;
+        if (linked) {
+          pairs.set(i, { item: linked, by: 'link' });
+          paired.add(linked.id);
+          return;
+        }
+        const byRef = typeItems.find((it) => it.ref.toUpperCase() === k && !it.deletedAt && !linkByItem.has(it.id));
+        if (byRef) {
+          pairs.set(i, { item: byRef, by: 'ref' });
+          paired.add(byRef.id);
+          note(i).warnings.push(`Ligne reliée à ${byRef.ref} par sa référence.`);
+          return;
+        }
+        note(i).warnings.push(`Référence « ${key} » inconnue pour ce type : la ligne est traitée comme une nouvelle ligne.`);
+      });
+    }
+  }
+
+  /* ---------------------------------------------------------------------------------- Lignes */
+  const rows: PlannedSheetRow[] = [];
+  const blocked = problems.length > 0;
+  const base = (over: Partial<PlannedSheetRow> & Pick<PlannedSheetRow, 'id' | 'kind' | 'title' | 'status'>): PlannedSheetRow => ({
+    line: null,
+    itemId: null,
+    ref: null,
+    changes: [],
+    state: null,
+    decision: null,
+    allowed: [],
+    errors: [],
+    warnings: [],
+    decisionTaken: false,
+    fileIndex: null,
+    op: null,
+    fileOp: null,
+    linkOp: null,
+    ...over,
+  });
+
+  if (!blocked) {
+    // 1. Lignes reliées ou rapprochées.
+    if (table) {
+      table.rows.forEach((r, i) => {
+        const pair = pairs.get(i);
+        if (!pair) return;
+        const n = rowNotes.get(i);
+        rows.push(
+          pair.item.deletedAt
+            ? deletedRow(pair.item, r.line, i, n?.warnings ?? [], choices)
+            : compareRow(ctx, input, pair.item, r.line, i, cellsOf(i), idIdx, colIdx, linkByItem.get(pair.item.id) ?? null, pair.by, n),
+        );
+      });
+    }
+    // 2. Objets reliés dont la ligne a disparu du fichier.
+    for (const link of input.links) {
+      const item = itemById.get(link.itemId);
+      if (!item || item.deletedAt || paired.has(item.id)) continue;
+      const allowed: ConnectorRowDecision[] = ['keep', 'restore_row', 'delete_item', 'unlink'];
+      const decision = chosen(allowed, 'keep', choices.rows?.[`item:${item.id}`]);
+      rows.push(
+        base({
+          id: `item:${item.id}`,
+          kind: 'missing_in_file',
+          itemId: item.id,
+          ref: item.ref,
+          title: item.title,
+          status: decision === 'restore_row' ? 'create' : decision === 'delete_item' ? 'remove' : 'signal',
+          allowed,
+          decision,
+          warnings: [
+            `La ligne de ${item.ref} a disparu du fichier. Rien n’est supprimé sans votre choix : garder (signalé à nouveau), remettre la ligne, supprimer l’objet ou ne plus le synchroniser.`,
+          ],
+          op: decision === 'delete_item' ? { kind: 'delete', itemId: item.id, rev: item.rev } : null,
+          fileOp: decision === 'restore_row' ? { kind: 'fill' } : null,
+          linkOp: decision === 'restore_row' ? { kind: 'fromItem' } : decision === 'delete_item' || decision === 'unlink' ? { kind: 'unlink' } : null,
+        }),
+      );
+    }
+    // 3. Objets du type encore jamais synchronisés : ajoutés au fichier.
+    for (const item of typeItems) {
+      if (item.deletedAt || paired.has(item.id) || linkByItem.has(item.id)) continue;
+      const allowed: ConnectorRowDecision[] = ['add', 'skip'];
+      const decision = chosen(allowed, 'add', choices.rows?.[`item:${item.id}`]);
+      rows.push(
+        base({
+          id: `item:${item.id}`,
+          kind: 'new_in_project',
+          itemId: item.id,
+          ref: item.ref,
+          title: item.title,
+          status: decision === 'add' ? 'create' : 'skip',
+          allowed,
+          decision,
+          changes: config.fields
+            .map((f) => ({ f, v: itemValue(item, f.target) }))
+            .filter(({ v }) => v !== null)
+            .map(({ f, v }) => fieldChange(ctx, f, null, showTarget(ctx, f.target, v), '', showTarget(ctx, f.target, v), 'to_file', null, null, null)),
+          fileOp: decision === 'add' ? { kind: 'fill' } : null,
+          linkOp: decision === 'add' ? { kind: 'fromItem' } : null,
+        }),
+      );
+    }
+    // 4. Lignes nouvelles du fichier : création d'objets.
+    if (table) {
+      table.rows.forEach((r, i) => {
+        if (pairs.has(i)) return;
+        rows.push(newFileRow(ctx, input, r.line, i, cellsOf(i), colIdx, rowNotes.get(i)));
+      });
+    }
+  }
+
+  rows.sort((a, b) => (a.line ?? Number.MAX_SAFE_INTEGER) - (b.line ?? Number.MAX_SAFE_INTEGER));
+  return { rows, problems, warnings, counts: countRows(rows), decisionsTaken: rows.filter((r) => r.decisionTaken).length };
+}
+
+function fieldChange(
+  ctx: ValueContext,
+  f: SpreadsheetConfig['fields'][number],
+  baseShown: string | null,
+  project: string,
+  file: string,
+  result: string,
+  direction: ConnectorFieldChange['direction'],
+  conflictId: string | null,
+  resolution: ConnectorResolution | null,
+  noteText: string | null,
+): ConnectorFieldChange {
+  return { target: f.target, label: targetLabel(ctx.type, f.target), master: f.master, base: baseShown, project, file, result, direction, conflictId, resolution, note: noteText };
+}
+
+function deletedRow(item: Item, line: number, fileIndex: number, warnings: string[], choices: SyncChoices): PlannedSheetRow {
+  const allowed: ConnectorRowDecision[] = ['keep', 'remove_row'];
+  const id = `item:${item.id}`;
+  const decision = chosen(allowed, 'keep', choices.rows?.[id]);
+  return {
+    id,
+    kind: 'deleted_in_project',
+    line,
+    itemId: item.id,
+    ref: item.ref,
+    title: item.title,
+    status: decision === 'remove_row' ? 'remove' : 'signal',
+    changes: [],
+    state: null,
+    decision,
+    allowed,
+    errors: [],
+    warnings: [...warnings, `${item.ref} a été supprimé dans Project OS : sa ligne est conservée dans le fichier, sauf si vous choisissez de la retirer.`],
+    decisionTaken: false,
+    fileIndex,
+    op: null,
+    fileOp: decision === 'remove_row' ? { kind: 'remove' } : null,
+    linkOp: decision === 'remove_row' ? { kind: 'unlink' } : null,
+  };
+}
+
+/** Comparaison à trois points d'une ligne reliée (ou rapprochée à la première synchronisation). */
+function compareRow(
+  ctx: ValueContext,
+  input: SheetInput,
+  item: Item,
+  line: number,
+  fileIndex: number,
+  cells: string[],
+  idIdx: number,
+  colIdx: Map<string, number>,
+  link: SheetLink | null,
+  by: 'link' | 'ref' | 'title',
+  notes: { errors: string[]; warnings: string[] } | undefined,
+): PlannedSheetRow {
+  const id = `item:${item.id}`;
+  const errors = [...(notes?.errors ?? [])];
+  const warnings = [...(notes?.warnings ?? [])];
+  const changes: ConnectorFieldChange[] = [];
+  const projectPatch: Record<string, TargetValue> = {};
+  const filePatch: Record<string, TargetValue> = {};
+  const newBase: Record<string, TargetValue> = { ...(link?.base ?? {}) };
+  let unresolved = false;
+
+  for (const f of input.config.fields) {
+    const idx = colIdx.get(f.target)!;
+    const posV = itemValue(item, f.target);
+    let fileV: TargetValue;
+    if (idx < 0) {
+      fileV = null; // colonne ajoutée au fichier (Project OS maître, voir les avertissements)
+    } else {
+      const read = readTarget(ctx, f.target, cells[idx]!);
+      if (!read.ok) {
+        errors.push(`${targetLabel(ctx.type, f.target)} : ${read.error.replace(`« ${targetLabel(ctx.type, f.target)} » : `, '')}`);
+        changes.push(fieldChange(ctx, f, null, showTarget(ctx, f.target, posV), cells[idx]!.trim(), '', 'error', null, null, read.error));
+        continue;
+      }
+      fileV = read.value;
+    }
+    const baseV = link && Object.prototype.hasOwnProperty.call(link.base, f.target) ? link.base[f.target] : undefined;
+    const shown = { base: baseV === undefined ? null : showTarget(ctx, f.target, baseV), project: showTarget(ctx, f.target, posV), file: idx < 0 ? '' : showTarget(ctx, f.target, fileV) };
+    let final: TargetValue | undefined;
+    let direction: ConnectorFieldChange['direction'] = 'none';
+    let noteText: string | null = null;
+    let conflictId: string | null = null;
+    let resolution: ConnectorResolution | null = null;
+    if (sameValue(posV, fileV)) {
+      final = posV;
+    } else if (baseV === undefined) {
+      final = f.master === 'project' ? posV : fileV;
+      direction = f.master === 'project' ? 'to_file' : 'to_project';
+      noteText = link
+        ? `Champ encore jamais synchronisé : ${MASTER_LABEL[f.master]} est maître.`
+        : `Première synchronisation : ${MASTER_LABEL[f.master]} est maître de ce champ.`;
+    } else {
+      const posChanged = !sameValue(posV, baseV);
+      const fileChanged = !sameValue(fileV, baseV);
+      if (posChanged && fileChanged) {
+        direction = 'conflict';
+        conflictId = `${id}|${f.target}`;
+        resolution = input.choices.conflicts?.[conflictId] ?? null;
+        noteText = 'Les deux côtés ont changé depuis la dernière synchronisation.';
+        if (resolution === 'project') final = posV;
+        else if (resolution === 'file') final = fileV;
+        else if (resolution === null) unresolved = true;
+      } else if (posChanged) {
+        final = f.master === 'project' ? posV : fileV;
+        direction = f.master === 'project' ? 'to_file' : 'to_project';
+        if (f.master === 'file') noteText = 'Modification faite dans Project OS remplacée par la valeur du fichier : le fichier est maître de ce champ.';
+      } else {
+        final = f.master === 'file' ? fileV : posV;
+        direction = f.master === 'file' ? 'to_project' : 'to_file';
+        if (f.master === 'project') noteText = 'Modification du fichier remplacée par la valeur de Project OS : Project OS est maître de ce champ.';
+      }
+    }
+    if (final !== undefined) {
+      newBase[f.target] = final;
+      if (!sameValue(final, posV)) projectPatch[f.target] = final;
+      if (idx < 0 || !sameValue(final, fileV)) filePatch[f.target] = final;
+    }
+    if (direction !== 'none') {
+      const result = final === undefined ? (resolution === 'ignore' ? 'inchangé des deux côtés' : 'à trancher') : showTarget(ctx, f.target, final);
+      changes.push(fieldChange(ctx, f, shown.base, shown.project, shown.file, result, direction, conflictId, resolution, noteText));
+    }
+    if (noteText && direction !== 'conflict' && direction !== 'none' && link) warnings.push(`${targetLabel(ctx.type, f.target)} : ${noteText}`);
+  }
+
+  const needsId = idIdx < 0 || cells[idIdx]!.trim().toUpperCase() !== item.ref.toUpperCase();
+  const row: PlannedSheetRow = {
+    id,
+    kind: link ? 'linked' : 'matched',
+    line,
+    itemId: item.id,
+    ref: item.ref,
+    title: item.title,
+    status: 'unchanged',
+    changes,
+    state: null,
+    decision: null,
+    allowed: [],
+    errors,
+    warnings,
+    decisionTaken: false,
+    fileIndex,
+    op: null,
+    fileOp: null,
+    linkOp: null,
+  };
+  if (!link && by !== 'link') warnings.unshift(`Première synchronisation : ligne rapprochée de ${item.ref} par ${by === 'ref' ? 'sa référence' : 'son titre'}.`);
+  if (errors.length) {
+    row.status = 'error';
+    return row;
+  }
+  if (unresolved) {
+    row.status = 'conflict';
+    return row;
+  }
+  if (Object.keys(projectPatch).length) {
+    const check = checkWrite(ctx.def, ctx.type, item, projectPatch);
+    row.warnings.push(...check.warnings);
+    if (check.errors.length) {
+      row.errors.push(...check.errors);
+      row.status = 'error';
+      return row;
+    }
+    row.state = check.state;
+    row.decisionTaken = check.decisionTaken;
+    const fields = Object.fromEntries(Object.entries(projectPatch).filter(([k]) => k.startsWith('field:')).map(([k, v]) => [k.slice(6), v]));
+    row.op = {
+      kind: 'update',
+      itemId: item.id,
+      rev: item.rev,
+      ...('title' in projectPatch ? { title: String(projectPatch.title ?? '') } : {}),
+      fields,
+      ...('phase' in projectPatch ? { phase: (projectPatch.phase as string | null) ?? null } : {}),
+      path: check.path,
+    };
+  }
+  if (Object.keys(filePatch).length || needsId) row.fileOp = { kind: 'set', values: filePatch, id: needsId };
+  row.linkOp = { kind: 'set', base: newBase };
+  row.status = row.op || row.fileOp ? 'update' : 'unchanged';
+  return row;
+}
+
+/** Ligne du fichier sans objet relié : création proposée. */
+function newFileRow(
+  ctx: ValueContext,
+  input: SheetInput,
+  line: number,
+  fileIndex: number,
+  cells: string[],
+  colIdx: Map<string, number>,
+  notes: { errors: string[]; warnings: string[]; proposeSkip: boolean } | undefined,
+): PlannedSheetRow {
+  const id = `line:${line}`;
+  const errors = [...(notes?.errors ?? [])];
+  const warnings = [...(notes?.warnings ?? [])];
+  const values: Record<string, TargetValue> = {};
+  const changes: ConnectorFieldChange[] = [];
+  for (const f of input.config.fields) {
+    const idx = colIdx.get(f.target)!;
+    if (idx < 0) continue;
+    const read = readTarget(ctx, f.target, cells[idx]!);
+    if (!read.ok) {
+      errors.push(`${targetLabel(ctx.type, f.target)} : ${read.error.replace(`« ${targetLabel(ctx.type, f.target)} » : `, '')}`);
+      changes.push(fieldChange(ctx, f, null, '', cells[idx]!.trim(), '', 'error', null, null, read.error));
+      continue;
+    }
+    values[f.target] = read.value;
+    if (read.value !== null) {
+      const shown = showTarget(ctx, f.target, read.value);
+      changes.push(fieldChange(ctx, f, null, '', shown, shown, 'to_project', null, null, null));
+    }
+  }
+  const title = typeof values.title === 'string' ? values.title : '';
+  const row: PlannedSheetRow = {
+    id,
+    kind: 'new_in_file',
+    line,
+    itemId: null,
+    ref: null,
+    title: title || '(sans titre)',
+    status: 'error',
+    changes,
+    state: null,
+    decision: null,
+    allowed: [],
+    errors,
+    warnings,
+    decisionTaken: false,
+    fileIndex,
+    op: null,
+    fileOp: null,
+    linkOp: null,
+  };
+  if (cells.every((c) => c.trim() === '')) return { ...row, status: 'skip' };
+  if (errors.length === 0) {
+    // Création : un statut ou une phase vides laissent l'état initial et la phase par défaut du noyau.
+    const patch = Object.fromEntries(Object.entries(values).filter(([k, v]) => !((k === 'state' || k === 'phase') && v === null)));
+    const check = checkWrite(ctx.def, ctx.type, null, patch);
+    row.warnings.push(...check.warnings);
+    row.errors.push(...check.errors);
+    row.state = check.state;
+    if (check.errors.length === 0) {
+      const allowed: ConnectorRowDecision[] = ['create', 'skip'];
+      const decision = chosen(allowed, notes?.proposeSkip ? 'skip' : 'create', input.choices.rows?.[id]);
+      row.allowed = allowed;
+      row.decision = decision;
+      row.status = decision === 'create' ? 'create' : 'skip';
+      row.decisionTaken = decision === 'create' && check.decisionTaken;
+      if (decision === 'create') {
+        const fields = Object.fromEntries(Object.entries(values).filter(([k, v]) => k.startsWith('field:') && v !== null).map(([k, v]) => [k.slice(6), v]));
+        row.op = {
+          kind: 'create',
+          title,
+          fields,
+          ...('phase' in values && values.phase !== null ? { phase: values.phase as string } : {}),
+          path: check.path,
+          sourceLabel: `${input.fileName}, ligne ${line}`,
+        };
+        row.fileOp = { kind: 'fill' };
+        row.linkOp = { kind: 'fromItem' };
+      } else {
+        row.warnings.push('Ligne ignorée : elle sera proposée à nouveau à la prochaine synchronisation.');
+      }
+    }
+  }
+  return row;
+}
+
+export function countRows(rows: (ConnectorSyncRow & { op?: unknown; fileOp?: unknown })[]): ConnectorSyncCounts {
+  const counts: ConnectorSyncCounts = { toProject: 0, toFile: 0, unchanged: 0, conflicts: 0, unresolved: 0, errors: 0, signals: 0 };
+  for (const r of rows) {
+    if (r.op) counts.toProject++;
+    if (r.fileOp) counts.toFile++;
+    if (r.status === 'unchanged') counts.unchanged++;
+    if (r.status === 'error') counts.errors++;
+    if (r.status === 'signal' || r.status === 'skip') counts.signals++;
+    for (const c of r.changes) {
+      if (c.direction !== 'conflict') continue;
+      counts.conflicts++;
+      if (c.resolution === null) counts.unresolved++;
+    }
+  }
+  return counts;
+}
+
+/**
+ * Contenu du fichier après application : en-têtes du fichier (colonnes manquantes ajoutées à la fin ; nouveau fichier :
+ * références puis colonnes associées), lignes existantes dans leur ordre (colonnes non associées conservées telles
+ * quelles), cellules modifiées, lignes ajoutées à la fin. `itemFor` rend l'objet après écriture (ligne créée ou
+ * remplie). Le résultat s'écrit avec `csvLines` de `core/domain/csv.ts`.
+ */
+export function buildSheetFile(p: {
+  table: CsvTable | null;
+  config: SpreadsheetConfig;
+  ctx: ValueContext;
+  rows: PlannedSheetRow[];
+  itemFor: (row: PlannedSheetRow) => Item | null;
+}): { headers: string[]; rows: (string | number)[][] } {
+  const { config, ctx } = p;
+  const headers = p.table && p.table.headers.length ? [...p.table.headers] : [config.idColumn, ...config.fields.map((f) => f.column)];
+  const ensure = (column: string) => {
+    let i = columnIndex(headers, column);
+    if (i < 0) {
+      headers.push(column);
+      i = headers.length - 1;
+    }
+    return i;
+  };
+  const idIdx = ensure(config.idColumn);
+  const colIdx = new Map(config.fields.map((f) => [f.target, ensure(f.column)]));
+  const width = headers.length;
+  const out: ((string | number)[] | null)[] = (p.table?.rows ?? []).map((r) => {
+    const cells: (string | number)[] = r.cells.map(keepCell);
+    while (cells.length < width) cells.push('');
+    return cells;
+  });
+  const fill = (cells: (string | number)[], item: Item) => {
+    for (const f of config.fields) {
+      const idx = colIdx.get(f.target)!;
+      const current = readTarget(ctx, f.target, String(cells[idx] ?? ''));
+      const value = itemValue(item, f.target);
+      if (!(current.ok && sameValue(current.value, value))) cells[idx] = writeTarget(ctx, f.target, value);
+    }
+    cells[idIdx] = item.ref;
+  };
+  const appended: (string | number)[][] = [];
+  for (const row of p.rows) {
+    if (!row.fileOp) continue;
+    const existing = row.fileIndex !== null ? out[row.fileIndex] : null;
+    if (row.fileOp.kind === 'remove') {
+      if (row.fileIndex !== null) out[row.fileIndex] = null;
+      continue;
+    }
+    if (row.fileOp.kind === 'set') {
+      if (!existing) continue;
+      for (const [target, value] of Object.entries(row.fileOp.values)) existing[colIdx.get(target)!] = writeTarget(ctx, target, value);
+      if (row.fileOp.id && row.ref) existing[idIdx] = row.ref;
+      continue;
+    }
+    const item = p.itemFor(row);
+    if (!item) continue;
+    if (existing) fill(existing, item);
+    else {
+      const cells: (string | number)[] = new Array(width).fill('');
+      fill(cells, item);
+      appended.push(cells);
+    }
+  }
+  return { headers, rows: [...out.filter((r): r is (string | number)[] => r !== null), ...appended] };
+}
+
+/**
+ * Cellule conservée telle quelle. Un nombre écrit sans séparateur de milliers (`-5`, `12.5`) est rendu comme nombre,
+ * pour que `csvCell` ne le préfixe pas d'une apostrophe (un nombre n'est jamais une formule).
+ */
+function keepCell(text: string): string | number {
+  if (/^-?\d+(\.\d+)?$/.test(text) && String(Number(text)) === text) return Number(text);
+  return text;
+}
