@@ -418,3 +418,15 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T06:47:53.425307475Z`,
   `session_id = cse_01TmewG1KrtoHLBsLMRLpV79`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche J (« LIV-20260927-0646-J-RELANCE4 reçu »).
+
+### LIV-20260927-0726-I-RELANCE5 — Intégration de la relance 4 de I, revue du moment C, relance 5
+- Expéditeur : coordination. Destinataire : `session_01ANMFnwm1563gqy1ZdHoxgW`, branche `claude/chantier-i-extensions`.
+- Objet : relance 4 intégrée (`102a63a` ; documentation `23de67d`, `781862b` ; vérifié : 625 tests, 44 e2e, licences) ;
+  verdict de la revue indépendante du moment C (chevauchement à résoudre limité à CH-11 partie I, défaut antérieur à
+  la relance 4 : temporaire `<destination>.part`) ; relance 5 très courte (NOUVEAU-R4-3 ; NOUVEAU-R4-1 et R4-4,
+  décisions de la coordination ; NOUVEAU-R4-2, R4-5 ; EC-33, consigne du propriétaire sur le retrait des métadonnées ;
+  fiche) ; consigne d'horodatage réel.
+- Déclencheur : `trig_015hn1xLnqmiABKUrRMZoWQF`, tiré puis supprimé.
+- Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T07:26:46.171450985Z`,
+  `session_id = cse_01ANMFnwm1563gqy1ZdHoxgW`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche I (« LIV-20260927-0726-I-RELANCE5 reçu »).
