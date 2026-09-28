@@ -291,3 +291,51 @@ propriétaire : recette sur comptes réels, R-23 (accord et conservation, lots P
 - **LIV-20260928-0915-M reçu** le 2026-09-28 à 09:33Z. Fusion de `origin/claude/cool-curie-c6snmd` (`1bf81ba` : K et L
   intégrés, libellés M-1 présents). Réponses REP-20260928-0900-M-1 à M-4 lues.
 - Reste à faire : B1, C1 (CH-36), C2, C3, m1 à m4, m7, déclarations des formats (NOUVEAU-C-M-3).
+
+## Relance 1 (LIV-20260928-0915-M) — compte rendu
+
+**Fait** (commits `2240ccb`, `acd9c9b` ; base fusionnée `1bf81ba`) :
+- **B1** — classeur XLSX sur WebDAV : les entrées de l'archive sont datées par l'horodatage de la synchronisation,
+  porté du passage à blanc à l'application (`renderWorkbook(…, mtime)`, `files.ts`) : deux rendus de la même
+  synchronisation donnent les mêmes octets. Test « B1 » (`connectors-webdav.test.ts`) : création puis réécriture d'un
+  classeur distant avec 2,5 s de latence sur l'écriture ; **il échoue sans le correctif** (vérifié en rétablissant
+  l'ancienne date : refus « le projet a changé pendant l'écriture »), réussit avec. L'état « testé sur serveur simulé »
+  du XLSX distant est désormais justifié.
+- **C1 / CH-36** — un seul transport HTTP borné (`src/core/providers/transport.ts`, `boundedFetch`, `fetch` injecté par
+  le module : le cœur n'appelle aucune E/S globale) pour les fournisseurs (`providers/http.ts`) et WebDAV
+  (`connectors/remote.ts`) ; un seul délai couvre en-têtes **et corps** ; taille bornée ; redirections jamais suivies.
+  Délai réglable par connexion WebDAV (`remote.timeoutSeconds`, défaut 30 s). Tests « corps lent » : fournisseur
+  (`providers.test.ts`, C1), WebDAV (`connectors-webdav.test.ts`, C1), unitaires (`providers.test.ts`).
+- **C2** — l'échec d'une application par politique est tracé `mode: 'policy'`, avec l'auteur et la date de la
+  politique, dans la trace et l'historique (test C2).
+- **C3** — aucun secret ni fragment reconnaissable dans un message conservé : `scrubSecrets` (secret entier, fragment de
+  6 caractères, fragment de 3 caractères dans un mot masqué « **** » ou « … » ; pour un texte venu d'un fournisseur,
+  tout mot à l'allure de clé) appliqué aux étapes et erreurs des tests de connexion, aux échecs des assistants, aux
+  causes des échecs et aux tests des connexions WebDAV. Test : fournisseur simulé qui renvoie la clé tronquée
+  (« sk-mau****QXZW ») ; aucun fragment dans le résultat, la liste, l'historique, la sauvegarde ni l'export.
+- **m2** — une clé (fournisseur) ou un secret (WebDAV) ne suit jamais un changement d'hôte (protocole, hôte, port) ni,
+  pour WebDAV, d'identifiant : il est effacé du coffre et doit être ressaisi (trace « à ressaisir ») ; un changement de
+  chemin sur le même hôte le garde. **m3** — la première synchronisation d'une connexion WebDAV rappelle le serveur et
+  l'envoi hors du poste (avertissement de l'analyse, avant confirmation). **m4** — « % » isolé dans l'adresse : erreur
+  de validation lisible (plus d'exception de décodage). **m7** — test : secret d'une connexion absent de la
+  sauvegarde, de l'export, de l'espace, de l'historique et des messages. **m1** — limite écrite (`remote.ts`, ci-dessous).
+- **Formats (NOUVEAU-C-M-3)** — `src/core/connectors/formats.ts` (`CONNECTORS_FORMATS`) : CSV import et export (F2),
+  XLSX import et export (F2 ; la cible de l'inventaire est F3 pour l'export, non revendiquée), ICS export (F2) ; preuves
+  `tests/integration/connectors-formats.test.ts` (marques `formats:<format>:<opération>`, en local et sur WebDAV) et
+  test de cohérence avec l'inventaire de L. **Import `.ics` : non prévu dans ce lot** (agenda sortant ; l'import
+  d'événements relève du connecteur CalDAV, « conçu »). Branchement dans `src/core/formats/declarations.ts` et
+  régénération de la matrice : par la coordination (fichiers de L, non modifiés).
+- **NOUVEAU-C-M-2 / K-5** — rien de contourné : `connectors.run` et `providers.run` appliquent par les services du noyau,
+  contrôlés à l'entrée par le dispatcher ; le contrôle objet par objet viendra avec EC-44.
+
+**Vérifié** (Linux, `acd9c9b`) : `npm run verify` — 906 tests unitaires et d'intégration réussis (4 ignorés), 54
+parcours e2e réussis, code 0 ; `npm run licenses` conforme, aucune dépendance ajoutée ;
+`check-overlaps --chantier M` : 0 bloquant, 0 à examiner.
+
+**Limites** : serveur WebDAV sans ETag — relecture et comparaison juste avant l'écriture, fenêtre de concurrence réduite
+mais non nulle (m1) ; masquage des secrets par motifs : un fournisseur qui transformerait la clé autrement
+(encodage) ne serait pas reconnu ; export XLSX déclaré F2 ; coffre réel (`safeStorage`), serveurs et fournisseurs réels,
+Windows : non vérifiés.
+
+**Questions** : aucune nouvelle. Pour l'intégration : `CONNECTORS_FORMATS` à brancher dans la liste agrégée ; migrations
+M-3 inchangées (`providers.0001_init` modifiée ? non — `connectors.0002_transport_politique` non plus).
