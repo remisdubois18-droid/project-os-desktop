@@ -21,13 +21,9 @@ et N à côté).
 | Chantier | Verdict | Bloquant | À corriger | Décision de la coordination |
 |---|---|---|---|---|
 | K | aucun chevauchement trouvé | **R1-K-1** (régression démontrée) : après la règle anti-élévation, le dernier détenteur de « toutes les capacités » peut se retirer ou se désactiver ; plus personne ne peut alors rétablir l'administration ni revenir au mode individuel | R1-K-2 renommage d'un compte et règle `@moi` ; R1-K-3 portée des fichiers ouverts contournable (`..`, majuscules) ; R1-K-4 `documents.inspectFile` ; R1-K-5 refus d'autres projets visibles par `history.list` ; R1-K-6 `portfolio.targets` non filtré | **Non intégré** ; relance 2 (LIV-20260928-1025-K) ; R1-K-2 : option (a) retenue (renommage réservé à « toutes les capacités » quand la règle `@moi` est en jeu), l'option (b) relevant de R-12, ouverte |
-| L | voir la section « Chantier L » ci-dessous | | | |
+| L | aucun chevauchement trouvé ; CH-37 corrigé dans le code | **R1-L-1** (régression démontrée) : les parties Basic telles que LibreOffice les écrit (déclaration de type) deviennent des « parties illisibles » ; un ODT à macros accepté ne peut plus être importé avec retrait des métadonnées, ni versé à la bibliothèque générique | R1-L-2 (adresses externes non vues : `..` dans une adresse interne, objet OLE en ligne, adresses de formulaires et XForms) ; R1-L-3 (partie DOCX en UTF-16 refusée, pseudo-métadonnées « Partie illisible » dans `identifying`) | **Non intégré** ; relance 2 (LIV-20260928-1040-L) ; « contenu actif ODF complet » non reporté avant correction ; attribution de l'aperçu et de l'export « XML de projet » d'un `.mpp` : module Documents (L), import des tâches : import de projets (coordination) |
 | M | aucun chevauchement trouvé ; CH-36 corrigé sur branche | aucun | R1-M-1 (démontré, sécurité) : un secret suit un changement d'hôte fait sur un autre poste ; R1-M-2 : authentification WebDAV par jeton affichée « testée » sans test (R-26) | **Non intégré** (correctifs courts avant intégration) ; relance 2 (LIV-20260928-1030-M) |
 | N | aucun chevauchement trouvé ; CH-35 corrigé sur branche ; aucun contournement de l'isolation | aucun | R1-N-1 (mode équipe : existence d'objets et texte du contrôle d'accès révélés au code isolé) ; R1-N-2 (accords conservés après désinstallation, repris par un autre paquet non signé) ; R1-N-3 (même version, contenu différent : ancien code en service, historique inexact) | **Non intégré** (correctifs avant intégration) ; relance 2 (LIV-20260928-1035-N) ; R1-N-2 tranché par la coordination au titre de R-29 (décision déléguée) : accords retirés à la désinstallation, reconfirmation pour une mise à jour non signée, accords gardés pour une mise à jour signée par la même clé ; écart N-5 accepté (pas d'espace `mnt` distinct sous Chromium, racine de fichiers contrôlée) |
-
-## Chantier L
-
-Revue en cours au moment de la rédaction ; décision ajoutée à ce compte rendu à sa réception.
 
 ## Suites
 
