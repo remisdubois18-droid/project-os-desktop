@@ -223,7 +223,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : REP-20260928-0900-M-4
 
 ### M-5 — Intégration de la mission 2 (UC-30, UC-31) : migration à figer, portée d'accès, libellés, documentation
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit 07f603d — 2026-09-28T13:00Z
@@ -231,10 +231,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Question exacte : « À l'intégration de la mission 2, pouvez-vous (1) ajouter `recordings.0001_init` à la liste `INTEGRATED` de `tests/unit/migrations-frozen.test.ts` ; (2) transmettre à K la précision D2-10 « administration, portée espace » pour `recordings.setRetention`, `recordings.applyRetention` et `recordings.setNotice`, « lecture » pour `recordings.settings`, `recordings.previewRetention`, `recordings.meeting`, `recordings.list`, `recordings.transcript`, `recordings.previewSend`, `recordings.previewExtraction`, portée « projet » (cible résolue par `resolveAccessTarget` du module) pour les autres méthodes `recordings.*` ; (3) ajouter les libellés des genres d'entités `recording`, `recording_consent`, `recording_transcript`, `recording_retention` au journal ; (4) mettre à jour `docs/STATUS.md` (UC-30, UC-31) et `docs/conception/FOURNISSEURS.md` (transcription externe « testée sur serveur simulé », moteur local « conçu ») ? »
 - Contexte : Fichiers tenus par la coordination ou par K (lecture seule pour M). Sans (2), la règle par défaut (portée espace, écriture) s'applique, ce qui est sûr mais ne distingue pas l'administration de la conservation. `recordings.redeemSendConsent` n'a de sens qu'en appel imbriqué depuis `providers.transcribe` ; il est protégé par le jeton à usage unique quel que soit le droit.
 - Options : (a) points 1 à 4 faits à l'intégration (recommandé) ; (b) point 2 reporté : règle par défaut conservée.
-- Bloqué : rien côté M ; l'intégration de la mission 2 attend la précision D2-10 de K (consigne de la mission).
+- Complément (relance 1, M2-M-4, 2026-09-28T12:45Z, à transmettre à K avec le point 2) :
+  - `providers.transcribe` : **appel imbriqué seulement** (refus d'un appel direct de l'interface, qui n'a aucun usage :
+    l'écran passe par `recordings.transcribe`) ; à défaut, nature « écriture », portée « projet » de l'enregistrement
+    (`recordingId` → table `recordings` ; la résolution relève du module `recordings`, le module `providers` ne lit pas
+    ses tables). Dans tous les cas l'envoi exige en plus un jeton d'accord d'envoi valable (ADR-M7).
+  - `recordings.importAudio` : `sources: ['sourcePath']` (fichier source contrôlé, comme `meetings.addAttachment`,
+    R2-K-5), en plus de la portée « projet » de la réunion.
+  - `recordings.redeemSendConsent` : appel imbriqué seulement (depuis `providers.transcribe`).
+  - K compte alors 21 méthodes de M sous précision (`tests/integration/access-precisions-m.test.ts`), ou davantage avec
+    `recordings.*`.
+- Bloqué : rien côté M (D2-10 révisée : intégration avec la règle par défaut, prudente).
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-1240-M-5
+- Historique des réponses : REP-20260928-1240-M-5
 
 ## ADR proposées (choix techniques réversibles du chantier)
 
@@ -561,12 +571,64 @@ régler la conservation) relèvent de K (M-5, D2-10) ; tant que K n'a pas ajout�
   français). Compatibilité avec un service réel non vérifiée (serveur simulé seulement).
 - Un audio peut déjà entrer dans l'espace hors de ce module (pièce jointe, document) sans accord : non contrôlé ici.
 - La conservation ne modifie pas les sauvegardes déjà faites ; aucune application automatique.
-- `recordings.redeemSendConsent` est appelable par l'API, mais seulement avec un jeton valide, non expiré, non utilisé.
-  L'expiration (15 min) et l'usage unique sont appliqués par le code (`expires_at`, `used_at`) mais **non testés** : le
-  jeton n'est jamais rendu à l'appelant, le test ne peut pas le rejouer.
+- `recordings.redeemSendConsent` est appelable par l'API, mais seulement avec un jeton valide, non expiré, non utilisé
+  (rejeu, détournement vers un autre enregistrement, une autre réunion ou un autre moteur, expiration : testés depuis
+  la relance 1, essais E1 et E2 de la revue repris en interceptant l'appel imbriqué).
 - R2-M-3 : côté connecteurs, le refus « secret à ressaisir » n'est pas conservé dans la trace (affiché seulement).
 - m6 (listes de modèles paginées : première page seulement) ; masquage des secrets par motifs ; Windows, serveurs
   réels et coffre réel non vérifiés.
 
 **Questions** : M-5 (`en attente d'une réponse`) — migration `recordings.0001_init` à figer, précision D2-10 à K,
 libellés du journal, documentation partagée.
+
+### 2026-09-28T12:45Z — relance 1 de la mission 2
+- **LIV-20260928-1245-M reçu** le 2026-09-28 à 12:45Z. Fusion de `origin/claude/cool-curie-c6snmd` (`a3da923` : N
+  intégré, effacement sécurisé de la base, libellés du journal `recordings`, REP-20260928-1240-M-5). Rapport lu :
+  `docs/chantiers/controle/revues/2026-09-28-moment-C-mission2-M.md` et ses essais E1 à E8.
+
+## Relance 1 de la mission 2 (LIV-20260928-1245-M) — compte rendu
+
+**Fait** (commit `95cbd1d`) :
+- **M2-M-1** — test d'intégration « E5 » : transcription effacée par la conservation → phrase absente de tous les
+  fichiers de l'espace après fermeture (hors `files/recordings`), grâce à `secure_delete` activé par la coordination.
+  Limite restante écrite dans `RECORDING_NOTES` et sur l'écran de conservation : un fichier audio est supprimé par le
+  système de fichiers, sans écrasement de ses octets sur le disque ; une sauvegarde déjà faite n'est pas modifiée.
+- **M2-M-2** — l'accord d'enregistrement est relu (même `consent.id`) dans la transaction d'insertion d'un import ;
+  sinon `CONFLICT`, copie supprimée, rien enregistré. Test « E4 » (fichier de 48 Mo, retrait pendant la copie, vérifié
+  avant la fin de l'import).
+- **M2-M-3** — `RedeemedSend extends TranscriptionRequest` (plus `audioPath`, `sha256`) ;
+  `TranscriptDetail.segments: TranscriptionSegment[]` ; `buildTranscriptionRequest` reçoit
+  `Pick<TranscriptionRequest, 'fileName' | 'mimeType' | 'language'>`. Une seule déclaration, dans `catalog.ts`.
+- **M2-M-4** — M-5 complétée (`providers.transcribe`, `recordings.importAudio` avec `sources: ['sourcePath']`,
+  `recordings.redeemSendConsent`) ; statut « répondue » (REP-20260928-1240-M-5).
+- **M2-M-5 (décision de la coordination)** — sans accord d'enregistrement en vigueur (retiré, ou refusé ensuite), aucun
+  envoi de l'audio ni de la transcription de la réunion : refus dans `recordings.transcribe`,
+  `recordings.redeemSendConsent` et `recordings.extractActions`, quel que soit le moteur ou l'assistant (même sur ce
+  poste : choix prudent, plus large que « externe »). L'aperçu d'envoi et l'aperçu d'extraction affichent l'état de
+  l'accord (`recordingConsent`) ; le bouton d'envoi est désactivé. Test « E3 » (refus, puis envoi possible après un
+  nouvel accord).
+- **M2-M-6** — nom conservé tronqué en gardant l'extension (`audioStoredName`, `src/core/recordings/audio.ts`) ; test
+  « E6 » (nom conservé et nom envoyé finissent par `.wav`).
+- **M2-M-7** — signature du format contrôlée avant la copie (RIFF/WAVE, ID3 ou trame MPEG, `ftyp`, ADTS/ADIF, `OggS`,
+  EBML, `fLaC`) ; test « E7 » (texte nommé `.mp3` refusé, rien copié). Limite : seule la signature est contrôlée ; un
+  fichier bien signé peut rester tronqué ou illisible par le moteur.
+- **M2-M-8** — langue dans une colonne dédiée `recording_consents.language` (migration `recordings.0001_init`
+  modifiée avant sa première intégration, permis par la relance ; plus modifiée ensuite).
+- **M2-M-9** — limite écrite ci-dessous.
+- **M2-M-10** — la frontière multipart reste déterministe mais varie tant qu'elle apparaît dans l'audio (test avec un
+  audio fabriqué pour la contenir).
+- **M2-M-11** — limite écrite ci-dessous (pas de moteur local simulé).
+- **M2-M-12** — E1 et E2 repris dans `tests/integration/recordings.test.ts` (interception de l'appel imbriqué) ; phrase
+  du compte rendu corrigée.
+
+**Limites ajoutées** :
+- M2-M-9 : depuis R2-M-6, un secret WebDAV est lié à `"<auth>:<identifiant>"` ; un secret enregistré avant cette
+  version (lié à l'identifiant seul) est lu comme « à ressaisir » : rien n'est envoyé, l'utilisateur ressaisit le secret.
+- M2-M-11 : aucun moteur **local** simulé : le moteur local reste « conçu », non activable (refus testé) ; seul le
+  protocole externe est simulé (serveur sur la boucle locale). Écart à la lettre du point 2 de la mission, assumé tant
+  qu'aucun moteur local n'est choisi (licence, taille, qualité en français à évaluer).
+- Fichier audio supprimé par la conservation : suppression ordinaire du système de fichiers (octets non écrasés).
+
+**Vérifié** : voir l'entrée suivante (résultats de `npm run verify`).
+
+**Questions** : aucune nouvelle.
