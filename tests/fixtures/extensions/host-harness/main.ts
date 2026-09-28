@@ -231,6 +231,21 @@ async function main(): Promise<Record<string, unknown>> {
       illegible = { outcome: 'error', message: (e as Error).message, ms: Date.now() - t0 };
     }
   }
+  // M2R5-N-1 : toJSON défini sur les prototypes par le code : fin et appels intacts.
+  let tojson: Record<string, unknown> = {};
+  {
+    const id = 'essai.tojson';
+    const path = buildCodeExtension(join(root, 'tojson.posext'), readFileSync(join(securityDir, 'tojson.js'), 'utf8'), { id, name: 'toJSON', sign: { key, publisher: 'Éditeur de test' } });
+    const i = await backend.call('extensions.inspect', { path });
+    await backend.call('extensions.install', { path, checksum: i.checksum, grants: [] });
+    try {
+      const r = await backend.call('extensions.run', { id });
+      const activity = await backend.call('extensions.activity', { id });
+      tojson = { outcome: r.run.outcome, message: r.run.message, result: r.result, journal: activity.calls.map((c) => ({ capability: c.capability, code: c.code })) };
+    } catch (e) {
+      tojson = { outcome: 'error', message: (e as Error).message };
+    }
+  }
   // Plafond global : 5 extensions lancées en même temps, 4 exécutions simultanées au plus.
   const waiting = readFileSync(join(securityDir, 'attente.js'), 'utf8');
   const parallelIds: string[] = [];
@@ -276,6 +291,7 @@ async function main(): Promise<Record<string, unknown>> {
     choice,
     params,
     illegible,
+    tojson,
     sessionFetch,
     sessionBlocked,
     blockedTotal: host.blockedTotal(),

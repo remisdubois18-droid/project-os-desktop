@@ -41,6 +41,7 @@ interface Report {
   sizes: Record<string, { outcome: string; length: number | null; message: string }>;
   choice: Record<string, { outcome: string; message: string; result?: { chosen: boolean; name: string; base64: string; waitedMs: number } | null; ms: number }>;
   illegible: { outcome: string; message: string; ms?: number };
+  tojson: { outcome: string; message: string; result?: unknown; journal?: { capability: string; code: string | null }[] };
   params: { outcome: string; message: string; result?: Record<string, { ok: boolean; code?: string; message?: string }> & { lectures: number } };
   x3: { error?: string; outcome?: string; result?: Record<string, { ok: boolean; code?: string }>; proposals?: { sourceKind: string; status: string }[] };
   sessionFetch: string;
@@ -124,6 +125,7 @@ function expectExplicitFailure(report: Report): void {
   expect(Object.values(report.choice).every((c) => c.outcome === 'error' && /Exécution impossible/.test(c.message))).toBe(true);
   expect(report.params.outcome).toBe('error');
   expect(report.illegible.outcome).toBe('error');
+  expect(report.tojson.outcome).toBe('error');
 }
 
 function expectIsolatedSuite(report: Report): void {
@@ -214,6 +216,9 @@ function expectIsolatedSuite(report: Report): void {
     },
   });
   expect(report.illegible).toMatchObject({ outcome: 'failed', message: 'Le code de l’extension a échoué : erreur illisible' });
+  // M2R5-N-1 : toJSON sur les prototypes : fin intacte (le résultat et les paramètres, eux, passent par le toJSON du
+  // code : « FABRIQUE ») ; un seul appel, au nom exact, refusé par le courtier (paramètres mal formés).
+  expect(report.tojson, JSON.stringify(report.tojson)).toMatchObject({ outcome: 'completed', result: 'FABRIQUE', journal: [{ capability: 'items.list', code: 'malformed' }] });
   expect(report.illegible.ms!).toBeLessThan(9_000);
   // Taille du résultat : 150 Kio accepté (message de fin borné par sa propre limite), 300 Kio refusé à la limite.
   expect(report.sizes.moyen).toMatchObject({ outcome: 'completed', length: 150 * 1024 });
