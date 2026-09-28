@@ -88,6 +88,32 @@ appartient au module Connecteurs (chantier M) : un besoin partagé est une deman
   d'opérations et de fidélité) et y enregistrer les nouveaux adaptateurs ; un adaptateur par famille.
 - Utilitaires d'interface : ne pas créer de nouvelle copie (constat CH-11) ; une aide commune se demande.
 
+## Mission 2 (UC-23 à UC-28, UC-40) — présentations, classeurs modèles, contenu actif des classeurs
+
+Moment A du 2026-09-28 : `docs/chantiers/controle/revue-2026-09-28-moment-A-missions2-KLMN.md` (décisions D2-1 à
+D2-10 de la coordination, choix techniques réversibles ; revues publiées dans `docs/chantiers/controle/revues/`).
+Préalables : relance 2 intégrée ; M intégré (`e716b89` : `CONNECTORS_FORMATS` et `TECH.xlsx-ecriture` sur l'assemblage).
+
+1. **FMT-3** : présentations `.pptx`, `.odp` : importer, prévisualiser (texte des diapositives), générer depuis un
+   modèle, exporter ; contenu actif détecté comme pour le texte.
+2. **FMT-2 (partie modèles)** : classeurs `.ods` et `.xlsx` comme **modèles** (import, aperçu, génération avec
+   emplacements). **Lecture XLSX par `src/core/imports/xlsx.ts`** (`UC06.xlsx`, coordination, lecture seule ; une
+   extension — plusieurs feuilles, texte enrichi — est une demande à la coordination ; corpus par
+   `tests/fixtures/imports/xlsx-builder.ts`) ; lecteur ODS rendant la même forme que l'import (`CsvParseResult`) ;
+   écriture XLSX par `src/core/connectors/xlsx-sheet.ts` (`TECH.xlsx-ecriture`, M, lecture seule), jamais une seconde
+   écriture ; **contenu actif** des classeurs et des présentations (macros, liens externes, DDE, connexions de données)
+   en étendant `src/core/documents/active-content.ts` aux parties `xl/` et `ppt/`, sans second détecteur ; **injection
+   de formules** (valeur qui commence par `=`, `+`, `-`, `@` écrite comme texte).
+3. N lira les suffixes des modèles par `templateExtensions()` (transmis à N).
+4. Déclarations, preuves, matrice ; branchement de `CONNECTORS_FORMATS` (M intégré).
+
+- **Hors mission** : export des vues et des registres (méthode d'API et calcul de la table d'une vue : pré-câblage de la
+  coordination à venir) ; FMT-4 à FMT-6.
+- **Critères** : banc des formats, corpus reproductible (fichiers réels quand ils existent sur la machine), matrice
+  identique au rendu, normalisation F3 des classeurs précisée, rejeu de `tests/unit/xlsx-sheet.test.ts` et des tests des
+  formats des connecteurs, `npm run verify`, `npm run licenses` ; ouverture réelle dans Excel, Calc, PowerPoint,
+  Impress : recette.
+
 ## Fichiers attribués (seuls modifiables)
 
 - `src/core/contracts/api/documents.ts` (méthodes `documents.*` ; transfert)
@@ -100,6 +126,8 @@ appartient au module Connecteurs (chantier M) : un besoin partagé est une deman
   `tests/e2e/documents*.spec.ts`, `tests/e2e/document-active-content.spec.ts`, `tests/e2e/formats*.spec.ts`,
   `tests/fixtures/formats/**`, `tests/fixtures/documents/**` (ajouts seulement, voir « Fichiers partagés »)
 - `docs/formats/**` (matrice générée)
+- Mission 2 : `src/core/presentations/**`, `src/core/spreadsheets/**` (nouveaux, si nécessaires), adaptateurs
+  `src/backend/modules/documents/{pptx,odp,ods,xlsx}.ts` (couverts par `src/backend/modules/documents/**`)
 - `docs/chantiers/L-formats.md`
 
 Tout autre fichier est en lecture seule, en particulier `docs/conception/FORMATS.md` (la coordination y reporte la
