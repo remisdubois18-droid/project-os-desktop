@@ -27,20 +27,33 @@ techniques restent réversibles tant qu'ils ne sont pas consignés en ADR.
 
 ## 3. Architecture proposée
 
-- **Isolation réelle, pas seulement un processus séparé** (précision du 2026-09-28) : un processus à part qui garde
-  les droits de l'utilisateur du poste (par exemple un processus utilitaire Electron ou Node ordinaire) **n'est pas
-  une isolation** : il pourrait lire les fichiers, ouvrir le réseau ou lancer des programmes. Exigences cumulées :
-  1. **Interpréteur sans API hôte** : le code de l'extension s'exécute dans un moteur JavaScript qui n'expose aucune
-     fonction système (ni `require`, ni `process`, ni `fetch`, ni fichiers, ni sous-processus) ; la seule entrée et
-     sortie est le canal de messages du courtier. Candidats à évaluer au lot X1 (licences comprises) : moteur
-     JavaScript compilé en WebAssembly et exécuté dans un fil de travail, ou contexte de rendu Chromium en bac à
-     sable sans intégration Node ni script de préchargement autre que le canal.
-  2. **Bac à sable du système en défense en profondeur** : le processus hôte de l'interpréteur tourne avec des droits
-     réduits (sous Windows : bac à sable Chromium — jeton restreint, niveau d'intégrité bas, objet de tâche ; ou
-     modèle de permissions de Node restreignant fichiers, sous-processus et fils de travail), **sans accès réseau**
-     propre (le réseau passe par le courtier) ; une évasion de l'interpréteur ne donne donc pas les droits du poste.
+- **Isolation réelle, pas seulement un processus séparé** (précisions du 2026-09-28, techniques, liées à R-29) : un
+  processus à part qui garde les droits de l'utilisateur du poste (par exemple un processus utilitaire Electron ou
+  Node ordinaire) **n'est pas une isolation** : il pourrait lire les fichiers, ouvrir le réseau, lancer des programmes
+  ou lire le coffre des secrets. Exigences cumulées :
+  1. **Interpréteur sans API hôte** (première couche) : le code de l'extension s'exécute dans un moteur JavaScript qui
+     n'expose aucune fonction système (ni `require`, ni `process`, ni `fetch`, ni fichiers, ni sous-processus) ; la
+     seule entrée et sortie est le canal de messages du courtier. Candidats à évaluer au lot X1 (licences comprises) :
+     moteur JavaScript compilé en WebAssembly, ou contexte de rendu Chromium sans intégration Node ni script de
+     préchargement autre que le canal. Cet interpréteur s'exécute **dans le processus isolé du point 2**, jamais dans
+     le processus principal ni dans un processus Node ordinaire.
+  2. **Isolation par le système d'exploitation : c'est la frontière de sécurité** (obligatoire) : le processus qui
+     héberge l'interpréteur est confiné par le mécanisme de la plateforme — par exemple le **bac à sable Chromium
+     correctement configuré** (sous Windows : jeton restreint, niveau d'intégrité bas, objet de tâche) ou un
+     **mécanisme Windows équivalent** (conteneur d'application sans capacité réseau) ; mécanismes équivalents à
+     établir pour macOS et Linux. Exigences : aucun accès aux fichiers de l'utilisateur ni au dossier des réglages
+     (donc ni au coffre des secrets, ni aux espaces) ; **réseau direct interdit par un mécanisme vérifiable** (le
+     réseau passe par le courtier, sur les hôtes déclarés et accordés) ; aucun sous-processus. Une évasion de
+     l'interpréteur reste ainsi contenue par le système, pas par l'interpréteur.
+     - **Le modèle de permissions de Node n'est jamais la frontière de sécurité** : sa documentation officielle
+       (https://nodejs.org/api/permissions.html) précise qu'il ne constitue pas une garantie face à du code
+       malveillant. Il peut s'ajouter comme défense supplémentaire ; aucune promesse de confinement ne repose sur lui.
+     - **Aucun repli silencieux** : sur une plateforme où aucun environnement isolé **vérifié** n'est disponible,
+       l'exécution d'une extension à code **échoue explicitement** (message qui le dit) ; jamais d'exécution dans un
+       processus Node ordinaire ni dans le processus principal. Les extensions déclaratives restent utilisables.
   3. **Limites** : mémoire, durée d'un appel, débit de messages ; arrêt à tout moment ; démarrage à la demande.
-  Le choix exact est consigné en ADR au lot X1 et vérifié par le plan de la section 4 (sous Windows compris).
+  Le choix exact et ses **limites connues, par plateforme**, sont consignés en ADR au lot X1, puis vérifiés par le plan
+  de la section 4 (sous Windows compris) avant toute activation sur une plateforme.
 - **Aucune API ambiante** : l'extension n'a ni système de fichiers, ni réseau, ni base de données, ni accès aux autres
   extensions. Tout passe par un **courtier de capacités** du processus principal, qui vérifie chaque appel contre les
   permissions accordées.
@@ -101,7 +114,9 @@ propositions.
 | Vérification | Méthode | Critère |
 |---|---|---|
 | Aucune API ambiante | Extensions de test qui tentent : lecture d'un fichier, ouverture d'une connexion réseau, lecture de la base, `require` d'un module Node, accès à l'interface | Chaque tentative échoue ; aucune donnée ne sort ; tentative tracée |
-| Droits du processus hôte | Depuis le processus qui héberge l'interpréteur (simulation d'une évasion) : ouvrir un fichier de l'utilisateur, une connexion réseau, lancer un programme | Refus par le système (bac à sable), pas seulement par l'interpréteur ; vérifié sous Windows |
+| Droits du processus hôte | Depuis le processus qui héberge l'interpréteur (simulation d'une évasion par du code natif ou un module de test) : ouvrir un fichier de l'utilisateur, lire le dossier des réglages et le coffre des secrets, ouvrir une connexion réseau directe, lancer un sous-processus | Refus par l'isolation du système (pas par l'interpréteur ni par les permissions Node) ; vérifié sous Windows, puis sur chaque plateforme activée |
+| Révocation | Retirer une permission ou désactiver l'extension pendant qu'elle s'exécute, puis rejouer des appels déjà émis et des jetons de capacité reçus avant | Processus arrêté ou appels refusés ; aucun accès résiduel ; refus tracé |
+| Plateforme sans isolation vérifiée | Lancer une extension à code sur une plateforme dont l'isolation n'est pas vérifiée (ou mécanisme indisponible) | Échec explicite, aucune exécution, aucun repli en processus ordinaire |
 | Permissions non accordées | Appels au courtier sans la permission, avec une permission retirée, avec une portée voisine (autre projet, autre hôte) | Refus explicite, rien d'exécuté |
 | Écriture | Écriture directe en base ; écriture hors des types, champs ou opérations accordés ; écriture sans le droit du compte ; opération sensible sans confirmation | Impossible ou refusée ; une écriture accordée passe par le noyau, est tracée et annulable quand c'est possible |
 | Sortie d'IA | Extension qui produit une valeur d'IA destinée à l'état officiel | Proposition créée, à valider (D-08) |
@@ -121,7 +136,7 @@ Windows.
 
 | Lot | Contenu | Précondition |
 |---|---|---|
-| X1 | ADR du bac à sable (interpréteur sans API hôte et bac à sable du système) et du courtier ; catalogue de permissions ; format de manifeste étendu (additif) ; signature et politique d'équipe | Ce document |
+| X1 | ADR de l'isolation (interpréteur sans API hôte ; isolation par le système d'exploitation, par plateforme, avec ses limites ; aucun repli) et du courtier ; catalogue de permissions ; format de manifeste étendu (additif) ; signature et politique d'équipe | Ce document |
 | X2 | Processus isolé et courtier, lecture de données seulement, journal des appels | X1 |
 | X3 | Écritures par le noyau (permission et politique), propositions pour les sorties d'IA, fichiers choisis, réseau déclaré, interface ; octroi selon la section 3.2 | X2 (R-29 décidée) |
 | X4 | Plan de vérification de sécurité exécuté, revue indépendante | X3 |

@@ -326,6 +326,16 @@ Aucune fonction nouvelle n'est livrée par cette consignation. Rapports complets
 - **Résolution** : exigences cumulées — interpréteur sans API hôte (seul canal : le courtier), bac à sable du système
   pour le processus hôte (droits réduits, pas de réseau propre), limites de ressources ; vérification d'une évasion
   simulée sous Windows (`conception/EXTENSIONS_CODE.md` §3 et §4). Choix exact consigné en ADR au lot X1.
+- **Correction du 2026-09-28** (demandée par l'utilisateur ; précision technique de R-29, pas une nouvelle décision
+  du propriétaire) : la première rédaction présentait le modèle de permissions de Node comme une alternative au bac à
+  sable du système ; c'est inexact — sa documentation officielle (https://nodejs.org/api/permissions.html) indique
+  qu'il ne constitue pas une garantie face à du code malveillant. Retiré comme alternative : il peut seulement
+  s'ajouter en défense supplémentaire. La frontière de sécurité est une **isolation par le système d'exploitation**
+  adaptée à chaque plateforme (bac à sable Chromium correctement configuré ou mécanisme Windows équivalent), avec
+  réseau direct interdit par un mécanisme vérifiable et courtier de capacités ; choix et limites en ADR (X1) ;
+  vérifications : refus des fichiers, du réseau, des sous-processus, de l'accès aux secrets, résistance après
+  révocation ; **sans environnement isolé vérifié sur une plateforme, l'exécution échoue explicitement**, sans repli
+  en processus Node ordinaire.
 
 ## Questions de suivi ouvertes (à préciser par vous)
 
