@@ -55,3 +55,16 @@ Un agent peut instruire ces sujets avec preuves et recommandations. Il ne doit p
 | Formats documentaires | **Décidé** : inventaire validé, produits hors suites inclus (R-20) | `conception/FORMATS.md` |
 | Extensions exécutables | **Décidé par délégation** : octroi administrateur puis utilisateur, signature vérifiée, écritures par le noyau (R-29) | `conception/EXTENSIONS_CODE.md` §3.2 |
 | Nom définitif, signature, licence | Ouverts (R-24, R-25) | `coordination/REGISTRE_DECISIONS.md` |
+
+## Suivi au 2026-09-28, vers 09:34Z (réponses du propriétaire à R-22, R-24, R-25, R-31)
+
+Plus aucune question n'attend une réponse du propriétaire. Restent à traiter avec lui **avant la diffusion** : nom
+définitif et signature de l'installateur, validation du texte de licence par un professionnel du droit, comptes
+externes, déploiements payants, données réelles.
+
+| Sujet | Avancement | Référence |
+|---|---|---|
+| Hébergement de la collaboration | **Décidé** : local ou cloud et, pour le cloud, son exploitant, au choix de la personne ou de l'équipe ; aucun fournisseur, infrastructure payante ni abonnement imposés ; conséquences expliquées à la configuration ; aucune compatibilité promise avec un hébergeur non testé (R-22) | `conception/COLLABORATION.md` §3.1 |
+| Confidentialité et conservation des enregistrements | **Décidé** : accord avant l'enregistrement, accord distinct avant tout envoi externe, choix tracés, informations visibles ; conservation de l'audio et de la transcription réglée séparément par le responsable de l'espace ; aucun minimum légal codé ; rien par défaut (R-31) | `conception/FOURNISSEURS.md` §4.2 |
+| Nom définitif, signature | **Décidé** : nom provisoire de test ; choix du nom et de la signature par le propriétaire avant la diffusion ; aucun achat de certificat (R-24) | `coordination/REGISTRE_DECISIONS.md` |
+| Licence | **Décidé** : licence propriétaire d'utilisation (R-25) ; texte à faire valider par un professionnel du droit | `juridique/POINTS_A_VALIDER_LICENCE.md` |
