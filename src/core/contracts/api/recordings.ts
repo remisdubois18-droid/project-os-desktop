@@ -109,17 +109,27 @@ export const recordingsParams = {
   'recordings.list': z.strictObject({ projectId: idSchema.optional(), meetingId: idSchema.optional() }).optional(),
   /** Données exactes qui seraient envoyées au moteur de transcription (aucun envoi) ; empreinte. */
   'recordings.previewSend': z.strictObject(sendInput),
-  /** Envoi confirmé : accord d'envoi tracé (jeton à usage unique), puis transcription par `providers.transcribe`. */
+  /**
+   * Envoi confirmé : exige l'accord d'enregistrement en vigueur ; accord d'envoi tracé (jeton à usage unique, lié au
+   * compte qui l'émet, valable 15 minutes), puis transcription par `providers.transcribe`. Résultat non conservé si,
+   * avant sa réception, l'accord d'enregistrement a été retiré ou refusé (même redonné depuis) ou l'audio supprimé par
+   * la conservation ; trace `discarded` ou `failed` avec la cause en donnée (`cause`).
+   */
   'recordings.transcribe': z.strictObject({ ...sendInput, fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
   /**
-   * Remise de l'audio contre le jeton d'un accord d'envoi (appelée par `providers.transcribe`) : jeton valable une
-   * seule fois, pour cet enregistrement et cette connexion, pendant une durée limitée ; sinon refus.
+   * Remise de l'audio contre le jeton d'un accord d'envoi (appelée par `providers.transcribe`, toujours permise :
+   * l'autorisation est portée par le jeton). Contrôles, dans cet ordre : jeton valable une seule fois, pour cet
+   * enregistrement, cette connexion **et le compte qui l'a émis**, non expiré (sinon refus commun) ; audio non supprimé
+   * par la conservation ; accord d'enregistrement en vigueur et aucun retrait ou refus depuis l'émission. Chaque refus
+   * porte sa cause en donnée (`details.cause`) ; rien n'est envoyé et le jeton n'est pas consommé.
    */
   'recordings.redeemSendConsent': z.strictObject({ recordingId: idSchema, configId: idSchema, consentToken: z.string().min(16).max(200) }),
   'recordings.transcript': z.strictObject({ id: idSchema }),
   /**
-   * Envoi encore permis pour le texte de cette transcription : transcription non supprimée, accord d'enregistrement
-   * en vigueur et aucun retrait enregistré depuis l'accord `consentId` en vigueur au début de l'envoi (M2R2-M-2).
+   * Envoi encore permis pour le texte de cette transcription (relu par `providers.run` avant chaque partie d'une
+   * extraction et avant de conserver les propositions) : transcription non supprimée, accord d'enregistrement en
+   * vigueur et aucun retrait ou refus enregistré depuis l'accord `consentId` en vigueur au début de l'envoi ; un repère
+   * inconnu ou d'une autre réunion est refusé. Lecture, portée projet (cible par `transcriptId`).
    */
   'recordings.sendAllowed': z.strictObject({ transcriptId: idSchema, consentId: idSchema }),
   /** Aperçu de l'extraction d'actions par l'assistant (données envoyées) et extractions déjà faites pour cette version. */
