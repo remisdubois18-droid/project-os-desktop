@@ -56,8 +56,11 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   await expect(report).toContainText('data.read');
   const consent = dialog.getByLabel('Accord des permissions');
   await consent.getByLabel(/Accorder « Lire des données »/).check();
+  // Aucune portée par défaut : l'installation attend un choix explicite (modèle de portée de K).
+  await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
+  await consent.getByLabel('Portée').selectOption({ label: 'Un type d’objet' });
   await consent.getByLabel('Projet').selectOption({ label: 'Projet de démonstration' });
-  await consent.getByLabel('Types d’objets').fill('action');
+  await consent.getByLabel('Type d’objet').fill('action');
   await shot(page, 'extensions-code-01-accord');
   await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -66,7 +69,7 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   const detail = page.getByRole('region', { name: 'Extension Lecture d’un projet (exemple)' });
   await expect(detail).toContainText('Signée par « Éditeur de démonstration »');
   const code = detail.getByRole('region', { name: 'Exécution isolée' });
-  await expect(code).toContainText('le projet « Projet de démonstration », types « action »');
+  await expect(code).toContainText('les objets de type « action » du projet « Projet de démonstration »');
   const isolation = await api<{ available: boolean }>(page, 'extensions.isolation', {});
   expect(isolation.available).toBe(false);
   await expect(code.getByLabel('Environnement isolé')).toContainText('Aucun environnement isolé vérifié sur ce poste');

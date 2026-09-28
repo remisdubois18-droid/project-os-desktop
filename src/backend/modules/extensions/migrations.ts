@@ -76,10 +76,8 @@ export const extensionsMigrations: Migration[] = [
           id TEXT PRIMARY KEY,
           extension_id TEXT NOT NULL REFERENCES extensions(id),
           permission TEXT NOT NULL,
-          -- NULL : tous les projets de l'espace.
-          project_id TEXT,
-          -- JSON (liste de types d'objets) ; NULL : tous les types.
-          object_types TEXT,
+          -- Portée (JSON) dans le modèle unique du produit : AccessScope du chantier K (CH-35).
+          scope TEXT NOT NULL,
           version TEXT NOT NULL,
           granted_at TEXT NOT NULL,
           granted_by TEXT NOT NULL,

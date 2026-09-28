@@ -3,47 +3,78 @@
  * explicite, arrêt, accords de permissions (accorder, retirer), activité (exécutions et appels au courtier tracés).
  */
 import { useState } from 'react';
+import type { AccessScope } from '../../../core/contracts/api/access';
 import type { ExtensionDetail, ExtensionRunRecord } from '../../../core/contracts/api/extensions';
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { RUN_OUTCOME_LABELS, RUN_OUTCOME_TONES, parseTypes } from './labels';
+import { RUN_OUTCOME_LABELS, RUN_OUTCOME_TONES } from './labels';
 
 const refreshOn = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'extension');
 
-/** Choix de portée : projet (ou tous) et types d'objets (facultatif). */
-export function ScopeFields({
-  idPrefix,
-  projects,
-  projectId,
-  types,
-  onProject,
-  onTypes,
-}: {
-  idPrefix: string;
-  projects: ProjectSummary[];
+/** Portée en cours de saisie : rien n'est choisi par défaut (aucune portée « tout » implicite). */
+export interface ScopeDraft {
+  kind: '' | AccessScope['kind'];
   projectId: string;
-  types: string;
-  onProject: (v: string) => void;
-  onTypes: (v: string) => void;
-}) {
+  typeKey: string;
+  objectId: string;
+}
+
+export const EMPTY_SCOPE: ScopeDraft = { kind: '', projectId: '', typeKey: '', objectId: '' };
+
+/** Portée du modèle de K (`AccessScope`) d'après la saisie, ou `null` tant qu'elle est incomplète. */
+export function toScope(d: ScopeDraft): AccessScope | null {
+  switch (d.kind) {
+    case 'workspace':
+      return { kind: 'workspace' };
+    case 'project':
+      return d.projectId ? { kind: 'project', projectId: d.projectId } : null;
+    case 'type':
+      return d.typeKey.trim() ? { kind: 'type', typeKey: d.typeKey.trim(), ...(d.projectId ? { projectId: d.projectId } : {}) } : null;
+    case 'object':
+      return d.objectId.trim() ? { kind: 'object', objectId: d.objectId.trim() } : null;
+    default:
+      return null;
+  }
+}
+
+/** Choix explicite de la portée : tout l'espace, un projet, un type d'objet (d'un projet ou de tous), un objet. */
+export function ScopeFields({ idPrefix, projects, value, onChange }: { idPrefix: string; projects: ProjectSummary[]; value: ScopeDraft; onChange: (d: ScopeDraft) => void }) {
   return (
     <div className="extension-scope">
-      <FormField label="Projet" htmlFor={`${idPrefix}-project`}>
-        <select id={`${idPrefix}-project`} value={projectId} onChange={(e) => onProject(e.target.value)}>
-          <option value="">Tous les projets de l’espace</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
+      <FormField label="Portée" htmlFor={`${idPrefix}-kind`}>
+        <select id={`${idPrefix}-kind`} value={value.kind} onChange={(e) => onChange({ ...value, kind: e.target.value as ScopeDraft['kind'] })}>
+          <option value="">— Choisir la portée —</option>
+          <option value="project">Un projet (fiche et objets)</option>
+          <option value="type">Un type d’objet</option>
+          <option value="object">Un objet</option>
+          <option value="workspace">Tout l’espace</option>
         </select>
       </FormField>
-      <FormField label="Types d’objets" htmlFor={`${idPrefix}-types`} hint="Clés séparées par des virgules ; vide = tous les types.">
-        <input id={`${idPrefix}-types`} value={types} onChange={(e) => onTypes(e.target.value)} />
-      </FormField>
+      {(value.kind === 'project' || value.kind === 'type') && (
+        <FormField label="Projet" htmlFor={`${idPrefix}-project`}>
+          <select id={`${idPrefix}-project`} value={value.projectId} onChange={(e) => onChange({ ...value, projectId: e.target.value })}>
+            <option value="">{value.kind === 'type' ? 'Tous les projets' : '— Choisir —'}</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </FormField>
+      )}
+      {value.kind === 'type' && (
+        <FormField label="Type d’objet" htmlFor={`${idPrefix}-type`} hint="Clé du type (ex. action).">
+          <input id={`${idPrefix}-type`} value={value.typeKey} onChange={(e) => onChange({ ...value, typeKey: e.target.value })} />
+        </FormField>
+      )}
+      {value.kind === 'object' && (
+        <FormField label="Identifiant de l’objet" htmlFor={`${idPrefix}-object`}>
+          <input id={`${idPrefix}-object`} value={value.objectId} onChange={(e) => onChange({ ...value, objectId: e.target.value })} />
+        </FormField>
+      )}
     </div>
   );
 }
@@ -51,9 +82,9 @@ export function ScopeFields({
 function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permission: string; onClose: () => void }) {
   const toast = useToast();
   const projects = useQuery(() => call('projects.list'), []);
-  const [projectId, setProjectId] = useState('');
-  const [types, setTypes] = useState('');
+  const [draft, setDraft] = useState<ScopeDraft>(EMPTY_SCOPE);
   const [error, setError] = useState<ApiError | null>(null);
+  const scope = toScope(draft);
   return (
     <Modal
       title={`Accorder « ${permission} » à « ${ext.name} »`}
@@ -63,10 +94,12 @@ function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permi
           <Button onClick={onClose}>Annuler</Button>
           <Button
             variant="primary"
+            disabled={!scope}
             onClick={async () => {
+              if (!scope) return;
               setError(null);
               try {
-                await call('extensions.grant', { id: ext.id, grant: { permission, scope: { projectId: projectId || null, objectTypes: parseTypes(types) } } });
+                await call('extensions.grant', { id: ext.id, grant: { permission, scope } });
                 toast.success('Permission accordée');
                 onClose();
               } catch (e) {
@@ -81,7 +114,7 @@ function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permi
     >
       <ErrorBanner error={error} />
       <p>L’accord est tracé et peut être retiré à tout moment ; le retrait arrête aussitôt une exécution en cours.</p>
-      <ScopeFields idPrefix="grant" projects={projects.data ?? []} projectId={projectId} types={types} onProject={setProjectId} onTypes={setTypes} />
+      <ScopeFields idPrefix="grant" projects={projects.data ?? []} value={draft} onChange={setDraft} />
     </Modal>
   );
 }
