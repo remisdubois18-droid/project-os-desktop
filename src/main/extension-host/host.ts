@@ -174,7 +174,15 @@ export class ElectronExtensionHost implements ExtensionHost {
       // Durée maximale : suspendue pendant l'attente d'une personne, le calcul du processus restant compté (M2-N-4).
       const deadline = new PausableDeadline(
         limits.timeoutMs,
-        () => finish({ outcome: 'limit', message: `Durée maximale dépassée (${limits.timeoutMs / 1000} s de calcul) : processus arrêté.`, isolation }),
+        // Message neutre sans pause mesurée (temps écoulé) ; « de calcul » seulement si l'attente a été décomptée (M2R1-N-5).
+        (computeOnly) =>
+          finish({
+            outcome: 'limit',
+            message: computeOnly
+              ? `Durée maximale dépassée (${limits.timeoutMs / 1000} s de calcul, attente du choix non comptée) : processus arrêté.`
+              : `Durée maximale dépassée (${limits.timeoutMs / 1000} s) : processus arrêté.`,
+            isolation,
+          }),
         () => {
           const v = running.pid === null ? undefined : app.getAppMetrics().find((m) => m.pid === running.pid)?.cpu.cumulativeCPUUsage;
           return typeof v === 'number' ? v : null;
