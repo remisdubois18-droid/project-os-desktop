@@ -181,6 +181,26 @@ describe('M2R4-K-2 : hôte d’écoute du point sans TLS', () => {
   });
 });
 
+describe('M2R6-K-1 : hôte vide ou crochets mal formés, sous TLS aussi', () => {
+  it('[] et [::1 sous TLS : refus lisible avant l’écoute, sortie 2, sur la sortie d’erreur ; jamais toutes les interfaces', async () => {
+    // Le refus précède la lecture du certificat par le serveur : des fichiers factices suffisent.
+    const dir = mkdtempSync(join(tmpdir(), 'pos-sync-tls-'));
+    try {
+      writeFileSync(join(dir, 'c.pem'), 'certificat factice');
+      writeFileSync(join(dir, 'k.pem'), 'clé factice');
+      for (const host of ['[]', '[::1', '::1]', '[ ]']) {
+        const res = await runMain({ POS_SYNC_HOST: host, POS_SYNC_TLS_CERT: join(dir, 'c.pem'), POS_SYNC_TLS_KEY: join(dir, 'k.pem') }, LOOKUP_SPY);
+        expect(res.code, host).toBe(2);
+        expect(res.stderr, host).toMatch(/hôte vide ou crochets mal formés/);
+        expect(res.stdout, host).toBe('');
+        expect(res.output, host).not.toMatch(/LOOKUP|LISTENING|\n\s+at /);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('M2R5-K-1 (essai Y8) : gestionnaire d’erreur de main.ts, indépendant du poste', () => {
   it('port déjà pris → message lisible (EADDRINUSE), sortie 2, sans pile', async () => {
     const busy = createServer();
@@ -189,7 +209,9 @@ describe('M2R5-K-1 (essai Y8) : gestionnaire d’erreur de main.ts, indépendant
     try {
       const res = await runMain({ POS_SYNC_HOST: '127.0.0.1', POS_SYNC_PORT: String(port) }, LOOKUP_SPY);
       expect(res.code).toBe(2);
-      expect(res.output).toBe('Écoute impossible sur « 127.0.0.1 » (EADDRINUSE) : vérifiez l’adresse et le port du point.\n');
+      // Sur la sortie d'erreur seulement (M2R6-K-3).
+      expect(res.stderr).toBe('Écoute impossible sur « 127.0.0.1 » (EADDRINUSE) : vérifiez l’adresse et le port du point.\n');
+      expect(res.stdout).toBe('');
     } finally {
       busy.close();
     }
@@ -197,7 +219,7 @@ describe('M2R5-K-1 (essai Y8) : gestionnaire d’erreur de main.ts, indépendant
 });
 
 /** Lance l'entrée du point avec un module préchargé ; `probe` : interroge 127.0.0.1 sur le port annoncé. */
-async function runMain(extraEnv: Record<string, string>, preload: string, probe: false | string = false): Promise<{ code: number | null; output: string; status?: number }> {
+async function runMain(extraEnv: Record<string, string>, preload: string, probe: false | string = false): Promise<{ code: number | null; output: string; stdout: string; stderr: string; status?: number }> {
   const dir = mkdtempSync(join(tmpdir(), 'pos-sync-main-'));
   try {
     const script = join(dir, 'main.cjs');
@@ -207,15 +229,17 @@ async function runMain(extraEnv: Record<string, string>, preload: string, probe:
     return await new Promise((done) => {
       const child = spawn(process.execPath, ['--require', patch, script], { env: { PATH: process.env.PATH ?? '', POS_SYNC_TOKEN: TOKEN, ...extraEnv }, stdio: ['ignore', 'pipe', 'pipe'] });
       let output = '';
+      const streams = { stdout: '', stderr: '' };
       let settled = false;
-      const on = (d: Buffer) => {
+      const on = (which: 'stdout' | 'stderr') => (d: Buffer) => {
         output += String(d);
+        streams[which] += String(d);
         const m = /LISTENING (\d+)/.exec(output);
         if (m && !settled) {
           settled = true;
           const finish = (status?: number) => {
             child.kill('SIGKILL');
-            done({ code: null, output, ...(status === undefined ? {} : { status }) });
+            done({ code: null, output, ...streams, ...(status === undefined ? {} : { status }) });
           };
           if (!probe) finish();
           else
@@ -225,12 +249,13 @@ async function runMain(extraEnv: Record<string, string>, preload: string, probe:
             );
         }
       };
-      child.stdout!.on('data', on);
-      child.stderr!.on('data', on);
-      child.on('exit', (code) => {
+      child.stdout!.on('data', on('stdout'));
+      child.stderr!.on('data', on('stderr'));
+      // « close » : après la fin des deux flux (aucun message perdu).
+      child.on('close', (code) => {
         if (!settled) {
           settled = true;
-          done({ code, output });
+          done({ code, output, ...streams });
         }
       });
     });

@@ -1154,7 +1154,8 @@ Playwright **60 réussis**, 1 ignoré. Mutations rejouées puis annulées : refu
 (M2-K-2, M2R1-K-1, M2R2-K-2, M2R2-K-3, M2R2-K-5, M2R3-K-1 à M2R3-K-3, M2R4-K-3), toutes réversibles.
 
 **Fait et vérifié** (tests réels ; `npm run verify` vert à chaque relance, intégré sur l'assemblage de la coordination) :
-- **UC-42 — conception** : ADR-K3 complétée (à consigner comme ADR-0012) : capture des opérations (mesure : sessions et
+- **UC-42 — conception** : ADR-K3 complétée, consignée dans l'ADR-0012 (acceptée en partie ; réplication C3 à C5 non
+  faite) : capture des opérations (mesure : sessions et
   jeux de modifications `node:sqlite` disponibles dans Electron 44.4.5 et Node 22), application par le dispatcher ou les
   services du noyau, périmètre de C3, références hors ligne (ADR-K4), proposition pour EC-46, sécurité du point,
   promotion, états. Demande K-9 (contrat de capture) répondue.
@@ -1162,7 +1163,8 @@ Playwright **60 réussis**, 1 ignoré. Mutations rejouées puis annulées : refu
   distant), ordre des opérations, `SYNC_PROTOCOL` déclaré une seule fois ; aucun identifiant de poste.
 - **UC-42 — point** (`src/backend/sync-server`, processus séparé lancé dans les tests) : jeton exigé (comparaison à
   temps constant), essais limités et limiteur purgé, corps borné, protocole seul exposé ; sans TLS, écoute seulement sur
-  `localhost` (ramené à `127.0.0.1`) ou une adresse IP littérale, adresse liée contrôlée par `addresses.ts` (N) ;
+  `localhost` (ramené à `127.0.0.1`) ou une adresse IP littérale de la boucle locale (`127.a.b.c`, `::1`, `[::1]`),
+  adresse liée contrôlée par `addresses.ts` (N) ; hôte vide ou crochets mal formés refusés, avec ou sans TLS ;
   configuration refusée ou écoute impossible → message lisible, sortie 2.
 - **UC-42 — module et écran « Point de synchronisation »** : rien pour un espace individuel ; adresse contrôlée par
   `checkEndpoint` (M) et la règle unique « ce poste » `isLoopbackHost` (M) ; HTTPS exigé hors du poste ; en clair, aucune
@@ -1170,7 +1172,7 @@ Playwright **60 réussis**, 1 ignoré. Mutations rejouées puis annulées : refu
   l'espace, de l'historique, de la sauvegarde et de l'export (test sur le fichier de l'espace) ; essai de connexion
   borné (`boundedFetch`) ; e2e dans l'application assemblée.
 - **UC-36 — précisions** : 247 méthodes de l'assemblage, aucune sous la règle par défaut ; méthodes de M (fournisseurs,
-  connecteurs, enregistrements : 17 méthodes) et de N ; fichiers sources contrôlés (`sources`) ; entités de module
+  connecteurs, enregistrements : 47 méthodes, dont les 17 d'enregistrement) et de N ; fichiers sources contrôlés (`sources`) ; entités de module
   résolues d'abord par le module (`moduleEntity`), réponse contradictoire → cible prudente (« données incohérentes ») ;
   refus qui ne nomme un projet que s'il est dans la liste du compte ; essai E25 en mode équipe.
 - Mode individuel strictement inchangé (suite existante sans modification) ; aucune migration nouvelle après
@@ -1183,6 +1185,8 @@ Playwright **60 réussis**, 1 ignoré. Mutations rejouées puis annulées : refu
   = C3 ; limiteur partagé par des postes derrière une même adresse.
 - Un compte limité à une réunion transcrit l'audio de cette réunion (envoi au moteur activé) mais n'en extrait pas les
   actions (permission d'assistant du projet, décision M2R3-K-1).
+- Chemins de fichiers (R2-K-3, limite d'UC-36) : formes de chemin propres à Windows (`\\localhost\C$\…`, lecteur substitué)
+  vues hors de l'espace ; casse des chemins sous macOS non essayée.
 - Non vérifié : Windows et macOS ; résolveur réel (simulé) ; écoute réelle sur `::1` (conteneur sans IPv6 ; W3 et le
   cas IPv6 sont ignorés avec leur raison selon le poste).
 
@@ -1194,9 +1198,10 @@ lancement empaquetée du point.
 - **EC-44** (coordination, puis K) : écritures des services au nom d'un connecteur, d'un import, d'une extension ou d'un
   assistant contrôlées objet par objet ; aujourd'hui contrôle à l'entrée seulement (limite écrite, K-5).
 - **EC-46** (coordination ; proposition de K dans l'ADR-K3, complément point 4) : identité du poste et données propres
-  au poste en mode équipe ; aucun identifiant de poste créé en attendant ; les accords d'extension restent suspendus en
-  mode équipe.
-- ADR-0012 (complément de l'ADR-K3) à faire accepter ; M2R2-K-4 (jeton d'accord d'envoi au porteur) : signal pour M.
+  au poste en mode équipe ; aucun identifiant de poste créé en attendant ; les accords d'extension valent pour tout
+  l'espace (tous les postes) ; l'accord propre à un poste n'existe pas (D2-9, suite de R-29).
+- Proposition EC-46 à décider ; ADR-0013 et ADR-0014 proposées.
+- M2R2-K-4 (jeton d'accord d'envoi au porteur) : fait par M (relance 4 de sa mission 2, `fc8f922`), rien chez K.
 - `access.denied` et l'écran « Membres et rôles » : les conséquences de la règle de liste (M2R2-K-6) et la limite de
   l'extraction ne sont pas encore affichées à l'écran.
 
@@ -1218,5 +1223,37 @@ Playwright **61 réussis**, 1 ignoré.
 
 **Limites** : écoute sous TLS avec un vrai certificat non essayée pour `[::1]` (niveau pur seulement) ; Windows et macOS
 non vérifiés. Aucune migration nouvelle.
+
+**Questions** : aucune nouvelle.
+
+### 2026-09-28T20:45Z — LIV-20260928-2045-K reçu (relance 6 intégrée ; complément de clôture de la mission 2)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`a689ae5` : K `f948956` intégré par `b556182` ; mission 2 proposée à la
+  clôture). À traiter : M2R6-K-1 (`[]` sous TLS), M2R6-K-2 (cinq textes du bilan, deux limites), M2R6-K-3 (facultatif).
+
+### 2026-09-28T20:51Z — Complément de clôture fait — commit `d145d3a`
+
+## Complément de clôture de la mission 2 (LIV-20260928-2045-K) — compte rendu — 2026-09-28
+
+**Fait** :
+1. **M2R6-K-1** : `listenHost` ne retire des crochets que si leur contenu est non vide ; `checkServerOptions` refuse,
+   avec ou sans TLS, un hôte vide ou aux crochets mal formés après `listenHost` (« hôte vide ou crochets mal formés »,
+   sortie 2, avant l'écoute). Tests : processus réel sous TLS (fichiers factices, le refus précède leur usage) pour
+   `[]`, `[::1`, `::1]`, `[ ]` : sortie 2, message sur la sortie d'erreur, aucune écoute ni résolution ; unitaire
+   avec et sans TLS.
+2. **M2R6-K-2** : bilan corrigé : (a) M2R2-K-4 fait par M (`fc8f922`), retiré des points ouverts ; (b) accords
+   d'extension valables pour tout l'espace en équipe, pas d'accord propre à un poste ; (c) ADR-K3 consignée dans
+   l'ADR-0012 (acceptée en partie ; réplication C3 à C5 non faite) ; (d) 47 méthodes de M, dont 17 d'enregistrement ;
+   (e) sans TLS, adresse IP littérale **de la boucle locale**. Limite ajoutée : R2-K-3 (chemins sous Windows, casse sous
+   macOS) ; M2R6-K-1 corrigé, donc pas de limite.
+3. **M2R6-K-3** (facultatif, fait) : `runMain` sépare la sortie d'erreur et la sortie standard (fin sur « close ») ;
+   le test `EADDRINUSE` et celui de M2R6-K-1 vérifient que le message est sur la sortie d'erreur et que la sortie
+   standard est vide.
+
+**Vérifié** : `npm run verify` vert après fusion de `a689ae5` : vitest **1215 réussis**, 4 ignorés (112 fichiers) ;
+Playwright **61 réussis**, 1 ignoré.
+
+**Limites** : écoute sous TLS avec un vrai certificat non essayée ; Windows et macOS non vérifiés. Aucune migration
+nouvelle.
 
 **Questions** : aucune nouvelle.
