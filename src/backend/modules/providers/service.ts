@@ -792,7 +792,7 @@ export class ProviderService {
     const bytes = new Uint8Array(readFileSync(real));
     if (sha256(bytes) !== audio.sha256) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : rien n’a été envoyé.');
     try {
-      const spec = buildTranscriptionRequest({ baseUrl: endpoint.url!, model: r.model }, secret, bytes, audio.fileName, audio.mimeType, audio.language);
+      const spec = buildTranscriptionRequest({ baseUrl: endpoint.url!, model: r.model }, secret, bytes, audio);
       const res = await sendHttp(spec, (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000);
       const result = parseTranscriptionResponse(res.status, res.text, r.model);
       return { result, configLabel: r.label, providerLabel: d.label, model: result.model, destination: destinationLabel(endpoint) };
