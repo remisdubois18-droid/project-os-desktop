@@ -339,3 +339,11 @@ Windows : non vérifiés.
 
 **Questions** : aucune nouvelle. Pour l'intégration : `CONNECTORS_FORMATS` à brancher dans la liste agrégée ; les migrations
 `providers.0001_init` et `connectors.0002_transport_politique` (M-3) sont inchangées depuis la mission 1.
+
+### 2026-09-28T09:50Z — R-31
+- **LIV-20260928-0950-M reçu** le 2026-09-28 à 09:50Z (R-31, REP-20260928-0934-R-31 ; information).
+- Contrôle de la mission 1 et de la relance 1 : **aucun texte ni réglage contraire à R-31** — aucun enregistrement,
+  aucun envoi d'audio, aucune durée de conservation par défaut ; les deux fournisseurs de transcription restent
+  « conçus », jamais activables. Seule leur note de catalogue citait encore « accord et conservation en attente
+  (R-23) » : mise à jour pour citer R-31 (`src/core/providers/catalog.ts`). Les règles R-31 s'appliqueront aux lots P3
+  et P4 quand ils seront confiés.
