@@ -112,7 +112,13 @@ const IDENTIFYING_ELEMENTS: Record<string, string> = {
   'Manager': 'Responsable',
   'Template': 'Modèle d’origine',
   'HyperlinkBase': 'Base des liens',
+  // Paquets ODF (`meta.xml` ; `dc:creator` sert aussi aux révisions et aux commentaires) : lot FMT-1.
+  'meta:initial-creator': 'Auteur initial',
+  'meta:printed-by': 'Imprimé par',
 };
+/** Propriété personnalisée ODF (`meta:user-defined`) ; modèle d'origine ODF (`meta:template`, désigné par ses attributs). */
+const ODF_USER_DEFINED = 'meta:user-defined';
+const ODF_TEMPLATE = 'meta:template';
 /** Attributs d'auteur (révisions, commentaires, personnes). */
 const IDENTIFYING_ATTRS = ['w:author', 'w:initials', 'w15:author', 'w15:userId', 'w15:providerId'];
 export const ANONYMOUS = 'Anonyme';
@@ -142,6 +148,11 @@ export function findIdentifyingMetadata(part: string, xml: string): MetadataFind
     if (part === 'docProps/custom.xml' && e.name === 'property' && elements(e).some((v) => textOf(v).trim())) {
       out.push({ part, label: 'Propriété personnalisée', value: attr(e, 'name') ?? '' });
     }
+    if (e.name === ODF_USER_DEFINED && textOf(e).trim()) out.push({ part, label: 'Propriété personnalisée', value: attr(e, 'meta:name') ?? '' });
+    if (e.name === ODF_TEMPLATE) {
+      const v = (attr(e, 'xlink:title') || attr(e, 'xlink:href') || '').trim();
+      if (v) out.push({ part, label: 'Modèle d’origine', value: v });
+    }
     for (const a of IDENTIFYING_ATTRS) {
       const v = attr(e, a);
       // Valeurs neutres posées par l'anonymisation : pas une donnée identifiante.
@@ -167,6 +178,9 @@ export function anonymizePart(part: string, xml: string): string | null {
     if (part === 'docProps/custom.xml' && e.name === 'property') {
       for (const v of elements(e)) v.children = [];
     }
+    if (e.name === ODF_USER_DEFINED) e.children = [];
+    // Modèle d'origine ODF : l'élément entier est retiré (un lien vide ne serait pas valide).
+    e.children = e.children.filter((c) => !(c.type === 'element' && c.name === ODF_TEMPLATE));
     for (const a of e.attrs) {
       if (IDENTIFYING_ATTRS.includes(a.name) && a.raw.trim()) a.raw = a.name.endsWith('initials') ? 'A' : a.name.endsWith('author') ? ANONYMOUS : '';
     }

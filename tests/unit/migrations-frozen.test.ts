@@ -68,7 +68,10 @@ const RELEASED_0_4_0: Record<string, string> = {
 };
 
 /** Migrations intégrées à l'assemblage depuis 0.4.0, pas encore diffusées : figées dès l'intégration (règle 11). */
-const INTEGRATED: Record<string, string> = {};
+const INTEGRATED: Record<string, string> = {
+  // Moment C du chantier K (2026-09-28 ; demande K-6).
+  'access.0001_initial': '15caa850996cb5e02a3ab0d8f55064d15fb61cc4c251c59dd4391d68d5c565ac',
+};
 
 describe('migrations livrées figées', () => {
   const current = migrationFingerprints();

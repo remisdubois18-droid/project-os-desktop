@@ -19,6 +19,7 @@
     "lint:overlaps": "node scripts/controle/check-overlaps.mjs --statique",
     "overlaps": "node scripts/controle/check-overlaps.mjs",
     "licenses": "node scripts/check-licenses.mjs",
+    "formats:matrice": "node scripts/formats-matrix.mjs",
     "check": "npm run typecheck && npm run lint:boundaries && npm run lint:overlaps && npm run test",
     "verify": "npm run check && npm run test:e2e",
     "dist:win": "node scripts/dist-win.mjs",

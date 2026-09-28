@@ -14,7 +14,7 @@ import { useQuery } from '../../api/hooks';
 import { DashboardCard, formatDateTime } from '../../components/ui';
 import { cockpitCards } from '../registry';
 import type { ProjectContext } from '../types';
-import { describeProjectEvent } from './history-text';
+import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 
 function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string }) {
   return (
@@ -200,7 +200,7 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
               <li key={p.id} className="cockpit-entry">
                 <span>{p.payload.title}</span>
                 <span className="small muted">
-                  {p.sourceKind} · proposé par {p.createdBy} le {formatDateTime(p.createdAt)}
+                  {PROPOSAL_SOURCE_LABELS[p.sourceKind] ?? p.sourceKind} · proposé par {p.createdBy} le {formatDateTime(p.createdAt)}
                 </span>
               </li>
             ))}
