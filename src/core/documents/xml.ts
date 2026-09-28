@@ -35,7 +35,20 @@ export class XmlError extends Error {}
 const NAME_RE = /[A-Za-z_][\w.:-]*/y;
 const ATTR_RE = /\s*([A-Za-z_][\w.:-]*)\s*=\s*("[^"<]*"|'[^'<]*')/y;
 
-export function parseXml(text: string): XmlDocument {
+/** Options de l'analyse (ajout de la relance 2 de L ; comportement par défaut inchangé pour tous les appelants). */
+export interface ParseXmlOptions {
+  /**
+   * Accepter une déclaration de type SANS sous-ensemble interne (`<!DOCTYPE x PUBLIC "…" "…">`, écrite par LibreOffice
+   * dans ses bibliothèques Basic) : réémise telle quelle, jamais résolue (aucune entité ni DTD chargée). Une déclaration
+   * avec sous-ensemble interne (`[…]`, où se déclarent des entités) reste refusée.
+   */
+  externalDoctype?: boolean;
+}
+
+/** Déclaration de type sans sous-ensemble interne : `<!DOCTYPE nom (PUBLIC "…" "…" | SYSTEM "…")?>`. */
+const EXTERNAL_DOCTYPE_RE = /<!DOCTYPE\s+[A-Za-z_][\w.:-]*(\s+(PUBLIC\s+("[^"]*"|'[^']*')\s+("[^"]*"|'[^']*')|PUBLIC\s+("[^"]*"|'[^']*')|SYSTEM\s+("[^"]*"|'[^']*')))?\s*>/y;
+
+export function parseXml(text: string, options: ParseXmlOptions = {}): XmlDocument {
   const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   const root: XmlElement = { type: 'element', name: '#root', attrs: [], children: [] };
   const stack: XmlElement[] = [root];
@@ -68,7 +81,13 @@ export function parseXml(text: string): XmlDocument {
       top.children.push({ type: 'raw', raw: src.slice(i, end + 2) });
       i = end + 2;
     } else if (src.startsWith('<!', i)) {
-      fail('Déclaration de type de document non prise en charge');
+      EXTERNAL_DOCTYPE_RE.lastIndex = i;
+      // Une seule déclaration, avant l'élément racine (XML 1.0) : R2-L-7.
+      const beforeRoot = top === root && !root.children.some((n) => n.type === 'element' || (n.type === 'raw' && n.raw.startsWith('<!DOCTYPE')));
+      const m = options.externalDoctype && beforeRoot ? EXTERNAL_DOCTYPE_RE.exec(src) : null;
+      if (!m) fail('Déclaration de type de document non prise en charge');
+      top.children.push({ type: 'raw', raw: m![0] });
+      i = EXTERNAL_DOCTYPE_RE.lastIndex;
     } else if (src.startsWith('</', i)) {
       NAME_RE.lastIndex = i + 2;
       const m = NAME_RE.exec(src);

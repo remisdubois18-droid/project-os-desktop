@@ -397,7 +397,11 @@ reste ouverte**.
   de son audio ou de sa transcription n'est possible, même avec un accord d'envoi ; l'aperçu d'envoi affiche l'état de
   l'accord d'enregistrement. **Effacement** : les données supprimées par la conservation sont écrasées dans la base de
   l'espace (effacement sécurisé activé par la coordination) ; un fichier audio supprimé l'est par le système de
-  fichiers, sans écrasement des octets : limite écrite.
+  fichiers, sans écrasement des octets, de même que le journal de retour arrière de la base : limites écrites.
+  - **Résultat reçu après le retrait de l'accord d'enregistrement** (revue de la relance 1 de la mission 2 de M,
+  M2R1-M-2) : une transcription ou des propositions reçues après le retrait ne sont pas conservées ; la trace dit
+  « reçu après le retrait : non conservé » ; un retrait arrête aussi les parties restantes d'un envoi en plusieurs
+  parties (M2R1-M-1).
 
 ## Résolutions techniques de cohérence (coordination)
 

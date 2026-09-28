@@ -101,8 +101,25 @@ export type TemplateFormat = (typeof TEMPLATE_FORMATS)[number];
  * sans filtrer sur le texte (revue de la relance 1 de I, C-I-8) : contenu actif (aussi rendu par `activeContent`),
  * métadonnées identifiantes (aussi rendues par `identifying`), images (logo possible).
  */
-export const TEMPLATE_REMARK_CODES = ['active_content', 'identifying_metadata', 'images'] as const;
+/*
+ * `unreadable_part` (relance 2 de L, ajout) : partie XML du paquet illisible (encodage non pris en charge, XML mal formé,
+ * déclaration de type avec sous-ensemble interne), aussi rendue par `unreadable` ; jamais mêlée aux métadonnées
+ * identifiantes (`identifying`).
+ */
+export const TEMPLATE_REMARK_CODES = ['active_content', 'identifying_metadata', 'images', 'unreadable_part'] as const;
 export type TemplateRemarkCode = (typeof TEMPLATE_REMARK_CODES)[number];
+
+/**
+ * Partie illisible d'un paquet (relance 2 de L) : non analysée. `metadata` : elle peut porter des métadonnées
+ * identifiantes ; le retrait des métadonnées est alors refusé (VALIDATION, `details.unreadable`) au lieu d'être ignoré
+ * en silence. Vrai pour toute partie illisible, sauf, dans un paquet ODF et à la casse exacte, les bibliothèques de
+ * macros et de boîtes de dialogue, la configuration de l'interface et le manifeste (relance 4, R3-L-1).
+ */
+export interface UnreadablePart {
+  part: string;
+  reason: string;
+  metadata: boolean;
+}
 export interface TemplateRemark {
   code: TemplateRemarkCode;
   message: string;
@@ -551,7 +568,8 @@ export interface DocumentsResults {
   /** `activeContent` : contenu actif détecté (écart EC-31), dont l'import exige une confirmation explicite. */
   /** `notices` : textes de `remarks`, dans le même ordre. */
   /** `review` : aide à la relecture du contenu visible (EC-33). */
-  'documents.inspectFile': { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; remarks: TemplateRemark[]; identifying: string[]; activeContent: string[]; review: ContentReview };
+  /** `unreadable` : parties illisibles (relance 2 de L, ajout) ; `identifying` ne contient que des métadonnées lues. */
+  'documents.inspectFile': { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; remarks: TemplateRemark[]; identifying: string[]; activeContent: string[]; unreadable: UnreadablePart[]; review: ContentReview };
   'documents.reviewTemplate': ContentReview;
   /** `removed` : métadonnées retirées par l'anonymisation ; `sha256` : empreinte du fichier écrit. */
   'documents.exportTemplateFile': { path: string; removed: string[]; sha256: string };

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
-import { readZipPart } from '../fixtures/formats/odf-builder';
+import { readZipPart, writeOdt } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -27,6 +27,7 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   const s = sandbox();
   const template = join(s.root, 'Note ODF.odt');
   copyFileSync(join(CORPUS_DIR, 'texte', 'note.odt'), template);
+  const unreadable = writeOdt(join(s.root, 'Meta illisible.odt'), { meta: '<?xml version="1.0"?>\n<!DOCTYPE x [<!ENTITY e "x">]><x/>' });
 
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Espace formats');
@@ -44,7 +45,12 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel(/^Fichier modèle/)).toBeVisible();
   await expect(dialog.getByText('Fichier modèle (.docx, .dotx, .odt, .ott)')).toBeVisible();
+  // Partie de métadonnées illisible : l'écran annonce que le retrait est impossible (relance 4, R3-L-5).
+  await dialog.getByLabel(/^Fichier modèle/).fill(unreadable);
+  await expect(dialog.locator('[data-import-inspection="true"]')).toContainText('Retrait des métadonnées impossible : une partie du fichier est illisible');
+  await expect(dialog.locator('[data-import-inspection="true"]')).toContainText('Partie illisible (meta.xml');
   await dialog.getByLabel(/^Fichier modèle/).fill(template);
+  await expect(dialog.locator('[data-import-inspection="true"]')).not.toContainText('Retrait des métadonnées impossible');
   await dialog.getByLabel('Nom du modèle').fill('Note ODF');
   await dialog.getByRole('combobox', { name: 'Méthode', exact: true }).selectOption({ label: 'Méthode de test documentaire (1.0.0)' });
   await expect(dialog.getByLabel('Type de document')).toHaveValue('note');
@@ -99,15 +105,21 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   for (const op of ['import', 'generate', 'export']) await expect(odt.locator(`td[data-operation="${op}"]`)).toHaveText('couvert F3');
   await expect(odt.locator('td[data-operation="preview"]')).toHaveText('couvert F1');
   await expect(page.locator('tr[data-format="rtf"] td[data-operation="import"]')).toHaveText('à faire (cible F2)');
-  await expect(page.locator('tr[data-format="xlsx"][data-module="imports"] td[data-operation="import"]')).toHaveText('non déclaré par son module (cible F2)');
-  await expect(page.locator('tr[data-format="mpp"]')).toBeVisible();
+  await expect(page.locator('tr[data-format="xlsx"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
+  await expect(page.locator('tr[data-format="xlsx"][data-module="connectors"] td[data-operation="import"]')).toHaveText('couvert F2');
+  await expect(page.locator('tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]')).toHaveText('à faire (cible F2)');
+  await expect(page.locator('tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('à faire (cible F2)');
   await page.getByLabel('État').selectOption('covered');
-  await expect(page.locator('tbody tr')).toHaveCount(4);
+  await expect(page.locator('tbody tr')).toHaveCount(10);
   await page.getByLabel('Famille').selectOption({ label: 'Tableur' });
+  // Import CSV et XLSX, export CSV du journal (coordination, EC-45), classeur et tableur d'échange (connecteurs, M).
+  await expect(page.locator('tbody tr')).toHaveCount(5);
+  await page.getByLabel('Famille').selectOption({ label: 'Présentation' });
   await expect(page.locator('tbody tr')).toHaveCount(0);
   await page.getByLabel('État').selectOption('all');
+  await page.getByLabel('Famille').selectOption('all');
   await expect(page.locator('tr[data-format="csv"]').first()).toBeVisible();
-  await page.getByLabel("Famille").selectOption('text');
+  await page.getByLabel('Famille').selectOption('text');
   await shot(page, 'l02-formats');
   await app.close();
 });

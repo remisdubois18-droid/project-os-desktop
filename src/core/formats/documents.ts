@@ -12,6 +12,11 @@ const DOTX_FLOW = 'tests/integration/formats-dotx.test.ts';
 
 const PREVIEW_LIMIT = 'Aperçu : texte des paragraphes du corps (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).';
 const OPENING = 'Ouverture réelle dans Word et LibreOffice non vérifiée (recette Windows).';
+/** Limites connues des métadonnées identifiantes (revue du moment C de la relance 3, R3-L-2 et R3-L-3 ; préexistantes). */
+const METADATA_LIMITS = [
+  'Métadonnées : seules les parties dont le nom finit par `.xml` sont lues (une partie XML nommée autrement, ex. `docProps/core.dat` ou `manifest.rdf`, n’est ni lue ni signalée).',
+  'Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.',
+];
 
 function wordProcessing(format: string, flow: string, generated: string, limits: string[], managed = false): FormatDeclaration {
   return {
@@ -38,12 +43,13 @@ function wordProcessing(format: string, flow: string, generated: string, limits:
 }
 
 export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
-  wordProcessing('docx', DOCX_FLOW, 'document .docx', [PREVIEW_LIMIT, OPENING], true),
-  wordProcessing('dotx', DOTX_FLOW, 'document .docx (type du paquet converti)', [PREVIEW_LIMIT, OPENING]),
+  wordProcessing('docx', DOCX_FLOW, 'document .docx', [PREVIEW_LIMIT, ...METADATA_LIMITS, OPENING], true),
+  wordProcessing('dotx', DOTX_FLOW, 'document .docx (type du paquet converti)', [PREVIEW_LIMIT, ...METADATA_LIMITS, OPENING]),
   wordProcessing('odt', ODF_FLOW, 'document .odt', [
     PREVIEW_LIMIT,
     'Emplacements générés repérés par des signets ODF (`pos:…`) : leur conservation après modification dans LibreOffice ou Word reste à vérifier en recette.',
+    ...METADATA_LIMITS,
     OPENING,
   ], true),
-  wordProcessing('ott', ODF_FLOW, 'document .odt (type du paquet converti)', [PREVIEW_LIMIT, OPENING]),
+  wordProcessing('ott', ODF_FLOW, 'document .odt (type du paquet converti)', [PREVIEW_LIMIT, ...METADATA_LIMITS, OPENING]),
 ];

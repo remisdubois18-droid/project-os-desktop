@@ -3,7 +3,7 @@
  * extension ou par format. Chaque adaptateur référence ses déclarations de formats (`src/core/formats/documents.ts`) :
  * la matrice et l'écran « Formats pris en charge » en sont déduits ; le test de la matrice vérifie la correspondance.
  */
-import type { ContentReview, TemplateFormat, TemplateRemark, TemplateSlot } from '../../../core/contracts/api/documents';
+import type { ContentReview, TemplateFormat, TemplateRemark, TemplateSlot, UnreadablePart } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import type { ReadControl, RenderModel, RenderReport } from '../../../core/documents/wordml';
 import type { FormatDeclaration } from '../../../core/formats/types';
@@ -24,6 +24,8 @@ export interface Inspection {
    * jamais exécuté par l'application ; son import exige une confirmation explicite.
    */
   activeContent: string[];
+  /** Parties illisibles (relance 2) : signalées à part, jamais mêlées à `identifying`. */
+  unreadable: UnreadablePart[];
   /** Aide à la relecture du contenu visible (EC-33) : texte hors emplacements, images. */
   review: ContentReview;
 }

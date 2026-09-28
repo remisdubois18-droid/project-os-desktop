@@ -3,19 +3,20 @@
  * déclarations en correspondance, matrice commitée identique à la matrice produite, corpus reproductible, aucun format
  * de l'inventaire confirmé (FORMATS.md §3) retiré.
  *
- * Régénération (qui intègre) : `UPDATE_FORMATS_MATRIX=1 npx vitest run tests/unit/formats-matrix.test.ts` ;
+ * Régénération (qui intègre) : `npm run formats:matrice` ;
  * corpus : `UPDATE_FORMATS_CORPUS=1 npx vitest run tests/unit/formats-matrix.test.ts`.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ADAPTERS } from '../../src/backend/modules/documents/adapters';
 import { FORMAT_DECLARATIONS } from '../../src/core/formats/declarations';
 import { DOCUMENTS_FORMATS } from '../../src/core/formats/documents';
 import { FORMAT_INVENTORY } from '../../src/core/formats/inventory';
 import { buildMatrix, cellLabel, declarationProblems, renderMatrixMarkdown, requiredProofs } from '../../src/core/formats/matrix';
-import { FORMAT_OPERATIONS, proofTag, type FormatDeclaration, type InventoryFormat } from '../../src/core/formats/types';
+import { FORMAT_OPERATIONS, proofTag, type FormatDeclaration, type FormatOperation, type InventoryFormat } from '../../src/core/formats/types';
 import { buildCorpusFile, CORPUS, CORPUS_DIR, corpusContent } from '../fixtures/formats/corpus';
 
 const ROOT = join(__dirname, '..', '..');
@@ -23,17 +24,73 @@ const MATRIX_FILE = join(ROOT, 'docs', 'formats', 'MATRICE.md');
 const tmp = mkdtempSync(join(tmpdir(), 'formats-matrix-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
+/**
+ * Exécute les fichiers de preuve dans un processus Vitest séparé (rapporteur `tests/fixtures/formats/proof-reporter.mjs`)
+ * et rend, par fichier, les titres des tests PASSÉS : une marque dans un test ignoré (`skip`, `skipIf`), « à faire »
+ * (`todo`), en échec, en mode `fails` ou non exécuté (`only` ailleurs) ne prouve rien. La marque doit figurer dans le titre du test lui-même, pas dans celui d'un bloc
+ * `describe`. Les preuves sont donc des tests Vitest (`tests/unit`, `tests/integration`).
+ */
+function runProofFiles(files: string[], root = ROOT, extra: string[] = []): Map<string, string[]> {
+  const out = join(tmp, `preuves-${Math.random().toString(36).slice(2)}.json`);
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST') && !k.startsWith('UPDATE_FORMATS_'))), FORMATS_PROOF_REPORT: out };
+  const reporter = join(ROOT, 'tests', 'fixtures', 'formats', 'proof-reporter.mjs');
+  const r = spawnSync(process.execPath, [join(ROOT, 'node_modules', 'vitest', 'vitest.mjs'), 'run', ...extra, ...files, `--reporter=${reporter}`], { cwd: root, env, encoding: 'utf8' });
+  if (!existsSync(out)) throw new Error(`Exécution des preuves impossible : ${r.stderr ?? r.error}`);
+  const tests = JSON.parse(readFileSync(out, 'utf8')) as { file: string; name: string; state: string; fails: boolean; mode: string }[];
+  const passed = new Map<string, string[]>();
+  for (const t of tests) {
+    const rel = relative(root, t.file).split(sep).join('/');
+    if (!passed.has(rel)) passed.set(rel, []);
+    // Passé, exécuté normalement : un test `it.fails` (réussi parce que son corps échoue) ne prouve rien (R1-L-4).
+    if (t.state === 'passed' && !t.fails && t.mode === 'run') passed.get(rel)!.push(t.name);
+  }
+  return passed;
+}
+
 describe('déclarations et preuves (formats:matrice)', () => {
   it('déclarations cohérentes avec l’inventaire : aucun doublon, aucun module inattendu, aucune case couverte sans preuve', () => {
     expect(declarationProblems()).toEqual([]);
   });
 
-  it('chaque case « couverte » est prouvée : le fichier de test cité existe et porte la marque de la case', () => {
-    const proofs = requiredProofs();
-    expect(proofs.length).toBeGreaterThan(0);
-    const missing = proofs.filter((p) => !existsSync(join(ROOT, p.file)) || !readFileSync(join(ROOT, p.file), 'utf8').includes(p.tag));
-    expect(missing).toEqual([]);
-  });
+  it(
+    'chaque case « couverte » est prouvée : les fichiers cités sont exécutés et la marque figure dans le titre d’un test réellement passé (ni ignoré, ni « à faire »)',
+    () => {
+      const proofs = requiredProofs();
+      expect(proofs.length).toBeGreaterThan(0);
+      const passed = runProofFiles([...new Set(proofs.map((p) => p.file))]);
+      const missing = proofs.filter((p) => !(passed.get(p.file) ?? []).some((title) => title.includes(p.tag)));
+      expect(missing).toEqual([]);
+    },
+    300_000,
+  );
+
+  it(
+    'contrôle des preuves : une marque dans un test ignoré, « à faire », en échec, en mode `fails` ou dans un titre de bloc ne compte pas',
+    () => {
+      const dir = mkdtempSync(join(tmp, 'neg-'));
+      writeFileSync(join(dir, 'vitest.config.mjs'), "export default { test: { include: ['**/*.test.ts'] } };\n");
+      writeFileSync(
+        join(dir, 'preuve.test.ts'),
+        [
+          "import { describe, expect, it } from 'vitest';",
+          "it.skip('ignoré (formats:x:preview)', () => {});",
+          "it.skipIf(true)('ignoré sous condition (formats:x:preview)', () => {});",
+          "it.todo('à faire (formats:x:generate)');",
+          "it('en échec (formats:x:generate)', () => { expect(1).toBe(2); });",
+          "describe('bloc (formats:x:export)', () => { it('sans marque', () => {}); });",
+          "it.fails('échec attendu (formats:x:export)', () => { expect(1).toBe(2); });",
+          "it('réel (formats:x:import)', () => {});",
+        ].join('\n'),
+      );
+      const passed = runProofFiles(['preuve.test.ts'], dir, ['--config', join(dir, 'vitest.config.mjs')]).get('preuve.test.ts') ?? [];
+      const counts = (tag: string) => passed.some((t) => t.includes(tag));
+      expect(counts('formats:x:import')).toBe(true);
+      expect(counts('formats:x:preview')).toBe(false);
+      expect(counts('formats:x:generate')).toBe(false);
+      expect(counts('formats:x:export')).toBe(false);
+    },
+    120_000,
+  );
 
   it('chaque adaptateur déclare ses formats ; toute déclaration du module Documents a son adaptateur (et ses extensions)', () => {
     const fromAdapters = ADAPTERS.flatMap((a) => a.declarations);
@@ -105,19 +162,23 @@ describe('calcul de la matrice (formats:matrice)', () => {
       'inconnu/documents : format absent de l’inventaire',
       'x/audit : module non attendu pour ce format (ajoutez-le à l’inventaire par une demande au chantier L)',
       'x/documents : export déclaré alors que l’inventaire le dit sans objet',
-      'x/documents : export : preuve hors des tests (src/x.ts)',
+      'x/documents : export : preuve hors des tests Vitest (src/x.ts)',
     ]);
   });
 
-  it('état réel : DOCX, DOTX, ODT, OTT couverts ; formats des autres modules « non déclaré » (jamais couverts)', () => {
+  it('état réel : DOCX, DOTX, ODT, OTT couverts ; import, journal (EC-45) et connecteurs (M) branchés ; plus aucune ligne « non déclaré »', () => {
     const rows = buildMatrix();
     for (const key of ['docx', 'dotx', 'odt', 'ott']) {
       const row = rows.find((r) => r.format.key === key && r.module === 'documents')!;
       expect(FORMAT_OPERATIONS.map((op) => cellLabel(row.cells[op]))).toEqual(['couvert F3', 'couvert F1', 'couvert F3', 'couvert F3']);
     }
-    const external = rows.filter((r) => r.module !== 'documents');
-    expect(external.length).toBeGreaterThan(0);
-    for (const r of external) for (const op of FORMAT_OPERATIONS) expect(['undeclared', 'na']).toContain(r.cells[op].state);
+    const cell = (format: string, module: string, op: FormatOperation) => rows.find((r) => r.format.key === format && r.module === module)!.cells[op];
+    expect(cellLabel(cell('csv', 'imports', 'import'))).toBe('couvert F2');
+    expect(cellLabel(cell('csv', 'audit', 'export'))).toBe('couvert F2');
+    expect(cellLabel(cell('mpp', 'imports', 'import'))).toBe('à faire (cible F2)');
+    expect(cellLabel(cell('xlsx', 'connectors', 'export'))).toBe('couvert F2');
+    expect(cellLabel(cell('ics', 'connectors', 'export'))).toBe('couvert F2');
+    expect(rows.filter((r) => FORMAT_OPERATIONS.some((op) => r.cells[op].state === 'undeclared'))).toEqual([]);
     expect(proofTag('odt', 'generate')).toBe('formats:odt:generate');
   });
 });
