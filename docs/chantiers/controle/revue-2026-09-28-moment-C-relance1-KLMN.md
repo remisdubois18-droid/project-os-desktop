@@ -140,6 +140,27 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   `verify` rouge une fois sur deux), M2-N-3 (modèle à partie illisible porteuse de métadonnées annoncé installable,
   refusé ensuite ; P-9 avec L), M2-N-4 (la durée maximale court pendant le choix de fichier). Libellé « extension » des
   propositions ajouté par la coordination. Relance 1 de la mission 2.
+- **M** (relance 2 de la mission 2, tête `a8c0f8d`) : revue `revues/2026-09-28-moment-C-mission2r2-M.md` : « intégrable
+  avec réserves écrites » ; M2R1-M-1 à M2R1-M-5 conformes (accord relu avant chaque partie et après la réception ;
+  rien de conservé si le retrait tombe pendant la dernière partie ou avant l'écriture ; ordre par `rowid`, stable après
+  sauvegarde, restauration et `VACUUM`) ; 10 mutations sur 10 détectées ; `recordings.0001_init` inchangée ; aucun
+  chevauchement ; `npm run verify` vert sur la fusion avec l'assemblage `1d9d72a` (1 125 tests, 59 e2e). **Intégré**
+  `f523345` (migration `recordings.0001_init` figée). Réserves (relance 3) : M2R2-M-1 (`recordings.sendAllowed`,
+  ajoutée par M : **décision de la coordination** « lecture », portée projet, cible par la transcription, transmise à
+  K), M2R2-M-2 (retrait puis nouvel accord pendant un envoi : **décision** résultat non conservé, suite de R-31),
+  M2R2-M-3 (transcription supprimée par la conservation pendant une extraction), M2R2-M-4 (dernière relecture hors du
+  bloc tracé) ; plus la faiblesse `*.localhost` de `endpoint.ts` signalée par la revue de K (M2R1-K-2).
+- **L** (mission 2, tête `b0fc457`) : revue `revues/2026-09-28-moment-C-mission2-L.md` : « à corriger avant
+  intégration » ; réutilisations imposées respectées (lecture XLSX par `imports/xlsx.ts`, écriture par
+  `xlsx-sheet.ts`, détecteur unique) ; formules toujours écrites comme texte ; aucun chevauchement ; `npm run verify`
+  vert (1 158 tests ; 1 185 et 58 e2e sur la fusion avec `1d9d72a`). À corriger : M2-L-1 (nom `_POS.` du modèle :
+  divergence plantée, génération bloquée), M2-L-2 (mémoire non bornée : ODS de 2 761 octets et XLSX de 104 Ko font
+  tomber le processus), M2-L-3 (actions PowerPoint « programme » et « macro » non signalées ; extension installée sans
+  constat), M2-L-4 (contenu actif Excel repéré par le nom des parties), M2-L-5 (ligne de liste), M2-L-6 (métadonnées
+  restantes), M2-L-7 (test de N en échec sur la fusion, P-9 : transmis à N), M2-L-8 (11 mutations sur 34 non
+  détectées). **Borne ajoutée par la coordination** dans `readSheet` (lecteur de l'import, H clos) : 2 000 000 cellules
+  rendues au plus, refus explicite ; protège aussi l'import et les connecteurs. L-6 répondue (report à l'intégration,
+  textes corrigés). Relance 1 de la mission 2.
 
 ## Non vérifié
 

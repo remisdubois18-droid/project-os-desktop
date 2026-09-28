@@ -18,6 +18,8 @@ import type {
   ProvidersCatalog,
   ProviderTestResult,
 } from '../../../core/contracts/api/providers';
+import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
+import type { TranscribeResult } from '../../../core/contracts/api/providers';
 import type { FieldValues, Proposal } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
@@ -35,6 +37,11 @@ import {
   findProvider,
   isActivatable,
   meetingActionsRequest,
+  mergeActions,
+  splitForAssistant,
+  TRANSCRIPTION_MAX_UPLOAD_BYTES,
+  buildTranscriptionRequest,
+  parseTranscriptionResponse,
   notActivatableReason,
   parseChatResponse,
   parseMeetingActions,
@@ -61,6 +68,8 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { sendHttp } from './http';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { join, relative, isAbsolute } from 'node:path';
 
 export const PROVIDER_ENTITY = 'provider';
 export const PROVIDER_RUN_ENTITY = 'provider_run';
@@ -139,6 +148,7 @@ interface AssistantInput {
   targetTypeKey: string;
   text: string;
   sourceItemId?: string | undefined;
+  recordingGuard?: { transcriptId: string } | undefined;
 }
 
 /** Préparation complète d'un envoi (publique et données d'exécution). */
@@ -146,7 +156,8 @@ interface Prepared {
   preview: AssistantPreview;
   row: ConfigRow;
   descriptor: ProviderDescriptor;
-  request: { method: 'GET' | 'POST'; url: string; headers: Record<string, string>; body: string | null };
+  /** Une requête par partie du texte. */
+  requests: { method: 'GET' | 'POST'; url: string; headers: Record<string, string>; body: string | null }[];
   timeoutMs: number;
 }
 
@@ -166,6 +177,10 @@ export class ProviderService {
   constructor(
     private readonly s: WorkspaceSession,
     private readonly secrets: SecretStore,
+    /** Appel d'API par le dispatcher (contrôles compris) : remise de l'audio par `recordings` (D2-7). */
+    private readonly call: <M extends ApiMethod>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>> = () => {
+      throw new PosError('INTERNAL', 'Appel d’API indisponible.');
+    },
   ) {}
 
   /* ------------------------------------------------------------------------------- Catalogue */
@@ -239,7 +254,7 @@ export class ProviderService {
   }
 
   /** Conditions d'activation non remplies, lisibles. */
-  private blockers(r: ConfigRow, d: ProviderDescriptor, o: ProviderOptions, lastTest: ProviderTestResult | null): string[] {
+  private blockers(r: ConfigRow, d: ProviderDescriptor, o: ProviderOptions, lastTest: ProviderTestResult | null, key: BoundSecret = this.keyOf(r)): string[] {
     const out: string[] = [];
     if (r.archived_at) return ['Cette connexion est retirée.'];
     const reason = notActivatableReason(d.label, d.status);
@@ -248,7 +263,6 @@ export class ProviderService {
     else out.push(...checkEndpoint(r.base_url, o.allowInsecure ?? false).problems);
     if (!r.model) out.push('Choisissez ou saisissez un modèle.');
     if (d.requires.includes('apiVersion') && !o.apiVersion) out.push('Saisissez la version d’API (aucune valeur n’est supposée).');
-    const key = this.keyOf(r);
     if (key.state === 'other-address') out.push('Clé à ressaisir : celle de ce poste a été saisie pour une autre adresse.');
     else if (d.auth === 'api-key' && key.state !== 'ok') out.push('Enregistrez la clé du fournisseur (coffre du poste).');
     if (!lastTest || !lastTest.ok || !lastTest.current) out.push('Lancez un test de connexion réussi sur ce réglage (adresse et modèle actuels).');
@@ -260,6 +274,8 @@ export class ProviderService {
     const o = this.options(r);
     const endpoint = r.base_url ? checkEndpoint(r.base_url, o.allowInsecure ?? false) : null;
     const lastTest = this.lastTest(r);
+    // Une seule lecture déchiffrée du coffre par réglage affiché (R2-M-7).
+    const key = this.keyOf(r);
     return {
       id: r.id,
       providerId: d.id,
@@ -273,13 +289,13 @@ export class ProviderService {
       options: o,
       destination: endpoint ? destinationLabel(endpoint) : 'adresse à saisir',
       sendsOutside: endpoint ? !endpoint.loopback : true,
-      hasKey: this.hasKey(r),
-      keyToReEnter: this.keyOf(r).state === 'other-address',
+      hasKey: key.state === 'ok',
+      keyToReEnter: key.state === 'other-address',
       vaultAvailable: this.secrets.available(),
       enabled: r.enabled === 1,
       consent: parseJson(r.consent ?? 'null', null),
       lastTest,
-      activationBlockers: this.blockers(r, d, o, lastTest),
+      activationBlockers: this.blockers(r, d, o, lastTest, key),
       rev: Number(r.rev),
       createdAt: r.created_at,
       createdBy: r.created_by,
@@ -304,7 +320,7 @@ export class ProviderService {
       // Une adresse illisible est refusée ; une liaison non chiffrée non acceptée reste enregistrée mais bloque l'activation.
       if (!c.url) throw new PosError('VALIDATION', 'Adresse du point d’accès invalide.', c.problems.map((message) => ({ message })));
     }
-    if (d.capability !== 'assistant') throw new PosError('UNSUPPORTED', `« ${d.label} » est seulement ${PROVIDER_STATUS_LABELS[d.status]} : il ne se configure pas encore.`);
+    if (d.capability !== 'assistant' && !d.transcriptionProtocol) throw new PosError('UNSUPPORTED', `« ${d.label} » est seulement ${PROVIDER_STATUS_LABELS[d.status]} : il ne se configure pas encore.`);
   }
 
   private record(id: string, action: string, summary: string, data: Record<string, unknown> = {}): void {
@@ -462,7 +478,9 @@ export class ProviderService {
     let measured = false;
     const timeoutMs = Math.min(o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS, TEST_TIMEOUT_SECONDS) * 1000;
     try {
-      if (!d.protocol) throw new AssistantError('bad_request', `« ${d.label} » n’a pas encore d’adaptateur.`);
+      // Transcription (API compatible OpenAI) : même liste des modèles ; le test n'envoie jamais d'audio.
+      const listProtocol = d.protocol ?? (d.transcriptionProtocol === 'openai-audio' ? 'openai' : null);
+      if (!listProtocol) throw new AssistantError('bad_request', `« ${d.label} » n’a pas encore d’adaptateur.`);
       if (!r.base_url) throw new AssistantError('bad_request', 'Saisissez l’adresse du point d’accès.');
       const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
       steps.push({ label: 'Adresse', ok: endpoint.ok, detail: endpoint.ok ? destinationLabel(endpoint) : endpoint.problems.join(' ') });
@@ -479,11 +497,11 @@ export class ProviderService {
         throw new AssistantError('auth', 'Enregistrez la clé du fournisseur avant le test.');
       }
       const settings = { baseUrl: endpoint.url!, model: r.model ?? '', apiVersion: o.apiVersion ?? null };
-      const modelsReq = buildModelsRequest(d.protocol, settings, secret);
+      const modelsReq = buildModelsRequest(listProtocol, settings, secret);
       if (modelsReq) {
         try {
           const res = await sendHttp(modelsReq, timeoutMs);
-          listed = parseModelsResponse(d.protocol, res.status, res.text);
+          listed = parseModelsResponse(listProtocol, res.status, res.text);
           steps.push({ label: 'Liste des modèles', ok: true, detail: `${listed.length} modèle(s) lu(s) auprès du fournisseur.` });
         } catch (e) {
           const err = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
@@ -501,11 +519,16 @@ export class ProviderService {
         steps.push({ label: 'Requête de test', ok: false, detail: 'Choisissez un modèle, puis relancez le test.' });
         throw new AssistantError('bad_request', 'Choisissez un modèle, puis relancez le test.');
       }
-      const chat = buildChatRequest(d.protocol, settings, secret, { system: 'Test de connexion.', messages: [{ role: 'user', content: TEST_PROMPT }], maxTokens: 16 });
-      const res = await sendHttp(chat, timeoutMs);
-      const answer = parseChatResponse(d.protocol, res.status, res.text, r.model);
-      measured = true;
-      steps.push({ label: 'Requête de test', ok: true, detail: `Réponse reçue du modèle « ${answer.model} » (message fixe, aucune donnée de l’espace).` });
+      if (!d.protocol) {
+        // Transcription : le test n'envoie aucun audio ; la transcription se vérifie au premier envoi, après accord.
+        steps.push({ label: 'Modèle', ok: true, detail: `Modèle « ${r.model} » retenu. Le test n’envoie aucun audio : la transcription se vérifie au premier envoi, après votre accord.` });
+      } else {
+        const chat = buildChatRequest(d.protocol, settings, secret, { system: 'Test de connexion.', messages: [{ role: 'user', content: TEST_PROMPT }], maxTokens: 16 });
+        const res = await sendHttp(chat, timeoutMs);
+        const answer = parseChatResponse(d.protocol, res.status, res.text, r.model);
+        measured = true;
+        steps.push({ label: 'Requête de test', ok: true, detail: `Réponse reçue du modèle « ${answer.model} » (message fixe, aucune donnée de l’espace).` });
+      }
     } catch (e) {
       error = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
     }
@@ -554,7 +577,10 @@ export class ProviderService {
         throw new PosError('VALIDATION', 'Cette connexion ne peut pas être activée.', config.activationBlockers.map((message) => ({ message })));
       }
       if (p.consent !== true) throw new PosError('VALIDATION', 'L’accord explicite sur les données envoyées est obligatoire.');
-      const dataSent = [...new Set(ASSISTANTS.flatMap((a) => a.dataSent)), 'un court message fixe lors du test de connexion'];
+      const dataSent =
+        config.capability === 'transcription'
+          ? ['l’audio de l’enregistrement choisi, à chaque envoi et seulement après votre accord pour cet envoi', 'une demande de la liste des modèles lors du test de connexion (aucun audio)']
+          : [...new Set(ASSISTANTS.flatMap((a) => a.dataSent)), 'un court message fixe lors du test de connexion'];
       const consent = { by: this.s.actor.name, at: this.s.now(), destination: config.destination, dataSent };
       this.s.db.run('UPDATE provider_configs SET enabled = 1, consent = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', JSON.stringify(consent), this.s.now(), this.s.actor.name, r.id);
       this.record(r.id, 'enabled', `Connexion « ${r.label} » activée — données envoyées acceptées pour ${config.destination}`, { consent });
@@ -586,6 +612,7 @@ export class ProviderService {
     const d = this.descriptor(r);
     const o = this.options(r);
     if (r.archived_at || r.enabled !== 1) throw new PosError('VALIDATION', `La connexion « ${r.label} » n’est pas activée : activez-la dans « Fournisseurs » (données envoyées acceptées) avant tout envoi.`);
+    if (d.capability !== 'assistant') throw new PosError('VALIDATION', `« ${r.label} » n’est pas un assistant.`);
     if (!d.protocol || !r.base_url || !r.model) throw new PosError('VALIDATION', 'Réglage incomplet : adresse et modèle sont nécessaires.');
     const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
     if (!endpoint.ok) throw new PosError('VALIDATION', 'Adresse du point d’accès refusée.', endpoint.problems.map((message) => ({ message })));
@@ -604,26 +631,30 @@ export class ProviderService {
     let secret: string | null = null;
     if (d.auth !== 'none') secret = this.secretFor(r, d);
     if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
-    const req = meetingActionsRequest(p.text.trim(), o.maxTokens ?? DEFAULT_MAX_TOKENS);
-    let spec;
+    // Texte long (transcription) : une requête par partie de 20 000 caractères au plus (mission 2, D2-7).
+    const parts = splitForAssistant(p.text.trim());
+    let specs;
     try {
-      spec = buildChatRequest(d.protocol, settings, secret, req);
+      specs = parts.map((part) => buildChatRequest(d.protocol!, settings, secret, meetingActionsRequest(part, o.maxTokens ?? DEFAULT_MAX_TOKENS)));
     } catch (e) {
       throw new PosError('VALIDATION', errorMessages(e).join(' '));
     }
+    const spec = specs[0]!;
     const body = spec.body ?? '';
-    const fingerprint = checksumOf({ config: [r.id, Number(r.rev)], url: spec.url, body, projectId: project.id, target: type.key, source: p.sourceItemId ?? null });
+    const bodies = specs.map((x) => x.body ?? '');
+    const fingerprint = checksumOf({ config: [r.id, Number(r.rev)], url: spec.url, bodies, projectId: project.id, target: type.key, source: p.sourceItemId ?? null });
     const preview: AssistantPreview = {
       config: { id: r.id, label: r.label, providerLabel: d.label, model: r.model, destination: destinationLabel(endpoint), sendsOutside: !endpoint.loopback },
       assistant,
       target: { key: type.key, label: type.label },
       dataSent: assistant.dataSent,
       request: { method: spec.method, url: spec.url, headers: redactHeaders(spec.headers), body },
-      size: body.length,
+      requests: specs.map((x) => ({ method: x.method, url: x.url, headers: redactHeaders(x.headers), body: x.body ?? '' })),
+      size: bodies.reduce((n, b) => n + b.length, 0),
       costs: o.costNote?.trim() ? o.costNote.trim() : 'inconnu (aucune information saisie ; consultez les conditions du fournisseur)',
       fingerprint,
     };
-    return { preview, row: r, descriptor: d, request: spec, timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000 };
+    return { preview, row: r, descriptor: d, requests: specs, timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000 };
   }
 
   preview(p: AssistantInput): AssistantPreview {
@@ -637,15 +668,30 @@ export class ProviderService {
     }
     const { preview, descriptor } = prepared;
     const runId = newId();
-    const sentSha = sha256(preview.request.body);
-    let responseText: string | null = null;
+    const sentSha = sha256(preview.requests.map((x) => x.body).join('\n'));
+    // Une réponse par partie ; tout ou rien : un échec d'une partie n'écrit que sa trace.
+    const responses: string[] = [];
     let usage: AssistantUsage | null = null;
     let failure: AssistantError | null = null;
+    // Texte d'une transcription : l'accord d'enregistrement est relu avant chaque partie et avant de conserver quoi que
+    // ce soit (M2R1-M-1, M2R1-M-2) ; le module `recordings` en décide (dispatcher).
+    const guard = async (): Promise<string | null> => {
+      if (!p.recordingGuard) return null;
+      const g = await this.call('recordings.sendAllowed', { transcriptId: p.recordingGuard.transcriptId });
+      return g.allowed ? null : (g.reason ?? 'Envoi non permis.');
+    };
     try {
-      const res = await sendHttp(prepared.request, prepared.timeoutMs);
-      const answer = parseChatResponse(descriptor.protocol!, res.status, res.text, preview.config.model);
-      responseText = answer.text;
-      usage = answer.usage;
+      for (const [i, request] of prepared.requests.entries()) {
+        const stop = await guard();
+        if (stop) {
+          failure = new AssistantError('bad_request', `${stop} Envoi arrêté avant la partie ${i + 1} sur ${prepared.requests.length}${i ? ` (${i} partie(s) déjà envoyée(s) ; reçu après le retrait : non conservé)` : ''} : aucune proposition créée.`);
+          break;
+        }
+        const res = await sendHttp(request, prepared.timeoutMs);
+        const answer = parseChatResponse(descriptor.protocol!, res.status, res.text, preview.config.model);
+        responses.push(answer.text);
+        usage = addUsage(usage, answer.usage);
+      }
     } catch (e) {
       failure = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
     }
@@ -678,13 +724,20 @@ export class ProviderService {
     if (failure) return fail(failure);
     const project = this.s.projects.get(p.projectId);
     const type = findType(this.s.projects.methodOf(project), p.targetTypeKey)!;
-    const parsed = parseMeetingActions(responseText!, type);
+    const parsedParts = responses.map((t) => parseMeetingActions(t, type));
+    const parsed = parsedParts.every((x) => x !== null) ? mergeActions(parsedParts as NonNullable<(typeof parsedParts)[number]>[]) : null;
+    if (parsed && responses.length > 1) parsed.warnings.unshift(`Texte envoyé en ${responses.length} parties (20 000 caractères au plus chacune).`);
     if (!parsed) return fail(new AssistantError('invalid_response', 'La réponse de l’assistant n’est pas exploitable (liste d’actions JSON attendue) : aucune proposition créée.'));
     // La connexion a pu changer ou être désactivée pendant l'envoi : rien n'est créé.
     const now = this.row(preview.config.id);
     if (now.enabled !== 1 || now.archived_at || now.base_url !== prepared.row.base_url || now.model !== prepared.row.model) {
       return fail(new AssistantError('bad_request', 'La connexion a été modifiée ou désactivée pendant l’envoi : aucune proposition créée.'));
     }
+    // Dernier contrôle, suivi sans attente de la création des propositions (aucun retrait possible entre les deux).
+    const late = await guard();
+    if (late) return fail(new AssistantError('bad_request', `${late} Réponse reçue après le retrait : non conservée, aucune proposition créée.`));
+    const current = this.row(preview.config.id);
+    if (current.enabled !== 1 || current.archived_at) return fail(new AssistantError('bad_request', 'La connexion a été désactivée pendant l’envoi : aucune proposition créée.'));
     const proposals: Proposal[] = [];
     const warnings = [...parsed.warnings];
     try {
@@ -726,6 +779,45 @@ export class ProviderService {
       return fail(new AssistantError('invalid_response', `Les propositions n’ont pas pu être enregistrées : ${errorMessages(e).join(' ; ')}. Aucune proposition créée.`));
     }
     return { run: this.getRun(runId), proposals };
+  }
+
+  /* ------------------------------------------------------------------------------- Transcription */
+
+  /**
+   * Transcription d'un enregistrement (mission 2, D2-7) : seulement une **référence** et le jeton d'un accord d'envoi.
+   * L'audio est remis par `recordings.redeemSendConsent` (dispatcher) contre ce jeton, valable une fois ; sans accord
+   * tracé pour cet envoi, refus et rien n'est envoyé. Le résultat n'est pas conservé ici (le module `recordings` le fait).
+   */
+  async transcribe(p: { recordingId: string; configId: string; consentToken: string }): Promise<TranscribeResult> {
+    const r = this.row(p.configId);
+    const d = this.descriptor(r);
+    const o = this.options(r);
+    if (d.capability !== 'transcription' || d.transcriptionProtocol !== 'openai-audio') throw new PosError('VALIDATION', `« ${r.label} » n’est pas un moteur de transcription utilisable.`);
+    if (r.archived_at || r.enabled !== 1) throw new PosError('VALIDATION', `La connexion « ${r.label} » n’est pas activée : activez-la dans « Fournisseurs » (données envoyées acceptées) avant tout envoi.`);
+    if (!r.base_url || !r.model) throw new PosError('VALIDATION', 'Réglage incomplet : adresse et modèle sont nécessaires.');
+    const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
+    if (!endpoint.ok) throw new PosError('VALIDATION', 'Adresse du point d’accès refusée.', endpoint.problems.map((message) => ({ message })));
+    const secret = this.secretFor(r, d);
+    if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
+    // Accord d'envoi : vérifié et consommé par le module qui l'a émis ; sinon refus (rien n'est lu ni envoyé).
+    const audio = await this.call('recordings.redeemSendConsent', { recordingId: p.recordingId, configId: p.configId, consentToken: p.consentToken });
+    // Le fichier remis doit être dans le dossier des enregistrements de l'espace (défense en profondeur).
+    const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
+    const real = realpathSync(audio.audioPath);
+    const rel = relative(root, real);
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Audio hors du dossier des enregistrements de l’espace : refusé.');
+    if (statSync(real).size > TRANSCRIPTION_MAX_UPLOAD_BYTES) throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`);
+    const bytes = new Uint8Array(readFileSync(real));
+    if (sha256(bytes) !== audio.sha256) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : rien n’a été envoyé.');
+    try {
+      const spec = buildTranscriptionRequest({ baseUrl: endpoint.url!, model: r.model }, secret, bytes, audio);
+      const res = await sendHttp(spec, (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000);
+      const result = parseTranscriptionResponse(res.status, res.text, r.model);
+      return { result, configLabel: r.label, providerLabel: d.label, model: result.model, destination: destinationLabel(endpoint) };
+    } catch (e) {
+      const err = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
+      throw new PosError('CONFLICT', this.scrub(r.id, err.message), { kind: err.kind });
+    }
   }
 
   private insertRun(r: RunRow): void {
@@ -791,10 +883,23 @@ export class ProviderService {
   }
 }
 
+/** Fournisseurs d'assistant (l'onglet « Assistants » ne s'affiche pas pour une connexion de transcription). */
+const ASSISTANT_PROVIDER_IDS = PROVIDER_CATALOG.filter((d) => d.capability === 'assistant').map((d) => d.id);
+
+/** Consommation cumulée de plusieurs parties : inconnue dès qu'une partie ne la donne pas. */
+function addUsage(total: AssistantUsage | null, part: AssistantUsage): AssistantUsage {
+  if (!total) return part;
+  const sum = (a: number | null, b: number | null) => (a === null || b === null ? null : a + b);
+  return { inputTokens: sum(total.inputTokens, part.inputTokens), outputTokens: sum(total.outputTokens, part.outputTokens) };
+}
+
 /** Vrai si un assistant est activé dans l'espace, ou si le projet a déjà des envois (onglet « Assistants »). */
 export function hasAssistantData(s: WorkspaceSession, projectId: string): boolean {
   return !!(
-    s.db.get('SELECT 1 FROM provider_configs WHERE enabled = 1 AND archived_at IS NULL LIMIT 1') ||
+    s.db.get(
+      `SELECT 1 FROM provider_configs WHERE enabled = 1 AND archived_at IS NULL AND provider_id IN (${ASSISTANT_PROVIDER_IDS.map(() => '?').join(', ')}) LIMIT 1`,
+      ...ASSISTANT_PROVIDER_IDS,
+    ) ||
     s.db.get('SELECT 1 FROM provider_runs WHERE project_id = ? LIMIT 1', projectId)
   );
 }
