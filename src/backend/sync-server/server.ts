@@ -50,6 +50,11 @@ export function checkServerOptions(opts: SyncServerOptions): void {
     throw new SyncServerConfigError(`Jeton du point absent ou trop court (${MIN_TOKEN_LENGTH} caractères au moins) : démarrage refusé.`);
   }
   const host = opts.host ?? '127.0.0.1';
+  // Hôte vide ou crochets mal formés, avec ou sans TLS (M2R6-K-1) : refus lisible avant l'écoute.
+  const bound = listenHost(host, !!opts.tls);
+  if (bound.trim() === '' || /[[\]]/.test(bound)) {
+    throw new SyncServerConfigError(`Écoute sur « ${host} » refusée : hôte vide ou crochets mal formés (écrivez par exemple 127.0.0.1, ::1 ou [::1]).`);
+  }
   if (!isLoopbackHost(host) && !opts.tls) {
     throw new SyncServerConfigError(`Écoute sur « ${host} » sans HTTPS refusée : hors de la boucle locale, fournissez un certificat et une clé (la liaison n’est jamais en clair).`);
   }
@@ -84,7 +89,8 @@ export function checkBoundAddress(address: string, tls: boolean): string | null 
 export function listenHost(host: string, tls: boolean): string {
   if (!tls && host.toLowerCase() === 'localhost') return '127.0.0.1';
   // Crochets retirés avec ou sans TLS (M2R5-K-2) : `listen` attend la forme littérale d'une adresse IPv6.
-  return host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
+  // Contenu vide (`[]`) jamais retiré (M2R6-K-1) : un hôte vide ferait écouter sur toutes les interfaces.
+  return host.length > 2 && host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
 }
 
 /** Limiteur purgé (revue M2-K-10) : ne garde que les adresses qui ont des échecs dans la fenêtre. */
