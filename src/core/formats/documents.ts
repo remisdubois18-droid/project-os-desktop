@@ -14,6 +14,9 @@ const SLIDES_FLOW = 'tests/integration/formats-presentations.test.ts';
 
 const PREVIEW_LIMIT = 'Aperçu : texte des paragraphes du corps (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).';
 const OPENING = 'Ouverture réelle dans Word et LibreOffice non vérifiée (recette Windows).';
+/** Contenu actif des paquets OOXML (relances 2 et 3 de la mission 2). */
+const OOXML_ACTIVE =
+  'Contenu actif : toute partie XML au sens de son type déclaré (noms de parties comparés sans casse, parties de relations dans `_rels/` seulement) ou lue par l’adaptateur est analysée, quel que soit son nom ; les images (`image/*`, SVG compris) ne sont jamais analysées comme XML.';
 const SHEET_OPENING = 'Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).';
 const SLIDES_OPENING = 'Ouverture réelle dans PowerPoint et LibreOffice Impress non vérifiée (recette Windows).';
 const SHEET_PREVIEW = 'Aperçu : texte des cellules, feuille par feuille, colonnes séparées par « | » (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).';
@@ -22,7 +25,7 @@ const SLIDES_PREVIEW = 'Aperçu : texte des diapositives, dans l’ordre (F1) ; 
 const SHEET_LIMITS = [
   'Toute valeur est écrite comme du texte, jamais comme une formule (une valeur qui commence par =, +, - ou @ reste un texte) : un nombre ou une date produit par un emplacement n’est pas calculable dans le classeur.',
   'Une liste occupe une ligne de la feuille, qui doit être la dernière ligne remplie (texte, valeur ou formule, même sans valeur affichée) et ne porter aucune formule (sinon, problème du fichier : publication refusée) ; les lignes ajoutées reprennent la mise en forme de la ligne du modèle.',
-  'Lecture bornée : un modèle de classeur de plus de 1 000 000 de cellules (XLSX) ou 2 000 000 de cellules (ODS, répétitions comprises), de plus de 20 000 000 de caractères, ou dont une cellule dépasse 32 767 caractères, est refusé avec un message ; une suite d’espaces ODF (`text:s`) est lue sur 1 000 caractères au plus.',
+  'Lecture bornée, dès l’inspection : un modèle de classeur de plus de 1 000 000 de cellules (XLSX) ou 2 000 000 de cellules (ODS, répétitions comprises), de plus de 20 000 000 de caractères, ou dont une cellule dépasse 32 767 caractères, est refusé avec un message.',
   'Normalisation F3 des classeurs : les cellules à emplacement et la zone utilisée de chaque feuille changent ; tout le reste de la feuille (formules, nombres, dates, styles) et des autres parties est repris à l’identique.',
 ];
 /** Classeurs Excel : emplacements hors des cellules et tableaux (relance 1 de la mission 2, M2-L-9 et M2-L-10). */
@@ -30,7 +33,8 @@ const XLSX_OUTSIDE =
   'Emplacements pris en charge dans les cellules seulement : un emplacement dans l’en-tête ou le pied de page, une zone de texte ou une forme, ou dans une cellule à formule, est un problème du fichier (publication refusée) ; une liste n’est pas acceptée dans une feuille qui contient un tableau Excel (objet « Tableau »), ni à la dernière ligne du tableur.';
 /** Limites connues des métadonnées identifiantes (revue du moment C de la relance 3, R3-L-2 et R3-L-3 ; préexistantes). */
 const METADATA_LIMITS = [
-  'Métadonnées : seules les parties dont le nom finit par `.xml` sont lues (une partie XML nommée autrement, ex. `docProps/core.dat` ou `manifest.rdf`, n’est ni lue ni signalée).',
+  'Métadonnées : paquets OOXML, parties XML au sens de leur type déclaré (`[Content_Types].xml`, noms sans casse) ; paquets ODF, seules les parties dont le nom finit par `.xml` sont lues (ex. `manifest.rdf` n’est ni lu ni signalé).',
+  'Lecture bornée pour tous les formats : une partie imbriquée sur plus de 256 niveaux est refusée ; une partie ODF de plus de 20 000 000 de caractères de texte (espaces `text:s` lus sur 1 000 caractères au plus) est refusée.',
   'Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.',
 ];
 
@@ -73,7 +77,7 @@ export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
     SHEET_PREVIEW,
     ...SHEET_LIMITS,
     'Emplacements générés repérés par des signets ODF (`pos:…`) dans les cellules : leur conservation après modification dans LibreOffice Calc ou Excel reste à vérifier en recette.',
-    'Après l’ajout des lignes d’une liste, la dernière ligne vide répétée de la feuille est raccourcie pour que la feuille garde au plus 1 048 576 lignes ; une liste à la dernière ligne du tableur est un problème du fichier (publication refusée).',
+    'Après l’ajout des lignes d’une liste, la dernière ligne vide de la feuille est raccourcie (ou retirée) pour que la feuille garde au plus 1 048 576 lignes ; une liste à la dernière ligne du tableur est un problème du fichier (publication refusée) ; une liste qui dépasserait encore la limite fait refuser la génération.',
     ...METADATA_LIMITS,
     SHEET_OPENING,
   ], false, 'cellules'),
@@ -83,10 +87,11 @@ export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
     'Cellules lues par l’import (`core/imports/xlsx.ts`) et écrites par les primitives des connecteurs (`core/connectors/xlsx-sheet.ts`) : aucun second lecteur ni écrivain ; valeurs écrites en texte en ligne (`inlineStr`).',
     'Relecture des divergences par des noms définis `_pos.…` (cellule et texte du modèle) : leur conservation après modification dans Excel ou LibreOffice Calc reste à vérifier en recette ; tout nom `_pos.` déjà présent dans le modèle est retiré du classeur produit ; le marqueur de valeur absente n’est pas surligné.',
     XLSX_OUTSIDE,
+    OOXML_ACTIVE,
     ...METADATA_LIMITS,
     SHEET_OPENING,
   ], false, 'cellules'),
-  wordProcessing('xltx', SHEET_FLOW, 'un classeur .xlsx (type du paquet converti)', [SHEET_PREVIEW, ...SHEET_LIMITS, XLSX_OUTSIDE, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules'),
+  wordProcessing('xltx', SHEET_FLOW, 'un classeur .xlsx (type du paquet converti)', [SHEET_PREVIEW, ...SHEET_LIMITS, XLSX_OUTSIDE, OOXML_ACTIVE, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules'),
   // Mission 2 (FMT-3) : présentations. `.otp` rattaché à `odp` ; `.potx` et `.ppsx` à `pptx`.
   wordProcessing('odp', SLIDES_FLOW, 'une présentation .odp (un modèle .otp produit une présentation .odp)', [
     SLIDES_PREVIEW,
@@ -99,6 +104,7 @@ export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
     SLIDES_PREVIEW,
     'Pas de relecture des valeurs dans une présentation modifiée : les divergences sont dites indisponibles (le texte reste cherchable).',
     'Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées ; le marqueur de valeur absente n’est pas surligné.',
+    OOXML_ACTIVE,
     ...METADATA_LIMITS,
     SLIDES_OPENING,
   ], false, 'diapositives'),
