@@ -34,6 +34,8 @@ let audio: string;
 let direct: (m: string, p?: unknown) => Promise<unknown>;
 let captured: string[];
 let failBefore: boolean;
+/** Crochet exécuté juste avant l'appel imbriqué `providers.transcribe` (jeton émis, pas encore remis). */
+let beforeTranscribe: (() => Promise<void>) | null;
 
 beforeAll(async () => {
   server = await startSimulatedAssistantServer({ key: KEY });
@@ -62,12 +64,14 @@ beforeEach(async () => {
   // à l'appelant ; seul ce test le lit au passage pour tenter de le rejouer.
   captured = [];
   failBefore = false;
+  beforeTranscribe = null;
   const orig = app.call.bind(app) as unknown as (m: string, p?: unknown) => Promise<unknown>;
   direct = orig;
   (app as unknown as { call: typeof orig }).call = async (m, p) => {
     if (m === 'providers.transcribe' && p && typeof p === 'object' && 'consentToken' in p) {
       captured.push((p as { consentToken: string }).consentToken);
       if (failBefore) throw new PosError('CONFLICT', 'Panne simulée avant la remise de l’audio.');
+      if (beforeTranscribe) await beforeTranscribe();
     }
     return orig(m, p);
   };
@@ -453,7 +457,10 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     expect(atWithdrawal).toBe(1);
     expect(chats() - before).toBe(1); // aucune partie envoyée après le retrait
     expect(r.run.outcome).toBe('failed');
-    expect(r.run.error).toMatch(/Envoi arrêté avant la partie 2 .*non conservé/);
+    const n = preview.assistant.requests.length;
+    // Texte exact de l'arrêt entre les parties (M2R3-M-5, M2R4-M-2).
+    expect(r.run.error).toContain(`Envoi arrêté avant la partie 2 sur ${n} (1 partie(s) sur ${n} déjà envoyée(s) ; reçu après l’arrêt de l’envoi : non conservé) : aucune proposition créée.`);
+    expect(r.run.error).not.toMatch(/reçu après le retrait/);
     // Trace : seule la première partie comptée comme envoyée (M2R3-M-2).
     expect(r.run.sentChars).toBe(preview.assistant.requests[0]!.body.length);
     expect(r.run.sentChars).toBeLessThan(preview.assistant.size);
@@ -674,6 +681,84 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     await app.call('access.selectAccount', { accountId: owner.id });
     await direct('providers.transcribe', { recordingId: rec.id, configId: e.id, consentToken: token });
     expect(server.uploads).toHaveLength(1);
+  });
+
+  it('M2R4-M-1 : audio supprimé entre l’émission du jeton et sa remise : refus avec la cause exacte, rien envoyé, trace', async () => {
+    now = new Date('2026-09-20T09:00:00Z'); // audio importé 12 jours avant l'envoi : échu pour une règle d'un jour
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    now = new Date('2026-10-05T09:00:00Z');
+    const e = await config('transcription-external');
+    await app.call('recordings.setRetention', { kind: 'audio', days: 1, justification: 'Essai de la revue' });
+    const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    beforeTranscribe = async () => {
+      beforeTranscribe = null;
+      const rp = await app.call('recordings.previewRetention', { kind: 'audio' });
+      await app.call('recordings.applyRetention', { kind: 'audio', fingerprint: rp.fingerprint });
+    };
+    const err = await app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true }).catch((x: unknown) => x);
+    expect(err).toMatchObject({ code: 'VALIDATION', message: 'L’audio a été supprimé (conservation) le 2026-10-05 09:00 : rien n’est envoyé.' });
+    expect(server.uploads).toHaveLength(0);
+    expect((await app.call('recordings.meeting', { meetingId })).consents.find((c) => c.kind === 'external_send')).toMatchObject({ used: false });
+    const ev = (await app.call('history.list', { projectId, limit: 30 })).find((x) => x.entityKind === 'recording_transcript' && x.action === 'failed')!;
+    expect(ev.data).toMatchObject({ summary: expect.stringMatching(/audio a été supprimé \(conservation\)/) });
+    expect(JSON.stringify(ev.data)).not.toMatch(/ce compte/);
+  });
+
+  it('M2R4-M-2 : causes exactes de la trace « non conservée » : retrait, refus, retrait et refus pendant l’envoi', async () => {
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await config('transcription-external');
+    const decide = (decision: 'granted' | 'refused' | 'withdrawn') => app.call('recordings.recordConsent', { meetingId, decision, participantsInformed: true });
+    const during = async (act: () => Promise<void>) => {
+      const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+      server.set({ mode: 'delay', delayMs: 300 });
+      const before = server.requests.length;
+      const pending = app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true }).catch((x: unknown) => x);
+      await waitFor(() => server.requests.slice(before).some((x) => x.path.endsWith('/audio/transcriptions')));
+      await act();
+      await pending;
+      server.set({ mode: 'ok' });
+    };
+    await during(() => decide('withdrawn').then(() => undefined));
+    await decide('granted');
+    await during(() => decide('refused').then(() => undefined));
+    await decide('granted');
+    await during(async () => (await decide('withdrawn'), await decide('granted'), undefined));
+    await during(async () => (await decide('refused'), await decide('granted'), undefined));
+    const causes = (await app.call('history.list', { projectId, limit: 100 }))
+      .filter((x) => x.entityKind === 'recording_transcript' && x.action === 'discarded')
+      .map((x) => (x.data as { cause: string }).cause)
+      .reverse();
+    expect(causes).toEqual([
+      'accord d’enregistrement retiré',
+      'accord d’enregistrement refusé',
+      'accord d’enregistrement retiré pendant l’envoi',
+      'accord d’enregistrement refusé pendant l’envoi',
+    ]);
+    expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.transcripts).toEqual([]);
+  });
+
+  it('M2R4-M-2 : relecture de l’accord en erreur avant la deuxième partie : texte exact avec les parties déjà envoyées', async () => {
+    server.set({ transcript: LONG });
+    const { transcript } = await transcribed();
+    const assistant = await config('openai');
+    const input = { transcriptId: transcript.id, configId: assistant.id, targetTypeKey: 'action' };
+    const ex = await app.call('recordings.previewExtraction', input);
+    const n = ex.assistant.requests.length;
+    expect(n).toBeGreaterThanOrEqual(3);
+    const orig = app.call.bind(app) as unknown as (m: string, p?: unknown) => Promise<unknown>;
+    let calls = 0;
+    (app as unknown as { call: typeof orig }).call = async (m, p) => {
+      if (m === 'recordings.sendAllowed' && ++calls === 2) throw new PosError('FORBIDDEN', 'Droit retiré (simulé).');
+      return orig(m, p);
+    };
+    const before = chatCount();
+    const r = await app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
+    (app as unknown as { call: typeof orig }).call = orig;
+    expect(chatCount() - before).toBe(1);
+    expect(r.run.error).toBe(`Contrôle de l’accord impossible avant la partie 2 sur ${n} (Droit retiré (simulé).) (1 partie(s) sur ${n} déjà envoyée(s) ; reçu après l’arrêt de l’envoi : non conservé) : aucune proposition créée.`);
+    expect(r.run.sentChars).toBe(ex.assistant.requests[0]!.body.length);
   });
 
   it('E13 bis (M2R1-M-2) : accord retiré pendant une extraction en une partie : réponse non conservée, aucune proposition', async () => {

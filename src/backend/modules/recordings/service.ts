@@ -644,7 +644,8 @@ export class RecordingService {
     );
     if (!c || c.used_at || !c.expires_at || new Date(c.expires_at).getTime() < new Date(this.s.now()).getTime()) throw refused();
     const r = this.row(p.recordingId);
-    if (r.audio_deleted_at) throw refused();
+    // Audio supprimé entre l'émission du jeton et sa remise : cause exacte, comme la trace (M2R4-M-1).
+    if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio a été supprimé (conservation) le ${r.audio_deleted_at.slice(0, 16).replace('T', ' ')} : rien n’est envoyé.`);
     this.requireRecordingConsent(r.meeting_id);
     // Jeton émis avant un retrait : caduc, même si l'accord a été redonné depuis (M2R1-M-6, M2R2-M-2).
     const since = this.withdrawnSince(r.meeting_id, c.id);
