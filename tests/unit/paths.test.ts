@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { isWithinDirectory, realPathOf } from '../../src/backend/util/paths';
+import { isWithinDirectory, realPathOf, relativeWithin } from '../../src/backend/util/paths';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -56,5 +56,25 @@ describe('chemin dans un dossier (chemin réel)', () => {
     mkdirSync(ws);
     expect(isWithinDirectory(ws, join(r, 'ESPACE', 'a.csv'), { platform: 'win32' })).toBe(true);
     expect(isWithinDirectory(ws, join(r, 'ESPACE', 'a.csv'), { platform: 'linux' })).toBe(false);
+  });
+});
+
+describe('chemin relatif dans un dossier (relativeWithin, R2-K-1)', () => {
+  it('même règle que isWithinDirectory : dedans, dossier lui-même, voisin, parent, « ..x », lien', () => {
+    const r = root();
+    const ws = join(r, 'espace');
+    mkdirSync(join(ws, 'files', 'documents'), { recursive: true });
+    mkdirSync(join(ws, '..x'));
+    expect(relativeWithin(ws, join(ws, 'files', 'documents', 'a.docx'))).toBe('files/documents/a.docx');
+    expect(relativeWithin(ws, ws)).toBe('');
+    expect(relativeWithin(ws, join(ws, '..x', 'f.docx'))).toBe('..x/f.docx');
+    expect(isWithinDirectory(ws, join(ws, '..x', 'f.docx'), { strict: true })).toBe(true);
+    expect(relativeWithin(ws, join(ws, 'files', '..', '..', 'a.txt'))).toBeNull();
+    expect(relativeWithin(ws, join(r, 'espace-voisin', 'a.txt'))).toBeNull();
+    expect(relativeWithin(ws, r)).toBeNull();
+    // Lien symbolique hors du dossier : son chemin réel est hors du dossier.
+    mkdirSync(join(r, 'ailleurs'));
+    symlinkSync(join(r, 'ailleurs'), join(ws, 'lien'));
+    expect(relativeWithin(ws, join(ws, 'lien', 'x.txt'))).toBeNull();
   });
 });

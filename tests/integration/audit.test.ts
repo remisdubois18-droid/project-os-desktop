@@ -127,7 +127,7 @@ describe('journal de l’espace (UC-37)', () => {
     expect(f.hasWorkspaceEvents).toBe(true);
   });
 
-  it('exporte en CSV tous les événements filtrés', async () => {
+  it('exporte en CSV tous les événements filtrés (formats:csv:export)', async () => {
     const dest = join(r, 'journal.csv');
     const res = await app.call('backup.auditExportCsv', { projectId: p2, destination: dest });
     const total = (await app.call('backup.auditQuery', { projectId: p2 })).total;
