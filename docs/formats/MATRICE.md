@@ -17,11 +17,11 @@ pour aucun format (recette Windows).
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
 | Document Word | `.docx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | existant |
-| Modèle Word (un modèle produit un document .docx) | `.dotx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-1 |
+| Modèle Word — un modèle produit un document .docx | `.dotx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-1 |
 | Texte ODF | `.odt` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-1 |
-| Modèle de texte ODF (un modèle produit un document .odt) | `.ott` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-1 |
-| Document ou modèle Word avec macros (macros jamais exécutées, signalées (EC-31)) | `.docm`, `.dotm` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
-| Word 97-2003 (binaire) (par conversion (convertisseur facultatif)) | `.doc`, `.dot` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
+| Modèle de texte ODF — un modèle produit un document .odt | `.ott` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-1 |
+| Document ou modèle Word avec macros — macros jamais exécutées, signalées (EC-31) | `.docm`, `.dotm` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
+| Word 97-2003 (binaire) — par conversion (convertisseur facultatif) | `.doc`, `.dot` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
 | Texte enrichi | `.rtf` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
 | Texte ODF à plat | `.fodt` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-6 |
 | XML Word 2003 | `.xml` | Documents (chantier L) | à faire (cible F1) | à faire (cible F1) | sans objet | sans objet | FMT-6 |
@@ -33,9 +33,9 @@ pour aucun format (recette Windows).
 | Classeur Excel | `.xlsx` | Import de projets (coordination) | non déclaré par son module (cible F2) | non déclaré par son module (cible F1) | sans objet | sans objet | FMT-2 |
 | Classeur Excel | `.xlsx` | Connecteurs (chantier M) | non déclaré par son module (cible F2) | sans objet | sans objet | non déclaré par son module (cible F3) | FMT-2 |
 | Classeur Excel | `.xlsx` | Documents (chantier L) | sans objet | à faire (cible F3) | à faire (cible F3) | à faire (cible F3) | FMT-2 |
-| Classeur Excel avec macros, modèles (macros jamais exécutées) | `.xlsm`, `.xltx`, `.xltm` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
-| Classeur Excel binaire (par conversion) | `.xlsb` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | sans objet | à faire (cible F2) | FMT-5 |
-| Excel 97-2003 (binaire) (par conversion) | `.xls`, `.xlt` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
+| Classeur Excel avec macros, modèles — macros jamais exécutées | `.xlsm`, `.xltx`, `.xltm` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
+| Classeur Excel binaire — par conversion | `.xlsb` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | sans objet | à faire (cible F2) | FMT-5 |
+| Excel 97-2003 (binaire) — par conversion | `.xls`, `.xlt` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
 | Classeur ODF | `.ods`, `.ots` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F3) | à faire (cible F3) | FMT-2 |
 | Classeur ODF à plat | `.fods` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-6 |
 | Valeurs séparées (CSV) | `.csv` | Import de projets (coordination) | non déclaré par son module (cible F2) | non déclaré par son module (cible F1) | sans objet | sans objet | existant |
@@ -47,8 +47,8 @@ pour aucun format (recette Windows).
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
 | Présentation PowerPoint | `.pptx`, `.potx`, `.ppsx` | Documents (chantier L) | à faire (cible F2) | à faire (cible F3) | à faire (cible F3) | à faire (cible F3) | FMT-3 |
-| Présentation PowerPoint avec macros (macros jamais exécutées) | `.pptm`, `.potm` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
-| PowerPoint 97-2003 (binaire) (par conversion) | `.ppt`, `.pot`, `.pps` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
+| Présentation PowerPoint avec macros — macros jamais exécutées | `.pptm`, `.potm` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
+| PowerPoint 97-2003 (binaire) — par conversion | `.ppt`, `.pot`, `.pps` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
 | Présentation ODF | `.odp`, `.otp`, `.fodp` | Documents (chantier L) | à faire (cible F2) | à faire (cible F3) | à faire (cible F3) | à faire (cible F3) | FMT-3 |
 
 ## Dessin
@@ -67,14 +67,14 @@ pour aucun format (recette Windows).
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Base de données ODF (import des tables) | `.odb` | Documents (chantier L) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
-| Base de données Access (import des tables) | `.accdb`, `.mdb` | Documents (chantier L) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
+| Base de données ODF — import des tables | `.odb` | Documents (chantier L) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
+| Base de données Access — import des tables | `.accdb`, `.mdb` | Documents (chantier L) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
 
 ## Messagerie
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Message électronique (import comme pièce) | `.msg`, `.eml` | Documents (chantier L) | à faire (cible F1) | à faire (cible F1) | sans objet | sans objet | FMT-6 |
+| Message électronique — import comme pièce | `.msg`, `.eml` | Documents (chantier L) | à faire (cible F1) | à faire (cible F1) | sans objet | sans objet | FMT-6 |
 
 ## Agenda et contacts
 
@@ -87,37 +87,37 @@ pour aucun format (recette Windows).
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| PDF (export de tout document, prévisualisation fidèle (convertisseur facultatif)) | `.pdf` | Documents (chantier L) | sans objet | à faire (cible F3) | sans objet | à faire (cible F3) | FMT-4 |
+| PDF — export de tout document, prévisualisation fidèle (convertisseur facultatif) | `.pdf` | Documents (chantier L) | sans objet | à faire (cible F3) | sans objet | à faire (cible F3) | FMT-4 |
 
 ## Planification de projet (produit à part)
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Planification de projet (et XML de projet) (tâches, dates, dépendances, ressources ; export en XML de projet) | `.mpp`, `.mpx` | Documents (chantier L) | à faire (cible F2) | à faire (cible F1) | sans objet | à faire (cible F2) | FMT-6 |
+| Planification de projet (et XML de projet) — tâches, dates, dépendances, ressources ; export en XML de projet | `.mpp`, `.mpx` | Documents (chantier L) | à faire (cible F2) | à faire (cible F1) | sans objet | à faire (cible F2) | FMT-6 |
 
 ## Diagrammes (produit à part)
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Diagramme (import comme pièce ; export du graphe des dépendances) | `.vsdx`, `.vsd` | Documents (chantier L) | à faire (cible F1) | à faire (cible F3) | sans objet | à faire (cible F2) | FMT-6 |
+| Diagramme — import comme pièce ; export du graphe des dépendances | `.vsdx`, `.vsd` | Documents (chantier L) | à faire (cible F1) | à faire (cible F3) | sans objet | à faire (cible F2) | FMT-6 |
 
 ## Notes (produit à part)
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Bloc-notes (formats d’échange à évaluer) | `.one` | Documents (chantier L) | à faire (cible F1) | à faire (cible F1) | sans objet | sans objet | FMT-6 |
+| Bloc-notes — formats d’échange à évaluer | `.one` | Documents (chantier L) | à faire (cible F1) | à faire (cible F1) | sans objet | sans objet | FMT-6 |
 
 ## Publication (produit à part)
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Publication (import comme pièce, aperçu par conversion, export en PDF) | `.pub` | Documents (chantier L) | à faire (cible F1) | à faire (cible F3) | sans objet | à faire (cible F3) | FMT-6 |
+| Publication — import comme pièce, aperçu par conversion, export en PDF | `.pub` | Documents (chantier L) | à faire (cible F1) | à faire (cible F3) | sans objet | à faire (cible F3) | FMT-6 |
 
 ## Preuves et limites des formats déclarés
 
 ### Document Word (.docx) — Documents
 
-- Importer : couvert F3 — modèle, document géré ou pièce : copie à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/documents.test.ts` (marque `formats:docx:import`)
+- Importer : couvert F3 — modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture ; document géré (import, nouvelle version, recherche du texte) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/documents.test.ts` (marque `formats:docx:import`)
 - Prévisualiser : couvert F1 — texte des paragraphes du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/documents.test.ts` (marque `formats:docx:preview`)
 - Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un document .docx — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/documents.test.ts` (marque `formats:docx:generate`)
 - Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/documents.test.ts` (marque `formats:docx:export`)
@@ -126,7 +126,7 @@ pour aucun format (recette Windows).
 
 ### Modèle Word (.dotx) — Documents
 
-- Importer : couvert F3 — modèle, document géré ou pièce : copie à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-dotx.test.ts` (marque `formats:dotx:import`)
+- Importer : couvert F3 — modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-dotx.test.ts` (marque `formats:dotx:import`)
 - Prévisualiser : couvert F1 — texte des paragraphes du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-dotx.test.ts` (marque `formats:dotx:preview`)
 - Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un document .docx (type du paquet converti) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-dotx.test.ts` (marque `formats:dotx:generate`)
 - Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-dotx.test.ts` (marque `formats:dotx:export`)
@@ -135,7 +135,7 @@ pour aucun format (recette Windows).
 
 ### Texte ODF (.odt) — Documents
 
-- Importer : couvert F3 — modèle, document géré ou pièce : copie à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-odf.test.ts` (marque `formats:odt:import`)
+- Importer : couvert F3 — modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture ; document géré (import, nouvelle version, recherche du texte) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-odf.test.ts` (marque `formats:odt:import`)
 - Prévisualiser : couvert F1 — texte des paragraphes du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-odf.test.ts` (marque `formats:odt:preview`)
 - Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un document .odt — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-odf.test.ts` (marque `formats:odt:generate`)
 - Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-odf.test.ts` (marque `formats:odt:export`)
@@ -145,7 +145,7 @@ pour aucun format (recette Windows).
 
 ### Modèle de texte ODF (.ott) — Documents
 
-- Importer : couvert F3 — modèle, document géré ou pièce : copie à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-odf.test.ts` (marque `formats:ott:import`)
+- Importer : couvert F3 — modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-odf.test.ts` (marque `formats:ott:import`)
 - Prévisualiser : couvert F1 — texte des paragraphes du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-odf.test.ts` (marque `formats:ott:preview`)
 - Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un document .odt (type du paquet converti) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-odf.test.ts` (marque `formats:ott:generate`)
 - Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-odf.test.ts` (marque `formats:ott:export`)

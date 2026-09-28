@@ -165,7 +165,7 @@ export function renderMatrixMarkdown(rows: MatrixRow[] = buildMatrix()): string 
     lines.push('|---|---|---|---|---|---|---|---|');
     for (const r of familyRows) {
       const mod = FORMAT_MODULES[r.module];
-      const label = r.format.note ? `${r.format.label} (${r.format.note})` : r.format.label;
+      const label = r.format.note ? `${r.format.label} — ${r.format.note}` : r.format.label;
       lines.push(
         `| ${md(label)} | ${r.format.extensions.map((e) => `\`${e}\``).join(', ')} | ${mod.label} (${mod.owner}) | ${FORMAT_OPERATIONS.map((op) => md(cellMarkdown(r.cells[op]))).join(' | ')} | ${r.format.lot} |`,
       );
