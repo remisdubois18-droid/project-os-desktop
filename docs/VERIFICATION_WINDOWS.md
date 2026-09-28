@@ -84,6 +84,14 @@ Ces modèles sont fabriqués par l'application elle-même : c'est leur première
 | 24 | Si vous disposez d'un lecteur réseau (lettre réseau ou `\\serveur\partage`) : « Changer d'espace » → créer l'espace « Réseau » dans un dossier de ce lecteur | [Bandeau « Espace rangé dans un dossier réseau. Il s'utilise par une seule personne à la fois… » ; l'espace s'utilise normalement] |
 | 25 | Si un second PC voit ce lecteur : sur le premier PC, espace « Réseau » ouvert, arrêter l'application par le Gestionnaire des tâches (« Fin de tâche » : le verrou reste, comme après un arrêt brutal) ; puis ouvrir l'espace sur le second PC | [Panneau « Espace ouvert sur un autre poste » avec le nom du premier PC, votre nom et la date ; le bouton « Reprendre l'espace sur ce poste » reste inactif tant que la case de confirmation n'est pas cochée ; après reprise, le journal montre « Reprise de l'espace »] |
 
+### 7. Coffre des secrets du poste (UC-40, facultatif ; M-4)
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| 26 | « Fournisseurs » → ajouter un fournisseur local (par exemple un serveur compatible installé sur ce PC) ou un fournisseur de test ; enregistrer une clé | [Clé enregistrée ; elle n'est jamais réaffichée (« clé enregistrée ») ; aucun fichier de l'espace ne la contient] |
+| 27 | Fermer et relancer l'application | [La clé est toujours présente (« clé enregistrée »), relue depuis le coffre de Windows] |
+| 28 | Si le coffre de Windows est indisponible (session sans profil, par exemple) | [Refus explicite d'enregistrer une clé ; rien n'est écrit en clair] |
+
 Transmettez à la coordination les numéros d'étape en écart (une capture d'écran suffit) : c'est la preuve attendue
 pour R-01 et R-10 du registre de décisions (`docs/coordination/REGISTRE_DECISIONS.md`).
 
