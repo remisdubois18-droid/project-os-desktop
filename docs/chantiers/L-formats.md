@@ -288,7 +288,7 @@ requise.
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `1bf81ba`, avance rapide) ; `npm run check` relancé sur cette base.
 - Reste à faire : points 1 à 7 de la relance.
 
-### 2026-09-28T09:57Z — Relance 1 : compte rendu final
+### 2026-09-28T09:53Z — Relance 1 : compte rendu final
 - **Fusions** : `1bf81ba` (au début), puis `8b98a64` (documentation seulement) : commit `6359fd1`, sans conflit.
 - **Vérifié sur l'assemblage (Linux)** : `npm run verify` → sortie 0 : frontières « conformes », chevauchements « aucun
   chevauchement trouvé », 80 fichiers de tests (836 tests, 4 ignorés existants), 52 e2e passés. `npm run licenses` vert
