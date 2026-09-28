@@ -1,7 +1,7 @@
 # Boîte de réception des questions
 
 Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche de référence
-`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-28T06:3xZ.
+`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-28T09:4xZ.
 
 - **Posée par … commit** : pour les questions de la coordination (`R-…`), le commit est celui qui a ajouté ce fichier
   (`git log --diff-filter=A -- docs/coordination/QUESTIONS.md`).
@@ -31,13 +31,19 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
   EC-35 `11232b3`) : ce passage aurait dû accompagner chaque fermeture ; il est fait avec retard. Restent en attente :
   R-22, R-24, R-25, R-31. Aucune fonction nouvelle n'est livrée par cette consignation.
 
-## Synthèse au 2026-09-28T09:0xZ
+- Mise à jour du 2026-09-28 (vers 09:4xZ) : vos réponses à R-22, R-24, R-25 et R-31, reçues vers 09:34Z, sont
+  consignées (rapports `reponses/REP-20260928-0934-*`). Les quatre passent à `répondue` : travaux à venir des
+  chantiers K (R-22, R-31) et M (R-31) ; préalables de la diffusion pour R-24 (nom, signature) et R-25 (texte
+  juridique validé par un professionnel du droit). R-23 est ainsi entièrement répondue. **Plus aucune question
+  n'attend une réponse du propriétaire.** Aucune fonction nouvelle n'est livrée par cette consignation.
+
+## Synthèse au 2026-09-28T09:4xZ
 
 | Statut | Nombre | ID |
 |---|---|---|
-| `en attente d'une réponse` — propriétaire | 4 | R-22, R-24, R-25, R-31 |
+| `en attente d'une réponse` — propriétaire | 0 | — |
 | `en attente d'une réponse` — coordination | 0 | — |
-| `répondue` | 50 | R-01 à R-05, R-09, R-15, R-17 à R-21, R-23, R-26, R-27, R-29 ; R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, F-10, F-11 ; J-2 ; K-3, K-4, K-5, K-7 ; L-1, L-2, L-3 ; M-1 à M-4 ; N-1 à N-4 |
+| `répondue` | 54 | R-01 à R-05, R-09, R-15, R-17 à R-27, R-29, R-31 ; R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, F-10, F-11 ; J-2 ; K-3, K-4, K-5, K-7 ; L-1, L-2, L-3 ; M-1 à M-4 ; N-1 à N-4 |
 | `traitée` | 83 | R-06, R-07, R-08, R-10 à R-14, R-28, R-30, CTRL-5 ; 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, E-8, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 ; I-1 à I-4 ; J-1, J-3, J-4 ; K-1, K-2, K-6 |
 | `rattachée` | 28 | 15 questions de l'historique, D-Q4, D-Q5, D-Q8, D-Q9 ; A-12, C-6, E-Q4 à E-Q8, F-8, F-12 |
 | `sans objet` | 3 | D-Q3, C-9, E-9 |
@@ -49,20 +55,27 @@ de ») et relances des chantiers K, L, M, N (`LIVRAISONS.md`).
 
 ## Questions en attente d'une réponse — propriétaire
 
-Pour toutes : `Statut : en attente d'une réponse`, `Répondant attendu : propriétaire`, `Pris en charge par : aucune`,
-`Session destinataire : session_01DicSTsgHcvBZyier39WbgU`, `Réponse en vigueur : aucune`. R-22, R-24 et R-25 : posées
-par la coordination (session session_01DicSTsgHcvBZyier39WbgU, branche claude/cool-curie-c6snmd, commit `e787a3b`,
-2026-09-27T22:1xZ). R-31 : posée par la coordination (même session et branche, commit : celui qui ajoute cette ligne,
-2026-09-28T06:3xZ) ; elle reprend la partie de R-23 que le propriétaire a indiquée comme encore en clarification.
-Contexte : `REGISTRE_DECISIONS.md` (section « Questions de suivi ouvertes ») et `docs/conception/`. Les travaux
-indépendants continuent.
+Aucune au 2026-09-28T09:4xZ. Les quatre dernières (R-22, R-24, R-25, R-31) ont été répondues vers 09:34Z : section
+suivante ; leur texte d'origine est archivé plus bas (« Archive — questions R-22, R-24, R-25, R-31 telles que
+posées »).
 
-| ID | Précise | Question exacte | Bloqué | Peut continuer |
-|---|---|---|---|---|
-| R-22 | R-03 | « Pour l'hébergement cloud : qui l'exploite (vous, chaque équipe, un prestataire) ; quelles exigences de localisation, de sécurité et de conservation des données ; comment éviter toute dépendance obligatoire à un abonnement ? » | le déploiement cloud (C6) | C1 à C5, hébergement local |
-| R-24 | R-05 | « Quel nom final ? Faut-il signer l'installateur (certificat, identité juridique de l'éditeur) ? » | la diffusion | tout le développement |
-| R-25 | R-09 | « Quelles conditions la licence propriétaire doit-elle traduire (usages permis, revente par des tiers, gratuité ou vente, juridiction) ? Quel professionnel du droit rédige le texte ? » | la diffusion | tout le développement |
-| R-31 | R-23, R-04 | « Pour l'audio et la transcription : quel accord est requis avant un enregistrement, et avant un envoi à un moteur externe (qui le donne, sous quelle forme, est-il tracé) ; quelle durée de conservation pour l'audio et pour la transcription ? » | les valeurs définitives des réglages de confidentialité (P3, P4) | P1 à P5, avec des valeurs prudentes par défaut (rien d'enregistré ni d'envoyé sans action explicite, aucune suppression automatique) |
+## Réponses du propriétaire du 2026-09-28, vers 09:34Z
+
+Rapports complets dans `reponses/REP-20260928-0934-*`. R-22, R-24 et R-25 : posées par la coordination (session
+session_01DicSTsgHcvBZyier39WbgU, branche claude/cool-curie-c6snmd, commit `e787a3b`, 2026-09-27T22:1xZ) ; R-31 :
+posée par la coordination (même session et branche, commit `85d2dab`, 2026-09-28T06:30Z). Session destinataire :
+session_01DicSTsgHcvBZyier39WbgU. Consigne jointe : la coordination reste unique, sur la branche et les chantiers
+existants ; Project OS reste une application de bureau Electron (aucune migration web).
+
+| ID | Statut | Réponse en vigueur | Historique des réponses | Suivi | Travaux |
+|---|---|---|---|---|---|
+| R-22 | répondue | REP-20260928-0934-R-22 | idem | — | chantier K : synchronisation et point de synchronisation (C3 à C5), hébergements au choix de l'équipe (C6, C7) ; EC-34 |
+| R-24 | répondue | REP-20260928-0934-R-24 (décision finale du propriétaire avant la diffusion ; aucun achat de certificat) | idem | — | aucun avant votre choix ; préalable de diffusion (`docs/DELIVERY_PLAN.md`) |
+| R-25 | répondue | REP-20260928-0934-R-25 (orientation choisie par délégation, sur proposition de la coordination) | idem | — | points à valider par un professionnel du droit : `docs/juridique/POINTS_A_VALIDER_LICENCE.md` ; texte avant diffusion |
+| R-31 | répondue | REP-20260928-0934-R-31 | idem | — | chantier M (P3, P4) ; chantier K (capacité de réglage et d'application de la conservation) ; EC-04 |
+
+R-23 (partie restante : accord, conservation) : répondue par R-31 ; son rapport REP-20260928-0615-R-23 reste en vigueur
+pour le choix du moteur.
 
 ## Réponses du propriétaire du 2026-09-27 au soir
 
@@ -75,8 +88,8 @@ de la vague 6 ; CTRL-5 par la session de contrôle). Session destinataire : sess
 | R-01 | répondue | REP-20260927-2150-R-01 | idem | R-30 | feuille de route révisée (faite) ; chantiers à lancer |
 | R-02 | répondue | REP-20260927-2150-R-02 et REP-20260927-2203-R-02 (précision des opérations) | 2150 (décision), 2203 (précision) | R-20 | chantier Formats (EC-05) |
 | R-03 | répondue | REP-20260927-2150-R-03, REP-20260927-2200-R-03 (plusieurs ordinateurs), REP-20260927-2203-R-03 (choix local ou cloud) | 2150, 2200, 2203 | R-21, R-22 | chantiers Collaboration et Hébergements (EC-03, EC-34) |
-| R-04 | répondue | REP-20260927-2150-R-04 | idem | R-23 (répondue en partie), R-31 | chantier Fournisseurs (EC-04) |
-| R-05 | répondue | REP-20260927-2150-R-05 | idem | R-24 | aucune avant R-24 |
+| R-04 | répondue | REP-20260927-2150-R-04 | idem | R-23, R-31 (répondues) | chantier Fournisseurs (EC-04) |
+| R-05 | répondue | REP-20260927-2150-R-05 | idem | R-24 (répondue) | aucune avant votre choix du nom et de la signature (R-24) |
 | R-06 | traitée | REP-20260927-2150-R-06 | idem | R-28 (traitée) | bibliothèque de modèles de workflow (EC-37 fermé, `650cae2`, `npm run verify`) |
 | R-07 | traitée | REP-20260927-2150-R-07 | idem | — | état conforme |
 | R-08 | traitée | REP-20260927-2150-R-08 | idem | — | ADR-0001 et ADR-0002 confirmés |
@@ -102,7 +115,7 @@ destinataire : session_01DicSTsgHcvBZyier39WbgU. Le message autorise la poursuit
 |---|---|---|---|---|---|
 | R-20 | répondue | REP-20260928-0615-R-20 | idem | — | chantier Formats (FMT-0, puis FMT-1 à FMT-3 ; produits hors suites en FMT-6 ; EC-05) |
 | R-21 | répondue | REP-20260928-0615-R-21 | idem | — | chantier Collaboration (C1, C2 ; EC-03) |
-| R-23 | répondue | REP-20260928-0615-R-23 (partie confirmée : transcription locale et externe au choix) | idem | R-31 (accord, conservation) | chantier Fournisseurs (P3, P4 ; EC-04) |
+| R-23 | répondue | REP-20260928-0615-R-23 (partie confirmée : transcription locale et externe au choix) | idem | R-31 (accord, conservation ; répondue vers 09:34Z) | chantier Fournisseurs (P3, P4 ; EC-04) |
 | R-26 | répondue | REP-20260928-0615-R-26 | idem | — | chantier Fournisseurs (P1, P2 ; EC-41) |
 | R-27 | répondue | REP-20260928-0615-R-27 | idem | — | chantier Fournisseurs (P1, P5 ; EC-42) |
 | R-28 | traitée | REP-20260928-0615-R-28 | idem | — | bibliothèque en place (EC-37, `650cae2`) ; mention « à valider » retirée |
@@ -261,10 +274,24 @@ relance 1.
 - Réponse en vigueur : REP-20260927-0020-F-7 (hypothèse technique réversible, coordination)
 - Historique des réponses : REP-20260926-2327-F-7 (« non retenue », remplacée)
 
+## Archive — questions R-22, R-24, R-25, R-31 telles que posées (état au 2026-09-28T09:0xZ, avant les réponses de 09:34Z)
+
+Lignes recopiées sans modification ; statut d'alors : archivée — répondue le 2026-09-28 vers 09:34Z (était : en
+attente d'une réponse du propriétaire). Posées par : voir la section « Réponses du propriétaire du 2026-09-28, vers
+09:34Z ».
+
+| ID | Précise | Question exacte | Bloqué | Peut continuer |
+|---|---|---|---|---|
+| R-22 | R-03 | « Pour l'hébergement cloud : qui l'exploite (vous, chaque équipe, un prestataire) ; quelles exigences de localisation, de sécurité et de conservation des données ; comment éviter toute dépendance obligatoire à un abonnement ? » | le déploiement cloud (C6) | C1 à C5, hébergement local |
+| R-24 | R-05 | « Quel nom final ? Faut-il signer l'installateur (certificat, identité juridique de l'éditeur) ? » | la diffusion | tout le développement |
+| R-25 | R-09 | « Quelles conditions la licence propriétaire doit-elle traduire (usages permis, revente par des tiers, gratuité ou vente, juridiction) ? Quel professionnel du droit rédige le texte ? » | la diffusion | tout le développement |
+| R-31 | R-23, R-04 | « Pour l'audio et la transcription : quel accord est requis avant un enregistrement, et avant un envoi à un moteur externe (qui le donne, sous quelle forme, est-il tracé) ; quelle durée de conservation pour l'audio et pour la transcription ? » | les valeurs définitives des réglages de confidentialité (P3, P4) | P1 à P5, avec des valeurs prudentes par défaut (rien d'enregistré ni d'envoyé sans action explicite, aucune suppression automatique) |
+
 ## Archive — questions de suivi R-20 à R-30 telles que posées (état au 2026-09-28T06:15Z, avant les réponses du matin)
 
 Lignes recopiées sans modification de la question ; statut d'alors : archivée — répondue ou traitée le 2026-09-28
-(était : en attente), sauf R-22, R-24 et R-25, toujours posées plus haut.
+(était : en attente), sauf R-22, R-24 et R-25, restées posées jusqu'aux réponses du 2026-09-28 vers 09:34Z (archive
+ci-dessus).
 
 | ID | Précise | Question exacte | Bloqué | Peut continuer |
 |---|---|---|---|---|

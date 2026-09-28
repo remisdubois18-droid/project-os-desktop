@@ -93,7 +93,7 @@ de leurs rapports.
 | REP-20260927-2206-R-17 | R-17 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | remplace REP-20260927-2150-R-17 (précisions demandées) |
 | REP-20260928-0615-R-20 | R-20 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
 | REP-20260928-0615-R-21 | R-21 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
-| REP-20260928-0615-R-23 | R-23 | propriétaire (consigné par la coordination) | décision du propriétaire, partielle : le choix du moteur est confirmé | en vigueur pour le choix du moteur ; accord et conservation reportés sur la question R-31 (en attente d'une réponse) | aucune |
+| REP-20260928-0615-R-23 | R-23 | propriétaire (consigné par la coordination) | décision du propriétaire, partielle : le choix du moteur est confirmé | en vigueur pour le choix du moteur ; accord et conservation reportés sur la question R-31, répondue par REP-20260928-0934-R-31 | aucune |
 | REP-20260928-0615-R-26 | R-26 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
 | REP-20260928-0615-R-27 | R-27 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (« les plus connus ») | en vigueur | aucune |
 | REP-20260928-0615-R-28 | R-28 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
@@ -117,3 +117,7 @@ de leurs rapports.
 | REP-20260928-0900-N-2 | N-2 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
 | REP-20260928-0900-N-3 | N-3 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
 | REP-20260928-0900-N-4 | N-4 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0934-R-22 | R-22 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260928-0934-R-24 | R-24 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260928-0934-R-25 | R-25 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (orientation retenue sur proposition de la coordination) | en vigueur | aucune |
+| REP-20260928-0934-R-31 | R-31 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
