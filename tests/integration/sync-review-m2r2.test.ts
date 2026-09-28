@@ -146,6 +146,8 @@ async function hasIpv6Loopback(): Promise<boolean> {
   });
 }
 
+const IPV6 = await hasIpv6Loopback();
+
 describe('M2R4-K-2 : hôte d’écoute du point sans TLS', () => {
   it('127.300.0.1 et 127.0.0.08 refusés avant l’écoute, sans appel au résolveur, message lisible, sortie 2', async () => {
     for (const host of ['127.300.0.1', '127.0.0.08']) {
@@ -157,7 +159,7 @@ describe('M2R4-K-2 : hôte d’écoute du point sans TLS', () => {
   });
 
   it('[::1] : écouté sur ::1 (poste avec IPv6) ; sinon message lisible, sortie 2, sans résolution ni pile d’appels', async () => {
-    const v6 = await hasIpv6Loopback();
+    const v6 = IPV6;
     const res = await runMain({ POS_SYNC_HOST: '[::1]' }, LOOKUP_SPY, v6 ? '[::1]' : false);
     expect(res.output).not.toMatch(/LOOKUP|\n\s+at /);
     if (v6) {
@@ -170,15 +172,27 @@ describe('M2R4-K-2 : hôte d’écoute du point sans TLS', () => {
     }
   });
 
-  it('::1 sans IPv6 : message lisible, sortie 2 (ignoré si ce poste écoute en IPv6)', async () => {
-    if (await hasIpv6Loopback()) {
-      console.info('[sync] boucle IPv6 présente : cas « ::1 sans IPv6 » sans objet ici');
-      return;
-    }
+  // Ignoré (visible) sur un poste qui écoute en IPv6 : le cas « sans IPv6 » n'y est pas reproductible.
+  it.skipIf(IPV6)('::1 sans IPv6 : message lisible, sortie 2 (ignoré si ce poste écoute en IPv6)', async () => {
     const res = await runMain({ POS_SYNC_HOST: '::1' }, LOOKUP_SPY);
     expect(res.code).toBe(2);
     expect(res.output).toMatch(/Écoute impossible sur « ::1 »/);
     expect(res.output).not.toMatch(/\n\s+at |Unhandled/);
+  });
+});
+
+describe('M2R5-K-1 (essai Y8) : gestionnaire d’erreur de main.ts, indépendant du poste', () => {
+  it('port déjà pris → message lisible (EADDRINUSE), sortie 2, sans pile', async () => {
+    const busy = createServer();
+    await new Promise<void>((r) => busy.listen(0, '127.0.0.1', () => r()));
+    const port = (busy.address() as AddressInfo).port;
+    try {
+      const res = await runMain({ POS_SYNC_HOST: '127.0.0.1', POS_SYNC_PORT: String(port) }, LOOKUP_SPY);
+      expect(res.code).toBe(2);
+      expect(res.output).toBe('Écoute impossible sur « 127.0.0.1 » (EADDRINUSE) : vérifiez l’adresse et le port du point.\n');
+    } finally {
+      busy.close();
+    }
   });
 });
 
