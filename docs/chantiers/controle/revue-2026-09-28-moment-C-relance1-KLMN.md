@@ -221,6 +221,13 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   l'assemblage pour l'ODT), M2R2-L-4 (plages calculées vérifiées en temps quadratique). **Correction de la
   coordination** : parcours itératif dans le lecteur XLSX commun (M2R2-L-6 ; test qui échoue avec l'ancien code).
   Relance 3 de la mission 2.
+- **N** (relance 2 de la mission 2, tête `25c39f0`) : revue `revues/2026-09-28-moment-C-mission2r2-N.md` : « intégrable
+  avec réserves écrites » ; M2R1-N-1 corrigé (A7 : l'accord « local » ancien est retiré et redemandé ; A8 : rien retiré ;
+  aucun contournement parmi 9 essais) ; M2R1-N-2 à M2R1-N-5 corrigés (paramètres bornés à 48 Kio : 49 152 octets passent,
+  49 153 refusés) ; test E6 stable (20 sur 20) ; parcours non root 2 réussis ; aucun chevauchement ; `npm run verify` vert
+  sur les fusions (1 189 tests, 60 e2e). **Intégré** `360c1af`. Réserves mineures (relance 3) : M2R2-N-1 (trois mutations
+  survivantes, textes du dialogue non testés), M2R2-N-2 (libellé « 10 s de calcul » après une pause), M2R2-N-3 (contrôle
+  avant l'envoi contourné par un accesseur ou un nom de capacité trop long : seule l'extension s'arrête).
 
 ## Non vérifié
 

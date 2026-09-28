@@ -776,3 +776,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01CkaLTGtKF4QDfjUaXxEVxP`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T17:05:56.206149526Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1725-L — Relance 3 de la mission 2 de L
+- Expéditeur : coordination. Destinataire : `session_01WV9zLd5KwnconcqgEiE3gR`, branche `claude/chantier-l-formats`.
+- Objet : moment C de la relance 2 (tête `fdc2863`, revue `revues/2026-09-28-moment-C-mission2r2-L.md`) ; à corriger :
+  M2R2-L-1 (casse des noms de parties, `.rels` hors `_rels/`), M2R2-L-2 (quatre motifs quadratiques), M2R2-L-3 (budget
+  de caractères ODF par partie), M2R2-L-4 (plages calculées indexées) ; recommandés M2R2-L-5 à M2R2-L-10 ; parcours
+  itératif du lecteur XLSX commun fait par la coordination. Base : `de868f7`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01UjrN8QaoX86AYnQvAXbvLU`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T17:27:49.213062120Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
