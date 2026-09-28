@@ -406,7 +406,9 @@ K-3 à K-5 sont **de la conception seulement**.
   crée des propositions dans le projet : un compte limité à une réunion peut transcrire son audio (envoi au moteur
   activé) mais pas en extraire les actions. **Réponse contradictoire** (décision M2R3-K-2) : si l'objet rendu par le
   crochet appartient à un autre projet que celui qu'annonce le module, la cible est prudente (tout l'espace) ; un projet
-  inconnu rendu par le module est ignoré. **Fichiers** (`shell.openPath`, `shell.showItemInFolder`) : portée du projet de l'élément
+  inconnu rendu par le module est ignoré ; le refus dit « données incohérentes » (relance 5, M2R4-K-4). Le texte de
+  portée de `previewExtraction` et `extractActions` dit qu'elles demandent aussi une permission d'assistant sur le
+  projet. **Fichiers** (`shell.openPath`, `shell.showItemInFolder`) : portée du projet de l'élément
   dont l'identifiant figure dans le chemin (`files/documents/<objet>/…`, `files/meetings/<réunion>/…`,
   `files/imports/<lot>/…`). Relance 2 (R1-K-3, R1-K-4) : chemin rendu relatif au dossier **réel** de l'espace (liens
   et `..` résolus), identifiants comparés sans casse ; refus prudent (seule une permission sur tout l'espace
@@ -568,7 +570,9 @@ d'hébergement, jeton du poste, essai de connexion). **Non implémenté** : capt
    `isLoopbackHost` de M, décision M2R2-K-5, et une liaison en clair n'utilise aucune résolution de nom : `localhost` est
    contacté par `127.0.0.1`, en-tête `Host` inchangé, décision M2R2-K-2 ; relance 4 : le point lui-même écoute sur
    `127.0.0.1` quand `localhost` est demandé, décision M2R3-K-3, et son adresse liée est classée par `addresses.ts` de N,
-   règle unique des adresses IP), client `boundedFetch` (délai, taille, redirections non suivies), jeton
+   règle unique des adresses IP ; relance 5 : sans TLS, seul `localhost` (écouté sur `127.0.0.1`) ou une adresse IP
+   littérale est admis, `[::1]` ramené à `::1`, tout autre hôte refusé avant l'écoute sans résolution, M2R4-K-2 ; une
+   écoute impossible donne un message lisible et la sortie 2), client `boundedFetch` (délai, taille, redirections non suivies), jeton
    lié à l'adresse par `bindSecret` (jamais envoyé à une autre adresse), jamais dans l'espace, l'historique, la
    sauvegarde ni l'export (test). **Premier administrateur** : le jeton d'amorçage du point (environnement du
    processus, jamais un fichier de l'espace) est remis au propriétaire qui promeut l'espace ; il devient le premier
@@ -1096,3 +1100,44 @@ vérifié.
 - W3 n'est exécuté que sur une machine qui a une interface IPv4 externe (ignoré sinon, visible).
 
 **Questions** : aucune nouvelle.
+
+### 2026-09-28T18:45Z — LIV-20260928-1845-K reçu (relance 4 intégrée ; relance 5 de la mission 2)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`1d555e6` : K `5a3c5b2` intégré par `6b5b23c` ; EC-48).
+- Revue `2026-09-28-moment-C-mission2r4-K.md` : « intégrable avec réserves écrites ». À traiter : M2R4-K-1 (tests de
+  `checkBoundAddress`), M2R4-K-2 (hôte d'écoute sans TLS, erreur d'écoute), M2R4-K-4 (textes, facultatif, fait) ;
+  M2R4-K-3 laissé tel quel (décision).
+
+### 2026-09-28T18:53Z — Relance 5 de la mission 2 faite — commit `251f446`
+
+## Relance 5 de la mission 2 (LIV-20260928-1845-K) — compte rendu — 2026-09-28
+
+**UC couverts** : UC-42 (point de synchronisation), UC-36 (textes des refus et du catalogue).
+
+**Fait** :
+1. **M2R4-K-1** : `tests/unit/sync-point.test.ts` reprend l'essai Y2 : refus sans TLS de `10.0.0.1`, `192.168.1.10`,
+   `8.8.8.8`, `fe80::1`, `fd00::1`, `169.254.169.254`, `100.64.0.1` ; équivalence
+   `checkBoundAddress(x, false) === null` ⇔ `classifyAddress(x) === 'loopback'` sur 25 adresses, dont
+   `0:0:0:0:0:0:0:1` et `::ffff:7f00:1`.
+2. **M2R4-K-2** (`sync-server/server.ts`, `sync-server/main.ts` ; `endpoint.ts` et `addresses.ts` non modifiés) :
+   - `listenHost` sans TLS ramène `[::1]` à `::1` ;
+   - `checkServerOptions` sans TLS refuse tout hôte qui n'est ni `localhost` ni une adresse IP littérale
+     (`net.isIP` après retrait des crochets), avant l'écoute, avec un message lisible (sortie 2) ;
+   - `main.ts` : `server.on('error', …)` → « Écoute impossible sur « … » (code) … », sortie 2, sans pile d'appels.
+   - Tests (`sync-review-m2r2.test.ts`, espion du résolveur qui ne compte que les noms) : `127.300.0.1` et
+     `127.0.0.08` refusés sans aucune demande au résolveur ; `[::1]` écouté sur `::1` quand le poste a la boucle IPv6,
+     sinon message lisible (`EAFNOSUPPORT`/`EADDRNOTAVAIL`, preuve que `::1` a été utilisé sans résolution) ; `::1`
+     sans IPv6 : message lisible, sortie 2. Ce conteneur n'a pas la boucle IPv6 : c'est la seconde branche qui est
+     exécutée ici ; l'écoute réelle sur `::1` n'est **pas vérifiée**.
+3. **M2R4-K-3** : laissé tel quel (décision) ; le seul chemin est fermé par le point 2.
+4. **M2R4-K-4** (facultatif, fait) : cible contradictoire marquée `incoherent` ; refus « … sur l'espace (données
+   incohérentes : seule une permission sur tout l'espace s'applique) » ; texte de portée de `previewExtraction` et
+   `extractActions` complété (`note` de la précision). Tests : unitaire, X6 sur l'application, catalogue.
+
+**Vérifié** : `npm run verify` vert après fusion de `1d555e6` : vitest **1204 réussis**, 4 ignorés (112 fichiers) ;
+Playwright **60 réussis**, 1 ignoré. Mutations rejouées puis annulées : refus avant l'écoute retiré, gestionnaire
+`error` retiré : **détectées** (4 tests).
+
+**Limites** : écoute réelle sur `::1` non vérifiée (pas d'IPv6 ici) ; Windows et macOS non vérifiés.
+
+**Questions** : aucune nouvelle. Aucune migration nouvelle.
