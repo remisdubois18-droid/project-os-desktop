@@ -1,0 +1,1092 @@
+// Essais de la revue indépendante (moment C ciblé) de la relance 1 de la mission 2 du chantier L — tête 609ac13, 2026-09-28.
+// Fichiers séparés par « === Fichier : … === ». Les quatre premiers se copient dans tests/ d'une copie de la tête de L ; le
+// cinquième sur la fusion à blanc assemblage (fe12dcf) + L + N (7598c63) ; le sixième est un script lancé hors de Vitest
+// (esbuild, puis node --max-old-space-size=2048). Essais R et I : essais de la revue précédente, inversés (ils constatent
+// la correction). Essais N, O, P, X « DÉFAUT » : ils constatent le comportement actuel (à inverser après correction).
+
+// === Fichier : tests/unit/zz-revue-m2r1-L.test.ts ===
+/**
+ * Essais de la revue indépendante (moment C ciblé) de la relance 1 de la mission 2 du chantier L — tête 609ac13.
+ * Partie R : les 34 essais « adaptateurs » de la revue précédente (tête b0fc457), rejoués ; les essais « défaut » sont
+ * inversés et CONSTATENT désormais la correction. Partie N : essais nouveaux (contournements, bombes, bornes).
+ * Un essai N « défaut » CONSTATE le comportement actuel : il passe tant que le défaut existe (à inverser après correction).
+ */
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { adapterFor } from '../../src/backend/modules/documents/adapters';
+import { odpAdapter, odsAdapter } from '../../src/backend/modules/documents/odt';
+import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
+import { xlsxAdapter } from '../../src/backend/modules/documents/xlsx';
+import type { RenderModel } from '../../src/core/documents/wordml';
+import { readSheet } from '../../src/core/imports/xlsx';
+import { readOdsSheets } from '../../src/core/spreadsheets/ods';
+import { definedNameOf, readXlsxControls } from '../../src/core/spreadsheets/xlsx-template';
+import { parseXml } from '../../src/core/documents/xml';
+import { writeDocx } from '../fixtures/documents/docx-builder';
+import { contentXml, ODP_TYPE, odpContentXml, ODS_TYPE, odsContentXml, readZipPart, writeOdt, writeZip, zipEntries } from '../fixtures/formats/odf-builder';
+import { pptxEntries } from '../fixtures/formats/pptx-builder';
+import { CORPUS_DIR } from '../fixtures/formats/corpus';
+
+const dir = mkdtempSync(join(tmpdir(), 'revue-m2r1-L-'));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+const f = (name: string) => join(dir, name);
+
+/* ------------------------------------------------------------------ Constructeur XLSX minimal de la revue */
+
+const S = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const ic = (ref: string, text: string, s?: number) => `<c r="${ref}"${s !== undefined ? ` s="${s}"` : ''} t="inlineStr"><is><t>${esc(text)}</t></is></c>`;
+const row = (r: number, cells: string) => `<row r="${r}">${cells}</row>`;
+const sheetXml = (rows: string, extra = '') => `${DECL}<worksheet xmlns="${S}" xmlns:r="${R}"><dimension ref="A1"/><sheetData>${rows}</sheetData>${extra}</worksheet>`;
+const STYLES = `${DECL}<styleSheet xmlns="${S}"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`;
+
+interface XlsxSpec {
+  sheet: string;
+  sheetPath?: string;
+  workbook?: string;
+  extra?: { name: string; data: string | Buffer }[];
+  rels?: string;
+  sheetName?: string;
+  /** Surcharges de types de contenu ajoutées à `[Content_Types].xml`. */
+  types?: string;
+  /** Feuilles supplémentaires : [nom, chemin, xml]. */
+  moreSheets?: [string, string, string][];
+}
+function writeXlsxFile(path: string, o: XlsxSpec): string {
+  const sheetPath = o.sheetPath ?? 'xl/worksheets/sheet1.xml';
+  const more = o.moreSheets ?? [];
+  const sheetsXml = `<sheet name="${esc(o.sheetName ?? 'Note')}" sheetId="1" r:id="rId1"/>${more.map(([n], i) => `<sheet name="${esc(n)}" sheetId="${i + 2}" r:id="rIdS${i + 2}"/>`).join('')}`;
+  const workbook = o.workbook ?? `${DECL}<workbook xmlns="${S}" xmlns:r="${R}"><workbookPr/><sheets>${sheetsXml}</sheets></workbook>`;
+  const rels = `${DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="${sheetPath.replace(/^xl\//, '')}"/>${more.map(([, p], i) => `<Relationship Id="rIdS${i + 2}" Type="${R}/worksheet" Target="${p.replace(/^xl\//, '')}"/>`).join('')}<Relationship Id="rIdT" Type="${R}/styles" Target="styles.xml"/>${o.rels ?? ''}</Relationships>`;
+  const types = `${DECL}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${o.types ?? ''}</Types>`;
+  const rootRels = `${DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+  const b = (s: string | Buffer) => (Buffer.isBuffer(s) ? s : Buffer.from(s, 'utf8'));
+  return writeZip(path, [
+    { name: '[Content_Types].xml', data: b(types) },
+    { name: '_rels/.rels', data: b(rootRels) },
+    { name: 'xl/workbook.xml', data: b(workbook) },
+    { name: 'xl/_rels/workbook.xml.rels', data: b(rels) },
+    { name: 'xl/styles.xml', data: b(STYLES) },
+    { name: sheetPath, data: b(o.sheet) },
+    ...more.map(([, p, x]) => ({ name: p, data: b(x) })),
+    ...(o.extra ?? []).map((e) => ({ name: e.name, data: b(e.data) })),
+  ]);
+}
+
+const cellRe = (ref: string) => new RegExp(`<c r="${ref}"[^>]*?(?:/>|>[\\s\\S]*?</c>)`);
+const cellOf = (xml: string, ref: string) => cellRe(ref).exec(xml)?.[0] ?? '';
+const rowsOf = (xml: string) => [...xml.matchAll(/<row r="(\d+)"/g)].map((m) => Number(m[1]));
+const model = (scalars: Record<string, string | null>, lists: Record<string, Record<string, string>[]> = {}): RenderModel => ({
+  scalars: Object.fromEntries(Object.entries(scalars).map(([k, v]) => [k, { text: v, label: k }])),
+  lists: Object.fromEntries(Object.entries(lists).map(([k, rows]) => [k, { label: k, rows: rows.map((cells, i) => ({ key: `L-${i + 1}`, cells: Object.fromEntries(Object.entries(cells).map(([c, t]) => [c, { text: t, label: c }])) })) }])),
+});
+function errorOf(fn: () => unknown): (Error & { code?: string; details?: unknown }) | undefined {
+  try {
+    fn();
+  } catch (e) {
+    return e as Error & { code?: string; details?: unknown };
+  }
+  return undefined;
+}
+const hex = (s: string) => Buffer.from(s, 'utf8').toString('hex');
+const INJECTIONS = ["=cmd|' /C calc'!A0", '+1+1', '-2+3', '@SUM(1)', '\t=1+1', '\r=1+1', '=HYPERLINK("http://exemple.invalid","x")'];
+const slide1Xml = () => pptxEntries().find((e) => e.name === 'ppt/slides/slide1.xml')!.data.toString('utf8');
+const withShapeLinks = (links: string) => slide1Xml().replace('<p:cNvPr id="2" name="Titre 1"/>', `<p:cNvPr id="2" name="Titre 1">${links}</p:cNvPr>`);
+
+/* ================================================================== PARTIE R : rejeu des essais de la revue précédente */
+
+describe('R-A. valeurs à la forme d’une formule', () => {
+  it('A1 XLSX : cellules d’emplacement, lignes ajoutées et cellule au format date : toujours inlineStr, jamais <f>', () => {
+    const rows = [
+      row(1, ic('A1', '{{a}}') + ic('B1', '{{b}}') + ic('C1', '{{c}}') + ic('D1', '{{d}}') + ic('E1', '{{e}}') + ic('F1', '{{g}}') + ic('G1', '{{h}}', 1)),
+      row(2, ic('A2', '{{l.x}}') + ic('B2', 'fixe {{l.y}}')),
+    ].join('');
+    const t = writeXlsxFile(f('a1.xlsx'), { sheet: sheetXml(rows) });
+    expect(xlsxAdapter.inspect(t).problems).toEqual([]);
+    const [a, b, c, d, e, g, h] = INJECTIONS;
+    const out = f('a1-out.xlsx');
+    xlsxAdapter.render(t, model({ a: a!, b: b!, c: c!, d: d!, e: e!, g: g!, h: h! }, { l: INJECTIONS.map((v) => ({ x: v, y: v })) }), out);
+    const xml = readZipPart(out, 'xl/worksheets/sheet1.xml');
+    expect(xml).not.toMatch(/<f[\s>]/);
+    for (const ref of ['A1', 'B1', 'C1', 'D1', 'E1', 'F1', 'G1', 'A2', 'B2', 'A8', 'B8']) expect(cellOf(xml, ref), ref).toMatch(/t="inlineStr"/);
+    const read = xlsxAdapter.read(out).controls;
+    for (const [tag, v] of [['pos:a', a], ['pos:e', e], ['pos:g', g], ['pos:h', h]] as const) expect(read.find((x) => x.tag === tag)?.text, tag).toBe(v);
+  });
+
+  it('A2 ODS : valeur écrite dans un paragraphe d’une cellule de type texte, jamais table:formula', () => {
+    const body = `<office:spreadsheet><table:table table:name="F"><table:table-row><table:table-cell office:value-type="string" calcext:value-type="string"><text:p>{{a}}</text:p></table:table-cell><table:table-cell office:value-type="string" calcext:value-type="string"><text:p>{{b}}</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell office:value-type="string"><text:p>{{l.x}}</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet>`;
+    const t = writeOdt(f('a2.ods'), { type: ODS_TYPE, content: odsContentXml(body) });
+    const out = f('a2-out.ods');
+    odsAdapter.render(t, model({ a: INJECTIONS[0]!, b: INJECTIONS[3]! }, { l: INJECTIONS.map((v) => ({ x: v })) }), out);
+    const xml = readZipPart(out, 'content.xml');
+    expect(xml).not.toMatch(/table:formula/);
+    const cells = [...xml.matchAll(/<table:table-cell([^>]*)>(?:(?!<\/table:table-cell>)[\s\S])*pos:(?:a|b|l)/g)].map((m) => m[1]!);
+    expect(cells.length).toBeGreaterThanOrEqual(2 + INJECTIONS.length);
+    for (const attrs of cells) expect(attrs).toContain('office:value-type="string"');
+  });
+
+  it('A3 PPTX : valeur écrite dans a:t', () => {
+    const t = writeZip(f('a3.pptx'), pptxEntries());
+    const out = f('a3-out.pptx');
+    pptxAdapter.render(t, model({ objectif: INJECTIONS[0]!, projet: '@x', responsable: '+1', redacteur: '-1', statut: '\t', reference: 'r', date: 'd' }, { actions: [{ ref: '=1', titre: '=2', echeance: '=3' }] }), out);
+    expect(readZipPart(out, 'ppt/slides/slide1.xml')).toContain("<a:t>=cmd|' /C calc'!A0</a:t>");
+  });
+});
+
+describe('R-B. ligne de liste d’un classeur', () => {
+  it('B1 (inversé) XLSX : formule SANS valeur enregistrée sous la ligne de liste : problème du fichier', () => {
+    const rows = [row(1, ic('A1', 'Titre')), row(2, ic('A2', '{{l.x}}') + `<c r="B2"><v>1</v></c>`), row(3, `<c r="B3"><f>SUM(B2:B2)</f></c>`)].join('');
+    const t = writeXlsxFile(f('b1.xlsx'), { sheet: sheetXml(rows) });
+    expect(xlsxAdapter.inspect(t).problems).toEqual([expect.stringContaining('la ligne de liste (ligne 2) doit être la dernière ligne remplie')]);
+  });
+
+  it('B2 (inversé) XLSX : texte vide en ligne sous la ligne de liste : problème du fichier', () => {
+    const t = writeXlsxFile(f('b2.xlsx'), { sheet: sheetXml([row(1, ic('A1', '{{l.x}}')), row(2, ic('A2', ''))].join('')) });
+    expect(xlsxAdapter.inspect(t).problems).toEqual([expect.stringContaining('la ligne de liste (ligne 1) doit être la dernière ligne remplie')]);
+  });
+
+  it('B3 (inversé) XLSX : ligne de liste à la ligne 1 048 576 : problème du fichier ; génération refusée, aucun fichier', () => {
+    const t = writeXlsxFile(f('b3.xlsx'), { sheet: sheetXml(row(1048576, ic('A1048576', '{{l.x}}'))) });
+    expect(xlsxAdapter.inspect(t).problems).toEqual([expect.stringContaining('est la dernière ligne du tableur')]);
+    const e = errorOf(() => xlsxAdapter.render(t, model({}, { l: [{ x: 'un' }, { x: 'deux' }, { x: 'trois' }] }), f('b3-out.xlsx')));
+    expect(e?.code).toBe('VALIDATION');
+    expect(JSON.stringify(e?.details)).toContain('dépasserait la dernière ligne du tableur');
+    expect(existsSync(f('b3-out.xlsx'))).toBe(false);
+  });
+
+  it('B4 (inversé) ODS : ligne de liste qui porte une formule : problème du fichier, comme en XLSX', () => {
+    const body = `<office:spreadsheet><table:table table:name="F"><table:table-row><table:table-cell office:value-type="string"><text:p>{{l.x}}</text:p></table:table-cell><table:table-cell table:formula="of:=[.C1]*2" office:value-type="float" office:value="0"><text:p>0</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet>`;
+    const t = writeOdt(f('b4.ods'), { type: ODS_TYPE, content: odsContentXml(body) });
+    expect(odsAdapter.inspect(t).problems).toEqual([expect.stringContaining('la ligne de liste contient une formule')]);
+    const x = writeXlsxFile(f('b4.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{l.x}}') + '<c r="B1"><f>C1*2</f><v>0</v></c>')) });
+    expect(xlsxAdapter.inspect(x).problems).toEqual([expect.stringContaining('contient une formule')]);
+  });
+
+  it('B5 (inversé) ODS : cellule à formule sans paragraphe sous la ligne de liste : problème du fichier', () => {
+    const body = `<office:spreadsheet><table:table table:name="F"><table:table-row><table:table-cell office:value-type="string"><text:p>{{l.x}}</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell table:formula="of:=COUNTA([.A1:.A1])" office:value-type="float" office:value="1"/></table:table-row></table:table></office:spreadsheet>`;
+    const t = writeOdt(f('b5.ods'), { type: ODS_TYPE, content: odsContentXml(body) });
+    expect(odsAdapter.inspect(t).problems).toEqual([expect.stringContaining('doit être la dernière ligne remplie')]);
+  });
+
+  it('B6 ODS : feuille ramenée à 1 048 576 lignes après ajout (capSheetRows)', () => {
+    const out = f('b6-out.ods');
+    odsAdapter.render(join(CORPUS_DIR, 'tableur', 'note.ods'), model({}, { actions: [{ ref: '1' }, { ref: '2' }, { ref: '3' }, { ref: '4' }] }), out);
+    const xml = readZipPart(out, 'content.xml');
+    const note = xml.slice(xml.indexOf('table:name="Note"'), xml.indexOf('table:name="Annexe"'));
+    const total = [...note.matchAll(/<table:table-row([^>]*)>/g)].reduce((n, m) => n + Number(/number-rows-repeated="(\d+)"/.exec(m[1]!)?.[1] ?? 1), 0);
+    expect(total).toBe(1048576);
+  });
+});
+
+describe('R-C. noms définis `_pos.`', () => {
+  it('C1 (inversé) : un nom `_POS.` du modèle est retiré à la génération, jamais relu, et signalé à l’inspection', () => {
+    const name = `_POS.${hex('pos:objectif')}.1`;
+    const workbook = `${DECL}<workbook xmlns="${S}" xmlns:r="${R}"><workbookPr/><sheets><sheet name="Note" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="${name}" hidden="1">'Note'!$B$1</definedName></definedNames></workbook>`;
+    for (const [k, wb] of [['maj', workbook], ['min', workbook.replace('_POS.', '_pos.')]] as const) {
+      const t = writeXlsxFile(f(`c1-${k}.xlsx`), { sheet: sheetXml(row(1, ic('A1', '{{projet}}') + ic('B1', 'Valeur plantée'))), workbook: wb });
+      const i = xlsxAdapter.inspect(t);
+      expect(i.problems).toEqual([]);
+      expect(i.notices.join(' ')).toContain('Noms définis réservés à la relecture présents dans le classeur (1');
+      const out = f(`c1-${k}-out.xlsx`);
+      xlsxAdapter.render(t, model({ projet: 'P' }), out);
+      expect(readZipPart(out, 'xl/workbook.xml').toLowerCase()).not.toContain(hex('pos:objectif'));
+      expect(xlsxAdapter.read(out).controls.map((c) => [c.tag, c.text])).toEqual([['pos:projet', 'P']]);
+    }
+  });
+
+  it('C2 (inversé) : commentaire d’un nom `_pos.` à emplacements accolés → temps linéaire (5 à 40 emplacements)', () => {
+    const times: [number, number][] = [];
+    for (const k of [5, 6, 7, 8, 20, 40]) {
+      const comment = JSON.stringify({ t: `${'{{a}}'.repeat(k)}Z`, i: 0 });
+      const workbook = `<workbook xmlns="${S}"><sheets/><definedNames><definedName name="${definedNameOf('pos:objectif', 1)}" comment="${esc(comment)}">'F'!$A$1</definedName></definedNames></workbook>`;
+      const parsed = readSheet(sheetXml(row(1, ic('A1', 'a'.repeat(28)))), [], new Set(), false);
+      const t0 = performance.now();
+      const c = readXlsxControls(workbook, [{ name: 'F', parsed }]);
+      times.push([k, Math.round(performance.now() - t0)]);
+      expect(c[0]!.raw).toBe('a'.repeat(28));
+    }
+    console.log('C2 temps (emplacements accolés, ms) :', JSON.stringify(times));
+    for (const [, ms] of times) expect(ms).toBeLessThan(100);
+  });
+
+  it('C3 information : longueur des noms définis générés (limite de 255 caractères des tableurs) jamais contrôlée', () => {
+    const slot = 'informations_complementaires_sur_le_perimetre_du_projet';
+    const column = 'commentaire_de_la_direction_generale_sur_l_action_menee';
+    const n = definedNameOf(`pos:${slot}[ACT-1234].${column}`, 12);
+    console.log('C3 longueur du nom :', n.length);
+    expect(n.length).toBeGreaterThan(255);
+    const t = writeXlsxFile(f('c3.xlsx'), { sheet: sheetXml(row(1, ic('A1', `{{${slot}.${column}}}`))) });
+    expect(xlsxAdapter.inspect(t).problems).toEqual([]);
+  });
+});
+
+describe('R-D. métadonnées identifiantes des classeurs et présentations', () => {
+  it('D1 (inversé) : chemin d’enregistrement (x15ac:absPath) et réservation (fileSharing userName) détectés et retirés', () => {
+    const workbook = `${DECL}<workbook xmlns="${S}" xmlns:r="${R}" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="x15" xmlns:x15="http://schemas.microsoft.com/office/spreadsheetml/2010/11/main"><fileVersion appName="xl"/><fileSharing userName="Camille Martin" reservationPassword="CC3D"/><workbookPr/><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice Requires="x15"><x15ac:absPath url="C:\\Users\\camille.martin\\Documents\\Projets\\" xmlns:x15ac="http://schemas.microsoft.com/office/spreadsheetml/2010/11/ac"/></mc:Choice></mc:AlternateContent><sheets><sheet name="Note" sheetId="1" r:id="rId1"/></sheets></workbook>`;
+    const t = writeXlsxFile(f('d1.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), workbook });
+    expect(xlsxAdapter.inspect(t).identifying).toEqual(['Nom d’utilisateur (réservation du classeur) : Camille Martin', 'Chemin d’enregistrement : C:\\Users\\camille.martin\\Documents\\Projets\\']);
+    const out = f('d1-copie.xlsx');
+    xlsxAdapter.anonymizedCopy(t, out);
+    const wb = readZipPart(out, 'xl/workbook.xml');
+    expect(wb).not.toContain('camille.martin');
+    expect(wb).not.toContain('Camille Martin');
+    console.log('D1 classeur copié :', wb.slice(wb.indexOf('<fileSharing'), wb.indexOf('<sheets>')));
+  });
+
+  it('D2 (inversé) : auteurs des commentaires d’un classeur reconnus quel que soit le nom de la partie', () => {
+    const comments = `${DECL}<comments xmlns="${S}"><authors><author>Camille Martin</author></authors><commentList><comment ref="A1" authorId="0"><text><t>Note</t></text></comment></commentList></comments>`;
+    for (const part of ['xl/comments1.xml', 'xl/comments/comment1.xml', 'xl/notes/n.xml']) {
+      const b = writeXlsxFile(f(`d2-${part.length}.xlsx`), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), extra: [{ name: part, data: comments }] });
+      expect(xlsxAdapter.inspect(b).identifying, part).toEqual(['Auteur (commentaire) : Camille Martin']);
+      const out = f(`d2-${part.length}-copie.xlsx`);
+      xlsxAdapter.anonymizedCopy(b, out);
+      expect(readZipPart(out, part)).toContain('<author>Anonyme</author>');
+    }
+  });
+
+  it('D3 PPTX : auteurs des commentaires (anciens et modernes) détectés et retirés', () => {
+    const authors = `${DECL}<p:cmAuthorLst xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cmAuthor id="1" name="Camille Martin" initials="CM" lastIdx="1" clrIdx="0"/></p:cmAuthorLst>`;
+    const modern = `${DECL}<p188:authorLst xmlns:p188="http://schemas.microsoft.com/office/powerpoint/2018/8/main"><p188:author id="{1}" name="Dominique Durand" initials="DD" userId="dd@exemple.invalid" providerId="AD"/></p188:authorLst>`;
+    const t = writeZip(f('d3.pptx'), pptxEntries({ extra: [{ name: 'ppt/commentAuthors.xml', text: authors }, { name: 'ppt/authors.xml', text: modern }] }));
+    expect(pptxAdapter.inspect(t).identifying).toEqual(expect.arrayContaining(['Auteur (commentaire ou personne) : Camille Martin', 'Initiales (commentaire) : CM', 'Auteur (commentaire ou personne) : Dominique Durand']));
+    const out = f('d3-copie.pptx');
+    pptxAdapter.anonymizedCopy(t, out);
+    expect(pptxAdapter.inspect(out).identifying).toEqual([]);
+  });
+
+  it('D4 partie illisible porteuse de métadonnées (docProps/core.xml en UTF-7) : retrait refusé en XLSX et en PPTX (règle L-5)', () => {
+    const core = `<?xml version="1.0" encoding="UTF-7"?><cp:coreProperties xmlns:cp="x" xmlns:dc="y"><dc:creator>Camille Martin</dc:creator></cp:coreProperties>`;
+    const x = writeXlsxFile(f('d4.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), extra: [{ name: 'docProps/core.xml', data: core }] });
+    expect(xlsxAdapter.inspect(x).unreadable.map((u) => [u.part, u.metadata])).toEqual([['docProps/core.xml', true]]);
+    expect(() => xlsxAdapter.anonymizedCopy(x, f('d4-copie.xlsx'))).toThrow(/Retrait des métadonnées identifiantes impossible : la partie docProps\/core\.xml est illisible/);
+    expect(existsSync(f('d4-copie.xlsx'))).toBe(false);
+    const p = writeZip(f('d4.pptx'), pptxEntries({ extra: [{ name: 'docProps/core.xml', text: core }] }));
+    expect(() => pptxAdapter.anonymizedCopy(p, f('d4-copie.pptx'))).toThrow(/docProps\/core\.xml est illisible/);
+  });
+
+  it('D5 XLSX : propriétés personnalisées (docProps/custom.xml) vidées', () => {
+    const custom = `${DECL}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="Service"><vt:lpwstr>Direction des systèmes d’information</vt:lpwstr></property></Properties>`;
+    const x = writeXlsxFile(f('d5.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), extra: [{ name: 'docProps/custom.xml', data: custom }] });
+    expect(xlsxAdapter.inspect(x).identifying).toEqual(['Propriété personnalisée : Service']);
+    const out = f('d5-copie.xlsx');
+    xlsxAdapter.anonymizedCopy(x, out);
+    expect(readZipPart(out, 'docProps/custom.xml')).not.toContain('Direction');
+  });
+});
+
+describe('R-E. contenu actif des classeurs et présentations', () => {
+  it('E1 (inversé) PPTX : actions « programme » et « macro » signalées ; témoin ODP signalé', () => {
+    const t = writeZip(f('e1.pptx'), pptxEntries({ slides: [withShapeLinks('<a:hlinkClick r:id="rIdX9" action="ppaction://program"/><a:hlinkHover r:id="" action="ppaction://macro?name=Lancer"/>')], extraRels: [['rIdX9', 'hyperlink', 'file:///C:/Windows/System32/calc.exe']] }));
+    expect(pptxAdapter.inspect(t).activeContent).toEqual([
+      'Action qui lance un programme, une macro ou un objet (ppt/slides/slide1.xml : ppaction://program) : la présentation peut l’exécuter au clic ou au survol.',
+      'Action qui lance un programme, une macro ou un objet (ppt/slides/slide1.xml : ppaction://macro?name=Lancer) : la présentation peut l’exécuter au clic ou au survol.',
+    ]);
+    const odp = odpContentXml().replace('<draw:page draw:name="Titre" draw:master-page-name="Default">', '<draw:page draw:name="Titre" draw:master-page-name="Default"><draw:custom-shape><office:event-listeners><presentation:event-listener script:event-name="dom:click" presentation:action="execute" xlink:href="file:///C:/Windows/System32/calc.exe" xmlns:script="urn:oasis:names:tc:opendocument:xmlns:script:1.0"/></office:event-listeners></draw:custom-shape>');
+    const o = writeOdt(f('e1.odp'), { type: ODP_TYPE, content: odp });
+    expect(odpAdapter.inspect(o).activeContent.join(' ')).toMatch(/Macro liée à un événement/);
+  });
+
+  it('E2 (inversé) XLSX : formule DDE dans une feuille rangée hors de xl/worksheets/ : signalée', () => {
+    const sheet = sheetXml(row(1, ic('A1', '{{projet}}') + `<c r="B1"><f>cmd|' /C calc'!A0</f><v>0</v></c>`));
+    const other = writeXlsxFile(f('e2-autre.xlsx'), { sheet, sheetPath: 'xl/feuilles/f1.xml' });
+    const i = xlsxAdapter.inspect(other);
+    expect(i.slots.map((s) => s.slot)).toEqual(['projet']);
+    expect(i.activeContent).toEqual(["Formule qui lit une source externe (xl/feuilles/f1.xml : =cmd|' /C calc'!A0)."]);
+  });
+
+  it('E3 (inversé) XLSX : liaison DDE dans une partie rangée hors de xl/externalLinks/ : signalée', () => {
+    const link = `${DECL}<externalLink xmlns="${S}"><ddeLink ddeService="cmd" ddeTopic="/C calc"><ddeItems><ddeItem name="A0" advise="1"/></ddeItems></ddeLink></externalLink>`;
+    const x = writeXlsxFile(f('e3.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), extra: [{ name: 'xl/liens/lien1.xml', data: link }], rels: `<Relationship Id="rIdL" Type="${R}/externalLink" Target="liens/lien1.xml"/>` });
+    expect(xlsxAdapter.inspect(x).activeContent).toEqual(['Liaison DDE (xl/liens/lien1.xml : cmd|/C calc) : mise à jour depuis un autre programme.']);
+  });
+
+  it('E4 macros xl/vbaProject.bin et ppt/vbaProject.bin : signalées', () => {
+    const x = writeXlsxFile(f('e4.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), extra: [{ name: 'xl/vbaProject.bin', data: Buffer.from('vba') }] });
+    expect(xlsxAdapter.inspect(x).activeContent).toEqual(['Macros (xl/vbaProject.bin) : du code que le traitement de texte peut exécuter.']);
+    const p = writeZip(f('e4.pptx'), pptxEntries({ extra: [{ name: 'ppt/vbaProject.bin', text: Buffer.from('vba') }] }));
+    expect(pptxAdapter.inspect(p).activeContent).toEqual(['Macros (ppt/vbaProject.bin) : du code que le traitement de texte peut exécuter.']);
+  });
+
+  it('E5 information (inchangé) : ODS, référence externe dans une formule (autre fichier) : non signalée', () => {
+    const body = `<office:spreadsheet><table:table table:name="F"><table:table-row><table:table-cell office:value-type="string"><text:p>{{projet}}</text:p></table:table-cell><table:table-cell table:formula="of:=['file:///C:/Partage/budget.ods'#$Feuille1.A1]" office:value-type="float" office:value="0"><text:p>0</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet>`;
+    const t = writeOdt(f('e5.ods'), { type: ODS_TYPE, content: odsContentXml(body) });
+    expect(odsAdapter.inspect(t).activeContent).toEqual([]);
+  });
+
+  it('E6 (inversé) XLSX : formule DDE portée par un nom défini (xl/workbook.xml) : signalée', () => {
+    const workbook = `${DECL}<workbook xmlns="${S}" xmlns:r="${R}"><workbookPr/><sheets><sheet name="Note" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="Calcul">cmd|' /C calc'!A0</definedName></definedNames></workbook>`;
+    const x = writeXlsxFile(f('e6.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}') + '<c r="B1"><f>Calcul</f><v>0</v></c>')), workbook });
+    expect(xlsxAdapter.inspect(x).activeContent).toEqual([`Formule qui lit une source externe (xl/workbook.xml, nom « Calcul » : =cmd|' /C calc'!A0).`]);
+  });
+});
+
+describe('R-F. fichiers fabriqués', () => {
+  it('F1 (inversé) ODS : 1 000 lignes répétées × 10 000 cellules répétées : refus VALIDATION en français, rapide', () => {
+    const body = `<office:spreadsheet><table:table table:name="F"><table:table-row><table:table-cell office:value-type="string"><text:p>{{projet}}</text:p></table:table-cell></table:table-row><table:table-row table:number-rows-repeated="1000"><table:table-cell table:number-columns-repeated="10000" office:value-type="string"><text:p>x</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet>`;
+    const t0 = performance.now();
+    const e = errorOf(() => readOdsSheets(parseXml(odsContentXml(body))));
+    const ms = Math.round(performance.now() - t0);
+    console.log(`F1 : ${ms} ms ; ${e?.code} ; ${e?.message}`);
+    expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('Classeur trop grand : plus de 2') });
+    expect(ms).toBeLessThan(5000);
+  });
+
+  it('F2 (inversé) XLSX : 150 000 lignes remplies : inspection sans erreur de pile, problème en français', () => {
+    const rows: string[] = [row(1, ic('A1', '{{l.x}}'))];
+    for (let r = 2; r <= 150_000; r++) rows.push(`<row r="${r}"><c r="A${r}"><v>${r}</v></c></row>`);
+    const t = writeXlsxFile(f('f2.xlsx'), { sheet: sheetXml(rows.join('')) });
+    expect(xlsxAdapter.inspect(t).problems).toEqual([expect.stringContaining('la ligne de liste (ligne 1) doit être la dernière ligne remplie')]);
+  }, 120_000);
+
+  it('F3 (inversé) DrawingML imbriqué sur 20 000 niveaux : refus VALIDATION en français ; DOCX relevé (préexistant)', () => {
+    const depth = 20_000;
+    const nested = '<p:grpSp>'.repeat(depth) + '<p:sp><p:txBody><a:p><a:r><a:t>{{projet}}</a:t></a:r></a:p></p:txBody></p:sp>' + '</p:grpSp>'.repeat(depth);
+    const slide = slide1Xml().replace('</p:spTree>', `${nested}</p:spTree>`);
+    const e = errorOf(() => pptxAdapter.inspect(writeZip(f('f3.pptx'), pptxEntries({ slides: [slide] }))));
+    expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('n’est pas une présentation PowerPoint') });
+    expect(JSON.stringify(e!.details)).toContain('imbriqués sur plus de 256 niveaux');
+    const docx = writeDocx(f('f3.docx'), `${'<w:sdt><w:sdtContent>'.repeat(depth)}<w:p><w:r><w:t>{{projet}}</w:t></w:r></w:p>${'</w:sdtContent></w:sdt>'.repeat(depth)}`);
+    const d = errorOf(() => adapterFor(docx).inspect(docx));
+    console.log('F3 DOCX (préexistant, hors mission) :', d ? `${d.constructor.name}: ${d.message}` : 'aucune erreur');
+  }, 120_000);
+
+  it('F4 DTD, entités (XXE, milliard de rires) : refus VALIDATION en français, rien n’est résolu', () => {
+    const bomb = `<?xml version="1.0"?><!DOCTYPE lolz [<!ENTITY lol "lol"><!ENTITY lol2 "&lol;&lol;&lol;">]><sst xmlns="${S}"><si><t>&lol2;</t></si></sst>`;
+    const x = writeXlsxFile(f('f4.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), extra: [{ name: 'xl/sharedStrings.xml', data: bomb }] });
+    const e = errorOf(() => xlsxAdapter.inspect(x));
+    expect(e?.message).toMatch(/n’est pas un classeur Excel \(\.xlsx, \.xltx\) exploitable/);
+    expect(JSON.stringify(e?.details)).toMatch(/Déclaration de type de document non prise en charge/);
+    const xxe = pptxEntries().map((en) => (en.name === 'ppt/slides/slide1.xml' ? { ...en, data: Buffer.from(`<?xml version="1.0"?><!DOCTYPE p [<!ENTITY x SYSTEM "file:///etc/passwd">]>${en.data.toString('utf8').replace(/^<\?xml[^>]*>\n?/, '').replace('{{pro', '&x;{{pro')}`) } : en));
+    expect(() => pptxAdapter.inspect(writeZip(f('f4.pptx'), xxe))).toThrow(/n’est pas une présentation PowerPoint \(\.pptx, \.potx, \.ppsx\) exploitable/);
+  });
+
+  it('F5 chemins `../` dans l’archive : aucun fichier écrit hors du dossier ; entrée recopiée telle quelle (information)', () => {
+    const before = readdirSync(join(dir, '..')).length;
+    const x = writeXlsxFile(f('f5.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), extra: [{ name: '../../evasion.xml', data: '<x/>' }] });
+    const out = f('f5-out.xlsx');
+    xlsxAdapter.render(x, model({ projet: 'P' }), out);
+    expect(zipEntries(out).map((e) => e.name)).toContain('../../evasion.xml');
+    expect(existsSync(join(dir, '..', '..', 'evasion.xml'))).toBe(false);
+    expect(readdirSync(join(dir, '..')).length).toBeGreaterThanOrEqual(before - 5);
+  });
+
+  it('F6 50 000 noms définis, 300 000 textes partagés, zone utilisée mensongère : temps bornés', () => {
+    const names = Array.from({ length: 50_000 }, (_, i) => `<definedName name="n${i}">'Note'!$A$1</definedName>`).join('');
+    const workbook = `${DECL}<workbook xmlns="${S}" xmlns:r="${R}"><workbookPr/><sheets><sheet name="Note" sheetId="1" r:id="rId1"/></sheets><definedNames>${names}</definedNames></workbook>`;
+    const sst = `${DECL}<sst xmlns="${S}">${Array.from({ length: 300_000 }, (_, i) => `<si><t>t${i}</t></si>`).join('')}</sst>`;
+    const sheet = sheetXml(row(1, ic('A1', '{{projet}}') + '<c r="B1" t="s"><v>299999</v></c>')).replace('<dimension ref="A1"/>', '<dimension ref="A1:XFD1048576"/>');
+    const x = writeXlsxFile(f('f6.xlsx'), { sheet, workbook, extra: [{ name: 'xl/sharedStrings.xml', data: sst }] });
+    const t0 = performance.now();
+    xlsxAdapter.inspect(x);
+    const t1 = performance.now();
+    const out = f('f6-out.xlsx');
+    xlsxAdapter.render(x, model({ projet: 'P' }), out);
+    const controls = xlsxAdapter.read(out).controls;
+    const ms = Math.round(performance.now() - t0);
+    console.log(`F6 inspection ${Math.round(t1 - t0)} ms ; inspection + génération + relecture : ${ms} ms`);
+    expect(controls.map((c) => c.tag)).toEqual(['pos:projet']);
+    expect(readZipPart(out, 'xl/worksheets/sheet1.xml')).toContain('<dimension ref="A1:B1"/>');
+    expect(ms).toBeLessThan(90_000);
+  }, 180_000);
+
+  it('F7 (inversé) XLSX : cellule à formule dont la valeur enregistrée contient un emplacement : problème du fichier dès l’inspection', () => {
+    const x = writeXlsxFile(f('f7.xlsx'), { sheet: sheetXml(row(1, `<c r="A1" t="str"><f>"{{"&amp;"projet}}"</f><v>{{projet}}</v></c>`)) });
+    expect(xlsxAdapter.inspect(x).problems).toEqual([expect.stringContaining('des cellules calculées (formule) portent un emplacement (A1)')]);
+  });
+});
+
+describe('R-G. formats de texte inchangés', () => {
+  it('G1 DOCX et ODT du corpus : adaptateurs inchangés (lecture, rendu, relecture)', () => {
+    let n = 0;
+    for (const file of ['texte/note.docx', 'texte/note.odt']) {
+      const p = join(CORPUS_DIR, file);
+      if (!existsSync(p)) continue;
+      n++;
+      const a = adapterFor(p);
+      expect(a.readsBack).toBe(true);
+      const out = f(`g1-${a.format}${a.outputExtension}`);
+      a.render(p, model({ objectif: 'O' }), out);
+      expect(a.read(out).controls.find((c) => c.tag === 'pos:objectif')?.text).toBe('O');
+    }
+    console.log('G1 fichiers du corpus rejoués :', n);
+  });
+
+  it('G2 contenu de text:p dans une cellule ODF non typée : écrit, pas de type ajouté', () => {
+    const t = writeOdt(f('g2.odt'), { content: contentXml('<text:p>{{objectif}}</text:p>') });
+    const out = f('g2-out.odt');
+    adapterFor(t).render(t, model({ objectif: '=1+1' }), out);
+    expect(readZipPart(out, 'content.xml')).not.toMatch(/table:formula/);
+  });
+});
+
+describe('R-H. classeurs : emplacements hors des cellules, tableaux mis en forme', () => {
+  it('H1 (inversé) : emplacement dans l’en-tête de page ou une zone de texte : problèmes ; restés tels quels au compte rendu', () => {
+    const drawing = `${DECL}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:twoCellAnchor><xdr:sp><xdr:txBody><a:bodyPr/><a:p><a:r><a:t>Projet {{projet}}</a:t></a:r></a:p></xdr:txBody></xdr:sp></xdr:twoCellAnchor></xdr:wsDr>`;
+    const sheet = sheetXml(row(1, ic('A1', '{{objectif}}')), '<headerFooter><oddHeader>&amp;CRéférence {{reference}}</oddHeader></headerFooter>');
+    const t = writeXlsxFile(f('h1.xlsx'), { sheet, extra: [{ name: 'xl/drawings/drawing1.xml', data: drawing }] });
+    expect(xlsxAdapter.inspect(t).problems).toEqual([expect.stringContaining('l’emplacement {{reference}} est dans l’en-tête ou le pied de page'), expect.stringContaining('Emplacements dans une zone de texte ou une forme ({{projet}})')]);
+    const report = xlsxAdapter.render(t, model({ objectif: 'O', projet: 'P', reference: 'R' }), f('h1-out.xlsx'));
+    expect(report.leftover).toEqual(['{{reference}}', '{{projet}}']);
+  });
+
+  it('H2 (inversé) : ligne de liste dans une feuille qui contient un tableau Excel : problème du fichier', () => {
+    const table = `${DECL}<table xmlns="${S}" id="1" name="Actions" displayName="Actions" ref="A1:B2"><autoFilter ref="A1:B2"/><tableColumns count="2"><tableColumn id="1" name="Titre"/><tableColumn id="2" name="Échéance"/></tableColumns></table>`;
+    const sheet = sheetXml(row(1, ic('A1', 'Titre') + ic('B1', 'Échéance')) + row(2, ic('A2', '{{l.x}}') + ic('B2', '{{l.y}}')), '<tableParts count="1"><tablePart r:id="rIdTab"/></tableParts>');
+    const t = writeXlsxFile(f('h2.xlsx'), { sheet, extra: [{ name: 'xl/tables/table1.xml', data: table }, { name: 'xl/worksheets/_rels/sheet1.xml.rels', data: `${DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdTab" Type="${R}/table" Target="../tables/table1.xml"/></Relationships>` }] });
+    expect(xlsxAdapter.inspect(t).problems).toEqual([expect.stringContaining('contient un tableau Excel (objet « Tableau »)')]);
+  });
+});
+
+/* ================================================================== PARTIE N : essais nouveaux */
+
+describe('N1. présentations : contournements de la détection des actions PowerPoint', () => {
+  const inspectSlide = (name: string, slide: string, extraRels: [string, string, string][] = []) => pptxAdapter.inspect(writeZip(f(name), pptxEntries({ slides: [slide], extraRels }))).activeContent;
+
+  it('N1a casse, entités, espaces, tabulation, fin de ligne : action signalée dans chaque cas', () => {
+    const variants = ['PPACTION://PROGRAM', 'PpAction://Program', '&#112;paction://program', '&#x50;PACTION&#58;//program', '   ppaction://program   ', '&#9;&#10;ppaction://program', 'ppaction://macro?name=&#76;ancer'];
+    const out: [string, number][] = [];
+    for (const [i, v] of variants.entries()) {
+      const found = inspectSlide(`n1a-${i}.pptx`, withShapeLinks(`<a:hlinkClick r:id="" action="${v}"/>`));
+      out.push([v, found.length]);
+      expect(found, v).toEqual([expect.stringContaining('Action qui lance un programme, une macro ou un objet')]);
+    }
+    console.log('N1a :', JSON.stringify(out));
+  });
+
+  it('N1b navigation en majuscules : non signalée ; action inconnue (`hlinkfile`, `hlinkpres`) : signalée (prudent)', () => {
+    expect(inspectSlide('n1b-nav.pptx', withShapeLinks('<a:hlinkClick r:id="" action="PPACTION://HLINKSHOWJUMP?jump=nextslide"/>'))).toEqual([]);
+    expect(inspectSlide('n1b-file.pptx', withShapeLinks('<a:hlinkClick r:id="" action="ppaction://hlinkfile"/>'))).toEqual([expect.stringContaining('ppaction://hlinkfile')]);
+    expect(inspectSlide('n1b-pres.pptx', withShapeLinks('<a:hlinkClick r:id="" action="ppaction://hlinkpres?slideindex=1"/>'))).toEqual([expect.stringContaining('hlinkpres')]);
+  });
+
+  it('N1c action dans une disposition, un masque, des notes ; contrôle ActiveX dans une disposition : signalés', () => {
+    const entries = pptxEntries();
+    const put = (name: string, fn: (x: string) => string) => entries.map((e) => (e.name === name ? { ...e, data: Buffer.from(fn(e.data.toString('utf8'))) } : e));
+    const inLayout = put('ppt/slideLayouts/slideLayout1.xml', (x) => x.replace('<p:cNvPr id="2" name="Titre 1"/>', '<p:cNvPr id="2" name="Titre 1"><a:hlinkClick r:id="" action="ppaction://program"/></p:cNvPr>'));
+    expect(pptxAdapter.inspect(writeZip(f('n1c-layout.pptx'), inLayout)).activeContent).toEqual([expect.stringContaining('ppt/slideLayouts/slideLayout1.xml : ppaction://program')]);
+    const inMaster = put('ppt/slideMasters/slideMaster1.xml', (x) => x.replace('<p:cNvPr id="2" name="Pied de page"/>', '<p:cNvPr id="2" name="Pied de page"><a:hlinkHover r:id="" action="ppaction://macro?name=M"/></p:cNvPr>'));
+    expect(pptxAdapter.inspect(writeZip(f('n1c-master.pptx'), inMaster)).activeContent).toEqual([expect.stringContaining('ppt/slideMasters/slideMaster1.xml : ppaction://macro')]);
+    const inNotes = put('ppt/notesSlides/notesSlide1.xml', (x) => x.replace('<p:cNvPr id="3" name="Espace réservé des notes 2"/>', '<p:cNvPr id="3" name="Espace réservé des notes 2"><a:hlinkClick r:id="" action="ppaction://ole?verb=0"/></p:cNvPr>'));
+    expect(pptxAdapter.inspect(writeZip(f('n1c-notes.pptx'), inNotes)).activeContent).toEqual([expect.stringContaining('ppt/notesSlides/notesSlide1.xml : ppaction://ole')]);
+    const ctrl = put('ppt/slideLayouts/slideLayout1.xml', (x) => x.replace('</p:spTree>', '</p:spTree><p:controls><p:control name="Bouton" r:id="rIdC"/></p:controls>'));
+    expect(pptxAdapter.inspect(writeZip(f('n1c-ctrl.pptx'), ctrl)).activeContent).toEqual(['Contrôle ActiveX (ppt/slideLayouts/slideLayout1.xml : Bouton).']);
+  });
+
+  it('N1d espaces de noms stricts et préfixes inhabituels : action signalée', () => {
+    const strict = withShapeLinks('<d:hlinkClick xmlns:d="http://purl.oclc.org/ooxml/drawingml/main" r:id="" action="ppaction://program"/>');
+    expect(inspectSlide('n1d-strict.pptx', strict)).toEqual([expect.stringContaining('ppaction://program')]);
+    const prefix = withShapeLinks('<zz:hlinkClick xmlns:zz="http://schemas.openxmlformats.org/drawingml/2006/main" r:id="" action="ppaction://program"/>');
+    expect(inspectSlide('n1d-prefixe.pptx', prefix)).toEqual([expect.stringContaining('ppaction://program')]);
+  });
+
+  it('N1e relations : objet lié externe (TargetMode="External") signalé ; lien cliquable vers un exécutable sans action : non signalé (information)', () => {
+    expect(inspectSlide('n1e-ole.pptx', slide1Xml(), [['rIdX1', 'oleObject', 'file:///C:/Windows/System32/calc.exe']])).toEqual(['Ressource externe chargée à l’ouverture (objet lié : file:///C:/Windows/System32/calc.exe).']);
+    const link = withShapeLinks('<a:hlinkClick r:id="rIdX2"/>');
+    expect(inspectSlide('n1e-lien.pptx', link, [['rIdX2', 'hyperlink', 'file:///C:/Windows/System32/calc.exe']])).toEqual([]);
+  });
+
+  it('N1f DÉFAUT : action au survol d’un texte (`a:hlinkMouseOver` des propriétés de run) : non signalée ; même action en `a:hlinkClick` : signalée', () => {
+    const run = (tag: string) => slide1Xml().replace('<a:rPr lang="fr-FR" dirty="0"/><a:t>Note — {{pro</a:t>', `<a:rPr lang="fr-FR" dirty="0"><a:${tag} r:id="rIdX9" action="ppaction://program"/></a:rPr><a:t>Note — {{pro</a:t>`);
+    const hover = run('hlinkMouseOver');
+    expect(hover).toContain('hlinkMouseOver');
+    const rels: [string, string, string][] = [['rIdX9', 'hyperlink', 'file:///C:/Windows/System32/calc.exe']];
+    expect(inspectSlide('n1f-mouseover.pptx', hover, rels)).toEqual([]);
+    expect(inspectSlide('n1f-click.pptx', run('hlinkClick'), rels)).toEqual([expect.stringContaining('ppaction://program')]);
+  });
+
+  it('N1g DÉFAUT : diapositive rangée sous un nom sans `.xml` (type de contenu déclaré) : action non signalée ; au nom usuel : signalée', () => {
+    const slide = withShapeLinks('<a:hlinkClick r:id="" action="ppaction://program"/>');
+    const renamed = pptxEntries({ slides: [slide] }).map((e) => {
+      if (e.name === 'ppt/slides/slide1.xml') return { ...e, name: 'ppt/slides/slide1.dat' };
+      if (e.name === 'ppt/slides/_rels/slide1.xml.rels') return { ...e, name: 'ppt/slides/_rels/slide1.dat.rels' };
+      if (e.name === 'ppt/_rels/presentation.xml.rels' || e.name === 'ppt/notesSlides/_rels/notesSlide1.xml.rels') return { ...e, data: Buffer.from(e.data.toString('utf8').replace('slides/slide1.xml', 'slides/slide1.dat')) };
+      if (e.name === '[Content_Types].xml') return { ...e, data: Buffer.from(e.data.toString('utf8').replace('PartName="/ppt/slides/slide1.xml"', 'PartName="/ppt/slides/slide1.dat"')) };
+      return e;
+    });
+    const t = writeZip(f('n1g.pptx'), renamed);
+    expect(zipEntries(t).map((e) => e.name)).toContain('ppt/slides/slide1.dat');
+    expect(pptxAdapter.inspect(t).activeContent).toEqual([]);
+    expect(inspectSlide('n1g-usuel.pptx', slide)).toEqual([expect.stringContaining('ppaction://program')]);
+  });
+});
+
+describe('N2. classeurs : contournements de la neutralisation des noms `_pos.`', () => {
+  const planted = (name: string, extra = '') => `<definedName name="${name}"${extra} hidden="1">'Note'!$B$1</definedName>`;
+  const tag = hex('pos:objectif');
+  const run = (key: string, definedNames: string, workbook?: string) => {
+    const wb = workbook ?? `${DECL}<workbook xmlns="${S}" xmlns:r="${R}"><workbookPr/><sheets><sheet name="Note" sheetId="1" r:id="rId1"/></sheets><definedNames>${definedNames}</definedNames></workbook>`;
+    const t = writeXlsxFile(f(`n2-${key}.xlsx`), { sheet: sheetXml(row(1, ic('A1', '{{projet}}') + ic('B1', 'Valeur plantée'))), workbook: wb });
+    const notices = xlsxAdapter.inspect(t).notices.join(' ');
+    const out = f(`n2-${key}-out.xlsx`);
+    xlsxAdapter.render(t, model({ projet: 'P' }), out);
+    return { notices, workbook: readZipPart(out, 'xl/workbook.xml'), controls: xlsxAdapter.read(out).controls.map((c) => [c.tag, c.text]) };
+  };
+
+  it('N2a casse mixte, entités (lettre, point), nom local à une feuille (`localSheetId`) : retirés, signalés, jamais relus', () => {
+    const variants: [string, string][] = [
+      ['mixte', planted(`_PoS.${tag}.1`)],
+      ['entite-o', planted(`_p&#111;s.${tag}.1`)],
+      ['entite-point', planted(`_pos&#46;${tag}.1`)],
+      ['entite-hex', planted(`_pos.${tag.replace('70', '&#55;0')}.1`)],
+      ['local', planted(`_pos.${tag}.1`, ' localSheetId="0"')],
+    ];
+    for (const [key, dn] of variants) {
+      const r = run(key, dn);
+      expect(r.notices, key).toContain('Noms définis réservés à la relecture');
+      expect(r.controls, key).toEqual([['pos:projet', 'P']]);
+      expect(r.workbook.match(/definedName /g)?.length, key).toBe(1);
+    }
+  });
+
+  it('N2b préfixe avec espace, caractères Unicode proches (ſ, ＿, ．, espace de largeur nulle) : non retirés mais jamais relus (aucune divergence plantée)', () => {
+    const variants: [string, string][] = [
+      ['espace', ` _pos.${tag}.1`],
+      ['s-long', `_poſ.${tag}.1`],
+      ['souligne-pleine-chasse', `＿pos.${tag}.1`],
+      ['point-pleine-chasse', `_pos．${tag}.1`],
+      ['largeur-nulle', `\u200B_pos.${tag}.1`],
+      ['chiffres-arabes', `_pos.${tag}.١`],
+    ];
+    const kept: string[] = [];
+    for (const [key, name] of variants) {
+      const r = run(key, planted(name));
+      expect(r.controls, key).toEqual([['pos:projet', 'P']]);
+      if (r.workbook.includes(name)) kept.push(key);
+    }
+    console.log('N2b noms conservés dans le classeur produit (inertes) :', JSON.stringify(kept));
+  });
+
+  it('N2c second bloc `definedNames` (hors schéma) : nom conservé, jamais relu', () => {
+    const wb = `${DECL}<workbook xmlns="${S}" xmlns:r="${R}"><workbookPr/><sheets><sheet name="Note" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="Autre">'Note'!$A$1</definedName></definedNames><definedNames>${planted(`_pos.${tag}.1`)}</definedNames></workbook>`;
+    const r = run('second-bloc', '', wb);
+    expect(r.controls).toEqual([['pos:projet', 'P']]);
+    console.log('N2c avertissement :', r.notices.includes('réservés') ? 'oui' : 'non', '; nom resté dans le classeur produit :', r.workbook.includes(`_pos.${tag}.1`));
+  });
+});
+
+describe('N3. bornes et bombes (dans le processus des tests ; mesures mémoire en processus séparé)', () => {
+  it('N3a ODS : répétitions dans des groupes de lignes imbriqués et des lignes d’en-tête : refus VALIDATION en français, rapide', () => {
+    const rep = '<table:table-row table:number-rows-repeated="10000"><table:table-cell table:number-columns-repeated="10000" office:value-type="string"><text:p>x</text:p></table:table-cell></table:table-row>';
+    const nested = `<table:table-header-rows>${rep}</table:table-header-rows><table:table-row-group><table:table-row-group><table:table-rows>${rep}</table:table-rows></table:table-row-group></table:table-row-group>`;
+    const body = `<office:spreadsheet><table:table table:name="Imbriquée"><table:table-row><table:table-cell office:value-type="string"><text:p>{{projet}}</text:p></table:table-cell></table:table-row>${nested}</table:table></office:spreadsheet>`;
+    const t = writeOdt(f('n3a.ods'), { type: ODS_TYPE, content: odsContentXml(body) });
+    const t0 = performance.now();
+    const e = errorOf(() => odsAdapter.preview(t, model({ projet: 'P' })));
+    const ms = Math.round(performance.now() - t0);
+    console.log(`N3a : ${ms} ms ; ${e?.code} ; ${e?.message}`);
+    expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('feuille « Imbriquée »') });
+    expect(ms).toBeLessThan(5000);
+    // Plusieurs feuilles : la borne porte sur le classeur entier (budget commun).
+    const small = '<table:table-row table:number-rows-repeated="1000"><table:table-cell table:number-columns-repeated="800" office:value-type="string"><text:p>x</text:p></table:table-cell></table:table-row>';
+    const three = `<office:spreadsheet>${['A', 'B', 'C'].map((n) => `<table:table table:name="${n}">${small}</table:table>`).join('')}</office:spreadsheet>`;
+    const e3 = errorOf(() => readOdsSheets(parseXml(odsContentXml(three))));
+    expect(e3).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('feuille « C »') });
+  });
+
+  it('N3b XLSX : borne du classeur entier (`TEMPLATE_MAX_CELLS`) additionnée sur plusieurs feuilles ; borne d’une feuille', () => {
+    // Une cellule en colonne ALL (1 000) par ligne : 1 000 cases lues par ligne (cellules vides intercalées comprises).
+    const big = (rows: number) => sheetXml(Array.from({ length: rows }, (_, i) => `<row r="${i + 1}"><c r="ALL${i + 1}"><v>1</v></c></row>`).join(''));
+    const two = (rows: number, key: string) => writeXlsxFile(f(`n3b-${key}.xlsx`), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), moreSheets: [['F2', 'xl/worksheets/sheet2.xml', big(rows)], ['F3', 'xl/worksheets/sheet3.xml', big(rows)]] });
+    // 2 × 400 lignes × 1 000 = 800 000 cases (+1) : accepté.
+    expect(xlsxAdapter.inspect(two(400, 'ok')).problems).toEqual([]);
+    // 2 × 600 lignes × 1 000 = 1 200 000 cases : chaque feuille sous la borne, le classeur au-dessus : refus.
+    const e = errorOf(() => xlsxAdapter.inspect(two(600, 'ko')));
+    console.log('N3b plusieurs feuilles :', e?.code, e?.message);
+    expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Classeur trop grand pour un modèle : plus de 1\s000\s000 cellules à lire \(atteint dans la feuille « F3 »\)/u) });
+    // Une seule feuille de 1 001 lignes × 1 000 = 1 001 000 cases : borne de la feuille (lecteur de l'import, `maxCells`).
+    const one = writeXlsxFile(f('n3b-une.xlsx'), { sheet: big(1001) });
+    const e1 = errorOf(() => xlsxAdapter.inspect(one));
+    console.log('N3b une feuille :', e1?.code, e1?.message);
+    expect(e1).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Feuille trop grande : plus de 1\s000\s000 cellules/u) });
+    // Aperçu et génération passent par la même lecture bornée.
+    expect(errorOf(() => xlsxAdapter.preview(two(600, 'ko2'), model({ projet: 'P' })))).toMatchObject({ code: 'VALIDATION' });
+  }, 120_000);
+
+  it('N3c 200 000 noms définis : inspection, génération, relecture (temps)', () => {
+    const names = Array.from({ length: 200_000 }, (_, i) => `<definedName name="n${i}">'Note'!$A$1</definedName>`).join('');
+    const x = writeXlsxFile(f('n3c.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), workbook: `${DECL}<workbook xmlns="${S}" xmlns:r="${R}"><workbookPr/><sheets><sheet name="Note" sheetId="1" r:id="rId1"/></sheets><definedNames>${names}</definedNames></workbook>` });
+    const t0 = performance.now();
+    xlsxAdapter.inspect(x);
+    const t1 = performance.now();
+    const out = f('n3c-out.xlsx');
+    xlsxAdapter.render(x, model({ projet: 'P' }), out);
+    const t2 = performance.now();
+    expect(xlsxAdapter.read(out).controls.map((c) => c.tag)).toEqual(['pos:projet']);
+    console.log(`N3c inspection ${Math.round(t1 - t0)} ms ; génération ${Math.round(t2 - t1)} ms ; relecture ${Math.round(performance.now() - t2)} ms`);
+    expect(performance.now() - t0).toBeLessThan(120_000);
+  }, 240_000);
+
+  it('N3d DÉFAUT : formule fabriquée « -a|-a|… » (cellule ou nom défini) : temps quadratique du motif EXTERNAL_FORMULA à l’inspection', () => {
+    const times: [number, number][] = [];
+    for (const k of [4_000, 8_000, 16_000]) {
+      const formula = '-a|'.repeat(k);
+      const x = writeXlsxFile(f(`n3d-${k}.xlsx`), { sheet: sheetXml(row(1, ic('A1', '{{projet}}') + `<c r="B1"><f>${formula}</f><v>0</v></c>`)) });
+      const t0 = performance.now();
+      const i = xlsxAdapter.inspect(x);
+      times.push([formula.length, Math.round(performance.now() - t0)]);
+      expect(i.activeContent).toEqual([]);
+    }
+    console.log('N3d (longueur de la formule, ms d’inspection) :', JSON.stringify(times));
+    // Doubler la longueur multiplie le temps par environ 4.
+    expect(times[2]![1]).toBeGreaterThan(times[0]![1] * 6);
+    // Même motif par un nom défini (xl/workbook.xml).
+    const wb = `${DECL}<workbook xmlns="${S}" xmlns:r="${R}"><workbookPr/><sheets><sheet name="Note" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="Lent">${'-a|'.repeat(16_000)}</definedName></definedNames></workbook>`;
+    const y = writeXlsxFile(f('n3d-nom.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), workbook: wb });
+    const t0 = performance.now();
+    xlsxAdapter.inspect(y);
+    console.log(`N3d nom défini de 48 000 caractères : ${Math.round(performance.now() - t0)} ms`);
+  }, 300_000);
+
+  it('N3e imbrication profonde dans une partie XML non textuelle (XLSX, PPTX) et dans une cellule ODS : code et message relevés', () => {
+    const depth = 20_000;
+    const deepXml = `${DECL}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">${'<x>'.repeat(depth)}${'</x>'.repeat(depth)}</Properties>`;
+    const res: Record<string, string> = {};
+    const x = writeXlsxFile(f('n3e.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), extra: [{ name: 'docProps/app.xml', data: deepXml }] });
+    const ex = errorOf(() => xlsxAdapter.inspect(x));
+    res.xlsx = ex ? `${ex.constructor.name} ${ex.code ?? ''} ${ex.message} ${JSON.stringify(ex.details ?? null)}` : 'aucune erreur';
+    const p = writeZip(f('n3e.pptx'), pptxEntries({ extra: [{ name: 'docProps/app.xml', text: deepXml }] }));
+    const ep = errorOf(() => pptxAdapter.inspect(p));
+    res.pptx = ep ? `${ep.constructor.name} ${ep.code ?? ''} ${ep.message} ${JSON.stringify(ep.details ?? null)}` : 'aucune erreur';
+    const body = `<office:spreadsheet><table:table table:name="F"><table:table-row><table:table-cell office:value-type="string"><text:p>{{projet}}${'<text:span>'.repeat(depth)}x${'</text:span>'.repeat(depth)}</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet>`;
+    const o = writeOdt(f('n3e.ods'), { type: ODS_TYPE, content: odsContentXml(body) });
+    const eo = errorOf(() => odsAdapter.inspect(o));
+    res.ods = eo ? `${eo.constructor.name} ${eo.code ?? ''} ${eo.message.slice(0, 200)} ${JSON.stringify(eo.details ?? null).slice(0, 200)}` : 'aucune erreur';
+    console.log('N3e :', JSON.stringify(res, null, 1));
+    expect(Object.keys(res)).toHaveLength(3);
+  }, 120_000);
+
+  it('N3f DÉFAUT : texte partagé long référencé par de nombreuses cellules : temps d’inspection proportionnel au total des caractères (borne en cellules seulement)', () => {
+    const times: [number, number][] = [];
+    for (const cells of [500, 1_000, 2_000]) {
+      const sst = `${DECL}<sst xmlns="${S}"><si><t>${'x'.repeat(1_000_000)}</t></si></sst>`;
+      const rows = Array.from({ length: cells / 100 }, (_, r) => `<row r="${r + 2}">${Array.from({ length: 100 }, (_, c) => `<c r="${String.fromCharCode(65 + Math.floor(c / 26))}${String.fromCharCode(65 + (c % 26))}${r + 2}" t="s"><v>0</v></c>`).join('')}</row>`).join('');
+      const x = writeXlsxFile(f(`n3f-${cells}.xlsx`), { sheet: sheetXml(row(1, ic('A1', '{{projet}}')) + rows), extra: [{ name: 'xl/sharedStrings.xml', data: sst }] });
+      const t0 = performance.now();
+      xlsxAdapter.inspect(x);
+      times.push([cells, Math.round(performance.now() - t0)]);
+    }
+    console.log('N3f (cellules référençant un texte de 1 000 000 de caractères, ms d’inspection) :', JSON.stringify(times));
+    expect(times[2]![1]).toBeGreaterThan(times[0]![1] * 2.5);
+  }, 600_000);
+});
+
+describe('N4. classeurs : feuille rangée sous un nom sans `.xml`', () => {
+  it('N4 DÉFAUT : feuille `xl/feuilles/f1.dat` (type de contenu déclaré) lue et générée par L, mais sa formule DDE n’est pas signalée ; au nom `.xml` : signalée', () => {
+    const sheet = sheetXml(row(1, ic('A1', '{{projet}}') + `<c r="B1"><f>cmd|' /C calc'!A0</f><v>0</v></c>`));
+    const x = writeXlsxFile(f('n4.xlsx'), { sheet, sheetPath: 'xl/feuilles/f1.dat', types: '<Override PartName="/xl/feuilles/f1.dat" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' });
+    const i = xlsxAdapter.inspect(x);
+    expect(i.slots.map((s) => s.slot)).toEqual(['projet']);
+    expect(i.activeContent).toEqual([]);
+    const out = f('n4-out.xlsx');
+    xlsxAdapter.render(x, model({ projet: 'P' }), out);
+    expect(readZipPart(out, 'xl/feuilles/f1.dat')).toContain("cmd|' /C calc'!A0");
+    expect(xlsxAdapter.read(out).controls.map((c) => [c.tag, c.text])).toEqual([['pos:projet', 'P']]);
+    const y = writeXlsxFile(f('n4-xml.xlsx'), { sheet, sheetPath: 'xl/feuilles/f1.xml' });
+    expect(xlsxAdapter.inspect(y).activeContent).toEqual([expect.stringContaining('xl/feuilles/f1.xml')]);
+  });
+});
+
+// === Fichier : tests/integration/zz-revue-m2r1-L-api.test.ts ===
+/**
+ * Essais de la revue (moment C ciblé, relance 1 de la mission 2 de L, tête 609ac13) par l'API réelle du module
+ * Documents. I1 à I4 : essais de la revue précédente, inversés (ils constatent la correction). P1 à P4 : essais nouveaux.
+ */
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { Binding } from '../../src/core/contracts/api/documents';
+import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
+import { readZipPart, writeZip } from '../fixtures/formats/odf-builder';
+import { pptxEntries } from '../fixtures/formats/pptx-builder';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let projectId: string;
+const bindings = NOTE_BINDINGS as unknown as Binding[];
+
+const S = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const ic = (ref: string, text: string) => `<c r="${ref}" t="inlineStr"><is><t>${esc(text)}</t></is></c>`;
+const hex = (s: string) => Buffer.from(s, 'utf8').toString('hex');
+
+function xlsx(path: string, rows: string, o: { definedNames?: string; sheetPath?: string; types?: string; extra?: { name: string; data: string }[] } = {}): string {
+  const b = (s: string) => Buffer.from(s, 'utf8');
+  const sheetPath = o.sheetPath ?? 'xl/worksheets/sheet1.xml';
+  return writeZip(path, [
+    { name: '[Content_Types].xml', data: b(`${DECL}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${o.types ?? ''}</Types>`) },
+    { name: '_rels/.rels', data: b(`${DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`) },
+    { name: 'xl/workbook.xml', data: b(`${DECL}<workbook xmlns="${S}" xmlns:r="${R}"><workbookPr/><sheets><sheet name="Note" sheetId="1" r:id="rId1"/></sheets>${o.definedNames ? `<definedNames>${o.definedNames}</definedNames>` : ''}</workbook>`) },
+    { name: 'xl/_rels/workbook.xml.rels', data: b(`${DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="${sheetPath.replace(/^xl\//, '')}"/></Relationships>`) },
+    { name: sheetPath, data: b(`${DECL}<worksheet xmlns="${S}" xmlns:r="${R}"><dimension ref="A1"/><sheetData>${rows}</sheetData></worksheet>`) },
+    ...(o.extra ?? []).map((e) => ({ name: e.name, data: b(e.data) })),
+  ]);
+}
+
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+  await app.call('methods.importDefinition', { definition: noteMethod() });
+  projectId = (await app.call('projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: NOTE_METHOD_KEY, fields: { objectif: 'Moderniser l’intranet' } })).id;
+});
+afterEach(() => env.cleanup());
+
+async function imported(path: string, slots: string[]) {
+  const t = await app.call('documents.importTemplate', { sourcePath: path, name: 'Essai', methodKey: NOTE_METHOD_KEY, typeKey: 'note', metadata: 'keep' });
+  await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: bindings.filter((b) => slots.includes(b.slot)) });
+  return t;
+}
+async function publish(path: string, slots: string[]) {
+  const t = await imported(path, slots);
+  return app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
+}
+
+describe('R-I. revue M2-L par l’API (inversés)', () => {
+  it('I1 (inversé) : nom `_POS.` planté dans un modèle → aucune divergence, projet intact', async () => {
+    const planted = `<definedName name="_POS.${hex('pos:objectif')}.1" hidden="1">'Note'!$B$1</definedName>`;
+    const t = await publish(xlsx(join(env.root, 'plante.xlsx'), `<row r="1">${ic('A1', '{{objectif}}')}${ic('B1', 'Budget supprimé')}</row>`, { definedNames: planted }), ['objectif']);
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Tableau' });
+    const div = await app.call('documents.divergences', { documentId: g.document.item.id });
+    console.log('I1 divergences :', JSON.stringify(div.divergences));
+    expect(div.divergences).toEqual([]);
+    expect((await app.call('projects.get', { id: projectId })).project.fields.objectif).toBe('Moderniser l’intranet');
+  });
+
+  it('I2 (inversé) : génération non ralentie par un nom planté à 9 (puis 40) emplacements accolés', async () => {
+    const times: number[] = [];
+    for (const k of [0, 9, 40]) {
+      const comment = JSON.stringify({ t: `${'{{a}}'.repeat(k)}Z`, i: 0 });
+      const planted = k ? `<definedName name="_POS.${hex('pos:objectif')}.1" comment="${esc(comment)}" hidden="1">'Note'!$B$1</definedName>` : '';
+      const t = await publish(xlsx(join(env.root, `lent-${k}.xlsx`), `<row r="1">${ic('A1', '{{projet}}')}${ic('B1', 'a'.repeat(28))}</row>`, { definedNames: planted }), ['projet']);
+      const t0 = performance.now();
+      const g = await app.call('documents.generate', { projectId, templateId: t.id, title: `Lent ${k}` });
+      times.push(Math.round(performance.now() - t0));
+      // Relecture des divergences du document produit : aucune valeur plantée.
+      expect((await app.call('documents.divergences', { documentId: g.document.item.id })).divergences).toEqual([]);
+    }
+    console.log('I2 durée de documents.generate (ms), 0, 9 puis 40 emplacements :', JSON.stringify(times));
+    expect(times[1]!).toBeLessThan(Math.max(times[0]! * 10, 3000));
+    expect(times[2]!).toBeLessThan(Math.max(times[0]! * 10, 3000));
+  }, 120_000);
+
+  it('I3 (inversé) : ligne de total à formule sans valeur enregistrée sous la ligne de liste : publication refusée', async () => {
+    const rows = `<row r="1">${ic('A1', '{{actions.titre}}')}</row><row r="2"><c r="B2"><f>COUNTA(A1:A1)</f></c></row>`;
+    const err = await publish(xlsx(join(env.root, 'total.xlsx'), rows), ['actions']).then(() => null, (e: unknown) => e);
+    console.log('I3 :', JSON.stringify(err).slice(0, 400));
+    expect(err).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('ne peut pas être publié') });
+  });
+
+  it('I4 (inversé) : présentation à imbrication profonde → refus expliqué (VALIDATION, français), plus d’erreur interne', async () => {
+    const depth = 20_000;
+    const nested = '<p:grpSp>'.repeat(depth) + '<p:sp><p:txBody><a:p><a:r><a:t>x</a:t></a:r></a:p></p:txBody></p:sp>' + '</p:grpSp>'.repeat(depth);
+    const slide = pptxEntries().find((e) => e.name === 'ppt/slides/slide1.xml')!.data.toString('utf8').replace('</p:spTree>', `${nested}</p:spTree>`);
+    const p = writeZip(join(env.root, 'profond.pptx'), pptxEntries({ slides: [slide] }));
+    const err = await app.call('documents.inspectFile', { sourcePath: p }).then(() => null, (e: unknown) => e);
+    console.log('I4 :', JSON.stringify(err));
+    expect(err).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('n’est pas une présentation PowerPoint') });
+  });
+});
+
+describe('P. essais nouveaux par l’API', () => {
+  it('P1 DÉFAUT : présentation dont un texte lance un programme au survol (`a:hlinkMouseOver`) : modèle importé sans confirmation', async () => {
+    const slide = pptxEntries().find((e) => e.name === 'ppt/slides/slide1.xml')!.data.toString('utf8').replace('<a:rPr lang="fr-FR" dirty="0"/><a:t>Note — {{pro</a:t>', '<a:rPr lang="fr-FR" dirty="0"><a:hlinkMouseOver r:id="rIdX9" action="ppaction://program"/></a:rPr><a:t>Note — {{pro</a:t>');
+    const p = writeZip(join(env.root, 'survol.pptx'), pptxEntries({ slides: [slide], extraRels: [['rIdX9', 'hyperlink', 'file:///C:/Windows/System32/calc.exe']] }));
+    const i = await app.call('documents.inspectFile', { sourcePath: p });
+    expect(i.activeContent).toEqual([]);
+    const t = await app.call('documents.importTemplate', { sourcePath: p, name: 'Survol' });
+    expect(t.format).toBe('pptx');
+    const detail = await app.call('documents.getTemplate', { templateId: t.id });
+    expect(readZipPart(detail.versions[0]!.absolutePath, 'ppt/slides/slide1.xml')).toContain('ppaction://program');
+  });
+
+  it('P2 DÉFAUT : classeur dont la feuille est rangée sous `.dat` avec une formule DDE : importé sans confirmation, formule conservée dans le document produit', async () => {
+    const rows = `<row r="1">${ic('A1', '{{projet}}')}<c r="B1"><f>cmd|' /C calc'!A0</f><v>0</v></c></row>`;
+    const path = xlsx(join(env.root, 'dde.xlsx'), rows, { sheetPath: 'xl/feuilles/f1.dat', types: '<Override PartName="/xl/feuilles/f1.dat" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' });
+    const t = await publish(path, ['projet']);
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'DDE' });
+    expect(readZipPart(g.version.absolutePath, 'xl/feuilles/f1.dat')).toContain("cmd|' /C calc'!A0");
+  });
+
+  it('P3 DÉFAUT : formule fabriquée « -a|… » de 96 000 caractères : documents.inspectFile bloque le processus plusieurs secondes (fichier de moins de 2 Ko)', async () => {
+    const path = xlsx(join(env.root, 'lente.xlsx'), `<row r="1">${ic('A1', '{{projet}}')}<c r="B1"><f>${'-a|'.repeat(32_000)}</f><v>0</v></c></row>`);
+    const t0 = performance.now();
+    await app.call('documents.inspectFile', { sourcePath: path });
+    const ms = Math.round(performance.now() - t0);
+    console.log(`P3 documents.inspectFile : ${ms} ms`);
+    expect(ms).toBeGreaterThan(1000);
+  }, 300_000);
+
+  it('P4 DÉFAUT (mineur) : partie XML non textuelle imbriquée sur 20 000 niveaux (docProps/app.xml) : erreur interne (INTERNAL), pas un refus expliqué', async () => {
+    const deep = `${DECL}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">${'<x>'.repeat(20_000)}${'</x>'.repeat(20_000)}</Properties>`;
+    const path = xlsx(join(env.root, 'profond.xlsx'), `<row r="1">${ic('A1', '{{projet}}')}</row>`, { extra: [{ name: 'docProps/app.xml', data: deep }] });
+    const err = await app.call('documents.inspectFile', { sourcePath: path }).then(() => null, (e: unknown) => e);
+    console.log('P4 :', JSON.stringify(err));
+    expect(err).toMatchObject({ code: 'INTERNAL' });
+  });
+});
+
+// === Fichier : tests/unit/zz-revue-m2r1-L-msg.test.ts ===
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { odpAdapter, odsAdapter } from '../../src/backend/modules/documents/odt';
+import { writeOdt } from '../fixtures/formats/odf-builder';
+
+it('M1 (inversé) messages : type de paquet ODF inattendu (accord de « attendue »)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'msg-'));
+  const odt = writeOdt(join(dir, 'texte.odp'));
+  const details: string[] = [];
+  for (const a of [odpAdapter, odsAdapter]) {
+    try {
+      a.inspect(odt);
+    } catch (e) {
+      details.push(`${(e as Error).message} — ${JSON.stringify((e as { details?: unknown }).details)}`);
+    }
+  }
+  console.log(details.join('\n'));
+  expect(details[0]).toContain('(présentation ODF attendue)');
+  expect(details[1]).toContain('(classeur ODF attendu)');
+});
+
+// === Fichier : tests/unit/zz-revue-m2r1-L-ods.test.ts ===
+/**
+ * Essais de la revue M2R1-L (tête 609ac13) : limites déclarées du classeur ODF (ligne de liste à la dernière ligne du
+ * tableur, en-tête et pied de page, zone de texte, plage de base de données).
+ */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { odsAdapter } from '../../src/backend/modules/documents/odt';
+import type { RenderModel } from '../../src/core/documents/wordml';
+import { ODS_TYPE, odsContentXml, readZipPart, writeOdt } from '../fixtures/formats/odf-builder';
+
+const dir = mkdtempSync(join(tmpdir(), 'revue-m2r1-L-ods-'));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+const f = (n: string) => join(dir, n);
+const model = (scalars: Record<string, string>, lists: Record<string, Record<string, string>[]> = {}): RenderModel => ({
+  scalars: Object.fromEntries(Object.entries(scalars).map(([k, v]) => [k, { text: v, label: k }])),
+  lists: Object.fromEntries(Object.entries(lists).map(([k, rows]) => [k, { label: k, rows: rows.map((cells, i) => ({ key: `L-${i + 1}`, cells: Object.fromEntries(Object.entries(cells).map(([c, t]) => [c, { text: t, label: c }])) })) }])),
+});
+const cell = (t: string) => `<table:table-cell office:value-type="string"><text:p>${t}</text:p></table:table-cell>`;
+const totalRows = (xml: string) => [...xml.matchAll(/<table:table-row([^>]*)>/g)].reduce((n, m) => n + Number(/number-rows-repeated="(\d+)"/.exec(m[1]!)?.[1] ?? 1), 0);
+
+describe('O. classeur ODF : limites déclarées', () => {
+  it('O1 DÉFAUT (mineur) : ligne de liste à la ligne 1 048 576 : aucun problème ; lignes produites au-delà de la limite des tableurs', () => {
+    const body = `<office:spreadsheet><table:table table:name="F"><table:table-row table:number-rows-repeated="1048575"><table:table-cell/></table:table-row><table:table-row>${cell('{{l.x}}')}</table:table-row></table:table></office:spreadsheet>`;
+    const t = writeOdt(f('o1.ods'), { type: ODS_TYPE, content: odsContentXml(body) });
+    expect(odsAdapter.inspect(t).problems).toEqual([]);
+    const out = f('o1-out.ods');
+    odsAdapter.render(t, model({}, { l: [{ x: 'un' }, { x: 'deux' }, { x: 'trois' }] }), out);
+    const n = totalRows(readZipPart(out, 'content.xml'));
+    console.log('O1 lignes de la feuille produite :', n);
+    expect(n).toBe(1_048_578);
+  });
+
+  it('O2 en-tête de page (styles.xml) et zone de texte (draw:frame) d’un classeur ODF : emplacements recensés et remplacés', () => {
+    const body = `<office:spreadsheet><table:table table:name="F"><table:shapes><draw:frame draw:name="Cadre" svg:x="0cm" svg:y="0cm" svg:width="5cm" svg:height="1cm" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"><draw:text-box><text:p>Cadre {{projet}}</text:p></draw:text-box></draw:frame></table:shapes><table:table-row>${cell('{{objectif}}')}</table:table-row></table:table></office:spreadsheet>`;
+    const t = writeOdt(f('o2.ods'), { type: ODS_TYPE, content: odsContentXml(body) });
+    const i = odsAdapter.inspect(t);
+    console.log('O2 emplacements :', JSON.stringify(i.slots.map((s) => s.slot)), 'problèmes :', JSON.stringify(i.problems));
+    const out = f('o2-out.ods');
+    const report = odsAdapter.render(t, model({ objectif: 'O', projet: 'P', reference: 'R' }), out);
+    const content = readZipPart(out, 'content.xml');
+    const styles = readZipPart(out, 'styles.xml');
+    console.log('O2 compte rendu :', JSON.stringify(report.leftover), '; cadre remplacé :', !content.includes('Cadre {{projet}}'), '; en-tête :', styles.includes('{{reference}}') ? 'resté' : 'remplacé ou absent');
+    expect(content).not.toContain('Cadre {{projet}}');
+  });
+
+  it('O3 information : ligne de liste dans une plage de base de données (filtre automatique) : aucun problème, plage non étendue', () => {
+    const body = `<office:spreadsheet><table:table table:name="F"><table:table-row>${cell('Titre')}</table:table-row><table:table-row>${cell('{{l.x}}')}</table:table-row></table:table><table:database-ranges><table:database-range table:name="__Anonymous_Sheet_DB__0" table:target-range-address="F.A1:F.A2" table:display-filter-buttons="true"/></table:database-ranges></office:spreadsheet>`;
+    const t = writeOdt(f('o3.ods'), { type: ODS_TYPE, content: odsContentXml(body) });
+    expect(odsAdapter.inspect(t).problems).toEqual([]);
+    const out = f('o3-out.ods');
+    odsAdapter.render(t, model({}, { l: [{ x: 'a' }, { x: 'b' }, { x: 'c' }] }), out);
+    expect(readZipPart(out, 'content.xml')).toContain('table:target-range-address="F.A1:F.A2"');
+  });
+});
+
+import { xlsxAdapter } from '../../src/backend/modules/documents/xlsx';
+import { ic, row, sheetXml, writeXlsxFile } from '../fixtures/formats/xlsx-files';
+
+describe('O4. classeur Excel : cellule dans une plage de formule matricielle', () => {
+  it('O4 DÉFAUT (mineur) : emplacement dans une cellule couverte par une formule matricielle (sans <f> propre) : inspection sans problème, génération refusée avec un détail technique', () => {
+    const cells = `<c r="A1"><f t="array" ref="A1:A2">ROW(A1:A2)</f><v>1</v></c>`;
+    const x = writeXlsxFile(f('o4.xlsx'), { sheet: sheetXml(row(1, cells + ic('B1', 'fixe')) + row(2, `<c r="A2" t="str"><v>{{projet}}</v></c>`)) });
+    const i = xlsxAdapter.inspect(x);
+    expect(i.slots.map((s) => s.slot)).toEqual(['projet']);
+    expect(i.problems).toEqual([]);
+    let msg = '';
+    try {
+      xlsxAdapter.render(x, model({ projet: 'P' }), f('o4-out.xlsx'));
+    } catch (e) {
+      msg = `${(e as Error).message} ${JSON.stringify((e as { details?: unknown }).details)}`;
+    }
+    console.log('O4 :', msg);
+    expect(msg).toMatch(/calculées/);
+  });
+});
+
+// === Fichier : tests/integration/zz-revue-m2r1-L-ext.test.ts (fusion assemblage + L + N) ===
+/**
+ * Essais de la revue M2R1-L sur la fusion à blanc assemblage (fe12dcf) + L (609ac13) + N (7598c63) : modèles de
+ * classeurs et de présentations apportés par une extension. X1 inversé (bloqué), X2 témoin, X3 et X4 nouveaux.
+ */
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { buildExtension } from '../fixtures/extensions/builder';
+import { readZipPart, writeZip } from '../fixtures/formats/odf-builder';
+import { pptxEntries } from '../fixtures/formats/pptx-builder';
+import { templateExtensions } from '../../src/core/formats/matrix';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'cible'), name: 'Cible' });
+});
+afterEach(() => env.cleanup());
+const S = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const slide1 = () => pptxEntries().find((e) => e.name === 'ppt/slides/slide1.xml')!.data.toString('utf8');
+
+describe('revue M2R1-L : modèles de classeurs et présentations dans une extension (fusion L + N)', () => {
+  it('X1 (inversé) : suffixes lus dans templateExtensions() ; présentation à action « programme » refusée (constat bloquant)', async () => {
+    console.log('X1 suffixes :', templateExtensions().join(', '));
+    const slide = slide1().replace('<p:cNvPr id="2" name="Titre 1"/>', '<p:cNvPr id="2" name="Titre 1"><a:hlinkClick r:id="rIdX9" action="ppaction://program"/></p:cNvPr>');
+    const pptx = writeZip(join(env.root, 'action.pptx'), pptxEntries({ slides: [slide], extraRels: [['rIdX9', 'hyperlink', 'file:///C:/Windows/System32/calc.exe']] }));
+    const ext = buildExtension(join(env.root, 'pres.posext'), { methods: [], templates: [{ name: 'Présentation', docx: pptx, file: 'templates/presentation.pptx' }] });
+    const inspection = await app.call('extensions.inspect', { path: ext });
+    console.log('X1 constats :', JSON.stringify(inspection.findings.map((f) => [f.severity, f.code])), JSON.stringify(inspection.contributions.map((c) => c.action)));
+    expect(inspection.findings.filter((f) => f.severity === 'blocking').map((f) => f.code)).toEqual(['template_active_content']);
+    expect(inspection.contributions.map((c) => c.action)).toEqual(['refused']);
+  });
+
+  it('X1b classeur à formule DDE (feuille au nom usuel) apporté par une extension : refusé', async () => {
+    const b = (s: string) => Buffer.from(s);
+    const xlsx = writeZip(join(env.root, 'dde.xlsx'), [
+      { name: '[Content_Types].xml', data: b(`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>`) },
+      { name: '_rels/.rels', data: b(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`) },
+      { name: 'xl/workbook.xml', data: b(`<workbook xmlns="${S}" xmlns:r="${R}"><sheets><sheet name="Note" sheetId="1" r:id="rId1"/></sheets></workbook>`) },
+      { name: 'xl/_rels/workbook.xml.rels', data: b(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`) },
+      { name: 'xl/worksheets/sheet1.xml', data: b(`<worksheet xmlns="${S}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>{{projet}}</t></is></c><c r="B1"><f>cmd|' /C calc'!A0</f><v>0</v></c></row></sheetData></worksheet>`) },
+    ]);
+    const ext = buildExtension(join(env.root, 'dde.posext'), { methods: [], templates: [{ name: 'Classeur', docx: xlsx, file: 'templates/classeur.xlsx' }] });
+    const inspection = await app.call('extensions.inspect', { path: ext });
+    expect(inspection.findings.filter((f) => f.severity === 'blocking').map((f) => f.code)).toEqual(['template_active_content']);
+  });
+
+  it('X2 témoin : présentation avec objet incorporé refusée (constat bloquant)', async () => {
+    const pptx = writeZip(join(env.root, 'objet.pptx'), pptxEntries({ extra: [{ name: 'ppt/embeddings/oleObject1.bin', text: Buffer.from('x') }] }));
+    const ext = buildExtension(join(env.root, 'objet.posext'), { methods: [], templates: [{ name: 'Objet', docx: pptx, file: 'templates/objet.pptx' }] });
+    const inspection = await app.call('extensions.inspect', { path: ext });
+    expect(inspection.findings.filter((f) => f.severity === 'blocking').map((f) => f.code)).toEqual(['template_active_content']);
+  });
+
+  it('X3 DÉFAUT : présentation dont un texte lance un programme au survol (`a:hlinkMouseOver`) : installée sans constat bloquant', async () => {
+    const slide = slide1().replace('<a:rPr lang="fr-FR" dirty="0"/><a:t>Note — {{pro</a:t>', '<a:rPr lang="fr-FR" dirty="0"><a:hlinkMouseOver r:id="rIdX9" action="ppaction://program"/></a:rPr><a:t>Note — {{pro</a:t>');
+    const pptx = writeZip(join(env.root, 'survol.pptx'), pptxEntries({ slides: [slide], extraRels: [['rIdX9', 'hyperlink', 'file:///C:/Windows/System32/calc.exe']] }));
+    const ext = buildExtension(join(env.root, 'survol.posext'), { methods: [], templates: [{ name: 'Survol', docx: pptx, file: 'templates/survol.pptx' }] });
+    const inspection = await app.call('extensions.inspect', { path: ext });
+    console.log('X3 constats :', JSON.stringify(inspection.findings.map((f) => [f.severity, f.code])), JSON.stringify(inspection.contributions.map((c) => c.action)));
+    expect(inspection.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
+    const installed = await app.call('extensions.install', { path: ext, checksum: inspection.checksum });
+    expect(installed.added).toBe(1);
+    const t = (await app.call('documents.listTemplates', { includeArchived: true }))[0]!;
+    const detail = await app.call('documents.getTemplate', { templateId: t.id });
+    expect(readZipPart(detail.versions[0]!.absolutePath, 'ppt/slides/slide1.xml')).toContain('hlinkMouseOver');
+  });
+
+  it('X4 DÉFAUT : classeur dont la feuille est rangée sous `.dat` avec une formule DDE : installé sans constat bloquant', async () => {
+    const b = (s: string) => Buffer.from(s);
+    const xlsx = writeZip(join(env.root, 'dat.xlsx'), [
+      { name: '[Content_Types].xml', data: b(`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/feuilles/f1.dat" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`) },
+      { name: '_rels/.rels', data: b(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`) },
+      { name: 'xl/workbook.xml', data: b(`<workbook xmlns="${S}" xmlns:r="${R}"><sheets><sheet name="Note" sheetId="1" r:id="rId1"/></sheets></workbook>`) },
+      { name: 'xl/_rels/workbook.xml.rels', data: b(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="feuilles/f1.dat"/></Relationships>`) },
+      { name: 'xl/feuilles/f1.dat', data: b(`<worksheet xmlns="${S}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>{{projet}}</t></is></c><c r="B1"><f>cmd|' /C calc'!A0</f><v>0</v></c></row></sheetData></worksheet>`) },
+    ]);
+    const ext = buildExtension(join(env.root, 'dat.posext'), { methods: [], templates: [{ name: 'Classeur', docx: xlsx, file: 'templates/classeur.xlsx' }] });
+    const inspection = await app.call('extensions.inspect', { path: ext });
+    console.log('X4 constats :', JSON.stringify(inspection.findings.map((f) => [f.severity, f.code])), JSON.stringify(inspection.contributions.map((c) => c.action)));
+    expect(inspection.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
+    expect((await app.call('extensions.install', { path: ext, checksum: inspection.checksum })).added).toBe(1);
+  });
+});
+
+// === Fichier : scratch/bombes.ts (script hors Vitest) ===
+// Bombes de la revue M2R1-L, hors de Vitest (esbuild, puis node --max-old-space-size=2048) : temps et mémoire.
+// Usage : node bombes.cjs <cas> <n> <op>
+//   ods-texte <c> <op>   : cellule dont le texte fait c espaces (text:s text:c), répétée 100 colonnes × 20 lignes (2 000 cellules)
+//   xlsx-texte <len> <op> : texte partagé de len caractères, référencé par 2 000 cellules (20 lignes × 100)
+//   sst <n> <op>          : n textes partagés distincts
+//   noms <n> <op>         : n noms définis
+//   formule <k> <op>      : formule « -a| » répétée k fois dans une cellule
+import { statSync } from 'node:fs';
+import { odsAdapter } from '../src/backend/modules/documents/odt';
+import { xlsxAdapter } from '../src/backend/modules/documents/xlsx';
+import { ODS_TYPE, odsContentXml, writeOdt, writeZip } from '../tests/fixtures/formats/odf-builder';
+
+const [kind, nArg, op] = process.argv.slice(2);
+const n = Number(nArg);
+const out = `/tmp/claude-0/-home-user-project-os-desktop/d0258111-12d8-5652-bc3a-b4e34ea7c1d9/scratchpad/revue-l-m2r1-essais/scratch/bombe-${kind}-${n}`;
+const S = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const b = (s: string) => Buffer.from(s);
+const col = (c: number) => (c < 26 ? String.fromCharCode(65 + c) : String.fromCharCode(64 + Math.floor(c / 26)) + String.fromCharCode(65 + (c % 26)));
+function xlsx(path: string, rows: string, o: { sst?: string; workbookExtra?: string } = {}): string {
+  return writeZip(path, [
+    { name: '[Content_Types].xml', data: b(`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>`) },
+    { name: 'xl/workbook.xml', data: b(`<workbook xmlns="${S}" xmlns:r="${R}"><sheets><sheet name="F" sheetId="1" r:id="rId1"/></sheets>${o.workbookExtra ?? ''}</workbook>`) },
+    { name: 'xl/_rels/workbook.xml.rels', data: b(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`) },
+    { name: 'xl/worksheets/sheet1.xml', data: b(`<worksheet xmlns="${S}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>{{projet}}</t></is></c></row>${rows}</sheetData></worksheet>`) },
+    ...(o.sst ? [{ name: 'xl/sharedStrings.xml', data: b(o.sst) }] : []),
+  ]);
+}
+
+let file: string;
+let adapter = xlsxAdapter;
+if (kind === 'ods-texte') {
+  const rep = `<table:table-row table:number-rows-repeated="20"><table:table-cell table:number-columns-repeated="100" office:value-type="string"><text:p>a<text:s text:c="${n}"/>b</text:p></table:table-cell></table:table-row>`;
+  const body = `<office:spreadsheet><table:table table:name="F"><table:table-row><table:table-cell office:value-type="string"><text:p>{{projet}}</text:p></table:table-cell></table:table-row>${rep}</table:table></office:spreadsheet>`;
+  file = writeOdt(`${out}.ods`, { type: ODS_TYPE, content: odsContentXml(body) });
+  adapter = odsAdapter;
+} else if (kind === 'xlsx-texte') {
+  const rows = Array.from({ length: 20 }, (_, r) => `<row r="${r + 2}">${Array.from({ length: 100 }, (_, c) => `<c r="${col(c)}${r + 2}" t="s"><v>0</v></c>`).join('')}</row>`).join('');
+  file = xlsx(`${out}.xlsx`, rows, { sst: `<sst xmlns="${S}"><si><t>a${' '.repeat(n)}b</t></si></sst>` });
+} else if (kind === 'sst') {
+  const sst = `<sst xmlns="${S}">${Array.from({ length: n }, (_, i) => `<si><t>texte partagé numéro ${i}</t></si>`).join('')}</sst>`;
+  file = xlsx(`${out}.xlsx`, `<row r="2"><c r="A2" t="s"><v>${n - 1}</v></c></row>`, { sst });
+} else if (kind === 'noms') {
+  file = xlsx(`${out}.xlsx`, '', { workbookExtra: `<definedNames>${Array.from({ length: n }, (_, i) => `<definedName name="nom${i}">'F'!$A$1</definedName>`).join('')}</definedNames>` });
+} else if (kind === 'formule') {
+  file = xlsx(`${out}.xlsx`, `<row r="2"><c r="A2"><f>${'-a|'.repeat(n)}</f><v>0</v></c></row>`);
+} else throw new Error(`cas inconnu ${kind}`);
+
+console.log(`${kind} ${n} ${op} : fichier ${statSync(file).size} octets`);
+const t0 = Date.now();
+const timer = setInterval(() => {}, 1000);
+try {
+  if (op === 'inspect') {
+    const i = adapter.inspect(file);
+    console.log(`problèmes ${i.problems.length}, contenu actif ${i.activeContent.length}, textes relus ${i.review.totalTexts}`);
+  } else {
+    const p = adapter.preview(file, { scalars: { projet: { text: 'P', label: 'projet' } }, lists: {} });
+    console.log(`lignes d'aperçu : ${p.paragraphs.length}, caractères : ${p.paragraphs.reduce((s, l) => s + l.length, 0)}`);
+  }
+  console.log(`${op} terminé en ${Date.now() - t0} ms ; tas ${Math.round(process.memoryUsage().heapUsed / 1e6)} Mo ; rss ${Math.round(process.memoryUsage().rss / 1e6)} Mo`);
+} catch (e) {
+  console.log(`${op} : erreur après ${Date.now() - t0} ms : ${e instanceof Error ? `${e.constructor.name}: ${e.message}` : String(e)} ${JSON.stringify((e as { code?: string }).code ?? null)}`);
+}
+clearInterval(timer);
