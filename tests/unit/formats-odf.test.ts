@@ -520,6 +520,9 @@ describe('relance 4 : détection et retrait sur toute partie lisible ; exemption
     expect(() => odtAdapter.anonymizedCopy(odt, join(dir, 'casse-copie.odt'))).toThrow(/la partie SCRIPTS\/x\.xml est illisible \(.*\) ; la partie Scripts\/content\.xml est illisible/);
     const docx = writeDocx(join(dir, 'basic-illisible.docx'), undefined, undefined, [{ name: 'Basic/x.xml', text: `${REFUSED}<x/>` }]);
     expect(docxAdapter.inspect(docx).unreadable.map((u) => [u.part, u.metadata])).toEqual([['Basic/x.xml', true]]);
+    // R4-L-1 : la copie d'un DOCX dont `Basic/x.xml` est illisible est refusée (aucune exemption hors ODF).
+    expect(() => docxAdapter.anonymizedCopy(docx, join(dir, 'basic-illisible-copie.docx'))).toThrow(/la partie Basic\/x\.xml est illisible/);
+    expect(existsSync(join(dir, 'basic-illisible-copie.docx'))).toBe(false);
   });
 
   it('ODT : `content.xml` en UTF-16 : rendu dans le même encodage et relu (R3-L-4)', () => {
@@ -534,5 +537,17 @@ describe('relance 4 : détection et retrait sur toute partie lisible ; exemption
     expect([part[0], part[1]]).toEqual([0xff, 0xfe]);
     expect(part.subarray(2).toString('utf16le')).toContain('Valeur UTF-16');
     expect(odtAdapter.read(out).controls.find((c) => c.tag === 'pos:objectif')?.text).toBe('Valeur UTF-16');
+  });
+});
+
+describe('classeurs ODF : contenu actif (mission 2) (formats:ods:import)', () => {
+  it('plage liée à une base de données, formule DDE ou WEBSERVICE ; formule ordinaire non signalée', () => {
+    const db = '<office:spreadsheet><table:database-ranges><table:database-range table:name="Clients" table:target-range-address="Feuille1.A1:Feuille1.C9"><table:database-source-sql table:database-name="Base clients" table:sql-statement="SELECT *"/></table:database-range></table:database-ranges></office:spreadsheet>';
+    const cells = (f: string) => `<office:spreadsheet><table:table table:name="F"><table:table-row><table:table-cell table:formula="${f}" office:value-type="float" office:value="0"/></table:table-row></table:table></office:spreadsheet>`;
+    const wrap = (body: string) => ({ name: 'content.xml', text: contentXml('').replace('<office:body><office:text></office:text></office:body>', `<office:body>${body}</office:body>`) });
+    expect(findOdfActiveContent([wrap(db)])).toEqual(['Connexion de données (content.xml : base « Base clients ») : le tableur peut lire une source externe.']);
+    expect(findOdfActiveContent([wrap(cells('of:=DDE(&quot;soffice&quot;;&quot;x&quot;;&quot;y&quot;)'))])[0]).toMatch(/^Formule qui lit une source externe \(content\.xml : of:=DDE\(/);
+    expect(findOdfActiveContent([wrap(cells('of:=WEBSERVICE(&quot;https://exemple.invalid&quot;)'))])[0]).toMatch(/^Formule qui lit une source externe/);
+    expect(findOdfActiveContent([wrap(cells('of:=SUM([.A1:.A9])'))])).toEqual([]);
   });
 });

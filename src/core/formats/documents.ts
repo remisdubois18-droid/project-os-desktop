@@ -9,16 +9,36 @@ const BENCH = 'tests/unit/formats-bench.test.ts';
 const DOCX_FLOW = 'tests/integration/documents.test.ts';
 const ODF_FLOW = 'tests/integration/formats-odf.test.ts';
 const DOTX_FLOW = 'tests/integration/formats-dotx.test.ts';
+const SHEET_FLOW = 'tests/integration/formats-classeurs.test.ts';
+const SLIDES_FLOW = 'tests/integration/formats-presentations.test.ts';
 
 const PREVIEW_LIMIT = 'Aperçu : texte des paragraphes du corps (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).';
 const OPENING = 'Ouverture réelle dans Word et LibreOffice non vérifiée (recette Windows).';
+/** Contenu actif des paquets OOXML (relances 2 et 3 de la mission 2). */
+const OOXML_ACTIVE =
+  'Contenu actif : toute partie XML (type déclaré `application/xml`, `text/xml` ou `…+xml` au sens de la RFC 7303, noms de parties comparés en casse ASCII, parties de relations dans `_rels/` seulement) ou lue par l’adaptateur est analysée, quel que soit son nom ; les parties binaires (réglages d’impression, objets OLE, polices, classeurs incorporés) et les images ne sont jamais analysées comme XML ; macros, objets incorporés, contrôles ActiveX et feuilles de macros sont aussi repérés par le type de relation et le type déclaré, quel que soit leur chemin.';
+const SHEET_OPENING = 'Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).';
+const SLIDES_OPENING = 'Ouverture réelle dans PowerPoint et LibreOffice Impress non vérifiée (recette Windows).';
+const SHEET_PREVIEW = 'Aperçu : texte des cellules, feuille par feuille, colonnes séparées par « | » (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).';
+const SLIDES_PREVIEW = 'Aperçu : texte des diapositives, dans l’ordre (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).';
+/** Règles communes des modèles de classeurs (mission 2, FMT-2). */
+const SHEET_LIMITS = [
+  'Toute valeur est écrite comme du texte, jamais comme une formule (une valeur qui commence par =, +, - ou @ reste un texte) : un nombre ou une date produit par un emplacement n’est pas calculable dans le classeur.',
+  'Une liste occupe une ligne de la feuille, qui doit être la dernière ligne remplie (texte, valeur ou formule, même sans valeur affichée) et ne porter aucune formule (sinon, problème du fichier : publication refusée) ; les lignes ajoutées reprennent la mise en forme de la ligne du modèle.',
+  'Lecture bornée, dès l’inspection : un modèle de classeur de plus de 1 000 000 de cellules (XLSX) ou 2 000 000 de cellules (ODS, répétitions comprises), de plus de 20 000 000 de caractères, ou dont une cellule dépasse 32 767 caractères, est refusé avec un message. Le budget de nœuds XML (ci-dessous) s’applique d’abord : une cellule remplie compte environ 6 nœuds, soit au plus environ 300 000 cellules remplies par feuille et 650 000 pour tout le classeur (XLSX ; ODS : cellules distinctes, hors répétitions).',
+  'Normalisation F3 des classeurs : les cellules à emplacement et la zone utilisée de chaque feuille changent ; tout le reste de la feuille (formules, nombres, dates, styles) et des autres parties est repris à l’identique.',
+];
+/** Classeurs Excel : emplacements hors des cellules et tableaux (relance 1 de la mission 2, M2-L-9 et M2-L-10). */
+const XLSX_OUTSIDE =
+  'Emplacements pris en charge dans les cellules seulement : un emplacement dans l’en-tête ou le pied de page, une zone de texte ou une forme, ou dans une cellule à formule, est un problème du fichier (publication refusée) ; une liste n’est pas acceptée dans une feuille qui contient un tableau Excel (objet « Tableau »), ni à la dernière ligne du tableur.';
 /** Limites connues des métadonnées identifiantes (revue du moment C de la relance 3, R3-L-2 et R3-L-3 ; préexistantes). */
 const METADATA_LIMITS = [
-  'Métadonnées : seules les parties dont le nom finit par `.xml` sont lues (une partie XML nommée autrement, ex. `docProps/core.dat` ou `manifest.rdf`, n’est ni lue ni signalée).',
+  'Métadonnées : paquets OOXML, parties XML au sens de leur type déclaré (`[Content_Types].xml`, noms sans casse) ; paquets ODF, seules les parties dont le nom finit par `.xml` sont lues (ex. `manifest.rdf` n’est ni lu ni signalé).',
+  'Lecture bornée pour tous les formats : dès la lecture du paquet, une partie de plus de 2 000 000 de nœuds XML (éléments, attributs, textes, commentaires) ou un fichier de plus de 4 000 000 au total est refusé ; une partie imbriquée sur plus de 256 niveaux est refusée ; une partie ODF de plus de 20 000 000 de caractères de texte (espaces `text:s` lus sur 1 000 caractères au plus, valeur non numérique comptée 1 000) est refusée ; aperçu et génération arrêtés et refusés dès que le texte réellement produit (texte répété des lignes de liste et valeurs insérées comprises) dépasse 50 000 000 de caractères, ou compte plus de 4 000 000 de nœuds XML ; un paragraphe de plus de 2 000 000 de caractères est refusé.',
   'Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.',
 ];
 
-function wordProcessing(format: string, flow: string, generated: string, limits: string[], managed = false): FormatDeclaration {
+function wordProcessing(format: string, flow: string, generated: string, limits: string[], managed = false, what = 'paragraphes'): FormatDeclaration {
   return {
     format,
     module: 'documents',
@@ -29,12 +49,12 @@ function wordProcessing(format: string, flow: string, generated: string, limits:
         proofs: [BENCH, flow],
         detail: `modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture${managed ? ' ; document géré (import, nouvelle version, recherche du texte)' : ''}`,
       },
-      preview: { state: 'covered', fidelity: 1, proofs: [BENCH, flow], detail: 'texte des paragraphes du rendu (données d’exemple ou du projet)' },
+      preview: { state: 'covered', fidelity: 1, proofs: [BENCH, flow], detail: `texte des ${what} du rendu (données d’exemple ou du projet)` },
       generate: {
         state: 'covered',
         fidelity: 3,
         proofs: [BENCH, flow],
-        detail: `emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un ${generated}`,
+        detail: `emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit ${generated}`,
       },
       export: { state: 'covered', fidelity: 3, proofs: [BENCH, flow], detail: 'copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées)' },
     },
@@ -43,13 +63,49 @@ function wordProcessing(format: string, flow: string, generated: string, limits:
 }
 
 export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
-  wordProcessing('docx', DOCX_FLOW, 'document .docx', [PREVIEW_LIMIT, ...METADATA_LIMITS, OPENING], true),
-  wordProcessing('dotx', DOTX_FLOW, 'document .docx (type du paquet converti)', [PREVIEW_LIMIT, ...METADATA_LIMITS, OPENING]),
-  wordProcessing('odt', ODF_FLOW, 'document .odt', [
+  wordProcessing('docx', DOCX_FLOW, 'un document .docx', [PREVIEW_LIMIT, ...METADATA_LIMITS, OPENING], true),
+  wordProcessing('dotx', DOTX_FLOW, 'un document .docx (type du paquet converti)', [PREVIEW_LIMIT, ...METADATA_LIMITS, OPENING]),
+  wordProcessing('odt', ODF_FLOW, 'un document .odt', [
     PREVIEW_LIMIT,
     'Emplacements générés repérés par des signets ODF (`pos:…`) : leur conservation après modification dans LibreOffice ou Word reste à vérifier en recette.',
     ...METADATA_LIMITS,
     OPENING,
   ], true),
-  wordProcessing('ott', ODF_FLOW, 'document .odt (type du paquet converti)', [PREVIEW_LIMIT, ...METADATA_LIMITS, OPENING]),
+  wordProcessing('ott', ODF_FLOW, 'un document .odt (type du paquet converti)', [PREVIEW_LIMIT, ...METADATA_LIMITS, OPENING]),
+  // Mission 2 (FMT-2, partie modèles) : classeurs. Le modèle `.ots` est rattaché à la ligne `ods` de l'inventaire.
+  wordProcessing('ods', SHEET_FLOW, 'un classeur .ods (un modèle .ots produit un classeur .ods)', [
+    SHEET_PREVIEW,
+    ...SHEET_LIMITS,
+    'Emplacements générés repérés par des signets ODF (`pos:…`) dans les cellules : leur conservation après modification dans LibreOffice Calc ou Excel reste à vérifier en recette.',
+    'Après l’ajout des lignes d’une liste, la dernière ligne vide de la feuille est raccourcie (ou retirée) pour que la feuille garde au plus 1 048 576 lignes ; une liste à la dernière ligne du tableur est un problème du fichier (publication refusée) ; une liste qui dépasserait encore la limite fait refuser la génération.',
+    ...METADATA_LIMITS,
+    SHEET_OPENING,
+  ], false, 'cellules'),
+  wordProcessing('xlsx', SHEET_FLOW, 'un classeur .xlsx', [
+    SHEET_PREVIEW,
+    ...SHEET_LIMITS,
+    'Cellules lues par l’import (`core/imports/xlsx.ts`) et écrites par les primitives des connecteurs (`core/connectors/xlsx-sheet.ts`) : aucun second lecteur ni écrivain ; valeurs écrites en texte en ligne (`inlineStr`).',
+    'Relecture des divergences par des noms définis `_pos.…` (cellule et texte du modèle) : leur conservation après modification dans Excel ou LibreOffice Calc reste à vérifier en recette ; tout nom `_pos.` déjà présent dans le modèle est retiré du classeur produit ; le marqueur de valeur absente n’est pas surligné.',
+    XLSX_OUTSIDE,
+    OOXML_ACTIVE,
+    ...METADATA_LIMITS,
+    SHEET_OPENING,
+  ], false, 'cellules'),
+  wordProcessing('xltx', SHEET_FLOW, 'un classeur .xlsx (type du paquet converti)', [SHEET_PREVIEW, ...SHEET_LIMITS, XLSX_OUTSIDE, OOXML_ACTIVE, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules'),
+  // Mission 2 (FMT-3) : présentations. `.otp` rattaché à `odp` ; `.potx` et `.ppsx` à `pptx`.
+  wordProcessing('odp', SLIDES_FLOW, 'une présentation .odp (un modèle .otp produit une présentation .odp)', [
+    SLIDES_PREVIEW,
+    'Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées.',
+    'Emplacements générés repérés par des signets ODF (`pos:…`) : leur conservation après modification dans LibreOffice Impress ou PowerPoint reste à vérifier en recette.',
+    ...METADATA_LIMITS,
+    SLIDES_OPENING,
+  ], false, 'diapositives'),
+  wordProcessing('pptx', SLIDES_FLOW, 'une présentation .pptx (un modèle .potx ou un diaporama .ppsx produit une présentation .pptx)', [
+    SLIDES_PREVIEW,
+    'Pas de relecture des valeurs dans une présentation modifiée : les divergences sont dites indisponibles (le texte reste cherchable).',
+    'Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées ; le marqueur de valeur absente n’est pas surligné.',
+    OOXML_ACTIVE,
+    ...METADATA_LIMITS,
+    SLIDES_OPENING,
+  ], false, 'diapositives'),
 ];

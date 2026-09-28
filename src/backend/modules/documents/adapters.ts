@@ -8,7 +8,9 @@ import { PosError } from '../../../core/contracts/errors';
 import type { ReadControl, RenderModel, RenderReport } from '../../../core/documents/wordml';
 import type { FormatDeclaration } from '../../../core/formats/types';
 import { docxAdapter } from './docx';
-import { odtAdapter } from './odt';
+import { odpAdapter, odsAdapter, odtAdapter } from './odt';
+import { pptxAdapter } from './pptx';
+import { xlsxAdapter } from './xlsx';
 
 export interface Inspection {
   slots: TemplateSlot[];
@@ -38,6 +40,11 @@ export interface DocumentFormatAdapter {
   extensions: string[];
   /** Extension des documents produits. */
   outputExtension: string;
+  /**
+   * Vrai si les valeurs générées sont relues dans un document modifié (divergences, UC-28) ; sinon le rapport de
+   * divergences le dit (« relecture non prise en charge pour ce format »), sans divergences inventées.
+   */
+  readsBack: boolean;
   /** Formats déclarés par l'adaptateur : opérations, fidélité, preuves (FMT-0). */
   declarations: readonly FormatDeclaration[];
   inspect(file: string): Inspection;
@@ -52,7 +59,7 @@ export interface DocumentFormatAdapter {
   review(file: string): ContentReview;
 }
 
-export const ADAPTERS: readonly DocumentFormatAdapter[] = [docxAdapter, odtAdapter];
+export const ADAPTERS: readonly DocumentFormatAdapter[] = [docxAdapter, odtAdapter, odsAdapter, odpAdapter, xlsxAdapter, pptxAdapter];
 
 export function adapterFor(fileName: string): DocumentFormatAdapter {
   const lower = fileName.toLowerCase();

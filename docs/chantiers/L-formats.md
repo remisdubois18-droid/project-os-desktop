@@ -212,7 +212,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : REP-20260928-1040-L-4
 
 ### L-5 — Contrat `documents.inspectFile` : champ `unreadable` et code de remarque `unreadable_part` (relance 2)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 98be0db — 2026-09-28T10:50Z
@@ -222,8 +222,22 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : prévenir à la prochaine relance (recommandé) ; ou N affiche `unreadable` dans son plan d'extension.
 - Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-1300-L-5 — contrat reporté dans `docs/CONTRACTS.md`, N prévenu
+- Historique des réponses : REP-20260928-1300-L-5
+
+### L-6 — Mission 2 : report de la matrice, de l'inventaire, du contrat et du registre (classeurs et présentations)
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit e6273f2 — 2026-09-28T13:12Z
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « À l'intégration de la mission 2 : (1) reporter `docs/formats/MATRICE.md` dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` : `.ods`/`.ots`, `.xlsx` et `.xltx` (module Documents), `.pptx`/`.potx`/`.ppsx` et `.odp`/`.otp` couverts (import F3, aperçu F1, génération F3, export F3) ; changements de l'inventaire (`src/core/formats/inventory.ts`) : ligne Documents de `.xlsx` ciblée F3 ; nouvelle ligne `.xltx` (modèle Excel) ; `.otp` rattaché à `.odp` et nouvelle ligne `.fodp` (FMT-6) ; `.xltm` rattaché à `.xlsm` ; (2) reporter dans `docs/CONTRACTS.md` le changement additif `TEMPLATE_FORMATS = ['docx','odt','ods','odp','xlsx','pptx']` (`src/core/contracts/api/documents.ts`) : un modèle ou un document peut désormais avoir ces formats ; `documents.divergences` rend `unavailable` (texte) pour une présentation PowerPoint (pas de relecture des valeurs) ; (3) inscrire au registre : `UC23.formats-classeurs` (adaptateurs `ods` dans `odt.ts`, `xlsx.ts` ; `src/core/spreadsheets/**`, réutilisant `imports/xlsx.ts` en lecture et `connectors/xlsx-sheet.ts` en écriture), `UC23.formats-presentations` (adaptateurs `odp` dans `odt.ts`, `pptx.ts` ; `src/core/presentations/**`), et l'extension du détecteur unique `active-content.ts` aux parties `xl/`, `ppt/` et au tableur ODF ; (4) N lit déjà les suffixes par `templateExtensions()` : la liste passe à `.docx, .dotx, .odt, .ott, .ods, .ots, .xlsx, .xltx, .odp, .otp, .pptx, .potx, .ppsx` (le prévenir). »
+- Contexte : mission 2 (LIV-20260928-1305-L) ; aucun de ces fichiers n'est modifié par L. Le test de la matrice lit les extensions de FORMATS.md §3 (aucune extension retirée ; `.xltx`, `.xltm`, `.otp`, `.fodp` ajoutées).
+- Options : report à l'intégration (recommandé) ; ou report différé (la matrice commitée de L reste la référence).
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : REP-20260928-1410-L-6 — report à l'intégration avec les textes corrigés de la revue ; registre : lignes existantes `UC23.formats-classeurs-modeles` et `UC23.formats-presentations` mises à jour (P-1) ; N prévenu
+- Historique des réponses : REP-20260928-1410-L-6
 
 ## Journal
 
@@ -479,3 +493,395 @@ de métadonnées reste comptée comme contenu actif non vérifiable (confirmatio
   parties XML sans extension `.xml` non lues ; métadonnées reconnues par préfixe usuel et non par espace de noms.
 
 **Questions** : L-5 `en attente d'une réponse` (règle corrigée).
+
+## Mission 2 — journal
+
+### 2026-09-28T12:47Z — LIV-20260928-1305-L reçu
+- **LIV-20260928-1305-L reçu** le 2026-09-28 à 12:47Z : chantier intégré (`04c80c2`, `bf6d8f6`), mission 2 lancée.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `bf6d8f6`).
+- Reste à faire : R4-L-1 ; mission 2 (FMT-3 présentations, FMT-2 classeurs modèles, contenu actif des classeurs et
+  présentations, déclarations et matrice).
+
+### 2026-09-28T12:58Z — R4-L-1, moteurs et adaptateurs livrés
+- Fait : R4-L-1 (copie d'un DOCX dont une partie `Basic/x.xml` est illisible : refus, test) ; famille ODF généralisée
+  (`odfAdapter('text'|'spreadsheet'|'presentation')`, moteur `core/documents/odf.ts` réutilisé) ; lecteur ODS
+  (`core/spreadsheets/ods.ts`, forme `CsvParseResult`) ; modèles XLSX (`core/spreadsheets/xlsx-template.ts`, adaptateur
+  `xlsx.ts`) ; moteur DrawingML (`core/presentations/drawingml.ts`) et adaptateur `pptx.ts` ; contenu actif `xl/`,
+  `ppt/`, tableur ODF dans `active-content.ts` ; auteurs des commentaires (classeurs, présentations) dans `library.ts`.
+- Vérifié : tests unitaires ciblés (contenu actif, ODF) verts ; poussé.
+
+### 2026-09-28T13:12Z — Mission 2 : compte rendu
+**LIV-20260928-1305-L** traitée ; fusion de `origin/claude/cool-curie-c6snmd` (tête `a352103`, documents seulement, sans
+conflit). Commits de la mission sur `claude/chantier-l-formats`, dernier `e6273f2` avant ce compte rendu.
+
+**UC couverts** : UC-23 à UC-28 pour les classeurs (`.ods`, `.ots`, `.xlsx`, `.xltx`) et les présentations (`.pptx`,
+`.potx`, `.ppsx`, `.odp`, `.otp`) comme modèles : import (inspection, contenu actif, métadonnées identifiantes, aide à la
+relecture), correspondances, publication, aperçu, génération d'un document versionné, modification externe, divergences
+(sauf PowerPoint : indisponibles et dites), export sans métadonnées identifiantes ; UC-40 (écran des formats).
+
+**Décisions confirmées appliquées** : lecture XLSX par `core/imports/xlsx.ts` (`workbookSheets`, `sharedStrings`,
+`dateStyles`, `readSheet`, lecture seule) ; écriture par `core/connectors/xlsx-sheet.ts` (`editSheetXml`, lecture seule) :
+aucun second lecteur ni écrivain ; détecteur unique du contenu actif étendu ; valeurs toujours écrites comme texte
+(`inlineStr` pour Excel, cellule texte pour ODF) : `=cmd|' /C calc'!A0` reste un texte, prouvé.
+
+**ADR proposées** (choix techniques réversibles, décidés par le chantier) :
+- *Relecture XLSX par noms définis* : chaque cellule générée reçoit un nom `_pos.<hex(marque)>.<n>` dont le commentaire
+  garde le texte du modèle ; la relecture extrait la valeur par ce texte. Alternative écartée : commentaires de cellule
+  (visibles, modifiables par l'utilisateur).
+- *Ligne de liste d'un classeur* : dernière ligne remplie et sans formule, sinon problème du fichier (publication
+  refusée) : les lignes ajoutées ne décalent ni données ni formules. Feuille ODF ramenée à 1 048 576 lignes.
+- *Présentations PowerPoint sans relecture* : pas de repère dans DrawingML sans contenu visible ou extension
+  propriétaire ; `readsBack: false` sur l'adaptateur, divergences `unavailable`.
+- *Normalisation F3 des classeurs* (banc, en tête de `tests/unit/formats-bench.test.ts`) : dans chaque feuille, les
+  cellules à emplacement et la zone utilisée (`dimension`) sont remplacées par un repère ; dans `xl/workbook.xml`, les noms
+  `_pos.…` sont retirés ; textes partagés, styles, formules, nombres, dates et autres parties comparés à l'identique.
+  ODS : même règle que l'ODT (paragraphes à signet `pos:`). PPTX : paragraphes à emplacement repérés par leur rang.
+
+**Fichiers modifiés** (tous attribués) : `src/core/{documents/odf.ts,documents/active-content.ts,documents/library.ts,
+formats/documents.ts,formats/inventory.ts,contracts/api/documents.ts}` ; nouveaux `src/core/spreadsheets/{ods,
+xlsx-template}.ts`, `src/core/presentations/drawingml.ts` ; `src/backend/modules/documents/{adapters,docx,odt,service}.ts`,
+nouveaux `xlsx.ts`, `pptx.ts` ; `src/renderer/features/documents/{common.ts,TemplatesPage.tsx}` (libellés) ;
+`docs/formats/MATRICE.md` (régénérée) ; tests : `tests/fixtures/formats/{corpus,odf-builder,pptx-builder}.ts` et corpus
+`tableur/`, `presentation/` (ajouts), `tests/unit/{formats-bench,active-content,formats-odf,formats-reels}.test.ts`,
+`tests/integration/{formats-classeurs,formats-presentations}.test.ts`, `tests/e2e/formats.spec.ts`.
+
+**Vérifié (commandes exécutées)** :
+- `npx vitest run tests/unit/formats-bench.test.ts` : 54 tests verts (9 formats × 4 opérations + contenu actif et refus) ;
+- `tests/integration/formats-classeurs.test.ts` (9) et `formats-presentations.test.ts` (7) verts : parcours par l'API
+  réelle, divergences par noms définis (XLSX) et signets (ODS, ODP), injection de formule, ligne de liste refusée,
+  DDE/connexion et objet lié refusés sans confirmation ;
+- `tests/unit/formats-reels.test.ts` : 41 modèles réels de LibreOffice 24.2 présents sur la machine (23 `.otp`, 18 `.ots`)
+  inspectés, prévisualisés, régénérés et relus sans erreur (contrôle de robustesse, pas une preuve de la matrice ; ignoré
+  si LibreOffice est absent) ;
+- `npm run formats:matrice` puis `tests/unit/formats-matrix.test.ts` : matrice identique au rendu (10 tests) ;
+- rejeu `tests/unit/xlsx-sheet.test.ts` et `tests/integration/connectors-formats.test.ts` : 19 tests verts ;
+- `npm run verify` : 98 fichiers (1 ignoré), 1117 tests verts (4 ignorés), e2e 57 verts (1 ignoré) dont
+  `formats.spec.ts` (écran : 15 lignes couvertes, Tableur 8, Présentation 2) ;
+- `npm run licenses` : vert ; aucune dépendance ajoutée.
+
+**Limites** (écrites dans les déclarations) : aperçu F1 (texte des cellules ou des diapositives) ; valeurs écrites en
+texte (non calculables) ; marqueur de valeur absente non surligné en XLSX et PPTX ; hauteur des tableaux de diapositive
+non ajustée ; pas de relecture PowerPoint ; conservation des noms `_pos.…` et des signets `pos:` après modification dans
+Excel, Calc, PowerPoint, Impress : **non vérifiée** ; ouverture réelle dans Excel, Calc, PowerPoint, Impress : **recette
+Windows, non vérifiée**. Le corpus XLSX/PPTX est construit (pas de fichier Office réel sur la machine).
+
+**Hors mission, non fait** : export des vues et des registres ; FMT-4 à FMT-6 (`.fods`, `.fodp` restent « à faire »).
+
+**Questions** : L-6 `en attente d'une réponse` (report matrice, inventaire, contrat, registre ; prévenir N) ; L-5
+répondue.
+
+## Mission 2 — relance 1
+
+### 2026-09-28T14:13Z — LIV-20260928-1410-L reçu
+- **LIV-20260928-1410-L reçu** le 2026-09-28 à 14:13Z : revue du moment C (`b0fc457`), huit points à corriger (M2-L-1 à
+  M2-L-8), recommandés M2-L-9 à M2-L-11 ; L-6 répondue.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `fe12dcf` : K et M intégrés, borne de `readSheet`).
+- Reste à faire : M2-L-1 à M2-L-11 (M2-L-7 : fichier de N, transmis par la coordination, non modifié par L).
+
+### 2026-09-28T14:27Z — Relance 1 de la mission 2 : compte rendu
+Commits `…f6a1065` sur `claude/chantier-l-formats` (base : fusion `fe12dcf`).
+
+- **M2-L-1** : tout nom `_pos.` du modèle (toute casse, entités décodées) est retiré du classeur produit et signalé
+  (remarque) à l'inspection ; relecture par découpe linéaire sur les textes fixes (`extractValue`), plus aucun motif
+  construit. Tests : 3 variantes du nom planté, 30 emplacements accolés sur 5 000 caractères < 200 ms, API (aucune
+  divergence, projet intact).
+- **M2-L-2** : ODS : borne du total des cellules lues (`MAX_ODS_CELLS` = 2 000 000, refus `VALIDATION` en français) ;
+  XLSX : `readSheet` appelé avec `maxCells`, et borne du classeur entier pour un modèle (`TEMPLATE_MAX_CELLS` =
+  1 000 000) ; `src/core/imports/xlsx.ts` non modifié. Tests : bombe ODS (aperçu), XLSX de 20 000 lignes en `XFD`.
+- **M2-L-3** : toute action `ppaction://` hors navigation (`hlinkshowjump`, `hlinksldjump`, `customshow`,
+  `noaction`), au clic comme au survol, et `p:control` : contenu actif (détecteur unique, toutes les parties XML de la
+  présentation). Tests : programme, macro, `ole`, navigation (témoin), contrôle, API (import refusé), objet lié du corpus.
+  **Non démontré par une extension** : sur l'assemblage, le manifeste de N n'accepte que `.docx, .dotx, .odt, .ott`
+  (`src/core/extensions/manifest.ts:56`) : une présentation y est refusée pour son format (`template_format`) avant tout
+  contrôle du contenu actif ; à reprendre quand N passera à `templateExtensions()`.
+- **M2-L-4** : parties XML du classeur analysées sur leur contenu (SpreadsheetML transitoire et strict), noms définis
+  compris. Tests par l'adaptateur : feuille hors `xl/worksheets/`, liaison hors `xl/externalLinks/`, nom défini DDE.
+- **M2-L-5** : XLSX : ligne remplie au sens de l'écrivain (`<f>`, `<is>`, `<v>` non vide) ; ODS : valeur enregistrée
+  ou formule comptent, formule dans la ligne de liste refusée (la limite déclarée devient vraie). Tests par format, API.
+- **M2-L-6** : `x15ac:absPath` (élément retiré), `fileSharing/@userName`, noms des révisions partagées (`headers`,
+  `users`) ; auteurs des commentaires et personnes reconnus par l'élément racine. Tests (dont `xl/comments/comment1.xml`).
+- **M2-L-7** : fichier de N non modifié ; `extensions-formats.test.ts` vert sur cette branche (liste fixe de N, voir M2-L-3).
+- **M2-L-8** : `tests/unit/formats-robustesse.test.ts` (28 tests) ; mutations rejouées par L : M5, M10, M16, M31, borne
+  ODS, `absPath` **détectées** ; M23, M28 à M30, M32 à M34 couvertes par des tests dédiés ; code mort `outsideRow` du
+  filtre XLSX retiré (M12).
+- **M2-L-9** : plus de `Math.max(...)` ni de parcours récursif des lignes (un seul parcours de la feuille) ; profondeur
+  DrawingML bornée à 256 niveaux (refus français, mesuré sans récursion) ; cellule à formule visée par un emplacement et
+  liste à la ligne 1 048 576 : problèmes du fichier ; génération refusée si la liste dépasse la dernière ligne.
+  Non fait : même borne pour le DOCX (préexistant, hors mission).
+- **M2-L-10** : en-tête ou pied de page, zone de texte ou forme, liste dans une feuille à tableau Excel : problèmes du
+  fichier (publication refusée), emplacements restés signalés au compte rendu de génération, limite écrite.
+- **M2-L-11** : « une présentation », « présentation ODF attendue » ; compte rendu précédent : le décompte « 1117 tests »
+  avait été pris avant l'ajout de `formats-reels.test.ts` (1 158 sur `b0fc457`, comme mesuré par la revue).
+
+**Vérifié** : `npm run formats:matrice` (matrice régénérée : limites et libellés) ; `npm run verify` : sortie 0,
+frontières conformes, « aucun chevauchement trouvé », 108 fichiers (1 ignoré), **1 255 tests** (4 ignorés), e2e **59**
+(1 ignoré) ; `npm run licenses` : sortie 0, aucune dépendance ajoutée.
+
+**Non vérifié** : ouverture réelle dans Excel, Calc, PowerPoint, Impress (recette) ; validité, pour Excel, d'un
+`mc:Choice` vidé par le retrait de `absPath` (hypothèse : accepté) ; noms générés de plus de 255 caractères (I-1, non
+traité).
+
+**Questions** : aucune nouvelle. Point pour la coordination (N, P-9) : manifeste des extensions à liste fixe (M2-L-3).
+
+## Mission 2 — relance 2
+
+### 2026-09-28T15:40Z — LIV-20260928-1545-L reçu
+- **LIV-20260928-1545-L reçu** le 2026-09-28 à 15:40Z : revue du moment C de la relance 1 (`609ac13`), quatre points à
+  corriger (M2R1-L-1 à M2R1-L-4), recommandés M2R1-L-5 à M2R1-L-8.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `105bd29`).
+- Reste à faire : M2R1-L-1 à M2R1-L-8.
+
+### 2026-09-28T15:53Z — Relance 2 de la mission 2 : compte rendu
+Commits jusqu'à `3618cf9` sur `claude/chantier-l-formats` (base : fusion `105bd29`).
+
+- **M2R1-L-1** : bornes en caractères. XLSX : 32 767 caractères au plus par cellule, 20 000 000 pour le classeur
+  (`readTemplateSheets`, inspection, aperçu et génération) ; ODS : mêmes bornes, répétitions développées comprises ;
+  `text:c` lu sur 1 000 espaces au plus, texte d'un paragraphe et valeurs relues bornés (`odf.ts`). Refus `VALIDATION`
+  en français. Tests : `text:c` de 2 milliards, bombe ODS (1 million de cellules de 1 000 caractères), texte partagé d'un
+  million de caractères désigné par 2 000 cellules, borne du classeur (temps bornés).
+- **M2R1-L-2** : `EXTERNAL_FORMULA` remplacé par `externalFormula` (découpe sur `|`, table des `!`/`'` précalculée,
+  temps linéaire) ; équivalence avec l'ancien motif contrôlée sur 200 000 formules aléatoires (essai hors dépôt) et par
+  des cas usuels (test). Formule de 100 000 caractères : moins de 200 ms, par une cellule et par un nom défini.
+- **M2R1-L-3** : tout élément DrawingML qui porte `action` (`hlinkMouseOver` compris) ; tests par l'adaptateur et l'API.
+- **M2R1-L-4** : parties analysées selon leur type déclaré (`[Content_Types].xml`, Override et Default) et feuilles lues
+  par L, quel que soit leur nom (`ooxmlXmlParts`, `package.ts`) ; tests : feuille `.dat` (déclarée ou seulement désignée
+  par les relations), diapositive `.dat`, API.
+- **M2R1-L-5** : profondeur mesurée sans récursion (`depthExceeds`, ajout à `xml.ts`, 256 niveaux) pour toute partie lue
+  par les adaptateurs (`package.ts`, donc DOCX et ODF compris), le détecteur et la détection/le retrait des métadonnées ;
+  refus `VALIDATION` en français (plus d'`INTERNAL`). Tests XLSX, PPTX, copie, ODS, API.
+- **M2R1-L-6** : ODS, liste à la ligne 1 048 576 : problème du fichier ; limite déclarée réécrite.
+- **M2R1-L-7** : plages `t="array"` et `t="dataTable"` traitées comme calculées dès l'inspection (emplacement, ligne de liste).
+- **M2R1-L-8** : `tests/unit/formats-robustesse-2.test.ts` (18 tests) : borne du classeur XLSX sur plusieurs feuilles et
+  borne d'une feuille (messages exacts), budget ODS commun à plusieurs feuilles, casse/entités/espaces, espaces de noms
+  stricts DrawingML et SpreadsheetML. Mutations rejouées par L sur les corrections de cette relance
+  (`hlinkMouseOver`, types déclarés, borne par cellule XLSX, borne en caractères ODS, profondeur des métadonnées,
+  formule matricielle) : toutes **détectées**.
+- Information P-10 notée (règle « ligne remplie » recopiée de l'écrivain de M, `colIndex`) : aucune action de L.
+
+**Vérifié** : `npm run formats:matrice` (limites mises à jour) ; `npm run verify` : sortie 0, frontières conformes,
+« aucun chevauchement trouvé », 114 fichiers (1 ignoré), **1 290 tests** (4 ignorés), e2e **59** (1 ignoré) ;
+`npm run licenses` : sortie 0, aucune dépendance.
+
+**Non vérifié** : ouverture réelle dans Excel, Calc, PowerPoint, Impress (recette) ; mesure mémoire en processus séparé
+(tas plafonné) non refaite par L : les tests vérifient le refus et le temps, pas le pic de mémoire.
+
+**Questions** : aucune.
+
+## Mission 2 — relance 3
+
+### 2026-09-28T17:29Z — LIV-20260928-1725-L reçu
+- **LIV-20260928-1725-L reçu** le 2026-09-28 à 17:29Z : revue du moment C de la relance 2 (`fdc2863`), quatre points à
+  corriger (M2R2-L-1 à M2R2-L-4), recommandés M2R2-L-5 à M2R2-L-10.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `de868f7` : K, M et N intégrés).
+- Reste à faire : M2R2-L-1 à M2R2-L-10.
+
+### 2026-09-28T17:46Z — Relance 3 de la mission 2 : compte rendu
+Commits jusqu'à `0d58f92` sur `claude/chantier-l-formats` (base : fusion `de868f7`).
+
+- **M2R2-L-1** : noms de parties comparés sans casse ASCII (Override, Default, relations, entrées : `ooxmlXmlParts`,
+  `entryByPartName`, `modelOf`) ; feuille désignée par une relation mais absente du paquet : refus expliqué (plus jamais
+  ignorée en silence) ; seules les `*.rels` d'un dossier `_rels/` sont des parties de relations (détecteur et sélection).
+  Tests : S1a, S1b, S1c, S2a, S2b, S3, S4 (adaptateurs), Q1 (API), X5 et X6 (extension : `template_active_content`,
+  contribution refusée).
+- **M2R2-L-2** : cellules vides de fin retirées par une boucle (`sheetPreviewLines`) ; dessins lus sur le XML analysé
+  (paragraphe par paragraphe, parcours itératif) ; en-têtes et pieds de page lus seulement dans les feuilles lues
+  (`headerFooterPlaceholders`) ; fins de ligne finales de la relecture ODF retirées par une boucle. Tests de temps : S8,
+  S8b, S9, S10, S18, Q2, Q3.
+- **M2R2-L-3** : budget de 20 000 000 de caractères par partie ODF, partagé par toutes les fonctions de texte :
+  estimation linéaire des espaces `…:c=` avant l'analyse, puis décompte exact (`odfTextSize`) ; refus français,
+  inspection comprise (ODT, ODS, ODP ; déjà dans l'assemblage pour l'ODT). Tests : S12a à S12c, texte brut de
+  21 millions de caractères, `.odt` de 2,5 milliards d'espaces refusé en moins d'une seconde.
+- **M2R2-L-4** : plages calculées indexées (`coveredByRanges` : balayage des lignes, arbre de Fenwick sur les colonnes).
+  80 000 plages × 80 000 requêtes : moins de 2 s (test) ; l'inspection reste linéaire (test de rapport 20 000 / 80 000).
+  Passes réduites : profondeur mesurée sur le texte brut (`rawDepthExceeds`), feuilles lues une fois par inspection
+  (aide à la relecture comprise), filtre rapide avant la recherche des métadonnées.
+- **M2R2-L-5** : types `image/*` (SVG compris) jamais analysés comme XML ; règle écrite (`OOXML_ACTIVE`).
+- **M2R2-L-6** : profondeur du classeur, de ses relations, des textes partagés, des styles et des feuilles contrôlée
+  avant la lecture commune (message de profondeur, plus de pile épuisée) ; aussi dans le contrôle des parties illisibles.
+- **M2R2-L-7** : ODS, liste qui dépasserait la dernière ligne : ligne vide finale retirée si elle suffit, sinon
+  génération refusée (`capSheetRows` rend les feuilles en dépassement) ; limite réécrite.
+- **M2R2-L-8** : bornes ODS appliquées dès l'inspection (`readOdsSheets` appelé par l'inspection).
+- **M2R2-L-9** : métadonnées (détection, copie anonymisée, parties illisibles) sur les parties XML au sens du type
+  déclaré pour les paquets OOXML (DOCX compris : `ooxmlMetadataParts`). Test S14.
+- **M2R2-L-10** : tests par borne avec message (N20, R3, R8, R9, R10), types déclarés (S1c, S3, S4, PNG, SVG), plage
+  inversée (R33) ; `drawingDepthProblem` retiré (redondant) ; `MAX_CELL_CHARS` déclaré une seule fois (`ods.ts`).
+- Mutations rejouées par L sur cette relance (casse, `.rels`, images, décompte exact du texte, feuille absente, plage
+  inversée, sélection des métadonnées, liste ODS en dépassement) : toutes **détectées**.
+
+**Vérifié** : `npm run formats:matrice` ; `npm run verify` : sortie 0, frontières conformes, « aucun chevauchement
+trouvé », 119 fichiers (1 ignoré), **1 362 tests** (4 ignorés), e2e **60** (1 ignoré) ; `npm run licenses` : sortie 0.
+
+**Non vérifié** : ouverture réelle dans Excel, Calc, PowerPoint, Impress (recette : résolution des noms sans casse,
+partie `.rels` hors `_rels/`) ; pic de mémoire en processus séparé (non remesuré par L).
+
+**Questions** : aucune.
+
+## Mission 2 — relance 4
+
+### 2026-09-28T19:30Z — LIV-20260928-1930-L reçu
+- **LIV-20260928-1930-L reçu** le 2026-09-28 à 19:30Z : revue du moment C de la relance 3 (`3b76bcc`), trois préalables
+  (M2R3-L-1 à M2R3-L-3), recommandés M2R3-L-5 à M2R3-L-9, écart EC-49.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `a5ba245`).
+- Reste à faire : M2R3-L-1 à M2R3-L-3, recommandés, EC-49 si raisonnable.
+
+### 2026-09-28T19:41Z — Relance 4 de la mission 2 : compte rendu
+Commits jusqu'à `d9c5328` sur `claude/chantier-l-formats` (base : fusion `a5ba245`).
+
+- **M2R3-L-1** : type XML au sens de la RFC 7303 seulement (`isXmlContentType` : `application/xml`, `text/xml`, suffixe
+  `+xml`, paramètres ignorés) ; les parties binaires « openxmlformats » (réglages d'impression, OLE, polices, classeur
+  incorporé) ne sont plus lues comme XML : régression DOCX corrigée (copie sans métadonnées d'un DOCX à police ou à
+  graphique incorporés de nouveau faite). Tests T8a à T8d inversés ; `…+xml` sous `.dat` toujours analysé.
+- **M2R3-L-2** : règles dans l'ordre partie lue par L, nom `.xml`, relations `_rels/`, Override XML (une déclaration XML
+  suffit), Default XML ; une image n'est exclue que si aucune règle ne retient la partie ; casse ASCII seulement
+  (`asciiLower`, aussi dans `entryByPartName`). Tests T1a à T1f inversés, signe kelvin, S17 conservé.
+- **M2R3-L-3** : macros, objets incorporés, contrôles ActiveX et feuilles de macros repérés aussi par le type de relation
+  interne (`oleObject`, `package`, `control`, `activeXControlBinary`, `vbaProject`, `xlMacrosheet`, `xlIntlMacrosheet`)
+  et par le type déclaré (Override, ou Default sans Override : `macrosheet`, `activeX`, `vbaProject`, `oleObject`), quel
+  que soit le chemin, pour DOCX (EC-31, préexistant), XLSX et PPTX. Tests T3a à T3c inversés pour les trois formats.
+- **M2R3-L-5** : `rawDepthExceeds` saute `<?…?>` comme l'analyseur ; `text()` de `sheetFacts` itératif (plus d'erreur de
+  pile dans un message). **M2R3-L-6** : estimation des espaces avec espaces autour de `=`.
+  **M2R3-L-7** : seuils de temps larges (5 s) ; linéarité mesurée contre un témoin dans le même test.
+- **M2R3-L-9** : un exemple isolé par mot du filtre `MAY_IDENTIFY` (17 cas, contrôle qu'un seul mot figure dans chaque
+  exemple) ; Default et casse sur une partie non lue par L ; 300 cellules auto-fermantes acceptées ; sélection des
+  métadonnées DOCX et PPTX (`core.dat`, relations exclues) ; profondeur des métadonnées DOCX ; colonne dans le message de
+  la borne de cellules d'une ligne ODS (N20).
+- **EC-49 (en partie)** : borne de 3 000 000 d'éléments par partie, comptée sur le texte brut avant l'analyse
+  (`rawElementsExceed`, ajout à `xml.ts` sans modifier `parseXml`) dans la lecture commune des parties, le contrôle des
+  parties illisibles, le détecteur, la recherche des métadonnées et la lecture des classeurs ; refus français. Tests :
+  DOCX et ODT de 3 000 001 éléments (inspection et aperçu). **Non fait** : borne de caractères de l'aperçu rendu (listes
+  développées) — elle suppose une estimation avant le rendu dans le service ; à demander après l'intégration.
+- Mutations rejouées par L (RFC 7303, exclusion des images, casse ASCII, ordre des règles, relation `oleObject`, type
+  `macrosheet` seul, instruction de traitement, forme `c = "…"`, borne d'éléments à l'aperçu) : toutes **détectées**.
+
+**Textes L-6 (revue, point 5) : ce qui change après M2R3-L-3 et EC-49** :
+- registre, `UC23.contenu-actif` : « étendu aux classeurs et présentations (toute partie XML au sens de la RFC 7303 ou
+  lue par L, quel que soit son nom ; parties binaires et images jamais lues comme XML ; actions `ppaction://` hors
+  navigation ; contrôles ; tableur ODF) ; macros, objets incorporés, ActiveX et feuilles de macros repérés aussi par le
+  type de relation et le type déclaré, DOCX compris (EC-31), mission 2 de L » ;
+- `docs/CONTRACTS.md` : ajouter « tout format : refus `VALIDATION` d'une partie de plus de 3 000 000 d'éléments XML ;
+  ODF : refus d'une partie de plus de 20 000 000 de caractères de texte » ; les bornes ODS valent à l'inspection et à
+  l'aperçu (plus seulement à l'aperçu) ;
+- `docs/STATUS.md` : « lecture des classeurs bornée (cellules et caractères, dès l'inspection) ».
+
+**Vérifié** : `npm run formats:matrice` ; `npm run verify` : sortie 0, frontières conformes, « aucun chevauchement
+trouvé », 120 fichiers (1 ignoré), **1 420 tests** (4 ignorés), e2e **61** (1 ignoré) ; `npm run licenses` : sortie 0.
+
+**Non vérifié** : ouverture réelle dans Word, Excel, PowerPoint, Calc, Impress (recette) ; pic de mémoire en processus
+séparé (non remesuré par L).
+
+**Questions** : aucune.
+
+## Mission 2 — relance 5
+
+### 2026-09-28T20:37Z — LIV-20260928-2035-L reçu
+- **LIV-20260928-2035-L reçu** le 2026-09-28 à 20:37Z : revue du moment C de la relance 4 (`ee73e78`), trois préalables
+  (M2R4-L-1 à M2R4-L-3) dans un commit à part, poussé d'abord ; suite d'EC-49 ensuite.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `eb4d777`).
+- Correction d'exactitude (remarque de la revue) : le compte rendu de la relance 4 citait le dernier commit `ee73e78`
+  (fiche seulement) ; les commits `d9c5328` et précédents de cette relance touchaient aussi `src/core/formats/documents.ts`,
+  `docs/formats/MATRICE.md` et trois fichiers de tests (`formats-robustesse-2`, `-3`, `-4`).
+
+### 2026-09-28T20:53Z — Relance 5 de la mission 2 : compte rendu
+
+**Préalables : commit `0d83e70`, complété par `ada12cb` (un test de plus), poussés avant le reste.** Deux commits et non
+un seul : `ada12cb` ajoute seulement le test direct de la borne des types (la mutation n'était pas isolée par `0d83e70`).
+Fichiers : `src/core/documents/active-content.ts`, `src/backend/modules/documents/package.ts`,
+`src/backend/modules/documents/xlsx.ts`, `tests/unit/formats-robustesse-3.test.ts`, `tests/unit/formats-robustesse-5.test.ts`
+(nouveau). `npm run verify` exécuté sur `ada12cb` : sortie 0, 1 437 tests (4 ignorés), e2e 61 (1 ignoré).
+- **M2R4-L-1** : `resolveTarget` retire `_rels/` sans la casse (drapeau `i`). Test U3f inversé pour DOCX (objet OLE et
+  contrôle), XLSX et PPTX.
+- **M2R4-L-2 (b)** : `rawElementsExceed` avant l'analyse de `[Content_Types].xml` dans `ooxmlXmlParts` et des dessins dans
+  `drawingPlaceholders` ; tests par chemin (inspection PPTX et XLSX, copie DOCX, aperçu d'un classeur à dessin, appel
+  direct de `ooxmlXmlParts`), refus français, seuil de temps large (5 s).
+- **M2R4-L-3** : N20 isolé : le test attend `ligne 1, colonne 2000001` et `details.column`.
+- Mutations rejouées par L : drapeau `i`, borne des types (par l'appel direct), borne des dessins, contrôle N20 :
+  **détectées**.
+
+**Suite d'EC-49 : commit `a2e9ae3`.** Fichiers : `src/core/documents/xml.ts` (ajout de `rawNodeCount`),
+`src/backend/modules/documents/{package,docx,odt,xlsx,pptx}.ts`, `src/core/documents/odf.ts`,
+`src/core/formats/documents.ts`, `docs/formats/MATRICE.md` (régénérée), tests `formats-robustesse-3`, `-4`, `-5` (attentes
+de message : le refus vient désormais du budget de nœuds) et `formats-robustesse-6.test.ts` (nouveau).
+- (a) tous les nœuds comptés sur les octets, sans analyse (éléments, attributs, textes, commentaires, instructions,
+  CDATA) ; (c) budget contrôlé à la lecture du paquet (`checkNodeBudget` dans `readEntries`) : 2 000 000 de nœuds par
+  partie, 4 000 000 pour le fichier ; (e) estimation des espaces prudente (valeur non numérique comptée 1 000) ;
+  (d) borne du texte rendu, commune aux adaptateurs (`checkRenderBudget`, appelée par les rendus DOCX, ODF, XLSX, PPTX) :
+  estimation texte du modèle × (lignes de liste + 1) au plus 1 000 000 000 de caractères, refus français.
+- Tests : bombes de commentaires, d'attributs, trois en-têtes sous la borne d'une partie mais au-dessus du total, ligne
+  de liste de 19 millions d'espaces × 100 éléments, `&#49;000`. Mutations rejouées par L (attributs, textes, total,
+  borne du rendu, estimation prudente) : **détectées**.
+- **Limites** : les contrôles `rawElementsExceed` des parties sont désormais précédés par le budget de nœuds (un élément
+  est un nœud) : redondants par l'adaptateur, gardés en défense (seul l'appel direct de `ooxmlXmlParts` les isole) ; la
+  borne du rendu est une estimation (le modèle entier compté par ligne de liste, pas la seule ligne répétée) ; une feuille
+  de modèle XLSX compte environ 5 nœuds par cellule : la borne de 2 000 000 de nœuds par partie passe avant celle de
+  1 000 000 de cellules.
+
+**Vérifié** : `npm run formats:matrice` ; `npm run verify` sur `a2e9ae3` : sortie 0, frontières conformes, « aucun
+chevauchement trouvé », 122 fichiers (1 ignoré), **1 444 tests** (4 ignorés), e2e **61** (1 ignoré) ;
+`npm run licenses` : sortie 0.
+
+**Non vérifié** : ouverture réelle dans Word, Excel, PowerPoint, Calc, Impress (recette) ; pic de mémoire en processus
+séparé (non remesuré par L).
+
+**Questions** : aucune.
+
+## Mission 2 — relance 6
+
+### 2026-09-28T21:45Z — LIV-20260928-2150-L reçu
+- **LIV-20260928-2150-L reçu** le 2026-09-28 à 21:45Z : revue du moment C de la relance 5 (`ada12cb`, `6ff374c`) :
+  régression `_rels/.rels` (M2R5-L-1), contournement du budget de nœuds (M2R5-L-2), refus de modèles plausibles
+  (M2R5-L-3), tests de la borne du rendu par adaptateur (M2R5-L-6).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `4573171`).
+
+
+### 2026-09-28T22:25Z — Relance 6 de la mission 2 : compte rendu
+
+**Préalable : commit `3f852ac`, poussé avant le reste.** Fichiers : `src/core/documents/active-content.ts`,
+`src/backend/modules/documents/package.ts` (la seule ligne `isRelsPart`), `tests/unit/formats-robustesse-5.test.ts`.
+- **M2R5-L-1** : `[^/]*\.rels` dans `RELS_PART` et `isRelsPart` : `_rels/.rels` redevient une partie de relations.
+  Tests : ressource externe (`attachedTemplate`, `TargetMode="External"`) et objet OLE interne désignés depuis
+  `_rels/.rels` puis `_RELS/.rels` (DOCX) : signalés ; témoin sans ces relations : rien ; `isRelsPart` direct.
+- **M2R5-L-5** : cas `_Rels/` ajouté au test de M2R4-L-1 (DOCX).
+- Vérifié sur `3f852ac` seul (copie de travail séparée) : typage, 13 fichiers `tests/unit/formats*` (312 tests) : conformes.
+
+**Suite d'EC-49 : commit suivant.** Fichiers : `src/backend/modules/documents/{package,docx,odt,pptx,xlsx}.ts`,
+`src/core/documents/wordml.ts`, `src/core/documents/odf.ts`, `src/core/presentations/drawingml.ts`,
+`src/core/spreadsheets/xlsx-template.ts`, `src/core/formats/documents.ts`, `docs/formats/MATRICE.md` (régénérée),
+`tests/unit/formats-robustesse-6.test.ts` (message et modèle de l'essai (d)), `tests/unit/formats-robustesse-7.test.ts`
+(nouveau), cette fiche.
+- **M2R5-L-2** : `looksLikeXml` retiré ; `checkNodeBudget` compte **toutes** les entrées du paquet (octets, UTF-16 majoré
+  par ses octets nuls). Tests : DOCX précédé de 64 fins de ligne, de 64 blancs et un caractère, d'un caractère ; trois
+  en-têtes précédés de 64 blancs (total) ; ODT précédé de 64 fins de ligne ; partie UTF-16 avec marque d'ordre (témoin
+  UTF-16 ordinaire lu) ; ODT de liste précédé de 64 fins de ligne (borne du rendu).
+- **M2R5-L-3, M2R5-L-4** : `checkRenderBudget` (estimation) retiré ; **compteur du rendu réel** `RenderBudget`
+  (`wordml.ts`), commun aux quatre moteurs (DOCX, ODF, DrawingML, classeurs XLSX) : texte produit (valeurs insérées,
+  lignes de liste clonées, texte fixe des lignes ajoutées d'un classeur) au plus **50 000 000** de caractères, nœuds
+  produits au plus **4 000 000** ; refus français dès le dépassement. Un paragraphe examiné pour ses emplacements est
+  borné à **2 000 000** de caractères (`checkParagraphChars`, refus avant le découpage caractère par caractère ; la
+  troncature ODF à 1 000 000 des textes lus est inchangée). Borne de cellules alignée dans la déclaration des classeurs :
+  environ 6 nœuds par cellule remplie, soit environ 300 000 cellules par feuille et 650 000 par classeur (XLSX).
+- **M2R5-L-6** : un essai de la borne par adaptateur : DOCX et PPTX (ligne de 1 800 000 caractères × 150 : refusée ;
+  10 : faite), XLSX (100 cellules de 32 000 caractères × 100 : refusée ; 5 : faite), ODT (valeurs répétées, et l'essai
+  (d) existant).
+- Bombes de la revue : 2 000 000 de `{{projet}}` dans un paragraphe (valeur de 200 caractères) : refusé à l'inspection
+  en 0,1 s ; en vingt paragraphes : refusé au rendu par le texte (200 caractères) ou par les nœuds produits
+  (20 caractères). Plausibles acceptés : DOCX de plus de 2 Mo de XML avec 500 lignes, et registre de 5 000 lignes à
+  titres de 1 000 caractères ; XLSX de 125 000 cellules stylées avec 400 lignes ; classeur de 300 000 cellules remplies
+  lu (340 000 : refusé par le budget d'une partie) ; `Candy.otp` réel avec 2 000 lignes dans le modèle de rendu.
+- Mutations rejouées par L (fichier restauré après chacune) : `[^/]+` remis dans `RELS_PART`, puis dans `isRelsPart` ;
+  W2 (`_rels|_RELS` sans drapeau) ; parties sautées selon leur début (trois variantes, dont UTF-16) ; borne de ligne
+  retirée du DOCX, du PPTX, de l'ODT ; texte fixe du XLSX non compté ; valeurs ODT non comptées ; nœuds d'un contrôle
+  DOCX non comptés ; valeurs DOCX non comptées ; borne de texte × 100 ; borne de paragraphe retirée ; borne de texte à
+  500 000 et de nœuds à 100 000 (faux refus) : **toutes détectées**.
+
+**Vérifié** : `npx tsc -p tsconfig.node.json --noEmit` ; `npm run formats:matrice` ; `tests/unit/formats-reels.test.ts`
+(LibreOffice présent) : 41 tests conformes ; `npm run verify` : sortie 0, 123 fichiers (1 ignoré), **1 477 tests**
+(4 ignorés), e2e **61** (1 ignoré). Dépendances inchangées : `npm run licenses` non requis.
+
+**Limites** : un refus du rendu examine chaque caractère produit : une bombe de texte est refusée en 15 s environ
+(DOCX, PPTX, machine de la session) ; mémoire mesurée dans le processus de test (bombe en vingt paragraphes : tas
+d'environ 950 Mo au refus), pas en processus séparé plafonné. Le budget de nœuds compte aussi les parties binaires
+(images, médias) : un média de plusieurs centaines de Mo pourrait l'atteindre ; la taille du fichier est bornée à 50 Mo.
+
+**Non vérifié** : ouverture réelle dans Word, Excel, PowerPoint, Calc, Impress (recette).
+
+**Questions** : aucune.

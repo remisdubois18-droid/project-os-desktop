@@ -1489,7 +1489,12 @@ export class DocumentService {
     }
     let controls: ReadControl[];
     try {
-      controls = adapterFor(target.relative_path).read(this.abs(target.relative_path)).controls;
+      const adapter = adapterFor(target.relative_path);
+      // Format sans relecture des valeurs générées (mission 2 de L) : dit, jamais des divergences inventées.
+      if (!adapter.readsBack) {
+        return { ...head, baseVersion: Number(base.version), divergences: [], unavailable: `La relecture des valeurs d’un document ${adapter.outputExtension} n’est pas prise en charge : comparez le document avec les données dans son éditeur.` };
+      }
+      controls = adapter.read(this.abs(target.relative_path)).controls;
     } catch (e) {
       return { ...head, baseVersion: Number(base.version), divergences: [], unavailable: `Le fichier de la version ${target.version} n’a pas pu être relu : ${e instanceof Error ? e.message : String(e)}` };
     }

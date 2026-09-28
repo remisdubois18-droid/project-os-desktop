@@ -7,7 +7,7 @@ import { useToast } from '../../components/toast';
 
 import { templateExtensions } from '../../../core/formats/matrix';
 
-/** Extensions des modèles pris en charge (déclarations des formats, lot FMT-0) : `.docx`, `.dotx`, `.odt`, `.ott`. */
+/** Extensions des modèles pris en charge, tirées des déclarations des formats (textes, classeurs et présentations). */
 export const TEMPLATE_EXTENSIONS = templateExtensions();
 export const TEMPLATE_FILTERS = [{ name: 'Modèles de document', extensions: TEMPLATE_EXTENSIONS.map((e) => e.slice(1)) }];
 export const isTemplateFile = (path: string) => TEMPLATE_EXTENSIONS.some((e) => path.trim().toLowerCase().endsWith(e));
