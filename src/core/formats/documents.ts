@@ -16,7 +16,7 @@ const PREVIEW_LIMIT = 'Aperçu : texte des paragraphes du corps (F1) ; l’aper�
 const OPENING = 'Ouverture réelle dans Word et LibreOffice non vérifiée (recette Windows).';
 /** Contenu actif des paquets OOXML (relances 2 et 3 de la mission 2). */
 const OOXML_ACTIVE =
-  'Contenu actif : toute partie XML au sens de son type déclaré (noms de parties comparés sans casse, parties de relations dans `_rels/` seulement) ou lue par l’adaptateur est analysée, quel que soit son nom ; les images (`image/*`, SVG compris) ne sont jamais analysées comme XML.';
+  'Contenu actif : toute partie XML (type déclaré `application/xml`, `text/xml` ou `…+xml` au sens de la RFC 7303, noms de parties comparés en casse ASCII, parties de relations dans `_rels/` seulement) ou lue par l’adaptateur est analysée, quel que soit son nom ; les parties binaires (réglages d’impression, objets OLE, polices, classeurs incorporés) et les images ne sont jamais analysées comme XML ; macros, objets incorporés, contrôles ActiveX et feuilles de macros sont aussi repérés par le type de relation et le type déclaré, quel que soit leur chemin.';
 const SHEET_OPENING = 'Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).';
 const SLIDES_OPENING = 'Ouverture réelle dans PowerPoint et LibreOffice Impress non vérifiée (recette Windows).';
 const SHEET_PREVIEW = 'Aperçu : texte des cellules, feuille par feuille, colonnes séparées par « | » (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).';
@@ -34,7 +34,7 @@ const XLSX_OUTSIDE =
 /** Limites connues des métadonnées identifiantes (revue du moment C de la relance 3, R3-L-2 et R3-L-3 ; préexistantes). */
 const METADATA_LIMITS = [
   'Métadonnées : paquets OOXML, parties XML au sens de leur type déclaré (`[Content_Types].xml`, noms sans casse) ; paquets ODF, seules les parties dont le nom finit par `.xml` sont lues (ex. `manifest.rdf` n’est ni lu ni signalé).',
-  'Lecture bornée pour tous les formats : une partie imbriquée sur plus de 256 niveaux est refusée ; une partie ODF de plus de 20 000 000 de caractères de texte (espaces `text:s` lus sur 1 000 caractères au plus) est refusée.',
+  'Lecture bornée pour tous les formats : une partie de plus de 3 000 000 d’éléments XML ou imbriquée sur plus de 256 niveaux est refusée ; une partie ODF de plus de 20 000 000 de caractères de texte (espaces `text:s` lus sur 1 000 caractères au plus) est refusée. Le texte de l’aperçu rendu (listes développées) n’est pas borné.',
   'Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.',
 ];
 
