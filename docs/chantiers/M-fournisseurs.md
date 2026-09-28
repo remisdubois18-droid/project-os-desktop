@@ -5,7 +5,8 @@
   erreur de synchronisation et reprise sont visibles »), UC-40 (« Administrateur : brancher fournisseurs de
   stockage, documents, transcription et IA. Aucun fournisseur n'est rendu obligatoire » : partie stockage et IA dans
   cette mission, transcription aux lots P3 et P4 ; la partie « documents » — adaptateurs de formats, convertisseurs
-  facultatifs — appartient au chantier L), UC-41 (« Utilisateur : utiliser des assistants facultatifs »)
+  facultatifs — appartient au chantier L), UC-41 (« Utilisateur : utiliser des assistants facultatifs ») ; mission 2 : UC-30 (enregistrement audio d'une
+  réunion, sans capture) et UC-31 (transcription)
 - **Décisions du propriétaire** : R-18 et R-19 (`REP-20260927-2150-*`), **R-26** (`REP-20260928-0615-R-26` :
   plateforme extensible et catalogue de connecteurs, un connecteur non testé n'est jamais affiché fonctionnel,
   serveurs simulés sans identifiant), **R-27** (`REP-20260928-0615-R-27` : fournisseurs d'assistants les plus
@@ -81,6 +82,43 @@
 Hors mission : audio et transcription (P3, P4), connecteurs apportés par une extension (après le lot X3 du chantier
 N), contrôle par compte (chantier K), fournisseurs vérifiés sur des comptes réels (recette avec le propriétaire).
 
+## Mission 2 (UC-30, UC-31) — audio et transcription selon R-31, sans capture ni écran de réunion
+
+Moment A du 2026-09-28 : `docs/chantiers/controle/revue-2026-09-28-moment-A-missions2-KLMN.md` (décisions D2-1 à
+D2-10 de la coordination, choix techniques réversibles ; revues publiées dans `docs/chantiers/controle/revues/`).
+Préalables faits : relance 2 intégrée (`e716b89`, `d705e04`) ; contrat, module et module d'interface `recordings`
+pré-câblés vides et inscrits ; `copyFileAtomic` et `sha256File` pré-câblés.
+
+1. **Module `recordings`** : accords tracés (enregistrement, par réunion ; envoi externe, à chaque envoi), notice aux
+   participants (champs, rappel, sans texte juridique), réglages de conservation de l'audio et de la transcription
+   **séparés et sans durée par défaut**, justification, aperçu de ce qui serait supprimé, application explicite tracée
+   (méthodes `recordings.setRetention` et `recordings.applyRetention` : noms fixés, D2-10) ; stockage sous
+   `files/recordings/<réunion>/` par `copyFileAtomic` avec une taille maximale fixée et affichée, noms par
+   `portableFileName` ; métadonnées dans les tables du module, `project_id` enregistré à la création (lu par
+   `meetings.get` via le dispatcher) ; import d'un fichier audio existant (pour tester sans micro) ; pas de pièce
+   jointe de réunion (D2-2).
+2. **Transcription** (D2-7) : types de `src/core/providers/catalog.ts` étendus, jamais réécrits ailleurs ; moteurs
+   **simulés** local et externe pour les tests ; envoi à un moteur externe par une méthode `providers.*` (par exemple
+   `providers.transcribe`) appelée par `recordings` via le dispatcher, accord tracé à chaque envoi ; moteur local
+   seulement « conçu » tant qu'aucun composant n'est évalué (licence, taille) : l'écran le signale.
+3. **Extraction d'actions** par l'assistant « Réunion — actions » existant (P5) : propositions du noyau seulement
+   (`sourceKind: 'ai'`, source = la réunion), circuit unique des sorties d'IA (D2-6) ; une extraction déjà faite pour
+   la même version d'une transcription est signalée avant d'être refaite ; aucune seconde logique d'extraction.
+4. **Cible d'accès** du module (`resolveAccessTarget`) sur sa propre table (D2-2) ; la précision « administration,
+   portée espace » des méthodes de conservation est demandée à K (D2-10) : ta mission n'est intégrée qu'avec elle ;
+   teste en mode individuel en attendant.
+
+- **Hors mission** : capture du micro et panneau de l'écran de réunion (pré-câblage ultérieur de la coordination) ;
+  moteur local réel (mission 3, revue de licence) ; application automatique de la conservation ; affichage des
+  propositions d'IA dans l'écran de la réunion (pré-câblage ultérieur).
+- **Limites à écrire** : seul un moteur externe (testé sur serveur simulé) est activable après la mission ; la
+  transcription reste facultative (R-19) ; un audio peut déjà entrer comme pièce jointe ou document, hors accord et
+  hors conservation (toute passerelle : décision de la coordination) ; appliquer la conservation ne modifie pas une
+  sauvegarde déjà faite (l'écran le dit).
+- **Critères** : rien d'enregistré ni d'envoyé sans accord (tests) ; aucune durée par défaut ; aucun minimum légal
+  codé ; aperçu et trace de l'application ; aucun fragment de clé dans les messages ; comportement en mode équipe
+  décrit ; état « testé sur serveur simulé » prouvé par un test ; `npm run verify` et `npm run licenses`.
+
 ## Fichiers attribués (seuls modifiables)
 
 - `src/core/contracts/api/providers.ts` (méthodes `providers.*` ; pré-câblé vide)
@@ -91,10 +129,14 @@ N), contrôle par compte (chantier K), fournisseurs vérifiés sur des comptes r
   `tests/unit/connectors*.test.ts`, `tests/unit/xlsx-sheet.test.ts`, `tests/integration/connectors*.test.ts`,
   `tests/e2e/connectors*.spec.ts`, `tests/fixtures/connectors/**`, `tests/fixtures/providers/**`,
   `tests/helpers/simulated/**` (serveurs simulés)
+- Mission 2 (UC-30, UC-31) : `src/core/contracts/api/recordings.ts` (méthodes `recordings.*` ; pré-câblé vide),
+  `src/core/recordings/**`, `src/backend/modules/recordings/**`, `src/renderer/features/recordings/**`,
+  `tests/unit/recordings*.test.ts`, `tests/integration/recordings*.test.ts`, `tests/e2e/recordings*.spec.ts`,
+  `tests/fixtures/recordings/**`
 - `docs/chantiers/M-fournisseurs.md`
 
 Tout autre fichier est en lecture seule, en particulier `src/backend/app/secrets.ts`, `src/core/imports/**`, le noyau
-des propositions, `docs/conception/FOURNISSEURS.md` et les registres de modules.
+des propositions, `src/backend/util/files.ts` et `src/backend/util/hash.ts` (`copyFileAtomic`, `sha256File`), le module Réunions, `docs/conception/FOURNISSEURS.md` et les registres de modules.
 
 ## Résultats attendus
 
