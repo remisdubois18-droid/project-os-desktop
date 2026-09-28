@@ -131,8 +131,10 @@ it('transcription en mode équipe (M2R2-K-1) : lecture et écriture → envoi ; 
   expect(audios() - a0).toBe(0);
 });
 
-it('M2R2-K-3 : permission limitée à la réunion (objet) ou au type « réunion » → ses enregistrements et transcriptions ; une autre réunion → refus', async () => {
-  const { meetingId, otherMeetingId, rec, engine, t } = await setup();
+it('M2R2-K-3, M2R3-K-1 : permission limitée à la réunion (objet) ou au type « réunion » → ses enregistrements et transcriptions, pas l’extraction ; une autre réunion → refus', async () => {
+  const { meetingId, otherMeetingId, rec, engine, t, assistant } = await setup();
+  const extraction = { transcriptId: t.id, configId: assistant.id, targetTypeKey: 'action' };
+  const fingerprint = (await app.call('recordings.previewExtraction', extraction)).assistant.fingerprint;
   const meetingType = (await app.call('items.get', { id: meetingId })).typeKey;
   const owner = (await app.call('access.accounts')).find((x) => x.name !== 'Obé')!;
   const scoped = async (name: string, scope: AccessPermission['scope']) => {
@@ -168,4 +170,46 @@ it('M2R2-K-3 : permission limitée à la réunion (objet) ou au type « réunion
   }
   await app.call('access.selectAccount', { accountId: autre.id });
   for (const [label, fn] of calls()) expect((await failure(fn()))?.code, `Aut ${label}`).toBe('FORBIDDEN');
+
+  // Décision M2R3-K-1 : préparer ou envoyer à un assistant reste une permission du projet (l'extraction crée des
+  // propositions dans le projet) ; un compte limité à la réunion ne prépare ni n'extrait, rien n'est envoyé.
+  for (const acc of [obe, tya]) {
+    await app.call('access.selectAccount', { accountId: acc.id });
+    const c0 = chats();
+    const prep = await failure(app.call('recordings.previewExtraction', extraction));
+    expect(prep?.code, `${acc.name} previewExtraction`).toBe('FORBIDDEN');
+    expect(prep!.message).toContain('providers.preview');
+    const run = await app.call('recordings.extractActions', { ...extraction, fingerprint, confirmRepeat: true }).then(
+      (x) => ({ ok: true, outcome: x.run.outcome }),
+      (e: PosError) => ({ ok: false, code: e.code, message: e.message }),
+    );
+    expect(run, `${acc.name} extractActions`).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+    expect(chats() - c0).toBe(0);
+  }
+});
+
+it('M2R3-K-2 (X6) : enregistrement rattaché en base à un autre projet que sa réunion → cible prudente, refus sauf sur tout l’espace', async () => {
+  const { projectId, meetingId, rec, engine } = await setup();
+  const beta = (await app.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' })).id;
+  const owner = (await app.call('access.accounts'))[0]!;
+  const make = async (name: string, permissions: AccessPermission[], scope: { kind: 'workspace' } | { kind: 'project'; projectId: string }) => {
+    await app.call('access.selectAccount', { accountId: owner.id });
+    const acc = await app.call('access.createAccount', { name });
+    const r = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
+    await app.call('access.assign', { accountId: acc.id, roleId: r.id, scope });
+    return acc;
+  };
+  const onMeeting: AccessPermission[] = [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: meetingId } }];
+  const obe = await make('Obé', onMeeting, WS);
+  const lou = await make('Lou', [READS, WRITES], { kind: 'project', projectId });
+  const bea = await make('Béa', [READS, WRITES], { kind: 'project', projectId: beta });
+  const tous = await make('Tous', [READS], WS);
+  // Incohérence simulée : aucune méthode ne la produit (importAudio copie le projet de la réunion).
+  app.currentSession!.db.run('UPDATE recordings SET project_id = ? WHERE id = ?', beta, rec.id);
+  const codes: Record<string, string> = {};
+  for (const acc of [obe, lou, bea, tous]) {
+    await app.call('access.selectAccount', { accountId: acc.id });
+    codes[acc.name] = (await failure(app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id })))?.code ?? 'OK';
+  }
+  expect(codes).toEqual({ Obé: 'FORBIDDEN', Lou: 'FORBIDDEN', Béa: 'FORBIDDEN', Tous: 'OK' });
 });
