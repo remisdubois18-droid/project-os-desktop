@@ -477,3 +477,94 @@ serveurs et fournisseurs réels, Windows : non vérifiés.
 - **LIV-20260928-1145-M reçu** le 2026-09-28 à 11:40Z. Fusion de `origin/claude/cool-curie-c6snmd` (`55974b3`).
   Mission 1 et relances 1, 2 intégrées (`e716b89`, `d705e04`) ; migrations `providers.0001_init` et
   `connectors.0002_transport_politique` figées. Mission 2 (UC-30, UC-31) lue, décisions D2-1 à D2-10.
+
+### 2026-09-28T13:10Z — mission 2 réalisée et vérifiée
+- Commits `89f7a0d` (R3-K, mineurs), `15f716f` (module `recordings`, transcription, textes longs), `e8d3201` (tests),
+  `07f603d` (écran), `55f52b6` (e2e, ADR, M-5) ; fusion de la base `2295ec4` (documentation seule) en `70b0a78`.
+- `npm run verify` et `npm run licenses` verts (détail ci-dessous).
+
+## Mission 2 (LIV-20260928-1145-M) — compte rendu final
+
+**UC couverts** : UC-30 (enregistrement d'une réunion : accord, notice, import d'un audio existant, conservation) et
+UC-31 (transcription par un moteur externe testé sur serveur simulé, extraction d'actions en propositions à valider).
+Hors lot, conformément à la mission : capture du micro, panneau de l'écran de réunion, moteur local réel, conservation
+automatique.
+
+**Fait (vérifié par les tests cités)** :
+- **0 — R3-K** : `connectors.create` de genre `spreadsheet` (ou `calendar`) sans correspondances → `VALIDATION`
+  (`tests/integration/connectors-webdav.test.ts`, « R3-K »).
+- **1 — module `recordings`** (`src/core/contracts/api/recordings.ts`, `src/core/recordings/retention.ts`,
+  `src/backend/modules/recordings/**`) :
+  - accord d'enregistrement par réunion (accordé, refusé, retiré), exigeant une notice et l'information des
+    participants, tracé (auteur, date, notice en vigueur) ; accord d'envoi externe **à chaque envoi** (ADR-M7) ;
+  - notice aux participants rédigée par l'organisation (finalité, responsable, destinataires, contact, autres) :
+    **aucun texte juridique fourni** ;
+  - conservation séparée audio / transcription, **aucune durée par défaut**, justification obligatoire, aperçu à
+    empreinte, application explicite tracée (`recordings.setRetention`, `recordings.previewRetention`,
+    `recordings.applyRetention`) ; aucun minimum légal codé ;
+  - import d'un fichier audio existant (wav, mp3, m4a, aac, ogg, oga, opus, webm, flac ; 500 Mo au plus, affiché) par
+    `copyFileAtomic` sous `files/recordings/<réunion>/` ; refusé sans accord en vigueur ; aucune pièce jointe de
+    réunion ;
+  - projet lu par `meetings.get` via `ctx.app.call` ; cible d'accès résolue sur la table propre
+    (`resolveRecordingsAccessTarget`, testée).
+- **2 — transcription** : types étendus dans `catalog.ts` seulement (`TranscriptionRequest`, `TranscriptionSegment`,
+  `TranscriptionResult`, `transcriptionProtocol`) ; moteur externe (protocole compatible OpenAI `audio/transcriptions`,
+  `src/core/providers/transcription.ts`) « testé sur serveur simulé » ; moteur local **« conçu », non activable**,
+  signalé à l'écran. `providers.transcribe` ne reçoit qu'une référence et un jeton ; **appel direct sans accord
+  tracé refusé** (test « providers.transcribe appelé directement ») ; échec → rien d'enregistré, cause lisible, nouvel
+  accord nécessaire pour réessayer. Limite P5 étendue : textes jusqu'à 200 000 caractères découpés en parties de
+  20 000 (ADR-M10 ; test ≥ 3 parties, 2 propositions fusionnées).
+- **3 — extraction d'actions** par l'assistant P5 existant : propositions du noyau (`sourceKind: 'ai'`, source = la
+  réunion) ; une nouvelle extraction de la même version de transcription est **signalée** et exige
+  `confirmRepeat` (test).
+- **4 — D2-10** : précision « administration, portée espace » demandée à K via M-5 ; les tests tournent en mode
+  individuel (aucun contrôle d'accès actif).
+- **Mineurs** : R2-M-1, R2-M-2, R2-M-4, R2-M-6, R2-M-7 corrigés (`89f7a0d`) ; R2-M-5 : aucune correction nécessaire ;
+  R2-M-3 : laissé en limite (ci-dessous).
+- **Écran** « Enregistrements » (section d'espace) et bouton « Configurer… » du moteur de transcription dans
+  « Fournisseurs » ; « en N parties » dans l'aperçu de l'assistant.
+
+**Fichiers** (tous attribués à M) : `src/core/contracts/api/{providers,recordings}.ts`,
+`src/core/providers/{assistants,catalog,index,protocols,transcription}.ts`, `src/core/recordings/retention.ts`,
+`src/core/connectors/policy.ts`, `src/backend/modules/providers/{http,index,service}.ts`,
+`src/backend/modules/connectors/service.ts`, `src/backend/modules/recordings/{index,migrations,service}.ts`,
+`src/renderer/features/providers/{AssistantsTab,ProvidersPage}.tsx`,
+`src/renderer/features/recordings/{index.tsx,RecordingsPage.tsx,recordings.css}`,
+`tests/helpers/simulated/assistant-server.ts`, `tests/unit/{providers,recordings}.test.ts`,
+`tests/integration/{connectors-webdav,providers-simulated,recordings}.test.ts`, `tests/e2e/recordings.spec.ts`, cette
+fiche. Aucune dépendance ajoutée ; migrations figées non modifiées.
+
+**Commandes et résultats** (Linux, `55f52b6`, puis base fusionnée `70b0a78`, documentation seule) :
+- `npm run verify` → code 0 : 92 fichiers de tests réussis (1 ignoré), **986 tests réussis**, 4 ignorés ; **56
+  parcours e2e réussis** (dont `recordings.spec.ts`).
+- `npm run licenses` → code 0, aucune dépendance ajoutée.
+- `node scripts/controle/check-overlaps.mjs --chantier M` (assemblage `2295ec4`) : « Bloquants nouveaux (0) » ;
+  « Bloquants déjà connus (registre) (0) » ; « À examiner par la revue (0) » ; « Informations (0) » ; « Verdict :
+  vérification incomplète » (A à H et CTRL : « aucune base commune avec l'assemblage »).
+- Critères « rien d'enregistré ni envoyé sans accord » : `tests/integration/recordings.test.ts` (import refusé sans
+  accord, après refus et après retrait ; appel direct de `providers.transcribe` refusé ; jeton à usage unique ; aucune
+  requête reçue par le serveur simulé sans accord) ; clé absente des messages, de la sauvegarde, de l'export et de
+  l'espace (test dédié).
+
+**Mode équipe (décrit, non construit par M)** : les accords, notices et règles sont des données de l'espace, donc
+partagées par la synchronisation de l'espace comme le reste ; chaque accord porte son auteur. Le fichier audio
+accompagne l'espace (`files/recordings/`). Une clé de moteur reste dans le coffre du poste qui l'a saisie (jamais dans
+l'espace) : sur un autre poste, le moteur est « à ressaisir ». Les droits (qui peut accorder, importer, envoyer,
+régler la conservation) relèvent de K (M-5, D2-10) ; tant que K n'a pas ajouté la précision, la règle par défaut
+(portée espace, écriture) s'applique.
+
+**Limites** :
+- Parcours e2e sans coffre réel (`safeStorage`) : aucune clé enregistrable, donc l'envoi, la transcription et
+  l'extraction ne sont prouvés que par les tests d'intégration (coffre de test) ; l'e2e prouve notice, conservation,
+  accord, import, retrait, moteur non activable et aucun envoi.
+- Seul le moteur externe est activable ; moteur local « conçu » (aucun composant évalué : licence, taille, qualité en
+  français). Compatibilité avec un service réel non vérifiée (serveur simulé seulement).
+- Un audio peut déjà entrer dans l'espace hors de ce module (pièce jointe, document) sans accord : non contrôlé ici.
+- La conservation ne modifie pas les sauvegardes déjà faites ; aucune application automatique.
+- `recordings.redeemSendConsent` est appelable par l'API, mais seulement avec un jeton valide, non expiré, non utilisé.
+- R2-M-3 : côté connecteurs, le refus « secret à ressaisir » n'est pas conservé dans la trace (affiché seulement).
+- m6 (listes de modèles paginées : première page seulement) ; masquage des secrets par motifs ; Windows, serveurs
+  réels et coffre réel non vérifiés.
+
+**Questions** : M-5 (`en attente d'une réponse`) — migration `recordings.0001_init` à figer, précision D2-10 à K,
+libellés du journal, documentation partagée.
