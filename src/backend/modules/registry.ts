@@ -14,6 +14,8 @@ import { portfolioModule } from './portfolio';
 import { importsModule } from './imports';
 import { extensionsModule } from './extensions';
 import { connectorsModule } from './connectors';
+import { accessModule } from './access';
+import { providersModule } from './providers';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -29,4 +31,6 @@ export const BACKEND_MODULES: BackendModule[] = [
   importsModule,
   extensionsModule,
   connectorsModule,
+  accessModule,
+  providersModule,
 ];

@@ -10,6 +10,8 @@ import { portfolioFeature } from './portfolio';
 import { importsFeature } from './imports';
 import { extensionsFeature } from './extensions';
 import { connectorsFeature } from './connectors';
+import { accessFeature } from './access';
+import { providersFeature } from './providers';
 import type { CockpitCard, FeatureModule, ProjectTab, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -21,7 +23,9 @@ export const FEATURES: FeatureModule[] = [
   portfolioFeature,
   importsFeature,
   connectorsFeature,
+  providersFeature,
   extensionsFeature,
+  accessFeature,
   historyFeature,
   backupFeature,
 ];

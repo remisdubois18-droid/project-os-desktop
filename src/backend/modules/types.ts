@@ -36,6 +36,13 @@ export interface BeforeMigrateInput {
 /** Étape d'un crochet `beforeMigrate`, telle qu'affichée à l'ouverture. */
 export type BeforeMigrateStep = Pick<WorkspaceOpening, 'phase' | 'detail' | 'doneBytes' | 'totalBytes' | 'currentEntry'>;
 
+/**
+ * Contrôle d'accès d'un appel d'API (décision R-21, pré-câblage du chantier K) : lève une erreur (`FORBIDDEN` avec
+ * un message qui dit quelle permission manque) pour refuser ; ne rend rien pour accepter. Appelé après la validation
+ * des paramètres, avant le gestionnaire. Doit être rapide (lecture seule).
+ */
+export type ApiGuard = (call: { method: string; params: unknown }) => void | Promise<void>;
+
 export interface ModuleContext {
   app: BackendApp;
   /** Session de l'espace ouvert ; lève WORKSPACE_NOT_OPEN sinon. */
@@ -77,6 +84,12 @@ export interface BackendModule {
    * EC-16) : même règle que l'écran du module, lecture seule. Colonne inconnue du module : `{}`.
    */
   viewColumnValues?(session: WorkspaceSession, project: Project, definition: MethodDefinition, column: string): Record<string, ModuleCell>;
+  /**
+   * Contrôle d'accès fourni par le module (pré-câblage du 2026-09-28 pour le chantier K, décision R-21) : appelé pour
+   * chaque appel d'API de tous les modules. Sans module qui en fournit, tout est permis (état actuel : usage
+   * individuel, aucun compte).
+   */
+  guardApi?(ctx: ModuleContext): ApiGuard;
 }
 
 /** Contrôleurs des blocs de modules d'une définition de méthode, par identifiant de module. */
