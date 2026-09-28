@@ -22,8 +22,9 @@ export interface CapabilityPrecision {
   /** Motif d'une méthode **toujours permise** (liste courte et justifiée). */
   always?: string;
   /**
-   * Paramètres qui désignent un fichier source copié ou lu par la méthode (relance 3, R2-K-5) : chacun est aussi contrôlé
-   * comme « Ouvrir un fichier de l'espace » (fichier d'un élément non lisible refusé ; fichier hors de l'espace permis).
+   * Paramètres qui désignent un fichier source copié ou lu par la méthode (R2-K-5, M2-K-1) : chacun doit aussi être
+   * couvert par une lecture de l'élément dont il dépend (selon son dossier) ou par « Ouvrir un fichier de l'espace »
+   * (`fileReaders`, module `access`) ; un fichier hors de l'espace reste permis.
    */
   sources?: string[];
 }
@@ -57,8 +58,10 @@ export const ACCESS_GROUPS: AccessGroup[] = [
   { key: 'imports', label: 'Imports' },
   { key: 'extensions', label: 'Extensions' },
   { key: 'connectors', label: 'Connecteurs' },
+  { key: 'providers', label: 'Fournisseurs et assistants' },
   { key: 'files', label: 'Fichiers de l’espace' },
   { key: 'access', label: 'Comptes et droits' },
+  { key: 'sync', label: 'Point de synchronisation de l’équipe' },
   { key: DEFAULT_GROUP, label: 'Méthodes sans précision (règle par défaut)' },
 ];
 
@@ -276,6 +279,15 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'extensions.uninstall': a('Désinstaller une extension', 'extensions'),
   'extensions.origins': r('Lire l’origine des contributions', 'extensions', WS, { anyScope: true }),
   'extensions.create': w('Créer une extension à partager', 'extensions'),
+  // Mission 2 (relance 1) : méthodes de N (extensions qui exécutent du code, R-29) ; accords au niveau de l'espace (D2-9).
+  'extensions.isolation': always('Disponibilité de l’isolation sur ce poste', 'extensions', 'Information sur ce poste, sans rien exécuter ni lire des données de l’espace.'),
+  'extensions.policy': r('Lire la politique de signature des extensions', 'extensions'),
+  'extensions.activity': r('Lire l’activité d’une extension', 'extensions'),
+  'extensions.grant': a('Accorder une permission à une extension', 'extensions'),
+  'extensions.revoke': a('Retirer une permission à une extension', 'extensions'),
+  'extensions.setPolicy': a('Régler la politique de signature des extensions', 'extensions'),
+  'extensions.run': w('Exécuter une extension', 'extensions'),
+  'extensions.stop': w('Arrêter une extension', 'extensions'),
 
   /* ---------------------------------------------------------------- Connecteurs */
   'connectors.list': r('Lister les connexions', 'connectors', optProject()),
@@ -288,6 +300,38 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'connectors.apply': w('Appliquer une synchronisation', 'connectors', entity()),
   'connectors.syncs': r('Lister les synchronisations', 'connectors', entity('connectionId')),
   'connectors.getSync': r('Lire une synchronisation', 'connectors', entity()),
+  // Mission 2 (demande M-2, REP-20260928-0900-M-2) : portée « projet » de la connexion ; réglages en administration.
+  'connectors.catalog': r('Lire le catalogue des connecteurs', 'connectors', WS, { anyScope: true }),
+  'connectors.setSecret': a('Enregistrer le secret d’une connexion (coffre du poste)', 'connectors', entity()),
+  'connectors.clearSecret': a('Effacer le secret d’une connexion', 'connectors', entity()),
+  'connectors.setPolicy': a('Régler la politique d’une connexion', 'connectors', entity()),
+  'connectors.testRemote': w('Tester une connexion distante', 'connectors', entity()),
+  'connectors.run': w('Exécuter une connexion distante', 'connectors', entity()),
+
+  /* ---------------------------------------------------------------- Fournisseurs et assistants (M, mission 2) */
+  'providers.catalog': r('Lire le catalogue des fournisseurs', 'providers', WS, { anyScope: true }),
+  'providers.list': r('Lister les fournisseurs configurés', 'providers', WS, { anyScope: true }),
+  'providers.get': r('Lire un fournisseur configuré', 'providers', WS, { anyScope: true }),
+  'providers.create': a('Configurer un fournisseur', 'providers'),
+  'providers.update': a('Modifier un fournisseur', 'providers'),
+  'providers.archive': a('Archiver un fournisseur', 'providers'),
+  'providers.setKey': a('Enregistrer la clé d’un fournisseur (coffre du poste)', 'providers'),
+  'providers.clearKey': a('Effacer la clé d’un fournisseur', 'providers'),
+  'providers.enable': a('Activer un fournisseur', 'providers'),
+  'providers.disable': a('Désactiver un fournisseur', 'providers'),
+  'providers.test': w('Tester un fournisseur', 'providers'),
+  'providers.preview': r('Préparer une demande à un assistant', 'providers', project()),
+  'providers.run': w('Envoyer une demande à un assistant (propositions)', 'providers', project()),
+  'providers.runs': r('Lister les demandes à un assistant', 'providers', optProject()),
+
+  /* ---------------------------------------------------------------- Point de synchronisation (K, mission 2) */
+  'sync.status': r('Voir le point de synchronisation de l’équipe', 'sync', WS, { anyScope: true }),
+  'sync.profiles': r('Lire les profils d’hébergement', 'sync', WS, { anyScope: true }),
+  'sync.configure': a('Configurer le point de synchronisation', 'sync'),
+  'sync.forget': a('Oublier le point de synchronisation', 'sync'),
+  'sync.setToken': always('Enregistrer son jeton du point sur ce poste', 'sync', 'Concerne le coffre de ce poste seulement (jeton propre au poste), jamais les données de l’espace.', 'write'),
+  'sync.clearToken': always('Effacer son jeton du point sur ce poste', 'sync', 'Concerne le coffre de ce poste seulement, jamais les données de l’espace.', 'write'),
+  'sync.test': r('Essayer la connexion au point', 'sync', WS, { anyScope: true }),
 
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),
@@ -354,7 +398,9 @@ export function catalogEntries(rules: Map<string, CapabilityRule>): CapabilityEn
     nature: rule.nature,
     group: rule.group,
     groupLabel: groupLabel(rule.group),
-    scopeText: rule.anyScope ? `${targetRuleText(rule.target)} (accordée par une permission sur n’importe quelle portée)` : targetRuleText(rule.target),
+    scopeText:
+      (rule.anyScope ? `${targetRuleText(rule.target)} (accordée par une permission sur n’importe quelle portée)` : targetRuleText(rule.target)) +
+      (rule.sources?.length ? ` ; fichier source (${rule.sources.join(', ')}) : couvert par une lecture de l’élément dont il dépend, ou hors de l’espace` : ''),
     status: rule.status,
     ...(rule.always ? { alwaysReason: rule.always } : {}),
   }));

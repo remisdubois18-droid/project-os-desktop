@@ -153,7 +153,13 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 
 ## ADR-0012 — Synchronisation : journal d'opérations propre au produit (chantier K, ADR-K3)
 
-- Date : 2026-09-28 · Statut : **Proposée** (conception seulement, lots C3 à C5). Détail : fiche K, ADR-K3.
+- Date : 2026-09-28 · Statut : **Acceptée en partie** : squelette intégré le 2026-09-28 (`367ac74`, mission 2 de K) ;
+  réplication (lots C3 à C5) non faite. Détail : fiche K, ADR-K3.
+- Mise à jour du 2026-09-28 (mission 2 de K) : capture de l'appel d'API validé à `record()`, rejoué par le dispatcher
+  sous le compte auteur (les jeux de modifications SQLite sont écartés : ils contournent les transitions et le contrôle
+  d'accès, K-9) ; horodatage logique hybride dans `src/core/sync/` ; point dans un processus séparé
+  (`src/backend/sync-server/`), jeton de 24 caractères au moins dans le coffre du poste ; **HTTPS toujours exigé hors de
+  la boucle locale** (décision de la coordination, M2-K-2) ; aucun identifiant de poste créé (proposition EC-46).
 - Recommandation : journal d'opérations dérivé de l'historique, horodatage logique hybride, revalidation par
   l'autorité avec les mêmes services et la même décision d'accès, conflits présentés et arbitrés ; tables propres au
   poste jamais répliquées. Bibliothèques de réplication évaluées sur le papier, aucune adoptée (licences à vérifier).
@@ -224,3 +230,19 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   la fenêtre principale et de l'application.
 - Limites : évasion par code natif non essayée (lot X4) ; bac à sable setuid non pris en charge par la sonde ;
   Windows : non vérifié.
+
+## ADR-0018 — Enregistrements et transcription selon R-31 (chantier M, ADR-M7 à M10)
+
+- Date : 2026-09-28 · Statut : **Acceptée** (choix techniques réversibles du chantier M, consignés par la coordination
+  à son intégration ; implémentés, intégrés `f523345`). Détail : `docs/chantiers/M-fournisseurs.md`, ADR-M7 à M10.
+- Décision : module `recordings` à tables propres (`recordings.0001_init`) ; audio copié sous `files/recordings/<réunion>/`
+  par `copyFileAtomic` (flux, empreinte, taille maximale) ; accord d'enregistrement par réunion et accord d'envoi à
+  chaque envoi, tracés ; l'envoi externe passe par `providers.transcribe` (dispatcher), qui exige un jeton d'accord à
+  usage unique et à durée limitée, lié à l'enregistrement, à la réunion et au moteur ; aucun envoi tant que l'accord
+  d'enregistrement est retiré (suite de R-31) ; conservation de l'audio et de la transcription en deux règles
+  séparées, **sans durée par défaut**, appliquées explicitement avec aperçu et trace ; transcription effacée écrasée
+  dans la base (effacement sécurisé de la coordination) ; extraction d'actions par l'assistant P5 en propositions du
+  noyau (D2-6), textes longs découpés ; moteur local seulement « conçu ».
+- Limites : capture du micro et panneau de réunion hors mission ; moteur local réel (mission 3, revue de licence) ;
+  fichier audio supprimé par le système de fichiers (octets non écrasés) ; une sauvegarde déjà faite n'est pas modifiée ;
+  méthodes `recordings.*` sous la règle d'accès par défaut jusqu'aux précisions de K (D2-10 révisée).
