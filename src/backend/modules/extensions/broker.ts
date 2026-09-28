@@ -2,7 +2,10 @@
  * Courtier de capacités d'une exécution d'extension (R-17, lot X2 ; ADR-N2 de la fiche du chantier N) : seul canal du
  * code isolé vers l'application. Pour chaque appel, dans cet ordre : jeton de l'exécution active, forme de l'appel,
  * limites, capacité connue du catalogue, état de l'extension, permission demandée par la version exécutée ET accordée
- * (relue en base à chaque appel : un retrait est effectif immédiatement), portée (projet, types d'objets). Les lectures
+ * (relue en base à chaque appel : un retrait est effectif immédiatement), portée dans le modèle UNIQUE du produit
+ * (`AccessScope` et `scopeCovers` du chantier K, CH-35 : une portée « type » ou « objet » ne couvre pas la fiche du
+ * projet), compte inchangé depuis le début de l'exécution. Un objet hors portée et un objet absent reçoivent la même
+ * réponse. Les appels refusés comptent dans la limite d'appels. Les lectures
  * passent par l'API (`app.call`) : le contrôle d'accès du compte (chantier K) s'applique aussi. Chaque appel, accepté ou
  * refusé, est tracé (`extension_calls`). Lecture seule en X2 : aucune capacité d'écriture n'existe.
  */
@@ -10,7 +13,9 @@ import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import type { Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
-import { allowedTypes, capabilityPermission, scopeAllows, type ExtensionRunLimits, type GrantScopeFacts } from '../../../core/extensions';
+import { intersectScope, scopeCovers, type EffectiveScope } from '../../../core/access';
+import type { AccessScope } from '../../../core/contracts/api/access';
+import { capabilityPermission, type ExtensionRunLimits } from '../../../core/extensions';
 import type { BackendApp } from '../../app/backend-app';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -32,9 +37,11 @@ const CallSchema = z.strictObject({
 
 interface GrantRow {
   id: string;
-  project_id: string | null;
-  object_types: string | null;
+  scope: string;
 }
+
+/** Réponse identique pour un objet absent et un objet hors portée : l'existence n'est pas révélée. */
+const UNAVAILABLE_ITEM = 'Objet introuvable ou hors du périmètre accordé : l’appel est refusé.';
 
 export interface BrokerStats {
   calls: number;
@@ -69,7 +76,7 @@ export class RunBroker {
   constructor(
     private readonly app: BackendApp,
     private readonly s: WorkspaceSession,
-    readonly run: { id: string; extensionId: string; version: string; permissions: string[]; token: string; limits: ExtensionRunLimits },
+    readonly run: { id: string; extensionId: string; version: string; permissions: string[]; token: string; limits: ExtensionRunLimits; actorId: string },
     /** Appelé quand une limite du courtier est atteinte : l'exécution doit être arrêtée. */
     private readonly onLimit: (message: string) => void,
   ) {}
@@ -99,7 +106,12 @@ export class RunBroker {
       const call = parsed.data;
       if (!this.tokenMatches(call.token)) throw new Refusal('token', 'Jeton de capacité inconnu ou d’une autre exécution : l’appel est refusé.');
       if (!this.active) throw new Refusal('token', `Jeton d’une exécution terminée ou arrêtée (${this.closedReason || 'fin de l’exécution'}) : l’appel est refusé.`);
-      if (this.stats.calls >= this.run.limits.maxCalls) {
+      if (this.s.actor.id !== this.run.actorId) {
+        this.onLimit('changement de compte pendant l’exécution');
+        throw new Refusal('account', 'Le compte a changé pendant l’exécution : elle est arrêtée.');
+      }
+      // Appels acceptés ET refusés comptent : des refus en série ne contournent pas la limite.
+      if (this.stats.calls + this.stats.refused >= this.run.limits.maxCalls) {
         this.onLimit(`Limite de ${this.run.limits.maxCalls} appels par exécution atteinte : exécution arrêtée.`);
         throw new Refusal('limit', `Limite de ${this.run.limits.maxCalls} appels par exécution atteinte.`);
       }
@@ -144,20 +156,35 @@ export class RunBroker {
     return a.length === b.length && timingSafeEqual(a, b);
   }
 
-  /** Portées des accords en vigueur, relues en base (jamais mises en cache). */
-  private scopes(permission: string): GrantScopeFacts[] {
+  /** Portées des accords en vigueur, relues en base (jamais mises en cache), dans le modèle de K. */
+  private scopes(permission: string): EffectiveScope[] {
     return this.s.db
-      .all<GrantRow>('SELECT id, project_id, object_types FROM extension_grants WHERE extension_id = ? AND permission = ? AND revoked_at IS NULL', this.run.extensionId, permission)
-      .map((g) => ({ projectId: g.project_id, objectTypes: g.object_types === null ? null : parseJson<string[]>(g.object_types, []) }));
+      .all<GrantRow>('SELECT id, scope FROM extension_grants WHERE extension_id = ? AND permission = ? AND revoked_at IS NULL', this.run.extensionId, permission)
+      .flatMap((g) => {
+        const scope = parseJson<AccessScope | null>(g.scope, null);
+        const effective = scope ? intersectScope({ kind: 'workspace' }, scope) : null;
+        return effective ? [effective] : [];
+      });
   }
 
-  private async perform(capability: string, p: Record<string, unknown>, scopes: GrantScopeFacts[], setTarget: (t: string) => void): Promise<unknown> {
+  private async perform(capability: string, p: Record<string, unknown>, scopes: EffectiveScope[], setTarget: (t: string) => void): Promise<unknown> {
     const outOfScope = () => new Refusal('scope', 'Donnée hors du périmètre accordé : l’appel est refusé.');
+    const covers = (target: { projectId: string; typeKey?: string; objectId?: string }) => scopes.some((s) => scopeCovers(s, target));
+    /** Une portée peut-elle couvrir quelque chose dans ce projet (et ce type, s'il est demandé) ? Décidé par `scopeCovers`. */
+    const reachable = (projectId: string, typeKey?: string) =>
+      scopes.some((s) =>
+        scopeCovers(s, {
+          projectId,
+          typeKey: typeKey ?? (s.kind === 'type' ? s.typeKey : undefined),
+          objectId: s.kind === 'object' ? s.objectId : undefined,
+        }),
+      );
     switch (capability) {
       case 'projects.get': {
         const projectId = p.projectId as string;
         setTarget(`projet ${projectId}`);
-        if (!scopes.some((s) => scopeAllows(s, { projectId }))) throw outOfScope();
+        // Fiche du projet : comportement de K — seule une portée « espace » ou « projet » la couvre.
+        if (!covers({ projectId })) throw outOfScope();
         const detail = await this.app.call('projects.get', { id: projectId });
         return projectView(detail.project);
       }
@@ -165,19 +192,22 @@ export class RunBroker {
         const projectId = p.projectId as string;
         const asked = p.typeKeys as string[] | undefined;
         setTarget(`objets du projet ${projectId}${asked ? ` (types ${asked.join(', ')})` : ''}`);
-        const allowed = allowedTypes(scopes, projectId);
-        if (allowed !== null && allowed.length === 0) throw outOfScope();
-        if (asked && allowed !== null && asked.some((t) => !allowed.includes(t))) throw outOfScope();
-        const typeKeys = asked ?? allowed ?? undefined;
-        const items = await this.app.call('items.list', { projectId, ...(typeKeys ? { typeKeys } : {}) });
-        // Double contrôle : aucun objet hors portée ne sort, quel que soit le filtrage de l'API.
-        return items.filter((i) => i.deletedAt === null && scopes.some((s) => scopeAllows(s, { projectId: i.projectId, typeKey: i.typeKey }))).map(itemView);
+        if (asked ? asked.some((t) => !reachable(projectId, t)) : !reachable(projectId)) throw outOfScope();
+        const items = await this.app.call('items.list', { projectId, ...(asked ? { typeKeys: asked } : {}) });
+        // Aucun objet hors portée ne sort, quel que soit le filtrage de l'API.
+        return items.filter((i) => i.deletedAt === null && covers({ projectId: i.projectId, typeKey: i.typeKey, objectId: i.id })).map(itemView);
       }
       case 'items.get': {
         const id = p.id as string;
         setTarget(`objet ${id}`);
-        const item = await this.app.call('items.get', { id });
-        if (item.deletedAt !== null || !scopes.some((s) => scopeAllows(s, { projectId: item.projectId, typeKey: item.typeKey }))) throw outOfScope();
+        let item: Item;
+        try {
+          item = await this.app.call('items.get', { id });
+        } catch (e) {
+          if (PosError.is(e) && e.code === 'NOT_FOUND') throw new Refusal('unavailable', UNAVAILABLE_ITEM);
+          throw e;
+        }
+        if (item.deletedAt !== null || !covers({ projectId: item.projectId, typeKey: item.typeKey, objectId: item.id })) throw new Refusal('unavailable', UNAVAILABLE_ITEM);
         return itemView(item);
       }
       default:

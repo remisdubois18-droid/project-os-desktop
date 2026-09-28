@@ -1,4 +1,7 @@
 // Démonstration (parcours positif) : lecture des objets accordés d'un projet, par le seul canal du courtier.
-const project = await pos.call('projects.get', { projectId: input.projectId });
+// L'accord porte sur un type d'objet (modèle de portée de K) : la fiche du projet n'est pas couverte, sa lecture est refusée.
+let project;
+try { project = (await pos.call('projects.get', { projectId: input.projectId })).name; }
+catch (e) { project = { refused: e.code }; }
 const items = await pos.call('items.list', { projectId: input.projectId });
-return { project: project.name, items: items.map((i) => ({ type: i.typeKey, title: i.title })) };
+return { project, items: items.map((i) => ({ type: i.typeKey, title: i.title })) };

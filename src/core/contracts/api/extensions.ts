@@ -20,6 +20,7 @@
 import { z } from 'zod';
 import type { Timestamp } from '../entities';
 import type { MethodStatus } from '../method';
+import { accessScopeSchema, type AccessScope } from './access';
 import { type ModuleApi } from './common';
 
 const pathSchema = z.string().min(1).max(4096);
@@ -27,12 +28,11 @@ const extensionIdSchema = z.string().min(1).max(120);
 const reasonSchema = z.string().trim().min(1, 'Indiquez un motif.').max(1000);
 const entityIdSchema = z.string().min(1).max(64);
 const fingerprintSchema = z.string().regex(/^[0-9a-f]{64}$/, 'Empreinte de clé attendue (64 caractères hexadécimaux).');
-/** Portée d'un accord : projet (`null` = tous les projets de l'espace) et types d'objets (`null` = tous). */
-const grantScopeSchema = z.strictObject({
-  projectId: entityIdSchema.nullable(),
-  objectTypes: z.array(z.string().min(1).max(120)).min(1).max(50).nullable(),
-});
-const grantInputSchema = z.strictObject({ permission: z.string().min(1).max(64), scope: grantScopeSchema });
+/**
+ * Accord : permission et portée, dans le modèle de portée UNIQUE du produit (`AccessScope`, chantier K, CH-35) :
+ * tout l'espace, un projet, un type d'objet (éventuellement d'un projet) ou un objet. Toujours choisie explicitement.
+ */
+const grantInputSchema = z.strictObject({ permission: z.string().min(1).max(64), scope: accessScopeSchema });
 
 /** Nature d'une contribution de contenu (v1). Toute autre nature est refusée à l'inspection. */
 export const EXTENSION_CONTRIBUTION_KINDS = ['method', 'template'] as const;
@@ -123,16 +123,12 @@ export interface ExtensionPermissionRequest {
   granted: boolean;
 }
 
-export interface ExtensionGrantScope {
-  projectId: string | null;
-  objectTypes: string[] | null;
-}
-
 /** Accord d'une permission (explicite, révocable, tracé). */
 export interface ExtensionGrant {
   id: string;
   permission: string;
-  scope: ExtensionGrantScope;
+  /** Portée, dans le modèle de K (`AccessScope`). */
+  scope: AccessScope;
   /** Libellé lisible de la portée. */
   scopeText: string;
   /** Version de l'extension au moment de l'accord. */
