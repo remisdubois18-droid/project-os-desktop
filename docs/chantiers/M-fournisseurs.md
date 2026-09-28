@@ -542,8 +542,8 @@ fiche. Aucune dépendance ajoutée ; migrations figées non modifiées.
   « Bloquants déjà connus (registre) (0) » ; « À examiner par la revue (0) » ; « Informations (0) » ; « Verdict :
   vérification incomplète » (A à H et CTRL : « aucune base commune avec l'assemblage »).
 - Critères « rien d'enregistré ni envoyé sans accord » : `tests/integration/recordings.test.ts` (import refusé sans
-  accord, après refus et après retrait ; appel direct de `providers.transcribe` refusé ; jeton à usage unique ; aucune
-  requête reçue par le serveur simulé sans accord) ; clé absente des messages, de la sauvegarde, de l'export et de
+  accord, après refus et après retrait ; appel direct de `providers.transcribe` refusé ; aucune requête reçue par le
+  serveur simulé sans accord) ; clé absente des messages, de la sauvegarde, de l'export et de
   l'espace (test dédié).
 
 **Mode équipe (décrit, non construit par M)** : les accords, notices et règles sont des données de l'espace, donc
@@ -562,6 +562,8 @@ régler la conservation) relèvent de K (M-5, D2-10) ; tant que K n'a pas ajout�
 - Un audio peut déjà entrer dans l'espace hors de ce module (pièce jointe, document) sans accord : non contrôlé ici.
 - La conservation ne modifie pas les sauvegardes déjà faites ; aucune application automatique.
 - `recordings.redeemSendConsent` est appelable par l'API, mais seulement avec un jeton valide, non expiré, non utilisé.
+  L'expiration (15 min) et l'usage unique sont appliqués par le code (`expires_at`, `used_at`) mais **non testés** : le
+  jeton n'est jamais rendu à l'appelant, le test ne peut pas le rejouer.
 - R2-M-3 : côté connecteurs, le refus « secret à ressaisir » n'est pas conservé dans la trace (affiché seulement).
 - m6 (listes de modèles paginées : première page seulement) ; masquage des secrets par motifs ; Windows, serveurs
   réels et coffre réel non vérifiés.
