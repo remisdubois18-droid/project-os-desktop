@@ -106,6 +106,10 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
   await page.getByLabel('Pour').selectOption({ label: 'Projet « Alpha »' });
   await expect(table.locator('tr[data-method="items.create"]')).toContainText('accordée');
   await expect(table.locator('tr[data-method="items.create"]')).toContainText('rôle « Lecteur contributeur »');
+  // Règles et limites du contrôle, affichées avec l'aperçu (revue R1-K-12).
+  await page.getByText('Règles et limites du contrôle des droits').click();
+  await expect(page.locator('.access-notices')).toContainText('Pas d’élévation de privilèges');
+  await expect(page.locator('.access-notices')).toContainText('Écritures indirectes');
   await shot(page, 'access-03-apercu');
 
   // Relance : espace rouvert, compte choisi et droits conservés.
