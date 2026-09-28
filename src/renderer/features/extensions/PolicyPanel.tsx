@@ -7,7 +7,10 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import type { AccessScope } from '../../../core/contracts/api/access';
+import { EXTENSION_PERMISSIONS, isUnscopedPermission } from '../../../core/extensions/permissions';
 import { formatFingerprint } from '../../../core/extensions/signature';
+import { EMPTY_SCOPE, ScopeFields, toScope, type ScopeDraft } from './CodePanel';
 
 export function PolicyPanel() {
   const toast = useToast();
@@ -17,13 +20,27 @@ export function PolicyPanel() {
   const [fingerprint, setFingerprint] = useState('');
   const [name, setName] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
+  const projects = useQuery(() => call('projects.list'), []);
+  const [ceilPermission, setCeilPermission] = useState('');
+  const [ceilScope, setCeilScope] = useState<ScopeDraft>(EMPTY_SCOPE);
+  const projectName = (id: string) => projects.data?.find((p) => p.id === id)?.name ?? id;
+  const scopeLabel = (sc: AccessScope) =>
+    sc.kind === 'workspace'
+      ? 'tout l’espace'
+      : sc.kind === 'project'
+        ? `le projet « ${projectName(sc.projectId)} »`
+        : sc.kind === 'type'
+          ? `les objets de type « ${sc.typeKey} »${sc.projectId ? ` du projet « ${projectName(sc.projectId)} »` : ''}`
+          : `l’objet ${sc.objectId}`;
+  const ceiling = policy.data?.ceiling ?? null;
+  const saveCeiling = (next: { permission: string; scope: AccessScope }[] | null) => save({ requireSignature: require, approvedPublishers: approved, ceiling: next });
   useEffect(() => {
     if (policy.data) {
       setRequire(policy.data.requireSignature);
       setApproved(policy.data.approvedPublishers);
     }
   }, [policy.data]);
-  const save = async (next: { requireSignature: boolean; approvedPublishers: { fingerprint: string; name: string }[] }) => {
+  const save = async (next: { requireSignature: boolean; approvedPublishers: { fingerprint: string; name: string }[]; ceiling?: { permission: string; scope: AccessScope }[] | null }) => {
     setError(null);
     try {
       await call('extensions.setPolicy', next);
@@ -86,6 +103,64 @@ export function PolicyPanel() {
         >
           Approuver l’éditeur
         </Button>
+      </div>
+      <h4>Plafond des accords</h4>
+      <p className="small muted">
+        Le plafond limite ce qui peut être accordé aux extensions de cet espace ; un accord existant hors du plafond n’ouvre plus rien. Sans plafond, seules
+        les permissions demandées et accordées explicitement comptent.
+      </p>
+      {ceiling === null ? (
+        <p>
+          Aucun plafond. <Button size="sm" onClick={() => void saveCeiling([])}>Fixer un plafond (vide : aucune permission)</Button>
+        </p>
+      ) : (
+        <>
+          {ceiling.length === 0 && <p className="small">Plafond vide : aucune permission ne peut être accordée.</p>}
+          <ul aria-label="Plafond des accords">
+            {ceiling.map((c, i) => (
+              <li key={i}>
+                {c.permission} — {scopeLabel(c.scope)}{' '}
+                <Button size="sm" onClick={() => void saveCeiling(ceiling.filter((_, k) => k !== i))}>
+                  Retirer
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <div className="extension-actions">
+            <select aria-label="Permission du plafond" value={ceilPermission} onChange={(e) => setCeilPermission(e.target.value)}>
+              <option value="">— Permission —</option>
+              {EXTENSION_PERMISSIONS.filter((p) => p.available).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label} ({p.id})
+                </option>
+              ))}
+            </select>
+            {ceilPermission && !isUnscopedPermission(ceilPermission) && (
+              <ScopeFields idPrefix="ceiling" projects={projects.data ?? []} value={ceilScope} onChange={setCeilScope} />
+            )}
+            <Button
+              size="sm"
+              disabled={!ceilPermission || (!isUnscopedPermission(ceilPermission) && !toScope(ceilScope))}
+              onClick={() => {
+                const scope: AccessScope = isUnscopedPermission(ceilPermission) ? { kind: 'workspace' } : toScope(ceilScope)!;
+                void saveCeiling([...ceiling, { permission: ceilPermission, scope }]).then(() => {
+                  setCeilPermission('');
+                  setCeilScope(EMPTY_SCOPE);
+                });
+              }}
+            >
+              Ajouter au plafond
+            </Button>
+            <Button size="sm" onClick={() => void saveCeiling(null)}>
+              Retirer le plafond
+            </Button>
+          </div>
+        </>
+      )}
+      <div className="banner banner-info">
+        Réseau : le courtier limite une extension aux hôtes déclarés et accordés, mais il ne peut pas vérifier ce qu’elle fait des données envoyées, ni
+        qu’elle n’utilise pas un service d’intelligence artificielle. Une sortie d’IA destinée à l’état officiel doit passer par une proposition validée
+        par une personne : n’accordez le réseau qu’à une extension de confiance.
       </div>
     </details>
   );

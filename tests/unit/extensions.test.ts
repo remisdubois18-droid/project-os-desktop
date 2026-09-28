@@ -322,7 +322,6 @@ describe('relance du moment C', () => {
             remarks: [
               { code: 'images', message: 'Le modèle contient des images (logo possible).' },
               { code: 'identifying_metadata', message: 'Métadonnées identifiantes présentes.' },
-              { code: 'active_content', message: 'Contenu actif.' },
             ],
             identifying: [],
           }, readError: null, existingTemplateId: null }],
@@ -332,8 +331,8 @@ describe('relance du moment C', () => {
       ['info', 'template_notice', 't1'],
     ]);
     expect(plan.findings[0]!.message).toContain('État inatteignable.');
-    // Relance 2 : seules les images sont reprises ; contenu actif (constat bloquant à part) et métadonnées (copie
-    // anonymisée) ne sont pas répétés.
+    // Relance 2 : seules les images sont reprises ; métadonnées (copie anonymisée) non répétées. Une remarque
+    // `active_content` est, elle, un constat bloquant (tests/unit/extensions-code.test.ts, LIV-20260928-1410-N).
     expect(plan.findings[1]!.message).toContain('images');
     expect(plan.contributions.map((c) => c.action)).toEqual(['add', 'add']);
   });
