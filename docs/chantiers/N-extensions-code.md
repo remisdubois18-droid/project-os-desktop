@@ -443,8 +443,9 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   **Limites écrites (M2R1-N-5)** : un dialogue du système ne se ferme pas par programme ; après l'abandon du choix
   (120 s) ou l'arrêt de l'exécution, il reste affiché, et le fichier choisi ensuite n'est jamais lu ; un nouvel appel peut
   ouvrir un second dialogue. Une exécution peut occuper un des 4 emplacements simultanés jusqu'à environ 10 s de calcul
-  + 3 × 120 s d'attente ; le calcul reste borné. Message d'arrêt : « (10 s de calcul, attente du choix non comptée) »
-  après une pause mesurée, sinon « (10 s) » (temps écoulé, mesure absente).
+  + 3 × 120 s d'attente ; le calcul reste borné. Message d'arrêt exact (M2R2-N-2) : « (10 s) » sans attente décomptée ;
+  « (10 s, attente du choix non comptée) » après une pause mesurée ; « mesure du calcul perdue pendant l'attente du
+  choix, processus arrêté par prudence » si la mesure disparaît pendant la pause.
 - **Capacités à effet** (M2-N-6) : `proposals.create`, `network.fetch` ; accord retiré ou exécution arrêtée pendant
   l'appel : journal « Effectué, résultat retenu » (`allowed`, code `result_withheld`), résultat non transmis.
 - **`files.choose`** : `shell.chooseFile` existant (dialogue du système ; titre préfixé du nom de l'extension) ;
@@ -472,7 +473,9 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   messages de l'hôte (64 Kio), pour un refus clair du courtier plutôt qu'un arrêt du processus (M2-N-10) ; longueur
   annoncée (`Content-Length`) pour tout corps connu (M2-N-9). Paramètres d'un appel (corps et en-têtes) : **48 Kio en
   JSON** au plus (`CALL_PARAMS_MAX_BYTES`, M2R1-N-4), refus clair `limit` par le code d'appel du processus isolé avant
-  l'envoi et par le courtier ; un code qui contourne le code d'appel et dépasse 64 Kio arrête son propre processus. Adresses (M2-N-7) : IPv4 traduite `::ffff:0:0/96`,
+  l'envoi et par le courtier ; le code d'appel sérialise UNE fois et envoie le texte mesuré (un accesseur n'est lu
+  qu'une fois) et borne le nom de capacité à 64 caractères (`CAPABILITY_NAME_MAX`, refus `malformed`) (M2R2-N-3). Un
+  code qui contourne le code d'appel (envoi direct au canal) et dépasse 64 Kio arrête son propre processus. Adresses (M2-N-7) : IPv4 traduite `::ffff:0:0/96`,
   NAT64 `64:ff9b::/96` classées selon l'IPv4 portée ; `64:ff9b:1::/48` jamais publique ; Teredo `2001::/32` jamais
   joignable ; `fec0::/10` privée. Le courtier ne peut pas vérifier ce qu'une extension fait des données envoyées ni qu'elle n'utilise pas
   d'IA : l'écran de politique le dit.
@@ -512,6 +515,9 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
+
+### 2026-09-28T17:52Z — relance 3 de la mission 2 faite
+- Fait et vérifié : voir « Mission 2 — relance 3 — compte rendu » en fin de fiche.
 
 ### 2026-09-28T17:42Z — LIV-20260928-1745-N reçu (relance 2 intégrée, relance 3 de la mission 2)
 - Message reçu ; `origin/claude/cool-curie-c6snmd` fusionnée (voir le commit). Reste à faire : M2R2-N-1 à M2R2-N-3,
@@ -959,6 +965,40 @@ nouvelle ; ni `main.ts` ni fichier d'un autre responsable modifié.
 - M2R1-N-6 : le commentaire SQL de `extensions.0003_x3` (« origines accordées (JSON) ») reste tel quel, la migration
   étant figée ; la forme `[{ origin, local }]` est décrite ici et dans ADR-N6.
 - Dialogue laissé ouvert et durée d'occupation : limites écrites, non corrigées (dialogue natif).
+
+### Questions ouvertes
+- Aucune.
+
+## Mission 2 — relance 3 (LIV-20260928-1745-N) — compte rendu — 2026-09-28T17:52Z
+
+Base : `f9a552f` fusionnée. Aucune migration nouvelle, aucune dépendance ; ni `main.ts` ni fichier d'un autre
+responsable modifié.
+
+### Fait
+- **M2R2-N-1** : test unitaire de `widenedOrigins` (origine non déclarée en service → élargie : MQ2 ; version en
+  service absente → élargie : MQ5) ; e2e non root : messages d'arrêt exacts vérifiés pour « boucle » (« (10 s) ») et
+  « calcul » (« (10 s, attente du choix non comptée) ») : MQ14 ; e2e `extensions-x3.spec.ts` (essai du relecteur) :
+  « déjà accordée : tout l'espace ; hôtes : … (local) » et « Reconduire « network.hosts » — … (local) » rendus.
+- **M2R2-N-2** : `PausableDeadline` rend `elapsed`, `paused` ou `lost` ; messages exacts (ADR-N6) ; test unitaire
+  (dont le cas U5 : pause mesurée puis expiration hors pause).
+- **M2R2-N-3** : une seule sérialisation, texte mesuré envoyé tel quel ; nom de capacité borné (64). Hôte isolé réel :
+  accesseur lu **une** fois (appel envoyé petit, refusé `permission`), capacité de 70 000 caractères refusée
+  `malformed` avant l'envoi, exécution `completed`.
+- **EC-48** : `extensions-host.spec.ts` retire `pos-host-harness-*` (après les essais) et `pos-host-run-*` (après
+  chaque lancement du harnais). Vérifié : 0 dossier `pos-host-*` dans `/tmp` après le parcours non root et après
+  `npm run verify`. Anciens restes de mes essais manuels du matin (`pos-harness-*`, `pos-extension-host-*`, 08:08)
+  retirés ; les `pos-e2e-*` viennent de `tests/e2e/app.ts` (autre responsable, EC-48), non touchés.
+- Remarque de la revue : `PACKAGE_ENTRY_DATE` placée après les `import`.
+
+### Commandes et résultats
+- `npm run verify` : **1191 tests réussis, 4 ignorés** (111 fichiers, 1 ignoré) ; **61 e2e réussis, 1 ignoré**.
+- `extensions-x3.spec.ts --repeat-each=10` : **20 réussis** (2 essais × 10).
+- `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : 2 réussis.
+- `check-overlaps --chantier N` : 0 bloquant, 0 à examiner.
+
+### Limites
+- Envoi direct au canal par un code qui contourne `pos.call` : non borné avant l'envoi (l'hôte arrête le processus
+  au-delà de 64 Kio ; rien ne sort).
 
 ### Questions ouvertes
 - Aucune.

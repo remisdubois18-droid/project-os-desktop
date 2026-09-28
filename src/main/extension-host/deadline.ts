@@ -7,6 +7,8 @@
  * mesurable, la pause n'a aucun effet (le décompte continue en temps écoulé : jamais d'exécution non bornée).
  * Logique sans Electron, éprouvée par les tests unitaires.
  */
+export type DeadlineExpiry = 'elapsed' | 'paused' | 'lost';
+
 export class PausableDeadline {
   private remaining: number;
   private segmentStart = 0;
@@ -15,13 +17,19 @@ export class PausableDeadline {
   private depth = 0;
   private cpuAtPause: number | null = null;
   private done = false;
-  /** Vrai dès qu'une pause mesurée a eu lieu : la limite porte alors sur le calcul, et le message le dit. */
+  /** Vrai dès qu'une pause mesurée a eu lieu : une attente a été décomptée, et le message le dit. */
   private suspended = false;
+  /** Mesure du calcul perdue pendant une pause : arrêt immédiat, par prudence. */
+  private lost = false;
 
   constructor(
     budgetMs: number,
-    /** `computeOnly` : vrai si l'attente d'une personne a été décomptée (le temps compté est alors du calcul). */
-    private readonly onExpire: (computeOnly: boolean) => void,
+    /**
+     * `kind` : `elapsed` (aucune attente décomptée : temps écoulé), `paused` (une attente de la personne a été décomptée :
+     * le reste du temps compté est du temps écoulé hors pause, plus le calcul pendant les pauses), `lost` (mesure du
+     * calcul perdue pendant une pause : arrêt par prudence).
+     */
+    private readonly onExpire: (kind: DeadlineExpiry) => void,
     /** Secondes de calcul cumulées du processus isolé ; `null` si non mesurable. */
     private readonly cpuSeconds: () => number | null,
     private readonly now: () => number = Date.now,
@@ -85,7 +93,10 @@ export class PausableDeadline {
     if (this.cpuAtPause === null) return 0;
     const now = this.cpuSeconds();
     // Mesure perdue pendant la pause (processus disparu) : compté comme épuisé.
-    if (now === null) return Infinity;
+    if (now === null) {
+      this.lost = true;
+      return Infinity;
+    }
     return Math.max(0, (now - this.cpuAtPause) * 1000);
   }
 
@@ -102,6 +113,6 @@ export class PausableDeadline {
   private expire(): void {
     if (this.done) return;
     this.stop();
-    this.onExpire(this.suspended);
+    this.onExpire(this.lost ? 'lost' : this.suspended ? 'paused' : 'elapsed');
   }
 }

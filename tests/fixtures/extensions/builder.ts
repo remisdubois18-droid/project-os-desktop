@@ -10,11 +10,11 @@ import { simpleMethod_1_0_0 } from '../../../src/core/methods/builtin';
 import { buildPack, serializePack } from '../../../src/core/studio/pack';
 import { checksumOf, sha256 } from '../../../src/backend/util/hash';
 import { ZipWriter } from '../../../src/backend/util/zip';
+import { signExtensionManifest } from '../../../src/backend/modules/extensions/signature';
+import { writeDocx } from '../documents/docx-builder';
 
 /** Date de toutes les entrées des paquets de test. */
 export const PACKAGE_ENTRY_DATE = new Date('2026-09-27T10:00:00.000Z');
-import { signExtensionManifest } from '../../../src/backend/modules/extensions/signature';
-import { writeDocx } from '../documents/docx-builder';
 
 export const EXT_ID = 'exemple.suivi_leger';
 export const EXT_METHOD_KEY = 'exemple.suivi_leger';
