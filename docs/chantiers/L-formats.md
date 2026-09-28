@@ -675,3 +675,44 @@ Commits jusqu'à `3618cf9` sur `claude/chantier-l-formats` (base : fusion `105bd
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `de868f7` : K, M et N intégrés).
 - Reste à faire : M2R2-L-1 à M2R2-L-10.
 
+### 2026-09-28T17:46Z — Relance 3 de la mission 2 : compte rendu
+Commits jusqu'à `0d58f92` sur `claude/chantier-l-formats` (base : fusion `de868f7`).
+
+- **M2R2-L-1** : noms de parties comparés sans casse ASCII (Override, Default, relations, entrées : `ooxmlXmlParts`,
+  `entryByPartName`, `modelOf`) ; feuille désignée par une relation mais absente du paquet : refus expliqué (plus jamais
+  ignorée en silence) ; seules les `*.rels` d'un dossier `_rels/` sont des parties de relations (détecteur et sélection).
+  Tests : S1a, S1b, S1c, S2a, S2b, S3, S4 (adaptateurs), Q1 (API), X5 et X6 (extension : `template_active_content`,
+  contribution refusée).
+- **M2R2-L-2** : cellules vides de fin retirées par une boucle (`sheetPreviewLines`) ; dessins lus sur le XML analysé
+  (paragraphe par paragraphe, parcours itératif) ; en-têtes et pieds de page lus seulement dans les feuilles lues
+  (`headerFooterPlaceholders`) ; fins de ligne finales de la relecture ODF retirées par une boucle. Tests de temps : S8,
+  S8b, S9, S10, S18, Q2, Q3.
+- **M2R2-L-3** : budget de 20 000 000 de caractères par partie ODF, partagé par toutes les fonctions de texte :
+  estimation linéaire des espaces `…:c=` avant l'analyse, puis décompte exact (`odfTextSize`) ; refus français,
+  inspection comprise (ODT, ODS, ODP ; déjà dans l'assemblage pour l'ODT). Tests : S12a à S12c, texte brut de
+  21 millions de caractères, `.odt` de 2,5 milliards d'espaces refusé en moins d'une seconde.
+- **M2R2-L-4** : plages calculées indexées (`coveredByRanges` : balayage des lignes, arbre de Fenwick sur les colonnes).
+  80 000 plages × 80 000 requêtes : moins de 2 s (test) ; l'inspection reste linéaire (test de rapport 20 000 / 80 000).
+  Passes réduites : profondeur mesurée sur le texte brut (`rawDepthExceeds`), feuilles lues une fois par inspection
+  (aide à la relecture comprise), filtre rapide avant la recherche des métadonnées.
+- **M2R2-L-5** : types `image/*` (SVG compris) jamais analysés comme XML ; règle écrite (`OOXML_ACTIVE`).
+- **M2R2-L-6** : profondeur du classeur, de ses relations, des textes partagés, des styles et des feuilles contrôlée
+  avant la lecture commune (message de profondeur, plus de pile épuisée) ; aussi dans le contrôle des parties illisibles.
+- **M2R2-L-7** : ODS, liste qui dépasserait la dernière ligne : ligne vide finale retirée si elle suffit, sinon
+  génération refusée (`capSheetRows` rend les feuilles en dépassement) ; limite réécrite.
+- **M2R2-L-8** : bornes ODS appliquées dès l'inspection (`readOdsSheets` appelé par l'inspection).
+- **M2R2-L-9** : métadonnées (détection, copie anonymisée, parties illisibles) sur les parties XML au sens du type
+  déclaré pour les paquets OOXML (DOCX compris : `ooxmlMetadataParts`). Test S14.
+- **M2R2-L-10** : tests par borne avec message (N20, R3, R8, R9, R10), types déclarés (S1c, S3, S4, PNG, SVG), plage
+  inversée (R33) ; `drawingDepthProblem` retiré (redondant) ; `MAX_CELL_CHARS` déclaré une seule fois (`ods.ts`).
+- Mutations rejouées par L sur cette relance (casse, `.rels`, images, décompte exact du texte, feuille absente, plage
+  inversée, sélection des métadonnées, liste ODS en dépassement) : toutes **détectées**.
+
+**Vérifié** : `npm run formats:matrice` ; `npm run verify` : sortie 0, frontières conformes, « aucun chevauchement
+trouvé », 119 fichiers (1 ignoré), **1 362 tests** (4 ignorés), e2e **60** (1 ignoré) ; `npm run licenses` : sortie 0.
+
+**Non vérifié** : ouverture réelle dans Excel, Calc, PowerPoint, Impress (recette : résolution des noms sans casse,
+partie `.rels` hors `_rels/`) ; pic de mémoire en processus séparé (non remesuré par L).
+
+**Questions** : aucune.
+
