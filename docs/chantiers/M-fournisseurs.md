@@ -439,3 +439,8 @@ les fournisseurs compatibles OpenAI (compatibilité réelle à vérifier) ; masq
 serveurs et fournisseurs réels, Windows : non vérifiés.
 
 **Questions** : aucune nouvelle.
+
+### 2026-09-28T11:40Z — intégration et mission 2
+- **LIV-20260928-1145-M reçu** le 2026-09-28 à 11:40Z. Fusion de `origin/claude/cool-curie-c6snmd` (`55974b3`).
+  Mission 1 et relances 1, 2 intégrées (`e716b89`, `d705e04`) ; migrations `providers.0001_init` et
+  `connectors.0002_transport_politique` figées. Mission 2 (UC-30, UC-31) lue, décisions D2-1 à D2-10.

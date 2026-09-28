@@ -281,7 +281,7 @@ describe('relance 2', () => {
     const { serverNotice } = await import('../../src/core/connectors');
     const base = { host: 'dav.exemple', loopback: false, insecure: false, origin: 'https://dav.exemple', lastOrigin: null };
     expect(serverNotice({ ...base, first: true })).toBe('Première synchronisation : premier envoi de données hors du poste vers le serveur dav.exemple ; la confirmation y écrira le fichier.');
-    expect(serverNotice({ ...base, first: false, lastOrigin: 'https://ancien.exemple' })).toMatch(/^Serveur changé depuis la dernière synchronisation : premier envoi de données hors du poste vers le serveur dav\.exemple/);
+    expect(serverNotice({ ...base, first: false, lastOrigin: 'https://ancien.exemple' })).toBe('Serveur changé depuis la dernière synchronisation : premier envoi de données vers ce nouveau serveur, hors du poste : dav.exemple ; la confirmation y écrira le fichier.');
     expect(serverNotice({ ...base, first: false, lastOrigin: 'https://dav.exemple' })).toBeNull();
     expect(serverNotice({ ...base, first: true, insecure: true })).toMatch(/liaison non chiffrée/);
     expect(serverNotice({ ...base, first: true, loopback: true, host: '127.0.0.1:8080' })).toBe('Première synchronisation avec le serveur 127.0.0.1:8080 (sur ce poste).');
