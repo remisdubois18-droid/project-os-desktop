@@ -59,6 +59,7 @@ export const ACCESS_GROUPS: AccessGroup[] = [
   { key: 'extensions', label: 'Extensions' },
   { key: 'connectors', label: 'Connecteurs' },
   { key: 'providers', label: 'Fournisseurs et assistants' },
+  { key: 'recordings', label: 'Enregistrements et transcriptions' },
   { key: 'files', label: 'Fichiers de l’espace' },
   { key: 'access', label: 'Comptes et droits' },
   { key: 'sync', label: 'Point de synchronisation de l’équipe' },
@@ -323,6 +324,35 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'providers.preview': r('Préparer une demande à un assistant', 'providers', project()),
   'providers.run': w('Envoyer une demande à un assistant (propositions)', 'providers', project()),
   'providers.runs': r('Lister les demandes à un assistant', 'providers', optProject()),
+  'providers.transcribe': always(
+    'Transcrire un enregistrement (jeton d’accord)',
+    'providers',
+    'Autorisation portée par le jeton d’accord à usage unique émis par « Transcrire un enregistrement », contrôlé à la portée du projet ; aucun appel n’est marqué interne.',
+    'write',
+  ),
+
+  /* ---------------------------------------------------------------- Enregistrements (M, mission 2 ; LIV-20260928-1355-K) */
+  'recordings.setRetention': a('Régler la conservation des enregistrements', 'recordings'),
+  'recordings.applyRetention': a('Appliquer la conservation des enregistrements', 'recordings'),
+  'recordings.setNotice': a('Régler l’avis d’enregistrement', 'recordings'),
+  'recordings.settings': r('Lire les réglages des enregistrements', 'recordings'),
+  'recordings.previewRetention': r('Prévisualiser la conservation', 'recordings'),
+  'recordings.list': r('Lister les enregistrements', 'recordings', { kind: 'firstOf', rules: [item('meetingId'), optProject()] }),
+  'recordings.meeting': r('Lire les enregistrements d’une réunion', 'recordings', item('meetingId')),
+  'recordings.transcript': r('Lire une transcription', 'recordings', entity()),
+  'recordings.previewSend': r('Préparer l’envoi d’un enregistrement', 'recordings', entity('recordingId')),
+  'recordings.previewExtraction': r('Préparer l’extraction des actions', 'recordings', entity('transcriptId')),
+  'recordings.sendAllowed': r('Vérifier l’accord d’envoi d’une transcription', 'recordings', entity('transcriptId')),
+  'recordings.recordConsent': w('Consigner l’accord d’enregistrement', 'recordings', item('meetingId')),
+  'recordings.importAudio': w('Importer un enregistrement', 'recordings', item('meetingId'), { sources: ['sourcePath'] }),
+  'recordings.transcribe': w('Transcrire un enregistrement', 'recordings', entity('recordingId')),
+  'recordings.extractActions': w('Extraire les actions d’une transcription (propositions)', 'recordings', entity('transcriptId')),
+  'recordings.redeemSendConsent': always(
+    'Utiliser un jeton d’accord d’envoi',
+    'recordings',
+    'Autorisation portée par le jeton d’accord à usage unique émis par « Transcrire un enregistrement », contrôlé à la portée du projet ; aucun appel n’est marqué interne.',
+    'write',
+  ),
 
   /* ---------------------------------------------------------------- Point de synchronisation (K, mission 2) */
   'sync.status': r('Voir le point de synchronisation de l’équipe', 'sync', WS, { anyScope: true }),

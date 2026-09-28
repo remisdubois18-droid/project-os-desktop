@@ -943,3 +943,10 @@ Playwright **58 réussis** ; contrôle statique conforme. La migration figée `s
 
 **Questions** : aucune nouvelle.
 
+### 2026-09-28T14:01Z — LIV-20260928-1355-K reçu (complément de la relance 2 : précisions de M)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`be4694a` : M intégré).
+- À faire plus tard (information de la coordination) : quand la relance 3 de M, qui corrige `isLoopbackHost`
+  (`*.localhost`), sera intégrée, `isLiteralLoopback` du module `sync` sera remplacée par la règle commune de M, pour
+  qu'il n'y ait qu'une seule règle. Pas maintenant.
+
