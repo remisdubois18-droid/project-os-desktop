@@ -60,7 +60,7 @@ const execute = (sourcePath: string, p: ImportPreview, settings?: ImportSettings
   app.call('imports.execute', { target: { projectId }, sourcePath, typeKey, fingerprint: p.fingerprint, ...(settings ? { settings } : {}) });
 
 describe('aperçu', () => {
-  it('lit le fichier Windows-1252, propose les correspondances, signale les erreurs, et n’écrit rien', async () => {
+  it('lit le fichier Windows-1252, propose les correspondances, signale les erreurs, et n’écrit rien (formats:csv:preview)', async () => {
     const path = writeLegacy();
     const before = await counts();
     const p = await preview(path);
@@ -130,7 +130,7 @@ describe('aperçu', () => {
 });
 
 describe('classeur XLSX', () => {
-  it('feuille choisie, dates au format date, nombres, booléens et erreurs de formule convertis ou signalés', async () => {
+  it('feuille choisie, dates au format date, nombres, booléens et erreurs de formule convertis ou signalés (formats:xlsx:preview, formats:xlsx:import)', async () => {
     const path = join(env.root, 'suivi.xlsx');
     writeXlsx(path, [
       { name: 'Notes', rows: [['Remarque'], ['Rien à importer ici']] },
@@ -187,7 +187,7 @@ describe('exécution', () => {
     await app.call('backup.create', { destination: join(env.root, 'sorties', 'apres-import.posbackup') });
   });
 
-  it('crée les objets avec leur provenance, n’importe pas les lignes en erreur, trace le lot et l’historique', async () => {
+  it('crée les objets avec leur provenance, n’importe pas les lignes en erreur, trace le lot et l’historique (formats:csv:import)', async () => {
     const path = writeLegacy();
     const p = await preview(path);
     const batch = await execute(path, p);

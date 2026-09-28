@@ -526,3 +526,31 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   - M : `trig_012Q4uGJdTC649qo6N9n3yZ9`, `fired_at = 2026-09-28T09:48:56.827465661Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
 - Résultat : **livrées** (K, M). Accusés de réception : attendus au prochain commit de chaque relance.
 
+### LIV-20260928-1025-K, LIV-20260928-1030-M, LIV-20260928-1035-N — Moment C des relances 1, relances 2
+- Expéditeur : coordination. Destinataires : `session_01TsxmU9TyRUTBy3aQdZaDYk` (K), `session_015EgUvDUdQDKJrC8snxCeFb`
+  (M), `session_01PxEk2xhamsWWerisv9LeeM` (N), branches des chantiers. Identifiants choisis avant l'envoi : les heures
+  réelles sont celles des preuves.
+- Objet : verdict du moment C des relances 1 (`docs/chantiers/controle/revue-2026-09-28-moment-C-relance1-KLMN.md`,
+  rapports complets dans `docs/chantiers/controle/revues/`) ; aucun des trois chantiers intégré ; relance 2 — K :
+  R1-K-1 bloquant (perte définitive de l'administration), R1-K-2 à R1-K-6, mineurs ; M : R1-M-1 (secret et
+  changement d'hôte fait sur un autre poste), R1-M-2 (jeton WebDAV non testé), mineurs ; N : R1-N-1 à R1-N-3, mineurs,
+  décision R-29 de la coordination sur les accords, écart N-5 accepté ; missions 2 annoncées après l'intégration.
+- Mécanisme : un déclencheur par session (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé. Textes complets
+  dans l'historique de la session de coordination.
+- Preuves (`last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`) :
+  - K : `trig_01NXAKBfaTuHRWw37a2rPRUr`, `fired_at = 2026-09-28T10:22:25.017368062Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk` ;
+  - M : `trig_019BtMR7r7okZHiNmHEta1RL`, `fired_at = 2026-09-28T10:23:16.559912692Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb` ;
+  - N : `trig_01G3AHZUWtAF2RSFmE9jfvrM`, `fired_at = 2026-09-28T10:24:43.105048121Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrées** (K, M, N). Accusés de réception : attendus dans les fiches.
+
+### LIV-20260928-1040-L — Moment C de la relance 1 de L, relance 2
+- Expéditeur : coordination. Destinataire : `session_01WV9zLd5KwnconcqgEiE3gR`, branche `claude/chantier-l-formats`.
+- Objet : verdict du moment C de la relance 1 (`docs/chantiers/controle/revues/2026-09-28-moment-C-relance1-L.md`) :
+  non intégré ; R1-L-1 bloquant (parties Basic de LibreOffice déclarées illisibles), R1-L-2, R1-L-3, mineurs ;
+  branchement de `IMPORTS_FORMATS` et `AUDIT_FORMATS` (EC-45, `522491b`) ; réponse L-4 (REP-20260928-1040-L-4) ;
+  attribution `.mpp` (R1-L-13) ; mission 2 annoncée après l'intégration.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01USkXXhcnyQLC54PmSpqXEN`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T10:34:24.050875497Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
+- Résultat : **livrée**. Accusé de réception : reçu (commit `34fb952`, 10:35Z ; déclarations branchées `7af3f22`).
+
