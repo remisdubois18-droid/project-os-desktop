@@ -684,3 +684,24 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01RfGcjpPLRrBdWRMiGrmGj8`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T13:30:45.800781754Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1355-M — Mission 2 de M intégrée ; relance 3 de la mission 2
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : mission 2 intégrée (fusion `f523345`, revue `revues/2026-09-28-moment-C-mission2r2-M.md` ; migration
+  `recordings.0001_init` figée) ; M2R2-M-2 (décision : retrait puis nouvel accord pendant un envoi, résultat non
+  conservé), M2R2-M-3, M2R2-M-4 ; M2R2-M-1 (décision : `recordings.sendAllowed` en lecture, portée projet) ; règle
+  commune `isLoopbackHost` : `*.localhost` hors du poste (signalé par la revue de K). Base : `be4694a`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01W3yxiv5Se4Rg7JQYhy7ABe`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T14:01:44.111135310Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1355-K — Précisions d'accès des méthodes de M (complément de la relance 2)
+- Expéditeur : coordination. Destinataire : `session_01TsxmU9TyRUTBy3aQdZaDYk`, branche `claude/chantier-k-collaboration`.
+- Objet : M intégré ; liste exacte des précisions (17 méthodes : 16 `recordings.*` dont `sendAllowed`, plus
+  `providers.transcribe`) ; tests (liste nommée, recensement sans règle par défaut, essai E25 en mode équipe) ;
+  `isLiteralLoopback` à remplacer plus tard par la règle commune de M. Base : `be4694a`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01B1mCxtHF4b51XrNrqUNTZB`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T14:01:44.996329680Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
