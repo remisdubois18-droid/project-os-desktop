@@ -520,6 +520,9 @@ describe('relance 4 : détection et retrait sur toute partie lisible ; exemption
     expect(() => odtAdapter.anonymizedCopy(odt, join(dir, 'casse-copie.odt'))).toThrow(/la partie SCRIPTS\/x\.xml est illisible \(.*\) ; la partie Scripts\/content\.xml est illisible/);
     const docx = writeDocx(join(dir, 'basic-illisible.docx'), undefined, undefined, [{ name: 'Basic/x.xml', text: `${REFUSED}<x/>` }]);
     expect(docxAdapter.inspect(docx).unreadable.map((u) => [u.part, u.metadata])).toEqual([['Basic/x.xml', true]]);
+    // R4-L-1 : la copie d'un DOCX dont `Basic/x.xml` est illisible est refusée (aucune exemption hors ODF).
+    expect(() => docxAdapter.anonymizedCopy(docx, join(dir, 'basic-illisible-copie.docx'))).toThrow(/la partie Basic\/x\.xml est illisible/);
+    expect(existsSync(join(dir, 'basic-illisible-copie.docx'))).toBe(false);
   });
 
   it('ODT : `content.xml` en UTF-16 : rendu dans le même encodage et relu (R3-L-4)', () => {
