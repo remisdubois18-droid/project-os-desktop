@@ -1257,3 +1257,13 @@ Playwright **61 réussis**, 1 ignoré.
 nouvelle.
 
 **Questions** : aucune nouvelle.
+
+### 2026-09-28T21:41Z — LIV-20260928-2140-K reçu (complément de clôture intégré ; mission 2 achevée)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`e70c6a8` : K `da04e70` intégré par `6b24e9e`). Revue
+  `2026-09-28-moment-C-mission2r7-K.md` : « intégrable » ; mission 2 achevée, clôture proposée au propriétaire (sa
+  décision).
+- Aucune demande de code. Consigné pour une mission 3 éventuelle (après un moment A) : M2R7-K-1 (`[0]` sous TLS :
+  écoute sur toutes les interfaces, comme `0`), M2R7-K-2 (deux formulations de la fiche), EC-44, EC-46, M2R2-K-6
+  (affichage à l'écran « Membres et rôles »), R2-K-3.
+- En attente.
