@@ -1,0 +1,133 @@
+/**
+ * Chantier K — comptes, rôles et permissions (UC-36) dans l'application assemblée (Electron réel) : passage en équipe
+ * → rôle personnalisé (copie d'un préréglage, puis modifié) → attribution par projet → changement de compte → action
+ * permise → action refusée avec message clair → aperçu des permissions → relance : état conservé.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import { launch, sandbox, shot } from './app';
+
+const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+
+async function createProject(page: Page, name: string) {
+  await nav(page, 'Projets');
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill(name);
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByRole('heading', { name: new RegExp(name) })).toBeVisible();
+}
+
+test('espace d’équipe : rôle personnalisé, attribution, changement de compte, refus expliqué, aperçu, relance', async () => {
+  const s = sandbox();
+  let { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Équipe');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await createProject(page, 'Alpha');
+
+  // Mode individuel : aucun compte ; passage explicite en équipe.
+  await nav(page, 'Membres et rôles');
+  await expect(page.getByRole('heading', { name: 'Mode individuel' })).toBeVisible();
+  await expect(page.getByRole('note')).toContainText('ne protège pas contre une personne qui accède directement aux fichiers');
+  await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Passer en équipe' }).click();
+  await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
+  await expect(page.getByTestId('access-current-account')).toHaveText('Camille Test');
+
+  // Compte de Bob.
+  await page.getByRole('tab', { name: 'Comptes' }).click();
+  await page.getByLabel('Nouveau compte').fill('Bob');
+  await page.getByRole('button', { name: 'Créer le compte' }).click();
+  await expect(page.getByRole('table', { name: 'Comptes' })).toContainText('Bob');
+
+  // Rôle personnalisé : copie du préréglage « Observateur », puis ajout de « Créer un objet ».
+  await page.getByRole('tab', { name: 'Rôles', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau rôle…' }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nom du rôle').fill('Lecteur contributeur');
+  await dialog.getByLabel('Partir de').selectOption('preset:observateur');
+  await dialog.getByRole('button', { name: 'Créer le rôle' }).click();
+  dialog = page.getByRole('dialog', { name: 'Rôle « Lecteur contributeur »' });
+  await expect(dialog).toContainText('toutes les capacités de lecture');
+  await dialog.getByLabel('Capacité', { exact: true }).selectOption('items.create');
+  await dialog.getByRole('button', { name: 'Ajouter la permission' }).click();
+  await expect(dialog).toContainText('« Créer un objet » (items.create)');
+  await shot(page, 'access-01-role');
+  await dialog.getByRole('button', { name: 'Enregistrer le rôle' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('table', { name: 'Rôles' })).toContainText('« Créer un objet » (items.create)');
+
+  // Attribution sur le projet Alpha.
+  await page.getByRole('tab', { name: 'Attributions' }).click();
+  await page.getByLabel('Compte', { exact: true }).selectOption({ label: 'Bob' });
+  await page.getByLabel('Rôle', { exact: true }).selectOption({ label: 'Lecteur contributeur' });
+  await page.getByLabel('Portée', { exact: true }).selectOption({ label: 'Projet « Alpha »' });
+  await page.getByRole('button', { name: 'Attribuer' }).click();
+  await expect(page.getByRole('table', { name: 'Attributions' })).toContainText('le projet « Alpha »');
+
+  // Changement de compte.
+  await page.getByLabel('Choisir mon compte').selectOption({ label: 'Bob' });
+  await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+  await expect(page.getByTestId('access-current-account')).toHaveText('Bob');
+  await expect(page.getByRole('tab', { name: 'Comptes' })).toHaveCount(0);
+
+  // Action permise dans Alpha : créer une action.
+  await nav(page, 'Projets');
+  await page.getByRole('button', { name: /Alpha/ }).first().click();
+  await page.getByRole('tab', { name: 'Actions' }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Titre').fill('Action de Bob');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.view-list')).toContainText('Action de Bob');
+
+  // Action refusée : créer un projet, avec un message qui dit quelle permission manque.
+  await nav(page, 'Projets');
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Refusé');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  const refusal = page.getByRole('dialog').getByRole('alert');
+  await expect(refusal).toContainText('Opération refusée : le compte « Bob » n’a pas la permission « Créer un projet » (projects.create)');
+  await shot(page, 'access-02-refus');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  // Aperçu de ses permissions : le pourquoi.
+  await nav(page, 'Membres et rôles');
+  const table = page.getByRole('table', { name: 'Permissions effectives' });
+  await expect(table.locator('tr[data-method="projects.create"]')).toContainText('refusée');
+  await expect(table.locator('tr[data-method="items.create"]')).toContainText('le projet « Alpha »');
+  await page.getByLabel('Pour').selectOption({ label: 'Projet « Alpha »' });
+  await expect(table.locator('tr[data-method="items.create"]')).toContainText('accordée');
+  await expect(table.locator('tr[data-method="items.create"]')).toContainText('rôle « Lecteur contributeur »');
+  await shot(page, 'access-03-apercu');
+
+  // Relance : espace rouvert, compte choisi et droits conservés.
+  await app.close();
+  ({ app, page } = await launch(s));
+  await nav(page, 'Membres et rôles');
+  await expect(page.getByTestId('access-current-account')).toHaveText('Bob');
+  await expect(page.getByRole('table', { name: 'Permissions effectives' }).locator('tr[data-method="projects.create"]')).toContainText('refusée');
+
+  // Retour au compte administrateur : le refus est tracé dans le journal (libellé et sujet lisibles, demande K-1 ;
+  // assertions adaptées par la coordination à l'intégration de K).
+  await page.getByLabel('Choisir mon compte').selectOption({ label: 'Camille Test' });
+  await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
+  await expect(page.getByTestId('access-current-account')).toHaveText('Camille Test');
+  await nav(page, 'Journal');
+  const row = page.getByRole('row').filter({ hasText: 'Refus d’accès · Refus : « Créer un projet » (projects.create)' });
+  await expect(row).toContainText('Bob');
+  await expect(row).toContainText('Comptes et droits');
+  await row.getByRole('button', { name: /Détail/ }).click();
+  await expect(page.locator('.history-audit-detail')).toContainText('Refus : « Créer un projet » (projects.create) pour le compte « Bob »');
+  // Aucun refus parasite pendant l'administration : seuls les refus des actions de Bob sont tracés.
+  await expect(page.getByRole('row').filter({ hasText: /Refus d’accès · Refus : « [^»]* » \(access\./ })).toHaveCount(0);
+  await shot(page, 'access-04-journal');
+  await app.close();
+});

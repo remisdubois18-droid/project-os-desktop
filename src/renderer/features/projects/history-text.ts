@@ -37,6 +37,19 @@ const MODULE_LABELS: Record<string, string> = {
   access: 'comptes et droits',
   providers: 'fournisseurs',
 };
+
+/** Origine d'une proposition (`sourceKind`), telle qu'affichée (fiche d'un objet, tableau de bord). */
+export const PROPOSAL_SOURCE_LABELS: Record<string, string> = { meeting: 'réunion', import: 'import', ai: 'assistant', connector: 'connecteur' };
+
+/** Genres d'éléments des modules sans objet du noyau (historique d'un projet ; demandes K-1, M-1). */
+const MODULE_KIND_LABELS: Record<string, string> = {
+  access_account: 'Compte',
+  access_role: 'Rôle',
+  access_assignment: 'Attribution',
+  access_denial: 'Refus d’accès',
+  provider: 'Fournisseur',
+  provider_run: 'Envoi à un assistant',
+};
 export function actionLabel(ev: HistoryEvent): string {
   if (ACTION_LABELS[ev.action]) return ACTION_LABELS[ev.action]!;
   const module = ev.action.includes('.') ? ev.action.split('.')[0]! : '';
@@ -67,7 +80,7 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
   const data = (ev.data ?? {}) as { ref?: string; title?: string; comment?: string; derogation?: { reason: string; unmetConditions?: string[] } };
   const item = itemsById.get(ev.entityId);
   const type = item ? findType(def, item.typeKey) : undefined;
-  const subject = `${item?.ref ?? data.ref ?? ev.entityKind}${item ? ` « ${item.title} »` : data.title ? ` « ${data.title} »` : ''}`;
+  const subject = `${item?.ref ?? data.ref ?? MODULE_KIND_LABELS[ev.entityKind] ?? ev.entityKind}${item ? ` « ${item.title} »` : data.title ? ` « ${data.title} »` : ''}`;
   const summary = moduleSummary(ev);
   if (summary) return { subject, detail: summary };
   if (ev.action === 'transitioned' && item) {

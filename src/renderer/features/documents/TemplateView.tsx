@@ -7,7 +7,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
-import { concernsDocuments, CONTENT_REVIEW_WARNING, DOCX_FILTERS, FILTER_LABELS, formatSize, useRunner } from './common';
+import { concernsDocuments, CONTENT_REVIEW_WARNING, TEMPLATE_FILTERS, FILTER_LABELS, formatSize, useRunner } from './common';
 
 const NONE = '';
 
@@ -189,7 +189,7 @@ function BindingsEditor({ version, catalog, issues, editable, onSaved }: { versi
       {!editable && <p className="muted small">Version publiée : ses correspondances sont figées. Importez une nouvelle version pour les modifier.</p>}
       <IssueList issues={generalIssues} editable={editable} onApply={applySuggestion} />
       {version.slots.length === 0 ? (
-        <p className="muted">Aucun emplacement détecté dans ce fichier. Ajoutez par exemple {'{{objectif}}'} dans le document Word.</p>
+        <p className="muted">Aucun emplacement détecté dans ce fichier. Ajoutez par exemple {'{{objectif}}'} dans le document (Word ou LibreOffice).</p>
       ) : (
         <ul className="documents-slots">
           {version.slots.map((s) => (
@@ -400,7 +400,7 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
   const importVersion = async (acceptActiveContent = false) => {
     let path = acceptActiveContent ? lastVersionPath : newVersionPath;
     if (!path) {
-      const chosen = await run(() => call('shell.chooseFile', { title: 'Nouvelle version du modèle', filters: DOCX_FILTERS }));
+      const chosen = await run(() => call('shell.chooseFile', { title: 'Nouvelle version du modèle', filters: TEMPLATE_FILTERS }));
       if (!chosen) return;
       path = chosen;
     }
@@ -486,7 +486,7 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
         </table>
         {!t.archived && t.draftVersion === null && (
           <div className="documents-inline">
-            <FormField label="Nouvelle version (fichier .docx)" htmlFor="documents-new-version" hint="Les correspondances des emplacements conservés sont reprises.">
+            <FormField label="Nouvelle version (fichier du même format)" htmlFor="documents-new-version" hint="Les correspondances des emplacements conservés sont reprises.">
               <input id="documents-new-version" value={newVersionPath} onChange={(e) => setNewVersionPath(e.target.value)} placeholder="Chemin du fichier (ou Parcourir…)" />
             </FormField>
             <Button disabled={busy} onClick={() => void importVersion()}>

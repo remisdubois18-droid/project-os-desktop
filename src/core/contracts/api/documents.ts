@@ -91,7 +91,8 @@ export interface BindingIssue {
 
 /* ------------------------------------------------------------------ Modèles */
 
-export const TEMPLATE_FORMATS = ['docx'] as const;
+/** Familles de modèles (un adaptateur par famille) : `docx` (.docx, .dotx), `odt` (.odt, .ott, lot FMT-1). */
+export const TEMPLATE_FORMATS = ['docx', 'odt'] as const;
 export type TemplateFormat = (typeof TEMPLATE_FORMATS)[number];
 
 /** Emplacement détecté dans un fichier modèle. */

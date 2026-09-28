@@ -93,6 +93,7 @@ export class BackendApp {
     );
     for (const m of this.modules) if (m.createHandlers) this.dispatcher.register(m.createHandlers(contexts.get(m)!));
     this.dispatcher.setGuards(this.modules.flatMap((m) => (m.guardApi ? [m.guardApi(contexts.get(m)!)] : [])));
+    this.dispatcher.setResultFilters(this.modules.flatMap((m) => (m.filterApiResult ? [m.filterApiResult(contexts.get(m)!)] : [])));
   }
 
   /* ------------------------------------------------------------ API */

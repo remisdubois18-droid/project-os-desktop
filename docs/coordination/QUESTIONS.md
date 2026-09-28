@@ -31,20 +31,21 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
   EC-35 `11232b3`) : ce passage aurait dû accompagner chaque fermeture ; il est fait avec retard. Restent en attente :
   R-22, R-24, R-25, R-31. Aucune fonction nouvelle n'est livrée par cette consignation.
 
-## Synthèse au 2026-09-28T06:3xZ
+## Synthèse au 2026-09-28T09:0xZ
 
 | Statut | Nombre | ID |
 |---|---|---|
 | `en attente d'une réponse` — propriétaire | 4 | R-22, R-24, R-25, R-31 |
 | `en attente d'une réponse` — coordination | 0 | — |
-| `répondue` | 35 | R-01 à R-05, R-09, R-15, R-17 à R-21, R-23, R-26, R-27, R-29 ; R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, F-10, F-11 ; J-2 |
-| `traitée` | 80 | R-06, R-07, R-08, R-10 à R-14, R-28, R-30, CTRL-5 ; 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, E-8, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 ; I-1 à I-4 ; J-1, J-3, J-4 |
+| `répondue` | 50 | R-01 à R-05, R-09, R-15, R-17 à R-21, R-23, R-26, R-27, R-29 ; R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, F-10, F-11 ; J-2 ; K-3, K-4, K-5, K-7 ; L-1, L-2, L-3 ; M-1 à M-4 ; N-1 à N-4 |
+| `traitée` | 83 | R-06, R-07, R-08, R-10 à R-14, R-28, R-30, CTRL-5 ; 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, E-8, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 ; I-1 à I-4 ; J-1, J-3, J-4 ; K-1, K-2, K-6 |
 | `rattachée` | 28 | 15 questions de l'historique, D-Q4, D-Q5, D-Q8, D-Q9 ; A-12, C-6, E-Q4 à E-Q8, F-8, F-12 |
 | `sans objet` | 3 | D-Q3, C-9, E-9 |
 
-Total : 150 identifiants (53 de l'historique, R-01 à R-31, G-1 à G-3, H-1 à H-6, D-7 à D-10, D-Q4 à D-Q14, les
-34 questions reçues le 2026-09-27 à 01:25Z, I-1 à I-4 et J-1 à J-4 ; R-17 à R-19 ajoutées au lancement de la vague 6). Travaux restants des questions `répondue` : `ECARTS.md` (colonne
-« Dépend de »).
+Total : 168 identifiants (53 de l'historique, R-01 à R-31, G-1 à G-3, H-1 à H-6, D-7 à D-10, D-Q4 à D-Q14, les
+34 questions reçues le 2026-09-27 à 01:25Z, I-1 à I-4, J-1 à J-4, K-1 à K-7, L-1 à L-3, M-1 à M-4, N-1 à N-4 ; R-17 à
+R-19 ajoutées au lancement de la vague 6). Travaux restants des questions `répondue` : `ECARTS.md` (colonne « Dépend
+de ») et relances des chantiers K, L, M, N (`LIVRAISONS.md`).
 
 ## Questions en attente d'une réponse — propriétaire
 
@@ -213,6 +214,34 @@ pour J-1 à J-4, introduites par `4171db6` (03:06:25Z) ; l'heure du commit fait 
 | J-2 | répondue | coordination | — | session_01TmewG1KrtoHLBsLMRLpV79 | J · … · 4171db6 | Tableur d'échange XLSX : CSV pour ce chantier, besoin conservé (EC-30) | — | REP-20260927-0404-J-2 (révision : le test de refus `.xlsx` est à écrire ; remplace REP-20260927-0313-J-2) ; refus à la création testé dans la relance 1 de J (`0d3f791`), refus à l'analyse testé dans la relance 2 (`b53dbe7`) |
 | J-3 | traitée | coordination | — | session_01TmewG1KrtoHLBsLMRLpV79 | J · … · 4171db6 | Documentation partagée à l'intégration de J | — | REP-20260927-0313-J-3 (fait à l'intégration, `1457325` et suite) |
 | J-4 | traitée | coordination | — | session_01TmewG1KrtoHLBsLMRLpV79 | J · … · 4171db6 | Assertions de `module-data.test.ts` limitées au module Documents | — | REP-20260927-0313-J-4 (fait) |
+
+## Questions des chantiers K, L, M, N (moment C du 2026-09-28)
+
+Questions consignées par les chantiers dans leur fiche (section « Demandes au coordinateur »). Texte exact : fiche du
+chantier au commit indiqué. Réponses de la coordination du 2026-09-28 vers 09:00Z, avec la revue indépendante du
+moment C (`docs/chantiers/controle/revue-2026-09-28-moment-C-KLMN.md`) ; K et L intégrés, M et N intégrés après leur
+relance 1.
+
+| ID | Statut | Répondant attendu | Pris en charge par | Session destinataire | Posée par (chantier · session · branche · commit) | Objet | Rattachée à | Réponse en vigueur |
+|---|---|---|---|---|---|---|---|---|
+| K-1 | traitée | coordination | — | session_01TsxmU9TyRUTBy3aQdZaDYk | K · session_01TsxmU9TyRUTBy3aQdZaDYk · claude/chantier-k-collaboration · 8c4b9be | Libellés lisibles des événements `access` dans le journal et l’historique du projet | — | REP-20260928-0900-K-1 |
+| K-2 | traitée | coordination | — | session_01TsxmU9TyRUTBy3aQdZaDYk | K · session_01TsxmU9TyRUTBy3aQdZaDYk · claude/chantier-k-collaboration · 8c4b9be | Compte courant affiché dans le cadre de l’espace | — | REP-20260928-0900-K-2 |
+| K-3 | répondue | coordination | — | session_01TsxmU9TyRUTBy3aQdZaDYk | K · session_01TsxmU9TyRUTBy3aQdZaDYk · claude/chantier-k-collaboration · 8c4b9be | Portée des identifiants secondaires | — | REP-20260928-0900-K-3 |
+| K-4 | répondue | coordination | — | session_01TsxmU9TyRUTBy3aQdZaDYk | K · session_01TsxmU9TyRUTBy3aQdZaDYk · claude/chantier-k-collaboration · 8c4b9be | Filtrage des résultats de listes selon les droits de lecture | — | REP-20260928-0900-K-4 |
+| K-5 | répondue | coordination | — | session_01TsxmU9TyRUTBy3aQdZaDYk | K · session_01TsxmU9TyRUTBy3aQdZaDYk · claude/chantier-k-collaboration · 8c4b9be | Second point de contrôle pour les écritures des services | — | REP-20260928-0900-K-5 |
+| K-6 | traitée | coordination | — | session_01TsxmU9TyRUTBy3aQdZaDYk | K · session_01TsxmU9TyRUTBy3aQdZaDYk · claude/chantier-k-collaboration · 8c4b9be | Migration `access.0001_initial` à figer à l’intégration | — | REP-20260928-0900-K-6 |
+| K-7 | répondue | coordination | — | session_01TsxmU9TyRUTBy3aQdZaDYk | K · session_01TsxmU9TyRUTBy3aQdZaDYk · claude/chantier-k-collaboration · 6ef8035 | Modèle de portée des permissions d’extension de N | — | REP-20260928-0900-K-7 |
+| L-1 | répondue | coordination | — | session_01WV9zLd5KwnconcqgEiE3gR | L · session_01WV9zLd5KwnconcqgEiE3gR · claude/chantier-l-formats · 589588b | Extensions : partager un modèle ODT ou DOTX sous son extension réelle | — | REP-20260928-0900-L-1 |
+| L-2 | répondue | coordination | — | session_01WV9zLd5KwnconcqgEiE3gR | L · session_01WV9zLd5KwnconcqgEiE3gR · claude/chantier-l-formats · 589588b | Utilitaire ZIP : forcer le stockage sans compression d’une entrée | — | REP-20260928-0900-L-2 |
+| L-3 | répondue | coordination | — | session_01WV9zLd5KwnconcqgEiE3gR | L · session_01WV9zLd5KwnconcqgEiE3gR · claude/chantier-l-formats · 589588b | Report de la matrice et nouvelles lignes du registre | — | REP-20260928-0900-L-3 |
+| M-1 | répondue | coordination | — | session_015EgUvDUdQDKJrC8snxCeFb | M · session_015EgUvDUdQDKJrC8snxCeFb · claude/chantier-m-fournisseurs · d8a187e | Libellés du journal et du tableau de bord pour les fournisseurs et les politiques | — | REP-20260928-0900-M-1 |
+| M-2 | répondue | coordination | — | session_015EgUvDUdQDKJrC8snxCeFb | M · session_015EgUvDUdQDKJrC8snxCeFb · claude/chantier-m-fournisseurs · d8a187e | Portée des capacités `providers.*` et `connectors.*` (RC-03) | — | REP-20260928-0900-M-2 |
+| M-3 | répondue | coordination | — | session_015EgUvDUdQDKJrC8snxCeFb | M · session_015EgUvDUdQDKJrC8snxCeFb · claude/chantier-m-fournisseurs · d8a187e | Migrations nouvelles à figer à l’intégration (règle 11) | — | REP-20260928-0900-M-3 |
+| M-4 | répondue | coordination | — | session_015EgUvDUdQDKJrC8snxCeFb | M · session_015EgUvDUdQDKJrC8snxCeFb · claude/chantier-m-fournisseurs · d8a187e | Documentation partagée et recette Windows | — | REP-20260928-0900-M-4 |
+| N-1 | répondue | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · efb0cf6 | Brancher l’hôte isolé des extensions dans le processus principal | — | REP-20260928-0900-N-1 |
+| N-2 | répondue | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · efb0cf6 | Consigner les ADR N1 à N5 et mettre à jour la conception partagée | — | REP-20260928-0900-N-2 |
+| N-3 | répondue | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · efb0cf6 | Exécuter le parcours positif dans le Cloud avec un utilisateur non root | — | REP-20260928-0900-N-3 |
+| N-4 | répondue | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · bce729d | Reporter le contrat étendu du module Extensions et la migration `extensions.0002_code` | — | REP-20260928-0900-N-4 |
 
 ## Réponses récentes
 

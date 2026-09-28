@@ -1,0 +1,96 @@
+/**
+ * Inventaire des formats confirmé par le propriétaire (R-02, R-20) : repris de `docs/conception/FORMATS.md` §3, sans
+ * aucun retrait. Les cibles sont des propositions (entre crochets dans FORMATS.md), jamais un état : l'état vient
+ * des déclarations des modules (`declarations.ts`) et de leurs preuves. Chantier L.
+ */
+import type { InventoryFormat } from './types';
+
+const DOC = 'documents' as const;
+
+/** Cibles I, P, G, E du module Documents. */
+const docs = (i: 1 | 2 | 3 | null, p: 1 | 2 | 3 | null, g: 1 | 2 | 3 | null, e: 1 | 2 | 3 | null) => ({
+  module: DOC,
+  targets: { import: i, preview: p, generate: g, export: e },
+});
+
+export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
+  /* ------------------------------------------------------------ Traitement de texte (FORMATS.md §3.1) */
+  { key: 'docx', extensions: ['.docx'], label: 'Document Word', family: 'text', origin: 'Microsoft, LibreOffice', lot: 'existant', expected: [docs(3, 3, 3, 3)] },
+  { key: 'dotx', extensions: ['.dotx'], label: 'Modèle Word', family: 'text', origin: 'Microsoft', lot: 'FMT-1', expected: [docs(3, 3, 3, 3)], note: 'un modèle produit un document .docx' },
+  { key: 'odt', extensions: ['.odt'], label: 'Texte ODF', family: 'text', origin: 'LibreOffice (et Microsoft)', lot: 'FMT-1', expected: [docs(3, 3, 3, 3)] },
+  { key: 'ott', extensions: ['.ott'], label: 'Modèle de texte ODF', family: 'text', origin: 'LibreOffice (et Microsoft)', lot: 'FMT-1', expected: [docs(3, 3, 3, 3)], note: 'un modèle produit un document .odt' },
+  { key: 'docm', extensions: ['.docm', '.dotm'], label: 'Document ou modèle Word avec macros', family: 'text', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées, signalées (EC-31)' },
+  { key: 'doc', extensions: ['.doc', '.dot'], label: 'Word 97-2003 (binaire)', family: 'text', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'par conversion (convertisseur facultatif)' },
+  { key: 'rtf', extensions: ['.rtf'], label: 'Texte enrichi', family: 'text', origin: 'Microsoft, LibreOffice', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)] },
+  { key: 'fodt', extensions: ['.fodt'], label: 'Texte ODF à plat', family: 'text', origin: 'LibreOffice', lot: 'FMT-6', expected: [docs(2, 2, 2, 2)] },
+  { key: 'wordxml', extensions: ['.xml'], label: 'XML Word 2003', family: 'text', origin: 'Microsoft', lot: 'FMT-6', expected: [docs(1, 1, null, null)] },
+
+  /* ------------------------------------------------------------ Tableur (§3.2) */
+  {
+    key: 'xlsx',
+    extensions: ['.xlsx'],
+    label: 'Classeur Excel',
+    family: 'spreadsheet',
+    origin: 'Microsoft, LibreOffice',
+    lot: 'FMT-2',
+    expected: [
+      { module: 'imports', targets: { import: 2, preview: 1, generate: null, export: null } },
+      { module: 'connectors', targets: { import: 2, preview: null, generate: null, export: 3 } },
+      docs(null, 3, 3, 3),
+    ],
+  },
+  { key: 'xlsm', extensions: ['.xlsm', '.xltx', '.xltm'], label: 'Classeur Excel avec macros, modèles', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées' },
+  { key: 'xlsb', extensions: ['.xlsb'], label: 'Classeur Excel binaire', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, null, 2)], note: 'par conversion' },
+  { key: 'xls', extensions: ['.xls', '.xlt'], label: 'Excel 97-2003 (binaire)', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'par conversion' },
+  { key: 'ods', extensions: ['.ods', '.ots'], label: 'Classeur ODF', family: 'spreadsheet', origin: 'LibreOffice (et Microsoft)', lot: 'FMT-2', expected: [docs(2, 2, 3, 3)] },
+  { key: 'fods', extensions: ['.fods'], label: 'Classeur ODF à plat', family: 'spreadsheet', origin: 'LibreOffice', lot: 'FMT-6', expected: [docs(2, 2, 2, 2)] },
+  {
+    key: 'csv',
+    extensions: ['.csv'],
+    label: 'Valeurs séparées (CSV)',
+    family: 'spreadsheet',
+    origin: 'les deux',
+    lot: 'existant',
+    expected: [
+      { module: 'imports', targets: { import: 2, preview: 1, generate: null, export: null } },
+      { module: 'connectors', targets: { import: 2, preview: null, generate: null, export: 2 } },
+      { module: 'audit', targets: { import: null, preview: null, generate: null, export: 2 } },
+    ],
+  },
+
+  /* ------------------------------------------------------------ Présentation (§3.3) */
+  { key: 'pptx', extensions: ['.pptx', '.potx', '.ppsx'], label: 'Présentation PowerPoint', family: 'presentation', origin: 'Microsoft, LibreOffice', lot: 'FMT-3', expected: [docs(2, 3, 3, 3)] },
+  { key: 'pptm', extensions: ['.pptm', '.potm'], label: 'Présentation PowerPoint avec macros', family: 'presentation', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées' },
+  { key: 'ppt', extensions: ['.ppt', '.pot', '.pps'], label: 'PowerPoint 97-2003 (binaire)', family: 'presentation', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'par conversion' },
+  { key: 'odp', extensions: ['.odp', '.otp', '.fodp'], label: 'Présentation ODF', family: 'presentation', origin: 'LibreOffice', lot: 'FMT-3', expected: [docs(2, 3, 3, 3)] },
+
+  /* ------------------------------------------------------------ Autres familles des suites (§3.4) */
+  { key: 'odg', extensions: ['.odg', '.otg', '.fodg'], label: 'Dessin ODF', family: 'drawing', origin: 'LibreOffice', lot: 'FMT-6', expected: [docs(2, 2, null, 2)] },
+  { key: 'odf', extensions: ['.odf'], label: 'Formule ODF', family: 'formula', origin: 'LibreOffice', lot: 'FMT-6', expected: [docs(1, 1, null, null)] },
+  { key: 'odb', extensions: ['.odb'], label: 'Base de données ODF', family: 'database', origin: 'LibreOffice', lot: 'FMT-6', expected: [docs(2, null, null, null)], note: 'import des tables' },
+  { key: 'accdb', extensions: ['.accdb', '.mdb'], label: 'Base de données Access', family: 'database', origin: 'Microsoft', lot: 'FMT-6', expected: [docs(2, null, null, null)], note: 'import des tables' },
+  { key: 'msg', extensions: ['.msg', '.eml'], label: 'Message électronique', family: 'mail', origin: 'Microsoft', lot: 'FMT-6', expected: [docs(1, 1, null, null)], note: 'import comme pièce' },
+  {
+    key: 'ics',
+    extensions: ['.ics'],
+    label: 'Agenda (iCalendar)',
+    family: 'calendar',
+    origin: 'les deux',
+    lot: 'FMT-6',
+    expected: [
+      { module: 'connectors', targets: { import: 2, preview: null, generate: null, export: 2 } },
+    ],
+  },
+  { key: 'vcf', extensions: ['.vcf'], label: 'Contacts (vCard)', family: 'calendar', origin: 'les deux', lot: 'FMT-6', expected: [docs(2, null, null, null)] },
+  { key: 'pdf', extensions: ['.pdf'], label: 'PDF', family: 'pdf', origin: 'sortie commune aux deux suites', lot: 'FMT-4', expected: [docs(null, 3, null, 3)], note: 'export de tout document, prévisualisation fidèle (convertisseur facultatif)' },
+
+  /* ------------------------------------------------------------ Produits vendus à part (§3.5, R-20) */
+  { key: 'mpp', extensions: ['.mpp', '.mpx'], label: 'Planification de projet (et XML de projet)', family: 'project', origin: 'produit à part', lot: 'FMT-6', expected: [docs(2, 1, null, 2)], note: 'tâches, dates, dépendances, ressources ; export en XML de projet' },
+  { key: 'vsdx', extensions: ['.vsdx', '.vsd'], label: 'Diagramme', family: 'diagram', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 3, null, 2)], note: 'import comme pièce ; export du graphe des dépendances' },
+  { key: 'one', extensions: ['.one'], label: 'Bloc-notes', family: 'notes', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 1, null, null)], note: 'formats d’échange à évaluer' },
+  { key: 'pub', extensions: ['.pub'], label: 'Publication', family: 'publication', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 3, null, 3)], note: 'import comme pièce, aperçu par conversion, export en PDF' },
+];
+
+export function inventoryFormat(key: string): InventoryFormat | undefined {
+  return FORMAT_INVENTORY.find((f) => f.key === key);
+}

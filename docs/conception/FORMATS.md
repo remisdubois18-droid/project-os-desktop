@@ -39,20 +39,27 @@ Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28. Sourc
 l'accepte sans test ; **à faire** sinon. L'ouverture réelle dans Word, Excel ou LibreOffice n'est vérifiée pour
 aucun format (recette Windows, R-10).
 
-## 3. Matrice au 2026-09-27
+## 3. Matrice au 2026-09-27, reportée au 2026-09-28
 
 Abréviations : I = importer, P = prévisualiser, G = générer, E = exporter. Cible proposée entre crochets.
+
+**La matrice générée par les tests fait foi : `docs/formats/MATRICE.md`** (lots FMT-0 et FMT-1 du chantier L, intégrés
+le 2026-09-28, `20772a3` ; régénération `npm run formats:matrice`, par qui intègre). Chaque case « couverte » y cite les
+tests qui la prouvent. Ce §3 garde l'inventaire confirmé (R-02, R-20 : aucune extension retirée, le test
+`formats-matrix.test.ts` le vérifie) et reprend l'état des cases prouvées (report demandé par L-3). Les lignes des
+formats traités hors du module Documents (import, journal, connecteurs) sont déclarées par leur module (règle
+NOUVEAU-KLMN-3 ; écart EC-45 pour l'import et le journal, chantier M pour les connecteurs).
 
 ### 3.1 Traitement de texte
 
 | Format | Suite | I | P | G | E | Preuve |
 |---|---|---|---|---|---|---|
 | `.docx` (document) | Microsoft, LibreOffice | **couvert F3** (modèle, document géré, pièce) | **couvert F1** (texte des paragraphes) [F3] | **couvert F3** (emplacements) | **couvert F3** (copie d'un modèle, métadonnées retirées au choix) | `tests/integration/documents.test.ts`, `tests/e2e/documents.spec.ts`, `tests/integration/imports.test.ts` |
-| `.dotx` (modèle) | Microsoft | non testé (accepté comme modèle) [F3] | non testé [F3] | non testé (produit un `.docx`) [F3] | à faire [F3] | aucune |
+| `.dotx` (modèle) | Microsoft | **couvert F3** (modèle) | **couvert F1** [F3] | **couvert F3** (produit un `.docx`) | **couvert F3** (copie d'un modèle, métadonnées retirées au choix) | `tests/integration/formats-dotx.test.ts`, `tests/unit/formats-bench.test.ts` (2026-09-28) |
 | `.docm`, `.dotm` (avec macros) | Microsoft | à faire [F2, macros jamais exécutées, signalées : EC-31] | à faire | à faire | à faire | — |
 | `.doc`, `.dot` (97-2003, binaire) | Microsoft | à faire [F2 par conversion] | à faire | à faire | à faire | — |
 | `.rtf` | Microsoft, LibreOffice | à faire [F2] | à faire | à faire | à faire | — |
-| `.odt`, `.ott` (ODF) | LibreOffice (et Microsoft) | à faire [F3] | à faire [F3] | à faire [F3] | à faire [F3] | — |
+| `.odt`, `.ott` (ODF) | LibreOffice (et Microsoft) | **couvert F3** (modèle ; `.odt` aussi document géré) | **couvert F1** [F3] | **couvert F3** (`.ott` produit un `.odt`) | **couvert F3** (copie d'un modèle) | `tests/integration/formats-odf.test.ts`, `tests/unit/formats-bench.test.ts`, e2e `formats.spec.ts` (2026-09-28) ; limite : détection du contenu actif ODF à compléter (relance 1 de L) |
 | `.fodt` (ODF à plat) | LibreOffice | à faire [F2] | à faire | à faire | à faire | — |
 | `.xml` Word 2003 | Microsoft | à faire [F1] | à faire | — | — | — |
 
@@ -130,5 +137,7 @@ silence).
 | FMT-5 | Formats binaires anciens et variantes avec macros, par conversion | Idem |
 | FMT-6 | Autres familles (dessin, messagerie, bases de données, formules) et produits à part confirmés par R-20 (planification de projet, diagrammes, notes, publication) | Idem |
 
-**Relance nécessaire** : un chantier « Formats » (FMT-0 à FMT-3 d'abord ; l'ordre n'attend plus R-20). Aucun de ces
-lots n'est commencé au 2026-09-28. État actuel : DOCX et, pour les données, XLSX et CSV ; export ICS.
+**État au 2026-09-28** : FMT-0 (déclarations, inventaire, banc, matrice générée, corpus reproductible, écran « Formats
+pris en charge ») et FMT-1 (`.odt`, `.ott`, `.dotx` prouvés) **intégrés** (chantier L, `20772a3`) ; relance 1 de L
+(contenu actif ODF, contrôle des preuves) ; FMT-2 et suivants à venir. Ouverture réelle dans Word et LibreOffice : recette
+(non vérifiée). Fichiers produits par les suites elles-mêmes : à ajouter au corpus lors de la recette.

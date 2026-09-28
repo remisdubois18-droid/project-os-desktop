@@ -97,4 +97,37 @@ describe('contrôle d’accès des appels d’API (crochet guardApi)', () => {
     await plain.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
     expect((await plain.call('projects.create', { name: 'P', methodKey: 'builtin.simple' })).name).toBe('P');
   });
+
+  it('filtrage des résultats (crochet filterApiResult, demande K-4) : résultat réduit ; refus rendu tel quel ; panne = INTERNAL', async () => {
+    env = testEnv();
+    let mode: 'filtrer' | 'refuser' | 'panne' = 'filtrer';
+    const probe: BackendModule = {
+      id: 'essai',
+      migrations: [],
+      filterApiResult: () => (call, result) => {
+        if (call.method !== 'projects.list') return result;
+        if (mode === 'refuser') throw new PosError('FORBIDDEN', 'Lecture de la liste non permise.');
+        if (mode === 'panne') throw new Error('base des droits illisible');
+        return (result as { name: string }[]).filter((p) => p.name !== 'Caché');
+      },
+    };
+    const app = new BackendApp({
+      settingsDir: env.settingsDir,
+      appName: 'Project OS',
+      appVersion: '0.0.0-test',
+      platform: process.platform,
+      desktop: false,
+      defaultWorkspacesDir: env.workspacesDir,
+      defaultUserName: 'Testeur',
+      modules: [...BACKEND_MODULES, probe],
+    });
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    await app.call('projects.create', { name: 'Visible', methodKey: 'builtin.simple' });
+    await app.call('projects.create', { name: 'Caché', methodKey: 'builtin.simple' });
+    expect((await app.call('projects.list')).map((p) => p.name)).toEqual(['Visible']);
+    mode = 'refuser';
+    await expect(app.call('projects.list')).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'Lecture de la liste non permise.' });
+    mode = 'panne';
+    await expect(app.call('projects.list')).rejects.toMatchObject({ code: 'INTERNAL', message: 'Le contrôle des droits a échoué : l’opération est refusée.' });
+  });
 });

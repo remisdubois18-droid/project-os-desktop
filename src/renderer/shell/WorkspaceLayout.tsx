@@ -15,6 +15,9 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const [route, setRoute] = useState<Route>({ kind: 'projects' });
   const sections = useMemo(() => workspaceSections(), []);
   const profile = useQuery(() => call('profile.get'), []);
+  // Mode équipe (demande K-2) : le compte courant sur ce poste est l'auteur des écritures ; `access.status` est toujours
+  // permise. Relue à chaque navigation et à chaque changement de compte ou de mode.
+  const access = useQuery(() => call('access.status'), [route], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
   const projects = useQuery(() => call('projects.list', { status: ['active'] }), [], (n) => n.some((x) => x.entityKind === 'project'));
   const toast = useToast();
   const [editingName, setEditingName] = useState<string | null>(null);
@@ -89,12 +92,25 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             ))}
           </ul>
           <div className="sidebar-footer">
-            <div className="muted small">
-              Connecté localement : {profile.data?.name ?? '…'}{' '}
-              <button type="button" className="sidebar-link" onClick={() => setEditingName(profile.data?.name ?? '')}>
-                Modifier mon nom
-              </button>
-            </div>
+            {access.data?.team ? (
+              <div className="muted small" data-testid="current-account">
+                {access.data.currentAccount ? (
+                  <>Compte : {access.data.currentAccount.name} </>
+                ) : (
+                  <>Aucun compte choisi sur ce poste : les opérations sont refusées. </>
+                )}
+                <button type="button" className="sidebar-link" onClick={() => setRoute({ kind: 'section', key: 'access' })}>
+                  {access.data.currentAccount ? 'Changer de compte' : 'Choisir mon compte'}
+                </button>
+              </div>
+            ) : (
+              <div className="muted small">
+                Connecté localement : {profile.data?.name ?? '…'}{' '}
+                <button type="button" className="sidebar-link" onClick={() => setEditingName(profile.data?.name ?? '')}>
+                  Modifier mon nom
+                </button>
+              </div>
+            )}
             <Button size="sm" variant="ghost" onClick={() => void close()}>
               Changer d’espace
             </Button>
