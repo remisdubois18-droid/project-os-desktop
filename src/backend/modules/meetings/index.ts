@@ -1,11 +1,13 @@
 /**
- * Module backend « meetings » — responsable : Chantier C — Réunions et décisions (UC-29 à UC-35).
+ * Module backend « meetings » — responsable : Chantier C — Réunions et décisions (UC-29 à UC-35), maintenu par la
+ * coordination depuis la clôture du chantier.
  * Migrations : identifiants `meetings.NNNN_nom`. Méthodes d'API : `meetings.*` (contrat : src/core/contracts/api/meetings.ts).
  */
 import type { MeetingsApi } from '../../../core/contracts/api';
 import { validateMeetingsConfig } from '../../../core/meetings/config';
 import { exampleMeetingsConfig } from '../../../core/meetings/examples';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { resolveMeetingsAccessTarget } from './access';
 import { meetingsMigrations } from './migrations';
 import { MeetingService } from './service';
 
@@ -45,4 +47,5 @@ export const meetingsModule: BackendModule = {
   validateMethodBlock: (block) => validateMeetingsConfig(block).issues,
   migrations: meetingsMigrations,
   createHandlers: createMeetingsHandlers,
+  resolveAccessTarget: resolveMeetingsAccessTarget,
 };

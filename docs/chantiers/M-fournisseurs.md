@@ -99,11 +99,15 @@ pré-câblés vides et inscrits ; `copyFileAtomic` et `sha256File` pré-câblés
    jointe de réunion (D2-2).
 2. **Transcription** (D2-7) : types de `src/core/providers/catalog.ts` étendus, jamais réécrits ailleurs ; moteurs
    **simulés** local et externe pour les tests ; envoi à un moteur externe par une méthode `providers.*` (par exemple
-   `providers.transcribe`) appelée par `recordings` via le dispatcher, accord tracé à chaque envoi ; moteur local
-   seulement « conçu » tant qu'aucun composant n'est évalué (licence, taille) : l'écran le signale.
+   `providers.transcribe`) appelée par `recordings` via le dispatcher, accord tracé à chaque envoi ; cette méthode ne
+   reçoit qu'une référence d'enregistrement (jamais un chemin libre) et refuse tout appel sans un accord tracé pour cet
+   envoi (jeton ou empreinte émis par `recordings`) : test d'un appel direct refusé ; moteur local seulement « conçu »
+   tant qu'aucun composant n'est évalué (licence, taille) : l'écran le signale.
 3. **Extraction d'actions** par l'assistant « Réunion — actions » existant (P5) : propositions du noyau seulement
    (`sourceKind: 'ai'`, source = la réunion), circuit unique des sorties d'IA (D2-6) ; une extraction déjà faite pour
-   la même version d'une transcription est signalée avant d'être refaite ; aucune seconde logique d'extraction.
+   la même version d'une transcription est signalée avant d'être refaite ; aucune seconde logique d'extraction ; une
+   transcription longue dépasse la limite de texte de `providers.run` (20 000 caractères) : étends le contrat de P5
+   (limite ou découpage), doublons contrôlés par `recordings`.
 4. **Cible d'accès** du module (`resolveAccessTarget`) sur sa propre table (D2-2) ; la précision « administration,
    portée espace » des méthodes de conservation est demandée à K (D2-10) : ta mission n'est intégrée qu'avec elle ;
    teste en mode individuel en attendant.

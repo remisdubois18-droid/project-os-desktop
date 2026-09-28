@@ -61,3 +61,15 @@ export function requireAbsolute(path: string, example: string): string {
   if (!isAbsolute(path)) throw new PosError('VALIDATION', `Indiquez le chemin complet du fichier (par exemple ${example}).`);
   return resolve(path);
 }
+
+/**
+ * Refus d'une destination d'écriture choisie par l'utilisateur qui se trouve dans un dossier géré par le logiciel
+ * (l'espace ouvert) : sauvegardes, exports et comptes rendus s'écrivent **hors** de l'espace ; sinon un export pourrait
+ * remplacer la base, une pièce jointe ou un document d'un autre projet (revue de la relance 3 de K, R3-K-2). Chemin
+ * réel (EC-32). Sans dossier (aucun espace ouvert), rien n'est refusé.
+ */
+export function refuseInsideDirectory(directory: string | null | undefined, target: string, what: string): void {
+  if (directory && isWithinDirectory(directory, target)) {
+    throw new PosError('VALIDATION', `${what} doit être situé(e) en dehors du dossier de l’espace ouvert.`, { path: target });
+  }
+}

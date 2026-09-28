@@ -55,6 +55,22 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   `permissions.spec.ts`), contrôle des chevauchements « aucun chevauchement trouvé » ; code 0. Parcours de recette
   Windows du coffre des secrets ajouté (`VERIFICATION_WINDOWS.md` §7).
 
+## Relances 3 (moment C ciblé, 2026-09-28)
+
+- **K** (tête `9f89b97`) : revue indépendante `revues/2026-09-28-moment-C-relance3-K.md` : « K peut être intégré en
+  l'état », aucun chevauchement ; R2-K-1 (règle commune `relativeWithin`), R2-K-2, R2-K-4, R2-K-5 corrigés et prouvés
+  (un test échoue quand on annule chaque correction). **Intégré** (fusion `4c7b629`) avec EC-43 (cible d'accès des
+  identifiants du module Réunions, coordination) et le correctif de la coordination R3-K-2 (`refuseInsideDirectory` :
+  une destination d'export dans l'espace est refusée ; `imports.exportReport` pouvait remplacer `workspace.sqlite` par
+  une capacité de lecture ; défaut antérieur aux relances). `npm run verify` sur l'assemblage : 90 fichiers, 962 tests
+  réussis (4 ignorés), 55 e2e réussis ; après la correction de `copyFileAtomic` (A2c-1), `npm run check` : 965 tests
+  réussis. Suites confiées à la mission 2 de K : R3-K-1 (tests des fichiers sources de 13 méthodes), mineurs R3-K-3 à
+  R3-K-6.
+- **L** (relance 2, tête `7c0d97e`) : revue `revues/2026-09-28-moment-C-relance2-L.md` : « à corriger avant
+  intégration » (R2-L-1 : refus du retrait limité à une liste de parties ; aucun chevauchement, CH-37 constaté
+  corrigé) ; relance 3 courte.
+- **N** (relance 3) : revue en cours.
+
 ## Non vérifié
 
 Windows et macOS ; `safeStorage` réel ; serveurs WebDAV et API de fournisseurs réels ; ouverture réelle des formats ;
