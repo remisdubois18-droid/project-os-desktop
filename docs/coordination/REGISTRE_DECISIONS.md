@@ -406,6 +406,10 @@ reste ouverte**.
   enregistré entre le début d'un envoi et la réception de son résultat rend ce résultat non conservé, même si l'accord
   d'enregistrement est redonné avant la réception (l'ordre se lit sur l'ordre d'enregistrement des décisions, pas sur
   l'heure du poste). Le nouvel accord vaut pour les envois suivants.
+  - **Donnée supprimée par la conservation pendant son envoi** (revues des relances 2 et 3 de la mission 2 de M,
+  M2R2-M-3, M2R3-M-4) : règle uniforme : si l'audio ou la transcription envoyés sont supprimés par la conservation
+  avant la réception du résultat, l'envoi s'arrête (parties restantes) et le résultat n'est pas conservé ; la trace dit
+  « reçu après l'arrêt de l'envoi : non conservé » et en donne la cause (retrait, refus ou suppression).
 
 ## Résolutions techniques de cohérence (coordination)
 
