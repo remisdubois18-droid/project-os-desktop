@@ -289,7 +289,7 @@ describe('M2R2-L-6 à M2R2-L-9 : profondeur du classeur, liste ODS en fin de feu
 describe('M2R2-L-10 : chaque borne isolée, avec son message', () => {
   it('ODS : une seule ligne de plus de 2 000 000 de cellules répétées (N20)', () => {
     const body = `<office:spreadsheet><table:table table:name="Large"><table:table-row>${'<table:table-cell table:number-columns-repeated="10000" office:value-type="string"><text:p>x</text:p></table:table-cell>'.repeat(201)}</table:table-row></table:table></office:spreadsheet>`;
-    expect(errorOf(() => readOdsSheets(parseXml(odsContentXml(body))))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Classeur trop grand : plus de 2.000.000 cellules à lire \(atteint dans la feuille « Large », ligne 1/u) });
+    expect(errorOf(() => readOdsSheets(parseXml(odsContentXml(body))))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Classeur trop grand : plus de 2.000.000 cellules à lire \(atteint dans la feuille « Large », ligne 1, colonne 2000001,/u), details: { column: 2_000_001 } });
   });
 
   it('ODS : budget de caractères décompté ligne après ligne (R3)', () => {

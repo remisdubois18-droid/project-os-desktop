@@ -149,6 +149,8 @@ export function ooxmlXmlParts(entries: Entry[], read: string[] = []): (name: str
   const xmlExtensions = new Set<string>();
   const types = entries.find((e) => e.name === '[Content_Types].xml');
   const text = types ? decodeXmlPart(types.data) : null;
+  // Nombre d'éléments borné avant l'analyse des types (M2R4-L-2 b).
+  if (text && !('error' in text) && rawElementsExceed(text.text)) throw sizeError('[Content_Types].xml');
   if (text && !('error' in text)) {
     try {
       walk(rootElement(parseXml(text.text, { externalDoctype: true })), (el) => {
