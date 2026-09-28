@@ -138,7 +138,7 @@ export function findIdentifyingMetadata(part: string, xml: string): MetadataFind
   const out: MetadataFinding[] = [];
   let root: XmlElement;
   try {
-    root = rootElement(parseXml(xml));
+    root = rootElement(parseXml(xml, { externalDoctype: true }));
   } catch {
     return out;
   }
@@ -172,7 +172,7 @@ export function findIdentifyingMetadata(part: string, xml: string): MetadataFind
  */
 export function anonymizePart(part: string, xml: string): string | null {
   if (findIdentifyingMetadata(part, xml).length === 0) return null;
-  const doc = parseXml(xml);
+  const doc = parseXml(xml, { externalDoctype: true });
   const clean = (e: XmlElement) => {
     if (IDENTIFYING_ELEMENTS[e.name]) e.children = [];
     if (part === 'docProps/custom.xml' && e.name === 'property') {
