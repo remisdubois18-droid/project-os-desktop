@@ -1,0 +1,270 @@
+/**
+ * ESSAIS DE REVUE (R2-N) — fichier temporaire du relecteur, jamais commité.
+ */
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import type { AccessScope } from '../../src/core/contracts/api/access';
+import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
+import { FakeHost } from '../fixtures/extensions/fake-host';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let host: FakeHost;
+let p1: string;
+let p2: string;
+let action1: string;
+let action1b: string;
+let decision1: string;
+let actionP2: string;
+let decisionP2: string;
+
+beforeEach(async () => {
+  env = testEnv();
+  app = new BackendApp({
+    settingsDir: env.settingsDir,
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: env.workspacesDir,
+    defaultUserName: 'Testeur',
+    modules: [...BACKEND_MODULES],
+  });
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace' });
+  p1 = (await app.call('projects.create', { name: 'Projet accordé', methodKey: 'builtin.simple' })).id;
+  p2 = (await app.call('projects.create', { name: 'Projet SECRET voisin', methodKey: 'builtin.simple' })).id;
+  action1 = (await app.call('items.create', { projectId: p1, typeKey: 'action', title: 'Action lisible' })).id;
+  action1b = (await app.call('items.create', { projectId: p1, typeKey: 'action', title: 'Autre action' })).id;
+  decision1 = (await app.call('items.create', { projectId: p1, typeKey: 'decision', title: 'Décision hors portée' })).id;
+  actionP2 = (await app.call('items.create', { projectId: p2, typeKey: 'action', title: 'Action voisine' })).id;
+  decisionP2 = (await app.call('items.create', { projectId: p2, typeKey: 'decision', title: 'Décision voisine' })).id;
+  host = new FakeHost();
+  registerExtensionHost(app, host);
+});
+afterEach(() => env.cleanup());
+
+const file = (name: string) => join(env.root, name);
+type R = { ok: boolean; data?: unknown; error?: { code: string; message: string } };
+
+async function installCode(path: string, grants: { permission: string; scope: AccessScope }[], extra: Record<string, unknown> = {}) {
+  const inspection = await app.call('extensions.inspect', { path });
+  return app.call('extensions.install', { path, checksum: inspection.checksum, acceptUnsigned: true, grants, ...extra });
+}
+
+async function teamBob() {
+  await app.call('access.enableTeam', { confirm: true });
+  const bob = await app.call('access.createAccount', { name: 'Bob' });
+  const role = await app.call('access.createRole', {
+    name: 'Lecteur P1',
+    permissions: [
+      { grant: { kind: 'capability', method: 'extensions.run' }, scope: { kind: 'workspace' } },
+      { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'project', projectId: p1 } },
+      { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'project', projectId: p1 } },
+      { grant: { kind: 'capability', method: 'projects.get' }, scope: { kind: 'project', projectId: p1 } },
+    ],
+  });
+  await app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'workspace' } });
+  await app.call('access.selectAccount', { accountId: bob.id });
+}
+
+const deniedCount = () => app.currentSession!.db.get<{ n: number }>("SELECT count(*) AS n FROM events WHERE action = 'access.denied'")!.n;
+
+describe('R2-N — variantes R1-N-1 (mode équipe, module access réel)', () => {
+  it('V1 portée « type » d’un projet : type non couvert du même projet, objet absent, objet voisin, liste voisine ; sondes répétées', async () => {
+    await installCode(buildCodeExtension(file('c.posext'), 'return 1;'), [{ permission: 'data.read', scope: { kind: 'type', typeKey: 'action', projectId: p1 } }]);
+    await teamBob();
+    const before = deniedCount();
+    host.program = async (ctx) => {
+      const out: Record<string, R> = {
+        absent: await ctx.call('items.get', { id: 'objet-inexistant' }),
+        typeNonCouvert: await ctx.call('items.get', { id: decision1 }),
+        objetVoisin: await ctx.call('items.get', { id: decisionP2 }),
+        actionVoisine: await ctx.call('items.get', { id: actionP2 }),
+        listeVoisine: await ctx.call('items.list', { projectId: p2 }),
+        listeInexistant: await ctx.call('items.list', { projectId: 'projet-inexistant' }),
+        listeTypeNonCouvert: await ctx.call('items.list', { projectId: p1, typeKeys: ['decision'] }),
+        fiche: await ctx.call('projects.get', { projectId: p1 }),
+        ficheVoisine: await ctx.call('projects.get', { projectId: p2 }),
+        liste: await ctx.call('items.list', { projectId: p1 }),
+      };
+      for (let n = 0; n < 20; n++) await ctx.call('items.get', { id: decisionP2 });
+      return out;
+    };
+    const { result } = await app.call('extensions.run', { id: 'exemple.lecture' });
+    // eslint-disable-next-line no-console
+    console.log('V1', JSON.stringify(result, null, 1));
+    const r = result as Record<string, R>;
+    expect(r.absent).toEqual(r.typeNonCouvert);
+    expect(r.absent).toEqual(r.objetVoisin);
+    expect(r.absent).toEqual(r.actionVoisine);
+    expect(JSON.stringify(result)).not.toContain('SECRET');
+    expect(((r.liste!.data as { id: string }[]) ?? []).map((x) => x.id).sort()).toEqual([action1, action1b].sort());
+    // eslint-disable-next-line no-console
+    console.log('V1 access.denied créés', deniedCount() - before);
+    expect(deniedCount() - before).toBe(0);
+  });
+
+  it('V2 portée « objet » : objet accordé, voisin du même projet, liste de son projet, liste d’un projet étranger, fiche', async () => {
+    await installCode(buildCodeExtension(file('c.posext'), 'return 1;'), [{ permission: 'data.read', scope: { kind: 'object', objectId: action1 } }]);
+    await teamBob();
+    const before = deniedCount();
+    host.program = async (ctx) => ({
+      accorde: await ctx.call('items.get', { id: action1 }),
+      voisinMemeProjet: await ctx.call('items.get', { id: action1b }),
+      absent: await ctx.call('items.get', { id: 'objet-inexistant' }),
+      listeSonProjet: await ctx.call('items.list', { projectId: p1 }),
+      listeEtrangere: await ctx.call('items.list', { projectId: p2 }),
+      listeInexistant: await ctx.call('items.list', { projectId: 'projet-inexistant' }),
+      fiche: await ctx.call('projects.get', { projectId: p1 }),
+    });
+    const { result } = await app.call('extensions.run', { id: 'exemple.lecture' });
+    // eslint-disable-next-line no-console
+    console.log('V2', JSON.stringify(result, null, 1));
+    const r = result as Record<string, R>;
+    expect(r.accorde!.ok).toBe(true);
+    expect(r.voisinMemeProjet).toEqual(r.absent);
+    expect((r.listeSonProjet!.data as { id: string }[]).map((x) => x.id)).toEqual([action1]);
+    expect(r.listeEtrangere!.ok).toBe(false);
+    // eslint-disable-next-line no-console
+    console.log('V2 access.denied créés', deniedCount() - before);
+    expect(deniedCount() - before).toBe(0);
+  });
+
+  it('V3 portée « objet » sur un objet que le COMPTE ne peut pas lire (projet voisin) : réponse unique, K interrogé', async () => {
+    await installCode(buildCodeExtension(file('c.posext'), 'return 1;'), [{ permission: 'data.read', scope: { kind: 'object', objectId: decisionP2 } }]);
+    await teamBob();
+    const before = deniedCount();
+    host.program = async (ctx) => ({
+      objetAccordeRefuseAuCompte: await ctx.call('items.get', { id: decisionP2 }),
+      absent: await ctx.call('items.get', { id: 'objet-inexistant' }),
+      listeSonProjet: await ctx.call('items.list', { projectId: p2 }),
+      listeAutre: await ctx.call('items.list', { projectId: p1 }),
+      listeInexistant: await ctx.call('items.list', { projectId: 'projet-inexistant' }),
+    });
+    const { result } = await app.call('extensions.run', { id: 'exemple.lecture' });
+    // eslint-disable-next-line no-console
+    console.log('V3', JSON.stringify(result, null, 1));
+    const r = result as Record<string, R>;
+    expect(r.objetAccordeRefuseAuCompte).toEqual(r.absent);
+    expect(JSON.stringify(result)).not.toContain('SECRET');
+    // eslint-disable-next-line no-console
+    console.log('V3 access.denied créés', deniedCount() - before);
+    const calls = app.currentSession!.db.all<{ capability: string; target: string; code: string | null; message: string }>('SELECT capability, target, code, message FROM extension_calls ORDER BY seq');
+    // eslint-disable-next-line no-console
+    console.log('V3 journal', JSON.stringify(calls));
+  });
+});
+
+describe('R2-N — variantes R1-N-2 / R1-N-3 (accords, mises à jour)', () => {
+  const ws: { permission: string; scope: AccessScope } = { permission: 'data.read', scope: { kind: 'workspace' } };
+
+  it('V4 installée NON signée avec accord, puis mise à jour SIGNÉE par une clé quelconque : accords repris sans reconfirmation ?', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [ws]);
+    const key = publisherKey(); // clé nouvelle, jamais vue par l'espace
+    const i = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return await pos.call("items.get", { id: input.id });', { version: '2.0.0', sign: { key, publisher: 'Éditeur inconnu' } }) });
+    // eslint-disable-next-line no-console
+    console.log('V4 inspection', JSON.stringify({ sig: i.signature.status, need: i.grantsNeedReconfirmation, existing: i.existingGrants.map((g) => g.scopeText), findings: i.findings.map((f) => [f.severity, f.code]) }));
+    const r = await app.call('extensions.install', { path: i.path, checksum: i.checksum, grants: [] });
+    host.program = async (ctx) => ctx.call('items.get', { id: decisionP2 });
+    const { result } = await app.call('extensions.run', { id: 'exemple.lecture' });
+    // eslint-disable-next-line no-console
+    console.log('V4 accords en vigueur', JSON.stringify(r.extension.grants.filter((g) => g.revokedAt === null).map((g) => g.scopeText)), 'résultat', JSON.stringify(result).slice(0, 200));
+    expect(i.grantsNeedReconfirmation).toBe(false);
+    expect(result).toMatchObject({ ok: true, data: { id: decisionP2 } });
+  });
+
+  it('V5 installée SIGNÉE K1, mise à jour signée K2 : refus publisher_changed', async () => {
+    const k1 = publisherKey();
+    const k2 = publisherKey();
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;', { sign: { key: k1 } }), [ws]);
+    const i = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '2.0.0', sign: { key: k2 } }) });
+    // eslint-disable-next-line no-console
+    console.log('V5', JSON.stringify(i.findings.filter((f) => f.severity === 'blocking').map((f) => f.code)), i.installable);
+    expect(i.installable).toBe(false);
+  });
+
+  it('V6 non signée : désinstallation, réinstallation (même paquet) avec nouvel accord, puis mise à jour non signée sans reconduction', async () => {
+    const v1 = buildCodeExtension(file('v1.posext'), 'return 1;');
+    await installCode(v1, [ws]);
+    await app.call('extensions.uninstall', { id: 'exemple.lecture', reason: 'essai' });
+    const re = await app.call('extensions.inspect', { path: v1 });
+    // eslint-disable-next-line no-console
+    console.log('V6 réinstallation', re.mode, JSON.stringify(re.findings.map((f) => f.code)), 'existing', re.existingGrants.length, 'need', re.grantsNeedReconfirmation, re.installable);
+    expect(re.installable).toBe(true);
+    await app.call('extensions.install', { path: v1, checksum: re.checksum, acceptUnsigned: true, grants: [] });
+    let d = await app.call('extensions.get', { id: 'exemple.lecture' });
+    expect(d.grants.filter((g) => g.revokedAt === null)).toEqual([]);
+    await app.call('extensions.grant', { id: 'exemple.lecture', grant: { permission: 'data.read', scope: { kind: 'project', projectId: p1 } } });
+    const up = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.5.0' }) });
+    expect(up.grantsNeedReconfirmation).toBe(true);
+    await app.call('extensions.install', { path: up.path, checksum: up.checksum, acceptUnsigned: true });
+    d = await app.call('extensions.get', { id: 'exemple.lecture' });
+    // eslint-disable-next-line no-console
+    console.log('V6 après MAJ non signée sans reconduction', JSON.stringify(d.grants.map((g) => [g.scopeText, g.revokeReason])));
+    expect(d.grants.filter((g) => g.revokedAt === null)).toEqual([]);
+    const h = await app.call('history.list', { limit: 100 });
+    const inst = h.filter((e) => e.action === 'extensions.installed')[0]!;
+    // eslint-disable-next-line no-console
+    console.log('V6 événement', JSON.stringify(inst.data).slice(0, 600));
+  });
+
+  it('V7 même version, même contenu, extension ACTIVE non signée avec accord : réinstallation légitime acceptée ? accords ?', async () => {
+    const v1 = buildCodeExtension(file('v1.posext'), 'return 1;');
+    await installCode(v1, [ws]);
+    const again = await app.call('extensions.inspect', { path: v1 });
+    // eslint-disable-next-line no-console
+    console.log('V7', again.mode, JSON.stringify(again.findings.map((f) => f.code)), 'installable', again.installable, 'need', again.grantsNeedReconfirmation);
+    expect(again.installable).toBe(true);
+    const r = await app.call('extensions.install', { path: v1, checksum: again.checksum, acceptUnsigned: true });
+    // eslint-disable-next-line no-console
+    console.log('V7 accords après réinstallation identique sans reconduction', JSON.stringify(r.extension.grants.map((g) => [g.scopeText, g.revokeReason])));
+  });
+
+  it('V8 même version, contenu différent, après désinstallation : refus nommé (message « déjà installée »)', async () => {
+    await installCode(buildCodeExtension(file('a.posext'), 'return "A";'), []);
+    await app.call('extensions.uninstall', { id: 'exemple.lecture', reason: 'essai' });
+    const b = await app.call('extensions.inspect', { path: buildCodeExtension(file('b.posext'), 'return "B";') });
+    // eslint-disable-next-line no-console
+    console.log('V8', b.mode, JSON.stringify(b.findings.filter((f) => f.severity === 'blocking').map((f) => f.message)));
+  });
+
+  it('V10 exécution restée en cours : événement run_failed tracé à la réouverture', async () => {
+    await installCode(buildCodeExtension(file('c.posext'), 'return 1;'), [ws]);
+    const dir = join(env.workspacesDir, 'espace');
+    host.program = async () => {
+      await app.call('workspace.close');
+      return new Promise(() => undefined);
+    };
+    await app.call('extensions.run', { id: 'exemple.lecture' }).catch(() => undefined);
+    await app.call('workspace.open', { directory: dir });
+    const h = await app.call('history.list', { limit: 100 });
+    const ev = h.filter((e) => e.action === 'extensions.run_failed');
+    // eslint-disable-next-line no-console
+    console.log('V10', JSON.stringify(ev.map((e) => e.data)));
+    expect(ev.length).toBe(1);
+    // Deuxième ouverture : rien de plus.
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: dir });
+    const h2 = await app.call('history.list', { limit: 100 });
+    expect(h2.filter((e) => e.action === 'extensions.run_failed').length).toBe(1);
+  });
+
+  it('V9 mise à jour non signée pendant une exécution : accords retirés, exécution en cours ?', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [ws]);
+    const up = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0' }) });
+    let second: R | null = null;
+    host.program = async (ctx) => {
+      const first = await ctx.call('items.get', { id: decisionP2 });
+      await app.call('extensions.install', { path: up.path, checksum: up.checksum, acceptUnsigned: true });
+      second = await ctx.call('items.get', { id: decisionP2 });
+      return { first, second, stopped: ctx.stopped() };
+    };
+    const out = await app.call('extensions.run', { id: 'exemple.lecture' });
+    // eslint-disable-next-line no-console
+    console.log('V9', out.run.outcome, JSON.stringify(out.result).slice(0, 400));
+  });
+});
