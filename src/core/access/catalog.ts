@@ -57,6 +57,7 @@ export const ACCESS_GROUPS: AccessGroup[] = [
   { key: 'imports', label: 'Imports' },
   { key: 'extensions', label: 'Extensions' },
   { key: 'connectors', label: 'Connecteurs' },
+  { key: 'providers', label: 'Fournisseurs et assistants' },
   { key: 'files', label: 'Fichiers de l’espace' },
   { key: 'access', label: 'Comptes et droits' },
   { key: DEFAULT_GROUP, label: 'Méthodes sans précision (règle par défaut)' },
@@ -288,6 +289,29 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'connectors.apply': w('Appliquer une synchronisation', 'connectors', entity()),
   'connectors.syncs': r('Lister les synchronisations', 'connectors', entity('connectionId')),
   'connectors.getSync': r('Lire une synchronisation', 'connectors', entity()),
+  // Mission 2 (demande M-2, REP-20260928-0900-M-2) : portée « projet » de la connexion ; réglages en administration.
+  'connectors.catalog': r('Lire le catalogue des connecteurs', 'connectors', WS, { anyScope: true }),
+  'connectors.setSecret': a('Enregistrer le secret d’une connexion (coffre du poste)', 'connectors', entity()),
+  'connectors.clearSecret': a('Effacer le secret d’une connexion', 'connectors', entity()),
+  'connectors.setPolicy': a('Régler la politique d’une connexion', 'connectors', entity()),
+  'connectors.testRemote': w('Tester une connexion distante', 'connectors', entity()),
+  'connectors.run': w('Exécuter une connexion distante', 'connectors', entity()),
+
+  /* ---------------------------------------------------------------- Fournisseurs et assistants (M, mission 2) */
+  'providers.catalog': r('Lire le catalogue des fournisseurs', 'providers', WS, { anyScope: true }),
+  'providers.list': r('Lister les fournisseurs configurés', 'providers', WS, { anyScope: true }),
+  'providers.get': r('Lire un fournisseur configuré', 'providers', WS, { anyScope: true }),
+  'providers.create': a('Configurer un fournisseur', 'providers'),
+  'providers.update': a('Modifier un fournisseur', 'providers'),
+  'providers.archive': a('Archiver un fournisseur', 'providers'),
+  'providers.setKey': a('Enregistrer la clé d’un fournisseur (coffre du poste)', 'providers'),
+  'providers.clearKey': a('Effacer la clé d’un fournisseur', 'providers'),
+  'providers.enable': a('Activer un fournisseur', 'providers'),
+  'providers.disable': a('Désactiver un fournisseur', 'providers'),
+  'providers.test': w('Tester un fournisseur', 'providers'),
+  'providers.preview': r('Préparer une demande à un assistant', 'providers', project()),
+  'providers.run': w('Envoyer une demande à un assistant (propositions)', 'providers', project()),
+  'providers.runs': r('Lister les demandes à un assistant', 'providers', optProject()),
 
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),
