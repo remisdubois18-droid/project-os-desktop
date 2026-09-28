@@ -1,0 +1,147 @@
+/**
+ * Extensions à code (R-17, R-29 ; lot X2 du chantier N) : logique pure — manifeste additif, catalogue et portée des
+ * permissions, format de signature — et sonde de l'isolation du processus principal (lecture de `/proc` simulée).
+ */
+import { generateKeyPairSync } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { signExtensionManifest, verifyExtensionSignature } from '../../src/backend/modules/extensions/signature';
+import * as extensionsCore from '../../src/core/extensions';
+import { capabilityPermission, checkArchive, formatFingerprint, parseManifest, parseSignatureFile } from '../../src/core/extensions';
+import { PLATFORM_ACTIVATION, WEAKENING_SWITCHES, linuxChecks, parseProcStatus, platformStatus, report, windowsChecks } from '../../src/main/extension-host/probe';
+
+const SHA = 'b'.repeat(64);
+const base = (extra: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    format: 'project-os/extension',
+    formatVersion: 1,
+    id: 'exemple.code',
+    name: 'Code',
+    version: '1.0.0',
+    compatibility: { minAppVersion: '0.0.0', formats: {} },
+    permissions: ['data.read'],
+    contributions: [],
+    execution: { entry: 'code/main.js', sha256: SHA, api: 1 },
+    ...extra,
+  });
+const blocking = (text: string) => parseManifest(text).findings.filter((f) => f.severity === 'blocking').map((f) => f.code);
+
+describe('manifeste additif', () => {
+  it('extension à code valide : `execution` conservé, aucune alerte « vide », permission du catalogue acceptée', () => {
+    const { manifest, findings } = parseManifest(base());
+    expect(findings).toEqual([]);
+    expect(manifest.execution).toEqual({ entry: 'code/main.js', sha256: SHA, api: 1 });
+  });
+
+  it('déclaration du code invalide ou d’une interface plus récente : refus', () => {
+    expect(blocking(base({ execution: { entry: 'code/../main.js', sha256: SHA, api: 1 } }))).toEqual(['execution']);
+    expect(blocking(base({ execution: { entry: 'main.js', sha256: SHA, api: 1 } }))).toEqual(['execution']);
+    expect(blocking(base({ execution: { entry: 'code/main.js', sha256: 'x', api: 1 } }))).toEqual(['execution']);
+    expect(blocking(base({ execution: { entry: 'code/main.js', sha256: SHA, api: 1, main: 'x' } }))).toEqual(['execution']);
+    expect(blocking(base({ execution: { entry: 'code/main.js', sha256: SHA, api: 2 } }))).toEqual(['compatibility']);
+  });
+
+  it('archive : seul le fichier de code déclaré et `extension.sig` sont admis ; code altéré ou absent refusé', () => {
+    const { manifest } = parseManifest(base());
+    const entry = (name: string, sha: string | null = SHA) => ({ name, size: 1, sha256: sha });
+    expect(checkArchive(manifest, [entry('extension.json'), entry('code/main.js'), entry('extension.sig')])).toEqual([]);
+    expect(checkArchive(manifest, [entry('extension.json'), entry('code/main.js', 'c'.repeat(64))]).map((f) => f.code)).toEqual(['checksum']);
+    expect(checkArchive(manifest, [entry('extension.json')]).map((f) => f.code)).toEqual(['missing_file']);
+    expect(checkArchive(manifest, [entry('extension.json'), entry('code/main.js'), entry('code/autre.js')]).map((f) => f.code)).toEqual(['executable']);
+    // Extension déclarative : un `.js` reste refusé.
+    const { manifest: decl } = parseManifest(base({ execution: undefined, permissions: [] }));
+    expect(checkArchive(decl, [entry('extension.json'), entry('code/main.js')]).map((f) => f.code)).toEqual(['executable']);
+  });
+});
+
+describe('catalogue et portée des permissions', () => {
+  it('capacités de lecture seulement ; toute autre capacité inconnue', () => {
+    expect(capabilityPermission('items.list')).toBe('data.read');
+    expect(capabilityPermission('items.create')).toBeNull();
+    expect(capabilityPermission('toString')).toBeNull();
+    expect(capabilityPermission('__proto__')).toBeNull();
+  });
+
+  it('aucun second modèle de portée : le module Extensions n’exporte plus le sien (CH-35)', () => {
+    for (const name of ['scopeAllows', 'allowedTypes', 'scopeText', 'GrantScopeFacts']) expect(extensionsCore).not.toHaveProperty(name);
+  });
+});
+
+describe('signature', () => {
+  it('format lu strictement ; empreinte groupée', () => {
+    expect('error' in parseSignatureFile('pas du json')).toBe(true);
+    expect('error' in parseSignatureFile('{"format":"project-os/extension-signature","formatVersion":1,"algorithm":"rsa"}')).toBe(true);
+    expect(formatFingerprint('ab12cd34')).toBe('AB12 CD34');
+  });
+
+  it('Ed25519 : valide, octet modifié, autre clé, clé non Ed25519', () => {
+    const { privateKey } = generateKeyPairSync('ed25519');
+    const bytes = Buffer.from(base(), 'utf8');
+    const sig = signExtensionManifest(bytes, privateKey, 'Éditeur');
+    expect(verifyExtensionSignature(bytes, sig)).toMatchObject({ status: 'valid', publisher: 'Éditeur' });
+    const altered = Buffer.from(bytes);
+    altered[10] = altered[10]! ^ 1;
+    expect(verifyExtensionSignature(altered, sig).status).toBe('invalid');
+    const other = JSON.parse(sig);
+    other.publicKey = Buffer.from(generateKeyPairSync('ed25519').publicKey.export({ format: 'der', type: 'spki' })).toString('base64');
+    expect(verifyExtensionSignature(bytes, JSON.stringify(other)).status).toBe('invalid');
+    const rsa = JSON.parse(sig);
+    rsa.publicKey = Buffer.from(generateKeyPairSync('ec', { namedCurve: 'P-256' }).publicKey.export({ format: 'der', type: 'spki' })).toString('base64');
+    expect(verifyExtensionSignature(bytes, JSON.stringify(rsa))).toMatchObject({ status: 'invalid', message: expect.stringContaining('Ed25519') });
+    expect(verifyExtensionSignature(bytes, null).status).toBe('unsigned');
+  });
+});
+
+describe('sonde de l’isolation (processus principal)', () => {
+  const env = { platform: 'linux', noSandboxSwitch: false, uid: 1001 };
+
+  it('disponibilité : plateformes non activées, --no-sandbox, root → indisponible, sans repli', () => {
+    expect(platformStatus(env).available).toBe(true);
+    expect(platformStatus({ ...env, noSandboxSwitch: true })).toMatchObject({ available: false, reason: expect.stringContaining('--no-sandbox') });
+    expect(platformStatus({ ...env, uid: 0 })).toMatchObject({ available: false, reason: expect.stringContaining('root') });
+    expect(platformStatus({ ...env, platform: 'win32', uid: undefined })).toMatchObject({ available: false, reason: expect.stringContaining('recette Windows') });
+    expect(platformStatus({ ...env, platform: 'darwin' }).available).toBe(false);
+    expect(platformStatus({ ...env, platform: 'freebsd' }).available).toBe(false);
+    // Toute option qui affaiblit le bac à sable rend l'exécution indisponible.
+    for (const sw of WEAKENING_SWITCHES.filter((x) => x !== 'no-sandbox')) {
+      expect(platformStatus({ ...env, weakeningSwitches: [sw] }), sw).toMatchObject({ available: false, reason: expect.stringContaining(`--${sw}`) });
+    }
+    expect(PLATFORM_ACTIVATION.win32!.active).toBe(false);
+  });
+
+  it('Linux : comparé au processus principal ; bac à sable actif (valeurs mesurées) vérifié ; --no-sandbox non vérifié', () => {
+    const SELF_STATUS = 'Uid:\t1001\nNSpid:\t800\nNoNewPrivs:\t0\nSeccomp:\t0\nSeccomp_filters:\t0\n';
+    const SELF_NS: Record<string, string> = { pid: 'pid:[1]', user: 'user:[2]', net: 'net:[4026531833]', root: '/' };
+    const io = (status: string, ns: Record<string, string>, self = SELF_STATUS) => ({
+      read: (p: string) => (p === '/proc/self/status' ? self : status),
+      link: (p: string) => {
+        const [, who, kind] = /^\/proc\/([^/]+)\/(?:ns\/)?(\w+)$/.exec(p)!;
+        return who === 'self' ? SELF_NS[kind!]! : ns[kind!]!;
+      },
+    });
+    // Valeurs mesurées (utilisateur non root) : espaces pid, user, net propres ; racine = dossier vide (chroot).
+    const isolatedNs = { pid: 'pid:[4026532262]', user: 'user:[4026532317]', net: 'net:[4026532266]', root: '/proc/1476/fdinfo' };
+    const sandboxed = linuxChecks(855, io('NSpid:\t855\t4\t1\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t1\n', isolatedNs));
+    expect(report('linux', sandboxed).verified).toBe(true);
+    const open = linuxChecks(763, io('NSpid:\t763\nNoNewPrivs:\t1\nSeccomp:\t0\nSeccomp_filters:\t0\n', SELF_NS));
+    expect(report('linux', open).verified).toBe(false);
+    // Filtres seccomp hérités du processus principal (pas plus) : non vérifié, même avec Seccomp 2.
+    const inherited = linuxChecks(9, io('NSpid:\t9\t2\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t1\n', isolatedNs, 'Seccomp:\t2\nSeccomp_filters:\t1\n'));
+    expect(inherited.find((c) => c.name === 'Filtres seccomp propres au processus isolé')!.ok).toBe(false);
+    // Un seul espace partagé (utilisateur) ou la racine du poste suffit à refuser.
+    const sharedUser = linuxChecks(9, io('NSpid:\t9\t2\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t1\n', { ...isolatedNs, user: SELF_NS.user! }));
+    expect(sharedUser.filter((c) => !c.ok).map((c) => c.name)).toEqual(['Espace de noms utilisateur distinct']);
+    const hostRoot = linuxChecks(9, io('NSpid:\t9\t2\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t1\n', { ...isolatedNs, root: '/' }));
+    expect(hostRoot.filter((c) => !c.ok).map((c) => c.name)).toEqual(['Racine de fichiers isolée (chroot, aucun fichier du poste)']);
+    // Illisible : non vérifié.
+    const unreadable = linuxChecks(1, { read: () => { throw new Error('EACCES'); }, link: () => '' });
+    expect(report('linux', unreadable).verified).toBe(false);
+    expect(parseProcStatus('Seccomp:\t2\nSeccomp_filters:\t3\n')).toEqual({ seccomp: '2', seccompFilters: 3, noNewPrivs: null, nspid: [] });
+  });
+
+  it('Windows : bac à sable et niveau d’intégrité exigés', () => {
+    expect(report('win32', windowsChecks({ sandboxed: true, integrityLevel: 'untrusted' })).verified).toBe(true);
+    expect(report('win32', windowsChecks({ sandboxed: false, integrityLevel: 'medium' })).verified).toBe(false);
+    expect(report('win32', windowsChecks(undefined)).verified).toBe(false);
+    expect(report('win32', []).verified).toBe(false);
+  });
+});

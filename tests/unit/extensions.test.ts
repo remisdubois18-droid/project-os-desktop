@@ -87,7 +87,7 @@ describe('manifeste « project-os/extension » v1', () => {
     expect(script.findings[0]!.message).toMatch(/ne peut apporter que du contenu/);
     // Référence de gouvernance interne en commentaire seulement (C-I-12).
     expect(script.findings[0]!.message).not.toContain('R-17');
-    expect(script.findings[0]!.message).toMatch(/n’est pas autorisée dans cette version du logiciel/);
+    expect(script.findings[0]!.message).toMatch(/champ « execution »/);
     expect(script.manifest.contributions).toEqual([]);
     // Nature connue mais champ de code : refusée aussi.
     const hook = parse(manifest({ contributions: [{ id: 'm', kind: 'method', file: 'methods/a.json', sha256: SHA, main: 'index.js' }] }));

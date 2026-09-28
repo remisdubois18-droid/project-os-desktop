@@ -68,6 +68,8 @@ const MODULE_ACTION_LABELS: Record<string, string> = {
   extensions: 'Extension',
   access: 'Comptes et droits',
   providers: 'Fournisseurs',
+  sync: 'Point de synchronisation',
+  recordings: 'Enregistrements',
 };
 
 function actionText(action: string): string {
@@ -90,13 +92,19 @@ const KIND_LABELS: Record<string, string> = {
   extension: 'Extension',
   connector: 'Connecteur',
   connector_sync: 'Synchronisation de connecteur',
-  // Comptes et droits (demande K-1), fournisseurs et assistants (demande M-1).
+  // Comptes et droits (demande K-1), fournisseurs et assistants (demande M-1), point de synchronisation (K-8),
+  // enregistrements (M-5).
   access_account: 'Compte',
   access_role: 'Rôle',
   access_assignment: 'Attribution',
   access_denial: 'Refus d’accès',
   provider: 'Fournisseur',
   provider_run: 'Envoi à un assistant',
+  sync_point: 'Point de synchronisation',
+  recording: 'Enregistrement',
+  recording_consent: 'Accord d’enregistrement',
+  recording_transcript: 'Transcription',
+  recording_retention: 'Conservation des enregistrements',
 };
 
 function fieldLabel(field: string): string {
