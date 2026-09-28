@@ -479,5 +479,6 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   documents module files ») ; M `SESSION_STATUS_RUNNING`, branche courante `claude/chantier-m-fournisseurs` (« Fetching branches and showing
   status ») ; N `SESSION_STATUS_RUNNING`, branche courante `claude/chantier-n-extensions-code` (« Checking git state and fetching base
   branch »).
-- Résultat : **livrées** (K, L, M, N). Accusé de réception : à constater dans chaque fiche (« LIV-20260928-0746-<X>
-  reçu »).
+- Résultat : **livrées** (K, L, M, N). Accusé de réception : **reçu** pour les quatre, fiche seule, base `ecc747c`
+  vérifiée par chaque chantier — L `ebd9df1` (2026-09-28T07:48:26Z), M `3f69b6b` (07:48:42Z), N `446ea56`
+  (07:48:48Z), K `de7cb2a` (07:49:33Z).
