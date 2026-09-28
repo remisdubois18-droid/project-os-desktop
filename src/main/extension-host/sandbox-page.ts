@@ -10,7 +10,7 @@
  *   d'envoyer le code), puis exécute le code comme corps d'une fonction asynchrone `(pos, input)` ; `pos.call` est le
  *   seul canal vers l'application.
  */
-import { CALL_PARAMS_MAX_BYTES, CAPABILITY_NAME_MAX } from '../../core/extensions/permissions';
+import { CALL_PARAMS_MAX_BYTES, CAPABILITY_NAME_MAX, CAPABILITY_NAME_PATTERN } from '../../core/extensions/permissions';
 
 export const CHANNEL_TO_SANDBOX = 'pos-ext:to-sandbox';
 export const CHANNEL_FROM_SANDBOX = 'pos-ext:from-sandbox';
@@ -70,6 +70,10 @@ const WORKER_PRELUDE = `'use strict';
   const listen = g.addEventListener.bind(g);
   const stringify = JSON.stringify;
   const parse = JSON.parse;
+  // Capturés au chargement (M2R3-N-2) : le code de l'extension peut remplacer les objets globaux, pas ces références.
+  const StringCtor = String;
+  const charCodeAt = Function.prototype.call.bind(String.prototype.charCodeAt);
+  const capabilityOk = RegExp.prototype.test.bind(${CAPABILITY_NAME_PATTERN.toString()});
   const PromiseCtor = Promise;
   const MapCtor = Map;
   const AsyncFunction = (async function () {}).constructor;
@@ -92,27 +96,28 @@ const WORKER_PRELUDE = `'use strict';
     call(capability, params) {
       return new PromiseCtor((resolve, reject) => {
         const refuse = (code, text) => { const err = new Error(text); err.code = code; reject(err); };
-        // Nom de capacité lu une seule fois et borné (M2R2-N-3).
+        // Nom de capacité lu une seule fois, par la fonction capturée ; motif des capacités (M2R2-N-3, M2R3-N-5).
         let cap;
-        try { cap = String(capability); } catch (e) { refuse('malformed', 'Nom de capacité illisible.'); return; }
-        if (cap.length === 0 || cap.length > ${CAPABILITY_NAME_MAX}) { refuse('malformed', 'Nom de capacité invalide (1 à ${CAPABILITY_NAME_MAX} caractères) : l’appel n’est pas envoyé.'); return; }
-        const s = ++seq;
-        // UNE seule sérialisation (M2R2-N-3) : le texte mesuré est celui qui est envoyé ; un accesseur n'est lu qu'une fois.
-        let text;
-        try { text = stringify({ v: 1, kind: 'call', seq: s, token, capability: cap, params: params === undefined ? {} : params }); } catch (e) { refuse('malformed', 'Paramètres non transmissibles (JSON attendu).'); return; }
-        if (typeof text !== 'string') { refuse('malformed', 'Paramètres non transmissibles (JSON attendu).'); return; }
-        // Taille en octets UTF-8 du message (M2R1-N-4) : refus clair avant l'envoi, jamais l'arrêt du processus.
+        try { cap = StringCtor(capability); } catch (e) { refuse('malformed', 'Nom de capacité illisible : l’appel n’est pas envoyé.'); return; }
+        if (typeof cap !== 'string' || !capabilityOk(cap)) { refuse('malformed', 'Nom de capacité invalide (1 à ${CAPABILITY_NAME_MAX} caractères parmi a-z, 0-9, « . » et « _ ») : l’appel n’est pas envoyé.'); return; }
+        // Paramètres sérialisés UNE fois (un accesseur, toJSON ou toString n'est lu qu'une fois) et mesurés seuls
+        // (M2R3-N-1) ; le message envoyé est construit autour de ce texte mesuré.
+        let p;
+        try { p = params === undefined ? '{}' : stringify(params); } catch (e) { refuse('malformed', 'Paramètres non transmissibles (JSON attendu) : l’appel n’est pas envoyé.'); return; }
+        if (typeof p !== 'string') { refuse('malformed', 'Paramètres non transmissibles (JSON attendu) : l’appel n’est pas envoyé.'); return; }
+        // Taille en octets UTF-8 des paramètres (M2R1-N-4) : refus clair avant l'envoi, jamais l'arrêt du processus.
         let bytes = 0;
-        for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); bytes += c < 0x80 ? 1 : c < 0x800 ? 2 : (c >= 0xd800 && c < 0xdc00) ? (i++, 4) : 3; }
+        for (let i = 0; i < p.length; i++) { const c = charCodeAt(p, i); bytes += c < 0x80 ? 1 : c < 0x800 ? 2 : (c >= 0xd800 && c < 0xdc00) ? (i++, 4) : 3; }
         if (bytes > ${CALL_PARAMS_MAX_BYTES}) { refuse('limit', 'Paramètres trop volumineux (' + bytes + ' octets en JSON ; ${CALL_PARAMS_MAX_BYTES / 1024} Kio au plus) : l’appel n’est pas envoyé.'); return; }
+        const s = ++seq;
         pending.set(s, { resolve, reject });
-        post(text);
+        post('{"v":1,"kind":"call","seq":' + s + ',"token":' + stringify(token) + ',"capability":' + stringify(cap) + ',"params":' + p + '}');
       });
     },
   });
   listen('message', (event) => {
     let message;
-    try { message = parse(String(event.data)); } catch (e) { return; }
+    try { message = parse(StringCtor(event.data)); } catch (e) { return; }
     if (message.kind === 'reply' && pending.has(message.seq)) {
       const p = pending.get(message.seq);
       pending.delete(message.seq);
@@ -124,11 +129,11 @@ const WORKER_PRELUDE = `'use strict';
       started = true;
       token = message.token;
       let fn;
-      try { fn = new AsyncFunction('pos', 'input', String(message.code)); }
+      try { fn = new AsyncFunction('pos', 'input', StringCtor(message.code)); }
       catch (e) { send({ kind: 'done', ok: false, error: { message: 'Code illisible : ' + (e && e.message) } }); return; }
       PromiseCtor.resolve().then(() => fn(pos, message.input)).then(
         (result) => send({ kind: 'done', ok: true, result: result === undefined ? null : result }),
-        (e) => send({ kind: 'done', ok: false, error: { message: String(e && e.message || e) } }),
+        (e) => { let text; try { text = StringCtor(e && e.message || e); } catch (x) { text = 'erreur illisible'; } send({ kind: 'done', ok: false, error: { message: text } }); },
       );
     }
   });
