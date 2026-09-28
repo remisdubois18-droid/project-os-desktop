@@ -73,6 +73,27 @@ export const WORKER_PRELUDE = `'use strict';
   // Capturés au chargement (M2R3-N-2) : le code de l'extension peut remplacer les objets globaux, pas ces références.
   const StringCtor = String;
   const charCodeAt = Function.prototype.call.bind(String.prototype.charCodeAt);
+  const fromCode = String.fromCharCode;
+  const HEX = '0123456789abcdef';
+  // Chaîne JSON écrite à la main (M2R5-N-1) : ni \`toJSON\` ni prototype consultés, seulement des références capturées.
+  // Guillemet et barre oblique inverse échappés, caractères de contrôle et U+2028/U+2029 en \\uXXXX.
+  const BS = fromCode(92);
+  const quote = (text) => {
+    const str = typeof text === 'string' ? text : '';
+    let out = '"';
+    for (let i = 0; i < str.length; i++) {
+      const c = charCodeAt(str, i);
+      if (c === 34 || c === 92) out += BS + fromCode(c);
+      else if (c < 0x20 || c === 0x2028 || c === 0x2029) out += BS + 'u' + HEX[(c >> 12) & 15] + HEX[(c >> 8) & 15] + HEX[(c >> 4) & 15] + HEX[c & 15];
+      else out += fromCode(c);
+    }
+    return out + '"';
+  };
+  // Enveloppes du code d'appel construites par concaténation (M2R5-N-1) : un \`Object.prototype.toJSON\` défini par
+  // l'extension ne peut ni les réécrire ni en fabriquer une autre ; seul le résultat du code passe par \`stringify\`,
+  // et son texte est inséré à sa place.
+  const sendDone = (ok, payload) => post('{"kind":"done","ok":' + (ok ? 'true,"result":' + payload : 'false,"error":{"message":' + quote(payload) + '}') + '}');
+  const errorText = (e, prefix) => { let text; try { text = prefix + StringCtor(e && e.message || e); } catch (x) { text = prefix + 'erreur illisible'; } return typeof text === 'string' ? text : prefix + 'erreur illisible'; };
   // Nom de capacité vérifié par une boucle sur \`charCodeAt\` capturé (M2R4-N-1 : une expression régulière relirait
   // \`exec\`, remplaçable) ; même règle que \`CAPABILITY_NAME_PATTERN\` : 1 à ${CAPABILITY_NAME_MAX} caractères parmi a-z, 0-9, « . », « _ ».
   const capabilityOk = (name) => {
@@ -100,7 +121,6 @@ export const WORKER_PRELUDE = `'use strict';
   let started = false;
   let seq = 0;
   const pending = new MapCtor();
-  const send = (message) => { try { post(stringify(message)); } catch (e) { post(stringify({ kind: 'done', ok: false, error: { message: 'Message non transmissible (JSON attendu).' } })); } };
   const pos = Object.freeze({
     call(capability, params) {
       return new PromiseCtor((resolve, reject) => {
@@ -120,7 +140,7 @@ export const WORKER_PRELUDE = `'use strict';
         if (bytes > ${CALL_PARAMS_MAX_BYTES}) { refuse('limit', 'Paramètres trop volumineux (' + bytes + ' octets en JSON ; ${CALL_PARAMS_MAX_BYTES / 1024} Kio au plus) : l’appel n’est pas envoyé.'); return; }
         const s = ++seq;
         pending.set(s, { resolve, reject });
-        post('{"v":1,"kind":"call","seq":' + s + ',"token":' + stringify(token) + ',"capability":' + stringify(cap) + ',"params":' + p + '}');
+        post('{"v":1,"kind":"call","seq":' + s + ',"token":' + quote(token) + ',"capability":' + quote(cap) + ',"params":' + p + '}');
       });
     },
   });
@@ -139,14 +159,20 @@ export const WORKER_PRELUDE = `'use strict';
       token = message.token;
       let fn;
       try { fn = new AsyncFunction('pos', 'input', StringCtor(message.code)); }
-      catch (e) { send({ kind: 'done', ok: false, error: { message: 'Code illisible : ' + (e && e.message) } }); return; }
+      catch (e) { sendDone(false, errorText(e, 'Code illisible : ')); return; }
       PromiseCtor.resolve().then(() => fn(pos, message.input)).then(
-        (result) => send({ kind: 'done', ok: true, result: result === undefined ? null : result }),
-        (e) => { let text; try { text = StringCtor(e && e.message || e); } catch (x) { text = 'erreur illisible'; } send({ kind: 'done', ok: false, error: { message: text } }); },
+        (result) => {
+          let r;
+          try { r = stringify(result === undefined ? null : result); } catch (e) { sendDone(false, 'Résultat non transmissible (JSON attendu).'); return; }
+          sendDone(true, typeof r === 'string' ? r : 'null');
+        },
+        (e) => sendDone(false, errorText(e, '')),
       );
     }
   });
-  send({ kind: 'worker-ready', remaining });
+  let list = '';
+  for (let i = 0; i < remaining.length; i++) list += (i ? ',' : '') + quote(remaining[i]);
+  post('{"kind":"worker-ready","remaining":[' + list + ']}');
 })();
 `;
 
