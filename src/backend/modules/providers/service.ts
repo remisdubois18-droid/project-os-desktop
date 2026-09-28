@@ -148,7 +148,7 @@ interface AssistantInput {
   targetTypeKey: string;
   text: string;
   sourceItemId?: string | undefined;
-  recordingGuard?: { transcriptId: string } | undefined;
+  recordingGuard?: { transcriptId: string; consentId: string } | undefined;
 }
 
 /** Préparation complète d'un envoi (publique et données d'exécution). */
@@ -677,7 +677,7 @@ export class ProviderService {
     // ce soit (M2R1-M-1, M2R1-M-2) ; le module `recordings` en décide (dispatcher).
     const guard = async (): Promise<string | null> => {
       if (!p.recordingGuard) return null;
-      const g = await this.call('recordings.sendAllowed', { transcriptId: p.recordingGuard.transcriptId });
+      const g = await this.call('recordings.sendAllowed', { transcriptId: p.recordingGuard.transcriptId, consentId: p.recordingGuard.consentId });
       return g.allowed ? null : (g.reason ?? 'Envoi non permis.');
     };
     try {
@@ -733,8 +733,14 @@ export class ProviderService {
     if (now.enabled !== 1 || now.archived_at || now.base_url !== prepared.row.base_url || now.model !== prepared.row.model) {
       return fail(new AssistantError('bad_request', 'La connexion a été modifiée ou désactivée pendant l’envoi : aucune proposition créée.'));
     }
-    // Dernier contrôle, suivi sans attente de la création des propositions (aucun retrait possible entre les deux).
-    const late = await guard();
+    // Dernier contrôle, suivi sans attente de la création des propositions (aucun retrait possible entre les deux) ;
+    // une erreur de ce contrôle est tracée comme les autres : l'envoi a eu lieu, rien n'est conservé (M2R2-M-4).
+    let late: string | null;
+    try {
+      late = await guard();
+    } catch (e) {
+      return fail(new AssistantError('bad_request', `Contrôle de l’accord impossible après l’envoi (${errorMessages(e).join(' ')}) : réponse non conservée, aucune proposition créée.`));
+    }
     if (late) return fail(new AssistantError('bad_request', `${late} Réponse reçue après le retrait : non conservée, aucune proposition créée.`));
     const current = this.row(preview.config.id);
     if (current.enabled !== 1 || current.archived_at) return fail(new AssistantError('bad_request', 'La connexion a été désactivée pendant l’envoi : aucune proposition créée.'));

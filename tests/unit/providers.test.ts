@@ -11,9 +11,11 @@ import {
   buildChatRequest,
   buildModelsRequest,
   checkEndpoint,
+  destinationLabel,
   extractJsonObject,
   httpError,
   isActivatable,
+  isLoopbackHost,
   meetingActionsRequest,
   notActivatableReason,
   parseChatResponse,
@@ -63,6 +65,18 @@ describe('points d’accès', () => {
     expect(lan.ok).toBe(false);
     expect(lan.problems.join(' ')).toMatch(/non chiffrée/);
     expect(checkEndpoint('http://192.168.1.20:11434/v1', true).ok).toBe(true);
+  });
+
+  it('« ce poste » seulement pour les littéraux localhost, 127.x.x.x et [::1] ; un nom *.localhost est hors du poste (M2R1-K-2)', () => {
+    expect(isLoopbackHost('localhost')).toBe(true);
+    expect(isLoopbackHost('127.8.9.10')).toBe(true);
+    expect(isLoopbackHost('[::1]')).toBe(true);
+    expect(isLoopbackHost('modeles.localhost')).toBe(false);
+    expect(isLoopbackHost('localhost.exemple')).toBe(false);
+    const named = checkEndpoint('http://modeles.localhost:11434/v1');
+    expect(named).toMatchObject({ ok: false, loopback: false, insecure: true });
+    expect(named.problems.join(' ')).toMatch(/non chiffrée/);
+    expect(destinationLabel(checkEndpoint('https://modeles.localhost/v1'))).toBe('hors du poste : modeles.localhost');
   });
 
   it('adresse illisible, autre protocole, identifiant ou paramètre dans l’adresse : refusés', () => {
