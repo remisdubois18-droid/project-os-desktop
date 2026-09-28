@@ -52,3 +52,22 @@ export function destinationLabel(check: EndpointCheck): string {
   if (!check.host) return 'adresse invalide';
   return check.loopback ? `ce poste (${check.host})` : `hors du poste : ${check.host}${check.insecure ? ' (liaison non chiffrée)' : ''}`;
 }
+
+/** Origine d'une adresse (protocole, hôte, port), `null` si absente ou illisible. Aide unique de M (R1-M-11). */
+export function originOf(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url.trim()).origin;
+  } catch {
+    return null;
+  }
+}
+
+/** Hôte d'une adresse (avec le port), ou l'adresse telle quelle si elle est illisible. */
+export function hostOf(url: string): string {
+  try {
+    return new URL(url.trim()).host;
+  } catch {
+    return url;
+  }
+}

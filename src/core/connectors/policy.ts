@@ -47,3 +47,24 @@ export function policyVerdict(
   if (!reasons.length && analysis.nothingToDo) return { allowed: false, reasons: ['Rien à synchroniser.'] };
   return { allowed: reasons.length === 0, reasons };
 }
+
+/**
+ * Rappel avant confirmation de l'envoi d'un fichier vers un serveur (revue du moment C, m3 et R1-M-6) : à la première
+ * synchronisation d'une connexion réseau, et quand le serveur a changé depuis la dernière synchronisation appliquée.
+ * `null` : rien à rappeler.
+ */
+export function serverNotice(input: {
+  host: string;
+  loopback: boolean;
+  insecure: boolean;
+  first: boolean;
+  /** Origine de la dernière synchronisation appliquée (`null` : inconnue) et origine actuelle. */
+  lastOrigin: string | null;
+  origin: string | null;
+}): string | null {
+  const changed = !input.first && !!input.lastOrigin && !!input.origin && input.lastOrigin !== input.origin;
+  if (!input.first && !changed) return null;
+  const why = input.first ? 'Première synchronisation' : 'Serveur changé depuis la dernière synchronisation';
+  if (input.loopback) return `${why} avec le serveur ${input.host} (sur ce poste).`;
+  return `${why} : premier envoi de données hors du poste vers le serveur ${input.host}${input.insecure ? ' par une liaison non chiffrée' : ''} ; la confirmation y écrira le fichier.`;
+}

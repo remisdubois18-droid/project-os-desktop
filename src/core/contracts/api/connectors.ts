@@ -267,6 +267,8 @@ export interface ConnectorSummary {
   remote: RemoteConfig | null;
   /** Présence d'un secret dans le coffre du poste (jamais sa valeur). */
   hasSecret: boolean;
+  /** Un secret existe sur ce poste mais pour une autre adresse ou un autre identifiant : jamais envoyé, à ressaisir. */
+  secretToReEnter: boolean;
   policy: ConnectorPolicy;
   /** Type d'objet synchronisé (tableur) ; `null` pour un agenda. */
   typeKey: string | null;
