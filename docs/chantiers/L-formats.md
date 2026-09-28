@@ -326,3 +326,10 @@ des métadonnées (choix prudent) ; lignes de l'import et du journal « non déc
 
 **Questions** : L-4 (report de la matrice régénérée dans FORMATS.md et STATUS.md) `en attente d'une réponse` ; L-1
 répondue (réalisée par N), L-2 et L-3 traitées.
+
+## Relance 2
+
+### 2026-09-28T10:34Z — LIV-20260928-1040-L reçu
+- **LIV-20260928-1040-L reçu** le 2026-09-28 à 10:34Z (relance 2, moment C de la relance 1, tête `9f2b0c1`).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `522491b`) : commit `9516793`, sans conflit.
+- Reste à faire : R1-L-1 (bloquant), R1-L-2, R1-L-3, mineurs, branchement des déclarations de l'import et du journal.
