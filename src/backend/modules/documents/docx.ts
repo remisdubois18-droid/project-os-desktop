@@ -12,7 +12,7 @@ import { reviewContent } from '../../../core/documents/content-review';
 import { minimalPackageParts } from '../../../core/documents/wordml-build';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, identifyingOf, invalidPackage, packageRemarks, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const MAIN_PART = 'word/document.xml';
@@ -40,12 +40,11 @@ function renderEntries(template: string, model: RenderModel): { entries: Entry[]
       const doc = parsePart(e);
       renderer.renderPart(doc);
       docs.set(e.name, doc);
-      return { name: e.name, data: Buffer.from(serializeXml(doc), 'utf8') };
+      return { name: e.name, data: encodeLike(e, serializeXml(doc)) };
     }
     if (e.name === CONTENT_TYPES) {
       // Un modèle Word (.dotx) produit un document (.docx).
-      const text = e.data.toString('utf8');
-      return text.includes(TEMPLATE_MAIN) ? { name: e.name, data: Buffer.from(text.split(TEMPLATE_MAIN).join(DOCUMENT_MAIN), 'utf8') } : e;
+      return replaceInPart(e, TEMPLATE_MAIN, DOCUMENT_MAIN);
     }
     return e;
   });
@@ -66,8 +65,9 @@ export const docxAdapter: DocumentFormatAdapter = {
     const { slots, problems } = summarizeInspection(acc);
     const activeContent = activeContentOf(entries);
     const identifying = identifyingOf(entries);
-    const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => /^word\/media\//.test(e.name)).length);
-    return { slots, problems: problems.map((p) => p.message), notices: remarks.map((r) => r.message), remarks, identifying, activeContent, review: reviewOf(entries) };
+    const unreadable = unreadableParts(entries);
+    const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => /^word\/media\//.test(e.name)).length, unreadable);
+    return { slots, problems: problems.map((p) => p.message), notices: remarks.map((r) => r.message), remarks, identifying, activeContent, unreadable, review: reviewOf(entries) };
   },
 
   review(file) {
@@ -105,7 +105,7 @@ export const docxAdapter: DocumentFormatAdapter = {
 
 /** Contenu actif du paquet : le texte des seules parties de relations et de types est lu. */
 function activeContentOf(entries: Entry[]): string[] {
-  return findActiveContent(entries.map((e) => ({ name: e.name, text: /\.rels$|^\[Content_Types\]\.xml$/i.test(e.name) ? e.data.toString('utf8') : undefined })));
+  return findActiveContent(packageParts(entries, /\.rels$|^\[Content_Types\]\.xml$/i));
 }
 
 /** Aide à la relecture (EC-33) : texte visible des parties de texte (analysées à part), images du paquet. */
@@ -116,7 +116,6 @@ function reviewOf(entries: Entry[]): ContentReview {
   return reviewContent(parts, images);
 }
 
-/** Informations non bloquantes sur un paquet : métadonnées identifiantes, images (logo possible). */
 /** Écrit le paquet DOCX d'un modèle de la bibliothèque générique (sans aucune métadonnée). */
 export function writeLibraryPackage(t: LibraryTemplate, out: string): void {
   writeEntries(

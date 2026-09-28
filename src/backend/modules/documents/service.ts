@@ -20,6 +20,7 @@ import type {
   Divergence,
   DivergenceReport,
   DocumentDetail,
+  DocumentsResults,
   DocumentSummary,
   DocumentVersion,
   GenerationReport,
@@ -492,20 +493,11 @@ export class DocumentService {
    * Inspection d'un fichier AVANT import (rien n'est écrit) : emplacements, problèmes, et métadonnées identifiantes
    * qui seraient retirées de la copie.
    */
-  inspectFile(sourcePath: string): {
-    format: TemplateFormat;
-    slots: TemplateSlot[];
-    problems: string[];
-    notices: string[];
-    remarks: TemplateRemark[];
-    identifying: string[];
-    activeContent: string[];
-    review: ContentReview;
-  } {
+  inspectFile(sourcePath: string): DocumentsResults['documents.inspectFile'] {
     const adapter = adapterFor(sourcePath);
     fileSize(sourcePath);
     const i = adapter.inspect(sourcePath);
-    return { format: adapter.format, slots: i.slots, problems: i.problems, notices: i.notices, remarks: i.remarks, identifying: i.identifying, activeContent: i.activeContent, review: i.review };
+    return { format: adapter.format, slots: i.slots, problems: i.problems, notices: i.notices, remarks: i.remarks, identifying: i.identifying, activeContent: i.activeContent, unreadable: i.unreadable, review: i.review };
   }
 
   /**

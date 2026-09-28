@@ -152,11 +152,11 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) option additive `store` (recommandé, rétrocompatible) ; (b) statu quo, garanti par les tests seulement.
 - Bloqué : rien (les tests échoueraient si l'heuristique changeait).
 - Peut continuer : tout.
-- Réponse en vigueur : REP-20260928-0900-L-2 — option `{ store: true }` ajoutée par la coordination ; adoptée pour `mimetype` (relance 1 de L, `package.ts`, `odt.ts`)
+- Réponse en vigueur : REP-20260928-0900-L-2 — option `{ store: true }` ajoutée par la coordination ; adoptée par L pour `mimetype` (`e1eee20`, `ODF_WRITE` dans `odt.ts`) ; preuve : test « `writeEntries(…, stored)` stocke une entrée compressible » de `tests/unit/formats-odf.test.ts` (relance 2, `npm run verify` vert, voir le journal de la relance 2)
 - Historique des réponses : REP-20260928-0900-L-2
 
 ### L-3 — Report de la matrice et nouvelles lignes du registre
-- Statut : traitée
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 589588b — 2026-09-28T08:08Z
@@ -170,7 +170,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : REP-20260928-0900-L-3
 
 ### L-4 — Report de la matrice régénérée (relance 1)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit e1eee20 — 2026-09-28T09:42Z
@@ -178,6 +178,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Question exacte : « À l'intégration de la relance 1 : reporter dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` la matrice régénérée (`docs/formats/MATRICE.md`) : les imports `.mpp` (tâches), `.odb`, `.accdb` (tables) et `.vcf` (contacts) sont désormais attribués à « Import de projets (coordination) » et restent « non déclaré par son module » jusqu'à EC-45 ; légende des preuves (tests réellement passés) ; contenu actif ODF complet. »
 - Contexte : NOUVEAU-C-L-2 et relance 1 ; aucune écriture de L dans ces fichiers. Le test de la matrice lit toujours les extensions de FORMATS.md §3 (aucune extension retirée).
 - Options : report à l'intégration (recommandé) ; ou report différé (la matrice commitée de L reste la référence).
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : LIV-20260928-1040-L — la coordination reporte à l'intégration la réattribution des imports et la légende des preuves ; « contenu actif ODF complet » seulement après R1-L-1 et R1-L-2 (corrigés en relance 2)
+- Historique des réponses : LIV-20260928-1040-L
+
+### L-5 — Contrat `documents.inspectFile` : champ `unreadable` et code de remarque `unreadable_part` (relance 2)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit COMMIT_R2 — 2026-09-28T10:50Z
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « Changement additif du contrat de L (`src/core/contracts/api/documents.ts`) : `documents.inspectFile` rend un champ `unreadable: UnreadablePart[]` (`part`, `reason`, `metadata`) et une remarque de code `unreadable_part` ; `identifying` ne contient plus jamais de pseudo-entrée « Partie illisible : … » (R1-L-3). Le retrait des métadonnées n'est refusé (VALIDATION, `details.unreadable`) que pour une partie illisible qui peut en porter (`metadata: true`). La coordination peut-elle prévenir N (et K, M, qui portent le même code d'extensions, `plan.ts`) ? Un appelant qui filtrait les remarques par code doit écarter `unreadable_part` s'il l'affiche déjà. »
+- Contexte : revue du moment C de la relance 1 (R1-L-3) ; aucun fichier de N, K ou M modifié par L.
+- Options : prévenir à la prochaine relance (recommandé) ; ou N affiche `unreadable` dans son plan d'extension.
 - Bloqué : rien.
 - Peut continuer : tout.
 - Réponse en vigueur : aucune
