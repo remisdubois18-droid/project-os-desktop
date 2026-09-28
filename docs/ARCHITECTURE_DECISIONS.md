@@ -103,6 +103,9 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   mise à jour automatique tant que la politique de distribution n'est pas décidée. Construction depuis le Cloud
   (Linux + Wine) ou depuis Windows ; vérification d'exécution sur un vrai Windows (`VERIFICATION_WINDOWS.md`).
 - Conséquence : avertissement SmartScreen à l'installation.
+- Suite (2026-09-28, R-24) : « Project OS » reste un nom provisoire de test ; le propriétaire choisira le nom définitif
+  et tranchera la signature de l'installateur avant la diffusion ; aucun achat de certificat n'est lancé. Cette ADR
+  reste proposée jusqu'à ce choix.
 
 ## ADR-0010 — Comptes et identité en espace d'équipe (chantier K, ADR-K1)
 
@@ -142,7 +145,8 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 - Recommandation : journal d'opérations dérivé de l'historique, horodatage logique hybride, revalidation par
   l'autorité avec les mêmes services et la même décision d'accès, conflits présentés et arbitrés ; tables propres au
   poste jamais répliquées. Bibliothèques de réplication évaluées sur le papier, aucune adoptée (licences à vérifier).
-  Hébergement cloud : R-22 ouverte.
+  Hébergement : R-22 répondue le 2026-09-28 (choix de l'équipe, local ou cloud et exploitant ; aucun fournisseur
+  imposé ; `conception/COLLABORATION.md` §3.1).
 
 ## ADR-0013 — Références lisibles créées hors ligne (chantier K, ADR-K4)
 
