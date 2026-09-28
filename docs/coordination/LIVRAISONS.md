@@ -639,3 +639,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   `session_id = cse_015EgUvDUdQDKJrC8snxCeFb` ; K `trig_01JhWMAb61tUBDDkxtLJfxdn`, `ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T12:29:19.100463696Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
 - Résultat : **livrées**. Accusés de réception : attendus dans les fiches.
+
+### LIV-20260928-1305-L — Intégration de L, lancement de sa mission 2
+- Expéditeur : coordination. Destinataire : `session_01WV9zLd5KwnconcqgEiE3gR`, branche `claude/chantier-l-formats`.
+- Objet : L intégré (fusion `04c80c2` ; revue de la relance 4 « L peut être intégré en l'état ») ; CH-37 résolu ; L-4
+  reportée ; L-5 répondue (REP-20260928-1300-L-5) ; **mission 2** lancée (FMT-3 présentations, classeurs modèles,
+  contenu actif des classeurs, formules écrites comme texte ; lecture XLSX par `imports/xlsx.ts`, écriture par
+  `xlsx-sheet.ts`) ; suite R4-L-1. Base : `bf6d8f6`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01HNza9rPqCxwqQefyn9T6F3`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T12:47:21.334906993Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.

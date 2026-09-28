@@ -112,6 +112,14 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   réponses K-8 à K-10 ; relance 1 de la mission 2. Le reste est vérifié sans constat (horodatage, aucun identifiant de
   poste, jeton absent de l'espace et des sauvegardes, fonctions de M réutilisées).
 
+- **M** (relance 1 de la mission 2, tête `1072359`) : revue `revues/2026-09-28-moment-C-mission2r1-M.md` : M2-M-1 à
+  M2-M-12 traités (8 mutations sur 10 détectées ; essais E1 à E12 conformes) ; aucun chevauchement ; fusion avec
+  l'assemblage et K sans conflit (le test de K ne compte plus de total) ; à corriger : **M2R1-M-1** (retrait pendant
+  une extraction en plusieurs parties : les parties restantes partaient) ; décisions de la coordination : résultat reçu
+  après le retrait non conservé (suite de R-31) ; `providers.transcribe` et `recordings.redeemSendConsent` toujours
+  permises, l'autorisation étant portée par le jeton à usage unique émis par `recordings.transcribe` (contrôlé à la
+  portée du projet) ; relance 2 de la mission 2.
+
 ## Non vérifié
 
 Windows et macOS ; `safeStorage` réel ; serveurs WebDAV et API de fournisseurs réels ; ouverture réelle des formats ;
