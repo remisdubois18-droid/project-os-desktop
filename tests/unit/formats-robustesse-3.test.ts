@@ -201,6 +201,11 @@ describe('M2R2-L-3 : budget de texte par partie ODF (20 000 000 de caractères)'
     expect(errorOf(() => odsAdapter.inspect(writeOdt(f('s12c.ods'), { type: ODS_TYPE, content: odsContentXml(body) })))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('Cellule trop longue dans la feuille « F », ligne 2') });
   });
 
+  it('texte brut de 21 millions de caractères (sans espaces répétés) : refusé par le décompte exact après analyse', () => {
+    const t = writeOdt(f('s12-brut.odt'), { content: contentXml(`<office:text>${`<text:p>${'a'.repeat(1_000_000)}</text:p>`.repeat(21)}</office:text>`) });
+    expect(errorOf(() => odtAdapter.inspect(t))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(MESSAGE) });
+  }, 60_000);
+
   it('`.odt` de 2,5 milliards d’espaces (≈ 150 Ko) : refusé en moins d’une seconde, avant l’analyse', () => {
     const t = writeOdt(f('bombe.odt'), { content: contentXml(`<office:text>${para(1000).repeat(2500)}</office:text>`) });
     const [e, ms] = timed(() => errorOf(() => odtAdapter.inspect(t)));
