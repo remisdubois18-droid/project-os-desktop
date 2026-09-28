@@ -121,7 +121,7 @@ Format du protocole `docs/coordination/README.md` (ID stable `M-<n>`, statut exa
 session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut continuer).
 
 ### M-1 — Libellés du journal et du tableau de bord pour les fournisseurs et les politiques
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit d8a187e — 2026-09-28T08:16Z
@@ -131,11 +131,11 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) libellés ajoutés par la coordination à l'intégration (recommandé) ; (b) laisser les valeurs brutes (le résumé reste lisible).
 - Bloqué : rien (présentation seulement).
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-M-1
+- Historique des réponses : REP-20260928-0900-M-1
 
 ### M-2 — Portée des capacités `providers.*` et `connectors.*` (RC-03)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit d8a187e — 2026-09-28T08:16Z
@@ -145,11 +145,11 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) précisions ci-dessus transmises à K (recommandé) ; (b) règle par défaut conservée.
 - Bloqué : rien (la règle par défaut s'applique).
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-M-2
+- Historique des réponses : REP-20260928-0900-M-2
 
 ### M-3 — Migrations nouvelles à figer à l'intégration (règle 11)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit d8a187e — 2026-09-28T08:16Z
@@ -159,11 +159,11 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) ajout à l'intégration (recommandé).
 - Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-M-3
+- Historique des réponses : REP-20260928-0900-M-3
 
 ### M-4 — Documentation partagée et recette Windows
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit d8a187e — 2026-09-28T08:16Z
@@ -173,8 +173,8 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) mise à jour à l'intégration (recommandé), avec les résultats du compte rendu de cette fiche.
 - Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-M-4
+- Historique des réponses : REP-20260928-0900-M-4
 
 ## ADR proposées (choix techniques réversibles du chantier)
 
@@ -313,9 +313,9 @@ propriétaire : recette sur comptes réels, R-23 (accord et conservation, lots P
   tout mot à l'allure de clé) appliqué aux étapes et erreurs des tests de connexion, aux échecs des assistants, aux
   causes des échecs et aux tests des connexions WebDAV. Test : fournisseur simulé qui renvoie la clé tronquée
   (« sk-mau****QXZW ») ; aucun fragment dans le résultat, la liste, l'historique, la sauvegarde ni l'export.
-- **m2** — une clé (fournisseur) ou un secret (WebDAV) ne suit jamais un changement d'hôte (protocole, hôte, port) ni,
-  pour WebDAV, d'identifiant : il est effacé du coffre et doit être ressaisi (trace « à ressaisir ») ; un changement de
-  chemin sur le même hôte le garde. **m3** — la première synchronisation d'une connexion WebDAV rappelle le serveur et
+- **m2** — (texte de la relance 1, **inexact** : relevé R1-M-1, corrigé par la relance 2 ci-dessous) une clé ou un
+  secret modifié sur **le même poste** est effacé du coffre quand l'hôte (ou l'identifiant WebDAV) change ; un
+  changement fait sur un autre poste n'était pas couvert. **m3** — la première synchronisation d'une connexion WebDAV rappelle le serveur et
   l'envoi hors du poste (avertissement de l'analyse, avant confirmation). **m4** — « % » isolé dans l'adresse : erreur
   de validation lisible (plus d'exception de décodage). **m7** — test : secret d'une connexion absent de la
   sauvegarde, de l'export, de l'espace, de l'historique et des messages. **m1** — limite écrite (`remote.ts`, ci-dessous).
@@ -351,3 +351,45 @@ Windows : non vérifiés.
 ### 2026-09-28T10:24Z — relance 2
 - **LIV-20260928-1030-M reçu** le 2026-09-28 à 10:24Z. Fusion de `origin/claude/cool-curie-c6snmd` (`cc752ce`). Rapport
   lu : `docs/chantiers/controle/revues/2026-09-28-moment-C-relance1-M.md` (R1-M-1 à R1-M-12).
+
+## Relance 2 (LIV-20260928-1030-M) — compte rendu
+
+**Fait** (commit `d366ad3` ; base fusionnée `cc752ce`) :
+- **R1-M-1 (sécurité)** — le secret est **lié à son adresse dans la valeur du coffre** (vue `ctx.secrets`, sans toucher
+  `secrets.ts`) : `{ v, origin, username, secret }` (`src/core/providers/secret-binding.ts`). À l'usage (`secretOf`,
+  `secretFor`, `prepare`, `hasKey`/`hasSecret`), un secret lié à une autre origine (protocole, hôte, port) ou, pour
+  WebDAV, à un autre identifiant n'est **jamais envoyé** : état « à ressaisir » (`keyToReEnter`, `secretToReEnter`,
+  affiché), refus lisible, trace dans le test de connexion. Vaut pour un changement fait sur un autre poste comme pour
+  une sauvegarde restaurée avec une autre adresse. Tests à deux applications (deux coffres) sur le même espace
+  (`providers.test.ts`, `connectors-webdav.test.ts`, « R1-M-1 ») : aucune requête partie vers le nouvel hôte, aucun
+  en-tête `Authorization`. Une clé de fournisseur exige désormais une adresse avant d'être enregistrée.
+- **R1-M-2 (R-26)** — authentification WebDAV par jeton testée (« R1-M-2 ») : jeton absent → refus lisible ; test de
+  connexion, analyse, application, en-tête `Bearer` envoyé ; jeton absent de l'historique et de l'espace.
+- **R1-M-3** — « ... » (points ASCII) reconnu comme masque d'une clé tronquée ; une phrase avec « ... » reste intacte.
+- **R1-M-4** — remise en état sans ETag : le fichier distant est relu et comparé au contenu écrit ; s'il a changé, il
+  n'est pas remis en état (jamais écrasé) et la cause est tracée ; commentaire et limite corrigés (`remote.ts`). Test.
+- **R1-M-5** — test qui exerce la relecture avant l'écriture sur un serveur sans ETag (modification au second GET).
+- **R1-M-6** — `serverNotice` (fonction pure, `core/connectors/policy.ts`) testée dans toutes ses branches ; rappel aussi
+  quand le serveur a changé depuis la dernière synchronisation appliquée (origine conservée dans la trace).
+- **R1-M-7** — champ « Délai maximal d'un échange » dans le formulaire ; le délai sort du périmètre de la politique.
+- **R1-M-9** — marque `formats:xlsx:export` sur les tests du classeur existant et de la cellule à formule
+  (`tests/integration/connectors.test.ts`), cités dans `CONNECTORS_FORMATS` ; fidélité déclarée F2 (alignement de
+  `FORMATS.md:70` : coordination).
+- **R1-M-11** — aides d'origine et d'hôte regroupées (`originOf`, `hostOf` de `core/providers/endpoint.ts`) ;
+  indentation ; `fetch` passé sans conversion de type.
+- **R1-M-12** — M-1 à M-4 : statut « répondue » (REP-20260928-0900-M-1 à M-4).
+
+**Vérifié** (Linux, `d366ad3`) : `npm run verify` — 917 tests unitaires et d'intégration réussis (4 ignorés), 54
+parcours e2e réussis, code 0 ; `npm run licenses` conforme, aucune dépendance ajoutée. **R1-M-8, sortie exacte** de
+`node scripts/controle/check-overlaps.mjs --chantier M` : « Bloquants nouveaux (0) » ; « Bloquants déjà connus
+(registre) (1) » : CH-36, inscrit « à résoudre » au registre (corrigé sur la branche, en attente de la revue) ; « À
+examiner (0) » ; « Informations (0) » ; « Verdict : vérification incomplète » (A à H et CTRL : « aucune base commune
+avec l'assemblage »).
+
+**Limites** : sans ETag, une modification arrivée entre la relecture et l'écriture ou la remise en état n'est pas
+détectée (fenêtre réduite, non nulle) ; **m6** : les listes de modèles paginées (Anthropic, Gemini) ne sont lues que
+sur leur première page — les modèles suivants se saisissent explicitement ; **m5** : un même serveur simulé sert tous
+les fournisseurs compatibles OpenAI (compatibilité réelle à vérifier) ; masquage des secrets par motifs ; coffre réel,
+serveurs et fournisseurs réels, Windows : non vérifiés.
+
+**Questions** : aucune nouvelle.
