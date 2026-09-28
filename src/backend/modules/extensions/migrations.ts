@@ -65,4 +65,77 @@ export const extensionsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'extensions.0002_code',
+    description: 'Extensions à code (R-17, lot X2) : signature de chaque version, accords de permissions, politique de signature, exécutions et appels au courtier',
+    up(db) {
+      db.exec(`
+        -- Signature vérifiée à l'installation (JSON : statut, éditeur déclaré, empreinte de clé, message).
+        ALTER TABLE extension_versions ADD COLUMN signature TEXT;
+        CREATE TABLE extension_grants (
+          id TEXT PRIMARY KEY,
+          extension_id TEXT NOT NULL REFERENCES extensions(id),
+          permission TEXT NOT NULL,
+          -- NULL : tous les projets de l'espace.
+          project_id TEXT,
+          -- JSON (liste de types d'objets) ; NULL : tous les types.
+          object_types TEXT,
+          version TEXT NOT NULL,
+          granted_at TEXT NOT NULL,
+          granted_by TEXT NOT NULL,
+          revoked_at TEXT,
+          revoked_by TEXT,
+          revoke_reason TEXT
+        );
+        CREATE INDEX extension_grants_extension ON extension_grants (extension_id, permission);
+        CREATE TABLE extension_policy (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          require_signature INTEGER NOT NULL DEFAULT 0,
+          -- JSON : [{ fingerprint, name }]
+          approved_publishers TEXT NOT NULL DEFAULT '[]',
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE TABLE extension_runs (
+          id TEXT PRIMARY KEY,
+          extension_id TEXT NOT NULL REFERENCES extensions(id),
+          version TEXT NOT NULL,
+          started_at TEXT NOT NULL,
+          started_by TEXT NOT NULL,
+          ended_at TEXT,
+          outcome TEXT NOT NULL CHECK (outcome IN ('running', 'completed', 'failed', 'stopped', 'limit', 'isolation_unavailable')),
+          message TEXT NOT NULL DEFAULT '',
+          calls INTEGER NOT NULL DEFAULT 0,
+          refused INTEGER NOT NULL DEFAULT 0,
+          -- JSON : contrôles de l'isolation faits avant l'envoi du code.
+          isolation TEXT
+        );
+        CREATE INDEX extension_runs_extension ON extension_runs (extension_id, started_at);
+        CREATE TABLE extension_calls (
+          run_id TEXT NOT NULL REFERENCES extension_runs(id),
+          seq INTEGER NOT NULL,
+          at TEXT NOT NULL,
+          capability TEXT NOT NULL,
+          target TEXT NOT NULL,
+          allowed INTEGER NOT NULL,
+          code TEXT,
+          message TEXT NOT NULL,
+          PRIMARY KEY (run_id, seq)
+        );
+        -- Traces et accords ne se suppriment pas : un retrait est un changement d'état.
+        CREATE TRIGGER extension_grants_no_delete BEFORE DELETE ON extension_grants BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: un accord de permission ne se supprime pas (retrait = changement d’état)');
+        END;
+        CREATE TRIGGER extension_runs_no_delete BEFORE DELETE ON extension_runs BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: une exécution tracée ne se supprime pas');
+        END;
+        CREATE TRIGGER extension_calls_no_delete BEFORE DELETE ON extension_calls BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: un appel tracé ne se supprime pas');
+        END;
+        CREATE TRIGGER extension_calls_no_update BEFORE UPDATE ON extension_calls BEGIN
+          SELECT RAISE(ABORT, 'IMMUTABLE: un appel tracé ne se modifie pas');
+        END;
+      `);
+    },
+  },
 ];
