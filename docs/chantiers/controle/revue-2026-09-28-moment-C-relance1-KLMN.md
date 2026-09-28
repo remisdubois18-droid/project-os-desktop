@@ -69,7 +69,10 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
 - **L** (relance 2, tête `7c0d97e`) : revue `revues/2026-09-28-moment-C-relance2-L.md` : « à corriger avant
   intégration » (R2-L-1 : refus du retrait limité à une liste de parties ; aucun chevauchement, CH-37 constaté
   corrigé) ; relance 3 courte.
-- **N** (relance 3) : revue en cours.
+- **N** (relance 3, tête `e9030c8`) : revue `revues/2026-09-28-moment-C-relance3-N.md` : « à corriger avant
+  intégration » ; R2-N-1 à R2-N-7 corrigés et prouvés ; aucun chevauchement ; isolation sans régression ; parcours non
+  root réussi ; **R3-N-1** : des accords donnés à une version non signée sont repris par un détour (version sans code
+  signée par une clé neuve, puis code signé par la même clé) ; relance 4 courte (correctif esquissé de deux lignes).
 
 ## Non vérifié
 
