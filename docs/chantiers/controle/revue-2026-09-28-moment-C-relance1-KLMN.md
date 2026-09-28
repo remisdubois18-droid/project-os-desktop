@@ -253,6 +253,11 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   61 e2e) ; parcours non root 2 réussis (bac à sable actif). **Intégré** `dbe2755`. Réserves mineures : M2R3-N-1 (le message
   entier, enveloppe comprise, est mesuré contre la borne des paramètres), M2R3-N-4 (tests de la borne du nom) ;
   information : M2R3-N-2, M2R3-N-3, M2R3-N-5.
+- **M** (relance 5 de la mission 2, tête `9630da3`) : revue `revues/2026-09-28-moment-C-mission2r5-M.md` : « intégrable »
+  (aucune réserve) ; M2R4-M-1 fait (refus « L'audio a été supprimé (conservation) le … : rien n'est envoyé. », repris dans
+  la trace, accord d'envoi non consommé) ; M2R4-M-2 fait (mutations PF, PM, PO détectées par M, quatre causes vérifiées) ;
+  70 essais conformes ; 20 mutations sur 20 détectées (17 par M) ; aucun chevauchement ; `npm run verify` vert sur la
+  fusion avec `77a86ae` (1 197 tests, 60 e2e). **Intégré** `50845c8`. Informations M2R5-M-1 à M2R5-M-5 (suites facultatives).
 
 ## Non vérifié
 

@@ -815,3 +815,13 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01P4u75gkWJLRAmzfjnH8mWo`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T18:45:28.768278028Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1905-N — Relance 3 de N intégrée ; relance 4 de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : relance 3 intégrée (fusion `dbe2755`, revue `revues/2026-09-28-moment-C-mission2r3-N.md`) ; réserves mineures
+  M2R3-N-1 (borne des paramètres : enveloppe comptée) et M2R3-N-4 (tests R5, R6, R9, R10, R12, R14) ; M2R3-N-2, -3, -5
+  au choix de N. Base : `a821afa`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01UnWoJYLSTHgx6CiYivXSaP`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T19:06:36.936578670Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
