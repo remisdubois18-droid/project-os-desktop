@@ -1,0 +1,316 @@
+// Essais de la revue indépendante R2 de L (2026-09-28). À renommer en .test.ts sous tests/integration/ (et tests/unit/ pour la sonde mimetype) pour les rejouer.
+/**
+ * Sondes de la revue indépendante (moment C, relance 2 de L). Fichier temporaire, jamais commité.
+ */
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { decodeXmlPart } from '../../src/backend/modules/documents/package';
+import { docxAdapter } from '../../src/backend/modules/documents/docx';
+import { odtAdapter } from '../../src/backend/modules/documents/odt';
+import { findOdfActiveContent } from '../../src/core/documents/active-content';
+import { parseXml, serializeXml } from '../../src/core/documents/xml';
+import { IDENTIFYING_PROPS, writeDocx } from '../fixtures/documents/docx-builder';
+import { contentXml, identifyingMeta, tp, writeOdt, writeZip, zipEntries } from '../fixtures/formats/odf-builder';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const log = (...a: unknown[]) => console.log('REVUE-R2-L', ...a);
+const LO = '/usr/lib/libreoffice/share/basic';
+const list = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? list(join(d, f)) : [join(d, f)]));
+
+let env: TestEnv;
+let app: BackendApp;
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+});
+afterEach(() => env.cleanup());
+
+const code = async (p: Promise<unknown>) => p.then(() => 'OK', (e: { code?: string; message?: string }) => `${e.code} ${e.message}`);
+
+describe('R1-L-1 : fichiers Basic réels de LibreOffice 24.2', () => {
+  it.runIf(existsSync(LO))('tous les .xlc/.xlb/.xba/.xdl : refusés sans option, lus avec externalDoctype', () => {
+    const files = list(LO).filter((f) => /\.(xlc|xlb|xba|xdl)$/.test(f));
+    let withDoctype = 0;
+    const ko: string[] = [];
+    for (const f of files) {
+      const t = readFileSync(f, 'utf8');
+      if (t.includes('<!DOCTYPE')) withDoctype++;
+      try {
+        parseXml(t, { externalDoctype: true });
+      } catch (e) {
+        ko.push(`${f}: ${(e as Error).message}`);
+      }
+    }
+    let defaultKo = 0;
+    for (const f of files) {
+      try {
+        parseXml(readFileSync(f, 'utf8'));
+      } catch {
+        defaultKo++;
+      }
+    }
+    log('fichiers', files.length, 'avec DOCTYPE', withDoctype, 'échecs avec option', ko.length, 'échecs sans option', defaultKo, ko.slice(0, 3));
+    expect(ko).toEqual([]);
+    // Réémission à l'identique
+    const f = join(LO, 'Tools', 'Debug.xba');
+    expect(serializeXml(parseXml(readFileSync(f, 'utf8'), { externalDoctype: true }))).toBe(readFileSync(f, 'utf8'));
+  });
+
+  it.runIf(existsSync(LO))('ODT à macros avec les fichiers réels (module .xba, index, dialogue .xdl) : inspect, import confirmé avec retrait, bibliothèque', async () => {
+    const lc = (kind: 'library' | 'dialog') =>
+      `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE library:libraries PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "libraries.dtd">\n<library:libraries xmlns:library="http://openoffice.org/2000/library" xmlns:xlink="http://www.w3.org/1999/xlink">\n <library:library library:name="Standard" library:link="false"/>\n</library:libraries>\n`.replace('library:libraries PUBLIC', kind === 'library' ? 'library:libraries PUBLIC' : 'library:libraries PUBLIC');
+    const extra = [
+      { name: 'Basic/script-lc.xml', data: lc('library'), type: 'text/xml' },
+      { name: 'Basic/Standard/script-lb.xml', data: readFileSync(join(LO, 'Tools', 'script.xlb')), type: 'text/xml' },
+      { name: 'Basic/Standard/Module1.xml', data: readFileSync(join(LO, 'Tools', 'Debug.xba')), type: 'text/xml' },
+      { name: 'Dialogs/dialog-lc.xml', data: lc('dialog'), type: 'text/xml' },
+      { name: 'Dialogs/Standard/dialog-lb.xml', data: readFileSync(join(LO, 'Gimmicks', 'dialog.xlb')), type: 'text/xml' },
+      { name: 'Dialogs/Standard/Dialog1.xml', data: readFileSync(join(LO, 'Gimmicks', 'UserfieldDlg.xdl')), type: 'text/xml' },
+    ];
+    const file = writeOdt(join(env.root, 'macros-reels.odt'), { meta: identifyingMeta(), extra });
+    const i = await app.call('documents.inspectFile', { sourcePath: file });
+    log('inspect macros réels', JSON.stringify({ activeContent: i.activeContent, unreadable: i.unreadable, identifying: i.identifying }));
+    expect(i.unreadable).toEqual([]);
+    expect(i.identifying.join()).not.toMatch(/illisible/);
+    const t = await app.call('documents.importTemplate', { sourcePath: file, name: 'Macros réels', acceptActiveContent: true });
+    log('import confirmé (retrait par défaut) notices', t.versions[0]!.notices);
+    const lib = await code(app.call('documents.importTemplate', { sourcePath: file, name: 'Bibliothèque réels', library: true, acceptActiveContent: true }));
+    log('bibliothèque + acceptActiveContent', lib);
+    const sans = await code(app.call('documents.importTemplate', { sourcePath: file, name: 'Sans confirmation' }));
+    log('sans confirmation', sans);
+    // Index seul (bibliothèque Standard vide) + index de dialogues vide
+    const idx = writeOdt(join(env.root, 'index-seul.odt'), {
+      extra: [
+        { name: 'Basic/script-lc.xml', data: lc('library'), type: 'text/xml' },
+        {
+          name: 'Basic/Standard/script-lb.xml',
+          data: '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE library:library PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "library.dtd">\n<library:library xmlns:library="http://openoffice.org/2000/library" library:name="Standard" library:readonly="false" library:passwordprotected="false"/>\n',
+          type: 'text/xml',
+        },
+        { name: 'Configurations2/accelerator/current.xml', data: '', type: '' },
+      ],
+    });
+    const ii = await app.call('documents.inspectFile', { sourcePath: idx });
+    log('index seul', JSON.stringify({ activeContent: ii.activeContent, unreadable: ii.unreadable }));
+    log('index seul import par défaut', await code(app.call('documents.importTemplate', { sourcePath: idx, name: 'Index seul' })));
+  });
+});
+
+describe('R1-L-2 : adresses et objets ODF', () => {
+  const part = (body: string, name = 'content.xml') => ({ name, text: contentXml(body) });
+  const frame = (inner: string) => `<text:p><draw:frame draw:name="C">${inner}</draw:frame></text:p>`;
+  it('cas de R1 rejoués et cas voisins', () => {
+    const cases: Record<string, string> = {
+      dotdot: frame('<draw:image xlink:href="Pictures/../../secret.png"/>'),
+      dotslash: frame('<draw:image xlink:href="./../secret.png"/>'),
+      backslash: frame('<draw:image xlink:href="..\\secret.png"/>'),
+      oleInline: frame('<draw:object-ole><office:binary-data>AAAA</office:binary-data></draw:object-ole>'),
+      percent: frame('<draw:image xlink:href="Pictures/%2e%2e/%2e%2e/secret.png"/>'),
+      unc: frame('<draw:image xlink:href="\\\\serveur\\partage\\a.png"/>'),
+      internal: frame('<draw:image xlink:href="Pictures/a.png"/>'),
+      formImageUrl:
+        '<office:forms><form:form xmlns:form="urn:oasis:names:tc:opendocument:xmlns:form:1.0" form:name="F"><form:image form:id="i"><form:properties><form:property form:property-name="ImageURL" office:value-type="string" office:string-value="https://exemple.invalid/i.png"/></form:properties></form:image></form:form></office:forms>' +
+        tp('x'),
+      formDatasource: '<office:forms><form:form xmlns:form="urn:oasis:names:tc:opendocument:xmlns:form:1.0" form:name="F" form:datasource="file:///C:/base.odb"/></office:forms>' + tp('x'),
+      xforms: '<office:forms><xforms:model xmlns:xforms="http://www.w3.org/2002/xforms"><xforms:instance src="https://exemple.invalid/d.xml"/></xforms:model></office:forms>' + tp('x'),
+      xformsSubmission: '<office:forms><xforms:model xmlns:xforms="http://www.w3.org/2002/xforms"><xforms:submission action="https://exemple.invalid/post"/></xforms:model></office:forms>' + tp('x'),
+    };
+    for (const [k, body] of Object.entries(cases)) log('odf', k, JSON.stringify(findOdfActiveContent([part(body)])));
+    // Bibliothèque Basic liée par une variable de chemin de LibreOffice
+    const linked = (href: string) =>
+      `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE library:libraries PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "libraries.dtd">\n<library:libraries xmlns:library="http://openoffice.org/2000/library" xmlns:xlink="http://www.w3.org/1999/xlink"><library:library library:name="Lib" xlink:href="${href}" xlink:type="simple" library:link="true" library:readonly="false"/></library:libraries>`;
+    for (const href of ['$(USER)/basic/Lib/script.xlb/', '$(INST)/share/basic/Tools/script.xlb/', 'file:///tmp/Lib/script.xlb/', 'vnd.sun.star.expand:$UNO_USER_PACKAGES_CACHE/x/script.xlb/']) {
+      log('lien bibliothèque', href, JSON.stringify(findOdfActiveContent([{ name: 'Basic/script-lc.xml', text: linked(href) }])));
+    }
+  });
+
+  it('par un vrai paquet (odtAdapter.inspect)', () => {
+    const f = writeOdt(join(env.root, 'adr.odt'), {
+      content: contentXml(
+        frame('<draw:image xlink:href="Pictures/../../secret.png"/>') + frame('<draw:object-ole><office:binary-data>AAAA</office:binary-data></draw:object-ole>'),
+      ),
+    });
+    log('odtAdapter adr', JSON.stringify(odtAdapter.inspect(f).activeContent));
+  });
+});
+
+describe('R1-L-3 : parties DOCX valides et messages', () => {
+  const u16le = (s: string, bom = true) => Buffer.concat([bom ? Buffer.from([0xff, 0xfe]) : Buffer.alloc(0), Buffer.from(s, 'utf16le')]);
+  const u16be = (s: string) => {
+    const b = Buffer.from(s, 'utf16le');
+    b.swap16();
+    return Buffer.concat([Buffer.from([0xfe, 0xff]), b]);
+  };
+  const addParts = (file: string, parts: { name: string; data: Buffer }[], drop: string[] = []) =>
+    writeZip(file, [...zipEntries(file).filter((e) => !drop.includes(e.name)).map(({ name, data }) => ({ name, data })), ...parts]);
+
+  it('customXml en UTF-16 (LE avec/sans BOM, BE) : import par défaut', async () => {
+    const x = '<?xml version="1.0" encoding="UTF-16"?><ds:datastoreItem xmlns:ds="urn:exemple"/>';
+    for (const [k, data] of [
+      ['le-bom', u16le(x)],
+      ['le-sans-bom', u16le(x, false)],
+      ['be-bom', u16be(x)],
+    ] as const) {
+      const f = writeDocx(join(env.root, `u16-${k}.docx`), undefined, undefined, IDENTIFYING_PROPS);
+      addParts(f, [{ name: 'customXml/item1.xml', data }]);
+      const i = await app.call('documents.inspectFile', { sourcePath: f });
+      log('utf16', k, JSON.stringify(i.unreadable), await code(app.call('documents.importTemplate', { sourcePath: f, name: `U16 ${k}` })));
+    }
+  });
+
+  it('docProps/core.xml en UTF-16 avec auteur : retiré, réencodé en UTF-16', async () => {
+    const core = IDENTIFYING_PROPS[0]!.text.replace('encoding="UTF-8"', 'encoding="UTF-16"');
+    const f = writeDocx(join(env.root, 'core16.docx'), undefined, undefined, [IDENTIFYING_PROPS[1]!]);
+    addParts(f, [{ name: 'docProps/core.xml', data: u16le(core) }]);
+    const i = await app.call('documents.inspectFile', { sourcePath: f });
+    log('core16 identifying', JSON.stringify(i.identifying), JSON.stringify(i.unreadable));
+    const t = await app.call('documents.importTemplate', { sourcePath: f, name: 'Core16' });
+    const out = zipEntries(t.versions[0]!.absolutePath).find((e) => e.name === 'docProps/core.xml')!;
+    const d = decodeXmlPart(out.data);
+    log('core16 copie', out.data.subarray(0, 2).toString('hex'), 'text' in d ? d.encoding : d.error, 'text' in d && d.text.includes('Camille'));
+    expect('text' in d && d.encoding).toBe('utf16le');
+    expect('text' in d && d.text.includes('Camille')).toBe(false);
+  });
+
+  it('core.xml illisible + app.xml lisible : messages d’inspection et import', async () => {
+    const f = writeDocx(join(env.root, 'mix.docx'), undefined, undefined, [IDENTIFYING_PROPS[1]!, { name: 'docProps/core.xml', text: '<!DOCTYPE x [<!ENTITY e "Camille">]><x>&e;</x>' }]);
+    const i = await app.call('documents.inspectFile', { sourcePath: f });
+    log('mix identifying', JSON.stringify(i.identifying));
+    log('mix remarks', JSON.stringify(i.remarks.map((r) => [r.code, r.message])));
+    log('mix import défaut', await code(app.call('documents.importTemplate', { sourcePath: f, name: 'Mix' })));
+    log('mix import keep', await code(app.call('documents.importTemplate', { sourcePath: f, name: 'Mix keep', metadata: 'keep' })));
+  });
+});
+
+describe('Hors liste METADATA_PARTS : parties qui portent des métadonnées lues par le retrait', () => {
+  const INTERNAL = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE x [<!ENTITY e "e">]>\n';
+  it('ODT : Object 1/content.xml (annotation dc:creator) lisible puis illisible', async () => {
+    const obj = (decl: string) =>
+      `${decl}<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><office:body><office:text><text:p><office:annotation><dc:creator>Camille Martin</dc:creator><text:p>c</text:p></office:annotation></text:p></office:text></office:body></office:document-content>`;
+    for (const [k, decl] of [
+      ['lisible', '<?xml version="1.0" encoding="UTF-8"?>\n'],
+      ['illisible', INTERNAL],
+    ] as const) {
+      const f = writeOdt(join(env.root, `obj-${k}.odt`), {
+        content: contentXml(tp('<draw:frame draw:name="O"><draw:object xlink:href="./Object 1"/></draw:frame>')),
+        extra: [{ name: 'Object 1/content.xml', data: obj(decl), type: 'text/xml' }],
+      });
+      const i = await app.call('documents.inspectFile', { sourcePath: f });
+      log('obj', k, JSON.stringify({ identifying: i.identifying, unreadable: i.unreadable, active: i.activeContent }));
+      log('obj', k, 'remarque', JSON.stringify(i.remarks.filter((r) => r.code === 'unreadable_part').map((r) => r.message)));
+      const r = await app.call('documents.importTemplate', { sourcePath: f, name: `Obj ${k}`, acceptActiveContent: true }).then(
+        (t) => {
+          const part = zipEntries(t.versions[0]!.absolutePath).find((e) => e.name === 'Object 1/content.xml')!.data.toString('utf8');
+          return `OK, notices=${JSON.stringify(t.versions[0]!.notices.filter((n) => /Métadonnées|retir/.test(n)))}, nom conservé=${part.includes('Camille Martin')}`;
+        },
+        (e: { code: string; message: string }) => `${e.code} ${e.message}`,
+      );
+      log('obj', k, 'import confirmé (retrait par défaut)', r);
+    }
+  });
+
+  it('DOCX : word/glossary/document.xml (w:author de révision) lisible puis illisible', async () => {
+    const glo = (decl: string) =>
+      `${decl}<w:glossaryDocument xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docParts><w:docPart><w:docPartBody><w:p><w:ins w:id="1" w:author="Camille Martin" w:date="2026-01-01T00:00:00Z"><w:r><w:t>x</w:t></w:r></w:ins></w:p></w:docPartBody></w:docPart></w:docParts></w:glossaryDocument>`;
+    for (const [k, decl] of [
+      ['lisible', '<?xml version="1.0" encoding="UTF-8"?>\n'],
+      ['illisible', INTERNAL],
+    ] as const) {
+      const f = writeDocx(join(env.root, `glo-${k}.docx`), undefined, undefined, [...IDENTIFYING_PROPS, { name: 'word/glossary/document.xml', text: glo(decl) }]);
+      const i = await app.call('documents.inspectFile', { sourcePath: f });
+      log('glo', k, JSON.stringify({ identifying: i.identifying, unreadable: i.unreadable, active: i.activeContent }));
+      const r = await app.call('documents.importTemplate', { sourcePath: f, name: `Glo ${k}` }).then(
+        (t) => {
+          const part = zipEntries(t.versions[0]!.absolutePath).find((e) => e.name === 'word/glossary/document.xml')!.data.toString('utf8');
+          return `OK, notices=${JSON.stringify(t.versions[0]!.notices.filter((n) => /Métadonnées|retir/.test(n)))}, nom conservé=${part.includes('Camille Martin')}`;
+        },
+        (e: { code: string; message: string }) => `${e.code} ${e.message}`,
+      );
+      log('glo', k, 'import par défaut', r);
+    }
+    // Rappel : l'adaptateur DOCX direct
+    expect(typeof docxAdapter.inspect).toBe('function');
+  });
+});
+
+describe('xml.ts : comportement par défaut inchangé ; option bornée', () => {
+  it('sondes', () => {
+    const t = (s: string, o?: { externalDoctype: boolean }) => {
+      try {
+        parseXml(s, o);
+        return 'accepté';
+      } catch (e) {
+        return `refusé (${(e as Error).message})`;
+      }
+    };
+    log('défaut PUBLIC', t('<!DOCTYPE x PUBLIC "a" "b"><x/>'));
+    log('option sous-ensemble interne', t('<!DOCTYPE x [<!ENTITY e "y">]><x>&e;</x>', { externalDoctype: true }));
+    log('option SYSTEM http', t('<!DOCTYPE x SYSTEM "http://exemple.invalid/x.dtd"><x>&e;</x>', { externalDoctype: true }));
+    log('option DOCTYPE dans un élément', t('<x><!DOCTYPE y PUBLIC "a" "b"></x>', { externalDoctype: true }));
+    log('option DOCTYPE après la racine', t('<x/><!DOCTYPE y PUBLIC "a" "b">', { externalDoctype: true }));
+    log('option deux DOCTYPE', t('<!DOCTYPE y PUBLIC "a" "b"><!DOCTYPE z SYSTEM "c"><x/>', { externalDoctype: true }));
+    log('option ENTITY isolée', t('<!ENTITY e "y"><x/>', { externalDoctype: true }));
+  });
+});
+
+describe('Non-régression sur les 77 modèles .ott et le .odt fournis avec LibreOffice 24.2', () => {
+  const T = '/usr/lib/libreoffice/share/template';
+  it.runIf(existsSync(T))('inspection de chaque fichier : constats, refus, parties illisibles', () => {
+    const files = list(T).filter((f) => /\.(ott|odt)$/.test(f));
+    const tally = { total: files.length, sansConstat: 0, avecConstat: 0, refus: 0, illisibles: 0 };
+    const kinds = new Map<string, number>();
+    const refus = new Map<string, number>();
+    for (const f of files) {
+      try {
+        const i = odtAdapter.inspect(f);
+        if (i.unreadable.length) tally.illisibles++;
+        if (i.activeContent.length === 0) tally.sansConstat++;
+        else {
+          tally.avecConstat++;
+          for (const a of i.activeContent) {
+            const k = a.replace(/\(.*$/, '').trim();
+            kinds.set(k, (kinds.get(k) ?? 0) + 1);
+          }
+        }
+      } catch (e) {
+        tally.refus++;
+        const m = (e as Error).message.slice(0, 80);
+        refus.set(`${m} [${f.replace(T + '/', '')}]`, 1);
+      }
+    }
+    log('ott LibreOffice', JSON.stringify(tally), JSON.stringify([...kinds]), JSON.stringify([...refus.keys()]));
+  });
+});
+
+// ---------------------------------------------------------------- sonde mimetype (tests/unit/)
+// Sonde de la revue R2 de L : `mimetype` de modèle avec fin de ligne, accepté à la lecture, converti à la génération ?
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { odtAdapter } from '../../src/backend/modules/documents/odt';
+import { odtEntries, writeZip, zipEntries } from '../fixtures/formats/odf-builder';
+
+it('mimetype « …text-template\\n »', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'r2l-mime-'));
+  try {
+    const entries = odtEntries({ template: true }).map((e) => (e.name === 'mimetype' ? { name: e.name, data: Buffer.from(`${e.data.toString()}\n`) } : e));
+    const tpl = writeZip(join(dir, 'm.ott'), entries);
+    const insp = odtAdapter.inspect(tpl);
+    const out = join(dir, 'doc.odt');
+    odtAdapter.render(tpl, { scalars: {}, lists: {} }, out);
+    const mt = zipEntries(out).find((e) => e.name === 'mimetype')!.data.toString();
+    const mf = zipEntries(out).find((e) => e.name === 'META-INF/manifest.xml')!.data.toString();
+    console.log('REVUE-R2-L mimetype inspect OK', insp.slots.length, 'mimetype produit', JSON.stringify(mt), 'manifeste converti', mf.includes('opendocument.text"'));
+    // Contrôle : sans fin de ligne
+    const tpl2 = writeZip(join(dir, 'n.ott'), odtEntries({ template: true }));
+    odtAdapter.render(tpl2, { scalars: {}, lists: {} }, join(dir, 'doc2.odt'));
+    console.log('REVUE-R2-L mimetype contrôle', JSON.stringify(zipEntries(join(dir, 'doc2.odt')).find((e) => e.name === 'mimetype')!.data.toString()));
+    expect(true).toBe(true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

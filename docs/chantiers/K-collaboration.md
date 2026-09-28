@@ -99,6 +99,43 @@ Hors mission : point de synchronisation et réplication (C3 à C5), hébergement
 écrans des autres modules (lot « droits dans les modules », plus tard : un refus s'affiche déjà par le bandeau
 d'erreur commun), octroi des permissions d'extension (chantier N, lot X3).
 
+## Mission 2 (UC-42, UC-36) — conception achevée de la synchronisation, précisions des capacités, premiers éléments du point
+
+Moment A du 2026-09-28 : `docs/chantiers/controle/revue-2026-09-28-moment-A-missions2-KLMN.md` (décisions D2-1 à
+D2-10 de la coordination, choix techniques réversibles ; revues publiées dans `docs/chantiers/controle/revues/`).
+Préalables : relance 3 intégrée ; M intégré (`e716b89`) ; le point 2 après l'intégration de N. Contrat, module et
+module d'interface `sync` pré-câblés vides et inscrits.
+
+1. **ADR-K3 complétée** (ADR-0012 à faire accepter) : mécanisme de capture et d'application des opérations (crochet de
+   session, rejeu d'appels d'API ou jeux de modifications SQLite, à mesurer dans Electron 44 ; une opération reçue
+   s'applique par le dispatcher ou les services du noyau, EC-44), périmètre de C3 (entités du noyau d'abord), références
+   créées hors ligne (ADR-K4 : collisions `UNIQUE (project_id, ref)` et `code UNIQUE`), **proposition pour EC-46**
+   (identité du poste, données propres au poste), sécurité du point (HTTPS hors du poste, identifiants jamais dans
+   l'espace ni les sauvegardes, premier administrateur, limites, protocole seul exposé, jamais l'API générique ni
+   `shell.*`), promotion après C5 en réutilisant l'archive de sauvegarde, états repris de `TECH.etats-integration`
+   (`src/core/providers/status.ts`). Le contrat de capture est ensuite pré-câblé par la coordination (responsable unique
+   de `session.ts` et `types.ts`).
+2. **Précisions des capacités** (`src/core/access/**`, RC-03), après l'intégration de N : méthodes de M (demande M-2 :
+   `providers.preview`, `providers.run`, `providers.runs` et `connectors.*` à la portée « projet » ; réglages →
+   administration) et de N (`extensions.isolation` toujours permise ; `policy`, `activity` en lecture ; `grant`,
+   `revoke`, `setPolicy` en administration ; `run`, `stop` en écriture) ; `recordings.setRetention` et
+   `recordings.applyRetention` en administration, portée espace, dès que M a poussé son contrat (D2-10) ; tests.
+3. **Logique pure** (`src/core/sync/**`) : horodatage logique hybride et ordre des opérations ; l'identifiant du nœud est
+   un **paramètre** ; aucun identifiant de poste créé ni stocké (D2-5).
+4. **Squelette du point** (`src/backend/sync-server/**`) : serveur local de test, processus séparé construit et lancé
+   dans un test comme `tests/integration/backup-interruptions.test.ts` (sans modifier `build.mjs` ni `package.json`,
+   D2-4) ; authentification refusée sans jeton ; HTTPS exigé hors de la boucle locale par `checkEndpoint` ; limites de
+   taille et d'essais ; aucune donnée métier répliquée ; client côté poste par `boundedFetch` ; jeton dans
+   `ctx.secrets` (clé `sync/<nom>`), lié à son adresse par `bindSecret` (D2-1, fonctions de M en lecture seule).
+5. **Écran de configuration minimal** (R-22) dans `src/renderer/features/sync/**` : adresse du point (rangée dans les
+   tables du module `sync` de l'espace), profil d'hébergement décrit par ses faits (`COLLABORATION.md` §3.1), état
+   « conçu » ; rien n'est activé pour un espace individuel. Terme : « point de synchronisation de l'équipe ».
+
+- **Hors mission** : capture et réplication réelles, créations concurrentes, promotion, C4 (mission 3), C5 à C7.
+- **Critères** : espace individuel et non synchronisé strictement inchangé (suite existante sans modification) ; jeton
+  absent de l'espace, de la sauvegarde, de l'export et de l'historique ; aucun identifiant de poste ; `npm run verify` ;
+  `npm run licenses` si une dépendance est envisagée (revue de licence avant adoption).
+
 ## Fichiers attribués (seuls modifiables)
 
 - `src/core/contracts/api/access.ts` (méthodes `access.*` ; pré-câblé vide)
@@ -106,6 +143,9 @@ d'erreur commun), octroi des permissions d'extension (chantier N, lot X3).
 - `src/backend/modules/access/**` (migrations `access.NNNN_nom`, service, `guardApi`)
 - `src/renderer/features/access/**` (section « Membres et rôles », choix du compte)
 - `tests/unit/access*.test.ts`, `tests/integration/access*.test.ts`, `tests/e2e/access*.spec.ts`
+- Mission 2 (UC-42) : `src/core/contracts/api/sync.ts` (méthodes `sync.*` ; pré-câblé vide), `src/core/sync/**`,
+  `src/backend/sync-server/**`, `src/backend/modules/sync/**` (pré-câblé vide), `src/renderer/features/sync/**`
+  (pré-câblé vide, inscrit), `tests/unit/sync*.test.ts`, `tests/integration/sync*.test.ts`, `tests/e2e/sync*.spec.ts`
 - `docs/chantiers/K-collaboration.md`
 
 Tout autre fichier est en lecture seule, en particulier le dispatcher, `src/backend/modules/types.ts`, la session, le

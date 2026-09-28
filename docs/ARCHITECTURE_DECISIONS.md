@@ -138,6 +138,18 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   `resolveAccessTarget`, K-3) ; filtrage des listes (crochet `filterApiResult`, K-4) ; écritures des services au nom
   d'un connecteur, d'un import ou d'une extension (K-5, EC-44) ; `shell.openPath` et `shell.showItemInFolder` accordées
   par une lecture sur n'importe quelle portée.
+- **Mise à jour (relances 1 à 3 intégrées `4c7b629`, moment C du 2026-09-28)** : anti-élévation (on n'accorde que ce
+  que l'on détient) et administration toujours récupérable (le dernier détenteur de « toutes les capacités » ne peut
+  ni se retirer ni se désactiver) ; cibles des identifiants propres aux modules (`resolveAccessTarget` : Documents par
+  L, Réunions par la coordination, EC-43) ; filtrage des listes (`filterApiResult`) ; fichiers de l'espace contrôlés
+  sur le chemin réel par la règle commune `relativeWithin` (`src/backend/util/paths.ts`) ; fichiers **sources** des
+  méthodes qui copient un fichier choisi contrôlés comme des lectures ; historique d'un objet lisible pour une lecture
+  limitée à un type, un objet ou `@moi` ; renommage d'un compte réservé à « toutes les capacités » seulement quand la
+  règle `@moi` est en jeu (option (a)). Destinations d'export : refusées dans l'espace par une règle commune
+  (`refuseInsideDirectory`, coordination, revue R3-K-2). Limites restantes : formes alternatives de chemin sous
+  Windows (`\\localhost\C$\…`) et casse sous macOS classées hors de l'espace (R2-K-3) ; écritures des services au nom
+  d'un connecteur, d'un import ou d'une extension (K-5, EC-44) ; tests des fichiers sources de 13 méthodes à ajouter
+  (R3-K-1, mission 2 de K).
 
 ## ADR-0012 — Synchronisation : journal d'opérations propre au produit (chantier K, ADR-K3)
 

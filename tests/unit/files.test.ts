@@ -147,7 +147,7 @@ describe('copie atomique en flux (A2b-M-1)', () => {
     expect(readdirSync(join(r, 'copie'))).toEqual([]);
   });
 
-  it('source illisible : message demandé, rien de créé ; un temporaire laissé par une copie interrompue est remplacé', async () => {
+  it('source illisible : message demandé, rien de créé ; copie en lecture seule', async () => {
     const r = root();
     const target = join(r, 'audio.wav');
     await expect(copyFileAtomic(join(r, 'absent.wav'), target, { failure: 'Copie impossible.' })).rejects.toMatchObject({
@@ -155,12 +155,54 @@ describe('copie atomique en flux (A2b-M-1)', () => {
       message: 'Copie impossible.',
     });
     expect(readdirSync(r)).toEqual([]);
-    writeFileSync(`${target}${TEMP_SUFFIX}`, 'reste');
     writeFileSync(join(r, 'source.wav'), 'son');
     await copyFileAtomic(join(r, 'source.wav'), target, { failure: 'échec', readOnly: true });
     expect(readFileSync(target, 'utf8')).toBe('son');
     expect(statSync(target).mode & 0o222).toBe(0);
     expect(readdirSync(r).sort()).toEqual(['audio.wav', 'source.wav']);
     chmodSync(target, 0o644);
+  });
+
+  it('limite exacte acceptée ; taille maximale invalide refusée', async () => {
+    const r = root();
+    writeFileSync(join(r, 'source.wav'), bigContent(4096));
+    await expect(copyFileAtomic(join(r, 'source.wav'), join(r, 'a.wav'), { failure: 'échec', maxBytes: 4096 })).resolves.toMatchObject({ size: 4096 });
+    for (const maxBytes of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      await expect(copyFileAtomic(join(r, 'source.wav'), join(r, 'b.wav'), { failure: 'échec', maxBytes })).rejects.toMatchObject({ code: 'INTERNAL' });
+    }
+    expect(readdirSync(r).sort()).toEqual(['a.wav', 'source.wav']);
+  });
+
+  it('deux copies simultanées vers la même cible : une seule publiée, contenu et empreinte cohérents, aucun temporaire (A2c-1)', async () => {
+    const r = root();
+    const a = bigContent(3 * 1024 * 1024 + 7);
+    const b = Buffer.from(bigContent(2 * 1024 * 1024 + 3).map((x) => x ^ 0xff));
+    writeFileSync(join(r, 'a.wav'), a);
+    writeFileSync(join(r, 'b.wav'), b);
+    const target = join(r, 'cible', 'audio.wav');
+    const results = await Promise.allSettled([
+      copyFileAtomic(join(r, 'a.wav'), target, { failure: 'échec' }),
+      copyFileAtomic(join(r, 'b.wav'), target, { failure: 'échec' }),
+    ]);
+    const ok = results.filter((x) => x.status === 'fulfilled');
+    const ko = results.filter((x): x is PromiseRejectedResult => x.status === 'rejected');
+    expect(ok).toHaveLength(1);
+    expect(ko).toHaveLength(1);
+    expect(ko[0]!.reason).toMatchObject({ code: 'CONFLICT' });
+    const published = readFileSync(target);
+    expect((ok[0] as PromiseFulfilledResult<{ size: number; sha256: string }>).value).toEqual({ size: published.length, sha256: sha256(published) });
+    expect([sha256(a), sha256(b)]).toContain(sha256(published));
+    expect(readdirSync(join(r, 'cible'))).toEqual(['audio.wav']);
+  });
+
+  it('cible apparue pendant la copie : jamais remplacée', async () => {
+    const r = root();
+    writeFileSync(join(r, 'source.wav'), bigContent(4 * 1024 * 1024));
+    const target = join(r, 'audio.wav');
+    const copy = copyFileAtomic(join(r, 'source.wav'), target, { failure: 'échec' });
+    writeFileSync(target, 'arrivé entre-temps');
+    await expect(copy).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(readFileSync(target, 'utf8')).toBe('arrivé entre-temps');
+    expect(readdirSync(r).sort()).toEqual(['audio.wav', 'source.wav']);
   });
 });
