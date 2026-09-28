@@ -172,3 +172,20 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 - Limites : contrôle des preuves à renforcer (une marque dans un test désactivé ne doit pas suffire) et détection du
   contenu actif ODF à compléter (relance 1 de L) ; conservation des signets par LibreOffice et Word non vérifiée
   (recette).
+
+## ADR-0016 — Fournisseurs et connecteurs réseau (chantier M, ADR-M1 à M6)
+
+- Date : 2026-09-28 · Statut : **Acceptée** (choix techniques réversibles du chantier M, consignés par la coordination
+  à son intégration ; implémentés, intégrés `e716b89`). Détail : `docs/chantiers/M-fournisseurs.md`, ADR-M1 à M6.
+- Décision : contrat « assistant » par protocole (compatible OpenAI, Anthropic, Gemini, Azure OpenAI), fournisseurs de
+  R-27 décrits dans un catalogue, aucun modèle figé ; **un seul transport HTTP borné** (`boundedFetch`,
+  `src/core/providers/transport.ts` : délai sur l'échange entier, taille bornée, redirections jamais suivies) et
+  masquage des secrets (`scrubSecrets`), communs à tout client HTTP du produit (fonction `TECH.transport-http`) ; état
+  d'un fournisseur ou d'un connecteur justifié par un test nommé, jamais « vérifié sur un compte réel » sans recette ;
+  activation seulement après un test réussi du réglage courant et un accord explicite tracé ; envoi d'un assistant =
+  aperçu exact confirmé, sorties en propositions (RC-01) ; transport WebDAV du moteur de synchronisation existant,
+  application en deux temps et remise en état ; politique d'écriture RC-04 (confirmation par défaut, opérations
+  sensibles toujours confirmées) ; secrets par la vue `ctx.secrets`, liés à l'origine (et à l'identifiant WebDAV) : un
+  secret n'est jamais envoyé à une autre origine (relance 2, R1-M-1).
+- Limites : serveur WebDAV sans ETag (fenêtre de concurrence réduite, remise en état sans condition) ; masquage par
+  motifs ; coffre réel (`safeStorage`), serveurs et fournisseurs réels, Windows : non vérifiés.
