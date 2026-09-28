@@ -781,3 +781,46 @@ séparé (non remesuré par L).
   (fiche seulement) ; les commits `d9c5328` et précédents de cette relance touchaient aussi `src/core/formats/documents.ts`,
   `docs/formats/MATRICE.md` et trois fichiers de tests (`formats-robustesse-2`, `-3`, `-4`).
 
+### 2026-09-28T20:53Z — Relance 5 de la mission 2 : compte rendu
+
+**Préalables : commit `0d83e70`, complété par `ada12cb` (un test de plus), poussés avant le reste.** Deux commits et non
+un seul : `ada12cb` ajoute seulement le test direct de la borne des types (la mutation n'était pas isolée par `0d83e70`).
+Fichiers : `src/core/documents/active-content.ts`, `src/backend/modules/documents/package.ts`,
+`src/backend/modules/documents/xlsx.ts`, `tests/unit/formats-robustesse-3.test.ts`, `tests/unit/formats-robustesse-5.test.ts`
+(nouveau). `npm run verify` exécuté sur `ada12cb` : sortie 0, 1 437 tests (4 ignorés), e2e 61 (1 ignoré).
+- **M2R4-L-1** : `resolveTarget` retire `_rels/` sans la casse (drapeau `i`). Test U3f inversé pour DOCX (objet OLE et
+  contrôle), XLSX et PPTX.
+- **M2R4-L-2 (b)** : `rawElementsExceed` avant l'analyse de `[Content_Types].xml` dans `ooxmlXmlParts` et des dessins dans
+  `drawingPlaceholders` ; tests par chemin (inspection PPTX et XLSX, copie DOCX, aperçu d'un classeur à dessin, appel
+  direct de `ooxmlXmlParts`), refus français, seuil de temps large (5 s).
+- **M2R4-L-3** : N20 isolé : le test attend `ligne 1, colonne 2000001` et `details.column`.
+- Mutations rejouées par L : drapeau `i`, borne des types (par l'appel direct), borne des dessins, contrôle N20 :
+  **détectées**.
+
+**Suite d'EC-49 : commit `a2e9ae3`.** Fichiers : `src/core/documents/xml.ts` (ajout de `rawNodeCount`),
+`src/backend/modules/documents/{package,docx,odt,xlsx,pptx}.ts`, `src/core/documents/odf.ts`,
+`src/core/formats/documents.ts`, `docs/formats/MATRICE.md` (régénérée), tests `formats-robustesse-3`, `-4`, `-5` (attentes
+de message : le refus vient désormais du budget de nœuds) et `formats-robustesse-6.test.ts` (nouveau).
+- (a) tous les nœuds comptés sur les octets, sans analyse (éléments, attributs, textes, commentaires, instructions,
+  CDATA) ; (c) budget contrôlé à la lecture du paquet (`checkNodeBudget` dans `readEntries`) : 2 000 000 de nœuds par
+  partie, 4 000 000 pour le fichier ; (e) estimation des espaces prudente (valeur non numérique comptée 1 000) ;
+  (d) borne du texte rendu, commune aux adaptateurs (`checkRenderBudget`, appelée par les rendus DOCX, ODF, XLSX, PPTX) :
+  estimation texte du modèle × (lignes de liste + 1) au plus 1 000 000 000 de caractères, refus français.
+- Tests : bombes de commentaires, d'attributs, trois en-têtes sous la borne d'une partie mais au-dessus du total, ligne
+  de liste de 19 millions d'espaces × 100 éléments, `&#49;000`. Mutations rejouées par L (attributs, textes, total,
+  borne du rendu, estimation prudente) : **détectées**.
+- **Limites** : les contrôles `rawElementsExceed` des parties sont désormais précédés par le budget de nœuds (un élément
+  est un nœud) : redondants par l'adaptateur, gardés en défense (seul l'appel direct de `ooxmlXmlParts` les isole) ; la
+  borne du rendu est une estimation (le modèle entier compté par ligne de liste, pas la seule ligne répétée) ; une feuille
+  de modèle XLSX compte environ 5 nœuds par cellule : la borne de 2 000 000 de nœuds par partie passe avant celle de
+  1 000 000 de cellules.
+
+**Vérifié** : `npm run formats:matrice` ; `npm run verify` sur `a2e9ae3` : sortie 0, frontières conformes, « aucun
+chevauchement trouvé », 122 fichiers (1 ignoré), **1 444 tests** (4 ignorés), e2e **61** (1 ignoré) ;
+`npm run licenses` : sortie 0.
+
+**Non vérifié** : ouverture réelle dans Word, Excel, PowerPoint, Calc, Impress (recette) ; pic de mémoire en processus
+séparé (non remesuré par L).
+
+**Questions** : aucune.
+
