@@ -202,6 +202,20 @@ async function main(): Promise<Record<string, unknown>> {
       choice[label] = { outcome: 'error', message: (e as Error).message, ms: Date.now() - t0 };
     }
   }
+  // M2R1-N-4 : paramètres trop gros en JSON refusés avant l'envoi (le processus continue).
+  let params: Record<string, unknown> = {};
+  {
+    const id = 'essai.parametres';
+    const path = buildCodeExtension(join(root, 'parametres.posext'), readFileSync(join(securityDir, 'parametres.js'), 'utf8'), { id, name: 'Paramètres', sign: { key, publisher: 'Éditeur de test' } });
+    const i = await backend.call('extensions.inspect', { path });
+    await backend.call('extensions.install', { path, checksum: i.checksum, grants: [] });
+    try {
+      const r = await backend.call('extensions.run', { id });
+      params = { outcome: r.run.outcome, message: r.run.message, result: r.result };
+    } catch (e) {
+      params = { outcome: 'error', message: (e as Error).message };
+    }
+  }
   // Plafond global : 5 extensions lancées en même temps, 4 exécutions simultanées au plus.
   const waiting = readFileSync(join(securityDir, 'attente.js'), 'utf8');
   const parallelIds: string[] = [];
@@ -245,6 +259,7 @@ async function main(): Promise<Record<string, unknown>> {
     sizes,
     x3,
     choice,
+    params,
     sessionFetch,
     sessionBlocked,
     blockedTotal: host.blockedTotal(),

@@ -361,3 +361,31 @@ describe('plan d’installation : contenu actif signalé par L, quel que soit le
     }
   });
 });
+
+describe('textes d’accord : « origine (local) » (M2R1-N-2) ; message de durée neutre sans mesure (M2R1-N-5)', () => {
+  it('grantText et grantHostsText ; drapeau « calcul » seulement après une pause mesurée', async () => {
+    const { grantText, grantHostsText } = await import('../../src/core/extensions/permissions');
+    const hosts = [{ origin: 'https://a.exemple.org', local: false }, { origin: 'https://nas.exemple.lan', local: true }];
+    expect(grantHostsText(hosts)).toBe('https://a.exemple.org, https://nas.exemple.lan (local)');
+    expect(grantText({ scopeText: 'tout l’espace', hosts })).toBe('tout l’espace ; hôtes : https://a.exemple.org, https://nas.exemple.lan (local)');
+    expect(grantText({ scopeText: 'projet X', hosts: null })).toBe('projet X');
+    const { PausableDeadline } = await import('../../src/main/extension-host/deadline');
+    vi.useFakeTimers();
+    try {
+      const flags: boolean[] = [];
+      const unmeasured = new PausableDeadline(1000, (c) => flags.push(c), () => null, () => 0, 50);
+      unmeasured.start();
+      unmeasured.pause();
+      vi.advanceTimersByTime(1001);
+      let cpu = 0;
+      const measured = new PausableDeadline(1000, (c) => flags.push(c), () => cpu, () => 0, 50);
+      measured.start();
+      measured.pause();
+      cpu = 2;
+      vi.advanceTimersByTime(50);
+      expect(flags).toEqual([false, true]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

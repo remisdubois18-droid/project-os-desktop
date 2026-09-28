@@ -9,7 +9,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
@@ -670,6 +670,18 @@ describe('accords, désinstallation et mises à jour (R-29, R1-N-2) ; même vers
     // Même paquet réinstallé : accepté (réinstallation identique).
     const same = await app.call('extensions.inspect', { path: buildCodeExtension(file('a2.posext'), 'return "ANCIEN";') });
     expect(same.findings.map((f) => f.code)).not.toContain('version_content_changed');
+  });
+
+  it('paquets de test au même contenu construits à 3 s d’écart (horloge simulée) : même empreinte (stabilité de E6)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-28T16:00:01.500Z') });
+    try {
+      const a = buildCodeExtension(file('t1.posext'), 'return "ANCIEN";');
+      vi.setSystemTime(new Date('2026-09-28T16:00:04.500Z'));
+      const b = buildCodeExtension(file('t2.posext'), 'return "ANCIEN";');
+      expect(readFileSync(b).equals(readFileSync(a))).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('exécution restée « en cours » à la fermeture de l’espace : close et tracée à la réouverture (essai E2)', async () => {
