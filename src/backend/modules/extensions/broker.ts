@@ -20,6 +20,7 @@ import { basename } from 'node:path';
 import type { ExtensionGrantHost, ExtensionNetwork } from '../../../core/contracts/api/extensions';
 import {
   CALL_PARAMS_MAX_BYTES,
+  CAPABILITY_NAME_MAX,
   CHOICE_WAIT_MAX_MS,
   CHOSEN_FILE_MAX_BYTES,
   CHOSEN_FILE_TITLE_MAX,
@@ -78,7 +79,7 @@ const RESPONSE_HEADERS = ['content-type', 'content-length', 'location', 'retry-a
 const CallSchema = z.strictObject({
   token: z.string().min(1).max(200),
   seq: z.number().int().min(0).max(1_000_000),
-  capability: z.string().min(1).max(64),
+  capability: z.string().min(1).max(CAPABILITY_NAME_MAX),
   params: z.unknown(),
 });
 

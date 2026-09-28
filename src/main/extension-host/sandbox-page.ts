@@ -10,7 +10,7 @@
  *   d'envoyer le code), puis exécute le code comme corps d'une fonction asynchrone `(pos, input)` ; `pos.call` est le
  *   seul canal vers l'application.
  */
-import { CALL_PARAMS_MAX_BYTES } from '../../core/extensions/permissions';
+import { CALL_PARAMS_MAX_BYTES, CAPABILITY_NAME_MAX } from '../../core/extensions/permissions';
 
 export const CHANNEL_TO_SANDBOX = 'pos-ext:to-sandbox';
 export const CHANNEL_FROM_SANDBOX = 'pos-ext:from-sandbox';
@@ -91,16 +91,22 @@ const WORKER_PRELUDE = `'use strict';
   const pos = Object.freeze({
     call(capability, params) {
       return new PromiseCtor((resolve, reject) => {
-        const s = ++seq;
         const refuse = (code, text) => { const err = new Error(text); err.code = code; reject(err); };
-        let body;
-        try { body = stringify(params === undefined ? {} : params); } catch (e) { refuse('malformed', 'Paramètres non transmissibles (JSON attendu).'); return; }
-        // Taille en octets UTF-8 du JSON (M2R1-N-4) : refus clair avant l'envoi, jamais l'arrêt du processus.
+        // Nom de capacité lu une seule fois et borné (M2R2-N-3).
+        let cap;
+        try { cap = String(capability); } catch (e) { refuse('malformed', 'Nom de capacité illisible.'); return; }
+        if (cap.length === 0 || cap.length > ${CAPABILITY_NAME_MAX}) { refuse('malformed', 'Nom de capacité invalide (1 à ${CAPABILITY_NAME_MAX} caractères) : l’appel n’est pas envoyé.'); return; }
+        const s = ++seq;
+        // UNE seule sérialisation (M2R2-N-3) : le texte mesuré est celui qui est envoyé ; un accesseur n'est lu qu'une fois.
+        let text;
+        try { text = stringify({ v: 1, kind: 'call', seq: s, token, capability: cap, params: params === undefined ? {} : params }); } catch (e) { refuse('malformed', 'Paramètres non transmissibles (JSON attendu).'); return; }
+        if (typeof text !== 'string') { refuse('malformed', 'Paramètres non transmissibles (JSON attendu).'); return; }
+        // Taille en octets UTF-8 du message (M2R1-N-4) : refus clair avant l'envoi, jamais l'arrêt du processus.
         let bytes = 0;
-        for (let i = 0; i < body.length; i++) { const c = body.charCodeAt(i); bytes += c < 0x80 ? 1 : c < 0x800 ? 2 : (c >= 0xd800 && c < 0xdc00) ? (i++, 4) : 3; }
+        for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); bytes += c < 0x80 ? 1 : c < 0x800 ? 2 : (c >= 0xd800 && c < 0xdc00) ? (i++, 4) : 3; }
         if (bytes > ${CALL_PARAMS_MAX_BYTES}) { refuse('limit', 'Paramètres trop volumineux (' + bytes + ' octets en JSON ; ${CALL_PARAMS_MAX_BYTES / 1024} Kio au plus) : l’appel n’est pas envoyé.'); return; }
         pending.set(s, { resolve, reject });
-        send({ v: 1, kind: 'call', seq: s, token, capability: String(capability), params: params === undefined ? {} : params });
+        post(text);
       });
     },
   });
