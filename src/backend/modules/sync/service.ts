@@ -8,7 +8,7 @@ import { request as httpRequest } from 'node:http';
 import { Readable } from 'node:stream';
 import type { SyncHostingProfile, SyncHostingProfileFacts, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
 import { PosError } from '../../../core/contracts/errors';
-import { checkEndpoint, destinationLabel, isLoopbackHost, originOf } from '../../../core/providers/endpoint';
+import { checkEndpoint, destinationLabel, originOf } from '../../../core/providers/endpoint';
 import { bindSecret, readBoundSecret, SECRET_OTHER_ADDRESS } from '../../../core/providers/secret-binding';
 import { PROVIDER_STATUS_LABELS } from '../../../core/providers/status';
 import { boundedFetch, scrubSecrets, TransportError } from '../../../core/providers/transport';

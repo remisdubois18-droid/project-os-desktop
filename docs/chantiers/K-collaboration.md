@@ -400,7 +400,13 @@ K-3 à K-5 sont **de la conception seulement**.
   (`resolveCallTarget`). **Entités tenues par un module** (règle `moduleEntity`, décision M2R2-K-3, relance 3 de la
   mission 2) : pour les identifiants `recordings.*` (enregistrement, transcription), le crochet du module est consulté
   **d'abord** (il rend la réunion), avec le seul paramètre de la règle, puis l'historique ; une permission limitée à
-  une réunion (objet) ou au type « réunion » couvre ainsi ses enregistrements et transcriptions. **Fichiers** (`shell.openPath`, `shell.showItemInFolder`) : portée du projet de l'élément
+  une réunion (objet) ou au type « réunion » couvre ainsi ses enregistrements et transcriptions. **Limite (décision
+  M2R3-K-1, relance 4)** : préparer ou envoyer à un assistant (`providers.preview`, `providers.run`, appelées par
+  `recordings.previewExtraction` et `recordings.extractActions`) reste une permission **du projet**, car l'extraction
+  crée des propositions dans le projet : un compte limité à une réunion peut transcrire son audio (envoi au moteur
+  activé) mais pas en extraire les actions. **Réponse contradictoire** (décision M2R3-K-2) : si l'objet rendu par le
+  crochet appartient à un autre projet que celui qu'annonce le module, la cible est prudente (tout l'espace) ; un projet
+  inconnu rendu par le module est ignoré. **Fichiers** (`shell.openPath`, `shell.showItemInFolder`) : portée du projet de l'élément
   dont l'identifiant figure dans le chemin (`files/documents/<objet>/…`, `files/meetings/<réunion>/…`,
   `files/imports/<lot>/…`). Relance 2 (R1-K-3, R1-K-4) : chemin rendu relatif au dossier **réel** de l'espace (liens
   et `..` résolus), identifiants comparés sans casse ; refus prudent (seule une permission sur tout l'espace
@@ -560,7 +566,9 @@ d'hébergement, jeton du poste, essai de connexion). **Non implémenté** : capt
    `127.x.x.x`, `[::1]`, jamais un nom `*.localhost`, envoyé au résolveur du réseau, M2R1-K-2 ; contrôle dans le module
    `sync`, `checkPointEndpoint`, avec son propre message, M2R1-K-3 ; relance 3 : « ce poste » = règle unique
    `isLoopbackHost` de M, décision M2R2-K-5, et une liaison en clair n'utilise aucune résolution de nom : `localhost` est
-   contacté par `127.0.0.1`, en-tête `Host` inchangé, décision M2R2-K-2), client `boundedFetch` (délai, taille, redirections non suivies), jeton
+   contacté par `127.0.0.1`, en-tête `Host` inchangé, décision M2R2-K-2 ; relance 4 : le point lui-même écoute sur
+   `127.0.0.1` quand `localhost` est demandé, décision M2R3-K-3, et son adresse liée est classée par `addresses.ts` de N,
+   règle unique des adresses IP), client `boundedFetch` (délai, taille, redirections non suivies), jeton
    lié à l'adresse par `bindSecret` (jamais envoyé à une autre adresse), jamais dans l'espace, l'historique, la
    sauvegarde ni l'export (test). **Premier administrateur** : le jeton d'amorçage du point (environnement du
    processus, jamais un fichier de l'espace) est remis au propriétaire qui promeut l'espace ; il devient le premier
@@ -966,7 +974,9 @@ transcriptions ») :
   enregistrement ou transcription ; crochet `resolveAccessTarget` du module pour les identifiants secondaires) ;
   *correction (revue M2R2-K-3) : à `b30d27f`, le crochet n'était consulté que si l'historique ne trouvait pas le
   projet ; une permission limitée à la réunion ne couvrait donc pas ses enregistrements ni ses transcriptions. Corrigé
-  par la relance 3 (règle `moduleEntity`, voir ADR-K2 et ci-dessous).*
+  par la relance 3 (règle `moduleEntity`, voir ADR-K2 et ci-dessous) pour la lecture des enregistrements et
+  transcriptions et pour la transcription ; `previewExtraction` et `extractActions` restent soumises à une permission
+  du projet (appels imbriqués `providers.preview` et `providers.run` ; décision M2R3-K-1, relance 4).*
 - écriture, portée projet : `recordConsent`, `importAudio` (avec `sources: ['sourcePath']`), `transcribe`,
   `extractActions` ;
 - toujours permises : `providers.transcribe`, `recordings.redeemSendConsent` (autorisation portée par le jeton
@@ -1010,6 +1020,9 @@ vérifié.
 3. **M2R2-K-3** (décision) : règle de cible `moduleEntity` (`core/access/targets.ts`) pour `recordings.transcript`,
    `previewSend`, `previewExtraction`, `sendAllowed`, `transcribe`, `extractActions` : crochet du module d'abord
    (réunion), avec le seul paramètre de la règle, puis l'historique. Fiche corrigée (compte rendu du complément, ADR-K2).
+   *Correction (revue M2R3-K-1) : la préparation et l'extraction des actions restent refusées à un compte limité à la
+   réunion (appels imbriqués `providers.preview` et `providers.run`, permission du projet) ; limite décidée par la
+   coordination et écrite dans l'ADR-K2 (relance 4).*
 4. **M2R2-K-1** : tests des survivantes.
 
 **Vérifié** :
@@ -1034,5 +1047,52 @@ vérifié.
   une adresse liée hors de la boucle (W11).
 - Résolveur réel non essayé (simulé dans le processus) ; Windows et macOS non vérifiés.
 - M2R2-K-4 (jeton d'accord au porteur) : signal pour M, rien chez K.
+
+**Questions** : aucune nouvelle.
+
+### 2026-09-28T17:06Z — LIV-20260928-1705-K reçu (relance 3 intégrée ; relance 4 de la mission 2)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`63a330c` : K `b67214d` intégré par `5d13d02` ; N intégré,
+  `src/core/extensions/addresses.ts` disponible).
+- Revue `2026-09-28-moment-C-mission2r3-K.md` : « intégrable avec réserves écrites ». À traiter : M2R3-K-1 (limite
+  écrite, W9 étendu), M2R3-K-3 (écoute sur `127.0.0.1`), M2R3-K-2 (cible prudente), `checkBoundAddress` par
+  `addresses.ts`, M2R3-K-4 (tests), M2R3-K-5 (import).
+
+### 2026-09-28T17:16Z — Relance 4 de la mission 2 faite — commit `9cbe730`
+
+## Relance 4 de la mission 2 (LIV-20260928-1705-K) — compte rendu — 2026-09-28
+
+**UC couverts** : UC-36 (cibles des enregistrements), UC-42 (point de synchronisation).
+
+**Fait** :
+1. **M2R3-K-1** (décision) : limite écrite dans l'ADR-K2 ; fiche corrigée (compte rendu du complément et de la
+   relance 3). Test W9 étendu : Obé (objet réunion) et Tya (type réunion) sont refusés pour
+   `recordings.previewExtraction` (« providers.preview ») et `recordings.extractActions`, aucune requête vers
+   l'assistant.
+2. **M2R3-K-3** (décision) : `listenHost` (`sync-server/server.ts`) ; `main.ts` écoute sur `127.0.0.1` quand
+   `POS_SYNC_HOST=localhost` sans TLS. Test : résolveur qui rend `192.0.2.2` pour `localhost`, le point démarre et
+   répond sur `127.0.0.1`.
+3. **M2R3-K-2** (décision) : `fromModule` (`core/access/targets.ts`) rend une cible prudente si l'objet rendu
+   appartient à un autre projet. Tests : unitaire (X6 pur) et intégration (enregistrement rattaché à Bêta en base :
+   Obé, Lou, Béa refusés ; seule une lecture sur tout l'espace passe).
+4. `checkBoundAddress` : `classifyAddress(...) === 'loopback'` de `src/core/extensions/addresses.ts` (N, non modifié).
+5. **M2R3-K-4** :
+   - X2 repris (délai sur réponse muette et corps interrompu, taille, redirection non suivie, port fermé, hors du cas) ;
+   - cas unitaire « module → projet inconnu » ;
+   - W11 réécrit sans interface externe : `listen` détourné vers `0.0.0.0` par un module préchargé, sortie 2 (seul
+     l'appel de `checkBoundAddress` peut refuser) ;
+   - W3 marqué ignoré (`it.skipIf`, raison dans son titre) sans interface IPv4 externe.
+6. **M2R3-K-5** : import `isLoopbackHost` retiré de `sync/service.ts`.
+
+**Vérifié** :
+- `npm run verify` vert après fusion de `63a330c` : vitest **1184 réussis**, 4 ignorés (112 fichiers) ; Playwright
+  **60 réussis**, 1 ignoré.
+- Mutations rejouées puis annulées, **toutes détectées** : `signal` non transmis (X2), `listenHost` retiré de
+  `main.ts`, contrôle de contradiction retiré (2 tests).
+
+**Limites** :
+- Point écouté sur `[::1]` : à saisir en littéral (`http://[::1]:<port>`), `localhost` désigne toujours `127.0.0.1`.
+- Windows et macOS non vérifiés ; résolveur réel non essayé (simulé).
+- W3 n'est exécuté que sur une machine qui a une interface IPv4 externe (ignoré sinon, visible).
 
 **Questions** : aucune nouvelle.
