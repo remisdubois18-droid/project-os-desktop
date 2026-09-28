@@ -5,3 +5,4 @@ export * from './catalog';
 export * from './protocols';
 export * from './assistants';
 export * from './transport';
+export * from './secret-binding';

@@ -30,7 +30,8 @@ export const CONNECTORS_FORMATS: readonly FormatDeclaration[] = [
       export: {
         state: 'covered',
         fidelity: 2,
-        proofs: [PROOF],
+        // Classeur neuf (local et WebDAV) et classeur existant réécrit sans toucher le reste (revue R1-M-9).
+        proofs: [PROOF, 'tests/integration/connectors.test.ts'],
         detail: 'Seules les cellules synchronisées de la feuille changent ; autres feuilles, styles et formules repris ; une cellule à formule n’est jamais remplacée.',
       },
     },

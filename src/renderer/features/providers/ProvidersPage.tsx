@@ -133,7 +133,7 @@ export function ProvidersPage() {
                   </td>
                   <td>{c.destination}</td>
                   <td>{c.model ?? <span className="muted">à choisir</span>}</td>
-                  <td>{c.hasKey ? 'dans le coffre du poste' : 'aucune'}</td>
+                  <td>{c.hasKey ? 'dans le coffre du poste' : c.keyToReEnter ? 'à ressaisir (autre adresse)' : 'aucune'}</td>
                   <td>
                     {c.enabled ? <Badge tone="success">Activée</Badge> : <Badge tone="neutral">Désactivée</Badge>}
                     {c.lastTest && <div className="small muted">{c.lastTest.ok && c.lastTest.current ? 'test réussi' : c.lastTest.ok ? 'test à refaire (réglage modifié)' : 'dernier test échoué'}</div>}

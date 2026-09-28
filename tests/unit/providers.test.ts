@@ -254,3 +254,36 @@ describe('transport borné unique (CH-36) et masquage des secrets (C3)', () => {
     expect(scrubSecrets('Le fichier « suivi-partage-equipe-projet-2026.csv » est verrouillé.', ['motdepasse'])).toBe('Le fichier « suivi-partage-equipe-projet-2026.csv » est verrouillé.');
   });
 });
+
+describe('relance 2', () => {
+  it('R1-M-3 : clé tronquée par « ... » (points ASCII) masquée', async () => {
+    const { scrubSecrets } = await import('../../src/core/providers');
+    const key = 'sk-proj-AbCdEfGhIjKlWxYz';
+    for (const text of ['Incorrect API key provided: sk-...WxYz.', 'clé sk-proj-Ab...WxYz refusée', 'clé sk-p****WxYz refusée']) {
+      const out = scrubSecrets(text, [key], { keyLike: true });
+      expect(out, text).not.toMatch(/WxYz|sk-p/);
+    }
+    expect(scrubSecrets('Réessayez... plus tard.', [key], { keyLike: true })).toBe('Réessayez... plus tard.');
+  });
+
+  it('secret lié à l’adresse : autre origine ou autre identifiant → jamais rendu', async () => {
+    const { bindSecret, readBoundSecret, rawSecret } = await import('../../src/core/providers');
+    const v = bindSecret('s3cret', 'https://a.exemple', 'alice');
+    expect(readBoundSecret(v, 'https://a.exemple', 'alice')).toEqual({ state: 'ok', secret: 's3cret' });
+    expect(readBoundSecret(v, 'https://b.exemple', 'alice').state).toBe('other-address');
+    expect(readBoundSecret(v, 'https://a.exemple', 'bob').state).toBe('other-address');
+    expect(readBoundSecret('valeur ancienne', 'https://a.exemple').state).toBe('other-address');
+    expect(readBoundSecret(null, 'https://a.exemple').state).toBe('absent');
+    expect(rawSecret(v)).toBe('s3cret');
+  });
+
+  it('R1-M-6 : rappel du serveur — première synchronisation, serveur changé, hors du poste', async () => {
+    const { serverNotice } = await import('../../src/core/connectors');
+    const base = { host: 'dav.exemple', loopback: false, insecure: false, origin: 'https://dav.exemple', lastOrigin: null };
+    expect(serverNotice({ ...base, first: true })).toBe('Première synchronisation : premier envoi de données hors du poste vers le serveur dav.exemple ; la confirmation y écrira le fichier.');
+    expect(serverNotice({ ...base, first: false, lastOrigin: 'https://ancien.exemple' })).toMatch(/^Serveur changé depuis la dernière synchronisation : premier envoi de données hors du poste vers le serveur dav\.exemple/);
+    expect(serverNotice({ ...base, first: false, lastOrigin: 'https://dav.exemple' })).toBeNull();
+    expect(serverNotice({ ...base, first: true, insecure: true })).toMatch(/liaison non chiffrée/);
+    expect(serverNotice({ ...base, first: true, loopback: true, host: '127.0.0.1:8080' })).toBe('Première synchronisation avec le serveur 127.0.0.1:8080 (sur ce poste).');
+  });
+});

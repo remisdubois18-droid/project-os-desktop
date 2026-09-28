@@ -15,7 +15,7 @@ export interface HttpResult {
 
 export async function sendHttp(spec: HttpRequestSpec, timeoutMs: number, maxBytes = PROVIDER_MAX_RESPONSE_BYTES): Promise<HttpResult> {
   try {
-    const res = await boundedFetch(fetch as never, spec, { timeoutMs, maxBytes });
+    const res = await boundedFetch(fetch, spec, { timeoutMs, maxBytes });
     return { status: res.status, text: new TextDecoder().decode(res.body) };
   } catch (e) {
     if (!(e instanceof TransportError)) throw e;

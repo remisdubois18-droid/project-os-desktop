@@ -48,7 +48,14 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
           {c.remote.auth !== 'none' && (
             <>
               <p>
-                {c.hasSecret ? <Badge tone="success">Secret dans le coffre du poste</Badge> : <Badge tone="warning">Aucun secret enregistré</Badge>} Jamais dans l’espace ni ses sauvegardes.
+                {c.hasSecret ? (
+                  <Badge tone="success">Secret dans le coffre du poste</Badge>
+                ) : c.secretToReEnter ? (
+                  <Badge tone="warning">Secret à ressaisir : saisi pour une autre adresse ou un autre identifiant, jamais envoyé ici</Badge>
+                ) : (
+                  <Badge tone="warning">Aucun secret enregistré</Badge>
+                )}{' '}
+                Jamais dans l’espace ni ses sauvegardes.
               </p>
               <FormField label={c.remote.auth === 'basic' ? 'Mot de passe d’application' : 'Jeton'} htmlFor={`${uid}-secret`}>
                 <input id={`${uid}-secret`} type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} />

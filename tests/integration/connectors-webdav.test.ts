@@ -464,3 +464,100 @@ describe('relance 1 (revue du moment C)', () => {
     ).rejects.toMatchObject({ code: 'VALIDATION', details: expect.arrayContaining([expect.objectContaining({ message: expect.stringMatching(/« % » doit être suivi/) })]) });
   });
 });
+
+describe('relance 2 (revue du moment C de la relance 1)', () => {
+  /** Arme un crochet sur la n-ième requête d'une méthode (1 = la prochaine). */
+  const onNth = (method: string, n: number, fn: () => void | Promise<void>) => {
+    const arm = (k: number): void => dav.set({ hooks: { [method]: k === 1 ? fn : (): void => arm(k - 1) } });
+    arm(n);
+  };
+
+  it('R1-M-1 : changement d’hôte fait sur un autre poste → le secret de ce poste n’est jamais envoyé au nouvel hôte', async () => {
+    await action('A');
+    const c = await connect();
+    await app.call('workspace.close');
+    // Autre poste (autre coffre), même espace : l'adresse change d'origine.
+    const other = env.makeApp();
+    await other.call('workspace.open', { directory: wsDir });
+    const seen = await other.call('connectors.get', { id: c.id });
+    expect(seen.hasSecret).toBe(false);
+    await other.call('connectors.update', { id: c.id, rev: seen.rev, remote: { ...seen.remote!, url: `http://localhost:${new URL(dav.url).port}${PATH}` } });
+    await other.call('workspace.close');
+    // Retour sur le premier poste : son secret est lié à l'ancienne origine.
+    await app.call('workspace.open', { directory: wsDir });
+    const back = await app.call('connectors.get', { id: c.id });
+    expect(back).toMatchObject({ hasSecret: false, secretToReEnter: true });
+    dav.log.length = 0;
+    const a = await analyse(c.id);
+    expect(a.problems.join(' ')).toMatch(/saisi pour une autre adresse/);
+    const t = await app.call('connectors.testRemote', { id: c.id });
+    expect(t.ok).toBe(false);
+    expect(dav.log.filter((l) => l.headers.authorization)).toEqual([]);
+    // Ressaisi pour la nouvelle adresse : de nouveau envoyé.
+    expect((await app.call('connectors.setSecret', { id: c.id, secret: PASSWORD })).hasSecret).toBe(true);
+    expect((await app.call('connectors.testRemote', { id: c.id })).ok).toBe(true);
+  });
+
+  it('R1-M-2 : authentification par jeton — test, analyse, application ; jeton absent de l’espace', async () => {
+    const TOKEN = 'jeton-simule-ABCDEFGHIJ-0123';
+    dav.set({ auth: `bearer:${TOKEN}` });
+    await action('A');
+    let c = await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Jeton', remote: { kind: 'webdav', url: `${dav.url}${PATH}`, auth: 'bearer' }, spreadsheet: CONFIG });
+    expect((await analyse(c.id)).problems.join(' ')).toMatch(/Aucun jeton/);
+    c = await app.call('connectors.setSecret', { id: c.id, secret: TOKEN });
+    expect((await app.call('connectors.testRemote', { id: c.id })).ok).toBe(true);
+    expect((await apply(c.id, await analyse(c.id))).outcome).toBe('applied');
+    expect(dav.log.find((l) => l.method === 'PUT')!.headers.authorization).toBe(`Bearer ${TOKEN}`);
+    expect(JSON.stringify(await app.call('history.list', { limit: 1000 }))).not.toContain(TOKEN);
+    await app.call('workspace.close');
+    for (const f of filesUnder(wsDir)) expect(readFileSync(f).includes(Buffer.from(TOKEN)), f).toBe(false);
+  });
+
+  it('R1-M-5 : serveur sans ETag, modification sur le serveur entre la lecture et l’écriture → détectée à la relecture, rien d’écrit', async () => {
+    dav.set({ noEtag: true });
+    const a1 = await action('A');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    await app.call('items.update', { id: a1.id, rev: a1.rev, title: 'A bis' });
+    const a = await analyse(c.id);
+    // 1er GET : lecture de l'application ; 2e GET : relecture juste avant l'écriture (le fichier vient d'être modifié).
+    onNth('GET', 2, () => editRemote((rows) => [...rows, ['', 'Ajout concurrent', '', '', 'À faire']]));
+    const writes0 = writes();
+    await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/modifié depuis sa lecture/) });
+    expect(writes()).toBe(writes0);
+    expect(dav.text(PATH)).toContain('Ajout concurrent');
+    expect((await app.call('items.get', { id: a1.id })).title).toBe('A bis');
+  });
+
+  it('R1-M-4 : sans ETag, remise en état seulement si le fichier distant est encore celui écrit', async () => {
+    dav.set({ noEtag: true });
+    const a1 = await action('A');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    await app.call('items.update', { id: a1.id, rev: (await app.call('items.get', { id: a1.id })).rev, title: 'Titre A' });
+    const a = await analyse(c.id);
+    // Pendant l'écriture, le projet change (échec après l'écriture) ; puis, avant la remise en état, quelqu'un modifie le fichier.
+    dav.set({ hooks: { PUT: async () => void (await app.call('items.update', { id: a1.id, rev: (await app.call('items.get', { id: a1.id })).rev, title: 'Titre B' })) } });
+    onNth('GET', 3, () => editRemote((rows) => [...rows, ['', 'Modifié entre-temps', '', '', 'À faire']]));
+    await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'INTERNAL', message: expect.stringMatching(/n’a pas été remis en état, pour ne pas écraser cette modification/) });
+    expect(dav.text(PATH)).toContain('Modifié entre-temps');
+  });
+
+  it('R1-M-6 : serveur changé depuis la dernière synchronisation appliquée → rappel avant confirmation', async () => {
+    await action('A');
+    let c = await connect();
+    await apply(c.id, await analyse(c.id));
+    c = await app.call('connectors.get', { id: c.id });
+    c = await app.call('connectors.update', { id: c.id, rev: c.rev, remote: { ...c.remote!, url: `http://localhost:${new URL(dav.url).port}${PATH}` } });
+    await app.call('connectors.setSecret', { id: c.id, secret: PASSWORD });
+    const a = await analyse(c.id);
+    expect(a.warnings[0]).toMatch(/Serveur changé depuis la dernière synchronisation avec le serveur localhost:\d+/);
+  });
+
+  it('R1-M-7 : changer le délai ne change pas le périmètre accordé à la politique', async () => {
+    let c = await connect();
+    c = await app.call('connectors.setPolicy', { id: c.id, rev: c.rev, policy: { mode: 'policy', toProject: true, toFile: true, createItems: false } });
+    c = await app.call('connectors.update', { id: c.id, rev: c.rev, remote: { ...c.remote!, timeoutSeconds: 45 } });
+    expect(c.policy).toMatchObject({ mode: 'policy', current: true });
+  });
+});

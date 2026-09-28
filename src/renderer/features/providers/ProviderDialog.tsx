@@ -239,7 +239,13 @@ export function ProviderDialog({
           ) : (
             <>
               <p className="small">
-                {current.hasKey ? <Badge tone="success">Clé enregistrée</Badge> : <Badge tone="neutral">Aucune clé</Badge>}{' '}
+                {current.hasKey ? (
+                  <Badge tone="success">Clé enregistrée</Badge>
+                ) : current.keyToReEnter ? (
+                  <Badge tone="warning">Clé à ressaisir : saisie pour une autre adresse, jamais envoyée ici</Badge>
+                ) : (
+                  <Badge tone="neutral">Aucune clé</Badge>
+                )}{' '}
                 {descriptor.auth === 'optional-api-key' ? 'Facultative pour ce fournisseur.' : ''} Gardée dans le coffre de ce poste, jamais dans l’espace ni ses sauvegardes.
               </p>
               <FormField label="Nouvelle clé" htmlFor={`${uid}-key`}>
