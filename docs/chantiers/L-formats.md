@@ -131,7 +131,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 589588b — 2026-09-28T08:20Z
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 589588b — 2026-09-28T08:08Z
 - Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
 - Question exacte : « La création d'une extension (`src/backend/modules/extensions/service.ts`, chantier N) nomme toujours le fichier d'un modèle `templates/<nom>.docx` et le manifeste (`src/core/extensions/manifest.ts`) n'accepte que le suffixe `.docx`. Depuis FMT-1, un modèle de l'espace peut être un `.odt`, `.ott` ou `.dotx` : le chantier N peut-il utiliser l'extension du fichier de la version (`TemplateVersion.fileName`) et accepter `.dotx`, `.odt`, `.ott` dans `templates/` ? »
 - Contexte : aujourd'hui un modèle ODT choisi pour une extension est exporté sous un nom `.docx`, puis `documents.inspectFile` le refuse explicitement (« n'est pas un document Word ») : extension non créée, rien d'écrit, mais le cas d'usage est limité (principe directeur). Aucune modification faite par L dans ces fichiers.
@@ -145,7 +145,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 589588b — 2026-09-28T08:20Z
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 589588b — 2026-09-28T08:08Z
 - Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
 - Question exacte : « La norme ODF exige que l'entrée `mimetype` soit la première et stockée sans compression. `ZipWriter.add` (`src/backend/util/zip.ts`, coordination) choisit seul la méthode ; pour ce texte court, « deflate » est plus long et l'entrée est stockée, ce que vérifient les tests (`formats-bench`, `formats-odf`). La coordination peut-elle ajouter une option additive `add(name, data, mtime, { store: true })` pour le garantir sans dépendre de cette heuristique ? »
 - Contexte : résultat vérifié sous Linux (méthode 0 relue par `ZipReader`) ; aucune modification de `zip.ts` par L.
@@ -159,7 +159,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 589588b — 2026-09-28T08:20Z
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 589588b — 2026-09-28T08:08Z
 - Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
 - Question exacte : « À l'intégration : (1) reporter `docs/formats/MATRICE.md` dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` (fichiers de la coordination ; `.dotx` passe de « non testé » à « couvert », ODT et OTT couverts) ; (2) inscrire au registre les fonctions nouvelles de L : `FMT.declarations` (type, inventaire, liste agrégée `src/core/formats/**`), `FMT.matrice` (banc, générateur, `docs/formats/**`, corpus `tests/fixtures/formats/**`), `UC23.formats-odf` (adaptateur `src/backend/modules/documents/odt.ts`, `src/core/documents/odf.ts`) et `UC23.formats-ecran` (section « Formats pris en charge ») ; (3) signaler aux chantiers M et à la coordination (import, journal) que le type `FormatDeclaration` est publié (`src/core/formats/types.ts`) pour qu'ils déclarent XLSX, CSV et ICS dans leurs fichiers ; (4) facultatif : un script `npm run formats:matrice` (fichier `package.json`) qui exécute `UPDATE_FORMATS_MATRIX=1 vitest run tests/unit/formats-matrix.test.ts`. »
 - Contexte : règle NOUVEAU-KLMN-3 ; aucune de ces modifications n'est faite par L hors de ses fichiers.
@@ -181,7 +181,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
   `docs/conception/FORMATS.md`, RC-01 à RC-04, revue `revue-2026-09-28-moment-A-KLMN.md`.
 - Reste à faire : FMT-0 puis FMT-1.
 
-### 2026-09-28T08:25Z — FMT-0 et FMT-1 livrés sur la branche (avant fusion finale)
+### 2026-09-28T08:09Z — FMT-0 et FMT-1 livrés sur la branche (avant fusion finale)
 - **Fait** (commits `4feebf5`…`589588b`, poussés) :
   - FMT-0 : type publié `src/core/formats/types.ts` (`FormatDeclaration`, opérations, fidélité F1 à F3, familles,
     modules et responsables, `proofTag`) ; inventaire `inventory.ts` (tout FORMATS.md §3, aucun retrait, produits à part
@@ -229,3 +229,36 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
   `xml.ts` ; paragraphes à emplacement (modèle) ou à valeur générée (document) remplacés par un repère ; autres parties
   identiques octet pour octet, sauf le type de paquet d'un modèle (`.dotx` → `.docx`, `.ott` → `.odt`). Écrite en tête
   de `tests/unit/formats-bench.test.ts`.
+
+### 2026-09-28T08:16Z — fin de mission : compte rendu final
+- **Fusion** de la dernière branche de coordination (`origin/claude/cool-curie-c6snmd`, `e6e3490`, documentation
+  seulement) : commit `1c8dbf0`, sans conflit.
+- **Vérifié sur l'assemblage (après fusion), Linux** : `npm run verify` → sortie 0 : typage, frontières
+  « conformes », chevauchements « aucun chevauchement trouvé », 77 fichiers de tests (793 tests, 4 ignorés existants),
+  51 e2e passés dont `formats.spec.ts`. `npm run licenses` : aucune dépendance ajoutée, contrôle vert.
+
+**UC couverts** : UC-23 (import de modèles `.odt`, `.ott`, `.dotx` prouvé ; écran des formats), UC-24
+(correspondances inchangées, mêmes règles `sources.ts`), UC-25 (génération ODT), UC-26 (copie de travail `.odt`
+ouverte par l'éditeur du poste : chemin vérifié, ouverture réelle non vérifiée), UC-27 (versions ODT, recherche du
+texte), UC-28 (divergences relues depuis les signets ODF), UC-40 partie documents (déclarations et adaptateurs).
+
+**Fichiers** (tous attribués à L) : `src/core/formats/{types,inventory,documents,declarations,matrix}.ts` (nouveaux) ;
+`src/core/documents/odf.ts` (nouveau), `active-content.ts`, `library.ts`, `content-review.ts` (ajouts) ;
+`src/core/contracts/api/documents.ts` (`TEMPLATE_FORMATS` + `odt`) ;
+`src/backend/modules/documents/{adapters,package,odt}.ts` (nouveaux), `docx.ts`, `service.ts` (imports) ;
+`src/renderer/features/documents/{FormatsPage.tsx (nouveau),index.tsx,common.ts,TemplatesPage.tsx,TemplateView.tsx,documents.css}` ;
+`docs/formats/MATRICE.md` (générée) ; `tests/fixtures/formats/**` ; `tests/unit/formats-{matrix,bench,odf}.test.ts`,
+`tests/integration/formats-{odf,dotx}.test.ts`, `tests/e2e/formats.spec.ts` (nouveaux) ;
+`tests/integration/documents.test.ts` (marques de preuve DOCX, refus d'un format « à faire »),
+`tests/e2e/documents.spec.ts`, `tests/e2e/document-active-content.spec.ts` (libellé du champ fichier).
+
+**Limites** : aperçu F1 (texte des paragraphes), F3 attendu avec la conversion en PDF (FMT-4) ; ouverture réelle dans
+Word et LibreOffice **non vérifiée** (recette Windows), en particulier la conservation des signets `pos:…` après
+enregistrement ; corpus produit par le code du dépôt uniquement (fichiers issus des suites à ajouter en recette dans
+`tests/fixtures/formats/suites/`) ; `mimetype` ODF stocké sans compression par l'heuristique du ZIP, vérifié par les
+tests (L-2) ; modèle ODT refusé explicitement à la création d'une extension (L-1) ; XLSX, CSV, ICS « non déclaré par
+son module » jusqu'aux déclarations de la coordination et de M ; tableurs, présentations, PDF et formats binaires :
+« à faire » (FMT-2 à FMT-6).
+
+**Questions ouvertes** : L-1, L-2, L-3 (ci-dessus, `en attente d'une réponse`). Aucune décision du propriétaire
+requise.
