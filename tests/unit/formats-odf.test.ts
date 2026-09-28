@@ -2,13 +2,20 @@
  * Chantier L, lot FMT-1 — cœur ODF texte (`core/documents/odf.ts`) et ses extensions communes (contenu actif,
  * métadonnées identifiantes, relecture) : cas limites de la lecture et de l'écriture ODF.
  */
-import { describe, expect, it } from 'vitest';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { docxAdapter } from '../../src/backend/modules/documents/docx';
+import { odtAdapter } from '../../src/backend/modules/documents/odt';
+import type { PosError } from '../../src/core/contracts/errors';
+import { writeDocx } from '../fixtures/documents/docx-builder';
 import { findOdfActiveContent } from '../../src/core/documents/active-content';
 import { anonymizePart, findIdentifyingMetadata } from '../../src/core/documents/library';
 import { inspectOdfPart, MISSING_STYLE, odfCommentTexts, odfNestedTexts, odfParagraphTexts, OdfRenderer, odfTextNodes, readOdfControls, tagOfBookmark } from '../../src/core/documents/odf';
 import { summarizeInspection, type PartInspection, type RenderModel } from '../../src/core/documents/wordml';
 import { parseXml, serializeNode, serializeXml } from '../../src/core/documents/xml';
-import { contentXml, identifyingMeta, setBookmarkText, stylesXml, tp } from '../fixtures/formats/odf-builder';
+import { contentXml, identifyingMeta, setBookmarkText, stylesXml, tp, writeOdt } from '../fixtures/formats/odf-builder';
 
 const inspect = (...xml: string[]) => {
   const acc: PartInspection = { slots: new Map(), malformed: [] };
@@ -266,5 +273,40 @@ describe('ODF : contenu actif, un cas par test (formats:odt:import)', () => {
     const content = contentXml(tp('a<office:annotation><dc:creator>Camille Martin</dc:creator><text:p>c</text:p></office:annotation>'));
     expect(findIdentifyingMetadata('content.xml', content).map((f) => f.label)).toEqual(['Auteur']);
     expect(findIdentifyingMetadata('content.xml', anonymizePart('content.xml', content)!)).toEqual([]);
+  });
+});
+
+describe('déclarations de type refusées : jamais ignorées en silence (formats:odt:import, formats:odt:export)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'formats-doctype-'));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  const DOCTYPE = '<?xml version="1.0"?>\n<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]>';
+
+  it('ODF : `content.xml` ou `styles.xml` avec une déclaration de type : fichier refusé, motif donné', () => {
+    const content = writeOdt(join(dir, 'content.odt'), { content: contentXml().replace('<?xml version="1.0" encoding="UTF-8"?>\n', DOCTYPE) });
+    expect(() => odtAdapter.inspect(content)).toThrow(/n’est pas un texte ODF/);
+    try {
+      odtAdapter.inspect(content);
+    } catch (e) {
+      expect((e as PosError).details).toMatchObject({ detail: expect.stringMatching(/^content\.xml : Déclaration de type de document non prise en charge/) });
+    }
+    const styles = writeOdt(join(dir, 'styles.odt'), { styles: stylesXml().replace('<?xml version="1.0" encoding="UTF-8"?>\n', DOCTYPE) });
+    expect(() => odtAdapter.inspect(styles)).toThrow(/n’est pas un texte ODF/);
+  });
+
+  it('ODF : `meta.xml` illisible : signalé à l’inspection, retrait des métadonnées refusé explicitement (aucune copie)', () => {
+    const file = writeOdt(join(dir, 'meta.odt'), { meta: identifyingMeta().replace('<?xml version="1.0" encoding="UTF-8"?>\n', DOCTYPE) });
+    const i = odtAdapter.inspect(file);
+    expect(i.identifying).toEqual(['Partie illisible : meta.xml']);
+    expect(i.activeContent[0]).toMatch(/^Partie illisible \(meta\.xml : Déclaration de type de document non prise en charge/);
+    const out = join(dir, 'meta-copie.odt');
+    expect(() => odtAdapter.anonymizedCopy(file, out)).toThrow(/Retrait des métadonnées identifiantes impossible : la partie meta\.xml est illisible/);
+    expect(existsSync(out)).toBe(false);
+  });
+
+  it('DOCX : `docProps/core.xml` illisible : même règle (formats:docx:export)', () => {
+    const file = writeDocx(join(dir, 'core.docx'), undefined, undefined, [{ name: 'docProps/core.xml', text: `${DOCTYPE}<x>&e;</x>` }]);
+    expect(docxAdapter.inspect(file).identifying).toEqual(['Partie illisible : docProps/core.xml']);
+    expect(() => docxAdapter.anonymizedCopy(file, join(dir, 'core-copie.docx'))).toThrow(/la partie docProps\/core\.xml est illisible/);
+    expect(existsSync(join(dir, 'core-copie.docx'))).toBe(false);
   });
 });

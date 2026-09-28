@@ -4,7 +4,7 @@
  * retirées au choix, aide à la relecture, génération qui reprend à l'identique tout ce qui n'est pas un emplacement.
  * Couche commune des paquets (`package.ts`) et traitement du noyau (`core/documents/odf.ts`).
  */
-import type { ContentReview, TemplateRemark } from '../../../core/contracts/api/documents';
+import type { ContentReview } from '../../../core/contracts/api/documents';
 import { findOdfActiveContent, ODF_ACTIVE_CONTENT_PARTS } from '../../../core/documents/active-content';
 import { reviewParagraphs } from '../../../core/documents/content-review';
 import { inspectOdfPart, odfCommentTexts, odfExtractText, odfNestedTexts, odfParagraphTexts, OdfRenderer, readOdfControls } from '../../../core/documents/odf';
@@ -12,7 +12,7 @@ import { summarizeInspection, type PartInspection, type ReadControl, type Render
 import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, identifyingOf, invalidPackage, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, identifyingOf, invalidPackage, packageRemarks, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
 
 const MIMETYPE = 'mimetype';
 const CONTENT = 'content.xml';
@@ -34,8 +34,8 @@ function readEntries(file: string): Entry[] {
 }
 
 const parsePart = (e: Entry): XmlDocument => parseEntry(e, invalid);
-/** `mimetype` en tête du paquet, comme l'exige ODF (et non compressé : garanti par sa taille, vérifié par les tests). */
-const writeEntries = (out: string, entries: Entry[]): void => writePackage(out, entries, [MIMETYPE]);
+/** `mimetype` en tête du paquet et stocké sans compression, comme l'exige ODF (option `store`, réponse L-2). */
+const writeEntries = (out: string, entries: Entry[]): void => writePackage(out, entries, [MIMETYPE], [MIMETYPE]);
 
 function textParts(entries: Entry[]): { entry: Entry; doc: XmlDocument }[] {
   return TEXT_PARTS.flatMap((n) => entries.filter((e) => e.name === n)).map((entry) => ({ entry, doc: parsePart(entry) }));
@@ -83,19 +83,6 @@ function reviewOf(entries: Entry[]): ContentReview {
   return reviewParagraphs(groups, images);
 }
 
-function remarksOf(entries: Entry[], identifying: string[]): TemplateRemark[] {
-  const remarks: TemplateRemark[] = [];
-  if (identifying.length) {
-    remarks.push({
-      code: 'identifying_metadata',
-      message: `Métadonnées identifiantes présentes (${identifying.join(' ; ')}) : faites une copie qui les retire si le modèle doit rester sans appartenance ; ce retrait ne modifie pas le contenu visible (texte, noms, logos, images), qui reste à relire.`,
-    });
-  }
-  const images = entries.filter((e) => isImage(e.name)).length;
-  if (images) remarks.push({ code: 'images', message: `${images} image(s) dans le modèle : vérifiez qu’il ne s’agit pas d’un logo ou d’une donnée réelle.` });
-  return remarks;
-}
-
 export const odtAdapter: DocumentFormatAdapter = {
   format: 'odt',
   label: 'textes ODF',
@@ -110,7 +97,7 @@ export const odtAdapter: DocumentFormatAdapter = {
     const { slots, problems } = summarizeInspection(acc);
     const activeContent = activeContentOf(entries);
     const identifying = identifyingOf(entries);
-    const remarks: TemplateRemark[] = [...activeContent.map((a) => ({ code: 'active_content' as const, message: `Contenu actif : ${a}` })), ...remarksOf(entries, identifying)];
+    const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => isImage(e.name)).length);
     return { slots, problems: problems.map((p) => p.message), notices: remarks.map((r) => r.message), remarks, identifying, activeContent, review: reviewOf(entries) };
   },
 

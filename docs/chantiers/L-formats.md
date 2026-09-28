@@ -84,7 +84,7 @@ appartient au module Connecteurs (chantier M) : un besoin partagé est une deman
   CH-07) ; emplacements et contrôles balisés : `src/core/documents/wordml.ts` et `sources.ts` (généraliser par une
   interface commune plutôt que copier) ; contenu actif : `active-content.ts` ; relecture du contenu :
   `content-review.ts` ; bibliothèque générique : `library.ts`.
-- Interface `DocumentFormatAdapter` (`src/backend/modules/documents/docx.ts`) : l'étendre (déclaration
+- Interface `DocumentFormatAdapter` (depuis FMT-1 : `src/backend/modules/documents/adapters.ts`, registre des adaptateurs ; à l'origine dans `docx.ts`) : l'étendre (déclaration
   d'opérations et de fidélité) et y enregistrer les nouveaux adaptateurs ; un adaptateur par famille.
 - Utilitaires d'interface : ne pas créer de nouvelle copie (constat CH-11) ; une aide commune se demande.
 
@@ -128,7 +128,7 @@ Format du protocole `docs/coordination/README.md` (ID stable `L-<n>`, statut exa
 session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut continuer).
 
 ### L-1 — Extensions : partager un modèle ODT ou DOTX sous son extension réelle
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 589588b — 2026-09-28T08:08Z
@@ -138,11 +138,11 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) N prend l'extension de `fileName` et élargit les suffixes du manifeste (recommandé ; `documents.inspectFile` et `documents.importTemplate` acceptent déjà ces formats) ; (b) conversion en DOCX à l'export (non disponible, FMT-4/5) ; (c) statu quo, refus explicite documenté.
 - Bloqué : le partage par extension d'un modèle non DOCX.
 - Peut continuer : tout FMT-0 et FMT-1.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-L-1 — réalisé par le chantier N (extension réelle du fichier, suffixes élargis)
+- Historique des réponses : REP-20260928-0900-L-1
 
 ### L-2 — Utilitaire ZIP : forcer le stockage sans compression d'une entrée (`mimetype` ODF)
-- Statut : en attente d'une réponse
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 589588b — 2026-09-28T08:08Z
@@ -152,11 +152,11 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) option additive `store` (recommandé, rétrocompatible) ; (b) statu quo, garanti par les tests seulement.
 - Bloqué : rien (les tests échoueraient si l'heuristique changeait).
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-L-2 — option `{ store: true }` ajoutée par la coordination ; adoptée pour `mimetype` (relance 1 de L, `package.ts`, `odt.ts`)
+- Historique des réponses : REP-20260928-0900-L-2
 
 ### L-3 — Report de la matrice et nouvelles lignes du registre
-- Statut : en attente d'une réponse
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 589588b — 2026-09-28T08:08Z
@@ -166,8 +166,8 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : les appliquer à l'intégration (recommandé) ; ou différer (la matrice commitée reste la référence et le test échoue si elle diffère).
 - Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-L-3 — matrice reportée, lignes au registre, `npm run formats:matrice` (coordination) ; déclarations des autres modules : EC-45
+- Historique des réponses : REP-20260928-0900-L-3
 
 ## Journal
 
@@ -228,7 +228,11 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - **ADR-L-4 — Normalisation de la fidélité F3 (génération).** Parties comparées après analyse et resérialisation par
   `xml.ts` ; paragraphes à emplacement (modèle) ou à valeur générée (document) remplacés par un repère ; autres parties
   identiques octet pour octet, sauf le type de paquet d'un modèle (`.dotx` → `.docx`, `.ott` → `.odt`). Écrite en tête
-  de `tests/unit/formats-bench.test.ts`.
+  de `tests/unit/formats-bench.test.ts`. **Précision (relance 1)** : quand une valeur est absente, la génération ODF
+  ajoute aussi à la partie concernée le style automatique `pos-valeur-absente` (surlignage du marqueur visible) et, s'il
+  manque, l'espace de noms `style`/`fo` : c'est la seule modification hors des paragraphes à emplacement ; elle n'a
+  lieu qu'avec une valeur absente (le banc F3 génère avec toutes les valeurs, `formats-odf.test.ts` vérifie l'ajout
+  unique du style et son absence sinon).
 
 ### 2026-09-28T08:16Z — fin de mission : compte rendu final
 - **Fusion** de la dernière branche de coordination (`origin/claude/cool-curie-c6snmd`, `e6e3490`, documentation

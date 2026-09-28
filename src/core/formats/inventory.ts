@@ -7,6 +7,9 @@ import type { InventoryFormat } from './types';
 
 const DOC = 'documents' as const;
 
+/** Import de données dans un projet (UC-06, coordination) : relance 1 de L, NOUVEAU-C-L-2. */
+const imports = (i: 1 | 2 | 3) => ({ module: 'imports' as const, targets: { import: i, preview: null, generate: null, export: null } });
+
 /** Cibles I, P, G, E du module Documents. */
 const docs = (i: 1 | 2 | 3 | null, p: 1 | 2 | 3 | null, g: 1 | 2 | 3 | null, e: 1 | 2 | 3 | null) => ({
   module: DOC,
@@ -67,8 +70,8 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
   /* ------------------------------------------------------------ Autres familles des suites (§3.4) */
   { key: 'odg', extensions: ['.odg', '.otg', '.fodg'], label: 'Dessin ODF', family: 'drawing', origin: 'LibreOffice', lot: 'FMT-6', expected: [docs(2, 2, null, 2)] },
   { key: 'odf', extensions: ['.odf'], label: 'Formule ODF', family: 'formula', origin: 'LibreOffice', lot: 'FMT-6', expected: [docs(1, 1, null, null)] },
-  { key: 'odb', extensions: ['.odb'], label: 'Base de données ODF', family: 'database', origin: 'LibreOffice', lot: 'FMT-6', expected: [docs(2, null, null, null)], note: 'import des tables' },
-  { key: 'accdb', extensions: ['.accdb', '.mdb'], label: 'Base de données Access', family: 'database', origin: 'Microsoft', lot: 'FMT-6', expected: [docs(2, null, null, null)], note: 'import des tables' },
+  { key: 'odb', extensions: ['.odb'], label: 'Base de données ODF', family: 'database', origin: 'LibreOffice', lot: 'FMT-6', expected: [imports(2)], note: 'import des tables' },
+  { key: 'accdb', extensions: ['.accdb', '.mdb'], label: 'Base de données Access', family: 'database', origin: 'Microsoft', lot: 'FMT-6', expected: [imports(2)], note: 'import des tables' },
   { key: 'msg', extensions: ['.msg', '.eml'], label: 'Message électronique', family: 'mail', origin: 'Microsoft', lot: 'FMT-6', expected: [docs(1, 1, null, null)], note: 'import comme pièce' },
   {
     key: 'ics',
@@ -81,11 +84,11 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
       { module: 'connectors', targets: { import: 2, preview: null, generate: null, export: 2 } },
     ],
   },
-  { key: 'vcf', extensions: ['.vcf'], label: 'Contacts (vCard)', family: 'calendar', origin: 'les deux', lot: 'FMT-6', expected: [docs(2, null, null, null)] },
+  { key: 'vcf', extensions: ['.vcf'], label: 'Contacts (vCard)', family: 'calendar', origin: 'les deux', lot: 'FMT-6', expected: [imports(2)] },
   { key: 'pdf', extensions: ['.pdf'], label: 'PDF', family: 'pdf', origin: 'sortie commune aux deux suites', lot: 'FMT-4', expected: [docs(null, 3, null, 3)], note: 'export de tout document, prévisualisation fidèle (convertisseur facultatif)' },
 
   /* ------------------------------------------------------------ Produits vendus à part (§3.5, R-20) */
-  { key: 'mpp', extensions: ['.mpp', '.mpx'], label: 'Planification de projet (et XML de projet)', family: 'project', origin: 'produit à part', lot: 'FMT-6', expected: [docs(2, 1, null, 2)], note: 'tâches, dates, dépendances, ressources ; export en XML de projet' },
+  { key: 'mpp', extensions: ['.mpp', '.mpx'], label: 'Planification de projet (et XML de projet)', family: 'project', origin: 'produit à part', lot: 'FMT-6', expected: [imports(2), docs(null, 1, null, 2)], note: 'import des tâches, dates, dépendances, ressources ; aperçu ; export en XML de projet' },
   { key: 'vsdx', extensions: ['.vsdx', '.vsd'], label: 'Diagramme', family: 'diagram', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 3, null, 2)], note: 'import comme pièce ; export du graphe des dépendances' },
   { key: 'one', extensions: ['.one'], label: 'Bloc-notes', family: 'notes', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 1, null, null)], note: 'formats d’échange à évaluer' },
   { key: 'pub', extensions: ['.pub'], label: 'Publication', family: 'publication', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 3, null, 3)], note: 'import comme pièce, aperçu par conversion, export en PDF' },

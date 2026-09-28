@@ -3,7 +3,7 @@
  * paquets (`package.ts`, utilitaire ZIP partagé) et le traitement XML maîtrisé du noyau (`core/documents`). Aucune
  * dépendance externe, aucun réseau. Déclarations de formats : `core/formats/documents.ts`.
  */
-import type { ContentReview, TemplateRemark } from '../../../core/contracts/api/documents';
+import type { ContentReview } from '../../../core/contracts/api/documents';
 import { extractText, inspectPart, paragraphTexts, readControls, Renderer, summarizeInspection, type PartInspection, type ReadControl, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
 import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { libraryDocumentXml, type LibraryTemplate } from '../../../core/documents/library';
@@ -12,7 +12,7 @@ import { reviewContent } from '../../../core/documents/content-review';
 import { minimalPackageParts } from '../../../core/documents/wordml-build';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, identifyingOf, invalidPackage, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, identifyingOf, invalidPackage, packageRemarks, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const MAIN_PART = 'word/document.xml';
@@ -66,7 +66,7 @@ export const docxAdapter: DocumentFormatAdapter = {
     const { slots, problems } = summarizeInspection(acc);
     const activeContent = activeContentOf(entries);
     const identifying = identifyingOf(entries);
-    const remarks: TemplateRemark[] = [...activeContent.map((a) => ({ code: 'active_content' as const, message: `Contenu actif : ${a}` })), ...remarksOf(entries, identifying)];
+    const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => /^word\/media\//.test(e.name)).length);
     return { slots, problems: problems.map((p) => p.message), notices: remarks.map((r) => r.message), remarks, identifying, activeContent, review: reviewOf(entries) };
   },
 
@@ -117,19 +117,6 @@ function reviewOf(entries: Entry[]): ContentReview {
 }
 
 /** Informations non bloquantes sur un paquet : métadonnées identifiantes, images (logo possible). */
-function remarksOf(entries: Entry[], identifying: string[]): TemplateRemark[] {
-  const remarks: TemplateRemark[] = [];
-  if (identifying.length) {
-    remarks.push({
-      code: 'identifying_metadata',
-      message: `Métadonnées identifiantes présentes (${identifying.join(' ; ')}) : faites une copie qui les retire si le modèle doit rester sans appartenance ; ce retrait ne modifie pas le contenu visible (texte, noms, logos, images), qui reste à relire.`,
-    });
-  }
-  const images = entries.filter((e) => /^word\/media\//.test(e.name)).length;
-  if (images) remarks.push({ code: 'images', message: `${images} image(s) dans le modèle : vérifiez qu’il ne s’agit pas d’un logo ou d’une donnée réelle.` });
-  return remarks;
-}
-
 /** Écrit le paquet DOCX d'un modèle de la bibliothèque générique (sans aucune métadonnée). */
 export function writeLibraryPackage(t: LibraryTemplate, out: string): void {
   writeEntries(
