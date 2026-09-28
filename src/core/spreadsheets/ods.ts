@@ -150,7 +150,12 @@ export function sheetPreviewLines(sheets: { name: string; result: CsvParseResult
   const lines: string[] = [];
   for (const s of sheets) {
     lines.push(`Feuille « ${s.name} »`);
-    for (const r of s.result.records) lines.push(r.cells.join(' | ').replace(/(\s\|\s)+$/, ''));
+    for (const r of s.result.records) {
+      // Cellules vides de fin retirées avant de joindre (sans motif à retour arrière : M2R2-L-2).
+      let end = r.cells.length;
+      while (end > 0 && r.cells[end - 1]!.trim() === '') end--;
+      lines.push(r.cells.slice(0, end).join(' | '));
+    }
   }
   return lines;
 }
@@ -214,9 +219,11 @@ export function odsListRowProblems(content: XmlDocument): string[] {
 
 /**
  * Après l'ajout des lignes d'une liste : la dernière ligne vide répétée de chaque feuille est raccourcie d'autant, pour
- * que la feuille garde au plus `MAX_SHEET_ROWS` lignes (comme l'écrit LibreOffice). Modifie le document en place.
+ * que la feuille garde au plus `MAX_SHEET_ROWS` lignes (comme l'écrit LibreOffice). Modifie le document en place ;
+ * rend les feuilles qui dépasseraient encore la limite (la génération est alors refusée).
  */
-export function capSheetRows(content: XmlDocument, max = MAX_SHEET_ROWS): void {
+export function capSheetRows(content: XmlDocument, max = MAX_SHEET_ROWS): string[] {
+  const over: string[] = [];
   const visit = (e: XmlElement) => {
     for (const c of elements(e)) {
       if (c.name !== 'table:table') {
@@ -225,13 +232,27 @@ export function capSheetRows(content: XmlDocument, max = MAX_SHEET_ROWS): void {
       }
       const rows = sheetRows(c);
       const total = rows.reduce((n, r) => n + repeat(r, 'table:number-rows-repeated'), 0);
+      if (total <= max) continue;
       const last = rows[rows.length - 1];
-      if (total <= max || !last || rowText(last).replace(/\t/g, '').trim() !== '') continue;
-      const n = repeat(last, 'table:number-rows-repeated');
-      const next = Math.max(1, n - (total - max));
-      const a = last.attrs.find((x) => x.name === 'table:number-rows-repeated');
-      if (a) a.raw = String(next);
+      let excess = total - max;
+      if (last && rowText(last).replace(/\t/g, '').trim() === '') {
+        const n = repeat(last, 'table:number-rows-repeated');
+        if (n <= excess && rows.length > 1 && c.children.includes(last)) {
+          // Ligne vide finale entièrement absorbée : retirée (M2R2-L-7).
+          c.children = c.children.filter((x) => x !== last);
+          excess -= n;
+        } else {
+          const next = Math.max(1, n - excess);
+          const a = last.attrs.find((x) => x.name === 'table:number-rows-repeated');
+          if (a) a.raw = String(next);
+          else if (next !== n) last.attrs.push({ name: 'table:number-rows-repeated', raw: String(next) });
+          excess -= n - next;
+        }
+      }
+      // Rien à raccourcir (liste en fin de feuille, ligne vide unique) : la feuille dépasserait la limite (M2R2-L-7).
+      if (excess > 0) over.push(attr(c, 'table:name') ?? '?');
     }
   };
   visit(rootElement(content));
+  return over;
 }

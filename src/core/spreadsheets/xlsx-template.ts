@@ -43,6 +43,7 @@ import {
 import { columnLetters, editSheetXml, type XlsxCellEdit } from '../connectors/xlsx-sheet';
 import { PosError } from '../contracts/errors';
 import { readSheet } from '../imports/xlsx';
+import { MAX_CELL_CHARS } from './ods';
 import type { CsvParseResult } from '../imports/csv';
 
 export interface TemplateSheet {
@@ -79,8 +80,7 @@ const isReservedName = (name: string) => name.toLowerCase().startsWith(NAME_PREF
 
 /** Nombre maximal de cellules lues pour un modèle de classeur, toutes feuilles comprises (relance 1, M2-L-2). */
 export const TEMPLATE_MAX_CELLS = 1_000_000;
-/** Caractères : au plus 32 767 par cellule (limite d'Excel) et 20 000 000 pour le classeur (M2R1-L-1). */
-export const MAX_CELL_CHARS = 32_767;
+/** Caractères : au plus `MAX_CELL_CHARS` (32 767, `ods.ts`) par cellule et 20 000 000 pour le classeur (M2R1-L-1). */
 export const TEMPLATE_MAX_CHARS = 20_000_000;
 /** Nombre maximal de lignes d'une feuille (Excel, LibreOffice Calc). */
 export const MAX_SHEET_LINES = 1_048_576;
@@ -146,8 +146,57 @@ function parseRange(ref: string): { r1: number; c1: number; r2: number; c2: numb
   const r2 = m[4] ? Number(m[4]) : r1;
   return { r1: Math.min(r1, r2), c1: Math.min(c1, c2), r2: Math.max(r1, r2), c2: Math.max(c1, c2) };
 }
-const inRanges = (facts: SheetFacts, line: number, col?: number) =>
-  facts.computedRanges.some((g) => line >= g.r1 && line <= g.r2 && (col === undefined || (col >= g.c1 && col <= g.c2)));
+/** Nombre de colonnes d'une feuille (Excel : XFD). */
+const MAX_COLUMNS = 16_384;
+
+/**
+ * Cellules ou lignes couvertes par une plage calculée, pour un lot de requêtes (M2R2-L-4) : balayage des lignes dans
+ * l'ordre, plages actives tenues dans un arbre de Fenwick sur les colonnes (ajout sur un intervalle, lecture en un
+ * point) ; `O((plages + requêtes) × log colonnes)` au lieu de plages × requêtes. `col` absente : ligne entière.
+ */
+export function coveredByRanges(ranges: { r1: number; c1: number; r2: number; c2: number }[], queries: { line: number; col?: number }[]): boolean[] {
+  const out = new Array<boolean>(queries.length).fill(false);
+  if (ranges.length === 0) return out;
+  const tree = new Int32Array(MAX_COLUMNS + 2);
+  const add = (i: number, v: number) => {
+    for (let k = i + 1; k <= MAX_COLUMNS + 1; k += k & -k) tree[k]! += v;
+  };
+  const at = (i: number) => {
+    let sum = 0;
+    for (let k = i + 1; k > 0; k -= k & -k) sum += tree[k]!;
+    return sum;
+  };
+  const clamp = (c: number) => Math.min(MAX_COLUMNS - 1, Math.max(0, c));
+  const toggle = (g: { c1: number; c2: number }, v: number) => {
+    add(clamp(g.c1), v);
+    add(clamp(g.c2) + 1, -v);
+  };
+  const byStart = [...ranges].sort((a, b) => a.r1 - b.r1);
+  const byEnd = [...ranges].sort((a, b) => a.r2 - b.r2);
+  const order = queries.map((_, i) => i).sort((a, b) => queries[a]!.line - queries[b]!.line);
+  let i = 0;
+  let j = 0;
+  let active = 0;
+  for (const q of order) {
+    const { line, col } = queries[q]!;
+    while (i < byStart.length && byStart[i]!.r1 <= line) {
+      toggle(byStart[i++]!, 1);
+      active++;
+    }
+    // Une plage terminée avant cette ligne a commencé avant elle : elle est déjà active.
+    while (j < byEnd.length && byEnd[j]!.r2 < line) {
+      toggle(byEnd[j++]!, -1);
+      active--;
+    }
+    out[q] = col === undefined ? active > 0 : at(clamp(col)) > 0;
+  }
+  return out;
+}
+
+/** Emplacements des en-têtes et pieds de page d'une feuille (non remplacés dans un classeur : M2-L-10). */
+export function headerFooterPlaceholders(sheetXml: string): string[] {
+  return [...sheetFacts(sheetXml).headerFooter.matchAll(PLACEHOLDER_RE)].map((m) => m[0]);
+}
 
 function sheetFacts(sheetXml: string): SheetFacts {
   const root = rootElement(parseXml(sheetXml));
@@ -226,17 +275,27 @@ export function readTemplateSheets(sheets: TemplateSheet[], ctx: SheetContext, m
 }
 
 /** Recense les emplacements d'un modèle de classeur dans la synthèse commune ; problèmes propres aux classeurs rendus. */
-export function inspectXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, into: PartInspection): string[] {
+export function inspectXlsxTemplate(
+  sheets: TemplateSheet[],
+  ctx: SheetContext,
+  into: PartInspection,
+  /** Feuilles déjà lues (une seule lecture par inspection : M2R2-L-4). */
+  read: { sheet: TemplateSheet; parsed: CsvParseResult }[] = readTemplateSheets(sheets, ctx),
+): string[] {
   const problems: string[] = [];
-  for (const { sheet, parsed } of readTemplateSheets(sheets, ctx)) {
+  for (const { sheet, parsed } of read) {
     const facts = sheetFacts(sheet.xml);
     const listRows = new Map<number, Set<string>>();
     const calculated: string[] = [];
     for (const out of facts.headerFooter.matchAll(PLACEHOLDER_RE)) {
       problems.push(`Dans la feuille « ${sheet.name} », l’emplacement ${out[0]} est dans l’en-tête ou le pied de page : il n’est pas remplacé dans un classeur. Placez-le dans une cellule, puis importez une nouvelle version.`);
     }
-    for (const cell of cellsWithPlaceholders(sheet, parsed)) {
-      if (facts.formulaCells.has(`${cell.line}:${cell.col}`) || inRanges(facts, cell.line, cell.col)) calculated.push(`${columnLetters(cell.col)}${cell.line}`);
+    const placeholderCells = cellsWithPlaceholders(sheet, parsed);
+    const inRange = coveredByRanges(facts.computedRanges, placeholderCells);
+    placeholderCells.forEach((cell, k) => {
+      if (facts.formulaCells.has(`${cell.line}:${cell.col}`) || inRange[k]) calculated.push(`${columnLetters(cell.col)}${cell.line}`);
+    });
+    for (const cell of placeholderCells) {
       for (const m of cell.text.matchAll(PLACEHOLDER_RE)) {
         const name = parsePlaceholder(m[1]!);
         if (!name) {
@@ -259,12 +318,15 @@ export function inspectXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, 
     if (calculated.length) {
       problems.push(`Dans la feuille « ${sheet.name} », des cellules calculées (formule) portent un emplacement (${calculated.join(', ')}) : leur valeur est recalculée par le tableur et ne peut pas être remplacée. Écrivez l’emplacement dans une cellule sans formule, puis importez une nouvelle version.`);
     }
+    const listLines = [...listRows.keys()];
+    const covered = coveredByRanges(facts.computedRanges, listLines.map((line) => ({ line })));
+    const lineInRange = new Map(listLines.map((line, k) => [line, covered[k]!]));
     for (const [line, slots] of listRows) {
       if (slots.size > 1) for (const s of [...slots].slice(1)) into.slots.get(s)!.rowsWithOtherList++;
       if (line !== facts.lastFilled) {
         problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) doit être la dernière ligne remplie : les lignes ajoutées décaleraient les lignes suivantes (et les formules qui les désignent). Déplacez la liste en bas de la feuille, puis importez une nouvelle version.`);
       }
-      if (facts.formulaRows.has(line) || inRanges(facts, line)) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) contient une formule : elle ne peut pas être répétée à l’identique. Retirez la formule de cette ligne.`);
+      if (facts.formulaRows.has(line) || lineInRange.get(line)) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) contient une formule : elle ne peut pas être répétée à l’identique. Retirez la formule de cette ligne.`);
       if (line >= MAX_SHEET_LINES) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) est la dernière ligne du tableur : aucune ligne ne peut y être ajoutée. Remontez la liste, puis importez une nouvelle version.`);
       if (facts.tables) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) est dans une feuille qui contient un tableau Excel (objet « Tableau ») : les lignes ajoutées resteraient hors de sa plage. Convertissez le tableau en plage ou placez la liste dans une autre feuille, puis importez une nouvelle version.`);
     }

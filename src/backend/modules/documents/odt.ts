@@ -11,14 +11,14 @@
 import type { ContentReview, TemplateFormat } from '../../../core/contracts/api/documents';
 import { findOdfActiveContent, ODF_ACTIVE_CONTENT_PARTS } from '../../../core/documents/active-content';
 import { reviewParagraphs } from '../../../core/documents/content-review';
-import { inspectOdfPart, odfCommentTexts, odfExtractText, odfNestedTexts, odfParagraphTexts, OdfRenderer, odfSlides, readOdfControls } from '../../../core/documents/odf';
+import { inspectOdfPart, MAX_PART_TEXT_CHARS, odfCommentTexts, odfSpacesEstimate, odfTextSize, odfExtractText, odfNestedTexts, odfParagraphTexts, OdfRenderer, odfSlides, readOdfControls } from '../../../core/documents/odf';
 import { summarizeInspection, type PartInspection, type ReadControl, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
-import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
+import { rootElement, serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { capSheetRows, odsListRowProblems, readOdsSheets, sheetPreviewLines } from '../../../core/spreadsheets/ods';
 import { PosError } from '../../../core/contracts/errors';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, encodeLike, identifyingOf, odfNoMetadataPart, invalidPackage, packageParts, packageRemarks, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, encodeLike, identifyingOf, odfNoMetadataPart, invalidPackage, packageParts, packageRemarks, partText, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
 
 const MIMETYPE = 'mimetype';
 const CONTENT = 'content.xml';
@@ -72,7 +72,23 @@ const isImage = (name: string) => /^Pictures\//.test(name) && !name.endsWith('/'
 function odfAdapter(kind: OdfKind): DocumentFormatAdapter {
   const k = KINDS[kind];
   const invalid = invalidPackage(k.what);
-  const parsePart = (e: Entry): XmlDocument => parseEntry(e, invalid);
+  /**
+   * Partie analysée, texte borné (M2R2-L-3) : estimation des espaces avant l'analyse, puis décompte exact ; refus
+   * français au-delà de `MAX_PART_TEXT_CHARS`, jamais une mémoire épuisée ni une erreur non traduite.
+   */
+  const parsePart = (e: Entry): XmlDocument => {
+    const raw = partText(e) ?? '';
+    const tooLong = () =>
+      new PosError(
+        'VALIDATION',
+        `Texte trop long : la partie ${e.name} contient plus de ${MAX_PART_TEXT_CHARS.toLocaleString('fr-FR')} caractères (espaces répétés compris). Réduisez le document ou découpez-le.`,
+        { part: e.name, maxChars: MAX_PART_TEXT_CHARS },
+      );
+    if (odfSpacesEstimate(raw) > MAX_PART_TEXT_CHARS) throw tooLong();
+    const doc = parseEntry(e, invalid);
+    if (odfTextSize(rootElement(doc)) > MAX_PART_TEXT_CHARS) throw tooLong();
+    return doc;
+  };
 
   /** Paquet lu et contrôlé : type ODF attendu (document ou modèle), contenu présent. */
   const readEntries = (file: string): Entry[] => {
@@ -105,7 +121,16 @@ function odfAdapter(kind: OdfKind): DocumentFormatAdapter {
         const doc = parsePart(e);
         renderer.renderPart(doc);
         // Classeur : lignes ajoutées par les listes compensées sur la dernière ligne vide répétée.
-        if (kind === 'spreadsheet' && e.name === CONTENT) capSheetRows(doc);
+        if (kind === 'spreadsheet' && e.name === CONTENT) {
+          const over = capSheetRows(doc);
+          if (over.length) {
+            throw new PosError(
+              'VALIDATION',
+              `Génération impossible : les lignes de la liste dépasseraient la dernière ligne du tableur (1 048 576) dans la feuille « ${over.join(' », « ')} ». Remontez la liste dans le modèle ou réduisez la liste.`,
+              { sheets: over },
+            );
+          }
+        }
         docs.set(e.name, doc);
         return { name: e.name, data: encodeLike(e, serializeXml(doc)) };
       }
@@ -153,7 +178,10 @@ function odfAdapter(kind: OdfKind): DocumentFormatAdapter {
       const acc: PartInspection = { slots: new Map(), malformed: [] };
       for (const { doc } of textParts(entries)) inspectOdfPart(doc, acc);
       const { slots, problems } = summarizeInspection(acc);
-      const extra = kind === 'spreadsheet' ? textParts(entries).filter((p) => p.entry.name === CONTENT).flatMap((p) => odsListRowProblems(p.doc)) : [];
+      const contentParts = textParts(entries).filter((p) => p.entry.name === CONTENT);
+      // Classeur : mêmes bornes de lecture qu'à l'aperçu dès l'inspection (cellules, caractères : M2R2-L-8).
+      if (kind === 'spreadsheet') for (const p of contentParts) readOdsSheets(p.doc);
+      const extra = kind === 'spreadsheet' ? contentParts.flatMap((p) => odsListRowProblems(p.doc)) : [];
       const activeContent = findOdfActiveContent(packageParts(entries, ODF_ACTIVE_CONTENT_PARTS));
       const identifying = identifyingOf(entries);
       const unreadable = unreadableParts(entries, odfNoMetadataPart);

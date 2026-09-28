@@ -11,9 +11,9 @@ import { reviewParagraphs } from '../../../core/documents/content-review';
 import { summarizeInspection, type PartInspection, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
 import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
-import { DrawingRenderer, drawingDepthProblem, drawingParagraphTexts, inspectDrawingPart } from '../../../core/presentations/drawingml';
+import { DrawingRenderer, drawingParagraphTexts, inspectDrawingPart } from '../../../core/presentations/drawingml';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const PRESENTATION = 'ppt/presentation.xml';
@@ -33,12 +33,8 @@ const readEntries = (file: string): Entry[] => {
   if (![MAIN, TEMPLATE_MAIN, SLIDESHOW_MAIN].some((t) => types.includes(t))) throw invalid('type de présentation non reconnu (présentation, modèle ou diaporama PowerPoint sans macros attendu)');
   return entries;
 };
-const parsePart = (e: Entry): XmlDocument => {
-  const doc = parseEntry(e, invalid);
-  const deep = drawingDepthProblem(doc);
-  if (deep) throw invalid(`${e.name} : ${deep}`);
-  return doc;
-};
+// Profondeur contrôlée par la lecture commune des parties (`package.ts`, 256 niveaux, M2R1-L-5).
+const parsePart = (e: Entry): XmlDocument => parseEntry(e, invalid);
 const writeEntries = (out: string, entries: Entry[]): void => writePackage(out, entries, [CONTENT_TYPES]);
 
 function textParts(entries: Entry[]): { entry: Entry; kind: string; n: number }[] {
@@ -99,8 +95,8 @@ export const pptxAdapter: DocumentFormatAdapter = {
     const { slots, problems } = summarizeInspection(acc);
     // Toutes les parties XML, type déclaré compris : actions `ppaction://` et contrôles, quel que soit le nom (M2R1-L-4).
     const activeContent = findActiveContent(packageParts(entries, ooxmlXmlParts(entries)));
-    const identifying = identifyingOf(entries);
-    const unreadable = unreadableParts(entries);
+    const identifying = identifyingOf(entries, ooxmlMetadataParts(entries));
+    const unreadable = unreadableParts(entries, undefined, ooxmlMetadataParts(entries));
     const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => isImage(e.name)).length, unreadable);
     return { slots, problems: problems.map((p) => p.message), notices: remarks.map((r) => r.message), remarks, identifying, activeContent, unreadable, review: reviewOf(entries) };
   },
@@ -125,7 +121,8 @@ export const pptxAdapter: DocumentFormatAdapter = {
   },
 
   anonymizedCopy(source, out) {
-    return anonymizedCopy(source, out, readEntries(source), writeEntries);
+    const entries = readEntries(source);
+    return anonymizedCopy(source, out, entries, writeEntries, undefined, ooxmlMetadataParts(entries));
   },
 
   preview(template, model) {

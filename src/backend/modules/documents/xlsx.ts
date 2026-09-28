@@ -8,17 +8,18 @@
  * définis de relecture). Toute valeur est écrite comme du texte : jamais une formule.
  */
 import type { ContentReview } from '../../../core/contracts/api/documents';
-import { findActiveContent } from '../../../core/documents/active-content';
+import { depthError, findActiveContent } from '../../../core/documents/active-content';
+import { decodeXml, depthExceeds, parseXml, rawDepthExceeds, rootElement, type XmlElement, type XmlNode } from '../../../core/documents/xml';
 import { reviewParagraphs } from '../../../core/documents/content-review';
 import { summarizeInspection, type PartInspection, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { dateStyles, sharedStrings, workbookSheets } from '../../../core/imports/xlsx';
 import { sheetPreviewLines } from '../../../core/spreadsheets/ods';
-import { inspectXlsxTemplate, readTemplateSheets, readXlsxControls, renderXlsxTemplate, reservedDefinedNames, type SheetContext, type TemplateSheet } from '../../../core/spreadsheets/xlsx-template';
+import { inspectXlsxTemplate, readTemplateSheets, readXlsxControls, renderXlsxTemplate, headerFooterPlaceholders, reservedDefinedNames, type SheetContext, type TemplateSheet } from '../../../core/spreadsheets/xlsx-template';
 import { PosError } from '../../../core/contracts/errors';
 import { PLACEHOLDER_RE } from '../../../core/documents/wordml';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const WORKBOOK = 'xl/workbook.xml';
@@ -46,9 +47,16 @@ interface Model {
 
 /** Feuilles, textes partagés, styles de date et système de dates du classeur. */
 function modelOf(entries: Entry[]): Model {
+  /**
+   * Texte d'une partie désignée par son nom de partie (casse ASCII ignorée, règle de l'OPC : M2R2-L-1), dont la
+   * profondeur est contrôlée avant la lecture commune (M2R2-L-6) : refus expliqué, jamais une erreur de pile.
+   */
   const text = (name: string) => {
-    const e = entries.find((x) => x.name === name);
-    return e ? partText(e) : undefined;
+    const e = entryByPartName(entries, name);
+    const t = e ? partText(e) : undefined;
+    // Profondeur mesurée sur le texte brut (sans analyse) : la lecture commune analyse ensuite la partie une seule fois.
+    if (e && t !== undefined && rawDepthExceeds(t)) throw depthError(e.name);
+    return t;
   };
   try {
     const workbookXml = text(WORKBOOK) ?? '';
@@ -56,11 +64,17 @@ function modelOf(entries: Entry[]): Model {
     const strings = text('xl/sharedStrings.xml');
     const styles = text('xl/styles.xml');
     return {
-      sheets: sheets.map((s) => ({ name: s.name, path: s.path, xml: text(s.path) ?? '' })).filter((s) => s.xml !== ''),
+      // Chemin de la feuille = nom réel de l'entrée (une relation peut différer par la casse) ; feuille absente : refus.
+      sheets: sheets.map((s) => {
+        const entry = entryByPartName(entries, s.path);
+        if (!entry) throw new Error(`la feuille « ${s.name} » désigne une partie absente du paquet (${s.path})`);
+        return { name: s.name, path: entry.name, xml: text(entry.name) ?? '' };
+      }).filter((s) => s.xml !== ''),
       ctx: { strings: strings ? sharedStrings(strings) : [], dates: styles ? dateStyles(styles) : new Set(), date1904 },
       workbookXml,
     };
   } catch (e) {
+    if (PosError.is(e)) throw e;
     throw invalid(e instanceof Error ? e.message : String(e));
   }
 }
@@ -75,7 +89,8 @@ function render(entries: Entry[], model: RenderModel): { entries: Entry[]; repor
     throw invalid(e instanceof Error ? e.message : String(e));
   }
   // Emplacements hors des cellules (dessins, en-têtes et pieds de page) : non remplacés, signalés comme restés tels quels.
-  for (const x of outsideCells(entries, result.sheets)) if (!result.report.leftover.includes(x)) result.report.leftover.push(x);
+  const rendered = m.sheets.map((s) => ({ ...s, xml: result.sheets.get(s.path) ?? s.xml }));
+  for (const x of outsideCells(entries, rendered)) if (!result.report.leftover.includes(x)) result.report.leftover.push(x);
   const out = entries.map((e) => {
     const sheet = result.sheets.get(e.name);
     if (sheet !== undefined) return { name: e.name, data: encodeLike(e, sheet) };
@@ -84,27 +99,64 @@ function render(entries: Entry[], model: RenderModel): { entries: Entry[]; repor
     if (e.name === CONTENT_TYPES) return replaceInPart(e, TEMPLATE_MAIN, SHEET_MAIN);
     return e;
   });
-  return { entries: out, report: result.report, sheets: m.sheets.map((s) => ({ ...s, xml: result.sheets.get(s.path) ?? s.xml })), ctx: m.ctx };
+  return { entries: out, report: result.report, sheets: rendered, ctx: m.ctx };
 }
 
 const isImage = (name: string) => /^xl\/media\//.test(name);
 
-/** Emplacements dans le texte des dessins et des en-têtes ou pieds de page des feuilles (non traités : M2-L-10). */
-function outsideCells(entries: Entry[], sheets?: Map<string, string>): string[] {
+/**
+ * Emplacements du texte d'un dessin (zones de texte, formes), paragraphe par paragraphe, sur le XML analysé (parcours
+ * itératif, sans motif sur le texte brut : M2R2-L-2) ; dessin mal formé : aucun (il n'est pas lu).
+ */
+function drawingPlaceholders(e: Entry): string[] {
+  const text = partText(e);
+  if (!text || !text.includes('{{')) return [];
+  let root: XmlElement;
+  try {
+    root = rootElement(parseXml(text, { externalDoctype: true }));
+  } catch {
+    return [];
+  }
+  if (depthExceeds(root)) throw depthError(e.name);
   const found: string[] = [];
-  for (const e of entries) {
-    const drawing = DRAWING_PART.test(e.name);
-    const text = drawing ? partText(e) : (sheets?.get(e.name) ?? (/^xl\/worksheets\//.test(e.name) ? partText(e) : undefined));
-    if (!text || !text.includes('{{')) continue;
-    const scope = drawing ? text.replace(/<[^>]*>/g, '') : [...text.matchAll(/<(?:\w+:)?(?:odd|even|first)(?:Header|Footer)>([\s\S]*?)<\//g)].map((m) => m[1]!).join(' ');
-    for (const m of scope.matchAll(PLACEHOLDER_RE)) if (!found.includes(m[0])) found.push(m[0]);
+  const stack: XmlElement[] = [root];
+  while (stack.length) {
+    const x = stack.pop()!;
+    if (x.name.replace(/^.*:/, '') === 'p') {
+      for (const m of textOf(x).matchAll(PLACEHOLDER_RE)) found.push(m[0]);
+      continue;
+    }
+    for (const c of x.children) if (c.type === 'element') stack.push(c);
   }
   return found;
 }
 
-function reviewOf(entries: Entry[]): ContentReview {
-  const m = modelOf(entries);
-  const groups = readTemplateSheets(m.sheets, m.ctx).map(({ sheet, parsed }) => ({ label: `Feuille « ${sheet.name} »`, paragraphs: parsed.records.flatMap((r) => r.cells.filter((c) => c.trim() !== '')) }));
+/** Texte des descendants d'un élément (parcours itératif). */
+function textOf(e: XmlElement): string {
+  const parts: string[] = [];
+  const stack: XmlNode[] = [e];
+  while (stack.length) {
+    const n = stack.pop()!;
+    if (n.type === 'text') parts.push(decodeXml(n.raw));
+    else if (n.type === 'element') for (let i = n.children.length - 1; i >= 0; i--) stack.push(n.children[i]!);
+  }
+  return parts.join('');
+}
+
+/** Emplacements des dessins et des en-têtes ou pieds de page des feuilles lues (non traités : M2-L-10). */
+function outsideCells(entries: Entry[], sheets: TemplateSheet[]): string[] {
+  const found = new Set<string>();
+  for (const e of entries) if (DRAWING_PART.test(e.name)) for (const x of drawingPlaceholders(e)) found.add(x);
+  for (const s of sheets) for (const x of headerFooterPlaceholders(s.xml)) found.add(x);
+  return [...found];
+}
+
+function reviewOf(entries: Entry[], read?: ReturnType<typeof readTemplateSheets>): ContentReview {
+  const sheets = read ?? (() => {
+    const m = modelOf(entries);
+    return readTemplateSheets(m.sheets, m.ctx);
+  })();
+  const groups = sheets.map(({ sheet, parsed }) => ({ label: `Feuille « ${sheet.name} »`, paragraphs: parsed.records.flatMap((r) => r.cells.filter((c) => c.trim() !== '')) }));
   const images = entries.filter((e) => isImage(e.name)).map((e) => ({ name: e.name.slice('xl/media/'.length), bytes: e.data.length }));
   return reviewParagraphs(groups, images);
 }
@@ -124,26 +176,28 @@ export const xlsxAdapter: DocumentFormatAdapter = {
     const m = modelOf(entries);
     const acc: PartInspection = { slots: new Map(), malformed: [] };
     let extra: string[];
+    let read: ReturnType<typeof readTemplateSheets>;
     try {
-      extra = inspectXlsxTemplate(m.sheets, m.ctx, acc);
+      read = readTemplateSheets(m.sheets, m.ctx);
+      extra = inspectXlsxTemplate(m.sheets, m.ctx, acc, read);
     } catch (e) {
       if (PosError.is(e)) throw e;
       throw invalid(e instanceof Error ? e.message : String(e));
     }
-    const drawings = entries.filter((e) => DRAWING_PART.test(e.name)).flatMap((e) => [...(partText(e) ?? '').replace(/<[^>]*>/g, '').matchAll(PLACEHOLDER_RE)].map((x) => x[0]));
+    const drawings = entries.filter((e) => DRAWING_PART.test(e.name)).flatMap(drawingPlaceholders);
     if (drawings.length) extra.push(`Emplacements dans une zone de texte ou une forme (${[...new Set(drawings)].join(', ')}) : ils ne sont pas remplacés dans un classeur. Placez-les dans des cellules, puis importez une nouvelle version.`);
     const { slots, problems } = summarizeInspection(acc);
     // Détection sur le contenu de toutes les parties XML (type déclaré compris) et des feuilles lues, quel que soit leur
     // nom (M2-L-4, M2R1-L-4).
     const activeContent = findActiveContent(packageParts(entries, ooxmlXmlParts(entries, m.sheets.map((x) => x.path))));
-    const identifying = identifyingOf(entries);
-    const unreadable = unreadableParts(entries);
+    const identifying = identifyingOf(entries, ooxmlMetadataParts(entries));
+    const unreadable = unreadableParts(entries, undefined, ooxmlMetadataParts(entries));
     const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => isImage(e.name)).length, unreadable);
     // Noms réservés à la relecture déjà présents dans le modèle : retirés à chaque génération (M2-L-1).
     const reserved = reservedDefinedNames(m.workbookXml);
     const notices = remarks.map((r) => r.message);
     if (reserved.length) notices.push(`Noms définis réservés à la relecture présents dans le classeur (${reserved.length}, préfixe « _pos. ») : ils sont retirés de chaque classeur produit et ne sont jamais relus.`);
-    return { slots, problems: [...problems.map((p) => p.message), ...extra], notices, remarks, identifying, activeContent, unreadable, review: reviewOf(entries) };
+    return { slots, problems: [...problems.map((p) => p.message), ...extra], notices, remarks, identifying, activeContent, unreadable, review: reviewOf(entries, read) };
   },
 
   review(file) {
@@ -164,7 +218,8 @@ export const xlsxAdapter: DocumentFormatAdapter = {
   },
 
   anonymizedCopy(source, out) {
-    return anonymizedCopy(source, out, readEntries(source), writeEntries);
+    const entries = readEntries(source);
+    return anonymizedCopy(source, out, entries, writeEntries, undefined, ooxmlMetadataParts(entries));
   },
 
   preview(template, model) {
