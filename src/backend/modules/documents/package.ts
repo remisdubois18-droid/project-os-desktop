@@ -8,6 +8,7 @@ import type { TemplateRemark, UnreadablePart } from '../../../core/contracts/api
 import { PosError } from '../../../core/contracts/errors';
 import type { PackagePart } from '../../../core/documents/active-content';
 import { anonymizePart, findIdentifyingMetadata } from '../../../core/documents/library';
+import { depthError } from '../../../core/documents/active-content';
 import { attr, depthExceeds, depthMessage, parseXml, rootElement, walk, XmlError, type XmlDocument } from '../../../core/documents/xml';
 import { ZipReader, ZipWriter } from '../../util/zip';
 
@@ -120,31 +121,55 @@ export function packageParts(entries: Entry[], withText: RegExp | ((name: string
   });
 }
 
+/** Partie de relations au sens de l'OPC : un fichier `*.rels` rangé dans un dossier `_rels/` (M2R2-L-1). */
+export const isRelsPart = (name: string) => /(^|\/)_rels\/[^/]+\.rels$/i.test(name);
+
 /**
- * Parties XML d'un paquet OOXML au sens de son type déclaré (relance 2 de la mission 2, M2R1-L-4) : nom en `.xml` ou
- * `.rels`, ou type XML déclaré dans `[Content_Types].xml` (Override par nom de partie, Default par extension), ou
- * partie lue par l'adaptateur (`read`, ex. feuilles désignées par les relations du classeur) : le détecteur les analyse
- * toutes, quel que soit leur nom.
+ * Parties XML d'un paquet OOXML au sens de son type déclaré (relances 2 et 3 de la mission 2, M2R1-L-4, M2R2-L-1,
+ * M2R2-L-5) : nom en `.xml`, partie de relations (`_rels/*.rels`), type XML déclaré dans `[Content_Types].xml`
+ * (Override par nom de partie, Default par extension), ou partie lue par l'adaptateur (`read`, ex. feuilles désignées par
+ * les relations du classeur). Les noms sont comparés sans tenir compte de la casse ASCII (règle de l'OPC). Les images
+ * (`image/*`, dont `image/svg+xml`) ne sont jamais analysées comme XML.
  */
 export function ooxmlXmlParts(entries: Entry[], read: string[] = []): (name: string) => boolean {
-  const byName = new Set(read);
+  const lower = (n: string) => n.toLowerCase();
+  const byName = new Set(read.map(lower));
+  const images = new Set<string>();
   const byExtension = new Set<string>();
+  const imageExtensions = new Set<string>();
   const types = entries.find((e) => e.name === '[Content_Types].xml');
   const text = types ? decodeXmlPart(types.data) : null;
   if (text && !('error' in text)) {
     try {
       walk(rootElement(parseXml(text.text, { externalDoctype: true })), (el) => {
         const local = el.name.replace(/^.*:/, '');
-        const type = attr(el, 'ContentType') ?? '';
-        if (!/xml/i.test(type)) return;
-        if (local === 'Override') byName.add((attr(el, 'PartName') ?? '').replace(/^\//, ''));
-        if (local === 'Default') byExtension.add((attr(el, 'Extension') ?? '').toLowerCase());
+        const type = (attr(el, 'ContentType') ?? '').trim();
+        const image = /^image\//i.test(type);
+        if (!image && !/xml/i.test(type)) return;
+        if (local === 'Override') (image ? images : byName).add(lower((attr(el, 'PartName') ?? '').replace(/^\//, '')));
+        if (local === 'Default') (image ? imageExtensions : byExtension).add(lower(attr(el, 'Extension') ?? ''));
       });
     } catch {
-      // Types illisibles : la détection les signale ; seuls les noms `.xml` et `.rels` sont alors retenus.
+      // Types illisibles : la détection les signale ; seuls les noms `.xml` et les relations sont alors retenus.
     }
   }
-  return (name) => /\.(xml|rels)$/i.test(name) || byName.has(name) || byExtension.has(name.slice(name.lastIndexOf('.') + 1).toLowerCase());
+  return (name) => {
+    const n = lower(name);
+    const ext = n.slice(n.lastIndexOf('.') + 1);
+    if (images.has(n) || (!byName.has(n) && imageExtensions.has(ext))) return false;
+    return /\.xml$/.test(n) || isRelsPart(n) || byName.has(n) || byExtension.has(ext);
+  };
+}
+
+/** Parties lues pour les métadonnées d'un paquet OOXML : parties XML au sens du type déclaré, hors relations (M2R2-L-9). */
+export const ooxmlMetadataParts = (entries: Entry[]): ((name: string) => boolean) => {
+  const xml = ooxmlXmlParts(entries);
+  return (name) => xml(name) && !isRelsPart(name);
+};
+
+/** Entrée d'un paquet désignée par un nom de partie, comparé sans tenir compte de la casse ASCII (règle de l'OPC). */
+export function entryByPartName(entries: Entry[], name: string): Entry | undefined {
+  return entries.find((e) => e.name === name) ?? entries.find((e) => e.name.toLowerCase() === name.toLowerCase());
 }
 
 /** Texte réécrit d'une partie, dans l'encodage (et avec le BOM) de la partie d'origine. */
@@ -216,19 +241,25 @@ const NONE: NoMetadataRule = () => false;
  * Une partie vide et une déclaration de type sans sous-ensemble interne (bibliothèques Basic de LibreOffice) ne sont
  * pas des parties illisibles (relance 2 de L, R1-L-1).
  */
-export function unreadableParts(entries: Entry[], noMetadata: NoMetadataRule = NONE): UnreadablePart[] {
+/** Parties XML par défaut : nom en `.xml` (paquets ODF) ; les paquets OOXML passent `ooxmlMetadataParts`. */
+const XML_NAME = (name: string) => /\.xml$/i.test(name);
+
+export function unreadableParts(entries: Entry[], noMetadata: NoMetadataRule = NONE, xmlPart: (name: string) => boolean = XML_NAME): UnreadablePart[] {
   const out: UnreadablePart[] = [];
   for (const e of entries) {
-    if (!/\.xml$/i.test(e.name)) continue;
+    if (!xmlPart(e.name)) continue;
     const d = decodeXmlPart(e.data);
     let reason: string | null = null;
     if ('error' in d) reason = d.error;
     else if (d.text.trim() !== '') {
+      let doc: XmlDocument | null = null;
       try {
-        parseXml(d.text, { externalDoctype: true });
+        doc = parseXml(d.text, { externalDoctype: true });
       } catch (err) {
         reason = err instanceof XmlError ? err.message : String(err);
       }
+      // Imbrication anormale : refus expliqué (M2R1-L-5), même pour une partie sans métadonnée reconnue.
+      if (doc && depthExceeds(rootElement(doc))) throw depthError(e.name);
     }
     if (reason !== null) out.push({ part: e.name, reason, metadata: !noMetadata(e.name) });
   }
@@ -236,8 +267,8 @@ export function unreadableParts(entries: Entry[], noMetadata: NoMetadataRule = N
 }
 
 /** Métadonnées identifiantes des parties XML lisibles d'un paquet (« Auteur : … »), sans doublon. */
-export function identifyingOf(entries: Entry[]): string[] {
-  const found = entries.filter((e) => /\.xml$/i.test(e.name)).flatMap((e) => {
+export function identifyingOf(entries: Entry[], xmlPart: (name: string) => boolean = XML_NAME): string[] {
+  const found = entries.filter((e) => xmlPart(e.name)).flatMap((e) => {
     const text = partText(e);
     return text === undefined ? [] : findIdentifyingMetadata(e.name, text);
   });
@@ -250,8 +281,15 @@ export function identifyingOf(entries: Entry[]): string[] {
  * archive réécrite. Une partie illisible qui peut porter des métadonnées rend le retrait impossible à garantir : refus
  * explicite, aucune copie ; une autre partie illisible est signalée à l'inspection (`unreadable`), sans refus.
  */
-export function anonymizedCopy(source: string, out: string, entries: Entry[], write: (out: string, entries: Entry[]) => void, noMetadata: NoMetadataRule = NONE): string[] {
-  const blocking = unreadableParts(entries, noMetadata).filter((u) => u.metadata);
+export function anonymizedCopy(
+  source: string,
+  out: string,
+  entries: Entry[],
+  write: (out: string, entries: Entry[]) => void,
+  noMetadata: NoMetadataRule = NONE,
+  xmlPart: (name: string) => boolean = XML_NAME,
+): string[] {
+  const blocking = unreadableParts(entries, noMetadata, xmlPart).filter((u) => u.metadata);
   if (blocking.length) {
     throw new PosError(
       'VALIDATION',
@@ -261,7 +299,7 @@ export function anonymizedCopy(source: string, out: string, entries: Entry[], wr
   }
   const removed: string[] = [];
   const cleaned = entries.map((e) => {
-    if (!/\.xml$/i.test(e.name)) return e;
+    if (!xmlPart(e.name)) return e;
     const d = decodeXmlPart(e.data);
     if ('error' in d) return e;
     const found = findIdentifyingMetadata(e.name, d.text);

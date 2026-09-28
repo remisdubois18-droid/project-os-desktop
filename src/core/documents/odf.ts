@@ -558,7 +558,10 @@ export function readOdfControls(doc: XmlDocument): ReadControl[] {
     open.delete(name);
     const parsed = parseTag(o.tag);
     if (!parsed) return;
-    const raw = o.text.replace(/\n+$/, '');
+    // Fins de ligne finales retirées par une boucle (sans motif à retour arrière : M2R2-L-2).
+    let end = o.text.length;
+    while (end > 0 && o.text[end - 1] === '\n') end--;
+    const raw = o.text.slice(0, end);
     out.push({ index: o.index, control: { tag: o.tag, parsed, raw, text: MISSING_MARKER_RE.test(raw.trim()) ? null : raw } });
   };
   const visit = (e: XmlElement) => {
@@ -618,4 +621,47 @@ export function odfSlides(doc: XmlDocument): { name: string; paragraphs: string[
   };
   for (const r of textRoots(doc)) visit(r);
   return out;
+}
+
+/* ------------------------------------------------------------------ Budget de texte d'une partie (relance 3, M2R2-L-3) */
+
+/**
+ * Nombre maximal de caractères de texte d'une partie ODF (`content.xml`, `styles.xml`…), espaces `text:s` développés
+ * compris : toutes les fonctions de texte (paragraphes, diapositives, textes imbriqués, commentaires, lignes de
+ * classeur) lisent au plus ce texte, borné une fois pour la partie avant tout traitement.
+ */
+export const MAX_PART_TEXT_CHARS = 20_000_000;
+
+/**
+ * Estimation rapide sur le XML brut, avant analyse : somme des répétitions `…:c="n"` (bornées comme `text:s`). Un
+ * nombre d'espaces fabriqué est refusé sans analyser la partie (parcours linéaire par `indexOf`).
+ */
+export function odfSpacesEstimate(raw: string): number {
+  let total = 0;
+  for (let i = raw.indexOf(':c='); i >= 0; i = raw.indexOf(':c=', i + 3)) {
+    let j = i + 3;
+    if (raw[j] === '"' || raw[j] === "'") j++;
+    let n = 0;
+    while (j < raw.length && raw.charCodeAt(j) >= 48 && raw.charCodeAt(j) <= 57 && n <= MAX_TEXT_SPACES) n = n * 10 + (raw.charCodeAt(j++) - 48);
+    total += Math.min(MAX_TEXT_SPACES, Math.max(1, n));
+  }
+  return total;
+}
+
+/** Caractères de texte d'une partie analysée (nœuds de texte, espaces `text:s` bornés, tabulations, sauts de ligne). */
+export function odfTextSize(root: XmlElement): number {
+  let total = 0;
+  const stack: XmlElement[] = [root];
+  while (stack.length) {
+    const e = stack.pop()!;
+    for (const c of e.children) {
+      if (c.type === 'text') total += c.raw.length;
+      else if (c.type === 'element') {
+        if (c.name === 'text:s') total += Math.min(MAX_TEXT_SPACES, Math.max(1, Number(attr(c, 'text:c') ?? '1') || 1));
+        else if (c.name === 'text:tab' || c.name === 'text:line-break') total += 1;
+        else stack.push(c);
+      }
+    }
+  }
+  return total;
 }

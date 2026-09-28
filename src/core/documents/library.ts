@@ -159,9 +159,16 @@ function textOf(e: XmlElement): string {
   return e.children.map((c) => (c.type === 'text' ? c.raw : '')).join('');
 }
 
+/**
+ * Filtre rapide (texte brut) : une partie qui ne contient aucun des noms d'éléments ou d'attributs reconnus ci-dessus
+ * n'est pas analysée (une feuille de calcul volumineuse, par exemple). Liste tenue avec les règles de ce fichier.
+ */
+const MAY_IDENTIFY = /creator|lastModifiedBy|Company|Manager|Template|HyperlinkBase|printed-by|user-defined|property|author|initials|userId|providerId|displayName|userName|userInfo|absPath/i;
+
 /** Métadonnées identifiantes présentes dans une partie (lecture seule). */
 export function findIdentifyingMetadata(part: string, xml: string): MetadataFinding[] {
   const out: MetadataFinding[] = [];
+  if (!MAY_IDENTIFY.test(xml)) return out;
   let root: XmlElement;
   try {
     root = rootElement(parseXml(xml, { externalDoctype: true }));
