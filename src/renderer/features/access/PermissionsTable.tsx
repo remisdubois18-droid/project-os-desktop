@@ -4,7 +4,7 @@ import type { EffectiveCapability, EffectivePermissions } from '../../../core/co
 import { ACCESS_GROUPS, NATURE_LABELS, groupLabel } from '../../../core/access';
 import { Badge, FormField } from '../../components/ui';
 
-export const DECISION_LABELS: Record<EffectiveCapability['decision'], string> = {
+const ACCESS_DECISION_LABELS: Record<EffectiveCapability['decision'], string> = {
   always: 'toujours permise',
   granted: 'accordée',
   partial: 'accordée ailleurs ou sous condition',
@@ -74,7 +74,7 @@ export function PermissionsTable({ data, idPrefix }: { data: EffectivePermission
                     </td>
                     <td>{NATURE_LABELS[c.nature]}</td>
                     <td>
-                      <Badge tone={DECISION_TONES[c.decision]}>{DECISION_LABELS[c.decision]}</Badge>
+                      <Badge tone={DECISION_TONES[c.decision]}>{ACCESS_DECISION_LABELS[c.decision]}</Badge>
                     </td>
                     <td className="small">{c.explanation}</td>
                   </tr>
