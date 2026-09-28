@@ -430,3 +430,24 @@ de métadonnées reste comptée comme contenu actif non vérifiable (confirmatio
 - **LIV-20260928-1215-L reçu** le 2026-09-28 à 12:04Z (relance 4, moment C de la relance 3, tête `702f4e2`).
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `affc8ba`).
 - Reste à faire : R3-L-1 ; mineurs R3-L-4, R3-L-5 ; limites R3-L-2, R3-L-3.
+
+### 2026-09-28T12:10Z — Relance 4 : compte rendu
+- **Fusion** : `affc8ba` (début) ; aucune nouvelle tête de coordination ensuite.
+- **Vérifié sur l'assemblage (Linux)** : `npm run verify` → sortie 0 : frontières « conformes », chevauchements « aucun
+  chevauchement trouvé », 93 fichiers Vitest (92 passés, 1 ignoré ; 1 011 tests, 4 ignorés), 55 e2e passés ;
+  `npm run licenses` vert.
+
+**Fait** :
+- **R3-L-1** : `identifyingOf` et `anonymizedCopy` relisent toute partie `.xml` lisible, quel que soit son nom ;
+  l'exemption (`odfNoMetadataPart`, `package.ts`) ne vaut que pour la valeur `metadata` d'une partie **illisible**,
+  seulement pour l'ODF, casse exacte, jamais pour les flux fixes d'un sous-document. Tests : DOCX `Basic/core.xml`
+  lisible → détecté et retiré ; ODT objet `./Scripts` (`Scripts/content.xml`, `Scripts/meta.xml`) → retiré ;
+  `Scripts/x.xml` illisible → non bloquant, `SCRIPTS/x.xml` et `Scripts/content.xml` → bloquants ; DOCX `Basic/x.xml`
+  illisible → bloquant. Textes mis à jour : L-5, commentaires de `package.ts`, `UnreadablePart`.
+- **R3-L-4** : rendu d'un `content.xml` ODT en UTF-16 (BOM conservé, valeur relue).
+- **R3-L-5** : e2e `formats.spec.ts` : l'écran d'import annonce « Retrait des métadonnées impossible… » pour un ODT à
+  `meta.xml` illisible, et plus rien pour un fichier sain.
+- **R3-L-2, R3-L-3** (préexistants) : écrits en limites dans les déclarations DOCX, DOTX, ODT, OTT (matrice régénérée) :
+  parties XML sans extension `.xml` non lues ; métadonnées reconnues par préfixe usuel et non par espace de noms.
+
+**Questions** : L-5 `en attente d'une réponse` (règle corrigée).
