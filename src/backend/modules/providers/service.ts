@@ -148,6 +148,7 @@ interface AssistantInput {
   targetTypeKey: string;
   text: string;
   sourceItemId?: string | undefined;
+  recordingGuard?: { transcriptId: string } | undefined;
 }
 
 /** Préparation complète d'un envoi (publique et données d'exécution). */
@@ -672,8 +673,20 @@ export class ProviderService {
     const responses: string[] = [];
     let usage: AssistantUsage | null = null;
     let failure: AssistantError | null = null;
+    // Texte d'une transcription : l'accord d'enregistrement est relu avant chaque partie et avant de conserver quoi que
+    // ce soit (M2R1-M-1, M2R1-M-2) ; le module `recordings` en décide (dispatcher).
+    const guard = async (): Promise<string | null> => {
+      if (!p.recordingGuard) return null;
+      const g = await this.call('recordings.sendAllowed', { transcriptId: p.recordingGuard.transcriptId });
+      return g.allowed ? null : (g.reason ?? 'Envoi non permis.');
+    };
     try {
-      for (const request of prepared.requests) {
+      for (const [i, request] of prepared.requests.entries()) {
+        const stop = await guard();
+        if (stop) {
+          failure = new AssistantError('bad_request', `${stop} Envoi arrêté avant la partie ${i + 1} sur ${prepared.requests.length}${i ? ` (${i} partie(s) déjà envoyée(s) ; reçu après le retrait : non conservé)` : ''} : aucune proposition créée.`);
+          break;
+        }
         const res = await sendHttp(request, prepared.timeoutMs);
         const answer = parseChatResponse(descriptor.protocol!, res.status, res.text, preview.config.model);
         responses.push(answer.text);
@@ -720,6 +733,11 @@ export class ProviderService {
     if (now.enabled !== 1 || now.archived_at || now.base_url !== prepared.row.base_url || now.model !== prepared.row.model) {
       return fail(new AssistantError('bad_request', 'La connexion a été modifiée ou désactivée pendant l’envoi : aucune proposition créée.'));
     }
+    // Dernier contrôle, suivi sans attente de la création des propositions (aucun retrait possible entre les deux).
+    const late = await guard();
+    if (late) return fail(new AssistantError('bad_request', `${late} Réponse reçue après le retrait : non conservée, aucune proposition créée.`));
+    const current = this.row(preview.config.id);
+    if (current.enabled !== 1 || current.archived_at) return fail(new AssistantError('bad_request', 'La connexion a été désactivée pendant l’envoi : aucune proposition créée.'));
     const proposals: Proposal[] = [];
     const warnings = [...parsed.warnings];
     try {

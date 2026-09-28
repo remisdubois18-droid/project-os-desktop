@@ -127,4 +127,23 @@ describe('fichiers audio (M2-M-6, M2-M-7) et frontière multipart (M2-M-10)', ()
     const req = buildTranscriptionRequest({ baseUrl: 'https://t', model: 'm' }, null, crafted, { fileName: 'a.wav', mimeType: 'audio/wav', language: null });
     expect(req.headers['content-type']).toBe(`multipart/form-data; boundary=${chosen}`);
   });
+  it('M2R1-M-4 : audio fabriqué avec des dizaines de milliers de variantes : un seul parcours, durée bornée', () => {
+    // 4 Mio : l'empreinte n'échantillonne qu'un octet sur 1 024 ; 20 variantes par bloc, hors des octets échantillonnés.
+    const audio = new Uint8Array(4 * 1024 * 1024).fill(7);
+    const base = boundaryFor(audio);
+    const enc = new TextEncoder();
+    let n = 1;
+    for (let block = 0; block < 4096; block++) {
+      for (let k = 0; k < 20; k++) {
+        const v = enc.encode(`${base}x${n++}z`);
+        audio.set(v, block * 1024 + 1 + k * 50);
+      }
+    }
+    expect(boundaryFor(audio).startsWith(base)).toBe(true); // même empreinte : même base
+    const t0 = Date.now();
+    const chosen = boundaryFor(audio);
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(chosen).toBe(`${base}x${n}z`); // les variantes 1 à n-1 sont présentes
+    expect(new TextDecoder('latin1').decode(audio).includes(chosen)).toBe(false);
+  });
 });
