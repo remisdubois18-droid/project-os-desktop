@@ -60,10 +60,14 @@ Sources : `docs/coordination/reponses/REP-20260927-2150-R-01.md`, `REP-20260927-
   le propriétaire de l'espace a toutes les capacités de son espace.
 - **Espace d'équipe** : comptes gérés par l'espace (invitation par un compte qui en a la capacité) ; authentification
   par le point de synchronisation (mot de passe, puis fournisseur d'identité externe en option, sans obligation).
-- **Catalogue des capacités** : chaque module déclare dans son contrat les capacités qu'il expose (ex. `items.create`,
-  `items.transition`, `phases.decide`, `documents.validate`, `methods.publish`, `backup.create`, `extensions.install`,
-  `connectors.sync`, `members.manage`) ; le noyau les réunit en un catalogue consultable. Un nouveau module ajoute les
-  siennes sans modifier le cœur. Une méthode d'API sans capacité déclarée est refusée par le contrôle automatique.
+- **Catalogue des capacités** (RC-03) : une capacité = une méthode d'API (ex. `items.create`, `items.transition`,
+  `phases.decide`, `documents.validate`, `methods.publish`, `backup.create`, `extensions.install`, `connectors.sync`,
+  `access.*`) ; le catalogue consultable est **déduit automatiquement** de toutes les méthodes de `API_PARAM_SCHEMAS`.
+  Un nouveau module ajoute ainsi ses permissions au catalogue sans modifier le cœur ni déclarer quoi que ce soit
+  ailleurs. Les **précisions** (libellé, nature, résolution de la portée, groupes, méthodes toujours permises) sont
+  tenues en un seul endroit, `src/core/access/**` (chantier K). Une méthode sans précision relève de la **règle par
+  défaut** : portée « espace », traitée comme une écriture, accordée seulement par une permission explicite ; jamais
+  permise par défaut en mode équipe.
 - **Permission** = capacité × **portée** (espace ; projet ; type d'objet ; objet) × **règle explicite** facultative
   (condition sur l'objet, par exemple « dont je suis responsable » ou « état = brouillon », exprimée avec le langage de
   conditions des méthodes).

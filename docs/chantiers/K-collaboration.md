@@ -8,7 +8,8 @@
   (`REP-20260927-2150-R-03`, `-2200-R-03`, `-2203-R-03` : comptes et rôles, même espace depuis plusieurs ordinateurs,
   hébergement local ou cloud au choix, aucun obligatoire, hors ligne conservé), **R-21**
   (`REP-20260928-0615-R-21` : « prévoir toutes les possibilités »), R-29 (octroi des permissions d'extension,
-  s'appuie sur ces rôles plus tard). Résolution technique RC-01 (`docs/coordination/REGISTRE_DECISIONS.md`).
+  s'appuie sur ces rôles plus tard). Résolutions techniques RC-01 et **RC-03** (catalogue déduit, précisions tenues
+  par K seul, règle par défaut ; `docs/coordination/REGISTRE_DECISIONS.md`).
 - **Conception de référence** : `docs/conception/COLLABORATION.md` (§3 à §8) ; aide-mémoire OWASP sur l'autorisation
   (https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).
 - **Dépend de** (lecture seule) : API interne et dispatcher (`src/backend/api/dispatcher.ts`), crochet de contrôle
@@ -16,7 +17,7 @@
   `tests/integration/api-guard.test.ts`), contrat de toutes les méthodes (`API_PARAM_SCHEMAS`,
   `src/core/contracts/api/index.ts`), session et auteur des écritures (`WorkspaceSession.actor`, profil local
   `profile.*`), historique en ajout seul (`history.*`, table `events`), coffre des secrets du poste
-  (`ctx.app.secrets`, `src/backend/app/secrets.ts`) si un secret local est nécessaire.
+  (vue du module reçue dans son contexte, `ctx.secrets`, clés `access/…`, `src/backend/app/secrets.ts`) si un secret local est nécessaire.
 - **Responsable** au registre : lignes `UC36.comptes-droits` et `UC42.synchronisation` (décisions techniques
   seulement dans cette mission).
 
@@ -37,20 +38,41 @@
 
 - **Capacité** = une méthode d'API (`items.create`, `phases.decide`, `documents.validate`…). Le catalogue se
   **déduit automatiquement** de toutes les méthodes de `API_PARAM_SCHEMAS` : une méthode ajoutée par un autre chantier
-  y apparaît sans rien modifier. K précise dans ses propres fichiers (`src/core/access/**`) : libellé, nature
-  (lecture, écriture, administration), **résolution de la portée** à partir des paramètres (projet, objet, type
-  d'objet), et la courte liste justifiée des méthodes **toujours permises** (ex. `app.info`, informations de
-  l'espace ouvert). Une méthode sans règle de portée connue est traitée au niveau de l'espace — jamais permise
-  par défaut en mode équipe.
+  y apparaît sans rien modifier (RC-03). K précise dans ses propres fichiers (`src/core/access/**`, seul
+  emplacement) : libellé, nature (lecture, écriture, administration), **résolution de la portée** à partir des
+  paramètres (projet, objet, type d'objet), et la courte liste justifiée des méthodes **toujours permises** (ex.
+  `app.info`, informations de l'espace ouvert). **Règle par défaut** d'une méthode sans précision : portée
+  « espace », traitée comme une **écriture**, accordée seulement par une permission explicite — jamais permise par
+  défaut en mode équipe. Les autres chantiers (L, M, N) ne déclarent rien : une portée plus fine pour leurs méthodes
+  vous parvient par la coordination.
+- **Portées** : la portée « objet » s'appuie sur les identifiants stables du noyau (UUID v7 des objets, projets et
+  espaces) ; la portée « type d'objet » sur la clé du type dans la méthode du projet.
+- **Publication des comptes rendus** (ligne `UC36.comptes-droits`, permission `minutes.publish` proposée par le
+  chantier C, `docs/chantiers/C-reunions.md`, question C-6) : c'est la capacité `meetings.publishMinutes` du catalogue
+  déduit, déjà soumise au contrôle du dispatcher. Le point de contrôle unique `assertCanPublish` du module Réunions
+  (`src/backend/modules/meetings/service.ts`) n'est pas réécrit ; s'il doit consulter votre décision, c'est une
+  demande au coordinateur. Aucune règle d'attribution par défaut (qui publie relève de l'organisation).
+- **Identité des ressources** (ligne `UC36.comptes-droits` ; questions E-5 et F-4) : une ressource de la charge est
+  aujourd'hui la valeur libre d'un champ `person` (capacités par projet et partagées). Le rattachement d'une
+  ressource à un compte est à **proposer en ADR** ; les modules Finance et Portefeuille (fichiers de la coordination)
+  ne sont pas modifiés dans cette mission.
 - **Permission** = capacité (ou groupe de capacités) × portée (espace ; projet ; type d'objet ; objet) × règle
   facultative (condition sur l'objet, avec le langage de conditions des méthodes, `src/core/domain/conditions.ts`).
 - **Rôle** = ensemble nommé de permissions ; **attribution** = compte × rôle × portée ; **permissions effectives** =
   union des attributions ; l'aperçu dit **pourquoi** (quelle attribution) une capacité est accordée ou refusée.
 - **Point d'application** : le crochet `guardApi` du module `access` (appelé pour tout appel d'API, après la
-  validation des paramètres ; une erreur `FORBIDDEN` dit quelle permission manque ; une panne refuse l'appel). Les
-  écritures qui ne passent pas par le dispatcher (application d'un connecteur, d'une extension, d'un import par les
-  services du noyau) relèvent d'un second point de contrôle dans les services : le **proposer** à la coordination
-  (moment B), ne pas modifier les services.
+  validation des paramètres ; une erreur `FORBIDDEN` dit quelle permission manque ; toute autre erreur d'un contrôle
+  est une panne, rendue `INTERNAL`, et refuse l'appel). **Appels imbriqués** : un module qui appelle l'API
+  (`ctx.app.call`, par exemple les 16 appels du module Extensions) passe par les mêmes contrôles, sans marque
+  « interne » ; un module qui agit pour le compte courant n'a pas plus de droits que lui (test
+  `tests/integration/api-guard.test.ts`). Si une lecture interne légitime doit échapper au contrôle, le **proposer**
+  à la coordination, jamais la contourner. Les écritures qui ne passent pas par le dispatcher (application d'un
+  connecteur, d'une extension, d'un import par les services du noyau) relèvent d'un second point de contrôle dans les
+  services : le **proposer** à la coordination (moment B), ne pas modifier les services.
+- **Courtier des extensions à code (chantier N)** : ses lectures passent par le dispatcher, donc par votre contrôle ;
+  l'accord des permissions d'une extension reste à N. Publiez un **modèle de portée unique** (espace, projet, type,
+  objet) dans `src/core/access/**` : N le reprendra pour l'octroi par rôles (lot X3) au lieu d'en concevoir un
+  second.
 - **Passage en espace d'équipe** : action explicite du propriétaire ; il devient le premier compte administrateur ;
   le refus par défaut s'applique alors. Retour au mode individuel : à concevoir (sans perte de l'historique).
 - **Compte courant sur un poste** avant le point de synchronisation (C3) : choix du compte et, si retenu,
@@ -104,8 +126,16 @@ coordinateur ».
 ## Critères de validation
 
 - Unitaires : refus par défaut ; union des attributions ; portées espace, projet, type, objet ; règle explicite ;
-  préréglages copiés puis modifiés ; catalogue couvrant **toutes** les méthodes de `API_PARAM_SCHEMAS` (test qui
-  échoue si une méthode n'a pas de règle de portée).
+  préréglages copiés puis modifiés ; catalogue couvrant **toutes** les méthodes de `API_PARAM_SCHEMAS` : chaque
+  méthode reçoit une règle, précisée ou par défaut (RC-03) ; le test liste pour information les méthodes sous la
+  règle par défaut et **n'échoue pas** quand un autre chantier ajoute une méthode.
+- Secrets : **aucun secret ni empreinte d'authentification** (mot de passe, jeton) dans un export, une sauvegarde ou
+  un historique lisible ; l'export et la sauvegarde copient aujourd'hui toutes les tables des modules
+  (`src/backend/modules/backup/export.ts`) : si K stocke une empreinte dans l'espace, demander à la coordination un
+  crochet d'exclusion (fichier de la coordination), ne pas modifier la sauvegarde.
+- Audit lisible : les libellés des événements du module `access` dans le journal (`JournalPage.tsx`,
+  `history-text.ts`, fichiers de la coordination) sont pré-inscrits par la coordination ; un libellé manquant est une
+  demande.
 - Intégration : mode individuel inchangé ; mode équipe : chaque préréglage accepte et refuse ce qu'il doit, sur les
   API réelles ; refus tracés ; persistance après réouverture ; migration additive.
 - e2e `tests/e2e/access*.spec.ts` (Electron réel) : passage en équipe → rôle personnalisé → attribution → changement

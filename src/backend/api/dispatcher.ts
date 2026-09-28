@@ -61,8 +61,17 @@ export class ApiDispatcher {
         },
       };
     }
+    for (const guard of this.guards) {
+      try {
+        await guard({ method, params: parsed.data });
+      } catch (e) {
+        // Refus explicite (PosError) rendu tel quel ; toute autre erreur d'un contrôle est une panne : INTERNAL, refus.
+        if (PosError.is(e)) return { ok: false, error: e.toData() };
+        console.error(`[api] contrôle d'accès ${method}`, e);
+        return { ok: false, error: { code: 'INTERNAL', message: 'Le contrôle des droits a échoué : l’opération est refusée.', details: { message: e instanceof Error ? e.message : String(e) } } };
+      }
+    }
     try {
-      for (const guard of this.guards) await guard({ method, params: parsed.data });
       const data = await (handler as (p: unknown) => unknown)(parsed.data);
       return { ok: true, data: data === undefined ? null : data };
     } catch (e) {
