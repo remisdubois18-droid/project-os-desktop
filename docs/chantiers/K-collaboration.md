@@ -367,6 +367,13 @@ K-3 à K-5 sont **de la conception seulement**.
   extension native (type cr-sqlite), services de synchronisation de bases (type ElectricSQL, PowerSync). Écartées pour
   le modèle principal pour les motifs ci-dessus ; un moteur CRDT reste envisageable pour l'édition simultanée d'un
   texte long (notes de réunion), après revue de licence.
+- **Hébergement** (R-22, décision du propriétaire, `REP-20260928-0934-R-22` ; `conception/COLLABORATION.md` §3.1) :
+  un seul logiciel de point de synchronisation, installable là où la personne ou l'équipe le décide (poste, serveur
+  local, cloud de son choix, exploitant de son choix) ; aucun service géré par l'éditeur, aucun fournisseur ni
+  abonnement imposé ; le protocole ci-dessus ne dépend d'aucun service propre à un hébergeur (HTTPS, stockage SQLite ou
+  base standard) ; profils d'hébergement décrits par leurs faits (localisation, sécurité, conservation) et présentés
+  avant le choix ; états « conçu », « testé », « vérifié » comme les connecteurs ; passage d'un hébergement à l'autre
+  explicite et réversible (lot C7). Aucune compatibilité promise avec un hébergeur non testé.
 - **Droits hors ligne** : le poste garde une copie des rôles et attributions (les tables `access_*` sont répliquées) ;
   la décision locale est la même que celle de l'autorité ; un droit retiré s'applique à la reconnexion (opérations
   refusées, conservées, présentées).
@@ -467,7 +474,7 @@ decision,presets,index}.ts` ; `src/backend/modules/access/{index,migrations,serv
 - Windows : rien de ce lot n'y est vérifié.
 
 **Décisions encore ouvertes** : K-1 à K-7 (coordination) ; ADR-K1 à K-5 à consigner ; du propriétaire : aucune
-nouvelle (R-22 reste ouverte pour l'hébergement cloud ; le rattachement ressources ↔ comptes, R-12, reste ouvert).
+nouvelle (R-22 répondue le 2026-09-28, `REP-20260928-0934-R-22`, prise en compte dans ADR-K3 ; le rattachement ressources ↔ comptes, R-12, reste ouvert).
 
 ### 2026-09-28T10:05Z — Relance 1 faite — commit `94d2f44`
 
@@ -516,3 +523,8 @@ nouvelle (R-22 reste ouverte pour l'hébergement cloud ; le rattachement ressour
 
 **Questions** : aucune nouvelle.
 
+### 2026-09-28T10:10Z — LIV-20260928-0950-K reçu
+
+- R-22 répondue : ADR-K3 complétée (hébergement au choix, aucun service de l'éditeur ni abonnement imposé) ; mention
+  « R-22 reste ouverte » remplacée. R-31 : rien à faire tant que les méthodes de M (P3, P4) n'existent pas ; leur
+  précision (libellé, portée espace, écriture) viendra sur demande de M ou de la coordination.
