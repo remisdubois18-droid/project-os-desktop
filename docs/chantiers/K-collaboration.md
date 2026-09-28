@@ -555,3 +555,41 @@ nouvelle (R-22 répondue le 2026-09-28, `REP-20260928-0934-R-22`, prise en compt
   (R1-K-11 : 09:44Z et 09:49Z, heures des commits `e9dd304` et `b632831`).
 - Reste à faire : R1-K-1 (bloquant), R1-K-2 à R1-K-6, mineurs R1-K-7 à R1-K-12.
 
+### 2026-09-28T10:30Z — Relance 2 faite — commit `24f1043`
+
+- Voir la section « Relance 2 » ci-dessous.
+
+## Relance 2 (LIV-20260928-1025-K) — compte rendu — 2026-09-28
+
+**Fait** (fichiers attribués seulement) :
+- **R1-K-1 (bloquant)** : `assertManageable` exige aussi un compte **actif** détenant « toutes les capacités » sur tout
+  l'espace, sans règle ; il couvre le retrait d'une attribution, la désactivation et la modification des permissions
+  d'un rôle. Message, ADR-K1, ADR-K2 et `notices` mis à jour.
+- **R1-K-2** : renommer un autre compte, ou se renommer en détenant une règle `@moi`, exige « toutes les capacités » sur
+  tout l'espace (option (a) retenue par la coordination ; (b) relève de R-12, non fait).
+- **R1-K-3** : règle `path` : chemin réel relatif au dossier de l'espace (`relativeToWorkspace`), identifiants sans
+  casse, refus prudent hors de `files/`, avec `..`, identifiant inconnu ou sans identifiant ; l'accord « n'importe
+  quelle portée » ne s'applique plus à une cible non résolue.
+- **R1-K-4** : `documents.inspectFile` suit la même règle pour un fichier de l'espace ; un fichier hors de l'espace
+  (import de modèle) reste examinable.
+- **R1-K-5, R1-K-6, R1-K-8** : `filterResult` filtre `history.list`, `portfolio.targets`, et garde dans `projects.list`
+  un projet où le compte a une lecture de type ou d'objet ; limite écrite pour `portfolio.dependencies`.
+- **R1-K-7, R1-K-9, R1-K-10** : écrits dans l'ADR-K1 et l'ADR-K2, et dans les limites de l'aperçu.
+- **R1-K-11** : heures du journal corrigées (09:44Z et 09:49Z) ; heures lues par `date -u` au moment d'écrire.
+- **R1-K-12** : assertion e2e sur l'affichage des limites de l'aperçu (`tests/e2e/access.spec.ts`).
+
+**Vérifié** (Linux, après fusion de `9ff246b`) : `npm run verify` vert : typecheck, frontières et contrôle statique
+conformes ; vitest **839 réussis**, 4 ignorés ; Playwright **52 réussis**. Les essais R0 à R9 de la revue sont repris
+dans `tests/integration/access-review-r1.test.ts` (11 tests) avec les résultats attendus après correction. Ce fichier
+a été copié du fichier texte de la revue, puis modifié : résultats attendus corrigés et une ligne de journalisation
+ajustée (erreur de type sur `TemplateSlot.name`). Autres tests : `access.test.ts` (message d'anti-blocage),
+`access-delegation.test.ts` (fichier sans identifiant : refus prudent), `tests/unit/access.test.ts` (chemins prudents,
+casse, fichier hors de l'espace à examiner).
+
+**Limites** : les ouvertures de modèles de documents par `shell.openPath` exigent désormais une lecture sur tout
+l'espace, sauf si le modèle est connu de l'historique ; les dépendances d'un projet lisible peuvent nommer des objets
+d'autres projets ; limites R1-K-7 et R1-K-9 écrites ; le choix du compte n'est toujours pas authentifié ; Windows non
+vérifié.
+
+**Questions** : aucune nouvelle. C3 n'est pas commencé : il attend l'intégration de cette relance.
+
