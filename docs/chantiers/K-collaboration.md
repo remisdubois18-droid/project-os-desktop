@@ -993,3 +993,46 @@ vérifié.
 - Revue `2026-09-28-moment-C-mission2r2-K.md` : « intégrable avec réserves écrites ». À traiter : M2R2-K-2 (décision :
   aucune résolution de nom en clair), M2R2-K-5 (décision : règle unique `isLoopbackHost` de M), M2R2-K-3 (décision :
   crochet du module d'abord pour `recordings.*`), M2R2-K-1 (tests des mutations survivantes).
+
+### 2026-09-28T15:48Z — Relance 3 de la mission 2 faite — commit `4724c48`
+
+## Relance 3 de la mission 2 (LIV-20260928-1450-K) — compte rendu — 2026-09-28
+
+**UC couverts** : UC-36 (permissions des enregistrements), UC-42 (point de synchronisation).
+
+**Fait** :
+1. **M2R2-K-2** (décision) : une liaison en clair n'utilise aucune résolution de nom. `localhost` est contacté par
+   `127.0.0.1` (`plainLocalhostTarget`, `plainLocalhostFetch` du module `sync`, par `node:http` : le `fetch` du poste
+   ne garde pas l'en-tête `Host`), en-tête `Host` inchangé ; l'échange reste borné par `boundedFetch` (M). Les autres
+   adresses admises en clair sont des littéraux IP (aucune résolution). HTTPS inchangé.
+2. **M2R2-K-5** (décision) : `isLiteralLoopback` retirée ; « ce poste » = `isLoopbackHost` de M, par `checkEndpoint`
+   (`endpoint.ts` non modifié). `checkBoundAddress` inchangée (réutilisera `addresses.ts` de N plus tard).
+3. **M2R2-K-3** (décision) : règle de cible `moduleEntity` (`core/access/targets.ts`) pour `recordings.transcript`,
+   `previewSend`, `previewExtraction`, `sendAllowed`, `transcribe`, `extractActions` : crochet du module d'abord
+   (réunion), avec le seul paramètre de la règle, puis l'historique. Fiche corrigée (compte rendu du complément, ADR-K2).
+4. **M2R2-K-1** : tests des survivantes.
+
+**Vérifié** :
+- `npm run verify` vert après fusion de `66f22b3` : vitest **1150 réussis**, 4 ignorés (110 fichiers) ; Playwright
+  **59 réussis**.
+- Tests ajoutés :
+  - `tests/integration/sync-review-m2r2.test.ts` : W3 (résolveur simulé, tout nom vers l'adresse externe : aucun jeton
+    hors du poste, `localhost` arrive sur la boucle avec `Host: localhost:<port>`), W10 (purge appelée :
+    `[403, 403, 429, 200]`), W11 (`main.ts`, `localhost` résolu hors de la boucle : sortie 2) ;
+  - `tests/unit/sync-point.test.ts` : `127.evil.exemple`, `127.0.0.1.nip.io` refusés ; cas de `plainLocalhostTarget` ;
+  - `access-review-m2r1.test.ts` : compte limité au type « action » de Bêta : Bêta dans sa liste et nommé dans le refus ;
+  - `access-recordings.test.ts` : transcription en mode équipe (Lou : 1 audio ; Rémi et Max : 0) ; W9 (Obé, Tya :
+    permis ; permission sur une autre réunion : refus) ;
+  - `tests/unit/access.test.ts` : `moduleEntity`, seul paramètre transmis au crochet.
+- Mutations rejouées localement (puis annulées) : `localhost` par le `fetch` ordinaire, appel de la purge retiré, appel
+  de `checkBoundAddress` retiré, `moduleEntity` remplacé par `entity`, visibilité sans `readsWithin` : **toutes
+  détectées**. Le motif `127` non ancré est désormais dans `endpoint.ts` (M) ; les nouveaux cas de `sync-point`
+  le couvrent pour le point.
+
+**Limites** :
+- Le serveur (`main.ts`) écoute encore sur l'hôte donné, résolu par le système ; `checkBoundAddress` refuse ensuite
+  une adresse liée hors de la boucle (W11).
+- Résolveur réel non essayé (simulé dans le processus) ; Windows et macOS non vérifiés.
+- M2R2-K-4 (jeton d'accord au porteur) : signal pour M, rien chez K.
+
+**Questions** : aucune nouvelle.
