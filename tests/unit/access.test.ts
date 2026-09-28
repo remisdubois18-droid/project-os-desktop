@@ -21,6 +21,7 @@ import {
   canDelegate,
   heldPermissions,
   scopeContains,
+  scopeCovers,
   type AccessState,
   type CallTarget,
   type TargetLookup,
@@ -283,6 +284,19 @@ describe('cible : crochet de module (K-3) et chemins de fichiers', () => {
     expect(seen[0]).toEqual({ recordingId: 'rec' });
     // Module muet : historique, comme une entité ordinaire.
     expect(resolveCallTarget(rule, 'recordings.transcribe', { recordingId: 'orphan' }, withHistory)).toEqual({ projectId: P2, objectId: 'orphan' });
+  });
+  it('réponse du module qui contredit le projet de l’objet (M2R3-K-2, X6) : cible prudente ; projet inconnu : ignorée (M2R3-K-4)', () => {
+    const rule = RULES.get('recordings.previewSend')!.target;
+    const answer = (found: { projectId: string | null; objectId?: string }): TargetLookup => ({ ...lookup, projectOfEntity: (id) => (id === 'rec' ? P1 : null), moduleTarget: () => found });
+    // Objet de P1 annoncé sous P2 : tout l'espace (seule une permission sur tout l'espace s'applique).
+    const contradiction = resolveCallTarget(rule, 'recordings.previewSend', { recordingId: 'rec' }, answer({ projectId: P2, objectId: ID }));
+    expect(contradiction).toEqual({ projectId: null, unresolved: ID });
+    expect(scopeCovers({ kind: 'object', objectId: ID }, contradiction)).toBe(false);
+    expect(scopeCovers({ kind: 'project', projectId: P2 }, contradiction)).toBe(false);
+    expect(scopeCovers({ kind: 'workspace' }, contradiction)).toBe(true);
+    // Projet inconnu : la réponse du module est ignorée, l'historique décide.
+    expect(resolveCallTarget(rule, 'recordings.previewSend', { recordingId: 'rec' }, answer({ projectId: 'inconnu', objectId: ID }))).toEqual({ projectId: P1, objectId: 'rec' });
+    expect(resolveCallTarget(rule, 'recordings.previewSend', { recordingId: 'zz' }, answer({ projectId: 'inconnu' }))).toMatchObject({ projectId: null, unresolved: 'zz' });
   });
   it('fichier : projet de l’élément du chemin, sinon espace', () => {
     const rule = RULES.get('shell.openPath')!.target;

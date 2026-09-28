@@ -106,3 +106,43 @@ test('lot X3 : accord des propositions, du fichier choisi et des hôtes ; plafon
   await shot(page, 'extensions-x3-02-politique');
   await app.close();
 });
+
+test('M2R1-N-2 : « déjà accordée » et « Reconduire » affichent « origine (local) » (M2R2-N-1, essai du relecteur)', async () => {
+  const s = sandbox();
+  const key = publisherKey();
+  const network = { hosts: [{ url: 'https://api.exemple.org' }, { url: 'https://nas.exemple.lan', local: true }] };
+  const common = { id: 'exemple.textes', name: 'Textes', permissions: ['network.hosts'], network };
+  const v1 = buildCodeExtension(join(s.root, 'v1.posext'), 'return 1;', { ...common, sign: { key, publisher: 'Éditeur' } });
+  const v2 = buildCodeExtension(join(s.root, 'v2.posext'), 'return 2;', { ...common, version: '1.1.0', sign: { key, publisher: 'Éditeur' } });
+  const commonB = { ...common, id: 'exemple.textes_b', name: 'Textes B' };
+  const b1 = buildCodeExtension(join(s.root, 'b1.posext'), 'return 1;', commonB);
+  const b2 = buildCodeExtension(join(s.root, 'b2.posext'), 'return 2;', { ...commonB, version: '1.1.0' });
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Textes');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Textes'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  const hosts = ['https://api.exemple.org', { origin: 'https://nas.exemple.lan', local: true }];
+  const i1 = await api<{ checksum: string }>(page, 'extensions.inspect', { path: v1 });
+  await api(page, 'extensions.install', { path: v1, checksum: i1.checksum, grants: [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts }] });
+  const ib1 = await api<{ checksum: string }>(page, 'extensions.inspect', { path: b1 });
+  await api(page, 'extensions.install', { path: b1, checksum: ib1.checksum, acceptUnsigned: true, grants: [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts }] });
+  const attendu = 'tout l’espace ; hôtes : https://api.exemple.org, https://nas.exemple.lan (local)';
+
+  await nav(page, 'Extensions');
+  // Mise à jour signée par la même clé, déclaration inchangée : « déjà accordée : … ».
+  await stubOpenDialog(app, v2);
+  await page.getByRole('button', { name: 'Installer une extension…' }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  await expect(dialog.getByLabel('Accord des permissions')).toContainText(`déjà accordée : ${attendu}`);
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Mise à jour non signée d'une extension non signée : aucune identité commune, reconduction explicite.
+  await stubOpenDialog(app, b2);
+  await page.getByRole('button', { name: 'Installer une extension…' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  await expect(dialog.getByLabel('Accords à reconduire')).toContainText(`Reconduire « network.hosts » — ${attendu}`);
+  await app.close();
+});

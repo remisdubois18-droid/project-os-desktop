@@ -27,10 +27,13 @@ export function serializeGrantHosts(hosts: ExtensionGrantHost[]): string {
 }
 
 /**
- * Origines accordées « non local » que la version `manifest` déclare « hôte local » : élargissement qui exige un
- * nouvel accord explicite (l'accord existant n'est pas reconduit).
+ * Origines accordées que le paquet `next` déclare « hôte local » alors que la version EN SERVICE (`inService`) ne les
+ * déclare pas « local » (déclarées non locales, ou non déclarées) : élargissement qui exige un nouvel accord explicite
+ * de `network.hosts`, même si un accord « local » ancien existe (décision M2R1-N-1, cas A7). Déclaration inchangée :
+ * rien (cas A8). Version en service illisible ou absente : aucune déclaration n'est présumée « local ».
  */
-export function widenedOrigins(manifest: ExtensionManifest, hosts: ExtensionGrantHost[] | null): string[] {
-  const declared = new Map((manifest.network?.hosts ?? []).map((h) => [h.origin, h.local]));
-  return (hosts ?? []).filter((h) => !h.local && declared.get(h.origin) === true).map((h) => h.origin);
+export function widenedOrigins(inService: ExtensionManifest | null, next: ExtensionManifest, hosts: ExtensionGrantHost[] | null): string[] {
+  const before = new Map((inService?.network?.hosts ?? []).map((h) => [h.origin, h.local]));
+  const after = new Map((next.network?.hosts ?? []).map((h) => [h.origin, h.local]));
+  return (hosts ?? []).filter((h) => after.get(h.origin) === true && before.get(h.origin) !== true).map((h) => h.origin);
 }

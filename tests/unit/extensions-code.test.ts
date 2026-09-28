@@ -361,3 +361,69 @@ describe('plan d’installation : contenu actif signalé par L, quel que soit le
     }
   });
 });
+
+describe('textes d’accord : « origine (local) » (M2R1-N-2) ; message de durée neutre sans mesure (M2R1-N-5)', () => {
+  it('grantText et grantHostsText ; drapeau « calcul » seulement après une pause mesurée', async () => {
+    const { grantText, grantHostsText } = await import('../../src/core/extensions/permissions');
+    const hosts = [{ origin: 'https://a.exemple.org', local: false }, { origin: 'https://nas.exemple.lan', local: true }];
+    expect(grantHostsText(hosts)).toBe('https://a.exemple.org, https://nas.exemple.lan (local)');
+    expect(grantText({ scopeText: 'tout l’espace', hosts })).toBe('tout l’espace ; hôtes : https://a.exemple.org, https://nas.exemple.lan (local)');
+    expect(grantText({ scopeText: 'projet X', hosts: null })).toBe('projet X');
+    const { PausableDeadline } = await import('../../src/main/extension-host/deadline');
+    vi.useFakeTimers();
+    try {
+      const flags: string[] = [];
+      const unmeasured = new PausableDeadline(1000, (c) => flags.push(c), () => null, () => 0, 50);
+      unmeasured.start();
+      unmeasured.pause();
+      vi.advanceTimersByTime(1001);
+      let cpu: number | null = 0;
+      const measured = new PausableDeadline(1000, (c) => flags.push(c), () => cpu, () => 0, 50);
+      measured.start();
+      measured.pause();
+      cpu = 2;
+      vi.advanceTimersByTime(50);
+      // Pause mesurée puis reprise, et expiration hors pause (essai U5 de la revue) : « attente non comptée », pas « calcul ».
+      let now = 0;
+      cpu = 0;
+      const resumed = new PausableDeadline(1000, (c) => flags.push(c), () => cpu, () => now, 50);
+      resumed.start();
+      const resume = resumed.pause();
+      cpu = 0.3;
+      now = 5000;
+      resume();
+      now += 700;
+      vi.advanceTimersByTime(700);
+      // Mesure perdue pendant la pause : arrêt immédiat, par prudence.
+      cpu = 0;
+      const lost = new PausableDeadline(1000, (c) => flags.push(c), () => cpu, () => 0, 50);
+      lost.start();
+      lost.pause();
+      cpu = null;
+      vi.advanceTimersByTime(50);
+      expect(flags).toEqual(['elapsed', 'paused', 'paused', 'lost']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('élargissement jugé sur la version en service (M2R1-N-1 ; MQ2, MQ5)', () => {
+  it('non déclarée en service, déclarée non locale, version en service absente : élargie ; déjà locale : non', async () => {
+    const { widenedOrigins } = await import('../../src/backend/modules/extensions/grant-hosts');
+    const m = (hosts: { origin: string; local: boolean }[]) => ({ network: { hosts } }) as unknown as Parameters<typeof widenedOrigins>[1];
+    const A = 'https://a.exemple.org';
+    const B = 'https://b.exemple.org';
+    const next = m([{ origin: A, local: true }, { origin: B, local: true }]);
+    const granted = [{ origin: A, local: false }, { origin: B, local: true }];
+    // A non déclarée par la version en service (MQ2), B déclarée non locale : les deux élargies, accord local ou non.
+    expect(widenedOrigins(m([{ origin: B, local: false }]), next, granted)).toEqual([A, B]);
+    // Version en service absente ou illisible (MQ5) : aucune déclaration présumée « local ».
+    expect(widenedOrigins(null, next, granted)).toEqual([A, B]);
+    // Déjà « local » en service : rien (A8).
+    expect(widenedOrigins(m([{ origin: A, local: true }, { origin: B, local: true }]), next, granted)).toEqual([]);
+    // Le paquet ne déclare pas « local » : rien.
+    expect(widenedOrigins(null, m([{ origin: A, local: false }]), granted)).toEqual([]);
+    expect(widenedOrigins(null, next, null)).toEqual([]);
+  });
+});
