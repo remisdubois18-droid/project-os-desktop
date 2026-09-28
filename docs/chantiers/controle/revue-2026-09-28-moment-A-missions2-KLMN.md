@@ -13,7 +13,11 @@ Rapports publiés tels quels :
   résoudre » ;
 - `revues/2026-09-28-moment-A-missions2-KLMN-contre-revue.md` : contre-revue de la version 2 (constats A2b-*),
   verdict « chevauchement à résoudre » : 35 constats A2 (16 traités, 4 retirés, 15 en partie) et 14 nouveaux, surtout
-  des précisions de texte et des pré-câblages.
+  des précisions de texte et des pré-câblages ;
+- `revues/2026-09-28-moment-A-missions2-KLMN-levee.md` : vérification de levée de la version 3 (constats A2c-*) :
+  K, L, M « aucun chevauchement trouvé » ; N « chevauchement à résoudre » pour la seule partie `data.write` au-delà de
+  la création (A2c-2) ; correction de `copyFileAtomic` demandée (A2c-1). Corrections faites ci-dessous (« Suites de la
+  vérification de levée ») ; la partie concernée de N est restreinte à la création (P-4).
 
 Les brouillons relus sont publiés à côté (`revues/2026-09-28-missions2-brouillon-v1.md` et `-v2.md` ; les rapports
 les citent sous leur nom de travail `scratchpad/gen/missions2.md` et `missions2-v2.md`). La version 3 ci-dessous applique chaque correction de la contre-revue (tableau en fin de document). Les missions ne
@@ -84,15 +88,25 @@ sont lancées qu'après une vérification indépendante de cette version (levée
 - **D2-7 — Transcription (A2b-M-2)** : les types existants de `src/core/providers/catalog.ts` (`TranscriptionRequest`,
   segments, résultat ; fournisseurs `transcription-local`, `transcription-external`) sont étendus, jamais réécrits
   ailleurs ; l'envoi à un moteur externe est une méthode `providers.*` de M (par exemple `providers.transcribe`),
-  appelée par `recordings` via le dispatcher ; l'accord donné pour chaque envoi est tracé par `recordings`.
-- **D2-8 — Application par politique des écritures d'extension (A2b-N-1)** : **hors mission 2**. Toute écriture d'une
-  extension est une proposition dans cette mission ; l'application par politique attend une liste commune des
+  appelée par `recordings` via le dispatcher ; l'accord donné pour chaque envoi est tracé par `recordings`. Cette
+  méthode ne reçoit qu'une **référence d'enregistrement** (jamais un chemin libre) et **refuse** tout appel sans un
+  accord tracé pour cet envoi (jeton ou empreinte émis par `recordings`) : un appel direct sans accord est refusé
+  (test ; A2c-3). Une transcription longue dépasse la limite de texte de `providers.run` (20 000 caractères) : le
+  contrat de P5 est étendu par M (limite ou découpage), les doublons sont contrôlés par `recordings`, jamais une
+  seconde logique d'extraction (A2c-4).
+- **D2-8 — Écritures d'extension (A2b-N-1, A2c-2)** : dans cette mission, `data.write` = **propositions de création**
+  par `proposals.create` seulement (le mécanisme du noyau, `UC33.propositions-noyau`) ; `sourceKind` (`extension`) et
+  `sourceId` fixés par le courtier, jamais par l'extension ; modification, transition et suppression par une extension
+  **refusées** avec un message clair ; aucune autre forme de proposition dans le module Extensions ; libellé et
+  description de `data.write` alignés. Une proposition de modification demanderait d'abord un pré-câblage du noyau par
+  la coordination. **Application par politique : hors mission 2** ; l'application par politique attend une liste commune des
   opérations sensibles (RC-04), désignée par la coordination (écart EC-47), pour ne pas écrire une deuxième liste à
   côté de celle des connecteurs (`src/core/connectors/policy.ts`, M).
 - **D2-9 — Mode équipe des permissions X3 (A2b-N-2 ; R-29, décision déléguée)** : les permissions de la mission 2 de N
   (`data.write` en propositions, `files.choose`, `network.hosts`) restent accordées au niveau de l'espace, comme X2 ;
   en mode équipe, l'écran d'accord affiche la limite « accord valable pour tous les postes de l'espace » ; l'accord
-  propre au poste attend EC-46. Choix réversible, à revoir avec EC-46.
+  propre au poste attend EC-46. Choix réversible, à revoir avec EC-46 ; écrit comme suite de R-29 dans
+  `docs/coordination/REGISTRE_DECISIONS.md` (A2c-5).
 - **D2-10 — Précisions des capacités (A2-K-9, A2b-K-1)** : les méthodes de conservation de M (`recordings.setRetention`,
   `recordings.applyRetention` : noms fixés ici) demandent une précision de K (« administration », portée espace) ; la
   mission 2 de M n'est intégrée qu'avec cette précision (relance nommée de K après la poussée de M) ; M les teste en
@@ -171,7 +185,9 @@ sont lancées qu'après une vérification indépendante de cette version (levée
      explicite tracée (`recordings.setRetention`, `recordings.applyRetention`, D2-10) ; stockage selon D2-2 (taille
      maximale fixée et affichée) ; import d'un fichier audio existant (pour tester sans micro).
   2. Transcription selon D2-7 : types de `catalog.ts` étendus ; moteurs **simulés** local et externe pour les tests ;
-     moteur externe par une méthode `providers.*` appelée par le dispatcher, avec accord à chaque envoi ; moteur local
+     moteur externe par une méthode `providers.*` appelée par le dispatcher, avec accord à chaque envoi (référence
+     d'enregistrement seulement, refus sans accord tracé) ; transcription longue : contrat de P5 étendu (limite ou
+     découpage) ; moteur local
      seulement décrit (« conçu ») tant qu'aucun composant n'est évalué (licence, taille) : l'écran le signale.
   3. Extraction d'actions depuis une transcription par l'assistant « Réunion — actions » existant (P5) : propositions du
      noyau seulement (D2-6), doublons signalés, aucune seconde logique d'extraction.
@@ -193,8 +209,9 @@ sont lancées qu'après une vérification indépendante de cette version (levée
 - **Préalables** : relance 3 de N intégrée ; K intégré avant le point 4.
 - **UC** : UC-38.
 - **Contenu** :
-  1. `data.write` : toute écriture d'une extension est une **proposition** (D2-8), créée par le dispatcher
-     (`ctx.app.call`, D2-6), sous le contrôle d'accès de K ; application par politique hors mission.
+  1. `data.write` : **propositions de création** seulement (D2-8), par `proposals.create` appelé par le dispatcher
+     (`ctx.app.call`, D2-6), sous le contrôle d'accès de K ; `sourceKind` et `sourceId` fixés par le courtier ;
+     modification, transition, suppression refusées avec un message clair ; application par politique hors mission.
   2. `files.choose` : par la méthode existante `shell.chooseFile` (aucun nouveau dialogue) ; contenu remis en lecture
      seule, borné ; chemins contrôlés avec `src/backend/util/paths.ts` ; libellé de la permission aligné (« Lire »).
   3. `network.hosts` : hôtes déclarés et accordés ; adresse analysée par `checkEndpoint`, `originOf`, `hostOf` (D2-1),
@@ -238,6 +255,18 @@ sont lancées qu'après une vérification indépendante de cette version (levée
 | A2b-N-1 | D2-8 : application par politique hors mission ; EC-47 |
 | A2b-N-2 | D2-9 ; point 4 reformulé |
 | A2 partiels (L-6, M-7, N-1, N-4, N-6, N-7) | Critères et contenus complétés (licences, rejeux, libellé « Lire », D-08, adresse résolue, X4) |
+
+## Suites de la vérification de levée (A2c)
+
+| Constat | Traitement |
+|---|---|
+| A2c-1 | `copyFileAtomic` corrigée : temporaire propre à chaque appel, publication par lien physique sans jamais remplacer (repli contrôlé si le système de fichiers n'a pas de liens physiques), `maxBytes` invalide refusé, droits posés avant publication ; tests : deux copies simultanées, limite exacte, cible apparue pendant la copie (les deux premiers échouent sur la version précédente) |
+| A2c-2 | D2-8 et point 1 de N : création seulement, `sourceKind` et `sourceId` fixés par le courtier, autres écritures refusées ; ligne `UC38.extensions-x3` précisée |
+| A2c-3, A2c-4 | D2-7 et mission de M précisées (référence d'enregistrement, refus sans accord tracé ; limite de texte de P5 étendue par M) |
+| A2c-5 | EC-04 attribué à M (mission 2) ; ligne `UC40.fournisseurs` mise à jour ; suite de R-29 (D2-9) écrite ; EC-46 et EC-47 : responsable coordination, sans ligne au registre (même pratique qu'EC-44 et EC-45) |
+| A2c-6 | À l'intégration de la mission 2 de N : fichier de la classification des adresses et `fetchFn` nommés et inscrits au registre (lecture par tous, responsable N) |
+| A2c-7 | `resolveMeetingsAccessTarget` n'était pas abandonné : attendait le crochet de K ; intégré avec K (EC-43 fermé). M n'en dépend pas (D2-2) |
+| A2c-8 | Aucune action (empreinte en flux de la sauvegarde : progression et annulation propres) |
 
 ## Non vérifié
 

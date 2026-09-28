@@ -56,6 +56,11 @@ describe('packs de méthode (UC-13)', () => {
     const last = (await app.call('history.list', { entityId: `${published.key}@${published.version}` })).find((e) => (e.data as { forArchive?: string } | null)?.forArchive);
     expect(last?.data).toMatchObject({ forArchive: archive, summary: `Version 1.0.0 exportée pour l’archive partage.posext (${archive})` });
     await expect(app.call('studio.exportPack', { key: published.key, version: published.version, path: join(env.root, 'x.json'), forArchive: 'relatif.posext' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Jamais dans l'espace, même avec remplacement demandé : la base n'est pas remplacée (R3-K-2).
+    const base = join(env.workspacesDir, 'source', 'workspace.sqlite');
+    const before = readFileSync(base).subarray(0, 15).toString('latin1');
+    await expect(app.call('studio.exportPack', { key: published.key, version: published.version, path: base, overwrite: true })).rejects.toMatchObject({ code: 'VALIDATION', details: { path: base } });
+    expect(readFileSync(base).subarray(0, 15).toString('latin1')).toBe(before);
 
     await switchTo('cible');
     const preview = await app.call('studio.readPack', { path: file });
