@@ -10,7 +10,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { isUnscopedPermission } from '../../../core/extensions/permissions';
+import { grantHostsText, isUnscopedPermission } from '../../../core/extensions/permissions';
 import { RUN_OUTCOME_LABELS, RUN_OUTCOME_TONES } from './labels';
 
 const refreshOn = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'extension');
@@ -287,7 +287,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                   <td>{g.permission}</td>
                   <td>
                     {g.scopeText}
-                    {g.hosts && <div className="small">Hôtes : {g.hosts.map((h) => (h.local ? `${h.origin} (local)` : h.origin)).join(', ')}</div>}
+                    {g.hosts && <div className="small">Hôtes : {grantHostsText(g.hosts)}</div>}
                   </td>
                   <td className="small">
                     {formatDateTime(g.grantedAt)} par {g.grantedBy}

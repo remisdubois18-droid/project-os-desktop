@@ -40,6 +40,7 @@ interface Report {
   parallel: { outcome: string; message: string }[];
   sizes: Record<string, { outcome: string; length: number | null; message: string }>;
   choice: Record<string, { outcome: string; message: string; result?: { chosen: boolean; name: string; base64: string; waitedMs: number } | null; ms: number }>;
+  params: { outcome: string; message: string; result?: { gros: { ok: boolean; code?: string; message?: string }; suivant: { ok: boolean; code?: string } } };
   x3: { error?: string; outcome?: string; result?: Record<string, { ok: boolean; code?: string }>; proposals?: { sourceKind: string; status: string }[] };
   sessionFetch: string;
   sessionBlocked: number;
@@ -111,6 +112,7 @@ function expectExplicitFailure(report: Report): void {
   expect(report.parallel.every((p) => p.outcome === 'error' && /Exécution impossible/.test(p.message))).toBe(true);
   expect(report.x3.error).toBe('UNSUPPORTED');
   expect(Object.values(report.choice).every((c) => c.outcome === 'error' && /Exécution impossible/.test(c.message))).toBe(true);
+  expect(report.params.outcome).toBe('error');
 }
 
 function expectIsolatedSuite(report: Report): void {
@@ -168,6 +170,11 @@ function expectIsolatedSuite(report: Report): void {
   expect(calcul, JSON.stringify(calcul)).toMatchObject({ outcome: 'limit' });
   expect(calcul.message).toMatch(/Durée maximale/);
   expect(calcul.ms).toBeLessThan(25_000);
+  // M2R1-N-4 : paramètres de ~72 Ko en JSON : refus clair avant l'envoi, exécution terminée normalement.
+  expect(report.params, JSON.stringify(report.params)).toMatchObject({
+    outcome: 'completed',
+    result: { gros: { ok: false, code: 'limit', message: expect.stringContaining('Paramètres trop volumineux') }, suivant: { ok: false, code: 'permission' } },
+  });
   // Taille du résultat : 150 Kio accepté (message de fin borné par sa propre limite), 300 Kio refusé à la limite.
   expect(report.sizes.moyen).toMatchObject({ outcome: 'completed', length: 150 * 1024 });
   expect(report.sizes.gros).toMatchObject({ outcome: 'limit', length: null });
