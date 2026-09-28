@@ -97,13 +97,17 @@ export function ScopeFields({
 export interface GrantDraft {
   scope: ScopeDraft;
   hosts: string[];
+  /** Origines (déclarées « hôte local ») pour lesquelles l'accès au réseau local est accordé explicitement. */
+  localHosts: string[];
 }
 
-export const EMPTY_GRANT: GrantDraft = { scope: EMPTY_SCOPE, hosts: [] };
+export const EMPTY_GRANT: GrantDraft = { scope: EMPTY_SCOPE, hosts: [], localHosts: [] };
 
 /** Accord à envoyer, ou `null` tant qu'il est incomplet (aucune portée ni aucun hôte par défaut). */
-export function toGrant(permission: string, d: GrantDraft): { permission: string; scope: AccessScope; hosts?: string[] } | null {
-  if (permission === 'network.hosts') return d.hosts.length ? { permission, scope: { kind: 'workspace' }, hosts: d.hosts } : null;
+export function toGrant(permission: string, d: GrantDraft): { permission: string; scope: AccessScope; hosts?: { origin: string; local: boolean }[] } | null {
+  if (permission === 'network.hosts') {
+    return d.hosts.length ? { permission, scope: { kind: 'workspace' }, hosts: d.hosts.map((origin) => ({ origin, local: d.localHosts.includes(origin) })) } : null;
+  }
   if (isUnscopedPermission(permission)) return { permission, scope: { kind: 'workspace' } };
   const scope = toScope(d.scope);
   if (!scope || (permission === 'data.write' && scope.kind === 'object')) return null;
@@ -138,15 +142,35 @@ export function GrantFields({
       <fieldset className="extension-scope" aria-label="Hôtes accordés">
         <legend className="small">Hôtes joints (HTTPS seulement ; aucun identifiant de l’application n’est transmis)</legend>
         {declaredHosts.map((h) => (
-          <label key={h.origin} className="extension-host">
-            <input
-              type="checkbox"
-              checked={value.hosts.includes(h.origin)}
-              onChange={(e) => onChange({ ...value, hosts: e.target.checked ? [...value.hosts, h.origin] : value.hosts.filter((x) => x !== h.origin) })}
-            />{' '}
-            {h.origin}
-            {h.local && <span className="text-warning"> — hôte local (poste ou réseau local)</span>}
-          </label>
+          <div key={h.origin} className="extension-host">
+            <label>
+              <input
+                type="checkbox"
+                checked={value.hosts.includes(h.origin)}
+                onChange={(e) =>
+                  onChange({
+                    ...value,
+                    hosts: e.target.checked ? [...value.hosts, h.origin] : value.hosts.filter((x) => x !== h.origin),
+                    localHosts: e.target.checked ? value.localHosts : value.localHosts.filter((x) => x !== h.origin),
+                  })
+                }
+              />{' '}
+              {h.origin}
+              {h.local && <span className="text-warning"> — déclaré hôte local (poste ou réseau local)</span>}
+            </label>
+            {h.local && (
+              // Accès au réseau local : accord distinct et explicite (M2-N-1), jamais coché par défaut.
+              <label className="small extension-host-local">
+                <input
+                  type="checkbox"
+                  disabled={!value.hosts.includes(h.origin)}
+                  checked={value.localHosts.includes(h.origin)}
+                  onChange={(e) => onChange({ ...value, localHosts: e.target.checked ? [...value.localHosts, h.origin] : value.localHosts.filter((x) => x !== h.origin) })}
+                />{' '}
+                Accorder l’accès au réseau local pour {h.origin}
+              </label>
+            )}
+          </div>
         ))}
       </fieldset>
     );
@@ -263,7 +287,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                   <td>{g.permission}</td>
                   <td>
                     {g.scopeText}
-                    {g.hosts && <div className="small">Hôtes : {g.hosts.join(', ')}</div>}
+                    {g.hosts && <div className="small">Hôtes : {g.hosts.map((h) => (h.local ? `${h.origin} (local)` : h.origin)).join(', ')}</div>}
                   </td>
                   <td className="small">
                     {formatDateTime(g.grantedAt)} par {g.grantedBy}

@@ -13,3 +13,4 @@
 .extension-result { max-height: 320px; overflow: auto; background: var(--surface-2); padding: 8px; }
 .extensions .extension-policy { margin-top: 24px; padding: 12px; }
 .extension-host { display: block; margin: 4px 0; }
+.extension-host-local { display: block; margin: 2px 0 4px 24px; }

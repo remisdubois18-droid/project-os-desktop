@@ -36,6 +36,7 @@ import type {
   ExtensionInspection,
   ExtensionCallRecord,
   ExtensionGrant,
+  ExtensionGrantHost,
   ExtensionManifest,
   ExtensionPermissionRequest,
   ExtensionPolicy,
@@ -101,6 +102,7 @@ import { ZipReader, ZipWriter } from '../../util/zip';
 import { workspacePaths } from '../../workspace/layout';
 import type { WorkspaceSession } from '../../workspace/session';
 import { RunBroker } from './broker';
+import { parseGrantHosts, serializeGrantHosts, widenedOrigins } from './grant-hosts';
 import { NO_HOST_STATUS, extensionHostFor } from './host-port';
 import { UNSIGNED, verifyExtensionSignature } from './signature';
 
@@ -176,7 +178,14 @@ interface CallRow {
 export interface GrantInput {
   permission: string;
   scope: AccessScope;
-  hosts?: string[] | undefined;
+  hosts?: (string | { origin: string; local?: boolean | undefined })[] | undefined;
+}
+
+/** Accord contrôlé : origines normalisées, chacune avec l'accès local accordé ou non (M2-N-1). */
+interface CheckedGrant {
+  permission: string;
+  scope: AccessScope;
+  hosts?: ExtensionGrantHost[];
 }
 
 interface ContributionRow {
@@ -418,6 +427,17 @@ export class ExtensionService {
         // Les accords existants ne sont pas « déjà accordés » pour ce paquet : ils sont à reconduire explicitement.
         for (const r of permissionRequests.requests) r.granted = false;
       }
+      // Origine accordée « non local » que cette version déclare « hôte local » (M2-N-1) : l'accord n'est pas reconduit,
+      // même signé par la même clé ; un nouvel accord explicite de `network.hosts` est exigé.
+      const widened = manifest.execution ? existingGrants.flatMap((g) => widenedOrigins(manifest, g.hosts)) : [];
+      if (widened.length > 0) {
+        findings.push({
+          severity: 'warning',
+          code: 'network_local_widened',
+          message: `Cette version déclare « hôte local » (accès au réseau local) une origine déjà accordée sans cet accès : ${[...new Set(widened)].join(', ')}. L’accord réseau en vigueur ne sera pas reconduit : l’accès à ces hôtes exige un nouvel accord explicite de « ${permissionDef('network.hosts')?.label ?? 'network.hosts'} ».`,
+        });
+        for (const r of permissionRequests.requests) if (r.permission === 'network.hosts') r.granted = false;
+      }
       const all = [...findings, ...plan.findings, ...signature.findings, ...permissionRequests.findings];
       const inspection: ExtensionInspection = {
         path: requireAbsolute(path, EXTENSION_PATH_EXAMPLE),
@@ -592,7 +612,7 @@ export class ExtensionService {
       if (inspection.requiresUnsignedConsent && p.acceptUnsigned !== true) {
         throw new PosError('VALIDATION', 'Extension non signée : son installation exige votre consentement explicite (elle sera marquée « non vérifiée »).');
       }
-      const grants: GrantInput[] = [];
+      const grants: CheckedGrant[] = [];
       for (const g of p.grants ?? []) grants.push(await this.checkGrant(manifest, g));
       const keep = new Set(p.keepGrants ?? []);
       // Paquet sans code : aucun accord ne peut être reconduit (R4-N-2), ils sont tous retirés.
@@ -607,6 +627,7 @@ export class ExtensionService {
       // qui ne sont pas reconduits explicitement.
       const mustDrop = !manifest.execution || (inspection.execution !== null && !a.identityShared);
       let dropped: ExtensionGrant[] = [];
+      let widenedDropped: string[] = [];
       const storedPath = this.storeArchive(manifest, a.bytes, inspection.checksum);
       const inService = this.row(manifest.id) ? this.versionRows(manifest.id).find((v) => v.version === manifest.version) : undefined;
       const now = this.s.now();
@@ -694,6 +715,13 @@ export class ExtensionService {
             .filter((id) => !manifest.execution || !keep.has(id))
             .map((id) => ({ id }) as ExtensionGrant);
         }
+        // Élargissement au réseau local d'une origine accordée (M2-N-1) : l'accord n'est jamais reconduit, même reconduit
+        // explicitement ou signé par la même clé ; évalué sur les accords en vigueur au moment de la transaction.
+        if (manifest.execution) {
+          widenedDropped = this.grantRows(manifest.id)
+            .filter((g) => g.revoked_at === null && !dropped.some((d) => d.id === g.id) && widenedOrigins(manifest, parseGrantHosts(g.hosts)).length > 0)
+            .map((g) => g.id);
+        }
         const current = this.row(manifest.id)!;
         const newest = compareSemver(manifest.version, current.current_version) >= 0;
         this.s.db.run(
@@ -729,7 +757,7 @@ export class ExtensionService {
               ? {
                   code: manifest.execution.entry,
                   acceptUnsigned: inspection.requiresUnsignedConsent,
-                  grantsKept: inspection.existingGrants.filter((g) => !dropped.some((d) => d.id === g.id)).map((g) => ({ id: g.id, permission: g.permission, scope: g.scopeText })),
+                  grantsKept: inspection.existingGrants.filter((g) => !dropped.some((d) => d.id === g.id) && !widenedDropped.includes(g.id)).map((g) => ({ id: g.id, permission: g.permission, scope: g.scopeText })),
                 }
               : {}),
           },
@@ -743,9 +771,11 @@ export class ExtensionService {
               ? 'mise à jour signée sans identité commune avec la version installée : accord non reconfirmé'
               : 'mise à jour non signée : accord non reconfirmé',
         );
+        this.revokeGrantRows(manifest.id, widenedDropped, 'origine désormais déclarée « hôte local » : nouvel accord explicite requis');
         for (const g of grants) this.insertGrant(manifest.id, manifest.version, g);
       });
       // Accords retirés : les exécutions en cours sont arrêtées, comme pour tout retrait (R2-N-2).
+      if (widenedDropped.length > 0 && dropped.length === 0) this.stopRuns(manifest.id, 'accord réseau non reconduit (hôte local)');
       if (dropped.length > 0) this.stopRuns(manifest.id, manifest.execution ? 'accords non reconduits à la mise à jour' : 'version sans code : accords retirés');
       return { extension: await this.get(manifest.id), added, unchanged };
     } finally {
@@ -1036,7 +1066,8 @@ export class ExtensionService {
   /* ------------------------------------------------------------ Extensions à code : accords (R-29) */
 
   private grantRows(extensionId: string): GrantRow[] {
-    return this.s.db.all<GrantRow>('SELECT * FROM extension_grants WHERE extension_id = ? ORDER BY granted_at, id', extensionId);
+    // Ordre stable (M2-N-2) : deux accords donnés dans la même milliseconde restent dans l'ordre des permissions.
+    return this.s.db.all<GrantRow>('SELECT * FROM extension_grants WHERE extension_id = ? ORDER BY granted_at, permission, id', extensionId);
   }
 
   /** Nom d'un projet pour les libellés de portée (identifiant si le projet n'existe plus). */
@@ -1072,7 +1103,7 @@ export class ExtensionService {
         permission: g.permission,
         scope,
         scopeText: scope ? scopeText(scope, this.projectName) : 'portée illisible (n’ouvre aucun accès)',
-        hosts: g.hosts === null ? null : parseJson<string[]>(g.hosts, []),
+        hosts: parseGrantHosts(g.hosts),
         version: g.version,
         grantedAt: g.granted_at,
         grantedBy: g.granted_by,
@@ -1084,7 +1115,7 @@ export class ExtensionService {
   }
 
   /** Contrôle d'un accord demandé ; aucune écriture. */
-  private async checkGrant(manifest: ExtensionManifest, g: GrantInput): Promise<GrantInput> {
+  private async checkGrant(manifest: ExtensionManifest, g: GrantInput): Promise<CheckedGrant> {
     if (!manifest.execution) throw new PosError('VALIDATION', 'Cette extension n’exécute pas de code : aucune permission ne peut lui être accordée.');
     const def = permissionDef(g.permission);
     if (!manifest.permissions.includes(g.permission)) {
@@ -1098,14 +1129,22 @@ export class ExtensionService {
     }
     // Proposer une création vise un projet ou un type, jamais un objet existant (D2-8 : aucune modification).
     if (g.permission === 'data.write' && scope.kind === 'object') throw new PosError('VALIDATION', 'Une proposition de création ne vise pas un objet existant : choisissez l’espace, un projet ou un type d’objet.');
-    let hosts: string[] | undefined;
+    let hosts: ExtensionGrantHost[] | undefined;
     if (g.permission === 'network.hosts') {
-      const declared = new Set((manifest.network?.hosts ?? []).map((h) => h.origin));
-      const asked = [...new Set((g.hosts ?? []).map((h) => originOf(h) ?? h))];
-      if (asked.length === 0) throw new PosError('VALIDATION', 'Choisissez au moins un hôte déclaré par l’extension.');
-      const outside = asked.filter((h) => !declared.has(h));
+      const declared = new Map((manifest.network?.hosts ?? []).map((h) => [h.origin, h.local]));
+      const asked = new Map<string, boolean>();
+      for (const h of g.hosts ?? []) {
+        const raw = typeof h === 'string' ? h : h.origin;
+        const origin = originOf(raw) ?? raw;
+        asked.set(origin, (asked.get(origin) ?? false) || (typeof h !== 'string' && h.local === true));
+      }
+      if (asked.size === 0) throw new PosError('VALIDATION', 'Choisissez au moins un hôte déclaré par l’extension.');
+      const outside = [...asked.keys()].filter((h) => !declared.has(h));
       if (outside.length > 0) throw new PosError('VALIDATION', `Hôte(s) non déclaré(s) par l’extension : ${outside.join(', ')} — rien n’est accordé au-delà de sa déclaration.`);
-      hosts = asked.sort();
+      // Accès au réseau local : seulement pour une origine déclarée « hôte local », et accordé explicitement (M2-N-1).
+      const notLocal = [...asked].filter(([o, local]) => local && declared.get(o) !== true).map(([o]) => o);
+      if (notLocal.length > 0) throw new PosError('VALIDATION', `Accès au réseau local demandé pour une origine que l’extension ne déclare pas « hôte local » : ${notLocal.join(', ')} — rien n’est accordé.`);
+      hosts = [...asked].map(([origin, local]) => ({ origin, local })).sort((a, b) => a.origin.localeCompare(b.origin));
     } else if (g.hosts !== undefined) {
       throw new PosError('VALIDATION', 'Des hôtes ne s’accordent qu’avec la permission « network.hosts ».');
     }
@@ -1119,9 +1158,9 @@ export class ExtensionService {
   }
 
   /** Enregistre un accord (dans une transaction) ; un accord identique en vigueur n'est pas dupliqué. */
-  private insertGrant(extensionId: string, version: string, g: GrantInput): void {
+  private insertGrant(extensionId: string, version: string, g: CheckedGrant): void {
     const scope = JSON.stringify(canonicalScope(g.scope));
-    const hosts = g.hosts ? JSON.stringify([...g.hosts].sort()) : null;
+    const hosts = g.hosts ? serializeGrantHosts(g.hosts) : null;
     const same = this.grantRows(extensionId).find((x) => x.revoked_at === null && x.permission === g.permission && x.scope === scope && x.hosts === hosts);
     if (same) return;
     const id = newId();
@@ -1139,6 +1178,7 @@ export class ExtensionService {
         grantId: id,
         permission: g.permission,
         scope: g.scope,
+        ...(g.hosts ? { hosts: g.hosts } : {}),
         version,
       },
     });
@@ -1290,7 +1330,7 @@ export class ExtensionService {
     try {
       outcome = await host.run(
         { runId, token, extensionId: id, version: r.current_version, code, input: { projectId: input?.projectId ?? null }, limits },
-        (call) => broker.handle(call),
+        (call, clock) => broker.handle(call, clock),
       );
     } catch (e) {
       outcome = { outcome: 'failed', message: `L’hôte isolé a échoué : ${message(e)}`, isolation: null };

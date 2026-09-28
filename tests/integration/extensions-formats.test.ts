@@ -108,3 +108,24 @@ describe('modèles ODT, OTT et DOTX dans une extension (L-1)', () => {
     expect(existsSync(inside)).toBe(false);
   });
 });
+
+describe('modèle à partie illisible porteuse de métadonnées (M2-N-3, P-9, essai L5)', () => {
+  it('annoncé NON installable (constat bloquant aligné sur L) ; installation refusée avant toute écriture', async () => {
+    const { writeDocx } = await import('../fixtures/documents/docx-builder');
+    const docx = writeDocx(join(env.root, 'illisible.docx'), undefined, undefined, [{ name: 'customXml/item1.xml', text: '<?xml version="1.0" encoding="UTF-7"?><x/>' }]);
+    // Inspection réelle de L (assemblage) : la partie illisible peut porter des métadonnées.
+    const direct = await app.call('documents.inspectFile', { sourcePath: docx });
+    expect(direct.unreadable).toEqual([{ part: 'customXml/item1.xml', reason: expect.any(String), metadata: true }]);
+    const path = buildExtension(join(env.root, 'm.posext'), { templates: [{ name: 'Fiche', docx }] });
+    const i = await app.call('extensions.inspect', { path });
+    expect(i.installable).toBe(false);
+    const f = i.findings.find((x) => x.code === 'template_unreadable_metadata')!;
+    expect(f.severity).toBe('blocking');
+    expect(f.message).toMatch(/Retrait des métadonnées identifiantes impossible .* la partie customXml\/item1\.xml est illisible/);
+    expect(i.contributions.find((c) => c.kind === 'template')!.action).toBe('refused');
+    await expect(app.call('extensions.install', { path, checksum: i.checksum })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Rien n'est installé ni versé en bibliothèque.
+    expect(await app.call('extensions.list', { includeUninstalled: true })).toEqual([]);
+    expect(await app.call('documents.listTemplates')).toEqual([]);
+  });
+});
