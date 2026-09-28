@@ -824,3 +824,11 @@ séparé (non remesuré par L).
 
 **Questions** : aucune.
 
+## Mission 2 — relance 6
+
+### 2026-09-28T21:45Z — LIV-20260928-2150-L reçu
+- **LIV-20260928-2150-L reçu** le 2026-09-28 à 21:45Z : revue du moment C de la relance 5 (`ada12cb`, `6ff374c`) :
+  régression `_rels/.rels` (M2R5-L-1), contournement du budget de nœuds (M2R5-L-2), refus de modèles plausibles
+  (M2R5-L-3), tests de la borne du rendu par adaptateur (M2R5-L-6).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `4573171`).
+
