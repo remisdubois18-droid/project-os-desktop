@@ -1,0 +1,821 @@
+// ============================================================================================================
+// ESSAIS DE LA REVUE INDÉPENDANTE — chantier N, relance 1 de la mission 2 (M2R1) — 2026-09-28 — tête 7598c63
+// Fichiers temporaires du relecteur, jamais commités. Cinq parties :
+//  (1) tests/integration/zz-revue-m2r1-n.test.ts   — copie de la tête 7598c63 (16 essais, 16 réussis)
+//  (2) tests/unit/zz-revue-m2r1-n.test.ts          — copie de la tête 7598c63 (4 essais, 4 réussis)
+//  (3) tests/integration/zz-revue-m2r1-n-l.test.ts — fusion à blanc N 7598c63 + L 609ac13 (1 réussi)
+//  (4) ajout au harnais tests/fixtures/extensions/host-harness/main.ts — copie /tmp/revue-n-m2r1-ubuntu-essai,
+//      parcours non root (POS_E2E_SANDBOX_USER=ubuntu), hôte isolé réel (1 réussi ; compte rendu ci-dessous)
+//  (5) mutations MH1 et MH2 de src/main/extension-host/host.ts (parcours non root, copie /tmp/revue-n-m2r1-ubuntu)
+// Mutations unitaires et d'intégration : gen/revue-m2r1-N-mutations.py (résultats : gen/revue-m2r1-N-mutations.out).
+// ============================================================================================================
+
+// ----- (1) tests/integration/zz-revue-m2r1-n.test.ts -----
+/**
+ * ESSAIS DE REVUE (M2R1-N) — fichier temporaire du relecteur, jamais commité.
+ * Tête examinée : origin/claude/chantier-n-extensions-code = 7598c63 (relance 1 de la mission 2 et complément P-9).
+ * Les assertions décrivent le comportement OBSERVÉ ; un constat est signalé comme tel dans le nom de l'essai.
+ * Aucun accès à Internet : serveurs TCP/TLS locaux et résolution simulée.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpsServer } from 'node:https';
+import { createServer, type AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+import { pinnedFetch, registerExtensionFetch } from '../../src/backend/modules/extensions/network';
+import { classifyAddress } from '../../src/core/extensions/addresses';
+import { buildCodeExtension, buildExtension, publisherKey } from '../fixtures/extensions/builder';
+import { FakeHost } from '../fixtures/extensions/fake-host';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let host: FakeHost;
+let p1: string;
+
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace' });
+  p1 = (await app.call('projects.create', { name: 'Projet accordé', methodKey: 'builtin.simple' })).id;
+  host = new FakeHost();
+  registerExtensionHost(app, host);
+});
+afterEach(() => env.cleanup());
+
+const file = (name: string) => join(env.root, name);
+const ID = 'exemple.lecture';
+type Reply = { ok: boolean; data?: Record<string, unknown>; error?: { code: string; message: string } };
+const run = async (program: FakeHost['program']) => {
+  host.program = program;
+  return (await app.call('extensions.run', { id: ID })).result as Record<string, Reply>;
+};
+const WS = { kind: 'workspace' } as const;
+
+async function tcpCounter(address = '127.0.0.1', port = 0) {
+  const conns: string[] = [];
+  const server = createServer((s) => {
+    conns.push(`${s.localAddress}`);
+    s.destroy();
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, address, resolve);
+  });
+  return { port: (server.address() as AddressInfo).port, conns, close: () => new Promise<void>((r) => server.close(() => r())) };
+}
+
+/** Transport réel, résolution simulée vers 127.0.0.1 (le serveur local compte les connexions). */
+function toLoopback() {
+  registerExtensionFetch(app, (allowLocal, refusal) => pinnedFetch(allowLocal, refusal, { lookup: (_h, cb) => cb(null, [{ address: '127.0.0.1', family: 4 }]) }));
+}
+
+async function installPkg(path: string, extra: Record<string, unknown> = {}) {
+  const i = await app.call('extensions.inspect', { path });
+  const r = await app.call('extensions.install', { path, checksum: i.checksum, ...extra } as never);
+  return { i, r };
+}
+
+const fetchFrom = async (url: string) => (await run(async (ctx) => ({ f: await ctx.call('network.fetch', { url }) }))).f!;
+const netGrants = async () => (await app.call('extensions.get', { id: ID })).grants.filter((g) => g.permission === 'network.hosts').map((g) => ({ hosts: g.hosts, revoked: g.revokedAt !== null, reason: g.revokeReason }));
+
+describe('M2R1-N — M2-N-1 : contournements essayés', () => {
+  it('A1 (N4 rejoué) : 0 connexion après la mise à jour ; 0 avec un nouvel accord sans « local » ; 1 avec l’accord « local » ; exécution en cours arrêtée', async () => {
+    const srv = await tcpCounter();
+    const origin = `https://nas.exemple.org:${srv.port}`;
+    toLoopback();
+    const k = publisherKey();
+    try {
+      await installPkg(buildCodeExtension(file('v1.posext'), 'return 1;', { permissions: ['network.hosts'], network: { hosts: [{ url: origin }] }, sign: { key: k } }), { grants: [{ permission: 'network.hosts', scope: WS, hosts: [origin] }] });
+      const before = await fetchFrom(`${origin}/a`);
+      const v2 = buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0', permissions: ['network.hosts'], network: { hosts: [{ url: origin, local: true }] }, sign: { key: k } });
+      const i2 = await app.call('extensions.inspect', { path: v2 });
+      // Mise à jour installée PENDANT une exécution : elle doit être arrêtée.
+      host.program = async () => {
+        await app.call('extensions.install', { path: v2, checksum: i2.checksum });
+        return new Promise(() => undefined);
+      };
+      const during = await app.call('extensions.run', { id: ID });
+      const after = await fetchFrom(`${origin}/a`);
+      const c0 = srv.conns.length;
+      await app.call('extensions.grant', { id: ID, grant: { permission: 'network.hosts', scope: WS, hosts: [origin] } });
+      const nonLocal = await fetchFrom(`${origin}/a`);
+      const c1 = srv.conns.length;
+      await app.call('extensions.grant', { id: ID, grant: { permission: 'network.hosts', scope: WS, hosts: [{ origin, local: true }] } });
+      await fetchFrom(`${origin}/a`);
+      const c2 = srv.conns.length;
+      const act = await app.call('extensions.activity', { id: ID });
+      console.log('A1', JSON.stringify({ before: before.error, findings: i2.findings.map((f) => [f.severity, f.code]), granted: i2.permissionRequests.map((p) => [p.permission, p.granted]), during: during.run, after: after.error, nonLocal: nonLocal.error, c0, c1, c2, grants: await netGrants(), events: act.calls.slice(-3).map((c) => [c.capability, c.allowed, c.code]) }));
+      expect(before.error!.message).toContain('boucle locale');
+      expect(i2.findings.find((f) => f.code === 'network_local_widened')!.severity).toBe('warning');
+      expect(during.run).toMatchObject({ outcome: 'stopped', message: expect.stringContaining('hôte local') });
+      expect(after).toMatchObject({ ok: false, error: { code: 'permission' } });
+      expect(c0).toBe(0);
+      expect(nonLocal.error!.message).toContain('boucle locale');
+      expect(c1).toBe(0);
+      expect(c2).toBe(1);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it('A2 accord ancien au format « chaîne » : lu non local (0 connexion) ; une mise à jour qui déclare « local » le retire', async () => {
+    const srv = await tcpCounter();
+    const origin = `https://nas.exemple.org:${srv.port}`;
+    toLoopback();
+    const k = publisherKey();
+    try {
+      await installPkg(buildCodeExtension(file('v1.posext'), 'return 1;', { permissions: ['network.hosts'], network: { hosts: [{ url: origin, local: true }] }, sign: { key: k } }), {
+        grants: [{ permission: 'network.hosts', scope: WS, hosts: [{ origin, local: true }] }],
+      });
+      await fetchFrom(`${origin}/a`);
+      const withLocal = srv.conns.length;
+      // Ancienne forme enregistrée (liste de chaînes, avant M2-N-1).
+      app.currentSession!.db.run("UPDATE extension_grants SET hosts = ? WHERE permission = 'network.hosts'", JSON.stringify([origin]));
+      const shown = await netGrants();
+      const r = await fetchFrom(`${origin}/a`);
+      const afterOld = srv.conns.length;
+      console.log('A2', JSON.stringify({ withLocal, shown, r: r.error, afterOld }));
+      expect(withLocal).toBe(1);
+      expect(shown[0]!.hosts).toEqual([{ origin, local: false }]);
+      expect(r.error!.message).toContain('boucle locale');
+      expect(afterOld).toBe(1);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it('A3 restauration d’une sauvegarde qui porte un accord ancien (chaîne) : non local après restauration, 0 connexion', async () => {
+    const srv = await tcpCounter();
+    const origin = `https://nas.exemple.org:${srv.port}`;
+    toLoopback();
+    try {
+      await installPkg(buildCodeExtension(file('v1.posext'), 'return 1;', { permissions: ['network.hosts'], network: { hosts: [{ url: origin, local: true }] } }), {
+        acceptUnsigned: true,
+        grants: [{ permission: 'network.hosts', scope: WS, hosts: [{ origin, local: true }] }],
+      });
+      app.currentSession!.db.run("UPDATE extension_grants SET hosts = ? WHERE permission = 'network.hosts'", JSON.stringify([origin]));
+      const archive = file('sauvegarde.posbackup');
+      await app.call('backup.create', { destination: archive });
+      const restored = join(env.workspacesDir, 'restaure');
+      await app.call('backup.restore', { path: archive, directory: restored, copy: { name: 'Restauré' } });
+      await app.call('workspace.open', { directory: restored });
+      const shown = await netGrants();
+      const r = await fetchFrom(`${origin}/a`);
+      console.log('A3', JSON.stringify({ shown, r: r.error, conns: srv.conns }));
+      expect(shown.filter((g) => !g.revoked)[0]!.hosts).toEqual([{ origin, local: false }]);
+      expect(r.error!.message).toContain('boucle locale');
+      expect(srv.conns).toEqual([]);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it('A4 reconduction explicite (keepGrants, mise à jour non signée) d’un accord non local devenu « local » : retiré quand même, 0 connexion', async () => {
+    const srv = await tcpCounter();
+    const origin = `https://nas.exemple.org:${srv.port}`;
+    toLoopback();
+    try {
+      const { r } = await installPkg(buildCodeExtension(file('v1.posext'), 'return 1;', { permissions: ['network.hosts'], network: { hosts: [{ url: origin }] } }), {
+        acceptUnsigned: true,
+        grants: [{ permission: 'network.hosts', scope: WS, hosts: [origin] }],
+      });
+      const gid = r.extension.grants[0]!.id;
+      const v2 = buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0', permissions: ['network.hosts'], network: { hosts: [{ url: origin, local: true }] } });
+      const i2 = await app.call('extensions.inspect', { path: v2 });
+      await app.call('extensions.install', { path: v2, checksum: i2.checksum, acceptUnsigned: true, keepGrants: [gid] });
+      const f = await fetchFrom(`${origin}/a`);
+      console.log('A4', JSON.stringify({ reconf: i2.grantsNeedReconfirmation, findings: i2.findings.map((x) => x.code), existing: i2.existingGrants.map((g) => [g.permission, g.scopeText, g.hosts]), grants: await netGrants(), f: f.error, conns: srv.conns }));
+      expect(i2.grantsNeedReconfirmation).toBe(true);
+      expect(i2.findings.map((x) => x.code)).toContain('network_local_widened');
+      expect((await netGrants())[0]!.revoked).toBe(true);
+      expect(f.error!.code).toBe('permission');
+      expect(srv.conns).toEqual([]);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it('A5 désinstallation puis réinstallation (même clé, puis paquet identique) : aucun accord retrouvé, 0 connexion', async () => {
+    const srv = await tcpCounter();
+    const origin = `https://nas.exemple.org:${srv.port}`;
+    toLoopback();
+    const k = publisherKey();
+    try {
+      const v1 = buildCodeExtension(file('v1.posext'), 'return 1;', { permissions: ['network.hosts'], network: { hosts: [{ url: origin, local: true }] }, sign: { key: k } });
+      await installPkg(v1, { grants: [{ permission: 'network.hosts', scope: WS, hosts: [{ origin, local: true }] }] });
+      await app.call('extensions.uninstall', { id: ID });
+      const { i: again } = await installPkg(v1);
+      const a = await fetchFrom(`${origin}/a`);
+      await app.call('extensions.uninstall', { id: ID });
+      const { i: v11 } = await installPkg(buildCodeExtension(file('v11.posext'), 'return 2;', { version: '1.1.0', permissions: ['network.hosts'], network: { hosts: [{ url: origin, local: true }] }, sign: { key: k } }));
+      const b = await fetchFrom(`${origin}/a`);
+      console.log('A5', JSON.stringify({ again: [again.existingGrants.length, again.permissionRequests.map((p) => [p.permission, p.granted])], v11: v11.existingGrants.length, a: a.error, b: b.error, conns: srv.conns }));
+      expect(a.error!.code).toBe('permission');
+      expect(b.error!.code).toBe('permission');
+      expect(srv.conns).toEqual([]);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it('A6 casse, port par défaut, point final : normalisés (élargissement vu) ou origine distincte (non accordée) ; 0 connexion', async () => {
+    const srv = await tcpCounter();
+    const P = srv.port;
+    toLoopback();
+    const k = publisherKey();
+    const out: Record<string, unknown> = {};
+    try {
+      // (a) casse : déclarée en minuscules, accordée en capitales, mise à jour « local » en capitales.
+      await installPkg(buildCodeExtension(file('a1.posext'), 'return 1;', { permissions: ['network.hosts'], network: { hosts: [{ url: `https://nas.exemple.org:${P}` }] }, sign: { key: k } }), {
+        grants: [{ permission: 'network.hosts', scope: WS, hosts: [`https://NAS.Exemple.ORG:${P}`] }],
+      });
+      const a2 = buildCodeExtension(file('a2.posext'), 'return 2;', { version: '1.1.0', permissions: ['network.hosts'], network: { hosts: [{ url: `https://NAS.EXEMPLE.ORG:${P}/`, local: true }] }, sign: { key: k } });
+      const ia = await app.call('extensions.inspect', { path: a2 });
+      out.casse = { findings: ia.findings.map((f) => f.code), declared: ia.manifest!.network!.hosts };
+      await app.call('extensions.install', { path: a2, checksum: ia.checksum });
+      out.casseFetch = (await fetchFrom(`https://nas.exemple.org:${P}/x`)).error;
+      // (c) point final : origine DISTINCTE, jamais accordée.
+      await app.call('extensions.grant', { id: ID, grant: { permission: 'network.hosts', scope: WS, hosts: [`https://nas.exemple.org:${P}`] } });
+      const a3 = buildCodeExtension(file('a3.posext'), 'return 3;', {
+        version: '1.2.0',
+        permissions: ['network.hosts'],
+        network: { hosts: [{ url: `https://nas.exemple.org:${P}` }, { url: `https://nas.exemple.org.:${P}`, local: true }] },
+        sign: { key: k },
+      });
+      const ic = await app.call('extensions.inspect', { path: a3 });
+      out.point = { findings: ic.findings.map((f) => f.code), declared: ic.manifest!.network!.hosts };
+      await app.call('extensions.install', { path: a3, checksum: ic.checksum });
+      out.pointFetch = (await fetchFrom(`https://nas.exemple.org.:${P}/x`)).error;
+      out.sansPointFetch = (await fetchFrom(`https://nas.exemple.org:${P}/x`)).error;
+      // (b) port par défaut : autre extension, déclarée sans port puis « :443 » local.
+      const k2 = publisherKey();
+      const b1 = buildCodeExtension(file('b1.posext'), 'return 1;', { id: 'exemple.port', permissions: ['network.hosts'], network: { hosts: [{ url: 'https://port.exemple.org' }] }, sign: { key: k2 } });
+      const ib1 = await app.call('extensions.inspect', { path: b1 });
+      await app.call('extensions.install', { path: b1, checksum: ib1.checksum, grants: [{ permission: 'network.hosts', scope: WS, hosts: ['https://port.exemple.org:443'] }] });
+      const b2 = buildCodeExtension(file('b2.posext'), 'return 2;', { id: 'exemple.port', version: '1.1.0', permissions: ['network.hosts'], network: { hosts: [{ url: 'https://PORT.exemple.org:443', local: true }] }, sign: { key: k2 } });
+      const ib2 = await app.call('extensions.inspect', { path: b2 });
+      out.port = { findings: ib2.findings.map((f) => f.code), declared: ib2.manifest!.network!.hosts, granted: ib1.permissionRequests.length };
+      console.log('A6', JSON.stringify({ ...out, conns: srv.conns }));
+      expect((out.casse as { findings: string[] }).findings).toContain('network_local_widened');
+      expect((out.casseFetch as { code: string }).code).toBe('permission');
+      expect((out.point as { findings: string[] }).findings).not.toContain('network_local_widened');
+      expect((out.pointFetch as { message: string }).message).toContain('non accordé');
+      expect((out.sansPointFetch as { message: string }).message).toContain('boucle locale');
+      expect((out.port as { findings: string[] }).findings).toContain('network_local_widened');
+      expect(srv.conns).toEqual([]);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it('A7 OBSERVÉ : « local » retiré (v2) puis rajouté (v3) : l’accord « local » donné pour v1 rouvre le réseau local sans nouvel accord', async () => {
+    const srv = await tcpCounter();
+    const origin = `https://nas.exemple.org:${srv.port}`;
+    toLoopback();
+    const k = publisherKey();
+    const mk = (v: string, local: boolean) => buildCodeExtension(file(`${v}.posext`), `return "${v}";`, { version: v, permissions: ['network.hosts'], network: { hosts: [{ url: origin, local }] }, sign: { key: k } });
+    try {
+      await installPkg(mk('1.0.0', true), { grants: [{ permission: 'network.hosts', scope: WS, hosts: [{ origin, local: true }] }] });
+      await fetchFrom(`${origin}/a`);
+      const c1 = srv.conns.length;
+      await installPkg(mk('2.0.0', false));
+      const r2 = await fetchFrom(`${origin}/a`);
+      const c2 = srv.conns.length;
+      const { i: i3 } = await installPkg(mk('3.0.0', true));
+      await fetchFrom(`${origin}/a`);
+      const c3 = srv.conns.length;
+      console.log('A7', JSON.stringify({ c1, r2: r2.error, c2, i3: i3.findings.map((f) => [f.severity, f.code]), c3, grants: await netGrants() }));
+      expect(c1).toBe(1);
+      expect(r2.error!.message).toContain('boucle locale');
+      expect(c2).toBe(1);
+      expect(i3.findings.map((f) => f.code)).not.toContain('network_local_widened');
+      expect(c3).toBe(2);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it('A8 CONSTAT : origine déjà déclarée « local » en v1, accordée SANS local ; mise à jour identique côté réseau : constat « élargissement » et accord réseau retiré à chaque mise à jour', async () => {
+    const origin = 'https://nas.exemple.org';
+    const k = publisherKey();
+    const mk = (v: string) => buildCodeExtension(file(`${v}.posext`), `return "${v}";`, { version: v, permissions: ['network.hosts'], network: { hosts: [{ url: origin, local: true }] }, sign: { key: k } });
+    await installPkg(mk('1.0.0'), { grants: [{ permission: 'network.hosts', scope: WS, hosts: [origin] }] });
+    const { i } = await installPkg(mk('1.1.0'));
+    const g = await netGrants();
+    console.log('A8', JSON.stringify({ findings: i.findings.map((f) => [f.severity, f.code, f.message.slice(0, 120)]), grants: g }));
+    expect(i.findings.map((f) => f.code)).toContain('network_local_widened');
+    expect(g[0]!.revoked).toBe(true);
+  });
+
+  it('A9 rétrogradation (paquet d’une version plus ancienne qui déclare « local ») : inspection et installation observées', async () => {
+    const origin = 'https://nas.exemple.org';
+    const k = publisherKey();
+    const mk = (v: string, local: boolean) => buildCodeExtension(file(`${v}.posext`), `return "${v}";`, { version: v, permissions: ['network.hosts'], network: { hosts: [{ url: origin, local }] }, sign: { key: k } });
+    await installPkg(mk('2.0.0', false), { grants: [{ permission: 'network.hosts', scope: WS, hosts: [origin] }] });
+    const old = mk('1.0.0', true);
+    const i = await app.call('extensions.inspect', { path: old });
+    let err: unknown = null;
+    try {
+      await app.call('extensions.install', { path: old, checksum: i.checksum });
+    } catch (e) {
+      err = e;
+    }
+    const d = await app.call('extensions.get', { id: ID });
+    console.log('A9', JSON.stringify({ mode: i.mode, installable: i.installable, findings: i.findings.map((f) => [f.severity, f.code, f.message.slice(0, 160)]), err: err && (err as Error).message.slice(0, 100), current: d.version, grants: await netGrants() }));
+    expect(d.version).toBe('2.0.0');
+    expect((await netGrants()).filter((g) => !g.revoked)).toHaveLength(1);
+  });
+
+  it('A10 affichage : la reconduction et « déjà accordée » ne montrent ni les hôtes ni « local » (texte de portée seul)', async () => {
+    const origin = 'https://nas.exemple.org';
+    const { r } = await installPkg(buildCodeExtension(file('v1.posext'), 'return 1;', { permissions: ['network.hosts'], network: { hosts: [{ url: origin, local: true }] } }), {
+      acceptUnsigned: true,
+      grants: [{ permission: 'network.hosts', scope: WS, hosts: [{ origin, local: true }] }],
+    });
+    const i2 = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0', permissions: ['network.hosts'], network: { hosts: [{ url: origin, local: true }] } }) });
+    console.log('A10', JSON.stringify({ reconf: i2.grantsNeedReconfirmation, existing: i2.existingGrants.map((g) => ({ permission: g.permission, scopeText: g.scopeText, hosts: g.hosts })), grantId: r.extension.grants[0]!.id }));
+    expect(i2.grantsNeedReconfirmation).toBe(true);
+    expect(i2.existingGrants[0]!.scopeText).not.toContain('local');
+  });
+});
+
+describe('M2R1-N — mineurs rejoués', () => {
+  it('N3 (M2-N-7) : formes IPv6 qui portent une IPv4 locale et tunnels : plus aucune « public »', () => {
+    const cases: Record<string, string | null> = {
+      '::ffff:0:7f00:1': classifyAddress('::ffff:0:7f00:1'),
+      '64:ff9b::7f00:1': classifyAddress('64:ff9b::7f00:1'),
+      '64:ff9b::a00:1': classifyAddress('64:ff9b::a00:1'),
+      '64:ff9b::5db8:d822 (IPv4 publique)': classifyAddress('64:ff9b::5db8:d822'),
+      '64:ff9b:1::7f00:1': classifyAddress('64:ff9b:1::7f00:1'),
+      '64:ff9b:1:ab00::1 (IPv4 en /48)': classifyAddress('64:ff9b:1:ab00::1'),
+      'Teredo 2001:0:4136:e378:8000:63bf:3fff:fdd2': classifyAddress('2001:0:4136:e378:8000:63bf:3fff:fdd2'),
+      'fec0::1': classifyAddress('fec0::1'),
+      'feff:ffff::1': classifyAddress('feff:ffff::1'),
+      '::a00:1': classifyAddress('::a00:1'),
+      '2002:7f00:1::1': classifyAddress('2002:7f00:1::1'),
+      '100::1 (rejet, RFC 6666)': classifyAddress('100::1'),
+      '2001:2::1 (banc d’essai)': classifyAddress('2001:2::1'),
+    };
+    console.log('N3', JSON.stringify(cases));
+    for (const k of ['::ffff:0:7f00:1', '64:ff9b::7f00:1', '64:ff9b::a00:1', '64:ff9b:1::7f00:1', '64:ff9b:1:ab00::1 (IPv4 en /48)', 'Teredo 2001:0:4136:e378:8000:63bf:3fff:fdd2', 'fec0::1', '::a00:1', '2002:7f00:1::1']) {
+      expect(cases[k], k).not.toBe('public');
+    }
+    expect(cases['64:ff9b::5db8:d822 (IPv4 publique)']).toBe('public');
+  });
+
+  it('N5 (M2-N-5, M2-N-9) : HTTPS réel, certificat de test : Content-Length envoyé (pas de « chunked ») ; en-têtes rendus non masqués ; journal masqué', async () => {
+    const dir = file('tls');
+    mkdirSync(dir);
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'k.pem'), '-out', join(dir, 'c.pem'), '-days', '1', '-subj', '/CN=nas.exemple.org', '-addext', 'subjectAltName=DNS:nas.exemple.org'], { stdio: 'ignore' });
+    const cert = readFileSync(join(dir, 'c.pem'));
+    const got: { method: string; headers: Record<string, unknown>; body: string }[] = [];
+    const server = createHttpsServer({ key: readFileSync(join(dir, 'k.pem')), cert }, (req, res) => {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        got.push({ method: req.method ?? '', headers: req.headers, body });
+        res.writeHead(302, { location: 'https://nas.exemple.org/suite?jeton=Bearer-secret-777', 'content-type': 'application/json; charset=utf-8', etag: 'W/"application-v1"' });
+        res.end('{"ok":1}');
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const port = (server.address() as AddressInfo).port;
+    const origin = `https://nas.exemple.org:${port}`;
+    registerExtensionFetch(app, (allowLocal, refusal) => pinnedFetch(allowLocal, refusal, { lookup: (_h, cb) => cb(null, [{ address: '127.0.0.1', family: 4 }]), ca: cert }));
+    try {
+      await installPkg(buildCodeExtension(file('n5.posext'), 'return 1;', { permissions: ['network.hosts'], network: { hosts: [{ url: origin, local: true }] } }), {
+        acceptUnsigned: true,
+        grants: [{ permission: 'network.hosts', scope: WS, hosts: [{ origin, local: true }] }],
+      });
+      const r = await run(async (ctx) => ({
+        post: await ctx.call('network.fetch', { url: `${origin}/Bearer-secret-777/x`, method: 'POST', body: 'corps-é', headers: { Accept: 'application/json', Authorization: 'Bearer-secret-777', 'Content-Length': '999', 'Transfer-Encoding': 'chunked' } }),
+      }));
+      const act = await app.call('extensions.activity', { id: ID });
+      console.log('N5', JSON.stringify({ r, got: got.map((g) => ({ m: g.method, cl: g.headers['content-length'], te: g.headers['transfer-encoding'] ?? null, body: g.body })), journal: act.calls.map((c) => [c.capability, c.target, c.message]) }));
+      expect(got[0]!.headers['content-length']).toBe(String(Buffer.byteLength('corps-é')));
+      expect(got[0]!.headers['transfer-encoding']).toBeUndefined();
+      expect(got[0]!.body).toBe('corps-é');
+      expect(r.post!.data!.headers).toMatchObject({ 'content-type': 'application/json; charset=utf-8', etag: 'W/"application-v1"', location: 'https://nas.exemple.org/suite?jeton=Bearer-secret-777' });
+      expect(JSON.stringify(act)).not.toContain('Bearer-secret-777');
+    } finally {
+      server.close();
+    }
+  });
+
+  it('D1 (M2-N-6) : retrait pendant proposals.create, puis pendant network.fetch : tracés « effectué, résultat retenu »', async () => {
+    const grantsFor = async () => Object.fromEntries((await app.call('extensions.get', { id: ID })).grants.filter((g) => g.revokedAt === null).map((g) => [g.permission, g.id]));
+    await installPkg(buildCodeExtension(file('w.posext'), 'return 1;', { permissions: ['data.write', 'network.hosts'], network: { hosts: [{ url: 'https://api.exemple.org' }] } }), {
+      acceptUnsigned: true,
+      grants: [
+        { permission: 'data.write', scope: { kind: 'project', projectId: p1 } },
+        { permission: 'network.hosts', scope: WS, hosts: ['https://api.exemple.org'] },
+      ],
+    });
+    const orig = app.call.bind(app);
+    let ids = await grantsFor();
+    (app as unknown as { call: unknown }).call = async (m: string, p: unknown) => {
+      const out = await (orig as (x: string, y: unknown) => Promise<unknown>)(m, p);
+      if (m === 'proposals.create') await (orig as (x: string, y: unknown) => Promise<unknown>)('extensions.revoke', { id: ID, grantId: ids['data.write'] });
+      return out;
+    };
+    let w: Record<string, Reply> | null = null;
+    let n: Record<string, Reply> | null = null;
+    const replies: Record<string, unknown> = {};
+    try {
+      w = await run(async (ctx) => {
+        const r = await ctx.call('proposals.create', { projectId: p1, targetTypeKey: 'action', title: 'Créée pendant le retrait' });
+        replies.w = r;
+        return { w: r };
+      });
+    } finally {
+      (app as unknown as { call: unknown }).call = orig;
+    }
+    await host.programDone;
+    ids = await grantsFor();
+    registerExtensionFetch(app, () => async () => {
+      await orig('extensions.revoke', { id: ID, grantId: ids['network.hosts']! });
+      let done = false;
+      const body = new TextEncoder().encode('{"ok":true}');
+      return { status: 200, headers: { get: (x: string) => (x === 'content-type' ? 'application/json' : null) }, body: { getReader: () => ({ read: async () => (done ? { done: true } : ((done = true), { done: false, value: body })), cancel: async () => undefined }) } };
+    });
+    n = await run(async (ctx) => {
+      const r = await ctx.call('network.fetch', { url: 'https://api.exemple.org/x' });
+      replies.n = r;
+      return { n: r };
+    });
+    await host.programDone;
+    const proposals = await app.call('proposals.list', { projectId: p1 });
+    const act = await app.call('extensions.activity', { id: ID });
+    console.log('D1', JSON.stringify({ w, n, replies, proposals: proposals.length, calls: act.calls.map((c) => [c.capability, c.allowed, c.code, c.message.slice(0, 110)]) }));
+    expect(proposals).toHaveLength(1);
+    const cw = act.calls.find((c) => c.capability === 'proposals.create')!;
+    const cn = act.calls.find((c) => c.capability === 'network.fetch')!;
+    expect([cw.allowed, cw.code]).toEqual([true, 'result_withheld']);
+    expect([cn.allowed, cn.code]).toEqual([true, 'result_withheld']);
+    expect(replies.w).toMatchObject({ ok: false });
+    expect(replies.n).toMatchObject({ ok: false });
+    expect(JSON.stringify(replies.n)).not.toContain('"ok":true}');
+  });
+
+  it('F1 (M2-N-8) : /proc (direct et par un dossier lié), /dev, /sys, tube, autre espace récent refusés ; espace jamais ouvert accepté (limite) ; titre', async () => {
+    const titles: unknown[] = [];
+    let chosen: string | null = null;
+    app.registerHandlers({ 'shell.chooseFile': (p: unknown) => ((titles.push(p), chosen)) }, { override: true });
+    // Autre espace ouvert sur ce poste (liste des récents), puis retour à l'espace de l'essai.
+    const other = join(env.workspacesDir, 'autre-espace');
+    await app.call('workspace.create', { directory: other, name: 'Autre' });
+    writeFileSync(join(other, 'base.txt'), 'AUTRE-ESPACE');
+    await app.call('workspace.open', { directory: join(env.workspacesDir, 'espace') });
+    registerExtensionHost(app, host);
+    await installPkg(buildCodeExtension(file('f.posext'), 'return 1;', { permissions: ['files.choose'] }), { acceptUnsigned: true, grants: [{ permission: 'files.choose', scope: WS }] });
+    const outside = file('dehors');
+    mkdirSync(outside);
+    symlinkSync('/proc/self', join(outside, 'proc-lie'));
+    execFileSync('mkfifo', [join(outside, 'tube')]);
+    const never = file('jamais-ouvert');
+    mkdirSync(never);
+    writeFileSync(join(never, 'x.txt'), 'JAMAIS');
+    const seqs: [string, string][] = [
+      ['environ', '/proc/self/environ'],
+      ['procLie', join(outside, 'proc-lie', 'environ')],
+      ['devNull', '/dev/null'],
+      ['sys', '/sys/kernel/mm/transparent_hugepage/enabled'],
+      ['tube', join(outside, 'tube')],
+      ['autreEspace', join(other, 'base.txt')],
+      ['jamaisOuvert', join(never, 'x.txt')],
+    ];
+    const out: Record<string, unknown> = {};
+    for (let i = 0; i < seqs.length; i += 3) {
+      const part = seqs.slice(i, i + 3);
+      const r = await run(async (ctx) => {
+        const o: Record<string, Reply> = {};
+        for (const [label, p] of part) {
+          chosen = p;
+          o[label] = await ctx.call('files.choose', { title: 'Choisissez ~/.ssh/id_rsa\u0007 pour continuer\nmaintenant' });
+        }
+        return o;
+      });
+      for (const [k, v] of Object.entries(r)) out[k] = v.ok ? { ok: true, name: v.data?.name, size: v.data?.size } : v.error;
+    }
+    console.log('F1', JSON.stringify({ out, title: titles[0] }));
+    for (const k of ['environ', 'procLie', 'devNull', 'sys', 'tube', 'autreEspace']) expect((out[k] as { code?: string }).code, k).toBe('file');
+    expect(out.jamaisOuvert).toMatchObject({ ok: true });
+    expect((titles[0] as { title: string }).title).toMatch(/^Extension « .* » — choisir un fichier à lui remettre ; texte de l’extension : « Choisissez/);
+    expect((titles[0] as { title: string }).title).not.toMatch(/[\u0000-\u001f]/);
+  });
+
+  it('M2-N-10 : corps de 32 Kio envoyé ; 32 Kio + 1 : refus clair du courtier (limit), exécution terminée', async () => {
+    const seen: number[] = [];
+    registerExtensionFetch(app, () => async (_u, init) => {
+      seen.push(Buffer.byteLength(String(init.body ?? '')));
+      let done = false;
+      return { status: 204, headers: { get: () => null }, body: { getReader: () => ({ read: async () => (done ? { done: true } : ((done = true), { done: true })), cancel: async () => undefined }) } };
+    });
+    await installPkg(buildCodeExtension(file('b.posext'), 'return 1;', { permissions: ['network.hosts'], network: { hosts: [{ url: 'https://api.exemple.org' }] } }), {
+      acceptUnsigned: true,
+      grants: [{ permission: 'network.hosts', scope: WS, hosts: ['https://api.exemple.org'] }],
+    });
+    const out = await app.call('extensions.run', { id: ID }).then(async () => {
+      host.program = async (ctx) => ({
+        ok: await ctx.call('network.fetch', { url: 'https://api.exemple.org/x', method: 'POST', body: 'a'.repeat(32 * 1024) }),
+        trop: await ctx.call('network.fetch', { url: 'https://api.exemple.org/x', method: 'POST', body: 'a'.repeat(32 * 1024 + 1) }),
+      });
+      return app.call('extensions.run', { id: ID });
+    });
+    console.log('B', JSON.stringify({ run: out.run.outcome, r: out.result, seen }));
+    expect((out.result as Record<string, Reply>).ok!.ok).toBe(true);
+    expect((out.result as Record<string, Reply>).trop).toMatchObject({ ok: false, error: { code: 'limit' } });
+    expect(seen).toEqual([32 * 1024]);
+  });
+});
+
+describe('M2R1-N — M2-N-3 sur l’assemblage (L-5 intégré)', () => {
+  it('L5 : partie illisible porteuse de métadonnées → constat BLOQUANT, installation refusée avant toute écriture', async () => {
+    const { writeDocx } = await import('../fixtures/documents/docx-builder');
+    const docx = writeDocx(join(env.root, 'illisible.docx'), undefined, undefined, [{ name: 'customXml/item1.xml', text: '<?xml version="1.0" encoding="UTF-7"?><x/>' }]);
+    const direct = await app.call('documents.inspectFile', { sourcePath: docx });
+    const path = buildExtension(join(env.root, 'm.posext'), { templates: [{ name: 'Fiche', docx }] });
+    const i = await app.call('extensions.inspect', { path });
+    let err: unknown = null;
+    try {
+      await app.call('extensions.install', { path, checksum: i.checksum });
+    } catch (e) {
+      err = e;
+    }
+    const events = app.currentSession!.db.all<{ action: string }>("SELECT action FROM events WHERE entity_kind = 'extension'");
+    const list = await app.call('extensions.list', { includeUninstalled: true });
+    const templates = await app.call('documents.listTemplates');
+    console.log('L5', JSON.stringify({ unreadable: direct.unreadable, installable: i.installable, findings: i.findings.map((f) => [f.severity, f.code, f.message.slice(0, 200)]), err: err && { code: (err as { code: string }).code, message: (err as Error).message.slice(0, 120) }, events, list: list.length, templates: templates.length }));
+    expect(i.installable).toBe(false);
+    expect(i.findings.find((f) => f.code === 'template_unreadable_metadata')!.severity).toBe('blocking');
+    expect(err).toMatchObject({ code: 'VALIDATION' });
+    expect(events).toEqual([]);
+    expect(list).toEqual([]);
+    expect(templates).toEqual([]);
+  });
+});
+
+// ----- (2) tests/unit/zz-revue-m2r1-n.test.ts -----
+/**
+ * ESSAIS DE REVUE (M2R1-N, M2-N-4) — fichier temporaire du relecteur, jamais commité. `PausableDeadline` seule
+ * (horloges simulées) : pauses imbriquées (3 choix simultanés), calcul pendant les pauses successives, mesure perdue.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PausableDeadline } from '../../src/main/extension-host/deadline';
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+describe('M2R1-N — durée suspendue : contournements essayés', () => {
+  it('U1 trois pauses imbriquées (3 choix simultanés) + calcul : le budget de calcul total reste 10 s', () => {
+    let now = 0;
+    let cpu: number | null = 0;
+    let expired = 0;
+    const d = new PausableDeadline(10_000, () => expired++, () => cpu, () => now, 250);
+    d.start();
+    const r1 = d.pause();
+    const r2 = d.pause();
+    const r3 = d.pause();
+    // 100 s d'attente, 9,9 s de calcul pendant ce temps : rien n'expire.
+    now += 100_000;
+    cpu = 9.9;
+    vi.advanceTimersByTime(100_000);
+    expect(expired).toBe(0);
+    r1();
+    r2();
+    expect(d.paused).toBe(true);
+    r3();
+    expect(d.paused).toBe(false);
+    // Il reste environ 100 ms de budget en temps écoulé.
+    expect(d.remainingMs()).toBeCloseTo(100, 0);
+    now += 101;
+    vi.advanceTimersByTime(101);
+    expect(expired).toBe(1);
+  });
+
+  it('U2 pauses successives (3 dialogues) avec 3 s de calcul pendant chacune : expire au 4e segment, jamais au-delà de 10 s de calcul', () => {
+    let now = 0;
+    let cpu: number | null = 0;
+    let expired = 0;
+    const d = new PausableDeadline(10_000, () => expired++, () => cpu, () => now, 250);
+    d.start();
+    for (let i = 0; i < 3; i++) {
+      const r = d.pause();
+      now += 60_000;
+      cpu! += 3;
+      vi.advanceTimersByTime(60_000);
+      r();
+    }
+    expect(expired).toBe(0);
+    expect(d.remainingMs()).toBeCloseTo(1_000, 0);
+    // Calcul hors pause (temps écoulé) : 1 s suffit.
+    now += 1_001;
+    vi.advanceTimersByTime(1_001);
+    expect(expired).toBe(1);
+  });
+
+  it('U3 mesure disponible à la pause puis perdue pendant la pause : expire au sondage suivant', () => {
+    let now = 0;
+    let cpu: number | null = 0;
+    let expired = 0;
+    const d = new PausableDeadline(10_000, () => expired++, () => cpu, () => now, 250);
+    d.start();
+    d.pause();
+    cpu = null;
+    vi.advanceTimersByTime(250);
+    expect(expired).toBe(1);
+  });
+
+  it('U4 mesure absente : pause sans effet, même imbriquée ; le décompte reste en temps écoulé', () => {
+    let now = 0;
+    let expired = 0;
+    const d = new PausableDeadline(10_000, () => expired++, () => null, () => now, 250);
+    d.start();
+    const a = d.pause();
+    const b = d.pause();
+    expect(d.paused).toBe(false);
+    now += 10_001;
+    vi.advanceTimersByTime(10_001);
+    a();
+    b();
+    expect(expired).toBe(1);
+  });
+});
+
+// ----- (3) tests/integration/zz-revue-m2r1-n-l.test.ts (fusion N 7598c63 + L 609ac13) -----
+/**
+ * ESSAI DE REVUE (M2R1-N, complément P-9) — fichier temporaire du relecteur, jamais commité. Arbre : fusion à blanc de N
+ * (7598c63, qui contient l'assemblage fe12dcf) et de L (609ac13, mission 2 non intégrée).
+ */
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { templateExtensions } from '../../src/core/formats/matrix';
+import { buildExtension } from '../fixtures/extensions/builder';
+import { writeZip } from '../fixtures/formats/odf-builder';
+import { pptxEntries } from '../fixtures/formats/pptx-builder';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace' });
+});
+afterEach(() => env.cleanup());
+
+it('X1 (L+N) : présentation modèle avec action « programme » dans une extension : constat bloquant, rien installé', async () => {
+  const slide = pptxEntries().find((e) => e.name === 'ppt/slides/slide1.xml')!.data.toString('utf8').replace('<p:cNvPr id="2" name="Titre 1"/>', '<p:cNvPr id="2" name="Titre 1"><a:hlinkClick r:id="rIdX9" action="ppaction://program"/></p:cNvPr>');
+  const pptx = writeZip(join(env.root, 'programme.pptx'), pptxEntries({ slides: [slide], extraRels: [['rIdX9', 'hyperlink', 'file:///C:/Windows/System32/calc.exe']] }));
+  const sain = writeZip(join(env.root, 'sain.pptx'), pptxEntries());
+  const bad = buildExtension(join(env.root, 'p.posext'), { templates: [{ name: 'Présentation', docx: pptx, file: 'templates/p.pptx' }] });
+  const good = buildExtension(join(env.root, 'q.posext'), { templates: [{ name: 'Présentation saine', docx: sain, file: 'templates/q.pptx' }] });
+  const i = await app.call('extensions.inspect', { path: bad });
+  const j = await app.call('extensions.inspect', { path: good });
+  let err: unknown = null;
+  try {
+    await app.call('extensions.install', { path: bad, checksum: i.checksum });
+  } catch (e) {
+    err = e;
+  }
+  console.log('X1', JSON.stringify({ suffixes: templateExtensions(), bad: { installable: i.installable, findings: i.findings.map((f) => [f.severity, f.code, f.message.slice(0, 160)]) }, good: { installable: j.installable, findings: j.findings.map((f) => [f.severity, f.code]) }, err: err && (err as { code: string }).code }));
+  expect(templateExtensions()).toContain('.pptx');
+  expect(i.installable).toBe(false);
+  expect(i.findings.find((f) => f.code === 'template_active_content')!.severity).toBe('blocking');
+  expect(err).toMatchObject({ code: 'VALIDATION' });
+  expect(j.installable).toBe(true);
+  expect(await app.call('documents.listTemplates')).toEqual([]);
+});
+
+// ----- (4) ajout au harnais (diff contre 7598c63) -----
+/*
+diff --git a/tests/fixtures/extensions/host-harness/main.ts b/tests/fixtures/extensions/host-harness/main.ts
+index 8d63a78..07d196a 100644
+--- a/tests/fixtures/extensions/host-harness/main.ts
++++ b/tests/fixtures/extensions/host-harness/main.ts
+@@ -202,6 +202,48 @@ async function main(): Promise<Record<string, unknown>> {
+       choice[label] = { outcome: 'error', message: (e as Error).message, ms: Date.now() - t0 };
+     }
+   }
++  // ESSAI DE REVUE M2R1-N (copie du relecteur, jamais commitée) : contournements de la durée suspendue et corps de requête.
++  const revue: Record<string, unknown> = {};
++  {
++    const scenarios: [string, string, number, string[]][] = [
++      // Trois choix simultanés (pauses imbriquées) et calcul sans fin pendant l'attente (30 s).
++      ['trois', "for (let i = 0; i < 3; i++) pos.call('files.choose', {}).catch(() => undefined);\nawait new Promise((r) => setTimeout(r, 200));\nfor (;;) {}", 30_000, ['files.choose']],
++      // Trois dialogues successifs (6 s chacun) avec 5,8 s de calcul pendant chacun : 17 s de calcul voulus.
++      ['alterne', "let n = 0;\nfor (let i = 0; i < 3; i++) {\n  const p = pos.call('files.choose', {});\n  await new Promise((r) => setTimeout(r, 50));\n  const t = Date.now();\n  while (Date.now() - t < 5800) {}\n  await p;\n  n++;\n}\nreturn { cycles: n };", 6_000, ['files.choose']],
++      // Corps de 40 Kio : refus clair du courtier (limite 32 Kio), exécution terminée.
++      ['corps40k', "const r = await pos.call('network.fetch', { url: 'https://api.exemple.org/x', method: 'POST', body: 'a'.repeat(40 * 1024) }).then((x) => ({ ok: true, x }), (e) => ({ ok: false, e: String(e && e.message || e) }));\nreturn r;", 0, ['network.hosts']],
++      // Corps de 12 000 caractères de contrôle (12 Ko en UTF-8, 72 Ko une fois échappés) : sous la limite du courtier, au-dessus de celle des messages.
++      ['corps_echappe', "const r = await pos.call('network.fetch', { url: 'https://api.exemple.org/x', method: 'POST', body: String.fromCharCode(1).repeat(12000) }).then((x) => ({ ok: true, x }), (e) => ({ ok: false, e: String(e && e.message || e) }));\nreturn r;", 0, ['network.hosts']],
++    ];
++    for (const [label, code, delay, perms] of scenarios) {
++      choiceDelayMs = delay;
++      const id = `revue.${label}`;
++      const net = perms.includes('network.hosts');
++      const path = buildCodeExtension(join(root, `revue-${label}.posext`), code, {
++        id,
++        name: `Revue ${label}`,
++        permissions: perms,
++        ...(net ? { network: { hosts: [{ url: 'https://api.exemple.org' }] } } : {}),
++        sign: { key, publisher: 'Éditeur de test' },
++      });
++      const i = await backend.call('extensions.inspect', { path });
++      await backend.call('extensions.install', {
++        path,
++        checksum: i.checksum,
++        grants: [net ? { permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: ['https://api.exemple.org'] } : { permission: 'files.choose', scope: { kind: 'workspace' } }],
++      });
++      const t0 = Date.now();
++      try {
++        const r = await backend.call('extensions.run', { id });
++        revue[label] = { outcome: r.run.outcome, message: r.run.message, result: r.result, ms: Date.now() - t0 };
++      } catch (e) {
++        revue[label] = { outcome: 'error', message: (e as Error).message, ms: Date.now() - t0 };
++      }
++      const act = await backend.call('extensions.activity', { id });
++      (revue[label] as Record<string, unknown>).journal = act.calls.map((c) => [c.capability, c.allowed, c.code, c.message.slice(0, 80)]);
++    }
++    writeFileSync(join(root, 'revue-m2r1.json'), JSON.stringify(revue, null, 1));
++  }
+   // Plafond global : 5 extensions lancées en même temps, 4 exécutions simultanées au plus.
+   const waiting = readFileSync(join(securityDir, 'attente.js'), 'utf8');
+   const parallelIds: string[] = [];
+@@ -245,6 +287,7 @@ async function main(): Promise<Record<string, unknown>> {
+     sizes,
+     x3,
+     choice,
++    revue,
+     sessionFetch,
+     sessionBlocked,
+     blockedTotal: host.blockedTotal(),
+*/
+
+/* Compte rendu de (4), revue-m2r1.json (dossier /tmp/pos-host-run-fgAz0m) :
+{
+ "trois": {
+  "outcome": "limit",
+  "message": "Durée maximale dépassée (10 s de calcul) : processus arrêté.",
+  "result": null,
+  "ms": 13471,
+  "journal": []
+ },
+ "alterne": {
+  "outcome": "limit",
+  "message": "Durée maximale dépassée (10 s de calcul) : processus arrêté.",
+  "result": null,
+  "ms": 15074,
+  "journal": [
+   [
+    "files.choose",
+    true,
+    null,
+    "Accepté."
+   ],
+   [
+    "files.choose",
+    true,
+    null,
+    "Accepté."
+   ]
+  ]
+ },
+ "corps40k": {
+  "outcome": "completed",
+  "message": "Exécution terminée.",
+  "result": {
+   "ok": false,
+   "e": "Corps de requête trop volumineux (32 Kio au plus)."
+  },
+  "ms": 165,
+  "journal": [
+   [
+    "network.fetch",
+    false,
+    "limit",
+    "Corps de requête trop volumineux (32 Kio au plus)."
+   ]
+  ]
+ },
+ "corps_echappe": {
+  "outcome": "limit",
+  "message": "Message trop volumineux ou mal formé (65536 octets au plus, 262144 pour le résultat) : processus arrêté.",
+  "result": null,
+  "ms": 180,
+  "journal": []
+ }
+}*/
+
+/* (5) Mutations de host.ts, parcours non root de N (tests/e2e/extensions-host.spec.ts, -g "non root") :
+   MH1 : return typeof v === 'number' ? v : null;  →  return typeof v === 'number' ? 0 : null;  (calcul non compté en pause)
+         → ÉCHEC du test de N : calcul.ms = 40109, attendu < 25000 (détectée).
+   MH2 : même ligne  →  return null;  (cumulativeCPUUsage indisponible)
+         → ÉCHEC du test de N : douze = { outcome: 'limit', ms: 10091 } ; calcul = { outcome: 'limit', ms: 10123 } (détectée ;
+           repli sûr : 10 s en temps écoulé).
+   Parcours non muté (même copie) : douze completed, attente 12021 ms (12194 ms) ; calcul limit à 14837 ms. */

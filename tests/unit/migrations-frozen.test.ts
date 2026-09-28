@@ -76,6 +76,8 @@ const INTEGRATED: Record<string, string> = {
   'connectors.0002_transport_politique': 'e9cd78fd8af1d89918e9d108dc223acf0d08ff22f3b064cef533a45a5dc40498',
   // Moment C du chantier N (2026-09-28 ; relances 1 à 4, migration inchangée depuis la relance 1).
   'extensions.0002_code': '878118cc62c4f7db7271e8106a5f0c6e9a13cfc533cc90a0ebea37dc04bb88ca',
+  // Moment C de la mission 2 du chantier N (2026-09-28 ; demande N-5 (3), commentaire SQL laissé tel quel).
+  'extensions.0003_x3': '8244d8e2386cbdb0279df6ca80066840906e38bc81d54fae8de963f012be853a',
   // Moment C de la mission 2 du chantier M (2026-09-28 ; demande M-5).
   'recordings.0001_init': '8604fe8c17964b7f9a0e47da4532a520375a229a1124ec8ccd00be8f1c4d97b5',
   // Moment C de la mission 2 du chantier K (2026-09-28 ; sans `allow_insecure`, M2-K-2).

@@ -187,6 +187,19 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   de formule externe quadratique : inspection bloquée 56 s par un fichier de 1 534 octets), M2R1-L-3 (action au survol
   `a:hlinkMouseOver` non signalée ; extension installée sans blocage), M2R1-L-4 (parties non nommées `*.xml` hors du
   détecteur). Relance 2 de la mission 2.
+- **N** (relance 1 de la mission 2 et complément P-9, tête `7598c63`) : revue `revues/2026-09-28-moment-C-mission2r1-N.md` :
+  « intégrable avec réserves écrites » ; M2-N-1 à M2-N-4 corrigés et démontrés (essai N4 : 0, 0 puis 1 connexion ;
+  aucun contournement par accord ancien, sauvegarde, reconduction, réinstallation, casse, port, point final,
+  rétrogradation ; e2e X3 10 sur 10 ; choix de 12 s réussi et calcul sans fin arrêté sur l'hôte isolé réel non root) ;
+  53 mutations sur 58 détectées ; aucun chevauchement ; `npm run verify` vert sur les fusions (1 170 tests, 60 e2e).
+  **Intégré** `27098fa` (migration `extensions.0003_x3` figée, empreinte `8244d8e2…853a`). Décision de la coordination
+  (réversible, M2R1-N-1) : l'élargissement se juge sur la déclaration de la version en service : une origine accordée
+  qui passe de « non local » (ou non déclarée) à « local » exige un nouvel accord explicite, même si un accord « local »
+  ancien existe (cas A7 : redemandé) ; plus de retrait à tort quand la déclaration ne change pas (cas A8). Réserves
+  (relance 2) : M2R1-N-1 à M2R1-N-5. À l'intégration, un test antérieur à la mission 2 (`extensions-code.test.ts`,
+  essai E6, `0e7b8ec`) a échoué une fois : le paquet de test prend l'heure courante (ZIP à 2 secondes près), deux paquets
+  « identiques » construits de part et d'autre d'une frontière n'ont pas la même empreinte. Cause établie ; essai isolé
+  5 fois sur 5 ; `npm run verify` vert au second passage (1 171 tests, 60 e2e) ; date fixe demandée à N (fichier de N).
 
 ## Non vérifié
 
