@@ -650,3 +650,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01HNza9rPqCxwqQefyn9T6F3`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T12:47:21.334906993Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1320-M — Relance 2 de la mission 2 de M
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : moment C de la relance 1 de la mission 2 (tête `1072359`) ; M2R1-M-1 à corriger (contrôle de l'accord
+  d'enregistrement avant chaque partie d'une extraction) ; décision M2R1-M-2 (résultat reçu après le retrait non
+  conservé, suite de R-31) ; M2R1-M-3 à M2R1-M-5 ; demande M-5 corrigée avec les décisions de la coordination (règles
+  d'accès des 13 méthodes `recordings.*` et des deux méthodes « toujours permises »). Base : `a352103`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01MEdJtmMSUCQ2QyZinG5ZrN`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T13:00:38.699698779Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
