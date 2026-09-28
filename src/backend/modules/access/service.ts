@@ -6,8 +6,6 @@
  * Limite écrite : sans point de synchronisation (lot C3), le contrôle est local ; il ne protège pas contre une personne
  * qui accède directement aux fichiers de l'espace, et le choix du compte n'est pas authentifié.
  */
-import { existsSync, realpathSync } from 'node:fs';
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { API_MODULE_PARAMS } from '../../../core/contracts/api';
 import type {
   AccessAccount,
@@ -30,6 +28,8 @@ import {
   findPreset,
   permissionText,
   resolveCallTarget,
+  resolveTarget,
+  paramAt,
   asGranted,
   canDelegate,
   heldPermissions,
@@ -45,6 +45,7 @@ import {
 import { newId } from '../../../core/domain/ids';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule } from '../types';
+import { relativeWithin } from '../../util/paths';
 
 /** Règles de toutes les méthodes connues (catalogue déduit, RC-03), calculées une fois. */
 export const ACCESS_RULES: Map<string, CapabilityRule> = buildRules(API_MODULE_PARAMS);
@@ -54,11 +55,11 @@ export const LIMIT_NOTICE =
 
 /** Règles et limites à lire avec l'aperçu des permissions (relance 1 : élévation, K-4, K-5, fichiers). */
 export const ACCESS_NOTICES: string[] = [
-  'Pas d’élévation de privilèges : un compte n’accorde, ne modifie ou ne retire (rôles, attributions, activation d’un compte) que des permissions qu’il détient lui-même, sur la même portée ou une portée plus étroite ; « toutes les capacités », donc un rôle administrateur, ne s’accorde que par un compte qui les détient sur tout l’espace ; le retour au mode individuel et le renommage d’un autre compte aussi (se renommer aussi quand on détient une règle « @moi »). Au moins un compte actif garde toujours « toutes les capacités » sur tout l’espace.',
+  'Pas d’élévation de privilèges : un compte n’accorde, ne modifie ou ne retire (rôles, attributions, activation d’un compte) que des permissions qu’il détient lui-même, sur la même portée ou une portée plus étroite ; « toutes les capacités », donc un rôle administrateur, ne s’accorde que par un compte qui les détient sur tout l’espace ; le retour au mode individuel aussi, ainsi que le renommage d’un compte qui détient une règle « @moi » ou vers un nom déjà utilisé comme valeur d’un objet. Au moins un compte actif garde toujours « toutes les capacités » sur tout l’espace.',
   'Limites de la délégation : une règle « @moi » accordée à un autre compte s’applique aux objets de ce compte ; un groupe ou une nature est contrôlé sur le catalogue du jour (une méthode précisée plus tard dans ce groupe sera accordée par le rôle).',
   'Écritures indirectes : pour un connecteur, un import, une extension ou un assistant, la permission de l’opération globale (par exemple « Appliquer une synchronisation » sur le projet) suffit ; les objets qu’elle écrit ne sont pas contrôlés un par un (contrôle objet par objet prévu : écart EC-44).',
   'Listes filtrées : projets (lisibles, ou avec une lecture limitée à un type ou un objet du projet), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée, et les dépendances d’un projet lisible, qui peuvent nommer des objets d’autres projets.',
-  'Fichiers (ouvrir, montrer dans le dossier, examiner) : chemin réel dans le dossier de l’espace ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un fichier de l’espace sans élément connu (base, modèle de document…) exige une lecture sur tout l’espace ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné pour un import.',
+  'Fichiers (ouvrir, montrer dans le dossier, examiner, fichier source copié par une pièce jointe, un import, une nouvelle version ou un connecteur) : chemin réel dans le dossier de l’espace (règle commune) ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un modèle de document connu de l’historique est accordé par une lecture sur n’importe quelle portée ; un autre fichier de l’espace sans élément connu (base…) exige une lecture sur tout l’espace ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné ou copié. Limite : un chemin réseau vers le poste lui-même (\\\\localhost\\C$\\…) ou un lecteur substitué est vu hors de l’espace ; sous macOS, la casse n’est pas ignorée.',
   LIMIT_NOTICE,
 ];
 
@@ -143,7 +144,8 @@ export class AccessService {
     projectOfEntity: (id) =>
       this.s.db.get<{ project_id: string }>('SELECT project_id FROM events WHERE entity_id = ? AND project_id IS NOT NULL ORDER BY seq LIMIT 1', id)?.project_id ?? null,
     knownEntity: (id) => !!this.s.db.get('SELECT 1 AS x FROM events WHERE entity_id = ? LIMIT 1', id),
-    relativeFile: (path) => relativeToWorkspace(this.s.info.directory, path),
+    // Règle commune `TECH.chemin-dans-dossier` (coordination), lecture seule : aucune seconde règle (revue R2-K-1).
+    relativeFile: (path) => relativeWithin(this.s.info.directory, path),
   };
 
   /** Recherches, plus la cible fournie par le module qui connaît l'identifiant (crochet `resolveAccessTarget`, K-3). */
@@ -282,15 +284,30 @@ export class AccessService {
     if (rule.status === 'always') return;
     const target = resolveCallTarget(rule.target, method, params, this.lookupWith(modules));
     const account = this.currentAccount(profile.id);
-    const decision = decide({ rule, target, account, state: this.load(), projectName: this.projectName });
+    let decision = decide({ rule, target, account, state: this.load(), projectName: this.projectName });
+    let refusedTarget = target;
+    // Fichiers sources copiés par la méthode (relance 3, R2-K-5) : lus comme par « Ouvrir un fichier de l'espace » ; un
+    // fichier hors de l'espace (choisi dans la boîte de dialogue) reste permis.
+    for (const param of decision.allowed ? (rule.sources ?? []) : []) {
+      const path = paramAt(params, param);
+      if (typeof path !== 'string' || this.lookup.relativeFile!(path) === null) continue;
+      const fileTarget = resolveTarget({ kind: 'path', param: 'path', outside: 'workspace' }, { path }, this.lookup);
+      const read = decide({ rule: ACCESS_RULES.get('shell.openPath')!, target: fileTarget, account, state: this.load(), projectName: this.projectName });
+      if (!read.allowed) {
+        decision = { ...read, message: `Opération refusée : le fichier source (${param}) appartient à un élément que le compte ne peut pas lire. ${read.message}` };
+        refusedTarget = fileTarget;
+        break;
+      }
+    }
     if (decision.allowed) return;
-    this.recordDenial(rule, target, account, decision.message);
+    const target_ = refusedTarget;
+    this.recordDenial(rule, target_, account, decision.message);
     throw new PosError('FORBIDDEN', decision.message, {
       capability: method,
       label: rule.label,
       account: account ? { id: account.id, name: account.name } : null,
-      projectId: target.projectId,
-      ...(target.objectId ? { objectId: target.objectId } : {}),
+      projectId: target_.projectId,
+      ...(target_.objectId ? { objectId: target_.objectId } : {}),
     });
   }
 
@@ -347,13 +364,30 @@ export class AccessService {
         return result.filter((p: { id: string }) => canRead('projects.get', p.id) || this.readsWithin(account, p.id));
       case 'history.list':
         // Événements des projets dont l'historique est lisible ; hors projet, seulement avec une lecture de tout l'espace (R1-K-5).
-        return result.filter((e: { projectId: string | null }) => canRead('history.list', e.projectId));
+        // Relance 3 (R2-K-2) : un événement d'un objet reste visible si l'historique de cet objet est lisible (lecture
+        // limitée à un type, à un objet, à une règle « @moi ») ; les autres événements des projets non lisibles restent
+        // masqués (dont les refus d'autres projets).
+        return result.filter((e: { projectId: string | null; entityId: string }) => {
+          if (canRead('history.list', e.projectId)) return true;
+          if (!e.projectId) return false;
+          const item = this.lookup.item(e.entityId);
+          if (!item || item.projectId !== e.projectId) return false;
+          const target: CallTarget = { projectId: item.projectId, typeKey: item.typeKey, objectId: e.entityId, subject: item.subject };
+          return this.decideFor('history.list', target, account).allowed;
+        });
       case 'portfolio.targets':
         // Objets candidats des seuls projets lisibles (R1-K-6).
         return result.filter((t: { projectId?: string }) => !t.projectId || canRead('projects.get', t.projectId));
       default:
         return result;
     }
+  }
+
+  /** Vrai si un nom figure exactement comme valeur (texte ou liste) d'un champ d'objet (valeurs de « @moi »). */
+  private nameUsedInItems(name: string): boolean {
+    const quoted = JSON.stringify(name);
+    const rows = this.s.db.all<{ fields: string }>('SELECT fields FROM items WHERE instr(fields, ?) > 0', quoted);
+    return rows.some((r) => Object.values(JSON.parse(r.fields) as Record<string, unknown>).some((v) => v === name || (Array.isArray(v) && v.includes(name))));
   }
 
   /** Vrai si le compte détient une lecture dont la portée effective se trouve dans ce projet (type, objet). */
@@ -544,12 +578,17 @@ export class AccessService {
       ];
       if (changes.length === 0) return;
       if (next.name !== current.name) {
-        // Le nom du compte donne son sens à « @moi » (revue R1-K-2) : renommer un autre compte, ou se renommer en
-        // détenant une règle « @moi », exige « toutes les capacités » sur tout l'espace.
-        const self = p.id === this.s.actor.id;
-        const selfMe = self && heldPermissions(this.load(), p.id).some((h) => h.rule !== null && JSON.stringify(h.rule).includes(`"${ME}"`));
-        if (!self || selfMe) {
-          this.assertDelegation('access.updateAccount', [{ grant: { kind: 'all' }, scope: { kind: 'workspace' }, rule: null }], self ? 'se renommer en détenant une règle « @moi » (le nom désigne les objets de « @moi »)' : 'renommer un autre compte (son nom désigne les objets de « @moi »)', null);
+        // Le nom du compte donne son sens à « @moi » (revues R1-K-2, R2-K-4, décision (a)) : renommer un compte qui détient
+        // une règle « @moi », ou lui donner un nom déjà présent comme valeur d'un objet, exige « toutes les capacités ».
+        const hasMe = heldPermissions(this.load(), p.id).some((h) => h.rule !== null && JSON.stringify(h.rule).includes(`"${ME}"`));
+        const usedName = this.nameUsedInItems(next.name);
+        if (hasMe || usedName) {
+          this.assertDelegation(
+            'access.updateAccount',
+            [{ grant: { kind: 'all' }, scope: { kind: 'workspace' }, rule: null }],
+            hasMe ? 'renommer un compte qui détient une règle « @moi » (son nom désigne ses objets)' : `donner à ce compte le nom « ${next.name} », déjà utilisé comme valeur d’un objet (règles « @moi »)`,
+            null,
+          );
         }
       }
       if (next.active !== current.active) {
@@ -869,27 +908,3 @@ export class AccessService {
     };
   }
 }
-
-/**
- * Chemin relatif (séparateur `/`) au dossier réel de l'espace, liens et `..` résolus (revue R1-K-3) ; `null` hors de
- * l'espace. Un fichier inexistant est résolu à partir de son plus proche dossier existant.
- */
-export function relativeToWorkspace(directory: string, path: string): string | null {
-  const real = (p: string): string => {
-    let cur = resolve(p);
-    const rest: string[] = [];
-    while (!existsSync(cur)) {
-      const up = dirname(cur);
-      if (up === cur) return resolve(p);
-      rest.unshift(cur.slice(up.length).replace(/^[\\/]+/, ''));
-      cur = up;
-    }
-    return resolve(realpathSync(cur), ...rest);
-  };
-  const root = real(directory);
-  const target = real(path);
-  const rel = relative(root, target);
-  if (!rel || rel.startsWith('..') || isAbsolute(rel)) return null;
-  return rel.split(sep).join('/');
-}
-

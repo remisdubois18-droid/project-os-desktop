@@ -322,7 +322,17 @@ K-3 à K-5 sont **de la conception seulement**.
   s'applique) hors de `files/`, avec un identifiant inconnu ou sans identifiant ; entité connue hors projet (modèle) →
   espace, accordée par une lecture sur n'importe quelle portée ; hors de l'espace : refus prudent pour ouvrir ou
   montrer, cible « espace » pour `documents.inspectFile` (examen d'un fichier de l'utilisateur à importer), qui suit la
-  même règle pour un fichier de l'espace. **Attribution** : `access.assign` prend la portée demandée (`scope.projectId`), `access.unassign` celle
+  même règle pour un fichier de l'espace. Relance 3 (R2-K-1) : le chemin relatif vient de l'aide commune
+  `relativeWithin` (`src/backend/util/paths.ts`, règle `TECH.chemin-dans-dossier`, lecture seule) : aucune seconde
+  règle (« ..x » est bien dans l'espace). **Fichiers sources** (R2-K-5) : les méthodes qui copient ou lisent un fichier
+  choisi (`meetings.addAttachment`, `documents.importVersion`, `documents.importFile`, `documents.importTemplate`,
+  `documents.importTemplateVersion`, `connectors.inspect`, `connectors.create`, `connectors.update`,
+  `imports.preview`, `imports.execute`, `imports.scanDocuments`, `studio.readPack`, `extensions.inspect`,
+  `backup.inspect`) contrôlent aussi ce fichier comme « Ouvrir un fichier de l'espace » ; un fichier hors de l'espace
+  (choisi dans la boîte de dialogue) reste permis. **Limites** (R2-K-3) : un chemin réseau vers le poste lui-même
+  (`\\localhost\C$\…`) ou un lecteur substitué est vu hors de l'espace (donc examinable, jamais ouvert) ; sous macOS, la
+  casse n'est pas ignorée par la règle commune. (R2-K-6) Un modèle de document connu de l'historique est accordé par
+  une lecture sur n'importe quelle portée. **Attribution** : `access.assign` prend la portée demandée (`scope.projectId`), `access.unassign` celle
   de l'attribution ; un gestionnaire limité à un projet attribue donc sur ce projet seulement.
 - **Pas d'élévation de privilèges** (relance 1, revue du moment C, essais E1 et E2 ; `src/core/access/delegation.ts`) :
   en mode équipe, `access.createRole`, `access.updateRole` (permissions ajoutées **et** retirées), `access.assign`,
@@ -334,8 +344,9 @@ K-3 à K-5 sont **de la conception seulement**.
   individuel (qui rend toutes les capacités au poste) exige « toutes les capacités » sur tout l'espace. Refus
   `FORBIDDEN` expliqué (`details.reason = 'delegation'`) et tracé (`access.denied`, inscrit après l'annulation de la
   transaction). Principe de moindre privilège, aucune règle d'organisation.
-  **Renommer un compte** (relance 2, R1-K-2) : le nom d'un compte donne son sens à `@moi` ; renommer un autre compte,
-  ou se renommer en détenant une règle `@moi`, exige « toutes les capacités » sur tout l'espace. Un nom de ressource
+  **Renommer un compte** (relance 2, R1-K-2 ; relance 3, R2-K-4, décision (a)) : le nom d'un compte donne son sens à
+  `@moi` ; renommer un compte **qui détient une règle `@moi`**, ou lui donner un nom **déjà présent comme valeur d'un
+  objet**, exige « toutes les capacités » sur tout l'espace ; sinon le gestionnaire des comptes renomme librement. Un nom de ressource
   stable, distinct du nom, relève de R-12 (ouverte) et n'est pas fait.
   **Limites écrites** : (R1-K-7) « la même règle » `@moi` accordée à un autre compte s'applique aux objets de ce compte
   (Bob peut créer un compte « Carla » et lui attribuer sa règle, s'il détient « Créer un compte » et « Attribuer un
@@ -592,4 +603,9 @@ d'autres projets ; limites R1-K-7 et R1-K-9 écrites ; le choix du compte n'est 
 vérifié.
 
 **Questions** : aucune nouvelle. C3 n'est pas commencé : il attend l'intégration de cette relance.
+
+### 2026-09-28T10:54Z — LIV-20260928-1055-K reçu (relance 3)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`58eb7e5` : aide commune `relativeWithin`). Revue de la relance 2 lue
+  (`docs/chantiers/controle/revues/2026-09-28-moment-C-relance2-K.md`, essais S1 à S11).
 
