@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
+import { ooxmlXmlParts } from '../../src/backend/modules/documents/package';
 import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
 import { xlsxAdapter } from '../../src/backend/modules/documents/xlsx';
 import { writeDocx } from '../fixtures/documents/docx-builder';
@@ -86,6 +87,11 @@ describe('M2R4-L-2 (b) : nombre d’éléments borné avant l’analyse des type
     // Seuil large (machine chargée) : sans la borne, l'analyse épuisait la mémoire en plus d'une minute.
     expect(Math.max(ms1, ms2)).toBeLessThan(5000);
   }, 60_000);
+
+  it('la sélection des parties elle-même refuse les types trop grands, avant de les analyser (chemin de `ooxmlXmlParts`)', () => {
+    const entries = [{ name: '[Content_Types].xml', data: Buffer.from(`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${many}</Types>`) }];
+    expect(errorOf(() => ooxmlXmlParts(entries))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining(MESSAGE('[Content_Types].xml')) });
+  });
 
   it('dessin d’un classeur (`{{x}}` puis plus de 3 000 000 d’éléments) : refus français à l’aperçu (chemin des dessins)', () => {
     const drawing = `${DECL}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing">{{x}}${many}</xdr:wsDr>`;
