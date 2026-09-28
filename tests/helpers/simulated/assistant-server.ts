@@ -21,6 +21,8 @@ export interface SimulatedAssistantOptions {
   delayMs: number;
   /** Refus d'accès qui renvoie la clé présentée tronquée (comme certains fournisseurs) : « sk-abc…wxyz ». */
   echoKey: boolean;
+  /** Transcription rendue par `POST …/audio/transcriptions` (moteur de transcription simulé). */
+  transcript: string;
   /** Texte rendu par le modèle pour une requête (hors test de connexion). */
   reply: (userText: string) => string;
 }
@@ -38,8 +40,19 @@ export interface SimulatedAssistantServer {
   /** Adresse de base à saisir pour chaque protocole. */
   base: { openai: string; anthropic: string; gemini: string; azure: string };
   requests: RecordedRequest[];
+  uploads: ReceivedUpload[];
   set(opts: Partial<SimulatedAssistantOptions>): void;
   close(): Promise<void>;
+}
+
+export const DEFAULT_TRANSCRIPT = 'Bonjour à tous. Alice enverra le compte rendu avant le 5 octobre. Bob prépare le budget révisé.';
+
+/** Envois d'audio reçus (taille du fichier, modèle, langue), pour vérifier ce qui est parti. */
+export interface ReceivedUpload {
+  model: string | null;
+  language: string | null;
+  fileName: string | null;
+  fileBytes: number;
 }
 
 export const DEFAULT_REPLY = (text: string): string =>
@@ -50,12 +63,33 @@ export const DEFAULT_REPLY = (text: string): string =>
     ],
   });
 
-function readBody(req: IncomingMessage): Promise<string> {
+function readRaw(req: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve) => {
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => chunks.push(c));
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => resolve(Buffer.concat(chunks)));
   });
+}
+
+/** Lecture minimale d'un corps `multipart/form-data` (champs texte, fichier). */
+function parseMultipart(raw: Buffer, contentType: string): { fields: Record<string, string>; file: { name: string; bytes: number } | null } {
+  const boundary = /boundary=([^;]+)/.exec(contentType)?.[1];
+  const fields: Record<string, string> = {};
+  let file: { name: string; bytes: number } | null = null;
+  if (!boundary) return { fields, file };
+  const text = raw.toString('latin1');
+  for (const part of text.split(`--${boundary}`)) {
+    const sep = part.indexOf('\r\n\r\n');
+    if (sep < 0) continue;
+    const head = part.slice(0, sep);
+    const body = part.slice(sep + 4).replace(/\r\n$/, '');
+    const name = /name="([^"]+)"/.exec(head)?.[1];
+    if (!name) continue;
+    const filename = /filename="([^"]*)"/.exec(head)?.[1];
+    if (filename !== undefined) file = { name: filename, bytes: Buffer.byteLength(body, 'latin1') };
+    else fields[name] = Buffer.from(body, 'latin1').toString('utf8');
+  }
+  return { fields, file };
 }
 
 /** Mode « corps lent » : en-têtes et début du corps tout de suite, fin du corps après le délai. */
@@ -88,14 +122,16 @@ function userText(protocol: RecordedRequest['protocol'], body: string): string {
 }
 
 export async function startSimulatedAssistantServer(initial: Partial<SimulatedAssistantOptions> = {}): Promise<SimulatedAssistantServer> {
-  const opts: SimulatedAssistantOptions = { key: null, models: ['modele-simule-a', 'modele-simule-b'], mode: 'ok', delayMs: 0, echoKey: false, reply: DEFAULT_REPLY, ...initial };
+  const opts: SimulatedAssistantOptions = { key: null, models: ['modele-simule-a', 'modele-simule-b'], mode: 'ok', delayMs: 0, echoKey: false, transcript: DEFAULT_TRANSCRIPT, reply: DEFAULT_REPLY, ...initial };
   const requests: RecordedRequest[] = [];
+  const uploads: ReceivedUpload[] = [];
 
   const server: Server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     const path = url.pathname;
     const protocol: RecordedRequest['protocol'] = path.startsWith('/openai/') ? 'openai' : path.startsWith('/anthropic/') ? 'anthropic' : path.startsWith('/gemini/') ? 'gemini' : path.startsWith('/azure/') ? 'azure' : 'unknown';
-    const body = await readBody(req);
+    const raw = await readRaw(req);
+    const body = raw.toString('utf8');
     requests.push({ protocol, method: req.method ?? '', path: `${path}${url.search}`, headers: { ...req.headers }, body });
 
     if (opts.mode === 'delay') await new Promise((r) => setTimeout(r, opts.delayMs));
@@ -129,6 +165,26 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
       return send(res, 404, { error: { message: 'Inconnu.' } });
     }
     if (req.method !== 'POST') return send(res, 404, { error: { message: `Route inconnue : ${path}` } });
+
+    // Moteur de transcription simulé (API « audio/transcriptions » compatible OpenAI, réponse `verbose_json`).
+    if (protocol === 'openai' && path.endsWith('/audio/transcriptions')) {
+      const form = parseMultipart(raw, String(req.headers['content-type'] ?? ''));
+      uploads.push({ model: form.fields.model ?? null, language: form.fields.language ?? null, fileName: form.file?.name ?? null, fileBytes: form.file?.bytes ?? 0 });
+      if (!form.file || !form.fields.model) return send(res, 400, { error: { message: 'Fichier ou modèle manquant.' } });
+      if (!opts.models.includes(form.fields.model)) return send(res, 404, { error: { message: `Modèle inconnu : ${form.fields.model}` } });
+      if (opts.mode === 'invalid-json') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end('{ pas du json');
+      }
+      const sentences = opts.transcript.split(/(?<=\.)\s+/).filter(Boolean);
+      return send(res, 200, {
+        task: 'transcribe',
+        language: form.fields.language ?? 'french',
+        duration: sentences.length * 3,
+        text: opts.transcript,
+        segments: sentences.map((t, i) => ({ id: i, start: i * 3, end: i * 3 + 3, text: t })),
+      });
+    }
 
     // Modèle demandé.
     let model = '';
@@ -166,6 +222,7 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
     url,
     base: { openai: `${url}/openai/v1`, anthropic: `${url}/anthropic`, gemini: `${url}/gemini`, azure: `${url}/azure` },
     requests,
+    uploads,
     set: (o) => Object.assign(opts, o),
     close: () =>
       new Promise<void>((resolve) => {
