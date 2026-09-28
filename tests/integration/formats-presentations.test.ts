@@ -174,3 +174,12 @@ describe('relance 1 de la mission 2 : action PowerPoint qui lance un programme (
   });
 });
 
+describe('relance 2 de la mission 2 : action au survol d’un texte (M2R1-L-3)', () => {
+  it('`a:hlinkMouseOver` qui lance un programme : import refusé sans confirmation (formats:pptx:import)', async () => {
+    const slide = pptxEntries().find((e) => e.name === 'ppt/slides/slide1.xml')!.data.toString('utf8').replace('<a:rPr lang="fr-FR" dirty="0"/><a:t>Note — {{pro</a:t>', '<a:rPr lang="fr-FR" dirty="0"><a:hlinkMouseOver r:id="" action="ppaction://program"/></a:rPr><a:t>Note — {{pro</a:t>');
+    const path = writeZip(join(env.root, 'survol.pptx'), pptxEntries({ slides: [slide] }));
+    await expect(app.call('documents.importTemplate', { sourcePath: path, name: 'X' })).rejects.toMatchObject({ code: 'VALIDATION', details: { activeContent: [expect.stringContaining('ppaction://program')] } });
+    expect(await app.call('documents.listTemplates')).toEqual([]);
+  });
+});
+
