@@ -931,3 +931,13 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01LqCMF1pRMQuAcPdF4nQj6J`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T21:43:09.817835377Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-2300-N — Complément de clôture de N intégré ; mission 2 achevée
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : complément intégré (fusion `34d66b4`, revue `revues/2026-09-28-moment-C-mission2r6-N.md`) ; mission 2 (X3 partie
+  1) achevée, clôture proposée au propriétaire ; correction de rédaction M2R6-N-1 ; M2R6-N-2 pour la prochaine mission.
+  Base : `4b9b269`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_018bTnP3V1MnN3FA44VULh42`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T23:00:46.572791081Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
