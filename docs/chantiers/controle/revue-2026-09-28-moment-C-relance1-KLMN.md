@@ -187,6 +187,40 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   de formule externe quadratique : inspection bloquée 56 s par un fichier de 1 534 octets), M2R1-L-3 (action au survol
   `a:hlinkMouseOver` non signalée ; extension installée sans blocage), M2R1-L-4 (parties non nommées `*.xml` hors du
   détecteur). Relance 2 de la mission 2.
+- **N** (relance 1 de la mission 2 et complément P-9, tête `7598c63`) : revue `revues/2026-09-28-moment-C-mission2r1-N.md` :
+  « intégrable avec réserves écrites » ; M2-N-1 à M2-N-4 corrigés et démontrés (essai N4 : 0, 0 puis 1 connexion ;
+  aucun contournement par accord ancien, sauvegarde, reconduction, réinstallation, casse, port, point final,
+  rétrogradation ; e2e X3 10 sur 10 ; choix de 12 s réussi et calcul sans fin arrêté sur l'hôte isolé réel non root) ;
+  53 mutations sur 58 détectées ; aucun chevauchement ; `npm run verify` vert sur les fusions (1 170 tests, 60 e2e).
+  **Intégré** `27098fa` (migration `extensions.0003_x3` figée, empreinte `8244d8e2…853a`). Décision de la coordination
+  (réversible, M2R1-N-1) : l'élargissement se juge sur la déclaration de la version en service : une origine accordée
+  qui passe de « non local » (ou non déclarée) à « local » exige un nouvel accord explicite, même si un accord « local »
+  ancien existe (cas A7 : redemandé) ; plus de retrait à tort quand la déclaration ne change pas (cas A8). Réserves
+  (relance 2) : M2R1-N-1 à M2R1-N-5. À l'intégration, un test antérieur à la mission 2 (`extensions-code.test.ts`,
+  essai E6, `0e7b8ec`) a échoué une fois : le paquet de test prend l'heure courante (ZIP à 2 secondes près), deux paquets
+  « identiques » construits de part et d'autre d'une frontière n'ont pas la même empreinte. Cause établie ; essai isolé
+  5 fois sur 5 ; `npm run verify` vert au second passage (1 171 tests, 60 e2e) ; date fixe demandée à N (fichier de N).
+  Parcours non root de l'hôte isolé rejoué par la coordination sur l'assemblage `8b5107d` : 2 réussis (bac à sable
+  réellement actif).
+- **K** (relance 3 de la mission 2, tête `b67214d`) : revue `revues/2026-09-28-moment-C-mission2r3-K.md` : « intégrable
+  avec réserves écrites » ; aucun jeton hors du poste ni résolution de nom en http (19 adresses) ; règle unique « ce
+  poste » vérifiée sur 22 hôtes ; W9 conforme sans élévation ; 18 mutations sur 20 détectées ; aucun chevauchement ;
+  `npm run verify` vert sur la fusion avec `8b5107d` (1 180 tests, 60 e2e). **Intégré** `5d13d02`. Décisions de la
+  coordination (réversibles) : M2R3-K-1, préparer ou envoyer à un assistant reste une permission du projet (les
+  propositions sont créées dans le projet) : limite écrite ; M2R3-K-3, le point lui-même écoute sur `127.0.0.1` quand
+  `localhost` est demandé ; M2R3-K-2, une réponse de module qui contredit le projet de l'objet donne une cible prudente
+  (tout l'espace). Réserves (relance 4) : M2R3-K-1 à M2R3-K-5 ; `checkBoundAddress` sur `addresses.ts` (N intégré).
+  Disque plein pendant les revues : 6 922 dossiers temporaires e2e jamais supprimés, nettoyés (EC-48 ouvert).
+- **L** (relance 2 de la mission 2, tête `fdc2863`) : revue `revues/2026-09-28-moment-C-mission2r2-L.md` : « à corriger
+  avant intégration » ; M2R1-L-1 à M2R1-L-8 corrigés et prouvés (69 essais précédents conformes ; bombes rejouées :
+  ODS de 2 772 octets en 19 ms, XLSX refusés en 81 ms, formule de 1 534 octets en 106 ms au lieu de 56 s) ; 91 mutations
+  sur 102 détectées ; aucun chevauchement ; `npm run verify` vert (1 320 tests, 60 e2e sur la fusion). À corriger :
+  M2R2-L-1 (détection par type déclaré contournée par la casse du nom ou une partie nommée `.rels` ; extension installée
+  sans blocage), M2R2-L-2 (quatre motifs quadratiques hors du détecteur, dont un déjà dans l'assemblage depuis FMT-1),
+  M2R2-L-3 (`text:s` borné par élément, pas par document : un `.odt` de 148 Ko épuise la mémoire ; défaut déjà dans
+  l'assemblage pour l'ODT), M2R2-L-4 (plages calculées vérifiées en temps quadratique). **Correction de la
+  coordination** : parcours itératif dans le lecteur XLSX commun (M2R2-L-6 ; test qui échoue avec l'ancien code).
+  Relance 3 de la mission 2.
 
 ## Non vérifié
 
