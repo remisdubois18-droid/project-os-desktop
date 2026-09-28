@@ -254,6 +254,8 @@ describe('cible : crochet de module (K-3) et chemins de fichiers', () => {
     item: (id) => (id === ID ? { projectId: P1, typeKey: 'action', subject: { title: '', state: null, fields: {} } } : null),
     isProject: (id) => id === P1 || id === P2,
     projectOfEntity: () => null,
+    relativeFile: (path) => (path.startsWith('/ws/') ? path.slice(4) : path.startsWith('C:\\ws\\') ? path.slice(6).split('\\').join('/') : null),
+    knownEntity: (id) => id === '01990000-0000-7000-8000-0000000000aa',
     moduleTarget: (method, params) => ((params as { id: string }).id === 'sub' ? { projectId: P2 } : (params as { id: string }).id === 'tpl' ? { projectId: null } : undefined),
   };
   it('le module est consulté seulement si la résolution ordinaire n’aboutit pas', () => {
@@ -266,6 +268,13 @@ describe('cible : crochet de module (K-3) et chemins de fichiers', () => {
   it('fichier : projet de l’élément du chemin, sinon espace', () => {
     const rule = RULES.get('shell.openPath')!.target;
     expect(resolveTarget(rule, { path: `/ws/files/documents/${ID}/a.docx` }, lookup)).toMatchObject({ projectId: P1, objectId: ID });
-    expect(resolveTarget(rule, { path: 'C:\\ws\\files\\documents\\modeles\\m.docx' }, lookup)).toEqual(WORKSPACE_TARGET);
+    expect(resolveTarget(rule, { path: `/ws/files/documents/${ID.toUpperCase()}/a.docx` }, lookup)).toMatchObject({ projectId: P1 });
+    expect(resolveTarget(rule, { path: 'C:\\ws\\files\\documents\\modeles\\01990000-0000-7000-8000-0000000000aa\\m.docx' }, lookup)).toEqual(WORKSPACE_TARGET);
+    // Prudents : sans identifiant, identifiant inconnu, hors de files/, hors de l'espace.
+    for (const path of ['/ws/files/documents/modeles/m.docx', '/ws/files/x/01990000-0000-7000-8000-0000000000bb/y', '/ws/workspace.sqlite', '/ailleurs/a.docx']) {
+      expect(resolveTarget(rule, { path }, lookup), path).toMatchObject({ projectId: null, unresolved: path });
+    }
+    // Examen d'un fichier hors de l'espace (import de modèle) : cible de l'espace.
+    expect(resolveTarget(RULES.get('documents.inspectFile')!.target, { sourcePath: '/ailleurs/a.docx' }, lookup)).toEqual(WORKSPACE_TARGET);
   });
 });

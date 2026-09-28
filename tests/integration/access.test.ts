@@ -237,7 +237,7 @@ describe('espace d’équipe', () => {
     const owner = status.currentAccount!;
     const [admin] = await app.call('access.roles');
     const [asg] = await app.call('access.assignments');
-    await expect(app.call('access.unassign', { id: asg!.id })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/plus aucun compte actif ne pourrait gérer/) });
+    await expect(app.call('access.unassign', { id: asg!.id })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/plus aucun compte actif ne détiendrait « toutes les capacités »/) });
     await expect(app.call('access.updateRole', { id: admin!.id, rev: admin!.rev, permissions: [] })).rejects.toMatchObject({ code: 'VALIDATION' });
     const ownerAccount = (await app.call('access.accounts')).find((a) => a.id === owner.id)!;
     await expect(app.call('access.updateAccount', { id: owner.id, rev: ownerAccount.rev, active: false })).rejects.toMatchObject({ code: 'VALIDATION' });

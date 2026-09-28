@@ -95,8 +95,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'shell.chooseDirectory': always('Choisir un dossier', 'workspace', POSTE),
   'shell.chooseFile': always('Choisir un fichier', 'workspace', POSTE),
   'shell.chooseSaveFile': always('Choisir un fichier à enregistrer', 'workspace', POSTE),
-  'shell.openPath': r('Ouvrir un fichier de l’espace', 'files', { kind: 'path', param: 'path' }, { anyScope: true }),
-  'shell.showItemInFolder': r('Montrer un fichier de l’espace', 'files', { kind: 'path', param: 'path' }, { anyScope: true }),
+  'shell.openPath': r('Ouvrir un fichier de l’espace', 'files', { kind: 'path', param: 'path', outside: 'unresolved' }, { anyScope: true }),
+  'shell.showItemInFolder': r('Montrer un fichier de l’espace', 'files', { kind: 'path', param: 'path', outside: 'unresolved' }, { anyScope: true }),
 
   /* ---------------------------------------------------------------- Méthodes */
   'methods.list': r('Lister les méthodes', 'methods', WS, { anyScope: true }),
@@ -204,7 +204,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.listTemplates': r('Lister les modèles de documents', 'templates', WS, { anyScope: true }),
   'documents.getTemplate': r('Lire un modèle de document', 'templates', WS, { anyScope: true }),
   'documents.importTemplate': w('Importer un modèle de document', 'templates'),
-  'documents.inspectFile': r('Examiner un fichier de document', 'templates', WS, { anyScope: true }),
+  'documents.inspectFile': r('Examiner un fichier de document', 'templates', { kind: 'path', param: 'sourcePath', outside: 'workspace' }, { anyScope: true }),
   'documents.exportTemplateFile': r('Exporter le fichier d’un modèle', 'templates'),
   'documents.library': r('Lire la bibliothèque de modèles', 'templates', WS, { anyScope: true }),
   'documents.reviewTemplate': r('Examiner un modèle', 'templates'),
