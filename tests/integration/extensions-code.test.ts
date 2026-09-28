@@ -542,6 +542,21 @@ describe('accords, désinstallation et mises à jour (R-29, R1-N-2) ; même vers
     expect((await app.call('extensions.run', { id: 'exemple.lecture' })).result).toMatchObject({ ok: false, error: { code: 'permission' } });
   });
 
+  it('non signée (accord) → déclarative signée K → code signé K : accords retirés au passage sans code, reconfirmation (R3-N-1, W1)', async () => {
+    const key = publisherKey();
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), { grants: [workspace] });
+    const v2 = await app.call('extensions.inspect', { path: buildExtension(file('v2.posext'), { id: 'exemple.lecture', name: 'Lecture', version: '2.0.0', sign: { key } }) });
+    expect(v2.findings.find((f) => f.code === 'grants_dropped')!.severity).toBe('warning');
+    const r2 = await app.call('extensions.install', { path: v2.path, checksum: v2.checksum });
+    expect(r2.extension.grants.every((g) => g.revokedAt !== null && g.revokeReason === 'version sans code : accords retirés')).toBe(true);
+    const v3 = await app.call('extensions.inspect', { path: buildCodeExtension(file('v3.posext'), 'return 3;', { version: '3.0.0', sign: { key } }) });
+    expect(v3.existingGrants).toEqual([]);
+    expect(v3.permissionRequests[0]!.granted).toBe(false);
+    await app.call('extensions.install', { path: v3.path, checksum: v3.checksum, grants: [] });
+    host.program = async (ctx) => ctx.call('items.get', { id: decisionP2 });
+    expect((await app.call('extensions.run', { id: 'exemple.lecture' })).result).toMatchObject({ ok: false, error: { code: 'permission' } });
+  });
+
   it('réinstallation du paquet IDENTIQUE (non signé) : accords gardés sans reconfirmation (R2-N-3)', async () => {
     const path = buildCodeExtension(file('v1.posext'), 'return 1;');
     await installCode(path, { grants: [workspace] });

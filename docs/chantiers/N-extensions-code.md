@@ -323,7 +323,12 @@ du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 4
   commune : **reconfirmation explicite** (`keepGrants`, portée affichée, refus possible), les accords non reconduits
   sont retirés, tracés avec leur motif exact, et les exécutions en cours arrêtées ; (c) **paquet identique** (même
   empreinte que la version en service, extension non désinstallée, R2-N-3) : aucun code nouveau, accords gardés sans
-  reconfirmation. Rien de nouveau n'est jamais accordé automatiquement. **Même version, contenu
+  reconfirmation. **Version sans code** (relance 4, R3-N-1) : les accords en vigueur sont examinés quel que soit le
+  paquet ; une version sans code les **retire tous** (tracé : « version sans code : accords retirés », exécutions en
+  cours arrêtées, constat « attention » `grants_dropped` à l'inspection) : aucun détour par une version déclarative ne
+  permet de reprendre plus tard des accords donnés à une version non signée. Rien de nouveau n'est jamais accordé
+  automatiquement. **Création d'une extension** : destination refusée dans le dossier de l'espace (règle commune
+  `refuseInsideDirectory`). **Même version, contenu
   différent** (R1-N-3) : refus nommé `version_content_changed` pour une extension à code ; l'événement d'installation
   décrit toujours ce qui est en service.
 - **Accord** (R-29, avant les comptes de K) : le **propriétaire de l'espace** (profil local) accorde explicitement
@@ -388,6 +393,9 @@ Conséquence : **aucune dépendance nouvelle** en X2 ; `npm run licenses` inchan
   extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
+
+### 2026-09-28T11:45Z — relance 4 faite
+- Fait et vérifié : voir « Relance 4 — compte rendu » en fin de fiche.
 
 ### 2026-09-28T11:37Z — LIV-20260928-1145-N reçu (relance 4)
 - Message reçu ; `origin/claude/cool-curie-c6snmd` = `55974b3` fusionnée. Reste à faire : R3-N-1 à R3-N-4, destination d'export.
@@ -593,6 +601,29 @@ de la coordination (R-29 déléguée). Migration `extensions.0002_code` **inchan
 - `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : **2 réussis** (dont tailles de résultat et `done === 4`).
 - Nouveaux tests d'intégration : première signature (V4), paquet identique, arrêt à la reprise refusée, libellés après
   désinstallation, portée « objet » (V3).
+
+### Questions ouvertes
+- Aucune.
+
+## Relance 4 (LIV-20260928-1145-N) — compte rendu — 2026-09-28T11:45Z
+
+Base : `55974b3` fusionnée. Migration `extensions.0002_code` **inchangée**. Corrections techniques réversibles (agent).
+
+### Fait
+- **R3-N-1** : accords en vigueur examinés quel que soit le paquet ; une version sans code les retire tous (tracé
+  « version sans code : accords retirés », exécutions arrêtées, constat `grants_dropped` de niveau « attention ») ;
+  ADR-N3 (b) complétée ; test du détour W1 (non signée → déclarative signée K → code signé K : aucun accord repris).
+- **R3-N-2** : commentaires du contrat (`granted`, `grantsNeedReconfirmation`, `keepGrants`) alignés sur la règle
+  d'identité.
+- **R3-N-3** : motif inatteignable « réinstallation non signée » retiré.
+- **R3-N-4** : texte de l'interface corrigé (« paquet non signé, ou première signature d'une extension installée non
+  signée »).
+- **Destination d'export (R3-K-2)** : `extensions.create` refuse une cible dans le dossier de l'espace
+  (`refuseInsideDirectory`) ; test.
+
+### Vérifié
+- `npm run verify` après fusion de `55974b3` : **1013 tests réussis, 4 ignorés** ; **57 e2e réussis, 1 ignoré**.
+- `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : **2 réussis**.
 
 ### Questions ouvertes
 - Aucune.
