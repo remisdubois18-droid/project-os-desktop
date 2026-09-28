@@ -505,3 +505,24 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   reçu** à 09:45Z (session active sur la relance d'après `get_session` : « implementing transport injector + secret
   masking; npm verify in progress » ; aucun commit depuis `3417022`). Poussées de relance déjà visibles : L jusqu'à
   `6973360`, N `6912676` (moment C à faire).
+
+### LIV-20260928-0950-K et LIV-20260928-0950-M — Impacts des réponses R-22 et R-31
+- Expéditeur : coordination. Destinataires : `session_01TsxmU9TyRUTBy3aQdZaDYk` (K, branche
+  `claude/chantier-k-collaboration`) et `session_015EgUvDUdQDKJrC8snxCeFb` (M, branche `claude/chantier-m-fournisseurs`).
+- Objet : réponses du propriétaire consignées au commit `2241540` (`reponses/REP-20260928-0934-*`), impacts
+  nécessaires seulement, sans changement des relances 1 en cours — K : R-22 (hébergement et exploitant au choix de
+  l'équipe, conséquences expliquées, aucune compatibilité promise sans test ; ADR-K3, C3 à C5, fiche à corriger) et
+  R-31 (capacité de réglage et d'application de la conservation, à préciser dans `src/core/access/**` quand les
+  méthodes de M existeront) ; M : R-31 (accords distincts, traçabilité, notice, conservation de l'audio et de la
+  transcription réglée séparément, rien par défaut, aucun minimum légal codé ; lots P3, P4 ; signaler toute
+  contradiction dans la mission 1). Accusé demandé dans la fiche au prochain commit de la relance.
+- Sans envoi : L et N — aucune des quatre réponses ne change leurs missions (R-24 et R-25 : préalables de diffusion
+  tenus par le propriétaire et la coordination ; la signature des extensions de N reste régie par R-29 ; la règle de
+  revue des licences des dépendances est inchangée).
+- Mécanisme : un déclencheur par session (`create_trigger`), tiré (`fire_trigger`), vérifié (`get_trigger`) puis
+  supprimé (`delete_trigger`). Textes complets dans l'historique de la session de coordination.
+- Preuves (`last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`) :
+  - K : `trig_011aJspVoomC3K8sRaNqWMnK`, `fired_at = 2026-09-28T09:48:56.211441506Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk` ;
+  - M : `trig_012Q4uGJdTC649qo6N9n3yZ9`, `fired_at = 2026-09-28T09:48:56.827465661Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrées** (K, M). Accusés de réception : attendus au prochain commit de chaque relance.
+
