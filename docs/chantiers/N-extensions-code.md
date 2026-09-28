@@ -126,21 +126,22 @@ Format du protocole `docs/coordination/README.md` (ID stable `N-<n>`, statut exa
 session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut continuer).
 
 ### N-1 — Brancher l'hôte isolé des extensions dans le processus principal
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit efb0cf6 — 2026-09-28T07:55Z
 - Session destinataire : session_01PxEk2xhamsWWerisv9LeeM
 - Question exacte : « Pouvez-vous ajouter à `src/main/main.ts` le branchement de l'hôte isolé des extensions : après la création de `BackendApp`, `const extensionHost = createExtensionHost();` puis `registerExtensionHost(b, extensionHost);`, et dans `will-quit`, `extensionHost.dispose();` (imports : `createExtensionHost` depuis `./extension-host`, `registerExtensionHost` depuis `../backend/modules/extensions/host-port`) ? »
+- Précision (relance 2) : l'arrêt de l'hôte à la fermeture de la fenêtre principale n'exige aucun message particulier : après `dispose()`, `status()` répond « l'hôte isolé est arrêté (fermeture de l'application) » et toute exécution échoue explicitement avec ce motif.
 - Contexte : ADR-N2 (port d'hôte). `src/main/extension-host/**` et le port sont dans mes fichiers ; `main.ts` est en lecture seule. Frontières : `main` peut importer `backend` ; aucune dépendance externe nouvelle (seulement `electron` et `node:*`) ; `scripts/check-boundaries.mjs` et la construction ne changent pas (le préchargement du canal est écrit par l'hôte dans un dossier privé, empreinte contrôlée avant chaque chargement).
 - Options : (a) branchement tel quel (recommandé) ; (b) option d'injection dans `BackendAppOptions` (comme le coffre) — plus propre à terme, mais modifie `backend-app.ts`.
 - Bloqué : dans l'application assemblée, l'exécution d'une extension à code échoue explicitement (« aucun environnement isolé n'est branché ») tant que ce branchement manque ; le parcours positif n'est vérifié que par le harnais du chantier (`tests/e2e/extensions-host.spec.ts`).
 - Peut continuer : tout le reste (courtier, journal, installation, signature, interface, essais de sécurité par le harnais).
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-N-1
+- Historique des réponses : REP-20260928-0900-N-1
 
 ### N-2 — Consigner les ADR N1 à N5 et mettre à jour la conception partagée
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit efb0cf6 — 2026-09-28T07:55Z
@@ -150,11 +151,11 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : consigner telles quelles ; ou demander des corrections (je les reporte dans la fiche).
 - Bloqué : rien dans le code.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-N-2
+- Historique des réponses : REP-20260928-0900-N-2
 
 ### N-3 — Exécuter le parcours positif dans le Cloud avec un utilisateur non root
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit efb0cf6 — 2026-09-28T07:55Z
@@ -164,22 +165,22 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) variable facultative, rejouée par la coordination ; (b) adapter le harnais commun (demande séparée).
 - Bloqué : rien ; la variable est facultative.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-N-3
+- Historique des réponses : REP-20260928-0900-N-3
 
 ### N-4 — Reporter le contrat étendu du module Extensions et la migration `extensions.0002_code`
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit bce729d — 2026-09-28T08:19Z
 - Session destinataire : session_01PxEk2xhamsWWerisv9LeeM
-- Question exacte : « À l'intégration, pouvez-vous inscrire au journal des contrats (`docs/CONTRACTS.md`) l'extension additive du contrat `extensions.*` (8 méthodes : `grant`, `revoke`, `run`, `stop`, `activity`, `policy`, `setPolicy`, `isolation` ; champs ajoutés à `ExtensionInspection`, `ExtensionSummary`, `ExtensionDetail`, paramètres facultatifs `acceptUnsigned` et `grants` de `extensions.install` ; champ facultatif `execution` du manifeste v1 ; fichier `extension.sig`), la migration `extensions.0002_code` (liste `INTEGRATED` de `tests/unit/migrations-frozen.test.ts`), et les événements `extensions.permission_granted`, `permission_revoked`, `run_completed`, `run_failed`, `policy_changed` (tous avec `data.summary`) ? »
+- Question exacte : « À l'intégration, pouvez-vous inscrire au journal des contrats (`docs/CONTRACTS.md`) l'extension additive du contrat `extensions.*` (8 méthodes : `grant`, `revoke`, `run`, `stop`, `activity`, `policy`, `setPolicy`, `isolation` ; champs ajoutés à `ExtensionInspection` (dont `existingGrants`, `grantsNeedReconfirmation`), `ExtensionSummary`, `ExtensionDetail`, paramètres facultatifs `acceptUnsigned`, `grants` et `keepGrants` de `extensions.install` ; **dépendance de contrat** : `grant.scope = accessScopeSchema` de K, stocké en JSON `AccessScope` dans `extension_grants.scope` (toute évolution d'`AccessScope` touche `extensions.*` et ces données) ; champ facultatif `execution` du manifeste v1 ; fichier `extension.sig`), la migration `extensions.0002_code` (liste `INTEGRATED` de `tests/unit/migrations-frozen.test.ts`), et les événements `extensions.permission_granted`, `permission_revoked`, `run_completed`, `run_failed`, `policy_changed` (tous avec `data.summary`) ? »
 - Contexte : fichiers tenus par la coordination ; aucune méthode existante n'est modifiée ; RC-03 : les capacités des nouvelles méthodes sont déduites (règle par défaut de K) — une portée plus fine n'est pas demandée à ce stade.
 - Options : inscrire tel quel.
 - Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-N-4
+- Historique des réponses : REP-20260928-0900-N-4
 
 ## ADR proposées
 
@@ -191,8 +192,10 @@ du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 4
 ### ADR-N1 — Isolation par plateforme : processus de rendu Chromium en bac à sable, vérifié avant chaque exécution
 
 - **Mécanisme retenu** : chaque exécution crée un **processus de rendu Chromium dédié** (fenêtre cachée,
-  `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, session **en mémoire** propre à l'exécution,
-  aucun stockage persistant, préchargement réduit au canal de messages). Le code de l'extension s'exécute dans un
+  `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, préchargement réduit au canal de messages).
+  **Session** (corrigé en relance 2, R1-N-6) : une seule session **en mémoire**, partagée par les exécutions
+  (origines opaques `data:`/`blob:`, cache désactivé, stockage retiré du Worker) et **vidée à la fin de chaque
+  exécution** (`clearStorageData`, `clearCache`) ; aucune donnée d'une exécution ne subsiste pour la suivante. Le code de l'extension s'exécute dans un
   **Worker** de ce processus dont les API réseau, de stockage et de création de contextes sont retirées avant le
   chargement du code (couche « interpréteur sans API hôte », ADR-N2). Aucune dépendance nouvelle.
 - **Ce qui est la frontière** : le bac à sable du **système** appliqué par Chromium au processus de rendu, **pas**
@@ -226,8 +229,11 @@ du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 4
   téléchargements, navigations, fenêtres et `webview` refusés) et par la politique de contenu (`connect-src 'none'`).
 - **Limites connues** (écrites, non résolues par X2) :
   1. une faille du noyau ou de Chromium (évasion inconnue) n'est pas couverte ; mises à jour d'Electron requises ;
-  2. le bac à sable Linux exige les espaces de noms utilisateur non privilégiés ou le binaire `chrome-sandbox`
-     installé setuid ; sinon (et toujours en root), la sonde échoue : échec explicite ;
+  2. le bac à sable Linux exige les **espaces de noms utilisateur non privilégiés** (mode mesuré et pris en charge) ;
+     le mode **setuid** (`chrome-sandbox`, sans espace de noms utilisateur) **n'est pas pris en charge** par la sonde
+     (contrôle « espace de noms utilisateur distinct ») : sur un poste où les espaces de noms utilisateur sont
+     restreints, l'exécution échoue explicitement (échec fermé ; hypothèse de lecture, non mesurée, R1-N-5) ; toujours
+     en root, échec explicite ;
   3. la coupure du réseau « pour la page » dépend de la configuration de la session (processus principal) ; elle est
      testée (serveur local jamais atteint) mais pas prouvée pour toute API future de Chromium : toute nouvelle API
      réseau exposée aux Workers doit être ajoutée à la liste retirée et au test ;
@@ -252,8 +258,9 @@ du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 4
   `EventSource`, `importScripts`, `Worker`, `SharedWorker`, `BroadcastChannel`, `indexedDB`, `caches`, `navigator`
   réduit…). Ce retrait est une **défense supplémentaire**, pas la frontière (ADR-N1).
 - **Protocole** (JSON, version 1) : appel `{ v: 1, kind: 'call', seq, token, capability, params }` ; réponse
-  `{ kind: 'reply', seq, ok, data | error }` ; fin `{ kind: 'done', ok, result | error }`. Taille maximale d'un message
-  entrant 64 Kio, d'une réponse 1 Mio, d'un résultat final 256 Kio ; tout message mal formé arrête l'exécution.
+  `{ kind: 'reply', seq, ok, data | error }` ; fin `{ kind: 'done', ok, result | error }`. Tailles **en octets** : message
+  entrant 64 Kio, réponse du courtier 1 Mio, message de fin borné par sa propre limite (résultat 256 Kio, R1-N-7) ;
+  tout message mal formé arrête l'exécution.
 - **Jeton de capacité** : 32 octets aléatoires par exécution, connus du seul hôte et du courtier ; chaque appel porte le
   jeton ; le courtier le compare à l'exécution **active** ; un jeton d'une exécution terminée, arrêtée ou révoquée est
   refusé et tracé (rejeu).
@@ -269,7 +276,12 @@ du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 4
   compris** ; 8 appels en attente ; **4 exécutions simultanées au plus**, toutes extensions confondues (relance 1).
 - **Compte** (relance 1) : l'exécution est liée au compte qui l'a lancée ; un changement de compte (chantier K) ou la
   fermeture de l'espace l'arrête, et le courtier refuse tout appel suivant.
-- **Objet absent et objet hors portée** : même réponse (`unavailable`, même message) ; l'existence n'est pas révélée.
+- **Réponse unique** (relance 2, R1-N-1) : la portée de l'accord est décidée **avant** tout appel à l'API dès que la
+  cible est connue (pour `items.get`, projet et type de l'objet lus en base sans rien rendre) ; une donnée hors de
+  l'accord n'atteint jamais le contrôle d'accès du compte. Donnée absente, hors de l'accord ou refusée au compte (K) :
+  **même réponse** (`unavailable`, même message) ; le texte de K n'est **jamais** rendu au code, il reste au journal des
+  appels. Refus décidés par l'accord seul (sans donnée) : `scope`. Après la lecture, chaque donnée rendue est revérifiée
+  sur les accords relus (un accord retiré pendant l'appel retient ce qu'il couvrait).
   Dépassement → processus arrêté, issue `limit`, application utilisable.
 - **Arrêt et révocation** : retirer une permission, désactiver ou désinstaller l'extension, ou « Arrêter » détruit le
   processus des exécutions en cours et invalide leurs jetons ; les appels déjà en vol reçoivent un refus.
@@ -300,6 +312,13 @@ du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 4
   retiré. **Fiche du projet** : comportement de K — seule une portée « espace » ou « projet » couvre
   `projects.get` ; une portée « type » ou « objet » donne les objets concernés, jamais la fiche. **Aucune portée par
   défaut** : la portée est toujours choisie explicitement (interface et API).
+- **Désinstallation et mises à jour** (relance 2, R1-N-2, décision déléguée de la coordination au titre de R-29) :
+  (a) la **désinstallation retire et trace tous les accords** ; une réinstallation n'en retrouve aucun ; (b) une mise à
+  jour ou réinstallation **non signée** ne reprend un accord existant que sur **reconfirmation explicite**
+  (`keepGrants`, portée affichée, refus possible) ; les autres sont retirés et tracés ; (c) une mise à jour **signée
+  par la même clé** garde les accords existants et ne reçoit rien de nouveau automatiquement. **Même version, contenu
+  différent** (R1-N-3) : refus nommé `version_content_changed` pour une extension à code ; l'événement d'installation
+  décrit toujours ce qui est en service.
 - **Accord** (R-29, avant les comptes de K) : le **propriétaire de l'espace** (profil local) accorde explicitement
   chaque permission avec sa portée à l'installation, ou plus tard ; il peut la retirer ; tout est tracé. Une mise à
   jour qui demande une permission nouvelle ne reçoit **rien** automatiquement (aucune élévation silencieuse) : elle

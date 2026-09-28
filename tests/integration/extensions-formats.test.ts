@@ -3,10 +3,12 @@
  * est partagé sous son extension réelle (`TemplateVersion.fileName`), l'extension créée s'inspecte et s'installe dans un
  * autre espace ; un format non pris en charge dans `templates/` est refusé avec un constat nommé.
  */
+import { copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { ZipReader } from '../../src/backend/util/zip';
+import { editDocx } from '../fixtures/documents/docx-builder';
 import { buildExtension, neutralDocx } from '../fixtures/extensions/builder';
 import { writeOdt } from '../fixtures/formats/odf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -68,5 +70,31 @@ describe('modèles ODT, OTT et DOTX dans une extension (L-1)', () => {
       path: buildExtension(join(env.root, 'dotx.posext'), { methods: [], templates: [{ name: 'Modèle DOTX', docx, file: 'templates/modele.dotx' }] }),
     });
     expect(dotx.findings.map((x) => x.code)).not.toContain('template_format');
+  });
+
+  it('vrai modèle .dotx partagé par extensions.create sous son extension, puis installé (essai E5)', async () => {
+    const dotx = join(env.root, 'vrai.dotx');
+    copyFileSync(neutralDocx(env.root), dotx);
+    editDocx(dotx, (xml, name) => (name === '[Content_Types].xml' ? xml.replace('wordprocessingml.document.main+xml', 'wordprocessingml.template.main+xml') : xml));
+    const t = await app.call('documents.importTemplate', { sourcePath: dotx, name: 'Gabarit DOTX' });
+    const target = join(env.root, 'dotx.posext');
+    const created = await app.call('extensions.create', { targetPath: target, id: 'partage.dotx', name: 'DOTX', version: '1.0.0', methods: [], templates: [{ templateId: t.id, anonymize: true }] });
+    expect(created.manifest.contributions.map((c) => c.file)).toEqual(['templates/gabarit_dotx.dotx']);
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'cible'), name: 'Cible' });
+    const inspection = await app.call('extensions.inspect', { path: target });
+    expect(inspection.installable).toBe(true);
+    expect((await app.call('extensions.install', { path: target, checksum: inspection.checksum })).added).toBe(1);
+  });
+
+  it('création : format de modèle non pris en charge refusé avec un message nommé, rien n’est écrit', async () => {
+    const t = await app.call('documents.importTemplate', { sourcePath: neutralDocx(env.root), name: 'Modèle' });
+    // Version d'un format que les extensions ne transportent pas (simulé en base : aucun import ne le produit aujourd'hui).
+    app.currentSession!.db.run('UPDATE document_template_versions SET file_name = ? WHERE template_id = ?', 'modele.pdf', t.id);
+    const target = join(env.root, 'refus.posext');
+    await expect(
+      app.call('extensions.create', { targetPath: target, id: 'partage.pdf', name: 'PDF', version: '1.0.0', methods: [], templates: [{ templateId: t.id, anonymize: false }] }),
+    ).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/« \.pdf », non pris en charge dans une extension \(formats acceptés : \.docx, \.dotx, \.odt, \.ott\)/) });
+    const { existsSync } = await import('node:fs');
+    expect(existsSync(target)).toBe(false);
   });
 });

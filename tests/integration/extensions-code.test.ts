@@ -299,12 +299,45 @@ describe('courtier en lecture seule (double de l’hôte)', () => {
     expect(host.requests[0]!.token).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('refus du contrôle d’accès du compte (chantier K) rendu tel quel : les lectures passent par le dispatcher', async () => {
+  it('refus du contrôle d’accès du compte (chantier K) : appliqué (lectures par le dispatcher), rendu comme la réponse unique, texte de K seulement tracé', async () => {
     await installCode(buildCodeExtension(file('code.posext'), CODE), { grants: [grantP1Actions] });
     forbidden.add('items.list');
     host.program = async (ctx) => ctx.call('items.list', { projectId: p1 });
     const { result } = await app.call('extensions.run', { id: 'exemple.lecture' });
-    expect(result).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    expect(result).toEqual({ ok: false, error: { code: 'unavailable', message: 'Donnée introuvable ou hors du périmètre accordé : l’appel est refusé.' } });
+    const activity = await app.call('extensions.activity', { id: 'exemple.lecture' });
+    expect(activity.calls[0]!.message).toContain('Permission manquante : items.list');
+  });
+
+  it('retrait d’un seul des accords pendant la lecture : la donnée qu’il couvrait ne sort pas (essai E4)', async () => {
+    const r = await installCode(buildCodeExtension(file('code.posext'), CODE), {
+      grants: [
+        { permission: 'data.read', scope: { kind: 'project', projectId: p1 } },
+        { permission: 'data.read', scope: { kind: 'project', projectId: p2 } },
+      ],
+    });
+    const grantP2 = r.extension.grants.find((g) => g.scope?.kind === 'project' && g.scope.projectId === p2)!.id;
+    const session = app.currentSession!;
+    const origCall = app.call.bind(app);
+    (app as unknown as { call: typeof app.call }).call = (async (method: string, params: unknown) => {
+      const out = await (origCall as (m: string, p: unknown) => Promise<unknown>)(method, params);
+      if (method === 'items.get') session.db.run('UPDATE extension_grants SET revoked_at = ? WHERE id = ?', 'maintenant', grantP2);
+      return out;
+    }) as typeof app.call;
+    host.program = async (ctx) => ctx.call('items.get', { id: decisionP2 });
+    const { result } = await origCall('extensions.run', { id: 'exemple.lecture' });
+    expect(result).toMatchObject({ ok: false, error: { code: 'permission' } });
+    (app as unknown as { call: typeof app.call }).call = origCall;
+  });
+
+  it('durcissement de la politique pendant l’exécution : arrêt', async () => {
+    await installCode(buildCodeExtension(file('code.posext'), CODE), { grants: [grantP1Actions] });
+    host.program = async () => {
+      await app.call('extensions.setPolicy', { requireSignature: true, approvedPublishers: [] });
+      return new Promise(() => undefined);
+    };
+    const { run } = await app.call('extensions.run', { id: 'exemple.lecture' });
+    expect(run).toMatchObject({ outcome: 'stopped', message: expect.stringContaining('politique de signature') });
   });
 
   it('retrait pendant l’exécution : processus arrêté, appels suivants refusés ; rejeu du jeton après la fin refusé et tracé', async () => {
@@ -404,5 +437,137 @@ describe('modèles de l’espace : un refus n’est pas une absence (contre-revu
     await app.call('extensions.install', { path, checksum: i.checksum });
     forbidden.add('documents.listTemplates');
     await expect(app.call('extensions.get', { id: i.manifest!.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+});
+
+describe('mode équipe avec le contrôle d’accès réel (essai E1, R1-N-1)', () => {
+  it('objet absent, hors de l’accord ou refusé au compte : même réponse ; aucun texte de K ni nom de projet ne sort', async () => {
+    const env2 = testEnv();
+    try {
+      const a = env2.makeApp();
+      await a.call('workspace.create', { directory: join(env2.workspacesDir, 'e'), name: 'E' });
+      const q1 = (await a.call('projects.create', { name: 'Projet accordé', methodKey: 'builtin.simple' })).id;
+      const q2 = (await a.call('projects.create', { name: 'Projet SECRET voisin', methodKey: 'builtin.simple' })).id;
+      const act = (await a.call('items.create', { projectId: q1, typeKey: 'action', title: 'Action lisible' })).id;
+      const dec1 = (await a.call('items.create', { projectId: q1, typeKey: 'decision', title: 'Décision' })).id;
+      const dec2 = (await a.call('items.create', { projectId: q2, typeKey: 'decision', title: 'Décision voisine' })).id;
+      const h = new FakeHost();
+      registerExtensionHost(a, h);
+      const path = buildCodeExtension(join(env2.root, 'c.posext'), 'return 1;');
+      const i = await a.call('extensions.inspect', { path });
+      await a.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'data.read', scope: { kind: 'type', typeKey: 'action', projectId: q1 } }] });
+      await a.call('access.enableTeam', { confirm: true });
+      const bob = await a.call('access.createAccount', { name: 'Bob' });
+      const role = await a.call('access.createRole', {
+        name: 'Lecteur P1',
+        permissions: [
+          { grant: { kind: 'capability', method: 'extensions.run' }, scope: { kind: 'workspace' } },
+          { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'project', projectId: q1 } },
+          { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'project', projectId: q1 } },
+          { grant: { kind: 'capability', method: 'projects.get' }, scope: { kind: 'project', projectId: q1 } },
+        ],
+      });
+      await a.call('access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'workspace' } });
+      await a.call('access.selectAccount', { accountId: bob.id });
+      h.program = async (ctx) => ({
+        absent: await ctx.call('items.get', { id: 'objet-inexistant' }),
+        hiddenSameProject: await ctx.call('items.get', { id: dec1 }),
+        hiddenOtherProject: await ctx.call('items.get', { id: dec2 }),
+        listOther: await ctx.call('items.list', { projectId: q2 }),
+        granted: await ctx.call('items.get', { id: act }),
+      });
+      const { result } = await a.call('extensions.run', { id: 'exemple.lecture' });
+      const r = result as Record<string, { ok: boolean; error?: { code: string; message: string } }>;
+      expect(r.granted!.ok).toBe(true);
+      expect(r.absent).toEqual(r.hiddenSameProject);
+      expect(r.absent).toEqual(r.hiddenOtherProject);
+      expect(r.absent!.error!.code).toBe('unavailable');
+      const all = JSON.stringify(result);
+      expect(all).not.toContain('SECRET');
+      expect(all).not.toContain('decision');
+      expect(all).not.toContain('accordée seulement');
+      // Aucune interrogation de K pour un objet ou un projet étranger à l'accord : aucun refus d'accès journalisé par K.
+      // (Bob n'a pas le droit de lire l'historique : lecture directe de la table des événements, en test.)
+      const denied = a.currentSession!.db.all<{ data: string }>("SELECT data FROM events WHERE action = 'access.denied'");
+      expect(denied.filter((d) => d.data.includes('SECRET') || d.data.includes(q2) || d.data.includes('objet-inexistant'))).toEqual([]);
+    } finally {
+      env2.cleanup();
+    }
+  });
+});
+
+describe('accords, désinstallation et mises à jour (R-29, R1-N-2) ; même version (R1-N-3) ; exécutions interrompues (R1-N-4)', () => {
+  beforeEach(() => registerExtensionHost(app, host));
+  const workspace: { permission: string; scope: AccessScope } = { permission: 'data.read', scope: { kind: 'workspace' } };
+
+  it('désinstaller retire et trace tous les accords ; une réinstallation (autre paquet non signé) n’en retrouve aucun (essai E3)', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), { grants: [workspace] });
+    const after = await app.call('extensions.uninstall', { id: 'exemple.lecture', reason: 'essai' });
+    expect(after.grants.every((g) => g.revokedAt !== null && g.revokeReason === 'extension désinstallée')).toBe(true);
+    const i = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '2.0.0' }) });
+    expect(i.permissionRequests[0]!.granted).toBe(false);
+    expect(i.existingGrants).toEqual([]);
+    await app.call('extensions.install', { path: i.path, checksum: i.checksum, acceptUnsigned: true, grants: [] });
+    host.program = async (ctx) => ctx.call('items.get', { id: decisionP2 });
+    expect((await app.call('extensions.run', { id: 'exemple.lecture' })).result).toMatchObject({ ok: false, error: { code: 'permission' } });
+    const history = await app.call('history.list', { limit: 100 });
+    expect(history.some((h) => h.action === 'extensions.permission_revoked' && JSON.stringify(h.data).includes('désinstallée'))).toBe(true);
+  });
+
+  it('mise à jour NON signée : accords repris seulement sur reconfirmation explicite, les autres retirés et tracés', async () => {
+    const v1 = await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), {
+      grants: [workspace, { permission: 'data.read', scope: { kind: 'project', projectId: p1 } }],
+    });
+    const keep = v1.extension.grants.find((g) => g.scope?.kind === 'project')!.id;
+    const i = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0' }) });
+    expect(i.grantsNeedReconfirmation).toBe(true);
+    expect(i.existingGrants.map((g) => g.scopeText).sort()).toEqual(['le projet « Projet accordé »', 'tout l’espace']);
+    await expect(app.call('extensions.install', { path: i.path, checksum: i.checksum, acceptUnsigned: true, keepGrants: ['inconnu'] })).rejects.toMatchObject({ code: 'VALIDATION' });
+    const r = await app.call('extensions.install', { path: i.path, checksum: i.checksum, acceptUnsigned: true, keepGrants: [keep] });
+    const active = r.extension.grants.filter((g) => g.revokedAt === null);
+    expect(active.map((g) => g.id)).toEqual([keep]);
+    expect(r.extension.grants.find((g) => g.scope?.kind === 'workspace')!.revokeReason).toContain('non reconfirmé');
+  });
+
+  it('mise à jour signée par la même clé : accords gardés, rien de nouveau', async () => {
+    const key = publisherKey();
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;', { sign: { key } }), { grants: [workspace] });
+    const i = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0', sign: { key } }) });
+    expect(i.grantsNeedReconfirmation).toBe(false);
+    const r = await app.call('extensions.install', { path: i.path, checksum: i.checksum });
+    expect(r.extension.grants.filter((g) => g.revokedAt === null)).toHaveLength(1);
+  });
+
+  it('même version, contenu différent : refus nommé, l’ancien code reste en service (essai E6)', async () => {
+    await installCode(buildCodeExtension(file('a.posext'), 'return "ANCIEN";'), { grants: [] });
+    const b = await app.call('extensions.inspect', { path: buildCodeExtension(file('b.posext'), 'return "NOUVEAU";') });
+    expect(b.installable).toBe(false);
+    expect(b.findings.find((f) => f.code === 'version_content_changed')!.message).toContain('changez le numéro de version');
+    await expect(app.call('extensions.install', { path: b.path, checksum: b.checksum, acceptUnsigned: true })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Même paquet réinstallé : accepté (réinstallation identique).
+    const same = await app.call('extensions.inspect', { path: buildCodeExtension(file('a2.posext'), 'return "ANCIEN";') });
+    expect(same.findings.map((f) => f.code)).not.toContain('version_content_changed');
+  });
+
+  it('exécution restée « en cours » à la fermeture de l’espace : close et tracée à la réouverture (essai E2)', async () => {
+    await installCode(buildCodeExtension(file('c.posext'), 'return 1;'), { grants: [workspace] });
+    const dir = join(env.workspacesDir, 'espace');
+    host.program = async () => {
+      await app.call('workspace.close');
+      return new Promise(() => undefined);
+    };
+    await app.call('extensions.run', { id: 'exemple.lecture' }).catch(() => undefined);
+    await app.call('workspace.open', { directory: dir });
+    const activity = await app.call('extensions.activity', { id: 'exemple.lecture' });
+    expect(activity.runs[0]).toMatchObject({ outcome: 'stopped', endedAt: expect.any(String), message: expect.stringContaining('espace fermé') });
+  });
+
+  it('accord illisible : affiché « portée illisible », n’ouvre rien', async () => {
+    const r = await installCode(buildCodeExtension(file('c.posext'), CODE), { grants: [workspace] });
+    app.currentSession!.db.run('UPDATE extension_grants SET scope = ? WHERE id = ?', '{illisible', r.extension.grants[0]!.id);
+    const detail = await app.call('extensions.get', { id: 'exemple.lecture' });
+    expect(detail.grants[0]).toMatchObject({ scope: null, scopeText: expect.stringContaining('portée illisible') });
+    host.program = async (ctx) => ctx.call('items.list', { projectId: p1 });
+    expect((await app.call('extensions.run', { id: 'exemple.lecture' })).result).toMatchObject({ ok: false, error: { code: 'permission' } });
   });
 });

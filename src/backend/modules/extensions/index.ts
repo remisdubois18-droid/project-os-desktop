@@ -10,7 +10,7 @@ import type { ExtensionsApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { extensionsMigrations } from './migrations';
 import { NO_HOST_STATUS, extensionHostFor } from './host-port';
-import { ExtensionService } from './service';
+import { ExtensionService, closeStaleRuns } from './service';
 
 const service = (ctx: ModuleContext) => {
   const s = ctx.requireSession();
@@ -20,6 +20,9 @@ const service = (ctx: ModuleContext) => {
 export const extensionsModule: BackendModule = {
   id: 'extensions',
   migrations: extensionsMigrations,
+  onSessionOpen: (session) => {
+    closeStaleRuns(session);
+  },
   createHandlers: (ctx): Handlers<keyof ExtensionsApi & string> => ({
     'extensions.inspect': (p) => service(ctx).inspect(p.path),
     'extensions.install': (p) => service(ctx).install(p),
