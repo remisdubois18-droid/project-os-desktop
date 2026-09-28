@@ -84,7 +84,7 @@ appartient au module Connecteurs (chantier M) : un besoin partagé est une deman
   CH-07) ; emplacements et contrôles balisés : `src/core/documents/wordml.ts` et `sources.ts` (généraliser par une
   interface commune plutôt que copier) ; contenu actif : `active-content.ts` ; relecture du contenu :
   `content-review.ts` ; bibliothèque générique : `library.ts`.
-- Interface `DocumentFormatAdapter` (`src/backend/modules/documents/docx.ts`) : l'étendre (déclaration
+- Interface `DocumentFormatAdapter` (depuis FMT-1 : `src/backend/modules/documents/adapters.ts`, registre des adaptateurs ; à l'origine dans `docx.ts`) : l'étendre (déclaration
   d'opérations et de fidélité) et y enregistrer les nouveaux adaptateurs ; un adaptateur par famille.
 - Utilitaires d'interface : ne pas créer de nouvelle copie (constat CH-11) ; une aide commune se demande.
 
@@ -128,7 +128,7 @@ Format du protocole `docs/coordination/README.md` (ID stable `L-<n>`, statut exa
 session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut continuer).
 
 ### L-1 — Extensions : partager un modèle ODT ou DOTX sous son extension réelle
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 589588b — 2026-09-28T08:08Z
@@ -138,11 +138,11 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) N prend l'extension de `fileName` et élargit les suffixes du manifeste (recommandé ; `documents.inspectFile` et `documents.importTemplate` acceptent déjà ces formats) ; (b) conversion en DOCX à l'export (non disponible, FMT-4/5) ; (c) statu quo, refus explicite documenté.
 - Bloqué : le partage par extension d'un modèle non DOCX.
 - Peut continuer : tout FMT-0 et FMT-1.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-L-1 — réalisé par le chantier N (extension réelle du fichier, suffixes élargis)
+- Historique des réponses : REP-20260928-0900-L-1
 
 ### L-2 — Utilitaire ZIP : forcer le stockage sans compression d'une entrée (`mimetype` ODF)
-- Statut : en attente d'une réponse
+- Statut : traitée
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 589588b — 2026-09-28T08:08Z
@@ -152,11 +152,11 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) option additive `store` (recommandé, rétrocompatible) ; (b) statu quo, garanti par les tests seulement.
 - Bloqué : rien (les tests échoueraient si l'heuristique changeait).
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-L-2 — option `{ store: true }` ajoutée par la coordination ; adoptée par L pour `mimetype` (`e1eee20`, `ODF_WRITE` dans `odt.ts`) ; preuves : test « `writeEntries(…, stored)` stocke une entrée compressible » de `tests/unit/formats-odf.test.ts` (option) et `tests/unit/formats-odf-write.test.ts` (usage par l'adaptateur, espion ; relance 3, R2-L-2) ; `npm run verify` vert (journal des relances 2 et 3)
+- Historique des réponses : REP-20260928-0900-L-2
 
 ### L-3 — Report de la matrice et nouvelles lignes du registre
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 589588b — 2026-09-28T08:08Z
@@ -164,6 +164,34 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Question exacte : « À l'intégration : (1) reporter `docs/formats/MATRICE.md` dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` (fichiers de la coordination ; `.dotx` passe de « non testé » à « couvert », ODT et OTT couverts) ; (2) inscrire au registre les fonctions nouvelles de L : `FMT.declarations` (type, inventaire, liste agrégée `src/core/formats/**`), `FMT.matrice` (banc, générateur, `docs/formats/**`, corpus `tests/fixtures/formats/**`), `UC23.formats-odf` (adaptateur `src/backend/modules/documents/odt.ts`, `src/core/documents/odf.ts`) et `UC23.formats-ecran` (section « Formats pris en charge ») ; (3) signaler aux chantiers M et à la coordination (import, journal) que le type `FormatDeclaration` est publié (`src/core/formats/types.ts`) pour qu'ils déclarent XLSX, CSV et ICS dans leurs fichiers ; (4) facultatif : un script `npm run formats:matrice` (fichier `package.json`) qui exécute `UPDATE_FORMATS_MATRIX=1 vitest run tests/unit/formats-matrix.test.ts`. »
 - Contexte : règle NOUVEAU-KLMN-3 ; aucune de ces modifications n'est faite par L hors de ses fichiers.
 - Options : les appliquer à l'intégration (recommandé) ; ou différer (la matrice commitée reste la référence et le test échoue si elle diffère).
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : REP-20260928-0900-L-3 — matrice reportée, lignes au registre, `npm run formats:matrice` (coordination) ; déclarations des autres modules : EC-45
+- Historique des réponses : REP-20260928-0900-L-3
+
+### L-4 — Report de la matrice régénérée (relance 1)
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit e1eee20 — 2026-09-28T09:42Z
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « À l'intégration de la relance 1 : reporter dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` la matrice régénérée (`docs/formats/MATRICE.md`) : les imports `.mpp` (tâches), `.odb`, `.accdb` (tables) et `.vcf` (contacts) sont désormais attribués à « Import de projets (coordination) » et restent « non déclaré par son module » jusqu'à EC-45 ; légende des preuves (tests réellement passés) ; contenu actif ODF complet. »
+- Contexte : NOUVEAU-C-L-2 et relance 1 ; aucune écriture de L dans ces fichiers. Le test de la matrice lit toujours les extensions de FORMATS.md §3 (aucune extension retirée).
+- Options : report à l'intégration (recommandé) ; ou report différé (la matrice commitée de L reste la référence).
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : REP-20260928-1040-L-4 — la coordination reporte à l'intégration la réattribution des imports et la légende des preuves ; « contenu actif ODF complet » seulement après R1-L-1 et R1-L-2 (corrigés en relance 2)
+- Historique des réponses : REP-20260928-1040-L-4
+
+### L-5 — Contrat `documents.inspectFile` : champ `unreadable` et code de remarque `unreadable_part` (relance 2)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 98be0db — 2026-09-28T10:50Z
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « Changement additif du contrat de L (`src/core/contracts/api/documents.ts`) : `documents.inspectFile` rend un champ `unreadable: UnreadablePart[]` (`part`, `reason`, `metadata`) et une remarque de code `unreadable_part` ; `identifying` ne contient plus jamais de pseudo-entrée « Partie illisible : … » (R1-L-3). Règle publiée (corrigée en relances 3 et 4, R2-L-1 et R3-L-1) : détection et retrait des métadonnées lisent **toute** partie `.xml` lisible ; le retrait est refusé (VALIDATION, `details.unreadable`) pour **toute partie illisible** (`metadata: true`), sauf, dans un paquet **ODF** seulement et à la casse exacte, `Basic/**`, `Dialogs/**`, `Scripts/**`, `Configurations2/**` et `META-INF/manifest.xml` (`metadata: false`), jamais pour les flux fixes d'un sous-document (`<dossier>/content.xml`, `styles.xml`, `meta.xml`, `settings.xml`). La coordination peut-elle prévenir N (et K, M, qui portent le même code d'extensions, `plan.ts`) ? Un appelant qui filtrait les remarques par code doit écarter `unreadable_part` s'il l'affiche déjà. »
+- Contexte : revue du moment C de la relance 1 (R1-L-3) ; aucun fichier de N, K ou M modifié par L.
+- Options : prévenir à la prochaine relance (recommandé) ; ou N affiche `unreadable` dans son plan d'extension.
 - Bloqué : rien.
 - Peut continuer : tout.
 - Réponse en vigueur : aucune
@@ -228,7 +256,11 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - **ADR-L-4 — Normalisation de la fidélité F3 (génération).** Parties comparées après analyse et resérialisation par
   `xml.ts` ; paragraphes à emplacement (modèle) ou à valeur générée (document) remplacés par un repère ; autres parties
   identiques octet pour octet, sauf le type de paquet d'un modèle (`.dotx` → `.docx`, `.ott` → `.odt`). Écrite en tête
-  de `tests/unit/formats-bench.test.ts`.
+  de `tests/unit/formats-bench.test.ts`. **Précision (relance 1)** : quand une valeur est absente, la génération ODF
+  ajoute aussi à la partie concernée le style automatique `pos-valeur-absente` (surlignage du marqueur visible) et, s'il
+  manque, l'espace de noms `style`/`fo` : c'est la seule modification hors des paragraphes à emplacement ; elle n'a
+  lieu qu'avec une valeur absente (le banc F3 génère avec toutes les valeurs, `formats-odf.test.ts` vérifie l'ajout
+  unique du style et son absence sinon).
 
 ### 2026-09-28T08:16Z — fin de mission : compte rendu final
 - **Fusion** de la dernière branche de coordination (`origin/claude/cool-curie-c6snmd`, `e6e3490`, documentation
@@ -262,3 +294,160 @@ son module » jusqu'aux déclarations de la coordination et de M ; tableurs, pr�
 
 **Questions ouvertes** : L-1, L-2, L-3 (ci-dessus, `en attente d'une réponse`). Aucune décision du propriétaire
 requise.
+
+## Relance 1
+
+### 2026-09-28T09:32Z — LIV-20260928-0915-L reçu
+- **LIV-20260928-0915-L reçu** le 2026-09-28 à 09:32Z (relance 1 ; réponses REP-20260928-0900-L-1 à L-3).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `1bf81ba`, avance rapide) ; `npm run check` relancé sur cette base.
+- Reste à faire : points 1 à 7 de la relance.
+
+### 2026-09-28T09:53Z — Relance 1 : compte rendu final
+- **Fusions** : `1bf81ba` (au début), puis `8b98a64` (documentation seulement) : commit `6359fd1`, sans conflit.
+- **Vérifié sur l'assemblage (Linux)** : `npm run verify` → sortie 0 : frontières « conformes », chevauchements « aucun
+  chevauchement trouvé », 80 fichiers de tests (836 tests, 4 ignorés existants), 52 e2e passés. `npm run licenses` vert
+  (aucune dépendance ajoutée). Un premier `verify` avait échoué sur `formats.spec.ts` (deux lignes `.mpp` après la
+  réattribution du point 6, sélecteur ambigu) : corrigé (`e2e` par module), revérifié.
+
+**Fait**, point par point :
+1. Contenu actif ODF analysé sur le XML de `xml.ts` (`active-content.ts`, `findOdfActiveContent` réécrit) : espaces de
+   noms résolus quel que soit le préfixe, entités décodées ; toute adresse externe hors lien cliquable signalée (image,
+   image de fond `style:background-image`, image de remplissage `draw:fill-image`, cadre flottant, objet, section,
+   tableau, bouton et formulaire, `form:image-data`) ; script en ligne `office:script`, macros liées à un événement ou
+   lancées par un lien (même cliquable) ; applets, greffons, DDE ; parties chiffrées ; partie XML illisible signalée ;
+   `meta:template` = modèle attaché (contenu actif, comme en DOCX). Toutes les parties XML du paquet sont analysées.
+   Un test par cas (`tests/unit/formats-odf.test.ts`, 15 cas) ; corpus `modele-attache.odt` ; import refusé sans
+   confirmation puis accepté explicitement (`tests/integration/formats-odf.test.ts`).
+2. Preuves : `tests/unit/formats-matrix.test.ts` exécute les fichiers cités dans un processus Vitest séparé (rapport
+   JSON) ; une marque ne compte que dans le titre d'un test **passé** (ignoré, `skipIf`, « à faire », en échec ou titre
+   de bloc : refusés, test négatif dédié). Constante `TAGS` supprimée ; preuves limitées aux tests Vitest.
+3. CH-37 : `packageRemarks` (contenu actif, R-16, images) dans `package.ts`, utilisé par `docx.ts` et `odt.ts`.
+4. Partie XML illisible (déclaration refusée, ex. `meta.xml`, `docProps/core.xml`) : listée dans les métadonnées
+   identifiantes (« Partie illisible : … ») et retrait des métadonnées **refusé explicitement** sans copie (DOCX et ODF).
+5. K-3 : `resolveAccessTarget` du module Documents (`src/backend/modules/documents/access.ts`, enregistré dans
+   `index.ts`) : document → projet et objet ; version de document → projet ; version de modèle et modèle → espace
+   (objet = modèle) ; projet ; inconnus → `undefined`. Test `tests/integration/documents-access.test.ts`.
+6. Inventaire : imports `.mpp` (tâches), `.odb`, `.accdb`, `.vcf` attribués à « Import de projets (coordination) » ;
+   `.mpp` garde aperçu et export au module Documents ; import `.ics` à M (inchangé). Matrice régénérée
+   (`npm run formats:matrice`).
+7. ADR-L-4 précisée (style `pos-valeur-absente`) ; tests ODF de déclarations refusées dans `content.xml` et
+   `styles.xml` ; fiche : emplacement de `DocumentFormatAdapter` (`adapters.ts`). L-2 appliquée : `mimetype` écrit avec
+   `{ store: true }`.
+
+**Limites** : ouverture réelle dans Word et LibreOffice toujours non vérifiée (recette Windows, dont la conservation
+des signets) ; une partie XML illisible exige désormais la confirmation du contenu actif et la conservation explicite
+des métadonnées (choix prudent) ; lignes de l'import et du journal « non déclaré » jusqu'à EC-45.
+
+**Questions** : L-4 (report de la matrice régénérée dans FORMATS.md et STATUS.md) `en attente d'une réponse` ; L-1
+répondue (réalisée par N), L-2 et L-3 traitées.
+
+## Relance 2
+
+### 2026-09-28T10:34Z — LIV-20260928-1040-L reçu
+- **LIV-20260928-1040-L reçu** le 2026-09-28 à 10:34Z (relance 2, moment C de la relance 1, tête `9f2b0c1`).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `522491b`) : commit `9516793`, sans conflit.
+- Reste à faire : R1-L-1 (bloquant), R1-L-2, R1-L-3, mineurs, branchement des déclarations de l'import et du journal.
+
+### 2026-09-28T10:53Z — Relance 2 : compte rendu
+- **Fusions** : `522491b` (début, `9516793`), `336c731` (documentation, `66b091c`), sans conflit.
+- **Vérifié sur l'assemblage (Linux)** : `npm run verify` → sortie 0 : frontières « conformes », chevauchements « aucun
+  chevauchement trouvé », 82 fichiers Vitest (81 passés, 1 ignoré existant ; 851 tests, 4 ignorés), 52 e2e passés ;
+  `npm run licenses` vert (aucune dépendance ajoutée). `imports.test.ts` et `xlsx-sheet.test.ts` (utilisateurs de
+  `xml.ts`) compris et verts. Un premier `verify` avait échoué sur `formats.spec.ts` (filtre de famille laissé actif
+  par mon test) : corrigé, revérifié.
+
+**Fait** :
+- **R1-L-1 (bloquant)** : `parseXml(text, { externalDoctype: true })` (option additive de `xml.ts`, TECH.xml ; défaut
+  inchangé) accepte une déclaration de type PUBLIC/SYSTEM sans sous-ensemble interne, jamais résolue ; utilisée par la
+  détection du contenu actif, les métadonnées (`library.ts`) et le contrôle des parties illisibles ; partie vide :
+  jamais illisible ; refus du retrait des métadonnées limité aux parties qui peuvent en porter (`METADATA_PARTS` :
+  `docProps/*`, `word/*`, `meta`, `content`, `styles`, `settings`). Corpus : bibliothèques Basic avec les en-têtes
+  réels de LibreOffice (`macros.odt`), index vide et partie vide (`bibliotheque-vide.odt`). Tests par l'API : ODT à
+  macros confirmé puis importé **avec** retrait et versé à la bibliothèque générique ; index vide importé par défaut.
+- **R1-L-2** : adresses normalisées (`\` → `/`, `.`, `..` ; sortie du paquet = externe) ; objets à données en ligne ;
+  formulaires (adresses externes de toute valeur, source de données, instance XForms `src`) ; un test par cas.
+- **R1-L-3** : parties décodées en UTF-8 ou UTF-16 (BOM ou octets nuls), réécrites dans leur encodage d'origine
+  (rendu, retrait, type de paquet) ; signal distinct : champ `unreadable` et remarque `unreadable_part` du contrat
+  (`identifying` ne contient plus que des métadonnées lues) ; écran d'import aligné ; demande **L-5** (prévenir N, K, M).
+- **Mineurs** : R1-L-4 (rapporteur `tests/fixtures/formats/proof-reporter.mjs` : `it.fails` refusé, cas ajouté au
+  test négatif) ; R1-L-5 (test de `writeEntries(…, stored)` avec une entrée compressible, réglage `ODF_WRITE` vérifié) ;
+  R1-L-6 (`text:execute-macro`, toute valeur `vnd.sun.star.script:`/`macro:`, menus compris) ; R1-L-7 (espaces de noms
+  ODF 1.x ramenés à 1.0) ; R1-L-8 (encodage déclaré autre qu'UTF-8/UTF-16 : partie illisible) ; R1-L-9 (DOCX :
+  relations et types sur le XML analysé) ; R1-L-10 (commentaire orphelin retiré) ; R1-L-11 (compte des fichiers
+  précisé ci-dessus) ; R1-L-12 (L-2 « traitée » avec commit et preuve, L-3 « répondue ») ; R1-L-13 (note `.mpp` une
+  seule fois, attribution écrite) ; R1-L-14 (modèle de styles sans `content.xml` : message clair).
+- **Point 4** : `IMPORTS_FORMATS` et `AUDIT_FORMATS` branchés dans `declarations.ts` ; matrice régénérée
+  (`npm run formats:matrice`) ; CSV et XLSX de l'import et CSV du journal couverts, preuves exécutées par le test de la
+  matrice. `CONNECTORS_FORMATS` : après l'intégration de M.
+
+**Limites** : comportement réel de LibreOffice Writer et de Word non vérifié (recette), notamment le chargement des
+ressources de formulaires, les espaces de noms 1.x et la conservation des signets ; une partie illisible non porteuse
+de métadonnées reste comptée comme contenu actif non vérifiable (confirmation exigée).
+
+**Questions** : L-5 `en attente d'une réponse` ; L-1, L-3, L-4 répondues ; L-2 traitée. Mission 2 non commencée
+(attendue après l'intégration).
+
+## Relance 3
+
+### 2026-09-28T11:37Z — LIV-20260928-1145-L reçu
+- **LIV-20260928-1145-L reçu** le 2026-09-28 à 11:37Z (relance 3, moment C de la relance 2, tête `7c0d97e`).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `55974b3`, M et K intégrés).
+- Reste à faire : R2-L-1, mineurs R2-L-2 à R2-L-6, `CONNECTORS_FORMATS`, destination d'export (R3-K-2).
+
+### 2026-09-28T11:49Z — Relance 3 : compte rendu
+- **Fusions** : `55974b3` (M et K intégrés, `e52fd7b`), `2295ec4` (documentation), sans conflit.
+- **Vérifié sur l'assemblage (Linux)** : `npm run verify` → sortie 0 : frontières « conformes », chevauchements « aucun
+  chevauchement trouvé », 93 fichiers Vitest (92 passés, 1 ignoré existant ; 1 007 tests, 4 ignorés), 55 e2e passés ;
+  `npm run licenses` vert (aucune dépendance ajoutée).
+
+**Fait** :
+- **R2-L-1** : `metadata: true` pour toute partie `.xml` que le retrait lit ; exclues seulement `Basic/**`,
+  `Dialogs/**`, `Scripts/**`, `Configurations2/**`, `META-INF/manifest.xml` (`canCarryMetadata`, `package.ts`), qui
+  ne sont plus lues par le retrait ; tests : sous-document ODF `Object 1/content.xml` et glossaire DOCX
+  `word/glossary/document.xml` illisibles → refus sans copie ; configuration et Basic illisibles → non bloquants ;
+  `customXml` UTF-7 → désormais refus explicite, import avec conservation explicite (test d'intégration revu) ; tests de
+  R1-L-1 verts. Texte de la demande L-5 corrigé.
+- **R2-L-2** : `tests/unit/formats-odf-write.test.ts` (espion sur `writeEntries`) : rendu et copie anonymisée de
+  l'adaptateur ODF demandent `mimetype` en tête et stocké.
+- **R2-L-3** : copie anonymisée d'une partie de métadonnées UTF-16 LE (BOM conservé) ; rendu d'une partie de texte
+  UTF-16 BE sans BOM, relue.
+- **R2-L-4** : remarque des métadonnées adaptée quand une partie bloquante existe (« leur retrait est impossible tant
+  que … reste illisible ») ; écran d'import : « Retrait des métadonnées impossible… » ou « Métadonnées non
+  vérifiables… » au lieu de « Seront retirées » ou « Aucune métadonnée ».
+- **R2-L-5** : `mimetype` de modèle comparé sans fin de ligne : le document produit a le type exact ; test.
+- **R2-L-6** : bibliothèque Basic ou de boîtes de dialogue liée (`library:link="true"`) signalée ; test.
+- **R2-L-7** : déclaration de type acceptée une seule fois et avant l'élément racine ; test.
+- **Connecteurs** : `CONNECTORS_FORMATS` branché ; matrice régénérée ; plus aucune ligne « non déclaré » ; tests de la
+  matrice et e2e mis à jour.
+- **R3-K-2** : `documents.exportTemplateFile` refuse une destination dans le dossier de l'espace
+  (`refuseInsideDirectory`) ; test.
+
+**Limites** : inchangées (recette Writer et Word). **Questions** : L-5 `en attente d'une réponse` (texte corrigé).
+
+## Relance 4
+
+### 2026-09-28T12:04Z — LIV-20260928-1215-L reçu
+- **LIV-20260928-1215-L reçu** le 2026-09-28 à 12:04Z (relance 4, moment C de la relance 3, tête `702f4e2`).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `affc8ba`).
+- Reste à faire : R3-L-1 ; mineurs R3-L-4, R3-L-5 ; limites R3-L-2, R3-L-3.
+
+### 2026-09-28T12:10Z — Relance 4 : compte rendu
+- **Fusion** : `affc8ba` (début) ; aucune nouvelle tête de coordination ensuite.
+- **Vérifié sur l'assemblage (Linux)** : `npm run verify` → sortie 0 : frontières « conformes », chevauchements « aucun
+  chevauchement trouvé », 93 fichiers Vitest (92 passés, 1 ignoré ; 1 011 tests, 4 ignorés), 55 e2e passés ;
+  `npm run licenses` vert.
+
+**Fait** :
+- **R3-L-1** : `identifyingOf` et `anonymizedCopy` relisent toute partie `.xml` lisible, quel que soit son nom ;
+  l'exemption (`odfNoMetadataPart`, `package.ts`) ne vaut que pour la valeur `metadata` d'une partie **illisible**,
+  seulement pour l'ODF, casse exacte, jamais pour les flux fixes d'un sous-document. Tests : DOCX `Basic/core.xml`
+  lisible → détecté et retiré ; ODT objet `./Scripts` (`Scripts/content.xml`, `Scripts/meta.xml`) → retiré ;
+  `Scripts/x.xml` illisible → non bloquant, `SCRIPTS/x.xml` et `Scripts/content.xml` → bloquants ; DOCX `Basic/x.xml`
+  illisible → bloquant. Textes mis à jour : L-5, commentaires de `package.ts`, `UnreadablePart`.
+- **R3-L-4** : rendu d'un `content.xml` ODT en UTF-16 (BOM conservé, valeur relue).
+- **R3-L-5** : e2e `formats.spec.ts` : l'écran d'import annonce « Retrait des métadonnées impossible… » pour un ODT à
+  `meta.xml` illisible, et plus rien pour un fichier sain.
+- **R3-L-2, R3-L-3** (préexistants) : écrits en limites dans les déclarations DOCX, DOTX, ODT, OTT (matrice régénérée) :
+  parties XML sans extension `.xml` non lues ; métadonnées reconnues par préfixe usuel et non par espace de noms.
+
+**Questions** : L-5 `en attente d'une réponse` (règle corrigée).
