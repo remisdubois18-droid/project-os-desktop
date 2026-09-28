@@ -116,6 +116,24 @@ interface TranscriptRow {
  */
 const tokenHash = (token: string, actorId: string) => createHash('sha256').update(`${actorId}\u0000${token}`).digest('hex');
 
+/**
+ * Liste fermée des causes d'arrêt ou de refus d'un envoi (données des traces `discarded` et `failed`) : aucune donnée
+ * personnelle ; une cause hors de cette liste est remplacée par la cause générique (M2R6-M-4).
+ */
+const SEND_CAUSES = new Set([
+  'accord d’enregistrement retiré',
+  'accord d’enregistrement refusé',
+  'accord d’enregistrement absent',
+  'accord d’enregistrement retiré pendant l’envoi',
+  'accord d’enregistrement refusé pendant l’envoi',
+  'repère de l’envoi introuvable',
+  'transcription supprimée (conservation)',
+  'audio supprimé (conservation)',
+  'accord d’envoi non valable',
+  'fichier audio introuvable',
+]);
+const GENERIC_SEND_CAUSE = 'échec de l’envoi ou du moteur';
+
 /** Cause d'arrêt d'un envoi (libellé neutre « reçu après l'arrêt de l'envoi », M2R3-M-5). */
 interface SendStop {
   cause: string;
@@ -594,7 +612,7 @@ export class RecordingService {
       const text = errorMessages(e).join(' ');
       // Cause en donnée (M2R5-M-4), comme la trace `discarded` : celle du refus à la remise, sinon échec de l'envoi.
       const details = e instanceof PosError ? (e.details as { cause?: unknown } | undefined) : undefined;
-      const cause = typeof details?.cause === 'string' ? details.cause : 'échec de l’envoi ou du moteur';
+      const cause = typeof details?.cause === 'string' && SEND_CAUSES.has(details.cause) ? details.cause : GENERIC_SEND_CAUSE;
       this.s.tx(() => this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'failed', `Transcription de « ${r.file_name} » échouée, rien n’a été enregistré : ${text}`, { recordingId: r.id, cause }));
       throw e;
     }
@@ -657,7 +675,7 @@ export class RecordingService {
     const since = this.withdrawnSince(r.meeting_id, c.id);
     if (since) throw new PosError('VALIDATION', since.message, { cause: since.cause });
     const abs = join(this.s.info.directory, r.file_path);
-    if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace.');
+    if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace : rien n’est envoyé.', { cause: 'fichier audio introuvable' });
     this.s.tx(() => {
       this.s.db.run('UPDATE recording_consents SET used_at = ? WHERE id = ? AND used_at IS NULL', this.s.now(), c.id);
     });
