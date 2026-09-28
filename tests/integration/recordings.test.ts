@@ -375,11 +375,11 @@ describe('UC-31 : transcription, accord à chaque envoi', () => {
     );
     while (!server.requests.slice(before).some((x) => x.path.endsWith('/audio/transcriptions'))) await new Promise((r) => setTimeout(r, 5));
     await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
-    expect(await pending).toMatchObject({ ok: false, err: { code: 'CONFLICT', message: expect.stringMatching(/n’a pas été conservée/) } });
+    expect(await pending).toMatchObject({ ok: false, err: { code: 'CONFLICT', message: expect.stringMatching(/Reçu après l’arrêt de l’envoi : non conservé/) } });
     server.set({ mode: 'ok' });
     expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.transcripts).toEqual([]);
     const events = await app.call('history.list', { projectId, limit: 30 });
-    expect(events.find((x) => x.entityKind === 'recording_transcript' && x.action === 'discarded')!.data).toMatchObject({ summary: expect.stringMatching(/reçue après le retrait .* non conservée/) });
+    expect(events.find((x) => x.entityKind === 'recording_transcript' && x.action === 'discarded')!.data).toMatchObject({ summary: expect.stringMatching(/reçue après l’arrêt de l’envoi \(accord d’enregistrement retiré\) : non conservée/) });
   });
 
   it('E15 (M2R1-M-5) : l’horloge du poste recule : le retrait l’emporte (ordre d’enregistrement), import refusé', async () => {
@@ -454,6 +454,9 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     expect(chats() - before).toBe(1); // aucune partie envoyée après le retrait
     expect(r.run.outcome).toBe('failed');
     expect(r.run.error).toMatch(/Envoi arrêté avant la partie 2 .*non conservé/);
+    // Trace : seule la première partie comptée comme envoyée (M2R3-M-2).
+    expect(r.run.sentChars).toBe(preview.assistant.requests[0]!.body.length);
+    expect(r.run.sentChars).toBeLessThan(preview.assistant.size);
     expect(r.proposals).toEqual([]);
     expect(await app.call('proposals.list', { projectId, sourceKind: 'ai' })).toEqual([]);
     expect((await app.call('recordings.transcript', { id: transcript.id })).extractions).toEqual([]);
@@ -486,7 +489,7 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     );
     await waitFor(() => server.requests.slice(before).some((x) => x.path.endsWith('/audio/transcriptions')));
     await regrant('2026-10-01T09:01:00Z', '2026-10-01T09:02:00Z');
-    expect(await pending).toMatchObject({ ok: false, err: { code: 'CONFLICT', message: expect.stringMatching(/retiré .*pendant l’envoi.*n’a pas été conservée/s) } });
+    expect(await pending).toMatchObject({ ok: false, err: { code: 'CONFLICT', message: expect.stringMatching(/retiré .*pendant l’envoi.*Reçu après l’arrêt de l’envoi : non conservé/s) } });
     server.set({ mode: 'ok' });
     expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.transcripts).toEqual([]);
     // Le nouvel accord vaut pour les envois suivants.
@@ -567,10 +570,110 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
       (app as unknown as { call: typeof orig }).call = orig;
       expect(r.run.outcome).toBe('failed');
       expect(chatCount() - sentBefore).toBe(failAt - 1); // 1 : rien envoyé ; 2 : l'unique partie envoyée
-      if (failAt === 2) expect(r.run.error).toMatch(/Contrôle de l’accord impossible après l’envoi .*non conservée/);
-      expect((await app.call('providers.runs', { projectId })).length).toBe(runsBefore + 1);
+      if (failAt === 2) expect(r.run.error).toMatch(/Contrôle de l’accord impossible après l’envoi .*reçu après l’arrêt de l’envoi, non conservé/);
+      const runs = await app.call('providers.runs', { projectId });
+      expect(runs.length).toBe(runsBefore + 1);
+      // Taille réellement envoyée (M2R3-M-2) : rien avant la partie ; l'unique partie après la réception.
+      expect(runs[0]!.sentChars).toBe(failAt === 1 ? 0 : ex.assistant.size);
       expect(await app.call('proposals.list', { projectId, sourceKind: 'ai' })).toEqual([]);
     }
+  });
+
+  it('E29c (décision M2R3-M-4) : audio supprimé par la conservation pendant sa transcription : transcription non conservée, cause tracée', async () => {
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await config('transcription-external');
+    await app.call('recordings.setRetention', { kind: 'audio', days: 1, justification: 'Essai de la revue' });
+    const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    server.set({ mode: 'delay', delayMs: 300 });
+    const before = server.requests.length;
+    const pending = app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true }).then(
+      () => ({ ok: true as const }),
+      (err: unknown) => ({ ok: false as const, err }),
+    );
+    await waitFor(() => server.requests.slice(before).some((x) => x.path.endsWith('/audio/transcriptions')));
+    now = new Date('2026-10-05T09:00:00Z');
+    const rp = await app.call('recordings.previewRetention', { kind: 'audio' });
+    await app.call('recordings.applyRetention', { kind: 'audio', fingerprint: rp.fingerprint });
+    expect(await pending).toMatchObject({ ok: false, err: { code: 'CONFLICT', message: expect.stringMatching(/audio a été supprimé \(conservation\).*Reçu après l’arrêt de l’envoi : non conservé/) } });
+    server.set({ mode: 'ok' });
+    expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.transcripts).toEqual([]);
+    const ev = (await app.call('history.list', { projectId, limit: 30 })).find((x) => x.entityKind === 'recording_transcript' && x.action === 'discarded')!;
+    expect(ev.data).toMatchObject({ cause: 'audio supprimé (conservation)', summary: expect.stringMatching(/reçue après l’arrêt de l’envoi \(audio supprimé \(conservation\)\) : non conservée/) });
+  });
+
+  it('M2R3-M-3 : refus puis nouvel accord pendant l’envoi, et horloge reculée pendant l’envoi : résultat non conservé', async () => {
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await config('transcription-external');
+    const during = async (act: () => Promise<void>) => {
+      const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+      server.set({ mode: 'delay', delayMs: 300 });
+      const before = server.requests.length;
+      const pending = app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true }).then(
+        () => ({ ok: true as const }),
+        (err: unknown) => ({ ok: false as const, err }),
+      );
+      await waitFor(() => server.requests.slice(before).some((x) => x.path.endsWith('/audio/transcriptions')));
+      await act();
+      const out = await pending;
+      server.set({ mode: 'ok' });
+      return out;
+    };
+    // Refus puis nouvel accord.
+    const refusedThenGranted = await during(async () => {
+      await app.call('recordings.recordConsent', { meetingId, decision: 'refused', participantsInformed: true });
+      await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+    });
+    expect(refusedThenGranted).toMatchObject({ ok: false, err: { message: expect.stringMatching(/a été refusé .*pendant l’envoi/) } });
+    // Horloge du poste reculée pendant l'envoi : retrait daté avant le début, puis nouvel accord.
+    now = new Date('2026-10-01T10:00:00Z');
+    const clockBack = await during(async () => {
+      now = new Date('2026-10-01T08:30:00Z');
+      await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+      await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+    });
+    expect(clockBack).toMatchObject({ ok: false, err: { message: expect.stringMatching(/a été retiré \(2026-10-01 08:30.*pendant l’envoi/) } });
+    expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.transcripts).toEqual([]);
+  });
+
+  it('M2R3-M-1 : repère d’envoi inconnu ou pris dans une autre réunion : refus, jamais « permis »', async () => {
+    const { transcript } = await transcribed();
+    const current = (await app.call('recordings.meeting', { meetingId })).recordingConsent!;
+    expect(await app.call('recordings.sendAllowed', { transcriptId: transcript.id, consentId: current.id })).toEqual({ allowed: true, reason: null });
+    const unknown = await app.call('recordings.sendAllowed', { transcriptId: transcript.id, consentId: '00000000-0000-4000-8000-000000000000' });
+    expect(unknown).toMatchObject({ allowed: false, reason: expect.stringMatching(/Repère de l’envoi introuvable/) });
+    const other = (await app.call('meetings.schedule', { projectId, title: 'Autre réunion', date: '2026-10-02' })).meeting.id;
+    const otherConsent = (await app.call('recordings.recordConsent', { meetingId: other, decision: 'granted', participantsInformed: true })).recordingConsent!;
+    expect(await app.call('recordings.sendAllowed', { transcriptId: transcript.id, consentId: otherConsent.id })).toMatchObject({ allowed: false });
+  });
+
+  it('M2R2-K-4 : jeton d’accord d’envoi lié au compte qui l’a émis : présenté par un autre compte, refusé, rien envoyé', async () => {
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await config('transcription-external');
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const other = await app.call('access.createAccount', { name: 'Rémi' });
+    const role = await app.call('access.createRole', {
+      name: 'Tout',
+      permissions: [
+        { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } },
+        { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } },
+      ],
+    });
+    await app.call('access.assign', { accountId: other.id, roleId: role.id, scope: { kind: 'workspace' } });
+    failBefore = true;
+    const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+    failBefore = false;
+    const token = captured.at(-1)!;
+    await app.call('access.selectAccount', { accountId: other.id });
+    await expect(direct('providers.transcribe', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/ce moteur et ce compte/) });
+    expect(server.uploads).toHaveLength(0);
+    // Le compte émetteur, lui, peut s'en servir (le refus tient au compte, pas au jeton).
+    await app.call('access.selectAccount', { accountId: owner.id });
+    await direct('providers.transcribe', { recordingId: rec.id, configId: e.id, consentToken: token });
+    expect(server.uploads).toHaveLength(1);
   });
 
   it('E13 bis (M2R1-M-2) : accord retiré pendant une extraction en une partie : réponse non conservée, aucune proposition', async () => {
@@ -587,7 +690,7 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
     const r = await pending;
     server.set({ mode: 'ok' });
-    expect(r.run).toMatchObject({ outcome: 'failed', error: expect.stringMatching(/reçue après le retrait : non conservée/) });
+    expect(r.run).toMatchObject({ outcome: 'failed', error: expect.stringMatching(/Reçu après l’arrêt de l’envoi : non conservé/) });
     expect(await app.call('proposals.list', { projectId, sourceKind: 'ai' })).toEqual([]);
   });
 });
