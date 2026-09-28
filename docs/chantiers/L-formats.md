@@ -152,7 +152,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) option additive `store` (recommandé, rétrocompatible) ; (b) statu quo, garanti par les tests seulement.
 - Bloqué : rien (les tests échoueraient si l'heuristique changeait).
 - Peut continuer : tout.
-- Réponse en vigueur : REP-20260928-0900-L-2 — option `{ store: true }` ajoutée par la coordination ; adoptée par L pour `mimetype` (`e1eee20`, `ODF_WRITE` dans `odt.ts`) ; preuve : test « `writeEntries(…, stored)` stocke une entrée compressible » de `tests/unit/formats-odf.test.ts` (relance 2, `npm run verify` vert, voir le journal de la relance 2)
+- Réponse en vigueur : REP-20260928-0900-L-2 — option `{ store: true }` ajoutée par la coordination ; adoptée par L pour `mimetype` (`e1eee20`, `ODF_WRITE` dans `odt.ts`) ; preuves : test « `writeEntries(…, stored)` stocke une entrée compressible » de `tests/unit/formats-odf.test.ts` (option) et `tests/unit/formats-odf-write.test.ts` (usage par l'adaptateur, espion ; relance 3, R2-L-2) ; `npm run verify` vert (journal des relances 2 et 3)
 - Historique des réponses : REP-20260928-0900-L-2
 
 ### L-3 — Report de la matrice et nouvelles lignes du registre
@@ -189,7 +189,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 98be0db — 2026-09-28T10:50Z
 - Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
-- Question exacte : « Changement additif du contrat de L (`src/core/contracts/api/documents.ts`) : `documents.inspectFile` rend un champ `unreadable: UnreadablePart[]` (`part`, `reason`, `metadata`) et une remarque de code `unreadable_part` ; `identifying` ne contient plus jamais de pseudo-entrée « Partie illisible : … » (R1-L-3). Le retrait des métadonnées n'est refusé (VALIDATION, `details.unreadable`) que pour une partie illisible qui peut en porter (`metadata: true`). La coordination peut-elle prévenir N (et K, M, qui portent le même code d'extensions, `plan.ts`) ? Un appelant qui filtrait les remarques par code doit écarter `unreadable_part` s'il l'affiche déjà. »
+- Question exacte : « Changement additif du contrat de L (`src/core/contracts/api/documents.ts`) : `documents.inspectFile` rend un champ `unreadable: UnreadablePart[]` (`part`, `reason`, `metadata`) et une remarque de code `unreadable_part` ; `identifying` ne contient plus jamais de pseudo-entrée « Partie illisible : … » (R1-L-3). Règle publiée (corrigée en relance 3, R2-L-1) : le retrait des métadonnées est refusé (VALIDATION, `details.unreadable`) pour **toute partie illisible que le retrait lit** (`metadata: true` : toute partie `.xml` sauf `Basic/**`, `Dialogs/**`, `Scripts/**`, `Configurations2/**` et `META-INF/manifest.xml`, qui n'en portent jamais). La coordination peut-elle prévenir N (et K, M, qui portent le même code d'extensions, `plan.ts`) ? Un appelant qui filtrait les remarques par code doit écarter `unreadable_part` s'il l'affiche déjà. »
 - Contexte : revue du moment C de la relance 1 (R1-L-3) ; aucun fichier de N, K ou M modifié par L.
 - Options : prévenir à la prochaine relance (recommandé) ; ou N affiche `unreadable` dans son plan d'extension.
 - Bloqué : rien.
