@@ -1,0 +1,171 @@
+/**
+ * Accès et politique d'une connexion (lot P2 ; RC-01, RC-04) : pour une connexion réseau, serveur, secret dans le coffre
+ * du poste et test de connexion ; pour toute connexion, politique d'écriture — confirmation de chaque synchronisation
+ * (défaut) ou application par politique dans un périmètre explicite, les opérations sensibles restant confirmées — et
+ * application selon la politique.
+ */
+import { useId, useState } from 'react';
+import type { ConnectorPolicyRun, ConnectorRemoteTest, ConnectorSummary } from '../../../core/contracts/api/connectors';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { Badge, Button, ErrorBanner, FormField } from '../../components/ui';
+
+export function ConnectionAccess({ connection, onChanged }: { connection: ConnectorSummary; onChanged: () => void }) {
+  const uid = useId();
+  const c = connection;
+  const [secret, setSecret] = useState('');
+  const [test, setTest] = useState<ConnectorRemoteTest | null>(null);
+  const [runResult, setRunResult] = useState<ConnectorPolicyRun | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const current = c.policy.mode === 'policy' ? c.policy : null;
+  const [mode, setMode] = useState<'confirm' | 'policy'>(c.policy.mode);
+  const [toProject, setToProject] = useState(current?.toProject ?? true);
+  const [toFile, setToFile] = useState(current?.toFile ?? true);
+  const [createItems, setCreateItems] = useState(current?.createItems ?? false);
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      onChanged();
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="connectors-access">
+      <ErrorBanner error={error} />
+      {c.remote && (
+        <fieldset className="connectors-fieldset">
+          <legend>Serveur WebDAV</legend>
+          <p className="hint">
+            {c.filePath} — authentification : {c.remote.auth === 'basic' ? `identifiant « ${c.remote.username ?? ''} » et mot de passe d’application` : c.remote.auth === 'bearer' ? 'jeton' : 'aucune'}
+          </p>
+          {c.remote.auth !== 'none' && (
+            <>
+              <p>
+                {c.hasSecret ? <Badge tone="success">Secret dans le coffre du poste</Badge> : <Badge tone="warning">Aucun secret enregistré</Badge>} Jamais dans l’espace ni ses sauvegardes.
+              </p>
+              <FormField label={c.remote.auth === 'basic' ? 'Mot de passe d’application' : 'Jeton'} htmlFor={`${uid}-secret`}>
+                <input id={`${uid}-secret`} type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} />
+              </FormField>
+              <div className="connectors-actions">
+                <Button
+                  size="sm"
+                  disabled={busy || !secret}
+                  onClick={() =>
+                    run(async () => {
+                      await call('connectors.setSecret', { id: c.id, secret });
+                      setSecret('');
+                    })
+                  }
+                >
+                  Enregistrer dans le coffre
+                </Button>
+                {c.hasSecret && (
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(async () => void (await call('connectors.clearSecret', { id: c.id })))}>
+                    Effacer le secret
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
+          <div className="connectors-actions">
+            <Button size="sm" disabled={busy} onClick={() => run(async () => setTest(await call('connectors.testRemote', { id: c.id })))}>
+              Tester la connexion
+            </Button>
+            <span className="hint">Lecture seule : aucun fichier n’est écrit.</span>
+          </div>
+          {test && (
+            <div data-remote-test={test.ok ? 'ok' : 'échec'}>
+              {test.ok ? <Badge tone="success">Connexion réussie</Badge> : <Badge tone="danger">Connexion impossible</Badge>}
+              <ul className="connectors-messages">
+                {test.steps.map((s, i) => (
+                  <li key={i}>
+                    {s.ok ? '✓' : '✗'} {s.label} — {s.detail}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </fieldset>
+      )}
+
+      <fieldset className="connectors-fieldset">
+        <legend>Politique d’écriture</legend>
+        <div className="connectors-radios">
+          <label>
+            <input type="radio" name={`${uid}-mode`} checked={mode === 'confirm'} onChange={() => setMode('confirm')} /> Confirmer chaque synchronisation (par défaut)
+          </label>
+          <label>
+            <input type="radio" name={`${uid}-mode`} checked={mode === 'policy'} onChange={() => setMode('policy')} /> Appliquer selon une politique
+          </label>
+        </div>
+        {mode === 'policy' && (
+          <>
+            <label className="connectors-check">
+              <input type="checkbox" checked={toProject} onChange={(e) => setToProject(e.target.checked)} /> Reporter dans le projet les valeurs dont le fichier est maître
+            </label>
+            <label className="connectors-check">
+              <input type="checkbox" checked={createItems} disabled={!toProject} onChange={(e) => setCreateItems(e.target.checked)} /> Créer les objets des lignes nouvelles du fichier
+            </label>
+            <label className="connectors-check">
+              <input type="checkbox" checked={toFile} onChange={(e) => setToFile(e.target.checked)} /> Réécrire le fichier pour les valeurs dont Project OS est maître
+            </label>
+            <p className="hint">
+              Toujours confirmées, jamais appliquées par la politique : suppression ou retrait, valeur modifiée des deux côtés (conflit), décision arrivant dans un état
+              terminé, première synchronisation (premier envoi hors du poste), connexion modifiée depuis la politique. Chaque application est tracée avec la politique et
+              son auteur ; la version précédente du fichier est conservée.
+            </p>
+          </>
+        )}
+        <div className="connectors-actions">
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await call('connectors.setPolicy', { id: c.id, rev: c.rev, policy: mode === 'confirm' ? { mode } : { mode, toProject, toFile, createItems: toProject && createItems } });
+              })
+            }
+          >
+            Enregistrer la politique
+          </Button>
+          {current && (
+            <span className="hint">
+              En vigueur : configurée par {current.configuredBy} le {new Date(current.configuredAt).toLocaleDateString('fr-FR')}
+              {current.current ? '' : ' — connexion modifiée depuis : à reconfirmer'}
+            </span>
+          )}
+        </div>
+        {current && (
+          <div className="connectors-actions">
+            <Button variant="primary" size="sm" disabled={busy} onClick={() => run(async () => setRunResult(await call('connectors.run', { id: c.id })))}>
+              Appliquer selon la politique
+            </Button>
+          </div>
+        )}
+        {runResult &&
+          (runResult.applied ? (
+            <p className="connectors-done" role="status">
+              Synchronisation appliquée selon la politique : {runResult.sync!.counts.toProject} ligne(s) reportée(s) dans le projet, {runResult.sync!.counts.toFile} dans le fichier.
+            </p>
+          ) : (
+            <div role="status">
+              <p className="connectors-warning">Rien n’a été appliqué par la politique :</p>
+              <ul className="connectors-messages">
+                {runResult.reasons.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+              <p className="hint">Utilisez « Analyser la synchronisation » pour confirmer ces opérations une à une.</p>
+            </div>
+          ))}
+      </fieldset>
+    </div>
+  );
+}
