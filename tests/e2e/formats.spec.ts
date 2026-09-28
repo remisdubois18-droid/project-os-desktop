@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
-import { readZipPart } from '../fixtures/formats/odf-builder';
+import { readZipPart, writeOdt } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -27,6 +27,7 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   const s = sandbox();
   const template = join(s.root, 'Note ODF.odt');
   copyFileSync(join(CORPUS_DIR, 'texte', 'note.odt'), template);
+  const unreadable = writeOdt(join(s.root, 'Meta illisible.odt'), { meta: '<?xml version="1.0"?>\n<!DOCTYPE x [<!ENTITY e "x">]><x/>' });
 
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Espace formats');
@@ -44,7 +45,12 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel(/^Fichier modèle/)).toBeVisible();
   await expect(dialog.getByText('Fichier modèle (.docx, .dotx, .odt, .ott)')).toBeVisible();
+  // Partie de métadonnées illisible : l'écran annonce que le retrait est impossible (relance 4, R3-L-5).
+  await dialog.getByLabel(/^Fichier modèle/).fill(unreadable);
+  await expect(dialog.locator('[data-import-inspection="true"]')).toContainText('Retrait des métadonnées impossible : une partie du fichier est illisible');
+  await expect(dialog.locator('[data-import-inspection="true"]')).toContainText('Partie illisible (meta.xml');
   await dialog.getByLabel(/^Fichier modèle/).fill(template);
+  await expect(dialog.locator('[data-import-inspection="true"]')).not.toContainText('Retrait des métadonnées impossible');
   await dialog.getByLabel('Nom du modèle').fill('Note ODF');
   await dialog.getByRole('combobox', { name: 'Méthode', exact: true }).selectOption({ label: 'Méthode de test documentaire (1.0.0)' });
   await expect(dialog.getByLabel('Type de document')).toHaveValue('note');

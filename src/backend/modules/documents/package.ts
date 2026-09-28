@@ -164,13 +164,19 @@ export function writeEntries(out: string, entries: Entry[], first: string[] = []
 }
 
 /**
- * Parties XML qui ne portent jamais de métadonnées identifiantes : bibliothèques de macros et de boîtes de dialogue,
- * configuration de l'interface, manifeste. Toute AUTRE partie XML est lue par le retrait des métadonnées : illisible,
- * elle rend ce retrait impossible à garantir (relance 3 de L, R2-L-1 : sous-documents ODF, glossaire DOCX…).
+ * Paquets ODF seulement : parties qui ne portent jamais de métadonnées identifiantes (bibliothèques de macros et de
+ * boîtes de dialogue, configuration de l'interface, manifeste), casse exacte comme la détection des macros. Cette
+ * exemption ne vaut QUE pour la valeur `metadata` d'une partie ILLISIBLE, et jamais pour les flux fixes d'un
+ * sous-document (`<dossier>/content.xml`, `styles.xml`, `meta.xml`, `settings.xml`, ex. objet incorporé `./Scripts`).
+ * Détection et retrait des métadonnées lisent TOUTE partie `.xml` lisible, quel que soit son nom (relance 4, R3-L-1).
  */
-export const NO_METADATA_PARTS = /^(Basic|Dialogs|Scripts|Configurations2)\/|^META-INF\/manifest\.xml$/i;
-/** Vrai si le retrait des métadonnées lit cette partie (toute partie `.xml` hors `NO_METADATA_PARTS`). */
-export const canCarryMetadata = (name: string) => /\.xml$/i.test(name) && !NO_METADATA_PARTS.test(name);
+export function odfNoMetadataPart(name: string): boolean {
+  if (/(^|\/)(content|styles|meta|settings)\.xml$/.test(name)) return false;
+  return /^(Basic|Dialogs|Scripts|Configurations2)\//.test(name) || name === 'META-INF/manifest.xml';
+}
+/** Règle d'exemption d'un format (par défaut : aucune partie exemptée, ex. OOXML). */
+export type NoMetadataRule = (name: string) => boolean;
+const NONE: NoMetadataRule = () => false;
 
 
 /**
@@ -178,7 +184,7 @@ export const canCarryMetadata = (name: string) => /\.xml$/i.test(name) && !NO_ME
  * Une partie vide et une déclaration de type sans sous-ensemble interne (bibliothèques Basic de LibreOffice) ne sont
  * pas des parties illisibles (relance 2 de L, R1-L-1).
  */
-export function unreadableParts(entries: Entry[]): UnreadablePart[] {
+export function unreadableParts(entries: Entry[], noMetadata: NoMetadataRule = NONE): UnreadablePart[] {
   const out: UnreadablePart[] = [];
   for (const e of entries) {
     if (!/\.xml$/i.test(e.name)) continue;
@@ -192,14 +198,14 @@ export function unreadableParts(entries: Entry[]): UnreadablePart[] {
         reason = err instanceof XmlError ? err.message : String(err);
       }
     }
-    if (reason !== null) out.push({ part: e.name, reason, metadata: canCarryMetadata(e.name) });
+    if (reason !== null) out.push({ part: e.name, reason, metadata: !noMetadata(e.name) });
   }
   return out;
 }
 
 /** Métadonnées identifiantes des parties XML lisibles d'un paquet (« Auteur : … »), sans doublon. */
 export function identifyingOf(entries: Entry[]): string[] {
-  const found = entries.filter((e) => canCarryMetadata(e.name)).flatMap((e) => {
+  const found = entries.filter((e) => /\.xml$/i.test(e.name)).flatMap((e) => {
     const text = partText(e);
     return text === undefined ? [] : findIdentifyingMetadata(e.name, text);
   });
@@ -212,8 +218,8 @@ export function identifyingOf(entries: Entry[]): string[] {
  * archive réécrite. Une partie illisible qui peut porter des métadonnées rend le retrait impossible à garantir : refus
  * explicite, aucune copie ; une autre partie illisible est signalée à l'inspection (`unreadable`), sans refus.
  */
-export function anonymizedCopy(source: string, out: string, entries: Entry[], write: (out: string, entries: Entry[]) => void): string[] {
-  const blocking = unreadableParts(entries).filter((u) => u.metadata);
+export function anonymizedCopy(source: string, out: string, entries: Entry[], write: (out: string, entries: Entry[]) => void, noMetadata: NoMetadataRule = NONE): string[] {
+  const blocking = unreadableParts(entries, noMetadata).filter((u) => u.metadata);
   if (blocking.length) {
     throw new PosError(
       'VALIDATION',
@@ -223,7 +229,7 @@ export function anonymizedCopy(source: string, out: string, entries: Entry[], wr
   }
   const removed: string[] = [];
   const cleaned = entries.map((e) => {
-    if (!canCarryMetadata(e.name)) return e;
+    if (!/\.xml$/i.test(e.name)) return e;
     const d = decodeXmlPart(e.data);
     if ('error' in d) return e;
     const found = findIdentifyingMetadata(e.name, d.text);
