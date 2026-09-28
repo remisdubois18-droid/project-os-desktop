@@ -22,8 +22,9 @@ export interface CapabilityPrecision {
   /** Motif d'une méthode **toujours permise** (liste courte et justifiée). */
   always?: string;
   /**
-   * Paramètres qui désignent un fichier source copié ou lu par la méthode (relance 3, R2-K-5) : chacun est aussi contrôlé
-   * comme « Ouvrir un fichier de l'espace » (fichier d'un élément non lisible refusé ; fichier hors de l'espace permis).
+   * Paramètres qui désignent un fichier source copié ou lu par la méthode (R2-K-5, M2-K-1) : chacun doit aussi être
+   * couvert par une lecture de l'élément dont il dépend (selon son dossier) ou par « Ouvrir un fichier de l'espace »
+   * (`fileReaders`, module `access`) ; un fichier hors de l'espace reste permis.
    */
   sources?: string[];
 }
@@ -278,6 +279,15 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'extensions.uninstall': a('Désinstaller une extension', 'extensions'),
   'extensions.origins': r('Lire l’origine des contributions', 'extensions', WS, { anyScope: true }),
   'extensions.create': w('Créer une extension à partager', 'extensions'),
+  // Mission 2 (relance 1) : méthodes de N (extensions qui exécutent du code, R-29) ; accords au niveau de l'espace (D2-9).
+  'extensions.isolation': always('Disponibilité de l’isolation sur ce poste', 'extensions', 'Information sur ce poste, sans rien exécuter ni lire des données de l’espace.'),
+  'extensions.policy': r('Lire la politique de signature des extensions', 'extensions'),
+  'extensions.activity': r('Lire l’activité d’une extension', 'extensions'),
+  'extensions.grant': a('Accorder une permission à une extension', 'extensions'),
+  'extensions.revoke': a('Retirer une permission à une extension', 'extensions'),
+  'extensions.setPolicy': a('Régler la politique de signature des extensions', 'extensions'),
+  'extensions.run': w('Exécuter une extension', 'extensions'),
+  'extensions.stop': w('Arrêter une extension', 'extensions'),
 
   /* ---------------------------------------------------------------- Connecteurs */
   'connectors.list': r('Lister les connexions', 'connectors', optProject()),

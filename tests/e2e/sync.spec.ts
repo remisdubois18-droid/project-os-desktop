@@ -18,7 +18,7 @@ test('point de synchronisation : espace individuel inchangé, configuration en �
 
   await nav(page, 'Point de synchronisation');
   await expect(page.getByRole('heading', { name: 'Point de synchronisation de l’équipe' })).toBeVisible();
-  await expect(page.getByRole('note')).toContainText('Espace individuel : aucun point de synchronisation');
+  await expect(page.getByRole('note')).toContainText('Espace individuel : rien n’est activé');
   await expect(page.getByLabel('Adresse', { exact: true })).toHaveCount(0);
 
   await nav(page, 'Membres et rôles');
