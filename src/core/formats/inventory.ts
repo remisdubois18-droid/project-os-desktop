@@ -39,10 +39,13 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
     expected: [
       { module: 'imports', targets: { import: 2, preview: 1, generate: null, export: null } },
       { module: 'connectors', targets: { import: 2, preview: null, generate: null, export: 3 } },
-      docs(null, 3, 3, 3),
+      // Mission 2 : un classeur peut être importé comme MODÈLE par le module Documents (copie à l'identique).
+      docs(3, 3, 3, 3),
     ],
   },
-  { key: 'xlsm', extensions: ['.xlsm', '.xltx', '.xltm'], label: 'Classeur Excel avec macros, modèles', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées' },
+  // Modèle Excel sans macros : séparé de `.xlsm` en mission 2 (modèles de classeurs, FMT-2) ; aucune extension retirée.
+  { key: 'xltx', extensions: ['.xltx'], label: 'Modèle Excel', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-2', expected: [docs(3, 3, 3, 3)], note: 'un modèle produit un classeur .xlsx' },
+  { key: 'xlsm', extensions: ['.xlsm', '.xltm'], label: 'Classeur ou modèle Excel avec macros', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées' },
   { key: 'xlsb', extensions: ['.xlsb'], label: 'Classeur Excel binaire', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, null, 2)], note: 'par conversion' },
   { key: 'xls', extensions: ['.xls', '.xlt'], label: 'Excel 97-2003 (binaire)', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'par conversion' },
   { key: 'ods', extensions: ['.ods', '.ots'], label: 'Classeur ODF', family: 'spreadsheet', origin: 'LibreOffice (et Microsoft)', lot: 'FMT-2', expected: [docs(2, 2, 3, 3)] },
@@ -65,7 +68,9 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
   { key: 'pptx', extensions: ['.pptx', '.potx', '.ppsx'], label: 'Présentation PowerPoint', family: 'presentation', origin: 'Microsoft, LibreOffice', lot: 'FMT-3', expected: [docs(2, 3, 3, 3)] },
   { key: 'pptm', extensions: ['.pptm', '.potm'], label: 'Présentation PowerPoint avec macros', family: 'presentation', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées' },
   { key: 'ppt', extensions: ['.ppt', '.pot', '.pps'], label: 'PowerPoint 97-2003 (binaire)', family: 'presentation', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'par conversion' },
-  { key: 'odp', extensions: ['.odp', '.otp', '.fodp'], label: 'Présentation ODF', family: 'presentation', origin: 'LibreOffice', lot: 'FMT-3', expected: [docs(2, 3, 3, 3)] },
+  { key: 'odp', extensions: ['.odp', '.otp'], label: 'Présentation ODF (et modèle)', family: 'presentation', origin: 'LibreOffice', lot: 'FMT-3', expected: [docs(2, 3, 3, 3)] },
+  // Présentation ODF à plat : fichier XML unique, pas une archive (séparée de `.odp` en mission 2 : aucune extension retirée).
+  { key: 'fodp', extensions: ['.fodp'], label: 'Présentation ODF à plat', family: 'presentation', origin: 'LibreOffice', lot: 'FMT-6', expected: [docs(2, 3, 3, 3)] },
 
   /* ------------------------------------------------------------ Autres familles des suites (§3.4) */
   { key: 'odg', extensions: ['.odg', '.otg', '.fodg'], label: 'Dessin ODF', family: 'drawing', origin: 'LibreOffice', lot: 'FMT-6', expected: [docs(2, 2, null, 2)] },
