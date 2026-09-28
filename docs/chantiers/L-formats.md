@@ -130,3 +130,11 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 ## Journal
 
 (à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
+
+### 2026-09-28T07:48Z — lancement
+- **LIV-20260928-0746-L reçu** le 2026-09-28 à 07:48Z (session du chantier L).
+- Base vérifiée : branche `claude/chantier-l-formats` = `origin/claude/cool-curie-c6snmd` au commit `ecc747c`
+  (`git merge-base --is-ancestor` vérifié, aucune différence).
+- Lus : `CLAUDE.md`, `docs/chantiers/README.md` (règles 1 à 13), cette fiche, `docs/coordination/README.md`,
+  `docs/conception/FORMATS.md`, RC-01 à RC-04, revue `revue-2026-09-28-moment-A-KLMN.md`.
+- Reste à faire : FMT-0 puis FMT-1.
