@@ -440,6 +440,11 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   (liste des récents et dernier espace des réglages, lus sans modification) ; lecture par un flux borné (la taille
   annoncée n'est pas crue). Titre : « Extension « nom » — choisir un fichier à lui remettre ; texte de l'extension :
   « … » » (80 caractères, sans caractère de contrôle). Limite : un espace jamais ouvert sur ce poste n'est pas connu.
+  **Limites écrites (M2R1-N-5)** : un dialogue du système ne se ferme pas par programme ; après l'abandon du choix
+  (120 s) ou l'arrêt de l'exécution, il reste affiché, et le fichier choisi ensuite n'est jamais lu ; un nouvel appel peut
+  ouvrir un second dialogue. Une exécution peut occuper un des 4 emplacements simultanés jusqu'à environ 10 s de calcul
+  + 3 × 120 s d'attente ; le calcul reste borné. Message d'arrêt : « (10 s de calcul, attente du choix non comptée) »
+  après une pause mesurée, sinon « (10 s) » (temps écoulé, mesure absente).
 - **Capacités à effet** (M2-N-6) : `proposals.create`, `network.fetch` ; accord retiré ou exécution arrêtée pendant
   l'appel : journal « Effectué, résultat retenu » (`allowed`, code `result_withheld`), résultat non transmis.
 - **`files.choose`** : `shell.chooseFile` existant (dialogue du système ; titre préfixé du nom de l'extension) ;
@@ -451,9 +456,12 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   explicite des origines déclarées, **chacune avec l'accès au réseau local accordé ou non** (M2-N-1 : accord
   `hosts: [{ origin, local }]`, une chaîne valant `local: false` ; `local: true` refusé pour une origine non déclarée
   « hôte local » ; au courtier, `allowLocal = déclaré local ET accordé local` ; une mise à jour, même signée par la même
-  clé, qui déclare « local » une origine accordée sans cet accès : constat « attention » `network_local_widened`, accord
+  clé, qui déclare « local » une origine accordée alors que la **version en service** ne la déclare pas « local »
+  (déclarée non locale ou non déclarée ; décision M2R1-N-1 : jugé sur la déclaration, même si un accord « local » ancien
+  existe — cas A7 ; déclaration inchangée : rien retiré — cas A8) : constat « attention » `network_local_widened`, accord
   réseau NON reconduit (retiré dans la transaction finale), nouvel accord explicite exigé ; tableau des accords :
-  « origine (local) » ; accords enregistrés avant cette règle : « non local »). Requête `network.fetch` faite par l'application avec `boundedFetch` (M : délai 8 s,
+  « origine (local) », aussi dans la reconduction, la mention « déjà accordée » et le résumé du journal (M2R1-N-2) ;
+  accords enregistrés avant cette règle : « non local »). Requête `network.fetch` faite par l'application avec `boundedFetch` (M : délai 8 s,
   réponse 512 Kio, redirections jamais suivies) et une fonction `fetchFn` (`network.ts`) qui contrôle **chaque adresse
   résolue au moment de la connexion** et s'y connecte (adresse littérale contrôlée aussi) ; classification dans **un
   seul fichier** `src/core/extensions/addresses.ts` (boucle locale, privée, lien local dont 169.254.169.254, partagée
@@ -462,7 +470,9 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   en-têtes de transport et de mandataire retirés ; journal et messages passés par `scrubSecrets` (les en-têtes RENDUS au
   code ne sont pas masqués, M2-N-5). 20 requêtes par exécution. Corps : 32 Kio au plus, nettement sous la limite des
   messages de l'hôte (64 Kio), pour un refus clair du courtier plutôt qu'un arrêt du processus (M2-N-10) ; longueur
-  annoncée (`Content-Length`) pour tout corps connu (M2-N-9). Adresses (M2-N-7) : IPv4 traduite `::ffff:0:0/96`,
+  annoncée (`Content-Length`) pour tout corps connu (M2-N-9). Paramètres d'un appel (corps et en-têtes) : **48 Kio en
+  JSON** au plus (`CALL_PARAMS_MAX_BYTES`, M2R1-N-4), refus clair `limit` par le code d'appel du processus isolé avant
+  l'envoi et par le courtier ; un code qui contourne le code d'appel et dépasse 64 Kio arrête son propre processus. Adresses (M2-N-7) : IPv4 traduite `::ffff:0:0/96`,
   NAT64 `64:ff9b::/96` classées selon l'IPv4 portée ; `64:ff9b:1::/48` jamais publique ; Teredo `2001::/32` jamais
   joignable ; `fec0::/10` privée. Le courtier ne peut pas vérifier ce qu'une extension fait des données envoyées ni qu'elle n'utilise pas
   d'IA : l'écran de politique le dit.
@@ -502,6 +512,13 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
+
+### 2026-09-28T16:12Z — relance 2 de la mission 2 faite
+- Fait et vérifié : voir « Mission 2 — relance 2 — compte rendu » en fin de fiche.
+
+### 2026-09-28T16:00Z — LIV-20260928-1605-N reçu (mission 2 intégrée, relance 2 de la mission 2)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` = `8b5107d` fusionnée. `extensions.0003_x3` figée (ne plus la
+  modifier). Reste à faire : M2R1-N-1 à M2R1-N-5, test instable E6.
 
 ### 2026-09-28T14:20Z — complément LIV-20260928-1410-N fait
 - Reçu à 14:12Z ; `origin/claude/cool-curie-c6snmd` = `fe12dcf` fusionnée (branche de L non fusionnée). Voir
@@ -903,3 +920,41 @@ Base : `fe12dcf` fusionnée ; la branche de la mission 2 de L n'est pas fusionn�
   le test ne dépend plus de la liste, c'est tout ce qui est prouvé.
 - Classeurs et présentations d'une extension : non éprouvés sur cet assemblage (suffixes absents de
   `templateExtensions()` tant que L n'est pas intégré).
+
+## Mission 2 — relance 2 (LIV-20260928-1605-N) — compte rendu — 2026-09-28T16:12Z
+
+Base : `8b5107d` fusionnée (mission 2 intégrée ; `extensions.0003_x3` figée, **non modifiée** ici). Aucune dépendance
+nouvelle ; ni `main.ts` ni fichier d'un autre responsable modifié.
+
+### Fait
+- **M2R1-N-1** (décision de la coordination) : `widenedOrigins(versionEnService, paquet, hôtesAccordés)` ; élargissement
+  = origine accordée déclarée « local » par le paquet et pas par la version en service (relue dans la transaction
+  finale). Essais A7 (1, 1 puis toujours 1 connexion ; accord « local » ancien retiré à la 3.0.0) et A8 (aucun constat,
+  rien retiré, exécution en cours terminée normalement).
+- **M2R1-N-2** : `grantText` / `grantHostsText` (`permissions.ts`) : « origine (local) » dans la reconduction, la mention
+  « déjà accordée », le tableau et le résumé de `extensions.permission_granted`.
+- **M2R1-N-3** : essais A1 (MN6 : exécution arrêtée au retrait « élargi »), A2 (MN3 : accord en chaîne lu « non
+  local », 0 connexion), MN5 (accord « local » retiré pendant la requête, accord non local restant : résultat retenu,
+  tracé `result_withheld`). Mutations non rejouées par N.
+- **M2R1-N-4** : borne de 48 Kio sur le JSON des paramètres (code d'appel isolé + courtier), refus clair ; essais :
+  intégration (caractères de contrôle, en-têtes) et hôte isolé réel (12 000 caractères de contrôle : refus `limit`
+  avant l'envoi, exécution `completed`, appel suivant traité).
+- **M2R1-N-5** : limites écrites (ADR-N6) ; message neutre « (10 s) » sans pause mesurée (test unitaire).
+- **Test instable E6** : `tests/fixtures/extensions/builder.ts` date toutes les entrées (`PACKAGE_ENTRY_DATE`) ; essai
+  à horloge simulée (deux paquets à 3 s d'écart : mêmes octets) **échoue sans le correctif, réussit avec** ; E6 rejoué
+  20 fois : 20 réussis.
+
+### Commandes et résultats
+- `npm run verify` : **1180 tests réussis, 4 ignorés** (110 fichiers, 1 ignoré) ; **60 e2e réussis, 1 ignoré**.
+- `extensions-x3.spec.ts --repeat-each=10` : 10 sur 10.
+- `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : 2 réussis.
+- `check-overlaps --chantier N` : 0 bloquant, 0 à examiner (verdict « incomplète » : branches d'autres chantiers sans
+  base commune dans ce clone).
+
+### Limites
+- M2R1-N-6 : le commentaire SQL de `extensions.0003_x3` (« origines accordées (JSON) ») reste tel quel, la migration
+  étant figée ; la forme `[{ origin, local }]` est décrite ici et dans ADR-N6.
+- Dialogue laissé ouvert et durée d'occupation : limites écrites, non corrigées (dialogue natif).
+
+### Questions ouvertes
+- Aucune.

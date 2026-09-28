@@ -19,6 +19,7 @@ import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, re
 import { basename } from 'node:path';
 import type { ExtensionGrantHost, ExtensionNetwork } from '../../../core/contracts/api/extensions';
 import {
+  CALL_PARAMS_MAX_BYTES,
   CHOICE_WAIT_MAX_MS,
   CHOSEN_FILE_MAX_BYTES,
   CHOSEN_FILE_TITLE_MAX,
@@ -186,6 +187,9 @@ export class RunBroker {
         this.onLimit(`Limite de ${this.run.limits.maxCalls} appels par exécution atteinte : exécution arrêtée.`);
         throw new Refusal('limit', `Limite de ${this.run.limits.maxCalls} appels par exécution atteinte.`);
       }
+      // Taille des paramètres mesurée en JSON (M2R1-N-4) : refus clair, bien avant la limite des messages de l'hôte.
+      const paramBytes = Buffer.byteLength(JSON.stringify(call.params ?? null) ?? 'null', 'utf8');
+      if (paramBytes > CALL_PARAMS_MAX_BYTES) throw new Refusal('limit', `Paramètres trop volumineux (${paramBytes} octets en JSON ; ${CALL_PARAMS_MAX_BYTES / 1024} Kio au plus).`);
       // Écritures autres que la proposition de création : refus clair (D2-8).
       if (REFUSED_WRITE_CAPABILITIES.has(call.capability)) throw new Refusal('write_refused', REFUSED_WRITE_MESSAGE);
       const permission = capabilityPermission(call.capability);
