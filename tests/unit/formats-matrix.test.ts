@@ -3,12 +3,13 @@
  * déclarations en correspondance, matrice commitée identique à la matrice produite, corpus reproductible, aucun format
  * de l'inventaire confirmé (FORMATS.md §3) retiré.
  *
- * Régénération (qui intègre) : `UPDATE_FORMATS_MATRIX=1 npx vitest run tests/unit/formats-matrix.test.ts` ;
+ * Régénération (qui intègre) : `npm run formats:matrice` ;
  * corpus : `UPDATE_FORMATS_CORPUS=1 npx vitest run tests/unit/formats-matrix.test.ts`.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ADAPTERS } from '../../src/backend/modules/documents/adapters';
 import { FORMAT_DECLARATIONS } from '../../src/core/formats/declarations';
@@ -23,17 +24,69 @@ const MATRIX_FILE = join(ROOT, 'docs', 'formats', 'MATRICE.md');
 const tmp = mkdtempSync(join(tmpdir(), 'formats-matrix-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
+/**
+ * Exécute les fichiers de preuve dans un processus Vitest séparé (rapport JSON) et rend, par fichier, les titres des
+ * tests PASSÉS : une marque dans un test ignoré (`skip`, `skipIf`), « à faire » (`todo`), en échec ou non exécuté
+ * (`only` ailleurs) ne prouve rien. La marque doit figurer dans le titre du test lui-même, pas dans celui d'un bloc
+ * `describe`. Les preuves sont donc des tests Vitest (`tests/unit`, `tests/integration`).
+ */
+function runProofFiles(files: string[], root = ROOT, extra: string[] = []): Map<string, string[]> {
+  const out = join(tmp, `preuves-${Math.random().toString(36).slice(2)}.json`);
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST') && !k.startsWith('UPDATE_FORMATS_')));
+  const r = spawnSync(process.execPath, [join(ROOT, 'node_modules', 'vitest', 'vitest.mjs'), 'run', ...extra, ...files, '--reporter=json', `--outputFile=${out}`], { cwd: root, env, encoding: 'utf8' });
+  if (!existsSync(out)) throw new Error(`Exécution des preuves impossible : ${r.stderr ?? r.error}`);
+  const report = JSON.parse(readFileSync(out, 'utf8')) as { testResults: { name: string; assertionResults: { title: string; status: string }[] }[] };
+  const passed = new Map<string, string[]>();
+  for (const f of report.testResults) {
+    const rel = relative(root, f.name).split(sep).join('/');
+    passed.set(rel, f.assertionResults.filter((a) => a.status === 'passed').map((a) => a.title));
+  }
+  return passed;
+}
+
 describe('déclarations et preuves (formats:matrice)', () => {
   it('déclarations cohérentes avec l’inventaire : aucun doublon, aucun module inattendu, aucune case couverte sans preuve', () => {
     expect(declarationProblems()).toEqual([]);
   });
 
-  it('chaque case « couverte » est prouvée : le fichier de test cité existe et porte la marque de la case', () => {
-    const proofs = requiredProofs();
-    expect(proofs.length).toBeGreaterThan(0);
-    const missing = proofs.filter((p) => !existsSync(join(ROOT, p.file)) || !readFileSync(join(ROOT, p.file), 'utf8').includes(p.tag));
-    expect(missing).toEqual([]);
-  });
+  it(
+    'chaque case « couverte » est prouvée : les fichiers cités sont exécutés et la marque figure dans le titre d’un test réellement passé (ni ignoré, ni « à faire »)',
+    () => {
+      const proofs = requiredProofs();
+      expect(proofs.length).toBeGreaterThan(0);
+      const passed = runProofFiles([...new Set(proofs.map((p) => p.file))]);
+      const missing = proofs.filter((p) => !(passed.get(p.file) ?? []).some((title) => title.includes(p.tag)));
+      expect(missing).toEqual([]);
+    },
+    300_000,
+  );
+
+  it(
+    'contrôle des preuves : une marque dans un test ignoré, « à faire », en échec ou dans un titre de bloc ne compte pas',
+    () => {
+      const dir = mkdtempSync(join(tmp, 'neg-'));
+      writeFileSync(join(dir, 'vitest.config.mjs'), "export default { test: { include: ['**/*.test.ts'] } };\n");
+      writeFileSync(
+        join(dir, 'preuve.test.ts'),
+        [
+          "import { describe, expect, it } from 'vitest';",
+          "it.skip('ignoré (formats:x:preview)', () => {});",
+          "it.skipIf(true)('ignoré sous condition (formats:x:preview)', () => {});",
+          "it.todo('à faire (formats:x:generate)');",
+          "it('en échec (formats:x:generate)', () => { expect(1).toBe(2); });",
+          "describe('bloc (formats:x:export)', () => { it('sans marque', () => {}); });",
+          "it('réel (formats:x:import)', () => {});",
+        ].join('\n'),
+      );
+      const passed = runProofFiles(['preuve.test.ts'], dir, ['--config', join(dir, 'vitest.config.mjs')]).get('preuve.test.ts') ?? [];
+      const counts = (tag: string) => passed.some((t) => t.includes(tag));
+      expect(counts('formats:x:import')).toBe(true);
+      expect(counts('formats:x:preview')).toBe(false);
+      expect(counts('formats:x:generate')).toBe(false);
+      expect(counts('formats:x:export')).toBe(false);
+    },
+    120_000,
+  );
 
   it('chaque adaptateur déclare ses formats ; toute déclaration du module Documents a son adaptateur (et ses extensions)', () => {
     const fromAdapters = ADAPTERS.flatMap((a) => a.declarations);
@@ -105,7 +158,7 @@ describe('calcul de la matrice (formats:matrice)', () => {
       'inconnu/documents : format absent de l’inventaire',
       'x/audit : module non attendu pour ce format (ajoutez-le à l’inventaire par une demande au chantier L)',
       'x/documents : export déclaré alors que l’inventaire le dit sans objet',
-      'x/documents : export : preuve hors des tests (src/x.ts)',
+      'x/documents : export : preuve hors des tests Vitest (src/x.ts)',
     ]);
   });
 
