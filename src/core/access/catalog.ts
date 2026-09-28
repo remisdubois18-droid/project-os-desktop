@@ -60,6 +60,7 @@ export const ACCESS_GROUPS: AccessGroup[] = [
   { key: 'providers', label: 'Fournisseurs et assistants' },
   { key: 'files', label: 'Fichiers de l’espace' },
   { key: 'access', label: 'Comptes et droits' },
+  { key: 'sync', label: 'Point de synchronisation de l’équipe' },
   { key: DEFAULT_GROUP, label: 'Méthodes sans précision (règle par défaut)' },
 ];
 
@@ -312,6 +313,15 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'providers.preview': r('Préparer une demande à un assistant', 'providers', project()),
   'providers.run': w('Envoyer une demande à un assistant (propositions)', 'providers', project()),
   'providers.runs': r('Lister les demandes à un assistant', 'providers', optProject()),
+
+  /* ---------------------------------------------------------------- Point de synchronisation (K, mission 2) */
+  'sync.status': r('Voir le point de synchronisation de l’équipe', 'sync', WS, { anyScope: true }),
+  'sync.profiles': r('Lire les profils d’hébergement', 'sync', WS, { anyScope: true }),
+  'sync.configure': a('Configurer le point de synchronisation', 'sync'),
+  'sync.forget': a('Oublier le point de synchronisation', 'sync'),
+  'sync.setToken': always('Enregistrer son jeton du point sur ce poste', 'sync', 'Concerne le coffre de ce poste seulement (jeton propre au poste), jamais les données de l’espace.', 'write'),
+  'sync.clearToken': always('Effacer son jeton du point sur ce poste', 'sync', 'Concerne le coffre de ce poste seulement, jamais les données de l’espace.', 'write'),
+  'sync.test': r('Essayer la connexion au point', 'sync', WS, { anyScope: true }),
 
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),
