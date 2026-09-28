@@ -312,6 +312,19 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   intégré (1 215 tests, 61 e2e). **Intégré** `6b24e9e`. **Avis de clôture de la mission 2 : favorable, sans condition
   bloquante** (clôture proposée au propriétaire). Information : M2R7-K-1 (`[0]` sous TLS : toutes les interfaces),
   M2R7-K-2 (deux formulations de la fiche).
+- **M** (complément de clôture de la mission 2, tête `bc48a07`) : revue `revues/2026-09-28-moment-C-mission2r7-M.md` :
+  « intégrable » ; M2R6-M-1 à M2R6-M-3 faits (E45a devenu test de M ; bilan corrigé ; cause du fichier introuvable,
+  jeton non consommé) ; liste fermée de 10 causes sans texte libre ; R-31 sans régression ; 92 essais conformes ;
+  26 mutations sur 26 détectées (19 par M) ; aucun chevauchement ; `npm run verify` vert sur la fusion avec `a689ae5`
+  (1 218 tests, 61 e2e). **Intégré** `7853827`. **Avis de clôture de la mission 2 : favorable** (clôture proposée au
+  propriétaire). Mineur : M2R7-M-1 (« 36 tests » au lieu de 40 dans le bilan) ; informations M2R7-M-2 à M2R7-M-5.
+- **N** (relance 5 de la mission 2, tête `36d2ed1`) : revue `revues/2026-09-28-moment-C-mission2r5-N.md` : « intégrable
+  avec réserves écrites » ; M2R4-N-1 à M2R4-N-3 faits (85 remplacements d'objets globaux sur 85 refusés dans l'hôte réel
+  non root ; 9 mutations demandées détectées ; test unitaire du code d'appel) ; 51 essais précédents conformes, 7
+  nouveaux, 13 scénarios de l'hôte réel ; 16 mutations sur 22 détectées ; aucun chevauchement ; `npm run verify` vert
+  (1 218 tests, 61 e2e) ; parcours non root 2 réussis. **Intégré** `c733179`. Réserves mineures : M2R5-N-1 (message de fin
+  réécrit par `Object.prototype.toJSON` : message forgé refusé par le courtier ; fiche inexacte), M2R5-N-2 (tests).
+  **Avis de clôture de la mission 2 (X3 partie 1) : favorable avec réserves** (clôture proposée au propriétaire).
 
 ## Non vérifié
 
