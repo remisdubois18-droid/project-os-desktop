@@ -120,8 +120,10 @@ export const recordingsParams = {
    * Remise de l'audio contre le jeton d'un accord d'envoi (appelée par `providers.transcribe`, toujours permise :
    * l'autorisation est portée par le jeton). Contrôles, dans cet ordre : jeton valable une seule fois, pour cet
    * enregistrement, cette connexion **et le compte qui l'a émis**, non expiré (sinon refus commun) ; audio non supprimé
-   * par la conservation ; accord d'enregistrement en vigueur et aucun retrait ou refus depuis l'émission. Chaque refus
-   * porte sa cause en donnée (`details.cause`) ; rien n'est envoyé et le jeton n'est pas consommé.
+   * par la conservation ; accord d'enregistrement en vigueur et aucun retrait ou refus depuis l'émission ; fichier audio
+   * présent dans l'espace. Chaque refus de la remise porte sa cause en donnée (`details.cause`, liste fermée du module) ;
+   * rien n'est envoyé et le jeton n'est pas consommé. Les contrôles de `providers.transcribe` après la remise (fichier
+   * dans le dossier des enregistrements, taille, SHA-256) refusent avec la cause générique ; le jeton y est consommé.
    */
   'recordings.redeemSendConsent': z.strictObject({ recordingId: idSchema, configId: idSchema, consentToken: z.string().min(16).max(200) }),
   'recordings.transcript': z.strictObject({ id: idSchema }),
