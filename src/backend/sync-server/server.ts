@@ -15,6 +15,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
+import { classifyAddress } from '../../core/extensions/addresses';
 import { isLoopbackHost } from '../../core/providers/endpoint';
 import { SYNC_PROTOCOL } from '../../core/sync';
 
@@ -65,8 +66,16 @@ function send(res: ServerResponse, status: number, body: Record<string, unknown>
  */
 export function checkBoundAddress(address: string, tls: boolean): string | null {
   if (tls) return null;
-  const a = address.replace(/^::ffff:/, '');
-  return a === '::1' || /^127\./.test(a) ? null : `Écoute sur l’adresse ${address} sans HTTPS refusée : hors de la boucle locale, fournissez un certificat et une clé.`;
+  // Classification unique des adresses IP (`addresses.ts`, N ; décision M2R2-K-5), en lecture seule.
+  return classifyAddress(address) === 'loopback' ? null : `Écoute sur l’adresse ${address} sans HTTPS refusée : hors de la boucle locale, fournissez un certificat et une clé.`;
+}
+
+/**
+ * Adresse d'écoute (décision M2R3-K-3) : sans TLS, `localhost` n'est jamais résolu, le point écoute sur `127.0.0.1`,
+ * l'adresse que le poste contacte (`plainLocalhostTarget`). Toute autre valeur est rendue telle quelle.
+ */
+export function listenHost(host: string, tls: boolean): string {
+  return !tls && host.toLowerCase() === 'localhost' ? '127.0.0.1' : host;
 }
 
 /** Limiteur purgé (revue M2-K-10) : ne garde que les adresses qui ont des échecs dans la fenêtre. */
