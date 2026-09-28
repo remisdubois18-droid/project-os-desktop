@@ -145,7 +145,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
       const payload = kind === 'spreadsheet' ? { spreadsheet: spreadsheet! } : { calendar };
       const where =
         transport === 'webdav'
-          ? { remote: { kind: 'webdav' as const, url: filePath.trim(), auth, ...(username.trim() ? { username: username.trim() } : {}), ...(allowInsecure ? { allowInsecure } : {}) } }
+          ? { remote: { kind: 'webdav' as const, url: filePath.trim(), auth, ...(username.trim() ? { username: username.trim() } : {}), ...(allowInsecure ? { allowInsecure } : {}), ...(existing?.remote?.timeoutSeconds ? { timeoutSeconds: existing.remote.timeoutSeconds } : {}) } }
           : { filePath };
       const result = existing
         ? await call('connectors.update', { id: existing.id, rev: existing.rev, label: label.trim(), ...where, ...payload })

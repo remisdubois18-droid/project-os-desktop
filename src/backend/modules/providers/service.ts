@@ -40,6 +40,7 @@ import {
   parseMeetingActions,
   parseModelsResponse,
   redactHeaders,
+  scrubSecrets,
   type AssistantDefinition,
   type AssistantErrorKind,
   type AssistantKind,
@@ -151,6 +152,16 @@ const catalogEntry = (d: ProviderDescriptor): ProviderCatalogEntry => ({
 });
 
 const secretKey = (id: string) => `providers/${id}`;
+
+/** Origine d'une adresse (protocole, hôte, port), `null` si illisible ou absente. */
+function originOf(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
 
 /** Champs dont le changement désactive la connexion (destination ou modèle : nouvel accord). */
 const scopeOf = (r: Pick<ConfigRow, 'base_url' | 'model'>, o: ProviderOptions) => JSON.stringify([r.base_url, r.model, o.apiVersion ?? null, o.allowInsecure ?? false]);
@@ -324,6 +335,7 @@ export class ProviderService {
   }
 
   update(p: { id: string; rev: number; label?: string | undefined; baseUrl?: string | undefined; model?: string | undefined; options?: ProviderOptions | undefined }): ProviderConfig {
+    let originChanged = false;
     this.s.tx(() => {
       const r = this.row(p.id);
       requireRev(Number(r.rev), p.rev);
@@ -336,6 +348,8 @@ export class ProviderService {
       this.checkSettings(d, baseUrl, options);
       const label = p.label?.trim() ?? r.label;
       const scopeChanged = scopeOf(r, before) !== scopeOf({ base_url: baseUrl, model }, options);
+      // La clé ne suit jamais un changement d'hôte sans être ressaisie (revue du moment C, m2).
+      originChanged = originOf(r.base_url) !== originOf(baseUrl);
       const disable = scopeChanged && r.enabled === 1;
       this.s.db.run(
         `UPDATE provider_configs SET label = ?, base_url = ?, model = ?, options = ?, enabled = ?, consent = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?`,
@@ -352,10 +366,17 @@ export class ProviderService {
       this.record(
         r.id,
         'updated',
-        `Connexion « ${label} » modifiée${disable ? ' : adresse ou modèle changés, connexion désactivée (nouvel accord nécessaire)' : ''}`,
+        `Connexion « ${label} » modifiée${disable ? ' : adresse ou modèle changés, connexion désactivée (nouvel accord nécessaire)' : ''}${originChanged && this.hasKey(r.id) ? ' ; hôte changé : clé effacée du coffre, à ressaisir' : ''}`,
         { baseUrl, model },
       );
     });
+    if (originChanged) {
+      try {
+        this.secrets.delete(secretKey(p.id));
+      } catch {
+        /* coffre illisible : la clé reste inutilisable, la connexion est désactivée */
+      }
+    }
     return this.get(p.id);
   }
 
@@ -403,6 +424,17 @@ export class ProviderService {
   }
 
   /* ---------------------------------------------------------------------------- Test de connexion */
+
+  /** Message conservé sans la clé ni aucun fragment reconnaissable (revue du moment C, C3). */
+  private scrub(id: string, text: string): string {
+    let key: string | null = null;
+    try {
+      key = this.secrets.get(secretKey(id));
+    } catch {
+      key = null;
+    }
+    return scrubSecrets(text, [key], { keyLike: true });
+  }
 
   private secretFor(r: ConfigRow, d: ProviderDescriptor): string | null {
     if (d.auth === 'none') return null;
@@ -467,6 +499,9 @@ export class ProviderService {
     } catch (e) {
       error = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
     }
+    // Aucune clé ni fragment de clé dans ce qui est conservé (un fournisseur peut renvoyer une clé tronquée).
+    for (const step of steps) step.detail = this.scrub(id, step.detail);
+    const errorMessage = error ? this.scrub(id, error.message) : null;
     const testId = newId();
     this.s.tx(() => {
       const now = this.row(id);
@@ -488,12 +523,12 @@ export class ProviderService {
         this.s.actor.name,
         error ? 0 : 1,
         JSON.stringify(steps),
-        error?.message ?? null,
+        errorMessage,
         error?.kind ?? null,
         JSON.stringify((listed ?? []).map((m) => m.id)),
         Date.now() - started,
       );
-      this.record(id, 'tested', error ? `Test de connexion de « ${r.label} » échoué : ${error.message}` : `Test de connexion de « ${r.label} » réussi`, { ok: !error });
+      this.record(id, 'tested', error ? `Test de connexion de « ${r.label} » échoué : ${errorMessage}` : `Test de connexion de « ${r.label} » réussi`, { ok: !error });
     });
     return this.toTest(this.s.db.get<TestRow>('SELECT * FROM provider_tests WHERE id = ?', testId)!, this.row(id));
   }
@@ -616,7 +651,8 @@ export class ProviderService {
       sent_sha256: sentSha,
       usage: usage ? JSON.stringify(usage) : null,
     };
-    const fail = (err: AssistantError, warnings: string[] = []) => {
+    const fail = (raw: AssistantError, warnings: string[] = []) => {
+      const err = new AssistantError(raw.kind, this.scrub(preview.config.id, raw.message), raw.status);
       this.s.tx(() => {
         this.insertRun({ ...base, at: this.s.now(), outcome: 'failed', error: err.message, error_kind: err.kind, proposal_ids: '[]', warnings: JSON.stringify(warnings) });
         this.s.record({

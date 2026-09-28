@@ -208,3 +208,49 @@ describe('matrice des capacités des modèles', () => {
     ]);
   });
 });
+
+describe('transport borné unique (CH-36) et masquage des secrets (C3)', () => {
+  const stream = (chunks: Uint8Array[], delays: number[] = []) => {
+    let i = 0;
+    return {
+      getReader: () => ({
+        read: async () => {
+          if (delays[i]) await new Promise((r) => setTimeout(r, delays[i]));
+          return i < chunks.length ? { done: false, value: chunks[i++]! } : { done: true };
+        },
+        cancel: async () => undefined,
+      }),
+    };
+  };
+  const ok = (body: ReturnType<typeof stream>) => async () => ({ status: 200, headers: { get: () => null }, body });
+
+  it('corps lu entièrement ; corps trop lent → délai ; corps trop gros → refus ; panne → réseau', async () => {
+    const { boundedFetch, TransportError } = await import('../../src/core/providers');
+    const req = { method: 'GET', url: 'http://x/', headers: {} };
+    const r = await boundedFetch(ok(stream([new Uint8Array([1, 2]), new Uint8Array([3])])), req, { timeoutMs: 1000, maxBytes: 10 });
+    expect([...r.body]).toEqual([1, 2, 3]);
+    const slow = (_u: string, init: { signal: AbortSignal }) =>
+      Promise.resolve({
+        status: 200,
+        headers: { get: () => null },
+        body: {
+          getReader: () => ({
+            read: () => new Promise<{ done: boolean; value?: Uint8Array }>((_, reject) => init.signal.addEventListener('abort', () => reject(new Error('abort')))),
+            cancel: async () => undefined,
+          }),
+        },
+      });
+    await expect(boundedFetch(slow as never, req, { timeoutMs: 50, maxBytes: 10 })).rejects.toMatchObject({ kind: 'timeout' });
+    await expect(boundedFetch(ok(stream([new Uint8Array(8), new Uint8Array(8)])), req, { timeoutMs: 1000, maxBytes: 10 })).rejects.toMatchObject({ kind: 'too_large' });
+    await expect(boundedFetch(async () => Promise.reject(Object.assign(new Error('x'), { cause: { code: 'ECONNREFUSED' } })), req, { timeoutMs: 1000, maxBytes: 10 })).rejects.toBeInstanceOf(TransportError);
+  });
+
+  it('secret entier, fragments et clés tronquées retirés ; texte ordinaire conservé', async () => {
+    const { scrubSecrets } = await import('../../src/core/providers');
+    const key = 'sk-mauvaise-cle-TRONQUEE-9876';
+    const out = scrubSecrets(`Incorrect API key provided: sk-mau****9876. Clé ${key} ; fragment TRONQUEE-9876.`, [key], { keyLike: true });
+    for (const f of [key, 'sk-mau', '9876', 'TRONQUEE']) expect(out).not.toContain(f);
+    expect(out).toContain('Incorrect API key provided');
+    expect(scrubSecrets('Le fichier « suivi-partage-equipe-projet-2026.csv » est verrouillé.', ['motdepasse'])).toBe('Le fichier « suivi-partage-equipe-projet-2026.csv » est verrouillé.');
+  });
+});

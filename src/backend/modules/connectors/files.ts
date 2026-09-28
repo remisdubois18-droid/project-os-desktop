@@ -207,6 +207,11 @@ export function renderWorkbook(
   parts: SheetPart[],
   newSheetName: string,
   removedLines: number[] = [],
+  /**
+   * Date des entrées de l'archive (revue du moment C, B1) : fournie par l'appelant pour que deux rendus de la même
+   * synchronisation (passage à blanc et application d'une connexion WebDAV) donnent exactement les mêmes octets.
+   */
+  mtime: Date = new Date(),
 ): { bytes: Uint8Array; blocked: string[]; blockedRows: { line: number; cells: string[] }[]; cleared: number[]; tables: number; appended: number } {
   const records = file?.table.raw?.records ?? [];
   const original = new Map(records.map((r) => [r.line, r.cells]));
@@ -254,13 +259,13 @@ export function renderWorkbook(
       }
     }
   }
-  return { bytes: zipEntries(entries), blocked: result.blocked, blockedRows: result.blockedRows, cleared, tables: result.tables, appended: edits.appended.length };
+  return { bytes: zipEntries(entries, mtime), blocked: result.blocked, blockedRows: result.blockedRows, cleared, tables: result.tables, appended: edits.appended.length };
 }
 
 /** Archive des parties, dans leur ordre (`[Content_Types].xml` d'abord pour un nouveau classeur), composée en mémoire. */
-function zipEntries(entries: { name: string; data: Buffer }[]): Uint8Array {
+function zipEntries(entries: { name: string; data: Buffer }[], mtime: Date): Uint8Array {
   const w = ZipWriter.inMemory();
-  for (const e of entries) w.add(e.name, e.data);
+  for (const e of entries) w.add(e.name, e.data, mtime);
   w.finish();
   return new Uint8Array(w.bytes());
 }

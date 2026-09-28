@@ -286,3 +286,8 @@ persistance), `providers-simulated.test.ts` (11 : chaque fournisseur contre son 
 
 **Questions ouvertes** : M-1 à M-4 (ci-dessus, `en attente d'une réponse`). Décisions encore réservées au
 propriétaire : recette sur comptes réels, R-23 (accord et conservation, lots P3 et P4).
+
+### 2026-09-28T09:33Z — relance 1
+- **LIV-20260928-0915-M reçu** le 2026-09-28 à 09:33Z. Fusion de `origin/claude/cool-curie-c6snmd` (`1bf81ba` : K et L
+  intégrés, libellés M-1 présents). Réponses REP-20260928-0900-M-1 à M-4 lues.
+- Reste à faire : B1, C1 (CH-36), C2, C3, m1 à m4, m7, déclarations des formats (NOUVEAU-C-M-3).

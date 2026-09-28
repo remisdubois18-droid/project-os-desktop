@@ -121,6 +121,8 @@ export const remoteConfigSchema = z.strictObject({
   username: z.string().trim().max(200).optional(),
   /** Accord explicite pour une liaison http (non chiffrée) hors du poste. */
   allowInsecure: z.boolean().optional(),
+  /** Délai maximal d'un échange avec le serveur, corps compris, en secondes (défaut : 30). */
+  timeoutSeconds: z.number().int().min(1).max(600).optional(),
 });
 export type RemoteConfig = z.infer<typeof remoteConfigSchema>;
 

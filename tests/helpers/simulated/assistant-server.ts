@@ -11,7 +11,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-export type SimulatedMode = 'ok' | 'server-error' | 'invalid-json' | 'delay' | 'no-text' | 'rate-limit' | 'redirect' | 'models-unavailable';
+export type SimulatedMode = 'ok' | 'server-error' | 'invalid-json' | 'delay' | 'slow-body' | 'no-text' | 'rate-limit' | 'redirect' | 'models-unavailable';
 
 export interface SimulatedAssistantOptions {
   /** Clé attendue ; `null` : aucune clé exigée. */
@@ -19,6 +19,8 @@ export interface SimulatedAssistantOptions {
   models: string[];
   mode: SimulatedMode;
   delayMs: number;
+  /** Refus d'accès qui renvoie la clé présentée tronquée (comme certains fournisseurs) : « sk-abc…wxyz ». */
+  echoKey: boolean;
   /** Texte rendu par le modèle pour une requête (hors test de connexion). */
   reply: (userText: string) => string;
 }
@@ -56,9 +58,17 @@ function readBody(req: IncomingMessage): Promise<string> {
   });
 }
 
+/** Mode « corps lent » : en-têtes et début du corps tout de suite, fin du corps après le délai. */
+let slowBodyMs = 0;
+
 function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
   const text = typeof body === 'string' ? body : JSON.stringify(body);
   res.writeHead(status, { 'content-type': 'application/json', ...headers });
+  if (slowBodyMs > 0 && text.length > 1) {
+    res.write(text.slice(0, 1));
+    setTimeout(() => res.end(text.slice(1)), slowBodyMs).unref();
+    return;
+  }
   res.end(text);
 }
 
@@ -78,7 +88,7 @@ function userText(protocol: RecordedRequest['protocol'], body: string): string {
 }
 
 export async function startSimulatedAssistantServer(initial: Partial<SimulatedAssistantOptions> = {}): Promise<SimulatedAssistantServer> {
-  const opts: SimulatedAssistantOptions = { key: null, models: ['modele-simule-a', 'modele-simule-b'], mode: 'ok', delayMs: 0, reply: DEFAULT_REPLY, ...initial };
+  const opts: SimulatedAssistantOptions = { key: null, models: ['modele-simule-a', 'modele-simule-b'], mode: 'ok', delayMs: 0, echoKey: false, reply: DEFAULT_REPLY, ...initial };
   const requests: RecordedRequest[] = [];
 
   const server: Server = createServer(async (req, res) => {
@@ -89,6 +99,7 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
     requests.push({ protocol, method: req.method ?? '', path: `${path}${url.search}`, headers: { ...req.headers }, body });
 
     if (opts.mode === 'delay') await new Promise((r) => setTimeout(r, opts.delayMs));
+    slowBodyMs = opts.mode === 'slow-body' ? opts.delayMs : 0;
     if (opts.mode === 'redirect') return send(res, 302, '', { location: 'http://127.0.0.1:9/ailleurs' });
 
     // Authentification propre à chaque protocole.
@@ -101,6 +112,7 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
             ? String(req.headers['x-goog-api-key'] ?? '')
             : String(req.headers['api-key'] ?? '');
     if (opts.key !== null && presented !== opts.key) {
+      if (opts.echoKey) return send(res, 401, { error: { message: `Incorrect API key provided: ${presented.slice(0, 6)}****${presented.slice(-4)}. You can find your API key in your account.` } });
       return send(res, 401, protocol === 'anthropic' ? { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } } : { error: { message: 'Clé invalide (serveur simulé).' } });
     }
     if (protocol === 'anthropic' && req.headers['anthropic-version'] === undefined) return send(res, 400, { type: 'error', error: { message: 'anthropic-version manquant' } });
