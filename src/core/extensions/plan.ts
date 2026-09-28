@@ -183,8 +183,11 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
       return { ...base, template, action: 'refused', message };
     }
     // Contenu actif (macros, objets incorporés, ActiveX, ressources externes ; EC-31) : toujours bloquant pour une
-    // extension, confirmer l'installation ne vaut pas accepter ce contenu (décision d'ensemble : R-17).
-    const active = f.inspection.activeContent ?? [];
+    // extension, confirmer l'installation ne vaut pas accepter ce contenu (décision d'ensemble : R-17). Quel que soit le
+    // format (documents, classeurs, présentations : tout ce que signale `documents.inspectFile` de L), et même si le
+    // contenu actif n'est signalé que par une remarque `active_content`.
+    const remarked = (f.inspection.remarks ?? []).filter((r) => r.code === 'active_content').map((r) => r.message.replace(/^Contenu actif : /, ''));
+    const active = [...new Set([...(f.inspection.activeContent ?? []), ...remarked])];
     if (active.length > 0) {
       const message = `Le modèle « ${c.name} » contient du contenu actif (${active.join(' ; ')}) : une extension ne peut pas l’installer.`;
       findings.push({ severity: 'blocking', code: 'template_active_content', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });

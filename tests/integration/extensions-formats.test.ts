@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { ZipReader } from '../../src/backend/util/zip';
+import { templateExtensions } from '../../src/core/formats/matrix';
 import { editDocx } from '../fixtures/documents/docx-builder';
 import { buildExtension, neutralDocx } from '../fixtures/extensions/builder';
 import { writeOdt } from '../fixtures/formats/odf-builder';
@@ -65,7 +66,8 @@ describe('modèles ODT, OTT et DOTX dans une extension (L-1)', () => {
     const f = bad.findings.find((x) => x.code === 'template_format')!;
     expect(f.severity).toBe('blocking');
     expect(f.message).toContain('« .pdf »');
-    expect(f.message).toContain('.docx, .dotx, .odt, .ott');
+    // Liste lue dans `templateExtensions()` de L (seule source) : le test ne suppose aucun format précis (M2-L-7).
+    expect(f.message).toContain(`(formats acceptés : ${templateExtensions().join(', ')})`);
     const dotx = await app.call('extensions.inspect', {
       path: buildExtension(join(env.root, 'dotx.posext'), { methods: [], templates: [{ name: 'Modèle DOTX', docx, file: 'templates/modele.dotx' }] }),
     });
@@ -93,7 +95,10 @@ describe('modèles ODT, OTT et DOTX dans une extension (L-1)', () => {
     const target = join(env.root, 'refus.posext');
     await expect(
       app.call('extensions.create', { targetPath: target, id: 'partage.pdf', name: 'PDF', version: '1.0.0', methods: [], templates: [{ templateId: t.id, anonymize: false }] }),
-    ).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/« \.pdf », non pris en charge dans une extension \(formats acceptés : \.docx, \.dotx, \.odt, \.ott\)/) });
+    ).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining(`« .pdf », non pris en charge dans une extension (formats acceptés : ${templateExtensions().join(', ')})`),
+    });
     const { existsSync } = await import('node:fs');
     expect(existsSync(target)).toBe(false);
   });

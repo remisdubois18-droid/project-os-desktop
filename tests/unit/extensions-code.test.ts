@@ -329,3 +329,35 @@ describe('durée maximale suspendue pendant l’attente d’une personne (M2-N-4
     }
   });
 });
+
+type TemplateFacts = import('../../src/core/extensions/plan').TemplateFacts;
+
+describe('plan d’installation : contenu actif signalé par L, quel que soit le format (LIV-20260928-1410-N)', () => {
+  // Suffixes admis sur cet assemblage (les classeurs et présentations de L arrivent avec sa mission 2) : la décision du
+  // plan ne dépend pas du format, seulement de ce que signale l'inspection.
+  it('liste `activeContent` ou seule remarque `active_content` : constat bloquant, contribution refusée', async () => {
+    const { buildInstallPlan } = await import('../../src/core/extensions/plan');
+    const cases: [string, NonNullable<TemplateFacts['inspection']>][] = [
+      ['templates/p.odt', { slots: 0, problems: [], identifying: [], activeContent: ['action « programme » sur une diapositive'] }],
+      ['templates/c.docx', { slots: 0, problems: [], identifying: [], remarks: [{ code: 'active_content' as never, message: 'Contenu actif : lien DDE dans une feuille' }] }],
+    ];
+    for (const [file, inspection] of cases) {
+      const manifest = parseManifest(
+        JSON.stringify({
+          format: 'project-os/extension',
+          formatVersion: 1,
+          id: 'exemple.modele',
+          name: 'Modèle',
+          version: '1.0.0',
+          compatibility: { minAppVersion: '0.0.0', formats: {} },
+          contributions: [{ id: 'modele-1', kind: 'template', file, sha256: SHA, name: 'Modèle' }],
+        }),
+      ).manifest;
+      const plan = buildInstallPlan({ manifest, installed: null, methods: [], templates: [{ contributionId: 'modele-1', readError: null, existingTemplateId: null, inspection }] });
+      const f = plan.findings.find((x) => x.code === 'template_active_content');
+      expect(f?.severity, file).toBe('blocking');
+      expect(plan.contributions[0]!.action, file).toBe('refused');
+      expect(plan.findings.map((x) => x.code), file).not.toContain('template_notice');
+    }
+  });
+});

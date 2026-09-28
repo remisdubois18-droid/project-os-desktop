@@ -503,6 +503,10 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-28T14:20Z — complément LIV-20260928-1410-N fait
+- Reçu à 14:12Z ; `origin/claude/cool-curie-c6snmd` = `fe12dcf` fusionnée (branche de L non fusionnée). Voir
+  « Complément LIV-20260928-1410-N » en fin de fiche.
+
 ### 2026-09-28T13:51Z — relance 1 de la mission 2 faite
 - Fait et vérifié : voir « Mission 2 — relance 1 — compte rendu » en fin de fiche.
 
@@ -872,3 +876,30 @@ réversibles (agent) dans le cadre des décisions de la coordination ; ADR-N6 mi
 ### Questions ouvertes
 - Aucune nouvelle. N-5 : (2) journal des contrats (avec le complément ci-dessus) et (3) gel de `extensions.0003_x3` à
   l'intégration.
+
+## Complément LIV-20260928-1410-N (P-9 avec L) — compte rendu — 2026-09-28T14:20Z
+
+Base : `fe12dcf` fusionnée ; la branche de la mission 2 de L n'est pas fusionnée.
+
+### Fait
+- **Point 1** : `tests/integration/extensions-formats.test.ts` construit l'attente « (formats acceptés : …) » à partir
+  de `templateExtensions()` (deux essais : inspection et création) ; aucune liste de formats n'est plus écrite dans les
+  tests de N. Commentaire de tête de `src/core/extensions/manifest.ts` mis à jour (liste lue chez L, jamais recopiée).
+- **Point 2** : le plan était **déjà** bloquant sur tout contenu actif signalé par L : chaque modèle, quel que soit son
+  suffixe, passe par `documents.inspectFile`, et une liste `activeContent` non vide donne le constat bloquant
+  `template_active_content` (contribution refusée) ; `extensions.create` refuse aussi un modèle à contenu actif. Donc les
+  corrections en cours chez L (actions PowerPoint « programme » et « macro », DDE) s'appliqueront sans changement de N.
+  **Durcissement ajouté** (hypothèse réversible) : une remarque `active_content` seule, sans entrée dans
+  `activeContent`, bloque aussi. L'ancien test C-I-8 (`tests/unit/extensions.test.ts`), qui supposait le contraire, est
+  mis à jour.
+
+### Commandes et résultats
+- `npm run verify` après fusion de `fe12dcf` : **1156 tests réussis, 4 ignorés** (106 fichiers, 1 ignoré) ; **60 e2e
+  réussis, 1 ignoré**.
+- `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : **2 réussis**.
+
+### Limites
+- L'échec M2-L-7 sur la fusion avec la mission 2 de L n'est pas rejoué ici (branche de L non fusionnée, par consigne) :
+  le test ne dépend plus de la liste, c'est tout ce qui est prouvé.
+- Classeurs et présentations d'une extension : non éprouvés sur cet assemblage (suffixes absents de
+  `templateExtensions()` tant que L n'est pas intégré).
