@@ -8,6 +8,7 @@ import type { FieldDef } from '../../src/core/contracts/method';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { findType, findWorkflow } from '../../src/core/domain/method-model';
+import { PosError } from '../../src/core/contracts/errors';
 import {
   buildPlan,
   columnValueChoices,
@@ -27,6 +28,7 @@ import {
   suggestMapping,
   dateStyles,
   isDateFormat,
+  MAX_SHEET_CELLS,
   readSheet,
   serialToIso,
   sharedStrings,
@@ -149,6 +151,26 @@ describe('classeur XLSX (feuille simple)', () => {
       { line: 1, cells: ['Titre', '', 'A & B'] },
       { line: 3, cells: ['En ligne', '2026-09-01', '3.5', 'VRAI', '#N/A', 'calculé'] },
     ]);
+  });
+
+  it('feuille trop grande refusée avant d’épuiser la mémoire (cellules vides intercalées comprises ; revue M2-L-2)', () => {
+    // 200 lignes dont la seule cellule est en colonne XFD : 200 × 16 384 cases > MAX_SHEET_CELLS.
+    const rows = Array.from({ length: 200 }, (_, i) => `<row r="${i + 1}"><c r="XFD${i + 1}"><v>1</v></c></row>`).join('');
+    const started = Date.now();
+    let error: unknown;
+    try {
+      readSheet(`<worksheet><sheetData>${rows}</sheetData></worksheet>`, [], new Set(), false);
+    } catch (e) {
+      error = e;
+    }
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(PosError.is(error) && error.code).toBe('VALIDATION');
+    expect((error as Error).message).toMatch(/^Feuille trop grande : plus de 2\D?000\D?000 cellules à lire \(atteint à la ligne 123, cellule XFD123\)/);
+    expect(MAX_SHEET_CELLS).toBe(2_000_000);
+    // La borne compte les cases rendues, pas les cellules écrites : exactement la limite passe, une de plus est refusée.
+    const three = '<worksheet><sheetData><row r="1"><c r="C1"><v>1</v></c></row><row r="2"><c r="A2"><v>2</v></c></row></sheetData></worksheet>';
+    expect(readSheet(three, [], new Set(), false, { maxCells: 4 }).records.map((x) => x.cells)).toEqual([['', '', '1'], ['2']]);
+    expect(() => readSheet(three, [], new Set(), false, { maxCells: 3 })).toThrow(/Feuille trop grande/);
   });
 });
 
