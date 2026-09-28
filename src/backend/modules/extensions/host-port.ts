@@ -28,6 +28,17 @@ export interface HostCall {
   params: unknown;
 }
 
+/**
+ * Décompte de la durée maximale d'une exécution (M2-N-4) : `pause()` le suspend pendant qu'une PERSONNE répond (dialogue
+ * de choix de fichier) et rend la fonction de reprise. Le temps de calcul du code, lui, reste compté par l'hôte.
+ */
+export interface RunClock {
+  pause(): () => void;
+}
+
+/** Décompte sans suspension (hôte sans mesure du calcul) : la pause n'a aucun effet. */
+export const FIXED_CLOCK: RunClock = { pause: () => () => undefined };
+
 export type HostReply = { ok: true; data: unknown } | { ok: false; error: { code: string; message: string } };
 
 export interface HostRunOutcome {
@@ -46,7 +57,7 @@ export interface ExtensionHost {
    * Crée un processus isolé, le vérifie, puis seulement alors lui transmet le code ; relaie chaque appel au courtier ;
    * applique les limites ; détruit le processus à la fin. Ne lève pas : toute issue est rendue.
    */
-  run(request: HostRunRequest, broker: (call: HostCall) => Promise<HostReply>): Promise<HostRunOutcome>;
+  run(request: HostRunRequest, broker: (call: HostCall, clock: RunClock) => Promise<HostReply>): Promise<HostRunOutcome>;
   /** Arrête une exécution (processus détruit) ; `false` si elle n'est pas en cours. */
   stop(runId: string, reason: string): boolean;
   /** Arrête tout (fermeture de l'application). */

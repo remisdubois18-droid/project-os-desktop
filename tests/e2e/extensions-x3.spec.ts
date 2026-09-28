@@ -69,18 +69,33 @@ test('lot X3 : accord des propositions, du fichier choisi et des hôtes ; plafon
   const hosts = consent.getByLabel('Hôtes accordés');
   await expect(hosts).toContainText('hôte local');
   await hosts.getByLabel(/https:\/\/api\.exemple\.org/).check();
+  // Accès au réseau local : accord distinct, jamais coché par défaut, possible seulement pour l'hôte déclaré local
+  // et coché (M2-N-1).
+  const localAccess = hosts.getByRole('checkbox', { name: 'Accorder l’accès au réseau local pour https://nas.exemple.lan' });
+  await expect(localAccess).toBeDisabled();
+  await hosts.getByRole('checkbox', { name: /^https:\/\/nas\.exemple\.lan/ }).check();
+  await expect(localAccess).not.toBeChecked();
+  await localAccess.check();
+  await expect(hosts.getByRole('checkbox', { name: /réseau local pour https:\/\/api/ })).toHaveCount(0);
   await shot(page, 'extensions-x3-01-accord');
   await install.click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  const detail = await api<{ grants: { permission: string; hosts: string[] | null; scopeText: string }[] }>(page, 'extensions.get', { id: 'exemple.x3' });
+  const detail = await api<{ grants: { permission: string; hosts: { origin: string; local: boolean }[] | null; scopeText: string }[] }>(page, 'extensions.get', { id: 'exemple.x3' });
+  // Ordre stable (M2-N-2) : accords donnés dans la même milliseconde, triés par permission.
   expect(detail.grants.map((g) => [g.permission, g.hosts])).toEqual([
     ['data.write', null],
     ['files.choose', null],
-    ['network.hosts', ['https://api.exemple.org']],
+    [
+      'network.hosts',
+      [
+        { origin: 'https://api.exemple.org', local: false },
+        { origin: 'https://nas.exemple.lan', local: true },
+      ],
+    ],
   ]);
   const panel = page.getByRole('region', { name: 'Exécution isolée' });
-  await expect(panel).toContainText('Hôtes : https://api.exemple.org');
+  await expect(panel).toContainText('Hôtes : https://api.exemple.org, https://nas.exemple.lan (local)');
 
   // Politique : avertissement réseau et plafond.
   await page.getByText('Politique de signature de l’espace').click();

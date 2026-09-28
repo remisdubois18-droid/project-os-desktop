@@ -164,13 +164,23 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
       if ((r.code as string) === 'unreadable_part' && unreadable.length > 0) continue;
       findings.push({ severity: 'info', code: 'template_notice', message: `Modèle « ${c.name} » : ${r.message}`, contributionId: c.id });
     }
-    if (unreadable.length > 0) {
+    // Partie illisible qui peut porter des métadonnées (M2-N-3, P-9) : leur retrait, exigé pour verser le modèle en
+    // bibliothèque, est impossible à garantir ; refus annoncé AVANT l'installation (message aligné sur celui de L,
+    // `anonymizedCopy`). Une extension ne peut pas conserver ces métadonnées. Les autres parties illisibles : attention.
+    const withMetadata = unreadable.filter((u) => u.metadata);
+    const plain = unreadable.filter((u) => !u.metadata);
+    if (plain.length > 0) {
       findings.push({
         severity: 'warning',
         code: 'template_unreadable',
-        message: `Modèle « ${c.name} » : partie(s) illisible(s), non analysée(s) — ${unreadable.map((u) => `${u.part} (${u.reason})`).join(' ; ')}${unreadable.some((u) => u.metadata) ? ' ; elles peuvent porter des métadonnées identifiantes, qui ne pourront pas être retirées' : ''}.`,
+        message: `Modèle « ${c.name} » : partie(s) illisible(s), non analysée(s) — ${plain.map((u) => `${u.part} (${u.reason})`).join(' ; ')} ; elles ne portent pas de métadonnées identifiantes.`,
         contributionId: c.id,
       });
+    }
+    if (withMetadata.length > 0) {
+      const message = `Retrait des métadonnées identifiantes impossible pour le modèle « ${c.name} » : ${withMetadata.map((u) => `la partie ${u.part} est illisible (${u.reason})`).join(' ; ')}. Une extension ne peut pas installer ce modèle : corrigez le fichier dans le paquet.`;
+      findings.push({ severity: 'blocking', code: 'template_unreadable_metadata', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
+      return { ...base, template, action: 'refused', message };
     }
     // Contenu actif (macros, objets incorporés, ActiveX, ressources externes ; EC-31) : toujours bloquant pour une
     // extension, confirmer l'installation ne vaut pas accepter ce contenu (décision d'ensemble : R-17).

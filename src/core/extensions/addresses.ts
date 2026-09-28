@@ -84,11 +84,27 @@ function classifyIpv6(g: number[]): AddressClass {
   const zeroPrefix = (n: number) => g.slice(0, n).every((x) => x === 0);
   if (zeroPrefix(7) && g[7] === 1) return 'loopback';
   if (zeroPrefix(8)) return 'forbidden';
-  // IPv4 incorporée (::ffff:a.b.c.d, ::a.b.c.d, 64:ff9b::a.b.c.d) : classée comme l'adresse IPv4.
-  if ((zeroPrefix(5) && g[5] === 0xffff) || zeroPrefix(6) || (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((x) => x === 0))) {
-    return classifyIpv4([g[6]! >> 8, g[6]! & 0xff, g[7]! >> 8, g[7]! & 0xff]);
+  const v4 = () => classifyIpv4([g[6]! >> 8, g[6]! & 0xff, g[7]! >> 8, g[7]! & 0xff]);
+  // IPv4 incorporée (::ffff:a.b.c.d, ::a.b.c.d, IPv4 traduite ::ffff:0:a.b.c.d de la RFC 2765, préfixe NAT64 bien connu
+  // 64:ff9b::/96 de la RFC 6052) : classée comme l'adresse IPv4 portée (M2-N-7).
+  if (
+    (zeroPrefix(5) && g[5] === 0xffff) ||
+    zeroPrefix(6) ||
+    (zeroPrefix(4) && g[4] === 0xffff && g[5] === 0) ||
+    (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((x) => x === 0))
+  ) {
+    return v4();
   }
+  // Préfixe NAT64 à usage local 64:ff9b:1::/48 (RFC 8215) : propre au réseau, jamais public ; classé comme l'IPv4
+  // portée (position /96) si elle est locale, sinon « privée ».
+  if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 1) {
+    const cls = v4();
+    return cls === 'public' ? 'private' : cls;
+  }
+  // Teredo 2001::/32 (RFC 4380) : tunnel dont l'adresse IPv4 portée est masquée ; jamais joignable par une extension.
+  if (g[0] === 0x2001 && g[1] === 0) return 'forbidden';
   if ((g[0]! & 0xfe00) === 0xfc00) return 'private'; // fc00::/7
+  if ((g[0]! & 0xffc0) === 0xfec0) return 'private'; // fec0::/10, site local (obsolète, RFC 3879)
   if ((g[0]! & 0xffc0) === 0xfe80) return 'link_local'; // fe80::/10
   if ((g[0]! & 0xff00) === 0xff00) return 'forbidden'; // multidiffusion
   if (g[0] === 0x2001 && g[1] === 0x0db8) return 'forbidden'; // documentation

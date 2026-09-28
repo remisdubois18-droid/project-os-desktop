@@ -71,6 +71,12 @@ export const BROKER_CAPABILITIES: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Capacités à EFFET (M2-N-6) : si l'accord est retiré ou l'exécution arrêtée pendant l'appel, l'effet a déjà eu lieu
+ * (proposition créée, requête envoyée) ; il est tracé « effectué, résultat retenu », jamais « refusé ».
+ */
+export const EFFECT_CAPABILITIES: ReadonlySet<string> = new Set(['proposals.create', 'network.fetch']);
+
+/**
  * Écritures refusées à une extension, avec un message clair (D2-8) : seule la proposition de création existe ; une
  * proposition de modification demanderait d'abord un pré-câblage du noyau.
  */
@@ -140,9 +146,20 @@ export const MAX_CONCURRENT_RUNS = 4;
 /** Fichier choisi : taille maximale lue, et choix au plus par exécution (chaque choix ouvre un dialogue). */
 export const CHOSEN_FILE_MAX_BYTES = 512 * 1024;
 export const CHOSEN_FILES_PER_RUN = 3;
+/**
+ * Attente d'un choix de fichier (M2-N-4) : la durée maximale d'exécution est suspendue pendant que la personne choisit
+ * (le calcul du code reste compté) ; le choix a sa propre limite, au-delà de laquelle il est abandonné.
+ */
+export const CHOICE_WAIT_MAX_MS = 120_000;
+/** Longueur maximale du texte de l'extension repris dans le titre du dialogue. */
+export const CHOSEN_FILE_TITLE_MAX = 80;
 /** Réseau : requêtes au plus par exécution, taille des corps, délai d'une requête. */
 export const NETWORK_REQUESTS_PER_RUN = 20;
-export const NETWORK_REQUEST_BODY_MAX_BYTES = 64 * 1024;
+/**
+ * Corps de requête : nettement sous la limite des messages de l'hôte (`maxMessageBytes`, 64 Kio), pour qu'un corps trop
+ * gros reçoive un refus clair du courtier au lieu de l'arrêt du processus (M2-N-10).
+ */
+export const NETWORK_REQUEST_BODY_MAX_BYTES = 32 * 1024;
 export const NETWORK_RESPONSE_MAX_BYTES = 512 * 1024;
 export const NETWORK_TIMEOUT_MS = 8_000;
 

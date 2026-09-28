@@ -6,7 +6,7 @@
  * Archive (ZIP) :
  *   extension.json          manifeste (JSON indenté, lisible)
  *   methods/<nom>.json      packs « project-os/method-pack » v1
- *   templates/<nom>.docx    modèles documentaires génériques (aussi .dotx, .odt, .ott : ajout rétrocompatible, L-1)
+ *   templates/<nom>.<suffixe> modèles documentaires génériques ; suffixes admis lus dans `templateExtensions()` de L (DOCX, DOTX, ODT, OTT aujourd’hui ; liste élargie par L sans changement ici)
  *
  * Une extension déclarative apporte du CONTENU : une contribution d'une autre nature, un fichier exécutable ou un
  * fichier non déclaré sont refusés avec une explication.

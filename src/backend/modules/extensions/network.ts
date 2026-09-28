@@ -57,7 +57,8 @@ export function pinnedFetch(allowLocal: boolean, refusal: AddressRefusal, opts: 
         url,
         {
           method: init.method,
-          headers: init.headers,
+          // Corps connu : longueur annoncée (M2-N-9), jamais d'envoi « par morceaux » pour un corps de taille fixe.
+          headers: init.body !== undefined ? { ...init.headers, 'content-length': String(Buffer.byteLength(init.body, 'utf8')) } : init.headers,
           signal: init.signal,
           agent: false,
           ...(opts.ca ? { ca: opts.ca } : {}),

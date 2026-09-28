@@ -39,6 +39,7 @@ interface Report {
   usable: number;
   parallel: { outcome: string; message: string }[];
   sizes: Record<string, { outcome: string; length: number | null; message: string }>;
+  choice: Record<string, { outcome: string; message: string; result?: { chosen: boolean; name: string; base64: string; waitedMs: number } | null; ms: number }>;
   x3: { error?: string; outcome?: string; result?: Record<string, { ok: boolean; code?: string }>; proposals?: { sourceKind: string; status: string }[] };
   sessionFetch: string;
   sessionBlocked: number;
@@ -109,6 +110,7 @@ function expectExplicitFailure(report: Report): void {
   // Plafond global sans objet ici : toutes échouent explicitement de la même façon.
   expect(report.parallel.every((p) => p.outcome === 'error' && /Exécution impossible/.test(p.message))).toBe(true);
   expect(report.x3.error).toBe('UNSUPPORTED');
+  expect(Object.values(report.choice).every((c) => c.outcome === 'error' && /Exécution impossible/.test(c.message))).toBe(true);
 }
 
 function expectIsolatedSuite(report: Report): void {
@@ -156,6 +158,16 @@ function expectIsolatedSuite(report: Report): void {
     },
     proposals: [{ sourceKind: 'extension', status: 'pending' }],
   });
+  // M2-N-4 : choix en 12 s (plus que la durée maximale de 10 s) : l'exécution se termine avec le contenu choisi.
+  const douze = report.choice.douze!;
+  expect(douze, JSON.stringify(douze)).toMatchObject({ outcome: 'completed', result: { chosen: true, name: 'choisi.txt' } });
+  expect(Buffer.from(douze.result!.base64, 'base64').toString()).toBe('CONTENU-CHOISI');
+  expect(douze.result!.waitedMs).toBeGreaterThanOrEqual(11_500);
+  // Calcul sans fin pendant l'attente : borné à la durée maximale de CALCUL, arrêté avant la fin du choix (30 s).
+  const calcul = report.choice.calcul!;
+  expect(calcul, JSON.stringify(calcul)).toMatchObject({ outcome: 'limit' });
+  expect(calcul.message).toMatch(/Durée maximale/);
+  expect(calcul.ms).toBeLessThan(25_000);
   // Taille du résultat : 150 Kio accepté (message de fin borné par sa propre limite), 300 Kio refusé à la limite.
   expect(report.sizes.moyen).toMatchObject({ outcome: 'completed', length: 150 * 1024 });
   expect(report.sizes.gros).toMatchObject({ outcome: 'limit', length: null });

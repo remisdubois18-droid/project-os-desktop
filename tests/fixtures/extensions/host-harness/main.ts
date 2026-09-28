@@ -174,6 +174,34 @@ async function main(): Promise<Record<string, unknown>> {
       sizes[label] = { outcome: 'error', length: null, message: (e as Error).message };
     }
   }
+  // M2-N-4 : la durée maximale est suspendue pendant que la personne choisit (choix en 12 s), le calcul restant borné.
+  const chosenFile = join(root, 'choisi.txt');
+  writeFileSync(chosenFile, 'CONTENU-CHOISI');
+  let choiceDelayMs = 12_000;
+  backend.registerHandlers(
+    { 'shell.chooseFile': () => new Promise<string>((r) => setTimeout(() => r(chosenFile), choiceDelayMs)) },
+    { override: true },
+  );
+  const choice: Record<string, { outcome: string; message: string; result?: unknown; ms: number }> = {};
+  for (const [label, script, delay] of [['douze', 'choix.js', 12_000], ['calcul', 'choix-calcul.js', 30_000]] as const) {
+    choiceDelayMs = delay;
+    const id = `essai.choix_${label}`;
+    const path = buildCodeExtension(join(root, `choix-${label}.posext`), readFileSync(join(securityDir, script), 'utf8'), {
+      id,
+      name: `Choix ${label}`,
+      permissions: ['files.choose'],
+      sign: { key, publisher: 'Éditeur de test' },
+    });
+    const i = await backend.call('extensions.inspect', { path });
+    await backend.call('extensions.install', { path, checksum: i.checksum, grants: [{ permission: 'files.choose', scope: { kind: 'workspace' } }] });
+    const t0 = Date.now();
+    try {
+      const r = await backend.call('extensions.run', { id });
+      choice[label] = { outcome: r.run.outcome, message: r.run.message, result: r.result, ms: Date.now() - t0 };
+    } catch (e) {
+      choice[label] = { outcome: 'error', message: (e as Error).message, ms: Date.now() - t0 };
+    }
+  }
   // Plafond global : 5 extensions lancées en même temps, 4 exécutions simultanées au plus.
   const waiting = readFileSync(join(securityDir, 'attente.js'), 'utf8');
   const parallelIds: string[] = [];
@@ -216,6 +244,7 @@ async function main(): Promise<Record<string, unknown>> {
     parallel,
     sizes,
     x3,
+    choice,
     sessionFetch,
     sessionBlocked,
     blockedTotal: host.blockedTotal(),
