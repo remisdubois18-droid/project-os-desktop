@@ -950,3 +950,31 @@ Playwright **58 réussis** ; contrôle statique conforme. La migration figée `s
   (`*.localhost`), sera intégrée, `isLiteralLoopback` du module `sync` sera remplacée par la règle commune de M, pour
   qu'il n'y ait qu'une seule règle. Pas maintenant.
 
+### 2026-09-28T14:09Z — Complément de la relance 2 fait — commit `b30d27f`
+
+**Fait** : précisions des 17 méthodes de M, selon la liste de la coordination (groupe propre « Enregistrements et
+transcriptions ») :
+- administration, portée espace : `setRetention`, `applyRetention`, `setNotice` ;
+- lecture, portée espace : `settings`, `previewRetention` ;
+- lecture, portée projet facultative : `list` (réunion ou projet) ;
+- lecture, portée projet : `meeting`, `transcript`, `previewSend`, `previewExtraction`, `sendAllowed` (réunion,
+  enregistrement ou transcription ; crochet `resolveAccessTarget` du module pour les identifiants secondaires) ;
+- écriture, portée projet : `recordConsent`, `importAudio` (avec `sources: ['sourcePath']`), `transcribe`,
+  `extractActions` ;
+- toujours permises : `providers.transcribe`, `recordings.redeemSendConsent` (autorisation portée par le jeton
+  d'accord ; motif écrit).
+
+Aucune méthode de l'assemblage n'est sous la règle par défaut (247 méthodes : 221 précisées, 26 toujours permises).
+
+**Vérifié** : `npm run verify` vert après fusion de `be4694a` : vitest **1134 réussis**, 4 ignorés ; Playwright
+**59 réussis**. Tests :
+- `access-precisions-m.test.ts` : liste nommée (natures, portées, `sources`) et recensement ;
+- `access-recordings.test.ts`, repris de l'essai E25, en mode équipe :
+  - Lou, qui lit et écrit sur le projet, extrait les actions (`proposed`) ;
+  - Max, qui écrit sans lire, voit la préparation refusée ; son extraction échoue, sans aucune requête vers
+    l'assistant simulé.
+- Le plafond du test « liste courte des méthodes toujours permises » passe de 25 à 30.
+
+**Limites** : `isLiteralLoopback` sera remplacée par la règle de M après sa relance 3 (noté ci-dessus) ; Windows non
+vérifié.
+
