@@ -1,0 +1,146 @@
+/**
+ * Chantier M, mission 2 — parcours réel de la section « Enregistrements » dans l'application assemblée (UC-30, UC-31) :
+ * aucune durée de conservation par défaut → notice rédigée par l'utilisateur → règle de conservation justifiée →
+ * import refusé tant qu'aucun accord → accord d'enregistrement (participants informés) → import d'un fichier audio
+ * (boîte de dialogue simulée) sous `files/recordings/<réunion>/` → moteur de transcription externe configurable contre un
+ * serveur simulé local, mais NON activable ici : le coffre réel du poste (Electron `safeStorage`) n'est pas disponible
+ * dans ce parcours, donc aucune clé ne peut être enregistrée et aucun audio ne peut partir. L'envoi, la transcription et
+ * l'extraction d'actions sont prouvés par `tests/integration/recordings.test.ts` (coffre de test).
+ */
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
+import { launch, sandbox, shot } from './app';
+
+async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+
+async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
+  }, path);
+}
+
+test('enregistrements : pas de durée par défaut, notice, accord, import audio, moteur non activable sans coffre', async () => {
+  const server = await startSimulatedAssistantServer({ key: 'cle-factice' });
+  const s = sandbox();
+  const wsDir = join(s.workspaces, 'Espace enregistrements');
+  const audio = join(s.root, 'comite.wav');
+  writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(2048, 7)]));
+  try {
+    let { app, page } = await launch(s);
+    await page.getByLabel('Nom de l’espace').fill('Espace enregistrements');
+    await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace enregistrements');
+    const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
+    const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de pilotage', date: '2026-10-01' });
+    await api(page, 'meetings.addParticipant', { meetingId: meeting.id, name: 'Alice', role: 'Cheffe de projet' });
+
+    // 1. Section « Enregistrements » : aucune règle de conservation, aucune notice.
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    await nav.getByRole('button', { name: 'Enregistrements', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Enregistrements' })).toBeVisible();
+    await expect(page.getByText('Aucune durée de conservation n’est réglée par défaut', { exact: false }).first()).toBeVisible();
+    for (const k of ['audio', 'transcript']) await expect(page.locator(`[data-retention="${k}"]`)).toContainText('aucune (rien n’est supprimé)');
+
+    // 2. Règle de conservation : durée sans justification refusée, puis enregistrée ; aperçu sans suppression.
+    const audioRule = page.locator('[data-retention="audio"]');
+    await audioRule.getByLabel('Durée (jours) — vide : aucune règle').fill('90');
+    await audioRule.getByRole('button', { name: 'Enregistrer la règle' }).click();
+    await expect(audioRule.getByRole('alert')).toContainText('incomplète');
+    await audioRule.getByLabel('Justification (finalité)').fill('Rédaction du compte rendu');
+    await audioRule.getByRole('button', { name: 'Enregistrer la règle' }).click();
+    await expect(page.locator('[data-retention="audio"]')).toContainText('90 jour(s) — « Rédaction du compte rendu »');
+    await expect(page.locator('[data-retention="transcript"]')).toContainText('aucune (rien n’est supprimé)');
+    await page.locator('[data-retention="audio"]').getByRole('button', { name: 'Aperçu de ce qui serait supprimé' }).click();
+    await expect(page.getByLabel('Aperçu de la conservation : Audio des enregistrements')).toContainText('Rien ne serait supprimé maintenant.');
+
+    // 3. Réunion : sans notice, pas d'accord possible.
+    await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Refonte intranet' });
+    await page.getByLabel('Réunion', { exact: true }).selectOption({ index: 1 });
+    await expect(page.getByRole('heading', { name: 'Réunion « Comité de pilotage »' })).toBeVisible();
+    await expect(page.getByText('Aucune notice : renseignez-la')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Importer un fichier audio…' })).toBeDisabled();
+    await expect(page.getByText('Participants : Alice (Cheffe de projet).')).toBeVisible();
+
+    // 4. Notice rédigée par l'utilisateur (aucun texte fourni par Project OS).
+    const form = page.getByRole('group', { name: 'Notice aux participants' });
+    await form.getByLabel('Finalité', { exact: true }).fill('Rédiger le compte rendu du comité.');
+    await form.getByLabel('Responsable', { exact: true }).fill('Direction de projet');
+    await form.getByLabel('Destinataires (dont un moteur de transcription externe, s’il est utilisé)').fill('Équipe projet');
+    await form.getByLabel('À qui s’adresser', { exact: true }).fill('Camille Test');
+    await form.getByRole('button', { name: 'Enregistrer la notice' }).click();
+    const notice = page.locator('dl[aria-label="Notice aux participants"]');
+    await expect(notice).toContainText('Rédiger le compte rendu du comité.');
+
+    // 5. Accord : exige que les participants aient été informés ; puis import d'un fichier audio.
+    await expect(page.getByRole('button', { name: 'Accorder l’enregistrement' })).toBeDisabled();
+    await page.getByLabel('Les participants ont reçu l’information ci-dessus').check();
+    await page.getByRole('button', { name: 'Accorder l’enregistrement' }).click();
+    await expect(page.getByText('Enregistrement accordé le')).toBeVisible();
+    await stubOpenDialog(app, audio);
+    await page.getByRole('button', { name: 'Importer un fichier audio…' }).click();
+    const card = page.locator('[data-recording="comite.wav"]');
+    await expect(card).toContainText('par Camille Test');
+    await expect(card).toContainText('Aucun moteur de transcription activé');
+    const recs = await api<{ id: string }[]>(page, 'recordings.list', { projectId: project.id });
+    expect(recs).toHaveLength(1);
+    expect(readFileSync(join(wsDir, 'files', 'recordings', meeting.id, `${recs[0]!.id}-comite.wav`))).toEqual(readFileSync(audio));
+    await shot(page, 'm04-enregistrement');
+
+    // 6. Retrait de l'accord : plus d'import possible ; historique tracé.
+    await page.getByLabel('Les participants ont reçu l’information ci-dessus').check();
+    await page.getByRole('button', { name: 'Retirer l’accord' }).click();
+    await expect(page.getByText('Aucun accord d’enregistrement en vigueur')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Importer un fichier audio…' })).toBeDisabled();
+    await page.getByText(/Historique des accords \(2\)/).click();
+    await expect(page.getByText('enregistrement : retiré')).toBeVisible();
+
+    // 7. Moteur de transcription externe : configurable contre le serveur simulé, jamais activable sans clé.
+    await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+    await expect(page.locator('[data-provider="transcription-local"]')).toContainText('conçu');
+    await expect(page.locator('[data-provider="transcription-local"]').getByRole('button')).toHaveCount(0);
+    const external = page.locator('li[data-provider="transcription-external"]');
+    await expect(external).toContainText('testé sur serveur simulé');
+    await external.getByRole('button', { name: 'Configurer…' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Adresse du point d’accès').fill(server.base.openai);
+    await dialog.getByLabel('Modèle', { exact: true }).fill('modele-simule-a');
+    await dialog.getByRole('button', { name: 'Tester la connexion' }).click();
+    await expect(dialog.locator('[data-test-ok="non"]')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Fermer', exact: true }).last().click();
+    const row = page.locator('tr[data-provider-config]').filter({ hasText: 'Transcription externe' });
+    await expect(row).toContainText('Désactivée');
+    await expect(row.getByRole('button', { name: 'Activer…' })).toBeDisabled();
+    expect(server.uploads).toHaveLength(0);
+
+    // 8. Relance : règle, accords et enregistrement conservés ; aucun audio envoyé.
+    await app.close();
+    ({ app, page } = await launch(s));
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace enregistrements');
+    const st = await api<{ recordings: unknown[]; consents: unknown[]; recordingConsent: unknown }>(page, 'recordings.meeting', { meetingId: meeting.id });
+    expect(st.recordings).toHaveLength(1);
+    expect(st.consents).toHaveLength(2);
+    expect(st.recordingConsent).toBeNull();
+    const settings = await api<{ retention: { audio: { days: number | null }; transcript: { days: number | null } } }>(page, 'recordings.settings', {});
+    expect(settings.retention.audio.days).toBe(90);
+    expect(settings.retention.transcript.days).toBeNull();
+    expect(existsSync(join(wsDir, 'files', 'recordings', meeting.id))).toBe(true);
+    expect(server.uploads).toHaveLength(0);
+    await app.close();
+  } finally {
+    await server.close();
+  }
+});
