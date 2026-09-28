@@ -115,7 +115,10 @@ export function ProviderDialog({
   const addManualModel = () =>
     run(async () => {
       const id = model.trim();
-      if (!id || models.some((m) => m.id === id)) return save();
+      if (!id || models.some((m) => m.id === id)) {
+        await save();
+        return;
+      }
       await save({ models: [...models, { id, label: null, source: 'manual', capabilities: {} }] });
     });
 

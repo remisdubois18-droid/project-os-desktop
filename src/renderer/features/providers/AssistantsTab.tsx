@@ -1,0 +1,251 @@
+/**
+ * Onglet de projet « Assistants » (UC-41) : affiché seulement si un assistant est activé (ou si le projet a déjà des
+ * envois). L'utilisateur saisit ou colle un compte rendu, voit **exactement** les données envoyées et leur
+ * destination, confirme l'envoi ; l'assistant ne crée que des **propositions**, validées ou rejetées ici par un humain
+ * (`proposals.accept` / `proposals.reject` du noyau, D-08). Rien n'est créé sans validation.
+ */
+import { useId, useState } from 'react';
+import type { AssistantPreview, AssistantRunResult } from '../../../core/contracts/api/providers';
+import type { Proposal } from '../../../core/contracts/entities';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
+import type { ProjectContext } from '../types';
+
+function ProposalCard({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onDone: () => void }) {
+  const [error, setError] = useState<ApiError | null>(null);
+  const type = ctx.method.definition.objectTypes.find((t) => t.key === p.targetTypeKey);
+  const fields = Object.entries(p.payload.fields).filter(([, v]) => v !== null && v !== '');
+  const act = async (fn: () => Promise<unknown>) => {
+    setError(null);
+    try {
+      await fn();
+      onDone();
+    } catch (e) {
+      setError(toApiError(e));
+    }
+  };
+  return (
+    <li className="providers-proposal" data-proposal={p.payload.title}>
+      <div>
+        <strong>{p.payload.title}</strong> <Badge tone="warning">À valider</Badge>
+        <div className="small muted">
+          {type?.label ?? p.targetTypeKey}
+          {fields.map(([k, v]) => ` · ${type?.fields.find((f) => f.key === k)?.label ?? k} : ${Array.isArray(v) ? v.join(', ') : String(v)}`)}
+        </div>
+        {p.sourceExcerpt && <div className="small providers-excerpt">{p.sourceExcerpt}</div>}
+      </div>
+      <ErrorBanner error={error} />
+      <div className="providers-actions">
+        <Button size="sm" variant="primary" onClick={() => act(() => call('proposals.accept', { id: p.id }))}>
+          Valider
+        </Button>
+        <Button size="sm" onClick={() => act(() => call('proposals.reject', { id: p.id, note: 'Rejetée depuis l’onglet Assistants' }))}>
+          Rejeter
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
+  const uid = useId();
+  const projectId = ctx.project.id;
+  const configs = useQuery(() => call('providers.list'), [], (n) => n.some((x) => x.entityKind === 'provider'));
+  const proposals = useQuery(() => call('proposals.list', { projectId, sourceKind: 'ai' }), [projectId], (n) => n.some((x) => x.entityKind === 'proposal' || x.entityKind === 'provider_run'));
+  const runs = useQuery(() => call('providers.runs', { projectId }), [projectId], (n) => n.some((x) => x.entityKind === 'provider_run'));
+  const enabled = (configs.data ?? []).filter((c) => c.enabled);
+  const actionTypes = ctx.method.definition.objectTypes.filter((t) => t.traits.includes('action'));
+  const [configId, setConfigId] = useState('');
+  const [typeKey, setTypeKey] = useState('');
+  const [text, setText] = useState('');
+  const [preview, setPreview] = useState<AssistantPreview | null>(null);
+  const [result, setResult] = useState<AssistantRunResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const chosenConfig = configId || enabled[0]?.id || '';
+  const chosenType = typeKey || actionTypes[0]?.key || '';
+  const input = { configId: chosenConfig, projectId, assistant: 'meeting-actions' as const, targetTypeKey: chosenType, text };
+  const pending = (proposals.data ?? []).filter((p) => p.status === 'pending');
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="providers-tab">
+      <section className="card" aria-labelledby={`${uid}-title`}>
+        <h2 id={`${uid}-title`}>Assistant « Réunion — actions »</h2>
+        <p className="muted small">
+          Facultatif : propose des actions à partir d’un compte rendu. Chaque action est une proposition à valider ou rejeter ; rien n’est créé sans vous.
+        </p>
+        {enabled.length === 0 ? (
+          <EmptyState title="Aucun assistant activé">Activez une connexion dans la section « Fournisseurs » (données envoyées acceptées).</EmptyState>
+        ) : actionTypes.length === 0 ? (
+          <EmptyState title="Aucun type d’action">La méthode de ce projet ne définit pas de type d’action.</EmptyState>
+        ) : (
+          <>
+            <div className="providers-row">
+              <FormField label="Assistant" htmlFor={`${uid}-config`}>
+                <select
+                  id={`${uid}-config`}
+                  value={chosenConfig}
+                  onChange={(e) => {
+                    setConfigId(e.target.value);
+                    setPreview(null);
+                  }}
+                >
+                  {enabled.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label} — {c.model} ({c.destination})
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+              <FormField label="Type des propositions" htmlFor={`${uid}-type`}>
+                <select
+                  id={`${uid}-type`}
+                  value={chosenType}
+                  onChange={(e) => {
+                    setTypeKey(e.target.value);
+                    setPreview(null);
+                  }}
+                >
+                  {actionTypes.map((t) => (
+                    <option key={t.key} value={t.key}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            </div>
+            <FormField label="Compte rendu (texte envoyé)" htmlFor={`${uid}-text`} hint="Seul ce texte et des consignes fixes sont envoyés ; aucune autre donnée du projet.">
+              <textarea
+                id={`${uid}-text`}
+                rows={6}
+                value={text}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setPreview(null);
+                }}
+              />
+            </FormField>
+            <ErrorBanner error={error} />
+            <Button disabled={busy || !text.trim()} onClick={() => run(async () => setPreview(await call('providers.preview', input)))}>
+              Voir les données envoyées
+            </Button>
+            {preview && (
+              <div className="providers-preview" aria-label="Données envoyées">
+                <p>
+                  Destination : <strong>{preview.config.destination}</strong> — {preview.config.providerLabel}, modèle « {preview.config.model} ».
+                </p>
+                <ul className="small">
+                  {preview.dataSent.map((d) => (
+                    <li key={d}>{d}</li>
+                  ))}
+                </ul>
+                <p className="small muted">
+                  {preview.request.method} {preview.request.url} · {preview.size} caractères · coûts et limites : {preview.costs}
+                </p>
+                <details>
+                  <summary>Contenu exact de la requête</summary>
+                  <pre className="providers-pre">{preview.request.body}</pre>
+                </details>
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      const r = await call('providers.run', { ...input, fingerprint: preview.fingerprint });
+                      setResult(r);
+                      setPreview(null);
+                      proposals.reload();
+                      runs.reload();
+                    })
+                  }
+                >
+                  {busy ? 'Envoi en cours…' : `Envoyer à ${preview.config.label}`}
+                </Button>
+              </div>
+            )}
+            {result && (
+              <div className={result.run.outcome === 'failed' ? 'banner banner-error' : 'banner banner-info'} role={result.run.outcome === 'failed' ? 'alert' : 'status'}>
+                {result.run.outcome === 'failed' ? (
+                  <>
+                    <strong>Aucune proposition créée.</strong> {result.run.error} Vous pouvez réessayer.
+                  </>
+                ) : (
+                  <>
+                    <strong>{result.proposals.length} proposition(s) à valider.</strong> Aucun objet n’a été créé.
+                    {result.run.warnings.length > 0 && (
+                      <ul className="small">
+                        {result.run.warnings.map((w) => (
+                          <li key={w}>{w}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby={`${uid}-props`}>
+        <h2 id={`${uid}-props`}>Propositions des assistants à valider ({pending.length})</h2>
+        {pending.length === 0 ? (
+          <p className="muted small">Aucune proposition en attente.</p>
+        ) : (
+          <ul className="providers-proposals">
+            {pending.map((p) => (
+              <ProposalCard key={p.id} p={p} ctx={ctx} onDone={() => proposals.reload()} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby={`${uid}-runs`}>
+        <h2 id={`${uid}-runs`}>Envois</h2>
+        {(runs.data ?? []).length === 0 ? (
+          <p className="muted small">Aucun envoi.</p>
+        ) : (
+          <table className="table providers-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Assistant</th>
+                <th>Destination</th>
+                <th>Envoyé</th>
+                <th>Résultat</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(runs.data ?? []).map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    {formatDateTime(r.at)} · {r.by}
+                  </td>
+                  <td>
+                    {r.configLabel} ({r.model})
+                  </td>
+                  <td>{r.destination}</td>
+                  <td>{r.sentChars} caractères</td>
+                  <td>{r.outcome === 'failed' ? <span className="providers-error">Échec : {r.error}</span> : `${r.proposalIds.length} proposition(s)`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  );
+}
