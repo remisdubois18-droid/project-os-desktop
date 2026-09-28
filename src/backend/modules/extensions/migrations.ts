@@ -136,4 +136,16 @@ export const extensionsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'extensions.0003_x3',
+    description: 'Extensions à code, lot X3 (partie 1) : hôtes réseau accordés, plafond des accords',
+    up(db) {
+      db.exec(`
+        -- network.hosts : origines accordées (JSON), NULL pour les autres permissions.
+        ALTER TABLE extension_grants ADD COLUMN hosts TEXT;
+        -- Plafond des accords (JSON : [{ permission, scope }]) ; NULL = aucun plafond.
+        ALTER TABLE extension_policy ADD COLUMN ceiling TEXT;
+      `);
+    },
+  },
 ];
