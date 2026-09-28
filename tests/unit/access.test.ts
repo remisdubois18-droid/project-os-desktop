@@ -266,6 +266,24 @@ describe('cible : crochet de module (K-3) et chemins de fichiers', () => {
     expect(resolveCallTarget(rule, 'meetings.removeAgendaPoint', { id: 'zz' }, lookup)).toMatchObject({ projectId: null, unresolved: 'zz' });
     expect(resolveCallTarget(rule, 'meetings.removeAgendaPoint', { id: ID }, lookup)).toMatchObject({ projectId: P1, objectId: ID });
   });
+  it('entité d’un module (M2R2-K-3) : le module d’abord, avec le seul paramètre de la règle ; l’historique ensuite', () => {
+    const seen: unknown[] = [];
+    const withHistory: TargetLookup = {
+      ...lookup,
+      projectOfEntity: (id) => (id === 'rec' || id === 'orphan' ? P2 : null),
+      moduleTarget: (_method, params) => {
+        seen.push(params);
+        return (params as { recordingId?: string }).recordingId === 'rec' ? { projectId: P1, objectId: ID } : undefined;
+      },
+    };
+    const rule = RULES.get('recordings.transcribe')!.target;
+    expect(rule).toEqual({ kind: 'moduleEntity', param: 'recordingId' });
+    // Réunion rendue par le module : objet, type et valeurs de la réunion (et non le projet trouvé dans l'historique).
+    expect(resolveCallTarget(rule, 'recordings.transcribe', { recordingId: 'rec', configId: 'c', transcriptId: 'x' }, withHistory)).toMatchObject({ projectId: P1, objectId: ID, typeKey: 'action' });
+    expect(seen[0]).toEqual({ recordingId: 'rec' });
+    // Module muet : historique, comme une entité ordinaire.
+    expect(resolveCallTarget(rule, 'recordings.transcribe', { recordingId: 'orphan' }, withHistory)).toEqual({ projectId: P2, objectId: 'orphan' });
+  });
   it('fichier : projet de l’élément du chemin, sinon espace', () => {
     const rule = RULES.get('shell.openPath')!.target;
     expect(resolveTarget(rule, { path: `/ws/files/documents/${ID}/a.docx` }, lookup)).toMatchObject({ projectId: P1, objectId: ID });
