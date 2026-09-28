@@ -106,7 +106,7 @@ describe('manifeste additif et inspection', () => {
   it('refuse : permission inconnue, permission prévue non disponible, code non déclaré, code altéré, autre fichier exécutable', async () => {
     const codes = async (path: string) => (await app.call('extensions.inspect', { path })).findings.filter((f) => f.severity === 'blocking').map((f) => f.code);
     expect(await codes(buildCodeExtension(file('a.posext'), CODE, { permissions: ['tout.faire'] }))).toEqual(['permission']);
-    expect(await codes(buildCodeExtension(file('b.posext'), CODE, { permissions: ['data.write'] }))).toEqual(['permission_unavailable']);
+    expect(await codes(buildCodeExtension(file('b.posext'), CODE, { permissions: ['ui.panel'] }))).toEqual(['permission_unavailable']);
     expect(await codes(buildCodeExtension(file('c.posext'), CODE, { tamper: { name: 'code/main.js', data: Buffer.from('/* autre */') } }))).toEqual(['checksum']);
     expect(await codes(buildCodeExtension(file('d.posext'), CODE, { extra: [{ name: 'code/autre.js', data: Buffer.from('1') }] }))).toEqual(['executable']);
     expect(
@@ -171,7 +171,7 @@ describe('accord explicite des permissions', () => {
     const path = buildCodeExtension(file('code.posext'), CODE);
     const i = await app.call('extensions.inspect', { path });
     await expect(
-      app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'data.write', scope: { kind: 'workspace' } }] }),
+      app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'ui.panel', scope: { kind: 'workspace' } }] }),
     ).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(
       app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'data.read', scope: { kind: 'project', projectId: 'inconnu' } }] }),
@@ -283,7 +283,7 @@ describe('courtier en lecture seule (double de l’hôte)', () => {
       ['otherType', 'scope'],
       ['absent', 'unavailable'],
       ['hidden', 'unavailable'],
-      ['write', 'unknown_capability'],
+      ['write', 'write_refused'],
       ['malformed', 'malformed'],
       ['badToken', 'token'],
     ] as const) {
@@ -293,7 +293,7 @@ describe('courtier en lecture seule (double de l’hôte)', () => {
     const activity = await app.call('extensions.activity', { id: 'exemple.lecture' });
     expect(activity.calls).toHaveLength(11);
     expect(activity.calls.filter((c) => c.allowed)).toHaveLength(4);
-    expect(activity.calls.find((c) => c.capability === 'items.create')).toMatchObject({ allowed: false, code: 'unknown_capability' });
+    expect(activity.calls.find((c) => c.capability === 'items.create')).toMatchObject({ allowed: false, code: 'write_refused' });
     // Le code reçoit le texte vérifié et un jeton propre à l'exécution.
     expect(host.requests[0]!.code).toBe(CODE);
     expect(host.requests[0]!.token).toMatch(/^[0-9a-f]{64}$/);
@@ -555,6 +555,71 @@ describe('accords, désinstallation et mises à jour (R-29, R1-N-2) ; même vers
     await app.call('extensions.install', { path: v3.path, checksum: v3.checksum, grants: [] });
     host.program = async (ctx) => ctx.call('items.get', { id: decisionP2 });
     expect((await app.call('extensions.run', { id: 'exemple.lecture' })).result).toMatchObject({ ok: false, error: { code: 'permission' } });
+  });
+
+  /** Intercepte un appel d'API de l'installation pour agir « pendant » celle-ci (fenêtre entre analyse et transaction). */
+  function during(method: string, action: () => Promise<void>): () => void {
+    const orig = app.call.bind(app);
+    let done = false;
+    (app as unknown as { call: typeof app.call }).call = (async (m: string, p: unknown) => {
+      const out = await (orig as (x: string, y: unknown) => Promise<unknown>)(m, p);
+      if (m === method && !done) {
+        done = true;
+        (app as unknown as { call: typeof app.call }).call = orig;
+        await action();
+        (app as unknown as { call: typeof app.call }).call = (async (x: string, y: unknown) => (orig as (a: string, b: unknown) => Promise<unknown>)(x, y)) as typeof app.call;
+      }
+      return out;
+    }) as typeof app.call;
+    return () => ((app as unknown as { call: typeof app.call }).call = orig);
+  }
+
+  it('accord donné PENDANT l’installation d’une version sans code : retiré aussi (R4-N-1, X12)', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), { grants: [workspace] });
+    const v2 = await app.call('extensions.inspect', { path: buildExtension(file('v2.posext'), { id: 'exemple.lecture', name: 'Lecture', version: '2.0.0' }) });
+    expect(v2.grantsNeedReconfirmation).toBe(false);
+    const restore = during('studio.importPack', async () => {
+      await app.call('extensions.grant', { id: 'exemple.lecture', grant: { permission: 'data.read', scope: { kind: 'project', projectId: p1 } } });
+    });
+    const r = await app.call('extensions.install', { path: v2.path, checksum: v2.checksum });
+    restore();
+    expect(r.extension.grants).toHaveLength(2);
+    expect(r.extension.grants.every((g) => g.revokedAt !== null)).toBe(true);
+  });
+
+  it('accord donné PENDANT une mise à jour non signée à reconduire : retiré sauf reconduction (R4-N-1, X13)', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), { grants: [workspace] });
+    const v2 = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0' }) });
+    const restore = during('projects.get', async () => {
+      await app.call('extensions.grant', { id: 'exemple.lecture', grant: { permission: 'data.read', scope: { kind: 'type', typeKey: 'action' } } });
+    });
+    const r = await app.call('extensions.install', {
+      path: v2.path,
+      checksum: v2.checksum,
+      acceptUnsigned: true,
+      keepGrants: [],
+      grants: [{ permission: 'data.read', scope: { kind: 'project', projectId: p1 } }],
+    });
+    restore();
+    const active = r.extension.grants.filter((g) => g.revokedAt === null);
+    // Seul reste l'accord donné explicitement par cette installation.
+    expect(active.map((g) => g.scopeText)).toEqual(['le projet « Projet accordé »']);
+  });
+
+  it('paquet sans code : keepGrants refusé (R4-N-2), grantsNeedReconfirmation faux, exécution en cours arrêtée (R4-N-3)', async () => {
+    const v1 = await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), { grants: [workspace] });
+    const v2 = await app.call('extensions.inspect', { path: buildExtension(file('v2.posext'), { id: 'exemple.lecture', name: 'Lecture', version: '2.0.0' }) });
+    expect(v2.grantsNeedReconfirmation).toBe(false);
+    await expect(app.call('extensions.install', { path: v2.path, checksum: v2.checksum, keepGrants: [v1.extension.grants[0]!.id] })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('aucun accord ne peut être reconduit'),
+    });
+    host.program = async () => {
+      await app.call('extensions.install', { path: v2.path, checksum: v2.checksum });
+      return new Promise(() => undefined);
+    };
+    const { run } = await app.call('extensions.run', { id: 'exemple.lecture' });
+    expect(run).toMatchObject({ outcome: 'stopped', message: expect.stringContaining('version sans code') });
   });
 
   it('réinstallation du paquet IDENTIQUE (non signé) : accords gardés sans reconfirmation (R2-N-3)', async () => {
