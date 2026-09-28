@@ -716,3 +716,11 @@ partie `.rels` hors `_rels/`) ; pic de mémoire en processus séparé (non remes
 
 **Questions** : aucune.
 
+## Mission 2 — relance 4
+
+### 2026-09-28T19:30Z — LIV-20260928-1930-L reçu
+- **LIV-20260928-1930-L reçu** le 2026-09-28 à 19:30Z : revue du moment C de la relance 3 (`3b76bcc`), trois préalables
+  (M2R3-L-1 à M2R3-L-3), recommandés M2R3-L-5 à M2R3-L-9, écart EC-49.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `a5ba245`).
+- Reste à faire : M2R3-L-1 à M2R3-L-3, recommandés, EC-49 si raisonnable.
+
