@@ -1,6 +1,6 @@
 # Registre des décisions
 
-Mis à jour le 2026-09-27 (22:1xZ) par la coordination, après vos décisions du soir (rapports `reponses/REP-20260927-2150-*`, `-2200-R-03`, `-2203-R-02`, `-2203-R-03`, `-2206-*`). Protocole, boîte de questions et historique des réponses :
+Mis à jour le 2026-09-27 (22:1xZ) par la coordination, après vos décisions du soir (rapports `reponses/REP-20260927-2150-*`, `-2200-R-03`, `-2203-R-02`, `-2203-R-03`, `-2206-*`), puis le 2026-09-28 (vers 06:30Z) après vos réponses du matin (rapports `reponses/REP-20260928-0615-*`). Protocole, boîte de questions et historique des réponses :
 `docs/coordination/README.md`, `QUESTIONS.md`, `reponses/`. **Aucune recommandation ci-dessous n'est une décision** : l'état d'un
 sujet ne devient « confirmé » que sur votre réponse explicite. États : **proposé** (recommandation en attente de
 votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant que vous n'avez pas répondu).
@@ -70,6 +70,7 @@ Les recommandations antérieures non retenues restent lisibles dans l'historique
 - **État du code** : 0.6.0 = version de travail individuelle, un poste à la fois par espace ; aucun droit.
 - **Relance** : feuille de route révisée (faite) ; chantiers Collaboration, Formats, Fournisseurs, Extensions
   exécutables à lancer. Rapport : REP-20260927-2150-R-01.
+- **Suite** : R-30 confirmée le 2026-09-28 (réponse du 2026-09-28, voir la section « Réponses du propriétaire du 2026-09-28 »).
 
 ### R-02 — Formats des suites Microsoft et LibreOffice — **confirmé, précisé**
 - **Confirmé** : tous les formats des suites Microsoft et LibreOffice, pas seulement DOCX ; opérations attendues
@@ -82,6 +83,7 @@ Les recommandations antérieures non retenues restent lisibles dans l'historique
   CSV pour les données ; ICS en export.
 - **Relance** : chantier Formats. Rapports : REP-20260927-2150-R-02, REP-20260927-2203-R-02 (précision des
   opérations).
+- **Suite** : R-20 confirmée le 2026-09-28 (réponse du 2026-09-28, voir la section « Réponses du propriétaire du 2026-09-28 »).
 
 ### R-03 — Comptes, rôles, travail d'équipe multi-postes — **confirmé, précisé**
 - **Confirmé** : comptes et rôles ; droits d'équipe sans serveur imposé par défaut ; **les membres travaillent sur le
@@ -99,6 +101,7 @@ Les recommandations antérieures non retenues restent lisibles dans l'historique
   EC-24).
 - **Relance** : chantiers Collaboration (C1 à C5) et Hébergements (C6, C7). Rapports : REP-20260927-2150-R-03,
   REP-20260927-2200-R-03 (complément multi-postes), REP-20260927-2203-R-03 (choix de l'hébergement).
+- **Suite** : R-21 confirmée le 2026-09-28 (réponse du 2026-09-28, voir la section « Réponses du propriétaire du 2026-09-28 ») ; R-22 reste ouverte.
 
 ### R-04 — Audio et transcription — **confirmé (engagé)**
 - **Confirmé** : audio et transcription engagés ; aucun fournisseur figé.
@@ -106,6 +109,7 @@ Les recommandations antérieures non retenues restent lisibles dans l'historique
 - **Recommandation** : `docs/conception/FOURNISSEURS.md` (lots P3, P4).
 - **État du code** : aucun audio ; comptes rendus saisis (parcours sans transcription vérifié).
 - **Relance** : chantier Fournisseurs. Rapport : REP-20260927-2150-R-04.
+- **Suite** : R-23 répondue partiellement le 2026-09-28 (réponse du 2026-09-28, voir la section « Réponses du propriétaire du 2026-09-28 ») ; accord et conservation restent ouverts.
 
 ### R-05 — Nom et mises à jour — **confirmé (partiel)**
 - **Confirmé** : « Project OS » provisoire ; mises à jour manuelles au début.
@@ -123,6 +127,7 @@ Les recommandations antérieures non retenues restent lisibles dans l'historique
   Linux ; Windows non vérifié) : cinq modèles génériques proposés au Studio, copiés puis librement modifiables. Leur
   contenu reste une **proposition** soumise au propriétaire (R-28). La ligne « État du code » ci-dessus décrit l'état
   au moment de la décision et reste pour l'historique.
+- **Suite** : R-28 confirmée le 2026-09-28 (les cinq modèles) (réponse du 2026-09-28, voir la section « Réponses du propriétaire du 2026-09-28 ») ; R-06 est traitée.
 
 ### R-07 — Aucun cycle documentaire imposé — **confirmé**
 - **État du code** : conforme (cycle d'exemple appliqué seulement explicitement). Rapport : REP-20260927-2150-R-07.
@@ -196,36 +201,147 @@ Les recommandations antérieures non retenues restent lisibles dans l'historique
   jusqu'au lot X2).
 - **Relance** : chantier Extensions exécutables (écart EC-40). Rapports : REP-20260927-2150-R-17 (précisions
   demandées), REP-20260927-2206-R-17 (décision).
+- **Suite** : R-29 décidée par délégation le 2026-09-28 (réponse du 2026-09-28, voir la section « Réponses du propriétaire du 2026-09-28 ») ; la ligne « écriture par propositions validées » de la recommandation est corrigée (voir « Résolutions techniques de cohérence »).
 
 ### R-18 — Connecteurs par fichiers et vers des outils — **confirmé**
 - **Confirmé** : connecteurs par fichiers et connexions à des outils ; architecture extensible.
 - **À préciser** : R-26 — outils prioritaires, comptes, données échangées.
 - **État du code** : connecteurs par fichiers (CSV, XLSX, ICS) ; aucun connecteur réseau.
 - **Relance** : chantier Fournisseurs (P1, P2 ; écart EC-41). Rapport : REP-20260927-2150-R-18.
+- **Suite** : R-26 confirmée et précisée le 2026-09-28 (réponse du 2026-09-28, voir la section « Réponses du propriétaire du 2026-09-28 »).
 
 ### R-19 — Application complète sans IA ; assistants facultatifs au fournisseur choisi — **confirmé**
 - **À préciser** : R-27 — fournisseurs et conditions d'intégration.
 - **État du code** : aucun assistant ; produit complet sans IA.
 - **Relance** : chantier Fournisseurs (P1, P5 ; écart EC-42). Rapport : REP-20260927-2150-R-19.
+- **Suite** : R-27 répondue le 2026-09-28 (réponse du 2026-09-28, voir la section « Réponses du propriétaire du 2026-09-28 »).
 
 ### CTRL-5 — Contrôle des chevauchements dans les consignes communes — **confirmé, appliqué**
 - Consigne ajoutée à `CLAUDE.md` (section « Construction »). Rapport : REP-20260927-2150-CTRL-5.
 
+## Réponses du propriétaire du 2026-09-28 — confirmées
+
+Message reçu vers 06:15Z le 2026-09-28 ; il **autorise la poursuite du développement correspondant**. Chaque entrée
+sépare : **confirmé** (votre réponse), **à préciser**, **choix technique réversible de la coordination** (pas une
+décision de votre part), **état du code** (branche de référence, commit `8fe97c9`, vérifié par lecture) et **relance**.
+Aucune fonction nouvelle n'est livrée par cette consignation. Rapports complets : `reponses/REP-20260928-0615-*`.
+
+### R-20 — Inventaire des formats — **confirmé**
+- **Confirmé** : oui aux formats supplémentaires (diagrammes, planification de projet, notes, publication), en plus
+  des documents, tableurs et présentations ; matrice format × importer/prévisualiser/générer/exporter × fidélité
+  maintenue ; aucun support prétendu sans preuve ; adaptateurs et corpus de tests à poursuivre.
+- **Choix réversible** : ordre FMT-0 puis FMT-1 à FMT-3 ; produits hors suites dans FMT-6 ; formats binaires
+  propriétaires par convertisseur facultatif ou bibliothèque à licence évaluée (`conception/FORMATS.md`).
+- **État du code** : DOCX, XLSX et CSV (données), ICS (export) ; rien pour les produits hors suites.
+- **Relance** : chantier Formats. Rapport : REP-20260928-0615-R-20.
+
+### R-21 — Rôles et permissions — **confirmé** (« prévoir toutes les possibilités »)
+- **Confirmé** : rôles et permissions personnalisables, **aucune liste fermée de rôles imposée** ; catalogue de toutes
+  les capacités ; portées espace, projet, objet ; règles explicites ; préréglages modifiables (administrateur,
+  responsable de projet, contributeur, valideur, observateur) proposés seulement comme aide ; un nouveau module ajoute
+  ses permissions au catalogue ; **refus par défaut** ; contrôle effectif côté autorité et localement ; audit ; aperçu
+  des permissions effectives ; ce n'est pas accorder tous les droits à chacun.
+- **Choix réversible** : permission = capacité × portée × règle facultative ; rôle = ensemble nommé de permissions ;
+  capacités déclarées par chaque module dans son contrat (`conception/COLLABORATION.md` §4).
+- **État du code** : aucun compte, rôle ni contrôle d'accès.
+- **Relance** : chantier Collaboration (C1, C2). Rapport : REP-20260928-0615-R-21.
+
+### R-23 — Transcription — **confirmé partiellement**
+- **Confirmé** : transcription **locale et externe au choix** ; moteurs substituables et réglages de confidentialité
+  à concevoir.
+- **À préciser (en clarification, non confirmé)** : accord avant enregistrement et avant envoi externe ; durée de
+  conservation.
+- **Choix réversible** : valeurs par défaut les plus prudentes tant que ces points ne sont pas décidés (rien
+  d'enregistré ni d'envoyé sans action explicite, aucune suppression automatique).
+- **État du code** : aucun audio, aucune transcription.
+- **Relance** : chantier Fournisseurs (P3, P4). Rapport : REP-20260928-0615-R-23.
+
+### R-26 — Connecteurs — **confirmé et précisé**
+- **Confirmé** : « tous » = **plateforme extensible et catalogue de connecteurs** couvrant toutes les familles
+  d'outils, standards et modules ajoutables sans modifier le cœur ; catalogue initial concret (messagerie, agendas,
+  fichiers, connaissance, gestion de projet, développement) à capacités explicites (import, export, synchronisation,
+  conflits, authentification selon les API) ; ajout d'un outil toujours possible ; comptes choisis dans
+  l'application ; aucun identifiant nécessaire pour concevoir et tester sur serveurs simulés ; **un connecteur non
+  testé n'est jamais affiché fonctionnel**.
+- **Choix réversible** : catalogue initial de `conception/FOURNISSEURS.md` §4.1 (standards d'abord) ; états « conçu »,
+  « testé sur serveur simulé », « vérifié sur un compte réel ».
+- **État du code** : connecteurs par fichiers (CSV, XLSX, ICS) ; aucun connecteur réseau.
+- **Relance** : chantier Fournisseurs (P1, P2). Rapport : REP-20260928-0615-R-26.
+
+### R-27 — Assistants — **confirmé** (« les plus connus ») ; liste révisable
+- **Confirmé** : « les plus connus » ; aucune version de modèle figée (liste dynamique si possible, saisie explicite
+  en complément, matrice de capacités) ; réglage fournisseur et modèle, test de connexion, clés dans le coffre du
+  poste, données envoyées explicites, coûts et limites présentés ; aucune dépendance du produit à l'IA.
+- **Concrétisation technique révisable** (transmise avec la réponse) : OpenAI, Anthropic Claude, Google Gemini,
+  Mistral, Microsoft Azure/Foundry, xAI/Grok, DeepSeek ; local : Ollama, LM Studio ; adaptateur générique pour les API
+  compatibles.
+- **État du code** : aucun assistant, aucun fournisseur.
+- **Relance** : chantier Fournisseurs (P1, P5). Rapport : REP-20260928-0615-R-27.
+
+### R-28 — Modèles de workflow — **confirmé**
+- **Confirmé** : les cinq modèles génériques proposés, choix facultatif et personnalisable.
+- **État du code** : en place (EC-37, `650cae2`). R-06 et R-28 : traitées. Rapport : REP-20260928-0615-R-28.
+
+### R-29 — Octroi des permissions d'extension et signature — **décision déléguée à la coordination**
+- **Délégué** (« je te laisse choisir ta recommandation ») ; **choix en vigueur**, révisable par vous : espace partagé
+  — l'administrateur autorise l'installation et fixe un plafond de permissions, chaque utilisateur autorise les accès
+  sur son poste dans ce plafond ; espace personnel — son propriétaire décide ; permissions fines, révocables,
+  auditées ; aucune élévation silencieuse lors d'une mise à jour ; signature vérifiée et affichée, exigible par une
+  politique d'équipe ou une liste d'éditeurs approuvés ; extension personnelle ou non signée possible sur consentement
+  explicite, marquée non vérifiée, toujours isolée ; signature invalide ou paquet altéré refusés ; aucun catalogue
+  central ni certificat commercial obligatoire pour les extensions personnelles ; la signature atteste identité et
+  intégrité, l'isolation et les autorisations restent vérifiées ; les écritures passent par le noyau et ses droits.
+- **État du code** : extensions déclaratives ; toute permission bloquante ; aucune signature vérifiée.
+- **Relance** : chantier Extensions exécutables (X1 à X4). Rapport : REP-20260928-0615-R-29.
+
+### R-30 — Version diffusable — **confirmé**
+- **Confirmé** : les **42 cas d'usage vérifiés** avant diffusion ; versions de travail pour recette permises ; pour
+  les connecteurs, plateforme extensible et catalogue concret vérifié, pas l'infinité des outils existants.
+- **État du code** : 28 cas vérifiés sous Linux sans réserve ; 9 avec réserve ou seulement intégrés ; UC-31, UC-36,
+  UC-40, UC-41 non commencés ; UC-42 en conception ; aucun cas vérifié sous Windows.
+- **Relance** : `docs/DELIVERY_PLAN.md` (feuille de route validée) ; lancement des chantiers. Rapport :
+  REP-20260928-0615-R-30.
+
+## Résolutions techniques de cohérence (coordination)
+
+### RC-01 — Portée de D-08 : validation humaine des propositions d'IA, pas de toute écriture (2026-09-28)
+- **Constat** (contrôle demandé par l'utilisateur le 2026-09-28) : `conception/FOURNISSEURS.md` §3 et
+  `conception/EXTENSIONS_CODE.md` §3 (version du 2026-09-27) imposaient « uniquement des propositions validées
+  humainement » à **toutes** les écritures des fournisseurs et des extensions. Or **D-08** vise « toute proposition
+  **IA** qui modifie l'état officiel », et **ADR-0005** offre un mécanisme de propositions **disponible** (réunion,
+  import, IA), sans le rendre obligatoire pour toute écriture. La généralisation aurait limité des connecteurs,
+  imports et automatismes explicitement configurés par l'utilisateur (contraire au principe directeur).
+- **Résolution** (technique, réversible, sans nouvelle règle métier) :
+  - **sorties d'IA** : propositions validées par un humain (D-08 inchangée) ;
+  - **connecteurs, imports, extensions et automatismes non IA** : actions autorisées par une **permission** (R-21) et
+    une **politique explicite**, exécutées **par le noyau** (mêmes contrôles qu'une saisie), **tracées**,
+    **réversibles quand c'est possible**, avec **confirmation des opérations sensibles** ; une politique peut aussi
+    choisir de passer par des propositions.
+- **Aucune interdiction métier inventée.** Documents corrigés : `conception/FOURNISSEURS.md` §3.1,
+  `conception/EXTENSIONS_CODE.md` §3 et §3.1 et plan de vérification ; `docs/DECISIONS.md` (portée de D-08 annotée).
+
+### RC-02 — Isolation des extensions : pas seulement un processus séparé (2026-09-28)
+- **Constat** : la conception citait « un processus utilitaire en bac à sable ou un isolat JavaScript » ; un processus
+  séparé qui garde les droits du poste n'isole pas.
+- **Résolution** : exigences cumulées — interpréteur sans API hôte (seul canal : le courtier), bac à sable du système
+  pour le processus hôte (droits réduits, pas de réseau propre), limites de ressources ; vérification d'une évasion
+  simulée sous Windows (`conception/EXTENSIONS_CODE.md` §3 et §4). Choix exact consigné en ADR au lot X1.
+
 ## Questions de suivi ouvertes (à préciser par vous)
 
-| Id | Précise | Question | Bloque |
+État au 2026-09-28 (vers 06:30Z). Répondues le 2026-09-28 : R-20, R-21, R-26, R-27, R-28, R-30 ; R-29 décidée par
+délégation ; R-23 répondue partiellement. Le texte d'origine des questions reste dans `QUESTIONS.md` et dans les
+rapports.
+
+| Id | Précise | Question encore ouverte | Bloque |
 |---|---|---|---|
-| R-20 | R-02 | Inventaire exact des formats : validez-vous la matrice de `docs/conception/FORMATS.md`, et quels produits vendus à part des suites inclure (planification de projet, diagrammes, publication, notes) ? | l'ordre des lots Formats, pas leur début |
-| R-21 | R-03 | Matrice exacte des rôles et des droits (qui lit, crée, modifie, valide, publie, administre, par espace et par projet) | la finalisation du lot C2 |
 | R-22 | R-03 | Hébergement cloud : qui l'exploite (vous, chaque équipe cliente, un prestataire) ; exigences de localisation, de sécurité et de conservation des données ; comment garantir qu'il ne crée pas de dépendance obligatoire à un abonnement | le déploiement cloud (C6), pas le point de synchronisation local |
-| R-23 | R-04 | Moteur de transcription (local, externe, les deux au choix), consentement des participants, durée de conservation, confidentialité | les lots P3 et P4 |
+| R-23 | R-04 | **Partie restante** : accord avant enregistrement et avant envoi externe ; durée de conservation (en clarification auprès de vous) | les valeurs définitives de P3 et P4 (valeurs prudentes par défaut en attendant) |
 | R-24 | R-05 | Nom final ; signature de l'installateur (certificat, identité juridique de l'éditeur) | la diffusion |
 | R-25 | R-09 | Conditions de la licence propriétaire à traduire en texte juridique (usages permis, revente par des tiers, gratuité ou vente, juridiction) ; professionnel du droit chargé de la rédaction | la diffusion |
-| R-26 | R-18 | Outils à connecter en priorité ; comptes utilisés ; données échangées dans chaque sens | le lot P2 |
-| R-27 | R-19 | Fournisseurs d'assistants envisagés (locaux, externes) ; conditions d'intégration (données envoyées, consentement, coût) | le lot P5 |
-| R-28 | R-06 | Modèles de workflow prédéfinis : la coordination propose une bibliothèque générique ; souhaitez-vous en ajouter ou en retirer ? | rien (proposition modifiable) |
-| R-29 | R-17 | Qui accorde une permission à une extension (chaque utilisateur, un administrateur de l'espace) ; signature d'éditeur exigée ou seulement affichée | le lot X3 |
-| R-30 | R-01 | Validez-vous la définition révisée de la version diffusable (`docs/DELIVERY_PLAN.md`) ? | la planification de la sortie |
+
+Restent aussi à traiter avec vous (hors questions) : déploiements payants, comptes externes, texte juridique, accès à
+des données réelles.
 
 ## Hypothèses réversibles en vigueur (sans décision de votre part)
 

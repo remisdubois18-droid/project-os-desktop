@@ -1,7 +1,7 @@
 # Formats des suites bureautiques — matrice format × opération × fidélité et plan (R-02)
 
-Tenu par la coordination. Créé le 2026-09-27. Sources : `docs/coordination/reponses/REP-20260927-2150-R-02.md`
-(décision) et `REP-20260927-2203-R-02.md` (précision des opérations).
+Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28. Sources : `docs/coordination/reponses/REP-20260927-2150-R-02.md`
+(décision), `REP-20260927-2203-R-02.md` (précision des opérations), `REP-20260928-0615-R-20.md` (inventaire confirmé).
 
 ## 1. Besoin confirmé par le propriétaire
 
@@ -12,9 +12,10 @@ Tenu par la coordination. Créé le 2026-09-27. Sources : `docs/coordination/rep
   l'éditeur disponible sur le poste (UC-26) reste le moyen de modifier un fichier.
 - **Matrice explicite** format × opération × fidélité ; **aucun format n'est déclaré couvert sans test**.
 - Les modèles génériques sans appartenance restent possibles (R-16).
-- **À préciser** : l'inventaire exact (R-20) — la coordination propose l'inventaire ci-dessous et demande sa
-  validation, en particulier pour les produits vendus à part des suites (planification de projet, diagrammes,
-  publication, notes).
+- **Inventaire confirmé le 2026-09-28 (R-20)** : les familles des suites (documents, tableurs, présentations et
+  autres familles de la section 3.4) **et** les produits vendus à part : **diagrammes, planification de projet,
+  notes, publication**. La matrice est maintenue ; **aucun support n'est prétendu sans preuve** ; les adaptateurs et
+  le corpus de tests se poursuivent.
 
 ## 2. Définitions
 
@@ -87,14 +88,18 @@ Abréviations : I = importer, P = prévisualiser, G = générer, E = exporter. C
 | Agenda, contacts | `.ics` ; `.vcf` | les deux | `.ics` : **E couvert F2** (connecteur agenda, `tests/integration/connectors.test.ts`) ; I à faire ; `.vcf` : I à faire | partiel |
 | PDF (sortie commune aux deux suites) | `.pdf` | les deux | E de tout document (F3), P (F3) | à faire |
 
-### 3.5 Produits vendus à part des suites — inventaire à confirmer (R-20)
+### 3.5 Produits vendus à part des suites — inclus (R-20, confirmé le 2026-09-28)
 
-| Produit | Formats | Pertinence | État |
+| Produit | Formats | Cible proposée | État |
 |---|---|---|---|
-| Planification de projet | `.mpp`, `.mpx`, XML de projet | forte (import d'un planning existant) | à faire, à confirmer |
-| Diagrammes | `.vsdx`, `.vsd` | moyenne | à confirmer |
-| Publication | `.pub` | faible | à confirmer |
-| Prise de notes | `.one` | moyenne | à confirmer |
+| Planification de projet | `.mpp` (binaire), `.mpx`, XML de projet ; formats ouverts équivalents | I (tâches, dates, dépendances, ressources) F2 ; P F1 ; E en XML de projet F2 | à faire |
+| Diagrammes | `.vsdx`, `.vsd` ; `.odg` (section 3.4) | I comme pièce, P (F3 par conversion, F1 sinon), E du graphe des dépendances F2 | à faire |
+| Notes | `.one` (formats d'échange à évaluer) | I du texte F1, P F1 | à faire |
+| Publication | `.pub` | I comme pièce, P par conversion, E en PDF | à faire |
+
+Formats binaires propriétaires : lecture par un convertisseur facultatif ou une bibliothèque dont la licence est
+évaluée avant adoption ; sans solution, la case reste « à faire » et l'écran le dit (jamais un format retiré en
+silence).
 
 ## 4. Approche technique proposée (réversible, à consigner en ADR avant chaque lot)
 
@@ -123,7 +128,7 @@ Abréviations : I = importer, P = prévisualiser, G = générer, E = exporter. C
 | FMT-3 | Présentations (`.pptx`, `.odp`) : I, P, G, E | Idem |
 | FMT-4 | PDF : export de tout document et prévisualisation fidèle (convertisseur facultatif) | Idem ; comportement sans convertisseur vérifié |
 | FMT-5 | Formats binaires anciens et variantes avec macros, par conversion | Idem |
-| FMT-6 | Autres familles (dessin, messagerie, bases de données, formules) et produits à part confirmés par R-20 | Idem |
+| FMT-6 | Autres familles (dessin, messagerie, bases de données, formules) et produits à part confirmés par R-20 (planification de projet, diagrammes, notes, publication) | Idem |
 
-**Relance nécessaire** : un chantier « Formats » (FMT-0 à FMT-3 d'abord). Aucun de ces lots n'est commencé au
-2026-09-27. État actuel : DOCX et, pour les données, XLSX et CSV ; export ICS.
+**Relance nécessaire** : un chantier « Formats » (FMT-0 à FMT-3 d'abord ; l'ordre n'attend plus R-20). Aucun de ces
+lots n'est commencé au 2026-09-28. État actuel : DOCX et, pour les données, XLSX et CSV ; export ICS.
