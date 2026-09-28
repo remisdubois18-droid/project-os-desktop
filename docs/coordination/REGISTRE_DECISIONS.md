@@ -242,7 +242,9 @@ Aucune fonction nouvelle n'est livrée par cette consignation. Rapports complets
   ses permissions au catalogue ; **refus par défaut** ; contrôle effectif côté autorité et localement ; audit ; aperçu
   des permissions effectives ; ce n'est pas accorder tous les droits à chacun.
 - **Choix réversible** : permission = capacité × portée × règle facultative ; rôle = ensemble nommé de permissions ;
-  capacités déclarées par chaque module dans son contrat (`conception/COLLABORATION.md` §4).
+  catalogue des capacités **déduit** de toutes les méthodes d'API, précisions tenues par le seul chantier K (précisé
+  par **RC-03** ci-dessous, qui remplace « capacités déclarées par chaque module dans son contrat » ;
+  `conception/COLLABORATION.md` §4).
 - **État du code** : aucun compte, rôle ni contrôle d'accès.
 - **Relance** : chantier Collaboration (C1, C2). Rapport : REP-20260928-0615-R-21.
 
@@ -336,6 +338,49 @@ Aucune fonction nouvelle n'est livrée par cette consignation. Rapports complets
   vérifications : refus des fichiers, du réseau, des sous-processus, de l'accès aux secrets, résistance après
   révocation ; **sans environnement isolé vérifié sur une plateforme, l'exécution échoue explicitement**, sans repli
   en processus Node ordinaire.
+
+### RC-03 — Catalogue des capacités : déduit des méthodes, un seul responsable des précisions (2026-09-28)
+- **Constat** (revue indépendante du moment A des chantiers K, L, M, N, NOUVEAU-KLMN-1) : `conception/COLLABORATION.md`
+  §4, le choix réversible de R-21 et `DELIVERY_PLAN.md` disaient que chaque module déclare ses capacités dans son
+  contrat, par un « contrat partagé » tenu par K, et qu'une méthode sans capacité déclarée est refusée ; la fiche de K
+  déduisait le catalogue des méthodes de l'API, avec des règles de portée écrites par K. Deux emplacements pour la même
+  déclaration, des modifications croisées certaines (chaque nouvelle méthode d'un autre chantier aurait fait échouer
+  un test de K ou obligé ce chantier à écrire dans les fichiers de K), et une contradiction avec `CONTRACTS.md` (les
+  contrats partagés sont tenus par la coordination).
+- **Résolution** (technique, réversible, sans règle métier) :
+  - **catalogue déduit** : une capacité = une méthode d'API ; le catalogue se déduit automatiquement de toutes les
+    méthodes de `API_PARAM_SCHEMAS`. Un module « ajoute ses permissions au catalogue » (R-21) en ajoutant ses méthodes,
+    sans autre déclaration ni modification du cœur ;
+  - **un seul emplacement pour les précisions** (libellé, nature lecture, écriture ou administration, résolution de
+    la portée à partir des paramètres, groupes de capacités, courte liste justifiée des méthodes toujours permises) :
+    `src/core/access/**`, responsable **K** seul ;
+  - **règle par défaut** d'une méthode sans précision : portée « espace », traitée comme une **écriture** (le cas le
+    plus restrictif), accordée seulement par une permission explicite ; jamais permise par défaut en mode équipe ;
+    **elle ne fait échouer le test d'aucune autre branche**. Le test d'exhaustivité de K vérifie que chaque méthode
+    reçoit une règle (précisée ou par défaut) et **liste pour information** celles qui restent sous la règle par
+    défaut ;
+  - un chantier qui veut une portée plus fine pour ses méthodes (par projet, par objet) la **demande** (section
+    « Demandes au coordinateur » de sa fiche) ; il n'écrit jamais dans `src/core/access/**` ; la coordination la
+    transmet à K ou l'ajoute à l'intégration ;
+  - une déclaration dans les contrats des modules pourra être proposée plus tard par K (ADR), de façon additive, sans
+    rendre ces règles caduques.
+- **Documents corrigés** : `conception/COLLABORATION.md` §4, choix réversible de R-21 ci-dessus, `DELIVERY_PLAN.md`
+  (organisation des chantiers), fiches K, L, M et N. Le rapport REP-20260928-0615-R-21 n'est pas modifié (règle des
+  rapports) : sa recommandation sur ce point est précisée par RC-03.
+
+### RC-04 — Règle 5 des contrats alignée sur RC-01 (2026-09-28)
+- **Constat** (même revue, NOUVEAU-KLMN-2) : la règle 5 de `CONTRACTS.md` (§2) imposait des propositions ou la
+  confirmation de chaque application pour tout import ou synchronisation, alors que RC-01 prévoit, pour les
+  connecteurs non IA, une action autorisée par permission et politique explicites.
+- **Résolution** : la règle 5 garde ses deux régimes actuels (propositions ; confirmation ligne par ligne aux quatre
+  conditions) comme **régime par défaut**, et gagne un troisième régime, **application par politique** (connecteur,
+  import planifié, extension ou automatisme **non IA**) : politique explicite accordée par une permission, exécution
+  par le noyau sans contourner aucune condition de transition, provenance et compte enregistrés, trace, réversible
+  quand c'est possible, **confirmation des opérations sensibles** (désignées par la politique ; à défaut de choix,
+  au minimum : suppression ou archivage d'un objet, écrasement d'une valeur modifiée des deux côtés, décision arrivant
+  dans un état terminé ; plus celles de la conception du domaine, `conception/FOURNISSEURS.md` §3.1 et
+  `conception/EXTENSIONS_CODE.md` §3.1 — valeurs prudentes par défaut, réversibles). Les sorties d'IA restent des propositions validées (D-08).
+- **Document corrigé** : `CONTRACTS.md` §2 règle 5 et journal des contrats.
 
 ## Questions de suivi ouvertes (à préciser par vous)
 
