@@ -267,6 +267,36 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   images avant les autres règles, casse Unicode : feuille lue par L soustraite au détecteur), M2R3-L-3 (macros,
   objets incorporés, ActiveX repérés par le seul nom de dossier ; préexistant pour le DOCX, EC-31). Écart ouvert :
   EC-49 (bornes génériques de lecture, préexistant, responsable L).
+- **K** (relance 5 de la mission 2, tête `d79a0fc`) : revue `revues/2026-09-28-moment-C-mission2r5-K.md` : « intégrable
+  avec réserves écrites » ; M2R4-K-1, M2R4-K-2 et M2R4-K-4 faits et prouvés (point réellement lancé pour 18 valeurs de
+  `POS_SYNC_HOST` : refus lisibles, sortie 2, sans pile ni résolution de nom ; M7, M8, M10 détectées) ; M2R4-K-3 fermé ;
+  aucune élévation ni régression ; 15 essais conformes ; 41 mutations sur 43 détectées ; aucun chevauchement ;
+  `npm run verify` vert sur la fusion avec `a821afa` (1 205 tests, 61 e2e). **Intégré** `1b36e99`. Réserve mineure :
+  M2R5-K-1 (test du gestionnaire d'erreur dépendant de l'absence d'IPv6) ; information : M2R5-K-2, M2R5-K-3.
+- **N** (relance 4 de la mission 2, tête `662378d`) : revue `revues/2026-09-28-moment-C-mission2r4-N.md` : « intégrable
+  avec réserves écrites » ; M2R3-N-1 à M2R3-N-5 faits (paramètres mesurés seuls : 49 152 octets acceptés, 49 153 refusés
+  avec le nombre exact, dans l'hôte réel, au courtier et dans le prélude ; R5, R6, R9, R10, R12, R14 détectées ; M2R3-N-2,
+  -3, -5 corrigés, pas seulement écrits) ; aucun contournement du bac à sable ni de l'accord ; 52 essais conformes et
+  7 scénarios dans l'hôte réel ; 19 mutations sur 28 détectées par N ; aucun chevauchement ; `npm run verify` vert sur
+  la fusion avec `2547e48` (1 205 tests, 61 e2e) ; parcours non root 2 réussis. **Intégré** `dd14b9d`. Réserves mineures :
+  M2R4-N-1 (motif du nom contournable en remplaçant `RegExp.prototype.exec` : le courtier refuse, fiche inexacte),
+  M2R4-N-2 (9 mutations survivent aux tests de N). Clôture de la mission 2 proposable (revue).
+- **M** (relance 6 de la mission 2, tête `b7be10e`) : revue `revues/2026-09-28-moment-C-mission2r6-M.md` : « intégrable
+  avec réserves écrites » ; M2R5-M-1, -2, -4, -5 faits (QD, QF, QG détectées ; cause de la trace `failed` dans une liste
+  fermée de 9 valeurs, sans donnée personnelle ; contrat identique sans commentaires) ; R-31 sans régression ; 81 essais
+  conformes ; 18 mutations sur 18 détectées (14 par M) ; aucun chevauchement ; `npm run verify` vert sur la fusion avec
+  `a5ba245` (1 204 tests, 61 e2e). **Intégré** `615d1a2`. Réserves mineures : M2R6-M-1 (bilan : écran d'envoi et
+  d'extraction et contrôles du fichier remis dits vérifiés sans test de M), M2R6-M-2 (bilan : point ouvert déjà fait,
+  hors lot incomplet), M2R6-M-3 (commentaire du contrat : « fichier audio introuvable » sans cause). **Mission 2 de M
+  proposée à la clôture** (avis de la revue ; décision du propriétaire).
+- **L** (relance 4 de la mission 2, tête `ee73e78`) : revue `revues/2026-09-28-moment-C-mission2r4-L.md` : « à corriger
+  avant intégration » ; M2R3-L-1 et M2R3-L-2 corrigés et prouvés (126 essais précédents conformes une fois inversés ;
+  X7, X8, X9 corrects sur la fusion ; plus de régression du DOCX intégré) ; M2R3-L-3 fait, mais contourné par un dossier
+  `_RELS/` (M2R4-L-1 : cible cherchée au mauvais endroit ; correctif d'un caractère essayé par la revue) ; EC-49 en
+  partie (bombes DOCX 176 Ko et ODT 352 Ko refusées en moins d'une seconde ; restent : nœuds autres que les éléments,
+  `[Content_Types].xml` et dessins analysés sans borne, aucune borne par fichier, aperçu rendu) ; 34 mutations sur 58
+  détectées ; aucun motif quadratique nouveau ; aucun chevauchement ; `npm run verify` vert sur la fusion avec `108b637`
+  (1 426 tests, 61 e2e).
 
 ## Non vérifié
 

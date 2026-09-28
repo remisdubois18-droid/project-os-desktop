@@ -27,6 +27,8 @@ export interface CapabilityPrecision {
    * (`fileReaders`, module `access`) ; un fichier hors de l'espace reste permis.
    */
   sources?: string[];
+  /** Précision ajoutée au texte de portée (limite écrite, appels imbriqués). */
+  note?: string;
 }
 
 /** Précision complète d'une méthode, précisée ou par défaut. */
@@ -82,6 +84,8 @@ const always = (label: string, group: string, reason: string, nature: AccessNatu
 
 const POSTE = 'Concerne le poste (profil, espaces récents, dialogues), pas les données de l’espace.';
 const OPENING = 'Ouvrir, créer ou fermer un espace : le contrôle s’applique ensuite aux données de l’espace ouvert.';
+/** Limite de l'extraction (décision M2R3-K-1) : appels imbriqués vers l'assistant, permission du projet. */
+const EXTRACTION_NOTE = 'demande aussi « Préparer une demande à un assistant » (préparation) ou « Envoyer une demande à un assistant » (extraction) sur le projet : une permission limitée à la réunion ne suffit pas';
 const ACCOUNT = 'Nécessaire pour choisir son compte et connaître ses propres droits.';
 
 /**
@@ -343,12 +347,12 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'recordings.meeting': r('Lire les enregistrements d’une réunion', 'recordings', item('meetingId')),
   'recordings.transcript': r('Lire une transcription', 'recordings', moduleEntity()),
   'recordings.previewSend': r('Préparer l’envoi d’un enregistrement', 'recordings', moduleEntity('recordingId')),
-  'recordings.previewExtraction': r('Préparer l’extraction des actions', 'recordings', moduleEntity('transcriptId')),
+  'recordings.previewExtraction': r('Préparer l’extraction des actions', 'recordings', moduleEntity('transcriptId'), { note: EXTRACTION_NOTE }),
   'recordings.sendAllowed': r('Vérifier l’accord d’envoi d’une transcription', 'recordings', moduleEntity('transcriptId')),
   'recordings.recordConsent': w('Consigner l’accord d’enregistrement', 'recordings', item('meetingId')),
   'recordings.importAudio': w('Importer un enregistrement', 'recordings', item('meetingId'), { sources: ['sourcePath'] }),
   'recordings.transcribe': w('Transcrire un enregistrement', 'recordings', moduleEntity('recordingId')),
-  'recordings.extractActions': w('Extraire les actions d’une transcription (propositions)', 'recordings', moduleEntity('transcriptId')),
+  'recordings.extractActions': w('Extraire les actions d’une transcription (propositions)', 'recordings', moduleEntity('transcriptId'), { note: EXTRACTION_NOTE }),
   'recordings.redeemSendConsent': always(
     'Utiliser un jeton d’accord d’envoi',
     'recordings',
@@ -432,7 +436,8 @@ export function catalogEntries(rules: Map<string, CapabilityRule>): CapabilityEn
     groupLabel: groupLabel(rule.group),
     scopeText:
       (rule.anyScope ? `${targetRuleText(rule.target)} (accordée par une permission sur n’importe quelle portée)` : targetRuleText(rule.target)) +
-      (rule.sources?.length ? ` ; fichier source (${rule.sources.join(', ')}) : couvert par une lecture de l’élément dont il dépend, ou hors de l’espace` : ''),
+      (rule.sources?.length ? ` ; fichier source (${rule.sources.join(', ')}) : couvert par une lecture de l’élément dont il dépend, ou hors de l’espace` : '') +
+      (rule.note ? ` ; ${rule.note}` : ''),
     status: rule.status,
     ...(rule.always ? { alwaysReason: rule.always } : {}),
   }));

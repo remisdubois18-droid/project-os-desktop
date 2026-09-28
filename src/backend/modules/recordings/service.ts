@@ -323,7 +323,7 @@ export class RecordingService {
    */
   private requireRecordingConsent(meetingId: string): void {
     const stop = this.sendRefusal(meetingId);
-    if (stop) throw new PosError('VALIDATION', stop.message);
+    if (stop) throw new PosError('VALIDATION', stop.message, { cause: stop.cause });
   }
 
   private sendRefusal(meetingId: string): SendStop | null {
@@ -591,8 +591,11 @@ export class RecordingService {
     try {
       out = await this.call('providers.transcribe', { recordingId: r.id, configId: p.configId, consentToken: token });
     } catch (e) {
-      const cause = errorMessages(e).join(' ');
-      this.s.tx(() => this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'failed', `Transcription de « ${r.file_name} » échouée, rien n’a été enregistré : ${cause}`, { recordingId: r.id }));
+      const text = errorMessages(e).join(' ');
+      // Cause en donnée (M2R5-M-4), comme la trace `discarded` : celle du refus à la remise, sinon échec de l'envoi.
+      const details = e instanceof PosError ? (e.details as { cause?: unknown } | undefined) : undefined;
+      const cause = typeof details?.cause === 'string' ? details.cause : 'échec de l’envoi ou du moteur';
+      this.s.tx(() => this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'failed', `Transcription de « ${r.file_name} » échouée, rien n’a été enregistré : ${text}`, { recordingId: r.id, cause }));
       throw e;
     }
     // Envoi arrêté avant la réception (retrait, refus, audio supprimé par la conservation) : résultat non conservé,
@@ -635,7 +638,10 @@ export class RecordingService {
 
   /** Remise de l'audio contre le jeton d'un accord d'envoi (appelée par `providers.transcribe`) : une seule fois. */
   redeemSendConsent(p: { recordingId: string; configId: string; consentToken: string }): RedeemedSend {
-    const refused = () => new PosError('VALIDATION', 'Aucun accord d’envoi tracé et valable pour cet enregistrement, ce moteur et ce compte : rien n’est envoyé. L’envoi se demande depuis la section « Enregistrements », après l’aperçu et votre accord.');
+    const refused = () =>
+      new PosError('VALIDATION', 'Aucun accord d’envoi tracé et valable pour cet enregistrement, ce moteur et ce compte : rien n’est envoyé. L’envoi se demande depuis la section « Enregistrements », après l’aperçu et votre accord.', {
+        cause: 'accord d’envoi non valable',
+      });
     const c = this.s.db.get<ConsentRow>(
       "SELECT * FROM recording_consents WHERE kind = 'external_send' AND decision = 'granted' AND recording_id = ? AND config_id = ? AND token_sha256 = ?",
       p.recordingId,
@@ -645,11 +651,11 @@ export class RecordingService {
     if (!c || c.used_at || !c.expires_at || new Date(c.expires_at).getTime() < new Date(this.s.now()).getTime()) throw refused();
     const r = this.row(p.recordingId);
     // Audio supprimé entre l'émission du jeton et sa remise : cause exacte, comme la trace (M2R4-M-1).
-    if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio a été supprimé (conservation) le ${r.audio_deleted_at.slice(0, 16).replace('T', ' ')} : rien n’est envoyé.`);
+    if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio a été supprimé (conservation) le ${r.audio_deleted_at.slice(0, 16).replace('T', ' ')} : rien n’est envoyé.`, { cause: 'audio supprimé (conservation)' });
     this.requireRecordingConsent(r.meeting_id);
     // Jeton émis avant un retrait : caduc, même si l'accord a été redonné depuis (M2R1-M-6, M2R2-M-2).
     const since = this.withdrawnSince(r.meeting_id, c.id);
-    if (since) throw new PosError('VALIDATION', since.message);
+    if (since) throw new PosError('VALIDATION', since.message, { cause: since.cause });
     const abs = join(this.s.info.directory, r.file_path);
     if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace.');
     this.s.tx(() => {
