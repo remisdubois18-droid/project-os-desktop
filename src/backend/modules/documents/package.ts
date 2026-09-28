@@ -164,10 +164,13 @@ export function writeEntries(out: string, entries: Entry[], first: string[] = []
 }
 
 /**
- * Parties qui peuvent porter des métadonnées identifiantes (propriétés, auteurs de révisions et de commentaires) : seules
- * celles-ci, illisibles, empêchent de garantir le retrait des métadonnées.
+ * Parties XML qui ne portent jamais de métadonnées identifiantes : bibliothèques de macros et de boîtes de dialogue,
+ * configuration de l'interface, manifeste. Toute AUTRE partie XML est lue par le retrait des métadonnées : illisible,
+ * elle rend ce retrait impossible à garantir (relance 3 de L, R2-L-1 : sous-documents ODF, glossaire DOCX…).
  */
-export const METADATA_PARTS = /^(docProps\/[^/]+|word\/[^/]+|meta|content|styles|settings)\.xml$/i;
+export const NO_METADATA_PARTS = /^(Basic|Dialogs|Scripts|Configurations2)\/|^META-INF\/manifest\.xml$/i;
+/** Vrai si le retrait des métadonnées lit cette partie (toute partie `.xml` hors `NO_METADATA_PARTS`). */
+export const canCarryMetadata = (name: string) => /\.xml$/i.test(name) && !NO_METADATA_PARTS.test(name);
 
 
 /**
@@ -189,14 +192,14 @@ export function unreadableParts(entries: Entry[]): UnreadablePart[] {
         reason = err instanceof XmlError ? err.message : String(err);
       }
     }
-    if (reason !== null) out.push({ part: e.name, reason, metadata: METADATA_PARTS.test(e.name) });
+    if (reason !== null) out.push({ part: e.name, reason, metadata: canCarryMetadata(e.name) });
   }
   return out;
 }
 
 /** Métadonnées identifiantes des parties XML lisibles d'un paquet (« Auteur : … »), sans doublon. */
 export function identifyingOf(entries: Entry[]): string[] {
-  const found = entries.filter((e) => /\.xml$/i.test(e.name)).flatMap((e) => {
+  const found = entries.filter((e) => canCarryMetadata(e.name)).flatMap((e) => {
     const text = partText(e);
     return text === undefined ? [] : findIdentifyingMetadata(e.name, text);
   });
@@ -220,7 +223,7 @@ export function anonymizedCopy(source: string, out: string, entries: Entry[], wr
   }
   const removed: string[] = [];
   const cleaned = entries.map((e) => {
-    if (!/\.xml$/i.test(e.name)) return e;
+    if (!canCarryMetadata(e.name)) return e;
     const d = decodeXmlPart(e.data);
     if ('error' in d) return e;
     const found = findIdentifyingMetadata(e.name, d.text);
@@ -248,14 +251,17 @@ export function packageRemarks(activeContent: string[], identifying: string[], i
       message: `Partie illisible (${u.part} : ${u.reason}) : elle n’est pas analysée. ${
         u.metadata
           ? 'Elle peut contenir des métadonnées identifiantes : leur retrait sera refusé ; conservez-les explicitement ou corrigez le fichier.'
-          : 'Elle ne porte pas de métadonnées identifiantes connues : leur retrait reste possible.'
+          : 'Elle ne porte pas de métadonnées identifiantes (macros, configuration de l’interface ou manifeste) : leur retrait reste possible.'
       }`,
     });
   }
+  const blocking = unreadable.filter((u) => u.metadata).map((u) => u.part);
   if (identifying.length) {
     remarks.push({
       code: 'identifying_metadata',
-      message: `Métadonnées identifiantes présentes (${identifying.join(' ; ')}) : faites une copie qui les retire si le modèle doit rester sans appartenance ; ce retrait ne modifie pas le contenu visible (texte, noms, logos, images), qui reste à relire.`,
+      message: blocking.length
+        ? `Métadonnées identifiantes présentes (${identifying.join(' ; ')}) : leur retrait est impossible tant que ${blocking.join(', ')} reste illisible ; conservez-les explicitement ou corrigez le fichier. Le contenu visible (texte, noms, logos, images) reste à relire.`
+        : `Métadonnées identifiantes présentes (${identifying.join(' ; ')}) : faites une copie qui les retire si le modèle doit rester sans appartenance ; ce retrait ne modifie pas le contenu visible (texte, noms, logos, images), qui reste à relire.`,
     });
   }
   if (images) remarks.push({ code: 'images', message: `${images} image(s) dans le modèle : vérifiez qu’il ne s’agit pas d’un logo ou d’une donnée réelle.` });

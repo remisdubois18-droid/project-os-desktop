@@ -166,7 +166,7 @@ describe('calcul de la matrice (formats:matrice)', () => {
     ]);
   });
 
-  it('état réel : DOCX, DOTX, ODT, OTT couverts ; import et journal branchés (EC-45) ; connecteurs « non déclaré » (jamais couverts)', () => {
+  it('état réel : DOCX, DOTX, ODT, OTT couverts ; import, journal (EC-45) et connecteurs (M) branchés ; plus aucune ligne « non déclaré »', () => {
     const rows = buildMatrix();
     for (const key of ['docx', 'dotx', 'odt', 'ott']) {
       const row = rows.find((r) => r.format.key === key && r.module === 'documents')!;
@@ -176,9 +176,9 @@ describe('calcul de la matrice (formats:matrice)', () => {
     expect(cellLabel(cell('csv', 'imports', 'import'))).toBe('couvert F2');
     expect(cellLabel(cell('csv', 'audit', 'export'))).toBe('couvert F2');
     expect(cellLabel(cell('mpp', 'imports', 'import'))).toBe('à faire (cible F2)');
-    const connectors = rows.filter((r) => r.module === 'connectors');
-    expect(connectors.length).toBeGreaterThan(0);
-    for (const r of connectors) for (const op of FORMAT_OPERATIONS) expect(['undeclared', 'na']).toContain(r.cells[op].state);
+    expect(cellLabel(cell('xlsx', 'connectors', 'export'))).toBe('couvert F2');
+    expect(cellLabel(cell('ics', 'connectors', 'export'))).toBe('couvert F2');
+    expect(rows.filter((r) => FORMAT_OPERATIONS.some((op) => r.cells[op].state === 'undeclared'))).toEqual([]);
     expect(proofTag('odt', 'generate')).toBe('formats:odt:generate');
   });
 });

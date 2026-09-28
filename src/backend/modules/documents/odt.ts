@@ -67,7 +67,8 @@ function renderEntries(template: string, model: RenderModel): { entries: Entry[]
     }
     // Un modèle (.ott) produit un document (.odt) : type du paquet et de sa racine dans le manifeste.
     if (e.name === MIMETYPE || e.name === MANIFEST) {
-      if (e.name === MIMETYPE) return e.data.toString('latin1') === OTT_MIMETYPE ? { name: e.name, data: Buffer.from(ODT_MIMETYPE) } : e;
+      // Valeur comparée sans espaces ni fin de ligne (tolérés à la lecture) : un modèle produit toujours un document (R2-L-5).
+      if (e.name === MIMETYPE) return e.data.toString('latin1').trim() === OTT_MIMETYPE ? { name: e.name, data: Buffer.from(ODT_MIMETYPE) } : e;
       return replaceInPart(e, OTT_MIMETYPE, ODT_MIMETYPE);
     }
     return e;

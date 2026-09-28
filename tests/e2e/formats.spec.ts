@@ -100,14 +100,14 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await expect(odt.locator('td[data-operation="preview"]')).toHaveText('couvert F1');
   await expect(page.locator('tr[data-format="rtf"] td[data-operation="import"]')).toHaveText('à faire (cible F2)');
   await expect(page.locator('tr[data-format="xlsx"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
-  await expect(page.locator('tr[data-format="xlsx"][data-module="connectors"] td[data-operation="import"]')).toHaveText('non déclaré par son module (cible F2)');
+  await expect(page.locator('tr[data-format="xlsx"][data-module="connectors"] td[data-operation="import"]')).toHaveText('couvert F2');
   await expect(page.locator('tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]')).toHaveText('à faire (cible F2)');
   await expect(page.locator('tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('à faire (cible F2)');
   await page.getByLabel('État').selectOption('covered');
-  await expect(page.locator('tbody tr')).toHaveCount(7);
+  await expect(page.locator('tbody tr')).toHaveCount(10);
   await page.getByLabel('Famille').selectOption({ label: 'Tableur' });
-  // Import CSV et XLSX, export CSV du journal (déclarations de la coordination, EC-45).
-  await expect(page.locator('tbody tr')).toHaveCount(3);
+  // Import CSV et XLSX, export CSV du journal (coordination, EC-45), classeur et tableur d'échange (connecteurs, M).
+  await expect(page.locator('tbody tr')).toHaveCount(5);
   await page.getByLabel('Famille').selectOption({ label: 'Présentation' });
   await expect(page.locator('tbody tr')).toHaveCount(0);
   await page.getByLabel('État').selectOption('all');
