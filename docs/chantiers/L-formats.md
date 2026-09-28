@@ -187,7 +187,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit COMMIT_R2 — 2026-09-28T10:50Z
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 98be0db — 2026-09-28T10:50Z
 - Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
 - Question exacte : « Changement additif du contrat de L (`src/core/contracts/api/documents.ts`) : `documents.inspectFile` rend un champ `unreadable: UnreadablePart[]` (`part`, `reason`, `metadata`) et une remarque de code `unreadable_part` ; `identifying` ne contient plus jamais de pseudo-entrée « Partie illisible : … » (R1-L-3). Le retrait des métadonnées n'est refusé (VALIDATION, `details.unreadable`) que pour une partie illisible qui peut en porter (`metadata: true`). La coordination peut-elle prévenir N (et K, M, qui portent le même code d'extensions, `plan.ts`) ? Un appelant qui filtrait les remarques par code doit écarter `unreadable_part` s'il l'affiche déjà. »
 - Contexte : revue du moment C de la relance 1 (R1-L-3) ; aucun fichier de N, K ou M modifié par L.
