@@ -31,7 +31,7 @@ pour aucun format (recette Windows).
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Classeur Excel | `.xlsx` | Import de projets (coordination) | non déclaré par son module (cible F2) | non déclaré par son module (cible F1) | sans objet | sans objet | FMT-2 |
+| Classeur Excel | `.xlsx` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-2 |
 | Classeur Excel | `.xlsx` | Connecteurs (chantier M) | non déclaré par son module (cible F2) | sans objet | sans objet | non déclaré par son module (cible F3) | FMT-2 |
 | Classeur Excel | `.xlsx` | Documents (chantier L) | sans objet | à faire (cible F3) | à faire (cible F3) | à faire (cible F3) | FMT-2 |
 | Classeur Excel avec macros, modèles — macros jamais exécutées | `.xlsm`, `.xltx`, `.xltm` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
@@ -39,9 +39,9 @@ pour aucun format (recette Windows).
 | Excel 97-2003 (binaire) — par conversion | `.xls`, `.xlt` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
 | Classeur ODF | `.ods`, `.ots` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F3) | à faire (cible F3) | FMT-2 |
 | Classeur ODF à plat | `.fods` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-6 |
-| Valeurs séparées (CSV) | `.csv` | Import de projets (coordination) | non déclaré par son module (cible F2) | non déclaré par son module (cible F1) | sans objet | sans objet | existant |
+| Valeurs séparées (CSV) | `.csv` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | existant |
 | Valeurs séparées (CSV) | `.csv` | Connecteurs (chantier M) | non déclaré par son module (cible F2) | sans objet | sans objet | non déclaré par son module (cible F2) | existant |
-| Valeurs séparées (CSV) | `.csv` | Journal (coordination) | sans objet | sans objet | sans objet | non déclaré par son module (cible F2) | existant |
+| Valeurs séparées (CSV) | `.csv` | Journal (coordination) | sans objet | sans objet | sans objet | **couvert F2** | existant |
 
 ## Présentation
 
@@ -68,8 +68,8 @@ pour aucun format (recette Windows).
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Base de données ODF — import des tables | `.odb` | Import de projets (coordination) | non déclaré par son module (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
-| Base de données Access — import des tables | `.accdb`, `.mdb` | Import de projets (coordination) | non déclaré par son module (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
+| Base de données ODF — import des tables | `.odb` | Import de projets (coordination) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
+| Base de données Access — import des tables | `.accdb`, `.mdb` | Import de projets (coordination) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
 
 ## Messagerie
 
@@ -82,7 +82,7 @@ pour aucun format (recette Windows).
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
 | Agenda (iCalendar) | `.ics` | Connecteurs (chantier M) | non déclaré par son module (cible F2) | sans objet | sans objet | non déclaré par son module (cible F2) | FMT-6 |
-| Contacts (vCard) | `.vcf` | Import de projets (coordination) | non déclaré par son module (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
+| Contacts (vCard) | `.vcf` | Import de projets (coordination) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
 
 ## PDF
 
@@ -94,7 +94,7 @@ pour aucun format (recette Windows).
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Planification de projet (et XML de projet) — import des tâches, dates, dépendances, ressources ; aperçu ; export en XML de projet | `.mpp`, `.mpx` | Import de projets (coordination) | non déclaré par son module (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
+| Planification de projet (et XML de projet) — import des tâches, dates, dépendances, ressources ; aperçu ; export en XML de projet | `.mpp`, `.mpx` | Import de projets (coordination) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
 | Planification de projet (et XML de projet) — import des tâches, dates, dépendances, ressources ; aperçu ; export en XML de projet | `.mpp`, `.mpx` | Documents (chantier L) | sans objet | à faire (cible F1) | sans objet | à faire (cible F2) | FMT-6 |
 
 ## Diagrammes (produit à part)
@@ -153,3 +153,19 @@ pour aucun format (recette Windows).
 - Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-odf.test.ts` (marque `formats:ott:export`)
 - Limite : Aperçu : texte des paragraphes du corps (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
 - Limite : Ouverture réelle dans Word et LibreOffice non vérifiée (recette Windows).
+
+### Classeur Excel (.xlsx) — Import de projets
+
+- Importer : couvert F2 — Feuille choisie ; dates, nombres et booléens convertis ; erreurs de formule signalées. — preuves : `tests/integration/imports.test.ts` (marque `formats:xlsx:import`)
+- Prévisualiser : couvert F1 — Aperçu sans écriture de la feuille choisie, avec les mêmes contrôles que le CSV. — preuves : `tests/integration/imports.test.ts` (marque `formats:xlsx:preview`)
+- Limite : Valeurs enregistrées seulement (formules jamais recalculées) ; cellules fusionnées : valeur de la première cellule ; un tableau par feuille.
+
+### Valeurs séparées (CSV) (.csv) — Import de projets
+
+- Importer : couvert F2 — Une ligne = un objet : champs associés aux colonnes, provenance tracée, lignes en erreur jamais importées, lot annulable. — preuves : `tests/integration/imports.test.ts` (marque `formats:csv:import`)
+- Prévisualiser : couvert F1 — Aperçu sans écriture : encodage et séparateur détectés, correspondances proposées, erreurs par ligne. — preuves : `tests/integration/imports.test.ts` (marque `formats:csv:preview`)
+- Limite : Une seule table par fichier ; UTF-16 refusé (enregistrer en CSV UTF-8).
+
+### Valeurs séparées (CSV) (.csv) — Journal
+
+- Exporter : couvert F2 — Événements filtrés du journal, une ligne par événement (UTF-8 avec BOM, séparateur « ; »), libellés lisibles. — preuves : `tests/integration/audit.test.ts` (marque `formats:csv:export`)
