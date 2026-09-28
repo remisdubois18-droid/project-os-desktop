@@ -12,7 +12,7 @@ import { reviewContent } from '../../../core/documents/content-review';
 import { minimalPackageParts } from '../../../core/documents/wordml-build';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, checkRenderBudget, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const MAIN_PART = 'word/document.xml';
@@ -33,6 +33,7 @@ function textParts(entries: Entry[]): Entry[] {
 
 function renderEntries(template: string, model: RenderModel): { entries: Entry[]; report: RenderReport; docs: Map<string, XmlDocument> } {
   const entries = readEntries(template);
+  checkRenderBudget(entries, model);
   const renderer = new Renderer(model);
   const docs = new Map<string, XmlDocument>();
   const out = entries.map((e) => {

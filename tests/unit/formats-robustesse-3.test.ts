@@ -207,9 +207,13 @@ describe('M2R2-L-3 : budget de texte par partie ODF (20 000 000 de caractères)'
   }, 60_000);
 
   it('`.odt` de 2,5 milliards d’espaces (≈ 150 Ko) : refusé avant l’analyse, en temps borné (seuil large, machine chargée : M2R3-L-7)', () => {
+    // 2 500 000 éléments `text:s` : refusé dès la lecture du paquet par le budget de nœuds (EC-49, relance 5).
     const t = writeOdt(f('bombe.odt'), { content: contentXml(`<office:text>${para(1000).repeat(2500)}</office:text>`) });
     const [e, ms] = timed(() => errorOf(() => odtAdapter.inspect(t)));
-    expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(MESSAGE) });
+    expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/content\.xml contient plus de 2.000.000 nœuds XML/u) });
+    // Même multiplicateur sous le budget de nœuds (22 000 éléments, 22 millions d'espaces) : refusé par l'estimation.
+    const u = writeOdt(f('bombe-estimation.odt'), { content: contentXml(`<office:text>${para(1000).repeat(22)}</office:text>`) });
+    expect(errorOf(() => odtAdapter.inspect(u))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(MESSAGE) });
     expect(ms).toBeLessThan(5000);
   });
 });

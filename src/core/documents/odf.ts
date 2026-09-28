@@ -646,10 +646,18 @@ export function odfSpacesEstimate(raw: string): number {
     if (raw[j] !== '=') continue;
     j++;
     while (ws(j)) j++;
-    if (raw[j] === '"' || raw[j] === "'") j++;
+    const quote = raw[j] === '"' || raw[j] === "'" ? raw[j] : '';
+    if (quote) j++;
     let n = 0;
-    while (j < raw.length && raw.charCodeAt(j) >= 48 && raw.charCodeAt(j) <= 57 && n <= MAX_TEXT_SPACES) n = n * 10 + (raw.charCodeAt(j++) - 48);
-    total += Math.min(MAX_TEXT_SPACES, Math.max(1, n));
+    let digits = 0;
+    while (j < raw.length && raw.charCodeAt(j) >= 48 && raw.charCodeAt(j) <= 57 && n <= MAX_TEXT_SPACES) {
+      n = n * 10 + (raw.charCodeAt(j++) - 48);
+      digits++;
+    }
+    // Estimation prudente (M2R4-L-2 e) : une valeur qui n'est pas un nombre simple (référence de caractère `&#49;000`,
+    // espaces, signe) compte pour le maximum.
+    const plain = digits > 0 && (n > MAX_TEXT_SPACES || (quote ? raw[j] === quote : !/[&#]/.test(raw[j] ?? '')));
+    total += plain ? Math.min(MAX_TEXT_SPACES, Math.max(1, n)) : MAX_TEXT_SPACES;
   }
   return total;
 }
