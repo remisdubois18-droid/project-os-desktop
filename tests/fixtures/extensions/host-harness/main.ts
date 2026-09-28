@@ -131,6 +131,21 @@ async function main(): Promise<Record<string, unknown>> {
     (runs[name] as Record<string, unknown>).journal = activity.calls.map((c) => ({ capability: c.capability, allowed: c.allowed, code: c.code }));
     (runs[name] as Record<string, unknown>).outcomes = activity.runs.map((r) => r.outcome);
   }
+  // Taille du résultat (R1-N-7, R2-N-5) : 150 Kio accepté (au-delà de la limite des messages), 300 Kio refusé.
+  const sizes: Record<string, { outcome: string; length: number | null; message: string }> = {};
+  for (const [label, bytes] of [['moyen', 150 * 1024], ['gros', 300 * 1024]] as const) {
+    const id = `essai.resultat_${label}`;
+    const code = `input = Object.assign({}, input, { bytes: ${bytes} });\n${readFileSync(join(securityDir, 'resultat.js'), 'utf8')}`;
+    const path = buildCodeExtension(join(root, `resultat-${label}.posext`), code, { id, name: `Résultat ${label}`, sign: { key, publisher: 'Éditeur de test' } });
+    const i = await backend.call('extensions.inspect', { path });
+    await backend.call('extensions.install', { path, checksum: i.checksum, grants: [] });
+    try {
+      const r = await backend.call('extensions.run', { id });
+      sizes[label] = { outcome: r.run.outcome, length: typeof r.result === 'string' ? r.result.length : null, message: r.run.message };
+    } catch (e) {
+      sizes[label] = { outcome: 'error', length: null, message: (e as Error).message };
+    }
+  }
   // Plafond global : 5 extensions lancées en même temps, 4 exécutions simultanées au plus.
   const waiting = readFileSync(join(securityDir, 'attente.js'), 'utf8');
   const parallelIds: string[] = [];
@@ -171,6 +186,7 @@ async function main(): Promise<Record<string, unknown>> {
     usable,
     canaryUrl,
     parallel,
+    sizes,
     sessionFetch,
     sessionBlocked,
     blockedTotal: host.blockedTotal(),

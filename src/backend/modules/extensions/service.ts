@@ -383,12 +383,24 @@ export class ExtensionService {
           findings.push({
             severity: 'blocking',
             code: 'version_content_changed',
-            message: `La version ${manifest.version} est déjà installée avec un contenu différent : même version, contenu différent — changez le numéro de version pour installer ce paquet.`,
+            message: `La version ${manifest.version} ${row!.state === 'uninstalled' ? 'a déjà été installée dans cet espace (extension désinstallée depuis)' : 'est déjà installée'} avec un contenu différent : même version, contenu différent — changez le numéro de version pour installer ce paquet.`,
           });
         }
       }
       const existingGrants = row && manifest.execution ? (await this.grants(row.id)).filter((g) => g.revokedAt === null) : [];
+      // Reprise des accords sans reconfirmation (R-29, R2-N-1, R2-N-3) : seulement si le paquet est IDENTIQUE à la version
+      // en service (aucun code nouveau), ou si la version en service est signée valide ET que le paquet l'est par la même
+      // clé. Sinon (non signé, première signature, autre clé) : aucune identité commune, reconfirmation explicite.
+      const inService = row && row.state !== 'uninstalled' ? this.versionRows(row.id).find((v) => v.version === row.current_version) : undefined;
+      const inServiceSig = inService ? storedSignature(inService.signature) : null;
+      const identicalPackage = inService?.sha256 === archive.checksum;
+      const sameKey = signature.info.status === 'valid' && inServiceSig?.status === 'valid' && inServiceSig.fingerprint === signature.info.fingerprint;
+      const grantsNeedReconfirmation = existingGrants.length > 0 && !identicalPackage && !sameKey;
       const permissionRequests = this.permissionRequests(manifest, row ?? null);
+      if (grantsNeedReconfirmation) {
+        // Les accords existants ne sont pas « déjà accordés » pour ce paquet : ils sont à reconduire explicitement.
+        for (const r of permissionRequests.requests) r.granted = false;
+      }
       const all = [...findings, ...plan.findings, ...signature.findings, ...permissionRequests.findings];
       const inspection: ExtensionInspection = {
         path: requireAbsolute(path, EXTENSION_PATH_EXAMPLE),
@@ -406,8 +418,7 @@ export class ExtensionService {
         // Consentement explicite exigé pour exécuter du code non signé (R-29) ; une extension déclarative reste inchangée.
         requiresUnsignedConsent: signature.info.status === 'unsigned' && manifest.execution !== undefined,
         existingGrants,
-        // Paquet non signé : aucune identité à comparer, les accords existants ne sont repris que sur reconfirmation (R-29).
-        grantsNeedReconfirmation: existingGrants.length > 0 && signature.info.status !== 'valid',
+        grantsNeedReconfirmation,
       };
       return { inspection, bytes: archive.bytes, tmp, files, previews, existingTemplates };
     } catch (e) {
@@ -468,12 +479,14 @@ export class ExtensionService {
         message: `Cette extension exécute du code (${manifest.execution.entry}). Il ne s’exécute que dans un environnement isolé par le système et vérifié ; sans lui, l’exécution échoue, sans repli. Il n’obtient que les permissions accordées explicitement.`,
       },
     ];
-    const fresh = installed ? requests.filter((r) => r.available && !r.granted) : [];
+    // Mise à jour d'une extension en service : permission demandée sans accord en vigueur (après une désinstallation,
+    // aucun accord n'existe plus : c'est une nouvelle installation, sans ce constat).
+    const fresh = installed && installed.state !== 'uninstalled' ? requests.filter((r) => r.available && !r.granted) : [];
     if (fresh.length > 0) {
       findings.push({
         severity: 'warning',
         code: 'permission_new',
-        message: `Cette version demande une permission non encore accordée (${fresh.map((r) => r.label).join(', ')}) : rien n’est accordé sans votre accord ; sans lui, elle s’exécute avec les permissions déjà accordées.`,
+        message: `Cette version demande une permission sans accord en vigueur (${fresh.map((r) => r.label).join(', ')}) : rien n’est accordé sans votre accord ; sans lui, les appels qui en dépendent sont refusés.`,
       });
     }
     return { requests, findings };
@@ -676,9 +689,19 @@ export class ExtensionService {
               : {}),
           },
         });
-        this.revokeGrantRows(manifest.id, dropped.map((g) => g.id), 'mise à jour non signée : accord non reconfirmé');
+        this.revokeGrantRows(
+          manifest.id,
+          dropped.map((g) => g.id),
+          inspection.signature.status === 'valid'
+            ? 'mise à jour signée sans identité commune avec la version installée : accord non reconfirmé'
+            : inspection.mode === 'reinstall'
+              ? 'réinstallation non signée : accord non reconfirmé'
+              : 'mise à jour non signée : accord non reconfirmé',
+        );
         for (const g of grants) this.insertGrant(manifest.id, manifest.version, g);
       });
+      // Accords retirés : les exécutions en cours sont arrêtées, comme pour tout retrait (R2-N-2).
+      if (dropped.length > 0) this.stopRuns(manifest.id, 'accords non reconduits à la mise à jour');
       return { extension: await this.get(manifest.id), added, unchanged };
     } finally {
       rmSync(a.tmp, { recursive: true, force: true });

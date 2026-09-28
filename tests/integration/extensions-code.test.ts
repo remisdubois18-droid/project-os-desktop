@@ -529,6 +529,49 @@ describe('accords, désinstallation et mises à jour (R-29, R1-N-2) ; même vers
     expect(r.extension.grants.find((g) => g.scope?.kind === 'workspace')!.revokeReason).toContain('non reconfirmé');
   });
 
+  it('non signée puis PREMIÈRE signature (clé neuve) : aucune identité commune, reconfirmation exigée (R2-N-1, essai V4)', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), { grants: [workspace] });
+    const i = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '2.0.0', sign: { key: publisherKey(), publisher: 'Éditeur inconnu' } }) });
+    expect(i.signature.status).toBe('valid');
+    expect(i.grantsNeedReconfirmation).toBe(true);
+    expect(i.permissionRequests[0]!.granted).toBe(false);
+    const r = await app.call('extensions.install', { path: i.path, checksum: i.checksum, grants: [] });
+    expect(r.extension.grants.every((g) => g.revokedAt !== null)).toBe(true);
+    expect(r.extension.grants[0]!.revokeReason).toContain('sans identité commune');
+    host.program = async (ctx) => ctx.call('items.get', { id: decisionP2 });
+    expect((await app.call('extensions.run', { id: 'exemple.lecture' })).result).toMatchObject({ ok: false, error: { code: 'permission' } });
+  });
+
+  it('réinstallation du paquet IDENTIQUE (non signé) : accords gardés sans reconfirmation (R2-N-3)', async () => {
+    const path = buildCodeExtension(file('v1.posext'), 'return 1;');
+    await installCode(path, { grants: [workspace] });
+    const i = await app.call('extensions.inspect', { path });
+    expect(i.mode).toBe('reinstall');
+    expect(i.grantsNeedReconfirmation).toBe(false);
+    const r = await app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true });
+    expect(r.extension.grants.filter((g) => g.revokedAt === null)).toHaveLength(1);
+  });
+
+  it('accords non reconduits pendant une exécution : exécution arrêtée (R2-N-2)', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), { grants: [workspace] });
+    const i = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0' }) });
+    host.program = async () => {
+      await app.call('extensions.install', { path: i.path, checksum: i.checksum, acceptUnsigned: true });
+      return new Promise(() => undefined);
+    };
+    const { run } = await app.call('extensions.run', { id: 'exemple.lecture' });
+    expect(run).toMatchObject({ outcome: 'stopped', message: expect.stringContaining('non reconduits') });
+  });
+
+  it('après désinstallation : ni « permission nouvelle » ni « déjà installée » trompeurs (R2-N-4)', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return "A";'), { grants: [workspace] });
+    await app.call('extensions.uninstall', { id: 'exemple.lecture' });
+    const up = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '2.0.0' }) });
+    expect(up.findings.map((f) => f.code)).not.toContain('permission_new');
+    const same = await app.call('extensions.inspect', { path: buildCodeExtension(file('v1b.posext'), 'return "B";') });
+    expect(same.findings.find((f) => f.code === 'version_content_changed')!.message).toContain('désinstallée depuis');
+  });
+
   it('mise à jour signée par la même clé : accords gardés, rien de nouveau', async () => {
     const key = publisherKey();
     await installCode(buildCodeExtension(file('v1.posext'), 'return 1;', { sign: { key } }), { grants: [workspace] });
@@ -560,6 +603,19 @@ describe('accords, désinstallation et mises à jour (R-29, R1-N-2) ; même vers
     await app.call('workspace.open', { directory: dir });
     const activity = await app.call('extensions.activity', { id: 'exemple.lecture' });
     expect(activity.runs[0]).toMatchObject({ outcome: 'stopped', endedAt: expect.any(String), message: expect.stringContaining('espace fermé') });
+  });
+
+  it('portée « objet » : tout refus de liste est la réponse unique, le projet de l’objet ne se déduit pas (R2-N-7)', async () => {
+    await installCode(buildCodeExtension(file('c.posext'), CODE), { grants: [{ permission: 'data.read', scope: { kind: 'object', objectId: decisionP2 } }] });
+    host.program = async (ctx) => ({
+      other: await ctx.call('items.list', { projectId: p1 }),
+      absent: await ctx.call('items.list', { projectId: 'projet-inexistant' }),
+      own: await ctx.call('items.list', { projectId: p2 }),
+    });
+    const r = (await app.call('extensions.run', { id: 'exemple.lecture' })).result as Record<string, { ok: boolean; data?: { id: string }[]; error?: unknown }>;
+    expect(r.other).toEqual(r.absent);
+    expect(r.other).toMatchObject({ ok: false, error: { code: 'unavailable' } });
+    expect(r.own!.data!.map((i) => i.id)).toEqual([decisionP2]);
   });
 
   it('accord illisible : affiché « portée illisible », n’ouvre rien', async () => {

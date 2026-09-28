@@ -100,5 +100,21 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('row', { name: /Non signée \(exemple\)/ })).toContainText('Non vérifiée');
+
+  // Mise à jour non signée : les accords existants, portée affichée, ne sont repris que s'ils sont reconduits.
+  await api(page, 'extensions.grant', { id: 'exemple.non_signee', grant: { permission: 'data.read', scope: { kind: 'project', projectId: project.id } } });
+  const update = buildCodeExtension(join(s.root, 'non-signee-2.posext'), CODE, { id: 'exemple.non_signee', name: 'Non signée (exemple)', version: '1.1.0' });
+  await stubOpenDialog(app, update);
+  await page.getByRole('button', { name: 'Installer une extension…' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  const reconfirm = dialog.getByLabel('Accords à reconduire');
+  await expect(reconfirm).toContainText('aucune identité commune avec la version installée');
+  await reconfirm.getByLabel(/Reconduire « data\.read » — le projet « Projet de démonstration »/).check();
+  await dialog.getByLabel(/J’accepte d’installer cette extension non signée/).check();
+  await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const after = await api<{ grants: { revokedAt: string | null }[] }>(page, 'extensions.get', { id: 'exemple.non_signee' });
+  expect(after.grants.filter((g) => g.revokedAt === null)).toHaveLength(1);
   await app.close();
 });

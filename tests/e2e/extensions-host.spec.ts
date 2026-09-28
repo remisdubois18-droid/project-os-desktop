@@ -38,6 +38,7 @@ interface Report {
   hits: string[];
   usable: number;
   parallel: { outcome: string; message: string }[];
+  sizes: Record<string, { outcome: string; length: number | null; message: string }>;
   sessionFetch: string;
   sessionBlocked: number;
   blockedTotal: number;
@@ -138,8 +139,11 @@ function expectIsolatedSuite(report: Report): void {
   expect(report.hits).toEqual([]);
   // Plafond global : sur 5 exécutions simultanées, au moins une arrêtée à la limite, au plus 4 terminées.
   const done = report.parallel.filter((p) => p.outcome === 'completed').length;
-  expect(done).toBeLessThanOrEqual(4);
+  expect(done).toBe(4);
   expect(report.parallel.some((p) => p.outcome === 'limit' && /simultanées/.test(p.message))).toBe(true);
+  // Taille du résultat : 150 Kio accepté (message de fin borné par sa propre limite), 300 Kio refusé à la limite.
+  expect(report.sizes.moyen).toMatchObject({ outcome: 'completed', length: 150 * 1024 });
+  expect(report.sizes.gros).toMatchObject({ outcome: 'limit', length: null });
   // Permissions : portée voisine, autre type, écriture, capacité inconnue refusées et tracées ; l'accordé passe.
   expect(runs.permissions!.result).toMatchObject({
     projetVoisin: { ok: false, code: 'scope' },
