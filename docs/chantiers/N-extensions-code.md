@@ -428,6 +428,11 @@ Conséquence : **aucune dépendance nouvelle** en X2 ; `npm run licenses` inchan
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-28T12:15Z — LIV-20260928-1220-N reçu (intégration, mission 2)
+- Chantier intégré (`ecedcf3`, `5ffd27f`) ; `origin/claude/cool-curie-c6snmd` = `5ffd27f` fusionnée. Migration
+  `extensions.0002_code` figée : toute évolution passe par une nouvelle migration.
+- Reste à faire : R4-N-1 à R4-N-3, puis mission 2 (lot X3 partie 1).
+
 ### 2026-09-28T11:45Z — relance 4 faite
 - Fait et vérifié : voir « Relance 4 — compte rendu » en fin de fiche.
 
