@@ -36,8 +36,10 @@ export interface ProviderDescriptor {
   id: string;
   label: string;
   capability: ProviderCapability;
-  /** Protocole de l'adaptateur (assistants) ; `null` pour une capacité seulement esquissée. */
+  /** Protocole de l'adaptateur d'assistant ; `null` pour une autre capacité. */
   protocol: AssistantProtocol | null;
+  /** Protocole de l'adaptateur de transcription (mission 2, D2-7) ; `null` pour une autre capacité ou un moteur conçu. */
+  transcriptionProtocol?: TranscriptionProtocol | null;
   /** Point d'accès proposé (modifiable) ; `null` : à saisir (ressource Azure, point générique). */
   defaultBaseUrl: string | null;
   auth: ProviderAuth;
@@ -210,49 +212,64 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     status: 'simulated',
     evidence: SIMULATED,
   },
-  // Transcription (lots P3, P4) : contrat esquissé seulement ; jamais activable tant qu'aucun moteur n'est testé.
+  // Transcription (mission 2, UC-31, R-31) : moteur local seulement « conçu » (aucun composant évalué : licence,
+  // taille, qualité en français) ; moteur externe par l'API « audio/transcriptions » compatible OpenAI, testé sur
+  // serveur simulé. Chaque envoi d'audio exige un accord tracé par le module `recordings` (D2-7).
   {
     id: 'transcription-local',
     label: 'Transcription locale (moteur à choisir)',
     capability: 'transcription',
     protocol: null,
+    transcriptionProtocol: null,
     defaultBaseUrl: null,
     auth: 'none',
     runsLocally: true,
     models: 'manual',
     requires: [],
-    compatibility: 'Lots P3 et P4 : moteur à évaluer (licence, taille, qualité en français) ; accord avant tout enregistrement, durées de conservation fixées par le responsable de l’espace, aucune par défaut (R-31).',
+    compatibility: 'Aucun moteur local n’est encore évalué (licence, taille des modèles, qualité en français) : conçu, jamais activable. Accord avant tout enregistrement ; conservation fixée par le responsable de l’espace, sans durée par défaut (R-31).',
     docsUrl: null,
     status: 'designed',
     evidence: null,
   },
   {
     id: 'transcription-external',
-    label: 'Transcription externe (service à choisir)',
+    label: 'Transcription externe (API compatible OpenAI, audio/transcriptions)',
     capability: 'transcription',
     protocol: null,
+    transcriptionProtocol: 'openai-audio',
     defaultBaseUrl: null,
     auth: 'api-key',
     runsLocally: false,
-    models: 'manual',
+    models: 'listed',
     requires: [],
-    compatibility: 'Lots P3 et P4 : accord distinct avant chaque envoi de l’audio à un moteur externe ; aucun envoi par défaut ; conservation fixée par le responsable de l’espace (R-31).',
-    docsUrl: null,
-    status: 'designed',
-    evidence: null,
+    compatibility: `Tout service qui déclare l’API « audio/transcriptions » compatible OpenAI ; adresse et modèle à saisir. Accord distinct avant chaque envoi de l’audio ; aucun envoi par défaut (R-31). ${TO_VERIFY}`,
+    docsUrl: 'https://developers.openai.com/api/reference/overview',
+    status: 'simulated',
+    evidence: 'tests/integration/recordings.test.ts',
   },
 ];
+
+/** Protocoles de transcription : API « audio/transcriptions » compatible OpenAI (envoi d'un fichier audio). */
+export const TRANSCRIPTION_PROTOCOLS = ['openai-audio'] as const;
+export type TranscriptionProtocol = (typeof TRANSCRIPTION_PROTOCOLS)[number];
 
 export function findProvider(id: string): ProviderDescriptor | undefined {
   return PROVIDER_CATALOG.find((p) => p.id === id);
 }
 
 /**
- * Contrat « transcription » (esquisse, lots P3 et P4 ; `docs/conception/FOURNISSEURS.md` §4.2) : audio en entrée,
- * segments horodatés, langue, locuteurs si disponibles, données envoyées déclarées. Aucune implémentation.
+ * Contrat « transcription » (mission 2, UC-31 ; `docs/conception/FOURNISSEURS.md` §4.2 ; D2-7) : audio en entrée,
+ * segments horodatés, langue, locuteurs si le moteur les donne, données envoyées déclarées. Étendu ici, jamais réécrit
+ * ailleurs. Le fichier n'est jamais désigné par un chemin libre : seulement par la référence d'un enregistrement du
+ * module `recordings`, qui délivre l'audio contre un accord tracé pour cet envoi.
  */
 export interface TranscriptionRequest {
-  audioPath: string;
+  /** Référence de l'enregistrement (module `recordings`). */
+  recordingId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  /** Langue demandée (code ISO 639-1), `null` : détection par le moteur. */
   language: string | null;
 }
 export interface TranscriptionSegment {
@@ -263,5 +280,9 @@ export interface TranscriptionSegment {
 }
 export interface TranscriptionResult {
   language: string | null;
+  /** Texte complet. */
+  text: string;
   segments: TranscriptionSegment[];
+  /** Modèle annoncé par la réponse, sinon celui demandé. */
+  model: string;
 }
