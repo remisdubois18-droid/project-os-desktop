@@ -823,6 +823,114 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     expect(r.run.sentChars).toBe(ex.assistant.requests[0]!.body.length);
   });
 
+  it('E45a : fichier remis contrôlé (modifié, lien hors du dossier, trop grand) : trois refus, rien envoyé', async () => {
+    const { symlinkSync, truncateSync } = await import('node:fs');
+    const { TRANSCRIPTION_MAX_UPLOAD_BYTES } = await import('../../src/core/providers/transcription');
+    await granted();
+    const e = await config('transcription-external');
+    const audioRequests = () => server.requests.filter((x) => x.path.endsWith('/audio/transcriptions')).length;
+    const before = audioRequests();
+    const session = (app as unknown as { requireSession(): { db: { get<T>(sql: string, ...p: unknown[]): T | undefined } } }).requireSession();
+    const attempt = async (alter: (abs: string) => void) => {
+      const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+      alter(join(wsDir, session.db.get<{ file_path: string }>('SELECT file_path FROM recordings WHERE id = ?', rec.id)!.file_path));
+      const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+      return app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true }).then(
+        () => 'envoyé',
+        (x: PosError) => `${x.code} ${x.message}`,
+      );
+    };
+    expect(await attempt((abs) => writeFileSync(abs, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, 8)])))).toBe('CONFLICT L’audio a changé depuis son import : rien n’a été envoyé.');
+    const outside = join(root, 'sources', 'dehors.wav');
+    writeFileSync(outside, readFileSync(audio));
+    expect(
+      await attempt((abs) => {
+        rmSync(abs);
+        symlinkSync(outside, abs);
+      }),
+    ).toBe('VALIDATION Audio hors du dossier des enregistrements de l’espace : refusé.');
+    expect(await attempt((abs) => truncateSync(abs, TRANSCRIPTION_MAX_UPLOAD_BYTES + 1))).toBe(
+      `VALIDATION L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`,
+    );
+    expect(server.uploads).toHaveLength(0);
+    expect(audioRequests() - before).toBe(0);
+  }, 60_000);
+
+  it('M2R6-M-3 : fichier audio introuvable à la remise : cause en donnée et dans la trace `failed`, jeton non consommé, rien envoyé', async () => {
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await config('transcription-external');
+    const file = join(wsDir, 'files', 'recordings', meetingId, `${rec.id}-comite.wav`);
+    // Remise directe d'un jeton valable après retrait du fichier du disque.
+    failBefore = true;
+    let pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+    failBefore = false;
+    rmSync(file);
+    await expect(direct('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: captured.at(-1)! })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      details: { cause: 'fichier audio introuvable' },
+    });
+    // Par l'écran : fichier retiré entre le jeton et la remise ; trace `failed` avec la cause exacte.
+    writeFileSync(file, readFileSync(audio));
+    pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    beforeTranscribe = async () => {
+      beforeTranscribe = null;
+      rmSync(file);
+    };
+    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const failed = (await app.call('history.list', { projectId, limit: 30 })).find((x) => x.entityKind === 'recording_transcript' && x.action === 'failed')!;
+    expect(failed.data).toMatchObject({ cause: 'fichier audio introuvable' });
+    expect((await app.call('recordings.meeting', { meetingId })).consents.filter((c) => c.kind === 'external_send').map((c) => c.used)).toEqual([false, false]);
+    expect(server.uploads).toHaveLength(0);
+  });
+
+  it('M2R6-M-4 : cause hors de la liste fermée du module (erreur imbriquée étrangère) : trace `failed` avec la cause générique', async () => {
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await config('transcription-external');
+    const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    beforeTranscribe = async () => {
+      beforeTranscribe = null;
+      throw new PosError('CONFLICT', 'Erreur étrangère.', { cause: 'Alice, 2026-10-01, clé sk-xyz' });
+    };
+    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+    const failed = (await app.call('history.list', { projectId, limit: 30 })).find((x) => x.entityKind === 'recording_transcript' && x.action === 'failed')!;
+    expect(failed.data).toMatchObject({ cause: 'échec de l’envoi ou du moteur' });
+  });
+
+  it('M2R6-M-5 : causes d’accord dans la trace `failed` (refus à la remise) : retiré, refusé, retiré ou refusé pendant l’envoi', async () => {
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await config('transcription-external');
+    const decide = (decision: 'granted' | 'refused' | 'withdrawn') => app.call('recordings.recordConsent', { meetingId, decision, participantsInformed: true });
+    const attempt = async (hook: () => Promise<void>) => {
+      const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+      beforeTranscribe = async () => {
+        beforeTranscribe = null;
+        await hook();
+      };
+      await app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true }).catch(() => undefined);
+    };
+    await attempt(async () => void (await decide('withdrawn')));
+    await decide('granted');
+    await attempt(async () => void (await decide('refused')));
+    await decide('granted');
+    await attempt(async () => void (await decide('withdrawn'), await decide('granted')));
+    await attempt(async () => void (await decide('refused'), await decide('granted')));
+    const causes = (await app.call('history.list', { projectId, limit: 100 }))
+      .filter((x) => x.entityKind === 'recording_transcript' && x.action === 'failed')
+      .map((x) => (x.data as { cause: string }).cause)
+      .reverse();
+    expect(causes).toEqual([
+      'accord d’enregistrement retiré',
+      'accord d’enregistrement refusé',
+      'accord d’enregistrement retiré pendant l’envoi',
+      'accord d’enregistrement refusé pendant l’envoi',
+    ]);
+    expect(server.uploads).toHaveLength(0);
+  });
+
   it('E13 bis (M2R1-M-2) : accord retiré pendant une extraction en une partie : réponse non conservée, aucune proposition', async () => {
     const { transcript } = await transcribed();
     const assistant = await config('openai');
