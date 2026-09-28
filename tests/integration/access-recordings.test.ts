@@ -1,7 +1,9 @@
 /**
  * Précisions d'accès des méthodes d'enregistrement de M (LIV-20260928-1355-K ; reprise de l'essai E25 de la revue
  * M2R2-M) en mode équipe : un compte qui lit et écrit sur le projet extrait les actions d'une transcription ; un compte
- * qui écrit sans lire est refusé sans qu'aucune demande parte vers l'assistant.
+ * qui écrit sans lire est refusé sans qu'aucune demande parte vers l'assistant. Relance 3 (M2R2-K-1, M2R2-K-3) :
+ * transcription en mode équipe (lecture seule, écriture seule : rien n'est envoyé) ; permission limitée à la réunion
+ * (objet) ou au type « réunion » : ses enregistrements et transcriptions sont couverts (crochet du module d'abord).
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,6 +12,7 @@ import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
+import type { PosError } from '../../src/core/contracts/errors';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 
 const KEY = 'sk-cle-SIMULEE-QXZW-0025';
@@ -27,12 +30,13 @@ afterEach(() => {
 
 const WS = { kind: 'workspace' } as const;
 
-it('mode équipe : lecture et écriture sur le projet → extraction ; écriture sans lecture → refus, rien n’est envoyé', async () => {
+async function setup() {
   root = mkdtempSync(join(tmpdir(), 'pos-access-rec-'));
   app = new BackendApp({ settingsDir: join(root, 'settings'), appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false, defaultWorkspacesDir: join(root, 'ws'), defaultUserName: 'Responsable', secrets: new MemorySecretStore() });
   await app.call('workspace.create', { directory: join(root, 'ws', 'espace'), name: 'Équipe' });
   const projectId = (await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
   const meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-10-01' })).meeting.id;
+  const otherMeetingId = (await app.call('meetings.schedule', { projectId, title: 'Revue', date: '2026-10-02' })).meeting.id;
   mkdirSync(join(root, 'sources'));
   const audio = join(root, 'sources', 'comite.wav');
   writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, 7)]));
@@ -59,10 +63,24 @@ it('mode équipe : lecture et écriture sur le projet → extraction ; écriture
     await app.call('access.assign', { accountId: acc.id, roleId: r.id, scope: { kind: 'project', projectId } });
     return acc;
   };
-  const lou = await role('Lecture et écriture', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }, { grant: { kind: 'nature', nature: 'write' }, scope: WS }], 'Lou');
-  const max = await role('Écriture seule', [{ grant: { kind: 'nature', nature: 'write' }, scope: WS }], 'Max');
+  return { projectId, meetingId, otherMeetingId, rec, engine, t, assistant, role };
+}
+
+const failure = (p: Promise<unknown>) =>
+  p.then(
+    () => null,
+    (e: PosError) => e,
+  );
+const READS: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: WS };
+const WRITES: AccessPermission = { grant: { kind: 'nature', nature: 'write' }, scope: WS };
+const chats = () => server.requests.filter((x) => x.path.endsWith('/chat/completions')).length;
+const audios = () => server.requests.filter((x) => x.path.endsWith('/audio/transcriptions')).length;
+
+it('mode équipe : lecture et écriture sur le projet → extraction ; écriture sans lecture → refus, rien n’est envoyé', async () => {
+  const { t, assistant, role } = await setup();
+  const lou = await role('Lecture et écriture', [READS, WRITES], 'Lou');
+  const max = await role('Écriture seule', [WRITES], 'Max');
   const input = { transcriptId: t.id, configId: assistant.id, targetTypeKey: 'action' };
-  const chats = () => server.requests.filter((x) => x.path.endsWith('/chat/completions')).length;
 
   // Lou : préparation et extraction permises (cibles résolues à la portée du projet), propositions créées.
   await app.call('access.selectAccount', { accountId: lou.id });
@@ -83,4 +101,71 @@ it('mode équipe : lecture et écriture sur le projet → extraction ; écriture
   console.info('[access] extraction par Max (écriture sans lecture) :', JSON.stringify(r));
   expect(r).not.toMatchObject({ ok: true, outcome: 'proposed' });
   expect(chats()).toBe(beforeMax);
+});
+
+it('transcription en mode équipe (M2R2-K-1) : lecture et écriture → envoi ; lecture seule, écriture seule → rien n’est envoyé', async () => {
+  const { rec, engine, role } = await setup();
+  const lou = await role('Lecture et écriture', [READS, WRITES], 'Lou');
+  const rem = await role('Lecture seule', [READS], 'Rémi');
+  const max = await role('Écriture seule', [WRITES], 'Max');
+  const send = { recordingId: rec.id, configId: engine.id };
+
+  await app.call('access.selectAccount', { accountId: lou.id });
+  const pv = await app.call('recordings.previewSend', send);
+  let a0 = audios();
+  await app.call('recordings.transcribe', { ...send, fingerprint: pv.fingerprint, consent: true });
+  expect(audios() - a0).toBe(1);
+
+  // Rémi prépare (lecture) mais ne transcrit pas : refus à l'appel, aucun audio envoyé.
+  await app.call('access.selectAccount', { accountId: rem.id });
+  expect(await failure(app.call('recordings.previewSend', send))).toBeNull();
+  a0 = audios();
+  expect((await failure(app.call('recordings.transcribe', { ...send, fingerprint: pv.fingerprint, consent: true })))?.code).toBe('FORBIDDEN');
+  expect(audios() - a0).toBe(0);
+
+  // Max : préparation refusée ; la transcription n'aboutit pas ; aucun audio envoyé.
+  await app.call('access.selectAccount', { accountId: max.id });
+  expect((await failure(app.call('recordings.previewSend', send)))?.code).toBe('FORBIDDEN');
+  a0 = audios();
+  expect(await failure(app.call('recordings.transcribe', { ...send, fingerprint: pv.fingerprint, consent: true }))).not.toBeNull();
+  expect(audios() - a0).toBe(0);
+});
+
+it('M2R2-K-3 : permission limitée à la réunion (objet) ou au type « réunion » → ses enregistrements et transcriptions ; une autre réunion → refus', async () => {
+  const { meetingId, otherMeetingId, rec, engine, t } = await setup();
+  const meetingType = (await app.call('items.get', { id: meetingId })).typeKey;
+  const owner = (await app.call('access.accounts')).find((x) => x.name !== 'Obé')!;
+  const scoped = async (name: string, scope: AccessPermission['scope']) => {
+    await app.call('access.selectAccount', { accountId: owner.id });
+    const acc = await app.call('access.createAccount', { name });
+    const r = await app.call('access.createRole', {
+      name: `Rôle ${name}`,
+      permissions: [
+        { grant: { kind: 'nature', nature: 'read' }, scope },
+        { grant: { kind: 'nature', nature: 'write' }, scope },
+      ],
+    });
+    await app.call('access.assign', { accountId: acc.id, roleId: r.id, scope: WS });
+    return acc;
+  };
+  const obe = await scoped('Obé', { kind: 'object', objectId: meetingId });
+  const tya = await scoped('Tya', { kind: 'type', typeKey: meetingType });
+  const autre = await scoped('Aut', { kind: 'object', objectId: otherMeetingId });
+  const calls = (): [string, () => Promise<unknown>][] => [
+    ['recordings.meeting', () => app.call('recordings.meeting', { meetingId })],
+    ['recordings.list', () => app.call('recordings.list', { meetingId })],
+    ['recordings.previewSend', () => app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id })],
+    ['recordings.transcript', () => app.call('recordings.transcript', { id: t.id })],
+    ['recordings.sendAllowed', () => app.call('recordings.sendAllowed', { transcriptId: t.id, consentId: rec.id })],
+  ];
+  for (const acc of [obe, tya]) {
+    await app.call('access.selectAccount', { accountId: acc.id });
+    for (const [label, fn] of calls()) {
+      // Permis par le contrôle d'accès (une validation du module, paramètre manquant par exemple, reste possible).
+      const e = await failure(fn());
+      expect(e?.code, `${acc.name} ${label}`).not.toBe('FORBIDDEN');
+    }
+  }
+  await app.call('access.selectAccount', { accountId: autre.id });
+  for (const [label, fn] of calls()) expect((await failure(fn()))?.code, `Aut ${label}`).toBe('FORBIDDEN');
 });

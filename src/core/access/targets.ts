@@ -19,6 +19,12 @@ export type TargetRule =
   | { kind: 'newItem'; project: string; type: string; title?: string; fields?: string }
   /** Paramètre = identifiant d'une entité quelconque : objet du noyau, sinon projet d'après l'historique. */
   | { kind: 'entity'; param: string }
+  /**
+   * Identifiant d'une entité tenue par un module (enregistrement, transcription ; décision M2R2-K-3) : la cible est
+   * d'abord demandée au module (crochet `resolveAccessTarget`, qui rend par exemple la réunion), puis à l'historique
+   * comme pour `entity`. Une permission limitée à l'objet ou au type rendu par le module couvre ainsi l'entité.
+   */
+  | { kind: 'moduleEntity'; param: string }
   /** Première règle qui s'applique (paramètre présent). */
   | { kind: 'firstOf'; rules: TargetRule[] }
   /**
@@ -89,6 +95,7 @@ function has(params: unknown, rule: TargetRule): boolean {
     case 'optionalProject':
     case 'item':
     case 'entity':
+    case 'moduleEntity':
       return typeof paramAt(params, rule.param) === 'string';
     case 'newItem':
       return typeof paramAt(params, rule.project) === 'string';
@@ -124,12 +131,13 @@ export function resolveTarget(rule: TargetRule, params: unknown, lookup: TargetL
       return typeKey ? { projectId: id, typeKey } : { projectId: id };
     }
     case 'item':
-    case 'entity': {
+    case 'entity':
+    case 'moduleEntity': {
       const id = paramAt(params, rule.param);
       if (typeof id !== 'string') return WORKSPACE_TARGET;
       const item = lookup.item(id);
       if (item) return { projectId: item.projectId, typeKey: item.typeKey, objectId: id, subject: item.subject };
-      if (rule.kind === 'entity') {
+      if (rule.kind !== 'item') {
         if (lookup.isProject(id)) return { projectId: id, objectId: id };
         const projectId = lookup.projectOfEntity(id);
         if (projectId) return { projectId, objectId: id };
@@ -186,12 +194,24 @@ export function resolveTarget(rule: TargetRule, params: unknown, lookup: TargetL
  * (`moduleTarget`) ; sinon la règle prudente (cible « espace », seule une permission sur tout l'espace s'applique).
  */
 export function resolveCallTarget(rule: TargetRule, method: string, params: unknown, lookup: TargetLookup): CallTarget {
+  // Entité tenue par un module : le module d'abord (M2R2-K-3), l'historique ensuite.
+  // Seul le paramètre de la règle est transmis : un autre identifiant ajouté à l'appel ne choisit pas la cible.
+  const id = rule.kind === 'moduleEntity' ? paramAt(params, rule.param) : undefined;
+  if (rule.kind === 'moduleEntity' && typeof id === 'string') {
+    const first = fromModule(method, { [rule.param]: id }, lookup);
+    if (first) return first;
+  }
   const target = resolveTarget(rule, params, lookup);
-  if (!target.unresolved || !lookup.moduleTarget) return target;
-  const found = lookup.moduleTarget(method, params);
-  if (!found) return target;
+  if (!target.unresolved) return target;
+  return fromModule(method, params, lookup) ?? target;
+}
+
+/** Cible rendue par le module qui connaît l'identifiant, ou `null` (aucun module, projet inconnu). */
+function fromModule(method: string, params: unknown, lookup: TargetLookup): CallTarget | null {
+  const found = lookup.moduleTarget?.(method, params);
+  if (!found) return null;
   if (found.projectId === null) return WORKSPACE_TARGET;
-  if (!lookup.isProject(found.projectId)) return target;
+  if (!lookup.isProject(found.projectId)) return null;
   const item = found.objectId ? itemTarget(found.objectId, lookup) : null;
   if (item && item.projectId === found.projectId) return item;
   return found.objectId ? { projectId: found.projectId, objectId: found.objectId } : { projectId: found.projectId };
@@ -212,6 +232,8 @@ export function targetRuleText(rule: TargetRule): string {
       return `projet (${rule.project}) et type (${rule.type}) de l’objet créé`;
     case 'entity':
       return `élément (${rule.param}) et son projet`;
+    case 'moduleEntity':
+      return `élément (${rule.param}) : objet rattaché selon son module (réunion), sinon son projet`;
     case 'firstOf':
       return rule.rules.map(targetRuleText).join(' ou ');
     case 'path':

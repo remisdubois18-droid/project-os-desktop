@@ -4,9 +4,11 @@
  * Rien n'est activé pour un espace individuel. Aucune donnée métier n'est envoyée ; le jeton n'est jamais écrit dans
  * l'espace, l'historique, la sauvegarde ou l'export.
  */
+import { request as httpRequest } from 'node:http';
+import { Readable } from 'node:stream';
 import type { SyncHostingProfile, SyncHostingProfileFacts, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
 import { PosError } from '../../../core/contracts/errors';
-import { checkEndpoint, destinationLabel, originOf } from '../../../core/providers/endpoint';
+import { checkEndpoint, destinationLabel, isLoopbackHost, originOf } from '../../../core/providers/endpoint';
 import { bindSecret, readBoundSecret, SECRET_OTHER_ADDRESS } from '../../../core/providers/secret-binding';
 import { PROVIDER_STATUS_LABELS } from '../../../core/providers/status';
 import { boundedFetch, scrubSecrets, TransportError } from '../../../core/providers/transport';
@@ -55,36 +57,69 @@ interface PointRow {
 
 type FetchFn = Parameters<typeof boundedFetch>[0];
 
-/** Littéraux de boucle locale acceptés en http (revue M2R1-K-2) : jamais un nom `*.localhost`, envoyé au résolveur. */
-export function isLiteralLoopback(hostname: string): boolean {
-  const h = hostname.toLowerCase();
-  return h === 'localhost' || h === '[::1]' || h === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
-}
-
 export const POINT_HTTPS_REQUIRED = 'HTTPS exigé hors de ce poste : le jeton ne part jamais en clair (http seulement vers localhost, 127.x.x.x ou [::1]).';
 
 /**
  * Contrôle de l'adresse du point (M2-K-2, M2R1-K-2, M2R1-K-3) : règles communes de `checkEndpoint` (M, lecture seule),
- * puis http seulement vers un littéral de boucle locale, avec un message propre au point.
+ * puis http seulement vers « ce poste », avec un message propre au point. « Ce poste » = règle unique `isLoopbackHost`
+ * de M (décision M2R2-K-5, registre) : `localhost`, `127.x.x.x`, `[::1]` ; jamais un nom `*.localhost`.
  */
 export function checkPointEndpoint(url: string): ReturnType<typeof checkEndpoint> {
   const c = checkEndpoint(url, true);
   const problems = [...c.problems];
-  let hostname = '';
-  try {
-    hostname = new URL(url.trim()).hostname;
-  } catch {
-    /* déjà signalé par checkEndpoint */
-  }
-  if (c.url && c.insecure && !isLiteralLoopback(hostname)) problems.push(POINT_HTTPS_REQUIRED);
-  return { ...c, loopback: c.loopback && isLiteralLoopback(hostname), ok: problems.length === 0, problems };
+  if (c.url && c.insecure && !c.loopback) problems.push(POINT_HTTPS_REQUIRED);
+  return { ...c, ok: problems.length === 0, problems };
 }
+
+/**
+ * Liaison en clair vers le nom `localhost` (décision M2R2-K-2) : aucune résolution de nom, la connexion va à
+ * `127.0.0.1` ; l'en-tête `Host` reste celui de l'adresse saisie. `null` si l'adresse n'est pas dans ce cas.
+ */
+export function plainLocalhostTarget(url: string): { host: string; port: number; path: string; hostHeader: string } | null {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'http:' || u.hostname.toLowerCase() !== 'localhost') return null;
+  return { host: '127.0.0.1', port: u.port ? Number(u.port) : 80, path: `${u.pathname}${u.search}`, hostHeader: u.host };
+}
+
+/**
+ * Requête en clair vers `localhost` par `127.0.0.1` (le `fetch` du poste ne permet pas de garder l'en-tête `Host`) ;
+ * même forme que `fetch` pour que `boundedFetch` (M) borne l'échange (délai, taille, aucune redirection suivie).
+ */
+export const plainLocalhostFetch: FetchFn = (url, init) =>
+  new Promise((resolve, reject) => {
+    const t = plainLocalhostTarget(url);
+    if (!t) {
+      reject(new TypeError('Adresse hors du cas « localhost en clair ».'));
+      return;
+    }
+    const req = httpRequest({ host: t.host, port: t.port, path: t.path, method: init.method, headers: { ...init.headers, host: t.hostHeader }, signal: init.signal }, (res) => {
+      resolve({
+        status: res.statusCode ?? 0,
+        headers: {
+          get: (name: string) => {
+            const v = res.headers[name.toLowerCase()];
+            return v === undefined ? null : Array.isArray(v) ? v.join(', ') : String(v);
+          },
+        },
+        body: Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>,
+      });
+    });
+    req.on('error', (e) => reject(Object.assign(new TypeError('fetch failed'), { cause: e })));
+    if (init.body !== undefined) req.write(init.body);
+    req.end();
+  });
 
 export class SyncService {
   constructor(
     private readonly s: WorkspaceSession,
     private readonly secrets: SecretStore,
     private readonly fetchFn: FetchFn = fetch as unknown as FetchFn,
+    private readonly localhostFetch: FetchFn = plainLocalhostFetch,
   ) {}
 
   /** Clé du jeton de ce poste pour cet espace (coffre du poste, vue `sync/…`). */
@@ -206,7 +241,9 @@ export class SyncService {
     const scrub = (t: string) => scrubSecrets(t, [bound.secret]);
     const sentAt = Date.now();
     try {
-      const res = await boundedFetch(this.fetchFn, { method: 'GET', url: `${check.url}/v1/health`, headers: { authorization: `Bearer ${bound.secret}`, accept: 'application/json' } }, { timeoutMs: 10_000, maxBytes: 16 * 1024 });
+      const target = `${check.url}/v1/health`;
+      const via = plainLocalhostTarget(target) ? this.localhostFetch : this.fetchFn;
+      const res = await boundedFetch(via, { method: 'GET', url: target, headers: { authorization: `Bearer ${bound.secret}`, accept: 'application/json' } }, { timeoutMs: 10_000, maxBytes: 16 * 1024 });
       if (res.status === 401 || res.status === 403) return { ok: false, message: 'Le point refuse ce jeton : vérifiez-le auprès de la personne qui l’administre.', protocol: null, clockOffsetMs: null };
       if (res.status === 429) return { ok: false, message: 'Trop d’essais refusés : le point bloque temporairement ce poste.', protocol: null, clockOffsetMs: null };
       if (res.status !== 200) return { ok: false, message: scrub(`Réponse inattendue du point (HTTP ${res.status}).`), protocol: null, clockOffsetMs: null };
