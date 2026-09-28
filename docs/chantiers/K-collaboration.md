@@ -372,3 +372,66 @@ K-3 à K-5 sont **de la conception seulement**.
   cette fiche, `docs/coordination/README.md`, RC-01 à RC-04, revue du moment A (NOUVEAU-KLMN-1 à 14),
   `docs/conception/COLLABORATION.md`, dispatcher, `types.ts`, `api-guard.test.ts`, session, coffre du poste.
 - Reste à faire : ADR proposées, lot C1 (contrat, logique pure, migrations, audit), lot C2 (garde, écrans, e2e).
+
+### 2026-09-28T08:00Z — Lot C1 (contrat, logique pure, migration, audit) — commit `000cadb`
+
+- Fait : contrat `access.*` (19 méthodes) ; `src/core/access/` (catalogue déduit, précisions des 176 méthodes
+  existantes, règle par défaut, portées, décision expliquée, aperçu, préréglages) ; module `access` (migration
+  `access.0001_initial`, service, audit, anti-blocage, crochet `guardApi`).
+- Vérifié : `npx vitest run` complet — 744 tests existants inchangés et verts avant ajout des tests de K ; tests de K
+  21 verts. Défaut trouvé et corrigé par le test d'anti-blocage : l'état en mémoire survivait à une transaction
+  annulée (écriture désormais toujours suivie d'une relecture).
+
+### 2026-09-28T08:10Z — Lot C2 (écrans, e2e) — commit `8c4b9be`
+
+- Fait : section « Membres et rôles » ; e2e `tests/e2e/access.spec.ts`. Binaire Electron absent après `npm ci`
+  (téléchargement non fait) : installé par `node node_modules/electron/install.js` (aucune dépendance changée).
+- Vérifié : e2e vert (Electron réel, Linux, `--no-sandbox` du harnais). Deux défauts vus par l'e2e et corrigés :
+  refus parasites tracés au changement de compte (onglets d'administration et catalogue relus par la notification).
+
+### 2026-09-28T08:30Z — Fin de mission
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`e6e3490`, documents seulement) ; `npm run verify` vert ; contrôle des
+  chevauchements ; fusion d'essai avec L, M, N ; compte rendu ci-dessous.
+
+## Compte rendu final (mission 1, lots C1 et C2) — 2026-09-28
+
+**UC couverts** : UC-36 (comptes, rôles, droits ; mode individuel sans annuaire) — **intégré sur la branche, vérifié
+sous Linux** (tests d'intégration sur les API réelles et e2e Electron) ; **non vérifié sous Windows**. UC-37 : audit
+des droits dans l'historique existant (lisibilité du journal : K-1). UC-42 : décisions techniques seulement
+(ADR-K3 à K-5), aucune réplication.
+
+**Résultats attendus de la fiche** : 1) mode individuel inchangé — les 744 tests existants passent sans modification ;
+2) passage en équipe, comptes, rôles créés ou copiés des préréglages puis modifiés, attributions par espace ou par
+projet, refus par défaut, refus expliqué et tracé, aperçu avec le « pourquoi » — vérifiés ; 3) toute méthode figure au
+catalogue sans modification du cœur — vérifié (test d'une méthode ajoutée ; fusion d'essai avec L, M, N : 217
+méthodes, 22 méthodes de M et N sous la règle par défaut, protégées) ; 4) ADR proposées K1 à K5 rédigées.
+
+**Fichiers modifiés** (tous attribués) : `src/core/contracts/api/access.ts` ; `src/core/access/{catalog,targets,
+decision,presets,index}.ts` ; `src/backend/modules/access/{index,migrations,service}.ts` ;
+`src/renderer/features/access/{index.tsx,MembersPage.tsx,RoleEditor.tsx,PermissionsTable.tsx,access.css}` ;
+`tests/unit/access.test.ts` (11) ; `tests/integration/access.test.ts` (10) ; `tests/e2e/access.spec.ts` (1) ; cette fiche.
+
+**Commandes et résultats** (Linux, conteneur Cloud, 2026-09-28) :
+- `npm run verify` après fusion de la coordination `e6e3490` : typecheck et frontières conformes ; contrôle statique
+  des chevauchements « aucun chevauchement » ; vitest **765 réussis**, 4 ignorés (dont 21 de K) ; Playwright
+  **51 réussis** (dont `access.spec.ts`).
+- `node scripts/controle/check-overlaps.mjs --chantier K` (après `git fetch` de L, M, N) : 0 bloquant ; à examiner :
+  `DECISION_LABELS` (renommé `ACCESS_DECISION_LABELS`, local au fichier) et `scopeText` chez N (K-7).
+- Fusion d'essai K + L + M + N (copie isolée, supprimée ensuite) : aucun conflit, `tsc` propre, vitest **879
+  réussis**.
+- `npm run licenses` : non exécuté — aucune dépendance ajoutée ni modifiée.
+
+**Limites** :
+- **Contrôle local** : il guide et trace ; il ne protège pas contre une personne qui accède directement aux fichiers
+  de l'espace ; le choix du compte n'est pas authentifié (écrit dans l'écran et dans `access.status`).
+- Listes de l'espace non filtrées selon les droits (K-4) ; identifiants secondaires résolus à l'espace (K-3) ;
+  écritures internes des services non recontrôlées objet par objet (K-5).
+- Refus identiques répétés en moins d'une minute : un seul événement, le suivant compte les répétitions ; un refus dans
+  un appel imbriqué d'une transaction annulée n'est pas conservé.
+- Compte courant non affiché dans le cadre de l'espace (K-2) ; types d'événements `access_*` sans libellé (K-1).
+- Masquage des boutons interdits dans les autres écrans : hors mission (le refus s'affiche par le bandeau commun).
+- Windows : rien de ce lot n'y est vérifié.
+
+**Décisions encore ouvertes** : K-1 à K-7 (coordination) ; ADR-K1 à K-5 à consigner ; du propriétaire : aucune
+nouvelle (R-22 reste ouverte pour l'hébergement cloud ; le rattachement ressources ↔ comptes, R-12, reste ouvert).
