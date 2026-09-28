@@ -354,7 +354,9 @@ export function catalogEntries(rules: Map<string, CapabilityRule>): CapabilityEn
     nature: rule.nature,
     group: rule.group,
     groupLabel: groupLabel(rule.group),
-    scopeText: rule.anyScope ? `${targetRuleText(rule.target)} (accordée par une permission sur n’importe quelle portée)` : targetRuleText(rule.target),
+    scopeText:
+      (rule.anyScope ? `${targetRuleText(rule.target)} (accordée par une permission sur n’importe quelle portée)` : targetRuleText(rule.target)) +
+      (rule.sources?.length ? ` ; fichier source (${rule.sources.join(', ')}) : couvert par une lecture de l’élément dont il dépend, ou hors de l’espace` : ''),
     status: rule.status,
     ...(rule.always ? { alwaysReason: rule.always } : {}),
   }));
