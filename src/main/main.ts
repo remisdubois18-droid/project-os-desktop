@@ -7,7 +7,9 @@ import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp } from '../backend/app/backend-app';
 import { FileSecretStore, safeStorageCipher } from '../backend/app/secrets';
+import { registerExtensionHost } from '../backend/modules/extensions/host-port';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
+import { createExtensionHost } from './extension-host';
 import { createShellHandlers } from './shell-handlers';
 
 const APP_NAME = 'Project OS';
@@ -21,6 +23,8 @@ app.commandLine.appendSwitch('lang', 'fr');
 
 let mainWindow: BrowserWindow | null = null;
 let backend: BackendApp | null = null;
+/** Hôte isolé des extensions à code (chantier N, demande N-1) : sans lui, toute exécution échoue explicitement. */
+let extensionHost: ReturnType<typeof createExtensionHost> | null = null;
 
 function send<E extends keyof AppEventMap>(event: E, payload: AppEventMap[E]): void {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC_EVENT_CHANNEL, { event, payload });
@@ -109,6 +113,8 @@ function createWindow(): void {
   });
   mainWindow.on('closed', () => {
     mainWindow = null;
+    // Les fenêtres cachées des exécutions isolées ne doivent ni survivre à l'interface ni empêcher la fermeture.
+    extensionHost?.dispose();
   });
   if (DEV_URL) void mainWindow.loadURL(DEV_URL);
   else void mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
@@ -154,6 +160,8 @@ if (!app.requestSingleInstanceLock()) {
       secrets: new FileSecretStore(join(app.getPath('userData'), 'secrets.json'), safeStorageCipher(safeStorage, process.platform)),
     });
     const b = backend;
+    extensionHost = createExtensionHost();
+    registerExtensionHost(b, extensionHost);
     b.registerHandlers(
       createShellHandlers(
         () => mainWindow,
@@ -183,6 +191,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', (event) => {
+    extensionHost?.dispose();
     const b = backend;
     if (!b) return;
     if (b.isOpening && !shuttingDown) {

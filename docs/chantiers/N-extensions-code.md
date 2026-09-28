@@ -73,6 +73,40 @@
 Hors mission : écritures, fichiers choisis, réseau déclaré, points d'extension de l'interface (X3) ; octroi par rôles
 (avec K) ; revue indépendante de sécurité et recette Windows (X4).
 
+## Mission 2 (UC-38) — lot X3, partie 1 : écritures en propositions, fichiers choisis, hôtes réseau
+
+Moment A du 2026-09-28 : `docs/chantiers/controle/revue-2026-09-28-moment-A-missions2-KLMN.md` (décisions D2-1 à
+D2-10 de la coordination, choix techniques réversibles ; revues publiées dans `docs/chantiers/controle/revues/`).
+Préalables : relance 3 intégrée ; K intégré avant le point 4 ; M intégré (`e716b89` : `boundedFetch`, `checkEndpoint`).
+Fichiers : ceux de la mission 1.
+
+1. **`data.write`** : **propositions de création** seulement (D2-8, A2c-2), par `proposals.create` (mécanisme du
+   noyau) appelé par le dispatcher (`ctx.app.call`, D2-6), sous le contrôle d'accès de K ; `sourceKind`
+   (`extension`) et `sourceId` fixés par le courtier, jamais par l'extension ; modification, transition et
+   suppression refusées avec un message clair ; aucune autre forme de proposition dans le module Extensions ; libellé
+   et description de `data.write` alignés ; application par politique hors mission (EC-47).
+2. **`files.choose`** : par la méthode existante `shell.chooseFile` (aucun nouveau dialogue) ; contenu remis en lecture
+   seule, borné ; chemins contrôlés avec `src/backend/util/paths.ts` ; libellé de la permission aligné (« Lire »).
+3. **`network.hosts`** : hôtes déclarés et accordés ; adresse analysée par `checkEndpoint`, `originOf`, `hostOf`
+   (`src/core/providers/endpoint.ts`, M, lecture seule), normalisée (IDN, port) ; HTTPS seulement ; boucle locale,
+   adresses privées, de lien local et `169.254.169.254` refusées sauf déclaration explicite, **sur l'adresse résolue**
+   (fonction `fetchFn` de `boundedFetch`, contre le changement d'adresse DNS) ; aucun identifiant ambiant ; messages
+   passés par `scrubSecrets` ; requêtes faites par le processus principal avec `boundedFetch` ; tracées. La
+   classification des adresses privées et de lien local est écrite dans **un seul** fichier du module Extensions.
+4. **Plafond** : l'accord actuel reste contenu dans le plafond de `setPolicy`, vérifié par `scopeContains` de K
+   (lecture seule), jamais par une logique propre.
+5. Suffixes des modèles lus par `templateExtensions()` de L ; **L-5** (REP) : `documents.inspectFile` rend `unreadable`
+   (`part`, `reason`, `metadata`) et la remarque `unreadable_part` ; le plan d'extension les affiche, ou écarte la
+   remarque s'il affiche déjà `unreadable`.
+6. **Mode équipe** (D2-9, R-29 déléguée) : accords de la mission 2 au niveau de l'espace, comme X2 ; l'écran d'accord
+   affiche « accord valable pour tous les postes de l'espace » ; l'écran de politique dit que le courtier ne peut pas
+   vérifier qu'une extension qui a le réseau n'utilise pas d'IA (D-08).
+
+- **Hors mission** : application par politique (EC-47), accord propre au poste (EC-46), `ui.panel`, `schedule`, X4.
+- **Critères** : tests du plan de sécurité §4 applicables à X3 (écriture refusée hors accord, proposition créée, hôte non
+  déclaré refusé, adresse privée refusée y compris après résolution, fichier hors choix refusé) ; parcours isolé rejoué
+  en utilisateur non root par la coordination ; `npm run verify` et `npm run licenses` ; aucune diffusion avant X4.
+
 ## Fichiers attribués (seuls modifiables)
 
 - Module Extensions (transfert) : `src/core/contracts/api/extensions.ts`, `src/core/extensions/**`,
