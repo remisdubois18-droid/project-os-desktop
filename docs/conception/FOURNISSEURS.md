@@ -16,8 +16,14 @@ décrit en section 2. Aucun fournisseur n'est imposé ; la liste de la section 4
   n'est jamais affiché fonctionnel**.
 - **R-04** : engager l'**audio et la transcription**. Ne pas figer un fournisseur. **Précisé partiellement le
   2026-09-28 (R-23)** : transcription **locale et externe, au choix** ; moteurs substituables et réglages de
-  confidentialité. **Encore en clarification, non confirmés** : accord avant enregistrement et avant envoi externe ;
-  durée de conservation.
+  confidentialité. **Précisé le 2026-09-28 (R-31)** : accord **avant de commencer l'enregistrement** et accord
+  **distinct avant tout envoi de l'audio à un moteur externe** ; choix **tracés** ; informations utiles **visibles**
+  pour les personnes concernées ; **espace de réglages** où le **responsable de l'espace** définit **séparément** les
+  durées de conservation de l'audio et de la transcription, puis les consulte et les applique ; durées personnalisées
+  conformes aux obligations applicables et **justifiées par la finalité** ; **aucun « minimum légal » universel codé** ;
+  l'application aide au paramétrage sans prétendre garantir seule la conformité de tous les secteurs ; **aucun
+  enregistrement ni envoi externe par défaut** ; l'accord de l'utilisateur de Project OS ne remplace pas les
+  obligations envers les participants enregistrés.
 - **R-19** : application **complète sans IA obligatoire** ; assistants **facultatifs**, intégration « prête à
   brancher », **fournisseur choisi par l'utilisateur**. **Précisé le 2026-09-28 (R-27)** : « les plus connus » ; aucune
   version de modèle figée (liste dynamique si possible, saisie explicite en complément, matrice de capacités) ; réglage
@@ -106,15 +112,33 @@ Le catalogue est une liste de départ, pas une limite ; son ordre de réalisatio
 standards d'abord (un standard couvre plusieurs outils). Pour la sortie (R-30) : plateforme extensible et catalogue
 initial **vérifié**, pas l'ensemble des outils existants.
 
-### 4.2 Audio et transcription (R-04, R-23 partielle)
+### 4.2 Audio et transcription (R-04, R-23, R-31)
 
 Enregistrement local facultatif et visible (UC-30) ; transcription par un **moteur substituable** choisi par
 l'utilisateur : **local** (sans envoi) **ou externe** (avec envoi annoncé), confirmé le 2026-09-28. Contrat commun
 aux moteurs (audio en entrée, segments horodatés, langue, locuteurs si disponibles, erreurs, données envoyées
 déclarées). **Réglages de confidentialité** : moteur, envoi externe autorisé ou non, accord requis, durée de
-conservation de l'audio et de la transcription. Tant que l'accord et la conservation ne sont pas décidés (R-23, en
-clarification) : valeurs par défaut les plus prudentes (rien d'enregistré ni d'envoyé sans action explicite, aucune
-suppression automatique, cohérent avec R-14) et aucune règle présentée comme une décision du propriétaire. Candidats à
+conservation de l'audio et de la transcription. Règles décidées le 2026-09-28 (R-31, section 1) ; mise en œuvre
+proposée (choix réversibles de la coordination) :
+
+- **Accord d'enregistrement** : demandé à l'utilisateur qui lance l'enregistrement, pour une réunion donnée, après
+  affichage des informations (finalité, moteur prévu, conservation en vigueur, personnes à informer) ; rien n'est
+  enregistré sans cet accord ; l'enregistrement en cours reste visible.
+- **Accord d'envoi externe** : distinct, demandé **à chaque envoi** à un moteur externe (fournisseur, données
+  envoyées, localisation si le fournisseur la déclare) ; un moteur local n'envoie rien.
+- **Traçabilité** : chaque accord, refus, envoi et application de la conservation est un événement d'historique
+  (qui, quand, pour quelle réunion, avec quels réglages).
+- **Informations aux personnes concernées** : notice que l'organisation rédige et adapte ; l'application en fournit
+  les champs (finalité, responsable, conservation, moteur interne ou externe, contact), l'affiche avec la réunion et
+  rappelle qu'elle doit être communiquée aux participants ; elle n'en fournit pas le texte juridique.
+- **Conservation** : deux réglages distincts (audio, transcription), **sans durée par défaut** (« non définie »,
+  rappel au responsable) ; justification associée à chaque durée ; application **explicite** avec aperçu de ce qui sera
+  supprimé et trace ; application automatique seulement si le responsable l'active ; aucune valeur réglementaire
+  codée ; l'écran rappelle que les obligations dépendent de l'usage et du secteur.
+- **Responsable de l'espace** : compte qui détient la capacité « régler et appliquer la conservation » du catalogue
+  des permissions (chantier K) ; aucun rôle imposé ; en mode individuel, le propriétaire de l'espace.
+
+Candidats à
 évaluer (licences, taille des modèles, qualité en français) sans en figer aucun. Le résumé ou l'extraction d'actions
 par une IA produisent des propositions (D-08).
 
@@ -147,9 +171,10 @@ toute API compatible.
 |---|---|---|
 | P1 | Contrats de capacités et registre de fournisseurs ; coffre des secrets ; politique et permissions des écritures (section 3.1) ; écran de choix et de consentement | ce document |
 | P2 | Connecteurs d'outils : transport réseau, serveurs simulés de test, premiers connecteurs du catalogue (standards d'abord) | P1 (R-26 répondue) |
-| P3 | Audio : enregistrement local, réglages de confidentialité (valeurs d'accord et de conservation ouvertes) | P1 ; R-23 pour les valeurs définitives |
+| P3 | Audio : enregistrement local, accords tracés, notice aux participants, réglages de conservation consultables et appliqués (section 4.2) | P1 (R-23, R-31 répondues) ; capacité de conservation au catalogue de K |
 | P4 | Transcription : un moteur local et un moteur externe, substituables | P3 (choix du moteur confirmé, R-23) |
 | P5 | Assistants : contrat, adaptateurs par protocole, liste de modèles, test de connexion, matrice de capacités, propositions validées | P1 (R-27 répondue) |
 
-**Relance nécessaire** : chantier « Fournisseurs » (P1, puis P2 et P5 ; P3 et P4 avec des valeurs prudentes par
-défaut). Aucun de ces lots n'est commencé au 2026-09-28.
+**Relance nécessaire** : chantier « Fournisseurs » (P1, puis P2 et P5 ; P3 et P4 selon R-31). État au 2026-09-28 vers
+09:4xZ : P1, P2 et P5 livrés sur la branche du chantier M (mission 1), non intégrés (relance 1 en cours) ; P3 et P4
+non commencés.
