@@ -88,7 +88,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
   { key: 'pdf', extensions: ['.pdf'], label: 'PDF', family: 'pdf', origin: 'sortie commune aux deux suites', lot: 'FMT-4', expected: [docs(null, 3, null, 3)], note: 'export de tout document, prévisualisation fidèle (convertisseur facultatif)' },
 
   /* ------------------------------------------------------------ Produits vendus à part (§3.5, R-20) */
-  { key: 'mpp', extensions: ['.mpp', '.mpx'], label: 'Planification de projet (et XML de projet)', family: 'project', origin: 'produit à part', lot: 'FMT-6', expected: [imports(2), docs(null, 1, null, 2)], note: 'import des tâches, dates, dépendances, ressources ; aperçu ; export en XML de projet' },
+  { key: 'mpp', extensions: ['.mpp', '.mpx'], label: 'Planification de projet (et XML de projet)', family: 'project', origin: 'produit à part', lot: 'FMT-6', expected: [imports(2), docs(null, 1, null, 2)], note: 'import des tâches, dates, dépendances et ressources (import de projets) ; aperçu et export en XML de projet (module Documents)' },
   { key: 'vsdx', extensions: ['.vsdx', '.vsd'], label: 'Diagramme', family: 'diagram', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 3, null, 2)], note: 'import comme pièce ; export du graphe des dépendances' },
   { key: 'one', extensions: ['.one'], label: 'Bloc-notes', family: 'notes', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 1, null, null)], note: 'formats d’échange à évaluer' },
   { key: 'pub', extensions: ['.pub'], label: 'Publication', family: 'publication', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 3, null, 3)], note: 'import comme pièce, aperçu par conversion, export en PDF' },

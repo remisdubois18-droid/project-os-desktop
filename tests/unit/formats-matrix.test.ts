@@ -25,21 +25,24 @@ const tmp = mkdtempSync(join(tmpdir(), 'formats-matrix-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 /**
- * Exécute les fichiers de preuve dans un processus Vitest séparé (rapport JSON) et rend, par fichier, les titres des
- * tests PASSÉS : une marque dans un test ignoré (`skip`, `skipIf`), « à faire » (`todo`), en échec ou non exécuté
- * (`only` ailleurs) ne prouve rien. La marque doit figurer dans le titre du test lui-même, pas dans celui d'un bloc
+ * Exécute les fichiers de preuve dans un processus Vitest séparé (rapporteur `tests/fixtures/formats/proof-reporter.mjs`)
+ * et rend, par fichier, les titres des tests PASSÉS : une marque dans un test ignoré (`skip`, `skipIf`), « à faire »
+ * (`todo`), en échec, en mode `fails` ou non exécuté (`only` ailleurs) ne prouve rien. La marque doit figurer dans le titre du test lui-même, pas dans celui d'un bloc
  * `describe`. Les preuves sont donc des tests Vitest (`tests/unit`, `tests/integration`).
  */
 function runProofFiles(files: string[], root = ROOT, extra: string[] = []): Map<string, string[]> {
   const out = join(tmp, `preuves-${Math.random().toString(36).slice(2)}.json`);
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST') && !k.startsWith('UPDATE_FORMATS_')));
-  const r = spawnSync(process.execPath, [join(ROOT, 'node_modules', 'vitest', 'vitest.mjs'), 'run', ...extra, ...files, '--reporter=json', `--outputFile=${out}`], { cwd: root, env, encoding: 'utf8' });
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST') && !k.startsWith('UPDATE_FORMATS_'))), FORMATS_PROOF_REPORT: out };
+  const reporter = join(ROOT, 'tests', 'fixtures', 'formats', 'proof-reporter.mjs');
+  const r = spawnSync(process.execPath, [join(ROOT, 'node_modules', 'vitest', 'vitest.mjs'), 'run', ...extra, ...files, `--reporter=${reporter}`], { cwd: root, env, encoding: 'utf8' });
   if (!existsSync(out)) throw new Error(`Exécution des preuves impossible : ${r.stderr ?? r.error}`);
-  const report = JSON.parse(readFileSync(out, 'utf8')) as { testResults: { name: string; assertionResults: { title: string; status: string }[] }[] };
+  const tests = JSON.parse(readFileSync(out, 'utf8')) as { file: string; name: string; state: string; fails: boolean; mode: string }[];
   const passed = new Map<string, string[]>();
-  for (const f of report.testResults) {
-    const rel = relative(root, f.name).split(sep).join('/');
-    passed.set(rel, f.assertionResults.filter((a) => a.status === 'passed').map((a) => a.title));
+  for (const t of tests) {
+    const rel = relative(root, t.file).split(sep).join('/');
+    if (!passed.has(rel)) passed.set(rel, []);
+    // Passé, exécuté normalement : un test `it.fails` (réussi parce que son corps échoue) ne prouve rien (R1-L-4).
+    if (t.state === 'passed' && !t.fails && t.mode === 'run') passed.get(rel)!.push(t.name);
   }
   return passed;
 }
@@ -62,7 +65,7 @@ describe('déclarations et preuves (formats:matrice)', () => {
   );
 
   it(
-    'contrôle des preuves : une marque dans un test ignoré, « à faire », en échec ou dans un titre de bloc ne compte pas',
+    'contrôle des preuves : une marque dans un test ignoré, « à faire », en échec, en mode `fails` ou dans un titre de bloc ne compte pas',
     () => {
       const dir = mkdtempSync(join(tmp, 'neg-'));
       writeFileSync(join(dir, 'vitest.config.mjs'), "export default { test: { include: ['**/*.test.ts'] } };\n");
@@ -75,6 +78,7 @@ describe('déclarations et preuves (formats:matrice)', () => {
           "it.todo('à faire (formats:x:generate)');",
           "it('en échec (formats:x:generate)', () => { expect(1).toBe(2); });",
           "describe('bloc (formats:x:export)', () => { it('sans marque', () => {}); });",
+          "it.fails('échec attendu (formats:x:export)', () => { expect(1).toBe(2); });",
           "it('réel (formats:x:import)', () => {});",
         ].join('\n'),
       );

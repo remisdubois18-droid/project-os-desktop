@@ -7,15 +7,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
-import { odtAdapter } from '../../src/backend/modules/documents/odt';
+import { ODF_WRITE, odtAdapter } from '../../src/backend/modules/documents/odt';
+import { writeEntries } from '../../src/backend/modules/documents/package';
 import type { PosError } from '../../src/core/contracts/errors';
 import { writeDocx } from '../fixtures/documents/docx-builder';
-import { findOdfActiveContent } from '../../src/core/documents/active-content';
+import { findOdfActiveContent, internalHref, type PackagePart } from '../../src/core/documents/active-content';
 import { anonymizePart, findIdentifyingMetadata } from '../../src/core/documents/library';
 import { inspectOdfPart, MISSING_STYLE, odfCommentTexts, odfNestedTexts, odfParagraphTexts, OdfRenderer, odfTextNodes, readOdfControls, tagOfBookmark } from '../../src/core/documents/odf';
 import { summarizeInspection, type PartInspection, type RenderModel } from '../../src/core/documents/wordml';
 import { parseXml, serializeNode, serializeXml } from '../../src/core/documents/xml';
-import { contentXml, identifyingMeta, setBookmarkText, stylesXml, tp, writeOdt } from '../fixtures/formats/odf-builder';
+import { contentXml, identifyingMeta, odtEntries, setBookmarkText, stylesXml, tp, writeOdt, writeZip, zipEntries } from '../fixtures/formats/odf-builder';
 
 const inspect = (...xml: string[]) => {
   const acc: PartInspection = { slots: new Map(), malformed: [] };
@@ -148,7 +149,7 @@ describe('ODF : contenu actif et métadonnées (formats:odt:import, formats:odt:
 
 /** Partie `content.xml` (ou `styles.xml`) déclarant les espaces de noms ODF, avec un corps donné. */
 const part = (body: string, name = 'content.xml') => ({ name, text: contentXml(body) });
-const scan = (...parts: { name: string; text?: string }[]) => findOdfActiveContent(parts);
+const scan = (...parts: PackagePart[]) => findOdfActiveContent(parts);
 const frame = (inner: string) => `<text:p><draw:frame draw:name="C">${inner}</draw:frame></text:p>`;
 
 describe('ODF : contenu actif, un cas par test (formats:odt:import)', () => {
@@ -258,6 +259,62 @@ describe('ODF : contenu actif, un cas par test (formats:odt:import)', () => {
     expect(refused[0]).toMatch(/^Partie illisible \(settings\.xml : Déclaration de type de document non prise en charge/);
   });
 
+  it('adresse qui sort du paquet après normalisation (`..`, `.`, barre oblique inverse) : externe ; adresse interne normalisée : interne (R1-L-2)', () => {
+    expect(scan(part(frame('<draw:image xlink:href="Pictures/../../secret.png"/>') + frame('<draw:image xlink:href="./../secret.png"/>') + frame('<draw:image xlink:href="..\\secret.png"/>')))).toEqual([
+      'Ressource externe chargée à l’ouverture (image liée : Pictures/../../secret.png).',
+      'Ressource externe chargée à l’ouverture (image liée : ./../secret.png).',
+      'Ressource externe chargée à l’ouverture (image liée : ..\\secret.png).',
+    ]);
+    expect(scan(part(frame('<draw:image xlink:href="Pictures/x/../a.png"/>') + frame('<draw:image xlink:href="./Pictures\\a.png"/>')))).toEqual([]);
+    expect(internalHref('Pictures/../a.png')).toBe(true);
+    expect(internalHref('\\\\serveur\\partage\\a.png')).toBe(false);
+  });
+
+  it('objets incorporés à données en ligne (`office:binary-data`), sans adresse (R1-L-2)', () => {
+    expect(scan(part(frame('<draw:object-ole><office:binary-data>AAAA</office:binary-data></draw:object-ole>') + frame('<draw:object><math:math xmlns:math="http://www.w3.org/1998/Math/MathML"/></draw:object>')))).toEqual([
+      'Objet incorporé en ligne (content.xml, draw:object-ole) : il peut contenir un programme ou un autre fichier.',
+      'Objet incorporé en ligne (content.xml, draw:object) : il peut contenir un programme ou un autre fichier.',
+    ]);
+  });
+
+  it('formulaires : propriété d’adresse externe, source de données, instance XForms (R1-L-2)', () => {
+    const forms =
+      '<office:forms><form:form xmlns:form="urn:oasis:names:tc:opendocument:xmlns:form:1.0" form:name="F" form:datasource="file:///C:/base.odb"><form:image form:id="i"><form:properties><form:property form:property-name="ImageURL" office:value-type="string" office:string-value="https://exemple.invalid/i.png"/></form:properties></form:image></form:form>' +
+      '<xforms:model xmlns:xforms="http://www.w3.org/2002/xforms"><xforms:instance src="https://exemple.invalid/donnees.xml"/></xforms:model></office:forms>';
+    expect(scan(part(forms + tp('x')))).toEqual([
+      'Formulaire lié à une source de données (file:///C:/base.odb).',
+      'Ressource externe d’un formulaire (form:property : https://exemple.invalid/i.png).',
+      'Instance XForms chargée à l’ouverture (https://exemple.invalid/donnees.xml).',
+    ]);
+    // Valeurs ordinaires d'un formulaire (implémentation de contrôle, nom) : pas des adresses.
+    expect(scan(part('<office:forms><form:form xmlns:form="urn:oasis:names:tc:opendocument:xmlns:form:1.0" form:name="F"><form:text form:id="t" form:control-implementation="ooo:com.sun.star.form.component.TextField"/></form:form></office:forms>' + tp('x')))).toEqual([]);
+  });
+
+  it('macro lancée par un clic (`text:execute-macro`) et par un menu (`menu:id`) (R1-L-6)', () => {
+    expect(scan(part(tp('<text:execute-macro text:name="Standard.Module1.Main">clic</text:execute-macro>')))).toEqual(['Macro lancée par un clic (content.xml : Standard.Module1.Main).']);
+    const menubar = '<menu:menubar xmlns:menu="http://openoffice.org/2001/menu" menu:id="menubar"><menu:menu menu:id="vnd.sun.star.script:Standard.Module1.Main?language=Basic&amp;location=document"/></menu:menubar>';
+    expect(scan({ name: 'Configurations2/menubar/menubar.xml', text: menubar })).toEqual(['Lien qui lance une macro (vnd.sun.star.script:Standard.Module1.Main?language=Basic&location=document).']);
+  });
+
+  it('espaces de noms ODF en version 1.x : ramenés à 1.0 (R1-L-7)', () => {
+    const text =
+      '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.2" xmlns:script="urn:oasis:names:tc:opendocument:xmlns:script:1.2" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.2" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">' +
+      '<office:scripts><office:script script:language="ooo:Basic">x</office:script></office:scripts><office:body><office:text><office:event-listeners><script:event-listener script:event-name="dom:load" script:macro-name="M"/></office:event-listeners><text:p><draw:frame><draw:object-ole xlink:href="./Object 1" xmlns:xlink="http://www.w3.org/1999/xlink"/></draw:frame></text:p></office:text></office:body></office:document-content>';
+    expect(scan({ name: 'content.xml', text })).toEqual([
+      'Script en ligne (content.xml : ooo:Basic) : du code que le traitement de texte peut exécuter.',
+      'Macro liée à un événement (content.xml : dom:load).',
+      'Objet OLE incorporé (./Object 1) : il peut contenir un programme ou un autre fichier.',
+    ]);
+  });
+
+  it('partie au décodage impossible (encodage non pris en charge) : signalée ; bibliothèques Basic à déclaration PUBLIC : lisibles (R1-L-1, R1-L-8)', () => {
+    expect(scan({ name: 'content.xml', error: 'encodage déclaré « UTF-7 » non pris en charge (UTF-8 ou UTF-16 attendu)' })).toEqual([
+      'Partie illisible (content.xml : encodage déclaré « UTF-7 » non pris en charge (UTF-8 ou UTF-16 attendu)) : son contenu actif n’est pas vérifiable.',
+    ]);
+    const lc = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE library:libraries PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "libraries.dtd">\n<library:libraries xmlns:library="http://openoffice.org/2000/library"/>';
+    expect(scan({ name: 'Basic/script-lc.xml', text: lc }, { name: 'Configurations2/accelerator/current.xml', text: '' })).toEqual([]);
+  });
+
   it('métadonnées identifiantes ODF repérées puis retirées ; auteurs des commentaires et révisions aussi', () => {
     expect(findIdentifyingMetadata('meta.xml', identifyingMeta(true)).map((f) => `${f.label} : ${f.value}`)).toEqual([
       'Auteur initial : Camille Martin',
@@ -293,10 +350,18 @@ describe('déclarations de type refusées : jamais ignorées en silence (formats
     expect(() => odtAdapter.inspect(styles)).toThrow(/n’est pas un texte ODF/);
   });
 
+  it('ODF : modèle de styles sans `content.xml` : refus au message clair (R1-L-14)', () => {
+    const file = writeZip(join(dir, 'styles.ott'), odtEntries({ template: true }).filter((e) => e.name !== 'content.xml'));
+    expect(() => odtAdapter.inspect(file)).toThrow(/modèle de styles sans contenu \(partie content\.xml absente\)/);
+  });
+
   it('ODF : `meta.xml` illisible : signalé à l’inspection, retrait des métadonnées refusé explicitement (aucune copie)', () => {
     const file = writeOdt(join(dir, 'meta.odt'), { meta: identifyingMeta().replace('<?xml version="1.0" encoding="UTF-8"?>\n', DOCTYPE) });
     const i = odtAdapter.inspect(file);
-    expect(i.identifying).toEqual(['Partie illisible : meta.xml']);
+    // Signal distinct (relance 2, R1-L-3) : jamais mêlé aux métadonnées identifiantes.
+    expect(i.identifying).toEqual([]);
+    expect(i.unreadable).toEqual([{ part: 'meta.xml', reason: expect.stringMatching(/^Déclaration de type de document non prise en charge/), metadata: true }]);
+    expect(i.remarks.filter((r) => r.code === 'unreadable_part').map((r) => r.message)).toEqual([expect.stringContaining('leur retrait sera refusé')]);
     expect(i.activeContent[0]).toMatch(/^Partie illisible \(meta\.xml : Déclaration de type de document non prise en charge/);
     const out = join(dir, 'meta-copie.odt');
     expect(() => odtAdapter.anonymizedCopy(file, out)).toThrow(/Retrait des métadonnées identifiantes impossible : la partie meta\.xml est illisible/);
@@ -305,8 +370,34 @@ describe('déclarations de type refusées : jamais ignorées en silence (formats
 
   it('DOCX : `docProps/core.xml` illisible : même règle (formats:docx:export)', () => {
     const file = writeDocx(join(dir, 'core.docx'), undefined, undefined, [{ name: 'docProps/core.xml', text: `${DOCTYPE}<x>&e;</x>` }]);
-    expect(docxAdapter.inspect(file).identifying).toEqual(['Partie illisible : docProps/core.xml']);
+    expect(docxAdapter.inspect(file).identifying).toEqual([]);
+    expect(docxAdapter.inspect(file).unreadable.map((u) => [u.part, u.metadata])).toEqual([['docProps/core.xml', true]]);
     expect(() => docxAdapter.anonymizedCopy(file, join(dir, 'core-copie.docx'))).toThrow(/la partie docProps\/core\.xml est illisible/);
     expect(existsSync(join(dir, 'core-copie.docx'))).toBe(false);
+  });
+});
+
+describe('écriture des paquets : stockage sans compression demandé (réponse L-2, R1-L-5)', () => {
+  it('`writeEntries(…, stored)` stocke une entrée compressible telle quelle ; sans la demande, elle est compressée', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'formats-store-'));
+    try {
+      const data = Buffer.from('application/vnd.oasis.opendocument.text '.repeat(50));
+      const entries = [
+        { name: 'mimetype', data },
+        { name: 'autre', data },
+      ];
+      writeEntries(join(dir, 'a.zip'), entries, ['mimetype'], ['mimetype']);
+      expect(zipEntries(join(dir, 'a.zip')).map((e) => [e.name, e.method])).toEqual([
+        ['mimetype', 0],
+        ['autre', 8],
+      ]);
+      // Sans la demande, la même entrée est compressée : c'est bien l'option qui garantit le stockage.
+      writeEntries(join(dir, 'b.zip'), entries, ['mimetype']);
+      expect(zipEntries(join(dir, 'b.zip'))[0]!.method).toBe(8);
+      // L'adaptateur ODF demande le stockage de `mimetype` (et sa place en tête).
+      expect(ODF_WRITE).toEqual({ first: ['mimetype'], stored: ['mimetype'] });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
