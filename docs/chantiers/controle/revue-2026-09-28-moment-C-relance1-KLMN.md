@@ -84,6 +84,9 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   l'état » ; R3-N-1 corrigé (une version sans code retire les accords ; 13 autres chemins essayés sans reprise
   d'accord) ; mineurs R4-N-1 à R4-N-3 confiés à la mission 2. **Intégré** (fusion `ecedcf3`) avec le branchement de
   l'hôte isolé dans `src/main/main.ts` (N-1), la migration `extensions.0002_code` figée, ADR-0017 ; CH-35 résolu.
+  `npm run verify` sur l'assemblage (`ce4dced`) : 93 fichiers, 1 014 tests réussis (4 ignorés), 57 e2e réussis, 1 ignoré ;
+  parcours de l'hôte isolé rejoué avec l'utilisateur non root `ubuntu` (N-3) sur `ce4dced` : 2 réussis sur 2 (bac à
+  sable réellement actif).
 
 ## Non vérifié
 
