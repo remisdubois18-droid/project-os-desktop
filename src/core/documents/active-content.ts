@@ -56,10 +56,10 @@ export function findActiveContent(parts: PackagePart[]): string[] {
 export const ODF_ACTIVE_CONTENT_PARTS = /^(content|styles)\.xml$|^META-INF\/manifest\.xml$/;
 
 /** Fichiers d'index des bibliothèques de macros (présents même vides) : pas du code. */
-const ODF_LIBRARY_INDEX = /(^|\/)(script-lc|dialog-lc)\.xml$|\.xlb$/i;
+const ODF_LIBRARY_INDEX = /(^|\/)(script|dialog)-l[cb]\.xml$|\.xlb$/i;
 
 function hrefs(text: string, element: string): string[] {
-  return [...text.matchAll(new RegExp(`<${element}\\b[^>]*>`, 'g'))].map((m) => attr(m[0], 'xlink:href') ?? '').filter(Boolean);
+  return [...text.matchAll(new RegExp(`<${element}(?=[\\s/>])[^>]*>`, 'g'))].map((m) => attr(m[0], 'xlink:href') ?? '').filter(Boolean);
 }
 
 /** Cible interne au paquet (`Pictures/…`, `./Object 1`) ou externe (chargée à l'ouverture). */
@@ -85,7 +85,7 @@ export function findOdfActiveContent(parts: PackagePart[]): string[] {
     for (const h of hrefs(text, 'draw:object')) {
       found.push(internalHref(h) ? `Objet incorporé (${h}) : il peut contenir un programme ou un autre fichier.` : `Ressource externe chargée à l’ouverture (objet lié : ${h}).`);
     }
-    for (const tag of ['draw:applet', 'draw:plugin']) if (new RegExp(`<${tag}\\b`).test(text)) found.push(`${tag === 'draw:applet' ? 'Applet' : 'Greffon'} incorporé (${p.name}).`);
+    for (const tag of ['draw:applet', 'draw:plugin']) if (new RegExp(`<${tag}(?=[\\s/>])`).test(text)) found.push(`${tag === 'draw:applet' ? 'Applet' : 'Greffon'} incorporé (${p.name}).`);
     for (const h of hrefs(text, 'draw:image')) if (!internalHref(h)) found.push(`Ressource externe chargée à l’ouverture (image liée : ${h}).`);
     for (const h of hrefs(text, 'text:section-source')) found.push(`Ressource externe chargée à l’ouverture (section liée : ${h}).`);
     if (/<(office:dde-source|text:dde-connection-decl)\b/.test(text)) found.push(`Liaison DDE (${p.name}) : mise à jour depuis un autre programme.`);
