@@ -479,3 +479,11 @@ de métadonnées reste comptée comme contenu actif non vérifiable (confirmatio
   parties XML sans extension `.xml` non lues ; métadonnées reconnues par préfixe usuel et non par espace de noms.
 
 **Questions** : L-5 `en attente d'une réponse` (règle corrigée).
+
+## Mission 2 — journal
+
+### 2026-09-28T12:47Z — LIV-20260928-1305-L reçu
+- **LIV-20260928-1305-L reçu** le 2026-09-28 à 12:47Z : chantier intégré (`04c80c2`, `bf6d8f6`), mission 2 lancée.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `bf6d8f6`).
+- Reste à faire : R4-L-1 ; mission 2 (FMT-3 présentations, FMT-2 classeurs modèles, contenu actif des classeurs et
+  présentations, déclarations et matrice).
