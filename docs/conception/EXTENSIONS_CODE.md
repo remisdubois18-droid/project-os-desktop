@@ -146,4 +146,4 @@ Windows.
 | X4 | Plan de vérification de sécurité exécuté, revue indépendante | X3 |
 
 **État au 2026-09-28** : X1 et X2 intégrés (`ecedcf3`) ; X3, partie 1 (écritures en propositions de création, fichiers
-choisis, hôtes réseau) : mission 2 du chantier N ; X4 à venir.
+choisis, hôtes réseau, plafond des accords) intégrée (`27098fa`, mission 2 du chantier N) ; X3, partie 2 et X4 à venir.

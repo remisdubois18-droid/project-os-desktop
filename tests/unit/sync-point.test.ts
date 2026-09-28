@@ -4,7 +4,7 @@
  * local contrôlé par `receive`.
  */
 import { describe, expect, it } from 'vitest';
-import { checkPointEndpoint, isLiteralLoopback, POINT_HTTPS_REQUIRED } from '../../src/backend/modules/sync/service';
+import { checkPointEndpoint, plainLocalhostTarget, POINT_HTTPS_REQUIRED } from '../../src/backend/modules/sync/service';
 import { checkBoundAddress, pruneFailures } from '../../src/backend/sync-server/server';
 import { receive, tick } from '../../src/core/sync';
 
@@ -19,8 +19,25 @@ describe('adresse du point', () => {
       expect(c.problems).toEqual([POINT_HTTPS_REQUIRED]);
       expect(c.problems.join(' ')).not.toMatch(/cochez/);
     }
-    expect(isLiteralLoopback('abc.localhost')).toBe(false);
     expect(checkPointEndpoint('http://point-equipe.localhost').loopback).toBe(false);
+  });
+
+  it('règle unique « ce poste » (M2R2-K-5, M2R2-K-1) : motif 127 ancré, nom qui commence par 127 hors du poste', () => {
+    for (const ko of ['http://127.evil.exemple:4000', 'http://127.0.0.1.nip.io:4000', 'http://127.0.0.1.exemple', 'http://localhost.exemple:9']) {
+      const c = checkPointEndpoint(ko);
+      expect(c.ok, ko).toBe(false);
+      expect(c.loopback, ko).toBe(false);
+      expect(c.problems, ko).toEqual([POINT_HTTPS_REQUIRED]);
+    }
+    expect(checkPointEndpoint('http://127.8.9.10:4000').ok).toBe(true);
+  });
+
+  it('localhost en clair (M2R2-K-2) : contacté par 127.0.0.1, en-tête Host inchangé ; aucun autre cas', () => {
+    expect(plainLocalhostTarget('http://LOCALHOST:4000/v1/health')).toEqual({ host: '127.0.0.1', port: 4000, path: '/v1/health', hostHeader: 'localhost:4000' });
+    expect(plainLocalhostTarget('http://localhost/v1/health')).toMatchObject({ host: '127.0.0.1', port: 80, hostHeader: 'localhost' });
+    for (const other of ['https://localhost:4000/v1/health', 'http://127.0.0.1:4000/v1/health', 'http://[::1]:4000/', 'http://point.localhost:4000/', 'illisible']) {
+      expect(plainLocalhostTarget(other), other).toBeNull();
+    }
   });
 });
 

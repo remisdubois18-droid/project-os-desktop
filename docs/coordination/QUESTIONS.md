@@ -262,7 +262,7 @@ relance 1.
 | N-2 | traitée | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · efb0cf6 | Consigner les ADR N1 à N5 et mettre à jour la conception partagée | — | REP-20260928-0900-N-2 |
 | N-3 | traitée | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · efb0cf6 | Exécuter le parcours positif dans le Cloud avec un utilisateur non root | — | REP-20260928-0900-N-3 |
 | N-4 | traitée | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · bce729d | Reporter le contrat étendu du module Extensions et la migration `extensions.0002_code` | — | REP-20260928-0900-N-4 |
-| N-5 | répondue | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · d3064a1 | Inscriptions de la mission 2 : fichier unique `addresses.ts` (fait), contrat et migration `extensions.0003_x3` (à l'intégration, après M2-N-1) | — | REP-20260928-1330-N-5 |
+| N-5 | traitée | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · d3064a1 | Inscriptions de la mission 2 : fichier unique `addresses.ts` (fait), contrat et migration `extensions.0003_x3` (à l'intégration, après M2-N-1) | — | REP-20260928-1330-N-5 |
 
 ## Réponses récentes
 

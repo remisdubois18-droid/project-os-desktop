@@ -32,7 +32,15 @@ export interface MethodFacts {
 
 export interface TemplateFacts {
   contributionId: string;
-  inspection: { slots: number; problems: string[]; remarks?: TemplateRemark[]; identifying: string[]; activeContent?: string[] } | null;
+  inspection: {
+    slots: number;
+    problems: string[];
+    remarks?: TemplateRemark[];
+    identifying: string[];
+    activeContent?: string[];
+    /** Parties illisibles du paquet (`documents.inspectFile`, L-5), affichées ; la remarque `unreadable_part` est alors écartée. */
+    unreadable?: { part: string; reason: string; metadata: boolean }[];
+  } | null;
   readError: string | null;
   /** Modèle déjà installé par cette extension avec le même fichier (même empreinte), s'il existe encore. */
   existingTemplateId: string | null;
@@ -149,13 +157,37 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
     // Remarques de l'inspection du modèle (`documents.inspectFile`), reprises comme informations (C-I-8), sauf ce qui
     // est déjà couvert : le contenu actif est un constat bloquant ci-dessous, et les métadonnées identifiantes sont
     // retirées de la copie versée en bibliothèque (annoncé dans le message de la contribution).
+    const unreadable = f.inspection.unreadable ?? [];
     for (const r of f.inspection.remarks ?? []) {
       if (r.code === 'active_content' || r.code === 'identifying_metadata') continue;
+      // Parties illisibles : affichées ci-dessous par `unreadable`, la remarque qui les répète est écartée (L-5).
+      if ((r.code as string) === 'unreadable_part' && unreadable.length > 0) continue;
       findings.push({ severity: 'info', code: 'template_notice', message: `Modèle « ${c.name} » : ${r.message}`, contributionId: c.id });
     }
+    // Partie illisible qui peut porter des métadonnées (M2-N-3, P-9) : leur retrait, exigé pour verser le modèle en
+    // bibliothèque, est impossible à garantir ; refus annoncé AVANT l'installation (message aligné sur celui de L,
+    // `anonymizedCopy`). Une extension ne peut pas conserver ces métadonnées. Les autres parties illisibles : attention.
+    const withMetadata = unreadable.filter((u) => u.metadata);
+    const plain = unreadable.filter((u) => !u.metadata);
+    if (plain.length > 0) {
+      findings.push({
+        severity: 'warning',
+        code: 'template_unreadable',
+        message: `Modèle « ${c.name} » : partie(s) illisible(s), non analysée(s) — ${plain.map((u) => `${u.part} (${u.reason})`).join(' ; ')} ; elles ne portent pas de métadonnées identifiantes.`,
+        contributionId: c.id,
+      });
+    }
+    if (withMetadata.length > 0) {
+      const message = `Retrait des métadonnées identifiantes impossible pour le modèle « ${c.name} » : ${withMetadata.map((u) => `la partie ${u.part} est illisible (${u.reason})`).join(' ; ')}. Une extension ne peut pas installer ce modèle : corrigez le fichier dans le paquet.`;
+      findings.push({ severity: 'blocking', code: 'template_unreadable_metadata', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
+      return { ...base, template, action: 'refused', message };
+    }
     // Contenu actif (macros, objets incorporés, ActiveX, ressources externes ; EC-31) : toujours bloquant pour une
-    // extension, confirmer l'installation ne vaut pas accepter ce contenu (décision d'ensemble : R-17).
-    const active = f.inspection.activeContent ?? [];
+    // extension, confirmer l'installation ne vaut pas accepter ce contenu (décision d'ensemble : R-17). Quel que soit le
+    // format (documents, classeurs, présentations : tout ce que signale `documents.inspectFile` de L), et même si le
+    // contenu actif n'est signalé que par une remarque `active_content`.
+    const remarked = (f.inspection.remarks ?? []).filter((r) => r.code === 'active_content').map((r) => r.message.replace(/^Contenu actif : /, ''));
+    const active = [...new Set([...(f.inspection.activeContent ?? []), ...remarked])];
     if (active.length > 0) {
       const message = `Le modèle « ${c.name} » contient du contenu actif (${active.join(' ; ')}) : une extension ne peut pas l’installer.`;
       findings.push({ severity: 'blocking', code: 'template_active_content', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });

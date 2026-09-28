@@ -71,6 +71,8 @@ const project = (param = 'projectId', typeParam?: string): TargetRule => (typePa
 const optProject = (param = 'projectId'): TargetRule => ({ kind: 'optionalProject', param });
 const item = (param = 'id'): TargetRule => ({ kind: 'item', param });
 const entity = (param = 'id'): TargetRule => ({ kind: 'entity', param });
+/** Entité tenue par un module : cible demandée d'abord au module (M2R2-K-3). */
+const moduleEntity = (param = 'id'): TargetRule => ({ kind: 'moduleEntity', param });
 
 type P = CapabilityPrecision;
 const r = (label: string, group: string, target: TargetRule = WS, extra: Partial<P> = {}): P => ({ label, nature: 'read', group, target, ...extra });
@@ -339,14 +341,14 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'recordings.previewRetention': r('Prévisualiser la conservation', 'recordings'),
   'recordings.list': r('Lister les enregistrements', 'recordings', { kind: 'firstOf', rules: [item('meetingId'), optProject()] }),
   'recordings.meeting': r('Lire les enregistrements d’une réunion', 'recordings', item('meetingId')),
-  'recordings.transcript': r('Lire une transcription', 'recordings', entity()),
-  'recordings.previewSend': r('Préparer l’envoi d’un enregistrement', 'recordings', entity('recordingId')),
-  'recordings.previewExtraction': r('Préparer l’extraction des actions', 'recordings', entity('transcriptId')),
-  'recordings.sendAllowed': r('Vérifier l’accord d’envoi d’une transcription', 'recordings', entity('transcriptId')),
+  'recordings.transcript': r('Lire une transcription', 'recordings', moduleEntity()),
+  'recordings.previewSend': r('Préparer l’envoi d’un enregistrement', 'recordings', moduleEntity('recordingId')),
+  'recordings.previewExtraction': r('Préparer l’extraction des actions', 'recordings', moduleEntity('transcriptId')),
+  'recordings.sendAllowed': r('Vérifier l’accord d’envoi d’une transcription', 'recordings', moduleEntity('transcriptId')),
   'recordings.recordConsent': w('Consigner l’accord d’enregistrement', 'recordings', item('meetingId')),
   'recordings.importAudio': w('Importer un enregistrement', 'recordings', item('meetingId'), { sources: ['sourcePath'] }),
-  'recordings.transcribe': w('Transcrire un enregistrement', 'recordings', entity('recordingId')),
-  'recordings.extractActions': w('Extraire les actions d’une transcription (propositions)', 'recordings', entity('transcriptId')),
+  'recordings.transcribe': w('Transcrire un enregistrement', 'recordings', moduleEntity('recordingId')),
+  'recordings.extractActions': w('Extraire les actions d’une transcription (propositions)', 'recordings', moduleEntity('transcriptId')),
   'recordings.redeemSendConsent': always(
     'Utiliser un jeton d’accord d’envoi',
     'recordings',

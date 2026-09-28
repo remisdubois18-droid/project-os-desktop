@@ -746,3 +746,33 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01CvLxSWvds5SfTVZG2gWS8W`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T15:37:30.234276155Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1545-L — Relance 2 de la mission 2 de L
+- Expéditeur : coordination. Destinataire : `session_01WV9zLd5KwnconcqgEiE3gR`, branche `claude/chantier-l-formats`.
+- Objet : moment C de la relance 1 (tête `609ac13`, revue `revues/2026-09-28-moment-C-mission2r1-L.md`) ; à corriger :
+  M2R1-L-1 (borne en caractères), M2R1-L-2 (motif quadratique), M2R1-L-3 (`a:hlinkMouseOver`), M2R1-L-4 (parties non
+  nommées `*.xml`) ; recommandés M2R1-L-5 à M2R1-L-8. Base : `105bd29`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01BywwKNLoaaoArYJ6sK3sSM`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T15:38:37.999846551Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1605-N — Mission 2 de N intégrée ; relance 2 de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : mission 2 intégrée (fusion `27098fa`, revue `revues/2026-09-28-moment-C-mission2r1-N.md` ; migration
+  `extensions.0003_x3` figée) ; décision M2R1-N-1 (élargissement jugé sur la version en service) ; M2R1-N-2 à
+  M2R1-N-5 ; date fixe des paquets de test (test instable E6). Base : `8b5107d`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01QSUmMbGqaEt95UAWuNetAT`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T16:00:24.346757172Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1705-K — Relance 3 de K intégrée ; relance 4 de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01TsxmU9TyRUTBy3aQdZaDYk`, branche `claude/chantier-k-collaboration`.
+- Objet : relance 3 intégrée (fusion `5d13d02`, revue `revues/2026-09-28-moment-C-mission2r3-K.md`) ; décisions
+  M2R3-K-1 (assistant = permission du projet, limite écrite), M2R3-K-3 (point sur `127.0.0.1` pour `localhost`),
+  M2R3-K-2 (cible prudente) ; `checkBoundAddress` sur `addresses.ts` ; M2R3-K-4, M2R3-K-5. Base : `63a330c`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01CkaLTGtKF4QDfjUaXxEVxP`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T17:05:56.206149526Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.

@@ -172,6 +172,17 @@ describe('classeur XLSX (feuille simple)', () => {
     expect(readSheet(three, [], new Set(), false, { maxCells: 4 }).records.map((x) => x.cells)).toEqual([['', '', '1'], ['2']]);
     expect(() => readSheet(three, [], new Set(), false, { maxCells: 3 })).toThrow(/Feuille trop grande/);
   });
+
+  it('classeur imbriqué très profondément : lu sans dépasser la pile, dans l’ordre du document (revue M2R2-L-6)', () => {
+    const deep = (inner: string) => `${'<x:g>'.repeat(20_000)}${inner}${'</x:g>'.repeat(20_000)}`;
+    const sheet = `<worksheet>${deep('')}<sheetData><row r="1"><c r="A1" t="inlineStr"><is>${deep('<t>un</t>')}<t>deux</t></is></c></row></sheetData></worksheet>`;
+    expect(readSheet(sheet, [], new Set(), false).records).toEqual([{ line: 1, cells: ['undeux'] }]);
+    const wb = workbookSheets(
+      `<workbook xmlns:r="rel">${deep('<sheets><sheet name="Profonde" r:id="rId1"/></sheets>')}</workbook>`,
+      '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+    );
+    expect(wb.sheets).toEqual([{ name: 'Profonde', path: 'xl/worksheets/sheet1.xml' }]);
+  });
 });
 
 describe('conversions', () => {
