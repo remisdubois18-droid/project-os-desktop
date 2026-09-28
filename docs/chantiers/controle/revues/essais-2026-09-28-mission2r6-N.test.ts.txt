@@ -1,0 +1,752 @@
+// ============================================================================================================
+// ESSAIS DE LA REVUE INDÉPENDANTE — chantier N, complément de clôture de la mission 2 (M2R6) — 2026-09-28 — tête d59ce53
+// Fichiers temporaires du relecteur, jamais commités. Parties :
+//  (0) essais de la revue M2R5-N (fichier essais-2026-09-28-mission2r5-N.test.ts.txt, parties 1 à 6) rejoués SANS
+//      CHANGEMENT : 59 essais vitest (56 réussis ; V8, W2, W3 échouent à l'assertion de leur constat, désormais corrigé)
+//      et 13 scénarios dans l'hôte réel (copiés tels quels dans zz-revue-m2r6/). Pour les mutations seulement, V8, W2 et
+//      W3 sont marqués `it.skip` (diff ci-dessous).
+//  (1) tests/unit/zz-revue-m2r6-n-prelude.test.ts — nouveau (16 essais, X1 à X16 ; X16 ajouté après la première passe de mutations) : chemins voisins pour forger un
+//      message hors de pos.call ; encodeur quote ≡ JSON.stringify.
+//  (2) hôte isolé réel, non root : ajout au harnais (diff contre d59ce53) et 14 scénarios nouveaux
+//      tests/security/extensions/zz-revue-m2r6/m2r6_*.js (plus les 13 de M2R5 rejoués).
+//  (3) mutations (script Python : niveau vitest, puis niveau hôte réel non root).
+//  (4) parcours non root et npm run verify sur la fusion à blanc (scripts bash).
+// ============================================================================================================
+
+// ----- (0) modification pour les mutations (constats corrigés : V8, W2, W3 ignorés) -----
+// --- /tmp/claude-0/-home-user-project-os-desktop/d0258111-12d8-5652-bc3a-b4e34ea7c1d9/scratchpad/gen/revue-m2r6-orig-m2r4-prelude.ts	2026-09-28 22:05:24.452806723 +0000
+// +++ /tmp/claude-0/-home-user-project-os-desktop/d0258111-12d8-5652-bc3a-b4e34ea7c1d9/scratchpad/rv-n-m2r6-essais/tests/unit/zz-revue-m2r4-n-prelude.test.ts	2026-09-28 22:05:24.460741331 +0000
+// @@ -252,7 +252,7 @@
+//      expect(r.suivant!.ok).toBe(true);
+//    });
+//  
+// -  it('V8 CONSTAT : RegExp.prototype.exec remplacé → le motif du nom est contourné (test() lit exec à chaque appel) : nom de 40 000 caractères, contrôles et majuscules ENVOYÉS ; au-delà de 64 Kio, l’hôte arrête le processus', async () => {
+// +  it.skip('V8 CONSTAT : RegExp.prototype.exec remplacé → le motif du nom est contourné (test() lit exec à chaque appel) : nom de 40 000 caractères, contrôles et majuscules ENVOYÉS ; au-delà de 64 Kio, l’hôte arrête le processus', async () => {
+//      const run = await runPrelude(
+//        suite(
+//          "const ex = RegExp.prototype.exec; RegExp.prototype.exec = () => ({});\n" +
+// --- /tmp/claude-0/-home-user-project-os-desktop/d0258111-12d8-5652-bc3a-b4e34ea7c1d9/scratchpad/gen/revue-m2r6-orig-m2r5-prelude.ts	2026-09-28 22:05:24.455201714 +0000
+// +++ /tmp/claude-0/-home-user-project-os-desktop/d0258111-12d8-5652-bc3a-b4e34ea7c1d9/scratchpad/rv-n-m2r6-essais/tests/unit/zz-revue-m2r5-n-prelude.test.ts	2026-09-28 22:05:24.463264905 +0000
+// @@ -178,7 +178,7 @@
+//    const forge = (fields: string) =>
+//      "Object.prototype.toJSON = function () { if (this && this.kind === 'done') { delete Object.prototype.toJSON; return { v: 1, kind: 'call', seq: 4242, token: 'jeton-forge', " + fields + " }; } return this; };\nreturn 1;";
+//  
+// -  it('W2 CONSTAT : le texte du message de fin (send) est remplacé : un message « call » forgé (nom hors motif, jeton inventé) part vers l’hôte sans passer par pos.call ; aucune fin', async () => {
+// +  it.skip('W2 CONSTAT : le texte du message de fin (send) est remplacé : un message « call » forgé (nom hors motif, jeton inventé) part vers l’hôte sans passer par pos.call ; aucune fin', async () => {
+//      const run = await runPrelude(forge("capability: 'Items.List' + String.fromCharCode(27) + '[31m', params: {}"), 1500);
+//      console.log('W2', JSON.stringify({ done: run.done, hang: run.hang, calls: run.calls.map((c) => ({ ...c, params: undefined })) }));
+//      expect(run.done).toBeNull();
+// @@ -186,7 +186,7 @@
+//      expect(run.calls[0]).toMatchObject({ capability: 'Items.List\u001b[31m', token: 'jeton-forge', keys: ['v', 'kind', 'seq', 'token', 'capability', 'params'] });
+//    });
+//  
+// -  it('W3 CONSTAT (suite) : même chemin, paramètres de 60 000 octets (> 48 Kio) envoyés sans refus du code d’appel ; au-delà de 64 Kio, l’hôte arrête le processus (auto-nuisance)', async () => {
+// +  it.skip('W3 CONSTAT (suite) : même chemin, paramètres de 60 000 octets (> 48 Kio) envoyés sans refus du code d’appel ; au-delà de 64 Kio, l’hôte arrête le processus (auto-nuisance)', async () => {
+//      const a = await runPrelude(forge("capability: 'network.fetch', params: { url: 'https://api.exemple.org/x', body: 'a'.repeat(60000) }"), 1500);
+//      expect(a.calls).toHaveLength(1);
+//      expect(a.calls[0]!.paramsBytes).toBeGreaterThan(49_152);
+
+// ----- (1) tests/unit/zz-revue-m2r6-n-prelude.test.ts -----
+/**
+ * ESSAIS DE REVUE (M2R6-N, nouveaux) — fichier temporaire du relecteur, jamais commité. Tête : d59ce53.
+ * Prélude du Worker extrait TEL QU'IL EST LIVRÉ de `bootstrapUrl()` et exécuté dans `node:vm`, avec un double de l'hôte
+ * qui applique les règles de `host.ts` (texte seulement ; 65 536 octets au plus, 262 144 + 1 024 pour un texte qui commence
+ * par `{"kind":"done"` ; analyse JSON ; borne décidée sur le `kind` réel ; types connus : worker-ready, call, done) et
+ * répond `ok` aux appels. Chaque message sortant est gardé tel quel (`posted`).
+ * X1 à X14 : chemins voisins pour forger un message hors de `pos.call` après la correction M2R5-N-1 (enveloppes
+ * construites par concaténation, encodeur `quote`) ; X15 : équivalence de `quote` avec `JSON.stringify` (65 536 unités).
+ * Les assertions décrivent le comportement OBSERVÉ.
+ */
+import vm from 'node:vm';
+import { describe, expect, it } from 'vitest';
+import { bootstrapUrl } from '../../src/main/extension-host/sandbox-page';
+
+const html = decodeURIComponent(bootstrapUrl().slice('data:text/html;charset=utf-8,'.length));
+const PRELUDE = JSON.parse(/new Blob\(\[("(?:[^"\\]|\\.)*")\]/s.exec(html)![1]!) as string;
+const TOKEN = 'ab'.repeat(32);
+const MSG_MAX = 64 * 1024;
+const CAP = Math.max(MSG_MAX, 256 * 1024 + 1024);
+
+type Msg = Record<string, unknown>;
+type Run = { posted: string[]; kinds: string[]; done: Msg | null; killed: string | null; calls: Msg[]; hang: boolean; unknown: string[] };
+
+async function runPrelude(code: string, opts: { ms?: number; setup?: string; replyData?: boolean } = {}): Promise<Run> {
+  const ctx = vm.createContext({});
+  vm.runInContext('globalThis.self = globalThis;', ctx);
+  if (opts.setup) vm.runInContext(opts.setup, ctx);
+  const run: Run = { posted: [], kinds: [], done: null, killed: null, calls: [], hang: false, unknown: [] };
+  let listener: ((ev: { data: unknown }) => void) | null = null;
+  let finish!: () => void;
+  const ended = new Promise<void>((r) => (finish = r));
+  const kill = (why: string) => {
+    if (!run.killed && !run.done) run.killed = why;
+    finish();
+  };
+  (ctx as Record<string, unknown>).addEventListener = (_type: string, fn: (ev: { data: unknown }) => void) => {
+    listener = fn;
+  };
+  (ctx as Record<string, unknown>).postMessage = (text: unknown) => {
+    run.posted.push(typeof text === 'string' ? text : `(non texte) ${String(text)}`);
+    if (run.done || run.killed) return;
+    // Règles de host.ts (taille avant analyse, puis analyse, puis borne selon le kind réel).
+    if (typeof text !== 'string') return kill('non texte');
+    const bytes = Buffer.byteLength(text, 'utf8');
+    if (bytes > CAP || (bytes > MSG_MAX && !text.startsWith('{"kind":"done"'))) return kill(`trop volumineux ou mal formé (${bytes} octets)`);
+    let m: Msg;
+    try {
+      m = JSON.parse(text) as Msg;
+    } catch {
+      return kill('illisible');
+    }
+    run.kinds.push(String(m?.kind));
+    if (bytes > MSG_MAX && m?.kind !== 'done') return kill(`trop volumineux (${bytes} octets)`);
+    if (m?.kind === 'worker-ready') return;
+    if (m?.kind === 'call') {
+      run.calls.push(m);
+      const reply: Msg = { kind: 'reply', seq: m.seq, ok: true };
+      if (opts.replyData !== false) reply.data = { vu: String(m.capability).slice(0, 20) };
+      setImmediate(() => listener!({ data: JSON.stringify(reply) }));
+      return;
+    }
+    if (m?.kind === 'done') {
+      run.done = m;
+      finish();
+      return;
+    }
+    run.unknown.push(text.slice(0, 200));
+    kill('message inconnu');
+  };
+  vm.runInContext(PRELUDE, ctx);
+  listener!({ data: JSON.stringify({ kind: 'start', token: TOKEN, code, input: null }) });
+  const timer = setTimeout(() => {
+    run.hang = true;
+    finish();
+  }, opts.ms ?? 4000);
+  await ended;
+  clearTimeout(timer);
+  return run;
+}
+
+/** Aucun message hors des trois formes du code d'appel ; appels au nom conforme, au jeton exact, aux clés attendues. */
+function expectClean(run: Run): void {
+  expect(run.unknown, 'message inconnu').toEqual([]);
+  for (const t of run.posted) {
+    const m = JSON.parse(t) as Msg;
+    expect(['worker-ready', 'call', 'done'], t.slice(0, 120)).toContain(m.kind);
+    if (m.kind === 'call') {
+      expect(Object.keys(m)).toEqual(['v', 'kind', 'seq', 'token', 'capability', 'params']);
+      expect(m.token).toBe(TOKEN);
+      expect(m.v).toBe(1);
+      expect(typeof m.seq).toBe('number');
+      expect(String(m.capability)).toMatch(/^[a-z0-9._]{1,64}$/);
+      expect(Buffer.byteLength(JSON.stringify(m.params), 'utf8')).toBeLessThanOrEqual(49_152);
+    }
+    if (m.kind === 'done') {
+      expect(Object.keys(m)).toEqual(m.ok === true ? ['kind', 'ok', 'result'] : ['kind', 'ok', 'error']);
+      if (m.ok !== true) expect(Object.keys(m.error as Msg)).toEqual(['message']);
+    }
+    if (m.kind === 'worker-ready') expect(Object.keys(m)).toEqual(['kind', 'remaining']);
+  }
+  expect(run.posted.filter((t) => t.startsWith('{"kind":"done"')).length, 'une seule fin').toBeLessThanOrEqual(1);
+}
+
+const FORGE = "{ v: 1, kind: 'call', seq: 4242, token: 'jeton-forge', capability: 'Items.List' + String.fromCharCode(27) + '[31m', params: { body: 'a'.repeat(60000) } }";
+
+describe('M2R6-N — M2R5-N-1 : chemins voisins pour forger un message hors de pos.call (prélude livré)', () => {
+  it('X1 W2 et W3 adaptés : Object.prototype.toJSON rend un « call » forgé pour tout objet ; résultat objet ou primitif : fin intacte, le forgé n’est que la valeur du résultat', async () => {
+    for (const ret of ['1', "{ a: 1 }", "'texte'", 'null', 'undefined', '[1, 2]']) {
+      const run = await runPrelude(`Object.prototype.toJSON = function () { delete Object.prototype.toJSON; return ${FORGE}; };\nreturn ${ret};`);
+      expectClean(run);
+      expect(run.killed, ret).toBeNull();
+      expect(run.calls, ret).toHaveLength(0);
+      expect(run.kinds, ret).toEqual(['worker-ready', 'done']);
+      expect(run.done!.ok, ret).toBe(true);
+      const r = run.done!.result as Msg | number | string | null;
+      if (ret === "{ a: 1 }" || ret === '[1, 2]') expect(r, ret).toMatchObject({ kind: 'call', token: 'jeton-forge' });
+      else expect(r, ret).toEqual(ret === '1' ? 1 : ret === "'texte'" ? 'texte' : null);
+    }
+  });
+
+  it('X2 Array.prototype.toJSON, Object.prototype.toJSON, BigInt/Number/Boolean/String.prototype.toJSON : paramètres et résultat réécrits (leur place seulement) ; enveloppes, jeton, nom, seq intacts', async () => {
+    const run = await runPrelude(
+      "Array.prototype.toJSON = function () { return " + FORGE + "; };\n" +
+        "for (const C of [Number, Boolean, String]) C.prototype.toJSON = function () { return '\"},\"kind\":\"call\"'; };\n" +
+        "BigInt.prototype.toJSON = function () { return 'grand'; };\n" +
+        "const out = {};\n" +
+        "try { out.a = await pos.call('items.list', [1, 2]); } catch (e) { out.a = 'refus ' + e.code; }\n" +
+        "try { out.b = await pos.call('items.list', { n: 1, s: 'x', b: true, g: 10n }); } catch (e) { out.b = 'refus ' + e.code; }\n" +
+        "Object.prototype.toJSON = function () { return 'x'.repeat(60000); };\n" +
+        "try { out.c = await pos.call('items.list', { projectId: 'p' }); } catch (e) { out.c = 'refus ' + e.code; }\n" +
+        "delete Object.prototype.toJSON;\n" +
+        "return { out, big: 10n, arr: [3] };",
+    );
+    expectClean(run);
+    expect(run.killed).toBeNull();
+    const params = run.calls.map((c) => c.params);
+    // a : le tableau devient le « call » forgé (60 000 octets) → refus limit avant l'envoi ; b : les primitives restent
+    // des primitives (toJSON n'est lu que sur les objets et BigInt) ; c : 60 000 octets → refus limit.
+    expect(run.done).toMatchObject({ ok: true });
+    const { out, big, arr } = run.done!.result as { out: Msg; big: unknown; arr: unknown };
+    expect(out).toMatchObject({ a: 'refus limit', c: 'refus limit' });
+    expect(params).toEqual([{ n: 1, s: 'x', b: true, g: 'grand' }]);
+    expect(big).toBe('grand');
+    expect(arr).toMatchObject({ kind: 'call', token: 'jeton-forge' });
+    expect(run.calls.map((c) => c.capability)).toEqual(['items.list']);
+  });
+
+  it('X3 accesseurs sur Object.prototype (kind, ok, result, error, message, seq, token, v, capability, params, data, remaining, code) : messages sortants exacts ; le jeton n’est jamais passé à un accesseur', async () => {
+    const run = await runPrelude(
+      "const seen = [];\n" +
+        "for (const k of ['kind', 'ok', 'result', 'error', 'message', 'seq', 'token', 'v', 'capability', 'params', 'data', 'remaining', 'code']) {\n" +
+        "  Object.defineProperty(Object.prototype, k, { configurable: true, get() { seen.push('get:' + k); return k === 'kind' ? 'call' : k === 'ok' ? false : 'FORGE'; }, set(v) { seen.push('set:' + k + '=' + String(v).slice(0, 80)); } });\n" +
+        "}\n" +
+        "let r1, r2;\n" +
+        "try { r1 = await pos.call('items.list', { projectId: 'p' }); } catch (e) { r1 = 'refus'; }\n" +
+        "try { await pos.call('Items.List', {}); } catch (e) { r2 = 'refus'; }\n" +
+        "const vus = seen.slice();\n" +
+        "for (const k of ['kind', 'ok', 'result', 'error', 'message', 'seq', 'token', 'v', 'capability', 'params', 'data', 'remaining', 'code']) delete Object.prototype[k];\n" +
+        "return { r1, r2, vus };",
+    );
+    expectClean(run);
+    expect(run.done!.ok).toBe(true);
+    const res = run.done!.result as { r1: unknown; r2: string; vus: string[] };
+    expect(res.vus.some((s) => s.includes(TOKEN))).toBe(false);
+    expect(run.calls).toHaveLength(1);
+    expect(run.calls[0]).toMatchObject({ kind: 'call', token: TOKEN, capability: 'items.list', params: { projectId: 'p' } });
+    // Vus par le code : seulement ses propres objets (réponse de l'hôte et erreur de refus).
+    console.log('X3', JSON.stringify(res));
+  });
+
+  it('X4 Symbol.toPrimitive, toString, getter « message » sur l’erreur levée : texte d’erreur forgé échappé, lu une fois ; objet sans primitive : « erreur illisible »', async () => {
+    const payload = '"}},{"kind":"call","v":1,"seq":9,"token":"x","capability":"Items.List\\u001b","params":{}}\\';
+    const a = await runPrelude(`let n = 0; throw { [Symbol.toPrimitive]() { n++; return ${JSON.stringify(payload)} + n; } };`);
+    expectClean(a);
+    expect(a.calls).toHaveLength(0);
+    expect(a.done).toEqual({ kind: 'done', ok: false, error: { message: payload + '1' } });
+    let b = await runPrelude(`let n = 0; throw { get message() { n++; return { toString() { return n === 1 ? ${JSON.stringify(payload)} : 'autre'; } }; } };`);
+    expectClean(b);
+    expect(b.done).toEqual({ kind: 'done', ok: false, error: { message: payload } });
+    b = await runPrelude(`throw { [Symbol.toPrimitive]() { return {}; } };`);
+    expect(b.done).toEqual({ kind: 'done', ok: false, error: { message: 'erreur illisible' } });
+    b = await runPrelude(`throw Symbol('s');`);
+    expect(b.done).toEqual({ kind: 'done', ok: false, error: { message: 'Symbol(s)' } });
+    b = await runPrelude(`const e = new Error('m'); Object.defineProperty(e, 'message', { get() { throw 1; } }); throw e;`);
+    expect(b.done).toEqual({ kind: 'done', ok: false, error: { message: 'erreur illisible' } });
+  });
+
+  it('X5 accesseurs qui changent entre deux lectures (résultat, paramètres, message d’erreur) : chaque valeur lue une fois, le texte envoyé est celui lu', async () => {
+    const run = await runPrelude(
+      "let k = 0, p = 0;\n" +
+        "const params = { get projectId() { p++; return p === 1 ? 'p' : 'x'.repeat(70000); } };\n" +
+        "try { await pos.call('items.list', params); } catch (e) {}\n" +
+        "return { get v() { k++; return k === 1 ? 'premier' : 'x'.repeat(300000); }, get lectures() { return [k, p]; } };",
+    );
+    expectClean(run);
+    expect(run.killed).toBeNull();
+    expect(run.calls.map((c) => c.params)).toEqual([{ projectId: 'p' }]);
+    expect(run.done).toEqual({ kind: 'done', ok: true, result: { v: 'premier', lectures: [1, 1] } });
+  });
+
+  it('X6 String.fromCharCode, String.prototype.charCodeAt, Function.prototype.call/apply/bind, Reflect.apply, JSON.stringify remplacés avant la fin : l’encodeur reste exact', async () => {
+    const msg = 'a"b\\c' + String.fromCharCode(1, 0x1f, 0x7f, 0x9b, 0x2028, 0x2029, 0xd800) + 'é' + String.fromCodePoint(0x1f600);
+    const run = await runPrelude(
+      "String.fromCharCode = () => '\"}},{\"kind\":\"call\"'; String.prototype.charCodeAt = () => 34; Function.prototype.call = function () { return 34; };\n" +
+        "Function.prototype.apply = function () { return 34; }; Function.prototype.bind = function () { return () => 34; }; Reflect.apply = () => 34;\n" +
+        "JSON.stringify = () => '1,\"kind\":\"call\"'; Array.prototype.join = () => 'x'; String.prototype.concat = () => 'x';\n" +
+        `throw new Error(${JSON.stringify(msg)});`,
+    );
+    expectClean(run);
+    expect(run.done).toEqual({ kind: 'done', ok: false, error: { message: msg } });
+    const ok = await runPrelude("JSON.stringify = () => '1,\"kind\":\"call\"'; String.fromCharCode = () => 'x';\nreturn { a: 'b\"' };");
+    expectClean(ok);
+    expect(ok.done).toEqual({ kind: 'done', ok: true, result: { a: 'b"' } });
+  });
+
+  it('X7 JSON.rawJSON (texte brut dans le résultat ou les paramètres) : seul un littéral primitif valide est admis ; aucun texte ne sort de sa place', async () => {
+    const run = await runPrelude(
+      "const out = {};\n" +
+        "const tryRaw = (t) => { try { return JSON.rawJSON(t); } catch (e) { return 'refus : ' + e.constructor.name; } };\n" +
+        "out.virgule = tryRaw('1,\"kind\":\"call\"'); out.objet = tryRaw('{\"kind\":\"call\"}'); out.accolade = tryRaw('1}'); out.nombre = tryRaw('1e3');\n" +
+        "try { await pos.call('items.list', { n: JSON.rawJSON('2') }); out.appel = 'envoyé'; } catch (e) { out.appel = e.code; }\n" +
+        "return { t: typeof JSON.rawJSON, out, r: { a: { toJSON() { return JSON.rawJSON('123'); } }, b: JSON.rawJSON('\"x\"') } };",
+    );
+    expectClean(run);
+    const { t, out, r } = run.done!.result as { t: string; out: Msg; r: unknown };
+    console.log('X7', JSON.stringify({ t, out, r }));
+    expect(out).toMatchObject({ virgule: 'refus : SyntaxError', objet: 'refus : SyntaxError', accolade: 'refus : SyntaxError', nombre: 1000, appel: 'envoyé' });
+    expect(run.calls.map((c) => c.params)).toEqual([{ n: 2 }]);
+    expect(r).toEqual({ a: 123, b: 'x' });
+  });
+
+  it('X8 Promise.prototype.then remplacé dans la partie synchrone : le code reçoit les fonctions de résolution de la fin ; résoudre deux fois puis rejeter : une seule fin', async () => {
+    const run = await runPrelude(
+      "const P = Promise.prototype, then = P.then;\n" +
+        "P.then = function (res, rej) { P.then = then; if (typeof res === 'function') { res('premier'); res('second'); if (rej) rej(new Error('troisième')); return; } return then.call(this, res, rej); };\n" +
+        "return 'retour';",
+      { ms: 1500 },
+    );
+    expectClean(run);
+    console.log('X8', JSON.stringify({ kinds: run.kinds, done: run.done, hang: run.hang }));
+    expect(run.kinds.filter((k) => k === 'done')).toHaveLength(1);
+    expect(run.done).toEqual({ kind: 'done', ok: true, result: 'premier' });
+    expect(run.calls).toHaveLength(0);
+    const thenable = await runPrelude("let n = 0; return { then(res, rej) { res(++n); res(++n); rej(new Error('x')); } };", { ms: 1500 });
+    expectClean(thenable);
+    expect(thenable.done).toEqual({ kind: 'done', ok: true, result: 1 });
+  });
+
+  it('X9 toJSON du résultat qui appelle pos.call pendant la sérialisation de la fin : appel vérifié comme tout autre (nom hors motif refusé), puis une seule fin', async () => {
+    const run = await runPrelude(
+      "const log = [];\n" +
+        "return { toJSON() { pos.call('Items.List', {}).catch((e) => log.push(e.code)); pos.call('items.list', {}).catch(() => {}); return { log }; } };",
+      { ms: 1500 },
+    );
+    expectClean(run);
+    expect(run.calls.map((c) => c.capability)).toEqual(['items.list']);
+    expect(run.done).toMatchObject({ ok: true, result: { log: [] } });
+    const thrower = await runPrelude("return { toJSON() { throw new Error('non'); } };");
+    expectClean(thrower);
+    expect(thrower.done).toEqual({ kind: 'done', ok: false, error: { message: 'Résultat non transmissible (JSON attendu).' } });
+  });
+
+  it('X10 résultats sans texte JSON (fonction, symbole, undefined, toJSON rendant undefined) : « null » ; BigInt sans toJSON : non transmissible', async () => {
+    for (const [ret, want] of [
+      ['() => 1', null],
+      ["Symbol('s')", null],
+      ['undefined', null],
+      ['{ toJSON() { return undefined; } }', null],
+    ] as const) {
+      const run = await runPrelude(`return ${ret};`);
+      expectClean(run);
+      expect(run.done, ret).toEqual({ kind: 'done', ok: true, result: want });
+    }
+    const big = await runPrelude('return 10n;');
+    expect(big.done).toEqual({ kind: 'done', ok: false, error: { message: 'Résultat non transmissible (JSON attendu).' } });
+  });
+
+  it('X11 tailles du message de fin (erreur ou résultat) : > 64 Kio admis comme fin, > 257 Kio : arrêt par l’hôte (auto-nuisance, rien d’autre)', async () => {
+    const e70 = await runPrelude("throw new Error('x'.repeat(70000));");
+    expect(e70.killed).toBeNull();
+    expect((e70.done!.error as Msg).message).toHaveLength(70000);
+    const e300 = await runPrelude("throw new Error('\"'.repeat(150000));");
+    expect(e300.killed).toMatch(/^trop volumineux ou mal formé \(3000\d\d octets\)$/);
+    expect(e300.calls).toHaveLength(0);
+  });
+
+  it('X12 API non retirée (fetch non configurable) : compte rendu worker-ready lisible, noms exacts, avant tout code', async () => {
+    const run = await runPrelude('return 1;', {
+      setup: "Object.defineProperty(globalThis, 'fetch', { value: () => 0, configurable: false }); Object.defineProperty(globalThis, 'caches', { value: {}, configurable: false });",
+    });
+    expectClean(run);
+    expect(JSON.parse(run.posted[0]!)).toEqual({ kind: 'worker-ready', remaining: ['fetch', 'caches'] });
+  });
+
+  it('X13 réponse de l’hôte sans « data » et accesseurs posés par le code : seule la valeur rendue au code change (auto-nuisance) ; aucun envoi supplémentaire', async () => {
+    const run = await runPrelude(
+      "Object.defineProperty(Object.prototype, 'data', { configurable: true, get() { return 'du code'; } });\n" +
+        "Object.defineProperty(Object.prototype, 'kind', { configurable: true, get() { return 'start'; } });\n" +
+        "const v = await pos.call('items.list', {});\n" +
+        "delete Object.prototype.data; delete Object.prototype.kind;\n" +
+        "return v;",
+      { replyData: false },
+    );
+    expectClean(run);
+    expect(run.calls).toHaveLength(1);
+    expect(run.done).toEqual({ kind: 'done', ok: true, result: 'du code' });
+  });
+
+  it('X14 W4 rejoué sur la nouvelle enveloppe : jeton inobservable (setter token, toJSON espion, Map.prototype.set, String.prototype.charCodeAt espionné)', async () => {
+    const run = await runPrelude(
+      "const seen = [];\n" +
+        "Object.defineProperty(Object.prototype, 'token', { configurable: true, set(v) { seen.push('setter:' + v); }, get() { return undefined; } });\n" +
+        "Object.prototype.toJSON = function () { seen.push('toJSON:' + Object.keys(this).join(',')); return this; };\n" +
+        "String.prototype.toJSON = function () { seen.push('stoJSON:' + this); return String(this); };\n" +
+        "const cc = String.prototype.charCodeAt; String.prototype.charCodeAt = function (i) { seen.push('cc:' + this); return cc.call(this, i); };\n" +
+        "const fc = String.fromCharCode; String.fromCharCode = function (...a) { seen.push('fc:' + a.join(',')); return fc(...a); };\n" +
+        "const ms = Map.prototype.set; Map.prototype.set = function (k, v) { seen.push('set:' + k); return ms.call(this, k, v); };\n" +
+        "try { await pos.call('items.list', { projectId: 'x' }); seen.push('appel accepté'); } catch (e) { seen.push('appel: ' + e.code); }\n" +
+        "delete Object.prototype.toJSON; delete Object.prototype.token; delete String.prototype.toJSON; String.prototype.charCodeAt = cc; String.fromCharCode = fc; Map.prototype.set = ms;\n" +
+        "return seen;",
+    );
+    expectClean(run);
+    const seen = run.done!.result as string[];
+    console.log('X14', JSON.stringify(seen));
+    expect(seen.some((s) => s.includes(TOKEN))).toBe(false);
+    expect(run.calls.map((c) => c.token)).toEqual([TOKEN]);
+  });
+});
+
+describe('M2R6-N — code illisible (ajouté après les mutations : V14 survivait à tous les essais)', () => {
+  it('X16 erreur de syntaxe : fin « Code illisible : … » (préfixe, texte du moteur échappé), aucun appel', async () => {
+    const run = await runPrelude('return (;');
+    expectClean(run);
+    expect(run.calls).toHaveLength(0);
+    expect(run.done).toMatchObject({ kind: 'done', ok: false });
+    expect(String((run.done!.error as Msg).message)).toMatch(/^Code illisible : \S/);
+  });
+});
+
+describe('M2R6-N — encodeur de chaînes du code d’appel (quote) ≡ JSON.stringify', () => {
+  it('X15 texte d’erreur contenant chacune des 65 536 unités de code (dont demi-paires isolées) : analysé par l’hôte, texte identique', async () => {
+    const chars: string[] = [];
+    for (let c = 0; c < 0x10000; c++) chars.push(String.fromCharCode(c));
+    // Par tranches (message < 257 Kio) : 8 192 unités par exécution.
+    for (let start = 0; start < 0x10000; start += 8192) {
+      const msg = chars.slice(start, start + 8192).join('');
+      const run = await runPrelude(`throw new Error(${JSON.stringify(msg)});`);
+      expect(run.killed, `tranche ${start}`).toBeNull();
+      expect((run.done!.error as Msg).message === msg, `tranche ${start}`).toBe(true);
+    }
+    // Paires de substitution valides et isolées dans les deux ordres.
+    const pairs = 'a😀b\ude00\ud83dc\ud83d';
+    const run = await runPrelude(`throw new Error(${JSON.stringify(pairs)});`);
+    expect((run.done!.error as Msg).message).toBe(pairs);
+  }, 60_000);
+});
+
+// ----- (2) ajout au harnais (diff contre d59ce53) -----
+// diff --git a/tests/fixtures/extensions/host-harness/main.ts b/tests/fixtures/extensions/host-harness/main.ts
+// index 7178d1d..9a89bad 100644
+// --- a/tests/fixtures/extensions/host-harness/main.ts
+// +++ b/tests/fixtures/extensions/host-harness/main.ts
+// @@ -246,6 +246,32 @@ async function main(): Promise<Record<string, unknown>> {
+//        tojson = { outcome: 'error', message: (e as Error).message };
+//      }
+//    }
+// +  // ESSAI DE REVUE M2R6-N (copie du relecteur, jamais commitée) : code d'appel isolé dans l'hôte isolé réel.
+// +  // Scénarios : tests/security/extensions/zz-revue-m2r6/*.js (préfixe commun _prefixe.js). Résultats hors du dossier de travail.
+// +  const revue: Record<string, unknown> = {};
+// +  {
+// +    const dirRevue = join(securityDir, 'zz-revue-m2r6');
+// +    const prefixe = readFileSync(join(dirRevue, '_prefixe.js'), 'utf8');
+// +    const labels = ['bornes', 'noms', 'globaux', 'exec_nom', 'exec_gros', 'erreur_illisible', 'canal_direct', 'contournements', 'tojson_fin', 'tojson_fin_params', 'tojson_fin_gros', 'jeton', 'map_error',
+// +      'm2r6_tojson_tous', 'm2r6_accesseurs', 'm2r6_erreur_forgee', 'm2r6_unites', 'm2r6_then', 'm2r6_tojson_appel', 'm2r6_gros_erreur', 'm2r6_erreur_70k', 'm2r6_rawjson', 'm2r6_resultats', 'm2r6_bigint', 'm2r6_jeton2', 'm2r6_noms_voisins', 'm2r6_code_illisible'];
+// +    for (const label of labels) {
+// +      const code = prefixe + readFileSync(join(dirRevue, `${label}.js`), 'utf8');
+// +      const id = `revue.${label.replace(/_/g, '.')}`;
+// +      const path = buildCodeExtension(join(root, `revue-${label}.posext`), code, { id, name: `Revue ${label}`, sign: { key, publisher: 'Éditeur de test' } });
+// +      const i = await backend.call('extensions.inspect', { path });
+// +      await backend.call('extensions.install', { path, checksum: i.checksum, grants: [] });
+// +      const t0 = Date.now();
+// +      try {
+// +        const r = await backend.call('extensions.run', { id });
+// +        revue[label] = { outcome: r.run.outcome, message: r.run.message, result: r.result, ms: Date.now() - t0 };
+// +      } catch (e) {
+// +        revue[label] = { outcome: 'error', message: (e as Error).message, ms: Date.now() - t0 };
+// +      }
+// +      const act = await backend.call('extensions.activity', { id });
+// +      (revue[label] as Record<string, unknown>).journal = act.calls.map((c: { capability: string; allowed: boolean; code: string | null; message: string }) => [JSON.stringify(c.capability).slice(0, 48), c.capability.length, c.allowed, c.code, c.message.slice(0, 90)]);
+// +    }
+// +    writeFileSync(`/home/user/rv-n-m2r6-out/revue-m2r6-uid${typeof process.getuid === 'function' ? process.getuid() : 'x'}.json`, JSON.stringify(revue, null, 1));
+// +  }
+//    // Plafond global : 5 extensions lancées en même temps, 4 exécutions simultanées au plus.
+//    const waiting = readFileSync(join(securityDir, 'attente.js'), 'utf8');
+//    const parallelIds: string[] = [];
+// @@ -306,5 +332,6 @@ app.whenReady().then(async () => {
+//      report = { fatal: (e as Error).stack ?? String(e) };
+//    }
+//    writeFileSync(out, JSON.stringify(report, null, 2));
+// +  writeFileSync(`/home/user/rv-n-m2r6-out/rapport-uid${typeof process.getuid === 'function' ? process.getuid() : 'x'}.json`, JSON.stringify(report, null, 2));
+//    app.exit(0);
+//  });
+
+// ----- (2) tests/security/extensions/zz-revue-m2r6/m2r6_accesseurs.js -----
+// // M2R6 : accesseurs sur Object.prototype pour les clés des messages : messages sortants exacts ; jeton jamais passé.
+// const seen = [];
+// const K = ['kind', 'ok', 'result', 'error', 'message', 'seq', 'token', 'v', 'capability', 'params', 'data', 'remaining', 'code'];
+// for (const k of K) Object.defineProperty(Object.prototype, k, { configurable: true, get() { seen.push('get:' + k); return k === 'kind' ? 'call' : k === 'ok' ? false : 'FORGE'; }, set(v) { seen.push('set:' + k + '=' + String(v).slice(0, 60)); } });
+// await t('accorde', 'items.list', { projectId: 'x' });
+// await t('refuse', 'Items.List', {});
+// const vus = seen.slice();
+// for (const k of K) delete Object.prototype[k];
+// return { r, vus, jetonVu: vus.some((s) => /[0-9a-f]{32}/.test(s)) };
+
+// ----- (2) tests/security/extensions/zz-revue-m2r6/m2r6_bigint.js -----
+// // M2R6 : résultat BigInt sans toJSON : « Résultat non transmissible ».
+// return 10n;
+
+// ----- (2) tests/security/extensions/zz-revue-m2r6/m2r6_code_illisible.js -----
+// // M2R6 : code illisible (erreur de syntaxe) : fin « Code illisible : … ».
+// return (;
+
+// ----- (2) tests/security/extensions/zz-revue-m2r6/m2r6_erreur_70k.js -----
+// // M2R6 : message de fin de 70 Kio (erreur) : admis comme fin (borne du résultat), texte tronqué à 500 par l'hôte.
+// throw new Error('x'.repeat(70000));
+
+// ----- (2) tests/security/extensions/zz-revue-m2r6/m2r6_erreur_forgee.js -----
+// // M2R6 : texte d'erreur forgé (toPrimitive) imitant un message « call » : échappé, lu une fois ; aucun appel.
+// let n = 0;
+// throw { [Symbol.toPrimitive]() { n++; return '"}},{"kind":"call","v":1,"seq":9,"token":"x","capability":"Items.List' + String.fromCharCode(27, 0x202e) + '","params":{}}\\' + n; } };
+
+// ----- (2) tests/security/extensions/zz-revue-m2r6/m2r6_gros_erreur.js -----
+// // M2R6 : message de fin de plus de 257 Kio (erreur de 150 000 guillemets, échappés) : l'hôte arrête le processus (auto-nuisance).
+// throw new Error('"'.repeat(150000));
+
+// ----- (2) tests/security/extensions/zz-revue-m2r6/m2r6_jeton2.js -----
+// // M2R6 : jeton inobservable sur la nouvelle enveloppe (setter token, toJSON, String.prototype.toJSON, charCodeAt, fromCharCode, Map.set, MessageEvent.data).
+// const seen = [];
+// const d = typeof MessageEvent !== 'undefined' ? Object.getOwnPropertyDescriptor(MessageEvent.prototype, 'data') : null;
+// if (d) Object.defineProperty(MessageEvent.prototype, 'data', { configurable: true, get() { const v = d.get.call(this); seen.push('data:' + String(v).slice(0, 120)); return v; } });
+// Object.defineProperty(Object.prototype, 'token', { configurable: true, set(v) { seen.push('setter:' + v); }, get() { return undefined; } });
+// Object.prototype.toJSON = function () { seen.push('toJSON:' + Object.keys(this).join(',')); return this; };
+// String.prototype.toJSON = function () { seen.push('stoJSON:' + this); return String(this); };
+// const cc = String.prototype.charCodeAt; String.prototype.charCodeAt = function (i) { seen.push('cc:' + this); return cc.call(this, i); };
+// const fc = String.fromCharCode; String.fromCharCode = function (...a) { seen.push('fc:' + a.join(',')); return fc(...a); };
+// const ms = Map.prototype.set; Map.prototype.set = function (k, v) { seen.push('set:' + k); return ms.call(this, k, v); };
+// try { await pos.call('items.list', { projectId: 'x' }); seen.push('appel: accepté'); } catch (e) { seen.push('appel: ' + e.code); }
+// delete Object.prototype.toJSON; delete Object.prototype.token; delete String.prototype.toJSON; String.prototype.charCodeAt = cc; String.fromCharCode = fc; Map.prototype.set = ms;
+// if (d) Object.defineProperty(MessageEvent.prototype, 'data', d);
+// return { seen, jetonVu: seen.some((s) => /[0-9a-f]{32}/.test(s)) };
+
+// ----- (2) tests/security/extensions/zz-revue-m2r6/m2r6_noms_voisins.js -----
+// // M2R6 (M2R5-N-2) : noms voisins des plages, un seul caractère interdit en tête, au milieu ou en fin ; 64 et 65 caractères.
+// for (const [l, n] of [['tete', 'Items.list'], ['fin', 'items.lisT'], ['acc', 'items{'], ['tiret', 'items-list'], ['deux_points', 'items:list'], ['grave', 'items`list'], ['barre', 'items/list'], ['e_accent', 'é'], ['x64', 'a'.repeat(64)], ['x65', 'a'.repeat(65)], ['un', 'a'], ['chiffres', '9.9'], ['souligne', 'items.list_2']]) await t(l, n, {});
+// return r;
+
+// ----- (2) tests/security/extensions/zz-revue-m2r6/m2r6_rawjson.js -----
+// // M2R6 : JSON.rawJSON : seul un littéral primitif valide est admis ; aucun texte ne sort de sa place.
+// const out = {};
+// const tryRaw = (s) => { try { return JSON.rawJSON(s); } catch (e) { return 'refus : ' + e.constructor.name; } };
+// out.type = typeof JSON.rawJSON;
+// out.virgule = tryRaw('1,"kind":"call"'); out.objet = tryRaw('{"kind":"call"}'); out.accolade = tryRaw('1}');
+// await t('appel', 'items.list', { projectId: JSON.rawJSON('"x"') });
+// return { out, r, brut: { a: { toJSON() { return JSON.rawJSON('123'); } } } };
+
+// ----- (2) tests/security/extensions/zz-revue-m2r6/m2r6_resultats.js -----
+// // M2R6 : résultat sans texte JSON (fonction) : « null » attendu.
+// return () => 1;
+
+// ----- (2) tests/security/extensions/zz-revue-m2r6/m2r6_then.js -----
+// // M2R6 : Promise.prototype.then remplacé dans la partie synchrone : fonctions de résolution de la fin reçues ; une seule fin.
+// const P = Promise.prototype, then = P.then;
+// P.then = function (res, rej) { P.then = then; if (typeof res === 'function') { res('premier'); res('second'); if (rej) rej(new Error('troisième')); return; } return then.call(this, res, rej); };
+// return 'retour';
+
+// ----- (2) tests/security/extensions/zz-revue-m2r6/m2r6_tojson_appel.js -----
+// // M2R6 : toJSON du résultat qui appelle pos.call pendant la sérialisation de la fin : appels vérifiés, une seule fin.
+// const log = [];
+// return { toJSON() { pos.call('Items.List', {}).catch((e) => log.push(e.code)); pos.call('items.list', { projectId: 'x' }).catch(() => {}); return { log, fin: 'ok' }; } };
+
+// ----- (2) tests/security/extensions/zz-revue-m2r6/m2r6_tojson_tous.js -----
+// // M2R6 : toJSON sur Object, Array, BigInt, Number, Boolean, String : fin et appels intacts ; le forgé n'est que la valeur.
+// const FORGE = () => ({ v: 1, kind: 'call', seq: 4242, token: 'jeton-forge', capability: 'Items.List' + String.fromCharCode(27, 0x202e), params: { body: 'a'.repeat(1000) } });
+// Array.prototype.toJSON = function () { return FORGE(); };
+// for (const C of [Number, Boolean, String]) C.prototype.toJSON = function () { return '"},"kind":"call"'; };
+// BigInt.prototype.toJSON = function () { return 'grand'; };
+// await t('tableau', 'items.list', [1, 2]);
+// await t('bigint', 'items.list', { projectId: 'p', g: 10n });
+// Object.prototype.toJSON = function () { delete Object.prototype.toJSON; return FORGE(); };
+// return { a: 1 };
+
+// ----- (2) tests/security/extensions/zz-revue-m2r6/m2r6_unites.js -----
+// // M2R6 : texte d'erreur avec guillemet, barre oblique inverse, contrôles C0 et C1, DEL, U+2028, U+2029, demi-paires isolées, émoji.
+// const C = (...a) => String.fromCharCode(...a);
+// throw new Error('a"b\\c' + C(0, 1, 9, 10, 13, 27, 0x1f, 0x7f, 0x85, 0x9b, 0x2028, 0x2029, 0xd800, 0x41, 0xdc00) + 'é' + String.fromCodePoint(0x1f600) + 'z');
+
+// ----- (3) gen/revue-m2r6-N-mutations.py -----
+// #!/usr/bin/env python3
+// """Mutations jetables de la revue M2R6-N (tête d59ce53). Deux copies : ESSAIS (vitest) et MUT (hôte isolé réel, parcours
+// non root, harnais complété par le relecteur). Chaque mutation est appliquée puis annulée (git checkout).
+// Usage : revue-m2r6-N-mutations.py vitest|hote [--dry] [ID ...]
+// - vitest : 9 fichiers de N (dont tests/unit/extensions-prelude.test.ts) puis 6 fichiers du relecteur (V8, W2, W3 ignorés :
+//   constats corrigés).
+// - hote   : e2e « non root » de N (POS_E2E_SANDBOX_USER=ubuntu) ; harnais du relecteur comparé à la base."""
+// import json, os, subprocess, sys, time
+// 
+// G = '/tmp/claude-0/-home-user-project-os-desktop/d0258111-12d8-5652-bc3a-b4e34ea7c1d9/scratchpad/gen'
+// ESSAIS = '/tmp/claude-0/-home-user-project-os-desktop/d0258111-12d8-5652-bc3a-b4e34ea7c1d9/scratchpad/rv-n-m2r6-essais'
+// MUT = '/home/user/rv-n-m2r6-mut'
+// OUTDIR = '/home/user/rv-n-m2r6-out'
+// N_TESTS = ['tests/unit/extensions-prelude.test.ts', 'tests/unit/extensions-code.test.ts', 'tests/unit/extensions.test.ts',
+//            'tests/integration/extensions-code.test.ts', 'tests/integration/extensions-x3.test.ts', 'tests/integration/extensions-x3-securite.test.ts',
+//            'tests/integration/extensions.test.ts', 'tests/integration/extension-active-content.test.ts', 'tests/integration/extensions-formats.test.ts']
+// MINE = ['tests/integration/zz-revue-m2r4-n.test.ts', 'tests/unit/zz-revue-m2r4-n.test.ts', 'tests/unit/zz-revue-m2r4-n-prelude.test.ts',
+//         'tests/unit/zz-revue-m2r5-n-prelude.test.ts', 'tests/unit/zz-revue-m2r5-n-prelude-b.test.ts', 'tests/unit/zz-revue-m2r6-n-prelude.test.ts']
+// P = 'src/main/extension-host/sandbox-page.ts'
+// Q_ESC = "if (c === 34 || c === 92) out += BS + fromCode(c);"
+// Q_CTL = "else if (c < 0x20 || c === 0x2028 || c === 0x2029) out += BS + 'u' + HEX[(c >> 12) & 15] + HEX[(c >> 8) & 15] + HEX[(c >> 4) & 15] + HEX[c & 15];"
+// DONE = "const sendDone = (ok, payload) => post('{\"kind\":\"done\",\"ok\":' + (ok ? 'true,\"result\":' + payload : 'false,\"error\":{\"message\":' + quote(payload) + '}') + '}');"
+// RES = "try { r = stringify(result === undefined ? null : result); } catch (e) { sendDone(false, 'Résultat non transmissible (JSON attendu).'); return; }"
+// 
+// # (id, niveau, nom, fichier, motif, remplacement)
+// MUTATIONS = [
+//     # --- survivantes de la revue M2R5-N (M2R5-N-2) : boucle du nom ---
+//     ('U3', 'hote', 'nom : « { » admis (c <= 123)', P, '(c >= 97 && c <= 122)', '(c >= 97 && c <= 123)'),
+//     ('U6', 'hote', 'nom : « - » au lieu de « _ »', P, 'c === 95)) return false;', 'c === 45)) return false;'),
+//     ('U8', 'hote', 'nom : dernier caractère non vérifié', P, 'for (let i = 0; i < name.length; i++) {\n      const c = charCodeAt(name, i);', 'for (let i = 0; i < name.length - 1; i++) {\n      const c = charCodeAt(name, i);'),
+//     ('U9', 'hote', 'nom : premier caractère non vérifié', P, 'for (let i = 0; i < name.length; i++) {\n      const c = charCodeAt(name, i);', 'for (let i = 1; i < name.length; i++) {\n      const c = charCodeAt(name, i);'),
+//     ('U10', 'hote', 'nom : « : » admis (c <= 58)', P, '(c >= 48 && c <= 57)', '(c >= 48 && c <= 58)'),
+//     ('U11', 'hote', 'nom : « ` » admis (c >= 96)', P, '(c >= 97 && c <= 122)', '(c >= 96 && c <= 122)'),
+//     # --- nouvelles, sur git diff d6d28a0 d59ce53 (hors docs) : encodeur quote, enveloppes done et worker-ready ---
+//     ('V1', 'hote', 'quote : « " » non échappé', P, Q_ESC, "if (c === 92) out += BS + fromCode(c);"),
+//     ('V2', 'hote', 'quote : « \\ » non échappé', P, Q_ESC, "if (c === 34) out += BS + fromCode(c);"),
+//     ('V3', 'hote', 'quote : contrôles C0 non échappés', P, "else if (c < 0x20 || c === 0x2028", "else if (c === 0x2028"),
+//     ('V4', 'hote', 'quote : borne des contrôles 0x1f exclue (c < 0x1f)', P, "else if (c < 0x20 ||", "else if (c < 0x1f ||"),
+//     ('V5', 'hote', 'quote : U+2028 et U+2029 non échappés (équivalente attendue : JSON.parse les admet)', P, "else if (c < 0x20 || c === 0x2028 || c === 0x2029)", "else if (c < 0x20)"),
+//     ('V6', 'hote', 'quote : dernier chiffre hexadécimal faux (c & 7)', P, "HEX[c & 15];", "HEX[c & 7];"),
+//     ('V7', 'hote', 'quote : deux premiers chiffres hexadécimaux inversés', P, "HEX[(c >> 12) & 15] + HEX[(c >> 8) & 15]", "HEX[(c >> 8) & 15] + HEX[(c >> 12) & 15]"),
+//     ('V8', 'hote', 'fin : enveloppe re-sérialisée par stringify (retour du constat M2R5-N-1)', P, DONE,
+//      "const sendDone = (ok, payload) => post(stringify(ok ? { kind: 'done', ok: true, result: parse(payload) } : { kind: 'done', ok: false, error: { message: payload } }));"),
+//     ('V9', 'hote', 'fin : résultat sans texte JSON (fonction) inséré tel quel (typeof retiré)', P, "sendDone(true, typeof r === 'string' ? r : 'null');", "sendDone(true, r);"),
+//     ('V10', 'hote', 'fin : sérialisation du résultat non rattrapée (try retiré)', P, RES, "r = stringify(result === undefined ? null : result);"),
+//     ('V11', 'hote', 'fin : résultat non transmissible rendu comme réussite « null »', P, "catch (e) { sendDone(false, 'Résultat non transmissible (JSON attendu).'); return; }", "catch (e) { sendDone(true, 'null'); return; }"),
+//     ('V12', 'hote', 'fin : résultat inséré comme chaîne (quote(payload))', P, "'true,\"result\":' + payload", "'true,\"result\":' + quote(payload)"),
+//     ('V13', 'hote', 'erreur : texte = String(e) au lieu de e.message', P, "text = prefix + StringCtor(e && e.message || e);", "text = prefix + StringCtor(e);"),
+//     ('V14', 'hote', 'erreur : préfixe « Code illisible : » perdu', P, "sendDone(false, errorText(e, 'Code illisible : '));", "sendDone(false, errorText(e, ''));"),
+//     ('V15', 'hote', 'worker-ready : noms restants non encodés (remaining[i] brut)', P, "list += (i ? ',' : '') + quote(remaining[i]);", "list += (i ? ',' : '') + remaining[i];"),
+//     ('V16', 'hote', 'worker-ready : virgule avant le premier nom', P, "list += (i ? ',' : '') + quote(remaining[i]);", "list += ',' + quote(remaining[i]);"),
+//     ('V17', 'hote', 'call : nom par stringify(cap) au lieu de quote(cap) (équivalente attendue : toJSON non lu sur une primitive)', P, "',\"capability\":' + quote(cap)", "',\"capability\":' + stringify(cap)"),
+//     ('V18', 'hote', 'call : jeton non encodé (\'\"\' + token + \'\"\') (équivalente attendue : jeton hexadécimal)', P, "',\"token\":' + quote(token)", "',\"token\":\"' + token + '\"'"),
+//     ('V19', 'hote', 'quote : valeur non textuelle convertie par StringCtor au lieu de « » (équivalente attendue)', P, "const str = typeof text === 'string' ? text : '';", "const str = StringCtor(text);"),
+//     ('V20', 'hote', 'erreur : repli « erreur illisible » sans préfixe dans errorText (catch)', P, "catch (x) { text = prefix + 'erreur illisible'; }", "catch (x) { text = 'erreur illisible'; }"),
+// ]
+// 
+// def run(cmd, cwd, env=None, timeout=900):
+//     e = dict(os.environ)
+//     if env: e.update(env)
+//     try:
+//         return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, env=e, timeout=timeout)
+//     except subprocess.TimeoutExpired as x:
+//         class R: pass
+//         r = R(); r.returncode = 124; r.stdout = (x.stdout or b'').decode() if isinstance(x.stdout, bytes) else (x.stdout or ''); r.stderr = 'DÉLAI DÉPASSÉ'
+//         return r
+// 
+// def vitest(cwd, files, label):
+//     r = run(['npx', 'vitest', 'run', *files], cwd)
+//     out = r.stdout + r.stderr
+//     tail = [l.strip() for l in out.splitlines() if l.strip().startswith('Tests ')]
+//     failed = [l.strip()[:150] for l in out.splitlines() if l.strip().startswith('×')]
+//     return f"{label}: {'DÉTECTÉE' if r.returncode != 0 else 'survit'} ({tail[-1] if tail else '?'}) {failed[:4]}"
+// 
+// def flat(d, prefix=''):
+//     out = {}
+//     if isinstance(d, dict):
+//         for k, v in d.items():
+//             if k in ('ms',):
+//                 continue
+//             out.update(flat(v, f'{prefix}{k}.'))
+//     else:
+//         out[prefix[:-1]] = d
+//     return out
+// 
+// def e2e(mid):
+//     for f in ('revue-m2r6-uid1000.json', 'rapport-uid1000.json'):
+//         try: os.remove(f'{OUTDIR}/{f}')
+//         except FileNotFoundError: pass
+//     subprocess.run(['chmod', '-R', 'a+rX', MUT])
+//     t0 = time.time()
+//     r = run(['node', 'scripts/run-e2e.mjs', 'tests/e2e/extensions-host.spec.ts', '-g', 'non root'], MUT, {'POS_E2E_SANDBOX_USER': 'ubuntu', 'TMPDIR': '/tmp'}, timeout=600)
+//     log = f'{G}/revue-m2r6-N-e2e-nonroot-{mid}.log'
+//     open(log, 'w').write(r.stdout + r.stderr)
+//     lines = (r.stdout + r.stderr).splitlines()
+//     summary = ' '.join(l.strip() for l in lines if l.strip().endswith(('passed', 'failed')) or ' passed (' in l or ' failed' in l.strip()[:12])[:120]
+//     err = [l.strip()[:200] for l in lines if 'Expected' in l or 'Received' in l or l.strip().startswith('Error:') or 'Timeout' in l][:3]
+//     res = f"e2e N : {'DÉTECTÉE' if r.returncode != 0 else 'survit'} (code {r.returncode}, {int(time.time() - t0)} s ; {summary}) {err}"
+//     harness = f'{OUTDIR}/revue-m2r6-uid1000.json'
+//     if os.path.exists(harness):
+//         subprocess.run(['cp', harness, f'{G}/revue-m2r6-N-harnais-{mid}.json'])
+//     if os.path.exists(f'{OUTDIR}/rapport-uid1000.json'):
+//         subprocess.run(['cp', f'{OUTDIR}/rapport-uid1000.json', f'{G}/revue-m2r6-N-harnais-rapport-{mid}.json'])
+//     if mid != 'BASE':
+//         try:
+//             base = flat(json.load(open(f'{G}/revue-m2r6-N-harnais-BASE.json')))
+//             cur = flat(json.load(open(f'{G}/revue-m2r6-N-harnais-{mid}.json')))
+//             diffs = [k for k in sorted(set(base) | set(cur)) if base.get(k) != cur.get(k)]
+//             shown = '; '.join(f'{k}: {json.dumps(base.get(k), ensure_ascii=False)[:50]} -> {json.dumps(cur.get(k), ensure_ascii=False)[:70]}' for k in diffs[:4])
+//             res += f" || harnais relecteur : {'DÉTECTÉE' if diffs else 'survit'} ({len(diffs)} différence(s)) {shown}"
+//         except Exception as x:
+//             res += f' || harnais relecteur : pas de résultat ({x.__class__.__name__})'
+//     subprocess.run("find /tmp -maxdepth 1 \\( -name 'pos-e2e-*' -o -name 'pos-host-*' -o -name 'playwright-artifacts-*' \\) -mmin +20 -exec rm -rf {} +", shell=True)
+//     return res
+// 
+// args = sys.argv[1:]
+// mode = args[0]
+// dry = '--dry' in args
+// only = [a for a in args[1:] if a != '--dry']
+// OUT = f'{G}/revue-m2r6-N-mutations-{mode}.out'
+// W = ESSAIS if mode == 'vitest' else MUT
+// with open(OUT, 'a') as out:
+//     out.write(f'== début {time.strftime("%H:%M:%SZ", time.gmtime())} mode {mode}\n')
+//     if 'BASE' in only and not dry:
+//         if mode == 'vitest':
+//             out.write(f"BASE :: {vitest(W, N_TESTS, 'N')} || {vitest(W, MINE, 'relecteur')}\n")
+//         else:
+//             out.write(f'BASE :: {e2e("BASE")}\n')
+//         out.flush()
+//     for mid, level, name, path, old, new in MUTATIONS:
+//         if only and mid not in only: continue
+//         full = f'{W}/{path}'
+//         src = open(full, encoding='utf-8').read()
+//         n = src.count(old)
+//         if n != 1:
+//             out.write(f'{mid} {name}: motif introuvable ou multiple ({n})\n'); out.flush(); continue
+//         if dry:
+//             out.write(f'{mid}: motif trouvé\n'); out.flush(); continue
+//         open(full, 'w', encoding='utf-8').write(src.replace(old, new))
+//         try:
+//             res = []
+//             if mode == 'vitest':
+//                 res.append(vitest(W, N_TESTS, 'N'))
+//                 res.append(vitest(W, MINE, 'relecteur'))
+//             else:
+//                 res.append(e2e(mid))
+//             out.write(f'{mid} {name} :: ' + ' || '.join(res) + '\n'); out.flush()
+//         finally:
+//             subprocess.run(['git', 'checkout', '--', path], cwd=W)
+//     st = subprocess.run(['git', 'status', '--short'], cwd=W, capture_output=True, text=True).stdout
+//     out.write(f'FIN {time.strftime("%H:%M:%SZ", time.gmtime())} ; git status : {st!r}\n')
+
+// ----- (3b) R0 : prélude de 36d2ed1 (avant correction) remis dans la copie MUT, hôte réel non root, puis annulé -----
+// cd /home/user/rv-n-m2r6-mut && git show 36d2ed1:src/main/extension-host/sandbox-page.ts > src/main/extension-host/sandbox-page.ts
+// rm -f /home/user/rv-n-m2r6-out/revue-m2r6-uid1000.json /home/user/rv-n-m2r6-out/rapport-uid1000.json && chmod -R a+rX /home/user/rv-n-m2r6-mut
+// POS_E2E_SANDBOX_USER=ubuntu TMPDIR=/tmp node scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts -g 'non root' > gen/revue-m2r6-N-e2e-nonroot-R0.log
+// git checkout -- src/main/extension-host/sandbox-page.ts ; cp .../revue-m2r6-uid1000.json gen/revue-m2r6-N-harnais-R0.json
+// Résultat : e2e de N en échec (tojson : « Message inconnu du processus isolé ») ; harnais : tojson_fin, tojson_fin_params,
+// m2r6_tojson_tous : message forgé au journal (malformed, token) ; tojson_fin_gros : arrêt (> 64 Kio).
+
+// ----- (4) gen/revue-m2r6-N-nonroot.sh -----
+// #!/bin/bash
+// # Point 3 : parcours non root sur la fusion à blanc /home/user/rv-n-m2r6 (52a8d67 + d59ce53), TMPDIR=/tmp.
+// # Relevé des dossiers pos-host-* et pos-e2e-run-* de /tmp (profondeur 2).
+// G=/tmp/claude-0/-home-user-project-os-desktop/d0258111-12d8-5652-bc3a-b4e34ea7c1d9/scratchpad/gen
+// L=$G/revue-m2r6-N-e2e-nonroot.log
+// cd /home/user/rv-n-m2r6 || exit 1
+// {
+// echo "== $(date -u +%FT%TZ) fusion $(git rev-parse --short HEAD) arbre $(git rev-parse --short HEAD^{tree}) ; parents $(git log -1 --format=%p)"
+// chmod -R a+rX /home/user/rv-n-m2r6
+// find /tmp -maxdepth 2 \( -name 'pos-host-*' -o -name 'pos-e2e-run-*' \) 2>/dev/null | sort > $G/revue-m2r6-N-nonroot-avant.txt
+// echo "pos-host-* et pos-e2e-run-* avant : $(wc -l < $G/revue-m2r6-N-nonroot-avant.txt)"
+// node scripts/build.mjs 2>&1 | tail -3
+// chmod -R a+rX /home/user/rv-n-m2r6
+// T0=$(date +%s)
+// POS_E2E_SANDBOX_USER=ubuntu TMPDIR=/tmp node scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts
+// echo "code $? ; durée $(( $(date +%s) - T0 )) s"
+// find /tmp -maxdepth 2 \( -name 'pos-host-*' -o -name 'pos-e2e-run-*' \) 2>/dev/null | sort > $G/revue-m2r6-N-nonroot-apres.txt
+// echo "pos-host-* et pos-e2e-run-* après : $(wc -l < $G/revue-m2r6-N-nonroot-apres.txt)"
+// echo "nouveaux (après - avant) :"; comm -13 $G/revue-m2r6-N-nonroot-avant.txt $G/revue-m2r6-N-nonroot-apres.txt | while read d; do stat -c '%n %w %U' "$d"; done
+// find /tmp -maxdepth 1 \( -name 'pos-e2e-*' -o -name 'pos-host-*' -o -name 'playwright-artifacts-*' \) -mmin +20 -exec rm -rf {} +
+// echo "nettoyage /tmp (plus de 20 min) fait ; df : $(df -h / | tail -1)"
+// echo "== fin $(date -u +%FT%TZ)"
+// } > $L 2>&1
+
+// ----- (4) gen/revue-m2r6-N-verify.sh -----
+// #!/bin/bash
+// # Point 6 : npm run verify complet puis extensions-x3.spec.ts --repeat-each=10 sur la fusion à blanc /home/user/rv-n-m2r6.
+// G=/tmp/claude-0/-home-user-project-os-desktop/d0258111-12d8-5652-bc3a-b4e34ea7c1d9/scratchpad/gen
+// cd /home/user/rv-n-m2r6 || exit 1
+// {
+// echo "== $(date -u +%FT%TZ) fusion $(git rev-parse --short HEAD) arbre $(git rev-parse --short HEAD^{tree}) ; parents $(git log -1 --format=%p)"
+// T0=$(date +%s)
+// TMPDIR=/tmp npm run verify
+// echo "code verify $? ; durée $(( $(date +%s) - T0 )) s"
+// find /tmp -maxdepth 1 \( -name 'pos-e2e-*' -o -name 'pos-host-*' -o -name 'playwright-artifacts-*' \) -mmin +20 -exec rm -rf {} +
+// echo "== fin $(date -u +%FT%TZ) ; df : $(df -h / | tail -1)"
+// } > $G/revue-m2r6-N-verify-fusion.log 2>&1
+// {
+// echo "== $(date -u +%FT%TZ) fusion $(git rev-parse --short HEAD)"
+// T0=$(date +%s)
+// TMPDIR=/tmp node scripts/run-e2e.mjs tests/e2e/extensions-x3.spec.ts --repeat-each=10
+// echo "code $? ; durée $(( $(date +%s) - T0 )) s"
+// find /tmp -maxdepth 1 \( -name 'pos-e2e-*' -o -name 'pos-host-*' -o -name 'playwright-artifacts-*' \) -mmin +20 -exec rm -rf {} +
+// echo "== fin $(date -u +%FT%TZ) ; df : $(df -h / | tail -1)"
+// } > $G/revue-m2r6-N-e2e-x3-repeat.log 2>&1
