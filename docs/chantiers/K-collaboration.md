@@ -1230,3 +1230,30 @@ non vérifiés. Aucune migration nouvelle.
 
 - Fusion de `origin/claude/cool-curie-c6snmd` (`a689ae5` : K `f948956` intégré par `b556182` ; mission 2 proposée à la
   clôture). À traiter : M2R6-K-1 (`[]` sous TLS), M2R6-K-2 (cinq textes du bilan, deux limites), M2R6-K-3 (facultatif).
+
+### 2026-09-28T20:51Z — Complément de clôture fait — commit `d145d3a`
+
+## Complément de clôture de la mission 2 (LIV-20260928-2045-K) — compte rendu — 2026-09-28
+
+**Fait** :
+1. **M2R6-K-1** : `listenHost` ne retire des crochets que si leur contenu est non vide ; `checkServerOptions` refuse,
+   avec ou sans TLS, un hôte vide ou aux crochets mal formés après `listenHost` (« hôte vide ou crochets mal formés »,
+   sortie 2, avant l'écoute). Tests : processus réel sous TLS (fichiers factices, le refus précède leur usage) pour
+   `[]`, `[::1`, `::1]`, `[ ]` : sortie 2, message sur la sortie d'erreur, aucune écoute ni résolution ; unitaire
+   avec et sans TLS.
+2. **M2R6-K-2** : bilan corrigé : (a) M2R2-K-4 fait par M (`fc8f922`), retiré des points ouverts ; (b) accords
+   d'extension valables pour tout l'espace en équipe, pas d'accord propre à un poste ; (c) ADR-K3 consignée dans
+   l'ADR-0012 (acceptée en partie ; réplication C3 à C5 non faite) ; (d) 47 méthodes de M, dont 17 d'enregistrement ;
+   (e) sans TLS, adresse IP littérale **de la boucle locale**. Limite ajoutée : R2-K-3 (chemins sous Windows, casse sous
+   macOS) ; M2R6-K-1 corrigé, donc pas de limite.
+3. **M2R6-K-3** (facultatif, fait) : `runMain` sépare la sortie d'erreur et la sortie standard (fin sur « close ») ;
+   le test `EADDRINUSE` et celui de M2R6-K-1 vérifient que le message est sur la sortie d'erreur et que la sortie
+   standard est vide.
+
+**Vérifié** : `npm run verify` vert après fusion de `a689ae5` : vitest **1215 réussis**, 4 ignorés (112 fichiers) ;
+Playwright **61 réussis**, 1 ignoré.
+
+**Limites** : écoute sous TLS avec un vrai certificat non essayée ; Windows et macOS non vérifiés. Aucune migration
+nouvelle.
+
+**Questions** : aucune nouvelle.
