@@ -286,7 +286,7 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Historique des réponses : REP-20260928-0900-K-7
 
 ### K-8 — Libellés du journal pour le point de synchronisation
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 243a4b7 — 2026-09-28T11:47Z
@@ -296,11 +296,11 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) `sync_point` → « Point de synchronisation », module `sync` → « Point de synchronisation », sujet = résumé ; (b) libellés seuls.
 - Bloqué : rien (lisibilité seulement)
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-1240-K-8
+- Historique des réponses : REP-20260928-1240-K-8
 
 ### K-9 — Contrat de capture des opérations (ADR-K3 complément, point 1)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 243a4b7 — 2026-09-28T11:47Z
@@ -310,11 +310,11 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) forme proposée ; (b) jeux de modifications SQLite (mesurés disponibles dans Electron 44) comme mécanisme d'échange (déconseillé : contournent conditions et droits) ; (c) autre forme.
 - Bloqué : la capture et la réplication (hors mission 2 de toute façon)
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-1240-K-9
+- Historique des réponses : REP-20260928-1240-K-9
 
 ### K-10 — Masquer le nom d'un projet invisible dans un refus (revue R3-K-4)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 243a4b7 — 2026-09-28T11:49Z
@@ -324,8 +324,8 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) masquage et adaptation du test par la coordination, puis K rétablit le masquage ; (b) limite écrite (état actuel).
 - Bloqué : rien
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-1240-K-10
+- Historique des réponses : REP-20260928-1240-K-10
 
 ## ADR proposées
 
@@ -848,4 +848,11 @@ exécuté, aucune dépendance ajoutée (esbuild déjà présent, utilisé seulem
 - Windows non vérifié ; mesure des jeux de modifications faite sous Linux seulement.
 
 **Questions** : K-8 (libellés du journal pour `sync`), K-9 (contrat de capture), K-10 (masquage R3-K-4).
+
+### 2026-09-28T12:29Z — LIV-20260928-1245-K reçu (relance 1 de la mission 2)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`a3da923` : N intégré, libellés `sync` du journal, test `meetings-access`
+  adapté pour K-10). Revue lue (`docs/chantiers/controle/revues/2026-09-28-moment-C-mission2-K.md`, essais U1 à U7) ;
+  réponses K-8, K-9, K-10 lues.
+- Reste à faire : M2-K-1 (bloquant), M2-K-2, M2-K-3, précisions de N, K-10 (masquage), mineurs M2-K-4 à M2-K-11.
 
