@@ -6,3 +6,4 @@ export * from './protocols';
 export * from './assistants';
 export * from './transport';
 export * from './secret-binding';
+export * from './transcription';
