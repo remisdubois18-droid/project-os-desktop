@@ -113,6 +113,8 @@ const isImage = (name: string) => /^xl\/media\//.test(name);
 function drawingPlaceholders(e: Entry): string[] {
   const text = partText(e);
   if (!text || !text.includes('{{')) return [];
+  // Nombre d'éléments borné avant l'analyse du dessin (M2R4-L-2 b).
+  if (rawElementsExceed(text)) throw sizeError(e.name);
   let root: XmlElement;
   try {
     root = rootElement(parseXml(text, { externalDoctype: true }));
