@@ -1,0 +1,286 @@
+/**
+ * Section d'espace « Fournisseurs » (UC-40, UC-41) : catalogue des fournisseurs avec leur état (« conçu », « testé sur
+ * serveur simulé », « vérifié sur un compte réel ») ; un fournisseur conçu n'est jamais activable. Connexions de
+ * l'espace : réglage, clé dans le coffre du poste, test de connexion, activation après accord explicite sur les
+ * données envoyées et leur destination. Catalogue des connecteurs d'outils (configurés dans « Connecteurs »).
+ * Tout est facultatif : le produit est complet sans aucun fournisseur.
+ */
+import { useId, useState } from 'react';
+import type { ProviderCatalogEntry, ProviderConfig } from '../../../core/contracts/api/providers';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, EmptyState, ErrorBanner, Modal, Spinner } from '../../components/ui';
+import { ProviderDialog, TestSteps } from './ProviderDialog';
+
+export function StatusBadge({ status, label }: { status: string; label: string }) {
+  const tone = status === 'designed' ? 'neutral' : status === 'verified' ? 'success' : 'info';
+  return (
+    <Badge tone={tone} title={status === 'simulated' ? 'Exercé par un test automatisé contre un serveur simulé ; compatibilité réelle à vérifier.' : undefined}>
+      {label}
+    </Badge>
+  );
+}
+
+function EnableDialog({ config, onClose, onDone }: { config: ProviderConfig; onClose: () => void; onDone: () => void }) {
+  const uid = useId();
+  const [ok, setOk] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const catalog = useQuery(() => call('providers.catalog'), []);
+  const dataSent = [...new Set((catalog.data?.assistants ?? []).flatMap((a) => a.dataSent))];
+  return (
+    <Modal
+      title={`Activer « ${config.label} »`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button
+            variant="primary"
+            disabled={!ok}
+            onClick={async () => {
+              try {
+                await call('providers.enable', { id: config.id, rev: config.rev, consent: true });
+                onDone();
+              } catch (e) {
+                setError(toApiError(e));
+              }
+            }}
+          >
+            Activer
+          </Button>
+        </>
+      }
+    >
+      <ErrorBanner error={error} />
+      <p>
+        Destination des données : <strong>{config.destination}</strong> ({config.providerLabel}, modèle « {config.model} »).
+      </p>
+      <p>Données envoyées, et seulement sur votre demande (chaque envoi est précédé de son aperçu) :</p>
+      <ul>
+        {dataSent.map((d) => (
+          <li key={d}>{d}</li>
+        ))}
+        <li>un court message fixe lors du test de connexion</li>
+      </ul>
+      <p className="small muted">Coûts et limites : {config.options.costNote ?? 'inconnus (aucune information saisie)'}.</p>
+      <label className="providers-check" htmlFor={`${uid}-ok`}>
+        <input id={`${uid}-ok`} type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> J’accepte que ces données soient envoyées à cette destination.
+      </label>
+    </Modal>
+  );
+}
+
+export function ProvidersPage() {
+  const catalog = useQuery(() => call('providers.catalog'), []);
+  const configs = useQuery(() => call('providers.list'), [], (n) => n.some((x) => x.entityKind === 'provider'));
+  const connectors = useQuery(() => call('connectors.catalog'), []);
+  const [editing, setEditing] = useState<{ descriptor: ProviderCatalogEntry; config: ProviderConfig | null } | null>(null);
+  const [enabling, setEnabling] = useState<ProviderConfig | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+
+  if (catalog.loading && !catalog.data) return <Spinner />;
+  const providers = catalog.data?.providers ?? [];
+  const assistants = providers.filter((p) => p.capability === 'assistant');
+  const transcription = providers.filter((p) => p.capability === 'transcription');
+  const act = async (fn: () => Promise<unknown>) => {
+    setError(null);
+    try {
+      await fn();
+      configs.reload();
+    } catch (e) {
+      setError(toApiError(e));
+    }
+  };
+
+  return (
+    <div className="page providers">
+      <header className="page-header">
+        <div>
+          <h1>Fournisseurs</h1>
+          <p className="muted">
+            Assistants, transcription et connecteurs d’outils sont <strong>facultatifs</strong> et <strong>désactivés par défaut</strong> : Project OS fonctionne entièrement sans eux. Un
+            fournisseur seulement « conçu » n’est jamais activable ; « testé sur serveur simulé » signifie qu’un test automatisé l’exerce sans compte réel — sa compatibilité avec le
+            service réel reste à vérifier.
+          </p>
+        </div>
+      </header>
+      <ErrorBanner error={error ?? catalog.error ?? configs.error} />
+
+      <section className="card" aria-labelledby="providers-configs">
+        <h2 id="providers-configs">Connexions de l’espace</h2>
+        {configs.data && configs.data.length === 0 ? (
+          <EmptyState title="Aucune connexion">Configurez un fournisseur ci-dessous ; il restera désactivé tant que vous ne l’activez pas.</EmptyState>
+        ) : (
+          <table className="table providers-table">
+            <thead>
+              <tr>
+                <th>Connexion</th>
+                <th>Destination</th>
+                <th>Modèle</th>
+                <th>Clé</th>
+                <th>État</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(configs.data ?? []).map((c) => (
+                <tr key={c.id} data-provider-config={c.label}>
+                  <td>
+                    <strong>{c.label}</strong>
+                    <div className="small muted">
+                      {c.providerLabel} · <StatusBadge status={c.status} label={c.statusLabel} />
+                    </div>
+                  </td>
+                  <td>{c.destination}</td>
+                  <td>{c.model ?? <span className="muted">à choisir</span>}</td>
+                  <td>{c.hasKey ? 'dans le coffre du poste' : 'aucune'}</td>
+                  <td>
+                    {c.enabled ? <Badge tone="success">Activée</Badge> : <Badge tone="neutral">Désactivée</Badge>}
+                    {c.lastTest && <div className="small muted">{c.lastTest.ok && c.lastTest.current ? 'test réussi' : c.lastTest.ok ? 'test à refaire (réglage modifié)' : 'dernier test échoué'}</div>}
+                    {!c.enabled && c.activationBlockers.length > 0 && (
+                      <ul className="providers-blockers small">
+                        {c.activationBlockers.map((b) => (
+                          <li key={b}>{b}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
+                  <td className="providers-actions">
+                    <Button size="sm" onClick={() => setEditing({ descriptor: providers.find((p) => p.id === c.providerId)!, config: c })}>
+                      Régler
+                    </Button>
+                    {c.enabled ? (
+                      <Button size="sm" onClick={() => act(() => call('providers.disable', { id: c.id, rev: c.rev }))}>
+                        Désactiver
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="primary" disabled={c.activationBlockers.length > 0} onClick={() => setEnabling(c)}>
+                        Activer…
+                      </Button>
+                    )}
+                    <Button size="sm" variant="ghost" onClick={() => act(() => call('providers.archive', { id: c.id, rev: c.rev }))}>
+                      Retirer
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {(configs.data ?? []).filter((c) => c.lastTest && !c.lastTest.ok).length > 0 && (
+          <details className="providers-details">
+            <summary>Derniers tests échoués</summary>
+            {(configs.data ?? [])
+              .filter((c) => c.lastTest && !c.lastTest.ok)
+              .map((c) => (
+                <div key={c.id}>
+                  <h3>{c.label}</h3>
+                  <TestSteps test={c.lastTest!} />
+                </div>
+              ))}
+          </details>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="providers-assistants">
+        <h2 id="providers-assistants">Assistants</h2>
+        <p className="muted small">Leurs sorties sont des propositions à valider : rien n’est créé sans vous. Aucun modèle n’est présélectionné.</p>
+        <table className="table providers-table">
+          <thead>
+            <tr>
+              <th>Fournisseur</th>
+              <th>Protocole</th>
+              <th>Exécution</th>
+              <th>État</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {assistants.map((p) => (
+              <tr key={p.id} data-provider={p.id}>
+                <td>
+                  <strong>{p.label}</strong>
+                  <div className="small muted">{p.compatibility}</div>
+                </td>
+                <td>{p.protocol}</td>
+                <td>{p.runsLocally ? 'sur ce poste (adresse locale)' : 'hors du poste'}</td>
+                <td>
+                  <StatusBadge status={p.status} label={p.statusLabel} />
+                </td>
+                <td>
+                  <Button size="sm" disabled={!p.activatable} title={p.notActivatableReason ?? undefined} onClick={() => setEditing({ descriptor: p, config: null })}>
+                    Configurer…
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="card" aria-labelledby="providers-transcription">
+        <h2 id="providers-transcription">Transcription</h2>
+        <ul className="providers-list">
+          {transcription.map((p) => (
+            <li key={p.id} data-provider={p.id}>
+              <strong>{p.label}</strong> <StatusBadge status={p.status} label={p.statusLabel} /> — <span className="small">{p.notActivatableReason}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="card" aria-labelledby="providers-connectors">
+        <h2 id="providers-connectors">Connecteurs d’outils</h2>
+        <p className="muted small">Ils se configurent par projet dans la section « Connecteurs ». Seul un connecteur testé peut être choisi.</p>
+        <table className="table providers-table">
+          <thead>
+            <tr>
+              <th>Connecteur</th>
+              <th>Famille</th>
+              <th>Capacités</th>
+              <th>État</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(connectors.data ?? []).map((c) => (
+              <tr key={c.id} data-connector-catalog={c.id}>
+                <td>
+                  <strong>{c.label}</strong>
+                  <div className="small muted">{c.standard}</div>
+                </td>
+                <td>{c.family}</td>
+                <td className="small">{c.capabilities.join(', ')}</td>
+                <td>
+                  <StatusBadge status={c.status} label={c.statusLabel} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      {editing && catalog.data && (
+        <ProviderDialog
+          catalog={catalog.data}
+          descriptor={editing.descriptor}
+          config={editing.config}
+          onClose={() => {
+            setEditing(null);
+            configs.reload();
+          }}
+          onSaved={() => configs.reload()}
+        />
+      )}
+      {enabling && (
+        <EnableDialog
+          config={enabling}
+          onClose={() => setEnabling(null)}
+          onDone={() => {
+            setEnabling(null);
+            configs.reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}

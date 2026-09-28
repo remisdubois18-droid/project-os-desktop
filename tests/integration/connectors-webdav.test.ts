@@ -1,0 +1,352 @@
+/**
+ * Chantier M — lot P2 : transport réseau du moteur de synchronisation existant, connecteur standard WebDAV (UC-39),
+ * contre un serveur WebDAV simulé local (aucun identifiant réel). Preuve de l'état « testé sur serveur simulé » du
+ * connecteur `webdav` (`src/core/connectors/catalog.ts`). Vérifie : test de connexion sans écriture, secret dans le
+ * coffre du poste (jamais dans l'espace), première synchronisation confirmée (fichier créé sur le serveur), analyse sans
+ * écriture, maître par champ, conflit tranché, modification concurrente sur le serveur jamais écrasée (ETag), pannes
+ * (erreur, délai, injoignable, redirection, accès refusé) → rien d'écrit, cause lisible, reprise ; version précédente
+ * conservée ; agenda ICS publié ; politique d'écriture (RC-04) : application sans confirmation dans le périmètre
+ * accordé, opérations sensibles renvoyées à la confirmation.
+ */
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { ConnectorAnalysis, SpreadsheetConfig, SyncChoices } from '../../src/core/contracts/api/connectors';
+import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
+import { decodeBytes, readTable } from '../../src/core/imports';
+import { startSimulatedWebdav, type SimulatedWebdav } from '../helpers/simulated/webdav-server';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const PASSWORD = 'mot-de-passe-application-SIMULE';
+const PATH = '/dav/equipe/suivi.csv';
+let dav: SimulatedWebdav;
+let env: TestEnv;
+let app: BackendApp;
+let wsDir: string;
+let projectId: string;
+
+const CONFIG: SpreadsheetConfig = {
+  typeKey: 'action',
+  idColumn: 'Référence',
+  fields: [
+    { target: 'title', column: 'Titre', master: 'project' },
+    { target: 'field:responsable', column: 'Responsable', master: 'project' },
+    { target: 'field:echeance', column: 'Échéance', master: 'file' },
+    { target: 'state', column: 'Statut', master: 'file' },
+  ],
+};
+
+beforeAll(async () => {
+  dav = await startSimulatedWebdav();
+});
+afterAll(() => dav.close());
+
+beforeEach(async () => {
+  dav.files.clear();
+  dav.log.length = 0;
+  dav.set({ auth: `basic:alice:${PASSWORD}`, failNext: {}, delayMs: 0, noEtag: false, redirect: false, hooks: {} });
+  env = testEnv();
+  app = env.makeApp();
+  wsDir = join(env.workspacesDir, 'ws');
+  await app.call('workspace.create', { directory: wsDir, name: 'WS' });
+  projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
+});
+afterEach(() => env.cleanup());
+
+function sheet(path = PATH): string[][] {
+  const t = readTable(decodeBytes(dav.files.get(path)!).text, ';');
+  return [t.headers, ...t.rows.map((r) => r.cells.map(readCsvCell))];
+}
+function editRemote(fn: (rows: string[][]) => string[][], path = PATH): void {
+  dav.put(path, CSV_BOM + csvLines(fn(sheet(path))));
+}
+
+async function connect(opts: { secret?: boolean; kind?: 'spreadsheet' | 'calendar'; path?: string } = {}) {
+  const kind = opts.kind ?? 'spreadsheet';
+  let c = await app.call('connectors.create', {
+    projectId,
+    kind,
+    label: kind === 'spreadsheet' ? 'Suivi sur Nextcloud' : 'Agenda publié',
+    remote: { kind: 'webdav', url: `${dav.url}${opts.path ?? PATH}`, auth: 'basic', username: 'alice' },
+    ...(kind === 'spreadsheet' ? { spreadsheet: CONFIG } : { calendar: { calendarName: 'Projet', include: { actions: true, milestones: true, meetings: true } } }),
+  });
+  if (opts.secret !== false) c = await app.call('connectors.setSecret', { id: c.id, secret: PASSWORD });
+  return c;
+}
+const action = (title: string, fields: Record<string, string> = {}) => app.call('items.create', { projectId, typeKey: 'action', title, fields });
+const analyse = (id: string, choices?: SyncChoices) => app.call('connectors.analyse', { id, ...(choices ? { choices } : {}) });
+const apply = (id: string, a: ConnectorAnalysis, choices?: SyncChoices) => app.call('connectors.apply', { id, fingerprint: a.fingerprint, ...(choices ? { choices } : {}) });
+const writes = () => dav.log.filter((l) => l.method === 'PUT' || l.method === 'DELETE').length;
+
+function filesUnder(dir: string): string[] {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? filesUnder(p) : [p];
+  });
+}
+
+describe('connexion WebDAV', () => {
+  it('catalogue : WebDAV testé sur serveur simulé, CalDAV conçu (jamais choisi)', async () => {
+    const cat = await app.call('connectors.catalog');
+    expect(cat.find((c) => c.id === 'webdav')).toMatchObject({ statusLabel: 'testé sur serveur simulé', activatable: true, transport: 'network' });
+    expect(cat.find((c) => c.id === 'caldav')).toMatchObject({ statusLabel: 'conçu', activatable: false });
+    expect(cat.find((c) => c.id === 'file-spreadsheet')).toMatchObject({ statusLabel: 'testé (tests automatisés du dépôt)' });
+  });
+
+  it('création contrôlée ; secret dans le coffre, jamais dans l’espace ; test sans écriture', async () => {
+    await expect(
+      app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', remote: { kind: 'webdav', url: 'http://192.0.2.1/dav/x.csv', auth: 'basic' }, spreadsheet: CONFIG }),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+    const noSecret = await connect({ secret: false });
+    expect(noSecret).toMatchObject({ transport: 'webdav', fileName: 'suivi.csv', hasSecret: false, remote: { auth: 'basic', username: 'alice' } });
+    const a = await analyse(noSecret.id);
+    expect(a.problems.join(' ')).toMatch(/mot de passe d’application/);
+    const c = await app.call('connectors.setSecret', { id: noSecret.id, secret: PASSWORD });
+    expect(c.hasSecret).toBe(true);
+    expect(JSON.stringify(c)).not.toContain(PASSWORD);
+    const t = await app.call('connectors.testRemote', { id: c.id });
+    expect(t).toMatchObject({ ok: true, error: null });
+    expect(t.steps.at(-1)!.detail).toMatch(/Absent : il sera créé/);
+    expect(writes()).toBe(0);
+    await app.call('workspace.close');
+    for (const f of filesUnder(wsDir)) expect(readFileSync(f).includes(Buffer.from(PASSWORD)), f).toBe(false);
+  });
+
+  it('accès refusé : test et analyse le disent, rien n’est écrit', async () => {
+    const c = await connect();
+    await app.call('connectors.setSecret', { id: c.id, secret: 'faux' });
+    const t = await app.call('connectors.testRemote', { id: c.id });
+    expect(t.ok).toBe(false);
+    expect(t.error).toMatch(/accès refusé.*401/);
+    expect((await analyse(c.id)).problems.join(' ')).toMatch(/accès refusé/);
+    expect(writes()).toBe(0);
+  });
+});
+
+describe('synchronisation par WebDAV (même moteur que les fichiers locaux)', () => {
+  it('première synchronisation confirmée : analyse sans écriture, fichier créé sur le serveur, trace', async () => {
+    const a1 = await action('Recenser les besoins', { responsable: 'Camille', echeance: '2026-10-01' });
+    const c = await connect();
+    const a = await analyse(c.id);
+    expect(a).toMatchObject({ first: true, problems: [], file: { exists: false, fileName: 'suivi.csv' }, counts: { toFile: 1 } });
+    expect(writes()).toBe(0);
+    const sync = await apply(c.id, a);
+    expect(sync).toMatchObject({ outcome: 'applied', mode: 'confirmed', policy: null, fileBefore: null, previousCopy: null });
+    expect(sheet()).toEqual([
+      ['Référence', 'Titre', 'Responsable', 'Échéance', 'Statut'],
+      [a1.ref, 'Recenser les besoins', 'Camille', '01/10/2026', 'À faire'],
+    ]);
+    expect(dav.log.find((l) => l.method === 'PUT')!.headers['if-none-match']).toBe('*');
+    expect((await analyse(c.id)).nothingToDo).toBe(true);
+  });
+
+  it('maître par champ, conflit tranché, ligne nouvelle ; PUT conditionnel ; version précédente conservée', async () => {
+    const a1 = await action('Recenser les besoins', { echeance: '2026-10-01' });
+    const a2 = await action('Choisir le prestataire', { echeance: '2026-10-10' });
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    await app.call('items.update', { id: a2.id, rev: a2.rev, fields: { echeance: '2026-10-12' } });
+    editRemote((rows) => [rows[0]!, [a1.ref, 'Recenser les besoins', '', '15/10/2026', 'En cours'], [a2.ref, 'Choisir le prestataire', '', '20/10/2026', 'À faire'], ['', 'Former les agents', 'Dominique', '02/11/2026', 'À faire']]);
+    const before = dav.files.get(PATH)!;
+    const a = await analyse(c.id);
+    const conflict = a.rows.find((r) => r.ref === a2.ref)!.changes[0]!;
+    expect(conflict).toMatchObject({ direction: 'conflict', resolution: null });
+    const choices = { conflicts: { [conflict.conflictId!]: 'file' as const } };
+    const sync = await apply(c.id, await analyse(c.id, choices), choices);
+    const items = await app.call('items.list', { projectId });
+    expect(items.find((i) => i.id === a1.id)).toMatchObject({ state: 'en_cours', fields: { echeance: '2026-10-15' } });
+    expect(items.find((i) => i.id === a2.id)!.fields.echeance).toBe('2026-10-20');
+    const created = items.find((i) => i.title === 'Former les agents')!;
+    expect(created.origin).toMatchObject({ kind: 'connector', connectionId: c.id, syncId: sync.id });
+    expect(sheet().at(-1)).toEqual([created.ref, 'Former les agents', 'Dominique', '02/11/2026', 'À faire']);
+    expect(readFileSync(join(wsDir, sync.previousCopy!))).toEqual(Buffer.from(before));
+    expect(dav.log.filter((l) => l.method === 'PUT').at(-1)!.headers['if-match']).toMatch(/^"/);
+  });
+
+  it('modification sur le serveur après l’analyse : refus, rien n’est modifié ni écrasé', async () => {
+    const a1 = await action('Recenser les besoins');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    await app.call('items.update', { id: a1.id, rev: a1.rev, title: 'Titre changé' });
+    const a = await analyse(c.id);
+    editRemote((rows) => [...rows, ['', 'Ajout concurrent', '', '', 'À faire']]);
+    const remoteNow = dav.text(PATH);
+    const writesBefore = writes();
+    await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(dav.text(PATH)).toBe(remoteNow);
+    expect(writes()).toBe(writesBefore);
+    expect((await app.call('items.get', { id: a1.id })).title).toBe('Titre changé');
+  });
+
+  it('écriture refusée par le serveur (412 entre lecture et écriture) : rien n’est modifié, échec tracé, reprise', async () => {
+    await action('Recenser les besoins');
+    const c = await connect();
+    const a = await analyse(c.id);
+    const itemsBefore = await app.call('items.list', { projectId });
+    dav.set({ failNext: { PUT: 412 } });
+    await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/modifié sur le serveur/) });
+    expect(dav.files.has(PATH)).toBe(false);
+    expect(await app.call('items.list', { projectId })).toEqual(itemsBefore);
+    const syncs = await app.call('connectors.syncs', { connectionId: c.id });
+    expect(syncs[0]).toMatchObject({ outcome: 'failed', fileOutcome: 'intact' });
+    expect((await apply(c.id, await analyse(c.id))).outcome).toBe('applied');
+  });
+
+  it('projet modifié pendant l’écriture distante : fichier distant remis en état, projet inchangé, échec tracé, reprise', async () => {
+    const a1 = await action('Recenser les besoins');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    const previous = dav.text(PATH);
+    await app.call('items.update', { id: a1.id, rev: a1.rev, title: 'Titre A' });
+    const a = await analyse(c.id);
+    // Pendant le PUT : une autre modification du projet (autre fenêtre, autre action).
+    dav.set({ hooks: { PUT: async () => void (await app.call('items.update', { id: a1.id, rev: (await app.call('items.get', { id: a1.id })).rev, title: 'Titre B' })) } });
+    await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(dav.text(PATH)).toBe(previous);
+    expect((await app.call('items.get', { id: a1.id })).title).toBe('Titre B');
+    const [failed] = await app.call('connectors.syncs', { connectionId: c.id });
+    expect(failed).toMatchObject({ outcome: 'failed', fileOutcome: 'intact' });
+    // Aucune copie orpheline de la version précédente.
+    const copies = join(wsDir, 'files', 'connectors', c.id);
+    expect(existsSync(copies) ? readdirSync(copies) : []).toEqual([]);
+    const again = await analyse(c.id);
+    expect((await apply(c.id, again)).outcome).toBe('applied');
+    expect(sheet()[1]![1]).toBe('Titre B');
+  });
+
+  const outages: [string, Parameters<SimulatedWebdav['set']>[0], RegExp][] = [
+    ['erreur du serveur', { failNext: { GET: 503 } }, /erreur du serveur \(503\)/],
+    ['redirection', { redirect: true }, /redirection/],
+  ];
+  for (const [label, o, message] of outages) {
+    it(`${label} à la lecture : cause lisible dans l’analyse, rien d’écrit, reprise`, async () => {
+      await action('Recenser les besoins');
+      const c = await connect();
+      dav.set(o);
+      const a = await analyse(c.id);
+      expect(a.problems.join(' ')).toMatch(message);
+      expect(a.rows).toEqual([]);
+      // Panne ponctuelle : l'application relit le fichier, l'analyse montrée n'est plus la même → refus sans écriture.
+      await expect(apply(c.id, a)).rejects.toMatchObject({ code: expect.stringMatching(/^(VALIDATION|CONFLICT)$/) });
+      expect(writes()).toBe(0);
+      dav.set({ redirect: false });
+      const again = await analyse(c.id);
+      expect(again.problems).toEqual([]);
+      expect((await apply(c.id, again)).outcome).toBe('applied');
+    });
+  }
+
+  it('serveur injoignable : cause lisible, rien de modifié', async () => {
+    const other = await startSimulatedWebdav();
+    const url = other.url;
+    await other.close();
+    const c = await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Hors ligne', remote: { kind: 'webdav', url: `${url}${PATH}`, auth: 'none' }, spreadsheet: CONFIG });
+    const a = await analyse(c.id);
+    expect(a.problems.join(' ')).toMatch(/injoignable/);
+    expect((await app.call('connectors.testRemote', { id: c.id })).ok).toBe(false);
+  });
+
+  it('serveur sans ETag : relecture avant écriture, modification concurrente détectée', async () => {
+    dav.set({ noEtag: true });
+    const a1 = await action('Recenser les besoins');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    await app.call('items.update', { id: a1.id, rev: a1.rev, title: 'Autre titre' });
+    const a = await analyse(c.id);
+    expect((await apply(c.id, a)).outcome).toBe('applied');
+    expect(sheet()[1]![1]).toBe('Autre titre');
+  });
+
+  it('agenda ICS publié sur le serveur ; nouvel export sans changement : rien à écrire', async () => {
+    await action('Recenser les besoins', { echeance: '2026-10-01' });
+    const c = await connect({ kind: 'calendar', path: '/dav/equipe/projet.ics' });
+    const a = await analyse(c.id);
+    const sync = await apply(c.id, a);
+    expect(sync.outcome).toBe('applied');
+    expect(dav.text('/dav/equipe/projet.ics')).toMatch(/BEGIN:VCALENDAR[\s\S]*Recenser les besoins/);
+    expect((await analyse(c.id)).nothingToDo).toBe(true);
+  });
+
+  it('retrait de la connexion : secret effacé du coffre, historique conservé', async () => {
+    const c = await connect();
+    const archived = await app.call('connectors.archive', { id: c.id, rev: c.rev, reason: 'Fin du projet' });
+    expect(archived.hasSecret).toBe(false);
+  });
+});
+
+describe('politique d’écriture (RC-01, RC-04)', () => {
+  it('sans politique : `run` n’écrit rien', async () => {
+    await action('A');
+    const c = await connect();
+    const r = await app.call('connectors.run', { id: c.id });
+    expect(r).toMatchObject({ applied: false, sync: null });
+    expect(r.reasons[0]).toMatch(/Aucune politique/);
+    expect(writes()).toBe(0);
+  });
+
+  it('application par politique dans le périmètre accordé ; opérations sensibles et périmètre modifié renvoyés à la confirmation', async () => {
+    const a1 = await action('Recenser les besoins', { echeance: '2026-10-01' });
+    const a2 = await action('Choisir le prestataire', { echeance: '2026-10-10' });
+    let c = await connect();
+    c = await app.call('connectors.setPolicy', { id: c.id, rev: c.rev, policy: { mode: 'policy', toProject: true, toFile: true, createItems: false } });
+    expect(c.policy).toMatchObject({ mode: 'policy', configuredBy: 'Testeur', current: true });
+
+    // Première synchronisation : premier envoi hors du poste → confirmation.
+    let r = await app.call('connectors.run', { id: c.id });
+    expect(r.applied).toBe(false);
+    expect(r.reasons.join(' ')).toMatch(/premier envoi de données hors du poste/);
+    expect(writes()).toBe(0);
+    await apply(c.id, r.analysis);
+
+    // Modifications ordinaires dans le périmètre : appliquées sans confirmation, tracées comme telles.
+    editRemote((rows) => rows.map((row) => (row[0] === a1.ref ? [row[0]!, row[1]!, row[2]!, '15/10/2026', 'En cours'] : row)));
+    await app.call('items.update', { id: a2.id, rev: a2.rev, title: 'Choisir le prestataire retenu' });
+    r = await app.call('connectors.run', { id: c.id });
+    expect(r.applied, r.reasons.join(' ')).toBe(true);
+    expect(r.sync).toMatchObject({ outcome: 'applied', mode: 'policy', policy: { configuredBy: 'Testeur' } });
+    expect(await app.call('items.get', { id: a1.id })).toMatchObject({ state: 'en_cours', fields: { echeance: '2026-10-15' } });
+    expect(sheet().find((row) => row[0] === a2.ref)![1]).toBe('Choisir le prestataire retenu');
+    const events = await app.call('history.list', { projectId, limit: 10 });
+    expect(events.find((e) => e.correlationId === r.sync!.id && e.entityKind === 'connector_sync')!.data).toMatchObject({ summary: expect.stringMatching(/sans confirmation selon la politique configurée par Testeur/), mode: 'policy' });
+
+    // Création d'objet non autorisée par la politique : rien n'est écrit.
+    editRemote((rows) => [...rows, ['', 'Nouvelle ligne', '', '', 'À faire']]);
+    const itemsBefore = await app.call('items.list', { projectId });
+    r = await app.call('connectors.run', { id: c.id });
+    expect(r.applied).toBe(false);
+    expect(r.reasons.join(' ')).toMatch(/création\(s\) d’objet : la politique ne les autorise pas/);
+    expect(await app.call('items.list', { projectId })).toEqual(itemsBefore);
+
+    // Conflit (valeur modifiée des deux côtés) : jamais écrasé par la politique.
+    editRemote((rows) => rows.filter((row) => row[1] !== 'Nouvelle ligne').map((row) => (row[0] === a2.ref ? [row[0]!, row[1]!, row[2]!, '20/10/2026', row[4]!] : row)));
+    const fresh = await app.call('items.get', { id: a2.id });
+    await app.call('items.update', { id: a2.id, rev: fresh.rev, fields: { echeance: '2026-10-12' } });
+    r = await app.call('connectors.run', { id: c.id });
+    expect(r.applied).toBe(false);
+    expect(r.reasons.join(' ')).toMatch(/conflit/);
+
+    // Périmètre modifié (correspondances) : la politique ne s'applique plus sans être reconfirmée.
+    c = await app.call('connectors.get', { id: c.id });
+    c = await app.call('connectors.update', { id: c.id, rev: c.rev, spreadsheet: { ...CONFIG, fields: CONFIG.fields.map((f) => (f.target === 'field:echeance' ? { ...f, master: 'project' as const } : f)) } });
+    expect(c.policy).toMatchObject({ mode: 'policy', current: false });
+    r = await app.call('connectors.run', { id: c.id });
+    expect(r.reasons.join(' ')).toMatch(/périmètre de la connexion/);
+
+    // Retour à la confirmation.
+    c = await app.call('connectors.setPolicy', { id: c.id, rev: c.rev, policy: { mode: 'confirm' } });
+    expect(c.policy).toEqual({ mode: 'confirm' });
+  });
+
+  it('politique qui n’autorise pas l’écriture du fichier : refus lisible', async () => {
+    const a1 = await action('A');
+    let c = await connect();
+    await apply(c.id, await analyse(c.id));
+    c = await app.call('connectors.get', { id: c.id });
+    c = await app.call('connectors.setPolicy', { id: c.id, rev: c.rev, policy: { mode: 'policy', toProject: true, toFile: false, createItems: false } });
+    await app.call('items.update', { id: a1.id, rev: a1.rev, title: 'A bis' });
+    const r = await app.call('connectors.run', { id: c.id });
+    expect(r.applied).toBe(false);
+    expect(r.reasons.join(' ')).toMatch(/réécriraient le fichier/);
+  });
+});

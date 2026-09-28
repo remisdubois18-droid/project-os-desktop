@@ -92,8 +92,16 @@ export function exchangeFormat(path: string): ExchangeFormat | null {
 export function readExchange(path: string, ownFile: boolean, sheet?: string, expected: string[] = []): ExchangeFile | null {
   const format = exchangeFormat(path);
   if (!format) throw new PosError('UNSUPPORTED', EXCHANGE_FORMAT_MESSAGE);
-  const bytes = readBytes(path);
+  return readExchangeBytes(readBytes(path), format, ownFile, sheet, expected);
+}
+
+/**
+ * Même lecture à partir d'octets déjà lus (`null` : fichier absent) : fichier d'échange obtenu par un transport réseau
+ * (WebDAV, lot P2), lu par le même code que le fichier local.
+ */
+export function readExchangeBytes(bytes: Uint8Array | null, format: ExchangeFormat, ownFile: boolean, sheet?: string, expected: string[] = []): ExchangeFile | null {
   if (!bytes) return null;
+  if (bytes.length > CONNECTOR_MAX_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${CONNECTOR_MAX_BYTES / 1024 / 1024} Mo pour un connecteur.`);
   if (format === 'xlsx') return readWorkbook(bytes, sheet, expected);
   const decoded = decodeBytes(bytes, 'auto');
   if (decoded.encoding === 'utf-16le') throw new PosError('UNSUPPORTED', 'Ce fichier est en UTF-16 : enregistrez-le en « CSV UTF-8 » ou « CSV (séparateur : point-virgule) ».');
