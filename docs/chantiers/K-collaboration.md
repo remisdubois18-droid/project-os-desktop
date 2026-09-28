@@ -476,7 +476,7 @@ decision,presets,index}.ts` ; `src/backend/modules/access/{index,migrations,serv
 **Décisions encore ouvertes** : K-1 à K-7 (coordination) ; ADR-K1 à K-5 à consigner ; du propriétaire : aucune
 nouvelle (R-22 répondue le 2026-09-28, `REP-20260928-0934-R-22`, prise en compte dans ADR-K3 ; le rattachement ressources ↔ comptes, R-12, reste ouvert).
 
-### 2026-09-28T10:05Z — Relance 1 faite — commit `94d2f44`
+### 2026-09-28T09:44Z — Relance 1 faite — commit `94d2f44`
 
 - Fait : voir la section « Relance 1 » ci-dessous. Vérifié : `npm run verify` vert (828 tests, 52 e2e).
 
@@ -523,8 +523,16 @@ nouvelle (R-22 répondue le 2026-09-28, `REP-20260928-0934-R-22`, prise en compt
 
 **Questions** : aucune nouvelle.
 
-### 2026-09-28T10:10Z — LIV-20260928-0950-K reçu
+### 2026-09-28T09:49Z — LIV-20260928-0950-K reçu
 
 - R-22 répondue : ADR-K3 complétée (hébergement au choix, aucun service de l'éditeur ni abonnement imposé) ; mention
   « R-22 reste ouverte » remplacée. R-31 : rien à faire tant que les méthodes de M (P3, P4) n'existent pas ; leur
   précision (libellé, portée espace, écriture) viendra sur demande de M ou de la coordination.
+
+### 2026-09-28T10:22Z — LIV-20260928-1025-K reçu (relance 2)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`9ff246b`). Revue de la relance 1 lue
+  (`docs/chantiers/controle/revues/2026-09-28-moment-C-relance1-K.md`, essais R0 à R9). Heures du journal corrigées
+  (R1-K-11 : 09:44Z et 09:49Z, heures des commits `e9dd304` et `b632831`).
+- Reste à faire : R1-K-1 (bloquant), R1-K-2 à R1-K-6, mineurs R1-K-7 à R1-K-12.
+
