@@ -911,3 +911,35 @@ conformes ; vitest **1041 réussis**, 4 ignorés ; Playwright **58 réussis**.
 - Fusion de `origin/claude/cool-curie-c6snmd` (`1d9d72a` : mission 2 intégrée, `sync.0001_point` figée). Revue lue
   (`docs/chantiers/controle/revues/2026-09-28-moment-C-mission2r1-K.md`).
 
+### 2026-09-28T13:38Z — Relance 2 de la mission 2 faite — commit `8ee46be`
+
+## Relance 2 de la mission 2 (LIV-20260928-1335-K) — compte rendu — 2026-09-28
+
+**Fait** :
+- **M2R1-K-1 (a)** : un projet n'est nommé dans un refus que s'il figure dans la liste des projets du compte (même règle
+  que `filterResult`) ; `touchesProject` supprimé. Test V5 (Noé).
+- **M2R1-K-2** : `checkPointEndpoint` (module `sync`) accepte http seulement vers `localhost`, `127.x.x.x` et `[::1]` ;
+  `*.localhost` est refusé. `src/core/providers/endpoint.ts` (M) n'est pas modifié.
+- **M2R1-K-3** : message propre au point : « HTTPS exigé hors de ce poste : le jeton ne part jamais en clair (…) ».
+- **M2R1-K-4** : un test pour chacune des 5 corrections, dans `tests/unit/sync-point.test.ts` et
+  `tests/integration/access-review-m2r1.test.ts` :
+  - identifiant d'objet masqué ;
+  - adresse http déjà enregistrée refusée à l'essai ;
+  - horloge locale contrôlée dans `receive` ;
+  - purge du limiteur, par la fonction `pruneFailures` exportée ;
+  - adresse réellement liée (`checkBoundAddress`).
+- **Confirmation** (« Lire un objet » suffit pour copier le fichier d'un document ou une pièce jointe) écrite dans l'ADR-K2.
+- **Précisions** de `providers.transcribe` et `recordings.*` : non écrites, en attente de la liste de la coordination
+  après l'intégration de M.
+
+**Vérifié** (Linux, après fusion de `1d9d72a`) : `npm run verify` vert : vitest **1094 réussis**, 4 ignorés ;
+Playwright **58 réussis** ; contrôle statique conforme. La migration figée `sync.0001_point` n'est pas modifiée.
+
+**Limites** :
+- Le test de purge vérifie `pruneFailures`, mais pas son appel dans le serveur : retirer cet appel ne ferait échouer
+  aucun test.
+- Même faiblesse `*.localhost` dans `checkEndpoint` de M (signalée par la coordination).
+- Windows non vérifié.
+
+**Questions** : aucune nouvelle.
+
