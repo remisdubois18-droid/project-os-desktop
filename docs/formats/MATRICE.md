@@ -33,11 +33,12 @@ pour aucun format (recette Windows).
 |---|---|---|---|---|---|---|---|
 | Classeur Excel | `.xlsx` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-2 |
 | Classeur Excel | `.xlsx` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** [cible F3] | FMT-2 |
-| Classeur Excel | `.xlsx` | Documents (chantier L) | sans objet | à faire (cible F3) | à faire (cible F3) | à faire (cible F3) | FMT-2 |
-| Classeur Excel avec macros, modèles — macros jamais exécutées | `.xlsm`, `.xltx`, `.xltm` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
+| Classeur Excel | `.xlsx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-2 |
+| Modèle Excel — un modèle produit un classeur .xlsx | `.xltx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-2 |
+| Classeur ou modèle Excel avec macros — macros jamais exécutées | `.xlsm`, `.xltm` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
 | Classeur Excel binaire — par conversion | `.xlsb` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | sans objet | à faire (cible F2) | FMT-5 |
 | Excel 97-2003 (binaire) — par conversion | `.xls`, `.xlt` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
-| Classeur ODF | `.ods`, `.ots` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F3) | à faire (cible F3) | FMT-2 |
+| Classeur ODF | `.ods`, `.ots` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | FMT-2 |
 | Classeur ODF à plat | `.fods` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-6 |
 | Valeurs séparées (CSV) | `.csv` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | existant |
 | Valeurs séparées (CSV) | `.csv` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** | existant |
@@ -47,10 +48,11 @@ pour aucun format (recette Windows).
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Présentation PowerPoint | `.pptx`, `.potx`, `.ppsx` | Documents (chantier L) | à faire (cible F2) | à faire (cible F3) | à faire (cible F3) | à faire (cible F3) | FMT-3 |
+| Présentation PowerPoint | `.pptx`, `.potx`, `.ppsx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-3 |
 | Présentation PowerPoint avec macros — macros jamais exécutées | `.pptm`, `.potm` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
 | PowerPoint 97-2003 (binaire) — par conversion | `.ppt`, `.pot`, `.pps` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
-| Présentation ODF | `.odp`, `.otp`, `.fodp` | Documents (chantier L) | à faire (cible F2) | à faire (cible F3) | à faire (cible F3) | à faire (cible F3) | FMT-3 |
+| Présentation ODF (et modèle) | `.odp`, `.otp` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-3 |
+| Présentation ODF à plat | `.fodp` | Documents (chantier L) | à faire (cible F2) | à faire (cible F3) | à faire (cible F3) | à faire (cible F3) | FMT-6 |
 
 ## Dessin
 
@@ -174,6 +176,52 @@ pour aucun format (recette Windows).
 - Exporter : couvert F2 — Seules les cellules synchronisées de la feuille changent ; autres feuilles, styles et formules repris ; une cellule à formule n’est jamais remplacée. — preuves : `tests/integration/connectors-formats.test.ts`, `tests/integration/connectors.test.ts` (marque `formats:xlsx:export`)
 - Limite : Une seule feuille synchronisée par connexion ; formules jamais recalculées par Project OS (recalcul demandé à l’ouverture).
 
+### Classeur Excel (.xlsx) — Documents
+
+- Importer : couvert F3 — modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:xlsx:import`)
+- Prévisualiser : couvert F1 — texte des cellules du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:xlsx:preview`)
+- Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un classeur .xlsx — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:xlsx:generate`)
+- Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:xlsx:export`)
+- Limite : Aperçu : texte des cellules, feuille par feuille, colonnes séparées par « | » (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
+- Limite : Toute valeur est écrite comme du texte, jamais comme une formule (une valeur qui commence par =, +, - ou @ reste un texte) : un nombre ou une date produit par un emplacement n’est pas calculable dans le classeur.
+- Limite : Une liste occupe une ligne de la feuille, qui doit être la dernière ligne remplie et ne porter aucune formule (sinon, problème du fichier : publication refusée) ; les lignes ajoutées reprennent la mise en forme de la ligne du modèle.
+- Limite : Normalisation F3 des classeurs : les cellules à emplacement et la zone utilisée de chaque feuille changent ; tout le reste de la feuille (formules, nombres, dates, styles) et des autres parties est repris à l’identique.
+- Limite : Cellules lues par l’import (`core/imports/xlsx.ts`) et écrites par les primitives des connecteurs (`core/connectors/xlsx-sheet.ts`) : aucun second lecteur ni écrivain ; valeurs écrites en texte en ligne (`inlineStr`).
+- Limite : Relecture des divergences par des noms définis `_pos.…` (cellule et texte du modèle) : leur conservation après modification dans Excel ou LibreOffice Calc reste à vérifier en recette ; le marqueur de valeur absente n’est pas surligné.
+- Limite : Métadonnées : seules les parties dont le nom finit par `.xml` sont lues (une partie XML nommée autrement, ex. `docProps/core.dat` ou `manifest.rdf`, n’est ni lue ni signalée).
+- Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
+- Limite : Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).
+
+### Modèle Excel (.xltx) — Documents
+
+- Importer : couvert F3 — modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:xltx:import`)
+- Prévisualiser : couvert F1 — texte des cellules du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:xltx:preview`)
+- Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un classeur .xlsx (type du paquet converti) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:xltx:generate`)
+- Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:xltx:export`)
+- Limite : Aperçu : texte des cellules, feuille par feuille, colonnes séparées par « | » (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
+- Limite : Toute valeur est écrite comme du texte, jamais comme une formule (une valeur qui commence par =, +, - ou @ reste un texte) : un nombre ou une date produit par un emplacement n’est pas calculable dans le classeur.
+- Limite : Une liste occupe une ligne de la feuille, qui doit être la dernière ligne remplie et ne porter aucune formule (sinon, problème du fichier : publication refusée) ; les lignes ajoutées reprennent la mise en forme de la ligne du modèle.
+- Limite : Normalisation F3 des classeurs : les cellules à emplacement et la zone utilisée de chaque feuille changent ; tout le reste de la feuille (formules, nombres, dates, styles) et des autres parties est repris à l’identique.
+- Limite : Métadonnées : seules les parties dont le nom finit par `.xml` sont lues (une partie XML nommée autrement, ex. `docProps/core.dat` ou `manifest.rdf`, n’est ni lue ni signalée).
+- Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
+- Limite : Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).
+
+### Classeur ODF (.ods, .ots) — Documents
+
+- Importer : couvert F3 — modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:ods:import`)
+- Prévisualiser : couvert F1 — texte des cellules du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:ods:preview`)
+- Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un classeur .ods (un modèle .ots produit un classeur .ods) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:ods:generate`)
+- Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:ods:export`)
+- Limite : Aperçu : texte des cellules, feuille par feuille, colonnes séparées par « | » (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
+- Limite : Toute valeur est écrite comme du texte, jamais comme une formule (une valeur qui commence par =, +, - ou @ reste un texte) : un nombre ou une date produit par un emplacement n’est pas calculable dans le classeur.
+- Limite : Une liste occupe une ligne de la feuille, qui doit être la dernière ligne remplie et ne porter aucune formule (sinon, problème du fichier : publication refusée) ; les lignes ajoutées reprennent la mise en forme de la ligne du modèle.
+- Limite : Normalisation F3 des classeurs : les cellules à emplacement et la zone utilisée de chaque feuille changent ; tout le reste de la feuille (formules, nombres, dates, styles) et des autres parties est repris à l’identique.
+- Limite : Emplacements générés repérés par des signets ODF (`pos:…`) dans les cellules : leur conservation après modification dans LibreOffice Calc ou Excel reste à vérifier en recette.
+- Limite : Une feuille ODF de plus de 1 048 576 lignes (répétitions comprises) est ramenée à cette limite après une liste.
+- Limite : Métadonnées : seules les parties dont le nom finit par `.xml` sont lues (une partie XML nommée autrement, ex. `docProps/core.dat` ou `manifest.rdf`, n’est ni lue ni signalée).
+- Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
+- Limite : Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).
+
 ### Valeurs séparées (CSV) (.csv) — Import de projets
 
 - Importer : couvert F2 — Une ligne = un objet : champs associés aux colonnes, provenance tracée, lignes en erreur jamais importées, lot annulable. — preuves : `tests/integration/imports.test.ts` (marque `formats:csv:import`)
@@ -189,6 +237,32 @@ pour aucun format (recette Windows).
 ### Valeurs séparées (CSV) (.csv) — Journal
 
 - Exporter : couvert F2 — Événements filtrés du journal, une ligne par événement (UTF-8 avec BOM, séparateur « ; »), libellés lisibles. — preuves : `tests/integration/audit.test.ts` (marque `formats:csv:export`)
+
+### Présentation PowerPoint (.pptx, .potx, .ppsx) — Documents
+
+- Importer : couvert F3 — modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-presentations.test.ts` (marque `formats:pptx:import`)
+- Prévisualiser : couvert F1 — texte des diapositives du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-presentations.test.ts` (marque `formats:pptx:preview`)
+- Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un présentation .pptx (un modèle .potx ou un diaporama .ppsx produit une présentation .pptx) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-presentations.test.ts` (marque `formats:pptx:generate`)
+- Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-presentations.test.ts` (marque `formats:pptx:export`)
+- Limite : Aperçu : texte des diapositives, dans l’ordre (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
+- Limite : Pas de relecture des valeurs dans une présentation modifiée : les divergences sont dites indisponibles (le texte reste cherchable).
+- Limite : Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées ; le marqueur de valeur absente n’est pas surligné.
+- Limite : Métadonnées : seules les parties dont le nom finit par `.xml` sont lues (une partie XML nommée autrement, ex. `docProps/core.dat` ou `manifest.rdf`, n’est ni lue ni signalée).
+- Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
+- Limite : Ouverture réelle dans PowerPoint et LibreOffice Impress non vérifiée (recette Windows).
+
+### Présentation ODF (et modèle) (.odp, .otp) — Documents
+
+- Importer : couvert F3 — modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-presentations.test.ts` (marque `formats:odp:import`)
+- Prévisualiser : couvert F1 — texte des diapositives du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-presentations.test.ts` (marque `formats:odp:preview`)
+- Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un présentation .odp (un modèle .otp produit une présentation .odp) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-presentations.test.ts` (marque `formats:odp:generate`)
+- Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-presentations.test.ts` (marque `formats:odp:export`)
+- Limite : Aperçu : texte des diapositives, dans l’ordre (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
+- Limite : Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées.
+- Limite : Emplacements générés repérés par des signets ODF (`pos:…`) : leur conservation après modification dans LibreOffice Impress ou PowerPoint reste à vérifier en recette.
+- Limite : Métadonnées : seules les parties dont le nom finit par `.xml` sont lues (une partie XML nommée autrement, ex. `docProps/core.dat` ou `manifest.rdf`, n’est ni lue ni signalée).
+- Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
+- Limite : Ouverture réelle dans PowerPoint et LibreOffice Impress non vérifiée (recette Windows).
 
 ### Agenda (iCalendar) (.ics) — Connecteurs
 
