@@ -14,13 +14,12 @@ import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { moduleSummary } from './history-text';
+import { moduleSummary, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { FormSections } from './FormSections';
 import { StateBadge } from './StateBadge';
 
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
 
-const SOURCE_LABELS: Record<string, string> = { meeting: 'réunion', import: 'import', ai: 'assistant' };
 
 function describeEvent(ev: HistoryEvent, type: ObjectTypeDef | undefined, method: MethodVersionRecord, typeKey: string): string {
   const summary = moduleSummary(ev);
@@ -347,7 +346,7 @@ export function ItemEditor({
                 {item.origin.kind === 'proposal' && (
                   <>
                     <br />
-                    Issue d’une proposition ({SOURCE_LABELS[item.origin.sourceKind] ?? item.origin.sourceKind}
+                    Issue d’une proposition ({PROPOSAL_SOURCE_LABELS[item.origin.sourceKind] ?? item.origin.sourceKind}
                     {(() => {
                       const origin = item.origin;
                       const source = origin.kind === 'proposal' && origin.sourceId ? items.find((i) => i.id === origin.sourceId) : undefined;

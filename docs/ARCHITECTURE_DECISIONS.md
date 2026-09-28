@@ -103,3 +103,68 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   mise à jour automatique tant que la politique de distribution n'est pas décidée. Construction depuis le Cloud
   (Linux + Wine) ou depuis Windows ; vérification d'exécution sur un vrai Windows (`VERIFICATION_WINDOWS.md`).
 - Conséquence : avertissement SmartScreen à l'installation.
+
+## ADR-0010 — Comptes et identité en espace d'équipe (chantier K, ADR-K1)
+
+- Date : 2026-09-28 · Statut : **Acceptée** (choix technique réversible proposé par le chantier K, consigné par la
+  coordination au moment C ; implémenté, intégré `3af58a1`). Détail : `docs/chantiers/K-collaboration.md`, ADR-K1.
+- Décision : mode individuel inchangé (aucun compte, contrôle inactif) ; passage explicite en espace d'équipe, le
+  compte du propriétaire reprend l'identifiant du profil du poste et reçoit un rôle copié du préréglage
+  « Administrateur » ; compte = entité de l'espace, jamais supprimé ; en équipe, l'auteur de l'historique est le compte
+  choisi sur le poste (choix propre au poste, jamais répliqué) ; aucun mot de passe, jeton ni empreinte dans l'espace ;
+  retour au mode individuel conservant comptes, rôles et historique.
+- Limites écrites : **aucune authentification locale** (quiconque accède aux fichiers ou choisit un compte sur le poste
+  contourne le contrôle local) ; l'autorité réelle viendra du point de synchronisation (lot C3). Rattachement des
+  ressources de charge aux comptes : proposition, R-12 ouverte.
+
+## ADR-0011 — Permissions : catalogue déduit, portées, décision par union, refus par défaut (chantier K, ADR-K2)
+
+- Date : 2026-09-28 · Statut : **Acceptée** (implémentée, intégrée `3af58a1`). Détail : fiche K, ADR-K2 ; RC-03.
+- Décision : capacité = méthode d'API ; catalogue déduit ; précisions dans `src/core/access/**` seul ; règle par défaut
+  (espace, écriture) ; permission = sélecteur (capacité, groupe, nature, toutes) × portée (espace, projet, type
+  d'objet, objet) × règle facultative (`@moi`) ; rôle libre ; préréglages copiés ; attribution compte × rôle × (espace |
+  projet) ; décision par union, refus par défaut, message qui dit ce qui manque ; point d'application `guardApi`
+  (appels imbriqués compris) ; audit de chaque changement et de chaque refus ; anti-blocage de l'administration ;
+  aperçu des permissions effectives. **Modèle de portée unique** (`intersectScope`, `scopeCovers`), repris par N (K-7).
+- Précision consignée (revue du moment C) : « toutes les capacités » et le groupe `default` couvrent aussi les méthodes
+  ajoutées plus tard (lecture de « permission explicite » de RC-03) ; le rôle administrateur créé au passage en équipe
+  les reçoit donc d'office.
+- Limites à corriger ou écrites : **élévation de privilèges** — la seule capacité de modifier un rôle ou d'attribuer un
+  rôle permet aujourd'hui d'obtenir toute l'administration (revue du moment C, essais E1, E2) : à corriger en relance
+  1 (on n'accorde que ce que l'on détient) ; cibles des identifiants propres à un module (crochet
+  `resolveAccessTarget`, K-3) ; filtrage des listes (crochet `filterApiResult`, K-4) ; écritures des services au nom
+  d'un connecteur, d'un import ou d'une extension (K-5, EC-44) ; `shell.openPath` et `shell.showItemInFolder` accordées
+  par une lecture sur n'importe quelle portée.
+
+## ADR-0012 — Synchronisation : journal d'opérations propre au produit (chantier K, ADR-K3)
+
+- Date : 2026-09-28 · Statut : **Proposée** (conception seulement, lots C3 à C5). Détail : fiche K, ADR-K3.
+- Recommandation : journal d'opérations dérivé de l'historique, horodatage logique hybride, revalidation par
+  l'autorité avec les mêmes services et la même décision d'accès, conflits présentés et arbitrés ; tables propres au
+  poste jamais répliquées. Bibliothèques de réplication évaluées sur le papier, aucune adoptée (licences à vérifier).
+  Hébergement cloud : R-22 ouverte.
+
+## ADR-0013 — Références lisibles créées hors ligne (chantier K, ADR-K4)
+
+- Date : 2026-09-28 · Statut : **Proposée** (conception seulement). Détail : fiche K, ADR-K4.
+- Recommandation : plages de numéros réservées par poste ; au-delà, référence provisoire marquée puis remplacée à la
+  synchronisation (événement d'historique) ; l'identité reste l'UUID v7.
+
+## ADR-0014 — Chiffrement de la copie locale (chantier K, ADR-K5)
+
+- Date : 2026-09-28 · Statut : **Proposée** (conception seulement). Détail : fiche K, ADR-K5.
+- Recommandation : s'appuyer sur le chiffrement du disque du poste ; clés et jetons dans le coffre du poste ; base
+  chiffrée envisageable plus tard après revue de licence. Si la confidentialité devient une exigence, la décision
+  revient au propriétaire.
+
+## ADR-0015 — Formats : matrice prouvée par les tests, un adaptateur par dialecte (chantier L, ADR-L-1 à L-4)
+
+- Date : 2026-09-28 · Statut : **Acceptée** (implémentée, intégrée `20772a3`). Détail : `docs/chantiers/L-formats.md`.
+- Décision : une case « couverte » cite des tests portant la marque `formats:<format>:<opération>` ; matrice et écran
+  produits par la même fonction ; matrice commitée comparée au rendu (`npm run formats:matrice`) ; emplacements ODF
+  repérés par des signets (`pos:…`) ; règles d'emplacements et de sources réutilisées de `wordml.ts` et `sources.ts`,
+  parcours XML propre à chaque dialecte, paquets par la couche commune `package.ts` ; fidélité F3 définie par une
+  normalisation écrite en tête de `tests/unit/formats-bench.test.ts`.
+- Limites : contrôle des preuves à renforcer (une marque dans un test désactivé ne doit pas suffire) et détection du
+  contenu actif ODF à compléter (relance 1 de L) ; conservation des signets par LibreOffice et Word non vérifiée
+  (recette).
