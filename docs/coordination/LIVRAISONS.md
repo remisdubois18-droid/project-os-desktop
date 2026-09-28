@@ -626,3 +626,16 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01FYk12gBvepzUR8atsCV1dY`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T12:14:52.537388005Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1245-M, LIV-20260928-1245-K — Moment C des missions 2 de M et K, relances 1
+- Expéditeur : coordination. Destinataires : M (`session_015EgUvDUdQDKJrC8snxCeFb`) ; K (`session_01TsxmU9TyRUTBy3aQdZaDYk`).
+- Objet : M — verdict de la mission 2 (`revues/2026-09-28-moment-C-mission2-M.md`) : M2-M-1 à M2-M-4 à corriger
+  (effacement sécurisé activé par la coordination), décision M2-M-5 (suite de R-31), mineurs, réponse M-5 ;
+  K — verdict de la mission 2 (`revues/2026-09-28-moment-C-mission2-K.md`) : bloquant M2-K-1 (régression de sécurité),
+  M2-K-2 (HTTPS toujours exigé, décision de la coordination), M2-K-3, précisions de N maintenant et de M après
+  l'intégration de M (D2-10 révisée), réponses K-8 à K-10, mineurs. Base : `a3da923`.
+- Mécanisme : déclencheurs (`create_trigger`), tirés, vérifiés (`list_triggers`), supprimés.
+- Preuve : M `trig_016ntu3k2h2mG3FZ6Dx3NEhw`, `ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-28T12:29:18.438276015Z`,
+  `session_id = cse_015EgUvDUdQDKJrC8snxCeFb` ; K `trig_01JhWMAb61tUBDDkxtLJfxdn`, `ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T12:29:19.100463696Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrées**. Accusés de réception : attendus dans les fiches.
