@@ -132,6 +132,20 @@ describe('M2R3-L-2 : image exclue seulement si aucune autre règle ne retient la
     expect(pptxAdapter.inspect(writeZip(f('t1d.pptx'), slides)).activeContent).toEqual([expect.stringContaining('diapoé.xml : ppaction://program')]);
   });
 
+  it('un Override non XML dont le nom ne diffère que par une lettre non ASCII (signe kelvin) ne masque pas le Default XML d’une autre partie', () => {
+    const entries = pptxEntries({ slides: [PROGRAM] }).map((e) => {
+      if (e.name === 'ppt/slides/slide1.xml') return { ...e, name: 'ppt/slides/k.dat' };
+      if (e.name === 'ppt/slides/_rels/slide1.xml.rels') return { ...e, name: 'ppt/slides/_rels/k.dat.rels' };
+      if (e.name === 'ppt/_rels/presentation.xml.rels' || e.name === 'ppt/notesSlides/_rels/notesSlide1.xml.rels') return { ...e, data: Buffer.from(e.data.toString('utf8').replace('slides/slide1.xml', 'slides/k.dat')) };
+      if (e.name === '[Content_Types].xml') {
+        const t = e.data.toString('utf8').replace(`<Override PartName="/ppt/slides/slide1.xml" ContentType="${SLIDE_TYPE}"/>`, `<Override PartName="/ppt/slides/${KELVIN}.dat" ContentType="image/png"/>`);
+        return { ...e, data: Buffer.from(t.replace('<Default Extension="xml"', `<Default Extension="dat" ContentType="${SLIDE_TYPE}"/><Default Extension="xml"`)) };
+      }
+      return e;
+    });
+    expect(pptxAdapter.inspect(writeZip(f('kelvin.pptx'), entries)).activeContent).toEqual([expect.stringContaining('ppt/slides/k.dat : ppaction://program')]);
+  });
+
   it('T1f : Default `rels` → `image/png` : les relations restent analysées (objet lié externe signalé)', () => {
     const sheetRels = `${DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdO" Type="${R}/oleObject" Target="file:///C:/x/objet.bin" TargetMode="External"/></Relationships>`;
     const x = writeXlsxFile(f('t1f.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), extra: [{ name: 'xl/worksheets/_rels/sheet1.xml.rels', data: sheetRels }] });
@@ -165,6 +179,15 @@ describe('M2R3-L-3 : contenu actif repéré par le type de relation et le type d
   it('T3a : feuille de macros Excel 4.0 rangée sous `xl/worksheets/` : signalée (par la relation, et par le type déclaré)', () => {
     expect(xlsxAdapter.inspect(withMacro('t3a.xlsx', 'xl/worksheets/sheet2.xml')).activeContent).toEqual(expect.arrayContaining(['Feuille de macros Excel 4.0 (xl/worksheets/sheet2.xml) : du code que le tableur peut exécuter.']));
     expect(xlsxAdapter.inspect(withMacro('t3a-rel.xlsx', 'xl/worksheets/sheet2.xml', false)).activeContent).toEqual(expect.arrayContaining(['Feuille de macros Excel 4.0 (xl/worksheets/sheet2.xml) : du code que le tableur peut exécuter.']));
+  });
+
+  it('feuille de macros repérée par son seul type déclaré (partie ni lue par L ni désignée par une relation)', () => {
+    const x = writeXlsxFile(f('t3a-type.xlsx'), {
+      sheet: sheetXml(row(1, ic('A1', '{{projet}}'))),
+      types: '<Override PartName="/xl/autres/m.xml" ContentType="application/vnd.ms-excel.macrosheet+xml"/>',
+      extra: [{ name: 'xl/autres/m.xml', data: macrosheet }],
+    });
+    expect(xlsxAdapter.inspect(x).activeContent).toEqual(['Feuille de macros Excel 4.0 (xl/autres/m.xml) : du code que le tableur peut exécuter.']);
   });
 
   it('T3b : objet OLE incorporé hors de `embeddings/` (relation interne `oleObject` ou `package`) : signalé en PPTX, XLSX et DOCX', () => {
@@ -240,6 +263,9 @@ describe('M2R3-L-5, M2R3-L-6, EC-49 : profondeur, estimation des espaces, nombre
     expect(errorOf(() => docxAdapter.inspect(docx))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/contient plus de 3.000.000 éléments XML/u) });
     const odt = writeOdt(f('noeuds.odt'), { content: contentXml(`<office:text><text:p>{{projet}}</text:p>${'<text:p/>'.repeat(3_000_001)}</office:text>`) });
     expect(errorOf(() => odtAdapter.inspect(odt))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/plus de 3.000.000 éléments XML/u) });
+    // Aperçu : seule la lecture commune des parties (`package.ts`) analyse le texte ; même refus.
+    expect(errorOf(() => docxAdapter.preview(docx, model({ projet: 'P' })))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/word\/document\.xml contient plus de 3.000.000 éléments XML/u) });
+    expect(errorOf(() => odtAdapter.preview(odt, model({ projet: 'P' })))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/content\.xml contient plus de 3.000.000 éléments XML/u) });
   }, 60_000);
 });
 
