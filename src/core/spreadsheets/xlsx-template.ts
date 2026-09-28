@@ -34,6 +34,7 @@ import {
   parsePlaceholder,
   parseTag,
   PLACEHOLDER_RE,
+  RenderBudget,
   scalarTag,
   type PartInspection,
   type ReadControl,
@@ -363,8 +364,11 @@ export interface XlsxRenderResult {
   report: RenderReport;
 }
 
+/** Nœuds XML d'une cellule écrite au rendu (`<c r t><is><t>texte</t></is></c>`), pour le budget du rendu. */
+const CELL_NODES = 6;
+
 /** Génère un classeur depuis un modèle : cellules à emplacements réécrites, lignes de liste ajoutées, noms définis. */
-export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, workbookXml: string, model: RenderModel): XlsxRenderResult {
+export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, workbookXml: string, model: RenderModel, budget = new RenderBudget()): XlsxRenderResult {
   const report: RenderReport = { filled: [], missing: [], unbound: [], leftover: [] };
   const names: NamedValue[] = [];
   const out = new Map<string, string>();
@@ -379,7 +383,14 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
     const appended: (string | number)[][] = [];
 
     /** Texte d'une cellule, emplacements remplacés ; `list` : valeurs de la ligne de liste en cours. */
+    // Texte réellement produit compté au fil du rendu (M2R5-L-3, L-4) : refus dès le dépassement de la borne commune ;
+    // une cellule écrite compte `CELL_NODES` nœuds (élément, référence, type, texte en ligne).
     const fill = (cell: CellPlaceholder, line: number, list?: { slot: string; row: RenderModel['lists'][string]['rows'][number] | null; label: string }): string => {
+      const produced = fillText(cell, line, list);
+      budget.spend(produced.length, CELL_NODES);
+      return produced;
+    };
+    const fillText = (cell: CellPlaceholder, line: number, list?: { slot: string; row: RenderModel['lists'][string]['rows'][number] | null; label: string }): string => {
       let index = 0;
       return cell.text.replace(PLACEHOLDER_RE, (whole, inner: string) => {
         const i = index++;
@@ -458,7 +469,9 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
           // Ligne ajoutée : texte fixe de la ligne modèle repris, emplacements remplacés.
           appended.push(template.cells.map((text, col) => {
             const c = rowCells.find((x) => x.col === col);
-            return c ? fill(c, target, ctxList) : text;
+            if (c) return fill(c, target, ctxList);
+            budget.spend(text.length, CELL_NODES);
+            return text;
           }));
         }
       });

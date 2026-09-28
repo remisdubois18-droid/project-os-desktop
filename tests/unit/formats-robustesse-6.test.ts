@@ -74,13 +74,15 @@ describe('M2R4-L-2 (c) : budget pour tout le fichier', () => {
 });
 
 describe('M2R4-L-2 (d) : borne du texte rendu, commune aux adaptateurs', () => {
-  it('ODT de 19 millions d’espaces dans une ligne de liste, 100 éléments : aperçu refusé avant le rendu ; témoin accepté', () => {
+  it('ODT de 19 millions d’espaces dans une ligne de liste, 100 éléments : aperçu refusé pendant le rendu ; témoin accepté', () => {
     const cell = (t: string) => `<table:table-cell><text:p>${t}</text:p></table:table-cell>`;
-    const big = `{{l.x}}${'<text:s text:c="1000"/>'.repeat(19_000)}`;
-    const t = writeOdt(f('rendu.odt'), { content: contentXml(`<office:text><table:table><table:table-row>${cell(big)}</table:table-row></table:table></office:text>`) });
+    // Paragraphes de 950 000 espaces (sous la borne d'un paragraphe, relance 6) : 19 000 000 de caractères par ligne.
+    const spaces = '<text:s text:c="1000"/>'.repeat(950);
+    const bigCell = `<table:table-cell><text:p>{{l.x}}${spaces}</text:p>${`<text:p>${spaces}</text:p>`.repeat(19)}</table:table-cell>`;
+    const t = writeOdt(f('rendu.odt'), { content: contentXml(`<office:text><table:table><table:table-row>${bigCell}</table:table-row></table:table></office:text>`) });
     const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ x: `v${i}` }));
     const [e, ms] = timed(() => errorOf(() => odtAdapter.preview(t, model({}, { l: rows(100) }))));
-    expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Rendu impossible : le document produit dépasserait environ 1.000.000.000 caractères/u) });
+    expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Rendu impossible : le texte produit dépasserait 50.000.000 caractères/u) });
     expect(ms).toBeLessThan(5000);
     // Témoin : petit modèle, 100 éléments : rendu fait.
     const small = writeOdt(f('rendu-petit.odt'), { content: contentXml(`<office:text><table:table><table:table-row>${cell('{{l.x}}')}</table:table-row></table:table></office:text>`) });
