@@ -36,7 +36,6 @@ import type {
   ExtensionInspection,
   ExtensionCallRecord,
   ExtensionGrant,
-  ExtensionGrantScope,
   ExtensionManifest,
   ExtensionPermissionRequest,
   ExtensionPolicy,
@@ -54,6 +53,8 @@ import { PosError } from '../../../core/contracts/errors';
 import { METHOD_FORMAT, METHOD_FORMAT_VERSION, type MethodStatus } from '../../../core/contracts/method';
 import { compareSemver } from '../../../core/domain/semver';
 import { newId } from '../../../core/domain/ids';
+import { scopeText } from '../../../core/access';
+import type { AccessScope } from '../../../core/contracts/api/access';
 import { avoidReservedName } from '../../../core/domain/archive-paths';
 import { slugify } from '../../../core/domain/text';
 import {
@@ -65,13 +66,13 @@ import {
   EXTENSION_MAX_ENTRIES,
   EXTENSION_MAX_ENTRY_BYTES,
   EXTENSION_MAX_TOTAL_BYTES,
+  CONTRIBUTION_FILES,
   DEFAULT_RUN_LIMITS,
   EXTENSION_CODE_MAX_BYTES,
   EXTENSION_SIGNATURE_FILE,
   EXTENSION_SIGNATURE_MAX_BYTES,
   formatFingerprint,
   permissionDef,
-  scopeText,
   buildInstallPlan,
   checkPlannedEntries,
   deprecationReason,
@@ -133,8 +134,7 @@ interface GrantRow {
   id: string;
   extension_id: string;
   permission: string;
-  project_id: string | null;
-  object_types: string | null;
+  scope: string;
   version: string;
   granted_at: string;
   granted_by: string;
@@ -171,7 +171,7 @@ interface CallRow {
 /** Accord demandé (paramètre de `extensions.install` et `extensions.grant`). */
 export interface GrantInput {
   permission: string;
-  scope: ExtensionGrantScope;
+  scope: AccessScope;
 }
 
 interface ContributionRow {
@@ -925,20 +925,17 @@ export class ExtensionService {
     return this.s.db.all<GrantRow>('SELECT * FROM extension_grants WHERE extension_id = ? ORDER BY granted_at, id', extensionId);
   }
 
+  /** Nom d'un projet pour les libellés de portée (identifiant si le projet n'existe plus). */
+  private projectName = (id: string): string => this.s.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', id)?.name ?? id;
+
   private async grants(extensionId: string): Promise<ExtensionGrant[]> {
-    const names = new Map<string, string>();
-    for (const g of this.grantRows(extensionId)) {
-      if (g.project_id && !names.has(g.project_id)) {
-        names.set(g.project_id, this.s.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', g.project_id)?.name ?? g.project_id);
-      }
-    }
     return this.grantRows(extensionId).map((g) => {
-      const scope: ExtensionGrantScope = { projectId: g.project_id, objectTypes: g.object_types === null ? null : parseJson<string[]>(g.object_types, []) };
+      const scope = parseJson<AccessScope>(g.scope, { kind: 'workspace' });
       return {
         id: g.id,
         permission: g.permission,
         scope,
-        scopeText: scopeText(scope, g.project_id ? names.get(g.project_id) : undefined),
+        scopeText: scopeText(scope, this.projectName),
         version: g.version,
         grantedAt: g.granted_at,
         grantedBy: g.granted_by,
@@ -957,32 +954,30 @@ export class ExtensionService {
       throw new PosError('VALIDATION', `La version ${manifest.version} de l’extension ne demande pas la permission « ${def?.label ?? g.permission} » : rien n’est accordé au-delà de sa demande.`);
     }
     if (!def?.available) throw new PosError('VALIDATION', `La permission « ${def?.label ?? g.permission} » n’est pas disponible dans cette version du logiciel.`);
-    if (g.scope.projectId !== null) await this.app.call('projects.get', { id: g.scope.projectId });
-    const objectTypes = g.scope.objectTypes === null ? null : [...new Set(g.scope.objectTypes.map((t) => t.trim()).filter((t) => t !== ''))];
-    if (objectTypes !== null && objectTypes.length === 0) throw new PosError('VALIDATION', 'Choisissez au moins un type d’objet, ou tous les types.');
-    return { permission: g.permission, scope: { projectId: g.scope.projectId, objectTypes } };
+    // Portée choisie explicitement (aucune portée « tout » par défaut) ; ses références doivent exister.
+    const scope = g.scope;
+    if ((scope.kind === 'project' || scope.kind === 'type') && scope.projectId) await this.app.call('projects.get', { id: scope.projectId });
+    if (scope.kind === 'object') await this.app.call('items.get', { id: scope.objectId });
+    return { permission: g.permission, scope };
   }
 
   /** Enregistre un accord (dans une transaction) ; un accord identique en vigueur n'est pas dupliqué. */
   private insertGrant(extensionId: string, version: string, g: GrantInput): void {
-    const types = g.scope.objectTypes === null ? null : JSON.stringify([...g.scope.objectTypes].sort());
-    const same = this.grantRows(extensionId).find(
-      (x) => x.revoked_at === null && x.permission === g.permission && x.project_id === g.scope.projectId && x.object_types === types,
-    );
+    const scope = JSON.stringify(canonicalScope(g.scope));
+    const same = this.grantRows(extensionId).find((x) => x.revoked_at === null && x.permission === g.permission && x.scope === scope);
     if (same) return;
     const id = newId();
     this.s.db.run(
-      'INSERT INTO extension_grants (id, extension_id, permission, project_id, object_types, version, granted_at, granted_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      id, extensionId, g.permission, g.scope.projectId, types, version, this.s.now(), this.s.actor.name,
+      'INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      id, extensionId, g.permission, scope, version, this.s.now(), this.s.actor.name,
     );
-    const name = g.scope.projectId ? this.s.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', g.scope.projectId)?.name : undefined;
     this.s.record({
       projectId: null,
       entityKind: EXTENSION_ENTITY,
       entityId: extensionId,
       action: 'extensions.permission_granted',
       data: {
-        summary: `Permission « ${permissionDef(g.permission)?.label ?? g.permission} » accordée à l’extension ${extensionId} (${scopeText({ projectId: g.scope.projectId, objectTypes: g.scope.objectTypes }, name)})`,
+        summary: `Permission « ${permissionDef(g.permission)?.label ?? g.permission} » accordée à l’extension ${extensionId} (${scopeText(g.scope, this.projectName)})`,
         grantId: id,
         permission: g.permission,
         scope: g.scope,
@@ -1097,6 +1092,12 @@ export class ExtensionService {
     this.s.tx(() =>
       this.s.db.run("INSERT INTO extension_runs (id, extension_id, version, started_at, started_by, outcome) VALUES (?, ?, ?, ?, ?, 'running')", runId, id, r.current_version, this.s.now(), who),
     );
+    // Politique de signature réappliquée à chaque exécution (elle a pu changer depuis l'installation).
+    const policyProblem = this.policyViolation(r);
+    if (policyProblem) {
+      this.finishRun(runId, r, { outcome: 'failed', message: policyProblem, isolation: null }, { calls: 0, refused: 0 });
+      throw new PosError('VALIDATION', policyProblem, { runId });
+    }
     const host = extensionHostFor(this.app);
     const status = host?.status() ?? NO_HOST_STATUS;
     if (!host || !status.available) {
@@ -1114,11 +1115,19 @@ export class ExtensionService {
     }
     const limits = { ...DEFAULT_RUN_LIMITS };
     const token = randomBytes(32).toString('hex');
-    const broker = new RunBroker(this.app, this.s, { id: runId, extensionId: id, version: r.current_version, permissions: manifest.permissions, token, limits }, (why) => {
+    const actorId = this.s.actor.id;
+    const broker = new RunBroker(this.app, this.s, { id: runId, extensionId: id, version: r.current_version, permissions: manifest.permissions, token, limits, actorId }, (why) => {
       broker.close(why);
       host.stop(runId, why);
     });
     this.active.set(runId, { runId, extensionId: id, broker });
+    // Changement de compte pendant l'exécution : arrêt immédiat (le courtier refuse aussi tout appel suivant).
+    const watch = setInterval(() => {
+      if (this.s.isClosed || this.s.actor.id !== actorId) {
+        broker.close(this.s.isClosed ? 'espace fermé' : 'changement de compte');
+        host.stop(runId, this.s.isClosed ? 'espace fermé' : 'changement de compte');
+      }
+    }, 200);
     let outcome: Awaited<ReturnType<typeof host.run>>;
     try {
       outcome = await host.run(
@@ -1128,12 +1137,26 @@ export class ExtensionService {
     } catch (e) {
       outcome = { outcome: 'failed', message: `L’hôte isolé a échoué : ${message(e)}`, isolation: null };
     } finally {
+      clearInterval(watch);
       broker.close('fin de l’exécution');
       this.active.delete(runId);
     }
     const record = this.finishRun(runId, r, outcome, broker.counts());
     if (outcome.outcome === 'isolation_unavailable') throw new PosError('UNSUPPORTED', record.message, { runId, isolation: outcome.isolation });
     return { run: record, result: outcome.outcome === 'completed' ? (outcome.result ?? null) : null };
+  }
+
+  /** Motif de refus si la version courante n'est plus conforme à la politique de signature de l'espace. */
+  private policyViolation(r: ExtensionRow): string | null {
+    const policy = this.policy();
+    const sig = storedSignature(this.versionRows(r.id).find((v) => v.version === r.current_version)?.signature ?? null);
+    if (policy.requireSignature && sig.status !== 'valid') {
+      return 'Exécution refusée : la politique de cet espace exige une extension signée, et cette version ne l’est pas (« non vérifiée »).';
+    }
+    if (policy.approvedPublishers.length > 0 && (sig.status !== 'valid' || !policy.approvedPublishers.some((p) => p.fingerprint === sig.fingerprint))) {
+      return 'Exécution refusée : l’éditeur de cette extension ne figure pas (ou plus) parmi les éditeurs approuvés de cet espace.';
+    }
+    return null;
   }
 
   private finishRun(
@@ -1249,10 +1272,18 @@ export class ExtensionService {
         // Nom de fichier sûr : règle unique du noyau (`slugify`, CH-12 ; revue du moment C, C-I-1).
         // Nom réservé par Windows évité (« Aux » → `aux_.docx`, revue NOUVEAU-C-2) : l'extension reste installable partout.
         const base = avoidReservedName(slugify(detail.name, 60));
-        let file = `templates/${base}.docx`;
-        for (let n = 2; usedFiles.has(file); n++) file = `templates/${base}-${n}.docx`;
+        // Extension réelle du fichier de la version (L-1) : un modèle ODT, OTT ou DOTX garde son format.
+        const suffix = (/\.[^./\\]+$/.exec(chosen.fileName)?.[0] ?? '').toLowerCase();
+        if (!CONTRIBUTION_FILES.template.suffixes.includes(suffix)) {
+          throw new PosError(
+            'VALIDATION',
+            `Le modèle « ${detail.name} » est au format « ${suffix || 'sans extension'} », non pris en charge dans une extension (formats acceptés : ${CONTRIBUTION_FILES.template.suffixes.join(', ')}).`,
+          );
+        }
+        let file = `templates/${base}${suffix}`;
+        for (let n = 2; usedFiles.has(file); n++) file = `templates/${base}-${n}${suffix}`;
         usedFiles.add(file);
-        const path = join(tmp, `t${i}.docx`);
+        const path = join(tmp, `t${i}${suffix}`);
         const out = await this.app.call('documents.exportTemplateFile', { versionId: chosen.id, targetPath: path, anonymize: t.anonymize });
         const inspected = await this.app.call('documents.inspectFile', { sourcePath: path });
         if (inspected.activeContent.length > 0) refuse(detail.id, detail.name, `contenu actif : ${inspected.activeContent.join(' ; ')}`);
@@ -1406,4 +1437,18 @@ export class ExtensionService {
 function technicalDetail(e: PosError): string | null {
   const m = (e.details as { message?: unknown } | undefined)?.message;
   return typeof m === 'string' ? m : null;
+}
+
+/** Portée sous une forme canonique (clés ordonnées, champs facultatifs absents) : deux accords identiques se reconnaissent. */
+function canonicalScope(scope: AccessScope): AccessScope {
+  switch (scope.kind) {
+    case 'workspace':
+      return { kind: 'workspace' };
+    case 'project':
+      return { kind: 'project', projectId: scope.projectId };
+    case 'type':
+      return scope.projectId ? { kind: 'type', typeKey: scope.typeKey, projectId: scope.projectId } : { kind: 'type', typeKey: scope.typeKey };
+    case 'object':
+      return { kind: 'object', objectId: scope.objectId };
+  }
 }

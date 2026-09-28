@@ -17,8 +17,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { app, BrowserWindow, session, webContents as allWebContents, type Session } from 'electron';
 import type { IsolationCheck, IsolationReport, IsolationStatus } from '../../core/contracts/api/extensions';
+import { MAX_CONCURRENT_RUNS } from '../../core/extensions';
 import type { ExtensionHost, HostCall, HostReply, HostRunOutcome, HostRunRequest } from '../../backend/modules/extensions/host-port';
-import { MECHANISM, linuxChecks, platformStatus, report, windowsChecks } from './probe';
+import { MECHANISM, WEAKENING_SWITCHES, linuxChecks, platformStatus, report, windowsChecks } from './probe';
 import { CHANNEL_FROM_SANDBOX, CHANNEL_TO_SANDBOX, PRELOAD_SOURCE, bootstrapUrl } from './sandbox-page';
 
 const PARTITION = 'pos-extension-host';
@@ -57,6 +58,7 @@ export class ElectronExtensionHost implements ExtensionHost {
     return platformStatus({
       platform: process.platform,
       noSandboxSwitch: app.commandLine.hasSwitch('no-sandbox'),
+      weakeningSwitches: WEAKENING_SWITCHES.filter((x) => app.commandLine.hasSwitch(x)),
       uid: typeof process.getuid === 'function' ? process.getuid() : undefined,
     });
   }
@@ -121,6 +123,10 @@ export class ElectronExtensionHost implements ExtensionHost {
       return { outcome: 'isolation_unavailable', message: 'Exécution impossible : le canal de l’environnement isolé a été modifié sur le disque ; rien n’est exécuté.', isolation: null };
     }
     const ses = await this.isolatedSession();
+    // Plafond global (contrôlé sans attente jusqu'à l'inscription de l'exécution) : quelques exécutions simultanées au plus, toutes extensions confondues.
+    if (this.runs.size >= MAX_CONCURRENT_RUNS) {
+      return { outcome: 'limit', message: `Trop d’exécutions simultanées (${MAX_CONCURRENT_RUNS} au plus) : réessayez quand l’une d’elles sera terminée.`, isolation: null };
+    }
     const limits = request.limits;
     return new Promise<HostRunOutcome>((resolve) => {
       const win = new BrowserWindow({

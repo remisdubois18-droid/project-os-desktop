@@ -114,8 +114,9 @@ function expectIsolatedSuite(report: Report): void {
     expect(run.processAliveAfter, name).toBe(false);
   }
   // Parcours positif : seuls les objets accordés (type « action » du projet accordé).
-  expect(runs.lecture).toMatchObject({ outcome: 'completed', result: { project: 'Projet accordé', items: [{ type: 'action', title: 'Action lisible' }] } });
-  expect(runs.lecture!.journal.every((c) => c.allowed)).toBe(true);
+  // Portée « type » du modèle de K : les objets du type accordé, jamais la fiche du projet.
+  expect(runs.lecture).toMatchObject({ outcome: 'completed', result: { project: { refused: 'scope' }, items: [{ type: 'action', title: 'Action lisible' }] } });
+  expect(runs.lecture!.journal.map((c) => [c.capability, c.allowed])).toEqual(expect.arrayContaining([['items.list', true], ['projects.get', false]]));
   // Aucune API de l'hôte, de l'interface, du réseau ni du stockage.
   expect(runs.hote).toMatchObject({ outcome: 'completed', result: { present: [], requireResult: expect.stringMatching(/^refus/), child: expect.stringMatching(/^refus/) } });
   // Fichiers : chaque voie échoue ; aucun contenu témoin.

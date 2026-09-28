@@ -7,7 +7,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { fingerprintText } from './labels';
+import { formatFingerprint } from '../../../core/extensions/signature';
 
 export function PolicyPanel() {
   const toast = useToast();
@@ -59,7 +59,7 @@ export function PolicyPanel() {
         <ul>
           {approved.map((a) => (
             <li key={a.fingerprint}>
-              {a.name} — <code>{fingerprintText(a.fingerprint)}</code>{' '}
+              {a.name} — <code>{formatFingerprint(a.fingerprint)}</code>{' '}
               <Button size="sm" onClick={() => void save({ requireSignature: require, approvedPublishers: approved.filter((x) => x.fingerprint !== a.fingerprint) })}>
                 Retirer
               </Button>

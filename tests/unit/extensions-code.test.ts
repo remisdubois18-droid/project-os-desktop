@@ -5,17 +5,9 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { signExtensionManifest, verifyExtensionSignature } from '../../src/backend/modules/extensions/signature';
-import {
-  allowedTypes,
-  capabilityPermission,
-  checkArchive,
-  formatFingerprint,
-  parseManifest,
-  parseSignatureFile,
-  scopeAllows,
-  scopeText,
-} from '../../src/core/extensions';
-import { PLATFORM_ACTIVATION, linuxChecks, parseProcStatus, platformStatus, report, windowsChecks } from '../../src/main/extension-host/probe';
+import * as extensionsCore from '../../src/core/extensions';
+import { capabilityPermission, checkArchive, formatFingerprint, parseManifest, parseSignatureFile } from '../../src/core/extensions';
+import { PLATFORM_ACTIVATION, WEAKENING_SWITCHES, linuxChecks, parseProcStatus, platformStatus, report, windowsChecks } from '../../src/main/extension-host/probe';
 
 const SHA = 'b'.repeat(64);
 const base = (extra: Record<string, unknown> = {}) =>
@@ -69,16 +61,8 @@ describe('catalogue et portée des permissions', () => {
     expect(capabilityPermission('__proto__')).toBeNull();
   });
 
-  it('portée : projet et types', () => {
-    const p1 = { projectId: 'p1', objectTypes: ['action'] };
-    expect(scopeAllows(p1, { projectId: 'p1', typeKey: 'action' })).toBe(true);
-    expect(scopeAllows(p1, { projectId: 'p1', typeKey: 'decision' })).toBe(false);
-    expect(scopeAllows(p1, { projectId: 'p2', typeKey: 'action' })).toBe(false);
-    expect(scopeAllows({ projectId: null, objectTypes: null }, { projectId: 'p9', typeKey: 'x' })).toBe(true);
-    expect(allowedTypes([p1], 'p1')).toEqual(['action']);
-    expect(allowedTypes([p1], 'p2')).toEqual([]);
-    expect(allowedTypes([p1, { projectId: null, objectTypes: null }], 'p1')).toBeNull();
-    expect(scopeText(p1, 'Projet A')).toBe('le projet « Projet A », types « action »');
+  it('aucun second modèle de portée : le module Extensions n’exporte plus le sien (CH-35)', () => {
+    for (const name of ['scopeAllows', 'allowedTypes', 'scopeText', 'GrantScopeFacts']) expect(extensionsCore).not.toHaveProperty(name);
   });
 });
 
@@ -117,24 +101,41 @@ describe('sonde de l’isolation (processus principal)', () => {
     expect(platformStatus({ ...env, platform: 'win32', uid: undefined })).toMatchObject({ available: false, reason: expect.stringContaining('recette Windows') });
     expect(platformStatus({ ...env, platform: 'darwin' }).available).toBe(false);
     expect(platformStatus({ ...env, platform: 'freebsd' }).available).toBe(false);
+    // Toute option qui affaiblit le bac à sable rend l'exécution indisponible.
+    for (const sw of WEAKENING_SWITCHES.filter((x) => x !== 'no-sandbox')) {
+      expect(platformStatus({ ...env, weakeningSwitches: [sw] }), sw).toMatchObject({ available: false, reason: expect.stringContaining(`--${sw}`) });
+    }
     expect(PLATFORM_ACTIVATION.win32!.active).toBe(false);
   });
 
-  it('Linux : bac à sable actif (valeurs mesurées) → vérifié ; --no-sandbox (valeurs mesurées) → non vérifié', () => {
-    const io = (status: string, net: string) => ({
-      read: () => status,
-      link: (p: string) => (p === '/proc/self/ns/net' ? 'net:[4026531833]' : net),
+  it('Linux : comparé au processus principal ; bac à sable actif (valeurs mesurées) vérifié ; --no-sandbox non vérifié', () => {
+    const SELF_STATUS = 'Uid:\t1001\nNSpid:\t800\nNoNewPrivs:\t0\nSeccomp:\t0\nSeccomp_filters:\t0\n';
+    const SELF_NS: Record<string, string> = { pid: 'pid:[1]', user: 'user:[2]', net: 'net:[4026531833]', root: '/' };
+    const io = (status: string, ns: Record<string, string>, self = SELF_STATUS) => ({
+      read: (p: string) => (p === '/proc/self/status' ? self : status),
+      link: (p: string) => {
+        const [, who, kind] = /^\/proc\/([^/]+)\/(?:ns\/)?(\w+)$/.exec(p)!;
+        return who === 'self' ? SELF_NS[kind!]! : ns[kind!]!;
+      },
     });
-    const sandboxed = linuxChecks(855, io('Uid:\t1001\nNSpid:\t855\t4\t1\nNoNewPrivs:\t1\nSeccomp:\t2\n', 'net:[4026532266]'));
+    // Valeurs mesurées (utilisateur non root) : espaces pid, user, net propres ; racine = dossier vide (chroot).
+    const isolatedNs = { pid: 'pid:[4026532262]', user: 'user:[4026532317]', net: 'net:[4026532266]', root: '/proc/1476/fdinfo' };
+    const sandboxed = linuxChecks(855, io('NSpid:\t855\t4\t1\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t1\n', isolatedNs));
     expect(report('linux', sandboxed).verified).toBe(true);
-    const open = linuxChecks(763, io('Uid:\t0\nNSpid:\t763\nNoNewPrivs:\t1\nSeccomp:\t0\n', 'net:[4026531833]'));
-    const r = report('linux', open);
-    expect(r.verified).toBe(false);
-    expect(open.filter((c) => !c.ok).map((c) => c.name)).toEqual(['Filtre seccomp-bpf actif', 'Espace de noms PID propre', 'Espace de noms réseau distinct (aucune socket vers l’extérieur)']);
+    const open = linuxChecks(763, io('NSpid:\t763\nNoNewPrivs:\t1\nSeccomp:\t0\nSeccomp_filters:\t0\n', SELF_NS));
+    expect(report('linux', open).verified).toBe(false);
+    // Filtres seccomp hérités du processus principal (pas plus) : non vérifié, même avec Seccomp 2.
+    const inherited = linuxChecks(9, io('NSpid:\t9\t2\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t1\n', isolatedNs, 'Seccomp:\t2\nSeccomp_filters:\t1\n'));
+    expect(inherited.find((c) => c.name === 'Filtres seccomp propres au processus isolé')!.ok).toBe(false);
+    // Un seul espace partagé (utilisateur) ou la racine du poste suffit à refuser.
+    const sharedUser = linuxChecks(9, io('NSpid:\t9\t2\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t1\n', { ...isolatedNs, user: SELF_NS.user! }));
+    expect(sharedUser.filter((c) => !c.ok).map((c) => c.name)).toEqual(['Espace de noms utilisateur distinct']);
+    const hostRoot = linuxChecks(9, io('NSpid:\t9\t2\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t1\n', { ...isolatedNs, root: '/' }));
+    expect(hostRoot.filter((c) => !c.ok).map((c) => c.name)).toEqual(['Racine de fichiers isolée (chroot, aucun fichier du poste)']);
     // Illisible : non vérifié.
     const unreadable = linuxChecks(1, { read: () => { throw new Error('EACCES'); }, link: () => '' });
     expect(report('linux', unreadable).verified).toBe(false);
-    expect(parseProcStatus('Seccomp:\t2\n')).toEqual({ seccomp: '2', noNewPrivs: null, nspid: [] });
+    expect(parseProcStatus('Seccomp:\t2\nSeccomp_filters:\t3\n')).toEqual({ seccomp: '2', seccompFilters: 3, noNewPrivs: null, nspid: [] });
   });
 
   it('Windows : bac à sable et niveau d’intégrité exigés', () => {

@@ -8,6 +8,7 @@ import type {
   ExtensionSignatureInfo,
   ExtensionState,
 } from '../../../core/contracts/api/extensions';
+import { formatFingerprint } from '../../../core/extensions/signature';
 import { METHOD_STATUS_LABELS as COMMON_METHOD_STATUS_LABELS } from '../projects/method-choices';
 
 export const STATE_LABELS: Record<ExtensionState, string> = { active: 'Active', disabled: 'Désactivée', uninstalled: 'Désinstallée' };
@@ -53,17 +54,7 @@ export const RUN_OUTCOME_TONES: Record<ExtensionRunOutcome, string> = {
 
 /** Texte de la signature, pour l'inspection, la liste et le détail. */
 export function signatureText(s: ExtensionSignatureInfo): string {
-  if (s.status === 'valid') return `Signée par « ${s.publisher} » — clé ${fingerprintText(s.fingerprint!)} (identité de la clé et intégrité vérifiées ; le nom est déclaré par l’éditeur)`;
+  if (s.status === 'valid') return `Signée par « ${s.publisher} » — clé ${formatFingerprint(s.fingerprint!)} (identité de la clé et intégrité vérifiées ; le nom est déclaré par l’éditeur)`;
   if (s.status === 'invalid') return `Signature invalide : ${s.message}`;
   return 'Non signée — non vérifiée (éditeur et intégrité non attestés)';
-}
-
-export function fingerprintText(hex: string): string {
-  return (hex.toUpperCase().match(/.{1,4}/g) ?? []).join(' ');
-}
-
-/** Types d'objets saisis (séparés par des virgules) ; vide = tous les types. */
-export function parseTypes(text: string): string[] | null {
-  const list = [...new Set(text.split(',').map((t) => t.trim()).filter((t) => t !== ''))];
-  return list.length ? list : null;
 }

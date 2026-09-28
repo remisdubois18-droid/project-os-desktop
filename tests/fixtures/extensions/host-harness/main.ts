@@ -110,7 +110,7 @@ async function main(): Promise<Record<string, unknown>> {
     const installed = await backend.call('extensions.install', {
       path,
       checksum: inspection.checksum,
-      grants: [{ permission: 'data.read', scope: { projectId, objectTypes: ['action'] } }],
+      grants: [{ permission: 'data.read', scope: { kind: 'type', typeKey: 'action', projectId } }],
     });
     let revoker: NodeJS.Timeout | null = null;
     if (name === 'revocation') {

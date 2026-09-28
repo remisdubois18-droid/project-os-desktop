@@ -6,7 +6,7 @@
  * Archive (ZIP) :
  *   extension.json          manifeste (JSON indenté, lisible)
  *   methods/<nom>.json      packs « project-os/method-pack » v1
- *   templates/<nom>.docx    modèles documentaires génériques
+ *   templates/<nom>.docx    modèles documentaires génériques (aussi .dotx, .odt, .ott : ajout rétrocompatible, L-1)
  *
  * Une extension déclarative apporte du CONTENU : une contribution d'une autre nature, un fichier exécutable ou un
  * fichier non déclaré sont refusés avec une explication.
@@ -53,7 +53,7 @@ export const KNOWN_FORMATS: Readonly<Record<string, number>> = {
 /** Dossier et suffixes de fichier attendus pour chaque nature de contribution. */
 export const CONTRIBUTION_FILES: Readonly<Record<ExtensionContributionKind, { dir: string; suffixes: string[] }>> = {
   method: { dir: 'methods/', suffixes: ['.json'] },
-  template: { dir: 'templates/', suffixes: ['.docx'] },
+  template: { dir: 'templates/', suffixes: ['.docx', '.dotx', '.odt', '.ott'] },
 };
 
 /** Natures qui désignent du code : refusées avec une explication propre (R-17). */
@@ -242,7 +242,18 @@ export function parseManifest(text: string): ParsedManifest {
     const file = typeof c.file === 'string' ? c.file : '';
     const rule = CONTRIBUTION_FILES[k];
     if (!isSafeEntryName(file)) problems.push('chemin de fichier absent ou non sûr');
-    else if (!file.startsWith(rule.dir) || !rule.suffixes.some((s) => file.toLowerCase().endsWith(s))) {
+    else if (k === 'template' && file.startsWith(rule.dir) && !rule.suffixes.some((s) => file.toLowerCase().endsWith(s))) {
+      // Refus nommé d'un format de modèle non pris en charge (L-1).
+      const suffix = /\.[^./]+$/.exec(file)?.[0] ?? 'sans extension';
+      findings.push(
+        blocking(
+          'template_format',
+          `Le modèle « ${id} » est au format « ${suffix} », non pris en charge dans une extension (formats acceptés : ${rule.suffixes.join(', ')}).`,
+          id,
+        ),
+      );
+      return;
+    } else if (!file.startsWith(rule.dir) || !rule.suffixes.some((s) => file.toLowerCase().endsWith(s))) {
       problems.push(`fichier attendu dans « ${rule.dir} » avec l’extension ${rule.suffixes.join(', ')}`);
     }
     if (seenFiles.has(file)) problems.push('fichier déjà déclaré par une autre contribution');

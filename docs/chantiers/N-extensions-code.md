@@ -201,9 +201,15 @@ du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 4
 - **Vérification avant envoi du code** (sonde du processus principal, `src/main/extension-host/probe.ts`) : le code
   n'est transmis qu'après une sonde positive du processus créé ; sinon le processus est détruit et l'exécution
   **échoue explicitement** (`isolation_unavailable`), sans aucun repli.
-  - **Linux** : commutateur `--no-sandbox` absent **et**, dans `/proc/<pid>/status` du processus de rendu,
-    `Seccomp: 2` (filtre seccomp-bpf), `NoNewPrivs: 1`, `NSpid` imbriqué (espace de noms PID propre) **et**
-    `/proc/<pid>/ns/net` lisible et différent de celui du processus principal (espace de noms réseau propre).
+  - **Linux** (révisé en relance 1) : aucune option de lancement qui affaiblit le bac à sable (`--no-sandbox`,
+    `--disable-seccomp-filter-sandbox`, `--disable-namespace-sandbox`, `--disable-setuid-sandbox`, `--single-process`,
+    `--no-zygote`, `--in-process-gpu`, `--disable-gpu-sandbox`, `--disable-site-isolation-trials`) **et**, **comparé au
+    processus principal** : `Seccomp: 2` avec plus de filtres (`Seccomp_filters`) que le processus principal,
+    `NoNewPrivs: 1`, `NSpid` imbriqué, espaces de noms `pid`, `user` et `net` distincts, racine de fichiers distincte
+    (`/proc/<pid>/root`). **Écart mesuré à la demande de la relance** : Chromium ne crée pas d'espace de noms de
+    montage (`mnt`) propre au processus de rendu (même valeur que le processus principal, mesuré le 2026-09-28) ;
+    l'isolation des fichiers repose sur un `chroot` dans un dossier vide (racine mesurée `/proc/<pid>/fdinfo`) et sur
+    seccomp : c'est donc la racine qui est contrôlée, pas `mnt`.
     Mesuré : en root avec `--no-sandbox` (harnais e2e du Cloud) → `Seccomp: 0`, `NSpid` simple, même espace réseau →
     **non vérifié** ; en utilisateur non root sans `--no-sandbox` → `Seccomp: 2`, `NSpid: 855 4 1`, espace réseau
     distinct → **vérifié**.
@@ -235,6 +241,11 @@ du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 4
 
 ### ADR-N2 — Courtier de capacités, jetons, limites, arrêt et révocation
 
+- **Correction (relance 1)** : le jeton de capacité n'est **pas** un secret vis-à-vis du code isolé (il transite par
+  le même processus et le même Worker) ; la sécurité repose sur le **routage** : l'hôte n'accepte les messages que du
+  processus de rendu de cette exécution (canal propre à la page) et les relaie au courtier de **cette** exécution, qui
+  compare le jeton à l'exécution active ; après la fin, l'arrêt ou le retrait, le courtier est fermé et tout appel est
+  refusé. Le jeton sert à tracer et à refuser le rejeu, pas à authentifier le code.
 - **Canal unique** : Worker ⇄ page d'amorçage (même processus isolé) ⇄ préchargement (monde isolé) ⇄ processus
   principal (hôte) ⇄ courtier du backend. Le Worker ne voit que `pos.call(capacité, paramètres)` (promesse) ; toutes
   les autres API sont retirées du Worker (`fetch`, `XMLHttpRequest`, `WebSocket`, `WebSocketStream`, `WebTransport`,
@@ -254,7 +265,11 @@ du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 4
   cible, résultat, motif) ; événements `extensions.*` de l'historique pour l'installation, l'accord, le retrait,
   l'exécution et son issue.
 - **Limites par défaut** (réversibles) : durée 10 s ; mémoire du processus 256 Mio (relevée toutes les 200 ms, et
-  arrêt de Chromium en cas d'épuisement) ; 50 messages par seconde ; 500 appels par exécution ; 8 appels en attente.
+  arrêt de Chromium en cas d'épuisement) ; 50 messages par seconde ; 500 appels par exécution, **appels refusés
+  compris** ; 8 appels en attente ; **4 exécutions simultanées au plus**, toutes extensions confondues (relance 1).
+- **Compte** (relance 1) : l'exécution est liée au compte qui l'a lancée ; un changement de compte (chantier K) ou la
+  fermeture de l'espace l'arrête, et le courtier refuse tout appel suivant.
+- **Objet absent et objet hors portée** : même réponse (`unavailable`, même message) ; l'existence n'est pas révélée.
   Dépassement → processus arrêté, issue `limit`, application utilisable.
 - **Arrêt et révocation** : retirer une permission, désactiver ou désinstaller l'extension, ou « Arrêter » détruit le
   processus des exécutions en cours et invalide leurs jetons ; les appels déjà en vol reçoivent un refus.
@@ -264,6 +279,9 @@ du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 4
 
 ### ADR-N3 — Catalogue des permissions et manifeste étendu de façon additive
 
+- **Formats des modèles** (relance 1, L-1) : `templates/` accepte `.docx`, `.dotx`, `.odt`, `.ott` (ajout
+  rétrocompatible) ; tout autre suffixe y est refusé par le constat nommé `template_format` ; `extensions.create`
+  nomme le fichier d'un modèle d'après l'extension réelle de sa version (`TemplateVersion.fileName`).
 - **Manifeste** `project-os/extension` **v1, champs ajoutés facultatifs** (une extension déclarative reste valide et
   inchangée ; une version antérieure du logiciel refuse les nouveaux champs comme « inconnus », ce qui est sûr) :
   `execution: { entry: "code/main.js", sha256: "<64 hex>", api: 1 }`. Seul ce fichier `.js`, sous `code/`, déclaré avec
@@ -275,6 +293,13 @@ du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 4
   (constat bloquant « prévue, pas encore disponible ») : `data.write`, `files.choose`, `network.hosts`, `ui.panel`,
   `schedule` (lot X3) ; toute autre : bloquante. Une extension **déclarative** qui demande une permission reste refusée
   comme aujourd'hui.
+- **Portée : modèle unique du produit** (relance 1, K-7 (a), CH-35) : chaque accord porte une `AccessScope` du
+  chantier K (`src/core/access/**`, lecture seule) — tout l'espace, un projet, un type d'objet (d'un projet ou de
+  tous), un objet — stockée telle quelle (`extension_grants.scope`, JSON) et contrôlée par `intersectScope` et
+  `scopeCovers` de K ; libellés par `scopeText` de K. Le modèle propre de N (`GrantScopeFacts`, `scopeAllows`) est
+  retiré. **Fiche du projet** : comportement de K — seule une portée « espace » ou « projet » couvre
+  `projects.get` ; une portée « type » ou « objet » donne les objets concernés, jamais la fiche. **Aucune portée par
+  défaut** : la portée est toujours choisie explicitement (interface et API).
 - **Accord** (R-29, avant les comptes de K) : le **propriétaire de l'espace** (profil local) accorde explicitement
   chaque permission avec sa portée à l'installation, ou plus tard ; il peut la retirer ; tout est tracé. Une mise à
   jour qui demande une permission nouvelle ne reçoit **rien** automatiquement (aucune élévation silencieuse) : elle
@@ -296,7 +321,9 @@ du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 4
   toujours isolée ; paquet altéré (empreinte d'un fichier, fichier non déclaré) → **refus** (contrôle existant).
 - **Politique d'espace** (`extensions.setPolicy`, propriétaire de l'espace) : `requireSignature` (non signée →
   refus) ; `approvedPublishers` (empreintes ; une liste non vide refuse les autres éditeurs). Une mise à jour signée
-  par une **autre clé** que la version installée est refusée (changement d'éditeur non silencieux).
+  par une **autre clé** que la version installée est refusée (changement d'éditeur non silencieux). La politique est
+  **réappliquée à chaque exécution** (relance 1) : une extension devenue non conforme (signature exigée depuis,
+  éditeur retiré de la liste) est refusée avec un message explicite, exécution tracée.
 - La signature ne remplace ni l'isolation ni les permissions, toujours vérifiées.
 
 ### ADR-N5 — Évaluation des composants et de leurs licences

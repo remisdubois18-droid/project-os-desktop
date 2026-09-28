@@ -1,6 +1,7 @@
 /**
  * Catalogue des permissions des extensions qui exécutent du code (R-17, R-29 ; ADR-N3 de la fiche du chantier N).
- * Logique pure : identifiants stables, capacités du courtier rattachées à chaque permission, contrôle de portée.
+ * Logique pure : identifiants stables, capacités du courtier rattachées à chaque permission. La portée d'un accord suit le
+ * modèle unique du produit (`AccessScope`, `scopeCovers`, `scopeText` de `src/core/access`, chantier K ; CH-35).
  *
  * Lot X2 : seule la lecture de données (`data.read`) est disponible. Les autres permissions du catalogue de la
  * conception (`docs/conception/EXTENSIONS_CODE.md` §3) sont connues et refusées à l'inspection comme « prévues, pas
@@ -17,7 +18,7 @@ export interface ExtensionPermissionDef {
   description: string;
   /** Faux : prévue au catalogue, pas encore disponible dans cette version du logiciel. */
   available: boolean;
-  /** Portée à choisir à l'accord : projet (ou tout l'espace) et, facultativement, types d'objets. */
+  /** Portée à choisir explicitement à l'accord (`AccessScope` : espace, projet, type d'objet, objet). */
   scoped: boolean;
 }
 
@@ -25,7 +26,7 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
   {
     id: 'data.read',
     label: 'Lire des données',
-    description: 'Lire la fiche et les objets d’un projet choisi (ou de tous les projets de l’espace), éventuellement limités à certains types d’objets. Aucune écriture.',
+    description: 'Lire des données dans la portée choisie : tout l’espace, un projet (fiche et objets), un type d’objet ou un objet. Aucune écriture.',
     available: true,
     scoped: true,
   },
@@ -49,36 +50,6 @@ export const BROKER_CAPABILITIES: Readonly<Record<string, string>> = {
 
 export function capabilityPermission(capability: string): string | null {
   return Object.prototype.hasOwnProperty.call(BROKER_CAPABILITIES, capability) ? BROKER_CAPABILITIES[capability]! : null;
-}
-
-/** Portée d'un accord : un projet (`null` = tous les projets de l'espace) et des types d'objets (`null` = tous). */
-export interface GrantScopeFacts {
-  projectId: string | null;
-  objectTypes: string[] | null;
-}
-
-/** Vrai si la portée couvre le projet (et le type d'objet, s'il est donné). */
-export function scopeAllows(scope: GrantScopeFacts, target: { projectId: string; typeKey?: string }): boolean {
-  if (scope.projectId !== null && scope.projectId !== target.projectId) return false;
-  if (target.typeKey !== undefined && scope.objectTypes !== null && !scope.objectTypes.includes(target.typeKey)) return false;
-  return true;
-}
-
-/**
- * Types d'objets lisibles dans un projet d'après les accords : `null` = tous ; tableau (éventuellement vide) sinon.
- * Aucun accord ne couvre le projet : `[]`.
- */
-export function allowedTypes(scopes: GrantScopeFacts[], projectId: string): string[] | null {
-  const covering = scopes.filter((s) => s.projectId === null || s.projectId === projectId);
-  if (covering.some((s) => s.objectTypes === null)) return null;
-  return [...new Set(covering.flatMap((s) => s.objectTypes ?? []))];
-}
-
-/** Libellé d'une portée, pour l'affichage et le journal. */
-export function scopeText(scope: GrantScopeFacts, projectName?: string): string {
-  const where = scope.projectId === null ? 'tous les projets de l’espace' : `le projet « ${projectName ?? scope.projectId} »`;
-  const what = scope.objectTypes === null ? 'tous les types d’objets' : `types ${scope.objectTypes.map((t) => `« ${t} »`).join(', ')}`;
-  return `${where}, ${what}`;
 }
 
 /** Limites d'une exécution (ADR-N2) ; valeurs par défaut prudentes, réversibles. */
@@ -111,6 +82,9 @@ export const DEFAULT_RUN_LIMITS: Readonly<ExtensionRunLimits> = {
   maxReplyBytes: 1024 * 1024,
   maxResultBytes: 256 * 1024,
 };
+
+/** Exécutions simultanées au plus, toutes extensions confondues (hôte isolé). */
+export const MAX_CONCURRENT_RUNS = 4;
 
 /** Taille maximale du fichier de code d'une extension. */
 export const EXTENSION_CODE_MAX_BYTES = 1024 * 1024;

@@ -10,8 +10,8 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { ScopeFields } from './CodePanel';
-import { ACTION_LABELS, ACTION_TONES, FILE_FILTERS, KIND_LABELS, MODE_LABELS, SEVERITY_BANNERS, SEVERITY_LABELS, parseTypes, signatureText } from './labels';
+import { EMPTY_SCOPE, ScopeFields, toScope, type ScopeDraft } from './CodePanel';
+import { ACTION_LABELS, ACTION_TONES, FILE_FILTERS, KIND_LABELS, MODE_LABELS, SEVERITY_BANNERS, SEVERITY_LABELS, signatureText } from './labels';
 
 /** Constats qui signalent du code, un script ou du contenu actif (macros…) : NOUVEAU-R-9. */
 const CODE_FINDINGS = new Set(['executable', 'template_active_content']);
@@ -90,8 +90,7 @@ function Report({ inspection }: { inspection: ExtensionInspection }) {
 /** Accord d'une permission demandée : accordée ou non, portée. */
 interface GrantChoice {
   granted: boolean;
-  projectId: string;
-  types: string;
+  scope: ScopeDraft;
 }
 
 function PermissionConsent({
@@ -113,7 +112,7 @@ function PermissionConsent({
       <h3>Accord explicite</h3>
       {inspection.permissionRequests.length === 0 && <p className="small">Aucune permission demandée : le code ne pourra rien lire.</p>}
       {inspection.permissionRequests.map((r) => {
-        const c = choices[r.permission] ?? { granted: false, projectId: '', types: '' };
+        const c = choices[r.permission] ?? { granted: false, scope: EMPTY_SCOPE };
         return (
           <div key={r.permission} className="extension-permission">
             <label>
@@ -122,14 +121,7 @@ function PermissionConsent({
             </label>
             <div className="small muted">{r.description}</div>
             {c.granted && (
-              <ScopeFields
-                idPrefix={`consent-${r.permission}`}
-                projects={projects.data ?? []}
-                projectId={c.projectId}
-                types={c.types}
-                onProject={(v) => onChange(r.permission, { ...c, projectId: v })}
-                onTypes={(v) => onChange(r.permission, { ...c, types: v })}
-              />
+              <ScopeFields idPrefix={`consent-${r.permission}`} projects={projects.data ?? []} value={c.scope} onChange={(v) => onChange(r.permission, { ...c, scope: v })} />
             )}
           </div>
         );
@@ -180,7 +172,7 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
     try {
       const grants = Object.entries(choices)
         .filter(([, c]) => c.granted)
-        .map(([permission, c]) => ({ permission, scope: { projectId: c.projectId || null, objectTypes: parseTypes(c.types) } }));
+        .map(([permission, c]) => ({ permission, scope: toScope(c.scope)! }));
       const r = await call('extensions.install', {
         path: inspection.path,
         checksum: inspection.checksum,
@@ -204,7 +196,7 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
         <>
           <Button onClick={onClose}>Annuler</Button>
           {inspection ? (
-            <Button variant="primary" disabled={busy || !inspection.installable || (inspection.requiresUnsignedConsent && !acceptUnsigned)} onClick={() => void install()}>
+            <Button variant="primary" disabled={busy || !inspection.installable || (inspection.requiresUnsignedConsent && !acceptUnsigned) || Object.values(choices).some((c) => c.granted && !toScope(c.scope))} onClick={() => void install()}>
               Installer l’extension
             </Button>
           ) : (
