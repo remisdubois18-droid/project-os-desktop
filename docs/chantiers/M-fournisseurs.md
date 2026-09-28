@@ -232,7 +232,9 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Contexte : Fichiers tenus par la coordination ou par K (lecture seule pour M). Sans (2), la règle par défaut (portée espace, écriture) s'applique, ce qui est sûr mais ne distingue pas l'administration de la conservation. `recordings.redeemSendConsent` n'a de sens qu'en appel imbriqué depuis `providers.transcribe` ; il est protégé par le jeton à usage unique quel que soit le droit.
 - Options : (a) points 1 à 4 faits à l'intégration (recommandé) ; (b) point 2 reporté : règle par défaut conservée.
 - Complément corrigé (relance 2, 2026-09-28T13:05Z) selon les **décisions de la coordination** (à transmettre tel
-  quel à K après l'intégration de M) ; remplace le complément de la relance 1 :
+  quel à K après l'intégration de M) ; remplace le complément de la relance 1. Compte : **16 méthodes `recordings.*`**
+  (dont `recordings.redeemSendConsent`, toujours permise, et `recordings.sendAllowed`, classement retenu par la
+  décision M2R2-M-1 : « lecture », portée projet, cible par `transcriptId`) **plus `providers.transcribe`** :
   - « administration », portée espace : `recordings.setRetention`, `recordings.applyRetention`, `recordings.setNotice` ;
   - « lecture », portée espace : `recordings.settings`, `recordings.previewRetention` ;
   - « lecture », portée projet facultative (résultat filtré, comme `providers.runs`) : `recordings.list` ;
@@ -679,3 +681,31 @@ ajoutée. `tests/integration/recordings.test.ts` : 23 tests ; `tests/unit/record
 - M2R1-M-7 : dans cette session, `check-overlaps --chantier M` rend « vérification incomplète » (A à H et CTRL sans
   base commune) alors que la revue obtient « aucun chevauchement trouvé » depuis l'assemblage : historique partiel de
   la copie de travail de M, probablement.
+
+### 2026-09-28T14:02Z — relance 3 de la mission 2 (après intégration)
+- **LIV-20260928-1355-M reçu** le 2026-09-28 à 14:02Z. Mission 2 intégrée (fusion `f523345`, assemblage `be4694a`) ;
+  `recordings.0001_init` figée. Fusion de `origin/claude/cool-curie-c6snmd` (`be4694a`). Rapport lu :
+  `docs/chantiers/controle/revues/2026-09-28-moment-C-mission2r2-M.md`.
+
+## Relance 3 de la mission 2 (LIV-20260928-1355-M) — compte rendu
+
+**Fait** :
+- **M2R2-M-2 (décision)** — un retrait (ou refus) de l'accord d'enregistrement enregistré après le début d'un envoi rend
+  son résultat non conservé, même si l'accord est redonné avant la réception (ordre d'enregistrement, `rowid`) ; le
+  nouvel accord vaut pour les envois suivants. Repère de départ : l'accord d'envoi (transcription) ou l'accord
+  d'enregistrement en vigueur au début (extraction : `recordingGuard: { transcriptId, consentId }`). Test « E26 »
+  (transcription, puis extraction en 3 parties : arrêt après la première ; nouvelle extraction permise ensuite). Ferme
+  aussi M2R1-M-6 : un jeton émis avant un retrait est caduc, même après un nouvel accord (test).
+- **M2R2-M-3** — `recordings.sendAllowed` refuse une transcription supprimée par la conservation : arrêt des parties
+  restantes, aucune proposition, message « supprimée (conservation) … pendant l'envoi ». Test « E21 ».
+- **M2R2-M-4** — la dernière relecture de l'accord est rattrapée comme les autres : un échec après l'envoi est tracé
+  (« Contrôle de l'accord impossible après l'envoi … non conservée »). Test « E24 » (échec avant la partie : rien
+  envoyé, tracé ; après la réception : envoi tracé, rien conservé).
+- **M2R2-M-1** — compte corrigé dans M-5 (16 méthodes `recordings.*` plus `providers.transcribe`).
+- **M2R1-K-2 (règle commune « ce poste »)** — `isLoopbackHost` : seulement les littéraux `localhost`, `127.x.x.x` et
+  `[::1]` ; un nom `*.localhost` est hors du poste (http refusé sans accord explicite, destination « hors du poste »).
+  Vaut pour les fournisseurs, les connecteurs WebDAV et le serveur de synchronisation (même fonction). Tests : unitaire
+  (`tests/unit/providers.test.ts`) et intégration avec résolveur simulé (`tests/integration/providers-loopback.test.ts`,
+  essai V7 repris : aucune requête reçue par le serveur de l'interface réseau ; ignoré s'il n'existe aucune interface
+  non interne). Mutation vérifiée : l'ancienne règle fait échouer les deux tests.
+- Aucune migration ajoutée ni modifiée (`recordings.0001_init` figée, non touchée).
