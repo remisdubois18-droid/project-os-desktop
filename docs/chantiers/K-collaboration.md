@@ -865,3 +865,39 @@ exécuté, aucune dépendance ajoutée (esbuild déjà présent, utilisé seulem
   réponses K-8, K-9, K-10 lues.
 - Reste à faire : M2-K-1 (bloquant), M2-K-2, M2-K-3, précisions de N, K-10 (masquage), mineurs M2-K-4 à M2-K-11.
 
+### 2026-09-28T12:39Z — Relance 1 de la mission 2 faite — commit `c5d43c2`
+
+## Relance 1 de la mission 2 (LIV-20260928-1245-K) — compte rendu — 2026-09-28
+
+**Fait** :
+- **M2-K-1 (bloquant)** : un fichier source doit être couvert par une lecture de l'élément dont il dépend, d'après
+  son dossier (`fileReaders`), ou par « Ouvrir un fichier de l'espace ». U1 (Mia) et U2 (Noé) sont refusés.
+- **M2-K-2** : `allowInsecure` est retiré du contrat, du service, de la migration `sync.0001_point` (non figée) et de
+  l'écran. HTTPS est toujours exigé hors de la boucle locale.
+- **M2-K-3** : `access-precisions-m.test.ts` vérifie chaque méthode listée, sans total.
+- **Précisions de N** : `extensions.isolation` toujours permise ; `policy` et `activity` en lecture ; `grant`, `revoke`
+  et `setPolicy` en administration ; `run` et `stop` en écriture ; toutes à la portée de l'espace (D2-9). Les méthodes
+  `recordings.*` et `providers.transcribe` de M ne sont pas encore sur l'assemblage : elles seront précisées à
+  l'annonce de l'intégration de la mission 2 de M.
+- **K-10 (a)** : masquage rétabli. Un projet n'est nommé que si une permission du compte le touche ; sinon
+  « (projet non visible) », et l'identifiant n'est pas donné.
+- **Mineurs** :
+  - M2-K-4 : test des 6 méthodes restantes (`tests/integration/access-sources.test.ts`) ;
+  - M2-K-5 : compteurs validés dans `receive` et `tick` ;
+  - M2-K-6 : `SYNC_PROTOCOL` déclaré une seule fois, dans `src/core/sync` ;
+  - M2-K-7 : commentaire de `sources` corrigé ;
+  - M2-K-8 : phrase « Espace individuel : rien n'est activé » dans l'écran et l'e2e ;
+  - M2-K-9 : absorbé par M2-K-2 ;
+  - M2-K-10 : limiteur purgé, limite écrite ;
+  - M2-K-11 : adresse réellement liée contrôlée après l'écoute.
+- Essais U1 à U7 repris dans `tests/integration/access-review-m2.test.ts`, avec les résultats attendus après
+  correction. U3 est réécrit pour M2-K-2 : l'ancien accord est refusé, rien n'est envoyé. U6 montre que les compteurs
+  invalides sont refusés.
+
+**Vérifié** (Linux, après fusion de `a3da923`) : `npm run verify` vert. Typecheck, frontières et contrôle statique
+conformes ; vitest **1041 réussis**, 4 ignorés ; Playwright **58 réussis**.
+
+**Limites** : limiteur partagé par des postes derrière une même adresse ; pas de TLS mutuel ; Windows non vérifié.
+
+**Questions** : aucune nouvelle.
+
