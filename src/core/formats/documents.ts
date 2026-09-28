@@ -9,16 +9,28 @@ const BENCH = 'tests/unit/formats-bench.test.ts';
 const DOCX_FLOW = 'tests/integration/documents.test.ts';
 const ODF_FLOW = 'tests/integration/formats-odf.test.ts';
 const DOTX_FLOW = 'tests/integration/formats-dotx.test.ts';
+const SHEET_FLOW = 'tests/integration/formats-classeurs.test.ts';
+const SLIDES_FLOW = 'tests/integration/formats-presentations.test.ts';
 
 const PREVIEW_LIMIT = 'Aperçu : texte des paragraphes du corps (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).';
 const OPENING = 'Ouverture réelle dans Word et LibreOffice non vérifiée (recette Windows).';
+const SHEET_OPENING = 'Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).';
+const SLIDES_OPENING = 'Ouverture réelle dans PowerPoint et LibreOffice Impress non vérifiée (recette Windows).';
+const SHEET_PREVIEW = 'Aperçu : texte des cellules, feuille par feuille, colonnes séparées par « | » (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).';
+const SLIDES_PREVIEW = 'Aperçu : texte des diapositives, dans l’ordre (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).';
+/** Règles communes des modèles de classeurs (mission 2, FMT-2). */
+const SHEET_LIMITS = [
+  'Toute valeur est écrite comme du texte, jamais comme une formule (une valeur qui commence par =, +, - ou @ reste un texte) : un nombre ou une date produit par un emplacement n’est pas calculable dans le classeur.',
+  'Une liste occupe une ligne de la feuille, qui doit être la dernière ligne remplie et ne porter aucune formule (sinon, problème du fichier : publication refusée) ; les lignes ajoutées reprennent la mise en forme de la ligne du modèle.',
+  'Normalisation F3 des classeurs : les cellules à emplacement et la zone utilisée de chaque feuille changent ; tout le reste de la feuille (formules, nombres, dates, styles) et des autres parties est repris à l’identique.',
+];
 /** Limites connues des métadonnées identifiantes (revue du moment C de la relance 3, R3-L-2 et R3-L-3 ; préexistantes). */
 const METADATA_LIMITS = [
   'Métadonnées : seules les parties dont le nom finit par `.xml` sont lues (une partie XML nommée autrement, ex. `docProps/core.dat` ou `manifest.rdf`, n’est ni lue ni signalée).',
   'Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.',
 ];
 
-function wordProcessing(format: string, flow: string, generated: string, limits: string[], managed = false): FormatDeclaration {
+function wordProcessing(format: string, flow: string, generated: string, limits: string[], managed = false, what = 'paragraphes'): FormatDeclaration {
   return {
     format,
     module: 'documents',
@@ -29,7 +41,7 @@ function wordProcessing(format: string, flow: string, generated: string, limits:
         proofs: [BENCH, flow],
         detail: `modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture${managed ? ' ; document géré (import, nouvelle version, recherche du texte)' : ''}`,
       },
-      preview: { state: 'covered', fidelity: 1, proofs: [BENCH, flow], detail: 'texte des paragraphes du rendu (données d’exemple ou du projet)' },
+      preview: { state: 'covered', fidelity: 1, proofs: [BENCH, flow], detail: `texte des ${what} du rendu (données d’exemple ou du projet)` },
       generate: {
         state: 'covered',
         fidelity: 3,
@@ -52,4 +64,37 @@ export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
     OPENING,
   ], true),
   wordProcessing('ott', ODF_FLOW, 'document .odt (type du paquet converti)', [PREVIEW_LIMIT, ...METADATA_LIMITS, OPENING]),
+  // Mission 2 (FMT-2, partie modèles) : classeurs. Le modèle `.ots` est rattaché à la ligne `ods` de l'inventaire.
+  wordProcessing('ods', SHEET_FLOW, 'classeur .ods (un modèle .ots produit un classeur .ods)', [
+    SHEET_PREVIEW,
+    ...SHEET_LIMITS,
+    'Emplacements générés repérés par des signets ODF (`pos:…`) dans les cellules : leur conservation après modification dans LibreOffice Calc ou Excel reste à vérifier en recette.',
+    'Une feuille ODF de plus de 1 048 576 lignes (répétitions comprises) est ramenée à cette limite après une liste.',
+    ...METADATA_LIMITS,
+    SHEET_OPENING,
+  ], false, 'cellules'),
+  wordProcessing('xlsx', SHEET_FLOW, 'classeur .xlsx', [
+    SHEET_PREVIEW,
+    ...SHEET_LIMITS,
+    'Cellules lues par l’import (`core/imports/xlsx.ts`) et écrites par les primitives des connecteurs (`core/connectors/xlsx-sheet.ts`) : aucun second lecteur ni écrivain ; valeurs écrites en texte en ligne (`inlineStr`).',
+    'Relecture des divergences par des noms définis `_pos.…` (cellule et texte du modèle) : leur conservation après modification dans Excel ou LibreOffice Calc reste à vérifier en recette ; le marqueur de valeur absente n’est pas surligné.',
+    ...METADATA_LIMITS,
+    SHEET_OPENING,
+  ], false, 'cellules'),
+  wordProcessing('xltx', SHEET_FLOW, 'classeur .xlsx (type du paquet converti)', [SHEET_PREVIEW, ...SHEET_LIMITS, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules'),
+  // Mission 2 (FMT-3) : présentations. `.otp` rattaché à `odp` ; `.potx` et `.ppsx` à `pptx`.
+  wordProcessing('odp', SLIDES_FLOW, 'présentation .odp (un modèle .otp produit une présentation .odp)', [
+    SLIDES_PREVIEW,
+    'Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées.',
+    'Emplacements générés repérés par des signets ODF (`pos:…`) : leur conservation après modification dans LibreOffice Impress ou PowerPoint reste à vérifier en recette.',
+    ...METADATA_LIMITS,
+    SLIDES_OPENING,
+  ], false, 'diapositives'),
+  wordProcessing('pptx', SLIDES_FLOW, 'présentation .pptx (un modèle .potx ou un diaporama .ppsx produit une présentation .pptx)', [
+    SLIDES_PREVIEW,
+    'Pas de relecture des valeurs dans une présentation modifiée : les divergences sont dites indisponibles (le texte reste cherchable).',
+    'Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées ; le marqueur de valeur absente n’est pas surligné.',
+    ...METADATA_LIMITS,
+    SLIDES_OPENING,
+  ], false, 'diapositives'),
 ];
