@@ -4,24 +4,28 @@
  *   hors du poste, `localhost` compris (contacté par `127.0.0.1`, en-tête `Host` inchangé) ;
  * - M2R2-K-1 (essais W10, W11) : l'appel de la purge du limiteur dans le serveur, l'appel de `checkBoundAddress` dans
  *   `main.ts`.
+ * Relance 4 (revue `2026-09-28-moment-C-mission2r3-K.md`, LIV-20260928-1705-K) : le point écoute sur `127.0.0.1` pour
+ * `localhost` (M2R3-K-3) ; délai, taille et redirection du client `localhost` (essai X2) ; W11 sans interface externe ;
+ * W3 ignoré, avec sa raison, sur une machine sans interface IPv4 externe (M2R3-K-4).
  */
 import { spawn } from 'node:child_process';
 import dns from 'node:dns';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
-import { afterEach, describe, expect, it } from 'vitest';
-import { createSyncServer } from '../../src/backend/sync-server/server';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { plainLocalhostFetch } from '../../src/backend/modules/sync/service';
+import { createSyncServer, listenHost } from '../../src/backend/sync-server/server';
+import { boundedFetch, TransportError } from '../../src/core/providers/transport';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const TOKEN = 'jeton-relance3-K-0123456789-abcdefghij';
-const externalIp = () =>
-  Object.values(networkInterfaces())
-    .flat()
-    .find((i) => i && i.family === 'IPv4' && !i.internal)?.address;
+const EXTERNAL_IP = Object.values(networkInterfaces())
+  .flat()
+  .find((i) => i && i.family === 'IPv4' && !i.internal)?.address;
 
 let env: TestEnv | undefined;
 afterEach(() => {
@@ -30,10 +34,9 @@ afterEach(() => {
 });
 
 describe('M2R2-K-2 : aucune résolution de nom pour une liaison en clair', () => {
-  it('résolveur hostile simulé : aucun jeton en clair hors du poste, localhost contacté par 127.0.0.1', async () => {
-    const ip = externalIp();
-    // Sans interface externe, l'essai ne distinguerait pas la boucle locale : il est alors sans objet.
-    if (!ip) return;
+  // Sans interface IPv4 externe, l'essai ne distinguerait pas la boucle locale d'une autre adresse : ignoré (visible).
+  it.skipIf(!EXTERNAL_IP)('résolveur hostile simulé : aucun jeton en clair hors du poste, localhost contacté par 127.0.0.1 (ignoré sans interface IPv4 externe)', async () => {
+    const ip = EXTERNAL_IP!;
     const seen: { local: string; host: string; auth: string }[] = [];
     const srv = createServer((req, res) => {
       seen.push({ local: req.socket.localAddress ?? '?', host: String(req.headers.host), auth: String(req.headers.authorization) });
@@ -101,43 +104,133 @@ describe('M2R2-K-1 : appels du serveur et de son entrée', () => {
     }
   });
 
-  it('W11 : main.ts — localhost que le résolveur fait pointer hors de la boucle : démarrage refusé après l’écoute', async () => {
-    const ip = externalIp();
-    if (!ip) return;
-    const dir = mkdtempSync(join(tmpdir(), 'pos-sync-main-'));
-    try {
-      const script = join(dir, 'main.cjs');
-      const patch = join(dir, 'dns-patch.cjs');
-      buildSync({ entryPoints: [resolve('src/backend/sync-server/main.ts')], bundle: true, platform: 'node', format: 'cjs', outfile: script, logLevel: 'error' });
-      writeFileSync(
-        patch,
-        `const dns = require('node:dns'); const orig = dns.lookup;
-         dns.lookup = function (h, o, cb) { if (typeof o === 'function') { cb = o; o = {}; }
-           if (String(h) === 'localhost') return o && o.all ? cb(null, [{ address: ${JSON.stringify(ip)}, family: 4 }]) : cb(null, ${JSON.stringify(ip)}, 4);
-           return orig.call(dns, h, o, cb); };`,
-      );
-      const res = await new Promise<{ code: number | null; output: string }>((done) => {
-        const child = spawn(process.execPath, ['--require', patch, script], {
-          env: { PATH: process.env.PATH ?? '', POS_SYNC_TOKEN: TOKEN, POS_SYNC_HOST: 'localhost' },
-          stdio: ['ignore', 'pipe', 'pipe'],
-        });
-        let output = '';
-        const on = (d: Buffer) => {
-          output += String(d);
-          if (/LISTENING/.test(output)) {
+  it('W11 : main.ts — écoute réellement liée hors de la boucle (listen détourné) : démarrage refusé après l’écoute', async () => {
+    // L'écoute est détournée vers 0.0.0.0 par un module préchargé : seul l'appel de `checkBoundAddress` peut refuser.
+    const res = await runMain({ POS_SYNC_HOST: '127.0.0.1' }, `const net = require('node:net'); const orig = net.Server.prototype.listen;
+      net.Server.prototype.listen = function (port, host, ...rest) { return typeof host === 'string' ? orig.call(this, port, '0.0.0.0', ...rest) : orig.call(this, port, host, ...rest); };`);
+    expect(res.code).toBe(2);
+    expect(res.output).toMatch(/0\.0\.0\.0 sans HTTPS refusée/);
+    expect(res.output).not.toContain(TOKEN);
+  });
+
+  it('M2R3-K-3 : POS_SYNC_HOST=localhost → écoute sur 127.0.0.1, sans résolution (résolveur qui rend une autre adresse)', async () => {
+    expect(listenHost('LocalHost', false)).toBe('127.0.0.1');
+    expect(listenHost('localhost', true)).toBe('localhost');
+    expect(listenHost('::1', false)).toBe('::1');
+    const res = await runMain(
+      { POS_SYNC_HOST: 'localhost' },
+      `const dns = require('node:dns'); const orig = dns.lookup;
+       dns.lookup = function (h, o, cb) { if (typeof o === 'function') { cb = o; o = {}; }
+         if (String(h).toLowerCase() === 'localhost') return o && o.all ? cb(null, [{ address: '192.0.2.2', family: 4 }]) : cb(null, '192.0.2.2', 4);
+         return orig.call(dns, h, o, cb); };`,
+      true,
+    );
+    expect(res.output).toMatch(/LISTENING \d+/);
+    expect(res.status).toBe(401);
+  });
+});
+
+/** Lance l'entrée du point avec un module préchargé ; `probe` : interroge 127.0.0.1 sur le port annoncé. */
+async function runMain(extraEnv: Record<string, string>, preload: string, probe = false): Promise<{ code: number | null; output: string; status?: number }> {
+  const dir = mkdtempSync(join(tmpdir(), 'pos-sync-main-'));
+  try {
+    const script = join(dir, 'main.cjs');
+    const patch = join(dir, 'patch.cjs');
+    buildSync({ entryPoints: [resolve('src/backend/sync-server/main.ts')], bundle: true, platform: 'node', format: 'cjs', outfile: script, logLevel: 'error' });
+    writeFileSync(patch, preload);
+    return await new Promise((done) => {
+      const child = spawn(process.execPath, ['--require', patch, script], { env: { PATH: process.env.PATH ?? '', POS_SYNC_TOKEN: TOKEN, ...extraEnv }, stdio: ['ignore', 'pipe', 'pipe'] });
+      let output = '';
+      let settled = false;
+      const on = (d: Buffer) => {
+        output += String(d);
+        const m = /LISTENING (\d+)/.exec(output);
+        if (m && !settled) {
+          settled = true;
+          const finish = (status?: number) => {
             child.kill('SIGKILL');
-            done({ code: null, output });
-          }
-        };
-        child.stdout!.on('data', on);
-        child.stderr!.on('data', on);
-        child.on('exit', (code) => done({ code, output }));
+            done({ code: null, output, ...(status === undefined ? {} : { status }) });
+          };
+          if (!probe) finish();
+          else
+            fetch(`http://127.0.0.1:${m[1]}/v1/health`).then(
+              (r) => finish(r.status),
+              () => finish(-1),
+            );
+        }
+      };
+      child.stdout!.on('data', on);
+      child.stderr!.on('data', on);
+      child.on('exit', (code) => {
+        if (!settled) {
+          settled = true;
+          done({ code, output });
+        }
       });
-      expect(res.code).toBe(2);
-      expect(res.output).toMatch(/sans HTTPS refusée/);
-      expect(res.output).not.toContain(TOKEN);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe('X2 (M2R3-K-4) : client localhost en clair sous boundedFetch', () => {
+  let srv: Server;
+  let port = 0;
+  let hits = 0;
+  const hosts: string[] = [];
+  beforeAll(async () => {
+    srv = createServer((req, res) => {
+      hits++;
+      hosts.push(String(req.headers.host));
+      if (req.url === '/muet') return;
+      if (req.url === '/lent') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.write('{"a":');
+        return;
+      }
+      if (req.url === '/gros') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end('x'.repeat(64 * 1024));
+        return;
+      }
+      if (req.url === '/redirige') {
+        res.writeHead(302, { location: `http://192.0.2.2:${port}/ailleurs` });
+        res.end();
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ method: req.method, auth: req.headers.authorization ?? null }));
+    });
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', () => r()));
+    port = (srv.address() as AddressInfo).port;
+  });
+  afterAll(() => {
+    srv.closeAllConnections?.();
+    srv.close();
+  });
+
+  it('délai (aucune réponse, corps interrompu), taille, redirection non suivie, port fermé, hors du cas', async () => {
+    const run = async (path: string) => {
+      try {
+        const r = await boundedFetch(plainLocalhostFetch, { method: 'GET', url: `http://localhost:${port}${path}`, headers: { authorization: 'Bearer x', accept: 'application/json' } }, { timeoutMs: 400, maxBytes: 1024 });
+        return { status: r.status, body: new TextDecoder().decode(r.body) };
+      } catch (e) {
+        return { error: e instanceof TransportError ? e.kind : String(e) };
+      }
+    };
+    expect(await run('/ok')).toEqual({ status: 200, body: JSON.stringify({ method: 'GET', auth: 'Bearer x' }) });
+    expect(await run('/muet')).toEqual({ error: 'timeout' });
+    expect(await run('/lent')).toEqual({ error: 'timeout' });
+    expect(await run('/gros')).toEqual({ error: 'too_large' });
+    const before = hits;
+    expect(await run('/redirige')).toMatchObject({ status: 302 });
+    expect(hits - before).toBe(1);
+    expect([...new Set(hosts)]).toEqual([`localhost:${port}`]);
+    const closed = createServer();
+    await new Promise<void>((r) => closed.listen(0, '127.0.0.1', () => r()));
+    const closedPort = (closed.address() as AddressInfo).port;
+    await new Promise<void>((r) => closed.close(() => r()));
+    await expect(boundedFetch(plainLocalhostFetch, { method: 'GET', url: `http://localhost:${closedPort}/x`, headers: {} }, { timeoutMs: 400, maxBytes: 1024 })).rejects.toMatchObject({ kind: 'network' });
+    await expect(plainLocalhostFetch('http://127.0.0.1:1/x', { method: 'GET', headers: {} } as never)).rejects.toThrow(/Adresse hors du cas/);
   });
 });
