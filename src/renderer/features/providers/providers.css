@@ -1,0 +1,23 @@
+/* Module Fournisseurs — classes préfixées « providers- » (ne pas modifier styles.css). */
+.providers .card, .providers-tab .card { margin-top: 14px; display: grid; gap: 10px; }
+.providers h2, .providers-tab h2 { font-size: 1.1rem; margin: 0; }
+.providers-table td { vertical-align: top; }
+.providers-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.providers-blockers { margin: 4px 0 0; padding-left: 16px; color: var(--text-2); }
+.providers-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.providers-dialog { display: grid; gap: 10px; }
+.providers-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.providers-check { display: inline-flex; gap: 6px; align-items: flex-start; }
+.providers-key { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin: 0; display: grid; gap: 8px; }
+.providers-key legend { font-weight: 600; padding: 0 4px; }
+.providers-steps { margin: 4px 0 0; padding-left: 16px; display: grid; gap: 2px; }
+.providers-error { color: var(--danger); }
+.providers-matrix { border-collapse: collapse; width: 100%; }
+.providers-matrix th, .providers-matrix td { border-bottom: 1px solid var(--border); padding: 4px 8px; text-align: left; }
+.providers-preview { border: 1px dashed var(--border); border-radius: var(--radius); padding: 10px 14px; display: grid; gap: 6px; }
+.providers-pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflow: auto; background: var(--surface-2); padding: 8px; font-size: 0.82rem; }
+.providers-proposals { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.providers-proposal { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; display: grid; gap: 6px; }
+.providers-excerpt { color: var(--text-2); font-style: italic; }
+.providers-details summary { cursor: pointer; }
+@media (max-width: 900px) { .providers-row { grid-template-columns: minmax(0, 1fr); } }

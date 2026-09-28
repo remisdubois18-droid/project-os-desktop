@@ -1,0 +1,160 @@
+/**
+ * Serveur WebDAV simulé local (127.0.0.1, aucun identifiant réel) : fichiers en mémoire, `GET`, `PUT` conditionnel
+ * (`If-Match`, `If-None-Match: *` → 412), `DELETE`, `PROPFIND` (profondeur 0, réponse 207 minimale), ETag par
+ * contenu, authentification Basic ou jeton facultative, pannes simulables (erreur, délai, refus d'une écriture, serveur
+ * sans ETag, redirection).
+ */
+import { createHash } from 'node:crypto';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+export interface WebdavOptions {
+  /** `basic:<utilisateur>:<mot de passe>` ou `bearer:<jeton>` ; `null` : aucune authentification. */
+  auth: string | null;
+  /** Panne de la prochaine requête d'une méthode (ex. `{ PUT: 500 }`), consommée une fois. */
+  failNext: Partial<Record<string, number>>;
+  delayMs: number;
+  /** Serveur qui ne donne pas d'ETag. */
+  noEtag: boolean;
+  redirect: boolean;
+  /** Corps de la réponse `GET` envoyé lentement : début tout de suite, fin après ce délai (ms). */
+  slowBodyMs: number;
+  /** Appelé avant le traitement d'une requête (ex. modifier le projet pendant une écriture), consommé une fois par méthode. */
+  hooks: Partial<Record<string, () => Promise<void> | void>>;
+}
+
+export interface SimulatedWebdav {
+  url: string;
+  files: Map<string, Uint8Array>;
+  log: { method: string; path: string; headers: Record<string, string | string[] | undefined> }[];
+  set(o: Partial<WebdavOptions>): void;
+  /** Modification « par un autre utilisateur » (ETag changé). */
+  put(path: string, content: string | Uint8Array): void;
+  text(path: string): string | null;
+  close(): Promise<void>;
+}
+
+const etagOf = (b: Uint8Array) => `"${createHash('sha256').update(b).digest('hex').slice(0, 16)}"`;
+
+function body(req: IncomingMessage): Promise<Uint8Array> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c: Buffer) => chunks.push(c));
+    req.on('end', () => resolve(new Uint8Array(Buffer.concat(chunks))));
+  });
+}
+
+export async function startSimulatedWebdav(initial: Partial<WebdavOptions> = {}): Promise<SimulatedWebdav> {
+  const opts: WebdavOptions = { auth: null, failNext: {}, delayMs: 0, noEtag: false, redirect: false, slowBodyMs: 0, hooks: {}, ...initial };
+  const files = new Map<string, Uint8Array>();
+  const folders = new Set<string>(['/', '/dav/', '/dav/equipe/']);
+  const log: SimulatedWebdav['log'] = [];
+
+  const server: Server = createServer(async (req, res) => {
+    const path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+    const method = req.method ?? 'GET';
+    log.push({ method, path, headers: { ...req.headers } });
+    const content = await body(req);
+    if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs));
+    const hook = opts.hooks[method];
+    if (hook) {
+      delete opts.hooks[method];
+      await hook();
+    }
+    if (opts.redirect) {
+      res.writeHead(301, { location: 'http://127.0.0.1:9/ailleurs' });
+      return res.end();
+    }
+    if (opts.auth) {
+      const [kind, ...rest] = opts.auth.split(':');
+      const expected = kind === 'basic' ? `Basic ${Buffer.from(rest.join(':')).toString('base64')}` : `Bearer ${rest.join(':')}`;
+      if (req.headers.authorization !== expected) {
+        res.writeHead(401, { 'www-authenticate': 'Basic realm="simulé"' });
+        return res.end();
+      }
+    }
+    const fail = opts.failNext[method];
+    if (fail) {
+      delete opts.failNext[method];
+      res.writeHead(fail);
+      return res.end();
+    }
+    const current = files.get(path) ?? null;
+    const etag = current ? etagOf(current) : null;
+    const withEtag = (h: Record<string, string>, b: Uint8Array | null) => (opts.noEtag || !b ? h : { ...h, etag: etagOf(b) });
+
+    if (method === 'GET') {
+      if (!current) {
+        res.writeHead(404);
+        return res.end();
+      }
+      res.writeHead(200, withEtag({ 'content-type': 'application/octet-stream' }, current));
+      if (opts.slowBodyMs > 0 && current.length > 1) {
+        res.write(Buffer.from(current.subarray(0, 1)));
+        setTimeout(() => res.end(Buffer.from(current.subarray(1))), opts.slowBodyMs).unref();
+        return;
+      }
+      return res.end(Buffer.from(current));
+    }
+    if (method === 'PUT') {
+      const parent = path.replace(/[^/]+$/, '');
+      if (!folders.has(parent)) {
+        res.writeHead(409);
+        return res.end();
+      }
+      const ifMatch = req.headers['if-match'];
+      const ifNone = req.headers['if-none-match'];
+      if ((ifMatch && ifMatch !== etag) || (ifNone === '*' && current)) {
+        res.writeHead(412);
+        return res.end();
+      }
+      files.set(path, content);
+      res.writeHead(current ? 204 : 201, withEtag({}, content));
+      return res.end();
+    }
+    if (method === 'DELETE') {
+      const ifMatch = req.headers['if-match'];
+      if (!current) res.writeHead(404);
+      else if (ifMatch && ifMatch !== etag) res.writeHead(412);
+      else {
+        files.delete(path);
+        res.writeHead(204);
+      }
+      return res.end();
+    }
+    if (method === 'PROPFIND') {
+      if (!current && !folders.has(path.endsWith('/') ? path : `${path}/`)) {
+        res.writeHead(404);
+        return res.end();
+      }
+      res.writeHead(207, { 'content-type': 'application/xml; charset=utf-8' });
+      return res.end(`<?xml version="1.0" encoding="utf-8"?><d:multistatus xmlns:d="DAV:"><d:response><d:href>${path}</d:href><d:propstat><d:prop>${etag && !opts.noEtag ? `<d:getetag>${etag}</d:getetag>` : ''}</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`);
+    }
+    res.writeHead(405);
+    res.end();
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return {
+    url,
+    files,
+    log,
+    // Les crochets s'ajoutent à ceux déjà armés ; `hooks: {}` les retire tous.
+    set: (o) => {
+      const { hooks, ...rest } = o;
+      Object.assign(opts, rest);
+      if (hooks) opts.hooks = Object.keys(hooks).length ? { ...opts.hooks, ...hooks } : {};
+    },
+    put: (path, c) => void files.set(path, typeof c === 'string' ? new TextEncoder().encode(c) : c),
+    text: (path) => {
+      const b = files.get(path);
+      return b ? new TextDecoder().decode(b) : null;
+    },
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  };
+}
