@@ -123,3 +123,12 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 ## Journal
 
 (à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
+
+### 2026-09-28T07:48Z — lancement
+- **LIV-20260928-0746-M reçu** le 2026-09-28 à 07:48Z (session du chantier M).
+- Base : branche `claude/chantier-m-fournisseurs` créée depuis `origin/claude/cool-curie-c6snmd`, commit `ecc747c`
+  (vérifié : `git rev-parse` identique ; `npm run verify` à relancer par le chantier sur cette base).
+- Lu : `CLAUDE.md`, `docs/chantiers/README.md`, cette fiche, `docs/coordination/README.md`,
+  `docs/conception/FOURNISSEURS.md`, `REGISTRE_DECISIONS.md` (RC-01 à RC-04), revue du moment A (NOUVEAU-KLMN-1 à 14),
+  `REP-20260928-0615-R-26` et `R-27`.
+- Reste à faire : P1, P5, P2 (voir mission).
