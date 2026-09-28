@@ -2,14 +2,15 @@
  * Chantier L, relance 5 de la mission 2 — préalables M2R4-L-1 et M2R4-L-2 (b) de la revue du moment C
  * (`docs/chantiers/controle/revues/2026-09-28-moment-C-mission2r4-L.md`) : cible d'une relation résolue depuis un dossier
  * `_RELS/` (casse ASCII) pour DOCX, XLSX et PPTX (essai U3f inversé) ; nombre d'éléments borné avant l'analyse de
- * `[Content_Types].xml` et des dessins d'un classeur (refus français).
+ * `[Content_Types].xml` et des dessins d'un classeur (refus français). Relance 6 (préalable M2R5-L-1, M2R5-L-5) : relations
+ * de la racine du paquet (`_rels/.rels`) ; dossier `_Rels/` en casse mixte.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
-import { ooxmlXmlParts } from '../../src/backend/modules/documents/package';
+import { isRelsPart, ooxmlXmlParts } from '../../src/backend/modules/documents/package';
 import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
 import { xlsxAdapter } from '../../src/backend/modules/documents/xlsx';
 import { writeDocx } from '../fixtures/documents/docx-builder';
@@ -38,7 +39,8 @@ const OLE = Buffer.from('d0cf11e0a1b11ae1', 'hex');
 const rels = (inner: string) => `${DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${inner}</Relationships>`;
 
 describe('M2R4-L-1 : cible d’une relation résolue depuis un dossier `_RELS/` (casse ASCII ignorée)', () => {
-  it('DOCX : objet OLE et contrôle ActiveX désignés depuis `word/_RELS/document.xml.rels` : signalés (U3f)', () => {
+  // `_Rels/` (casse mixte) : relance 6, M2R5-L-5 (mutation W2 : seules `_rels` et `_RELS` reconnues).
+  it.each(['_RELS', '_Rels'])('DOCX : objet OLE et contrôle ActiveX désignés depuis `word/%s/document.xml.rels` : signalés (U3f)', (folder) => {
     const docx = writeDocx(f('u3f.docx'), undefined, undefined, [
       { name: 'word/objets/o.bin', text: 'x' },
       { name: 'word/ctl/c1.xml', text: '<ax:ocx xmlns:ax="http://schemas.microsoft.com/office/2006/activeX"/>' },
@@ -46,9 +48,9 @@ describe('M2R4-L-1 : cible d’une relation résolue depuis un dossier `_RELS/` 
     const entries = zipEntries(docx).map((e) => {
       if (e.name !== 'word/_rels/document.xml.rels') return { name: e.name, data: e.data };
       const t = e.data.toString('utf8').replace('</Relationships>', `<Relationship Id="rIdOle" Type="${R}/oleObject" Target="objets/o.bin"/><Relationship Id="rIdCtl" Type="${R}/control" Target="ctl/c1.xml"/></Relationships>`);
-      return { name: 'word/_RELS/document.xml.rels', data: Buffer.from(t) };
+      return { name: `word/${folder}/document.xml.rels`, data: Buffer.from(t) };
     });
-    const a = docxAdapter.inspect(writeZip(f('u3f-2.docx'), entries)).activeContent;
+    const a = docxAdapter.inspect(writeZip(f(`u3f-2-${folder}.docx`), entries)).activeContent;
     expect(a).toEqual(expect.arrayContaining(['Objet incorporé (word/objets/o.bin) : il peut contenir un programme ou un autre fichier.', 'Contrôle ActiveX (word/ctl/c1.xml).']));
   });
 
@@ -68,6 +70,35 @@ describe('M2R4-L-1 : cible d’une relation résolue depuis un dossier `_RELS/` 
       e.name === 'ppt/slides/_rels/slide1.xml.rels' ? { name: 'ppt/slides/_RELS/slide1.xml.rels', data: Buffer.from(e.data.toString('utf8').replace('</Relationships>', `<Relationship Id="rIdOle" Type="${R}/oleObject" Target="../objets/o.bin"/></Relationships>`)) } : e,
     );
     expect(pptxAdapter.inspect(writeZip(f('u3f.pptx'), entries)).activeContent).toEqual(['Objet incorporé (ppt/objets/o.bin) : il peut contenir un programme ou un autre fichier.']);
+  });
+});
+
+describe('M2R5-L-1 : relations de la racine du paquet (`_rels/.rels`)', () => {
+  const ROOT_RELS = (inner: string) =>
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/>${inner}</Relationships>`;
+
+  it('`_rels/.rels` et `_RELS/.rels` sont des parties de relations ; `x.rels` hors d’un dossier `_rels/` n’en est pas une', () => {
+    for (const n of ['_rels/.rels', '_RELS/.rels', '_Rels/.rels', 'word/_rels/document.xml.rels', 'word/_rels/.rels']) expect(isRelsPart(n)).toBe(true);
+    for (const n of ['.rels', 'word/.rels', 'word/rels/.rels', '_rels/.rels.xml']) expect(isRelsPart(n)).toBe(false);
+  });
+
+  it.each(['_rels/.rels', '_RELS/.rels'])('DOCX : ressource externe et objet OLE désignés depuis `%s` : signalés', (name) => {
+    const base = writeDocx(f('racine-base.docx'), undefined, undefined, [{ name: 'word/objets/o.bin', text: 'x' }]);
+    const rels = ROOT_RELS(
+      `<Relationship Id="rIdT" Type="${R}/attachedTemplate" Target="http://exemple.invalid/modele.dotm" TargetMode="External"/><Relationship Id="rIdO" Type="${R}/oleObject" Target="word/objets/o.bin"/>`,
+    );
+    const entries = zipEntries(base).map((e) => (e.name === '_rels/.rels' ? { name, data: Buffer.from(rels) } : { name: e.name, data: e.data }));
+    const a = docxAdapter.inspect(writeZip(f(`racine-${name.slice(0, 5)}.docx`), entries)).activeContent;
+    expect(a).toEqual(
+      expect.arrayContaining([
+        'Ressource externe chargée à l’ouverture (modèle attaché : http://exemple.invalid/modele.dotm).',
+        'Objet incorporé (word/objets/o.bin) : il peut contenir un programme ou un autre fichier.',
+      ]),
+    );
+  });
+
+  it('témoin : sans ces relations, rien n’est signalé', () => {
+    expect(docxAdapter.inspect(writeDocx(f('racine-temoin.docx'))).activeContent).toEqual([]);
   });
 });
 
