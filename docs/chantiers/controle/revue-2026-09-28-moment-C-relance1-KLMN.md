@@ -88,6 +88,12 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   parcours de l'hôte isolé rejoué avec l'utilisateur non root `ubuntu` (N-3) sur `ce4dced` : 2 réussis sur 2 (bac à
   sable réellement actif).
 
+- **L** (relance 4, tête `3639216`) : revue `revues/2026-09-28-moment-C-relance4-L.md` : « L peut être intégré en
+  l'état » ; R3-L-1 corrigé (détection et retrait sur toute partie lisible ; exemption des seules parties illisibles, en
+  ODF, casse exacte), chaque correction prouvée par mutation ; 190 bibliothèques Basic réelles sans faux constat ;
+  **intégré** (fusion `04c80c2`) ; CH-37 résolu ; L-5 répondue (REP-20260928-1300-L-5) ; mineur R4-L-1 confié à la
+  mission 2.
+
 ## Missions 2 (moment C)
 
 - **M** (mission 2, tête `27bc3ff`) : revue `revues/2026-09-28-moment-C-mission2-M.md` : « à corriger avant
@@ -105,6 +111,14 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   M2-K-3 (test fragile au nombre de méthodes) ; précisions de N à ajouter, celles de M après l'intégration de M ;
   réponses K-8 à K-10 ; relance 1 de la mission 2. Le reste est vérifié sans constat (horodatage, aucun identifiant de
   poste, jeton absent de l'espace et des sauvegardes, fonctions de M réutilisées).
+
+- **M** (relance 1 de la mission 2, tête `1072359`) : revue `revues/2026-09-28-moment-C-mission2r1-M.md` : M2-M-1 à
+  M2-M-12 traités (8 mutations sur 10 détectées ; essais E1 à E12 conformes) ; aucun chevauchement ; fusion avec
+  l'assemblage et K sans conflit (le test de K ne compte plus de total) ; à corriger : **M2R1-M-1** (retrait pendant
+  une extraction en plusieurs parties : les parties restantes partaient) ; décisions de la coordination : résultat reçu
+  après le retrait non conservé (suite de R-31) ; `providers.transcribe` et `recordings.redeemSendConsent` toujours
+  permises, l'autorisation étant portée par le jeton à usage unique émis par `recordings.transcribe` (contrôlé à la
+  portée du projet) ; relance 2 de la mission 2.
 
 ## Non vérifié
 

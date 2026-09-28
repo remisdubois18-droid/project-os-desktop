@@ -30,7 +30,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
    * contenu visible n'est pas modifié (contrôle R-16 : l'écran invite à le relire).
    */
   const [anonymize, setAnonymize] = useState(true);
-  const [found, setFound] = useState<{ identifying: string[]; slots: number; problems: string[]; activeContent: string[]; images: string[]; review: ContentReview } | null>(null);
+  const [found, setFound] = useState<{ identifying: string[]; unreadable: string[]; blocking: boolean; slots: number; problems: string[]; activeContent: string[]; images: string[]; review: ContentReview } | null>(null);
   // Contenu actif (écart EC-31) : l'import exige une confirmation explicite.
   const [acceptActive, setAcceptActive] = useState(false);
   const { run, error, busy } = useRunner();
@@ -47,6 +47,10 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
           alive &&
           setFound({
             identifying: r.identifying,
+            // Parties illisibles : signal distinct (relance 2 de L), message commun de l'inspection.
+            unreadable: r.remarks.filter((x) => x.code === 'unreadable_part').map((x) => x.message),
+            // Partie illisible qui peut porter des métadonnées : leur retrait sera refusé (relance 3, R2-L-4).
+            blocking: r.unreadable.some((u) => u.metadata),
             slots: r.slots.length,
             problems: r.problems,
             activeContent: r.activeContent,
@@ -153,11 +157,16 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
         {found && (
           <div className="documents-note small" role="status" data-import-inspection="true">
             {found.slots} emplacement(s) détecté(s).{' '}
-            {found.identifying.length === 0
-              ? 'Aucune métadonnée identifiante détectée.'
-              : `${destination === 'library' || anonymize ? 'Seront retirées de la copie' : 'Seront conservées'} : ${found.identifying.join(' ; ')}.`}
+            {found.blocking && (destination === 'library' || anonymize)
+              ? 'Retrait des métadonnées impossible : une partie du fichier est illisible (détail ci-dessous) ; l’import avec retrait sera refusé. Conservez les métadonnées ou corrigez le fichier.'
+              : found.identifying.length === 0
+                ? found.blocking
+                  ? 'Métadonnées non vérifiables : une partie du fichier est illisible (détail ci-dessous).'
+                  : 'Aucune métadonnée identifiante détectée.'
+                : `${destination === 'library' || anonymize ? 'Seront retirées de la copie' : 'Seront conservées'} : ${found.identifying.join(' ; ')}.`}
             {found.problems.length > 0 && ` ${found.problems.length} problème(s) de syntaxe signalé(s) après import.`}
             {found.images.map((m) => ` ${m}`)}
+            {found.unreadable.map((m) => ` ${m}`)}
           </div>
         )}
         {found && <ContentReviewDetails review={found.review} />}

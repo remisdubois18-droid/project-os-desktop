@@ -20,6 +20,7 @@ import type {
   Divergence,
   DivergenceReport,
   DocumentDetail,
+  DocumentsResults,
   DocumentSummary,
   DocumentVersion,
   GenerationReport,
@@ -64,6 +65,7 @@ import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from
 import { makeWritable, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
+import { refuseInsideDirectory } from '../../util/paths';
 import type { WorkspaceSession } from '../../workspace/session';
 import { adapterFor, adapterOf, type DocumentFormatAdapter } from './adapters';
 import { writeLibraryPackage } from './docx';
@@ -492,20 +494,11 @@ export class DocumentService {
    * Inspection d'un fichier AVANT import (rien n'est écrit) : emplacements, problèmes, et métadonnées identifiantes
    * qui seraient retirées de la copie.
    */
-  inspectFile(sourcePath: string): {
-    format: TemplateFormat;
-    slots: TemplateSlot[];
-    problems: string[];
-    notices: string[];
-    remarks: TemplateRemark[];
-    identifying: string[];
-    activeContent: string[];
-    review: ContentReview;
-  } {
+  inspectFile(sourcePath: string): DocumentsResults['documents.inspectFile'] {
     const adapter = adapterFor(sourcePath);
     fileSize(sourcePath);
     const i = adapter.inspect(sourcePath);
-    return { format: adapter.format, slots: i.slots, problems: i.problems, notices: i.notices, remarks: i.remarks, identifying: i.identifying, activeContent: i.activeContent, review: i.review };
+    return { format: adapter.format, slots: i.slots, problems: i.problems, notices: i.notices, remarks: i.remarks, identifying: i.identifying, activeContent: i.activeContent, unreadable: i.unreadable, review: i.review };
   }
 
   /**
@@ -851,6 +844,8 @@ export class DocumentService {
     const v = this.versionRow(p.versionId);
     const t = this.templateRow(v.template_id);
     const source = this.templateFile(v);
+    // Jamais dans le dossier de l'espace (dossier d'un autre projet compris) : règle commune (revue de K, R3-K-2).
+    refuseInsideDirectory(this.s.info.directory, p.targetPath, 'Le fichier du modèle exporté');
     if (existsSync(p.targetPath)) throw new PosError('CONFLICT', 'Un fichier porte déjà ce nom à cet emplacement : choisissez un autre nom.', { path: p.targetPath });
     // Temporaire propre au logiciel : un fichier de l'utilisateur voisin de la cible n'est jamais touché (CH-11).
     const temp = `${p.targetPath}${TEMP_SUFFIX}`;
