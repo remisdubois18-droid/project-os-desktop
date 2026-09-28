@@ -4,7 +4,7 @@
  * versionné → modification externe → divergences → report ; aperçu ; export anonymisé ; document géré ; refus
  * expliqués (paquet corrompu, autre type ODF, contenu actif sans confirmation). UC-23 à UC-28.
  */
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -12,7 +12,8 @@ import type { Binding } from '../../src/core/contracts/api/documents';
 import { sha256 } from '../../src/backend/util/hash';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
-import { editZip, readZipPart, setBookmarkText, zipEntries } from '../fixtures/formats/odf-builder';
+import { IDENTIFYING_PROPS, writeDocx } from '../fixtures/documents/docx-builder';
+import { editZip, readZipPart, setBookmarkText, writeZip, zipEntries } from '../fixtures/formats/odf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -22,6 +23,8 @@ let projectId: string;
 
 const bindings = NOTE_BINDINGS as unknown as Binding[];
 const corpus = (f: string) => join(CORPUS_DIR, 'texte', f);
+/** Ajoute des parties à un paquet existant. */
+const addParts = (file: string, parts: { name: string; data: Buffer }[]) => writeZip(file, [...zipEntries(file).map(({ name, data }) => ({ name, data })), ...parts]);
 
 beforeEach(async () => {
   env = testEnv();
@@ -39,8 +42,8 @@ async function published(file: string, name = 'Note ODF') {
   return app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
 }
 
-describe('modèle ODF texte : import, aperçu, génération, divergences (formats:odt:import, formats:odt:preview, formats:odt:generate)', () => {
-  it('parcours complet .odt : modèle → publication → génération → modification dans l’éditeur → nouvelle version → divergences → report', async () => {
+describe('modèle ODF texte : import, aperçu, génération, divergences', () => {
+  it('parcours complet .odt : modèle → publication → génération → modification dans l’éditeur → nouvelle version → divergences → report (formats:odt:import, formats:odt:preview, formats:odt:generate)', async () => {
     // Inspection préalable (rien n'est écrit) puis import : format « odt », emplacements, fichier conservé à l'identique.
     const inspected = await app.call('documents.inspectFile', { sourcePath: corpus('note.odt') });
     expect(inspected.format).toBe('odt');
@@ -131,11 +134,11 @@ describe('modèle ODF texte : import, aperçu, génération, divergences (format
   });
 });
 
-describe('export et métadonnées (formats:odt:export, formats:ott:export)', () => {
-  it('import par défaut : métadonnées identifiantes retirées de la copie (dites) ; export anonymisé d’une version ; source intacte', async () => {
+describe('export et métadonnées', () => {
+  it('import par défaut : métadonnées identifiantes retirées de la copie (dites) ; export anonymisé d’une version ; source intacte (formats:odt:export, formats:ott:export)', async () => {
     const source = readFileSync(corpus('note.odt'));
     const t = await app.call('documents.importTemplate', { sourcePath: corpus('note.odt'), name: 'Sans appartenance' });
-    expect(t.versions[0]!.notices).toEqual([expect.stringContaining('1 image(s)'), expect.stringMatching(/Métadonnées identifiantes retirées de cette copie : .*Auteur initial : Camille Martin.*Modèle d’origine : Modèle Exemple SA/)]);
+    expect(t.versions[0]!.notices).toEqual([expect.stringContaining('1 image(s)'), expect.stringMatching(/Métadonnées identifiantes retirées de cette copie : .*Auteur initial : Camille Martin.*Propriété personnalisée : Service/)]);
     expect(readZipPart(t.versions[0]!.absolutePath, 'meta.xml')).not.toContain('Camille Martin');
     expect(readFileSync(corpus('note.odt')).equals(source)).toBe(true);
 
@@ -157,8 +160,8 @@ describe('export et métadonnées (formats:odt:export, formats:ott:export)', () 
   });
 });
 
-describe('document géré et refus expliqués (formats:odt:import)', () => {
-  it('fichier .odt importé comme document géré, puis nouvelle version ; texte cherchable', async () => {
+describe('document géré et refus expliqués', () => {
+  it('fichier .odt importé comme document géré, puis nouvelle version ; texte cherchable (formats:odt:import)', async () => {
     const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: corpus('note.odt'), title: 'Note reçue' });
     expect(d.workingPath).toMatch(/\.odt$/);
     expect((await app.call('documents.search', { projectId, query: 'page de pied' }))[0]!.matchedIn).toEqual(['text']);
@@ -177,11 +180,83 @@ describe('document géré et refus expliqués (formats:odt:import)', () => {
       code: 'VALIDATION',
       details: { activeContent: expect.arrayContaining([expect.stringContaining('Macros (Basic/Standard/Module1.xml)')]) },
     });
+    await expect(app.call('documents.importTemplate', { sourcePath: corpus('modele-attache.odt'), name: 'X' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: { activeContent: ['Ressource externe chargée à l’ouverture (modèle attaché : ../modeles/exemple.ott).'] },
+    });
     expect(await app.call('documents.listTemplates')).toEqual([]);
     expect(existsSync(join(wsDir, 'files', 'documents', 'modeles'))).toBe(false);
+    // Confirmation explicite : importé ; le modèle attaché, aussi métadonnée identifiante, est retiré de la copie par défaut.
+    const attached = await app.call('documents.importTemplate', { sourcePath: corpus('modele-attache.odt'), name: 'Rattaché', acceptActiveContent: true });
+    expect(readZipPart(attached.versions[0]!.absolutePath, 'meta.xml')).not.toContain('meta:template');
     const accepted = await app.call('documents.importTemplate', { sourcePath: corpus('lien-externe.odt'), name: 'Accepté', acceptActiveContent: true });
     expect(accepted.versions[0]!.notices.filter((n) => n.startsWith('Contenu actif : '))).toHaveLength(2);
     const [ev] = await app.call('history.list', { entityId: accepted.id, limit: 1 });
     expect(ev!.data).toMatchObject({ activeContent: expect.arrayContaining([expect.stringContaining('image liée')]) });
+  });
+});
+
+describe('relance 2 (R1-L-1, R1-L-3) : fichiers réels de LibreOffice et parties UTF-16', () => {
+  it('ODT à macros (en-têtes Basic réels) : confirmé, importé AVEC retrait des métadonnées, et versé à la bibliothèque générique (formats:odt:import)', async () => {
+    const inspected = await app.call('documents.inspectFile', { sourcePath: corpus('macros.odt') });
+    expect(inspected.unreadable).toEqual([]);
+    expect(inspected.activeContent.join('\n')).not.toMatch(/Partie illisible/);
+    expect(inspected.activeContent[0]).toBe('Macros (Basic/Standard/Module1.xml) : du code que le traitement de texte peut exécuter.');
+    const t = await app.call('documents.importTemplate', { sourcePath: corpus('macros.odt'), name: 'Avec macros', acceptActiveContent: true });
+    expect(t.versions[0]!.notices.join(' ')).toContain('Contenu actif');
+    const lib = await app.call('documents.importTemplate', { sourcePath: corpus('macros.odt'), name: 'Bibliothèque', library: true, acceptActiveContent: true });
+    expect(lib.scope).toBe('library');
+  });
+
+  it('index de bibliothèque Basic vide et partie XML vide : ni contenu actif, ni partie illisible ; import par défaut', async () => {
+    const inspected = await app.call('documents.inspectFile', { sourcePath: corpus('bibliotheque-vide.odt') });
+    expect(inspected.activeContent).toEqual([]);
+    expect(inspected.unreadable).toEqual([]);
+    const t = await app.call('documents.importTemplate', { sourcePath: corpus('bibliotheque-vide.odt'), name: 'Index vide' });
+    expect(readZipPart(t.versions[0]!.absolutePath, 'meta.xml')).not.toContain('Camille Martin');
+  });
+
+  it('DOCX avec une partie en UTF-16 (BOM) : lue, importée par défaut avec retrait ; partie illisible lue par le retrait : refus explicite (formats:docx:import)', async () => {
+    const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('<?xml version="1.0" encoding="UTF-16"?><ds:datastoreItem xmlns:ds="urn:exemple"/>', 'utf16le')]);
+    const file = writeDocx(join(env.root, 'utf16.docx'), undefined, undefined, IDENTIFYING_PROPS);
+    addParts(file, [{ name: 'customXml/item1.xml', data: utf16 }]);
+    const inspected = await app.call('documents.inspectFile', { sourcePath: file });
+    expect(inspected.unreadable).toEqual([]);
+    const t = await app.call('documents.importTemplate', { sourcePath: file, name: 'UTF-16' });
+    expect(t.versions[0]!.notices.join(' ')).toContain('Métadonnées identifiantes retirées de cette copie');
+
+    // Relance 3 (R2-L-1) : toute partie XML que le retrait lit bloque le retrait quand elle est illisible.
+    const odd = writeDocx(join(env.root, 'illisible.docx'), undefined, undefined, IDENTIFYING_PROPS);
+    addParts(odd, [{ name: 'customXml/item1.xml', data: Buffer.from('<?xml version="1.0" encoding="UTF-7"?><x/>') }]);
+    const i2 = await app.call('documents.inspectFile', { sourcePath: odd });
+    expect(i2.unreadable).toEqual([{ part: 'customXml/item1.xml', reason: expect.stringContaining('UTF-7'), metadata: true }]);
+    expect(i2.remarks.find((r) => r.code === 'identifying_metadata')?.message).toContain('leur retrait est impossible tant que customXml/item1.xml reste illisible');
+    await expect(app.call('documents.importTemplate', { sourcePath: odd, name: 'Partie illisible' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: { unreadable: [{ part: 'customXml/item1.xml', metadata: true }] },
+    });
+    const kept = await app.call('documents.importTemplate', { sourcePath: odd, name: 'Conservé', metadata: 'keep' });
+    expect(kept.versions[0]!.status).toBe('draft');
+  });
+
+  it('ODT : partie de configuration de l’interface illisible (hors métadonnées) : signalée, retrait possible après confirmation', async () => {
+    const file = join(env.root, 'config.odt');
+    copyFileSync(corpus('note.odt'), file);
+    addParts(file, [{ name: 'Configurations2/menubar/menubar.xml', data: Buffer.from('<?xml version="1.0" encoding="UTF-7"?><x/>') }]);
+    const i = await app.call('documents.inspectFile', { sourcePath: file });
+    expect(i.unreadable).toEqual([{ part: 'Configurations2/menubar/menubar.xml', reason: expect.stringContaining('UTF-7'), metadata: false }]);
+    expect(i.remarks.find((r) => r.code === 'unreadable_part')?.message).toContain('leur retrait reste possible');
+    const t = await app.call('documents.importTemplate', { sourcePath: file, name: 'Config', acceptActiveContent: true });
+    expect(t.versions[0]!.notices.join(' ')).toContain('Métadonnées identifiantes retirées de cette copie');
+  });
+
+  it('export d’un modèle : jamais dans le dossier de l’espace (règle commune, R3-K-2)', async () => {
+    const t = await app.call('documents.importTemplate', { sourcePath: corpus('note.odt'), name: 'Export' });
+    await expect(app.call('documents.exportTemplateFile', { versionId: t.versions[0]!.id, targetPath: join(wsDir, 'files', 'projets', 'copie.odt') })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('en dehors du dossier de l’espace'),
+    });
+    expect(existsSync(join(wsDir, 'files', 'projets', 'copie.odt'))).toBe(false);
+    expect((await app.call('documents.exportTemplateFile', { versionId: t.versions[0]!.id, targetPath: join(env.root, 'copie.odt') })).path).toBe(join(env.root, 'copie.odt'));
   });
 });
