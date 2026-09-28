@@ -192,6 +192,8 @@ interface ContributionRow {
 /** Résultat interne d'une analyse : inspection et fichiers extraits (dossier temporaire à supprimer). */
 interface Analysis {
   inspection: ExtensionInspection;
+  /** Identité commune avec la version en service (paquet identique, ou même clé de signature valide). */
+  identityShared: boolean;
   bytes: Buffer;
   tmp: string;
   /** Fichier extrait par contribution. */
@@ -428,7 +430,7 @@ export class ExtensionService {
         existingGrants,
         grantsNeedReconfirmation,
       };
-      return { inspection, bytes: archive.bytes, tmp, files, previews, existingTemplates };
+      return { inspection, identityShared: identicalPackage || sameKey, bytes: archive.bytes, tmp, files, previews, existingTemplates };
     } catch (e) {
       rmSync(tmp, { recursive: true, force: true });
       throw e;
@@ -571,16 +573,18 @@ export class ExtensionService {
       const grants: GrantInput[] = [];
       for (const g of p.grants ?? []) grants.push(await this.checkGrant(manifest, g));
       const keep = new Set(p.keepGrants ?? []);
+      // Paquet sans code : aucun accord ne peut être reconduit (R4-N-2), ils sont tous retirés.
+      if (!manifest.execution && keep.size > 0) {
+        throw new PosError('VALIDATION', 'Cette version n’exécute pas de code : aucun accord ne peut être reconduit, ils sont tous retirés à son installation.');
+      }
       if ([...keep].some((id) => !inspection.existingGrants.some((g) => g.id === id))) {
         throw new PosError('VALIDATION', 'Un accord à reconduire n’existe pas (ou plus) pour cette extension : inspectez-la de nouveau.');
       }
-      // Accords non reconfirmés d'une mise à jour non signée : retirés à l'installation (aucune reprise silencieuse).
-      // Paquet sans code : tous les accords sont retirés (aucune reprise possible par une version sans code, R3-N-1).
-      const dropped = !manifest.execution
-        ? inspection.existingGrants
-        : inspection.grantsNeedReconfirmation
-          ? inspection.existingGrants.filter((g) => !keep.has(g.id))
-          : [];
+      // Retrait décidé par la règle d'identité, appliqué aux accords en vigueur AU MOMENT de la transaction finale : un
+      // accord donné pendant l'installation n'y échappe pas (R4-N-1). Sans code : tous ; sans identité commune : ceux
+      // qui ne sont pas reconduits explicitement.
+      const mustDrop = !manifest.execution || (inspection.execution !== null && !a.identityShared);
+      let dropped: ExtensionGrant[] = [];
       const storedPath = this.storeArchive(manifest, a.bytes, inspection.checksum);
       const inService = this.row(manifest.id) ? this.versionRows(manifest.id).find((v) => v.version === manifest.version) : undefined;
       const now = this.s.now();
@@ -662,6 +666,12 @@ export class ExtensionService {
         }
       }
       this.s.tx(() => {
+        if (mustDrop) {
+          const active = new Set(this.grantRows(manifest.id).filter((g) => g.revoked_at === null).map((g) => g.id));
+          dropped = [...active]
+            .filter((id) => !manifest.execution || !keep.has(id))
+            .map((id) => ({ id }) as ExtensionGrant);
+        }
         const current = this.row(manifest.id)!;
         const newest = compareSemver(manifest.version, current.current_version) >= 0;
         this.s.db.run(
@@ -697,7 +707,7 @@ export class ExtensionService {
               ? {
                   code: manifest.execution.entry,
                   acceptUnsigned: inspection.requiresUnsignedConsent,
-                  grantsKept: inspection.existingGrants.filter((g) => !dropped.includes(g)).map((g) => ({ id: g.id, permission: g.permission, scope: g.scopeText })),
+                  grantsKept: inspection.existingGrants.filter((g) => !dropped.some((d) => d.id === g.id)).map((g) => ({ id: g.id, permission: g.permission, scope: g.scopeText })),
                 }
               : {}),
           },

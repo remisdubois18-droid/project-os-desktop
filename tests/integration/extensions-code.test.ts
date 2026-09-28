@@ -557,6 +557,71 @@ describe('accords, désinstallation et mises à jour (R-29, R1-N-2) ; même vers
     expect((await app.call('extensions.run', { id: 'exemple.lecture' })).result).toMatchObject({ ok: false, error: { code: 'permission' } });
   });
 
+  /** Intercepte un appel d'API de l'installation pour agir « pendant » celle-ci (fenêtre entre analyse et transaction). */
+  function during(method: string, action: () => Promise<void>): () => void {
+    const orig = app.call.bind(app);
+    let done = false;
+    (app as unknown as { call: typeof app.call }).call = (async (m: string, p: unknown) => {
+      const out = await (orig as (x: string, y: unknown) => Promise<unknown>)(m, p);
+      if (m === method && !done) {
+        done = true;
+        (app as unknown as { call: typeof app.call }).call = orig;
+        await action();
+        (app as unknown as { call: typeof app.call }).call = (async (x: string, y: unknown) => (orig as (a: string, b: unknown) => Promise<unknown>)(x, y)) as typeof app.call;
+      }
+      return out;
+    }) as typeof app.call;
+    return () => ((app as unknown as { call: typeof app.call }).call = orig);
+  }
+
+  it('accord donné PENDANT l’installation d’une version sans code : retiré aussi (R4-N-1, X12)', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), { grants: [workspace] });
+    const v2 = await app.call('extensions.inspect', { path: buildExtension(file('v2.posext'), { id: 'exemple.lecture', name: 'Lecture', version: '2.0.0' }) });
+    expect(v2.grantsNeedReconfirmation).toBe(false);
+    const restore = during('studio.importPack', async () => {
+      await app.call('extensions.grant', { id: 'exemple.lecture', grant: { permission: 'data.read', scope: { kind: 'project', projectId: p1 } } });
+    });
+    const r = await app.call('extensions.install', { path: v2.path, checksum: v2.checksum });
+    restore();
+    expect(r.extension.grants).toHaveLength(2);
+    expect(r.extension.grants.every((g) => g.revokedAt !== null)).toBe(true);
+  });
+
+  it('accord donné PENDANT une mise à jour non signée à reconduire : retiré sauf reconduction (R4-N-1, X13)', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), { grants: [workspace] });
+    const v2 = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0' }) });
+    const restore = during('projects.get', async () => {
+      await app.call('extensions.grant', { id: 'exemple.lecture', grant: { permission: 'data.read', scope: { kind: 'type', typeKey: 'action' } } });
+    });
+    const r = await app.call('extensions.install', {
+      path: v2.path,
+      checksum: v2.checksum,
+      acceptUnsigned: true,
+      keepGrants: [],
+      grants: [{ permission: 'data.read', scope: { kind: 'project', projectId: p1 } }],
+    });
+    restore();
+    const active = r.extension.grants.filter((g) => g.revokedAt === null);
+    // Seul reste l'accord donné explicitement par cette installation.
+    expect(active.map((g) => g.scopeText)).toEqual(['le projet « Projet accordé »']);
+  });
+
+  it('paquet sans code : keepGrants refusé (R4-N-2), grantsNeedReconfirmation faux, exécution en cours arrêtée (R4-N-3)', async () => {
+    const v1 = await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), { grants: [workspace] });
+    const v2 = await app.call('extensions.inspect', { path: buildExtension(file('v2.posext'), { id: 'exemple.lecture', name: 'Lecture', version: '2.0.0' }) });
+    expect(v2.grantsNeedReconfirmation).toBe(false);
+    await expect(app.call('extensions.install', { path: v2.path, checksum: v2.checksum, keepGrants: [v1.extension.grants[0]!.id] })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('aucun accord ne peut être reconduit'),
+    });
+    host.program = async () => {
+      await app.call('extensions.install', { path: v2.path, checksum: v2.checksum });
+      return new Promise(() => undefined);
+    };
+    const { run } = await app.call('extensions.run', { id: 'exemple.lecture' });
+    expect(run).toMatchObject({ outcome: 'stopped', message: expect.stringContaining('version sans code') });
+  });
+
   it('réinstallation du paquet IDENTIQUE (non signé) : accords gardés sans reconfirmation (R2-N-3)', async () => {
     const path = buildCodeExtension(file('v1.posext'), 'return 1;');
     await installCode(path, { grants: [workspace] });
