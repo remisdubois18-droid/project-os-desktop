@@ -131,4 +131,9 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 
 ## Journal
 
-(à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
+### 2026-09-28T07:48Z — LIV-20260928-0746-N reçu
+
+- Message de lancement reçu (session du chantier N, branche `claude/chantier-n-extensions-code`).
+- Base vérifiée : `origin/claude/cool-curie-c6snmd` = `ecc747c` ; la branche du chantier part exactement de ce commit
+  (`git log` : `ecc747c`, `b3df3d5`, `bf719de`).
+- Reste à faire : lecture des documents de référence, lot X1 (ADR), lot X2 (exécution isolée en lecture).
