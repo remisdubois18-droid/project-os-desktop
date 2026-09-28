@@ -180,8 +180,8 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : report à l'intégration (recommandé) ; ou report différé (la matrice commitée de L reste la référence).
 - Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : LIV-20260928-1040-L — la coordination reporte à l'intégration la réattribution des imports et la légende des preuves ; « contenu actif ODF complet » seulement après R1-L-1 et R1-L-2 (corrigés en relance 2)
-- Historique des réponses : LIV-20260928-1040-L
+- Réponse en vigueur : REP-20260928-1040-L-4 — la coordination reporte à l'intégration la réattribution des imports et la légende des preuves ; « contenu actif ODF complet » seulement après R1-L-1 et R1-L-2 (corrigés en relance 2)
+- Historique des réponses : REP-20260928-1040-L-4
 
 ### L-5 — Contrat `documents.inspectFile` : champ `unreadable` et code de remarque `unreadable_part` (relance 2)
 - Statut : en attente d'une réponse
@@ -347,3 +347,42 @@ répondue (réalisée par N), L-2 et L-3 traitées.
 - **LIV-20260928-1040-L reçu** le 2026-09-28 à 10:34Z (relance 2, moment C de la relance 1, tête `9f2b0c1`).
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `522491b`) : commit `9516793`, sans conflit.
 - Reste à faire : R1-L-1 (bloquant), R1-L-2, R1-L-3, mineurs, branchement des déclarations de l'import et du journal.
+
+### 2026-09-28T10:53Z — Relance 2 : compte rendu
+- **Fusions** : `522491b` (début, `9516793`), `336c731` (documentation, `66b091c`), sans conflit.
+- **Vérifié sur l'assemblage (Linux)** : `npm run verify` → sortie 0 : frontières « conformes », chevauchements « aucun
+  chevauchement trouvé », 82 fichiers Vitest (81 passés, 1 ignoré existant ; 851 tests, 4 ignorés), 52 e2e passés ;
+  `npm run licenses` vert (aucune dépendance ajoutée). `imports.test.ts` et `xlsx-sheet.test.ts` (utilisateurs de
+  `xml.ts`) compris et verts. Un premier `verify` avait échoué sur `formats.spec.ts` (filtre de famille laissé actif
+  par mon test) : corrigé, revérifié.
+
+**Fait** :
+- **R1-L-1 (bloquant)** : `parseXml(text, { externalDoctype: true })` (option additive de `xml.ts`, TECH.xml ; défaut
+  inchangé) accepte une déclaration de type PUBLIC/SYSTEM sans sous-ensemble interne, jamais résolue ; utilisée par la
+  détection du contenu actif, les métadonnées (`library.ts`) et le contrôle des parties illisibles ; partie vide :
+  jamais illisible ; refus du retrait des métadonnées limité aux parties qui peuvent en porter (`METADATA_PARTS` :
+  `docProps/*`, `word/*`, `meta`, `content`, `styles`, `settings`). Corpus : bibliothèques Basic avec les en-têtes
+  réels de LibreOffice (`macros.odt`), index vide et partie vide (`bibliotheque-vide.odt`). Tests par l'API : ODT à
+  macros confirmé puis importé **avec** retrait et versé à la bibliothèque générique ; index vide importé par défaut.
+- **R1-L-2** : adresses normalisées (`\` → `/`, `.`, `..` ; sortie du paquet = externe) ; objets à données en ligne ;
+  formulaires (adresses externes de toute valeur, source de données, instance XForms `src`) ; un test par cas.
+- **R1-L-3** : parties décodées en UTF-8 ou UTF-16 (BOM ou octets nuls), réécrites dans leur encodage d'origine
+  (rendu, retrait, type de paquet) ; signal distinct : champ `unreadable` et remarque `unreadable_part` du contrat
+  (`identifying` ne contient plus que des métadonnées lues) ; écran d'import aligné ; demande **L-5** (prévenir N, K, M).
+- **Mineurs** : R1-L-4 (rapporteur `tests/fixtures/formats/proof-reporter.mjs` : `it.fails` refusé, cas ajouté au
+  test négatif) ; R1-L-5 (test de `writeEntries(…, stored)` avec une entrée compressible, réglage `ODF_WRITE` vérifié) ;
+  R1-L-6 (`text:execute-macro`, toute valeur `vnd.sun.star.script:`/`macro:`, menus compris) ; R1-L-7 (espaces de noms
+  ODF 1.x ramenés à 1.0) ; R1-L-8 (encodage déclaré autre qu'UTF-8/UTF-16 : partie illisible) ; R1-L-9 (DOCX :
+  relations et types sur le XML analysé) ; R1-L-10 (commentaire orphelin retiré) ; R1-L-11 (compte des fichiers
+  précisé ci-dessus) ; R1-L-12 (L-2 « traitée » avec commit et preuve, L-3 « répondue ») ; R1-L-13 (note `.mpp` une
+  seule fois, attribution écrite) ; R1-L-14 (modèle de styles sans `content.xml` : message clair).
+- **Point 4** : `IMPORTS_FORMATS` et `AUDIT_FORMATS` branchés dans `declarations.ts` ; matrice régénérée
+  (`npm run formats:matrice`) ; CSV et XLSX de l'import et CSV du journal couverts, preuves exécutées par le test de la
+  matrice. `CONNECTORS_FORMATS` : après l'intégration de M.
+
+**Limites** : comportement réel de LibreOffice Writer et de Word non vérifié (recette), notamment le chargement des
+ressources de formulaires, les espaces de noms 1.x et la conservation des signets ; une partie illisible non porteuse
+de métadonnées reste comptée comme contenu actif non vérifiable (confirmation exigée).
+
+**Questions** : L-5 `en attente d'une réponse` ; L-1, L-3, L-4 répondues ; L-2 traitée. Mission 2 non commencée
+(attendue après l'intégration).
