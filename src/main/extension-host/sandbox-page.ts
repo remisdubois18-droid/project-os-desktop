@@ -1,0 +1,154 @@
+/**
+ * Contenu chargé dans le processus isolé (ADR-N1, ADR-N2 de la fiche du chantier N). Texte constant, sans aucune
+ * donnée de l'extension : le code de l'extension n'arrive qu'ensuite, par le canal, après la sonde de l'isolation.
+ *
+ * - Préchargement (monde isolé, processus en bac à sable) : expose seulement un canal de messages texte.
+ * - Page d'amorçage (politique de contenu : aucune connexion, aucun cadre, aucune image) : crée un Worker et relaie les
+ *   messages entre le Worker et le canal. Le code de l'extension ne s'exécute jamais dans la page.
+ * - Prélude du Worker : retire les API réseau, de stockage et de création de contextes (défense supplémentaire, la
+ *   frontière étant le bac à sable du système), rend compte de ce qu'il n'a pas pu retirer (l'hôte refuse alors
+ *   d'envoyer le code), puis exécute le code comme corps d'une fonction asynchrone `(pos, input)` ; `pos.call` est le
+ *   seul canal vers l'application.
+ */
+
+export const CHANNEL_TO_SANDBOX = 'pos-ext:to-sandbox';
+export const CHANNEL_FROM_SANDBOX = 'pos-ext:from-sandbox';
+
+export const PRELOAD_SOURCE = `'use strict';
+const { contextBridge, ipcRenderer } = require('electron');
+let handler = null;
+ipcRenderer.on(${JSON.stringify(CHANNEL_TO_SANDBOX)}, (_event, message) => { if (handler && typeof message === 'string') handler(message); });
+contextBridge.exposeInMainWorld('posHost', Object.freeze({
+  send: (message) => ipcRenderer.send(${JSON.stringify(CHANNEL_FROM_SANDBOX)}, String(message)),
+  onMessage: (callback) => { if (handler === null && typeof callback === 'function') handler = callback; },
+}));
+`;
+
+/** API retirées du Worker avant le chargement du code (toute la chaîne de prototypes). */
+export const REMOVED_WORKER_APIS = [
+  'fetch',
+  'XMLHttpRequest',
+  'WebSocket',
+  'WebSocketStream',
+  'WebTransport',
+  'EventSource',
+  'importScripts',
+  'Worker',
+  'SharedWorker',
+  'BroadcastChannel',
+  'MessageChannel',
+  'indexedDB',
+  'caches',
+  'navigator',
+  'Request',
+  'Response',
+  'Headers',
+  'FileReader',
+  'FileReaderSync',
+  'RTCPeerConnection',
+  'RTCDataChannel',
+  'Notification',
+  'webkitRequestFileSystem',
+  'webkitRequestFileSystemSync',
+  'webkitResolveLocalFileSystemURL',
+  'webkitResolveLocalFileSystemSyncURL',
+  'storageFoundation',
+  'postMessage',
+  'close',
+  'onmessage',
+  'onmessageerror',
+  'addEventListener',
+  'removeEventListener',
+  'dispatchEvent',
+] as const;
+
+const WORKER_PRELUDE = `'use strict';
+(() => {
+  const g = self;
+  const post = g.postMessage.bind(g);
+  const listen = g.addEventListener.bind(g);
+  const stringify = JSON.stringify;
+  const parse = JSON.parse;
+  const PromiseCtor = Promise;
+  const MapCtor = Map;
+  const AsyncFunction = (async function () {}).constructor;
+  const names = ${JSON.stringify(REMOVED_WORKER_APIS)};
+  const remaining = [];
+  for (const name of names) {
+    for (let o = g; o; o = Object.getPrototypeOf(o)) {
+      try { delete o[name]; } catch (e) { /* vérifié ci-dessous */ }
+    }
+    let still = false;
+    try { still = name in g && g[name] !== undefined; } catch (e) { still = true; }
+    if (still) remaining.push(name);
+  }
+  let token = null;
+  let started = false;
+  let seq = 0;
+  const pending = new MapCtor();
+  const send = (message) => { try { post(stringify(message)); } catch (e) { post(stringify({ kind: 'done', ok: false, error: { message: 'Message non transmissible (JSON attendu).' } })); } };
+  const pos = Object.freeze({
+    call(capability, params) {
+      return new PromiseCtor((resolve, reject) => {
+        const s = ++seq;
+        pending.set(s, { resolve, reject });
+        send({ v: 1, kind: 'call', seq: s, token, capability: String(capability), params: params === undefined ? {} : params });
+      });
+    },
+  });
+  listen('message', (event) => {
+    let message;
+    try { message = parse(String(event.data)); } catch (e) { return; }
+    if (message.kind === 'reply' && pending.has(message.seq)) {
+      const p = pending.get(message.seq);
+      pending.delete(message.seq);
+      if (message.ok) p.resolve(message.data);
+      else { const err = new Error(message.error && message.error.message || 'Appel refusé.'); err.code = message.error && message.error.code; p.reject(err); }
+      return;
+    }
+    if (message.kind === 'start' && !started) {
+      started = true;
+      token = message.token;
+      let fn;
+      try { fn = new AsyncFunction('pos', 'input', String(message.code)); }
+      catch (e) { send({ kind: 'done', ok: false, error: { message: 'Code illisible : ' + (e && e.message) } }); return; }
+      PromiseCtor.resolve().then(() => fn(pos, message.input)).then(
+        (result) => send({ kind: 'done', ok: true, result: result === undefined ? null : result }),
+        (e) => send({ kind: 'done', ok: false, error: { message: String(e && e.message || e) } }),
+      );
+    }
+  });
+  send({ kind: 'worker-ready', remaining });
+})();
+`;
+
+/** Politique de contenu de la page et du Worker (hérité par un Worker créé depuis une URL `blob:`). */
+export const CONTENT_SECURITY_POLICY =
+  "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src 'none'; img-src 'none'; media-src 'none'; style-src 'none'; font-src 'none'; frame-src 'none'; child-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
+
+const BOOTSTRAP = `'use strict';
+(() => {
+  const host = window.posHost;
+  if (!host) return;
+  let worker = null;
+  host.onMessage((text) => {
+    let message;
+    try { message = JSON.parse(text); } catch (e) { return; }
+    if (message.kind === 'init' && worker === null) {
+      const url = URL.createObjectURL(new Blob([${JSON.stringify(WORKER_PRELUDE)}], { type: 'text/javascript' }));
+      worker = new Worker(url);
+      worker.onmessage = (event) => host.send(typeof event.data === 'string' ? event.data : '');
+      worker.onerror = (event) => { event.preventDefault(); host.send(JSON.stringify({ kind: 'done', ok: false, error: { message: String(event.message || 'Erreur du code.') } })); };
+      return;
+    }
+    if (worker !== null) worker.postMessage(text);
+  });
+  host.send(JSON.stringify({ kind: 'page-ready' }));
+})();
+`;
+
+/** Page d'amorçage, chargée par une URL `data:` (aucune ressource externe). */
+export function bootstrapUrl(): string {
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}"><title>Extension isolée</title></head><body><script>${BOOTSTRAP}</script></body></html>`;
+  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+}
