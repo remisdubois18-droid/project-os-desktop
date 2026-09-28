@@ -1,0 +1,176 @@
+/**
+ * Serveur simulé local des fournisseurs d'assistants (aucun identifiant réel, aucun réseau extérieur) : un seul
+ * serveur HTTP sur 127.0.0.1, un préfixe par protocole :
+ * - `/openai/v1` : API compatible OpenAI (`GET /models`, `POST /chat/completions`, en-tête `authorization: Bearer`) ;
+ * - `/anthropic` : API Anthropic (`GET /v1/models`, `POST /v1/messages`, `x-api-key`, `anthropic-version`) ;
+ * - `/gemini` : API Gemini (`GET /v1beta/models`, `POST /v1beta/models/<m>:generateContent`, `x-goog-api-key`) ;
+ * - `/azure` : API Azure OpenAI (`POST /openai/deployments/<d>/chat/completions?api-version=…`, `api-key`).
+ * Formes de réponse reprises de la documentation publique des protocoles telle que connue du chantier ; pannes
+ * simulables (erreur, JSON invalide, délai, refus d'accès, redirection, réponse sans texte).
+ */
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+export type SimulatedMode = 'ok' | 'server-error' | 'invalid-json' | 'delay' | 'slow-body' | 'no-text' | 'rate-limit' | 'redirect' | 'models-unavailable';
+
+export interface SimulatedAssistantOptions {
+  /** Clé attendue ; `null` : aucune clé exigée. */
+  key: string | null;
+  models: string[];
+  mode: SimulatedMode;
+  delayMs: number;
+  /** Refus d'accès qui renvoie la clé présentée tronquée (comme certains fournisseurs) : « sk-abc…wxyz ». */
+  echoKey: boolean;
+  /** Texte rendu par le modèle pour une requête (hors test de connexion). */
+  reply: (userText: string) => string;
+}
+
+export interface RecordedRequest {
+  protocol: 'openai' | 'anthropic' | 'gemini' | 'azure' | 'unknown';
+  method: string;
+  path: string;
+  headers: Record<string, string | string[] | undefined>;
+  body: string;
+}
+
+export interface SimulatedAssistantServer {
+  url: string;
+  /** Adresse de base à saisir pour chaque protocole. */
+  base: { openai: string; anthropic: string; gemini: string; azure: string };
+  requests: RecordedRequest[];
+  set(opts: Partial<SimulatedAssistantOptions>): void;
+  close(): Promise<void>;
+}
+
+export const DEFAULT_REPLY = (text: string): string =>
+  JSON.stringify({
+    actions: [
+      { title: 'Envoyer le compte rendu aux participants', assignee: 'Alice', due: '2026-10-05', excerpt: text.slice(0, 40) },
+      { title: 'Préparer le budget révisé', assignee: null, due: null, excerpt: null },
+    ],
+  });
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c: Buffer) => chunks.push(c));
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+  });
+}
+
+/** Mode « corps lent » : en-têtes et début du corps tout de suite, fin du corps après le délai. */
+let slowBodyMs = 0;
+
+function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  res.writeHead(status, { 'content-type': 'application/json', ...headers });
+  if (slowBodyMs > 0 && text.length > 1) {
+    res.write(text.slice(0, 1));
+    setTimeout(() => res.end(text.slice(1)), slowBodyMs).unref();
+    return;
+  }
+  res.end(text);
+}
+
+/** Texte de l'utilisateur (dernier message) selon le protocole. */
+function userText(protocol: RecordedRequest['protocol'], body: string): string {
+  try {
+    const j = JSON.parse(body) as Record<string, unknown>;
+    if (protocol === 'gemini') {
+      const contents = j.contents as { parts: { text: string }[] }[];
+      return contents.at(-1)?.parts.map((p) => p.text).join('') ?? '';
+    }
+    const messages = j.messages as { role: string; content: string }[];
+    return messages.filter((m) => m.role === 'user').at(-1)?.content ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export async function startSimulatedAssistantServer(initial: Partial<SimulatedAssistantOptions> = {}): Promise<SimulatedAssistantServer> {
+  const opts: SimulatedAssistantOptions = { key: null, models: ['modele-simule-a', 'modele-simule-b'], mode: 'ok', delayMs: 0, echoKey: false, reply: DEFAULT_REPLY, ...initial };
+  const requests: RecordedRequest[] = [];
+
+  const server: Server = createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    const path = url.pathname;
+    const protocol: RecordedRequest['protocol'] = path.startsWith('/openai/') ? 'openai' : path.startsWith('/anthropic/') ? 'anthropic' : path.startsWith('/gemini/') ? 'gemini' : path.startsWith('/azure/') ? 'azure' : 'unknown';
+    const body = await readBody(req);
+    requests.push({ protocol, method: req.method ?? '', path: `${path}${url.search}`, headers: { ...req.headers }, body });
+
+    if (opts.mode === 'delay') await new Promise((r) => setTimeout(r, opts.delayMs));
+    slowBodyMs = opts.mode === 'slow-body' ? opts.delayMs : 0;
+    if (opts.mode === 'redirect') return send(res, 302, '', { location: 'http://127.0.0.1:9/ailleurs' });
+
+    // Authentification propre à chaque protocole.
+    const presented =
+      protocol === 'openai'
+        ? (req.headers.authorization ?? '').replace(/^Bearer /, '')
+        : protocol === 'anthropic'
+          ? String(req.headers['x-api-key'] ?? '')
+          : protocol === 'gemini'
+            ? String(req.headers['x-goog-api-key'] ?? '')
+            : String(req.headers['api-key'] ?? '');
+    if (opts.key !== null && presented !== opts.key) {
+      if (opts.echoKey) return send(res, 401, { error: { message: `Incorrect API key provided: ${presented.slice(0, 6)}****${presented.slice(-4)}. You can find your API key in your account.` } });
+      return send(res, 401, protocol === 'anthropic' ? { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } } : { error: { message: 'Clé invalide (serveur simulé).' } });
+    }
+    if (protocol === 'anthropic' && req.headers['anthropic-version'] === undefined) return send(res, 400, { type: 'error', error: { message: 'anthropic-version manquant' } });
+    if (opts.mode === 'rate-limit') return send(res, 429, { error: { message: 'Trop de requêtes (serveur simulé).' } });
+    if (opts.mode === 'server-error') return send(res, 500, { error: { message: 'Panne simulée.' } });
+
+    const isModels = req.method === 'GET' && /\/models$/.test(path);
+    if (isModels) {
+      if (opts.mode === 'models-unavailable') return send(res, 404, { error: { message: 'Liste indisponible (serveur simulé).' } });
+      if (protocol === 'gemini') {
+        return send(res, 200, { models: opts.models.map((m) => ({ name: `models/${m}`, displayName: m.toUpperCase(), inputTokenLimit: 32768, supportedGenerationMethods: ['generateContent'] })) });
+      }
+      if (protocol === 'openai' || protocol === 'anthropic') return send(res, 200, { data: opts.models.map((m) => ({ id: m, ...(protocol === 'anthropic' ? { display_name: m.toUpperCase(), type: 'model' } : { object: 'model' }) })) });
+      return send(res, 404, { error: { message: 'Inconnu.' } });
+    }
+    if (req.method !== 'POST') return send(res, 404, { error: { message: `Route inconnue : ${path}` } });
+
+    // Modèle demandé.
+    let model = '';
+    try {
+      if (protocol === 'gemini') model = decodeURIComponent(/\/v1beta\/models\/([^/:]+):generateContent$/.exec(path)?.[1] ?? '');
+      else if (protocol === 'azure') {
+        model = decodeURIComponent(/\/openai\/deployments\/([^/]+)\/chat\/completions$/.exec(path)?.[1] ?? '');
+        if (!url.searchParams.get('api-version')) return send(res, 400, { error: { message: 'api-version manquant' } });
+      } else model = String((JSON.parse(body) as { model?: unknown }).model ?? '');
+    } catch {
+      return send(res, 400, { error: { message: 'JSON invalide' } });
+    }
+    const known = protocol === 'azure' || opts.models.includes(model);
+    if (!known) return send(res, 404, { error: { message: `Modèle inconnu : ${model}` } });
+
+    const text = userText(protocol, body);
+    const answer = text.startsWith('Test de connexion') ? 'OK' : opts.reply(text);
+    if (opts.mode === 'invalid-json') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end('{ pas du json');
+    }
+    const noText = opts.mode === 'no-text';
+    if (protocol === 'openai' || protocol === 'azure') {
+      return send(res, 200, { id: 'sim-1', object: 'chat.completion', model, choices: [{ index: 0, message: { role: 'assistant', content: noText ? null : answer }, finish_reason: 'stop' }], usage: { prompt_tokens: 12, completion_tokens: 34 } });
+    }
+    if (protocol === 'anthropic') {
+      return send(res, 200, { id: 'msg_sim', type: 'message', role: 'assistant', model, content: noText ? [] : [{ type: 'text', text: answer }], usage: { input_tokens: 12, output_tokens: 34 } });
+    }
+    return send(res, 200, { candidates: noText ? [] : [{ content: { role: 'model', parts: [{ text: answer }] } }], usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 34 }, modelVersion: model });
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return {
+    url,
+    base: { openai: `${url}/openai/v1`, anthropic: `${url}/anthropic`, gemini: `${url}/gemini`, azure: `${url}/azure` },
+    requests,
+    set: (o) => Object.assign(opts, o),
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  };
+}

@@ -1,0 +1,69 @@
+/** Schéma du module Fournisseurs (UC-40, UC-41). Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
+import type { Migration } from '../../db/migrations';
+
+export const providersMigrations: Migration[] = [
+  {
+    id: 'providers.0001_init',
+    description: 'Fournisseurs : connexions (sans aucun secret), tests de connexion, envois des assistants',
+    up(db) {
+      db.exec(`
+        -- Réglage d'un fournisseur dans l'espace. Jamais de clé ici : elle est dans le coffre du poste.
+        CREATE TABLE provider_configs (
+          id TEXT PRIMARY KEY,
+          provider_id TEXT NOT NULL,
+          label TEXT NOT NULL,
+          base_url TEXT,
+          model TEXT,
+          -- JSON : jetons maximum, délai, version d'API, liaison non chiffrée acceptée, coûts saisis, modèles et capacités
+          options TEXT NOT NULL,
+          enabled INTEGER NOT NULL DEFAULT 0,
+          -- JSON : accord sur les données envoyées (auteur, date, destination, genres de données), NULL sans accord
+          consent TEXT,
+          rev INTEGER NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          archived_at TEXT,
+          archived_by TEXT
+        );
+        CREATE TABLE provider_tests (
+          id TEXT PRIMARY KEY,
+          config_id TEXT NOT NULL REFERENCES provider_configs(id),
+          rev INTEGER NOT NULL,
+          -- Réglage testé (adresse, modèle, version d'API, liaison) : l'activation exige un test réussi du réglage courant
+          scope TEXT NOT NULL,
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          ok INTEGER NOT NULL,
+          steps TEXT NOT NULL,
+          error TEXT,
+          error_kind TEXT,
+          models TEXT NOT NULL,
+          duration_ms INTEGER NOT NULL
+        );
+        CREATE INDEX provider_tests_config ON provider_tests (config_id, at);
+        -- Envoi d'un assistant : ce qui a été envoyé (taille, empreinte), où, et les propositions créées.
+        CREATE TABLE provider_runs (
+          id TEXT PRIMARY KEY,
+          config_id TEXT NOT NULL REFERENCES provider_configs(id),
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          assistant TEXT NOT NULL,
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          destination TEXT NOT NULL,
+          model TEXT NOT NULL,
+          sent_chars INTEGER NOT NULL,
+          sent_sha256 TEXT NOT NULL,
+          outcome TEXT NOT NULL CHECK (outcome IN ('proposed', 'failed')),
+          error TEXT,
+          error_kind TEXT,
+          proposal_ids TEXT NOT NULL,
+          warnings TEXT NOT NULL,
+          usage TEXT
+        );
+        CREATE INDEX provider_runs_project ON provider_runs (project_id, at);
+      `);
+    },
+  },
+];

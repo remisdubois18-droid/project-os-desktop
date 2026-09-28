@@ -1,9 +1,12 @@
 /**
- * CONTRAT DE MODULE « connectors » — responsable : Chantier J — Connecteurs vers des outils externes (UC-39).
- * Les méthodes de ce module sont préfixées par `connectors.`. Seul le responsable du module modifie ce fichier.
+ * CONTRAT DE MODULE « connectors » — responsable : Chantier M — Fournisseurs (UC-39 ; module repris du chantier J, clos,
+ * au moment A du 2026-09-28). Les méthodes de ce module sont préfixées par `connectors.`. Seul le responsable du module
+ * modifie ce fichier.
  *
- * Principes (V1, local d'abord) :
- * - un connecteur échange par un **fichier** choisi par l'utilisateur : aucun réseau, aucun compte, aucun service ;
+ * Principes (local d'abord) :
+ * - un connecteur échange par un **fichier** choisi par l'utilisateur (sur le poste), ou par le même fichier placé sur
+ *   un **serveur WebDAV** (lot P2 : transport réseau du même moteur, `remote`) ; aucun réseau sans connexion réseau
+ *   configurée ni action explicite ; secret (mot de passe d'application, jeton) dans le coffre du poste ;
  * - une connexion appartient à un projet et décrit explicitement le fichier, le type d'objet, les correspondances
  *   (colonne ↔ champ) et le **système maître de chaque champ** (Project OS ou le fichier) ;
  * - synchronisation en deux temps : `connectors.analyse` (aucune écriture : changements de chaque côté depuis la
@@ -19,7 +22,8 @@
  */
 import { z } from 'zod';
 import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, type ImportTargetOption } from './imports';
-import { idSchema, revSchema, type ModuleApi } from './common';
+import { idSchema, noParams, revSchema, type ModuleApi } from './common';
+import type { ConnectorCatalogDescriptor } from '../../connectors/catalog';
 
 /** Genres de connecteur : tableur d'échange bidirectionnel (CSV ou classeur XLSX, écart EC-30) et agenda sortant (fichier ICS, RFC 5545). */
 export const CONNECTOR_KINDS = ['spreadsheet', 'calendar'] as const;
@@ -100,6 +104,50 @@ export type ConnectorRowDecision = (typeof CONNECTOR_ROW_DECISIONS)[number];
 export const CONNECTOR_RESOLUTIONS = ['project', 'file', 'ignore'] as const;
 export type ConnectorResolution = (typeof CONNECTOR_RESOLUTIONS)[number];
 
+/** Transports : fichier local (défaut) ou fichier sur un serveur WebDAV (lot P2). */
+export const CONNECTOR_TRANSPORTS = ['file', 'webdav'] as const;
+export type ConnectorTransport = (typeof CONNECTOR_TRANSPORTS)[number];
+
+/** Authentification WebDAV : aucune, mot de passe d'application (Basic), jeton (Bearer) ; le secret est dans le coffre. */
+export const WEBDAV_AUTHS = ['none', 'basic', 'bearer'] as const;
+export type WebdavAuth = (typeof WEBDAV_AUTHS)[number];
+
+export const remoteConfigSchema = z.strictObject({
+  kind: z.literal('webdav'),
+  /** Adresse complète du fichier d'échange sur le serveur (extension .csv, .xlsx ou .ics). */
+  url: z.string().trim().min(1).max(2000),
+  auth: z.enum(WEBDAV_AUTHS),
+  /** Identifiant (Basic) ; jamais le mot de passe, gardé dans le coffre du poste. */
+  username: z.string().trim().max(200).optional(),
+  /** Accord explicite pour une liaison http (non chiffrée) hors du poste. */
+  allowInsecure: z.boolean().optional(),
+  /** Délai maximal d'un échange avec le serveur, corps compris, en secondes (défaut : 30). */
+  timeoutSeconds: z.number().int().min(1).max(600).optional(),
+});
+export type RemoteConfig = z.infer<typeof remoteConfigSchema>;
+
+/**
+ * Politique d'écriture d'une connexion (RC-01, RC-04 ; règle 5 de `docs/CONTRACTS.md`) : `confirm` (défaut) — chaque
+ * synchronisation est analysée puis confirmée par un humain ; `policy` — application **par politique** sans
+ * confirmation de chaque synchronisation, dans le périmètre accordé (sens, créations), toujours par les services du
+ * noyau ; les **opérations sensibles** restent confirmées (suppression ou retrait, écrasement d'une valeur modifiée des
+ * deux côtés, décision arrivant dans un état terminé, première synchronisation — premier envoi hors du poste —,
+ * périmètre de la connexion modifié depuis la politique).
+ */
+export const connectorPolicySchema = z.discriminatedUnion('mode', [
+  z.strictObject({ mode: z.literal('confirm') }),
+  z.strictObject({
+    mode: z.literal('policy'),
+    /** Report dans le projet des valeurs dont le fichier est maître. */
+    toProject: z.boolean(),
+    /** Réécriture du fichier pour les valeurs dont Project OS est maître. */
+    toFile: z.boolean(),
+    /** Création d'objets pour les lignes nouvelles du fichier. */
+    createItems: z.boolean(),
+  }),
+]);
+export type ConnectorPolicyInput = z.infer<typeof connectorPolicySchema>;
+
 export const syncChoicesSchema = z.strictObject({
   /** Conflit (`ConnectorFieldChange.conflictId`) → choix. Un conflit sans choix bloque sa ligne seulement. */
   conflicts: z.record(z.string().max(200), z.enum(CONNECTOR_RESOLUTIONS)).optional(),
@@ -122,7 +170,9 @@ export const connectorsParams = {
     projectId: idSchema,
     kind: z.enum(CONNECTOR_KINDS),
     label: labelParam,
-    filePath: pathParam,
+    /** Fichier local ; absent pour une connexion réseau (`remote`). */
+    filePath: pathParam.optional(),
+    remote: remoteConfigSchema.optional(),
     spreadsheet: spreadsheetConfigSchema.optional(),
     calendar: calendarConfigSchema.optional(),
   }),
@@ -132,6 +182,7 @@ export const connectorsParams = {
     rev: revSchema,
     label: labelParam.optional(),
     filePath: pathParam.optional(),
+    remote: remoteConfigSchema.optional(),
     spreadsheet: spreadsheetConfigSchema.optional(),
     calendar: calendarConfigSchema.optional(),
   }),
@@ -147,6 +198,20 @@ export const connectorsParams = {
     /** Confirmation distincte : obligatoire si l'analyse compte des décisions arrivant dans un état terminé. */
     confirmDecisionsTaken: z.boolean().optional(),
   }),
+  /** Catalogue des connecteurs d'outils : standards, capacités déclarées, état (seul un état testé est choisi). */
+  'connectors.catalog': noParams,
+  /** Secret d'une connexion réseau (mot de passe d'application, jeton) dans le coffre du poste ; refus sans chiffrement. */
+  'connectors.setSecret': z.strictObject({ id: idSchema, secret: z.string().min(1).max(4000) }),
+  'connectors.clearSecret': z.strictObject({ id: idSchema }),
+  /** Test d'une connexion réseau (appel explicite) : accès au serveur, présence du fichier, droits. Aucune écriture. */
+  'connectors.testRemote': z.strictObject({ id: idSchema }),
+  /** Politique d'écriture de la connexion (révision optimiste) ; `confirm` rétablit la confirmation de chaque synchronisation. */
+  'connectors.setPolicy': z.strictObject({ id: idSchema, rev: revSchema, policy: connectorPolicySchema }),
+  /**
+   * Application **par politique** : analyse, puis application sans confirmation si rien n'est sensible ni hors du
+   * périmètre accordé ; sinon rien n'est écrit et les raisons sont rendues (à confirmer par l'analyse habituelle).
+   */
+  'connectors.run': z.strictObject({ id: idSchema }),
   /** Synchronisations d'une connexion (réussies et échouées), de la plus récente à la plus ancienne. */
   'connectors.syncs': z.strictObject({ connectionId: idSchema }),
   /** Détail d'une synchronisation : lignes, changements, conflits et choix, erreurs. */
@@ -182,14 +247,29 @@ export interface ConnectorLastSync {
   counts: ConnectorSyncCounts;
 }
 
+/** Politique d'écriture en vigueur, avec son auteur ; `current` : le périmètre de la connexion n'a pas changé depuis. */
+export type ConnectorPolicy =
+  | { mode: 'confirm' }
+  | (Extract<ConnectorPolicyInput, { mode: 'policy' }> & { configuredBy: string; configuredAt: string; current: boolean });
+
 export interface ConnectorSummary {
   id: string;
   projectId: string;
   projectName: string;
   kind: ConnectorKind;
   label: string;
+  /** Transport : fichier local ou serveur WebDAV. */
+  transport: ConnectorTransport;
+  /** Chemin du fichier local, ou adresse du fichier sur le serveur. */
   filePath: string;
   fileName: string;
+  /** Connexion réseau (sans aucun secret), `null` pour un fichier local. */
+  remote: RemoteConfig | null;
+  /** Présence d'un secret dans le coffre du poste (jamais sa valeur). */
+  hasSecret: boolean;
+  /** Un secret existe sur ce poste mais pour une autre adresse ou un autre identifiant : jamais envoyé, à ressaisir. */
+  secretToReEnter: boolean;
+  policy: ConnectorPolicy;
   /** Type d'objet synchronisé (tableur) ; `null` pour un agenda. */
   typeKey: string | null;
   typeLabel: string | null;
@@ -323,6 +403,10 @@ export interface ConnectorSync {
   at: string;
   by: string;
   outcome: 'applied' | 'failed';
+  /** Application confirmée par un humain, ou par la politique de la connexion (RC-04). */
+  mode: 'confirmed' | 'policy';
+  /** Politique appliquée (auteur et date de sa configuration), `null` pour une application confirmée. */
+  policy: { configuredBy: string; configuredAt: string } | null;
   fileOutcome: ConnectorFileOutcome;
   /** Cause lisible d'un échec ; le projet n'est jamais modifié par un échec, le fichier selon `fileOutcome`. */
   error: string | null;
@@ -354,7 +438,35 @@ export interface ConnectorInspection {
   problems: string[];
 }
 
+export interface ConnectorCatalogEntry extends ConnectorCatalogDescriptor {
+  statusLabel: string;
+  /** Une connexion de ce connecteur peut être créée (état testé). */
+  activatable: boolean;
+}
+
+export interface ConnectorRemoteTest {
+  ok: boolean;
+  at: string;
+  steps: { label: string; ok: boolean; detail: string }[];
+  error: string | null;
+}
+
+export interface ConnectorPolicyRun {
+  /** Vrai si la synchronisation a été appliquée par la politique. */
+  applied: boolean;
+  /** Raisons de ne rien appliquer : opérations sensibles, hors du périmètre, problème bloquant, rien à faire. */
+  reasons: string[];
+  analysis: ConnectorAnalysis;
+  sync: ConnectorSyncDetail | null;
+}
+
 export interface ConnectorsResults {
+  'connectors.catalog': ConnectorCatalogEntry[];
+  'connectors.setSecret': ConnectorSummary;
+  'connectors.clearSecret': ConnectorSummary;
+  'connectors.testRemote': ConnectorRemoteTest;
+  'connectors.setPolicy': ConnectorSummary;
+  'connectors.run': ConnectorPolicyRun;
   'connectors.list': ConnectorSummary[];
   'connectors.get': ConnectorSummary;
   'connectors.inspect': ConnectorInspection;

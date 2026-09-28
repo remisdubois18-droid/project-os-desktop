@@ -9,19 +9,33 @@
  *   dernier état synchronisé, trace, événement d'historique, puis **en dernier** le fichier (temporaire puis renommage,
  *   version précédente copiée sous `files/connectors/<connexion>/`). Une erreur annule tout ; l'échec est tracé à part
  *   avec sa cause, et reprendre = relancer l'analyse.
+ * - Transport réseau (lot P2, chantier M) : le même fichier d'échange sur un serveur WebDAV (`remote.ts`). Les
+ *   transactions SQLite restent synchrones : le fichier distant est lu avant l'analyse ; l'application se fait en deux
+ *   temps — un passage à blanc (transaction annulée) calcule le contenu exact à écrire, le fichier distant est écrit
+ *   par un PUT conditionnel (ETag), puis la même application est refaite et validée seulement si elle produit le même
+ *   contenu ; tout échec après l'écriture distante remet la version précédente en place (sinon la cause est tracée).
+ * - Politique d'écriture (RC-01, RC-04) : `run` applique sans confirmation ce que la politique de la connexion
+ *   autorise, par le même chemin ; toute opération sensible est rendue à la confirmation (`core/connectors/policy.ts`).
  */
-import { join, basename, extname, isAbsolute, relative } from 'node:path';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, extname, isAbsolute, join, relative } from 'node:path';
 import type {
   CalendarConfig,
   ConnectorAnalysis,
   ConnectorFileOutcome,
+  ConnectorCatalogEntry,
   ConnectorKind,
   ConnectorInspection,
+  ConnectorPolicy,
+  ConnectorPolicyInput,
+  ConnectorPolicyRun,
+  ConnectorRemoteTest,
   ConnectorSummary,
   ConnectorSync,
   ConnectorSyncCounts,
   ConnectorSyncDetail,
   ConnectorSyncRow,
+  RemoteConfig,
   SpreadsheetConfig,
   SyncChoices,
 } from '../../../core/contracts/api/connectors';
@@ -29,8 +43,13 @@ import type { Item, Project } from '../../../core/contracts/entities';
 import { PosError, errorMessages, type Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import {
+  CONNECTOR_CATALOG,
   buildIcs,
   buildSheetFile,
+  connectorActivatable,
+  connectorStatusLabel,
+  policyVerdict,
+  serverNotice,
   sheetText,
   configProblems,
   connectorTargets,
@@ -49,8 +68,13 @@ import { importTargets, suggestMapping } from '../../../core/imports';
 import { checksumOf, sha256 } from '../../util/hash';
 import { isWithinDirectory } from '../../util/paths';
 import { parseJson } from '../../util/json';
+import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
+import { checkEndpoint, hostOf, originOf } from '../../../core/providers/endpoint';
+import { SECRET_OTHER_ADDRESS, bindSecret, rawSecret, readBoundSecret, type BoundSecret } from '../../../core/providers/secret-binding';
+import { scrubSecrets } from '../../../core/providers/transport';
+import { remoteGet, remoteProbe, remoteProblems, remotePut, remoteRestore, type RemoteSnapshot } from './remote';
 import {
   backupFileName,
   DEFAULT_SHEET_NAME,
@@ -59,6 +83,7 @@ import {
   exchangeFormat,
   readBytes,
   readExchange,
+  readExchangeBytes,
   renderWorkbook,
   writeExchange,
   type ExchangeFile,
@@ -98,6 +123,34 @@ function fileOutcomeOf(r: Pick<SyncRow, 'file_before' | 'file_after'>): Connecto
   return r.file_before ? 'rewritten' : 'created';
 }
 
+/** Partie chemin d'une adresse distante (sans hôte), ou le chemin local tel quel. */
+function pathPart(filePath: string): string {
+  if (!/^https?:\/\//i.test(filePath)) return filePath;
+  let path: string;
+  try {
+    path = new URL(filePath).pathname;
+  } catch {
+    return filePath;
+  }
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    // « % » isolé : refusé par `remoteProblems` ; ici le nom reste lisible sans lever d'erreur.
+    return path;
+  }
+}
+
+/** Nom du fichier (local ou distant). */
+function fileNameOf(filePath: string): string {
+  if (!/^https?:\/\//i.test(filePath)) return basename(filePath);
+  return basename(pathPart(filePath).replace(/\/+$/, '')) || filePath;
+}
+
+/** Catalogue des connecteurs d'outils (indépendant de l'espace ouvert). */
+export function connectorCatalog(): ConnectorCatalogEntry[] {
+  return CONNECTOR_CATALOG.map((d) => ({ ...d, statusLabel: connectorStatusLabel(d), activatable: connectorActivatable(d.id) }));
+}
+
 export const CONNECTOR_ENTITY = 'connector';
 export const CONNECTOR_SYNC_ENTITY = 'connector_sync';
 
@@ -116,7 +169,54 @@ interface ConnectionRow {
   archived_at: string | null;
   archived_by: string | null;
   archive_reason: string | null;
+  transport: 'file' | 'webdav';
+  remote: string | null;
+  policy: string | null;
 }
+
+/** Politique enregistrée : choix, auteur, date, périmètre accordé (empreinte de la connexion). */
+type StoredPolicy = Extract<ConnectorPolicyInput, { mode: 'policy' }> & { configuredBy: string; configuredAt: string; scope: string };
+
+/** Fichier distant lu avant l'analyse, ou cause lisible d'une lecture impossible. */
+type Snapshot = RemoteSnapshot | { error: string };
+
+/** Passage à blanc d'une application distante : contenu exact à écrire (`null` : fichier inchangé), horodatage de l'agenda. */
+class DryRun {
+  constructor(
+    readonly content: Uint8Array | null,
+    readonly analysis: Analysis,
+    readonly stamp: string,
+  ) {}
+}
+
+/** Échec d'une application distante après l'écriture du fichier : la trace est écrite par l'appelant, après la remise en état. */
+class DeferredFailure {
+  constructor(
+    readonly error: unknown,
+    readonly analysis: Analysis,
+    readonly syncId: string,
+    readonly previousCopy: string | null,
+  ) {}
+}
+
+interface ApplyIo {
+  mode: 'confirmed' | 'policy';
+  snapshot?: Snapshot;
+  dryRun?: boolean;
+  /** Contenu écrit sur le serveur par le passage à blanc : l'application doit produire exactement celui-ci. */
+  expectContent?: Uint8Array | null;
+  stamp?: string;
+  deferFailure?: boolean;
+}
+
+interface ApplyParams {
+  id: string;
+  fingerprint: string;
+  choices?: SyncChoices | undefined;
+  confirmDecisionsTaken?: boolean | undefined;
+}
+
+const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 interface LinkRow {
   connection_id: string;
@@ -143,6 +243,8 @@ interface SyncRow {
   pending_conflicts: number;
   details: string;
   decision_confirmation: string | null;
+  mode: 'confirmed' | 'policy';
+  policy: string | null;
 }
 
 type Config = { spreadsheet: SpreadsheetConfig } | { calendar: CalendarConfig };
@@ -170,7 +272,156 @@ function publicRow(r: ConnectorSyncRow & Partial<PlannedSheetRow>): ConnectorSyn
 }
 
 export class ConnectorService {
-  constructor(private readonly s: WorkspaceSession) {}
+  /** Applications distantes en cours (une à la fois par connexion). */
+  private readonly inFlight = new Set<string>();
+
+  constructor(
+    private readonly s: WorkspaceSession,
+    private readonly secrets: SecretStore,
+  ) {}
+
+  /* ------------------------------------------------------------------------ Catalogue, réseau, politique */
+
+  private remoteOf(r: ConnectionRow): RemoteConfig | null {
+    return r.transport === 'webdav' ? parseJson<RemoteConfig | null>(r.remote ?? 'null', null) : null;
+  }
+
+  /** Valeur du coffre, `null` si absente ou coffre illisible. */
+  private storedSecret(id: string): string | null {
+    try {
+      return this.secrets.get(`connectors/${id}`);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Secret lié à l'origine et à l'identifiant actuels (R1-M-1) ; lié ailleurs : jamais envoyé, à ressaisir. */
+  private boundSecret(r: ConnectionRow): BoundSecret {
+    const remote = this.remoteOf(r);
+    return readBoundSecret(this.storedSecret(r.id), remote ? originOf(remote.url) : null, remote?.username ?? '');
+  }
+
+  private secretOf(r: ConnectionRow): string | null {
+    const remote = this.remoteOf(r);
+    if (!remote || remote.auth === 'none') return null;
+    const b = readBoundSecret(this.secrets.get(`connectors/${r.id}`), originOf(remote.url), remote.username ?? '');
+    if (b.state === 'other-address') throw new PosError('VALIDATION', SECRET_OTHER_ADDRESS);
+    return b.secret;
+  }
+
+  /** Message conservé sans le secret de la connexion ni aucun fragment reconnaissable (revue du moment C, C3). */
+  private scrub(id: string, text: string): string {
+    return scrubSecrets(text, [rawSecret(this.storedSecret(id))]);
+  }
+
+  /** Périmètre accordé à une politique : fichier ou serveur, genre, correspondances. */
+  private scopeOf(r: ConnectionRow): string {
+    // Le délai d'attente ne change pas le périmètre accordé (R1-M-7).
+    const remote = parseJson<Record<string, unknown> | null>(r.remote ?? 'null', null);
+    if (remote) delete remote.timeoutSeconds;
+    return checksumOf({ kind: r.kind, file: r.file_path, transport: r.transport, remote, config: r.config });
+  }
+
+  private storedPolicy(r: ConnectionRow): StoredPolicy | null {
+    return parseJson<StoredPolicy | null>(r.policy ?? 'null', null);
+  }
+
+  private policyOf(r: ConnectionRow): ConnectorPolicy {
+    const p = this.storedPolicy(r);
+    if (!p) return { mode: 'confirm' };
+    const { scope, ...rest } = p;
+    return { ...rest, current: scope === this.scopeOf(r) };
+  }
+
+  setSecret(p: { id: string; secret: string }): ConnectorSummary {
+    const r = this.row(p.id);
+    if (r.transport !== 'webdav') throw new PosError('VALIDATION', 'Seule une connexion réseau a un secret.');
+    if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée.');
+    const remote = this.remoteOf(r)!;
+    const origin = originOf(remote.url);
+    if (!origin) throw new PosError('VALIDATION', 'Adresse du serveur illisible : corrigez-la avant d’enregistrer le secret.');
+    // Refus explicite si le poste ne chiffre pas (coffre du poste) : jamais écrit en clair. Lié à l'origine et à
+    // l'identifiant (R1-M-1) : jamais envoyé à un autre serveur ni pour un autre compte.
+    this.secrets.set(`connectors/${r.id}`, bindSecret(p.secret, origin, remote.username ?? ''));
+    this.s.tx(() =>
+      this.s.record({ projectId: r.project_id, entityKind: CONNECTOR_ENTITY, entityId: r.id, action: 'secret_set', data: { ref: 'Connecteur', title: r.label, summary: `Secret de la connexion « ${r.label} » enregistré dans le coffre du poste (jamais dans l’espace)` } }),
+    );
+    return this.get(r.id);
+  }
+
+  clearSecret(p: { id: string }): ConnectorSummary {
+    const r = this.row(p.id);
+    if (this.secrets.delete(`connectors/${r.id}`)) {
+      this.s.tx(() => this.s.record({ projectId: r.project_id, entityKind: CONNECTOR_ENTITY, entityId: r.id, action: 'secret_cleared', data: { ref: 'Connecteur', title: r.label, summary: `Secret de la connexion « ${r.label} » effacé du coffre du poste` } }));
+    }
+    return this.get(r.id);
+  }
+
+  async testRemote(id: string): Promise<ConnectorRemoteTest> {
+    const r = this.row(id);
+    const remote = this.remoteOf(r);
+    if (!remote) throw new PosError('VALIDATION', 'Cette connexion utilise un fichier local : aucun serveur à tester.');
+    const at = this.s.now();
+    try {
+      const steps = (await remoteProbe(remote, this.secretOf(r))).map((x) => ({ ...x, detail: this.scrub(r.id, x.detail) }));
+      const failed = steps.find((x) => !x.ok);
+      return { ok: !failed, at, steps, error: failed ? failed.detail : null };
+    } catch (e) {
+      const message = this.scrub(r.id, errorMessages(e).join(' '));
+      return { ok: false, at, steps: [{ label: 'Serveur', ok: false, detail: message }], error: message };
+    }
+  }
+
+  setPolicy(p: { id: string; rev: number; policy: ConnectorPolicyInput }): ConnectorSummary {
+    this.s.tx(() => {
+      const r = this.row(p.id);
+      requireRev(Number(r.rev), p.rev);
+      if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée : elle ne se modifie plus.');
+      const stored: StoredPolicy | null = p.policy.mode === 'policy' ? { ...p.policy, configuredBy: this.s.actor.name, configuredAt: this.s.now(), scope: this.scopeOf(r) } : null;
+      this.s.db.run('UPDATE connector_connections SET policy = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', stored ? JSON.stringify(stored) : null, this.s.now(), this.s.actor.name, r.id);
+      const what = stored
+        ? `application par politique — ${[stored.toProject ? `report dans le projet${stored.createItems ? ' (créations comprises)' : ' (sans création)'}` : null, stored.toFile ? 'réécriture du fichier' : null].filter(Boolean).join(', ') || 'aucune écriture'} ; opérations sensibles toujours confirmées`
+        : 'confirmation de chaque synchronisation';
+      this.s.record({ projectId: r.project_id, entityKind: CONNECTOR_ENTITY, entityId: r.id, action: 'policy_set', data: { ref: 'Connecteur', title: r.label, summary: `Politique d’écriture de « ${r.label} » : ${what}`, policy: stored } });
+    });
+    return this.get(p.id);
+  }
+
+  /** Mode d'application et provenance de la politique appliquée (trace des réussites et des échecs, RC-04). */
+  private howOf(r: ConnectionRow, mode: 'confirmed' | 'policy'): { mode: 'confirmed' | 'policy'; policy: { configuredBy: string; configuredAt: string } | null } {
+    const stored = mode === 'policy' ? this.storedPolicy(r) : null;
+    return { mode, policy: stored ? { configuredBy: stored.configuredBy, configuredAt: stored.configuredAt } : null };
+  }
+
+  /** Lecture du fichier distant avant l'analyse ; une lecture impossible devient un problème lisible de l'analyse. */
+  private async snapshot(r: ConnectionRow): Promise<Snapshot | undefined> {
+    const remote = this.remoteOf(r);
+    if (!remote) return undefined;
+    try {
+      const problems = remoteProblems(remote);
+      if (problems.length) return { error: problems.join(' ') };
+      return await remoteGet(remote, this.secretOf(r));
+    } catch (e) {
+      return { error: this.scrub(r.id, errorMessages(e).join(' ')) };
+    }
+  }
+
+  async analyseAny(id: string, choices: SyncChoices = {}): Promise<ConnectorAnalysis> {
+    const r = this.row(id);
+    return this.analyseFull(id, choices, await this.snapshot(r)).public;
+  }
+
+  /** Application par politique : rien n'est écrit si une opération est sensible ou hors du périmètre accordé. */
+  async run(id: string): Promise<ConnectorPolicyRun> {
+    const r = this.row(id);
+    const stored = this.storedPolicy(r);
+    const snap = await this.snapshot(r);
+    const analysis = this.analyseFull(id, {}, snap).public;
+    const verdict = policyVerdict(analysis, stored ?? { mode: 'confirm' }, { network: r.transport === 'webdav', scopeCurrent: !!stored && stored.scope === this.scopeOf(r) });
+    if (!verdict.allowed) return { applied: false, reasons: verdict.reasons, analysis, sync: null };
+    const sync = await this.applyAny({ id, fingerprint: analysis.fingerprint }, 'policy');
+    return { applied: true, reasons: [], analysis, sync };
+  }
 
   /* ------------------------------------------------------------------------------ Connexions */
 
@@ -212,8 +463,13 @@ export class ConnectorService {
       projectName: project.name,
       kind: r.kind,
       label: r.label,
+      transport: r.transport ?? 'file',
       filePath: r.file_path,
-      fileName: basename(r.file_path),
+      fileName: fileNameOf(r.file_path),
+      remote: this.remoteOf(r),
+      hasSecret: this.boundSecret(r).state === 'ok',
+      secretToReEnter: this.boundSecret(r).state === 'other-address',
+      policy: this.policyOf(r),
       typeKey: spreadsheet?.typeKey ?? null,
       typeLabel,
       spreadsheet,
@@ -249,20 +505,28 @@ export class ConnectorService {
   }
 
   /** Contrôles communs à la création et à la modification d'une connexion. */
-  private validate(project: Project, kind: ConnectorKind, filePath: string, cfg: Config, selfId: string | null): void {
+  private validate(project: Project, kind: ConnectorKind, filePath: string, cfg: Config, selfId: string | null, remote: RemoteConfig | null = null): void {
     const issues: string[] = [];
-    if (!isAbsolute(filePath)) issues.push('Choisissez un fichier par son chemin complet.');
-    const ext = extname(filePath).toLowerCase();
+    if (remote) {
+      issues.push(...remoteProblems(remote));
+      if (kind === 'spreadsheet' && 'spreadsheet' in cfg && exchangeFormat(filePath) === 'xlsx' && !cfg.spreadsheet.sheet) {
+        issues.push('Classeur distant : nommez la feuille synchronisée (elle ne peut pas être lue avant la première analyse).');
+      }
+    } else if (!isAbsolute(filePath)) issues.push('Choisissez un fichier par son chemin complet.');
+    const ext = extname(pathPart(filePath)).toLowerCase();
     if (kind === 'spreadsheet' && !exchangeFormat(filePath)) issues.push(EXCHANGE_FORMAT_MESSAGE);
     if (kind === 'spreadsheet' && 'spreadsheet' in cfg && cfg.spreadsheet.sheet && exchangeFormat(filePath) !== 'xlsx') {
       issues.push('Le choix d’une feuille ne vaut que pour un classeur Excel (.xlsx) : retirez-le ou choisissez un classeur.');
     }
     if (kind === 'calendar' && ext !== '.ics') issues.push('L’agenda est un fichier iCalendar (extension .ics).');
-    if (isWithinDirectory(this.s.info.directory, filePath)) issues.push('Le fichier d’échange doit être hors du dossier de l’espace (celui-ci est géré par Project OS).');
+    if (!remote && isWithinDirectory(this.s.info.directory, filePath)) issues.push('Le fichier d’échange doit être hors du dossier de l’espace (celui-ci est géré par Project OS).');
     const same = this.s.db
-      .all<{ id: string; label: string; file_path: string }>('SELECT id, label, file_path FROM connector_connections WHERE archived_at IS NULL')
-      // Même fichier : chacun « dans » l'autre, selon la règle commune (chemin réel, casse sous Windows).
-      .find((c) => c.id !== selfId && isWithinDirectory(c.file_path, filePath) && isWithinDirectory(filePath, c.file_path));
+      .all<{ id: string; label: string; file_path: string; transport: string }>('SELECT id, label, file_path, transport FROM connector_connections WHERE archived_at IS NULL')
+      // Même fichier : chacun « dans » l'autre, selon la règle commune (chemin réel, casse sous Windows) ; même adresse distante.
+      .find((c) =>
+        c.id !== selfId &&
+        (remote ? c.transport === 'webdav' && c.file_path === filePath : c.transport !== 'webdav' && isWithinDirectory(c.file_path, filePath) && isWithinDirectory(filePath, c.file_path)),
+      );
     if (same) issues.push(`Ce fichier est déjà utilisé par la connexion « ${same.label} » : un fichier n’appartient qu’à une connexion.`);
     if (kind === 'spreadsheet') {
       if (!('spreadsheet' in cfg)) issues.push('Décrivez les correspondances du tableur d’échange.');
@@ -291,8 +555,8 @@ export class ConnectorService {
    * autre feuille si l'ordre des onglets change. Sans feuille choisie : la première du classeur existant, sinon le nom
    * par défaut d'un nouveau classeur ; classeur illisible : rien n'est choisi, l'analyse le demandera.
    */
-  private withSheet(cfg: Config, filePath: string): Config {
-    if (!('spreadsheet' in cfg) || cfg.spreadsheet.sheet || exchangeFormat(filePath) !== 'xlsx') return cfg;
+  private withSheet(cfg: Config, filePath: string, remote: RemoteConfig | null = null): Config {
+    if (remote || !('spreadsheet' in cfg) || cfg.spreadsheet.sheet || exchangeFormat(filePath) !== 'xlsx') return cfg;
     let sheet: string | null = null;
     try {
       const read = readExchange(filePath, false);
@@ -307,38 +571,56 @@ export class ConnectorService {
     projectId: string;
     kind: ConnectorKind;
     label: string;
-    filePath: string;
+    filePath?: string | undefined;
+    remote?: RemoteConfig | undefined;
     spreadsheet?: SpreadsheetConfig | undefined;
     calendar?: CalendarConfig | undefined;
   }): ConnectorSummary {
     const id = newId();
+    const remote = p.remote ?? null;
+    if (remote && p.filePath) throw new PosError('VALIDATION', 'Une connexion utilise un fichier local ou un serveur, pas les deux.');
+    if (!remote && !p.filePath) throw new PosError('VALIDATION', 'Choisissez le fichier d’échange, ou décrivez le serveur.');
+    // Seul un connecteur testé est choisi (R-26) : le catalogue en fait foi.
+    if (!connectorActivatable(remote ? 'webdav' : p.kind === 'spreadsheet' ? 'file-spreadsheet' : 'file-calendar')) {
+      throw new PosError('VALIDATION', 'Ce connecteur n’est pas encore testé : il ne peut pas être utilisé.');
+    }
+    const filePath = remote ? remote.url.trim() : p.filePath!;
+    const storedRemote = remote ? { ...remote, url: remote.url.trim() } : null;
     this.s.tx(() => {
       const project = this.s.projects.get(p.projectId);
       this.s.projects.assertWritable(project);
-      const cfg = this.withSheet(this.configOf(p.kind, p), p.filePath);
-      this.validate(project, p.kind, p.filePath, cfg, null);
+      const cfg = this.withSheet(this.configOf(p.kind, p), filePath, storedRemote);
+      this.validate(project, p.kind, filePath, cfg, null, storedRemote);
       const now = this.s.now();
       const who = this.s.actor.name;
       this.s.db.run(
-        `INSERT INTO connector_connections (id, project_id, kind, label, file_path, config, rev, created_at, created_by, updated_at, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+        `INSERT INTO connector_connections (id, project_id, kind, label, file_path, config, rev, created_at, created_by, updated_at, updated_by, transport, remote)
+         VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
         id,
         project.id,
         p.kind,
         p.label.trim(),
-        p.filePath,
+        filePath,
         JSON.stringify(cfg),
         now,
         who,
         now,
         who,
+        storedRemote ? 'webdav' : 'file',
+        storedRemote ? JSON.stringify(storedRemote) : null,
       );
       this.s.record({
         projectId: project.id,
         entityKind: CONNECTOR_ENTITY,
         entityId: id,
         action: 'created',
-        data: { ref: 'Connecteur', title: p.label.trim(), summary: `Connexion « ${p.label.trim()} » créée (${p.kind === 'spreadsheet' ? 'tableur d’échange' : 'agenda'} : ${basename(p.filePath)})`, config: cfg, filePath: p.filePath },
+        data: {
+          ref: 'Connecteur',
+          title: p.label.trim(),
+          summary: `Connexion « ${p.label.trim()} » créée (${p.kind === 'spreadsheet' ? 'tableur d’échange' : 'agenda'} : ${fileNameOf(filePath)}${storedRemote ? ` sur le serveur ${hostOf(filePath)}` : ''})`,
+          config: cfg,
+          filePath,
+        },
       });
     });
     return this.get(id);
@@ -349,11 +631,16 @@ export class ConnectorService {
     rev: number;
     label?: string | undefined;
     filePath?: string | undefined;
+    remote?: RemoteConfig | undefined;
     spreadsheet?: SpreadsheetConfig | undefined;
     calendar?: CalendarConfig | undefined;
   }): ConnectorSummary {
+    let dropSecret = false;
     this.s.tx(() => {
       const r = this.row(p.id);
+      if (r.transport === 'webdav' ? p.filePath !== undefined : p.remote !== undefined) {
+        throw new PosError('VALIDATION', 'Le transport d’une connexion ne change pas (fichier local ou serveur) : créez une nouvelle connexion.');
+      }
       requireRev(Number(r.rev), p.rev);
       if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée : elle ne se modifie plus.');
       const project = this.s.projects.get(r.project_id);
@@ -368,15 +655,20 @@ export class ConnectorService {
       if ('spreadsheet' in cfg && 'spreadsheet' in before && cfg.spreadsheet.typeKey !== before.spreadsheet.typeKey && this.lastSync(r.id, 'applied')) {
         throw new PosError('VALIDATION', 'Le type d’objet d’une connexion déjà synchronisée ne change pas : créez une nouvelle connexion.');
       }
-      const filePath = p.filePath ?? r.file_path;
+      const remote = p.remote ? { ...p.remote, url: p.remote.url.trim() } : this.remoteOf(r);
+      const previousRemote = this.remoteOf(r);
+      // Le secret ne suit jamais un changement d'hôte (ou d'identifiant) sans être ressaisi (revue du moment C, m2).
+      dropSecret = !!previousRemote && !!remote && (originOf(previousRemote.url) !== originOf(remote.url) || (previousRemote.username ?? '') !== (remote.username ?? ''));
+      const filePath = remote ? remote.url : (p.filePath ?? r.file_path);
       const label = p.label?.trim() ?? r.label;
-      cfg = this.withSheet(cfg, filePath);
-      this.validate(project, r.kind, filePath, cfg, r.id);
+      cfg = this.withSheet(cfg, filePath, remote);
+      this.validate(project, r.kind, filePath, cfg, r.id, remote);
       this.s.db.run(
-        'UPDATE connector_connections SET label = ?, file_path = ?, config = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?',
+        'UPDATE connector_connections SET label = ?, file_path = ?, config = ?, remote = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?',
         label,
         filePath,
         JSON.stringify(cfg),
+        remote ? JSON.stringify(remote) : null,
         this.s.now(),
         this.s.actor.name,
         r.id,
@@ -389,6 +681,7 @@ export class ConnectorService {
         filePath !== r.file_path ? 'fichier' : null,
         JSON.stringify(cfg) !== JSON.stringify(before) ? 'correspondances' : null,
         droppedValueMappings ? 'correspondances de valeurs de l’ancien type retirées' : null,
+        dropSecret && this.storedSecret(r.id) !== null ? 'serveur ou identifiant changé : secret effacé du coffre, à ressaisir' : null,
       ].filter(Boolean);
       this.s.record({
         projectId: r.project_id,
@@ -398,6 +691,13 @@ export class ConnectorService {
         data: { ref: 'Connecteur', title: label, summary: `Connexion « ${label} » modifiée${what.length ? ` (${what.join(', ')})` : ''}`, config: cfg, filePath },
       });
     });
+    if (dropSecret) {
+      try {
+        this.secrets.delete(`connectors/${p.id}`);
+      } catch {
+        /* coffre illisible : le secret n'est plus utilisé avec la nouvelle adresse */
+      }
+    }
     return this.get(p.id);
   }
 
@@ -424,6 +724,11 @@ export class ConnectorService {
         data: { ref: 'Connecteur', title: r.label, summary: `Connexion « ${r.label} » retirée — motif : « ${p.reason.trim()} » (objets, fichier et historique conservés)`, reason: p.reason.trim() },
       });
     });
+    try {
+      this.secrets.delete(`connectors/${p.id}`);
+    } catch {
+      /* coffre illisible : la connexion reste retirée, le secret ne sert plus */
+    }
     return this.get(p.id);
   }
 
@@ -473,8 +778,12 @@ export class ConnectorService {
 
   /* ------------------------------------------------------------------------------------ Analyse */
 
-  private analyseFull(id: string, choices: SyncChoices): Analysis {
+  private analyseFull(id: string, choices: SyncChoices, snap?: Snapshot): Analysis {
     const conn = this.row(id);
+    const remote = conn.transport === 'webdav';
+    if (remote && !snap) throw new PosError('INTERNAL', 'Connexion réseau : le fichier distant doit être lu avant l’analyse.');
+    const snapError = snap && 'error' in snap ? snap.error : null;
+    const snapBytes = snap && !('error' in snap) ? snap.bytes : null;
     if (conn.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée : elle ne se synchronise plus.');
     const project = this.s.projects.get(conn.project_id);
     const def = this.s.projects.methodOf(project);
@@ -484,10 +793,10 @@ export class ConnectorService {
     const first = !lastApplied;
     const cfg = this.config(conn);
     const summary = this.summary(conn);
-    const fileName = basename(conn.file_path);
+    const fileName = fileNameOf(conn.file_path);
     const writable = project.status === 'active';
     // Contrôle refait à chaque analyse (donc à chaque application) : le dossier a pu changer depuis la création.
-    const insideWorkspace = isWithinDirectory(this.s.info.directory, conn.file_path)
+    const insideWorkspace = !remote && isWithinDirectory(this.s.info.directory, conn.file_path)
       ? ['Le fichier d’échange se trouve désormais dans le dossier de l’espace (lien ou dossier déplacé) : rien n’est écrit. Choisissez un fichier hors de l’espace.']
       : [];
     let result: Analysis;
@@ -503,7 +812,9 @@ export class ConnectorService {
         problems.push('Choisissez la feuille synchronisée du classeur (« Modifier » la connexion) : sans elle, un changement d’ordre des onglets ferait synchroniser une autre feuille.');
       } else {
         try {
-          file = readExchange(conn.file_path, !first, config.sheet, [config.idColumn, ...config.fields.map((f) => f.column)]);
+          const expected = [config.idColumn, ...config.fields.map((f) => f.column)];
+          if (snapError) problems.push(snapError);
+          else file = remote ? readExchangeBytes(snapBytes, format, !first, config.sheet, expected) : readExchange(conn.file_path, !first, config.sheet, expected);
         } catch (e) {
           problems.push(...errorMessages(e));
         }
@@ -596,7 +907,8 @@ export class ConnectorService {
       if (!writable) problems.push('Ce projet est clôturé ou archivé : il est consultable mais plus modifiable, la synchronisation est impossible.');
       let bytes: Uint8Array | null = null;
       try {
-        bytes = readBytes(conn.file_path);
+        if (snapError) problems.push(snapError);
+        else bytes = remote ? snapBytes : readBytes(conn.file_path);
       } catch (e) {
         problems.push(...errorMessages(e));
       }
@@ -647,6 +959,19 @@ export class ConnectorService {
         },
       };
     }
+    // Première synchronisation d'une connexion réseau : l'hôte et l'envoi hors du poste sont rappelés avant confirmation (m3).
+    if (remote && result.public.problems.length === 0) {
+      const endpoint = checkEndpoint(conn.file_path, this.remoteOf(conn)?.allowInsecure ?? false);
+      const notice = serverNotice({
+        host: endpoint.host ?? conn.file_path,
+        loopback: endpoint.loopback,
+        insecure: endpoint.insecure,
+        first: result.public.first,
+        lastOrigin: lastApplied ? parseJson<{ origin?: string | null }>(lastApplied.details, {}).origin ?? null : null,
+        origin: originOf(conn.file_path),
+      });
+      if (notice) result.public.warnings.unshift(notice);
+    }
     const { fingerprint: _omit, connection: _c, ...shown } = result.public;
     result.public.fingerprint = checksumOf({
       shown,
@@ -659,26 +984,102 @@ export class ConnectorService {
     return result;
   }
 
+  /** Analyse d'une connexion à un fichier local (synchrone) ; une connexion réseau passe par `analyseAny`. */
   analyse(id: string, choices: SyncChoices = {}): ConnectorAnalysis {
     return this.analyseFull(id, choices).public;
   }
 
   /* -------------------------------------------------------------------------------- Application */
 
-  apply(p: { id: string; fingerprint: string; choices?: SyncChoices | undefined; confirmDecisionsTaken?: boolean | undefined }): ConnectorSyncDetail {
-    const a = this.analyseFull(p.id, p.choices ?? {});
+  /** Application confirmée (défaut) ou par politique, quel que soit le transport. */
+  async applyAny(p: ApplyParams, mode: 'confirmed' | 'policy' = 'confirmed'): Promise<ConnectorSyncDetail> {
+    const conn = this.row(p.id);
+    if (conn.transport !== 'webdav') return this.applyCore(p, { mode });
+    return this.applyRemote(p, conn, mode);
+  }
+
+  /** Application confirmée d'une connexion à un fichier local. */
+  apply(p: ApplyParams): ConnectorSyncDetail {
+    return this.applyCore(p, { mode: 'confirmed' });
+  }
+
+  /**
+   * Application distante en deux temps (voir l'en-tête) : passage à blanc, PUT conditionnel, application refaite et
+   * comparée ; un échec après le PUT remet la version précédente sur le serveur (ou trace pourquoi c'est impossible).
+   */
+  private async applyRemote(p: ApplyParams, conn: ConnectionRow, mode: 'confirmed' | 'policy'): Promise<ConnectorSyncDetail> {
+    if (this.inFlight.has(conn.id)) throw new PosError('CONFLICT', 'Une synchronisation de cette connexion est déjà en cours : attendez sa fin, puis relancez l’analyse.');
+    this.inFlight.add(conn.id);
+    try {
+      const remote = this.remoteOf(conn)!;
+      const secret = this.secretOf(conn);
+      const snap = await this.snapshot(conn);
+      let dry: DryRun | null = null;
+      try {
+        this.applyCore(p, { mode, snapshot: snap!, dryRun: true });
+      } catch (e) {
+        if (!(e instanceof DryRun)) throw e;
+        dry = e;
+      }
+      if (!dry || !snap || 'error' in snap) throw new PosError('INTERNAL', 'Préparation de la synchronisation distante impossible : rien n’a été modifié.');
+      let writtenEtag: string | null = null;
+      if (dry.content) {
+        try {
+          writtenEtag = await remotePut(remote, secret, dry.content, snap);
+        } catch (e) {
+          // Rien n'a été écrit sur le serveur ni dans le projet : l'échec est tracé avec sa cause.
+          this.recordFailure(dry.analysis, newId(), errorMessages(e).join(' ; '), null, this.howOf(conn, mode));
+          throw e;
+        }
+      }
+      try {
+        return this.applyCore(p, { mode, snapshot: snap, expectContent: dry.content, stamp: dry.stamp, deferFailure: true });
+      } catch (e) {
+        // Tout échec après le PUT (analyse changée, écriture du noyau refusée…) : remise en état du fichier distant.
+        const deferred = e instanceof DeferredFailure ? e : null;
+        const error = deferred ? deferred.error : e;
+        const analysis = deferred?.analysis ?? dry.analysis;
+        const syncId = deferred?.syncId ?? newId();
+        const previousCopy = deferred?.previousCopy ?? null;
+        const cause = errorMessages(error).join(' ; ');
+        const why = dry.content ? await remoteRestore(remote, secret, snap, dry.content, writtenEtag) : null;
+        if (!why) {
+          if (previousCopy) rmSync(dirname(previousCopy), { recursive: true, force: true });
+          this.recordFailure(analysis, syncId, cause, null, this.howOf(conn, mode));
+          throw PosError.is(error) ? error : new PosError('INTERNAL', `La synchronisation a échoué : ${cause}. Rien n’a été modifié.`);
+        }
+        const message = `La synchronisation a échoué après l’écriture du fichier distant : ${cause}. Project OS n’a pas été modifié, mais le fichier « ${fileNameOf(conn.file_path)} » ${snap.bytes ? 'a été réécrit' : 'a été créé'} sur le serveur et ${why}${previousCopy ? ` ; la version précédente est conservée dans l’espace : ${this.relativeCopy(previousCopy)}` : ''}.`;
+        this.recordFailure(analysis, syncId, message, { fileAfter: sha256(dry.content!), previousCopy: previousCopy ? this.relativeCopy(previousCopy) : null }, this.howOf(conn, mode));
+        throw new PosError('INTERNAL', message);
+      }
+    } finally {
+      this.inFlight.delete(conn.id);
+    }
+  }
+
+  private applyCore(p: ApplyParams, io: ApplyIo): ConnectorSyncDetail {
+    const a = this.analyseFull(p.id, p.choices ?? {}, io.snapshot);
     const pub = a.public;
     if (pub.problems.length) throw new PosError('VALIDATION', 'La synchronisation ne peut pas être appliquée.', pub.problems.map((message) => ({ message })));
     if (pub.fingerprint !== p.fingerprint) {
       throw new PosError('CONFLICT', 'Le fichier, les objets du projet ou la connexion ont changé depuis l’analyse : rien n’a été modifié. Vérifiez la nouvelle analyse puis confirmez à nouveau.');
     }
-    if (pub.decisionsTaken > 0 && p.confirmDecisionsTaken !== true) {
+    const stored = this.storedPolicy(a.conn);
+    if (io.mode === 'policy') {
+      // Défense en profondeur : la politique est revérifiée sur l'analyse exactement appliquée.
+      const verdict = policyVerdict(pub, stored ?? { mode: 'confirm' }, { network: a.conn.transport === 'webdav', scopeCurrent: !!stored && stored.scope === this.scopeOf(a.conn) });
+      if (!verdict.allowed) throw new PosError('VALIDATION', 'La politique de la connexion n’autorise pas cette synchronisation : confirmez-la après analyse.', verdict.reasons.map((message) => ({ message })));
+    } else if (pub.decisionsTaken > 0 && p.confirmDecisionsTaken !== true) {
       throw new PosError('VALIDATION', `${pub.decisionsTaken} décision(s) arrivent dans un état terminé : cochez la confirmation distincte avant d’appliquer. Rien n’a été modifié.`);
     }
+    const remote = a.conn.transport === 'webdav';
+    const stamp = io.stamp ?? this.s.now();
     const syncId = newId();
     const decisionConfirmation = pub.decisionsTaken > 0 ? { count: pub.decisionsTaken, confirmedBy: this.s.actor.name, confirmedAt: this.s.now() } : null;
-    const backupAbs = join(this.s.info.directory, 'files', 'connectors', a.conn.id, backupFileName(syncId, a.conn.file_path));
+    const backupAbs = join(this.s.info.directory, 'files', 'connectors', a.conn.id, backupFileName(syncId, pathPart(a.conn.file_path)));
+    const policyApplied = io.mode === 'policy' && stored ? { configuredBy: stored.configuredBy, configuredAt: stored.configuredAt } : null;
     let written: ReturnType<typeof writeExchange> | null = null;
+    let remoteCopy: string | null = null;
     try {
       this.s.tx(() => {
         const rows = a.sheet ? this.applySheet(a, syncId) : this.applyCalendar(a, syncId);
@@ -687,7 +1088,7 @@ export class ConnectorService {
         // Le fichier, en dernier.
         let fileAfter: string | null = null;
         let previousCopy: string | null = null;
-        const rendered = a.sheet ? this.sheetContent(a, rows as PlannedSheetRow[]) : null;
+        const rendered = a.sheet ? this.sheetContent(a, rows as PlannedSheetRow[], new Date(stamp)) : null;
         if (rendered && (rendered.blocked.length || rendered.blockedRows.length)) {
           const sheetName = a.sheet!.file?.workbook?.sheet ?? '';
           throw new PosError('VALIDATION', 'La synchronisation ne peut pas être appliquée.', [
@@ -698,11 +1099,30 @@ export class ConnectorService {
         if (rendered && rendered.note !== (a.encodingNote ?? null)) {
           throw new PosError('CONFLICT', `L’encodage du fichier réécrit diffère de celui annoncé par l’analyse${rendered.note ? ` (${rendered.note})` : ''} : rien n’a été modifié. Relancez l’analyse.`);
         }
-        const content = a.sheet ? (rendered?.bytes ?? null) : new TextEncoder().encode(a.calendar!.ics(this.s.now()));
-        if (content !== null && (a.calendar ? !pub.nothingToDo : true)) {
-          written = writeExchange(a.conn.file_path, content, a.fileSha, backupAbs);
-          fileAfter = written.sha256;
-          previousCopy = written.previousCopy ? this.relativeCopy(written.previousCopy) : null;
+        const content = a.sheet ? (rendered?.bytes ?? null) : new TextEncoder().encode(a.calendar!.ics(stamp));
+        const toWrite = content !== null && (a.calendar ? !pub.nothingToDo : true) ? content : null;
+        if (io.dryRun) throw new DryRun(toWrite, a, stamp);
+        if (toWrite !== null) {
+          if (remote) {
+            // Le fichier distant a déjà été écrit (PUT conditionnel) : il doit être exactement ce contenu.
+            if (!io.expectContent || !sameBytes(toWrite, io.expectContent)) {
+              throw new PosError('CONFLICT', 'Le projet a changé pendant l’écriture du fichier distant : rien n’a été modifié dans le projet. Relancez l’analyse.');
+            }
+            const before = io.snapshot && !('error' in io.snapshot) ? io.snapshot.bytes : null;
+            if (before) {
+              mkdirSync(dirname(backupAbs), { recursive: true });
+              writeFileSync(backupAbs, before);
+              remoteCopy = backupAbs;
+              previousCopy = this.relativeCopy(backupAbs);
+            }
+            fileAfter = sha256(toWrite);
+          } else {
+            written = writeExchange(a.conn.file_path, toWrite, a.fileSha, backupAbs);
+            fileAfter = written.sha256;
+            previousCopy = written.previousCopy ? this.relativeCopy(written.previousCopy) : null;
+          }
+        } else if (remote && io.expectContent) {
+          throw new PosError('CONFLICT', 'Le projet a changé pendant l’écriture du fichier distant : rien n’a été modifié dans le projet. Relancez l’analyse.');
         }
         this.insertSync({
           id: syncId,
@@ -712,14 +1132,16 @@ export class ConnectorService {
           by_name: this.s.actor.name,
           outcome: 'applied',
           error: null,
-          file_name: basename(a.conn.file_path),
+          file_name: fileNameOf(a.conn.file_path),
           file_before: a.fileSha,
           file_after: fileAfter ?? a.fileSha,
           previous_copy: previousCopy,
           counts: JSON.stringify(counts),
           pending_conflicts: pending,
-          details: JSON.stringify({ rows: rows.map(publicRow), warnings: pub.warnings }),
+          details: JSON.stringify({ rows: rows.map(publicRow), warnings: pub.warnings, origin: remote ? originOf(a.conn.file_path) : null }),
           decision_confirmation: decisionConfirmation ? JSON.stringify(decisionConfirmation) : null,
+          mode: io.mode,
+          policy: policyApplied ? JSON.stringify(policyApplied) : null,
         });
         this.s.record({
           projectId: a.project.id,
@@ -729,16 +1151,23 @@ export class ConnectorService {
           data: {
             ref: 'Connecteur',
             title: a.conn.label,
-            summary: this.summaryText(a, counts, pending) + (decisionConfirmation ? ` — dont ${decisionConfirmation.count} décision(s) arrivant dans un état terminé, confirmation distincte de ${decisionConfirmation.confirmedBy}` : ''),
+            summary:
+              this.summaryText(a, counts, pending) +
+              (decisionConfirmation ? ` — dont ${decisionConfirmation.count} décision(s) arrivant dans un état terminé, confirmation distincte de ${decisionConfirmation.confirmedBy}` : '') +
+              (policyApplied ? ` — appliquée sans confirmation selon la politique configurée par ${policyApplied.configuredBy} le ${policyApplied.configuredAt.slice(0, 10)}` : ''),
             connectionId: a.conn.id,
             counts,
             fileBefore: a.fileSha,
             fileAfter,
+            mode: io.mode,
           },
           correlationId: syncId,
         });
       });
     } catch (e) {
+      if (e instanceof DryRun) throw e;
+      if (io.deferFailure) throw new DeferredFailure(e, a, syncId, remoteCopy);
+      if (remoteCopy) rmSync(dirname(remoteCopy), { recursive: true, force: true });
       // Le fichier n'a été renommé que si tout le reste a réussi ; si la validation de la transaction échoue ensuite,
       // la version précédente est remise en place.
       const w = written as ReturnType<typeof writeExchange> | null;
@@ -747,11 +1176,11 @@ export class ConnectorService {
       if (w && restoreError) {
         // Le fichier a été réécrit et n'a pas pu être remis en place (NOUVEAU-J2-3) : le dire exactement, et tracer
         // l'empreinte écrite et la copie de la version précédente.
-        const message = `La synchronisation a échoué après l’écriture du fichier : ${cause}. Project OS n’a pas été modifié, mais le fichier « ${basename(a.conn.file_path)} » ${w.previousCopy ? 'a été réécrit' : 'a été créé'} et ${restoreError}.`;
-        this.recordFailure(a, syncId, message, { fileAfter: w.sha256, previousCopy: w.previousCopy ? this.relativeCopy(w.previousCopy) : null });
+        const message = `La synchronisation a échoué après l’écriture du fichier : ${cause}. Project OS n’a pas été modifié, mais le fichier « ${fileNameOf(a.conn.file_path)} » ${w.previousCopy ? 'a été réécrit' : 'a été créé'} et ${restoreError}.`;
+        this.recordFailure(a, syncId, message, { fileAfter: w.sha256, previousCopy: w.previousCopy ? this.relativeCopy(w.previousCopy) : null }, this.howOf(a.conn, io.mode));
         throw new PosError('INTERNAL', message);
       }
-      this.recordFailure(a, syncId, cause);
+      this.recordFailure(a, syncId, cause, null, this.howOf(a.conn, io.mode));
       if (PosError.is(e)) throw e;
       throw new PosError('INTERNAL', `La synchronisation a échoué : ${cause}. Rien n’a été modifié.`);
     }
@@ -759,7 +1188,7 @@ export class ConnectorService {
   }
 
   private summaryText(a: Analysis, c: ConnectorSyncCounts, pending: number): string {
-    const file = basename(a.conn.file_path);
+    const file = fileNameOf(a.conn.file_path);
     if (a.calendar) return `Agenda « ${a.conn.label} » exporté dans « ${file} » : ${a.public.file.dataRows} événement(s), ${c.toFile} changement(s)`;
     return (
       `Synchronisation « ${a.conn.label} » (${file}) : ${c.toProject} ligne(s) reportée(s) dans le projet, ${c.toFile} dans le fichier, ` +
@@ -771,7 +1200,7 @@ export class ConnectorService {
   private applySheet(a: Analysis, syncId: string): PlannedSheetRow[] {
     const { conn, sheet } = a;
     const label = conn.label;
-    const fileName = basename(conn.file_path);
+    const fileName = fileNameOf(conn.file_path);
     const created = new Map<string, Item>();
     for (const row of sheet!.rows) {
       const op = row.op;
@@ -841,13 +1270,13 @@ export class ConnectorService {
   }
 
   /** Octets du tableur après application, `null` si le fichier ne change pas. */
-  private sheetContent(a: Analysis, rows: PlannedSheetRow[]): RenderedSheet | null {
+  private sheetContent(a: Analysis, rows: PlannedSheetRow[], mtime: Date): RenderedSheet | null {
     const { sheet } = a;
     if (!rows.some((r) => r.fileOp) && sheet!.file) return null;
     const items = this.s.items.list({ projectId: a.project.id, includeDeleted: true });
     const byId = new Map(items.map((i) => [i.id, i]));
     const format = exchangeFormat(a.conn.file_path) ?? 'csv';
-    return this.renderSheet(a.def, sheet!.type, sheet!.config, format, sheet!.file, rows, items, (r) => (r.itemId ? byId.get(r.itemId) ?? null : null));
+    return this.renderSheet(a.def, sheet!.type, sheet!.config, format, sheet!.file, rows, items, (r) => (r.itemId ? byId.get(r.itemId) ?? null : null), mtime);
   }
 
   /**
@@ -864,12 +1293,13 @@ export class ConnectorService {
     rows: PlannedSheetRow[],
     items: Item[],
     itemFor: (r: PlannedSheetRow) => Item | null,
+    mtime: Date = new Date(),
   ): RenderedSheet {
     const out = buildSheetFile({ table: file?.table ?? null, config, ctx: { def, type, items, valueMappings: config.valueMappings }, rows, itemFor, eol: file?.eol ?? '\r\n' });
     if (format === 'xlsx') {
       // Lignes vidées : seulement celles retirées sur choix explicite (NOUVEAU-D-4).
       const removed = rows.filter((r) => r.fileOp?.kind === 'remove' && r.fileIndex !== null).map((r) => file!.table.rows[r.fileIndex!]!.line);
-      const w = renderWorkbook(file, out.parts, config.sheet ?? DEFAULT_SHEET_NAME, removed);
+      const w = renderWorkbook(file, out.parts, config.sheet ?? DEFAULT_SHEET_NAME, removed, mtime);
       return { bytes: w.bytes, converted: false, note: null, blocked: w.blocked, blockedRows: w.blockedRows, cleared: w.cleared, tables: w.tables, appended: w.appended };
     }
     return { ...encodeExchange(sheetText(out.parts, file?.delimiter ?? ';'), file), blocked: [], blockedRows: [], cleared: [], tables: 0, appended: 0 };
@@ -895,8 +1325,8 @@ export class ConnectorService {
 
   private insertSync(r: SyncRow): void {
     this.s.db.run(
-      `INSERT INTO connector_syncs (id, connection_id, project_id, at, by_name, outcome, error, file_name, file_before, file_after, previous_copy, counts, pending_conflicts, details, decision_confirmation)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO connector_syncs (id, connection_id, project_id, at, by_name, outcome, error, file_name, file_before, file_after, previous_copy, counts, pending_conflicts, details, decision_confirmation, mode, policy)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       r.id,
       r.connection_id,
       r.project_id,
@@ -912,6 +1342,8 @@ export class ConnectorService {
       r.pending_conflicts,
       r.details,
       r.decision_confirmation,
+      r.mode,
+      r.policy,
     );
   }
 
@@ -920,7 +1352,14 @@ export class ConnectorService {
     return relative(this.s.info.directory, path).split('\\').join('/');
   }
 
-  private recordFailure(a: Analysis, syncId: string, cause: string, file: { fileAfter: string; previousCopy: string | null } | null = null): void {
+  private recordFailure(
+    a: Analysis,
+    syncId: string,
+    cause: string,
+    file: { fileAfter: string; previousCopy: string | null } | null = null,
+    how: { mode: 'confirmed' | 'policy'; policy: { configuredBy: string; configuredAt: string } | null } = { mode: 'confirmed', policy: null },
+  ): void {
+    cause = this.scrub(a.conn.id, cause);
     try {
       this.s.tx(() => {
         this.insertSync({
@@ -931,7 +1370,7 @@ export class ConnectorService {
           by_name: this.s.actor.name,
           outcome: 'failed',
           error: cause,
-          file_name: basename(a.conn.file_path),
+          file_name: fileNameOf(a.conn.file_path),
           file_before: a.fileSha,
           file_after: file?.fileAfter ?? null,
           previous_copy: file?.previousCopy ?? null,
@@ -939,15 +1378,17 @@ export class ConnectorService {
           pending_conflicts: 0,
           details: JSON.stringify({ rows: a.public.rows, warnings: a.public.warnings }),
           decision_confirmation: null,
+          mode: how.mode,
+          policy: how.policy ? JSON.stringify(how.policy) : null,
         });
         this.s.record({
           projectId: a.project.id,
           entityKind: CONNECTOR_SYNC_ENTITY,
           entityId: syncId,
           action: 'created',
-          data: { ref: 'Connecteur', title: a.conn.label, summary: file
-              ? `Synchronisation « ${a.conn.label} » échouée : Project OS inchangé, mais le fichier « ${basename(a.conn.file_path)} » ${file.previousCopy ? 'réécrit' : 'créé'} n’a pas pu être remis en état — ${cause}`
-              : `Synchronisation « ${a.conn.label} » échouée, rien n’a été modifié : ${cause}`, connectionId: a.conn.id, error: cause },
+          data: { ref: 'Connecteur', title: a.conn.label, summary: (file
+              ? `Synchronisation « ${a.conn.label} » échouée : Project OS inchangé, mais le fichier « ${fileNameOf(a.conn.file_path)} » ${file.previousCopy ? 'réécrit' : 'créé'} n’a pas pu être remis en état — ${cause}`
+              : `Synchronisation « ${a.conn.label} » échouée, rien n’a été modifié : ${cause}`) + (how.policy ? ` — application par la politique configurée par ${how.policy.configuredBy} le ${how.policy.configuredAt.slice(0, 10)}` : ''), connectionId: a.conn.id, error: cause, mode: how.mode },
           correlationId: syncId,
         });
       });
@@ -974,6 +1415,8 @@ export class ConnectorService {
       previousCopy: r.previous_copy,
       counts: parseJson(r.counts, EMPTY_COUNTS),
       decisionConfirmation: parseJson(r.decision_confirmation ?? 'null', null),
+      mode: r.mode ?? 'confirmed',
+      policy: parseJson(r.policy ?? 'null', null),
     };
   }
 
