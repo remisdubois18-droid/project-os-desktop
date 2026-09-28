@@ -74,6 +74,12 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   root réussi ; **R3-N-1** : des accords donnés à une version non signée sont repris par un détour (version sans code
   signée par une clé neuve, puis code signé par la même clé) ; relance 4 courte (correctif esquissé de deux lignes).
 
+- **L** (relance 3, tête `702f4e2`) : revue `revues/2026-09-28-moment-C-relance3-L.md` : « à corriger avant
+  intégration » ; R2-L-1 à R2-L-7, `CONNECTORS_FORMATS` et destination d'export corrigés et prouvés (mutations) ; aucun
+  chevauchement ; `npm run verify` vert (1 007 tests, 55 e2e) ; **R3-L-1** (régression de la relance 3) : l'exemption des
+  parties `Basic/`, `Scripts/`… filtre aussi la détection et le retrait des métadonnées de parties lisibles ; relance 4
+  courte.
+
 ## Non vérifié
 
 Windows et macOS ; `safeStorage` réel ; serveurs WebDAV et API de fournisseurs réels ; ouverture réelle des formats ;
