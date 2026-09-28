@@ -771,3 +771,13 @@ séparé (non remesuré par L).
 
 **Questions** : aucune.
 
+## Mission 2 — relance 5
+
+### 2026-09-28T20:37Z — LIV-20260928-2035-L reçu
+- **LIV-20260928-2035-L reçu** le 2026-09-28 à 20:37Z : revue du moment C de la relance 4 (`ee73e78`), trois préalables
+  (M2R4-L-1 à M2R4-L-3) dans un commit à part, poussé d'abord ; suite d'EC-49 ensuite.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `eb4d777`).
+- Correction d'exactitude (remarque de la revue) : le compte rendu de la relance 4 citait le dernier commit `ee73e78`
+  (fiche seulement) ; les commits `d9c5328` et précédents de cette relance touchaient aussi `src/core/formats/documents.ts`,
+  `docs/formats/MATRICE.md` et trois fichiers de tests (`formats-robustesse-2`, `-3`, `-4`).
+
