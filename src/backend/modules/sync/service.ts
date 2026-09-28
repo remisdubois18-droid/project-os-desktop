@@ -55,6 +55,31 @@ interface PointRow {
 
 type FetchFn = Parameters<typeof boundedFetch>[0];
 
+/** Littéraux de boucle locale acceptés en http (revue M2R1-K-2) : jamais un nom `*.localhost`, envoyé au résolveur. */
+export function isLiteralLoopback(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  return h === 'localhost' || h === '[::1]' || h === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
+}
+
+export const POINT_HTTPS_REQUIRED = 'HTTPS exigé hors de ce poste : le jeton ne part jamais en clair (http seulement vers localhost, 127.x.x.x ou [::1]).';
+
+/**
+ * Contrôle de l'adresse du point (M2-K-2, M2R1-K-2, M2R1-K-3) : règles communes de `checkEndpoint` (M, lecture seule),
+ * puis http seulement vers un littéral de boucle locale, avec un message propre au point.
+ */
+export function checkPointEndpoint(url: string): ReturnType<typeof checkEndpoint> {
+  const c = checkEndpoint(url, true);
+  const problems = [...c.problems];
+  let hostname = '';
+  try {
+    hostname = new URL(url.trim()).hostname;
+  } catch {
+    /* déjà signalé par checkEndpoint */
+  }
+  if (c.url && c.insecure && !isLiteralLoopback(hostname)) problems.push(POINT_HTTPS_REQUIRED);
+  return { ...c, loopback: c.loopback && isLiteralLoopback(hostname), ok: problems.length === 0, problems };
+}
+
 export class SyncService {
   constructor(
     private readonly s: WorkspaceSession,
@@ -99,7 +124,7 @@ export class SyncService {
         ? {
             url: p.url,
             profile: p.profile,
-            destination: destinationLabel(checkEndpoint(p.url)),
+            destination: destinationLabel(checkPointEndpoint(p.url)),
             updatedAt: p.updated_at,
             updatedBy: p.updated_by,
           }
@@ -112,8 +137,8 @@ export class SyncService {
 
   configure(url: string, profile: SyncHostingProfile): SyncStatus {
     this.requireTeam();
-    // HTTPS toujours exigé hors de la boucle locale (M2-K-2) : aucun accord « liaison non chiffrée ».
-    const check = checkEndpoint(url, false);
+    // HTTPS toujours exigé hors de la boucle locale (M2-K-2, M2R1-K-2) : aucun accord « liaison non chiffrée ».
+    const check = checkPointEndpoint(url);
     if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.', check.problems.map((message) => ({ path: 'url', message })));
     const before = this.point();
     this.s.tx(() => {
@@ -173,7 +198,7 @@ export class SyncService {
     this.requireTeam();
     const p = this.point();
     if (!p) throw new PosError('VALIDATION', 'Aucune adresse de point configurée.');
-    const check = checkEndpoint(p.url, false);
+    const check = checkPointEndpoint(p.url);
     if (!check.ok || !check.url) return { ok: false, message: check.problems.join(' '), protocol: null, clockOffsetMs: null };
     const bound = readBoundSecret(this.secrets.get(this.secretKey), originOf(check.url));
     if (bound.state === 'other-address') return { ok: false, message: SECRET_OTHER_ADDRESS, protocol: null, clockOffsetMs: null };
