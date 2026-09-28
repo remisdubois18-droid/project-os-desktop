@@ -578,3 +578,48 @@ répondue.
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `fe12dcf` : K et M intégrés, borne de `readSheet`).
 - Reste à faire : M2-L-1 à M2-L-11 (M2-L-7 : fichier de N, transmis par la coordination, non modifié par L).
 
+### 2026-09-28T14:27Z — Relance 1 de la mission 2 : compte rendu
+Commits `…f6a1065` sur `claude/chantier-l-formats` (base : fusion `fe12dcf`).
+
+- **M2-L-1** : tout nom `_pos.` du modèle (toute casse, entités décodées) est retiré du classeur produit et signalé
+  (remarque) à l'inspection ; relecture par découpe linéaire sur les textes fixes (`extractValue`), plus aucun motif
+  construit. Tests : 3 variantes du nom planté, 30 emplacements accolés sur 5 000 caractères < 200 ms, API (aucune
+  divergence, projet intact).
+- **M2-L-2** : ODS : borne du total des cellules lues (`MAX_ODS_CELLS` = 2 000 000, refus `VALIDATION` en français) ;
+  XLSX : `readSheet` appelé avec `maxCells`, et borne du classeur entier pour un modèle (`TEMPLATE_MAX_CELLS` =
+  1 000 000) ; `src/core/imports/xlsx.ts` non modifié. Tests : bombe ODS (aperçu), XLSX de 20 000 lignes en `XFD`.
+- **M2-L-3** : toute action `ppaction://` hors navigation (`hlinkshowjump`, `hlinksldjump`, `customshow`,
+  `noaction`), au clic comme au survol, et `p:control` : contenu actif (détecteur unique, toutes les parties XML de la
+  présentation). Tests : programme, macro, `ole`, navigation (témoin), contrôle, API (import refusé), objet lié du corpus.
+  **Non démontré par une extension** : sur l'assemblage, le manifeste de N n'accepte que `.docx, .dotx, .odt, .ott`
+  (`src/core/extensions/manifest.ts:56`) : une présentation y est refusée pour son format (`template_format`) avant tout
+  contrôle du contenu actif ; à reprendre quand N passera à `templateExtensions()`.
+- **M2-L-4** : parties XML du classeur analysées sur leur contenu (SpreadsheetML transitoire et strict), noms définis
+  compris. Tests par l'adaptateur : feuille hors `xl/worksheets/`, liaison hors `xl/externalLinks/`, nom défini DDE.
+- **M2-L-5** : XLSX : ligne remplie au sens de l'écrivain (`<f>`, `<is>`, `<v>` non vide) ; ODS : valeur enregistrée
+  ou formule comptent, formule dans la ligne de liste refusée (la limite déclarée devient vraie). Tests par format, API.
+- **M2-L-6** : `x15ac:absPath` (élément retiré), `fileSharing/@userName`, noms des révisions partagées (`headers`,
+  `users`) ; auteurs des commentaires et personnes reconnus par l'élément racine. Tests (dont `xl/comments/comment1.xml`).
+- **M2-L-7** : fichier de N non modifié ; `extensions-formats.test.ts` vert sur cette branche (liste fixe de N, voir M2-L-3).
+- **M2-L-8** : `tests/unit/formats-robustesse.test.ts` (28 tests) ; mutations rejouées par L : M5, M10, M16, M31, borne
+  ODS, `absPath` **détectées** ; M23, M28 à M30, M32 à M34 couvertes par des tests dédiés ; code mort `outsideRow` du
+  filtre XLSX retiré (M12).
+- **M2-L-9** : plus de `Math.max(...)` ni de parcours récursif des lignes (un seul parcours de la feuille) ; profondeur
+  DrawingML bornée à 256 niveaux (refus français, mesuré sans récursion) ; cellule à formule visée par un emplacement et
+  liste à la ligne 1 048 576 : problèmes du fichier ; génération refusée si la liste dépasse la dernière ligne.
+  Non fait : même borne pour le DOCX (préexistant, hors mission).
+- **M2-L-10** : en-tête ou pied de page, zone de texte ou forme, liste dans une feuille à tableau Excel : problèmes du
+  fichier (publication refusée), emplacements restés signalés au compte rendu de génération, limite écrite.
+- **M2-L-11** : « une présentation », « présentation ODF attendue » ; compte rendu précédent : le décompte « 1117 tests »
+  avait été pris avant l'ajout de `formats-reels.test.ts` (1 158 sur `b0fc457`, comme mesuré par la revue).
+
+**Vérifié** : `npm run formats:matrice` (matrice régénérée : limites et libellés) ; `npm run verify` : sortie 0,
+frontières conformes, « aucun chevauchement trouvé », 108 fichiers (1 ignoré), **1 255 tests** (4 ignorés), e2e **59**
+(1 ignoré) ; `npm run licenses` : sortie 0, aucune dépendance ajoutée.
+
+**Non vérifié** : ouverture réelle dans Excel, Calc, PowerPoint, Impress (recette) ; validité, pour Excel, d'un
+`mc:Choice` vidé par le retrait de `absPath` (hypothèse : accepté) ; noms générés de plus de 255 caractères (I-1, non
+traité).
+
+**Questions** : aucune nouvelle. Point pour la coordination (N, P-9) : manifeste des extensions à liste fixe (M2-L-3).
+
