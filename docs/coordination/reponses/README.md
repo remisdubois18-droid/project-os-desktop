@@ -99,3 +99,21 @@ de leurs rapports.
 | REP-20260928-0615-R-28 | R-28 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
 | REP-20260928-0615-R-29 | R-29 | propriétaire (consigné par la coordination) | décision déléguée par le propriétaire à la coordination (« je te laisse choisir ta recommandation ») | en vigueur | aucune |
 | REP-20260928-0615-R-30 | R-30 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260928-0900-K-1 | K-1 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-K-2 | K-2 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-K-3 | K-3 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-K-4 | K-4 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-K-5 | K-5 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-K-6 | K-6 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-K-7 | K-7 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-L-1 | L-1 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-L-2 | L-2 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-L-3 | L-3 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-M-1 | M-1 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-M-2 | M-2 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-M-3 | M-3 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-M-4 | M-4 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-N-1 | N-1 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-N-2 | N-2 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-N-3 | N-3 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-0900-N-4 | N-4 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |

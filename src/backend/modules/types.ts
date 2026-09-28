@@ -43,6 +43,20 @@ export type BeforeMigrateStep = Pick<WorkspaceOpening, 'phase' | 'detail' | 'don
  * des paramètres, avant le gestionnaire. Doit être rapide (lecture seule).
  */
 export type ApiGuard = (call: { method: string; params: unknown }) => void | Promise<void>;
+
+/**
+ * Filtrage d'un résultat selon les droits (demande K-4) : reçoit l'appel (paramètres validés) et le résultat du
+ * gestionnaire, rend le résultat à renvoyer (éventuellement réduit). Une erreur refuse l'appel, comme un contrôle.
+ */
+export type ApiResultFilter = (call: { method: string; params: unknown }, result: unknown) => unknown | Promise<unknown>;
+
+/**
+ * Cible d'un appel (demande K-3) : projet concerné (`null` : hors projet, l'espace) et, s'il est connu, objet du noyau.
+ */
+export interface AccessTarget {
+  projectId: string | null;
+  objectId?: string;
+}
 // Les appels imbriqués d'un module vers l'API (`ctx.app.call`) passent aussi par ces contrôles, sans marque
 // « interne » : un module qui agit pour le compte courant n'obtient pas plus de droits que lui (revue NOUVEAU-KLMN-11).
 
@@ -99,6 +113,18 @@ export interface BackendModule {
    * individuel, aucun compte).
    */
   guardApi?(ctx: ModuleContext): ApiGuard;
+  /**
+   * Filtrage des résultats selon les droits (demande K-4) : appelé par le dispatcher après le gestionnaire, pour tout
+   * appel ; rend le résultat à renvoyer. Sans module qui en fournit, les résultats sont inchangés.
+   */
+  filterApiResult?(ctx: ModuleContext): ApiResultFilter;
+  /**
+   * Cible d'un appel dont un paramètre est un identifiant propre à ce module (point d'ordre du jour, participant,
+   * pièce jointe, version ou modèle de document…), pour le contrôle d'accès (demande K-3) : rend le projet et, s'il est
+   * connu, l'objet concernés ; `undefined` si l'appel ne concerne pas ce module ou si l'identifiant est inconnu. Lecture
+   * seule et rapide. Sans ce crochet, la cible d'un tel appel reste l'espace (refus prudent du contrôle d'accès).
+   */
+  resolveAccessTarget?(call: { method: string; params: unknown }, session: WorkspaceSession): AccessTarget | undefined;
 }
 
 /** Contrôleurs des blocs de modules d'une définition de méthode, par identifiant de module. */
