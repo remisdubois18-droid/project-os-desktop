@@ -248,7 +248,7 @@ describe('synchronisation par WebDAV (même moteur que les fichiers locaux)', ()
     expect((await app.call('connectors.testRemote', { id: c.id })).ok).toBe(false);
   });
 
-  it('serveur sans ETag : relecture avant écriture, modification concurrente détectée', async () => {
+  it('serveur sans ETag : relecture avant écriture, fichier inchangé : écrit', async () => {
     dav.set({ noEtag: true });
     const a1 = await action('Recenser les besoins');
     const c = await connect();
@@ -559,5 +559,54 @@ describe('relance 2 (revue du moment C de la relance 1)', () => {
     c = await app.call('connectors.setPolicy', { id: c.id, rev: c.rev, policy: { mode: 'policy', toProject: true, toFile: true, createItems: false } });
     c = await app.call('connectors.update', { id: c.id, rev: c.rev, remote: { ...c.remote!, timeoutSeconds: 45 } });
     expect(c.policy).toMatchObject({ mode: 'policy', current: true });
+  });
+});
+
+describe('mission 2 : correctifs courts (R3-K, R2-M)', () => {
+
+  it('R3-K (demande 4) : tableur sans correspondances ou agenda sans événements → VALIDATION expliquée, jamais INTERNAL', async () => {
+    await expect(app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(env.root, 'x.csv') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/correspondances/) });
+    await expect(app.call('connectors.create', { projectId, kind: 'calendar', label: 'Y', filePath: join(env.root, 'y.ics') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/événements/) });
+  });
+
+  it('R2-M-1 : sans ETag, fichier distant inchangé depuis l’écriture → version précédente remise en place, rien de modifié', async () => {
+    dav.set({ noEtag: true });
+    const a1 = await action('A');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    const previous = dav.text(PATH);
+    await app.call('items.update', { id: a1.id, rev: a1.rev, title: 'Titre A' });
+    const a = await analyse(c.id);
+    dav.set({ hooks: { PUT: async () => void (await app.call('items.update', { id: a1.id, rev: (await app.call('items.get', { id: a1.id })).rev, title: 'Titre B' })) } });
+    await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(dav.text(PATH)).toBe(previous);
+    const [failed] = await app.call('connectors.syncs', { connectionId: c.id });
+    expect(failed).toMatchObject({ outcome: 'failed', fileOutcome: 'intact' });
+  });
+
+  it('R2-M-2 et R2-M-6 : identifiant ou mode d’authentification changé sur un autre poste → secret de ce poste à ressaisir, jamais envoyé', async () => {
+    const c = await connect();
+    for (const change of [{ username: 'bob' }, { auth: 'bearer' as const }]) {
+      await app.call('workspace.close');
+      const other = env.makeApp();
+      await other.call('workspace.open', { directory: wsDir });
+      const seen = await other.call('connectors.get', { id: c.id });
+      await other.call('connectors.update', { id: c.id, rev: seen.rev, remote: { ...seen.remote!, ...change } });
+      await other.call('workspace.close');
+      await app.call('workspace.open', { directory: wsDir });
+      expect(await app.call('connectors.get', { id: c.id })).toMatchObject({ hasSecret: false, secretToReEnter: true });
+      dav.log.length = 0;
+      expect((await app.call('connectors.testRemote', { id: c.id })).ok).toBe(false);
+      expect(dav.log.filter((l) => l.headers.authorization)).toEqual([]);
+      // Remise dans l'état de départ pour le cas suivant.
+      await app.call('workspace.close');
+      const again = env.makeApp();
+      await again.call('workspace.open', { directory: wsDir });
+      const cur = await again.call('connectors.get', { id: c.id });
+      await again.call('connectors.update', { id: c.id, rev: cur.rev, remote: { ...cur.remote!, username: 'alice', auth: 'basic' } });
+      await again.call('workspace.close');
+      await app.call('workspace.open', { directory: wsDir });
+      expect((await app.call('connectors.get', { id: c.id })).hasSecret).toBe(true);
+    }
   });
 });

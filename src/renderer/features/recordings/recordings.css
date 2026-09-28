@@ -1,0 +1,19 @@
+/* Module Enregistrements — classes préfixées « recordings- » (ne pas modifier styles.css). */
+.recordings .card { margin-top: 14px; display: grid; gap: 10px; }
+.recordings h2 { font-size: 1.1rem; margin: 0; }
+.recordings-box { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin: 0; display: grid; gap: 8px; }
+.recordings-box legend { font-weight: 600; padding: 0 4px; }
+.recordings-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.recordings-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.recordings-check { display: inline-flex; gap: 6px; align-items: flex-start; }
+.recordings-preview { border: 1px dashed var(--border); border-radius: var(--radius); padding: 10px 14px; display: grid; gap: 6px; }
+.recordings-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.recordings-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; display: grid; gap: 8px; }
+.recordings-transcript { border-left: 3px solid var(--border); padding-left: 10px; display: grid; gap: 6px; }
+.recordings-text { white-space: pre-wrap; max-height: 240px; overflow: auto; background: var(--surface-2); padding: 8px; }
+.recordings-notice { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+.recordings-notice dt { font-weight: 600; }
+.recordings-notice dd { margin: 0; }
+.recordings-warning { color: var(--warning); }
+.recordings-notes { margin: 0; padding-left: 18px; }
+@media (max-width: 900px) { .recordings-row { grid-template-columns: minmax(0, 1fr); } }

@@ -151,6 +151,14 @@ export function connectorCatalog(): ConnectorCatalogEntry[] {
   return CONNECTOR_CATALOG.map((d) => ({ ...d, statusLabel: connectorStatusLabel(d), activatable: connectorActivatable(d.id) }));
 }
 
+/**
+ * Compte auquel un secret WebDAV est lié : mode d'authentification et identifiant (R1-M-1, R2-M-6) ; un changement de
+ * l'un ou de l'autre, même fait sur un autre poste, rend le secret « à ressaisir ».
+ */
+function accountOf(remote: RemoteConfig): string {
+  return `${remote.auth}:${remote.username ?? ''}`;
+}
+
 export const CONNECTOR_ENTITY = 'connector';
 export const CONNECTOR_SYNC_ENTITY = 'connector_sync';
 
@@ -298,13 +306,13 @@ export class ConnectorService {
   /** Secret lié à l'origine et à l'identifiant actuels (R1-M-1) ; lié ailleurs : jamais envoyé, à ressaisir. */
   private boundSecret(r: ConnectionRow): BoundSecret {
     const remote = this.remoteOf(r);
-    return readBoundSecret(this.storedSecret(r.id), remote ? originOf(remote.url) : null, remote?.username ?? '');
+    return readBoundSecret(this.storedSecret(r.id), remote ? originOf(remote.url) : null, remote ? accountOf(remote) : '');
   }
 
   private secretOf(r: ConnectionRow): string | null {
     const remote = this.remoteOf(r);
     if (!remote || remote.auth === 'none') return null;
-    const b = readBoundSecret(this.secrets.get(`connectors/${r.id}`), originOf(remote.url), remote.username ?? '');
+    const b = readBoundSecret(this.secrets.get(`connectors/${r.id}`), originOf(remote.url), accountOf(remote));
     if (b.state === 'other-address') throw new PosError('VALIDATION', SECRET_OTHER_ADDRESS);
     return b.secret;
   }
@@ -342,7 +350,7 @@ export class ConnectorService {
     if (!origin) throw new PosError('VALIDATION', 'Adresse du serveur illisible : corrigez-la avant d’enregistrer le secret.');
     // Refus explicite si le poste ne chiffre pas (coffre du poste) : jamais écrit en clair. Lié à l'origine et à
     // l'identifiant (R1-M-1) : jamais envoyé à un autre serveur ni pour un autre compte.
-    this.secrets.set(`connectors/${r.id}`, bindSecret(p.secret, origin, remote.username ?? ''));
+    this.secrets.set(`connectors/${r.id}`, bindSecret(p.secret, origin, accountOf(remote)));
     this.s.tx(() =>
       this.s.record({ projectId: r.project_id, entityKind: CONNECTOR_ENTITY, entityId: r.id, action: 'secret_set', data: { ref: 'Connecteur', title: r.label, summary: `Secret de la connexion « ${r.label} » enregistré dans le coffre du poste (jamais dans l’espace)` } }),
     );
@@ -444,6 +452,8 @@ export class ConnectorService {
 
   private summary(r: ConnectionRow): ConnectorSummary {
     const project = this.s.projects.get(r.project_id);
+    // Une seule lecture déchiffrée du coffre par résumé (R2-M-7).
+    const secret = this.boundSecret(r);
     const cfg = this.config(r);
     const spreadsheet = 'spreadsheet' in cfg ? cfg.spreadsheet : null;
     let typeLabel: string | null = null;
@@ -467,8 +477,8 @@ export class ConnectorService {
       filePath: r.file_path,
       fileName: fileNameOf(r.file_path),
       remote: this.remoteOf(r),
-      hasSecret: this.boundSecret(r).state === 'ok',
-      secretToReEnter: this.boundSecret(r).state === 'other-address',
+      hasSecret: secret.state === 'ok',
+      secretToReEnter: secret.state === 'other-address',
       policy: this.policyOf(r),
       typeKey: spreadsheet?.typeKey ?? null,
       typeLabel,
@@ -544,10 +554,13 @@ export class ConnectorService {
   private configOf(kind: ConnectorKind, p: { spreadsheet?: SpreadsheetConfig | undefined; calendar?: CalendarConfig | undefined }): Config {
     if (kind === 'spreadsheet') {
       if (p.calendar) throw new PosError('VALIDATION', 'Une connexion à un tableur ne décrit pas d’agenda.');
-      return { spreadsheet: p.spreadsheet! };
+      // Revue R3-K (demande 4) : sans correspondances, refus expliqué, jamais une erreur interne.
+      if (!p.spreadsheet) throw new PosError('VALIDATION', 'Décrivez les correspondances du tableur d’échange (type d’objet, colonnes, système maître).');
+      return { spreadsheet: p.spreadsheet };
     }
     if (p.spreadsheet) throw new PosError('VALIDATION', 'Une connexion à un agenda ne décrit pas de correspondances de tableur.');
-    return { calendar: p.calendar! };
+    if (!p.calendar) throw new PosError('VALIDATION', 'Décrivez les événements de l’agenda exportés.');
+    return { calendar: p.calendar };
   }
 
   /**
@@ -658,7 +671,7 @@ export class ConnectorService {
       const remote = p.remote ? { ...p.remote, url: p.remote.url.trim() } : this.remoteOf(r);
       const previousRemote = this.remoteOf(r);
       // Le secret ne suit jamais un changement d'hôte (ou d'identifiant) sans être ressaisi (revue du moment C, m2).
-      dropSecret = !!previousRemote && !!remote && (originOf(previousRemote.url) !== originOf(remote.url) || (previousRemote.username ?? '') !== (remote.username ?? ''));
+      dropSecret = !!previousRemote && !!remote && (originOf(previousRemote.url) !== originOf(remote.url) || accountOf(previousRemote) !== accountOf(remote));
       const filePath = remote ? remote.url : (p.filePath ?? r.file_path);
       const label = p.label?.trim() ?? r.label;
       cfg = this.withSheet(cfg, filePath, remote);

@@ -32,7 +32,11 @@ décrit en section 2. Aucun fournisseur n'est imposé ; la liste de la section 4
 - Principes conservés : aucune dépendance obligatoire à un serveur, un cloud, un abonnement ou une IA pour les
   fonctions essentielles (D-07, D-08) ; toute proposition qui modifie l'état officiel exige une validation humaine.
 
-## 2. État actuel du code (vérifié le 2026-09-27 ; mis à jour le 2026-09-28 à l'intégration de M, `e716b89`)
+## 2. État actuel du code (vérifié le 2026-09-27 ; mis à jour le 2026-09-28 à l'intégration de M, `e716b89`, puis de sa mission 2, `f523345`)
+
+- **2026-09-28, mission 2 de M (ADR-0018)** : module `recordings` (accords, import d'un audio, conservation séparée
+  sans durée par défaut), transcription externe par `providers.transcribe` avec jeton d'accord à usage unique,
+  extraction d'actions en propositions ; capture du micro et moteur local : plus tard.
 
 - **2026-09-28** : P1, P2 et P5 intégrés (chantier M, ADR-0016) : catalogue des fournisseurs et des connecteurs,
   coffre par `ctx.secrets` (secret lié à son origine et, pour WebDAV, à l'identifiant : jamais envoyé ailleurs, « à
