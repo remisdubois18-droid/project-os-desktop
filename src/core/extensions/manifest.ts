@@ -8,13 +8,19 @@
  *   methods/<nom>.json      packs « project-os/method-pack » v1
  *   templates/<nom>.docx    modèles documentaires génériques
  *
- * Une extension apporte du CONTENU, jamais du code : une contribution d'une autre nature, un fichier exécutable ou
- * un fichier non déclaré sont refusés avec une explication (le code exécutable relève de la décision R-17).
+ * Une extension déclarative apporte du CONTENU : une contribution d'une autre nature, un fichier exécutable ou un
+ * fichier non déclaré sont refusés avec une explication.
+ *
+ * Extension à code (R-17, lot X2, ADR-N3 ; champ additif, une extension déclarative reste valide et inchangée) :
+ *   code/<nom>.js           seul fichier de code admis, déclaré par `execution` avec son empreinte
+ *   extension.sig           signature facultative (ADR-N4), seul fichier non déclaré admis
+ * Ses permissions sont contrôlées contre le catalogue (`permissions.ts`) ; le code n'est jamais exécuté ici.
  */
 import { z } from 'zod';
 import {
   EXTENSION_CONTRIBUTION_KINDS,
   type ExtensionContributionKind,
+  type ExtensionExecution,
   type ExtensionFinding,
   type ExtensionManifest,
 } from '../contracts/api/extensions';
@@ -23,6 +29,8 @@ import { METHOD_FORMAT, METHOD_FORMAT_VERSION, SEMVER_PATTERN } from '../contrac
 import { compareSemver } from '../domain/semver';
 import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION } from '../studio/pack';
 import { isSafeArchivePath } from '../domain/archive-paths';
+import { EXTENSION_CODE_API_VERSION, permissionDef } from './permissions';
+import { EXTENSION_SIGNATURE_FILE } from './signature';
 
 export const EXTENSION_FORMAT = 'project-os/extension' as const;
 export const EXTENSION_FORMAT_VERSION = 1 as const;
@@ -57,7 +65,10 @@ const CODE_KINDS = new Set([
 /** Champs qui désignent du code à exécuter (manifeste ou contribution). */
 const CODE_FIELDS = new Set(['main', 'entry', 'entrypoint', 'script', 'scripts', 'code', 'command', 'commands', 'exec', 'run', 'hooks', 'activate', 'activationEvents', 'module', 'modules', 'binary', 'executable']);
 
-const MANIFEST_KEYS = new Set(['format', 'formatVersion', 'id', 'name', 'version', 'description', 'publisher', 'license', 'compatibility', 'permissions', 'contributions', 'createdAt']);
+const MANIFEST_KEYS = new Set(['format', 'formatVersion', 'id', 'name', 'version', 'description', 'publisher', 'license', 'compatibility', 'permissions', 'contributions', 'createdAt', 'execution']);
+
+/** Fichier de code d'une extension : un seul, sous `code/`, suffixe `.js`, nom simple. */
+export const EXECUTION_ENTRY_PATTERN = /^code\/[a-z0-9][a-z0-9_.-]{0,80}\.js$/;
 
 /** Suffixes de fichiers exécutables ou interprétables : refusés où qu'ils soient dans l'archive. */
 const EXECUTABLE_SUFFIXES = [
@@ -94,6 +105,7 @@ const RawManifestSchema = z.object({
   permissions: z.array(z.string().max(200)).max(100).optional(),
   contributions: z.array(z.record(z.string(), z.unknown())).max(100),
   createdAt: text(64).nullable().optional(),
+  execution: z.record(z.string(), z.unknown()).optional(),
 });
 
 export interface ParsedManifest {
@@ -161,7 +173,7 @@ export function parseManifest(text: string): ParsedManifest {
     findings.push(
       blocking(
         'executable',
-        `Le manifeste déclare du code à exécuter (${codeTop.join(', ')}) : une extension ne peut apporter que du contenu. L’exécution de code par une extension n’est pas autorisée dans cette version du logiciel.`, // décision R-17
+        `Le manifeste déclare du code à exécuter (${codeTop.join(', ')}) : le manifeste ne peut déclarer ainsi que du contenu. Le code d’une extension se déclare seulement par le champ « execution » (un seul fichier code/….js, exécuté dans un environnement isolé).`, // décision R-17
       ),
     );
   }
@@ -189,8 +201,16 @@ export function parseManifest(text: string): ParsedManifest {
     findings.push({ severity: 'warning', code: 'license', message: `La licence « ${license} » n’est pas un identifiant SPDX reconnaissable : vérifiez les conditions d’utilisation avant de partager.` });
   }
   const permissions = [...new Set((m.permissions ?? []).map((p) => p.trim()).filter((p) => p !== ''))];
+  const execution = m.execution === undefined ? undefined : parseExecution(m.execution, findings);
   for (const p of permissions) {
-    findings.push(blocking('permission', `L’extension demande la permission « ${p} » : cette version du logiciel n’accorde aucune permission aux extensions.`));
+    if (m.execution === undefined) {
+      // Extension déclarative : aucune permission (règle inchangée).
+      findings.push(blocking('permission', `L’extension demande la permission « ${p} » : cette version du logiciel n’accorde aucune permission aux extensions déclaratives.`));
+      continue;
+    }
+    const def = permissionDef(p);
+    if (!def) findings.push(blocking('permission', `L’extension demande la permission « ${p} », inconnue de cette version du logiciel : elle est refusée.`));
+    else if (!def.available) findings.push(blocking('permission_unavailable', `L’extension demande la permission « ${def.label} » (${p}), prévue mais pas encore disponible dans cette version du logiciel.`));
   }
 
   const contributions: ExtensionManifest['contributions'] = [];
@@ -204,7 +224,7 @@ export function parseManifest(text: string): ParsedManifest {
         findings.push(
           blocking(
             'executable',
-            `La contribution « ${id} » déclare du code (${kind || 'nature non précisée'}) : une extension ne peut apporter que du contenu (méthodes, modèles documentaires). L’exécution de code par une extension n’est pas autorisée dans cette version du logiciel.`, // décision R-17
+            `La contribution « ${id} » déclare du code (${kind || 'nature non précisée'}) : une contribution ne peut apporter que du contenu (méthodes, modèles documentaires). Le code d’une extension se déclare seulement par le champ « execution » (un seul fichier code/….js, exécuté dans un environnement isolé).`, // décision R-17
             id,
           ),
         );
@@ -236,7 +256,7 @@ export function parseManifest(text: string): ParsedManifest {
       findings.push(
         blocking(
           'executable',
-          `La contribution « ${id} » déclare du code à exécuter (${extra.filter((key) => CODE_FIELDS.has(key)).join(', ')}) : une extension ne peut apporter que du contenu, l’exécution de code n’est pas autorisée dans cette version du logiciel.`, // R-17
+          `La contribution « ${id} » déclare du code à exécuter (${extra.filter((key) => CODE_FIELDS.has(key)).join(', ')}) : une contribution ne peut apporter que du contenu. Le code d’une extension se déclare seulement par le champ « execution » (un seul fichier code/….js, exécuté dans un environnement isolé).`, // R-17
           id,
         ),
       );
@@ -251,7 +271,7 @@ export function parseManifest(text: string): ParsedManifest {
     }
     contributions.push({ id, kind: k, file, sha256: sha, name, description });
   });
-  if (m.contributions.length === 0) {
+  if (m.contributions.length === 0 && m.execution === undefined) {
     findings.push({ severity: 'warning', code: 'empty', message: 'L’extension n’apporte aucune contribution : son installation ne changera rien.' });
   }
 
@@ -268,8 +288,30 @@ export function parseManifest(text: string): ParsedManifest {
     permissions,
     contributions,
     createdAt: m.createdAt ?? null,
+    ...(execution ? { execution } : {}),
   };
   return { manifest, findings };
+}
+
+/** Contrôle du champ `execution` ; `undefined` (et constat bloquant) s'il est invalide. */
+function parseExecution(raw: Record<string, unknown>, findings: ExtensionFinding[]): ExtensionExecution | undefined {
+  const problems: string[] = [];
+  const extra = Object.keys(raw).filter((k) => !['entry', 'sha256', 'api'].includes(k));
+  if (extra.length > 0) problems.push(`champ(s) inconnu(s) : ${extra.join(', ')}`);
+  const entry = typeof raw.entry === 'string' ? raw.entry : '';
+  if (!EXECUTION_ENTRY_PATTERN.test(entry) || !isSafeEntryName(entry)) problems.push('fichier de code attendu sous « code/ » avec l’extension .js (nom simple)');
+  const sha = typeof raw.sha256 === 'string' ? raw.sha256.toLowerCase() : '';
+  if (!SHA256_PATTERN.test(sha)) problems.push('empreinte SHA-256 du code absente ou invalide');
+  if (typeof raw.api === 'number' && raw.api > EXTENSION_CODE_API_VERSION) {
+    findings.push(blocking('compatibility', `Le code de l’extension utilise l’interface version ${raw.api} ; cette application offre la version ${EXTENSION_CODE_API_VERSION} : mettez-la à jour.`));
+    return undefined;
+  }
+  if (raw.api !== EXTENSION_CODE_API_VERSION) problems.push(`version d’interface attendue : ${EXTENSION_CODE_API_VERSION}`);
+  if (problems.length > 0) {
+    findings.push(blocking('execution', `Déclaration du code invalide : ${problems.join(' ; ')}.`));
+    return undefined;
+  }
+  return { entry, sha256: sha, api: EXTENSION_CODE_API_VERSION };
 }
 
 /** Version de l'application réduite à MAJEUR.MINEUR.CORRECTIF (`0.3.0-beta` → `0.3.0`), ou `null`. */
@@ -315,6 +357,7 @@ export interface ArchiveEntryFact {
 export function checkArchive(manifest: ExtensionManifest, entries: ArchiveEntryFact[]): ExtensionFinding[] {
   const findings: ExtensionFinding[] = [];
   const declared = new Map(manifest.contributions.map((c) => [c.file, c]));
+  const codeEntry = manifest.execution?.entry ?? null;
   const byName = new Map<string, ArchiveEntryFact>();
   for (const e of entries) {
     if (e.name.endsWith('/') && e.size === 0) {
@@ -326,11 +369,11 @@ export function checkArchive(manifest: ExtensionManifest, entries: ArchiveEntryF
       findings.push(blocking('unsafe_path', `L’archive contient un chemin non sûr (« ${e.name} ») : l’extension est refusée.`));
       continue;
     }
-    if (isExecutableName(e.name)) {
+    if (isExecutableName(e.name) && e.name !== codeEntry) {
       findings.push(
         blocking(
           'executable',
-          `L’archive contient un fichier exécutable ou un script (« ${e.name} ») : une extension ne peut apporter que du contenu. L’exécution de code par une extension n’est pas autorisée dans cette version du logiciel.`, // R-17
+          `L’archive contient un fichier exécutable ou un script (« ${e.name} ») : seul le fichier de code déclaré par le champ « execution » est admis. Le code d’une extension se déclare seulement par le champ « execution » (un seul fichier code/….js, exécuté dans un environnement isolé).`, // R-17
         ),
       );
       continue;
@@ -340,8 +383,15 @@ export function checkArchive(manifest: ExtensionManifest, entries: ArchiveEntryF
       continue;
     }
     byName.set(e.name, e);
-    if (e.name !== EXTENSION_MANIFEST_FILE && !declared.has(e.name)) {
+    if (e.name !== EXTENSION_MANIFEST_FILE && e.name !== EXTENSION_SIGNATURE_FILE && e.name !== codeEntry && !declared.has(e.name)) {
       findings.push(blocking('undeclared', `Le fichier « ${e.name} » n’est pas déclaré dans le manifeste : l’extension a pu être modifiée, elle est refusée.`));
+    }
+  }
+  if (manifest.execution) {
+    const e = byName.get(manifest.execution.entry);
+    if (!e) findings.push(blocking('missing_file', `Le fichier de code « ${manifest.execution.entry} » est absent de l’archive.`));
+    else if (e.sha256 !== manifest.execution.sha256) {
+      findings.push(blocking('checksum', `Le fichier de code « ${manifest.execution.entry} » ne correspond pas à son empreinte déclarée : il a été modifié après la création de l’extension.`));
     }
   }
   for (const c of manifest.contributions) {
