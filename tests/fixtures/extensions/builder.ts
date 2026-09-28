@@ -2,6 +2,7 @@
  * Fabrication d'extensions de test (UC-38) : archives « project-os/extension » v1 au contenu neutre (méthode
  * « Suivi léger » dérivée de la méthode simple fournie, modèle « Fiche de synthèse »). Aucun contenu d'organisation.
  */
+import { generateKeyPairSync, type KeyObject } from 'node:crypto';
 import { existsSync, readFileSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import type { MethodDefinition } from '../../../src/core/contracts/method';
@@ -9,6 +10,7 @@ import { simpleMethod_1_0_0 } from '../../../src/core/methods/builtin';
 import { buildPack, serializePack } from '../../../src/core/studio/pack';
 import { checksumOf, sha256 } from '../../../src/backend/util/hash';
 import { ZipWriter } from '../../../src/backend/util/zip';
+import { signExtensionManifest } from '../../../src/backend/modules/extensions/signature';
 import { writeDocx } from '../documents/docx-builder';
 
 export const EXT_ID = 'exemple.suivi_leger';
@@ -34,6 +36,20 @@ export interface ExtensionSpec {
   extra?: { name: string; data: Buffer }[];
   /** Remplace le contenu d'un fichier APRÈS le calcul des empreintes (altération). */
   tamper?: { name: string; data: Buffer };
+  /** Code de l'extension (lot X2) : texte du fichier `code/main.js`, déclaré par `execution`. */
+  code?: string;
+  /** Permissions demandées (par défaut : aucune). */
+  permissions?: string[];
+  /** Signature (`extension.sig`) par cette clé et ce nom d'éditeur ; `sigText` impose un contenu brut. */
+  sign?: { key: KeyObject; publisher?: string };
+  sigText?: string;
+  /** Remplace le manifeste APRÈS la signature (altération du manifeste signé). */
+  tamperManifest?: (manifest: Record<string, unknown>) => void;
+}
+
+/** Paire de clés Ed25519 d'éditeur de test. */
+export function publisherKey(): KeyObject {
+  return generateKeyPairSync('ed25519').privateKey;
 }
 
 export function buildExtension(path: string, spec: ExtensionSpec = {}): string {
@@ -52,6 +68,10 @@ export function buildExtension(path: string, spec: ExtensionSpec = {}): string {
     files.push({ name, data });
     contributions.push({ id: `modele-${i + 1}`, kind: 'template', file: name, sha256: sha256(data), name: t.name, description: 'Modèle générique de test.' });
   });
+  if (spec.code !== undefined) {
+    const data = Buffer.from(spec.code, 'utf8');
+    files.push({ name: 'code/main.js', data });
+  }
   const manifest: Record<string, unknown> = {
     format: 'project-os/extension',
     formatVersion: 1,
@@ -62,14 +82,22 @@ export function buildExtension(path: string, spec: ExtensionSpec = {}): string {
     publisher: 'Éditeur de test',
     license: 'CC-BY-4.0',
     compatibility: { minAppVersion: spec.minAppVersion ?? '0.0.0', formats: { 'project-os/method-pack': 1, 'project-os/method': 1 } },
-    permissions: [],
+    permissions: spec.permissions ?? [],
     contributions,
     createdAt: '2026-09-27T10:00:00.000Z',
+    ...(spec.code !== undefined ? { execution: { entry: 'code/main.js', sha256: sha256(Buffer.from(spec.code, 'utf8')), api: 1 } } : {}),
   };
   spec.mutate?.(manifest);
   if (existsSync(path)) unlinkSync(path);
   const w = new ZipWriter(path);
-  w.add('extension.json', Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8'));
+  let manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  const sig = spec.sigText ?? (spec.sign ? signExtensionManifest(manifestBytes, spec.sign.key, spec.sign.publisher ?? 'Éditeur de test') : null);
+  if (spec.tamperManifest) {
+    spec.tamperManifest(manifest);
+    manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  }
+  w.add('extension.json', manifestBytes);
+  if (sig !== null) w.add('extension.sig', Buffer.from(sig, 'utf8'));
   for (const f of files) w.add(f.name, spec.tamper?.name === f.name ? spec.tamper.data : f.data);
   for (const e of spec.extra ?? []) w.add(e.name, e.data);
   w.finish();
@@ -84,4 +112,19 @@ export function neutralDocx(dir: string, name = 'synthese.docx', identifying = f
       ]
     : [];
   return writeDocx(join(dir, name), undefined, 'Fiche de synthèse {{titre}}', extra);
+}
+
+/**
+ * Extension à code neutre (aucune méthode ni modèle) : `code` est le corps d'une fonction asynchrone `(pos, input)`
+ * exécutée dans l'environnement isolé ; `pos.call(capacité, paramètres)` est le seul canal.
+ */
+export function buildCodeExtension(path: string, code: string, spec: Omit<ExtensionSpec, 'code' | 'methods'> = {}): string {
+  return buildExtension(path, {
+    id: 'exemple.lecture',
+    name: 'Lecture d’un projet (exemple)',
+    permissions: ['data.read'],
+    ...spec,
+    methods: [],
+    code,
+  });
 }

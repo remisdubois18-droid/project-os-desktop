@@ -1,6 +1,7 @@
 /**
- * CONTRAT DE MODULE « extensions » — responsable : Chantier I — Extensions déclaratives (UC-38).
- * Les méthodes de ce module sont préfixées par `extensions.`. Seul le responsable du module modifie ce fichier.
+ * CONTRAT DE MODULE « extensions » — responsable : chantier N — Extensions exécutables (UC-38 ; reprise du chantier I,
+ * extensions déclaratives). Les méthodes de ce module sont préfixées par `extensions.`. Seul le responsable du module
+ * modifie ce fichier.
  *
  * Une extension (format « project-os/extension » v1) est une archive ZIP qui apporte du CONTENU, jamais du code :
  * des méthodes (packs « project-os/method-pack » v1, importés uniquement par `studio.readPack` / `studio.importPack`)
@@ -8,6 +9,13 @@
  * métadonnées identifiantes retirées). Deux temps : inspection sans écriture, puis installation confirmée par l'utilisateur. Rien n'est
  * jamais retiré automatiquement : désactiver = déprécier les versions de méthode apportées et archiver les modèles
  * (réversible) ; désinstaller = marquer l'extension désinstallée, ses contributions restent avec leur origine.
+ *
+ * Extensions qui exécutent du code (R-17, R-29 ; lot X2, ADR-N1 à N4 de la fiche du chantier N), ajout additif : le
+ * manifeste peut déclarer `execution` (un seul fichier `code/….js`, empreinte comprise) et des permissions du catalogue
+ * (`src/core/extensions/permissions.ts`) ; l'archive peut porter une signature (`extension.sig`, Ed25519). Installation
+ * sur accord explicite (permissions et portée ; consentement pour une extension non signée) ; exécution uniquement dans
+ * un processus isolé par le système et vérifié, sinon échec explicite (`UNSUPPORTED`), jamais de repli ; lecture seule
+ * par le courtier, qui passe par l'API (contrôle d'accès du compte) ; chaque appel tracé ; retrait et arrêt immédiats.
  */
 import { z } from 'zod';
 import type { Timestamp } from '../entities';
@@ -17,6 +25,14 @@ import { type ModuleApi } from './common';
 const pathSchema = z.string().min(1).max(4096);
 const extensionIdSchema = z.string().min(1).max(120);
 const reasonSchema = z.string().trim().min(1, 'Indiquez un motif.').max(1000);
+const entityIdSchema = z.string().min(1).max(64);
+const fingerprintSchema = z.string().regex(/^[0-9a-f]{64}$/, 'Empreinte de clé attendue (64 caractères hexadécimaux).');
+/** Portée d'un accord : projet (`null` = tous les projets de l'espace) et types d'objets (`null` = tous). */
+const grantScopeSchema = z.strictObject({
+  projectId: entityIdSchema.nullable(),
+  objectTypes: z.array(z.string().min(1).max(120)).min(1).max(50).nullable(),
+});
+const grantInputSchema = z.strictObject({ permission: z.string().min(1).max(64), scope: grantScopeSchema });
 
 /** Nature d'une contribution de contenu (v1). Toute autre nature est refusée à l'inspection. */
 export const EXTENSION_CONTRIBUTION_KINDS = ['method', 'template'] as const;
@@ -66,10 +82,130 @@ export interface ExtensionManifest {
     /** Versions des formats utilisés (ex. `project-os/method-pack` → 1). */
     formats: Record<string, number>;
   };
-  /** Permissions demandées : aucune n'existe en v1 ; le champ est affiché. */
+  /**
+   * Permissions demandées. Extension déclarative : toute permission est refusée. Extension à code : identifiants du
+   * catalogue (`data.read` disponible en X2).
+   */
   permissions: string[];
   contributions: ExtensionContributionDecl[];
   createdAt: string | null;
+  /** Code à exécuter (champ additif, absent d'une extension déclarative) : un seul fichier, isolé à l'exécution. */
+  execution?: ExtensionExecution;
+}
+
+/** Code d'une extension : fichier `code/<nom>.js` de l'archive, son empreinte et la version de l'interface utilisée. */
+export interface ExtensionExecution {
+  entry: string;
+  sha256: string;
+  api: 1;
+}
+
+/** Issue de la vérification de signature : `invalid` est bloquant ; `unsigned` exige un consentement explicite. */
+export type ExtensionSignatureStatus = 'valid' | 'invalid' | 'unsigned';
+
+export interface ExtensionSignatureInfo {
+  status: ExtensionSignatureStatus;
+  /** Nom déclaré par l'éditeur (non certifié) ; `null` sans signature valide. */
+  publisher: string | null;
+  /** Empreinte SHA-256 de la clé publique (64 hex) : seule identité vérifiée. */
+  fingerprint: string | null;
+  message: string;
+}
+
+/** Permission demandée par le manifeste, telle qu'affichée pour l'accord. */
+export interface ExtensionPermissionRequest {
+  permission: string;
+  label: string;
+  description: string;
+  /** Faux : permission prévue, pas encore disponible (constat bloquant). */
+  available: boolean;
+  /** Vrai si un accord en vigueur existe déjà pour cette permission (mise à jour). */
+  granted: boolean;
+}
+
+export interface ExtensionGrantScope {
+  projectId: string | null;
+  objectTypes: string[] | null;
+}
+
+/** Accord d'une permission (explicite, révocable, tracé). */
+export interface ExtensionGrant {
+  id: string;
+  permission: string;
+  scope: ExtensionGrantScope;
+  /** Libellé lisible de la portée. */
+  scopeText: string;
+  /** Version de l'extension au moment de l'accord. */
+  version: string;
+  grantedAt: Timestamp;
+  grantedBy: string;
+  revokedAt: Timestamp | null;
+  revokedBy: string | null;
+  revokeReason: string | null;
+}
+
+/** Politique de signature de l'espace (R-29) : décidée par le propriétaire de l'espace en attendant les comptes. */
+export interface ExtensionPolicy {
+  requireSignature: boolean;
+  /** Éditeurs approuvés (empreintes de clé) ; liste vide = tout éditeur dont la signature est valide. */
+  approvedPublishers: { fingerprint: string; name: string }[];
+  updatedAt: Timestamp | null;
+  updatedBy: string | null;
+}
+
+/** Contrôle fait sur le processus isolé avant l'envoi du code (ADR-N1). */
+export interface IsolationCheck {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface IsolationReport {
+  platform: string;
+  mechanism: string;
+  verified: boolean;
+  checks: IsolationCheck[];
+}
+
+/** Disponibilité de l'environnement isolé sur ce poste, avant toute exécution. */
+export interface IsolationStatus {
+  available: boolean;
+  platform: string;
+  mechanism: string | null;
+  /** Explication en français (pourquoi l'exécution est possible ou échouera). */
+  reason: string;
+}
+
+/** Issue d'une exécution : seule `completed` produit un résultat. */
+export type ExtensionRunOutcome = 'running' | 'completed' | 'failed' | 'stopped' | 'limit' | 'isolation_unavailable';
+
+export interface ExtensionRunRecord {
+  id: string;
+  extensionId: string;
+  version: string;
+  startedAt: Timestamp;
+  startedBy: string;
+  endedAt: Timestamp | null;
+  outcome: ExtensionRunOutcome;
+  message: string;
+  /** Appels au courtier acceptés et refusés. */
+  calls: number;
+  refused: number;
+  isolation: IsolationReport | null;
+}
+
+/** Appel au courtier, accepté ou refusé, tel que tracé. */
+export interface ExtensionCallRecord {
+  runId: string;
+  seq: number;
+  at: Timestamp;
+  capability: string;
+  /** Cible lisible (projet, objet, types). */
+  target: string;
+  allowed: boolean;
+  /** Code du refus (`permission`, `scope`, `token`, `unknown_capability`…) ; `null` si accepté. */
+  code: string | null;
+  message: string;
 }
 
 /** Action prévue pour une contribution à l'installation. */
@@ -121,6 +257,14 @@ export interface ExtensionInspection {
   findings: ExtensionFinding[];
   /** Vrai si aucun constat bloquant : l'installation peut être confirmée. */
   installable: boolean;
+  /** Signature du paquet (toute extension). */
+  signature: ExtensionSignatureInfo;
+  /** Code déclaré ; `null` pour une extension déclarative. */
+  execution: ExtensionExecution | null;
+  /** Permissions demandées, pour l'accord explicite (extension à code). */
+  permissionRequests: ExtensionPermissionRequest[];
+  /** Vrai si l'installation exige le consentement explicite à une extension non signée (`acceptUnsigned`). */
+  requiresUnsignedConsent: boolean;
 }
 
 /** État d'une extension dans l'espace. */
@@ -160,11 +304,25 @@ export interface ExtensionSummary {
   installedBy: string;
   updatedAt: Timestamp;
   stateReason: string | null;
+  /** `code` : la version courante déclare du code (exécuté seulement en isolation vérifiée). */
+  kind: 'content' | 'code';
+  /** Signature de la version courante, telle que vérifiée à son installation. */
+  signature: ExtensionSignatureInfo;
 }
 
 export interface ExtensionDetail extends ExtensionSummary {
-  versions: { version: string; sha256: string; installedAt: Timestamp; installedBy: string; complete: boolean; manifest: ExtensionManifest }[];
+  versions: {
+    version: string;
+    sha256: string;
+    installedAt: Timestamp;
+    installedBy: string;
+    complete: boolean;
+    manifest: ExtensionManifest;
+    signature: ExtensionSignatureInfo;
+  }[];
   contributions: InstalledContribution[];
+  /** Accords de permissions, en vigueur et retirés (extension à code). */
+  grants: ExtensionGrant[];
 }
 
 /** Origine « extension » d'une contribution, pour l'afficher partout où elle apparaît. */
@@ -179,7 +337,14 @@ export const extensionsParams = {
   /** Lit et vérifie un fichier d'extension sans rien écrire : manifeste, compatibilité, empreintes, contributions. */
   'extensions.inspect': z.strictObject({ path: pathSchema }),
   /** Installe l'extension inspectée (confirmation humaine) ; `checksum` = empreinte vue à l'inspection. */
-  'extensions.install': z.strictObject({ path: pathSchema, checksum: z.string().regex(/^[0-9a-f]{64}$/) }),
+  'extensions.install': z.strictObject({
+    path: pathSchema,
+    checksum: z.string().regex(/^[0-9a-f]{64}$/),
+    /** Consentement explicite à une extension non signée (marquée « non vérifiée »). */
+    acceptUnsigned: z.boolean().optional(),
+    /** Accords explicites des permissions demandées, avec leur portée (extension à code). */
+    grants: z.array(grantInputSchema).max(20).optional(),
+  }),
   'extensions.list': z.strictObject({ includeUninstalled: z.boolean().optional() }).optional(),
   'extensions.get': z.strictObject({ id: extensionIdSchema }),
   /** Met hors service les contributions apportées (dépréciation des méthodes, archivage des modèles), motivé. */
@@ -210,6 +375,24 @@ export const extensionsParams = {
       )
       .max(50),
   }),
+  /** Accorde explicitement une permission demandée par la version courante, avec sa portée (tracé). */
+  'extensions.grant': z.strictObject({ id: extensionIdSchema, grant: grantInputSchema }),
+  /** Retire un accord : les exécutions en cours sont arrêtées et leurs jetons invalidés (tracé). */
+  'extensions.revoke': z.strictObject({ id: extensionIdSchema, grantId: entityIdSchema, reason: z.string().trim().max(1000).optional() }),
+  /** Exécute le code de l'extension en isolation vérifiée ; sans elle, échec explicite (`UNSUPPORTED`), jamais de repli. */
+  'extensions.run': z.strictObject({ id: extensionIdSchema, input: z.strictObject({ projectId: entityIdSchema.optional() }).optional() }),
+  /** Arrête les exécutions en cours de l'extension. */
+  'extensions.stop': z.strictObject({ id: extensionIdSchema }),
+  /** Activité : exécutions et appels au courtier, du plus récent au plus ancien. */
+  'extensions.activity': z.strictObject({ id: extensionIdSchema, limit: z.number().int().min(1).max(500).optional() }),
+  /** Politique de signature de l'espace. */
+  'extensions.policy': z.strictObject({}).optional(),
+  'extensions.setPolicy': z.strictObject({
+    requireSignature: z.boolean(),
+    approvedPublishers: z.array(z.strictObject({ fingerprint: fingerprintSchema, name: z.string().trim().min(1).max(200) })).max(100),
+  }),
+  /** Disponibilité de l'environnement isolé sur ce poste (sans rien exécuter). */
+  'extensions.isolation': z.strictObject({}).optional(),
 } as const;
 
 export interface ExtensionsResults {
@@ -222,6 +405,15 @@ export interface ExtensionsResults {
   'extensions.uninstall': ExtensionDetail;
   'extensions.origins': { methods: Record<string, ContributionOrigin>; templates: Record<string, ContributionOrigin> };
   'extensions.create': { path: string; sha256: string; bytes: number; manifest: ExtensionManifest; removed: string[] };
+  'extensions.grant': ExtensionDetail;
+  'extensions.revoke': ExtensionDetail;
+  /** Exécution terminée (`completed` : `result`) ou arrêtée (`failed`, `stopped`, `limit` : `result` vaut `null`). */
+  'extensions.run': { run: ExtensionRunRecord; result: unknown };
+  'extensions.stop': { stopped: number };
+  'extensions.activity': { runs: ExtensionRunRecord[]; calls: ExtensionCallRecord[] };
+  'extensions.policy': ExtensionPolicy;
+  'extensions.setPolicy': ExtensionPolicy;
+  'extensions.isolation': IsolationStatus;
 }
 
 export type ExtensionsApi = ModuleApi<typeof extensionsParams, ExtensionsResults>;
