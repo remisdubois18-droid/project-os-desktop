@@ -226,7 +226,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : REP-20260928-1300-L-5
 
 ### L-6 — Mission 2 : report de la matrice, de l'inventaire, du contrat et du registre (classeurs et présentations)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit e6273f2 — 2026-09-28T13:12Z
@@ -236,8 +236,8 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : report à l'intégration (recommandé) ; ou report différé (la matrice commitée de L reste la référence).
 - Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-1410-L-6 — report à l'intégration avec les textes corrigés de la revue ; registre : lignes existantes `UC23.formats-classeurs-modeles` et `UC23.formats-presentations` mises à jour (P-1) ; N prévenu
+- Historique des réponses : REP-20260928-1410-L-6
 
 ## Journal
 
@@ -569,4 +569,12 @@ Windows, non vérifiée**. Le corpus XLSX/PPTX est construit (pas de fichier Off
 
 **Questions** : L-6 `en attente d'une réponse` (report matrice, inventaire, contrat, registre ; prévenir N) ; L-5
 répondue.
+
+## Mission 2 — relance 1
+
+### 2026-09-28T14:13Z — LIV-20260928-1410-L reçu
+- **LIV-20260928-1410-L reçu** le 2026-09-28 à 14:13Z : revue du moment C (`b0fc457`), huit points à corriger (M2-L-1 à
+  M2-L-8), recommandés M2-L-9 à M2-L-11 ; L-6 répondue.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `fe12dcf` : K et M intégrés, borne de `readSheet`).
+- Reste à faire : M2-L-1 à M2-L-11 (M2-L-7 : fichier de N, transmis par la coordination, non modifié par L).
 
