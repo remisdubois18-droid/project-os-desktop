@@ -405,6 +405,14 @@ describe('lots', () => {
     expect(readFileSync(`${out}.part`, 'utf8')).toBe('fichier de l’utilisateur');
     const text = readFileSync(out, 'utf8');
     expect(text.startsWith('﻿Compte rendu d’import')).toBe(true);
+    // Jamais dans l'espace : ni la base ni un fichier d'un projet ne peuvent être remplacés (R3-K-2).
+    const base = join(wsDir, 'workspace.sqlite');
+    const header = readFileSync(base).subarray(0, 15).toString('latin1');
+    for (const inside of [base, join(wsDir, 'files', 'compte-rendu.csv')]) {
+      await expect(app.call('imports.exportReport', { id: batch.id, targetPath: inside })).rejects.toMatchObject({ code: 'VALIDATION', details: { path: inside } });
+    }
+    expect(readFileSync(base).subarray(0, 15).toString('latin1')).toBe(header);
+    expect(existsSync(join(wsDir, 'files', 'compte-rendu.csv'))).toBe(false);
     expect(text).toContain('2;Créé;A-1;Recenser les besoins;');
     expect(text).toContain('4;En erreur;;"Choisir le prestataire; consulter";');
 

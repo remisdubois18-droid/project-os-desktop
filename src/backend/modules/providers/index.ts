@@ -1,13 +1,42 @@
 /**
  * Module backend « providers » — responsable : Chantier M — Fournisseurs (UC-39 outils, UC-40, UC-41).
  * Migrations : identifiants `providers.NNNN_nom`. Méthodes d'API : `providers.*` (contrat :
- * src/core/contracts/api/providers.ts). Secrets : vue du coffre du poste `ctx.secrets`, clés `providers/<nom>`.
+ * src/core/contracts/api/providers.ts). Secrets : vue du coffre du poste `ctx.secrets`, clés `providers/<connexion>`.
+ * Catalogue des fournisseurs, connexions (désactivées par défaut), test de connexion, activation après accord sur les
+ * données envoyées, assistant « Réunion — actions » qui ne crée que des propositions (D-08).
  */
 import type { ProvidersApi } from '../../../core/contracts/api';
+import type { SecretStore } from '../../app/secrets';
+import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers } from '../types';
+import { providersMigrations } from './migrations';
+import { hasAssistantData, ProviderService } from './service';
+
+// Le coffre (vue du module) est passé par le contexte ; la session ne le connaît pas.
+const service = (s: WorkspaceSession, secrets: SecretStore) => s.service('providers', (x) => new ProviderService(x, secrets));
 
 export const providersModule: BackendModule = {
   id: 'providers',
-  migrations: [],
-  createHandlers: (): Handlers<keyof ProvidersApi & string> => ({}),
+  migrations: providersMigrations,
+  // Onglet de projet « Assistants » seulement si un assistant est activé, ou si le projet a déjà des envois.
+  hasProjectData: (session, projectId) => hasAssistantData(session, projectId),
+  createHandlers: (ctx): Handlers<keyof ProvidersApi & string> => {
+    const svc = () => service(ctx.requireSession(), ctx.secrets);
+    return {
+      'providers.catalog': () => svc().catalog(),
+      'providers.list': (p) => svc().list(p ?? {}),
+      'providers.get': (p) => svc().get(p.id),
+      'providers.create': (p) => svc().create(p),
+      'providers.update': (p) => svc().update(p),
+      'providers.archive': (p) => svc().archive(p),
+      'providers.setKey': (p) => svc().setKey(p),
+      'providers.clearKey': (p) => svc().clearKey(p),
+      'providers.test': (p) => svc().test(p.id),
+      'providers.enable': (p) => svc().enable(p),
+      'providers.disable': (p) => svc().disable(p),
+      'providers.preview': (p) => svc().preview(p),
+      'providers.run': (p) => svc().run(p),
+      'providers.runs': (p) => svc().runs(p ?? {}),
+    };
+  },
 };

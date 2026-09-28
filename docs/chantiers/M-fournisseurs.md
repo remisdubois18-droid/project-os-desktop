@@ -5,7 +5,8 @@
   erreur de synchronisation et reprise sont visibles »), UC-40 (« Administrateur : brancher fournisseurs de
   stockage, documents, transcription et IA. Aucun fournisseur n'est rendu obligatoire » : partie stockage et IA dans
   cette mission, transcription aux lots P3 et P4 ; la partie « documents » — adaptateurs de formats, convertisseurs
-  facultatifs — appartient au chantier L), UC-41 (« Utilisateur : utiliser des assistants facultatifs »)
+  facultatifs — appartient au chantier L), UC-41 (« Utilisateur : utiliser des assistants facultatifs ») ; mission 2 : UC-30 (enregistrement audio d'une
+  réunion, sans capture) et UC-31 (transcription)
 - **Décisions du propriétaire** : R-18 et R-19 (`REP-20260927-2150-*`), **R-26** (`REP-20260928-0615-R-26` :
   plateforme extensible et catalogue de connecteurs, un connecteur non testé n'est jamais affiché fonctionnel,
   serveurs simulés sans identifiant), **R-27** (`REP-20260928-0615-R-27` : fournisseurs d'assistants les plus
@@ -81,6 +82,47 @@
 Hors mission : audio et transcription (P3, P4), connecteurs apportés par une extension (après le lot X3 du chantier
 N), contrôle par compte (chantier K), fournisseurs vérifiés sur des comptes réels (recette avec le propriétaire).
 
+## Mission 2 (UC-30, UC-31) — audio et transcription selon R-31, sans capture ni écran de réunion
+
+Moment A du 2026-09-28 : `docs/chantiers/controle/revue-2026-09-28-moment-A-missions2-KLMN.md` (décisions D2-1 à
+D2-10 de la coordination, choix techniques réversibles ; revues publiées dans `docs/chantiers/controle/revues/`).
+Préalables faits : relance 2 intégrée (`e716b89`, `d705e04`) ; contrat, module et module d'interface `recordings`
+pré-câblés vides et inscrits ; `copyFileAtomic` et `sha256File` pré-câblés.
+
+1. **Module `recordings`** : accords tracés (enregistrement, par réunion ; envoi externe, à chaque envoi), notice aux
+   participants (champs, rappel, sans texte juridique), réglages de conservation de l'audio et de la transcription
+   **séparés et sans durée par défaut**, justification, aperçu de ce qui serait supprimé, application explicite tracée
+   (méthodes `recordings.setRetention` et `recordings.applyRetention` : noms fixés, D2-10) ; stockage sous
+   `files/recordings/<réunion>/` par `copyFileAtomic` avec une taille maximale fixée et affichée, noms par
+   `portableFileName` ; métadonnées dans les tables du module, `project_id` enregistré à la création (lu par
+   `meetings.get` via le dispatcher) ; import d'un fichier audio existant (pour tester sans micro) ; pas de pièce
+   jointe de réunion (D2-2).
+2. **Transcription** (D2-7) : types de `src/core/providers/catalog.ts` étendus, jamais réécrits ailleurs ; moteurs
+   **simulés** local et externe pour les tests ; envoi à un moteur externe par une méthode `providers.*` (par exemple
+   `providers.transcribe`) appelée par `recordings` via le dispatcher, accord tracé à chaque envoi ; cette méthode ne
+   reçoit qu'une référence d'enregistrement (jamais un chemin libre) et refuse tout appel sans un accord tracé pour cet
+   envoi (jeton ou empreinte émis par `recordings`) : test d'un appel direct refusé ; moteur local seulement « conçu »
+   tant qu'aucun composant n'est évalué (licence, taille) : l'écran le signale.
+3. **Extraction d'actions** par l'assistant « Réunion — actions » existant (P5) : propositions du noyau seulement
+   (`sourceKind: 'ai'`, source = la réunion), circuit unique des sorties d'IA (D2-6) ; une extraction déjà faite pour
+   la même version d'une transcription est signalée avant d'être refaite ; aucune seconde logique d'extraction ; une
+   transcription longue dépasse la limite de texte de `providers.run` (20 000 caractères) : étends le contrat de P5
+   (limite ou découpage), doublons contrôlés par `recordings`.
+4. **Cible d'accès** du module (`resolveAccessTarget`) sur sa propre table (D2-2) ; la précision « administration,
+   portée espace » des méthodes de conservation est demandée à K (D2-10) : ta mission n'est intégrée qu'avec elle ;
+   teste en mode individuel en attendant.
+
+- **Hors mission** : capture du micro et panneau de l'écran de réunion (pré-câblage ultérieur de la coordination) ;
+  moteur local réel (mission 3, revue de licence) ; application automatique de la conservation ; affichage des
+  propositions d'IA dans l'écran de la réunion (pré-câblage ultérieur).
+- **Limites à écrire** : seul un moteur externe (testé sur serveur simulé) est activable après la mission ; la
+  transcription reste facultative (R-19) ; un audio peut déjà entrer comme pièce jointe ou document, hors accord et
+  hors conservation (toute passerelle : décision de la coordination) ; appliquer la conservation ne modifie pas une
+  sauvegarde déjà faite (l'écran le dit).
+- **Critères** : rien d'enregistré ni d'envoyé sans accord (tests) ; aucune durée par défaut ; aucun minimum légal
+  codé ; aperçu et trace de l'application ; aucun fragment de clé dans les messages ; comportement en mode équipe
+  décrit ; état « testé sur serveur simulé » prouvé par un test ; `npm run verify` et `npm run licenses`.
+
 ## Fichiers attribués (seuls modifiables)
 
 - `src/core/contracts/api/providers.ts` (méthodes `providers.*` ; pré-câblé vide)
@@ -91,10 +133,14 @@ N), contrôle par compte (chantier K), fournisseurs vérifiés sur des comptes r
   `tests/unit/connectors*.test.ts`, `tests/unit/xlsx-sheet.test.ts`, `tests/integration/connectors*.test.ts`,
   `tests/e2e/connectors*.spec.ts`, `tests/fixtures/connectors/**`, `tests/fixtures/providers/**`,
   `tests/helpers/simulated/**` (serveurs simulés)
+- Mission 2 (UC-30, UC-31) : `src/core/contracts/api/recordings.ts` (méthodes `recordings.*` ; pré-câblé vide),
+  `src/core/recordings/**`, `src/backend/modules/recordings/**`, `src/renderer/features/recordings/**`,
+  `tests/unit/recordings*.test.ts`, `tests/integration/recordings*.test.ts`, `tests/e2e/recordings*.spec.ts`,
+  `tests/fixtures/recordings/**`
 - `docs/chantiers/M-fournisseurs.md`
 
 Tout autre fichier est en lecture seule, en particulier `src/backend/app/secrets.ts`, `src/core/imports/**`, le noyau
-des propositions, `docs/conception/FOURNISSEURS.md` et les registres de modules.
+des propositions, `src/backend/util/files.ts` et `src/backend/util/hash.ts` (`copyFileAtomic`, `sha256File`), le module Réunions, `docs/conception/FOURNISSEURS.md` et les registres de modules.
 
 ## Résultats attendus
 
@@ -120,6 +166,276 @@ des propositions, `docs/conception/FOURNISSEURS.md` et les registres de modules.
 Format du protocole `docs/coordination/README.md` (ID stable `M-<n>`, statut exact `en attente d'une réponse`,
 session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut continuer).
 
+### M-1 — Libellés du journal et du tableau de bord pour les fournisseurs et les politiques
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit d8a187e — 2026-09-28T08:16Z
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « Pouvez-vous ajouter les libellés des genres d'entités `provider`, `provider_run` (et, pour les connecteurs, les actions `secret_set`, `secret_cleared`, `policy_set`) dans `src/renderer/features/history/JournalPage.tsx` et `src/renderer/features/projects/history-text.ts`, et afficher « assistant » au lieu de `ai` dans l'encart « Propositions à valider » de `CockpitView.tsx` ? »
+- Contexte : Les événements des modules portent un résumé français (`data.summary`), affiché ; mais le genre d'entité et l'action restent bruts dans le journal (ex. « provider », « key_set »), et le tableau de bord affiche `ai` comme origine d'une proposition (la fiche d'un objet, elle, dit déjà « assistant » : `SOURCE_LABELS` de `ItemEditor.tsx`). Fichiers de la coordination : lecture seule pour M.
+- Options : (a) libellés ajoutés par la coordination à l'intégration (recommandé) ; (b) laisser les valeurs brutes (le résumé reste lisible).
+- Bloqué : rien (présentation seulement).
+- Peut continuer : tout.
+- Réponse en vigueur : REP-20260928-0900-M-1
+- Historique des réponses : REP-20260928-0900-M-1
+
+### M-2 — Portée des capacités `providers.*` et `connectors.*` (RC-03)
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit d8a187e — 2026-09-28T08:16Z
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « Pouvez-vous transmettre au chantier K les précisions de portée suivantes pour les méthodes de M : `providers.preview`, `providers.run`, `providers.runs` → portée « projet » (paramètre `projectId`) ; `connectors.*` → portée « projet » de la connexion (paramètre `id` → projet de la connexion, `projectId` pour `list`, `inspect`, `create`) ; `providers.setKey`, `providers.enable`, `providers.create`, `providers.update`, `providers.archive`, `connectors.setPolicy`, `connectors.setSecret` → nature « administration » ; `providers.catalog`, `connectors.catalog` → lecture ? »
+- Contexte : RC-03 : sans précision, chaque méthode reste sous la règle par défaut (portée « espace », écriture), ce qui convient pour la sécurité mais empêche d'accorder l'usage d'un assistant ou d'un connecteur projet par projet. RC-01 : « qui peut configurer une politique relève des droits » (R-21). M n'écrit jamais dans `src/core/access/**`.
+- Options : (a) précisions ci-dessus transmises à K (recommandé) ; (b) règle par défaut conservée.
+- Bloqué : rien (la règle par défaut s'applique).
+- Peut continuer : tout.
+- Réponse en vigueur : REP-20260928-0900-M-2
+- Historique des réponses : REP-20260928-0900-M-2
+
+### M-3 — Migrations nouvelles à figer à l'intégration (règle 11)
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit d8a187e — 2026-09-28T08:16Z
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « À l'intégration, pouvez-vous ajouter `providers.0001_init` et `connectors.0002_transport_politique` à la liste `INTEGRATED` de `tests/unit/migrations-frozen.test.ts` ? »
+- Contexte : Deux migrations nouvelles, jamais diffusées (M ne les modifiera plus après intégration) ; le test figé appartient à la coordination.
+- Options : (a) ajout à l'intégration (recommandé).
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : REP-20260928-0900-M-3
+- Historique des réponses : REP-20260928-0900-M-3
+
+### M-4 — Documentation partagée et recette Windows
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit d8a187e — 2026-09-28T08:16Z
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « À l'intégration, pouvez-vous mettre à jour `docs/conception/FOURNISSEURS.md` §2 (état du code), `docs/STATUS.md` (UC-39, UC-40, UC-41), `docs/coordination/ECARTS.md` (EC-41, EC-42) et ajouter à `docs/VERIFICATION_WINDOWS.md` une étape « clé enregistrée dans le coffre du poste (protection des données de Windows), relue après redémarrage ; refus explicite si indisponible » ? »
+- Contexte : Ces documents sont tenus par la coordination. Le comportement réel d'Electron `safeStorage` n'est vérifié ni sous Linux sans trousseau ni sous Windows par ce chantier (les tests utilisent un coffre en mémoire ; l'e2e n'enregistre aucun secret).
+- Options : (a) mise à jour à l'intégration (recommandé), avec les résultats du compte rendu de cette fiche.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : REP-20260928-0900-M-4
+- Historique des réponses : REP-20260928-0900-M-4
+
+## ADR proposées (choix techniques réversibles du chantier)
+
+- **ADR-M1 — Contrat « assistant » par protocole, fournisseurs décrits.** Quatre adaptateurs purs
+  (`src/core/providers/protocols.ts` : compatible OpenAI, Anthropic, Gemini, Azure OpenAI) ; chaque fournisseur de la
+  liste R-27 est une description (`catalog.ts`) ; le réseau est dans le module backend (`providers/http.ts` : délai,
+  taille bornée, redirections jamais suivies). Aucun modèle figé ; version de l'API Anthropic envoyée dans l'en-tête
+  `anthropic-version` = version du protocole, pas d'un modèle ; version d'API Azure saisie, jamais supposée.
+- **ADR-M2 — L'état d'un fournisseur ou d'un connecteur est justifié par un test nommé.** `evidence` cite le test ;
+  un test unitaire vérifie que tout état testé en cite un et qu'aucun n'est « vérifié sur un compte réel » (recette
+  avec le propriétaire, jamais par un chantier). Fichiers locaux : « testé (tests automatisés du dépôt) ».
+- **ADR-M3 — Activation.** Désactivée par défaut ; activable seulement si : état testé, adresse valide (http hors du
+  poste refusé sans accord explicite), modèle choisi, clé présente si exigée, **test réussi du réglage courant**
+  (adresse, modèle, version d'API, liaison — empreinte du réglage, pas la révision), accord explicite tracé (auteur,
+  date, destination, données envoyées). Changer d'adresse ou de modèle désactive et retire l'accord.
+- **ADR-M4 — Envoi d'un assistant = aperçu confirmé.** `providers.preview` rend le corps exact et une empreinte ;
+  `providers.run` refuse (CONFLICT) si l'envoi diffère ; seules des propositions (`sourceKind: 'ai'`) sont créées, en
+  une transaction après la réponse ; un échec (réseau, délai, erreur, réponse illisible) n'écrit que sa trace.
+- **ADR-M5 — Transport WebDAV du moteur existant, application en deux temps.** Les transactions SQLite étant
+  synchrones, l'application distante fait un passage à blanc (transaction annulée) qui calcule le contenu exact, un
+  PUT conditionnel (`If-Match` / `If-None-Match: *`), puis refait l'application et ne la valide que si elle produit le
+  même contenu ; tout échec après le PUT remet la version précédente sur le serveur (PUT ou DELETE conditionnel), sinon
+  la cause est tracée. Serveur sans ETag : relecture et comparaison juste avant l'écriture (fenêtre de concurrence
+  réduite, limite écrite). Lecture par `readExchangeBytes` : même code que le fichier local (aucune copie de
+  `src/core/imports/**`).
+- **ADR-M6 — Politique d'écriture (RC-04).** `confirm` par défaut ; `policy` accorde un périmètre (report dans le
+  projet, créations, réécriture du fichier) ; toujours confirmés : première synchronisation (premier envoi hors du
+  poste), conflit (valeur modifiée des deux côtés), décision arrivant dans un état terminé, suppression ou retrait,
+  connexion modifiée depuis la politique (empreinte du périmètre). La politique est revérifiée sur l'analyse
+  exactement appliquée ; chaque application porte `mode: 'policy'`, l'auteur et la date de la politique.
+
 ## Journal
 
 (à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
+
+### 2026-09-28T07:48Z — lancement
+- **LIV-20260928-0746-M reçu** le 2026-09-28 à 07:48Z (session du chantier M).
+- Base : branche `claude/chantier-m-fournisseurs` créée depuis `origin/claude/cool-curie-c6snmd`, commit `ecc747c`
+  (vérifié : `git rev-parse` identique ; `npm run verify` à relancer par le chantier sur cette base).
+- Lu : `CLAUDE.md`, `docs/chantiers/README.md`, cette fiche, `docs/coordination/README.md`,
+  `docs/conception/FOURNISSEURS.md`, `REGISTRE_DECISIONS.md` (RC-01 à RC-04), revue du moment A (NOUVEAU-KLMN-1 à 14),
+  `REP-20260928-0615-R-26` et `R-27`.
+- Reste à faire : P1, P5, P2 (voir mission).
+
+### 2026-09-28T08:16Z — P1, P5, P2 réalisés
+- **Fait** (commits `917b778`, `a7c16f9`, `170eca9`, fusion de la coordination `e6e3490` → `d8a187e`) :
+  - P1 : contrats de capacités (`src/core/providers/` : états, catalogue, contrat « assistant », esquisse
+    « transcription ») ; module `providers` (migration `providers.0001_init`, 14 méthodes `providers.*`) ; clé dans la
+    vue du coffre `ctx.secrets` (`providers/<connexion>`) ; écran « Fournisseurs » ; politique d'écriture des
+    connexions (`connectors.setPolicy`, `connectors.run`, `src/core/connectors/policy.ts`).
+  - P5 : adaptateurs compatible OpenAI, Anthropic, Gemini, Azure ; 10 fournisseurs décrits (liste R-27) + 2
+    transcriptions « conçues » ; liste des modèles lue, saisie explicite, matrice de capacités (déclarée par le
+    fournisseur, par l'utilisateur, ou mesurée par le test) ; test de connexion ; assistant « Réunion — actions »
+    (propositions seulement) ; onglet de projet « Assistants » (aperçu exact, envoi, validation ou rejet humains).
+  - P2 : transport WebDAV du moteur existant (`src/backend/modules/connectors/remote.ts`, migration
+    `connectors.0002_transport_politique`) ; catalogue des connecteurs (WebDAV testé sur serveur simulé ; CalDAV,
+    IMAP/SMTP, CardDAV, LDAP, Graph, Google, Jira, Trello, GitHub/GitLab, Confluence/Notion « conçus ») ; formulaire,
+    secret, test et politique dans l'interface.
+- **Vérifié** : voir l'entrée suivante (`npm run verify`).
+- **Reste à faire** : réponses M-1 à M-4 ; déclaration des formats CSV, XLSX, ICS des connecteurs avec le type de L
+  quand FMT-0 sera intégré (NOUVEAU-KLMN-3 : absent de la branche de coordination au 2026-09-28T08:16Z).
+
+### 2026-09-28T08:25Z — vérification et compte rendu final (mission 1)
+- **Vérifié** sur `d8a187e` (fusion de `origin/claude/cool-curie-c6snmd` `e6e3490` comprise), sous Linux :
+  - `npm run verify` : types, frontières (conformes), contrôle statique des chevauchements, **815 tests unitaires et
+    d'intégration réussis** (4 ignorés, comme sur la base ; base `ecc747c` : 744), **52 parcours e2e réussis** (base :
+    50) ; code de sortie 0.
+  - `npm run licenses` : conforme ; **aucune dépendance ajoutée** (`package.json`, `package-lock.json` inchangés).
+  - `node scripts/controle/check-overlaps.mjs --chantier M` : 0 bloquant, 0 à examiner, 0 information.
+  - Aucun appel réseau vers l'extérieur : les serveurs simulés écoutent sur 127.0.0.1 (`tests/helpers/simulated/`).
+
+## Compte rendu final — mission 1 (P1, P5, P2)
+
+**UC couverts** (développés et testés sur l'assemblage de la branche ; intégration par la coordination à faire) :
+- **UC-40** (stockage et IA) : registre des fournisseurs avec états « conçu », « testé sur serveur simulé », « vérifié
+  sur un compte réel » (aucun ne l'est) ; un fournisseur conçu n'est ni configurable ni activable ; aucun fournisseur
+  obligatoire, tous désactivés par défaut ; stockage par fichiers WebDAV. Transcription : contrat esquissé, « conçu ».
+- **UC-41** : assistant facultatif « Réunion — actions » par 4 protocoles (10 fournisseurs décrits), propositions
+  seulement, validées ou rejetées par un humain ; produit complet sans lui (onglet absent sans assistant activé).
+- **UC-39** : connecteur réseau standard WebDAV sur le moteur existant (analyse, maître par champ, conflits,
+  authentification, reprise) ; politique d'écriture RC-04 ; catalogue des connecteurs avec états.
+
+**Fichiers** : voir `git diff --name-status ecc747c d8a187e` — tous dans l'attribution de la fiche (cœur
+`src/core/providers/**`, `src/core/connectors/{catalog,policy}.ts`, contrats `providers.ts` et `connectors.ts`,
+modules backend `providers` et `connectors` (`remote.ts`, migrations `providers.0001_init`,
+`connectors.0002_transport_politique`), interfaces `features/providers/**` et `features/connectors/**`, tests
+`tests/{unit,integration,e2e}/providers*`, `connectors-*`, `tests/helpers/simulated/**`).
+
+**Tests ajoutés** : unitaires `providers.test.ts` (17), `connectors-policy.test.ts` (6) ; intégration
+`providers.test.ts` (20 : activation, coffre absent de l'espace/sauvegarde/export, refus sans chiffrement, pannes
+erreur/limite/JSON invalide/sans texte/redirection/délai/injoignable → rien créé, cause lisible, reprise ;
+persistance), `providers-simulated.test.ts` (11 : chaque fournisseur contre son protocole simulé),
+`connectors-webdav.test.ts` (17 : test en lecture seule, secret, première synchronisation, conflit, concurrence ETag,
+412, échec après PUT → fichier distant remis en état, pannes, serveur sans ETag, agenda ICS, politique) ; e2e
+`providers.spec.ts`, `connectors-webdav.spec.ts`.
+
+**Limites** :
+- Aucun fournisseur ni connecteur **vérifié sur un compte réel** (recette avec le propriétaire) ; points d'accès
+  proposés tirés de la documentation publique telle que connue, **non consultée** depuis l'environnement.
+- Coffre réel (Electron `safeStorage`) non exercé : tests avec le coffre en mémoire ; l'e2e WebDAV utilise un serveur
+  sans authentification ; Windows non vérifié (M-4).
+- WebDAV : classeur XLSX distant — feuille à nommer à la création, pas d'inspection des colonnes avant la première
+  analyse ; serveur sans ETag : fenêtre de concurrence réduite, non nulle ; aucune pagination ni quota propre à un
+  serveur réel.
+- Assistant : texte seulement ; un seul assistant ; réponses non sourcées au-delà de l'extrait rendu par le modèle ;
+  coûts « inconnus » sauf saisie.
+- Formats CSV, XLSX, ICS des connecteurs non encore déclarés dans la matrice de L (FMT-0 non intégré).
+- Contrôle par compte : règle par défaut de RC-03 (M-2).
+
+**Questions ouvertes** : M-1 à M-4 (ci-dessus, `en attente d'une réponse`). Décisions encore réservées au
+propriétaire : recette sur comptes réels, R-23 (accord et conservation, lots P3 et P4).
+
+### 2026-09-28T09:33Z — relance 1
+- **LIV-20260928-0915-M reçu** le 2026-09-28 à 09:33Z. Fusion de `origin/claude/cool-curie-c6snmd` (`1bf81ba` : K et L
+  intégrés, libellés M-1 présents). Réponses REP-20260928-0900-M-1 à M-4 lues.
+- Reste à faire : B1, C1 (CH-36), C2, C3, m1 à m4, m7, déclarations des formats (NOUVEAU-C-M-3).
+
+## Relance 1 (LIV-20260928-0915-M) — compte rendu
+
+**Fait** (commits `2240ccb`, `acd9c9b` ; base fusionnée `1bf81ba`) :
+- **B1** — classeur XLSX sur WebDAV : les entrées de l'archive sont datées par l'horodatage de la synchronisation,
+  porté du passage à blanc à l'application (`renderWorkbook(…, mtime)`, `files.ts`) : deux rendus de la même
+  synchronisation donnent les mêmes octets. Test « B1 » (`connectors-webdav.test.ts`) : création puis réécriture d'un
+  classeur distant avec 2,5 s de latence sur l'écriture ; **il échoue sans le correctif** (vérifié en rétablissant
+  l'ancienne date : refus « le projet a changé pendant l'écriture »), réussit avec. L'état « testé sur serveur simulé »
+  du XLSX distant est désormais justifié.
+- **C1 / CH-36** — un seul transport HTTP borné (`src/core/providers/transport.ts`, `boundedFetch`, `fetch` injecté par
+  le module : le cœur n'appelle aucune E/S globale) pour les fournisseurs (`providers/http.ts`) et WebDAV
+  (`connectors/remote.ts`) ; un seul délai couvre en-têtes **et corps** ; taille bornée ; redirections jamais suivies.
+  Délai réglable par connexion WebDAV (`remote.timeoutSeconds`, défaut 30 s). Tests « corps lent » : fournisseur
+  (`providers.test.ts`, C1), WebDAV (`connectors-webdav.test.ts`, C1), unitaires (`providers.test.ts`).
+- **C2** — l'échec d'une application par politique est tracé `mode: 'policy'`, avec l'auteur et la date de la
+  politique, dans la trace et l'historique (test C2).
+- **C3** — aucun secret ni fragment reconnaissable dans un message conservé : `scrubSecrets` (secret entier, fragment de
+  6 caractères, fragment de 3 caractères dans un mot masqué « **** » ou « … » ; pour un texte venu d'un fournisseur,
+  tout mot à l'allure de clé) appliqué aux étapes et erreurs des tests de connexion, aux échecs des assistants, aux
+  causes des échecs et aux tests des connexions WebDAV. Test : fournisseur simulé qui renvoie la clé tronquée
+  (« sk-mau****QXZW ») ; aucun fragment dans le résultat, la liste, l'historique, la sauvegarde ni l'export.
+- **m2** — (texte de la relance 1, **inexact** : relevé R1-M-1, corrigé par la relance 2 ci-dessous) une clé ou un
+  secret modifié sur **le même poste** est effacé du coffre quand l'hôte (ou l'identifiant WebDAV) change ; un
+  changement fait sur un autre poste n'était pas couvert. **m3** — la première synchronisation d'une connexion WebDAV rappelle le serveur et
+  l'envoi hors du poste (avertissement de l'analyse, avant confirmation). **m4** — « % » isolé dans l'adresse : erreur
+  de validation lisible (plus d'exception de décodage). **m7** — test : secret d'une connexion absent de la
+  sauvegarde, de l'export, de l'espace, de l'historique et des messages. **m1** — limite écrite (`remote.ts`, ci-dessous).
+- **Formats (NOUVEAU-C-M-3)** — `src/core/connectors/formats.ts` (`CONNECTORS_FORMATS`) : CSV import et export (F2),
+  XLSX import et export (F2 ; la cible de l'inventaire est F3 pour l'export, non revendiquée), ICS export (F2) ; preuves
+  `tests/integration/connectors-formats.test.ts` (marques `formats:<format>:<opération>`, en local et sur WebDAV) et
+  test de cohérence avec l'inventaire de L. **Import `.ics` : non prévu dans ce lot** (agenda sortant ; l'import
+  d'événements relève du connecteur CalDAV, « conçu »). Branchement dans `src/core/formats/declarations.ts` et
+  régénération de la matrice : par la coordination (fichiers de L, non modifiés).
+- **NOUVEAU-C-M-2 / K-5** — rien de contourné : `connectors.run` et `providers.run` appliquent par les services du noyau,
+  contrôlés à l'entrée par le dispatcher ; le contrôle objet par objet viendra avec EC-44.
+
+**Vérifié** (Linux, `acd9c9b`) : `npm run verify` — 906 tests unitaires et d'intégration réussis (4 ignorés), 54
+parcours e2e réussis, code 0 ; `npm run licenses` conforme, aucune dépendance ajoutée ;
+`check-overlaps --chantier M` : 0 bloquant, 0 à examiner.
+
+**Limites** : serveur WebDAV sans ETag — relecture et comparaison juste avant l'écriture, fenêtre de concurrence réduite
+mais non nulle (m1) ; masquage des secrets par motifs : un fournisseur qui transformerait la clé autrement
+(encodage) ne serait pas reconnu ; export XLSX déclaré F2 ; coffre réel (`safeStorage`), serveurs et fournisseurs réels,
+Windows : non vérifiés.
+
+**Questions** : aucune nouvelle. Pour l'intégration : `CONNECTORS_FORMATS` à brancher dans la liste agrégée ; les migrations
+`providers.0001_init` et `connectors.0002_transport_politique` (M-3) sont inchangées depuis la mission 1.
+
+### 2026-09-28T09:50Z — R-31
+- **LIV-20260928-0950-M reçu** le 2026-09-28 à 09:50Z (R-31, REP-20260928-0934-R-31 ; information).
+- Contrôle de la mission 1 et de la relance 1 : **aucun texte ni réglage contraire à R-31** — aucun enregistrement,
+  aucun envoi d'audio, aucune durée de conservation par défaut ; les deux fournisseurs de transcription restent
+  « conçus », jamais activables. Seule leur note de catalogue citait encore « accord et conservation en attente
+  (R-23) » : mise à jour pour citer R-31 (`src/core/providers/catalog.ts`). Les règles R-31 s'appliqueront aux lots P3
+  et P4 quand ils seront confiés.
+
+### 2026-09-28T10:24Z — relance 2
+- **LIV-20260928-1030-M reçu** le 2026-09-28 à 10:24Z. Fusion de `origin/claude/cool-curie-c6snmd` (`cc752ce`). Rapport
+  lu : `docs/chantiers/controle/revues/2026-09-28-moment-C-relance1-M.md` (R1-M-1 à R1-M-12).
+
+## Relance 2 (LIV-20260928-1030-M) — compte rendu
+
+**Fait** (commit `d366ad3` ; base fusionnée `cc752ce`) :
+- **R1-M-1 (sécurité)** — le secret est **lié à son adresse dans la valeur du coffre** (vue `ctx.secrets`, sans toucher
+  `secrets.ts`) : `{ v, origin, username, secret }` (`src/core/providers/secret-binding.ts`). À l'usage (`secretOf`,
+  `secretFor`, `prepare`, `hasKey`/`hasSecret`), un secret lié à une autre origine (protocole, hôte, port) ou, pour
+  WebDAV, à un autre identifiant n'est **jamais envoyé** : état « à ressaisir » (`keyToReEnter`, `secretToReEnter`,
+  affiché), refus lisible, trace dans le test de connexion. Vaut pour un changement fait sur un autre poste comme pour
+  une sauvegarde restaurée avec une autre adresse. Tests à deux applications (deux coffres) sur le même espace
+  (`providers.test.ts`, `connectors-webdav.test.ts`, « R1-M-1 ») : aucune requête partie vers le nouvel hôte, aucun
+  en-tête `Authorization`. Une clé de fournisseur exige désormais une adresse avant d'être enregistrée.
+- **R1-M-2 (R-26)** — authentification WebDAV par jeton testée (« R1-M-2 ») : jeton absent → refus lisible ; test de
+  connexion, analyse, application, en-tête `Bearer` envoyé ; jeton absent de l'historique et de l'espace.
+- **R1-M-3** — « ... » (points ASCII) reconnu comme masque d'une clé tronquée ; une phrase avec « ... » reste intacte.
+- **R1-M-4** — remise en état sans ETag : le fichier distant est relu et comparé au contenu écrit ; s'il a changé, il
+  n'est pas remis en état (jamais écrasé) et la cause est tracée ; commentaire et limite corrigés (`remote.ts`). Test.
+- **R1-M-5** — test qui exerce la relecture avant l'écriture sur un serveur sans ETag (modification au second GET).
+- **R1-M-6** — `serverNotice` (fonction pure, `core/connectors/policy.ts`) testée dans toutes ses branches ; rappel aussi
+  quand le serveur a changé depuis la dernière synchronisation appliquée (origine conservée dans la trace).
+- **R1-M-7** — champ « Délai maximal d'un échange » dans le formulaire ; le délai sort du périmètre de la politique.
+- **R1-M-9** — marque `formats:xlsx:export` sur les tests du classeur existant et de la cellule à formule
+  (`tests/integration/connectors.test.ts`), cités dans `CONNECTORS_FORMATS` ; fidélité déclarée F2 (alignement de
+  `FORMATS.md:70` : coordination).
+- **R1-M-11** — aides d'origine et d'hôte regroupées (`originOf`, `hostOf` de `core/providers/endpoint.ts`) ;
+  indentation ; `fetch` passé sans conversion de type.
+- **R1-M-12** — M-1 à M-4 : statut « répondue » (REP-20260928-0900-M-1 à M-4).
+
+**Vérifié** (Linux, `d366ad3`) : `npm run verify` — 917 tests unitaires et d'intégration réussis (4 ignorés), 54
+parcours e2e réussis, code 0 ; `npm run licenses` conforme, aucune dépendance ajoutée. **R1-M-8, sortie exacte** de
+`node scripts/controle/check-overlaps.mjs --chantier M` : « Bloquants nouveaux (0) » ; « Bloquants déjà connus
+(registre) (1) » : CH-36, inscrit « à résoudre » au registre (corrigé sur la branche, en attente de la revue) ; « À
+examiner (0) » ; « Informations (0) » ; « Verdict : vérification incomplète » (A à H et CTRL : « aucune base commune
+avec l'assemblage »).
+
+**Limites** : sans ETag, une modification arrivée entre la relecture et l'écriture ou la remise en état n'est pas
+détectée (fenêtre réduite, non nulle) ; **m6** : les listes de modèles paginées (Anthropic, Gemini) ne sont lues que
+sur leur première page — les modèles suivants se saisissent explicitement ; **m5** : un même serveur simulé sert tous
+les fournisseurs compatibles OpenAI (compatibilité réelle à vérifier) ; masquage des secrets par motifs ; coffre réel,
+serveurs et fournisseurs réels, Windows : non vérifiés.
+
+**Questions** : aucune nouvelle.
