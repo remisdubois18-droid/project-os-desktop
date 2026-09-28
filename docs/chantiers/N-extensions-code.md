@@ -389,6 +389,9 @@ Conséquence : **aucune dépendance nouvelle** en X2 ; `npm run licenses` inchan
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-28T11:37Z — LIV-20260928-1145-N reçu (relance 4)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` = `55974b3` fusionnée. Reste à faire : R3-N-1 à R3-N-4, destination d'export.
+
 ### 2026-09-28T11:03Z — relance 3 faite
 - Fait et vérifié : voir « Relance 3 — compte rendu » en fin de fiche.
 
