@@ -83,7 +83,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await stubOpenDialog(app, template);
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();
   await dialog.getByRole('button', { name: 'Parcourir…' }).click();
-  await expect(dialog.getByLabel('Fichier modèle (.docx)')).toHaveValue(template);
+  await expect(dialog.getByLabel(/^Fichier modèle/)).toHaveValue(template);
   await expect(dialog.getByLabel('Nom du modèle')).toHaveValue('Note de lancement');
   await dialog.getByRole('combobox', { name: 'Méthode', exact: true }).selectOption({ label: 'Méthode de test documentaire (1.0.0)' });
   await expect(dialog.getByLabel('Type de document')).toHaveValue('note');
@@ -309,7 +309,7 @@ test('tableau de bord : encart « Documents à examiner » pour une nouvelle ver
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Fichier modèle (.docx)').fill(tpl);
+  await dialog.getByLabel(/^Fichier modèle/).fill(tpl);
   await expect(dialog.getByRole('checkbox', { name: /Retirer les métadonnées identifiantes/ })).toBeChecked();
   await expect(dialog.locator('[data-import-inspection]')).toContainText('Seront retirées de la copie : ');
   await expect(dialog.locator('[data-import-inspection]')).toContainText('Auteur : Camille Martin');
