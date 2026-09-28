@@ -1,6 +1,6 @@
 # Collaboration d'équipe — comptes, rôles, partage, synchronisation, hors ligne, conflits (R-01, R-03)
 
-Tenu par la coordination. Créé le 2026-09-27. **Rien de ce document n'est implémenté.** Il sépare le besoin confirmé
+Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28 (R-21, `reponses/REP-20260928-0615-R-21.md`). **Rien de ce document n'est implémenté.** Il sépare le besoin confirmé
 par le propriétaire (section 1), l'état vérifié du code (section 2), la conception proposée (sections 3 à 6), les
 décisions encore ouvertes (section 7) et le plan de livraison proposé (section 8). La conception est une
 **recommandation de la coordination** : elle ne devient une décision que sur la réponse du propriétaire, et ses choix
@@ -21,8 +21,14 @@ Sources : `docs/coordination/reponses/REP-20260927-2150-R-01.md`, `REP-20260927-
 - **Principes déjà exprimés, conservés sauf indication contraire du propriétaire** : autonomie hors ligne ; aucune
   dépendance obligatoire à un abonnement ; aucune dépendance obligatoire à un serveur, un cloud ou une IA pour les
   fonctions essentielles (un usage individuel sans serveur reste possible).
-- **À préciser par le propriétaire** : la matrice exacte des rôles et des droits (R-21) ; qui exploite un hébergement
-  cloud et quelles exigences s'appliquent aux données (R-22).
+- **Rôles et permissions (R-21, confirmé le 2026-09-28)** : « prévoir toutes les possibilités » — rôles et permissions
+  personnalisables, **aucune liste fermée de rôles imposée** ; catalogue de toutes les capacités, portées espace,
+  projet et objet, règles explicites ; préréglages modifiables (administrateur, responsable de projet, contributeur,
+  valideur, observateur) proposés **seulement comme aide** ; un nouveau module ajoute ses permissions au catalogue ;
+  **refus par défaut** ; contrôle effectif par l'autorité et localement ; audit ; aperçu des permissions effectives ;
+  ce besoin ne signifie pas accorder tous les droits à chacun.
+- **À préciser par le propriétaire** : qui exploite un hébergement cloud et quelles exigences s'appliquent aux données
+  (R-22).
 
 ## 2. État actuel du code (vérifié le 2026-09-27, version de travail 0.6.0)
 
@@ -48,21 +54,38 @@ Sources : `docs/coordination/reponses/REP-20260927-2150-R-01.md`, `REP-20260927-
 - **Écarté** : partager le fichier SQLite sur un dossier réseau (verrouillage et corruption possibles ; déjà signalé
   par EC-24). Le dossier réseau reste utilisable par une personne à la fois.
 
-## 4. Comptes, rôles et droits (proposition, matrice à confirmer : R-21)
+## 4. Comptes, rôles et permissions (besoin confirmé R-21 ; modèle technique proposé, réversible)
 
-- **Mode individuel** : pas de compte ni d'annuaire (UC-36 : « le mode local individuel n'exige pas un annuaire »).
-- **Espace d'équipe** : comptes gérés par l'espace (invitation par un administrateur de l'espace) ; authentification
+- **Mode individuel** : pas de compte ni d'annuaire (UC-36 : « le mode local individuel n'exige pas un annuaire ») ;
+  le propriétaire de l'espace a toutes les capacités de son espace.
+- **Espace d'équipe** : comptes gérés par l'espace (invitation par un compte qui en a la capacité) ; authentification
   par le point de synchronisation (mot de passe, puis fournisseur d'identité externe en option, sans obligation).
-- **Rôles proposés** (exemples génériques, modifiables) : administrateur de l'espace, responsable de méthode, chef de
-  projet, contributeur, lecteur. Droits par opération (lire, créer, modifier, valider un jalon ou un document, publier
-  une méthode, administrer, gérer les extensions) et par périmètre (espace, projet). Les rôles déclarés par une
-  méthode (UC-09) se rattachent à des membres du projet.
+- **Catalogue des capacités** : chaque module déclare dans son contrat les capacités qu'il expose (ex. `items.create`,
+  `items.transition`, `phases.decide`, `documents.validate`, `methods.publish`, `backup.create`, `extensions.install`,
+  `connectors.sync`, `members.manage`) ; le noyau les réunit en un catalogue consultable. Un nouveau module ajoute les
+  siennes sans modifier le cœur. Une méthode d'API sans capacité déclarée est refusée par le contrôle automatique.
+- **Permission** = capacité × **portée** (espace ; projet ; type d'objet ; objet) × **règle explicite** facultative
+  (condition sur l'objet, par exemple « dont je suis responsable » ou « état = brouillon », exprimée avec le langage de
+  conditions des méthodes).
+- **Rôle** = ensemble nommé de permissions, **créé, modifié ou supprimé par l'utilisateur** ; aucun rôle n'est
+  obligatoire. **Préréglages** (aide seulement, copiés puis modifiables) : administrateur, responsable de projet,
+  contributeur, valideur, observateur. Les rôles déclarés par une méthode (UC-09) peuvent être associés à des rôles
+  de l'espace.
+- **Attribution** : un rôle est attribué à un compte pour une portée (espace ou projet). **Permissions effectives** =
+  union des attributions ; **refus par défaut** ; aucune permission implicite ni héritée sans règle écrite ; un
+  **aperçu des permissions effectives** d'un compte (et « pourquoi » : quelle attribution) est affiché.
+- **Contrôle effectif** : dans l'API interne unique, avant toute écriture ou lecture protégée, **localement** (retour
+  immédiat, hors ligne) et par l'**autorité** (point de synchronisation) à la réception ; les écritures d'un
+  connecteur, d'une extension ou d'un import passent par les mêmes contrôles, avec le compte qui les a configurées.
+- **Référence** : aide-mémoire OWASP sur l'autorisation (refus par défaut, moindre privilège, contrôle à chaque
+  requête côté autorité, journalisation), cité dans le rapport R-21.
 - **Contrôle** : vérifié par le point de synchronisation (autorité) et localement (retour immédiat, travail hors
   ligne). Une opération faite hors ligne sans le droit requis est refusée à la synchronisation, conservée et présentée
   (jamais perdue en silence).
 - **Hors ligne** : le poste garde une preuve d'appartenance et une copie des droits, valables jusqu'à la prochaine
   synchronisation ; un droit retiré s'applique à la reconnexion.
-- **Journal** : chaque opération porte le compte et le poste ; l'historique reste en ajout seul.
+- **Journal et audit** : chaque opération porte le compte et le poste ; l'historique reste en ajout seul ; chaque
+  changement de rôle, de permission ou d'attribution est tracé ; les refus d'accès sont journalisés.
 
 ## 5. Synchronisation et travail hors ligne (proposition)
 
@@ -91,9 +114,9 @@ Sources : `docs/coordination/reponses/REP-20260927-2150-R-01.md`, `REP-20260927-
 
 ## 7. Décisions encore ouvertes
 
-**Du propriétaire** : R-21 (matrice exacte des rôles et des droits) ; R-22 (hébergement cloud : qui l'exploite,
-exigences de localisation, de sécurité et de conservation des données ; conditions pour qu'il ne crée pas de
-dépendance à un abonnement). R-29 (qui accorde les permissions d'une extension) dépend aussi des rôles.
+**Du propriétaire** : R-22 (hébergement cloud : qui l'exploite, exigences de localisation, de sécurité et de
+conservation des données ; conditions pour qu'il ne crée pas de dépendance à un abonnement). R-21 est répondue le
+2026-09-28 (section 4) ; R-29 est décidée (délégation, `EXTENSIONS_CODE.md` §3.2) et s'appuie sur ces rôles.
 
 **Techniques (coordination, réversibles, à consigner en ADR avant le lot concerné)** :
 - protocole : journal d'opérations maison avec horodatage logique hybride, ou bibliothèque de réplication éprouvée
@@ -112,12 +135,12 @@ dépendance à un abonnement). R-29 (qui accorde les permissions d'une extension
 | Lot | Contenu | Précondition | Vérification attendue |
 |---|---|---|---|
 | C1 — Contrats | Comptes, rôles, permissions, journal d'opérations, ADR de synchronisation | Ce document | Contrats relus ; tests unitaires des règles de droits |
-| C2 — Droits appliqués | Contrôle des droits dans l'API interne pour un compte courant ; écrans de gestion des membres et des rôles ; journal par compte | C1 ; matrice R-21 (une matrice proposée, configurable, peut servir en attendant) | Un utilisateur n'accède qu'aux opérations autorisées (UC-36) ; tests d'intégration par rôle |
+| C2 — Droits appliqués | Contrôle des permissions dans l'API interne pour un compte courant (refus par défaut) ; écrans des membres, des rôles personnalisables, des préréglages et des permissions effectives ; audit | C1 (R-21 répondue) | Un utilisateur n'accède qu'aux opérations autorisées (UC-36) ; tests d'intégration : refus par défaut, portées, règles, rôle personnalisé, aperçu |
 | C3 — Point de synchronisation | Serveur (même logiciel pour le local et le cloud), réplication, hors ligne, reprise | C1 | Deux instances de l'application et un serveur en test automatisé : modifications croisées, coupure réseau, reprise |
 | C4 — Conflits | Détection, écran d'arbitrage, traçabilité | C3 | Scénarios du tableau de la section 6, testés |
 | C5 — Fichiers | Documents et pièces synchronisés par empreinte | C3 | Document modifié sur un poste retrouvé sur l'autre, versions conservées |
 | C6 — Hébergements | Point de synchronisation local installable ; déploiement cloud ; documentation d'exploitation, sauvegardes serveur | C3 ; R-22 pour le cloud | Recette réelle : deux PC Windows et un serveur local ; puis un déploiement cloud |
 | C7 — Promotion et migration | Espace individuel promu espace d'équipe ; changement de point de synchronisation | C3, C6 | Aucune donnée perdue, historique conservé |
 
-**Relance nécessaire** : un chantier « Collaboration » (C1 à C5), puis un chantier « Hébergements » (C6, C7) ; C1 peut
-commencer sans attendre R-21 et R-22. Aucun de ces lots n'est commencé au 2026-09-27.
+**Relance nécessaire** : un chantier « Collaboration » (C1 à C5), puis un chantier « Hébergements » (C6, C7 ; le cloud
+attend R-22). Aucun de ces lots n'est commencé au 2026-09-28.

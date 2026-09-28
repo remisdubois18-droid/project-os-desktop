@@ -1,7 +1,7 @@
 # Boîte de réception des questions
 
 Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche de référence
-`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-27T22:1xZ.
+`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-28T06:3xZ.
 
 - **Posée par … commit** : pour les questions de la coordination (`R-…`), le commit est celui qui a ajouté ce fichier
   (`git log --diff-filter=A -- docs/coordination/QUESTIONS.md`).
@@ -21,46 +21,47 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
   suivi R-20 à R-30, en attente d'une réponse du propriétaire. Aucune fonction nouvelle n'est livrée par cette
   consignation.
 
-## Synthèse au 2026-09-27T22:1xZ
+- Mise à jour du 2026-09-28 (vers 06:3xZ) : vos réponses reçues vers 06:15Z sont consignées (rapports
+  `reponses/REP-20260928-0615-*`). R-20, R-21, R-26, R-27 : `répondue` (travaux des chantiers à lancer) ; R-29 :
+  `répondue` (décision déléguée à la coordination, choix en vigueur) ; R-23 : `répondue` pour sa partie confirmée
+  (transcription locale et externe au choix) — la partie non répondue (accord avant enregistrement ou envoi externe,
+  durée de conservation) devient la question **R-31**, en attente ; R-28 et R-30 : `traitée` (bibliothèque en place,
+  définition de la version diffusable consignée dans `docs/DELIVERY_PLAN.md`). R-06, R-11, R-12 et R-14 passent de
+  `répondue` à `traitée`, leurs écarts ayant été fermés la veille (EC-37 `650cae2`, EC-38 `8fe97c9`, EC-36 `6160c1a`,
+  EC-35 `11232b3`) : ce passage aurait dû accompagner chaque fermeture ; il est fait avec retard. Restent en attente :
+  R-22, R-24, R-25, R-31. Aucune fonction nouvelle n'est livrée par cette consignation.
+
+## Synthèse au 2026-09-28T06:3xZ
 
 | Statut | Nombre | ID |
 |---|---|---|
-| `en attente d'une réponse` — propriétaire | 11 | R-20 à R-30 (questions de suivi des décisions du 2026-09-27 au soir) |
+| `en attente d'une réponse` — propriétaire | 4 | R-22, R-24, R-25, R-31 |
 | `en attente d'une réponse` — coordination | 0 | — |
-| `répondue` | 33 | R-01 à R-06, R-09, R-11, R-12, R-14, R-15, R-17 à R-19 ; R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, F-10, F-11 ; J-2 |
-| `traitée` | 74 | R-07, R-08, R-10, R-13, CTRL-5 ; 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, E-8, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 ; I-1 à I-4 ; J-1, J-3, J-4 |
+| `répondue` | 35 | R-01 à R-05, R-09, R-15, R-17 à R-21, R-23, R-26, R-27, R-29 ; R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, F-10, F-11 ; J-2 |
+| `traitée` | 80 | R-06, R-07, R-08, R-10 à R-14, R-28, R-30, CTRL-5 ; 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, E-8, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 ; I-1 à I-4 ; J-1, J-3, J-4 |
 | `rattachée` | 28 | 15 questions de l'historique, D-Q4, D-Q5, D-Q8, D-Q9 ; A-12, C-6, E-Q4 à E-Q8, F-8, F-12 |
 | `sans objet` | 3 | D-Q3, C-9, E-9 |
 
-Total : 149 identifiants (53 de l'historique, R-01 à R-30, G-1 à G-3, H-1 à H-6, D-7 à D-10, D-Q4 à D-Q14, les
+Total : 150 identifiants (53 de l'historique, R-01 à R-31, G-1 à G-3, H-1 à H-6, D-7 à D-10, D-Q4 à D-Q14, les
 34 questions reçues le 2026-09-27 à 01:25Z, I-1 à I-4 et J-1 à J-4 ; R-17 à R-19 ajoutées au lancement de la vague 6). Travaux restants des questions `répondue` : `ECARTS.md` (colonne
 « Dépend de »).
 
 ## Questions en attente d'une réponse — propriétaire
 
-Questions de suivi des décisions du 2026-09-27 au soir. Pour toutes : `Statut : en attente d'une réponse`,
-`Répondant attendu : propriétaire`, `Pris en charge par : aucune`, `Session destinataire : session_01DicSTsgHcvBZyier39WbgU`, posées par la
-coordination (session session_01DicSTsgHcvBZyier39WbgU, branche claude/cool-curie-c6snmd, commit : celui qui ajoute ces lignes, 2026-09-27T22:1xZ),
-`Réponse en vigueur : aucune`. Contexte, recommandation et conception : `REGISTRE_DECISIONS.md` (section « Questions
-de suivi ») et `docs/conception/`. Les travaux indépendants continuent.
+Pour toutes : `Statut : en attente d'une réponse`, `Répondant attendu : propriétaire`, `Pris en charge par : aucune`,
+`Session destinataire : session_01DicSTsgHcvBZyier39WbgU`, `Réponse en vigueur : aucune`. R-22, R-24 et R-25 : posées
+par la coordination (session session_01DicSTsgHcvBZyier39WbgU, branche claude/cool-curie-c6snmd, commit `e787a3b`,
+2026-09-27T22:1xZ). R-31 : posée par la coordination (même session et branche, commit : celui qui ajoute cette ligne,
+2026-09-28T06:3xZ) ; elle reprend la partie de R-23 que le propriétaire a indiquée comme encore en clarification.
+Contexte : `REGISTRE_DECISIONS.md` (section « Questions de suivi ouvertes ») et `docs/conception/`. Les travaux
+indépendants continuent.
 
 | ID | Précise | Question exacte | Bloqué | Peut continuer |
 |---|---|---|---|---|
-| R-20 | R-02 | « Validez-vous l'inventaire et la matrice des formats de `docs/conception/FORMATS.md` ? Quels produits vendus à part des suites inclure (planification de projet, diagrammes, publication, notes) ? » | l'ordre définitif des lots Formats | FMT-0 à FMT-3 |
-| R-21 | R-03 | « Quelle matrice exacte des rôles et des droits : qui lit, crée, modifie, valide, publie, administre, par espace et par projet ? » | la finalisation du lot C2 | C1, C2 avec une matrice proposée configurable |
 | R-22 | R-03 | « Pour l'hébergement cloud : qui l'exploite (vous, chaque équipe, un prestataire) ; quelles exigences de localisation, de sécurité et de conservation des données ; comment éviter toute dépendance obligatoire à un abonnement ? » | le déploiement cloud (C6) | C1 à C5, hébergement local |
-| R-23 | R-04 | « Pour la transcription : moteur local, externe ou les deux au choix ; consentement des participants ; durée de conservation ; confidentialité ? » | P3, P4 | P1 |
 | R-24 | R-05 | « Quel nom final ? Faut-il signer l'installateur (certificat, identité juridique de l'éditeur) ? » | la diffusion | tout le développement |
 | R-25 | R-09 | « Quelles conditions la licence propriétaire doit-elle traduire (usages permis, revente par des tiers, gratuité ou vente, juridiction) ? Quel professionnel du droit rédige le texte ? » | la diffusion | tout le développement |
-| R-26 | R-18 | « Quels outils connecter en priorité, avec quels comptes, et quelles données échanger dans chaque sens ? » | P2 | P1 |
-| R-27 | R-19 | « Quels fournisseurs d'assistants envisagez-vous, et à quelles conditions (données envoyées, consentement, coût) ? » | P5 | P1 |
-| R-28 | R-06 | « La coordination propose une bibliothèque générique de modèles de workflow : souhaitez-vous en ajouter ou en retirer ? » | rien | la bibliothèque proposée (modifiable) |
-| R-29 | R-17 | « Qui accorde une permission à une extension (chaque utilisateur, un administrateur de l'espace) ? La signature d'un éditeur est-elle exigée ou seulement affichée ? » | X3 | X1, X2 |
-| R-30 | R-01 | « Validez-vous la définition révisée de la version diffusable proposée dans `docs/DELIVERY_PLAN.md` ? » | la planification de la sortie | tout le développement |
-
-Complément de contexte pour R-28 (2026-09-27, vers 23:20Z ; la question exacte ci-dessus est inchangée) : la
-bibliothèque proposée est en place au Studio (écart EC-37) avec cinq modèles génériques : « Simple : à faire, en cours, terminé » (transitions libres ; celui créé jusqu'ici par défaut), « Suivi avec blocage et abandon », « Séquentiel : une étape après l'autre » (transitions déclarées), « Rédaction et relecture » (abandon avec commentaire) et « Demande : soumise, examinée, acceptée ou refusée » (refus avec commentaire). Définition : `src/core/studio/workflow-models.ts`. Elle reste une proposition tant que le
-propriétaire ne l'a pas validée ; ajouter ou retirer un modèle ne modifie aucune méthode existante.
+| R-31 | R-23, R-04 | « Pour l'audio et la transcription : quel accord est requis avant un enregistrement, et avant un envoi à un moteur externe (qui le donne, sous quelle forme, est-il tracé) ; quelle durée de conservation pour l'audio et pour la transcription ? » | les valeurs définitives des réglages de confidentialité (P3, P4) | P1 à P5, avec des valeurs prudentes par défaut (rien d'enregistré ni d'envoyé sans action explicite, aucune suppression automatique) |
 
 ## Réponses du propriétaire du 2026-09-27 au soir
 
@@ -73,22 +74,42 @@ de la vague 6 ; CTRL-5 par la session de contrôle). Session destinataire : sess
 | R-01 | répondue | REP-20260927-2150-R-01 | idem | R-30 | feuille de route révisée (faite) ; chantiers à lancer |
 | R-02 | répondue | REP-20260927-2150-R-02 et REP-20260927-2203-R-02 (précision des opérations) | 2150 (décision), 2203 (précision) | R-20 | chantier Formats (EC-05) |
 | R-03 | répondue | REP-20260927-2150-R-03, REP-20260927-2200-R-03 (plusieurs ordinateurs), REP-20260927-2203-R-03 (choix local ou cloud) | 2150, 2200, 2203 | R-21, R-22 | chantiers Collaboration et Hébergements (EC-03, EC-34) |
-| R-04 | répondue | REP-20260927-2150-R-04 | idem | R-23 | chantier Fournisseurs (EC-04) |
+| R-04 | répondue | REP-20260927-2150-R-04 | idem | R-23 (répondue en partie), R-31 | chantier Fournisseurs (EC-04) |
 | R-05 | répondue | REP-20260927-2150-R-05 | idem | R-24 | aucune avant R-24 |
-| R-06 | répondue | REP-20260927-2150-R-06 | idem | R-28 | bibliothèque de modèles de workflow (EC-37) |
+| R-06 | traitée | REP-20260927-2150-R-06 | idem | R-28 (traitée) | bibliothèque de modèles de workflow (EC-37 fermé, `650cae2`, `npm run verify`) |
 | R-07 | traitée | REP-20260927-2150-R-07 | idem | — | état conforme |
 | R-08 | traitée | REP-20260927-2150-R-08 | idem | — | ADR-0001 et ADR-0002 confirmés |
 | R-09 | répondue | REP-20260927-2150-R-09 | idem | R-25 | texte juridique avant diffusion |
 | R-10 | traitée | REP-20260927-2150-R-10 | idem | — | recette Windows à exécuter (EC-01, EC-02) |
-| R-11 | répondue | REP-20260927-2206-R-11 | 2150 (précisions demandées), 2206 (décision) | — | date suggérée par la méthode (EC-38) |
-| R-12 | répondue | REP-20260927-2150-R-12 | idem | — | indication de la capacité utilisée (EC-36) |
+| R-11 | traitée | REP-20260927-2206-R-11 | 2150 (précisions demandées), 2206 (décision) | — | date suggérée par la méthode (EC-38 fermé, `8fe97c9`, `npm run verify`) |
+| R-12 | traitée | REP-20260927-2150-R-12 | idem | — | indication de la capacité utilisée (EC-36 fermé, `6160c1a`, `npm run verify`) |
 | R-13 | traitée | REP-20260927-2150-R-13 | idem | — | état conforme |
-| R-14 | répondue | REP-20260927-2150-R-14 | idem | — | restaurer comme copie (EC-35) |
+| R-14 | traitée | REP-20260927-2150-R-14 | idem | — | restaurer comme copie (EC-35 fermé, `11232b3`, `npm run verify`) |
 | R-15 | répondue | REP-20260927-2206-R-15 | 2150 (précisions demandées), 2206 (décision) | — | packs à grain fin (EC-39) |
 | R-17 | répondue | REP-20260927-2206-R-17 | 2150 (précisions demandées), 2206 (décision) | R-29 | chantier Extensions exécutables (EC-40) |
 | R-18 | répondue | REP-20260927-2150-R-18 | idem | R-26 | chantier Fournisseurs (EC-41) |
 | R-19 | répondue | REP-20260927-2150-R-19 | idem | R-27 | chantier Fournisseurs (EC-42) |
 | CTRL-5 | traitée | REP-20260927-2150-CTRL-5 | idem | — | consigne ajoutée à `CLAUDE.md` |
+
+## Réponses du propriétaire du 2026-09-28
+
+Rapports complets dans `reponses/REP-20260928-0615-*`. Posées par la coordination (session
+session_01DicSTsgHcvBZyier39WbgU, branche claude/cool-curie-c6snmd, commit `e787a3b`, 2026-09-27T22:1xZ). Session
+destinataire : session_01DicSTsgHcvBZyier39WbgU. Le message autorise la poursuite du développement correspondant.
+
+| ID | Statut | Réponse en vigueur | Historique des réponses | Suivi | Travaux |
+|---|---|---|---|---|---|
+| R-20 | répondue | REP-20260928-0615-R-20 | idem | — | chantier Formats (FMT-0, puis FMT-1 à FMT-3 ; produits hors suites en FMT-6 ; EC-05) |
+| R-21 | répondue | REP-20260928-0615-R-21 | idem | — | chantier Collaboration (C1, C2 ; EC-03) |
+| R-23 | répondue | REP-20260928-0615-R-23 (partie confirmée : transcription locale et externe au choix) | idem | R-31 (accord, conservation) | chantier Fournisseurs (P3, P4 ; EC-04) |
+| R-26 | répondue | REP-20260928-0615-R-26 | idem | — | chantier Fournisseurs (P1, P2 ; EC-41) |
+| R-27 | répondue | REP-20260928-0615-R-27 | idem | — | chantier Fournisseurs (P1, P5 ; EC-42) |
+| R-28 | traitée | REP-20260928-0615-R-28 | idem | — | bibliothèque en place (EC-37, `650cae2`) ; mention « à valider » retirée |
+| R-29 | répondue | REP-20260928-0615-R-29 (décision déléguée à la coordination ; choix en vigueur) | idem | — | chantier Extensions exécutables (X1 à X4 ; EC-40) |
+| R-30 | traitée | REP-20260928-0615-R-30 | idem | — | définition consignée (`docs/DELIVERY_PLAN.md`, feuille de route validée) |
+
+Résolutions techniques de cohérence faites avec cette consignation (pas des réponses du propriétaire) : RC-01 (portée
+de D-08) et RC-02 (isolation des extensions), `REGISTRE_DECISIONS.md`.
 
 ## Réponses du 2026-09-27T00:40Z aux questions prises en charge
 
@@ -210,6 +231,26 @@ pour J-1 à J-4, introduites par `4171db6` (03:06:25Z) ; l'heure du commit fait 
 - Statut : traitée
 - Réponse en vigueur : REP-20260927-0020-F-7 (hypothèse technique réversible, coordination)
 - Historique des réponses : REP-20260926-2327-F-7 (« non retenue », remplacée)
+
+## Archive — questions de suivi R-20 à R-30 telles que posées (état au 2026-09-28T06:15Z, avant les réponses du matin)
+
+Lignes recopiées sans modification de la question ; statut d'alors : archivée — répondue ou traitée le 2026-09-28
+(était : en attente), sauf R-22, R-24 et R-25, toujours posées plus haut.
+
+| ID | Précise | Question exacte | Bloqué | Peut continuer |
+|---|---|---|---|---|
+| R-20 | R-02 | « Validez-vous l'inventaire et la matrice des formats de `docs/conception/FORMATS.md` ? Quels produits vendus à part des suites inclure (planification de projet, diagrammes, publication, notes) ? » | l'ordre définitif des lots Formats | FMT-0 à FMT-3 |
+| R-21 | R-03 | « Quelle matrice exacte des rôles et des droits : qui lit, crée, modifie, valide, publie, administre, par espace et par projet ? » | la finalisation du lot C2 | C1, C2 avec une matrice proposée configurable |
+| R-23 | R-04 | « Pour la transcription : moteur local, externe ou les deux au choix ; consentement des participants ; durée de conservation ; confidentialité ? » | P3, P4 | P1 |
+| R-26 | R-18 | « Quels outils connecter en priorité, avec quels comptes, et quelles données échanger dans chaque sens ? » | P2 | P1 |
+| R-27 | R-19 | « Quels fournisseurs d'assistants envisagez-vous, et à quelles conditions (données envoyées, consentement, coût) ? » | P5 | P1 |
+| R-28 | R-06 | « La coordination propose une bibliothèque générique de modèles de workflow : souhaitez-vous en ajouter ou en retirer ? » | rien | la bibliothèque proposée (modifiable) |
+| R-29 | R-17 | « Qui accorde une permission à une extension (chaque utilisateur, un administrateur de l'espace) ? La signature d'un éditeur est-elle exigée ou seulement affichée ? » | X3 | X1, X2 |
+| R-30 | R-01 | « Validez-vous la définition révisée de la version diffusable proposée dans `docs/DELIVERY_PLAN.md` ? » | la planification de la sortie | tout le développement |
+
+Complément de contexte pour R-28 (2026-09-27, vers 23:20Z ; la question exacte ci-dessus est inchangée) : la
+bibliothèque proposée est en place au Studio (écart EC-37) avec cinq modèles génériques : « Simple : à faire, en cours, terminé » (transitions libres ; celui créé jusqu'ici par défaut), « Suivi avec blocage et abandon », « Séquentiel : une étape après l'autre » (transitions déclarées), « Rédaction et relecture » (abandon avec commentaire) et « Demande : soumise, examinée, acceptée ou refusée » (refus avec commentaire). Définition : `src/core/studio/workflow-models.ts`. Elle reste une proposition tant que le
+propriétaire ne l'a pas validée ; ajouter ou retirer un modèle ne modifie aucune méthode existante.
 
 ## Archive — questions R-01 à R-19 telles que posées (état au 2026-09-27T03:04Z, avant les décisions du soir)
 

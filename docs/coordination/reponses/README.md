@@ -66,3 +66,36 @@ de leurs rapports.
 | REP-20260927-0313-J-3 | J-3 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
 | REP-20260927-0313-J-4 | J-4 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
 | REP-20260927-0404-J-2 | J-2 | coordination | hypothèse technique réversible (agent) | en vigueur (révision) | REP-20260927-0313-J-2 |
+| REP-20260927-2150-CTRL-5 | CTRL-5 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260927-2150-R-01 | R-01 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260927-2150-R-02 | R-02 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur, complétée par REP-20260927-2203-R-02 | aucune |
+| REP-20260927-2150-R-03 | R-03 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur, complétée par REP-20260927-2200-R-03 et REP-20260927-2203-R-03 | aucune |
+| REP-20260927-2150-R-04 | R-04 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260927-2150-R-05 | R-05 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (partielle) | en vigueur | aucune |
+| REP-20260927-2150-R-06 | R-06 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260927-2150-R-07 | R-07 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260927-2150-R-08 | R-08 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260927-2150-R-09 | R-09 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260927-2150-R-10 | R-10 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (consigne antérieure confirmée) | en vigueur | aucune |
+| REP-20260927-2150-R-11 | R-11 | propriétaire (consigné par la coordination) | état de la question (pas une décision) | remplacé par REP-20260927-2206-R-11 | aucune |
+| REP-20260927-2150-R-12 | R-12 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260927-2150-R-13 | R-13 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260927-2150-R-14 | R-14 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260927-2150-R-15 | R-15 | propriétaire (consigné par la coordination) | état de la question (pas une décision) | remplacé par REP-20260927-2206-R-15 | aucune |
+| REP-20260927-2150-R-17 | R-17 | propriétaire (consigné par la coordination) | état de la question (pas une décision) | remplacé par REP-20260927-2206-R-17 | aucune |
+| REP-20260927-2150-R-18 | R-18 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260927-2150-R-19 | R-19 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260927-2200-R-03 | R-03 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (complément) | en vigueur | complète REP-20260927-2150-R-03 |
+| REP-20260927-2203-R-02 | R-02 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (précision) | en vigueur | précise REP-20260927-2150-R-02 (opérations) |
+| REP-20260927-2203-R-03 | R-03 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (précision) | en vigueur | précise REP-20260927-2150-R-03 et REP-20260927-2200-R-03 (hébergement) |
+| REP-20260927-2206-R-11 | R-11 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | remplace REP-20260927-2150-R-11 (précisions demandées) |
+| REP-20260927-2206-R-15 | R-15 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | remplace REP-20260927-2150-R-15 (précisions demandées) |
+| REP-20260927-2206-R-17 | R-17 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | remplace REP-20260927-2150-R-17 (précisions demandées) |
+| REP-20260928-0615-R-20 | R-20 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260928-0615-R-21 | R-21 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260928-0615-R-23 | R-23 | propriétaire (consigné par la coordination) | décision du propriétaire, partielle : le choix du moteur est confirmé | en vigueur pour le choix du moteur ; accord et conservation reportés sur la question R-31 (en attente d'une réponse) | aucune |
+| REP-20260928-0615-R-26 | R-26 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260928-0615-R-27 | R-27 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (« les plus connus ») | en vigueur | aucune |
+| REP-20260928-0615-R-28 | R-28 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
+| REP-20260928-0615-R-29 | R-29 | propriétaire (consigné par la coordination) | décision déléguée par le propriétaire à la coordination (« je te laisse choisir ta recommandation ») | en vigueur | aucune |
+| REP-20260928-0615-R-30 | R-30 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |

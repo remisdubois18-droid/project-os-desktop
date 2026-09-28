@@ -77,3 +77,39 @@ n'est commencé au 2026-09-27, sauf mention.
 2. Collaboration C2 à C5, Formats FMT-1 à FMT-3, Extensions X2.
 3. Hébergements C6, C7 ; Fournisseurs P2 à P5 selon les précisions reçues ; Formats FMT-4 à FMT-6 ; Extensions X3, X4.
 4. Droits dans tous les modules, durcissement, revues de sécurité, recette Windows finale, diffusion.
+
+## Feuille de route validée (2026-09-28, R-30) et chantiers autorisés
+
+**Confirmé par le propriétaire (R-30, `coordination/reponses/REP-20260928-0615-R-30.md`)** : la définition de la
+version diffusable ci-dessus est validée — **les 42 cas d'usage vérifiés avant diffusion** ; les versions de travail
+pour recette sont permises. Pour les connecteurs (R-26) : **plateforme extensible et catalogue initial concret
+vérifié** (`conception/FOURNISSEURS.md` §4.1), pas l'ensemble des outils existants. « Vérifié » garde le sens de la
+définition de « terminé » en tête de ce document (application assemblée, tests exécutés, recette Windows réussie).
+Les réponses du 2026-09-28 autorisent la poursuite du développement correspondant.
+
+### Préconditions levées et restantes
+
+| Lot | Précondition du 2026-09-27 | État au 2026-09-28 |
+|---|---|---|
+| Formats FMT-0 à FMT-6 | R-20 (ordre) | **levée** : inventaire confirmé, produits hors suites inclus (FMT-6) |
+| Collaboration C2 | R-21 | **levée** : rôles et permissions personnalisables, catalogue de capacités, refus par défaut |
+| Hébergements C6 (cloud) | R-22 | **restante** (le point de synchronisation local n'en dépend pas) |
+| Fournisseurs P2 | R-26 | **levée** : plateforme et catalogue initial |
+| Fournisseurs P3, P4 | R-23 | **levée en partie** : moteurs local et externe au choix ; valeurs d'accord et de conservation restantes (R-31), valeurs prudentes par défaut en attendant |
+| Fournisseurs P5 | R-27 | **levée** : liste d'intégration révisable |
+| Extensions X3 | R-29 | **levée** : décision déléguée, choix en vigueur |
+| Diffusion | R-24, R-25 | **restantes** (nom, signature, texte juridique) ; comptes externes, déploiements payants et données réelles à traiter avec le propriétaire |
+
+### Organisation des chantiers (moment A de `chantiers/controle/PROCEDURE.md`)
+
+| Chantier | Lots de la première mission | Contrats et fichiers | Dépendances |
+|---|---|---|---|
+| K — Collaboration | C1 (comptes, catalogue des capacités, rôles, préréglages, contrats ; ADR de synchronisation), puis C2 (contrôle effectif, écrans, audit) | contrat partagé « capacités et permissions » (responsable : K) ; module `accounts` | aucune pour C1 ; les autres chantiers déclarent leurs capacités par ce contrat quand il est publié |
+| L — Formats | FMT-0 (corpus, banc de la matrice, adaptateurs déclarant opérations et fidélité), puis FMT-1 | noyau des formats (`src/core/formats/**`), adaptateurs ; `DocumentFormatAdapter` reste au module documents (demande croisée si besoin) | aucune |
+| M — Fournisseurs | P1 (contrats de capacités, registre, coffre des secrets, politique des écritures), puis P2 (serveurs simulés, premiers connecteurs standards) et P5 (assistants) | module `providers` ; réutilise le moteur des connecteurs par fichiers (demande croisée au responsable) | écritures par permission : contrat de K quand il est publié |
+| N — Extensions exécutables | X1 (ADR du bac à sable et du courtier, permissions, manifeste étendu, signature), puis X2 (interpréteur isolé, courtier en lecture, journal) | module `extensions` (reprise du périmètre de I, clos) | X3 : contrat de K |
+
+Ces lignes sont une **organisation proposée par la coordination** (choix techniques réversibles, sans validation
+supplémentaire du propriétaire). Elles deviennent effectives après le contrôle des chevauchements et la revue
+indépendante du moment A ; le registre des responsabilités et `docs/chantiers/README.md` en font foi. Les lots
+Hébergements (C6, C7), audio et transcription (P3, P4) et packs à grain fin (EC-39) suivent.
