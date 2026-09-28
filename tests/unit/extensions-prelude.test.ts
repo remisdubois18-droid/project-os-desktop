@@ -12,18 +12,22 @@ import { WORKER_PRELUDE } from '../../src/main/extension-host/sandbox-page';
 interface Outcome {
   done: { ok: boolean; result?: unknown; error?: { message: string } };
   sent: { capability: string; params: unknown; bytes: number; raw: string }[];
+  /** Tous les messages sortants, dans l'ordre (texte brut). */
+  posted: string[];
 }
 
 /** Exécute `code` (corps de fonction asynchrone `(pos, input)`) dans le code d'appel ; rend la fin et les appels envoyés. */
 async function runPrelude(code: string): Promise<Outcome> {
   const listeners: ((e: { data: unknown }) => void)[] = [];
   const sent: Outcome['sent'] = [];
+  const posted: string[] = [];
   let resolveDone: (d: Outcome['done']) => void = () => undefined;
   const done = new Promise<Outcome['done']>((r) => (resolveDone = r));
   const deliver = (m: unknown) => setTimeout(() => listeners.forEach((l) => l({ data: JSON.stringify(m) })), 0);
   const sandbox: Record<string, unknown> = {
     setTimeout,
     postMessage: (text: string) => {
+      posted.push(text);
       const m = JSON.parse(text) as { kind: string; seq: number; capability: string; params: unknown; ok?: boolean; result?: unknown; error?: { message: string } };
       if (m.kind === 'call') {
         sent.push({ capability: m.capability, params: m.params, bytes: Buffer.byteLength(JSON.stringify(m.params), 'utf8'), raw: text });
@@ -36,7 +40,7 @@ async function runPrelude(code: string): Promise<Outcome> {
   const ctx = createContext(sandbox);
   runInContext(WORKER_PRELUDE, ctx);
   deliver({ kind: 'start', code, input: {}, token: 'jeton' });
-  return { done: await done, sent };
+  return { done: await done, sent, posted };
 }
 
 const T = `const out = {};
@@ -109,4 +113,53 @@ return out;`);
     const r = await runPrelude(`throw { get message() { throw new Error('x'); }, toString() { throw new Error('y'); } };`);
     expect(r.done).toMatchObject({ ok: false, error: { message: 'erreur illisible' } });
   });
+});
+
+describe('enveloppes du code d’appel à l’abri de toJSON (M2R5-N-1)', () => {
+  it('Object.prototype.toJSON et String.prototype.toJSON définis : message de fin et appels intacts, aucun message fabriqué', async () => {
+    const r = await runPrelude(`
+Object.defineProperty(Object.prototype, 'toJSON', { value() { return 'FABRIQUE'; }, configurable: true });
+Object.defineProperty(String.prototype, 'toJSON', { value() { return 'x'; }, configurable: true });
+let refus = null;
+try { await pos.call('items.list', { projectId: 'p' }); } catch (e) { refus = '' + e.code; }
+return { fin: 'vrai', refus };`);
+    // Le résultat du code passe par toJSON (c'est son résultat) ; l'enveloppe « done », elle, est intacte.
+    expect(r.done, JSON.stringify(r.done)).toEqual({ ok: true, result: 'FABRIQUE', error: undefined });
+    expect(r.posted.map((t) => (JSON.parse(t) as { kind: string }).kind)).toEqual(['worker-ready', 'call', 'done']);
+    expect(r.sent).toHaveLength(1);
+    expect(r.sent[0]!.capability).toBe('items.list');
+    expect(JSON.parse(r.sent[0]!.raw)).toMatchObject({ v: 1, kind: 'call', token: 'jeton', capability: 'items.list' });
+  });
+
+  it('erreur et texte d’erreur avec guillemets, barre oblique inverse, contrôles, U+2028 : JSON valide, texte exact', async () => {
+    const msg = ['a', '"', 'b', String.fromCharCode(92), 'c', String.fromCharCode(1), 'd', String.fromCharCode(0x2028), 'e', String.fromCodePoint(0x1f600)].join('');
+    const r = await runPrelude(`throw new Error(${JSON.stringify(msg)});`);
+    expect(r.done).toEqual({ ok: false, result: undefined, error: { message: msg } });
+  });
+
+  it('résultat non sérialisable (cycle) : fin rendue, pas de blocage', async () => {
+    const r = await runPrelude(`const o = {}; o.o = o; return o;`);
+    expect(r.done).toMatchObject({ ok: false, error: { message: 'Résultat non transmissible (JSON attendu).' } });
+  });
+});
+
+describe('règle du nom de capacité : boucle du code d’appel ≡ CAPABILITY_NAME_PATTERN du courtier (M2R5-N-2)', () => {
+  it('les 65 536 unités de code (nom d’un caractère), longueurs 0, 1, 64, 65, caractère interdit en tête ou en fin', async () => {
+    const { CAPABILITY_NAME_PATTERN } = await import('../../src/core/extensions/permissions');
+    const names: string[] = [];
+    for (let c = 0; c < 0x10000; c++) names.push(String.fromCharCode(c));
+    names.push('', 'a', 'a'.repeat(64), 'a'.repeat(65), 'Items.list', 'items.lisT', '{items', 'items{', 'items-list', 'items:list', 'items`list', 'items/list', 'é', '\u{1F600}', 'items.list_2', '9.9');
+    const r = await runPrelude(`
+const names = ${JSON.stringify(names)};
+const accepted = [];
+for (let i = 0; i < names.length; i++) {
+  try { await pos.call(names[i], {}); accepted.push(i); } catch (e) { if (e.code !== 'malformed') accepted.push(i); }
+}
+return accepted;`);
+    const accepted = new Set(r.done.result as number[]);
+    const mismatches = names.map((n, i) => [n, accepted.has(i), CAPABILITY_NAME_PATTERN.test(n)] as const).filter(([, a, b]) => a !== b);
+    expect(mismatches.map(([n, a]) => `${JSON.stringify(n)} : code d’appel ${a ? 'admet' : 'refuse'}`)).toEqual([]);
+    // Contrôle : le jeu contient bien des noms admis et refusés.
+    expect(accepted.size).toBeGreaterThan(30);
+  }, 60_000);
 });
