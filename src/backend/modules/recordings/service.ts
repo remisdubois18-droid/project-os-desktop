@@ -323,9 +323,28 @@ export class RecordingService {
     return `L’accord d’enregistrement de cette réunion est ${why}${st.at ? ` (${st.at.slice(0, 16).replace('T', ' ')}, ${st.by})` : ''} : aucun envoi de son audio ni de sa transcription tant qu’il n’est pas de nouveau accordé.`;
   }
 
+  /**
+   * Retrait (ou refus) de l'accord d'enregistrement enregistré après la décision ou l'accord d'envoi `markerId`, dans
+   * l'ordre d'enregistrement : même redonné ensuite, le résultat d'un envoi commencé avant n'est pas conservé
+   * (décision M2R2-M-2) ; le nouvel accord vaut pour les envois suivants.
+   */
+  private withdrawnSince(meetingId: string, markerId: string): string | null {
+    const w = this.s.db.get<ConsentRow>(
+      `SELECT * FROM recording_consents WHERE meeting_id = ? AND kind = 'recording' AND decision <> 'granted'
+         AND rowid > (SELECT rowid FROM recording_consents WHERE id = ?) ORDER BY rowid LIMIT 1`,
+      meetingId,
+      markerId,
+    );
+    return w ? `L’accord d’enregistrement de cette réunion a été ${w.decision === 'withdrawn' ? 'retiré' : 'refusé'} (${w.at.slice(0, 16).replace('T', ' ')}, ${w.by_name}) pendant l’envoi : même redonné depuis, il ne couvre que les envois suivants.` : null;
+  }
+
   /** Relu par `providers.run` avant chaque partie d'une extraction et avant de conserver les propositions. */
-  sendAllowed(p: { transcriptId: string }): { allowed: boolean; reason: string | null } {
-    const reason = this.sendRefusal(this.transcriptRow(p.transcriptId).meeting_id);
+  sendAllowed(p: { transcriptId: string; consentId: string }): { allowed: boolean; reason: string | null } {
+    const t = this.transcriptRow(p.transcriptId);
+    // Transcription supprimée par la conservation pendant l'envoi : arrêt (M2R2-M-3).
+    const reason = t.deleted_at
+      ? `La transcription a été supprimée (conservation) le ${t.deleted_at.slice(0, 16).replace('T', ' ')} pendant l’envoi : envoi arrêté, rien n’est conservé.`
+      : (this.sendRefusal(t.meeting_id) ?? this.withdrawnSince(t.meeting_id, p.consentId));
     return { allowed: !reason, reason };
   }
 
@@ -557,7 +576,7 @@ export class RecordingService {
       throw e;
     }
     // Réponse reçue après un retrait de l'accord d'enregistrement : non conservée, et tracée (M2R1-M-2).
-    const late = this.sendRefusal(r.meeting_id);
+    const late = this.sendRefusal(r.meeting_id) ?? this.withdrawnSince(r.meeting_id, consentId);
     if (late) {
       this.s.tx(() => this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'discarded', `Transcription de « ${r.file_name} » reçue après le retrait de l’accord d’enregistrement : non conservée`, { recordingId: r.id }));
       throw new PosError('CONFLICT', `${late} La transcription reçue après le retrait n’a pas été conservée.`);
@@ -603,6 +622,9 @@ export class RecordingService {
     const r = this.row(p.recordingId);
     if (r.audio_deleted_at) throw refused();
     this.requireRecordingConsent(r.meeting_id);
+    // Jeton émis avant un retrait : caduc, même si l'accord a été redonné depuis (M2R1-M-6, M2R2-M-2).
+    const since = this.withdrawnSince(r.meeting_id, c.id);
+    if (since) throw new PosError('VALIDATION', since);
     const abs = join(this.s.info.directory, r.file_path);
     if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace.');
     this.s.tx(() => {
@@ -645,12 +667,13 @@ export class RecordingService {
   async extractActions(p: { transcriptId: string; configId: string; targetTypeKey: string; fingerprint: string; confirmRepeat?: boolean | undefined }): Promise<AssistantRunResult> {
     const t = this.transcriptRow(p.transcriptId);
     this.requireRecordingConsent(t.meeting_id);
+    const consentAtStart = this.currentRecordingConsent(t.meeting_id)!;
     const previous = this.toTranscriptSummary(t).extractions;
     if (previous.length && p.confirmRepeat !== true) {
       throw new PosError('VALIDATION', `Des actions ont déjà été extraites de cette version de la transcription (${previous.map((x) => `${x.at.slice(0, 16).replace('T', ' ')} par ${x.by}, ${x.proposals} proposition(s)`).join(' ; ')}) : confirmez pour recommencer (risque de doublons).`);
     }
     // Circuit unique des sorties d'IA : l'assistant existant crée des propositions du noyau (source : la réunion).
-    const result = await this.call('providers.run', { ...this.extractionInput(t, p), fingerprint: p.fingerprint, recordingGuard: { transcriptId: t.id } });
+    const result = await this.call('providers.run', { ...this.extractionInput(t, p), fingerprint: p.fingerprint, recordingGuard: { transcriptId: t.id, consentId: consentAtStart.id } });
     if (result.run.outcome === 'proposed') {
       this.s.tx(() => {
         const id = newId();
