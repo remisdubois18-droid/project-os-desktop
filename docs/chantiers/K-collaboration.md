@@ -148,7 +148,7 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 `en attente d'une réponse`, session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut continuer).
 
 ### K-1 — Libellés lisibles des événements `access` dans le journal et l'historique du projet
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
@@ -158,11 +158,11 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) libellés proposés : `access_account` → « Compte », `access_role` → « Rôle », `access_assignment` → « Attribution », `access_denial` → « Refus d'accès » ; sujet = `data.summary` quand il existe pour ces types ; (b) libellés seuls.
 - Bloqué : rien (lisibilité du journal seulement ; l'audit est complet)
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-K-1
+- Historique des réponses : REP-20260928-0900-K-1
 
 ### K-2 — Compte courant affiché dans le cadre de l'espace
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
@@ -172,11 +172,11 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) le cadre appelle `access.status` (toujours permise) et affiche le compte ; (b) point d'extension `FeatureModule.workspaceBanner` rendu par le cadre, fourni par K ; (c) rien.
 - Bloqué : rien (le choix du compte se fait dans la section)
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-K-2
+- Historique des réponses : REP-20260928-0900-K-2
 
 ### K-3 — Portée des identifiants secondaires (points d'ordre du jour, participants, pièces, versions et modèles de documents)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
@@ -186,11 +186,11 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) crochet de module `resolveAccessTarget?(method, params, session): { projectId, objectId? } | null` dans `BackendModule` (types.ts, coordination), fourni par chaque module ; (b) K lit en lecture seule les tables des modules concernés (couplage au schéma d'un autre module, tests rejoués au moment C) ; (c) statu quo.
 - Bloqué : la portée « projet » de ces méthodes (refus prudent en attendant)
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-K-3
+- Historique des réponses : REP-20260928-0900-K-3
 
 ### K-4 — Filtrage des résultats de listes selon les droits de lecture
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
@@ -200,11 +200,11 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) crochet de résultat `filterApiResult?(ctx) => (call, result) => result` dans `BackendModule`, appelé par le dispatcher après le gestionnaire (coordination), K filtre `projects.list` et les listes de l'espace ; (b) filtrage dans chaque service au lot « droits dans les modules » ; (c) limite écrite seulement.
 - Bloqué : le filtrage des listes (limite écrite dans le compte rendu)
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-K-4
+- Historique des réponses : REP-20260928-0900-K-4
 
 ### K-5 — Second point de contrôle pour les écritures des services (connecteurs, imports, extensions)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
@@ -214,11 +214,11 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) crochet de service `session.authorize(method, target)` appelé par les services d'écriture, fourni par K (fichiers de la coordination) ; (b) règle écrite : la permission de l'opération globale suffit (politique RC-01/RC-04) ; (c) plus tard.
 - Bloqué : rien dans cette mission
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-K-5
+- Historique des réponses : REP-20260928-0900-K-5
 
 ### K-6 — Migration `access.0001_initial` à figer à l'intégration
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
@@ -228,11 +228,11 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) figer à l'intégration ; (b) autre moment.
 - Bloqué : rien
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-K-6
+- Historique des réponses : REP-20260928-0900-K-6
 
 ### K-7 — Modèle de portée des permissions d'extension de N (information, revue NOUVEAU-KLMN-5)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:25Z
@@ -242,8 +242,8 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) N réutilise `AccessScope` et `scopeCovers` de `src/core/access` dès X2 (adaptateur trivial) ; (b) convergence au lot X3 (octroi par rôles), dette inscrite ; (c) deux modèles acceptés (déconseillé : NOUVEAU-KLMN-5).
 - Bloqué : rien chez K
 - Peut continuer : tout
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-K-7
+- Historique des réponses : REP-20260928-0900-K-7
 
 ## ADR proposées
 
@@ -273,8 +273,8 @@ K-3 à K-5 sont **de la conception seulement**.
   mot de passe puis fournisseur d'identité facultatif) ; un code local facultatif pourra s'ajouter, stocké dans le
   coffre du poste (`ctx.secrets`, clés `access/…`), jamais dans l'espace. Limite affichée dans l'écran et rendue par
   `access.status.limitNotice`.
-- **Retour au mode individuel** (`access.disableTeam`, motif obligatoire, capacité d'administration) : le contrôle
-  cesse ; comptes, rôles, attributions et historique sont conservés ; un nouveau passage en équipe les retrouve (le
+- **Retour au mode individuel** (`access.disableTeam`, motif obligatoire ; exige « toutes les capacités » sur tout
+  l'espace, sans règle, car il les rend toutes au poste — relance 1, revue R1-K-10) : le contrôle cesse ; comptes, rôles, attributions et historique sont conservés ; un nouveau passage en équipe les retrouve (le
   rôle administrateur du propriétaire n'est pas recréé s'il existe).
 - **Ressources et comptes** (E-5, F-4, proposition) : une ressource reste la valeur libre d'un champ `person`. Le
   rattachement proposé : le **nom du compte** est la valeur de ressource par défaut (règle `@moi`, ADR-K2) ; plus tard,
@@ -289,7 +289,7 @@ K-3 à K-5 sont **de la conception seulement**.
 
 - **Capacité** = méthode d'API. **Catalogue déduit** de `API_MODULE_PARAMS` (RC-03) au lancement ; précisions dans
   `src/core/access/catalog.ts` seul (libellé, nature, groupe, résolution de la cible, `anyScope`, motif « toujours
-  permise ») ; au 2026-09-28, les **195** méthodes (176 existantes et 19 `access.*`) sont précisées, dont 21 toujours permises (0 sous la règle par défaut). **Règle par défaut**
+  permise ») ; au 2026-09-28, les **195** méthodes connues (176 des autres modules et 19 `access.*`) ont toutes une précision : **174** précisées (nature, groupe, cible) et **21** toujours permises ; **0** sous la règle par défaut (compte vérifié le 2026-09-28 après intégration de L, relance 1). **Règle par défaut**
   d'une méthode ajoutée ensuite : portée espace, écriture, groupe `default` ; accordée **seulement** par son nom, le
   groupe `default` ou « toutes les capacités » (les sélecteurs de groupe ou de nature ne la couvrent pas) ; le test
   d'exhaustivité l'accepte et la liste pour information.
@@ -313,15 +313,71 @@ K-3 à K-5 sont **de la conception seulement**.
   rôle). Aucune permission implicite ni héritée.
 - **Point d'application** : `guardApi` du module `access`, pour tout appel (appels imbriqués compris) ; `FORBIDDEN`
   avec `details` (capacité, compte, projet, objet). Panne d'un contrôle → `INTERNAL` par le dispatcher (refus).
+- **Cible fournie par les modules** (relance 1, K-3) : si la résolution ordinaire n'aboutit pas (identifiant
+  secondaire), le crochet `resolveAccessTarget` des modules est consulté (lecture seule) avant la règle prudente
+  (`resolveCallTarget`). **Fichiers** (`shell.openPath`, `shell.showItemInFolder`) : portée du projet de l'élément
+  dont l'identifiant figure dans le chemin (`files/documents/<objet>/…`, `files/meetings/<réunion>/…`,
+  `files/imports/<lot>/…`). Relance 2 (R1-K-3, R1-K-4) : chemin rendu relatif au dossier **réel** de l'espace (liens
+  et `..` résolus), identifiants comparés sans casse ; refus prudent (seule une permission sur tout l'espace
+  s'applique) hors de `files/`, avec un identifiant inconnu ou sans identifiant ; entité connue hors projet (modèle) →
+  espace, accordée par une lecture sur n'importe quelle portée ; hors de l'espace : refus prudent pour ouvrir ou
+  montrer, cible « espace » pour `documents.inspectFile` (examen d'un fichier de l'utilisateur à importer), qui suit la
+  même règle pour un fichier de l'espace. Relance 3 (R2-K-1) : le chemin relatif vient de l'aide commune
+  `relativeWithin` (`src/backend/util/paths.ts`, règle `TECH.chemin-dans-dossier`, lecture seule) : aucune seconde
+  règle (« ..x » est bien dans l'espace). **Fichiers sources** (R2-K-5) : les méthodes qui copient ou lisent un fichier
+  choisi (`meetings.addAttachment`, `documents.importVersion`, `documents.importFile`, `documents.importTemplate`,
+  `documents.importTemplateVersion`, `connectors.inspect`, `connectors.create`, `connectors.update`,
+  `imports.preview`, `imports.execute`, `imports.scanDocuments`, `studio.readPack`, `extensions.inspect`,
+  `backup.inspect`) contrôlent aussi ce fichier comme « Ouvrir un fichier de l'espace » ; un fichier hors de l'espace
+  (choisi dans la boîte de dialogue) reste permis. **Limites** (R2-K-3) : un chemin réseau vers le poste lui-même
+  (`\\localhost\C$\…`) ou un lecteur substitué est vu hors de l'espace (donc examinable, jamais ouvert) ; sous macOS, la
+  casse n'est pas ignorée par la règle commune. (R2-K-6) Un modèle de document connu de l'historique est accordé par
+  une lecture sur n'importe quelle portée. **Attribution** : `access.assign` prend la portée demandée (`scope.projectId`), `access.unassign` celle
+  de l'attribution ; un gestionnaire limité à un projet attribue donc sur ce projet seulement.
+- **Pas d'élévation de privilèges** (relance 1, revue du moment C, essais E1 et E2 ; `src/core/access/delegation.ts`) :
+  en mode équipe, `access.createRole`, `access.updateRole` (permissions ajoutées **et** retirées), `access.assign`,
+  `access.unassign` et la (dés)activation d'un compte ne portent que sur des permissions que le compte courant
+  **détient lui-même** sans règle (ou avec la même règle — voir la limite « @moi » ci-dessous), sur une portée qui **contient** la portée effective visée
+  (espace ⊇ projet ⊇ type du projet ⊇ objet du projet) ; pour un groupe ou une nature, chaque capacité couverte doit
+  être détenue ; « toutes les capacités » (donc un rôle administrateur) et le groupe des méthodes sans précision ne
+  s'accordent que par un compte qui les détient tels quels, « toutes » **sur tout l'espace** ; le retour au mode
+  individuel (qui rend toutes les capacités au poste) exige « toutes les capacités » sur tout l'espace. Refus
+  `FORBIDDEN` expliqué (`details.reason = 'delegation'`) et tracé (`access.denied`, inscrit après l'annulation de la
+  transaction). Principe de moindre privilège, aucune règle d'organisation.
+  **Renommer un compte** (relance 2, R1-K-2 ; relance 3, R2-K-4, décision (a)) : le nom d'un compte donne son sens à
+  `@moi` ; renommer un compte **qui détient une règle `@moi`**, ou lui donner un nom **déjà présent comme valeur d'un
+  objet**, exige « toutes les capacités » sur tout l'espace ; sinon le gestionnaire des comptes renomme librement. Un nom de ressource
+  stable, distinct du nom, relève de R-12 (ouverte) et n'est pas fait.
+  **Limites écrites** : (R1-K-7) « la même règle » `@moi` accordée à un autre compte s'applique aux objets de ce compte
+  (Bob peut créer un compte « Carla » et lui attribuer sa règle, s'il détient « Créer un compte » et « Attribuer un
+  rôle » ; même ordre que le choix non authentifié du compte) ; (R1-K-9) un groupe ou une nature est contrôlé sur le
+  catalogue du jour : une méthode précisée plus tard dans ce groupe sera accordée par le rôle sans que l'auteur de
+  l'attribution l'ait détenue (même ordre que « toutes les capacités » qui couvre les méthodes futures).
+- **Filtrage des résultats** (relance 1, K-4 ; relance 2, R1-K-5, R1-K-6, R1-K-8) : crochet `filterApiResult` :
+  `projects.list` garde les projets lisibles (« Lire un projet ») et ceux où le compte détient une lecture de portée
+  plus étroite (type, objet) ; `history.list` garde les événements des projets dont l'historique est lisible et, hors
+  projet, seulement avec une lecture de l'historique sur tout l'espace (une recherche par `entityId` pouvait montrer les
+  événements d'autres projets, par exemple les refus, dont l'identifiant d'entité est le nom de la méthode) ;
+  `portfolio.targets` garde les objets des projets lisibles. Non filtrés (limite affichée) : les définitions de
+  l'espace accordées à toute portée (méthodes, modèles de documents, exemples de réunions, origine des contributions) ;
+  `portfolio.dependencies` d'un projet lisible, qui peut nommer des objets d'autres projets liés. Le portefeuille
+  entier et le journal sans projet exigent une permission sur tout l'espace.
+- **Écritures indirectes** (K-5, règle en vigueur jusqu'à l'écart EC-44) : pour un connecteur, un import, une extension
+  ou un assistant, la permission de l'opération globale suffit ; les objets qu'elle écrit ne sont pas contrôlés un par
+  un. Limite affichée dans l'aperçu.
 - **Audit** : chaque changement de compte, rôle (permissions avant et après, en clair), attribution, mode et compte
   courant est un événement d'historique ; chaque **refus** est tracé (`access.denied`, projet visé, compte, message) ;
   un refus identique répété en moins d'une minute n'est pas réinscrit, le suivant indique le nombre de répétitions
   (évite une boucle écran → refus → notification → rechargement). Limite : un refus survenu dans un appel imbriqué
   au sein d'une transaction annulée ensuite disparaît avec elle.
 - **Anti-blocage** : un changement qui laisserait l'espace d'équipe sans compte actif capable d'« Attribuer un rôle »
-  sur tout l'espace est refusé et annulé (`VALIDATION`).
+  sur tout l'espace, **ou sans compte actif détenant « toutes les capacités » sur tout l'espace, sans règle**
+  (relance 2, R1-K-1 : sinon plus personne ne pourrait les rendre ni revenir au mode individuel), est refusé et annulé
+  (`VALIDATION`) : retrait d'une attribution, désactivation d'un compte, modification des permissions d'un rôle (et toute
+  suppression future passe par le même contrôle).
 - **Aperçu** (`access.effective`, `access.myPermissions`) : pour chaque capacité, « toujours permise », « accordée »,
-  « accordée ailleurs ou sous condition », « refusée », avec le rôle, l'attribution et la portée effective.
+  « accordée ailleurs ou sous condition », « refusée », avec le rôle, l'attribution et la portée effective ; plus les
+  **règles et limites** (`notices` : pas d'élévation, écritures indirectes, listes, fichiers, contrôle local).
 
 ### ADR-K3 — Protocole de synchronisation (conception seulement, lots C3 à C5)
 
@@ -341,6 +397,13 @@ K-3 à K-5 sont **de la conception seulement**.
   extension native (type cr-sqlite), services de synchronisation de bases (type ElectricSQL, PowerSync). Écartées pour
   le modèle principal pour les motifs ci-dessus ; un moteur CRDT reste envisageable pour l'édition simultanée d'un
   texte long (notes de réunion), après revue de licence.
+- **Hébergement** (R-22, décision du propriétaire, `REP-20260928-0934-R-22` ; `conception/COLLABORATION.md` §3.1) :
+  un seul logiciel de point de synchronisation, installable là où la personne ou l'équipe le décide (poste, serveur
+  local, cloud de son choix, exploitant de son choix) ; aucun service géré par l'éditeur, aucun fournisseur ni
+  abonnement imposé ; le protocole ci-dessus ne dépend d'aucun service propre à un hébergeur (HTTPS, stockage SQLite ou
+  base standard) ; profils d'hébergement décrits par leurs faits (localisation, sécurité, conservation) et présentés
+  avant le choix ; états « conçu », « testé », « vérifié » comme les connecteurs ; passage d'un hébergement à l'autre
+  explicite et réversible (lot C7). Aucune compatibilité promise avec un hébergeur non testé.
 - **Droits hors ligne** : le poste garde une copie des rôles et attributions (les tables `access_*` sont répliquées) ;
   la décision locale est la même que celle de l'autorité ; un droit retiré s'applique à la reconnexion (opérations
   refusées, conservées, présentées).
@@ -394,6 +457,13 @@ K-3 à K-5 sont **de la conception seulement**.
 - Fusion de `origin/claude/cool-curie-c6snmd` (`e6e3490`, documents seulement) ; `npm run verify` vert ; contrôle des
   chevauchements ; fusion d'essai avec L, M, N ; compte rendu ci-dessous.
 
+### 2026-09-28T09:33Z — LIV-20260928-0915-K reçu (relance 1)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`1bf81ba` : mission 1 intégrée `3af58a1`, crochets `resolveAccessTarget`
+  et `filterApiResult`, e2e adapté par la coordination, CH-38 — version conservée). Réponses K-1 à K-7 lues
+  (`REP-20260928-0900-K-*`) ; statuts passés à `répondue`.
+- Reste à faire : élévation de privilèges ; K-3 ; K-4 ; limite K-5 ; `shell.openPath` ; comptes de la fiche.
+
 ## Compte rendu final (mission 1, lots C1 et C2) — 2026-09-28
 
 **UC couverts** : UC-36 (comptes, rôles, droits ; mode individuel sans annuaire) — **intégré sur la branche, vérifié
@@ -414,7 +484,7 @@ decision,presets,index}.ts` ; `src/backend/modules/access/{index,migrations,serv
 
 **Commandes et résultats** (Linux, conteneur Cloud, 2026-09-28) :
 - `npm run verify` après fusion de la coordination `e6e3490` : typecheck et frontières conformes ; contrôle statique
-  des chevauchements « aucun chevauchement » ; vitest **765 réussis**, 4 ignorés (dont 21 de K) ; Playwright
+  des chevauchements « aucun chevauchement » ; vitest **765 réussis**, 4 ignorés (dont les 21 tests de K) ; Playwright
   **51 réussis** (dont `access.spec.ts`).
 - `node scripts/controle/check-overlaps.mjs --chantier K` (après `git fetch` de L, M, N) : 0 bloquant ; à examiner :
   `DECISION_LABELS` (renommé `ACCESS_DECISION_LABELS`, local au fichier) et `scopeText` chez N (K-7).
@@ -434,4 +504,134 @@ decision,presets,index}.ts` ; `src/backend/modules/access/{index,migrations,serv
 - Windows : rien de ce lot n'y est vérifié.
 
 **Décisions encore ouvertes** : K-1 à K-7 (coordination) ; ADR-K1 à K-5 à consigner ; du propriétaire : aucune
-nouvelle (R-22 reste ouverte pour l'hébergement cloud ; le rattachement ressources ↔ comptes, R-12, reste ouvert).
+nouvelle (R-22 répondue le 2026-09-28, `REP-20260928-0934-R-22`, prise en compte dans ADR-K3 ; le rattachement ressources ↔ comptes, R-12, reste ouvert).
+
+### 2026-09-28T09:44Z — Relance 1 faite — commit `94d2f44`
+
+- Fait : voir la section « Relance 1 » ci-dessous. Vérifié : `npm run verify` vert (828 tests, 52 e2e).
+
+## Relance 1 (LIV-20260928-0915-K) — compte rendu — 2026-09-28
+
+**Fait** (fichiers attribués seulement) :
+1. **Pas d'élévation de privilèges** : `src/core/access/delegation.ts` (`heldPermissions`, `scopeContains`,
+   `canDelegate`, `asGranted`) ; contrôle dans `service.ts` pour `access.createRole`, `access.updateRole` (ajouts et
+   retraits), `access.assign`, `access.unassign`, `access.updateAccount` (activation), `access.disableTeam` ; refus
+   `FORBIDDEN` expliqué et tracé (`access.denied`, inscrit après l'annulation de la transaction). ADR-K2 mise à jour.
+   Correction liée : `access.assign` prend la portée demandée et `access.unassign` celle de l'attribution (un
+   gestionnaire limité à un projet attribue sur ce projet, jamais au-delà).
+2. **K-3** : `resolveCallTarget` consulte `resolveAccessTarget` des modules (`ctx.app.modules`, lecture seule) quand la
+   résolution ordinaire n'aboutit pas, avant la règle prudente.
+3. **K-4** : `filterApiResult` du module `access` : `projects.list` filtrée (projets lisibles). Autres listes : voir
+   ADR-K2 et les limites de l'aperçu.
+4. **K-5** : limite écrite dans l'aperçu (`EffectivePermissions.notices`, affichées sous « Règles et limites du contrôle
+   des droits ») et dans l'ADR-K2.
+5. **Fichiers** : `shell.openPath` et `shell.showItemInFolder` résolus au projet de l'élément du chemin (règle `path`).
+   **Comptes** de la fiche corrigés (174 précisées + 21 toujours permises = 195 méthodes ; 0 sous la règle par défaut).
+6. Méthodes de M et N : non précisées (en attente de leur intégration, comme demandé).
+- Modèle de portée gardé stable pour N (K-7) : `AccessScope`, `scopeCovers`, `intersectScope`, `scopeText` inchangés.
+- Contrat : champ `notices` ajouté à `EffectivePermissions` (additif, fichier de K).
+
+**Vérifié** (Linux, 2026-09-28, après fusion de l'assemblage `1bf81ba`) :
+- `npm run verify` : typecheck, frontières, contrôle statique conformes ; vitest **828 réussis**, 4 ignorés ;
+  Playwright **52 réussis** (dont `access.spec.ts` dans la version adaptée par la coordination, CH-38, conservée).
+- Nouveaux tests : `tests/integration/access-delegation.test.ts` (6 : E1, E2, cas voisins, portée plus étroite, module
+  d'essai `resolveAccessTarget`, liste filtrée, fichiers, limites de l'aperçu) ; `tests/unit/access.test.ts` (+5 :
+  inclusion des portées, délégation, groupes et règles, crochet de module, chemins). Assertion de
+  `tests/integration/access.test.ts` adaptée : Bob ne voit plus que le projet « Alpha » (filtrage K-4).
+- `check-overlaps --chantier K` : 0 bloquant ; CH-35 (chez N) signalé pour information.
+- `npm run licenses` : non exécuté, aucune dépendance changée.
+
+**Limites** :
+- Le choix du compte reste non authentifié (contrôle local) : quiconque ouvre l'espace sur le poste peut choisir un
+  compte administrateur ; la règle anti-élévation vaut entre comptes honnêtes et contre les erreurs, pas contre
+  l'accès direct aux fichiers (limite déjà écrite).
+- L'écran « Membres et rôles » n'ouvre les onglets d'administration qu'à un compte qui gère les droits sur tout
+  l'espace ; un gestionnaire limité à un projet n'agit que par l'API (pas d'écran dédié).
+- Définitions de l'espace non filtrées ; écritures indirectes non contrôlées objet par objet (EC-44) ; identifiants
+  secondaires à l'espace tant que leur module n'implémente pas `resolveAccessTarget` (Documents : L ; Réunions : EC-43).
+- Windows : non vérifié.
+
+**Questions** : aucune nouvelle.
+
+### 2026-09-28T09:49Z — LIV-20260928-0950-K reçu
+
+- R-22 répondue : ADR-K3 complétée (hébergement au choix, aucun service de l'éditeur ni abonnement imposé) ; mention
+  « R-22 reste ouverte » remplacée. R-31 : rien à faire tant que les méthodes de M (P3, P4) n'existent pas ; leur
+  précision (libellé, portée espace, écriture) viendra sur demande de M ou de la coordination.
+
+### 2026-09-28T10:22Z — LIV-20260928-1025-K reçu (relance 2)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`9ff246b`). Revue de la relance 1 lue
+  (`docs/chantiers/controle/revues/2026-09-28-moment-C-relance1-K.md`, essais R0 à R9). Heures du journal corrigées
+  (R1-K-11 : 09:44Z et 09:49Z, heures des commits `e9dd304` et `b632831`).
+- Reste à faire : R1-K-1 (bloquant), R1-K-2 à R1-K-6, mineurs R1-K-7 à R1-K-12.
+
+### 2026-09-28T10:30Z — Relance 2 faite — commit `24f1043`
+
+- Voir la section « Relance 2 » ci-dessous.
+
+## Relance 2 (LIV-20260928-1025-K) — compte rendu — 2026-09-28
+
+**Fait** (fichiers attribués seulement) :
+- **R1-K-1 (bloquant)** : `assertManageable` exige aussi un compte **actif** détenant « toutes les capacités » sur tout
+  l'espace, sans règle ; il couvre le retrait d'une attribution, la désactivation et la modification des permissions
+  d'un rôle. Message, ADR-K1, ADR-K2 et `notices` mis à jour.
+- **R1-K-2** : renommer un autre compte, ou se renommer en détenant une règle `@moi`, exige « toutes les capacités » sur
+  tout l'espace (option (a) retenue par la coordination ; (b) relève de R-12, non fait).
+- **R1-K-3** : règle `path` : chemin réel relatif au dossier de l'espace (`relativeToWorkspace`), identifiants sans
+  casse, refus prudent hors de `files/`, avec `..`, identifiant inconnu ou sans identifiant ; l'accord « n'importe
+  quelle portée » ne s'applique plus à une cible non résolue.
+- **R1-K-4** : `documents.inspectFile` suit la même règle pour un fichier de l'espace ; un fichier hors de l'espace
+  (import de modèle) reste examinable.
+- **R1-K-5, R1-K-6, R1-K-8** : `filterResult` filtre `history.list`, `portfolio.targets`, et garde dans `projects.list`
+  un projet où le compte a une lecture de type ou d'objet ; limite écrite pour `portfolio.dependencies`.
+- **R1-K-7, R1-K-9, R1-K-10** : écrits dans l'ADR-K1 et l'ADR-K2, et dans les limites de l'aperçu.
+- **R1-K-11** : heures du journal corrigées (09:44Z et 09:49Z) ; heures lues par `date -u` au moment d'écrire.
+- **R1-K-12** : assertion e2e sur l'affichage des limites de l'aperçu (`tests/e2e/access.spec.ts`).
+
+**Vérifié** (Linux, après fusion de `9ff246b`) : `npm run verify` vert : typecheck, frontières et contrôle statique
+conformes ; vitest **839 réussis**, 4 ignorés ; Playwright **52 réussis**. Les essais R0 à R9 de la revue sont repris
+dans `tests/integration/access-review-r1.test.ts` (11 tests) avec les résultats attendus après correction. Ce fichier
+a été copié du fichier texte de la revue, puis modifié : résultats attendus corrigés et une ligne de journalisation
+ajustée (erreur de type sur `TemplateSlot.name`). Autres tests : `access.test.ts` (message d'anti-blocage),
+`access-delegation.test.ts` (fichier sans identifiant : refus prudent), `tests/unit/access.test.ts` (chemins prudents,
+casse, fichier hors de l'espace à examiner).
+
+**Limites** : les ouvertures de modèles de documents par `shell.openPath` exigent désormais une lecture sur tout
+l'espace, sauf si le modèle est connu de l'historique ; les dépendances d'un projet lisible peuvent nommer des objets
+d'autres projets ; limites R1-K-7 et R1-K-9 écrites ; le choix du compte n'est toujours pas authentifié ; Windows non
+vérifié.
+
+**Questions** : aucune nouvelle. C3 n'est pas commencé : il attend l'intégration de cette relance.
+
+### 2026-09-28T10:54Z — LIV-20260928-1055-K reçu (relance 3)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`58eb7e5` : aide commune `relativeWithin`). Revue de la relance 2 lue
+  (`docs/chantiers/controle/revues/2026-09-28-moment-C-relance2-K.md`, essais S1 à S11).
+
+### 2026-09-28T11:01Z — Relance 3 faite — commit `4988218`
+
+## Relance 3 (LIV-20260928-1055-K) — compte rendu — 2026-09-28
+
+**Fait** :
+- **R2-K-1 (bloquant)** : `relativeToWorkspace` est supprimée. Le chemin relatif vient de l'aide commune
+  `relativeWithin` (`src/backend/util/paths.ts`, lecture seule).
+- **R2-K-2** : `history.list` garde l'événement d'un objet dont l'historique est lisible pour ce compte (lecture
+  limitée à un type, à un objet ou à une règle `@moi`). Les autres événements des projets non lisibles restent masqués.
+- **R2-K-4** : décision (a) appliquée. Le renommage exige « toutes les capacités » seulement si le compte renommé
+  détient une règle `@moi`, ou si le nouveau nom figure comme valeur d'un objet. ADR-K2 et `notices[0]` corrigés.
+- **R2-K-5** : la précision `sources` de 14 méthodes contrôle le fichier choisi comme « Ouvrir un fichier de
+  l'espace ». Un fichier hors de l'espace reste permis.
+- **R2-K-3, R2-K-6** : limites écrites dans l'aperçu (`notices`), dans l'ADR-K2 et dans `targetRuleText`.
+
+**Vérifié** : `npm run verify` vert après fusion de `58eb7e5` : vitest **853 réussis**, 4 ignorés ; Playwright
+**52 réussis** ; contrôle statique conforme. Les essais S1 à S11 sont repris dans
+`tests/integration/access-review-r2.test.ts`, avec les résultats attendus après correction. Seules modifications :
+l'aide commune remplace ma fonction supprimée, et des cas de renommage refusés ainsi qu'un fichier source hors de
+l'espace permis ont été ajoutés.
+
+**Limites** : chemin réseau vers le poste lui-même ou lecteur substitué vu hors de l'espace ; casse non ignorée sous
+macOS ; choix du compte non authentifié ; Windows non vérifié.
+
+**Questions** : aucune nouvelle.
+

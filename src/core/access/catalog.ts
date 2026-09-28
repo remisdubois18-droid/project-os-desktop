@@ -21,6 +21,11 @@ export interface CapabilityPrecision {
   anyScope?: boolean;
   /** Motif d'une méthode **toujours permise** (liste courte et justifiée). */
   always?: string;
+  /**
+   * Paramètres qui désignent un fichier source copié ou lu par la méthode (relance 3, R2-K-5) : chacun est aussi contrôlé
+   * comme « Ouvrir un fichier de l'espace » (fichier d'un élément non lisible refusé ; fichier hors de l'espace permis).
+   */
+  sources?: string[];
 }
 
 /** Précision complète d'une méthode, précisée ou par défaut. */
@@ -95,8 +100,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'shell.chooseDirectory': always('Choisir un dossier', 'workspace', POSTE),
   'shell.chooseFile': always('Choisir un fichier', 'workspace', POSTE),
   'shell.chooseSaveFile': always('Choisir un fichier à enregistrer', 'workspace', POSTE),
-  'shell.openPath': r('Ouvrir un fichier de l’espace', 'files', WS, { anyScope: true }),
-  'shell.showItemInFolder': r('Montrer un fichier de l’espace', 'files', WS, { anyScope: true }),
+  'shell.openPath': r('Ouvrir un fichier de l’espace', 'files', { kind: 'path', param: 'path', outside: 'unresolved' }, { anyScope: true }),
+  'shell.showItemInFolder': r('Montrer un fichier de l’espace', 'files', { kind: 'path', param: 'path', outside: 'unresolved' }, { anyScope: true }),
 
   /* ---------------------------------------------------------------- Méthodes */
   'methods.list': r('Lister les méthodes', 'methods', WS, { anyScope: true }),
@@ -160,7 +165,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
 
   /* ---------------------------------------------------------------- Sauvegardes */
   'backup.create': a('Créer une sauvegarde de l’espace', 'backup'),
-  'backup.inspect': r('Examiner une sauvegarde', 'backup'),
+  'backup.inspect': r('Examiner une sauvegarde', 'backup', WS, { sources: ['path'] }),
   'backup.restore': a('Restaurer une sauvegarde', 'backup'),
   'backup.exportData': a('Exporter toutes les données', 'backup'),
   'backup.listAutomatic': r('Lister les sauvegardes automatiques', 'backup'),
@@ -169,7 +174,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
 
   /* ---------------------------------------------------------------- Studio */
   'studio.exportPack': r('Exporter un pack de méthode', 'studio'),
-  'studio.readPack': r('Lire un pack de méthode', 'studio'),
+  'studio.readPack': r('Lire un pack de méthode', 'studio', WS, { sources: ['path'] }),
   'studio.importPack': a('Importer un pack de méthode', 'studio'),
 
   /* ---------------------------------------------------------------- Réunions */
@@ -189,7 +194,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'meetings.addParticipant': w('Ajouter un participant', 'meetings', item('meetingId')),
   'meetings.updateParticipant': w('Modifier un participant', 'meetings', entity()),
   'meetings.removeParticipant': w('Retirer un participant', 'meetings', entity()),
-  'meetings.addAttachment': w('Joindre un fichier à une réunion', 'meetings', item('meetingId')),
+  'meetings.addAttachment': w('Joindre un fichier à une réunion', 'meetings', item('meetingId'), { sources: ['sourcePath'] }),
   'meetings.removeAttachment': w('Retirer une pièce jointe', 'meetings', entity()),
   'meetings.checkProposal': r('Contrôler une proposition de réunion', 'meetings', item('meetingId')),
   'meetings.createProposal': w('Créer une proposition depuis une réunion', 'meetings', item('meetingId')),
@@ -203,8 +208,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.sources': r('Lire les sources de données des documents', 'templates', WS, { anyScope: true }),
   'documents.listTemplates': r('Lister les modèles de documents', 'templates', WS, { anyScope: true }),
   'documents.getTemplate': r('Lire un modèle de document', 'templates', WS, { anyScope: true }),
-  'documents.importTemplate': w('Importer un modèle de document', 'templates'),
-  'documents.inspectFile': r('Examiner un fichier de document', 'templates', WS, { anyScope: true }),
+  'documents.importTemplate': w('Importer un modèle de document', 'templates', WS, { sources: ['sourcePath'] }),
+  'documents.inspectFile': r('Examiner un fichier de document', 'templates', { kind: 'path', param: 'sourcePath', outside: 'workspace' }, { anyScope: true }),
   'documents.exportTemplateFile': r('Exporter le fichier d’un modèle', 'templates'),
   'documents.library': r('Lire la bibliothèque de modèles', 'templates', WS, { anyScope: true }),
   'documents.reviewTemplate': r('Examiner un modèle', 'templates'),
@@ -212,7 +217,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.copyTemplate': w('Copier un modèle', 'templates'),
   'documents.associateTemplate': w('Associer un modèle à un type', 'templates'),
   'documents.dissociateTemplate': w('Dissocier un modèle', 'templates'),
-  'documents.importTemplateVersion': w('Importer une version de modèle', 'templates'),
+  'documents.importTemplateVersion': w('Importer une version de modèle', 'templates', WS, { sources: ['sourcePath'] }),
   'documents.updateTemplate': w('Modifier un modèle', 'templates'),
   'documents.setBindings': w('Modifier les correspondances d’un modèle', 'templates'),
   'documents.validateBindings': r('Contrôler les correspondances d’un modèle', 'templates'),
@@ -225,8 +230,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.list': r('Lister les documents', 'documents', project()),
   'documents.get': r('Lire un document', 'documents', item('documentId')),
   'documents.generate': w('Générer un document', 'documents', { kind: 'firstOf', rules: [item('documentId'), project()] }),
-  'documents.importFile': w('Importer un document', 'documents', { kind: 'newItem', project: 'projectId', type: 'typeKey', title: 'title', fields: 'fields' }),
-  'documents.importVersion': w('Importer une version de document', 'documents', item('documentId')),
+  'documents.importFile': w('Importer un document', 'documents', { kind: 'newItem', project: 'projectId', type: 'typeKey', title: 'title', fields: 'fields' }, { sources: ['sourcePath'] }),
+  'documents.importVersion': w('Importer une version de document', 'documents', item('documentId'), { sources: ['sourcePath'] }),
   'documents.syncExternal': w('Relire les documents modifiés hors de l’application', 'documents', { kind: 'firstOf', rules: [item('documentId'), project()] }),
   'documents.pathToOpen': r('Ouvrir un document', 'documents', item('documentId')),
   'documents.search': r('Rechercher dans les documents', 'documents', project()),
@@ -252,17 +257,17 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'portfolio.setCapacity': w('Modifier une capacité partagée', 'portfolio'),
 
   /* ---------------------------------------------------------------- Imports */
-  'imports.preview': r('Prévisualiser un import', 'imports', optProject('target.projectId')),
-  'imports.execute': w('Exécuter un import', 'imports', optProject('target.projectId')),
+  'imports.preview': r('Prévisualiser un import', 'imports', optProject('target.projectId'), { sources: ['sourcePath'] }),
+  'imports.execute': w('Exécuter un import', 'imports', optProject('target.projectId'), { sources: ['sourcePath'] }),
   'imports.list': r('Lister les imports', 'imports', project()),
   'imports.get': r('Lire un import', 'imports', entity()),
   'imports.revert': w('Annuler un import', 'imports', entity()),
   'imports.exportReport': r('Exporter le rapport d’un import', 'imports', entity()),
-  'imports.scanDocuments': r('Examiner un dossier de documents', 'imports', project()),
+  'imports.scanDocuments': r('Examiner un dossier de documents', 'imports', project(), { sources: ['directory'] }),
   'imports.recordDocuments': w('Enregistrer des documents importés', 'imports', project()),
 
   /* ---------------------------------------------------------------- Extensions */
-  'extensions.inspect': r('Examiner une extension', 'extensions'),
+  'extensions.inspect': r('Examiner une extension', 'extensions', WS, { sources: ['path'] }),
   'extensions.install': a('Installer une extension', 'extensions'),
   'extensions.list': r('Lister les extensions', 'extensions'),
   'extensions.get': r('Lire une extension', 'extensions'),
@@ -275,9 +280,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   /* ---------------------------------------------------------------- Connecteurs */
   'connectors.list': r('Lister les connexions', 'connectors', optProject()),
   'connectors.get': r('Lire une connexion', 'connectors', entity()),
-  'connectors.inspect': r('Examiner une source de connecteur', 'connectors', project()),
-  'connectors.create': w('Créer une connexion', 'connectors', project()),
-  'connectors.update': w('Modifier une connexion', 'connectors', entity()),
+  'connectors.inspect': r('Examiner une source de connecteur', 'connectors', project(), { sources: ['filePath'] }),
+  'connectors.create': w('Créer une connexion', 'connectors', project(), { sources: ['filePath'] }),
+  'connectors.update': w('Modifier une connexion', 'connectors', entity(), { sources: ['filePath'] }),
   'connectors.archive': w('Archiver une connexion', 'connectors', entity()),
   'connectors.analyse': r('Analyser une synchronisation', 'connectors', entity()),
   'connectors.apply': w('Appliquer une synchronisation', 'connectors', entity()),
@@ -301,8 +306,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'access.updateRole': a('Modifier un rôle', 'access'),
   'access.deleteRole': a('Supprimer un rôle', 'access'),
   'access.assignments': a('Lister les attributions', 'access'),
-  'access.assign': a('Attribuer un rôle', 'access'),
-  'access.unassign': a('Retirer une attribution', 'access'),
+  'access.assign': { ...a('Attribuer un rôle', 'access'), target: optProject('scope.projectId') },
+  'access.unassign': { ...a('Retirer une attribution', 'access'), target: entity() },
   'access.effective': a('Voir les permissions effectives d’un compte', 'access'),
 };
 

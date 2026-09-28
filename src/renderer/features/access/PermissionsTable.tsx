@@ -37,6 +37,16 @@ export function PermissionsTable({ data, idPrefix }: { data: EffectivePermission
         {data.target.kind === 'workspace' ? 'tout l’espace' : `projet « ${data.target.projectName} »`} : {data.counts.granted} accordée(s), {data.counts.partial}{' '}
         accordée(s) ailleurs ou sous condition, {data.counts.denied} refusée(s), {data.counts.always} toujours permise(s).
       </p>
+      {data.notices.length > 0 && (
+        <details className="access-notices">
+          <summary>Règles et limites du contrôle des droits</summary>
+          <ul className="small">
+            {data.notices.map((n, i) => (
+              <li key={i}>{n}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div className="access-filters">
         <FormField label="Afficher" htmlFor={`${idPrefix}-filter`}>
           <select id={`${idPrefix}-filter`} value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
