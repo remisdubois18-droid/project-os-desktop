@@ -200,6 +200,17 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   essai E6, `0e7b8ec`) a échoué une fois : le paquet de test prend l'heure courante (ZIP à 2 secondes près), deux paquets
   « identiques » construits de part et d'autre d'une frontière n'ont pas la même empreinte. Cause établie ; essai isolé
   5 fois sur 5 ; `npm run verify` vert au second passage (1 171 tests, 60 e2e) ; date fixe demandée à N (fichier de N).
+  Parcours non root de l'hôte isolé rejoué par la coordination sur l'assemblage `8b5107d` : 2 réussis (bac à sable
+  réellement actif).
+- **K** (relance 3 de la mission 2, tête `b67214d`) : revue `revues/2026-09-28-moment-C-mission2r3-K.md` : « intégrable
+  avec réserves écrites » ; aucun jeton hors du poste ni résolution de nom en http (19 adresses) ; règle unique « ce
+  poste » vérifiée sur 22 hôtes ; W9 conforme sans élévation ; 18 mutations sur 20 détectées ; aucun chevauchement ;
+  `npm run verify` vert sur la fusion avec `8b5107d` (1 180 tests, 60 e2e). **Intégré** `5d13d02`. Décisions de la
+  coordination (réversibles) : M2R3-K-1, préparer ou envoyer à un assistant reste une permission du projet (les
+  propositions sont créées dans le projet) : limite écrite ; M2R3-K-3, le point lui-même écoute sur `127.0.0.1` quand
+  `localhost` est demandé ; M2R3-K-2, une réponse de module qui contredit le projet de l'objet donne une cible prudente
+  (tout l'espace). Réserves (relance 4) : M2R3-K-1 à M2R3-K-5 ; `checkBoundAddress` sur `addresses.ts` (N intégré).
+  Disque plein pendant les revues : 6 922 dossiers temporaires e2e jamais supprimés, nettoyés (EC-48 ouvert).
 
 ## Non vérifié
 
