@@ -265,7 +265,8 @@ describe('UC-31 : transcription, accord à chaque envoi', () => {
     const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id });
     await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: engine.id, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({ message: expect.stringMatching(/illisible/) });
     expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.transcripts).toEqual([]);
-    expect((await app.call('history.list', { projectId, limit: 20 })).some((e) => e.entityKind === 'recording_transcript' && e.action === 'failed')).toBe(true);
+    const failed = (await app.call('history.list', { projectId, limit: 20 })).find((e) => e.entityKind === 'recording_transcript' && e.action === 'failed')!;
+    expect(failed.data).toMatchObject({ cause: 'échec de l’envoi ou du moteur' });
     server.set({ mode: 'ok' });
     const t = await app.call('recordings.transcribe', { recordingId: rec.id, configId: engine.id, fingerprint: preview.fingerprint, consent: true });
     expect(t.version).toBe(1);
@@ -695,14 +696,75 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
       beforeTranscribe = null;
       const rp = await app.call('recordings.previewRetention', { kind: 'audio' });
       await app.call('recordings.applyRetention', { kind: 'audio', fingerprint: rp.fingerprint });
+      now = new Date('2026-10-05T09:07:00Z'); // remise à une autre heure : le message porte la date inscrite (M2R5-M-1)
     };
     const err = await app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true }).catch((x: unknown) => x);
     expect(err).toMatchObject({ code: 'VALIDATION', message: 'L’audio a été supprimé (conservation) le 2026-10-05 09:00 : rien n’est envoyé.' });
     expect(server.uploads).toHaveLength(0);
     expect((await app.call('recordings.meeting', { meetingId })).consents.find((c) => c.kind === 'external_send')).toMatchObject({ used: false });
     const ev = (await app.call('history.list', { projectId, limit: 30 })).find((x) => x.entityKind === 'recording_transcript' && x.action === 'failed')!;
-    expect(ev.data).toMatchObject({ summary: expect.stringMatching(/audio a été supprimé \(conservation\)/) });
+    expect(ev.data).toMatchObject({ cause: 'audio supprimé (conservation)', summary: expect.stringMatching(/audio a été supprimé \(conservation\) le 2026-10-05 09:00/) });
     expect(JSON.stringify(ev.data)).not.toMatch(/ce compte/);
+  });
+
+  it('M2R5-M-2 : retrait de l’accord ET suppression de l’audio entre le jeton et la remise : la suppression est dite (audio contrôlé avant l’accord)', async () => {
+    now = new Date('2026-09-20T09:00:00Z');
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    now = new Date('2026-10-05T09:00:00Z');
+    const e = await config('transcription-external');
+    await app.call('recordings.setRetention', { kind: 'audio', days: 1, justification: 'Essai de la revue' });
+    const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    beforeTranscribe = async () => {
+      beforeTranscribe = null;
+      await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+      const rp = await app.call('recordings.previewRetention', { kind: 'audio' });
+      await app.call('recordings.applyRetention', { kind: 'audio', fingerprint: rp.fingerprint });
+    };
+    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: 'L’audio a été supprimé (conservation) le 2026-10-05 09:00 : rien n’est envoyé.',
+    });
+    expect(server.uploads).toHaveLength(0);
+    const ev = (await app.call('history.list', { projectId, limit: 30 })).find((x) => x.entityKind === 'recording_transcript' && x.action === 'failed')!;
+    expect(ev.data).toMatchObject({ cause: 'audio supprimé (conservation)' });
+  });
+
+  it('M2R5-M-2 : jeton présenté par un autre compte ET audio supprimé : refus commun (jeton contrôlé d’abord) ; compte émetteur : suppression', async () => {
+    now = new Date('2026-09-20T09:00:00Z');
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    now = new Date('2026-10-05T09:00:00Z');
+    const e = await config('transcription-external');
+    await app.call('recordings.setRetention', { kind: 'audio', days: 1, justification: 'Essai de la revue' });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const other = await app.call('access.createAccount', { name: 'Rémi' });
+    const role = await app.call('access.createRole', {
+      name: 'Tout',
+      permissions: [
+        { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } },
+        { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } },
+      ],
+    });
+    await app.call('access.assign', { accountId: other.id, roleId: role.id, scope: { kind: 'workspace' } });
+    failBefore = true;
+    const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+    failBefore = false;
+    const token = captured.at(-1)!;
+    const rp = await app.call('recordings.previewRetention', { kind: 'audio' });
+    await app.call('recordings.applyRetention', { kind: 'audio', fingerprint: rp.fingerprint });
+    await app.call('access.selectAccount', { accountId: other.id });
+    await expect(direct('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject({
+      message: expect.stringMatching(/ce moteur et ce compte/),
+      details: { cause: 'accord d’envoi non valable' },
+    });
+    await app.call('access.selectAccount', { accountId: owner.id });
+    await expect(direct('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject({
+      message: 'L’audio a été supprimé (conservation) le 2026-10-05 09:00 : rien n’est envoyé.',
+      details: { cause: 'audio supprimé (conservation)' },
+    });
+    expect(server.uploads).toHaveLength(0);
   });
 
   it('M2R4-M-2 : causes exactes de la trace « non conservée » : retrait, refus, retrait et refus pendant l’envoi', async () => {
