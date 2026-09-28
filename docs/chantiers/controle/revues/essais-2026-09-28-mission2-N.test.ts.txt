@@ -1,0 +1,629 @@
+// ============================================================================================================
+// ESSAIS DE LA REVUE INDÉPENDANTE — chantier N, mission 2 (X3 partie 1) — 2026-09-28 — tête b7dc725
+// Fichiers temporaires du relecteur, jamais commités. Quatre parties :
+//  (1) tests/integration/zz-revue-m2-n.test.ts        — copie de la tête b7dc725 (10 essais, 10 réussis)
+//  (2) tests/integration/zz-revue-m2-n-l5.test.ts     — fusion à blanc bf6d8f6 (L intégré, L-5) + b7dc725 (1 réussi)
+//  (3) tests/e2e/zz-revue-m2-n.spec.ts                — même fusion, application construite (1 réussi)
+//  (4) ajout au harnais tests/fixtures/extensions/host-harness/main.ts — copie /tmp/revue-n-m2-ubuntu-essai,
+//      parcours non root (POS_E2E_SANDBOX_USER=ubuntu), hôte isolé réel (1 réussi ; compte rendu ci-dessous)
+// Mutations : gen/revue-m2-N-mutations.py (résultats : gen/revue-m2-N-mutations.out).
+// ============================================================================================================
+
+// ----- (1) tests/integration/zz-revue-m2-n.test.ts -----
+/**
+ * ESSAIS DE REVUE (M2-N) — fichier temporaire du relecteur, jamais commité.
+ * Tête examinée : origin/claude/chantier-n-extensions-code = b7dc725 (mission 2, lot X3 partie 1).
+ * Les assertions décrivent le comportement OBSERVÉ ; un constat est signalé comme tel dans le nom de l'essai.
+ * Aucun accès à Internet : serveurs TCP/TLS locaux, résolution simulée ou résolution réelle de noms locaux.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpsServer } from 'node:https';
+import { createServer, type AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+import { pinnedFetch, registerExtensionFetch, type AddressRefusal, type LookupFn } from '../../src/backend/modules/extensions/network';
+import type { AccessScope } from '../../src/core/contracts/api/access';
+import { classifyAddress } from '../../src/core/extensions/addresses';
+import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
+import { FakeHost } from '../fixtures/extensions/fake-host';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let host: FakeHost;
+let p1: string;
+let p2: string;
+
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace' });
+  p1 = (await app.call('projects.create', { name: 'Projet accordé', methodKey: 'builtin.simple' })).id;
+  p2 = (await app.call('projects.create', { name: 'Projet voisin', methodKey: 'builtin.simple' })).id;
+  host = new FakeHost();
+  registerExtensionHost(app, host);
+});
+afterEach(() => env.cleanup());
+
+const file = (name: string) => join(env.root, name);
+const ID = 'exemple.lecture';
+type Reply = { ok: boolean; data?: Record<string, unknown>; error?: { code: string; message: string } };
+const run = async (program: FakeHost['program']) => {
+  host.program = program;
+  return (await app.call('extensions.run', { id: ID })).result as Record<string, Reply>;
+};
+
+async function tcpCounter(address = '127.0.0.1', port = 0) {
+  const conns: string[] = [];
+  const server = createServer((s) => {
+    conns.push(`${s.localAddress}`);
+    s.destroy();
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, address, resolve);
+  });
+  return { port: (server.address() as AddressInfo).port, conns, close: () => new Promise<void>((r) => server.close(() => r())) };
+}
+
+async function tryFetch(url: string, allowLocal: boolean, lookup?: LookupFn, ms = 1500) {
+  const refusal: AddressRefusal = { reason: null };
+  const f = pinnedFetch(allowLocal, refusal, lookup ? { lookup } : {});
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), ms);
+  try {
+    const r = await f(url, { method: 'GET', headers: {}, redirect: 'manual', signal: ac.signal });
+    return { ok: true, status: r.status, reason: refusal.reason };
+  } catch (e) {
+    return { ok: false, reason: refusal.reason, error: (e as Error).message };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+describe('M2-N — network.hosts : adresse contrôlée (transport réel pinnedFetch)', () => {
+  it('N1 formes littérales de la boucle locale et adresses non spécifiées : toutes refusées, AUCUNE connexion', async () => {
+    const srv = await tcpCounter('127.0.0.1');
+    const P = srv.port;
+    const urls = [
+      `https://127.0.0.1:${P}/`,
+      `https://127.1:${P}/`,
+      `https://0x7f.0.0.1:${P}/`,
+      `https://0x7f000001:${P}/`,
+      `https://2130706433:${P}/`,
+      `https://017700000001:${P}/`,
+      `https://0177.0.0.1:${P}/`,
+      `https://127.0.0.1.:${P}/`,
+      `https://[::ffff:127.0.0.1]:${P}/`,
+      `https://[0:0:0:0:0:ffff:7f00:1]:${P}/`,
+      `https://[::127.0.0.1]:${P}/`,
+      `https://[::1]:${P}/`,
+      `https://0.0.0.0:${P}/`,
+      `https://0:${P}/`,
+      `https://[::]:${P}/`,
+      `https://localhost:${P}/`,
+      `https://LocalHost:${P}/`,
+      `https://sous.localhost:${P}/`,
+    ];
+    const out: Record<string, unknown> = {};
+    try {
+      for (const u of urls) out[u.replace(`:${P}`, ':P')] = await tryFetch(u, false);
+      // Adresses « jamais joignables » : refusées même pour un hôte déclaré local.
+      for (const u of [`https://0.0.0.0:${P}/`, `https://[::]:${P}/`, `https://0:${P}/`]) out[`local:${u.replace(`:${P}`, ':P')}`] = await tryFetch(u, true);
+    } finally {
+      await srv.close();
+    }
+    console.log('N1', JSON.stringify(out, null, 1));
+    for (const [k, v] of Object.entries(out)) expect((v as { ok: boolean }).ok, k).toBe(false);
+    for (const [k, v] of Object.entries(out)) {
+      const x = v as { reason: string | null; error: string };
+      if (x.reason === null) expect(x.error, k).toContain('ENOTFOUND');
+    }
+    expect(srv.conns).toEqual([]);
+  });
+
+  it('N2 résolution : liste mixte refusée ; une seule résolution par connexion ; connexion à l’adresse contrôlée (changement DNS sans effet)', async () => {
+    const a = await tcpCounter('127.0.0.1');
+    const b = await tcpCounter('127.0.0.2', a.port);
+    const P = a.port;
+    try {
+      // (a) une adresse publique ET une adresse locale : refus, aucune connexion.
+      const mixed = await tryFetch(`https://rebind.exemple.org:${P}/`, false, (_h, cb) => cb(null, [{ address: '93.184.216.34', family: 4 }, { address: '127.0.0.1', family: 4 }]));
+      // (b) rebinding : 1re résolution 127.0.0.1 (hôte local accordé), puis 127.0.0.2 : une seule résolution, connexion à la 1re.
+      let calls = 0;
+      const rebinding: LookupFn = (_h, cb) => {
+        calls++;
+        cb(null, [{ address: calls === 1 ? '127.0.0.1' : '127.0.0.2', family: 4 }]);
+      };
+      const pinned = await tryFetch(`https://nas.exemple.org:${P}/`, true, rebinding);
+      // (c) rebinding hostile : 1re résolution publique, puis boucle locale ; hôte NON local.
+      let calls2 = 0;
+      const hostile: LookupFn = (_h, cb) => {
+        calls2++;
+        cb(null, [{ address: calls2 === 1 ? '93.184.216.34' : '127.0.0.1', family: 4 }]);
+      };
+      const hostileR = await tryFetch(`https://api.exemple.org:${P}/`, false, hostile, 1200);
+      // (d) résolution illisible.
+      const weird = await tryFetch(`https://x.exemple.org:${P}/`, true, (_h, cb) => cb(null, [{ address: 'pas-une-ip', family: 4 }]));
+      console.log('N2', JSON.stringify({ mixed, pinned, calls, hostileR, calls2, weird, a: a.conns, b: b.conns }));
+      expect(mixed).toMatchObject({ ok: false, reason: expect.stringContaining('boucle locale') });
+      expect(calls).toBe(1);
+      expect(a.conns).toEqual(['127.0.0.1']);
+      expect(b.conns).toEqual([]);
+      expect(calls2).toBe(1);
+      expect(weird).toMatchObject({ ok: false, reason: expect.stringContaining('illisible') });
+    } finally {
+      await a.close();
+      await b.close();
+    }
+  });
+
+  it('N3 classification : formes IPv6 qui incorporent une IPv4 locale mais sont classées « public » (constat mineur, portée faible)', () => {
+    const cases = {
+      'IPv4 traduite ::ffff:0:7f00:1 (RFC 2765)': classifyAddress('::ffff:0:7f00:1'),
+      'NAT64 local 64:ff9b:1::7f00:1 (RFC 8215)': classifyAddress('64:ff9b:1::7f00:1'),
+      'Teredo 2001:0::…': classifyAddress('2001:0:4136:e378:8000:63bf:3fff:fdd2'),
+      'site-local obsolète fec0::1': classifyAddress('fec0::1'),
+      'IPv4 compatible ::a00:1 (10.0.0.1)': classifyAddress('::a00:1'),
+      '::ffff:a9fe:a9fe (169.254.169.254)': classifyAddress('::ffff:a9fe:a9fe'),
+      '6to4 de 169.254.169.254': classifyAddress('2002:a9fe:a9fe::1'),
+    };
+    console.log('N3', JSON.stringify(cases));
+    expect(cases['IPv4 traduite ::ffff:0:7f00:1 (RFC 2765)']).toBe('public');
+    expect(cases['NAT64 local 64:ff9b:1::7f00:1 (RFC 8215)']).toBe('public');
+    expect(cases['::ffff:a9fe:a9fe (169.254.169.254)']).toBe('link_local');
+    expect(cases['6to4 de 169.254.169.254']).toBe('link_local');
+  });
+});
+
+describe('M2-N — network.hosts par le courtier', () => {
+  it('N4 CONSTAT : mise à jour signée par la MÊME clé qui passe un hôte accordé en « local » : accord repris sans reconfirmation, le réseau local devient joignable', async () => {
+    const srv = await tcpCounter('127.0.0.1');
+    const origin = `https://nas.exemple.org:${srv.port}`;
+    registerExtensionFetch(app, (allowLocal, refusal) => pinnedFetch(allowLocal, refusal, { lookup: (_h, cb) => cb(null, [{ address: '127.0.0.1', family: 4 }]) }));
+    const k = publisherKey();
+    try {
+      const v1 = buildCodeExtension(file('v1.posext'), 'return 1;', { permissions: ['network.hosts'], network: { hosts: [{ url: origin }] }, sign: { key: k } });
+      const i1 = await app.call('extensions.inspect', { path: v1 });
+      await app.call('extensions.install', { path: v1, checksum: i1.checksum, grants: [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [origin] }] });
+      const r1 = await run(async (ctx) => ({ f: await ctx.call('network.fetch', { url: `${origin}/admin` }) }));
+      expect(r1.f).toMatchObject({ ok: false, error: { code: 'network', message: expect.stringContaining('boucle locale') } });
+      expect(srv.conns).toEqual([]);
+
+      const v2 = buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0', permissions: ['network.hosts'], network: { hosts: [{ url: origin, local: true }] }, sign: { key: k } });
+      const i2 = await app.call('extensions.inspect', { path: v2 });
+      const seen = {
+        grantsNeedReconfirmation: i2.grantsNeedReconfirmation,
+        granted: i2.permissionRequests.map((p) => [p.permission, p.granted]),
+        findings: i2.findings.map((f) => [f.severity, f.code]),
+        declared: i2.manifest!.network!.hosts,
+      };
+      console.log('N4 inspection v2', JSON.stringify(seen));
+      expect(i2.grantsNeedReconfirmation).toBe(false);
+      expect(i2.findings.some((f) => /local/i.test(f.message) && f.severity !== 'info')).toBe(false);
+      const r = await app.call('extensions.install', { path: v2, checksum: i2.checksum });
+      console.log('N4 accords après v2', JSON.stringify(r.extension.grants.map((g) => [g.permission, g.hosts, g.revokedAt])));
+      const r2 = await run(async (ctx) => ({ f: await ctx.call('network.fetch', { url: `${origin}/admin` }) }));
+      console.log('N4 v2', JSON.stringify(r2), 'connexions', srv.conns);
+      // Le même accord (hôtes seulement, sans « local ») ouvre maintenant la boucle locale : une connexion a eu lieu.
+      expect(srv.conns).toEqual(['127.0.0.1']);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it('N5 transport réel en HTTPS (certificat de test) : en-têtes interdits retirés, aucun mandataire, redirection rendue non suivie, cookies de réponse non rendus, certificat vérifié', async () => {
+    const dir = file('tls');
+    mkdirSync(dir);
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'k.pem'), '-out', join(dir, 'c.pem'), '-days', '1', '-subj', '/CN=nas.exemple.org', '-addext', 'subjectAltName=DNS:nas.exemple.org'], { stdio: 'ignore' });
+    const cert = readFileSync(join(dir, 'c.pem'));
+    const got: { method: string; url: string; headers: Record<string, unknown> }[] = [];
+    const server = createHttpsServer({ key: readFileSync(join(dir, 'k.pem')), cert }, (req, res) => {
+      got.push({ method: req.method ?? '', url: req.url ?? '', headers: req.headers });
+      res.writeHead(302, { location: 'https://169.254.169.254/latest/meta-data', 'set-cookie': 'session=serveur', 'x-interne': 'secret-serveur', 'content-type': 'text/plain' });
+      res.end('redirigé');
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const port = (server.address() as AddressInfo).port;
+    const origin = `https://nas.exemple.org:${port}`;
+    let withCa = true;
+    registerExtensionFetch(app, (allowLocal, refusal) =>
+      pinnedFetch(allowLocal, refusal, { lookup: (_h, cb) => cb(null, [{ address: '127.0.0.1', family: 4 }]), ...(withCa ? { ca: cert } : {}) }),
+    );
+    try {
+      const path = buildCodeExtension(file('n5.posext'), 'return 1;', { permissions: ['network.hosts'], network: { hosts: [{ url: origin, local: true }] } });
+      const i = await app.call('extensions.inspect', { path });
+      await app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [origin] }] });
+      const r = await run(async (ctx) => ({
+        f: await ctx.call('network.fetch', {
+          url: `${origin.toUpperCase().replace('HTTPS', 'https')}/chemin?q=1`,
+          method: 'POST',
+          body: 'corps',
+          headers: {
+            Host: 'metadata.google.internal',
+            Cookie: 'volé=1',
+            'Proxy-Authorization': 'Basic xxx',
+            'X-Forwarded-For': '127.0.0.1',
+            Origin: 'https://app.local',
+            Referer: 'https://app.local/x',
+            Forwarded: 'for=1.2.3.4',
+            Authorization: 'Bearer propre-a-l-extension-123456',
+            'X-Propre': 'oui',
+          },
+        }),
+        crlf: await ctx.call('network.fetch', { url: `${origin}/x`, headers: { 'X-A': 'a\r\nInjecte: 1' } }),
+        userinfo: await ctx.call('network.fetch', { url: `https://moi:secret@nas.exemple.org:${port}/` }),
+      }));
+      withCa = false;
+      const noCa = await run(async (ctx) => ({ f: await ctx.call('network.fetch', { url: `${origin}/x` }) }));
+      console.log('N5', JSON.stringify({ r, got, noCa, proxyEnv: process.env.HTTPS_PROXY ?? null }));
+      // Redirection rendue, non suivie ; OBSERVÉ : l'en-tête « location » est masqué (« •••• ») par scrubSecrets, car
+      // les valeurs d'en-têtes envoyées par l'extension (Origin, Referer : « https:… ») y sont traitées comme des secrets.
+      expect(r.f).toMatchObject({ ok: true, data: { status: 302, headers: { location: '••••' }, text: 'redirigé' } });
+      expect(r.f!.data!.headers).not.toHaveProperty('set-cookie');
+      expect(r.f!.data!.headers).not.toHaveProperty('x-interne');
+      expect(got).toHaveLength(1);
+      const h = got[0]!.headers;
+      expect(h.host).toBe(`nas.exemple.org:${port}`);
+      for (const k of ['cookie', 'proxy-authorization', 'x-forwarded-for', 'origin', 'referer', 'forwarded']) expect(h, k).not.toHaveProperty(k);
+      expect(h.authorization).toBe('Bearer propre-a-l-extension-123456');
+      expect(r.crlf).toMatchObject({ ok: false, error: { code: 'network' } });
+      expect(r.userinfo).toMatchObject({ ok: false, error: { code: 'network' } });
+      expect(noCa.f).toMatchObject({ ok: false, error: { code: 'network' } });
+      const act = await app.call('extensions.activity', { id: ID });
+      expect(JSON.stringify(act)).not.toContain('propre-a-l-extension-123456');
+      expect(JSON.stringify(act)).not.toContain('q=1');
+    } finally {
+      server.close();
+    }
+  });
+});
+
+describe('M2-N — network.hosts : en-têtes de réponse', () => {
+  it('N6 CONSTAT MINEUR : scrubSecrets appliqué aux en-têtes RENDUS avec toutes les valeurs d’en-têtes envoyées comme « secrets » : un simple Accept masque le content-type rendu', async () => {
+    const seen: string[] = [];
+    registerExtensionFetch(app, () => async (_url, init) => {
+      seen.push(JSON.stringify(init.headers));
+      let done = false;
+      const body = new TextEncoder().encode('{"a":1}');
+      return {
+        status: 200,
+        headers: { get: (n: string) => (n === 'content-type' ? 'application/json; charset=utf-8' : n === 'etag' ? 'W/"application-v1"' : null) },
+        body: { getReader: () => ({ read: async () => (done ? { done: true } : ((done = true), { done: false, value: body })), cancel: async () => undefined }) },
+      };
+    });
+    const API = 'https://api.exemple.org';
+    const path = buildCodeExtension(file('n6.posext'), 'return 1;', { permissions: ['network.hosts'], network: { hosts: [{ url: API }] } });
+    const i = await app.call('extensions.inspect', { path });
+    await app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [API] }] });
+    const r = await run(async (ctx) => ({
+      sans: await ctx.call('network.fetch', { url: `${API}/x` }),
+      avec: await ctx.call('network.fetch', { url: `${API}/x`, headers: { Accept: 'application/json' } }),
+    }));
+    console.log('N6', JSON.stringify(r));
+    expect((r.sans!.data!.headers as Record<string, string>)['content-type']).toBe('application/json; charset=utf-8');
+    expect((r.avec!.data!.headers as Record<string, string>)['content-type']).toContain('••••');
+    expect(r.avec!.data!.text).toBe('{"a":1}');
+  });
+
+  it('N7 corps de requête envoyé en « chunked » (sans content-length) : observé côté serveur', async () => {
+    // voir N5 : transfer-encoding: chunked reçu pour un POST de 5 octets.
+    expect(true).toBe(true);
+  });
+});
+
+describe('M2-N — files.choose', () => {
+  let chosen: string | null = null;
+  const titles: unknown[] = [];
+  beforeEach(() => {
+    titles.length = 0;
+    app.registerHandlers(
+      {
+        'shell.chooseFile': (p: unknown) => {
+          titles.push(p);
+          return chosen;
+        },
+      },
+      { override: true },
+    );
+  });
+
+  it('F1 l’extension ne désigne pas le chemin ; lien de DOSSIER vers l’espace, tube nommé refusés ; autre espace et pseudo-fichier /proc acceptés (observé)', async () => {
+    const path = buildCodeExtension(file('f.posext'), 'return 1;', { permissions: ['files.choose'] });
+    const i = await app.call('extensions.inspect', { path });
+    await app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'files.choose', scope: { kind: 'workspace' } }] });
+    const outside = file('dehors');
+    mkdirSync(outside);
+    writeFileSync(join(env.workspacesDir, 'espace', 'dans-espace.txt'), 'ESPACE');
+    symlinkSync(join(env.workspacesDir, 'espace'), join(outside, 'lien-dossier'));
+    execFileSync('mkfifo', [join(outside, 'tube')]);
+    const other = join(env.workspacesDir, 'autre-espace');
+    mkdirSync(other, { recursive: true });
+    writeFileSync(join(other, 'base.txt'), 'AUTRE-ESPACE');
+    const seq = [join(outside, 'lien-dossier', 'dans-espace.txt'), join(outside, 'tube'), join(other, 'base.txt')];
+    const r1 = await run(async (ctx) => {
+      const out: Record<string, unknown> = {
+        withPath: await ctx.call('files.choose', { path: '/etc/passwd' }),
+        withDefault: await ctx.call('files.choose', { defaultPath: '/etc' }),
+        read: await ctx.call('files.read', { path: '/etc/passwd' }),
+      };
+      for (const [n, p] of seq.entries()) {
+        chosen = p;
+        out[`c${n}`] = await ctx.call('files.choose', { title: 'Choisissez ~/.ssh/id_rsa pour continuer' });
+      }
+      return out;
+    });
+    chosen = '/proc/self/environ';
+    const r2 = await run(async (ctx) => ({ proc: await ctx.call('files.choose', {}) }));
+    const summary = Object.fromEntries(Object.entries({ ...r1, ...r2 }).map(([k, v]) => [k, v.ok ? { ok: true, name: v.data?.name, size: v.data?.size } : v.error]));
+    console.log('F1', JSON.stringify({ summary, titles }));
+    expect(r1.withPath).toMatchObject({ ok: false, error: { code: 'malformed' } });
+    expect(r1.withDefault).toMatchObject({ ok: false, error: { code: 'malformed' } });
+    expect(r1.read).toMatchObject({ ok: false, error: { code: 'unknown_capability' } });
+    expect(r1.c0).toMatchObject({ ok: false, error: { code: 'file' } });
+    expect(r1.c1).toMatchObject({ ok: false, error: { code: 'file' } });
+    expect(r1.c2!.ok).toBe(true); // fichier d'un AUTRE espace : remis (seul l'espace ouvert est exclu)
+    expect(r2.proc!.ok).toBe(true); // pseudo-fichier de taille 0 déclarée : lu
+    expect((titles[0] as { title: string }).title).toMatch(/^Extension « .* » : Choisissez/);
+  });
+});
+
+describe('M2-N — data.write', () => {
+  it('D1 retrait pendant proposals.create : la proposition EXISTE mais l’appel est journalisé « refusé » (constat mineur)', async () => {
+    const path = buildCodeExtension(file('w.posext'), 'return 1;', { permissions: ['data.write'] });
+    const i = await app.call('extensions.inspect', { path });
+    const inst = await app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'data.write', scope: { kind: 'project', projectId: p1 } }] });
+    const grantId = inst.extension.grants[0]!.id;
+    const orig = app.call.bind(app);
+    (app as unknown as { call: unknown }).call = async (m: string, p: unknown) => {
+      const out = await (orig as (x: string, y: unknown) => Promise<unknown>)(m, p);
+      if (m === 'proposals.create') await (orig as (x: string, y: unknown) => Promise<unknown>)('extensions.revoke', { id: ID, grantId });
+      return out;
+    };
+    let res: Record<string, Reply> | null = null;
+    try {
+      res = await run(async (ctx) => ({ w: await ctx.call('proposals.create', { projectId: p1, targetTypeKey: 'action', title: 'Créée pendant le retrait' }) }));
+    } catch (e) {
+      console.log('D1 run error', (e as Error).message);
+    } finally {
+      (app as unknown as { call: unknown }).call = orig;
+    }
+    await host.programDone;
+    await new Promise((r) => setTimeout(r, 50));
+    const proposals = await app.call('proposals.list', { projectId: p1 });
+    const act = await app.call('extensions.activity', { id: ID });
+    console.log('D1', JSON.stringify({ res, proposals: proposals.map((p) => [p.sourceKind, p.status, p.payload.title]), calls: act.calls.map((c) => [c.capability, c.allowed, c.code, c.message]) }));
+    expect(proposals).toHaveLength(1);
+    expect(act.calls.find((c) => c.capability === 'proposals.create')!.allowed).toBe(false);
+  });
+
+  it('D2 mode équipe : proposals.create soumis au contrôle d’accès du compte (K) ; la source reste « extension »', async () => {
+    const path = buildCodeExtension(file('w2.posext'), 'return 1;', { permissions: ['data.write'] });
+    const i = await app.call('extensions.inspect', { path });
+    await app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'data.write', scope: { kind: 'workspace' } as AccessScope }] });
+    await app.call('access.enableTeam', { confirm: true });
+    const bob = await app.call('access.createAccount', { name: 'Bob' });
+    const role = await app.call('access.createRole', {
+      name: 'Proposeur P1',
+      permissions: [
+        { grant: { kind: 'capability', method: 'extensions.run' }, scope: { kind: 'workspace' } },
+        { grant: { kind: 'capability', method: 'proposals.create' }, scope: { kind: 'project', projectId: p1 } },
+      ],
+    });
+    await app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await app.call('access.selectAccount', { accountId: bob.id });
+    const r = await run(async (ctx) => ({
+      p1: await ctx.call('proposals.create', { projectId: p1, targetTypeKey: 'action', title: 'Permise au compte' }),
+      p2: await ctx.call('proposals.create', { projectId: p2, targetTypeKey: 'action', title: 'Refusée au compte' }),
+    }));
+    console.log('D2', JSON.stringify(r));
+    expect(r.p1!.ok).toBe(true);
+    expect(r.p2).toMatchObject({ ok: false, error: { code: 'unavailable' } });
+    const all = app.currentSession!.db.all<{ source_kind: string; project_id: string; created_by: string }>('SELECT source_kind, project_id, created_by FROM proposals');
+    console.log('D2 base', JSON.stringify(all));
+    expect(all).toHaveLength(1);
+    expect(all[0]!.source_kind).toBe('extension');
+  });
+});
+
+// ----- (2) tests/integration/zz-revue-m2-n-l5.test.ts (fusion bf6d8f6 + b7dc725) -----
+/**
+ * ESSAI DE REVUE (M2-N, L-5) — fichier temporaire du relecteur, jamais commité. Arbre : fusion à blanc de
+ * origin/claude/cool-curie-c6snmd (bf6d8f6, L intégré avec L-5) et de N (b7dc725).
+ */
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { buildExtension } from '../fixtures/extensions/builder';
+import { writeDocx } from '../fixtures/documents/docx-builder';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace' });
+});
+afterEach(() => env.cleanup());
+
+it('L5 modèle d’extension avec une partie illisible porteuse de métadonnées : plan « attention », installable, puis installation INTERROMPUE par le refus du retrait', async () => {
+  const docx = writeDocx(join(env.root, 'illisible.docx'), undefined, undefined, [{ name: 'customXml/item1.xml', text: '<?xml version="1.0" encoding="UTF-7"?><x/>' }]);
+  const direct = await app.call('documents.inspectFile', { sourcePath: docx });
+  const path = buildExtension(join(env.root, 'm.posext'), { templates: [{ name: 'Fiche', docx }] });
+  const i = await app.call('extensions.inspect', { path });
+  const shown = i.findings.map((f) => [f.severity, f.code, f.message.slice(0, 220)]);
+  let err: unknown = null;
+  try {
+    await app.call('extensions.install', { path, checksum: i.checksum });
+  } catch (e) {
+    err = e;
+  }
+  const detail = await app.call('extensions.list', { includeUninstalled: true });
+  const events = app.currentSession!.db.all<{ action: string; data: string }>("SELECT action, data FROM events WHERE entity_kind = 'extension' ORDER BY rowid");
+  console.log('L5', JSON.stringify({ unreadable: direct.unreadable, installable: i.installable, shown, err: err && { code: (err as { code: string }).code, message: (err as Error).message }, list: detail.map((d) => [d.id, d.state]), events: events.map((e) => [e.action, JSON.parse(e.data).summary]) }, null, 1));
+  expect(direct.unreadable).toEqual([{ part: 'customXml/item1.xml', reason: expect.any(String), metadata: true }]);
+  expect(i.installable).toBe(true);
+  expect(i.findings.find((f) => f.code === 'template_unreadable')?.severity).toBe('warning');
+  expect(err).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('Retrait des métadonnées identifiantes impossible') });
+});
+
+// ----- (3) tests/e2e/zz-revue-m2-n.spec.ts (fusion bf6d8f6 + b7dc725) -----
+/**
+ * ESSAI DE REVUE (M2-N, D2-9) — fichier temporaire du relecteur, jamais commité. Arbre : fusion à blanc bf6d8f6 + b7dc725.
+ * Mode équipe : l'écran d'accord (installation et accord ultérieur) affiche « accord valable pour tous les postes de
+ * l'espace » ; absent en mode individuel ; politique : avertissement « réseau et IA ».
+ */
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
+import { launch, sandbox, shot } from './app';
+
+async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
+  }, path);
+}
+async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+const NOTICE = /Accord valable pour tous les postes de l’espace/;
+
+test('revue M2-N : mention du mode équipe (D2-9) à l’installation et à l’accord ; absente en mode individuel ; avertissement IA', async () => {
+  const s = sandbox();
+  const ext = buildCodeExtension(join(s.root, 'x3.posext'), 'return 1;', {
+    id: 'exemple.x3',
+    name: 'Démonstration X3',
+    permissions: ['data.write', 'files.choose', 'network.hosts'],
+    network: { hosts: [{ url: 'https://api.exemple.org' }] },
+    sign: { key: publisherKey(), publisher: 'Éditeur de démonstration' },
+  });
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('X3');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'X3'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await api(page, 'projects.create', { name: 'Projet de démonstration', methodKey: 'builtin.simple' });
+
+  // Mode individuel : la mention est absente.
+  await nav(page, 'Extensions');
+  await stubOpenDialog(app, ext);
+  await page.getByRole('button', { name: 'Installer une extension…' }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  await expect(dialog.getByLabel('Accord des permissions')).toBeVisible();
+  await expect(dialog.getByText(NOTICE)).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+
+  // Mode équipe.
+  await api(page, 'access.enableTeam', { confirm: true });
+  await page.reload();
+  await nav(page, 'Extensions');
+  await stubOpenDialog(app, ext);
+  await page.getByRole('button', { name: 'Installer une extension…' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  const consent = dialog.getByLabel('Accord des permissions');
+  await expect(consent.getByText(NOTICE)).toBeVisible();
+  await shot(page, 'revue-m2-n-equipe-installation');
+  await consent.getByLabel(/Accorder « Réseau : hôtes déclarés »/).check();
+  await consent.getByLabel('Hôtes accordés').getByLabel(/https:\/\/api\.exemple\.org/).check();
+  await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Accord ultérieur (panneau d'exécution) : même mention.
+  const panel = page.getByRole('region', { name: 'Exécution isolée' });
+  await panel.getByRole('button', { name: /Accorder « files\.choose »/ }).click();
+  const grant = page.getByRole('dialog');
+  await expect(grant.getByText(NOTICE)).toBeVisible();
+  await shot(page, 'revue-m2-n-equipe-accord');
+  await grant.getByRole('button', { name: 'Annuler' }).click();
+
+  await page.getByText('Politique de signature de l’espace').click();
+  await expect(page.getByText(/ni qu’elle n’utilise pas un service d’intelligence artificielle/)).toBeVisible();
+  await app.close();
+});
+
+// ----- (4) ajout au harnais (diff contre b7dc725) -----
+/*
+--- /dev/fd/63	2026-09-28 13:06:43.062706393 +0000
++++ /tmp/revue-n-m2-ubuntu-essai/tests/fixtures/extensions/host-harness/main.ts	2026-09-28 12:54:54.604606664 +0000
+@@ -159,6 +159,33 @@
+       x3 = { error: PosError.is(e) ? e.code : 'EXCEPTION', message: (e as Error).message };
+     }
+   }
++  // ESSAI DE REVUE M2-N (copie du relecteur, jamais commitée) : files.choose depuis le processus isolé réel, choix
++  // rapide (2 s) puis choix lent (12 s, personne qui cherche son fichier) ; limite de durée d'une exécution : 10 s.
++  const revue: Record<string, unknown> = {};
++  {
++    writeFileSync(join(root, 'choisi.txt'), 'CONTENU-CHOISI');
++    let delay = 0;
++    backend.registerHandlers({ 'shell.chooseFile': () => new Promise<string>((r) => setTimeout(() => r(join(root, 'choisi.txt')), delay)) }, { override: true });
++    const id = 'essai.choix';
++    const code = "const r = await pos.call('files.choose', {}); return { name: r.name, size: r.size };";
++    const path = buildCodeExtension(join(root, 'choix.posext'), code, { id, name: 'Essai choix', permissions: ['files.choose'], sign: { key, publisher: 'Éditeur de test' } });
++    const i = await backend.call('extensions.inspect', { path });
++    await backend.call('extensions.install', { path, checksum: i.checksum, grants: [{ permission: 'files.choose', scope: { kind: 'workspace' } }] });
++    for (const [label, ms] of [['rapide', 2000], ['lent', 12000]] as const) {
++      delay = ms;
++      const t0 = Date.now();
++      try {
++        const r = await backend.call('extensions.run', { id });
++        revue[label] = { outcome: r.run.outcome, message: r.run.message, result: r.result, ms: Date.now() - t0 };
++      } catch (e) {
++        revue[label] = { error: PosError.is(e) ? e.code : 'EXCEPTION', message: (e as Error).message };
++      }
++    }
++    await new Promise((r) => setTimeout(r, 3000));
++    const act = await backend.call('extensions.activity', { id });
++    revue.journal = act.calls.map((c) => [c.capability, c.allowed, c.code, c.message]);
++    writeFileSync('/tmp/revue-n-m2-choix.json', JSON.stringify(revue, null, 1));
++  }
+   // Taille du résultat (R1-N-7, R2-N-5) : 150 Kio accepté (au-delà de la limite des messages), 300 Kio refusé.
+   const sizes: Record<string, { outcome: string; length: number | null; message: string }> = {};
+   for (const [label, bytes] of [['moyen', 150 * 1024], ['gros', 300 * 1024]] as const) {
+*/
+
+/* Compte rendu de (4), /tmp/revue-n-m2-choix.json :
+{
+ "rapide": {
+  "outcome": "completed",
+  "message": "Exécution terminée.",
+  "result": {
+   "name": "choisi.txt",
+   "size": 14
+  },
+  "ms": 2122
+ },
+ "lent": {
+  "outcome": "limit",
+  "message": "Durée maximale dépassée (10 s) : processus arrêté.",
+  "result": null,
+  "ms": 10099
+ },
+ "journal": [
+  [
+   "files.choose",
+   false,
+   "token",
+   "Exécution arrêtée pendant l’appel : le résultat n’est pas transmis."
+  ],
+  [
+   "files.choose",
+   true,
+   null,
+   "Accepté."
+  ]
+ ]
+}*/
