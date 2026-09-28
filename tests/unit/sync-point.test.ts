@@ -76,7 +76,10 @@ describe('processus du point', () => {
   it('M2R4-K-2 : sans TLS, localhost → 127.0.0.1, [::1] → ::1 ; tout hôte qui n’est ni localhost ni une adresse IP littérale refusé avant l’écoute', () => {
     expect(listenHost('LocalHost', false)).toBe('127.0.0.1');
     expect(listenHost('[::1]', false)).toBe('::1');
-    expect(listenHost('[::1]', true)).toBe('[::1]');
+    // Sous TLS aussi (M2R5-K-2) ; `localhost` sous TLS reste un nom (certificat au nom de l'hôte).
+    expect(listenHost('[::1]', true)).toBe('::1');
+    expect(listenHost('[2001:db8::1]', true)).toBe('2001:db8::1');
+    expect(listenHost('localhost', true)).toBe('localhost');
     expect(listenHost('127.0.0.1', false)).toBe('127.0.0.1');
     const token = 'jeton-du-point-0123456789-abcdef';
     for (const host of ['localhost', '127.0.0.1', '127.8.9.10', '::1', '[::1]']) expect(() => checkServerOptions({ token, host }), host).not.toThrow();
