@@ -211,6 +211,16 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   `localhost` est demandé ; M2R3-K-2, une réponse de module qui contredit le projet de l'objet donne une cible prudente
   (tout l'espace). Réserves (relance 4) : M2R3-K-1 à M2R3-K-5 ; `checkBoundAddress` sur `addresses.ts` (N intégré).
   Disque plein pendant les revues : 6 922 dossiers temporaires e2e jamais supprimés, nettoyés (EC-48 ouvert).
+- **L** (relance 2 de la mission 2, tête `fdc2863`) : revue `revues/2026-09-28-moment-C-mission2r2-L.md` : « à corriger
+  avant intégration » ; M2R1-L-1 à M2R1-L-8 corrigés et prouvés (69 essais précédents conformes ; bombes rejouées :
+  ODS de 2 772 octets en 19 ms, XLSX refusés en 81 ms, formule de 1 534 octets en 106 ms au lieu de 56 s) ; 91 mutations
+  sur 102 détectées ; aucun chevauchement ; `npm run verify` vert (1 320 tests, 60 e2e sur la fusion). À corriger :
+  M2R2-L-1 (détection par type déclaré contournée par la casse du nom ou une partie nommée `.rels` ; extension installée
+  sans blocage), M2R2-L-2 (quatre motifs quadratiques hors du détecteur, dont un déjà dans l'assemblage depuis FMT-1),
+  M2R2-L-3 (`text:s` borné par élément, pas par document : un `.odt` de 148 Ko épuise la mémoire ; défaut déjà dans
+  l'assemblage pour l'ODT), M2R2-L-4 (plages calculées vérifiées en temps quadratique). **Correction de la
+  coordination** : parcours itératif dans le lecteur XLSX commun (M2R2-L-6 ; test qui échoue avec l'ancien code).
+  Relance 3 de la mission 2.
 
 ## Non vérifié
 
