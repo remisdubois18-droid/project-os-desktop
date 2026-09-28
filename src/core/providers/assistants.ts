@@ -1,0 +1,124 @@
+/**
+ * Assistants facultatifs (UC-41 ; D-07, D-08) : un assistant prépare une requête explicite, lit la réponse du modèle
+ * et en tire des **propositions** (jamais une écriture de l'état officiel) ; un humain les valide ou les rejette par
+ * le mécanisme du noyau (`proposals.accept`, `proposals.reject`). Le produit reste complet sans assistant.
+ *
+ * Premier assistant : « Réunion — actions » : propositions d'actions à partir d'un compte rendu **saisi ou collé** par
+ * l'utilisateur. Les données envoyées sont exactement ce texte et les consignes ci-dessous, montrés avant l'envoi.
+ */
+import { isIsoDate } from '../domain/dates';
+import type { FieldValues } from '../contracts/entities';
+import type { ObjectTypeDef } from '../contracts/method';
+import type { AssistantRequest } from './protocols';
+
+export const ASSISTANT_KINDS = ['meeting-actions'] as const;
+export type AssistantKind = (typeof ASSISTANT_KINDS)[number];
+
+export interface AssistantDefinition {
+  kind: AssistantKind;
+  label: string;
+  description: string;
+  /** Genres de données envoyées au fournisseur (affichés avant activation et avant chaque envoi). */
+  dataSent: string[];
+  /** Trait des types d'objet proposés comme cible. */
+  targetTrait: 'action';
+}
+
+export const ASSISTANTS: readonly AssistantDefinition[] = [
+  {
+    kind: 'meeting-actions',
+    label: 'Réunion — actions',
+    description: 'Propose des actions à partir d’un compte rendu : chaque action est une proposition à valider ou rejeter, rien n’est créé sans vous.',
+    dataSent: ['le texte du compte rendu que vous saisissez ou collez', 'des consignes fixes (ci-dessous), sans aucune autre donnée du projet'],
+    targetTrait: 'action',
+  },
+];
+
+/** Taille maximale du texte envoyé (caractères). */
+export const ASSISTANT_MAX_INPUT = 20_000;
+/** Nombre maximal de propositions tirées d'une réponse. */
+export const ASSISTANT_MAX_PROPOSALS = 50;
+
+export const MEETING_ACTIONS_SYSTEM = [
+  'Tu aides à préparer le suivi d’une réunion. À partir du compte rendu fourni, liste les actions à mener.',
+  'Réponds uniquement par un objet JSON de la forme :',
+  '{"actions":[{"title":"…","assignee":"… ou null","due":"AAAA-MM-JJ ou null","excerpt":"passage du compte rendu qui justifie l’action"}]}',
+  'N’invente ni responsable ni échéance absents du texte : mets null. Si aucune action n’apparaît, réponds {"actions":[]}.',
+].join('\n');
+
+export function meetingActionsRequest(text: string, maxTokens: number): AssistantRequest {
+  return { system: MEETING_ACTIONS_SYSTEM, messages: [{ role: 'user', content: `Compte rendu :\n\n${text}` }], maxTokens };
+}
+
+export interface ProposedAction {
+  title: string;
+  fields: FieldValues;
+  excerpt: string | null;
+}
+
+export interface ParsedActions {
+  actions: ProposedAction[];
+  /** Éléments de la réponse ignorés ou valeurs non retenues, avec la raison. */
+  warnings: string[];
+}
+
+/** Premier objet JSON de la réponse (bloc ```json toléré), `null` s'il n'y en a pas. */
+export function extractJsonObject(text: string): unknown {
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
+  const candidates = [fenced?.[1], text];
+  for (const c of candidates) {
+    if (!c) continue;
+    const start = c.indexOf('{');
+    const end = c.lastIndexOf('}');
+    if (start < 0 || end <= start) continue;
+    try {
+      return JSON.parse(c.slice(start, end + 1)) as unknown;
+    } catch {
+      /* suivant */
+    }
+  }
+  return null;
+}
+
+const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+
+/**
+ * Propositions tirées de la réponse, pour le type d'objet visé : titre ; échéance (rôle `due`, champ date) et
+ * responsable (rôle `assignee`, champ texte ou personne) seulement si le type les déclare et si la valeur est valide.
+ * `null` si la réponse n'est pas exploitable.
+ */
+export function parseMeetingActions(text: string, type: ObjectTypeDef): ParsedActions | null {
+  const json = extractJsonObject(text);
+  if (!json || typeof json !== 'object' || !Array.isArray((json as { actions?: unknown }).actions)) return null;
+  const raw = (json as { actions: unknown[] }).actions;
+  const warnings: string[] = [];
+  const dueField = type.roles?.due ? type.fields.find((f) => f.key === type.roles!.due && f.type === 'date') : undefined;
+  const assigneeField = type.roles?.assignee ? type.fields.find((f) => f.key === type.roles!.assignee && (f.type === 'text' || f.type === 'person')) : undefined;
+  const actions: ProposedAction[] = [];
+  raw.forEach((entry, i) => {
+    const e = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : {};
+    const title = str(e.title, 500);
+    if (!title) {
+      warnings.push(`Élément ${i + 1} ignoré : aucun titre.`);
+      return;
+    }
+    if (actions.length >= ASSISTANT_MAX_PROPOSALS) {
+      warnings.push(`Élément ${i + 1} ignoré : ${ASSISTANT_MAX_PROPOSALS} propositions au plus par envoi.`);
+      return;
+    }
+    const fields: FieldValues = {};
+    const due = str(e.due, 10);
+    if (due) {
+      if (!dueField) warnings.push(`« ${title} » : échéance « ${due} » non reprise (le type ne déclare pas de champ d’échéance).`);
+      else if (!isIsoDate(due)) warnings.push(`« ${title} » : échéance « ${due} » non reprise (date AAAA-MM-JJ attendue).`);
+      else fields[dueField.key] = due;
+    }
+    const assignee = str(e.assignee, 200);
+    if (assignee && assignee.toLowerCase() !== 'null') {
+      if (!assigneeField) warnings.push(`« ${title} » : responsable « ${assignee} » non repris (le type ne déclare pas de champ de responsable).`);
+      else fields[assigneeField.key] = assignee;
+    }
+    actions.push({ title, fields, excerpt: str(e.excerpt, 2000) });
+  });
+  return { actions, warnings };
+}

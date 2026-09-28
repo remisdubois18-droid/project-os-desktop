@@ -42,6 +42,11 @@ export function SyncHistory({ connectionId }: { connectionId: string }) {
               <span>
                 {formatDateTime(s.at)} — {s.by} — « {s.fileName} »{' '}
                 <Badge tone={s.outcome === 'applied' ? 'success' : 'danger'}>{s.outcome === 'applied' ? 'Appliquée' : SYNC_FAILURE_LABELS[s.fileOutcome]}</Badge>
+                {s.mode === 'policy' && s.policy && (
+                  <Badge tone="info" title={`Politique configurée par ${s.policy.configuredBy} le ${formatDateTime(s.policy.configuredAt)}`}>
+                    Par politique
+                  </Badge>
+                )}
               </span>
               <Button size="sm" variant="ghost" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)}>
                 {open === s.id ? 'Masquer le détail' : 'Détail'}
