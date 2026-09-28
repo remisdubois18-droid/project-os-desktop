@@ -129,7 +129,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit (voir le journal) — 2026-09-28T08:20Z
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit efb0cf6 — 2026-09-28T07:55Z
 - Session destinataire : session_01PxEk2xhamsWWerisv9LeeM
 - Question exacte : « Pouvez-vous ajouter à `src/main/main.ts` le branchement de l'hôte isolé des extensions : après la création de `BackendApp`, `const extensionHost = createExtensionHost();` puis `registerExtensionHost(b, extensionHost);`, et dans `will-quit`, `extensionHost.dispose();` (imports : `createExtensionHost` depuis `./extension-host`, `registerExtensionHost` depuis `../backend/modules/extensions/host-port`) ? »
 - Contexte : ADR-N2 (port d'hôte). `src/main/extension-host/**` et le port sont dans mes fichiers ; `main.ts` est en lecture seule. Frontières : `main` peut importer `backend` ; aucune dépendance externe nouvelle (seulement `electron` et `node:*`) ; `scripts/check-boundaries.mjs` et la construction ne changent pas (le préchargement du canal est écrit par l'hôte dans un dossier privé, empreinte contrôlée avant chaque chargement).
@@ -143,7 +143,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit (voir le journal) — 2026-09-28T08:20Z
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit efb0cf6 — 2026-09-28T07:55Z
 - Session destinataire : session_01PxEk2xhamsWWerisv9LeeM
 - Question exacte : « Pouvez-vous consigner les ADR proposées N1 à N5 de cette fiche (`docs/ARCHITECTURE_DECISIONS.md`) et reporter leur état dans `docs/conception/EXTENSIONS_CODE.md` (§2 « État actuel », §5 lots X1 et X2), `docs/ARCHITECTURE.md` §7 et `docs/STATUS.md` ? »
 - Contexte : ces fichiers sont tenus par la coordination ; le lot X1 est rédigé ici.
@@ -157,7 +157,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit (voir le journal) — 2026-09-28T08:20Z
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit efb0cf6 — 2026-09-28T07:55Z
 - Session destinataire : session_01PxEk2xhamsWWerisv9LeeM
 - Question exacte : « Acceptez-vous que la vérification du parcours positif et des essais de sécurité de l'hôte isolé soit rejouée au moment C avec un utilisateur non root (variable `POS_E2E_SANDBOX_USER=<utilisateur>` lue par `tests/e2e/extensions-host.spec.ts` ; sans elle, la spécification vérifie l'échec explicite en root avec `--no-sandbox`) ? »
 - Contexte : NOUVEAU-KLMN-6. Mesuré : un utilisateur non root du conteneur obtient un bac à sable Chromium actif (seccomp 2, espaces de noms). Le harnais commun `tests/e2e/app.ts` n'est pas modifié.
@@ -171,7 +171,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit (voir le journal) — 2026-09-28T08:40Z
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit bce729d — 2026-09-28T08:19Z
 - Session destinataire : session_01PxEk2xhamsWWerisv9LeeM
 - Question exacte : « À l'intégration, pouvez-vous inscrire au journal des contrats (`docs/CONTRACTS.md`) l'extension additive du contrat `extensions.*` (8 méthodes : `grant`, `revoke`, `run`, `stop`, `activity`, `policy`, `setPolicy`, `isolation` ; champs ajoutés à `ExtensionInspection`, `ExtensionSummary`, `ExtensionDetail`, paramètres facultatifs `acceptUnsigned` et `grants` de `extensions.install` ; champ facultatif `execution` du manifeste v1 ; fichier `extension.sig`), la migration `extensions.0002_code` (liste `INTEGRATED` de `tests/unit/migrations-frozen.test.ts`), et les événements `extensions.permission_granted`, `permission_revoked`, `run_completed`, `run_failed`, `policy_changed` (tous avec `data.summary`) ? »
 - Contexte : fichiers tenus par la coordination ; aucune méthode existante n'est modifiée ; RC-03 : les capacités des nouvelles méthodes sont déduites (règle par défaut de K) — une portée plus fine n'est pas demandée à ce stade.
@@ -322,3 +322,79 @@ Conséquence : **aucune dépendance nouvelle** en X2 ; `npm run licenses` inchan
 - Base vérifiée : `origin/claude/cool-curie-c6snmd` = `ecc747c` ; la branche du chantier part exactement de ce commit
   (`git log` : `ecc747c`, `b3df3d5`, `bf719de`).
 - Reste à faire : lecture des documents de référence, lot X1 (ADR), lot X2 (exécution isolée en lecture).
+
+### 2026-09-28T07:55Z — lot X1
+- Fait : ADR proposées N1 à N5 (section ci-dessus) ; demandes N-1 (branchement dans `main.ts`), N-2 (consigner les ADR),
+  N-3 (parcours positif rejoué avec un utilisateur non root). Commit `efb0cf6`.
+- Vérifié (mesure) : sonde `/proc` du processus de rendu en root avec `--no-sandbox` (non isolé) et en utilisateur non
+  root (isolé), voir ADR-N1.
+
+### 2026-09-28T07:56Z–08:20Z — lot X2
+- Fait : noyau (`permissions.ts`, `signature.ts`, manifeste additif), contrat additif, migration `extensions.0002_code`,
+  vérification Ed25519, politique, accords, courtier, exécution (`8e0e3b2`) ; hôte isolé réel, harnais Electron,
+  extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
+  `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
+- Vérifié : voir le compte rendu final.
+
+## Compte rendu final — mission 1 (lots X1, X2) — 2026-09-28
+
+**Nature des résultats** : ADR = hypothèses techniques réversibles (agent) ; le reste = résultats vérifiés par les
+commandes citées. Rien n'est une décision du propriétaire.
+
+### UC couverts
+- **UC-38**, extensions qui exécutent du code, **lecture seule** (X2) : inspection (code déclaré, permissions
+  demandées, signature), installation sur accord explicite (portée ; consentement pour une extension non signée),
+  exécution isolée vérifiée, courtier en lecture seule passant par le dispatcher, journal des appels, limites, arrêt,
+  retrait, désactivation. **Vérifié sous Linux** (harnais réel, utilisateur non root). **Non vérifié sous Windows**
+  (plateforme non activée : échec explicite). Hors mission : écritures, fichiers choisis, réseau déclaré, points
+  d'extension de l'interface, octroi par rôles (X3), revue indépendante et recette Windows (X4).
+- Extensions déclaratives : **inchangées** (tests existants intacts, aucun constat nouveau, aucun consentement exigé).
+
+### Fichiers modifiés (tous attribués)
+- Noyau : `src/core/extensions/{permissions,signature,manifest,index}.ts`, `src/core/contracts/api/extensions.ts`.
+- Backend : `src/backend/modules/extensions/{broker,host-port,signature,service,migrations,index}.ts`.
+- Processus principal (nouveau, non branché — N-1) : `src/main/extension-host/{index,host,probe,sandbox-page}.ts`.
+- Interface : `src/renderer/features/extensions/{CodePanel,PolicyPanel,InstallDialog,ExtensionsPage,labels}.tsx|ts`,
+  `extensions.css`.
+- Tests : `tests/unit/extensions-code.test.ts`, `tests/unit/extensions.test.ts` (libellé), 
+  `tests/integration/extensions-code.test.ts`, `tests/e2e/extensions-code.spec.ts`, `tests/e2e/extensions-host.spec.ts`,
+  `tests/fixtures/extensions/{builder,fake-host}.ts`, `tests/fixtures/extensions/host-harness/main.ts`,
+  `tests/security/extensions/*` (9 extensions de test malveillantes ou de démonstration, README).
+
+### Commandes et résultats
+- `npm run verify` (avant fusion de la coordination) : typecheck, frontières conformes, chevauchements statiques,
+  **771 tests réussis, 4 ignorés** (vitest) ; **52 e2e réussis, 1 ignoré** (le test « utilisateur non root désigné »,
+  sans `POS_E2E_SANDBOX_USER`).
+- **Après fusion de la coordination** (`e6e3490`, fusion `bdd56d5`, 2026-09-28T08:23Z) : `npm run verify` vert —
+  771 réussis, 4 ignorés ; 52 e2e réussis, 1 ignoré (même motif).
+- `npm run licenses` : vert ; aucune dépendance ajoutée (`package.json` inchangé).
+- `node scripts/controle/check-overlaps.mjs --chantier N` : **aucun chevauchement**.
+- `POS_E2E_SANDBOX_USER=tester node scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts` (utilisateur `tester`
+  créé dans le conteneur) : **2 réussis, deux fois de suite**. Mesuré :
+  - root, `--no-sandbox` : 9 exécutions sur 9 → `UNSUPPORTED` « Exécution impossible … aucun repli », issue
+    `isolation_unavailable`, journal d'appels vide, aucune requête au serveur témoin ;
+  - utilisateur non root : sonde vérifiée pour chaque exécution (processus dédié, seccomp 2, no_new_privs, espace PID
+    propre, espace réseau distinct, API du Worker retirées) ; démonstration : seuls les objets accordés ; `require`,
+    `process`, `window`, `document`, `fetch`, `XMLHttpRequest`, `WebSocket`, `importScripts`, `RTCPeerConnection`,
+    `navigator`… absents ; lecture du fichier utilisateur, des réglages, du coffre et de `/etc/passwd` : échec par chaque
+    voie ; réseau direct (10 voies, dont `import()` dynamique) : échec, **aucune requête reçue** par le serveur témoin ;
+    portée voisine, autre type, écriture, `secrets.get` : refusés et tracés ; boucle infinie → limite de 10 s ;
+    allocation massive → limite de 256 Mio ; rafale → limite de débit ; retrait pendant l'exécution → arrêt ;
+    processus de rendu disparu après chaque exécution ; application utilisable ensuite.
+
+### Limites
+- L'hôte n'est **pas branché** dans l'application assemblée (N-1) : l'interface y affiche l'échec explicite « aucun
+  environnement isolé n'est branché » ; le parcours positif n'est vérifié que par le harnais.
+- Windows et macOS : plateformes non activées (échec explicite) ; sonde Windows écrite, non exécutée.
+- Évasion par code natif (plan §4, « droits du processus hôte ») non simulée : X2 vérifie les attributs de confinement
+  du noyau et les refus observables depuis JavaScript ; l'essai natif relève de X4.
+- Accord : un seul niveau (propriétaire de l'espace, avant les comptes) ; plafond administrateur, accord « poste » et
+  octroi par rôles au lot X3 avec K. Aucune liste de révocation de clés d'éditeur ; identité = empreinte de clé.
+- Une exécution en cours n'est pas arrêtée à la fermeture de l'espace : elle se termine à sa limite de durée ; ses
+  appels suivants sont refusés (journal impossible, donc refus).
+- `extension.sig` n'est pas encore produit par `extensions.create` (outil d'éditeur : fonction
+  `signExtensionManifest`, utilisée par les tests).
+
+### Questions ouvertes
+- N-1 à N-4 (section « Demandes au coordinateur »), toutes `en attente d'une réponse`, aucune bloquante pour le code
+  de la mission.
