@@ -43,12 +43,14 @@ describe('états des fournisseurs', () => {
     for (const p of PROVIDER_CATALOG) {
       expect(p).not.toHaveProperty('model');
       expect(p).not.toHaveProperty('defaultModel');
-      if (p.status !== 'designed') expect(p.evidence).toMatch(/^tests\/integration\/providers-simulated\.test\.ts$/);
+      if (p.status !== 'designed') expect(p.evidence).toMatch(/^tests\/integration\/(providers-simulated|recordings)\.test\.ts$/);
       expect(p.status).not.toBe('verified');
       if (p.capability === 'assistant') expect(ASSISTANT_PROTOCOLS).toContain(p.protocol);
-      else expect(p.status).toBe('designed');
+      else expect(p.status === 'designed' || p.transcriptionProtocol === 'openai-audio').toBe(true);
     }
-    expect(PROVIDER_CATALOG.filter((p) => p.capability === 'transcription').every((p) => !isActivatable(p.status))).toBe(true);
+    // Mission 2 : moteur local seulement conçu (jamais activable) ; moteur externe testé sur serveur simulé.
+    expect(isActivatable(PROVIDER_CATALOG.find((p) => p.id === 'transcription-local')!.status)).toBe(false);
+    expect(PROVIDER_CATALOG.find((p) => p.id === 'transcription-external')).toMatchObject({ status: 'simulated', evidence: 'tests/integration/recordings.test.ts' });
   });
 });
 
