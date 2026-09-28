@@ -99,12 +99,16 @@ function PermissionConsent({
   onChange,
   acceptUnsigned,
   onAcceptUnsigned,
+  keep,
+  onKeep,
 }: {
   inspection: ExtensionInspection;
   choices: Record<string, GrantChoice>;
   onChange: (permission: string, c: GrantChoice) => void;
   acceptUnsigned: boolean;
   onAcceptUnsigned: (v: boolean) => void;
+  keep: Set<string>;
+  onKeep: (id: string, v: boolean) => void;
 }) {
   const projects = useQuery(() => call('projects.list'), []);
   return (
@@ -117,7 +121,13 @@ function PermissionConsent({
           <div key={r.permission} className="extension-permission">
             <label>
               <input type="checkbox" disabled={!r.available} checked={c.granted} onChange={(e) => onChange(r.permission, { ...c, granted: e.target.checked })} /> Accorder «{' '}
-              {r.label} » ({r.permission}){r.granted ? ' — déjà accordée pour une version précédente' : ''}
+              {r.label} » ({r.permission})
+              {r.granted
+                ? ` — déjà accordée : ${inspection.existingGrants
+                    .filter((g) => g.permission === r.permission)
+                    .map((g) => g.scopeText)
+                    .join(' ; ')}`
+                : ''}
             </label>
             <div className="small muted">{r.description}</div>
             {c.granted && (
@@ -126,6 +136,19 @@ function PermissionConsent({
           </div>
         );
       })}
+      {inspection.grantsNeedReconfirmation && (
+        <div className="extension-reconfirm" aria-label="Accords à reconduire">
+          <p className="small">
+            Paquet non signé : aucune identité ne permet de le rattacher à la version installée. Les accords existants ne sont repris que si vous les
+            reconduisez ; les autres seront retirés.
+          </p>
+          {inspection.existingGrants.map((g) => (
+            <label key={g.id} className="extension-unsigned">
+              <input type="checkbox" checked={keep.has(g.id)} onChange={(e) => onKeep(g.id, e.target.checked)} /> Reconduire « {g.permission} » — {g.scopeText}
+            </label>
+          ))}
+        </div>
+      )}
       {inspection.requiresUnsignedConsent && (
         <label className="extension-unsigned">
           <input type="checkbox" checked={acceptUnsigned} onChange={(e) => onAcceptUnsigned(e.target.checked)} /> J’accepte d’installer cette extension non signée
@@ -144,9 +167,11 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
   const [busy, setBusy] = useState(false);
   const [choices, setChoices] = useState<Record<string, GrantChoice>>({});
   const [acceptUnsigned, setAcceptUnsigned] = useState(false);
+  const [keep, setKeep] = useState<Set<string>>(new Set());
   useEffect(() => {
     setChoices({});
     setAcceptUnsigned(false);
+    setKeep(new Set());
   }, [inspection]);
 
   const inspect = async (target: string) => {
@@ -176,7 +201,7 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
       const r = await call('extensions.install', {
         path: inspection.path,
         checksum: inspection.checksum,
-        ...(inspection.execution ? { grants, acceptUnsigned } : {}),
+        ...(inspection.execution ? { grants, acceptUnsigned, ...(inspection.grantsNeedReconfirmation ? { keepGrants: [...keep] } : {}) } : {}),
       });
       toast.success(`Extension installée : ${r.extension.name} ${inspection.manifest!.version} (${r.added} ajout(s), ${r.unchanged} déjà présent(s))`);
       onInstalled(r.extension.id);
@@ -251,6 +276,15 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
           onChange={(p, c) => setChoices((x) => ({ ...x, [p]: c }))}
           acceptUnsigned={acceptUnsigned}
           onAcceptUnsigned={setAcceptUnsigned}
+          keep={keep}
+          onKeep={(id, v) =>
+            setKeep((k) => {
+              const next = new Set(k);
+              if (v) next.add(id);
+              else next.delete(id);
+              return next;
+            })
+          }
         />
       )}
       {inspection && !inspection.installable && (

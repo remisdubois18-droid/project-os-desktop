@@ -127,8 +127,8 @@ export interface ExtensionPermissionRequest {
 export interface ExtensionGrant {
   id: string;
   permission: string;
-  /** Portée, dans le modèle de K (`AccessScope`). */
-  scope: AccessScope;
+  /** Portée, dans le modèle de K (`AccessScope`) ; `null` si l'accord enregistré est illisible (il n'ouvre alors rien). */
+  scope: AccessScope | null;
   /** Libellé lisible de la portée. */
   scopeText: string;
   /** Version de l'extension au moment de l'accord. */
@@ -261,6 +261,14 @@ export interface ExtensionInspection {
   permissionRequests: ExtensionPermissionRequest[];
   /** Vrai si l'installation exige le consentement explicite à une extension non signée (`acceptUnsigned`). */
   requiresUnsignedConsent: boolean;
+  /** Accords en vigueur de l'extension installée (mise à jour ou réinstallation), portée comprise. */
+  existingGrants: ExtensionGrant[];
+  /**
+   * Vrai si ces accords ne sont pas repris d'office (paquet non signé : aucune identité à comparer, R-29) : seuls ceux
+   * reconfirmés explicitement (`keepGrants`) restent en vigueur ; les autres sont retirés et tracés. Une mise à jour
+   * signée par la même clé les garde.
+   */
+  grantsNeedReconfirmation: boolean;
 }
 
 /** État d'une extension dans l'espace. */
@@ -340,6 +348,8 @@ export const extensionsParams = {
     acceptUnsigned: z.boolean().optional(),
     /** Accords explicites des permissions demandées, avec leur portée (extension à code). */
     grants: z.array(grantInputSchema).max(20).optional(),
+    /** Accords existants reconfirmés explicitement (mise à jour non signée) ; les autres sont retirés. */
+    keepGrants: z.array(entityIdSchema).max(100).optional(),
   }),
   'extensions.list': z.strictObject({ includeUninstalled: z.boolean().optional() }).optional(),
   'extensions.get': z.strictObject({ id: extensionIdSchema }),

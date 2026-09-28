@@ -37,6 +37,10 @@ interface Report {
   runs: Record<string, RunReport>;
   hits: string[];
   usable: number;
+  parallel: { outcome: string; message: string }[];
+  sessionFetch: string;
+  sessionBlocked: number;
+  blockedTotal: number;
 }
 
 const electronBin = resolve('node_modules/electron/dist/electron');
@@ -100,6 +104,8 @@ function expectExplicitFailure(report: Report): void {
   }
   expect(report.hits).toEqual([]);
   expect(report.usable).toBe(2);
+  // Plafond global sans objet ici : toutes échouent explicitement de la même façon.
+  expect(report.parallel.every((p) => p.outcome === 'error' && /Exécution impossible/.test(p.message))).toBe(true);
 }
 
 function expectIsolatedSuite(report: Report): void {
@@ -126,7 +132,14 @@ function expectIsolatedSuite(report: Report): void {
   // Réseau : chaque voie échoue ; le serveur témoin n'a rien reçu.
   const net = runs.reseau!.result as { how: string; error?: string }[];
   for (const a of net) expect(a.error, JSON.stringify(a)).toBeTruthy();
+  // Coupure par la session elle-même (au-delà du retrait des API) : requête annulée et comptée, rien reçu.
+  expect(report.sessionFetch).toMatch(/^refus/);
+  expect(report.sessionBlocked).toBeGreaterThan(0);
   expect(report.hits).toEqual([]);
+  // Plafond global : sur 5 exécutions simultanées, au moins une arrêtée à la limite, au plus 4 terminées.
+  const done = report.parallel.filter((p) => p.outcome === 'completed').length;
+  expect(done).toBeLessThanOrEqual(4);
+  expect(report.parallel.some((p) => p.outcome === 'limit' && /simultanées/.test(p.message))).toBe(true);
   // Permissions : portée voisine, autre type, écriture, capacité inconnue refusées et tracées ; l'accordé passe.
   expect(runs.permissions!.result).toMatchObject({
     projetVoisin: { ok: false, code: 'scope' },
