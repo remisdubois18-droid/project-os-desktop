@@ -297,6 +297,14 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   `[Content_Types].xml` et dessins analysés sans borne, aucune borne par fichier, aperçu rendu) ; 34 mutations sur 58
   détectées ; aucun motif quadratique nouveau ; aucun chevauchement ; `npm run verify` vert sur la fusion avec `108b637`
   (1 426 tests, 61 e2e).
+- **K** (relance 6 de la mission 2, tête `f948956`) : revue `revues/2026-09-28-moment-C-mission2r6-K.md` : « intégrable
+  avec réserves écrites » ; M2R5-K-1 fait (point lancé sur un port déjà pris : `EADDRINUSE`, sortie 2, sans pile ; retrait
+  du gestionnaire détecté sur un poste IPv6 simulé) ; M2R5-K-2 fait ; 19 essais conformes ; 16 mutations sur 21
+  détectées par K ; aucun chevauchement ; `npm run verify` vert sur la fusion avec `cdc59c5` (1 212 tests, 61 e2e).
+  **Intégré** `b556182`. Réserves mineures : M2R6-K-1 (`[]` sous TLS : écoute sur toutes les interfaces), M2R6-K-2 (cinq
+  textes du bilan faux ou périmés). **Mission 2 de K proposée à la clôture** (avis favorable de la revue ; décision du
+  propriétaire) ; textes périmés d'EC-03, de `STATUS.md` (UC-36) et de l'ADR-0011 corrigés par la coordination (M2R6-K-3,
+  M2R6-K-4).
 
 ## Non vérifié
 
