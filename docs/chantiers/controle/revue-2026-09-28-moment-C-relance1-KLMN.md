@@ -244,6 +244,15 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   Réserves mineures : M2R4-K-1 (tests de `checkBoundAddress` limités à la classe « interdite »), M2R4-K-2 (hôte « ce
   poste » non IP résolu par nom, arrêt non géré) ; information : M2R4-K-3 (décision : laissé tel quel, le chemin se
   ferme avec M2R4-K-2 ; pas de seconde règle chez K), M2R4-K-4 (textes).
+- **N** (relance 3 de la mission 2, tête `3d22cf3`) : revue `revues/2026-09-28-moment-C-mission2r3-N.md` : « intégrable
+  avec réserves écrites » ; quatre demandes faites et prouvées (MQ2, MQ5, MQ13, MQ14 détectées par les tests de N ;
+  message d'arrêt exact après une pause mesurée, 13,1 s dans l'hôte réel ; accesseur, `toJSON` et `toString` lus une
+  seule fois ; nom de capacité vide ou trop long refusé avant l'envoi ; EC-48 : 0 dossier restant) ; 37 essais
+  conformes, aucun contournement du bac à sable ni de l'accord ; 12 mutations sur 18 détectées par les tests de N (les
+  6 autres par la revue) ; aucun chevauchement ; `npm run verify` vert sur la fusion avec `a04d6df` (1 195 tests,
+  61 e2e) ; parcours non root 2 réussis (bac à sable actif). **Intégré** `dbe2755`. Réserves mineures : M2R3-N-1 (le message
+  entier, enveloppe comprise, est mesuré contre la borne des paramètres), M2R3-N-4 (tests de la borne du nom) ;
+  information : M2R3-N-2, M2R3-N-3, M2R3-N-5.
 
 ## Non vérifié
 

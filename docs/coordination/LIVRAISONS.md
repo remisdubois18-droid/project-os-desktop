@@ -805,3 +805,13 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01Pg1DtJJyZMxkfSM3mkWzwJ`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T17:48:18.245258210Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1845-K — Relance 4 de K intégrée ; relance 5 de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01TsxmU9TyRUTBy3aQdZaDYk`, branche `claude/chantier-k-collaboration`.
+- Objet : relance 4 intégrée (fusion `6b5b23c`, revue `revues/2026-09-28-moment-C-mission2r4-K.md`) ; réserves mineures
+  M2R4-K-1 (tests de `checkBoundAddress`), M2R4-K-2 (hôte « ce poste » non IP, arrêt non géré), M2R4-K-4 (textes,
+  facultatif) ; décision M2R4-K-3 (laissé tel quel). Base : `1d555e6`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01P4u75gkWJLRAmzfjnH8mWo`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T18:45:28.768278028Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
