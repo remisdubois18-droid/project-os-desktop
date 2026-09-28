@@ -289,6 +289,14 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   d'extraction et contrôles du fichier remis dits vérifiés sans test de M), M2R6-M-2 (bilan : point ouvert déjà fait,
   hors lot incomplet), M2R6-M-3 (commentaire du contrat : « fichier audio introuvable » sans cause). **Mission 2 de M
   proposée à la clôture** (avis de la revue ; décision du propriétaire).
+- **L** (relance 4 de la mission 2, tête `ee73e78`) : revue `revues/2026-09-28-moment-C-mission2r4-L.md` : « à corriger
+  avant intégration » ; M2R3-L-1 et M2R3-L-2 corrigés et prouvés (126 essais précédents conformes une fois inversés ;
+  X7, X8, X9 corrects sur la fusion ; plus de régression du DOCX intégré) ; M2R3-L-3 fait, mais contourné par un dossier
+  `_RELS/` (M2R4-L-1 : cible cherchée au mauvais endroit ; correctif d'un caractère essayé par la revue) ; EC-49 en
+  partie (bombes DOCX 176 Ko et ODT 352 Ko refusées en moins d'une seconde ; restent : nœuds autres que les éléments,
+  `[Content_Types].xml` et dessins analysés sans borne, aucune borne par fichier, aperçu rendu) ; 34 mutations sur 58
+  détectées ; aucun motif quadratique nouveau ; aucun chevauchement ; `npm run verify` vert sur la fusion avec `108b637`
+  (1 426 tests, 61 e2e).
 
 ## Non vérifié
 

@@ -864,3 +864,13 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_011vtd4QF4hgeWxzMmWaukuB`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T20:14:16.480889676Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-2030-M — Relance 6 de M intégrée ; complément de clôture de la mission 2
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : relance 6 intégrée (fusion `615d1a2`, revue `revues/2026-09-28-moment-C-mission2r6-M.md`) ; mission 2 proposée
+  à la clôture ; réserves de rédaction M2R6-M-1 (bilan, essai E45a en test), M2R6-M-2 (bilan), M2R6-M-3 (cause de
+  « fichier audio introuvable » ou commentaire du contrat). Base : `b4aaa31`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_019fQdU9eeeeMXXtXtH7UN2o`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T20:27:07.639101483Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
