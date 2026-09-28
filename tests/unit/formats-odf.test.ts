@@ -8,7 +8,7 @@ import { anonymizePart, findIdentifyingMetadata } from '../../src/core/documents
 import { inspectOdfPart, MISSING_STYLE, odfCommentTexts, odfNestedTexts, odfParagraphTexts, OdfRenderer, odfTextNodes, readOdfControls, tagOfBookmark } from '../../src/core/documents/odf';
 import { summarizeInspection, type PartInspection, type RenderModel } from '../../src/core/documents/wordml';
 import { parseXml, serializeNode, serializeXml } from '../../src/core/documents/xml';
-import { contentXml, IDENTIFYING_META, setBookmarkText, stylesXml, tp } from '../fixtures/formats/odf-builder';
+import { contentXml, identifyingMeta, setBookmarkText, stylesXml, tp } from '../fixtures/formats/odf-builder';
 
 const inspect = (...xml: string[]) => {
   const acc: PartInspection = { slots: new Map(), malformed: [] };
@@ -134,35 +134,132 @@ describe('ODF : relecture après modification dans un éditeur (formats:odt:gene
 });
 
 describe('ODF : contenu actif et métadonnées (formats:odt:import, formats:odt:export)', () => {
-  it('contenu actif : applets, greffons, sections liées, DDE, objets liés ; index de bibliothèques vides non signalés', () => {
-    const text = '<x><draw:applet/><draw:plugin/><text:section-source xlink:href="../autre.odt"/><text:dde-connection-decl/><draw:object xlink:href="https://exemple.invalid/o"/><draw:object xlink:href="./Object 2"/></x>';
-    const found = findOdfActiveContent([
-      { name: 'content.xml', text },
-      { name: 'Basic/script-lc.xml' },
-      { name: 'Basic/Standard/script-lb.xml' },
-      { name: 'Dialogs/Standard/Dialog1.xml' },
+  it('contenu actif ODF sur des parties sans contenu actif : aucun constat ; index de bibliothèques vides ignorés', () => {
+    expect(findOdfActiveContent([{ name: 'content.xml', text: contentXml(tp('<text:a xlink:href="https://exemple.invalid">lien cliquable</text:a>') + '<text:p><draw:frame><draw:image xlink:href="Pictures/a.png"/></draw:frame></text:p>') }, { name: 'Basic/script-lc.xml' }, { name: 'Basic/Standard/script-lb.xml' }])).toEqual([]);
+  });
+});
+
+/** Partie `content.xml` (ou `styles.xml`) déclarant les espaces de noms ODF, avec un corps donné. */
+const part = (body: string, name = 'content.xml') => ({ name, text: contentXml(body) });
+const scan = (...parts: { name: string; text?: string }[]) => findOdfActiveContent(parts);
+const frame = (inner: string) => `<text:p><draw:frame draw:name="C">${inner}</draw:frame></text:p>`;
+
+describe('ODF : contenu actif, un cas par test (formats:odt:import)', () => {
+  it('macros Basic, scripts et boîtes de dialogue du paquet', () => {
+    expect(scan({ name: 'Basic/Standard/Module1.xml' }, { name: 'Dialogs/Standard/Dialog1.xml' })).toEqual(['Macros (Basic/Standard/Module1.xml, Dialogs/Standard/Dialog1.xml) : du code que le traitement de texte peut exécuter.']);
+  });
+
+  it('script en ligne (`office:script`)', () => {
+    const text = contentXml(tp('x')).replace('<office:scripts/>', '<office:scripts><office:script script:language="ooo:Basic">Sub Main</office:script></office:scripts>');
+    expect(scan({ name: 'content.xml', text })).toEqual(['Script en ligne (content.xml : ooo:Basic) : du code que le traitement de texte peut exécuter.']);
+  });
+
+  it('macro liée à un événement et lien qui lance une macro (même dans un lien cliquable)', () => {
+    const text = contentXml(tp('<text:a xlink:href="vnd.sun.star.script:Standard.M.Main?language=Basic&amp;location=document">clic</text:a>')).replace(
+      '<office:scripts/>',
+      '<office:scripts/><office:event-listeners><script:event-listener script:language="ooo:script" script:event-name="dom:load" xlink:href="vnd.sun.star.script:Standard.M.Load"/></office:event-listeners>',
+    );
+    expect(scan({ name: 'content.xml', text })).toEqual([
+      'Macro liée à un événement (content.xml : dom:load).',
+      'Lien qui lance une macro (vnd.sun.star.script:Standard.M.Load).',
+      'Lien qui lance une macro (vnd.sun.star.script:Standard.M.Main?language=Basic&location=document).',
     ]);
-    expect(found).toEqual([
-      'Macros (Dialogs/Standard/Dialog1.xml) : du code que le traitement de texte peut exécuter.',
-      'Ressource externe chargée à l’ouverture (objet lié : https://exemple.invalid/o).',
+  });
+
+  it('objet OLE incorporé, objet incorporé, objet lié', () => {
+    expect(scan(part(frame('<draw:object-ole xlink:href="./Object 1"/>') + frame('<draw:object xlink:href="./Object 2"/>') + frame('<draw:object xlink:href="https://exemple.invalid/o"/>')))).toEqual([
+      'Objet OLE incorporé (./Object 1) : il peut contenir un programme ou un autre fichier.',
       'Objet incorporé (./Object 2) : il peut contenir un programme ou un autre fichier.',
-      'Applet incorporé (content.xml).',
-      'Greffon incorporé (content.xml).',
+      'Ressource externe chargée à l’ouverture (objet lié : https://exemple.invalid/o).',
+    ]);
+  });
+
+  it('applet et greffon', () => {
+    expect(scan(part(frame('<draw:applet draw:code="A.class"/>') + frame('<draw:plugin xlink:href="Plugins/p"/>')))).toEqual(['Applet incorporé (content.xml).', 'Greffon incorporé (content.xml).']);
+  });
+
+  it('cadre flottant externe (`draw:floating-frame`)', () => {
+    expect(scan(part(frame('<draw:floating-frame xlink:href="https://exemple.invalid/page"/>')))).toEqual(['Ressource externe chargée à l’ouverture (cadre flottant : https://exemple.invalid/page).']);
+  });
+
+  it('image liée (`draw:image`) hors du paquet, y compris chemin absolu ou parent', () => {
+    expect(scan(part(frame('<draw:image xlink:href="file:///C:/logo.png"/>') + frame('<draw:image xlink:href="../logo.png"/>')))).toEqual([
+      'Ressource externe chargée à l’ouverture (image liée : file:///C:/logo.png).',
+      'Ressource externe chargée à l’ouverture (image liée : ../logo.png).',
+    ]);
+  });
+
+  it('image de fond liée (`style:background-image`) dans styles.xml', () => {
+    const styles = stylesXml().replace('<office:styles>', '<office:styles><style:style style:name="Fond" style:family="paragraph"><style:paragraph-properties><style:background-image xlink:href="https://exemple.invalid/fond.png"/></style:paragraph-properties></style:style>');
+    expect(scan({ name: 'styles.xml', text: styles })).toEqual(['Ressource externe chargée à l’ouverture (image de fond liée : https://exemple.invalid/fond.png).']);
+  });
+
+  it('image de remplissage liée (`draw:fill-image`)', () => {
+    const styles = stylesXml().replace('<office:styles>', '<office:styles><draw:fill-image draw:name="Motif" xlink:href="https://exemple.invalid/motif.png"/>');
+    expect(scan({ name: 'styles.xml', text: styles })).toEqual(['Ressource externe chargée à l’ouverture (image de remplissage liée : https://exemple.invalid/motif.png).']);
+  });
+
+  it('bouton de formulaire vers une adresse externe et image de formulaire (`form:image-data`)', () => {
+    const forms = '<office:forms><form:form xmlns:form="urn:oasis:names:tc:opendocument:xmlns:form:1.0" form:name="F"><form:button form:id="b" xlink:href="https://exemple.invalid/envoi" form:image-data="https://exemple.invalid/b.png"/></form:form></office:forms>';
+    expect(scan(part(forms + tp('x')))).toEqual([
+      'Ressource externe chargée à l’ouverture (image de formulaire : https://exemple.invalid/b.png).',
+      'Ressource externe chargée à l’ouverture (bouton de formulaire : https://exemple.invalid/envoi).',
+    ]);
+  });
+
+  it('section liée, tableau lié, liaison DDE', () => {
+    expect(
+      scan(
+        part(
+          '<text:section text:name="S"><text:section-source xlink:href="../autre.odt"/></text:section>' +
+            '<table:table table:name="T"><table:table-source xlink:href="https://exemple.invalid/t.ods"/></table:table>' +
+            '<text:dde-connection-decls><text:dde-connection-decl office:name="D" office:dde-application="soffice"/></text:dde-connection-decls>',
+        ),
+      ),
+    ).toEqual([
       'Ressource externe chargée à l’ouverture (section liée : ../autre.odt).',
+      'Ressource externe chargée à l’ouverture (tableau lié : https://exemple.invalid/t.ods).',
       'Liaison DDE (content.xml) : mise à jour depuis un autre programme.',
     ]);
-    expect(findOdfActiveContent([{ name: 'content.xml', text: '<draw:image xlink:href="Pictures/a.png"/>' }, { name: 'Basic/script-lc.xml' }])).toEqual([]);
+  });
+
+  it('adresse écrite en entité : décodée avant le contrôle', () => {
+    expect(scan(part(frame('<draw:image xlink:href="&#104;ttps://exemple.invalid/x.png"/>')))).toEqual(['Ressource externe chargée à l’ouverture (image liée : https://exemple.invalid/x.png).']);
+  });
+
+  it('autre préfixe pour les mêmes espaces de noms : reconnu', () => {
+    const text =
+      '<o:document-content xmlns:o="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:d="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:l="http://www.w3.org/1999/xlink" xmlns:t="urn:oasis:names:tc:opendocument:xmlns:text:1.0">' +
+      '<o:body><o:text><t:p><d:frame><d:image l:href="https://exemple.invalid/x.png"/></d:frame></t:p></o:text></o:body></o:document-content>';
+    expect(scan({ name: 'content.xml', text })).toEqual(['Ressource externe chargée à l’ouverture (image liée : https://exemple.invalid/x.png).']);
+    // Préfixe habituel lié à un autre espace de noms : ce n'est pas une adresse XLink.
+    const other = text.replace('xmlns:l="http://www.w3.org/1999/xlink"', 'xmlns:l="urn:exemple:autre"');
+    expect(scan({ name: 'content.xml', text: other })).toEqual([]);
+  });
+
+  it('modèle attaché (`meta:template`), comme le modèle attaché d’un DOCX', () => {
+    expect(scan({ name: 'meta.xml', text: identifyingMeta(true) })).toEqual(['Ressource externe chargée à l’ouverture (modèle attaché : ../modeles/exemple.ott).']);
+    expect(scan({ name: 'meta.xml', text: identifyingMeta(false) })).toEqual([]);
+  });
+
+  it('partie chiffrée (manifeste) et partie XML illisible (déclaration de type refusée) : signalées', () => {
+    const manifest =
+      '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"><manifest:encryption-data manifest:checksum="x"/></manifest:file-entry></manifest:manifest>';
+    expect(scan({ name: 'META-INF/manifest.xml', text: manifest })).toEqual(['Partie chiffrée (content.xml) : son contenu n’est pas vérifiable.']);
+    const refused = scan({ name: 'settings.xml', text: '<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><x>&e;</x>' });
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toMatch(/^Partie illisible \(settings\.xml : Déclaration de type de document non prise en charge/);
   });
 
   it('métadonnées identifiantes ODF repérées puis retirées ; auteurs des commentaires et révisions aussi', () => {
-    expect(findIdentifyingMetadata('meta.xml', IDENTIFYING_META).map((f) => `${f.label} : ${f.value}`)).toEqual([
+    expect(findIdentifyingMetadata('meta.xml', identifyingMeta(true)).map((f) => `${f.label} : ${f.value}`)).toEqual([
       'Auteur initial : Camille Martin',
       'Auteur : Dominique Durand',
       'Imprimé par : Alex Petit',
       'Modèle d’origine : Modèle Exemple SA',
       'Propriété personnalisée : Service',
     ]);
-    const cleaned = anonymizePart('meta.xml', IDENTIFYING_META)!;
+    const cleaned = anonymizePart('meta.xml', identifyingMeta(true))!;
     expect(findIdentifyingMetadata('meta.xml', cleaned)).toEqual([]);
     expect(cleaned).not.toContain('meta:template');
     expect(cleaned).toContain('<meta:generator>LibreOffice/7.6</meta:generator>');

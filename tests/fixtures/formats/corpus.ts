@@ -10,7 +10,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { IDENTIFYING_PROPS, writeDocx } from '../documents/docx-builder';
-import { contentXml, editZip, IDENTIFYING_META, noteBody, odtEntries, PNG_1X1, writeOdt, writeZip, zipEntries } from './odf-builder';
+import { contentXml, editZip, IDENTIFYING_META, identifyingMeta, noteBody, odtEntries, PNG_1X1, writeOdt, writeZip, zipEntries } from './odf-builder';
 
 export const CORPUS_DIR = join(__dirname);
 
@@ -71,7 +71,7 @@ export const CORPUS: readonly CorpusFile[] = [
     format: 'odt',
     kind: 'valid',
     description: 'Texte ODF : emplacements découpés en portées (comme LibreOffice), signet, espaces text:s, tableau à ligne d’en-tête et ligne répétée, en-tête et pied dans styles.xml, image, métadonnées identifiantes',
-    identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Modèle d’origine', 'Propriété personnalisée'],
+    identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Propriété personnalisée'],
     build: (p) => writeOdt(p, { meta: IDENTIFYING_META, extra: [ODF_IMAGE] }),
   },
   {
@@ -79,7 +79,7 @@ export const CORPUS: readonly CorpusFile[] = [
     format: 'ott',
     kind: 'valid',
     description: 'Modèle de texte ODF (type de paquet « text-template ») : même contenu que note.odt',
-    identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Modèle d’origine', 'Propriété personnalisée'],
+    identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Propriété personnalisée'],
     build: (p) => writeOdt(p, { template: true, meta: IDENTIFYING_META, extra: [ODF_IMAGE] }),
   },
   {
@@ -107,6 +107,13 @@ export const CORPUS: readonly CorpusFile[] = [
         ),
         extra: [{ name: 'Object 1', data: Buffer.from('objet binaire'), type: 'application/vnd.sun.star.oleobject' }],
       }),
+  },
+  {
+    file: 'texte/modele-attache.odt',
+    format: 'odt',
+    kind: 'active',
+    description: 'Texte ODF rattaché à un modèle externe (`meta:template`, équivalent du modèle attaché DOCX) : contenu actif et métadonnée identifiante',
+    build: (p) => writeOdt(p, { meta: identifyingMeta(true) }),
   },
   {
     file: 'texte/tableur.odt',

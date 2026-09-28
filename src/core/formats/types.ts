@@ -5,9 +5,10 @@
  * Règles :
  * - chaque module qui traite un format le déclare DANS SES PROPRES FICHIERS avec ce type (revue du moment A,
  *   NOUVEAU-KLMN-3) ; la liste agrégée est `declarations.ts` (chantier L) ;
- * - une opération n'est « couverte » que si au moins un test du dépôt la prouve : chaque fichier cité contient la
- *   marque `proofTag(format, opération)` dans le titre d'un test ; le test `tests/unit/formats-matrix.test.ts` le
- *   vérifie et fait échouer la vérification sinon ;
+ * - une opération n'est « couverte » que si au moins un test du dépôt la prouve : chaque fichier cité (test Vitest,
+ *   `tests/unit` ou `tests/integration`) est exécuté par `tests/unit/formats-matrix.test.ts`, et la marque
+ *   `proofTag(format, opération)` doit figurer dans le titre d'un test réellement PASSÉ (ni ignoré, ni « à faire », ni
+ *   en échec ; le titre d'un bloc `describe` ne compte pas) ; la vérification échoue sinon ;
  * - « non testé » : le code accepte le format pour cette opération, sans test qui le prouve ;
  * - une opération absente de la déclaration reste « à faire » (cible de l'inventaire) : aucun format n'est retiré en
  *   silence ; un module qui n'a encore rien déclaré laisse ses lignes « non déclaré par son module », jamais
@@ -83,7 +84,7 @@ export type OperationDeclaration =
   | {
       state: 'covered';
       fidelity: Fidelity;
-      /** Fichiers de test (chemins depuis la racine du dépôt) contenant la marque `proofTag(format, opération)`. */
+      /** Fichiers de test Vitest (chemins depuis la racine du dépôt) dont un test passé porte la marque `proofTag(format, opération)`. */
       proofs: string[];
       /** Ce qui est couvert, en une phrase. */
       detail: string;

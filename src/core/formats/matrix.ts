@@ -112,7 +112,7 @@ export function declarationProblems(inventory: readonly InventoryFormat[] = FORM
       if ((expected.targets[op] ?? null) === null) problems.push(`${id} : ${op} déclaré alors que l’inventaire le dit sans objet`);
       if (o.state === 'covered') {
         if (o.proofs.length === 0) problems.push(`${id} : ${op} couvert sans preuve`);
-        for (const p of o.proofs) if (!/^tests\/(unit|integration|e2e)\/[\w./-]+\.(test|spec)\.ts$/.test(p)) problems.push(`${id} : ${op} : preuve hors des tests (${p})`);
+        for (const p of o.proofs) if (!/^tests\/(unit|integration)\/[\w./-]+\.test\.ts$/.test(p)) problems.push(`${id} : ${op} : preuve hors des tests Vitest (${p})`);
       }
     }
   }
@@ -145,12 +145,13 @@ export function renderMatrixMarkdown(rows: MatrixRow[] = buildMatrix()): string 
   lines.push('# Matrice des formats — format × opération × fidélité');
   lines.push('');
   lines.push('<!-- Fichier GÉNÉRÉ par `tests/unit/formats-matrix.test.ts` à partir de `src/core/formats/**` : ne pas modifier à la main.');
-  lines.push('     Régénération : `UPDATE_FORMATS_MATRIX=1 npx vitest run tests/unit/formats-matrix.test.ts` ; régénérée par qui intègre. -->');
+  lines.push('     Régénération : `npm run formats:matrice` ; régénérée par qui intègre. -->');
   lines.push('');
   lines.push('Décisions R-02 et R-20 ; définitions : `docs/conception/FORMATS.md` §2. Opérations : I = importer, P = prévisualiser,');
   lines.push('G = générer, E = exporter. Fidélité : ' + ([1, 2, 3] as Fidelity[]).map((f) => `F${f} ${FIDELITY_LABELS[f]}`).join(', ') + '.');
   lines.push('');
-  lines.push('États : **couvert Fn** = prouvé par les tests cités (chaque fichier contient la marque `formats:<format>:<opération>`) ;');
+  lines.push('États : **couvert Fn** = prouvé par les tests cités (fichiers exécutés par le test de la matrice ; la marque');
+  lines.push('`formats:<format>:<opération>` figure dans le titre d’un test réellement passé) ;');
   lines.push('« non testé » = accepté par le code sans preuve ; « à faire » = cible de l’inventaire, rien de livré ;');
   lines.push('« non déclaré par son module » = le module responsable n’a pas encore publié ses déclarations (jamais « couvert ») ;');
   lines.push('« sans objet » = opération non attendue de ce module. L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée');

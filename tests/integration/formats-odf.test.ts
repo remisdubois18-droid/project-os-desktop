@@ -39,8 +39,8 @@ async function published(file: string, name = 'Note ODF') {
   return app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
 }
 
-describe('modèle ODF texte : import, aperçu, génération, divergences (formats:odt:import, formats:odt:preview, formats:odt:generate)', () => {
-  it('parcours complet .odt : modèle → publication → génération → modification dans l’éditeur → nouvelle version → divergences → report', async () => {
+describe('modèle ODF texte : import, aperçu, génération, divergences', () => {
+  it('parcours complet .odt : modèle → publication → génération → modification dans l’éditeur → nouvelle version → divergences → report (formats:odt:import, formats:odt:preview, formats:odt:generate)', async () => {
     // Inspection préalable (rien n'est écrit) puis import : format « odt », emplacements, fichier conservé à l'identique.
     const inspected = await app.call('documents.inspectFile', { sourcePath: corpus('note.odt') });
     expect(inspected.format).toBe('odt');
@@ -131,11 +131,11 @@ describe('modèle ODF texte : import, aperçu, génération, divergences (format
   });
 });
 
-describe('export et métadonnées (formats:odt:export, formats:ott:export)', () => {
-  it('import par défaut : métadonnées identifiantes retirées de la copie (dites) ; export anonymisé d’une version ; source intacte', async () => {
+describe('export et métadonnées', () => {
+  it('import par défaut : métadonnées identifiantes retirées de la copie (dites) ; export anonymisé d’une version ; source intacte (formats:odt:export, formats:ott:export)', async () => {
     const source = readFileSync(corpus('note.odt'));
     const t = await app.call('documents.importTemplate', { sourcePath: corpus('note.odt'), name: 'Sans appartenance' });
-    expect(t.versions[0]!.notices).toEqual([expect.stringContaining('1 image(s)'), expect.stringMatching(/Métadonnées identifiantes retirées de cette copie : .*Auteur initial : Camille Martin.*Modèle d’origine : Modèle Exemple SA/)]);
+    expect(t.versions[0]!.notices).toEqual([expect.stringContaining('1 image(s)'), expect.stringMatching(/Métadonnées identifiantes retirées de cette copie : .*Auteur initial : Camille Martin.*Propriété personnalisée : Service/)]);
     expect(readZipPart(t.versions[0]!.absolutePath, 'meta.xml')).not.toContain('Camille Martin');
     expect(readFileSync(corpus('note.odt')).equals(source)).toBe(true);
 
@@ -157,8 +157,8 @@ describe('export et métadonnées (formats:odt:export, formats:ott:export)', () 
   });
 });
 
-describe('document géré et refus expliqués (formats:odt:import)', () => {
-  it('fichier .odt importé comme document géré, puis nouvelle version ; texte cherchable', async () => {
+describe('document géré et refus expliqués', () => {
+  it('fichier .odt importé comme document géré, puis nouvelle version ; texte cherchable (formats:odt:import)', async () => {
     const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: corpus('note.odt'), title: 'Note reçue' });
     expect(d.workingPath).toMatch(/\.odt$/);
     expect((await app.call('documents.search', { projectId, query: 'page de pied' }))[0]!.matchedIn).toEqual(['text']);
@@ -177,8 +177,15 @@ describe('document géré et refus expliqués (formats:odt:import)', () => {
       code: 'VALIDATION',
       details: { activeContent: expect.arrayContaining([expect.stringContaining('Macros (Basic/Standard/Module1.xml)')]) },
     });
+    await expect(app.call('documents.importTemplate', { sourcePath: corpus('modele-attache.odt'), name: 'X' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: { activeContent: ['Ressource externe chargée à l’ouverture (modèle attaché : ../modeles/exemple.ott).'] },
+    });
     expect(await app.call('documents.listTemplates')).toEqual([]);
     expect(existsSync(join(wsDir, 'files', 'documents', 'modeles'))).toBe(false);
+    // Confirmation explicite : importé ; le modèle attaché, aussi métadonnée identifiante, est retiré de la copie par défaut.
+    const attached = await app.call('documents.importTemplate', { sourcePath: corpus('modele-attache.odt'), name: 'Rattaché', acceptActiveContent: true });
+    expect(readZipPart(attached.versions[0]!.absolutePath, 'meta.xml')).not.toContain('meta:template');
     const accepted = await app.call('documents.importTemplate', { sourcePath: corpus('lien-externe.odt'), name: 'Accepté', acceptActiveContent: true });
     expect(accepted.versions[0]!.notices.filter((n) => n.startsWith('Contenu actif : '))).toHaveLength(2);
     const [ev] = await app.call('history.list', { entityId: accepted.id, limit: 1 });
