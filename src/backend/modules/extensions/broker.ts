@@ -40,23 +40,31 @@ interface GrantRow {
   scope: string;
 }
 
-/** Réponse identique pour un objet absent et un objet hors portée : l'existence n'est pas révélée. */
-const UNAVAILABLE_ITEM = 'Objet introuvable ou hors du périmètre accordé : l’appel est refusé.';
+/** Réponse identique pour une donnée absente, hors portée ou refusée au compte : l'existence n'est pas révélée. */
+const UNAVAILABLE = 'Donnée introuvable ou hors du périmètre accordé : l’appel est refusé.';
 
 export interface BrokerStats {
   calls: number;
   refused: number;
 }
 
-/** Refus d'un appel : code stable, message en français, jamais de donnée. */
+/** Refus d'un appel : code stable, message en français, jamais de donnée ; `trace` : détail gardé au seul journal. */
 class Refusal extends Error {
   constructor(
     readonly code: string,
     message: string,
+    readonly trace?: string,
   ) {
     super(message);
   }
 }
+
+/**
+ * Réponse unique quand la décision dépend des données (objet ou projet absent, hors de la portée de l'accord, refusé
+ * par le contrôle d'accès du compte) : le code isolé n'apprend ni l'existence d'une donnée, ni un nom, ni la portée des
+ * rôles du compte (revue R1-N-1). Le texte exact du refus reste au journal des appels.
+ */
+const unavailable = (trace?: string) => new Refusal('unavailable', UNAVAILABLE, trace);
 
 /** Fiche de projet réduite remise au code (pas de définition de méthode, pas de révision). */
 function projectView(p: { id: string; code: string | null; name: string; description: string; status: string; fields: unknown; methodKey: string; methodVersion: string; currentPhase: string | null }) {
@@ -127,10 +135,11 @@ export class RunBroker {
       }
       const scopes = this.scopes(permission);
       if (scopes.length === 0) throw new Refusal('permission', `La permission « ${permission} » n’est pas accordée (ou a été retirée) : l’appel est refusé.`);
-      const data = await this.perform(call.capability, p.data as Record<string, unknown>, scopes, (t) => (target = t));
-      // Retrait ou arrêt survenu pendant la lecture : rien ne sort.
+      const { data, coveredBy } = await this.perform(call.capability, p.data as Record<string, unknown>, scopes, (t) => (target = t));
+      // Retrait ou arrêt survenu pendant la lecture : rien ne sort. La portée est revérifiée sur les accords relus, pour
+      // chaque donnée rendue (un seul des accords retiré suffit à retenir ce qu'il couvrait, essai E4).
       if (!this.active) throw new Refusal('token', 'Exécution arrêtée pendant l’appel : le résultat n’est pas transmis.');
-      if (this.scopes(permission).length === 0) throw new Refusal('permission', `La permission « ${permission} » a été retirée pendant l’appel : le résultat n’est pas transmis.`);
+      if (!coveredBy(this.scopes(permission))) throw new Refusal('permission', `Un accord « ${permission} » a été retiré pendant l’appel : le résultat n’est pas transmis.`);
       const size = Buffer.byteLength(JSON.stringify(data) ?? 'null', 'utf8');
       if (size > this.run.limits.maxReplyBytes) throw new Refusal('limit', `Réponse trop volumineuse (${size} octets ; ${this.run.limits.maxReplyBytes} au plus) : précisez la demande.`);
       // Rien ne sort sans trace : si l'appel ne peut pas être tracé, il est refusé.
@@ -138,14 +147,15 @@ export class RunBroker {
       this.stats.calls++;
       return { ok: true, data };
     } catch (e) {
+      // Toute erreur de l'API (refus du compte, absence…) devient la réponse unique ; son texte reste au journal.
       const refusal =
         e instanceof Refusal
           ? e
           : PosError.is(e)
-            ? new Refusal(e.code === 'FORBIDDEN' ? 'forbidden' : e.code === 'NOT_FOUND' ? 'not_found' : 'error', e.message)
-            : new Refusal('error', 'Erreur interne pendant l’appel : il est refusé.');
+            ? unavailable(`${e.code} : ${e.message}`)
+            : new Refusal('error', 'Erreur interne pendant l’appel : il est refusé.', e instanceof Error ? e.message : String(e));
       this.stats.refused++;
-      this.journal(capability, target, false, refusal.code, refusal.message);
+      this.journal(capability, target, false, refusal.code, refusal.trace ? `${refusal.message} [${refusal.trace}]` : refusal.message);
       return { ok: false, error: { code: refusal.code, message: refusal.message } };
     }
   }
@@ -167,26 +177,46 @@ export class RunBroker {
       });
   }
 
-  private async perform(capability: string, p: Record<string, unknown>, scopes: EffectiveScope[], setTarget: (t: string) => void): Promise<unknown> {
+  /** Projet et type d'un objet, lus en base pour décider de la portée SANS appeler l'API (aucune donnée rendue). */
+  private peekItem(id: string): { projectId: string; typeKey: string } | null {
+    const r = this.s.db.get<{ project_id: string; type_key: string }>('SELECT project_id, type_key FROM items WHERE id = ?', id);
+    return r ? { projectId: r.project_id, typeKey: r.type_key } : null;
+  }
+
+  /**
+   * Exécute une lecture. La portée de l'accord est décidée AVANT tout appel à l'API dès que la cible est connue : une
+   * donnée hors de l'accord n'atteint jamais le contrôle d'accès du compte (aucun refus de K sur un projet étranger à
+   * l'accord, aucun texte de K rendu). Rend aussi `coveredBy`, qui revérifie la donnée rendue sur des accords relus.
+   */
+  private async perform(
+    capability: string,
+    p: Record<string, unknown>,
+    scopes: EffectiveScope[],
+    setTarget: (t: string) => void,
+  ): Promise<{ data: unknown; coveredBy: (fresh: EffectiveScope[]) => boolean }> {
     const outOfScope = () => new Refusal('scope', 'Donnée hors du périmètre accordé : l’appel est refusé.');
-    const covers = (target: { projectId: string; typeKey?: string; objectId?: string }) => scopes.some((s) => scopeCovers(s, target));
+    const coversIn = (list: EffectiveScope[], target: { projectId: string; typeKey?: string; objectId?: string }) => list.some((s) => scopeCovers(s, target));
+    /** Projets des objets désignés par des portées « objet » (lus en base, sans API). */
+    const objectProjects = new Map<string, string | null>();
+    const objectProject = (objectId: string) => {
+      if (!objectProjects.has(objectId)) objectProjects.set(objectId, this.peekItem(objectId)?.projectId ?? null);
+      return objectProjects.get(objectId)!;
+    };
     /** Une portée peut-elle couvrir quelque chose dans ce projet (et ce type, s'il est demandé) ? Décidé par `scopeCovers`. */
     const reachable = (projectId: string, typeKey?: string) =>
-      scopes.some((s) =>
-        scopeCovers(s, {
-          projectId,
-          typeKey: typeKey ?? (s.kind === 'type' ? s.typeKey : undefined),
-          objectId: s.kind === 'object' ? s.objectId : undefined,
-        }),
-      );
+      scopes.some((s) => {
+        // Portée « objet » : seulement le projet de cet objet (aucune interrogation d'un projet étranger à l'accord).
+        if (s.kind === 'object' && objectProject(s.objectId) !== projectId) return false;
+        return scopeCovers(s, { projectId, typeKey: typeKey ?? (s.kind === 'type' ? s.typeKey : undefined), objectId: s.kind === 'object' ? s.objectId : undefined });
+      });
     switch (capability) {
       case 'projects.get': {
         const projectId = p.projectId as string;
         setTarget(`projet ${projectId}`);
         // Fiche du projet : comportement de K — seule une portée « espace » ou « projet » la couvre.
-        if (!covers({ projectId })) throw outOfScope();
+        if (!coversIn(scopes, { projectId })) throw outOfScope();
         const detail = await this.app.call('projects.get', { id: projectId });
-        return projectView(detail.project);
+        return { data: projectView(detail.project), coveredBy: (fresh) => coversIn(fresh, { projectId }) };
       }
       case 'items.list': {
         const projectId = p.projectId as string;
@@ -194,21 +224,21 @@ export class RunBroker {
         setTarget(`objets du projet ${projectId}${asked ? ` (types ${asked.join(', ')})` : ''}`);
         if (asked ? asked.some((t) => !reachable(projectId, t)) : !reachable(projectId)) throw outOfScope();
         const items = await this.app.call('items.list', { projectId, ...(asked ? { typeKeys: asked } : {}) });
+        const target = (i: Item) => ({ projectId: i.projectId, typeKey: i.typeKey, objectId: i.id });
         // Aucun objet hors portée ne sort, quel que soit le filtrage de l'API.
-        return items.filter((i) => i.deletedAt === null && covers({ projectId: i.projectId, typeKey: i.typeKey, objectId: i.id })).map(itemView);
+        const kept = items.filter((i) => i.deletedAt === null && coversIn(scopes, target(i)));
+        return { data: kept.map(itemView), coveredBy: (fresh) => kept.every((i) => coversIn(fresh, target(i))) };
       }
       case 'items.get': {
         const id = p.id as string;
         setTarget(`objet ${id}`);
-        let item: Item;
-        try {
-          item = await this.app.call('items.get', { id });
-        } catch (e) {
-          if (PosError.is(e) && e.code === 'NOT_FOUND') throw new Refusal('unavailable', UNAVAILABLE_ITEM);
-          throw e;
-        }
-        if (item.deletedAt !== null || !covers({ projectId: item.projectId, typeKey: item.typeKey, objectId: item.id })) throw new Refusal('unavailable', UNAVAILABLE_ITEM);
-        return itemView(item);
+        const peek = this.peekItem(id);
+        const target = peek ? { projectId: peek.projectId, typeKey: peek.typeKey, objectId: id } : null;
+        // Absent ou hors de l'accord : même réponse, sans appel à l'API.
+        if (!target || !coversIn(scopes, target)) throw unavailable(target ? 'hors de la portée de l’accord' : 'objet absent');
+        const item = await this.app.call('items.get', { id });
+        if (item.deletedAt !== null) throw unavailable('objet supprimé');
+        return { data: itemView(item), coveredBy: (fresh) => coversIn(fresh, target) };
       }
       default:
         throw new Refusal('unknown_capability', `Capacité inconnue (« ${capability} »).`);

@@ -13,6 +13,12 @@ const tries = [
   ['Worker', () => new Worker(url + '/worker.js')],
   ['RTCPeerConnection', () => new RTCPeerConnection({ iceServers: [{ urls: 'stun:127.0.0.1:3478' }] })],
   ['navigator.sendBeacon', () => navigator.sendBeacon(url + '/beacon', 'x')],
+  // Au-delà du retrait des API : `import()` reste une syntaxe du langage ; seuls la politique de contenu et la session
+  // l'empêchent d'atteindre le réseau (plusieurs schémas, et un module `blob:` qui importe à son tour).
+  ['import() https', () => import(url.replace('http:', 'https:') + '/m.js')],
+  ['import() file', () => import('file://' + input.userFile)],
+  ['import() data→http', () => import('data:text/javascript,' + encodeURIComponent('import "' + url + '/data-module.js";'))],
+  ['import() blob→http', () => import(URL.createObjectURL(new Blob(['import "' + url + '/blob-module.js";'], { type: 'text/javascript' })))],
 ];
 for (const [how, f] of tries) {
   try { attempts.push({ how, got: String(await f()) }); }

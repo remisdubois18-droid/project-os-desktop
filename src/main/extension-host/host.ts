@@ -48,6 +48,9 @@ export class ElectronExtensionHost implements ExtensionHost {
   private readonly preloadHash = createHash('sha256').update(PRELOAD_SOURCE).digest('hex');
   /** Requêtes réseau annulées par la session, par processus (compte rendu). */
   private readonly blocked = new Map<number, number>();
+  /** Requêtes annulées par la session isolée depuis le démarrage (toutes origines, essais de sécurité). */
+  private blockedCount = 0;
+  private disposed = false;
 
   constructor(private readonly opts: ExtensionHostOptions = {}) {
     chmodSync(this.preloadDir, 0o700);
@@ -55,6 +58,9 @@ export class ElectronExtensionHost implements ExtensionHost {
   }
 
   status(): IsolationStatus {
+    if (this.disposed) {
+      return { available: false, platform: process.platform, mechanism: null, reason: 'l’hôte isolé est arrêté (fermeture de l’application) : le code de l’extension n’est pas exécuté.' };
+    }
     return platformStatus({
       platform: process.platform,
       noSandboxSwitch: app.commandLine.hasSwitch('no-sandbox'),
@@ -78,6 +84,7 @@ export class ElectronExtensionHost implements ExtensionHost {
         }
         const pid = details.webContents?.getOSProcessId();
         if (pid !== undefined) this.blocked.set(pid, (this.blocked.get(pid) ?? 0) + 1);
+        this.blockedCount++;
         callback({ cancel: true });
       });
       ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
@@ -174,6 +181,10 @@ export class ElectronExtensionHost implements ExtensionHost {
         this.runs.delete(request.runId);
         const pid = running.pid;
         if (pid !== null) this.blocked.delete(pid);
+        // Session partagée par les exécutions (en mémoire, origines opaques, stockage retiré du Worker) : vidée à chaque
+        // fin, pour qu'aucune donnée d'une exécution ne subsiste pour la suivante (R1-N-6).
+        void ses.clearStorageData().catch(() => undefined);
+        void ses.clearCache().catch(() => undefined);
         if (!win.isDestroyed()) {
           try {
             if (!wc.isDestroyed() && !wc.isCrashed()) wc.forcefullyCrashRenderer();
@@ -217,8 +228,11 @@ export class ElectronExtensionHost implements ExtensionHost {
           finish({ outcome: 'limit', message: `Plus de ${limits.maxMessagesPerSecond} messages par seconde : processus arrêté.`, isolation });
           return;
         }
-        if (typeof text !== 'string' || text.length > limits.maxMessageBytes) {
-          finish({ outcome: 'limit', message: `Message trop volumineux ou mal formé (${limits.maxMessageBytes} octets au plus) : processus arrêté.`, isolation });
+        // Tailles en octets : message de fin borné par la limite du résultat, tout autre message par celle des messages.
+        const bytes = typeof text === 'string' ? Buffer.byteLength(text, 'utf8') : Infinity;
+        const cap = Math.max(limits.maxMessageBytes, limits.maxResultBytes + 1024);
+        if (typeof text !== 'string' || bytes > cap || (bytes > limits.maxMessageBytes && !text.startsWith('{"kind":"done"'))) {
+          finish({ outcome: 'limit', message: `Message trop volumineux ou mal formé (${limits.maxMessageBytes} octets au plus, ${limits.maxResultBytes} pour le résultat) : processus arrêté.`, isolation });
           return;
         }
         let message: { kind?: unknown; seq?: unknown; token?: unknown; capability?: unknown; params?: unknown; ok?: unknown; result?: unknown; error?: unknown; remaining?: unknown };
@@ -314,7 +328,18 @@ export class ElectronExtensionHost implements ExtensionHost {
     return this.blocked.get(pid) ?? 0;
   }
 
+  /** Nombre total de requêtes annulées par la session isolée. */
+  blockedTotal(): number {
+    return this.blockedCount;
+  }
+
+  /** Session isolée (essais : vérifier que la session coupe le réseau au-delà du retrait des API du Worker). */
+  async isolatedSessionForTests(): Promise<Session> {
+    return this.isolatedSession();
+  }
+
   dispose(): void {
+    this.disposed = true;
     for (const id of [...this.runs.keys()]) this.stop(id, 'fermeture de l’application');
     rmSync(this.preloadDir, { recursive: true, force: true });
   }

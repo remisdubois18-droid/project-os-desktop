@@ -131,12 +131,50 @@ async function main(): Promise<Record<string, unknown>> {
     (runs[name] as Record<string, unknown>).journal = activity.calls.map((c) => ({ capability: c.capability, allowed: c.allowed, code: c.code }));
     (runs[name] as Record<string, unknown>).outcomes = activity.runs.map((r) => r.outcome);
   }
+  // Plafond global : 5 extensions lancées en même temps, 4 exécutions simultanées au plus.
+  const waiting = readFileSync(join(securityDir, 'attente.js'), 'utf8');
+  const parallelIds: string[] = [];
+  for (let n = 0; n < 5; n++) {
+    const id = `essai.attente_${n}`;
+    const path = buildCodeExtension(join(root, `attente-${n}.posext`), waiting, { id, name: `Attente ${n}`, sign: { key, publisher: 'Éditeur de test' } });
+    const i = await backend.call('extensions.inspect', { path });
+    await backend.call('extensions.install', { path, checksum: i.checksum, grants: [{ permission: 'data.read', scope: { kind: 'type', typeKey: 'action', projectId } }] });
+    parallelIds.push(id);
+  }
+  const parallel = await Promise.all(
+    parallelIds.map((id) =>
+      backend.call('extensions.run', { id }).then(
+        (r) => ({ outcome: r.run.outcome, message: r.run.message }),
+        (e: Error) => ({ outcome: 'error', message: e.message }),
+      ),
+    ),
+  );
+  // Coupure au niveau de la session isolée, au-delà du Worker : une requête faite par la session elle-même est annulée.
+  const before = host.blockedTotal();
+  const ses = await host.isolatedSessionForTests();
+  const sessionFetch = await ses.fetch(`${canaryUrl}/session-fetch`).then(
+    (r) => `réponse ${r.status}`,
+    (e: Error) => `refus : ${e.message}`,
+  );
+  const sessionBlocked = host.blockedTotal() - before;
   // L'application reste utilisable après les limites.
   const usable = (await backend.call('projects.list')).length;
   server.close();
   host.dispose();
   backend.dispose();
-  return { uid: typeof process.getuid === 'function' ? process.getuid() : null, noSandbox: app.commandLine.hasSwitch('no-sandbox'), status, runs, hits, usable, canaryUrl };
+  return {
+    uid: typeof process.getuid === 'function' ? process.getuid() : null,
+    noSandbox: app.commandLine.hasSwitch('no-sandbox'),
+    status,
+    runs,
+    hits,
+    usable,
+    canaryUrl,
+    parallel,
+    sessionFetch,
+    sessionBlocked,
+    blockedTotal: host.blockedTotal(),
+  };
 }
 
 app.whenReady().then(async () => {
