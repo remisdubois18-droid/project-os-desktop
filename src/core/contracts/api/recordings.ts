@@ -19,6 +19,7 @@
  *   sauvegarde déjà faite n'est pas modifiée (l'écran le dit).
  */
 import { z } from 'zod';
+import type { TranscriptionRequest, TranscriptionSegment } from '../../providers/catalog';
 import type { AssistantPreview, AssistantRunResult } from './providers';
 import { idSchema, noParams, type ModuleApi } from './common';
 
@@ -201,8 +202,20 @@ export interface MeetingRecordingState {
   recordings: RecordingSummary[];
 }
 
+/**
+ * État de l'accord d'enregistrement de la réunion, affiché dans chaque aperçu d'envoi (M2-M-5) : sans accord en
+ * vigueur (retiré ou refusé), aucun envoi de son audio ni de sa transcription, même avec un accord d'envoi.
+ */
+export interface RecordingConsentState {
+  inForce: boolean;
+  decision: 'granted' | 'refused' | 'withdrawn' | null;
+  at: string | null;
+  by: string | null;
+}
+
 export interface SendPreview {
   recording: { id: string; fileName: string; mimeType: string; size: number };
+  recordingConsent: RecordingConsentState;
   config: { id: string; label: string; providerLabel: string; model: string; destination: string; sendsOutside: boolean };
   language: string | null;
   /** Genres de données envoyées. */
@@ -214,13 +227,14 @@ export interface SendPreview {
 
 export interface TranscriptDetail extends TranscriptSummary {
   text: string;
-  segments: { startMs: number; endMs: number; text: string; speaker: string | null }[];
+  segments: TranscriptionSegment[];
 }
 
 export interface ExtractionPreview {
   assistant: AssistantPreview;
   transcript: { id: string; version: number; characters: number; textSha256: string };
   previous: { id: string; at: string; by: string; proposals: number }[];
+  recordingConsent: RecordingConsentState;
 }
 
 export interface RetentionPreview {
@@ -240,15 +254,11 @@ export interface RetentionRun {
   deleted: number;
 }
 
-export interface RedeemedSend {
-  recordingId: string;
+/** Audio remis au moteur contre un accord d'envoi : la demande de transcription de `catalog.ts` (D2-7), plus le fichier. */
+export interface RedeemedSend extends TranscriptionRequest {
   /** Chemin du fichier dans l'espace (lecture par le module `providers` seulement). */
   audioPath: string;
-  fileName: string;
-  mimeType: string;
-  sizeBytes: number;
   sha256: string;
-  language: string | null;
 }
 
 export interface RecordingsResults {

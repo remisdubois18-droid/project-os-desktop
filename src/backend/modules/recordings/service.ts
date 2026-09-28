@@ -10,7 +10,7 @@
  * - Conservation : deux règles séparées, sans durée par défaut ; aperçu, application explicite, trace.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, rmSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readSync, rmSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { AssistantRunResult } from '../../../core/contracts/api/providers';
@@ -20,6 +20,7 @@ import {
   type ExtractionPreview,
   type MeetingRecordingState,
   type RecordingConsent,
+  type RecordingConsentState,
   type RecordingNotice,
   type RecordingSettings,
   type RecordingSummary,
@@ -33,9 +34,9 @@ import {
   type TranscriptSummary,
 } from '../../../core/contracts/api/recordings';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
-import { portableFileName } from '../../../core/domain/archive-paths';
 import { newId } from '../../../core/domain/ids';
 import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcription';
+import { AUDIO_SIGNATURE_BYTES, audioSignatureProblem, audioStoredName } from '../../../core/recordings/audio';
 import { RECORDING_NOTES, RETENTION_LABELS, retentionCandidates, retentionRuleProblems } from '../../../core/recordings/retention';
 import { copyFileAtomic } from '../../util/files';
 import { checksumOf, sha256 } from '../../util/hash';
@@ -65,6 +66,7 @@ interface ConsentRow {
   config_id: string | null;
   destination: string | null;
   data_sent: string;
+  language: string | null;
   token_sha256: string | null;
   expires_at: string | null;
   used_at: string | null;
@@ -290,6 +292,25 @@ export class RecordingService {
     return last && last.decision === 'granted' ? last : null;
   }
 
+  /** État de l'accord d'enregistrement de la réunion (dernière décision), affiché dans les aperçus d'envoi. */
+  private recordingConsentState(meetingId: string): RecordingConsentState {
+    const last = this.s.db.get<ConsentRow>("SELECT * FROM recording_consents WHERE meeting_id = ? AND kind = 'recording' ORDER BY at DESC, rowid DESC LIMIT 1", meetingId);
+    return { inForce: last?.decision === 'granted', decision: last?.decision ?? null, at: last?.at ?? null, by: last?.by_name ?? null };
+  }
+
+  /**
+   * Décision M2-M-5 (coordination, suite de R-31) : tant que l'accord d'enregistrement de la réunion n'est pas en
+   * vigueur (retiré, ou refusé ensuite), aucun envoi de son audio ni de sa transcription, même avec un accord d'envoi,
+   * et quel que soit le moteur ou l'assistant (même sur ce poste).
+   */
+  private requireRecordingConsent(meetingId: string): void {
+    const st = this.recordingConsentState(meetingId);
+    if (!st.inForce) {
+      const why = st.decision === 'withdrawn' ? 'retiré' : st.decision === 'refused' ? 'refusé' : 'absent';
+      throw new PosError('VALIDATION', `L’accord d’enregistrement de cette réunion est ${why}${st.at ? ` (${st.at.slice(0, 16).replace('T', ' ')}, ${st.by})` : ''} : aucun envoi de son audio ni de sa transcription tant qu’il n’est pas de nouveau accordé.`);
+    }
+  }
+
   private transcripts(recordingId: string): TranscriptSummary[] {
     return this.s.db
       .all<TranscriptRow>('SELECT * FROM recording_transcripts WHERE recording_id = ? ORDER BY version', recordingId)
@@ -393,13 +414,30 @@ export class RecordingService {
     const ext = extname(p.sourcePath).toLowerCase();
     const mime = RECORDING_AUDIO_TYPES[ext];
     if (!mime) throw new PosError('VALIDATION', `Format audio non accepté (${ext || 'sans extension'}) : ${Object.keys(RECORDING_AUDIO_TYPES).join(', ')}.`);
+    // Contenu conforme à l'extension (signature du format ; M2-M-7), lu avant toute copie.
+    const head = new Uint8Array(AUDIO_SIGNATURE_BYTES);
+    let fd: number | null = null;
+    try {
+      fd = openSync(p.sourcePath, 'r');
+      readSync(fd, head, 0, head.length, 0);
+    } catch {
+      throw new PosError('VALIDATION', 'Le fichier audio n’a pas pu être lu : rien n’a été enregistré.');
+    } finally {
+      if (fd !== null) closeSync(fd);
+    }
+    const signature = audioSignatureProblem(ext, head);
+    if (signature) throw new PosError('VALIDATION', signature);
     const id = newId();
-    const name = portableFileName(p.sourcePath.split(/[\\/]/).pop() ?? 'audio', `audio${ext}`, 120);
+    const name = audioStoredName(p.sourcePath.split(/[\\/]/).pop() ?? 'audio', ext, 120);
     const rel = join('files', 'recordings', m.id, `${id}-${name}`);
     const target = join(this.s.info.directory, rel);
     const copied = await copyFileAtomic(p.sourcePath, target, { failure: 'Le fichier audio n’a pas pu être copié dans l’espace : rien n’a été enregistré.', maxBytes: RECORDING_MAX_BYTES });
     try {
       this.s.tx(() => {
+        // L'accord peut avoir été retiré pendant la copie (M2-M-2) : il est relu, le même, dans la transaction.
+        if (this.currentRecordingConsent(p.meetingId)?.id !== consent.id) {
+          throw new PosError('CONFLICT', `L’accord d’enregistrement de la réunion « ${m.title} » a changé pendant l’import : rien n’a été enregistré.`);
+        }
         this.s.db.run(
           `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -441,6 +479,7 @@ export class RecordingService {
   private async sendContext(p: { recordingId: string; configId: string; language?: string | undefined }) {
     const r = this.row(p.recordingId);
     if (r.audio_deleted_at) throw new PosError('VALIDATION', 'L’audio de cet enregistrement a été supprimé (conservation) : plus rien à transcrire.');
+    const recordingConsent = this.recordingConsentState(r.meeting_id);
     const config = await this.call('providers.get', { id: p.configId });
     if (config.capability !== 'transcription') throw new PosError('VALIDATION', `« ${config.label} » n’est pas un moteur de transcription.`);
     if (!config.enabled) throw new PosError('VALIDATION', `La connexion « ${config.label} » n’est pas activée : activez-la dans « Fournisseurs » avant tout envoi.`);
@@ -448,6 +487,7 @@ export class RecordingService {
     const dataSent = [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko)`, `son type (${r.mime_type})${p.language ? ` et la langue demandée (${p.language})` : ''}`];
     const preview: SendPreview = {
       recording: { id: r.id, fileName: r.file_name, mimeType: r.mime_type, size: Number(r.size) },
+      recordingConsent,
       config: { id: config.id, label: config.label, providerLabel: config.providerLabel, model: config.model ?? '', destination: config.destination, sendsOutside: config.sendsOutside },
       language: p.language ?? null,
       dataSent,
@@ -465,6 +505,7 @@ export class RecordingService {
   async transcribe(p: { recordingId: string; configId: string; language?: string | undefined; fingerprint: string; consent: true }): Promise<TranscriptDetail> {
     const { r, preview } = await this.sendContext(p);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'L’audio ou le réglage du moteur a changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu.');
+    this.requireRecordingConsent(r.meeting_id);
     if (p.consent !== true) throw new PosError('VALIDATION', 'L’accord explicite pour cet envoi est obligatoire.');
     // Accord d'envoi tracé pour CET envoi : jeton à usage unique, seulement son empreinte est conservée.
     const token = randomBytes(32).toString('hex');
@@ -472,8 +513,8 @@ export class RecordingService {
     const title = this.toSummary(r).meetingTitle;
     this.s.tx(() => {
       this.s.db.run(
-        `INSERT INTO recording_consents (id, meeting_id, project_id, kind, decision, participants_informed, recording_id, config_id, destination, data_sent, token_sha256, expires_at, at, by_name)
-         VALUES (?, ?, ?, 'external_send', 'granted', 0, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO recording_consents (id, meeting_id, project_id, kind, decision, participants_informed, recording_id, config_id, destination, data_sent, language, token_sha256, expires_at, at, by_name)
+         VALUES (?, ?, ?, 'external_send', 'granted', 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         consentId,
         r.meeting_id,
         r.project_id,
@@ -481,6 +522,7 @@ export class RecordingService {
         p.configId,
         preview.config.destination,
         JSON.stringify(preview.dataSent),
+        preview.language,
         tokenHash(token),
         new Date(new Date(this.s.now()).getTime() + SEND_TOKEN_MINUTES * 60_000).toISOString(),
         this.s.now(),
@@ -536,13 +578,13 @@ export class RecordingService {
     if (!c || c.used_at || !c.expires_at || new Date(c.expires_at).getTime() < new Date(this.s.now()).getTime()) throw refused();
     const r = this.row(p.recordingId);
     if (r.audio_deleted_at) throw refused();
+    this.requireRecordingConsent(r.meeting_id);
     const abs = join(this.s.info.directory, r.file_path);
     if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace.');
     this.s.tx(() => {
       this.s.db.run('UPDATE recording_consents SET used_at = ? WHERE id = ? AND used_at IS NULL', this.s.now(), c.id);
     });
-    const lang = parseJson<string[]>(c.data_sent, []).join(' ').match(/langue demandée \(([a-z]{2})\)/)?.[1] ?? null;
-    return { recordingId: r.id, audioPath: abs, fileName: r.file_name, mimeType: r.mime_type, sizeBytes: Number(r.size), sha256: r.sha256, language: lang };
+    return { recordingId: r.id, audioPath: abs, fileName: r.file_name, mimeType: r.mime_type, sizeBytes: Number(r.size), sha256: r.sha256, language: c.language };
   }
 
   transcript(id: string): TranscriptDetail {
@@ -568,11 +610,17 @@ export class RecordingService {
     const t = this.transcriptRow(p.transcriptId);
     const assistant = await this.call('providers.preview', this.extractionInput(t, p));
     const summary = this.toTranscriptSummary(t);
-    return { assistant, transcript: { id: t.id, version: Number(t.version), characters: Number(t.characters), textSha256: t.text_sha256 }, previous: summary.extractions };
+    return {
+      assistant,
+      transcript: { id: t.id, version: Number(t.version), characters: Number(t.characters), textSha256: t.text_sha256 },
+      previous: summary.extractions,
+      recordingConsent: this.recordingConsentState(t.meeting_id),
+    };
   }
 
   async extractActions(p: { transcriptId: string; configId: string; targetTypeKey: string; fingerprint: string; confirmRepeat?: boolean | undefined }): Promise<AssistantRunResult> {
     const t = this.transcriptRow(p.transcriptId);
+    this.requireRecordingConsent(t.meeting_id);
     const previous = this.toTranscriptSummary(t).extractions;
     if (previous.length && p.confirmRepeat !== true) {
       throw new PosError('VALIDATION', `Des actions ont déjà été extraites de cette version de la transcription (${previous.map((x) => `${x.at.slice(0, 16).replace('T', ' ')} par ${x.by}, ${x.proposals} proposition(s)`).join(' ; ')}) : confirmez pour recommencer (risque de doublons).`);

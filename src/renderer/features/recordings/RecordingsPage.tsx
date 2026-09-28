@@ -5,10 +5,23 @@
  * extraction d'actions en propositions à valider. Pas de capture du micro dans ce lot.
  */
 import { useEffect, useId, useState } from 'react';
-import type { RecordingNotice, RecordingSummary, RetentionKind, RetentionPreview, SendPreview, TranscriptDetail, ExtractionPreview } from '../../../core/contracts/api/recordings';
+import type { RecordingConsentState, RecordingNotice, RecordingSummary, RetentionKind, RetentionPreview, SendPreview, TranscriptDetail, ExtractionPreview } from '../../../core/contracts/api/recordings';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
+
+function ConsentState({ st }: { st: RecordingConsentState }) {
+  return st.inForce ? (
+    <p className="small">
+      Accord d’enregistrement de la réunion : <Badge tone="success">en vigueur</Badge> ({formatDateTime(st.at!)}, {st.by})
+    </p>
+  ) : (
+    <p className="recordings-warning" role="alert">
+      Accord d’enregistrement de la réunion {st.decision === 'withdrawn' ? 'retiré' : st.decision === 'refused' ? 'refusé' : 'absent'}
+      {st.at ? ` (${formatDateTime(st.at)}, ${st.by})` : ''} : aucun envoi possible tant qu’il n’est pas de nouveau accordé.
+    </p>
+  );
+}
 
 const RETENTION_TITLES: Record<RetentionKind, string> = { audio: 'Audio des enregistrements', transcript: 'Transcriptions' };
 
@@ -108,7 +121,12 @@ function RetentionBlock({ kind, days, justification, onSaved }: { kind: Retentio
                   </li>
                 ))}
               </ul>
-              <p className="small muted">Les sauvegardes déjà faites ne sont pas modifiées.</p>
+              <p className="small muted">
+                Les sauvegardes déjà faites ne sont pas modifiées.{' '}
+                {kind === 'audio'
+                  ? 'Le fichier audio est supprimé par le système de fichiers, sans écrasement de ses octets sur le disque.'
+                  : 'Le texte est effacé de la base de l’espace (effacement sécurisé).'}
+              </p>
               <Button
                 variant="danger"
                 disabled={busy}
@@ -193,6 +211,7 @@ function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; pr
               </Button>
               {preview && (
                 <div className="recordings-preview" aria-label="Données envoyées à l’assistant">
+                  <ConsentState st={preview.recordingConsent} />
                   <p className="small">
                     Destination : <strong>{preview.assistant.config.destination}</strong> — {preview.assistant.size} caractères
                     {preview.assistant.requests.length > 1 ? ` en ${preview.assistant.requests.length} parties` : ''} (la transcription et des consignes fixes).
@@ -208,7 +227,7 @@ function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; pr
                   )}
                   <Button
                     variant="primary"
-                    disabled={busy || (preview.previous.length > 0 && !repeat)}
+                    disabled={busy || !preview.recordingConsent.inForce || (preview.previous.length > 0 && !repeat)}
                     onClick={() =>
                       run(async () => {
                         const r = await call('recordings.extractActions', { ...input, fingerprint: preview.assistant.fingerprint, ...(repeat ? { confirmRepeat: true } : {}) });
@@ -275,6 +294,7 @@ function RecordingCard({ rec, onChanged }: { rec: RecordingSummary; onChanged: (
               </Button>
               {preview && (
                 <div className="recordings-preview" aria-label="Données envoyées au moteur de transcription">
+                  <ConsentState st={preview.recordingConsent} />
                   <p className="small">
                     Destination : <strong>{preview.config.destination}</strong> — {preview.config.label}, modèle « {preview.config.model} » — {preview.url}
                   </p>
@@ -288,7 +308,7 @@ function RecordingCard({ rec, onChanged }: { rec: RecordingSummary; onChanged: (
                   </label>
                   <Button
                     variant="primary"
-                    disabled={busy || !ok}
+                    disabled={busy || !ok || !preview.recordingConsent.inForce}
                     onClick={() =>
                       run(async () => {
                         await call('recordings.transcribe', { ...input, fingerprint: preview.fingerprint, consent: true });

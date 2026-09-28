@@ -29,6 +29,7 @@ export const recordingsMigrations: Migration[] = [
           config_id TEXT,
           destination TEXT,
           data_sent TEXT NOT NULL,
+          language TEXT,
           token_sha256 TEXT,
           expires_at TEXT,
           used_at TEXT,
