@@ -48,7 +48,7 @@ function resolveTarget(relsName: string, target: string): string {
 }
 
 /** Partie de relations au sens de l'OPC : `*.rels` dans un dossier `_rels/`. */
-const RELS_PART = /(^|\/)_rels\/[^/]+\.rels$/i;
+const RELS_PART = /(^|\/)_rels\/[^/]*\.rels$/i;
 const TYPE_LABELS: [RegExp, string][] = [
   [/\/attachedTemplate$/, 'modèle attaché'],
   [/\/oleObject$/, 'objet lié'],
