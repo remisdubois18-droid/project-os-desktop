@@ -305,6 +305,13 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   textes du bilan faux ou périmés). **Mission 2 de K proposée à la clôture** (avis favorable de la revue ; décision du
   propriétaire) ; textes périmés d'EC-03, de `STATUS.md` (UC-36) et de l'ADR-0011 corrigés par la coordination (M2R6-K-3,
   M2R6-K-4).
+- **K** (complément de clôture de la mission 2, tête `da04e70`) : revue `revues/2026-09-28-moment-C-mission2r7-K.md` :
+  « intégrable » ; M2R6-K-1 fait (point lancé avec un vrai certificat : `[]`, `[ ]`, `[::1`, `::1]` refusés avant l'écoute,
+  plus de connexion depuis l'adresse externe), M2R6-K-2 fait (cinq textes exacts), M2R6-K-3 fait (M45 détectée) ;
+  24 essais conformes ; 19 mutations sur 23 détectées par K ; aucun chevauchement ; `npm run verify` vert sur l'arbre
+  intégré (1 215 tests, 61 e2e). **Intégré** `6b24e9e`. **Avis de clôture de la mission 2 : favorable, sans condition
+  bloquante** (clôture proposée au propriétaire). Information : M2R7-K-1 (`[0]` sous TLS : toutes les interfaces),
+  M2R7-K-2 (deux formulations de la fiche).
 
 ## Non vérifié
 
