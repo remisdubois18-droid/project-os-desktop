@@ -13,7 +13,8 @@ import type { Binding } from '../../src/core/contracts/api/documents';
 import { sha256 } from '../../src/backend/util/hash';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
-import { editZip, readZipPart, setBookmarkText } from '../fixtures/formats/odf-builder';
+import { editZip, readZipPart, setBookmarkText, writeZip } from '../fixtures/formats/odf-builder';
+import { pptxEntries } from '../fixtures/formats/pptx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -157,3 +158,19 @@ describe('présentation ODF (.odp, .otp)', () => {
     expect((await app.call('documents.inspectFile', { sourcePath: target })).identifying).toEqual([]);
   });
 });
+
+describe('relance 1 de la mission 2 : action PowerPoint qui lance un programme (M2-L-3)', () => {
+  const withProgram = (path: string) => {
+    const slide = pptxEntries().find((e) => e.name === 'ppt/slides/slide1.xml')!.data.toString('utf8').replace('<p:cNvPr id="2" name="Titre 1"/>', '<p:cNvPr id="2" name="Titre 1"><a:hlinkClick r:id="rIdX9" action="ppaction://program"/></p:cNvPr>');
+    return writeZip(path, pptxEntries({ slides: [slide], extraRels: [['rIdX9', 'hyperlink', 'file:///C:/Windows/System32/calc.exe']] }));
+  };
+
+  it('import d’un modèle refusé sans confirmation (formats:pptx:import)', async () => {
+    await expect(app.call('documents.importTemplate', { sourcePath: withProgram(join(env.root, 'programme.pptx')), name: 'X' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: { activeContent: [expect.stringContaining('ppaction://program')] },
+    });
+    expect(await app.call('documents.listTemplates')).toEqual([]);
+  });
+});
+

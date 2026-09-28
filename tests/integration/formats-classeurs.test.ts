@@ -15,6 +15,7 @@ import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/document
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { editZip, readZipPart, setBookmarkText } from '../fixtures/formats/odf-builder';
 import { writeXlsx } from '../fixtures/imports/xlsx-builder';
+import { hex, ic, row, sheetXml, writeXlsxFile } from '../fixtures/formats/xlsx-files';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -196,3 +197,30 @@ describe('modèle de classeur ODF (.ods, .ots)', () => {
     expect((await app.call('documents.inspectFile', { sourcePath: target })).identifying).toEqual([]);
   });
 });
+
+describe('relance 1 de la mission 2 : essais de la revue par l’API (M2-L-1, M2-L-5)', () => {
+  const publishOnly = async (source: string, slots: string[]) => {
+    const t = await app.call('documents.importTemplate', { sourcePath: source, name: 'Essai', methodKey: NOTE_METHOD_KEY, typeKey: 'note', metadata: 'keep' });
+    await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: bindings.filter((b) => slots.includes(b.slot)) });
+    return { t, publish: () => app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id }) };
+  };
+
+  it('nom `_POS.` planté dans le modèle : retiré à la génération, aucune divergence proposée, projet intact (formats:xlsx:generate)', async () => {
+    const planted = `<definedName name="_POS.${hex('pos:objectif')}.1" hidden="1">'Note'!$B$1</definedName>`;
+    const source = writeXlsxFile(join(env.root, 'plante.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{objectif}}') + ic('B1', 'Budget supprimé'))), definedNames: planted });
+    const { t, publish } = await publishOnly(source, ['objectif']);
+    expect(t.versions[0]!.notices.join(' ')).toContain('Noms définis réservés à la relecture');
+    await publish();
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Tableau' });
+    const div = await app.call('documents.divergences', { documentId: g.document.item.id });
+    expect(div.divergences).toEqual([]);
+    expect((await app.call('projects.get', { id: projectId })).project.fields.objectif).toBe('Moderniser l’intranet');
+  });
+
+  it('ligne de total à formule sans valeur enregistrée sous la ligne de liste : publication refusée', async () => {
+    const source = writeXlsxFile(join(env.root, 'total.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{actions.titre}}')) + row(2, '<c r="B2"><f>COUNTA(A1:A1)</f></c>')) });
+    const { publish } = await publishOnly(source, ['actions']);
+    await expect(publish()).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('ne peut pas être publié') });
+  });
+});
+
