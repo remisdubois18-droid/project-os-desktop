@@ -623,3 +623,11 @@ traité).
 
 **Questions** : aucune nouvelle. Point pour la coordination (N, P-9) : manifeste des extensions à liste fixe (M2-L-3).
 
+## Mission 2 — relance 2
+
+### 2026-09-28T15:40Z — LIV-20260928-1545-L reçu
+- **LIV-20260928-1545-L reçu** le 2026-09-28 à 15:40Z : revue du moment C de la relance 1 (`609ac13`), quatre points à
+  corriger (M2R1-L-1 à M2R1-L-4), recommandés M2R1-L-5 à M2R1-L-8.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `105bd29`).
+- Reste à faire : M2R1-L-1 à M2R1-L-8.
+
