@@ -125,9 +125,180 @@ frontières (`scripts/check-boundaries.mjs` : le processus principal n'accepte a
 Format du protocole `docs/coordination/README.md` (ID stable `N-<n>`, statut exact `en attente d'une réponse`,
 session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut continuer).
 
+### N-1 — Brancher l'hôte isolé des extensions dans le processus principal
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit (voir le journal) — 2026-09-28T08:20Z
+- Session destinataire : session_01PxEk2xhamsWWerisv9LeeM
+- Question exacte : « Pouvez-vous ajouter à `src/main/main.ts` le branchement de l'hôte isolé des extensions : après la création de `BackendApp`, `const extensionHost = createExtensionHost();` puis `registerExtensionHost(b, extensionHost);`, et dans `will-quit`, `extensionHost.dispose();` (imports : `createExtensionHost` depuis `./extension-host`, `registerExtensionHost` depuis `../backend/modules/extensions/host-port`) ? »
+- Contexte : ADR-N2 (port d'hôte). `src/main/extension-host/**` et le port sont dans mes fichiers ; `main.ts` est en lecture seule. Frontières : `main` peut importer `backend` ; aucune dépendance externe nouvelle (seulement `electron` et `node:*`) ; `scripts/check-boundaries.mjs` et la construction ne changent pas (le préchargement du canal est écrit par l'hôte dans un dossier privé, empreinte contrôlée avant chaque chargement).
+- Options : (a) branchement tel quel (recommandé) ; (b) option d'injection dans `BackendAppOptions` (comme le coffre) — plus propre à terme, mais modifie `backend-app.ts`.
+- Bloqué : dans l'application assemblée, l'exécution d'une extension à code échoue explicitement (« aucun environnement isolé n'est branché ») tant que ce branchement manque ; le parcours positif n'est vérifié que par le harnais du chantier (`tests/e2e/extensions-host.spec.ts`).
+- Peut continuer : tout le reste (courtier, journal, installation, signature, interface, essais de sécurité par le harnais).
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### N-2 — Consigner les ADR N1 à N5 et mettre à jour la conception partagée
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit (voir le journal) — 2026-09-28T08:20Z
+- Session destinataire : session_01PxEk2xhamsWWerisv9LeeM
+- Question exacte : « Pouvez-vous consigner les ADR proposées N1 à N5 de cette fiche (`docs/ARCHITECTURE_DECISIONS.md`) et reporter leur état dans `docs/conception/EXTENSIONS_CODE.md` (§2 « État actuel », §5 lots X1 et X2), `docs/ARCHITECTURE.md` §7 et `docs/STATUS.md` ? »
+- Contexte : ces fichiers sont tenus par la coordination ; le lot X1 est rédigé ici.
+- Options : consigner telles quelles ; ou demander des corrections (je les reporte dans la fiche).
+- Bloqué : rien dans le code.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### N-3 — Exécuter le parcours positif dans le Cloud avec un utilisateur non root
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit (voir le journal) — 2026-09-28T08:20Z
+- Session destinataire : session_01PxEk2xhamsWWerisv9LeeM
+- Question exacte : « Acceptez-vous que la vérification du parcours positif et des essais de sécurité de l'hôte isolé soit rejouée au moment C avec un utilisateur non root (variable `POS_E2E_SANDBOX_USER=<utilisateur>` lue par `tests/e2e/extensions-host.spec.ts` ; sans elle, la spécification vérifie l'échec explicite en root avec `--no-sandbox`) ? »
+- Contexte : NOUVEAU-KLMN-6. Mesuré : un utilisateur non root du conteneur obtient un bac à sable Chromium actif (seccomp 2, espaces de noms). Le harnais commun `tests/e2e/app.ts` n'est pas modifié.
+- Options : (a) variable facultative, rejouée par la coordination ; (b) adapter le harnais commun (demande séparée).
+- Bloqué : rien ; la variable est facultative.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## ADR proposées
 
-(à rédiger par le chantier)
+Rédigées par le chantier N le 2026-09-28 (lot X1). **Nature : hypothèses techniques réversibles (agent)**, prises dans
+le cadre de R-17, R-29 (décision déléguée) et RC-01 à RC-04 ; la coordination les consigne. Aucune n'est une décision
+du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 44) le 2026-09-28, citées comme
+« mesuré ».
+
+### ADR-N1 — Isolation par plateforme : processus de rendu Chromium en bac à sable, vérifié avant chaque exécution
+
+- **Mécanisme retenu** : chaque exécution crée un **processus de rendu Chromium dédié** (fenêtre cachée,
+  `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, session **en mémoire** propre à l'exécution,
+  aucun stockage persistant, préchargement réduit au canal de messages). Le code de l'extension s'exécute dans un
+  **Worker** de ce processus dont les API réseau, de stockage et de création de contextes sont retirées avant le
+  chargement du code (couche « interpréteur sans API hôte », ADR-N2). Aucune dépendance nouvelle.
+- **Ce qui est la frontière** : le bac à sable du **système** appliqué par Chromium au processus de rendu, **pas**
+  l'interpréteur, **pas** le modèle de permissions de Node (jamais utilisé comme garantie,
+  https://nodejs.org/api/permissions.html).
+- **Vérification avant envoi du code** (sonde du processus principal, `src/main/extension-host/probe.ts`) : le code
+  n'est transmis qu'après une sonde positive du processus créé ; sinon le processus est détruit et l'exécution
+  **échoue explicitement** (`isolation_unavailable`), sans aucun repli.
+  - **Linux** : commutateur `--no-sandbox` absent **et**, dans `/proc/<pid>/status` du processus de rendu,
+    `Seccomp: 2` (filtre seccomp-bpf), `NoNewPrivs: 1`, `NSpid` imbriqué (espace de noms PID propre) **et**
+    `/proc/<pid>/ns/net` lisible et différent de celui du processus principal (espace de noms réseau propre).
+    Mesuré : en root avec `--no-sandbox` (harnais e2e du Cloud) → `Seccomp: 0`, `NSpid` simple, même espace réseau →
+    **non vérifié** ; en utilisateur non root sans `--no-sandbox` → `Seccomp: 2`, `NSpid: 855 4 1`, espace réseau
+    distinct → **vérifié**.
+  - **Windows** : `app.getAppMetrics()` du processus : `sandboxed === true` et niveau d'intégrité `untrusted` ou
+    `low`. **Plateforme non activée** tant que la recette Windows (X4) n'a pas exécuté le plan §4 : l'exécution y
+    échoue explicitement (« plateforme non activée »). Activation = une ligne de `PLATFORM_ACTIVATION`, après recette.
+  - **macOS** : non activée (aucune vérification possible ici).
+- **Ce qui est garanti sous Linux quand la sonde est positive** (garanties de Chromium, non réécrites ici) :
+  seccomp-bpf interdit au processus d'ouvrir un fichier par lui-même (accès au système de fichiers seulement par le
+  courtier de Chromium, limité à ses besoins), de créer une socket réseau et de lancer un programme ; espaces de noms
+  utilisateur, PID et réseau propres ; racine de fichiers vide. Le réseau que Chromium ferait **pour** la page
+  (fetch, WebSocket, WebRTC…) passe par le processus réseau : il est coupé par la session dédiée (toute requête
+  annulée par `webRequest`, mandataire injoignable, WebRTC limité aux flux mandatés, permissions refusées,
+  téléchargements, navigations, fenêtres et `webview` refusés) et par la politique de contenu (`connect-src 'none'`).
+- **Limites connues** (écrites, non résolues par X2) :
+  1. une faille du noyau ou de Chromium (évasion inconnue) n'est pas couverte ; mises à jour d'Electron requises ;
+  2. le bac à sable Linux exige les espaces de noms utilisateur non privilégiés ou le binaire `chrome-sandbox`
+     installé setuid ; sinon (et toujours en root), la sonde échoue : échec explicite ;
+  3. la coupure du réseau « pour la page » dépend de la configuration de la session (processus principal) ; elle est
+     testée (serveur local jamais atteint) mais pas prouvée pour toute API future de Chromium : toute nouvelle API
+     réseau exposée aux Workers doit être ajoutée à la liste retirée et au test ;
+  4. canaux auxiliaires (temps, mémoire) non traités ; un Worker peut consommer un cœur jusqu'à la limite de durée ;
+  5. la simulation d'une évasion **par du code natif** (plan §4, « droits du processus hôte ») n'est pas exécutée :
+     X2 vérifie les attributs de confinement du noyau (sonde) et les refus observables depuis le code JavaScript ;
+     l'essai natif relève de X4 (revue indépendante, recette Windows).
+- **Vérifiable dans le Cloud** : l'échec explicite (root, `--no-sandbox`) et, avec un utilisateur non root, le
+  parcours positif et les essais de sécurité JavaScript (voir « Critères »). **Seulement en recette Windows** : tout
+  ce qui concerne `win32` (non vérifié à ce jour).
+
+### ADR-N2 — Courtier de capacités, jetons, limites, arrêt et révocation
+
+- **Canal unique** : Worker ⇄ page d'amorçage (même processus isolé) ⇄ préchargement (monde isolé) ⇄ processus
+  principal (hôte) ⇄ courtier du backend. Le Worker ne voit que `pos.call(capacité, paramètres)` (promesse) ; toutes
+  les autres API sont retirées du Worker (`fetch`, `XMLHttpRequest`, `WebSocket`, `WebSocketStream`, `WebTransport`,
+  `EventSource`, `importScripts`, `Worker`, `SharedWorker`, `BroadcastChannel`, `indexedDB`, `caches`, `navigator`
+  réduit…). Ce retrait est une **défense supplémentaire**, pas la frontière (ADR-N1).
+- **Protocole** (JSON, version 1) : appel `{ v: 1, kind: 'call', seq, token, capability, params }` ; réponse
+  `{ kind: 'reply', seq, ok, data | error }` ; fin `{ kind: 'done', ok, result | error }`. Taille maximale d'un message
+  entrant 64 Kio, d'une réponse 1 Mio, d'un résultat final 256 Kio ; tout message mal formé arrête l'exécution.
+- **Jeton de capacité** : 32 octets aléatoires par exécution, connus du seul hôte et du courtier ; chaque appel porte le
+  jeton ; le courtier le compare à l'exécution **active** ; un jeton d'une exécution terminée, arrêtée ou révoquée est
+  refusé et tracé (rejeu).
+- **Vérification à chaque appel** (jamais mise en cache) : capacité connue du catalogue (ADR-N3), permission accordée
+  et non retirée **relue en base à chaque appel**, portée (projet, types d'objets). Les lectures passent par le
+  dispatcher (`ctx.app.call`) : le contrôle d'accès du compte (chantier K) s'applique aussi ; un refus `FORBIDDEN` y est
+  rendu tel quel.
+- **Journal** : chaque exécution (`extension_runs`) et chaque appel, accepté ou refusé (`extension_calls` : capacité,
+  cible, résultat, motif) ; événements `extensions.*` de l'historique pour l'installation, l'accord, le retrait,
+  l'exécution et son issue.
+- **Limites par défaut** (réversibles) : durée 10 s ; mémoire du processus 256 Mio (relevée toutes les 200 ms, et
+  arrêt de Chromium en cas d'épuisement) ; 50 messages par seconde ; 500 appels par exécution ; 8 appels en attente.
+  Dépassement → processus arrêté, issue `limit`, application utilisable.
+- **Arrêt et révocation** : retirer une permission, désactiver ou désinstaller l'extension, ou « Arrêter » détruit le
+  processus des exécutions en cours et invalide leurs jetons ; les appels déjà en vol reçoivent un refus.
+- **Branchement** : le backend ne dépend pas d'Electron ; il reçoit un **port d'hôte** (`registerExtensionHost(app,
+  host)`, fichier du module Extensions). Sans hôte branché (tests, backend seul, application non encore câblée),
+  l'exécution échoue explicitement (« aucun environnement isolé »). Demande N-1.
+
+### ADR-N3 — Catalogue des permissions et manifeste étendu de façon additive
+
+- **Manifeste** `project-os/extension` **v1, champs ajoutés facultatifs** (une extension déclarative reste valide et
+  inchangée ; une version antérieure du logiciel refuse les nouveaux champs comme « inconnus », ce qui est sûr) :
+  `execution: { entry: "code/main.js", sha256: "<64 hex>", api: 1 }`. Seul ce fichier `.js`, sous `code/`, déclaré avec
+  son empreinte, est accepté dans l'archive ; tout autre exécutable reste refusé.
+- **Signature** : fichier `extension.sig` à la racine (ADR-N4), seul fichier non déclaré admis.
+- **Catalogue** (`src/core/extensions/permissions.ts`) : identifiants stables ; X2 rend **disponible** la seule
+  permission `data.read` (lire un projet choisi, ou tous les projets de l'espace, restreinte si on le souhaite à des
+  types d'objets) donnant les capacités `projects.get`, `items.list`, `items.get` ; **connues mais non disponibles**
+  (constat bloquant « prévue, pas encore disponible ») : `data.write`, `files.choose`, `network.hosts`, `ui.panel`,
+  `schedule` (lot X3) ; toute autre : bloquante. Une extension **déclarative** qui demande une permission reste refusée
+  comme aujourd'hui.
+- **Accord** (R-29, avant les comptes de K) : le **propriétaire de l'espace** (profil local) accorde explicitement
+  chaque permission avec sa portée à l'installation, ou plus tard ; il peut la retirer ; tout est tracé. Une mise à
+  jour qui demande une permission nouvelle ne reçoit **rien** automatiquement (aucune élévation silencieuse) : elle
+  s'exécute avec les permissions déjà accordées. Le plafond administrateur et l'accord « poste » séparés, puis
+  l'octroi par rôles, reprennent le modèle de portée de K au lot X3.
+- **Capacités des méthodes `extensions.*` (RC-03)** : déduites des méthodes d'API ; rien n'est déclaré ailleurs.
+
+### ADR-N4 — Signature : identité et intégrité, jamais une autorisation
+
+- **Format** `extension.sig` (JSON) : `{ format: "project-os/extension-signature", formatVersion: 1, algorithm:
+  "ed25519", publisher, publicKey (SPKI DER en base64), signature (base64) }`. **Contenu signé** : les octets exacts de
+  `extension.json`, qui portent l'empreinte SHA-256 de chaque fichier (contributions et code) ; le contrôle d'archive
+  existant garantit que tout fichier est déclaré et conforme. Ed25519 par `node:crypto` (aucune dépendance).
+- **Identité affichée** : nom déclaré par l'éditeur **et** empreinte de sa clé (SHA-256 de la clé publique) ; seule
+  l'empreinte est vérifiée (pas d'autorité de certification : limite écrite, conforme à R-29 « aucun certificat
+  commercial obligatoire »).
+- **Issues** : `valid` (vérifiée, affichée) ; `invalid` (signature fausse, format illisible) → **refus** ; `unsigned` →
+  installation seulement sur **consentement explicite** (`acceptUnsigned`), extension marquée « non vérifiée »,
+  toujours isolée ; paquet altéré (empreinte d'un fichier, fichier non déclaré) → **refus** (contrôle existant).
+- **Politique d'espace** (`extensions.setPolicy`, propriétaire de l'espace) : `requireSignature` (non signée →
+  refus) ; `approvedPublishers` (empreintes ; une liste non vide refuse les autres éditeurs). Une mise à jour signée
+  par une **autre clé** que la version installée est refusée (changement d'éditeur non silencieux).
+- La signature ne remplace ni l'isolation ni les permissions, toujours vérifiées.
+
+### ADR-N5 — Évaluation des composants et de leurs licences
+
+| Composant | Licence | Rôle envisagé | Décision |
+|---|---|---|---|
+| Electron / Chromium (bac à sable de rendu) | MIT (Electron), BSD-3-Clause et autres (Chromium, déjà diffusé) | Frontière de sécurité par le système | **Retenu** (déjà une dépendance ; aucune nouvelle licence) |
+| `node:crypto` Ed25519 | MIT (Node, embarqué dans Electron) | Vérification des signatures | **Retenu** |
+| QuickJS / `quickjs-emscripten` (moteur JavaScript en WebAssembly) | MIT / MIT | Interpréteur sans aucune API, dans le processus isolé | **Évalué, non adopté en X2** (dépendance nouvelle, revue et `DEPENDENCIES.md` par la coordination) ; candidat pour durcir l'interpréteur au lot X3/X4 |
+| SES / Hardened JavaScript | Apache-2.0 | Confinement dans un même contexte | Non retenu comme frontière ; défense supplémentaire possible |
+| `isolated-vm` | ISC | Isolat V8 dans le processus Node | **Refusé** : module natif dans un processus Node non confiné |
+| `vm2` | MIT | Bac à sable Node | **Refusé** : projet arrêté, failles d'évasion critiques publiées |
+| `node:vm`, modèle de permissions de Node | MIT | — | **Refusés comme frontière** (documentation officielle : pas un mécanisme de sécurité) |
+| AppContainer Windows par module natif | — | Isolation Windows dédiée | Non retenu en X2 (code natif) ; à réévaluer après la recette Windows |
+
+Conséquence : **aucune dépendance nouvelle** en X2 ; `npm run licenses` inchangé.
 
 ## Journal
 
