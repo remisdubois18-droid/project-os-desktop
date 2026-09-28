@@ -171,6 +171,14 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   (`isLoopbackHost`, M ; `isLiteralLoopback` de K la rejoindra) et classification d'une adresse IP (`addresses.ts`, N ;
   `checkBoundAddress` de K la réutilisera). Réserves : M2R2-K-1 (tests), M2R2-K-3 (limite à écrire), M2R2-K-4 (jeton
   d'accord au porteur : signal pour M, défense en profondeur).
+- **M** (relance 3 de la mission 2, tête `99d7be8`) : revue `revues/2026-09-28-moment-C-mission2r3-M.md` : « intégrable
+  avec réserves écrites » ; M2R2-M-1 à M2R2-M-4 et règle `*.localhost` faits et prouvés (46 essais ; 19 mutations sur
+  19 détectées, 18 par un test de M) ; aucun chevauchement ; `npm run verify` vert sur la fusion (1 133 tests, 59 e2e) ;
+  fusion avec K vert (`check`, 1 141). **Intégré** `720cbd9`. Décision de la coordination (réversible, suite de R-31) :
+  M2R3-M-4, donnée supprimée par la conservation pendant son envoi : résultat non conservé (règle uniforme avec
+  M2R2-M-3). Réserves (relance 4) : M2R3-M-1 (repère d'accord inconnu donnant « permis », latent), M2R3-M-2 (taille
+  « envoyée » inexacte dans la trace d'un envoi arrêté), M2R3-M-3 (test « refus puis nouvel accord »), M2R3-M-5
+  (libellé neutre), jeton d'accord lié au compte émetteur (M2R2-K-4).
 
 ## Non vérifié
 
