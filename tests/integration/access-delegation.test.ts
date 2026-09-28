@@ -155,7 +155,7 @@ describe('cible fournie par un module (K-3), liste filtrée (K-4), fichiers, lim
     await expect(app.call('meetings.removeAgendaPoint', { id: '01990000-0000-7000-8000-00000000000a' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     // Bêta : refusé ; identifiant inconnu de tout module : règle prudente (espace), refusé.
     const e = await forbidden(app.call('meetings.removeAgendaPoint', { id: '01990000-0000-7000-8000-00000000000b' }));
-    expect(e.message).toContain('le projet « (projet non visible) »');
+    expect(e.message).toContain('le projet « Bêta »');
     const u = await forbidden(app.call('meetings.removeAgendaPoint', { id: '01990000-0000-7000-8000-00000000000c' }));
     expect(u.message).toContain('élément introuvable');
   });
