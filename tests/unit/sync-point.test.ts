@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { checkPointEndpoint, plainLocalhostTarget, POINT_HTTPS_REQUIRED } from '../../src/backend/modules/sync/service';
-import { checkBoundAddress, pruneFailures } from '../../src/backend/sync-server/server';
+import { classifyAddress } from '../../src/core/extensions/addresses';
+import { checkBoundAddress, checkServerOptions, listenHost, pruneFailures } from '../../src/backend/sync-server/server';
 import { receive, tick } from '../../src/core/sync';
 
 describe('adresse du point', () => {
@@ -58,6 +59,31 @@ describe('processus du point', () => {
     expect(checkBoundAddress('192.0.2.2', false)).toMatch(/sans HTTPS refusée/);
     expect(checkBoundAddress('0.0.0.0', false)).toMatch(/sans HTTPS refusée/);
     expect(checkBoundAddress('192.0.2.2', true)).toBeNull();
+  });
+
+  it('M2R4-K-1 (essai Y2) : sans TLS, adresse liée acceptée si et seulement si addresses.ts la classe « loopback »', () => {
+    for (const x of ['10.0.0.1', '192.168.1.10', '8.8.8.8', 'fe80::1', 'fd00::1', '169.254.169.254', '100.64.0.1']) {
+      expect(checkBoundAddress(x, false), x).toMatch(/sans HTTPS refusée/);
+    }
+    const addresses = ['127.0.0.1', '127.0.0.2', '127.255.255.254', '::1', '0:0:0:0:0:0:0:1', '::ffff:127.0.0.1', '::ffff:7f00:1', '0.0.0.0', '::', '10.0.0.1', '172.16.0.1', '192.168.1.10', '100.64.0.1', '169.254.169.254', 'fe80::1', 'fe80::1%eth0', 'fd00::1', '8.8.8.8', '2a00:1450::1', '192.0.2.2', '::ffff:192.0.2.2', '::ffff:10.0.0.1', 'localhost', '', '127.0.0.1%lo'];
+    for (const x of addresses) {
+      expect(checkBoundAddress(x, false) === null, x).toBe(classifyAddress(x) === 'loopback');
+      expect(checkBoundAddress(x, true), x).toBeNull();
+    }
+    for (const x of ['127.0.0.1', '::1', '0:0:0:0:0:0:0:1', '::ffff:7f00:1']) expect(checkBoundAddress(x, false), x).toBeNull();
+  });
+
+  it('M2R4-K-2 : sans TLS, localhost → 127.0.0.1, [::1] → ::1 ; tout hôte qui n’est ni localhost ni une adresse IP littérale refusé avant l’écoute', () => {
+    expect(listenHost('LocalHost', false)).toBe('127.0.0.1');
+    expect(listenHost('[::1]', false)).toBe('::1');
+    expect(listenHost('[::1]', true)).toBe('[::1]');
+    expect(listenHost('127.0.0.1', false)).toBe('127.0.0.1');
+    const token = 'jeton-du-point-0123456789-abcdef';
+    for (const host of ['localhost', '127.0.0.1', '127.8.9.10', '::1', '[::1]']) expect(() => checkServerOptions({ token, host }), host).not.toThrow();
+    for (const host of ['127.300.0.1', '127.0.0.08']) {
+      expect(() => checkServerOptions({ token, host }), host).toThrow(/ni une adresse IP|adresse IP de ce poste écrite en chiffres/);
+      expect(() => checkServerOptions({ token, host, tls: { cert: 'c', key: 'k' } }), host).not.toThrow();
+    }
   });
 });
 
