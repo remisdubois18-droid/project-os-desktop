@@ -15,6 +15,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
+import { isIP } from 'node:net';
 import { classifyAddress } from '../../core/extensions/addresses';
 import { isLoopbackHost } from '../../core/providers/endpoint';
 import { SYNC_PROTOCOL } from '../../core/sync';
@@ -52,6 +53,11 @@ export function checkServerOptions(opts: SyncServerOptions): void {
   if (!isLoopbackHost(host) && !opts.tls) {
     throw new SyncServerConfigError(`Écoute sur « ${host} » sans HTTPS refusée : hors de la boucle locale, fournissez un certificat et une clé (la liaison n’est jamais en clair).`);
   }
+  // Sans TLS, aucun nom n'est envoyé au résolveur (M2R4-K-2) : seulement `localhost` (écouté sur 127.0.0.1) ou une
+  // adresse IP littérale.
+  if (!opts.tls && host.toLowerCase() !== 'localhost' && isIP(listenHost(host, false)) === 0) {
+    throw new SyncServerConfigError(`Écoute sur « ${host} » refusée : sans HTTPS, indiquez localhost ou une adresse IP de ce poste écrite en chiffres (127.0.0.1 ou ::1).`);
+  }
 }
 
 function send(res: ServerResponse, status: number, body: Record<string, unknown>): void {
@@ -72,10 +78,13 @@ export function checkBoundAddress(address: string, tls: boolean): string | null 
 
 /**
  * Adresse d'écoute (décision M2R3-K-3) : sans TLS, `localhost` n'est jamais résolu, le point écoute sur `127.0.0.1`,
- * l'adresse que le poste contacte (`plainLocalhostTarget`). Toute autre valeur est rendue telle quelle.
+ * l'adresse que le poste contacte (`plainLocalhostTarget`) ; une adresse IPv6 entre crochets (`[::1]`) est ramenée à
+ * sa forme littérale (`::1`, M2R4-K-2). Toute autre valeur est rendue telle quelle.
  */
 export function listenHost(host: string, tls: boolean): string {
-  return !tls && host.toLowerCase() === 'localhost' ? '127.0.0.1' : host;
+  if (tls) return host;
+  if (host.toLowerCase() === 'localhost') return '127.0.0.1';
+  return host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
 }
 
 /** Limiteur purgé (revue M2-K-10) : ne garde que les adresses qui ont des échecs dans la fenêtre. */

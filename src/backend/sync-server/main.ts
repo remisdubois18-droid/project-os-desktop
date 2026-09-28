@@ -26,6 +26,11 @@ function main(): void {
     process.exit(2);
   }
   delete process.env.POS_SYNC_TOKEN;
+  // Écoute impossible (adresse absente de ce poste, IPv6 indisponible, port pris) : message lisible, sortie 2 (M2R4-K-2).
+  server.on('error', (e: NodeJS.ErrnoException) => {
+    process.stderr.write(`Écoute impossible sur « ${host} » (${e.code ?? 'erreur'}) : vérifiez l’adresse et le port du point.\n`);
+    process.exit(2);
+  });
   server.listen(Number(env.POS_SYNC_PORT || 0), listenHost(host, !!(certPath && keyPath)), () => {
     const addr = server.address();
     const bound = typeof addr === 'object' && addr ? checkBoundAddress(addr.address, !!(certPath && keyPath)) : 'Adresse d’écoute inconnue.';

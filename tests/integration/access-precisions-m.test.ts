@@ -5,6 +5,7 @@
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ACCESS_RULES } from '../../src/backend/modules/access/service';
+import { catalogEntries } from '../../src/core/access';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { PosError } from '../../src/core/contracts/errors';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -82,6 +83,17 @@ describe('précisions des méthodes de M', () => {
     // Une méthode ajoutée plus tard par un autre chantier resterait protégée (règle par défaut) : signalée, jamais un échec.
     if (defaults.length) console.info(`[access] sous la règle par défaut : ${defaults.join(', ')}`);
     expect(ACCESS_RULES.get('recordings.extractActions')?.status).toBe('precise');
+  });
+
+  it('texte de portée de l’extraction (M2R4-K-4) : elle demande aussi une permission d’assistant sur le projet', () => {
+    const entries = catalogEntries(ACCESS_RULES as never);
+    for (const method of ['recordings.previewExtraction', 'recordings.extractActions']) {
+      const text = entries.find((e) => e.method === method)!.scopeText;
+      expect(text, method).toContain('« Préparer une demande à un assistant »');
+      expect(text, method).toContain('« Envoyer une demande à un assistant »');
+      expect(text, method).toContain('sur le projet');
+    }
+    expect(entries.find((e) => e.method === 'recordings.transcribe')!.scopeText).not.toContain('assistant');
   });
 
   it('sur les API réelles : lecture d’Alpha → demandes d’Alpha seulement ; configurer un fournisseur exige l’administration', async () => {

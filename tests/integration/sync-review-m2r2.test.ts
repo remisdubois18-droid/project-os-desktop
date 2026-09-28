@@ -123,15 +123,67 @@ describe('M2R2-K-1 : appels du serveur et de son entrée', () => {
        dns.lookup = function (h, o, cb) { if (typeof o === 'function') { cb = o; o = {}; }
          if (String(h).toLowerCase() === 'localhost') return o && o.all ? cb(null, [{ address: '192.0.2.2', family: 4 }]) : cb(null, '192.0.2.2', 4);
          return orig.call(dns, h, o, cb); };`,
-      true,
+      '127.0.0.1',
     );
     expect(res.output).toMatch(/LISTENING \d+/);
     expect(res.status).toBe(401);
   });
 });
 
+/**
+ * Module préchargé qui signale toute demande de résolution d'un **nom** (sans la détourner). Node passe aussi les
+ * littéraux IP par `dns.lookup`, qui les rend sans interroger le résolveur : ils ne sont pas comptés.
+ */
+const LOOKUP_SPY = `const dns = require('node:dns'); const net = require('node:net'); const orig = dns.lookup;
+  dns.lookup = function (h, ...rest) { if (net.isIP(String(h)) === 0) process.stderr.write('LOOKUP ' + h + '\\n'); return orig.call(dns, h, ...rest); };`;
+
+/** Vrai si ce poste sait écouter sur la boucle IPv6. */
+async function hasIpv6Loopback(): Promise<boolean> {
+  const s = createServer();
+  return new Promise((done) => {
+    s.once('error', () => done(false));
+    s.listen(0, '::1', () => s.close(() => done(true)));
+  });
+}
+
+describe('M2R4-K-2 : hôte d’écoute du point sans TLS', () => {
+  it('127.300.0.1 et 127.0.0.08 refusés avant l’écoute, sans appel au résolveur, message lisible, sortie 2', async () => {
+    for (const host of ['127.300.0.1', '127.0.0.08']) {
+      const res = await runMain({ POS_SYNC_HOST: host }, LOOKUP_SPY);
+      expect(res.code, host).toBe(2);
+      expect(res.output, host).toMatch(/adresse IP de ce poste écrite en chiffres/);
+      expect(res.output, host).not.toMatch(/LOOKUP|\n\s+at /);
+    }
+  });
+
+  it('[::1] : écouté sur ::1 (poste avec IPv6) ; sinon message lisible, sortie 2, sans résolution ni pile d’appels', async () => {
+    const v6 = await hasIpv6Loopback();
+    const res = await runMain({ POS_SYNC_HOST: '[::1]' }, LOOKUP_SPY, v6 ? '[::1]' : false);
+    expect(res.output).not.toMatch(/LOOKUP|\n\s+at /);
+    if (v6) {
+      expect(res.output).toMatch(/LISTENING \d+/);
+      expect(res.status).toBe(401);
+    } else {
+      console.info('[sync] boucle IPv6 absente : cas « ::1 sans IPv6 » vérifié');
+      expect(res.code).toBe(2);
+      expect(res.output).toMatch(/Écoute impossible sur « \[::1\] » \((EAFNOSUPPORT|EADDRNOTAVAIL)\)/);
+    }
+  });
+
+  it('::1 sans IPv6 : message lisible, sortie 2 (ignoré si ce poste écoute en IPv6)', async () => {
+    if (await hasIpv6Loopback()) {
+      console.info('[sync] boucle IPv6 présente : cas « ::1 sans IPv6 » sans objet ici');
+      return;
+    }
+    const res = await runMain({ POS_SYNC_HOST: '::1' }, LOOKUP_SPY);
+    expect(res.code).toBe(2);
+    expect(res.output).toMatch(/Écoute impossible sur « ::1 »/);
+    expect(res.output).not.toMatch(/\n\s+at |Unhandled/);
+  });
+});
+
 /** Lance l'entrée du point avec un module préchargé ; `probe` : interroge 127.0.0.1 sur le port annoncé. */
-async function runMain(extraEnv: Record<string, string>, preload: string, probe = false): Promise<{ code: number | null; output: string; status?: number }> {
+async function runMain(extraEnv: Record<string, string>, preload: string, probe: false | string = false): Promise<{ code: number | null; output: string; status?: number }> {
   const dir = mkdtempSync(join(tmpdir(), 'pos-sync-main-'));
   try {
     const script = join(dir, 'main.cjs');
@@ -153,7 +205,7 @@ async function runMain(extraEnv: Record<string, string>, preload: string, probe 
           };
           if (!probe) finish();
           else
-            fetch(`http://127.0.0.1:${m[1]}/v1/health`).then(
+            fetch(`http://${probe}:${m[1]}/v1/health`).then(
               (r) => finish(r.status),
               () => finish(-1),
             );

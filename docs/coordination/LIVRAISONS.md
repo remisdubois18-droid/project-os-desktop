@@ -834,3 +834,43 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_0147Wu1uzM3pMRfpSZf7rE1s`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T19:18:50.267968403Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1930-L — Relance 4 de la mission 2 de L
+- Expéditeur : coordination. Destinataire : `session_01WV9zLd5KwnconcqgEiE3gR`, branche `claude/chantier-l-formats`.
+- Objet : revue de la relance 3 (`revues/2026-09-28-moment-C-mission2r3-L.md`, « à corriger ») ; préalables M2R3-L-1
+  (parties binaires lues comme XML), M2R3-L-2 (exclusion des images, casse Unicode), M2R3-L-3 (contenu actif repéré
+  par relation et type) ; recommandés M2R3-L-5 à M2R3-L-7, M2R3-L-9, EC-49. Base : `a5ba245`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_018eWZtfVH18HQPaZ95bBCTy`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T19:28:20.747486831Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1945-K — Relance 5 de K intégrée ; relance 6 (dernière) de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01TsxmU9TyRUTBy3aQdZaDYk`, branche `claude/chantier-k-collaboration`.
+- Objet : relance 5 intégrée (fusion `1b36e99`, revue `revues/2026-09-28-moment-C-mission2r5-K.md`) ; réserve mineure
+  M2R5-K-1 (test du gestionnaire d'erreur indépendant du poste) ; M2R5-K-2 facultatif ; bilan de la mission 2 pour la
+  clôture. Base : `108b637`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01Eo1A9NeKxvHa4sGVyuQRVs`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T19:46:04.728247800Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-2015-N — Relance 4 de N intégrée ; relance 5 (dernière) de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : relance 4 intégrée (fusion `dd14b9d`, revue `revues/2026-09-28-moment-C-mission2r4-N.md`) ; réserves mineures
+  M2R4-N-1 (motif contournable par `RegExp.prototype.exec`, fiche inexacte) et M2R4-N-2 (tests) ; M2R4-N-3 au choix ;
+  bilan de la mission 2 pour la clôture. Base : `cdc59c5`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_011vtd4QF4hgeWxzMmWaukuB`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T20:14:16.480889676Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-2030-M — Relance 6 de M intégrée ; complément de clôture de la mission 2
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : relance 6 intégrée (fusion `615d1a2`, revue `revues/2026-09-28-moment-C-mission2r6-M.md`) ; mission 2 proposée
+  à la clôture ; réserves de rédaction M2R6-M-1 (bilan, essai E45a en test), M2R6-M-2 (bilan), M2R6-M-3 (cause de
+  « fichier audio introuvable » ou commentaire du contrat). Base : `b4aaa31`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_019fQdU9eeeeMXXtXtH7UN2o`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T20:27:07.639101483Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
