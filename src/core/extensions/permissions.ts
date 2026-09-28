@@ -175,6 +175,8 @@ export const NETWORK_REQUEST_BODY_MAX_BYTES = 32 * 1024;
  * des messages de l'hôte (64 Kio). Refus clair par le code d'appel du processus isolé AVANT l'envoi, et par le courtier.
  */
 export const CALL_PARAMS_MAX_BYTES = 48 * 1024;
+/** Longueur maximale d'un nom de capacité (contrôlée avant l'envoi et par le courtier). */
+export const CAPABILITY_NAME_MAX = 64;
 export const NETWORK_RESPONSE_MAX_BYTES = 512 * 1024;
 export const NETWORK_TIMEOUT_MS = 8_000;
 
