@@ -57,6 +57,11 @@ export const accessModule: BackendModule = {
     if (!session || session.isClosed) return;
     const svc = accessService(session);
     if (!svc.isTeam()) return;
-    svc.check(call.method, call.params, ctx.app.profile());
+    svc.check(call.method, call.params, ctx.app.profile(), ctx.app.modules);
+  },
+  filterApiResult: (ctx) => (call, result) => {
+    const session = ctx.app.currentSession;
+    if (!session || session.isClosed) return result;
+    return accessService(session).filterResult(call.method, result, ctx.app.profile());
   },
 };
