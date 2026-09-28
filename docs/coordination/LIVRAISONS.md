@@ -5,7 +5,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 
 ## Sessions et branches
 
-| Chantier | Session | Branche | État au 2026-09-27T02:45Z |
+| Chantier | Session | Branche | État (dernière mise à jour : 2026-09-28T07:50Z) |
 |---|---|---|---|
 | Coordination | `session_01DicSTsgHcvBZyier39WbgU` | `claude/cool-curie-c6snmd` | active |
 | A — résilience | `session_01TRU6Auo2sqLsqeBwzjPvMs` | `claude/chantier-a-resilience` | intégré le 2026-09-26 ; relance (6 commits, `82bbcd4` → `dada806`) intégrée le 2026-09-27 (`61a746a`), après signalement à 01:25Z ; clos |
@@ -19,6 +19,10 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | CTRL — contrôle des chevauchements | `session_01BSSctPtZnNSbC9rsWRW8X1` | `claude/youthful-brown-6f5hvz` | intégré (`11e8e3a`) ; clos ; registre et procédure adoptés par la coordination |
 | I — extensions | `session_01ANMFnwm1563gqy1ZdHoxgW` | `claude/chantier-i-extensions` | lancé le 2026-09-27 à 02:40:00Z (vague 6) |
 | J — connecteurs | `session_01TmewG1KrtoHLBsLMRLpV79` | `claude/chantier-j-connecteurs` | lancé le 2026-09-27 à 02:40:01Z (vague 6) |
+| K — collaboration | `session_01TsxmU9TyRUTBy3aQdZaDYk` | `claude/chantier-k-collaboration` | lancé le 2026-09-28 à 07:47:47Z (moment A du 2026-09-28, base `ecc747c`) |
+| L — formats | `session_01WV9zLd5KwnconcqgEiE3gR` | `claude/chantier-l-formats` | lancé le 2026-09-28 à 07:47:59Z (moment A du 2026-09-28, base `ecc747c`) |
+| M — fournisseurs | `session_015EgUvDUdQDKJrC8snxCeFb` | `claude/chantier-m-fournisseurs` | lancé le 2026-09-28 à 07:48:12Z (moment A du 2026-09-28, base `ecc747c`) |
+| N — extensions à code | `session_01PxEk2xhamsWWerisv9LeeM` | `claude/chantier-n-extensions-code` | lancé le 2026-09-28 à 07:48:24Z (moment A du 2026-09-28, base `ecc747c`) |
 
 ## Registre
 
@@ -452,3 +456,28 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-27T08:38:26.572500342Z`,
   `session_id = cse_01ANMFnwm1563gqy1ZdHoxgW`.
 - Résultat : **livrée**. Accusé de réception : **reçu** (fiche I : notification 08:38:26Z, accusé écrit à 08:38:48Z ; commit `cff2f09`, 2026-09-27T08:38:48Z, fiche seule, intégré).
+
+### LIV-20260928-0746-K, -L, -M, -N — Messages initiaux des chantiers K, L, M et N
+- Expéditeur : coordination. Destinataires : `session_01TsxmU9TyRUTBy3aQdZaDYk` (K, branche `claude/chantier-k-collaboration`), `session_01WV9zLd5KwnconcqgEiE3gR` (L, branche
+  `claude/chantier-l-formats`), `session_015EgUvDUdQDKJrC8snxCeFb` (M, branche `claude/chantier-m-fournisseurs`), `session_01PxEk2xhamsWWerisv9LeeM` (N, branche `claude/chantier-n-extensions-code`).
+- Préalable : moment A de la procédure de contrôle (contrôles automatiques statique et ciblés K, L, M, N sans constat ;
+  revue indépendante « chevauchement à résoudre » (NOUVEAU-KLMN-1 à 14) puis contre-revue « à corriger avant
+  lancement » (CR-1 à CR-3), traitées dans `ecc747c` ; `docs/chantiers/controle/revue-2026-09-28-moment-A-KLMN.md`),
+  base `ecc747c` vérifiée (`npm run verify` : 744 tests dont 4 ignorés, 50 e2e).
+- Mécanisme : `create_session` avec message initial (texte complet dans l'historique de la session de coordination ;
+  modèle commun : lecture de `CLAUDE.md`, des règles communes, de la fiche et du protocole ; fichiers attribués
+  seulement ; demandes dans la fiche ; aucune question bloquante ; aucun compte réel, identifiant, déploiement payant
+  ni donnée réelle ; RC-01 à RC-04 ; réutilisation ; `npm run verify` ; journal commençant par « LIV-20260928-0746-<X>
+  reçu » ; compte rendu final ; puis la mission propre à chaque chantier, reprise de sa fiche) ; révision source
+  `ecc747c79e0dc53c57e644176f6fd66bfd0c7459`, branche de sortie imposée.
+- Premier essai (07:46:39Z à 07:47:12Z, sessions `session_01FgQ8dntD3VzkMduR9JSnMg`, `session_01NcGN1AzK2eiPYoEWsKVbYz`,
+  `session_01LnEi35eAev5mrzBP4Xx8DX`, `session_01Ez951Rm63YNRwEfPA7VTxk`) : **échec d'initialisation**
+  (`last_init_error` : `ref_not_found`, non récupérable) — la révision source avait été donnée sous forme courte
+  (`ecc747c`) ; aucun message reçu, aucune branche créée. Relancées aussitôt avec le SHA complet.
+- Preuve (`get_session`, 07:48Z) : K `SESSION_STATUS_RUNNING`, branche courante `claude/chantier-k-collaboration` (tâche « Running find
+  src/backend/modules/access … ») ; L `SESSION_STATUS_RUNNING`, branche courante `claude/chantier-l-formats` (« Log receipt, push, list
+  documents module files ») ; M `SESSION_STATUS_RUNNING`, branche courante `claude/chantier-m-fournisseurs` (« Fetching branches and showing
+  status ») ; N `SESSION_STATUS_RUNNING`, branche courante `claude/chantier-n-extensions-code` (« Checking git state and fetching base
+  branch »).
+- Résultat : **livrées** (K, L, M, N). Accusé de réception : à constater dans chaque fiche (« LIV-20260928-0746-<X>
+  reçu »).
