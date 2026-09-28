@@ -1,0 +1,734 @@
+/**
+ * Service du module « access » (chantier K, UC-36) : mode d'équipe, comptes, rôles, attributions, compte choisi sur le
+ * poste, décision d'accès et audit. Toute écriture passe par `tx()` et `record()` (historique en ajout seul) ; chaque
+ * refus est tracé (`access.denied`). Aucun secret ni empreinte d'authentification n'est stocké dans l'espace.
+ *
+ * Limite écrite : sans point de synchronisation (lot C3), le contrôle est local ; il ne protège pas contre une personne
+ * qui accède directement aux fichiers de l'espace, et le choix du compte n'est pas authentifié.
+ */
+import { API_MODULE_PARAMS } from '../../../core/contracts/api';
+import type {
+  AccessAccount,
+  AccessAssignment,
+  AccessPermission,
+  AccessRole,
+  AccessStatus,
+  AssignmentScope,
+  EffectivePermissions,
+} from '../../../core/contracts/api/access';
+import type { Actor, FieldValues } from '../../../core/contracts/entities';
+import { PosError, type Issue } from '../../../core/contracts/errors';
+import {
+  ACCESS_GROUPS,
+  MANAGE_CAPABILITY,
+  WORKSPACE_TARGET,
+  buildRules,
+  decide,
+  effectiveCapability,
+  findPreset,
+  permissionText,
+  resolveTarget,
+  scopeText,
+  type AccessState,
+  type CallTarget,
+  type CapabilityRule,
+  type TargetLookup,
+} from '../../../core/access';
+import { newId } from '../../../core/domain/ids';
+import type { WorkspaceSession } from '../../workspace/session';
+
+/** Règles de toutes les méthodes connues (catalogue déduit, RC-03), calculées une fois. */
+export const ACCESS_RULES: Map<string, CapabilityRule> = buildRules(API_MODULE_PARAMS);
+
+export const LIMIT_NOTICE =
+  'Contrôle local : il guide chaque membre et trace les refus, mais il ne protège pas contre une personne qui accède directement aux fichiers de l’espace. Le choix du compte sur ce poste n’est pas authentifié : l’autorité viendra du point de synchronisation (lot C3).';
+
+/** Délai pendant lequel un refus identique n'est pas réinscrit (le suivant indique le nombre de répétitions). */
+const DENIAL_REPEAT_MS = 60_000;
+
+interface AccountRow {
+  id: string;
+  name: string;
+  active: number;
+  note: string;
+  created_at: string;
+  created_by: string;
+  rev: number;
+}
+interface RoleRow {
+  id: string;
+  name: string;
+  description: string;
+  permissions: string;
+  from_preset: string | null;
+  created_at: string;
+  rev: number;
+}
+interface AssignmentRow {
+  id: string;
+  account_id: string;
+  role_id: string;
+  scope_kind: 'workspace' | 'project';
+  project_id: string;
+  created_at: string;
+  created_by: string;
+}
+
+const toAccount = (r: AccountRow): AccessAccount => ({
+  id: r.id,
+  name: r.name,
+  active: r.active === 1,
+  note: r.note,
+  createdAt: r.created_at,
+  createdBy: r.created_by,
+  rev: r.rev,
+});
+const toRole = (r: RoleRow): AccessRole => ({
+  id: r.id,
+  name: r.name,
+  description: r.description,
+  permissions: JSON.parse(r.permissions) as AccessPermission[],
+  fromPreset: r.from_preset,
+  createdAt: r.created_at,
+  rev: r.rev,
+});
+const toAssignment = (r: AssignmentRow): AccessAssignment => ({
+  id: r.id,
+  accountId: r.account_id,
+  roleId: r.role_id,
+  scope: r.scope_kind === 'workspace' ? { kind: 'workspace' } : { kind: 'project', projectId: r.project_id },
+  createdAt: r.created_at,
+  createdBy: r.created_by,
+});
+
+const same = (a: string, b: string) => a.localeCompare(b, 'fr', { sensitivity: 'base' }) === 0;
+
+export class AccessService {
+  private state: AccessState | null = null;
+  private teamCache: { team: boolean; enabledAt: string | null; enabledBy: string | null } | null = null;
+  private readonly denials = new Map<string, { at: number; repeated: number }>();
+
+  constructor(private readonly s: WorkspaceSession) {}
+
+  /* ------------------------------------------------------------ Lecture de l'état */
+
+  readonly lookup: TargetLookup = {
+    item: (id) => {
+      const r = this.s.db.get<{ project_id: string; type_key: string; title: string; state: string | null; fields: string }>(
+        'SELECT project_id, type_key, title, state, fields FROM items WHERE id = ?',
+        id,
+      );
+      return r ? { projectId: r.project_id, typeKey: r.type_key, subject: { title: r.title, state: r.state, fields: JSON.parse(r.fields) as FieldValues } } : null;
+    },
+    isProject: (id) => !!this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', id),
+    projectOfEntity: (id) =>
+      this.s.db.get<{ project_id: string }>('SELECT project_id FROM events WHERE entity_id = ? AND project_id IS NOT NULL ORDER BY seq LIMIT 1', id)?.project_id ?? null,
+  };
+
+  readonly projectName = (id: string): string => this.s.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', id)?.name ?? id;
+
+  private labelOf = (method: string): string => ACCESS_RULES.get(method)?.label ?? method;
+
+  private invalidate(): void {
+    this.state = null;
+    this.teamCache = null;
+  }
+
+  /**
+   * Écriture atomique : l'état en mémoire est toujours relu après, que la transaction soit validée ou annulée (un
+   * contrôle anti-blocage lit l'état non validé ; il ne doit pas survivre à une annulation).
+   */
+  private write(fn: () => void): void {
+    try {
+      this.s.tx(fn);
+    } finally {
+      this.invalidate();
+    }
+  }
+
+  private team() {
+    if (!this.teamCache) {
+      const rows = this.s.db.all<{ key: string; value: string }>('SELECT key, value FROM access_settings');
+      const v = new Map(rows.map((r) => [r.key, r.value]));
+      this.teamCache = { team: v.get('team') === '1', enabledAt: v.get('enabled_at') ?? null, enabledBy: v.get('enabled_by') ?? null };
+    }
+    return this.teamCache;
+  }
+
+  isTeam(): boolean {
+    return this.team().team;
+  }
+
+  private load(): AccessState {
+    if (!this.state) {
+      this.state = {
+        accounts: this.s.db.all<AccountRow>('SELECT * FROM access_accounts ORDER BY name COLLATE NOCASE, id').map(toAccount),
+        roles: this.s.db.all<RoleRow>('SELECT * FROM access_roles ORDER BY name COLLATE NOCASE, id').map(toRole),
+        assignments: this.s.db.all<AssignmentRow>('SELECT * FROM access_assignments ORDER BY created_at, id').map(toAssignment),
+      };
+    }
+    return this.state;
+  }
+
+  /** Compte choisi sur ce poste (profil local), s'il existe encore. */
+  currentAccount(profileId: string): AccessAccount | null {
+    if (!this.isTeam()) return null;
+    const choice = this.s.db.get<{ account_id: string }>('SELECT account_id FROM access_local_choices WHERE profile_id = ?', profileId);
+    return choice ? this.load().accounts.find((a) => a.id === choice.account_id) ?? null : null;
+  }
+
+  /**
+   * Auteur des écritures : en mode équipe, le compte choisi sur le poste (l'historique porte le compte) ; sinon le
+   * profil du poste, comme avant.
+   */
+  syncActor(profile: Actor): void {
+    const account = this.isTeam() ? this.currentAccount(profile.id) : null;
+    const actor = account && account.active ? { id: account.id, name: account.name } : profile;
+    if (this.s.actor.id !== actor.id || this.s.actor.name !== actor.name) this.s.actor = actor;
+  }
+
+  status(profile: Actor): AccessStatus {
+    const t = this.team();
+    const current = this.currentAccount(profile.id);
+    const canManage = !t.team || (!!current && this.decideFor(MANAGE_CAPABILITY, WORKSPACE_TARGET, current).allowed);
+    return {
+      team: t.team,
+      enabledAt: t.enabledAt,
+      enabledBy: t.enabledBy,
+      currentAccount: current && current.active ? { id: current.id, name: current.name } : null,
+      selectableAccounts: t.team ? this.load().accounts.filter((a) => a.active).map((a) => ({ id: a.id, name: a.name })) : [],
+      canManage,
+      limitNotice: LIMIT_NOTICE,
+    };
+  }
+
+  private decideFor(method: string, target: CallTarget, account: AccessAccount | null) {
+    const rule = ACCESS_RULES.get(method)!;
+    return decide({ rule, target, account, state: this.load(), projectName: this.projectName });
+  }
+
+  /* ------------------------------------------------------------ Contrôle d'un appel */
+
+  /** Contrôle d'un appel d'API en mode équipe : lève `FORBIDDEN` avec une explication, et trace le refus. */
+  check(method: string, params: unknown, profile: Actor): void {
+    if (!this.isTeam()) return;
+    this.syncActor(profile);
+    const rule = ACCESS_RULES.get(method);
+    // Méthode inconnue du catalogue construit au lancement : impossible (le dispatcher la refuse avant), refus prudent.
+    if (!rule) throw new PosError('FORBIDDEN', `Opération refusée : « ${method} » est absente du catalogue des capacités.`, { capability: method });
+    if (rule.status === 'always') return;
+    const target = resolveTarget(rule.target, params, this.lookup);
+    const account = this.currentAccount(profile.id);
+    const decision = decide({ rule, target, account, state: this.load(), projectName: this.projectName });
+    if (decision.allowed) return;
+    this.recordDenial(rule, target, account, decision.message);
+    throw new PosError('FORBIDDEN', decision.message, {
+      capability: method,
+      label: rule.label,
+      account: account ? { id: account.id, name: account.name } : null,
+      projectId: target.projectId,
+      ...(target.objectId ? { objectId: target.objectId } : {}),
+    });
+  }
+
+  private recordDenial(rule: CapabilityRule, target: CallTarget, account: AccessAccount | null, message: string): void {
+    const key = `${account?.id ?? '-'}|${rule.method}|${target.projectId ?? '-'}|${target.objectId ?? '-'}`;
+    const now = Date.now();
+    const prev = this.denials.get(key);
+    if (prev && now - prev.at < DENIAL_REPEAT_MS) {
+      prev.repeated += 1;
+      return;
+    }
+    const repeated = prev?.repeated ?? 0;
+    this.denials.set(key, { at: now, repeated: 0 });
+    try {
+      this.s.tx(() =>
+        this.s.record({
+          projectId: target.projectId,
+          entityKind: 'access_denial',
+          entityId: rule.method,
+          action: 'access.denied',
+          data: {
+            summary: `Refus : « ${rule.label} » (${rule.method}) pour ${account ? `le compte « ${account.name} »` : 'aucun compte choisi'}${repeated ? ` (${repeated} refus identiques non réinscrits depuis le précédent)` : ''}`,
+            capability: rule.method,
+            accountId: account?.id ?? null,
+            objectId: target.objectId ?? null,
+            message,
+            repeatedSincePrevious: repeated,
+          },
+        }),
+      );
+    } catch (e) {
+      // Le refus s'applique même si sa trace échoue (base en lecture seule, espace en cours de fermeture).
+      console.error('[access] trace du refus impossible', e);
+    }
+  }
+
+  /* ------------------------------------------------------------ Mode d'équipe */
+
+  enableTeam(profile: Actor, accountName?: string): AccessStatus {
+    if (this.isTeam()) throw new PosError('CONFLICT', 'Cet espace est déjà un espace d’équipe.');
+    const name = (accountName ?? profile.name).trim() || profile.name;
+    this.write(() => {
+      const now = this.s.now();
+      const state = this.load();
+      const clash = state.accounts.find((a) => a.id !== profile.id && same(a.name, name));
+      if (clash) throw new PosError('CONFLICT', `Un autre compte porte déjà le nom « ${name} ». Choisissez un autre nom pour votre compte.`);
+      const existing = state.accounts.find((a) => a.id === profile.id);
+      if (existing) {
+        this.s.db.run('UPDATE access_accounts SET active = 1, name = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', name, now, this.s.actor.name, profile.id);
+      } else {
+        this.s.db.run(
+          'INSERT INTO access_accounts (id, name, active, note, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 1, ?, ?, ?, ?, ?)',
+          profile.id,
+          name,
+          'Premier compte administrateur (passage en équipe).',
+          now,
+          this.s.actor.name,
+          now,
+          this.s.actor.name,
+        );
+        this.s.record({ projectId: null, entityKind: 'access_account', entityId: profile.id, action: 'access.account_created', changes: [{ field: 'name', before: null, after: name }], data: { summary: `Compte « ${name} » créé (premier compte administrateur)` } });
+      }
+      // Le propriétaire reçoit un rôle qui accorde toutes les capacités sur l'espace (copie du préréglage, modifiable).
+      this.state = null;
+      const account = this.load().accounts.find((a) => a.id === profile.id)!;
+      const full = this.load().assignments.some((asg) => {
+        if (asg.accountId !== profile.id || asg.scope.kind !== 'workspace') return false;
+        const role = this.load().roles.find((r) => r.id === asg.roleId);
+        return !!role?.permissions.some((p) => p.grant.kind === 'all' && p.scope.kind === 'workspace' && !p.rule);
+      });
+      if (!full) {
+        const preset = findPreset('administrateur')!;
+        const role = this.insertRole({ name: this.freeRoleName(preset.name), description: preset.description, permissions: preset.permissions, fromPreset: preset.key });
+        this.insertAssignment(account, role, { kind: 'workspace' });
+      }
+      for (const [key, value] of [
+        ['team', '1'],
+        ['enabled_at', now],
+        ['enabled_by', name],
+      ] as const) {
+        this.s.db.run('INSERT INTO access_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, value);
+      }
+      this.s.db.run(
+        'INSERT INTO access_local_choices (profile_id, account_id, chosen_at) VALUES (?, ?, ?) ON CONFLICT (profile_id) DO UPDATE SET account_id = excluded.account_id, chosen_at = excluded.chosen_at',
+        profile.id,
+        profile.id,
+        now,
+      );
+      this.s.record({
+        projectId: null,
+        entityKind: 'workspace',
+        entityId: this.s.info.id,
+        action: 'access.team_enabled',
+        changes: [{ field: 'team', before: false, after: true }],
+        data: { summary: `Espace passé en équipe : refus par défaut appliqué ; « ${name} » est le premier compte administrateur` },
+      });
+      this.invalidate();
+    });
+    this.syncActor(profile);
+    return this.status(profile);
+  }
+
+  disableTeam(profile: Actor, reason: string): AccessStatus {
+    if (!this.isTeam()) throw new PosError('CONFLICT', 'Cet espace n’est pas un espace d’équipe.');
+    this.write(() => {
+      this.s.db.run(`INSERT INTO access_settings (key, value) VALUES ('team', '0') ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
+      this.s.record({
+        projectId: null,
+        entityKind: 'workspace',
+        entityId: this.s.info.id,
+        action: 'access.team_disabled',
+        changes: [{ field: 'team', before: true, after: false }],
+        data: { summary: `Retour au mode individuel : « ${reason} » (comptes, rôles, attributions et historique conservés)`, reason },
+      });
+      this.invalidate();
+    });
+    this.syncActor(profile);
+    return this.status(profile);
+  }
+
+  selectAccount(profile: Actor, accountId: string): AccessStatus {
+    if (!this.isTeam()) throw new PosError('VALIDATION', 'Cet espace n’est pas un espace d’équipe : il n’y a pas de compte à choisir.');
+    const account = this.load().accounts.find((a) => a.id === accountId);
+    if (!account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
+    if (!account.active) throw new PosError('VALIDATION', `Le compte « ${account.name} » est désactivé : il ne peut pas être choisi.`);
+    const before = this.currentAccount(profile.id);
+    if (before?.id !== account.id) {
+      this.write(() => {
+        this.s.db.run(
+          'INSERT INTO access_local_choices (profile_id, account_id, chosen_at) VALUES (?, ?, ?) ON CONFLICT (profile_id) DO UPDATE SET account_id = excluded.account_id, chosen_at = excluded.chosen_at',
+          profile.id,
+          account.id,
+          this.s.now(),
+        );
+        this.s.actor = { id: account.id, name: account.name };
+        this.s.record({
+          projectId: null,
+          entityKind: 'access_account',
+          entityId: account.id,
+          action: 'access.account_selected',
+          changes: [{ field: 'currentAccount', before: before?.name ?? null, after: account.name }],
+          data: { summary: `Compte « ${account.name} » choisi sur ce poste (profil du poste « ${profile.name} »)` },
+        });
+      });
+    }
+    this.syncActor(profile);
+    return this.status(profile);
+  }
+
+  leaveAccount(profile: Actor): AccessStatus {
+    const before = this.currentAccount(profile.id);
+    if (before) {
+      this.write(() => {
+        this.s.db.run('DELETE FROM access_local_choices WHERE profile_id = ?', profile.id);
+        this.s.record({
+          projectId: null,
+          entityKind: 'access_account',
+          entityId: before.id,
+          action: 'access.account_left',
+          data: { summary: `Compte « ${before.name} » quitté sur ce poste` },
+        });
+      });
+    }
+    this.syncActor(profile);
+    return this.status(profile);
+  }
+
+  /* ------------------------------------------------------------ Comptes */
+
+  accounts(): AccessAccount[] {
+    return this.load().accounts;
+  }
+
+  createAccount(name: string, note?: string): AccessAccount {
+    const id = newId();
+    this.write(() => {
+      if (this.load().accounts.some((a) => same(a.name, name))) throw new PosError('CONFLICT', `Un compte porte déjà le nom « ${name} ».`);
+      const now = this.s.now();
+      this.s.db.run(
+        'INSERT INTO access_accounts (id, name, active, note, created_at, created_by, updated_at, updated_by) VALUES (?, ?, 1, ?, ?, ?, ?, ?)',
+        id,
+        name,
+        note ?? '',
+        now,
+        this.s.actor.name,
+        now,
+        this.s.actor.name,
+      );
+      this.s.record({ projectId: null, entityKind: 'access_account', entityId: id, action: 'access.account_created', changes: [{ field: 'name', before: null, after: name }], data: { summary: `Compte « ${name} » créé` } });
+      this.invalidate();
+    });
+    return this.accounts().find((a) => a.id === id)!;
+  }
+
+  updateAccount(p: { id: string; rev: number; name?: string | undefined; note?: string | undefined; active?: boolean | undefined }): AccessAccount {
+    this.write(() => {
+      const current = this.load().accounts.find((a) => a.id === p.id);
+      if (!current) throw new PosError('NOT_FOUND', 'Compte introuvable.');
+      if (current.rev !== p.rev) throw new PosError('CONFLICT', 'Ce compte a été modifié entre-temps. Rechargez puis recommencez.');
+      if (p.name !== undefined && this.load().accounts.some((a) => a.id !== p.id && same(a.name, p.name!))) {
+        throw new PosError('CONFLICT', `Un compte porte déjà le nom « ${p.name} ».`);
+      }
+      const next = { name: p.name ?? current.name, note: p.note ?? current.note, active: p.active ?? current.active };
+      const changes = [
+        ...(next.name !== current.name ? [{ field: 'name', before: current.name, after: next.name }] : []),
+        ...(next.note !== current.note ? [{ field: 'note', before: current.note, after: next.note }] : []),
+        ...(next.active !== current.active ? [{ field: 'active', before: current.active, after: next.active }] : []),
+      ];
+      if (changes.length === 0) return;
+      this.s.db.run(
+        'UPDATE access_accounts SET name = ?, note = ?, active = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        next.name,
+        next.note,
+        next.active ? 1 : 0,
+        this.s.now(),
+        this.s.actor.name,
+        p.id,
+      );
+      this.invalidate();
+      if (!next.active) this.assertManageable();
+      const what = next.active !== current.active ? (next.active ? 'réactivé' : 'désactivé') : 'modifié';
+      this.s.record({
+        projectId: null,
+        entityKind: 'access_account',
+        entityId: p.id,
+        action: 'access.account_updated',
+        changes,
+        data: { summary: `Compte « ${next.name} » ${what}${next.name !== current.name ? ` (ancien nom « ${current.name} »)` : ''}` },
+      });
+    });
+    return this.accounts().find((a) => a.id === p.id)!;
+  }
+
+  /* ------------------------------------------------------------ Rôles */
+
+  roles(): AccessRole[] {
+    return this.load().roles;
+  }
+
+  private freeRoleName(base: string): string {
+    const names = this.load().roles.map((r) => r.name);
+    if (!names.some((n) => same(n, base))) return base;
+    for (let i = 2; ; i++) if (!names.some((n) => same(n, `${base} (${i})`))) return `${base} (${i})`;
+  }
+
+  /** Contrôle des permissions d'un rôle : capacités, groupes, projets et objets existants. */
+  validatePermissions(perms: AccessPermission[]): Issue[] {
+    const issues: Issue[] = [];
+    const groups = new Set(ACCESS_GROUPS.map((g) => g.key));
+    perms.forEach((p, i) => {
+      const path = `permissions[${i}]`;
+      if (p.grant.kind === 'capability' && !ACCESS_RULES.has(p.grant.method)) issues.push({ path, message: `Capacité inconnue : « ${p.grant.method} ».` });
+      if (p.grant.kind === 'group' && !groups.has(p.grant.group)) issues.push({ path, message: `Groupe de capacités inconnu : « ${p.grant.group} ».` });
+      const projectId = p.scope.kind === 'project' ? p.scope.projectId : p.scope.kind === 'type' ? p.scope.projectId : undefined;
+      if (projectId && !this.lookup.isProject(projectId)) issues.push({ path, message: `Projet introuvable : ${projectId}.` });
+      if (p.scope.kind === 'object' && !this.lookup.item(p.scope.objectId) && !this.lookup.isProject(p.scope.objectId) && !this.lookup.projectOfEntity(p.scope.objectId)) {
+        issues.push({ path, message: `Objet introuvable : ${p.scope.objectId}.` });
+      }
+    });
+    return issues;
+  }
+
+  private insertRole(p: { name: string; description: string; permissions: AccessPermission[]; fromPreset: string | null }): AccessRole {
+    const id = newId();
+    const now = this.s.now();
+    this.s.db.run(
+      'INSERT INTO access_roles (id, name, description, permissions, from_preset, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      id,
+      p.name,
+      p.description,
+      JSON.stringify(p.permissions),
+      p.fromPreset,
+      now,
+      this.s.actor.name,
+      now,
+      this.s.actor.name,
+    );
+    this.s.record({
+      projectId: null,
+      entityKind: 'access_role',
+      entityId: id,
+      action: 'access.role_created',
+      changes: [
+        { field: 'name', before: null, after: p.name },
+        { field: 'permissions', before: null, after: this.permissionTexts(p.permissions) },
+      ],
+      data: { summary: `Rôle « ${p.name} » créé${p.fromPreset ? ` (copie du préréglage « ${findPreset(p.fromPreset)?.name ?? p.fromPreset} »)` : ''} : ${p.permissions.length} permission(s)` },
+    });
+    this.invalidate();
+    return this.roles().find((r) => r.id === id)!;
+  }
+
+  private permissionTexts(perms: AccessPermission[]): string[] {
+    return perms.map((p) => permissionText(p, this.labelOf, this.projectName));
+  }
+
+  createRole(p: { name: string; description?: string | undefined; permissions?: AccessPermission[] | undefined; fromPreset?: string | undefined; fromRole?: string | undefined }): AccessRole {
+    let role!: AccessRole;
+    this.write(() => {
+      if (this.load().roles.some((r) => same(r.name, p.name))) throw new PosError('CONFLICT', `Un rôle porte déjà le nom « ${p.name} ».`);
+      let permissions = p.permissions ?? [];
+      let description = p.description ?? '';
+      let fromPreset: string | null = null;
+      if (p.fromPreset) {
+        const preset = findPreset(p.fromPreset);
+        if (!preset) throw new PosError('NOT_FOUND', `Préréglage introuvable : « ${p.fromPreset} ».`);
+        permissions = p.permissions ?? preset.permissions.map((x) => structuredClone(x));
+        description = p.description ?? preset.description;
+        fromPreset = preset.key;
+      } else if (p.fromRole) {
+        const source = this.load().roles.find((r) => r.id === p.fromRole);
+        if (!source) throw new PosError('NOT_FOUND', 'Rôle à copier introuvable.');
+        permissions = p.permissions ?? structuredClone(source.permissions);
+        description = p.description ?? source.description;
+      }
+      const issues = this.validatePermissions(permissions);
+      if (issues.length) throw new PosError('VALIDATION', 'Permissions invalides.', issues);
+      role = this.insertRole({ name: p.name, description, permissions, fromPreset });
+    });
+    return role;
+  }
+
+  updateRole(p: { id: string; rev: number; name?: string | undefined; description?: string | undefined; permissions?: AccessPermission[] | undefined }): AccessRole {
+    this.write(() => {
+      const current = this.load().roles.find((r) => r.id === p.id);
+      if (!current) throw new PosError('NOT_FOUND', 'Rôle introuvable.');
+      if (current.rev !== p.rev) throw new PosError('CONFLICT', 'Ce rôle a été modifié entre-temps. Rechargez puis recommencez.');
+      if (p.name !== undefined && this.load().roles.some((r) => r.id !== p.id && same(r.name, p.name!))) throw new PosError('CONFLICT', `Un rôle porte déjà le nom « ${p.name} ».`);
+      if (p.permissions) {
+        const issues = this.validatePermissions(p.permissions);
+        if (issues.length) throw new PosError('VALIDATION', 'Permissions invalides.', issues);
+      }
+      const next = { name: p.name ?? current.name, description: p.description ?? current.description, permissions: p.permissions ?? current.permissions };
+      const beforeTexts = this.permissionTexts(current.permissions);
+      const afterTexts = this.permissionTexts(next.permissions);
+      const permsChanged = JSON.stringify(current.permissions) !== JSON.stringify(next.permissions);
+      const changes = [
+        ...(next.name !== current.name ? [{ field: 'name', before: current.name, after: next.name }] : []),
+        ...(next.description !== current.description ? [{ field: 'description', before: current.description, after: next.description }] : []),
+        ...(permsChanged ? [{ field: 'permissions', before: beforeTexts, after: afterTexts }] : []),
+      ];
+      if (changes.length === 0) return;
+      this.s.db.run(
+        'UPDATE access_roles SET name = ?, description = ?, permissions = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        next.name,
+        next.description,
+        JSON.stringify(next.permissions),
+        this.s.now(),
+        this.s.actor.name,
+        p.id,
+      );
+      this.invalidate();
+      if (permsChanged) this.assertManageable();
+      const added = afterTexts.filter((t) => !beforeTexts.includes(t));
+      const removed = beforeTexts.filter((t) => !afterTexts.includes(t));
+      this.s.record({
+        projectId: null,
+        entityKind: 'access_role',
+        entityId: p.id,
+        action: 'access.role_updated',
+        changes,
+        data: {
+          summary: `Rôle « ${next.name} » modifié${added.length ? ` ; ajout : ${added.join(' ; ')}` : ''}${removed.length ? ` ; retrait : ${removed.join(' ; ')}` : ''}`,
+        },
+      });
+    });
+    return this.roles().find((r) => r.id === p.id)!;
+  }
+
+  deleteRole(id: string, rev: number): null {
+    this.write(() => {
+      const current = this.load().roles.find((r) => r.id === id);
+      if (!current) throw new PosError('NOT_FOUND', 'Rôle introuvable.');
+      if (current.rev !== rev) throw new PosError('CONFLICT', 'Ce rôle a été modifié entre-temps. Rechargez puis recommencez.');
+      const used = this.load().assignments.filter((a) => a.roleId === id).length;
+      if (used > 0) throw new PosError('CONFLICT', `Le rôle « ${current.name} » est attribué ${used} fois : retirez d’abord ses attributions.`);
+      this.s.db.run('DELETE FROM access_roles WHERE id = ?', id);
+      this.s.record({
+        projectId: null,
+        entityKind: 'access_role',
+        entityId: id,
+        action: 'access.role_deleted',
+        changes: [
+          { field: 'name', before: current.name, after: null },
+          { field: 'permissions', before: this.permissionTexts(current.permissions), after: null },
+        ],
+        data: { summary: `Rôle « ${current.name} » supprimé` },
+      });
+      this.invalidate();
+    });
+    return null;
+  }
+
+  /* ------------------------------------------------------------ Attributions */
+
+  assignments(): AccessAssignment[] {
+    return this.load().assignments;
+  }
+
+  private insertAssignment(account: AccessAccount, role: AccessRole, scope: AssignmentScope): AccessAssignment {
+    const id = newId();
+    this.s.db.run(
+      'INSERT INTO access_assignments (id, account_id, role_id, scope_kind, project_id, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      id,
+      account.id,
+      role.id,
+      scope.kind,
+      scope.kind === 'project' ? scope.projectId : '',
+      this.s.now(),
+      this.s.actor.name,
+    );
+    const where = scopeText(scope, this.projectName);
+    this.s.record({
+      projectId: scope.kind === 'project' ? scope.projectId : null,
+      entityKind: 'access_assignment',
+      entityId: id,
+      action: 'access.assigned',
+      changes: [{ field: 'assignment', before: null, after: `${account.name} — ${role.name} — ${where}` }],
+      data: { summary: `Rôle « ${role.name} » attribué à « ${account.name} » sur ${where}`, accountId: account.id, roleId: role.id },
+    });
+    this.invalidate();
+    return this.assignments().find((a) => a.id === id)!;
+  }
+
+  assign(accountId: string, roleId: string, scope: AssignmentScope): AccessAssignment {
+    let out!: AccessAssignment;
+    this.write(() => {
+      const state = this.load();
+      const account = state.accounts.find((a) => a.id === accountId);
+      if (!account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
+      const role = state.roles.find((r) => r.id === roleId);
+      if (!role) throw new PosError('NOT_FOUND', 'Rôle introuvable.');
+      if (scope.kind === 'project' && !this.lookup.isProject(scope.projectId)) throw new PosError('NOT_FOUND', 'Projet introuvable.');
+      const dup = state.assignments.some(
+        (a) => a.accountId === accountId && a.roleId === roleId && a.scope.kind === scope.kind && (scope.kind === 'workspace' || (a.scope.kind === 'project' && a.scope.projectId === scope.projectId)),
+      );
+      if (dup) throw new PosError('CONFLICT', `« ${account.name} » a déjà le rôle « ${role.name} » sur ${scopeText(scope, this.projectName)}.`);
+      out = this.insertAssignment(account, role, scope);
+    });
+    return out;
+  }
+
+  unassign(id: string): null {
+    this.write(() => {
+      const state = this.load();
+      const asg = state.assignments.find((a) => a.id === id);
+      if (!asg) throw new PosError('NOT_FOUND', 'Attribution introuvable.');
+      const account = state.accounts.find((a) => a.id === asg.accountId);
+      const role = state.roles.find((r) => r.id === asg.roleId);
+      this.s.db.run('DELETE FROM access_assignments WHERE id = ?', id);
+      this.invalidate();
+      this.assertManageable();
+      const where = scopeText(asg.scope, this.projectName);
+      this.s.record({
+        projectId: asg.scope.kind === 'project' ? asg.scope.projectId : null,
+        entityKind: 'access_assignment',
+        entityId: id,
+        action: 'access.unassigned',
+        changes: [{ field: 'assignment', before: `${account?.name} — ${role?.name} — ${where}`, after: null }],
+        data: { summary: `Rôle « ${role?.name ?? '?'} » retiré à « ${account?.name ?? '?'} » sur ${where}`, accountId: asg.accountId, roleId: asg.roleId },
+      });
+    });
+    return null;
+  }
+
+  /**
+   * Anti-blocage : en mode équipe, au moins un compte actif doit garder la gestion des droits sur tout l'espace ;
+   * sinon le changement est refusé (et annulé par la transaction).
+   */
+  private assertManageable(): void {
+    if (!this.isTeam()) return;
+    const ok = this.load().accounts.some((a) => a.active && this.decideFor(MANAGE_CAPABILITY, WORKSPACE_TARGET, a).allowed);
+    if (!ok) {
+      throw new PosError(
+        'VALIDATION',
+        'Changement refusé : après lui, plus aucun compte actif ne pourrait gérer les comptes et les droits de l’espace. Gardez au moins un compte avec la capacité « Attribuer un rôle » sur tout l’espace.',
+      );
+    }
+  }
+
+  /* ------------------------------------------------------------ Aperçu */
+
+  /** Aperçu d'un compte ; sans compte en mode individuel : le propriétaire a toutes les capacités. */
+  effective(accountId: string | null, projectId?: string): EffectivePermissions {
+    const account = accountId ? this.load().accounts.find((a) => a.id === accountId) : null;
+    if (accountId && !account) throw new PosError('NOT_FOUND', 'Compte introuvable.');
+    if (projectId && !this.lookup.isProject(projectId)) throw new PosError('NOT_FOUND', 'Projet introuvable.');
+    const state = this.load();
+    const individual = !this.isTeam() && !accountId;
+    const capabilities = [...ACCESS_RULES.values()].map((rule) =>
+      individual
+        ? { method: rule.method, label: rule.label, nature: rule.nature, group: rule.group, status: rule.status, decision: 'granted' as const, reasons: [], explanation: 'Mode individuel : le propriétaire de l’espace a toutes les capacités.' }
+        : effectiveCapability({ rule, account: account ?? null, state, projectName: this.projectName, projectId: projectId ?? null }),
+    );
+    const counts = { always: 0, granted: 0, partial: 0, denied: 0 };
+    for (const c of capabilities) counts[c.decision] += 1;
+    return {
+      account: account ? { id: account.id, name: account.name, active: account.active } : null,
+      target: projectId ? { kind: 'project', projectId, projectName: this.projectName(projectId) } : { kind: 'workspace' },
+      capabilities,
+      counts,
+    };
+  }
+}

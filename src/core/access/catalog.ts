@@ -1,0 +1,358 @@
+/**
+ * Catalogue des capacités (chantier K, résolution RC-03). Une capacité = une méthode d'API ; le catalogue est
+ * **déduit** de toutes les méthodes connues (`API_MODULE_PARAMS`) : une méthode ajoutée par un autre chantier y
+ * figure sans rien modifier. Ce fichier est le **seul** emplacement des précisions (libellé, nature, groupe,
+ * résolution de la portée, méthodes toujours permises). Une méthode sans précision relève de la **règle par défaut** :
+ * portée « espace », traitée comme une écriture, accordée seulement par une permission explicite (son nom, le groupe
+ * `default` ou « toutes les capacités ») ; jamais permise par défaut en mode équipe.
+ */
+import type { AccessGroup, AccessNature, CapabilityEntry } from '../contracts/api/access';
+import { targetRuleText, type TargetRule } from './targets';
+
+export interface CapabilityPrecision {
+  label: string;
+  nature: AccessNature;
+  group: string;
+  target: TargetRule;
+  /**
+   * Liste de l'espace utile à toute personne qui travaille dans l'espace (liste des projets, des méthodes) : accordée
+   * si le compte a cette capacité sur au moins une portée. Les résultats ne sont pas filtrés (limite écrite).
+   */
+  anyScope?: boolean;
+  /** Motif d'une méthode **toujours permise** (liste courte et justifiée). */
+  always?: string;
+}
+
+/** Précision complète d'une méthode, précisée ou par défaut. */
+export interface CapabilityRule extends CapabilityPrecision {
+  method: string;
+  module: string;
+  status: CapabilityEntry['status'];
+}
+
+export const DEFAULT_GROUP = 'default';
+
+export const ACCESS_GROUPS: AccessGroup[] = [
+  { key: 'workspace', label: 'Espace et poste' },
+  { key: 'methods', label: 'Méthodes' },
+  { key: 'projects', label: 'Projets' },
+  { key: 'items', label: 'Objets' },
+  { key: 'links', label: 'Liens' },
+  { key: 'proposals', label: 'Propositions' },
+  { key: 'milestones', label: 'Phases, jalons et références' },
+  { key: 'history', label: 'Historique et journal' },
+  { key: 'backup', label: 'Sauvegardes et exports' },
+  { key: 'studio', label: 'Studio (packs de méthodes)' },
+  { key: 'meetings', label: 'Réunions' },
+  { key: 'documents', label: 'Documents des projets' },
+  { key: 'templates', label: 'Modèles de documents' },
+  { key: 'risks', label: 'Risques' },
+  { key: 'finance', label: 'Budget et charge' },
+  { key: 'portfolio', label: 'Portefeuille' },
+  { key: 'imports', label: 'Imports' },
+  { key: 'extensions', label: 'Extensions' },
+  { key: 'connectors', label: 'Connecteurs' },
+  { key: 'files', label: 'Fichiers de l’espace' },
+  { key: 'access', label: 'Comptes et droits' },
+  { key: DEFAULT_GROUP, label: 'Méthodes sans précision (règle par défaut)' },
+];
+
+const WS: TargetRule = { kind: 'workspace' };
+const project = (param = 'projectId', typeParam?: string): TargetRule => (typeParam ? { kind: 'project', param, typeParam } : { kind: 'project', param });
+const optProject = (param = 'projectId'): TargetRule => ({ kind: 'optionalProject', param });
+const item = (param = 'id'): TargetRule => ({ kind: 'item', param });
+const entity = (param = 'id'): TargetRule => ({ kind: 'entity', param });
+
+type P = CapabilityPrecision;
+const r = (label: string, group: string, target: TargetRule = WS, extra: Partial<P> = {}): P => ({ label, nature: 'read', group, target, ...extra });
+const w = (label: string, group: string, target: TargetRule = WS, extra: Partial<P> = {}): P => ({ label, nature: 'write', group, target, ...extra });
+const a = (label: string, group: string, target: TargetRule = WS): P => ({ label, nature: 'admin', group, target });
+const always = (label: string, group: string, reason: string, nature: AccessNature = 'read'): P => ({ label, nature, group, target: WS, always: reason });
+
+const POSTE = 'Concerne le poste (profil, espaces récents, dialogues), pas les données de l’espace.';
+const OPENING = 'Ouvrir, créer ou fermer un espace : le contrôle s’applique ensuite aux données de l’espace ouvert.';
+const ACCOUNT = 'Nécessaire pour choisir son compte et connaître ses propres droits.';
+
+/**
+ * Précisions par méthode. Une méthode absente relève de la règle par défaut. Les portées plus fines demandées par un
+ * autre chantier sont ajoutées ici par K seul (RC-03).
+ */
+export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>> = {
+  /* ---------------------------------------------------------------- Poste et espace */
+  'app.info': always('Informations sur l’application', 'workspace', POSTE),
+  'app.startup': always('État du démarrage', 'workspace', POSTE),
+  'profile.get': always('Lire le profil du poste', 'workspace', POSTE),
+  'profile.update': always('Modifier le nom du profil du poste', 'workspace', POSTE, 'write'),
+  'workspace.current': always('Espace ouvert', 'workspace', OPENING),
+  'workspace.recent': always('Espaces récents', 'workspace', POSTE),
+  'workspace.suggestDirectory': always('Proposer un dossier', 'workspace', POSTE),
+  'workspace.create': always('Créer un espace', 'workspace', OPENING, 'write'),
+  'workspace.open': always('Ouvrir un espace', 'workspace', OPENING),
+  'workspace.close': always('Fermer l’espace', 'workspace', OPENING),
+  'workspace.cancelOpening': always('Annuler une ouverture', 'workspace', OPENING),
+  'workspace.forgetRecent': always('Oublier un espace récent', 'workspace', POSTE, 'write'),
+  'workspace.rename': a('Renommer l’espace', 'workspace'),
+  'shell.chooseDirectory': always('Choisir un dossier', 'workspace', POSTE),
+  'shell.chooseFile': always('Choisir un fichier', 'workspace', POSTE),
+  'shell.chooseSaveFile': always('Choisir un fichier à enregistrer', 'workspace', POSTE),
+  'shell.openPath': r('Ouvrir un fichier de l’espace', 'files', WS, { anyScope: true }),
+  'shell.showItemInFolder': r('Montrer un fichier de l’espace', 'files', WS, { anyScope: true }),
+
+  /* ---------------------------------------------------------------- Méthodes */
+  'methods.list': r('Lister les méthodes', 'methods', WS, { anyScope: true }),
+  'methods.get': r('Lire une méthode', 'methods', WS, { anyScope: true }),
+  'methods.validate': r('Contrôler une définition de méthode', 'methods'),
+  'methods.createDraft': w('Créer un brouillon de méthode', 'methods'),
+  'methods.updateDraft': w('Modifier un brouillon de méthode', 'methods'),
+  'methods.deleteDraft': w('Supprimer un brouillon de méthode', 'methods'),
+  'methods.publish': a('Publier une version de méthode', 'methods'),
+  'methods.deprecate': a('Déprécier une version de méthode', 'methods'),
+  'methods.reinstate': a('Remettre en service une version de méthode', 'methods'),
+  'methods.importDefinition': a('Importer une définition de méthode', 'methods'),
+
+  /* ---------------------------------------------------------------- Projets */
+  'projects.list': r('Lister les projets', 'projects', WS, { anyScope: true }),
+  'projects.get': r('Lire un projet', 'projects', project('id')),
+  'projects.columnValues': r('Lire les colonnes calculées', 'projects', project()),
+  'projects.create': w('Créer un projet', 'projects'),
+  'projects.update': w('Modifier un projet', 'projects', project('id')),
+  'projects.migrationPlan': r('Préparer une migration de méthode', 'projects', project('id')),
+  'projects.migrate': w('Migrer un projet vers une autre version de méthode', 'projects', project('id')),
+  'projects.migrations': r('Lire les migrations d’un projet', 'projects', project('id')),
+  'projects.revertMigration': w('Annuler une migration', 'projects', project('id')),
+  'projects.closureOverview': r('Préparer la clôture', 'projects', project('id')),
+  'projects.close': w('Clôturer un projet', 'projects', project('id')),
+  'projects.reopen': w('Rouvrir un projet', 'projects', project('id')),
+  'projects.archive': w('Archiver un projet', 'projects', project('id')),
+  'projects.unarchive': w('Sortir un projet des archives', 'projects', project('id')),
+
+  /* ---------------------------------------------------------------- Phases, jalons, références */
+  'baselines.list': r('Lister les références', 'milestones', project()),
+  'baselines.capture': w('Prendre une référence', 'milestones', project()),
+  'baselines.compare': r('Comparer à une référence', 'milestones', project()),
+  'phases.overview': r('Lire les phases et jalons', 'milestones', project()),
+  'phases.decide': w('Décider d’un jalon', 'milestones', project()),
+  'phases.plan': w('Planifier un jalon', 'milestones', project()),
+
+  /* ---------------------------------------------------------------- Objets, liens, propositions */
+  'items.list': r('Lister les objets', 'items', project('projectId', 'typeKeys')),
+  'items.get': r('Lire un objet', 'items', item()),
+  'items.create': w('Créer un objet', 'items', { kind: 'newItem', project: 'projectId', type: 'typeKey', title: 'title', fields: 'fields' }),
+  'items.update': w('Modifier un objet', 'items', item()),
+  'items.availableTransitions': r('Lire les transitions possibles', 'items', item()),
+  'items.transition': w('Changer l’état d’un objet', 'items', item()),
+  'items.delete': w('Supprimer un objet', 'items', item()),
+  'items.restore': w('Rétablir un objet', 'items', item()),
+  'links.list': r('Lister les liens', 'links', project()),
+  'links.create': w('Créer un lien', 'links', project()),
+  'links.delete': w('Supprimer un lien', 'links', entity()),
+  'proposals.list': r('Lister les propositions', 'proposals', project()),
+  'proposals.create': w('Créer une proposition', 'proposals', { kind: 'newItem', project: 'projectId', type: 'targetTypeKey', title: 'payload.title', fields: 'payload.fields' }),
+  'proposals.accept': w('Accepter une proposition', 'proposals', entity()),
+  'proposals.reject': w('Rejeter une proposition', 'proposals', entity()),
+
+  /* ---------------------------------------------------------------- Historique et journal */
+  'history.list': r('Lire l’historique', 'history', { kind: 'firstOf', rules: [project(), entity('entityId')] }),
+  'backup.auditQuery': r('Consulter le journal', 'history', optProject()),
+  'backup.auditFacets': r('Lire les filtres du journal', 'history'),
+  'backup.auditExportCsv': r('Exporter le journal', 'history', optProject()),
+  'backup.auditIntegrity': r('Contrôler l’intégrité du journal', 'history'),
+
+  /* ---------------------------------------------------------------- Sauvegardes */
+  'backup.create': a('Créer une sauvegarde de l’espace', 'backup'),
+  'backup.inspect': r('Examiner une sauvegarde', 'backup'),
+  'backup.restore': a('Restaurer une sauvegarde', 'backup'),
+  'backup.exportData': a('Exporter toutes les données', 'backup'),
+  'backup.listAutomatic': r('Lister les sauvegardes automatiques', 'backup'),
+  'backup.progress': always('Progression d’une sauvegarde en cours', 'backup', 'Suit une opération déjà autorisée, lancée sur ce poste.'),
+  'backup.cancel': always('Annuler une sauvegarde en cours', 'backup', 'Arrête une opération déjà autorisée, lancée sur ce poste.'),
+
+  /* ---------------------------------------------------------------- Studio */
+  'studio.exportPack': r('Exporter un pack de méthode', 'studio'),
+  'studio.readPack': r('Lire un pack de méthode', 'studio'),
+  'studio.importPack': a('Importer un pack de méthode', 'studio'),
+
+  /* ---------------------------------------------------------------- Réunions */
+  'meetings.config': r('Lire la configuration des réunions', 'meetings', project()),
+  'meetings.validateConfig': r('Contrôler une configuration de réunions', 'meetings'),
+  'meetings.examples': r('Exemples de configuration de réunions', 'meetings', WS, { anyScope: true }),
+  'meetings.list': r('Lister les réunions', 'meetings', project()),
+  'meetings.get': r('Lire une réunion', 'meetings', item('meetingId')),
+  'meetings.schedule': w('Planifier une réunion', 'meetings', { kind: 'newItem', project: 'projectId', type: 'typeKey', title: 'title', fields: 'fields' }),
+  'meetings.setMeetingType': w('Changer le type d’une réunion', 'meetings', item('meetingId')),
+  'meetings.updateNotes': w('Modifier les notes d’une réunion', 'meetings', item('meetingId')),
+  'meetings.preparation': r('Préparer une réunion', 'meetings', item('meetingId')),
+  'meetings.addAgendaPoint': w('Ajouter un point à l’ordre du jour', 'meetings', item('meetingId')),
+  'meetings.updateAgendaPoint': w('Modifier un point de l’ordre du jour', 'meetings', entity()),
+  'meetings.moveAgendaPoint': w('Déplacer un point de l’ordre du jour', 'meetings', entity()),
+  'meetings.removeAgendaPoint': w('Retirer un point de l’ordre du jour', 'meetings', entity()),
+  'meetings.addParticipant': w('Ajouter un participant', 'meetings', item('meetingId')),
+  'meetings.updateParticipant': w('Modifier un participant', 'meetings', entity()),
+  'meetings.removeParticipant': w('Retirer un participant', 'meetings', entity()),
+  'meetings.addAttachment': w('Joindre un fichier à une réunion', 'meetings', item('meetingId')),
+  'meetings.removeAttachment': w('Retirer une pièce jointe', 'meetings', entity()),
+  'meetings.checkProposal': r('Contrôler une proposition de réunion', 'meetings', item('meetingId')),
+  'meetings.createProposal': w('Créer une proposition depuis une réunion', 'meetings', item('meetingId')),
+  'meetings.acceptProposal': w('Accepter une proposition de réunion', 'meetings', entity()),
+  'meetings.rejectProposal': w('Rejeter une proposition de réunion', 'meetings', entity()),
+  'meetings.generateMinutes': w('Préparer le compte rendu', 'meetings', item('meetingId')),
+  'meetings.saveMinutesDraft': w('Enregistrer le brouillon du compte rendu', 'meetings', item('meetingId')),
+  'meetings.publishMinutes': w('Publier le compte rendu', 'meetings', item('meetingId')),
+
+  /* ---------------------------------------------------------------- Modèles de documents */
+  'documents.sources': r('Lire les sources de données des documents', 'templates', WS, { anyScope: true }),
+  'documents.listTemplates': r('Lister les modèles de documents', 'templates', WS, { anyScope: true }),
+  'documents.getTemplate': r('Lire un modèle de document', 'templates', WS, { anyScope: true }),
+  'documents.importTemplate': w('Importer un modèle de document', 'templates'),
+  'documents.inspectFile': r('Examiner un fichier de document', 'templates', WS, { anyScope: true }),
+  'documents.exportTemplateFile': r('Exporter le fichier d’un modèle', 'templates'),
+  'documents.library': r('Lire la bibliothèque de modèles', 'templates', WS, { anyScope: true }),
+  'documents.reviewTemplate': r('Examiner un modèle', 'templates'),
+  'documents.addFromLibrary': w('Ajouter un modèle depuis la bibliothèque', 'templates'),
+  'documents.copyTemplate': w('Copier un modèle', 'templates'),
+  'documents.associateTemplate': w('Associer un modèle à un type', 'templates'),
+  'documents.dissociateTemplate': w('Dissocier un modèle', 'templates'),
+  'documents.importTemplateVersion': w('Importer une version de modèle', 'templates'),
+  'documents.updateTemplate': w('Modifier un modèle', 'templates'),
+  'documents.setBindings': w('Modifier les correspondances d’un modèle', 'templates'),
+  'documents.validateBindings': r('Contrôler les correspondances d’un modèle', 'templates'),
+  'documents.checkMethodVersion': r('Contrôler un modèle pour une version de méthode', 'templates'),
+  'documents.publishTemplateVersion': a('Publier une version de modèle', 'templates'),
+  'documents.discardTemplateDraft': w('Abandonner un brouillon de modèle', 'templates'),
+  'documents.previewTemplate': r('Prévisualiser un modèle', 'templates', optProject()),
+
+  /* ---------------------------------------------------------------- Documents des projets */
+  'documents.list': r('Lister les documents', 'documents', project()),
+  'documents.get': r('Lire un document', 'documents', item('documentId')),
+  'documents.generate': w('Générer un document', 'documents', { kind: 'firstOf', rules: [item('documentId'), project()] }),
+  'documents.importFile': w('Importer un document', 'documents', { kind: 'newItem', project: 'projectId', type: 'typeKey', title: 'title', fields: 'fields' }),
+  'documents.importVersion': w('Importer une version de document', 'documents', item('documentId')),
+  'documents.syncExternal': w('Relire les documents modifiés hors de l’application', 'documents', { kind: 'firstOf', rules: [item('documentId'), project()] }),
+  'documents.pathToOpen': r('Ouvrir un document', 'documents', item('documentId')),
+  'documents.search': r('Rechercher dans les documents', 'documents', project()),
+  'documents.setArchived': w('Archiver un document', 'documents', item('documentId')),
+  'documents.divergences': r('Lire les écarts d’un document', 'documents', item('documentId')),
+  'documents.applyDivergence': w('Reporter un écart de document', 'documents', item('documentId')),
+
+  /* ---------------------------------------------------------------- Risques, budget, portefeuille */
+  'risks.config': r('Lire la configuration des risques', 'risks', project()),
+  'risks.validateConfig': r('Contrôler une configuration des risques', 'risks'),
+  'risks.register': r('Lire le registre des risques', 'risks', project()),
+  'finance.config': r('Lire la configuration du budget', 'finance', project()),
+  'finance.validateConfig': r('Contrôler une configuration du budget', 'finance'),
+  'finance.budget': r('Lire le budget', 'finance', project()),
+  'finance.workload': r('Lire la charge', 'finance', project()),
+  'finance.capacities': r('Lire les capacités du projet', 'finance', project()),
+  'finance.setCapacity': w('Modifier une capacité du projet', 'finance', project()),
+  'portfolio.overview': r('Lire le portefeuille', 'portfolio'),
+  'portfolio.dependencies': r('Lire les dépendances', 'portfolio', optProject()),
+  'portfolio.targets': r('Chercher une cible de dépendance', 'portfolio', project()),
+  'portfolio.workload': r('Lire la charge partagée', 'portfolio'),
+  'portfolio.capacities': r('Lire les capacités partagées', 'portfolio'),
+  'portfolio.setCapacity': w('Modifier une capacité partagée', 'portfolio'),
+
+  /* ---------------------------------------------------------------- Imports */
+  'imports.preview': r('Prévisualiser un import', 'imports', optProject('target.projectId')),
+  'imports.execute': w('Exécuter un import', 'imports', optProject('target.projectId')),
+  'imports.list': r('Lister les imports', 'imports', project()),
+  'imports.get': r('Lire un import', 'imports', entity()),
+  'imports.revert': w('Annuler un import', 'imports', entity()),
+  'imports.exportReport': r('Exporter le rapport d’un import', 'imports', entity()),
+  'imports.scanDocuments': r('Examiner un dossier de documents', 'imports', project()),
+  'imports.recordDocuments': w('Enregistrer des documents importés', 'imports', project()),
+
+  /* ---------------------------------------------------------------- Extensions */
+  'extensions.inspect': r('Examiner une extension', 'extensions'),
+  'extensions.install': a('Installer une extension', 'extensions'),
+  'extensions.list': r('Lister les extensions', 'extensions'),
+  'extensions.get': r('Lire une extension', 'extensions'),
+  'extensions.disable': a('Désactiver une extension', 'extensions'),
+  'extensions.enable': a('Réactiver une extension', 'extensions'),
+  'extensions.uninstall': a('Désinstaller une extension', 'extensions'),
+  'extensions.origins': r('Lire l’origine des contributions', 'extensions', WS, { anyScope: true }),
+  'extensions.create': w('Créer une extension à partager', 'extensions'),
+
+  /* ---------------------------------------------------------------- Connecteurs */
+  'connectors.list': r('Lister les connexions', 'connectors', optProject()),
+  'connectors.get': r('Lire une connexion', 'connectors', entity()),
+  'connectors.inspect': r('Examiner une source de connecteur', 'connectors', project()),
+  'connectors.create': w('Créer une connexion', 'connectors', project()),
+  'connectors.update': w('Modifier une connexion', 'connectors', entity()),
+  'connectors.archive': w('Archiver une connexion', 'connectors', entity()),
+  'connectors.analyse': r('Analyser une synchronisation', 'connectors', entity()),
+  'connectors.apply': w('Appliquer une synchronisation', 'connectors', entity()),
+  'connectors.syncs': r('Lister les synchronisations', 'connectors', entity('connectionId')),
+  'connectors.getSync': r('Lire une synchronisation', 'connectors', entity()),
+
+  /* ---------------------------------------------------------------- Comptes et droits */
+  'access.status': always('État des droits et compte courant', 'access', ACCOUNT),
+  'access.selectAccount': always('Choisir son compte sur ce poste', 'access', ACCOUNT, 'write'),
+  'access.leaveAccount': always('Quitter son compte sur ce poste', 'access', ACCOUNT, 'write'),
+  'access.myPermissions': always('Voir ses propres permissions', 'access', ACCOUNT),
+  'access.enableTeam': a('Passer l’espace en équipe', 'access'),
+  'access.disableTeam': a('Revenir au mode individuel', 'access'),
+  'access.catalog': a('Lire le catalogue des capacités', 'access'),
+  'access.presets': a('Lire les préréglages de rôles', 'access'),
+  'access.accounts': a('Lister les comptes', 'access'),
+  'access.createAccount': a('Créer un compte', 'access'),
+  'access.updateAccount': a('Modifier ou désactiver un compte', 'access'),
+  'access.roles': a('Lister les rôles', 'access'),
+  'access.createRole': a('Créer un rôle', 'access'),
+  'access.updateRole': a('Modifier un rôle', 'access'),
+  'access.deleteRole': a('Supprimer un rôle', 'access'),
+  'access.assignments': a('Lister les attributions', 'access'),
+  'access.assign': a('Attribuer un rôle', 'access'),
+  'access.unassign': a('Retirer une attribution', 'access'),
+  'access.effective': a('Voir les permissions effectives d’un compte', 'access'),
+};
+
+/** Capacité qui gère les droits : au moins un compte actif doit la garder sur l'espace (anti-blocage). */
+export const MANAGE_CAPABILITY = 'access.assign';
+
+/** Règle par défaut d'une méthode sans précision (RC-03). */
+export function defaultPrecision(method: string): CapabilityPrecision {
+  return { label: method, nature: 'write', group: DEFAULT_GROUP, target: { kind: 'workspace' } };
+}
+
+function moduleOf(method: string, modules: Readonly<Record<string, Readonly<Record<string, unknown>>>>): string {
+  for (const [m, schemas] of Object.entries(modules)) if (Object.prototype.hasOwnProperty.call(schemas, method)) return m;
+  return method.split('.')[0] ?? '';
+}
+
+/**
+ * Règles de toutes les méthodes connues : déduites des schémas de l'API (`API_MODULE_PARAMS`), précisées ici ou
+ * sous la règle par défaut. Chaque méthode reçoit exactement une règle.
+ */
+export function buildRules(modules: Readonly<Record<string, Readonly<Record<string, unknown>>>>): Map<string, CapabilityRule> {
+  const rules = new Map<string, CapabilityRule>();
+  const methods = Object.values(modules).flatMap((schemas) => Object.keys(schemas));
+  for (const method of [...new Set(methods)].sort()) {
+    const precision = Object.prototype.hasOwnProperty.call(CAPABILITY_PRECISIONS, method) ? CAPABILITY_PRECISIONS[method]! : null;
+    const p = precision ?? defaultPrecision(method);
+    rules.set(method, { ...p, method, module: moduleOf(method, modules), status: !precision ? 'default' : p.always ? 'always' : 'precise' });
+  }
+  return rules;
+}
+
+const GROUP_LABELS = new Map(ACCESS_GROUPS.map((g) => [g.key, g.label]));
+
+export function groupLabel(group: string): string {
+  return GROUP_LABELS.get(group) ?? group;
+}
+
+/** Entrées lisibles du catalogue. */
+export function catalogEntries(rules: Map<string, CapabilityRule>): CapabilityEntry[] {
+  return [...rules.values()].map((rule) => ({
+    method: rule.method,
+    module: rule.module,
+    label: rule.label,
+    nature: rule.nature,
+    group: rule.group,
+    groupLabel: groupLabel(rule.group),
+    scopeText: rule.anyScope ? `${targetRuleText(rule.target)} (accordée par une permission sur n’importe quelle portée)` : targetRuleText(rule.target),
+    status: rule.status,
+    ...(rule.always ? { alwaysReason: rule.always } : {}),
+  }));
+}
+
+export const NATURE_LABELS: Record<AccessNature, string> = { read: 'lecture', write: 'écriture', admin: 'administration' };
