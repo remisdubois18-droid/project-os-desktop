@@ -222,19 +222,28 @@ function rewriteParagraph(p: XmlElement, replace: (m: Match) => XmlNode[] | null
 
 /* ------------------------------------------------------------------ Texte des paragraphes */
 
+/**
+ * Espaces d'un `text:s` : `text:c` borné (relance 2 de la mission 2, M2R1-L-1 : un nombre fabriqué ne doit pas
+ * épuiser la mémoire) ; texte d'un paragraphe borné pour la même raison.
+ */
+export const MAX_TEXT_SPACES = 1_000;
+export const MAX_PARAGRAPH_CHARS = 1_000_000;
+const spacesOf = (c: XmlElement) => ' '.repeat(Math.min(MAX_TEXT_SPACES, Math.max(1, Number(attr(c, 'text:c') ?? '1') || 1)));
+
 /** Texte d'un paragraphe (portées, champs, liens compris ; paragraphes imbriqués et commentaires exclus). */
 function paragraphText(p: XmlElement, skipPos = false): string {
   let s = '';
   const open = new Set<string>();
   const visit = (e: XmlElement) => {
     for (const c of e.children) {
+      if (s.length > MAX_PARAGRAPH_CHARS) return;
       if (c.type === 'text') {
         if (!(skipPos && open.size)) s += decodeXml(c.raw).replace(/[ \t\r\n]+/g, ' ');
       } else if (c.type === 'element') {
         if (PARAGRAPHS.has(c.name) || SKIPPED.has(c.name)) continue;
         if (c.name === 'text:bookmark-start' && attr(c, 'text:name')?.startsWith(TAG_PREFIX)) open.add(attr(c, 'text:name')!);
         else if (c.name === 'text:bookmark-end') open.delete(attr(c, 'text:name') ?? '');
-        else if (c.name === 'text:s') s += skipPos && open.size ? '' : ' '.repeat(Math.max(1, Number(attr(c, 'text:c') ?? '1') || 1));
+        else if (c.name === 'text:s') s += skipPos && open.size ? '' : spacesOf(c);
         else if (c.name === 'text:tab') s += '\t';
         else if (c.name === 'text:line-break') s += '\n';
         else visit(c);
@@ -534,8 +543,14 @@ export function readOdfControls(doc: XmlDocument): ReadControl[] {
   const out: { index: number; control: ReadControl }[] = [];
   const open = new Map<string, { tag: string; text: string; index: number }>();
   let starts = 0;
+  // Texte relu borné par valeur et au total (signets sans fin compris : M2R1-L-1).
+  let total = 0;
   const append = (s: string) => {
-    for (const o of open.values()) o.text += s;
+    for (const o of open.values()) {
+      if (o.text.length > MAX_PARAGRAPH_CHARS || total > 10 * MAX_PARAGRAPH_CHARS) return;
+      o.text += s;
+      total += s.length;
+    }
   };
   const close = (name: string) => {
     const o = open.get(name);
@@ -558,7 +573,7 @@ export function readOdfControls(doc: XmlDocument): ReadControl[] {
         const tag = tagOfBookmark(name);
         if (tag) open.set(name, { tag, text: '', index: starts++ });
       } else if (c.name === 'text:bookmark-end') close(attr(c, 'text:name') ?? '');
-      else if (c.name === 'text:s') append(' '.repeat(Math.max(1, Number(attr(c, 'text:c') ?? '1') || 1)));
+      else if (c.name === 'text:s') append(spacesOf(c));
       else if (c.name === 'text:tab') append('\t');
       else if (c.name === 'text:line-break') append('\n');
       else {
@@ -577,9 +592,16 @@ export function readOdfControls(doc: XmlDocument): ReadControl[] {
 
 /** Texte d'une cellule ou d'un cadre : ses paragraphes (de premier niveau), séparés par une fin de ligne. */
 export function odfBlockText(container: XmlElement): string {
-  return paragraphsOf(container, false)
-    .map((p) => paragraphText(p))
-    .join('\n');
+  const parts: string[] = [];
+  let length = 0;
+  for (const p of paragraphsOf(container, false)) {
+    // Texte borné (M2R1-L-1) : au-delà, la suite n'est pas lue (le lecteur des classeurs refuse la cellule).
+    if (length > MAX_PARAGRAPH_CHARS) break;
+    const t = paragraphText(p);
+    parts.push(t);
+    length += t.length + 1;
+  }
+  return parts.join('\n');
 }
 
 /**

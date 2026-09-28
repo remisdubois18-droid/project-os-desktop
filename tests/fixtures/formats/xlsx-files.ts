@@ -27,14 +27,21 @@ export interface XlsxSpec {
   extra?: { name: string; data: string | Buffer }[];
   /** Relations supplémentaires de `xl/_rels/workbook.xml.rels`. */
   rels?: string;
+  /** Feuilles supplémentaires : nom, chemin, XML. */
+  moreSheets?: [string, string, string][];
+  /** Déclarations supplémentaires de `[Content_Types].xml`. */
+  types?: string;
 }
 
 export function writeXlsxFile(path: string, o: XlsxSpec): string {
   const sheetPath = o.sheetPath ?? 'xl/worksheets/sheet1.xml';
+  const more = o.moreSheets ?? [];
+  const sheets = `<sheet name="Note" sheetId="1" r:id="rId1"/>${more.map(([n], i) => `<sheet name="${esc(n)}" sheetId="${i + 2}" r:id="rIdS${i + 2}"/>`).join('')}`;
   const workbook =
-    o.workbook ?? `${DECL}<workbook xmlns="${S}" xmlns:r="${R}"><workbookPr/><sheets><sheet name="Note" sheetId="1" r:id="rId1"/></sheets>${o.definedNames ? `<definedNames>${o.definedNames}</definedNames>` : ''}</workbook>`;
-  const rels = `${DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="${sheetPath.replace(/^xl\//, '')}"/><Relationship Id="rIdT" Type="${R}/styles" Target="styles.xml"/>${o.rels ?? ''}</Relationships>`;
-  const types = `${DECL}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>`;
+    o.workbook ?? `${DECL}<workbook xmlns="${S}" xmlns:r="${R}"><workbookPr/><sheets>${sheets}</sheets>${o.definedNames ? `<definedNames>${o.definedNames}</definedNames>` : ''}</workbook>`;
+  const moreRels = more.map(([, p], i) => `<Relationship Id="rIdS${i + 2}" Type="${R}/worksheet" Target="${p.replace(/^xl\//, '')}"/>`).join('');
+  const rels = `${DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="${sheetPath.replace(/^xl\//, '')}"/>${moreRels}<Relationship Id="rIdT" Type="${R}/styles" Target="styles.xml"/>${o.rels ?? ''}</Relationships>`;
+  const types = `${DECL}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${o.types ?? ''}</Types>`;
   const rootRels = `${DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
   const b = (s: string | Buffer) => (Buffer.isBuffer(s) ? s : Buffer.from(s, 'utf8'));
   return writeZip(path, [
@@ -44,6 +51,7 @@ export function writeXlsxFile(path: string, o: XlsxSpec): string {
     { name: 'xl/_rels/workbook.xml.rels', data: b(rels) },
     { name: 'xl/styles.xml', data: b(STYLES) },
     { name: sheetPath, data: b(o.sheet) },
+    ...more.map(([, p, x]) => ({ name: p, data: b(x) })),
     ...(o.extra ?? []).map((e) => ({ name: e.name, data: b(e.data) })),
   ]);
 }
