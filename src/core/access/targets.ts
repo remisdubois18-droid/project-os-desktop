@@ -206,14 +206,19 @@ export function resolveCallTarget(rule: TargetRule, method: string, params: unkn
   return fromModule(method, params, lookup) ?? target;
 }
 
-/** Cible rendue par le module qui connaît l'identifiant, ou `null` (aucun module, projet inconnu). */
+/**
+ * Cible rendue par le module qui connaît l'identifiant, ou `null` (aucun module, projet inconnu). Si l'objet rendu est
+ * connu et appartient à un autre projet que celui du module, la réponse se contredit : cible prudente (tout l'espace ;
+ * décision M2R3-K-2, défense en profondeur).
+ */
 function fromModule(method: string, params: unknown, lookup: TargetLookup): CallTarget | null {
   const found = lookup.moduleTarget?.(method, params);
   if (!found) return null;
   if (found.projectId === null) return WORKSPACE_TARGET;
   if (!lookup.isProject(found.projectId)) return null;
   const item = found.objectId ? itemTarget(found.objectId, lookup) : null;
-  if (item && item.projectId === found.projectId) return item;
+  if (item && item.projectId !== found.projectId) return { projectId: null, unresolved: found.objectId };
+  if (item) return item;
   return found.objectId ? { projectId: found.projectId, objectId: found.objectId } : { projectId: found.projectId };
 }
 
