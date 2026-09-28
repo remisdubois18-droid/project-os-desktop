@@ -9,7 +9,7 @@ import type { BackupApi } from '../../../core/contracts/api';
 import type { AutomaticBackup } from '../../../core/contracts/api/backup';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
-import { isWithinDirectory } from '../../util/paths';
+import { isWithinDirectory, refuseInsideDirectory } from '../../util/paths';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, BeforeMigrateInput, Handlers, ModuleContext } from '../types';
 import { LEGACY_CREATE_TEMP_PREFIX, createArchive, inspectArchive, readArchiveManifest, restoreArchive, toInfo } from './archive';
@@ -18,11 +18,8 @@ import { AuditService } from './audit';
 import { exportData } from './export';
 
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
-  const s = ctx.app.currentSession;
-  // Chemin réel : un lien vers l'espace ou un dossier nommé « ..x » dans l'espace sont refusés (écart EC-32).
-  if (s && isWithinDirectory(s.info.directory, target)) {
-    throw new PosError('VALIDATION', `${what} doit être situé(e) en dehors du dossier de l’espace ouvert.`, { path: target });
-  }
+  // Règle commune (chemin réel : un lien vers l'espace ou un dossier nommé « ..x » dans l'espace, écart EC-32).
+  refuseInsideDirectory(ctx.app.currentSession?.info.directory, target, what);
 }
 
 const knownMigrations = (ctx: ModuleContext) => ctx.app.modules.flatMap((m) => m.migrations.map((x) => x.id));
