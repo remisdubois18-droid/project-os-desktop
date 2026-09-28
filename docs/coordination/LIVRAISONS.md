@@ -577,3 +577,31 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01X1rk85CtT3qWAi5FEoRjCT`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T10:55:23.385567288Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
 - Résultat : **livrée**. Accusé de réception : reçu (commit `5f95998`, 10:55Z).
+
+### LIV-20260928-1145-M, LIV-20260928-1145-K — Intégrations, lancement des missions 2
+- Expéditeur : coordination. Destinataires : M (`session_015EgUvDUdQDKJrC8snxCeFb`, `claude/chantier-m-fournisseurs`) ;
+  K (`session_01TsxmU9TyRUTBy3aQdZaDYk`, `claude/chantier-k-collaboration`).
+- Objet : M intégré (`e716b89`, `d705e04`) et K intégré (`4c7b629`) ; **missions 2** lancées après le moment A et sa
+  vérification de levée (`docs/chantiers/controle/revue-2026-09-28-moment-A-missions2-KLMN.md`, décisions D2-1 à
+  D2-10 ; sections « Mission 2 » des fiches) : M — UC-30, UC-31 (audio et transcription selon R-31), plus le correctif
+  court de `connectors.create` ; K — UC-42 (point de synchronisation), UC-36 (précisions des capacités), plus R3-K-1 et
+  les mineurs R3-K-3 à R3-K-6. Base : `55974b3`.
+- Mécanisme : déclencheurs (`create_trigger`), tirés, vérifiés (`get_trigger`), supprimés.
+- Preuve : M `trig_019DyyUZPy2XhZSWM5jH8Bqo`, `ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-28T11:36:51.784450310Z`,
+  `session_id = cse_015EgUvDUdQDKJrC8snxCeFb` ; K `trig_019Bm9qsuNSdbmjT4chLnPUK`, `ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T11:36:52.421860610Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrées**. Accusés de réception : attendus dans les fiches.
+
+### LIV-20260928-1145-L, LIV-20260928-1145-N — Relance 3 de L, relance 4 de N
+- Expéditeur : coordination. Destinataires : L (`session_01WV9zLd5KwnconcqgEiE3gR`, `claude/chantier-l-formats`) ;
+  N (`session_01PxEk2xhamsWWerisv9LeeM`, `claude/chantier-n-extensions-code`).
+- Objet : L — verdict de la relance 2 (`revues/2026-09-28-moment-C-relance2-L.md`) : R2-L-1 à corriger (refus du retrait
+  pour toute partie illisible que le retrait lit), mineurs, `CONNECTORS_FORMATS`, destination de
+  `documents.exportTemplateFile` refusée dans l'espace ; N — verdict de la relance 3 (`revues/2026-09-28-moment-C-relance3-N.md`) :
+  R3-N-1 à corriger (accords repris par une version sans code signée par une clé neuve), mineurs, destination de
+  l'archive d'une extension créée refusée dans l'espace. Missions 2 annoncées à l'intégration. Base : `55974b3`.
+- Mécanisme : déclencheurs (`create_trigger`), tirés, vérifiés (`get_trigger`), supprimés.
+- Preuve : L `trig_01VgfGKVetngXeEEZCwjFxcD`, `ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-28T11:36:53.076167579Z`,
+  `session_id = cse_01WV9zLd5KwnconcqgEiE3gR` ; N `trig_0132zy3Ush5tVePMwK3MQkXH`, `ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T11:36:53.707894652Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrées**. Accusés de réception : attendus dans les fiches.
