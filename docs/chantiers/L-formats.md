@@ -724,3 +724,50 @@ partie `.rels` hors `_rels/`) ; pic de mémoire en processus séparé (non remes
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `a5ba245`).
 - Reste à faire : M2R3-L-1 à M2R3-L-3, recommandés, EC-49 si raisonnable.
 
+### 2026-09-28T19:41Z — Relance 4 de la mission 2 : compte rendu
+Commits jusqu'à `d9c5328` sur `claude/chantier-l-formats` (base : fusion `a5ba245`).
+
+- **M2R3-L-1** : type XML au sens de la RFC 7303 seulement (`isXmlContentType` : `application/xml`, `text/xml`, suffixe
+  `+xml`, paramètres ignorés) ; les parties binaires « openxmlformats » (réglages d'impression, OLE, polices, classeur
+  incorporé) ne sont plus lues comme XML : régression DOCX corrigée (copie sans métadonnées d'un DOCX à police ou à
+  graphique incorporés de nouveau faite). Tests T8a à T8d inversés ; `…+xml` sous `.dat` toujours analysé.
+- **M2R3-L-2** : règles dans l'ordre partie lue par L, nom `.xml`, relations `_rels/`, Override XML (une déclaration XML
+  suffit), Default XML ; une image n'est exclue que si aucune règle ne retient la partie ; casse ASCII seulement
+  (`asciiLower`, aussi dans `entryByPartName`). Tests T1a à T1f inversés, signe kelvin, S17 conservé.
+- **M2R3-L-3** : macros, objets incorporés, contrôles ActiveX et feuilles de macros repérés aussi par le type de relation
+  interne (`oleObject`, `package`, `control`, `activeXControlBinary`, `vbaProject`, `xlMacrosheet`, `xlIntlMacrosheet`)
+  et par le type déclaré (Override, ou Default sans Override : `macrosheet`, `activeX`, `vbaProject`, `oleObject`), quel
+  que soit le chemin, pour DOCX (EC-31, préexistant), XLSX et PPTX. Tests T3a à T3c inversés pour les trois formats.
+- **M2R3-L-5** : `rawDepthExceeds` saute `<?…?>` comme l'analyseur ; `text()` de `sheetFacts` itératif (plus d'erreur de
+  pile dans un message). **M2R3-L-6** : estimation des espaces avec espaces autour de `=`.
+  **M2R3-L-7** : seuils de temps larges (5 s) ; linéarité mesurée contre un témoin dans le même test.
+- **M2R3-L-9** : un exemple isolé par mot du filtre `MAY_IDENTIFY` (17 cas, contrôle qu'un seul mot figure dans chaque
+  exemple) ; Default et casse sur une partie non lue par L ; 300 cellules auto-fermantes acceptées ; sélection des
+  métadonnées DOCX et PPTX (`core.dat`, relations exclues) ; profondeur des métadonnées DOCX ; colonne dans le message de
+  la borne de cellules d'une ligne ODS (N20).
+- **EC-49 (en partie)** : borne de 3 000 000 d'éléments par partie, comptée sur le texte brut avant l'analyse
+  (`rawElementsExceed`, ajout à `xml.ts` sans modifier `parseXml`) dans la lecture commune des parties, le contrôle des
+  parties illisibles, le détecteur, la recherche des métadonnées et la lecture des classeurs ; refus français. Tests :
+  DOCX et ODT de 3 000 001 éléments (inspection et aperçu). **Non fait** : borne de caractères de l'aperçu rendu (listes
+  développées) — elle suppose une estimation avant le rendu dans le service ; à demander après l'intégration.
+- Mutations rejouées par L (RFC 7303, exclusion des images, casse ASCII, ordre des règles, relation `oleObject`, type
+  `macrosheet` seul, instruction de traitement, forme `c = "…"`, borne d'éléments à l'aperçu) : toutes **détectées**.
+
+**Textes L-6 (revue, point 5) : ce qui change après M2R3-L-3 et EC-49** :
+- registre, `UC23.contenu-actif` : « étendu aux classeurs et présentations (toute partie XML au sens de la RFC 7303 ou
+  lue par L, quel que soit son nom ; parties binaires et images jamais lues comme XML ; actions `ppaction://` hors
+  navigation ; contrôles ; tableur ODF) ; macros, objets incorporés, ActiveX et feuilles de macros repérés aussi par le
+  type de relation et le type déclaré, DOCX compris (EC-31), mission 2 de L » ;
+- `docs/CONTRACTS.md` : ajouter « tout format : refus `VALIDATION` d'une partie de plus de 3 000 000 d'éléments XML ;
+  ODF : refus d'une partie de plus de 20 000 000 de caractères de texte » ; les bornes ODS valent à l'inspection et à
+  l'aperçu (plus seulement à l'aperçu) ;
+- `docs/STATUS.md` : « lecture des classeurs bornée (cellules et caractères, dès l'inspection) ».
+
+**Vérifié** : `npm run formats:matrice` ; `npm run verify` : sortie 0, frontières conformes, « aucun chevauchement
+trouvé », 120 fichiers (1 ignoré), **1 420 tests** (4 ignorés), e2e **61** (1 ignoré) ; `npm run licenses` : sortie 0.
+
+**Non vérifié** : ouverture réelle dans Word, Excel, PowerPoint, Calc, Impress (recette) ; pic de mémoire en processus
+séparé (non remesuré par L).
+
+**Questions** : aucune.
+
