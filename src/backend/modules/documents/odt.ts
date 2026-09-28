@@ -78,7 +78,7 @@ function odfAdapter(kind: OdfKind): DocumentFormatAdapter {
   const readEntries = (file: string): Entry[] => {
     const entries = readPackage(file, invalid, [MIMETYPE]);
     const type = entries.find((e) => e.name === MIMETYPE)!.data.toString('utf8').trim();
-    if (type !== k.documentType && type !== k.templateType) throw invalid(`type de paquet « ${type.slice(0, 100)} » (${k.what.replace(/^une? /, '').replace(/ \(.*\)$/, '')} attendu)`);
+    if (type !== k.documentType && type !== k.templateType) throw invalid(`type de paquet « ${type.slice(0, 100)} » (${k.what.replace(/^une? /, '').replace(/ \(.*\)$/, '')} ${k.what.startsWith('une ') ? 'attendue' : 'attendu'})`);
     if (!entries.some((e) => e.name === CONTENT)) {
       // Modèle de styles seul (ex. modèles « styles » fournis avec LibreOffice) : message clair (R1-L-14).
       if (entries.some((e) => e.name === STYLES)) {
