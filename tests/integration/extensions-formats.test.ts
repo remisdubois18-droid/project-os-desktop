@@ -97,4 +97,14 @@ describe('modèles ODT, OTT et DOTX dans une extension (L-1)', () => {
     const { existsSync } = await import('node:fs');
     expect(existsSync(target)).toBe(false);
   });
+
+  it('création : destination dans le dossier de l’espace refusée (règle commune des exports, R3-K-2)', async () => {
+    const t = await app.call('documents.importTemplate', { sourcePath: neutralDocx(env.root), name: 'Modèle' });
+    const inside = join(env.workspacesDir, 'source', 'partage.posext');
+    await expect(
+      app.call('extensions.create', { targetPath: inside, id: 'partage.dedans', name: 'Dedans', version: '1.0.0', methods: [], templates: [{ templateId: t.id, anonymize: true }] }),
+    ).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('en dehors du dossier de l’espace') });
+    const { existsSync } = await import('node:fs');
+    expect(existsSync(inside)).toBe(false);
+  });
 });
