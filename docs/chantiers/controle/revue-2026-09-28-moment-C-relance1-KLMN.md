@@ -228,6 +228,13 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   sur les fusions (1 189 tests, 60 e2e). **Intégré** `360c1af`. Réserves mineures (relance 3) : M2R2-N-1 (trois mutations
   survivantes, textes du dialogue non testés), M2R2-N-2 (libellé « 10 s de calcul » après une pause), M2R2-N-3 (contrôle
   avant l'envoi contourné par un accesseur ou un nom de capacité trop long : seule l'extension s'arrête).
+- **M** (relance 4 de la mission 2, tête `422eb77`) : revue `revues/2026-09-28-moment-C-mission2r4-M.md` : « intégrable
+  avec réserves écrites » ; six demandes faites et prouvées (audio supprimé pendant l'envoi : non conservé ; causes
+  exactes ; repère inconnu refusé ; taille réellement envoyée ; test « refus puis nouvel accord » ; jeton refusé pour un
+  autre compte, rien n'est envoyé) ; 31 mutations sur 32 détectées ; 62 essais conformes ; aucun chevauchement ;
+  `npm run verify` vert sur la fusion avec K et N (1 184 tests, 60 e2e). **Intégré** `ac3b764`. Réserves mineures :
+  M2R4-M-1 (message qui accuse « ce compte » quand l'audio a été supprimé entre l'émission et la remise du jeton),
+  M2R4-M-2 (deux libellés testés seulement par la revue).
 
 ## Non vérifié
 
