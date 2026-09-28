@@ -32,7 +32,15 @@ export interface MethodFacts {
 
 export interface TemplateFacts {
   contributionId: string;
-  inspection: { slots: number; problems: string[]; remarks?: TemplateRemark[]; identifying: string[]; activeContent?: string[] } | null;
+  inspection: {
+    slots: number;
+    problems: string[];
+    remarks?: TemplateRemark[];
+    identifying: string[];
+    activeContent?: string[];
+    /** Parties illisibles du paquet (`documents.inspectFile`, L-5), affichées ; la remarque `unreadable_part` est alors écartée. */
+    unreadable?: { part: string; reason: string; metadata: boolean }[];
+  } | null;
   readError: string | null;
   /** Modèle déjà installé par cette extension avec le même fichier (même empreinte), s'il existe encore. */
   existingTemplateId: string | null;
@@ -149,9 +157,20 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
     // Remarques de l'inspection du modèle (`documents.inspectFile`), reprises comme informations (C-I-8), sauf ce qui
     // est déjà couvert : le contenu actif est un constat bloquant ci-dessous, et les métadonnées identifiantes sont
     // retirées de la copie versée en bibliothèque (annoncé dans le message de la contribution).
+    const unreadable = f.inspection.unreadable ?? [];
     for (const r of f.inspection.remarks ?? []) {
       if (r.code === 'active_content' || r.code === 'identifying_metadata') continue;
+      // Parties illisibles : affichées ci-dessous par `unreadable`, la remarque qui les répète est écartée (L-5).
+      if ((r.code as string) === 'unreadable_part' && unreadable.length > 0) continue;
       findings.push({ severity: 'info', code: 'template_notice', message: `Modèle « ${c.name} » : ${r.message}`, contributionId: c.id });
+    }
+    if (unreadable.length > 0) {
+      findings.push({
+        severity: 'warning',
+        code: 'template_unreadable',
+        message: `Modèle « ${c.name} » : partie(s) illisible(s), non analysée(s) — ${unreadable.map((u) => `${u.part} (${u.reason})`).join(' ; ')}${unreadable.some((u) => u.metadata) ? ' ; elles peuvent porter des métadonnées identifiantes, qui ne pourront pas être retirées' : ''}.`,
+        contributionId: c.id,
+      });
     }
     // Contenu actif (macros, objets incorporés, ActiveX, ressources externes ; EC-31) : toujours bloquant pour une
     // extension, confirmer l'installation ne vaut pas accepter ce contenu (décision d'ensemble : R-17).

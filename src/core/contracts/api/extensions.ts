@@ -32,7 +32,12 @@ const fingerprintSchema = z.string().regex(/^[0-9a-f]{64}$/, 'Empreinte de clé 
  * Accord : permission et portée, dans le modèle de portée UNIQUE du produit (`AccessScope`, chantier K, CH-35) :
  * tout l'espace, un projet, un type d'objet (éventuellement d'un projet) ou un objet. Toujours choisie explicitement.
  */
-const grantInputSchema = z.strictObject({ permission: z.string().min(1).max(64), scope: accessScopeSchema });
+const grantInputSchema = z.strictObject({
+  permission: z.string().min(1).max(64),
+  scope: accessScopeSchema,
+  /** `network.hosts` : origines accordées, parmi celles que déclare le manifeste (au moins une). */
+  hosts: z.array(z.string().min(1).max(300)).min(1).max(20).optional(),
+});
 
 /** Nature d'une contribution de contenu (v1). Toute autre nature est refusée à l'inspection. */
 export const EXTENSION_CONTRIBUTION_KINDS = ['method', 'template'] as const;
@@ -91,6 +96,13 @@ export interface ExtensionManifest {
   createdAt: string | null;
   /** Code à exécuter (champ additif, absent d'une extension déclarative) : un seul fichier, isolé à l'exécution. */
   execution?: ExtensionExecution;
+  /** Hôtes réseau joints (permission `network.hosts`, mission 2) : origines HTTPS normalisées. */
+  network?: ExtensionNetwork;
+}
+
+/** Hôtes déclarés : `local` = hôte du poste ou du réseau local, déclaré explicitement (adresses locales permises). */
+export interface ExtensionNetwork {
+  hosts: { origin: string; local: boolean }[];
 }
 
 /** Code d'une extension : fichier `code/<nom>.js` de l'archive, son empreinte et la version de l'interface utilisée. */
@@ -134,6 +146,8 @@ export interface ExtensionGrant {
   scope: AccessScope | null;
   /** Libellé lisible de la portée. */
   scopeText: string;
+  /** `network.hosts` : origines accordées ; `null` pour les autres permissions. */
+  hosts: string[] | null;
   /** Version de l'extension au moment de l'accord. */
   version: string;
   grantedAt: Timestamp;
@@ -145,6 +159,12 @@ export interface ExtensionGrant {
 
 /** Politique de signature de l'espace (R-29) : décidée par le propriétaire de l'espace en attendant les comptes. */
 export interface ExtensionPolicy {
+  /**
+   * Plafond des accords (R-29 : l'administrateur de l'espace fixe un plafond ; ici le propriétaire, avant les comptes) :
+   * `null` = aucun plafond ; sinon chaque accord doit être contenu dans une entrée de même permission (`scopeContains`
+   * de K). Une permission absente de la liste ne peut pas être accordée.
+   */
+  ceiling: { permission: string; scope: AccessScope }[] | null;
   requireSignature: boolean;
   /** Éditeurs approuvés (empreintes de clé) ; liste vide = tout éditeur dont la signature est valide. */
   approvedPublishers: { fingerprint: string; name: string }[];
@@ -399,6 +419,8 @@ export const extensionsParams = {
   /** Politique de signature de l'espace. */
   'extensions.policy': z.strictObject({}).optional(),
   'extensions.setPolicy': z.strictObject({
+    /** Plafond des accords ; absent = inchangé ; `null` = aucun plafond. */
+    ceiling: z.array(z.strictObject({ permission: z.string().min(1).max(64), scope: accessScopeSchema })).max(100).nullable().optional(),
     requireSignature: z.boolean(),
     approvedPublishers: z.array(z.strictObject({ fingerprint: fingerprintSchema, name: z.string().trim().min(1).max(200) })).max(100),
   }),

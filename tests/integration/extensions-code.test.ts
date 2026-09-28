@@ -106,7 +106,7 @@ describe('manifeste additif et inspection', () => {
   it('refuse : permission inconnue, permission prévue non disponible, code non déclaré, code altéré, autre fichier exécutable', async () => {
     const codes = async (path: string) => (await app.call('extensions.inspect', { path })).findings.filter((f) => f.severity === 'blocking').map((f) => f.code);
     expect(await codes(buildCodeExtension(file('a.posext'), CODE, { permissions: ['tout.faire'] }))).toEqual(['permission']);
-    expect(await codes(buildCodeExtension(file('b.posext'), CODE, { permissions: ['data.write'] }))).toEqual(['permission_unavailable']);
+    expect(await codes(buildCodeExtension(file('b.posext'), CODE, { permissions: ['ui.panel'] }))).toEqual(['permission_unavailable']);
     expect(await codes(buildCodeExtension(file('c.posext'), CODE, { tamper: { name: 'code/main.js', data: Buffer.from('/* autre */') } }))).toEqual(['checksum']);
     expect(await codes(buildCodeExtension(file('d.posext'), CODE, { extra: [{ name: 'code/autre.js', data: Buffer.from('1') }] }))).toEqual(['executable']);
     expect(
@@ -171,7 +171,7 @@ describe('accord explicite des permissions', () => {
     const path = buildCodeExtension(file('code.posext'), CODE);
     const i = await app.call('extensions.inspect', { path });
     await expect(
-      app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'data.write', scope: { kind: 'workspace' } }] }),
+      app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'ui.panel', scope: { kind: 'workspace' } }] }),
     ).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(
       app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'data.read', scope: { kind: 'project', projectId: 'inconnu' } }] }),
@@ -283,7 +283,7 @@ describe('courtier en lecture seule (double de l’hôte)', () => {
       ['otherType', 'scope'],
       ['absent', 'unavailable'],
       ['hidden', 'unavailable'],
-      ['write', 'unknown_capability'],
+      ['write', 'write_refused'],
       ['malformed', 'malformed'],
       ['badToken', 'token'],
     ] as const) {
@@ -293,7 +293,7 @@ describe('courtier en lecture seule (double de l’hôte)', () => {
     const activity = await app.call('extensions.activity', { id: 'exemple.lecture' });
     expect(activity.calls).toHaveLength(11);
     expect(activity.calls.filter((c) => c.allowed)).toHaveLength(4);
-    expect(activity.calls.find((c) => c.capability === 'items.create')).toMatchObject({ allowed: false, code: 'unknown_capability' });
+    expect(activity.calls.find((c) => c.capability === 'items.create')).toMatchObject({ allowed: false, code: 'write_refused' });
     // Le code reçoit le texte vérifié et un jeton propre à l'exécution.
     expect(host.requests[0]!.code).toBe(CODE);
     expect(host.requests[0]!.token).toMatch(/^[0-9a-f]{64}$/);
