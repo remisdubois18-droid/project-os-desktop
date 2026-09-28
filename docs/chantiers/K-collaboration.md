@@ -406,7 +406,9 @@ K-3 à K-5 sont **de la conception seulement**.
   crée des propositions dans le projet : un compte limité à une réunion peut transcrire son audio (envoi au moteur
   activé) mais pas en extraire les actions. **Réponse contradictoire** (décision M2R3-K-2) : si l'objet rendu par le
   crochet appartient à un autre projet que celui qu'annonce le module, la cible est prudente (tout l'espace) ; un projet
-  inconnu rendu par le module est ignoré. **Fichiers** (`shell.openPath`, `shell.showItemInFolder`) : portée du projet de l'élément
+  inconnu rendu par le module est ignoré ; le refus dit « données incohérentes » (relance 5, M2R4-K-4). Le texte de
+  portée de `previewExtraction` et `extractActions` dit qu'elles demandent aussi une permission d'assistant sur le
+  projet. **Fichiers** (`shell.openPath`, `shell.showItemInFolder`) : portée du projet de l'élément
   dont l'identifiant figure dans le chemin (`files/documents/<objet>/…`, `files/meetings/<réunion>/…`,
   `files/imports/<lot>/…`). Relance 2 (R1-K-3, R1-K-4) : chemin rendu relatif au dossier **réel** de l'espace (liens
   et `..` résolus), identifiants comparés sans casse ; refus prudent (seule une permission sur tout l'espace
@@ -568,7 +570,9 @@ d'hébergement, jeton du poste, essai de connexion). **Non implémenté** : capt
    `isLoopbackHost` de M, décision M2R2-K-5, et une liaison en clair n'utilise aucune résolution de nom : `localhost` est
    contacté par `127.0.0.1`, en-tête `Host` inchangé, décision M2R2-K-2 ; relance 4 : le point lui-même écoute sur
    `127.0.0.1` quand `localhost` est demandé, décision M2R3-K-3, et son adresse liée est classée par `addresses.ts` de N,
-   règle unique des adresses IP), client `boundedFetch` (délai, taille, redirections non suivies), jeton
+   règle unique des adresses IP ; relance 5 : sans TLS, seul `localhost` (écouté sur `127.0.0.1`) ou une adresse IP
+   littérale est admis, `[::1]` ramené à `::1`, tout autre hôte refusé avant l'écoute sans résolution, M2R4-K-2 ; une
+   écoute impossible donne un message lisible et la sortie 2), client `boundedFetch` (délai, taille, redirections non suivies), jeton
    lié à l'adresse par `bindSecret` (jamais envoyé à une autre adresse), jamais dans l'espace, l'historique, la
    sauvegarde ni l'export (test). **Premier administrateur** : le jeton d'amorçage du point (environnement du
    processus, jamais un fichier de l'espace) est remis au propriétaire qui promeut l'espace ; il devient le premier
@@ -1096,3 +1100,10 @@ vérifié.
 - W3 n'est exécuté que sur une machine qui a une interface IPv4 externe (ignoré sinon, visible).
 
 **Questions** : aucune nouvelle.
+
+### 2026-09-28T18:45Z — LIV-20260928-1845-K reçu (relance 4 intégrée ; relance 5 de la mission 2)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`1d555e6` : K `5a3c5b2` intégré par `6b5b23c` ; EC-48).
+- Revue `2026-09-28-moment-C-mission2r4-K.md` : « intégrable avec réserves écrites ». À traiter : M2R4-K-1 (tests de
+  `checkBoundAddress`), M2R4-K-2 (hôte d'écoute sans TLS, erreur d'écoute), M2R4-K-4 (textes, facultatif, fait) ;
+  M2R4-K-3 laissé tel quel (décision).

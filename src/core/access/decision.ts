@@ -193,7 +193,10 @@ export interface DecideInput {
 }
 
 function targetText(target: CallTarget, projectName: ProjectNames): string {
-  if (target.projectId === null) return target.unresolved ? 'l’espace (élément introuvable : seule une permission sur tout l’espace s’applique)' : 'l’espace';
+  if (target.projectId === null) {
+    if (target.incoherent) return 'l’espace (données incohérentes : seule une permission sur tout l’espace s’applique)';
+    return target.unresolved ? 'l’espace (élément introuvable : seule une permission sur tout l’espace s’applique)' : 'l’espace';
+  }
   return `le projet « ${projectName(target.projectId)} »${target.typeKey ? ` (type « ${target.typeKey} »)` : ''}`;
 }
 

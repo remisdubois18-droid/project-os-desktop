@@ -209,7 +209,15 @@ it('M2R3-K-2 (X6) : enregistrement rattaché en base à un autre projet que sa r
   const codes: Record<string, string> = {};
   for (const acc of [obe, lou, bea, tous]) {
     await app.call('access.selectAccount', { accountId: acc.id });
-    codes[acc.name] = (await failure(app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id })))?.code ?? 'OK';
+    const e = await failure(app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id }));
+    codes[acc.name] = e?.code ?? 'OK';
+    // Motif distinct (M2R4-K-4) : l'élément existe, ce sont ses données qui se contredisent.
+    if (e) {
+      expect(e.message).toContain('données incohérentes : seule une permission sur tout l’espace s’applique');
+      expect(e.message).not.toContain('introuvable');
+      // La cible n'est pas identifiée (la suite du message décrit les propres permissions du compte).
+      expect(e.message.split(' — ')[0]).not.toContain(meetingId);
+    }
   }
   expect(codes).toEqual({ Obé: 'FORBIDDEN', Lou: 'FORBIDDEN', Béa: 'FORBIDDEN', Tous: 'OK' });
 });

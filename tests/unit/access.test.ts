@@ -290,7 +290,7 @@ describe('cible : crochet de module (K-3) et chemins de fichiers', () => {
     const answer = (found: { projectId: string | null; objectId?: string }): TargetLookup => ({ ...lookup, projectOfEntity: (id) => (id === 'rec' ? P1 : null), moduleTarget: () => found });
     // Objet de P1 annoncé sous P2 : tout l'espace (seule une permission sur tout l'espace s'applique).
     const contradiction = resolveCallTarget(rule, 'recordings.previewSend', { recordingId: 'rec' }, answer({ projectId: P2, objectId: ID }));
-    expect(contradiction).toEqual({ projectId: null, unresolved: ID });
+    expect(contradiction).toEqual({ projectId: null, unresolved: ID, incoherent: true });
     expect(scopeCovers({ kind: 'object', objectId: ID }, contradiction)).toBe(false);
     expect(scopeCovers({ kind: 'project', projectId: P2 }, contradiction)).toBe(false);
     expect(scopeCovers({ kind: 'workspace' }, contradiction)).toBe(true);
