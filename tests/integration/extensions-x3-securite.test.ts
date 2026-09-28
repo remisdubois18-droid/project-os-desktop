@@ -540,3 +540,32 @@ describe('M2R1-N-1 à M2R1-N-4 (relance 2 de la mission 2)', () => {
     expect(seen).toEqual([]);
   });
 });
+
+describe('M2R3-N-1, M2R3-N-4, M2R3-N-5 : courtier, nom de capacité et borne des paramètres', () => {
+  it('nom vide, 65 caractères, majuscules ou caractère de contrôle : mal formé ; 64 caractères : capacité inconnue ; journal sans contrôle', async () => {
+    await install([], []);
+    const r = await run(async (ctx) => ({
+      vide: await ctx.call('', {}),
+      n64: await ctx.call('a'.repeat(64), {}),
+      n65: await ctx.call('a'.repeat(65), {}),
+      majuscules: await ctx.call('Items.List', {}),
+      controle: await ctx.call('items.list\u0000\u001b[31m', {}),
+    }));
+    for (const k of ['vide', 'n65', 'majuscules', 'controle']) expect(r[k], k).toMatchObject({ ok: false, error: { code: 'malformed' } });
+    expect(r.n64).toMatchObject({ ok: false, error: { code: 'unknown_capability' } });
+    const act = await app.call('extensions.activity', { id: ID });
+    for (const c of act.calls) expect(c.capability, c.capability).toMatch(/^[\x20-\x7e]*$/);
+  });
+
+  it('paramètres de 49 152 octets en JSON acceptés (jusqu’au refus de permission), 49 153 refusés avec le nombre exact', async () => {
+    await install([], []);
+    const sized = (target: number) => {
+      const base = JSON.stringify({ url: 'https://api.exemple.org/x', body: '' }).length;
+      return { url: 'https://api.exemple.org/x', body: 'a'.repeat(target - base) };
+    };
+    expect(Buffer.byteLength(JSON.stringify(sized(49_152)))).toBe(49_152);
+    const r = await run(async (ctx) => ({ exact: await ctx.call('network.fetch', sized(49_152)), plus1: await ctx.call('network.fetch', sized(49_153)) }));
+    expect(r.exact).toMatchObject({ ok: false, error: { code: 'permission' } });
+    expect(r.plus1).toMatchObject({ ok: false, error: { code: 'limit', message: 'Paramètres trop volumineux (49153 octets en JSON ; 48 Kio au plus).' } });
+  });
+});

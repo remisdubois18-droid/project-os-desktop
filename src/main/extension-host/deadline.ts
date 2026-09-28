@@ -19,8 +19,10 @@ export class PausableDeadline {
   private done = false;
   /** Vrai dès qu'une pause mesurée a eu lieu : une attente a été décomptée, et le message le dit. */
   private suspended = false;
-  /** Mesure du calcul perdue pendant une pause : arrêt immédiat, par prudence. */
+  /** Mesure du calcul perdue pendant une pause (constaté au sondage ou à la reprise) : arrêt immédiat, par prudence. */
   private lost = false;
+  /** Une pause n'a pas pu être mesurée : son attente a été comptée, le message redevient neutre (M2R3-N-3). */
+  private unmeasured = false;
 
   constructor(
     budgetMs: number,
@@ -48,14 +50,17 @@ export class PausableDeadline {
     if (this.done) return () => undefined;
     const cpu = this.cpuSeconds();
     // Calcul non mesurable : aucune suspension.
-    if (cpu === null && this.depth === 0) return () => undefined;
+    if (cpu === null && this.depth === 0) {
+      this.unmeasured = true;
+      return () => undefined;
+    }
     if (this.depth++ === 0) {
       this.suspended = true;
       this.clearTimer();
       this.remaining -= this.now() - this.segmentStart;
       this.cpuAtPause = cpu;
       this.poll = setInterval(() => {
-        if (this.cpuUsedMs() >= this.remaining) this.expire();
+        if (this.cpuUsedMs(true) >= this.remaining) this.expire();
       }, this.pollMs);
     }
     let resumed = false;
@@ -65,7 +70,7 @@ export class PausableDeadline {
       if (--this.depth > 0) return;
       if (this.poll) clearInterval(this.poll);
       this.poll = null;
-      this.remaining -= this.cpuUsedMs();
+      this.remaining -= this.cpuUsedMs(true);
       this.cpuAtPause = null;
       this.segmentStart = this.now();
       this.arm();
@@ -89,12 +94,13 @@ export class PausableDeadline {
     this.poll = null;
   }
 
-  private cpuUsedMs(): number {
+  /** `decide` : vrai au sondage et à la reprise (seuls moments où une mesure perdue arrête l'exécution). */
+  private cpuUsedMs(decide = false): number {
     if (this.cpuAtPause === null) return 0;
     const now = this.cpuSeconds();
     // Mesure perdue pendant la pause (processus disparu) : compté comme épuisé.
     if (now === null) {
-      this.lost = true;
+      if (decide) this.lost = true;
       return Infinity;
     }
     return Math.max(0, (now - this.cpuAtPause) * 1000);
@@ -113,6 +119,6 @@ export class PausableDeadline {
   private expire(): void {
     if (this.done) return;
     this.stop();
-    this.onExpire(this.lost ? 'lost' : this.suspended ? 'paused' : 'elapsed');
+    this.onExpire(this.lost ? 'lost' : this.suspended && !this.unmeasured ? 'paused' : 'elapsed');
   }
 }

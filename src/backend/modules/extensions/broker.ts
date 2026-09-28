@@ -20,7 +20,7 @@ import { basename } from 'node:path';
 import type { ExtensionGrantHost, ExtensionNetwork } from '../../../core/contracts/api/extensions';
 import {
   CALL_PARAMS_MAX_BYTES,
-  CAPABILITY_NAME_MAX,
+  CAPABILITY_NAME_PATTERN,
   CHOICE_WAIT_MAX_MS,
   CHOSEN_FILE_MAX_BYTES,
   CHOSEN_FILE_TITLE_MAX,
@@ -79,7 +79,8 @@ const RESPONSE_HEADERS = ['content-type', 'content-length', 'location', 'retry-a
 const CallSchema = z.strictObject({
   token: z.string().min(1).max(200),
   seq: z.number().int().min(0).max(1_000_000),
-  capability: z.string().min(1).max(CAPABILITY_NAME_MAX),
+  // Motif des capacités (M2R3-N-5) : 1 à 64 caractères parmi a-z, 0-9, « . », « _ ».
+  capability: z.string().regex(CAPABILITY_NAME_PATTERN),
   params: z.unknown(),
 });
 
@@ -172,7 +173,7 @@ export class RunBroker {
   /** Traite un appel du code isolé. Ne lève jamais : un refus est une réponse. */
   async handle(raw: HostCall | unknown, clock: RunClock = FIXED_CLOCK): Promise<HostReply> {
     const parsed = CallSchema.safeParse(raw);
-    const capability = parsed.success ? parsed.data.capability : typeof (raw as { capability?: unknown })?.capability === 'string' ? String((raw as { capability: string }).capability).slice(0, 64) : '?';
+    const capability = parsed.success ? parsed.data.capability : typeof (raw as { capability?: unknown })?.capability === 'string' ? String((raw as { capability: string }).capability).slice(0, 64).replace(/[^\x20-\x7e]/g, '?') : '?';
     let target = '';
     try {
       if (!parsed.success) throw new Refusal('malformed', 'Appel mal formé : il est refusé.');

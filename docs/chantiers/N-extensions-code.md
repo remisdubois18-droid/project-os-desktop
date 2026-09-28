@@ -443,9 +443,11 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   **Limites écrites (M2R1-N-5)** : un dialogue du système ne se ferme pas par programme ; après l'abandon du choix
   (120 s) ou l'arrêt de l'exécution, il reste affiché, et le fichier choisi ensuite n'est jamais lu ; un nouvel appel peut
   ouvrir un second dialogue. Une exécution peut occuper un des 4 emplacements simultanés jusqu'à environ 10 s de calcul
-  + 3 × 120 s d'attente ; le calcul reste borné. Message d'arrêt exact (M2R2-N-2) : « (10 s) » sans attente décomptée ;
+  + 3 × 120 s d'attente ; le calcul reste borné. Message d'arrêt exact (M2R2-N-2, M2R3-N-3) : « (10 s) » sans attente
+  décomptée ou dès qu'une pause n'a pas pu être mesurée (son attente est alors comptée) ;
   « (10 s, attente du choix non comptée) » après une pause mesurée ; « mesure du calcul perdue pendant l'attente du
-  choix, processus arrêté par prudence » si la mesure disparaît pendant la pause.
+  choix, processus arrêté par prudence » si la mesure disparaît pendant la pause (constaté au sondage ou à la
+  reprise seulement).
 - **Capacités à effet** (M2-N-6) : `proposals.create`, `network.fetch` ; accord retiré ou exécution arrêtée pendant
   l'appel : journal « Effectué, résultat retenu » (`allowed`, code `result_withheld`), résultat non transmis.
 - **`files.choose`** : `shell.chooseFile` existant (dialogue du système ; titre préfixé du nom de l'extension) ;
@@ -473,9 +475,14 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   messages de l'hôte (64 Kio), pour un refus clair du courtier plutôt qu'un arrêt du processus (M2-N-10) ; longueur
   annoncée (`Content-Length`) pour tout corps connu (M2-N-9). Paramètres d'un appel (corps et en-têtes) : **48 Kio en
   JSON** au plus (`CALL_PARAMS_MAX_BYTES`, M2R1-N-4), refus clair `limit` par le code d'appel du processus isolé avant
-  l'envoi et par le courtier ; le code d'appel sérialise UNE fois et envoie le texte mesuré (un accesseur n'est lu
-  qu'une fois) et borne le nom de capacité à 64 caractères (`CAPABILITY_NAME_MAX`, refus `malformed`) (M2R2-N-3). Un
-  code qui contourne le code d'appel (envoi direct au canal) et dépasse 64 Kio arrête son propre processus. Adresses (M2-N-7) : IPv4 traduite `::ffff:0:0/96`,
+  l'envoi et par le courtier ; le code d'appel sérialise les paramètres UNE fois, mesure ce texte **seul** (sans
+  l'enveloppe du message, M2R3-N-1 : 49 152 octets acceptés, 49 153 refusés avec ce nombre) et envoie le message
+  construit autour de lui (un accesseur, `toJSON` ou `toString` n'est lu qu'une fois). Nom de capacité : motif
+  `^[a-z0-9._]{1,64}$` (`CAPABILITY_NAME_PATTERN`, M2R3-N-5), avant l'envoi et au courtier (refus `malformed`) ; le
+  journal ne recopie aucun caractère de contrôle. `String`, `String.prototype.charCodeAt`, `JSON` et le motif sont
+  capturés au chargement du code d'appel (M2R3-N-2) : les remplacer depuis le code de l'extension est sans effet
+  (essai de l'hôte réel). Limite : un code qui atteindrait le canal autrement que par `pos.call` (aucun moyen trouvé)
+  et dépasserait 64 Kio arrêterait son propre processus. Adresses (M2-N-7) : IPv4 traduite `::ffff:0:0/96`,
   NAT64 `64:ff9b::/96` classées selon l'IPv4 portée ; `64:ff9b:1::/48` jamais publique ; Teredo `2001::/32` jamais
   joignable ; `fec0::/10` privée. Le courtier ne peut pas vérifier ce qu'une extension fait des données envoyées ni qu'elle n'utilise pas
   d'IA : l'écran de politique le dit.
@@ -515,6 +522,9 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
+
+### 2026-09-28T19:15Z — relance 4 de la mission 2 faite
+- Fait et vérifié : voir « Mission 2 — relance 4 — compte rendu » en fin de fiche.
 
 ### 2026-09-28T19:07Z — LIV-20260928-1905-N reçu (relance 3 intégrée, relance 4 de la mission 2)
 - Message reçu ; `origin/claude/cool-curie-c6snmd` = `a821afa` fusionnée. Reste à faire : M2R3-N-1, M2R3-N-4, au choix
@@ -1006,3 +1016,30 @@ responsable modifié.
 
 ### Questions ouvertes
 - Aucune.
+
+## Mission 2 — relance 4 (LIV-20260928-1905-N) — compte rendu — 2026-09-28T19:15Z
+
+Base : `a821afa` fusionnée. Aucune migration nouvelle, aucune dépendance ; ni `main.ts` ni fichier d'un autre
+responsable modifié.
+
+### Fait
+- **M2R3-N-1** (préférence de la coordination) : paramètres sérialisés une fois, mesurés seuls, message construit
+  autour du texte mesuré ; commentaire de `CALL_PARAMS_MAX_BYTES` précisé (« paramètres seuls, sans l'enveloppe »).
+  Essais aux bornes : courtier (intégration) et code d'appel (hôte réel) : 49 152 acceptés, 49 153 refusés
+  « (49153 octets en JSON ; 48 Kio au plus) ».
+- **M2R3-N-4** : courtier : nom vide, 65 caractères, majuscules, caractère de contrôle → `malformed` ; 64 caractères →
+  `unknown_capability` ; journal sans caractère de contrôle (R5, R6). Hôte réel (`parametres.js`) : nom vide (R9), nom
+  illisible (`toString` qui lève, R14, R10), 12 300 émojis refusés par le code d'appel « n'est pas envoyé » (R12).
+- **Au choix, faits (corrections plutôt que limites)** : M2R3-N-2 (références capturées ; essais : `String` et
+  `charCodeAt` remplacés sans effet), M2R3-N-3 (pause non mesurée → message neutre ; `lost` posé seulement au sondage
+  et à la reprise ; essais U8, U9), M2R3-N-5 (motif des noms, avant l'envoi et au courtier). Le chemin d'erreur du code
+  d'appel utilise aussi la référence capturée.
+
+### Commandes et résultats
+- `npm run verify` : **1202 tests réussis, 4 ignorés** (111 fichiers, 1 ignoré) ; **61 e2e réussis, 1 ignoré**.
+- `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : 2 réussis.
+- 0 dossier `pos-host-*` dans `/tmp` après les essais ; `check-overlaps --chantier N` : 0 bloquant, 0 à examiner.
+
+### Questions ouvertes
+- Aucune. Pour le journal des contrats : la borne `CALL_PARAMS_MAX_BYTES` porte sur les paramètres seuls ; les noms de
+  capacité suivent `CAPABILITY_NAME_PATTERN`.
