@@ -185,9 +185,20 @@ function expectIsolatedSuite(report: Report): void {
     outcome: 'completed',
     result: {
       gros: { ok: false, code: 'limit', message: expect.stringContaining('Paramètres trop volumineux') },
+      // M2R3-N-1 : paramètres mesurés seuls, nombre exact affiché.
+      exact: { ok: false, code: 'permission' },
+      plus1: { ok: false, code: 'limit', message: expect.stringContaining('(49153 octets en JSON ; 48 Kio au plus) : l’appel n’est pas envoyé') },
+      // Octets UTF-8, pas caractères (R12) : 12 300 émojis = 49 2xx octets, refusés avant l'envoi.
+      emojis: { ok: false, code: 'limit', message: expect.stringContaining('l’appel n’est pas envoyé') },
       accesseur: { ok: false, code: 'permission' },
       lectures: 1,
       capacite: { ok: false, code: 'malformed', message: expect.stringContaining('Nom de capacité invalide') },
+      vide: { ok: false, code: 'malformed', message: expect.stringContaining('l’appel n’est pas envoyé') },
+      majuscules: { ok: false, code: 'malformed', message: expect.stringContaining('l’appel n’est pas envoyé') },
+      illisible: { ok: false, code: 'malformed', message: expect.stringContaining('Nom de capacité illisible') },
+      // M2R3-N-2 : String et charCodeAt remplacés par le code : sans effet (références capturées).
+      remplaceString: { ok: false, code: 'permission' },
+      remplaceCharCodeAt: { ok: false, code: 'limit', message: expect.stringContaining('l’appel n’est pas envoyé') },
       suivant: { ok: false, code: 'permission' },
     },
   });
