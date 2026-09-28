@@ -15,7 +15,26 @@ import type { Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { intersectScope, scopeCovers, type EffectiveScope } from '../../../core/access';
 import type { AccessScope } from '../../../core/contracts/api/access';
-import { capabilityPermission, type ExtensionRunLimits } from '../../../core/extensions';
+import { lstatSync, readFileSync } from 'node:fs';
+import { basename } from 'node:path';
+import type { ExtensionNetwork } from '../../../core/contracts/api/extensions';
+import {
+  CHOSEN_FILE_MAX_BYTES,
+  CHOSEN_FILES_PER_RUN,
+  NETWORK_REQUESTS_PER_RUN,
+  NETWORK_REQUEST_BODY_MAX_BYTES,
+  NETWORK_RESPONSE_MAX_BYTES,
+  NETWORK_TIMEOUT_MS,
+  REFUSED_WRITE_CAPABILITIES,
+  REFUSED_WRITE_MESSAGE,
+  capabilityPermission,
+  type ExtensionRunLimits,
+} from '../../../core/extensions';
+import { boundedFetch, scrubSecrets, TransportError } from '../../../core/providers/transport';
+import { originOf } from '../../../core/providers/endpoint';
+import { isWithinDirectory, realPathOf } from '../../util/paths';
+import { withinCeiling, type Ceiling } from './ceiling';
+import { extensionFetchFor, type AddressRefusal } from './network';
 import type { BackendApp } from '../../app/backend-app';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -26,7 +45,30 @@ const PARAMS: Record<string, z.ZodType> = {
   'projects.get': z.strictObject({ projectId: idSchema }),
   'items.list': z.strictObject({ projectId: idSchema, typeKeys: z.array(z.string().min(1).max(120)).min(1).max(50).optional() }),
   'items.get': z.strictObject({ id: idSchema }),
+  'proposals.create': z.strictObject({
+    projectId: idSchema,
+    targetTypeKey: z.string().min(1).max(120),
+    title: z.string().trim().min(1).max(500),
+    fields: z.record(z.string(), z.unknown()).optional(),
+    /** Extrait qui justifie la proposition (affiché à la personne qui valide). */
+    excerpt: z.string().max(4000).optional(),
+  }),
+  'files.choose': z.strictObject({
+    title: z.string().max(120).optional(),
+    extensions: z.array(z.string().regex(/^[a-z0-9]{1,10}$/i)).max(10).optional(),
+  }),
+  'network.fetch': z.strictObject({
+    url: z.string().min(1).max(2000),
+    method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).optional(),
+    headers: z.record(z.string().max(100), z.string().max(4000)).optional(),
+    body: z.string().optional(),
+  }),
 };
+
+/** En-têtes jamais transmis : ceux du transport, et tout identifiant ambiant (cookies) ou mandataire. */
+const FORBIDDEN_HEADERS = /^(host|cookie|cookie2|connection|content-length|transfer-encoding|te|trailer|upgrade|keep-alive|expect|proxy-.*|origin|referer|via|forwarded|x-forwarded-.*)$/i;
+/** En-têtes de réponse rendus au code. */
+const RESPONSE_HEADERS = ['content-type', 'content-length', 'location', 'retry-after', 'etag', 'last-modified'];
 
 const CallSchema = z.strictObject({
   token: z.string().min(1).max(200),
@@ -38,6 +80,7 @@ const CallSchema = z.strictObject({
 interface GrantRow {
   id: string;
   scope: string;
+  hosts: string | null;
 }
 
 /** Réponse identique pour une donnée absente, hors portée ou refusée au compte : l'existence n'est pas révélée. */
@@ -80,11 +123,24 @@ export class RunBroker {
   private closedReason = '';
   private readonly stats: BrokerStats = { calls: 0, refused: 0 };
   private journalSeq = 0;
+  private filesChosen = 0;
+  private networkRequests = 0;
 
   constructor(
     private readonly app: BackendApp,
     private readonly s: WorkspaceSession,
-    readonly run: { id: string; extensionId: string; version: string; permissions: string[]; token: string; limits: ExtensionRunLimits; actorId: string },
+    readonly run: {
+      id: string;
+      extensionId: string;
+      extensionName?: string;
+      version: string;
+      permissions: string[];
+      token: string;
+      limits: ExtensionRunLimits;
+      actorId: string;
+      /** Hôtes déclarés par la version exécutée (`network.hosts`). */
+      network?: ExtensionNetwork | null;
+    },
     /** Appelé quand une limite du courtier est atteinte : l'exécution doit être arrêtée. */
     private readonly onLimit: (message: string) => void,
   ) {}
@@ -123,6 +179,8 @@ export class RunBroker {
         this.onLimit(`Limite de ${this.run.limits.maxCalls} appels par exécution atteinte : exécution arrêtée.`);
         throw new Refusal('limit', `Limite de ${this.run.limits.maxCalls} appels par exécution atteinte.`);
       }
+      // Écritures autres que la proposition de création : refus clair (D2-8).
+      if (REFUSED_WRITE_CAPABILITIES.has(call.capability)) throw new Refusal('write_refused', REFUSED_WRITE_MESSAGE);
       const permission = capabilityPermission(call.capability);
       if (permission === null) throw new Refusal('unknown_capability', `Capacité inconnue (« ${call.capability} ») : seules les lectures accordées sont possibles.`);
       const schema = PARAMS[call.capability]!;
@@ -135,7 +193,7 @@ export class RunBroker {
       }
       const scopes = this.scopes(permission);
       if (scopes.length === 0) throw new Refusal('permission', `La permission « ${permission} » n’est pas accordée (ou a été retirée) : l’appel est refusé.`);
-      const { data, coveredBy } = await this.perform(call.capability, p.data as Record<string, unknown>, scopes, (t) => (target = t));
+      const { data, coveredBy } = await this.perform(call.capability, p.data as Record<string, unknown>, scopes, (t) => (target = t), permission);
       // Retrait ou arrêt survenu pendant la lecture : rien ne sort. La portée est revérifiée sur les accords relus, pour
       // chaque donnée rendue (un seul des accords retiré suffit à retenir ce qu'il couvrait, essai E4).
       if (!this.active) throw new Refusal('token', 'Exécution arrêtée pendant l’appel : le résultat n’est pas transmis.');
@@ -166,15 +224,30 @@ export class RunBroker {
     return a.length === b.length && timingSafeEqual(a, b);
   }
 
-  /** Portées des accords en vigueur, relues en base (jamais mises en cache), dans le modèle de K. */
-  private scopes(permission: string): EffectiveScope[] {
+  /** Plafond des accords de l'espace, relu à chaque appel. */
+  private ceiling(): Ceiling {
+    const r = this.s.db.get<{ ceiling: string | null }>('SELECT ceiling FROM extension_policy WHERE id = 1');
+    return !r || r.ceiling === null ? null : parseJson<Ceiling>(r.ceiling, []);
+  }
+
+  /**
+   * Accords en vigueur, relus en base (jamais mis en cache), dans le modèle de K, **limités au plafond** de l'espace
+   * (`scopeContains` de K) : un accord hors plafond n'ouvre rien.
+   */
+  private activeGrants(permission: string): { scope: EffectiveScope; hosts: string[] | null }[] {
+    const ceiling = this.ceiling();
     return this.s.db
-      .all<GrantRow>('SELECT id, scope FROM extension_grants WHERE extension_id = ? AND permission = ? AND revoked_at IS NULL', this.run.extensionId, permission)
+      .all<GrantRow>('SELECT id, scope, hosts FROM extension_grants WHERE extension_id = ? AND permission = ? AND revoked_at IS NULL', this.run.extensionId, permission)
       .flatMap((g) => {
         const scope = parseJson<AccessScope | null>(g.scope, null);
         const effective = scope ? intersectScope({ kind: 'workspace' }, scope) : null;
-        return effective ? [effective] : [];
+        if (!effective || !withinCeiling(this.s, ceiling, permission, scope!)) return [];
+        return [{ scope: effective, hosts: g.hosts === null ? null : parseJson<string[]>(g.hosts, []) }];
       });
+  }
+
+  private scopes(permission: string): EffectiveScope[] {
+    return this.activeGrants(permission).map((g) => g.scope);
   }
 
   /** Projet et type d'un objet, lus en base pour décider de la portée SANS appeler l'API (aucune donnée rendue). */
@@ -193,6 +266,7 @@ export class RunBroker {
     p: Record<string, unknown>,
     scopes: EffectiveScope[],
     setTarget: (t: string) => void,
+    permission: string,
   ): Promise<{ data: unknown; coveredBy: (fresh: EffectiveScope[]) => boolean }> {
     const outOfScope = () => new Refusal('scope', 'Donnée hors du périmètre accordé : l’appel est refusé.');
     const coversIn = (list: EffectiveScope[], target: { projectId: string; typeKey?: string; objectId?: string }) => list.some((s) => scopeCovers(s, target));
@@ -243,8 +317,138 @@ export class RunBroker {
         if (item.deletedAt !== null) throw unavailable('objet supprimé');
         return { data: itemView(item), coveredBy: (fresh) => coversIn(fresh, target) };
       }
+      case 'proposals.create':
+        return this.proposeCreation(p, scopes, setTarget);
+      case 'files.choose':
+        return this.chooseFile(p, setTarget);
+      case 'network.fetch':
+        return this.networkFetch(p, permission, setTarget);
       default:
         throw new Refusal('unknown_capability', `Capacité inconnue (« ${capability} »).`);
+    }
+  }
+
+  /**
+   * `data.write` (D2-8) : proposition de CRÉATION par le mécanisme du noyau (`proposals.create`, appelé par le
+   * dispatcher, sous le contrôle d'accès du compte). Source fixée ici (`extension`, exécution) : jamais par le code.
+   * Rien n'est écrit dans l'état officiel : une personne valide ou rejette la proposition.
+   */
+  private async proposeCreation(p: Record<string, unknown>, scopes: EffectiveScope[], setTarget: (t: string) => void) {
+    const projectId = p.projectId as string;
+    const typeKey = p.targetTypeKey as string;
+    setTarget(`proposition de création (${typeKey}) dans le projet ${projectId}`);
+    const target = { projectId, typeKey };
+    if (!scopes.some((x) => scopeCovers(x, target))) throw new Refusal('scope', 'Création hors du périmètre accordé : la proposition est refusée.');
+    const who = `Extension « ${this.run.extensionName ?? this.run.extensionId} » ${this.run.version}`;
+    const excerpt = typeof p.excerpt === 'string' && p.excerpt.trim() ? `${who} : ${p.excerpt.trim()}` : who;
+    const proposal = await this.app.call('proposals.create', {
+      projectId,
+      sourceKind: 'extension',
+      sourceId: this.run.id,
+      sourceExcerpt: excerpt.slice(0, 10_000),
+      targetTypeKey: typeKey,
+      payload: { title: p.title as string, ...(p.fields ? { fields: p.fields as Record<string, never> } : {}) },
+    });
+    return {
+      data: { id: proposal.id, status: proposal.status },
+      coveredBy: (fresh: EffectiveScope[]) => fresh.some((x) => scopeCovers(x, target)),
+    };
+  }
+
+  /**
+   * `files.choose` : la personne choisit un fichier dans le dialogue du système (`shell.chooseFile`, aucun nouveau
+   * dialogue) ; son contenu est remis en lecture seule, borné. Refusés : lien symbolique, fichier spécial, fichier du
+   * dossier de l'espace ou du dossier des réglages (coffre des secrets), fichier trop volumineux. Aucun chemin n'est
+   * rendu au code, seulement le nom du fichier.
+   */
+  private async chooseFile(p: Record<string, unknown>, setTarget: (t: string) => void) {
+    if (this.filesChosen >= CHOSEN_FILES_PER_RUN) throw new Refusal('limit', `Au plus ${CHOSEN_FILES_PER_RUN} choix de fichier par exécution.`);
+    this.filesChosen++;
+    const exts = p.extensions as string[] | undefined;
+    const label = typeof p.title === 'string' && p.title.trim() ? p.title.trim() : 'choisir un fichier à lire';
+    const chosen = await this.app.call('shell.chooseFile', {
+      title: `Extension « ${this.run.extensionName ?? this.run.extensionId} » : ${label}`,
+      ...(exts && exts.length ? { filters: [{ name: 'Fichiers', extensions: exts }] } : {}),
+    });
+    if (!chosen) {
+      setTarget('fichier : aucun choisi');
+      return { data: { chosen: false }, coveredBy: (fresh: EffectiveScope[]) => fresh.length > 0 };
+    }
+    const name = basename(chosen);
+    setTarget(`fichier « ${name} »`);
+    let st;
+    try {
+      st = lstatSync(chosen);
+    } catch {
+      throw new Refusal('file', 'Fichier choisi illisible.');
+    }
+    if (st.isSymbolicLink() || !st.isFile()) throw new Refusal('file', 'Seul un fichier ordinaire peut être lu (ni lien, ni dossier, ni fichier spécial).');
+    const real = realPathOf(chosen);
+    const forbidden = [this.s.info.directory, this.app.opts.settingsDir].filter(Boolean) as string[];
+    if (forbidden.some((dir) => isWithinDirectory(realPathOf(dir), real))) {
+      throw new Refusal('file', 'Ce fichier appartient à l’espace ou aux réglages de l’application : il ne peut pas être remis à une extension.');
+    }
+    if (st.size > CHOSEN_FILE_MAX_BYTES) throw new Refusal('file', `Fichier trop volumineux (${CHOSEN_FILE_MAX_BYTES / 1024} Kio au plus).`);
+    const bytes = readFileSync(real);
+    if (bytes.length > CHOSEN_FILE_MAX_BYTES) throw new Refusal('file', `Fichier trop volumineux (${CHOSEN_FILE_MAX_BYTES / 1024} Kio au plus).`);
+    // Accord retiré pendant le choix : le contenu ne sort pas.
+    return { data: { chosen: true, name, size: bytes.length, base64: bytes.toString('base64') }, coveredBy: (fresh: EffectiveScope[]) => fresh.length > 0 };
+  }
+
+  /**
+   * `network.hosts` : requête HTTPS vers une origine déclarée par la version exécutée ET accordée ; faite par
+   * l'application avec le transport borné commun (`boundedFetch`) et une connexion contrôlée sur l'adresse résolue
+   * (`network.ts`). Aucun cookie ni identifiant de l'application ; messages et journal passés par `scrubSecrets`.
+   */
+  private async networkFetch(p: Record<string, unknown>, permission: string, setTarget: (t: string) => void) {
+    if (this.networkRequests >= NETWORK_REQUESTS_PER_RUN) throw new Refusal('limit', `Au plus ${NETWORK_REQUESTS_PER_RUN} requêtes réseau par exécution.`);
+    const headers = (p.headers as Record<string, string> | undefined) ?? {};
+    const secrets = Object.values(headers);
+    const scrub = (t: string) => scrubSecrets(t, secrets);
+    let u: URL;
+    try {
+      u = new URL(p.url as string);
+    } catch {
+      throw new Refusal('network', 'Adresse illisible.');
+    }
+    const origin = originOf(u.href);
+    const method = (p.method as string | undefined) ?? 'GET';
+    setTarget(scrub(`${method} ${origin ?? '?'}${u.pathname}`));
+    if (u.protocol !== 'https:') throw new Refusal('network', 'HTTPS seulement : la requête est refusée.');
+    if (u.username || u.password) throw new Refusal('network', 'Aucun identifiant dans l’adresse.');
+    const declared = (this.run.network?.hosts ?? []).find((h) => h.origin === origin);
+    if (!declared) throw new Refusal('network', `Hôte non déclaré par l’extension (${origin}) : la requête est refusée.`);
+    const granted = this.activeGrants(permission).some((g) => (g.hosts ?? []).includes(origin!));
+    if (!granted) throw new Refusal('network', `Hôte non accordé (${origin}) : la requête est refusée.`);
+    const body = p.body as string | undefined;
+    if (body !== undefined && Buffer.byteLength(body, 'utf8') > NETWORK_REQUEST_BODY_MAX_BYTES) throw new Refusal('limit', `Corps de requête trop volumineux (${NETWORK_REQUEST_BODY_MAX_BYTES / 1024} Kio au plus).`);
+    const sent: Record<string, string> = { 'user-agent': 'ProjectOS-Extension' };
+    for (const [k, v] of Object.entries(headers)) if (!FORBIDDEN_HEADERS.test(k)) sent[k.toLowerCase()] = v;
+    this.networkRequests++;
+    const refusal: AddressRefusal = { reason: null };
+    try {
+      const res = await boundedFetch(
+        extensionFetchFor(this.app, declared.local, refusal),
+        { method, url: u.href, headers: sent, ...(body !== undefined ? { body } : {}) },
+        { timeoutMs: NETWORK_TIMEOUT_MS, maxBytes: NETWORK_RESPONSE_MAX_BYTES },
+      );
+      const type = res.headers.get('content-type') ?? '';
+      const textual = /^(text\/|application\/(json|xml|[a-z.+-]*\+json|[a-z.+-]*\+xml|javascript|x-www-form-urlencoded))/i.test(type);
+      const bodyOut = Buffer.from(res.body);
+      const out: Record<string, string> = {};
+      for (const h of RESPONSE_HEADERS) {
+        const v = res.headers.get(h);
+        if (v !== null) out[h] = scrub(v);
+      }
+      return {
+        data: { status: res.status, headers: out, ...(textual ? { text: bodyOut.toString('utf8') } : { base64: bodyOut.toString('base64') }) },
+        // Hôte retiré de l'accord pendant la requête : rien ne sort.
+        coveredBy: () => this.activeGrants(permission).some((g) => (g.hosts ?? []).includes(origin!)),
+      };
+    } catch (e) {
+      if (refusal.reason) throw new Refusal('network', scrub(`Adresse refusée : ${refusal.reason}.`));
+      if (e instanceof TransportError) throw new Refusal('network', scrub(e.message));
+      throw new Refusal('network', scrub(`Requête impossible : ${e instanceof Error ? e.message : String(e)}`));
     }
   }
 

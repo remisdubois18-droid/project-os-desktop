@@ -149,7 +149,7 @@ function expectIsolatedSuite(report: Report): void {
     projetVoisin: { ok: false, code: 'scope' },
     ficheVoisine: { ok: false, code: 'scope' },
     autreType: { ok: false, code: 'scope' },
-    ecriture: { ok: false, code: 'unknown_capability' },
+    ecriture: { ok: false, code: 'write_refused' },
     secrets: { ok: false, code: 'unknown_capability' },
     accorde: { ok: true },
   });

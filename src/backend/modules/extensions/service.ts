@@ -54,6 +54,8 @@ import { METHOD_FORMAT, METHOD_FORMAT_VERSION, type MethodStatus } from '../../.
 import { compareSemver } from '../../../core/domain/semver';
 import { newId } from '../../../core/domain/ids';
 import { scopeText } from '../../../core/access';
+import { originOf } from '../../../core/providers/endpoint';
+import { withinCeiling } from './ceiling';
 import type { AccessScope } from '../../../core/contracts/api/access';
 import { avoidReservedName } from '../../../core/domain/archive-paths';
 import { slugify } from '../../../core/domain/text';
@@ -73,6 +75,7 @@ import {
   EXTENSION_SIGNATURE_MAX_BYTES,
   formatFingerprint,
   permissionDef,
+  isUnscopedPermission,
   buildInstallPlan,
   checkPlannedEntries,
   deprecationReason,
@@ -141,6 +144,7 @@ interface GrantRow {
   revoked_at: string | null;
   revoked_by: string | null;
   revoke_reason: string | null;
+  hosts: string | null;
 }
 
 interface RunRow {
@@ -172,6 +176,7 @@ interface CallRow {
 export interface GrantInput {
   permission: string;
   scope: AccessScope;
+  hosts?: string[] | undefined;
 }
 
 interface ContributionRow {
@@ -359,7 +364,9 @@ export class ExtensionService {
           if (file) {
             try {
               const i = await this.app.call('documents.inspectFile', { sourcePath: file });
-              facts.inspection = { slots: i.slots.length, problems: i.problems, remarks: i.remarks, identifying: i.identifying, activeContent: i.activeContent };
+              // `unreadable` : champ de L-5 (lu s'il est présent, sans dépendre de sa forme exacte avant son intégration).
+              const unreadable = (i as unknown as { unreadable?: { part: string; reason: string; metadata: boolean }[] }).unreadable ?? [];
+              facts.inspection = { slots: i.slots.length, problems: i.problems, remarks: i.remarks, identifying: i.identifying, activeContent: i.activeContent, unreadable };
             } catch (e) {
               facts.readError = message(e);
             }
@@ -503,19 +510,31 @@ export class ExtensionService {
   }
 
   policy(): ExtensionPolicy {
-    const r = this.s.db.get<{ require_signature: number; approved_publishers: string; updated_at: string; updated_by: string }>('SELECT * FROM extension_policy WHERE id = 1');
+    const r = this.s.db.get<{ require_signature: number; approved_publishers: string; updated_at: string; updated_by: string; ceiling: string | null }>('SELECT * FROM extension_policy WHERE id = 1');
     return r
-      ? { requireSignature: r.require_signature === 1, approvedPublishers: parseJson(r.approved_publishers, []), updatedAt: r.updated_at, updatedBy: r.updated_by }
-      : { requireSignature: false, approvedPublishers: [], updatedAt: null, updatedBy: null };
+      ? {
+          // Plafond illisible : rien n'est permis (jamais la portée la plus large).
+          ceiling: r.ceiling === null ? null : parseJson<ExtensionPolicy['ceiling']>(r.ceiling, []),
+          requireSignature: r.require_signature === 1,
+          approvedPublishers: parseJson(r.approved_publishers, []),
+          updatedAt: r.updated_at,
+          updatedBy: r.updated_by,
+        }
+      : { ceiling: null, requireSignature: false, approvedPublishers: [], updatedAt: null, updatedBy: null };
   }
 
-  setPolicy(p: { requireSignature: boolean; approvedPublishers: { fingerprint: string; name: string }[] }): ExtensionPolicy {
+  setPolicy(p: { requireSignature: boolean; approvedPublishers: { fingerprint: string; name: string }[]; ceiling?: { permission: string; scope: AccessScope }[] | null | undefined }): ExtensionPolicy {
     const approved = [...new Map(p.approvedPublishers.map((a) => [a.fingerprint, { fingerprint: a.fingerprint, name: a.name.trim() }])).values()];
+    const ceiling = p.ceiling === undefined ? this.policy().ceiling : p.ceiling === null ? null : p.ceiling.map((c) => ({ permission: c.permission, scope: canonicalScope(c.scope) }));
+    for (const c of ceiling ?? []) {
+      if (!permissionDef(c.permission)?.available) throw new PosError('VALIDATION', `Plafond : permission inconnue ou indisponible (« ${c.permission} »).`);
+      if (isUnscopedPermission(c.permission) && c.scope.kind !== 'workspace') throw new PosError('VALIDATION', `Plafond : la permission « ${c.permission} » n’a pas de portée de données (tout l’espace).`);
+    }
     this.s.tx(() => {
       this.s.db.run(
-        `INSERT INTO extension_policy (id, require_signature, approved_publishers, updated_at, updated_by) VALUES (1, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET require_signature = excluded.require_signature, approved_publishers = excluded.approved_publishers, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
-        p.requireSignature ? 1 : 0, JSON.stringify(approved), this.s.now(), this.s.actor.name,
+        `INSERT INTO extension_policy (id, require_signature, approved_publishers, updated_at, updated_by, ceiling) VALUES (1, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET require_signature = excluded.require_signature, approved_publishers = excluded.approved_publishers, updated_at = excluded.updated_at, updated_by = excluded.updated_by, ceiling = excluded.ceiling`,
+        p.requireSignature ? 1 : 0, JSON.stringify(approved), this.s.now(), this.s.actor.name, ceiling === null ? null : JSON.stringify(ceiling),
       );
       this.s.record({
         projectId: null,
@@ -526,13 +545,16 @@ export class ExtensionService {
           summary: `Politique des extensions : signature ${p.requireSignature ? 'exigée' : 'non exigée'}, ${approved.length ? `${approved.length} éditeur(s) approuvé(s)` : 'tout éditeur à la signature valide'}`,
           requireSignature: p.requireSignature,
           approvedPublishers: approved,
+          ceiling: ceiling === null ? null : ceiling.map((c) => ({ permission: c.permission, scope: scopeText(c.scope, this.projectName) })),
         },
       });
     });
-    // Durcissement de la politique : les exécutions devenues non conformes sont arrêtées (R1-N-8).
+    // Durcissement de la politique : les exécutions devenues non conformes sont arrêtées (R1-N-8), comme celles dont un
+    // accord sort du nouveau plafond.
     for (const run of [...this.active.values()]) {
       const r = this.row(run.extensionId);
       if (r && this.policyViolation(r)) this.stopRuns(run.extensionId, 'politique de signature modifiée');
+      else if (this.grantRows(run.extensionId).some((g) => g.revoked_at === null && !this.grantWithinCeiling(g, ceiling))) this.stopRuns(run.extensionId, 'plafond des accords modifié');
     }
     return this.policy();
   }
@@ -1036,6 +1058,11 @@ export class ExtensionService {
     }
   }
 
+  private grantWithinCeiling(g: GrantRow, ceiling: ExtensionPolicy['ceiling']): boolean {
+    const scope = parseJson<AccessScope | null>(g.scope, null);
+    return scope !== null && withinCeiling(this.s, ceiling, g.permission, scope);
+  }
+
   private async grants(extensionId: string): Promise<ExtensionGrant[]> {
     return this.grantRows(extensionId).map((g) => {
       // Accord illisible : affiché comme tel (il n'ouvre rien au courtier), jamais comme la portée la plus large.
@@ -1045,6 +1072,7 @@ export class ExtensionService {
         permission: g.permission,
         scope,
         scopeText: scope ? scopeText(scope, this.projectName) : 'portée illisible (n’ouvre aucun accès)',
+        hosts: g.hosts === null ? null : parseJson<string[]>(g.hosts, []),
         version: g.version,
         grantedAt: g.granted_at,
         grantedBy: g.granted_by,
@@ -1065,20 +1093,41 @@ export class ExtensionService {
     if (!def?.available) throw new PosError('VALIDATION', `La permission « ${def?.label ?? g.permission} » n’est pas disponible dans cette version du logiciel.`);
     // Portée choisie explicitement (aucune portée « tout » par défaut) ; ses références doivent exister.
     const scope = g.scope;
+    if (isUnscopedPermission(g.permission) && scope.kind !== 'workspace') {
+      throw new PosError('VALIDATION', `La permission « ${def.label} » n’a pas de portée de données : son accord vaut pour tout l’espace.`);
+    }
+    // Proposer une création vise un projet ou un type, jamais un objet existant (D2-8 : aucune modification).
+    if (g.permission === 'data.write' && scope.kind === 'object') throw new PosError('VALIDATION', 'Une proposition de création ne vise pas un objet existant : choisissez l’espace, un projet ou un type d’objet.');
+    let hosts: string[] | undefined;
+    if (g.permission === 'network.hosts') {
+      const declared = new Set((manifest.network?.hosts ?? []).map((h) => h.origin));
+      const asked = [...new Set((g.hosts ?? []).map((h) => originOf(h) ?? h))];
+      if (asked.length === 0) throw new PosError('VALIDATION', 'Choisissez au moins un hôte déclaré par l’extension.');
+      const outside = asked.filter((h) => !declared.has(h));
+      if (outside.length > 0) throw new PosError('VALIDATION', `Hôte(s) non déclaré(s) par l’extension : ${outside.join(', ')} — rien n’est accordé au-delà de sa déclaration.`);
+      hosts = asked.sort();
+    } else if (g.hosts !== undefined) {
+      throw new PosError('VALIDATION', 'Des hôtes ne s’accordent qu’avec la permission « network.hosts ».');
+    }
     if ((scope.kind === 'project' || scope.kind === 'type') && scope.projectId) await this.app.call('projects.get', { id: scope.projectId });
     if (scope.kind === 'object') await this.app.call('items.get', { id: scope.objectId });
-    return { permission: g.permission, scope };
+    // Plafond (R-29) : l'accord reste contenu dans le plafond de l'espace, décidé par `scopeContains` de K.
+    if (!withinCeiling(this.s, this.policy().ceiling, g.permission, scope)) {
+      throw new PosError('VALIDATION', `Accord hors du plafond fixé pour cet espace (« ${def.label} », ${scopeText(scope, this.projectName)}) : rien n’est accordé.`);
+    }
+    return { permission: g.permission, scope, ...(hosts ? { hosts } : {}) };
   }
 
   /** Enregistre un accord (dans une transaction) ; un accord identique en vigueur n'est pas dupliqué. */
   private insertGrant(extensionId: string, version: string, g: GrantInput): void {
     const scope = JSON.stringify(canonicalScope(g.scope));
-    const same = this.grantRows(extensionId).find((x) => x.revoked_at === null && x.permission === g.permission && x.scope === scope);
+    const hosts = g.hosts ? JSON.stringify([...g.hosts].sort()) : null;
+    const same = this.grantRows(extensionId).find((x) => x.revoked_at === null && x.permission === g.permission && x.scope === scope && x.hosts === hosts);
     if (same) return;
     const id = newId();
     this.s.db.run(
-      'INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      id, extensionId, g.permission, scope, version, this.s.now(), this.s.actor.name,
+      'INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by, hosts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      id, extensionId, g.permission, scope, version, this.s.now(), this.s.actor.name, hosts,
     );
     this.s.record({
       projectId: null,
@@ -1225,7 +1274,7 @@ export class ExtensionService {
     const limits = { ...DEFAULT_RUN_LIMITS };
     const token = randomBytes(32).toString('hex');
     const actorId = this.s.actor.id;
-    const broker = new RunBroker(this.app, this.s, { id: runId, extensionId: id, version: r.current_version, permissions: manifest.permissions, token, limits, actorId }, (why) => {
+    const broker = new RunBroker(this.app, this.s, { id: runId, extensionId: id, extensionName: r.name, version: r.current_version, permissions: manifest.permissions, token, limits, actorId, network: manifest.network ?? null }, (why) => {
       broker.close(why);
       host.stop(runId, why);
     });
