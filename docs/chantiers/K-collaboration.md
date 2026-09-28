@@ -675,3 +675,9 @@ macOS ; choix du compte non authentifié ; Windows non vérifié.
 
 **Questions** : aucune nouvelle.
 
+### 2026-09-28T11:37Z — LIV-20260928-1145-K reçu (relance 3 intégrée ; mission 2)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`55974b3`). Revue de la relance 3 lue (R3-K-1 à R3-K-6, essais T1 à T7) ;
+  section « Mission 2 » et décisions D2-1 à D2-10 lues.
+- Reste à faire : suites de revue R3-K-1, R3-K-3 à R3-K-6 ; mission 2 (points 1 à 5).
+
