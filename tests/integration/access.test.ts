@@ -101,10 +101,11 @@ describe('espace d’équipe', () => {
     expect(refusedDelete.message).toContain('le projet « Alpha »');
     const refusedBeta = await forbidden(app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Refusé' }));
     expect(refusedBeta.message).toBe(
-      'Opération refusée : le compte « Bob » n’a pas la permission « Créer un objet » (items.create) sur le projet « Bêta » (type « action ») — accordée seulement sur le projet « Alpha ». Demandez-la à une personne qui gère les droits de l’espace.',
+      'Opération refusée : le compte « Bob » n’a pas la permission « Créer un objet » (items.create) sur le projet « (projet non visible) » (type « action ») — accordée seulement sur le projet « Alpha ». Demandez-la à une personne qui gère les droits de l’espace.',
     );
-    // Limite écrite (revue R3-K-4, demande K-10) : le refus nomme le projet visé, même invisible pour Bob.
-    expect(refusedBeta.details).toMatchObject({ capability: 'items.create', account: { name: 'Bob' }, projectId: beta.id });
+    // K-10 (a) : Bob ne touche Bêta par aucune permission : ni son nom ni son identifiant (la trace garde le projet).
+    expect(refusedBeta.details).toMatchObject({ capability: 'items.create', account: { name: 'Bob' }, projectId: null });
+    expect(JSON.stringify(refusedBeta.details)).not.toContain(beta.id);
     await forbidden(app.call('projects.create', { name: 'Gamma', methodKey: 'builtin.simple' }));
     await forbidden(app.call('access.accounts'));
     await forbidden(app.call('access.enableTeam', { confirm: true }));

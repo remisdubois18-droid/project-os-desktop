@@ -39,6 +39,10 @@ function checkNode(node: string): void {
   if (!NODE_PATTERN.test(node)) throw new HlcError('node', `Identifiant de nœud invalide : « ${node} ».`);
 }
 
+function checkCounter(counter: number): void {
+  if (!Number.isInteger(counter) || counter < 0 || counter > MAX_COUNTER) throw new HlcError('format', `Compteur invalide : ${counter}.`);
+}
+
 function checkWall(wall: number): void {
   if (!Number.isSafeInteger(wall) || wall < 0 || String(wall).length > WALL_DIGITS) throw new HlcError('format', `Temps physique invalide : ${wall}.`);
 }
@@ -52,6 +56,8 @@ export function initialHlc(node: string): Hlc {
 /** Horodatage d'un événement local : strictement supérieur au précédent, même si l'horloge du poste recule. */
 export function tick(last: Hlc, now: number): Hlc {
   checkNode(last.node);
+  checkWall(last.wall);
+  checkCounter(last.counter);
   checkWall(now);
   const wall = Math.max(last.wall, now);
   const counter = wall === last.wall ? last.counter + 1 : 0;
@@ -67,7 +73,11 @@ export function receive(last: Hlc, remote: Hlc, now: number, maxDriftMs = DEFAUL
   checkNode(last.node);
   checkNode(remote.node);
   checkWall(now);
+  checkWall(last.wall);
+  checkCounter(last.counter);
   checkWall(remote.wall);
+  // Compteur distant validé (revue M2-K-5) : NaN, négatif ou fractionnaire refusé avant tout calcul.
+  checkCounter(remote.counter);
   if (remote.wall - now > maxDriftMs) {
     throw new HlcError('drift', `Horloge distante en avance de ${Math.round((remote.wall - now) / 1000)} s (au-delà de ${Math.round(maxDriftMs / 1000)} s) : opération refusée, vérifiez l’heure des postes.`);
   }
@@ -92,7 +102,7 @@ export function compareHlc(a: Hlc, b: Hlc): number {
 export function formatHlc(h: Hlc): string {
   checkNode(h.node);
   checkWall(h.wall);
-  if (!Number.isInteger(h.counter) || h.counter < 0 || h.counter > MAX_COUNTER) throw new HlcError('format', `Compteur invalide : ${h.counter}.`);
+  checkCounter(h.counter);
   return `${String(h.wall).padStart(WALL_DIGITS, '0')}:${h.counter.toString(16).padStart(4, '0')}:${h.node}`;
 }
 

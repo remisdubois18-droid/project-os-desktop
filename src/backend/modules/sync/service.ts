@@ -10,10 +10,10 @@ import { checkEndpoint, destinationLabel, originOf } from '../../../core/provide
 import { bindSecret, readBoundSecret, SECRET_OTHER_ADDRESS } from '../../../core/providers/secret-binding';
 import { PROVIDER_STATUS_LABELS } from '../../../core/providers/status';
 import { boundedFetch, scrubSecrets, TransportError } from '../../../core/providers/transport';
+import { SYNC_PROTOCOL } from '../../../core/sync';
 import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
 
-export const SYNC_PROTOCOL = 'project-os-sync/0';
 
 /** Profils décrits par leurs faits (R-22 ; `COLLABORATION.md` §3.1) ; tous « conçus » dans cette version. */
 export const HOSTING_PROFILES: SyncHostingProfileFacts[] = [
@@ -49,7 +49,6 @@ export const HOSTING_PROFILES: SyncHostingProfileFacts[] = [
 interface PointRow {
   url: string;
   profile: SyncHostingProfile;
-  allow_insecure: number;
   updated_at: string;
   updated_by: string;
 }
@@ -78,7 +77,7 @@ export class SyncService {
   }
 
   private point(): PointRow | null {
-    return this.s.db.get<PointRow>(`SELECT url, profile, allow_insecure, updated_at, updated_by FROM sync_point WHERE id = 'point'`) ?? null;
+    return this.s.db.get<PointRow>(`SELECT url, profile, updated_at, updated_by FROM sync_point WHERE id = 'point'`) ?? null;
   }
 
   private requireTeam(): void {
@@ -95,13 +94,12 @@ export class SyncService {
     else if (p) token = readBoundSecret(this.secrets.get(this.secretKey), originOf(p.url)).state;
     return {
       available: team,
-      reason: team ? null : 'Espace individuel : aucun point de synchronisation (passage en équipe dans « Membres et rôles »).',
+      reason: team ? null : 'Espace individuel : rien n’est activé (aucun point de synchronisation ; passage en équipe dans « Membres et rôles »).',
       point: p
         ? {
             url: p.url,
             profile: p.profile,
-            allowInsecure: p.allow_insecure === 1,
-            destination: destinationLabel(checkEndpoint(p.url, p.allow_insecure === 1)),
+            destination: destinationLabel(checkEndpoint(p.url)),
             updatedAt: p.updated_at,
             updatedBy: p.updated_by,
           }
@@ -112,18 +110,18 @@ export class SyncService {
     };
   }
 
-  configure(url: string, profile: SyncHostingProfile, allowInsecure: boolean): SyncStatus {
+  configure(url: string, profile: SyncHostingProfile): SyncStatus {
     this.requireTeam();
-    const check = checkEndpoint(url, allowInsecure);
+    // HTTPS toujours exigé hors de la boucle locale (M2-K-2) : aucun accord « liaison non chiffrée ».
+    const check = checkEndpoint(url, false);
     if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.', check.problems.map((message) => ({ path: 'url', message })));
     const before = this.point();
     this.s.tx(() => {
       this.s.db.run(
-        `INSERT INTO sync_point (id, url, profile, allow_insecure, updated_at, updated_by) VALUES ('point', ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET url = excluded.url, profile = excluded.profile, allow_insecure = excluded.allow_insecure, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+        `INSERT INTO sync_point (id, url, profile, updated_at, updated_by) VALUES ('point', ?, ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET url = excluded.url, profile = excluded.profile, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
         check.url,
         profile,
-        allowInsecure ? 1 : 0,
         this.s.now(),
         this.s.actor.name,
       );
@@ -175,7 +173,7 @@ export class SyncService {
     this.requireTeam();
     const p = this.point();
     if (!p) throw new PosError('VALIDATION', 'Aucune adresse de point configurée.');
-    const check = checkEndpoint(p.url, p.allow_insecure === 1);
+    const check = checkEndpoint(p.url, false);
     if (!check.ok || !check.url) return { ok: false, message: check.problems.join(' '), protocol: null, clockOffsetMs: null };
     const bound = readBoundSecret(this.secrets.get(this.secretKey), originOf(check.url));
     if (bound.state === 'other-address') return { ok: false, message: SECRET_OTHER_ADDRESS, protocol: null, clockOffsetMs: null };

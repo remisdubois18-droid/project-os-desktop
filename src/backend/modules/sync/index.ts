@@ -19,7 +19,6 @@ export const syncMigrations: Migration[] = [
           id TEXT PRIMARY KEY CHECK (id = 'point'),
           url TEXT NOT NULL,
           profile TEXT NOT NULL CHECK (profile IN ('poste', 'serveur-local', 'cloud')),
-          allow_insecure INTEGER NOT NULL DEFAULT 0 CHECK (allow_insecure IN (0, 1)),
           updated_at TEXT NOT NULL,
           updated_by TEXT NOT NULL
         );
@@ -33,7 +32,7 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
   return {
     'sync.status': () => svc().status(),
     'sync.profiles': () => HOSTING_PROFILES.map((p) => ({ ...p })),
-    'sync.configure': (p) => svc().configure(p.url, p.profile, p.allowInsecure ?? false),
+    'sync.configure': (p) => svc().configure(p.url, p.profile),
     'sync.forget': () => svc().forget(),
     'sync.setToken': (p) => svc().setToken(p.token),
     'sync.clearToken': () => svc().clearToken(),
