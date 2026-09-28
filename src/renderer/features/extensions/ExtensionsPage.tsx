@@ -9,9 +9,11 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { CodePanel } from './CodePanel';
 import { CreateDialog } from './CreateDialog';
 import { InstallDialog } from './InstallDialog';
-import { KIND_LABELS, METHOD_STATUS_LABELS, STATE_LABELS, STATE_TONES, capabilitiesText } from './labels';
+import { PolicyPanel } from './PolicyPanel';
+import { KIND_LABELS, METHOD_STATUS_LABELS, STATE_LABELS, STATE_TONES, capabilitiesText, signatureText } from './labels';
 import './extensions.css';
 
 const refreshOn = (n: { entityKind: string }[]) => n.some((x) => ['extension', 'method', 'document_template'].includes(x.entityKind));
@@ -117,6 +119,7 @@ function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: () => voi
           {latest && ` · version ${latest.version} installée le ${formatDateTime(latest.installedAt)}`} · versions installées :{' '}
           {ext.versions.map((v) => v.version).join(', ')}
         </li>
+        <li>Signature : {signatureText(ext.signature)}</li>
         {ext.stateReason && <li>Motif : {ext.stateReason}</li>}
       </ul>
       {ext.incomplete && (
@@ -129,6 +132,8 @@ function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: () => voi
           Extension désinstallée : ses méthodes et modèles restent disponibles dans l’espace et dans les projets qui les utilisent, avec leur origine.
         </div>
       )}
+      {ext.kind === 'code' && <CodePanel ext={ext} />}
+      {ext.contributions.length > 0 && (
       <div className="table-wrap">
         <table className="table">
           <caption className="sr-only">Contributions de l’extension</caption>
@@ -165,6 +170,7 @@ function Detail({ ext, onChanged }: { ext: ExtensionDetail; onChanged: () => voi
           </tbody>
         </table>
       </div>
+      )}
       {dialog === 'disable' && (
         <ReasonDialog
           title={`Désactiver « ${ext.name} »`}
@@ -211,8 +217,8 @@ export function ExtensionsPage() {
         <div>
           <h1>Extensions</h1>
           <p className="muted">
-            Des méthodes et des modèles de documents prêts à l’emploi, installés depuis un fichier. Une extension n’apporte jamais de code ; le logiciel
-            fonctionne entièrement sans extension.
+            Des méthodes et des modèles de documents prêts à l’emploi, installés depuis un fichier. Une extension à code ne s’exécute que dans un
+            environnement isolé et vérifié, avec les seules permissions accordées ; le logiciel fonctionne entièrement sans extension.
           </p>
         </div>
         <div className="extension-actions">
@@ -248,6 +254,12 @@ export function ExtensionsPage() {
                   <td>
                     <strong>{e.name}</strong>
                     <div className="small muted">{e.publisher ?? e.id}</div>
+                    {e.kind === 'code' && (
+                      <div className="small">
+                        <Badge tone="info">Code isolé</Badge>{' '}
+                        {e.signature.status !== 'valid' && <Badge tone="warning">Non vérifiée</Badge>}
+                      </div>
+                    )}
                   </td>
                   <td>{e.version}</td>
                   <td>
@@ -270,6 +282,7 @@ export function ExtensionsPage() {
       )}
       <ErrorBanner error={detail.error} />
       {detail.data && <Detail ext={detail.data} onChanged={() => { list.reload(); detail.reload(); }} />}
+      <PolicyPanel />
       {dialog === 'install' && (
         <InstallDialog
           onClose={() => setDialog(null)}

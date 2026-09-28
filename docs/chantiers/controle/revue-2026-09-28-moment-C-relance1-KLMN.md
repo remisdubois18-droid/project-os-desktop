@@ -74,6 +74,38 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   root réussi ; **R3-N-1** : des accords donnés à une version non signée sont repris par un détour (version sans code
   signée par une clé neuve, puis code signé par la même clé) ; relance 4 courte (correctif esquissé de deux lignes).
 
+- **L** (relance 3, tête `702f4e2`) : revue `revues/2026-09-28-moment-C-relance3-L.md` : « à corriger avant
+  intégration » ; R2-L-1 à R2-L-7, `CONNECTORS_FORMATS` et destination d'export corrigés et prouvés (mutations) ; aucun
+  chevauchement ; `npm run verify` vert (1 007 tests, 55 e2e) ; **R3-L-1** (régression de la relance 3) : l'exemption des
+  parties `Basic/`, `Scripts/`… filtre aussi la détection et le retrait des métadonnées de parties lisibles ; relance 4
+  courte.
+
+- **N** (relance 4, tête `5a44bba`) : revue `revues/2026-09-28-moment-C-relance4-N.md` : « N peut être intégré en
+  l'état » ; R3-N-1 corrigé (une version sans code retire les accords ; 13 autres chemins essayés sans reprise
+  d'accord) ; mineurs R4-N-1 à R4-N-3 confiés à la mission 2. **Intégré** (fusion `ecedcf3`) avec le branchement de
+  l'hôte isolé dans `src/main/main.ts` (N-1), la migration `extensions.0002_code` figée, ADR-0017 ; CH-35 résolu.
+  `npm run verify` sur l'assemblage (`ce4dced`) : 93 fichiers, 1 014 tests réussis (4 ignorés), 57 e2e réussis, 1 ignoré ;
+  parcours de l'hôte isolé rejoué avec l'utilisateur non root `ubuntu` (N-3) sur `ce4dced` : 2 réussis sur 2 (bac à
+  sable réellement actif).
+
+## Missions 2 (moment C)
+
+- **M** (mission 2, tête `27bc3ff`) : revue `revues/2026-09-28-moment-C-mission2-M.md` : « à corriger avant
+  intégration » ; rien n'est enregistré ni envoyé sans accord (jetons d'accord refusés en rejeu, pour un autre
+  enregistrement, une autre réunion, un autre moteur, après expiration) ; aucun chevauchement ; `npm run verify` vert
+  (986 tests, 56 e2e). À corriger : M2-M-1 (transcription effacée encore lisible dans la base : **effacement sécurisé
+  activé par la coordination**), M2-M-2 (accord retiré pendant la copie d'un import), M2-M-3 (types de transcription
+  redéclarés, D2-7), M2-M-4 (demande M-5 incomplète : `providers.transcribe`, fichier source de `importAudio`).
+  Décisions de la coordination : D2-10 révisée (M intégré avec la règle par défaut, précisions de K ensuite) ; envoi
+  refusé après le retrait de l'accord d'enregistrement (suite de R-31, révisable). Relance 1 de la mission 2.
+- **K** (mission 2, tête `d5b96ea`) : revue `revues/2026-09-28-moment-C-mission2-K.md` : « à corriger avant
+  intégration » ; **bloquant M2-K-1** (régression de la correction R3-K-3 : une lecture quelconque servait de preuve de
+  lecture d'un fichier source ; copie d'un document non lisible ou de `workspace.sqlite`) ; M2-K-2 (jeton en clair si la
+  liaison non chiffrée est cochée : **HTTPS toujours exigé hors de la boucle locale**, décision de la coordination) ;
+  M2-K-3 (test fragile au nombre de méthodes) ; précisions de N à ajouter, celles de M après l'intégration de M ;
+  réponses K-8 à K-10 ; relance 1 de la mission 2. Le reste est vérifié sans constat (horodatage, aucun identifiant de
+  poste, jeton absent de l'espace et des sauvegardes, fonctions de M réutilisées).
+
 ## Non vérifié
 
 Windows et macOS ; `safeStorage` réel ; serveurs WebDAV et API de fournisseurs réels ; ouverture réelle des formats ;

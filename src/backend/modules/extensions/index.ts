@@ -1,13 +1,16 @@
 /**
- * Module backend « extensions » — responsable : Chantier I — Extensions déclaratives (UC-38).
+ * Module backend « extensions » — responsable : chantier N — Extensions exécutables (UC-38 ; reprise du chantier I).
  * Migrations : identifiants `extensions.NNNN_nom`. Méthodes d'API : `extensions.*` (contrat : src/core/contracts/api/extensions.ts).
- * Contenu seulement (méthodes, modèles documentaires), jamais de code ; inspection sans écriture puis installation
- * confirmée par les API existantes (`studio.readPack` / `studio.importPack`, `documents.importTemplate`).
+ * Extensions déclaratives (méthodes, modèles documentaires) : inspection sans écriture puis installation confirmée par
+ * les API existantes (`studio.readPack` / `studio.importPack`, `documents.importTemplate`). Extensions à code (lot X2) :
+ * signature, accord explicite des permissions, exécution par l'hôte isolé seulement (`host-port.ts`), courtier en
+ * lecture seule (`broker.ts`).
  */
 import type { ExtensionsApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { extensionsMigrations } from './migrations';
-import { ExtensionService } from './service';
+import { NO_HOST_STATUS, extensionHostFor } from './host-port';
+import { ExtensionService, closeStaleRuns } from './service';
 
 const service = (ctx: ModuleContext) => {
   const s = ctx.requireSession();
@@ -17,6 +20,9 @@ const service = (ctx: ModuleContext) => {
 export const extensionsModule: BackendModule = {
   id: 'extensions',
   migrations: extensionsMigrations,
+  onSessionOpen: (session) => {
+    closeStaleRuns(session);
+  },
   createHandlers: (ctx): Handlers<keyof ExtensionsApi & string> => ({
     'extensions.inspect': (p) => service(ctx).inspect(p.path),
     'extensions.install': (p) => service(ctx).install(p),
@@ -27,5 +33,18 @@ export const extensionsModule: BackendModule = {
     'extensions.uninstall': (p) => service(ctx).uninstall(p.id, p.reason),
     'extensions.origins': () => service(ctx).origins(),
     'extensions.create': (p) => service(ctx).create(p),
+    'extensions.grant': (p) => service(ctx).grant(p.id, p.grant),
+    'extensions.revoke': (p) => service(ctx).revoke(p.id, p.grantId, p.reason),
+    'extensions.run': (p) => service(ctx).run(p.id, p.input),
+    'extensions.stop': (p) => service(ctx).stop(p.id),
+    'extensions.activity': (p) => service(ctx).activity(p.id, p.limit),
+    'extensions.policy': () => service(ctx).policy(),
+    'extensions.setPolicy': (p) => service(ctx).setPolicy(p),
+    // Sans espace ouvert, l'état de l'isolation reste consultable.
+    'extensions.isolation': () => ctx.app.currentSession ? service(ctx).isolation() : isolationWithoutSession(ctx),
   }),
 };
+
+function isolationWithoutSession(ctx: ModuleContext) {
+  return extensionHostFor(ctx.app)?.status() ?? NO_HOST_STATUS;
+}
