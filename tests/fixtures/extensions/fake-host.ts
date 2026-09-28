@@ -5,7 +5,7 @@
  * `tests/e2e/extensions-host.spec.ts`. N'existe que dans les tests ; le produit n'a aucun repli de ce genre.
  */
 import type { IsolationStatus } from '../../../src/core/contracts/api/extensions';
-import type { ExtensionHost, HostCall, HostReply, HostRunOutcome, HostRunRequest } from '../../../src/backend/modules/extensions/host-port';
+import type { ExtensionHost, HostCall, HostReply, HostRunOutcome, HostRunRequest, RunClock } from '../../../src/backend/modules/extensions/host-port';
 
 export interface ProgramContext {
   request: HostRunRequest;
@@ -25,6 +25,22 @@ export class FakeHost implements ExtensionHost {
   readonly requests: HostRunRequest[] = [];
   /** Courtier de la dernière exécution, conservé pour rejouer des appels après la fin. */
   lastBroker: ((call: HostCall) => Promise<HostReply>) | null = null;
+  /** Suspensions du décompte demandées par le courtier (M2-N-4) : `paused` vrai entre une pause et sa reprise. */
+  readonly clockEvents: string[] = [];
+  paused = 0;
+  private readonly clock: RunClock = {
+    pause: () => {
+      this.paused++;
+      this.clockEvents.push('pause');
+      let done = false;
+      return () => {
+        if (done) return;
+        done = true;
+        this.paused--;
+        this.clockEvents.push('reprise');
+      };
+    },
+  };
   /** Fin du programme de la dernière exécution (il peut continuer après un arrêt, comme un code isolé sans processus). */
   programDone: Promise<unknown> = Promise.resolve();
   private readonly stops = new Map<string, string>();
@@ -34,8 +50,9 @@ export class FakeHost implements ExtensionHost {
     return this.isolation;
   }
 
-  async run(request: HostRunRequest, broker: (call: HostCall) => Promise<HostReply>): Promise<HostRunOutcome> {
+  async run(request: HostRunRequest, withClock: (call: HostCall, clock: RunClock) => Promise<HostReply>): Promise<HostRunOutcome> {
     this.requests.push(request);
+    const broker = (call: HostCall) => withClock(call, this.clock);
     this.lastBroker = broker;
     let seq = 0;
     const ctx: ProgramContext = {
