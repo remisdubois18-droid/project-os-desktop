@@ -543,3 +543,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   - N : `trig_01G3AHZUWtAF2RSFmE9jfvrM`, `fired_at = 2026-09-28T10:24:43.105048121Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
 - Résultat : **livrées** (K, M, N). Accusés de réception : attendus dans les fiches.
 
+### LIV-20260928-1040-L — Moment C de la relance 1 de L, relance 2
+- Expéditeur : coordination. Destinataire : `session_01WV9zLd5KwnconcqgEiE3gR`, branche `claude/chantier-l-formats`.
+- Objet : verdict du moment C de la relance 1 (`docs/chantiers/controle/revues/2026-09-28-moment-C-relance1-L.md`) :
+  non intégré ; R1-L-1 bloquant (parties Basic de LibreOffice déclarées illisibles), R1-L-2, R1-L-3, mineurs ;
+  branchement de `IMPORTS_FORMATS` et `AUDIT_FORMATS` (EC-45, `522491b`) ; réponse L-4 (REP-20260928-1040-L-4) ;
+  attribution `.mpp` (R1-L-13) ; mission 2 annoncée après l'intégration.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01USkXXhcnyQLC54PmSpqXEN`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T10:34:24.050875497Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
+- Résultat : **livrée**. Accusé de réception : reçu (commit `34fb952`, 10:35Z ; déclarations branchées `7af3f22`).
+
