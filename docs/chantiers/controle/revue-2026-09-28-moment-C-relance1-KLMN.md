@@ -325,6 +325,16 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   (1 218 tests, 61 e2e) ; parcours non root 2 réussis. **Intégré** `c733179`. Réserves mineures : M2R5-N-1 (message de fin
   réécrit par `Object.prototype.toJSON` : message forgé refusé par le courtier ; fiche inexacte), M2R5-N-2 (tests).
   **Avis de clôture de la mission 2 (X3 partie 1) : favorable avec réserves** (clôture proposée au propriétaire).
+- **L** (relance 5 de la mission 2 : préalables `ada12cb`, suite d'EC-49 `a2e9ae3`) : revue
+  `revues/2026-09-28-moment-C-mission2r5-L.md` : « à corriger avant intégration » ; M2R4-L-1 à M2R4-L-3 faits et prouvés
+  (U3f conforme en DOCX, XLSX, PPTX ; 14 bombes refusées en moins d'une seconde ; 141 essais conformes ; aucune
+  régression X7 à X9) ; **M2R5-L-1** (régression de l'assemblage : `_rels/.rels` de la racine jamais lu comme relations,
+  ressource externe de la racine plus signalée ; correctif `[^/]*` à deux endroits essayé par la revue) ; EC-49 : toutes
+  les bombes d'origine refusées sans épuisement mémoire, aucun faux refus sur 41 modèles réels de LibreOffice, mais
+  **M2R5-L-2** (budget contourné par 64 blancs avant la racine) et **M2R5-L-3** (refus de modèles plausibles : estimation
+  du rendu grossière) ; M2R5-L-4 (valeurs répétées, préexistant) ; 29 mutations sur 36 détectées ; aucun
+  chevauchement ; `npm run verify` vert sur les fusions avec `a689ae5` (1 438 tests ; un test de temps de N rejoué seul
+  sous charge) et avec `6ff374c` (1 445 tests).
 
 ## Non vérifié
 
