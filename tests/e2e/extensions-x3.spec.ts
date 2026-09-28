@@ -1,0 +1,93 @@
+/**
+ * Chantier N, mission 2 (lot X3, partie 1) dans l'application assemblée : accord explicite des permissions
+ * `data.write` (propositions de création : aucune portée « objet »), `files.choose` (aucune portée) et `network.hosts`
+ * (hôtes déclarés cochés un à un) ; aucune portée ni aucun hôte par défaut ; accords affichés avec leurs hôtes ;
+ * politique : plafond et avertissement sur l'IA pour le réseau. Exécution dans le Cloud : échec explicite (voir
+ * `extensions-code.spec.ts`).
+ */
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
+import { launch, sandbox, shot } from './app';
+
+async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
+  }, path);
+}
+
+async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+
+const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+
+test('lot X3 : accord des propositions, du fichier choisi et des hôtes ; plafond et avertissement réseau', async () => {
+  const s = sandbox();
+  const ext = buildCodeExtension(join(s.root, 'x3.posext'), 'return 1;', {
+    id: 'exemple.x3',
+    name: 'Démonstration X3',
+    permissions: ['data.write', 'files.choose', 'network.hosts'],
+    network: { hosts: [{ url: 'https://api.exemple.org' }, { url: 'https://nas.exemple.lan', local: true }] },
+    sign: { key: publisherKey(), publisher: 'Éditeur de démonstration' },
+  });
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('X3');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'X3'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await api(page, 'projects.create', { name: 'Projet de démonstration', methodKey: 'builtin.simple' });
+
+  await nav(page, 'Extensions');
+  await stubOpenDialog(app, ext);
+  await page.getByRole('button', { name: 'Installer une extension…' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  const consent = dialog.getByLabel('Accord des permissions');
+  const install = dialog.getByRole('button', { name: 'Installer l’extension' });
+
+  // Propositions de création : portée à choisir, jamais un objet existant.
+  await consent.getByLabel(/Accorder « Proposer des créations »/).check();
+  await expect(install).toBeDisabled();
+  const kind = consent.locator('#consent-data\\.write-kind');
+  await expect(kind.locator('option[value="object"]')).toHaveCount(0);
+  await kind.selectOption({ label: 'Un projet (fiche et objets)' });
+  await consent.locator('#consent-data\\.write-project').selectOption({ label: 'Projet de démonstration' });
+  // Fichier choisi : aucune portée.
+  await consent.getByLabel(/Accorder « Lire un fichier choisi »/).check();
+  await expect(consent).toContainText('chaque fichier est choisi par vous');
+  // Réseau : aucun hôte coché par défaut ; l'hôte local est signalé.
+  await consent.getByLabel(/Accorder « Réseau : hôtes déclarés »/).check();
+  await expect(install).toBeDisabled();
+  const hosts = consent.getByLabel('Hôtes accordés');
+  await expect(hosts).toContainText('hôte local');
+  await hosts.getByLabel(/https:\/\/api\.exemple\.org/).check();
+  await shot(page, 'extensions-x3-01-accord');
+  await install.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  const detail = await api<{ grants: { permission: string; hosts: string[] | null; scopeText: string }[] }>(page, 'extensions.get', { id: 'exemple.x3' });
+  expect(detail.grants.map((g) => [g.permission, g.hosts])).toEqual([
+    ['data.write', null],
+    ['files.choose', null],
+    ['network.hosts', ['https://api.exemple.org']],
+  ]);
+  const panel = page.getByRole('region', { name: 'Exécution isolée' });
+  await expect(panel).toContainText('Hôtes : https://api.exemple.org');
+
+  // Politique : avertissement réseau et plafond.
+  await page.getByText('Politique de signature de l’espace').click();
+  await expect(page.getByText(/ne peut pas vérifier ce qu’elle fait des données envoyées/)).toBeVisible();
+  await page.getByRole('button', { name: /Fixer un plafond/ }).click();
+  await expect(page.getByText('Plafond vide : aucune permission ne peut être accordée.')).toBeVisible();
+  expect((await api<{ ceiling: unknown[] | null }>(page, 'extensions.policy', {})).ceiling).toEqual([]);
+  await shot(page, 'extensions-x3-02-politique');
+  await app.close();
+});

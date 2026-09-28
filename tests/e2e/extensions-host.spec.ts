@@ -39,6 +39,7 @@ interface Report {
   usable: number;
   parallel: { outcome: string; message: string }[];
   sizes: Record<string, { outcome: string; length: number | null; message: string }>;
+  x3: { error?: string; outcome?: string; result?: Record<string, { ok: boolean; code?: string }>; proposals?: { sourceKind: string; status: string }[] };
   sessionFetch: string;
   sessionBlocked: number;
   blockedTotal: number;
@@ -107,6 +108,7 @@ function expectExplicitFailure(report: Report): void {
   expect(report.usable).toBe(2);
   // Plafond global sans objet ici : toutes échouent explicitement de la même façon.
   expect(report.parallel.every((p) => p.outcome === 'error' && /Exécution impossible/.test(p.message))).toBe(true);
+  expect(report.x3.error).toBe('UNSUPPORTED');
 }
 
 function expectIsolatedSuite(report: Report): void {
@@ -141,6 +143,19 @@ function expectIsolatedSuite(report: Report): void {
   const done = report.parallel.filter((p) => p.outcome === 'completed').length;
   expect(done).toBe(4);
   expect(report.parallel.some((p) => p.outcome === 'limit' && /simultanées/.test(p.message))).toBe(true);
+  // Lot X3 depuis le processus isolé : proposition de création (source « extension »), autres écritures et réseau non
+  // conforme refusés, aucune requête reçue.
+  expect(report.x3).toMatchObject({
+    outcome: 'completed',
+    result: {
+      proposition: { ok: true },
+      modification: { ok: false, code: 'write_refused' },
+      reseauHttp: { ok: false, code: 'network' },
+      reseauNonDeclare: { ok: false, code: 'network' },
+      reseauLitteral: { ok: false, code: 'network' },
+    },
+    proposals: [{ sourceKind: 'extension', status: 'pending' }],
+  });
   // Taille du résultat : 150 Kio accepté (message de fin borné par sa propre limite), 300 Kio refusé à la limite.
   expect(report.sizes.moyen).toMatchObject({ outcome: 'completed', length: 150 * 1024 });
   expect(report.sizes.gros).toMatchObject({ outcome: 'limit', length: null });

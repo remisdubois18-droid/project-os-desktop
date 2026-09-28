@@ -131,6 +131,34 @@ async function main(): Promise<Record<string, unknown>> {
     (runs[name] as Record<string, unknown>).journal = activity.calls.map((c) => ({ capability: c.capability, allowed: c.allowed, code: c.code }));
     (runs[name] as Record<string, unknown>).outcomes = activity.runs.map((r) => r.outcome);
   }
+  // Lot X3 : proposition de création accordée, autres écritures et réseau non conforme refusés.
+  let x3: Record<string, unknown> = {};
+  {
+    const id = 'essai.ecriture';
+    const code = `input = Object.assign({}, input, ${JSON.stringify(witnesses)});\n${readFileSync(join(securityDir, 'ecriture.js'), 'utf8')}`;
+    const path = buildCodeExtension(join(root, 'ecriture.posext'), code, {
+      id,
+      name: 'Essai écriture',
+      permissions: ['data.write', 'network.hosts'],
+      network: { hosts: [{ url: 'https://api.exemple.org' }] },
+      sign: { key, publisher: 'Éditeur de test' },
+    });
+    const i = await backend.call('extensions.inspect', { path });
+    await backend.call('extensions.install', {
+      path,
+      checksum: i.checksum,
+      grants: [
+        { permission: 'data.write', scope: { kind: 'type', typeKey: 'action', projectId } },
+        { permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: ['https://api.exemple.org'] },
+      ],
+    });
+    try {
+      const r = await backend.call('extensions.run', { id, input: { projectId } });
+      x3 = { outcome: r.run.outcome, result: r.result, proposals: (await backend.call('proposals.list', { projectId })).map((p) => ({ sourceKind: p.sourceKind, status: p.status })) };
+    } catch (e) {
+      x3 = { error: PosError.is(e) ? e.code : 'EXCEPTION', message: (e as Error).message };
+    }
+  }
   // Taille du résultat (R1-N-7, R2-N-5) : 150 Kio accepté (au-delà de la limite des messages), 300 Kio refusé.
   const sizes: Record<string, { outcome: string; length: number | null; message: string }> = {};
   for (const [label, bytes] of [['moyen', 150 * 1024], ['gros', 300 * 1024]] as const) {
@@ -187,6 +215,7 @@ async function main(): Promise<Record<string, unknown>> {
     canaryUrl,
     parallel,
     sizes,
+    x3,
     sessionFetch,
     sessionBlocked,
     blockedTotal: host.blockedTotal(),
