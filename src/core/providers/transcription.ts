@@ -4,7 +4,7 @@
  * horodatés. Fonctions pures, sans réseau (le transport borné unique est celui de `transport.ts`).
  */
 import { AssistantError, httpError, type UploadRequestSpec } from './protocols';
-import type { TranscriptionResult, TranscriptionSegment } from './catalog';
+import type { TranscriptionRequest, TranscriptionResult, TranscriptionSegment } from './catalog';
 
 /** Taille maximale d'un audio envoyé à un moteur externe (octets), affichée avant l'envoi. */
 export const TRANSCRIPTION_MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
@@ -21,21 +21,37 @@ function safeName(name: string): string {
   return name.replace(/["\r\n\\]/g, '_').slice(0, 200) || 'audio';
 }
 
-/** Frontière multipart déterministe à partir du contenu (aucune dépendance au hasard : requête reproductible). */
-function boundaryFor(audio: Uint8Array): string {
-  let h = 2166136261;
-  for (let i = 0; i < audio.length; i += Math.max(1, Math.floor(audio.length / 4096))) h = Math.imul(h ^ audio[i]!, 16777619) >>> 0;
-  return `----ProjectOS${h.toString(16)}${audio.length.toString(16)}`;
+/** Position de `needle` dans `hay`, ou -1. */
+function indexOfBytes(hay: Uint8Array, needle: Uint8Array): number {
+  const first = needle[0]!;
+  outer: for (let i = hay.indexOf(first); i !== -1 && i <= hay.length - needle.length; i = hay.indexOf(first, i + 1)) {
+    for (let j = 1; j < needle.length; j++) if (hay[i + j] !== needle[j]) continue outer;
+    return i;
+  }
+  return -1;
 }
 
+/**
+ * Frontière multipart déterministe à partir du contenu (requête reproductible, aucune dépendance au hasard) ; elle ne
+ * doit jamais apparaître dans l'audio (RFC 2046) : sinon un compteur la fait varier jusqu'à ce qu'elle en soit absente.
+ */
+export function boundaryFor(audio: Uint8Array): string {
+  let h = 2166136261;
+  for (let i = 0; i < audio.length; i += Math.max(1, Math.floor(audio.length / 4096))) h = Math.imul(h ^ audio[i]!, 16777619) >>> 0;
+  for (let n = 0; ; n++) {
+    const b = `----ProjectOS${h.toString(16)}${audio.length.toString(16)}${n ? `x${n}` : ''}`;
+    if (indexOfBytes(audio, enc.encode(b)) === -1) return b;
+  }
+}
+
+/** Requête d'envoi d'un audio : nom, type et langue viennent de la demande de transcription (`catalog.ts`, D2-7). */
 export function buildTranscriptionRequest(
   settings: TranscriptionSettings,
   secret: string | null,
   audio: Uint8Array,
-  fileName: string,
-  mimeType: string,
-  language: string | null,
+  req: Pick<TranscriptionRequest, 'fileName' | 'mimeType' | 'language'>,
 ): UploadRequestSpec {
+  const { fileName, mimeType, language } = req;
   if (!settings.model.trim()) throw new AssistantError('bad_request', 'Choisissez ou saisissez un modèle de transcription.');
   if (audio.length > TRANSCRIPTION_MAX_UPLOAD_BYTES) {
     throw new AssistantError('too_large', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`);
