@@ -286,15 +286,23 @@ export class RecordingService {
     };
   }
 
+  /**
+   * Dernière décision d'enregistrement de la réunion, dans l'ordre d'enregistrement (`rowid`), jamais selon l'heure du
+   * poste, qui peut reculer (M2R1-M-5). En mode équipe, l'ordre suivra le modèle de synchronisation de K.
+   */
+  private lastRecordingDecision(meetingId: string): ConsentRow | null {
+    return this.s.db.get<ConsentRow>("SELECT * FROM recording_consents WHERE meeting_id = ? AND kind = 'recording' ORDER BY rowid DESC LIMIT 1", meetingId) ?? null;
+  }
+
   /** Accord d'enregistrement en vigueur : la dernière décision de la réunion, si elle est « accordé ». */
   private currentRecordingConsent(meetingId: string): ConsentRow | null {
-    const last = this.s.db.get<ConsentRow>("SELECT * FROM recording_consents WHERE meeting_id = ? AND kind = 'recording' ORDER BY at DESC, rowid DESC LIMIT 1", meetingId);
+    const last = this.lastRecordingDecision(meetingId);
     return last && last.decision === 'granted' ? last : null;
   }
 
   /** État de l'accord d'enregistrement de la réunion (dernière décision), affiché dans les aperçus d'envoi. */
   private recordingConsentState(meetingId: string): RecordingConsentState {
-    const last = this.s.db.get<ConsentRow>("SELECT * FROM recording_consents WHERE meeting_id = ? AND kind = 'recording' ORDER BY at DESC, rowid DESC LIMIT 1", meetingId);
+    const last = this.lastRecordingDecision(meetingId);
     return { inForce: last?.decision === 'granted', decision: last?.decision ?? null, at: last?.at ?? null, by: last?.by_name ?? null };
   }
 
@@ -304,11 +312,21 @@ export class RecordingService {
    * et quel que soit le moteur ou l'assistant (même sur ce poste).
    */
   private requireRecordingConsent(meetingId: string): void {
+    const reason = this.sendRefusal(meetingId);
+    if (reason) throw new PosError('VALIDATION', reason);
+  }
+
+  private sendRefusal(meetingId: string): string | null {
     const st = this.recordingConsentState(meetingId);
-    if (!st.inForce) {
-      const why = st.decision === 'withdrawn' ? 'retiré' : st.decision === 'refused' ? 'refusé' : 'absent';
-      throw new PosError('VALIDATION', `L’accord d’enregistrement de cette réunion est ${why}${st.at ? ` (${st.at.slice(0, 16).replace('T', ' ')}, ${st.by})` : ''} : aucun envoi de son audio ni de sa transcription tant qu’il n’est pas de nouveau accordé.`);
-    }
+    if (st.inForce) return null;
+    const why = st.decision === 'withdrawn' ? 'retiré' : st.decision === 'refused' ? 'refusé' : 'absent';
+    return `L’accord d’enregistrement de cette réunion est ${why}${st.at ? ` (${st.at.slice(0, 16).replace('T', ' ')}, ${st.by})` : ''} : aucun envoi de son audio ni de sa transcription tant qu’il n’est pas de nouveau accordé.`;
+  }
+
+  /** Relu par `providers.run` avant chaque partie d'une extraction et avant de conserver les propositions. */
+  sendAllowed(p: { transcriptId: string }): { allowed: boolean; reason: string | null } {
+    const reason = this.sendRefusal(this.transcriptRow(p.transcriptId).meeting_id);
+    return { allowed: !reason, reason };
   }
 
   private transcripts(recordingId: string): TranscriptSummary[] {
@@ -371,7 +389,7 @@ export class RecordingService {
       participants: m.participants,
       notice: this.notice(),
       recordingConsent: current ? this.toConsent(current) : null,
-      consents: this.s.db.all<ConsentRow>('SELECT * FROM recording_consents WHERE meeting_id = ? ORDER BY at, rowid', meetingId).map((c) => this.toConsent(c)),
+      consents: this.s.db.all<ConsentRow>('SELECT * FROM recording_consents WHERE meeting_id = ? ORDER BY rowid', meetingId).map((c) => this.toConsent(c)),
       recordings: this.s.db.all<RecordingRow>('SELECT * FROM recordings WHERE meeting_id = ? ORDER BY created_at', meetingId).map((r) => this.toSummary(r, m.title)),
     };
   }
@@ -538,6 +556,12 @@ export class RecordingService {
       this.s.tx(() => this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'failed', `Transcription de « ${r.file_name} » échouée, rien n’a été enregistré : ${cause}`, { recordingId: r.id }));
       throw e;
     }
+    // Réponse reçue après un retrait de l'accord d'enregistrement : non conservée, et tracée (M2R1-M-2).
+    const late = this.sendRefusal(r.meeting_id);
+    if (late) {
+      this.s.tx(() => this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'discarded', `Transcription de « ${r.file_name} » reçue après le retrait de l’accord d’enregistrement : non conservée`, { recordingId: r.id }));
+      throw new PosError('CONFLICT', `${late} La transcription reçue après le retrait n’a pas été conservée.`);
+    }
     const id = newId();
     this.s.tx(() => {
       const version = (this.s.db.get<{ n: number }>('SELECT COALESCE(MAX(version), 0) AS n FROM recording_transcripts WHERE recording_id = ?', r.id)?.n ?? 0) + 1;
@@ -626,7 +650,7 @@ export class RecordingService {
       throw new PosError('VALIDATION', `Des actions ont déjà été extraites de cette version de la transcription (${previous.map((x) => `${x.at.slice(0, 16).replace('T', ' ')} par ${x.by}, ${x.proposals} proposition(s)`).join(' ; ')}) : confirmez pour recommencer (risque de doublons).`);
     }
     // Circuit unique des sorties d'IA : l'assistant existant crée des propositions du noyau (source : la réunion).
-    const result = await this.call('providers.run', { ...this.extractionInput(t, p), fingerprint: p.fingerprint });
+    const result = await this.call('providers.run', { ...this.extractionInput(t, p), fingerprint: p.fingerprint, recordingGuard: { transcriptId: t.id } });
     if (result.run.outcome === 'proposed') {
       this.s.tx(() => {
         const id = newId();

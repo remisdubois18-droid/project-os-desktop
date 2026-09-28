@@ -21,10 +21,10 @@ function safeName(name: string): string {
   return name.replace(/["\r\n\\]/g, '_').slice(0, 200) || 'audio';
 }
 
-/** Position de `needle` dans `hay`, ou -1. */
-function indexOfBytes(hay: Uint8Array, needle: Uint8Array): number {
+/** Position de `needle` dans `hay` à partir de `from`, ou -1 (coût proportionnel à la taille de `hay` × `needle`). */
+function indexOfBytes(hay: Uint8Array, needle: Uint8Array, from = 0): number {
   const first = needle[0]!;
-  outer: for (let i = hay.indexOf(first); i !== -1 && i <= hay.length - needle.length; i = hay.indexOf(first, i + 1)) {
+  outer: for (let i = hay.indexOf(first, from); i !== -1 && i <= hay.length - needle.length; i = hay.indexOf(first, i + 1)) {
     for (let j = 1; j < needle.length; j++) if (hay[i + j] !== needle[j]) continue outer;
     return i;
   }
@@ -33,15 +33,30 @@ function indexOfBytes(hay: Uint8Array, needle: Uint8Array): number {
 
 /**
  * Frontière multipart déterministe à partir du contenu (requête reproductible, aucune dépendance au hasard) ; elle ne
- * doit jamais apparaître dans l'audio (RFC 2046) : sinon un compteur la fait varier jusqu'à ce qu'elle en soit absente.
+ * doit jamais apparaître dans l'audio (RFC 2046). Base tirée de l'empreinte ; si la base apparaît, variante
+ * `<base>x<n>z` avec le plus petit `n` absent. Un seul parcours de l'audio (M2R1-M-4) : chaque occurrence de la base
+ * est lue une fois et marque le `n` qu'elle porte ; le délimiteur `z` empêche qu'une variante soit le début d'une autre.
  */
 export function boundaryFor(audio: Uint8Array): string {
   let h = 2166136261;
   for (let i = 0; i < audio.length; i += Math.max(1, Math.floor(audio.length / 4096))) h = Math.imul(h ^ audio[i]!, 16777619) >>> 0;
-  for (let n = 0; ; n++) {
-    const b = `----ProjectOS${h.toString(16)}${audio.length.toString(16)}${n ? `x${n}` : ''}`;
-    if (indexOfBytes(audio, enc.encode(b)) === -1) return b;
+  const base = `----ProjectOS${h.toString(16)}${audio.length.toString(16)}`;
+  const needle = enc.encode(base);
+  const used = new Set<number>();
+  let found = false;
+  for (let i = indexOfBytes(audio, needle); i !== -1; i = indexOfBytes(audio, needle, i + 1)) {
+    found = true;
+    let k = i + needle.length;
+    if (audio[k] !== 0x78 /* x */) continue;
+    let n = 0;
+    const start = ++k;
+    while (k < audio.length && k - start < 9 && audio[k]! >= 0x30 && audio[k]! <= 0x39) n = n * 10 + (audio[k++]! - 0x30);
+    if (k > start && audio[k] === 0x7a /* z */) used.add(n);
   }
+  if (!found) return base;
+  let n = 1;
+  while (used.has(n)) n++;
+  return `${base}x${n}z`;
 }
 
 /** Requête d'envoi d'un audio : nom, type et langue viennent de la demande de transcription (`catalog.ts`, D2-7). */
