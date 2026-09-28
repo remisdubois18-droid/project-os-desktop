@@ -170,7 +170,7 @@ describe('UC-31 : transcription, accord à chaque envoi', () => {
     expect(st.recordings[0]!.transcripts).toHaveLength(1);
   });
 
-  it('appel direct du moteur sans accord tracé pour cet envoi : refusé, rien n’est envoyé ; un jeton ne sert qu’une fois', async () => {
+  it('appel direct du moteur sans accord tracé pour cet envoi : refusé, rien n’est envoyé ; seul un moteur de transcription est accepté', async () => {
     await granted();
     const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
     const engine = await config('transcription-external');
@@ -180,7 +180,7 @@ describe('UC-31 : transcription, accord à chaque envoi', () => {
     });
     await expect(app.call('recordings.redeemSendConsent', { recordingId: rec.id, configId: engine.id, consentToken: 'jeton-invente-0123456789abcdef' })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(server.uploads).toEqual([]);
-    // Un envoi accordé puis un second appel du moteur avec le même accord : le jeton est déjà utilisé.
+    // Un envoi accordé passe ; le moteur refuse ensuite une connexion qui n'est pas un moteur de transcription.
     const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id });
     await app.call('recordings.transcribe', { recordingId: rec.id, configId: engine.id, fingerprint: preview.fingerprint, consent: true });
     expect(server.uploads).toHaveLength(1);
