@@ -179,6 +179,14 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   M2R2-M-3). Réserves (relance 4) : M2R3-M-1 (repère d'accord inconnu donnant « permis », latent), M2R3-M-2 (taille
   « envoyée » inexacte dans la trace d'un envoi arrêté), M2R3-M-3 (test « refus puis nouvel accord »), M2R3-M-5
   (libellé neutre), jeton d'accord lié au compte émetteur (M2R2-K-4).
+- **L** (relance 1 de la mission 2, tête `609ac13`) : revue `revues/2026-09-28-moment-C-mission2r1-L.md` : « à corriger
+  avant intégration » ; M2-L-1, 5, 6, 10 et 11 corrigés et prouvés (les 41 essais précédents passent une fois
+  inversés) ; la présentation piégée de l'essai X1 est bloquée sur la fusion avec N ; 61 mutations sur 69 détectées ;
+  aucun chevauchement ; `npm run verify` vert (1 255 tests, 59 e2e). À corriger : M2R1-L-1 (borne en cellules
+  seulement : l'aperçu d'un `.ods` de 2 772 octets ou d'un `.xlsx` de 7 063 octets épuise la mémoire), M2R1-L-2 (motif
+  de formule externe quadratique : inspection bloquée 56 s par un fichier de 1 534 octets), M2R1-L-3 (action au survol
+  `a:hlinkMouseOver` non signalée ; extension installée sans blocage), M2R1-L-4 (parties non nommées `*.xml` hors du
+  détecteur). Relance 2 de la mission 2.
 
 ## Non vérifié
 
