@@ -222,6 +222,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Réponse en vigueur : REP-20260928-0900-M-4
 - Historique des réponses : REP-20260928-0900-M-4
 
+### M-5 — Intégration de la mission 2 (UC-30, UC-31) : migration à figer, portée d'accès, libellés, documentation
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit 07f603d — 2026-09-28T13:00Z
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « À l'intégration de la mission 2, pouvez-vous (1) ajouter `recordings.0001_init` à la liste `INTEGRATED` de `tests/unit/migrations-frozen.test.ts` ; (2) transmettre à K la précision D2-10 « administration, portée espace » pour `recordings.setRetention`, `recordings.applyRetention` et `recordings.setNotice`, « lecture » pour `recordings.settings`, `recordings.previewRetention`, `recordings.meeting`, `recordings.list`, `recordings.transcript`, `recordings.previewSend`, `recordings.previewExtraction`, portée « projet » (cible résolue par `resolveAccessTarget` du module) pour les autres méthodes `recordings.*` ; (3) ajouter les libellés des genres d'entités `recording`, `recording_consent`, `recording_transcript`, `recording_retention` au journal ; (4) mettre à jour `docs/STATUS.md` (UC-30, UC-31) et `docs/conception/FOURNISSEURS.md` (transcription externe « testée sur serveur simulé », moteur local « conçu ») ? »
+- Contexte : Fichiers tenus par la coordination ou par K (lecture seule pour M). Sans (2), la règle par défaut (portée espace, écriture) s'applique, ce qui est sûr mais ne distingue pas l'administration de la conservation. `recordings.redeemSendConsent` n'a de sens qu'en appel imbriqué depuis `providers.transcribe` ; il est protégé par le jeton à usage unique quel que soit le droit.
+- Options : (a) points 1 à 4 faits à l'intégration (recommandé) ; (b) point 2 reporté : règle par défaut conservée.
+- Bloqué : rien côté M ; l'intégration de la mission 2 attend la précision D2-10 de K (consigne de la mission).
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## ADR proposées (choix techniques réversibles du chantier)
 
 - **ADR-M1 — Contrat « assistant » par protocole, fournisseurs décrits.** Quatre adaptateurs purs
@@ -251,6 +265,25 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
   poste), conflit (valeur modifiée des deux côtés), décision arrivant dans un état terminé, suppression ou retrait,
   connexion modifiée depuis la politique (empreinte du périmètre). La politique est revérifiée sur l'analyse
   exactement appliquée ; chaque application porte `mode: 'policy'`, l'auteur et la date de la politique.
+- **ADR-M7 — Accord d'envoi = jeton à usage unique (mission 2).** `recordings.transcribe` trace l'accord d'envoi
+  (auteur, date, destination, données envoyées, empreinte de l'aperçu) et produit un jeton aléatoire de 32 octets dont
+  seule l'empreinte SHA-256 est gardée ; il expire après 15 minutes et ne sert qu'une fois. `providers.transcribe` ne
+  reçoit qu'une **référence** (`recordingId`, `configId`, jeton) et l'échange contre le chemin du fichier par
+  `recordings.redeemSendConsent`, appelé par le dispatcher (contrôles d'accès compris), jamais par import de service.
+  Un appel direct sans jeton valide est refusé (test). Le fichier est ensuite vérifié (sous `files/recordings` après
+  résolution des liens, taille et SHA-256 inchangées) avant l'envoi.
+- **ADR-M8 — Stockage des enregistrements.** Tables propres au module (`recordings.0001_init`) ; audio copié par
+  `copyFileAtomic` sous `files/recordings/<réunion>/<id>-<nom portable>` ; transcriptions versionnées (texte,
+  segments, moteur, modèle, destination) ; le projet est lu par `meetings.get` via le dispatcher ; aucune pièce jointe
+  de réunion créée.
+- **ADR-M9 — Conservation explicite.** Deux règles séparées (audio, transcription), **aucune par défaut**, durée en
+  jours avec justification obligatoire, aperçu à empreinte puis application confirmée et tracée ; audio : fichier
+  supprimé après la transaction, ligne conservée (« audio supprimé ») ; transcription : texte et segments effacés,
+  métadonnées conservées. Aucun minimum légal codé ; aucune application automatique.
+- **ADR-M10 — Textes longs découpés pour l'assistant.** Au-delà de 20 000 caractères, le texte est découpé en parties
+  (`splitForAssistant`, coupure de préférence en fin de paragraphe ou de phrase) jusqu'à 200 000 caractères ; chaque
+  partie est une requête affichée dans l'aperçu (« en N parties ») ; les actions sont fusionnées sans doublon de titre
+  (`mergeActions`), l'usage additionné.
 
 ## Journal
 

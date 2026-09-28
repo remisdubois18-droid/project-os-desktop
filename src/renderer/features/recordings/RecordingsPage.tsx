@@ -464,7 +464,7 @@ export function RecordingsPage() {
         </section>
       )}
       <section className="card" aria-labelledby={`${uid}-m`}>
-        <h2 id={`${uid}-m`}>Réunion</h2>
+        <h2 id={`${uid}-m`}>Choisir une réunion</h2>
         <div className="recordings-row">
           <FormField label="Projet" htmlFor={`${uid}-p`}>
             <select id={`${uid}-p`} value={projectId} onChange={(e) => (setProjectId(e.target.value), setMeetingId(''))}>
