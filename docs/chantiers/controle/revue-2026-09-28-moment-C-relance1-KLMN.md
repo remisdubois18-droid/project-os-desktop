@@ -281,6 +281,14 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   la fusion avec `2547e48` (1 205 tests, 61 e2e) ; parcours non root 2 réussis. **Intégré** `dd14b9d`. Réserves mineures :
   M2R4-N-1 (motif du nom contournable en remplaçant `RegExp.prototype.exec` : le courtier refuse, fiche inexacte),
   M2R4-N-2 (9 mutations survivent aux tests de N). Clôture de la mission 2 proposable (revue).
+- **M** (relance 6 de la mission 2, tête `b7be10e`) : revue `revues/2026-09-28-moment-C-mission2r6-M.md` : « intégrable
+  avec réserves écrites » ; M2R5-M-1, -2, -4, -5 faits (QD, QF, QG détectées ; cause de la trace `failed` dans une liste
+  fermée de 9 valeurs, sans donnée personnelle ; contrat identique sans commentaires) ; R-31 sans régression ; 81 essais
+  conformes ; 18 mutations sur 18 détectées (14 par M) ; aucun chevauchement ; `npm run verify` vert sur la fusion avec
+  `a5ba245` (1 204 tests, 61 e2e). **Intégré** `615d1a2`. Réserves mineures : M2R6-M-1 (bilan : écran d'envoi et
+  d'extraction et contrôles du fichier remis dits vérifiés sans test de M), M2R6-M-2 (bilan : point ouvert déjà fait,
+  hors lot incomplet), M2R6-M-3 (commentaire du contrat : « fichier audio introuvable » sans cause). **Mission 2 de M
+  proposée à la clôture** (avis de la revue ; décision du propriétaire).
 
 ## Non vérifié
 
