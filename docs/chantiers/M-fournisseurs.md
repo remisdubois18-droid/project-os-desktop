@@ -709,3 +709,15 @@ ajoutée. `tests/integration/recordings.test.ts` : 23 tests ; `tests/unit/record
   essai V7 repris : aucune requête reçue par le serveur de l'interface réseau ; ignoré s'il n'existe aucune interface
   non interne). Mutation vérifiée : l'ancienne règle fait échouer les deux tests.
 - Aucune migration ajoutée ni modifiée (`recordings.0001_init` figée, non touchée).
+
+**Vérifié** (Linux, `8061677`, base `be4694a`) : `npm run verify` → code 0 : 105 fichiers de tests réussis (1 ignoré),
+**1 132 tests réussis**, 4 ignorés ; **59 parcours e2e réussis**. `npm run licenses` → code 0, aucune dépendance
+ajoutée. `tests/integration/recordings.test.ts` : 27 tests ; `tests/integration/providers-loopback.test.ts` : 1.
+
+**Limites** : M2R2-M-5 (information) — `providers.run` appelé directement, sans `recordingGuard`, avec un texte lu
+par `recordings.transcript` n'est pas contrôlé par l'accord d'enregistrement (équivalent d'un copier-coller dans
+l'assistant général) ; les chemins de M (`recordings.transcribe`, `recordings.extractActions`) sont protégés. Le serveur
+de synchronisation utilise la même règle « ce poste » : un nom `*.localhost` y exige désormais TLS (aucun test existant
+ne l'utilisait).
+
+**Questions** : aucune nouvelle.
