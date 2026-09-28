@@ -1,0 +1,160 @@
+/**
+ * Section « Point de synchronisation de l'équipe » (UC-42, R-22 ; chantier K, mission 2) : adresse du point, profil
+ * d'hébergement décrit par ses faits, jeton de ce poste (coffre du poste), essai de connexion. État « conçu » : aucune
+ * donnée n'est synchronisée dans cette version. Rien n'est activé pour un espace individuel.
+ */
+import { useId, useState } from 'react';
+import type { SyncHostingProfile } from '../../../core/contracts/api/sync';
+import { ApiError, call, toApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
+import { useToast } from '../../components/toast';
+
+const TOKEN_LABELS = {
+  absent: 'aucun jeton sur ce poste',
+  ok: 'jeton enregistré sur ce poste pour cette adresse',
+  'other-address': 'jeton saisi pour une autre adresse : jamais envoyé, à ressaisir',
+  unavailable: 'coffre du poste indisponible : aucun jeton ne peut être enregistré',
+} as const;
+
+export function SyncPage() {
+  const id = useId();
+  const toast = useToast();
+  const status = useQuery(() => call('sync.status'), []);
+  const profiles = useQuery(() => call('sync.profiles'), [], () => false);
+  const [url, setUrl] = useState<string | null>(null);
+  const [profile, setProfile] = useState<SyncHostingProfile | null>(null);
+  const [insecure, setInsecure] = useState(false);
+  const [token, setToken] = useState('');
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [test, setTest] = useState<{ ok: boolean; message: string } | null>(null);
+  const s = status.data;
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      status.reload();
+      return true;
+    } catch (e) {
+      setError(toApiError(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const currentUrl = url ?? s?.point?.url ?? '';
+  const currentProfile = profile ?? s?.point?.profile ?? 'poste';
+  const facts = profiles.data?.find((p) => p.key === currentProfile);
+  return (
+    <div className="page sync">
+      <header className="page-header">
+        <div>
+          <h1>Point de synchronisation de l’équipe</h1>
+          <p className="muted">
+            Le même espace depuis plusieurs postes : un point de synchronisation installé là où l’équipe le décide (un poste, un serveur local ou un hébergement
+            choisi). Aucun fournisseur, aucun abonnement imposé.
+          </p>
+        </div>
+      </header>
+      <ErrorBanner error={status.error ?? error} />
+      {status.loading && !s && <Spinner />}
+      {s && (
+        <>
+          <p>
+            État : <Badge tone="warning">{s.statusLabel}</Badge>
+          </p>
+          {!s.available ? (
+            <p className="banner banner-info" role="note">
+              {s.reason}
+            </p>
+          ) : (
+            <>
+              <section className="card" aria-label="Adresse du point">
+                <h2>Adresse du point</h2>
+                {s.point && (
+                  <p className="small muted">
+                    {s.point.destination} — modifiée le {formatDateTime(s.point.updatedAt)} par {s.point.updatedBy}
+                  </p>
+                )}
+                <FormField label="Adresse" htmlFor={`${id}-url`} hint="Adresse https du point (http seulement sur ce poste, ou avec l’accord ci-dessous).">
+                  <input id={`${id}-url`} value={currentUrl} onChange={(e) => setUrl(e.target.value)} placeholder="https://serveur.exemple" />
+                </FormField>
+                <FormField label="Profil d’hébergement" htmlFor={`${id}-profile`}>
+                  <select id={`${id}-profile`} value={currentProfile} onChange={(e) => setProfile(e.target.value as SyncHostingProfile)}>
+                    {profiles.data?.map((p) => (
+                      <option key={p.key} value={p.key}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+                {facts && (
+                  <dl className="small" aria-label="Faits du profil">
+                    <dt>Où sont les données</dt>
+                    <dd>{facts.location}</dd>
+                    <dt>Qui exploite</dt>
+                    <dd>{facts.operator}</dd>
+                    <dt>Sécurité</dt>
+                    <dd>{facts.security}</dd>
+                    <dt>Conservation</dt>
+                    <dd>{facts.retention}</dd>
+                  </dl>
+                )}
+                <label className="small">
+                  <input type="checkbox" checked={insecure} onChange={(e) => setInsecure(e.target.checked)} /> Liaison non chiffrée (http) hors de ce poste acceptée
+                </label>
+                <div>
+                  <Button variant="primary" disabled={busy || !currentUrl.trim()} onClick={() => run(() => call('sync.configure', { url: currentUrl.trim(), profile: currentProfile, allowInsecure: insecure }))}>
+                    Enregistrer l’adresse
+                  </Button>
+                  {s.point && (
+                    <Button disabled={busy} onClick={() => run(() => call('sync.forget'))}>
+                      Oublier l’adresse
+                    </Button>
+                  )}
+                </div>
+              </section>
+              {s.point && (
+                <section className="card" aria-label="Jeton de ce poste">
+                  <h2>Jeton de ce poste</h2>
+                  <p className="small">{TOKEN_LABELS[s.token]}. Le jeton reste dans le coffre de ce poste : jamais dans l’espace, la sauvegarde, l’export ni l’historique.</p>
+                  <FormField label="Jeton" htmlFor={`${id}-token`}>
+                    <input id={`${id}-token`} type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
+                  </FormField>
+                  <Button disabled={busy || token.length < 24 || s.token === 'unavailable'} onClick={async () => (await run(() => call('sync.setToken', { token }))) && setToken('')}>
+                    Enregistrer le jeton
+                  </Button>
+                  <Button disabled={busy || s.token === 'absent'} onClick={() => run(() => call('sync.clearToken'))}>
+                    Effacer le jeton
+                  </Button>
+                  <Button
+                    disabled={busy}
+                    onClick={async () => {
+                      setTest(null);
+                      try {
+                        const r = await call('sync.test');
+                        setTest(r);
+                        if (r.ok) toast.success('Point joint');
+                      } catch (e) {
+                        setError(toApiError(e));
+                      }
+                    }}
+                  >
+                    Essayer la connexion
+                  </Button>
+                  {test && (
+                    <p className={`banner ${test.ok ? 'banner-info' : 'banner-warning'}`} role="status">
+                      {test.message}
+                    </p>
+                  )}
+                </section>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
