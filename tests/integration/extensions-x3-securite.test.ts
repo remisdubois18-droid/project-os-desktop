@@ -397,3 +397,146 @@ describe('MX15, MX21 : plafond et manifeste', () => {
     }
   });
 });
+
+describe('M2R1-N-1 à M2R1-N-4 (relance 2 de la mission 2)', () => {
+  const k = publisherKey();
+  const localFetch = () =>
+    registerExtensionFetch(app, (allowLocal, refusal) => pinnedFetch(allowLocal, refusal, { lookup: (_h, cb) => cb(null, [{ address: '127.0.0.1', family: 4 }]) }));
+  const version = (name: string, v: string, origin: string, local: boolean) =>
+    buildCodeExtension(file(name), `return "${v}";`, { version: v, permissions: ['network.hosts'], network: { hosts: [{ url: origin, local }] }, sign: { key: k } });
+  const fetchOnce = async (origin: string) => (await run(async (ctx) => ({ f: await ctx.call('network.fetch', { url: `${origin}/x` }) }))).f!;
+
+  it('A8 : déclaration « local » inchangée, accord sans accès local : aucun constat, rien retiré, exécutions non arrêtées', async () => {
+    const origin = 'https://nas.exemple.org';
+    const v1 = version('a8-1.posext', '1.0.0', origin, true);
+    const i1 = await app.call('extensions.inspect', { path: v1 });
+    await app.call('extensions.install', { path: v1, checksum: i1.checksum, grants: [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [origin] }] });
+    let release: () => void = () => undefined;
+    host.program = () => new Promise((r) => (release = () => r('fini')));
+    const running = app.call('extensions.run', { id: ID });
+    while (host.requests.length === 0) await new Promise((r) => setImmediate(r));
+    const v2 = version('a8-2.posext', '1.1.0', origin, true);
+    const i2 = await app.call('extensions.inspect', { path: v2 });
+    expect(i2.findings.map((f) => f.code)).not.toContain('network_local_widened');
+    expect(i2.permissionRequests.find((p) => p.permission === 'network.hosts')!.granted).toBe(true);
+    const r = await app.call('extensions.install', { path: v2, checksum: i2.checksum });
+    expect(r.extension.grants.filter((g) => g.revokedAt === null).map((g) => g.hosts)).toEqual([[{ origin, local: false }]]);
+    release();
+    expect((await running).run.outcome).toBe('completed');
+  });
+
+  it('A7 : « local » retiré puis rajouté : redemandé malgré l’accord « local » ancien ; 1, 1 puis toujours 1 connexion', async () => {
+    const srv = await tcpCounter('127.0.0.1');
+    const origin = `https://nas.exemple.org:${srv.port}`;
+    localFetch();
+    try {
+      const v1 = version('a7-1.posext', '1.0.0', origin, true);
+      const i1 = await app.call('extensions.inspect', { path: v1 });
+      await app.call('extensions.install', { path: v1, checksum: i1.checksum, grants: [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [{ origin, local: true }] }] });
+      await fetchOnce(origin);
+      expect(srv.conns).toHaveLength(1);
+      // 2.0.0 ne déclare plus « local » : aucun élargissement, l'accord reste, la boucle locale est refusée.
+      const v2 = version('a7-2.posext', '2.0.0', origin, false);
+      const i2 = await app.call('extensions.inspect', { path: v2 });
+      expect(i2.findings.map((f) => f.code)).not.toContain('network_local_widened');
+      await app.call('extensions.install', { path: v2, checksum: i2.checksum });
+      expect(await fetchOnce(origin)).toMatchObject({ ok: false, error: { code: 'network', message: expect.stringContaining('boucle locale') } });
+      expect(srv.conns).toHaveLength(1);
+      // 3.0.0 redéclare « local » : la version en service ne le déclare pas → nouvel accord exigé, accord ancien retiré.
+      const v3 = version('a7-3.posext', '3.0.0', origin, true);
+      const i3 = await app.call('extensions.inspect', { path: v3 });
+      expect(i3.findings.find((f) => f.code === 'network_local_widened')?.severity).toBe('warning');
+      const r3 = await app.call('extensions.install', { path: v3, checksum: i3.checksum });
+      expect(r3.extension.grants.filter((g) => g.revokedAt === null)).toEqual([]);
+      expect(await fetchOnce(origin)).toMatchObject({ ok: false, error: { code: 'permission' } });
+      expect(srv.conns).toHaveLength(1);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it('A1 (MN6) : mise à jour élargie installée pendant une exécution : exécution arrêtée', async () => {
+    const origin = 'https://nas.exemple.org';
+    const v1 = version('a1-1.posext', '1.0.0', origin, false);
+    const i1 = await app.call('extensions.inspect', { path: v1 });
+    await app.call('extensions.install', { path: v1, checksum: i1.checksum, grants: [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [origin] }] });
+    let release: () => void = () => undefined;
+    host.program = () => new Promise((r) => (release = () => r(null)));
+    const running = app.call('extensions.run', { id: ID });
+    while (host.requests.length === 0) await new Promise((r) => setImmediate(r));
+    const v2 = version('a1-2.posext', '1.1.0', origin, true);
+    const i2 = await app.call('extensions.inspect', { path: v2 });
+    await app.call('extensions.install', { path: v2, checksum: i2.checksum });
+    const r = await running;
+    release();
+    expect(r.run.outcome).toBe('stopped');
+    expect(r.run.message).toContain('hôte local');
+  });
+
+  it('A2 (MN3) : accord enregistré au format ancien (liste de chaînes) : lu « non local », boucle locale refusée, 0 connexion', async () => {
+    const srv = await tcpCounter('127.0.0.1');
+    const origin = `https://nas.exemple.org:${srv.port}`;
+    localFetch();
+    try {
+      await install(['network.hosts'], [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [{ origin, local: true }] }], { network: { hosts: [{ url: origin, local: true }] } });
+      app.currentSession!.db.run('UPDATE extension_grants SET hosts = ? WHERE permission = ?', JSON.stringify([origin]), 'network.hosts');
+      expect((await app.call('extensions.get', { id: ID })).grants[0]!.hosts).toEqual([{ origin, local: false }]);
+      expect(await fetchOnce(origin)).toMatchObject({ ok: false, error: { code: 'network', message: expect.stringContaining('boucle locale') } });
+      expect(srv.conns).toEqual([]);
+    } finally {
+      await srv.close();
+    }
+  });
+
+  it('MN5 : accord « local » retiré pendant la requête (un accord non local reste) : résultat retenu, tracé « effectué »', async () => {
+    const origin = 'https://nas.exemple.org';
+    const installed = await install(['network.hosts'], [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [origin] }], { network: { hosts: [{ url: origin, local: true }] } });
+    const detail = await app.call('extensions.grant', { id: ID, grant: { permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [{ origin, local: true }] } });
+    const localGrant = detail.grants.find((g) => g.hosts?.[0]?.local === true)!;
+    expect(installed.extension.grants).toHaveLength(1);
+    const seen: { url: string; headers: Record<string, string> }[] = [];
+    let seenAllowLocal: boolean | null = null;
+    registerExtensionFetch(app, (allowLocal) => {
+      seenAllowLocal = allowLocal;
+      return async (url, init) => {
+        seen.push({ url, headers: init.headers });
+        // Le retrait ne vise que l'accord « local » : il ne retire pas la permission, l'exécution continue.
+        app.currentSession!.db.run('UPDATE extension_grants SET revoked_at = ?, revoked_by = ?, revoke_reason = ? WHERE id = ?', new Date().toISOString(), 'essai', 'essai', localGrant.id);
+        const body = new TextEncoder().encode('RESULTAT-LOCAL');
+        let done = false;
+        return {
+          status: 200,
+          headers: { get: (n: string) => (n === 'content-type' ? 'text/plain' : null) },
+          body: { getReader: () => ({ read: async () => (done ? { done: true } : ((done = true), { done: false, value: body })), cancel: async () => undefined }) },
+        };
+      };
+    });
+    const r = await fetchOnce(origin);
+    expect(seenAllowLocal).toBe(true);
+    expect(seen).toHaveLength(1);
+    expect(r).toMatchObject({ ok: false, error: { code: 'permission', message: expect.stringContaining('effectué') } });
+    expect(JSON.stringify(r)).not.toContain('RESULTAT-LOCAL');
+    const act = await app.call('extensions.activity', { id: ID });
+    expect(act.calls.find((c) => c.capability === 'network.fetch')).toMatchObject({ allowed: true, code: 'result_withheld' });
+  });
+
+  it('M2R1-N-2 : « origine (local) » dans le résumé du journal de l’accord', async () => {
+    const origin = 'https://nas.exemple.org';
+    await install(['network.hosts'], [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [{ origin, local: true }] }], { network: { hosts: [{ url: origin, local: true }] } });
+    const events = app.currentSession!.db.all<{ data: string }>("SELECT data FROM events WHERE action = 'extensions.permission_granted'");
+    expect(JSON.parse(events[0]!.data).summary).toContain(`hôtes : ${origin} (local)`);
+  });
+
+  it('M2R1-N-4 : paramètres trop volumineux en JSON (caractères échappés) : refus clair du courtier, rien envoyé', async () => {
+    const seen: { url: string; headers: Record<string, string> }[] = [];
+    fakeFetch(seen);
+    await install(['network.hosts'], [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [API] }], { network: { hosts: [{ url: API }] } });
+    const r = await run(async (ctx) => ({
+      // 12 000 caractères de contrôle : 12 Ko en UTF-8 (sous la limite du corps), ~72 Ko une fois échappés en JSON.
+      controle: await ctx.call('network.fetch', { url: `${API}/x`, method: 'POST', body: '\u0001'.repeat(12_000) }),
+      entetes: await ctx.call('network.fetch', { url: `${API}/x`, headers: Object.fromEntries(Array.from({ length: 20 }, (_, n) => [`x-h${n}`, 'v'.repeat(3000)])) }),
+    }));
+    for (const k of ['controle', 'entetes']) expect(r[k], k).toMatchObject({ ok: false, error: { code: 'limit', message: expect.stringContaining('Paramètres trop volumineux') } });
+    expect(seen).toEqual([]);
+  });
+});
