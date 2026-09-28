@@ -345,7 +345,7 @@ export function TemplatesPage() {
             <TemplateView key={current} templateId={current} onCopied={show} />
           ) : (
             <EmptyState title={templates.length ? 'Sélectionnez un modèle' : 'Aucun modèle de document'}>
-              Importez un fichier Word ou ODF (LibreOffice) ou ajoutez un modèle de la bibliothèque générique, adaptez-le, associez-le à une méthode si vous le
+              Importez un document, un classeur ou une présentation (Word, Excel, PowerPoint ou ODF de LibreOffice) ou ajoutez un modèle de la bibliothèque générique, adaptez-le, associez-le à une méthode si vous le
               souhaitez, puis publiez-le pour générer des documents dans les projets.
             </EmptyState>
           )}
