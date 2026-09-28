@@ -88,6 +88,24 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   parcours de l'hôte isolé rejoué avec l'utilisateur non root `ubuntu` (N-3) sur `ce4dced` : 2 réussis sur 2 (bac à
   sable réellement actif).
 
+## Missions 2 (moment C)
+
+- **M** (mission 2, tête `27bc3ff`) : revue `revues/2026-09-28-moment-C-mission2-M.md` : « à corriger avant
+  intégration » ; rien n'est enregistré ni envoyé sans accord (jetons d'accord refusés en rejeu, pour un autre
+  enregistrement, une autre réunion, un autre moteur, après expiration) ; aucun chevauchement ; `npm run verify` vert
+  (986 tests, 56 e2e). À corriger : M2-M-1 (transcription effacée encore lisible dans la base : **effacement sécurisé
+  activé par la coordination**), M2-M-2 (accord retiré pendant la copie d'un import), M2-M-3 (types de transcription
+  redéclarés, D2-7), M2-M-4 (demande M-5 incomplète : `providers.transcribe`, fichier source de `importAudio`).
+  Décisions de la coordination : D2-10 révisée (M intégré avec la règle par défaut, précisions de K ensuite) ; envoi
+  refusé après le retrait de l'accord d'enregistrement (suite de R-31, révisable). Relance 1 de la mission 2.
+- **K** (mission 2, tête `d5b96ea`) : revue `revues/2026-09-28-moment-C-mission2-K.md` : « à corriger avant
+  intégration » ; **bloquant M2-K-1** (régression de la correction R3-K-3 : une lecture quelconque servait de preuve de
+  lecture d'un fichier source ; copie d'un document non lisible ou de `workspace.sqlite`) ; M2-K-2 (jeton en clair si la
+  liaison non chiffrée est cochée : **HTTPS toujours exigé hors de la boucle locale**, décision de la coordination) ;
+  M2-K-3 (test fragile au nombre de méthodes) ; précisions de N à ajouter, celles de M après l'intégration de M ;
+  réponses K-8 à K-10 ; relance 1 de la mission 2. Le reste est vérifié sans constat (horodatage, aucun identifiant de
+  poste, jeton absent de l'espace et des sauvegardes, fonctions de M réutilisées).
+
 ## Non vérifié
 
 Windows et macOS ; `safeStorage` réel ; serveurs WebDAV et API de fournisseurs réels ; ouverture réelle des formats ;

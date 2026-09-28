@@ -615,3 +615,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_019DneXd1rijtKn7zQeX2Qtq`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T12:03:43.782149306Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1220-N — Intégration de N, lancement de sa mission 2
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : N intégré (fusion `ecedcf3`, `ce4dced` ; revue de la relance 4 « N peut être intégré en l'état ») ; hôte isolé
+  branché (N-1), migration `extensions.0002_code` figée, ADR-0017, CH-35 résolu, parcours non root rejoué (2/2) ;
+  **mission 2** (X3 partie 1) lancée : `data.write` en propositions de création, `files.choose`, `network.hosts`, plafond
+  par `scopeContains`, L-5 transmise, mode équipe selon D2-9 ; suites R4-N-1 à R4-N-3. Base : `5ffd27f`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01FYk12gBvepzUR8atsCV1dY`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T12:14:52.537388005Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
