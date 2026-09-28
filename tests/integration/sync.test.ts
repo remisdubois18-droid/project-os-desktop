@@ -106,7 +106,7 @@ describe('module sync', () => {
 
     await app.call('access.enableTeam', { confirm: true });
     // Hors de la boucle locale : HTTPS exigé (checkEndpoint) ; identifiant dans l'adresse refusé.
-    await expect(app.call('sync.configure', { url: 'http://serveur.exemple', profile: 'serveur-local' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Liaison non chiffrée/) });
+    await expect(app.call('sync.configure', { url: 'http://serveur.exemple', profile: 'serveur-local' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/HTTPS exigé hors de ce poste/) });
     await expect(app.call('sync.configure', { url: 'https://moi:secret@serveur.exemple', profile: 'cloud' })).rejects.toMatchObject({ code: 'VALIDATION' });
     const { port } = await start({ POS_SYNC_TOKEN: TOKEN });
     const configured = await app.call('sync.configure', { url: `http://127.0.0.1:${port}/`, profile: 'poste' });

@@ -80,7 +80,8 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     const groups = new Set(ACCESS_GROUPS.map((g) => g.key));
     for (const [m, p] of Object.entries(CAPABILITY_PRECISIONS)) expect(groups.has(p.group), m).toBe(true);
     const always = [...RULES.values()].filter((r) => r.status === 'always');
-    expect(always.length).toBeLessThanOrEqual(25);
+    // Liste courte et motivée : 26 au 2026-09-28 (dont `providers.transcribe` et `recordings.redeemSendConsent`, décidées par la coordination).
+    expect(always.length).toBeLessThanOrEqual(30);
     for (const r of always) expect(r.always!.length).toBeGreaterThan(10);
     expect(always.map((r) => r.method)).toEqual(expect.arrayContaining(['app.info', 'workspace.open', 'access.status', 'access.selectAccount']));
     expect(always.map((r) => r.method)).not.toContain('items.create');

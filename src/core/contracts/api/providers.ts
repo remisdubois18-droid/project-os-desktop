@@ -118,7 +118,7 @@ export const providersParams = {
      * `recordings.sendAllowed` avant CHAQUE partie et avant de créer les propositions ; retiré → envoi arrêté, rien de
      * reçu n'est conservé (M2R1-M-1, M2R1-M-2).
      */
-    recordingGuard: z.strictObject({ transcriptId: idSchema }).optional(),
+    recordingGuard: z.strictObject({ transcriptId: idSchema, consentId: idSchema }).optional(),
   }),
   /**
    * Transcription d'un enregistrement par un moteur externe (mission 2, D2-7) : ne reçoit qu'une **référence**

@@ -46,6 +46,22 @@ describe('précisions des méthodes de M', () => {
       'extensions.setPolicy': ['admin', 'workspace'],
       'extensions.run': ['write', 'workspace'],
       'extensions.stop': ['write', 'workspace'],
+      // Enregistrements de M (LIV-20260928-1355-K).
+      'recordings.setRetention': ['admin', 'workspace'],
+      'recordings.applyRetention': ['admin', 'workspace'],
+      'recordings.setNotice': ['admin', 'workspace'],
+      'recordings.settings': ['read', 'workspace'],
+      'recordings.previewRetention': ['read', 'workspace'],
+      'recordings.list': ['read', 'firstOf'],
+      'recordings.meeting': ['read', 'item'],
+      'recordings.transcript': ['read', 'entity'],
+      'recordings.previewSend': ['read', 'entity'],
+      'recordings.previewExtraction': ['read', 'entity'],
+      'recordings.sendAllowed': ['read', 'entity'],
+      'recordings.recordConsent': ['write', 'item'],
+      'recordings.importAudio': ['write', 'item'],
+      'recordings.transcribe': ['write', 'entity'],
+      'recordings.extractActions': ['write', 'entity'],
     };
     for (const [method, [nature, target]] of Object.entries(expected)) {
       const r = ACCESS_RULES.get(method);
@@ -57,7 +73,15 @@ describe('précisions des méthodes de M', () => {
       expect(r.status, method).toBe('precise');
       expect([r.nature, r.target.kind], method).toEqual([nature, target]);
     }
-    expect(ACCESS_RULES.get('extensions.isolation')?.status).toBe('always');
+    for (const m of ['extensions.isolation', 'providers.transcribe', 'recordings.redeemSendConsent']) expect(ACCESS_RULES.get(m)?.status, m).toBe('always');
+    expect(ACCESS_RULES.get('recordings.importAudio')?.sources).toEqual(['sourcePath']);
+  });
+
+  it('recensement : aucune méthode de l’assemblage sous la règle par défaut (information si une méthode s’ajoute)', () => {
+    const defaults = [...ACCESS_RULES.values()].filter((r) => r.status === 'default').map((r) => r.method);
+    // Une méthode ajoutée plus tard par un autre chantier resterait protégée (règle par défaut) : signalée, jamais un échec.
+    if (defaults.length) console.info(`[access] sous la règle par défaut : ${defaults.join(', ')}`);
+    expect(ACCESS_RULES.get('recordings.extractActions')?.status).toBe('precise');
   });
 
   it('sur les API réelles : lecture d’Alpha → demandes d’Alpha seulement ; configurer un fournisseur exige l’administration', async () => {

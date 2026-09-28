@@ -459,6 +459,120 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     expect((await app.call('recordings.transcript', { id: transcript.id })).extractions).toEqual([]);
   });
 
+  const LONG = Array.from({ length: 900 }, (_, i) => `Phrase numéro ${i} du comité, avec du contenu utile.`).join(' ');
+  const chatCount = () => server.requests.filter((x) => x.path.endsWith('/chat/completions')).length;
+  const waitFor = async (cond: () => boolean) => {
+    while (!cond()) await new Promise((r) => setTimeout(r, 5));
+  };
+
+  it('E26 (décision M2R2-M-2) : retrait puis nouvel accord pendant un envoi : résultat non conservé ; le nouvel accord vaut pour la suite', async () => {
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await config('transcription-external');
+    const assistant = await config('openai');
+    const regrant = async (at: string, back: string) => {
+      now = new Date(at);
+      await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+      now = new Date(back);
+      await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+    };
+    // Transcription : retrait puis nouvel accord pendant l'envoi.
+    let pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    server.set({ mode: 'delay', delayMs: 300 });
+    let before = server.requests.length;
+    const pending = app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true }).then(
+      () => ({ ok: true as const }),
+      (err: unknown) => ({ ok: false as const, err }),
+    );
+    await waitFor(() => server.requests.slice(before).some((x) => x.path.endsWith('/audio/transcriptions')));
+    await regrant('2026-10-01T09:01:00Z', '2026-10-01T09:02:00Z');
+    expect(await pending).toMatchObject({ ok: false, err: { code: 'CONFLICT', message: expect.stringMatching(/retiré .*pendant l’envoi.*n’a pas été conservée/s) } });
+    server.set({ mode: 'ok' });
+    expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.transcripts).toEqual([]);
+    // Le nouvel accord vaut pour les envois suivants.
+    server.set({ transcript: LONG });
+    pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    const t = await app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true });
+    // Extraction en 3 parties : retrait puis nouvel accord pendant la première : arrêt, rien conservé.
+    const input = { transcriptId: t.id, configId: assistant.id, targetTypeKey: 'action' };
+    const ex = await app.call('recordings.previewExtraction', input);
+    expect(ex.assistant.requests.length).toBeGreaterThanOrEqual(3);
+    before = chatCount();
+    server.set({ mode: 'delay', delayMs: 300 });
+    const p2 = app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
+    await waitFor(() => chatCount() > before);
+    await regrant('2026-10-01T09:05:00Z', '2026-10-01T09:06:00Z');
+    const r2 = await p2;
+    server.set({ mode: 'ok' });
+    expect(chatCount() - before).toBe(1);
+    expect(r2.run).toMatchObject({ outcome: 'failed', error: expect.stringMatching(/retiré .*pendant l’envoi/) });
+    expect(await app.call('proposals.list', { projectId, sourceKind: 'ai' })).toEqual([]);
+    // Nouvelle extraction sous le nouvel accord : permise.
+    const ex2 = await app.call('recordings.previewExtraction', input);
+    expect((await app.call('recordings.extractActions', { ...input, fingerprint: ex2.assistant.fingerprint })).run.outcome).toBe('proposed');
+  });
+
+  it('M2R1-M-6 (fermé) : jeton émis avant un retrait, accord redonné ensuite : jeton caduc', async () => {
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await config('transcription-external');
+    failBefore = true;
+    const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+    failBefore = false;
+    const token = captured.at(-1)!;
+    await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+    await expect(direct('providers.transcribe', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/ne couvre que les envois suivants/) });
+    expect(server.uploads).toHaveLength(0);
+  });
+
+  it('E21 (M2R2-M-3) : conservation appliquée pendant une extraction en plusieurs parties : arrêt, aucune proposition, trace claire', async () => {
+    server.set({ transcript: LONG });
+    const { transcript } = await transcribed();
+    const assistant = await config('openai');
+    await app.call('recordings.setRetention', { kind: 'transcript', days: 1, justification: 'Essai de la revue' });
+    const input = { transcriptId: transcript.id, configId: assistant.id, targetTypeKey: 'action' };
+    const ex = await app.call('recordings.previewExtraction', input);
+    const before = chatCount();
+    server.set({ mode: 'delay', delayMs: 300 });
+    const pending = app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
+    await waitFor(() => chatCount() > before);
+    now = new Date('2026-10-05T09:00:00Z');
+    const rp = await app.call('recordings.previewRetention', { kind: 'transcript' });
+    await app.call('recordings.applyRetention', { kind: 'transcript', fingerprint: rp.fingerprint });
+    const r = await pending;
+    server.set({ mode: 'ok' });
+    expect(chatCount() - before).toBe(1);
+    expect(r.run).toMatchObject({ outcome: 'failed', error: expect.stringMatching(/supprimée \(conservation\).*pendant l’envoi/) });
+    expect(await app.call('proposals.list', { projectId, sourceKind: 'ai' })).toEqual([]);
+    expect((await app.call('recordings.transcript', { id: transcript.id })).extractions).toEqual([]);
+  });
+
+  it('E24 (M2R2-M-4) : contrôle de l’accord en erreur avant la partie ou après la réception : envoi tracé, rien conservé', async () => {
+    const { transcript } = await transcribed();
+    const assistant = await config('openai');
+    const input = { transcriptId: transcript.id, configId: assistant.id, targetTypeKey: 'action' };
+    const orig = app.call.bind(app) as unknown as (m: string, p?: unknown) => Promise<unknown>;
+    for (const failAt of [1, 2]) {
+      let n = 0;
+      (app as unknown as { call: typeof orig }).call = async (m, p) => {
+        if (m === 'recordings.sendAllowed' && ++n === failAt) throw new PosError('FORBIDDEN', 'Droit retiré (simulé).');
+        return orig(m, p);
+      };
+      const runsBefore = (await app.call('providers.runs', { projectId })).length;
+      const sentBefore = chatCount();
+      const ex = await app.call('recordings.previewExtraction', input);
+      const r = await app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
+      (app as unknown as { call: typeof orig }).call = orig;
+      expect(r.run.outcome).toBe('failed');
+      expect(chatCount() - sentBefore).toBe(failAt - 1); // 1 : rien envoyé ; 2 : l'unique partie envoyée
+      if (failAt === 2) expect(r.run.error).toMatch(/Contrôle de l’accord impossible après l’envoi .*non conservée/);
+      expect((await app.call('providers.runs', { projectId })).length).toBe(runsBefore + 1);
+      expect(await app.call('proposals.list', { projectId, sourceKind: 'ai' })).toEqual([]);
+    }
+  });
+
   it('E13 bis (M2R1-M-2) : accord retiré pendant une extraction en une partie : réponse non conservée, aucune proposition', async () => {
     const { transcript } = await transcribed();
     const assistant = await config('openai');
