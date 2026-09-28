@@ -421,9 +421,12 @@ K-3 à K-5 sont **de la conception seulement**.
   « Ouvrir un document » ; `files/meetings/…` : « Lire un objet », « Lire une réunion » ; `files/imports/…` : « Lire un
   import » ; `files/connectors/…` : « Lire une connexion »), plus « Ouvrir un fichier de l'espace » (`fileReaders`) ;
   aucune autre lecture (« Lire une réunion » pour un document, « Lister les projets » pour la base) n'en tient lieu ;
-  (R3-K-4, réponse K-10 (a)) un refus ne nomme un projet, ni ne donne son identifiant, que si une permission du compte
-  touche ce projet (espace, projet, type, objet du projet) ; sinon « (projet non visible) » et `details.projectId` nul ;
-  la trace du refus garde le projet réel ; (R3-K-5) le renommage vers un nom utilisé comme **titre** d'objet exige aussi
+  **confirmation de la coordination** (relance 2 de la mission 2, réversible) : « Lire un objet » (`items.get`) sur le
+  projet suffit pour copier le fichier d'un document ou une pièce jointe de réunion (lecture de l'élément ; la copie
+  sort de l'espace) ; (R3-K-4, K-10 (a), **M2R1-K-1 (a)**) un refus ne nomme un projet, ni ne donne son identifiant ou
+  celui de l'objet, que si ce projet figure dans la liste des projets du compte (« Lire un projet », ou lecture plus
+  étroite dans le projet, `readsWithin`) ; une permission sur l'espace sans lecture ne suffit pas ; sinon « (projet non
+  visible) », `details.projectId` nul, `details.objectId` absent ; la trace du refus garde le projet réel ; (R3-K-5) le renommage vers un nom utilisé comme **titre** d'objet exige aussi
   « toutes les capacités » (une règle peut porter sur `title`) ; la comparaison reste exacte, sensible à la casse,
   comme celle des règles. **Attribution** : `access.assign` prend la portée demandée (`scope.projectId`), `access.unassign` celle
   de l'attribution ; un gestionnaire limité à un projet attribue donc sur ce projet seulement.
@@ -550,7 +553,9 @@ d'hébergement, jeton du poste, essai de connexion). **Non implémenté** : capt
    jamais l'API interne générique ni `shell.*` (404) ; écoute sur la boucle locale par défaut, **toute autre adresse
    exige HTTPS** (certificat fourni), sinon démarrage refusé ; côté poste, adresse contrôlée par `checkEndpoint`
    (**HTTPS toujours exigé hors de la boucle locale**, décision de la coordination M2-K-2 : plus d'accord « liaison non
-   chiffrée », le jeton ne part jamais en clair), client `boundedFetch` (délai, taille, redirections non suivies), jeton
+   chiffrée », le jeton ne part jamais en clair ; relance 2 : http seulement vers les **littéraux** `localhost`,
+   `127.x.x.x`, `[::1]`, jamais un nom `*.localhost`, envoyé au résolveur du réseau, M2R1-K-2 ; contrôle dans le module
+   `sync`, `checkPointEndpoint`, avec son propre message, M2R1-K-3), client `boundedFetch` (délai, taille, redirections non suivies), jeton
    lié à l'adresse par `bindSecret` (jamais envoyé à une autre adresse), jamais dans l'espace, l'historique, la
    sauvegarde ni l'export (test). **Premier administrateur** : le jeton d'amorçage du point (environnement du
    processus, jamais un fichier de l'espace) est remis au propriétaire qui promeut l'espace ; il devient le premier
@@ -900,4 +905,76 @@ conformes ; vitest **1041 réussis**, 4 ignorés ; Playwright **58 réussis**.
 **Limites** : limiteur partagé par des postes derrière une même adresse ; pas de TLS mutuel ; Windows non vérifié.
 
 **Questions** : aucune nouvelle.
+
+### 2026-09-28T13:31Z — LIV-20260928-1335-K reçu (mission 2 intégrée ; relance 2)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`1d9d72a` : mission 2 intégrée, `sync.0001_point` figée). Revue lue
+  (`docs/chantiers/controle/revues/2026-09-28-moment-C-mission2r1-K.md`).
+
+### 2026-09-28T13:38Z — Relance 2 de la mission 2 faite — commit `8ee46be`
+
+## Relance 2 de la mission 2 (LIV-20260928-1335-K) — compte rendu — 2026-09-28
+
+**Fait** :
+- **M2R1-K-1 (a)** : un projet n'est nommé dans un refus que s'il figure dans la liste des projets du compte (même règle
+  que `filterResult`) ; `touchesProject` supprimé. Test V5 (Noé).
+- **M2R1-K-2** : `checkPointEndpoint` (module `sync`) accepte http seulement vers `localhost`, `127.x.x.x` et `[::1]` ;
+  `*.localhost` est refusé. `src/core/providers/endpoint.ts` (M) n'est pas modifié.
+- **M2R1-K-3** : message propre au point : « HTTPS exigé hors de ce poste : le jeton ne part jamais en clair (…) ».
+- **M2R1-K-4** : un test pour chacune des 5 corrections, dans `tests/unit/sync-point.test.ts` et
+  `tests/integration/access-review-m2r1.test.ts` :
+  - identifiant d'objet masqué ;
+  - adresse http déjà enregistrée refusée à l'essai ;
+  - horloge locale contrôlée dans `receive` ;
+  - purge du limiteur, par la fonction `pruneFailures` exportée ;
+  - adresse réellement liée (`checkBoundAddress`).
+- **Confirmation** (« Lire un objet » suffit pour copier le fichier d'un document ou une pièce jointe) écrite dans l'ADR-K2.
+- **Précisions** de `providers.transcribe` et `recordings.*` : non écrites, en attente de la liste de la coordination
+  après l'intégration de M.
+
+**Vérifié** (Linux, après fusion de `1d9d72a`) : `npm run verify` vert : vitest **1094 réussis**, 4 ignorés ;
+Playwright **58 réussis** ; contrôle statique conforme. La migration figée `sync.0001_point` n'est pas modifiée.
+
+**Limites** :
+- Le test de purge vérifie `pruneFailures`, mais pas son appel dans le serveur : retirer cet appel ne ferait échouer
+  aucun test.
+- Même faiblesse `*.localhost` dans `checkEndpoint` de M (signalée par la coordination).
+- Windows non vérifié.
+
+**Questions** : aucune nouvelle.
+
+### 2026-09-28T14:01Z — LIV-20260928-1355-K reçu (complément de la relance 2 : précisions de M)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`be4694a` : M intégré).
+- À faire plus tard (information de la coordination) : quand la relance 3 de M, qui corrige `isLoopbackHost`
+  (`*.localhost`), sera intégrée, `isLiteralLoopback` du module `sync` sera remplacée par la règle commune de M, pour
+  qu'il n'y ait qu'une seule règle. Pas maintenant.
+
+### 2026-09-28T14:09Z — Complément de la relance 2 fait — commit `b30d27f`
+
+**Fait** : précisions des 17 méthodes de M, selon la liste de la coordination (groupe propre « Enregistrements et
+transcriptions ») :
+- administration, portée espace : `setRetention`, `applyRetention`, `setNotice` ;
+- lecture, portée espace : `settings`, `previewRetention` ;
+- lecture, portée projet facultative : `list` (réunion ou projet) ;
+- lecture, portée projet : `meeting`, `transcript`, `previewSend`, `previewExtraction`, `sendAllowed` (réunion,
+  enregistrement ou transcription ; crochet `resolveAccessTarget` du module pour les identifiants secondaires) ;
+- écriture, portée projet : `recordConsent`, `importAudio` (avec `sources: ['sourcePath']`), `transcribe`,
+  `extractActions` ;
+- toujours permises : `providers.transcribe`, `recordings.redeemSendConsent` (autorisation portée par le jeton
+  d'accord ; motif écrit).
+
+Aucune méthode de l'assemblage n'est sous la règle par défaut (247 méthodes : 221 précisées, 26 toujours permises).
+
+**Vérifié** : `npm run verify` vert après fusion de `be4694a` : vitest **1134 réussis**, 4 ignorés ; Playwright
+**59 réussis**. Tests :
+- `access-precisions-m.test.ts` : liste nommée (natures, portées, `sources`) et recensement ;
+- `access-recordings.test.ts`, repris de l'essai E25, en mode équipe :
+  - Lou, qui lit et écrit sur le projet, extrait les actions (`proposed`) ;
+  - Max, qui écrit sans lire, voit la préparation refusée ; son extraction échoue, sans aucune requête vers
+    l'assistant simulé.
+- Le plafond du test « liste courte des méthodes toujours permises » passe de 25 à 30.
+
+**Limites** : `isLiteralLoopback` sera remplacée par la règle de M après sa relance 3 (noté ci-dessus) ; Windows non
+vérifié.
 

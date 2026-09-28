@@ -17,9 +17,13 @@ export interface EndpointCheck {
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
+/**
+ * « Ce poste » seulement pour les littéraux `localhost`, `127.x.x.x` et `[::1]` (règle commune, M2R1-K-2). Un nom
+ * `*.localhost` est traité comme hors du poste : le résolveur du réseau peut le faire pointer ailleurs.
+ */
 export function isLoopbackHost(host: string): boolean {
   const h = host.toLowerCase();
-  return LOOPBACK_HOSTS.has(h) || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h) || h.endsWith('.localhost');
+  return LOOPBACK_HOSTS.has(h) || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
 }
 
 /**
