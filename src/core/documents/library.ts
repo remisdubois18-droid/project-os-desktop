@@ -129,6 +129,17 @@ export interface MetadataFinding {
   value: string;
 }
 
+/**
+ * Auteurs des commentaires des classeurs et des présentations (mission 2) : élément `author` des commentaires d'un
+ * classeur ; attributs des personnes (`xl/persons/`) et des auteurs de commentaires d'une présentation.
+ */
+const COMMENT_AUTHOR_PART = /^xl\/comments\d*\.xml$/i;
+const PERSON_ATTRS: { part: RegExp; element: RegExp; attrs: string[] }[] = [
+  { part: /^xl\/persons\/[^/]+\.xml$/i, element: /(^|:)person$/, attrs: ['displayName', 'userId', 'providerId'] },
+  { part: /^ppt\/(commentAuthors|authors)\.xml$/i, element: /(^|:)(cmAuthor|author)$/, attrs: ['name', 'initials', 'userId', 'providerId'] },
+];
+const localOf = (name: string) => name.replace(/^.*:/, '');
+
 function textOf(e: XmlElement): string {
   return e.children.map((c) => (c.type === 'text' ? c.raw : '')).join('');
 }
@@ -152,6 +163,16 @@ export function findIdentifyingMetadata(part: string, xml: string): MetadataFind
     if (e.name === ODF_TEMPLATE) {
       const v = (attr(e, 'xlink:title') || attr(e, 'xlink:href') || '').trim();
       if (v) out.push({ part, label: 'Modèle d’origine', value: v });
+    }
+    if (COMMENT_AUTHOR_PART.test(part) && localOf(e.name) === 'author' && textOf(e).trim() && textOf(e).trim() !== ANONYMOUS) {
+      out.push({ part, label: 'Auteur (commentaire)', value: textOf(e).trim() });
+    }
+    for (const rule of PERSON_ATTRS) {
+      if (!rule.part.test(part) || !rule.element.test(e.name)) continue;
+      for (const a of rule.attrs) {
+        const v = attr(e, a)?.trim();
+        if (v && v !== ANONYMOUS && !(a === 'initials' && v === 'A')) out.push({ part, label: a === 'initials' ? 'Initiales (commentaire)' : 'Auteur (commentaire ou personne)', value: v });
+      }
     }
     for (const a of IDENTIFYING_ATTRS) {
       const v = attr(e, a);
@@ -183,6 +204,11 @@ export function anonymizePart(part: string, xml: string): string | null {
     e.children = e.children.filter((c) => !(c.type === 'element' && c.name === ODF_TEMPLATE));
     for (const a of e.attrs) {
       if (IDENTIFYING_ATTRS.includes(a.name) && a.raw.trim()) a.raw = a.name.endsWith('initials') ? 'A' : a.name.endsWith('author') ? ANONYMOUS : '';
+    }
+    if (COMMENT_AUTHOR_PART.test(part) && localOf(e.name) === 'author' && textOf(e).trim()) e.children = [{ type: 'text', raw: ANONYMOUS }];
+    for (const rule of PERSON_ATTRS) {
+      if (!rule.part.test(part) || !rule.element.test(e.name)) continue;
+      for (const a of e.attrs) if (rule.attrs.includes(a.name) && a.raw.trim()) a.raw = a.name === 'initials' ? 'A' : a.name === 'name' || a.name === 'displayName' ? ANONYMOUS : '';
     }
   };
   const root = rootElement(doc);
