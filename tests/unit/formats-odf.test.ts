@@ -539,3 +539,15 @@ describe('relance 4 : détection et retrait sur toute partie lisible ; exemption
     expect(odtAdapter.read(out).controls.find((c) => c.tag === 'pos:objectif')?.text).toBe('Valeur UTF-16');
   });
 });
+
+describe('classeurs ODF : contenu actif (mission 2) (formats:ods:import)', () => {
+  it('plage liée à une base de données, formule DDE ou WEBSERVICE ; formule ordinaire non signalée', () => {
+    const db = '<office:spreadsheet><table:database-ranges><table:database-range table:name="Clients" table:target-range-address="Feuille1.A1:Feuille1.C9"><table:database-source-sql table:database-name="Base clients" table:sql-statement="SELECT *"/></table:database-range></table:database-ranges></office:spreadsheet>';
+    const cells = (f: string) => `<office:spreadsheet><table:table table:name="F"><table:table-row><table:table-cell table:formula="${f}" office:value-type="float" office:value="0"/></table:table-row></table:table></office:spreadsheet>`;
+    const wrap = (body: string) => ({ name: 'content.xml', text: contentXml('').replace('<office:body><office:text></office:text></office:body>', `<office:body>${body}</office:body>`) });
+    expect(findOdfActiveContent([wrap(db)])).toEqual(['Connexion de données (content.xml : base « Base clients ») : le tableur peut lire une source externe.']);
+    expect(findOdfActiveContent([wrap(cells('of:=DDE(&quot;soffice&quot;;&quot;x&quot;;&quot;y&quot;)'))])[0]).toMatch(/^Formule qui lit une source externe \(content\.xml : of:=DDE\(/);
+    expect(findOdfActiveContent([wrap(cells('of:=WEBSERVICE(&quot;https://exemple.invalid&quot;)'))])[0]).toMatch(/^Formule qui lit une source externe/);
+    expect(findOdfActiveContent([wrap(cells('of:=SUM([.A1:.A9])'))])).toEqual([]);
+  });
+});

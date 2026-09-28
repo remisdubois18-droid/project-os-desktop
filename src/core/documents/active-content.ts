@@ -92,8 +92,15 @@ export function findActiveContent(parts: PackagePart[]): string[] {
   if (macros.length || macroType) {
     add(`Macros (${macros.length ? macros.join(', ') : 'type de document « prenant en charge les macros »'}) : du code que le traitement de texte peut exécuter.`);
   }
-  for (const n of names.filter((x) => /^word\/embeddings\//i.test(x))) add(`Objet incorporé (${n}) : il peut contenir un programme ou un autre fichier.`);
-  for (const n of names.filter((x) => /^word\/activeX\//i.test(x) && !/\.rels$/i.test(x))) add(`Contrôle ActiveX (${n}).`);
+  for (const n of names.filter((x) => /^(word|xl|ppt)\/embeddings\//i.test(x))) add(`Objet incorporé (${n}) : il peut contenir un programme ou un autre fichier.`);
+  for (const n of names.filter((x) => /^(word|xl|ppt)\/activeX\//i.test(x) && !/\.rels$/i.test(x))) add(`Contrôle ActiveX (${n}).`);
+  // Classeurs (mission 2 de L) : feuilles de macros Excel 4.0, modèle de données, liaisons, connexions, formules DDE.
+  for (const n of names.filter((x) => /^xl\/macrosheets\/[^/]+\.xml$/i.test(x))) add(`Feuille de macros Excel 4.0 (${n}) : du code que le tableur peut exécuter.`);
+  for (const n of names.filter((x) => /^xl\/model\//i.test(x))) add(`Modèle de données (${n}) : il peut se connecter à des sources de données externes.`);
+  for (const p of parts.filter((x) => /^xl\/(externalLinks\/[^/]+|connections|worksheets\/[^/]+)\.xml$/i.test(x.name))) {
+    const root = parsedPart(p, add);
+    if (root) scanSpreadsheetMlPart(p.name, root, add);
+  }
   for (const p of parts.filter((x) => /\.rels$/i.test(x.name))) {
     const root = parsedPart(p, add);
     if (!root) continue;
@@ -106,6 +113,26 @@ export function findActiveContent(parts: PackagePart[]): string[] {
     });
   }
   return found;
+}
+
+const SML = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+/** Formule qui lit un autre programme (DDE : `appli|sujet!élément`) ou une adresse (`WEBSERVICE`), ou appelle du code (`RTD`, `CALL`, `REGISTER.ID`). */
+const EXTERNAL_FORMULA = /(^|[^A-Za-z0-9_."])('?[A-Za-z0-9_.]+'?\|'?[^!']*'?!)|\b(WEBSERVICE|RTD|CALL|REGISTER\.ID)\s*\(/i;
+
+/** Classeur OOXML : liaisons externes (DDE, OLE), connexions de données, formules qui lisent une source externe. */
+function scanSpreadsheetMlPart(part: string, root: XmlElement, add: (m: string) => void): void {
+  walkResolved(root, (name, attrs, e) => {
+    if (name === `{${SML}}ddeLink`) add(`Liaison DDE (${part} : ${attrs.get('ddeService') ?? '?'}|${attrs.get('ddeTopic') ?? '?'}) : mise à jour depuis un autre programme.`);
+    if (name === `{${SML}}oleLink`) add(`Liaison OLE (${part}${attrs.get('progId') ? ` : ${attrs.get('progId')}` : ''}) : mise à jour depuis un autre programme.`);
+    if (name === `{${SML}}connection`) {
+      const inner = e.children.filter((c): c is XmlElement => c.type === 'element').map((c) => c.name.replace(/^.*:/, ''));
+      add(`Connexion de données (${part} : ${attrs.get('name') ?? attrs.get('id') ?? '?'}${inner.length ? `, ${inner.join(', ')}` : ''}) : le tableur peut lire une source externe à l’ouverture ou à l’actualisation.`);
+    }
+    if (name === `{${SML}}f`) {
+      const formula = e.children.map((c) => (c.type === 'text' ? decodeXml(c.raw) : '')).join('');
+      if (EXTERNAL_FORMULA.test(formula)) add(`Formule qui lit une source externe (${part} : =${formula.slice(0, 120)}).`);
+    }
+  });
 }
 
 /* ------------------------------------------------------------------ Paquets ODF (lot FMT-1, relance 1) */
@@ -218,6 +245,12 @@ function scanOdfPart(part: string, root: XmlElement, add: (m: string) => void): 
     if (name === q('draw', 'applet')) add(`Applet incorporé (${part}).`);
     if (name === q('draw', 'plugin')) add(`Greffon incorporé (${part}).`);
     if (DDE.has(name)) add(`Liaison DDE (${part}) : mise à jour depuis un autre programme.`);
+    // Classeurs ODF (mission 2 de L) : plages liées à une base de données, formules qui lisent une source externe.
+    if (name === q('table', 'database-source-sql') || name === q('table', 'database-source-query') || name === q('table', 'database-source-table')) {
+      add(`Connexion de données (${part} : base « ${attrs.get(q('table', 'database-name')) ?? '?'} ») : le tableur peut lire une source externe.`);
+    }
+    const formula = attrs.get(q('table', 'formula'));
+    if (formula && /\b(DDE|WEBSERVICE)\s*\(/i.test(formula)) add(`Formule qui lit une source externe (${part} : ${formula.slice(0, 120)}).`);
     if (name === q('manifest', 'encryption-data')) {
       const path = parent ? decodeXml(parent.attrs.find((a) => a.name.endsWith(':full-path'))?.raw ?? '') : '';
       add(`Partie chiffrée (${path || part}) : son contenu n’est pas vérifiable.`);
