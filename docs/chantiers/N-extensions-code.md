@@ -526,6 +526,9 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-28T21:42Z — LIV-20260928-2140-N reçu (relance 5 intégrée, complément de clôture de la mission 2)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` = `e70c6a8` fusionnée. Reste à faire : M2R5-N-1, M2R5-N-2.
+
 ### 2026-09-28T20:30Z — relance 5 de la mission 2 faite
 - Fait et vérifié : voir « Mission 2 — relance 5 — compte rendu » et « Bilan de la mission 2 » en fin de fiche.
 
