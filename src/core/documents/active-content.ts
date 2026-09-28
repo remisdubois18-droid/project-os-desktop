@@ -9,8 +9,10 @@ import { decodeXml, parseXml, rootElement, type XmlElement } from './xml';
 
 export interface PackagePart {
   name: string;
-  /** Texte des parties `.rels` et `[Content_Types].xml` ; ignoré pour les autres. */
+  /** Texte décodé des parties analysées (`.rels` et `[Content_Types].xml` en OOXML, parties XML en ODF). */
   text?: string | undefined;
+  /** Motif d'illisibilité (encodage non pris en charge) : la partie est signalée, son contenu n'est pas vérifiable. */
+  error?: string | undefined;
 }
 
 const HYPERLINK = /\/relationships\/hyperlink$/;
@@ -22,32 +24,86 @@ const TYPE_LABELS: [RegExp, string][] = [
   [/\/subDocument$/, 'sous-document'],
   [/\/externalLinkPath$|\/externalLink$/, 'liaison externe'],
 ];
+const OPC_RELS = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const OPC_TYPES = 'http://schemas.openxmlformats.org/package/2006/content-types';
 
-function attr(tag: string, name: string): string | null {
-  const m = new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)')`).exec(tag);
-  return m ? (m[2] ?? m[3] ?? '') : null;
+/** Partie analysée (texte décodé, déclaration de type externe tolérée) ; `null` et constat si elle est illisible. */
+function parsedPart(p: PackagePart, add: (m: string) => void): XmlElement | null {
+  if (p.error !== undefined) {
+    add(`Partie illisible (${p.name} : ${p.error}) : son contenu actif n’est pas vérifiable.`);
+    return null;
+  }
+  if (p.text === undefined || p.text.trim() === '') return null;
+  try {
+    return rootElement(parseXml(p.text, { externalDoctype: true }));
+  } catch (e) {
+    add(`Partie illisible (${p.name} : ${e instanceof Error ? e.message : String(e)}) : son contenu actif n’est pas vérifiable.`);
+    return null;
+  }
 }
 
-/** Constats lisibles, un par nature et par partie ; liste vide si le paquet n'a aucun contenu actif. */
+/**
+ * Parcours d'une partie analysée avec les espaces de noms résolus (`{uri}local`, quel que soit le préfixe) et les
+ * valeurs d'attributs décodées (entités comprises). Les versions 1.x des espaces de noms ODF sont ramenées à 1.0.
+ */
+function walkResolved(root: XmlElement, visit: (name: string, attrs: Map<string, string>, e: XmlElement, parent: XmlElement | null, path: string[]) => void): void {
+  const norm = (uri: string) => uri.replace(/^(urn:oasis:names:tc:opendocument:xmlns:[\w-]+):1\.\d+$/, '$1:1.0');
+  const go = (e: XmlElement, scope: Map<string, string>, parent: XmlElement | null, path: string[]) => {
+    let ns = scope;
+    for (const a of e.attrs) {
+      if (a.name === 'xmlns' || a.name.startsWith('xmlns:')) {
+        if (ns === scope) ns = new Map(scope);
+        ns.set(a.name === 'xmlns' ? '' : a.name.slice(6), norm(decodeXml(a.raw)));
+      }
+    }
+    const resolve = (qname: string, isAttr: boolean) => {
+      const i = qname.indexOf(':');
+      if (i < 0) return isAttr ? qname : `{${ns.get('') ?? ''}}${qname}`;
+      return `{${ns.get(qname.slice(0, i)) ?? qname.slice(0, i)}}${qname.slice(i + 1)}`;
+    };
+    const name = resolve(e.name, false);
+    const attrs = new Map(e.attrs.filter((a) => a.name !== 'xmlns' && !a.name.startsWith('xmlns:')).map((a) => [resolve(a.name, true), decodeXml(a.raw)]));
+    visit(name, attrs, e, parent, path);
+    const next = [...path, name];
+    for (const c of e.children) if (c.type === 'element') go(c, ns, e, next);
+  };
+  go(root, new Map([['xml', 'http://www.w3.org/XML/1998/namespace']]), null, []);
+}
+
+/**
+ * Constats lisibles, un par nature et par partie ; liste vide si le paquet n'a aucun contenu actif. Relations et types
+ * de contenu lus sur le XML ANALYSÉ (espaces de noms résolus, entités décodées ; relance 2 de L, R1-L-9).
+ */
 export function findActiveContent(parts: PackagePart[]): string[] {
   const found: string[] = [];
+  const add = (m: string) => {
+    if (!found.includes(m)) found.push(m);
+  };
   const names = parts.map((p) => p.name);
   const macros = names.filter((n) => /(^|\/)vba[A-Za-z]*\.(bin|xml)$/i.test(n));
-  const types = parts.find((p) => p.name === '[Content_Types].xml')?.text ?? '';
-  if (macros.length || /macroEnabled/i.test(types)) {
-    found.push(`Macros (${macros.length ? macros.join(', ') : 'type de document « prenant en charge les macros »'}) : du code que le traitement de texte peut exécuter.`);
+  let macroType = false;
+  const typesPart = parts.find((p) => p.name === '[Content_Types].xml');
+  const types = typesPart ? parsedPart(typesPart, add) : null;
+  if (types) {
+    walkResolved(types, (name, attrs) => {
+      if ((name === `{${OPC_TYPES}}Default` || name === `{${OPC_TYPES}}Override`) && /macroEnabled/i.test(attrs.get('ContentType') ?? '')) macroType = true;
+    });
   }
-  for (const n of names.filter((x) => /^word\/embeddings\//i.test(x))) found.push(`Objet incorporé (${n}) : il peut contenir un programme ou un autre fichier.`);
-  for (const n of names.filter((x) => /^word\/activeX\//i.test(x) && !/\.rels$/i.test(x))) found.push(`Contrôle ActiveX (${n}).`);
-  for (const p of parts.filter((x) => /\.rels$/i.test(x.name) && x.text)) {
-    for (const m of p.text!.matchAll(/<Relationship\b[^>]*>/g)) {
-      const tag = m[0];
-      if (attr(tag, 'TargetMode') !== 'External') continue;
-      const type = attr(tag, 'Type') ?? '';
-      if (HYPERLINK.test(type)) continue; // lien cliquable : jamais chargé à l'ouverture
+  if (macros.length || macroType) {
+    add(`Macros (${macros.length ? macros.join(', ') : 'type de document « prenant en charge les macros »'}) : du code que le traitement de texte peut exécuter.`);
+  }
+  for (const n of names.filter((x) => /^word\/embeddings\//i.test(x))) add(`Objet incorporé (${n}) : il peut contenir un programme ou un autre fichier.`);
+  for (const n of names.filter((x) => /^word\/activeX\//i.test(x) && !/\.rels$/i.test(x))) add(`Contrôle ActiveX (${n}).`);
+  for (const p of parts.filter((x) => /\.rels$/i.test(x.name))) {
+    const root = parsedPart(p, add);
+    if (!root) continue;
+    walkResolved(root, (name, attrs) => {
+      if (name !== `{${OPC_RELS}}Relationship` || (attrs.get('TargetMode') ?? '').trim() !== 'External') return;
+      const type = (attrs.get('Type') ?? '').trim();
+      if (HYPERLINK.test(type)) return; // lien cliquable : jamais chargé à l'ouverture
       const label = TYPE_LABELS.find(([re]) => re.test(type))?.[1] ?? 'ressource externe';
-      found.push(`Ressource externe chargée à l’ouverture (${label} : ${attr(tag, 'Target') ?? '?'}).`);
-    }
+      add(`Ressource externe chargée à l’ouverture (${label} : ${attrs.get('Target') ?? '?'}).`);
+    });
   }
   return found;
 }
@@ -72,6 +128,7 @@ const NS = {
   table: 'urn:oasis:names:tc:opendocument:xmlns:table:1.0',
   meta: 'urn:oasis:names:tc:opendocument:xmlns:meta:1.0',
   manifest: 'urn:oasis:names:tc:opendocument:xmlns:manifest:1.0',
+  xforms: 'http://www.w3.org/2002/xforms',
 } as const;
 
 /** Nom qualifié résolu : `{espace de noms}nom local`. */
@@ -97,19 +154,38 @@ const LINKED_LABELS: Record<string, string> = {
 
 const DDE = new Set([q('office', 'dde-source'), q('text', 'dde-connection-decl'), q('table', 'dde-link')]);
 const EVENT_LISTENERS = new Set([q('script', 'event-listener'), q('presentation', 'event-listener')]);
+const OBJECTS = new Set([q('draw', 'object'), q('draw', 'object-ole')]);
 
-/** Adresse interne au paquet (`Pictures/…`, `./Object 1`, `#repère`) ; toute autre est externe. */
-const internalHref = (href: string) => !/^[a-z][a-z0-9+.-]*:/i.test(href) && !href.startsWith('/') && !href.startsWith('../') && !href.startsWith('\\') && !href.startsWith('//');
-const scriptHref = (href: string) => /^(vnd\.sun\.star\.script|macro):/i.test(href.trim());
+/**
+ * Adresse interne au paquet : relative, sans schéma, et qui ne sort pas du paquet une fois `\` ramené à `/` et les
+ * segments `.` et `..` résolus (`Pictures/../../x` sort du paquet : externe ; relance 2, R1-L-2).
+ */
+export function internalHref(href: string): boolean {
+  const h = href.trim().replace(/\\/g, '/');
+  if (h === '' || h.startsWith('#')) return true;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(h) || h.startsWith('/')) return false;
+  let depth = 0;
+  for (const seg of h.split('#')[0]!.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') {
+      if (--depth < 0) return false;
+    } else depth++;
+  }
+  return true;
+}
+const scriptValue = (v: string) => /^\s*(vnd\.sun\.star\.script|macro):/i.test(v);
+/** Valeur d'attribut d'un formulaire qui désigne une ressource hors du paquet (réseau, fichier, chemin absolu). */
+const externalAddress = (v: string) => /^\s*((https?|s?ftp|file|smb|webdav|davs?|ldaps?|jdbc|sdbc):|\/\/|\\\\|[a-z]:[\\/])/i.test(v);
 
 /**
  * Contenu actif d'un paquet ODF (`.odt`, `.ott`…), sur le XML ANALYSÉ par `xml.ts` (espaces de noms résolus quel que
- * soit le préfixe, entités décodées) : macros (bibliothèques Basic ou scripts, script en ligne, macros liées à des
- * événements ou lancées par un lien), objets incorporés, applets et greffons, parties chiffrées, et TOUTE adresse
- * externe hors lien cliquable (images, images de fond ou de remplissage, cadres flottants, objets, sections et
- * tableaux liés, boutons et formulaires, images de formulaire, modèle attaché), liaisons DDE. Une partie XML illisible
- * (déclaration de type refusée, XML mal formé) est signalée : son contenu actif n'est pas vérifiable. Rien n'est
- * exécuté ; mêmes principes que pour l'Office Open XML.
+ * soit le préfixe et ramenés à la version 1.0, entités décodées, déclaration de type sans sous-ensemble interne
+ * tolérée) : macros (bibliothèques Basic ou scripts, script en ligne, macros liées à un événement, lancées par un
+ * lien, un clic `text:execute-macro` ou toute valeur `vnd.sun.star.script:`/`macro:`), objets incorporés (par lien ou
+ * données en ligne), applets et greffons, parties chiffrées, et TOUTE adresse externe hors lien cliquable (images,
+ * images de fond ou de remplissage, cadres flottants, objets, sections et tableaux liés, modèle attaché), ressources
+ * des formulaires (adresses externes, sources de données, instances XForms), liaisons DDE. Une partie XML illisible
+ * est signalée : son contenu actif n'est pas vérifiable ; une partie vide ne l'est pas. Rien n'est exécuté.
  */
 export function findOdfActiveContent(parts: PackagePart[]): string[] {
   const found: string[] = [];
@@ -119,59 +195,49 @@ export function findOdfActiveContent(parts: PackagePart[]): string[] {
   const macros = parts.map((p) => p.name).filter((n) => /^(Basic|Scripts|Dialogs)\//.test(n) && !n.endsWith('/') && !ODF_LIBRARY_INDEX.test(n));
   if (macros.length) add(`Macros (${macros.join(', ')}) : du code que le traitement de texte peut exécuter.`);
   for (const p of parts) {
-    if (!ODF_ACTIVE_CONTENT_PARTS.test(p.name) || p.text === undefined) continue;
-    let root: XmlElement;
-    try {
-      root = rootElement(parseXml(p.text));
-    } catch (e) {
-      add(`Partie illisible (${p.name} : ${e instanceof Error ? e.message : String(e)}) : son contenu actif n’est pas vérifiable.`);
-      continue;
-    }
-    scanOdfPart(p.name, root, add);
+    if (!ODF_ACTIVE_CONTENT_PARTS.test(p.name)) continue;
+    const root = parsedPart(p, add);
+    if (root) scanOdfPart(p.name, root, add);
   }
   return found;
 }
 
 function scanOdfPart(part: string, root: XmlElement, add: (m: string) => void): void {
-  const visit = (e: XmlElement, scope: Map<string, string>, parent: XmlElement | null) => {
-    let ns = scope;
-    for (const a of e.attrs) {
-      if (a.name === 'xmlns' || a.name.startsWith('xmlns:')) {
-        if (ns === scope) ns = new Map(scope);
-        ns.set(a.name === 'xmlns' ? '' : a.name.slice(6), decodeXml(a.raw));
-      }
-    }
-    const resolve = (qname: string, isAttr: boolean) => {
-      const i = qname.indexOf(':');
-      if (i < 0) return isAttr ? qname : `{${ns.get('') ?? ''}}${qname}`;
-      return `{${ns.get(qname.slice(0, i)) ?? qname.slice(0, i)}}${qname.slice(i + 1)}`;
-    };
-    const name = resolve(e.name, false);
-    const attrs = new Map(e.attrs.filter((a) => !a.name.startsWith('xmlns')).map((a) => [resolve(a.name, true), decodeXml(a.raw)]));
+  walkResolved(root, (name, attrs, e, parent, path) => {
+    const inForms = path.includes(q('office', 'forms'));
     const href = attrs.get(q('xlink', 'href'))?.trim();
 
     if (EVENT_LISTENERS.has(name)) add(`Macro liée à un événement (${part}${attrs.get(q('script', 'event-name')) ? ` : ${attrs.get(q('script', 'event-name'))}` : ''}).`);
     if (name === q('office', 'script')) add(`Script en ligne (${part}${attrs.get(q('script', 'language')) ? ` : ${attrs.get(q('script', 'language'))}` : ''}) : du code que le traitement de texte peut exécuter.`);
+    if (name === q('text', 'execute-macro')) add(`Macro lancée par un clic (${part}${attrs.get(q('text', 'name')) ? ` : ${attrs.get(q('text', 'name'))}` : ''}).`);
     if (name === q('draw', 'applet')) add(`Applet incorporé (${part}).`);
     if (name === q('draw', 'plugin')) add(`Greffon incorporé (${part}).`);
     if (DDE.has(name)) add(`Liaison DDE (${part}) : mise à jour depuis un autre programme.`);
     if (name === q('manifest', 'encryption-data')) {
-      const path = parent ? decodeXml(parent.attrs.find((a) => resolve(a.name, true) === q('manifest', 'full-path'))?.raw ?? '') : '';
+      const path = parent ? decodeXml(parent.attrs.find((a) => a.name.endsWith(':full-path'))?.raw ?? '') : '';
       add(`Partie chiffrée (${path || part}) : son contenu n’est pas vérifiable.`);
     }
+    if (OBJECTS.has(name) && !href) add(`Objet incorporé en ligne (${part}, ${e.name}) : il peut contenir un programme ou un autre fichier.`);
+    if (name === q('xforms', 'instance') && attrs.get('src')?.trim()) add(`Instance XForms chargée à l’ouverture (${attrs.get('src')!.trim()}).`);
+    if (name === q('form', 'form') && attrs.get(q('form', 'datasource'))?.trim()) add(`Formulaire lié à une source de données (${attrs.get(q('form', 'datasource'))!.trim()}).`);
+    // Toute valeur qui lance une macro (menus, barres d'outils, liens, propriétés), quel que soit l'attribut.
+    for (const v of attrs.values()) if (scriptValue(v)) add(`Lien qui lance une macro (${v.trim()}).`);
     const formImage = attrs.get(q('form', 'image-data'))?.trim();
     if (formImage && !internalHref(formImage)) add(`Ressource externe chargée à l’ouverture (image de formulaire : ${formImage}).`);
-    if (href) {
-      if (scriptHref(href)) add(`Lien qui lance une macro (${href}).`);
-      else if (name === q('meta', 'template')) add(`Ressource externe chargée à l’ouverture (modèle attaché : ${href}).`);
-      else if ((name === q('draw', 'object') || name === q('draw', 'object-ole')) && internalHref(href)) {
+    if (inForms && name !== q('xforms', 'instance')) {
+      for (const [k, v] of attrs) {
+        if (k === q('xlink', 'href') || k === q('form', 'image-data') || k === q('form', 'datasource') || !externalAddress(v)) continue;
+        add(`Ressource externe d’un formulaire (${e.name} : ${v.trim()}).`);
+      }
+    }
+    if (href && !scriptValue(href)) {
+      if (name === q('meta', 'template')) add(`Ressource externe chargée à l’ouverture (modèle attaché : ${href}).`);
+      else if (OBJECTS.has(name) && internalHref(href)) {
         add(`${name === q('draw', 'object-ole') ? 'Objet OLE incorporé' : 'Objet incorporé'} (${href}) : il peut contenir un programme ou un autre fichier.`);
       } else if (name === q('draw', 'floating-frame') && internalHref(href)) add(`Cadre flottant incorporé (${href}).`);
       else if (!HYPERLINKS.has(name) && !internalHref(href)) {
         add(`Ressource externe chargée à l’ouverture (${LINKED_LABELS[name] ?? `adresse externe de ${e.name}`} : ${href}).`);
       }
     }
-    for (const c of e.children) if (c.type === 'element') visit(c, ns, e);
-  };
-  visit(root, new Map([['xml', 'http://www.w3.org/XML/1998/namespace']]), null);
+  });
 }

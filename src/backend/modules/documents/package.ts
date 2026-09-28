@@ -4,8 +4,9 @@
  * second moteur ZIP — CH-07). Chaque adaptateur fournit son libellé d'erreur et ses parties obligatoires.
  */
 import { copyFileSync, existsSync, renameSync, statSync, unlinkSync } from 'node:fs';
-import type { TemplateRemark } from '../../../core/contracts/api/documents';
+import type { TemplateRemark, UnreadablePart } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
+import type { PackagePart } from '../../../core/documents/active-content';
 import { anonymizePart, findIdentifyingMetadata } from '../../../core/documents/library';
 import { parseXml, XmlError, type XmlDocument } from '../../../core/documents/xml';
 import { ZipReader, ZipWriter } from '../../util/zip';
@@ -63,9 +64,79 @@ export function readEntries(file: string, invalid: InvalidPackage, required: str
   }
 }
 
+/* ------------------------------------------------------------------ Décodage des parties XML (relance 2 de L) */
+
+type XmlEncoding = 'utf8' | 'utf16le' | 'utf16be';
+
+/**
+ * Texte d'une partie XML : UTF-8 (avec ou sans BOM) ou UTF-16 (BOM, ou octets `<` nuls), les deux encodages admis par
+ * l'OPC et l'ODF ; un encodage déclaré autre qu'UTF-8 ou UTF-16 rend la partie illisible (jamais lue comme de l'UTF-8).
+ */
+export function decodeXmlPart(data: Buffer): { text: string; encoding: XmlEncoding; bom: boolean } | { error: string } {
+  const swap = (b: Buffer) => {
+    const out = Buffer.from(b);
+    out.swap16();
+    return out;
+  };
+  if (data.length >= 2 && data[0] === 0xff && data[1] === 0xfe) return { text: data.subarray(2).toString('utf16le'), encoding: 'utf16le', bom: true };
+  if (data.length >= 2 && data[0] === 0xfe && data[1] === 0xff) {
+    if ((data.length - 2) % 2) return { error: 'UTF-16 tronqué' };
+    return { text: swap(data.subarray(2)).toString('utf16le'), encoding: 'utf16be', bom: true };
+  }
+  if (data.length >= 2 && data[0] === 0x3c && data[1] === 0x00) return { text: data.toString('utf16le'), encoding: 'utf16le', bom: false };
+  if (data.length >= 2 && data[0] === 0x00 && data[1] === 0x3c) {
+    if (data.length % 2) return { error: 'UTF-16 tronqué' };
+    return { text: swap(data).toString('utf16le'), encoding: 'utf16be', bom: false };
+  }
+  const bom = data.length >= 3 && data[0] === 0xef && data[1] === 0xbb && data[2] === 0xbf;
+  const text = data.subarray(bom ? 3 : 0).toString('utf8');
+  const declared = /^\s*<\?xml\b[^>]*?\bencoding\s*=\s*["']([^"']+)["']/.exec(text)?.[1];
+  if (declared && !/^(utf-?8|utf-?16)$/i.test(declared)) return { error: `encodage déclaré « ${declared.slice(0, 40)} » non pris en charge (UTF-8 ou UTF-16 attendu)` };
+  return { text, encoding: 'utf8', bom };
+}
+
+/** Réencode une partie modifiée dans l'encodage (et avec le BOM) d'origine. */
+export function encodeXmlPart(text: string, encoding: XmlEncoding, bom: boolean): Buffer {
+  if (encoding === 'utf8') return Buffer.concat([bom ? Buffer.from([0xef, 0xbb, 0xbf]) : Buffer.alloc(0), Buffer.from(text, 'utf8')]);
+  const le = Buffer.concat([bom ? Buffer.from([0xff, 0xfe]) : Buffer.alloc(0), Buffer.from(text, 'utf16le')]);
+  if (encoding === 'utf16le') return le;
+  le.swap16();
+  return le;
+}
+
+/** Texte d'une partie, pour les contrôles qui lisent le texte brut ; `undefined` si illisible. */
+export function partText(e: Entry): string | undefined {
+  const d = decodeXmlPart(e.data);
+  return 'text' in d ? d.text : undefined;
+}
+
+/** Parties transmises à la détection du contenu actif : texte décodé des parties choisies, ou motif d'illisibilité. */
+export function packageParts(entries: Entry[], withText: RegExp): PackagePart[] {
+  return entries.map((e) => {
+    if (!withText.test(e.name)) return { name: e.name };
+    const d = decodeXmlPart(e.data);
+    return 'error' in d ? { name: e.name, error: d.error } : { name: e.name, text: d.text };
+  });
+}
+
+/** Texte réécrit d'une partie, dans l'encodage (et avec le BOM) de la partie d'origine. */
+export function encodeLike(e: Entry, text: string): Buffer {
+  const d = decodeXmlPart(e.data);
+  return 'error' in d ? Buffer.from(text, 'utf8') : encodeXmlPart(text, d.encoding, d.bom);
+}
+
+/** Remplace un texte dans une partie XML en conservant son encodage (type de paquet d'un modèle → document). */
+export function replaceInPart(e: Entry, from: string, to: string): Entry {
+  const d = decodeXmlPart(e.data);
+  if ('error' in d || !d.text.includes(from)) return e;
+  return { name: e.name, data: encodeXmlPart(d.text.split(from).join(to), d.encoding, d.bom) };
+}
+
 export function parsePart(e: Entry, invalid: InvalidPackage): XmlDocument {
+  const d = decodeXmlPart(e.data);
+  if ('error' in d) throw invalid(`${e.name} : ${d.error}`);
   try {
-    return parseXml(e.data.toString('utf8'));
+    return parseXml(d.text);
   } catch (err) {
     throw invalid(`${e.name} : ${err instanceof XmlError ? err.message : String(err)}`);
   }
@@ -92,53 +163,72 @@ export function writeEntries(out: string, entries: Entry[], first: string[] = []
   }
 }
 
-/** Parties XML illisibles (déclaration de type refusée, XML mal formé) : leurs métadonnées ne peuvent être ni lues ni retirées. */
-export function unreadableParts(entries: Entry[]): { name: string; reason: string }[] {
-  const out: { name: string; reason: string }[] = [];
+/**
+ * Parties qui peuvent porter des métadonnées identifiantes (propriétés, auteurs de révisions et de commentaires) : seules
+ * celles-ci, illisibles, empêchent de garantir le retrait des métadonnées.
+ */
+export const METADATA_PARTS = /^(docProps\/[^/]+|word\/[^/]+|meta|content|styles|settings)\.xml$/i;
+
+
+/**
+ * Parties XML illisibles : encodage non pris en charge, XML mal formé, déclaration de type AVEC sous-ensemble interne.
+ * Une partie vide et une déclaration de type sans sous-ensemble interne (bibliothèques Basic de LibreOffice) ne sont
+ * pas des parties illisibles (relance 2 de L, R1-L-1).
+ */
+export function unreadableParts(entries: Entry[]): UnreadablePart[] {
+  const out: UnreadablePart[] = [];
   for (const e of entries) {
     if (!/\.xml$/i.test(e.name)) continue;
-    try {
-      parseXml(e.data.toString('utf8'));
-    } catch (err) {
-      out.push({ name: e.name, reason: err instanceof XmlError ? err.message : String(err) });
+    const d = decodeXmlPart(e.data);
+    let reason: string | null = null;
+    if ('error' in d) reason = d.error;
+    else if (d.text.trim() !== '') {
+      try {
+        parseXml(d.text, { externalDoctype: true });
+      } catch (err) {
+        reason = err instanceof XmlError ? err.message : String(err);
+      }
     }
+    if (reason !== null) out.push({ part: e.name, reason, metadata: METADATA_PARTS.test(e.name) });
   }
   return out;
 }
 
-/**
- * Métadonnées identifiantes des parties XML d'un paquet (« Auteur : … »), sans doublon ; une partie illisible est
- * signalée (« Partie illisible : meta.xml ») au lieu d'être ignorée en silence (relance 1 de L).
- */
+/** Métadonnées identifiantes des parties XML lisibles d'un paquet (« Auteur : … »), sans doublon. */
 export function identifyingOf(entries: Entry[]): string[] {
-  const found = entries.filter((e) => /\.xml$/.test(e.name)).flatMap((e) => findIdentifyingMetadata(e.name, e.data.toString('utf8')));
-  return [...new Set([...found.map((f) => `${f.label} : ${f.value}`), ...unreadableParts(entries).map((u) => `Partie illisible : ${u.name}`)])];
+  const found = entries.filter((e) => /\.xml$/i.test(e.name)).flatMap((e) => {
+    const text = partText(e);
+    return text === undefined ? [] : findIdentifyingMetadata(e.name, text);
+  });
+  return [...new Set(found.map((f) => `${f.label} : ${f.value}`))];
 }
 
 /**
- * Copie d'un paquet sans ses métadonnées identifiantes : seules les parties qui en contiennent sont réécrites ; rien à
- * retirer : copie à l'identique (mêmes octets, mêmes dates des parties), jamais une archive réécrite. Une partie XML
- * illisible rend le retrait impossible à garantir : refus explicite, aucune copie (relance 1 de L).
+ * Copie d'un paquet sans ses métadonnées identifiantes : seules les parties qui en contiennent sont réécrites, dans
+ * leur encodage d'origine ; rien à retirer : copie à l'identique (mêmes octets, mêmes dates des parties), jamais une
+ * archive réécrite. Une partie illisible qui peut porter des métadonnées rend le retrait impossible à garantir : refus
+ * explicite, aucune copie ; une autre partie illisible est signalée à l'inspection (`unreadable`), sans refus.
  */
 export function anonymizedCopy(source: string, out: string, entries: Entry[], write: (out: string, entries: Entry[]) => void): string[] {
-  const unreadable = unreadableParts(entries);
-  if (unreadable.length) {
+  const blocking = unreadableParts(entries).filter((u) => u.metadata);
+  if (blocking.length) {
     throw new PosError(
       'VALIDATION',
-      `Retrait des métadonnées identifiantes impossible : ${unreadable.map((u) => `la partie ${u.name} est illisible (${u.reason})`).join(' ; ')}. Aucune copie n’a été faite : corrigez le fichier, ou conservez explicitement ses métadonnées.`,
-      { unreadable },
+      `Retrait des métadonnées identifiantes impossible : ${blocking.map((u) => `la partie ${u.part} est illisible (${u.reason})`).join(' ; ')}. Aucune copie n’a été faite : corrigez le fichier, ou conservez explicitement ses métadonnées.`,
+      { unreadable: blocking },
     );
   }
   const removed: string[] = [];
   const cleaned = entries.map((e) => {
-    if (!/\.xml$/.test(e.name)) return e;
-    const text = e.data.toString('utf8');
-    const found = findIdentifyingMetadata(e.name, text);
+    if (!/\.xml$/i.test(e.name)) return e;
+    const d = decodeXmlPart(e.data);
+    if ('error' in d) return e;
+    const found = findIdentifyingMetadata(e.name, d.text);
     if (found.length === 0) return e;
-    const part = anonymizePart(e.name, text);
+    const part = anonymizePart(e.name, d.text);
     if (part === null) return e;
     removed.push(...found.map((f) => `${f.label} : ${f.value}`));
-    return { name: e.name, data: Buffer.from(part, 'utf8') };
+    return { name: e.name, data: encodeXmlPart(part, d.encoding, d.bom) };
   });
   if (removed.length === 0) copyFileSync(source, out);
   else write(out, cleaned);
@@ -146,11 +236,22 @@ export function anonymizedCopy(source: string, out: string, entries: Entry[], wr
 }
 
 /**
- * Remarques non bloquantes d'une inspection, communes à tous les formats (CH-37) : contenu actif (EC-31), métadonnées
- * identifiantes (contrôle R-16 : leur retrait ne modifie pas le contenu visible), images (logo possible).
+ * Remarques non bloquantes d'une inspection, communes à tous les formats (CH-37) : contenu actif (EC-31), parties
+ * illisibles (relance 2), métadonnées identifiantes (contrôle R-16 : leur retrait ne modifie pas le contenu visible),
+ * images (logo possible).
  */
-export function packageRemarks(activeContent: string[], identifying: string[], images: number): TemplateRemark[] {
+export function packageRemarks(activeContent: string[], identifying: string[], images: number, unreadable: UnreadablePart[] = []): TemplateRemark[] {
   const remarks: TemplateRemark[] = activeContent.map((a) => ({ code: 'active_content', message: `Contenu actif : ${a}` }));
+  for (const u of unreadable) {
+    remarks.push({
+      code: 'unreadable_part',
+      message: `Partie illisible (${u.part} : ${u.reason}) : elle n’est pas analysée. ${
+        u.metadata
+          ? 'Elle peut contenir des métadonnées identifiantes : leur retrait sera refusé ; conservez-les explicitement ou corrigez le fichier.'
+          : 'Elle ne porte pas de métadonnées identifiantes connues : leur retrait reste possible.'
+      }`,
+    });
+  }
   if (identifying.length) {
     remarks.push({
       code: 'identifying_metadata',

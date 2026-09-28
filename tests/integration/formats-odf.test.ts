@@ -12,7 +12,8 @@ import type { Binding } from '../../src/core/contracts/api/documents';
 import { sha256 } from '../../src/backend/util/hash';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
-import { editZip, readZipPart, setBookmarkText, zipEntries } from '../fixtures/formats/odf-builder';
+import { IDENTIFYING_PROPS, writeDocx } from '../fixtures/documents/docx-builder';
+import { editZip, readZipPart, setBookmarkText, writeZip, zipEntries } from '../fixtures/formats/odf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -22,6 +23,8 @@ let projectId: string;
 
 const bindings = NOTE_BINDINGS as unknown as Binding[];
 const corpus = (f: string) => join(CORPUS_DIR, 'texte', f);
+/** Ajoute des parties à un paquet existant. */
+const addParts = (file: string, parts: { name: string; data: Buffer }[]) => writeZip(file, [...zipEntries(file).map(({ name, data }) => ({ name, data })), ...parts]);
 
 beforeEach(async () => {
   env = testEnv();
@@ -190,5 +193,44 @@ describe('document géré et refus expliqués', () => {
     expect(accepted.versions[0]!.notices.filter((n) => n.startsWith('Contenu actif : '))).toHaveLength(2);
     const [ev] = await app.call('history.list', { entityId: accepted.id, limit: 1 });
     expect(ev!.data).toMatchObject({ activeContent: expect.arrayContaining([expect.stringContaining('image liée')]) });
+  });
+});
+
+describe('relance 2 (R1-L-1, R1-L-3) : fichiers réels de LibreOffice et parties UTF-16', () => {
+  it('ODT à macros (en-têtes Basic réels) : confirmé, importé AVEC retrait des métadonnées, et versé à la bibliothèque générique (formats:odt:import)', async () => {
+    const inspected = await app.call('documents.inspectFile', { sourcePath: corpus('macros.odt') });
+    expect(inspected.unreadable).toEqual([]);
+    expect(inspected.activeContent.join('\n')).not.toMatch(/Partie illisible/);
+    expect(inspected.activeContent[0]).toBe('Macros (Basic/Standard/Module1.xml) : du code que le traitement de texte peut exécuter.');
+    const t = await app.call('documents.importTemplate', { sourcePath: corpus('macros.odt'), name: 'Avec macros', acceptActiveContent: true });
+    expect(t.versions[0]!.notices.join(' ')).toContain('Contenu actif');
+    const lib = await app.call('documents.importTemplate', { sourcePath: corpus('macros.odt'), name: 'Bibliothèque', library: true, acceptActiveContent: true });
+    expect(lib.scope).toBe('library');
+  });
+
+  it('index de bibliothèque Basic vide et partie XML vide : ni contenu actif, ni partie illisible ; import par défaut', async () => {
+    const inspected = await app.call('documents.inspectFile', { sourcePath: corpus('bibliotheque-vide.odt') });
+    expect(inspected.activeContent).toEqual([]);
+    expect(inspected.unreadable).toEqual([]);
+    const t = await app.call('documents.importTemplate', { sourcePath: corpus('bibliotheque-vide.odt'), name: 'Index vide' });
+    expect(readZipPart(t.versions[0]!.absolutePath, 'meta.xml')).not.toContain('Camille Martin');
+  });
+
+  it('DOCX avec une partie en UTF-16 (BOM) : lue, importée par défaut avec retrait ; partie illisible hors métadonnées : signalée sans refus (formats:docx:import)', async () => {
+    const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('<?xml version="1.0" encoding="UTF-16"?><ds:datastoreItem xmlns:ds="urn:exemple"/>', 'utf16le')]);
+    const file = writeDocx(join(env.root, 'utf16.docx'), undefined, undefined, IDENTIFYING_PROPS);
+    addParts(file, [{ name: 'customXml/item1.xml', data: utf16 }]);
+    const inspected = await app.call('documents.inspectFile', { sourcePath: file });
+    expect(inspected.unreadable).toEqual([]);
+    const t = await app.call('documents.importTemplate', { sourcePath: file, name: 'UTF-16' });
+    expect(t.versions[0]!.notices.join(' ')).toContain('Métadonnées identifiantes retirées de cette copie');
+
+    const odd = writeDocx(join(env.root, 'illisible.docx'), undefined, undefined, IDENTIFYING_PROPS);
+    addParts(odd, [{ name: 'customXml/item1.xml', data: Buffer.from('<?xml version="1.0" encoding="UTF-7"?><x/>') }]);
+    const i2 = await app.call('documents.inspectFile', { sourcePath: odd });
+    expect(i2.unreadable).toEqual([{ part: 'customXml/item1.xml', reason: expect.stringContaining('UTF-7'), metadata: false }]);
+    expect(i2.remarks.find((r) => r.code === 'unreadable_part')?.message).toContain('leur retrait reste possible');
+    const t2 = await app.call('documents.importTemplate', { sourcePath: odd, name: 'Partie illisible' });
+    expect(t2.versions[0]!.notices.join(' ')).toContain('Métadonnées identifiantes retirées de cette copie');
   });
 });

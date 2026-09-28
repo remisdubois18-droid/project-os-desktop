@@ -24,8 +24,11 @@ export interface CorpusFile {
   file: string;
   /** Clé de l'inventaire des formats. */
   format: string;
-  /** `valid` : modèle exploitable ; `active` : contenu actif ; `invalid` : refus attendu. */
-  kind: 'valid' | 'active' | 'invalid';
+  /**
+   * `valid` : modèle exploitable (passé au banc) ; `edge` : exploitable, cas limite ; `active` : contenu actif ;
+   * `invalid` : refus attendu.
+   */
+  kind: 'valid' | 'edge' | 'active' | 'invalid';
   description: string;
   /** Métadonnées identifiantes attendues (libellés). */
   identifying?: string[];
@@ -43,10 +46,36 @@ function docx(path: string, template: boolean): void {
 }
 
 const ODF_IMAGE = { name: 'Pictures/logo.png', data: PNG_1X1, type: 'image/png' };
+/**
+ * Bibliothèques Basic telles que LibreOffice les écrit : chaque partie commence par une déclaration de type PUBLIC sans
+ * sous-ensemble interne (en-têtes relevés sur LibreOffice 24.2 par la revue du moment C, R1-L-1).
+ */
+const LO_DECL = '<?xml version="1.0" encoding="UTF-8"?>\n';
+const LO_DTD = (root: string, dtd: string) => `<!DOCTYPE ${root} PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "${dtd}">\n`;
+const BASIC_INDEX = [
+  {
+    name: 'Basic/script-lc.xml',
+    data: `${LO_DECL}${LO_DTD('library:libraries', 'libraries.dtd')}<library:libraries xmlns:library="http://openoffice.org/2000/library" xmlns:xlink="http://www.w3.org/1999/xlink">\n <library:library library:name="Standard" library:link="false"/>\n</library:libraries>\n`,
+    type: 'text/xml',
+  },
+  {
+    name: 'Basic/Standard/script-lb.xml',
+    data: `${LO_DECL}${LO_DTD('library:library', 'library.dtd')}<library:library xmlns:library="http://openoffice.org/2000/library" library:name="Standard" library:readonly="false" library:passwordprotected="false"/>\n`,
+    type: 'text/xml',
+  },
+];
 const ODF_MACROS = [
-  { name: 'Basic/script-lc.xml', data: '<?xml version="1.0" encoding="UTF-8"?>\n<library:libraries xmlns:library="http://openoffice.org/2000/library"><library:library library:name="Standard" library:link="false"/></library:libraries>', type: 'text/xml' },
-  { name: 'Basic/Standard/script-lb.xml', data: '<?xml version="1.0" encoding="UTF-8"?>\n<library:library xmlns:library="http://openoffice.org/2000/library" library:name="Standard"><library:element library:name="Module1"/></library:library>', type: 'text/xml' },
-  { name: 'Basic/Standard/Module1.xml', data: '<?xml version="1.0" encoding="UTF-8"?>\n<script:module xmlns:script="http://openoffice.org/2000/script" script:name="Module1" script:language="StarBasic">Sub Main\nEnd Sub</script:module>', type: 'text/xml' },
+  ...BASIC_INDEX.slice(0, 1),
+  {
+    name: 'Basic/Standard/script-lb.xml',
+    data: `${LO_DECL}${LO_DTD('library:library', 'library.dtd')}<library:library xmlns:library="http://openoffice.org/2000/library" library:name="Standard" library:readonly="false" library:passwordprotected="false">\n <library:element library:name="Module1"/>\n</library:library>\n`,
+    type: 'text/xml',
+  },
+  {
+    name: 'Basic/Standard/Module1.xml',
+    data: `${LO_DECL}${LO_DTD('script:module', 'module.dtd')}<script:module xmlns:script="http://openoffice.org/2000/script" script:name="Module1" script:language="StarBasic" script:moduleType="normal">Sub Main\nEnd Sub\n</script:module>`,
+    type: 'text/xml',
+  },
 ];
 
 export const CORPUS: readonly CorpusFile[] = [
@@ -92,6 +121,13 @@ export const CORPUS: readonly CorpusFile[] = [
         content: contentXml(noteBody()).replace('<office:scripts/>', '<office:scripts/><office:event-listeners><script:event-listener script:language="ooo:script" script:event-name="dom:load" xlink:href="vnd.sun.star.script:Standard.Module1.Main?language=Basic&amp;location=document"/></office:event-listeners>'),
         extra: ODF_MACROS,
       }),
+  },
+  {
+    file: 'texte/bibliotheque-vide.odt',
+    format: 'odt',
+    kind: 'edge',
+    description: 'Texte ODF avec l’index d’une bibliothèque Basic vide (en-têtes réels de LibreOffice) et une partie XML vide : ni contenu actif, ni partie illisible',
+    build: (p) => writeOdt(p, { meta: IDENTIFYING_META, extra: [...BASIC_INDEX, { name: 'Configurations2/accelerator/current.xml', data: '', type: '' }] }),
   },
   {
     file: 'texte/lien-externe.odt',

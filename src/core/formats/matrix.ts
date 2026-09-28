@@ -34,6 +34,8 @@ export interface MatrixCell {
 
 export interface MatrixRow {
   format: InventoryFormat;
+  /** Première ligne du format (plusieurs modules) : la note de l'inventaire n'est écrite qu'une fois (R1-L-13). */
+  first: boolean;
   module: FormatModule;
   cells: Record<FormatOperation, MatrixCell>;
   limits: string[];
@@ -63,7 +65,7 @@ export function buildMatrix(inventory: readonly InventoryFormat[] = FORMAT_INVEN
           cells[op] = { state: 'todo', target, proofs: [] };
         }
       }
-      rows.push({ format, module: expected.module, cells, limits: decl?.limits ? [...decl.limits] : [] });
+      rows.push({ format, first: expected === format.expected[0], module: expected.module, cells, limits: decl?.limits ? [...decl.limits] : [] });
     }
   }
   return rows;
@@ -166,7 +168,7 @@ export function renderMatrixMarkdown(rows: MatrixRow[] = buildMatrix()): string 
     lines.push('|---|---|---|---|---|---|---|---|');
     for (const r of familyRows) {
       const mod = FORMAT_MODULES[r.module];
-      const label = r.format.note ? `${r.format.label} — ${r.format.note}` : r.format.label;
+      const label = r.format.note && r.first ? `${r.format.label} — ${r.format.note}` : r.format.label;
       lines.push(
         `| ${md(label)} | ${r.format.extensions.map((e) => `\`${e}\``).join(', ')} | ${mod.label} (${mod.owner}) | ${FORMAT_OPERATIONS.map((op) => md(cellMarkdown(r.cells[op]))).join(' | ')} | ${r.format.lot} |`,
       );
