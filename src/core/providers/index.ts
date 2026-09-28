@@ -4,3 +4,4 @@ export * from './endpoint';
 export * from './catalog';
 export * from './protocols';
 export * from './assistants';
+export * from './transport';

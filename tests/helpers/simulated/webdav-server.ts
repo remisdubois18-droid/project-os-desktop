@@ -17,6 +17,8 @@ export interface WebdavOptions {
   /** Serveur qui ne donne pas d'ETag. */
   noEtag: boolean;
   redirect: boolean;
+  /** Corps de la réponse `GET` envoyé lentement : début tout de suite, fin après ce délai (ms). */
+  slowBodyMs: number;
   /** Appelé avant le traitement d'une requête (ex. modifier le projet pendant une écriture), consommé une fois par méthode. */
   hooks: Partial<Record<string, () => Promise<void> | void>>;
 }
@@ -43,7 +45,7 @@ function body(req: IncomingMessage): Promise<Uint8Array> {
 }
 
 export async function startSimulatedWebdav(initial: Partial<WebdavOptions> = {}): Promise<SimulatedWebdav> {
-  const opts: WebdavOptions = { auth: null, failNext: {}, delayMs: 0, noEtag: false, redirect: false, hooks: {}, ...initial };
+  const opts: WebdavOptions = { auth: null, failNext: {}, delayMs: 0, noEtag: false, redirect: false, slowBodyMs: 0, hooks: {}, ...initial };
   const files = new Map<string, Uint8Array>();
   const folders = new Set<string>(['/', '/dav/', '/dav/equipe/']);
   const log: SimulatedWebdav['log'] = [];
@@ -87,6 +89,11 @@ export async function startSimulatedWebdav(initial: Partial<WebdavOptions> = {})
         return res.end();
       }
       res.writeHead(200, withEtag({ 'content-type': 'application/octet-stream' }, current));
+      if (opts.slowBodyMs > 0 && current.length > 1) {
+        res.write(Buffer.from(current.subarray(0, 1)));
+        setTimeout(() => res.end(Buffer.from(current.subarray(1))), opts.slowBodyMs).unref();
+        return;
+      }
       return res.end(Buffer.from(current));
     }
     if (method === 'PUT') {
