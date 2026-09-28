@@ -2,11 +2,273 @@
  * CONTRAT DE MODULE « access » — responsable : Chantier K — Collaboration (UC-36 comptes, rôles et permissions ;
  * préparation d'UC-42). Les méthodes de ce module sont préfixées par `access.`. Seul le responsable du module modifie
  * ce fichier. Décision R-21 : rôles et permissions personnalisables, catalogue de capacités, refus par défaut.
+ * Résolution RC-03 : le catalogue est déduit de toutes les méthodes de l'API ; les précisions sont dans
+ * `src/core/access/**`.
+ *
+ * Modèle (ADR proposées dans `docs/chantiers/K-collaboration.md`) :
+ * - **capacité** = une méthode d'API ; **sélecteur** = une capacité, un groupe, une nature ou toutes ;
+ * - **permission** = sélecteur × portée (espace, projet, type d'objet, objet) × règle facultative (condition) ;
+ * - **rôle** = ensemble nommé de permissions, créé, copié d'un préréglage, modifié ou supprimé par l'utilisateur ;
+ * - **attribution** = compte × rôle × portée (espace ou projet) ; permissions effectives = union des attributions.
+ *
+ * Limite écrite : en l'absence de point de synchronisation (lot C3), le contrôle est local : il guide et trace, il ne
+ * protège pas contre une personne qui accède directement aux fichiers de l'espace.
  */
-import { type ModuleApi } from './common';
+import { z } from 'zod';
+import type { Condition } from '../method';
+import { ConditionSchema } from '../method';
+import { idSchema, noParams, revSchema, type ModuleApi } from './common';
 
-export const accessParams = {} as const;
+/* ------------------------------------------------------------------ Modèle */
 
-export interface AccessResults {}
+export const ACCESS_NATURES = ['read', 'write', 'admin'] as const;
+/** Nature d'une capacité : lecture, écriture, administration (précision de K ; règle par défaut : écriture). */
+export type AccessNature = (typeof ACCESS_NATURES)[number];
+
+/** Portée d'une permission. `type` : clé d'un type d'objet de la méthode du projet, éventuellement limitée à un projet. */
+export type AccessScope =
+  | { kind: 'workspace' }
+  | { kind: 'project'; projectId: string }
+  | { kind: 'type'; typeKey: string; projectId?: string | undefined }
+  | { kind: 'object'; objectId: string };
+
+/** Portée d'une attribution : tout l'espace ou un projet. */
+export type AssignmentScope = { kind: 'workspace' } | { kind: 'project'; projectId: string };
+
+/**
+ * Ce qu'une permission accorde : une capacité (méthode), un groupe de capacités précisées, toutes les capacités
+ * précisées d'une nature, ou toutes les capacités (y compris celles ajoutées plus tard). Une méthode sous la règle par
+ * défaut (sans précision) n'est accordée que par son nom, par le groupe `default` ou par `all` (RC-03).
+ */
+export type CapabilitySelector =
+  | { kind: 'capability'; method: string }
+  | { kind: 'group'; group: string; nature?: AccessNature | undefined }
+  | { kind: 'nature'; nature: AccessNature }
+  | { kind: 'all' };
+
+export interface AccessPermission {
+  grant: CapabilitySelector;
+  scope: AccessScope;
+  /**
+   * Règle explicite facultative : condition sur l'objet visé (langage des conditions des méthodes). La valeur
+   * `@moi` désigne le nom du compte courant. Sans objet visé, une permission à règle ne s'applique pas.
+   */
+  rule?: Condition | null | undefined;
+}
+
+export interface AccessAccount {
+  id: string;
+  name: string;
+  /** Faux : compte désactivé, ne peut plus être choisi ; ses attributions sont conservées. */
+  active: boolean;
+  note: string;
+  createdAt: string;
+  createdBy: string;
+  rev: number;
+}
+
+export interface AccessRole {
+  id: string;
+  name: string;
+  description: string;
+  permissions: AccessPermission[];
+  /** Préréglage d'origine, s'il a été copié d'un préréglage (information seulement). */
+  fromPreset: string | null;
+  createdAt: string;
+  rev: number;
+}
+
+export interface AccessAssignment {
+  id: string;
+  accountId: string;
+  roleId: string;
+  scope: AssignmentScope;
+  createdAt: string;
+  createdBy: string;
+}
+
+/** Préréglage : aide seulement, copié dans un rôle modifiable ; jamais appliqué tel quel. */
+export interface AccessPreset {
+  key: string;
+  name: string;
+  description: string;
+  permissions: AccessPermission[];
+}
+
+/** Entrée du catalogue des capacités, déduit de toutes les méthodes de l'API (RC-03). */
+export interface CapabilityEntry {
+  method: string;
+  /** Module qui déclare la méthode (clé de `API_MODULE_PARAMS`). */
+  module: string;
+  label: string;
+  nature: AccessNature;
+  group: string;
+  groupLabel: string;
+  /** Comment la portée est déterminée à partir des paramètres (texte lisible). */
+  scopeText: string;
+  /** `precise` : précisée par K ; `default` : règle par défaut (espace, écriture, permission explicite) ; `always` : toujours permise. */
+  status: 'precise' | 'default' | 'always';
+  /** Motif, pour une capacité toujours permise. */
+  alwaysReason?: string | undefined;
+}
+
+export interface AccessGroup {
+  key: string;
+  label: string;
+}
+
+/** Pourquoi une capacité est accordée : l'attribution, le rôle et la permission qui l'accordent. */
+export interface AccessGrantReason {
+  assignmentId: string;
+  roleId: string;
+  roleName: string;
+  permissionIndex: number;
+  /** Portée effective (intersection de la portée de l'attribution et de celle de la permission), en clair. */
+  scopeText: string;
+  ruleText: string | null;
+}
+
+export interface EffectiveCapability {
+  method: string;
+  label: string;
+  nature: AccessNature;
+  group: string;
+  status: CapabilityEntry['status'];
+  /** `always` : toujours permise ; `granted` : accordée pour la cible demandée ; `partial` : accordée ailleurs seulement ; `denied`. */
+  decision: 'always' | 'granted' | 'partial' | 'denied';
+  reasons: AccessGrantReason[];
+  explanation: string;
+}
+
+export interface EffectivePermissions {
+  account: { id: string; name: string; active: boolean } | null;
+  /** Cible de l'aperçu : tout l'espace ou un projet. */
+  target: { kind: 'workspace' } | { kind: 'project'; projectId: string; projectName: string };
+  capabilities: EffectiveCapability[];
+  counts: { always: number; granted: number; partial: number; denied: number };
+}
+
+export interface AccessStatus {
+  /** Vrai si l'espace est passé en équipe (refus par défaut appliqué). */
+  team: boolean;
+  enabledAt: string | null;
+  enabledBy: string | null;
+  /** Compte courant sur ce poste (mode équipe), sinon `null`. */
+  currentAccount: { id: string; name: string } | null;
+  /** Comptes actifs, pour le choix du compte (identifiant et nom seulement). */
+  selectableAccounts: { id: string; name: string }[];
+  /** Vrai si le compte courant peut gérer les comptes et les droits (ou mode individuel). */
+  canManage: boolean;
+  /** Limite du contrôle local, à afficher telle quelle. */
+  limitNotice: string;
+}
+
+/* --------------------------------------------------------------- Schémas */
+
+const name = z.string().trim().min(1).max(120);
+const key = z.string().trim().min(1).max(120);
+
+export const accessScopeSchema: z.ZodType<AccessScope> = z.union([
+  z.strictObject({ kind: z.literal('workspace') }),
+  z.strictObject({ kind: z.literal('project'), projectId: idSchema }),
+  z.strictObject({ kind: z.literal('type'), typeKey: key, projectId: idSchema.optional() }),
+  z.strictObject({ kind: z.literal('object'), objectId: idSchema }),
+]);
+
+export const assignmentScopeSchema: z.ZodType<AssignmentScope> = z.union([
+  z.strictObject({ kind: z.literal('workspace') }),
+  z.strictObject({ kind: z.literal('project'), projectId: idSchema }),
+]);
+
+export const capabilitySelectorSchema: z.ZodType<CapabilitySelector> = z.union([
+  z.strictObject({ kind: z.literal('capability'), method: z.string().min(1).max(120) }),
+  z.strictObject({ kind: z.literal('group'), group: key, nature: z.enum(ACCESS_NATURES).optional() }),
+  z.strictObject({ kind: z.literal('nature'), nature: z.enum(ACCESS_NATURES) }),
+  z.strictObject({ kind: z.literal('all') }),
+]);
+
+export const accessPermissionSchema: z.ZodType<AccessPermission> = z.strictObject({
+  grant: capabilitySelectorSchema,
+  scope: accessScopeSchema,
+  rule: ConditionSchema.nullable().optional(),
+});
+
+const permissions = z.array(accessPermissionSchema).max(500);
+
+export const accessParams = {
+  /** État du contrôle d'accès et compte courant sur ce poste (toujours permis). */
+  'access.status': noParams,
+  /** Passage en espace d'équipe (action explicite) : le compte courant devient le premier compte administrateur. */
+  'access.enableTeam': z.strictObject({ confirm: z.literal(true), accountName: name.optional() }),
+  /** Retour au mode individuel : comptes, rôles, attributions et historique conservés ; réactivable. */
+  'access.disableTeam': z.strictObject({ reason: z.string().trim().min(1).max(2000) }),
+  /** Choix du compte courant sur ce poste (toujours permis ; sans authentification locale, voir la limite). */
+  'access.selectAccount': z.strictObject({ accountId: idSchema }),
+  /** Quitte le compte courant sur ce poste (toujours permis). */
+  'access.leaveAccount': noParams,
+
+  'access.catalog': noParams,
+  'access.presets': noParams,
+
+  'access.accounts': noParams,
+  'access.createAccount': z.strictObject({ name, note: z.string().trim().max(2000).optional() }),
+  'access.updateAccount': z.strictObject({
+    id: idSchema,
+    rev: revSchema,
+    name: name.optional(),
+    note: z.string().trim().max(2000).optional(),
+    active: z.boolean().optional(),
+  }),
+
+  'access.roles': noParams,
+  /** Crée un rôle vide, copié d'un préréglage (`fromPreset`) ou d'un rôle existant (`fromRole`). */
+  'access.createRole': z.strictObject({
+    name,
+    description: z.string().trim().max(2000).optional(),
+    permissions: permissions.optional(),
+    fromPreset: key.optional(),
+    fromRole: idSchema.optional(),
+  }),
+  'access.updateRole': z.strictObject({
+    id: idSchema,
+    rev: revSchema,
+    name: name.optional(),
+    description: z.string().trim().max(2000).optional(),
+    permissions: permissions.optional(),
+  }),
+  /** Supprime un rôle qui n'est plus attribué (sinon CONFLICT : retirer d'abord les attributions). */
+  'access.deleteRole': z.strictObject({ id: idSchema, rev: revSchema }),
+
+  'access.assignments': noParams,
+  'access.assign': z.strictObject({ accountId: idSchema, roleId: idSchema, scope: assignmentScopeSchema }),
+  'access.unassign': z.strictObject({ id: idSchema }),
+
+  /** Aperçu des permissions effectives d'un compte, pour l'espace ou pour un projet, avec le « pourquoi ». */
+  'access.effective': z.strictObject({ accountId: idSchema, projectId: idSchema.optional() }),
+  /** Aperçu des permissions effectives du compte courant (toujours permis). */
+  'access.myPermissions': z.strictObject({ projectId: idSchema.optional() }).optional(),
+} as const;
+
+export interface AccessResults {
+  'access.status': AccessStatus;
+  'access.enableTeam': AccessStatus;
+  'access.disableTeam': AccessStatus;
+  'access.selectAccount': AccessStatus;
+  'access.leaveAccount': AccessStatus;
+  'access.catalog': { capabilities: CapabilityEntry[]; groups: AccessGroup[] };
+  'access.presets': AccessPreset[];
+  'access.accounts': AccessAccount[];
+  'access.createAccount': AccessAccount;
+  'access.updateAccount': AccessAccount;
+  'access.roles': AccessRole[];
+  'access.createRole': AccessRole;
+  'access.updateRole': AccessRole;
+  'access.deleteRole': null;
+  'access.assignments': AccessAssignment[];
+  'access.assign': AccessAssignment;
+  'access.unassign': null;
+  'access.effective': EffectivePermissions;
+  'access.myPermissions': EffectivePermissions;
+}
 
 export type AccessApi = ModuleApi<typeof accessParams, AccessResults>;
