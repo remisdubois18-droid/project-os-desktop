@@ -17,6 +17,10 @@ import {
   effectiveCapability,
   intersectScope,
   resolveTarget,
+  resolveCallTarget,
+  canDelegate,
+  heldPermissions,
+  scopeContains,
   type AccessState,
   type CallTarget,
   type TargetLookup,
@@ -196,5 +200,72 @@ describe('préréglages : aide seulement', () => {
     const obs = state([ACCESS_PRESETS.find((p) => p.key === 'observateur')!.permissions], [WS]);
     expect(check('items.list', { projectId: P1 }, obs).allowed).toBe(true);
     expect(check('items.update', { projectId: P1, objectId: 'x' }, obs).allowed).toBe(false);
+  });
+});
+
+describe('pas d’élévation de privilèges (relance 1)', () => {
+  const lookup = { item: (id: string) => (id === 'o1' ? { projectId: P1, typeKey: 'action', subject: { title: '', state: null, fields: {} } } : null) };
+  const del = (s: AccessState, grant: AccessPermission['grant'], scope: AccessPermission['scope'], rule: AccessPermission['rule'] = null) =>
+    canDelegate(heldPermissions(s, 'a'), { grant, scope, rule: rule ?? null }, RULES, lookup, names);
+
+  it('inclusion des portées : espace ⊇ projet ⊇ type du projet ⊇ objet du projet', () => {
+    expect(scopeContains(WS, { kind: 'object', objectId: 'o1' }, lookup)).toBe(true);
+    expect(scopeContains({ kind: 'project', projectId: P1 }, { kind: 'type', typeKey: 'action', projectId: P1 }, lookup)).toBe(true);
+    expect(scopeContains({ kind: 'project', projectId: P1 }, { kind: 'type', typeKey: 'action' }, lookup)).toBe(false);
+    expect(scopeContains({ kind: 'project', projectId: P1 }, { kind: 'object', objectId: 'o1' }, lookup)).toBe(true);
+    expect(scopeContains({ kind: 'project', projectId: P2 }, { kind: 'object', objectId: 'o1' }, lookup)).toBe(false);
+    expect(scopeContains({ kind: 'type', typeKey: 'action' }, { kind: 'object', objectId: 'o1' }, lookup)).toBe(true);
+    expect(scopeContains({ kind: 'project', projectId: P1 }, WS, lookup)).toBe(false);
+  });
+
+  it('on n’accorde que ce qu’on détient, sur la même portée ou plus étroite ; « toutes » seulement depuis tout l’espace', () => {
+    const s = state([[cap('items.create'), cap('access.assign')]], [{ kind: 'project', projectId: P1 }]);
+    expect(del(s, { kind: 'capability', method: 'items.create' }, { kind: 'project', projectId: P1 }).ok).toBe(true);
+    expect(del(s, { kind: 'capability', method: 'items.create' }, { kind: 'type', typeKey: 'action', projectId: P1 }).ok).toBe(true);
+    expect(del(s, { kind: 'capability', method: 'items.create' }, { kind: 'project', projectId: P2 }).ok).toBe(false);
+    expect(del(s, { kind: 'capability', method: 'items.create' }, WS).ok).toBe(false);
+    expect(del(s, { kind: 'capability', method: 'items.delete' }, { kind: 'project', projectId: P1 }).ok).toBe(false);
+    const all = state([[{ grant: { kind: 'all' }, scope: WS }]], [{ kind: 'project', projectId: P1 }]);
+    expect(del(all, { kind: 'all' }, { kind: 'project', projectId: P1 }).ok).toBe(false);
+    expect(del(all, { kind: 'capability', method: 'items.delete' }, { kind: 'project', projectId: P1 }).ok).toBe(true);
+    const admin = state([[{ grant: { kind: 'all' }, scope: WS }]], [WS]);
+    expect(del(admin, { kind: 'all' }, WS).ok).toBe(true);
+    expect(del(admin, { kind: 'group', group: 'default' }, WS).ok).toBe(true);
+    expect(del(s, { kind: 'group', group: 'default' }, { kind: 'project', projectId: P1 }).ok).toBe(false);
+  });
+
+  it('groupes et natures : chaque capacité couverte doit être détenue ; règle : détenue sans règle ou avec la même', () => {
+    const reads = state([[{ grant: { kind: 'nature', nature: 'read' }, scope: WS }]], [WS]);
+    expect(del(reads, { kind: 'group', group: 'items', nature: 'read' }, WS).ok).toBe(true);
+    const r = del(reads, { kind: 'group', group: 'items' }, WS);
+    expect(r.ok).toBe(false);
+    expect(r.message).toMatch(/manque notamment : « Créer un objet »/);
+    const mine = { op: 'eq', field: 'responsable', value: '@moi' } as const;
+    const conditional = state([[cap('items.update', WS, mine)]], [WS]);
+    expect(del(conditional, { kind: 'capability', method: 'items.update' }, WS, mine).ok).toBe(true);
+    expect(del(conditional, { kind: 'capability', method: 'items.update' }, WS).ok).toBe(false);
+    expect(del(state([[cap('items.update')]], [WS]), { kind: 'capability', method: 'items.update' }, WS, mine).ok).toBe(true);
+  });
+});
+
+describe('cible : crochet de module (K-3) et chemins de fichiers', () => {
+  const ID = '01990000-0000-7000-8000-000000000001';
+  const lookup: TargetLookup = {
+    item: (id) => (id === ID ? { projectId: P1, typeKey: 'action', subject: { title: '', state: null, fields: {} } } : null),
+    isProject: (id) => id === P1 || id === P2,
+    projectOfEntity: () => null,
+    moduleTarget: (method, params) => ((params as { id: string }).id === 'sub' ? { projectId: P2 } : (params as { id: string }).id === 'tpl' ? { projectId: null } : undefined),
+  };
+  it('le module est consulté seulement si la résolution ordinaire n’aboutit pas', () => {
+    const rule = RULES.get('meetings.removeAgendaPoint')!.target;
+    expect(resolveCallTarget(rule, 'meetings.removeAgendaPoint', { id: 'sub' }, lookup)).toEqual({ projectId: P2 });
+    expect(resolveCallTarget(rule, 'meetings.removeAgendaPoint', { id: 'tpl' }, lookup)).toEqual(WORKSPACE_TARGET);
+    expect(resolveCallTarget(rule, 'meetings.removeAgendaPoint', { id: 'zz' }, lookup)).toMatchObject({ projectId: null, unresolved: 'zz' });
+    expect(resolveCallTarget(rule, 'meetings.removeAgendaPoint', { id: ID }, lookup)).toMatchObject({ projectId: P1, objectId: ID });
+  });
+  it('fichier : projet de l’élément du chemin, sinon espace', () => {
+    const rule = RULES.get('shell.openPath')!.target;
+    expect(resolveTarget(rule, { path: `/ws/files/documents/${ID}/a.docx` }, lookup)).toMatchObject({ projectId: P1, objectId: ID });
+    expect(resolveTarget(rule, { path: 'C:\\ws\\files\\documents\\modeles\\m.docx' }, lookup)).toEqual(WORKSPACE_TARGET);
   });
 });

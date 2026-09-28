@@ -107,8 +107,8 @@ describe('espace d’équipe', () => {
     await forbidden(app.call('projects.create', { name: 'Gamma', methodKey: 'builtin.simple' }));
     await forbidden(app.call('access.accounts'));
     await forbidden(app.call('access.enableTeam', { confirm: true }));
-    // Listes utiles à tous : accordées ; lecture d'un autre projet : refusée.
-    expect((await app.call('projects.list')).map((p) => p.name).sort()).toEqual(['Alpha', 'Bêta']);
+    // Listes utiles à tous : accordées ; la liste des projets ne montre que ceux que Bob peut lire (K-4).
+    expect((await app.call('projects.list')).map((p) => p.name)).toEqual(['Alpha']);
     await app.call('methods.list');
     await app.call('items.list', { projectId: alpha.id });
     await forbidden(app.call('items.list', { projectId: beta.id }));

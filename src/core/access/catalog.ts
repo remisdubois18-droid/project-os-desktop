@@ -95,8 +95,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'shell.chooseDirectory': always('Choisir un dossier', 'workspace', POSTE),
   'shell.chooseFile': always('Choisir un fichier', 'workspace', POSTE),
   'shell.chooseSaveFile': always('Choisir un fichier à enregistrer', 'workspace', POSTE),
-  'shell.openPath': r('Ouvrir un fichier de l’espace', 'files', WS, { anyScope: true }),
-  'shell.showItemInFolder': r('Montrer un fichier de l’espace', 'files', WS, { anyScope: true }),
+  'shell.openPath': r('Ouvrir un fichier de l’espace', 'files', { kind: 'path', param: 'path' }, { anyScope: true }),
+  'shell.showItemInFolder': r('Montrer un fichier de l’espace', 'files', { kind: 'path', param: 'path' }, { anyScope: true }),
 
   /* ---------------------------------------------------------------- Méthodes */
   'methods.list': r('Lister les méthodes', 'methods', WS, { anyScope: true }),
@@ -301,8 +301,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'access.updateRole': a('Modifier un rôle', 'access'),
   'access.deleteRole': a('Supprimer un rôle', 'access'),
   'access.assignments': a('Lister les attributions', 'access'),
-  'access.assign': a('Attribuer un rôle', 'access'),
-  'access.unassign': a('Retirer une attribution', 'access'),
+  'access.assign': { ...a('Attribuer un rôle', 'access'), target: optProject('scope.projectId') },
+  'access.unassign': { ...a('Retirer une attribution', 'access'), target: entity() },
   'access.effective': a('Voir les permissions effectives d’un compte', 'access'),
 };
 
