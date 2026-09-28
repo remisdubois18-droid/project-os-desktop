@@ -825,3 +825,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01UnWoJYLSTHgx6CiYivXSaP`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T19:06:36.936578670Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1920-M — Relance 5 de M intégrée ; relance 6 (dernière) de la mission 2
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : relance 5 intégrée (fusion `50845c8`, revue `revues/2026-09-28-moment-C-mission2r5-M.md`, aucune réserve) ;
+  suites facultatives M2R5-M-1, M2R5-M-2, M2R5-M-4, M2R5-M-5 ; bilan de la mission 2 pour la clôture. Base : `2547e48`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_0147Wu1uzM3pMRfpSZf7rE1s`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T19:18:50.267968403Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.

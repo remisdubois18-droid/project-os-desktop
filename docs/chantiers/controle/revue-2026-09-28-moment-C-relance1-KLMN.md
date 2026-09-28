@@ -258,6 +258,15 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   la trace, accord d'envoi non consommé) ; M2R4-M-2 fait (mutations PF, PM, PO détectées par M, quatre causes vérifiées) ;
   70 essais conformes ; 20 mutations sur 20 détectées (17 par M) ; aucun chevauchement ; `npm run verify` vert sur la
   fusion avec `77a86ae` (1 197 tests, 60 e2e). **Intégré** `50845c8`. Informations M2R5-M-1 à M2R5-M-5 (suites facultatives).
+- **L** (relance 3 de la mission 2, tête `3b76bcc`) : revue `revues/2026-09-28-moment-C-mission2r3-L.md` : « à corriger
+  avant intégration » ; M2R2-L-1 à M2R2-L-10 corrigés et prouvés pour les cas cités (100 essais précédents conformes,
+  22 « DÉFAUT » inversés ; `.odt`, `.odp`, `.ods` de 148 Ko refusés en moins d'une seconde ; aperçu `.xlsx` 1,0 s au lieu
+  de 63 s ; aucun motif quadratique parmi 116 expressions) ; 117 mutations sur 137 détectées ; aucun chevauchement ;
+  `npm run verify` vert sur la fusion avec `1d555e6` (1 379 tests, 60 e2e). À corriger : M2R3-L-1 (parties binaires
+  `openxmlformats` lues comme XML : classeur ordinaire refusé, régression du DOCX intégré), M2R3-L-2 (exclusion des
+  images avant les autres règles, casse Unicode : feuille lue par L soustraite au détecteur), M2R3-L-3 (macros,
+  objets incorporés, ActiveX repérés par le seul nom de dossier ; préexistant pour le DOCX, EC-31). Écart ouvert :
+  EC-49 (bornes génériques de lecture, préexistant, responsable L).
 
 ## Non vérifié
 
