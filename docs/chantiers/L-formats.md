@@ -832,3 +832,56 @@ séparé (non remesuré par L).
   (M2R5-L-3), tests de la borne du rendu par adaptateur (M2R5-L-6).
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `4573171`).
 
+
+### 2026-09-28T22:25Z — Relance 6 de la mission 2 : compte rendu
+
+**Préalable : commit `3f852ac`, poussé avant le reste.** Fichiers : `src/core/documents/active-content.ts`,
+`src/backend/modules/documents/package.ts` (la seule ligne `isRelsPart`), `tests/unit/formats-robustesse-5.test.ts`.
+- **M2R5-L-1** : `[^/]*\.rels` dans `RELS_PART` et `isRelsPart` : `_rels/.rels` redevient une partie de relations.
+  Tests : ressource externe (`attachedTemplate`, `TargetMode="External"`) et objet OLE interne désignés depuis
+  `_rels/.rels` puis `_RELS/.rels` (DOCX) : signalés ; témoin sans ces relations : rien ; `isRelsPart` direct.
+- **M2R5-L-5** : cas `_Rels/` ajouté au test de M2R4-L-1 (DOCX).
+- Vérifié sur `3f852ac` seul (copie de travail séparée) : typage, 13 fichiers `tests/unit/formats*` (312 tests) : conformes.
+
+**Suite d'EC-49 : commit suivant.** Fichiers : `src/backend/modules/documents/{package,docx,odt,pptx,xlsx}.ts`,
+`src/core/documents/wordml.ts`, `src/core/documents/odf.ts`, `src/core/presentations/drawingml.ts`,
+`src/core/spreadsheets/xlsx-template.ts`, `src/core/formats/documents.ts`, `docs/formats/MATRICE.md` (régénérée),
+`tests/unit/formats-robustesse-6.test.ts` (message et modèle de l'essai (d)), `tests/unit/formats-robustesse-7.test.ts`
+(nouveau), cette fiche.
+- **M2R5-L-2** : `looksLikeXml` retiré ; `checkNodeBudget` compte **toutes** les entrées du paquet (octets, UTF-16 majoré
+  par ses octets nuls). Tests : DOCX précédé de 64 fins de ligne, de 64 blancs et un caractère, d'un caractère ; trois
+  en-têtes précédés de 64 blancs (total) ; ODT précédé de 64 fins de ligne ; partie UTF-16 avec marque d'ordre (témoin
+  UTF-16 ordinaire lu) ; ODT de liste précédé de 64 fins de ligne (borne du rendu).
+- **M2R5-L-3, M2R5-L-4** : `checkRenderBudget` (estimation) retiré ; **compteur du rendu réel** `RenderBudget`
+  (`wordml.ts`), commun aux quatre moteurs (DOCX, ODF, DrawingML, classeurs XLSX) : texte produit (valeurs insérées,
+  lignes de liste clonées, texte fixe des lignes ajoutées d'un classeur) au plus **50 000 000** de caractères, nœuds
+  produits au plus **4 000 000** ; refus français dès le dépassement. Un paragraphe examiné pour ses emplacements est
+  borné à **2 000 000** de caractères (`checkParagraphChars`, refus avant le découpage caractère par caractère ; la
+  troncature ODF à 1 000 000 des textes lus est inchangée). Borne de cellules alignée dans la déclaration des classeurs :
+  environ 6 nœuds par cellule remplie, soit environ 300 000 cellules par feuille et 650 000 par classeur (XLSX).
+- **M2R5-L-6** : un essai de la borne par adaptateur : DOCX et PPTX (ligne de 1 800 000 caractères × 150 : refusée ;
+  10 : faite), XLSX (100 cellules de 32 000 caractères × 100 : refusée ; 5 : faite), ODT (valeurs répétées, et l'essai
+  (d) existant).
+- Bombes de la revue : 2 000 000 de `{{projet}}` dans un paragraphe (valeur de 200 caractères) : refusé à l'inspection
+  en 0,1 s ; en vingt paragraphes : refusé au rendu par le texte (200 caractères) ou par les nœuds produits
+  (20 caractères). Plausibles acceptés : DOCX de plus de 2 Mo de XML avec 500 lignes, et registre de 5 000 lignes à
+  titres de 1 000 caractères ; XLSX de 125 000 cellules stylées avec 400 lignes ; classeur de 300 000 cellules remplies
+  lu (340 000 : refusé par le budget d'une partie) ; `Candy.otp` réel avec 2 000 lignes dans le modèle de rendu.
+- Mutations rejouées par L (fichier restauré après chacune) : `[^/]+` remis dans `RELS_PART`, puis dans `isRelsPart` ;
+  W2 (`_rels|_RELS` sans drapeau) ; parties sautées selon leur début (trois variantes, dont UTF-16) ; borne de ligne
+  retirée du DOCX, du PPTX, de l'ODT ; texte fixe du XLSX non compté ; valeurs ODT non comptées ; nœuds d'un contrôle
+  DOCX non comptés ; valeurs DOCX non comptées ; borne de texte × 100 ; borne de paragraphe retirée ; borne de texte à
+  500 000 et de nœuds à 100 000 (faux refus) : **toutes détectées**.
+
+**Vérifié** : `npx tsc -p tsconfig.node.json --noEmit` ; `npm run formats:matrice` ; `tests/unit/formats-reels.test.ts`
+(LibreOffice présent) : 41 tests conformes ; `npm run verify` : sortie 0, 123 fichiers (1 ignoré), **1 477 tests**
+(4 ignorés), e2e **61** (1 ignoré). Dépendances inchangées : `npm run licenses` non requis.
+
+**Limites** : un refus du rendu examine chaque caractère produit : une bombe de texte est refusée en 15 s environ
+(DOCX, PPTX, machine de la session) ; mémoire mesurée dans le processus de test (bombe en vingt paragraphes : tas
+d'environ 950 Mo au refus), pas en processus séparé plafonné. Le budget de nœuds compte aussi les parties binaires
+(images, médias) : un média de plusieurs centaines de Mo pourrait l'atteindre ; la taille du fichier est bornée à 50 Mo.
+
+**Non vérifié** : ouverture réelle dans Word, Excel, PowerPoint, Calc, Impress (recette).
+
+**Questions** : aucune.
