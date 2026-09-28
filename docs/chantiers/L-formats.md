@@ -386,3 +386,10 @@ de métadonnées reste comptée comme contenu actif non vérifiable (confirmatio
 
 **Questions** : L-5 `en attente d'une réponse` ; L-1, L-3, L-4 répondues ; L-2 traitée. Mission 2 non commencée
 (attendue après l'intégration).
+
+## Relance 3
+
+### 2026-09-28T11:37Z — LIV-20260928-1145-L reçu
+- **LIV-20260928-1145-L reçu** le 2026-09-28 à 11:37Z (relance 3, moment C de la relance 2, tête `7c0d97e`).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `55974b3`, M et K intégrés).
+- Reste à faire : R2-L-1, mineurs R2-L-2 à R2-L-6, `CONNECTORS_FORMATS`, destination d'export (R3-K-2).
