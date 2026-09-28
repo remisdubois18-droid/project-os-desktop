@@ -427,3 +427,36 @@ describe('élargissement jugé sur la version en service (M2R1-N-1 ; MQ2, MQ5)',
     expect(widenedOrigins(null, next, null)).toEqual([]);
   });
 });
+
+describe('message de durée : pause non mesurée et mesure perdue (M2R3-N-3)', () => {
+  it('U8 : pause mesurée puis pause non mesurée → message neutre ; U9 : absence passagère lue hors sondage → pas « perdue »', async () => {
+    const { PausableDeadline } = await import('../../src/main/extension-host/deadline');
+    vi.useFakeTimers();
+    try {
+      const kinds: string[] = [];
+      let cpu: number | null = 0;
+      let now = 0;
+      const u8 = new PausableDeadline(1000, (k) => kinds.push(k), () => cpu, () => now, 50);
+      u8.start();
+      u8.pause()();
+      cpu = null;
+      u8.pause();
+      now = 1000;
+      vi.advanceTimersByTime(1000);
+      cpu = 0;
+      now = 0;
+      const u9 = new PausableDeadline(1000, (k) => kinds.push(k), () => cpu, () => now, 50);
+      u9.start();
+      const resume = u9.pause();
+      cpu = null;
+      expect(u9.remainingMs()).toBe(-Infinity);
+      cpu = 0.1;
+      resume();
+      now = 900;
+      vi.advanceTimersByTime(900);
+      expect(kinds).toEqual(['elapsed', 'paused']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
