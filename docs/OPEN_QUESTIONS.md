@@ -42,3 +42,16 @@ Un agent peut instruire ces sujets avec preuves et recommandations. Il ne doit p
 | Synchronisation avec les systèmes externes | Fichiers et outils (R-18) ; outils prioritaires à préciser (R-26) | `conception/FOURNISSEURS.md` |
 | Formats documentaires | Tous les formats des suites Microsoft et LibreOffice : importer, prévisualiser, générer, exporter (R-02) ; inventaire à valider (R-20) | `conception/FORMATS.md` |
 | Nom définitif, signature, mise à jour | Nom provisoire et mises à jour manuelles confirmés (R-05) ; nom final et signature à préciser (R-24) | `coordination/REGISTRE_DECISIONS.md` |
+
+## Suivi au 2026-09-28 (réponses du propriétaire du matin)
+
+| Sujet | Avancement | Référence |
+|---|---|---|
+| Périmètre de la version distribuable | **Validé** : les 42 cas d'usage vérifiés avant diffusion ; versions de travail pour recette permises (R-30) | `DELIVERY_PLAN.md` |
+| Rôles et permissions | **Décidé** : rôles et permissions personnalisables sans liste fermée, catalogue de capacités, portées espace/projet/objet, refus par défaut, audit (R-21) ; exploitation du cloud encore ouverte (R-22) | `conception/COLLABORATION.md` |
+| Confidentialité et conservation des enregistrements | Transcription locale et externe au choix (R-23) ; accord avant enregistrement ou envoi externe et durée de conservation encore ouverts (R-31) | `conception/FOURNISSEURS.md` §4.2 |
+| Synchronisation avec les systèmes externes | **Décidé** : plateforme extensible et catalogue de connecteurs, toutes familles d'outils ; aucun connecteur non testé affiché fonctionnel (R-26) | `conception/FOURNISSEURS.md` §4.1 |
+| Fournisseurs d'IA | **Décidé** : les plus connus, local et adaptateur générique ; liste révisable, modèles non figés (R-27) | `conception/FOURNISSEURS.md` §4.3 |
+| Formats documentaires | **Décidé** : inventaire validé, produits hors suites inclus (R-20) | `conception/FORMATS.md` |
+| Extensions exécutables | **Décidé par délégation** : octroi administrateur puis utilisateur, signature vérifiée, écritures par le noyau (R-29) | `conception/EXTENSIONS_CODE.md` §3.2 |
+| Nom définitif, signature, licence | Ouverts (R-24, R-25) | `coordination/REGISTRE_DECISIONS.md` |

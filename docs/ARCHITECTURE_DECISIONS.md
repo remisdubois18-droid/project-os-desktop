@@ -71,6 +71,10 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   événement sont dans la même transaction. Mécanisme générique de propositions (réunion, import, IA) : un objet
   officiel n'est créé qu'à l'acceptation explicite, avec provenance (`validatedBy`, `validatedAt`, `modified`).
 - Conséquences : D-08 et UC-33/35/37 reposent sur le noyau, pas sur chaque module.
+- Précision (2026-09-28, résolution technique RC-01, `coordination/REGISTRE_DECISIONS.md`) : le mécanisme de propositions
+  est **disponible** ; il est **obligatoire pour les sorties d'IA** (D-08). Les écritures des connecteurs, imports,
+  extensions et automatismes non IA sont autorisées par permission et politique explicites, exécutées par le noyau,
+  tracées dans le même historique, réversibles quand c'est possible, opérations sensibles confirmées.
 
 ## ADR-0006 — Identifiants UUID v7 et références lisibles par projet
 

@@ -1,18 +1,28 @@
 # Fournisseurs remplaçables — connecteurs vers des outils, audio et transcription, assistants IA (R-04, R-18, R-19)
 
-Tenu par la coordination. Créé le 2026-09-27. Sources : `docs/coordination/reponses/REP-20260927-2150-R-04.md`,
-`REP-20260927-2150-R-18.md`, `REP-20260927-2150-R-19.md`. **Rien de ce document n'est implémenté** au-delà de l'état
-décrit en section 2. Aucun fournisseur n'est choisi.
+Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28. Sources : `docs/coordination/reponses/REP-20260927-2150-R-04.md`,
+`REP-20260927-2150-R-18.md`, `REP-20260927-2150-R-19.md`, puis `REP-20260928-0615-R-23.md` (partielle),
+`REP-20260928-0615-R-26.md`, `REP-20260928-0615-R-27.md`. **Rien de ce document n'est implémenté** au-delà de l'état
+décrit en section 2. Aucun fournisseur n'est imposé ; la liste de la section 4.3 est une liste d'intégration révisable.
 
 ## 1. Besoins confirmés par le propriétaire
 
-- **R-18** : connecteurs **par fichiers et** connexions à des **outils** ; architecture extensible. **À préciser**
-  (R-26) : outils prioritaires, comptes, données échangées.
-- **R-04** : engager l'**audio et la transcription**. **À préciser** (R-23) : moteur, local ou externe, consentement,
-  conservation, confidentialité. Ne pas figer un fournisseur.
+- **R-18** : connecteurs **par fichiers et** connexions à des **outils** ; architecture extensible. **Précisé le
+  2026-09-28 (R-26)** : « tous » = **plateforme extensible et catalogue de connecteurs** couvrant toutes les familles
+  d'outils, standards et modules ajoutables **sans modifier le cœur** ; catalogue initial concret (messagerie,
+  agendas, fichiers, connaissance, gestion de projet, développement) à capacités explicites (import, export,
+  synchronisation, conflits, authentification selon les API) ; ajouter un outil reste possible ; comptes choisis dans
+  l'application ; aucun identifiant nécessaire pour concevoir et tester (serveurs simulés) ; **un connecteur non testé
+  n'est jamais affiché fonctionnel**.
+- **R-04** : engager l'**audio et la transcription**. Ne pas figer un fournisseur. **Précisé partiellement le
+  2026-09-28 (R-23)** : transcription **locale et externe, au choix** ; moteurs substituables et réglages de
+  confidentialité. **Encore en clarification, non confirmés** : accord avant enregistrement et avant envoi externe ;
+  durée de conservation.
 - **R-19** : application **complète sans IA obligatoire** ; assistants **facultatifs**, intégration « prête à
-  brancher », **fournisseur choisi par l'utilisateur**. **À préciser** (R-27) : fournisseurs et conditions
-  d'intégration.
+  brancher », **fournisseur choisi par l'utilisateur**. **Précisé le 2026-09-28 (R-27)** : « les plus connus » ; aucune
+  version de modèle figée (liste dynamique si possible, saisie explicite en complément, matrice de capacités) ; réglage
+  du fournisseur et du modèle, test de connexion, clés dans le coffre du poste, données envoyées explicites, coûts et
+  limites présentés ; aucune dépendance du produit à l'IA.
 - Principes conservés : aucune dépendance obligatoire à un serveur, un cloud, un abonnement ou une IA pour les
   fonctions essentielles (D-07, D-08) ; toute proposition qui modifie l'état officiel exige une validation humaine.
 
@@ -37,33 +47,109 @@ décrit en section 2. Aucun fournisseur n'est choisi.
   l'écran le dit avant activation ; rien n'est envoyé sans consentement.
 - **Comptes et secrets** : identifiants des services externes gardés dans le coffre du système (jamais dans l'espace
   ni dans le dépôt), par utilisateur.
-- **Validation humaine** : un fournisseur produit des propositions (actions, décisions, comptes rendus, valeurs), jamais
-  des écritures directes dans l'état officiel.
+- **Écritures dans l'état officiel : deux régimes distincts** (résolution technique de cohérence du 2026-09-28,
+  section 3.1) — les sorties d'IA restent des propositions validées par un humain (D-08) ; les connecteurs et
+  automatismes non IA agissent par permission et politique explicites, via le noyau.
+
+### 3.1 Portée de D-08 et régime des écritures (résolution technique de cohérence, 2026-09-28)
+
+La version du 2026-09-27 de ce document appliquait « uniquement des propositions validées humainement » à toute
+écriture d'un fournisseur. C'était une généralisation de D-08 au-delà de sa portée ; elle aurait limité des
+connecteurs, imports et automatismes explicitement configurés par l'utilisateur. Relecture de la portée exacte :
+
+- **D-08** : « Toute proposition **IA** qui modifie l'état officiel exige validation humaine ». **ADR-0005** met à
+  disposition un mécanisme générique de propositions (réunion, import, IA) ; il ne rend pas ce mécanisme obligatoire
+  pour toute écriture. Les connecteurs par fichiers actuels (UC-39) écrivent déjà après analyse et confirmation de
+  l'utilisateur, via le noyau, avec historique.
+- **Sorties d'IA** (assistants, transcription résumée, extraction automatique d'actions) : **propositions** soumises
+  à validation humaine, source et auteur de la validation conservés (D-08, inchangé).
+- **Connecteurs, imports et automatismes non IA configurés par l'utilisateur** : **actions autorisées** par une
+  permission (catalogue R-21) et une **politique explicite** de la connexion (sens, système maître par champ, types
+  d'objets et champs concernés, fréquence) ; exécutées **par le noyau** (mêmes contrôles de droits, de révision et de
+  validation de la méthode qu'une saisie), **tracées** dans l'historique avec le connecteur et le compte,
+  **réversibles quand c'est possible** (lot annulable, copie de la version précédente d'un fichier), et avec
+  **confirmation des opérations sensibles** (suppressions, écrasement d'une valeur modifiée des deux côtés, envoi de
+  données hors du poste pour la première fois, élargissement du périmètre).
+- Aucune interdiction métier n'est ajoutée : un utilisateur peut aussi choisir, pour un connecteur, de passer par des
+  propositions à valider ; c'est une option de la politique, pas une règle.
 
 ## 4. Par capacité
 
-**Connecteurs d'outils (R-18)** : même moteur que les connecteurs par fichiers (correspondances, maître par champ,
-conflits, reprise), avec un transport réseau par outil. Familles envisagées, à prioriser par R-26 : agendas et
-messageries, outils de gestion de tâches et de projets, stockage de documents, annuaires.
+### 4.1 Connecteurs d'outils (R-18, R-26)
 
-**Audio et transcription (R-04)** : enregistrement local facultatif et visible (UC-30), consentement des participants
-recueilli et tracé, durée de conservation réglable (aucune purge sans choix explicite, cohérent avec R-14),
-transcription par un fournisseur choisi : moteur local (sans envoi) ou service externe (avec envoi annoncé).
-Candidats à évaluer (licences, taille des modèles, qualité en français) sans en figer aucun.
+Même moteur que les connecteurs par fichiers (correspondances, maître par champ, conflits tranchés, analyse sans
+écriture, reprise), avec un **transport** par connecteur. Un connecteur est un **module ajoutable** (fourni avec
+l'application ou par une extension exécutable, `EXTENSIONS_CODE.md`) qui déclare ses capacités ; le cœur ne change
+pas pour en ajouter un.
 
-**Assistants IA (R-19)** : assistants Projet, Réunion, Administration (UC-41), désactivés par défaut, réponses
-sourcées quand c'est possible, fournisseur local ou externe choisi par l'utilisateur ; propositions soumises à
-validation (D-08).
+**Capacités déclarées par connecteur** : import ; export ; synchronisation (sens, maître par champ) ; détection et
+arbitrage des conflits ; authentification (aucune, identifiant et mot de passe d'application, jeton, OAuth 2.0 selon
+l'API) ; objets échangés (messages, événements, fichiers, pages, tâches, tickets…) ; limites (quotas, pagination).
+
+**État affiché** (jamais « fonctionnel » sans test) : `conçu` → `testé sur serveur simulé` (test automatisé du dépôt)
+→ `vérifié sur un compte réel` (recette consignée). Seul un connecteur au moins testé sur serveur simulé peut être
+activé ; l'écran montre l'état.
+
+**Catalogue initial proposé** (concrétisation révisable ; standards d'abord, puis API d'outils répandus) :
+
+| Famille | Par standard (priorité) | Outils répandus (API propre, ensuite) | Objets |
+|---|---|---|---|
+| Messagerie | IMAP, SMTP | Microsoft 365 (Graph), Gmail | messages → actions, décisions, pièces |
+| Agendas | CalDAV, iCalendar (ICS, déjà en export) | Microsoft 365 (Graph), Google Agenda | réunions, échéances, jalons |
+| Fichiers | WebDAV (dont Nextcloud) | OneDrive, SharePoint, Google Drive, Dropbox | documents et pièces, versions |
+| Connaissance | — | Confluence, Notion, wikis à API | pages ↔ documents, comptes rendus |
+| Gestion de projet | CSV, XLSX (déjà en place) | Jira, Trello, Planner, GitLab et GitHub (tickets) | tâches, jalons, statuts |
+| Développement | Git (dépôts) | GitHub, GitLab | tickets, demandes de fusion, versions |
+| Contacts, annuaires | CardDAV, LDAP | Microsoft 365, Google | personnes, ressources (avec R-21) |
+
+Le catalogue est une liste de départ, pas une limite ; son ordre de réalisation est fixé par le chantier au lot P2,
+standards d'abord (un standard couvre plusieurs outils). Pour la sortie (R-30) : plateforme extensible et catalogue
+initial **vérifié**, pas l'ensemble des outils existants.
+
+### 4.2 Audio et transcription (R-04, R-23 partielle)
+
+Enregistrement local facultatif et visible (UC-30) ; transcription par un **moteur substituable** choisi par
+l'utilisateur : **local** (sans envoi) **ou externe** (avec envoi annoncé), confirmé le 2026-09-28. Contrat commun
+aux moteurs (audio en entrée, segments horodatés, langue, locuteurs si disponibles, erreurs, données envoyées
+déclarées). **Réglages de confidentialité** : moteur, envoi externe autorisé ou non, accord requis, durée de
+conservation de l'audio et de la transcription. Tant que l'accord et la conservation ne sont pas décidés (R-23, en
+clarification) : valeurs par défaut les plus prudentes (rien d'enregistré ni d'envoyé sans action explicite, aucune
+suppression automatique, cohérent avec R-14) et aucune règle présentée comme une décision du propriétaire. Candidats à
+évaluer (licences, taille des modèles, qualité en français) sans en figer aucun. Le résumé ou l'extraction d'actions
+par une IA produisent des propositions (D-08).
+
+### 4.3 Assistants IA (R-19, R-27)
+
+Assistants Projet, Réunion, Administration (UC-41), **désactivés par défaut**, réponses sourcées quand c'est
+possible ; leurs sorties qui modifieraient l'état officiel sont des **propositions validées** (D-08).
+
+**Liste d'intégration** (concrétisation technique révisable, 2026-09-28) : OpenAI, Anthropic Claude, Google Gemini,
+Mistral, Microsoft Azure/Foundry, xAI/Grok, DeepSeek ; en local : Ollama, LM Studio ; **adaptateur générique** pour
+toute API compatible.
+
+- **Adaptateurs par protocole** : API compatible OpenAI (couvre aussi les points d'accès compatibles déclarés par
+  Mistral, xAI, DeepSeek, Ollama, LM Studio et d'autres, à vérifier par fournisseur), API Anthropic, API Gemini, API
+  Azure ; chaque fournisseur est une **description** (point d'accès, authentification, liste des modèles, capacités),
+  pas du code dans le cœur.
+- **Modèles jamais figés** : liste lue auprès du fournisseur quand son API le permet, saisie explicite en complément ;
+  **matrice de capacités** par modèle (texte, entrées d'images ou de sons, appels d'outils, contexte, sorties
+  structurées), déclarée ou mesurée, jamais supposée.
+- **Réglages** : fournisseur, modèle, **test de connexion**, clés dans le **coffre du poste** (jamais dans l'espace ni
+  le dépôt), **données envoyées** affichées avant l'envoi, **coûts et limites** présentés à partir des informations du
+  fournisseur ou saisis (jamais inventés ; « inconnu » si non disponible).
+- **Tests** : serveurs simulés par protocole, sans clé réelle ; un fournisseur est « vérifié » seulement après une
+  recette avec un compte réel fourni par l'utilisateur.
+- Documentation de référence transmise par le propriétaire : voir `REP-20260928-0615-R-27.md`.
 
 ## 5. Plan de livraison proposé (sans date)
 
 | Lot | Contenu | Précondition |
 |---|---|---|
-| P1 | Contrats de capacités et registre de fournisseurs ; coffre des secrets ; écran de choix et de consentement | ce document |
-| P2 | Connecteurs d'outils : transport réseau, premier outil désigné | P1 ; R-26 |
-| P3 | Audio : enregistrement local, consentement, conservation | P1 ; R-23 pour le consentement et la conservation |
-| P4 | Transcription : un fournisseur local et un fournisseur externe, interchangeables | P3 ; R-23 |
-| P5 | Assistants : contrat, un fournisseur local et un externe, propositions validées | P1 ; R-27 |
+| P1 | Contrats de capacités et registre de fournisseurs ; coffre des secrets ; politique et permissions des écritures (section 3.1) ; écran de choix et de consentement | ce document |
+| P2 | Connecteurs d'outils : transport réseau, serveurs simulés de test, premiers connecteurs du catalogue (standards d'abord) | P1 (R-26 répondue) |
+| P3 | Audio : enregistrement local, réglages de confidentialité (valeurs d'accord et de conservation ouvertes) | P1 ; R-23 pour les valeurs définitives |
+| P4 | Transcription : un moteur local et un moteur externe, substituables | P3 (choix du moteur confirmé, R-23) |
+| P5 | Assistants : contrat, adaptateurs par protocole, liste de modèles, test de connexion, matrice de capacités, propositions validées | P1 (R-27 répondue) |
 
-**Relance nécessaire** : un chantier « Fournisseurs » (P1), puis un chantier par capacité selon les précisions reçues.
-Aucun de ces lots n'est commencé au 2026-09-27.
+**Relance nécessaire** : chantier « Fournisseurs » (P1, puis P2 et P5 ; P3 et P4 avec des valeurs prudentes par
+défaut). Aucun de ces lots n'est commencé au 2026-09-28.
