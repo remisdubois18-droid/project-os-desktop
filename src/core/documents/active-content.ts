@@ -17,6 +17,8 @@ export interface PackagePart {
 }
 
 const HYPERLINK = /\/relationships\/hyperlink$/;
+/** Partie de relations au sens de l'OPC : `*.rels` dans un dossier `_rels/`. */
+const RELS_PART = /(^|\/)_rels\/[^/]+\.rels$/i;
 const TYPE_LABELS: [RegExp, string][] = [
   [/\/attachedTemplate$/, 'modèle attaché'],
   [/\/oleObject$/, 'objet lié'],
@@ -109,11 +111,13 @@ export function findActiveContent(parts: PackagePart[]): string[] {
   for (const n of names.filter((x) => /^xl\/model\//i.test(x))) add(`Modèle de données (${n}) : il peut se connecter à des sources de données externes.`);
   // Contenu des parties XML transmises (relance 1 de la mission 2, M2-L-3 et M2-L-4) : repéré sur le contenu, quel que
   // soit le nom de la partie (une feuille ou une liaison peut être rangée ailleurs que sous son nom usuel).
-  for (const p of parts.filter((x) => (x.text !== undefined || x.error !== undefined) && !/\.rels$/i.test(x.name) && x.name !== '[Content_Types].xml')) {
+  // Seuls les `*.rels` d'un dossier `_rels/` sont des parties de relations (OPC) ; toute autre partie transmise, même
+  // nommée `.rels`, est analysée sur son contenu (M2R2-L-1).
+  for (const p of parts.filter((x) => (x.text !== undefined || x.error !== undefined) && !RELS_PART.test(x.name) && x.name !== '[Content_Types].xml')) {
     const root = parsedPart(p, add);
     if (root) scanOoxmlPart(p.name, root, add);
   }
-  for (const p of parts.filter((x) => /\.rels$/i.test(x.name))) {
+  for (const p of parts.filter((x) => RELS_PART.test(x.name))) {
     const root = parsedPart(p, add);
     if (!root) continue;
     walkResolved(root, (name, attrs) => {

@@ -222,3 +222,44 @@ export function depthExceeds(e: XmlElement, max = MAX_XML_DEPTH): boolean {
 
 /** Motif lisible d'une partie trop profondément imbriquée. */
 export const depthMessage = (max = MAX_XML_DEPTH) => `éléments imbriqués sur plus de ${max} niveaux (fichier anormal ou fabriqué)`;
+
+/**
+ * Même contrôle que `depthExceeds`, sur le texte XML brut, sans l'analyser (balises comptées en un seul passage,
+ * valeurs d'attributs, commentaires, CDATA et instructions sautés) : pour contrôler une partie avant de la confier à un
+ * lecteur qui l'analyse lui-même (relance 3 de la mission 2 de L, M2R2-L-6).
+ */
+export function rawDepthExceeds(text: string, max = MAX_XML_DEPTH): boolean {
+  let depth = 0;
+  let i = text.indexOf('<');
+  while (i >= 0 && i < text.length) {
+    const next = text[i + 1];
+    if (text.startsWith('<!--', i)) {
+      const end = text.indexOf('-->', i + 4);
+      i = end < 0 ? -1 : text.indexOf('<', end + 3);
+      continue;
+    }
+    if (text.startsWith('<![CDATA[', i)) {
+      const end = text.indexOf(']]>', i + 9);
+      i = end < 0 ? -1 : text.indexOf('<', end + 3);
+      continue;
+    }
+    // Fin de la balise : premier `>` hors valeur d'attribut.
+    let j = i + 1;
+    let quote = '';
+    for (; j < text.length; j++) {
+      const c = text[j];
+      if (quote) {
+        if (c === quote) quote = '';
+      } else if (c === '"' || c === "'") quote = c;
+      else if (c === '>') break;
+    }
+    if (j >= text.length) return false;
+    if (next === '/') depth--;
+    else if (next !== '?' && next !== '!' && text[j - 1] !== '/') {
+      depth++;
+      if (depth > max) return true;
+    }
+    i = text.indexOf('<', j + 1);
+  }
+  return false;
+}

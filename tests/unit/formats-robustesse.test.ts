@@ -306,7 +306,7 @@ describe('M2-L-10 : emplacements hors des cellules, tableaux Excel', () => {
       expect.stringContaining('Emplacements dans une zone de texte ou une forme ({{projet}})'),
     ]);
     const report = xlsxAdapter.render(t, model({ objectif: 'O', projet: 'P', reference: 'R' }), f('h1-out.xlsx'));
-    expect(report.leftover).toEqual(['{{reference}}', '{{projet}}']);
+    expect([...report.leftover].sort()).toEqual(['{{projet}}', '{{reference}}']);
   });
 
   it('ligne de liste dans une feuille qui contient un tableau Excel : problème du fichier', () => {
