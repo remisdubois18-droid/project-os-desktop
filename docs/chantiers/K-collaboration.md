@@ -1057,3 +1057,42 @@ vérifié.
 - Revue `2026-09-28-moment-C-mission2r3-K.md` : « intégrable avec réserves écrites ». À traiter : M2R3-K-1 (limite
   écrite, W9 étendu), M2R3-K-3 (écoute sur `127.0.0.1`), M2R3-K-2 (cible prudente), `checkBoundAddress` par
   `addresses.ts`, M2R3-K-4 (tests), M2R3-K-5 (import).
+
+### 2026-09-28T17:16Z — Relance 4 de la mission 2 faite — commit `9cbe730`
+
+## Relance 4 de la mission 2 (LIV-20260928-1705-K) — compte rendu — 2026-09-28
+
+**UC couverts** : UC-36 (cibles des enregistrements), UC-42 (point de synchronisation).
+
+**Fait** :
+1. **M2R3-K-1** (décision) : limite écrite dans l'ADR-K2 ; fiche corrigée (compte rendu du complément et de la
+   relance 3). Test W9 étendu : Obé (objet réunion) et Tya (type réunion) sont refusés pour
+   `recordings.previewExtraction` (« providers.preview ») et `recordings.extractActions`, aucune requête vers
+   l'assistant.
+2. **M2R3-K-3** (décision) : `listenHost` (`sync-server/server.ts`) ; `main.ts` écoute sur `127.0.0.1` quand
+   `POS_SYNC_HOST=localhost` sans TLS. Test : résolveur qui rend `192.0.2.2` pour `localhost`, le point démarre et
+   répond sur `127.0.0.1`.
+3. **M2R3-K-2** (décision) : `fromModule` (`core/access/targets.ts`) rend une cible prudente si l'objet rendu
+   appartient à un autre projet. Tests : unitaire (X6 pur) et intégration (enregistrement rattaché à Bêta en base :
+   Obé, Lou, Béa refusés ; seule une lecture sur tout l'espace passe).
+4. `checkBoundAddress` : `classifyAddress(...) === 'loopback'` de `src/core/extensions/addresses.ts` (N, non modifié).
+5. **M2R3-K-4** :
+   - X2 repris (délai sur réponse muette et corps interrompu, taille, redirection non suivie, port fermé, hors du cas) ;
+   - cas unitaire « module → projet inconnu » ;
+   - W11 réécrit sans interface externe : `listen` détourné vers `0.0.0.0` par un module préchargé, sortie 2 (seul
+     l'appel de `checkBoundAddress` peut refuser) ;
+   - W3 marqué ignoré (`it.skipIf`, raison dans son titre) sans interface IPv4 externe.
+6. **M2R3-K-5** : import `isLoopbackHost` retiré de `sync/service.ts`.
+
+**Vérifié** :
+- `npm run verify` vert après fusion de `63a330c` : vitest **1184 réussis**, 4 ignorés (112 fichiers) ; Playwright
+  **60 réussis**, 1 ignoré.
+- Mutations rejouées puis annulées, **toutes détectées** : `signal` non transmis (X2), `listenHost` retiré de
+  `main.ts`, contrôle de contradiction retiré (2 tests).
+
+**Limites** :
+- Point écouté sur `[::1]` : à saisir en littéral (`http://[::1]:<port>`), `localhost` désigne toujours `127.0.0.1`.
+- Windows et macOS non vérifiés ; résolveur réel non essayé (simulé).
+- W3 n'est exécuté que sur une machine qui a une interface IPv4 externe (ignoré sinon, visible).
+
+**Questions** : aucune nouvelle.
