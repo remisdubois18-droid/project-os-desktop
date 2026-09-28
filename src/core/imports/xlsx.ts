@@ -20,18 +20,26 @@ function children(e: XmlElement, name: string): XmlElement[] {
   return e.children.filter((c): c is XmlElement => c.type === 'element' && localName(c.name) === name);
 }
 
+/**
+ * Éléments `name` sous `e`, dans l'ordre du document, sans descendre dans un élément trouvé ni dans ceux de `skip`.
+ * Parcours itératif (revue de la mission 2 de L, M2R2-L-6) : un classeur imbriqué sur 20 000 niveaux dépassait la pile.
+ */
 function descendants(e: XmlElement, name: string, skip: string[] = []): XmlElement[] {
   const out: XmlElement[] = [];
-  const visit = (x: XmlElement) => {
-    for (const c of x.children) {
-      if (c.type !== 'element') continue;
-      const n = localName(c.name);
-      if (skip.includes(n)) continue;
-      if (n === name) out.push(c);
-      else visit(c);
+  const stack: { el: XmlElement; next: number }[] = [{ el: e, next: 0 }];
+  while (stack.length > 0) {
+    const top = stack[stack.length - 1]!;
+    const c = top.el.children[top.next++];
+    if (c === undefined) {
+      stack.pop();
+      continue;
     }
-  };
-  visit(e);
+    if (c.type !== 'element') continue;
+    const n = localName(c.name);
+    if (skip.includes(n)) continue;
+    if (n === name) out.push(c);
+    else stack.push({ el: c, next: 0 });
+  }
   return out;
 }
 
