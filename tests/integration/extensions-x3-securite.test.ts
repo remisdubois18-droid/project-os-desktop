@@ -550,8 +550,11 @@ describe('M2R3-N-1, M2R3-N-4, M2R3-N-5 : courtier, nom de capacité et borne des
       n65: await ctx.call('a'.repeat(65), {}),
       majuscules: await ctx.call('Items.List', {}),
       controle: await ctx.call('items.list\u0000\u001b[31m', {}),
+      // Sans NUL en tête (M2R4-N-2 : S3, S4) : C0, DEL, C1, U+202E et émojis jamais recopiés au journal.
+      controleSansNul: await ctx.call('items.list\u001b[31m\u009b\u007f\u202e', {}),
+      emojis: await ctx.call('items.\u{1F600}\u{1F600}', {}),
     }));
-    for (const k of ['vide', 'n65', 'majuscules', 'controle']) expect(r[k], k).toMatchObject({ ok: false, error: { code: 'malformed' } });
+    for (const k of ['vide', 'n65', 'majuscules', 'controle', 'controleSansNul', 'emojis']) expect(r[k], k).toMatchObject({ ok: false, error: { code: 'malformed' } });
     expect(r.n64).toMatchObject({ ok: false, error: { code: 'unknown_capability' } });
     const act = await app.call('extensions.activity', { id: ID });
     for (const c of act.calls) expect(c.capability, c.capability).toMatch(/^[\x20-\x7e]*$/);

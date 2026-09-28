@@ -216,6 +216,21 @@ async function main(): Promise<Record<string, unknown>> {
       params = { outcome: 'error', message: (e as Error).message };
     }
   }
+  // M2R4-N-2 (T11) : erreur illisible levée par le code : fin rendue, sans blocage.
+  let illegible: Record<string, unknown> = {};
+  {
+    const id = 'essai.erreur_illisible';
+    const path = buildCodeExtension(join(root, 'erreur-illisible.posext'), readFileSync(join(securityDir, 'erreur-illisible.js'), 'utf8'), { id, name: 'Erreur illisible', sign: { key, publisher: 'Éditeur de test' } });
+    const i = await backend.call('extensions.inspect', { path });
+    await backend.call('extensions.install', { path, checksum: i.checksum, grants: [] });
+    const t0 = Date.now();
+    try {
+      const r = await backend.call('extensions.run', { id });
+      illegible = { outcome: r.run.outcome, message: r.run.message, ms: Date.now() - t0 };
+    } catch (e) {
+      illegible = { outcome: 'error', message: (e as Error).message, ms: Date.now() - t0 };
+    }
+  }
   // Plafond global : 5 extensions lancées en même temps, 4 exécutions simultanées au plus.
   const waiting = readFileSync(join(securityDir, 'attente.js'), 'utf8');
   const parallelIds: string[] = [];
@@ -260,6 +275,7 @@ async function main(): Promise<Record<string, unknown>> {
     x3,
     choice,
     params,
+    illegible,
     sessionFetch,
     sessionBlocked,
     blockedTotal: host.blockedTotal(),

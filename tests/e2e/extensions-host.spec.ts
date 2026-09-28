@@ -40,6 +40,7 @@ interface Report {
   parallel: { outcome: string; message: string }[];
   sizes: Record<string, { outcome: string; length: number | null; message: string }>;
   choice: Record<string, { outcome: string; message: string; result?: { chosen: boolean; name: string; base64: string; waitedMs: number } | null; ms: number }>;
+  illegible: { outcome: string; message: string; ms?: number };
   params: { outcome: string; message: string; result?: Record<string, { ok: boolean; code?: string; message?: string }> & { lectures: number } };
   x3: { error?: string; outcome?: string; result?: Record<string, { ok: boolean; code?: string }>; proposals?: { sourceKind: string; status: string }[] };
   sessionFetch: string;
@@ -122,6 +123,7 @@ function expectExplicitFailure(report: Report): void {
   expect(report.x3.error).toBe('UNSUPPORTED');
   expect(Object.values(report.choice).every((c) => c.outcome === 'error' && /Exécution impossible/.test(c.message))).toBe(true);
   expect(report.params.outcome).toBe('error');
+  expect(report.illegible.outcome).toBe('error');
 }
 
 function expectIsolatedSuite(report: Report): void {
@@ -198,10 +200,21 @@ function expectIsolatedSuite(report: Report): void {
       illisible: { ok: false, code: 'malformed', message: expect.stringContaining('Nom de capacité illisible') },
       // M2R3-N-2 : String et charCodeAt remplacés par le code : sans effet (références capturées).
       remplaceString: { ok: false, code: 'permission' },
+      // M2R4-N-1, M2R4-N-2 : exec/test remplacés, bornes en octets UTF-8 (é, émojis), sans paramètres, fonction.
+      regexp: { ok: false, code: 'malformed', message: expect.stringContaining('l’appel n’est pas envoyé') },
+      e_exact: { ok: false, code: 'permission' },
+      e_plus1: { ok: false, code: 'limit', message: expect.stringContaining('(49153 octets en JSON') },
+      emoji_exact: { ok: false, code: 'permission' },
+      emoji_plus1: { ok: false, code: 'limit', message: expect.stringContaining('(49153 octets en JSON') },
+      // Sans paramètres : « {} » envoyé, refusé par le courtier (paramètres d'items.list incomplets), pas avant l'envoi.
+      sans: { ok: false, code: 'malformed', message: expect.stringContaining('Paramètres invalides pour « items.list »') },
+      fonction: { ok: false, code: 'malformed', message: expect.stringContaining('l’appel n’est pas envoyé') },
       remplaceCharCodeAt: { ok: false, code: 'limit', message: expect.stringContaining('l’appel n’est pas envoyé') },
       suivant: { ok: false, code: 'permission' },
     },
   });
+  expect(report.illegible).toMatchObject({ outcome: 'failed', message: 'Le code de l’extension a échoué : erreur illisible' });
+  expect(report.illegible.ms!).toBeLessThan(9_000);
   // Taille du résultat : 150 Kio accepté (message de fin borné par sa propre limite), 300 Kio refusé à la limite.
   expect(report.sizes.moyen).toMatchObject({ outcome: 'completed', length: 150 * 1024 });
   expect(report.sizes.gros).toMatchObject({ outcome: 'limit', length: null });

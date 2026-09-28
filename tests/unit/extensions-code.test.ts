@@ -460,3 +460,23 @@ describe('message de durée : pause non mesurée et mesure perdue (M2R3-N-3)', (
     }
   });
 });
+
+describe('mesure perdue au moment de la reprise (M2R4-N-2 : S8)', () => {
+  it('reprise sans mesure : « lost », arrêt immédiat', async () => {
+    const { PausableDeadline } = await import('../../src/main/extension-host/deadline');
+    vi.useFakeTimers();
+    try {
+      const kinds: string[] = [];
+      let cpu: number | null = 0;
+      const d = new PausableDeadline(1000, (k) => kinds.push(k), () => cpu, () => 0, 10_000);
+      d.start();
+      const resume = d.pause();
+      cpu = null;
+      resume();
+      vi.advanceTimersByTime(1);
+      expect(kinds).toEqual(['lost']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
