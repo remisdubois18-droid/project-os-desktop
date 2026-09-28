@@ -287,3 +287,42 @@ requise.
 - **LIV-20260928-0915-L reçu** le 2026-09-28 à 09:32Z (relance 1 ; réponses REP-20260928-0900-L-1 à L-3).
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `1bf81ba`, avance rapide) ; `npm run check` relancé sur cette base.
 - Reste à faire : points 1 à 7 de la relance.
+
+### 2026-09-28T09:57Z — Relance 1 : compte rendu final
+- **Fusions** : `1bf81ba` (au début), puis `8b98a64` (documentation seulement) : commit `6359fd1`, sans conflit.
+- **Vérifié sur l'assemblage (Linux)** : `npm run verify` → sortie 0 : frontières « conformes », chevauchements « aucun
+  chevauchement trouvé », 80 fichiers de tests (836 tests, 4 ignorés existants), 52 e2e passés. `npm run licenses` vert
+  (aucune dépendance ajoutée). Un premier `verify` avait échoué sur `formats.spec.ts` (deux lignes `.mpp` après la
+  réattribution du point 6, sélecteur ambigu) : corrigé (`e2e` par module), revérifié.
+
+**Fait**, point par point :
+1. Contenu actif ODF analysé sur le XML de `xml.ts` (`active-content.ts`, `findOdfActiveContent` réécrit) : espaces de
+   noms résolus quel que soit le préfixe, entités décodées ; toute adresse externe hors lien cliquable signalée (image,
+   image de fond `style:background-image`, image de remplissage `draw:fill-image`, cadre flottant, objet, section,
+   tableau, bouton et formulaire, `form:image-data`) ; script en ligne `office:script`, macros liées à un événement ou
+   lancées par un lien (même cliquable) ; applets, greffons, DDE ; parties chiffrées ; partie XML illisible signalée ;
+   `meta:template` = modèle attaché (contenu actif, comme en DOCX). Toutes les parties XML du paquet sont analysées.
+   Un test par cas (`tests/unit/formats-odf.test.ts`, 15 cas) ; corpus `modele-attache.odt` ; import refusé sans
+   confirmation puis accepté explicitement (`tests/integration/formats-odf.test.ts`).
+2. Preuves : `tests/unit/formats-matrix.test.ts` exécute les fichiers cités dans un processus Vitest séparé (rapport
+   JSON) ; une marque ne compte que dans le titre d'un test **passé** (ignoré, `skipIf`, « à faire », en échec ou titre
+   de bloc : refusés, test négatif dédié). Constante `TAGS` supprimée ; preuves limitées aux tests Vitest.
+3. CH-37 : `packageRemarks` (contenu actif, R-16, images) dans `package.ts`, utilisé par `docx.ts` et `odt.ts`.
+4. Partie XML illisible (déclaration refusée, ex. `meta.xml`, `docProps/core.xml`) : listée dans les métadonnées
+   identifiantes (« Partie illisible : … ») et retrait des métadonnées **refusé explicitement** sans copie (DOCX et ODF).
+5. K-3 : `resolveAccessTarget` du module Documents (`src/backend/modules/documents/access.ts`, enregistré dans
+   `index.ts`) : document → projet et objet ; version de document → projet ; version de modèle et modèle → espace
+   (objet = modèle) ; projet ; inconnus → `undefined`. Test `tests/integration/documents-access.test.ts`.
+6. Inventaire : imports `.mpp` (tâches), `.odb`, `.accdb`, `.vcf` attribués à « Import de projets (coordination) » ;
+   `.mpp` garde aperçu et export au module Documents ; import `.ics` à M (inchangé). Matrice régénérée
+   (`npm run formats:matrice`).
+7. ADR-L-4 précisée (style `pos-valeur-absente`) ; tests ODF de déclarations refusées dans `content.xml` et
+   `styles.xml` ; fiche : emplacement de `DocumentFormatAdapter` (`adapters.ts`). L-2 appliquée : `mimetype` écrit avec
+   `{ store: true }`.
+
+**Limites** : ouverture réelle dans Word et LibreOffice toujours non vérifiée (recette Windows, dont la conservation
+des signets) ; une partie XML illisible exige désormais la confirmation du contenu actif et la conservation explicite
+des métadonnées (choix prudent) ; lignes de l'import et du journal « non déclaré » jusqu'à EC-45.
+
+**Questions** : L-4 (report de la matrice régénérée dans FORMATS.md et STATUS.md) `en attente d'une réponse` ; L-1
+répondue (réalisée par N), L-2 et L-3 traitées.
