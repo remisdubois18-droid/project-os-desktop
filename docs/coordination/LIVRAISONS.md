@@ -661,3 +661,26 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01MEdJtmMSUCQ2QyZinG5ZrN`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T13:00:38.699698779Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1335-N — Relance 1 de la mission 2 de N
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : moment C de la mission 2 (tête `b7dc725`, revue `revues/2026-09-28-moment-C-mission2-N.md`) ; à corriger :
+  M2-N-1 (accord « local » enregistré par origine, nouvel accord exigé quand une origine accordée passe à `local` :
+  décision de la coordination), M2-N-2 (e2e instable), M2-N-3 (modèle à partie illisible porteuse de métadonnées :
+  constat bloquant), M2-N-4 (durée d'exécution suspendue pendant le choix de fichier) ; mineurs M2-N-5 à M2-N-12 ;
+  N-5 répondue (REP-20260928-1330-N-5). Base : `1d9d72a`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01HiZS1owWAEbFoD2oQ7NkM8`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T13:30:45.065485966Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1335-K — Mission 2 de K intégrée ; relance 2 de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01TsxmU9TyRUTBy3aQdZaDYk`, branche `claude/chantier-k-collaboration`.
+- Objet : mission 2 intégrée (fusion `367ac74`, revue `revues/2026-09-28-moment-C-mission2r1-K.md` ; migration
+  `sync.0001_point` figée) ; M2R1-K-1 (décision : « visible » = même règle que la liste des projets), M2R1-K-2 (http
+  seulement vers les littéraux de la boucle locale), M2R1-K-3, M2R1-K-4 ; confirmation « Lire un objet » pour copier le
+  fichier d'un document ou d'une réunion ; précisions de M après l'intégration de M. Base : `1d9d72a`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01RfGcjpPLRrBdWRMiGrmGj8`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T13:30:45.800781754Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
