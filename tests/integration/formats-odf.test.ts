@@ -1,0 +1,187 @@
+/**
+ * Chantier L, lot FMT-1 — ODF texte (`.odt`, `.ott`) par l'API réelle du module Documents (SQLite temporaire), avec
+ * les mêmes garanties que le DOCX : import d'un modèle → correspondances → publication → génération → document
+ * versionné → modification externe → divergences → report ; aperçu ; export anonymisé ; document géré ; refus
+ * expliqués (paquet corrompu, autre type ODF, contenu actif sans confirmation). UC-23 à UC-28.
+ */
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { Binding } from '../../src/core/contracts/api/documents';
+import { sha256 } from '../../src/backend/util/hash';
+import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
+import { CORPUS_DIR } from '../fixtures/formats/corpus';
+import { editZip, readZipPart, setBookmarkText, zipEntries } from '../fixtures/formats/odf-builder';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let wsDir: string;
+let projectId: string;
+
+const bindings = NOTE_BINDINGS as unknown as Binding[];
+const corpus = (f: string) => join(CORPUS_DIR, 'texte', f);
+
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  wsDir = join(env.workspacesDir, 'ws');
+  await app.call('workspace.create', { directory: wsDir, name: 'WS' });
+  await app.call('methods.importDefinition', { definition: noteMethod() });
+  projectId = (await app.call('projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: NOTE_METHOD_KEY, fields: { objectif: 'Moderniser l’intranet' } })).id;
+});
+afterEach(() => env.cleanup());
+
+async function published(file: string, name = 'Note ODF') {
+  const t = await app.call('documents.importTemplate', { sourcePath: corpus(file), name, methodKey: NOTE_METHOD_KEY, typeKey: 'note', metadata: 'keep' });
+  await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings });
+  return app.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
+}
+
+describe('modèle ODF texte : import, aperçu, génération, divergences (formats:odt:import, formats:odt:preview, formats:odt:generate)', () => {
+  it('parcours complet .odt : modèle → publication → génération → modification dans l’éditeur → nouvelle version → divergences → report', async () => {
+    // Inspection préalable (rien n'est écrit) puis import : format « odt », emplacements, fichier conservé à l'identique.
+    const inspected = await app.call('documents.inspectFile', { sourcePath: corpus('note.odt') });
+    expect(inspected.format).toBe('odt');
+    expect(inspected.slots.map((s) => s.slot)).toEqual(['actions', 'date', 'objectif', 'projet', 'redacteur', 'reference', 'responsable', 'statut']);
+    expect(existsSync(join(wsDir, 'files', 'documents', 'modeles'))).toBe(false);
+    const t = await published('note.odt');
+    expect(t).toMatchObject({ format: 'odt', publishedVersion: 1 });
+    expect(t.versions[0]!.relativePath).toMatch(/\/v1-note\.odt$/);
+    expect(sha256(readFileSync(t.versions[0]!.absolutePath))).toBe(sha256(readFileSync(corpus('note.odt'))));
+
+    // Aperçu : données d'exemple, puis données du projet (valeur absente signalée).
+    const sample = await app.call('documents.previewTemplate', { versionId: t.versions[0]!.id });
+    expect(sample.mode).toBe('sample');
+    expect(sample.paragraphs.join('\n')).toContain('Objectif : ‹');
+    const a1 = await app.call('items.create', { projectId, typeKey: 'action', title: 'Recenser les besoins', fields: { echeance: '2026-10-15' } });
+    const real = await app.call('documents.previewTemplate', { versionId: t.versions[0]!.id, projectId });
+    expect(real.paragraphs).toContain('Objectif : Moderniser l’intranet');
+    expect(real.report.missing.map((m) => m.label)).toContain('Projet — Responsable du projet');
+
+    // Génération : document .odt versionné, lecture seule ; valeurs dans des signets ; marqueur surligné.
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Note de lancement', fields: { redacteur: 'Camille' } });
+    expect(g.document.item).toMatchObject({ ref: 'N-1', typeKey: 'note' });
+    expect(g.version.absolutePath).toMatch(/\.odt$/);
+    expect(g.document.workingPath).toMatch(/\.odt$/);
+    expect(statSync(g.version.absolutePath).mode & 0o222).toBe(0);
+    expect(g.report.missing.map((m) => m.label)).toEqual(['Projet — Responsable du projet']);
+    const content = readZipPart(g.version.absolutePath, 'content.xml');
+    expect(content).toContain('<text:bookmark-start text:name="pos:objectif"/>Moderniser l’intranet<text:bookmark-end text:name="pos:objectif"/>');
+    expect(content).toContain('[Valeur absente : Projet — Responsable du projet]');
+    expect(content).toContain('text:style-name="pos-valeur-absente"');
+    expect(content).toContain(`pos:actions[${a1.ref}].titre`);
+    expect(readZipPart(g.version.absolutePath, 'styles.xml')).toContain('N-1');
+    const entries = zipEntries(g.version.absolutePath);
+    expect(entries[0]).toMatchObject({ name: 'mimetype', method: 0 });
+    expect(entries[0]!.data.toString()).toBe('application/vnd.oasis.opendocument.text');
+
+    // Modification dans l'éditeur (simulée) : nouvelle version « externe », version 1 intacte.
+    const open = await app.call('documents.pathToOpen', { documentId: g.document.item.id });
+    editZip(open.path, (x, name) => (name === 'content.xml' ? setBookmarkText(setBookmarkText(x, 'pos:objectif', 'Moderniser et <text:span text:style-name="T2">simplifier</text:span> l’intranet'), `pos:actions[${a1.ref}].titre`, 'Recenser les besoins des services') : x));
+    expect(await app.call('documents.syncExternal', { projectId })).toEqual([{ documentId: g.document.item.id, ref: 'N-1', version: 2 }]);
+    const d2 = await app.call('documents.get', { documentId: g.document.item.id });
+    expect(d2.versions.map((v) => [v.version, v.source, v.intact])).toEqual([
+      [1, 'generated', true],
+      [2, 'external', true],
+    ]);
+    expect(sha256(readFileSync(d2.versions[0]!.absolutePath))).toBe(g.version.sha256);
+
+    // Divergences relues depuis les signets, avec provenance ; aucune correction silencieuse.
+    const div = await app.call('documents.divergences', { documentId: g.document.item.id });
+    const byKey = Object.fromEntries(div.divergences.map((d) => [d.key, d]));
+    expect(byKey.objectif).toMatchObject({ kind: 'document_changed', documentValue: 'Moderniser et simplifier l’intranet', referenceValue: 'Moderniser l’intranet', applicable: true });
+    expect(byKey[`actions[${a1.ref}].titre`]).toMatchObject({ kind: 'document_changed', itemId: a1.id });
+    expect((await app.call('projects.get', { id: projectId })).project.fields.objectif).toBe('Moderniser l’intranet');
+    await app.call('documents.applyDivergence', { documentId: g.document.item.id, versionId: div.versionId, key: 'objectif' });
+    expect((await app.call('projects.get', { id: projectId })).project.fields.objectif).toBe('Moderniser et simplifier l’intranet');
+
+    // Recherche plein texte dans le document ODF.
+    const hit = (await app.call('documents.search', { projectId, query: 'des services' }))[0]!;
+    expect(hit.matchedIn).toEqual(['text']);
+
+    // Persistance après réouverture.
+    const before = await app.call('documents.get', { documentId: g.document.item.id });
+    app.dispose();
+    app = env.makeApp();
+    await app.call('workspace.open', { directory: wsDir });
+    expect(await app.call('documents.get', { documentId: g.document.item.id })).toEqual(before);
+  });
+
+  it('modèle .ott : accepté comme modèle, produit un document .odt (type du paquet et du manifeste convertis) (formats:ott:import, formats:ott:preview, formats:ott:generate)', async () => {
+    const t = await published('note.ott', 'Modèle ODF');
+    expect(t).toMatchObject({ format: 'odt' });
+    expect(t.versions[0]!.relativePath).toMatch(/\.ott$/);
+    const preview = await app.call('documents.previewTemplate', { versionId: t.versions[0]!.id });
+    expect(preview.paragraphs.join('\n')).toContain('Responsable : ‹');
+    const g = await app.call('documents.generate', { projectId, templateId: t.id, title: 'Depuis un modèle' });
+    expect(g.version.absolutePath).toMatch(/\.odt$/);
+    expect(readZipPart(g.version.absolutePath, 'mimetype')).toBe('application/vnd.oasis.opendocument.text');
+    expect(readZipPart(g.version.absolutePath, 'META-INF/manifest.xml')).not.toContain('text-template');
+    expect(readZipPart(g.version.absolutePath, 'content.xml')).toContain('pos:objectif');
+    expect((await app.call('documents.divergences', { documentId: g.document.item.id })).unavailable).toBeNull();
+  });
+
+  it('nouvelle version d’un modèle : même format exigé (ODT pour ODT, jamais un DOCX à la place)', async () => {
+    const t = await published('note.odt');
+    await expect(app.call('documents.importTemplateVersion', { templateId: t.id, sourcePath: corpus('note.docx') })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('même format') });
+    const next = await app.call('documents.importTemplateVersion', { templateId: t.id, sourcePath: corpus('note.ott') });
+    expect(next.draftVersion).toBe(2);
+  });
+});
+
+describe('export et métadonnées (formats:odt:export, formats:ott:export)', () => {
+  it('import par défaut : métadonnées identifiantes retirées de la copie (dites) ; export anonymisé d’une version ; source intacte', async () => {
+    const source = readFileSync(corpus('note.odt'));
+    const t = await app.call('documents.importTemplate', { sourcePath: corpus('note.odt'), name: 'Sans appartenance' });
+    expect(t.versions[0]!.notices).toEqual([expect.stringContaining('1 image(s)'), expect.stringMatching(/Métadonnées identifiantes retirées de cette copie : .*Auteur initial : Camille Martin.*Modèle d’origine : Modèle Exemple SA/)]);
+    expect(readZipPart(t.versions[0]!.absolutePath, 'meta.xml')).not.toContain('Camille Martin');
+    expect(readFileSync(corpus('note.odt')).equals(source)).toBe(true);
+
+    const kept = await app.call('documents.importTemplate', { sourcePath: corpus('note.ott'), name: 'Avec métadonnées', metadata: 'keep' });
+    const target = join(env.root, 'export.ott');
+    const out = await app.call('documents.exportTemplateFile', { versionId: kept.versions[0]!.id, targetPath: target, anonymize: true });
+    expect(out.removed).toEqual(expect.arrayContaining(['Auteur : Dominique Durand', 'Propriété personnalisée : Service']));
+    expect((await app.call('documents.inspectFile', { sourcePath: target })).identifying).toEqual([]);
+    expect(out.sha256).toBe(sha256(readFileSync(target)));
+    await expect(app.call('documents.exportTemplateFile', { versionId: kept.versions[0]!.id, targetPath: target })).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('aide à la relecture d’un modèle ODF de l’espace : texte visible hors emplacements, en-tête et pied, image', async () => {
+    const t = await app.call('documents.importTemplate', { sourcePath: corpus('note.odt'), name: 'Relecture' });
+    const review = await app.call('documents.reviewTemplate', { templateId: t.id });
+    expect(review.texts).toContainEqual({ part: 'Corps du document', text: 'Rédacteur : […] — statut […]' });
+    expect(review.texts).toContainEqual({ part: 'En-tête et pied de page', text: 'Page de pied fixe' });
+    expect(review.images).toEqual([{ name: 'logo.png', bytes: expect.any(Number) }]);
+  });
+});
+
+describe('document géré et refus expliqués (formats:odt:import)', () => {
+  it('fichier .odt importé comme document géré, puis nouvelle version ; texte cherchable', async () => {
+    const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: corpus('note.odt'), title: 'Note reçue' });
+    expect(d.workingPath).toMatch(/\.odt$/);
+    expect((await app.call('documents.search', { projectId, query: 'page de pied' }))[0]!.matchedIn).toEqual(['text']);
+    const v2 = await app.call('documents.importVersion', { documentId: d.item.id, sourcePath: corpus('note.odt') });
+    expect(v2.currentVersion).toBe(2);
+    await expect(app.call('documents.importVersion', { documentId: d.item.id, sourcePath: corpus('note.docx') })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('refus sans rien écrire : paquet corrompu, classeur renommé, contenu actif sans confirmation ; accepté explicitement', async () => {
+    await expect(app.call('documents.importTemplate', { sourcePath: corpus('corrompu.odt'), name: 'X' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('n’est pas un texte ODF') });
+    await expect(app.call('documents.importTemplate', { sourcePath: corpus('tableur.odt'), name: 'X' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: { detail: expect.stringContaining('texte ODF attendu') },
+    });
+    await expect(app.call('documents.importTemplate', { sourcePath: corpus('macros.odt'), name: 'X' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: { activeContent: expect.arrayContaining([expect.stringContaining('Macros (Basic/Standard/Module1.xml)')]) },
+    });
+    expect(await app.call('documents.listTemplates')).toEqual([]);
+    expect(existsSync(join(wsDir, 'files', 'documents', 'modeles'))).toBe(false);
+    const accepted = await app.call('documents.importTemplate', { sourcePath: corpus('lien-externe.odt'), name: 'Accepté', acceptActiveContent: true });
+    expect(accepted.versions[0]!.notices.filter((n) => n.startsWith('Contenu actif : '))).toHaveLength(2);
+    const [ev] = await app.call('history.list', { entityId: accepted.id, limit: 1 });
+    expect(ev!.data).toMatchObject({ activeContent: expect.arrayContaining([expect.stringContaining('image liée')]) });
+  });
+});

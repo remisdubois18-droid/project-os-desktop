@@ -49,3 +49,46 @@ export function findActiveContent(parts: PackagePart[]): string[] {
   }
   return found;
 }
+
+/* ------------------------------------------------------------------ Paquets ODF (lot FMT-1) */
+
+/** Parties d'un paquet ODF dont le texte est lu pour repérer le contenu actif. */
+export const ODF_ACTIVE_CONTENT_PARTS = /^(content|styles)\.xml$|^META-INF\/manifest\.xml$/;
+
+/** Fichiers d'index des bibliothèques de macros (présents même vides) : pas du code. */
+const ODF_LIBRARY_INDEX = /(^|\/)(script|dialog)-l[cb]\.xml$|\.xlb$/i;
+
+function hrefs(text: string, element: string): string[] {
+  return [...text.matchAll(new RegExp(`<${element}(?=[\\s/>])[^>]*>`, 'g'))].map((m) => attr(m[0], 'xlink:href') ?? '').filter(Boolean);
+}
+
+/** Cible interne au paquet (`Pictures/…`, `./Object 1`) ou externe (chargée à l'ouverture). */
+const internalHref = (href: string) => !/^[a-z][a-z0-9+.-]*:/i.test(href) && !href.startsWith('/') && !href.startsWith('../') && !href.startsWith('\\\\');
+
+/**
+ * Contenu actif d'un paquet ODF (`.odt`, `.ott`…) : macros (Basic, scripts, macros liées à des événements ou à des
+ * liens), objets incorporés, applets et greffons, ressources externes chargées à l'ouverture (images et objets liés,
+ * sections liées, liaisons DDE). Mêmes principes que pour l'Office Open XML : rien n'est exécuté ; constats lisibles.
+ */
+export function findOdfActiveContent(parts: PackagePart[]): string[] {
+  const found: string[] = [];
+  const names = parts.map((p) => p.name);
+  const macros = names.filter((n) => /^(Basic|Scripts|Dialogs)\//.test(n) && !n.endsWith('/') && !ODF_LIBRARY_INDEX.test(n));
+  if (macros.length) found.push(`Macros (${macros.join(', ')}) : du code que le traitement de texte peut exécuter.`);
+  const texts = parts.filter((p) => ODF_ACTIVE_CONTENT_PARTS.test(p.name) && p.text);
+  for (const p of texts) {
+    const text = p.text!;
+    if (/<(script|office):event-listener\b/.test(text)) found.push(`Macro liée à un événement (${p.name}).`);
+    const scriptLinks = [...text.matchAll(/xlink:href\s*=\s*["']((vnd\.sun\.star\.script|macro):[^"']*)["']/gi)].map((m) => m[1]!);
+    if (scriptLinks.length) found.push(`Lien qui lance une macro (${[...new Set(scriptLinks)].join(', ')}).`);
+    for (const h of hrefs(text, 'draw:object-ole')) found.push(`Objet OLE incorporé (${h}) : il peut contenir un programme ou un autre fichier.`);
+    for (const h of hrefs(text, 'draw:object')) {
+      found.push(internalHref(h) ? `Objet incorporé (${h}) : il peut contenir un programme ou un autre fichier.` : `Ressource externe chargée à l’ouverture (objet lié : ${h}).`);
+    }
+    for (const tag of ['draw:applet', 'draw:plugin']) if (new RegExp(`<${tag}(?=[\\s/>])`).test(text)) found.push(`${tag === 'draw:applet' ? 'Applet' : 'Greffon'} incorporé (${p.name}).`);
+    for (const h of hrefs(text, 'draw:image')) if (!internalHref(h)) found.push(`Ressource externe chargée à l’ouverture (image liée : ${h}).`);
+    for (const h of hrefs(text, 'text:section-source')) found.push(`Ressource externe chargée à l’ouverture (section liée : ${h}).`);
+    if (/<(office:dde-source|text:dde-connection-decl)\b/.test(text)) found.push(`Liaison DDE (${p.name}) : mise à jour depuis un autre programme.`);
+  }
+  return found;
+}

@@ -27,7 +27,7 @@ test('modèle avec contenu actif : signalé, import sur confirmation explicite, 
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Fichier modèle (.docx)').fill(file);
+  await dialog.getByLabel(/^Fichier modèle/).fill(file);
   await dialog.getByLabel('Nom du modèle').fill('Modèle actif');
   const warning = dialog.locator('[data-import-active]');
   await expect(warning).toContainText('Contenu actif détecté');

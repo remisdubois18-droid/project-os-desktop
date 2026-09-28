@@ -65,7 +65,9 @@ import { makeWritable, TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
-import { adapterFor, adapterOf, MAX_DOCUMENT_BYTES, writeLibraryPackage, type DocumentFormatAdapter } from './docx';
+import { adapterFor, adapterOf, type DocumentFormatAdapter } from './adapters';
+import { writeLibraryPackage } from './docx';
+import { MAX_DOCUMENT_BYTES } from './package';
 
 export const DOCUMENT_ENTITY = 'document';
 export const TEMPLATE_ENTITY = 'document_template';
