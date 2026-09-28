@@ -215,6 +215,6 @@ export function targetRuleText(rule: TargetRule): string {
     case 'firstOf':
       return rule.rules.map(targetRuleText).join(' ou ');
     case 'path':
-      return `fichier (${rule.param}) : projet de l’élément dont il dépend ; fichier de l’espace sans élément connu : espace entier${rule.outside === 'workspace' ? ' ; fichier hors de l’espace : lecture sur n’importe quelle portée' : ''}`;
+      return `fichier (${rule.param}) : projet de l’élément dont il dépend ; élément connu hors projet (modèle de document) : espace, accordé par une lecture sur n’importe quelle portée ; fichier de l’espace sans élément connu : lecture sur tout l’espace${rule.outside === 'workspace' ? ' ; fichier hors de l’espace : espace, accordé par une lecture sur n’importe quelle portée' : ' ; fichier hors de l’espace : refus prudent'}`;
   }
 }
