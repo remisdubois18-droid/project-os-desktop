@@ -111,8 +111,9 @@ export type TemplateRemarkCode = (typeof TEMPLATE_REMARK_CODES)[number];
 
 /**
  * Partie illisible d'un paquet (relance 2 de L) : non analysée. `metadata` : elle peut porter des métadonnées
- * identifiantes (propriétés, auteurs) ; le retrait des métadonnées est alors refusé (VALIDATION, `details.unreadable`)
- * au lieu d'être ignoré en silence ; sinon, simple signalement.
+ * identifiantes ; le retrait des métadonnées est alors refusé (VALIDATION, `details.unreadable`) au lieu d'être ignoré
+ * en silence. Vrai pour toute partie illisible, sauf, dans un paquet ODF et à la casse exacte, les bibliothèques de
+ * macros et de boîtes de dialogue, la configuration de l'interface et le manifeste (relance 4, R3-L-1).
  */
 export interface UnreadablePart {
   part: string;

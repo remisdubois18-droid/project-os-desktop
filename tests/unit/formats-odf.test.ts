@@ -476,3 +476,63 @@ describe('relance 3 : retrait des métadonnées, encodages, modèles (formats:od
     expect(() => parseXml(`${d}<x/>`)).toThrow(/Déclaration de type/);
   });
 });
+
+describe('relance 4 : détection et retrait sur toute partie lisible ; exemption ODF des seules parties illisibles (R3-L-1) (formats:odt:export, formats:docx:export)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'formats-r4-'));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  const REFUSED = '<?xml version="1.0"?>\n<!DOCTYPE x [<!ENTITY e "x">]>';
+  const CORE = '<?xml version="1.0" encoding="UTF-8"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:creator>Camille Martin</dc:creator></cp:coreProperties>';
+
+  it('DOCX : propriétés lisibles dans `Basic/core.xml` : détectées et retirées de la copie', () => {
+    const file = writeDocx(join(dir, 'basic.docx'), undefined, undefined, [{ name: 'Basic/core.xml', text: CORE }]);
+    expect(docxAdapter.inspect(file).identifying).toEqual(['Auteur : Camille Martin']);
+    const out = join(dir, 'basic-copie.docx');
+    expect(docxAdapter.anonymizedCopy(file, out)).toEqual(['Auteur : Camille Martin']);
+    expect(zipEntries(out).find((e) => e.name === 'Basic/core.xml')!.data.toString()).not.toContain('Camille Martin');
+  });
+
+  it('ODT : objet incorporé `./Scripts` (flux `Scripts/content.xml`, `Scripts/meta.xml`) : métadonnées détectées et retirées', () => {
+    const meta = identifyingMeta();
+    const content = contentXml(tp('a<office:annotation><dc:creator>Alex Petit</dc:creator><text:p>c</text:p></office:annotation>'));
+    const file = writeOdt(join(dir, 'scripts.odt'), { extra: [{ name: 'Scripts/content.xml', data: content }, { name: 'Scripts/meta.xml', data: meta }] });
+    const i = odtAdapter.inspect(file);
+    expect(i.identifying).toEqual(expect.arrayContaining(['Auteur : Alex Petit', 'Auteur initial : Camille Martin']));
+    const out = join(dir, 'scripts-copie.odt');
+    odtAdapter.anonymizedCopy(file, out);
+    const parts = zipEntries(out);
+    expect(parts.find((e) => e.name === 'Scripts/content.xml')!.data.toString()).not.toContain('Alex Petit');
+    expect(parts.find((e) => e.name === 'Scripts/meta.xml')!.data.toString()).not.toContain('Camille Martin');
+  });
+
+  it('parties illisibles : exemption ODF à la casse exacte, jamais pour les flux fixes d’un sous-document, jamais en DOCX', () => {
+    const odt = writeOdt(join(dir, 'casse.odt'), {
+      extra: [
+        { name: 'Scripts/x.xml', data: `${REFUSED}<x/>` },
+        { name: 'SCRIPTS/x.xml', data: `${REFUSED}<x/>` },
+        { name: 'Scripts/content.xml', data: `${REFUSED}<x/>` },
+      ],
+    });
+    expect(odtAdapter.inspect(odt).unreadable.map((u) => [u.part, u.metadata])).toEqual([
+      ['Scripts/x.xml', false],
+      ['SCRIPTS/x.xml', true],
+      ['Scripts/content.xml', true],
+    ]);
+    expect(() => odtAdapter.anonymizedCopy(odt, join(dir, 'casse-copie.odt'))).toThrow(/la partie SCRIPTS\/x\.xml est illisible \(.*\) ; la partie Scripts\/content\.xml est illisible/);
+    const docx = writeDocx(join(dir, 'basic-illisible.docx'), undefined, undefined, [{ name: 'Basic/x.xml', text: `${REFUSED}<x/>` }]);
+    expect(docxAdapter.inspect(docx).unreadable.map((u) => [u.part, u.metadata])).toEqual([['Basic/x.xml', true]]);
+  });
+
+  it('ODT : `content.xml` en UTF-16 : rendu dans le même encodage et relu (R3-L-4)', () => {
+    const file = writeOdt(join(dir, 'utf16.odt'), {
+      content: contentXml(tp('Objectif : {{objectif}}')).replace('encoding="UTF-8"', 'encoding="UTF-16"'),
+    });
+    const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(zipEntries(file).find((e) => e.name === 'content.xml')!.data.toString('utf8'), 'utf16le')]);
+    writeZip(file, zipEntries(file).map((e) => (e.name === 'content.xml' ? { name: e.name, data: utf16 } : { name: e.name, data: e.data })));
+    const out = join(dir, 'utf16-rendu.odt');
+    odtAdapter.render(file, { scalars: { objectif: { text: 'Valeur UTF-16', label: 'objectif' } }, lists: {} }, out);
+    const part = zipEntries(out).find((e) => e.name === 'content.xml')!.data;
+    expect([part[0], part[1]]).toEqual([0xff, 0xfe]);
+    expect(part.subarray(2).toString('utf16le')).toContain('Valeur UTF-16');
+    expect(odtAdapter.read(out).controls.find((c) => c.tag === 'pos:objectif')?.text).toBe('Valeur UTF-16');
+  });
+});

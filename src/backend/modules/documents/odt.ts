@@ -13,7 +13,7 @@ import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { PosError } from '../../../core/contracts/errors';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, encodeLike, identifyingOf, odfNoMetadataPart, invalidPackage, packageParts, packageRemarks, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
 
 const MIMETYPE = 'mimetype';
 const CONTENT = 'content.xml';
@@ -111,7 +111,7 @@ export const odtAdapter: DocumentFormatAdapter = {
     const { slots, problems } = summarizeInspection(acc);
     const activeContent = activeContentOf(entries);
     const identifying = identifyingOf(entries);
-    const unreadable = unreadableParts(entries);
+    const unreadable = unreadableParts(entries, odfNoMetadataPart);
     const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => isImage(e.name)).length, unreadable);
     return { slots, problems: problems.map((p) => p.message), notices: remarks.map((r) => r.message), remarks, identifying, activeContent, unreadable, review: reviewOf(entries) };
   },
@@ -138,7 +138,7 @@ export const odtAdapter: DocumentFormatAdapter = {
   },
 
   anonymizedCopy(source, out) {
-    return anonymizedCopy(source, out, readEntries(source), writeEntries);
+    return anonymizedCopy(source, out, readEntries(source), writeEntries, odfNoMetadataPart);
   },
 
   preview(template, model) {
