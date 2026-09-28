@@ -111,6 +111,7 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await page.getByLabel('Famille').selectOption({ label: 'Présentation' });
   await expect(page.locator('tbody tr')).toHaveCount(0);
   await page.getByLabel('État').selectOption('all');
+  await page.getByLabel('Famille').selectOption('all');
   await expect(page.locator('tr[data-format="csv"]').first()).toBeVisible();
   await page.getByLabel('Famille').selectOption('text');
   await shot(page, 'l02-formats');
