@@ -484,8 +484,14 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   sans expression régulière (M2R4-N-1 : jusqu'à la relance 4, remplacer `RegExp.prototype.exec` faisait passer au code
   d'appel un nom hors motif, que le courtier refusait `malformed`). Remplacer `String`, `charCodeAt`,
   `RegExp.prototype.exec` ou `test` depuis le code de l'extension est désormais sans effet (essais : hôte réel et
-  `tests/unit/extensions-prelude.test.ts`). Limite : un code qui atteindrait le canal autrement que par `pos.call` (aucun moyen trouvé)
-  et dépasserait 64 Kio arrêterait son propre processus. Adresses (M2-N-7) : IPv4 traduite `::ffff:0:0/96`,
+  `tests/unit/extensions-prelude.test.ts`). Enveloppes du code d'appel (`call`, `done`, `worker-ready`) construites par
+  concaténation avec un encodeur de chaînes à références capturées (M2R5-N-1) : jusqu'à la relance 5, un
+  `Object.prototype.toJSON` défini par le code réécrivait le message de fin et pouvait envoyer un message de son choix
+  hors de `pos.call` (le courtier le refusait, rien ne sortait) ; désormais seuls le résultat et les paramètres du code
+  passent par `JSON.stringify` (son propre `toJSON` s'y applique, à leur place dans l'enveloppe). Règle du nom : boucle
+  du code d'appel et `CAPABILITY_NAME_PATTERN` du courtier liées par un test d'équivalence sur les 65 536 unités de code
+  et les longueurs 0, 1, 64, 65 (M2R5-N-2). Limite : un moyen, non trouvé en six revues, d'atteindre le canal autrement
+  que par `pos.call` avec plus de 64 Kio arrêterait le processus de l'extension elle-même ; rien ne sortirait. Adresses (M2-N-7) : IPv4 traduite `::ffff:0:0/96`,
   NAT64 `64:ff9b::/96` classées selon l'IPv4 portée ; `64:ff9b:1::/48` jamais publique ; Teredo `2001::/32` jamais
   joignable ; `fec0::/10` privée. Le courtier ne peut pas vérifier ce qu'une extension fait des données envoyées ni qu'elle n'utilise pas
   d'IA : l'écran de politique le dit.
@@ -525,6 +531,9 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
+
+### 2026-09-28T21:53Z — complément de clôture de la mission 2 fait
+- Fait et vérifié : voir « Complément de clôture de la mission 2 — compte rendu » en fin de fiche.
 
 ### 2026-09-28T21:42Z — LIV-20260928-2140-N reçu (relance 5 intégrée, complément de clôture de la mission 2)
 - Message reçu ; `origin/claude/cool-curie-c6snmd` = `e70c6a8` fusionnée. Reste à faire : M2R5-N-1, M2R5-N-2.
@@ -1111,8 +1120,8 @@ responsable modifié.
 - Le courtier ne peut pas vérifier l'usage des données envoyées au réseau (écrit dans la politique).
 - Dialogue du système laissé ouvert après abandon ou arrêt ; occupation d'un emplacement jusqu'à ~10 s + 3 × 120 s.
 - Espaces du poste : seuls ceux connus des réglages sont exclus du choix de fichier.
-- Un code qui atteindrait le canal autrement que par `pos.call` (aucun moyen trouvé) et dépasserait 64 Kio arrêterait
-  son propre processus.
+- Un moyen d'atteindre le canal autrement que par `pos.call` (non trouvé en six revues ; `toJSON` corrigé à la
+  relance 5, M2R5-N-1) avec plus de 64 Kio arrêterait le processus de l'extension elle-même ; rien ne sortirait.
 - Suspension du décompte dépendante de la mesure du calcul par Electron (sans elle : 10 s en temps écoulé).
 
 ### Hors lot
@@ -1124,3 +1133,30 @@ responsable modifié.
 ### Points ouverts
 - Aucune demande au coordinateur en attente. Mutations encore vivantes d'après la dernière revue : voir la revue de la
   relance 5 (les tests ajoutés ici visent S3, S4, S8, T3, T4, T7, T9, T11, T12 ; non rejouées par N).
+
+## Complément de clôture de la mission 2 (LIV-20260928-2140-N) — compte rendu — 2026-09-28T21:53Z
+
+Base : `e70c6a8` fusionnée. Aucune migration nouvelle, aucune dépendance ; ni `main.ts` ni fichier d'un autre
+responsable modifié.
+
+### Fait
+- **M2R5-N-1** : enveloppes `call`, `done` et `worker-ready` du code d'appel construites par concaténation, chaînes
+  écrites par un encodeur à références capturées (`quote`) ; seuls le résultat et les paramètres du code passent par
+  `JSON.stringify` ; résultat non sérialisable : fin rendue « Résultat non transmissible ». Essais : unitaire
+  (`Object.prototype.toJSON` et `String.prototype.toJSON` définis : messages `worker-ready`, `call`, `done` seulement,
+  nom exact ; texte d'erreur avec guillemet, barre oblique inverse, contrôle, U+2028, émoji : exact ; cycle) et hôte
+  réel non root (`tojson.js` : exécution `completed`, un seul appel au nom exact au journal). Fiche corrigée (ADR-N6 et
+  bilan : « aucun moyen trouvé » remplacé).
+- **M2R5-N-2** : test d'équivalence boucle du code d'appel ≡ `CAPABILITY_NAME_PATTERN` sur les 65 536 unités de code
+  (noms d'un caractère), les longueurs 0, 1, 64, 65 et des noms à caractère interdit en tête, au milieu ou en fin
+  (« { », « - », « : », « ` », « / », non ASCII). Vérifié par mutation locale : « { » admis (U3), « - » au lieu de
+  « _ » (U6), dernier caractère non vérifié (U8), premier caractère non vérifié (U9) → détectées ; enveloppe `done`
+  re-sérialisée → détectée.
+
+### Commandes et résultats
+- `npm run verify` : **1228 tests réussis, 4 ignorés** (112 fichiers, 1 ignoré) ; **61 e2e réussis, 1 ignoré**.
+- `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : **2 réussis**.
+- 0 dossier `pos-host-*` dans `/tmp` ; `check-overlaps --chantier N` : 0 bloquant, 0 à examiner.
+
+### Questions ouvertes
+- Aucune. Le bilan de la mission 2 (section précédente) reste valable ; la limite du canal y est corrigée.
