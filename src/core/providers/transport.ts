@@ -1,0 +1,131 @@
+/**
+ * Transport HTTP borné, **unique** pour les fournisseurs d'assistants et les connecteurs réseau (WebDAV) — revue du
+ * moment C du 2026-09-28, NOUVEAU-C-M-1 et CH-36. Le cœur n'appelle aucune entrée-sortie globale : la fonction
+ * `fetch` est fournie par le module backend appelant (injection), ce fichier ne fait que borner l'échange.
+ *
+ * - un seul délai couvre **tout** l'échange : connexion, en-têtes **et corps** (un corps qui arrive trop lentement est
+ *   interrompu) ;
+ * - taille du corps bornée (lecture interrompue au-delà) ;
+ * - redirections jamais suivies (`redirect: 'manual'`) : un secret ne part jamais vers une autre adresse ;
+ * - erreurs classées (`network`, `timeout`, `too_large`) ; chaque module en tire son message.
+ */
+
+export type TransportErrorKind = 'network' | 'timeout' | 'too_large';
+
+export class TransportError extends Error {
+  constructor(
+    readonly kind: TransportErrorKind,
+    message: string,
+    /** Code système de la cause réseau, s'il est connu (ex. `ECONNREFUSED`). */
+    readonly code: string | null = null,
+  ) {
+    super(message);
+    this.name = 'TransportError';
+  }
+}
+
+export interface BoundedRequest {
+  method: string;
+  url: string;
+  headers: Record<string, string>;
+  body?: string | Uint8Array | null | undefined;
+}
+
+export interface BoundedResponse {
+  status: number;
+  headers: { get(name: string): string | null };
+  body: Uint8Array;
+}
+
+export interface BoundedLimits {
+  /** Délai de tout l'échange (en-têtes et corps), en millisecondes. */
+  timeoutMs: number;
+  /** Taille maximale du corps de la réponse, en octets. */
+  maxBytes: number;
+}
+
+type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string | Uint8Array; redirect: 'manual'; signal: AbortSignal }) => Promise<{
+  status: number;
+  headers: { get(name: string): string | null };
+  body: { getReader(): { read(): Promise<{ done: boolean; value?: Uint8Array }>; cancel(): Promise<void> } } | null;
+}>;
+
+export async function boundedFetch(fetchFn: FetchLike, req: BoundedRequest, limits: BoundedLimits): Promise<BoundedResponse> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), limits.timeoutMs);
+  const timeout = () => new TransportError('timeout', `Aucune réponse complète dans le délai de ${Math.round(limits.timeoutMs / 1000)} s.`);
+  try {
+    let res: Awaited<ReturnType<FetchLike>>;
+    try {
+      res = await fetchFn(req.url, {
+        method: req.method,
+        headers: req.headers,
+        ...(req.body !== undefined && req.body !== null ? { body: req.body } : {}),
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+    } catch (e) {
+      if (controller.signal.aborted) throw timeout();
+      const code = (e as { cause?: { code?: unknown } }).cause?.code;
+      throw new TransportError('network', 'Serveur injoignable.', typeof code === 'string' ? code : null);
+    }
+    const reader = res.body?.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    if (reader) {
+      for (;;) {
+        let step: { done: boolean; value?: Uint8Array };
+        try {
+          step = await reader.read();
+        } catch {
+          if (controller.signal.aborted) throw timeout();
+          throw new TransportError('network', 'Réponse interrompue.');
+        }
+        if (step.done) break;
+        const value = step.value ?? new Uint8Array();
+        total += value.byteLength;
+        if (total > limits.maxBytes) {
+          await reader.cancel().catch(() => undefined);
+          throw new TransportError('too_large', `Réponse trop volumineuse (plus de ${Math.round(limits.maxBytes / 1024 / 1024)} Mo).`);
+        }
+        chunks.push(value);
+      }
+    }
+    const body = new Uint8Array(total);
+    let at = 0;
+    for (const c of chunks) {
+      body.set(c, at);
+      at += c.byteLength;
+    }
+    return { status: res.status, headers: res.headers, body };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Retire d'un message conservé (erreur, étape de test, historique) toute occurrence d'un secret **et tout fragment
+ * reconnaissable** (revue du moment C, C3) : un fournisseur peut renvoyer une clé tronquée (« sk-abc…xyz »). Toujours
+ * masqués : le secret entier ; tout mot qui contient un fragment de 6 caractères ou plus du secret ; tout mot masqué
+ * par des « * », « … » ou « ... » qui en contient un fragment de 3 caractères. `keyLike` (texte venu d'un fournisseur) : tout mot
+ * qui ressemble à une clé (20 caractères alphanumériques ou plus, ou suite masquée) est aussi retiré.
+ */
+export function scrubSecrets(text: string, secrets: readonly (string | null | undefined)[], opts: { keyLike?: boolean } = {}): string {
+  const known = secrets.filter((s): s is string => typeof s === 'string' && s.length >= 4);
+  let out = text;
+  for (const s of known) out = out.split(s).join('••••');
+  const hasFragment = (word: string, size: number) => {
+    for (const s of known) for (let i = 0; i + size <= word.length; i++) if (s.includes(word.slice(i, i + size))) return true;
+    return false;
+  };
+  return out.replace(/[A-Za-z0-9_\-.:+/=*…]{3,}/g, (word) => {
+    const masked = /\*{2,}|…|\.{2,}/.test(word);
+    // Mot masqué « à l'allure de clé » : il contient aussi un tiret, un souligné ou un chiffre (« sk-...WxYz »), pas des
+    // points de suspension d'une phrase (« Réessayez... »).
+    if (opts.keyLike && (/[A-Za-z0-9_-]{20,}/.test(word) || (masked && /[-_0-9]/.test(word) && /[A-Za-z0-9]{2,}/.test(word)))) return '••••';
+    const parts = word.split(/[*…]+|\.{2,}/);
+    if (parts.some((p) => hasFragment(p, 6))) return '••••';
+    if (masked && parts.some((p) => hasFragment(p, 3))) return '••••';
+    return word;
+  });
+}

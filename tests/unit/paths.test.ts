@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { isWithinDirectory, realPathOf, relativeWithin } from '../../src/backend/util/paths';
+import { isWithinDirectory, realPathOf, refuseInsideDirectory, relativeWithin } from '../../src/backend/util/paths';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -76,5 +76,24 @@ describe('chemin relatif dans un dossier (relativeWithin, R2-K-1)', () => {
     mkdirSync(join(r, 'ailleurs'));
     symlinkSync(join(r, 'ailleurs'), join(ws, 'lien'));
     expect(relativeWithin(ws, join(ws, 'lien', 'x.txt'))).toBeNull();
+  });
+});
+
+describe('destination refusée dans l’espace (R3-K-2)', () => {
+  it('refuse le dossier, la base et un lien vers l’espace ; accepte un voisin « ..x » et l’absence d’espace', () => {
+    const root = mkdtempSync(join(tmpdir(), 'pos-dest-'));
+    try {
+      const ws = join(root, 'espace');
+      mkdirSync(join(ws, 'files'), { recursive: true });
+      symlinkSync(ws, join(root, 'lien'));
+      for (const target of [ws, join(ws, 'workspace.sqlite'), join(ws, 'files', 'nouveau', 'a.csv'), join(root, 'lien', 'workspace.sqlite')]) {
+        expect(() => refuseInsideDirectory(ws, target, 'L’export')).toThrow(/L’export doit être situé\(e\) en dehors du dossier de l’espace ouvert/);
+      }
+      expect(() => refuseInsideDirectory(ws, join(root, 'espace..x', 'a.csv'), 'L’export')).not.toThrow();
+      expect(() => refuseInsideDirectory(ws, join(root, 'a.csv'), 'L’export')).not.toThrow();
+      expect(() => refuseInsideDirectory(null, join(ws, 'workspace.sqlite'), 'L’export')).not.toThrow();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

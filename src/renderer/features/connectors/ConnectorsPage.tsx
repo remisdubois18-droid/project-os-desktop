@@ -9,6 +9,7 @@ import type { ConnectorSummary } from '../../../core/contracts/api/connectors';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
+import { ConnectionAccess } from './ConnectionAccess';
 import { ConnectionForm } from './ConnectionForm';
 import { SYNC_FAILURE_LABELS, SYNC_KIND_LABELS, SYNC_MASTER_LABELS } from './labels';
 import { SyncHistory } from './SyncHistory';
@@ -58,8 +59,9 @@ export function ConnectorsPage() {
         <div>
           <h1>Connecteurs</h1>
           <p className="muted">
-            Échangez avec d’autres outils par des fichiers que vous choisissez : un tableur d’échange synchronisé dans les deux sens, un agenda exporté. Aucun
-            réseau, aucun compte ; chaque synchronisation est analysée, puis appliquée après votre confirmation.
+            Échangez avec d’autres outils par des fichiers que vous choisissez, sur ce poste ou sur un serveur WebDAV : un tableur d’échange synchronisé dans les
+            deux sens, un agenda exporté. Chaque synchronisation est analysée, puis appliquée après votre confirmation — ou selon une politique que vous
+            définissez, les opérations sensibles restant confirmées.
           </p>
         </div>
         <Button variant="primary" onClick={() => setMode({ kind: 'new' })}>
@@ -152,8 +154,12 @@ export function ConnectorsPage() {
               <dd>{SYNC_KIND_LABELS[selected.kind]}</dd>
             </div>
             <div>
-              <dt>Fichier</dt>
+              <dt>{selected.transport === 'webdav' ? 'Fichier sur le serveur' : 'Fichier'}</dt>
               <dd>{selected.filePath}</dd>
+            </div>
+            <div>
+              <dt>Écritures</dt>
+              <dd>{selected.policy.mode === 'policy' ? 'selon la politique (opérations sensibles confirmées)' : 'confirmation de chaque synchronisation'}</dd>
             </div>
             <div>
               <dt>Objets reliés</dt>
@@ -194,6 +200,7 @@ export function ConnectorsPage() {
               (Project OS maître).
             </p>
           )}
+          {!selected.archivedAt && <ConnectionAccess key={`${selected.id}-${selected.rev}`} connection={selected} onChanged={() => list.reload()} />}
           <h3>Historique des synchronisations</h3>
           <SyncHistory connectionId={selected.id} />
         </section>

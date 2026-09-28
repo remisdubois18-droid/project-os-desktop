@@ -52,6 +52,7 @@ import {
   type PlannedRow,
 } from '../../../core/imports';
 import { writeFileAtomic } from '../../util/files';
+import { refuseInsideDirectory } from '../../util/paths';
 import { ZipReader } from '../../util/zip';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
@@ -694,6 +695,8 @@ export class ImportService {
   }
 
   exportReport(id: string, targetPath: string): { path: string } {
+    // Jamais dans l'espace : un compte rendu ne remplace ni la base ni un fichier d'un projet (R3-K-2).
+    refuseInsideDirectory(this.s.info.directory, targetPath, 'Le compte rendu d’import');
     const text = reportCsv(this.get(id));
     const bom = '﻿';
     // Écriture atomique commune (CH-11) : un fichier de l'utilisateur voisin de la cible n'est jamais touché.

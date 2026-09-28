@@ -300,6 +300,12 @@ Aucune fonction nouvelle n'est livrée par cette consignation. Rapports complets
   intégrité, l'isolation et les autorisations restent vérifiées ; les écritures passent par le noyau et ses droits.
 - **État du code** : extensions déclaratives ; toute permission bloquante ; aucune signature vérifiée.
 - **Relance** : chantier Extensions exécutables (X1 à X4). Rapport : REP-20260928-0615-R-29.
+- **Suite (2026-09-28, choix réversible de la coordination, révisable par vous ; D2-9 des missions 2)** : tant qu'un
+  poste n'a pas d'identité propre (écart EC-46), les accords des permissions X3 de la mission 2 (`data.write` en
+  propositions de création, `files.choose`, `network.hosts`) restent au niveau de l'espace, comme ceux de X2 ; en
+  mode équipe, l'écran d'accord affiche « accord valable pour tous les postes de l'espace ». L'accord par poste du
+  choix en vigueur est donc suspendu en mode équipe jusqu'à EC-46 ; l'application par politique des écritures
+  d'extension attend EC-47. Rapport : `docs/chantiers/controle/revue-2026-09-28-moment-A-missions2-KLMN.md`.
 
 ### R-30 — Version diffusable — **confirmé**
 - **Confirmé** : les **42 cas d'usage vérifiés** avant diffusion ; versions de travail pour recette permises ; pour

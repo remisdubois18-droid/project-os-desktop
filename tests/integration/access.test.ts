@@ -107,8 +107,8 @@ describe('espace d’équipe', () => {
     await forbidden(app.call('projects.create', { name: 'Gamma', methodKey: 'builtin.simple' }));
     await forbidden(app.call('access.accounts'));
     await forbidden(app.call('access.enableTeam', { confirm: true }));
-    // Listes utiles à tous : accordées ; lecture d'un autre projet : refusée.
-    expect((await app.call('projects.list')).map((p) => p.name).sort()).toEqual(['Alpha', 'Bêta']);
+    // Listes utiles à tous : accordées ; la liste des projets ne montre que ceux que Bob peut lire (K-4).
+    expect((await app.call('projects.list')).map((p) => p.name)).toEqual(['Alpha']);
     await app.call('methods.list');
     await app.call('items.list', { projectId: alpha.id });
     await forbidden(app.call('items.list', { projectId: beta.id }));
@@ -237,7 +237,7 @@ describe('espace d’équipe', () => {
     const owner = status.currentAccount!;
     const [admin] = await app.call('access.roles');
     const [asg] = await app.call('access.assignments');
-    await expect(app.call('access.unassign', { id: asg!.id })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/plus aucun compte actif ne pourrait gérer/) });
+    await expect(app.call('access.unassign', { id: asg!.id })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/plus aucun compte actif ne détiendrait « toutes les capacités »/) });
     await expect(app.call('access.updateRole', { id: admin!.id, rev: admin!.rev, permissions: [] })).rejects.toMatchObject({ code: 'VALIDATION' });
     const ownerAccount = (await app.call('access.accounts')).find((a) => a.id === owner.id)!;
     await expect(app.call('access.updateAccount', { id: owner.id, rev: ownerAccount.rev, active: false })).rejects.toMatchObject({ code: 'VALIDATION' });

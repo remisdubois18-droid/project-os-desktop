@@ -67,7 +67,7 @@ NOUVEAU-KLMN-3 ; écart EC-45 pour l'import et le journal, chantier M pour les c
 
 | Format | Suite | I | P | G | E | Preuve |
 |---|---|---|---|---|---|---|
-| `.xlsx` | Microsoft, LibreOffice | **couvert F2** (données d'une feuille : import d'un projet, connecteur) | **couvert F1** (aperçu tabulaire de l'import) [F3] | à faire [F3 : modèle avec emplacements de cellules] | **couvert F3** pour une feuille de connecteur (seules les cellules synchronisées changent) ; export d'une vue à faire | `tests/integration/imports.test.ts`, `tests/e2e/imports.spec.ts`, `tests/integration/connectors.test.ts`, `tests/unit/xlsx-sheet.test.ts`, `tests/e2e/connectors.spec.ts` |
+| `.xlsx` | Microsoft, LibreOffice | **couvert F2** (données d'une feuille : import d'un projet, connecteur) | **couvert F1** (aperçu tabulaire de l'import) [F3] | à faire [F3 : modèle avec emplacements de cellules] | **couvert F2** pour une feuille de connecteur (fidélité déclarée par le chantier M ; seules les cellules synchronisées changent, autres feuilles, styles et formules repris) ; export d'une vue à faire | `tests/integration/imports.test.ts`, `tests/e2e/imports.spec.ts`, `tests/integration/connectors.test.ts`, `tests/unit/xlsx-sheet.test.ts`, `tests/e2e/connectors.spec.ts` |
 | `.xlsm`, `.xltx`, `.xltm` | Microsoft | à faire [F2 ; macros jamais exécutées] | à faire | à faire | à faire | — |
 | `.xlsb` (binaire) | Microsoft | à faire [F2 par conversion] | à faire | — | à faire | — |
 | `.xls`, `.xlt` (97-2003) | Microsoft | à faire [F2 par conversion] | à faire | à faire | à faire | — |

@@ -65,4 +65,21 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0002_transport_politique',
+    description: 'Connecteurs : transport réseau (WebDAV), politique d’écriture de la connexion, mode d’application de chaque synchronisation',
+    up(db) {
+      db.exec(`
+        -- 'file' (fichier local, défaut) ou 'webdav' ; pour 'webdav', file_path garde l'adresse du fichier distant.
+        ALTER TABLE connector_connections ADD COLUMN transport TEXT NOT NULL DEFAULT 'file' CHECK (transport IN ('file', 'webdav'));
+        -- JSON : serveur (adresse, authentification, identifiant ; jamais de secret), NULL pour un fichier local.
+        ALTER TABLE connector_connections ADD COLUMN remote TEXT;
+        -- JSON : politique d'écriture (RC-01, RC-04) avec son auteur et le périmètre accordé ; NULL = confirmation.
+        ALTER TABLE connector_connections ADD COLUMN policy TEXT;
+        -- 'confirmed' (confirmation humaine) ou 'policy' (application par la politique) ; JSON de la politique appliquée.
+        ALTER TABLE connector_syncs ADD COLUMN mode TEXT NOT NULL DEFAULT 'confirmed' CHECK (mode IN ('confirmed', 'policy'));
+        ALTER TABLE connector_syncs ADD COLUMN policy TEXT;
+      `);
+    },
+  },
 ];

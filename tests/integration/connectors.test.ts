@@ -742,7 +742,7 @@ describe('classeur XLSX (écart EC-30)', () => {
     expect(item.state).toBe('en_cours');
   });
 
-  it('classeur existant : seules les cellules synchronisées de la feuille changent ; autres feuilles, styles, formules et textes partagés conservés', async () => {
+  it('formats:xlsx:export — classeur existant : seules les cellules synchronisées de la feuille changent ; autres feuilles, styles, formules et textes partagés conservés', async () => {
     const a1 = await action('Recenser les besoins', { responsable: 'Camille' });
     rewriteXlsx(xlsx, [
       { name: 'Notes', rows: [['Libre'], ['Texte', 12]] },
@@ -784,7 +784,7 @@ describe('classeur XLSX (écart EC-30)', () => {
     expect(missing.problems.length, JSON.stringify(missing.problems)).toBe(1);
   });
 
-  it('cellule à formule que la synchronisation modifierait : analyse bloquée avant confirmation, classeur intact ; le fichier maître de la colonne débloque', async () => {
+  it('formats:xlsx:export — cellule à formule que la synchronisation modifierait : analyse bloquée avant confirmation, classeur intact ; le fichier maître de la colonne débloque', async () => {
     await action('Recenser les besoins', { responsable: 'Camille' });
     rewriteXlsx(xlsx, [{ name: 'Suivi', rows: [HEADER, ['', 'Recenser les besoins', { formulaText: 'ab' }, null, 'À faire']] }]);
     const bytes = readFileSync(xlsx);
