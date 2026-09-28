@@ -69,6 +69,15 @@ export function checkBoundAddress(address: string, tls: boolean): string | null 
   return a === '::1' || /^127\./.test(a) ? null : `Écoute sur l’adresse ${address} sans HTTPS refusée : hors de la boucle locale, fournissez un certificat et une clé.`;
 }
 
+/** Limiteur purgé (revue M2-K-10) : ne garde que les adresses qui ont des échecs dans la fenêtre. */
+export function pruneFailures(failures: Map<string, number[]>, now: number, windowMs: number): void {
+  for (const [addr, times] of failures) {
+    const kept = times.filter((t) => now - t < windowMs);
+    if (kept.length) failures.set(addr, kept);
+    else failures.delete(addr);
+  }
+}
+
 /** Crée le serveur (non démarré) du point de synchronisation. */
 export function createSyncServer(opts: SyncServerOptions): Server {
   checkServerOptions(opts);
@@ -81,12 +90,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
 
   const handler = (req: IncomingMessage, res: ServerResponse) => {
     const who = req.socket.remoteAddress ?? '?';
-    // Limiteur purgé (revue M2-K-10) : seules les adresses qui ont des échecs récents sont gardées.
-    for (const [addr, times] of failures) {
-      const kept = times.filter((t) => now() - t < windowMs);
-      if (kept.length) failures.set(addr, kept);
-      else failures.delete(addr);
-    }
+    pruneFailures(failures, now(), windowMs);
     const recent = failures.get(who) ?? [];
     const fail = () => {
       recent.push(now());
