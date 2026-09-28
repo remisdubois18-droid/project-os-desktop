@@ -370,9 +370,15 @@ K-3 à K-5 sont **de la conception seulement**.
   `imports.preview`, `imports.execute`, `imports.scanDocuments`, `studio.readPack`, `extensions.inspect`,
   `backup.inspect`) contrôlent aussi ce fichier comme « Ouvrir un fichier de l'espace » ; un fichier hors de l'espace
   (choisi dans la boîte de dialogue) reste permis. **Limites** (R2-K-3) : un chemin réseau vers le poste lui-même
-  (`\\localhost\C$\…`) ou un lecteur substitué est vu hors de l'espace (donc examinable, jamais ouvert) ; sous macOS, la
+  (`\\localhost\C$\…`) ou un lecteur substitué est vu hors de l'espace (donc examinable, et copiable par les 14 méthodes à fichier source, jamais ouvert) ; sous macOS, la
   casse n'est pas ignorée par la règle commune. (R2-K-6) Un modèle de document connu de l'historique est accordé par
-  une lecture sur n'importe quelle portée. **Attribution** : `access.assign` prend la portée demandée (`scope.projectId`), `access.unassign` celle
+  une lecture sur n'importe quelle portée. Mission 2 (suites de la revue de la relance 3) : (R3-K-3) le fichier source
+  est permis dès qu'**une lecture précisée** du compte couvre l'élément dont il dépend (lecture du document, de l'objet,
+  ou « Ouvrir un fichier de l'espace ») ; (R3-K-4) un refus ne révèle jamais le nom ni l'identifiant d'un projet que
+  le compte ne voit pas (« (projet non visible) », `details.projectId` nul) ; la trace du refus garde le projet réel,
+  lisible par qui voit ce projet ; (R3-K-5) le renommage vers un nom utilisé comme **titre** d'objet exige aussi
+  « toutes les capacités » (une règle peut porter sur `title`) ; la comparaison reste exacte, sensible à la casse,
+  comme celle des règles. **Attribution** : `access.assign` prend la portée demandée (`scope.projectId`), `access.unassign` celle
   de l'attribution ; un gestionnaire limité à un projet attribue donc sur ce projet seulement.
 - **Pas d'élévation de privilèges** (relance 1, revue du moment C, essais E1 et E2 ; `src/core/access/delegation.ts`) :
   en mode équipe, `access.createRole`, `access.updateRole` (permissions ajoutées **et** retirées), `access.assign`,

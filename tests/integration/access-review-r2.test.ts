@@ -274,8 +274,10 @@ describe('revue R2 K — fichiers', () => {
     };
     const out = Object.entries(cases).map(([k, p]) => {
       const rel = win32.relative(win32.resolve(ws), win32.resolve(p));
+      // Ancienne règle de K (supprimée en relance 3, R2-K-1), affichée pour mémoire seulement : la règle en vigueur est
+      // `relativeWithin` (règle commune), qui ne s'exécute pas ici faute de système Windows (revue R3-K-6).
       const outside = !rel || rel.startsWith('..') || win32.isAbsolute(rel);
-      return `${k}: rel=${JSON.stringify(rel)} → ${outside ? 'HORS de l’espace' : rel.split('\\')[0] === 'files' ? 'files/… (portée du projet)' : 'dans l’espace, prudent'}`;
+      return `ancienne règle — ${k}: rel=${JSON.stringify(rel)} → ${outside ? 'HORS de l’espace' : rel.split('\\')[0] === 'files' ? 'files/… (portée du projet)' : 'dans l’espace, prudent'}`;
     });
     console.log('REVUE2-S9\n' + out.join('\n'));
   });
