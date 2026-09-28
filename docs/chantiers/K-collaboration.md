@@ -1199,3 +1199,24 @@ lancement empaquetée du point.
 - ADR-0012 (complément de l'ADR-K3) à faire accepter ; M2R2-K-4 (jeton d'accord d'envoi au porteur) : signal pour M.
 - `access.denied` et l'écran « Membres et rôles » : les conséquences de la règle de liste (M2R2-K-6) et la limite de
   l'extraction ne sont pas encore affichées à l'écran.
+
+### 2026-09-28T19:52Z — Relance 6 de la mission 2 faite — commit `87287c8`
+
+## Relance 6 de la mission 2 (LIV-20260928-1945-K) — compte rendu — 2026-09-28
+
+**Fait** :
+1. **M2R5-K-1** : test « port déjà pris » (essai Y8, indépendant du poste) : message exact « Écoute impossible sur
+   « 127.0.0.1 » (EADDRINUSE) : vérifiez l'adresse et le port du point. », sortie 2, sans pile ni résolution ; le cas
+   `::1` sans IPv6 est marqué `it.skipIf(IPV6)` (ignoré, avec sa raison, sur un poste qui écoute en IPv6 ; exécuté ici,
+   conteneur sans IPv6).
+2. **M2R5-K-2** (facultatif, fait) : `listenHost` retire aussi les crochets sous TLS (`[::1]` → `::1`) ; `localhost`
+   sous TLS reste un nom. Test unitaire.
+3. Bilan de la mission 2 ci-dessus (fait, vérifié, limites, hors lot, points ouverts dont EC-44 et EC-46).
+
+**Vérifié** : `npm run verify` vert après fusion de `108b637` : vitest **1209 réussis**, 4 ignorés (112 fichiers) ;
+Playwright **61 réussis**, 1 ignoré.
+
+**Limites** : écoute sous TLS avec un vrai certificat non essayée pour `[::1]` (niveau pur seulement) ; Windows et macOS
+non vérifiés. Aucune migration nouvelle.
+
+**Questions** : aucune nouvelle.
