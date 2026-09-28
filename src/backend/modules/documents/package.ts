@@ -8,7 +8,8 @@ import type { TemplateRemark, UnreadablePart } from '../../../core/contracts/api
 import { PosError } from '../../../core/contracts/errors';
 import type { PackagePart } from '../../../core/documents/active-content';
 import { anonymizePart, findIdentifyingMetadata } from '../../../core/documents/library';
-import { parseXml, XmlError, type XmlDocument } from '../../../core/documents/xml';
+import { depthError, sizeError } from '../../../core/documents/active-content';
+import { attr, depthExceeds, depthMessage, parseXml, rawElementsExceed, rawNodeCount, rootElement, walk, XmlError, type XmlDocument } from '../../../core/documents/xml';
 import { ZipReader, ZipWriter } from '../../util/zip';
 
 /** Taille maximale d'un modèle ou d'un document traité. */
@@ -55,12 +56,40 @@ export function readEntries(file: string, invalid: InvalidPackage, required: str
     }
     const missing = required.filter((r) => !entries.some((e) => e.name === r));
     if (missing.length) throw invalid(`parties ${missing.join(' ou ')} absentes`);
+    checkNodeBudget(entries);
     return entries;
   } catch (e) {
     if (PosError.is(e) && e.code === 'VALIDATION') throw e;
     throw invalid(e instanceof Error ? e.message : String(e));
   } finally {
     zip.close();
+  }
+}
+
+/* ------------------------------------------------------------------ Budget de nœuds XML (EC-49, relance 5 de L) */
+
+/** Nœuds XML au plus par partie et pour tout le fichier (éléments, attributs, textes, commentaires, instructions). */
+export const MAX_PART_NODES = 2_000_000;
+export const MAX_FILE_NODES = 4_000_000;
+
+/**
+ * Budget de nœuds contrôlé à la lecture du paquet, avant toute analyse (EC-49) : chaque partie au plus
+ * `MAX_PART_NODES` nœuds, l'ensemble au plus `MAX_FILE_NODES` ; refus `VALIDATION` en français. Décompte linéaire sur
+ * les octets (`rawNodeCount`), arrêté dès le dépassement. Toutes les parties sont comptées, quel que soit leur début
+ * (relance 6, M2R5-L-2 : une partie précédée de texte ou de blancs reste analysable) ; en UTF-16, les octets nuls ne
+ * font que majorer le décompte.
+ */
+export function checkNodeBudget(entries: Entry[]): void {
+  let total = 0;
+  for (const e of entries) {
+    const n = rawNodeCount(e.data, Math.min(MAX_PART_NODES, MAX_FILE_NODES - total));
+    if (n > MAX_PART_NODES) {
+      throw new PosError('VALIDATION', `Ce fichier ne peut pas être analysé : la partie ${e.name} contient plus de ${MAX_PART_NODES.toLocaleString('fr-FR')} nœuds XML (éléments, attributs, textes ; fichier anormal ou fabriqué).`, { part: e.name, maxNodes: MAX_PART_NODES });
+    }
+    total += n;
+    if (total > MAX_FILE_NODES) {
+      throw new PosError('VALIDATION', `Ce fichier ne peut pas être analysé : ses parties XML comptent plus de ${MAX_FILE_NODES.toLocaleString('fr-FR')} nœuds au total (atteint à la partie ${e.name} ; fichier anormal ou fabriqué).`, { part: e.name, maxNodes: MAX_FILE_NODES });
+    }
   }
 }
 
@@ -111,12 +140,80 @@ export function partText(e: Entry): string | undefined {
 }
 
 /** Parties transmises à la détection du contenu actif : texte décodé des parties choisies, ou motif d'illisibilité. */
-export function packageParts(entries: Entry[], withText: RegExp): PackagePart[] {
+export function packageParts(entries: Entry[], withText: RegExp | ((name: string) => boolean)): PackagePart[] {
+  const test = typeof withText === 'function' ? withText : (name: string) => withText.test(name);
   return entries.map((e) => {
-    if (!withText.test(e.name)) return { name: e.name };
+    if (!test(e.name)) return { name: e.name };
     const d = decodeXmlPart(e.data);
     return 'error' in d ? { name: e.name, error: d.error } : { name: e.name, text: d.text };
   });
+}
+
+/** Partie de relations au sens de l'OPC : un fichier `*.rels` rangé dans un dossier `_rels/` (M2R2-L-1). */
+export const isRelsPart = (name: string) => /(^|\/)_rels\/[^/]*\.rels$/i.test(name);
+
+/** Minuscules ASCII seulement (l'OPC compare les noms de parties sans tenir compte de la casse ASCII : M2R3-L-2). */
+export const asciiLower = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
+
+/** Type de contenu XML au sens de la RFC 7303 : `application/xml`, `text/xml` ou suffixe `+xml` (paramètres ignorés). */
+export function isXmlContentType(type: string): boolean {
+  const t = asciiLower(type.split(';')[0]!.trim());
+  return t === 'application/xml' || t === 'text/xml' || t.endsWith('+xml');
+}
+
+/**
+ * Parties XML d'un paquet OOXML (relances 2 à 4 de la mission 2 : M2R1-L-4, M2R2-L-1, M2R2-L-5, M2R3-L-1, M2R3-L-2).
+ * Une partie est analysée si l'une de ces règles la retient : lue par l'adaptateur (`read`, ex. feuilles désignées par
+ * les relations du classeur), nom en `.xml`, partie de relations (`_rels/*.rels`), Override d'un type XML (RFC 7303 ;
+ * une partie déclarée plusieurs fois est retenue si l'une des déclarations est XML) ; à défaut d'Override, Default d'un
+ * type XML pour son extension. Une image (`image/*`, SVG compris) ou un type binaire, même « openxmlformats »
+ * (réglages d'impression, objet OLE, police incorporée, classeur incorporé), n'est jamais analysé comme XML, sauf si une
+ * règle précédente retient la partie. Noms comparés en casse ASCII seulement.
+ */
+export function ooxmlXmlParts(entries: Entry[], read: string[] = []): (name: string) => boolean {
+  const byRead = new Set(read.map(asciiLower));
+  /** Nom de partie → au moins une déclaration XML. */
+  const overrides = new Map<string, boolean>();
+  const xmlExtensions = new Set<string>();
+  const types = entries.find((e) => e.name === '[Content_Types].xml');
+  const text = types ? decodeXmlPart(types.data) : null;
+  // Nombre d'éléments borné avant l'analyse des types (M2R4-L-2 b).
+  if (text && !('error' in text) && rawElementsExceed(text.text)) throw sizeError('[Content_Types].xml');
+  if (text && !('error' in text)) {
+    try {
+      walk(rootElement(parseXml(text.text, { externalDoctype: true })), (el) => {
+        const local = el.name.replace(/^.*:/, '');
+        const type = attr(el, 'ContentType') ?? '';
+        // Une image n'est jamais lue comme XML, même `image/svg+xml` (M2R2-L-5).
+        const xml = isXmlContentType(type) && !/^\s*image\//i.test(type);
+        if (local === 'Override') {
+          const n = asciiLower((attr(el, 'PartName') ?? '').replace(/^\//, ''));
+          overrides.set(n, (overrides.get(n) ?? false) || xml);
+        }
+        if (local === 'Default' && xml) xmlExtensions.add(asciiLower(attr(el, 'Extension') ?? ''));
+      });
+    } catch {
+      // Types illisibles : la détection les signale ; seuls les noms `.xml`, les relations et les parties lues restent.
+    }
+  }
+  return (name) => {
+    const n = asciiLower(name);
+    if (byRead.has(n) || /\.xml$/.test(n) || isRelsPart(n)) return true;
+    const declared = overrides.get(n);
+    if (declared !== undefined) return declared;
+    return xmlExtensions.has(n.slice(n.lastIndexOf('.') + 1));
+  };
+}
+
+/** Parties lues pour les métadonnées d'un paquet OOXML : parties XML au sens du type déclaré, hors relations (M2R2-L-9). */
+export const ooxmlMetadataParts = (entries: Entry[]): ((name: string) => boolean) => {
+  const xml = ooxmlXmlParts(entries);
+  return (name) => xml(name) && !isRelsPart(name);
+};
+
+/** Entrée d'un paquet désignée par un nom de partie, comparé sans tenir compte de la casse ASCII (règle de l'OPC). */
+export function entryByPartName(entries: Entry[], name: string): Entry | undefined {
+  return entries.find((e) => e.name === name) ?? entries.find((e) => asciiLower(e.name) === asciiLower(name));
 }
 
 /** Texte réécrit d'une partie, dans l'encodage (et avec le BOM) de la partie d'origine. */
@@ -135,11 +232,17 @@ export function replaceInPart(e: Entry, from: string, to: string): Entry {
 export function parsePart(e: Entry, invalid: InvalidPackage): XmlDocument {
   const d = decodeXmlPart(e.data);
   if ('error' in d) throw invalid(`${e.name} : ${d.error}`);
+  // Nombre d'éléments borné avant l'analyse (EC-49).
+  if (rawElementsExceed(d.text)) throw sizeError(e.name);
+  let doc: XmlDocument;
   try {
-    return parseXml(d.text);
+    doc = parseXml(d.text);
   } catch (err) {
     throw invalid(`${e.name} : ${err instanceof XmlError ? err.message : String(err)}`);
   }
+  // Imbrication anormale : refus expliqué avant tout parcours récursif (M2R1-L-5).
+  if (depthExceeds(rootElement(doc))) throw invalid(`${e.name} : ${depthMessage()}`);
+  return doc;
 }
 
 /**
@@ -184,19 +287,26 @@ const NONE: NoMetadataRule = () => false;
  * Une partie vide et une déclaration de type sans sous-ensemble interne (bibliothèques Basic de LibreOffice) ne sont
  * pas des parties illisibles (relance 2 de L, R1-L-1).
  */
-export function unreadableParts(entries: Entry[], noMetadata: NoMetadataRule = NONE): UnreadablePart[] {
+/** Parties XML par défaut : nom en `.xml` (paquets ODF) ; les paquets OOXML passent `ooxmlMetadataParts`. */
+const XML_NAME = (name: string) => /\.xml$/i.test(name);
+
+export function unreadableParts(entries: Entry[], noMetadata: NoMetadataRule = NONE, xmlPart: (name: string) => boolean = XML_NAME): UnreadablePart[] {
   const out: UnreadablePart[] = [];
   for (const e of entries) {
-    if (!/\.xml$/i.test(e.name)) continue;
+    if (!xmlPart(e.name)) continue;
     const d = decodeXmlPart(e.data);
     let reason: string | null = null;
     if ('error' in d) reason = d.error;
     else if (d.text.trim() !== '') {
+      if (rawElementsExceed(d.text)) throw sizeError(e.name);
+      let doc: XmlDocument | null = null;
       try {
-        parseXml(d.text, { externalDoctype: true });
+        doc = parseXml(d.text, { externalDoctype: true });
       } catch (err) {
         reason = err instanceof XmlError ? err.message : String(err);
       }
+      // Imbrication anormale : refus expliqué (M2R1-L-5), même pour une partie sans métadonnée reconnue.
+      if (doc && depthExceeds(rootElement(doc))) throw depthError(e.name);
     }
     if (reason !== null) out.push({ part: e.name, reason, metadata: !noMetadata(e.name) });
   }
@@ -204,8 +314,8 @@ export function unreadableParts(entries: Entry[], noMetadata: NoMetadataRule = N
 }
 
 /** Métadonnées identifiantes des parties XML lisibles d'un paquet (« Auteur : … »), sans doublon. */
-export function identifyingOf(entries: Entry[]): string[] {
-  const found = entries.filter((e) => /\.xml$/i.test(e.name)).flatMap((e) => {
+export function identifyingOf(entries: Entry[], xmlPart: (name: string) => boolean = XML_NAME): string[] {
+  const found = entries.filter((e) => xmlPart(e.name)).flatMap((e) => {
     const text = partText(e);
     return text === undefined ? [] : findIdentifyingMetadata(e.name, text);
   });
@@ -218,8 +328,15 @@ export function identifyingOf(entries: Entry[]): string[] {
  * archive réécrite. Une partie illisible qui peut porter des métadonnées rend le retrait impossible à garantir : refus
  * explicite, aucune copie ; une autre partie illisible est signalée à l'inspection (`unreadable`), sans refus.
  */
-export function anonymizedCopy(source: string, out: string, entries: Entry[], write: (out: string, entries: Entry[]) => void, noMetadata: NoMetadataRule = NONE): string[] {
-  const blocking = unreadableParts(entries, noMetadata).filter((u) => u.metadata);
+export function anonymizedCopy(
+  source: string,
+  out: string,
+  entries: Entry[],
+  write: (out: string, entries: Entry[]) => void,
+  noMetadata: NoMetadataRule = NONE,
+  xmlPart: (name: string) => boolean = XML_NAME,
+): string[] {
+  const blocking = unreadableParts(entries, noMetadata, xmlPart).filter((u) => u.metadata);
   if (blocking.length) {
     throw new PosError(
       'VALIDATION',
@@ -229,7 +346,7 @@ export function anonymizedCopy(source: string, out: string, entries: Entry[], wr
   }
   const removed: string[] = [];
   const cleaned = entries.map((e) => {
-    if (!/\.xml$/i.test(e.name)) return e;
+    if (!xmlPart(e.name)) return e;
     const d = decodeXmlPart(e.data);
     if ('error' in d) return e;
     const found = findIdentifyingMetadata(e.name, d.text);

@@ -12,7 +12,7 @@ import { reviewContent } from '../../../core/documents/content-review';
 import { minimalPackageParts } from '../../../core/documents/wordml-build';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const MAIN_PART = 'word/document.xml';
@@ -56,6 +56,7 @@ export const docxAdapter: DocumentFormatAdapter = {
   label: 'documents Word',
   extensions: ['.docx', '.dotx'],
   outputExtension: '.docx',
+  readsBack: true,
   declarations: DOCUMENTS_FORMATS.filter((d) => d.format === 'docx' || d.format === 'dotx'),
 
   inspect(file) {
@@ -64,8 +65,8 @@ export const docxAdapter: DocumentFormatAdapter = {
     for (const e of textParts(entries)) inspectPart(parsePart(e), acc);
     const { slots, problems } = summarizeInspection(acc);
     const activeContent = activeContentOf(entries);
-    const identifying = identifyingOf(entries);
-    const unreadable = unreadableParts(entries);
+    const identifying = identifyingOf(entries, ooxmlMetadataParts(entries));
+    const unreadable = unreadableParts(entries, undefined, ooxmlMetadataParts(entries));
     const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => /^word\/media\//.test(e.name)).length, unreadable);
     return { slots, problems: problems.map((p) => p.message), notices: remarks.map((r) => r.message), remarks, identifying, activeContent, unreadable, review: reviewOf(entries) };
   },
@@ -93,7 +94,8 @@ export const docxAdapter: DocumentFormatAdapter = {
   },
 
   anonymizedCopy(source, out) {
-    return anonymizedCopy(source, out, readEntries(source), writeEntries);
+    const entries = readEntries(source);
+    return anonymizedCopy(source, out, entries, writeEntries, undefined, ooxmlMetadataParts(entries));
   },
 
   preview(template, model) {

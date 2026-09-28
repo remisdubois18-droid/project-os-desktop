@@ -202,3 +202,160 @@ export function walk(e: XmlElement, visit: (el: XmlElement, parent: XmlElement) 
 export function innerText(e: XmlElement): string {
   return e.children.map((c) => (c.type === 'text' ? decodeXml(c.raw) : c.type === 'raw' && c.raw.startsWith('<![CDATA[') ? c.raw.slice(9, -3) : '')).join('');
 }
+
+/** Profondeur maximale d'imbrication acceptée dans une partie analysée (relance 2 de la mission 2 de L, M2R1-L-5). */
+export const MAX_XML_DEPTH = 256;
+
+/**
+ * Vrai si l'élément contient des éléments imbriqués sur plus de `max` niveaux (fichier anormal ou fabriqué), mesuré
+ * sans récursion : les parcours récursifs qui suivent restent bornés.
+ */
+export function depthExceeds(e: XmlElement, max = MAX_XML_DEPTH): boolean {
+  const stack: [XmlElement, number][] = [[e, 1]];
+  while (stack.length) {
+    const [x, depth] = stack.pop()!;
+    if (depth > max) return true;
+    for (const c of x.children) if (c.type === 'element') stack.push([c, depth + 1]);
+  }
+  return false;
+}
+
+/** Motif lisible d'une partie trop profondément imbriquée. */
+export const depthMessage = (max = MAX_XML_DEPTH) => `éléments imbriqués sur plus de ${max} niveaux (fichier anormal ou fabriqué)`;
+
+/**
+ * Même contrôle que `depthExceeds`, sur le texte XML brut, sans l'analyser (balises comptées en un seul passage,
+ * valeurs d'attributs, commentaires, CDATA et instructions sautés) : pour contrôler une partie avant de la confier à un
+ * lecteur qui l'analyse lui-même (relance 3 de la mission 2 de L, M2R2-L-6).
+ */
+export function rawDepthExceeds(text: string, max = MAX_XML_DEPTH): boolean {
+  let depth = 0;
+  let i = text.indexOf('<');
+  while (i >= 0 && i < text.length) {
+    const next = text[i + 1];
+    if (text.startsWith('<!--', i)) {
+      const end = text.indexOf('-->', i + 4);
+      i = end < 0 ? -1 : text.indexOf('<', end + 3);
+      continue;
+    }
+    // Instruction de traitement : jusqu'à `?>`, comme l'analyseur (M2R3-L-5).
+    if (text.startsWith('<?', i)) {
+      const end = text.indexOf('?>', i + 2);
+      i = end < 0 ? -1 : text.indexOf('<', end + 2);
+      continue;
+    }
+    if (text.startsWith('<![CDATA[', i)) {
+      const end = text.indexOf(']]>', i + 9);
+      i = end < 0 ? -1 : text.indexOf('<', end + 3);
+      continue;
+    }
+    // Fin de la balise : premier `>` hors valeur d'attribut.
+    let j = i + 1;
+    let quote = '';
+    for (; j < text.length; j++) {
+      const c = text[j];
+      if (quote) {
+        if (c === quote) quote = '';
+      } else if (c === '"' || c === "'") quote = c;
+      else if (c === '>') break;
+    }
+    if (j >= text.length) return false;
+    if (next === '/') depth--;
+    else if (next !== '?' && next !== '!' && text[j - 1] !== '/') {
+      depth++;
+      if (depth > max) return true;
+    }
+    i = text.indexOf('<', j + 1);
+  }
+  return false;
+}
+
+/**
+ * Nombre maximal d'éléments d'une partie analysée (écart EC-49, relance 4 de la mission 2 de L) : au-delà, la partie
+ * n'est pas analysée (des millions de nœuds épuiseraient la mémoire). Une feuille de modèle au plus grand (1 000 000
+ * de cellules) en compte moins de 3 000 000.
+ */
+export const MAX_XML_ELEMENTS = 3_000_000;
+
+/** Vrai si le texte XML brut ouvre plus de `max` éléments (comptage linéaire des `<` suivis d'un nom), sans l'analyser. */
+export function rawElementsExceed(text: string, max = MAX_XML_ELEMENTS): boolean {
+  let n = 0;
+  for (let i = text.indexOf('<'); i >= 0; i = text.indexOf('<', i + 1)) {
+    const c = text.charCodeAt(i + 1);
+    // Lettre ASCII, `_`, `:` ou caractère non ASCII : début d'un nom d'élément.
+    if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 58 || c > 127) {
+      if (++n > max) return true;
+    }
+  }
+  return false;
+}
+
+/** Motif lisible d'une partie qui compte trop d'éléments. */
+export const elementsMessage = (max = MAX_XML_ELEMENTS) => `plus de ${max.toLocaleString('fr-FR')} éléments XML (fichier anormal ou fabriqué)`;
+
+/**
+ * Nombre de nœuds d'un texte XML brut (octets UTF-8 ou UTF-16, ou chaîne), sans l'analyser, en un seul passage
+ * (écart EC-49, relance 5 de la mission 2 de L) : chaque élément, commentaire, instruction de traitement, section CDATA
+ * ou déclaration, chaque attribut (`=` dans une balise, hors valeurs) et chaque suite de texte entre deux balises compte
+ * pour un nœud. Décompte arrêté dès que `stopAbove` est dépassé.
+ */
+export function rawNodeCount(data: Uint8Array, stopAbove = Number.POSITIVE_INFINITY): number {
+  const b = data;
+  const n = b.length;
+  const find = (seq: number[], from: number) => {
+    for (let k = from; k <= n - seq.length; k++) {
+      let ok = true;
+      for (let m = 0; m < seq.length; m++) if (b[k + m] !== seq[m]) {
+        ok = false;
+        break;
+      }
+      if (ok) return k;
+    }
+    return -1;
+  };
+  const COMMENT_END = [45, 45, 62]; // -->
+  const PI_END = [63, 62]; // ?>
+  const CDATA_END = [93, 93, 62]; // ]]>
+  let count = 0;
+  let i = 0;
+  while (i < n) {
+    if (b[i] !== 60) {
+      // Suite de texte (y compris espaces) jusqu'à la prochaine balise.
+      let j = i;
+      while (j < n && b[j] !== 60) j++;
+      count++;
+      if (count > stopAbove) return count;
+      i = j;
+      continue;
+    }
+    const next = b[i + 1];
+    if (next === 33 && b[i + 2] === 45 && b[i + 3] === 45) {
+      count++;
+      const end = find(COMMENT_END, i + 4);
+      i = end < 0 ? n : end + 3;
+    } else if (next === 33 && b[i + 2] === 91) {
+      count++;
+      const end = find(CDATA_END, i + 3);
+      i = end < 0 ? n : end + 3;
+    } else if (next === 63) {
+      count++;
+      const end = find(PI_END, i + 2);
+      i = end < 0 ? n : end + 2;
+    } else {
+      if (next !== 47) count++; // balise ouvrante ou déclaration ; une balise fermante ne crée pas de nœud
+      let j = i + 1;
+      let quote = 0;
+      for (; j < n; j++) {
+        const c = b[j]!;
+        if (quote) {
+          if (c === quote) quote = 0;
+        } else if (c === 34 || c === 39) quote = c;
+        else if (c === 61) count++;
+        else if (c === 62) break;
+      }
+      i = j + 1;
+    }
+    if (count > stopAbove) return count;
+  }
+  return count;
+}

@@ -1,19 +1,24 @@
 /**
- * Adaptateur de format ODF texte (`.odt`, et modèle `.ott` qui produit un `.odt`) — lot FMT-1. Mêmes garanties que le
- * DOCX : emplacements `{{…}}` (syntaxe commune), contenu actif signalé et jamais exécuté, métadonnées identifiantes
- * retirées au choix, aide à la relecture, génération qui reprend à l'identique tout ce qui n'est pas un emplacement.
- * Couche commune des paquets (`package.ts`) et traitement du noyau (`core/documents/odf.ts`).
+ * Adaptateurs de la famille ODF (un seul moteur, `core/documents/odf.ts`) : texte (`.odt`, modèle `.ott`, lot FMT-1),
+ * classeur (`.ods`, modèle `.ots`) et présentation (`.odp`, modèle `.otp`) — mission 2 (FMT-2 partie modèles, FMT-3).
+ * Mêmes garanties que le DOCX : emplacements `{{…}}` (syntaxe commune, dans les paragraphes des cellules, des cadres et
+ * des diapositives ; ligne de tableau ou de feuille répétée pour une liste), contenu actif signalé et jamais exécuté,
+ * métadonnées identifiantes retirées au choix, aide à la relecture, génération qui reprend à l'identique tout ce qui
+ * n'est pas un emplacement, valeurs repérées par des signets `pos:…` (relecture des divergences). Une valeur est
+ * toujours écrite comme du texte (paragraphe d'une cellule de type texte) : jamais une formule. Couche commune des
+ * paquets (`package.ts`).
  */
-import type { ContentReview } from '../../../core/contracts/api/documents';
+import type { ContentReview, TemplateFormat } from '../../../core/contracts/api/documents';
 import { findOdfActiveContent, ODF_ACTIVE_CONTENT_PARTS } from '../../../core/documents/active-content';
 import { reviewParagraphs } from '../../../core/documents/content-review';
-import { inspectOdfPart, odfCommentTexts, odfExtractText, odfNestedTexts, odfParagraphTexts, OdfRenderer, readOdfControls } from '../../../core/documents/odf';
+import { inspectOdfPart, MAX_PART_TEXT_CHARS, odfCommentTexts, odfSpacesEstimate, odfTextSize, odfExtractText, odfNestedTexts, odfParagraphTexts, OdfRenderer, odfSlides, readOdfControls } from '../../../core/documents/odf';
 import { summarizeInspection, type PartInspection, type ReadControl, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
-import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
+import { rootElement, serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
+import { capSheetRows, odsListRowProblems, readOdsSheets, sheetPreviewLines } from '../../../core/spreadsheets/ods';
 import { PosError } from '../../../core/contracts/errors';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, encodeLike, identifyingOf, odfNoMetadataPart, invalidPackage, packageParts, packageRemarks, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, encodeLike, identifyingOf, odfNoMetadataPart, invalidPackage, packageParts, packageRemarks, partText, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
 
 const MIMETYPE = 'mimetype';
 const CONTENT = 'content.xml';
@@ -24,126 +29,199 @@ const TEXT_PARTS = [CONTENT, STYLES];
 export const ODT_MIMETYPE = 'application/vnd.oasis.opendocument.text';
 export const OTT_MIMETYPE = 'application/vnd.oasis.opendocument.text-template';
 
-const invalid = invalidPackage('un texte ODF (.odt, .ott)');
-
-/** Paquet lu et contrôlé : type ODF texte (document ou modèle), contenu présent. */
-function readEntries(file: string): Entry[] {
-  const entries = readPackage(file, invalid, [MIMETYPE]);
-  const type = entries.find((e) => e.name === MIMETYPE)!.data.toString('utf8').trim();
-  if (type !== ODT_MIMETYPE && type !== OTT_MIMETYPE) throw invalid(`type de paquet « ${type.slice(0, 100)} » (texte ODF attendu)`);
-  if (!entries.some((e) => e.name === CONTENT)) {
-    // Modèle de styles seul (ex. modèles « styles » fournis avec LibreOffice) : message clair (R1-L-14).
-    if (entries.some((e) => e.name === STYLES)) {
-      throw new PosError(
-        'VALIDATION',
-        'Ce fichier est un modèle de styles sans contenu (partie content.xml absente) : il ne peut pas servir de modèle de document. Ouvrez-le dans LibreOffice, ajoutez le texte et les emplacements {{…}}, puis enregistrez-le.',
-        { detail: 'partie content.xml absente' },
-      );
-    }
-    throw invalid('partie content.xml absente');
-  }
-  return entries;
-}
-
-const parsePart = (e: Entry): XmlDocument => parseEntry(e, invalid);
 /** `mimetype` en tête du paquet et stocké sans compression, comme l'exige ODF (option `store`, réponse L-2). */
 export const ODF_WRITE = { first: [MIMETYPE], stored: [MIMETYPE] };
 const writeEntries = (out: string, entries: Entry[]): void => writePackage(out, entries, ODF_WRITE.first, ODF_WRITE.stored);
 
-function textParts(entries: Entry[]): { entry: Entry; doc: XmlDocument }[] {
-  return TEXT_PARTS.flatMap((n) => entries.filter((e) => e.name === n)).map((entry) => ({ entry, doc: parsePart(entry) }));
+type OdfKind = 'text' | 'spreadsheet' | 'presentation';
+
+interface OdfKindConfig {
+  format: TemplateFormat;
+  label: string;
+  /** Article et nom dans les messages (« un texte ODF (.odt, .ott) »). */
+  what: string;
+  extensions: string[];
+  outputExtension: string;
+  /** Clés de l'inventaire déclarées par l'adaptateur. */
+  keys: string[];
+  documentType: string;
+  templateType: string;
+  /** Libellé du contenu (`content.xml`) et des pages maîtresses (`styles.xml`) dans l'aide à la relecture. */
+  contentLabel: string;
+  stylesLabel: string;
 }
 
-function renderEntries(template: string, model: RenderModel): { entries: Entry[]; report: RenderReport; docs: Map<string, XmlDocument> } {
-  const entries = readEntries(template);
-  const renderer = new OdfRenderer(model);
-  const docs = new Map<string, XmlDocument>();
-  const out = entries.map((e) => {
-    if (TEXT_PARTS.includes(e.name)) {
-      const doc = parsePart(e);
-      renderer.renderPart(doc);
-      docs.set(e.name, doc);
-      return { name: e.name, data: encodeLike(e, serializeXml(doc)) };
-    }
-    // Un modèle (.ott) produit un document (.odt) : type du paquet et de sa racine dans le manifeste.
-    if (e.name === MIMETYPE || e.name === MANIFEST) {
-      // Valeur comparée sans espaces ni fin de ligne (tolérés à la lecture) : un modèle produit toujours un document (R2-L-5).
-      if (e.name === MIMETYPE) return e.data.toString('latin1').trim() === OTT_MIMETYPE ? { name: e.name, data: Buffer.from(ODT_MIMETYPE) } : e;
-      return replaceInPart(e, OTT_MIMETYPE, ODT_MIMETYPE);
-    }
-    return e;
-  });
-  return { entries: out, report: renderer.report, docs };
-}
-
-function activeContentOf(entries: Entry[]): string[] {
-  return findOdfActiveContent(packageParts(entries, ODF_ACTIVE_CONTENT_PARTS));
-}
+const MIME = 'application/vnd.oasis.opendocument';
+const KINDS: Record<OdfKind, OdfKindConfig> = {
+  text: {
+    format: 'odt', label: 'textes ODF', what: 'un texte ODF (.odt, .ott)', extensions: ['.odt', '.ott'], outputExtension: '.odt', keys: ['odt', 'ott'],
+    documentType: ODT_MIMETYPE, templateType: OTT_MIMETYPE, contentLabel: 'Corps du document', stylesLabel: 'En-tête et pied de page',
+  },
+  spreadsheet: {
+    format: 'ods', label: 'classeurs ODF', what: 'un classeur ODF (.ods, .ots)', extensions: ['.ods', '.ots'], outputExtension: '.ods', keys: ['ods'],
+    documentType: `${MIME}.spreadsheet`, templateType: `${MIME}.spreadsheet-template`, contentLabel: 'Cellules', stylesLabel: 'En-tête et pied de page',
+  },
+  presentation: {
+    format: 'odp', label: 'présentations ODF', what: 'une présentation ODF (.odp, .otp)', extensions: ['.odp', '.otp'], outputExtension: '.odp', keys: ['odp'],
+    documentType: `${MIME}.presentation`, templateType: `${MIME}.presentation-template`, contentLabel: 'Diapositives', stylesLabel: 'Masques des diapositives',
+  },
+};
 
 const isImage = (name: string) => /^Pictures\//.test(name) && !name.endsWith('/');
 
-/** Aide à la relecture (EC-33) : corps, en-têtes et pieds de page, zones de texte, notes, commentaires, images. */
-function reviewOf(entries: Entry[]): ContentReview {
-  const groups: { label: string; paragraphs: string[] }[] = [];
-  for (const { entry, doc } of textParts(entries)) {
-    const label = entry.name === CONTENT ? 'Corps du document' : 'En-tête et pied de page';
-    const nested = odfNestedTexts(doc);
-    groups.push({ label, paragraphs: odfParagraphTexts(doc) });
-    groups.push({ label: `Zone de texte (${label.toLowerCase()})`, paragraphs: nested.textBoxes });
-    groups.push({ label: 'Notes', paragraphs: nested.notes });
-    groups.push({ label: 'Commentaires', paragraphs: odfCommentTexts(doc) });
-  }
-  const images = entries.filter((e) => isImage(e.name)).map((e) => ({ name: e.name.slice('Pictures/'.length), bytes: e.data.length }));
-  return reviewParagraphs(groups, images);
+function odfAdapter(kind: OdfKind): DocumentFormatAdapter {
+  const k = KINDS[kind];
+  const invalid = invalidPackage(k.what);
+  /**
+   * Partie analysée, texte borné (M2R2-L-3) : estimation des espaces avant l'analyse, puis décompte exact ; refus
+   * français au-delà de `MAX_PART_TEXT_CHARS`, jamais une mémoire épuisée ni une erreur non traduite.
+   */
+  const parsePart = (e: Entry): XmlDocument => {
+    const raw = partText(e) ?? '';
+    const tooLong = () =>
+      new PosError(
+        'VALIDATION',
+        `Texte trop long : la partie ${e.name} contient plus de ${MAX_PART_TEXT_CHARS.toLocaleString('fr-FR')} caractères (espaces répétés compris). Réduisez le document ou découpez-le.`,
+        { part: e.name, maxChars: MAX_PART_TEXT_CHARS },
+      );
+    if (odfSpacesEstimate(raw) > MAX_PART_TEXT_CHARS) throw tooLong();
+    const doc = parseEntry(e, invalid);
+    if (odfTextSize(rootElement(doc)) > MAX_PART_TEXT_CHARS) throw tooLong();
+    return doc;
+  };
+
+  /** Paquet lu et contrôlé : type ODF attendu (document ou modèle), contenu présent. */
+  const readEntries = (file: string): Entry[] => {
+    const entries = readPackage(file, invalid, [MIMETYPE]);
+    const type = entries.find((e) => e.name === MIMETYPE)!.data.toString('utf8').trim();
+    if (type !== k.documentType && type !== k.templateType) throw invalid(`type de paquet « ${type.slice(0, 100)} » (${k.what.replace(/^une? /, '').replace(/ \(.*\)$/, '')} ${k.what.startsWith('une ') ? 'attendue' : 'attendu'})`);
+    if (!entries.some((e) => e.name === CONTENT)) {
+      // Modèle de styles seul (ex. modèles « styles » fournis avec LibreOffice) : message clair (R1-L-14).
+      if (entries.some((e) => e.name === STYLES)) {
+        throw new PosError(
+          'VALIDATION',
+          'Ce fichier est un modèle de styles sans contenu (partie content.xml absente) : il ne peut pas servir de modèle de document. Ouvrez-le dans LibreOffice, ajoutez le texte et les emplacements {{…}}, puis enregistrez-le.',
+          { detail: 'partie content.xml absente' },
+        );
+      }
+      throw invalid('partie content.xml absente');
+    }
+    return entries;
+  };
+
+  const textParts = (entries: Entry[]): { entry: Entry; doc: XmlDocument }[] =>
+    TEXT_PARTS.flatMap((n) => entries.filter((e) => e.name === n)).map((entry) => ({ entry, doc: parsePart(entry) }));
+
+  const renderEntries = (template: string, model: RenderModel): { entries: Entry[]; report: RenderReport; docs: Map<string, XmlDocument> } => {
+    const entries = readEntries(template);
+    const renderer = new OdfRenderer(model);
+    const docs = new Map<string, XmlDocument>();
+    const out = entries.map((e) => {
+      if (TEXT_PARTS.includes(e.name)) {
+        const doc = parsePart(e);
+        renderer.renderPart(doc);
+        // Classeur : lignes ajoutées par les listes compensées sur la dernière ligne vide répétée.
+        if (kind === 'spreadsheet' && e.name === CONTENT) {
+          const over = capSheetRows(doc);
+          if (over.length) {
+            throw new PosError(
+              'VALIDATION',
+              `Génération impossible : les lignes de la liste dépasseraient la dernière ligne du tableur (1 048 576) dans la feuille « ${over.join(' », « ')} ». Remontez la liste dans le modèle ou réduisez la liste.`,
+              { sheets: over },
+            );
+          }
+        }
+        docs.set(e.name, doc);
+        return { name: e.name, data: encodeLike(e, serializeXml(doc)) };
+      }
+      // Un modèle produit un document : type du paquet et de sa racine dans le manifeste.
+      if (e.name === MIMETYPE) return e.data.toString('latin1').trim() === k.templateType ? { name: e.name, data: Buffer.from(k.documentType) } : e;
+      if (e.name === MANIFEST) return replaceInPart(e, k.templateType, k.documentType);
+      return e;
+    });
+    return { entries: out, report: renderer.report, docs };
+  };
+
+  /** Aide à la relecture (EC-33) : contenu, pages maîtresses, zones de texte, notes, commentaires, images. */
+  const reviewOf = (entries: Entry[]): ContentReview => {
+    const groups: { label: string; paragraphs: string[] }[] = [];
+    for (const { entry, doc } of textParts(entries)) {
+      const label = entry.name === CONTENT ? k.contentLabel : k.stylesLabel;
+      const nested = odfNestedTexts(doc);
+      groups.push({ label, paragraphs: odfParagraphTexts(doc) });
+      // Présentation : tout le texte est dans des cadres, déjà lu avec les diapositives.
+      if (kind !== 'presentation') groups.push({ label: `Zone de texte (${label.toLowerCase()})`, paragraphs: nested.textBoxes });
+      groups.push({ label: 'Notes', paragraphs: nested.notes });
+      groups.push({ label: 'Commentaires', paragraphs: odfCommentTexts(doc) });
+    }
+    const images = entries.filter((e) => isImage(e.name)).map((e) => ({ name: e.name.slice('Pictures/'.length), bytes: e.data.length }));
+    return reviewParagraphs(groups, images);
+  };
+
+  /** Aperçu (F1) : paragraphes du texte ; lignes des feuilles d'un classeur ; texte de chaque diapositive. */
+  const previewLines = (content: XmlDocument): string[] => {
+    if (kind === 'spreadsheet') return sheetPreviewLines(readOdsSheets(content));
+    if (kind === 'presentation') return odfSlides(content).flatMap((s, i) => [`Diapositive ${i + 1} — ${s.name}`, ...s.paragraphs]);
+    return odfParagraphTexts(content);
+  };
+
+  return {
+    format: k.format,
+    label: k.label,
+    extensions: k.extensions,
+    outputExtension: k.outputExtension,
+    readsBack: true,
+    declarations: DOCUMENTS_FORMATS.filter((d) => k.keys.includes(d.format)),
+
+    inspect(file) {
+      const entries = readEntries(file);
+      const acc: PartInspection = { slots: new Map(), malformed: [] };
+      for (const { doc } of textParts(entries)) inspectOdfPart(doc, acc);
+      const { slots, problems } = summarizeInspection(acc);
+      const contentParts = textParts(entries).filter((p) => p.entry.name === CONTENT);
+      // Classeur : mêmes bornes de lecture qu'à l'aperçu dès l'inspection (cellules, caractères : M2R2-L-8).
+      if (kind === 'spreadsheet') for (const p of contentParts) readOdsSheets(p.doc);
+      const extra = kind === 'spreadsheet' ? contentParts.flatMap((p) => odsListRowProblems(p.doc)) : [];
+      const activeContent = findOdfActiveContent(packageParts(entries, ODF_ACTIVE_CONTENT_PARTS));
+      const identifying = identifyingOf(entries);
+      const unreadable = unreadableParts(entries, odfNoMetadataPart);
+      const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => isImage(e.name)).length, unreadable);
+      return { slots, problems: [...problems.map((p) => p.message), ...extra], notices: remarks.map((r) => r.message), remarks, identifying, activeContent, unreadable, review: reviewOf(entries) };
+    },
+
+    review(file) {
+      return reviewOf(readEntries(file));
+    },
+
+    render(template, model, out) {
+      const { entries, report } = renderEntries(template, model);
+      writeEntries(out, entries);
+      return report;
+    },
+
+    read(file) {
+      const controls: ReadControl[] = [];
+      const texts: string[] = [];
+      for (const { doc } of textParts(readEntries(file))) {
+        controls.push(...readOdfControls(doc));
+        const t = odfExtractText(doc);
+        if (t) texts.push(t);
+      }
+      return { controls, text: texts.join('\n') };
+    },
+
+    anonymizedCopy(source, out) {
+      return anonymizedCopy(source, out, readEntries(source), writeEntries, odfNoMetadataPart);
+    },
+
+    preview(template, model) {
+      const { report, docs } = renderEntries(template, model);
+      const main = docs.get(CONTENT);
+      return { paragraphs: main ? previewLines(main) : [], report };
+    },
+  };
 }
 
-export const odtAdapter: DocumentFormatAdapter = {
-  format: 'odt',
-  label: 'textes ODF',
-  extensions: ['.odt', '.ott'],
-  outputExtension: '.odt',
-  declarations: DOCUMENTS_FORMATS.filter((d) => d.format === 'odt' || d.format === 'ott'),
-
-  inspect(file) {
-    const entries = readEntries(file);
-    const acc: PartInspection = { slots: new Map(), malformed: [] };
-    for (const { doc } of textParts(entries)) inspectOdfPart(doc, acc);
-    const { slots, problems } = summarizeInspection(acc);
-    const activeContent = activeContentOf(entries);
-    const identifying = identifyingOf(entries);
-    const unreadable = unreadableParts(entries, odfNoMetadataPart);
-    const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => isImage(e.name)).length, unreadable);
-    return { slots, problems: problems.map((p) => p.message), notices: remarks.map((r) => r.message), remarks, identifying, activeContent, unreadable, review: reviewOf(entries) };
-  },
-
-  review(file) {
-    return reviewOf(readEntries(file));
-  },
-
-  render(template, model, out) {
-    const { entries, report } = renderEntries(template, model);
-    writeEntries(out, entries);
-    return report;
-  },
-
-  read(file) {
-    const controls: ReadControl[] = [];
-    const texts: string[] = [];
-    for (const { doc } of textParts(readEntries(file))) {
-      controls.push(...readOdfControls(doc));
-      const t = odfExtractText(doc);
-      if (t) texts.push(t);
-    }
-    return { controls, text: texts.join('\n') };
-  },
-
-  anonymizedCopy(source, out) {
-    return anonymizedCopy(source, out, readEntries(source), writeEntries, odfNoMetadataPart);
-  },
-
-  preview(template, model) {
-    const { report, docs } = renderEntries(template, model);
-    const main = docs.get(CONTENT);
-    return { paragraphs: main ? odfParagraphTexts(main) : [], report };
-  },
-};
+export const odtAdapter = odfAdapter('text');
+export const odsAdapter = odfAdapter('spreadsheet');
+export const odpAdapter = odfAdapter('presentation');

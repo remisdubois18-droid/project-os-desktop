@@ -15,6 +15,9 @@
  */
 import {
   cellTag,
+  checkParagraphChars,
+  elementNodeCount,
+  elementTextSize,
   emptyListTag,
   EMPTY_LIST_TEXT,
   MISSING_MARKER_RE,
@@ -22,6 +25,7 @@ import {
   parsePlaceholder,
   parseTag,
   PLACEHOLDER_RE,
+  RenderBudget,
   scalarTag,
   TAG_PREFIX,
   type PartInspection,
@@ -79,6 +83,7 @@ export function isOdfTextPart(doc: XmlDocument): boolean {
 type Atom = { t: 'c'; ch: string; chain: XmlElement[] } | { t: 'n'; node: XmlNode; chain: XmlElement[]; transparent: boolean };
 
 function atomsOf(p: XmlElement): Atom[] {
+  checkParagraphChars(p);
   const atoms: Atom[] = [];
   const visit = (e: XmlElement, chain: XmlElement[]) => {
     for (const c of e.children) {
@@ -222,19 +227,28 @@ function rewriteParagraph(p: XmlElement, replace: (m: Match) => XmlNode[] | null
 
 /* ------------------------------------------------------------------ Texte des paragraphes */
 
+/**
+ * Espaces d'un `text:s` : `text:c` borné (relance 2 de la mission 2, M2R1-L-1 : un nombre fabriqué ne doit pas
+ * épuiser la mémoire) ; texte d'un paragraphe borné pour la même raison.
+ */
+export const MAX_TEXT_SPACES = 1_000;
+export const MAX_PARAGRAPH_CHARS = 1_000_000;
+const spacesOf = (c: XmlElement) => ' '.repeat(Math.min(MAX_TEXT_SPACES, Math.max(1, Number(attr(c, 'text:c') ?? '1') || 1)));
+
 /** Texte d'un paragraphe (portées, champs, liens compris ; paragraphes imbriqués et commentaires exclus). */
 function paragraphText(p: XmlElement, skipPos = false): string {
   let s = '';
   const open = new Set<string>();
   const visit = (e: XmlElement) => {
     for (const c of e.children) {
+      if (s.length > MAX_PARAGRAPH_CHARS) return;
       if (c.type === 'text') {
         if (!(skipPos && open.size)) s += decodeXml(c.raw).replace(/[ \t\r\n]+/g, ' ');
       } else if (c.type === 'element') {
         if (PARAGRAPHS.has(c.name) || SKIPPED.has(c.name)) continue;
         if (c.name === 'text:bookmark-start' && attr(c, 'text:name')?.startsWith(TAG_PREFIX)) open.add(attr(c, 'text:name')!);
         else if (c.name === 'text:bookmark-end') open.delete(attr(c, 'text:name') ?? '');
-        else if (c.name === 'text:s') s += skipPos && open.size ? '' : ' '.repeat(Math.max(1, Number(attr(c, 'text:c') ?? '1') || 1));
+        else if (c.name === 'text:s') s += skipPos && open.size ? '' : spacesOf(c);
         else if (c.name === 'text:tab') s += '\t';
         else if (c.name === 'text:line-break') s += '\n';
         else visit(c);
@@ -402,7 +416,10 @@ export class OdfRenderer {
   private readonly names = new Set<string>();
   private missingInPart = false;
 
-  constructor(private readonly model: RenderModel) {}
+  constructor(
+    private readonly model: RenderModel,
+    private readonly budget = new RenderBudget(),
+  ) {}
 
   private bookmarkName(tag: string): string {
     let name = tag;
@@ -417,13 +434,16 @@ export class OdfRenderer {
       this.report.missing.push({ ...where, label: cell.label });
       this.missingInPart = true;
     } else if (!this.report.filled.includes(where.slot)) this.report.filled.push(where.slot);
-    const text = odfTextNodes(absent ? missingMarker(cell.label) : cell.text!);
+    const value = absent ? missingMarker(cell.label) : cell.text!;
+    const text = odfTextNodes(value);
     const name = this.bookmarkName(tag);
-    return [
+    const out = [
       el('text:bookmark-start', { 'text:name': name }),
       ...(absent ? [el('text:span', { 'text:style-name': MISSING_STYLE }, text)] : text),
       el('text:bookmark-end', { 'text:name': name }),
     ];
+    this.budget.spend(value.length, out.reduce((n, x) => n + (x.type === 'element' ? elementNodeCount(x) : 1), 0));
+    return out;
   }
 
   private scalarReplacement(m: Match): XmlNode[] | null {
@@ -462,9 +482,12 @@ export class OdfRenderer {
       if (!this.report.filled.includes(slot)) this.report.filled.push(slot);
       return [clone];
     }
-    return list.rows.map((row) =>
-      fill(cloneNode(tr), (column) => this.value(cellTag(slot, row.key, column), row.cells[column] ?? { text: null, label: `${list.label} — ${column}` }, { slot, rowKey: row.key, column })),
-    );
+    const rowSize = elementTextSize(tr);
+    const rowNodes = elementNodeCount(tr);
+    return list.rows.map((row) => {
+      this.budget.spend(rowSize, rowNodes);
+      return fill(cloneNode(tr), (column) => this.value(cellTag(slot, row.key, column), row.cells[column] ?? { text: null, label: `${list.label} — ${column}` }, { slot, rowKey: row.key, column }));
+    });
   }
 
   private renderContainer(container: XmlElement): void {
@@ -534,8 +557,14 @@ export function readOdfControls(doc: XmlDocument): ReadControl[] {
   const out: { index: number; control: ReadControl }[] = [];
   const open = new Map<string, { tag: string; text: string; index: number }>();
   let starts = 0;
+  // Texte relu borné par valeur et au total (signets sans fin compris : M2R1-L-1).
+  let total = 0;
   const append = (s: string) => {
-    for (const o of open.values()) o.text += s;
+    for (const o of open.values()) {
+      if (o.text.length > MAX_PARAGRAPH_CHARS || total > 10 * MAX_PARAGRAPH_CHARS) return;
+      o.text += s;
+      total += s.length;
+    }
   };
   const close = (name: string) => {
     const o = open.get(name);
@@ -543,7 +572,10 @@ export function readOdfControls(doc: XmlDocument): ReadControl[] {
     open.delete(name);
     const parsed = parseTag(o.tag);
     if (!parsed) return;
-    const raw = o.text.replace(/\n+$/, '');
+    // Fins de ligne finales retirées par une boucle (sans motif à retour arrière : M2R2-L-2).
+    let end = o.text.length;
+    while (end > 0 && o.text[end - 1] === '\n') end--;
+    const raw = o.text.slice(0, end);
     out.push({ index: o.index, control: { tag: o.tag, parsed, raw, text: MISSING_MARKER_RE.test(raw.trim()) ? null : raw } });
   };
   const visit = (e: XmlElement) => {
@@ -558,7 +590,7 @@ export function readOdfControls(doc: XmlDocument): ReadControl[] {
         const tag = tagOfBookmark(name);
         if (tag) open.set(name, { tag, text: '', index: starts++ });
       } else if (c.name === 'text:bookmark-end') close(attr(c, 'text:name') ?? '');
-      else if (c.name === 'text:s') append(' '.repeat(Math.max(1, Number(attr(c, 'text:c') ?? '1') || 1)));
+      else if (c.name === 'text:s') append(spacesOf(c));
       else if (c.name === 'text:tab') append('\t');
       else if (c.name === 'text:line-break') append('\n');
       else {
@@ -571,4 +603,93 @@ export function readOdfControls(doc: XmlDocument): ReadControl[] {
   // Signet sans fin (supprimée dans un éditeur) : valeur lue jusqu'à la fin de la partie.
   for (const name of [...open.keys()]) close(name);
   return out.sort((a, b) => a.index - b.index).map((x) => x.control);
+}
+
+/* ------------------------------------------------------------------ Classeurs et présentations ODF (mission 2) */
+
+/** Texte d'une cellule ou d'un cadre : ses paragraphes (de premier niveau), séparés par une fin de ligne. */
+export function odfBlockText(container: XmlElement): string {
+  const parts: string[] = [];
+  let length = 0;
+  for (const p of paragraphsOf(container, false)) {
+    // Texte borné (M2R1-L-1) : au-delà, la suite n'est pas lue (le lecteur des classeurs refuse la cellule).
+    if (length > MAX_PARAGRAPH_CHARS) break;
+    const t = paragraphText(p);
+    parts.push(t);
+    length += t.length + 1;
+  }
+  return parts.join('\n');
+}
+
+/**
+ * Texte de chaque diapositive d'une présentation ODF (`draw:page`), dans l'ordre : nom de la page et paragraphes
+ * (cadres, formes, tableaux, notes de l'orateur comprises).
+ */
+export function odfSlides(doc: XmlDocument): { name: string; paragraphs: string[] }[] {
+  const out: { name: string; paragraphs: string[] }[] = [];
+  const visit = (e: XmlElement) => {
+    for (const c of elements(e)) {
+      if (c.name === 'draw:page') out.push({ name: attr(c, 'draw:name') ?? `Diapositive ${out.length + 1}`, paragraphs: paragraphsOf(c, false).map((p) => paragraphText(p)) });
+      else visit(c);
+    }
+  };
+  for (const r of textRoots(doc)) visit(r);
+  return out;
+}
+
+/* ------------------------------------------------------------------ Budget de texte d'une partie (relance 3, M2R2-L-3) */
+
+/**
+ * Nombre maximal de caractères de texte d'une partie ODF (`content.xml`, `styles.xml`…), espaces `text:s` développés
+ * compris : toutes les fonctions de texte (paragraphes, diapositives, textes imbriqués, commentaires, lignes de
+ * classeur) lisent au plus ce texte, borné une fois pour la partie avant tout traitement.
+ */
+export const MAX_PART_TEXT_CHARS = 20_000_000;
+
+/**
+ * Estimation rapide sur le XML brut, avant analyse : somme des répétitions `…:c="n"` (bornées comme `text:s`). Un
+ * nombre d'espaces fabriqué est refusé sans analyser la partie (parcours linéaire par `indexOf`).
+ */
+export function odfSpacesEstimate(raw: string): number {
+  let total = 0;
+  const ws = (k: number) => raw[k] === ' ' || raw[k] === '\t' || raw[k] === '\n' || raw[k] === '\r';
+  for (let i = raw.indexOf(':c'); i >= 0; i = raw.indexOf(':c', i + 2)) {
+    // `…:c`, espaces éventuels, `=`, espaces éventuels, guillemet facultatif, chiffres (M2R3-L-6 : `c = "1000"`).
+    let j = i + 2;
+    while (ws(j)) j++;
+    if (raw[j] !== '=') continue;
+    j++;
+    while (ws(j)) j++;
+    const quote = raw[j] === '"' || raw[j] === "'" ? raw[j] : '';
+    if (quote) j++;
+    let n = 0;
+    let digits = 0;
+    while (j < raw.length && raw.charCodeAt(j) >= 48 && raw.charCodeAt(j) <= 57 && n <= MAX_TEXT_SPACES) {
+      n = n * 10 + (raw.charCodeAt(j++) - 48);
+      digits++;
+    }
+    // Estimation prudente (M2R4-L-2 e) : une valeur qui n'est pas un nombre simple (référence de caractère `&#49;000`,
+    // espaces, signe) compte pour le maximum.
+    const plain = digits > 0 && (n > MAX_TEXT_SPACES || (quote ? raw[j] === quote : !/[&#]/.test(raw[j] ?? '')));
+    total += plain ? Math.min(MAX_TEXT_SPACES, Math.max(1, n)) : MAX_TEXT_SPACES;
+  }
+  return total;
+}
+
+/** Caractères de texte d'une partie analysée (nœuds de texte, espaces `text:s` bornés, tabulations, sauts de ligne). */
+export function odfTextSize(root: XmlElement): number {
+  let total = 0;
+  const stack: XmlElement[] = [root];
+  while (stack.length) {
+    const e = stack.pop()!;
+    for (const c of e.children) {
+      if (c.type === 'text') total += c.raw.length;
+      else if (c.type === 'element') {
+        if (c.name === 'text:s') total += Math.min(MAX_TEXT_SPACES, Math.max(1, Number(attr(c, 'text:c') ?? '1') || 1));
+        else if (c.name === 'text:tab' || c.name === 'text:line-break') total += 1;
+        else stack.push(c);
+      }
+    }
+  }
+  return total;
 }
