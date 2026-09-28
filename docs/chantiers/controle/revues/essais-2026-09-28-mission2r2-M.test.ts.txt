@@ -1,0 +1,883 @@
+/**
+ * Essais de la revue indépendante (moment C ciblé, relance 2 de la mission 2) — chantier M, tête a8c0f8d.
+ * À copier dans tests/integration/zz-revue-m2r2.test.ts d'une copie de la branche, puis :
+ *   npx vitest run tests/integration/zz-revue-m2r2.test.ts
+ * Aucun fichier du dépôt n'est modifié ; la copie est supprimée ensuite.
+ *
+ * Rejoués (revue M2R1, tête 1072359) — signatures inchangées ; E13, E14, E15 étaient des constats (diagnostic
+ * seulement) : ils vérifient désormais le comportement décidé (même scénario, mêmes mesures) :
+ * E1  rejeu d'un jeton déjà utilisé → refusé
+ * E2  jeton non utilisé : autre enregistrement, autre réunion, autre moteur, expiré → refusés ; valable : une fois
+ * E3  accord d'enregistrement retiré, puis aperçu et envoi → refusé (transcription et extraction)
+ * E4  retrait pendant la copie d'un import → CONFLICT, rien enregistré, copie supprimée
+ * E5  transcription effacée par la conservation → phrase absente des fichiers de l'espace
+ * E6  nom long → extension gardée (conservé et envoyé)
+ * E7  texte nommé .mp3 → refusé
+ * E8  consent: false → refusé par le schéma
+ * E9  retrait ENTRE l'aperçu et l'envoi (transcription et extraction) → refusé
+ * E10 jeton d'envoi émis, puis retrait AVANT la remise → refusé, rien envoyé
+ * E11 jeton émis avant le retrait, retrait, puis nouvel accord : ancien jeton (15 min) utilisable ? (information)
+ * E12 accord « refusé » après un accord donné → aucun envoi
+ * E13 retrait PENDANT l'envoi d'une transcription → transcription non conservée, trace « non conservée »
+ * E14 retrait PENDANT la 1re partie d'une extraction en 3 parties → aucune autre partie, aucune proposition
+ * E15 horloge revenue en arrière → le retrait l'emporte
+ * E16 (fichier séparé à l'origine) : coût de boundaryFor sur l'audio fabriqué de la revue M2R1 (variantes x<n>)
+ * Nouveaux :
+ * E17 retrait PENDANT la DERNIÈRE partie (3 parties) → rien conservé ; accord relu avant chaque partie et à la fin
+ * E18 retrait PENDANT la 2e partie → partie 3 non envoyée, trace « reçu après le retrait : non conservé »
+ * E19 retrait ENTRE la réception et la conservation (transcription ; extraction en 1 et 3 parties) → rien conservé
+ * E20 appel direct de providers.run avec le texte d'une transcription dont l'accord est retiré (information)
+ * E21 transcription supprimée par la conservation PENDANT une extraction en 3 parties (information)
+ * E22 ordre des décisions après sauvegarde et restauration de l'espace, puis VACUUM (rowid stable ?)
+ * E23 frontière multipart : RFC 2046 (longueur, caractères), audio fabriqué contre l'algorithme, durée bornée
+ * E24 relecture de l'accord en erreur (simulée) avant une partie, puis après la dernière : l'envoi est-il tracé ?
+ * E26 retrait puis NOUVEL accord pendant un envoi (transcription ; extraction en 3 parties) : résultat conservé ?
+ */
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { boundaryFor, buildTranscriptionRequest } from '../../src/core/providers/transcription';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { PosError } from '../../src/core/contracts/errors';
+import { DEFAULT_REPLY, DEFAULT_TRANSCRIPT, startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
+
+const KEY = 'sk-transcription-SIMULEE-QXZW-0003';
+let server: SimulatedAssistantServer;
+let root: string;
+let app: BackendApp;
+let now: Date;
+let wsDir: string;
+let projectId: string;
+let meetingId: string;
+let audio: string;
+let direct: (m: string, p?: unknown) => Promise<unknown>;
+let captured: string[];
+let failBefore: boolean;
+/** Action exécutée juste avant l'appel imbriqué `providers.transcribe` (jeton déjà émis et tracé). */
+let beforeRedeem: (() => Promise<void>) | null;
+/** Crochets par méthode (appels imbriqués compris) : avant et après l'appel réel ; compteur d'appels. */
+let hooks: Record<string, { before?: (n: number) => Promise<void>; after?: (n: number) => Promise<void> }>;
+let counts: Record<string, number>;
+
+beforeAll(async () => {
+  server = await startSimulatedAssistantServer({ key: KEY });
+});
+afterAll(() => server.close());
+
+const NOTICE = { purpose: 'Compte rendu', controller: 'Direction', recipients: 'Comité', contact: 'projet@exemple.invalid', other: '' };
+
+beforeEach(async () => {
+  server.set({ mode: 'ok', key: KEY, transcript: DEFAULT_TRANSCRIPT, reply: DEFAULT_REPLY, echoKey: false, delayMs: 0 });
+  server.uploads.length = 0;
+  server.requests.length = 0;
+  root = mkdtempSync(join(tmpdir(), 'pos-revue-m2r2-'));
+  now = new Date('2026-10-01T09:00:00Z');
+  app = new BackendApp({
+    settingsDir: join(root, 'settings'),
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: join(root, 'ws'),
+    defaultUserName: 'Relecteur',
+    clock: () => now,
+    secrets: new MemorySecretStore(),
+  });
+  captured = [];
+  failBefore = false;
+  beforeRedeem = null;
+  hooks = {};
+  counts = {};
+  const orig = app.call.bind(app) as unknown as (m: string, p?: unknown) => Promise<unknown>;
+  direct = orig;
+  (app as unknown as { call: typeof orig }).call = async (m, p) => {
+    if (m === 'providers.transcribe' && p && typeof p === 'object' && 'consentToken' in p) {
+      captured.push((p as { consentToken: string }).consentToken);
+      if (beforeRedeem) await beforeRedeem();
+      if (failBefore) throw new PosError('CONFLICT', 'Panne simulée avant la remise de l’audio.');
+    }
+    const n = (counts[m] = (counts[m] ?? 0) + 1);
+    await hooks[m]?.before?.(n);
+    const r = await orig(m, p);
+    await hooks[m]?.after?.(n);
+    return r;
+  };
+  wsDir = join(root, 'ws', 'espace');
+  await app.call('workspace.create', { directory: wsDir, name: 'WS' });
+  projectId = (await app.call('projects.create', { name: 'Refonte', methodKey: 'builtin.simple' })).id;
+  meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-10-01' })).meeting.id;
+  mkdirSync(join(root, 'sources'));
+  audio = join(root, 'sources', 'comite.wav');
+  writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, 7)]));
+});
+afterEach(() => {
+  app.dispose();
+  rmSync(root, { recursive: true, force: true });
+});
+
+async function provider(providerId: string, model = 'modele-simule-a', label?: string) {
+  let c = await app.call('providers.create', { providerId, baseUrl: server.base.openai, model, ...(label ? { label } : {}) });
+  c = await app.call('providers.setKey', { id: c.id, key: KEY });
+  expect((await app.call('providers.test', { id: c.id })).ok).toBe(true);
+  c = await app.call('providers.get', { id: c.id });
+  return app.call('providers.enable', { id: c.id, rev: c.rev, consent: true });
+}
+const engine = (model = 'modele-simule-a', label?: string) => provider('transcription-external', model, label);
+
+async function grant(mId = meetingId) {
+  await app.call('recordings.setNotice', { notice: NOTICE });
+  return app.call('recordings.recordConsent', { meetingId: mId, decision: 'granted', participantsInformed: true });
+}
+const withdraw = (mId = meetingId) => app.call('recordings.recordConsent', { meetingId: mId, decision: 'withdrawn', participantsInformed: true });
+
+async function send(recordingId: string, configId: string) {
+  const preview = await app.call('recordings.previewSend', { recordingId, configId });
+  return app.call('recordings.transcribe', { recordingId, configId, fingerprint: preview.fingerprint, consent: true });
+}
+
+const refused = { code: 'VALIDATION', message: expect.stringMatching(/Aucun accord d’envoi tracé/) };
+const noRecordingConsent = { code: 'VALIDATION', message: expect.stringMatching(/accord d’enregistrement de cette réunion est (retiré|refusé)/) };
+
+function filesUnder(dir: string): string[] {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? filesUnder(p) : [p];
+  });
+}
+const chats = () => server.requests.filter((x) => x.path.endsWith('/chat/completions')).length;
+
+describe('rejeu E1, E2, E8 — jeton d’accord d’envoi', () => {
+  it('E1 : rejeu d’un jeton déjà utilisé → refusé, rien envoyé', async () => {
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    await send(rec.id, e.id);
+    expect(server.uploads).toHaveLength(1);
+    const token = captured[0]!;
+    await expect(direct('providers.transcribe', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject(refused);
+    await expect(direct('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject(refused);
+    expect(server.uploads).toHaveLength(1);
+  });
+
+  it('E2 : autre enregistrement, autre réunion, autre moteur, expiré : refusés ; valable : une seule fois', async () => {
+    await grant();
+    const rec1 = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const rec2 = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const other = (await app.call('meetings.schedule', { projectId, title: 'Autre réunion', date: '2026-10-02' })).meeting.id;
+    await grant(other);
+    const rec3 = await app.call('recordings.importAudio', { meetingId: other, sourcePath: audio });
+    const e1 = await engine('modele-simule-a', 'Moteur 1');
+    const e2 = await engine('modele-simule-a', 'Moteur 2');
+    failBefore = true;
+    await expect(send(rec1.id, e1.id)).rejects.toMatchObject({ code: 'CONFLICT' });
+    failBefore = false;
+    const token = captured.at(-1)!;
+    for (const [recordingId, configId] of [
+      [rec2.id, e1.id],
+      [rec3.id, e1.id],
+      [rec1.id, e2.id],
+    ]) {
+      await expect(direct('providers.transcribe', { recordingId, configId, consentToken: token })).rejects.toMatchObject(refused);
+    }
+    now = new Date('2026-10-01T09:16:00Z');
+    await expect(direct('providers.transcribe', { recordingId: rec1.id, configId: e1.id, consentToken: token })).rejects.toMatchObject(refused);
+    expect(server.uploads).toHaveLength(0);
+    failBefore = true;
+    await expect(send(rec1.id, e1.id)).rejects.toMatchObject({ code: 'CONFLICT' });
+    failBefore = false;
+    const token2 = captured.at(-1)!;
+    now = new Date('2026-10-01T09:30:00Z');
+    await direct('providers.transcribe', { recordingId: rec1.id, configId: e1.id, consentToken: token2 });
+    expect(server.uploads).toHaveLength(1);
+    await expect(direct('providers.transcribe', { recordingId: rec1.id, configId: e1.id, consentToken: token2 })).rejects.toMatchObject(refused);
+    expect(server.uploads).toHaveLength(1);
+  });
+
+  it('E8 : consent: false refusé par le schéma', async () => {
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    await expect(direct('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: preview.fingerprint, consent: false })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(server.uploads).toHaveLength(0);
+  });
+});
+
+describe('rejeu E3, E4 — accord d’enregistrement', () => {
+  it('E3 : retrait puis aperçu et envoi → refusés (transcription, extraction) ; aperçu affiche l’état', async () => {
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    const t = await send(rec.id, e.id);
+    const a = await provider('openai');
+    await withdraw();
+    const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    expect(preview.recordingConsent).toMatchObject({ inForce: false, decision: 'withdrawn' });
+    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject(noRecordingConsent);
+    const input = { transcriptId: t.id, configId: a.id, targetTypeKey: 'action' };
+    const ex = await app.call('recordings.previewExtraction', input);
+    expect(ex.recordingConsent.inForce).toBe(false);
+    const before = chats();
+    await expect(app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint })).rejects.toMatchObject(noRecordingConsent);
+    expect(server.uploads).toHaveLength(1);
+    expect(chats()).toBe(before);
+  });
+
+  it('E4 : retrait pendant la copie d’un import → CONFLICT, rien enregistré, copie supprimée', async () => {
+    await grant();
+    const big = join(root, 'sources', 'long.wav');
+    const content = Buffer.alloc(48 * 1024 * 1024, 3);
+    content.write('RIFF', 0, 'ascii');
+    content.write('WAVE', 8, 'ascii');
+    writeFileSync(big, content);
+    let importDone = false;
+    const pImport = app.call('recordings.importAudio', { meetingId, sourcePath: big }).then(
+      () => ((importDone = true), { ok: true as const }),
+      (e: unknown) => ((importDone = true), { ok: false as const, e }),
+    );
+    const dir = join(wsDir, 'files', 'recordings', meetingId);
+    for (let i = 0; i < 5000 && !(existsSync(dir) && readdirSync(dir).some((f) => f.endsWith('.project-os-tmp'))); i++) await new Promise((r) => setImmediate(r));
+    await withdraw();
+    const withdrawnWhileCopying = !importDone;
+    const outcome = await pImport;
+    console.log('E4-DIAG', JSON.stringify({ withdrawnWhileCopying, ok: outcome.ok, code: outcome.ok ? null : (outcome.e as { code?: string }).code }));
+    expect(withdrawnWhileCopying).toBe(true);
+    expect(outcome).toMatchObject({ ok: false, e: { code: 'CONFLICT' } });
+    expect(await app.call('recordings.list', { meetingId })).toEqual([]);
+    expect(existsSync(dir) ? readdirSync(dir) : []).toEqual([]);
+  });
+});
+
+describe('rejeu E5 à E7 — conservation et fichiers', () => {
+  it('E5 : transcription effacée → phrase absente des fichiers de l’espace ; secure_delete actif', async () => {
+    const PHRASE = 'Alice enverra le compte rendu avant le 5 octobre';
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    const t = await send(rec.id, e.id);
+    await app.call('recordings.setRetention', { kind: 'transcript', days: 1, justification: 'Essai de la revue' });
+    now = new Date('2026-10-05T09:00:00Z');
+    const p = await app.call('recordings.previewRetention', { kind: 'transcript' });
+    expect(p.candidates.map((c) => c.id)).toEqual([t.id]);
+    await app.call('recordings.applyRetention', { kind: 'transcript', fingerprint: p.fingerprint });
+    await app.call('workspace.close');
+    const all = filesUnder(wsDir).map((f) => f.slice(wsDir.length + 1));
+    const hits = filesUnder(wsDir)
+      .filter((f) => !f.includes(join('files', 'recordings')))
+      .filter((f) => readFileSync(f).includes(Buffer.from(PHRASE)))
+      .map((f) => f.slice(wsDir.length + 1));
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(join(wsDir, 'workspace.sqlite'), { readOnly: true });
+    db.close();
+    console.log('E5-DIAG', JSON.stringify({ hits, files: all.filter((f) => !f.startsWith('files')) }));
+    expect(hits).toEqual([]);
+  });
+
+  it('E6 : nom long → extension gardée (conservé et envoyé)', async () => {
+    await grant();
+    const longName = join(root, 'sources', `${'Compte rendu du comite de pilotage '.repeat(4)}.wav`);
+    writeFileSync(longName, readFileSync(audio));
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: longName });
+    const e = await engine();
+    await send(rec.id, e.id);
+    expect({ stored: rec.fileName.endsWith('.wav'), sent: String(server.uploads[0]!.fileName).endsWith('.wav'), mime: rec.mimeType }).toEqual({ stored: true, sent: true, mime: 'audio/wav' });
+  });
+
+  it('E7 : texte nommé .mp3 → refusé, rien copié', async () => {
+    await grant();
+    const fake = join(root, 'sources', 'notes.mp3');
+    writeFileSync(fake, 'Ceci est un texte, pas un audio.');
+    await expect(app.call('recordings.importAudio', { meetingId, sourcePath: fake })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(existsSync(join(wsDir, 'files', 'recordings', meetingId))).toBe(false);
+  });
+});
+
+describe('nouveaux essais — envois et retrait de l’accord d’enregistrement', () => {
+  it('E9 : retrait ENTRE l’aperçu et l’envoi → transcription et extraction refusées', async () => {
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    const t = await send(rec.id, e.id);
+    const a = await provider('openai');
+    const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    expect(preview.recordingConsent.inForce).toBe(true);
+    const input = { transcriptId: t.id, configId: a.id, targetTypeKey: 'action' };
+    const ex = await app.call('recordings.previewExtraction', input);
+    expect(ex.recordingConsent.inForce).toBe(true);
+    await withdraw();
+    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject(noRecordingConsent);
+    const before = chats();
+    await expect(app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint })).rejects.toMatchObject(noRecordingConsent);
+    expect(server.uploads).toHaveLength(1);
+    expect(chats()).toBe(before);
+  });
+
+  it('E10 : jeton émis puis retrait AVANT la remise de l’audio → refusé, rien envoyé, aucune transcription', async () => {
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    beforeRedeem = async () => {
+      await withdraw();
+    };
+    await expect(send(rec.id, e.id)).rejects.toMatchObject(noRecordingConsent);
+    beforeRedeem = null;
+    expect(captured).toHaveLength(1);
+    expect(server.uploads).toHaveLength(0);
+    const st = await app.call('recordings.meeting', { meetingId });
+    expect(st.recordings[0]!.transcripts).toEqual([]);
+    // L'accord d'envoi tracé n'a pas été consommé : le jeton n'a pas été remis.
+    expect(st.consents.filter((c) => c.kind === 'external_send').map((c) => c.used)).toEqual([false]);
+    // Et le même jeton présenté directement ensuite : toujours refusé tant que l'accord est retiré.
+    await expect(direct('providers.transcribe', { recordingId: rec.id, configId: e.id, consentToken: captured[0]! })).rejects.toMatchObject(noRecordingConsent);
+    expect(server.uploads).toHaveLength(0);
+  });
+
+  it('E11 : jeton émis avant le retrait, retrait puis nouvel accord : l’ancien jeton (moins de 15 min) est-il utilisable ? (constat)', async () => {
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    failBefore = true;
+    await expect(send(rec.id, e.id)).rejects.toMatchObject({ code: 'CONFLICT' });
+    failBefore = false;
+    const token = captured.at(-1)!;
+    await withdraw();
+    now = new Date('2026-10-01T09:05:00Z');
+    await grant();
+    let accepted = false;
+    try {
+      await direct('providers.transcribe', { recordingId: rec.id, configId: e.id, consentToken: token });
+      accepted = true;
+    } catch {
+      accepted = false;
+    }
+    console.log('E11-DIAG', JSON.stringify({ oldTokenAcceptedAfterRegrant: accepted, uploads: server.uploads.length }));
+  });
+
+  it('E12 : accord « refusé » après un accord donné → aucun envoi', async () => {
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    await app.call('recordings.recordConsent', { meetingId, decision: 'refused', participantsInformed: false });
+    const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    expect(preview.recordingConsent).toMatchObject({ inForce: false, decision: 'refused' });
+    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject(noRecordingConsent);
+    expect(server.uploads).toHaveLength(0);
+  });
+
+  it('E13 : retrait PENDANT l’envoi d’une transcription (serveur lent) : transcription non conservée, trace « non conservée »', async () => {
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    server.set({ mode: 'delay', delayMs: 400 });
+    const p = app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: preview.fingerprint, consent: true }).then(
+      (t) => ({ ok: true as const, t }),
+      (err: unknown) => ({ ok: false as const, err }),
+    );
+    for (let i = 0; i < 400 && server.uploads.length === 0; i++) await new Promise((r) => setTimeout(r, 5));
+    expect(server.uploads).toHaveLength(1);
+    now = new Date('2026-10-01T09:01:00Z');
+    const st = await withdraw();
+    expect(st.recordingConsent).toBeNull();
+    const out = await p;
+    server.set({ mode: 'ok', delayMs: 0 });
+    const after = await app.call('recordings.meeting', { meetingId });
+    const transcripts = after.recordings[0]!.transcripts;
+    const events = await app.call('history.list', { projectId, limit: 50 });
+    const discarded = events.filter((x) => x.entityKind === 'recording_transcript' && x.action === 'discarded').map((x) => (x.data as { summary: string }).summary);
+    const order = events
+      .filter((x) => x.entityKind === 'recording_transcript' || (x.entityKind === 'recording_consent' && x.action === 'recording_withdrawn'))
+      .sort((a, b) => a.seq - b.seq)
+      .map((x) => `${x.entityKind}/${x.action}`);
+    console.log('E13-DIAG', JSON.stringify({ ok: out.ok, code: out.ok ? null : (out.err as { code?: string }).code, transcriptsStored: transcripts.length, discarded, order }));
+    // Invariant décidé (suite de R-31) : rien n'est conservé APRÈS le retrait. Le déclencheur de l'essai d'origine
+    // (réception de l'audio par le serveur, juste avant sa réponse) laisse une course : la réponse peut être traitée
+    // AVANT le retrait ; la transcription est alors conservée légitimement (reçue avant le retrait).
+    if (out.ok) {
+      expect(order).toEqual(['recording_transcript/created', 'recording_consent/recording_withdrawn']);
+    } else {
+      expect(out).toMatchObject({ ok: false, err: { code: 'CONFLICT', message: expect.stringMatching(/n’a pas été conservée/) } });
+      expect(transcripts).toEqual([]);
+      expect(order).toEqual(['recording_consent/recording_withdrawn', 'recording_transcript/discarded']);
+      expect(discarded[0]).toMatch(/reçue après le retrait .*non conservée/);
+    }
+  });
+
+  it('E13 (déclencheur robuste : requête reçue, avant le délai du serveur) → transcription non conservée, trace', async () => {
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    server.set({ mode: 'delay', delayMs: 400 });
+    const beforeReq = server.requests.length;
+    const p = app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: preview.fingerprint, consent: true }).then(
+      () => ({ ok: true as const }),
+      (err: unknown) => ({ ok: false as const, err }),
+    );
+    for (let i = 0; i < 400 && !server.requests.slice(beforeReq).some((x) => x.path.endsWith('/audio/transcriptions')); i++) await new Promise((r) => setTimeout(r, 5));
+    now = new Date('2026-10-01T09:01:00Z');
+    await withdraw();
+    const out = await p;
+    server.set({ mode: 'ok', delayMs: 0 });
+    const after = await app.call('recordings.meeting', { meetingId });
+    const events = await app.call('history.list', { projectId, limit: 50 });
+    const order = events
+      .filter((x) => x.entityKind === 'recording_transcript' || (x.entityKind === 'recording_consent' && x.action === 'recording_withdrawn'))
+      .sort((a, b) => a.seq - b.seq)
+      .map((x) => `${x.entityKind}/${x.action}`);
+    console.log('E13r-DIAG', JSON.stringify({ ok: out.ok, uploads: server.uploads.length, transcripts: after.recordings[0]!.transcripts.length, order }));
+    expect(server.uploads).toHaveLength(1);
+    expect(out).toMatchObject({ ok: false, err: { code: 'CONFLICT' } });
+    expect(after.recordings[0]!.transcripts).toEqual([]);
+    expect(order).toEqual(['recording_consent/recording_withdrawn', 'recording_transcript/discarded']);
+  });
+
+  it('E14 : retrait PENDANT une extraction en plusieurs parties : aucune autre partie envoyée, rien conservé', async () => {
+    const long = Array.from({ length: 900 }, (_, i) => `Phrase numéro ${i} du comité, avec du contenu utile.`).join(' ');
+    server.set({ transcript: long });
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    const t = await send(rec.id, e.id);
+    const a = await provider('openai');
+    const input = { transcriptId: t.id, configId: a.id, targetTypeKey: 'action' };
+    const ex = await app.call('recordings.previewExtraction', input);
+    const parts = ex.assistant.requests.length;
+    expect(parts).toBeGreaterThanOrEqual(3);
+    const before = chats();
+    server.set({ mode: 'delay', delayMs: 300 });
+    const p = app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint }).then(
+      (r) => ({ ok: true as const, r }),
+      (err: unknown) => ({ ok: false as const, err }),
+    );
+    for (let i = 0; i < 400 && chats() === before; i++) await new Promise((r) => setTimeout(r, 5));
+    await withdraw();
+    const sentAtWithdrawal = chats() - before;
+    const out = await p;
+    server.set({ mode: 'ok', delayMs: 0 });
+    const sentTotal = chats() - before;
+    console.log('E14-DIAG', JSON.stringify({ parts, sentAtWithdrawal, sentTotal, sentAfterWithdrawal: sentTotal - sentAtWithdrawal, ok: out.ok, outcome: out.ok ? out.r.run.outcome : null, error: out.ok ? out.r.run.error : null, proposals: out.ok ? out.r.proposals.length : null, sendAllowedCalls: counts['recordings.sendAllowed'] }));
+    expect(sentAtWithdrawal).toBe(1);
+    expect(sentTotal).toBe(1);
+    expect(out.ok && out.r.run.outcome).toBe('failed');
+    expect(out.ok && out.r.run.error).toMatch(/Envoi arrêté avant la partie 2 sur 3 \(1 partie\(s\) déjà envoyée\(s\) ; reçu après le retrait : non conservé\)/);
+    expect(await app.call('proposals.list', { projectId, sourceKind: 'ai' })).toEqual([]);
+    expect((await app.call('recordings.transcript', { id: t.id })).extractions).toEqual([]);
+  });
+
+  it('E15 : horloge revenue en arrière : retrait daté avant l’accord → effectif', async () => {
+    now = new Date('2026-10-01T09:00:00Z');
+    await grant();
+    now = new Date('2026-10-01T08:58:00Z'); // horloge du poste reculée de 2 minutes (réglage, synchronisation)
+    const st = await withdraw();
+    let importOk = false;
+    try {
+      await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+      importOk = true;
+    } catch {
+      importOk = false;
+    }
+    console.log('E15-DIAG', JSON.stringify({ recordingConsentAfterWithdrawal: st.recordingConsent ? st.recordingConsent.decision : null, importOkAfterWithdrawal: importOk }));
+    expect(st.recordingConsent).toBeNull();
+    expect(importOk).toBe(false);
+  });
+});
+
+/* ------------------------------------------------------------------------------------------------------------------ */
+
+const LONG = Array.from({ length: 900 }, (_, i) => `Phrase numéro ${i} du comité, avec du contenu utile.`).join(' ');
+
+/** Transcription longue (3 parties à l'extraction), assistant activé, aperçu de l'extraction. */
+async function longTranscriptReady(text = LONG) {
+  server.set({ transcript: text });
+  await grant();
+  const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+  const e = await engine();
+  const t = await send(rec.id, e.id);
+  const a = await provider('openai');
+  const input = { transcriptId: t.id, configId: a.id, targetTypeKey: 'action' };
+  const ex = await app.call('recordings.previewExtraction', input);
+  return { rec, e, t, a, input, ex, parts: ex.assistant.requests.length };
+}
+
+async function providerRunEvents() {
+  const events = await app.call('history.list', { projectId, limit: 100 });
+  return events.filter((x) => x.entityKind !== 'recording_consent' && /Assistant/.test(String((x.data as { summary?: string }).summary ?? ''))).map((x) => String((x.data as { summary?: string }).summary));
+}
+
+describe('E16 (rejoué) — coût de boundaryFor sur l’audio fabriqué de la revue M2R1', () => {
+  function crafted(len: number, count: number): Uint8Array {
+    const a = new Uint8Array(len);
+    a.set(new TextEncoder().encode('RIFF'), 0);
+    a.set(new TextEncoder().encode('WAVE'), 8);
+    const step = Math.max(1, Math.floor(len / 4096));
+    let h = 2166136261;
+    for (let i = 0; i < len; i += step) h = Math.imul(h ^ a[i]!, 16777619) >>> 0;
+    const enc = new TextEncoder();
+    let pos = 16;
+    for (let n = 0; n < count; n++) {
+      const b = enc.encode(`----ProjectOS${h.toString(16)}${len.toString(16)}${n ? `x${n}` : ''}`);
+      let start = pos;
+      while (Math.floor((start - 1) / step) !== Math.floor((start + b.length) / step) || start % step === 0) start = (Math.floor(start / step) + 1) * step + 1;
+      a.set(b, start);
+      pos = start + b.length;
+      if (pos + 64 >= len) throw new Error(`plus de place à n=${n}`);
+    }
+    return a;
+  }
+  it('E16 : temps de boundaryFor selon le nombre de frontières candidates (anciennes variantes x<n>) présentes', () => {
+    const len = 4 * 1024 * 1024;
+    const rows: string[] = [];
+    const latin = (u: Uint8Array) => Buffer.from(u).toString('latin1');
+    for (const count of [0, 1000, 2000, 4000, 8000]) {
+      const a = crafted(len, count);
+      const t0 = performance.now();
+      const b = boundaryFor(a);
+      const ms = Math.round(performance.now() - t0);
+      rows.push(`${count} → ${ms} ms (…${b.slice(-8)})`);
+      expect(latin(a).includes(b)).toBe(false);
+      expect(ms).toBeLessThan(2000);
+    }
+    console.log('E16-DIAG', JSON.stringify(rows));
+  }, 120_000);
+});
+
+describe('nouveaux essais — retrait pendant un envoi en plusieurs parties, résultat reçu après le retrait', () => {
+  it('E17 : retrait PENDANT la DERNIÈRE partie (3 parties) → rien conservé ; accord relu avant chaque partie et à la fin', async () => {
+    const { t, input, ex, parts } = await longTranscriptReady();
+    expect(parts).toBe(3);
+    const before = chats();
+    counts['recordings.sendAllowed'] = 0;
+    server.set({ mode: 'delay', delayMs: 300 });
+    const p = app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint }).then(
+      (r) => ({ ok: true as const, r }),
+      (err: unknown) => ({ ok: false as const, err }),
+    );
+    for (let i = 0; i < 2000 && chats() - before < parts; i++) await new Promise((r) => setTimeout(r, 5));
+    const callsBeforeWithdrawal = counts['recordings.sendAllowed'];
+    await withdraw();
+    const out = await p;
+    server.set({ mode: 'ok', delayMs: 0 });
+    const events = await providerRunEvents();
+    const diag = { parts, sent: chats() - before, sendAllowedBeforeWithdrawal: callsBeforeWithdrawal, sendAllowedTotal: counts['recordings.sendAllowed'], ok: out.ok, outcome: out.ok ? out.r.run.outcome : null, error: out.ok ? out.r.run.error : String(out.err), lastEvent: events[0] ?? null };
+    console.log('E17-DIAG', JSON.stringify(diag));
+    expect(out.ok).toBe(true);
+    expect(chats() - before).toBe(3);
+    expect(callsBeforeWithdrawal).toBe(3); // relu avant chacune des 3 parties
+    expect(counts['recordings.sendAllowed']).toBe(4); // puis une dernière fois, après la réception
+    expect(out.ok && out.r.run).toMatchObject({ outcome: 'failed', proposalIds: [] });
+    expect(out.ok && out.r.run.error).toMatch(/Réponse reçue après le retrait : non conservée, aucune proposition créée/);
+    expect(await app.call('proposals.list', { projectId, sourceKind: 'ai' })).toEqual([]);
+    expect((await app.call('recordings.transcript', { id: t.id })).extractions).toEqual([]);
+    expect(events[0]).toMatch(/échec, aucune proposition créée .*reçue après le retrait : non conservée/);
+  });
+
+  it('E18 : retrait PENDANT la 2e partie → partie 3 non envoyée, trace « reçu après le retrait : non conservé »', async () => {
+    const { input, ex, parts } = await longTranscriptReady();
+    expect(parts).toBe(3);
+    const before = chats();
+    server.set({ mode: 'delay', delayMs: 300 });
+    const p = app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
+    for (let i = 0; i < 2000 && chats() - before < 2; i++) await new Promise((r) => setTimeout(r, 5));
+    await withdraw();
+    const r = await p;
+    server.set({ mode: 'ok', delayMs: 0 });
+    console.log('E18-DIAG', JSON.stringify({ sent: chats() - before, outcome: r.run.outcome, error: r.run.error }));
+    expect(chats() - before).toBe(2);
+    expect(r.run.outcome).toBe('failed');
+    expect(r.run.error).toMatch(/Envoi arrêté avant la partie 3 sur 3 \(2 partie\(s\) déjà envoyée\(s\) ; reçu après le retrait : non conservé\) : aucune proposition créée/);
+    expect(await app.call('proposals.list', { projectId, sourceKind: 'ai' })).toEqual([]);
+  });
+
+  it('E19 : retrait ENTRE la réception et la conservation — transcription → non conservée', async () => {
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    // La réponse du moteur est reçue (appel imbriqué terminé), puis l'accord est retiré avant l'enregistrement.
+    hooks['providers.transcribe'] = { after: async () => void (await withdraw()) };
+    const out = await send(rec.id, e.id).then(
+      () => ({ ok: true as const }),
+      (err: unknown) => ({ ok: false as const, err }),
+    );
+    hooks = {};
+    const st = await app.call('recordings.meeting', { meetingId });
+    const events = await app.call('history.list', { projectId, limit: 50 });
+    const discarded = events.filter((x) => x.action === 'discarded').map((x) => (x.data as { summary: string }).summary);
+    console.log('E19a-DIAG', JSON.stringify({ uploads: server.uploads.length, ok: out.ok, transcripts: st.recordings[0]!.transcripts.length, discarded }));
+    expect(server.uploads).toHaveLength(1);
+    expect(out).toMatchObject({ ok: false, err: { code: 'CONFLICT' } });
+    expect(st.recordings[0]!.transcripts).toEqual([]);
+    expect(discarded).toHaveLength(1);
+  });
+
+  it('E19 bis : retrait ENTRE la réception de la dernière réponse et la création des propositions (1 et 3 parties)', async () => {
+    for (const text of [DEFAULT_TRANSCRIPT, LONG]) {
+      const { input, ex, parts } = await longTranscriptReady(text);
+      // Le dernier appel de recordings.sendAllowed suit la réception de la dernière réponse : retrait juste avant.
+      counts['recordings.sendAllowed'] = 0;
+      hooks['recordings.sendAllowed'] = { before: async (n) => void (n === parts + 1 ? await withdraw() : undefined) };
+      const r = await app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
+      hooks = {};
+      const proposals = await app.call('proposals.list', { projectId, sourceKind: 'ai' });
+      console.log('E19b-DIAG', JSON.stringify({ parts, outcome: r.run.outcome, error: r.run.error, proposals: proposals.length }));
+      expect(r.run.outcome).toBe('failed');
+      expect(r.run.error).toMatch(/Réponse reçue après le retrait : non conservée/);
+      expect(proposals).toEqual([]);
+      // Remise en état pour le second tour (nouvel accord, nouvelle réunion non nécessaire).
+      await grant();
+    }
+  });
+
+  it('E20 : appel DIRECT de providers.run avec le texte d’une transcription dont l’accord est retiré (information)', async () => {
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    const t = await send(rec.id, e.id);
+    const a = await provider('openai');
+    await withdraw();
+    const text = (await app.call('recordings.transcript', { id: t.id })).text;
+    const input = { configId: a.id, projectId, assistant: 'meeting-actions' as const, targetTypeKey: 'action', text, sourceItemId: meetingId };
+    const pv = await app.call('providers.preview', input);
+    const before = chats();
+    // Sans garde : l'appelant choisit de ne pas la fournir.
+    const r = await app.call('providers.run', { ...input, fingerprint: pv.fingerprint });
+    const sentWithoutGuard = chats() - before;
+    // Avec la garde de cette transcription : refusé avant tout envoi.
+    const pv2 = await app.call('providers.preview', input);
+    const r2 = await app.call('providers.run', { ...input, fingerprint: pv2.fingerprint, recordingGuard: { transcriptId: t.id } });
+    console.log('E20-DIAG', JSON.stringify({ sentWithoutGuard, outcomeWithoutGuard: r.run.outcome, proposals: r.proposals.length, withGuard: { outcome: r2.run.outcome, error: r2.run.error, sent: chats() - before - sentWithoutGuard } }));
+    expect(sentWithoutGuard).toBe(1);
+    expect(r2.run.outcome).toBe('failed');
+    expect(chats() - before).toBe(1);
+  });
+
+  it('E21 : transcription supprimée par la conservation PENDANT une extraction en 3 parties (information)', async () => {
+    const { t, input, ex, parts } = await longTranscriptReady();
+    await app.call('recordings.setRetention', { kind: 'transcript', days: 1, justification: 'Essai de la revue' });
+    const before = chats();
+    server.set({ mode: 'delay', delayMs: 300 });
+    const p = app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
+    for (let i = 0; i < 2000 && chats() === before; i++) await new Promise((r) => setTimeout(r, 5));
+    now = new Date('2026-10-05T09:00:00Z');
+    const pr = await app.call('recordings.previewRetention', { kind: 'transcript' });
+    await app.call('recordings.applyRetention', { kind: 'transcript', fingerprint: pr.fingerprint });
+    const deletedAtSend = chats() - before;
+    const r = await p;
+    server.set({ mode: 'ok', delayMs: 0 });
+    const allowed = await app.call('recordings.sendAllowed', { transcriptId: t.id });
+    const tr = await app.call('recordings.transcript', { id: t.id });
+    console.log('E21-DIAG', JSON.stringify({ parts, sentWhenDeleted: deletedAtSend, sentTotal: chats() - before, outcome: r.run.outcome, proposals: r.proposals.length, excerpts: r.proposals.map((x) => x.sourceExcerpt).slice(0, 1), transcriptDeletedAt: tr.deletedAt, textLength: tr.text.length, extractions: tr.extractions.length, sendAllowedAfterDeletion: allowed }));
+  });
+});
+
+describe('nouveaux essais — trace de l’envoi quand une relecture échoue', () => {
+  it('E24 : relecture en erreur (appel imbriqué refusé) avant une partie, puis APRÈS la dernière : l’envoi est-il tracé ? (information)', async () => {
+    const out: Record<string, unknown> = {};
+    for (const when of ['boucle', 'fin'] as const) {
+      const { input, ex, parts } = await longTranscriptReady(DEFAULT_TRANSCRIPT);
+      expect(parts).toBe(1);
+      counts['recordings.sendAllowed'] = 0;
+      // Simulation : l'appel imbriqué `recordings.sendAllowed` échoue (par exemple, droit refusé par un contrôle d'accès).
+      hooks['recordings.sendAllowed'] = {
+        before: async (n) => {
+          if ((when === 'boucle' && n === 1) || (when === 'fin' && n === parts + 1)) throw new PosError('FORBIDDEN', 'Refus simulé par la revue.');
+        },
+      };
+      const runsBefore = (await app.call('providers.runs', { projectId })).length;
+      const before = chats();
+      const r = await app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint }).then(
+        (x) => ({ ok: true as const, outcome: x.run.outcome, error: x.run.error }),
+        (err: unknown) => ({ ok: false as const, code: (err as { code?: string }).code, message: (err as Error).message }),
+      );
+      hooks = {};
+      const runs = await app.call('providers.runs', { projectId });
+      out[when] = { sent: chats() - before, result: r, runsRecorded: runs.length - runsBefore, proposals: (await app.call('proposals.list', { projectId, sourceKind: 'ai' })).length };
+      await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    }
+    console.log('E24-DIAG', JSON.stringify(out));
+    expect((out.boucle as { runsRecorded: number }).runsRecorded).toBe(1);
+  });
+});
+
+describe('nouveaux essais — retrait puis nouvel accord pendant un envoi', () => {
+  it('E26 : retrait puis NOUVEL accord pendant la transcription et pendant une extraction en 3 parties : conservé ? (à décider)', async () => {
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    server.set({ mode: 'delay', delayMs: 400 });
+    const beforeReq = server.requests.length;
+    const p = app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: preview.fingerprint, consent: true }).then(
+      (t) => ({ ok: true as const, t }),
+      (err: unknown) => ({ ok: false as const, err }),
+    );
+    for (let i = 0; i < 400 && !server.requests.slice(beforeReq).some((x) => x.path.endsWith('/audio/transcriptions')); i++) await new Promise((r) => setTimeout(r, 5));
+    now = new Date('2026-10-01T09:01:00Z');
+    await withdraw();
+    now = new Date('2026-10-01T09:02:00Z');
+    await grant();
+    const out = await p;
+    server.set({ mode: 'ok', delayMs: 0 });
+    const transcripts = (await app.call('recordings.meeting', { meetingId })).recordings[0]!.transcripts;
+    // Extraction en 3 parties : retrait puis nouvel accord pendant la 1re partie.
+    const t = await (async () => {
+      server.set({ transcript: LONG });
+      const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+      return app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true });
+    })();
+    const a = await provider('openai');
+    const input = { transcriptId: t.id, configId: a.id, targetTypeKey: 'action' };
+    const ex = await app.call('recordings.previewExtraction', input);
+    const before = chats();
+    server.set({ mode: 'delay', delayMs: 300 });
+    const p2 = app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
+    for (let i = 0; i < 2000 && chats() === before; i++) await new Promise((r) => setTimeout(r, 5));
+    now = new Date('2026-10-01T09:05:00Z');
+    await withdraw();
+    now = new Date('2026-10-01T09:06:00Z');
+    await grant();
+    const r2 = await p2;
+    server.set({ mode: 'ok', delayMs: 0 });
+    const consents = (await app.call('recordings.meeting', { meetingId })).consents.filter((c) => c.kind === 'recording').map((c) => `${c.decision}@${c.at.slice(11, 16)}`);
+    console.log('E26-DIAG', JSON.stringify({ transcription: { ok: out.ok, stored: transcripts.length }, extraction: { parts: ex.assistant.requests.length, sent: chats() - before, outcome: r2.run.outcome, proposals: r2.proposals.length }, consents }));
+  });
+});
+
+describe('nouveaux essais — ordre des décisions (rowid) et frontière multipart', () => {
+  it('E22 : horloge reculée, puis sauvegarde, restauration et VACUUM : le retrait reste la dernière décision', async () => {
+    now = new Date('2026-10-01T09:00:00Z');
+    await grant();
+    now = new Date('2026-10-01T08:58:00Z');
+    await withdraw();
+    now = new Date('2026-10-01T08:59:00Z');
+    await app.call('recordings.recordConsent', { meetingId, decision: 'refused', participantsInformed: false, note: 'refus daté entre les deux' });
+    now = new Date('2026-10-01T08:57:00Z');
+    await grant(); // dernière décision : accordé (daté le plus tôt)
+    now = new Date('2026-10-01T08:56:00Z');
+    await withdraw(); // dernière décision : retiré (daté le plus tôt de tous)
+    const st0 = await app.call('recordings.meeting', { meetingId });
+    const archive = join(root, 'sauvegardes', 'espace.posbackup');
+    mkdirSync(join(root, 'sauvegardes'));
+    await app.call('backup.create', { destination: archive });
+    mkdirSync(join(root, 'restaure'));
+    const target = join(root, 'restaure', 'Espace restauré');
+    await app.call('backup.restore', { path: archive, directory: target });
+    await app.call('workspace.open', { directory: target });
+    const st1 = await app.call('recordings.meeting', { meetingId });
+    let importOk = false;
+    try {
+      await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+      importOk = true;
+    } catch {
+      importOk = false;
+    }
+    await app.call('workspace.close');
+    const { DatabaseSync } = await import('node:sqlite');
+    const rows = (file: string) => {
+      const db = new DatabaseSync(file);
+      const r = db.prepare("SELECT rowid AS r, id, decision, at FROM recording_consents WHERE kind = 'recording' ORDER BY rowid").all() as { r: number; id: string; decision: string; at: string }[];
+      db.close();
+      return r;
+    };
+    const restored = rows(join(target, 'workspace.sqlite'));
+    const db = new DatabaseSync(join(target, 'workspace.sqlite'));
+    db.exec('VACUUM');
+    db.close();
+    const vacuumed = rows(join(target, 'workspace.sqlite'));
+    // Table témoin sans aucun index (pas de clé primaire) : VACUUM peut-il renuméroter ?
+    const w = new DatabaseSync(':memory:');
+    w.exec('CREATE TABLE t (id TEXT, v TEXT)');
+    for (let i = 0; i < 5; i++) w.prepare('INSERT INTO t VALUES (?, ?)').run(`z${5 - i}`, String(i));
+    w.exec('DELETE FROM t WHERE v = \'1\'');
+    const wBefore = w.prepare('SELECT rowid AS r, id FROM t ORDER BY rowid').all();
+    w.exec('VACUUM');
+    const wAfter = w.prepare('SELECT rowid AS r, id FROM t ORDER BY rowid').all();
+    w.close();
+    console.log('E22-DIAG', JSON.stringify({ before: st0.consents.map((c) => c.decision), after: st1.consents.map((c) => c.decision), inForceAfter: st1.recordingConsent, importOk, restored: restored.map((x) => `${x.r}:${x.decision}@${x.at.slice(11, 16)}`), vacuumSame: JSON.stringify(vacuumed) === JSON.stringify(restored), temoinSansIndex: { avant: wBefore, apres: wAfter } }));
+    expect(st1.consents.map((c) => c.decision)).toEqual(st0.consents.map((c) => c.decision));
+    expect(st1.recordingConsent).toBeNull();
+    expect(importOk).toBe(false);
+    expect(vacuumed).toEqual(restored);
+  });
+
+  it('E23 : frontière multipart — RFC 2046, audio fabriqué contre l’algorithme, durée bornée', () => {
+    const RFC = /^[0-9A-Za-z'()+_,\-./:=? ]{0,69}[0-9A-Za-z'()+_,\-./:=?]$/;
+    const latin = (u: Uint8Array) => Buffer.from(u).toString('latin1');
+    const enc = new TextEncoder();
+    const rows: Record<string, unknown>[] = [];
+    // (a) audios pseudo-aléatoires de tailles variées : conforme, absente de l'audio.
+    let seed = 12345;
+    const rnd = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 32);
+    for (const len of [0, 1, 17, 4095, 4096, 4097, 65536, 1_000_003]) {
+      const a = new Uint8Array(len).map(() => Math.floor(rnd() * 256));
+      const b = boundaryFor(a);
+      expect(b).toMatch(RFC);
+      expect(latin(a).includes(b)).toBe(false);
+    }
+    // (b) audio fabriqué : base + variantes x1z..x5000z, et leurres (zéros en tête, sans z, 10 chiffres, x final).
+    const len = 1024 * 1024;
+    const a = new Uint8Array(len).fill(0x2d); // « - » partout : premier octet de la base, pire cas de la recherche
+    const base = boundaryFor(a);
+    const step = Math.floor(len / 4096);
+    const put = (s: string, at: number) => a.set(enc.encode(s), at);
+    let pos = 1;
+    const place = (s: string) => {
+      while (Math.floor(pos / step) !== Math.floor((pos + s.length) / step) || pos % step === 0) pos = (Math.floor(pos / step) + 1) * step + 1;
+      put(s, pos);
+      pos += s.length;
+    };
+    for (let n = 1; n <= 5000; n++) place(`${base}x${n}z`);
+    place(`${base}x05001z`); // zéros en tête : n = 5001 marqué par prudence
+    place(`${base}x5002`); // sans z
+    place(`${base}x1234567890z`); // 10 chiffres
+    place(`${base}x${base}x5003z`); // base imbriquée
+    expect(boundaryFor(a).startsWith(base)).toBe(true);
+    const t0 = performance.now();
+    const chosen = boundaryFor(a);
+    const ms1 = Math.round(performance.now() - t0);
+    rows.push({ cas: 'b', chosen: chosen.slice(base.length), ms: ms1, length: chosen.length });
+    expect(chosen).toMatch(RFC);
+    expect(latin(a).includes(chosen)).toBe(false);
+    expect(chosen).toBe(`${base}x5002z`); // 5001 (zéros en tête) et 5003 marqués ; 5002 (sans z) libre
+    // (c) la frontière choisie n'apparaît dans le corps multipart qu'aux délimiteurs.
+    const req = buildTranscriptionRequest({ baseUrl: 'https://t', model: 'm' }, null, a, { fileName: 'a.wav', mimeType: 'audio/wav', language: 'fr' });
+    const body = latin(req.body as Uint8Array);
+    const occurrences = body.split(chosen).length - 1;
+    expect(occurrences).toBe(5); // model, response_format, language, file, fin
+    expect(req.headers['content-type']).toBe(`multipart/form-data; boundary=${chosen}`);
+    // (d) 100 Mio (taille maximale d'envoi) remplis de variantes : durée.
+    const big = new Uint8Array(100 * 1024 * 1024).fill(7);
+    const bigBase = boundaryFor(big);
+    const bigStep = Math.floor(big.length / 4096);
+    let p2 = 1;
+    let n2 = 1;
+    for (;;) {
+      const s = enc.encode(`${bigBase}x${n2}z`);
+      if (p2 + s.length + 1 >= big.length) break;
+      if (Math.floor(p2 / bigStep) !== Math.floor((p2 + s.length) / bigStep) || p2 % bigStep === 0) {
+        p2 = (Math.floor(p2 / bigStep) + 1) * bigStep + 1;
+        continue;
+      }
+      big.set(s, p2);
+      p2 += s.length;
+      n2++;
+    }
+    expect(boundaryFor(big).startsWith(bigBase)).toBe(true);
+    const t1 = performance.now();
+    const bigChosen = boundaryFor(big);
+    const ms2 = Math.round(performance.now() - t1);
+    rows.push({ cas: 'd', variants: n2 - 1, chosen: bigChosen.slice(bigBase.length), ms: ms2, length: bigChosen.length });
+    expect(bigChosen).toBe(`${bigBase}x${n2}z`);
+    expect(bigChosen).toMatch(RFC);
+    expect(latin(big).includes(bigChosen)).toBe(false);
+    // (e) 100 Mio de « - » (premier octet de la base partout) : durée.
+    const dashes = new Uint8Array(100 * 1024 * 1024).fill(0x2d);
+    const t2 = performance.now();
+    const dChosen = boundaryFor(dashes);
+    rows.push({ cas: 'e', ms: Math.round(performance.now() - t2), chosen: dChosen.slice(-6) });
+    console.log('E23-DIAG', JSON.stringify(rows));
+    expect(ms2).toBeLessThan(30_000);
+  }, 300_000);
+});

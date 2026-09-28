@@ -402,6 +402,10 @@ reste ouverte**.
   M2R1-M-2) : une transcription ou des propositions reçues après le retrait ne sont pas conservées ; la trace dit
   « reçu après le retrait : non conservé » ; un retrait arrête aussi les parties restantes d'un envoi en plusieurs
   parties (M2R1-M-1).
+  - **Retrait puis nouvel accord pendant un envoi** (revue de la relance 2 de la mission 2 de M, M2R2-M-2) : un retrait
+  enregistré entre le début d'un envoi et la réception de son résultat rend ce résultat non conservé, même si l'accord
+  d'enregistrement est redonné avant la réception (l'ordre se lit sur l'ordre d'enregistrement des décisions, pas sur
+  l'heure du poste). Le nouvel accord vaut pour les envois suivants.
 
 ## Résolutions techniques de cohérence (coordination)
 
