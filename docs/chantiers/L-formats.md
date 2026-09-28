@@ -393,3 +393,33 @@ de métadonnées reste comptée comme contenu actif non vérifiable (confirmatio
 - **LIV-20260928-1145-L reçu** le 2026-09-28 à 11:37Z (relance 3, moment C de la relance 2, tête `7c0d97e`).
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `55974b3`, M et K intégrés).
 - Reste à faire : R2-L-1, mineurs R2-L-2 à R2-L-6, `CONNECTORS_FORMATS`, destination d'export (R3-K-2).
+
+### 2026-09-28T11:49Z — Relance 3 : compte rendu
+- **Fusions** : `55974b3` (M et K intégrés, `e52fd7b`), `2295ec4` (documentation), sans conflit.
+- **Vérifié sur l'assemblage (Linux)** : `npm run verify` → sortie 0 : frontières « conformes », chevauchements « aucun
+  chevauchement trouvé », 93 fichiers Vitest (92 passés, 1 ignoré existant ; 1 007 tests, 4 ignorés), 55 e2e passés ;
+  `npm run licenses` vert (aucune dépendance ajoutée).
+
+**Fait** :
+- **R2-L-1** : `metadata: true` pour toute partie `.xml` que le retrait lit ; exclues seulement `Basic/**`,
+  `Dialogs/**`, `Scripts/**`, `Configurations2/**`, `META-INF/manifest.xml` (`canCarryMetadata`, `package.ts`), qui
+  ne sont plus lues par le retrait ; tests : sous-document ODF `Object 1/content.xml` et glossaire DOCX
+  `word/glossary/document.xml` illisibles → refus sans copie ; configuration et Basic illisibles → non bloquants ;
+  `customXml` UTF-7 → désormais refus explicite, import avec conservation explicite (test d'intégration revu) ; tests de
+  R1-L-1 verts. Texte de la demande L-5 corrigé.
+- **R2-L-2** : `tests/unit/formats-odf-write.test.ts` (espion sur `writeEntries`) : rendu et copie anonymisée de
+  l'adaptateur ODF demandent `mimetype` en tête et stocké.
+- **R2-L-3** : copie anonymisée d'une partie de métadonnées UTF-16 LE (BOM conservé) ; rendu d'une partie de texte
+  UTF-16 BE sans BOM, relue.
+- **R2-L-4** : remarque des métadonnées adaptée quand une partie bloquante existe (« leur retrait est impossible tant
+  que … reste illisible ») ; écran d'import : « Retrait des métadonnées impossible… » ou « Métadonnées non
+  vérifiables… » au lieu de « Seront retirées » ou « Aucune métadonnée ».
+- **R2-L-5** : `mimetype` de modèle comparé sans fin de ligne : le document produit a le type exact ; test.
+- **R2-L-6** : bibliothèque Basic ou de boîtes de dialogue liée (`library:link="true"`) signalée ; test.
+- **R2-L-7** : déclaration de type acceptée une seule fois et avant l'élément racine ; test.
+- **Connecteurs** : `CONNECTORS_FORMATS` branché ; matrice régénérée ; plus aucune ligne « non déclaré » ; tests de la
+  matrice et e2e mis à jour.
+- **R3-K-2** : `documents.exportTemplateFile` refuse une destination dans le dossier de l'espace
+  (`refuseInsideDirectory`) ; test.
+
+**Limites** : inchangées (recette Writer et Word). **Questions** : L-5 `en attente d'une réponse` (texte corrigé).
