@@ -609,3 +609,29 @@ vérifié.
 - Fusion de `origin/claude/cool-curie-c6snmd` (`58eb7e5` : aide commune `relativeWithin`). Revue de la relance 2 lue
   (`docs/chantiers/controle/revues/2026-09-28-moment-C-relance2-K.md`, essais S1 à S11).
 
+### 2026-09-28T11:01Z — Relance 3 faite — commit `4988218`
+
+## Relance 3 (LIV-20260928-1055-K) — compte rendu — 2026-09-28
+
+**Fait** :
+- **R2-K-1 (bloquant)** : `relativeToWorkspace` est supprimée. Le chemin relatif vient de l'aide commune
+  `relativeWithin` (`src/backend/util/paths.ts`, lecture seule).
+- **R2-K-2** : `history.list` garde l'événement d'un objet dont l'historique est lisible pour ce compte (lecture
+  limitée à un type, à un objet ou à une règle `@moi`). Les autres événements des projets non lisibles restent masqués.
+- **R2-K-4** : décision (a) appliquée. Le renommage exige « toutes les capacités » seulement si le compte renommé
+  détient une règle `@moi`, ou si le nouveau nom figure comme valeur d'un objet. ADR-K2 et `notices[0]` corrigés.
+- **R2-K-5** : la précision `sources` de 14 méthodes contrôle le fichier choisi comme « Ouvrir un fichier de
+  l'espace ». Un fichier hors de l'espace reste permis.
+- **R2-K-3, R2-K-6** : limites écrites dans l'aperçu (`notices`), dans l'ADR-K2 et dans `targetRuleText`.
+
+**Vérifié** : `npm run verify` vert après fusion de `58eb7e5` : vitest **853 réussis**, 4 ignorés ; Playwright
+**52 réussis** ; contrôle statique conforme. Les essais S1 à S11 sont repris dans
+`tests/integration/access-review-r2.test.ts`, avec les résultats attendus après correction. Seules modifications :
+l'aide commune remplace ma fonction supprimée, et des cas de renommage refusés ainsi qu'un fichier source hors de
+l'espace permis ont été ajoutés.
+
+**Limites** : chemin réseau vers le poste lui-même ou lecteur substitué vu hors de l'espace ; casse non ignorée sous
+macOS ; choix du compte non authentifié ; Windows non vérifié.
+
+**Questions** : aucune nouvelle.
+
