@@ -235,6 +235,15 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   `npm run verify` vert sur la fusion avec K et N (1 184 tests, 60 e2e). **Intégré** `ac3b764`. Réserves mineures :
   M2R4-M-1 (message qui accuse « ce compte » quand l'audio a été supprimé entre l'émission et la remise du jeton),
   M2R4-M-2 (deux libellés testés seulement par la revue).
+- **K** (relance 4 de la mission 2, tête `5a3c5b2`) : revue `revues/2026-09-28-moment-C-mission2r4-K.md` : « intégrable
+  avec réserves écrites » ; six demandes faites et prouvées (limite de l'extraction écrite dans l'ADR-K2, W9 étendu,
+  rien n'est envoyé ni proposé ; point sur `127.0.0.1` pour `localhost` ; cible prudente si un module contredit le
+  projet ; adresse liée classée par `addresses.ts` non modifié ; W3 ignoré avec sa raison sans interface externe) ;
+  11 essais conformes ; 17 mutations sur 21 détectées par les tests de K (3 des 4 survivantes par l'essai Y2) ; aucun
+  chevauchement ; `npm run verify` vert sur la fusion avec `77a86ae` (1 198 tests, 60 e2e). **Intégré** `6b5b23c`.
+  Réserves mineures : M2R4-K-1 (tests de `checkBoundAddress` limités à la classe « interdite »), M2R4-K-2 (hôte « ce
+  poste » non IP résolu par nom, arrêt non géré) ; information : M2R4-K-3 (décision : laissé tel quel, le chemin se
+  ferme avec M2R4-K-2 ; pas de seconde règle chez K), M2R4-K-4 (textes).
 
 ## Non vérifié
 
