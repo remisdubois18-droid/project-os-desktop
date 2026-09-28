@@ -5,7 +5,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 
 ## Sessions et branches
 
-| Chantier | Session | Branche | État (dernière mise à jour : 2026-09-28T07:50Z) |
+| Chantier | Session | Branche | État (dernière mise à jour : 2026-09-28T09:4xZ) |
 |---|---|---|---|
 | Coordination | `session_01DicSTsgHcvBZyier39WbgU` | `claude/cool-curie-c6snmd` | active |
 | A — résilience | `session_01TRU6Auo2sqLsqeBwzjPvMs` | `claude/chantier-a-resilience` | intégré le 2026-09-26 ; relance (6 commits, `82bbcd4` → `dada806`) intégrée le 2026-09-27 (`61a746a`), après signalement à 01:25Z ; clos |
@@ -19,10 +19,10 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | CTRL — contrôle des chevauchements | `session_01BSSctPtZnNSbC9rsWRW8X1` | `claude/youthful-brown-6f5hvz` | intégré (`11e8e3a`) ; clos ; registre et procédure adoptés par la coordination |
 | I — extensions | `session_01ANMFnwm1563gqy1ZdHoxgW` | `claude/chantier-i-extensions` | lancé le 2026-09-27 à 02:40:00Z (vague 6) |
 | J — connecteurs | `session_01TmewG1KrtoHLBsLMRLpV79` | `claude/chantier-j-connecteurs` | lancé le 2026-09-27 à 02:40:01Z (vague 6) |
-| K — collaboration | `session_01TsxmU9TyRUTBy3aQdZaDYk` | `claude/chantier-k-collaboration` | lancé le 2026-09-28 à 07:47:47Z (moment A du 2026-09-28, base `ecc747c`) |
-| L — formats | `session_01WV9zLd5KwnconcqgEiE3gR` | `claude/chantier-l-formats` | lancé le 2026-09-28 à 07:47:59Z (moment A du 2026-09-28, base `ecc747c`) |
-| M — fournisseurs | `session_015EgUvDUdQDKJrC8snxCeFb` | `claude/chantier-m-fournisseurs` | lancé le 2026-09-28 à 07:48:12Z (moment A du 2026-09-28, base `ecc747c`) |
-| N — extensions à code | `session_01PxEk2xhamsWWerisv9LeeM` | `claude/chantier-n-extensions-code` | lancé le 2026-09-28 à 07:48:24Z (moment A du 2026-09-28, base `ecc747c`) |
+| K — collaboration | `session_01TsxmU9TyRUTBy3aQdZaDYk` | `claude/chantier-k-collaboration` | lancé le 2026-09-28 à 07:47:47Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 intégrée (`3af58a1`) ; relance 1 livrée (LIV-20260928-0915-K) |
+| L — formats | `session_01WV9zLd5KwnconcqgEiE3gR` | `claude/chantier-l-formats` | lancé le 2026-09-28 à 07:47:59Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 intégrée (`20772a3`) ; relance 1 livrée (LIV-20260928-0915-L) |
+| M — fournisseurs | `session_015EgUvDUdQDKJrC8snxCeFb` | `claude/chantier-m-fournisseurs` | lancé le 2026-09-28 à 07:48:12Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 non intégrée (moment C) ; relance 1 livrée (LIV-20260928-0915-M) |
+| N — extensions à code | `session_01PxEk2xhamsWWerisv9LeeM` | `claude/chantier-n-extensions-code` | lancé le 2026-09-28 à 07:48:24Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 non intégrée (moment C) ; relance 1 livrée (LIV-20260928-0915-N) |
 
 ## Registre
 
@@ -482,3 +482,47 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Résultat : **livrées** (K, L, M, N). Accusé de réception : **reçu** pour les quatre, fiche seule, base `ecc747c`
   vérifiée par chaque chantier — L `ebd9df1` (2026-09-28T07:48:26Z), M `3f69b6b` (07:48:42Z), N `446ea56`
   (07:48:48Z), K `de7cb2a` (07:49:33Z).
+
+### LIV-20260928-0915-K, -L, -M, -N — Moment C de la mission 1, réponses K-1 à N-4, relance 1
+- Expéditeur : coordination. Destinataires : `session_01TsxmU9TyRUTBy3aQdZaDYk` (K), `session_01WV9zLd5KwnconcqgEiE3gR`
+  (L), `session_015EgUvDUdQDKJrC8snxCeFb` (M), `session_01PxEk2xhamsWWerisv9LeeM` (N), branches des chantiers.
+- Objet : compte rendu du moment C (`docs/chantiers/controle/revue-2026-09-28-moment-C-KLMN.md`, commit `1bf81ba`) ;
+  K et L intégrés (`3af58a1`, `20772a3`), M et N non intégrés ; réponses `reponses/REP-20260928-0900-*` ; relance 1
+  propre à chaque chantier — K : élévation de privilèges, usage des crochets K-3 et K-4, limite K-5 ; L : contenu actif
+  ODF, contrôle des preuves, CH-37, option `store`, `resolveAccessTarget` des documents, attribution des lignes
+  d'inventaire ; M : B1, C1 à C3, mineurs, déclarations des formats ; N : modèle de portée de K avant de figer
+  `extensions.0002_code` (CH-35), sonde durcie, politique réappliquée, mineurs, L-1 ; accusé de réception demandé dans
+  la fiche, fusion de `1bf81ba`, `npm run verify` avant chaque poussée.
+- Mécanisme : un déclencheur par session (`create_trigger` sur la session du chantier), tiré (`fire_trigger`), vérifié
+  (`get_trigger`) puis supprimé (`delete_trigger`). Textes complets dans l'historique de la session de coordination.
+- Preuves (`last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED` pour les quatre) :
+  - K : `trig_01C2E8AgSG2jVvkFht9iTRm7`, `fired_at = 2026-09-28T09:32:24.022Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk` ;
+  - L : `trig_01HXRCb1ye8YZiatvK5p2v3C`, `fired_at = 2026-09-28T09:32:26.069Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR` ;
+  - M : `trig_01HGBVyffGyrqZNUHADXGM1E`, `fired_at = 2026-09-28T09:32:27.941Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb` ;
+  - N : `trig_014cREdnfny95R4pLUvfqwDt`, `fired_at = 2026-09-28T09:32:29.740Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrées** (K, L, M, N). Accusés de réception : N **reçu** (`3f0290f`, 2026-09-28T09:32:59Z, fiche et
+  fusion de `1bf81ba`) ; L **reçu** (`64e67ad`, 09:33:02Z) ; K **reçu** (`2198cd0`, 09:33:51Z) ; M **non encore
+  reçu** à 09:45Z (session active sur la relance d'après `get_session` : « implementing transport injector + secret
+  masking; npm verify in progress » ; aucun commit depuis `3417022`). Poussées de relance déjà visibles : L jusqu'à
+  `6973360`, N `6912676` (moment C à faire).
+
+### LIV-20260928-0950-K et LIV-20260928-0950-M — Impacts des réponses R-22 et R-31
+- Expéditeur : coordination. Destinataires : `session_01TsxmU9TyRUTBy3aQdZaDYk` (K, branche
+  `claude/chantier-k-collaboration`) et `session_015EgUvDUdQDKJrC8snxCeFb` (M, branche `claude/chantier-m-fournisseurs`).
+- Objet : réponses du propriétaire consignées au commit `2241540` (`reponses/REP-20260928-0934-*`), impacts
+  nécessaires seulement, sans changement des relances 1 en cours — K : R-22 (hébergement et exploitant au choix de
+  l'équipe, conséquences expliquées, aucune compatibilité promise sans test ; ADR-K3, C3 à C5, fiche à corriger) et
+  R-31 (capacité de réglage et d'application de la conservation, à préciser dans `src/core/access/**` quand les
+  méthodes de M existeront) ; M : R-31 (accords distincts, traçabilité, notice, conservation de l'audio et de la
+  transcription réglée séparément, rien par défaut, aucun minimum légal codé ; lots P3, P4 ; signaler toute
+  contradiction dans la mission 1). Accusé demandé dans la fiche au prochain commit de la relance.
+- Sans envoi : L et N — aucune des quatre réponses ne change leurs missions (R-24 et R-25 : préalables de diffusion
+  tenus par le propriétaire et la coordination ; la signature des extensions de N reste régie par R-29 ; la règle de
+  revue des licences des dépendances est inchangée).
+- Mécanisme : un déclencheur par session (`create_trigger`), tiré (`fire_trigger`), vérifié (`get_trigger`) puis
+  supprimé (`delete_trigger`). Textes complets dans l'historique de la session de coordination.
+- Preuves (`last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`) :
+  - K : `trig_011aJspVoomC3K8sRaNqWMnK`, `fired_at = 2026-09-28T09:48:56.211441506Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk` ;
+  - M : `trig_012Q4uGJdTC649qo6N9n3yZ9`, `fired_at = 2026-09-28T09:48:56.827465661Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrées** (K, M). Accusés de réception : attendus au prochain commit de chaque relance.
+

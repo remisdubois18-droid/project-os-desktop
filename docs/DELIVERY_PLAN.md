@@ -53,7 +53,9 @@ n'est commencé au 2026-09-27, sauf mention.
   - formats des suites Microsoft et LibreOffice selon la matrice validée (R-02, R-20) ;
   - audio et transcription (R-04) ; connecteurs vers des outils (R-18) ; assistants facultatifs (R-19) ; extensions
     exécutant du code, isolées (R-17) ;
-  - licence propriétaire et son texte juridique (R-09, R-25) ; nom final et signature (R-05, R-24) ;
+  - licence propriétaire d'utilisation et son texte juridique validé par un professionnel du droit (R-09, R-25 ; points
+    à valider : `juridique/POINTS_A_VALIDER_LICENCE.md`) ; nom définitif et signature de l'installateur choisis par le
+    propriétaire avant la diffusion (R-05, R-24 ; aucun achat de certificat engagé) ;
   - recette Windows réussie, y compris l'ouverture réelle dans Word et Excel (R-10) — **non faite à ce jour** ;
   - revue de sécurité indépendante (extensions, synchronisation).
 - **Versions de travail** (0.6.0 aujourd'hui) : versions de recette, non diffusées.
@@ -64,12 +66,12 @@ n'est commencé au 2026-09-27, sauf mention.
 |---|---|---|---|---|
 | Écarts de décisions, indépendants | R-06, R-11, R-12, R-14, R-15 | EC-35 restaurer comme copie ; EC-36 capacité appliquée indiquée ; EC-37 modèles de workflow ; EC-38 date suggérée ; EC-39 packs à grain fin | aucune | coordination |
 | Collaboration | R-01, R-03 | `docs/conception/COLLABORATION.md`, lots C1 à C5 | C1 sans attendre R-21 | chantier à lancer |
-| Hébergements | R-03 | lots C6, C7 | C3 ; R-22 pour le cloud | chantier à lancer |
+| Hébergements | R-03, R-22 | lots C6, C7 (hébergement local ou cloud et exploitant au choix de l'équipe ; aucun fournisseur imposé) | C3 | chantier à lancer |
 | Formats | R-02 | `docs/conception/FORMATS.md`, lots FMT-0 à FMT-6 | FMT-0 ; R-20 pour l'ordre | chantier à lancer |
 | Fournisseurs | R-04, R-18, R-19 | `docs/conception/FOURNISSEURS.md`, lots P1 à P5 | P1 ; R-23, R-26, R-27 | chantier à lancer |
 | Extensions exécutables | R-17 | `docs/conception/EXTENSIONS_CODE.md`, lots X1 à X4 | X1 ; R-29 pour X3 | chantier à lancer |
 | Droits dans les modules existants | R-03 | contrôle des droits dans chaque module (documents, réunions, risques, budget, portefeuille, connecteurs, extensions) | Collaboration C2 | chantiers par module |
-| Diffusion | R-05, R-09 | texte juridique, nom, signature, recette finale | R-24, R-25 | propriétaire, coordination |
+| Diffusion | R-05, R-09, R-24, R-25 | texte juridique validé, nom définitif, signature, recette finale | choix du propriétaire (nom, signature) ; validation juridique | propriétaire, coordination |
 
 ### Ordre proposé
 
@@ -93,12 +95,12 @@ Les réponses du 2026-09-28 autorisent la poursuite du développement correspond
 |---|---|---|
 | Formats FMT-0 à FMT-6 | R-20 (ordre) | **levée** : inventaire confirmé, produits hors suites inclus (FMT-6) |
 | Collaboration C2 | R-21 | **levée** : rôles et permissions personnalisables, catalogue de capacités, refus par défaut |
-| Hébergements C6 (cloud) | R-22 | **restante** (le point de synchronisation local n'en dépend pas) |
+| Hébergements C6 (cloud) | R-22 | **levée** (vers 09:34Z) : hébergement local ou cloud et exploitant au choix de l'équipe ; aucun fournisseur, infrastructure payante ni abonnement imposés ; conséquences expliquées ; aucune compatibilité promise sans test |
 | Fournisseurs P2 | R-26 | **levée** : plateforme et catalogue initial |
-| Fournisseurs P3, P4 | R-23 | **levée en partie** : moteurs local et externe au choix ; valeurs d'accord et de conservation restantes (R-31), valeurs prudentes par défaut en attendant |
+| Fournisseurs P3, P4 | R-23, R-31 | **levée** : moteurs local et externe au choix (R-23) ; accords distincts avant l'enregistrement et avant tout envoi externe ; conservation de l'audio et de la transcription réglée séparément par le responsable de l'espace ; rien par défaut ; aucun minimum légal codé (R-31, vers 09:34Z) |
 | Fournisseurs P5 | R-27 | **levée** : liste d'intégration révisable |
 | Extensions X3 | R-29 | **levée** : décision déléguée, choix en vigueur |
-| Diffusion | R-24, R-25 | **restantes** (nom, signature, texte juridique) ; comptes externes, déploiements payants et données réelles à traiter avec le propriétaire |
+| Diffusion | R-24, R-25 | **répondues** (vers 09:34Z) : nom définitif et signature choisis par le propriétaire avant la diffusion, aucun achat de certificat (R-24) ; licence propriétaire d'utilisation, texte à faire valider par un professionnel du droit (R-25). Restent des **préalables de la diffusion**, avec les comptes externes, les déploiements payants et les données réelles à traiter avec le propriétaire |
 
 ### Organisation des chantiers (moment A de `chantiers/controle/PROCEDURE.md`)
 
