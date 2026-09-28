@@ -1,0 +1,546 @@
+/**
+ * Chantier M — mission 2 (UC-30, UC-31 ; R-31 ; D2-2, D2-6, D2-7) par l'API réelle, contre un moteur de transcription
+ * et un assistant simulés locaux (aucun identifiant réel) : rien d'enregistré sans accord d'enregistrement ; rien
+ * d'envoyé sans accord d'envoi tracé pour cet envoi (appel direct du moteur refusé, jeton à usage unique) ; import
+ * d'un audio existant ; transcription stockée ; actions extraites en propositions du noyau (source : la réunion),
+ * extraction répétée signalée ; transcription longue découpée ; conservation sans durée par défaut, justifiée, aperçu,
+ * application explicite tracée ; aucun secret ni fragment dans l'espace, la sauvegarde, l'export. Preuve de l'état
+ * « testé sur serveur simulé » du moteur `transcription-external` (`src/core/providers/catalog.ts`).
+ * Relance 1 (revue du moment C) : essais E1 à E7 de la revue repris (jeton rejoué, détourné, expiré ; envoi refusé
+ * après retrait de l'accord d'enregistrement ; retrait pendant la copie ; effacement réel dans la base ; nom long ;
+ * signature du format).
+ */
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { PosError } from '../../src/core/contracts/errors';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { resolveRecordingsAccessTarget } from '../../src/backend/modules/recordings/service';
+import { ZipReader } from '../../src/backend/util/zip';
+import { DEFAULT_REPLY, DEFAULT_TRANSCRIPT, startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
+
+const KEY = 'sk-transcription-SIMULEE-QXZW-0001';
+let server: SimulatedAssistantServer;
+let root: string;
+let app: BackendApp;
+let now: Date;
+let wsDir: string;
+let projectId: string;
+let meetingId: string;
+let audio: string;
+/** Appel d'origine (non intercepté) ; jetons vus passer vers `providers.transcribe` ; panne simulée avant la remise. */
+let direct: (m: string, p?: unknown) => Promise<unknown>;
+let captured: string[];
+let failBefore: boolean;
+
+beforeAll(async () => {
+  server = await startSimulatedAssistantServer({ key: KEY });
+});
+afterAll(() => server.close());
+
+const NOTICE = { purpose: 'Rédiger le compte rendu du comité', controller: 'Direction de projet', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
+
+beforeEach(async () => {
+  server.set({ mode: 'ok', key: KEY, transcript: DEFAULT_TRANSCRIPT, reply: DEFAULT_REPLY, echoKey: false });
+  server.uploads.length = 0;
+  root = mkdtempSync(join(tmpdir(), 'pos-rec-'));
+  now = new Date('2026-10-01T09:00:00Z');
+  app = new BackendApp({
+    settingsDir: join(root, 'settings'),
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: join(root, 'ws'),
+    defaultUserName: 'Testeur',
+    clock: () => now,
+    secrets: new MemorySecretStore(),
+  });
+  // Interception de l'appel imbriqué `providers.transcribe` (essais E1, E2 de la revue) : le jeton n'est jamais rendu
+  // à l'appelant ; seul ce test le lit au passage pour tenter de le rejouer.
+  captured = [];
+  failBefore = false;
+  const orig = app.call.bind(app) as unknown as (m: string, p?: unknown) => Promise<unknown>;
+  direct = orig;
+  (app as unknown as { call: typeof orig }).call = async (m, p) => {
+    if (m === 'providers.transcribe' && p && typeof p === 'object' && 'consentToken' in p) {
+      captured.push((p as { consentToken: string }).consentToken);
+      if (failBefore) throw new PosError('CONFLICT', 'Panne simulée avant la remise de l’audio.');
+    }
+    return orig(m, p);
+  };
+  wsDir = join(root, 'ws', 'espace');
+  await app.call('workspace.create', { directory: wsDir, name: 'WS' });
+  projectId = (await app.call('projects.create', { name: 'Refonte', methodKey: 'builtin.simple' })).id;
+  meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité de pilotage', date: '2026-10-01' })).meeting.id;
+  await app.call('meetings.addParticipant', { meetingId, name: 'Alice', role: 'Cheffe de projet' });
+  mkdirSync(join(root, 'sources'));
+  audio = join(root, 'sources', 'comite.wav');
+  writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, 7)]));
+});
+afterEach(() => {
+  app.dispose();
+  rmSync(root, { recursive: true, force: true });
+});
+
+async function config(providerId: string, model = 'modele-simule-a') {
+  let c = await app.call('providers.create', { providerId, baseUrl: server.base.openai, model });
+  c = await app.call('providers.setKey', { id: c.id, key: KEY });
+  const t = await app.call('providers.test', { id: c.id });
+  expect(t.ok, t.error ?? '').toBe(true);
+  c = await app.call('providers.get', { id: c.id });
+  return app.call('providers.enable', { id: c.id, rev: c.rev, consent: true });
+}
+
+async function granted() {
+  await app.call('recordings.setNotice', { notice: NOTICE });
+  return app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+}
+
+async function transcribed() {
+  await granted();
+  const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+  const engine = await config('transcription-external');
+  const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id, language: 'fr' });
+  const transcript = await app.call('recordings.transcribe', { recordingId: rec.id, configId: engine.id, language: 'fr', fingerprint: preview.fingerprint, consent: true });
+  return { rec, engine, transcript };
+}
+
+function filesUnder(dir: string): string[] {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? filesUnder(p) : [p];
+  });
+}
+
+describe('réglages : aucune durée par défaut', () => {
+  it('sans réglage : aucune règle, aucune notice ; limites et rappels affichés ; durée sans justification refusée', async () => {
+    const s = await app.call('recordings.settings');
+    expect(s.retention.audio).toMatchObject({ days: null, justification: null });
+    expect(s.retention.transcript).toMatchObject({ days: null });
+    expect(s.notice).toBeNull();
+    expect(s.limits.maxBytes).toBe(500 * 1024 * 1024);
+    expect(s.notes.join(' ')).toMatch(/Aucune durée de conservation n’est réglée par défaut/);
+    expect(s.notes.join(' ')).toMatch(/sauvegarde déjà faite n’est pas modifiée/);
+    await expect(app.call('recordings.setRetention', { kind: 'audio', days: 30 })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/incomplète/) });
+    const p = await app.call('recordings.previewRetention', { kind: 'audio' });
+    expect(p.candidates).toEqual([]);
+    await expect(app.call('recordings.applyRetention', { kind: 'audio', fingerprint: p.fingerprint })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Aucune règle/) });
+  });
+});
+
+describe('UC-30 : accord avant tout enregistrement', () => {
+  it('sans accord : import refusé, rien écrit ; accord exige la notice et l’information des participants ; refus et retrait tracés', async () => {
+    await expect(app.call('recordings.importAudio', { meetingId, sourcePath: audio })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Aucun accord d’enregistrement/) });
+    expect(existsSync(join(wsDir, 'files', 'recordings'))).toBe(false);
+    await expect(app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true })).rejects.toMatchObject({ message: expect.stringMatching(/notice/) });
+    await app.call('recordings.setNotice', { notice: NOTICE });
+    await expect(app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: false })).rejects.toMatchObject({ message: expect.stringMatching(/participants/) });
+    let st = await app.call('recordings.recordConsent', { meetingId, decision: 'refused', participantsInformed: true, note: 'Un participant refuse' });
+    expect(st.recordingConsent).toBeNull();
+    await expect(app.call('recordings.importAudio', { meetingId, sourcePath: audio })).rejects.toMatchObject({ code: 'VALIDATION' });
+    st = await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+    expect(st.recordingConsent).toMatchObject({ decision: 'granted', participantsInformed: true, by: 'Testeur' });
+    expect(st.participants).toEqual([{ name: 'Alice', role: 'Cheffe de projet' }]);
+    expect(st.notice).toEqual(NOTICE);
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    expect(rec).toMatchObject({ meetingId, projectId, meetingTitle: 'Comité de pilotage', fileName: 'comite.wav', mimeType: 'audio/wav', size: statSync(audio).size });
+    expect(readFileSync(join(wsDir, 'files', 'recordings', meetingId, `${rec.id}-comite.wav`))).toEqual(readFileSync(audio));
+    st = await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    expect(st.recordingConsent).toBeNull();
+    expect(st.recordings).toHaveLength(1); // retrait : l'audio déjà importé n'est jamais supprimé automatiquement
+    await expect(app.call('recordings.importAudio', { meetingId, sourcePath: audio })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(st.consents.map((c) => c.decision)).toEqual(['refused', 'granted', 'withdrawn']);
+    const actions = (await app.call('history.list', { projectId, limit: 50 })).filter((e) => e.entityKind === 'recording_consent').map((e) => e.action);
+    expect(actions).toEqual(expect.arrayContaining(['recording_refused', 'recording_granted', 'recording_withdrawn']));
+  });
+
+  it('format non accepté refusé ; cible d’accès résolue sur la table du module', async () => {
+    await granted();
+    const txt = join(root, 'sources', 'note.txt');
+    writeFileSync(txt, 'texte');
+    await expect(app.call('recordings.importAudio', { meetingId, sourcePath: txt })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Format audio non accepté/) });
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const session = (app as unknown as { requireSession(): Parameters<typeof resolveRecordingsAccessTarget>[1] }).requireSession();
+    expect(resolveRecordingsAccessTarget({ method: 'recordings.previewSend', params: { recordingId: rec.id } }, session)).toEqual({ projectId, objectId: meetingId });
+    expect(resolveRecordingsAccessTarget({ method: 'recordings.meeting', params: { meetingId } }, session)).toEqual({ projectId, objectId: meetingId });
+  });
+
+  it('E7 : contenu non conforme à l’extension (texte nommé .mp3) refusé, rien copié', async () => {
+    await granted();
+    const fake = join(root, 'sources', 'notes.mp3');
+    writeFileSync(fake, 'Ceci est un texte, pas un audio.');
+    await expect(app.call('recordings.importAudio', { meetingId, sourcePath: fake })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/ne correspond pas au format \.mp3/) });
+    expect(existsSync(join(wsDir, 'files', 'recordings', meetingId))).toBe(false);
+    expect(await app.call('recordings.list', { meetingId })).toEqual([]);
+  });
+
+  it('E6 : nom de fichier long tronqué en gardant l’extension (conservé et envoyé au moteur)', async () => {
+    await granted();
+    const longName = join(root, 'sources', `${'Compte rendu du comite de pilotage '.repeat(4)}.wav`);
+    writeFileSync(longName, readFileSync(audio));
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: longName });
+    expect(rec.fileName.endsWith('.wav')).toBe(true);
+    expect(rec.fileName.length).toBeLessThanOrEqual(120);
+    const engine = await config('transcription-external');
+    const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id });
+    await app.call('recordings.transcribe', { recordingId: rec.id, configId: engine.id, fingerprint: preview.fingerprint, consent: true });
+    expect(String(server.uploads[0]!.fileName)).toBe(rec.fileName);
+  });
+
+  it('E4 : accord retiré pendant la copie d’un import : refus, copie supprimée, rien enregistré', async () => {
+    await granted();
+    const big = join(root, 'sources', 'long.wav');
+    const content = Buffer.alloc(48 * 1024 * 1024, 3);
+    content.write('RIFF', 0, 'ascii');
+    content.write('WAVE', 8, 'ascii');
+    writeFileSync(big, content);
+    let importDone = false;
+    const pImport = app.call('recordings.importAudio', { meetingId, sourcePath: big }).then(
+      () => ((importDone = true), { ok: true as const }),
+      (e: unknown) => ((importDone = true), { ok: false as const, e }),
+    );
+    const dir = join(wsDir, 'files', 'recordings', meetingId);
+    for (let i = 0; i < 5000 && !(existsSync(dir) && readdirSync(dir).some((f) => f.endsWith('.project-os-tmp'))); i++) await new Promise((r) => setImmediate(r));
+    await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    expect(importDone).toBe(false); // le retrait a bien eu lieu pendant la copie
+    const outcome = await pImport;
+    expect(outcome).toMatchObject({ ok: false, e: { code: 'CONFLICT', message: expect.stringMatching(/a changé pendant l’import/) } });
+    expect(await app.call('recordings.list', { meetingId })).toEqual([]);
+    expect(existsSync(dir) ? readdirSync(dir) : []).toEqual([]);
+  });
+});
+
+describe('UC-31 : transcription, accord à chaque envoi', () => {
+  it('moteur local seulement conçu ; externe testé sur serveur simulé ; aperçu sans envoi ; envoi accordé, tracé, stocké', async () => {
+    const cat = await app.call('providers.catalog');
+    expect(cat.providers.find((p) => p.id === 'transcription-local')).toMatchObject({ statusLabel: 'conçu', activatable: false });
+    expect(cat.providers.find((p) => p.id === 'transcription-external')).toMatchObject({ statusLabel: 'testé sur serveur simulé', activatable: true });
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const engine = await config('transcription-external');
+    expect(engine.consent!.dataSent.join(' ')).toMatch(/audio de l’enregistrement choisi/);
+    const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id, language: 'fr' });
+    expect(preview).toMatchObject({ recording: { fileName: 'comite.wav' }, config: { destination: expect.stringMatching(/ce poste/) }, language: 'fr' });
+    expect(server.uploads).toEqual([]);
+    const t = await app.call('recordings.transcribe', { recordingId: rec.id, configId: engine.id, language: 'fr', fingerprint: preview.fingerprint, consent: true });
+    expect(server.uploads).toEqual([{ model: 'modele-simule-a', language: 'fr', fileName: 'comite.wav', fileBytes: rec.size }]);
+    expect(t).toMatchObject({ version: 1, text: DEFAULT_TRANSCRIPT, language: 'fr', providerLabel: expect.stringMatching(/Transcription externe/) });
+    expect(t.segments).toHaveLength(3);
+    expect(t.segments[1]).toEqual({ startMs: 3000, endMs: 6000, text: 'Alice enverra le compte rendu avant le 5 octobre.', speaker: null });
+    const st = await app.call('recordings.meeting', { meetingId });
+    expect(st.consents.find((c) => c.kind === 'external_send')).toMatchObject({ decision: 'granted', used: true, recordingId: rec.id, configId: engine.id });
+    expect(st.recordings[0]!.transcripts).toHaveLength(1);
+  });
+
+  it('appel direct du moteur sans accord tracé pour cet envoi : refusé, rien n’est envoyé ; seul un moteur de transcription est accepté', async () => {
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const engine = await config('transcription-external');
+    await expect(app.call('providers.transcribe', { recordingId: rec.id, configId: engine.id, consentToken: 'jeton-invente-0123456789abcdef' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringMatching(/Aucun accord d’envoi tracé/),
+    });
+    await expect(app.call('recordings.redeemSendConsent', { recordingId: rec.id, configId: engine.id, consentToken: 'jeton-invente-0123456789abcdef' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(server.uploads).toEqual([]);
+    // Un envoi accordé passe ; le moteur refuse ensuite une connexion qui n'est pas un moteur de transcription.
+    const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id });
+    await app.call('recordings.transcribe', { recordingId: rec.id, configId: engine.id, fingerprint: preview.fingerprint, consent: true });
+    expect(server.uploads).toHaveLength(1);
+    const assistant = await config('openai');
+    await expect(app.call('providers.transcribe', { recordingId: rec.id, configId: assistant.id, consentToken: 'jeton-invente-0123456789abcdef' })).rejects.toMatchObject({ message: expect.stringMatching(/pas un moteur de transcription/) });
+  });
+
+  it('panne du moteur : rien enregistré, échec tracé, reprise par un nouvel envoi accordé', async () => {
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const engine = await config('transcription-external');
+    server.set({ mode: 'invalid-json' });
+    const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id });
+    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: engine.id, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({ message: expect.stringMatching(/illisible/) });
+    expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.transcripts).toEqual([]);
+    expect((await app.call('history.list', { projectId, limit: 20 })).some((e) => e.entityKind === 'recording_transcript' && e.action === 'failed')).toBe(true);
+    server.set({ mode: 'ok' });
+    const t = await app.call('recordings.transcribe', { recordingId: rec.id, configId: engine.id, fingerprint: preview.fingerprint, consent: true });
+    expect(t.version).toBe(1);
+  });
+
+  const refused = { code: 'VALIDATION', message: expect.stringMatching(/Aucun accord d’envoi tracé/) };
+  const send = async (recordingId: string, configId: string) => {
+    const preview = await app.call('recordings.previewSend', { recordingId, configId });
+    return app.call('recordings.transcribe', { recordingId, configId, fingerprint: preview.fingerprint, consent: true });
+  };
+
+  it('E1 : jeton rejoué après un envoi réussi : refusé, rien envoyé', async () => {
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await config('transcription-external');
+    await send(rec.id, e.id);
+    expect(server.uploads).toHaveLength(1);
+    const token = captured[0]!;
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+    await expect(direct('providers.transcribe', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject(refused);
+    await expect(direct('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject(refused);
+    expect(server.uploads).toHaveLength(1);
+  });
+
+  it('E2 : jeton non utilisé : autre enregistrement, autre réunion, autre moteur, expiré : refusés ; valable : une seule fois', async () => {
+    await granted();
+    const rec1 = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const rec2 = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const other = (await app.call('meetings.schedule', { projectId, title: 'Autre réunion', date: '2026-10-02' })).meeting.id;
+    await app.call('recordings.recordConsent', { meetingId: other, decision: 'granted', participantsInformed: true });
+    const rec3 = await app.call('recordings.importAudio', { meetingId: other, sourcePath: audio });
+    const e1 = await config('transcription-external');
+    const e2 = await config('transcription-external');
+    failBefore = true;
+    await expect(send(rec1.id, e1.id)).rejects.toMatchObject({ code: 'CONFLICT' });
+    failBefore = false;
+    const token = captured.at(-1)!;
+    for (const [recordingId, configId] of [
+      [rec2.id, e1.id],
+      [rec3.id, e1.id],
+      [rec1.id, e2.id],
+    ]) {
+      await expect(direct('providers.transcribe', { recordingId, configId, consentToken: token })).rejects.toMatchObject(refused);
+    }
+    now = new Date('2026-10-01T09:16:00Z'); // 16 minutes après l'accord : expiré
+    await expect(direct('providers.transcribe', { recordingId: rec1.id, configId: e1.id, consentToken: token })).rejects.toMatchObject(refused);
+    expect(server.uploads).toHaveLength(0);
+    failBefore = true;
+    await expect(send(rec1.id, e1.id)).rejects.toMatchObject({ code: 'CONFLICT' });
+    failBefore = false;
+    const token2 = captured.at(-1)!;
+    now = new Date('2026-10-01T09:30:00Z'); // 14 minutes après ce second accord : valable
+    await direct('providers.transcribe', { recordingId: rec1.id, configId: e1.id, consentToken: token2 });
+    expect(server.uploads).toHaveLength(1);
+    await expect(direct('providers.transcribe', { recordingId: rec1.id, configId: e1.id, consentToken: token2 })).rejects.toMatchObject(refused);
+    expect(server.uploads).toHaveLength(1);
+  });
+
+  it('E3 (décision M2-M-5) : accord d’enregistrement retiré : aucun envoi de l’audio ni de la transcription ; de nouveau accordé : envoi possible', async () => {
+    const { rec, engine, transcript } = await transcribed();
+    const assistant = await config('openai');
+    const sentBefore = server.requests.length;
+    await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id });
+    expect(preview.recordingConsent).toMatchObject({ inForce: false, decision: 'withdrawn', by: 'Testeur' });
+    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: engine.id, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringMatching(/accord d’enregistrement de cette réunion est retiré/),
+    });
+    // Refus avant tout accord d'envoi : aucun nouvel accord d'envoi tracé (M2R1-M-3).
+    expect((await app.call('recordings.meeting', { meetingId })).consents.filter((c) => c.kind === 'external_send')).toHaveLength(1);
+    const input = { transcriptId: transcript.id, configId: assistant.id, targetTypeKey: 'action' };
+    const ex = await app.call('recordings.previewExtraction', input);
+    expect(ex.recordingConsent.inForce).toBe(false);
+    await expect(app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint })).rejects.toMatchObject({ message: expect.stringMatching(/retiré/) });
+    expect(server.uploads).toHaveLength(1); // le seul envoi fait avant le retrait
+    expect(server.requests.length).toBe(sentBefore);
+    // Accord de nouveau donné : l'envoi redevient possible (avec un nouvel accord d'envoi).
+    await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+    const again = await app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id });
+    expect(again.recordingConsent.inForce).toBe(true);
+    await app.call('recordings.transcribe', { recordingId: rec.id, configId: engine.id, fingerprint: again.fingerprint, consent: true });
+    expect(server.uploads).toHaveLength(2);
+  });
+
+  it('E10 : jeton émis puis accord d’enregistrement retiré avant la remise de l’audio : refus à la remise, rien envoyé', async () => {
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await config('transcription-external');
+    failBefore = true;
+    await expect(send(rec.id, e.id)).rejects.toMatchObject({ code: 'CONFLICT' });
+    failBefore = false;
+    const token = captured.at(-1)!;
+    await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    await expect(direct('providers.transcribe', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/est retiré/) });
+    await expect(direct('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject({ message: expect.stringMatching(/est retiré/) });
+    expect(server.uploads).toHaveLength(0);
+    expect((await app.call('recordings.meeting', { meetingId })).consents.find((c) => c.kind === 'external_send')).toMatchObject({ used: false });
+  });
+
+  it('E13 (décision M2R1-M-2) : accord retiré pendant la transcription : réponse non conservée, trace « non conservée »', async () => {
+    await granted();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await config('transcription-external');
+    server.set({ mode: 'delay', delayMs: 300 });
+    const before = server.requests.length;
+    const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    const pending = app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: preview.fingerprint, consent: true }).then(
+      () => ({ ok: true as const }),
+      (err: unknown) => ({ ok: false as const, err }),
+    );
+    while (!server.requests.slice(before).some((x) => x.path.endsWith('/audio/transcriptions'))) await new Promise((r) => setTimeout(r, 5));
+    await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    expect(await pending).toMatchObject({ ok: false, err: { code: 'CONFLICT', message: expect.stringMatching(/n’a pas été conservée/) } });
+    server.set({ mode: 'ok' });
+    expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.transcripts).toEqual([]);
+    const events = await app.call('history.list', { projectId, limit: 30 });
+    expect(events.find((x) => x.entityKind === 'recording_transcript' && x.action === 'discarded')!.data).toMatchObject({ summary: expect.stringMatching(/reçue après le retrait .* non conservée/) });
+  });
+
+  it('E15 (M2R1-M-5) : l’horloge du poste recule : le retrait l’emporte (ordre d’enregistrement), import refusé', async () => {
+    await granted();
+    now = new Date('2026-10-01T08:58:00Z');
+    const st = await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    expect(st.recordingConsent).toBeNull();
+    expect(st.consents.map((c) => c.decision)).toEqual(['granted', 'withdrawn']);
+    await expect(app.call('recordings.importAudio', { meetingId, sourcePath: audio })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+});
+
+describe('actions extraites : propositions du noyau (D2-6)', () => {
+  it('aperçu, propositions en attente (source : la réunion), extraction répétée signalée puis confirmée', async () => {
+    const { transcript } = await transcribed();
+    const assistant = await config('openai');
+    const input = { transcriptId: transcript.id, configId: assistant.id, targetTypeKey: 'action' };
+    const preview = await app.call('recordings.previewExtraction', input);
+    expect(preview.previous).toEqual([]);
+    expect(preview.assistant.request.body).toContain('Alice enverra le compte rendu');
+    const r = await app.call('recordings.extractActions', { ...input, fingerprint: preview.assistant.fingerprint });
+    expect(r.proposals.map((p) => [p.sourceKind, p.sourceId, p.status])).toEqual([
+      ['ai', meetingId, 'pending'],
+      ['ai', meetingId, 'pending'],
+    ]);
+    const again = await app.call('recordings.previewExtraction', input);
+    expect(again.previous).toHaveLength(1);
+    await expect(app.call('recordings.extractActions', { ...input, fingerprint: again.assistant.fingerprint })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/déjà été extraites/) });
+    const confirmed = await app.call('recordings.extractActions', { ...input, fingerprint: again.assistant.fingerprint, confirmRepeat: true });
+    expect(confirmed.run.outcome).toBe('proposed');
+    const accepted = await app.call('proposals.accept', { id: r.proposals[0]!.id });
+    expect(accepted.item.origin).toMatchObject({ kind: 'proposal', sourceKind: 'ai', sourceId: meetingId });
+  });
+
+  it('transcription longue (plus de 20 000 caractères) : envoyée en parties, doublons fusionnés', async () => {
+    const long = Array.from({ length: 900 }, (_, i) => `Phrase numéro ${i} du comité, avec du contenu utile.`).join(' ');
+    expect(long.length).toBeGreaterThan(40_000);
+    server.set({ transcript: long });
+    const { transcript } = await transcribed();
+    expect(transcript.characters).toBe(long.length);
+    const assistant = await config('openai');
+    const input = { transcriptId: transcript.id, configId: assistant.id, targetTypeKey: 'action' };
+    const preview = await app.call('recordings.previewExtraction', input);
+    expect(preview.assistant.requests.length).toBeGreaterThanOrEqual(3);
+    for (const req of preview.assistant.requests) expect((JSON.parse(req.body) as { messages: { content: string }[] }).messages.at(-1)!.content.length).toBeLessThanOrEqual(20_000 + 20);
+    const chats = () => server.requests.filter((x) => x.path.endsWith('/chat/completions')).length;
+    const before = chats();
+    const r = await app.call('recordings.extractActions', { ...input, fingerprint: preview.assistant.fingerprint });
+    expect(chats() - before).toBe(preview.assistant.requests.length);
+    expect(r.proposals).toHaveLength(2); // mêmes actions dans chaque partie : fusionnées
+    expect(r.run.warnings.join(' ')).toMatch(/parties/);
+  });
+
+  it('E14 (M2R1-M-1) : accord retiré pendant une extraction en plusieurs parties : parties suivantes non envoyées, rien conservé', async () => {
+    const long = Array.from({ length: 900 }, (_, i) => `Phrase numéro ${i} du comité, avec du contenu utile.`).join(' ');
+    server.set({ transcript: long });
+    const { transcript } = await transcribed();
+    const assistant = await config('openai');
+    const input = { transcriptId: transcript.id, configId: assistant.id, targetTypeKey: 'action' };
+    const preview = await app.call('recordings.previewExtraction', input);
+    expect(preview.assistant.requests.length).toBeGreaterThanOrEqual(3);
+    const chats = () => server.requests.filter((x) => x.path.endsWith('/chat/completions')).length;
+    const before = chats();
+    server.set({ mode: 'delay', delayMs: 300 });
+    const pending = app.call('recordings.extractActions', { ...input, fingerprint: preview.assistant.fingerprint });
+    while (chats() === before) await new Promise((r) => setTimeout(r, 5));
+    await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    const atWithdrawal = chats() - before;
+    const r = await pending;
+    server.set({ mode: 'ok' });
+    expect(atWithdrawal).toBe(1);
+    expect(chats() - before).toBe(1); // aucune partie envoyée après le retrait
+    expect(r.run.outcome).toBe('failed');
+    expect(r.run.error).toMatch(/Envoi arrêté avant la partie 2 .*non conservé/);
+    expect(r.proposals).toEqual([]);
+    expect(await app.call('proposals.list', { projectId, sourceKind: 'ai' })).toEqual([]);
+    expect((await app.call('recordings.transcript', { id: transcript.id })).extractions).toEqual([]);
+  });
+
+  it('E13 bis (M2R1-M-2) : accord retiré pendant une extraction en une partie : réponse non conservée, aucune proposition', async () => {
+    const { transcript } = await transcribed();
+    const assistant = await config('openai');
+    const input = { transcriptId: transcript.id, configId: assistant.id, targetTypeKey: 'action' };
+    const preview = await app.call('recordings.previewExtraction', input);
+    expect(preview.assistant.requests).toHaveLength(1);
+    const chats = () => server.requests.filter((x) => x.path.endsWith('/chat/completions')).length;
+    const before = chats();
+    server.set({ mode: 'delay', delayMs: 300 });
+    const pending = app.call('recordings.extractActions', { ...input, fingerprint: preview.assistant.fingerprint });
+    while (chats() === before) await new Promise((r) => setTimeout(r, 5));
+    await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    const r = await pending;
+    server.set({ mode: 'ok' });
+    expect(r.run).toMatchObject({ outcome: 'failed', error: expect.stringMatching(/reçue après le retrait : non conservée/) });
+    expect(await app.call('proposals.list', { projectId, sourceKind: 'ai' })).toEqual([]);
+  });
+});
+
+describe('conservation (R-31) : séparée, justifiée, aperçu, application explicite tracée', () => {
+  it('règle audio : aperçu après l’échéance, application, fichier retiré, transcription gardée (règle distincte)', async () => {
+    const { rec } = await transcribed();
+    await app.call('recordings.setRetention', { kind: 'audio', days: 30, justification: 'Le temps de valider le compte rendu' });
+    expect((await app.call('recordings.previewRetention', { kind: 'audio' })).candidates).toEqual([]);
+    now = new Date('2026-11-15T09:00:00Z');
+    const p = await app.call('recordings.previewRetention', { kind: 'audio' });
+    expect(p.candidates).toEqual([{ id: rec.id, meetingTitle: 'Comité de pilotage', label: 'comite.wav', createdAt: '2026-10-01T09:00:00.000Z' }]);
+    await expect(app.call('recordings.applyRetention', { kind: 'audio', fingerprint: 'autre' })).rejects.toMatchObject({ code: 'CONFLICT' });
+    const run = await app.call('recordings.applyRetention', { kind: 'audio', fingerprint: p.fingerprint });
+    expect(run).toMatchObject({ kind: 'audio', days: 30, deleted: 1, by: 'Testeur' });
+    expect(existsSync(join(wsDir, 'files', 'recordings', meetingId, `${rec.id}-comite.wav`))).toBe(false);
+    const st = await app.call('recordings.meeting', { meetingId });
+    expect(st.recordings[0]!.audioDeletedAt).not.toBeNull();
+    expect(st.recordings[0]!.transcripts[0]!.deletedAt).toBeNull();
+    expect((await app.call('recordings.previewRetention', { kind: 'transcript' })).candidates).toEqual([]);
+    const events = await app.call('history.list', { limit: 50 });
+    expect(events.find((e) => e.entityKind === 'recording_retention' && e.action === 'applied')!.data).toMatchObject({ summary: expect.stringMatching(/1 élément\(s\) supprimé\(s\).*sauvegardes déjà faites ne sont pas modifiées/) });
+    const engine = (await app.call('providers.list')).find((c) => c.capability === 'transcription')!;
+    await expect(app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id })).rejects.toMatchObject({ message: expect.stringMatching(/supprimé/) });
+  });
+
+  it('règle des transcriptions : texte effacé, audio gardé', async () => {
+    const { transcript, rec } = await transcribed();
+    await app.call('recordings.setRetention', { kind: 'transcript', days: 7, justification: 'Extraction des actions faite' });
+    now = new Date('2026-10-20T09:00:00Z');
+    const p = await app.call('recordings.previewRetention', { kind: 'transcript' });
+    await app.call('recordings.applyRetention', { kind: 'transcript', fingerprint: p.fingerprint });
+    expect(await app.call('recordings.transcript', { id: transcript.id })).toMatchObject({ text: '', segments: [], deletedAt: expect.any(String) });
+    expect(existsSync(join(wsDir, 'files', 'recordings', meetingId, `${rec.id}-comite.wav`))).toBe(true);
+  });
+
+  it('E5 : transcription effacée par la conservation : absente de tous les fichiers de l’espace après fermeture', async () => {
+    const PHRASE = Buffer.from('Alice enverra le compte rendu avant le 5 octobre');
+    const { transcript } = await transcribed();
+    await app.call('recordings.setRetention', { kind: 'transcript', days: 1, justification: 'Essai de la revue' });
+    now = new Date('2026-10-05T09:00:00Z');
+    const p = await app.call('recordings.previewRetention', { kind: 'transcript' });
+    expect(p.candidates.map((c) => c.id)).toEqual([transcript.id]);
+    await app.call('recordings.applyRetention', { kind: 'transcript', fingerprint: p.fingerprint });
+    await app.call('workspace.close');
+    const hits = filesUnder(wsDir)
+      .filter((f) => !f.includes(join('files', 'recordings')))
+      .filter((f) => readFileSync(f).includes(PHRASE));
+    expect(hits).toEqual([]);
+  });
+});
+
+describe('secrets', () => {
+  it('clé du moteur absente de l’espace, de la sauvegarde et de l’export ; clé renvoyée tronquée masquée', async () => {
+    await transcribed();
+    const backup = join(root, 'sauvegarde.zip');
+    await app.call('backup.create', { destination: backup });
+    const exported = join(root, 'export.json');
+    await app.call('backup.exportData', { destination: exported });
+    expect(readFileSync(exported).includes(Buffer.from(KEY))).toBe(false);
+    const zip = ZipReader.open(backup);
+    try {
+      for (const e of zip.entries) expect(zip.read(e).includes(Buffer.from(KEY)), e.name).toBe(false);
+    } finally {
+      zip.close();
+    }
+    await app.call('workspace.close');
+    for (const f of filesUnder(wsDir)) expect(readFileSync(f).includes(Buffer.from(KEY)), f).toBe(false);
+  });
+});

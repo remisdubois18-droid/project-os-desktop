@@ -13,7 +13,8 @@ import { providersMigrations } from './migrations';
 import { hasAssistantData, ProviderService } from './service';
 
 // Le coffre (vue du module) est passé par le contexte ; la session ne le connaît pas.
-const service = (s: WorkspaceSession, secrets: SecretStore) => s.service('providers', (x) => new ProviderService(x, secrets));
+const service = (s: WorkspaceSession, secrets: SecretStore, call: ConstructorParameters<typeof ProviderService>[2]) =>
+  s.service('providers', (x) => new ProviderService(x, secrets, call));
 
 export const providersModule: BackendModule = {
   id: 'providers',
@@ -21,7 +22,8 @@ export const providersModule: BackendModule = {
   // Onglet de projet « Assistants » seulement si un assistant est activé, ou si le projet a déjà des envois.
   hasProjectData: (session, projectId) => hasAssistantData(session, projectId),
   createHandlers: (ctx): Handlers<keyof ProvidersApi & string> => {
-    const svc = () => service(ctx.requireSession(), ctx.secrets);
+    // Appels imbriqués par le dispatcher (contrôles compris) : jamais le service d'un autre module (D2-6, D2-7).
+    const svc = () => service(ctx.requireSession(), ctx.secrets, (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<never>)(method, params));
     return {
       'providers.catalog': () => svc().catalog(),
       'providers.list': (p) => svc().list(p ?? {}),
@@ -37,6 +39,7 @@ export const providersModule: BackendModule = {
       'providers.preview': (p) => svc().preview(p),
       'providers.run': (p) => svc().run(p),
       'providers.runs': (p) => svc().runs(p ?? {}),
+      'providers.transcribe': (p) => svc().transcribe(p),
     };
   },
 };

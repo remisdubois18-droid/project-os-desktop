@@ -3,7 +3,7 @@
  * fonction `fetch` du processus ; délai sur tout l'échange (corps compris), taille bornée, redirections jamais
  * suivies, erreurs classées et lisibles, jamais de secret dans un message. Appelé seulement sur action explicite.
  */
-import { AssistantError, TransportError, boundedFetch, type HttpRequestSpec } from '../../../core/providers';
+import { AssistantError, TransportError, boundedFetch, type HttpRequestSpec, type UploadRequestSpec } from '../../../core/providers';
 
 /** Taille maximale d'une réponse lue (octets). */
 export const PROVIDER_MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
@@ -13,7 +13,7 @@ export interface HttpResult {
   text: string;
 }
 
-export async function sendHttp(spec: HttpRequestSpec, timeoutMs: number, maxBytes = PROVIDER_MAX_RESPONSE_BYTES): Promise<HttpResult> {
+export async function sendHttp(spec: HttpRequestSpec | UploadRequestSpec, timeoutMs: number, maxBytes = PROVIDER_MAX_RESPONSE_BYTES): Promise<HttpResult> {
   try {
     const res = await boundedFetch(fetch, spec, { timeoutMs, maxBytes });
     return { status: res.status, text: new TextDecoder().decode(res.body) };
