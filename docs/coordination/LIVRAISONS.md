@@ -526,3 +526,20 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   - M : `trig_012Q4uGJdTC649qo6N9n3yZ9`, `fired_at = 2026-09-28T09:48:56.827465661Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
 - Résultat : **livrées** (K, M). Accusés de réception : attendus au prochain commit de chaque relance.
 
+### LIV-20260928-1025-K, LIV-20260928-1030-M, LIV-20260928-1035-N — Moment C des relances 1, relances 2
+- Expéditeur : coordination. Destinataires : `session_01TsxmU9TyRUTBy3aQdZaDYk` (K), `session_015EgUvDUdQDKJrC8snxCeFb`
+  (M), `session_01PxEk2xhamsWWerisv9LeeM` (N), branches des chantiers. Identifiants choisis avant l'envoi : les heures
+  réelles sont celles des preuves.
+- Objet : verdict du moment C des relances 1 (`docs/chantiers/controle/revue-2026-09-28-moment-C-relance1-KLMN.md`,
+  rapports complets dans `docs/chantiers/controle/revues/`) ; aucun des trois chantiers intégré ; relance 2 — K :
+  R1-K-1 bloquant (perte définitive de l'administration), R1-K-2 à R1-K-6, mineurs ; M : R1-M-1 (secret et
+  changement d'hôte fait sur un autre poste), R1-M-2 (jeton WebDAV non testé), mineurs ; N : R1-N-1 à R1-N-3, mineurs,
+  décision R-29 de la coordination sur les accords, écart N-5 accepté ; missions 2 annoncées après l'intégration.
+- Mécanisme : un déclencheur par session (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé. Textes complets
+  dans l'historique de la session de coordination.
+- Preuves (`last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`) :
+  - K : `trig_01NXAKBfaTuHRWw37a2rPRUr`, `fired_at = 2026-09-28T10:22:25.017368062Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk` ;
+  - M : `trig_019BtMR7r7okZHiNmHEta1RL`, `fired_at = 2026-09-28T10:23:16.559912692Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb` ;
+  - N : `trig_01G3AHZUWtAF2RSFmE9jfvrM`, `fired_at = 2026-09-28T10:24:43.105048121Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrées** (K, M, N). Accusés de réception : attendus dans les fiches.
+
