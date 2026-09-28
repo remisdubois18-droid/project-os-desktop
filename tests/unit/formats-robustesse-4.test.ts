@@ -252,20 +252,20 @@ describe('M2R3-L-5, M2R3-L-6, EC-49 : profondeur, estimation des espaces, nombre
     expect(odfSpacesEstimate('<text:s text:c = "1000"/><text:s text:c=\'7\'/><text:s text:c\n=\n"3"/>')).toBe(1010);
     expect(odfSpacesEstimate('<table:covered-table-cell/><text:s/>')).toBe(0);
     const para = `<text:p>${'<text:s text:c = "1000"/>'.repeat(1000)}</text:p>`;
-    const t = writeOdt(f('espaces.odt'), { content: contentXml(`<office:text>${para.repeat(2500)}</office:text>`) });
+    const t = writeOdt(f('espaces.odt'), { content: contentXml(`<office:text>${para.repeat(21)}</office:text>`) });
     expect(errorOf(() => odtAdapter.inspect(t))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('Texte trop long') });
   });
 
-  it('EC-49 : partie de plus de 3 000 000 d’éléments (DOCX, ODT) : refus français avant l’analyse', () => {
+  it('EC-49 : partie de plus de 2 000 000 de nœuds (DOCX, ODT) : refus français avant l’analyse', () => {
     expect(rawElementsExceed('<a/>'.repeat(10), 9)).toBe(true);
     expect(rawElementsExceed('<a/></b><!-- x --><?p?>'.repeat(3), 3)).toBe(false);
     const docx = writeDocx(f('noeuds.docx'), `<w:p><w:r><w:t>{{projet}}</w:t></w:r></w:p>${'<w:p/>'.repeat(3_000_001)}`);
-    expect(errorOf(() => docxAdapter.inspect(docx))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/contient plus de 3.000.000 éléments XML/u) });
+    expect(errorOf(() => docxAdapter.inspect(docx))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/word\/document\.xml contient plus de 2.000.000 nœuds XML/u) });
     const odt = writeOdt(f('noeuds.odt'), { content: contentXml(`<office:text><text:p>{{projet}}</text:p>${'<text:p/>'.repeat(3_000_001)}</office:text>`) });
-    expect(errorOf(() => odtAdapter.inspect(odt))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/plus de 3.000.000 éléments XML/u) });
-    // Aperçu : seule la lecture commune des parties (`package.ts`) analyse le texte ; même refus.
-    expect(errorOf(() => docxAdapter.preview(docx, model({ projet: 'P' })))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/word\/document\.xml contient plus de 3.000.000 éléments XML/u) });
-    expect(errorOf(() => odtAdapter.preview(odt, model({ projet: 'P' })))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/content\.xml contient plus de 3.000.000 éléments XML/u) });
+    expect(errorOf(() => odtAdapter.inspect(odt))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/content\.xml contient plus de 2.000.000 nœuds XML/u) });
+    // Aperçu : même refus, dès la lecture du paquet (budget de nœuds, avant toute analyse).
+    expect(errorOf(() => docxAdapter.preview(docx, model({ projet: 'P' })))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/word\/document\.xml contient plus de 2.000.000 nœuds XML/u) });
+    expect(errorOf(() => odtAdapter.preview(odt, model({ projet: 'P' })))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/content\.xml contient plus de 2.000.000 nœuds XML/u) });
   }, 60_000);
 });
 

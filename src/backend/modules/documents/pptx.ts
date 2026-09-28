@@ -13,7 +13,7 @@ import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { DrawingRenderer, drawingParagraphTexts, inspectDrawingPart } from '../../../core/presentations/drawingml';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, checkRenderBudget, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const PRESENTATION = 'ppt/presentation.xml';
@@ -46,6 +46,7 @@ function textParts(entries: Entry[]): { entry: Entry; kind: string; n: number }[
 }
 
 function render(entries: Entry[], model: RenderModel): { entries: Entry[]; report: RenderReport; slides: { n: number; paragraphs: string[] }[] } {
+  checkRenderBudget(entries, model);
   const renderer = new DrawingRenderer(model);
   const slides: { n: number; paragraphs: string[] }[] = [];
   const rendered = new Map<string, Buffer>();

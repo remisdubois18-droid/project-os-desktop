@@ -292,3 +292,70 @@ export function rawElementsExceed(text: string, max = MAX_XML_ELEMENTS): boolean
 
 /** Motif lisible d'une partie qui compte trop d'éléments. */
 export const elementsMessage = (max = MAX_XML_ELEMENTS) => `plus de ${max.toLocaleString('fr-FR')} éléments XML (fichier anormal ou fabriqué)`;
+
+/**
+ * Nombre de nœuds d'un texte XML brut (octets UTF-8 ou UTF-16, ou chaîne), sans l'analyser, en un seul passage
+ * (écart EC-49, relance 5 de la mission 2 de L) : chaque élément, commentaire, instruction de traitement, section CDATA
+ * ou déclaration, chaque attribut (`=` dans une balise, hors valeurs) et chaque suite de texte entre deux balises compte
+ * pour un nœud. Décompte arrêté dès que `stopAbove` est dépassé.
+ */
+export function rawNodeCount(data: Uint8Array, stopAbove = Number.POSITIVE_INFINITY): number {
+  const b = data;
+  const n = b.length;
+  const find = (seq: number[], from: number) => {
+    for (let k = from; k <= n - seq.length; k++) {
+      let ok = true;
+      for (let m = 0; m < seq.length; m++) if (b[k + m] !== seq[m]) {
+        ok = false;
+        break;
+      }
+      if (ok) return k;
+    }
+    return -1;
+  };
+  const COMMENT_END = [45, 45, 62]; // -->
+  const PI_END = [63, 62]; // ?>
+  const CDATA_END = [93, 93, 62]; // ]]>
+  let count = 0;
+  let i = 0;
+  while (i < n) {
+    if (b[i] !== 60) {
+      // Suite de texte (y compris espaces) jusqu'à la prochaine balise.
+      let j = i;
+      while (j < n && b[j] !== 60) j++;
+      count++;
+      if (count > stopAbove) return count;
+      i = j;
+      continue;
+    }
+    const next = b[i + 1];
+    if (next === 33 && b[i + 2] === 45 && b[i + 3] === 45) {
+      count++;
+      const end = find(COMMENT_END, i + 4);
+      i = end < 0 ? n : end + 3;
+    } else if (next === 33 && b[i + 2] === 91) {
+      count++;
+      const end = find(CDATA_END, i + 3);
+      i = end < 0 ? n : end + 3;
+    } else if (next === 63) {
+      count++;
+      const end = find(PI_END, i + 2);
+      i = end < 0 ? n : end + 2;
+    } else {
+      if (next !== 47) count++; // balise ouvrante ou déclaration ; une balise fermante ne crée pas de nœud
+      let j = i + 1;
+      let quote = 0;
+      for (; j < n; j++) {
+        const c = b[j]!;
+        if (quote) {
+          if (c === quote) quote = 0;
+        } else if (c === 34 || c === 39) quote = c;
+        else if (c === 61) count++;
+        else if (c === 62) break;
+      }
+      i = j + 1;
+    }
+    if (count > stopAbove) return count;
+  }
+  return count;
+}

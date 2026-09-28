@@ -19,7 +19,7 @@ import { inspectXlsxTemplate, readTemplateSheets, readXlsxControls, renderXlsxTe
 import { PosError } from '../../../core/contracts/errors';
 import { PLACEHOLDER_RE } from '../../../core/documents/wordml';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, checkRenderBudget, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const WORKBOOK = 'xl/workbook.xml';
@@ -82,6 +82,7 @@ function modelOf(entries: Entry[]): Model {
 }
 
 function render(entries: Entry[], model: RenderModel): { entries: Entry[]; report: RenderReport; sheets: TemplateSheet[]; ctx: SheetContext } {
+  checkRenderBudget(entries, model);
   const m = modelOf(entries);
   let result: ReturnType<typeof renderXlsxTemplate>;
   try {

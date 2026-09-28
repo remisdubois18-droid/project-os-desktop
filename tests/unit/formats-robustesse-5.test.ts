@@ -72,7 +72,7 @@ describe('M2R4-L-1 : cible d’une relation résolue depuis un dossier `_RELS/` 
 });
 
 describe('M2R4-L-2 (b) : nombre d’éléments borné avant l’analyse des types et des dessins', () => {
-  const MESSAGE = (part: string) => `Ce fichier ne peut pas être analysé : la partie ${part} contient plus de 3`;
+  const MESSAGE = (part: string) => `Ce fichier ne peut pas être analysé : la partie ${part} contient plus de `;
   const many = '<a/>'.repeat(3_000_001);
 
   it('`[Content_Types].xml` de plus de 3 000 000 d’éléments (PPTX, XLSX, copie DOCX) : refus français, en temps borné', () => {

@@ -18,7 +18,7 @@ import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { capSheetRows, odsListRowProblems, readOdsSheets, sheetPreviewLines } from '../../../core/spreadsheets/ods';
 import { PosError } from '../../../core/contracts/errors';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, encodeLike, identifyingOf, odfNoMetadataPart, invalidPackage, packageParts, packageRemarks, partText, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, checkRenderBudget, encodeLike, identifyingOf, odfNoMetadataPart, invalidPackage, packageParts, packageRemarks, partText, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
 
 const MIMETYPE = 'mimetype';
 const CONTENT = 'content.xml';
@@ -114,6 +114,7 @@ function odfAdapter(kind: OdfKind): DocumentFormatAdapter {
 
   const renderEntries = (template: string, model: RenderModel): { entries: Entry[]; report: RenderReport; docs: Map<string, XmlDocument> } => {
     const entries = readEntries(template);
+    checkRenderBudget(entries, model);
     const renderer = new OdfRenderer(model);
     const docs = new Map<string, XmlDocument>();
     const out = entries.map((e) => {
