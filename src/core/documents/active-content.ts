@@ -38,7 +38,7 @@ const partByName = (names: string[], name: string) => names.find((n) => n === na
 /** Cible interne d'une relation, résolue depuis le dossier de la partie source (`dossier/_rels/partie.rels`). */
 function resolveTarget(relsName: string, target: string): string {
   const t = target.trim().replace(/\\/g, '/');
-  const base = t.startsWith('/') ? [] : relsName.replace(/(^|\/)_rels\/[^/]+$/, '').split('/').filter(Boolean);
+  const base = t.startsWith('/') ? [] : relsName.replace(/(^|\/)_rels\/[^/]+$/i, '').split('/').filter(Boolean);
   for (const seg of t.split('#')[0]!.split('/')) {
     if (seg === '' || seg === '.') continue;
     if (seg === '..') base.pop();
