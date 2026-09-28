@@ -50,6 +50,37 @@ describe('M2R1-K-1 : visibilité d’un projet dans un refus', () => {
     expect(e!.details).not.toHaveProperty('objectId');
     expect(JSON.stringify(e!.details)).not.toContain(b.id);
   });
+
+  it('M2R2-K-1 : lecture limitée à un type de Bêta : Bêta dans la liste, donc nommé dans le refus', async () => {
+    env = testEnv();
+    const app = env.makeApp();
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
+    const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    const beta = await app.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' });
+    const b = await app.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Objet de Bêta' });
+    await app.call('access.enableTeam', { confirm: true });
+    const tia = await app.call('access.createAccount', { name: 'Tia' });
+    const rw = await app.call('access.createRole', {
+      name: 'Alpha',
+      permissions: [
+        { grant: { kind: 'nature', nature: 'read' }, scope: WS },
+        { grant: { kind: 'nature', nature: 'write' }, scope: WS },
+      ] as AccessPermission[],
+    });
+    const typed = await app.call('access.createRole', { name: 'Actions de Bêta', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: beta.id } }] });
+    await app.call('access.assign', { accountId: tia.id, roleId: rw.id, scope: { kind: 'project', projectId: alpha.id } });
+    await app.call('access.assign', { accountId: tia.id, roleId: typed.id, scope: WS });
+    await app.call('access.selectAccount', { accountId: tia.id });
+    expect((await app.call('projects.list')).map((p) => p.name).sort()).toEqual(['Alpha', 'Bêta']);
+    const e = await app.call('items.update', { id: b.id, rev: b.rev, title: 'x' }).then(
+      () => null,
+      (x: PosError) => x,
+    );
+    expect(e?.code).toBe('FORBIDDEN');
+    expect(e!.message).toContain('Bêta');
+    expect(e!.message).not.toContain('(projet non visible)');
+    expect(e!.details).toMatchObject({ projectId: beta.id, objectId: b.id });
+  });
 });
 
 describe('M2R1-K-2, M2R1-K-3 : adresse du point', () => {
