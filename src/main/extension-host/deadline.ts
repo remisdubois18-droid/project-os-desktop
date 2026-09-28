@@ -15,10 +15,13 @@ export class PausableDeadline {
   private depth = 0;
   private cpuAtPause: number | null = null;
   private done = false;
+  /** Vrai dès qu'une pause mesurée a eu lieu : la limite porte alors sur le calcul, et le message le dit. */
+  private suspended = false;
 
   constructor(
     budgetMs: number,
-    private readonly onExpire: () => void,
+    /** `computeOnly` : vrai si l'attente d'une personne a été décomptée (le temps compté est alors du calcul). */
+    private readonly onExpire: (computeOnly: boolean) => void,
     /** Secondes de calcul cumulées du processus isolé ; `null` si non mesurable. */
     private readonly cpuSeconds: () => number | null,
     private readonly now: () => number = Date.now,
@@ -39,6 +42,7 @@ export class PausableDeadline {
     // Calcul non mesurable : aucune suspension.
     if (cpu === null && this.depth === 0) return () => undefined;
     if (this.depth++ === 0) {
+      this.suspended = true;
       this.clearTimer();
       this.remaining -= this.now() - this.segmentStart;
       this.cpuAtPause = cpu;
@@ -98,6 +102,6 @@ export class PausableDeadline {
   private expire(): void {
     if (this.done) return;
     this.stop();
-    this.onExpire();
+    this.onExpire(this.suspended);
   }
 }

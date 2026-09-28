@@ -10,6 +10,9 @@ import { simpleMethod_1_0_0 } from '../../../src/core/methods/builtin';
 import { buildPack, serializePack } from '../../../src/core/studio/pack';
 import { checksumOf, sha256 } from '../../../src/backend/util/hash';
 import { ZipWriter } from '../../../src/backend/util/zip';
+
+/** Date de toutes les entrées des paquets de test. */
+export const PACKAGE_ENTRY_DATE = new Date('2026-09-27T10:00:00.000Z');
 import { signExtensionManifest } from '../../../src/backend/modules/extensions/signature';
 import { writeDocx } from '../documents/docx-builder';
 
@@ -99,10 +102,12 @@ export function buildExtension(path: string, spec: ExtensionSpec = {}): string {
     spec.tamperManifest(manifest);
     manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   }
-  w.add('extension.json', manifestBytes);
-  if (sig !== null) w.add('extension.sig', Buffer.from(sig, 'utf8'));
-  for (const f of files) w.add(f.name, spec.tamper?.name === f.name ? spec.tamper.data : f.data);
-  for (const e of spec.extra ?? []) w.add(e.name, e.data);
+  // Date fixe de toutes les entrées : deux paquets au même contenu ont la même empreinte, quelle que soit l'heure de
+  // leur construction (test instable E6 : frontière de 2 s des dates ZIP).
+  w.add('extension.json', manifestBytes, PACKAGE_ENTRY_DATE);
+  if (sig !== null) w.add('extension.sig', Buffer.from(sig, 'utf8'), PACKAGE_ENTRY_DATE);
+  for (const f of files) w.add(f.name, spec.tamper?.name === f.name ? spec.tamper.data : f.data, PACKAGE_ENTRY_DATE);
+  for (const e of spec.extra ?? []) w.add(e.name, e.data, PACKAGE_ENTRY_DATE);
   w.finish();
   return path;
 }
