@@ -382,6 +382,9 @@ Conséquence : **aucune dépendance nouvelle** en X2 ; `npm run licenses` inchan
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-28T10:56Z — LIV-20260928-1100-N reçu (relance 3)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` = `21af024` fusionnée. Reste à faire : R2-N-1, R2-N-3, mineurs R2-N-2, 4 à 7.
+
 ### 2026-09-28T10:36Z — relance 2 faite
 - Fait et vérifié : voir « Relance 2 — compte rendu » en fin de fiche (`0e7b8ec`).
 
