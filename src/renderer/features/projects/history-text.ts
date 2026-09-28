@@ -41,7 +41,13 @@ const MODULE_LABELS: Record<string, string> = {
 };
 
 /** Origine d'une proposition (`sourceKind`), telle qu'affichée (fiche d'un objet, tableau de bord). */
-export const PROPOSAL_SOURCE_LABELS: Record<string, string> = { meeting: 'réunion', import: 'import', ai: 'assistant', connector: 'connecteur' };
+export const PROPOSAL_SOURCE_LABELS: Record<string, string> = {
+  meeting: 'réunion',
+  import: 'import',
+  ai: 'assistant',
+  connector: 'connecteur',
+  extension: 'extension',
+};
 
 /** Genres d'éléments des modules sans objet du noyau (historique d'un projet ; demandes K-1, M-1, K-8, M-5). */
 const MODULE_KIND_LABELS: Record<string, string> = {

@@ -120,6 +120,27 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   permises, l'autorisation étant portée par le jeton à usage unique émis par `recordings.transcribe` (contrôlé à la
   portée du projet) ; relance 2 de la mission 2.
 
+- **K** (relance 1 de la mission 2, tête `2d1838c`) : revue `revues/2026-09-28-moment-C-mission2r1-K.md` : « K peut être
+  intégré en l'état » ; bloquant M2-K-1 corrigé (U1, U2 refusés ; aucun autre contournement : type, objet, `@moi`,
+  historique, liens symboliques, casse) ; aucune méthode sous la règle par défaut (230) ; aucun chevauchement ;
+  `npm run verify` vert sur K et sur la fusion (1 087 tests, 58 e2e) ; fusion avec M sans conflit (`check` vert).
+  **Intégré** `367ac74` (migration `sync.0001_point` figée). Réserves pour la relance 2 : M2R1-K-1 (un compte à
+  permission d'espace sans lecture des projets voit nommé un projet masqué dans sa liste), M2R1-K-2 (`*.localhost`
+  jugé « ce poste » sur le nom : jeton en clair si le résolveur pointe ailleurs), M2R1-K-3 (message renvoyant à une
+  case retirée), M2R1-K-4 (5 corrections sans test). Décisions de la coordination (réversibles) : M2R1-K-1 (a),
+  « visible » = même règle que la liste des projets ; « Lire un objet » sur le projet suffit pour copier le fichier
+  d'un document ou une pièce jointe de réunion (lecture de l'élément ; la copie sort de l'espace) ; même faiblesse
+  `*.localhost` signalée à M (`endpoint.ts`).
+- **N** (mission 2, tête `b7dc725`) : revue `revues/2026-09-28-moment-C-mission2-N.md` : « à corriger avant
+  intégration » ; R4-N-1 à R4-N-3 corrigés ; lot X3 conforme sur l'essentiel (propositions de création seulement,
+  source fixée par le courtier, choix de fichier par `shell.chooseFile`, adresse contrôlée à la connexion, aucune
+  forme littérale ni changement DNS ne passe, aucun mandataire, plafond par `scopeContains`) ; aucun chevauchement ;
+  classification des adresses dans un seul fichier (`addresses.ts`, inscrit au registre). À corriger : **M2-N-1**
+  (sécurité : une mise à jour de même clé rend « local » un hôte accordé sans nouvel accord), M2-N-2 (e2e instable,
+  `verify` rouge une fois sur deux), M2-N-3 (modèle à partie illisible porteuse de métadonnées annoncé installable,
+  refusé ensuite ; P-9 avec L), M2-N-4 (la durée maximale court pendant le choix de fichier). Libellé « extension » des
+  propositions ajouté par la coordination. Relance 1 de la mission 2.
+
 ## Non vérifié
 
 Windows et macOS ; `safeStorage` réel ; serveurs WebDAV et API de fournisseurs réels ; ouverture réelle des formats ;
