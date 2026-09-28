@@ -70,6 +70,16 @@ export const BROKER_CAPABILITIES: Readonly<Record<string, string>> = {
   'network.fetch': 'network.hosts',
 };
 
+/** Origines accordées lisibles : « origine (local) » quand l'accès au réseau local est accordé (M2R1-N-2). */
+export function grantHostsText(hosts: readonly { origin: string; local: boolean }[]): string {
+  return hosts.map((h) => (h.local ? `${h.origin} (local)` : h.origin)).join(', ');
+}
+
+/** Texte d'un accord : portée, suivie des hôtes pour `network.hosts`. */
+export function grantText(g: { scopeText: string; hosts: readonly { origin: string; local: boolean }[] | null }): string {
+  return g.hosts ? `${g.scopeText} ; hôtes : ${grantHostsText(g.hosts)}` : g.scopeText;
+}
+
 /**
  * Capacités à EFFET (M2-N-6) : si l'accord est retiré ou l'exécution arrêtée pendant l'appel, l'effet a déjà eu lieu
  * (proposition créée, requête envoyée) ; il est tracé « effectué, résultat retenu », jamais « refusé ».
@@ -160,6 +170,13 @@ export const NETWORK_REQUESTS_PER_RUN = 20;
  * gros reçoive un refus clair du courtier au lieu de l'arrêt du processus (M2-N-10).
  */
 export const NETWORK_REQUEST_BODY_MAX_BYTES = 32 * 1024;
+/**
+ * Paramètres d'un appel au courtier, mesurés en JSON (corps et en-têtes échappés compris, M2R1-N-4) : sous la limite
+ * des messages de l'hôte (64 Kio). Refus clair par le code d'appel du processus isolé AVANT l'envoi, et par le courtier.
+ */
+export const CALL_PARAMS_MAX_BYTES = 48 * 1024;
+/** Longueur maximale d'un nom de capacité (contrôlée avant l'envoi et par le courtier). */
+export const CAPABILITY_NAME_MAX = 64;
 export const NETWORK_RESPONSE_MAX_BYTES = 512 * 1024;
 export const NETWORK_TIMEOUT_MS = 8_000;
 

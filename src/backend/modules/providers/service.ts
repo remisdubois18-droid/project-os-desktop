@@ -680,13 +680,24 @@ export class ProviderService {
       const g = await this.call('recordings.sendAllowed', { transcriptId: p.recordingGuard.transcriptId, consentId: p.recordingGuard.consentId });
       return g.allowed ? null : (g.reason ?? 'Envoi non permis.');
     };
+    // Taille réellement envoyée (parties effectivement parties) : la trace d'un envoi arrêté ne compte que celles-ci (M2R3-M-2).
+    let sentParts = 0;
+    let sentChars = 0;
+    const partsNote = () => (sentParts ? ` (${sentParts} partie(s) sur ${prepared.requests.length} déjà envoyée(s) ; reçu après l’arrêt de l’envoi : non conservé)` : '');
     try {
       for (const [i, request] of prepared.requests.entries()) {
-        const stop = await guard();
+        let stop: string | null;
+        try {
+          stop = await guard();
+        } catch (e) {
+          throw new AssistantError('bad_request', `Contrôle de l’accord impossible avant la partie ${i + 1} sur ${prepared.requests.length} (${errorMessages(e).join(' ')})${partsNote()} : aucune proposition créée.`);
+        }
         if (stop) {
-          failure = new AssistantError('bad_request', `${stop} Envoi arrêté avant la partie ${i + 1} sur ${prepared.requests.length}${i ? ` (${i} partie(s) déjà envoyée(s) ; reçu après le retrait : non conservé)` : ''} : aucune proposition créée.`);
+          failure = new AssistantError('bad_request', `${stop} Envoi arrêté avant la partie ${i + 1} sur ${prepared.requests.length}${partsNote()} : aucune proposition créée.`);
           break;
         }
+        sentParts++;
+        sentChars += (request.body ?? '').length;
         const res = await sendHttp(request, prepared.timeoutMs);
         const answer = parseChatResponse(descriptor.protocol!, res.status, res.text, preview.config.model);
         responses.push(answer.text);
@@ -703,7 +714,7 @@ export class ProviderService {
       by_name: this.s.actor.name,
       destination: preview.config.destination,
       model: preview.config.model,
-      sent_chars: preview.size,
+      sent_chars: sentChars,
       sent_sha256: sentSha,
       usage: usage ? JSON.stringify(usage) : null,
     };
@@ -739,9 +750,9 @@ export class ProviderService {
     try {
       late = await guard();
     } catch (e) {
-      return fail(new AssistantError('bad_request', `Contrôle de l’accord impossible après l’envoi (${errorMessages(e).join(' ')}) : réponse non conservée, aucune proposition créée.`));
+      return fail(new AssistantError('bad_request', `Contrôle de l’accord impossible après l’envoi (${errorMessages(e).join(' ')}) : reçu après l’arrêt de l’envoi, non conservé ; aucune proposition créée.`));
     }
-    if (late) return fail(new AssistantError('bad_request', `${late} Réponse reçue après le retrait : non conservée, aucune proposition créée.`));
+    if (late) return fail(new AssistantError('bad_request', `${late} Reçu après l’arrêt de l’envoi : non conservé ; aucune proposition créée.`));
     const current = this.row(preview.config.id);
     if (current.enabled !== 1 || current.archived_at) return fail(new AssistantError('bad_request', 'La connexion a été désactivée pendant l’envoi : aucune proposition créée.'));
     const proposals: Proposal[] = [];

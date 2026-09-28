@@ -75,6 +75,7 @@ import {
   EXTENSION_SIGNATURE_FILE,
   EXTENSION_SIGNATURE_MAX_BYTES,
   formatFingerprint,
+  grantHostsText,
   permissionDef,
   isUnscopedPermission,
   buildInstallPlan,
@@ -427,14 +428,16 @@ export class ExtensionService {
         // Les accords existants ne sont pas « déjà accordés » pour ce paquet : ils sont à reconduire explicitement.
         for (const r of permissionRequests.requests) r.granted = false;
       }
-      // Origine accordée « non local » que cette version déclare « hôte local » (M2-N-1) : l'accord n'est pas reconduit,
-      // même signé par la même clé ; un nouvel accord explicite de `network.hosts` est exigé.
-      const widened = manifest.execution ? existingGrants.flatMap((g) => widenedOrigins(manifest, g.hosts)) : [];
+      // Origine accordée que ce paquet déclare « hôte local » alors que la version en service ne la déclare pas
+      // « local » (M2-N-1, M2R1-N-1) : l'accord réseau n'est pas reconduit, même signé par la même clé et même si un
+      // accord « local » ancien existe ; un nouvel accord explicite de `network.hosts` est exigé.
+      const inServiceManifest = inService ? parseJson<ExtensionManifest | null>(inService.manifest, null) : null;
+      const widened = manifest.execution ? existingGrants.flatMap((g) => widenedOrigins(inServiceManifest, manifest, g.hosts)) : [];
       if (widened.length > 0) {
         findings.push({
           severity: 'warning',
           code: 'network_local_widened',
-          message: `Cette version déclare « hôte local » (accès au réseau local) une origine déjà accordée sans cet accès : ${[...new Set(widened)].join(', ')}. L’accord réseau en vigueur ne sera pas reconduit : l’accès à ces hôtes exige un nouvel accord explicite de « ${permissionDef('network.hosts')?.label ?? 'network.hosts'} ».`,
+          message: `Cette version déclare « hôte local » (accès au réseau local) une origine accordée que la version en service ne déclare pas ainsi : ${[...new Set(widened)].join(', ')}. L’accord réseau en vigueur ne sera pas reconduit : l’accès à ces hôtes exige un nouvel accord explicite de « ${permissionDef('network.hosts')?.label ?? 'network.hosts'} ».`,
         });
         for (const r of permissionRequests.requests) if (r.permission === 'network.hosts') r.granted = false;
       }
@@ -718,8 +721,12 @@ export class ExtensionService {
         // Élargissement au réseau local d'une origine accordée (M2-N-1) : l'accord n'est jamais reconduit, même reconduit
         // explicitement ou signé par la même clé ; évalué sur les accords en vigueur au moment de la transaction.
         if (manifest.execution) {
+          // Version en service AU MOMENT de la transaction (avant sa mise à jour ci-dessous).
+          const serving = this.row(manifest.id)!;
+          const servingRow = this.versionRows(manifest.id).find((v) => v.version === serving.current_version);
+          const servingManifest = servingRow ? parseJson<ExtensionManifest | null>(servingRow.manifest, null) : null;
           widenedDropped = this.grantRows(manifest.id)
-            .filter((g) => g.revoked_at === null && !dropped.some((d) => d.id === g.id) && widenedOrigins(manifest, parseGrantHosts(g.hosts)).length > 0)
+            .filter((g) => g.revoked_at === null && !dropped.some((d) => d.id === g.id) && widenedOrigins(servingManifest, manifest, parseGrantHosts(g.hosts)).length > 0)
             .map((g) => g.id);
         }
         const current = this.row(manifest.id)!;
@@ -1174,7 +1181,7 @@ export class ExtensionService {
       entityId: extensionId,
       action: 'extensions.permission_granted',
       data: {
-        summary: `Permission « ${permissionDef(g.permission)?.label ?? g.permission} » accordée à l’extension ${extensionId} (${scopeText(g.scope, this.projectName)})`,
+        summary: `Permission « ${permissionDef(g.permission)?.label ?? g.permission} » accordée à l’extension ${extensionId} (${scopeText(g.scope, this.projectName)}${g.hosts ? ` ; hôtes : ${grantHostsText(g.hosts)}` : ''})`,
         grantId: id,
         permission: g.permission,
         scope: g.scope,
