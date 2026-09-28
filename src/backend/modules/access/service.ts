@@ -59,7 +59,7 @@ export const ACCESS_NOTICES: string[] = [
   'Limites de la délégation : une règle « @moi » accordée à un autre compte s’applique aux objets de ce compte ; un groupe ou une nature est contrôlé sur le catalogue du jour (une méthode précisée plus tard dans ce groupe sera accordée par le rôle).',
   'Écritures indirectes : pour un connecteur, un import, une extension ou un assistant, la permission de l’opération globale (par exemple « Appliquer une synchronisation » sur le projet) suffit ; les objets qu’elle écrit ne sont pas contrôlés un par un (contrôle objet par objet prévu : écart EC-44).',
   'Listes filtrées : projets (lisibles, ou avec une lecture limitée à un type ou un objet du projet), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée, et les dépendances d’un projet lisible, qui peuvent nommer des objets d’autres projets.',
-  'Fichiers (ouvrir, montrer dans le dossier, examiner, fichier source copié par une pièce jointe, un import, une nouvelle version ou un connecteur) : chemin réel dans le dossier de l’espace (règle commune) ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un modèle de document connu de l’historique est accordé par une lecture sur n’importe quelle portée ; un autre fichier de l’espace sans élément connu (base…) exige une lecture sur tout l’espace ; un fichier source copié doit être couvert par une lecture de l’élément dont il dépend ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné ou copié. Un refus ne nomme pas un projet que le compte ne touche par aucune permission. Limite : un chemin réseau vers le poste lui-même (\\\\localhost\\C$\\…) ou un lecteur substitué est vu hors de l’espace ; sous macOS, la casse n’est pas ignorée.',
+  'Fichiers (ouvrir, montrer dans le dossier, examiner, fichier source copié par une pièce jointe, un import, une nouvelle version ou un connecteur) : chemin réel dans le dossier de l’espace (règle commune) ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un modèle de document connu de l’historique est accordé par une lecture sur n’importe quelle portée ; un autre fichier de l’espace sans élément connu (base…) exige une lecture sur tout l’espace ; un fichier source copié doit être couvert par une lecture de l’élément dont il dépend ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné ou copié. Un refus ne nomme pas un projet absent de la liste des projets du compte. Limite : un chemin réseau vers le poste lui-même (\\\\localhost\\C$\\…) ou un lecteur substitué est vu hors de l’espace ; sous macOS, la casse n’est pas ignorée.',
   LIMIT_NOTICE,
 ];
 
@@ -284,9 +284,10 @@ export class AccessService {
     if (rule.status === 'always') return;
     const target = resolveCallTarget(rule.target, method, params, this.lookupWith(modules));
     const account = this.currentAccount(profile.id);
-    // Revue R3-K-4, réponse K-10 (a) : un refus ne nomme un projet (ni ne donne son identifiant) que si une permission du
-    // compte touche ce projet ; sinon message neutre. La trace du refus garde le projet réel.
-    const visible = (id: string) => this.touchesProject(account, id);
+    // Revue R3-K-4, K-10 (a), M2R1-K-1 (a) : un refus ne nomme un projet (ni ne donne son identifiant) que si ce projet
+    // figure dans la liste des projets du compte (même règle que `filterResult`) ; sinon message neutre. La trace du refus
+    // garde le projet réel.
+    const visible = (id: string) => this.decideFor('projects.get', { projectId: id }, account).allowed || this.readsWithin(account, id);
     const shownName = (id: string) => (visible(id) ? this.projectName(id) : '(projet non visible)');
     let decision = decide({ rule, target, account, state: this.load(), projectName: shownName });
     let refusedTarget = target;
@@ -404,26 +405,6 @@ export class AccessService {
     const quoted = JSON.stringify(name);
     const rows = this.s.db.all<{ fields: string }>('SELECT fields FROM items WHERE instr(fields, ?) > 0', quoted);
     return rows.some((r) => Object.values(JSON.parse(r.fields) as Record<string, unknown>).some((v) => v === name || (Array.isArray(v) && v.includes(name))));
-  }
-
-  /**
-   * Vrai si au moins une permission du compte (quelle qu'elle soit) touche ce projet : portée effective sur tout l'espace,
-   * sur ce projet, sur un type (de ce projet ou de tous) ou sur un objet de ce projet (K-10).
-   */
-  private touchesProject(account: AccessAccount | null, projectId: string): boolean {
-    if (!account || !account.active) return false;
-    return heldPermissions(this.load(), account.id).some((h) => {
-      switch (h.scope.kind) {
-        case 'workspace':
-          return true;
-        case 'project':
-          return h.scope.projectId === projectId;
-        case 'type':
-          return !h.scope.projectId || h.scope.projectId === projectId;
-        case 'object':
-          return (h.scope.projectId ?? this.lookup.item(h.scope.objectId)?.projectId ?? this.lookup.projectOfEntity(h.scope.objectId)) === projectId;
-      }
-    });
   }
 
   /** Vrai si le compte détient une lecture dont la portée effective se trouve dans ce projet (type, objet). */
