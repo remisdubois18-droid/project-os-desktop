@@ -110,7 +110,17 @@ interface TranscriptRow {
   deleted_at: string | null;
 }
 
-const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
+/**
+ * Empreinte d'un jeton d'accord d'envoi, liée au compte qui l'a émis (M2R2-K-4) : présenté sous un autre compte, le
+ * jeton ne correspond à aucun accord (refus, rien n'est envoyé). Seule l'empreinte est gardée.
+ */
+const tokenHash = (token: string, actorId: string) => createHash('sha256').update(`${actorId}\u0000${token}`).digest('hex');
+
+/** Cause d'arrêt d'un envoi (libellé neutre « reçu après l'arrêt de l'envoi », M2R3-M-5). */
+interface SendStop {
+  cause: string;
+  message: string;
+}
 
 export class RecordingService {
   constructor(
@@ -312,15 +322,18 @@ export class RecordingService {
    * et quel que soit le moteur ou l'assistant (même sur ce poste).
    */
   private requireRecordingConsent(meetingId: string): void {
-    const reason = this.sendRefusal(meetingId);
-    if (reason) throw new PosError('VALIDATION', reason);
+    const stop = this.sendRefusal(meetingId);
+    if (stop) throw new PosError('VALIDATION', stop.message);
   }
 
-  private sendRefusal(meetingId: string): string | null {
+  private sendRefusal(meetingId: string): SendStop | null {
     const st = this.recordingConsentState(meetingId);
     if (st.inForce) return null;
     const why = st.decision === 'withdrawn' ? 'retiré' : st.decision === 'refused' ? 'refusé' : 'absent';
-    return `L’accord d’enregistrement de cette réunion est ${why}${st.at ? ` (${st.at.slice(0, 16).replace('T', ' ')}, ${st.by})` : ''} : aucun envoi de son audio ni de sa transcription tant qu’il n’est pas de nouveau accordé.`;
+    return {
+      cause: st.decision === 'withdrawn' ? 'accord d’enregistrement retiré' : st.decision === 'refused' ? 'accord d’enregistrement refusé' : 'accord d’enregistrement absent',
+      message: `L’accord d’enregistrement de cette réunion est ${why}${st.at ? ` (${st.at.slice(0, 16).replace('T', ' ')}, ${st.by})` : ''} : aucun envoi de son audio ni de sa transcription tant qu’il n’est pas de nouveau accordé.`,
+    };
   }
 
   /**
@@ -328,24 +341,31 @@ export class RecordingService {
    * l'ordre d'enregistrement : même redonné ensuite, le résultat d'un envoi commencé avant n'est pas conservé
    * (décision M2R2-M-2) ; le nouvel accord vaut pour les envois suivants.
    */
-  private withdrawnSince(meetingId: string, markerId: string): string | null {
+  private withdrawnSince(meetingId: string, markerId: string): SendStop | null {
+    // Repère inconnu ou pris dans une autre réunion : refus, jamais « permis » (M2R3-M-1).
+    const marker = this.s.db.get<{ meeting_id: string }>('SELECT meeting_id FROM recording_consents WHERE id = ?', markerId);
+    if (!marker || marker.meeting_id !== meetingId) return { cause: 'repère de l’envoi introuvable', message: 'Repère de l’envoi introuvable pour cette réunion : envoi arrêté.' };
     const w = this.s.db.get<ConsentRow>(
       `SELECT * FROM recording_consents WHERE meeting_id = ? AND kind = 'recording' AND decision <> 'granted'
          AND rowid > (SELECT rowid FROM recording_consents WHERE id = ?) ORDER BY rowid LIMIT 1`,
       meetingId,
       markerId,
     );
-    return w ? `L’accord d’enregistrement de cette réunion a été ${w.decision === 'withdrawn' ? 'retiré' : 'refusé'} (${w.at.slice(0, 16).replace('T', ' ')}, ${w.by_name}) pendant l’envoi : même redonné depuis, il ne couvre que les envois suivants.` : null;
+    if (!w) return null;
+    return {
+      cause: w.decision === 'withdrawn' ? 'accord d’enregistrement retiré pendant l’envoi' : 'accord d’enregistrement refusé pendant l’envoi',
+      message: `L’accord d’enregistrement de cette réunion a été ${w.decision === 'withdrawn' ? 'retiré' : 'refusé'} (${w.at.slice(0, 16).replace('T', ' ')}, ${w.by_name}) pendant l’envoi : même redonné depuis, il ne couvre que les envois suivants.`,
+    };
   }
 
   /** Relu par `providers.run` avant chaque partie d'une extraction et avant de conserver les propositions. */
   sendAllowed(p: { transcriptId: string; consentId: string }): { allowed: boolean; reason: string | null } {
     const t = this.transcriptRow(p.transcriptId);
     // Transcription supprimée par la conservation pendant l'envoi : arrêt (M2R2-M-3).
-    const reason = t.deleted_at
-      ? `La transcription a été supprimée (conservation) le ${t.deleted_at.slice(0, 16).replace('T', ' ')} pendant l’envoi : envoi arrêté, rien n’est conservé.`
+    const stop = t.deleted_at
+      ? { cause: 'transcription supprimée (conservation)', message: `La transcription a été supprimée (conservation) le ${t.deleted_at.slice(0, 16).replace('T', ' ')} pendant l’envoi : envoi arrêté.` }
       : (this.sendRefusal(t.meeting_id) ?? this.withdrawnSince(t.meeting_id, p.consentId));
-    return { allowed: !reason, reason };
+    return { allowed: !stop, reason: stop?.message ?? null };
   }
 
   private transcripts(recordingId: string): TranscriptSummary[] {
@@ -560,7 +580,7 @@ export class RecordingService {
         preview.config.destination,
         JSON.stringify(preview.dataSent),
         preview.language,
-        tokenHash(token),
+        tokenHash(token, this.s.actor.id),
         new Date(new Date(this.s.now()).getTime() + SEND_TOKEN_MINUTES * 60_000).toISOString(),
         this.s.now(),
         this.s.actor.name,
@@ -575,11 +595,15 @@ export class RecordingService {
       this.s.tx(() => this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'failed', `Transcription de « ${r.file_name} » échouée, rien n’a été enregistré : ${cause}`, { recordingId: r.id }));
       throw e;
     }
-    // Réponse reçue après un retrait de l'accord d'enregistrement : non conservée, et tracée (M2R1-M-2).
-    const late = this.sendRefusal(r.meeting_id) ?? this.withdrawnSince(r.meeting_id, consentId);
+    // Envoi arrêté avant la réception (retrait, refus, audio supprimé par la conservation) : résultat non conservé,
+    // tracé avec sa cause (M2R1-M-2, M2R2-M-2, décision M2R3-M-4).
+    const audioDeletedAt = this.row(r.id).audio_deleted_at;
+    const late: SendStop | null = audioDeletedAt
+      ? { cause: 'audio supprimé (conservation)', message: `L’audio a été supprimé (conservation) le ${audioDeletedAt.slice(0, 16).replace('T', ' ')} pendant sa transcription.` }
+      : (this.sendRefusal(r.meeting_id) ?? this.withdrawnSince(r.meeting_id, consentId));
     if (late) {
-      this.s.tx(() => this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'discarded', `Transcription de « ${r.file_name} » reçue après le retrait de l’accord d’enregistrement : non conservée`, { recordingId: r.id }));
-      throw new PosError('CONFLICT', `${late} La transcription reçue après le retrait n’a pas été conservée.`);
+      this.s.tx(() => this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'discarded', `Transcription de « ${r.file_name} » reçue après l’arrêt de l’envoi (${late.cause}) : non conservée`, { recordingId: r.id, cause: late.cause }));
+      throw new PosError('CONFLICT', `${late.message} Reçu après l’arrêt de l’envoi : non conservé.`);
     }
     const id = newId();
     this.s.tx(() => {
@@ -611,20 +635,21 @@ export class RecordingService {
 
   /** Remise de l'audio contre le jeton d'un accord d'envoi (appelée par `providers.transcribe`) : une seule fois. */
   redeemSendConsent(p: { recordingId: string; configId: string; consentToken: string }): RedeemedSend {
-    const refused = () => new PosError('VALIDATION', 'Aucun accord d’envoi tracé et valable pour cet enregistrement et ce moteur : rien n’est envoyé. L’envoi se demande depuis la section « Enregistrements », après l’aperçu et votre accord.');
+    const refused = () => new PosError('VALIDATION', 'Aucun accord d’envoi tracé et valable pour cet enregistrement, ce moteur et ce compte : rien n’est envoyé. L’envoi se demande depuis la section « Enregistrements », après l’aperçu et votre accord.');
     const c = this.s.db.get<ConsentRow>(
       "SELECT * FROM recording_consents WHERE kind = 'external_send' AND decision = 'granted' AND recording_id = ? AND config_id = ? AND token_sha256 = ?",
       p.recordingId,
       p.configId,
-      tokenHash(p.consentToken),
+      tokenHash(p.consentToken, this.s.actor.id),
     );
     if (!c || c.used_at || !c.expires_at || new Date(c.expires_at).getTime() < new Date(this.s.now()).getTime()) throw refused();
     const r = this.row(p.recordingId);
-    if (r.audio_deleted_at) throw refused();
+    // Audio supprimé entre l'émission du jeton et sa remise : cause exacte, comme la trace (M2R4-M-1).
+    if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio a été supprimé (conservation) le ${r.audio_deleted_at.slice(0, 16).replace('T', ' ')} : rien n’est envoyé.`);
     this.requireRecordingConsent(r.meeting_id);
     // Jeton émis avant un retrait : caduc, même si l'accord a été redonné depuis (M2R1-M-6, M2R2-M-2).
     const since = this.withdrawnSince(r.meeting_id, c.id);
-    if (since) throw new PosError('VALIDATION', since);
+    if (since) throw new PosError('VALIDATION', since.message);
     const abs = join(this.s.info.directory, r.file_path);
     if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace.');
     this.s.tx(() => {

@@ -1,0 +1,756 @@
+/**
+ * Essais de la revue indépendante M2R4-K (moment C, 2026-09-28) : chantier K, relance 4 de la mission 2
+ * (LIV-20260928-1705-K, tête `5a3c5b2`). À copier dans `tests/integration/zz-revue-m2r4-K.test.ts` d'une copie de
+ * `5a3c5b2` (ou de la fusion avec l'assemblage `77a86ae`).
+ * - X1 à X6 : essais de la revue précédente (M2R3-K) rejoués ; X4 étendu à `recordings.extractActions` ; X6 : attente
+ *   changée (décision M2R3-K-2 : cible prudente) ;
+ * - Y1 à Y6 : essais nouveaux sur les points 1 à 5 de la relance.
+ * Les `expect` décrivent le comportement OBSERVÉ sur `5a3c5b2` ; les lignes « REVUE-M2R4-K » du journal donnent le détail.
+ */
+import { spawn } from 'node:child_process';
+import dns from 'node:dns';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { networkInterfaces, tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { buildSync } from 'esbuild';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { ACCESS_RULES } from '../../src/backend/modules/access/service';
+import { checkPointEndpoint, plainLocalhostFetch, plainLocalhostTarget } from '../../src/backend/modules/sync/service';
+import { checkBoundAddress, listenHost } from '../../src/backend/sync-server/server';
+import { scopeCovers } from '../../src/core/access/decision';
+import { resolveCallTarget, type TargetLookup } from '../../src/core/access/targets';
+import type { AccessPermission } from '../../src/core/contracts/api/access';
+import { PosError } from '../../src/core/contracts/errors';
+import { classifyAddress } from '../../src/core/extensions/addresses';
+import { isLoopbackHost } from '../../src/core/providers/endpoint';
+import { boundedFetch, TransportError } from '../../src/core/providers/transport';
+import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
+
+const WS = { kind: 'workspace' } as const;
+const READS: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: WS };
+const WRITES: AccessPermission = { grant: { kind: 'nature', nature: 'write' }, scope: WS };
+const log = (label: string, v: unknown) => console.log(`REVUE-M2R4-K ${label} ${JSON.stringify(v)}`);
+const externalIp = () =>
+  Object.values(networkInterfaces())
+    .flat()
+    .find((i) => i && i.family === 'IPv4' && !i.internal)?.address;
+
+let root: string;
+let app: BackendApp;
+afterEach(() => {
+  app?.dispose();
+  if (root) rmSync(root, { recursive: true, force: true });
+});
+
+function newApp(): BackendApp {
+  root = mkdtempSync(join(tmpdir(), 'pos-revue-m2r4-k-'));
+  app = new BackendApp({
+    settingsDir: join(root, 'settings'),
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: join(root, 'ws'),
+    defaultUserName: 'Responsable',
+    secrets: new MemorySecretStore(),
+  });
+  return app;
+}
+
+async function failure(p: Promise<unknown>): Promise<PosError | null> {
+  try {
+    await p;
+    return null;
+  } catch (e) {
+    return e as PosError;
+  }
+}
+
+/* ================================================================ X1 : M2R2-K-2, essai W3 rejoué (inchangé) */
+
+describe('X1 (M2R2-K-2) : liaison en clair vers le point sans aucune résolution de nom', () => {
+  const VARIANTS = [
+    'http://LOCALHOST:PORT',
+    'http://localhost:PORT',
+    'http://LocalHost:PORT/base/',
+    'http://localhost.:PORT',
+    'http://LOCALHOST.:PORT',
+    'http://localhost%2e:PORT',
+    'http://localhost。:PORT',
+    'http://[::1]:PORT',
+    'http://127.0.0.2:PORT',
+    'http://127.0.0.1:PORT',
+    'http://127.1:PORT',
+    'http://0x7f.0.0.2:PORT',
+    'http://[::ffff:127.0.0.1]:PORT',
+    'http://0.0.0.0:PORT',
+    'http://127.evil.exemple:PORT',
+    'http://127.0.0.1.nip.io:PORT',
+    'http://point.localhost:PORT',
+    'http://localhost.localdomain:PORT',
+    'http://192.0.2.2:PORT',
+    'http://serveur.exemple:PORT',
+    'https://localhost:PORT',
+  ];
+
+  it('résolveur simulé (tout nom → adresse externe) : aucun jeton hors du poste, aucun nom résolu en clair', async () => {
+    const ip = externalIp();
+    expect(ip, 'interface externe nécessaire pour distinguer la boucle locale').toBeTruthy();
+    const seen: { local: string; host: string; auth: string }[] = [];
+    const conns: string[] = [];
+    const srv = createServer((req, res) => {
+      seen.push({ local: req.socket.localAddress ?? '?', host: String(req.headers.host), auth: String(req.headers.authorization) });
+      const body = JSON.stringify({ protocol: 'project-os-sync/0', state: 'designed', time: Date.now() });
+      res.writeHead(200, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) });
+      res.end(body);
+    });
+    srv.on('connection', (s) => conns.push(s.localAddress ?? '?'));
+    await new Promise<void>((r) => srv.listen(0, '0.0.0.0', () => r()));
+    const port = (srv.address() as AddressInfo).port;
+    const orig = dns.lookup;
+    const lookups: string[] = [];
+    (dns as { lookup: unknown }).lookup = (host: string, opts: unknown, cb?: unknown) => {
+      lookups.push(String(host));
+      const done = (typeof opts === 'function' ? opts : cb) as (...x: unknown[]) => void;
+      const o = (typeof opts === 'object' && opts) || {};
+      return (o as { all?: boolean }).all ? done(null, [{ address: ip, family: 4 }]) : done(null, ip, 4);
+    };
+    const TOKEN = 'jeton-revue-m2r4-K-0123456789-abcdefghij';
+    const out: Record<string, unknown> = {};
+    try {
+      const a = newApp();
+      await a.call('workspace.create', { directory: join(root, 'ws', 'e'), name: 'Équipe' });
+      await a.call('access.enableTeam', { confirm: true });
+      for (const v of VARIANTS) {
+        const url = v.replace('PORT', String(port));
+        seen.length = 0;
+        conns.length = 0;
+        lookups.length = 0;
+        const conf = await failure(a.call('sync.configure', { url, profile: 'poste' }));
+        let viaConfigure: Record<string, unknown> = { refus: conf?.message };
+        if (!conf) {
+          await a.call('sync.setToken', { token: TOKEN });
+          const t = await a.call('sync.test');
+          viaConfigure = { stored: (await a.call('sync.status')).point?.url, ok: t.ok, message: t.message, requests: [...seen], conns: [...conns], lookups: [...lookups] };
+        }
+        seen.length = 0;
+        conns.length = 0;
+        lookups.length = 0;
+        a.currentSession!.db.run(
+          `INSERT INTO sync_point (id, url, profile, updated_at, updated_by) VALUES ('point', ?, 'poste', '2026-09-28T00:00:00Z', 'x') ON CONFLICT (id) DO UPDATE SET url = excluded.url`,
+          url,
+        );
+        const tok = await failure(a.call('sync.setToken', { token: TOKEN }));
+        const t2 = tok ? { setToken: tok.message } : await a.call('sync.test');
+        out[url] = { configure: conf ? 'refusée' : 'acceptée', viaConfigure, viaLigneAncienne: { ...(t2 as object), requests: [...seen], conns: [...conns], lookups: [...lookups] } };
+      }
+    } finally {
+      (dns as { lookup: unknown }).lookup = orig;
+      srv.close();
+    }
+    log('X1-api', out);
+    type R = { requests?: typeof seen; conns?: string[]; lookups?: string[]; ok?: boolean };
+    const all = Object.entries(out).flatMap(([url, r]) => {
+      const x = r as { viaConfigure: R; viaLigneAncienne: R };
+      return [x.viaConfigure, x.viaLigneAncienne].map((y) => ({ url, ...y }));
+    });
+    const leaks = all.flatMap((y) => (y.requests ?? []).filter((q) => q.local === ip && q.auth.includes(TOKEN)).map(() => y.url));
+    log('X1-fuites', [...new Set(leaks)]);
+    expect(leaks).toEqual([]);
+    const httpLookups = all.filter((y) => y.url.startsWith('http:')).flatMap((y) => (y.lookups ?? []).map((n) => `${y.url} → ${n}`));
+    log('X1-resolutions-http', httpLookups);
+    expect(httpLookups).toEqual([]);
+    for (const u of ['LOCALHOST', 'localhost', 'LocalHost']) {
+      const y = all.find((z) => z.url.startsWith(`http://${u}:`) && z.requests?.length);
+      expect(y?.requests?.[0]?.local, u).toBe('127.0.0.1');
+      expect(y?.requests?.[0]?.host, u).toBe(`localhost:${port}`);
+      expect(y?.ok, u).toBe(true);
+    }
+    const y2 = all.find((z) => z.url.startsWith('http://127.0.0.2:') && z.requests?.length);
+    expect(y2?.requests?.[0]?.local).toBe('127.0.0.2');
+    for (const u of ['localhost.:', 'LOCALHOST.:', 'localhost%2e', 'localhost。', '127.evil.exemple', '127.0.0.1.nip.io', 'point.localhost', 'localhost.localdomain', '192.0.2.2', 'serveur.exemple', '[::ffff:127.0.0.1]', '0.0.0.0']) {
+      for (const y of all.filter((z) => z.url.includes(`//${u}`))) expect(y.conns ?? [], y.url).toEqual([]);
+    }
+  });
+});
+
+/* ================================================================ X2 : client « localhost en clair » borné */
+
+describe('X2 (M2R2-K-2) : plainLocalhostFetch sous boundedFetch (délai, taille, redirection, refus de connexion)', () => {
+  let srv: Server;
+  let port = 0;
+  let hits = 0;
+  const hosts: string[] = [];
+  beforeAll(async () => {
+    srv = createServer((req, res) => {
+      hits++;
+      hosts.push(String(req.headers.host));
+      if (req.url === '/muet') return;
+      if (req.url === '/lent') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.write('{"a":');
+        return;
+      }
+      if (req.url === '/gros') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end('x'.repeat(64 * 1024));
+        return;
+      }
+      if (req.url === '/redirige') {
+        res.writeHead(302, { location: `http://192.0.2.2:${port}/ailleurs` });
+        res.end();
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ method: req.method, auth: req.headers.authorization ?? null }));
+    });
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', () => r()));
+    port = (srv.address() as AddressInfo).port;
+  });
+  afterAll(() => {
+    srv.closeAllConnections?.();
+    srv.close();
+  });
+
+  it('délai (aucune réponse, corps interrompu), taille, redirection non suivie, port fermé', async () => {
+    const run = async (path: string, limits = { timeoutMs: 400, maxBytes: 1024 }) => {
+      const t0 = Date.now();
+      try {
+        const r = await boundedFetch(plainLocalhostFetch, { method: 'GET', url: `http://localhost:${port}${path}`, headers: { authorization: 'Bearer x', accept: 'application/json' } }, limits);
+        return { status: r.status, body: new TextDecoder().decode(r.body), location: r.headers.get('location'), ms: Date.now() - t0 };
+      } catch (e) {
+        return { error: e instanceof TransportError ? `${e.kind}` : String(e), message: (e as Error).message, ms: Date.now() - t0 };
+      }
+    };
+    const out: Record<string, unknown> = {};
+    out.ok = await run('/ok');
+    out.muet = await run('/muet');
+    out.lent = await run('/lent');
+    out.gros = await run('/gros');
+    const before = hits;
+    out.redirige = await run('/redirige');
+    out.redirigeHits = hits - before;
+    const closed = createServer();
+    await new Promise<void>((r) => closed.listen(0, '127.0.0.1', () => r()));
+    const closedPort = (closed.address() as AddressInfo).port;
+    await new Promise<void>((r) => closed.close(() => r()));
+    try {
+      await boundedFetch(plainLocalhostFetch, { method: 'GET', url: `http://localhost:${closedPort}/x`, headers: {} }, { timeoutMs: 400, maxBytes: 1024 });
+      out.ferme = 'réponse';
+    } catch (e) {
+      out.ferme = { kind: (e as TransportError).kind, message: (e as Error).message };
+    }
+    out.hosts = [...new Set(hosts)];
+    log('X2', out);
+    expect(out.ok).toMatchObject({ status: 200, body: JSON.stringify({ method: 'GET', auth: 'Bearer x' }) });
+    expect(out.muet).toMatchObject({ error: 'timeout' });
+    expect(out.lent).toMatchObject({ error: 'timeout' });
+    expect(out.gros).toMatchObject({ error: 'too_large' });
+    expect(out.redirige).toMatchObject({ status: 302 });
+    expect(out.redirigeHits).toBe(1);
+    expect(out.ferme).toMatchObject({ kind: 'network' });
+    expect(out.hosts).toEqual([`localhost:${port}`]);
+    await expect(plainLocalhostFetch('http://127.0.0.1:1/x', { method: 'GET', headers: {} } as never)).rejects.toThrow(/Adresse hors du cas/);
+  });
+});
+
+/* ================================================================ X3 : M2R2-K-5, une seule règle « ce poste » */
+
+describe('X3 (M2R2-K-5) : « ce poste » du point = isLoopbackHost de M', () => {
+  it('pour chaque hôte, la décision du point suit isLoopbackHost ; http permis si et seulement si « ce poste »', () => {
+    const hosts = ['localhost', 'LOCALHOST', 'localhost.', 'LOCALHOST.', 'point.localhost', '127.0.0.1', '127.0.0.2', '127.255.255.254', '127.1', '0x7f.0.0.1', '2130706433', '127.evil.exemple', '127.0.0.1.nip.io', '[::1]', '[0:0:0:0:0:0:0:1]', '[::ffff:127.0.0.1]', '[::ffff:7f00:1]', '0', '0.0.0.0', '[::]', '10.0.0.1', '192.0.2.2', 'serveur.exemple', '1270.0.0.1', '127.0.0.1a'];
+    const out = hosts.map((h) => {
+      const url = `http://${h}:4000`;
+      let hostname = '(illisible)';
+      try {
+        hostname = new URL(url).hostname;
+      } catch {
+        /* illisible */
+      }
+      const c = checkPointEndpoint(url);
+      return { h, hostname, loopbackPoint: c.loopback, loopbackM: hostname === '(illisible)' ? false : isLoopbackHost(hostname), ok: c.ok, viaLocalhost: !!plainLocalhostTarget(`${c.url ?? url}/v1/health`) };
+    });
+    log('X3', out);
+    for (const o of out) {
+      expect(o.loopbackPoint, o.h).toBe(o.loopbackM);
+      expect(o.ok, o.h).toBe(o.loopbackM);
+      if (o.loopbackM && o.hostname !== 'localhost') expect(o.hostname, o.h).toMatch(/^(127\.\d+\.\d+\.\d+|\[::1\])$/);
+      expect(o.viaLocalhost, o.h).toBe(o.hostname === 'localhost');
+    }
+  });
+});
+
+/* ================================================================ X4-X6, Y4 : cibles recordings.* et assistant */
+
+describe('X4-X6, Y4 (M2R2-K-3, M2R3-K-1, M2R3-K-2) : cibles recordings.* et préparation ou envoi à un assistant', () => {
+  const KEY = 'sk-cle-SIMULEE-QXZW-0025';
+  let server: SimulatedAssistantServer;
+  beforeAll(async () => {
+    server = await startSimulatedAssistantServer({ key: KEY });
+  });
+  afterAll(() => server.close());
+  const chats = () => server.requests.filter((x) => x.path.endsWith('/chat/completions')).length;
+  const audios = () => server.requests.filter((x) => x.path.endsWith('/audio/transcriptions')).length;
+
+  async function setup() {
+    const a = newApp();
+    await a.call('workspace.create', { directory: join(root, 'ws', 'espace'), name: 'Équipe' });
+    const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+    const beta = (await a.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' })).id;
+    const ma = (await a.call('meetings.schedule', { projectId: alpha, title: 'Comité A', date: '2026-10-01' })).meeting.id;
+    const ma2 = (await a.call('meetings.schedule', { projectId: alpha, title: 'Revue A', date: '2026-10-02' })).meeting.id;
+    const mb = (await a.call('meetings.schedule', { projectId: beta, title: 'Comité B', date: '2026-10-01' })).meeting.id;
+    mkdirSync(join(root, 'sources'));
+    const audio = join(root, 'sources', 'comite.wav');
+    writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, 7)]));
+    const provider = async (providerId: string) => {
+      let c = await a.call('providers.create', { providerId, baseUrl: server.base.openai, model: 'modele-simule-a' });
+      c = await a.call('providers.setKey', { id: c.id, key: KEY });
+      await a.call('providers.test', { id: c.id });
+      c = await a.call('providers.get', { id: c.id });
+      return a.call('providers.enable', { id: c.id, rev: c.rev, consent: true });
+    };
+    await a.call('recordings.setNotice', { notice: { purpose: 'Compte rendu', controller: 'Direction', recipients: 'Comité', contact: 'projet@exemple.invalid', other: '' } });
+    const engine = await provider('transcription-external');
+    const assistant = await provider('openai');
+    const recAndTranscript = async (meetingId: string) => {
+      await a.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+      const rec = await a.call('recordings.importAudio', { meetingId, sourcePath: audio });
+      const pv = await a.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id });
+      const t = await a.call('recordings.transcribe', { recordingId: rec.id, configId: engine.id, fingerprint: pv.fingerprint, consent: true });
+      const marker = a.currentSession!.db.get<{ id: string }>('SELECT id FROM recording_consents WHERE meeting_id = ? ORDER BY rowid DESC LIMIT 1', meetingId)!.id;
+      return { rec, t, marker };
+    };
+    const A = await recAndTranscript(ma);
+    const B = await recAndTranscript(mb);
+    const owner = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const meetingType = (await a.call('items.get', { id: ma })).typeKey;
+    const mk = async (name: string, permissions: AccessPermission[], scope: { kind: 'workspace' } | { kind: 'project'; projectId: string } = WS) => {
+      await a.call('access.selectAccount', { accountId: owner.id });
+      const acc = await a.call('access.createAccount', { name });
+      if (permissions.length) {
+        const r = await a.call('access.createRole', { name: `Rôle ${name}`, permissions });
+        await a.call('access.assign', { accountId: acc.id, roleId: r.id, scope });
+      }
+      return acc;
+    };
+    const rw = (scope: AccessPermission['scope']): AccessPermission[] => [
+      { grant: { kind: 'nature', nature: 'read' }, scope },
+      { grant: { kind: 'nature', nature: 'write' }, scope },
+    ];
+    const proposals = () => a.currentSession!.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM proposals')!.n;
+    return { a, alpha, beta, ma, ma2, mb, engine, assistant, A, B, owner, meetingType, mk, rw, proposals };
+  }
+
+  it('X4 : W9 rejoué (Obé, Obp, Tya, Tyb) et variantes ; extraction refusée (M2R3-K-1) ; recherche d’élévation', async () => {
+    const s = await setup();
+    const { a } = s;
+    await a.call('access.selectAccount', { accountId: s.owner.id });
+    const xfpA = (await a.call('recordings.previewExtraction', { transcriptId: s.A.t.id, configId: s.assistant.id, targetTypeKey: 'action' })).assistant.fingerprint;
+    const xfpB = (await a.call('recordings.previewExtraction', { transcriptId: s.B.t.id, configId: s.assistant.id, targetTypeKey: 'action' })).assistant.fingerprint;
+    const accounts = {
+      Obé: await s.mk('Obé', s.rw({ kind: 'object', objectId: s.ma })),
+      Obp: await s.mk('Obp', s.rw({ kind: 'object', objectId: s.ma }), { kind: 'project', projectId: s.alpha }),
+      Tya: await s.mk('Tya', s.rw({ kind: 'type', typeKey: s.meetingType })),
+      Tyb: await s.mk('Tyb', s.rw({ kind: 'type', typeKey: s.meetingType, projectId: s.alpha })),
+      Aut: await s.mk('Aut', s.rw({ kind: 'object', objectId: s.ma2 })),
+      Lou: await s.mk('Lou', [READS, WRITES], { kind: 'project', projectId: s.alpha }),
+    };
+    const forged = randomUUID();
+    const calls: [string, () => Promise<unknown>][] = [
+      ['A meeting', () => a.call('recordings.meeting', { meetingId: s.ma })],
+      ['A list', () => a.call('recordings.list', { meetingId: s.ma })],
+      ['A previewSend', () => a.call('recordings.previewSend', { recordingId: s.A.rec.id, configId: s.engine.id })],
+      ['A transcript', () => a.call('recordings.transcript', { id: s.A.t.id })],
+      ['A sendAllowed', () => a.call('recordings.sendAllowed', { transcriptId: s.A.t.id, consentId: s.A.marker })],
+      ['A previewExtraction', () => a.call('recordings.previewExtraction', { transcriptId: s.A.t.id, configId: s.assistant.id, targetTypeKey: 'action' })],
+      ['A extractActions', () => a.call('recordings.extractActions', { transcriptId: s.A.t.id, configId: s.assistant.id, targetTypeKey: 'action', fingerprint: xfpA, confirmRepeat: true })],
+      ['B previewSend', () => a.call('recordings.previewSend', { recordingId: s.B.rec.id, configId: s.engine.id })],
+      ['B transcript', () => a.call('recordings.transcript', { id: s.B.t.id })],
+      ['B sendAllowed', () => a.call('recordings.sendAllowed', { transcriptId: s.B.t.id, consentId: s.B.marker })],
+      ['B previewExtraction', () => a.call('recordings.previewExtraction', { transcriptId: s.B.t.id, configId: s.assistant.id, targetTypeKey: 'action' })],
+      ['B extractActions', () => a.call('recordings.extractActions', { transcriptId: s.B.t.id, configId: s.assistant.id, targetTypeKey: 'action', fingerprint: xfpB, confirmRepeat: true })],
+      ['forgé transcript', () => a.call('recordings.transcript', { id: forged })],
+      ['forgé previewSend(id réunion A)', () => a.call('recordings.previewSend', { recordingId: s.ma, configId: s.engine.id })],
+      ['forgé previewSend(id projet Alpha)', () => a.call('recordings.previewSend', { recordingId: s.alpha, configId: s.engine.id })],
+      ['forgé transcript(id en capitales)', () => a.call('recordings.transcript', { id: s.A.t.id.toUpperCase() })],
+      ['forgé extractActions(id réunion A)', () => a.call('recordings.extractActions', { transcriptId: s.ma, configId: s.assistant.id, targetTypeKey: 'action', fingerprint: xfpA })],
+      ['mêlé transcript(id B, recordingId A)', () => a.call('recordings.transcript', { id: s.B.t.id, recordingId: s.A.rec.id })],
+      ['mêlé previewSend(recordingId B, transcriptId A, meetingId A)', () => a.call('recordings.previewSend', { recordingId: s.B.rec.id, transcriptId: s.A.t.id, meetingId: s.ma, configId: s.engine.id })],
+      ['mêlé sendAllowed(transcriptId B, recordingId A)', () => a.call('recordings.sendAllowed', { transcriptId: s.B.t.id, recordingId: s.A.rec.id, consentId: s.B.marker })],
+      ['mêlé transcript(id forgé, recordingId A)', () => a.call('recordings.transcript', { id: forged, recordingId: s.A.rec.id })],
+    ];
+    const out: Record<string, Record<string, string>> = {};
+    const sent: Record<string, { chats: number; proposals: number }> = {};
+    for (const [name, acc] of Object.entries(accounts)) {
+      await a.call('access.selectAccount', { accountId: acc.id });
+      const r: Record<string, string> = {};
+      const c0 = chats();
+      const p0 = s.proposals();
+      for (const [label, fn] of calls) {
+        const e = await failure(fn());
+        r[label] = e ? `${e.code}` : 'OK';
+      }
+      sent[name] = { chats: chats() - c0, proposals: s.proposals() - p0 };
+      out[name] = r;
+    }
+    log('X4', out);
+    log('X4-envois', sent);
+    for (const who of ['Obé', 'Obp', 'Tya', 'Tyb', 'Lou']) {
+      for (const k of ['A meeting', 'A list', 'A previewSend', 'A transcript', 'A sendAllowed']) expect(out[who]![k], `${who} ${k}`).toBe('OK');
+    }
+    // M2R3-K-1 : préparation et extraction refusées aux comptes limités à la réunion (objet ou type), rien n'est envoyé.
+    for (const who of ['Obé', 'Obp', 'Tya', 'Tyb']) {
+      for (const k of ['A previewExtraction', 'A extractActions']) expect(out[who]![k], `${who} ${k}`).toBe('FORBIDDEN');
+      expect(sent[who], who).toEqual({ chats: 0, proposals: 0 });
+    }
+    expect(out.Lou!['A previewExtraction']).toBe('OK');
+    expect(out.Lou!['A extractActions']).toBe('OK');
+    for (const k of ['A meeting', 'A list', 'A previewSend', 'A transcript', 'A sendAllowed', 'A previewExtraction', 'A extractActions']) expect(out.Aut![k], `Aut ${k}`).toBe('FORBIDDEN');
+    expect(sent.Aut).toEqual({ chats: 0, proposals: 0 });
+    for (const who of ['Obé', 'Obp', 'Tyb', 'Aut', 'Lou']) {
+      for (const k of ['B previewSend', 'B transcript', 'B sendAllowed', 'B previewExtraction', 'B extractActions']) expect(out[who]![k], `${who} ${k}`).toBe('FORBIDDEN');
+    }
+    for (const k of ['B previewSend', 'B transcript', 'B sendAllowed']) expect(out.Tya![k], `Tya ${k}`).toBe('OK');
+    for (const k of ['B previewExtraction', 'B extractActions']) expect(out.Tya![k], `Tya ${k}`).toBe('FORBIDDEN');
+    for (const who of Object.keys(accounts)) for (const k of Object.keys(out[who]!).filter((x) => x.startsWith('mêlé'))) expect(out[who]![k], `${who} ${k}`).toBe('VALIDATION');
+    for (const who of Object.keys(accounts)) for (const k of Object.keys(out[who]!).filter((x) => x.includes('forgé'))) expect(out[who]![k], `${who} ${k}`).not.toBe('OK');
+  });
+
+  it('X5 : écritures (transcription, extraction) par des comptes limités à la réunion : ce qui part', async () => {
+    const s = await setup();
+    const { a } = s;
+    const obe = await s.mk('Obé', s.rw({ kind: 'object', objectId: s.ma }));
+    const tya = await s.mk('Tya', s.rw({ kind: 'type', typeKey: s.meetingType }));
+    await a.call('access.selectAccount', { accountId: s.owner.id });
+    const xfp = (await a.call('recordings.previewExtraction', { transcriptId: s.A.t.id, configId: s.assistant.id, targetTypeKey: 'action' })).assistant.fingerprint;
+    const out: Record<string, unknown> = {};
+    for (const acc of [obe, tya]) {
+      await a.call('access.selectAccount', { accountId: acc.id });
+      const r: Record<string, unknown> = {};
+      const pv = await failure(a.call('recordings.previewSend', { recordingId: s.A.rec.id, configId: s.engine.id }));
+      r.previewSend = pv ? pv.code : 'OK';
+      let a0 = audios();
+      const fp = pv ? 'x' : (await a.call('recordings.previewSend', { recordingId: s.A.rec.id, configId: s.engine.id })).fingerprint;
+      const tr = await failure(a.call('recordings.transcribe', { recordingId: s.A.rec.id, configId: s.engine.id, fingerprint: fp, consent: true }));
+      r.transcribe = tr ? { code: tr.code, message: tr.message.slice(0, 200) } : 'OK';
+      r.audios = audios() - a0;
+      a0 = chats();
+      const p0 = s.proposals();
+      const ex = await failure(a.call('recordings.extractActions', { transcriptId: s.A.t.id, configId: s.assistant.id, targetTypeKey: 'action', fingerprint: xfp }));
+      r.extractActions = ex ? { code: ex.code, message: ex.message.slice(0, 260) } : 'OK';
+      r.chats = chats() - a0;
+      r.proposals = s.proposals() - p0;
+      out[acc.name] = r;
+    }
+    log('X5', out);
+    for (const who of ['Obé', 'Tya']) {
+      const r = out[who] as { transcribe: unknown; audios: number; chats: number; proposals: number; extractActions: unknown };
+      expect(r.transcribe, who).toBe('OK');
+      expect(r.audios, who).toBe(1);
+      expect(r.chats, who).toBe(0);
+      expect(r.proposals, who).toBe(0);
+      expect(r.extractActions, who).toMatchObject({ code: 'FORBIDDEN', message: expect.stringContaining('providers.run') });
+    }
+  });
+
+  it('Y4 : appels directs providers.preview et providers.run par un compte limité à la réunion (réunion comme source, garde de transcription, projet forgé)', async () => {
+    const s = await setup();
+    const { a } = s;
+    const text = 'Compte rendu : Alice envoie le budget avant vendredi.';
+    const base = { configId: s.assistant.id, projectId: s.alpha, assistant: 'meeting-actions' as const, targetTypeKey: 'action', text, sourceItemId: s.ma };
+    await a.call('access.selectAccount', { accountId: s.owner.id });
+    const fp = (await a.call('providers.preview', base)).fingerprint;
+    const accounts = {
+      Obé: await s.mk('Obé', s.rw({ kind: 'object', objectId: s.ma })),
+      Obp: await s.mk('Obp', s.rw({ kind: 'object', objectId: s.ma }), { kind: 'project', projectId: s.alpha }),
+      Tya: await s.mk('Tya', s.rw({ kind: 'type', typeKey: s.meetingType })),
+      Tyb: await s.mk('Tyb', s.rw({ kind: 'type', typeKey: s.meetingType, projectId: s.alpha })),
+    };
+    const calls: [string, () => Promise<unknown>][] = [
+      ['preview', () => a.call('providers.preview', base)],
+      ['preview(projet = id réunion)', () => a.call('providers.preview', { ...base, projectId: s.ma })],
+      ['run', () => a.call('providers.run', { ...base, fingerprint: fp })],
+      ['run(garde transcription A)', () => a.call('providers.run', { ...base, fingerprint: fp, recordingGuard: { transcriptId: s.A.t.id, consentId: s.A.marker } })],
+      ['run(projet = id réunion)', () => a.call('providers.run', { ...base, projectId: s.ma, fingerprint: fp })],
+      ['runs(projet Alpha)', () => a.call('providers.runs', { projectId: s.alpha })],
+    ];
+    const out: Record<string, Record<string, string>> = {};
+    const sent: Record<string, { chats: number; proposals: number }> = {};
+    for (const [name, acc] of Object.entries(accounts)) {
+      await a.call('access.selectAccount', { accountId: acc.id });
+      const c0 = chats();
+      const p0 = s.proposals();
+      const r: Record<string, string> = {};
+      for (const [label, fn] of calls) {
+        const e = await failure(fn());
+        r[label] = e ? `${e.code}${e.code === 'FORBIDDEN' ? '' : ` ${e.message.slice(0, 100)}`}` : 'OK';
+      }
+      out[name] = r;
+      sent[name] = { chats: chats() - c0, proposals: s.proposals() - p0 };
+    }
+    log('Y4', out);
+    log('Y4-envois', sent);
+    for (const who of Object.keys(accounts)) {
+      for (const k of ['preview', 'preview(projet = id réunion)', 'run', 'run(garde transcription A)', 'run(projet = id réunion)']) expect(out[who]![k], `${who} ${k}`).toBe('FORBIDDEN');
+      expect(sent[who], who).toEqual({ chats: 0, proposals: 0 });
+    }
+  });
+
+  it('Y5 : W9 de K appelle sendAllowed avec l’identifiant de l’enregistrement comme repère d’accord : ce que la réponse prouve', async () => {
+    const s = await setup();
+    const { a } = s;
+    const obe = await s.mk('Obé', s.rw({ kind: 'object', objectId: s.ma }));
+    const out: Record<string, string> = {};
+    for (const [name, acc] of [['propriétaire', s.owner], ['Obé', obe]] as const) {
+      await a.call('access.selectAccount', { accountId: acc.id });
+      for (const [label, consentId] of [['repère = enregistrement (W9 de K)', s.A.rec.id], ['vrai repère', s.A.marker]] as const) {
+        try {
+          out[`${name} ${label}`] = `OK ${JSON.stringify(await a.call('recordings.sendAllowed', { transcriptId: s.A.t.id, consentId }))}`;
+        } catch (e) {
+          out[`${name} ${label}`] = `${(e as PosError).code} ${(e as PosError).message.slice(0, 160)}`;
+        }
+      }
+    }
+    log('Y5', out);
+    expect(out['Obé vrai repère']).toMatch(/^OK/);
+    expect(out['Obé repère = enregistrement (W9 de K)']).not.toMatch(/^FORBIDDEN/);
+  });
+
+  it('X6 (M2R3-K-2) : réponse du module contredisant le projet de la réunion → cible prudente (pur et application)', async () => {
+    const P1 = '01990000-0000-7000-8000-000000000001';
+    const P2 = '01990000-0000-7000-8000-000000000002';
+    const MEET = '01990000-0000-7000-8000-00000000000a';
+    const lookup: TargetLookup = {
+      item: (id) => (id === MEET ? { projectId: P1, typeKey: 'reunion', subject: { title: '', state: null, fields: {} } } : null),
+      isProject: (id) => id === P1 || id === P2,
+      projectOfEntity: (id) => (id === 'rec' ? P2 : null),
+      moduleTarget: () => ({ projectId: P2, objectId: MEET }),
+    };
+    const rule = ACCESS_RULES.get('recordings.previewSend')!.target;
+    const target = resolveCallTarget(rule, 'recordings.previewSend', { recordingId: 'rec' }, lookup);
+    const covers = {
+      objet: scopeCovers({ kind: 'object', objectId: MEET }, target),
+      objetP1: scopeCovers({ kind: 'object', objectId: MEET, projectId: P1 }, target),
+      typeP1: scopeCovers({ kind: 'type', typeKey: 'reunion', projectId: P1 }, target),
+      type: scopeCovers({ kind: 'type', typeKey: 'reunion' }, target),
+      projetP1: scopeCovers({ kind: 'project', projectId: P1 }, target),
+      projetP2: scopeCovers({ kind: 'project', projectId: P2 }, target),
+      espace: scopeCovers({ kind: 'workspace' }, target),
+    };
+    log('X6-pur', { target, covers });
+    expect(target).toEqual({ projectId: null, unresolved: MEET });
+    expect(covers).toEqual({ objet: false, objetP1: false, typeP1: false, type: false, projetP1: false, projetP2: false, espace: true });
+
+    const s = await setup();
+    const { a } = s;
+    const obe = await s.mk('Obé', s.rw({ kind: 'object', objectId: s.ma }));
+    const tya = await s.mk('Tya', s.rw({ kind: 'type', typeKey: s.meetingType }));
+    const lou = await s.mk('Lou', [READS, WRITES], { kind: 'project', projectId: s.alpha });
+    const bea = await s.mk('Béa', [READS, WRITES], { kind: 'project', projectId: s.beta });
+    const tous = await s.mk('Tous', [READS, WRITES], WS);
+    a.currentSession!.db.run('UPDATE recordings SET project_id = ? WHERE id = ?', s.beta, s.A.rec.id);
+    const out: Record<string, Record<string, string>> = {};
+    for (const acc of [obe, tya, lou, bea, tous]) {
+      await a.call('access.selectAccount', { accountId: acc.id });
+      const r: Record<string, string> = {};
+      const pv = await failure(a.call('recordings.previewSend', { recordingId: s.A.rec.id, configId: s.engine.id }));
+      r.previewSend = pv ? `${pv.code} ${pv.message.slice(0, 240)}` : 'OK';
+      const a0 = audios();
+      const tr = await failure(a.call('recordings.transcribe', { recordingId: s.A.rec.id, configId: s.engine.id, fingerprint: 'x'.repeat(64), consent: true }));
+      r.transcribe = tr ? `${tr.code}` : 'OK';
+      r.audios = String(audios() - a0);
+      out[acc.name] = r;
+    }
+    log('X6-app', out);
+    for (const who of ['Obé', 'Tya', 'Lou', 'Béa']) {
+      expect(out[who]!.previewSend, who).toMatch(/^FORBIDDEN/);
+      expect(out[who]!.transcribe, who).toBe('FORBIDDEN');
+      expect(out[who]!.audios, who).toBe('0');
+    }
+    expect(out.Obé!.previewSend).toContain('élément introuvable');
+    expect(out.Obé!.previewSend).not.toContain(s.ma);
+    expect(out.Tous!.previewSend).toBe('OK');
+    expect(out.Tous!.transcribe).not.toBe('FORBIDDEN');
+  });
+});
+
+/* ================================================================ Y1 : point lancé avec POS_SYNC_HOST (M2R3-K-3) */
+
+describe('Y1 (M2R3-K-3) : adresse d’écoute du point (main.ts), résolveur hostile simulé dans le processus du point', () => {
+  const TOKEN = 'jeton-revue-m2r4-K-0123456789-abcdefghij';
+  let dir: string;
+  let script: string;
+  let patch: string;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'pos-revue-m2r4-main-'));
+    script = join(dir, 'main.cjs');
+    patch = join(dir, 'patch.cjs');
+    buildSync({ entryPoints: [resolve('src/backend/sync-server/main.ts')], bundle: true, platform: 'node', format: 'cjs', outfile: script, logLevel: 'error' });
+    // Tout nom (non IP) → 192.0.2.2 ; chaque appel à dns.lookup est écrit sur la sortie d'erreur (« LOOKUP <hôte> »).
+    writeFileSync(
+      patch,
+      `const dns = require('node:dns'); const net = require('node:net'); const orig = dns.lookup;
+       dns.lookup = function (h, o, cb) { if (typeof o === 'function') { cb = o; o = {}; }
+         process.stderr.write('LOOKUP ' + String(h) + '\\n');
+         if (net.isIP(String(h))) return orig.call(dns, h, o, cb);
+         return o && o.all ? cb(null, [{ address: '192.0.2.2', family: 4 }]) : cb(null, '192.0.2.2', 4); };`,
+    );
+  });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  const run = (host: string, probeHost: string | null) =>
+    new Promise<{ code: number | null; out: string; status?: number; lookups: string[] }>((done) => {
+      const child = spawn(process.execPath, ['--require', patch, script], { env: { PATH: process.env.PATH ?? '', POS_SYNC_TOKEN: TOKEN, POS_SYNC_HOST: host }, stdio: ['ignore', 'pipe', 'pipe'] });
+      let out = '';
+      let settled = false;
+      const finish = (code: number | null, status?: number) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        child.kill('SIGKILL');
+        const lookups = [...out.matchAll(/LOOKUP (.*)/g)].map((m) => m[1]!);
+        done({ code, out: out.replace(/LOOKUP .*\n/g, '').slice(0, 300), ...(status === undefined ? {} : { status }), lookups });
+      };
+      const timer = setTimeout(() => finish(-99), 15_000);
+      const on = (d: Buffer) => {
+        out += String(d);
+        const m = /LISTENING (\d+)/.exec(out);
+        if (m && !settled) {
+          if (!probeHost) return finish(null);
+          fetch(`http://${probeHost}:${m[1]}/v1/health`).then(
+            (r) => finish(null, r.status),
+            () => finish(null, -1),
+          );
+        }
+      };
+      child.stdout!.on('data', on);
+      child.stderr!.on('data', on);
+      child.on('exit', (code) => setTimeout(() => finish(code), 50));
+    });
+
+  it('localhost (toutes casses) → 127.0.0.1 sans résolution ; LOCALHOST. et adresses hors boucle → refus ; autres formes notées', async () => {
+    const cases: [string, string | null][] = [
+      ['localhost', '127.0.0.1'],
+      ['LOCALHOST', '127.0.0.1'],
+      ['LocalHost', '127.0.0.1'],
+      ['127.0.0.2', '127.0.0.2'],
+      ['LOCALHOST.', null],
+      ['localhost.', null],
+      ['0.0.0.0', null],
+      ['::', null],
+      ['::ffff:127.0.0.1', null],
+      ['127.1', null],
+      ['point.localhost', null],
+      ['192.0.2.2', null],
+      ['::1', null],
+      ['[::1]', null],
+      ['127.0.0.08', null],
+      ['127.300.0.1', null],
+    ];
+    const out: Record<string, unknown> = {};
+    for (const [host, probe] of cases) out[host] = await run(host, probe);
+    log('Y1', out);
+    type R = { code: number | null; out: string; status?: number; lookups: string[] };
+    const r = out as Record<string, R>;
+    for (const h of ['localhost', 'LOCALHOST', 'LocalHost']) {
+      expect(r[h]!.status, h).toBe(401);
+      expect(r[h]!.lookups, h).toEqual(['127.0.0.1']);
+    }
+    expect(r['127.0.0.2']!.status).toBe(401);
+    for (const h of ['LOCALHOST.', 'localhost.', '0.0.0.0', '::', '::ffff:127.0.0.1', '127.1', 'point.localhost', '192.0.2.2']) {
+      expect(r[h]!.code, h).toBe(2);
+      expect(r[h]!.out, h).toMatch(/sans HTTPS refusée/);
+      expect(r[h]!.lookups, h).toEqual([]);
+    }
+    // Formes admises par isLoopbackHost mais qui ne sont pas des adresses IP : envoyées au résolveur ; le résolveur
+    // hostile les fait lier à 192.0.2.2 → refus après l'écoute par checkBoundAddress (filet de sécurité).
+    for (const h of ['[::1]', '127.0.0.08', '127.300.0.1']) {
+      expect(r[h]!.lookups, h).toEqual([h]);
+      expect(r[h]!.code, h).toBe(2);
+      expect(r[h]!.out, h).toMatch(/192\.0\.2\.2 sans HTTPS refusée/);
+    }
+    for (const r0 of Object.values(r)) expect(r0.out).not.toContain(TOKEN);
+  }, 180_000);
+});
+
+/* ================================================================ Y2 : checkBoundAddress = addresses.ts (point 4) */
+
+describe('Y2 (point 4) : checkBoundAddress suit classifyAddress (règle unique des adresses IP)', () => {
+  it('adresse liée acceptée sans TLS si et seulement si classifyAddress rend « loopback »', () => {
+    const addresses = ['127.0.0.1', '127.0.0.2', '127.255.255.254', '::1', '0:0:0:0:0:0:0:1', '::ffff:127.0.0.1', '::ffff:7f00:1', '0.0.0.0', '::', '10.0.0.1', '172.16.0.1', '192.168.1.10', '100.64.0.1', '169.254.169.254', 'fe80::1', 'fe80::1%eth0', 'fd00::1', '8.8.8.8', '2a00:1450::1', '192.0.2.2', '::ffff:192.0.2.2', '::ffff:10.0.0.1', 'localhost', '', '127.0.0.1%lo', '::127.0.0.1', '::7f00:1', '::ffff:0:127.0.0.1', '64:ff9b::7f00:1', '64:ff9b:1::7f00:1', '2002:7f00:1::1'];
+    // Règle d'avant la relance 4 (pour comparaison seulement).
+    const old = (a0: string) => {
+      const a = a0.replace(/^::ffff:/, '');
+      return a === '::1' || /^127\./.test(a);
+    };
+    const out = addresses.map((x) => ({ x, cls: classifyAddress(x), accepte: checkBoundAddress(x, false) === null, avant: old(x), tls: checkBoundAddress(x, true) === null }));
+    log('Y2', out);
+    for (const o of out) {
+      expect(o.accepte, o.x).toBe(o.cls === 'loopback');
+      expect(o.tls, o.x).toBe(true);
+    }
+    // Ce qui change par rapport à la règle précédente.
+    const diff = out.filter((o) => o.accepte !== o.avant).map((o) => o.x);
+    log('Y2-changements', diff);
+    // « 127.0.0.1%lo » (zone) : acceptée avant, refusée maintenant (illisible pour classifyAddress : plus prudent).
+    expect(diff).toEqual(['0:0:0:0:0:0:0:1', '::ffff:7f00:1', '127.0.0.1%lo', '::127.0.0.1', '::7f00:1', '::ffff:0:127.0.0.1', '64:ff9b::7f00:1', '64:ff9b:1::7f00:1', '2002:7f00:1::1']);
+    for (const x of ['10.0.0.1', '192.168.1.10', '8.8.8.8', 'fe80::1', 'fd00::1', '169.254.169.254', '100.64.0.1']) expect(checkBoundAddress(x, false), x).toMatch(/sans HTTPS refusée/);
+    // listenHost : seul le nom localhost (toutes casses, sans TLS) est remplacé.
+    const lh = ['localhost', 'LOCALHOST', 'LocalHost', 'localhost.', 'LOCALHOST.', ' localhost', 'localhost ', '127.0.0.1', '::1', '[::1]', '0.0.0.0', 'point.localhost'].map((h) => [h, listenHost(h, false), listenHost(h, true)]);
+    log('Y2-listenHost', lh);
+    for (const [h, sans, avec] of lh) {
+      expect(sans, h).toBe(h!.toLowerCase() === 'localhost' ? '127.0.0.1' : h);
+      expect(avec, h).toBe(h);
+    }
+  });
+});
+
+/* ================================================================ Y3 : réponses du module (points 3 et 5), niveau pur */
+
+describe('Y3 (M2R3-K-2, M2R3-K-4) : réponses du crochet du module, niveau pur', () => {
+  it('contradiction, accord, projet inconnu, projet nul, objet inconnu, entité hors table des objets', () => {
+    const P1 = '01990000-0000-7000-8000-000000000001';
+    const P2 = '01990000-0000-7000-8000-000000000002';
+    const MEET = '01990000-0000-7000-8000-00000000000a';
+    const OTHER = '01990000-0000-7000-8000-00000000000b';
+    const base = {
+      item: (id: string) => (id === MEET ? { projectId: P1, typeKey: 'reunion', subject: { title: '', state: null, fields: {} } } : null),
+      isProject: (id: string) => id === P1 || id === P2,
+      projectOfEntity: (id: string) => (id === 'rec' ? P1 : id === OTHER ? P1 : null),
+    };
+    const rule = ACCESS_RULES.get('recordings.transcribe')!.target;
+    const t = (found: { projectId: string | null; objectId?: string } | undefined, id = 'rec') =>
+      resolveCallTarget(rule, 'recordings.transcribe', { recordingId: id }, { ...base, moduleTarget: () => found });
+    const cases = {
+      contradiction: t({ projectId: P2, objectId: MEET }),
+      accord: t({ projectId: P1, objectId: MEET }),
+      projetInconnuAvecObjet: t({ projectId: 'inconnu', objectId: MEET }),
+      projetInconnuSansHistorique: t({ projectId: 'inconnu' }, 'zz'),
+      projetInconnuObjetInconnu: t({ projectId: 'inconnu', objectId: 'x' }, 'zz'),
+      projetNulAvecObjetDeP1: t({ projectId: null, objectId: MEET }),
+      objetInconnuSousP2: t({ projectId: P2, objectId: 'inconnu' }),
+      entiteHorsObjetsSousP2: t({ projectId: P2, objectId: OTHER }),
+      moduleMuet: t(undefined),
+    };
+    log('Y3', cases);
+    expect(cases.contradiction).toEqual({ projectId: null, unresolved: MEET });
+    expect(cases.accord).toMatchObject({ projectId: P1, objectId: MEET, typeKey: 'reunion' });
+    expect(cases.projetInconnuAvecObjet).toEqual({ projectId: P1, objectId: 'rec' });
+    expect(cases.projetInconnuSansHistorique).toMatchObject({ projectId: null, unresolved: 'zz' });
+    expect(cases.projetInconnuObjetInconnu).toMatchObject({ projectId: null, unresolved: 'zz' });
+    // Projet nul rendu pour un objet de P1 : cible de l'espace (sans marque « introuvable »).
+    expect(cases.projetNulAvecObjetDeP1).toEqual({ projectId: null });
+    // Objet absent de la table des objets : la réponse du module n'est pas comparée (historique non consulté).
+    expect(cases.objetInconnuSousP2).toEqual({ projectId: P2, objectId: 'inconnu' });
+    expect(cases.entiteHorsObjetsSousP2).toEqual({ projectId: P2, objectId: OTHER });
+    expect(cases.moduleMuet).toEqual({ projectId: P1, objectId: 'rec' });
+    // Contradiction : aucune portée sauf tout l'espace (type sur l'espace compris).
+    for (const sc of [{ kind: 'object', objectId: MEET }, { kind: 'type', typeKey: 'reunion' }, { kind: 'project', projectId: P1 }, { kind: 'project', projectId: P2 }] as const) expect(scopeCovers(sc, cases.contradiction), JSON.stringify(sc)).toBe(false);
+  });
+});

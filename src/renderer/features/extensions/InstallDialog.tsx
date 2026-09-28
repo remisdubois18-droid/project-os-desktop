@@ -11,6 +11,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { EMPTY_GRANT, GrantFields, TeamGrantNotice, toGrant, type GrantDraft } from './CodePanel';
+import { grantText } from '../../../core/extensions/permissions';
 import { ACTION_LABELS, ACTION_TONES, FILE_FILTERS, KIND_LABELS, MODE_LABELS, SEVERITY_BANNERS, SEVERITY_LABELS, signatureText } from './labels';
 
 /** Constats qui signalent du code, un script ou du contenu actif (macros…) : NOUVEAU-R-9. */
@@ -128,7 +129,7 @@ function PermissionConsent({
               {r.granted
                 ? ` — déjà accordée : ${inspection.existingGrants
                     .filter((g) => g.permission === r.permission)
-                    .map((g) => g.scopeText)
+                    .map((g) => grantText(g))
                     .join(' ; ')}`
                 : ''}
             </label>
@@ -154,7 +155,7 @@ function PermissionConsent({
           </p>
           {inspection.existingGrants.map((g) => (
             <label key={g.id} className="extension-unsigned">
-              <input type="checkbox" checked={keep.has(g.id)} onChange={(e) => onKeep(g.id, e.target.checked)} /> Reconduire « {g.permission} » — {g.scopeText}
+              <input type="checkbox" checked={keep.has(g.id)} onChange={(e) => onKeep(g.id, e.target.checked)} /> Reconduire « {g.permission} » — {grantText(g)}
             </label>
           ))}
         </div>

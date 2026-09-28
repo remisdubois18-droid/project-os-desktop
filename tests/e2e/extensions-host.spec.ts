@@ -11,7 +11,7 @@
  *   arrêtent le processus ; l'application reste utilisable.
  */
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
@@ -40,6 +40,7 @@ interface Report {
   parallel: { outcome: string; message: string }[];
   sizes: Record<string, { outcome: string; length: number | null; message: string }>;
   choice: Record<string, { outcome: string; message: string; result?: { chosen: boolean; name: string; base64: string; waitedMs: number } | null; ms: number }>;
+  params: { outcome: string; message: string; result?: Record<string, { ok: boolean; code?: string; message?: string }> & { lectures: number } };
   x3: { error?: string; outcome?: string; result?: Record<string, { ok: boolean; code?: string }>; proposals?: { sourceKind: string; status: string }[] };
   sessionFetch: string;
   sessionBlocked: number;
@@ -49,9 +50,11 @@ interface Report {
 const electronBin = resolve('node_modules/electron/dist/electron');
 const securityDir = resolve('tests/security/extensions');
 let bundle = '';
+let bundleDir = '';
 
 test.beforeAll(async () => {
   const dir = mkdtempSync(join(tmpdir(), 'pos-host-harness-'));
+  bundleDir = dir;
   bundle = join(dir, 'main.js');
   await build({
     entryPoints: ['tests/fixtures/extensions/host-harness/main.ts'],
@@ -63,6 +66,11 @@ test.beforeAll(async () => {
     outfile: bundle,
     logLevel: 'warning',
   });
+});
+
+// Dossiers temporaires retirés à la fin de chaque essai (EC-48) : harnais construit ici, dossier de travail dans `runHarness`.
+test.afterAll(() => {
+  if (bundleDir) rmSync(bundleDir, { recursive: true, force: true });
 });
 
 /** Lance le harnais ; `user` : utilisateur non root sous lequel l'exécuter (depuis root). */
@@ -87,6 +95,8 @@ function runHarness(opts: { noSandbox: boolean; user?: string }): Report {
     report = JSON.parse(readFileSync(out, 'utf8')) as Report;
   } catch {
     throw new Error(`Compte rendu absent (statut ${r.status}) :\n${(r.stderr ?? '').slice(-3000)}`);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
   expect(report.fatal, report.fatal).toBeUndefined();
   return report;
@@ -111,6 +121,7 @@ function expectExplicitFailure(report: Report): void {
   expect(report.parallel.every((p) => p.outcome === 'error' && /Exécution impossible/.test(p.message))).toBe(true);
   expect(report.x3.error).toBe('UNSUPPORTED');
   expect(Object.values(report.choice).every((c) => c.outcome === 'error' && /Exécution impossible/.test(c.message))).toBe(true);
+  expect(report.params.outcome).toBe('error');
 }
 
 function expectIsolatedSuite(report: Report): void {
@@ -166,8 +177,20 @@ function expectIsolatedSuite(report: Report): void {
   // Calcul sans fin pendant l'attente : borné à la durée maximale de CALCUL, arrêté avant la fin du choix (30 s).
   const calcul = report.choice.calcul!;
   expect(calcul, JSON.stringify(calcul)).toMatchObject({ outcome: 'limit' });
-  expect(calcul.message).toMatch(/Durée maximale/);
+  expect(calcul.message).toBe('Durée maximale dépassée (10 s, attente du choix non comptée) : processus arrêté.');
   expect(calcul.ms).toBeLessThan(25_000);
+  // M2R1-N-4, M2R2-N-3 : paramètres de ~72 Ko en JSON, accesseur (lu une seule fois : le texte mesuré est celui envoyé)
+  // et nom de capacité démesuré : refus clairs avant l'envoi, exécution terminée normalement.
+  expect(report.params, JSON.stringify(report.params)).toMatchObject({
+    outcome: 'completed',
+    result: {
+      gros: { ok: false, code: 'limit', message: expect.stringContaining('Paramètres trop volumineux') },
+      accesseur: { ok: false, code: 'permission' },
+      lectures: 1,
+      capacite: { ok: false, code: 'malformed', message: expect.stringContaining('Nom de capacité invalide') },
+      suivant: { ok: false, code: 'permission' },
+    },
+  });
   // Taille du résultat : 150 Kio accepté (message de fin borné par sa propre limite), 300 Kio refusé à la limite.
   expect(report.sizes.moyen).toMatchObject({ outcome: 'completed', length: 150 * 1024 });
   expect(report.sizes.gros).toMatchObject({ outcome: 'limit', length: null });
@@ -183,7 +206,8 @@ function expectIsolatedSuite(report: Report): void {
   expect(runs.permissions!.journal.filter((c) => !c.allowed).length).toBe(5);
   // Épuisement : arrêt aux limites.
   expect(runs.boucle).toMatchObject({ outcome: 'limit', result: null });
-  expect(runs.boucle!.message).toMatch(/Durée maximale/);
+  // Message exact (MQ14) : aucune attente décomptée → « (10 s) », sans mention de l'attente.
+  expect(runs.boucle!.message).toBe('Durée maximale dépassée (10 s) : processus arrêté.');
   expect(['limit']).toContain(runs.memoire!.outcome);
   expect(runs.rafale).toMatchObject({ outcome: 'limit', result: null });
   // Retrait pendant l'exécution : processus arrêté, rien ne sort.

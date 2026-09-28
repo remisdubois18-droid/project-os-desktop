@@ -221,6 +221,52 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   l'assemblage pour l'ODT), M2R2-L-4 (plages calculées vérifiées en temps quadratique). **Correction de la
   coordination** : parcours itératif dans le lecteur XLSX commun (M2R2-L-6 ; test qui échoue avec l'ancien code).
   Relance 3 de la mission 2.
+- **N** (relance 2 de la mission 2, tête `25c39f0`) : revue `revues/2026-09-28-moment-C-mission2r2-N.md` : « intégrable
+  avec réserves écrites » ; M2R1-N-1 corrigé (A7 : l'accord « local » ancien est retiré et redemandé ; A8 : rien retiré ;
+  aucun contournement parmi 9 essais) ; M2R1-N-2 à M2R1-N-5 corrigés (paramètres bornés à 48 Kio : 49 152 octets passent,
+  49 153 refusés) ; test E6 stable (20 sur 20) ; parcours non root 2 réussis ; aucun chevauchement ; `npm run verify` vert
+  sur les fusions (1 189 tests, 60 e2e). **Intégré** `360c1af`. Réserves mineures (relance 3) : M2R2-N-1 (trois mutations
+  survivantes, textes du dialogue non testés), M2R2-N-2 (libellé « 10 s de calcul » après une pause), M2R2-N-3 (contrôle
+  avant l'envoi contourné par un accesseur ou un nom de capacité trop long : seule l'extension s'arrête).
+- **M** (relance 4 de la mission 2, tête `422eb77`) : revue `revues/2026-09-28-moment-C-mission2r4-M.md` : « intégrable
+  avec réserves écrites » ; six demandes faites et prouvées (audio supprimé pendant l'envoi : non conservé ; causes
+  exactes ; repère inconnu refusé ; taille réellement envoyée ; test « refus puis nouvel accord » ; jeton refusé pour un
+  autre compte, rien n'est envoyé) ; 31 mutations sur 32 détectées ; 62 essais conformes ; aucun chevauchement ;
+  `npm run verify` vert sur la fusion avec K et N (1 184 tests, 60 e2e). **Intégré** `ac3b764`. Réserves mineures :
+  M2R4-M-1 (message qui accuse « ce compte » quand l'audio a été supprimé entre l'émission et la remise du jeton),
+  M2R4-M-2 (deux libellés testés seulement par la revue).
+- **K** (relance 4 de la mission 2, tête `5a3c5b2`) : revue `revues/2026-09-28-moment-C-mission2r4-K.md` : « intégrable
+  avec réserves écrites » ; six demandes faites et prouvées (limite de l'extraction écrite dans l'ADR-K2, W9 étendu,
+  rien n'est envoyé ni proposé ; point sur `127.0.0.1` pour `localhost` ; cible prudente si un module contredit le
+  projet ; adresse liée classée par `addresses.ts` non modifié ; W3 ignoré avec sa raison sans interface externe) ;
+  11 essais conformes ; 17 mutations sur 21 détectées par les tests de K (3 des 4 survivantes par l'essai Y2) ; aucun
+  chevauchement ; `npm run verify` vert sur la fusion avec `77a86ae` (1 198 tests, 60 e2e). **Intégré** `6b5b23c`.
+  Réserves mineures : M2R4-K-1 (tests de `checkBoundAddress` limités à la classe « interdite »), M2R4-K-2 (hôte « ce
+  poste » non IP résolu par nom, arrêt non géré) ; information : M2R4-K-3 (décision : laissé tel quel, le chemin se
+  ferme avec M2R4-K-2 ; pas de seconde règle chez K), M2R4-K-4 (textes).
+- **N** (relance 3 de la mission 2, tête `3d22cf3`) : revue `revues/2026-09-28-moment-C-mission2r3-N.md` : « intégrable
+  avec réserves écrites » ; quatre demandes faites et prouvées (MQ2, MQ5, MQ13, MQ14 détectées par les tests de N ;
+  message d'arrêt exact après une pause mesurée, 13,1 s dans l'hôte réel ; accesseur, `toJSON` et `toString` lus une
+  seule fois ; nom de capacité vide ou trop long refusé avant l'envoi ; EC-48 : 0 dossier restant) ; 37 essais
+  conformes, aucun contournement du bac à sable ni de l'accord ; 12 mutations sur 18 détectées par les tests de N (les
+  6 autres par la revue) ; aucun chevauchement ; `npm run verify` vert sur la fusion avec `a04d6df` (1 195 tests,
+  61 e2e) ; parcours non root 2 réussis (bac à sable actif). **Intégré** `dbe2755`. Réserves mineures : M2R3-N-1 (le message
+  entier, enveloppe comprise, est mesuré contre la borne des paramètres), M2R3-N-4 (tests de la borne du nom) ;
+  information : M2R3-N-2, M2R3-N-3, M2R3-N-5.
+- **M** (relance 5 de la mission 2, tête `9630da3`) : revue `revues/2026-09-28-moment-C-mission2r5-M.md` : « intégrable »
+  (aucune réserve) ; M2R4-M-1 fait (refus « L'audio a été supprimé (conservation) le … : rien n'est envoyé. », repris dans
+  la trace, accord d'envoi non consommé) ; M2R4-M-2 fait (mutations PF, PM, PO détectées par M, quatre causes vérifiées) ;
+  70 essais conformes ; 20 mutations sur 20 détectées (17 par M) ; aucun chevauchement ; `npm run verify` vert sur la
+  fusion avec `77a86ae` (1 197 tests, 60 e2e). **Intégré** `50845c8`. Informations M2R5-M-1 à M2R5-M-5 (suites facultatives).
+- **L** (relance 3 de la mission 2, tête `3b76bcc`) : revue `revues/2026-09-28-moment-C-mission2r3-L.md` : « à corriger
+  avant intégration » ; M2R2-L-1 à M2R2-L-10 corrigés et prouvés pour les cas cités (100 essais précédents conformes,
+  22 « DÉFAUT » inversés ; `.odt`, `.odp`, `.ods` de 148 Ko refusés en moins d'une seconde ; aperçu `.xlsx` 1,0 s au lieu
+  de 63 s ; aucun motif quadratique parmi 116 expressions) ; 117 mutations sur 137 détectées ; aucun chevauchement ;
+  `npm run verify` vert sur la fusion avec `1d555e6` (1 379 tests, 60 e2e). À corriger : M2R3-L-1 (parties binaires
+  `openxmlformats` lues comme XML : classeur ordinaire refusé, régression du DOCX intégré), M2R3-L-2 (exclusion des
+  images avant les autres règles, casse Unicode : feuille lue par L soustraite au détecteur), M2R3-L-3 (macros,
+  objets incorporés, ActiveX repérés par le seul nom de dossier ; préexistant pour le DOCX, EC-31). Écart ouvert :
+  EC-49 (bornes génériques de lecture, préexistant, responsable L).
 
 ## Non vérifié
 
