@@ -23,6 +23,19 @@ describe('ZIP en mémoire', () => {
     expect(attrs).toEqual([(0o100644 << 16) >>> 0, ((0o40755 << 16) | 0x10) >>> 0, (0o100644 << 16) >>> 0]);
   });
 
+  it('stockage imposé (`store`) : entrée non compressée même quand « deflate » serait plus court (demande L-2)', () => {
+    const text = Buffer.from('x'.repeat(5_000));
+    const w = ZipWriter.inMemory();
+    w.add('mimetype', text, new Date(), { store: true });
+    w.add('libre.xml', text);
+    w.finish();
+    const r = ZipReader.fromBytes(new Uint8Array(w.bytes()));
+    expect(r.find('mimetype')).toMatchObject({ method: 0, compressedSize: 5_000, size: 5_000 });
+    expect(r.find('libre.xml')!.method).toBe(8);
+    expect(r.read(r.find('mimetype')!).equals(text)).toBe(true);
+    r.close();
+  });
+
   it('octet altéré : refus contrôlé', () => {
     const w = ZipWriter.inMemory();
     w.add('a.txt', Buffer.from('bonjour'));

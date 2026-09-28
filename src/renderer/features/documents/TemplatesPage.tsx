@@ -9,7 +9,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
-import { concernsDocuments, CONTENT_REVIEW_WARNING, DOCX_FILTERS, useRunner } from './common';
+import { concernsDocuments, CONTENT_REVIEW_WARNING, isTemplateFile, TEMPLATE_EXTENSIONS, TEMPLATE_FILTERS, useRunner, withoutTemplateExtension } from './common';
 import { TemplateView } from './TemplateView';
 import { useExtensionOrigins } from '../projects/extension-origins';
 
@@ -39,7 +39,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
   useEffect(() => {
     setFound(null);
     setAcceptActive(false);
-    if (!/\.(docx|dotx)$/i.test(path.trim())) return;
+    if (!isTemplateFile(path)) return;
     let alive = true;
     const timer = setTimeout(() => {
       call('documents.inspectFile', { sourcePath: path.trim() }).then(
@@ -63,10 +63,10 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
   }, [path]);
 
   const browse = async () => {
-    const chosen = await run(() => call('shell.chooseFile', { title: 'Choisir un modèle de document', filters: DOCX_FILTERS }));
+    const chosen = await run(() => call('shell.chooseFile', { title: 'Choisir un modèle de document', filters: TEMPLATE_FILTERS }));
     if (chosen) {
       setPath(chosen);
-      if (!name) setName(chosen.replace(/^.*[\\/]/, '').replace(/\.(docx|dotx)$/i, ''));
+      if (!name) setName(withoutTemplateExtension(chosen.replace(/^.*[\\/]/, '')));
     }
   };
 
@@ -109,7 +109,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
       <ErrorBanner error={error} />
       <form id="documents-import" onSubmit={submit}>
         <FormField
-          label="Fichier modèle (.docx)"
+          label={`Fichier modèle (${TEMPLATE_EXTENSIONS.join(', ')})`}
           htmlFor="documents-import-path"
           required
           hint="Placez des emplacements {{nom}} dans le texte, et {{liste.colonne}} dans une ligne de tableau à répéter. Le fichier est copié dans l’espace ; l’original n’est jamais modifié."
@@ -336,7 +336,7 @@ export function TemplatesPage() {
             <TemplateView key={current} templateId={current} onCopied={show} />
           ) : (
             <EmptyState title={templates.length ? 'Sélectionnez un modèle' : 'Aucun modèle de document'}>
-              Importez un fichier Word ou ajoutez un modèle de la bibliothèque générique, adaptez-le, associez-le à une méthode si vous le
+              Importez un fichier Word ou ODF (LibreOffice) ou ajoutez un modèle de la bibliothèque générique, adaptez-le, associez-le à une méthode si vous le
               souhaitez, puis publiez-le pour générer des documents dans les projets.
             </EmptyState>
           )}

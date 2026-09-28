@@ -81,13 +81,17 @@ export class ZipWriter {
     this.offset += buf.length;
   }
 
-  add(name: string, data: Buffer, mtime: Date = new Date()): void {
+  /**
+   * Ajoute une entrée. `store: true` impose le stockage sans compression (entrée `mimetype` d'un paquet ODF, qui doit
+   * être la première et non compressée ; demande L-2) ; sinon la méthode la plus courte est choisie.
+   */
+  add(name: string, data: Buffer, mtime: Date = new Date(), opts: { store?: boolean } = {}): void {
     if (this.records.length >= MAX_ENTRIES) throw tooLarge();
     const nameBuf = Buffer.from(name, 'utf8');
-    const deflated = deflateRawSync(data, { level: 6 });
+    const deflated = opts.store ? null : deflateRawSync(data, { level: 6 });
     // Données déjà compressées (images, documents Office…) : stockées telles quelles.
-    const method = deflated.length < data.length ? METHOD_DEFLATE : METHOD_STORE;
-    const payload = method === METHOD_DEFLATE ? deflated : data;
+    const method = deflated && deflated.length < data.length ? METHOD_DEFLATE : METHOD_STORE;
+    const payload = method === METHOD_DEFLATE ? deflated! : data;
     if (data.length > MAX_U32 || payload.length > MAX_U32 || this.offset > MAX_U32) throw tooLarge();
     const { time, date } = dosDateTime(mtime);
     const crc = crc32(data);

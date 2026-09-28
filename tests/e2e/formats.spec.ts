@@ -1,0 +1,113 @@
+/**
+ * Chantier L, lots FMT-0 et FMT-1 — parcours réel dans l'application assemblée : importer un modèle ODF texte
+ * (`.odt`) par la boîte de dialogue, relier ses emplacements, prévisualiser, publier, générer un document `.odt` pour
+ * un projet ; puis l'écran « Formats pris en charge » (lecture seule), fidèle à la matrice.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { copyFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { noteMethod } from '../fixtures/documents/method';
+import { CORPUS_DIR } from '../fixtures/formats/corpus';
+import { readZipPart } from '../fixtures/formats/odf-builder';
+import { launch, sandbox, shot } from './app';
+
+async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+
+test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ; écran des formats', async () => {
+  const s = sandbox();
+  const template = join(s.root, 'Note ODF.odt');
+  copyFileSync(join(CORPUS_DIR, 'texte', 'note.odt'), template);
+
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Espace formats');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace formats'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace formats');
+  await api(page, 'methods.importDefinition', { definition: noteMethod() });
+  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents', fields: { objectif: 'Moderniser l’intranet' } });
+
+  // 1. Import d'un modèle .odt (chemin saisi) : inspection préalable, association, import.
+  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await page.getByRole('button', { name: 'Importer un modèle…' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel(/^Fichier modèle/)).toBeVisible();
+  await expect(dialog.getByText('Fichier modèle (.docx, .dotx, .odt, .ott)')).toBeVisible();
+  await dialog.getByLabel(/^Fichier modèle/).fill(template);
+  await dialog.getByLabel('Nom du modèle').fill('Note ODF');
+  await dialog.getByRole('combobox', { name: 'Méthode', exact: true }).selectOption({ label: 'Méthode de test documentaire (1.0.0)' });
+  await expect(dialog.getByLabel('Type de document')).toHaveValue('note');
+  await dialog.getByRole('button', { name: 'Importer' }).click();
+  await expect(dialog).toBeHidden();
+  const tpl = page.locator('.documents-template[data-template="Note ODF"]');
+  await expect(tpl.locator('.documents-slot')).toHaveCount(8);
+
+  // 2. Correspondances, aperçu, publication.
+  const bind = async (slot: string, label: string) => tpl.getByLabel(`Donnée pour « ${slot} »`).selectOption({ label });
+  await bind('projet', 'Projet — Nom');
+  await bind('objectif', 'Projet — Objectif');
+  await bind('responsable', 'Projet — Responsable du projet');
+  await bind('redacteur', 'Note — Rédacteur');
+  await bind('statut', 'Note — Statut');
+  await bind('reference', 'Note — Référence');
+  await bind('date', 'Date de génération');
+  await tpl.getByLabel('Objets listés pour « actions »').selectOption({ label: 'Actions' });
+  await tpl.getByLabel('{{actions.ref}}').selectOption({ label: 'Référence' });
+  await tpl.getByLabel('{{actions.titre}}').selectOption({ label: 'Titre' });
+  await tpl.getByLabel('{{actions.echeance}}').selectOption({ label: 'Échéance' });
+  await tpl.getByRole('button', { name: 'Enregistrer les correspondances' }).click();
+  await expect(tpl.locator('.documents-ok')).toContainText('Toutes les correspondances sont valides');
+  await expect(tpl.locator('.documents-preview')).toContainText('Objectif : ‹Projet — Objectif›');
+  await tpl.getByLabel('Données de l’aperçu').selectOption({ label: 'Projet « Refonte intranet »' });
+  await expect(tpl.locator('.documents-preview')).toContainText('Objectif : Moderniser l’intranet');
+  await shot(page, 'l01-modele-odt');
+  await tpl.getByRole('button', { name: 'Publier la version 1' }).click();
+  await expect(tpl.locator('.documents-header')).toContainText('Publiée v1');
+
+  // 3. Génération pour le projet : document .odt, version 1, valeur absente signalée.
+  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await dialog.getByRole('button', { name: 'Générer' }).click();
+  await expect(dialog).toBeHidden();
+  const doc = page.locator('.documents-document[data-document-ref="N-1"]');
+  await expect(doc.locator('.documents-header')).toContainText('Version 1');
+  await expect(doc.locator('.documents-missing')).toContainText('Projet — Responsable du projet');
+  const listed = (await api<{ item: { id: string } }[]>(page, 'documents.list', { projectId: project.id }))[0]!;
+  const detail = await api<{ versions: { absolutePath: string }[] }>(page, 'documents.get', { documentId: listed.item.id });
+  const generated = detail.versions[0]!.absolutePath;
+  expect(generated).toMatch(/\.odt$/);
+  expect(readZipPart(generated, 'content.xml')).toContain('<text:bookmark-start text:name="pos:objectif"/>Moderniser l’intranet');
+  expect(readZipPart(generated, 'mimetype')).toBe('application/vnd.oasis.opendocument.text');
+
+  // 4. Écran « Formats pris en charge » : lecture seule, fidèle à la matrice.
+  await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Formats pris en charge', exact: true })).toBeVisible();
+  const odt = page.locator('tr[data-format="odt"][data-module="documents"]');
+  for (const op of ['import', 'generate', 'export']) await expect(odt.locator(`td[data-operation="${op}"]`)).toHaveText('couvert F3');
+  await expect(odt.locator('td[data-operation="preview"]')).toHaveText('couvert F1');
+  await expect(page.locator('tr[data-format="rtf"] td[data-operation="import"]')).toHaveText('à faire (cible F2)');
+  await expect(page.locator('tr[data-format="xlsx"][data-module="imports"] td[data-operation="import"]')).toHaveText('non déclaré par son module (cible F2)');
+  await expect(page.locator('tr[data-format="mpp"]')).toBeVisible();
+  await page.getByLabel('État').selectOption('covered');
+  await expect(page.locator('tbody tr')).toHaveCount(4);
+  await page.getByLabel('Famille').selectOption({ label: 'Tableur' });
+  await expect(page.locator('tbody tr')).toHaveCount(0);
+  await page.getByLabel('État').selectOption('all');
+  await expect(page.locator('tr[data-format="csv"]').first()).toBeVisible();
+  await page.getByLabel("Famille").selectOption('text');
+  await shot(page, 'l02-formats');
+  await app.close();
+});
