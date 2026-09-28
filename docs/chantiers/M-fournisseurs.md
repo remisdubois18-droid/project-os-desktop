@@ -629,6 +629,10 @@ libellés du journal, documentation partagée.
   qu'aucun moteur local n'est choisi (licence, taille, qualité en français à évaluer).
 - Fichier audio supprimé par la conservation : suppression ordinaire du système de fichiers (octets non écrasés).
 
-**Vérifié** : voir l'entrée suivante (résultats de `npm run verify`).
+**Vérifié** (Linux, `95cbd1d`, base `a3da923`) : `npm run verify` → code 0 : 96 fichiers de tests réussis (1 ignoré),
+**1 046 tests réussis**, 4 ignorés ; **58 parcours e2e réussis** (dont `recordings.spec.ts`). `npm run licenses` → code
+0, aucune dépendance ajoutée. `node scripts/controle/check-overlaps.mjs --chantier M` (assemblage `a3da923`) :
+bloquants nouveaux 0, connus 0, à examiner 0, informations 0 ; « Verdict : vérification incomplète » (A à H et CTRL :
+aucune base commune avec l'assemblage). `tests/integration/recordings.test.ts` : 18 tests ; `tests/unit/recordings.test.ts` : 10.
 
 **Questions** : aucune nouvelle.
