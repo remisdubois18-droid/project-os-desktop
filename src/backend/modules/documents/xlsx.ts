@@ -8,8 +8,8 @@
  * définis de relecture). Toute valeur est écrite comme du texte : jamais une formule.
  */
 import type { ContentReview } from '../../../core/contracts/api/documents';
-import { depthError, findActiveContent } from '../../../core/documents/active-content';
-import { decodeXml, depthExceeds, parseXml, rawDepthExceeds, rootElement, type XmlElement, type XmlNode } from '../../../core/documents/xml';
+import { depthError, findActiveContent, sizeError } from '../../../core/documents/active-content';
+import { decodeXml, depthExceeds, parseXml, rawDepthExceeds, rawElementsExceed, rootElement, type XmlElement, type XmlNode } from '../../../core/documents/xml';
 import { reviewParagraphs } from '../../../core/documents/content-review';
 import { summarizeInspection, type PartInspection, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
@@ -56,6 +56,8 @@ function modelOf(entries: Entry[]): Model {
     const t = e ? partText(e) : undefined;
     // Profondeur mesurée sur le texte brut (sans analyse) : la lecture commune analyse ensuite la partie une seule fois.
     if (e && t !== undefined && rawDepthExceeds(t)) throw depthError(e.name);
+    // Nombre d'éléments borné avant la lecture commune (EC-49).
+    if (e && t !== undefined && rawElementsExceed(t)) throw sizeError(e.name);
     return t;
   };
   try {

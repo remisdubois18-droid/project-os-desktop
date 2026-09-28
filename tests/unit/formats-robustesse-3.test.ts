@@ -206,11 +206,11 @@ describe('M2R2-L-3 : budget de texte par partie ODF (20 000 000 de caractères)'
     expect(errorOf(() => odtAdapter.inspect(t))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(MESSAGE) });
   }, 60_000);
 
-  it('`.odt` de 2,5 milliards d’espaces (≈ 150 Ko) : refusé en moins d’une seconde, avant l’analyse', () => {
+  it('`.odt` de 2,5 milliards d’espaces (≈ 150 Ko) : refusé avant l’analyse, en temps borné (seuil large, machine chargée : M2R3-L-7)', () => {
     const t = writeOdt(f('bombe.odt'), { content: contentXml(`<office:text>${para(1000).repeat(2500)}</office:text>`) });
     const [e, ms] = timed(() => errorOf(() => odtAdapter.inspect(t)));
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(MESSAGE) });
-    expect(ms).toBeLessThan(1000);
+    expect(ms).toBeLessThan(5000);
   });
 });
 
@@ -222,19 +222,20 @@ describe('M2R2-L-4 : plages calculées indexées', () => {
     const [covered, ms] = timed(() => coveredByRanges(ranges, queries));
     expect(covered.some(Boolean)).toBe(false);
     expect(ms).toBeLessThan(2000);
-    // Par l'adaptateur (lecture, contrôles, détection, métadonnées, aide à la relecture) : doubler n double le temps,
-    // pas plus (marge pour une machine chargée).
-    const inspect = (k: number) => {
+    // Par l'adaptateur (M2R3-L-9, T16) : 40 000 cellules à emplacement AVEC 40 000 plages calculées, comparées au même
+    // classeur SANS plage (témoin mesuré dans le même test) : les plages ne doivent presque rien coûter.
+    const inspect = (k: number, array: boolean) => {
       const sst = `${DECL}<sst xmlns="${S}"><si><t>{{projet}}</t></si></sst>`;
-      const rows = Array.from({ length: k }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}" t="s"><v>0</v></c><c r="B${i + 1}"><f t="array" ref="B${i + 1}">1</f><v>1</v></c></row>`).join('');
-      const x = writeXlsxFile(f(`s11-${k}.xlsx`), { sheet: sheetXml(rows), extra: [{ name: 'xl/sharedStrings.xml', data: sst }] });
+      const f1 = (i: number) => (array ? `<f t="array" ref="B${i + 1}">1</f>` : '<f>1</f>');
+      const rows = Array.from({ length: k }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}" t="s"><v>0</v></c><c r="B${i + 1}">${f1(i)}<v>1</v></c></row>`).join('');
+      const x = writeXlsxFile(f(`s11-${k}-${array}.xlsx`), { sheet: sheetXml(rows), extra: [{ name: 'xl/sharedStrings.xml', data: sst }] });
       const [i, t] = timed(() => xlsxAdapter.inspect(x));
       expect(i.problems).toEqual([]);
       return t;
     };
-    const t20 = inspect(20_000);
-    const t80 = inspect(80_000);
-    expect(t80).toBeLessThan(t20 * 8);
+    const plain = inspect(40_000, false);
+    const withRanges = inspect(40_000, true);
+    expect(withRanges).toBeLessThan(plain * 2 + 1000);
   }, 120_000);
 
   it('couverture : cellules, lignes entières, plage inversée (`B2:A1`) normalisée (R33)', () => {

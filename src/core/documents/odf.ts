@@ -638,8 +638,14 @@ export const MAX_PART_TEXT_CHARS = 20_000_000;
  */
 export function odfSpacesEstimate(raw: string): number {
   let total = 0;
-  for (let i = raw.indexOf(':c='); i >= 0; i = raw.indexOf(':c=', i + 3)) {
-    let j = i + 3;
+  const ws = (k: number) => raw[k] === ' ' || raw[k] === '\t' || raw[k] === '\n' || raw[k] === '\r';
+  for (let i = raw.indexOf(':c'); i >= 0; i = raw.indexOf(':c', i + 2)) {
+    // `…:c`, espaces éventuels, `=`, espaces éventuels, guillemet facultatif, chiffres (M2R3-L-6 : `c = "1000"`).
+    let j = i + 2;
+    while (ws(j)) j++;
+    if (raw[j] !== '=') continue;
+    j++;
+    while (ws(j)) j++;
     if (raw[j] === '"' || raw[j] === "'") j++;
     let n = 0;
     while (j < raw.length && raw.charCodeAt(j) >= 48 && raw.charCodeAt(j) <= 57 && n <= MAX_TEXT_SPACES) n = n * 10 + (raw.charCodeAt(j++) - 48);

@@ -8,8 +8,8 @@ import type { TemplateRemark, UnreadablePart } from '../../../core/contracts/api
 import { PosError } from '../../../core/contracts/errors';
 import type { PackagePart } from '../../../core/documents/active-content';
 import { anonymizePart, findIdentifyingMetadata } from '../../../core/documents/library';
-import { depthError } from '../../../core/documents/active-content';
-import { attr, depthExceeds, depthMessage, parseXml, rootElement, walk, XmlError, type XmlDocument } from '../../../core/documents/xml';
+import { depthError, sizeError } from '../../../core/documents/active-content';
+import { attr, depthExceeds, depthMessage, parseXml, rawElementsExceed, rootElement, walk, XmlError, type XmlDocument } from '../../../core/documents/xml';
 import { ZipReader, ZipWriter } from '../../util/zip';
 
 /** Taille maximale d'un modèle ou d'un document traité. */
@@ -124,40 +124,54 @@ export function packageParts(entries: Entry[], withText: RegExp | ((name: string
 /** Partie de relations au sens de l'OPC : un fichier `*.rels` rangé dans un dossier `_rels/` (M2R2-L-1). */
 export const isRelsPart = (name: string) => /(^|\/)_rels\/[^/]+\.rels$/i.test(name);
 
+/** Minuscules ASCII seulement (l'OPC compare les noms de parties sans tenir compte de la casse ASCII : M2R3-L-2). */
+export const asciiLower = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
+
+/** Type de contenu XML au sens de la RFC 7303 : `application/xml`, `text/xml` ou suffixe `+xml` (paramètres ignorés). */
+export function isXmlContentType(type: string): boolean {
+  const t = asciiLower(type.split(';')[0]!.trim());
+  return t === 'application/xml' || t === 'text/xml' || t.endsWith('+xml');
+}
+
 /**
- * Parties XML d'un paquet OOXML au sens de son type déclaré (relances 2 et 3 de la mission 2, M2R1-L-4, M2R2-L-1,
- * M2R2-L-5) : nom en `.xml`, partie de relations (`_rels/*.rels`), type XML déclaré dans `[Content_Types].xml`
- * (Override par nom de partie, Default par extension), ou partie lue par l'adaptateur (`read`, ex. feuilles désignées par
- * les relations du classeur). Les noms sont comparés sans tenir compte de la casse ASCII (règle de l'OPC). Les images
- * (`image/*`, dont `image/svg+xml`) ne sont jamais analysées comme XML.
+ * Parties XML d'un paquet OOXML (relances 2 à 4 de la mission 2 : M2R1-L-4, M2R2-L-1, M2R2-L-5, M2R3-L-1, M2R3-L-2).
+ * Une partie est analysée si l'une de ces règles la retient : lue par l'adaptateur (`read`, ex. feuilles désignées par
+ * les relations du classeur), nom en `.xml`, partie de relations (`_rels/*.rels`), Override d'un type XML (RFC 7303 ;
+ * une partie déclarée plusieurs fois est retenue si l'une des déclarations est XML) ; à défaut d'Override, Default d'un
+ * type XML pour son extension. Une image (`image/*`, SVG compris) ou un type binaire, même « openxmlformats »
+ * (réglages d'impression, objet OLE, police incorporée, classeur incorporé), n'est jamais analysé comme XML, sauf si une
+ * règle précédente retient la partie. Noms comparés en casse ASCII seulement.
  */
 export function ooxmlXmlParts(entries: Entry[], read: string[] = []): (name: string) => boolean {
-  const lower = (n: string) => n.toLowerCase();
-  const byName = new Set(read.map(lower));
-  const images = new Set<string>();
-  const byExtension = new Set<string>();
-  const imageExtensions = new Set<string>();
+  const byRead = new Set(read.map(asciiLower));
+  /** Nom de partie → au moins une déclaration XML. */
+  const overrides = new Map<string, boolean>();
+  const xmlExtensions = new Set<string>();
   const types = entries.find((e) => e.name === '[Content_Types].xml');
   const text = types ? decodeXmlPart(types.data) : null;
   if (text && !('error' in text)) {
     try {
       walk(rootElement(parseXml(text.text, { externalDoctype: true })), (el) => {
         const local = el.name.replace(/^.*:/, '');
-        const type = (attr(el, 'ContentType') ?? '').trim();
-        const image = /^image\//i.test(type);
-        if (!image && !/xml/i.test(type)) return;
-        if (local === 'Override') (image ? images : byName).add(lower((attr(el, 'PartName') ?? '').replace(/^\//, '')));
-        if (local === 'Default') (image ? imageExtensions : byExtension).add(lower(attr(el, 'Extension') ?? ''));
+        const type = attr(el, 'ContentType') ?? '';
+        // Une image n'est jamais lue comme XML, même `image/svg+xml` (M2R2-L-5).
+        const xml = isXmlContentType(type) && !/^\s*image\//i.test(type);
+        if (local === 'Override') {
+          const n = asciiLower((attr(el, 'PartName') ?? '').replace(/^\//, ''));
+          overrides.set(n, (overrides.get(n) ?? false) || xml);
+        }
+        if (local === 'Default' && xml) xmlExtensions.add(asciiLower(attr(el, 'Extension') ?? ''));
       });
     } catch {
-      // Types illisibles : la détection les signale ; seuls les noms `.xml` et les relations sont alors retenus.
+      // Types illisibles : la détection les signale ; seuls les noms `.xml`, les relations et les parties lues restent.
     }
   }
   return (name) => {
-    const n = lower(name);
-    const ext = n.slice(n.lastIndexOf('.') + 1);
-    if (images.has(n) || (!byName.has(n) && imageExtensions.has(ext))) return false;
-    return /\.xml$/.test(n) || isRelsPart(n) || byName.has(n) || byExtension.has(ext);
+    const n = asciiLower(name);
+    if (byRead.has(n) || /\.xml$/.test(n) || isRelsPart(n)) return true;
+    const declared = overrides.get(n);
+    if (declared !== undefined) return declared;
+    return xmlExtensions.has(n.slice(n.lastIndexOf('.') + 1));
   };
 }
 
@@ -169,7 +183,7 @@ export const ooxmlMetadataParts = (entries: Entry[]): ((name: string) => boolean
 
 /** Entrée d'un paquet désignée par un nom de partie, comparé sans tenir compte de la casse ASCII (règle de l'OPC). */
 export function entryByPartName(entries: Entry[], name: string): Entry | undefined {
-  return entries.find((e) => e.name === name) ?? entries.find((e) => e.name.toLowerCase() === name.toLowerCase());
+  return entries.find((e) => e.name === name) ?? entries.find((e) => asciiLower(e.name) === asciiLower(name));
 }
 
 /** Texte réécrit d'une partie, dans l'encodage (et avec le BOM) de la partie d'origine. */
@@ -188,6 +202,8 @@ export function replaceInPart(e: Entry, from: string, to: string): Entry {
 export function parsePart(e: Entry, invalid: InvalidPackage): XmlDocument {
   const d = decodeXmlPart(e.data);
   if ('error' in d) throw invalid(`${e.name} : ${d.error}`);
+  // Nombre d'éléments borné avant l'analyse (EC-49).
+  if (rawElementsExceed(d.text)) throw sizeError(e.name);
   let doc: XmlDocument;
   try {
     doc = parseXml(d.text);
@@ -252,6 +268,7 @@ export function unreadableParts(entries: Entry[], noMetadata: NoMetadataRule = N
     let reason: string | null = null;
     if ('error' in d) reason = d.error;
     else if (d.text.trim() !== '') {
+      if (rawElementsExceed(d.text)) throw sizeError(e.name);
       let doc: XmlDocument | null = null;
       try {
         doc = parseXml(d.text, { externalDoctype: true });
