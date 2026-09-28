@@ -269,7 +269,7 @@ describe('relance 1 (revue du moment C)', () => {
   }, 15_000);
 
   it('C3 : clé renvoyée tronquée par le fournisseur → aucun fragment dans le test, l’historique, la sauvegarde ou l’export', async () => {
-    const WRONG = 'sk-mauvaise-cle-TRONQUEE-9876';
+    const WRONG = 'sk-mauvaise-cle-TRONQUEE-QXZW'; // suffixe hors hexadécimal : jamais présent dans un identifiant
     server.set({ echoKey: true });
     let c = await app.call('providers.create', { providerId: 'openai', baseUrl: server.base.openai, model: 'modele-simule-a' });
     c = await app.call('providers.setKey', { id: c.id, key: WRONG });
