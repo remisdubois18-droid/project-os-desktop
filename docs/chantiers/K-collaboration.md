@@ -148,7 +148,7 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 `en attente d'une réponse`, session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut continuer).
 
 ### K-1 — Libellés lisibles des événements `access` dans le journal et l'historique du projet
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
@@ -158,11 +158,11 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) libellés proposés : `access_account` → « Compte », `access_role` → « Rôle », `access_assignment` → « Attribution », `access_denial` → « Refus d'accès » ; sujet = `data.summary` quand il existe pour ces types ; (b) libellés seuls.
 - Bloqué : rien (lisibilité du journal seulement ; l'audit est complet)
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-K-1
+- Historique des réponses : REP-20260928-0900-K-1
 
 ### K-2 — Compte courant affiché dans le cadre de l'espace
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
@@ -172,11 +172,11 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) le cadre appelle `access.status` (toujours permise) et affiche le compte ; (b) point d'extension `FeatureModule.workspaceBanner` rendu par le cadre, fourni par K ; (c) rien.
 - Bloqué : rien (le choix du compte se fait dans la section)
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-K-2
+- Historique des réponses : REP-20260928-0900-K-2
 
 ### K-3 — Portée des identifiants secondaires (points d'ordre du jour, participants, pièces, versions et modèles de documents)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
@@ -186,11 +186,11 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) crochet de module `resolveAccessTarget?(method, params, session): { projectId, objectId? } | null` dans `BackendModule` (types.ts, coordination), fourni par chaque module ; (b) K lit en lecture seule les tables des modules concernés (couplage au schéma d'un autre module, tests rejoués au moment C) ; (c) statu quo.
 - Bloqué : la portée « projet » de ces méthodes (refus prudent en attendant)
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-K-3
+- Historique des réponses : REP-20260928-0900-K-3
 
 ### K-4 — Filtrage des résultats de listes selon les droits de lecture
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
@@ -200,11 +200,11 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) crochet de résultat `filterApiResult?(ctx) => (call, result) => result` dans `BackendModule`, appelé par le dispatcher après le gestionnaire (coordination), K filtre `projects.list` et les listes de l'espace ; (b) filtrage dans chaque service au lot « droits dans les modules » ; (c) limite écrite seulement.
 - Bloqué : le filtrage des listes (limite écrite dans le compte rendu)
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-K-4
+- Historique des réponses : REP-20260928-0900-K-4
 
 ### K-5 — Second point de contrôle pour les écritures des services (connecteurs, imports, extensions)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
@@ -214,11 +214,11 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) crochet de service `session.authorize(method, target)` appelé par les services d'écriture, fourni par K (fichiers de la coordination) ; (b) règle écrite : la permission de l'opération globale suffit (politique RC-01/RC-04) ; (c) plus tard.
 - Bloqué : rien dans cette mission
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-K-5
+- Historique des réponses : REP-20260928-0900-K-5
 
 ### K-6 — Migration `access.0001_initial` à figer à l'intégration
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
@@ -228,11 +228,11 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) figer à l'intégration ; (b) autre moment.
 - Bloqué : rien
 - Peut continuer : tout le reste
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-K-6
+- Historique des réponses : REP-20260928-0900-K-6
 
 ### K-7 — Modèle de portée des permissions d'extension de N (information, revue NOUVEAU-KLMN-5)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:25Z
@@ -242,8 +242,8 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : (a) N réutilise `AccessScope` et `scopeCovers` de `src/core/access` dès X2 (adaptateur trivial) ; (b) convergence au lot X3 (octroi par rôles), dette inscrite ; (c) deux modèles acceptés (déconseillé : NOUVEAU-KLMN-5).
 - Bloqué : rien chez K
 - Peut continuer : tout
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-0900-K-7
+- Historique des réponses : REP-20260928-0900-K-7
 
 ## ADR proposées
 
@@ -393,6 +393,13 @@ K-3 à K-5 sont **de la conception seulement**.
 
 - Fusion de `origin/claude/cool-curie-c6snmd` (`e6e3490`, documents seulement) ; `npm run verify` vert ; contrôle des
   chevauchements ; fusion d'essai avec L, M, N ; compte rendu ci-dessous.
+
+### 2026-09-28T09:33Z — LIV-20260928-0915-K reçu (relance 1)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`1bf81ba` : mission 1 intégrée `3af58a1`, crochets `resolveAccessTarget`
+  et `filterApiResult`, e2e adapté par la coordination, CH-38 — version conservée). Réponses K-1 à K-7 lues
+  (`REP-20260928-0900-K-*`) ; statuts passés à `répondue`.
+- Reste à faire : élévation de privilèges ; K-3 ; K-4 ; limite K-5 ; `shell.openPath` ; comptes de la fiche.
 
 ## Compte rendu final (mission 1, lots C1 et C2) — 2026-09-28
 
