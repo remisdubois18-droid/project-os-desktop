@@ -267,6 +267,12 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   images avant les autres règles, casse Unicode : feuille lue par L soustraite au détecteur), M2R3-L-3 (macros,
   objets incorporés, ActiveX repérés par le seul nom de dossier ; préexistant pour le DOCX, EC-31). Écart ouvert :
   EC-49 (bornes génériques de lecture, préexistant, responsable L).
+- **K** (relance 5 de la mission 2, tête `d79a0fc`) : revue `revues/2026-09-28-moment-C-mission2r5-K.md` : « intégrable
+  avec réserves écrites » ; M2R4-K-1, M2R4-K-2 et M2R4-K-4 faits et prouvés (point réellement lancé pour 18 valeurs de
+  `POS_SYNC_HOST` : refus lisibles, sortie 2, sans pile ni résolution de nom ; M7, M8, M10 détectées) ; M2R4-K-3 fermé ;
+  aucune élévation ni régression ; 15 essais conformes ; 41 mutations sur 43 détectées ; aucun chevauchement ;
+  `npm run verify` vert sur la fusion avec `a821afa` (1 205 tests, 61 e2e). **Intégré** `1b36e99`. Réserve mineure :
+  M2R5-K-1 (test du gestionnaire d'erreur dépendant de l'absence d'IPv6) ; information : M2R5-K-2, M2R5-K-3.
 
 ## Non vérifié
 
