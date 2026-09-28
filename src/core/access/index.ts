@@ -6,3 +6,4 @@ export * from './catalog';
 export * from './targets';
 export * from './decision';
 export * from './presets';
+export * from './delegation';

@@ -289,7 +289,7 @@ K-3 à K-5 sont **de la conception seulement**.
 
 - **Capacité** = méthode d'API. **Catalogue déduit** de `API_MODULE_PARAMS` (RC-03) au lancement ; précisions dans
   `src/core/access/catalog.ts` seul (libellé, nature, groupe, résolution de la cible, `anyScope`, motif « toujours
-  permise ») ; au 2026-09-28, les **195** méthodes (176 existantes et 19 `access.*`) sont précisées, dont 21 toujours permises (0 sous la règle par défaut). **Règle par défaut**
+  permise ») ; au 2026-09-28, les **195** méthodes connues (176 des autres modules et 19 `access.*`) ont toutes une précision : **174** précisées (nature, groupe, cible) et **21** toujours permises ; **0** sous la règle par défaut (compte vérifié le 2026-09-28 après intégration de L, relance 1). **Règle par défaut**
   d'une méthode ajoutée ensuite : portée espace, écriture, groupe `default` ; accordée **seulement** par son nom, le
   groupe `default` ou « toutes les capacités » (les sélecteurs de groupe ou de nature ne la couvrent pas) ; le test
   d'exhaustivité l'accepte et la liste pour information.
@@ -313,6 +313,31 @@ K-3 à K-5 sont **de la conception seulement**.
   rôle). Aucune permission implicite ni héritée.
 - **Point d'application** : `guardApi` du module `access`, pour tout appel (appels imbriqués compris) ; `FORBIDDEN`
   avec `details` (capacité, compte, projet, objet). Panne d'un contrôle → `INTERNAL` par le dispatcher (refus).
+- **Cible fournie par les modules** (relance 1, K-3) : si la résolution ordinaire n'aboutit pas (identifiant
+  secondaire), le crochet `resolveAccessTarget` des modules est consulté (lecture seule) avant la règle prudente
+  (`resolveCallTarget`). **Fichiers** (`shell.openPath`, `shell.showItemInFolder`) : portée du projet de l'élément
+  dont l'identifiant figure dans le chemin (`files/documents/<objet>/…`, `files/meetings/<réunion>/…`,
+  `files/imports/<lot>/…`) ; un fichier sans élément rattaché (modèles) reste accordé par une lecture sur n'importe
+  quelle portée. **Attribution** : `access.assign` prend la portée demandée (`scope.projectId`), `access.unassign` celle
+  de l'attribution ; un gestionnaire limité à un projet attribue donc sur ce projet seulement.
+- **Pas d'élévation de privilèges** (relance 1, revue du moment C, essais E1 et E2 ; `src/core/access/delegation.ts`) :
+  en mode équipe, `access.createRole`, `access.updateRole` (permissions ajoutées **et** retirées), `access.assign`,
+  `access.unassign` et la (dés)activation d'un compte ne portent que sur des permissions que le compte courant
+  **détient lui-même** sans règle (ou avec la même règle), sur une portée qui **contient** la portée effective visée
+  (espace ⊇ projet ⊇ type du projet ⊇ objet du projet) ; pour un groupe ou une nature, chaque capacité couverte doit
+  être détenue ; « toutes les capacités » (donc un rôle administrateur) et le groupe des méthodes sans précision ne
+  s'accordent que par un compte qui les détient tels quels, « toutes » **sur tout l'espace** ; le retour au mode
+  individuel (qui rend toutes les capacités au poste) exige « toutes les capacités » sur tout l'espace. Refus
+  `FORBIDDEN` expliqué (`details.reason = 'delegation'`) et tracé (`access.denied`, inscrit après l'annulation de la
+  transaction). Principe de moindre privilège, aucune règle d'organisation.
+- **Filtrage des résultats** (relance 1, K-4) : crochet `filterApiResult` : `projects.list` ne garde que les projets que
+  le compte peut lire (« Lire un projet »). Les autres listes accordées à toute portée sont des définitions de
+  l'espace (méthodes, modèles de documents, exemples de réunions, origine des contributions) : non filtrées, limite
+  affichée. Les listes de l'espace entier (historique sans projet, portefeuille, journal) exigent déjà une permission
+  sur tout l'espace : rien à filtrer.
+- **Écritures indirectes** (K-5, règle en vigueur jusqu'à l'écart EC-44) : pour un connecteur, un import, une extension
+  ou un assistant, la permission de l'opération globale suffit ; les objets qu'elle écrit ne sont pas contrôlés un par
+  un. Limite affichée dans l'aperçu.
 - **Audit** : chaque changement de compte, rôle (permissions avant et après, en clair), attribution, mode et compte
   courant est un événement d'historique ; chaque **refus** est tracé (`access.denied`, projet visé, compte, message) ;
   un refus identique répété en moins d'une minute n'est pas réinscrit, le suivant indique le nombre de répétitions
@@ -321,7 +346,8 @@ K-3 à K-5 sont **de la conception seulement**.
 - **Anti-blocage** : un changement qui laisserait l'espace d'équipe sans compte actif capable d'« Attribuer un rôle »
   sur tout l'espace est refusé et annulé (`VALIDATION`).
 - **Aperçu** (`access.effective`, `access.myPermissions`) : pour chaque capacité, « toujours permise », « accordée »,
-  « accordée ailleurs ou sous condition », « refusée », avec le rôle, l'attribution et la portée effective.
+  « accordée ailleurs ou sous condition », « refusée », avec le rôle, l'attribution et la portée effective ; plus les
+  **règles et limites** (`notices` : pas d'élévation, écritures indirectes, listes, fichiers, contrôle local).
 
 ### ADR-K3 — Protocole de synchronisation (conception seulement, lots C3 à C5)
 
@@ -421,7 +447,7 @@ decision,presets,index}.ts` ; `src/backend/modules/access/{index,migrations,serv
 
 **Commandes et résultats** (Linux, conteneur Cloud, 2026-09-28) :
 - `npm run verify` après fusion de la coordination `e6e3490` : typecheck et frontières conformes ; contrôle statique
-  des chevauchements « aucun chevauchement » ; vitest **765 réussis**, 4 ignorés (dont 21 de K) ; Playwright
+  des chevauchements « aucun chevauchement » ; vitest **765 réussis**, 4 ignorés (dont les 21 tests de K) ; Playwright
   **51 réussis** (dont `access.spec.ts`).
 - `node scripts/controle/check-overlaps.mjs --chantier K` (après `git fetch` de L, M, N) : 0 bloquant ; à examiner :
   `DECISION_LABELS` (renommé `ACCESS_DECISION_LABELS`, local au fichier) et `scopeText` chez N (K-7).
