@@ -27,7 +27,11 @@ import {
   effectiveCapability,
   findPreset,
   permissionText,
-  resolveTarget,
+  resolveCallTarget,
+  asGranted,
+  canDelegate,
+  heldPermissions,
+  type GrantedPermission,
   scopeText,
   type AccessState,
   type CallTarget,
@@ -36,12 +40,22 @@ import {
 } from '../../../core/access';
 import { newId } from '../../../core/domain/ids';
 import type { WorkspaceSession } from '../../workspace/session';
+import type { BackendModule } from '../types';
 
 /** Règles de toutes les méthodes connues (catalogue déduit, RC-03), calculées une fois. */
 export const ACCESS_RULES: Map<string, CapabilityRule> = buildRules(API_MODULE_PARAMS);
 
 export const LIMIT_NOTICE =
   'Contrôle local : il guide chaque membre et trace les refus, mais il ne protège pas contre une personne qui accède directement aux fichiers de l’espace. Le choix du compte sur ce poste n’est pas authentifié : l’autorité viendra du point de synchronisation (lot C3).';
+
+/** Règles et limites à lire avec l'aperçu des permissions (relance 1 : élévation, K-4, K-5, fichiers). */
+export const ACCESS_NOTICES: string[] = [
+  'Pas d’élévation de privilèges : un compte n’accorde, ne modifie ou ne retire (rôles, attributions, activation d’un compte) que des permissions qu’il détient lui-même, sur la même portée ou une portée plus étroite ; « toutes les capacités », donc un rôle administrateur, ne s’accorde que par un compte qui les détient sur tout l’espace ; le retour au mode individuel aussi.',
+  'Écritures indirectes : pour un connecteur, un import, une extension ou un assistant, la permission de l’opération globale (par exemple « Appliquer une synchronisation » sur le projet) suffit ; les objets qu’elle écrit ne sont pas contrôlés un par un (contrôle objet par objet prévu : écart EC-44).',
+  'Listes : la liste des projets ne montre que les projets que le compte peut lire. Les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension) restent visibles avec une lecture sur n’importe quelle portée.',
+  'Fichiers de l’espace (ouvrir, montrer dans le dossier) : portée du projet de l’élément dont dépend le fichier ; un fichier sans élément rattaché (modèle de document…) est accordé par une lecture sur n’importe quelle portée.',
+  LIMIT_NOTICE,
+];
 
 /** Délai pendant lequel un refus identique n'est pas réinscrit (le suivant indique le nombre de répétitions). */
 const DENIAL_REPEAT_MS = 60_000;
@@ -125,6 +139,20 @@ export class AccessService {
       this.s.db.get<{ project_id: string }>('SELECT project_id FROM events WHERE entity_id = ? AND project_id IS NOT NULL ORDER BY seq LIMIT 1', id)?.project_id ?? null,
   };
 
+  /** Recherches, plus la cible fournie par le module qui connaît l'identifiant (crochet `resolveAccessTarget`, K-3). */
+  private lookupWith(modules: readonly BackendModule[]): TargetLookup {
+    return {
+      ...this.lookup,
+      moduleTarget: (method, params) => {
+        for (const m of modules) {
+          const t = m.resolveAccessTarget?.({ method, params }, this.s);
+          if (t !== undefined) return t;
+        }
+        return undefined;
+      },
+    };
+  }
+
   readonly projectName = (id: string): string => this.s.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', id)?.name ?? id;
 
   private labelOf = (method: string): string => ACCESS_RULES.get(method)?.label ?? method;
@@ -143,7 +171,35 @@ export class AccessService {
       this.s.tx(fn);
     } finally {
       this.invalidate();
+      // Un refus décidé pendant la transaction est tracé après son annulation (sinon la trace serait annulée avec elle).
+      const denial = this.pendingDenial;
+      this.pendingDenial = null;
+      if (denial) this.recordDenial(denial.rule, denial.target, denial.account, denial.message);
     }
+  }
+
+  private pendingDenial: { rule: CapabilityRule; target: CallTarget; account: AccessAccount | null; message: string } | null = null;
+
+  /**
+   * Pas d'élévation de privilèges (relance 1) : en mode équipe, le compte courant n'accorde, ne modifie ou ne retire
+   * que des permissions qu'il détient lui-même, sur la même portée ou une portée plus étroite ; refus expliqué et tracé.
+   */
+  private assertDelegation(method: string, wanted: GrantedPermission[], verb: string, projectId: string | null): void {
+    if (!this.isTeam() || wanted.length === 0) return;
+    const state = this.load();
+    const grantor = state.accounts.find((a) => a.id === this.s.actor.id) ?? null;
+    const held = grantor ? heldPermissions(state, grantor.id) : [];
+    for (const w of wanted) {
+      const c = canDelegate(held, w, ACCESS_RULES, this.lookup, this.projectName);
+      if (c.ok) continue;
+      const message = `Opération refusée : le compte « ${grantor?.name ?? 'inconnu'} » ne peut pas ${verb} — ${c.message}. Pas d’élévation de privilèges : on n’accorde, ne modifie ou ne retire que ce qu’on détient soi-même, sur la même portée ou une portée plus étroite.`;
+      this.pendingDenial = { rule: ACCESS_RULES.get(method)!, target: projectId ? { projectId } : WORKSPACE_TARGET, account: grantor, message };
+      throw new PosError('FORBIDDEN', message, { capability: method, reason: 'delegation', account: grantor ? { id: grantor.id, name: grantor.name } : null });
+    }
+  }
+
+  private static granted(perms: AccessPermission[]): GrantedPermission[] {
+    return perms.map((p) => ({ grant: p.grant, scope: p.scope, rule: p.rule ?? null }));
   }
 
   private team() {
@@ -210,14 +266,14 @@ export class AccessService {
   /* ------------------------------------------------------------ Contrôle d'un appel */
 
   /** Contrôle d'un appel d'API en mode équipe : lève `FORBIDDEN` avec une explication, et trace le refus. */
-  check(method: string, params: unknown, profile: Actor): void {
+  check(method: string, params: unknown, profile: Actor, modules: readonly BackendModule[] = []): void {
     if (!this.isTeam()) return;
     this.syncActor(profile);
     const rule = ACCESS_RULES.get(method);
     // Méthode inconnue du catalogue construit au lancement : impossible (le dispatcher la refuse avant), refus prudent.
     if (!rule) throw new PosError('FORBIDDEN', `Opération refusée : « ${method} » est absente du catalogue des capacités.`, { capability: method });
     if (rule.status === 'always') return;
-    const target = resolveTarget(rule.target, params, this.lookup);
+    const target = resolveCallTarget(rule.target, method, params, this.lookupWith(modules));
     const account = this.currentAccount(profile.id);
     const decision = decide({ rule, target, account, state: this.load(), projectName: this.projectName });
     if (decision.allowed) return;
@@ -262,6 +318,17 @@ export class AccessService {
       // Le refus s'applique même si sa trace échoue (base en lecture seule, espace en cours de fermeture).
       console.error('[access] trace du refus impossible', e);
     }
+  }
+
+  /**
+   * Filtrage d'un résultat selon les droits (crochet `filterApiResult`, K-4) : en mode équipe, la liste des projets ne
+   * garde que ceux que le compte peut lire (« Lire un projet »). Les autres listes de l'espace accordées à toute portée
+   * sont des définitions de l'espace (méthodes, modèles), non filtrées (limite écrite dans l'aperçu).
+   */
+  filterResult(method: string, result: unknown, profile: Actor): unknown {
+    if (!this.isTeam() || method !== 'projects.list' || !Array.isArray(result)) return result;
+    const account = this.currentAccount(profile.id);
+    return result.filter((p: { id: string }) => this.decideFor('projects.get', { projectId: p.id }, account).allowed);
   }
 
   /* ------------------------------------------------------------ Mode d'équipe */
@@ -333,6 +400,8 @@ export class AccessService {
   disableTeam(profile: Actor, reason: string): AccessStatus {
     if (!this.isTeam()) throw new PosError('CONFLICT', 'Cet espace n’est pas un espace d’équipe.');
     this.write(() => {
+      // Le mode individuel rend toutes les capacités au poste : réservé à qui les détient déjà sur tout l'espace.
+      this.assertDelegation('access.disableTeam', [{ grant: { kind: 'all' }, scope: { kind: 'workspace' }, rule: null }], 'revenir au mode individuel (qui donne toutes les capacités au poste)', null);
       this.s.db.run(`INSERT INTO access_settings (key, value) VALUES ('team', '0') ON CONFLICT (key) DO UPDATE SET value = excluded.value`);
       this.s.record({
         projectId: null,
@@ -437,6 +506,10 @@ export class AccessService {
         ...(next.active !== current.active ? [{ field: 'active', before: current.active, after: next.active }] : []),
       ];
       if (changes.length === 0) return;
+      if (next.active !== current.active) {
+        // Désactiver retire toutes les permissions du compte, le réactiver les rend : seulement si on les détient soi-même.
+        this.assertDelegation('access.updateAccount', heldPermissions(this.load(), p.id), next.active ? 'réactiver ce compte (ses permissions lui seraient rendues)' : 'désactiver ce compte (ses permissions lui seraient retirées)', null);
+      }
       this.s.db.run(
         'UPDATE access_accounts SET name = ?, note = ?, active = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
         next.name,
@@ -545,6 +618,7 @@ export class AccessService {
       }
       const issues = this.validatePermissions(permissions);
       if (issues.length) throw new PosError('VALIDATION', 'Permissions invalides.', issues);
+      this.assertDelegation('access.createRole', AccessService.granted(permissions), 'créer un rôle qui accorde une permission qu’il ne détient pas', null);
       role = this.insertRole({ name: p.name, description, permissions, fromPreset });
     });
     return role;
@@ -570,6 +644,13 @@ export class AccessService {
         ...(permsChanged ? [{ field: 'permissions', before: beforeTexts, after: afterTexts }] : []),
       ];
       if (changes.length === 0) return;
+      if (permsChanged) {
+        const key = (x: AccessPermission) => JSON.stringify(x);
+        const before = new Set(current.permissions.map(key));
+        const after = new Set(next.permissions.map(key));
+        const touched = [...next.permissions.filter((x) => !before.has(key(x))), ...current.permissions.filter((x) => !after.has(key(x)))];
+        this.assertDelegation('access.updateRole', AccessService.granted(touched), 'ajouter ou retirer dans ce rôle une permission qu’il ne détient pas', null);
+      }
       this.s.db.run(
         'UPDATE access_roles SET name = ?, description = ?, permissions = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
         next.name,
@@ -665,6 +746,8 @@ export class AccessService {
         (a) => a.accountId === accountId && a.roleId === roleId && a.scope.kind === scope.kind && (scope.kind === 'workspace' || (a.scope.kind === 'project' && a.scope.projectId === scope.projectId)),
       );
       if (dup) throw new PosError('CONFLICT', `« ${account.name} » a déjà le rôle « ${role.name} » sur ${scopeText(scope, this.projectName)}.`);
+      const wanted = role.permissions.map((x) => asGranted(x, scope)).filter((x): x is GrantedPermission => x !== null);
+      this.assertDelegation('access.assign', wanted, `attribuer le rôle « ${role.name} » sur ${scopeText(scope, this.projectName)}`, scope.kind === 'project' ? scope.projectId : null);
       out = this.insertAssignment(account, role, scope);
     });
     return out;
@@ -677,6 +760,8 @@ export class AccessService {
       if (!asg) throw new PosError('NOT_FOUND', 'Attribution introuvable.');
       const account = state.accounts.find((a) => a.id === asg.accountId);
       const role = state.roles.find((r) => r.id === asg.roleId);
+      const wanted = (role?.permissions ?? []).map((x) => asGranted(x, asg.scope)).filter((x): x is GrantedPermission => x !== null);
+      this.assertDelegation('access.unassign', wanted, `retirer le rôle « ${role?.name ?? '?'} » sur ${scopeText(asg.scope, this.projectName)}`, asg.scope.kind === 'project' ? asg.scope.projectId : null);
       this.s.db.run('DELETE FROM access_assignments WHERE id = ?', id);
       this.invalidate();
       this.assertManageable();
@@ -725,6 +810,7 @@ export class AccessService {
     const counts = { always: 0, granted: 0, partial: 0, denied: 0 };
     for (const c of capabilities) counts[c.decision] += 1;
     return {
+      notices: ACCESS_NOTICES,
       account: account ? { id: account.id, name: account.name, active: account.active } : null,
       target: projectId ? { kind: 'project', projectId, projectName: this.projectName(projectId) } : { kind: 'workspace' },
       capabilities,

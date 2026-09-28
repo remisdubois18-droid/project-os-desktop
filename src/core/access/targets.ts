@@ -3,6 +3,7 @@
  * recherches (objet, projet d'une entité) sont fournies par l'appelant (`TargetLookup`), le backend les fait en base.
  */
 import type { FieldValues } from '../contracts/entities';
+import { UUID_PATTERN } from '../domain/ids';
 
 /** Règle de résolution de la cible d'une méthode (précision tenue par K). */
 export type TargetRule =
@@ -19,7 +20,13 @@ export type TargetRule =
   /** Paramètre = identifiant d'une entité quelconque : objet du noyau, sinon projet d'après l'historique. */
   | { kind: 'entity'; param: string }
   /** Première règle qui s'applique (paramètre présent). */
-  | { kind: 'firstOf'; rules: TargetRule[] };
+  | { kind: 'firstOf'; rules: TargetRule[] }
+  /**
+   * Chemin d'un fichier de l'espace : les fichiers gérés sont rangés par identifiant (`files/documents/<objet>/…`,
+   * `files/meetings/<réunion>/…`, `files/imports/<lot>/…`) ; le premier segment qui désigne un objet, un projet ou une
+   * entité rattachée à un projet donne la cible. Sinon : fichier de l'espace (modèles…), cible « espace ».
+   */
+  | { kind: 'path'; param: string };
 
 /** Objet visé, tel que lu pour évaluer une règle. */
 export interface TargetSubject {
@@ -45,6 +52,11 @@ export interface TargetLookup {
   isProject(id: string): boolean;
   /** Projet d'une entité d'après l'historique (premier événement rattaché à un projet), ou `null`. */
   projectOfEntity(id: string): string | null;
+  /**
+   * Cible fournie par le module qui connaît l'identifiant (crochet `resolveAccessTarget`, demande K-3), consultée
+   * avant la règle prudente quand la résolution ordinaire n'aboutit pas ; `undefined` si aucun module ne la connaît.
+   */
+  moduleTarget?(method: string, params: unknown): { projectId: string | null; objectId?: string | undefined } | undefined;
 }
 
 export const WORKSPACE_TARGET: CallTarget = { projectId: null };
@@ -72,7 +84,14 @@ function has(params: unknown, rule: TargetRule): boolean {
       return typeof paramAt(params, rule.project) === 'string';
     case 'firstOf':
       return rule.rules.some((r) => has(params, r));
+    case 'path':
+      return typeof paramAt(params, rule.param) === 'string';
   }
+}
+
+function itemTarget(id: string, lookup: TargetLookup): CallTarget | null {
+  const item = lookup.item(id);
+  return item ? { projectId: item.projectId, typeKey: item.typeKey, objectId: id, subject: item.subject } : null;
 }
 
 function typeOf(value: unknown): string | undefined {
@@ -128,7 +147,36 @@ export function resolveTarget(rule: TargetRule, params: unknown, lookup: TargetL
       const first = rule.rules.find((r) => has(params, r));
       return first ? resolveTarget(first, params, lookup) : WORKSPACE_TARGET;
     }
+    case 'path': {
+      const path = paramAt(params, rule.param);
+      if (typeof path !== 'string') return WORKSPACE_TARGET;
+      for (const segment of path.split(/[\\/]/)) {
+        if (!UUID_PATTERN.test(segment)) continue;
+        const item = itemTarget(segment, lookup);
+        if (item) return item;
+        if (lookup.isProject(segment)) return { projectId: segment, objectId: segment };
+        const projectId = lookup.projectOfEntity(segment);
+        if (projectId) return { projectId, objectId: segment };
+      }
+      return WORKSPACE_TARGET;
+    }
   }
+}
+
+/**
+ * Cible d'un appel : résolution ordinaire, puis, si un identifiant reste introuvable, le module qui le connaît
+ * (`moduleTarget`) ; sinon la règle prudente (cible « espace », seule une permission sur tout l'espace s'applique).
+ */
+export function resolveCallTarget(rule: TargetRule, method: string, params: unknown, lookup: TargetLookup): CallTarget {
+  const target = resolveTarget(rule, params, lookup);
+  if (!target.unresolved || !lookup.moduleTarget) return target;
+  const found = lookup.moduleTarget(method, params);
+  if (!found) return target;
+  if (found.projectId === null) return WORKSPACE_TARGET;
+  if (!lookup.isProject(found.projectId)) return target;
+  const item = found.objectId ? itemTarget(found.objectId, lookup) : null;
+  if (item && item.projectId === found.projectId) return item;
+  return found.objectId ? { projectId: found.projectId, objectId: found.objectId } : { projectId: found.projectId };
 }
 
 /** Texte lisible d'une règle de résolution (catalogue). */
@@ -148,5 +196,7 @@ export function targetRuleText(rule: TargetRule): string {
       return `élément (${rule.param}) et son projet`;
     case 'firstOf':
       return rule.rules.map(targetRuleText).join(' ou ');
+    case 'path':
+      return `fichier (${rule.param}) : projet de l’élément dont il dépend, sinon espace`;
   }
 }
