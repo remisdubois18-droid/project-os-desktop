@@ -148,8 +148,8 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   règle `@moi` est en jeu (option (a)). Destinations d'export : refusées dans l'espace par une règle commune
   (`refuseInsideDirectory`, coordination, revue R3-K-2). Limites restantes : formes alternatives de chemin sous
   Windows (`\\localhost\C$\…`) et casse sous macOS classées hors de l'espace (R2-K-3) ; écritures des services au nom
-  d'un connecteur, d'un import ou d'une extension (K-5, EC-44) ; tests des fichiers sources de 13 méthodes à ajouter
-  (R3-K-1, mission 2 de K).
+  d'un connecteur, d'un import ou d'une extension (K-5, EC-44) ; tests des fichiers sources des 14 méthodes
+  faits (mission 2 de K, `access-sources.test.ts`).
 
 ## ADR-0012 — Synchronisation : journal d'opérations propre au produit (chantier K, ADR-K3)
 
