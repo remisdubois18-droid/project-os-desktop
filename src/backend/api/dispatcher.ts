@@ -1,10 +1,11 @@
 /**
  * Point d'entrée unique de l'API interne : valide les paramètres (frontière de confiance
- * avec l'interface), appelle le gestionnaire et convertit toute erreur en `PosErrorData`.
+ * avec l'interface), passe les contrôles d'accès, appelle le gestionnaire et convertit toute erreur en
+ * `PosErrorData`.
  */
 import { API_PARAM_SCHEMAS, type ApiResponse } from '../../core/contracts/api';
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
-import type { HandlerFn, HandlerTable } from '../modules/types';
+import type { ApiGuard, HandlerFn, HandlerTable } from '../modules/types';
 
 export function toErrorData(e: unknown): PosErrorData {
   if (PosError.is(e)) return e.toData();
@@ -20,6 +21,16 @@ export function toErrorData(e: unknown): PosErrorData {
 
 export class ApiDispatcher {
   private readonly handlers = new Map<string, HandlerFn>();
+  private guards: ApiGuard[] = [];
+
+  /**
+   * Contrôles d'accès appelés avant chaque gestionnaire, après la validation des paramètres (point d'application des
+   * permissions, décision R-21 ; chantier K). Tous doivent accepter ; le premier refus (erreur levée) est rendu tel
+   * quel. Une erreur inattendue d'un contrôle refuse l'appel (`INTERNAL`) : jamais d'accès par défaut sur une panne.
+   */
+  setGuards(guards: ApiGuard[]): void {
+    this.guards = [...guards];
+  }
 
   register(table: HandlerTable, opts: { override?: boolean } = {}): void {
     for (const [method, fn] of Object.entries(table)) {
@@ -51,6 +62,7 @@ export class ApiDispatcher {
       };
     }
     try {
+      for (const guard of this.guards) await guard({ method, params: parsed.data });
       const data = await (handler as (p: unknown) => unknown)(parsed.data);
       return { ok: true, data: data === undefined ? null : data };
     } catch (e) {

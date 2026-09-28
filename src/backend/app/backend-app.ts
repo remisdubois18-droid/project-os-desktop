@@ -16,6 +16,7 @@ import { WorkspaceManager, workspaceInfo, type OpeningStep } from '../workspace/
 import type { Clock, WorkspaceSession } from '../workspace/session';
 import type { LockTakeOver } from '../workspace/lock';
 import { AppSettingsStore, MAX_RECENT } from './settings';
+import { MemorySecretStore, type SecretStore } from './secrets';
 
 export interface BackendAppOptions {
   settingsDir: string;
@@ -29,6 +30,11 @@ export interface BackendAppOptions {
   defaultUserName: string;
   modules?: BackendModule[];
   clock?: Clock;
+  /**
+   * Coffre des secrets du poste (`secrets.ts`) : le processus principal fournit un coffre chiffré ; sans lui (tests,
+   * environnement sans poste), un coffre en mémoire, non persistant.
+   */
+  secrets?: SecretStore;
 }
 
 const INVALID_FILENAME = /[<>:"/\\|?*\u0000-\u001f]/g;
@@ -54,6 +60,8 @@ export function sanitizeFileName(name: string): string {
 export class BackendApp {
   readonly settings: AppSettingsStore;
   readonly dispatcher = new ApiDispatcher();
+  /** Coffre des secrets du poste, partagé par les modules (clés préfixées par leur identifiant). */
+  readonly secrets: SecretStore;
   readonly modules: BackendModule[];
   private readonly manager: WorkspaceManager;
   private session: WorkspaceSession | null = null;
@@ -74,8 +82,10 @@ export class BackendApp {
       modules: this.modules,
       ...(opts.clock ? { clock: opts.clock } : {}),
     });
+    this.secrets = opts.secrets ?? new MemorySecretStore();
     const ctx: ModuleContext = { app: this, requireSession: () => this.requireSession() };
     for (const m of this.modules) if (m.createHandlers) this.dispatcher.register(m.createHandlers(ctx));
+    this.dispatcher.setGuards(this.modules.flatMap((m) => (m.guardApi ? [m.guardApi(ctx)] : [])));
   }
 
   /* ------------------------------------------------------------ API */
