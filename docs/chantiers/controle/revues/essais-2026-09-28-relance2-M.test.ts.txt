@@ -1,0 +1,452 @@
+/**
+ * SONDES DE LA REVUE R2 DE M (lecture seule, arbre temporaire, jamais poussé).
+ * Poste A : BackendApp avec un coffre `store` inspectable ; poste B : env.makeApp() (autre coffre), même espace.
+ */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { ZipReader } from '../../src/backend/util/zip';
+import type { SpreadsheetConfig } from '../../src/core/contracts/api/connectors';
+import { startSimulatedWebdav, type SimulatedWebdav } from '../helpers/simulated/webdav-server';
+import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+const PASSWORD = 'mot-de-passe-application-SIMULE';
+const KEY = 'sk-simule-0123456789-SECRET';
+const PATH = '/dav/equipe/suivi.csv';
+const CONFIG: SpreadsheetConfig = {
+  typeKey: 'action',
+  idColumn: 'Référence',
+  fields: [
+    { target: 'title', column: 'Titre', master: 'project' },
+    { target: 'state', column: 'Statut', master: 'file' },
+  ],
+};
+
+let dav: SimulatedWebdav;
+let dav2: SimulatedWebdav;
+let srv: SimulatedAssistantServer;
+let srv2: SimulatedAssistantServer;
+let env: TestEnv;
+let store: MemorySecretStore;
+let A: BackendApp;
+let wsDir: string;
+let projectId: string;
+
+beforeAll(async () => {
+  dav = await startSimulatedWebdav();
+  dav2 = await startSimulatedWebdav();
+  srv = await startSimulatedAssistantServer({ key: KEY });
+  srv2 = await startSimulatedAssistantServer({ key: KEY });
+});
+afterAll(async () => {
+  await dav.close();
+  await dav2.close();
+  await srv.close();
+  await srv2.close();
+});
+
+beforeEach(async () => {
+  for (const d of [dav, dav2]) {
+    d.files.clear();
+    d.log.length = 0;
+    d.set({ auth: `basic:alice:${PASSWORD}`, failNext: {}, delayMs: 0, noEtag: false, redirect: false, slowBodyMs: 0, hooks: {} });
+  }
+  for (const s of [srv, srv2]) {
+    s.requests.length = 0;
+    s.set({ mode: 'ok', key: KEY, delayMs: 0 });
+  }
+  env = testEnv();
+  store = new MemorySecretStore();
+  A = new BackendApp({
+    settingsDir: join(env.root, 'settingsA'),
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: env.workspacesDir,
+    defaultUserName: 'Poste A',
+    secrets: store,
+  });
+  wsDir = join(env.workspacesDir, 'ws');
+  await A.call('workspace.create', { directory: wsDir, name: 'WS' });
+  projectId = (await A.call('projects.create', { name: 'Refonte', methodKey: 'builtin.simple' })).id;
+  await A.call('items.create', { projectId, typeKey: 'action', title: 'Action A', fields: {} });
+});
+afterEach(() => {
+  A.dispose();
+  env.cleanup();
+});
+
+const port = (u: string) => new URL(u).port;
+const authLog = (d: SimulatedWebdav) => d.log.filter((l) => l.headers.authorization);
+const keyHeaders = (s: SimulatedAssistantServer) => s.requests.filter((r) => r.headers.authorization || r.headers['x-api-key'] || r.headers['x-goog-api-key'] || r.headers['api-key']);
+
+async function connectA(url: string, opts: { username?: string; auth?: 'basic' | 'bearer'; secret?: string } = {}) {
+  let c = await A.call('connectors.create', {
+    projectId,
+    kind: 'spreadsheet',
+    label: 'Suivi',
+    remote: { kind: 'webdav', url, auth: opts.auth ?? 'basic', ...(opts.auth === 'bearer' ? {} : { username: opts.username ?? 'alice' }) },
+    spreadsheet: CONFIG,
+  });
+  c = await A.call('connectors.setSecret', { id: c.id, secret: opts.secret ?? PASSWORD });
+  return c;
+}
+
+/** Poste B (autre coffre) modifie la connexion sur le même espace. */
+async function onB(fn: (B: BackendApp) => Promise<void>) {
+  await A.call('workspace.close');
+  const B = env.makeApp();
+  await B.call('workspace.open', { directory: wsDir });
+  await fn(B);
+  await B.call('workspace.close');
+  await A.call('workspace.open', { directory: wsDir });
+}
+
+/** Tous les usages du poste A après le changement : test, analyse, politique, application. */
+async function useAllOnA(id: string, oldFingerprint?: string) {
+  const out: Record<string, unknown> = {};
+  out.summary = await A.call('connectors.get', { id });
+  out.test = await A.call('connectors.testRemote', { id });
+  out.analyse = await A.call('connectors.analyse', { id });
+  out.run = await A.call('connectors.run', { id }).catch((e: unknown) => ({ rejected: String((e as Error).message) }));
+  if (oldFingerprint) out.apply = await A.call('connectors.apply', { id, fingerprint: oldFingerprint }).catch((e: unknown) => ({ rejected: String((e as Error).message) }));
+  return out as { summary: { hasSecret: boolean; secretToReEnter: boolean }; test: { ok: boolean; error: string | null }; analyse: { problems: string[] }; run: unknown; apply?: unknown };
+}
+
+describe('S1 WebDAV — changement fait sur le poste B', () => {
+  it('S1a hôte 127.0.0.1 → localhost (même port) : A n’envoie rien', async () => {
+    const c = await connectA(`${dav.url}${PATH}`);
+    const a0 = await A.call('connectors.analyse', { id: c.id });
+    let rev = 0;
+    await A.call('connectors.setPolicy', { id: c.id, rev: (await A.call('connectors.get', { id: c.id })).rev, policy: { mode: 'policy', toProject: true, toFile: true, createItems: true } });
+    await onB(async (B) => {
+      const seen = await B.call('connectors.get', { id: c.id });
+      rev = seen.rev;
+      await B.call('connectors.update', { id: c.id, rev, remote: { ...seen.remote!, url: `http://localhost:${port(dav.url)}${PATH}` } });
+    });
+    dav.log.length = 0;
+    const r = await useAllOnA(c.id, a0.fingerprint);
+    console.log('S1a', JSON.stringify(r));
+    expect(r.summary).toMatchObject({ hasSecret: false, secretToReEnter: true });
+    expect(r.test.ok).toBe(false);
+    expect(authLog(dav)).toEqual([]);
+    expect(dav.log.length).toBe(0);
+  });
+
+  it('S1b port seul (autre serveur 127.0.0.1:autre port) : rien reçu par le nouveau serveur', async () => {
+    const c = await connectA(`${dav.url}${PATH}`);
+    await onB(async (B) => {
+      const seen = await B.call('connectors.get', { id: c.id });
+      await B.call('connectors.update', { id: c.id, rev: seen.rev, remote: { ...seen.remote!, url: `${dav2.url}${PATH}` } });
+    });
+    const r = await useAllOnA(c.id);
+    console.log('S1b', JSON.stringify(r.test), JSON.stringify(r.analyse.problems));
+    expect(r.summary).toMatchObject({ hasSecret: false, secretToReEnter: true });
+    expect(authLog(dav2)).toEqual([]);
+    expect(dav2.log.length).toBe(0);
+  });
+
+  it('S1c schéma https → http (rétrogradation, même hôte et port) : rien reçu en clair', async () => {
+    const c = await connectA(`https://127.0.0.1:${port(dav.url)}${PATH}`);
+    expect(c.hasSecret).toBe(true);
+    await onB(async (B) => {
+      const seen = await B.call('connectors.get', { id: c.id });
+      await B.call('connectors.update', { id: c.id, rev: seen.rev, remote: { ...seen.remote!, url: `http://127.0.0.1:${port(dav.url)}${PATH}` } });
+    });
+    dav.log.length = 0;
+    const r = await useAllOnA(c.id);
+    expect(r.summary).toMatchObject({ hasSecret: false, secretToReEnter: true });
+    expect(authLog(dav)).toEqual([]);
+  });
+
+  it('S1d schéma http → https : refus avant tout envoi', async () => {
+    const c = await connectA(`${dav.url}${PATH}`);
+    await onB(async (B) => {
+      const seen = await B.call('connectors.get', { id: c.id });
+      await B.call('connectors.update', { id: c.id, rev: seen.rev, remote: { ...seen.remote!, url: `https://127.0.0.1:${port(dav.url)}${PATH}` } });
+    });
+    dav.log.length = 0;
+    const r = await useAllOnA(c.id);
+    console.log('S1d', r.test.error);
+    expect(r.summary).toMatchObject({ hasSecret: false, secretToReEnter: true });
+    expect(r.test.error).toMatch(/autre adresse/);
+    expect(dav.log.length).toBe(0);
+  });
+
+  it('S1e identifiant seul alice → bob : A n’envoie pas son mot de passe pour bob', async () => {
+    const c = await connectA(`${dav.url}${PATH}`);
+    await onB(async (B) => {
+      const seen = await B.call('connectors.get', { id: c.id });
+      await B.call('connectors.update', { id: c.id, rev: seen.rev, remote: { ...seen.remote!, username: 'bob' } });
+    });
+    dav.log.length = 0;
+    const r = await useAllOnA(c.id);
+    expect(r.summary).toMatchObject({ hasSecret: false, secretToReEnter: true });
+    expect(authLog(dav)).toEqual([]);
+  });
+
+  it('S1f (information) mode basic → bearer, même origine et identifiant gardé : que fait A ?', async () => {
+    const c = await connectA(`${dav.url}${PATH}`);
+    await onB(async (B) => {
+      const seen = await B.call('connectors.get', { id: c.id });
+      await B.call('connectors.update', { id: c.id, rev: seen.rev, remote: { ...seen.remote!, auth: 'bearer' } });
+    });
+    dav.log.length = 0;
+    const r = await useAllOnA(c.id);
+    console.log('S1f summary', JSON.stringify(r.summary), 'auth envoyés', JSON.stringify(authLog(dav).map((l) => `${l.method} ${String(l.headers.authorization).slice(0, 12)}…`)));
+  });
+
+  it('S1g retour à l’ancienne origine sur B : le secret de A redevient utilisable (même origine)', async () => {
+    const c = await connectA(`${dav.url}${PATH}`);
+    await onB(async (B) => {
+      let seen = await B.call('connectors.get', { id: c.id });
+      seen = await B.call('connectors.update', { id: c.id, rev: seen.rev, remote: { ...seen.remote!, url: `${dav2.url}${PATH}` } });
+      await B.call('connectors.update', { id: c.id, rev: seen.rev, remote: { ...seen.remote!, url: `${dav.url}/dav/equipe/autre.csv` } });
+    });
+    const s = await A.call('connectors.get', { id: c.id });
+    expect(s).toMatchObject({ hasSecret: true, secretToReEnter: false });
+  });
+});
+
+describe('S2 WebDAV — restauration d’une sauvegarde à une autre adresse', () => {
+  it('S2 : sauvegarde (serveur 1) restaurée alors que le secret de A est lié au serveur 2 → rien envoyé au serveur 1', async () => {
+    let c = await connectA(`${dav.url}${PATH}`);
+    c = await A.call('connectors.setPolicy', { id: c.id, rev: c.rev, policy: { mode: 'policy', toProject: true, toFile: true, createItems: true } });
+    const archive = join(env.root, 'sauvegarde.posbackup');
+    await A.call('backup.create', { destination: archive });
+    c = await A.call('connectors.update', { id: c.id, rev: c.rev, remote: { ...c.remote!, url: `${dav2.url}${PATH}` } });
+    c = await A.call('connectors.setSecret', { id: c.id, secret: PASSWORD });
+    expect(c.hasSecret).toBe(true);
+    await A.call('workspace.close');
+    const target = join(env.root, 'restaure');
+    await A.call('backup.restore', { path: archive, directory: target });
+    await A.call('workspace.open', { directory: target });
+    dav.log.length = 0;
+    const r = await useAllOnA(c.id);
+    console.log('S2', JSON.stringify(r.summary).slice(0, 0), JSON.stringify({ hasSecret: r.summary.hasSecret, re: r.summary.secretToReEnter, test: r.test.error, run: r.run }));
+    expect(r.summary).toMatchObject({ hasSecret: false, secretToReEnter: true });
+    expect(dav.log.length).toBe(0);
+  });
+});
+
+describe('S3 WebDAV — valeur ancienne du coffre (avant la relance 2)', () => {
+  it('S3 : secret brut (format ancien) → jamais envoyé, « à ressaisir », ressaisie possible', async () => {
+    let c = await connectA(`${dav.url}${PATH}`);
+    store.set(`connectors/${c.id}`, PASSWORD);
+    dav.log.length = 0;
+    const r = await useAllOnA(c.id);
+    console.log('S3', JSON.stringify({ s: { h: r.summary.hasSecret, re: r.summary.secretToReEnter }, test: r.test.error, pb: r.analyse.problems }));
+    expect(r.summary).toMatchObject({ hasSecret: false, secretToReEnter: true });
+    expect(dav.log.length).toBe(0);
+    c = await A.call('connectors.setSecret', { id: c.id, secret: PASSWORD });
+    expect(c.hasSecret).toBe(true);
+    // Valeurs anciennes « JSON » (nombre, null, objet quelconque)
+    for (const v of ['123456', 'null', '{"secret":"x"}', '{"v":1,"origin":null,"secret":"x"}', '"chaine"']) {
+      store.set(`connectors/${c.id}`, v);
+      const s = await A.call('connectors.get', { id: c.id });
+      expect(s, v).toMatchObject({ hasSecret: false, secretToReEnter: true });
+      const t = await A.call('connectors.testRemote', { id: c.id });
+      expect(t.ok, v).toBe(false);
+    }
+    expect(authLog(dav)).toEqual([]);
+  });
+});
+
+describe('S4 WebDAV — jeton (R1-M-2)', () => {
+  it('S4 : Bearer reçu sur GET/PUT/PROPFIND ; jeton absent de l’espace, de la sauvegarde, de l’export, de l’historique', async () => {
+    const TOKEN = 'jeton-sonde-R2-ZYXWVUTSRQ-9876';
+    dav.set({ auth: `bearer:${TOKEN}` });
+    const c = await connectA(`${dav.url}${PATH}`, { auth: 'bearer', secret: TOKEN });
+    expect(c).toMatchObject({ hasSecret: true, remote: { auth: 'bearer' } });
+    expect((await A.call('connectors.testRemote', { id: c.id })).ok).toBe(true);
+    const a = await A.call('connectors.analyse', { id: c.id });
+    expect((await A.call('connectors.apply', { id: c.id, fingerprint: a.fingerprint })).outcome).toBe('applied');
+    const methods = new Set(dav.log.map((l) => `${l.method}:${l.headers.authorization === `Bearer ${TOKEN}`}`));
+    console.log('S4 méthodes', [...methods].join(','));
+    for (const l of dav.log) expect(l.headers.authorization, l.method).toBe(`Bearer ${TOKEN}`);
+    // Jeton faux : refus lisible, sans le jeton dans les messages.
+    await A.call('connectors.setSecret', { id: c.id, secret: `${TOKEN}-faux` });
+    const bad = await A.call('connectors.testRemote', { id: c.id });
+    expect(bad.ok).toBe(false);
+    await A.call('connectors.setSecret', { id: c.id, secret: TOKEN });
+    const backup = join(env.root, 'sauvegarde.posbackup');
+    await A.call('backup.create', { destination: backup });
+    const exported = join(env.root, 'export.json');
+    await A.call('backup.exportData', { destination: exported });
+    const visible = JSON.stringify([bad, await A.call('connectors.syncs', { connectionId: c.id }), await A.call('history.list', { limit: 1000 }), await A.call('connectors.list')]);
+    for (const f of [TOKEN, TOKEN.slice(0, 10), TOKEN.slice(-10)]) expect(visible).not.toContain(f);
+    expect(readFileSync(exported).includes(Buffer.from(TOKEN))).toBe(false);
+    const zip = ZipReader.open(backup);
+    try {
+      for (const e of zip.entries) expect(zip.read(e).includes(Buffer.from(TOKEN)), e.name).toBe(false);
+    } finally {
+      zip.close();
+    }
+    await A.call('workspace.close');
+    const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]));
+    for (const f of files(wsDir)) expect(readFileSync(f).includes(Buffer.from(TOKEN)), f).toBe(false);
+  });
+});
+
+describe('S5 fournisseurs — changement fait sur le poste B', () => {
+  async function readyA(baseUrl: string) {
+    let c = await A.call('providers.create', { providerId: 'openai', baseUrl, model: 'modele-simule-a' });
+    c = await A.call('providers.setKey', { id: c.id, key: KEY });
+    return c;
+  }
+  async function changeOnB(id: string, baseUrl: string) {
+    await onB(async (B) => {
+      const seen = await B.call('providers.get', { id });
+      await B.call('providers.update', { id, rev: seen.rev, baseUrl });
+    });
+  }
+
+  it('S5a port seul : aucune requête au nouveau serveur ; trace du refus dans le test', async () => {
+    const c = await readyA(srv.base.openai);
+    await changeOnB(c.id, srv2.base.openai);
+    const back = await A.call('providers.get', { id: c.id });
+    expect(back).toMatchObject({ hasKey: false, keyToReEnter: true });
+    const t = await A.call('providers.test', { id: c.id });
+    console.log('S5a', JSON.stringify({ ok: t.ok, kind: t.errorKind, steps: t.steps }));
+    expect(t.ok).toBe(false);
+    expect(srv2.requests.length).toBe(0);
+    const last = (await A.call('providers.get', { id: c.id })).lastTest;
+    expect(last?.steps.some((s) => s.label === 'Clé' && /autre adresse/.test(s.detail))).toBe(true);
+  });
+
+  it('S5b https → http (rétrogradation) : la clé ne part pas en clair', async () => {
+    const httpsBase = srv.base.openai.replace('http://', 'https://');
+    const c = await readyA(httpsBase);
+    expect(c.hasKey).toBe(true);
+    await changeOnB(c.id, srv.base.openai);
+    const t = await A.call('providers.test', { id: c.id });
+    expect(t.ok).toBe(false);
+    expect(keyHeaders(srv)).toEqual([]);
+    expect(srv.requests.length).toBe(0);
+  });
+
+  it('S5c http → https : refus avant envoi', async () => {
+    const c = await readyA(srv.base.openai);
+    await changeOnB(c.id, srv.base.openai.replace('http://', 'https://'));
+    const t = await A.call('providers.test', { id: c.id });
+    expect(t.error).toMatch(/autre adresse/);
+    expect(srv.requests.length).toBe(0);
+  });
+
+  it('S5d chemin seul sur la même origine : la clé reste (conception)', async () => {
+    const c = await readyA(srv.base.openai);
+    await changeOnB(c.id, `${srv.url}/openai/v1/`);
+    expect((await A.call('providers.get', { id: c.id })).hasKey).toBe(true);
+  });
+
+  it('S5e restauration : fournisseur ACTIVÉ dans la sauvegarde (serveur 1), clé de A liée au serveur 2 → run refusé, rien envoyé', async () => {
+    let c = await readyA(srv.base.openai);
+    expect((await A.call('providers.test', { id: c.id })).ok).toBe(true);
+    c = await A.call('providers.get', { id: c.id });
+    c = await A.call('providers.enable', { id: c.id, rev: c.rev, consent: true });
+    const archive = join(env.root, 'sauvegarde-p.posbackup');
+    await A.call('backup.create', { destination: archive });
+    c = await A.call('providers.update', { id: c.id, rev: c.rev, baseUrl: srv2.base.openai });
+    c = await A.call('providers.setKey', { id: c.id, key: KEY });
+    expect(c.hasKey).toBe(true);
+    await A.call('workspace.close');
+    const target = join(env.root, 'restaure-p');
+    await A.call('backup.restore', { path: archive, directory: target });
+    await A.call('workspace.open', { directory: target });
+    srv.requests.length = 0;
+    const back = await A.call('providers.get', { id: c.id });
+    console.log('S5e', JSON.stringify({ enabled: back.enabled, hasKey: back.hasKey, re: back.keyToReEnter, blockers: back.activationBlockers }));
+    expect(back).toMatchObject({ enabled: true, hasKey: false, keyToReEnter: true });
+    const input = { configId: c.id, projectId, assistant: 'meeting-actions' as const, targetTypeKey: 'action', text: 'Réunion : Alice envoie le compte rendu.' };
+    const preview = await A.call('providers.preview', input).catch((e: unknown) => ({ rejected: (e as Error).message, fingerprint: 'x' }));
+    console.log('S5e preview', JSON.stringify(preview).slice(0, 300));
+    const run = await A.call('providers.run', { ...input, fingerprint: preview.fingerprint }).catch((e: unknown) => ({ rejected: (e as Error).message }));
+    console.log('S5e run', JSON.stringify(run).slice(0, 300));
+    expect(srv.requests.length).toBe(0);
+  });
+
+  it('S5f valeur ancienne du coffre (clé brute) → jamais envoyée, « à ressaisir »', async () => {
+    const c = await readyA(srv.base.openai);
+    store.set(`providers/${c.id}`, KEY);
+    const back = await A.call('providers.get', { id: c.id });
+    expect(back).toMatchObject({ hasKey: false, keyToReEnter: true });
+    const t = await A.call('providers.test', { id: c.id });
+    expect(t.ok).toBe(false);
+    expect(srv.requests.length).toBe(0);
+  });
+
+  it('S5g fournisseur à clé facultative (Ollama/générique) : clé liée ailleurs → bloque aussi', async () => {
+    const cat = await A.call('providers.catalog');
+    const opt = cat.providers.filter((p) => p.auth === 'optional-api-key' && p.activatable).map((p) => p.id);
+    console.log('S5g optional-api-key', opt.join(','));
+  });
+});
+
+describe('S6 remise en état sans ETag (R1-M-4, branche positive)', () => {
+  it('S6 : échec après l’écriture, fichier distant inchangé → version précédente remise', async () => {
+    dav.set({ noEtag: true });
+    const c = await connectA(`${dav.url}${PATH}`);
+    const a0 = await A.call('connectors.analyse', { id: c.id });
+    await A.call('connectors.apply', { id: c.id, fingerprint: a0.fingerprint });
+    const item = (await A.call('items.list', { projectId })).find((i) => i.title === 'Action A')!;
+    await A.call('items.update', { id: item.id, rev: item.rev, title: 'Titre 1' });
+    const previous = dav.text(PATH);
+    const a = await A.call('connectors.analyse', { id: c.id });
+    dav.set({ hooks: { PUT: async () => { const it2 = await A.call('items.get', { id: item.id }); await A.call('items.update', { id: item.id, rev: it2.rev, title: 'Titre 2' }); } } });
+    const err = await A.call('connectors.apply', { id: c.id, fingerprint: a.fingerprint }).catch((e: unknown) => e as Error);
+    console.log('S6', (err as Error).message);
+    console.log('S6 méthodes', dav.log.map((l) => l.method).join(','));
+    expect(dav.text(PATH)).toBe(previous);
+  });
+});
+
+describe('S7 masquage (R1-M-3) et rappel (R1-M-6)', () => {
+  it('S7', async () => {
+    const { scrubSecrets } = await import('../../src/core/providers');
+    const { serverNotice } = await import('../../src/core/connectors');
+    const key = 'sk-proj-AbCdEfGhIjKlWxYz';
+    const cases = [
+      'Incorrect API key provided: sk-...WxYz.',
+      'Incorrect API key provided: sk-proj-...lWxYz',
+      'key sk-p..WxYz',
+      'Rate limit reached for gpt-4o... Please retry.',
+      'Voir ../v1/models pour la liste.',
+      'Réessayez... plus tard.',
+      'Clé « sk-...WxYz » refusée',
+    ];
+    for (const t of cases) console.log('S7 keyLike', JSON.stringify(t), '→', JSON.stringify(scrubSecrets(t, [key], { keyLike: true })));
+    // WebDAV (sans keyLike) : mot de passe tronqué par « ... »
+    const pw = 'mot-de-passe-application-SIMULE';
+    for (const t of ['mot...SIMULE refusé', 'mot-de...ULE refusé', 'motdepasse...']) console.log('S7 webdav', JSON.stringify(t), '→', JSON.stringify(scrubSecrets(t, [pw])));
+    console.log('S7 notice', serverNotice({ host: 'nouveau.exemple', loopback: false, insecure: false, first: false, lastOrigin: 'https://ancien.exemple', origin: 'https://nouveau.exemple' }));
+  });
+});
+
+describe('S8 trace du refus « autre adresse »', () => {
+  it('S8 : connecteur et fournisseur — que reste-t-il dans l’historique, les synchronisations, les envois ?', async () => {
+    const c = await connectA(`${dav.url}${PATH}`);
+    const a0 = await A.call('connectors.analyse', { id: c.id });
+    let p = await A.call('providers.create', { providerId: 'openai', baseUrl: srv.base.openai, model: 'modele-simule-a' });
+    p = await A.call('providers.setKey', { id: p.id, key: KEY });
+    await A.call('providers.test', { id: p.id });
+    p = await A.call('providers.get', { id: p.id });
+    p = await A.call('providers.enable', { id: p.id, rev: p.rev, consent: true });
+    const h0 = (await A.call('history.list', { limit: 1000 })).length;
+    await onB(async (B) => {
+      const seen = await B.call('connectors.get', { id: c.id });
+      await B.call('connectors.update', { id: c.id, rev: seen.rev, remote: { ...seen.remote!, url: `${dav2.url}${PATH}` } });
+    });
+    // Fournisseur : adresse changée par restauration simulée impossible ici → poste B change l'adresse (désactive).
+    await A.call('connectors.testRemote', { id: c.id });
+    await A.call('connectors.run', { id: c.id });
+    await A.call('connectors.apply', { id: c.id, fingerprint: a0.fingerprint }).catch(() => null);
+    const h1 = await A.call('history.list', { limit: 1000 });
+    const syncs = await A.call('connectors.syncs', { connectionId: c.id });
+    console.log('S8 historique nouveaux', JSON.stringify(h1.slice(0, h1.length - h0).map((e) => `${e.action}:${String((e as { summary?: string }).summary ?? '').slice(0, 80)}`)));
+    console.log('S8 syncs', JSON.stringify(syncs.map((s) => [s.outcome, s.error ?? null])));
+  });
+});
