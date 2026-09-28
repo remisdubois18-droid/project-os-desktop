@@ -140,7 +140,12 @@ export async function startSimulatedWebdav(initial: Partial<WebdavOptions> = {})
     url,
     files,
     log,
-    set: (o) => Object.assign(opts, o),
+    // Les crochets s'ajoutent à ceux déjà armés ; `hooks: {}` les retire tous.
+    set: (o) => {
+      const { hooks, ...rest } = o;
+      Object.assign(opts, rest);
+      if (hooks) opts.hooks = Object.keys(hooks).length ? { ...opts.hooks, ...hooks } : {};
+    },
     put: (path, c) => void files.set(path, typeof c === 'string' ? new TextEncoder().encode(c) : c),
     text: (path) => {
       const b = files.get(path);

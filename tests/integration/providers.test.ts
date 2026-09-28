@@ -303,3 +303,32 @@ describe('relance 1 (revue du moment C)', () => {
     expect(events[0]!.data).toMatchObject({ summary: expect.stringMatching(/clé effacée du coffre, à ressaisir/) });
   });
 });
+
+describe('relance 2 (revue du moment C de la relance 1)', () => {
+  it('R1-M-1 : changement d’hôte fait sur un autre poste → la clé de ce poste n’est jamais envoyée au nouvel hôte', async () => {
+    const c = await ready();
+    await app.call('workspace.close');
+    const other = env.makeApp();
+    await other.call('workspace.open', { directory: wsDir });
+    const seen = await other.call('providers.get', { id: c.id });
+    expect(seen.hasKey).toBe(false);
+    await other.call('providers.update', { id: c.id, rev: seen.rev, baseUrl: `http://localhost:${new URL(server.url).port}/openai/v1` });
+    await other.call('workspace.close');
+    await app.call('workspace.open', { directory: wsDir });
+    const back = await app.call('providers.get', { id: c.id });
+    expect(back).toMatchObject({ hasKey: false, keyToReEnter: true, enabled: false });
+    expect(back.activationBlockers.join(' ')).toMatch(/Clé à ressaisir/);
+    const before = server.requests.length;
+    const t = await app.call('providers.test', { id: c.id });
+    expect(t).toMatchObject({ ok: false, errorKind: 'auth' });
+    expect(t.error).toMatch(/saisi pour une autre adresse/);
+    // Aucune requête n'est partie : ni vers le nouvel hôte, ni avec la clé de ce poste.
+    expect(server.requests.length).toBe(before);
+    expect((await app.call('providers.setKey', { id: c.id, key: KEY })).hasKey).toBe(true);
+  });
+
+  it('clé liée à l’adresse : refusée sans adresse', async () => {
+    const c = await app.call('providers.create', { providerId: 'generic' });
+    await expect(app.call('providers.setKey', { id: c.id, key: KEY })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/adresse/) });
+  });
+});

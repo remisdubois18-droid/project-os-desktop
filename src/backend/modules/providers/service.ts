@@ -41,6 +41,12 @@ import {
   parseModelsResponse,
   redactHeaders,
   scrubSecrets,
+  bindSecret,
+  originOf,
+  rawSecret,
+  readBoundSecret,
+  SECRET_OTHER_ADDRESS,
+  type BoundSecret,
   type AssistantDefinition,
   type AssistantErrorKind,
   type AssistantKind,
@@ -153,16 +159,6 @@ const catalogEntry = (d: ProviderDescriptor): ProviderCatalogEntry => ({
 
 const secretKey = (id: string) => `providers/${id}`;
 
-/** Origine d'une adresse (protocole, hôte, port), `null` si illisible ou absente. */
-function originOf(url: string | null): string | null {
-  if (!url) return null;
-  try {
-    return new URL(url).origin;
-  } catch {
-    return null;
-  }
-}
-
 /** Champs dont le changement désactive la connexion (destination ou modèle : nouvel accord). */
 const scopeOf = (r: Pick<ConfigRow, 'base_url' | 'model'>, o: ProviderOptions) => JSON.stringify([r.base_url, r.model, o.apiVersion ?? null, o.allowInsecure ?? false]);
 
@@ -201,12 +197,22 @@ export class ProviderService {
     return parseJson<ProviderOptions>(r.options, {});
   }
 
-  private hasKey(id: string): boolean {
+  /** Valeur du coffre, `null` si absente ou coffre illisible. */
+  private stored(id: string): string | null {
     try {
-      return this.secrets.keys().includes(secretKey(id));
+      return this.secrets.get(secretKey(id));
     } catch {
-      return false;
+      return null;
     }
+  }
+
+  /** Clé liée à l'adresse actuelle (R1-M-1) : une clé saisie pour une autre origine n'est jamais envoyée. */
+  private keyOf(r: Pick<ConfigRow, 'id' | 'base_url'>): BoundSecret {
+    return readBoundSecret(this.stored(r.id), originOf(r.base_url));
+  }
+
+  private hasKey(r: Pick<ConfigRow, 'id' | 'base_url'>): boolean {
+    return this.keyOf(r).state === 'ok';
   }
 
   private lastTest(r: ConfigRow): ProviderTestResult | null {
@@ -242,7 +248,9 @@ export class ProviderService {
     else out.push(...checkEndpoint(r.base_url, o.allowInsecure ?? false).problems);
     if (!r.model) out.push('Choisissez ou saisissez un modèle.');
     if (d.requires.includes('apiVersion') && !o.apiVersion) out.push('Saisissez la version d’API (aucune valeur n’est supposée).');
-    if (d.auth === 'api-key' && !this.hasKey(r.id)) out.push('Enregistrez la clé du fournisseur (coffre du poste).');
+    const key = this.keyOf(r);
+    if (key.state === 'other-address') out.push('Clé à ressaisir : celle de ce poste a été saisie pour une autre adresse.');
+    else if (d.auth === 'api-key' && key.state !== 'ok') out.push('Enregistrez la clé du fournisseur (coffre du poste).');
     if (!lastTest || !lastTest.ok || !lastTest.current) out.push('Lancez un test de connexion réussi sur ce réglage (adresse et modèle actuels).');
     return out;
   }
@@ -265,7 +273,8 @@ export class ProviderService {
       options: o,
       destination: endpoint ? destinationLabel(endpoint) : 'adresse à saisir',
       sendsOutside: endpoint ? !endpoint.loopback : true,
-      hasKey: this.hasKey(r.id),
+      hasKey: this.hasKey(r),
+      keyToReEnter: this.keyOf(r).state === 'other-address',
       vaultAvailable: this.secrets.available(),
       enabled: r.enabled === 1,
       consent: parseJson(r.consent ?? 'null', null),
@@ -366,7 +375,7 @@ export class ProviderService {
       this.record(
         r.id,
         'updated',
-        `Connexion « ${label} » modifiée${disable ? ' : adresse ou modèle changés, connexion désactivée (nouvel accord nécessaire)' : ''}${originChanged && this.hasKey(r.id) ? ' ; hôte changé : clé effacée du coffre, à ressaisir' : ''}`,
+        `Connexion « ${label} » modifiée${disable ? ' : adresse ou modèle changés, connexion désactivée (nouvel accord nécessaire)' : ''}${originChanged && this.stored(r.id) !== null ? ' ; hôte changé : clé effacée du coffre, à ressaisir' : ''}`,
         { baseUrl, model },
       );
     });
@@ -410,8 +419,11 @@ export class ProviderService {
     if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée.');
     const key = p.key.trim();
     if (!key) throw new PosError('VALIDATION', 'Clé vide.');
-    // Refus explicite si le poste ne chiffre pas (`secrets.ts`) : la clé n'est jamais écrite en clair.
-    this.secrets.set(secretKey(r.id), key);
+    const origin = originOf(r.base_url);
+    if (!origin) throw new PosError('VALIDATION', 'Saisissez d’abord l’adresse du point d’accès : la clé lui est liée.');
+    // Refus explicite si le poste ne chiffre pas (`secrets.ts`) : la clé n'est jamais écrite en clair. Elle est liée à
+    // l'origine de l'adresse (R1-M-1) : jamais envoyée à une autre.
+    this.secrets.set(secretKey(r.id), bindSecret(key, origin));
     this.s.tx(() => this.record(r.id, 'key_set', `Clé de « ${r.label} » enregistrée dans le coffre du poste (jamais dans l’espace)`));
     return this.get(r.id);
   }
@@ -427,18 +439,15 @@ export class ProviderService {
 
   /** Message conservé sans la clé ni aucun fragment reconnaissable (revue du moment C, C3). */
   private scrub(id: string, text: string): string {
-    let key: string | null = null;
-    try {
-      key = this.secrets.get(secretKey(id));
-    } catch {
-      key = null;
-    }
-    return scrubSecrets(text, [key], { keyLike: true });
+    return scrubSecrets(text, [rawSecret(this.stored(id))], { keyLike: true });
   }
 
+  /** Clé à envoyer : seulement si elle est liée à l'adresse actuelle ; sinon refus lisible, rien n'est envoyé. */
   private secretFor(r: ConfigRow, d: ProviderDescriptor): string | null {
     if (d.auth === 'none') return null;
-    return this.secrets.get(secretKey(r.id));
+    const key = readBoundSecret(this.secrets.get(secretKey(r.id)), originOf(r.base_url));
+    if (key.state === 'other-address') throw new PosError('VALIDATION', SECRET_OTHER_ADDRESS);
+    return key.secret;
   }
 
   async test(id: string): Promise<ProviderTestResult> {
@@ -462,6 +471,7 @@ export class ProviderService {
       try {
         secret = this.secretFor(r, d);
       } catch (e) {
+        steps.push({ label: 'Clé', ok: false, detail: errorMessages(e).join(' ') });
         throw new AssistantError('auth', errorMessages(e).join(' '));
       }
       if (d.auth === 'api-key' && !secret) {
@@ -592,7 +602,7 @@ export class ProviderService {
     }
     const settings = { baseUrl: endpoint.url!, model: r.model, apiVersion: o.apiVersion ?? null };
     let secret: string | null = null;
-    if (d.auth !== 'none') secret = this.secrets.get(secretKey(r.id));
+    if (d.auth !== 'none') secret = this.secretFor(r, d);
     if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
     const req = meetingActionsRequest(p.text.trim(), o.maxTokens ?? DEFAULT_MAX_TOKENS);
     let spec;

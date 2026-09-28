@@ -53,6 +53,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   const [auth, setAuth] = useState<WebdavAuth>(existing?.remote?.auth ?? 'basic');
   const [username, setUsername] = useState(existing?.remote?.username ?? '');
   const [allowInsecure, setAllowInsecure] = useState(existing?.remote?.allowInsecure ?? false);
+  const [timeoutSeconds, setTimeoutSeconds] = useState(existing?.remote?.timeoutSeconds ? String(existing.remote.timeoutSeconds) : '');
   const remoteInsecure = /^http:\/\//i.test(filePath.trim()) && !/^http:\/\/(localhost|127\.|\[::1\])/i.test(filePath.trim());
   const [typeKey, setTypeKey] = useState(existing?.typeKey ?? '');
   const [idColumn, setIdColumn] = useState(existing?.spreadsheet?.idColumn ?? 'Référence');
@@ -145,7 +146,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
       const payload = kind === 'spreadsheet' ? { spreadsheet: spreadsheet! } : { calendar };
       const where =
         transport === 'webdav'
-          ? { remote: { kind: 'webdav' as const, url: filePath.trim(), auth, ...(username.trim() ? { username: username.trim() } : {}), ...(allowInsecure ? { allowInsecure } : {}), ...(existing?.remote?.timeoutSeconds ? { timeoutSeconds: existing.remote.timeoutSeconds } : {}) } }
+          ? { remote: { kind: 'webdav' as const, url: filePath.trim(), auth, ...(username.trim() ? { username: username.trim() } : {}), ...(allowInsecure ? { allowInsecure } : {}), ...(timeoutSeconds.trim() ? { timeoutSeconds: Number(timeoutSeconds) } : {}) } }
           : { filePath };
       const result = existing
         ? await call('connectors.update', { id: existing.id, rev: existing.rev, label: label.trim(), ...where, ...payload })
@@ -242,6 +243,9 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
                 <option value="bearer">Jeton</option>
                 <option value="none">Aucune</option>
               </select>
+            </FormField>
+            <FormField label="Délai maximal d’un échange (secondes)" htmlFor={`${uid}-timeout`} hint="De 1 à 600 ; par défaut 30. Couvre toute la réponse du serveur.">
+              <input id={`${uid}-timeout`} type="number" min={1} max={600} value={timeoutSeconds} onChange={(e) => setTimeoutSeconds(e.target.value)} />
             </FormField>
             {auth === 'basic' && (
               <FormField label="Identifiant" htmlFor={`${uid}-user`} hint="Le mot de passe se saisit après la création ; il reste dans le coffre du poste.">

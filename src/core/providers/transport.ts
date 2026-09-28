@@ -107,7 +107,7 @@ export async function boundedFetch(fetchFn: FetchLike, req: BoundedRequest, limi
  * Retire d'un message conservé (erreur, étape de test, historique) toute occurrence d'un secret **et tout fragment
  * reconnaissable** (revue du moment C, C3) : un fournisseur peut renvoyer une clé tronquée (« sk-abc…xyz »). Toujours
  * masqués : le secret entier ; tout mot qui contient un fragment de 6 caractères ou plus du secret ; tout mot masqué
- * par des « * » ou « … » qui en contient un fragment de 3 caractères. `keyLike` (texte venu d'un fournisseur) : tout mot
+ * par des « * », « … » ou « ... » qui en contient un fragment de 3 caractères. `keyLike` (texte venu d'un fournisseur) : tout mot
  * qui ressemble à une clé (20 caractères alphanumériques ou plus, ou suite masquée) est aussi retiré.
  */
 export function scrubSecrets(text: string, secrets: readonly (string | null | undefined)[], opts: { keyLike?: boolean } = {}): string {
@@ -119,9 +119,11 @@ export function scrubSecrets(text: string, secrets: readonly (string | null | un
     return false;
   };
   return out.replace(/[A-Za-z0-9_\-.:+/=*…]{3,}/g, (word) => {
-    const masked = /\*{2,}|…/.test(word);
-    if (opts.keyLike && (/[A-Za-z0-9_-]{20,}/.test(word) || (masked && /[A-Za-z0-9]{2,}/.test(word)))) return '••••';
-    const parts = word.split(/[*…]+/);
+    const masked = /\*{2,}|…|\.{2,}/.test(word);
+    // Mot masqué « à l'allure de clé » : il contient aussi un tiret, un souligné ou un chiffre (« sk-...WxYz »), pas des
+    // points de suspension d'une phrase (« Réessayez... »).
+    if (opts.keyLike && (/[A-Za-z0-9_-]{20,}/.test(word) || (masked && /[-_0-9]/.test(word) && /[A-Za-z0-9]{2,}/.test(word)))) return '••••';
+    const parts = word.split(/[*…]+|\.{2,}/);
     if (parts.some((p) => hasFragment(p, 6))) return '••••';
     if (masked && parts.some((p) => hasFragment(p, 3))) return '••••';
     return word;

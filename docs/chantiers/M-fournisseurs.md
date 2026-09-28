@@ -347,3 +347,7 @@ Windows : non vérifiés.
   « conçus », jamais activables. Seule leur note de catalogue citait encore « accord et conservation en attente
   (R-23) » : mise à jour pour citer R-31 (`src/core/providers/catalog.ts`). Les règles R-31 s'appliqueront aux lots P3
   et P4 quand ils seront confiés.
+
+### 2026-09-28T10:24Z — relance 2
+- **LIV-20260928-1030-M reçu** le 2026-09-28 à 10:24Z. Fusion de `origin/claude/cool-curie-c6snmd` (`cc752ce`). Rapport
+  lu : `docs/chantiers/controle/revues/2026-09-28-moment-C-relance1-M.md` (R1-M-1 à R1-M-12).

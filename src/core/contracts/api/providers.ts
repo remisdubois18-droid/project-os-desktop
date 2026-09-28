@@ -155,6 +155,8 @@ export interface ProviderConfig {
   sendsOutside: boolean;
   /** Présence d'une clé dans le coffre du poste (jamais sa valeur). */
   hasKey: boolean;
+  /** Une clé existe sur ce poste mais a été saisie pour une autre adresse : jamais envoyée, à ressaisir (R1-M-1). */
+  keyToReEnter: boolean;
   /** Le poste peut chiffrer les secrets (sinon aucune clé n'est enregistrée). */
   vaultAvailable: boolean;
   enabled: boolean;

@@ -49,6 +49,7 @@ import {
   connectorActivatable,
   connectorStatusLabel,
   policyVerdict,
+  serverNotice,
   sheetText,
   configProblems,
   connectorTargets,
@@ -70,7 +71,8 @@ import { parseJson } from '../../util/json';
 import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
-import { checkEndpoint } from '../../../core/providers/endpoint';
+import { checkEndpoint, hostOf, originOf } from '../../../core/providers/endpoint';
+import { SECRET_OTHER_ADDRESS, bindSecret, rawSecret, readBoundSecret, type BoundSecret } from '../../../core/providers/secret-binding';
 import { scrubSecrets } from '../../../core/providers/transport';
 import { remoteGet, remoteProbe, remoteProblems, remotePut, remoteRestore, type RemoteSnapshot } from './remote';
 import {
@@ -142,22 +144,6 @@ function pathPart(filePath: string): string {
 function fileNameOf(filePath: string): string {
   if (!/^https?:\/\//i.test(filePath)) return basename(filePath);
   return basename(pathPart(filePath).replace(/\/+$/, '')) || filePath;
-}
-
-function hostOrigin(url: string): string | null {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return null;
-  }
-}
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
 }
 
 /** Catalogue des connecteurs d'outils (indépendant de l'espace ouvert). */
@@ -300,34 +286,40 @@ export class ConnectorService {
     return r.transport === 'webdav' ? parseJson<RemoteConfig | null>(r.remote ?? 'null', null) : null;
   }
 
+  /** Valeur du coffre, `null` si absente ou coffre illisible. */
+  private storedSecret(id: string): string | null {
+    try {
+      return this.secrets.get(`connectors/${id}`);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Secret lié à l'origine et à l'identifiant actuels (R1-M-1) ; lié ailleurs : jamais envoyé, à ressaisir. */
+  private boundSecret(r: ConnectionRow): BoundSecret {
+    const remote = this.remoteOf(r);
+    return readBoundSecret(this.storedSecret(r.id), remote ? originOf(remote.url) : null, remote?.username ?? '');
+  }
+
   private secretOf(r: ConnectionRow): string | null {
     const remote = this.remoteOf(r);
     if (!remote || remote.auth === 'none') return null;
-    return this.secrets.get(`connectors/${r.id}`);
+    const b = readBoundSecret(this.secrets.get(`connectors/${r.id}`), originOf(remote.url), remote.username ?? '');
+    if (b.state === 'other-address') throw new PosError('VALIDATION', SECRET_OTHER_ADDRESS);
+    return b.secret;
   }
 
   /** Message conservé sans le secret de la connexion ni aucun fragment reconnaissable (revue du moment C, C3). */
   private scrub(id: string, text: string): string {
-    let secret: string | null = null;
-    try {
-      secret = this.secrets.get(`connectors/${id}`);
-    } catch {
-      secret = null;
-    }
-    return scrubSecrets(text, [secret]);
-  }
-
-  private hasSecret(id: string): boolean {
-    try {
-      return this.secrets.keys().includes(`connectors/${id}`);
-    } catch {
-      return false;
-    }
+    return scrubSecrets(text, [rawSecret(this.storedSecret(id))]);
   }
 
   /** Périmètre accordé à une politique : fichier ou serveur, genre, correspondances. */
   private scopeOf(r: ConnectionRow): string {
-    return checksumOf({ kind: r.kind, file: r.file_path, transport: r.transport, remote: r.remote, config: r.config });
+    // Le délai d'attente ne change pas le périmètre accordé (R1-M-7).
+    const remote = parseJson<Record<string, unknown> | null>(r.remote ?? 'null', null);
+    if (remote) delete remote.timeoutSeconds;
+    return checksumOf({ kind: r.kind, file: r.file_path, transport: r.transport, remote, config: r.config });
   }
 
   private storedPolicy(r: ConnectionRow): StoredPolicy | null {
@@ -345,8 +337,12 @@ export class ConnectorService {
     const r = this.row(p.id);
     if (r.transport !== 'webdav') throw new PosError('VALIDATION', 'Seule une connexion réseau a un secret.');
     if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée.');
-    // Refus explicite si le poste ne chiffre pas (coffre du poste) : jamais écrit en clair.
-    this.secrets.set(`connectors/${r.id}`, p.secret);
+    const remote = this.remoteOf(r)!;
+    const origin = originOf(remote.url);
+    if (!origin) throw new PosError('VALIDATION', 'Adresse du serveur illisible : corrigez-la avant d’enregistrer le secret.');
+    // Refus explicite si le poste ne chiffre pas (coffre du poste) : jamais écrit en clair. Lié à l'origine et à
+    // l'identifiant (R1-M-1) : jamais envoyé à un autre serveur ni pour un autre compte.
+    this.secrets.set(`connectors/${r.id}`, bindSecret(p.secret, origin, remote.username ?? ''));
     this.s.tx(() =>
       this.s.record({ projectId: r.project_id, entityKind: CONNECTOR_ENTITY, entityId: r.id, action: 'secret_set', data: { ref: 'Connecteur', title: r.label, summary: `Secret de la connexion « ${r.label} » enregistré dans le coffre du poste (jamais dans l’espace)` } }),
     );
@@ -471,7 +467,8 @@ export class ConnectorService {
       filePath: r.file_path,
       fileName: fileNameOf(r.file_path),
       remote: this.remoteOf(r),
-      hasSecret: this.hasSecret(r.id),
+      hasSecret: this.boundSecret(r).state === 'ok',
+      secretToReEnter: this.boundSecret(r).state === 'other-address',
       policy: this.policyOf(r),
       typeKey: spreadsheet?.typeKey ?? null,
       typeLabel,
@@ -661,7 +658,7 @@ export class ConnectorService {
       const remote = p.remote ? { ...p.remote, url: p.remote.url.trim() } : this.remoteOf(r);
       const previousRemote = this.remoteOf(r);
       // Le secret ne suit jamais un changement d'hôte (ou d'identifiant) sans être ressaisi (revue du moment C, m2).
-      dropSecret = !!previousRemote && !!remote && (hostOrigin(previousRemote.url) !== hostOrigin(remote.url) || (previousRemote.username ?? '') !== (remote.username ?? ''));
+      dropSecret = !!previousRemote && !!remote && (originOf(previousRemote.url) !== originOf(remote.url) || (previousRemote.username ?? '') !== (remote.username ?? ''));
       const filePath = remote ? remote.url : (p.filePath ?? r.file_path);
       const label = p.label?.trim() ?? r.label;
       cfg = this.withSheet(cfg, filePath, remote);
@@ -684,7 +681,7 @@ export class ConnectorService {
         filePath !== r.file_path ? 'fichier' : null,
         JSON.stringify(cfg) !== JSON.stringify(before) ? 'correspondances' : null,
         droppedValueMappings ? 'correspondances de valeurs de l’ancien type retirées' : null,
-        dropSecret && this.hasSecret(r.id) ? 'serveur ou identifiant changé : secret effacé du coffre, à ressaisir' : null,
+        dropSecret && this.storedSecret(r.id) !== null ? 'serveur ou identifiant changé : secret effacé du coffre, à ressaisir' : null,
       ].filter(Boolean);
       this.s.record({
         projectId: r.project_id,
@@ -963,13 +960,17 @@ export class ConnectorService {
       };
     }
     // Première synchronisation d'une connexion réseau : l'hôte et l'envoi hors du poste sont rappelés avant confirmation (m3).
-    if (remote && result.public.first && result.public.problems.length === 0) {
+    if (remote && result.public.problems.length === 0) {
       const endpoint = checkEndpoint(conn.file_path, this.remoteOf(conn)?.allowInsecure ?? false);
-      result.public.warnings.unshift(
-        endpoint.loopback
-          ? `Première synchronisation avec le serveur ${endpoint.host} (sur ce poste).`
-          : `Premier envoi de données hors du poste : la confirmation écrira le fichier sur le serveur ${endpoint.host}${endpoint.insecure ? ' par une liaison non chiffrée' : ''}.`,
-      );
+      const notice = serverNotice({
+        host: endpoint.host ?? conn.file_path,
+        loopback: endpoint.loopback,
+        insecure: endpoint.insecure,
+        first: result.public.first,
+        lastOrigin: lastApplied ? parseJson<{ origin?: string | null }>(lastApplied.details, {}).origin ?? null : null,
+        origin: originOf(conn.file_path),
+      });
+      if (notice) result.public.warnings.unshift(notice);
     }
     const { fingerprint: _omit, connection: _c, ...shown } = result.public;
     result.public.fingerprint = checksumOf({
@@ -1041,7 +1042,7 @@ export class ConnectorService {
         const syncId = deferred?.syncId ?? newId();
         const previousCopy = deferred?.previousCopy ?? null;
         const cause = errorMessages(error).join(' ; ');
-        const why = dry.content ? await remoteRestore(remote, secret, snap, writtenEtag) : null;
+        const why = dry.content ? await remoteRestore(remote, secret, snap, dry.content, writtenEtag) : null;
         if (!why) {
           if (previousCopy) rmSync(dirname(previousCopy), { recursive: true, force: true });
           this.recordFailure(analysis, syncId, cause, null, this.howOf(conn, mode));
@@ -1137,7 +1138,7 @@ export class ConnectorService {
           previous_copy: previousCopy,
           counts: JSON.stringify(counts),
           pending_conflicts: pending,
-          details: JSON.stringify({ rows: rows.map(publicRow), warnings: pub.warnings }),
+          details: JSON.stringify({ rows: rows.map(publicRow), warnings: pub.warnings, origin: remote ? originOf(a.conn.file_path) : null }),
           decision_confirmation: decisionConfirmation ? JSON.stringify(decisionConfirmation) : null,
           mode: io.mode,
           policy: policyApplied ? JSON.stringify(policyApplied) : null,
