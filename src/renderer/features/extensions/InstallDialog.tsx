@@ -1,13 +1,17 @@
 /**
  * Installation d'une extension en deux temps (UC-38) : inspection du fichier choisi (rien n'est écrit), rapport
  * lisible (ce qui sera ajouté, ce qui existe déjà, ce qui est refusé et pourquoi), puis installation confirmée.
+ * Extension à code (R-17, R-29, lot X2) : signature affichée, accord explicite de chaque permission demandée avec sa
+ * portée, consentement explicite exigé pour une extension non signée.
  */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { ExtensionInspection } from '../../../core/contracts/api/extensions';
 import { ApiError, call, toApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { ACTION_LABELS, ACTION_TONES, FILE_FILTERS, KIND_LABELS, MODE_LABELS, SEVERITY_BANNERS, SEVERITY_LABELS } from './labels';
+import { EMPTY_SCOPE, ScopeFields, toScope, type ScopeDraft } from './CodePanel';
+import { ACTION_LABELS, ACTION_TONES, FILE_FILTERS, KIND_LABELS, MODE_LABELS, SEVERITY_BANNERS, SEVERITY_LABELS, signatureText } from './labels';
 
 /** Constats qui signalent du code, un script ou du contenu actif (macros…) : NOUVEAU-R-9. */
 const CODE_FINDINGS = new Set(['executable', 'template_active_content']);
@@ -30,10 +34,13 @@ function Report({ inspection }: { inspection: ExtensionInspection }) {
       <ul className="small">
         <li>Compatibilité : Project OS {m.compatibility.minAppVersion} ou plus récent</li>
         <li>Permissions demandées : {m.permissions.length ? m.permissions.join(', ') : 'aucune'}</li>
+        <li>Signature : {signatureText(inspection.signature)}</li>
         <li>
           {findings.some((f) => CODE_FINDINGS.has(f.code))
             ? 'Code exécutable, script ou contenu actif signalé : voir les constats bloquants ci-dessous (rien ne sera exécuté ni installé)'
-            : 'Code exécutable : aucun signalé (une extension n’apporte que du contenu)'}
+            : inspection.execution
+              ? `Code : un fichier (${inspection.execution.entry}), exécuté seulement dans un environnement isolé par le système et vérifié ; sans lui, l’exécution échoue, sans repli`
+              : 'Code exécutable : aucun signalé (une extension n’apporte que du contenu)'}
         </li>
       </ul>
       {findings.length > 0 && (
@@ -80,12 +87,92 @@ function Report({ inspection }: { inspection: ExtensionInspection }) {
   );
 }
 
+/** Accord d'une permission demandée : accordée ou non, portée. */
+interface GrantChoice {
+  granted: boolean;
+  scope: ScopeDraft;
+}
+
+function PermissionConsent({
+  inspection,
+  choices,
+  onChange,
+  acceptUnsigned,
+  onAcceptUnsigned,
+  keep,
+  onKeep,
+}: {
+  inspection: ExtensionInspection;
+  choices: Record<string, GrantChoice>;
+  onChange: (permission: string, c: GrantChoice) => void;
+  acceptUnsigned: boolean;
+  onAcceptUnsigned: (v: boolean) => void;
+  keep: Set<string>;
+  onKeep: (id: string, v: boolean) => void;
+}) {
+  const projects = useQuery(() => call('projects.list'), []);
+  return (
+    <section className="extension-consent" aria-label="Accord des permissions">
+      <h3>Accord explicite</h3>
+      {inspection.permissionRequests.length === 0 && <p className="small">Aucune permission demandée : le code ne pourra rien lire.</p>}
+      {inspection.permissionRequests.map((r) => {
+        const c = choices[r.permission] ?? { granted: false, scope: EMPTY_SCOPE };
+        return (
+          <div key={r.permission} className="extension-permission">
+            <label>
+              <input type="checkbox" disabled={!r.available} checked={c.granted} onChange={(e) => onChange(r.permission, { ...c, granted: e.target.checked })} /> Accorder «{' '}
+              {r.label} » ({r.permission})
+              {r.granted
+                ? ` — déjà accordée : ${inspection.existingGrants
+                    .filter((g) => g.permission === r.permission)
+                    .map((g) => g.scopeText)
+                    .join(' ; ')}`
+                : ''}
+            </label>
+            <div className="small muted">{r.description}</div>
+            {c.granted && (
+              <ScopeFields idPrefix={`consent-${r.permission}`} projects={projects.data ?? []} value={c.scope} onChange={(v) => onChange(r.permission, { ...c, scope: v })} />
+            )}
+          </div>
+        );
+      })}
+      {inspection.grantsNeedReconfirmation && (
+        <div className="extension-reconfirm" aria-label="Accords à reconduire">
+          <p className="small">
+            Ce paquet n’a aucune identité commune avec la version installée (paquet non signé, ou première signature d’une extension installée non signée). Les accords existants ne sont repris que si vous les
+            reconduisez ; les autres seront retirés.
+          </p>
+          {inspection.existingGrants.map((g) => (
+            <label key={g.id} className="extension-unsigned">
+              <input type="checkbox" checked={keep.has(g.id)} onChange={(e) => onKeep(g.id, e.target.checked)} /> Reconduire « {g.permission} » — {g.scopeText}
+            </label>
+          ))}
+        </div>
+      )}
+      {inspection.requiresUnsignedConsent && (
+        <label className="extension-unsigned">
+          <input type="checkbox" checked={acceptUnsigned} onChange={(e) => onAcceptUnsigned(e.target.checked)} /> J’accepte d’installer cette extension non signée
+          : son éditeur et son intégrité ne sont pas vérifiés ; elle sera marquée « non vérifiée » et restera isolée.
+        </label>
+      )}
+    </section>
+  );
+}
+
 export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; onInstalled: (id: string) => void }) {
   const toast = useToast();
   const [path, setPath] = useState('');
   const [inspection, setInspection] = useState<ExtensionInspection | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  const [choices, setChoices] = useState<Record<string, GrantChoice>>({});
+  const [acceptUnsigned, setAcceptUnsigned] = useState(false);
+  const [keep, setKeep] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    setChoices({});
+    setAcceptUnsigned(false);
+    setKeep(new Set());
+  }, [inspection]);
 
   const inspect = async (target: string) => {
     setBusy(true);
@@ -108,7 +195,14 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
     setBusy(true);
     setError(null);
     try {
-      const r = await call('extensions.install', { path: inspection.path, checksum: inspection.checksum });
+      const grants = Object.entries(choices)
+        .filter(([, c]) => c.granted)
+        .map(([permission, c]) => ({ permission, scope: toScope(c.scope)! }));
+      const r = await call('extensions.install', {
+        path: inspection.path,
+        checksum: inspection.checksum,
+        ...(inspection.execution ? { grants, acceptUnsigned, ...(inspection.grantsNeedReconfirmation ? { keepGrants: [...keep] } : {}) } : {}),
+      });
       toast.success(`Extension installée : ${r.extension.name} ${inspection.manifest!.version} (${r.added} ajout(s), ${r.unchanged} déjà présent(s))`);
       onInstalled(r.extension.id);
     } catch (e) {
@@ -127,7 +221,7 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
         <>
           <Button onClick={onClose}>Annuler</Button>
           {inspection ? (
-            <Button variant="primary" disabled={busy || !inspection.installable} onClick={() => void install()}>
+            <Button variant="primary" disabled={busy || !inspection.installable || (inspection.requiresUnsignedConsent && !acceptUnsigned) || Object.values(choices).some((c) => c.granted && !toScope(c.scope))} onClick={() => void install()}>
               Installer l’extension
             </Button>
           ) : (
@@ -140,8 +234,9 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
     >
       <form id="extension-install-form" onSubmit={submit}>
         <p className="muted">
-          Une extension apporte des méthodes et des modèles de documents, jamais de code. Le fichier est d’abord inspecté sans rien modifier ; rien n’est
-          installé avant votre confirmation, et aucune méthode ni aucun modèle existant n’est remplacé.
+          Une extension apporte des méthodes et des modèles de documents ; une extension à code s’exécute seulement dans un environnement isolé, avec les
+          permissions que vous lui accordez. Le fichier est d’abord inspecté sans rien modifier ; rien n’est installé avant votre confirmation, et aucune
+          méthode ni aucun modèle existant n’est remplacé.
         </p>
         <FormField label="Fichier de l’extension" htmlFor="extension-path" hint="Fichier .posext (archive) reçu ou créé depuis un autre espace.">
           <div className="input-row">
@@ -174,6 +269,24 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
       <ErrorBanner error={error} />
       {busy && !inspection && <p className="muted">Inspection en cours…</p>}
       {inspection && <Report inspection={inspection} />}
+      {inspection?.installable && inspection.execution && (
+        <PermissionConsent
+          inspection={inspection}
+          choices={choices}
+          onChange={(p, c) => setChoices((x) => ({ ...x, [p]: c }))}
+          acceptUnsigned={acceptUnsigned}
+          onAcceptUnsigned={setAcceptUnsigned}
+          keep={keep}
+          onKeep={(id, v) =>
+            setKeep((k) => {
+              const next = new Set(k);
+              if (v) next.add(id);
+              else next.delete(id);
+              return next;
+            })
+          }
+        />
+      )}
       {inspection && !inspection.installable && (
         <p className="text-danger">L’extension ne peut pas être installée tant que les points bloquants ne sont pas corrigés par son auteur.</p>
       )}
