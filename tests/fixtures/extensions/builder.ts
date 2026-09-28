@@ -43,6 +43,8 @@ export interface ExtensionSpec {
   /** Signature (`extension.sig`) par cette clé et ce nom d'éditeur ; `sigText` impose un contenu brut. */
   sign?: { key: KeyObject; publisher?: string };
   sigText?: string;
+  /** Hôtes réseau déclarés (`network.hosts`, mission 2). */
+  network?: { hosts: { url: string; local?: boolean }[] };
   /** Remplace le manifeste APRÈS la signature (altération du manifeste signé). */
   tamperManifest?: (manifest: Record<string, unknown>) => void;
 }
@@ -86,6 +88,7 @@ export function buildExtension(path: string, spec: ExtensionSpec = {}): string {
     contributions,
     createdAt: '2026-09-27T10:00:00.000Z',
     ...(spec.code !== undefined ? { execution: { entry: 'code/main.js', sha256: sha256(Buffer.from(spec.code, 'utf8')), api: 1 } } : {}),
+    ...(spec.network ? { network: spec.network } : {}),
   };
   spec.mutate?.(manifest);
   if (existsSync(path)) unlinkSync(path);

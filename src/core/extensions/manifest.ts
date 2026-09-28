@@ -211,7 +211,7 @@ export function parseManifest(text: string): ParsedManifest {
   if (network && !permissions.includes('network.hosts')) {
     findings.push(blocking('network', 'Le manifeste déclare des hôtes réseau sans demander la permission « network.hosts » : déclaration incohérente, l’extension est refusée.'));
   }
-  if (permissions.includes('network.hosts') && m.execution !== undefined && (!network || network.hosts.length === 0)) {
+  if (permissions.includes('network.hosts') && m.execution !== undefined && m.network === undefined) {
     findings.push(blocking('network', 'La permission « network.hosts » exige la liste des hôtes joints (champ « network.hosts » du manifeste).'));
   }
   for (const p of permissions) {

@@ -12,3 +12,4 @@
 .extension-unsigned { display: block; margin-top: 12px; }
 .extension-result { max-height: 320px; overflow: auto; background: var(--surface-2); padding: 8px; }
 .extensions .extension-policy { margin-top: 24px; padding: 12px; }
+.extension-host { display: block; margin: 4px 0; }

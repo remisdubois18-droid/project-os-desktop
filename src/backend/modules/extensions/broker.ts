@@ -339,12 +339,14 @@ export class RunBroker {
     setTarget(`proposition de création (${typeKey}) dans le projet ${projectId}`);
     const target = { projectId, typeKey };
     if (!scopes.some((x) => scopeCovers(x, target))) throw new Refusal('scope', 'Création hors du périmètre accordé : la proposition est refusée.');
-    const who = `Extension « ${this.run.extensionName ?? this.run.extensionId} » ${this.run.version}`;
+    // `sourceId` désigne un objet du noyau source (lien « produit par ») : une extension n'en est pas un, il vaut donc
+    // `null` (fixé ici) ; l'extension et l'exécution sont nommées dans l'extrait, toujours par le courtier.
+    const who = `Extension « ${this.run.extensionName ?? this.run.extensionId} » ${this.run.version} (exécution ${this.run.id})`;
     const excerpt = typeof p.excerpt === 'string' && p.excerpt.trim() ? `${who} : ${p.excerpt.trim()}` : who;
     const proposal = await this.app.call('proposals.create', {
       projectId,
       sourceKind: 'extension',
-      sourceId: this.run.id,
+      sourceId: null,
       sourceExcerpt: excerpt.slice(0, 10_000),
       targetTypeKey: typeKey,
       payload: { title: p.title as string, ...(p.fields ? { fields: p.fields as Record<string, never> } : {}) },
