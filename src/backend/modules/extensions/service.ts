@@ -91,7 +91,7 @@ import {
 import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION, METHOD_PACK_MAX_BYTES, buildPack, serializePack } from '../../../core/studio/pack';
 import type { BackendApp } from '../../app/backend-app';
 import { writeFileAtomic } from '../../util/files';
-import { requireAbsolute } from '../../util/paths';
+import { refuseInsideDirectory, requireAbsolute } from '../../util/paths';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { ZipReader, ZipWriter } from '../../util/zip';
@@ -387,7 +387,15 @@ export class ExtensionService {
           });
         }
       }
-      const existingGrants = row && manifest.execution ? (await this.grants(row.id)).filter((g) => g.revokedAt === null) : [];
+      // Accords en vigueur, que le paquet ait du code ou non (R3-N-1) : un paquet sans code les retire.
+      const existingGrants = row && row.state !== 'uninstalled' ? (await this.grants(row.id)).filter((g) => g.revokedAt === null) : [];
+      if (!manifest.execution && existingGrants.length > 0) {
+        findings.push({
+          severity: 'warning',
+          code: 'grants_dropped',
+          message: `Cette version n’exécute pas de code : les ${existingGrants.length} accord(s) de permission en vigueur seront retirés. Une version ultérieure avec du code devra les obtenir de nouveau.`,
+        });
+      }
       // Reprise des accords sans reconfirmation (R-29, R2-N-1, R2-N-3) : seulement si le paquet est IDENTIQUE à la version
       // en service (aucun code nouveau), ou si la version en service est signée valide ET que le paquet l'est par la même
       // clé. Sinon (non signé, première signature, autre clé) : aucune identité commune, reconfirmation explicite.
@@ -395,7 +403,7 @@ export class ExtensionService {
       const inServiceSig = inService ? storedSignature(inService.signature) : null;
       const identicalPackage = inService?.sha256 === archive.checksum;
       const sameKey = signature.info.status === 'valid' && inServiceSig?.status === 'valid' && inServiceSig.fingerprint === signature.info.fingerprint;
-      const grantsNeedReconfirmation = existingGrants.length > 0 && !identicalPackage && !sameKey;
+      const grantsNeedReconfirmation = manifest.execution !== undefined && existingGrants.length > 0 && !identicalPackage && !sameKey;
       const permissionRequests = this.permissionRequests(manifest, row ?? null);
       if (grantsNeedReconfirmation) {
         // Les accords existants ne sont pas « déjà accordés » pour ce paquet : ils sont à reconduire explicitement.
@@ -567,7 +575,12 @@ export class ExtensionService {
         throw new PosError('VALIDATION', 'Un accord à reconduire n’existe pas (ou plus) pour cette extension : inspectez-la de nouveau.');
       }
       // Accords non reconfirmés d'une mise à jour non signée : retirés à l'installation (aucune reprise silencieuse).
-      const dropped = inspection.grantsNeedReconfirmation ? inspection.existingGrants.filter((g) => !keep.has(g.id)) : [];
+      // Paquet sans code : tous les accords sont retirés (aucune reprise possible par une version sans code, R3-N-1).
+      const dropped = !manifest.execution
+        ? inspection.existingGrants
+        : inspection.grantsNeedReconfirmation
+          ? inspection.existingGrants.filter((g) => !keep.has(g.id))
+          : [];
       const storedPath = this.storeArchive(manifest, a.bytes, inspection.checksum);
       const inService = this.row(manifest.id) ? this.versionRows(manifest.id).find((v) => v.version === manifest.version) : undefined;
       const now = this.s.now();
@@ -692,16 +705,16 @@ export class ExtensionService {
         this.revokeGrantRows(
           manifest.id,
           dropped.map((g) => g.id),
-          inspection.signature.status === 'valid'
-            ? 'mise à jour signée sans identité commune avec la version installée : accord non reconfirmé'
-            : inspection.mode === 'reinstall'
-              ? 'réinstallation non signée : accord non reconfirmé'
+          !manifest.execution
+            ? 'version sans code : accords retirés'
+            : inspection.signature.status === 'valid'
+              ? 'mise à jour signée sans identité commune avec la version installée : accord non reconfirmé'
               : 'mise à jour non signée : accord non reconfirmé',
         );
         for (const g of grants) this.insertGrant(manifest.id, manifest.version, g);
       });
       // Accords retirés : les exécutions en cours sont arrêtées, comme pour tout retrait (R2-N-2).
-      if (dropped.length > 0) this.stopRuns(manifest.id, 'accords non reconduits à la mise à jour');
+      if (dropped.length > 0) this.stopRuns(manifest.id, manifest.execution ? 'accords non reconduits à la mise à jour' : 'version sans code : accords retirés');
       return { extension: await this.get(manifest.id), added, unchanged };
     } finally {
       rmSync(a.tmp, { recursive: true, force: true });
@@ -1329,6 +1342,8 @@ export class ExtensionService {
     if (problems.length > 0) throw new PosError('VALIDATION', problems.join(' '), problems.map((m) => ({ message: m })));
     if (p.methods.length === 0 && p.templates.length === 0) throw new PosError('VALIDATION', 'Choisissez au moins une méthode publiée ou un modèle à partager.');
     const target = requireAbsolute(p.targetPath, EXTENSION_PATH_EXAMPLE);
+    // Jamais dans le dossier de l'espace (règle commune des exports, revue R3-K-2).
+    refuseInsideDirectory(this.s.info.directory, target, 'Le fichier de l’extension');
     if (!existsSync(dirname(target)) || !statSync(dirname(target)).isDirectory()) throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${dirname(target)}`);
     if (existsSync(target)) throw new PosError('CONFLICT', 'Un fichier porte déjà ce nom à cet emplacement : choisissez un autre nom.', { path: target });
 

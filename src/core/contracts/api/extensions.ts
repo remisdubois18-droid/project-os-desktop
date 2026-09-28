@@ -119,7 +119,10 @@ export interface ExtensionPermissionRequest {
   description: string;
   /** Faux : permission prévue, pas encore disponible (constat bloquant). */
   available: boolean;
-  /** Vrai si un accord en vigueur existe déjà pour cette permission (mise à jour). */
+  /**
+   * Vrai si un accord en vigueur pour cette permission sera repris sans reconfirmation : paquet identique à la version
+   * en service, ou signé par la même clé qu'elle. Faux s'il doit être reconduit (`grantsNeedReconfirmation`).
+   */
   granted: boolean;
 }
 
@@ -264,9 +267,11 @@ export interface ExtensionInspection {
   /** Accords en vigueur de l'extension installée (mise à jour ou réinstallation), portée comprise. */
   existingGrants: ExtensionGrant[];
   /**
-   * Vrai si ces accords ne sont pas repris d'office (paquet non signé : aucune identité à comparer, R-29) : seuls ceux
-   * reconfirmés explicitement (`keepGrants`) restent en vigueur ; les autres sont retirés et tracés. Une mise à jour
-   * signée par la même clé les garde.
+   * Règle d'identité (R-29) : les accords ne sont repris sans reconfirmation que si le paquet est identique à la version
+   * en service, ou si la version en service est signée valide et le paquet signé par la même empreinte de clé. Sinon
+   * (paquet non signé, première signature d'une extension installée non signée) : `true`, seuls les accords reconduits
+   * explicitement (`keepGrants`) restent en vigueur, les autres sont retirés et tracés. Un paquet sans code retire tous
+   * les accords (constat `grants_dropped`).
    */
   grantsNeedReconfirmation: boolean;
 }
@@ -348,7 +353,7 @@ export const extensionsParams = {
     acceptUnsigned: z.boolean().optional(),
     /** Accords explicites des permissions demandées, avec leur portée (extension à code). */
     grants: z.array(grantInputSchema).max(20).optional(),
-    /** Accords existants reconfirmés explicitement (mise à jour non signée) ; les autres sont retirés. */
+    /** Accords existants reconduits explicitement quand `grantsNeedReconfirmation` est vrai ; les autres sont retirés. */
     keepGrants: z.array(entityIdSchema).max(100).optional(),
   }),
   'extensions.list': z.strictObject({ includeUninstalled: z.boolean().optional() }).optional(),
