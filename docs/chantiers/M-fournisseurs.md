@@ -782,3 +782,75 @@ le profil local du poste : la liaison du jeton au compte n'y change rien.
 ajoutée. `tests/integration/recordings.test.ts` : 34 tests.
 
 **Questions** : aucune nouvelle.
+
+### 2026-09-28T19:20Z — relance 6 (dernière) de la mission 2
+- **LIV-20260928-1920-M reçu** le 2026-09-28 à 19:20Z. Relance 5 intégrée (fusion `50845c8`, assemblage `2547e48`).
+  Fusion de `origin/claude/cool-curie-c6snmd` (`2547e48`). Rapport lu :
+  `docs/chantiers/controle/revues/2026-09-28-moment-C-mission2r5-M.md` (aucune réserve).
+
+## Relance 6 de la mission 2 (LIV-20260928-1920-M) — compte rendu
+
+**Fait** (commit `cc6252a`) :
+- **M2R5-M-1** — test M2R4-M-1 : remise à 09:07, suppression inscrite à 09:00 ; le message porte « le 2026-10-05 09:00 »
+  (mutation QD détectée).
+- **M2R5-M-2** — tests de l'ordre des contrôles à la remise : « retrait de l'accord et suppression » → message de la
+  suppression (audio contrôlé avant l'accord ; QF détectée) ; « jeton d'un autre compte et suppression » → refus commun,
+  puis, rendu au compte émetteur, message de la suppression (jeton contrôlé d'abord ; QG détectée).
+- **M2R5-M-4** — la trace `failed` porte un champ `cause` : les refus de la remise portent leur cause en donnée
+  (`PosError.details.cause` : « audio supprimé (conservation) », « accord d'envoi non valable », causes d'accord) ;
+  sinon « échec de l'envoi ou du moteur ». Tests (suppression, panne du moteur).
+- **M2R5-M-5** — commentaires du contrat `recordings.ts` complétés pour `recordings.transcribe`,
+  `recordings.redeemSendConsent` (jeton lié au compte émetteur, ordre des contrôles, refus d'un audio supprimé, cause)
+  et `recordings.sendAllowed` ; forme des méthodes inchangée.
+- Aucune migration nouvelle ; aucun fichier hors de mon attribution.
+
+## Bilan de la mission 2 (UC-30, UC-31) — pour la clôture
+
+**UC couverts** : UC-30 (enregistrement d'une réunion : notice, accord, import d'un audio existant, conservation) et
+UC-31 (transcription par un moteur externe testé sur serveur simulé ; extraction d'actions en propositions à valider).
+
+**Fait et vérifié** (tests d'intégration `tests/integration/recordings.test.ts`, 36 tests ; unitaires
+`tests/unit/recordings.test.ts` ; e2e `tests/e2e/recordings.spec.ts` ; `tests/integration/providers-loopback.test.ts`) :
+- Module `recordings` (migration `recordings.0001_init`, figée) : notice rédigée par l'organisation (aucun texte
+  juridique) ; accord d'enregistrement par réunion (accordé, refusé, retiré), décisions ordonnées par enregistrement ;
+  import d'un audio existant sous `files/recordings/<réunion>/` par `copyFileAtomic`, 500 Mo au plus, signature du
+  format contrôlée, accord relu à l'insertion.
+- Transcription : moteur externe (API compatible OpenAI) « testé sur serveur simulé » ; moteur local « conçu », non
+  activable. Accord à chaque envoi : jeton aléatoire à usage unique, empreinte seule gardée, lié au compte émetteur,
+  15 minutes, remis par `recordings.redeemSendConsent` ; appel direct refusé ; fichier vérifié (dossier, taille,
+  SHA-256) ; frontière multipart absente de l'audio, choisie en un parcours.
+- Règles R-31 et décisions de la coordination : aucun envoi sans accord d'enregistrement en vigueur (M2-M-5) ; résultat
+  reçu après l'arrêt de l'envoi non conservé — retrait ou refus pendant l'envoi, même redonné (M2R1-M-2, M2R2-M-2),
+  audio ou transcription supprimés par la conservation (M2R2-M-3, M2R3-M-4) — avec traces `discarded`/`failed` et
+  cause en donnée.
+- Extraction d'actions par l'assistant P5 : propositions du noyau (`sourceKind: 'ai'`, source = la réunion) ;
+  extraction répétée signalée ; textes jusqu'à 200 000 caractères en parties de 20 000 ; accord relu avant chaque
+  partie et avant de conserver ; taille réellement envoyée tracée.
+- Conservation : deux règles séparées (audio, transcription), aucune durée par défaut, justification obligatoire,
+  aperçu à empreinte, application explicite tracée ; effacement sécurisé de la base (coordination) vérifié.
+- Écran « Enregistrements » (réglages, réunion, accords, import, envoi avec aperçu et accord, extraction, historique).
+- Règle commune « ce poste » : littéraux `localhost`, `127.x.x.x`, `[::1]` seulement.
+- Dernière vérification complète (Linux, `cc6252a`, base `2547e48`) : `npm run verify` → code 0 : 111 fichiers de
+  tests réussis (1 ignoré), **1 204 tests réussis**, 4 ignorés ; **61 parcours e2e réussis** ; `npm run licenses` →
+  code 0, aucune dépendance ajoutée.
+
+**Limites** :
+- Parcours e2e sans coffre réel (`safeStorage`) : envoi, transcription et extraction prouvés par les tests
+  d'intégration seulement ; Windows, coffre réel, services de transcription réels non vérifiés.
+- Seule la signature du format audio est contrôlée ; un audio peut entrer dans l'espace hors de ce module (pièce
+  jointe, document) sans accord.
+- Un fichier audio supprimé l'est par le système de fichiers (octets non écrasés) ; les sauvegardes déjà faites ne sont
+  pas modifiées.
+- `providers.run` appelé directement sans garde n'est pas contrôlé par l'accord d'enregistrement (M2R2-M-5).
+- Propositions créées avant un retrait : conservées ; le retrait n'efface ni l'audio ni les propositions (règle de
+  conservation).
+- Les secrets WebDAV enregistrés avant R2-M-6 sont à ressaisir (M2-M-9) ; listes de modèles paginées : première page
+  seulement (m6) ; masquage des secrets par motifs.
+
+**Hors lot** (mission) : capture du micro ; panneau dans l'écran de réunion ; moteur de transcription local réel (aucun
+composant évalué : licence, taille, qualité en français) ; conservation automatique.
+
+**Points ouverts** : précisions d'accès de `recordings.*` et `providers.transcribe` chez K (liste M-5, transmise) ;
+ordre des décisions en mode équipe synchronisé (modèle de K) ; choix d'un moteur local (évaluation de licence à faire).
+
+**Questions** : aucune nouvelle.

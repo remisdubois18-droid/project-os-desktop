@@ -171,12 +171,15 @@ export const NETWORK_REQUESTS_PER_RUN = 20;
  */
 export const NETWORK_REQUEST_BODY_MAX_BYTES = 32 * 1024;
 /**
- * Paramètres d'un appel au courtier, mesurés en JSON (corps et en-têtes échappés compris, M2R1-N-4) : sous la limite
- * des messages de l'hôte (64 Kio). Refus clair par le code d'appel du processus isolé AVANT l'envoi, et par le courtier.
+ * Paramètres d'un appel au courtier, mesurés SEULS en JSON (corps et en-têtes échappés compris, sans l'enveloppe du
+ * message ; M2R1-N-4, M2R3-N-1) : sous la limite des messages de l'hôte (64 Kio). Refus clair par le code d'appel du
+ * processus isolé AVANT l'envoi, et par le courtier.
  */
 export const CALL_PARAMS_MAX_BYTES = 48 * 1024;
 /** Longueur maximale d'un nom de capacité (contrôlée avant l'envoi et par le courtier). */
 export const CAPABILITY_NAME_MAX = 64;
+/** Motif d'un nom de capacité (M2R3-N-5) : 1 à 64 caractères parmi a-z, 0-9, « . », « _ » (avant l'envoi et au courtier). */
+export const CAPABILITY_NAME_PATTERN = /^[a-z0-9._]{1,64}$/;
 export const NETWORK_RESPONSE_MAX_BYTES = 512 * 1024;
 export const NETWORK_TIMEOUT_MS = 8_000;
 

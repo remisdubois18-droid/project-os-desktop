@@ -52,6 +52,8 @@ export interface CallTarget {
   subject?: TargetSubject | undefined;
   /** Identifiant fourni mais introuvable : la cible reste l'espace (seule une permission sur l'espace s'applique). */
   unresolved?: string | undefined;
+  /** Réponse du module contradictoire (M2R3-K-2) : cible prudente, motif « données incohérentes ». */
+  incoherent?: boolean | undefined;
 }
 
 export interface TargetLookup {
@@ -217,7 +219,7 @@ function fromModule(method: string, params: unknown, lookup: TargetLookup): Call
   if (found.projectId === null) return WORKSPACE_TARGET;
   if (!lookup.isProject(found.projectId)) return null;
   const item = found.objectId ? itemTarget(found.objectId, lookup) : null;
-  if (item && item.projectId !== found.projectId) return { projectId: null, unresolved: found.objectId };
+  if (item && item.projectId !== found.projectId) return { projectId: null, unresolved: found.objectId, incoherent: true };
   if (item) return item;
   return found.objectId ? { projectId: found.projectId, objectId: found.objectId } : { projectId: found.projectId };
 }
