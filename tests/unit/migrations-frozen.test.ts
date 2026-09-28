@@ -74,6 +74,8 @@ const INTEGRATED: Record<string, string> = {
   // Moment C du chantier M (2026-09-28 ; demande M-3).
   'providers.0001_init': '56ea9dc245109f69c37be6351d16544343dcf242bc1cb95366c9c4a32f54c29a',
   'connectors.0002_transport_politique': 'e9cd78fd8af1d89918e9d108dc223acf0d08ff22f3b064cef533a45a5dc40498',
+  // Moment C du chantier N (2026-09-28 ; relances 1 à 4, migration inchangée depuis la relance 1).
+  'extensions.0002_code': '878118cc62c4f7db7271e8106a5f0c6e9a13cfc533cc90a0ebea37dc04bb88ca',
 };
 
 describe('migrations livrées figées', () => {
