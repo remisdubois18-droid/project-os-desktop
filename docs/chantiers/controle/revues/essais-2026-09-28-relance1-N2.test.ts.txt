@@ -1,0 +1,26 @@
+import { join } from 'node:path';
+import { afterEach, beforeEach, it, expect } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { buildExtension, neutralDocx } from '../fixtures/extensions/builder';
+import { editDocx } from '../fixtures/documents/docx-builder';
+import { copyFileSync } from 'node:fs';
+import { testEnv, type TestEnv } from '../helpers/backend';
+let env: TestEnv; let app: BackendApp;
+beforeEach(async () => { env = testEnv(); app = env.makeApp(); await app.call('workspace.create', { directory: join(env.workspacesDir, 's'), name: 'S' }); });
+afterEach(() => env.cleanup());
+it('E5 dotx', async () => {
+  const docx = neutralDocx(env.root);
+  const dotx = join(env.root, 'vrai.dotx');
+  copyFileSync(docx, dotx);
+  editDocx(dotx, (xml, name) => name === '[Content_Types].xml' ? xml.replace('wordprocessingml.document.main+xml', 'wordprocessingml.template.main+xml') : xml);
+  for (const [label, src] of [['docx renommé', docx], ['vrai dotx', dotx]] as const) {
+    const i = await app.call('extensions.inspect', { path: buildExtension(join(env.root, `${label}.posext`), { methods: [], templates: [{ name: 'Modèle DOTX', docx: src, file: 'templates/modele.dotx' }] }) });
+    console.log('E5', label, JSON.stringify(i.findings.map((f) => [f.severity, f.code, f.message.slice(0, 160)])), i.installable);
+    if (i.installable) { const r = await app.call('extensions.install', { path: i.path, checksum: i.checksum }); console.log('E5 installé', label, r.added); }
+  }
+  // Création d'une extension depuis un modèle DOTX importé
+  const t = await app.call('documents.importTemplate', { sourcePath: dotx, name: 'Gabarit DOTX' });
+  const created = await app.call('extensions.create', { targetPath: join(env.root, 'cree.posext'), id: 'x.dotx', name: 'X', version: '1.0.0', methods: [], templates: [{ templateId: t.id, anonymize: true }] }).catch((e) => ({ error: String(e.message) }));
+  console.log('E5 création', JSON.stringify((created as any).manifest?.contributions?.map((c: any) => c.file) ?? created));
+  expect(true).toBe(true);
+});

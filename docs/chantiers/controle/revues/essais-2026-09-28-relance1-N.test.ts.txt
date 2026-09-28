@@ -1,0 +1,143 @@
+/**
+ * ESSAIS DE REVUE (R1-N) — fichier temporaire du relecteur, jamais commité.
+ */
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import type { AccessScope } from '../../src/core/contracts/api/access';
+import { buildCodeExtension } from '../fixtures/extensions/builder';
+import { FakeHost } from '../fixtures/extensions/fake-host';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let host: FakeHost;
+let p1: string;
+let p2: string;
+let action1: string;
+let decision1: string;
+let decisionP2: string;
+
+beforeEach(async () => {
+  env = testEnv();
+  app = new BackendApp({
+    settingsDir: env.settingsDir,
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: env.workspacesDir,
+    defaultUserName: 'Testeur',
+    modules: [...BACKEND_MODULES],
+  });
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace' });
+  p1 = (await app.call('projects.create', { name: 'Projet accordé', methodKey: 'builtin.simple' })).id;
+  p2 = (await app.call('projects.create', { name: 'Projet SECRET voisin', methodKey: 'builtin.simple' })).id;
+  action1 = (await app.call('items.create', { projectId: p1, typeKey: 'action', title: 'Action lisible' })).id;
+  decision1 = (await app.call('items.create', { projectId: p1, typeKey: 'decision', title: 'Décision hors portée' })).id;
+  decisionP2 = (await app.call('items.create', { projectId: p2, typeKey: 'decision', title: 'Décision voisine' })).id;
+  host = new FakeHost();
+  registerExtensionHost(app, host);
+});
+afterEach(() => env.cleanup());
+
+const file = (name: string) => join(env.root, name);
+
+async function installCode(path: string, grants: { permission: string; scope: AccessScope }[]) {
+  const inspection = await app.call('extensions.inspect', { path });
+  return app.call('extensions.install', { path, checksum: inspection.checksum, acceptUnsigned: true, grants });
+}
+
+describe('R1-N essais', () => {
+  it('E1 — mode équipe : objet hors portée (autre projet) et objet absent reçoivent des réponses DIFFÉRENTES', async () => {
+    await installCode(buildCodeExtension(file('c.posext'), 'return 1;'), [{ permission: 'data.read', scope: { kind: 'type', typeKey: 'action', projectId: p1 } }]);
+    // Passage en équipe ; compte « Bob » : lecture sur P1 seulement, et droit d'exécuter l'extension.
+    await app.call('access.enableTeam', { confirm: true });
+    const bob = await app.call('access.createAccount', { name: 'Bob' });
+    const role = await app.call('access.createRole', {
+      name: 'Lecteur P1',
+      permissions: [
+        { grant: { kind: 'capability', method: 'extensions.run' }, scope: { kind: 'workspace' } },
+        { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'project', projectId: p1 } },
+        { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'project', projectId: p1 } },
+        { grant: { kind: 'capability', method: 'projects.get' }, scope: { kind: 'project', projectId: p1 } },
+      ],
+    });
+    await app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await app.call('access.selectAccount', { accountId: bob.id });
+    host.program = async (ctx) => ({
+      absent: await ctx.call('items.get', { id: 'objet-inexistant' }),
+      hiddenSameProject: await ctx.call('items.get', { id: decision1 }),
+      hiddenOtherProject: await ctx.call('items.get', { id: decisionP2 }),
+      granted: await ctx.call('items.get', { id: action1 }),
+    });
+    const { result } = await app.call('extensions.run', { id: 'exemple.lecture' });
+    // eslint-disable-next-line no-console
+    console.log('E1', JSON.stringify(result, null, 2));
+    const r = result as Record<string, { ok: boolean; error?: { code: string; message: string } }>;
+    expect(r.granted!.ok).toBe(true);
+    expect(r.hiddenSameProject).toMatchObject({ ok: false, error: { code: 'unavailable' } });
+    // Constat : l'objet absent et l'objet d'un autre projet ne reçoivent pas la même réponse ; le nom du projet voisin
+    // et le type de l'objet sortent vers le code isolé.
+    expect(r.absent).not.toEqual(r.hiddenOtherProject);
+    expect(r.hiddenOtherProject!.error!.message).toContain('Projet SECRET voisin');
+    expect(r.hiddenOtherProject!.error!.message).toContain('decision');
+  });
+
+  it('E2 — espace fermé pendant une exécution : l’exécution reste « running » pour toujours dans l’activité', async () => {
+    await installCode(buildCodeExtension(file('c.posext'), 'return 1;'), [{ permission: 'data.read', scope: { kind: 'project', projectId: p1 } }]);
+    const dir = join(env.workspacesDir, 'espace');
+    host.program = async () => {
+      await app.call('workspace.close');
+      return new Promise(() => undefined);
+    };
+    await app.call('extensions.run', { id: 'exemple.lecture' }).catch((e) => e);
+    await app.call('workspace.open', { directory: dir });
+    const activity = await app.call('extensions.activity', { id: 'exemple.lecture' });
+    // eslint-disable-next-line no-console
+    console.log('E2', JSON.stringify(activity.runs));
+    expect(activity.runs[0]).toMatchObject({ outcome: 'running', endedAt: null });
+  });
+
+  it('E3 — désinstaller ne retire pas les accords : une réinstallation les retrouve sans nouvel accord', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [{ permission: 'data.read', scope: { kind: 'workspace' } }]);
+    await app.call('extensions.uninstall', { id: 'exemple.lecture', reason: 'essai' });
+    const after = await app.call('extensions.get', { id: 'exemple.lecture' });
+    // eslint-disable-next-line no-console
+    console.log('E3 après désinstallation', JSON.stringify(after.grants.map((g) => ({ scope: g.scopeText, revokedAt: g.revokedAt }))));
+    // Autre paquet non signé, même identifiant, code différent, AUCUN accord transmis.
+    const i = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return await pos.call("items.get", { id: input.id });', { version: '2.0.0' }) });
+    // eslint-disable-next-line no-console
+    console.log('E3 inspection', JSON.stringify({ requests: i.permissionRequests, findings: i.findings.map((f) => f.code) }));
+    await app.call('extensions.install', { path: i.path, checksum: i.checksum, acceptUnsigned: true, grants: [] });
+    host.program = async (ctx) => ctx.call('items.get', { id: decisionP2 });
+    const { result } = await app.call('extensions.run', { id: 'exemple.lecture' });
+    // eslint-disable-next-line no-console
+    console.log('E3 résultat', JSON.stringify(result));
+    expect(result).toMatchObject({ ok: true, data: { id: decisionP2 } });
+  });
+
+  it('E4 — retrait d’UN des deux accords pendant un appel : le résultat de la portée retirée sort', async () => {
+    const r = await installCode(buildCodeExtension(file('c.posext'), 'return 1;'), [
+      { permission: 'data.read', scope: { kind: 'project', projectId: p1 } },
+      { permission: 'data.read', scope: { kind: 'project', projectId: p2 } },
+    ]);
+    const grantP2 = r.extension.grants.find((g) => g.scope.kind === 'project' && g.scope.projectId === p2)!.id;
+    // Le retrait arrête les exécutions (stopRuns) : on observe ici seulement la re-vérification du courtier.
+    // On simule un retrait « en base » sans arrêt, pendant la lecture, en interceptant l'appel du courtier.
+    const session = app.currentSession!;
+    const origCall = app.call.bind(app);
+    (app as unknown as { call: typeof app.call }).call = (async (method: string, params: unknown) => {
+      const out = await (origCall as (m: string, p: unknown) => Promise<unknown>)(method, params);
+      if (method === 'items.get') session.db.run('UPDATE extension_grants SET revoked_at = ? WHERE id = ?', 'maintenant', grantP2);
+      return out;
+    }) as typeof app.call;
+    host.program = async (ctx) => ctx.call('items.get', { id: decisionP2 });
+    const { result } = await origCall('extensions.run', { id: 'exemple.lecture' });
+    // eslint-disable-next-line no-console
+    console.log('E4', JSON.stringify(result));
+    expect(result).toMatchObject({ ok: true, data: { id: decisionP2 } });
+  });
+});
