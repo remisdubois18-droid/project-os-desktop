@@ -153,4 +153,10 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 
 ## Journal
 
-(à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
+### 2026-09-28T07:47Z — LIV-20260928-0746-K reçu
+
+- Session `session_01TsxmU9TyRUTBy3aQdZaDYk`, branche `claude/chantier-k-collaboration`, base vérifiée : `ecc747c`
+  (`origin/claude/cool-curie-c6snmd`, même commit). Lu : `CLAUDE.md`, `docs/chantiers/README.md` (règles 1 à 13),
+  cette fiche, `docs/coordination/README.md`, RC-01 à RC-04, revue du moment A (NOUVEAU-KLMN-1 à 14),
+  `docs/conception/COLLABORATION.md`, dispatcher, `types.ts`, `api-guard.test.ts`, session, coffre du poste.
+- Reste à faire : ADR proposées, lot C1 (contrat, logique pure, migrations, audit), lot C2 (garde, écrans, e2e).
