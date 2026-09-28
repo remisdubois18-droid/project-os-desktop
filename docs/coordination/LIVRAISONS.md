@@ -796,3 +796,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01H4KEeDBQHnys2B5zE5JqBn`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T17:41:49.360472461Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1800-M — Relance 4 de M intégrée ; relance 5 de la mission 2
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : relance 4 intégrée (fusion `ac3b764`, revue `revues/2026-09-28-moment-C-mission2r4-M.md`) ; réserves mineures
+  M2R4-M-1 (message d'audio supprimé entre émission et remise du jeton) et M2R4-M-2 (tests des libellés PF et PM). Base : `77a86ae`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01Pg1DtJJyZMxkfSM3mkWzwJ`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T17:48:18.245258210Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
