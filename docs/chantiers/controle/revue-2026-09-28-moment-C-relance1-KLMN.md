@@ -150,6 +150,17 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   K), M2R2-M-2 (retrait puis nouvel accord pendant un envoi : **décision** résultat non conservé, suite de R-31),
   M2R2-M-3 (transcription supprimée par la conservation pendant une extraction), M2R2-M-4 (dernière relecture hors du
   bloc tracé) ; plus la faiblesse `*.localhost` de `endpoint.ts` signalée par la revue de K (M2R1-K-2).
+- **L** (mission 2, tête `b0fc457`) : revue `revues/2026-09-28-moment-C-mission2-L.md` : « à corriger avant
+  intégration » ; réutilisations imposées respectées (lecture XLSX par `imports/xlsx.ts`, écriture par
+  `xlsx-sheet.ts`, détecteur unique) ; formules toujours écrites comme texte ; aucun chevauchement ; `npm run verify`
+  vert (1 158 tests ; 1 185 et 58 e2e sur la fusion avec `1d9d72a`). À corriger : M2-L-1 (nom `_POS.` du modèle :
+  divergence plantée, génération bloquée), M2-L-2 (mémoire non bornée : ODS de 2 761 octets et XLSX de 104 Ko font
+  tomber le processus), M2-L-3 (actions PowerPoint « programme » et « macro » non signalées ; extension installée sans
+  constat), M2-L-4 (contenu actif Excel repéré par le nom des parties), M2-L-5 (ligne de liste), M2-L-6 (métadonnées
+  restantes), M2-L-7 (test de N en échec sur la fusion, P-9 : transmis à N), M2-L-8 (11 mutations sur 34 non
+  détectées). **Borne ajoutée par la coordination** dans `readSheet` (lecteur de l'import, H clos) : 2 000 000 cellules
+  rendues au plus, refus explicite ; protège aussi l'import et les connecteurs. L-6 répondue (report à l'intégration,
+  textes corrigés). Relance 1 de la mission 2.
 
 ## Non vérifié
 

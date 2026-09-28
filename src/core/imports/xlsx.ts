@@ -10,6 +10,7 @@
  * Non pris en charge (limites documentées) : cellules fusionnées (valeur dans la première cellule seulement), mise en
  * forme conditionnelle, plusieurs tableaux dans une même feuille, calcul des formules (valeur enregistrée seulement).
  */
+import { PosError } from '../contracts/errors';
 import { attr, innerText, parseXml, rootElement, type XmlElement } from '../documents/xml';
 import type { CsvIssue, CsvParseResult, CsvRecord } from './csv';
 
@@ -155,14 +156,29 @@ function columnIndex(ref: string): number | null {
   return n - 1;
 }
 
+/**
+ * Nombre maximal de cellules rendues pour une feuille, cellules vides intercalées comprises (revue de la mission 2 de L,
+ * M2-L-2) : une cellule placée en colonne XFD coûte 16 384 cases par ligne ; sans borne, un classeur de 100 Ko épuisait
+ * la mémoire du processus principal (import, connecteurs, modèles de classeurs).
+ */
+export const MAX_SHEET_CELLS = 2_000_000;
+
 /** Lignes d'une feuille, cellules rendues en texte ; numéro de ligne = numéro de ligne du tableur. */
-export function readSheet(sheetXml: string, strings: string[], dates: Set<number>, date1904: boolean): CsvParseResult {
+export function readSheet(
+  sheetXml: string,
+  strings: string[],
+  dates: Set<number>,
+  date1904: boolean,
+  opts: { maxCells?: number } = {},
+): CsvParseResult {
+  const maxCells = opts.maxCells ?? MAX_SHEET_CELLS;
   const root = rootElement(parseXml(sheetXml));
   const data = descendants(root, 'sheetData')[0];
   const records: CsvRecord[] = [];
   const issues: CsvIssue[] = [];
   if (!data) return { records, issues };
   let expectedRow = 1;
+  let total = 0;
   for (const row of children(data, 'row')) {
     const line = Number(attrLocal(row, 'r') ?? expectedRow);
     expectedRow = line + 1;
@@ -199,6 +215,16 @@ export function readSheet(sheetXml: string, strings: string[], dates: Set<number
         text = decodeXstring(raw);
       } else {
         text = raw; // nombre (écriture du fichier), texte de formule (`str`), erreur (`e`)
+      }
+      if (col >= cells.length) {
+        total += col + 1 - cells.length;
+        if (total > maxCells) {
+          throw new PosError(
+            'VALIDATION',
+            `Feuille trop grande : plus de ${maxCells.toLocaleString('fr-FR')} cellules à lire (atteint à la ligne ${line}, cellule ${ref ?? col + 1}). Réduisez la zone utilisée du classeur (lignes ou colonnes vides mises en forme) ou découpez-le.`,
+            { line, cell: ref ?? null, maxCells },
+          );
+        }
       }
       while (cells.length < col) cells.push('');
       cells[col] = text;
