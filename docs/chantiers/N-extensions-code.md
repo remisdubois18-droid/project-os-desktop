@@ -363,6 +363,9 @@ Conséquence : **aucune dépendance nouvelle** en X2 ; `npm run licenses` inchan
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-28T09:45Z — relance 1 faite
+- Fait et vérifié : voir « Relance 1 — compte rendu » en fin de fiche (`6912676`).
+
 ### 2026-09-28T09:33Z — LIV-20260928-0915-N reçu (relance 1)
 - Message de relance reçu ; `origin/claude/cool-curie-c6snmd` = `1bf81ba` fusionnée (`497fd41`), sans conflit.
 - Reste à faire : points 1 à 5 de la relance (modèle de portée de K, sonde durcie, politique à l'exécution, L-1,
@@ -430,3 +433,49 @@ commandes citées. Rien n'est une décision du propriétaire.
 ### Questions ouvertes
 - N-1 à N-4 (section « Demandes au coordinateur »), toutes `en attente d'une réponse`, aucune bloquante pour le code
   de la mission.
+
+## Relance 1 (LIV-20260928-0915-N) — compte rendu — 2026-09-28T09:45Z
+
+Base : `origin/claude/cool-curie-c6snmd` = `1bf81ba` fusionnée (`497fd41`). Commits : `6912676` (code, tests, ADR) et
+celui de ce compte rendu. Nature : corrections techniques réversibles (agent).
+
+### Fait
+1. **CH-35 / K-7 (a)** : accords stockés et contrôlés dans le modèle de portée de K (`AccessScope` ;
+   `intersectScope`, `scopeCovers`, `scopeText` de `src/core/access/**`, lecture seule) ; modèle propre retiré
+   (`GrantScopeFacts`, `scopeAllows`, `allowedTypes`, `scopeText` de `permissions.ts`) ; migration
+   `extensions.0002_code` ajustée avant d'être figée (`extension_grants.scope`, JSON) ; contrat : `grant.scope` =
+   `accessScopeSchema` de K ; fiche du projet : comportement de K (ADR-N3) ; interface : choix explicite de la portée.
+2. **Sonde Linux** comparée au processus principal (`Seccomp_filters` plus élevé ; espaces `pid`, `user`, `net`
+   distincts ; racine `chroot` distincte) ; options affaiblissantes refusées avant toute création de processus
+   (ADR-N1). **Écart mesuré** : `mnt` n'est pas distinct sous Chromium (voir ADR-N1) ; remplacé par le contrôle de la
+   racine de fichiers.
+3. **Politique de signature réappliquée à l'exécution** : refus explicite (`VALIDATION`), exécution tracée.
+4. **L-1** : `.docx`, `.dotx`, `.odt`, `.ott` acceptés dans `templates/` ; refus nommé `template_format` ;
+   `extensions.create` utilise l'extension réelle (`TemplateVersion.fileName`) et refuse un format non pris en charge.
+5. **Mineurs** : `formatFingerprint` du noyau réutilisé dans l'interface ; ADR-N2 corrigée (jeton visible, sécurité par
+   routage) ; arrêt au changement de compte et à la fermeture de l'espace ; appels refusés comptés dans la limite ;
+   même réponse (`unavailable`) pour un objet absent ou hors portée ; aucune portée par défaut ; plafond de 4
+   exécutions simultanées dans l'hôte.
+
+### Vérifié
+- `npm run verify` après fusion de `1bf81ba` : typecheck, frontières conformes, chevauchements statiques ; **847 tests
+  réussis, 4 ignorés** ; **54 e2e réussis, 1 ignoré** (test « utilisateur non root désigné », sans variable).
+- `POS_E2E_SANDBOX_USER=tester node scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts` : **2 réussis** (root avec
+  `--no-sandbox` : échec explicite de chaque exécution ; utilisateur non root : sonde durcie vérifiée, portée « type »
+  de K appliquée — fiche du projet refusée, objets du type lus —, tous les essais malveillants échouent, aucune
+  requête au serveur témoin).
+- Nouveaux tests : `tests/integration/extensions-formats.test.ts` (ODT et OTT créés, inspectés, installés ailleurs ;
+  refus nommé ; `.dotx`), cas ajoutés dans `tests/integration/extensions-code.test.ts` (portées de K, doublon d'accord,
+  portée absente, objet inconnu, réponse identique absent/hors portée, refus comptés, politique à l'exécution,
+  changement de compte) et `tests/unit/extensions-code.test.ts` (sonde comparative, options affaiblissantes, absence du
+  second modèle).
+- `node scripts/controle/check-overlaps.mjs --chantier N` : seul constat, **CH-35** « connu, non résolu » au registre
+  (sa clôture relève de la coordination au moment C).
+
+### Limites
+- Inchangées pour le reste (voir le compte rendu de la mission 1) : Windows non vérifié ; évasion native non simulée ;
+  un seul niveau d'accord avant les comptes.
+- Le changement de compte est détecté par relevé toutes les 200 ms et à chaque appel (pas d'événement de K).
+
+### Questions ouvertes
+- Aucune nouvelle. Précisions de portée des méthodes `extensions.*` pour K (point 6) : attendues de la coordination.
