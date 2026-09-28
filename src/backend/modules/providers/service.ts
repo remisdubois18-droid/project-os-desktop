@@ -1,0 +1,777 @@
+/**
+ * Service des fournisseurs (UC-40, UC-41) : connexions aux fournisseurs d'assistants, clé dans le coffre du poste,
+ * test de connexion, activation explicite, envoi d'un assistant qui ne crée que des propositions (D-08).
+ *
+ * - Aucune clé dans la base de l'espace : `ctx.secrets` (vue `providers/…` du coffre du poste), clé `providers/<id>`.
+ * - Aucun appel réseau hors d'une action explicite (`test`, `run`) ; les transactions SQLite restent synchrones : le
+ *   réseau a lieu avant, l'écriture après, en une transaction ; un échec n'écrit que sa trace.
+ * - L'envoi n'accepte que les données montrées par `preview` (empreinte : connexion et révision, adresse, corps).
+ */
+import type {
+  AssistantPreview,
+  AssistantRun,
+  AssistantRunResult,
+  ProviderCatalogEntry,
+  ProviderConfig,
+  ProviderModelEntry,
+  ProviderOptions,
+  ProvidersCatalog,
+  ProviderTestResult,
+} from '../../../core/contracts/api/providers';
+import type { FieldValues, Proposal } from '../../../core/contracts/entities';
+import { PosError, errorMessages } from '../../../core/contracts/errors';
+import { newId } from '../../../core/domain/ids';
+import { findType } from '../../../core/domain/method-model';
+import {
+  ASSISTANTS,
+  AssistantError,
+  MODEL_CAPABILITY_LABELS,
+  PROVIDER_CATALOG,
+  PROVIDER_STATUS_LABELS,
+  buildChatRequest,
+  buildModelsRequest,
+  checkEndpoint,
+  destinationLabel,
+  findProvider,
+  isActivatable,
+  meetingActionsRequest,
+  notActivatableReason,
+  parseChatResponse,
+  parseMeetingActions,
+  parseModelsResponse,
+  redactHeaders,
+  type AssistantDefinition,
+  type AssistantErrorKind,
+  type AssistantKind,
+  type AssistantUsage,
+  type CapabilitySource,
+  type ModelInfo,
+  type ProviderDescriptor,
+} from '../../../core/providers';
+import type { SecretStore } from '../../app/secrets';
+import { checksumOf, sha256 } from '../../util/hash';
+import { parseJson } from '../../util/json';
+import type { WorkspaceSession } from '../../workspace/session';
+import { requireRev } from '../core/errors';
+import { sendHttp } from './http';
+
+export const PROVIDER_ENTITY = 'provider';
+export const PROVIDER_RUN_ENTITY = 'provider_run';
+
+/** Réglages par défaut : jetons produits par réponse et délai (secondes). */
+export const DEFAULT_MAX_TOKENS = 2048;
+export const DEFAULT_TIMEOUT_SECONDS = 60;
+/** Délai du test de connexion (secondes) : le plus court du réglage et de cette valeur. */
+const TEST_TIMEOUT_SECONDS = 30;
+/** Message fixe envoyé par le test de connexion (aucune donnée de l'espace). */
+export const TEST_PROMPT = 'Test de connexion de Project OS : réponds simplement « OK ».';
+
+const CAPABILITY_SOURCE_LABELS: Record<CapabilitySource, string> = {
+  'declared-by-provider': 'déclaré par le fournisseur',
+  'declared-by-user': 'déclaré par vous',
+  measured: 'mesuré par un test',
+  unknown: 'inconnu',
+};
+
+interface ConfigRow {
+  id: string;
+  provider_id: string;
+  label: string;
+  base_url: string | null;
+  model: string | null;
+  options: string;
+  enabled: number;
+  consent: string | null;
+  rev: number;
+  created_at: string;
+  created_by: string;
+  updated_at: string;
+  updated_by: string;
+  archived_at: string | null;
+  archived_by: string | null;
+}
+
+interface TestRow {
+  id: string;
+  config_id: string;
+  rev: number;
+  scope: string;
+  at: string;
+  by_name: string;
+  ok: number;
+  steps: string;
+  error: string | null;
+  error_kind: string | null;
+  models: string;
+  duration_ms: number;
+}
+
+interface RunRow {
+  id: string;
+  config_id: string;
+  project_id: string;
+  assistant: string;
+  at: string;
+  by_name: string;
+  destination: string;
+  model: string;
+  sent_chars: number;
+  sent_sha256: string;
+  outcome: 'proposed' | 'failed';
+  error: string | null;
+  error_kind: string | null;
+  proposal_ids: string;
+  warnings: string;
+  usage: string | null;
+}
+
+interface AssistantInput {
+  configId: string;
+  projectId: string;
+  assistant: AssistantKind;
+  targetTypeKey: string;
+  text: string;
+  sourceItemId?: string | undefined;
+}
+
+/** Préparation complète d'un envoi (publique et données d'exécution). */
+interface Prepared {
+  preview: AssistantPreview;
+  row: ConfigRow;
+  descriptor: ProviderDescriptor;
+  request: { method: 'GET' | 'POST'; url: string; headers: Record<string, string>; body: string | null };
+  timeoutMs: number;
+}
+
+const catalogEntry = (d: ProviderDescriptor): ProviderCatalogEntry => ({
+  ...d,
+  statusLabel: PROVIDER_STATUS_LABELS[d.status],
+  activatable: isActivatable(d.status),
+  notActivatableReason: notActivatableReason(d.label, d.status),
+});
+
+const secretKey = (id: string) => `providers/${id}`;
+
+/** Champs dont le changement désactive la connexion (destination ou modèle : nouvel accord). */
+const scopeOf = (r: Pick<ConfigRow, 'base_url' | 'model'>, o: ProviderOptions) => JSON.stringify([r.base_url, r.model, o.apiVersion ?? null, o.allowInsecure ?? false]);
+
+export class ProviderService {
+  constructor(
+    private readonly s: WorkspaceSession,
+    private readonly secrets: SecretStore,
+  ) {}
+
+  /* ------------------------------------------------------------------------------- Catalogue */
+
+  catalog(): ProvidersCatalog {
+    return {
+      providers: PROVIDER_CATALOG.map(catalogEntry),
+      assistants: [...ASSISTANTS],
+      capabilityLabels: MODEL_CAPABILITY_LABELS,
+      capabilitySourceLabels: CAPABILITY_SOURCE_LABELS,
+    };
+  }
+
+  /* ------------------------------------------------------------------------------ Connexions */
+
+  private row(id: string): ConfigRow {
+    const r = this.s.db.get<ConfigRow>('SELECT * FROM provider_configs WHERE id = ?', id);
+    if (!r) throw new PosError('NOT_FOUND', `Connexion à un fournisseur introuvable : ${id}`);
+    return r;
+  }
+
+  private descriptor(r: ConfigRow): ProviderDescriptor {
+    const d = findProvider(r.provider_id);
+    if (!d) throw new PosError('NOT_FOUND', `Fournisseur inconnu de cette version : ${r.provider_id}`);
+    return d;
+  }
+
+  private options(r: ConfigRow): ProviderOptions {
+    return parseJson<ProviderOptions>(r.options, {});
+  }
+
+  private hasKey(id: string): boolean {
+    try {
+      return this.secrets.keys().includes(secretKey(id));
+    } catch {
+      return false;
+    }
+  }
+
+  private lastTest(r: ConfigRow): ProviderTestResult | null {
+    const t = this.s.db.get<TestRow>('SELECT * FROM provider_tests WHERE config_id = ? ORDER BY at DESC, rowid DESC LIMIT 1', r.id);
+    return t ? this.toTest(t, r) : null;
+  }
+
+  /** `current` : le test porte sur le réglage courant (adresse, modèle, version d'API, liaison). */
+  private toTest(t: TestRow, r: ConfigRow): ProviderTestResult {
+    return {
+      current: t.scope === scopeOf(r, this.options(r)),
+      id: t.id,
+      configId: t.config_id,
+      at: t.at,
+      by: t.by_name,
+      ok: t.ok === 1,
+      rev: Number(t.rev),
+      steps: parseJson(t.steps, []),
+      error: t.error,
+      errorKind: (t.error_kind as AssistantErrorKind | null) ?? null,
+      models: parseJson(t.models, []),
+      durationMs: Number(t.duration_ms),
+    };
+  }
+
+  /** Conditions d'activation non remplies, lisibles. */
+  private blockers(r: ConfigRow, d: ProviderDescriptor, o: ProviderOptions, lastTest: ProviderTestResult | null): string[] {
+    const out: string[] = [];
+    if (r.archived_at) return ['Cette connexion est retirée.'];
+    const reason = notActivatableReason(d.label, d.status);
+    if (reason) out.push(reason);
+    if (!r.base_url) out.push('Saisissez l’adresse du point d’accès.');
+    else out.push(...checkEndpoint(r.base_url, o.allowInsecure ?? false).problems);
+    if (!r.model) out.push('Choisissez ou saisissez un modèle.');
+    if (d.requires.includes('apiVersion') && !o.apiVersion) out.push('Saisissez la version d’API (aucune valeur n’est supposée).');
+    if (d.auth === 'api-key' && !this.hasKey(r.id)) out.push('Enregistrez la clé du fournisseur (coffre du poste).');
+    if (!lastTest || !lastTest.ok || !lastTest.current) out.push('Lancez un test de connexion réussi sur ce réglage (adresse et modèle actuels).');
+    return out;
+  }
+
+  private toConfig(r: ConfigRow): ProviderConfig {
+    const d = this.descriptor(r);
+    const o = this.options(r);
+    const endpoint = r.base_url ? checkEndpoint(r.base_url, o.allowInsecure ?? false) : null;
+    const lastTest = this.lastTest(r);
+    return {
+      id: r.id,
+      providerId: d.id,
+      providerLabel: d.label,
+      capability: d.capability,
+      status: d.status,
+      statusLabel: PROVIDER_STATUS_LABELS[d.status],
+      label: r.label,
+      baseUrl: r.base_url,
+      model: r.model,
+      options: o,
+      destination: endpoint ? destinationLabel(endpoint) : 'adresse à saisir',
+      sendsOutside: endpoint ? !endpoint.loopback : true,
+      hasKey: this.hasKey(r.id),
+      vaultAvailable: this.secrets.available(),
+      enabled: r.enabled === 1,
+      consent: parseJson(r.consent ?? 'null', null),
+      lastTest,
+      activationBlockers: this.blockers(r, d, o, lastTest),
+      rev: Number(r.rev),
+      createdAt: r.created_at,
+      createdBy: r.created_by,
+      updatedAt: r.updated_at,
+      archivedAt: r.archived_at,
+    };
+  }
+
+  list(p: { includeArchived?: boolean | undefined } = {}): ProviderConfig[] {
+    return this.s.db
+      .all<ConfigRow>('SELECT * FROM provider_configs WHERE (? = 1 OR archived_at IS NULL) ORDER BY created_at, id', p.includeArchived ? 1 : 0)
+      .map((r) => this.toConfig(r));
+  }
+
+  get(id: string): ProviderConfig {
+    return this.toConfig(this.row(id));
+  }
+
+  private checkSettings(d: ProviderDescriptor, baseUrl: string | null, o: ProviderOptions): void {
+    if (baseUrl) {
+      const c = checkEndpoint(baseUrl, o.allowInsecure ?? false);
+      // Une adresse illisible est refusée ; une liaison non chiffrée non acceptée reste enregistrée mais bloque l'activation.
+      if (!c.url) throw new PosError('VALIDATION', 'Adresse du point d’accès invalide.', c.problems.map((message) => ({ message })));
+    }
+    if (d.capability !== 'assistant') throw new PosError('UNSUPPORTED', `« ${d.label} » est seulement ${PROVIDER_STATUS_LABELS[d.status]} : il ne se configure pas encore.`);
+  }
+
+  private record(id: string, action: string, summary: string, data: Record<string, unknown> = {}): void {
+    this.s.record({ projectId: null, entityKind: PROVIDER_ENTITY, entityId: id, action, data: { ref: 'Fournisseur', summary, ...data } });
+  }
+
+  create(p: { providerId: string; label?: string | undefined; baseUrl?: string | undefined; model?: string | undefined; options?: ProviderOptions | undefined }): ProviderConfig {
+    const d = findProvider(p.providerId);
+    if (!d) throw new PosError('NOT_FOUND', `Fournisseur inconnu : ${p.providerId}`);
+    const reason = notActivatableReason(d.label, d.status);
+    if (reason) throw new PosError('VALIDATION', reason);
+    const options = p.options ?? {};
+    const baseUrl = p.baseUrl?.trim() || d.defaultBaseUrl;
+    this.checkSettings(d, baseUrl, options);
+    const id = newId();
+    const label = p.label?.trim() || d.label;
+    this.s.tx(() => {
+      const now = this.s.now();
+      const who = this.s.actor.name;
+      this.s.db.run(
+        `INSERT INTO provider_configs (id, provider_id, label, base_url, model, options, enabled, consent, rev, created_at, created_by, updated_at, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, 0, NULL, 1, ?, ?, ?, ?)`,
+        id,
+        d.id,
+        label,
+        baseUrl,
+        p.model?.trim() || null,
+        JSON.stringify(options),
+        now,
+        who,
+        now,
+        who,
+      );
+      this.record(id, 'created', `Connexion « ${label} » (${d.label}) créée, désactivée`, { providerId: d.id, baseUrl });
+    });
+    return this.get(id);
+  }
+
+  update(p: { id: string; rev: number; label?: string | undefined; baseUrl?: string | undefined; model?: string | undefined; options?: ProviderOptions | undefined }): ProviderConfig {
+    this.s.tx(() => {
+      const r = this.row(p.id);
+      requireRev(Number(r.rev), p.rev);
+      if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée : elle ne se modifie plus.');
+      const d = this.descriptor(r);
+      const before = this.options(r);
+      const options = p.options ?? before;
+      const baseUrl = p.baseUrl !== undefined ? p.baseUrl.trim() || null : r.base_url;
+      const model = p.model !== undefined ? p.model.trim() || null : r.model;
+      this.checkSettings(d, baseUrl, options);
+      const label = p.label?.trim() ?? r.label;
+      const scopeChanged = scopeOf(r, before) !== scopeOf({ base_url: baseUrl, model }, options);
+      const disable = scopeChanged && r.enabled === 1;
+      this.s.db.run(
+        `UPDATE provider_configs SET label = ?, base_url = ?, model = ?, options = ?, enabled = ?, consent = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?`,
+        label,
+        baseUrl,
+        model,
+        JSON.stringify(options),
+        disable ? 0 : r.enabled,
+        scopeChanged ? null : r.consent,
+        this.s.now(),
+        this.s.actor.name,
+        r.id,
+      );
+      this.record(
+        r.id,
+        'updated',
+        `Connexion « ${label} » modifiée${disable ? ' : adresse ou modèle changés, connexion désactivée (nouvel accord nécessaire)' : ''}`,
+        { baseUrl, model },
+      );
+    });
+    return this.get(p.id);
+  }
+
+  archive(p: { id: string; rev: number }): ProviderConfig {
+    this.s.tx(() => {
+      const r = this.row(p.id);
+      requireRev(Number(r.rev), p.rev);
+      if (r.archived_at) return;
+      const now = this.s.now();
+      this.s.db.run(
+        'UPDATE provider_configs SET enabled = 0, archived_at = ?, archived_by = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?',
+        now,
+        this.s.actor.name,
+        now,
+        this.s.actor.name,
+        r.id,
+      );
+      this.record(r.id, 'archived', `Connexion « ${r.label} » retirée (clé effacée du coffre du poste ; historique conservé)`);
+    });
+    // Après la validation : la clé n'est plus utile. Une clé absente n'est pas une erreur.
+    try {
+      this.secrets.delete(secretKey(p.id));
+    } catch {
+      /* coffre illisible : la connexion reste retirée, la clé ne sert plus */
+    }
+    return this.get(p.id);
+  }
+
+  setKey(p: { id: string; key: string }): ProviderConfig {
+    const r = this.row(p.id);
+    if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée.');
+    const key = p.key.trim();
+    if (!key) throw new PosError('VALIDATION', 'Clé vide.');
+    // Refus explicite si le poste ne chiffre pas (`secrets.ts`) : la clé n'est jamais écrite en clair.
+    this.secrets.set(secretKey(r.id), key);
+    this.s.tx(() => this.record(r.id, 'key_set', `Clé de « ${r.label} » enregistrée dans le coffre du poste (jamais dans l’espace)`));
+    return this.get(r.id);
+  }
+
+  clearKey(p: { id: string }): ProviderConfig {
+    const r = this.row(p.id);
+    const removed = this.secrets.delete(secretKey(r.id));
+    if (removed) this.s.tx(() => this.record(r.id, 'key_cleared', `Clé de « ${r.label} » effacée du coffre du poste`));
+    return this.get(r.id);
+  }
+
+  /* ---------------------------------------------------------------------------- Test de connexion */
+
+  private secretFor(r: ConfigRow, d: ProviderDescriptor): string | null {
+    if (d.auth === 'none') return null;
+    return this.secrets.get(secretKey(r.id));
+  }
+
+  async test(id: string): Promise<ProviderTestResult> {
+    const r = this.row(id);
+    if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée.');
+    const d = this.descriptor(r);
+    const o = this.options(r);
+    const started = Date.now();
+    const steps: ProviderTestResult['steps'] = [];
+    let listed: ModelInfo[] | null = null;
+    let error: AssistantError | null = null;
+    let measured = false;
+    const timeoutMs = Math.min(o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS, TEST_TIMEOUT_SECONDS) * 1000;
+    try {
+      if (!d.protocol) throw new AssistantError('bad_request', `« ${d.label} » n’a pas encore d’adaptateur.`);
+      if (!r.base_url) throw new AssistantError('bad_request', 'Saisissez l’adresse du point d’accès.');
+      const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
+      steps.push({ label: 'Adresse', ok: endpoint.ok, detail: endpoint.ok ? destinationLabel(endpoint) : endpoint.problems.join(' ') });
+      if (!endpoint.ok) throw new AssistantError('bad_request', endpoint.problems.join(' '));
+      let secret: string | null = null;
+      try {
+        secret = this.secretFor(r, d);
+      } catch (e) {
+        throw new AssistantError('auth', errorMessages(e).join(' '));
+      }
+      if (d.auth === 'api-key' && !secret) {
+        steps.push({ label: 'Clé', ok: false, detail: 'Aucune clé enregistrée dans le coffre du poste.' });
+        throw new AssistantError('auth', 'Enregistrez la clé du fournisseur avant le test.');
+      }
+      const settings = { baseUrl: endpoint.url!, model: r.model ?? '', apiVersion: o.apiVersion ?? null };
+      const modelsReq = buildModelsRequest(d.protocol, settings, secret);
+      if (modelsReq) {
+        try {
+          const res = await sendHttp(modelsReq, timeoutMs);
+          listed = parseModelsResponse(d.protocol, res.status, res.text);
+          steps.push({ label: 'Liste des modèles', ok: true, detail: `${listed.length} modèle(s) lu(s) auprès du fournisseur.` });
+        } catch (e) {
+          const err = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
+          // Une liste indisponible n'empêche pas la saisie explicite ; une erreur d'accès ou de réseau arrête le test.
+          if (err.kind === 'auth' || err.kind === 'network' || err.kind === 'timeout' || err.kind === 'redirect') {
+            steps.push({ label: 'Liste des modèles', ok: false, detail: err.message });
+            throw err;
+          }
+          steps.push({ label: 'Liste des modèles', ok: false, detail: `${err.message} Saisissez le modèle explicitement.` });
+        }
+      } else {
+        steps.push({ label: 'Liste des modèles', ok: true, detail: 'Non fournie par ce protocole : modèle (déploiement) saisi explicitement.' });
+      }
+      if (!r.model) {
+        steps.push({ label: 'Requête de test', ok: false, detail: 'Choisissez un modèle, puis relancez le test.' });
+        throw new AssistantError('bad_request', 'Choisissez un modèle, puis relancez le test.');
+      }
+      const chat = buildChatRequest(d.protocol, settings, secret, { system: 'Test de connexion.', messages: [{ role: 'user', content: TEST_PROMPT }], maxTokens: 16 });
+      const res = await sendHttp(chat, timeoutMs);
+      const answer = parseChatResponse(d.protocol, res.status, res.text, r.model);
+      measured = true;
+      steps.push({ label: 'Requête de test', ok: true, detail: `Réponse reçue du modèle « ${answer.model} » (message fixe, aucune donnée de l’espace).` });
+    } catch (e) {
+      error = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
+    }
+    const testId = newId();
+    this.s.tx(() => {
+      const now = this.row(id);
+      // Modèles lus fusionnés (les modèles saisis et les capacités déclarées sont conservés), texte mesuré.
+      const opts = this.options(now);
+      const models = mergeModels(opts.models ?? [], listed, measured ? now.model : null);
+      const changed = JSON.stringify(models) !== JSON.stringify(opts.models ?? []);
+      if (changed) {
+        this.s.db.run('UPDATE provider_configs SET options = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', JSON.stringify({ ...opts, models }), this.s.now(), this.s.actor.name, id);
+      }
+      // Le test vaut pour le réglage testé (adresse, modèle, version d'API, liaison) : il est enregistré avec lui.
+      this.s.db.run(
+        `INSERT INTO provider_tests (id, config_id, rev, scope, at, by_name, ok, steps, error, error_kind, models, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        testId,
+        id,
+        Number(r.rev),
+        scopeOf(r, o),
+        this.s.now(),
+        this.s.actor.name,
+        error ? 0 : 1,
+        JSON.stringify(steps),
+        error?.message ?? null,
+        error?.kind ?? null,
+        JSON.stringify((listed ?? []).map((m) => m.id)),
+        Date.now() - started,
+      );
+      this.record(id, 'tested', error ? `Test de connexion de « ${r.label} » échoué : ${error.message}` : `Test de connexion de « ${r.label} » réussi`, { ok: !error });
+    });
+    return this.toTest(this.s.db.get<TestRow>('SELECT * FROM provider_tests WHERE id = ?', testId)!, this.row(id));
+  }
+
+  /* ---------------------------------------------------------------------------------- Activation */
+
+  enable(p: { id: string; rev: number; consent: true }): ProviderConfig {
+    this.s.tx(() => {
+      const r = this.row(p.id);
+      requireRev(Number(r.rev), p.rev);
+      const config = this.toConfig(r);
+      if (config.activationBlockers.length) {
+        throw new PosError('VALIDATION', 'Cette connexion ne peut pas être activée.', config.activationBlockers.map((message) => ({ message })));
+      }
+      if (p.consent !== true) throw new PosError('VALIDATION', 'L’accord explicite sur les données envoyées est obligatoire.');
+      const dataSent = [...new Set(ASSISTANTS.flatMap((a) => a.dataSent)), 'un court message fixe lors du test de connexion'];
+      const consent = { by: this.s.actor.name, at: this.s.now(), destination: config.destination, dataSent };
+      this.s.db.run('UPDATE provider_configs SET enabled = 1, consent = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', JSON.stringify(consent), this.s.now(), this.s.actor.name, r.id);
+      this.record(r.id, 'enabled', `Connexion « ${r.label} » activée — données envoyées acceptées pour ${config.destination}`, { consent });
+    });
+    return this.get(p.id);
+  }
+
+  disable(p: { id: string; rev: number }): ProviderConfig {
+    this.s.tx(() => {
+      const r = this.row(p.id);
+      requireRev(Number(r.rev), p.rev);
+      if (r.enabled !== 1) return;
+      this.s.db.run('UPDATE provider_configs SET enabled = 0, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', this.s.now(), this.s.actor.name, r.id);
+      this.record(r.id, 'disabled', `Connexion « ${r.label} » désactivée`);
+    });
+    return this.get(p.id);
+  }
+
+  /* ---------------------------------------------------------------------------------- Assistants */
+
+  private assistant(kind: AssistantKind): AssistantDefinition {
+    const a = ASSISTANTS.find((x) => x.kind === kind);
+    if (!a) throw new PosError('NOT_FOUND', `Assistant inconnu : ${kind}`);
+    return a;
+  }
+
+  private prepare(p: AssistantInput): Prepared {
+    const r = this.row(p.configId);
+    const d = this.descriptor(r);
+    const o = this.options(r);
+    if (r.archived_at || r.enabled !== 1) throw new PosError('VALIDATION', `La connexion « ${r.label} » n’est pas activée : activez-la dans « Fournisseurs » (données envoyées acceptées) avant tout envoi.`);
+    if (!d.protocol || !r.base_url || !r.model) throw new PosError('VALIDATION', 'Réglage incomplet : adresse et modèle sont nécessaires.');
+    const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
+    if (!endpoint.ok) throw new PosError('VALIDATION', 'Adresse du point d’accès refusée.', endpoint.problems.map((message) => ({ message })));
+    const project = this.s.projects.get(p.projectId);
+    this.s.projects.assertWritable(project);
+    const def = this.s.projects.methodOf(project);
+    const type = findType(def, p.targetTypeKey);
+    const assistant = this.assistant(p.assistant);
+    if (!type) throw new PosError('VALIDATION', `Le type « ${p.targetTypeKey} » n’existe pas dans la méthode du projet.`);
+    if (!type.traits.includes(assistant.targetTrait)) throw new PosError('VALIDATION', `Le type « ${type.label} » n’est pas un type d’action : choisissez un type d’action.`);
+    if (p.sourceItemId) {
+      const source = this.s.items.get(p.sourceItemId);
+      if (source.projectId !== project.id) throw new PosError('VALIDATION', 'La source doit appartenir au projet.');
+    }
+    const settings = { baseUrl: endpoint.url!, model: r.model, apiVersion: o.apiVersion ?? null };
+    let secret: string | null = null;
+    if (d.auth !== 'none') secret = this.secrets.get(secretKey(r.id));
+    if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
+    const req = meetingActionsRequest(p.text.trim(), o.maxTokens ?? DEFAULT_MAX_TOKENS);
+    let spec;
+    try {
+      spec = buildChatRequest(d.protocol, settings, secret, req);
+    } catch (e) {
+      throw new PosError('VALIDATION', errorMessages(e).join(' '));
+    }
+    const body = spec.body ?? '';
+    const fingerprint = checksumOf({ config: [r.id, Number(r.rev)], url: spec.url, body, projectId: project.id, target: type.key, source: p.sourceItemId ?? null });
+    const preview: AssistantPreview = {
+      config: { id: r.id, label: r.label, providerLabel: d.label, model: r.model, destination: destinationLabel(endpoint), sendsOutside: !endpoint.loopback },
+      assistant,
+      target: { key: type.key, label: type.label },
+      dataSent: assistant.dataSent,
+      request: { method: spec.method, url: spec.url, headers: redactHeaders(spec.headers), body },
+      size: body.length,
+      costs: o.costNote?.trim() ? o.costNote.trim() : 'inconnu (aucune information saisie ; consultez les conditions du fournisseur)',
+      fingerprint,
+    };
+    return { preview, row: r, descriptor: d, request: spec, timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000 };
+  }
+
+  preview(p: AssistantInput): AssistantPreview {
+    return this.prepare(p).preview;
+  }
+
+  async run(p: AssistantInput & { fingerprint: string }): Promise<AssistantRunResult> {
+    const prepared = this.prepare(p);
+    if (prepared.preview.fingerprint !== p.fingerprint) {
+      throw new PosError('CONFLICT', 'Les données à envoyer ou le réglage ont changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.');
+    }
+    const { preview, descriptor } = prepared;
+    const runId = newId();
+    const sentSha = sha256(preview.request.body);
+    let responseText: string | null = null;
+    let usage: AssistantUsage | null = null;
+    let failure: AssistantError | null = null;
+    try {
+      const res = await sendHttp(prepared.request, prepared.timeoutMs);
+      const answer = parseChatResponse(descriptor.protocol!, res.status, res.text, preview.config.model);
+      responseText = answer.text;
+      usage = answer.usage;
+    } catch (e) {
+      failure = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
+    }
+    const base = {
+      id: runId,
+      config_id: preview.config.id,
+      project_id: p.projectId,
+      assistant: p.assistant,
+      by_name: this.s.actor.name,
+      destination: preview.config.destination,
+      model: preview.config.model,
+      sent_chars: preview.size,
+      sent_sha256: sentSha,
+      usage: usage ? JSON.stringify(usage) : null,
+    };
+    const fail = (err: AssistantError, warnings: string[] = []) => {
+      this.s.tx(() => {
+        this.insertRun({ ...base, at: this.s.now(), outcome: 'failed', error: err.message, error_kind: err.kind, proposal_ids: '[]', warnings: JSON.stringify(warnings) });
+        this.s.record({
+          projectId: p.projectId,
+          entityKind: PROVIDER_RUN_ENTITY,
+          entityId: runId,
+          action: 'created',
+          data: { ref: 'Assistant', title: preview.assistant.label, summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}) : échec, aucune proposition créée — ${err.message}` },
+        });
+      });
+      return { run: this.getRun(runId), proposals: [] };
+    };
+    if (failure) return fail(failure);
+    const project = this.s.projects.get(p.projectId);
+    const type = findType(this.s.projects.methodOf(project), p.targetTypeKey)!;
+    const parsed = parseMeetingActions(responseText!, type);
+    if (!parsed) return fail(new AssistantError('invalid_response', 'La réponse de l’assistant n’est pas exploitable (liste d’actions JSON attendue) : aucune proposition créée.'));
+    // La connexion a pu changer ou être désactivée pendant l'envoi : rien n'est créé.
+    const now = this.row(preview.config.id);
+    if (now.enabled !== 1 || now.archived_at || now.base_url !== prepared.row.base_url || now.model !== prepared.row.model) {
+      return fail(new AssistantError('bad_request', 'La connexion a été modifiée ou désactivée pendant l’envoi : aucune proposition créée.'));
+    }
+    const proposals: Proposal[] = [];
+    const warnings = [...parsed.warnings];
+    try {
+      this.s.tx(() => {
+        for (const a of parsed.actions) {
+          const create = (fields: FieldValues) =>
+            this.s.proposals.create({
+              projectId: p.projectId,
+              sourceKind: 'ai',
+              sourceId: p.sourceItemId ?? null,
+              sourceExcerpt: `Assistant « ${preview.assistant.label} » (${preview.config.providerLabel}, modèle ${preview.config.model})${a.excerpt ? ` — « ${a.excerpt} »` : ''}`,
+              targetTypeKey: type.key,
+              payload: { title: a.title, fields },
+            });
+          try {
+            proposals.push(create(a.fields));
+          } catch (e) {
+            if (!Object.keys(a.fields).length || !PosError.is(e) || e.code !== 'VALIDATION') throw e;
+            warnings.push(`« ${a.title} » : valeurs non reprises (${errorMessages(e).join(' ; ')}).`);
+            proposals.push(create({}));
+          }
+        }
+        if (!parsed.actions.length) warnings.push('L’assistant n’a proposé aucune action.');
+        this.insertRun({ ...base, at: this.s.now(), outcome: 'proposed', error: null, error_kind: null, proposal_ids: JSON.stringify(proposals.map((x) => x.id)), warnings: JSON.stringify(warnings) });
+        this.s.record({
+          projectId: p.projectId,
+          entityKind: PROVIDER_RUN_ENTITY,
+          entityId: runId,
+          action: 'created',
+          data: {
+            ref: 'Assistant',
+            title: preview.assistant.label,
+            summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${proposals.length} proposition(s) à valider — aucun objet créé`,
+          },
+        });
+      });
+    } catch (e) {
+      proposals.length = 0;
+      return fail(new AssistantError('invalid_response', `Les propositions n’ont pas pu être enregistrées : ${errorMessages(e).join(' ; ')}. Aucune proposition créée.`));
+    }
+    return { run: this.getRun(runId), proposals };
+  }
+
+  private insertRun(r: RunRow): void {
+    this.s.db.run(
+      `INSERT INTO provider_runs (id, config_id, project_id, assistant, at, by_name, destination, model, sent_chars, sent_sha256, outcome, error, error_kind, proposal_ids, warnings, usage)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      r.id,
+      r.config_id,
+      r.project_id,
+      r.assistant,
+      r.at,
+      r.by_name,
+      r.destination,
+      r.model,
+      r.sent_chars,
+      r.sent_sha256,
+      r.outcome,
+      r.error,
+      r.error_kind,
+      r.proposal_ids,
+      r.warnings,
+      r.usage,
+    );
+  }
+
+  private toRun(r: RunRow): AssistantRun {
+    const label = this.s.db.get<{ label: string }>('SELECT label FROM provider_configs WHERE id = ?', r.config_id)?.label ?? r.config_id;
+    return {
+      id: r.id,
+      configId: r.config_id,
+      configLabel: label,
+      projectId: r.project_id,
+      assistant: r.assistant as AssistantKind,
+      at: r.at,
+      by: r.by_name,
+      destination: r.destination,
+      model: r.model,
+      sentChars: Number(r.sent_chars),
+      outcome: r.outcome,
+      error: r.error,
+      errorKind: (r.error_kind as AssistantErrorKind | null) ?? null,
+      proposalIds: parseJson(r.proposal_ids, []),
+      warnings: parseJson(r.warnings, []),
+      usage: parseJson(r.usage ?? 'null', null),
+    };
+  }
+
+  private getRun(id: string): AssistantRun {
+    return this.toRun(this.s.db.get<RunRow>('SELECT * FROM provider_runs WHERE id = ?', id)!);
+  }
+
+  runs(p: { projectId?: string | undefined; configId?: string | undefined } = {}): AssistantRun[] {
+    if (p.projectId) this.s.projects.get(p.projectId);
+    return this.s.db
+      .all<RunRow>(
+        'SELECT * FROM provider_runs WHERE (? IS NULL OR project_id = ?) AND (? IS NULL OR config_id = ?) ORDER BY at DESC, rowid DESC',
+        p.projectId ?? null,
+        p.projectId ?? null,
+        p.configId ?? null,
+        p.configId ?? null,
+      )
+      .map((r) => this.toRun(r));
+  }
+}
+
+/** Vrai si un assistant est activé dans l'espace, ou si le projet a déjà des envois (onglet « Assistants »). */
+export function hasAssistantData(s: WorkspaceSession, projectId: string): boolean {
+  return !!(
+    s.db.get('SELECT 1 FROM provider_configs WHERE enabled = 1 AND archived_at IS NULL LIMIT 1') ||
+    s.db.get('SELECT 1 FROM provider_runs WHERE project_id = ? LIMIT 1', projectId)
+  );
+}
+
+/**
+ * Fusion des modèles : modèles lus (source `listed`, capacités déclarées par le fournisseur), modèles saisis et
+ * capacités déclarées par l'utilisateur conservés ; texte **mesuré** pour le modèle qui a répondu au test.
+ */
+export function mergeModels(current: ProviderModelEntry[], listed: ModelInfo[] | null, measuredModel: string | null): ProviderModelEntry[] {
+  const byId = new Map(current.map((m) => [m.id, { ...m, capabilities: { ...(m.capabilities ?? {}) } }]));
+  for (const m of listed ?? []) {
+    const prev = byId.get(m.id);
+    const caps = { ...(prev?.capabilities ?? {}) };
+    for (const [k, v] of Object.entries(m.capabilities)) {
+      const key = k as keyof typeof caps;
+      // Une capacité déclarée par l'utilisateur ou mesurée n'est pas remplacée par la déclaration du fournisseur.
+      if (!caps[key] || caps[key]!.source === 'declared-by-provider' || caps[key]!.source === 'unknown') caps[key] = v;
+    }
+    byId.set(m.id, { id: m.id, label: m.label ?? prev?.label ?? null, source: prev?.source === 'manual' ? 'manual' : 'listed', capabilities: caps });
+  }
+  if (measuredModel) {
+    const prev = byId.get(measuredModel) ?? { id: measuredModel, label: null, source: 'manual' as const, capabilities: {} };
+    byId.set(measuredModel, { ...prev, capabilities: { ...(prev.capabilities ?? {}), text: { value: true, source: 'measured' } } });
+  }
+  return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
