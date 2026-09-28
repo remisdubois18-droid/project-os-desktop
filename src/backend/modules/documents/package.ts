@@ -189,7 +189,7 @@ export function packageParts(entries: Entry[], withText: RegExp | ((name: string
 }
 
 /** Partie de relations au sens de l'OPC : un fichier `*.rels` rangé dans un dossier `_rels/` (M2R2-L-1). */
-export const isRelsPart = (name: string) => /(^|\/)_rels\/[^/]+\.rels$/i.test(name);
+export const isRelsPart = (name: string) => /(^|\/)_rels\/[^/]*\.rels$/i.test(name);
 
 /** Minuscules ASCII seulement (l'OPC compare les noms de parties sans tenir compte de la casse ASCII : M2R3-L-2). */
 export const asciiLower = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
