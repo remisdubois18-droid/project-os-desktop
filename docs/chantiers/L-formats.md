@@ -423,3 +423,10 @@ de métadonnées reste comptée comme contenu actif non vérifiable (confirmatio
   (`refuseInsideDirectory`) ; test.
 
 **Limites** : inchangées (recette Writer et Word). **Questions** : L-5 `en attente d'une réponse` (texte corrigé).
+
+## Relance 4
+
+### 2026-09-28T12:04Z — LIV-20260928-1215-L reçu
+- **LIV-20260928-1215-L reçu** le 2026-09-28 à 12:04Z (relance 4, moment C de la relance 3, tête `702f4e2`).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `affc8ba`).
+- Reste à faire : R3-L-1 ; mineurs R3-L-4, R3-L-5 ; limites R3-L-2, R3-L-3.
