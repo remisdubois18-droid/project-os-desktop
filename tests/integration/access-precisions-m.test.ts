@@ -54,14 +54,14 @@ describe('précisions des méthodes de M', () => {
       'recordings.previewRetention': ['read', 'workspace'],
       'recordings.list': ['read', 'firstOf'],
       'recordings.meeting': ['read', 'item'],
-      'recordings.transcript': ['read', 'entity'],
-      'recordings.previewSend': ['read', 'entity'],
-      'recordings.previewExtraction': ['read', 'entity'],
-      'recordings.sendAllowed': ['read', 'entity'],
+      'recordings.transcript': ['read', 'moduleEntity'],
+      'recordings.previewSend': ['read', 'moduleEntity'],
+      'recordings.previewExtraction': ['read', 'moduleEntity'],
+      'recordings.sendAllowed': ['read', 'moduleEntity'],
       'recordings.recordConsent': ['write', 'item'],
       'recordings.importAudio': ['write', 'item'],
-      'recordings.transcribe': ['write', 'entity'],
-      'recordings.extractActions': ['write', 'entity'],
+      'recordings.transcribe': ['write', 'moduleEntity'],
+      'recordings.extractActions': ['write', 'moduleEntity'],
     };
     for (const [method, [nature, target]] of Object.entries(expected)) {
       const r = ACCESS_RULES.get(method);
