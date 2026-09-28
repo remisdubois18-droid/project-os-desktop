@@ -10,7 +10,7 @@
  *   d'envoyer le code), puis exécute le code comme corps d'une fonction asynchrone `(pos, input)` ; `pos.call` est le
  *   seul canal vers l'application.
  */
-import { CALL_PARAMS_MAX_BYTES, CAPABILITY_NAME_MAX, CAPABILITY_NAME_PATTERN } from '../../core/extensions/permissions';
+import { CALL_PARAMS_MAX_BYTES, CAPABILITY_NAME_MAX } from '../../core/extensions/permissions';
 
 export const CHANNEL_TO_SANDBOX = 'pos-ext:to-sandbox';
 export const CHANNEL_FROM_SANDBOX = 'pos-ext:from-sandbox';
@@ -63,7 +63,7 @@ export const REMOVED_WORKER_APIS = [
   'dispatchEvent',
 ] as const;
 
-const WORKER_PRELUDE = `'use strict';
+export const WORKER_PRELUDE = `'use strict';
 (() => {
   const g = self;
   const post = g.postMessage.bind(g);
@@ -73,7 +73,16 @@ const WORKER_PRELUDE = `'use strict';
   // Capturés au chargement (M2R3-N-2) : le code de l'extension peut remplacer les objets globaux, pas ces références.
   const StringCtor = String;
   const charCodeAt = Function.prototype.call.bind(String.prototype.charCodeAt);
-  const capabilityOk = RegExp.prototype.test.bind(${CAPABILITY_NAME_PATTERN.toString()});
+  // Nom de capacité vérifié par une boucle sur \`charCodeAt\` capturé (M2R4-N-1 : une expression régulière relirait
+  // \`exec\`, remplaçable) ; même règle que \`CAPABILITY_NAME_PATTERN\` : 1 à ${CAPABILITY_NAME_MAX} caractères parmi a-z, 0-9, « . », « _ ».
+  const capabilityOk = (name) => {
+    if (name.length < 1 || name.length > ${CAPABILITY_NAME_MAX}) return false;
+    for (let i = 0; i < name.length; i++) {
+      const c = charCodeAt(name, i);
+      if (!((c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 46 || c === 95)) return false;
+    }
+    return true;
+  };
   const PromiseCtor = Promise;
   const MapCtor = Map;
   const AsyncFunction = (async function () {}).constructor;
