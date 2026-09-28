@@ -1,0 +1,246 @@
+/**
+ * ESSAIS DE REVUE (R4-N) — fichier temporaire du relecteur, jamais commité.
+ * Tête examinée : origin/claude/chantier-n-extensions-code = 5a44bba.
+ * Chemins recherchés : accords gardés sans identité commune après le correctif R3-N-1 (version sans code).
+ * Les assertions décrivent le comportement OBSERVÉ ; un constat est signalé comme tel dans le nom de l'essai.
+ */
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import type { AccessScope } from '../../src/core/contracts/api/access';
+import { buildCodeExtension, buildExtension, neutralMethod, publisherKey } from '../fixtures/extensions/builder';
+import { FakeHost } from '../fixtures/extensions/fake-host';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let host: FakeHost;
+let p1: string;
+let p2: string;
+let decisionP2: string;
+
+beforeEach(async () => {
+  env = testEnv();
+  app = new BackendApp({
+    settingsDir: env.settingsDir,
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: env.workspacesDir,
+    defaultUserName: 'Testeur',
+    modules: [...BACKEND_MODULES],
+  });
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace' });
+  p1 = (await app.call('projects.create', { name: 'Projet accordé', methodKey: 'builtin.simple' })).id;
+  p2 = (await app.call('projects.create', { name: 'Projet SECRET voisin', methodKey: 'builtin.simple' })).id;
+  await app.call('items.create', { projectId: p1, typeKey: 'action', title: 'Action lisible' });
+  decisionP2 = (await app.call('items.create', { projectId: p2, typeKey: 'decision', title: 'Décision voisine' })).id;
+  host = new FakeHost();
+  registerExtensionHost(app, host);
+});
+afterEach(() => env.cleanup());
+
+const file = (name: string) => join(env.root, name);
+const ws: { permission: string; scope: AccessScope } = { permission: 'data.read', scope: { kind: 'workspace' } };
+const onP1 = (): { permission: string; scope: AccessScope } => ({ permission: 'data.read', scope: { kind: 'project', projectId: p1 } });
+const ID = 'exemple.lecture';
+const decl = (name: string, version: string, extra: Record<string, unknown> = {}) =>
+  buildExtension(file(name), { id: ID, name: 'Lecture d’un projet (exemple)', version, methods: [neutralMethod('1.0.0', `essai.${version.replace(/\./g, '_')}`)], ...extra });
+
+async function installCode(path: string, grants: { permission: string; scope: AccessScope }[], extra: Record<string, unknown> = {}) {
+  const inspection = await app.call('extensions.inspect', { path });
+  return app.call('extensions.install', { path, checksum: inspection.checksum, acceptUnsigned: true, grants, ...extra });
+}
+async function installAny(path: string, extra: Record<string, unknown> = {}) {
+  const i = await app.call('extensions.inspect', { path });
+  return { i, r: await app.call('extensions.install', { path, checksum: i.checksum, ...extra }) };
+}
+const active = async () => (await app.call('extensions.get', { id: ID })).grants.filter((g) => g.revokedAt === null);
+async function readNeighbour() {
+  host.program = async (ctx) => ctx.call('items.get', { id: decisionP2 });
+  return (await app.call('extensions.run', { id: ID })).result as { ok: boolean; error?: { code: string } };
+}
+
+describe('R4-N — reprise d’accords sans identité commune après R3-N-1', () => {
+  it('W1 (adapté) non signée (accord) → déclarative signée K → code signé K : accords retirés au passage sans code, nouvel accord exigé', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [ws]);
+    const k = publisherKey();
+    const v2 = buildExtension(file('v2.posext'), { id: ID, name: 'Lecture d’un projet (exemple)', version: '2.0.0', methods: [neutralMethod('1.0.0', 'essai.w1')], sign: { key: k, publisher: 'Éditeur inconnu' } });
+    const i2 = await app.call('extensions.inspect', { path: v2 });
+    expect(i2.existingGrants.length).toBe(1);
+    expect(i2.grantsNeedReconfirmation).toBe(false);
+    expect(i2.findings.find((f) => f.code === 'grants_dropped')?.severity).toBe('warning');
+    await app.call('extensions.install', { path: v2, checksum: i2.checksum });
+    expect(await active()).toEqual([]);
+    const i3 = await app.call('extensions.inspect', { path: buildCodeExtension(file('v3.posext'), 'return 3;', { version: '3.0.0', sign: { key: k, publisher: 'Éditeur inconnu' } }) });
+    expect(i3.existingGrants).toEqual([]);
+    expect(i3.permissionRequests.map((p) => p.granted)).toEqual([false]);
+    await app.call('extensions.install', { path: i3.path, checksum: i3.checksum, grants: [] });
+    expect(await readNeighbour()).toMatchObject({ ok: false, error: { code: 'permission' } });
+  });
+
+  it('X1 deux versions sans code intercalées (non signée, puis signée K) → code signé K : aucun accord repris', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [ws]);
+    const k = publisherKey();
+    await installAny(decl('v2.posext', '2.0.0'));
+    const i3 = await app.call('extensions.inspect', { path: decl('v3.posext', '3.0.0', { sign: { key: k } }) });
+    expect(i3.existingGrants).toEqual([]);
+    expect(i3.findings.map((f) => f.code)).not.toContain('grants_dropped');
+    await app.call('extensions.install', { path: i3.path, checksum: i3.checksum });
+    const i4 = await app.call('extensions.inspect', { path: buildCodeExtension(file('v4.posext'), 'return 4;', { version: '4.0.0', sign: { key: k } }) });
+    expect(i4.existingGrants).toEqual([]);
+    await app.call('extensions.install', { path: i4.path, checksum: i4.checksum, grants: [] });
+    expect(await readNeighbour()).toMatchObject({ ok: false, error: { code: 'permission' } });
+  });
+
+  it('X2 signée K (accord) → déclarative signée K : accords retirés même avec la même clé (règle choisie), événements tracés', async () => {
+    const k = publisherKey();
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;', { sign: { key: k } }), [ws, onP1()]);
+    const { r } = await installAny(decl('v2.posext', '2.0.0', { sign: { key: k } }));
+    expect(r.extension.grants.filter((g) => g.revokedAt === null)).toEqual([]);
+    expect(r.extension.grants.map((g) => g.revokeReason)).toEqual(['version sans code : accords retirés', 'version sans code : accords retirés']);
+    const events = await app.call('history.list', { entityId: ID });
+    const revoked = events.filter((e) => e.action === 'extensions.permission_revoked');
+    // eslint-disable-next-line no-console
+    console.log('X2 événements', JSON.stringify(events.map((e) => e.action)), JSON.stringify(revoked.map((e) => (e.data as { reason?: string }).reason)));
+    expect(revoked.length).toBe(2);
+  });
+
+  it('X3 version sans code installée PENDANT une exécution : exécution arrêtée (stopRuns, motif « version sans code »)', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [ws]);
+    const i = await app.call('extensions.inspect', { path: decl('v2.posext', '2.0.0') });
+    host.program = async () => {
+      await app.call('extensions.install', { path: i.path, checksum: i.checksum });
+      return new Promise(() => undefined);
+    };
+    const { run } = await app.call('extensions.run', { id: ID });
+    expect(run).toMatchObject({ outcome: 'stopped', message: expect.stringContaining('version sans code') });
+  });
+
+  it('X4 version sans code avec `keepGrants` (API) : accepté, mais les accords sont retirés quand même', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [ws]);
+    const i = await app.call('extensions.inspect', { path: decl('v2.posext', '2.0.0') });
+    let error: unknown = null;
+    try {
+      await app.call('extensions.install', { path: i.path, checksum: i.checksum, keepGrants: i.existingGrants.map((g) => g.id) });
+    } catch (e) {
+      error = e;
+    }
+    // eslint-disable-next-line no-console
+    console.log('X4', error ? `refus ${(error as { code: string }).code} ${(error as Error).message}` : 'accepté', 'accords en vigueur', (await active()).length);
+    expect(await active()).toEqual([]);
+  });
+
+  it('X5 version sans code avec `grants` (API) : refus avant toute écriture', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [ws]);
+    const i = await app.call('extensions.inspect', { path: decl('v2.posext', '2.0.0') });
+    await expect(app.call('extensions.install', { path: i.path, checksum: i.checksum, grants: [ws] })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await active()).length).toBe(1);
+  });
+
+  it('X6 accord demandé (API `extensions.grant`) sur une version en service sans code : refusé', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [ws]);
+    await installAny(decl('v2.posext', '2.0.0'));
+    await expect(app.call('extensions.grant', { id: ID, grant: { permission: 'data.read', scope: { kind: 'workspace' } } })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('n’exécute pas de code') });
+  });
+
+  it('X7 désactivée puis réactivée, puis version sans code : accords retirés ; désactivée : refus', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [ws]);
+    await app.call('extensions.disable', { id: ID, reason: 'essai' });
+    const d = await app.call('extensions.inspect', { path: decl('v2.posext', '2.0.0') });
+    expect(d.installable).toBe(false);
+    await app.call('extensions.enable', { id: ID });
+    await installAny(decl('v2.posext', '2.0.0'));
+    expect(await active()).toEqual([]);
+  });
+
+  it('X8 désinstallée puis version sans code : aucun constat « grants_dropped » trompeur, aucun accord', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [ws]);
+    await app.call('extensions.uninstall', { id: ID });
+    const i = await app.call('extensions.inspect', { path: decl('v2.posext', '2.0.0') });
+    expect(i.existingGrants).toEqual([]);
+    expect(i.findings.map((f) => f.code)).not.toContain('grants_dropped');
+  });
+
+  it('X9 signée K (accord) → déclarative NON signée : refus « publisher_changed » (pas de perte silencieuse de signature)', async () => {
+    const k = publisherKey();
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;', { sign: { key: k } }), [ws]);
+    const i = await app.call('extensions.inspect', { path: decl('v2.posext', '2.0.0') });
+    expect(i.findings.filter((f) => f.severity === 'blocking').map((f) => f.code)).toContain('publisher_changed');
+  });
+
+  it('X10 déclarative signée K par une clé non approuvée : refus', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [ws]);
+    const other = await app.call('extensions.inspect', { path: buildCodeExtension(file('autre.posext'), 'return 0;', { id: 'exemple.autre', sign: { key: publisherKey() } }) });
+    await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [{ fingerprint: other.signature.fingerprint!, name: 'Autre' }] });
+    const i = await app.call('extensions.inspect', { path: decl('v2.posext', '2.0.0', { sign: { key: publisherKey() } }) });
+    expect(i.installable).toBe(false);
+    expect((await active()).length).toBe(1);
+  });
+
+  it('X11 installation sans code INTERROMPUE : accords et version en service inchangés ; code signé K ensuite : reconfirmation', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [ws]);
+    const k = publisherKey();
+    const i2 = await app.call('extensions.inspect', { path: decl('v2.posext', '2.0.0', { sign: { key: k } }) });
+    const original = app.call.bind(app);
+    (app as unknown as { call: typeof app.call }).call = (async (method: string, params: unknown) => {
+      if (method === 'studio.importPack') throw new Error('panne simulée');
+      return (original as (m: string, p: unknown) => Promise<unknown>)(method, params);
+    }) as typeof app.call;
+    await expect(app.call('extensions.install', { path: i2.path, checksum: i2.checksum })).rejects.toBeTruthy();
+    (app as unknown as { call: typeof app.call }).call = original;
+    expect((await active()).length).toBe(1);
+    const i3 = await app.call('extensions.inspect', { path: buildCodeExtension(file('v3.posext'), 'return 3;', { version: '3.0.0', sign: { key: k } }) });
+    expect(i3.grantsNeedReconfirmation).toBe(true);
+  });
+
+  it('X12 [CONSTAT] accord donné PENDANT l’installation d’une version sans code (fenêtre d’attente) : il survit, puis est repris par le code signé K sans reconfirmation', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [onP1()]);
+    const k = publisherKey();
+    const i2 = await app.call('extensions.inspect', { path: decl('v2.posext', '2.0.0', { sign: { key: k } }) });
+    const original = app.call.bind(app);
+    let injected = false;
+    (app as unknown as { call: typeof app.call }).call = (async (method: string, params: unknown) => {
+      if (method === 'studio.importPack' && !injected) {
+        injected = true;
+        // Accord donné par le propriétaire à la version EN SERVICE (v1, non signée) pendant l'installation.
+        await original('extensions.grant', { id: ID, grant: { permission: 'data.read', scope: { kind: 'workspace' } } });
+      }
+      return (original as (m: string, p: unknown) => Promise<unknown>)(method, params);
+    }) as typeof app.call;
+    await app.call('extensions.install', { path: i2.path, checksum: i2.checksum });
+    (app as unknown as { call: typeof app.call }).call = original;
+    const afterV2 = (await active()).map((g) => g.scopeText);
+    const i3 = await app.call('extensions.inspect', { path: buildCodeExtension(file('v3.posext'), 'return 3;', { version: '3.0.0', sign: { key: k } }) });
+    await app.call('extensions.install', { path: i3.path, checksum: i3.checksum, grants: [] });
+    const read = await readNeighbour();
+    // eslint-disable-next-line no-console
+    console.log('X12', JSON.stringify({ afterV2, need3: i3.grantsNeedReconfirmation, existing3: i3.existingGrants.map((g) => g.scopeText), granted3: i3.permissionRequests.map((p) => p.granted), read: read.ok }));
+    expect(afterV2).toEqual(['tout l’espace']);
+    expect(i3.grantsNeedReconfirmation).toBe(false);
+    expect(read.ok).toBe(true);
+  });
+
+  it('X13 témoin code : accord donné pendant une mise à jour NON signée à reconfirmer (keepGrants vide) : il survit aussi', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [onP1()]);
+    const i2 = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '2.0.0', methods: undefined, permissions: ['data.read'] }) });
+    expect(i2.grantsNeedReconfirmation).toBe(true);
+    // La mise à jour à code n'a aucune contribution : aucune attente où glisser un accord. On le glisse via le consentement.
+    const original = app.call.bind(app);
+    let injected = false;
+    (app as unknown as { call: typeof app.call }).call = (async (method: string, params: unknown) => {
+      if (!injected && method === 'projects.get') {
+        injected = true;
+        await original('extensions.grant', { id: ID, grant: { permission: 'data.read', scope: { kind: 'workspace' } } });
+      }
+      return (original as (m: string, p: unknown) => Promise<unknown>)(method, params);
+    }) as typeof app.call;
+    await app.call('extensions.install', { path: i2.path, checksum: i2.checksum, acceptUnsigned: true, grants: [onP1()], keepGrants: [] });
+    (app as unknown as { call: typeof app.call }).call = original;
+    // eslint-disable-next-line no-console
+    console.log('X13 injecté', injected, 'accords en vigueur', JSON.stringify((await active()).map((g) => [g.scopeText, g.version])));
+  });
+});

@@ -80,6 +80,11 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   parties `Basic/`, `Scripts/`… filtre aussi la détection et le retrait des métadonnées de parties lisibles ; relance 4
   courte.
 
+- **N** (relance 4, tête `5a44bba`) : revue `revues/2026-09-28-moment-C-relance4-N.md` : « N peut être intégré en
+  l'état » ; R3-N-1 corrigé (une version sans code retire les accords ; 13 autres chemins essayés sans reprise
+  d'accord) ; mineurs R4-N-1 à R4-N-3 confiés à la mission 2. **Intégré** (fusion `ecedcf3`) avec le branchement de
+  l'hôte isolé dans `src/main/main.ts` (N-1), la migration `extensions.0002_code` figée, ADR-0017 ; CH-35 résolu.
+
 ## Non vérifié
 
 Windows et macOS ; `safeStorage` réel ; serveurs WebDAV et API de fournisseurs réels ; ouverture réelle des formats ;
