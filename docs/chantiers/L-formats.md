@@ -262,3 +262,10 @@ son module » jusqu'aux déclarations de la coordination et de M ; tableurs, pr�
 
 **Questions ouvertes** : L-1, L-2, L-3 (ci-dessus, `en attente d'une réponse`). Aucune décision du propriétaire
 requise.
+
+## Relance 1
+
+### 2026-09-28T09:32Z — LIV-20260928-0915-L reçu
+- **LIV-20260928-0915-L reçu** le 2026-09-28 à 09:32Z (relance 1 ; réponses REP-20260928-0900-L-1 à L-3).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `1bf81ba`, avance rapide) ; `npm run check` relancé sur cette base.
+- Reste à faire : points 1 à 7 de la relance.
