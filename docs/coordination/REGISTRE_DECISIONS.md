@@ -391,6 +391,14 @@ reste ouverte**.
 - **Relance** : chantier M (P3, P4, après sa relance 1) ; chantier K (capacité de réglage et d'application de la
   conservation, quand le module existera). Rapport : REP-20260928-0934-R-31.
 
+- **Suite (2026-09-28, choix réversible de la coordination, révisable par vous)** :
+  - **Envoi externe après le retrait de l'accord d'enregistrement** (revue de la mission 2 de M, M2-M-5 ; R-31 ne le
+  dit pas) : lecture prudente retenue : tant que l'accord d'enregistrement d'une réunion est retiré, aucun envoi externe
+  de son audio ou de sa transcription n'est possible, même avec un accord d'envoi ; l'aperçu d'envoi affiche l'état de
+  l'accord d'enregistrement. **Effacement** : les données supprimées par la conservation sont écrasées dans la base de
+  l'espace (effacement sécurisé activé par la coordination) ; un fichier audio supprimé l'est par le système de
+  fichiers, sans écrasement des octets : limite écrite.
+
 ## Résolutions techniques de cohérence (coordination)
 
 ### RC-01 — Portée de D-08 : validation humaine des propositions d'IA, pas de toute écriture (2026-09-28)
