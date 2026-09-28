@@ -421,9 +421,12 @@ K-3 à K-5 sont **de la conception seulement**.
   « Ouvrir un document » ; `files/meetings/…` : « Lire un objet », « Lire une réunion » ; `files/imports/…` : « Lire un
   import » ; `files/connectors/…` : « Lire une connexion »), plus « Ouvrir un fichier de l'espace » (`fileReaders`) ;
   aucune autre lecture (« Lire une réunion » pour un document, « Lister les projets » pour la base) n'en tient lieu ;
-  (R3-K-4, réponse K-10 (a)) un refus ne nomme un projet, ni ne donne son identifiant, que si une permission du compte
-  touche ce projet (espace, projet, type, objet du projet) ; sinon « (projet non visible) » et `details.projectId` nul ;
-  la trace du refus garde le projet réel ; (R3-K-5) le renommage vers un nom utilisé comme **titre** d'objet exige aussi
+  **confirmation de la coordination** (relance 2 de la mission 2, réversible) : « Lire un objet » (`items.get`) sur le
+  projet suffit pour copier le fichier d'un document ou une pièce jointe de réunion (lecture de l'élément ; la copie
+  sort de l'espace) ; (R3-K-4, K-10 (a), **M2R1-K-1 (a)**) un refus ne nomme un projet, ni ne donne son identifiant ou
+  celui de l'objet, que si ce projet figure dans la liste des projets du compte (« Lire un projet », ou lecture plus
+  étroite dans le projet, `readsWithin`) ; une permission sur l'espace sans lecture ne suffit pas ; sinon « (projet non
+  visible) », `details.projectId` nul, `details.objectId` absent ; la trace du refus garde le projet réel ; (R3-K-5) le renommage vers un nom utilisé comme **titre** d'objet exige aussi
   « toutes les capacités » (une règle peut porter sur `title`) ; la comparaison reste exacte, sensible à la casse,
   comme celle des règles. **Attribution** : `access.assign` prend la portée demandée (`scope.projectId`), `access.unassign` celle
   de l'attribution ; un gestionnaire limité à un projet attribue donc sur ce projet seulement.
@@ -550,7 +553,9 @@ d'hébergement, jeton du poste, essai de connexion). **Non implémenté** : capt
    jamais l'API interne générique ni `shell.*` (404) ; écoute sur la boucle locale par défaut, **toute autre adresse
    exige HTTPS** (certificat fourni), sinon démarrage refusé ; côté poste, adresse contrôlée par `checkEndpoint`
    (**HTTPS toujours exigé hors de la boucle locale**, décision de la coordination M2-K-2 : plus d'accord « liaison non
-   chiffrée », le jeton ne part jamais en clair), client `boundedFetch` (délai, taille, redirections non suivies), jeton
+   chiffrée », le jeton ne part jamais en clair ; relance 2 : http seulement vers les **littéraux** `localhost`,
+   `127.x.x.x`, `[::1]`, jamais un nom `*.localhost`, envoyé au résolveur du réseau, M2R1-K-2 ; contrôle dans le module
+   `sync`, `checkPointEndpoint`, avec son propre message, M2R1-K-3), client `boundedFetch` (délai, taille, redirections non suivies), jeton
    lié à l'adresse par `bindSecret` (jamais envoyé à une autre adresse), jamais dans l'espace, l'historique, la
    sauvegarde ni l'export (test). **Premier administrateur** : le jeton d'amorçage du point (environnement du
    processus, jamais un fichier de l'espace) est remis au propriétaire qui promeut l'espace ; il devient le premier
@@ -900,4 +905,9 @@ conformes ; vitest **1041 réussis**, 4 ignorés ; Playwright **58 réussis**.
 **Limites** : limiteur partagé par des postes derrière une même adresse ; pas de TLS mutuel ; Windows non vérifié.
 
 **Questions** : aucune nouvelle.
+
+### 2026-09-28T13:31Z — LIV-20260928-1335-K reçu (mission 2 intégrée ; relance 2)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`1d9d72a` : mission 2 intégrée, `sync.0001_point` figée). Revue lue
+  (`docs/chantiers/controle/revues/2026-09-28-moment-C-mission2r1-K.md`).
 

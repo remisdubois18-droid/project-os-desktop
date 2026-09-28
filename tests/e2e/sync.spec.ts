@@ -32,7 +32,7 @@ test('point de synchronisation : espace individuel inchangé, configuration en �
   await expect(page.getByLabel('Faits du profil')).toContainText('aucun n’est imposé ni fourni par l’éditeur');
   await page.getByLabel('Adresse', { exact: true }).fill('http://serveur.exemple');
   await page.getByRole('button', { name: 'Enregistrer l’adresse' }).click();
-  await expect(page.getByRole('alert')).toContainText('Liaison non chiffrée');
+  await expect(page.getByRole('alert')).toContainText('HTTPS exigé hors de ce poste');
   await page.getByLabel('Profil d’hébergement').selectOption('poste');
   await page.getByLabel('Adresse', { exact: true }).fill('http://127.0.0.1:9');
   await page.getByRole('button', { name: 'Enregistrer l’adresse' }).click();
