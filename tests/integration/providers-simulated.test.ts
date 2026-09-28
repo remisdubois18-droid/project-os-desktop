@@ -20,7 +20,7 @@ afterAll(async () => {
   env?.cleanup();
 });
 
-const tested = PROVIDER_CATALOG.filter((p) => p.status === 'simulated');
+const tested = PROVIDER_CATALOG.filter((p) => p.status === 'simulated' && p.capability === 'assistant');
 
 describe('chaque fournisseur « testé sur serveur simulé » passe le test de connexion et produit des propositions', () => {
   it('tous les fournisseurs d’assistant du catalogue sont couverts', () => {

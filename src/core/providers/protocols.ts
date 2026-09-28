@@ -49,6 +49,14 @@ export interface HttpRequestSpec {
   body: string | null;
 }
 
+/** Envoi d'octets (fichier audio en `multipart/form-data`, transcription). */
+export interface UploadRequestSpec {
+  method: 'POST';
+  url: string;
+  headers: Record<string, string>;
+  body: Uint8Array;
+}
+
 /** Niveau d'information d'une capacité de modèle : jamais supposée. */
 export type CapabilitySource = 'declared-by-provider' | 'declared-by-user' | 'measured' | 'unknown';
 

@@ -66,5 +66,7 @@ export function serverNotice(input: {
   if (!input.first && !changed) return null;
   const why = input.first ? 'Première synchronisation' : 'Serveur changé depuis la dernière synchronisation';
   if (input.loopback) return `${why} avec le serveur ${input.host} (sur ce poste).`;
-  return `${why} : premier envoi de données hors du poste vers le serveur ${input.host}${input.insecure ? ' par une liaison non chiffrée' : ''} ; la confirmation y écrira le fichier.`;
+  // Serveur changé : premier envoi vers CE serveur (l'ancien pouvait déjà être hors du poste, R2-M-4).
+  const what = input.first ? 'premier envoi de données hors du poste vers le serveur' : 'premier envoi de données vers ce nouveau serveur, hors du poste :';
+  return `${why} : ${what} ${input.host}${input.insecure ? ' par une liaison non chiffrée' : ''} ; la confirmation y écrira le fichier.`;
 }
