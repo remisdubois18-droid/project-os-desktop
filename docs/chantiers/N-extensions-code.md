@@ -760,8 +760,9 @@ Base : `5ffd27f` fusionnée. Nature : hypothèses techniques réversibles (agent
   adresse privée, de métadonnées et IPv4 incorporée refusées **après résolution** (résolution simulée, aucune
   connexion), hôte local déclaré connecté à l'adresse contrôlée (serveur local), fichier de l'espace, des réglages,
   lien symbolique et fichier trop gros refusés, plafond appliqué et resserré.
-- `node scripts/controle/check-overlaps.mjs --chantier N` : voir le journal de la coordination (exécuté, sans constat
-  nouveau).
+- `node scripts/controle/check-overlaps.mjs --chantier N` : 0 bloquant nouveau, 0 connu, 0 à examiner ; verdict
+  « vérification incomplète » dû seulement aux branches d'autres chantiers (A à E…) sans base commune dans ce clone
+  (historique partiel), pas à N.
 
 ### Limites
 - Le succès d'une requête HTTPS réelle n'est pas éprouvé (aucun accès à Internet, aucun certificat de test) : le
