@@ -212,7 +212,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : REP-20260928-1040-L-4
 
 ### L-5 — Contrat `documents.inspectFile` : champ `unreadable` et code de remarque `unreadable_part` (relance 2)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit 98be0db — 2026-09-28T10:50Z
@@ -220,6 +220,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Question exacte : « Changement additif du contrat de L (`src/core/contracts/api/documents.ts`) : `documents.inspectFile` rend un champ `unreadable: UnreadablePart[]` (`part`, `reason`, `metadata`) et une remarque de code `unreadable_part` ; `identifying` ne contient plus jamais de pseudo-entrée « Partie illisible : … » (R1-L-3). Règle publiée (corrigée en relances 3 et 4, R2-L-1 et R3-L-1) : détection et retrait des métadonnées lisent **toute** partie `.xml` lisible ; le retrait est refusé (VALIDATION, `details.unreadable`) pour **toute partie illisible** (`metadata: true`), sauf, dans un paquet **ODF** seulement et à la casse exacte, `Basic/**`, `Dialogs/**`, `Scripts/**`, `Configurations2/**` et `META-INF/manifest.xml` (`metadata: false`), jamais pour les flux fixes d'un sous-document (`<dossier>/content.xml`, `styles.xml`, `meta.xml`, `settings.xml`). La coordination peut-elle prévenir N (et K, M, qui portent le même code d'extensions, `plan.ts`) ? Un appelant qui filtrait les remarques par code doit écarter `unreadable_part` s'il l'affiche déjà. »
 - Contexte : revue du moment C de la relance 1 (R1-L-3) ; aucun fichier de N, K ou M modifié par L.
 - Options : prévenir à la prochaine relance (recommandé) ; ou N affiche `unreadable` dans son plan d'extension.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : REP-20260928-1300-L-5 — contrat reporté dans `docs/CONTRACTS.md`, N prévenu
+- Historique des réponses : REP-20260928-1300-L-5
+
+### L-6 — Mission 2 : report de la matrice, de l'inventaire, du contrat et du registre (classeurs et présentations)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit e6273f2 — 2026-09-28T13:12Z
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « À l'intégration de la mission 2 : (1) reporter `docs/formats/MATRICE.md` dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` : `.ods`/`.ots`, `.xlsx` et `.xltx` (module Documents), `.pptx`/`.potx`/`.ppsx` et `.odp`/`.otp` couverts (import F3, aperçu F1, génération F3, export F3) ; changements de l'inventaire (`src/core/formats/inventory.ts`) : ligne Documents de `.xlsx` ciblée F3 ; nouvelle ligne `.xltx` (modèle Excel) ; `.otp` rattaché à `.odp` et nouvelle ligne `.fodp` (FMT-6) ; `.xltm` rattaché à `.xlsm` ; (2) reporter dans `docs/CONTRACTS.md` le changement additif `TEMPLATE_FORMATS = ['docx','odt','ods','odp','xlsx','pptx']` (`src/core/contracts/api/documents.ts`) : un modèle ou un document peut désormais avoir ces formats ; `documents.divergences` rend `unavailable` (texte) pour une présentation PowerPoint (pas de relecture des valeurs) ; (3) inscrire au registre : `UC23.formats-classeurs` (adaptateurs `ods` dans `odt.ts`, `xlsx.ts` ; `src/core/spreadsheets/**`, réutilisant `imports/xlsx.ts` en lecture et `connectors/xlsx-sheet.ts` en écriture), `UC23.formats-presentations` (adaptateurs `odp` dans `odt.ts`, `pptx.ts` ; `src/core/presentations/**`), et l'extension du détecteur unique `active-content.ts` aux parties `xl/`, `ppt/` et au tableur ODF ; (4) N lit déjà les suffixes par `templateExtensions()` : la liste passe à `.docx, .dotx, .odt, .ott, .ods, .ots, .xlsx, .xltx, .odp, .otp, .pptx, .potx, .ppsx` (le prévenir). »
+- Contexte : mission 2 (LIV-20260928-1305-L) ; aucun de ces fichiers n'est modifié par L. Le test de la matrice lit les extensions de FORMATS.md §3 (aucune extension retirée ; `.xltx`, `.xltm`, `.otp`, `.fodp` ajoutées).
+- Options : report à l'intégration (recommandé) ; ou report différé (la matrice commitée de L reste la référence).
 - Bloqué : rien.
 - Peut continuer : tout.
 - Réponse en vigueur : aucune
@@ -487,3 +501,72 @@ de métadonnées reste comptée comme contenu actif non vérifiable (confirmatio
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `bf6d8f6`).
 - Reste à faire : R4-L-1 ; mission 2 (FMT-3 présentations, FMT-2 classeurs modèles, contenu actif des classeurs et
   présentations, déclarations et matrice).
+
+### 2026-09-28T12:58Z — R4-L-1, moteurs et adaptateurs livrés
+- Fait : R4-L-1 (copie d'un DOCX dont une partie `Basic/x.xml` est illisible : refus, test) ; famille ODF généralisée
+  (`odfAdapter('text'|'spreadsheet'|'presentation')`, moteur `core/documents/odf.ts` réutilisé) ; lecteur ODS
+  (`core/spreadsheets/ods.ts`, forme `CsvParseResult`) ; modèles XLSX (`core/spreadsheets/xlsx-template.ts`, adaptateur
+  `xlsx.ts`) ; moteur DrawingML (`core/presentations/drawingml.ts`) et adaptateur `pptx.ts` ; contenu actif `xl/`,
+  `ppt/`, tableur ODF dans `active-content.ts` ; auteurs des commentaires (classeurs, présentations) dans `library.ts`.
+- Vérifié : tests unitaires ciblés (contenu actif, ODF) verts ; poussé.
+
+### 2026-09-28T13:12Z — Mission 2 : compte rendu
+**LIV-20260928-1305-L** traitée ; fusion de `origin/claude/cool-curie-c6snmd` (tête `a352103`, documents seulement, sans
+conflit). Commits de la mission sur `claude/chantier-l-formats`, dernier `e6273f2` avant ce compte rendu.
+
+**UC couverts** : UC-23 à UC-28 pour les classeurs (`.ods`, `.ots`, `.xlsx`, `.xltx`) et les présentations (`.pptx`,
+`.potx`, `.ppsx`, `.odp`, `.otp`) comme modèles : import (inspection, contenu actif, métadonnées identifiantes, aide à la
+relecture), correspondances, publication, aperçu, génération d'un document versionné, modification externe, divergences
+(sauf PowerPoint : indisponibles et dites), export sans métadonnées identifiantes ; UC-40 (écran des formats).
+
+**Décisions confirmées appliquées** : lecture XLSX par `core/imports/xlsx.ts` (`workbookSheets`, `sharedStrings`,
+`dateStyles`, `readSheet`, lecture seule) ; écriture par `core/connectors/xlsx-sheet.ts` (`editSheetXml`, lecture seule) :
+aucun second lecteur ni écrivain ; détecteur unique du contenu actif étendu ; valeurs toujours écrites comme texte
+(`inlineStr` pour Excel, cellule texte pour ODF) : `=cmd|' /C calc'!A0` reste un texte, prouvé.
+
+**ADR proposées** (choix techniques réversibles, décidés par le chantier) :
+- *Relecture XLSX par noms définis* : chaque cellule générée reçoit un nom `_pos.<hex(marque)>.<n>` dont le commentaire
+  garde le texte du modèle ; la relecture extrait la valeur par ce texte. Alternative écartée : commentaires de cellule
+  (visibles, modifiables par l'utilisateur).
+- *Ligne de liste d'un classeur* : dernière ligne remplie et sans formule, sinon problème du fichier (publication
+  refusée) : les lignes ajoutées ne décalent ni données ni formules. Feuille ODF ramenée à 1 048 576 lignes.
+- *Présentations PowerPoint sans relecture* : pas de repère dans DrawingML sans contenu visible ou extension
+  propriétaire ; `readsBack: false` sur l'adaptateur, divergences `unavailable`.
+- *Normalisation F3 des classeurs* (banc, en tête de `tests/unit/formats-bench.test.ts`) : dans chaque feuille, les
+  cellules à emplacement et la zone utilisée (`dimension`) sont remplacées par un repère ; dans `xl/workbook.xml`, les noms
+  `_pos.…` sont retirés ; textes partagés, styles, formules, nombres, dates et autres parties comparés à l'identique.
+  ODS : même règle que l'ODT (paragraphes à signet `pos:`). PPTX : paragraphes à emplacement repérés par leur rang.
+
+**Fichiers modifiés** (tous attribués) : `src/core/{documents/odf.ts,documents/active-content.ts,documents/library.ts,
+formats/documents.ts,formats/inventory.ts,contracts/api/documents.ts}` ; nouveaux `src/core/spreadsheets/{ods,
+xlsx-template}.ts`, `src/core/presentations/drawingml.ts` ; `src/backend/modules/documents/{adapters,docx,odt,service}.ts`,
+nouveaux `xlsx.ts`, `pptx.ts` ; `src/renderer/features/documents/{common.ts,TemplatesPage.tsx}` (libellés) ;
+`docs/formats/MATRICE.md` (régénérée) ; tests : `tests/fixtures/formats/{corpus,odf-builder,pptx-builder}.ts` et corpus
+`tableur/`, `presentation/` (ajouts), `tests/unit/{formats-bench,active-content,formats-odf,formats-reels}.test.ts`,
+`tests/integration/{formats-classeurs,formats-presentations}.test.ts`, `tests/e2e/formats.spec.ts`.
+
+**Vérifié (commandes exécutées)** :
+- `npx vitest run tests/unit/formats-bench.test.ts` : 54 tests verts (9 formats × 4 opérations + contenu actif et refus) ;
+- `tests/integration/formats-classeurs.test.ts` (9) et `formats-presentations.test.ts` (7) verts : parcours par l'API
+  réelle, divergences par noms définis (XLSX) et signets (ODS, ODP), injection de formule, ligne de liste refusée,
+  DDE/connexion et objet lié refusés sans confirmation ;
+- `tests/unit/formats-reels.test.ts` : 41 modèles réels de LibreOffice 24.2 présents sur la machine (23 `.otp`, 18 `.ots`)
+  inspectés, prévisualisés, régénérés et relus sans erreur (contrôle de robustesse, pas une preuve de la matrice ; ignoré
+  si LibreOffice est absent) ;
+- `npm run formats:matrice` puis `tests/unit/formats-matrix.test.ts` : matrice identique au rendu (10 tests) ;
+- rejeu `tests/unit/xlsx-sheet.test.ts` et `tests/integration/connectors-formats.test.ts` : 19 tests verts ;
+- `npm run verify` : 98 fichiers (1 ignoré), 1117 tests verts (4 ignorés), e2e 57 verts (1 ignoré) dont
+  `formats.spec.ts` (écran : 15 lignes couvertes, Tableur 8, Présentation 2) ;
+- `npm run licenses` : vert ; aucune dépendance ajoutée.
+
+**Limites** (écrites dans les déclarations) : aperçu F1 (texte des cellules ou des diapositives) ; valeurs écrites en
+texte (non calculables) ; marqueur de valeur absente non surligné en XLSX et PPTX ; hauteur des tableaux de diapositive
+non ajustée ; pas de relecture PowerPoint ; conservation des noms `_pos.…` et des signets `pos:` après modification dans
+Excel, Calc, PowerPoint, Impress : **non vérifiée** ; ouverture réelle dans Excel, Calc, PowerPoint, Impress : **recette
+Windows, non vérifiée**. Le corpus XLSX/PPTX est construit (pas de fichier Office réel sur la machine).
+
+**Hors mission, non fait** : export des vues et des registres ; FMT-4 à FMT-6 (`.fods`, `.fodp` restent « à faire »).
+
+**Questions** : L-6 `en attente d'une réponse` (report matrice, inventaire, contrat, registre ; prévenir N) ; L-5
+répondue.
+
