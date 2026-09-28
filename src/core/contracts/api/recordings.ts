@@ -117,6 +117,8 @@ export const recordingsParams = {
    */
   'recordings.redeemSendConsent': z.strictObject({ recordingId: idSchema, configId: idSchema, consentToken: z.string().min(16).max(200) }),
   'recordings.transcript': z.strictObject({ id: idSchema }),
+  /** Envoi encore permis pour le texte de cette transcription (accord d'enregistrement de la réunion en vigueur). */
+  'recordings.sendAllowed': z.strictObject({ transcriptId: idSchema }),
   /** Aperçu de l'extraction d'actions par l'assistant (données envoyées) et extractions déjà faites pour cette version. */
   'recordings.previewExtraction': z.strictObject(extractionInput),
   /** Extraction confirmée : propositions du noyau (source : la réunion). `confirmRepeat` si déjà faite pour cette version. */
@@ -274,6 +276,7 @@ export interface RecordingsResults {
   'recordings.previewSend': SendPreview;
   'recordings.transcribe': TranscriptDetail;
   'recordings.redeemSendConsent': RedeemedSend;
+  'recordings.sendAllowed': { allowed: boolean; reason: string | null };
   'recordings.transcript': TranscriptDetail;
   'recordings.previewExtraction': ExtractionPreview;
   'recordings.extractActions': AssistantRunResult;

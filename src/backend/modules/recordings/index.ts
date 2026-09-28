@@ -36,6 +36,7 @@ export const recordingsModule: BackendModule = {
       'recordings.previewSend': (p) => svc().previewSend(p),
       'recordings.transcribe': (p) => svc().transcribe(p),
       'recordings.redeemSendConsent': (p) => svc().redeemSendConsent(p),
+      'recordings.sendAllowed': (p) => svc().sendAllowed(p),
       'recordings.transcript': (p) => svc().transcript(p.id),
       'recordings.previewExtraction': (p) => svc().previewExtraction(p),
       'recordings.extractActions': (p) => svc().extractActions(p),

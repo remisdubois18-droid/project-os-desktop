@@ -110,7 +110,16 @@ export const providersParams = {
   /** Données exactes qui seraient envoyées, sans envoi ; empreinte à rendre à `providers.run`. */
   'providers.preview': z.strictObject(assistantInput),
   /** Envoi confirmé des données montrées ; crée des propositions en attente (jamais d'objet). */
-  'providers.run': z.strictObject({ ...assistantInput, fingerprint: z.string().min(1).max(128) }),
+  'providers.run': z.strictObject({
+    ...assistantInput,
+    fingerprint: z.string().min(1).max(128),
+    /**
+     * Texte tiré d'une transcription (module `recordings`) : l'accord d'enregistrement de sa réunion est relu par
+     * `recordings.sendAllowed` avant CHAQUE partie et avant de créer les propositions ; retiré → envoi arrêté, rien de
+     * reçu n'est conservé (M2R1-M-1, M2R1-M-2).
+     */
+    recordingGuard: z.strictObject({ transcriptId: idSchema }).optional(),
+  }),
   /**
    * Transcription d'un enregistrement par un moteur externe (mission 2, D2-7) : ne reçoit qu'une **référence**
    * d'enregistrement et le jeton d'un accord d'envoi émis par `recordings` ; sans accord tracé pour cet envoi, refus.
