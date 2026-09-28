@@ -147,9 +147,221 @@ coordinateur ».
 Format du protocole `docs/coordination/README.md` (une entrée par question, ID stable `K-<n>`, statut exact
 `en attente d'une réponse`, session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut continuer).
 
+### K-1 — Libellés lisibles des événements `access` dans le journal et l'historique du projet
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Pouvez-vous ajouter les libellés des types d'élément du module access dans le journal (et, si retenu, un sujet lisible tiré de `data.summary`) ? »
+- Contexte : Le module inscrit ses événements avec `entityKind` `access_account`, `access_role`, `access_assignment`, `access_denial` (refus) et `workspace` (passage en équipe), action `access.*` et un résumé français dans `data.summary`. Vérifié dans l'e2e : le journal affiche « access_denial · projects.create » et « access_account · <UUID> » ; le résumé n'apparaît qu'au « Détail ». Fichiers de la coordination : `src/renderer/features/history/JournalPage.tsx` (`KIND_LABELS`), `src/backend/modules/backup/audit.ts` (sujet), `src/renderer/features/projects/history-text.ts` (historique du projet : sujet « access_denial » + résumé).
+- Options : (a) libellés proposés : `access_account` → « Compte », `access_role` → « Rôle », `access_assignment` → « Attribution », `access_denial` → « Refus d'accès » ; sujet = `data.summary` quand il existe pour ces types ; (b) libellés seuls.
+- Bloqué : rien (lisibilité du journal seulement ; l'audit est complet)
+- Peut continuer : tout le reste
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### K-2 — Compte courant affiché dans le cadre de l'espace
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « En mode équipe, le cadre de l'espace peut-il afficher le compte courant (au lieu du profil du poste) et un rappel quand aucun compte n'est choisi, avec un lien vers « Membres et rôles » ? »
+- Contexte : `WorkspaceLayout.tsx` affiche « Connecté localement : <profil du poste> » ; en mode équipe, l'auteur des écritures est le compte choisi (capture e2e `access-03-apercu`). Sans compte choisi, chaque écran affiche le refus « aucun compte n'est choisi sur ce poste… Choisissez votre compte dans « Membres et rôles » ». `FeatureModule` n'offre pas de point d'extension pour un bandeau d'espace. Connexe : `BackendApp.updateProfile` remet `session.actor` au profil ; le module `access` le resynchronise au prochain appel (aucune écriture entre-temps), sans modification demandée.
+- Options : (a) le cadre appelle `access.status` (toujours permise) et affiche le compte ; (b) point d'extension `FeatureModule.workspaceBanner` rendu par le cadre, fourni par K ; (c) rien.
+- Bloqué : rien (le choix du compte se fait dans la section)
+- Peut continuer : tout le reste
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### K-3 — Portée des identifiants secondaires (points d'ordre du jour, participants, pièces, versions et modèles de documents)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Pour les méthodes qui reçoivent un identifiant secondaire, K peut-il lire la table du module qui le contient, ou un crochet de module qui rend le projet d'un identifiant est-il préférable ? »
+- Contexte : La cible d'un appel se résout par les objets du noyau, puis par l'historique (`events.entity_id` → `project_id`). Les identifiants secondaires (`meetings.updateAgendaPoint`, `…Participant`, `…Attachment`, `meetings.acceptProposal` si l'identifiant n'est pas dans l'historique, `documents.*` par `versionId` ou `templateId`) restent souvent introuvables : la cible est alors l'espace et seule une permission sur tout l'espace les accorde (refus prudent, expliqué). Un compte limité à un projet ne peut donc pas modifier l'ordre du jour d'une réunion de son projet.
+- Options : (a) crochet de module `resolveAccessTarget?(method, params, session): { projectId, objectId? } | null` dans `BackendModule` (types.ts, coordination), fourni par chaque module ; (b) K lit en lecture seule les tables des modules concernés (couplage au schéma d'un autre module, tests rejoués au moment C) ; (c) statu quo.
+- Bloqué : la portée « projet » de ces méthodes (refus prudent en attendant)
+- Peut continuer : tout le reste
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### K-4 — Filtrage des résultats de listes selon les droits de lecture
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Faut-il filtrer les résultats des listes de l'espace (projets, historique sans projet, portefeuille, journal) selon les droits de lecture du compte, et par quel mécanisme ? »
+- Contexte : Le crochet `guardApi` décide avant l'appel ; il ne voit pas le résultat. Les listes nécessaires à la navigation (`projects.list`, `methods.list`, `methods.get`, modèles de documents) sont accordées par une permission sur n'importe quelle portée ; leurs résultats ne sont pas filtrés (un compte limité à un projet voit les noms des autres projets, pas leur contenu). R-21 : « contrôle effectif » ; la fiche place le masquage dans les écrans au lot « droits dans les modules ».
+- Options : (a) crochet de résultat `filterApiResult?(ctx) => (call, result) => result` dans `BackendModule`, appelé par le dispatcher après le gestionnaire (coordination), K filtre `projects.list` et les listes de l'espace ; (b) filtrage dans chaque service au lot « droits dans les modules » ; (c) limite écrite seulement.
+- Bloqué : le filtrage des listes (limite écrite dans le compte rendu)
+- Peut continuer : tout le reste
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### K-5 — Second point de contrôle pour les écritures des services (connecteurs, imports, extensions)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Pour le moment B : les écritures faites par les services du noyau au nom d'un connecteur, d'un import ou d'une extension doivent-elles repasser par la décision de K objet par objet ? »
+- Contexte : `connectors.apply`, `imports.execute`, `imports.recordDocuments`, `extensions.install` sont contrôlées à l'entrée (capacité × portée du projet visé) ; leurs écritures internes passent par les services (ex. `ItemService`) sans contrôle par type ou par objet. Une permission `connectors.apply` sur un projet permet donc de créer, par le connecteur, des objets de types que le compte ne pourrait pas créer à la main. La fiche interdit de modifier les services.
+- Options : (a) crochet de service `session.authorize(method, target)` appelé par les services d'écriture, fourni par K (fichiers de la coordination) ; (b) règle écrite : la permission de l'opération globale suffit (politique RC-01/RC-04) ; (c) plus tard.
+- Bloqué : rien dans cette mission
+- Peut continuer : tout le reste
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### K-6 — Migration `access.0001_initial` à figer à l'intégration
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:15Z
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « À l'intégration, pouvez-vous ajouter `access.0001_initial` à la liste `INTEGRATED` de `tests/unit/migrations-frozen.test.ts` (règle 11) ? »
+- Contexte : Première migration du module (tables `access_settings`, `access_accounts`, `access_roles`, `access_assignments`, `access_local_choices`), additive ; aucun secret ni empreinte d'authentification (test d'intégration). Fichier de test de la coordination.
+- Options : (a) figer à l'intégration ; (b) autre moment.
+- Bloqué : rien
+- Peut continuer : tout le reste
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### K-7 — Modèle de portée des permissions d'extension de N (information, revue NOUVEAU-KLMN-5)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 8c4b9be — 2026-09-28T08:25Z
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Le modèle de portée des accords de permissions d'extension de N (`GrantScopeFacts`, `scopeAllows`, `scopeText` dans `src/core/extensions/permissions.ts`, branche N `8e0e3b2`) doit-il converger vers le modèle unique publié par K avant l'intégration, ou seulement au lot X3 ? »
+- Contexte : le contrôle automatique (`check-overlaps --chantier K`, après `git fetch` des branches L, M, N) signale `SYMBOLE_DOUBLE scopeText` (K : `src/core/access/decision.ts` ; N : `src/core/extensions/permissions.ts`). N a une portée « espace ou projet × liste de types » pour l'accord d'une extension sur le poste (X2). Le modèle de K (`AccessScope` espace, projet, type, objet ; `intersectScope`, `scopeCovers`, `scopeText`) l'exprime entièrement (une permission de type par type, ou de projet). Aucun fichier de N n'est modifié par K.
+- Options : (a) N réutilise `AccessScope` et `scopeCovers` de `src/core/access` dès X2 (adaptateur trivial) ; (b) convergence au lot X3 (octroi par rôles), dette inscrite ; (c) deux modèles acceptés (déconseillé : NOUVEAU-KLMN-5).
+- Bloqué : rien chez K
+- Peut continuer : tout
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## ADR proposées
 
-(à rédiger par le chantier)
+Toutes : **choix techniques réversibles** proposés par le chantier K (nature : hypothèse technique, pas une décision du
+propriétaire) ; à consigner par la coordination. Les ADR K-1 et K-2 sont **implémentées** (commits cités au journal) ;
+K-3 à K-5 sont **de la conception seulement**.
+
+### ADR-K1 — Comptes et identité (implémentée)
+
+- **Mode individuel** (état par défaut, inchangé) : aucun compte, aucun annuaire ; le crochet `guardApi` ne fait rien ;
+  l'auteur de l'historique reste le profil du poste.
+- **Compte** = entité de l'espace (`access_accounts`, UUID v7, nom unique sans casse, actif ou désactivé, jamais
+  supprimé pour garder la lisibilité de l'historique). Aucun mot de passe, jeton ni empreinte n'est stocké dans
+  l'espace (test d'intégration sur les colonnes) : l'export et la sauvegarde, qui copient toutes les tables, n'en
+  contiennent donc aucun ; aucun crochet d'exclusion n'est nécessaire.
+- **Passage en équipe** (`access.enableTeam`, action explicite et confirmée) : le compte du propriétaire reprend
+  **l'identifiant du profil du poste**, si bien que les événements antérieurs et postérieurs portent le même auteur ;
+  il reçoit un rôle copié du préréglage « Administrateur » (toutes les capacités), attribué sur tout l'espace ; le
+  refus par défaut s'applique aussitôt. Événements `access.team_enabled`, `access.account_created`,
+  `access.role_created`, `access.assigned`.
+- **Compte ↔ auteur de l'historique** : en mode équipe, `session.actor` = compte choisi sur le poste (id et nom) ;
+  l'historique en ajout seul porte donc le compte ; le profil du poste est rappelé dans l'événement de choix.
+- **Compte courant sur un poste** : table `access_local_choices` (profil du poste → compte), donnée propre au poste,
+  à ne jamais répliquer (ADR-K3). Choix et abandon tracés (`access.account_selected`, `access.account_left`).
+  **Aucune authentification locale dans C2** : sur un seul poste, quiconque accède aux fichiers contourne tout contrôle
+  local ; un code local ne changerait pas cette limite. L'authentification viendra du point de synchronisation (C3,
+  mot de passe puis fournisseur d'identité facultatif) ; un code local facultatif pourra s'ajouter, stocké dans le
+  coffre du poste (`ctx.secrets`, clés `access/…`), jamais dans l'espace. Limite affichée dans l'écran et rendue par
+  `access.status.limitNotice`.
+- **Retour au mode individuel** (`access.disableTeam`, motif obligatoire, capacité d'administration) : le contrôle
+  cesse ; comptes, rôles, attributions et historique sont conservés ; un nouveau passage en équipe les retrouve (le
+  rôle administrateur du propriétaire n'est pas recréé s'il existe).
+- **Ressources et comptes** (E-5, F-4, proposition) : une ressource reste la valeur libre d'un champ `person`. Le
+  rattachement proposé : le **nom du compte** est la valeur de ressource par défaut (règle `@moi`, ADR-K2) ; plus tard,
+  un champ facultatif « autres noms de ressource » sur le compte (migration additive `access.0002`) et un sélecteur de
+  comptes dans les champs `person` (lot « droits dans les modules »). Finance et Portefeuille ne sont pas modifiés ; la
+  question « capacité par projet ou partagée » (R-12) reste ouverte.
+- **Publication des comptes rendus** (question C-6) : capacité `meetings.publishMinutes` du catalogue (écriture,
+  portée de la réunion) ; `assertCanPublish` n'est pas modifié ; aucune règle d'attribution par défaut (le préréglage
+  « Valideur » la contient, à titre d'exemple modifiable).
+
+### ADR-K2 — Modèle et algorithme de décision des permissions (implémentée)
+
+- **Capacité** = méthode d'API. **Catalogue déduit** de `API_MODULE_PARAMS` (RC-03) au lancement ; précisions dans
+  `src/core/access/catalog.ts` seul (libellé, nature, groupe, résolution de la cible, `anyScope`, motif « toujours
+  permise ») ; au 2026-09-28, les **195** méthodes (176 existantes et 19 `access.*`) sont précisées, dont 21 toujours permises (0 sous la règle par défaut). **Règle par défaut**
+  d'une méthode ajoutée ensuite : portée espace, écriture, groupe `default` ; accordée **seulement** par son nom, le
+  groupe `default` ou « toutes les capacités » (les sélecteurs de groupe ou de nature ne la couvrent pas) ; le test
+  d'exhaustivité l'accepte et la liste pour information.
+- **Sélecteur** : une capacité ; un groupe (facultativement d'une nature) ; toutes les capacités d'une nature ;
+  toutes les capacités (y compris futures). **Permission** = sélecteur × portée (espace ; projet ; type d'objet,
+  éventuellement dans un projet ; objet) × règle facultative (langage `Condition` des méthodes ; `@moi` = nom du
+  compte). **Rôle** = ensemble nommé de permissions, libre ; **préréglages** (administrateur, responsable de projet,
+  contributeur, valideur, observateur) copiés puis modifiables, jamais appliqués tels quels. **Attribution** = compte
+  × rôle × (espace | projet).
+- **Modèle de portée unique** (`src/core/access/decision.ts`, `intersectScope`, `scopeCovers`) : repris par le
+  chantier N pour l'octroi des permissions d'extension (lot X3).
+- **Algorithme** (`decide`) : 1) méthode toujours permise → accord (21 méthodes : poste, ouverture d'espace, suivi d'une
+  sauvegarde en cours, choix de compte et ses propres droits ; motif écrit pour chacune) ; 2) aucun compte choisi ou compte désactivé → refus ; 3) cible résolue depuis les
+  paramètres validés (projet, objet du noyau, entité via l'historique ; identifiant introuvable → cible « espace »,
+  prudente) ; 4) pour chaque attribution du compte et chaque permission dont le sélecteur couvre la capacité : portée
+  effective = intersection (attribution de projet × permission d'espace = ce projet ; × autre projet = vide) ; elle
+  doit couvrir la cible ; une règle exige un objet visé (valeurs actuelles, ou valeurs fournies pour une création) et
+  doit être remplie ; 5) **union** : une permission suffit ; 6) listes de l'espace marquées `anyScope`
+  (`projects.list`, `methods.list`…) : accordées par la capacité sur n'importe quelle portée ; 7) sinon **refus**, avec
+  un message qui nomme la capacité, la cible et ce qui manque (portées où elle est accordée, règle non remplie, aucun
+  rôle). Aucune permission implicite ni héritée.
+- **Point d'application** : `guardApi` du module `access`, pour tout appel (appels imbriqués compris) ; `FORBIDDEN`
+  avec `details` (capacité, compte, projet, objet). Panne d'un contrôle → `INTERNAL` par le dispatcher (refus).
+- **Audit** : chaque changement de compte, rôle (permissions avant et après, en clair), attribution, mode et compte
+  courant est un événement d'historique ; chaque **refus** est tracé (`access.denied`, projet visé, compte, message) ;
+  un refus identique répété en moins d'une minute n'est pas réinscrit, le suivant indique le nombre de répétitions
+  (évite une boucle écran → refus → notification → rechargement). Limite : un refus survenu dans un appel imbriqué
+  au sein d'une transaction annulée ensuite disparaît avec elle.
+- **Anti-blocage** : un changement qui laisserait l'espace d'équipe sans compte actif capable d'« Attribuer un rôle »
+  sur tout l'espace est refusé et annulé (`VALIDATION`).
+- **Aperçu** (`access.effective`, `access.myPermissions`) : pour chaque capacité, « toujours permise », « accordée »,
+  « accordée ailleurs ou sous condition », « refusée », avec le rôle, l'attribution et la portée effective.
+
+### ADR-K3 — Protocole de synchronisation (conception seulement, lots C3 à C5)
+
+- **Recommandation** : **journal d'opérations propre au produit**, dérivé de l'historique existant, plutôt qu'une
+  bibliothèque de réplication générique. Motifs : les données sont relationnelles avec des invariants métier
+  (workflow, conditions de transition, versions immuables) que l'autorité doit **revalider** par les mêmes services et
+  la même décision d'accès (`src/core/access`) ; les conflits doivent être **présentés** et arbitrés
+  (`COLLABORATION.md` §6), pas fusionnés silencieusement comme le font les structures CRDT génériques.
+- **Opération** : entité, champs modifiés (avant, après), révision de base (`rev`), compte, poste, **horodatage
+  logique hybride** (HLC : temps physique, compteur, identifiant de poste) ; l'identité des entités reste l'UUID v7.
+  Le poste envoie ses opérations en attente et reçoit celles des autres par numéro de séquence de l'autorité
+  (HTTPS, reprise idempotente par identifiant d'opération). L'autorité ordonne, contrôle les droits avec la même
+  logique pure, rejette en conservant (opération refusée présentée, jamais perdue).
+- **Tables propres au poste, jamais répliquées** : `access_local_choices`, verrou, réglages, coffre des secrets.
+- **Bibliothèques évaluées sur le papier** (aucune adoptée, **licences à vérifier** sur leurs sources officielles avant
+  toute adoption, `npm run licenses`) : moteurs CRDT pour documents (type Automerge, Yjs), réplication de SQLite par
+  extension native (type cr-sqlite), services de synchronisation de bases (type ElectricSQL, PowerSync). Écartées pour
+  le modèle principal pour les motifs ci-dessus ; un moteur CRDT reste envisageable pour l'édition simultanée d'un
+  texte long (notes de réunion), après revue de licence.
+- **Droits hors ligne** : le poste garde une copie des rôles et attributions (les tables `access_*` sont répliquées) ;
+  la décision locale est la même que celle de l'autorité ; un droit retiré s'applique à la reconnexion (opérations
+  refusées, conservées, présentées).
+
+### ADR-K4 — Références lisibles créées hors ligne (conception seulement)
+
+- **Recommandation** : **plages réservées par poste** quand il est connecté (l'autorité attribue au poste une plage de
+  numéros par préfixe de projet, ex. 20 numéros), si bien qu'une référence créée hors ligne est **définitive** tant
+  que la plage n'est pas épuisée ; au-delà, **référence provisoire** marquée (ex. « A-?3 » affichée « provisoire »),
+  remplacée par un numéro définitif à la synchronisation, avec un événement d'historique « référence attribuée »
+  (l'identité reste l'UUID v7 ; les liens ne dépendent jamais de la référence). Conséquence acceptée : numéros non
+  consécutifs dans le temps. Alternative écartée : numérotation seulement à la synchronisation (toute création hors
+  ligne serait provisoire).
+
+### ADR-K5 — Chiffrement de la copie locale (conception seulement)
+
+- **Recommandation** : pas de chiffrement applicatif de la base dans cette étape ; s'appuyer sur le chiffrement du
+  disque du poste (BitLocker sous Windows, FileVault, LUKS), documenté comme prérequis d'une politique d'équipe ; clés
+  et jetons dans le coffre du poste (`ctx.secrets`). Option ultérieure : base chiffrée (type SQLCipher, licence et
+  compatibilité avec `node:sqlite` à évaluer) avec clé protégée par le coffre du poste ; sauvegardes chiffrées de même.
+  Décision de confidentialité : réservée au propriétaire si elle devient une exigence.
 
 ## Journal
 
