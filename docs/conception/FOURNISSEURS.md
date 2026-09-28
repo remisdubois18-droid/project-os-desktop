@@ -32,8 +32,13 @@ décrit en section 2. Aucun fournisseur n'est imposé ; la liste de la section 4
 - Principes conservés : aucune dépendance obligatoire à un serveur, un cloud, un abonnement ou une IA pour les
   fonctions essentielles (D-07, D-08) ; toute proposition qui modifie l'état officiel exige une validation humaine.
 
-## 2. État actuel du code (vérifié le 2026-09-27)
+## 2. État actuel du code (vérifié le 2026-09-27 ; mis à jour le 2026-09-28 à l'intégration de M, `e716b89`)
 
+- **2026-09-28** : P1, P2 et P5 intégrés (chantier M, ADR-0016) : catalogue des fournisseurs et des connecteurs,
+  coffre par `ctx.secrets` (secret lié à son origine et, pour WebDAV, à l'identifiant : jamais envoyé ailleurs, « à
+  ressaisir » sinon), transport HTTP unique borné, connecteur WebDAV (CSV, XLSX, ICS), politique d'écriture RC-04,
+  assistants par protocole avec aperçu confirmé et propositions ; transcription « conçue » seulement (P3, P4 à venir,
+  R-31). Le texte ci-dessous décrit l'état au 2026-09-27.
 - Connecteurs par fichiers (UC-39) : tableur d'échange CSV ou XLSX bidirectionnel, agenda ICS sortant ; système
   maître par champ, conflits tranchés, analyse sans écriture. Aucun connecteur réseau.
 - Réunions (UC-29 à UC-35) : comptes rendus saisis, propositions validées par un humain. Aucun enregistrement audio,

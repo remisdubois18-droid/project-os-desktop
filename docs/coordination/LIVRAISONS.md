@@ -554,3 +554,26 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   `fired_at = 2026-09-28T10:34:24.050875497Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
 - Résultat : **livrée**. Accusé de réception : reçu (commit `34fb952`, 10:35Z ; déclarations branchées `7af3f22`).
 
+### LIV-20260928-1055-K — Moment C de la relance 2 de K, relance 3
+- Expéditeur : coordination. Destinataire : `session_01TsxmU9TyRUTBy3aQdZaDYk`, branche `claude/chantier-k-collaboration`.
+- Objet : verdict du moment C de la relance 2 (`docs/chantiers/controle/revues/2026-09-28-moment-C-relance2-K.md`) :
+  non intégré ; R2-K-1 bloquant (seconde implémentation du chemin réel dans un dossier, règle P-4 : utiliser
+  `relativeWithin`, ajoutée par la coordination en `58eb7e5`) ; R2-K-2 (régression de l'historique d'un objet
+  lisible), R2-K-4 (décision (a) du renommage), R2-K-5 (chemin source des méthodes qui copient un fichier) ; mineurs
+  R2-K-6, R2-K-7 ; mission 2 annoncée après l'intégration.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_017cj46xNiw5UzugUBugPiyY`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T10:54:13.279434983Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1100-N — Moment C de la relance 2 de N, relance 3
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : verdict du moment C de la relance 2 (`docs/chantiers/controle/revues/2026-09-28-moment-C-relance2-N.md`) :
+  non intégré ; R2-N-1 à corriger (une première signature ne donne aucune identité à comparer : reconfirmation ;
+  interprétation de R-29, décision déléguée) ; décision R2-N-3 (réinstallation d'un paquet identique : accords
+  gardés) ; mineurs R2-N-2, R2-N-4 à R2-N-7 ; travaux de la coordination annoncés à l'intégration (N-1, figement de
+  `extensions.0002_code`, contrat N-4, ADR N-2, écart N-5, transmission à K).
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01X1rk85CtT3qWAi5FEoRjCT`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T10:55:23.385567288Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : reçu (commit `5f95998`, 10:55Z).

@@ -33,6 +33,28 @@ et N à côté).
 - Travaux de la coordination prêts, intégrés avec K : EC-43 (cible d'accès des identifiants des réunions ; test qui
   échoue sans le correctif) ; EC-45 (déclarations des formats de l'import et du journal ; branchement demandé à L).
 
+## Relances 2 (moment C ciblé, 2026-09-28)
+
+Têtes examinées : K `3125df3`, M `3ccf5bb`, N `2bbf24a` ; base de coordination `336c731`. L a poussé sa relance 2 plus
+tard (`7c0d97e`) : revue en cours, consignée à part.
+
+- Contrôle automatique `--chantier K|M|N` : aucun chevauchement nouveau trouvé par le script ; la revue de K en a
+  trouvé un (R2-K-1, ci-dessous), que le script ne peut pas voir (même règle réécrite dans un autre fichier).
+- Assemblage d'essai K+M+N avec les travaux de la coordination (`relativeWithin`, refus des permissions du
+  navigateur, figement des migrations de M et N) : `npm run verify` : 987 tests réussis (4 ignorés), 57 e2e réussis,
+  1 ignoré (parcours non root) ; parcours non root rejoué avec `ubuntu` : 2 réussis sur 2.
+
+| Chantier | Verdict de la revue | Bloquant | À corriger | Décision de la coordination |
+|---|---|---|---|---|
+| K | chevauchement à résoudre | **R2-K-1** : `relativeToWorkspace` réécrit `TECH.chemin-dans-dossier` avec un comportement différent (`<espace>/..x/…` classé hors de l'espace) | R2-K-2 (régression : historique vide d'un objet lisible pour une lecture limitée), R2-K-3 (Windows, formes alternatives de chemin), R2-K-4 (renommage plus restrictif que la décision (a)), R2-K-5 (chemin source d'un fichier copié non contrôlé) | **Non intégré** ; aide commune `relativeWithin` ajoutée par la coordination (`58eb7e5`) ; relance 3 (LIV-20260928-1055-K) |
+| M | R1-M-1 et R1-M-2 corrigés et démontrés ; aucun chevauchement | aucun | aucun ; mineurs R2-M-1 à R2-M-7 | **Intégré** (fusion `e716b89`, ADR-0016, CH-36 résolu) |
+| N | aucun chevauchement ; isolation sans régression | aucun | R2-N-1 (une première signature reprend les accords sans reconfirmation) | **Non intégré** ; interprétation de R-29 (décision déléguée) : accords gardés seulement si la version en service est signée valide avec la même empreinte de clé ; réinstallation d'un paquet identique : accords gardés ; relance 3 (LIV-20260928-1100-N) |
+
+- Intégration de M sur l'assemblage (fusion `e716b89`, refus des permissions du navigateur, migrations de M figées) :
+  `npm run verify` : 86 fichiers de tests, 922 tests réussis (4 ignorés), 55 e2e réussis (dont
+  `permissions.spec.ts`), contrôle des chevauchements « aucun chevauchement trouvé » ; code 0. Parcours de recette
+  Windows du coffre des secrets ajouté (`VERIFICATION_WINDOWS.md` §7).
+
 ## Non vérifié
 
 Windows et macOS ; `safeStorage` réel ; serveurs WebDAV et API de fournisseurs réels ; ouverture réelle des formats ;

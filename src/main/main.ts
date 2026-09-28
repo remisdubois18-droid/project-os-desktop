@@ -2,7 +2,7 @@
  * Processus principal Electron : fenêtre sécurisée, pont IPC vers le backend, capacités natives.
  * Aucune logique métier ici : elle vit dans src/backend et src/core.
  */
-import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, session, type MenuItemConstructorOptions } from 'electron';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp } from '../backend/app/backend-app';
@@ -135,6 +135,12 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    // Aucune permission du navigateur (micro, caméra, notifications, géolocalisation, presse-papiers…) n'est accordée
+    // à l'interface : refus par défaut, y compris aux vérifications silencieuses (revue du moment A des missions 2,
+    // A2-M-6). Un parcours qui en aura besoin (enregistrement d'une réunion, R-31) passera par une demande à la
+    // coordination et un accord explicite. Les sessions propres de l'hôte des extensions ont leurs propres refus.
+    session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+    session.defaultSession.setPermissionCheckHandler(() => false);
     backend = new BackendApp({
       settingsDir: app.getPath('userData'),
       appName: APP_NAME,
