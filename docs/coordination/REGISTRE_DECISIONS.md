@@ -1,6 +1,6 @@
 # Registre des décisions
 
-Mis à jour le 2026-09-27 (22:1xZ) par la coordination, après vos décisions du soir (rapports `reponses/REP-20260927-2150-*`, `-2200-R-03`, `-2203-R-02`, `-2203-R-03`, `-2206-*`), puis le 2026-09-28 (vers 06:30Z) après vos réponses du matin (rapports `reponses/REP-20260928-0615-*`). Protocole, boîte de questions et historique des réponses :
+Mis à jour le 2026-09-27 (22:1xZ) par la coordination, après vos décisions du soir (rapports `reponses/REP-20260927-2150-*`, `-2200-R-03`, `-2203-R-02`, `-2203-R-03`, `-2206-*`), puis le 2026-09-28 (vers 06:30Z) après vos réponses du matin (rapports `reponses/REP-20260928-0615-*`), puis le 2026-09-28 (vers 09:4xZ) après vos réponses à R-22, R-24, R-25 et R-31 (rapports `reponses/REP-20260928-0934-*`). Protocole, boîte de questions et historique des réponses :
 `docs/coordination/README.md`, `QUESTIONS.md`, `reponses/`. **Aucune recommandation ci-dessous n'est une décision** : l'état d'un
 sujet ne devient « confirmé » que sur votre réponse explicite. États : **proposé** (recommandation en attente de
 votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant que vous n'avez pas répondu).
@@ -102,6 +102,7 @@ Les recommandations antérieures non retenues restent lisibles dans l'historique
 - **Relance** : chantiers Collaboration (C1 à C5) et Hébergements (C6, C7). Rapports : REP-20260927-2150-R-03,
   REP-20260927-2200-R-03 (complément multi-postes), REP-20260927-2203-R-03 (choix de l'hébergement).
 - **Suite** : R-21 confirmée le 2026-09-28 (réponse du 2026-09-28, voir la section « Réponses du propriétaire du 2026-09-28 ») ; R-22 reste ouverte.
+- **Suite (2026-09-28, vers 09:4xZ)** : R-22 confirmée (section « Réponses du propriétaire du 2026-09-28, vers 09:34Z ») : R-03 n'a plus de question ouverte.
 
 ### R-04 — Audio et transcription — **confirmé (engagé)**
 - **Confirmé** : audio et transcription engagés ; aucun fournisseur figé.
@@ -110,11 +111,13 @@ Les recommandations antérieures non retenues restent lisibles dans l'historique
 - **État du code** : aucun audio ; comptes rendus saisis (parcours sans transcription vérifié).
 - **Relance** : chantier Fournisseurs. Rapport : REP-20260927-2150-R-04.
 - **Suite** : R-23 répondue partiellement le 2026-09-28 (réponse du 2026-09-28, voir la section « Réponses du propriétaire du 2026-09-28 ») ; accord et conservation restent ouverts.
+- **Suite (2026-09-28, vers 09:4xZ)** : accord et conservation confirmés par R-31 (section « Réponses du propriétaire du 2026-09-28, vers 09:34Z ») : R-04 n'a plus de question ouverte.
 
 ### R-05 — Nom et mises à jour — **confirmé (partiel)**
 - **Confirmé** : « Project OS » provisoire ; mises à jour manuelles au début.
 - **À préciser** : R-24 — nom final et signature du code.
 - **État du code** : installateur non signé, mise à jour manuelle : conforme. Rapport : REP-20260927-2150-R-05.
+- **Suite (2026-09-28, vers 09:4xZ)** : R-24 répondue : nom définitif et signature de l'installateur décidés par vous **avant la diffusion**, sans bloquer le développement ; aucun achat de certificat.
 
 ### R-06 — Aucun seuil imposé ; modèles de workflow prédéfinis au choix — **confirmé**
 - **Confirmé** : aucun seuil imposé de risque, budget ou charge ; configuration libre ; choix possible de modèles
@@ -142,6 +145,7 @@ Les recommandations antérieures non retenues restent lisibles dans l'historique
   diffusion (la coordination ne rédige pas de texte juridique).
 - **État du code** : `package.json` : `UNLICENSED`, `private` ; composants tiers permissifs contrôlés par
   `npm run licenses` : conforme. Rapport : REP-20260927-2150-R-09.
+- **Suite (2026-09-28, vers 09:4xZ)** : R-25 répondue : licence propriétaire d'utilisation ; points à faire valider par un professionnel du droit dans `docs/juridique/POINTS_A_VALIDER_LICENCE.md`.
 
 ### R-10 — Vérification Windows — **confirmé (consigne antérieure maintenue)**
 - **Confirmé** : construction dans le Cloud, recette sur votre PC Windows ; **l'ouverture réelle dans Word reste un
@@ -257,6 +261,7 @@ Aucune fonction nouvelle n'est livrée par cette consignation. Rapports complets
   d'enregistré ni d'envoyé sans action explicite, aucune suppression automatique).
 - **État du code** : aucun audio, aucune transcription.
 - **Relance** : chantier Fournisseurs (P3, P4). Rapport : REP-20260928-0615-R-23.
+- **Suite (2026-09-28, vers 09:4xZ)** : la partie restante est confirmée par R-31 (section suivante) ; R-23 est entièrement répondue. Les « valeurs prudentes par défaut » ci-dessus deviennent une décision (« aucun enregistrement ni envoi externe par défaut »).
 
 ### R-26 — Connecteurs — **confirmé et précisé**
 - **Confirmé** : « tous » = **plateforme extensible et catalogue de connecteurs** couvrant toutes les familles
@@ -303,6 +308,82 @@ Aucune fonction nouvelle n'est livrée par cette consignation. Rapports complets
   UC-40, UC-41 non commencés ; UC-42 en conception ; aucun cas vérifié sous Windows.
 - **Relance** : `docs/DELIVERY_PLAN.md` (feuille de route validée) ; lancement des chantiers. Rapport :
   REP-20260928-0615-R-30.
+
+## Réponses du propriétaire du 2026-09-28, vers 09:34Z — confirmées
+
+Message relayé dans la session de coordination (heure exacte non disponible ; ID des rapports approximatif), avec la
+consigne : la coordination reste unique, sur la branche et les chantiers existants ; Project OS reste une application
+de bureau Electron, sans migration web. Chaque entrée sépare : **confirmé** (votre réponse), **choix technique
+réversible de la coordination** (pas une décision de votre part), **état du code** (branche de référence, commit
+`1bf81ba`, vérifié par lecture), **travaux restants** et **relance**. Aucune fonction nouvelle n'est livrée par cette
+consignation. Rapports complets : `reponses/REP-20260928-0934-*`. Après ces réponses, **aucune question de suivi ne
+reste ouverte**.
+
+### R-22 — Hébergement de la collaboration — **confirmé**
+- **Confirmé** : le choix appartient à la personne ou à l'équipe utilisatrice : hébergement **local ou cloud** et,
+  pour le cloud, son **exploitant** ; **aucun** fournisseur, **aucune** infrastructure payante ni **aucun** abonnement
+  imposés pour les fonctions essentielles ; la configuration rend compréhensibles les conséquences du choix sur la
+  **localisation**, la **sécurité** et la **conservation** des données ; architecture **extensible**, **sans promettre
+  la compatibilité** avec un hébergeur non testé.
+- **Choix réversible** : un seul point de synchronisation, installable par l'équipe où elle le décide (poste, serveur
+  local, exploitant cloud choisi) ; aucun service géré par l'éditeur requis ; profils d'hébergement décrits par leurs
+  faits (où sont les données, qui les exploite, chiffrement, sauvegardes et conservation chez l'hébergeur, que devient
+  l'espace si l'hébergement disparaît) et présentés avant le choix ; états « conçu », « testé », « vérifié » comme les
+  connecteurs (R-26) ; mode individuel toujours sans serveur ; passage à un hébergement explicite et réversible.
+- **État du code** : contrôle d'accès local intégré (chantier K, C1 et C2, `3af58a1`) ; synchronisation seulement
+  conçue (ADR-0012, proposée) ; aucun point de synchronisation ni hébergement (C3 à C7 non commencés).
+- **Relance** : chantier K (conception de la synchronisation, C3 à C5 ; hébergements C6, C7 ensuite). Rapport :
+  REP-20260928-0934-R-22.
+
+### R-24 — Nom et signature de l'installateur — **confirmé (décision finale avant diffusion)**
+- **Confirmé** : « Project OS » reste un **nom provisoire de test** ; vous choisirez le nom définitif et trancherez la
+  signature de l'installateur **avant la diffusion** ; cela ne bloque pas le développement ; **aucun achat de
+  certificat**.
+- **Choix réversible** : aucun renommage engagé avant votre choix ; au renommage, identifiants techniques des formats
+  (`project-os/…`, `.posext`) conservés pour que les fichiers existants restent lisibles, reprise du dossier des données
+  du poste (il dérive du nom), libellés mis à jour sous le contrôle des tests ; signature des extensions (R-29)
+  indépendante de celle de l'installateur.
+- **État du code** : installateur NSIS non signé (`signAndEditExecutable: false`), « Nom de produit provisoire » dans
+  « À propos » : conforme.
+- **Relance** : aucun chantier ; préalable de diffusion dans `docs/DELIVERY_PLAN.md`. Rapport : REP-20260928-0934-R-24.
+
+### R-25 — Licence — **confirmé** (orientation choisie par délégation, sur proposition de la coordination)
+- **Confirmé** : **licence propriétaire d'utilisation**, compatible avec une distribution gratuite ou payante ; usage
+  individuel et usage interne d'une équipe sur plusieurs postes, **sans abonnement obligatoire** ; vous conservez les
+  droits sur le logiciel et son code ; redistribution, revente sous un autre nom et commercialisation d'une version
+  dérivée soumises à votre autorisation, **sous réserve des droits impératifs applicables** ; les utilisateurs
+  conservent leurs données, documents, workflows et packs et peuvent les **exporter** ; prix, support et mises à jour
+  définis séparément ; **aucune licence juridique définitive** rédigée par la coordination.
+- **Choix réversible** : points à faire valider par un professionnel du droit listés dans
+  `docs/juridique/POINTS_A_VALIDER_LICENCE.md` (liste de questions, pas un texte juridique) ; `package.json` garde
+  `UNLICENSED` ; toute dépendance distribuée reste compatible avec une distribution propriétaire (revue de licence
+  avant adoption, règle existante).
+- **État du code** : aucun texte de licence ; `npm run licenses` exécuté le 2026-09-28 : composants distribués
+  (Electron, React, react-dom, scheduler, zod) sous MIT ; export des données en place (sauvegarde, CSV, ZIP, packs,
+  extensions déclaratives).
+- **Relance** : aucun chantier ; texte validé par un professionnel du droit, préalable de diffusion
+  (`docs/DELIVERY_PLAN.md`). Rapport : REP-20260928-0934-R-25.
+
+### R-31 — Audio, transcription et conservation — **confirmé**
+- **Confirmé** : accord **avant de commencer l'enregistrement** ; accord **distinct avant tout envoi de l'audio à un
+  moteur externe** ; choix **tracés** ; informations utiles **visibles** pour les personnes concernées ; **espace de
+  réglages** où le **responsable de l'espace** définit **séparément** les durées de conservation de l'audio et de la
+  transcription, puis peut les **consulter** et les **appliquer** ; durées personnalisées conformes aux obligations
+  applicables et **justifiées par la finalité** ; **aucun « minimum légal » universel codé** ; l'application aide au
+  paramétrage sans prétendre garantir seule la conformité de tous les secteurs ; **aucun enregistrement ni envoi
+  externe par défaut** ; l'accord de l'utilisateur de Project OS **ne remplace pas** les obligations envers les
+  participants enregistrés.
+- **Choix réversible** : accord d'enregistrement donné pour une réunion, après affichage des informations (finalité,
+  moteur, conservation, personnes à informer) ; accord d'envoi externe demandé **à chaque envoi** (fournisseur, données
+  envoyées, localisation si le fournisseur la déclare) ; les deux sont des événements d'historique ; notice aux
+  participants rédigée par l'organisation, l'application fournit ses champs et rappelle de la communiquer, sans texte
+  juridique ; conservation : deux réglages distincts **sans durée par défaut**, justification associée, application
+  **explicite** avec aperçu de ce qui sera supprimé et trace, application automatique seulement si le responsable
+  l'active ; « responsable de l'espace » = compte qui détient la capacité correspondante du catalogue de K (aucun rôle
+  imposé).
+- **État du code** : aucun enregistrement audio ni transcription (P3, P4 non commencés).
+- **Relance** : chantier M (P3, P4, après sa relance 1) ; chantier K (capacité de réglage et d'application de la
+  conservation, quand le module existera). Rapport : REP-20260928-0934-R-31.
 
 ## Résolutions techniques de cohérence (coordination)
 
@@ -384,9 +465,11 @@ Aucune fonction nouvelle n'est livrée par cette consignation. Rapports complets
 
 ## Questions de suivi ouvertes (à préciser par vous)
 
-État au 2026-09-28 (vers 06:30Z). Répondues le 2026-09-28 : R-20, R-21, R-26, R-27, R-28, R-30 ; R-29 décidée par
-délégation ; R-23 répondue partiellement. Le texte d'origine des questions reste dans `QUESTIONS.md` et dans les
-rapports.
+État au 2026-09-28 (vers 09:4xZ) : **aucune question de suivi ouverte**. R-22, R-24, R-25 et R-31 ont été
+répondues vers 09:34Z (section « Réponses du propriétaire du 2026-09-28, vers 09:34Z ») ; R-23 est ainsi entièrement
+répondue. Le tableau ci-dessous est conservé pour l'historique (état au 2026-09-28 vers 06:30Z : répondues ce jour-là
+R-20, R-21, R-26, R-27, R-28, R-30 ; R-29 décidée par délégation ; R-23 répondue partiellement). Le texte d'origine des
+questions reste dans `QUESTIONS.md` et dans les rapports.
 
 | Id | Précise | Question encore ouverte | Bloque |
 |---|---|---|---|
@@ -395,15 +478,16 @@ rapports.
 | R-24 | R-05 | Nom final ; signature de l'installateur (certificat, identité juridique de l'éditeur) | la diffusion |
 | R-25 | R-09 | Conditions de la licence propriétaire à traduire en texte juridique (usages permis, revente par des tiers, gratuité ou vente, juridiction) ; professionnel du droit chargé de la rédaction | la diffusion |
 
-Restent aussi à traiter avec vous (hors questions) : déploiements payants, comptes externes, texte juridique, accès à
-des données réelles.
+Restent aussi à traiter avec vous (hors questions) : déploiements payants, comptes externes, texte juridique (à faire
+valider par un professionnel du droit, R-25), accès à des données réelles ; avant la diffusion : nom définitif et
+signature de l'installateur (R-24).
 
 ## Hypothèses réversibles en vigueur (sans décision de votre part)
 
 État actuel, **pas la cible** (décisions du soir) : DOCX seul pour les documents (cible R-02) ; un utilisateur par espace
 sur un poste (cible R-03). Hypothèses : ressource = nom libre d'un champ personne (à rattacher aux comptes, R-03) ; version
 de travail 0.6.0 sous le nom provisoire « Project OS » (nom provisoire confirmé, R-05 ; corrections du 2026-09-27 : ce
-paragraphe citait encore 0.3.0, puis 0.5.0) ; installateur non signé (en attendant R-24) ; aucune valeur d'exemple (seuils, catégories, statuts) dans les méthodes
+paragraphe citait encore 0.3.0, puis 0.5.0) ; installateur non signé (R-24 : décision avant la diffusion ; aucun achat de certificat) ; aucune valeur d'exemple (seuils, catégories, statuts) dans les méthodes
 fournies ; onglet « Dépendances » pour toute méthode (REP-20260927-0020-F-7) ; tableau de bord d'un projet composé par
 la méthode, pas par chaque utilisateur (écart EC-13, UC-08 : « l'administrateur compose … tableaux de bord »),
 présentation seulement ; noms de fichiers réservés par Windows (`CON`, `NUL`, `COM1`…, liste de la documentation

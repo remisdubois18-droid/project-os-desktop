@@ -1,0 +1,24 @@
+import { join } from 'node:path';
+import { afterEach, beforeEach, it, expect } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+import { buildCodeExtension } from '../fixtures/extensions/builder';
+import { FakeHost } from '../fixtures/extensions/fake-host';
+import { testEnv, type TestEnv } from '../helpers/backend';
+let env: TestEnv; let app: BackendApp;
+beforeEach(async () => { env = testEnv(); app = env.makeApp(); await app.call('workspace.create', { directory: join(env.workspacesDir, 's'), name: 'S' }); });
+afterEach(() => env.cleanup());
+it('E6 même version, autre code', async () => {
+  const host = new FakeHost(); registerExtensionHost(app, host);
+  const a = await app.call('extensions.inspect', { path: buildCodeExtension(join(env.root, 'a.posext'), 'return "ANCIEN";') });
+  await app.call('extensions.install', { path: a.path, checksum: a.checksum, acceptUnsigned: true });
+  const b = await app.call('extensions.inspect', { path: buildCodeExtension(join(env.root, 'b.posext'), 'return "NOUVEAU";') });
+  console.log('E6 inspection', b.mode, JSON.stringify(b.findings.map((f) => f.code)), b.installable);
+  const r = await app.call('extensions.install', { path: b.path, checksum: b.checksum, acceptUnsigned: true });
+  console.log('E6 install ok', r.added, r.unchanged);
+  await app.call('extensions.run', { id: 'exemple.lecture' });
+  console.log('E6 code transmis', JSON.stringify(host.requests.map((q) => q.code)));
+  const h = await app.call('history.list', { limit: 50 });
+  console.log('E6 historique', JSON.stringify(h.filter((e) => e.action === 'extensions.installed').map((e) => (e.data as any).checksum)), 'b=', b.checksum);
+  expect(true).toBe(true);
+});
