@@ -242,6 +242,11 @@ export class ElectronExtensionHost implements ExtensionHost {
           finish({ outcome: 'failed', message: 'Message illisible du processus isolé : processus arrêté.', isolation });
           return;
         }
+        // Borne décidée sur le `kind` réel après analyse (un préfixe « done » ne suffit pas, R2-N-5).
+        if (bytes > limits.maxMessageBytes && message?.kind !== 'done') {
+          finish({ outcome: 'limit', message: `Message trop volumineux (${limits.maxMessageBytes} octets au plus) : processus arrêté.`, isolation });
+          return;
+        }
         if (message?.kind === 'page-ready' && running.pid === null) {
           const pid = wc.getOSProcessId();
           running.pid = pid;

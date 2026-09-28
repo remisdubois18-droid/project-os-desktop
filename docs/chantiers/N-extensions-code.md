@@ -193,9 +193,10 @@ du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 4
 
 - **Mécanisme retenu** : chaque exécution crée un **processus de rendu Chromium dédié** (fenêtre cachée,
   `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, préchargement réduit au canal de messages).
-  **Session** (corrigé en relance 2, R1-N-6) : une seule session **en mémoire**, partagée par les exécutions
-  (origines opaques `data:`/`blob:`, cache désactivé, stockage retiré du Worker) et **vidée à la fin de chaque
-  exécution** (`clearStorageData`, `clearCache`) ; aucune donnée d'une exécution ne subsiste pour la suivante. Le code de l'extension s'exécute dans un
+  **Session** (reformulé en relance 3, R2-N-6) : une seule session **en mémoire**, partagée par les exécutions (jusqu'à
+  4 simultanées). Ce qui sépare les exécutions : origines **opaques** (`data:` et `blob:` propres à chaque page, donc
+  aucun stockage commun), API de stockage retirées du Worker, cache désactivé. En plus, la session est vidée à la fin de
+  chaque exécution (`clearStorageData`, `clearCache`, sans attente) : c'est une défense supplémentaire, pas la garantie. Le code de l'extension s'exécute dans un
   **Worker** de ce processus dont les API réseau, de stockage et de création de contextes sont retirées avant le
   chargement du code (couche « interpréteur sans API hôte », ADR-N2). Aucune dépendance nouvelle.
 - **Ce qui est la frontière** : le bac à sable du **système** appliqué par Chromium au processus de rendu, **pas**
@@ -280,11 +281,13 @@ du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 4
   cible est connue (pour `items.get`, projet et type de l'objet lus en base sans rien rendre) ; une donnée hors de
   l'accord n'atteint jamais le contrôle d'accès du compte. Donnée absente, hors de l'accord ou refusée au compte (K) :
   **même réponse** (`unavailable`, même message) ; le texte de K n'est **jamais** rendu au code, il reste au journal des
-  appels. Refus décidés par l'accord seul (sans donnée) : `scope`. Après la lecture, chaque donnée rendue est revérifiée
+  appels. Refus décidés par l'accord seul (sans donnée) : `scope` ; sous une portée « objet », tout refus de
+  `items.list` dépend du projet de l'objet et reçoit donc la réponse unique (R2-N-7). Après la lecture, chaque donnée rendue est revérifiée
   sur les accords relus (un accord retiré pendant l'appel retient ce qu'il couvrait).
   Dépassement → processus arrêté, issue `limit`, application utilisable.
-- **Arrêt et révocation** : retirer une permission, désactiver ou désinstaller l'extension, ou « Arrêter » détruit le
-  processus des exécutions en cours et invalide leurs jetons ; les appels déjà en vol reçoivent un refus.
+- **Arrêt et révocation** : retirer une permission (y compris un accord non reconduit à une mise à jour, R2-N-2),
+  désactiver ou désinstaller l'extension, durcir la politique de signature, ou « Arrêter » détruit le processus des
+  exécutions en cours et invalide leurs jetons ; les appels déjà en vol reçoivent un refus.
 - **Branchement** : le backend ne dépend pas d'Electron ; il reçoit un **port d'hôte** (`registerExtensionHost(app,
   host)`, fichier du module Extensions). Sans hôte branché (tests, backend seul, application non encore câblée),
   l'exécution échoue explicitement (« aucun environnement isolé »). Demande N-1.
@@ -313,10 +316,14 @@ du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 4
   `projects.get` ; une portée « type » ou « objet » donne les objets concernés, jamais la fiche. **Aucune portée par
   défaut** : la portée est toujours choisie explicitement (interface et API).
 - **Désinstallation et mises à jour** (relance 2, R1-N-2, décision déléguée de la coordination au titre de R-29) :
-  (a) la **désinstallation retire et trace tous les accords** ; une réinstallation n'en retrouve aucun ; (b) une mise à
-  jour ou réinstallation **non signée** ne reprend un accord existant que sur **reconfirmation explicite**
-  (`keepGrants`, portée affichée, refus possible) ; les autres sont retirés et tracés ; (c) une mise à jour **signée
-  par la même clé** garde les accords existants et ne reçoit rien de nouveau automatiquement. **Même version, contenu
+  (a) la **désinstallation retire et trace tous les accords** ; une réinstallation n'en retrouve aucun ; (b) règle
+  d'identité (relance 3, R2-N-1) : les accords existants ne sont gardés sans reconfirmation que si la version **en
+  service est signée valide ET que le paquet l'est par la même empreinte de clé** ; dans tous les autres cas (paquet
+  non signé, **première signature** d'une extension installée non signée, autre clé) il n'existe aucune identité
+  commune : **reconfirmation explicite** (`keepGrants`, portée affichée, refus possible), les accords non reconduits
+  sont retirés, tracés avec leur motif exact, et les exécutions en cours arrêtées ; (c) **paquet identique** (même
+  empreinte que la version en service, extension non désinstallée, R2-N-3) : aucun code nouveau, accords gardés sans
+  reconfirmation. Rien de nouveau n'est jamais accordé automatiquement. **Même version, contenu
   différent** (R1-N-3) : refus nommé `version_content_changed` pour une extension à code ; l'événement d'installation
   décrit toujours ce qui est en service.
 - **Accord** (R-29, avant les comptes de K) : le **propriétaire de l'espace** (profil local) accorde explicitement
@@ -381,6 +388,9 @@ Conséquence : **aucune dépendance nouvelle** en X2 ; `npm run licenses` inchan
   extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
+
+### 2026-09-28T11:03Z — relance 3 faite
+- Fait et vérifié : voir « Relance 3 — compte rendu » en fin de fiche.
 
 ### 2026-09-28T10:56Z — LIV-20260928-1100-N reçu (relance 3)
 - Message reçu ; `origin/claude/cool-curie-c6snmd` = `21af024` fusionnée. Reste à faire : R2-N-1, R2-N-3, mineurs R2-N-2, 4 à 7.
@@ -550,6 +560,36 @@ décision déléguée de la coordination (R-29).
 ### Limites
 - Mode setuid de Chromium : non mesuré, non pris en charge (échec fermé).
 - Le reste : inchangé (Windows non vérifié ; évasion native non simulée ; un seul niveau d'accord avant X3).
+
+### Questions ouvertes
+- Aucune.
+
+## Relance 3 (LIV-20260928-1100-N) — compte rendu — 2026-09-28T11:03Z
+
+Base : `21af024` fusionnée. Corrections techniques réversibles (agent) ; R2-N-1 et R2-N-3 appliquent l'interprétation
+de la coordination (R-29 déléguée). Migration `extensions.0002_code` **inchangée**.
+
+### Fait
+- **R2-N-1** : accords gardés sans reconfirmation seulement si la version en service est signée valide et le paquet
+  signé par la même empreinte ; sinon (non signé, première signature, autre clé) reconfirmation explicite ;
+  `permissionRequests[].granted` à faux dans ce cas ; texte de l'interface « aucune identité commune avec la version
+  installée ».
+- **R2-N-3** : paquet identique à la version en service (extension non désinstallée) : accords gardés ; motifs de
+  retrait exacts (« réinstallation non signée », « mise à jour non signée », « mise à jour signée sans identité
+  commune »).
+- **R2-N-2** : accords non reconduits à l'installation → exécutions en cours arrêtées.
+- **R2-N-4** : `permission_new` absent après désinstallation et reformulé ; « déjà installée » remplacé après
+  désinstallation ; e2e du bloc « Reconduire » (portée affichée, reconduction, accord gardé).
+- **R2-N-5** : borne de taille décidée sur le `kind` réel après analyse ; essai 150 Kio accepté, 300 Kio refusé.
+- **R2-N-6** : ADR-N1 reformulée (origines opaques = séparation ; vidage = défense supplémentaire) ; e2e du plafond
+  `done === 4`.
+- **R2-N-7** : sous une portée « objet », tout refus de `items.list` = réponse unique `unavailable` ; ADR-N2 précisée.
+
+### Vérifié
+- `npm run verify` après fusion de `21af024` : **866 tests réussis, 4 ignorés** ; **54 e2e réussis, 1 ignoré**.
+- `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : **2 réussis** (dont tailles de résultat et `done === 4`).
+- Nouveaux tests d'intégration : première signature (V4), paquet identique, arrêt à la reprise refusée, libellés après
+  désinstallation, portée « objet » (V3).
 
 ### Questions ouvertes
 - Aucune.

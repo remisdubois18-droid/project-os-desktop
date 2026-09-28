@@ -222,7 +222,10 @@ export class RunBroker {
         const projectId = p.projectId as string;
         const asked = p.typeKeys as string[] | undefined;
         setTarget(`objets du projet ${projectId}${asked ? ` (types ${asked.join(', ')})` : ''}`);
-        if (asked ? asked.some((t) => !reachable(projectId, t)) : !reachable(projectId)) throw outOfScope();
+        if (asked ? asked.some((t) => !reachable(projectId, t)) : !reachable(projectId)) {
+          // Sous une portée « objet », ce refus dépend d'une donnée (le projet de l'objet) : réponse unique (R2-N-7).
+          throw scopes.some((x) => x.kind === 'object') ? unavailable('hors de la portée de l’accord (portée « objet »)') : outOfScope();
+        }
         const items = await this.app.call('items.list', { projectId, ...(asked ? { typeKeys: asked } : {}) });
         const target = (i: Item) => ({ projectId: i.projectId, typeKey: i.typeKey, objectId: i.id });
         // Aucun objet hors portée ne sort, quel que soit le filtrage de l'API.

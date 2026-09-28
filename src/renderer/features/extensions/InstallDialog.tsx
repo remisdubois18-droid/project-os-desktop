@@ -139,7 +139,7 @@ function PermissionConsent({
       {inspection.grantsNeedReconfirmation && (
         <div className="extension-reconfirm" aria-label="Accords à reconduire">
           <p className="small">
-            Paquet non signé : aucune identité ne permet de le rattacher à la version installée. Les accords existants ne sont repris que si vous les
+            Ce paquet n’a aucune identité commune avec la version installée (non signé, première signature ou autre clé). Les accords existants ne sont repris que si vous les
             reconduisez ; les autres seront retirés.
           </p>
           {inspection.existingGrants.map((g) => (
