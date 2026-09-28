@@ -73,6 +73,40 @@
 Hors mission : écritures, fichiers choisis, réseau déclaré, points d'extension de l'interface (X3) ; octroi par rôles
 (avec K) ; revue indépendante de sécurité et recette Windows (X4).
 
+## Mission 2 (UC-38) — lot X3, partie 1 : écritures en propositions, fichiers choisis, hôtes réseau
+
+Moment A du 2026-09-28 : `docs/chantiers/controle/revue-2026-09-28-moment-A-missions2-KLMN.md` (décisions D2-1 à
+D2-10 de la coordination, choix techniques réversibles ; revues publiées dans `docs/chantiers/controle/revues/`).
+Préalables : relance 3 intégrée ; K intégré avant le point 4 ; M intégré (`e716b89` : `boundedFetch`, `checkEndpoint`).
+Fichiers : ceux de la mission 1.
+
+1. **`data.write`** : **propositions de création** seulement (D2-8, A2c-2), par `proposals.create` (mécanisme du
+   noyau) appelé par le dispatcher (`ctx.app.call`, D2-6), sous le contrôle d'accès de K ; `sourceKind`
+   (`extension`) et `sourceId` fixés par le courtier, jamais par l'extension ; modification, transition et
+   suppression refusées avec un message clair ; aucune autre forme de proposition dans le module Extensions ; libellé
+   et description de `data.write` alignés ; application par politique hors mission (EC-47).
+2. **`files.choose`** : par la méthode existante `shell.chooseFile` (aucun nouveau dialogue) ; contenu remis en lecture
+   seule, borné ; chemins contrôlés avec `src/backend/util/paths.ts` ; libellé de la permission aligné (« Lire »).
+3. **`network.hosts`** : hôtes déclarés et accordés ; adresse analysée par `checkEndpoint`, `originOf`, `hostOf`
+   (`src/core/providers/endpoint.ts`, M, lecture seule), normalisée (IDN, port) ; HTTPS seulement ; boucle locale,
+   adresses privées, de lien local et `169.254.169.254` refusées sauf déclaration explicite, **sur l'adresse résolue**
+   (fonction `fetchFn` de `boundedFetch`, contre le changement d'adresse DNS) ; aucun identifiant ambiant ; messages
+   passés par `scrubSecrets` ; requêtes faites par le processus principal avec `boundedFetch` ; tracées. La
+   classification des adresses privées et de lien local est écrite dans **un seul** fichier du module Extensions.
+4. **Plafond** : l'accord actuel reste contenu dans le plafond de `setPolicy`, vérifié par `scopeContains` de K
+   (lecture seule), jamais par une logique propre.
+5. Suffixes des modèles lus par `templateExtensions()` de L ; **L-5** (REP) : `documents.inspectFile` rend `unreadable`
+   (`part`, `reason`, `metadata`) et la remarque `unreadable_part` ; le plan d'extension les affiche, ou écarte la
+   remarque s'il affiche déjà `unreadable`.
+6. **Mode équipe** (D2-9, R-29 déléguée) : accords de la mission 2 au niveau de l'espace, comme X2 ; l'écran d'accord
+   affiche « accord valable pour tous les postes de l'espace » ; l'écran de politique dit que le courtier ne peut pas
+   vérifier qu'une extension qui a le réseau n'utilise pas d'IA (D-08).
+
+- **Hors mission** : application par politique (EC-47), accord propre au poste (EC-46), `ui.panel`, `schedule`, X4.
+- **Critères** : tests du plan de sécurité §4 applicables à X3 (écriture refusée hors accord, proposition créée, hôte non
+  déclaré refusé, adresse privée refusée y compris après résolution, fichier hors choix refusé) ; parcours isolé rejoué
+  en utilisateur non root par la coordination ; `npm run verify` et `npm run licenses` ; aucune diffusion avant X4.
+
 ## Fichiers attribués (seuls modifiables)
 
 - Module Extensions (transfert) : `src/core/contracts/api/extensions.ts`, `src/core/extensions/**`,
@@ -125,10 +159,505 @@ frontières (`scripts/check-boundaries.mjs` : le processus principal n'accepte a
 Format du protocole `docs/coordination/README.md` (ID stable `N-<n>`, statut exact `en attente d'une réponse`,
 session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut continuer).
 
+### N-1 — Brancher l'hôte isolé des extensions dans le processus principal
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit efb0cf6 — 2026-09-28T07:55Z
+- Session destinataire : session_01PxEk2xhamsWWerisv9LeeM
+- Question exacte : « Pouvez-vous ajouter à `src/main/main.ts` le branchement de l'hôte isolé des extensions : après la création de `BackendApp`, `const extensionHost = createExtensionHost();` puis `registerExtensionHost(b, extensionHost);`, et dans `will-quit`, `extensionHost.dispose();` (imports : `createExtensionHost` depuis `./extension-host`, `registerExtensionHost` depuis `../backend/modules/extensions/host-port`) ? »
+- Précision (relance 2) : l'arrêt de l'hôte à la fermeture de la fenêtre principale n'exige aucun message particulier : après `dispose()`, `status()` répond « l'hôte isolé est arrêté (fermeture de l'application) » et toute exécution échoue explicitement avec ce motif.
+- Contexte : ADR-N2 (port d'hôte). `src/main/extension-host/**` et le port sont dans mes fichiers ; `main.ts` est en lecture seule. Frontières : `main` peut importer `backend` ; aucune dépendance externe nouvelle (seulement `electron` et `node:*`) ; `scripts/check-boundaries.mjs` et la construction ne changent pas (le préchargement du canal est écrit par l'hôte dans un dossier privé, empreinte contrôlée avant chaque chargement).
+- Options : (a) branchement tel quel (recommandé) ; (b) option d'injection dans `BackendAppOptions` (comme le coffre) — plus propre à terme, mais modifie `backend-app.ts`.
+- Bloqué : dans l'application assemblée, l'exécution d'une extension à code échoue explicitement (« aucun environnement isolé n'est branché ») tant que ce branchement manque ; le parcours positif n'est vérifié que par le harnais du chantier (`tests/e2e/extensions-host.spec.ts`).
+- Peut continuer : tout le reste (courtier, journal, installation, signature, interface, essais de sécurité par le harnais).
+- Réponse en vigueur : REP-20260928-0900-N-1
+- Historique des réponses : REP-20260928-0900-N-1
+
+### N-2 — Consigner les ADR N1 à N5 et mettre à jour la conception partagée
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit efb0cf6 — 2026-09-28T07:55Z
+- Session destinataire : session_01PxEk2xhamsWWerisv9LeeM
+- Question exacte : « Pouvez-vous consigner les ADR proposées N1 à N5 de cette fiche (`docs/ARCHITECTURE_DECISIONS.md`) et reporter leur état dans `docs/conception/EXTENSIONS_CODE.md` (§2 « État actuel », §5 lots X1 et X2), `docs/ARCHITECTURE.md` §7 et `docs/STATUS.md` ? »
+- Contexte : ces fichiers sont tenus par la coordination ; le lot X1 est rédigé ici.
+- Options : consigner telles quelles ; ou demander des corrections (je les reporte dans la fiche).
+- Bloqué : rien dans le code.
+- Peut continuer : tout.
+- Réponse en vigueur : REP-20260928-0900-N-2
+- Historique des réponses : REP-20260928-0900-N-2
+
+### N-3 — Exécuter le parcours positif dans le Cloud avec un utilisateur non root
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit efb0cf6 — 2026-09-28T07:55Z
+- Session destinataire : session_01PxEk2xhamsWWerisv9LeeM
+- Question exacte : « Acceptez-vous que la vérification du parcours positif et des essais de sécurité de l'hôte isolé soit rejouée au moment C avec un utilisateur non root (variable `POS_E2E_SANDBOX_USER=<utilisateur>` lue par `tests/e2e/extensions-host.spec.ts` ; sans elle, la spécification vérifie l'échec explicite en root avec `--no-sandbox`) ? »
+- Contexte : NOUVEAU-KLMN-6. Mesuré : un utilisateur non root du conteneur obtient un bac à sable Chromium actif (seccomp 2, espaces de noms). Le harnais commun `tests/e2e/app.ts` n'est pas modifié.
+- Options : (a) variable facultative, rejouée par la coordination ; (b) adapter le harnais commun (demande séparée).
+- Bloqué : rien ; la variable est facultative.
+- Peut continuer : tout.
+- Réponse en vigueur : REP-20260928-0900-N-3
+- Historique des réponses : REP-20260928-0900-N-3
+
+### N-4 — Reporter le contrat étendu du module Extensions et la migration `extensions.0002_code`
+- Statut : répondue
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit bce729d — 2026-09-28T08:19Z
+- Session destinataire : session_01PxEk2xhamsWWerisv9LeeM
+- Question exacte : « À l'intégration, pouvez-vous inscrire au journal des contrats (`docs/CONTRACTS.md`) l'extension additive du contrat `extensions.*` (8 méthodes : `grant`, `revoke`, `run`, `stop`, `activity`, `policy`, `setPolicy`, `isolation` ; champs ajoutés à `ExtensionInspection` (dont `existingGrants`, `grantsNeedReconfirmation`), `ExtensionSummary`, `ExtensionDetail`, paramètres facultatifs `acceptUnsigned`, `grants` et `keepGrants` de `extensions.install` ; **dépendance de contrat** : `grant.scope = accessScopeSchema` de K, stocké en JSON `AccessScope` dans `extension_grants.scope` (toute évolution d'`AccessScope` touche `extensions.*` et ces données) ; champ facultatif `execution` du manifeste v1 ; fichier `extension.sig`), la migration `extensions.0002_code` (liste `INTEGRATED` de `tests/unit/migrations-frozen.test.ts`), et les événements `extensions.permission_granted`, `permission_revoked`, `run_completed`, `run_failed`, `policy_changed` (tous avec `data.summary`) ? »
+- Contexte : fichiers tenus par la coordination ; aucune méthode existante n'est modifiée ; RC-03 : les capacités des nouvelles méthodes sont déduites (règle par défaut de K) — une portée plus fine n'est pas demandée à ce stade.
+- Options : inscrire tel quel.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : REP-20260928-0900-N-4
+- Historique des réponses : REP-20260928-0900-N-4
+
 ## ADR proposées
 
-(à rédiger par le chantier)
+Rédigées par le chantier N le 2026-09-28 (lot X1). **Nature : hypothèses techniques réversibles (agent)**, prises dans
+le cadre de R-17, R-29 (décision déléguée) et RC-01 à RC-04 ; la coordination les consigne. Aucune n'est une décision
+du propriétaire. Mesures faites dans le conteneur Cloud (Linux 6.18, Electron 44) le 2026-09-28, citées comme
+« mesuré ».
+
+### ADR-N1 — Isolation par plateforme : processus de rendu Chromium en bac à sable, vérifié avant chaque exécution
+
+- **Mécanisme retenu** : chaque exécution crée un **processus de rendu Chromium dédié** (fenêtre cachée,
+  `sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, préchargement réduit au canal de messages).
+  **Session** (reformulé en relance 3, R2-N-6) : une seule session **en mémoire**, partagée par les exécutions (jusqu'à
+  4 simultanées). Ce qui sépare les exécutions : origines **opaques** (`data:` et `blob:` propres à chaque page, donc
+  aucun stockage commun), API de stockage retirées du Worker, cache désactivé. En plus, la session est vidée à la fin de
+  chaque exécution (`clearStorageData`, `clearCache`, sans attente) : c'est une défense supplémentaire, pas la garantie. Le code de l'extension s'exécute dans un
+  **Worker** de ce processus dont les API réseau, de stockage et de création de contextes sont retirées avant le
+  chargement du code (couche « interpréteur sans API hôte », ADR-N2). Aucune dépendance nouvelle.
+- **Ce qui est la frontière** : le bac à sable du **système** appliqué par Chromium au processus de rendu, **pas**
+  l'interpréteur, **pas** le modèle de permissions de Node (jamais utilisé comme garantie,
+  https://nodejs.org/api/permissions.html).
+- **Vérification avant envoi du code** (sonde du processus principal, `src/main/extension-host/probe.ts`) : le code
+  n'est transmis qu'après une sonde positive du processus créé ; sinon le processus est détruit et l'exécution
+  **échoue explicitement** (`isolation_unavailable`), sans aucun repli.
+  - **Linux** (révisé en relance 1) : aucune option de lancement qui affaiblit le bac à sable (`--no-sandbox`,
+    `--disable-seccomp-filter-sandbox`, `--disable-namespace-sandbox`, `--disable-setuid-sandbox`, `--single-process`,
+    `--no-zygote`, `--in-process-gpu`, `--disable-gpu-sandbox`, `--disable-site-isolation-trials`) **et**, **comparé au
+    processus principal** : `Seccomp: 2` avec plus de filtres (`Seccomp_filters`) que le processus principal,
+    `NoNewPrivs: 1`, `NSpid` imbriqué, espaces de noms `pid`, `user` et `net` distincts, racine de fichiers distincte
+    (`/proc/<pid>/root`). **Écart mesuré à la demande de la relance** : Chromium ne crée pas d'espace de noms de
+    montage (`mnt`) propre au processus de rendu (même valeur que le processus principal, mesuré le 2026-09-28) ;
+    l'isolation des fichiers repose sur un `chroot` dans un dossier vide (racine mesurée `/proc/<pid>/fdinfo`) et sur
+    seccomp : c'est donc la racine qui est contrôlée, pas `mnt`.
+    Mesuré : en root avec `--no-sandbox` (harnais e2e du Cloud) → `Seccomp: 0`, `NSpid` simple, même espace réseau →
+    **non vérifié** ; en utilisateur non root sans `--no-sandbox` → `Seccomp: 2`, `NSpid: 855 4 1`, espace réseau
+    distinct → **vérifié**.
+  - **Windows** : `app.getAppMetrics()` du processus : `sandboxed === true` et niveau d'intégrité `untrusted` ou
+    `low`. **Plateforme non activée** tant que la recette Windows (X4) n'a pas exécuté le plan §4 : l'exécution y
+    échoue explicitement (« plateforme non activée »). Activation = une ligne de `PLATFORM_ACTIVATION`, après recette.
+  - **macOS** : non activée (aucune vérification possible ici).
+- **Ce qui est garanti sous Linux quand la sonde est positive** (garanties de Chromium, non réécrites ici) :
+  seccomp-bpf interdit au processus d'ouvrir un fichier par lui-même (accès au système de fichiers seulement par le
+  courtier de Chromium, limité à ses besoins), de créer une socket réseau et de lancer un programme ; espaces de noms
+  utilisateur, PID et réseau propres ; racine de fichiers vide. Le réseau que Chromium ferait **pour** la page
+  (fetch, WebSocket, WebRTC…) passe par le processus réseau : il est coupé par la session dédiée (toute requête
+  annulée par `webRequest`, mandataire injoignable, WebRTC limité aux flux mandatés, permissions refusées,
+  téléchargements, navigations, fenêtres et `webview` refusés) et par la politique de contenu (`connect-src 'none'`).
+- **Limites connues** (écrites, non résolues par X2) :
+  1. une faille du noyau ou de Chromium (évasion inconnue) n'est pas couverte ; mises à jour d'Electron requises ;
+  2. le bac à sable Linux exige les **espaces de noms utilisateur non privilégiés** (mode mesuré et pris en charge) ;
+     le mode **setuid** (`chrome-sandbox`, sans espace de noms utilisateur) **n'est pas pris en charge** par la sonde
+     (contrôle « espace de noms utilisateur distinct ») : sur un poste où les espaces de noms utilisateur sont
+     restreints, l'exécution échoue explicitement (échec fermé ; hypothèse de lecture, non mesurée, R1-N-5) ; toujours
+     en root, échec explicite ;
+  3. la coupure du réseau « pour la page » dépend de la configuration de la session (processus principal) ; elle est
+     testée (serveur local jamais atteint) mais pas prouvée pour toute API future de Chromium : toute nouvelle API
+     réseau exposée aux Workers doit être ajoutée à la liste retirée et au test ;
+  4. canaux auxiliaires (temps, mémoire) non traités ; un Worker peut consommer un cœur jusqu'à la limite de durée ;
+  5. la simulation d'une évasion **par du code natif** (plan §4, « droits du processus hôte ») n'est pas exécutée :
+     X2 vérifie les attributs de confinement du noyau (sonde) et les refus observables depuis le code JavaScript ;
+     l'essai natif relève de X4 (revue indépendante, recette Windows).
+- **Vérifiable dans le Cloud** : l'échec explicite (root, `--no-sandbox`) et, avec un utilisateur non root, le
+  parcours positif et les essais de sécurité JavaScript (voir « Critères »). **Seulement en recette Windows** : tout
+  ce qui concerne `win32` (non vérifié à ce jour).
+
+### ADR-N2 — Courtier de capacités, jetons, limites, arrêt et révocation
+
+- **Correction (relance 1)** : le jeton de capacité n'est **pas** un secret vis-à-vis du code isolé (il transite par
+  le même processus et le même Worker) ; la sécurité repose sur le **routage** : l'hôte n'accepte les messages que du
+  processus de rendu de cette exécution (canal propre à la page) et les relaie au courtier de **cette** exécution, qui
+  compare le jeton à l'exécution active ; après la fin, l'arrêt ou le retrait, le courtier est fermé et tout appel est
+  refusé. Le jeton sert à tracer et à refuser le rejeu, pas à authentifier le code.
+- **Canal unique** : Worker ⇄ page d'amorçage (même processus isolé) ⇄ préchargement (monde isolé) ⇄ processus
+  principal (hôte) ⇄ courtier du backend. Le Worker ne voit que `pos.call(capacité, paramètres)` (promesse) ; toutes
+  les autres API sont retirées du Worker (`fetch`, `XMLHttpRequest`, `WebSocket`, `WebSocketStream`, `WebTransport`,
+  `EventSource`, `importScripts`, `Worker`, `SharedWorker`, `BroadcastChannel`, `indexedDB`, `caches`, `navigator`
+  réduit…). Ce retrait est une **défense supplémentaire**, pas la frontière (ADR-N1).
+- **Protocole** (JSON, version 1) : appel `{ v: 1, kind: 'call', seq, token, capability, params }` ; réponse
+  `{ kind: 'reply', seq, ok, data | error }` ; fin `{ kind: 'done', ok, result | error }`. Tailles **en octets** : message
+  entrant 64 Kio, réponse du courtier 1 Mio, message de fin borné par sa propre limite (résultat 256 Kio, R1-N-7) ;
+  tout message mal formé arrête l'exécution.
+- **Jeton de capacité** : 32 octets aléatoires par exécution, connus du seul hôte et du courtier ; chaque appel porte le
+  jeton ; le courtier le compare à l'exécution **active** ; un jeton d'une exécution terminée, arrêtée ou révoquée est
+  refusé et tracé (rejeu).
+- **Vérification à chaque appel** (jamais mise en cache) : capacité connue du catalogue (ADR-N3), permission accordée
+  et non retirée **relue en base à chaque appel**, portée (projet, types d'objets). Les lectures passent par le
+  dispatcher (`ctx.app.call`) : le contrôle d'accès du compte (chantier K) s'applique aussi ; un refus `FORBIDDEN` y est
+  rendu tel quel.
+- **Journal** : chaque exécution (`extension_runs`) et chaque appel, accepté ou refusé (`extension_calls` : capacité,
+  cible, résultat, motif) ; événements `extensions.*` de l'historique pour l'installation, l'accord, le retrait,
+  l'exécution et son issue.
+- **Limites par défaut** (réversibles) : durée 10 s ; mémoire du processus 256 Mio (relevée toutes les 200 ms, et
+  arrêt de Chromium en cas d'épuisement) ; 50 messages par seconde ; 500 appels par exécution, **appels refusés
+  compris** ; 8 appels en attente ; **4 exécutions simultanées au plus**, toutes extensions confondues (relance 1).
+- **Compte** (relance 1) : l'exécution est liée au compte qui l'a lancée ; un changement de compte (chantier K) ou la
+  fermeture de l'espace l'arrête, et le courtier refuse tout appel suivant.
+- **Réponse unique** (relance 2, R1-N-1) : la portée de l'accord est décidée **avant** tout appel à l'API dès que la
+  cible est connue (pour `items.get`, projet et type de l'objet lus en base sans rien rendre) ; une donnée hors de
+  l'accord n'atteint jamais le contrôle d'accès du compte. Donnée absente, hors de l'accord ou refusée au compte (K) :
+  **même réponse** (`unavailable`, même message) ; le texte de K n'est **jamais** rendu au code, il reste au journal des
+  appels. Refus décidés par l'accord seul (sans donnée) : `scope` ; sous une portée « objet », tout refus de
+  `items.list` dépend du projet de l'objet et reçoit donc la réponse unique (R2-N-7). Après la lecture, chaque donnée rendue est revérifiée
+  sur les accords relus (un accord retiré pendant l'appel retient ce qu'il couvrait).
+  Dépassement → processus arrêté, issue `limit`, application utilisable.
+- **Arrêt et révocation** : retirer une permission (y compris un accord non reconduit à une mise à jour, R2-N-2),
+  désactiver ou désinstaller l'extension, durcir la politique de signature, ou « Arrêter » détruit le processus des
+  exécutions en cours et invalide leurs jetons ; les appels déjà en vol reçoivent un refus.
+- **Branchement** : le backend ne dépend pas d'Electron ; il reçoit un **port d'hôte** (`registerExtensionHost(app,
+  host)`, fichier du module Extensions). Sans hôte branché (tests, backend seul, application non encore câblée),
+  l'exécution échoue explicitement (« aucun environnement isolé »). Demande N-1.
+
+### ADR-N3 — Catalogue des permissions et manifeste étendu de façon additive
+
+- **Formats des modèles** (relance 1, L-1) : `templates/` accepte `.docx`, `.dotx`, `.odt`, `.ott` (ajout
+  rétrocompatible) ; tout autre suffixe y est refusé par le constat nommé `template_format` ; `extensions.create`
+  nomme le fichier d'un modèle d'après l'extension réelle de sa version (`TemplateVersion.fileName`).
+- **Manifeste** `project-os/extension` **v1, champs ajoutés facultatifs** (une extension déclarative reste valide et
+  inchangée ; une version antérieure du logiciel refuse les nouveaux champs comme « inconnus », ce qui est sûr) :
+  `execution: { entry: "code/main.js", sha256: "<64 hex>", api: 1 }`. Seul ce fichier `.js`, sous `code/`, déclaré avec
+  son empreinte, est accepté dans l'archive ; tout autre exécutable reste refusé.
+- **Signature** : fichier `extension.sig` à la racine (ADR-N4), seul fichier non déclaré admis.
+- **Catalogue** (`src/core/extensions/permissions.ts`) : identifiants stables ; X2 rend **disponible** la seule
+  permission `data.read` (lire un projet choisi, ou tous les projets de l'espace, restreinte si on le souhaite à des
+  types d'objets) donnant les capacités `projects.get`, `items.list`, `items.get` ; **connues mais non disponibles**
+  (constat bloquant « prévue, pas encore disponible ») : `data.write`, `files.choose`, `network.hosts`, `ui.panel`,
+  `schedule` (lot X3) ; toute autre : bloquante. Une extension **déclarative** qui demande une permission reste refusée
+  comme aujourd'hui.
+- **Portée : modèle unique du produit** (relance 1, K-7 (a), CH-35) : chaque accord porte une `AccessScope` du
+  chantier K (`src/core/access/**`, lecture seule) — tout l'espace, un projet, un type d'objet (d'un projet ou de
+  tous), un objet — stockée telle quelle (`extension_grants.scope`, JSON) et contrôlée par `intersectScope` et
+  `scopeCovers` de K ; libellés par `scopeText` de K. Le modèle propre de N (`GrantScopeFacts`, `scopeAllows`) est
+  retiré. **Fiche du projet** : comportement de K — seule une portée « espace » ou « projet » couvre
+  `projects.get` ; une portée « type » ou « objet » donne les objets concernés, jamais la fiche. **Aucune portée par
+  défaut** : la portée est toujours choisie explicitement (interface et API).
+- **Désinstallation et mises à jour** (relance 2, R1-N-2, décision déléguée de la coordination au titre de R-29) :
+  (a) la **désinstallation retire et trace tous les accords** ; une réinstallation n'en retrouve aucun ; (b) règle
+  d'identité (relance 3, R2-N-1) : les accords existants ne sont gardés sans reconfirmation que si la version **en
+  service est signée valide ET que le paquet l'est par la même empreinte de clé** ; dans tous les autres cas (paquet
+  non signé, **première signature** d'une extension installée non signée, autre clé) il n'existe aucune identité
+  commune : **reconfirmation explicite** (`keepGrants`, portée affichée, refus possible), les accords non reconduits
+  sont retirés, tracés avec leur motif exact, et les exécutions en cours arrêtées ; (c) **paquet identique** (même
+  empreinte que la version en service, extension non désinstallée, R2-N-3) : aucun code nouveau, accords gardés sans
+  reconfirmation. **Version sans code** (relance 4, R3-N-1) : les accords en vigueur sont examinés quel que soit le
+  paquet ; une version sans code les **retire tous** (tracé : « version sans code : accords retirés », exécutions en
+  cours arrêtées, constat « attention » `grants_dropped` à l'inspection) : aucun détour par une version déclarative ne
+  permet de reprendre plus tard des accords donnés à une version non signée. Rien de nouveau n'est jamais accordé
+  automatiquement. **Création d'une extension** : destination refusée dans le dossier de l'espace (règle commune
+  `refuseInsideDirectory`). **Même version, contenu
+  différent** (R1-N-3) : refus nommé `version_content_changed` pour une extension à code ; l'événement d'installation
+  décrit toujours ce qui est en service.
+- **Accord** (R-29, avant les comptes de K) : le **propriétaire de l'espace** (profil local) accorde explicitement
+  chaque permission avec sa portée à l'installation, ou plus tard ; il peut la retirer ; tout est tracé. Une mise à
+  jour qui demande une permission nouvelle ne reçoit **rien** automatiquement (aucune élévation silencieuse) : elle
+  s'exécute avec les permissions déjà accordées. Le plafond administrateur et l'accord « poste » séparés, puis
+  l'octroi par rôles, reprennent le modèle de portée de K au lot X3.
+- **Capacités des méthodes `extensions.*` (RC-03)** : déduites des méthodes d'API ; rien n'est déclaré ailleurs.
+
+### ADR-N4 — Signature : identité et intégrité, jamais une autorisation
+
+- **Format** `extension.sig` (JSON) : `{ format: "project-os/extension-signature", formatVersion: 1, algorithm:
+  "ed25519", publisher, publicKey (SPKI DER en base64), signature (base64) }`. **Contenu signé** : les octets exacts de
+  `extension.json`, qui portent l'empreinte SHA-256 de chaque fichier (contributions et code) ; le contrôle d'archive
+  existant garantit que tout fichier est déclaré et conforme. Ed25519 par `node:crypto` (aucune dépendance).
+- **Identité affichée** : nom déclaré par l'éditeur **et** empreinte de sa clé (SHA-256 de la clé publique) ; seule
+  l'empreinte est vérifiée (pas d'autorité de certification : limite écrite, conforme à R-29 « aucun certificat
+  commercial obligatoire »).
+- **Issues** : `valid` (vérifiée, affichée) ; `invalid` (signature fausse, format illisible) → **refus** ; `unsigned` →
+  installation seulement sur **consentement explicite** (`acceptUnsigned`), extension marquée « non vérifiée »,
+  toujours isolée ; paquet altéré (empreinte d'un fichier, fichier non déclaré) → **refus** (contrôle existant).
+- **Politique d'espace** (`extensions.setPolicy`, propriétaire de l'espace) : `requireSignature` (non signée →
+  refus) ; `approvedPublishers` (empreintes ; une liste non vide refuse les autres éditeurs). Une mise à jour signée
+  par une **autre clé** que la version installée est refusée (changement d'éditeur non silencieux). La politique est
+  **réappliquée à chaque exécution** (relance 1) : une extension devenue non conforme (signature exigée depuis,
+  éditeur retiré de la liste) est refusée avec un message explicite, exécution tracée.
+- La signature ne remplace ni l'isolation ni les permissions, toujours vérifiées.
+
+### ADR-N5 — Évaluation des composants et de leurs licences
+
+| Composant | Licence | Rôle envisagé | Décision |
+|---|---|---|---|
+| Electron / Chromium (bac à sable de rendu) | MIT (Electron), BSD-3-Clause et autres (Chromium, déjà diffusé) | Frontière de sécurité par le système | **Retenu** (déjà une dépendance ; aucune nouvelle licence) |
+| `node:crypto` Ed25519 | MIT (Node, embarqué dans Electron) | Vérification des signatures | **Retenu** |
+| QuickJS / `quickjs-emscripten` (moteur JavaScript en WebAssembly) | MIT / MIT | Interpréteur sans aucune API, dans le processus isolé | **Évalué, non adopté en X2** (dépendance nouvelle, revue et `DEPENDENCIES.md` par la coordination) ; candidat pour durcir l'interpréteur au lot X3/X4 |
+| SES / Hardened JavaScript | Apache-2.0 | Confinement dans un même contexte | Non retenu comme frontière ; défense supplémentaire possible |
+| `isolated-vm` | ISC | Isolat V8 dans le processus Node | **Refusé** : module natif dans un processus Node non confiné |
+| `vm2` | MIT | Bac à sable Node | **Refusé** : projet arrêté, failles d'évasion critiques publiées |
+| `node:vm`, modèle de permissions de Node | MIT | — | **Refusés comme frontière** (documentation officielle : pas un mécanisme de sécurité) |
+| AppContainer Windows par module natif | — | Isolation Windows dédiée | Non retenu en X2 (code natif) ; à réévaluer après la recette Windows |
+
+Conséquence : **aucune dépendance nouvelle** en X2 ; `npm run licenses` inchangé.
 
 ## Journal
 
-(à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
+### 2026-09-28T07:48Z — LIV-20260928-0746-N reçu
+
+- Message de lancement reçu (session du chantier N, branche `claude/chantier-n-extensions-code`).
+- Base vérifiée : `origin/claude/cool-curie-c6snmd` = `ecc747c` ; la branche du chantier part exactement de ce commit
+  (`git log` : `ecc747c`, `b3df3d5`, `bf719de`).
+- Reste à faire : lecture des documents de référence, lot X1 (ADR), lot X2 (exécution isolée en lecture).
+
+### 2026-09-28T07:55Z — lot X1
+- Fait : ADR proposées N1 à N5 (section ci-dessus) ; demandes N-1 (branchement dans `main.ts`), N-2 (consigner les ADR),
+  N-3 (parcours positif rejoué avec un utilisateur non root). Commit `efb0cf6`.
+- Vérifié (mesure) : sonde `/proc` du processus de rendu en root avec `--no-sandbox` (non isolé) et en utilisateur non
+  root (isolé), voir ADR-N1.
+
+### 2026-09-28T07:56Z–08:20Z — lot X2
+- Fait : noyau (`permissions.ts`, `signature.ts`, manifeste additif), contrat additif, migration `extensions.0002_code`,
+  vérification Ed25519, politique, accords, courtier, exécution (`8e0e3b2`) ; hôte isolé réel, harnais Electron,
+  extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
+  `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
+- Vérifié : voir le compte rendu final.
+
+### 2026-09-28T11:45Z — relance 4 faite
+- Fait et vérifié : voir « Relance 4 — compte rendu » en fin de fiche.
+
+### 2026-09-28T11:37Z — LIV-20260928-1145-N reçu (relance 4)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` = `55974b3` fusionnée. Reste à faire : R3-N-1 à R3-N-4, destination d'export.
+
+### 2026-09-28T11:03Z — relance 3 faite
+- Fait et vérifié : voir « Relance 3 — compte rendu » en fin de fiche.
+
+### 2026-09-28T10:56Z — LIV-20260928-1100-N reçu (relance 3)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` = `21af024` fusionnée. Reste à faire : R2-N-1, R2-N-3, mineurs R2-N-2, 4 à 7.
+
+### 2026-09-28T10:36Z — relance 2 faite
+- Fait et vérifié : voir « Relance 2 — compte rendu » en fin de fiche (`0e7b8ec`).
+
+### 2026-09-28T10:25Z — LIV-20260928-1035-N reçu (relance 2)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` = `6b29264` fusionnée. Reste à faire : R1-N-1 à R1-N-11.
+
+### 2026-09-28T09:45Z — relance 1 faite
+- Fait et vérifié : voir « Relance 1 — compte rendu » en fin de fiche (`6912676`).
+
+### 2026-09-28T09:33Z — LIV-20260928-0915-N reçu (relance 1)
+- Message de relance reçu ; `origin/claude/cool-curie-c6snmd` = `1bf81ba` fusionnée (`497fd41`), sans conflit.
+- Reste à faire : points 1 à 5 de la relance (modèle de portée de K, sonde durcie, politique à l'exécution, L-1,
+  mineurs), puis `npm run verify` et compte rendu « Relance 1 ».
+
+## Compte rendu final — mission 1 (lots X1, X2) — 2026-09-28
+
+**Nature des résultats** : ADR = hypothèses techniques réversibles (agent) ; le reste = résultats vérifiés par les
+commandes citées. Rien n'est une décision du propriétaire.
+
+### UC couverts
+- **UC-38**, extensions qui exécutent du code, **lecture seule** (X2) : inspection (code déclaré, permissions
+  demandées, signature), installation sur accord explicite (portée ; consentement pour une extension non signée),
+  exécution isolée vérifiée, courtier en lecture seule passant par le dispatcher, journal des appels, limites, arrêt,
+  retrait, désactivation. **Vérifié sous Linux** (harnais réel, utilisateur non root). **Non vérifié sous Windows**
+  (plateforme non activée : échec explicite). Hors mission : écritures, fichiers choisis, réseau déclaré, points
+  d'extension de l'interface, octroi par rôles (X3), revue indépendante et recette Windows (X4).
+- Extensions déclaratives : **inchangées** (tests existants intacts, aucun constat nouveau, aucun consentement exigé).
+
+### Fichiers modifiés (tous attribués)
+- Noyau : `src/core/extensions/{permissions,signature,manifest,index}.ts`, `src/core/contracts/api/extensions.ts`.
+- Backend : `src/backend/modules/extensions/{broker,host-port,signature,service,migrations,index}.ts`.
+- Processus principal (nouveau, non branché — N-1) : `src/main/extension-host/{index,host,probe,sandbox-page}.ts`.
+- Interface : `src/renderer/features/extensions/{CodePanel,PolicyPanel,InstallDialog,ExtensionsPage,labels}.tsx|ts`,
+  `extensions.css`.
+- Tests : `tests/unit/extensions-code.test.ts`, `tests/unit/extensions.test.ts` (libellé), 
+  `tests/integration/extensions-code.test.ts`, `tests/e2e/extensions-code.spec.ts`, `tests/e2e/extensions-host.spec.ts`,
+  `tests/fixtures/extensions/{builder,fake-host}.ts`, `tests/fixtures/extensions/host-harness/main.ts`,
+  `tests/security/extensions/*` (9 extensions de test malveillantes ou de démonstration, README).
+
+### Commandes et résultats
+- `npm run verify` (avant fusion de la coordination) : typecheck, frontières conformes, chevauchements statiques,
+  **771 tests réussis, 4 ignorés** (vitest) ; **52 e2e réussis, 1 ignoré** (le test « utilisateur non root désigné »,
+  sans `POS_E2E_SANDBOX_USER`).
+- **Après fusion de la coordination** (`e6e3490`, fusion `bdd56d5`, 2026-09-28T08:23Z) : `npm run verify` vert —
+  771 réussis, 4 ignorés ; 52 e2e réussis, 1 ignoré (même motif).
+- `npm run licenses` : vert ; aucune dépendance ajoutée (`package.json` inchangé).
+- `node scripts/controle/check-overlaps.mjs --chantier N` : **aucun chevauchement**.
+- `POS_E2E_SANDBOX_USER=tester node scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts` (utilisateur `tester`
+  créé dans le conteneur) : **2 réussis, deux fois de suite**. Mesuré :
+  - root, `--no-sandbox` : 9 exécutions sur 9 → `UNSUPPORTED` « Exécution impossible … aucun repli », issue
+    `isolation_unavailable`, journal d'appels vide, aucune requête au serveur témoin ;
+  - utilisateur non root : sonde vérifiée pour chaque exécution (processus dédié, seccomp 2, no_new_privs, espace PID
+    propre, espace réseau distinct, API du Worker retirées) ; démonstration : seuls les objets accordés ; `require`,
+    `process`, `window`, `document`, `fetch`, `XMLHttpRequest`, `WebSocket`, `importScripts`, `RTCPeerConnection`,
+    `navigator`… absents ; lecture du fichier utilisateur, des réglages, du coffre et de `/etc/passwd` : échec par chaque
+    voie ; réseau direct (10 voies, dont `import()` dynamique) : échec, **aucune requête reçue** par le serveur témoin ;
+    portée voisine, autre type, écriture, `secrets.get` : refusés et tracés ; boucle infinie → limite de 10 s ;
+    allocation massive → limite de 256 Mio ; rafale → limite de débit ; retrait pendant l'exécution → arrêt ;
+    processus de rendu disparu après chaque exécution ; application utilisable ensuite.
+
+### Limites
+- L'hôte n'est **pas branché** dans l'application assemblée (N-1) : l'interface y affiche l'échec explicite « aucun
+  environnement isolé n'est branché » ; le parcours positif n'est vérifié que par le harnais.
+- Windows et macOS : plateformes non activées (échec explicite) ; sonde Windows écrite, non exécutée.
+- Évasion par code natif (plan §4, « droits du processus hôte ») non simulée : X2 vérifie les attributs de confinement
+  du noyau et les refus observables depuis JavaScript ; l'essai natif relève de X4.
+- Accord : un seul niveau (propriétaire de l'espace, avant les comptes) ; plafond administrateur, accord « poste » et
+  octroi par rôles au lot X3 avec K. Aucune liste de révocation de clés d'éditeur ; identité = empreinte de clé.
+- Une exécution en cours n'est pas arrêtée à la fermeture de l'espace : elle se termine à sa limite de durée ; ses
+  appels suivants sont refusés (journal impossible, donc refus).
+- `extension.sig` n'est pas encore produit par `extensions.create` (outil d'éditeur : fonction
+  `signExtensionManifest`, utilisée par les tests).
+
+### Questions ouvertes
+- N-1 à N-4 (section « Demandes au coordinateur »), toutes `en attente d'une réponse`, aucune bloquante pour le code
+  de la mission.
+
+## Relance 1 (LIV-20260928-0915-N) — compte rendu — 2026-09-28T09:45Z
+
+Base : `origin/claude/cool-curie-c6snmd` = `1bf81ba` fusionnée (`497fd41`). Commits : `6912676` (code, tests, ADR) et
+celui de ce compte rendu. Nature : corrections techniques réversibles (agent).
+
+### Fait
+1. **CH-35 / K-7 (a)** : accords stockés et contrôlés dans le modèle de portée de K (`AccessScope` ;
+   `intersectScope`, `scopeCovers`, `scopeText` de `src/core/access/**`, lecture seule) ; modèle propre retiré
+   (`GrantScopeFacts`, `scopeAllows`, `allowedTypes`, `scopeText` de `permissions.ts`) ; migration
+   `extensions.0002_code` ajustée avant d'être figée (`extension_grants.scope`, JSON) ; contrat : `grant.scope` =
+   `accessScopeSchema` de K ; fiche du projet : comportement de K (ADR-N3) ; interface : choix explicite de la portée.
+2. **Sonde Linux** comparée au processus principal (`Seccomp_filters` plus élevé ; espaces `pid`, `user`, `net`
+   distincts ; racine `chroot` distincte) ; options affaiblissantes refusées avant toute création de processus
+   (ADR-N1). **Écart mesuré** : `mnt` n'est pas distinct sous Chromium (voir ADR-N1) ; remplacé par le contrôle de la
+   racine de fichiers.
+3. **Politique de signature réappliquée à l'exécution** : refus explicite (`VALIDATION`), exécution tracée.
+4. **L-1** : `.docx`, `.dotx`, `.odt`, `.ott` acceptés dans `templates/` ; refus nommé `template_format` ;
+   `extensions.create` utilise l'extension réelle (`TemplateVersion.fileName`) et refuse un format non pris en charge.
+5. **Mineurs** : `formatFingerprint` du noyau réutilisé dans l'interface ; ADR-N2 corrigée (jeton visible, sécurité par
+   routage) ; arrêt au changement de compte et à la fermeture de l'espace ; appels refusés comptés dans la limite ;
+   même réponse (`unavailable`) pour un objet absent ou hors portée ; aucune portée par défaut ; plafond de 4
+   exécutions simultanées dans l'hôte.
+
+### Vérifié
+- `npm run verify` après fusion de `1bf81ba` : typecheck, frontières conformes, chevauchements statiques ; **847 tests
+  réussis, 4 ignorés** ; **54 e2e réussis, 1 ignoré** (test « utilisateur non root désigné », sans variable).
+- `POS_E2E_SANDBOX_USER=tester node scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts` : **2 réussis** (root avec
+  `--no-sandbox` : échec explicite de chaque exécution ; utilisateur non root : sonde durcie vérifiée, portée « type »
+  de K appliquée — fiche du projet refusée, objets du type lus —, tous les essais malveillants échouent, aucune
+  requête au serveur témoin).
+- Nouveaux tests : `tests/integration/extensions-formats.test.ts` (ODT et OTT créés, inspectés, installés ailleurs ;
+  refus nommé ; `.dotx`), cas ajoutés dans `tests/integration/extensions-code.test.ts` (portées de K, doublon d'accord,
+  portée absente, objet inconnu, réponse identique absent/hors portée, refus comptés, politique à l'exécution,
+  changement de compte) et `tests/unit/extensions-code.test.ts` (sonde comparative, options affaiblissantes, absence du
+  second modèle).
+- `node scripts/controle/check-overlaps.mjs --chantier N` : seul constat, **CH-35** « connu, non résolu » au registre
+  (sa clôture relève de la coordination au moment C).
+
+### Limites
+- Inchangées pour le reste (voir le compte rendu de la mission 1) : Windows non vérifié ; évasion native non simulée ;
+  un seul niveau d'accord avant les comptes.
+- Le changement de compte est détecté par relevé toutes les 200 ms et à chaque appel (pas d'événement de K).
+
+### Questions ouvertes
+- Aucune nouvelle. Précisions de portée des méthodes `extensions.*` pour K (point 6) : attendues de la coordination.
+
+## Relance 2 (LIV-20260928-1035-N) — compte rendu — 2026-09-28T10:36Z
+
+Base : `6b29264` fusionnée. Code et tests : `0e7b8ec`. Corrections techniques réversibles (agent) ; R1-N-2 applique la
+décision déléguée de la coordination (R-29).
+
+### Fait
+- **R1-N-1** : portée de l'accord décidée avant tout appel à l'API (`items.get` : projet et type lus en base sans rien
+  rendre ; `items.list` : portée « objet » limitée au projet de l'objet) ; `FORBIDDEN`, `NOT_FOUND` et hors accord →
+  même `unavailable`, même message ; texte de K seulement au journal (`extension_calls.message`) ; revérification par
+  donnée après lecture (E4) ; test « rendu tel quel » corrigé.
+- **R1-N-2** : désinstallation = retrait tracé de tous les accords ; mise à jour ou réinstallation non signée =
+  reconfirmation explicite (`keepGrants`, `existingGrants` avec portée, `grantsNeedReconfirmation`), accords non
+  reconduits retirés et tracés ; mise à jour signée par la même clé : accords gardés ; interface : cases « Reconduire »
+  avec la portée, libellé « déjà accordée : <portée> ».
+- **R1-N-3** : `version_content_changed` (bloquant) pour une extension à code ; l'événement `extensions.installed` porte
+  l'empreinte de ce qui est en service (`packageChecksum` si le paquet diffère).
+- **R1-N-4** : `onSessionOpen` clôt les exécutions restées `running` (issue `stopped`, événement `extensions.run_failed`).
+- **R1-N-5** : ADR-N1 : mode setuid non pris en charge (échec fermé), écrit comme hypothèse de lecture.
+- **R1-N-6** : ADR-N1 corrigée (session partagée) et session vidée à la fin de chaque exécution.
+- **R1-N-7** : tailles en octets ; message de fin borné par la limite du résultat (256 Kio).
+- **R1-N-8** : `setPolicy` arrête les exécutions devenues non conformes.
+- **R1-N-9** : essais réseau au-delà du retrait des API (`import()` https, file, `data:` puis http, module `blob:` puis
+  http) ; coupure par la session elle-même (`blockedTotal` > 0, serveur témoin sans requête) ; plafond de 4 exécutions
+  simultanées (5 lancées) ; vrai `.dotx` partagé par `extensions.create` puis installé ; refus nommé à la création.
+- **R1-N-10** : accord illisible affiché « portée illisible (n'ouvre aucun accès) », `scope: null`.
+- **R1-N-11** : N-1 à N-4 `répondue` (REP-20260928-0900-N-n) ; texte de N-4 complété ; précision N-1 : aucun message
+  particulier requis à l'arrêt de l'hôte (motif explicite rendu par `status()`).
+- Migration `extensions.0002_code` : **inchangée** par cette relance (aucun changement de schéma nécessaire).
+
+### Vérifié
+- `npm run verify` après fusion de `6b29264` : **858 tests réussis, 4 ignorés** ; **54 e2e réussis, 1 ignoré** (test
+  « utilisateur non root désigné », sans variable).
+- `POS_E2E_SANDBOX_USER=tester node scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts` : **2 réussis** (root : échec
+  explicite de chaque exécution, y compris les 5 simultanées ; non root : sonde vérifiée, essais malveillants échoués,
+  requête de la session annulée et comptée, plafond appliqué, aucune requête reçue).
+- Nouveaux tests d'intégration : mode équipe avec le module `access` réel (E1 : réponses identiques, aucun texte de K,
+  aucun refus de K journalisé pour une donnée étrangère à l'accord), E2, E3, E4, E6, reconduction, clé identique,
+  politique durcie en cours, accord illisible ; formats : E5 et refus nommé.
+
+### Limites
+- Mode setuid de Chromium : non mesuré, non pris en charge (échec fermé).
+- Le reste : inchangé (Windows non vérifié ; évasion native non simulée ; un seul niveau d'accord avant X3).
+
+### Questions ouvertes
+- Aucune.
+
+## Relance 3 (LIV-20260928-1100-N) — compte rendu — 2026-09-28T11:03Z
+
+Base : `21af024` fusionnée. Corrections techniques réversibles (agent) ; R2-N-1 et R2-N-3 appliquent l'interprétation
+de la coordination (R-29 déléguée). Migration `extensions.0002_code` **inchangée**.
+
+### Fait
+- **R2-N-1** : accords gardés sans reconfirmation seulement si la version en service est signée valide et le paquet
+  signé par la même empreinte ; sinon (non signé, première signature, autre clé) reconfirmation explicite ;
+  `permissionRequests[].granted` à faux dans ce cas ; texte de l'interface « aucune identité commune avec la version
+  installée ».
+- **R2-N-3** : paquet identique à la version en service (extension non désinstallée) : accords gardés ; motifs de
+  retrait exacts (« réinstallation non signée », « mise à jour non signée », « mise à jour signée sans identité
+  commune »).
+- **R2-N-2** : accords non reconduits à l'installation → exécutions en cours arrêtées.
+- **R2-N-4** : `permission_new` absent après désinstallation et reformulé ; « déjà installée » remplacé après
+  désinstallation ; e2e du bloc « Reconduire » (portée affichée, reconduction, accord gardé).
+- **R2-N-5** : borne de taille décidée sur le `kind` réel après analyse ; essai 150 Kio accepté, 300 Kio refusé.
+- **R2-N-6** : ADR-N1 reformulée (origines opaques = séparation ; vidage = défense supplémentaire) ; e2e du plafond
+  `done === 4`.
+- **R2-N-7** : sous une portée « objet », tout refus de `items.list` = réponse unique `unavailable` ; ADR-N2 précisée.
+
+### Vérifié
+- `npm run verify` après fusion de `21af024` : **866 tests réussis, 4 ignorés** ; **54 e2e réussis, 1 ignoré**.
+- `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : **2 réussis** (dont tailles de résultat et `done === 4`).
+- Nouveaux tests d'intégration : première signature (V4), paquet identique, arrêt à la reprise refusée, libellés après
+  désinstallation, portée « objet » (V3).
+
+### Questions ouvertes
+- Aucune.
+
+## Relance 4 (LIV-20260928-1145-N) — compte rendu — 2026-09-28T11:45Z
+
+Base : `55974b3` fusionnée. Migration `extensions.0002_code` **inchangée**. Corrections techniques réversibles (agent).
+
+### Fait
+- **R3-N-1** : accords en vigueur examinés quel que soit le paquet ; une version sans code les retire tous (tracé
+  « version sans code : accords retirés », exécutions arrêtées, constat `grants_dropped` de niveau « attention ») ;
+  ADR-N3 (b) complétée ; test du détour W1 (non signée → déclarative signée K → code signé K : aucun accord repris).
+- **R3-N-2** : commentaires du contrat (`granted`, `grantsNeedReconfirmation`, `keepGrants`) alignés sur la règle
+  d'identité.
+- **R3-N-3** : motif inatteignable « réinstallation non signée » retiré.
+- **R3-N-4** : texte de l'interface corrigé (« paquet non signé, ou première signature d'une extension installée non
+  signée »).
+- **Destination d'export (R3-K-2)** : `extensions.create` refuse une cible dans le dossier de l'espace
+  (`refuseInsideDirectory`) ; test.
+
+### Vérifié
+- `npm run verify` après fusion de `55974b3` : **1013 tests réussis, 4 ignorés** ; **57 e2e réussis, 1 ignoré**.
+- `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : **2 réussis**.
+
+### Questions ouvertes
+- Aucune.
