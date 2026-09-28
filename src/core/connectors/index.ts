@@ -4,3 +4,5 @@ export * from './spreadsheet';
 export * from './ics';
 export * from './calendar';
 export * from './xlsx-sheet';
+export * from './catalog';
+export * from './policy';

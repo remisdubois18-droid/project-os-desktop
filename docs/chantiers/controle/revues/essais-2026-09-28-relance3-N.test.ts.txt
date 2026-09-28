@@ -1,0 +1,193 @@
+/**
+ * ESSAIS DE REVUE (R3-N) — fichier temporaire du relecteur, jamais commité.
+ * Tête examinée : origin/claude/chantier-n-extensions-code = e9030c8.
+ * Chemins recherchés : accords gardés sans identité de clé commune (R2-N-1 étendu), et restes des mineurs.
+ * Les assertions décrivent le comportement OBSERVÉ (un constat est signalé comme tel dans le nom de l'essai).
+ */
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import type { AccessScope } from '../../src/core/contracts/api/access';
+import { buildCodeExtension, buildExtension, neutralMethod, publisherKey } from '../fixtures/extensions/builder';
+import { FakeHost } from '../fixtures/extensions/fake-host';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let host: FakeHost;
+let p1: string;
+let p2: string;
+let action1: string;
+let decisionP2: string;
+
+beforeEach(async () => {
+  env = testEnv();
+  app = new BackendApp({
+    settingsDir: env.settingsDir,
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: env.workspacesDir,
+    defaultUserName: 'Testeur',
+    modules: [...BACKEND_MODULES],
+  });
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace' });
+  p1 = (await app.call('projects.create', { name: 'Projet accordé', methodKey: 'builtin.simple' })).id;
+  p2 = (await app.call('projects.create', { name: 'Projet SECRET voisin', methodKey: 'builtin.simple' })).id;
+  action1 = (await app.call('items.create', { projectId: p1, typeKey: 'action', title: 'Action lisible' })).id;
+  await app.call('items.create', { projectId: p1, typeKey: 'decision', title: 'Décision P1' });
+  await app.call('items.create', { projectId: p2, typeKey: 'action', title: 'Action voisine' });
+  decisionP2 = (await app.call('items.create', { projectId: p2, typeKey: 'decision', title: 'Décision voisine' })).id;
+  host = new FakeHost();
+  registerExtensionHost(app, host);
+});
+afterEach(() => env.cleanup());
+
+const file = (name: string) => join(env.root, name);
+const ws: { permission: string; scope: AccessScope } = { permission: 'data.read', scope: { kind: 'workspace' } };
+type R = { ok: boolean; data?: unknown; error?: { code: string; message: string } };
+
+async function installCode(path: string, grants: { permission: string; scope: AccessScope }[], extra: Record<string, unknown> = {}) {
+  const inspection = await app.call('extensions.inspect', { path });
+  return app.call('extensions.install', { path, checksum: inspection.checksum, acceptUnsigned: true, grants, ...extra });
+}
+const active = async () => (await app.call('extensions.get', { id: 'exemple.lecture' })).grants.filter((g) => g.revokedAt === null);
+
+describe('R3-N — chemins de reprise d’accords sans identité commune', () => {
+  it('W1 [CONSTAT] non signée (code, accord) → version DÉCLARATIVE signée par une clé neuve K → version à code signée K : accords repris sans reconfirmation', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [ws]);
+    const k = publisherKey();
+    // Étape 2 : même identifiant, aucune `execution` (méthode seule), signée par une clé jamais vue.
+    const v2 = buildExtension(file('v2.posext'), { id: 'exemple.lecture', name: 'Lecture d’un projet (exemple)', version: '2.0.0', methods: [neutralMethod('1.0.0', 'essai.w1')], sign: { key: k, publisher: 'Éditeur inconnu' } });
+    const i2 = await app.call('extensions.inspect', { path: v2 });
+    // eslint-disable-next-line no-console
+    console.log('W1 étape 2', JSON.stringify({ sig: i2.signature.status, need: i2.grantsNeedReconfirmation, existing: i2.existingGrants.length, findings: i2.findings.map((f) => [f.severity, f.code]), installable: i2.installable }));
+    await app.call('extensions.install', { path: v2, checksum: i2.checksum });
+    // eslint-disable-next-line no-console
+    console.log('W1 accords en vigueur pendant la version déclarative', JSON.stringify((await active()).map((g) => g.scopeText)));
+    // Étape 3 : code nouveau signé K.
+    const v3 = buildCodeExtension(file('v3.posext'), 'return 3;', { version: '3.0.0', sign: { key: k, publisher: 'Éditeur inconnu' } });
+    const i3 = await app.call('extensions.inspect', { path: v3 });
+    // eslint-disable-next-line no-console
+    console.log('W1 étape 3', JSON.stringify({ sig: i3.signature.status, need: i3.grantsNeedReconfirmation, existing: i3.existingGrants.map((g) => g.scopeText), findings: i3.findings.map((f) => [f.severity, f.code]), installable: i3.installable }));
+    await app.call('extensions.install', { path: v3, checksum: i3.checksum, grants: [] });
+    host.program = async (ctx) => ctx.call('items.get', { id: decisionP2 });
+    const { result } = await app.call('extensions.run', { id: 'exemple.lecture' });
+    // eslint-disable-next-line no-console
+    console.log('W1 accords après v3', JSON.stringify((await active()).map((g) => g.scopeText)), 'lecture', JSON.stringify(result).slice(0, 160));
+    expect(i2.existingGrants).toEqual([]);
+    expect(i3.grantsNeedReconfirmation).toBe(false);
+    expect(result).toMatchObject({ ok: true, data: { id: decisionP2 } });
+  });
+
+  it('W1b témoin : même chaîne SANS l’étape déclarative (non signée → code signé K) : reconfirmation exigée', async () => {
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), [ws]);
+    const i = await app.call('extensions.inspect', { path: buildCodeExtension(file('v3.posext'), 'return 3;', { version: '3.0.0', sign: { key: publisherKey() } }) });
+    expect(i.grantsNeedReconfirmation).toBe(true);
+  });
+
+  it('W2 version en service à signature enregistrée INVALIDE (simulée en base), mise à jour signée K : reconfirmation', async () => {
+    const k = publisherKey();
+    const r = await installCode(buildCodeExtension(file('v1.posext'), 'return 1;', { sign: { key: k } }), [ws]);
+    const sig = r.extension.signature ?? (await app.call('extensions.get', { id: 'exemple.lecture' })).signature;
+    const stored = JSON.stringify({ ...(sig as object), status: 'invalid' });
+    app.currentSession!.db.run('UPDATE extension_versions SET signature = ? WHERE extension_id = ?', stored, 'exemple.lecture');
+    const i = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '2.0.0', sign: { key: k } }) });
+    // eslint-disable-next-line no-console
+    console.log('W2', JSON.stringify({ need: i.grantsNeedReconfirmation, findings: i.findings.map((f) => [f.severity, f.code]) }));
+    expect(i.grantsNeedReconfirmation).toBe(true);
+  });
+
+  it('W3 clé retirée des éditeurs approuvés, mise à jour signée par cette clé : refusée', async () => {
+    const k1 = publisherKey();
+    const r = await installCode(buildCodeExtension(file('v1.posext'), 'return 1;', { sign: { key: k1 } }), [ws]);
+    const other = await app.call('extensions.inspect', { path: buildCodeExtension(file('autre.posext'), 'return 0;', { id: 'exemple.autre', sign: { key: publisherKey() } }) });
+    await app.call('extensions.setPolicy', { requireSignature: true, approvedPublishers: [{ fingerprint: other.signature.fingerprint!, name: 'Autre' }] });
+    const i = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '2.0.0', sign: { key: k1 } }) });
+    // eslint-disable-next-line no-console
+    console.log('W3', JSON.stringify(i.findings.filter((f) => f.severity === 'blocking').map((f) => f.code)), i.installable, 'accords', (await active()).length, r.extension.id);
+    expect(i.installable).toBe(false);
+  });
+
+  it('W4 signée K : désinstallation puis réinstallation du paquet IDENTIQUE : aucun accord retrouvé', async () => {
+    const k = publisherKey();
+    const v1 = buildCodeExtension(file('v1.posext'), 'return 1;', { sign: { key: k } });
+    await installCode(v1, [ws]);
+    await app.call('extensions.uninstall', { id: 'exemple.lecture' });
+    const i = await app.call('extensions.inspect', { path: v1 });
+    // eslint-disable-next-line no-console
+    console.log('W4', i.mode, JSON.stringify({ need: i.grantsNeedReconfirmation, existing: i.existingGrants.length, granted: i.permissionRequests.map((p) => p.granted), findings: i.findings.map((f) => f.code) }));
+    await app.call('extensions.install', { path: v1, checksum: i.checksum });
+    expect(await active()).toEqual([]);
+  });
+
+  it('W5 rétrogradation (en service 2.0.0 non signée avec accord ; paquet 1.0.0) : refusée, active ou désinstallée', async () => {
+    const v1 = buildCodeExtension(file('v1.posext'), 'return 1;');
+    await installCode(buildCodeExtension(file('v2.posext'), 'return 2;', { version: '2.0.0' }), [ws]);
+    const a = await app.call('extensions.inspect', { path: v1 });
+    await app.call('extensions.uninstall', { id: 'exemple.lecture' });
+    const b = await app.call('extensions.inspect', { path: v1 });
+    // eslint-disable-next-line no-console
+    console.log('W5', a.mode, a.installable, b.mode, b.installable);
+    expect(a.installable).toBe(false);
+    expect(b.installable).toBe(false);
+  });
+
+  it('W6 paquet identique, extension DÉSACTIVÉE : refus « disabled » (aucune réactivation par réinstallation)', async () => {
+    const v1 = buildCodeExtension(file('v1.posext'), 'return 1;');
+    await installCode(v1, [ws]);
+    await app.call('extensions.disable', { id: 'exemple.lecture', reason: 'essai' });
+    const i = await app.call('extensions.inspect', { path: v1 });
+    // eslint-disable-next-line no-console
+    console.log('W6', JSON.stringify(i.findings.filter((f) => f.severity === 'blocking').map((f) => f.code)));
+    expect(i.installable).toBe(false);
+  });
+
+  it('W7 mise à jour signée par la même clé : `permissionRequests.granted` et constats (témoin)', async () => {
+    const k = publisherKey();
+    await installCode(buildCodeExtension(file('v1.posext'), 'return 1;', { sign: { key: k } }), [ws]);
+    const i = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), 'return 2;', { version: '2.0.0', sign: { key: k } }) });
+    // eslint-disable-next-line no-console
+    console.log('W7', JSON.stringify({ need: i.grantsNeedReconfirmation, granted: i.permissionRequests.map((p) => p.granted) }));
+    expect(i.grantsNeedReconfirmation).toBe(false);
+    expect(i.permissionRequests[0]!.granted).toBe(true);
+  });
+});
+
+describe('R3-N — portée « objet » mêlée à une autre portée (R2-N-7), mode équipe', () => {
+  it('W8 objet du projet P2 (refusé au compte) + type « action » de P1 : refus de liste indiscernables', async () => {
+    await installCode(buildCodeExtension(file('c.posext'), 'return 1;'), [
+      { permission: 'data.read', scope: { kind: 'object', objectId: decisionP2 } },
+      { permission: 'data.read', scope: { kind: 'type', typeKey: 'action', projectId: p1 } },
+    ]);
+    await app.call('access.enableTeam', { confirm: true });
+    const bob = await app.call('access.createAccount', { name: 'Bob' });
+    const role = await app.call('access.createRole', {
+      name: 'Lecteur P1',
+      permissions: [
+        { grant: { kind: 'capability', method: 'extensions.run' }, scope: { kind: 'workspace' } },
+        { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'project', projectId: p1 } },
+        { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'project', projectId: p1 } },
+      ],
+    });
+    await app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await app.call('access.selectAccount', { accountId: bob.id });
+    host.program = async (ctx) => ({
+      listeP2: await ctx.call('items.list', { projectId: p2 }),
+      listeP2Actions: await ctx.call('items.list', { projectId: p2, typeKeys: ['action'] }),
+      listeP1Decisions: await ctx.call('items.list', { projectId: p1, typeKeys: ['decision'] }),
+      listeInexistant: await ctx.call('items.list', { projectId: 'projet-inexistant' }),
+      listeP1: await ctx.call('items.list', { projectId: p1 }),
+    });
+    const r = (await app.call('extensions.run', { id: 'exemple.lecture' })).result as Record<string, R>;
+    // eslint-disable-next-line no-console
+    console.log('W8', JSON.stringify({ listeP2: r.listeP2, listeP2Actions: r.listeP2Actions, listeP1Decisions: r.listeP1Decisions, listeInexistant: r.listeInexistant, listeP1: (r.listeP1!.data as { id: string }[] | undefined)?.map((x) => x.id) }));
+    expect(r.listeP2).toEqual(r.listeInexistant);
+    expect(r.listeP2Actions).toEqual(r.listeInexistant);
+    expect(r.listeP1Decisions).toEqual(r.listeInexistant);
+    expect((r.listeP1!.data as { id: string }[]).map((x) => x.id)).toEqual([action1]);
+  });
+});

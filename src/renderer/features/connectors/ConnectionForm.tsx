@@ -4,6 +4,8 @@
  * colonne des références, et pour chaque champ la colonne et le système maître (Project OS ou le fichier), proposés
  * puis modifiables ; pour un agenda : événements exportés.
  * Rien n'est synchronisé à la création : la première synchronisation passe par l'analyse puis la confirmation.
+ * Transport (lot P2) : fichier sur ce poste, ou le même fichier sur un serveur WebDAV (adresse, authentification,
+ * identifiant ; le secret se saisit ensuite et reste dans le coffre du poste).
  */
 import { useEffect, useId, useState } from 'react';
 import {
@@ -13,7 +15,9 @@ import {
   type ConnectorKind,
   type ConnectorMaster,
   type ConnectorSummary,
+  type ConnectorTransport,
   type SpreadsheetConfig,
+  type WebdavAuth,
 } from '../../../core/contracts/api/connectors';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -45,6 +49,12 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   const [kind, setKind] = useState<ConnectorKind>(existing?.kind ?? 'spreadsheet');
   const [label, setLabel] = useState(existing?.label ?? '');
   const [filePath, setFilePath] = useState(existing?.filePath ?? '');
+  const [transport, setTransport] = useState<ConnectorTransport>(existing?.transport ?? 'file');
+  const [auth, setAuth] = useState<WebdavAuth>(existing?.remote?.auth ?? 'basic');
+  const [username, setUsername] = useState(existing?.remote?.username ?? '');
+  const [allowInsecure, setAllowInsecure] = useState(existing?.remote?.allowInsecure ?? false);
+  const [timeoutSeconds, setTimeoutSeconds] = useState(existing?.remote?.timeoutSeconds ? String(existing.remote.timeoutSeconds) : '');
+  const remoteInsecure = /^http:\/\//i.test(filePath.trim()) && !/^http:\/\/(localhost|127\.|\[::1\])/i.test(filePath.trim());
   const [typeKey, setTypeKey] = useState(existing?.typeKey ?? '');
   const [idColumn, setIdColumn] = useState(existing?.spreadsheet?.idColumn ?? 'Référence');
   /** Classeur XLSX : feuille synchronisée (celle d'un classeur existant, ou nom de la feuille d'un nouveau classeur). */
@@ -88,6 +98,7 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
   useEffect(() => {
     if (kind === 'spreadsheet') void inspect(null);
   }, [projectId, typeKey, kind]);
+  // Fichier distant : jamais lu avant la première analyse ; les correspondances proposées viennent des champs du type.
 
   const choose = async (mode: 'open' | 'save') => {
     // Ouverture : CSV et classeurs ensemble ; nouveau fichier : le filtre choisi donne l'extension (CSV ou classeur).
@@ -133,9 +144,13 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
             }
           : undefined;
       const payload = kind === 'spreadsheet' ? { spreadsheet: spreadsheet! } : { calendar };
+      const where =
+        transport === 'webdav'
+          ? { remote: { kind: 'webdav' as const, url: filePath.trim(), auth, ...(username.trim() ? { username: username.trim() } : {}), ...(allowInsecure ? { allowInsecure } : {}), ...(timeoutSeconds.trim() ? { timeoutSeconds: Number(timeoutSeconds) } : {}) } }
+          : { filePath };
       const result = existing
-        ? await call('connectors.update', { id: existing.id, rev: existing.rev, label: label.trim(), filePath, ...payload })
-        : await call('connectors.create', { projectId, kind, label: label.trim(), filePath, ...payload });
+        ? await call('connectors.update', { id: existing.id, rev: existing.rev, label: label.trim(), ...where, ...payload })
+        : await call('connectors.create', { projectId, kind, label: label.trim(), ...where, ...payload });
       onDone(result);
     } catch (e) {
       setError(toApiError(e));
@@ -183,15 +198,68 @@ export function ConnectionForm({ existing, onDone, onCancel }: { existing?: Conn
           </p>
         </fieldset>
       )}
-      <FormField label={kind === 'spreadsheet' ? 'Fichier d’échange (CSV ou Excel .xlsx)' : 'Fichier d’agenda (ICS)'} htmlFor={`${uid}-file`} required hint="Hors du dossier de l’espace. Un fichier n’appartient qu’à une connexion.">
-        <div className="connectors-file">
-          <input id={`${uid}-file`} value={filePath} onChange={(e) => setFilePath(e.target.value)} />
-          {kind === 'spreadsheet' && (
-            <Button onClick={() => void choose('open')}>Fichier existant…</Button>
+      {!existing && (
+        <fieldset className="connectors-fieldset">
+          <legend>Emplacement du fichier</legend>
+          <div className="connectors-radios">
+            <label>
+              <input type="radio" name={`${uid}-transport`} checked={transport === 'file'} onChange={() => { setTransport('file'); setFilePath(''); }} /> Sur ce poste
+            </label>
+            <label>
+              <input type="radio" name={`${uid}-transport`} checked={transport === 'webdav'} onChange={() => { setTransport('webdav'); setFilePath(''); }} /> Sur un serveur WebDAV (dont Nextcloud)
+            </label>
+          </div>
+          <p className="hint">
+            {transport === 'webdav'
+              ? 'Connecteur testé sur serveur simulé ; compatibilité avec votre serveur à vérifier par le test de connexion. Le fichier est lu et écrit par le réseau seulement à l’analyse et à l’application.'
+              : 'Aucun réseau ni compte.'}
+          </p>
+        </fieldset>
+      )}
+      {transport === 'file' ? (
+        <FormField label={kind === 'spreadsheet' ? 'Fichier d’échange (CSV ou Excel .xlsx)' : 'Fichier d’agenda (ICS)'} htmlFor={`${uid}-file`} required hint="Hors du dossier de l’espace. Un fichier n’appartient qu’à une connexion.">
+          <div className="connectors-file">
+            <input id={`${uid}-file`} value={filePath} onChange={(e) => setFilePath(e.target.value)} />
+            {kind === 'spreadsheet' && (
+              <Button onClick={() => void choose('open')}>Fichier existant…</Button>
+            )}
+            <Button onClick={() => void choose('save')}>Nouveau fichier…</Button>
+          </div>
+        </FormField>
+      ) : (
+        <>
+          <FormField
+            label={kind === 'spreadsheet' ? 'Adresse du fichier d’échange sur le serveur (.csv ou .xlsx)' : 'Adresse du fichier d’agenda sur le serveur (.ics)'}
+            htmlFor={`${uid}-url`}
+            required
+            hint="Adresse complète du fichier, par exemple https://serveur/remote.php/dav/files/nom/Projets/suivi.csv"
+          >
+            <input id={`${uid}-url`} value={filePath} onChange={(e) => setFilePath(e.target.value)} placeholder="https://…" />
+          </FormField>
+          <div className="connectors-grid">
+            <FormField label="Authentification" htmlFor={`${uid}-auth`}>
+              <select id={`${uid}-auth`} value={auth} onChange={(e) => setAuth(e.target.value as WebdavAuth)}>
+                <option value="basic">Identifiant et mot de passe d’application</option>
+                <option value="bearer">Jeton</option>
+                <option value="none">Aucune</option>
+              </select>
+            </FormField>
+            <FormField label="Délai maximal d’un échange (secondes)" htmlFor={`${uid}-timeout`} hint="De 1 à 600 ; par défaut 30. Couvre toute la réponse du serveur.">
+              <input id={`${uid}-timeout`} type="number" min={1} max={600} value={timeoutSeconds} onChange={(e) => setTimeoutSeconds(e.target.value)} />
+            </FormField>
+            {auth === 'basic' && (
+              <FormField label="Identifiant" htmlFor={`${uid}-user`} hint="Le mot de passe se saisit après la création ; il reste dans le coffre du poste.">
+                <input id={`${uid}-user`} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" />
+              </FormField>
+            )}
+          </div>
+          {(remoteInsecure || allowInsecure) && (
+            <label className="connectors-check">
+              <input type="checkbox" checked={allowInsecure} onChange={(e) => setAllowInsecure(e.target.checked)} /> Liaison non chiffrée (http) vers un autre poste acceptée
+            </label>
           )}
-          <Button onClick={() => void choose('save')}>Nouveau fichier…</Button>
-        </div>
-      </FormField>
+        </>
+      )}
 
       {kind === 'spreadsheet' && (
         <>

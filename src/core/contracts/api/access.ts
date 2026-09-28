@@ -146,6 +146,8 @@ export interface EffectivePermissions {
   target: { kind: 'workspace' } | { kind: 'project'; projectId: string; projectName: string };
   capabilities: EffectiveCapability[];
   counts: { always: number; granted: number; partial: number; denied: number };
+  /** Règles et limites du contrôle à lire avec l'aperçu (élévation de privilèges, listes, fichiers, écritures indirectes). */
+  notices: string[];
 }
 
 export interface AccessStatus {

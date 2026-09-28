@@ -12,6 +12,8 @@ import { extensionsFeature } from './extensions';
 import { connectorsFeature } from './connectors';
 import { accessFeature } from './access';
 import { providersFeature } from './providers';
+import { syncFeature } from './sync';
+import { recordingsFeature } from './recordings';
 import type { CockpitCard, FeatureModule, ProjectTab, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -24,7 +26,9 @@ export const FEATURES: FeatureModule[] = [
   importsFeature,
   connectorsFeature,
   providersFeature,
+  recordingsFeature,
   extensionsFeature,
+  syncFeature,
   accessFeature,
   historyFeature,
   backupFeature,

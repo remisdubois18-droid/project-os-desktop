@@ -38,10 +38,38 @@ export function isWithinDirectory(directory: string, target: string, opts: { str
 }
 
 /**
+ * Chemin de `target` relatif au dossier `directory`, sur les chemins réels, avec la même règle que
+ * `isWithinDirectory` (liens résolus, casse ignorée sous Windows, « ..x » n'est pas un parent) ; `null` si `target`
+ * est hors du dossier ; `''` pour le dossier lui-même. Séparateur `/` quelle que soit la plateforme. Demandé pour le
+ * contrôle d'accès des fichiers ouverts (revue de la relance 2 de K, R2-K-1 : aucune seconde règle).
+ * `platform` : pour les tests seulement.
+ */
+export function relativeWithin(directory: string, target: string, opts: { platform?: NodeJS.Platform } = {}): string | null {
+  const win = (opts.platform ?? process.platform) === 'win32';
+  const fold = (p: string) => (win ? p.toLowerCase() : p);
+  const rel = relative(fold(realPathOf(directory)), fold(realPathOf(target)));
+  if (rel === '') return '';
+  if (isAbsolute(rel) || rel === '..' || rel.startsWith(`..${sep}`)) return null;
+  return rel.split(sep).join('/');
+}
+
+/**
  * Chemin complet exigé pour un fichier choisi par l'utilisateur (CH-29 : règle unique des packs de méthode et des
  * extensions) ; `example` illustre le chemin attendu dans le message (ex. `C:\\Dossier\\methode.json`).
  */
 export function requireAbsolute(path: string, example: string): string {
   if (!isAbsolute(path)) throw new PosError('VALIDATION', `Indiquez le chemin complet du fichier (par exemple ${example}).`);
   return resolve(path);
+}
+
+/**
+ * Refus d'une destination d'écriture choisie par l'utilisateur qui se trouve dans un dossier géré par le logiciel
+ * (l'espace ouvert) : sauvegardes, exports et comptes rendus s'écrivent **hors** de l'espace ; sinon un export pourrait
+ * remplacer la base, une pièce jointe ou un document d'un autre projet (revue de la relance 3 de K, R3-K-2). Chemin
+ * réel (EC-32). Sans dossier (aucun espace ouvert), rien n'est refusé.
+ */
+export function refuseInsideDirectory(directory: string | null | undefined, target: string, what: string): void {
+  if (directory && isWithinDirectory(directory, target)) {
+    throw new PosError('VALIDATION', `${what} doit être situé(e) en dehors du dossier de l’espace ouvert.`, { path: target });
+  }
 }

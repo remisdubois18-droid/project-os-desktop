@@ -33,6 +33,47 @@ et N à côté).
 - Travaux de la coordination prêts, intégrés avec K : EC-43 (cible d'accès des identifiants des réunions ; test qui
   échoue sans le correctif) ; EC-45 (déclarations des formats de l'import et du journal ; branchement demandé à L).
 
+## Relances 2 (moment C ciblé, 2026-09-28)
+
+Têtes examinées : K `3125df3`, M `3ccf5bb`, N `2bbf24a` ; base de coordination `336c731`. L a poussé sa relance 2 plus
+tard (`7c0d97e`) : revue en cours, consignée à part.
+
+- Contrôle automatique `--chantier K|M|N` : aucun chevauchement nouveau trouvé par le script ; la revue de K en a
+  trouvé un (R2-K-1, ci-dessous), que le script ne peut pas voir (même règle réécrite dans un autre fichier).
+- Assemblage d'essai K+M+N avec les travaux de la coordination (`relativeWithin`, refus des permissions du
+  navigateur, figement des migrations de M et N) : `npm run verify` : 987 tests réussis (4 ignorés), 57 e2e réussis,
+  1 ignoré (parcours non root) ; parcours non root rejoué avec `ubuntu` : 2 réussis sur 2.
+
+| Chantier | Verdict de la revue | Bloquant | À corriger | Décision de la coordination |
+|---|---|---|---|---|
+| K | chevauchement à résoudre | **R2-K-1** : `relativeToWorkspace` réécrit `TECH.chemin-dans-dossier` avec un comportement différent (`<espace>/..x/…` classé hors de l'espace) | R2-K-2 (régression : historique vide d'un objet lisible pour une lecture limitée), R2-K-3 (Windows, formes alternatives de chemin), R2-K-4 (renommage plus restrictif que la décision (a)), R2-K-5 (chemin source d'un fichier copié non contrôlé) | **Non intégré** ; aide commune `relativeWithin` ajoutée par la coordination (`58eb7e5`) ; relance 3 (LIV-20260928-1055-K) |
+| M | R1-M-1 et R1-M-2 corrigés et démontrés ; aucun chevauchement | aucun | aucun ; mineurs R2-M-1 à R2-M-7 | **Intégré** (fusion `e716b89`, ADR-0016, CH-36 résolu) |
+| N | aucun chevauchement ; isolation sans régression | aucun | R2-N-1 (une première signature reprend les accords sans reconfirmation) | **Non intégré** ; interprétation de R-29 (décision déléguée) : accords gardés seulement si la version en service est signée valide avec la même empreinte de clé ; réinstallation d'un paquet identique : accords gardés ; relance 3 (LIV-20260928-1100-N) |
+
+- Intégration de M sur l'assemblage (fusion `e716b89`, refus des permissions du navigateur, migrations de M figées) :
+  `npm run verify` : 86 fichiers de tests, 922 tests réussis (4 ignorés), 55 e2e réussis (dont
+  `permissions.spec.ts`), contrôle des chevauchements « aucun chevauchement trouvé » ; code 0. Parcours de recette
+  Windows du coffre des secrets ajouté (`VERIFICATION_WINDOWS.md` §7).
+
+## Relances 3 (moment C ciblé, 2026-09-28)
+
+- **K** (tête `9f89b97`) : revue indépendante `revues/2026-09-28-moment-C-relance3-K.md` : « K peut être intégré en
+  l'état », aucun chevauchement ; R2-K-1 (règle commune `relativeWithin`), R2-K-2, R2-K-4, R2-K-5 corrigés et prouvés
+  (un test échoue quand on annule chaque correction). **Intégré** (fusion `4c7b629`) avec EC-43 (cible d'accès des
+  identifiants du module Réunions, coordination) et le correctif de la coordination R3-K-2 (`refuseInsideDirectory` :
+  une destination d'export dans l'espace est refusée ; `imports.exportReport` pouvait remplacer `workspace.sqlite` par
+  une capacité de lecture ; défaut antérieur aux relances). `npm run verify` sur l'assemblage : 90 fichiers, 962 tests
+  réussis (4 ignorés), 55 e2e réussis ; après la correction de `copyFileAtomic` (A2c-1), `npm run check` : 965 tests
+  réussis. Suites confiées à la mission 2 de K : R3-K-1 (tests des fichiers sources de 13 méthodes), mineurs R3-K-3 à
+  R3-K-6.
+- **L** (relance 2, tête `7c0d97e`) : revue `revues/2026-09-28-moment-C-relance2-L.md` : « à corriger avant
+  intégration » (R2-L-1 : refus du retrait limité à une liste de parties ; aucun chevauchement, CH-37 constaté
+  corrigé) ; relance 3 courte.
+- **N** (relance 3, tête `e9030c8`) : revue `revues/2026-09-28-moment-C-relance3-N.md` : « à corriger avant
+  intégration » ; R2-N-1 à R2-N-7 corrigés et prouvés ; aucun chevauchement ; isolation sans régression ; parcours non
+  root réussi ; **R3-N-1** : des accords donnés à une version non signée sont repris par un détour (version sans code
+  signée par une clé neuve, puis code signé par la même clé) ; relance 4 courte (correctif esquissé de deux lignes).
+
 ## Non vérifié
 
 Windows et macOS ; `safeStorage` réel ; serveurs WebDAV et API de fournisseurs réels ; ouverture réelle des formats ;

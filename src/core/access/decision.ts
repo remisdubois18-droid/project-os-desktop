@@ -231,7 +231,7 @@ export function decide(input: DecideInput): Decision {
     else failedRules.push(`règle du rôle « ${g.roleName} » non remplie : ${res.reasons.join(' ; ')}`);
   }
   // Liste de l'espace utile à tous : accordée par une permission sur n'importe quelle portée.
-  if (accepted.length === 0 && rule.anyScope && target.projectId === null && grants.length > 0) accepted.push(...grants.filter((g) => !g.rule));
+  if (accepted.length === 0 && rule.anyScope && target.projectId === null && !target.unresolved && grants.length > 0) accepted.push(...grants.filter((g) => !g.rule));
   if (accepted.length > 0) {
     return {
       allowed: true,

@@ -14,7 +14,7 @@ import { validateMethodDefinition } from '../../../core/domain/method-validation
 import { METHOD_PACK_MAX_BYTES, buildPack, parsePack, serializePack, type ParsedPack } from '../../../core/studio/pack';
 import { simulateMethod } from '../../../core/studio/simulation';
 import { checksumOf } from '../../util/hash';
-import { requireAbsolute } from '../../util/paths';
+import { refuseInsideDirectory, requireAbsolute } from '../../util/paths';
 import type { WorkspaceSession } from '../../workspace/session';
 
 /** Chemin donné en exemple quand un chemin complet est attendu. */
@@ -30,6 +30,8 @@ export function exportPack(
     throw new PosError('VALIDATION', 'Seule une version publiée peut être exportée : publiez d’abord ce brouillon.');
   }
   const path = requireAbsolute(params.path, PACK_PATH_EXAMPLE);
+  // Jamais dans l'espace : un paquet exporté ne remplace ni la base ni un fichier d'un projet (R3-K-2).
+  refuseInsideDirectory(s.info.directory, path, 'Le paquet de méthode exporté');
   const forArchive = params.forArchive === undefined ? null : requireAbsolute(params.forArchive, PACK_PATH_EXAMPLE);
   if (!existsSync(dirname(path)) || !statSync(dirname(path)).isDirectory()) {
     throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${dirname(path)}`);

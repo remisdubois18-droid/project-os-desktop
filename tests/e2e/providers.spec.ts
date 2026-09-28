@@ -1,0 +1,124 @@
+/**
+ * Chantier M — parcours réel des fournisseurs et d'un assistant dans l'application assemblée (UC-40, UC-41), contre
+ * un serveur simulé local (aucun identifiant réel, aucun réseau extérieur) : section « Fournisseurs » → fournisseur
+ * « conçu » non configurable → réglage d'un point d'accès local (Ollama, protocole compatible OpenAI) → test de
+ * connexion (liste des modèles lue, puis modèle choisi) → activation après accord explicite sur les données envoyées →
+ * onglet de projet « Assistants » → aperçu exact des données envoyées → envoi → propositions à valider (aucun objet
+ * créé) → validation humaine de l'une, rejet de l'autre → relance : connexion activée et envois conservés.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
+import { launch, sandbox, shot } from './app';
+
+async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+
+test('fournisseur local simulé : test, activation consentie, assistant, propositions validées par un humain, relance', async () => {
+  const server = await startSimulatedAssistantServer();
+  const s = sandbox();
+  try {
+    let { app, page } = await launch(s);
+    await page.getByLabel('Nom de l’espace').fill('Espace assistants');
+    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace assistants'));
+    await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace assistants');
+    const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
+
+    // Sans assistant activé : pas d'onglet « Assistants » (le produit est complet sans IA).
+    await page.getByRole('button', { name: 'Projets', exact: true }).click();
+    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Refonte intranet' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Assistants', exact: true })).toHaveCount(0);
+
+    // 1. Section « Fournisseurs » : états affichés ; un fournisseur conçu n'est pas configurable.
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Fournisseurs', exact: true })).toBeVisible();
+    await expect(page.locator('[data-provider="transcription-local"]')).toContainText('conçu');
+    await expect(page.locator('[data-provider="transcription-local"]').getByRole('button')).toHaveCount(0);
+    await expect(page.locator('tr[data-provider="openai"]')).toContainText('testé sur serveur simulé');
+    await expect(page.locator('tr[data-connector-catalog="webdav"]')).toContainText('testé sur serveur simulé');
+    await expect(page.locator('tr[data-connector-catalog="caldav"]')).toContainText('conçu');
+    await shot(page, 'm01-fournisseurs');
+
+    // 2. Réglage d'Ollama (local) vers le serveur simulé ; test sans modèle : liste lue, modèle à choisir.
+    await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Adresse du point d’accès').fill(server.base.openai);
+    await dialog.getByRole('button', { name: 'Tester la connexion' }).click();
+    await expect(dialog.locator('[data-test-ok="non"]')).toContainText('2 modèle(s) lu(s)');
+    await expect(dialog.locator('[data-test-ok="non"]')).toContainText('Choisissez un modèle');
+    await dialog.getByLabel('Modèle', { exact: true }).fill('modele-simule-a');
+    await dialog.getByRole('button', { name: 'Tester la connexion' }).click();
+    await expect(dialog.locator('[data-test-ok="oui"]')).toContainText('Réponse reçue du modèle');
+    // Matrice des capacités : texte mesuré par le test, le reste inconnu (jamais supposé).
+    await expect(dialog.getByRole('table', { name: 'Capacités du modèle modele-simule-a' })).toContainText('oui (mesuré par un test)');
+    await expect(dialog.getByRole('table', { name: 'Capacités du modèle modele-simule-a' })).toContainText('inconnu');
+    await dialog.getByRole('button', { name: 'Fermer', exact: true }).last().click();
+
+    // 3. Activation : données envoyées et destination affichées ; accord explicite obligatoire.
+    const row = page.locator('tr[data-provider-config="Ollama (local)"]');
+    await expect(row).toContainText('Désactivée');
+    await expect(row).toContainText('ce poste');
+    await row.getByRole('button', { name: 'Activer…' }).click();
+    const consent = page.getByRole('dialog');
+    await expect(consent).toContainText('le texte du compte rendu que vous saisissez ou collez');
+    await expect(consent.getByRole('button', { name: 'Activer', exact: true })).toBeDisabled();
+    await consent.getByLabel('J’accepte que ces données soient envoyées à cette destination.').check();
+    await consent.getByRole('button', { name: 'Activer', exact: true }).click();
+    await expect(row).toContainText('Activée');
+
+    // 4. Onglet de projet « Assistants » : aperçu exact, envoi, propositions à valider.
+    await page.getByRole('button', { name: 'Projets', exact: true }).click();
+    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+    await page.getByLabel('Compte rendu (texte envoyé)').fill('Comité du lundi : Alice envoie le compte rendu avant le 5 octobre.');
+    await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
+    const preview = page.getByLabel('Données envoyées');
+    await expect(preview).toContainText('ce poste (127.0.0.1');
+    await preview.getByText('Contenu exact de la requête').click();
+    await expect(preview.locator('pre')).toContainText('Alice envoie le compte rendu avant le 5 octobre.');
+    const sent = server.requests.length;
+    await shot(page, 'm02-apercu');
+    await preview.getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();
+    await expect(page.getByRole('status').filter({ hasText: '2 proposition(s) à valider.' })).toContainText('Aucun objet n’a été créé.');
+    expect(server.requests.length).toBe(sent + 1);
+    const items = await api<{ title: string }[]>(page, 'items.list', { projectId: project.id });
+    expect(items.map((i) => i.title)).not.toContain('Envoyer le compte rendu aux participants');
+
+    // 5. Validation humaine : l'une devient un objet (provenance « proposition », source assistant), l'autre est rejetée.
+    const first = page.locator('[data-proposal="Envoyer le compte rendu aux participants"]');
+    await expect(first).toContainText('Responsable : Alice');
+    await first.getByRole('button', { name: 'Valider' }).click();
+    await page.locator('[data-proposal="Préparer le budget révisé"]').getByRole('button', { name: 'Rejeter' }).click();
+    await expect(page.getByText('Aucune proposition en attente.')).toBeVisible();
+    const after = await api<{ title: string; origin: { kind: string; sourceKind?: string; validatedBy?: string } }[]>(page, 'items.list', { projectId: project.id });
+    const created = after.find((i) => i.title === 'Envoyer le compte rendu aux participants')!;
+    expect(created.origin).toMatchObject({ kind: 'proposal', sourceKind: 'ai', validatedBy: 'Camille Test' });
+    expect(after.map((i) => i.title)).not.toContain('Préparer le budget révisé');
+    await shot(page, 'm03-propositions');
+
+    // 6. Relance : connexion toujours activée, envoi conservé.
+    await app.close();
+    ({ app, page } = await launch(s));
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace assistants');
+    await page.getByRole('button', { name: 'Projets', exact: true }).click();
+    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await page.getByRole('tab', { name: 'Assistants', exact: true }).click();
+    await expect(page.getByRole('table')).toContainText('2 proposition(s)');
+    await app.close();
+  } finally {
+    await server.close();
+  }
+});
