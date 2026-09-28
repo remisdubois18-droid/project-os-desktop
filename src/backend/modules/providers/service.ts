@@ -239,7 +239,7 @@ export class ProviderService {
   }
 
   /** Conditions d'activation non remplies, lisibles. */
-  private blockers(r: ConfigRow, d: ProviderDescriptor, o: ProviderOptions, lastTest: ProviderTestResult | null): string[] {
+  private blockers(r: ConfigRow, d: ProviderDescriptor, o: ProviderOptions, lastTest: ProviderTestResult | null, key: BoundSecret = this.keyOf(r)): string[] {
     const out: string[] = [];
     if (r.archived_at) return ['Cette connexion est retirée.'];
     const reason = notActivatableReason(d.label, d.status);
@@ -248,7 +248,6 @@ export class ProviderService {
     else out.push(...checkEndpoint(r.base_url, o.allowInsecure ?? false).problems);
     if (!r.model) out.push('Choisissez ou saisissez un modèle.');
     if (d.requires.includes('apiVersion') && !o.apiVersion) out.push('Saisissez la version d’API (aucune valeur n’est supposée).');
-    const key = this.keyOf(r);
     if (key.state === 'other-address') out.push('Clé à ressaisir : celle de ce poste a été saisie pour une autre adresse.');
     else if (d.auth === 'api-key' && key.state !== 'ok') out.push('Enregistrez la clé du fournisseur (coffre du poste).');
     if (!lastTest || !lastTest.ok || !lastTest.current) out.push('Lancez un test de connexion réussi sur ce réglage (adresse et modèle actuels).');
@@ -260,6 +259,8 @@ export class ProviderService {
     const o = this.options(r);
     const endpoint = r.base_url ? checkEndpoint(r.base_url, o.allowInsecure ?? false) : null;
     const lastTest = this.lastTest(r);
+    // Une seule lecture déchiffrée du coffre par réglage affiché (R2-M-7).
+    const key = this.keyOf(r);
     return {
       id: r.id,
       providerId: d.id,
@@ -273,13 +274,13 @@ export class ProviderService {
       options: o,
       destination: endpoint ? destinationLabel(endpoint) : 'adresse à saisir',
       sendsOutside: endpoint ? !endpoint.loopback : true,
-      hasKey: this.hasKey(r),
-      keyToReEnter: this.keyOf(r).state === 'other-address',
+      hasKey: key.state === 'ok',
+      keyToReEnter: key.state === 'other-address',
       vaultAvailable: this.secrets.available(),
       enabled: r.enabled === 1,
       consent: parseJson(r.consent ?? 'null', null),
       lastTest,
-      activationBlockers: this.blockers(r, d, o, lastTest),
+      activationBlockers: this.blockers(r, d, o, lastTest, key),
       rev: Number(r.rev),
       createdAt: r.created_at,
       createdBy: r.created_by,
