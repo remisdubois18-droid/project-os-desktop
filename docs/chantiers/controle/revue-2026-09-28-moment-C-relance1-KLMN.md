@@ -88,6 +88,59 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   parcours de l'hôte isolé rejoué avec l'utilisateur non root `ubuntu` (N-3) sur `ce4dced` : 2 réussis sur 2 (bac à
   sable réellement actif).
 
+- **L** (relance 4, tête `3639216`) : revue `revues/2026-09-28-moment-C-relance4-L.md` : « L peut être intégré en
+  l'état » ; R3-L-1 corrigé (détection et retrait sur toute partie lisible ; exemption des seules parties illisibles, en
+  ODF, casse exacte), chaque correction prouvée par mutation ; 190 bibliothèques Basic réelles sans faux constat ;
+  **intégré** (fusion `04c80c2`) ; CH-37 résolu ; L-5 répondue (REP-20260928-1300-L-5) ; mineur R4-L-1 confié à la
+  mission 2.
+
+## Missions 2 (moment C)
+
+- **M** (mission 2, tête `27bc3ff`) : revue `revues/2026-09-28-moment-C-mission2-M.md` : « à corriger avant
+  intégration » ; rien n'est enregistré ni envoyé sans accord (jetons d'accord refusés en rejeu, pour un autre
+  enregistrement, une autre réunion, un autre moteur, après expiration) ; aucun chevauchement ; `npm run verify` vert
+  (986 tests, 56 e2e). À corriger : M2-M-1 (transcription effacée encore lisible dans la base : **effacement sécurisé
+  activé par la coordination**), M2-M-2 (accord retiré pendant la copie d'un import), M2-M-3 (types de transcription
+  redéclarés, D2-7), M2-M-4 (demande M-5 incomplète : `providers.transcribe`, fichier source de `importAudio`).
+  Décisions de la coordination : D2-10 révisée (M intégré avec la règle par défaut, précisions de K ensuite) ; envoi
+  refusé après le retrait de l'accord d'enregistrement (suite de R-31, révisable). Relance 1 de la mission 2.
+- **K** (mission 2, tête `d5b96ea`) : revue `revues/2026-09-28-moment-C-mission2-K.md` : « à corriger avant
+  intégration » ; **bloquant M2-K-1** (régression de la correction R3-K-3 : une lecture quelconque servait de preuve de
+  lecture d'un fichier source ; copie d'un document non lisible ou de `workspace.sqlite`) ; M2-K-2 (jeton en clair si la
+  liaison non chiffrée est cochée : **HTTPS toujours exigé hors de la boucle locale**, décision de la coordination) ;
+  M2-K-3 (test fragile au nombre de méthodes) ; précisions de N à ajouter, celles de M après l'intégration de M ;
+  réponses K-8 à K-10 ; relance 1 de la mission 2. Le reste est vérifié sans constat (horodatage, aucun identifiant de
+  poste, jeton absent de l'espace et des sauvegardes, fonctions de M réutilisées).
+
+- **M** (relance 1 de la mission 2, tête `1072359`) : revue `revues/2026-09-28-moment-C-mission2r1-M.md` : M2-M-1 à
+  M2-M-12 traités (8 mutations sur 10 détectées ; essais E1 à E12 conformes) ; aucun chevauchement ; fusion avec
+  l'assemblage et K sans conflit (le test de K ne compte plus de total) ; à corriger : **M2R1-M-1** (retrait pendant
+  une extraction en plusieurs parties : les parties restantes partaient) ; décisions de la coordination : résultat reçu
+  après le retrait non conservé (suite de R-31) ; `providers.transcribe` et `recordings.redeemSendConsent` toujours
+  permises, l'autorisation étant portée par le jeton à usage unique émis par `recordings.transcribe` (contrôlé à la
+  portée du projet) ; relance 2 de la mission 2.
+
+- **K** (relance 1 de la mission 2, tête `2d1838c`) : revue `revues/2026-09-28-moment-C-mission2r1-K.md` : « K peut être
+  intégré en l'état » ; bloquant M2-K-1 corrigé (U1, U2 refusés ; aucun autre contournement : type, objet, `@moi`,
+  historique, liens symboliques, casse) ; aucune méthode sous la règle par défaut (230) ; aucun chevauchement ;
+  `npm run verify` vert sur K et sur la fusion (1 087 tests, 58 e2e) ; fusion avec M sans conflit (`check` vert).
+  **Intégré** `367ac74` (migration `sync.0001_point` figée). Réserves pour la relance 2 : M2R1-K-1 (un compte à
+  permission d'espace sans lecture des projets voit nommé un projet masqué dans sa liste), M2R1-K-2 (`*.localhost`
+  jugé « ce poste » sur le nom : jeton en clair si le résolveur pointe ailleurs), M2R1-K-3 (message renvoyant à une
+  case retirée), M2R1-K-4 (5 corrections sans test). Décisions de la coordination (réversibles) : M2R1-K-1 (a),
+  « visible » = même règle que la liste des projets ; « Lire un objet » sur le projet suffit pour copier le fichier
+  d'un document ou une pièce jointe de réunion (lecture de l'élément ; la copie sort de l'espace) ; même faiblesse
+  `*.localhost` signalée à M (`endpoint.ts`).
+- **N** (mission 2, tête `b7dc725`) : revue `revues/2026-09-28-moment-C-mission2-N.md` : « à corriger avant
+  intégration » ; R4-N-1 à R4-N-3 corrigés ; lot X3 conforme sur l'essentiel (propositions de création seulement,
+  source fixée par le courtier, choix de fichier par `shell.chooseFile`, adresse contrôlée à la connexion, aucune
+  forme littérale ni changement DNS ne passe, aucun mandataire, plafond par `scopeContains`) ; aucun chevauchement ;
+  classification des adresses dans un seul fichier (`addresses.ts`, inscrit au registre). À corriger : **M2-N-1**
+  (sécurité : une mise à jour de même clé rend « local » un hôte accordé sans nouvel accord), M2-N-2 (e2e instable,
+  `verify` rouge une fois sur deux), M2-N-3 (modèle à partie illisible porteuse de métadonnées annoncé installable,
+  refusé ensuite ; P-9 avec L), M2-N-4 (la durée maximale court pendant le choix de fichier). Libellé « extension » des
+  propositions ajouté par la coordination. Relance 1 de la mission 2.
+
 ## Non vérifié
 
 Windows et macOS ; `safeStorage` réel ; serveurs WebDAV et API de fournisseurs réels ; ouverture réelle des formats ;

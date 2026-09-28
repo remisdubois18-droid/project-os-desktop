@@ -153,7 +153,13 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 
 ## ADR-0012 — Synchronisation : journal d'opérations propre au produit (chantier K, ADR-K3)
 
-- Date : 2026-09-28 · Statut : **Proposée** (conception seulement, lots C3 à C5). Détail : fiche K, ADR-K3.
+- Date : 2026-09-28 · Statut : **Acceptée en partie** : squelette intégré le 2026-09-28 (`367ac74`, mission 2 de K) ;
+  réplication (lots C3 à C5) non faite. Détail : fiche K, ADR-K3.
+- Mise à jour du 2026-09-28 (mission 2 de K) : capture de l'appel d'API validé à `record()`, rejoué par le dispatcher
+  sous le compte auteur (les jeux de modifications SQLite sont écartés : ils contournent les transitions et le contrôle
+  d'accès, K-9) ; horodatage logique hybride dans `src/core/sync/` ; point dans un processus séparé
+  (`src/backend/sync-server/`), jeton de 24 caractères au moins dans le coffre du poste ; **HTTPS toujours exigé hors de
+  la boucle locale** (décision de la coordination, M2-K-2) ; aucun identifiant de poste créé (proposition EC-46).
 - Recommandation : journal d'opérations dérivé de l'historique, horodatage logique hybride, revalidation par
   l'autorité avec les mêmes services et la même décision d'accès, conflits présentés et arbitrés ; tables propres au
   poste jamais répliquées. Bibliothèques de réplication évaluées sur le papier, aucune adoptée (licences à vérifier).

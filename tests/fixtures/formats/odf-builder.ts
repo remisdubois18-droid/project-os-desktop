@@ -75,12 +75,16 @@ export function stylesXml(header = 'Référence {{reference}}', footer = 'Page d
   );
 }
 
-/** Métadonnées identifiantes (auteur, dernier auteur, imprimé par, modèle d'origine, propriété personnalisée). */
-export const IDENTIFYING_META =
-  `${DECL}<office:document-meta ${NS} office:version="1.3"><office:meta><meta:generator>LibreOffice/7.6</meta:generator>` +
-  '<meta:initial-creator>Camille Martin</meta:initial-creator><dc:creator>Dominique Durand</dc:creator><meta:printed-by>Alex Petit</meta:printed-by>' +
-  '<meta:template xlink:type="simple" xlink:actuate="onRequest" xlink:title="Modèle Exemple SA" xlink:href="../modeles/exemple.ott"/>' +
-  '<meta:user-defined meta:name="Service">Direction exemple</meta:user-defined><meta:editing-cycles>3</meta:editing-cycles></office:meta></office:document-meta>';
+/** Métadonnées identifiantes (auteur, dernier auteur, imprimé par, propriété personnalisée) ; `template` : modèle attaché. */
+export function identifyingMeta(template = false): string {
+  return (
+    `${DECL}<office:document-meta ${NS} office:version="1.3"><office:meta><meta:generator>LibreOffice/7.6</meta:generator>` +
+    '<meta:initial-creator>Camille Martin</meta:initial-creator><dc:creator>Dominique Durand</dc:creator><meta:printed-by>Alex Petit</meta:printed-by>' +
+    (template ? '<meta:template xlink:type="simple" xlink:actuate="onRequest" xlink:title="Modèle Exemple SA" xlink:href="../modeles/exemple.ott"/>' : '') +
+    '<meta:user-defined meta:name="Service">Direction exemple</meta:user-defined><meta:editing-cycles>3</meta:editing-cycles></office:meta></office:document-meta>'
+  );
+}
+export const IDENTIFYING_META = identifyingMeta();
 
 export const NEUTRAL_META = `${DECL}<office:document-meta ${NS} office:version="1.3"><office:meta><meta:generator>LibreOffice/7.6</meta:generator></office:meta></office:document-meta>`;
 

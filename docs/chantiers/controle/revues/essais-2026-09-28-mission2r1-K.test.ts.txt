@@ -1,0 +1,323 @@
+/**
+ * Essais V1 à V7 de la revue indépendante de la relance 1 de la mission 2 du chantier K (moment C, 2026-09-28),
+ * tête `2d1838c`. Les `expect` décrivent le comportement OBSERVÉ sur `2d1838c`, pas une exigence.
+ */
+import dns from 'node:dns';
+import { linkSync, mkdirSync, readdirSync, symlinkSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { networkInterfaces } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { AccessService, fileReaders } from '../../src/backend/modules/access/service';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import { relativeWithin } from '../../src/backend/util/paths';
+import type { AccessPermission } from '../../src/core/contracts/api/access';
+import { PosError } from '../../src/core/contracts/errors';
+import { resolveTarget } from '../../src/core/access/targets';
+import { testEnv, type TestEnv } from '../helpers/backend';
+import { documentsSimpleMethod } from '../fixtures/example-methods';
+import { p as para, writeDocx } from '../fixtures/documents/docx-builder';
+
+let env: TestEnv;
+let apps: BackendApp[] = [];
+afterEach(() => {
+  for (const a of apps) a.dispose();
+  apps = [];
+  env?.cleanup();
+});
+
+const WS = { kind: 'workspace' } as const;
+const cap = (method: string, scope: AccessPermission['scope'] = WS, rule?: AccessPermission['rule']): AccessPermission => ({
+  grant: { kind: 'capability', method },
+  scope,
+  ...(rule ? { rule } : {}),
+});
+const READS: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: WS };
+const WRITES: AccessPermission = { grant: { kind: 'nature', nature: 'write' }, scope: WS };
+
+async function code(p: Promise<unknown>): Promise<string> {
+  try {
+    await p;
+    return 'OK';
+  } catch (e) {
+    return (e as PosError).code;
+  }
+}
+async function failure(p: Promise<unknown>): Promise<PosError | null> {
+  try {
+    await p;
+    return null;
+  } catch (e) {
+    return e as PosError;
+  }
+}
+
+async function setup() {
+  env = testEnv();
+  const app = new BackendApp({
+    settingsDir: env.settingsDir,
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: env.workspacesDir,
+    defaultUserName: 'Testeur',
+    modules: BACKEND_MODULES,
+  });
+  apps.push(app);
+  const dir = join(env.workspacesDir, 'ws');
+  await app.call('workspace.create', { directory: dir, name: 'Équipe' });
+  await app.call('methods.importDefinition', { definition: documentsSimpleMethod() });
+  const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_documents' });
+  const beta = await app.call('projects.create', { name: 'Bêta', methodKey: 'exemple.simple_documents' });
+  const src = writeDocx(join(env.root, 'secret.docx'), para('Contenu secret de Bêta'));
+  const d1 = await app.call('documents.importFile', { projectId: beta.id, typeKey: 'document', sourcePath: src, title: 'Secret B' });
+  const d2 = await app.call('documents.importFile', { projectId: beta.id, typeKey: 'document', sourcePath: src, title: 'Moé' });
+  const mA = await app.call('meetings.schedule', { projectId: alpha.id, title: 'Copil A', date: '2026-10-10' });
+  const mB = await app.call('meetings.schedule', { projectId: beta.id, title: 'Copil B', date: '2026-10-10' });
+  await app.call('meetings.addAttachment', { meetingId: mB.meeting.id, sourcePath: src });
+  const attB = (await app.call('meetings.get', { meetingId: mB.meeting.id })).attachments[0]!.absolutePath;
+  const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+  const account = async (name: string, grants: { permissions: AccessPermission[]; scope: { kind: 'workspace' } | { kind: 'project'; projectId: string } }[]) => {
+    await app.call('access.selectAccount', { accountId: owner.id });
+    const acc = await app.call('access.createAccount', { name });
+    for (const [i, g] of grants.entries()) {
+      const role = await app.call('access.createRole', { name: `Rôle ${i + 1} de ${name}`, permissions: g.permissions });
+      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: g.scope });
+    }
+    await app.call('access.selectAccount', { accountId: acc.id });
+    return acc;
+  };
+  const asOwner = () => app.call('access.selectAccount', { accountId: owner.id });
+  const f1 = d1.versions[0]!.absolutePath;
+  const f2 = d2.versions[0]!.absolutePath;
+  /** Copie d'un fichier dans une réunion d'Alpha (pièce jointe), puis dans un document d'Alpha (nouvelle version). */
+  const copy = (path: string) => code(app.call('meetings.addAttachment', { meetingId: mA.meeting.id, sourcePath: path }));
+  const AW = { permissions: [READS, WRITES], scope: { kind: 'project' as const, projectId: alpha.id } };
+  const onBeta = (permissions: AccessPermission[]) => ({ permissions, scope: { kind: 'project' as const, projectId: beta.id } });
+  return { app, dir, alpha, beta, d1, d2, f1, f2, attB, mA, mB, owner, account, asOwner, copy, AW, onBeta };
+}
+
+describe('revue M2R1 K — M2-K-1 : lectures qui ne couvrent pas le fichier', () => {
+  it('V1 : type, objet, règle « @moi », historique, autre module : refusés ; lecture réelle de l’élément : permise', async () => {
+    const s = await setup();
+    const typeAction = { kind: 'type' as const, typeKey: 'action' };
+    const typeDoc = { kind: 'type' as const, typeKey: 'document' };
+    const obj2 = { kind: 'object' as const, objectId: s.d2.item.id };
+    const mine = { op: 'eq', field: 'title', value: '@moi' } as const;
+    const cases: { name: string; beta: AccessPermission[]; path: string; label: string }[] = [
+      { name: 'T1', label: 'lectures du document limitées au type « action » (items.get, documents.get, pathToOpen, shell.openPath) → document', path: s.f1, beta: ['items.get', 'documents.get', 'documents.pathToOpen', 'shell.openPath'].map((m) => cap(m, typeAction)) },
+      { name: 'T2', label: 'documents.get limité au type « document » → document (témoin permis)', path: s.f1, beta: [cap('documents.get', typeDoc)] },
+      { name: 'T3', label: 'documents.get limité à l’objet d2 → fichier de d1', path: s.f1, beta: [cap('documents.get', obj2)] },
+      { name: 'T4', label: 'documents.get limité à l’objet d2 → fichier de d2 (témoin permis)', path: s.f2, beta: [cap('documents.get', obj2)] },
+      { name: 'Moé', label: 'items.get si titre = @moi (compte « Moé ») → fichier de d1 « Secret B »', path: s.f1, beta: [cap('items.get', WS, mine)] },
+      { name: 'Moé2', label: 'items.get si titre = @moi → fichier de d2 « Moé » (témoin : compte « Moé2 », refus attendu)', path: s.f2, beta: [cap('items.get', WS, mine)] },
+      { name: 'T6', label: 'lecture de l’historique et du journal (history.list, backup.auditQuery, auditExportCsv) → document', path: s.f1, beta: ['history.list', 'backup.auditQuery', 'backup.auditExportCsv'].map((m) => cap(m)) },
+      { name: 'T7', label: 'lectures d’autres modules (meetings.get, imports.get, connectors.get, documents.list, documents.search, items.list, projects.get, documents.divergences) → document', path: s.f1, beta: ['meetings.get', 'imports.get', 'connectors.get', 'documents.list', 'documents.search', 'items.list', 'projects.get', 'documents.divergences'].map((m) => cap(m)) },
+      { name: 'T8', label: 'documents.get, pathToOpen (lecture des documents) → pièce jointe de réunion de Bêta', path: s.attB, beta: [cap('documents.get'), cap('documents.pathToOpen')] },
+      { name: 'T9', label: 'meetings.get → pièce jointe de réunion de Bêta (témoin permis)', path: s.attB, beta: [cap('meetings.get')] },
+      { name: 'T10', label: 'items.get sur Bêta (« Lire un objet ») → document (lecture de l’objet document)', path: s.f1, beta: [cap('items.get')] },
+      { name: 'T11', label: 'items.get sur Bêta → pièce jointe de réunion (la réunion est un objet)', path: s.attB, beta: [cap('items.get')] },
+    ];
+    const out: string[] = [];
+    const got: Record<string, string> = {};
+    for (const c of cases) {
+      await s.account(c.name, [s.AW, s.onBeta(c.beta)]);
+      const shellOpen = await code(s.app.call('shell.openPath', { path: c.path }));
+      const r = await s.copy(c.path);
+      got[c.name] = r;
+      out.push(`REVUE-M2R1-V1 ${c.name} ${c.label} : copie=${r} (shell.openPath direct=${shellOpen})`);
+    }
+    console.log(out.join('\n'));
+    expect(got).toEqual({ T1: 'FORBIDDEN', T2: 'OK', T3: 'FORBIDDEN', T4: 'OK', Moé: 'FORBIDDEN', Moé2: 'FORBIDDEN', T6: 'FORBIDDEN', T7: 'FORBIDDEN', T8: 'FORBIDDEN', T9: 'OK', T10: 'OK', T11: 'OK' });
+  });
+
+  it('V1b : règle « @moi » satisfaite (compte « Moé », document « Moé ») : copie permise', async () => {
+    const s = await setup();
+    await s.account('Moé', [s.AW, s.onBeta([cap('items.get', WS, { op: 'eq', field: 'title', value: '@moi' })])]);
+    const r = await s.copy(s.f2);
+    console.log(`REVUE-M2R1-V1b Moé → fichier du document « Moé » : ${r}`);
+    expect(r).toBe('OK');
+  });
+
+  it('V2 : fichiers de l’espace sans élément connu, dossiers, modèle de document', async () => {
+    const s = await setup();
+    // Modèle de document (fichier sous files/documents/modeles/<modèle>/), importé par le propriétaire.
+    const tpl = writeDocx(join(env.root, 'modele.docx'), para('Modèle {{titre}}'));
+    await s.app.call('documents.importTemplate', { sourcePath: tpl, name: 'Modèle' });
+    const mdir = join(s.dir, 'files', 'documents', 'modeles');
+    const tId = readdirSync(mdir)[0]!;
+    const tFile = join(mdir, tId, readdirSync(join(mdir, tId))[0]!);
+    await s.account('Noé', [s.AW, { permissions: [cap('projects.list')], scope: WS }]);
+    const r = {
+      base: await s.copy(join(s.dir, 'workspace.sqlite')),
+      manifeste: await s.copy(join(s.dir, 'project-os-workspace.json')),
+      verrou: await s.copy(join(s.dir, '.project-os.lock')),
+      modele: await s.copy(tFile),
+      scanDossierDocB: await code(s.app.call('imports.scanDocuments', { projectId: s.alpha.id, directory: dirname(s.f1) })),
+      scanEspace: await code(s.app.call('imports.scanDocuments', { projectId: s.alpha.id, directory: s.dir })),
+      scanFiles: await code(s.app.call('imports.scanDocuments', { projectId: s.alpha.id, directory: join(s.dir, 'files') })),
+      scanParent: await code(s.app.call('imports.scanDocuments', { projectId: s.alpha.id, directory: dirname(s.dir) })),
+    };
+    // Compte avec « Lire un document » sur tout l'espace (toutes les lectures de documents) : la base reste refusée.
+    await s.account('Dora', [s.AW, { permissions: [cap('documents.get'), cap('items.get'), cap('documents.pathToOpen')], scope: WS }]);
+    const dora = { base: await s.copy(join(s.dir, 'workspace.sqlite')), docB: await s.copy(s.f1) };
+    console.log(`REVUE-M2R1-V2 Noé ${JSON.stringify(r)}\nREVUE-M2R1-V2 Dora (lectures des documents sur tout l’espace) ${JSON.stringify(dora)} ; modèle : ${tFile.slice(s.dir.length)}`);
+    expect(r).toEqual({ base: 'FORBIDDEN', manifeste: 'FORBIDDEN', verrou: 'FORBIDDEN', modele: 'OK', scanDossierDocB: 'FORBIDDEN', scanEspace: 'FORBIDDEN', scanFiles: 'FORBIDDEN', scanParent: 'OK' });
+    expect(dora).toEqual({ base: 'FORBIDDEN', docB: 'OK' });
+  });
+
+  it('V3 : liens symboliques (fichier, dossier parent, dossier examiné) vers Bêta ; lien physique (limite écrite)', async () => {
+    const s = await setup();
+    await s.account('Mia', [s.AW, s.onBeta([cap('meetings.get')])]);
+    const out = join(env.root, 'dehors');
+    mkdirSync(out, { recursive: true });
+    symlinkSync(s.f1, join(out, 'lien.docx'));
+    symlinkSync(join(s.dir, 'files'), join(out, 'lien-files'));
+    symlinkSync(dirname(s.f1), join(out, 'lien-dossier'));
+    const viaParent = join(out, 'lien-files', s.f1.slice(join(s.dir, 'files').length + 1));
+    linkSync(s.f1, join(out, 'physique.docx'));
+    const r = {
+      lienFichier: await s.copy(join(out, 'lien.docx')),
+      lienParent: await s.copy(viaParent),
+      lienDossierScan: await code(s.app.call('imports.scanDocuments', { projectId: s.alpha.id, directory: join(out, 'lien-dossier') })),
+      lienImportVersion: await code(s.app.call('documents.importFile', { projectId: s.alpha.id, typeKey: 'document', sourcePath: join(out, 'lien.docx'), title: 'Copie' })),
+      lienPhysique: await s.copy(join(out, 'physique.docx')),
+    };
+    console.log(`REVUE-M2R1-V3 Mia ${JSON.stringify(r)}`);
+    expect(r).toEqual({ lienFichier: 'FORBIDDEN', lienParent: 'FORBIDDEN', lienDossierScan: 'FORBIDDEN', lienImportVersion: 'FORBIDDEN', lienPhysique: 'OK' });
+  });
+
+  it('V4 : casse sous Windows (relativeWithin, platform win32) : mêmes lectures, même cible', async () => {
+    const s = await setup();
+    const rel = s.f1.slice(s.dir.length);
+    const upper = s.dir + rel.toUpperCase();
+    const mixed = s.dir + rel.replace('files', 'FiLeS').replace('documents', 'DOCUMENTS');
+    const win = (p: string) => relativeWithin(s.dir, p, { platform: 'win32' });
+    const svc = new AccessService(s.app.currentSession!);
+    const lookup = { ...svc.lookup, relativeFile: win };
+    const rule = { kind: 'path' as const, param: 'path', outside: 'workspace' as const };
+    const t = (p: string) => resolveTarget(rule, { path: p }, lookup);
+    const res = {
+      relExact: win(s.f1),
+      relUpper: win(upper),
+      relMixed: win(mixed),
+      readersUpper: fileReaders(win(upper)),
+      targetUpper: t(upper).objectId === s.d1.item.id && t(upper).projectId === s.beta.id,
+      targetMixed: t(mixed).objectId === s.d1.item.id && t(mixed).projectId === s.beta.id,
+      linuxUpper: relativeWithin(s.dir, upper),
+    };
+    console.log(`REVUE-M2R1-V4 ${JSON.stringify(res)}`);
+    expect(res.readersUpper).toEqual(['items.get', 'documents.get', 'documents.pathToOpen', 'shell.openPath']);
+    expect([res.targetUpper, res.targetMixed]).toEqual([true, true]);
+  });
+});
+
+describe('revue M2R1 K — K-10 : projet invisible dans les refus', () => {
+  it('V5 : Bob (Alpha seulement) : ni nom ni identifiant de Bêta (message, détails, trace lisible) ; Noé (« Lister les projets » sur l’espace) : Bêta nommé alors que sa liste le masque', async () => {
+    const s = await setup();
+    await s.account('Bob', [s.AW]);
+    const e1 = (await failure(s.app.call('documents.get', { documentId: s.d1.item.id })))!;
+    const e2 = (await failure(s.app.call('meetings.addAttachment', { meetingId: s.mA.meeting.id, sourcePath: s.f1 })))!;
+    const e3 = (await failure(s.app.call('items.update', { id: s.d1.item.id, rev: 1, title: 'x' } as never)))!;
+    const e4 = (await failure(s.app.call('history.list', { entityId: 'documents.get' })))!;
+    const e5 = (await failure(s.app.call('history.list', { projectId: s.beta.id })))!;
+    const hist = await s.app.call('history.list', { projectId: s.alpha.id });
+    const leaks = (e: PosError | null) => (e ? [e.message, JSON.stringify(e.details ?? null)].join(' ').match(new RegExp(`Bêta|${s.beta.id}|${s.d1.item.id}`, 'g')) ?? [] : ['accepté']);
+    const bob = { e1: leaks(e1), e2: leaks(e2), e3: leaks(e3), e4: leaks(e4), e5: leaks(e5), histAlpha: JSON.stringify(hist).includes('Bêta') };
+    console.log(`REVUE-M2R1-V5 Bob fuites : ${JSON.stringify(bob)}\nREVUE-M2R1-V5 Bob e1 : ${e1.message} ${JSON.stringify(e1.details)}\nREVUE-M2R1-V5 Bob e4 : ${e4?.code} ${e4?.message}`);
+    await s.account('Noé', [s.AW, { permissions: [cap('projects.list')], scope: WS }]);
+    const list = (await s.app.call('projects.list')).map((p: { name: string }) => p.name);
+    const n1 = (await failure(s.app.call('documents.get', { documentId: s.d1.item.id })))!;
+    console.log(`REVUE-M2R1-V5 Noé projects.list=${JSON.stringify(list)} ; refus documents.get(d1) : ${n1.message} ${JSON.stringify(n1.details)}`);
+    expect(bob).toEqual({ e1: [], e2: [], e3: [], e4: [], e5: [], histAlpha: false });
+    expect(list).toEqual(['Alpha']);
+    expect(n1.message).toContain('Bêta');
+    expect(n1.details).toMatchObject({ projectId: s.beta.id, objectId: s.d1.item.id });
+  });
+});
+
+describe('revue M2R1 K — M2-K-2 : HTTPS toujours exigé hors de la boucle locale', () => {
+  it('V6 : accord retiré du contrat ; adresse http enregistrée avant la correction ; nom *.localhost résolu hors du poste', async () => {
+    const ip = Object.values(networkInterfaces())
+      .flat()
+      .find((i) => i && i.family === 'IPv4' && !i.internal)?.address;
+    if (!ip) return;
+    const seen: string[] = [];
+    const srv = createServer((req, res) => {
+      seen.push(`${req.method} ${req.url} ${String(req.headers.authorization)} host=${String(req.headers.host)}`);
+      const body = JSON.stringify({ protocol: 'project-os-sync/0', state: 'designed', time: Date.now() });
+      res.writeHead(200, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) });
+      res.end(body);
+    });
+    await new Promise<void>((r) => srv.listen(0, ip, () => r()));
+    const port = (srv.address() as AddressInfo).port;
+    const TOKEN = 'jeton-revue-m2r1-K-0123456789-abcdefghij';
+    try {
+      const s = await setup();
+      const url = `http://${ip}:${port}`;
+      const withFlag = await failure(s.app.call('sync.configure', { url, profile: 'serveur-local', allowInsecure: true } as never));
+      const plain = await failure(s.app.call('sync.configure', { url, profile: 'serveur-local' }));
+      // Adresse enregistrée avant la correction (accord coché) : simulée par une écriture directe dans la table du point.
+      s.app.currentSession!.db.run(`INSERT INTO sync_point (id, url, profile, updated_at, updated_by) VALUES ('point', ?, 'serveur-local', '2026-09-28T00:00:00Z', 'ancien')`, url);
+      await s.app.call('sync.setToken', { token: TOKEN });
+      const st = await s.app.call('sync.status');
+      const t = await s.app.call('sync.test');
+      const before = seen.length;
+      console.log(
+        `REVUE-M2R1-V6 accord : ${withFlag?.code} ${withFlag?.message} ; sans accord : ${plain?.code} ${plain?.message}\n` +
+          `REVUE-M2R1-V6 adresse ancienne : destination « ${st.point?.destination} » ; essai ${JSON.stringify(t)} ; reçu par le serveur http : ${JSON.stringify(seen)}`,
+      );
+      expect(withFlag?.code).toBe('VALIDATION');
+      expect(plain?.code).toBe('VALIDATION');
+      expect(t.ok).toBe(false);
+      expect(before).toBe(0);
+      // Nom en *.localhost : jugé « ce poste » sur le nom ; la résolution (DNS, fichier des hôtes) n'est pas contrôlée.
+      await s.app.call('sync.forget');
+      const named = await s.app.call('sync.configure', { url: `http://point-equipe.localhost:${port}`, profile: 'serveur-local' });
+      console.log(`REVUE-M2R1-V6 http://point-equipe.localhost accepté : destination « ${named.point?.destination} »`);
+      expect(named.point?.destination).toMatch(/^ce poste/);
+    } finally {
+      srv.close();
+    }
+  });
+
+  it('V7 : nom *.localhost que le résolveur du réseau fait pointer hors du poste : jeton envoyé en clair (résolution simulée par dns.lookup)', async () => {
+    const ip = Object.values(networkInterfaces())
+      .flat()
+      .find((i) => i && i.family === 'IPv4' && !i.internal)?.address;
+    if (!ip) return;
+    const seen: string[] = [];
+    const srv = createServer((req, res) => {
+      seen.push(`${req.method} ${req.url} ${String(req.headers.authorization)} reçu sur ${ip}`);
+      const body = JSON.stringify({ protocol: 'project-os-sync/0', state: 'designed', time: Date.now() });
+      res.writeHead(200, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) });
+      res.end(body);
+    });
+    await new Promise<void>((r) => srv.listen(0, ip, () => r()));
+    const port = (srv.address() as AddressInfo).port;
+    const TOKEN = 'jeton-revue-m2r1-K-0123456789-abcdefghij';
+    const orig = dns.lookup;
+    // Réponse d'un résolveur du réseau pour un nom en .localhost (glibc ne le traite pas comme spécial : ENOTFOUND ici).
+    (dns as { lookup: unknown }).lookup = (host: string, opts: unknown, cb?: unknown) => {
+      const done = (typeof opts === 'function' ? opts : cb) as (...a: unknown[]) => void;
+      const o = (typeof opts === 'object' && opts) || {};
+      if (String(host).endsWith('.localhost')) return (o as { all?: boolean }).all ? done(null, [{ address: ip, family: 4 }]) : done(null, ip, 4);
+      return (orig as (...a: unknown[]) => unknown).call(dns, host, opts, cb);
+    };
+    try {
+      const s = await setup();
+      const st = await s.app.call('sync.configure', { url: `http://point-equipe.localhost:${port}`, profile: 'serveur-local' });
+      await s.app.call('sync.setToken', { token: TOKEN });
+      const t = await s.app.call('sync.test');
+      console.log(`REVUE-M2R1-V7 destination « ${st.point?.destination} » ; essai ${JSON.stringify(t)} ; reçu en clair : ${JSON.stringify(seen)}`);
+      expect(t.ok).toBe(true);
+      expect(seen.some((x) => x.includes(`Bearer ${TOKEN}`))).toBe(true);
+    } finally {
+      (dns as { lookup: unknown }).lookup = orig;
+      srv.close();
+    }
+  });
+});

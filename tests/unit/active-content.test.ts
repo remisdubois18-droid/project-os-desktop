@@ -39,7 +39,7 @@ describe('contenu actif d’un DOCX (EC-31)', () => {
 
   it('document « prenant en charge les macros » renommé, image liée à distance', () => {
     const found = findActiveContent([
-      { name: '[Content_Types].xml', text: '<Types><Override ContentType="application/vnd.ms-word.document.macroEnabled.main+xml"/></Types>' },
+      { name: '[Content_Types].xml', text: '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override ContentType="application/vnd.ms-word.document.macroEnabled.main+xml"/></Types>' },
       { name: 'word/_rels/document.xml.rels', text: rels(`<Relationship Id="rId4" Type="${R}/image" Target="https://exemple.invalid/pixel.png" TargetMode="External"/>`) },
     ]);
     expect(found).toEqual([
@@ -48,3 +48,16 @@ describe('contenu actif d’un DOCX (EC-31)', () => {
     ]);
   });
 });
+
+describe('OOXML : relations et types sur le XML analysé (relance 2 de L, R1-L-9)', () => {
+  it('`TargetMode` écrit en entité, relations préfixées, déclaration de type PUBLIC : reconnus', () => {
+    const prefixed = `<?xml version="1.0"?>\n<r:Relationships xmlns:r="http://schemas.openxmlformats.org/package/2006/relationships"><r:Relationship Id="rId9" Type="${R}/attachedTemplate" Target="http://exemple.invalid/m.dotm" TargetMode="&#69;xternal"/></r:Relationships>`;
+    expect(findActiveContent([{ name: 'word/_rels/settings.xml.rels', text: prefixed }])).toEqual(['Ressource externe chargée à l’ouverture (modèle attaché : http://exemple.invalid/m.dotm).']);
+  });
+
+  it('relation dans un autre espace de noms : ignorée ; partie de relations illisible : signalée', () => {
+    expect(findActiveContent([{ name: 'x.rels', text: `<Relationships xmlns="urn:autre"><Relationship Type="${R}/image" Target="https://x" TargetMode="External"/></Relationships>` }])).toEqual([]);
+    expect(findActiveContent([{ name: 'word/_rels/document.xml.rels', text: '<Relationships' }])[0]).toMatch(/^Partie illisible \(word\/_rels\/document\.xml\.rels : /);
+  });
+});
+

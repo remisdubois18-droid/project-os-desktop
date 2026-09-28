@@ -6,6 +6,7 @@ import type { DocumentsApi } from '../../../core/contracts/api';
 import type { ModuleCell } from '../../../core/contracts/entities';
 import { DOCUMENT_REVIEW_COLUMN, documentReviewCell } from '../../../core/documents/columns';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { resolveDocumentsAccessTarget } from './access';
 import { documentsMigrations } from './migrations';
 import { DocumentService } from './service';
 
@@ -60,6 +61,8 @@ export const documentsModule: BackendModule = {
     }
     return out;
   },
+  // Contrôle d'accès (réponse K-3) : projet et objet d'un appel à partir des identifiants du module.
+  resolveAccessTarget: resolveDocumentsAccessTarget,
   migrations: documentsMigrations,
   createHandlers: createDocumentsHandlers,
 };
