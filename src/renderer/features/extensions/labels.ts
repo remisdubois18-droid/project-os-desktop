@@ -1,5 +1,14 @@
 /** Libellés de la section « Extensions » (UC-38). */
-import type { ContributionAction, ExtensionContributionKind, ExtensionFindingSeverity, ExtensionInstallMode, ExtensionState } from '../../../core/contracts/api/extensions';
+import type {
+  ContributionAction,
+  ExtensionContributionKind,
+  ExtensionFindingSeverity,
+  ExtensionInstallMode,
+  ExtensionRunOutcome,
+  ExtensionSignatureInfo,
+  ExtensionState,
+} from '../../../core/contracts/api/extensions';
+import { formatFingerprint } from '../../../core/extensions/signature';
 import { METHOD_STATUS_LABELS as COMMON_METHOD_STATUS_LABELS } from '../projects/method-choices';
 
 export const STATE_LABELS: Record<ExtensionState, string> = { active: 'Active', disabled: 'Désactivée', uninstalled: 'Désinstallée' };
@@ -23,4 +32,29 @@ export const FILE_FILTERS = [{ name: 'Extension Project OS', extensions: ['posex
 export function capabilitiesText(c: Record<ExtensionContributionKind, number>): string {
   const parts = [c.method ? `${c.method} méthode(s)` : '', c.template ? `${c.template} modèle(s)` : ''].filter(Boolean);
   return parts.join(', ') || 'aucune contribution';
+}
+
+/** Extensions à code (lot X2). */
+export const RUN_OUTCOME_LABELS: Record<ExtensionRunOutcome, string> = {
+  running: 'En cours',
+  completed: 'Terminée',
+  failed: 'Échouée',
+  stopped: 'Arrêtée',
+  limit: 'Arrêtée à une limite',
+  isolation_unavailable: 'Refusée : aucun environnement isolé vérifié',
+};
+export const RUN_OUTCOME_TONES: Record<ExtensionRunOutcome, string> = {
+  running: 'info',
+  completed: 'success',
+  failed: 'warning',
+  stopped: 'neutral',
+  limit: 'warning',
+  isolation_unavailable: 'warning',
+};
+
+/** Texte de la signature, pour l'inspection, la liste et le détail. */
+export function signatureText(s: ExtensionSignatureInfo): string {
+  if (s.status === 'valid') return `Signée par « ${s.publisher} » — clé ${formatFingerprint(s.fingerprint!)} (identité de la clé et intégrité vérifiées ; le nom est déclaré par l’éditeur)`;
+  if (s.status === 'invalid') return `Signature invalide : ${s.message}`;
+  return 'Non signée — non vérifiée (éditeur et intégrité non attestés)';
 }

@@ -252,10 +252,10 @@ relance 1.
 | M-2 | répondue | coordination | — | session_015EgUvDUdQDKJrC8snxCeFb | M · session_015EgUvDUdQDKJrC8snxCeFb · claude/chantier-m-fournisseurs · d8a187e | Portée des capacités `providers.*` et `connectors.*` (RC-03) | — | REP-20260928-0900-M-2 |
 | M-3 | traitée | coordination | — | session_015EgUvDUdQDKJrC8snxCeFb | M · session_015EgUvDUdQDKJrC8snxCeFb · claude/chantier-m-fournisseurs · d8a187e | Migrations nouvelles à figer à l’intégration (règle 11) | — | REP-20260928-0900-M-3 |
 | M-4 | traitée | coordination | — | session_015EgUvDUdQDKJrC8snxCeFb | M · session_015EgUvDUdQDKJrC8snxCeFb · claude/chantier-m-fournisseurs · d8a187e | Documentation partagée et recette Windows | — | REP-20260928-0900-M-4 |
-| N-1 | répondue | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · efb0cf6 | Brancher l’hôte isolé des extensions dans le processus principal | — | REP-20260928-0900-N-1 |
-| N-2 | répondue | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · efb0cf6 | Consigner les ADR N1 à N5 et mettre à jour la conception partagée | — | REP-20260928-0900-N-2 |
-| N-3 | répondue | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · efb0cf6 | Exécuter le parcours positif dans le Cloud avec un utilisateur non root | — | REP-20260928-0900-N-3 |
-| N-4 | répondue | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · bce729d | Reporter le contrat étendu du module Extensions et la migration `extensions.0002_code` | — | REP-20260928-0900-N-4 |
+| N-1 | traitée | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · efb0cf6 | Brancher l’hôte isolé des extensions dans le processus principal | — | REP-20260928-0900-N-1 |
+| N-2 | traitée | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · efb0cf6 | Consigner les ADR N1 à N5 et mettre à jour la conception partagée | — | REP-20260928-0900-N-2 |
+| N-3 | traitée | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · efb0cf6 | Exécuter le parcours positif dans le Cloud avec un utilisateur non root | — | REP-20260928-0900-N-3 |
+| N-4 | traitée | coordination | — | session_01PxEk2xhamsWWerisv9LeeM | N · session_01PxEk2xhamsWWerisv9LeeM · claude/chantier-n-extensions-code · bce729d | Reporter le contrat étendu du module Extensions et la migration `extensions.0002_code` | — | REP-20260928-0900-N-4 |
 
 ## Réponses récentes
 

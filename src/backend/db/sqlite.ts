@@ -50,6 +50,9 @@ export class SqliteDb implements Db {
       // simple à sauvegarder ; synchronous FULL privilégie la durabilité sur la vitesse.
       this.db.exec('PRAGMA journal_mode = DELETE');
       this.db.exec('PRAGMA synchronous = FULL');
+      // Effacement sécurisé : le contenu supprimé ou remplacé est écrasé par des zéros dans le fichier, et non laissé
+      // lisible dans les pages libérées (conservation appliquée, R-31 ; revue de la mission 2 de M, M2-M-1).
+      this.db.exec('PRAGMA secure_delete = ON');
     }
   }
 

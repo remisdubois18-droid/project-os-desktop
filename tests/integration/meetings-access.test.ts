@@ -47,7 +47,7 @@ describe('réunions : cible d’accès des identifiants du module (EC-43)', () =
   });
 
   it('compte limité au projet Alpha : points et participants d’Alpha permis, ceux de Bêta refusés, inconnu refusé', async () => {
-    const { app, alpha, a, b } = await setup();
+    const { app, alpha, beta, a, b } = await setup();
     const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
     const acc = await app.call('access.createAccount', { name: 'Ana' });
     const permissions: AccessPermission[] = [{ grant: { kind: 'group', group: 'meetings' }, scope: WS }];
@@ -59,13 +59,16 @@ describe('réunions : cible d’accès des identifiants du module (EC-43)', () =
     await app.call('meetings.moveAgendaPoint', { id: a.pointId, direction: 'up' });
     await app.call('meetings.removeParticipant', { id: a.participantId });
 
-    const e = await forbidden(app.call('meetings.updateAgendaPoint', { id: b.pointId, title: 'Non' }));
-    expect(e.message).toContain('Bêta');
+    await forbidden(app.call('meetings.updateAgendaPoint', { id: b.pointId, title: 'Non' }));
     await forbidden(app.call('meetings.removeParticipant', { id: b.participantId }));
     await forbidden(app.call('meetings.removeAgendaPoint', { id: '01990000-0000-7000-8000-00000000000c' }));
 
     // Le propriétaire (administrateur de l'espace) garde tout.
     await app.call('access.selectAccount', { accountId: owner.id });
+    // La cible résolue est le projet de la réunion (Bêta), pas l'espace : le refus est tracé dans l'historique de Bêta.
+    // (Preuve indépendante du texte du refus, qui peut masquer un projet invisible au compte : réponse K-10.)
+    const betaHistory = await app.call('history.list', { projectId: beta.id });
+    expect(betaHistory.some((ev) => ev.action === 'access.denied' && ev.entityId === 'meetings.updateAgendaPoint')).toBe(true);
     await app.call('meetings.removeAgendaPoint', { id: b.pointId });
   });
 });

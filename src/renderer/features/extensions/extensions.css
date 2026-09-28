@@ -5,3 +5,10 @@
 .extension-report h3 { margin-bottom: 4px; }
 .extension-findings { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
 .extension-sub { margin-left: 24px; }
+/* Extensions à code (lot X2). */
+.extension-code, .extension-consent { margin-top: 16px; }
+.extension-scope { display: flex; gap: 12px; flex-wrap: wrap; margin-left: 24px; }
+.extension-permission { margin: 8px 0; }
+.extension-unsigned { display: block; margin-top: 12px; }
+.extension-result { max-height: 320px; overflow: auto; background: var(--surface-2); padding: 8px; }
+.extensions .extension-policy { margin-top: 24px; padding: 12px; }

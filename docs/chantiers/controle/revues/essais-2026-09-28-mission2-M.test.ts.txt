@@ -1,0 +1,271 @@
+/**
+ * Essais de la revue indépendante (moment C) — chantier M, mission 2 (tête 27bc3ff).
+ * À copier dans tests/integration/zz-revue-m2.test.ts d'une copie de la branche, puis :
+ *   npx vitest run tests/integration/zz-revue-m2.test.ts
+ * Aucun fichier du dépôt n'est modifié ; la copie est supprimée ensuite.
+ *
+ * E1  rejeu d'un jeton déjà utilisé (après un envoi réussi)
+ * E2  jeton valable non utilisé : autre enregistrement (même réunion), autre réunion, autre moteur, expiré (16 min),
+ *     puis valable (14 min) accepté une fois et refusé au rejeu
+ * E3  envoi externe après le RETRAIT de l'accord d'enregistrement (comportement constaté)
+ * E4  retrait de l'accord pendant la copie d'un import (course)
+ * E5  conservation appliquée à une transcription : texte encore lisible dans le fichier de la base ?
+ * E6  nom de fichier long : extension perdue dans le nom conservé et envoyé au moteur
+ * E7  contenu non audio sous une extension audio : accepté
+ * E8  `consent: false` refusé par le schéma
+ */
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { PosError } from '../../src/core/contracts/errors';
+import { DEFAULT_REPLY, DEFAULT_TRANSCRIPT, startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
+
+const KEY = 'sk-transcription-SIMULEE-QXZW-0002';
+let server: SimulatedAssistantServer;
+let root: string;
+let app: BackendApp;
+let now: Date;
+let wsDir: string;
+let projectId: string;
+let meetingId: string;
+let audio: string;
+/** Appel d'origine (non intercepté). */
+let direct: (m: string, p?: unknown) => Promise<unknown>;
+/** Jetons vus passer vers `providers.transcribe` ; `failBefore` simule une panne AVANT la remise de l'audio. */
+let captured: string[];
+let failBefore: boolean;
+
+beforeAll(async () => {
+  server = await startSimulatedAssistantServer({ key: KEY });
+});
+afterAll(() => server.close());
+
+const NOTICE = { purpose: 'Compte rendu', controller: 'Direction', recipients: 'Comité', contact: 'projet@exemple.invalid', other: '' };
+
+beforeEach(async () => {
+  server.set({ mode: 'ok', key: KEY, transcript: DEFAULT_TRANSCRIPT, reply: DEFAULT_REPLY, echoKey: false });
+  server.uploads.length = 0;
+  root = mkdtempSync(join(tmpdir(), 'pos-revue-m2-'));
+  now = new Date('2026-10-01T09:00:00Z');
+  app = new BackendApp({
+    settingsDir: join(root, 'settings'),
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: join(root, 'ws'),
+    defaultUserName: 'Relecteur',
+    clock: () => now,
+    secrets: new MemorySecretStore(),
+  });
+  captured = [];
+  failBefore = false;
+  const orig = app.call.bind(app) as unknown as (m: string, p?: unknown) => Promise<unknown>;
+  direct = orig;
+  (app as unknown as { call: typeof orig }).call = async (m, p) => {
+    if (m === 'providers.transcribe' && p && typeof p === 'object' && 'consentToken' in p) {
+      captured.push((p as { consentToken: string }).consentToken);
+      if (failBefore) throw new PosError('CONFLICT', 'Panne simulée avant la remise de l’audio.');
+    }
+    return orig(m, p);
+  };
+  wsDir = join(root, 'ws', 'espace');
+  await app.call('workspace.create', { directory: wsDir, name: 'WS' });
+  projectId = (await app.call('projects.create', { name: 'Refonte', methodKey: 'builtin.simple' })).id;
+  meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-10-01' })).meeting.id;
+  mkdirSync(join(root, 'sources'));
+  audio = join(root, 'sources', 'comite.wav');
+  writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, 7)]));
+});
+afterEach(() => {
+  app.dispose();
+  rmSync(root, { recursive: true, force: true });
+});
+
+async function engine(model = 'modele-simule-a', label?: string) {
+  let c = await app.call('providers.create', { providerId: 'transcription-external', baseUrl: server.base.openai, model, ...(label ? { label } : {}) });
+  c = await app.call('providers.setKey', { id: c.id, key: KEY });
+  expect((await app.call('providers.test', { id: c.id })).ok).toBe(true);
+  c = await app.call('providers.get', { id: c.id });
+  return app.call('providers.enable', { id: c.id, rev: c.rev, consent: true });
+}
+
+async function grant(mId = meetingId) {
+  await app.call('recordings.setNotice', { notice: NOTICE });
+  return app.call('recordings.recordConsent', { meetingId: mId, decision: 'granted', participantsInformed: true });
+}
+
+async function send(recordingId: string, configId: string) {
+  const preview = await app.call('recordings.previewSend', { recordingId, configId });
+  return app.call('recordings.transcribe', { recordingId, configId, fingerprint: preview.fingerprint, consent: true });
+}
+
+const refused = { code: 'VALIDATION', message: expect.stringMatching(/Aucun accord d’envoi tracé/) };
+
+function filesUnder(dir: string): string[] {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? filesUnder(p) : [p];
+  });
+}
+
+describe('revue M2 — jeton d’accord d’envoi', () => {
+  it('E1 : rejeu d’un jeton déjà utilisé → refusé, rien envoyé', async () => {
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    await send(rec.id, e.id);
+    expect(server.uploads).toHaveLength(1);
+    expect(captured).toHaveLength(1);
+    const token = captured[0]!;
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+    await expect(direct('providers.transcribe', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject(refused);
+    await expect(direct('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject(refused);
+    expect(server.uploads).toHaveLength(1);
+  });
+
+  it('E2 : jeton valable non utilisé — autre enregistrement, autre réunion, autre moteur, expiré : refusés ; valable : une seule fois', async () => {
+    await grant();
+    const rec1 = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const rec2 = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const other = (await app.call('meetings.schedule', { projectId, title: 'Autre réunion', date: '2026-10-02' })).meeting.id;
+    await grant(other);
+    const rec3 = await app.call('recordings.importAudio', { meetingId: other, sourcePath: audio });
+    const e1 = await engine('modele-simule-a', 'Moteur 1');
+    const e2 = await engine('modele-simule-a', 'Moteur 2');
+    failBefore = true;
+    await expect(send(rec1.id, e1.id)).rejects.toMatchObject({ code: 'CONFLICT' });
+    failBefore = false;
+    const token = captured.at(-1)!;
+    expect(server.uploads).toHaveLength(0);
+    // Même jeton, autre enregistrement de la même réunion / d'une autre réunion / autre moteur : refus.
+    await expect(direct('providers.transcribe', { recordingId: rec2.id, configId: e1.id, consentToken: token })).rejects.toMatchObject(refused);
+    await expect(direct('providers.transcribe', { recordingId: rec3.id, configId: e1.id, consentToken: token })).rejects.toMatchObject(refused);
+    await expect(direct('providers.transcribe', { recordingId: rec1.id, configId: e2.id, consentToken: token })).rejects.toMatchObject(refused);
+    expect(server.uploads).toHaveLength(0);
+    // Expiration : 16 minutes après l'accord.
+    now = new Date('2026-10-01T09:16:00Z');
+    await expect(direct('providers.transcribe', { recordingId: rec1.id, configId: e1.id, consentToken: token })).rejects.toMatchObject(refused);
+    expect(server.uploads).toHaveLength(0);
+    // Nouveau jeton, utilisé 14 minutes après : accepté une fois, puis refusé.
+    failBefore = true;
+    await expect(send(rec1.id, e1.id)).rejects.toMatchObject({ code: 'CONFLICT' });
+    failBefore = false;
+    const token2 = captured.at(-1)!;
+    now = new Date('2026-10-01T09:30:00Z');
+    const out = (await direct('providers.transcribe', { recordingId: rec1.id, configId: e1.id, consentToken: token2 })) as { result: { text: string } };
+    expect(out.result.text).toBe(DEFAULT_TRANSCRIPT);
+    expect(server.uploads).toHaveLength(1);
+    await expect(direct('providers.transcribe', { recordingId: rec1.id, configId: e1.id, consentToken: token2 })).rejects.toMatchObject(refused);
+    expect(server.uploads).toHaveLength(1);
+    // Constat : l'envoi direct réussi par `providers.transcribe` n'a créé aucune transcription (le texte est rendu à l'appelant).
+    const st = await app.call('recordings.meeting', { meetingId });
+    expect(st.recordings.find((r) => r.id === rec1.id)!.transcripts).toHaveLength(0);
+  });
+
+  it('E8 : consent: false refusé par le schéma', async () => {
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    const preview = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
+    await expect(direct('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: preview.fingerprint, consent: false })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(server.uploads).toHaveLength(0);
+  });
+});
+
+describe('revue M2 — accord d’enregistrement', () => {
+  it('E3 : après le retrait de l’accord d’enregistrement, un envoi externe reste possible (constat)', async () => {
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    const e = await engine();
+    const t = await send(rec.id, e.id);
+    expect(t.text).toBe(DEFAULT_TRANSCRIPT);
+    expect(server.uploads).toHaveLength(1);
+  });
+
+  it('E4 : retrait de l’accord pendant la copie d’un import : l’import se termine quand même (constat)', async () => {
+    await grant();
+    const big = join(root, 'sources', 'long.wav');
+    writeFileSync(big, Buffer.alloc(48 * 1024 * 1024, 3));
+    let importDone = false;
+    const pImport = app.call('recordings.importAudio', { meetingId, sourcePath: big }).then((r) => ((importDone = true), r));
+    // Attendre que la copie ait commencé (fichier temporaire présent), puis retirer l'accord.
+    const dir = join(wsDir, 'files', 'recordings', meetingId);
+    for (let i = 0; i < 2000 && !(existsSync(dir) && readdirSync(dir).some((f) => f.endsWith('.project-os-tmp'))); i++) await new Promise((r) => setImmediate(r));
+    const st = await app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true });
+    const withdrawnWhileCopying = !importDone;
+    expect(st.recordingConsent).toBeNull();
+    const outcome = await pImport.then(
+      (r) => ({ ok: true as const, id: r.id }),
+      (e: unknown) => ({ ok: false as const, e }),
+    );
+    // Constat attendu si la course existe : retrait effectif pendant la copie, import tout de même enregistré.
+    expect({ withdrawnWhileCopying, importOk: outcome.ok }).toEqual({ withdrawnWhileCopying: true, importOk: true });
+  });
+});
+
+describe('revue M2 — conservation et fichiers', () => {
+  it('E5 : transcription effacée par la conservation — le texte reste-t-il dans les fichiers de l’espace ?', async () => {
+    const PHRASE = 'Alice enverra le compte rendu avant le 5 octobre';
+    await grant();
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const e = await engine();
+    const t = await send(rec.id, e.id);
+    await app.call('recordings.setRetention', { kind: 'transcript', days: 1, justification: 'Essai de la revue' });
+    now = new Date('2026-10-05T09:00:00Z');
+    const p = await app.call('recordings.previewRetention', { kind: 'transcript' });
+    expect(p.candidates.map((c) => c.id)).toEqual([t.id]);
+    await app.call('recordings.applyRetention', { kind: 'transcript', fingerprint: p.fingerprint });
+    expect((await app.call('recordings.transcript', { id: t.id })).text).toBe('');
+    const backup = join(root, 'apres.zip');
+    await app.call('backup.create', { destination: backup });
+    const { ZipReader } = await import('../../src/backend/util/zip');
+    const zip = ZipReader.open(backup);
+    const inBackup = zip.entries.filter((en) => zip.read(en).includes(Buffer.from(PHRASE))).map((en) => en.name);
+    zip.close();
+    console.log('E5-BACKUP', JSON.stringify({ inBackup }));
+    await app.call('workspace.close');
+    const hits = filesUnder(wsDir)
+      .filter((f) => !f.includes(join('files', 'recordings')))
+      .filter((f) => readFileSync(f).includes(Buffer.from(PHRASE)))
+      .map((f) => f.slice(wsDir.length + 1));
+    // Constat : liste des fichiers de l'espace qui contiennent encore la phrase effacée.
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(join(wsDir, 'workspace.sqlite'), { readOnly: true });
+    const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((r) => r.name);
+    const live: string[] = [];
+    for (const tb of tables) {
+      const cols = (db.prepare(`PRAGMA table_info("${tb}")`).all() as { name: string }[]).map((c) => c.name);
+      for (const c of cols) {
+        const n = (db.prepare(`SELECT COUNT(*) AS n FROM "${tb}" WHERE CAST("${c}" AS TEXT) LIKE ?`).get(`%${PHRASE}%`) as { n: number }).n;
+        if (n) live.push(`${tb}.${c}`);
+      }
+    }
+    const pragma = db.prepare('PRAGMA secure_delete').get();
+    db.close();
+    console.log('E5-DIAG', JSON.stringify({ hits, live, pragma }));
+    expect(hits).toEqual([]);
+  });
+
+  it('E6 : nom de fichier long — extension perdue dans le nom conservé et envoyé au moteur (constat)', async () => {
+    await grant();
+    const longName = join(root, 'sources', `${'Compte rendu du comite de pilotage '.repeat(4)}.wav`);
+    writeFileSync(longName, readFileSync(audio));
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: longName });
+    const e = await engine();
+    await send(rec.id, e.id);
+    expect({ stored: rec.fileName.endsWith('.wav'), sent: String(server.uploads[0]!.fileName).endsWith('.wav'), mime: rec.mimeType }).toEqual({ stored: false, sent: false, mime: 'audio/wav' });
+  });
+
+  it('E7 : contenu non audio sous une extension audio : accepté (aucun contrôle du contenu)', async () => {
+    await grant();
+    const fake = join(root, 'sources', 'notes.mp3');
+    writeFileSync(fake, 'Ceci est un texte, pas un audio.');
+    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: fake });
+    expect(rec.mimeType).toBe('audio/mpeg');
+  });
+});

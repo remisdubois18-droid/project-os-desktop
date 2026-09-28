@@ -36,12 +36,14 @@ const MODULE_LABELS: Record<string, string> = {
   imports: 'import',
   access: 'comptes et droits',
   providers: 'fournisseurs',
+  sync: 'point de synchronisation',
+  recordings: 'enregistrements',
 };
 
 /** Origine d'une proposition (`sourceKind`), telle qu'affichée (fiche d'un objet, tableau de bord). */
 export const PROPOSAL_SOURCE_LABELS: Record<string, string> = { meeting: 'réunion', import: 'import', ai: 'assistant', connector: 'connecteur' };
 
-/** Genres d'éléments des modules sans objet du noyau (historique d'un projet ; demandes K-1, M-1). */
+/** Genres d'éléments des modules sans objet du noyau (historique d'un projet ; demandes K-1, M-1, K-8, M-5). */
 const MODULE_KIND_LABELS: Record<string, string> = {
   access_account: 'Compte',
   access_role: 'Rôle',
@@ -49,6 +51,11 @@ const MODULE_KIND_LABELS: Record<string, string> = {
   access_denial: 'Refus d’accès',
   provider: 'Fournisseur',
   provider_run: 'Envoi à un assistant',
+  sync_point: 'Point de synchronisation',
+  recording: 'Enregistrement',
+  recording_consent: 'Accord d’enregistrement',
+  recording_transcript: 'Transcription',
+  recording_retention: 'Conservation des enregistrements',
 };
 export function actionLabel(ev: HistoryEvent): string {
   if (ACTION_LABELS[ev.action]) return ACTION_LABELS[ev.action]!;

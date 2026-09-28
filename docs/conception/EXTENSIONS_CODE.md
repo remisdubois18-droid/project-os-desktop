@@ -14,7 +14,11 @@ techniques restent réversibles tant qu'ils ne sont pas consignés en ADR.
 - **Octroi et signature (R-29, décision déléguée à la coordination le 2026-09-28, en vigueur, révisable par le
   propriétaire)** : voir section 3.2.
 
-## 2. État actuel du code (vérifié le 2026-09-27)
+## 2. État actuel du code (vérifié le 2026-09-27 ; mis à jour le 2026-09-28 à l'intégration de N, `ecedcf3`)
+
+- **2026-09-28** : lots X1 et X2 intégrés (chantier N, ADR-0017) : exécution isolée vérifiée, courtier en lecture,
+  accords explicites et révocables (modèle de portée de K), signature Ed25519, politique d'espace ; les paragraphes
+  ci-dessous décrivent l'état d'avant X1.
 
 - Extensions **déclaratives** seulement (UC-38, chantier I) : méthodes et modèles de documents, inspectés avant
   installation, versions immuables, désinstallation sans retrait de données.
@@ -141,5 +145,5 @@ Windows.
 | X3 | Écritures par le noyau (permission et politique), propositions pour les sorties d'IA, fichiers choisis, réseau déclaré, interface ; octroi selon la section 3.2 | X2 (R-29 décidée) |
 | X4 | Plan de vérification de sécurité exécuté, revue indépendante | X3 |
 
-**Relance nécessaire** : un chantier « Extensions exécutables » (reprise du périmètre UC-38, chantier I clos). Aucun de
-ces lots n'est commencé au 2026-09-28 ; la règle actuelle (toute permission bloquante) reste en vigueur jusqu'à X2.
+**État au 2026-09-28** : X1 et X2 intégrés (`ecedcf3`) ; X3, partie 1 (écritures en propositions de création, fichiers
+choisis, hôtes réseau) : mission 2 du chantier N ; X4 à venir.

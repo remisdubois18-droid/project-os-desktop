@@ -201,3 +201,26 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   secret n'est jamais envoyé à une autre origine (relance 2, R1-M-1).
 - Limites : serveur WebDAV sans ETag (fenêtre de concurrence réduite, remise en état sans condition) ; masquage par
   motifs ; coffre réel (`safeStorage`), serveurs et fournisseurs réels, Windows : non vérifiés.
+
+## ADR-0017 — Extensions qui exécutent du code : isolation par la plateforme, courtier, signature (chantier N, ADR-N1 à N5)
+
+- Date : 2026-09-28 · Statut : **Acceptée** (choix techniques réversibles du chantier N, consignés par la coordination
+  à son intégration ; implémentés, intégrés `ecedcf3`). Détail : `docs/chantiers/N-extensions-code.md`, ADR-N1 à N5.
+- Décision : chaque exécution dans un processus de rendu Chromium dédié, en bac à sable, **vérifié avant l'envoi du
+  code** par une sonde comparée au processus principal (Linux : seccomp, espaces pid, user et net, racine de fichiers
+  distincte ; options affaiblissantes et root refusés) ; échec explicite sans repli (RC-02) ; Windows et macOS non
+  activés avant recette ; courtier de capacités (jeton par exécution, vérification à chaque appel, lectures par le
+  dispatcher et le contrôle de K, réponse unique pour un objet absent ou hors portée, limites de durée, mémoire, débit,
+  appels, exécutions simultanées) ; portée des accords = modèle de K (`AccessScope`, CH-35 résolu) ; accords retirés à
+  la désinstallation ; à une mise à jour, gardés sans reconfirmation **seulement** si la version en service est signée
+  valide avec la même empreinte de clé que le paquet, ou pour un paquet identique ; une première signature ou une
+  version non signée exige une reconfirmation explicite ; une version sans code retire les accords (décisions de la
+  coordination au titre de R-29, relances 2 à 4 ; revues R2-N-1, R3-N-1) ; manifeste étendu de façon additive ; signature Ed25519 (identité et intégrité, jamais une autorisation),
+  politique d'espace réappliquée à chaque exécution ; aucune dépendance nouvelle (QuickJS évalué, non adopté ;
+  `vm2`, `isolated-vm`, `node:vm` refusés comme frontière).
+- Écart accepté (N-5) : Chromium ne crée pas d'espace de montage propre au processus de rendu ; la racine de fichiers
+  est contrôlée à la place (mesuré ; rejoué par la coordination avec un utilisateur non root).
+- Branchement : l'hôte isolé est branché dans `src/main/main.ts` par la coordination (N-1) et arrêté à la fermeture de
+  la fenêtre principale et de l'application.
+- Limites : évasion par code natif non essayée (lot X4) ; bac à sable setuid non pris en charge par la sonde ;
+  Windows : non vérifié.

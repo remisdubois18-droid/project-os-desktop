@@ -15,8 +15,15 @@
  * - `create` : packs par `studio.exportPack`, fichiers de modèles par `documents.exportTemplateFile` (retrait des
  *   métadonnées identifiantes par l'adaptateur de D), archive par l'utilitaire ZIP partagé.
  *
+ * Extensions à code (R-17, R-29 ; lot X2, ADR-N1 à N4 de la fiche du chantier N) : signature vérifiée à l'inspection
+ * (`signature.ts`) et politique de l'espace ; installation sur accord explicite des permissions (portée comprise) et,
+ * pour une extension non signée, sur consentement ; exécution uniquement par l'hôte isolé branché par le processus
+ * principal (`host-port.ts`), sinon échec explicite ; courtier en lecture seule (`broker.ts`) ; exécutions et appels
+ * tracés ; retrait d'un accord, désactivation, désinstallation et « Arrêter » détruisent les exécutions en cours.
+ *
  * Les autres modules sont appelés par l'API (`app.call`), jamais importés (frontières d'architecture).
  */
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -27,15 +34,27 @@ import type {
   ExtensionDetail,
   ExtensionFinding,
   ExtensionInspection,
+  ExtensionCallRecord,
+  ExtensionGrant,
   ExtensionManifest,
+  ExtensionPermissionRequest,
+  ExtensionPolicy,
+  ExtensionRunOutcome,
+  ExtensionRunRecord,
+  ExtensionSignatureInfo,
   ExtensionState,
   ExtensionSummary,
   InstalledContribution,
+  IsolationReport,
+  IsolationStatus,
 } from '../../../core/contracts/api/extensions';
 import type { PackPreview } from '../../../core/contracts/api/studio';
 import { PosError } from '../../../core/contracts/errors';
 import { METHOD_FORMAT, METHOD_FORMAT_VERSION, type MethodStatus } from '../../../core/contracts/method';
 import { compareSemver } from '../../../core/domain/semver';
+import { newId } from '../../../core/domain/ids';
+import { scopeText } from '../../../core/access';
+import type { AccessScope } from '../../../core/contracts/api/access';
 import { avoidReservedName } from '../../../core/domain/archive-paths';
 import { slugify } from '../../../core/domain/text';
 import {
@@ -47,6 +66,13 @@ import {
   EXTENSION_MAX_ENTRIES,
   EXTENSION_MAX_ENTRY_BYTES,
   EXTENSION_MAX_TOTAL_BYTES,
+  CONTRIBUTION_FILES,
+  DEFAULT_RUN_LIMITS,
+  EXTENSION_CODE_MAX_BYTES,
+  EXTENSION_SIGNATURE_FILE,
+  EXTENSION_SIGNATURE_MAX_BYTES,
+  formatFingerprint,
+  permissionDef,
   buildInstallPlan,
   checkPlannedEntries,
   deprecationReason,
@@ -65,12 +91,15 @@ import {
 import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION, METHOD_PACK_MAX_BYTES, buildPack, serializePack } from '../../../core/studio/pack';
 import type { BackendApp } from '../../app/backend-app';
 import { writeFileAtomic } from '../../util/files';
-import { requireAbsolute } from '../../util/paths';
+import { refuseInsideDirectory, requireAbsolute } from '../../util/paths';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { ZipReader, ZipWriter } from '../../util/zip';
 import { workspacePaths } from '../../workspace/layout';
 import type { WorkspaceSession } from '../../workspace/session';
+import { RunBroker } from './broker';
+import { NO_HOST_STATUS, extensionHostFor } from './host-port';
+import { UNSIGNED, verifyExtensionSignature } from './signature';
 
 export const EXTENSION_ENTITY = 'extension';
 
@@ -98,6 +127,51 @@ interface VersionRow {
   complete: number;
   installed_at: string;
   installed_by: string;
+  signature: string | null;
+}
+
+interface GrantRow {
+  id: string;
+  extension_id: string;
+  permission: string;
+  scope: string;
+  version: string;
+  granted_at: string;
+  granted_by: string;
+  revoked_at: string | null;
+  revoked_by: string | null;
+  revoke_reason: string | null;
+}
+
+interface RunRow {
+  id: string;
+  extension_id: string;
+  version: string;
+  started_at: string;
+  started_by: string;
+  ended_at: string | null;
+  outcome: ExtensionRunOutcome;
+  message: string;
+  calls: number;
+  refused: number;
+  isolation: string | null;
+}
+
+interface CallRow {
+  run_id: string;
+  seq: number;
+  at: string;
+  capability: string;
+  target: string;
+  allowed: number;
+  code: string | null;
+  message: string;
+}
+
+/** Accord demandé (paramètre de `extensions.install` et `extensions.grant`). */
+export interface GrantInput {
+  permission: string;
+  scope: AccessScope;
 }
 
 interface ContributionRow {
@@ -124,6 +198,18 @@ interface Analysis {
   files: Map<string, string>;
   previews: Map<string, PackPreview>;
   existingTemplates: Map<string, string>;
+}
+
+/** Exécution en cours (une au plus par extension). */
+interface ActiveRun {
+  runId: string;
+  extensionId: string;
+  broker: RunBroker;
+}
+
+/** Signature enregistrée d'une version (colonne JSON) ; versions antérieures au lot X2 : non signées. */
+function storedSignature(text: string | null): ExtensionSignatureInfo {
+  return text ? parseJson<ExtensionSignatureInfo>(text, UNSIGNED) : UNSIGNED;
 }
 
 /** Chemin donné en exemple quand un chemin complet est attendu. */
@@ -207,12 +293,14 @@ export class ExtensionService {
     return this.s.db.all<ContributionRow>('SELECT * FROM extension_contributions WHERE extension_id = ? ORDER BY installed_at, version, contribution_id', extensionId);
   }
 
+  /** Vrai si le modèle existe ; seule son absence réelle (ou celle du module Documents) rend `false`, un refus remonte. */
   private async templateExists(id: string): Promise<boolean> {
     try {
       await this.app.call('documents.getTemplate', { templateId: id });
       return true;
-    } catch {
-      return false;
+    } catch (e) {
+      if (PosError.is(e) && (e.code === 'NOT_FOUND' || e.code === 'UNSUPPORTED')) return false;
+      throw e;
     }
   }
 
@@ -285,7 +373,43 @@ export class ExtensionService {
         }
       }
       const plan = buildInstallPlan({ manifest, installed: installed ? { ...installed, disabledContributions: disabledCount } : null, methods, templates });
-      const all = [...findings, ...plan.findings];
+      const signature = this.checkSignature(archive.entries, row ?? null, manifest.execution !== undefined);
+      // Même version, contenu différent (R1-N-3) : pour une extension à code, refus nommé ; l'ancienne version reste en
+      // service et rien n'est annoncé qui n'ait eu lieu.
+      const sameVersion = row ? this.versionRows(row.id).find((v) => v.version === manifest.version) : undefined;
+      if (sameVersion && sameVersion.sha256 !== archive.checksum) {
+        const storedHasCode = parseJson<ExtensionManifest | null>(sameVersion.manifest, null)?.execution !== undefined;
+        if (manifest.execution !== undefined || storedHasCode) {
+          findings.push({
+            severity: 'blocking',
+            code: 'version_content_changed',
+            message: `La version ${manifest.version} ${row!.state === 'uninstalled' ? 'a déjà été installée dans cet espace (extension désinstallée depuis)' : 'est déjà installée'} avec un contenu différent : même version, contenu différent — changez le numéro de version pour installer ce paquet.`,
+          });
+        }
+      }
+      // Accords en vigueur, que le paquet ait du code ou non (R3-N-1) : un paquet sans code les retire.
+      const existingGrants = row && row.state !== 'uninstalled' ? (await this.grants(row.id)).filter((g) => g.revokedAt === null) : [];
+      if (!manifest.execution && existingGrants.length > 0) {
+        findings.push({
+          severity: 'warning',
+          code: 'grants_dropped',
+          message: `Cette version n’exécute pas de code : les ${existingGrants.length} accord(s) de permission en vigueur seront retirés. Une version ultérieure avec du code devra les obtenir de nouveau.`,
+        });
+      }
+      // Reprise des accords sans reconfirmation (R-29, R2-N-1, R2-N-3) : seulement si le paquet est IDENTIQUE à la version
+      // en service (aucun code nouveau), ou si la version en service est signée valide ET que le paquet l'est par la même
+      // clé. Sinon (non signé, première signature, autre clé) : aucune identité commune, reconfirmation explicite.
+      const inService = row && row.state !== 'uninstalled' ? this.versionRows(row.id).find((v) => v.version === row.current_version) : undefined;
+      const inServiceSig = inService ? storedSignature(inService.signature) : null;
+      const identicalPackage = inService?.sha256 === archive.checksum;
+      const sameKey = signature.info.status === 'valid' && inServiceSig?.status === 'valid' && inServiceSig.fingerprint === signature.info.fingerprint;
+      const grantsNeedReconfirmation = manifest.execution !== undefined && existingGrants.length > 0 && !identicalPackage && !sameKey;
+      const permissionRequests = this.permissionRequests(manifest, row ?? null);
+      if (grantsNeedReconfirmation) {
+        // Les accords existants ne sont pas « déjà accordés » pour ce paquet : ils sont à reconduire explicitement.
+        for (const r of permissionRequests.requests) r.granted = false;
+      }
+      const all = [...findings, ...plan.findings, ...signature.findings, ...permissionRequests.findings];
       const inspection: ExtensionInspection = {
         path: requireAbsolute(path, EXTENSION_PATH_EXAMPLE),
         checksum: archive.checksum,
@@ -296,12 +420,119 @@ export class ExtensionService {
         contributions: plan.contributions,
         findings: all,
         installable: !all.some((f) => f.severity === 'blocking'),
+        signature: signature.info,
+        execution: manifest.execution ?? null,
+        permissionRequests: permissionRequests.requests,
+        // Consentement explicite exigé pour exécuter du code non signé (R-29) ; une extension déclarative reste inchangée.
+        requiresUnsignedConsent: signature.info.status === 'unsigned' && manifest.execution !== undefined,
+        existingGrants,
+        grantsNeedReconfirmation,
       };
       return { inspection, bytes: archive.bytes, tmp, files, previews, existingTemplates };
     } catch (e) {
       rmSync(tmp, { recursive: true, force: true });
       throw e;
     }
+  }
+
+  /* ------------------------------------------------------------ Signature, politique, permissions demandées */
+
+  /** Signature du paquet et constats selon la politique de l'espace et la version installée (ADR-N4). */
+  private checkSignature(entries: { name: string; data: Buffer | null }[], installed: ExtensionRow | null, hasCode: boolean): { info: ExtensionSignatureInfo; findings: ExtensionFinding[] } {
+    const manifestBytes = entries.find((e) => e.name === EXTENSION_MANIFEST_FILE)!.data!;
+    const sigEntries = entries.filter((e) => e.name === EXTENSION_SIGNATURE_FILE);
+    const findings: ExtensionFinding[] = [];
+    let info: ExtensionSignatureInfo;
+    if (sigEntries.length > 1 || (sigEntries[0] && (sigEntries[0].data?.length ?? 0) > EXTENSION_SIGNATURE_MAX_BYTES)) {
+      info = { status: 'invalid', publisher: null, fingerprint: null, message: 'Signature invalide : fichier de signature en double ou trop volumineux.' };
+    } else {
+      info = verifyExtensionSignature(manifestBytes, sigEntries[0]?.data ? sigEntries[0].data.toString('utf8') : null);
+    }
+    const policy = this.policy();
+    if (info.status === 'invalid') findings.push({ severity: 'blocking', code: 'signature_invalid', message: `${info.message} L’extension est refusée.` });
+    else if (info.status === 'unsigned') {
+      if (policy.requireSignature) findings.push({ severity: 'blocking', code: 'signature_required', message: 'La politique de cet espace exige une extension signée : cette extension non signée est refusée.' });
+      // Extension déclarative non signée : inchangée (aucun constat nouveau) ; son statut « non signée » est affiché.
+      else if (hasCode) findings.push({ severity: 'warning', code: 'unsigned', message: `${info.message} Son installation exige votre consentement explicite ; elle reste isolée et n’obtient que les permissions accordées.` });
+    } else {
+      findings.push({ severity: 'info', code: 'signature', message: info.message });
+      if (policy.approvedPublishers.length > 0 && !policy.approvedPublishers.some((p) => p.fingerprint === info.fingerprint)) {
+        findings.push({ severity: 'blocking', code: 'publisher_not_approved', message: `L’éditeur (clé ${formatFingerprint(info.fingerprint!)}) ne figure pas parmi les éditeurs approuvés de cet espace : l’extension est refusée.` });
+      }
+    }
+    // Changement d'éditeur jamais silencieux : une mise à jour doit être signée par la même clé que la version installée.
+    const before = installed ? storedSignature(this.versionRows(installed.id).find((v) => v.version === installed.current_version)?.signature ?? null) : null;
+    if (before?.status === 'valid' && info.status !== 'invalid' && info.fingerprint !== before.fingerprint) {
+      findings.push({
+        severity: 'blocking',
+        code: 'publisher_changed',
+        message: `La version installée est signée par la clé ${formatFingerprint(before.fingerprint!)} ; ${info.status === 'valid' ? `celle-ci par une autre clé (${formatFingerprint(info.fingerprint!)})` : 'celle-ci n’est pas signée'} : changement d’éditeur refusé.`,
+      });
+    }
+    return { info, findings };
+  }
+
+  /** Permissions demandées par une extension à code, pour l'accord (aucune élévation silencieuse, R-29). */
+  private permissionRequests(manifest: ExtensionManifest, installed: ExtensionRow | null): { requests: ExtensionPermissionRequest[]; findings: ExtensionFinding[] } {
+    if (!manifest.execution) return { requests: [], findings: [] };
+    const granted = new Set(installed && installed.state !== 'uninstalled' ? this.grantRows(installed.id).filter((g) => g.revoked_at === null).map((g) => g.permission) : []);
+    const requests = manifest.permissions.flatMap((p) => {
+      const def = permissionDef(p);
+      return def ? [{ permission: p, label: def.label, description: def.description, available: def.available, granted: granted.has(p) }] : [];
+    });
+    const findings: ExtensionFinding[] = [
+      {
+        severity: 'info',
+        code: 'code',
+        message: `Cette extension exécute du code (${manifest.execution.entry}). Il ne s’exécute que dans un environnement isolé par le système et vérifié ; sans lui, l’exécution échoue, sans repli. Il n’obtient que les permissions accordées explicitement.`,
+      },
+    ];
+    // Mise à jour d'une extension en service : permission demandée sans accord en vigueur (après une désinstallation,
+    // aucun accord n'existe plus : c'est une nouvelle installation, sans ce constat).
+    const fresh = installed && installed.state !== 'uninstalled' ? requests.filter((r) => r.available && !r.granted) : [];
+    if (fresh.length > 0) {
+      findings.push({
+        severity: 'warning',
+        code: 'permission_new',
+        message: `Cette version demande une permission sans accord en vigueur (${fresh.map((r) => r.label).join(', ')}) : rien n’est accordé sans votre accord ; sans lui, les appels qui en dépendent sont refusés.`,
+      });
+    }
+    return { requests, findings };
+  }
+
+  policy(): ExtensionPolicy {
+    const r = this.s.db.get<{ require_signature: number; approved_publishers: string; updated_at: string; updated_by: string }>('SELECT * FROM extension_policy WHERE id = 1');
+    return r
+      ? { requireSignature: r.require_signature === 1, approvedPublishers: parseJson(r.approved_publishers, []), updatedAt: r.updated_at, updatedBy: r.updated_by }
+      : { requireSignature: false, approvedPublishers: [], updatedAt: null, updatedBy: null };
+  }
+
+  setPolicy(p: { requireSignature: boolean; approvedPublishers: { fingerprint: string; name: string }[] }): ExtensionPolicy {
+    const approved = [...new Map(p.approvedPublishers.map((a) => [a.fingerprint, { fingerprint: a.fingerprint, name: a.name.trim() }])).values()];
+    this.s.tx(() => {
+      this.s.db.run(
+        `INSERT INTO extension_policy (id, require_signature, approved_publishers, updated_at, updated_by) VALUES (1, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET require_signature = excluded.require_signature, approved_publishers = excluded.approved_publishers, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+        p.requireSignature ? 1 : 0, JSON.stringify(approved), this.s.now(), this.s.actor.name,
+      );
+      this.s.record({
+        projectId: null,
+        entityKind: EXTENSION_ENTITY,
+        entityId: 'policy',
+        action: 'extensions.policy_changed',
+        data: {
+          summary: `Politique des extensions : signature ${p.requireSignature ? 'exigée' : 'non exigée'}, ${approved.length ? `${approved.length} éditeur(s) approuvé(s)` : 'tout éditeur à la signature valide'}`,
+          requireSignature: p.requireSignature,
+          approvedPublishers: approved,
+        },
+      });
+    });
+    // Durcissement de la politique : les exécutions devenues non conformes sont arrêtées (R1-N-8).
+    for (const run of [...this.active.values()]) {
+      const r = this.row(run.extensionId);
+      if (r && this.policyViolation(r)) this.stopRuns(run.extensionId, 'politique de signature modifiée');
+    }
+    return this.policy();
   }
 
   /* ------------------------------------------------------------ Inspection et installation */
@@ -312,7 +543,13 @@ export class ExtensionService {
     return a.inspection;
   }
 
-  async install(p: { path: string; checksum: string }): Promise<{ extension: ExtensionDetail; added: number; unchanged: number }> {
+  async install(p: {
+    path: string;
+    checksum: string;
+    acceptUnsigned?: boolean | undefined;
+    grants?: GrantInput[] | undefined;
+    keepGrants?: string[] | undefined;
+  }): Promise<{ extension: ExtensionDetail; added: number; unchanged: number }> {
     const a = await this.analyze(p.path);
     try {
       const { inspection } = a;
@@ -327,7 +564,25 @@ export class ExtensionService {
           inspection.findings.filter((f) => f.severity === 'blocking').map((f) => ({ path: f.contributionId ?? f.code, message: f.message })),
         );
       }
+      // Consentement et accords contrôlés AVANT toute écriture (R-29) : rien n'est installé sans eux.
+      if (inspection.requiresUnsignedConsent && p.acceptUnsigned !== true) {
+        throw new PosError('VALIDATION', 'Extension non signée : son installation exige votre consentement explicite (elle sera marquée « non vérifiée »).');
+      }
+      const grants: GrantInput[] = [];
+      for (const g of p.grants ?? []) grants.push(await this.checkGrant(manifest, g));
+      const keep = new Set(p.keepGrants ?? []);
+      if ([...keep].some((id) => !inspection.existingGrants.some((g) => g.id === id))) {
+        throw new PosError('VALIDATION', 'Un accord à reconduire n’existe pas (ou plus) pour cette extension : inspectez-la de nouveau.');
+      }
+      // Accords non reconfirmés d'une mise à jour non signée : retirés à l'installation (aucune reprise silencieuse).
+      // Paquet sans code : tous les accords sont retirés (aucune reprise possible par une version sans code, R3-N-1).
+      const dropped = !manifest.execution
+        ? inspection.existingGrants
+        : inspection.grantsNeedReconfirmation
+          ? inspection.existingGrants.filter((g) => !keep.has(g.id))
+          : [];
       const storedPath = this.storeArchive(manifest, a.bytes, inspection.checksum);
+      const inService = this.row(manifest.id) ? this.versionRows(manifest.id).find((v) => v.version === manifest.version) : undefined;
       const now = this.s.now();
       const who = this.s.actor.name;
       const before = this.row(manifest.id);
@@ -340,9 +595,9 @@ export class ExtensionService {
           );
         }
         this.s.db.run(
-          `INSERT OR IGNORE INTO extension_versions (extension_id, version, manifest, sha256, stored_path, complete, installed_at, installed_by)
-           VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
-          manifest.id, manifest.version, JSON.stringify(manifest), inspection.checksum, storedPath, now, who,
+          `INSERT OR IGNORE INTO extension_versions (extension_id, version, manifest, sha256, stored_path, complete, installed_at, installed_by, signature)
+           VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+          manifest.id, manifest.version, JSON.stringify(manifest), inspection.checksum, storedPath, now, who, JSON.stringify(inspection.signature),
         );
       });
 
@@ -435,9 +690,31 @@ export class ExtensionService {
             unchanged,
             findings: shown,
             contributions: inspection.contributions.map((c) => ({ id: c.id, kind: c.kind, action: c.action })),
+            signature: inspection.signature,
+            // Empreinte de ce qui est en service (une version déjà installée n'est jamais remplacée).
+            ...(inService && inService.sha256 !== inspection.checksum ? { checksum: inService.sha256, packageChecksum: inspection.checksum } : {}),
+            ...(manifest.execution
+              ? {
+                  code: manifest.execution.entry,
+                  acceptUnsigned: inspection.requiresUnsignedConsent,
+                  grantsKept: inspection.existingGrants.filter((g) => !dropped.includes(g)).map((g) => ({ id: g.id, permission: g.permission, scope: g.scopeText })),
+                }
+              : {}),
           },
         });
+        this.revokeGrantRows(
+          manifest.id,
+          dropped.map((g) => g.id),
+          !manifest.execution
+            ? 'version sans code : accords retirés'
+            : inspection.signature.status === 'valid'
+              ? 'mise à jour signée sans identité commune avec la version installée : accord non reconfirmé'
+              : 'mise à jour non signée : accord non reconfirmé',
+        );
+        for (const g of grants) this.insertGrant(manifest.id, manifest.version, g);
       });
+      // Accords retirés : les exécutions en cours sont arrêtées, comme pour tout retrait (R2-N-2).
+      if (dropped.length > 0) this.stopRuns(manifest.id, manifest.execution ? 'accords non reconduits à la mise à jour' : 'version sans code : accords retirés');
       return { extension: await this.get(manifest.id), added, unchanged };
     } finally {
       rmSync(a.tmp, { recursive: true, force: true });
@@ -477,12 +754,18 @@ export class ExtensionService {
     return new Map(list.map((m) => [`${m.key}@${m.version}`, { status: m.status, projectCount: m.projectCount }]));
   }
 
+  /**
+   * Modèles de l'espace. Seule l'absence du module Documents (`UNSUPPORTED`) rend une liste vide ; un refus du contrôle
+   * d'accès (`FORBIDDEN`) ou toute autre erreur remonte, au lieu d'être affiché comme « modèle absent » (contre-revue du
+   * moment A du 2026-09-28).
+   */
   private async currentTemplates(): Promise<Map<string, { name: string; archived: boolean }>> {
     try {
       const list = await this.app.call('documents.listTemplates', { includeArchived: true });
       return new Map(list.map((t) => [t.id, { name: t.name, archived: t.archived }]));
-    } catch {
-      return new Map();
+    } catch (e) {
+      if (PosError.is(e) && e.code === 'UNSUPPORTED') return new Map();
+      throw e;
     }
   }
 
@@ -507,6 +790,8 @@ export class ExtensionService {
       installedBy: r.installed_by,
       updatedAt: r.updated_at,
       stateReason: r.state_reason,
+      kind: manifest?.execution ? 'code' : 'content',
+      signature: storedSignature(latest?.signature ?? null),
     };
   }
 
@@ -551,8 +836,10 @@ export class ExtensionService {
         installedBy: v.installed_by,
         complete: v.complete === 1,
         manifest: parseJson<ExtensionManifest>(v.manifest, null as unknown as ExtensionManifest),
+        signature: storedSignature(v.signature),
       })),
       contributions,
+      grants: await this.grants(id),
     };
   }
 
@@ -584,6 +871,8 @@ export class ExtensionService {
   async disable(id: string, reason: string): Promise<ExtensionDetail> {
     const r = this.requireRow(id);
     if (r.state !== 'active') throw new PosError('VALIDATION', r.state === 'disabled' ? 'Cette extension est déjà désactivée.' : 'Cette extension est désinstallée.');
+    // Désactivation immédiate : les exécutions en cours sont arrêtées avant tout le reste (ADR-N2).
+    this.stopRuns(id, 'extension désactivée');
     const methods = await this.currentMethods();
     const templates = await this.currentTemplates();
     let count = 0;
@@ -676,9 +965,12 @@ export class ExtensionService {
   async uninstall(id: string, reason: string | undefined): Promise<ExtensionDetail> {
     const r = this.requireRow(id);
     if (r.state === 'uninstalled') throw new PosError('VALIDATION', 'Cette extension est déjà désinstallée.');
+    this.stopRuns(id, 'extension désinstallée');
     const kept = this.addedContributions(id).length;
     this.s.tx(() => {
       this.s.db.run("UPDATE extensions SET state = 'uninstalled', state_reason = ?, updated_at = ?, updated_by = ? WHERE id = ?", reason || null, this.s.now(), this.s.actor.name, id);
+      // Désinstaller retire tous les accords (R-29, R1-N-2) : une réinstallation n'en retrouve aucun.
+      this.revokeGrantRows(id, this.grantRows(id).filter((g) => g.revoked_at === null).map((g) => g.id), 'extension désinstallée');
       this.s.record({
         projectId: null,
         entityKind: EXTENSION_ENTITY,
@@ -709,6 +1001,330 @@ export class ExtensionService {
     return { methods, templates };
   }
 
+  /* ------------------------------------------------------------ Extensions à code : accords (R-29) */
+
+  private grantRows(extensionId: string): GrantRow[] {
+    return this.s.db.all<GrantRow>('SELECT * FROM extension_grants WHERE extension_id = ? ORDER BY granted_at, id', extensionId);
+  }
+
+  /** Nom d'un projet pour les libellés de portée (identifiant si le projet n'existe plus). */
+  private projectName = (id: string): string => this.s.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', id)?.name ?? id;
+
+  /** Retire des accords (dans une transaction ouverte), un événement par accord. */
+  private revokeGrantRows(extensionId: string, ids: string[], reason: string): void {
+    for (const id of ids) {
+      const g = this.grantRows(extensionId).find((x) => x.id === id && x.revoked_at === null);
+      if (!g) continue;
+      this.s.db.run('UPDATE extension_grants SET revoked_at = ?, revoked_by = ?, revoke_reason = ? WHERE id = ?', this.s.now(), this.s.actor.name, reason, id);
+      this.s.record({
+        projectId: null,
+        entityKind: EXTENSION_ENTITY,
+        entityId: extensionId,
+        action: 'extensions.permission_revoked',
+        data: { summary: `Permission « ${permissionDef(g.permission)?.label ?? g.permission} » retirée à l’extension ${extensionId} (${reason})`, grantId: id, permission: g.permission, reason },
+      });
+    }
+  }
+
+  private async grants(extensionId: string): Promise<ExtensionGrant[]> {
+    return this.grantRows(extensionId).map((g) => {
+      // Accord illisible : affiché comme tel (il n'ouvre rien au courtier), jamais comme la portée la plus large.
+      const scope = parseJson<AccessScope | null>(g.scope, null);
+      return {
+        id: g.id,
+        permission: g.permission,
+        scope,
+        scopeText: scope ? scopeText(scope, this.projectName) : 'portée illisible (n’ouvre aucun accès)',
+        version: g.version,
+        grantedAt: g.granted_at,
+        grantedBy: g.granted_by,
+        revokedAt: g.revoked_at,
+        revokedBy: g.revoked_by,
+        revokeReason: g.revoke_reason,
+      };
+    });
+  }
+
+  /** Contrôle d'un accord demandé ; aucune écriture. */
+  private async checkGrant(manifest: ExtensionManifest, g: GrantInput): Promise<GrantInput> {
+    if (!manifest.execution) throw new PosError('VALIDATION', 'Cette extension n’exécute pas de code : aucune permission ne peut lui être accordée.');
+    const def = permissionDef(g.permission);
+    if (!manifest.permissions.includes(g.permission)) {
+      throw new PosError('VALIDATION', `La version ${manifest.version} de l’extension ne demande pas la permission « ${def?.label ?? g.permission} » : rien n’est accordé au-delà de sa demande.`);
+    }
+    if (!def?.available) throw new PosError('VALIDATION', `La permission « ${def?.label ?? g.permission} » n’est pas disponible dans cette version du logiciel.`);
+    // Portée choisie explicitement (aucune portée « tout » par défaut) ; ses références doivent exister.
+    const scope = g.scope;
+    if ((scope.kind === 'project' || scope.kind === 'type') && scope.projectId) await this.app.call('projects.get', { id: scope.projectId });
+    if (scope.kind === 'object') await this.app.call('items.get', { id: scope.objectId });
+    return { permission: g.permission, scope };
+  }
+
+  /** Enregistre un accord (dans une transaction) ; un accord identique en vigueur n'est pas dupliqué. */
+  private insertGrant(extensionId: string, version: string, g: GrantInput): void {
+    const scope = JSON.stringify(canonicalScope(g.scope));
+    const same = this.grantRows(extensionId).find((x) => x.revoked_at === null && x.permission === g.permission && x.scope === scope);
+    if (same) return;
+    const id = newId();
+    this.s.db.run(
+      'INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      id, extensionId, g.permission, scope, version, this.s.now(), this.s.actor.name,
+    );
+    this.s.record({
+      projectId: null,
+      entityKind: EXTENSION_ENTITY,
+      entityId: extensionId,
+      action: 'extensions.permission_granted',
+      data: {
+        summary: `Permission « ${permissionDef(g.permission)?.label ?? g.permission} » accordée à l’extension ${extensionId} (${scopeText(g.scope, this.projectName)})`,
+        grantId: id,
+        permission: g.permission,
+        scope: g.scope,
+        version,
+      },
+    });
+  }
+
+  async grant(id: string, g: GrantInput): Promise<ExtensionDetail> {
+    const r = this.requireRow(id);
+    if (r.state === 'uninstalled') throw new PosError('VALIDATION', 'Cette extension est désinstallée.');
+    const manifest = this.currentManifest(r);
+    const checked = await this.checkGrant(manifest, g);
+    this.s.tx(() => this.insertGrant(id, r.current_version, checked));
+    return this.get(id);
+  }
+
+  async revoke(id: string, grantId: string, reason: string | undefined): Promise<ExtensionDetail> {
+    this.requireRow(id);
+    const g = this.grantRows(id).find((x) => x.id === grantId);
+    if (!g) throw new PosError('NOT_FOUND', 'Accord introuvable pour cette extension.');
+    if (g.revoked_at !== null) throw new PosError('VALIDATION', 'Cet accord est déjà retiré.');
+    // Retrait immédiat : l'accord est retiré en base (relu à chaque appel) PUIS les exécutions en cours sont arrêtées.
+    this.s.tx(() => {
+      this.s.db.run('UPDATE extension_grants SET revoked_at = ?, revoked_by = ?, revoke_reason = ? WHERE id = ?', this.s.now(), this.s.actor.name, reason || null, grantId);
+      this.s.record({
+        projectId: null,
+        entityKind: EXTENSION_ENTITY,
+        entityId: id,
+        action: 'extensions.permission_revoked',
+        data: { summary: `Permission « ${permissionDef(g.permission)?.label ?? g.permission} » retirée à l’extension ${id}${reason ? ` (${reason})` : ''} ; exécutions en cours arrêtées`, grantId, permission: g.permission, reason: reason || null },
+      });
+    });
+    this.stopRuns(id, 'permission retirée');
+    return this.get(id);
+  }
+
+  private currentManifest(r: ExtensionRow): ExtensionManifest {
+    const v = this.versionRows(r.id).find((x) => x.version === r.current_version);
+    const m = v ? parseJson<ExtensionManifest | null>(v.manifest, null) : null;
+    if (!m) throw new PosError('INTERNAL', 'Manifeste de la version installée illisible.');
+    return m;
+  }
+
+  /* ------------------------------------------------------------ Extensions à code : exécution isolée (lot X2) */
+
+  isolation(): IsolationStatus {
+    return extensionHostFor(this.app)?.status() ?? NO_HOST_STATUS;
+  }
+
+  /**
+   * Code de la version courante, vérifié : copie conservée dans l'espace conforme à l'empreinte enregistrée à
+   * l'installation (paquet altéré depuis : refus), fichier de code conforme à son empreinte déclarée.
+   */
+  private loadCode(r: ExtensionRow, manifest: ExtensionManifest): string {
+    const v = this.versionRows(r.id).find((x) => x.version === r.current_version)!;
+    const altered = () => new PosError('VALIDATION', 'Le paquet de l’extension conservé dans l’espace a été modifié ou est illisible depuis son installation : exécution refusée. Réinstallez l’extension depuis son fichier.');
+    if (!v.stored_path) throw altered();
+    const abs = join(workspacePaths(this.s.info.directory).files, v.stored_path);
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(abs);
+    } catch {
+      throw altered();
+    }
+    if (sha256(bytes) !== v.sha256) throw altered();
+    const tmp = mkdtempSync(join(tmpdir(), 'pos-extension-run-'));
+    try {
+      const copy = join(tmp, 'archive.zip');
+      writeFileSync(copy, bytes);
+      const zip = ZipReader.open(copy);
+      try {
+        const entry = zip.find(manifest.execution!.entry);
+        if (!entry || entry.size > EXTENSION_CODE_MAX_BYTES) throw altered();
+        const code = zip.read(entry);
+        if (sha256(code) !== manifest.execution!.sha256) throw altered();
+        return code.toString('utf8');
+      } finally {
+        zip.close();
+      }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+
+  private readonly active = new Map<string, ActiveRun>();
+
+  /** Arrête les exécutions en cours de l'extension (processus détruit, jetons invalidés) ; retourne leur nombre. */
+  stopRuns(extensionId: string, reason: string): number {
+    let n = 0;
+    for (const run of [...this.active.values()].filter((x) => x.extensionId === extensionId)) {
+      run.broker.close(reason);
+      extensionHostFor(this.app)?.stop(run.runId, reason);
+      n++;
+    }
+    return n;
+  }
+
+  stop(id: string): { stopped: number } {
+    this.requireRow(id);
+    return { stopped: this.stopRuns(id, 'arrêt demandé') };
+  }
+
+  async run(id: string, input: { projectId?: string | undefined } | undefined): Promise<{ run: ExtensionRunRecord; result: unknown }> {
+    const r = this.requireRow(id);
+    if (r.state !== 'active') throw new PosError('VALIDATION', r.state === 'disabled' ? 'Cette extension est désactivée : réactivez-la pour l’exécuter.' : 'Cette extension est désinstallée.');
+    const manifest = this.currentManifest(r);
+    if (!manifest.execution) throw new PosError('VALIDATION', 'Cette extension n’exécute pas de code : elle apporte seulement du contenu.');
+    if ([...this.active.values()].some((x) => x.extensionId === id)) throw new PosError('CONFLICT', 'Cette extension est déjà en cours d’exécution.');
+    const runId = newId();
+    const who = this.s.actor.name;
+    this.s.tx(() =>
+      this.s.db.run("INSERT INTO extension_runs (id, extension_id, version, started_at, started_by, outcome) VALUES (?, ?, ?, ?, ?, 'running')", runId, id, r.current_version, this.s.now(), who),
+    );
+    // Politique de signature réappliquée à chaque exécution (elle a pu changer depuis l'installation).
+    const policyProblem = this.policyViolation(r);
+    if (policyProblem) {
+      this.finishRun(runId, r, { outcome: 'failed', message: policyProblem, isolation: null }, { calls: 0, refused: 0 });
+      throw new PosError('VALIDATION', policyProblem, { runId });
+    }
+    const host = extensionHostFor(this.app);
+    const status = host?.status() ?? NO_HOST_STATUS;
+    if (!host || !status.available) {
+      // Échec explicite, tracé, sans aucun repli (RC-02 corrigée).
+      const message = `Exécution impossible : ${status.reason}`;
+      this.finishRun(runId, r, { outcome: 'isolation_unavailable', message, isolation: null }, { calls: 0, refused: 0 });
+      throw new PosError('UNSUPPORTED', message, { runId, platform: status.platform });
+    }
+    let code: string;
+    try {
+      code = this.loadCode(r, manifest);
+    } catch (e) {
+      this.finishRun(runId, r, { outcome: 'failed', message: PosError.is(e) ? e.message : 'Code illisible.', isolation: null }, { calls: 0, refused: 0 });
+      throw e;
+    }
+    const limits = { ...DEFAULT_RUN_LIMITS };
+    const token = randomBytes(32).toString('hex');
+    const actorId = this.s.actor.id;
+    const broker = new RunBroker(this.app, this.s, { id: runId, extensionId: id, version: r.current_version, permissions: manifest.permissions, token, limits, actorId }, (why) => {
+      broker.close(why);
+      host.stop(runId, why);
+    });
+    this.active.set(runId, { runId, extensionId: id, broker });
+    // Changement de compte pendant l'exécution : arrêt immédiat (le courtier refuse aussi tout appel suivant).
+    const watch = setInterval(() => {
+      if (this.s.isClosed || this.s.actor.id !== actorId) {
+        broker.close(this.s.isClosed ? 'espace fermé' : 'changement de compte');
+        host.stop(runId, this.s.isClosed ? 'espace fermé' : 'changement de compte');
+      }
+    }, 200);
+    let outcome: Awaited<ReturnType<typeof host.run>>;
+    try {
+      outcome = await host.run(
+        { runId, token, extensionId: id, version: r.current_version, code, input: { projectId: input?.projectId ?? null }, limits },
+        (call) => broker.handle(call),
+      );
+    } catch (e) {
+      outcome = { outcome: 'failed', message: `L’hôte isolé a échoué : ${message(e)}`, isolation: null };
+    } finally {
+      clearInterval(watch);
+      broker.close('fin de l’exécution');
+      this.active.delete(runId);
+    }
+    const record = this.finishRun(runId, r, outcome, broker.counts());
+    if (outcome.outcome === 'isolation_unavailable') throw new PosError('UNSUPPORTED', record.message, { runId, isolation: outcome.isolation });
+    return { run: record, result: outcome.outcome === 'completed' ? (outcome.result ?? null) : null };
+  }
+
+  /** Motif de refus si la version courante n'est plus conforme à la politique de signature de l'espace. */
+  private policyViolation(r: ExtensionRow): string | null {
+    const policy = this.policy();
+    const sig = storedSignature(this.versionRows(r.id).find((v) => v.version === r.current_version)?.signature ?? null);
+    if (policy.requireSignature && sig.status !== 'valid') {
+      return 'Exécution refusée : la politique de cet espace exige une extension signée, et cette version ne l’est pas (« non vérifiée »).';
+    }
+    if (policy.approvedPublishers.length > 0 && (sig.status !== 'valid' || !policy.approvedPublishers.some((p) => p.fingerprint === sig.fingerprint))) {
+      return 'Exécution refusée : l’éditeur de cette extension ne figure pas (ou plus) parmi les éditeurs approuvés de cet espace.';
+    }
+    return null;
+  }
+
+  private finishRun(
+    runId: string,
+    r: ExtensionRow,
+    o: { outcome: Exclude<ExtensionRunOutcome, 'running'>; message: string; isolation: IsolationReport | null },
+    counts: { calls: number; refused: number },
+  ): ExtensionRunRecord {
+    const labels: Record<Exclude<ExtensionRunOutcome, 'running'>, string> = {
+      completed: 'terminée',
+      failed: 'échouée',
+      stopped: 'arrêtée',
+      limit: 'arrêtée à une limite',
+      isolation_unavailable: 'refusée faute d’environnement isolé vérifié',
+    };
+    if (this.s.isClosed) return this.runRecord({ id: runId, extension_id: r.id, version: r.current_version, started_at: '', started_by: '', ended_at: null, outcome: o.outcome, message: o.message, calls: counts.calls, refused: counts.refused, isolation: o.isolation ? JSON.stringify(o.isolation) : null });
+    this.s.tx(() => {
+      this.s.db.run(
+        'UPDATE extension_runs SET ended_at = ?, outcome = ?, message = ?, calls = ?, refused = ?, isolation = ? WHERE id = ?',
+        this.s.now(), o.outcome, o.message.slice(0, 2000), counts.calls, counts.refused, o.isolation ? JSON.stringify(o.isolation) : null, runId,
+      );
+      this.s.record({
+        projectId: null,
+        entityKind: EXTENSION_ENTITY,
+        entityId: r.id,
+        action: o.outcome === 'completed' ? 'extensions.run_completed' : 'extensions.run_failed',
+        data: {
+          summary: `Exécution de l’extension « ${r.name} » ${r.current_version} ${labels[o.outcome]} : ${counts.calls} appel(s) accepté(s), ${counts.refused} refusé(s)${o.outcome === 'completed' ? '' : ` — ${o.message}`}`,
+          runId,
+          outcome: o.outcome,
+          calls: counts.calls,
+          refused: counts.refused,
+        },
+      });
+    });
+    return this.runRecord(this.s.db.get<RunRow>('SELECT * FROM extension_runs WHERE id = ?', runId)!);
+  }
+
+  private runRecord(r: RunRow): ExtensionRunRecord {
+    return {
+      id: r.id,
+      extensionId: r.extension_id,
+      version: r.version,
+      startedAt: r.started_at,
+      startedBy: r.started_by,
+      endedAt: r.ended_at,
+      outcome: r.outcome,
+      message: r.message,
+      calls: r.calls,
+      refused: r.refused,
+      isolation: r.isolation ? parseJson<IsolationReport | null>(r.isolation, null) : null,
+    };
+  }
+
+  activity(id: string, limit = 50): { runs: ExtensionRunRecord[]; calls: ExtensionCallRecord[] } {
+    this.requireRow(id);
+    const runs = this.s.db.all<RunRow>('SELECT * FROM extension_runs WHERE extension_id = ? ORDER BY started_at DESC, id DESC LIMIT ?', id, limit);
+    const calls = runs.length
+      ? this.s.db.all<CallRow>(
+          `SELECT * FROM extension_calls WHERE run_id IN (${runs.map(() => '?').join(', ')}) ORDER BY at DESC, seq DESC LIMIT 1000`,
+          ...runs.map((x) => x.id),
+        )
+      : [];
+    return {
+      runs: runs.map((x) => this.runRecord(x)),
+      calls: calls.map((c) => ({ runId: c.run_id, seq: c.seq, at: c.at, capability: c.capability, target: c.target, allowed: c.allowed === 1, code: c.code, message: c.message })),
+    };
+  }
+
   /* ------------------------------------------------------------ Création (partage) */
 
   async create(p: {
@@ -726,6 +1342,8 @@ export class ExtensionService {
     if (problems.length > 0) throw new PosError('VALIDATION', problems.join(' '), problems.map((m) => ({ message: m })));
     if (p.methods.length === 0 && p.templates.length === 0) throw new PosError('VALIDATION', 'Choisissez au moins une méthode publiée ou un modèle à partager.');
     const target = requireAbsolute(p.targetPath, EXTENSION_PATH_EXAMPLE);
+    // Jamais dans le dossier de l'espace (règle commune des exports, revue R3-K-2).
+    refuseInsideDirectory(this.s.info.directory, target, 'Le fichier de l’extension');
     if (!existsSync(dirname(target)) || !statSync(dirname(target)).isDirectory()) throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${dirname(target)}`);
     if (existsSync(target)) throw new PosError('CONFLICT', 'Un fichier porte déjà ce nom à cet emplacement : choisissez un autre nom.', { path: target });
 
@@ -755,10 +1373,18 @@ export class ExtensionService {
         // Nom de fichier sûr : règle unique du noyau (`slugify`, CH-12 ; revue du moment C, C-I-1).
         // Nom réservé par Windows évité (« Aux » → `aux_.docx`, revue NOUVEAU-C-2) : l'extension reste installable partout.
         const base = avoidReservedName(slugify(detail.name, 60));
-        let file = `templates/${base}.docx`;
-        for (let n = 2; usedFiles.has(file); n++) file = `templates/${base}-${n}.docx`;
+        // Extension réelle du fichier de la version (L-1) : un modèle ODT, OTT ou DOTX garde son format.
+        const suffix = (/\.[^./\\]+$/.exec(chosen.fileName)?.[0] ?? '').toLowerCase();
+        if (!CONTRIBUTION_FILES.template.suffixes.includes(suffix)) {
+          throw new PosError(
+            'VALIDATION',
+            `Le modèle « ${detail.name} » est au format « ${suffix || 'sans extension'} », non pris en charge dans une extension (formats acceptés : ${CONTRIBUTION_FILES.template.suffixes.join(', ')}).`,
+          );
+        }
+        let file = `templates/${base}${suffix}`;
+        for (let n = 2; usedFiles.has(file); n++) file = `templates/${base}-${n}${suffix}`;
         usedFiles.add(file);
-        const path = join(tmp, `t${i}.docx`);
+        const path = join(tmp, `t${i}${suffix}`);
         const out = await this.app.call('documents.exportTemplateFile', { versionId: chosen.id, targetPath: path, anonymize: t.anonymize });
         const inspected = await this.app.call('documents.inspectFile', { sourcePath: path });
         if (inspected.activeContent.length > 0) refuse(detail.id, detail.name, `contenu actif : ${inspected.activeContent.join(' ; ')}`);
@@ -912,4 +1538,41 @@ export class ExtensionService {
 function technicalDetail(e: PosError): string | null {
   const m = (e.details as { message?: unknown } | undefined)?.message;
   return typeof m === 'string' ? m : null;
+}
+
+/** Portée sous une forme canonique (clés ordonnées, champs facultatifs absents) : deux accords identiques se reconnaissent. */
+function canonicalScope(scope: AccessScope): AccessScope {
+  switch (scope.kind) {
+    case 'workspace':
+      return { kind: 'workspace' };
+    case 'project':
+      return { kind: 'project', projectId: scope.projectId };
+    case 'type':
+      return scope.projectId ? { kind: 'type', typeKey: scope.typeKey, projectId: scope.projectId } : { kind: 'type', typeKey: scope.typeKey };
+    case 'object':
+      return { kind: 'object', objectId: scope.objectId };
+  }
+}
+
+/**
+ * Exécutions restées « en cours » dans l'espace (fermeture ou arrêt de l'application pendant une exécution, R1-N-4) :
+ * closes à l'ouverture suivante, issue tracée. Aucune exécution ne peut être réellement en cours à ce moment.
+ */
+export function closeStaleRuns(s: WorkspaceSession): number {
+  const stale = s.db.all<{ id: string; extension_id: string; version: string }>("SELECT id, extension_id, version FROM extension_runs WHERE outcome = 'running'");
+  if (stale.length === 0) return 0;
+  s.tx(() => {
+    for (const r of stale) {
+      const message = 'Exécution arrêtée : espace fermé ou application interrompue pendant l’exécution.';
+      s.db.run("UPDATE extension_runs SET outcome = 'stopped', ended_at = ?, message = ? WHERE id = ?", s.now(), message, r.id);
+      s.record({
+        projectId: null,
+        entityKind: EXTENSION_ENTITY,
+        entityId: r.extension_id,
+        action: 'extensions.run_failed',
+        data: { summary: `Exécution de l’extension ${r.extension_id} ${r.version} close à l’ouverture de l’espace : ${message}`, runId: r.id, outcome: 'stopped' },
+      });
+    }
+  });
+  return stale.length;
 }
