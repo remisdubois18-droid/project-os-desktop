@@ -238,6 +238,12 @@ export function rawDepthExceeds(text: string, max = MAX_XML_DEPTH): boolean {
       i = end < 0 ? -1 : text.indexOf('<', end + 3);
       continue;
     }
+    // Instruction de traitement : jusqu'à `?>`, comme l'analyseur (M2R3-L-5).
+    if (text.startsWith('<?', i)) {
+      const end = text.indexOf('?>', i + 2);
+      i = end < 0 ? -1 : text.indexOf('<', end + 2);
+      continue;
+    }
     if (text.startsWith('<![CDATA[', i)) {
       const end = text.indexOf(']]>', i + 9);
       i = end < 0 ? -1 : text.indexOf('<', end + 3);
@@ -263,3 +269,26 @@ export function rawDepthExceeds(text: string, max = MAX_XML_DEPTH): boolean {
   }
   return false;
 }
+
+/**
+ * Nombre maximal d'éléments d'une partie analysée (écart EC-49, relance 4 de la mission 2 de L) : au-delà, la partie
+ * n'est pas analysée (des millions de nœuds épuiseraient la mémoire). Une feuille de modèle au plus grand (1 000 000
+ * de cellules) en compte moins de 3 000 000.
+ */
+export const MAX_XML_ELEMENTS = 3_000_000;
+
+/** Vrai si le texte XML brut ouvre plus de `max` éléments (comptage linéaire des `<` suivis d'un nom), sans l'analyser. */
+export function rawElementsExceed(text: string, max = MAX_XML_ELEMENTS): boolean {
+  let n = 0;
+  for (let i = text.indexOf('<'); i >= 0; i = text.indexOf('<', i + 1)) {
+    const c = text.charCodeAt(i + 1);
+    // Lettre ASCII, `_`, `:` ou caractère non ASCII : début d'un nom d'élément.
+    if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 58 || c > 127) {
+      if (++n > max) return true;
+    }
+  }
+  return false;
+}
+
+/** Motif lisible d'une partie qui compte trop d'éléments. */
+export const elementsMessage = (max = MAX_XML_ELEMENTS) => `plus de ${max.toLocaleString('fr-FR')} éléments XML (fichier anormal ou fabriqué)`;

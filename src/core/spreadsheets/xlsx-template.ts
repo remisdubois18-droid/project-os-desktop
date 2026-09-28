@@ -24,7 +24,7 @@
  *   emplacement, liste dans une feuille à tableau Excel, liste à la dernière ligne du tableur, emplacement dans l'en-tête
  *   ou le pied de page : problèmes du fichier dès l'inspection (M2-L-9, M2-L-10).
  */
-import { decodeXml, el, elements, escapeXml, parseXml, rootElement, serializeXml, type XmlElement } from '../documents/xml';
+import { decodeXml, el, elements, escapeXml, parseXml, rootElement, serializeXml, type XmlElement, type XmlNode } from '../documents/xml';
 import {
   cellTag,
   emptyListTag,
@@ -201,7 +201,17 @@ export function headerFooterPlaceholders(sheetXml: string): string[] {
 function sheetFacts(sheetXml: string): SheetFacts {
   const root = rootElement(parseXml(sheetXml));
   const facts: SheetFacts = { lastFilled: 0, formulaCells: new Set(), formulaRows: new Set(), computedRanges: [], tables: false, headerFooter: '' };
-  const text = (e: XmlElement): string => e.children.map((c) => (c.type === 'text' ? decodeXml(c.raw) : c.type === 'element' ? text(c) : '')).join('');
+  // Texte des descendants, parcours itératif (M2R3-L-5 : jamais une erreur de pile).
+  const text = (e: XmlElement): string => {
+    const parts: string[] = [];
+    const stack: XmlNode[] = [e];
+    while (stack.length) {
+      const n = stack.pop()!;
+      if (n.type === 'text') parts.push(decodeXml(n.raw));
+      else if (n.type === 'element') for (let i = n.children.length - 1; i >= 0; i--) stack.push(n.children[i]!);
+    }
+    return parts.join('');
+  };
   for (const part of elements(root)) {
     const kind = localName(part);
     if (kind === 'tableParts' && elements(part).length) facts.tables = true;

@@ -11,8 +11,8 @@
  * Aussi : repérage et retrait explicite des métadonnées identifiantes d'un fichier importé (anonymisation à la demande).
  */
 import { documentXmlOf, type LibraryBlock } from './wordml-build';
-import { depthError } from './active-content';
-import { attr, depthExceeds, elements, parseXml, rootElement, serializeXml, walk, type XmlElement } from './xml';
+import { depthError, sizeError } from './active-content';
+import { attr, depthExceeds, elements, rawElementsExceed, parseXml, rootElement, serializeXml, walk, type XmlElement } from './xml';
 import { inspectPart, Renderer, paragraphTexts, summarizeInspection, type PartInspection } from './wordml';
 import { sampleRenderModel } from './sources';
 
@@ -169,6 +169,7 @@ const MAY_IDENTIFY = /creator|lastModifiedBy|Company|Manager|Template|HyperlinkB
 export function findIdentifyingMetadata(part: string, xml: string): MetadataFinding[] {
   const out: MetadataFinding[] = [];
   if (!MAY_IDENTIFY.test(xml)) return out;
+  if (rawElementsExceed(xml)) throw sizeError(part);
   let root: XmlElement;
   try {
     root = rootElement(parseXml(xml, { externalDoctype: true }));

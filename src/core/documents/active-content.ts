@@ -1,5 +1,5 @@
 import { PosError } from '../contracts/errors';
-import { decodeXml, depthExceeds, depthMessage, parseXml, rootElement, type XmlElement } from './xml';
+import { decodeXml, depthExceeds, depthMessage, elementsMessage, parseXml, rawElementsExceed, rootElement, type XmlElement } from './xml';
 
 /**
  * Contenu actif d'un paquet Office Open XML (écart EC-31, revue du moment C de I, C-I-6) : macros, objets incorporés
@@ -17,6 +17,36 @@ export interface PackagePart {
 }
 
 const HYPERLINK = /\/relationships\/hyperlink$/;
+/** Natures de contenu actif repérées par le type déclaré ou par le type de relation (M2R3-L-3). */
+type ActiveKind = 'vba' | 'ole' | 'activeX' | 'macrosheet';
+const ACTIVE_TYPES: [RegExp, ActiveKind][] = [
+  [/macrosheet/i, 'macrosheet'],
+  [/activeX/i, 'activeX'],
+  [/vbaProject/i, 'vba'],
+  [/oleObject/i, 'ole'],
+];
+const ACTIVE_RELATIONS: [RegExp, ActiveKind][] = [
+  [/\/(oleObject|package)$/, 'ole'],
+  [/\/(control|activeXControlBinary)$/, 'activeX'],
+  [/\/vbaProject$/, 'vba'],
+  [/\/(xlMacrosheet|xlIntlMacrosheet)$/, 'macrosheet'],
+];
+const asciiLowerCase = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
+/** Entrée désignée par un nom de partie (casse ASCII ignorée, règle de l'OPC). */
+const partByName = (names: string[], name: string) => names.find((n) => n === name) ?? names.find((n) => asciiLowerCase(n) === asciiLowerCase(name));
+
+/** Cible interne d'une relation, résolue depuis le dossier de la partie source (`dossier/_rels/partie.rels`). */
+function resolveTarget(relsName: string, target: string): string {
+  const t = target.trim().replace(/\\/g, '/');
+  const base = t.startsWith('/') ? [] : relsName.replace(/(^|\/)_rels\/[^/]+$/, '').split('/').filter(Boolean);
+  for (const seg of t.split('#')[0]!.split('/')) {
+    if (seg === '' || seg === '.') continue;
+    if (seg === '..') base.pop();
+    else base.push(seg);
+  }
+  return base.join('/');
+}
+
 /** Partie de relations au sens de l'OPC : `*.rels` dans un dossier `_rels/`. */
 const RELS_PART = /(^|\/)_rels\/[^/]+\.rels$/i;
 const TYPE_LABELS: [RegExp, string][] = [
@@ -37,6 +67,7 @@ function parsedPart(p: PackagePart, add: (m: string) => void): XmlElement | null
     return null;
   }
   if (p.text === undefined || p.text.trim() === '') return null;
+  if (rawElementsExceed(p.text)) throw sizeError(p.name);
   let root: XmlElement;
   try {
     root = rootElement(parseXml(p.text, { externalDoctype: true }));
@@ -47,6 +78,11 @@ function parsedPart(p: PackagePart, add: (m: string) => void): XmlElement | null
   // Imbrication anormale : refus expliqué avant le parcours (M2R1-L-5), jamais une erreur interne.
   if (depthExceeds(root)) throw depthError(p.name);
   return root;
+}
+
+/** Refus d'un fichier dont une partie compte trop d'éléments pour être analysée (EC-49). */
+export function sizeError(part: string): PosError {
+  return new PosError('VALIDATION', `Ce fichier ne peut pas être analysé : la partie ${part} contient ${elementsMessage()}.`, { part });
 }
 
 /** Refus d'un fichier dont une partie est trop profondément imbriquée pour être analysée. */
@@ -92,20 +128,60 @@ export function findActiveContent(parts: PackagePart[]): string[] {
     if (!found.includes(m)) found.push(m);
   };
   const names = parts.map((p) => p.name);
-  const macros = names.filter((n) => /(^|\/)vba[A-Za-z]*\.(bin|xml)$/i.test(n));
+  /**
+   * Nature active d'une partie repérée par son type déclaré ou par le type de la relation qui la désigne, quel que soit
+   * son chemin (relance 4 de la mission 2, M2R3-L-3 ; DOCX compris, EC-31).
+   */
+  const kinds = new Map<string, Set<ActiveKind>>();
+  const mark = (name: string, kind: ActiveKind) => {
+    if (!kinds.has(name)) kinds.set(name, new Set());
+    kinds.get(name)!.add(kind);
+  };
   let macroType = false;
   const typesPart = parts.find((p) => p.name === '[Content_Types].xml');
   const types = typesPart ? parsedPart(typesPart, add) : null;
   if (types) {
+    const overridden = new Set<string>();
+    const defaults: [string, ActiveKind][] = [];
     walkResolved(types, (name, attrs) => {
-      if ((name === `{${OPC_TYPES}}Default` || name === `{${OPC_TYPES}}Override`) && /macroEnabled/i.test(attrs.get('ContentType') ?? '')) macroType = true;
+      if (name !== `{${OPC_TYPES}}Default` && name !== `{${OPC_TYPES}}Override`) return;
+      const type = attrs.get('ContentType') ?? '';
+      if (/macroEnabled/i.test(type)) macroType = true;
+      const kind = ACTIVE_TYPES.find(([re]) => re.test(type))?.[1];
+      if (name === `{${OPC_TYPES}}Override`) {
+        const part = partByName(names, (attrs.get('PartName') ?? '').replace(/^\//, ''));
+        if (part) {
+          overridden.add(part);
+          if (kind) mark(part, kind);
+        }
+      } else if (kind) defaults.push([asciiLowerCase(attrs.get('Extension') ?? ''), kind]);
+    });
+    for (const n of names) {
+      if (overridden.has(n)) continue;
+      const ext = asciiLowerCase(n.slice(n.lastIndexOf('.') + 1));
+      for (const [e, kind] of defaults) if (e === ext) mark(n, kind);
+    }
+  }
+  const relsRoots: { name: string; root: XmlElement }[] = [];
+  for (const p of parts.filter((x) => RELS_PART.test(x.name))) {
+    const root = parsedPart(p, add);
+    if (!root) continue;
+    relsRoots.push({ name: p.name, root });
+    walkResolved(root, (name, attrs) => {
+      if (name !== `{${OPC_RELS}}Relationship` || (attrs.get('TargetMode') ?? '').trim() === 'External') return;
+      const kind = ACTIVE_RELATIONS.find(([re]) => re.test((attrs.get('Type') ?? '').trim()))?.[1];
+      const target = kind ? partByName(names, resolveTarget(p.name, attrs.get('Target') ?? '')) : undefined;
+      if (kind && target) mark(target, kind);
     });
   }
+  const byKind = (kind: ActiveKind) => [...kinds].filter(([, k]) => k.has(kind)).map(([n]) => n);
+  const macros = [...new Set([...names.filter((n) => /(^|\/)vba[A-Za-z]*\.(bin|xml)$/i.test(n)), ...byKind('vba')])];
   if (macros.length || macroType) {
     add(`Macros (${macros.length ? macros.join(', ') : 'type de document « prenant en charge les macros »'}) : du code que le traitement de texte peut exécuter.`);
   }
-  for (const n of names.filter((x) => /^(word|xl|ppt)\/embeddings\//i.test(x))) add(`Objet incorporé (${n}) : il peut contenir un programme ou un autre fichier.`);
-  for (const n of names.filter((x) => /^(word|xl|ppt)\/activeX\//i.test(x) && !/\.rels$/i.test(x))) add(`Contrôle ActiveX (${n}).`);
+  for (const n of [...names.filter((x) => /^(word|xl|ppt)\/embeddings\//i.test(x)), ...byKind('ole')]) add(`Objet incorporé (${n}) : il peut contenir un programme ou un autre fichier.`);
+  for (const n of [...names.filter((x) => /^(word|xl|ppt)\/activeX\//i.test(x) && !/\.rels$/i.test(x)), ...byKind('activeX')]) add(`Contrôle ActiveX (${n}).`);
+  for (const n of byKind('macrosheet')) add(`Feuille de macros Excel 4.0 (${n}) : du code que le tableur peut exécuter.`);
   // Classeurs (mission 2 de L) : feuilles de macros Excel 4.0, modèle de données, liaisons, connexions, formules DDE.
   for (const n of names.filter((x) => /^xl\/macrosheets\/[^/]+\.xml$/i.test(x))) add(`Feuille de macros Excel 4.0 (${n}) : du code que le tableur peut exécuter.`);
   for (const n of names.filter((x) => /^xl\/model\//i.test(x))) add(`Modèle de données (${n}) : il peut se connecter à des sources de données externes.`);
@@ -117,9 +193,7 @@ export function findActiveContent(parts: PackagePart[]): string[] {
     const root = parsedPart(p, add);
     if (root) scanOoxmlPart(p.name, root, add);
   }
-  for (const p of parts.filter((x) => RELS_PART.test(x.name))) {
-    const root = parsedPart(p, add);
-    if (!root) continue;
+  for (const { root } of relsRoots) {
     walkResolved(root, (name, attrs) => {
       if (name !== `{${OPC_RELS}}Relationship` || (attrs.get('TargetMode') ?? '').trim() !== 'External') return;
       const type = (attrs.get('Type') ?? '').trim();
