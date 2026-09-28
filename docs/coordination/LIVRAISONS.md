@@ -726,3 +726,23 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01Sz4tv89Kg61xAJ46btBLde`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T14:12:11.613560364Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1450-K — Relance 2 de K intégrée ; relance 3 de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01TsxmU9TyRUTBy3aQdZaDYk`, branche `claude/chantier-k-collaboration`.
+- Objet : relance 2 et complément intégrés (fusion `8c384fe`, revue `revues/2026-09-28-moment-C-mission2r2-K.md`) ;
+  décisions M2R2-K-2 (`localhost` contacté par `127.0.0.1`), M2R2-K-5 (règles uniques de boucle locale), M2R2-K-3
+  (cible des identifiants `recordings.*` demandée d'abord au module) ; M2R2-K-1 (tests). Base : `66f22b3`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01FWSyTbRUySQSeysnRaX4MD`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T15:37:29.555577488Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1450-M — Relance 3 de M intégrée ; relance 4 de la mission 2
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : relance 3 intégrée (fusion `720cbd9`, revue `revues/2026-09-28-moment-C-mission2r3-M.md`) ; décision
+  M2R3-M-4 (donnée supprimée pendant son envoi : résultat non conservé) ; M2R3-M-1, -2, -3, -5 ; jeton d'accord lié au
+  compte émetteur (M2R2-K-4). Base : `66f22b3`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01CvLxSWvds5SfTVZG2gWS8W`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T15:37:30.234276155Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
