@@ -631,3 +631,39 @@ traité).
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `105bd29`).
 - Reste à faire : M2R1-L-1 à M2R1-L-8.
 
+### 2026-09-28T15:53Z — Relance 2 de la mission 2 : compte rendu
+Commits jusqu'à `3618cf9` sur `claude/chantier-l-formats` (base : fusion `105bd29`).
+
+- **M2R1-L-1** : bornes en caractères. XLSX : 32 767 caractères au plus par cellule, 20 000 000 pour le classeur
+  (`readTemplateSheets`, inspection, aperçu et génération) ; ODS : mêmes bornes, répétitions développées comprises ;
+  `text:c` lu sur 1 000 espaces au plus, texte d'un paragraphe et valeurs relues bornés (`odf.ts`). Refus `VALIDATION`
+  en français. Tests : `text:c` de 2 milliards, bombe ODS (1 million de cellules de 1 000 caractères), texte partagé d'un
+  million de caractères désigné par 2 000 cellules, borne du classeur (temps bornés).
+- **M2R1-L-2** : `EXTERNAL_FORMULA` remplacé par `externalFormula` (découpe sur `|`, table des `!`/`'` précalculée,
+  temps linéaire) ; équivalence avec l'ancien motif contrôlée sur 200 000 formules aléatoires (essai hors dépôt) et par
+  des cas usuels (test). Formule de 100 000 caractères : moins de 200 ms, par une cellule et par un nom défini.
+- **M2R1-L-3** : tout élément DrawingML qui porte `action` (`hlinkMouseOver` compris) ; tests par l'adaptateur et l'API.
+- **M2R1-L-4** : parties analysées selon leur type déclaré (`[Content_Types].xml`, Override et Default) et feuilles lues
+  par L, quel que soit leur nom (`ooxmlXmlParts`, `package.ts`) ; tests : feuille `.dat` (déclarée ou seulement désignée
+  par les relations), diapositive `.dat`, API.
+- **M2R1-L-5** : profondeur mesurée sans récursion (`depthExceeds`, ajout à `xml.ts`, 256 niveaux) pour toute partie lue
+  par les adaptateurs (`package.ts`, donc DOCX et ODF compris), le détecteur et la détection/le retrait des métadonnées ;
+  refus `VALIDATION` en français (plus d'`INTERNAL`). Tests XLSX, PPTX, copie, ODS, API.
+- **M2R1-L-6** : ODS, liste à la ligne 1 048 576 : problème du fichier ; limite déclarée réécrite.
+- **M2R1-L-7** : plages `t="array"` et `t="dataTable"` traitées comme calculées dès l'inspection (emplacement, ligne de liste).
+- **M2R1-L-8** : `tests/unit/formats-robustesse-2.test.ts` (18 tests) : borne du classeur XLSX sur plusieurs feuilles et
+  borne d'une feuille (messages exacts), budget ODS commun à plusieurs feuilles, casse/entités/espaces, espaces de noms
+  stricts DrawingML et SpreadsheetML. Mutations rejouées par L sur les corrections de cette relance
+  (`hlinkMouseOver`, types déclarés, borne par cellule XLSX, borne en caractères ODS, profondeur des métadonnées,
+  formule matricielle) : toutes **détectées**.
+- Information P-10 notée (règle « ligne remplie » recopiée de l'écrivain de M, `colIndex`) : aucune action de L.
+
+**Vérifié** : `npm run formats:matrice` (limites mises à jour) ; `npm run verify` : sortie 0, frontières conformes,
+« aucun chevauchement trouvé », 114 fichiers (1 ignoré), **1 290 tests** (4 ignorés), e2e **59** (1 ignoré) ;
+`npm run licenses` : sortie 0, aucune dépendance.
+
+**Non vérifié** : ouverture réelle dans Excel, Calc, PowerPoint, Impress (recette) ; mesure mémoire en processus séparé
+(tas plafonné) non refaite par L : les tests vérifient le refus et le temps, pas le pic de mémoire.
+
+**Questions** : aucune.
+
