@@ -572,3 +572,28 @@ export function readOdfControls(doc: XmlDocument): ReadControl[] {
   for (const name of [...open.keys()]) close(name);
   return out.sort((a, b) => a.index - b.index).map((x) => x.control);
 }
+
+/* ------------------------------------------------------------------ Classeurs et présentations ODF (mission 2) */
+
+/** Texte d'une cellule ou d'un cadre : ses paragraphes (de premier niveau), séparés par une fin de ligne. */
+export function odfBlockText(container: XmlElement): string {
+  return paragraphsOf(container, false)
+    .map((p) => paragraphText(p))
+    .join('\n');
+}
+
+/**
+ * Texte de chaque diapositive d'une présentation ODF (`draw:page`), dans l'ordre : nom de la page et paragraphes
+ * (cadres, formes, tableaux, notes de l'orateur comprises).
+ */
+export function odfSlides(doc: XmlDocument): { name: string; paragraphs: string[] }[] {
+  const out: { name: string; paragraphs: string[] }[] = [];
+  const visit = (e: XmlElement) => {
+    for (const c of elements(e)) {
+      if (c.name === 'draw:page') out.push({ name: attr(c, 'draw:name') ?? `Diapositive ${out.length + 1}`, paragraphs: paragraphsOf(c, false).map((p) => paragraphText(p)) });
+      else visit(c);
+    }
+  };
+  for (const r of textRoots(doc)) visit(r);
+  return out;
+}
