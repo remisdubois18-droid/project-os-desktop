@@ -167,6 +167,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
+### N-4 — Reporter le contrat étendu du module Extensions et la migration `extensions.0002_code`
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit (voir le journal) — 2026-09-28T08:40Z
+- Session destinataire : session_01PxEk2xhamsWWerisv9LeeM
+- Question exacte : « À l'intégration, pouvez-vous inscrire au journal des contrats (`docs/CONTRACTS.md`) l'extension additive du contrat `extensions.*` (8 méthodes : `grant`, `revoke`, `run`, `stop`, `activity`, `policy`, `setPolicy`, `isolation` ; champs ajoutés à `ExtensionInspection`, `ExtensionSummary`, `ExtensionDetail`, paramètres facultatifs `acceptUnsigned` et `grants` de `extensions.install` ; champ facultatif `execution` du manifeste v1 ; fichier `extension.sig`), la migration `extensions.0002_code` (liste `INTEGRATED` de `tests/unit/migrations-frozen.test.ts`), et les événements `extensions.permission_granted`, `permission_revoked`, `run_completed`, `run_failed`, `policy_changed` (tous avec `data.summary`) ? »
+- Contexte : fichiers tenus par la coordination ; aucune méthode existante n'est modifiée ; RC-03 : les capacités des nouvelles méthodes sont déduites (règle par défaut de K) — une portée plus fine n'est pas demandée à ce stade.
+- Options : inscrire tel quel.
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## ADR proposées
 
 Rédigées par le chantier N le 2026-09-28 (lot X1). **Nature : hypothèses techniques réversibles (agent)**, prises dans
