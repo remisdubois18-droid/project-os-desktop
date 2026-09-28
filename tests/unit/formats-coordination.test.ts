@@ -1,0 +1,43 @@
+/**
+ * Déclarations de formats des modules de la coordination (écart EC-45) : import de projets (UC-06) et journal (UC-37).
+ * Leur branchement dans la liste agrégée appartient au chantier L ; ce test vérifie dès maintenant qu'une fois
+ * branchées elles donnent les cases attendues de l'inventaire. Les preuves (marques `formats:…` dans les titres des
+ * tests cités) sont exécutées par `formats-matrix.test.ts` après le branchement.
+ */
+import { describe, expect, it } from 'vitest';
+import { AUDIT_FORMATS } from '../../src/core/backup/formats';
+import { FORMAT_DECLARATIONS } from '../../src/core/formats/declarations';
+import { FORMAT_INVENTORY } from '../../src/core/formats/inventory';
+import { buildMatrix } from '../../src/core/formats/matrix';
+import type { FormatOperation } from '../../src/core/formats/types';
+import { IMPORTS_FORMATS } from '../../src/core/imports/formats';
+
+describe('déclarations de formats de la coordination (EC-45)', () => {
+  const extra = [...IMPORTS_FORMATS, ...AUDIT_FORMATS];
+  const rows = buildMatrix(FORMAT_INVENTORY, [...FORMAT_DECLARATIONS.filter((d) => d.module !== 'imports' && d.module !== 'audit'), ...extra]);
+
+  it('chaque déclaration correspond à une ligne attendue de l’inventaire, sans opération hors cible', () => {
+    for (const d of extra) {
+      const format = FORMAT_INVENTORY.find((f) => f.key === d.format);
+      expect(format, d.format).toBeDefined();
+      const expected = format!.expected.find((e) => e.module === d.module);
+      expect(expected, `${d.format} × ${d.module}`).toBeDefined();
+      for (const [op, decl] of Object.entries(d.operations)) {
+        expect(expected!.targets[op as FormatOperation], `${d.format} ${op}`).toBeTruthy();
+        expect(decl!.state === 'covered' && decl!.proofs.length > 0, `${d.format} ${op} : preuve`).toBe(true);
+      }
+    }
+  });
+
+  it('import CSV et XLSX, aperçu, export du journal : couverts ; les autres formats du module Imports restent « à faire »', () => {
+    const cell = (format: string, module: string, op: 'import' | 'preview' | 'export') =>
+      rows.find((r) => r.format.key === format && r.module === module)?.cells[op].state;
+    expect(cell('csv', 'imports', 'import')).toBe('covered');
+    expect(cell('csv', 'imports', 'preview')).toBe('covered');
+    expect(cell('xlsx', 'imports', 'import')).toBe('covered');
+    expect(cell('xlsx', 'imports', 'preview')).toBe('covered');
+    expect(cell('csv', 'audit', 'export')).toBe('covered');
+    const importRows = rows.filter((r) => r.module === 'imports' && !['csv', 'xlsx'].includes(r.format.key));
+    for (const r of importRows) expect(r.cells.import.state, r.format.key).toBe('todo');
+  });
+});
