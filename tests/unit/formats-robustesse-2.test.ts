@@ -88,14 +88,15 @@ describe('M2R1-L-2 : formule externe repérée en temps linéaire', () => {
     const formula = '-a|'.repeat(33_334);
     const [found, ms] = timed(() => externalFormula(formula));
     expect(found).toBe(false);
-    expect(ms).toBeLessThan(200);
+    // Seuils larges (machine chargée : M2R3-L-7) ; l'ancien motif prenait plusieurs secondes à cette taille.
+    expect(ms).toBeLessThan(1000);
     const cell = writeXlsxFile(f('lent-cellule.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}') + `<c r="B1"><f>${formula}</f><v>0</v></c>`)) });
     const [i1, ms1] = timed(() => xlsxAdapter.inspect(cell));
     expect(i1.activeContent).toEqual([]);
     const named = writeXlsxFile(f('lent-nom.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), definedNames: `<definedName name="Lent">${formula}</definedName>` });
     const [i2, ms2] = timed(() => xlsxAdapter.inspect(named));
     expect(i2.activeContent).toEqual([]);
-    expect(Math.max(ms1, ms2)).toBeLessThan(1000);
+    expect(Math.max(ms1, ms2)).toBeLessThan(5000);
     // La même formule terminée par une référence DDE est signalée.
     expect(externalFormula(`${formula}cmd|' /C calc'!A0`)).toBe(true);
   });

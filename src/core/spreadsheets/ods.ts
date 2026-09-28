@@ -50,11 +50,12 @@ function tooManyChars(sheet: string, line: number): PosError {
   );
 }
 
-function tooLarge(sheet: string, line: number, max: number): PosError {
+function tooLarge(sheet: string, line: number, max: number, column?: number): PosError {
+  const where = column === undefined ? `ligne ${line}` : `ligne ${line}, colonne ${column}`;
   return new PosError(
     'VALIDATION',
-    `Classeur trop grand : plus de ${max.toLocaleString('fr-FR')} cellules à lire (atteint dans la feuille « ${sheet} », ligne ${line}, lignes et cellules répétées comprises). Réduisez la zone utilisée du classeur ou découpez-le.`,
-    { sheet, line, maxCells: max },
+    `Classeur trop grand : plus de ${max.toLocaleString('fr-FR')} cellules à lire (atteint dans la feuille « ${sheet} », ${where}, lignes et cellules répétées comprises). Réduisez la zone utilisée du classeur ou découpez-le.`,
+    { sheet, line, ...(column === undefined ? {} : { column }), maxCells: max },
   );
 }
 
@@ -120,7 +121,7 @@ function readTable(table: XmlElement, name: string, budget: { left: number; max:
       if (text.length > MAX_CELL_CHARS) throw cellTooLong(name, line, text.length);
       if (text !== '') {
         if (n > MAX_REPEAT) issues.push({ line, message: `Ligne ${line} : cellule répétée ${n} fois (limite ${MAX_REPEAT}).` });
-        if (col + Math.min(n, MAX_REPEAT) > budget.left) throw tooLarge(name, line, budget.max);
+        if (col + Math.min(n, MAX_REPEAT) > budget.left) throw tooLarge(name, line, budget.max, col + 1);
         for (let k = 0; k < Math.min(n, MAX_REPEAT); k++) {
           while (cells.length < col + k) cells.push('');
           cells[col + k] = text;
