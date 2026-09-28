@@ -721,3 +721,41 @@ de synchronisation utilise la même règle « ce poste » : un nom `*.localhost`
 ne l'utilisait).
 
 **Questions** : aucune nouvelle.
+
+### 2026-09-28T15:38Z — relance 4 de la mission 2 (après intégration de la relance 3)
+- **LIV-20260928-1450-M reçu** le 2026-09-28 à 15:38Z. Relance 3 intégrée (fusion `720cbd9`, assemblage `66f22b3`).
+  Fusion de `origin/claude/cool-curie-c6snmd` (`66f22b3`). Rapport lu :
+  `docs/chantiers/controle/revues/2026-09-28-moment-C-mission2r3-M.md`.
+
+## Relance 4 de la mission 2 (LIV-20260928-1450-M) — compte rendu
+
+**Fait** (commit `fc8f922`) :
+- **M2R3-M-4 (décision)** — audio supprimé par la conservation avant la réception de sa transcription : transcription
+  non conservée, trace `discarded` avec la cause « audio supprimé (conservation) ». Règle uniforme avec M2R2-M-3
+  (transcription supprimée pendant une extraction). Test « E29c ».
+- **M2R3-M-5** — libellé neutre « reçu après l'arrêt de l'envoi : non conservé », avec la cause (accord retiré ou
+  refusé, pendant l'envoi ou non ; transcription ou audio supprimés ; repère introuvable), dans les messages, les
+  traces d'envoi de l'assistant et la trace `discarded` (champ `cause` en plus du résumé). Les causes sont des données
+  (`SendStop`), jamais relues dans un libellé.
+- **M2R3-M-1** — repère `consentId` inconnu ou pris dans une autre réunion : refus (« Repère de l'envoi introuvable
+  pour cette réunion : envoi arrêté »), jamais « permis ». Test.
+- **M2R3-M-2** — la trace d'un envoi de l'assistant inscrit la taille réellement envoyée (somme des parties parties) ;
+  un contrôle en erreur avant une partie donne aussi le nombre de parties déjà envoyées. Tests (E14 : première partie
+  seule ; E24 : 0 avant la partie, la partie entière après la réception).
+- **M2R3-M-3** — tests « refus puis nouvel accord pendant l'envoi » et « horloge reculée pendant l'envoi » (retrait
+  daté 08:30 pendant un envoi commencé à 10:00 : non conservé).
+- **M2R2-K-4 (défense en profondeur)** — le jeton d'accord d'envoi est lié au compte qui l'a émis : son empreinte
+  gardée est `sha256(<compte>\0<jeton>)` ; présenté sous un autre compte, il ne correspond à aucun accord (refus « … ce
+  moteur et ce compte », rien n'est envoyé). **Aucun changement de schéma** (colonne `token_sha256` existante ; aucune
+  nouvelle migration). Test en mode équipe (compte « Rémi » avec lecture et écriture : refus ; compte émetteur : envoi).
+- Mutations vérifiées localement : jeton non lié au compte, repère non contrôlé, suppression de l'audio ignorée, taille
+  prévue au lieu d'envoyée, refus ignoré (seul le retrait compté) : chacune fait échouer au moins un test.
+
+**Vérifié** (Linux, `fc8f922`, base `66f22b3`) : `npm run verify` → code 0 : 108 fichiers de tests réussis (1 ignoré),
+**1 145 tests réussis**, 4 ignorés ; **59 parcours e2e réussis**. `npm run licenses` → code 0, aucune dépendance
+ajoutée. `tests/integration/recordings.test.ts` : 31 tests.
+
+**Limites** : inchangées (M2R2-M-5 : `providers.run` appelé directement sans garde). En mode individuel, le compte est
+le profil local du poste : la liaison du jeton au compte n'y change rien.
+
+**Questions** : aucune nouvelle.
