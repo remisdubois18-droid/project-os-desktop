@@ -809,7 +809,7 @@ ajoutée. `tests/integration/recordings.test.ts` : 34 tests.
 **UC couverts** : UC-30 (enregistrement d'une réunion : notice, accord, import d'un audio existant, conservation) et
 UC-31 (transcription par un moteur externe testé sur serveur simulé ; extraction d'actions en propositions à valider).
 
-**Fait et vérifié** (tests d'intégration `tests/integration/recordings.test.ts`, 36 tests ; unitaires
+**Fait et vérifié** (tests d'intégration `tests/integration/recordings.test.ts`, 40 tests ; unitaires
 `tests/unit/recordings.test.ts` ; e2e `tests/e2e/recordings.spec.ts` ; `tests/integration/providers-loopback.test.ts`) :
 - Module `recordings` (migration `recordings.0001_init`, figée) : notice rédigée par l'organisation (aucun texte
   juridique) ; accord d'enregistrement par réunion (accordé, refusé, retiré), décisions ordonnées par enregistrement ;
@@ -890,3 +890,12 @@ de licence à faire). (Les précisions d'accès de `recordings.*` et `providers.
   échouer un test de M. Aucune migration ; aucun fichier hors de mon attribution.
 - **Vérifié** : `npm run verify` → code 0 (1 217 tests réussis, 4 ignorés ; 61 parcours e2e) ; `npm run licenses` → code 0.
 - **Questions** : aucune nouvelle.
+
+### 2026-09-28T21:42Z — mission 2 achevée
+- **LIV-20260928-2140-M reçu** le 2026-09-28 à 21:42Z. Complément de clôture intégré (fusion `7853827`, assemblage
+  `e70c6a8`) ; mission 2 achevée, clôture proposée au propriétaire (sa décision). Fusion de
+  `origin/claude/cool-curie-c6snmd` (`e70c6a8`). Rapport lu :
+  `docs/chantiers/controle/revues/2026-09-28-moment-C-mission2r7-M.md`.
+- M2R7-M-1 : compte des tests d'intégration corrigé dans le bilan (40). M2R7-M-2 : le bilan de clôture correspond aux
+  commits `3de5fe4` (code et tests) et `bc48a07` (bilan complété, vérification).
+- Aucun code modifié. En attente : une mission 3 éventuelle passera par un moment A.
