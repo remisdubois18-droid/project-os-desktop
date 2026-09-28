@@ -110,7 +110,11 @@ sont lancées qu'après une vérification indépendante de cette version (levée
 - **D2-10 — Précisions des capacités (A2-K-9, A2b-K-1)** : les méthodes de conservation de M (`recordings.setRetention`,
   `recordings.applyRetention` : noms fixés ici) demandent une précision de K (« administration », portée espace) ; la
   mission 2 de M n'est intégrée qu'avec cette précision (relance nommée de K après la poussée de M) ; M les teste en
-  mode individuel en attendant.
+  mode individuel en attendant. **Révisée le 2026-09-28 (moment C de la mission 2 de M)** : la précision de K ne peut
+  porter que sur des méthodes présentes dans l'assemblage ; ordre retenu : la mission 2 de M est intégrée avec la
+  règle par défaut (écriture, portée espace, permission explicite : prudente), puis K ajoute les précisions de
+  `recordings.*` et de `providers.transcribe` (demande M-5 complétée) avant l'intégration de sa propre mission 2 ;
+  rien n'est diffusé entre les deux intégrations.
 
 ## K — mission 2 : conception achevée de la synchronisation, précisions des capacités, premiers éléments du point
 
