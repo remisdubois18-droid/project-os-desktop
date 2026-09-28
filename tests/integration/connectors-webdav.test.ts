@@ -14,7 +14,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ConnectorAnalysis, SpreadsheetConfig, SyncChoices } from '../../src/core/contracts/api/connectors';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
-import { decodeBytes, readTable } from '../../src/core/imports';
+import { dateStyles, decodeBytes, readSheet as readXlsxSheet, readTable, sharedStrings, workbookSheets } from '../../src/core/imports';
+import { ZipReader } from '../../src/backend/util/zip';
 import { startSimulatedWebdav, type SimulatedWebdav } from '../helpers/simulated/webdav-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -45,7 +46,7 @@ afterAll(() => dav.close());
 beforeEach(async () => {
   dav.files.clear();
   dav.log.length = 0;
-  dav.set({ auth: `basic:alice:${PASSWORD}`, failNext: {}, delayMs: 0, noEtag: false, redirect: false, hooks: {} });
+  dav.set({ auth: `basic:alice:${PASSWORD}`, failNext: {}, delayMs: 0, noEtag: false, redirect: false, slowBodyMs: 0, hooks: {} });
   env = testEnv();
   app = env.makeApp();
   wsDir = join(env.workspacesDir, 'ws');
@@ -348,5 +349,118 @@ describe('politique d’écriture (RC-01, RC-04)', () => {
     const r = await app.call('connectors.run', { id: c.id });
     expect(r.applied).toBe(false);
     expect(r.reasons.join(' ')).toMatch(/réécriraient le fichier/);
+  });
+});
+
+describe('relance 1 (revue du moment C)', () => {
+  const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  const XLSX = '/dav/equipe/suivi.xlsx';
+  function workbookRows(bytes: Uint8Array, sheetName: string): string[][] {
+    const zip = ZipReader.fromBytes(bytes);
+    const parts = new Map(zip.entries.map((e) => [e.name, zip.read(e).toString('utf8')] as const));
+    const { sheets, date1904 } = workbookSheets(parts.get('xl/workbook.xml')!, parts.get('xl/_rels/workbook.xml.rels')!);
+    const sheet = sheets.find((x) => x.name === sheetName)!;
+    const strings = parts.get('xl/sharedStrings.xml');
+    const styles = parts.get('xl/styles.xml');
+    return readXlsxSheet(parts.get(sheet.path)!, strings ? sharedStrings(strings) : [], styles ? dateStyles(styles) : new Set(), date1904).records.map((r) => r.cells);
+  }
+
+  it('B1 : classeur XLSX sur WebDAV, écriture distante lente (plus de 2 s entre passage à blanc et application) : création puis réécriture réussies', async () => {
+    const a1 = await action('Recenser les besoins');
+    let c = await app.call('connectors.create', {
+      projectId,
+      kind: 'spreadsheet',
+      label: 'Classeur distant',
+      remote: { kind: 'webdav', url: `${dav.url}${XLSX}`, auth: 'basic', username: 'alice' },
+      spreadsheet: { ...CONFIG, sheet: 'Suivi' },
+    });
+    c = await app.call('connectors.setSecret', { id: c.id, secret: PASSWORD });
+    dav.set({ hooks: { PUT: () => sleep(2500) } });
+    const first = await apply(c.id, await analyse(c.id));
+    expect(first.outcome).toBe('applied');
+    expect(workbookRows(dav.files.get(XLSX)!, 'Suivi')[1]).toEqual([a1.ref, 'Recenser les besoins', '', '', 'À faire']);
+    await app.call('items.update', { id: a1.id, rev: a1.rev, title: 'Recenser tous les besoins' });
+    dav.set({ hooks: { PUT: () => sleep(2500) } });
+    const second = await apply(c.id, await analyse(c.id));
+    expect(second.outcome).toBe('applied');
+    expect(workbookRows(dav.files.get(XLSX)!, 'Suivi')[1]![1]).toBe('Recenser tous les besoins');
+    expect((await analyse(c.id)).nothingToDo).toBe(true);
+  }, 30_000);
+
+  it('C1 : corps de réponse trop lent → délai appliqué au corps, cause lisible, rien d’écrit', async () => {
+    await action('A');
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    const fresh = await app.call('connectors.get', { id: c.id });
+    await app.call('connectors.update', { id: c.id, rev: fresh.rev, remote: { ...fresh.remote!, timeoutSeconds: 1 } });
+    dav.set({ slowBodyMs: 2500 });
+    const a = await analyse(c.id);
+    expect(a.problems.join(' ')).toMatch(/n’a pas répondu entièrement dans le délai de 1 s/);
+    dav.set({ slowBodyMs: 0 });
+  }, 15_000);
+
+  it('C2 : échec d’une application par politique tracé avec `mode: policy` et la provenance de la politique', async () => {
+    const a1 = await action('A', { echeance: '2026-10-01' });
+    let c = await connect();
+    await apply(c.id, await analyse(c.id));
+    c = await app.call('connectors.get', { id: c.id });
+    c = await app.call('connectors.setPolicy', { id: c.id, rev: c.rev, policy: { mode: 'policy', toProject: true, toFile: true, createItems: false } });
+    await app.call('items.update', { id: a1.id, rev: a1.rev, title: 'A modifié' });
+    dav.set({ failNext: { PUT: 500 } });
+    await expect(app.call('connectors.run', { id: c.id })).rejects.toMatchObject({ code: 'CONFLICT' });
+    const [failed] = await app.call('connectors.syncs', { connectionId: c.id });
+    expect(failed).toMatchObject({ outcome: 'failed', mode: 'policy', policy: { configuredBy: 'Testeur' } });
+    const events = await app.call('history.list', { projectId, limit: 5 });
+    expect(events.find((e) => e.entityId === failed!.id)!.data).toMatchObject({ mode: 'policy', summary: expect.stringMatching(/échouée.*application par la politique configurée par Testeur/) });
+  });
+
+  it('C3 et m7 : le secret n’apparaît ni dans les messages conservés, ni dans l’historique, la sauvegarde ou l’export', async () => {
+    await action('A');
+    const c = await connect();
+    dav.set({ auth: 'basic:alice:autre-mot-de-passe' });
+    const t = await app.call('connectors.testRemote', { id: c.id });
+    expect(t.ok).toBe(false);
+    await expect(apply(c.id, await analyse(c.id))).rejects.toBeTruthy();
+    dav.set({ auth: `basic:alice:${PASSWORD}` });
+    await apply(c.id, await analyse(c.id));
+    const backup = join(env.root, 'sauvegarde.zip');
+    await app.call('backup.create', { destination: backup });
+    const exported = join(env.root, 'export.json');
+    await app.call('backup.exportData', { destination: exported });
+    const visible = JSON.stringify([t, await app.call('connectors.syncs', { connectionId: c.id }), await app.call('history.list', { limit: 1000 }), await app.call('connectors.list')]);
+    for (const fragment of [PASSWORD, PASSWORD.slice(0, 8), PASSWORD.slice(-8)]) expect(visible).not.toContain(fragment);
+    expect(readFileSync(exported).includes(Buffer.from(PASSWORD))).toBe(false);
+    const zip = ZipReader.open(backup);
+    try {
+      for (const e of zip.entries) expect(zip.read(e).includes(Buffer.from(PASSWORD)), e.name).toBe(false);
+    } finally {
+      zip.close();
+    }
+    await app.call('workspace.close');
+    for (const f of filesUnder(wsDir)) expect(readFileSync(f).includes(Buffer.from(PASSWORD)), f).toBe(false);
+  });
+
+  it('m2 : le secret ne suit pas un changement d’hôte ou d’identifiant ; un changement de chemin le garde', async () => {
+    let c = await connect();
+    c = await app.call('connectors.update', { id: c.id, rev: c.rev, remote: { ...c.remote!, url: `${dav.url}/dav/equipe/autre.csv` } });
+    expect(c.hasSecret).toBe(true);
+    c = await app.call('connectors.update', { id: c.id, rev: c.rev, remote: { ...c.remote!, url: `http://localhost:${new URL(dav.url).port}/dav/equipe/autre.csv` } });
+    expect(c.hasSecret).toBe(false);
+    c = await app.call('connectors.setSecret', { id: c.id, secret: PASSWORD });
+    c = await app.call('connectors.update', { id: c.id, rev: c.rev, remote: { ...c.remote!, username: 'bob' } });
+    expect(c.hasSecret).toBe(false);
+  });
+
+  it('m3 : la première synchronisation rappelle le serveur et l’envoi hors du poste', async () => {
+    await action('A');
+    const c = await connect();
+    const a = await analyse(c.id);
+    expect(a.warnings[0]).toMatch(/Première synchronisation avec le serveur 127\.0\.0\.1:\d+ \(sur ce poste\)/);
+  });
+
+  it('m4 : adresse avec un « % » isolé → erreur de validation lisible', async () => {
+    await expect(
+      app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', remote: { kind: 'webdav', url: `${dav.url}/dav/equipe/100%.csv`, auth: 'none' }, spreadsheet: CONFIG }),
+    ).rejects.toMatchObject({ code: 'VALIDATION', details: expect.arrayContaining([expect.objectContaining({ message: expect.stringMatching(/« % » doit être suivi/) })]) });
   });
 });

@@ -14,6 +14,7 @@
 import { PosError } from '../../../core/contracts/errors';
 import { CONNECTOR_MAX_BYTES, type RemoteConfig } from '../../../core/contracts/api/connectors';
 import { checkEndpoint } from '../../../core/providers/endpoint';
+import { TransportError, boundedFetch, type BoundedResponse } from '../../../core/providers/transport';
 import { sha256 } from '../../util/hash';
 
 export const REMOTE_TIMEOUT_MS = 30_000;
@@ -27,6 +28,13 @@ export interface RemoteSnapshot {
 export function remoteProblems(remote: RemoteConfig): string[] {
   const c = checkEndpoint(remote.url, remote.allowInsecure ?? false);
   const problems = [...c.problems];
+  if (c.url) {
+    try {
+      decodeURIComponent(new URL(remote.url.trim()).pathname);
+    } catch {
+      problems.push('Adresse invalide : un « % » doit être suivi de deux chiffres hexadécimaux (écrivez « %25 » pour le caractère « % » lui-même).');
+    }
+  }
   if (remote.auth === 'basic' && !remote.username?.trim()) problems.push('Saisissez l’identifiant du compte (mot de passe d’application gardé dans le coffre du poste).');
   return problems;
 }
@@ -51,24 +59,26 @@ const host = (url: string) => {
   }
 };
 
-async function send(remote: RemoteConfig, secret: string | null, method: string, extra: Record<string, string> = {}, body?: Uint8Array | string, url = remote.url): Promise<Response> {
+/** Délai de tout l'échange d'une connexion (réglage, sinon valeur par défaut). */
+const timeoutOf = (remote: RemoteConfig) => (remote.timeoutSeconds ? remote.timeoutSeconds * 1000 : REMOTE_TIMEOUT_MS);
+
+/** Un échange WebDAV par le transport borné unique (CH-36) : délai sur l'échange entier, corps compris. */
+async function send(remote: RemoteConfig, secret: string | null, method: string, extra: Record<string, string> = {}, body?: Uint8Array | string, url = remote.url): Promise<BoundedResponse> {
   // Secret manquant : refus lisible avant tout appel.
   const auth = headers(remote, secret);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REMOTE_TIMEOUT_MS);
+  const timeoutMs = timeoutOf(remote);
   try {
-    return await fetch(url, { method, headers: { ...auth, ...extra }, ...(body !== undefined ? { body } : {}), redirect: 'manual', signal: controller.signal });
+    return await boundedFetch(fetch as never, { method, url, headers: { ...auth, ...extra }, body }, { timeoutMs, maxBytes: CONNECTOR_MAX_BYTES });
   } catch (e) {
-    if (controller.signal.aborted) throw new PosError('CONFLICT', `Le serveur « ${host(url)} » n’a pas répondu dans le délai de ${REMOTE_TIMEOUT_MS / 1000} s : rien n’a été modifié. Relancez l’analyse.`);
-    const code = (e as { cause?: { code?: string } }).cause?.code;
-    throw new PosError('CONFLICT', `Serveur « ${host(url)} » injoignable${code ? ` (${code})` : ''} : vérifiez l’adresse et le réseau. Rien n’a été modifié.`);
-  } finally {
-    clearTimeout(timer);
+    if (!(e instanceof TransportError)) throw e;
+    if (e.kind === 'timeout') throw new PosError('CONFLICT', `Le serveur « ${host(url)} » n’a pas répondu entièrement dans le délai de ${Math.round(timeoutMs / 1000)} s : rien n’a été modifié. Relancez l’analyse.`);
+    if (e.kind === 'too_large') throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${CONNECTOR_MAX_BYTES / 1024 / 1024} Mo pour un connecteur.`);
+    throw new PosError('CONFLICT', `Serveur « ${host(url)} » injoignable${e.code ? ` (${e.code})` : ''} : vérifiez l’adresse et le réseau. Rien n’a été modifié.`);
   }
 }
 
-/** Erreur HTTP lisible (jamais de secret). */
-function httpProblem(res: Response, what: string): PosError {
+/** Erreur HTTP lisible (jamais de secret ; le corps de la réponse n'est jamais repris). */
+function httpProblem(res: { status: number }, what: string): PosError {
   const s = res.status;
   if (s === 401 || s === 403) return new PosError('CONFLICT', `${what} : accès refusé par le serveur (${s}). Vérifiez l’identifiant et le secret enregistrés. Rien n’a été modifié.`);
   if (s >= 300 && s < 400) return new PosError('CONFLICT', `${what} : le serveur répond par une redirection (${s}), jamais suivie automatiquement. Vérifiez l’adresse. Rien n’a été modifié.`);
@@ -79,43 +89,12 @@ function httpProblem(res: Response, what: string): PosError {
   return new PosError('CONFLICT', `${what} : réponse inattendue du serveur (${s}). Rien n’a été modifié.`);
 }
 
-async function readBody(res: Response): Promise<Uint8Array> {
-  const reader = res.body?.getReader();
-  if (!reader) return new Uint8Array();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > CONNECTOR_MAX_BYTES) {
-      await reader.cancel().catch(() => undefined);
-      throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${CONNECTOR_MAX_BYTES / 1024 / 1024} Mo pour un connecteur.`);
-    }
-    chunks.push(value);
-  }
-  const out = new Uint8Array(total);
-  let at = 0;
-  for (const c of chunks) {
-    out.set(c, at);
-    at += c.byteLength;
-  }
-  return out;
-}
-
 /** Lecture du fichier distant : octets et ETag ; `bytes: null` si le fichier n'existe pas encore. */
 export async function remoteGet(remote: RemoteConfig, secret: string | null): Promise<RemoteSnapshot> {
   const res = await send(remote, secret, 'GET');
-  if (res.status === 404) {
-    await res.body?.cancel().catch(() => undefined);
-    return { bytes: null, etag: null };
-  }
-  if (res.status !== 200) {
-    await res.body?.cancel().catch(() => undefined);
-    throw httpProblem(res, 'Lecture du fichier distant');
-  }
-  const bytes = await readBody(res);
-  return { bytes, etag: res.headers.get('etag') };
+  if (res.status === 404) return { bytes: null, etag: null };
+  if (res.status !== 200) throw httpProblem(res, 'Lecture du fichier distant');
+  return { bytes: res.body, etag: res.headers.get('etag') };
 }
 
 /**
@@ -134,8 +113,7 @@ export async function remotePut(remote: RemoteConfig, secret: string | null, con
     }
   }
   const res = await send(remote, secret, 'PUT', { 'content-type': 'application/octet-stream', ...conditions }, content);
-  await res.body?.cancel().catch(() => undefined);
-  if (res.status === 412) throw httpProblem(res, 'Écriture du fichier distant');
+    if (res.status === 412) throw httpProblem(res, 'Écriture du fichier distant');
   if (res.status !== 200 && res.status !== 201 && res.status !== 204) throw httpProblem(res, 'Écriture du fichier distant');
   return res.headers.get('etag');
 }
@@ -147,8 +125,7 @@ export async function remoteRestore(remote: RemoteConfig, secret: string | null,
     const res = previous.bytes
       ? await send(remote, secret, 'PUT', { 'content-type': 'application/octet-stream', ...cond }, previous.bytes)
       : await send(remote, secret, 'DELETE', cond);
-    await res.body?.cancel().catch(() => undefined);
-    if (res.status >= 200 && res.status < 300) return null;
+        if (res.status >= 200 && res.status < 300) return null;
     return `le serveur a refusé la remise en état (${res.status})`;
   } catch (e) {
     return e instanceof Error ? e.message : String(e);
@@ -164,8 +141,7 @@ export async function remoteProbe(remote: RemoteConfig, secret: string | null): 
   const depth0 = { depth: '0', 'content-type': 'application/xml' };
   const body = '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:getetag/><d:getcontentlength/></d:prop></d:propfind>';
   const res = await send(remote, secret, 'PROPFIND', depth0, body);
-  await res.body?.cancel().catch(() => undefined);
-  if (res.status === 207) {
+    if (res.status === 207) {
     steps.push({ label: 'Fichier', ok: true, detail: 'Présent sur le serveur (accès accordé).' });
     return steps;
   }
@@ -175,8 +151,7 @@ export async function remoteProbe(remote: RemoteConfig, secret: string | null): 
   }
   const parent = remote.url.replace(/[^/]+$/, '');
   const up = await send(remote, secret, 'PROPFIND', depth0, body, parent);
-  await up.body?.cancel().catch(() => undefined);
-  steps.push(
+    steps.push(
     up.status === 207
       ? { label: 'Fichier', ok: true, detail: 'Absent : il sera créé à la première synchronisation confirmée (dossier accessible).' }
       : { label: 'Dossier', ok: false, detail: httpProblem(up, 'Accès au dossier').message },

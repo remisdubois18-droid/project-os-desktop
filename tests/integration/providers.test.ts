@@ -239,6 +239,9 @@ describe('assistant « Réunion — actions »', () => {
     const url = closed.base.openai;
     await closed.close();
     c = await app.call('providers.update', { id: c.id, rev: c.rev, baseUrl: url });
+    // Autre hôte (port) : la clé a été effacée (m2) ; ressaisie explicite.
+    expect(c.hasKey).toBe(false);
+    await app.call('providers.setKey', { id: c.id, key: KEY });
     const t = await app.call('providers.test', { id: c.id });
     expect(t).toMatchObject({ ok: false, errorKind: 'network' });
     expect(t.error).toMatch(/injoignable/);
@@ -252,5 +255,51 @@ describe('assistant « Réunion — actions »', () => {
     expect((await app.call('providers.get', { id: c.id })).enabled).toBe(true);
     expect(await app.call('providers.runs')).toHaveLength(1);
     expect((await app.call('proposals.list', { projectId, status: ['pending'] })).length).toBe(2);
+  });
+});
+
+describe('relance 1 (revue du moment C)', () => {
+  it('C1 : corps de réponse trop lent → délai appliqué au corps, rien de créé', async () => {
+    const c = await ready({ timeoutSeconds: 1 });
+    server.set({ mode: 'slow-body', delayMs: 2500 });
+    const r = await run(c.id);
+    expect(r.run).toMatchObject({ outcome: 'failed', errorKind: 'timeout' });
+    expect(r.run.error).toMatch(/Aucune réponse complète/);
+    expect(await app.call('proposals.list', { projectId })).toEqual([]);
+  }, 15_000);
+
+  it('C3 : clé renvoyée tronquée par le fournisseur → aucun fragment dans le test, l’historique, la sauvegarde ou l’export', async () => {
+    const WRONG = 'sk-mauvaise-cle-TRONQUEE-9876';
+    server.set({ echoKey: true });
+    let c = await app.call('providers.create', { providerId: 'openai', baseUrl: server.base.openai, model: 'modele-simule-a' });
+    c = await app.call('providers.setKey', { id: c.id, key: WRONG });
+    const t = await app.call('providers.test', { id: c.id });
+    expect(t).toMatchObject({ ok: false, errorKind: 'auth' });
+    expect(t.error).toMatch(/Accès refusé/);
+    const fragments = [WRONG, WRONG.slice(0, 6), WRONG.slice(-4), 'sk-mau'];
+    const visible = JSON.stringify([t, await app.call('providers.list'), await app.call('history.list', { limit: 1000 })]);
+    for (const f of fragments) expect(visible, f).not.toContain(f);
+    const backup = join(env.root, 'sauvegarde.zip');
+    await app.call('backup.create', { destination: backup });
+    const exported = join(env.root, 'export.json');
+    await app.call('backup.exportData', { destination: exported });
+    for (const f of fragments) expect(readFileSync(exported).includes(Buffer.from(f)), f).toBe(false);
+    const zip = ZipReader.open(backup);
+    try {
+      for (const e of zip.entries) for (const f of fragments) expect(zip.read(e).includes(Buffer.from(f)), `${e.name} ${f}`).toBe(false);
+    } finally {
+      zip.close();
+    }
+    server.set({ echoKey: false });
+  });
+
+  it('m2 : la clé ne suit pas un changement d’hôte ; un changement de chemin sur le même hôte la garde', async () => {
+    let c = await ready();
+    c = await app.call('providers.update', { id: c.id, rev: c.rev, baseUrl: `${server.url}/openai/v2` });
+    expect(c.hasKey).toBe(true);
+    c = await app.call('providers.update', { id: c.id, rev: c.rev, baseUrl: `http://localhost:${new URL(server.url).port}/openai/v1` });
+    expect(c).toMatchObject({ hasKey: false, enabled: false });
+    const events = await app.call('history.list', { entityId: c.id });
+    expect(events[0]!.data).toMatchObject({ summary: expect.stringMatching(/clé effacée du coffre, à ressaisir/) });
   });
 });
