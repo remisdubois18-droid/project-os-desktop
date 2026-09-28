@@ -43,13 +43,13 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
 |---|---|---|
 | `en attente d'une réponse` — propriétaire | 0 | — |
 | `en attente d'une réponse` — coordination | 0 | — |
-| `répondue` | 54 | R-01 à R-05, R-09, R-15, R-17 à R-27, R-29, R-31 ; R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, F-10, F-11 ; J-2 ; K-3, K-4, K-5, K-7 ; L-1, L-2, L-3 ; M-1 à M-4 ; N-1 à N-4 |
+| `répondue` | 55 | R-01 à R-05, R-09, R-15, R-17 à R-27, R-29, R-31 ; R-16 ; G-3, D-Q7 ; 11 questions de l'historique, dont E-6 ; A-6, A-9, F-10, F-11 ; J-2 ; K-3, K-4, K-5, K-7 ; L-1 à L-4 ; M-1 à M-4 ; N-1 à N-4 |
 | `traitée` | 83 | R-06, R-07, R-08, R-10 à R-14, R-28, R-30, CTRL-5 ; 26 de l'historique (dont F-7 révisée, D-B1, D-B3) ; G-1, G-2, D-7, D-8, D-9, D-10, D-Q6, D-Q10 à D-Q14, H-1 à H-6 ; A-7, A-8, A-10, A-11, C-7, C-8, E-7, E-8, F-9, CTRL-1 à CTRL-4, CTRL-6 à CTRL-10 ; I-1 à I-4 ; J-1, J-3, J-4 ; K-1, K-2, K-6 |
 | `rattachée` | 28 | 15 questions de l'historique, D-Q4, D-Q5, D-Q8, D-Q9 ; A-12, C-6, E-Q4 à E-Q8, F-8, F-12 |
 | `sans objet` | 3 | D-Q3, C-9, E-9 |
 
-Total : 168 identifiants (53 de l'historique, R-01 à R-31, G-1 à G-3, H-1 à H-6, D-7 à D-10, D-Q4 à D-Q14, les
-34 questions reçues le 2026-09-27 à 01:25Z, I-1 à I-4, J-1 à J-4, K-1 à K-7, L-1 à L-3, M-1 à M-4, N-1 à N-4 ; R-17 à
+Total : 169 identifiants (53 de l'historique, R-01 à R-31, G-1 à G-3, H-1 à H-6, D-7 à D-10, D-Q4 à D-Q14, les
+34 questions reçues le 2026-09-27 à 01:25Z, I-1 à I-4, J-1 à J-4, K-1 à K-7, L-1 à L-4, M-1 à M-4, N-1 à N-4 ; R-17 à
 R-19 ajoutées au lancement de la vague 6). Travaux restants des questions `répondue` : `ECARTS.md` (colonne « Dépend
 de ») et relances des chantiers K, L, M, N (`LIVRAISONS.md`).
 
@@ -247,6 +247,7 @@ relance 1.
 | L-1 | répondue | coordination | — | session_01WV9zLd5KwnconcqgEiE3gR | L · session_01WV9zLd5KwnconcqgEiE3gR · claude/chantier-l-formats · 589588b | Extensions : partager un modèle ODT ou DOTX sous son extension réelle | — | REP-20260928-0900-L-1 |
 | L-2 | répondue | coordination | — | session_01WV9zLd5KwnconcqgEiE3gR | L · session_01WV9zLd5KwnconcqgEiE3gR · claude/chantier-l-formats · 589588b | Utilitaire ZIP : forcer le stockage sans compression d’une entrée | — | REP-20260928-0900-L-2 |
 | L-3 | répondue | coordination | — | session_01WV9zLd5KwnconcqgEiE3gR | L · session_01WV9zLd5KwnconcqgEiE3gR · claude/chantier-l-formats · 589588b | Report de la matrice et nouvelles lignes du registre | — | REP-20260928-0900-L-3 |
+| L-4 | répondue | coordination | — | session_01WV9zLd5KwnconcqgEiE3gR | L · session_01WV9zLd5KwnconcqgEiE3gR · claude/chantier-l-formats · e1eee20 | Report de la matrice régénérée (relance 1) | — | REP-20260928-1040-L-4 |
 | M-1 | répondue | coordination | — | session_015EgUvDUdQDKJrC8snxCeFb | M · session_015EgUvDUdQDKJrC8snxCeFb · claude/chantier-m-fournisseurs · d8a187e | Libellés du journal et du tableau de bord pour les fournisseurs et les politiques | — | REP-20260928-0900-M-1 |
 | M-2 | répondue | coordination | — | session_015EgUvDUdQDKJrC8snxCeFb | M · session_015EgUvDUdQDKJrC8snxCeFb · claude/chantier-m-fournisseurs · d8a187e | Portée des capacités `providers.*` et `connectors.*` (RC-03) | — | REP-20260928-0900-M-2 |
 | M-3 | répondue | coordination | — | session_015EgUvDUdQDKJrC8snxCeFb | M · session_015EgUvDUdQDKJrC8snxCeFb · claude/chantier-m-fournisseurs · d8a187e | Migrations nouvelles à figer à l’intégration (règle 11) | — | REP-20260928-0900-M-3 |
