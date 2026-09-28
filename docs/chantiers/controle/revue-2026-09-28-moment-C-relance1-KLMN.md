@@ -88,6 +88,12 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   parcours de l'hôte isolé rejoué avec l'utilisateur non root `ubuntu` (N-3) sur `ce4dced` : 2 réussis sur 2 (bac à
   sable réellement actif).
 
+- **L** (relance 4, tête `3639216`) : revue `revues/2026-09-28-moment-C-relance4-L.md` : « L peut être intégré en
+  l'état » ; R3-L-1 corrigé (détection et retrait sur toute partie lisible ; exemption des seules parties illisibles, en
+  ODF, casse exacte), chaque correction prouvée par mutation ; 190 bibliothèques Basic réelles sans faux constat ;
+  **intégré** (fusion `04c80c2`) ; CH-37 résolu ; L-5 répondue (REP-20260928-1300-L-5) ; mineur R4-L-1 confié à la
+  mission 2.
+
 ## Missions 2 (moment C)
 
 - **M** (mission 2, tête `27bc3ff`) : revue `revues/2026-09-28-moment-C-mission2-M.md` : « à corriger avant
