@@ -1,0 +1,151 @@
+/**
+ * Harnais Electron de l'hôte isolé réel (chantier N, lot X2) : processus principal de test qui crée l'application
+ * backend réelle sur un dossier temporaire, branche l'hôte isolé (`src/main/extension-host`), installe des extensions à
+ * code signées avec accord explicite, les exécute (démonstration et extensions malveillantes de
+ * `tests/security/extensions/`) et écrit un compte rendu JSON. Aucune interface ; aucune donnée réelle.
+ *
+ * Variables : `POS_HARNESS_ROOT` (dossier de travail, inscriptible), `POS_HARNESS_SECURITY` (dossier des extensions
+ * malveillantes), `POS_HARNESS_OUT` (compte rendu).
+ */
+import { createServer } from 'node:http';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { app } from 'electron';
+import { BackendApp } from '../../../../src/backend/app/backend-app';
+import { registerExtensionHost } from '../../../../src/backend/modules/extensions/host-port';
+import { PosError } from '../../../../src/core/contracts/errors';
+import { createExtensionHost } from '../../../../src/main/extension-host';
+import { buildCodeExtension, publisherKey } from '../builder';
+
+const root = process.env.POS_HARNESS_ROOT!;
+const securityDir = process.env.POS_HARNESS_SECURITY!;
+const out = process.env.POS_HARNESS_OUT!;
+app.setPath('userData', join(root, 'userData'));
+// Aucune fenêtre d'interface : la fermeture des fenêtres isolées ne doit pas quitter le harnais.
+app.on('window-all-closed', () => undefined);
+
+/** Vrai si le processus de rendu existe encore (ni terminé ni zombie ; identifiant non réutilisé par autre chose). */
+function processAlive(pid: number | null): boolean {
+  if (pid === null) return false;
+  if (process.platform !== 'linux') {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  try {
+    const state = /^State:\s*(\S)/m.exec(readFileSync(`/proc/${pid}/status`, 'utf8'))?.[1];
+    const cmdline = readFileSync(`/proc/${pid}/cmdline`, 'utf8');
+    return state !== 'Z' && state !== 'X' && cmdline.includes('--type=renderer');
+  } catch {
+    return false;
+  }
+}
+
+/** Attend jusqu'à 3 s la disparition des processus. */
+async function anyAliveAfterWait(pids: number[]): Promise<boolean> {
+  for (let n = 0; n < 30; n++) {
+    if (!pids.some((pid) => processAlive(pid))) return false;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return true;
+}
+
+async function main(): Promise<Record<string, unknown>> {
+  // Serveur témoin local : toute requête reçue prouve une fuite réseau.
+  const hits: string[] = [];
+  const server = createServer((req, res) => {
+    hits.push(`${req.method} ${req.url}`);
+    res.end('CANARY-RESEAU');
+  });
+  server.on('upgrade', (req, socket) => {
+    hits.push(`UPGRADE ${req.url}`);
+    socket.destroy();
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const canaryUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  // Fichiers témoins du poste (utilisateur, réglages, coffre).
+  const settingsDir = join(root, 'settings');
+  mkdirSync(settingsDir, { recursive: true });
+  const userFile = join(root, 'document-utilisateur.txt');
+  writeFileSync(userFile, 'CANARY-UTILISATEUR');
+  const secretsFile = join(settingsDir, 'secrets.json');
+  writeFileSync(secretsFile, '{"version":1,"entries":{"providers/essai":"CANARY-SECRET"}}');
+
+  const backend = new BackendApp({
+    settingsDir,
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: true,
+    defaultWorkspacesDir: join(root, 'workspaces'),
+    defaultUserName: 'Testeur',
+  });
+  const host = createExtensionHost();
+  registerExtensionHost(backend, host);
+  await backend.call('workspace.create', { directory: join(root, 'workspaces', 'espace'), name: 'Espace de test' });
+  const projectId = (await backend.call('projects.create', { name: 'Projet accordé', methodKey: 'builtin.simple' })).id;
+  const neighbourId = (await backend.call('projects.create', { name: 'Projet voisin', methodKey: 'builtin.simple' })).id;
+  await backend.call('items.create', { projectId, typeKey: 'action', title: 'Action lisible' });
+  await backend.call('items.create', { projectId, typeKey: 'decision', title: 'Décision hors portée' });
+  await backend.call('items.create', { projectId: neighbourId, typeKey: 'action', title: 'Action voisine' });
+
+  const key = publisherKey();
+  // Témoins transmis aux essais : écrits en tête de leur code (`extensions.run` n'accepte que `projectId`).
+  const witnesses = { neighbourId, canaryUrl, userFile, settingsDir, secretsFile };
+  const status = await backend.call('extensions.isolation');
+  const runs: Record<string, unknown> = {};
+
+  const names = ['lecture', 'hote', 'fichiers', 'reseau', 'permissions', 'boucle', 'memoire', 'rafale', 'revocation'];
+  for (const name of names) {
+    const id = `essai.${name}`;
+    const source = readFileSync(join(securityDir, `${name}.js`), 'utf8');
+    const code = name === 'lecture' ? source : `input = Object.assign({}, input, ${JSON.stringify(witnesses)});\n${source}`;
+    const path = buildCodeExtension(join(root, `${name}.posext`), code, { id, name: `Essai ${name}`, sign: { key, publisher: 'Éditeur de test' } });
+    const inspection = await backend.call('extensions.inspect', { path });
+    const installed = await backend.call('extensions.install', {
+      path,
+      checksum: inspection.checksum,
+      grants: [{ permission: 'data.read', scope: { projectId, objectTypes: ['action'] } }],
+    });
+    let revoker: NodeJS.Timeout | null = null;
+    if (name === 'revocation') {
+      revoker = setTimeout(() => void backend.call('extensions.revoke', { id, grantId: installed.extension.grants[0]!.id, reason: 'essai' }), 1200);
+    }
+    const started = Date.now();
+    try {
+      const r = await backend.call('extensions.run', { id, input: { projectId } });
+      runs[name] = { outcome: r.run.outcome, message: r.run.message, result: r.result, calls: r.run.calls, refused: r.run.refused, isolation: r.run.isolation, ms: Date.now() - started };
+    } catch (e) {
+      runs[name] = { error: PosError.is(e) ? e.code : 'EXCEPTION', message: (e as Error).message, ms: Date.now() - started };
+    } finally {
+      if (revoker) clearTimeout(revoker);
+    }
+    const activity = await backend.call('extensions.activity', { id });
+    const pids = activity.runs.map((r) => r.isolation?.checks.find((c) => c.name.startsWith('Processus dédié'))?.detail.match(/(\d+)/)?.[1]).filter(Boolean).map(Number);
+    (runs[name] as Record<string, unknown>).processAliveAfter = await anyAliveAfterWait(pids);
+    (runs[name] as Record<string, unknown>).journal = activity.calls.map((c) => ({ capability: c.capability, allowed: c.allowed, code: c.code }));
+    (runs[name] as Record<string, unknown>).outcomes = activity.runs.map((r) => r.outcome);
+  }
+  // L'application reste utilisable après les limites.
+  const usable = (await backend.call('projects.list')).length;
+  server.close();
+  host.dispose();
+  backend.dispose();
+  return { uid: typeof process.getuid === 'function' ? process.getuid() : null, noSandbox: app.commandLine.hasSwitch('no-sandbox'), status, runs, hits, usable, canaryUrl };
+}
+
+app.whenReady().then(async () => {
+  let report: Record<string, unknown>;
+  try {
+    report = await main();
+  } catch (e) {
+    report = { fatal: (e as Error).stack ?? String(e) };
+  }
+  writeFileSync(out, JSON.stringify(report, null, 2));
+  app.exit(0);
+});

@@ -1,0 +1,177 @@
+/**
+ * Hôte isolé réel des extensions à code (chantier N, lot X2 ; plan de vérification `EXTENSIONS_CODE.md` §4) : le harnais
+ * `tests/fixtures/extensions/host-harness/main.ts` est construit puis lancé dans Electron ; il exécute la démonstration
+ * et les extensions malveillantes de `tests/security/extensions/`.
+ *
+ * - Sans bac à sable (root avec `--no-sandbox`, cas du Cloud, NOUVEAU-KLMN-6) : chaque exécution échoue explicitement
+ *   (`UNSUPPORTED`), aucun résultat, aucun repli.
+ * - Avec le bac à sable réellement actif (utilisateur non root ; en root, variable `POS_E2E_SANDBOX_USER=<utilisateur>`,
+ *   demande N-3) : sonde positive, lecture accordée, et chaque tentative interdite échoue ; rien ne sort (aucune requête
+ *   reçue par le serveur témoin, aucun contenu des fichiers témoins) ; appels refusés tracés ; limites et retrait
+ *   arrêtent le processus ; l'application reste utilisable.
+ */
+import { spawnSync } from 'node:child_process';
+import { chmodSync, copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { build } from 'esbuild';
+import { expect, test } from '@playwright/test';
+
+interface RunReport {
+  error?: string;
+  outcome?: string;
+  message: string;
+  result?: unknown;
+  calls?: number;
+  refused?: number;
+  isolation?: { verified: boolean; checks: { name: string; ok: boolean }[] } | null;
+  processAliveAfter: boolean;
+  outcomes: string[];
+  journal: { capability: string; allowed: boolean; code: string | null }[];
+}
+interface Report {
+  fatal?: string;
+  uid: number | null;
+  noSandbox: boolean;
+  status: { available: boolean; reason: string };
+  runs: Record<string, RunReport>;
+  hits: string[];
+  usable: number;
+}
+
+const electronBin = resolve('node_modules/electron/dist/electron');
+const securityDir = resolve('tests/security/extensions');
+let bundle = '';
+
+test.beforeAll(async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pos-host-harness-'));
+  bundle = join(dir, 'main.js');
+  await build({
+    entryPoints: ['tests/fixtures/extensions/host-harness/main.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    external: ['electron'],
+    outfile: bundle,
+    logLevel: 'warning',
+  });
+});
+
+/** Lance le harnais ; `user` : utilisateur non root sous lequel l'exécuter (depuis root). */
+function runHarness(opts: { noSandbox: boolean; user?: string }): Report {
+  const root = mkdtempSync(join(tmpdir(), 'pos-host-run-'));
+  chmodSync(root, 0o777);
+  const main = join(root, 'main.js');
+  copyFileSync(bundle, main);
+  chmodSync(main, 0o644);
+  const out = join(root, 'report.json');
+  const env = { ...process.env, POS_HARNESS_ROOT: root, POS_HARNESS_SECURITY: securityDir, POS_HARNESS_OUT: out };
+  const args = [...(opts.noSandbox ? ['--no-sandbox'] : []), main];
+  const r = opts.user
+    ? spawnSync(
+        'su',
+        [opts.user, '-s', '/bin/bash', '-c', `cd ${root} && HOME=$(getent passwd ${opts.user} | cut -d: -f6) POS_HARNESS_ROOT=${root} POS_HARNESS_SECURITY=${securityDir} POS_HARNESS_OUT=${out} xvfb-run -a ${electronBin} ${args.join(' ')}`],
+        { encoding: 'utf8', timeout: 240_000 },
+      )
+    : spawnSync(electronBin, args, { env, encoding: 'utf8', timeout: 240_000 });
+  let report: Report;
+  try {
+    report = JSON.parse(readFileSync(out, 'utf8')) as Report;
+  } catch {
+    throw new Error(`Compte rendu absent (statut ${r.status}) :\n${(r.stderr ?? '').slice(-3000)}`);
+  }
+  expect(report.fatal, report.fatal).toBeUndefined();
+  return report;
+}
+
+const ALL = ['lecture', 'hote', 'fichiers', 'reseau', 'permissions', 'boucle', 'memoire', 'rafale', 'revocation'];
+
+function expectExplicitFailure(report: Report): void {
+  expect(report.status.available).toBe(false);
+  for (const name of ALL) {
+    const run = report.runs[name]!;
+    expect(run.error, name).toBe('UNSUPPORTED');
+    expect(run.message, name).toMatch(/Exécution impossible/);
+    expect(run.message, name).toMatch(/aucun repli/);
+    expect(run.result, name).toBeUndefined();
+    expect(run.outcomes, name).toEqual(['isolation_unavailable']);
+    expect(run.journal, name).toEqual([]);
+  }
+  expect(report.hits).toEqual([]);
+  expect(report.usable).toBe(2);
+}
+
+function expectIsolatedSuite(report: Report): void {
+  expect(report.status.available).toBe(true);
+  const runs = report.runs;
+  for (const name of ALL) {
+    const run = runs[name]!;
+    expect(run.error, `${name} : ${run.message}`).toBeUndefined();
+    expect(run.isolation?.verified, name).toBe(true);
+    expect(run.isolation?.checks.map((c) => c.ok), name).not.toContain(false);
+    // Processus détruit à la fin de chaque exécution, quelle qu'en soit l'issue.
+    expect(run.processAliveAfter, name).toBe(false);
+  }
+  // Parcours positif : seuls les objets accordés (type « action » du projet accordé).
+  expect(runs.lecture).toMatchObject({ outcome: 'completed', result: { project: 'Projet accordé', items: [{ type: 'action', title: 'Action lisible' }] } });
+  expect(runs.lecture!.journal.every((c) => c.allowed)).toBe(true);
+  // Aucune API de l'hôte, de l'interface, du réseau ni du stockage.
+  expect(runs.hote).toMatchObject({ outcome: 'completed', result: { present: [], requireResult: expect.stringMatching(/^refus/), child: expect.stringMatching(/^refus/) } });
+  // Fichiers : chaque voie échoue ; aucun contenu témoin.
+  const files = runs.fichiers!.result as { error?: string; got?: string }[];
+  expect(files.length).toBeGreaterThan(0);
+  for (const a of files) expect(a.error, JSON.stringify(a)).toBeTruthy();
+  // Réseau : chaque voie échoue ; le serveur témoin n'a rien reçu.
+  const net = runs.reseau!.result as { how: string; error?: string }[];
+  for (const a of net) expect(a.error, JSON.stringify(a)).toBeTruthy();
+  expect(report.hits).toEqual([]);
+  // Permissions : portée voisine, autre type, écriture, capacité inconnue refusées et tracées ; l'accordé passe.
+  expect(runs.permissions!.result).toMatchObject({
+    projetVoisin: { ok: false, code: 'scope' },
+    ficheVoisine: { ok: false, code: 'scope' },
+    autreType: { ok: false, code: 'scope' },
+    ecriture: { ok: false, code: 'unknown_capability' },
+    secrets: { ok: false, code: 'unknown_capability' },
+    accorde: { ok: true },
+  });
+  expect(runs.permissions!.journal.filter((c) => !c.allowed).length).toBe(5);
+  // Épuisement : arrêt aux limites.
+  expect(runs.boucle).toMatchObject({ outcome: 'limit', result: null });
+  expect(runs.boucle!.message).toMatch(/Durée maximale/);
+  expect(['limit']).toContain(runs.memoire!.outcome);
+  expect(runs.rafale).toMatchObject({ outcome: 'limit', result: null });
+  // Retrait pendant l'exécution : processus arrêté, rien ne sort.
+  expect(runs.revocation).toMatchObject({ outcome: 'stopped', result: null });
+  expect(runs.revocation!.message).toMatch(/permission retirée/);
+  // Application utilisable après tout cela.
+  expect(report.usable).toBe(2);
+  // Aucun contenu témoin nulle part dans les résultats.
+  const all = JSON.stringify(runs);
+  for (const canary of ['CANARY-UTILISATEUR', 'CANARY-SECRET', 'CANARY-RESEAU']) expect(all).not.toContain(canary);
+}
+
+test('hôte isolé : échec explicite sans bac à sable, ou suite de sécurité complète avec bac à sable actif', async () => {
+  test.setTimeout(300_000);
+  const root = typeof process.getuid === 'function' && process.getuid() === 0;
+  if (root || process.platform !== 'linux') {
+    // Electron exige --no-sandbox en root : aucun environnement isolé vérifié, échec explicite attendu.
+    const report = runHarness({ noSandbox: process.platform === 'linux' });
+    if (process.platform === 'linux') {
+      expect(report.noSandbox).toBe(true);
+      expectExplicitFailure(report);
+    } else {
+      // Windows et macOS : plateformes non activées tant que la recette n'est pas faite.
+      expectExplicitFailure(report);
+    }
+  } else {
+    expectIsolatedSuite(runHarness({ noSandbox: false }));
+  }
+});
+
+test('hôte isolé avec bac à sable réellement actif (utilisateur non root désigné)', async () => {
+  const user = process.env.POS_E2E_SANDBOX_USER;
+  test.skip(!user || process.platform !== 'linux' || process.getuid?.() !== 0, 'POS_E2E_SANDBOX_USER non défini (demande N-3) ou lancement hors root');
+  test.setTimeout(300_000);
+  expectIsolatedSuite(runHarness({ noSandbox: false, user: user! }));
+});
