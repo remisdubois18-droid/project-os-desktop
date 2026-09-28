@@ -115,18 +115,19 @@ test('espace d’équipe : rôle personnalisé, attribution, changement de compt
   await expect(page.getByTestId('access-current-account')).toHaveText('Bob');
   await expect(page.getByRole('table', { name: 'Permissions effectives' }).locator('tr[data-method="projects.create"]')).toContainText('refusée');
 
-  // Retour au compte administrateur : le refus est tracé dans le journal.
+  // Retour au compte administrateur : le refus est tracé dans le journal (libellé et sujet lisibles, demande K-1 ;
+  // assertions adaptées par la coordination à l'intégration de K).
   await page.getByLabel('Choisir mon compte').selectOption({ label: 'Camille Test' });
   await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
   await expect(page.getByTestId('access-current-account')).toHaveText('Camille Test');
   await nav(page, 'Journal');
-  const row = page.getByRole('row').filter({ hasText: 'access_denial · projects.create' });
+  const row = page.getByRole('row').filter({ hasText: 'Refus d’accès · Refus : « Créer un projet » (projects.create)' });
   await expect(row).toContainText('Bob');
   await expect(row).toContainText('Comptes et droits');
   await row.getByRole('button', { name: /Détail/ }).click();
   await expect(page.locator('.history-audit-detail')).toContainText('Refus : « Créer un projet » (projects.create) pour le compte « Bob »');
   // Aucun refus parasite pendant l'administration : seuls les refus des actions de Bob sont tracés.
-  await expect(page.getByRole('row').filter({ hasText: /access_denial · access\./ })).toHaveCount(0);
+  await expect(page.getByRole('row').filter({ hasText: /Refus d’accès · Refus : « [^»]* » \(access\./ })).toHaveCount(0);
   await shot(page, 'access-04-journal');
   await app.close();
 });

@@ -9,6 +9,9 @@ import type { Db } from '../../db/sqlite';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 
+/** Genres d'éléments dont le sujet affiché est le résumé du module (demandes K-1, M-1). */
+const SUMMARY_SUBJECT = /^(access_|provider)/;
+
 export interface AuditFilters {
   projectId?: string | null | undefined;
   elementTypes?: string[] | undefined;
@@ -170,7 +173,9 @@ export class AuditService {
           subject = workspaceName;
           break;
         default:
-          subject = r.entity_id;
+          // Comptes et droits, fournisseurs (demandes K-1, M-1) : identifiants sans signification pour l'utilisateur, le
+          // résumé français du module sert de sujet quand il existe ; les autres modules gardent leur identifiant.
+          subject = SUMMARY_SUBJECT.test(r.entity_kind) && typeof d.summary === 'string' && d.summary.trim() ? d.summary : r.entity_id;
       }
       return {
         seq: Number(r.seq),
