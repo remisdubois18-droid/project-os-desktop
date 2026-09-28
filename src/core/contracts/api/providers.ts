@@ -17,7 +17,7 @@
  *   jamais inventés (« inconnu » sauf saisie).
  */
 import { z } from 'zod';
-import type { ProviderDescriptor } from '../../providers/catalog';
+import type { ProviderDescriptor, TranscriptionResult } from '../../providers/catalog';
 import type { ProviderStatus } from '../../providers/status';
 import type { AssistantDefinition, AssistantKind } from '../../providers/assistants';
 import type { AssistantErrorKind, AssistantUsage, CapabilitySource, ModelCapabilityKey } from '../../providers/protocols';
@@ -65,8 +65,11 @@ const assistantInput = {
   assistant: z.enum(ASSISTANT_KINDS),
   /** Type d'objet des propositions (trait attendu par l'assistant). */
   targetTypeKey: z.string().min(1).max(80),
-  /** Texte saisi ou collé par l'utilisateur (compte rendu) : c'est ce qui est envoyé. */
-  text: z.string().trim().min(1).max(20_000),
+  /**
+   * Texte saisi, collé ou transcrit (compte rendu, transcription) : c'est ce qui est envoyé. Au-delà de 20 000
+   * caractères, il est découpé en parties envoyées une à une (mission 2, D2-7) ; 200 000 caractères au plus.
+   */
+  text: z.string().trim().min(1).max(200_000),
   /** Objet source facultatif (ex. la réunion), relié aux objets créés par validation. */
   sourceItemId: idSchema.optional(),
 };
@@ -108,6 +111,12 @@ export const providersParams = {
   'providers.preview': z.strictObject(assistantInput),
   /** Envoi confirmé des données montrées ; crée des propositions en attente (jamais d'objet). */
   'providers.run': z.strictObject({ ...assistantInput, fingerprint: z.string().min(1).max(128) }),
+  /**
+   * Transcription d'un enregistrement par un moteur externe (mission 2, D2-7) : ne reçoit qu'une **référence**
+   * d'enregistrement et le jeton d'un accord d'envoi émis par `recordings` ; sans accord tracé pour cet envoi, refus.
+   * Appelée par `recordings.transcribe` (dispatcher) ; rend le texte, sans rien conserver.
+   */
+  'providers.transcribe': z.strictObject({ recordingId: idSchema, configId: idSchema, consentToken: z.string().min(16).max(200) }),
   /** Envois d'assistants (réussis et échoués), du plus récent au plus ancien. */
   'providers.runs': z.strictObject({ projectId: idSchema.optional(), configId: idSchema.optional() }).optional(),
 } as const;
@@ -184,9 +193,11 @@ export interface AssistantPreview {
   target: { key: string; label: string };
   /** Genres de données envoyées. */
   dataSent: string[];
-  /** Adresse appelée, en-têtes (secrets masqués) et corps exact envoyé. */
+  /** Adresse appelée, en-têtes (secrets masqués) et corps exact envoyé (première partie). */
   request: { method: string; url: string; headers: Record<string, string>; body: string };
-  /** Nombre de caractères du corps envoyé. */
+  /** Toutes les requêtes envoyées, une par partie du texte (une seule en dessous de 20 000 caractères). */
+  requests: { method: string; url: string; headers: Record<string, string>; body: string }[];
+  /** Nombre total de caractères envoyés. */
   size: number;
   /** Coûts et limites saisis, sinon « inconnu ». */
   costs: string;
@@ -217,7 +228,16 @@ export interface AssistantRunResult {
   proposals: Proposal[];
 }
 
+export interface TranscribeResult {
+  result: TranscriptionResult;
+  configLabel: string;
+  providerLabel: string;
+  model: string;
+  destination: string;
+}
+
 export interface ProvidersResults {
+  'providers.transcribe': TranscribeResult;
   'providers.catalog': ProvidersCatalog;
   'providers.list': ProviderConfig[];
   'providers.get': ProviderConfig;
