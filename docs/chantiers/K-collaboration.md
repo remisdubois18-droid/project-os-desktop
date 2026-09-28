@@ -285,6 +285,48 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Réponse en vigueur : REP-20260928-0900-K-7
 - Historique des réponses : REP-20260928-0900-K-7
 
+### K-8 — Libellés du journal pour le point de synchronisation
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 243a4b7 — 2026-09-28T11:47Z
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Pouvez-vous ajouter les libellés du module `sync` dans le journal et l'historique (type d'élément `sync_point`, actions `sync.*`) ? »
+- Contexte : Le module `sync` inscrit `sync.point_configured` et `sync.point_forgotten` (type `sync_point`, résumé dans `data.summary`, jamais le jeton). Fichiers de la coordination : `JournalPage.tsx` (`KIND_LABELS`, `MODULE_ACTION_LABELS`), `history-text.ts`, `backup/audit.ts` (sujet).
+- Options : (a) `sync_point` → « Point de synchronisation », module `sync` → « Point de synchronisation », sujet = résumé ; (b) libellés seuls.
+- Bloqué : rien (lisibilité seulement)
+- Peut continuer : tout le reste
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### K-9 — Contrat de capture des opérations (ADR-K3 complément, point 1)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 243a4b7 — 2026-09-28T11:47Z
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Pouvez-vous pré-câbler le contrat de capture selon la forme proposée, ou en retenir une autre ? »
+- Contexte : ADR-K3 (complément de la mission 2) recommande de capter l'appel d'API validé au moment de `record()` et de le rejouer par le dispatcher sous le compte auteur. Forme proposée : `BackendModule.replicatedTables?: string[]` (tables répliquées déclarées par leur responsable ; les autres, dont les tables propres au poste, jamais) ; `WorkspaceSession.onOperation?(op: { method: string; params: unknown; createdIds: string[]; entity: { kind: string; id: string }; baseRev: number | null; changes: Change[]; accountId: string })` appelé dans la transaction de `record()` quand un appel d'API est en cours ; le dispatcher expose la méthode et les paramètres validés à la session pendant l'appel ; paramètre d'identifiant imposé pour le rejeu d'une création, réservé au point. Fichiers de la coordination : `session.ts`, `types.ts`, `dispatcher.ts`.
+- Options : (a) forme proposée ; (b) jeux de modifications SQLite (mesurés disponibles dans Electron 44) comme mécanisme d'échange (déconseillé : contournent conditions et droits) ; (c) autre forme.
+- Bloqué : la capture et la réplication (hors mission 2 de toute façon)
+- Peut continuer : tout le reste
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### K-10 — Masquer le nom d'un projet invisible dans un refus (revue R3-K-4)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 243a4b7 — 2026-09-28T11:49Z
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Retenez-vous le masquage du nom et de l'identifiant d'un projet invisible dans les refus, avec l'adaptation d'une assertion de `tests/integration/meetings-access.test.ts` (fichier de la coordination) ? »
+- Contexte : la revue R3-K-4 laissait le choix « masquer ou écrire la limite ». Le masquage a été écrit puis retiré : il faisait échouer `meetings-access.test.ts:63` (le test attend « Bêta » dans le message refusé à Ana, limitée à Alpha). Limite écrite en attendant (aperçu, ADR-K2). Proposition : un projet est « visible » si le compte détient au moins une permission dont la portée effective touche ce projet (espace, projet, type ou objet du projet) ; sinon le message dit « (projet non visible) » et `details.projectId`, `details.objectId` sont nuls ; la trace du refus garde le projet réel. Adaptation du test de la coordination : attendre « (projet non visible) » au lieu de « Bêta ».
+- Options : (a) masquage et adaptation du test par la coordination, puis K rétablit le masquage ; (b) limite écrite (état actuel).
+- Bloqué : rien
+- Peut continuer : tout le reste
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## ADR proposées
 
 Toutes : **choix techniques réversibles** proposés par le chantier K (nature : hypothèse technique, pas une décision du
@@ -374,9 +416,9 @@ K-3 à K-5 sont **de la conception seulement**.
   casse n'est pas ignorée par la règle commune. (R2-K-6) Un modèle de document connu de l'historique est accordé par
   une lecture sur n'importe quelle portée. Mission 2 (suites de la revue de la relance 3) : (R3-K-3) le fichier source
   est permis dès qu'**une lecture précisée** du compte couvre l'élément dont il dépend (lecture du document, de l'objet,
-  ou « Ouvrir un fichier de l'espace ») ; (R3-K-4) un refus ne révèle jamais le nom ni l'identifiant d'un projet que
-  le compte ne voit pas (« (projet non visible) », `details.projectId` nul) ; la trace du refus garde le projet réel,
-  lisible par qui voit ce projet ; (R3-K-5) le renommage vers un nom utilisé comme **titre** d'objet exige aussi
+  ou « Ouvrir un fichier de l'espace ») ; (R3-K-4) **limite écrite** : le message d'un refus nomme le projet visé
+  (et `details` porte son identifiant), même quand le compte ne voit pas ce projet ; le masquage est proposé en demande
+  K-10 (il change des messages vérifiés par un test de la coordination, `meetings-access.test.ts`) ; (R3-K-5) le renommage vers un nom utilisé comme **titre** d'objet exige aussi
   « toutes les capacités » (une règle peut porter sur `title`) ; la comparaison reste exacte, sensible à la casse,
   comme celle des règles. **Attribution** : `access.assign` prend la portée demandée (`scope.projectId`), `access.unassign` celle
   de l'attribution ; un gestionnaire limité à un projet attribue donc sur ce projet seulement.
@@ -454,6 +496,69 @@ K-3 à K-5 sont **de la conception seulement**.
   la décision locale est la même que celle de l'autorité ; un droit retiré s'applique à la reconnexion (opérations
   refusées, conservées, présentées).
 
+
+#### ADR-K3, complément de la mission 2 (2026-09-28) — à consigner comme ADR-0012
+
+**Nature** : choix techniques réversibles proposés par K (aucune décision du propriétaire). **Implémenté dans cette
+mission** : logique pure `src/core/sync/**` (horodatage logique hybride, ordre total des opérations), squelette du point
+`src/backend/sync-server/**` (processus séparé, protocole seul, état « conçu »), module et écran `sync` (adresse, profil
+d'hébergement, jeton du poste, essai de connexion). **Non implémenté** : capture, réplication, conflits (C3 suite, C4).
+
+1. **Capture et application des opérations — mesure et choix.**
+   - *Mesure* (2026-09-28, conteneur Linux) : `node:sqlite` expose `createSession()` et `applyChangeset()` sous Node
+     22.22.2 **et sous Electron 44.4.5 (Node 24.21.0**, exécuté par `ELECTRON_RUN_AS_NODE=1` avec le binaire du
+     dépôt) ; un jeu de modifications de 28 octets est produit, et son application sur une base divergente signale le
+     conflit (rappel `onConflict`, application annulée). Non mesuré : Windows, taille et coût sur un espace réel.
+   - *Options* : (a) jeux de modifications SQLite (session) ; (b) rejeu des appels d'API validés ; (c) crochet de
+     session qui publie l'opération d'entité (champs avant et après, révision) à chaque `record()`.
+   - *Recommandation* : **(b) + (c)** — l'opération échangée est l'**appel d'API validé** (méthode, paramètres
+     validés, identifiants créés, révision de base, compte, horodatage logique), capté par un crochet de la session
+     au moment de `record()` (même transaction) ; elle **s'applique par le dispatcher** chez l'autorité et sur chaque
+     poste, **sous le compte auteur**, donc avec les mêmes contrôles d'accès (K) et les mêmes conditions de workflow
+     que la saisie (EC-44 : aucune écriture ne contourne les services du noyau). Les jeux de modifications (a) sont
+     **écartés comme mécanisme d'échange** (ils écrivent des lignes sans conditions ni droits) et gardés comme outil
+     possible de vérification (comparer deux copies après rejeu).
+   - *Condition* : le rejeu d'une **création** doit reproduire les identifiants créés à l'origine (UUID v7) :
+     paramètre d'identifiant imposé par le rejeu, réservé au point (créations concurrentes : hors mission). Les
+     méthodes du poste (`shell.*`, `workspace.*`, `profile.*`, coffre) et les tables propres au poste ne sont jamais
+     captées.
+   - *Contrat de capture* : pré-câblé par la coordination (responsable unique de `session.ts` et `types.ts`) ; forme
+     proposée en demande K-9.
+2. **Périmètre de C3** : entités du noyau d'abord (projets, objets, liens, propositions, phases et jalons, références
+   de projet, méthodes publiées), puis les modules un par un (tables déclarées répliquées par leur responsable). Les
+   fichiers (C5) et les conflits présentés (C4) viennent ensuite. La publication d'une version de méthode et la
+   numérotation définitive des références exigent la connexion au point (autorité).
+3. **Références créées hors ligne** : voir ADR-K4 (collisions sur `UNIQUE (project_id, ref)` et `projects.code UNIQUE`).
+4. **Proposition pour EC-46 — identité du poste et données propres au poste.**
+   - *Identité* : aucun identifiant de poste n'est créé avant C3 (D2-5). À l'**inscription d'un poste au point**, c'est
+     le point qui attribue l'identifiant de nœud (court, unique dans l'espace ; l'horodatage le reçoit en paramètre) ;
+     le poste le garde **hors de l'espace**, dans ses réglages (dossier des réglages, par espace), avec son jeton dans le
+     coffre du poste. Une sauvegarde restaurée sur un autre poste **n'emporte donc pas** l'identité : ce poste se
+     réinscrit (pas de collision de nœud) ; sur le même poste, l'identité est conservée.
+   - *Données propres au poste* : dans l'espace, dans des tables **déclarées non répliquées** (liste tenue par le contrat
+     de capture), avec une colonne de profil ou de nœud : compte choisi (`access_local_choices`, déjà par profil du
+     poste), accords d'extension propres au poste (N, R-29, D2-9), réglages locaux. Le coffre du poste garde les secrets.
+   - *Sauvegarde et restauration* : ces tables suivent la sauvegarde (aucun secret) ; restaurées ailleurs, leurs lignes
+     d'un autre nœud sont inertes.
+5. **Sécurité du point** (implémenté pour le squelette) : jeton exigé sur toute requête, comparé en temps constant sur
+   son empreinte ; essais refusés limités par adresse (429) ; corps borné (413) ; protocole seul exposé (`/v1/…`),
+   jamais l'API interne générique ni `shell.*` (404) ; écoute sur la boucle locale par défaut, **toute autre adresse
+   exige HTTPS** (certificat fourni), sinon démarrage refusé ; côté poste, adresse contrôlée par `checkEndpoint`
+   (HTTPS hors du poste, sauf accord explicite), client `boundedFetch` (délai, taille, redirections non suivies), jeton
+   lié à l'adresse par `bindSecret` (jamais envoyé à une autre adresse), jamais dans l'espace, l'historique, la
+   sauvegarde ni l'export (test). **Premier administrateur** : le jeton d'amorçage du point (environnement du
+   processus, jamais un fichier de l'espace) est remis au propriétaire qui promeut l'espace ; il devient le premier
+   compte administrateur du point, qui émet ensuite un jeton par compte (C3). Limites : pas de TLS mutuel ; révocation
+   d'un jeton = C3.
+6. **Promotion** (après C5, lot C7) : réutiliser l'**archive de sauvegarde** existante comme état initial envoyé au
+   point (format et contrôles déjà testés : empreintes, base, migrations), puis inscription des postes.
+7. **États** repris de `TECH.etats-integration` (`src/core/providers/status.ts`) : le point et chaque profil
+   d'hébergement sont **« conçus »** ; « testé sur serveur simulé » quand un test automatisé exercera la réplication ;
+   « vérifié » seulement après une recette avec le propriétaire (R-22 : aucune compatibilité promise avec un hébergeur
+   non testé).
+8. **Hébergement** : un seul logiciel de point ; profils décrits par leurs faits (où sont les données, qui exploite,
+   sécurité, conservation) dans l'écran, sans recommandation ni fournisseur (R-22).
+
 ### ADR-K4 — Références lisibles créées hors ligne (conception seulement)
 
 - **Recommandation** : **plages réservées par poste** quand il est connecté (l'autorité attribue au poste une plage de
@@ -463,6 +568,13 @@ K-3 à K-5 sont **de la conception seulement**.
   (l'identité reste l'UUID v7 ; les liens ne dépendent jamais de la référence). Conséquence acceptée : numéros non
   consécutifs dans le temps. Alternative écartée : numérotation seulement à la synchronisation (toute création hors
   ligne serait provisoire).
+
+- **Collisions** (mission 2) : les contraintes actuelles `UNIQUE (project_id, ref)` des objets et `UNIQUE` de
+  `projects.code` feraient échouer l'application d'une création distante qui porte la même référence ou le même code.
+  Proposition : l'autorité seule rend une référence **définitive** ; une référence provisoire reste unique par
+  construction (suffixe du nœud attribué par le point), puis est remplacée par l'autorité (événement « référence
+  attribuée ») ; un code de projet en double est présenté comme conflit (C4) et jamais renommé en silence. La création
+  concurrente reste hors mission.
 
 ### ADR-K5 — Chiffrement de la copie locale (conception seulement)
 
