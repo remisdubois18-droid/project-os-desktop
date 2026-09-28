@@ -756,3 +756,13 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01BywwKNLoaaoArYJ6sK3sSM`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T15:38:37.999846551Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1605-N — Mission 2 de N intégrée ; relance 2 de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : mission 2 intégrée (fusion `27098fa`, revue `revues/2026-09-28-moment-C-mission2r1-N.md` ; migration
+  `extensions.0003_x3` figée) ; décision M2R1-N-1 (élargissement jugé sur la version en service) ; M2R1-N-2 à
+  M2R1-N-5 ; date fixe des paquets de test (test instable E6). Base : `8b5107d`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01QSUmMbGqaEt95UAWuNetAT`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T16:00:24.346757172Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
