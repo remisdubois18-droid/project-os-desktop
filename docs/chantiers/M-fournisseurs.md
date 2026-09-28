@@ -231,16 +231,18 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Question exacte : « À l'intégration de la mission 2, pouvez-vous (1) ajouter `recordings.0001_init` à la liste `INTEGRATED` de `tests/unit/migrations-frozen.test.ts` ; (2) transmettre à K la précision D2-10 « administration, portée espace » pour `recordings.setRetention`, `recordings.applyRetention` et `recordings.setNotice`, « lecture » pour `recordings.settings`, `recordings.previewRetention`, `recordings.meeting`, `recordings.list`, `recordings.transcript`, `recordings.previewSend`, `recordings.previewExtraction`, portée « projet » (cible résolue par `resolveAccessTarget` du module) pour les autres méthodes `recordings.*` ; (3) ajouter les libellés des genres d'entités `recording`, `recording_consent`, `recording_transcript`, `recording_retention` au journal ; (4) mettre à jour `docs/STATUS.md` (UC-30, UC-31) et `docs/conception/FOURNISSEURS.md` (transcription externe « testée sur serveur simulé », moteur local « conçu ») ? »
 - Contexte : Fichiers tenus par la coordination ou par K (lecture seule pour M). Sans (2), la règle par défaut (portée espace, écriture) s'applique, ce qui est sûr mais ne distingue pas l'administration de la conservation. `recordings.redeemSendConsent` n'a de sens qu'en appel imbriqué depuis `providers.transcribe` ; il est protégé par le jeton à usage unique quel que soit le droit.
 - Options : (a) points 1 à 4 faits à l'intégration (recommandé) ; (b) point 2 reporté : règle par défaut conservée.
-- Complément (relance 1, M2-M-4, 2026-09-28T12:45Z, à transmettre à K avec le point 2) :
-  - `providers.transcribe` : **appel imbriqué seulement** (refus d'un appel direct de l'interface, qui n'a aucun usage :
-    l'écran passe par `recordings.transcribe`) ; à défaut, nature « écriture », portée « projet » de l'enregistrement
-    (`recordingId` → table `recordings` ; la résolution relève du module `recordings`, le module `providers` ne lit pas
-    ses tables). Dans tous les cas l'envoi exige en plus un jeton d'accord d'envoi valable (ADR-M7).
-  - `recordings.importAudio` : `sources: ['sourcePath']` (fichier source contrôlé, comme `meetings.addAttachment`,
-    R2-K-5), en plus de la portée « projet » de la réunion.
-  - `recordings.redeemSendConsent` : appel imbriqué seulement (depuis `providers.transcribe`).
-  - K compte alors 21 méthodes de M sous précision (`tests/integration/access-precisions-m.test.ts`), ou davantage avec
-    `recordings.*`.
+- Complément corrigé (relance 2, 2026-09-28T13:05Z) selon les **décisions de la coordination** (à transmettre tel
+  quel à K après l'intégration de M) ; remplace le complément de la relance 1 :
+  - « administration », portée espace : `recordings.setRetention`, `recordings.applyRetention`, `recordings.setNotice` ;
+  - « lecture », portée espace : `recordings.settings`, `recordings.previewRetention` ;
+  - « lecture », portée projet facultative (résultat filtré, comme `providers.runs`) : `recordings.list` ;
+  - « lecture », portée projet : `recordings.meeting`, `recordings.transcript`, `recordings.previewSend`,
+    `recordings.previewExtraction`, et `recordings.sendAllowed` (ajoutée à la relance 2 : relue par `providers.run`
+    avant chaque partie d'une extraction ; cible résolue par `transcriptId`) ;
+  - « écriture », portée projet (cible par `resolveAccessTarget` du module) : `recordings.recordConsent`,
+    `recordings.importAudio` (plus `sources: ['sourcePath']`), `recordings.transcribe`, `recordings.extractActions` ;
+  - `providers.transcribe` et `recordings.redeemSendConsent` : « toujours permises », l'autorisation étant portée par
+    le jeton d'accord à usage unique émis par `recordings.transcribe` (contrôlé à la portée du projet).
 - Bloqué : rien côté M (D2-10 révisée : intégration avec la règle par défaut, prudente).
 - Peut continuer : tout.
 - Réponse en vigueur : REP-20260928-1240-M-5
@@ -636,3 +638,44 @@ bloquants nouveaux 0, connus 0, à examiner 0, informations 0 ; « Verdict : vé
 aucune base commune avec l'assemblage). `tests/integration/recordings.test.ts` : 18 tests ; `tests/unit/recordings.test.ts` : 10.
 
 **Questions** : aucune nouvelle.
+
+### 2026-09-28T13:05Z — relance 2 de la mission 2
+- **LIV-20260928-1320-M reçu** le 2026-09-28 à 13:05Z. Fusion de `origin/claude/cool-curie-c6snmd` (`a352103` : L
+  intégré, suite de R-31 écrite). Rapport lu : `docs/chantiers/controle/revues/2026-09-28-moment-C-mission2r1-M.md`.
+
+## Relance 2 de la mission 2 (LIV-20260928-1320-M) — compte rendu
+
+**Fait** (commit `fa5fa26`) :
+- **M2R1-M-1** — `providers.run` reçoit `recordingGuard: { transcriptId }` de `recordings.extractActions` et relit
+  l'accord d'enregistrement par `recordings.sendAllowed` (dispatcher) **avant chaque partie** ; retiré → arrêt, échec
+  tracé (« Envoi arrêté avant la partie N sur M … reçu après le retrait : non conservé »), aucune proposition. Test
+  « E14 » (3 parties, retrait pendant la première : aucune autre partie envoyée).
+- **M2R1-M-2 (décision)** — réponse reçue après le retrait : non conservée. Transcription : relecture de l'accord à la
+  réception, trace `discarded` « reçue après le retrait de l'accord d'enregistrement : non conservée » (test « E13 »).
+  Extraction : dernier contrôle après la dernière partie, suivi sans attente de la création des propositions (test
+  « E13 bis », une seule partie).
+- **M2R1-M-3** — test « E10 » (jeton émis puis retrait avant la remise : refus à la remise, rien envoyé, accord d'envoi
+  « non utilisé ») ; E3 vérifie qu'aucun accord d'envoi n'est tracé quand `recordings.transcribe` refuse. Mutations
+  vérifiées localement (contrôle retiré de la boucle, de la réception, de la remise, de `transcribe`, tri par heure) :
+  chacune fait échouer un test.
+- **M2R1-M-4** — frontière multipart en un seul parcours : base tirée de l'empreinte ; si elle apparaît, variante
+  `<base>x<n>z` avec le plus petit `n` absent (le `z` empêche qu'une variante soit le début d'une autre). Test : audio
+  de 4 Mio portant 81 920 variantes, choix en moins de 2 s, frontière absente de l'audio.
+- **M2R1-M-5** — décisions d'enregistrement ordonnées par ordre d'enregistrement (`rowid`), jamais par l'heure du
+  poste ; test « E15 » (horloge reculée de 2 min : le retrait l'emporte, import refusé). En mode équipe, l'ordre suivra
+  le modèle de synchronisation de K.
+- **M-5** corrigée selon les décisions de la coordination (phrase « K compte alors 21 méthodes » retirée).
+- `recordings.0001_init` **non modifiée** (aucune correction ne l'exigeait).
+
+**Vérifié** (Linux, `fa5fa26`, base `a352103`) : `npm run verify` → code 0 : 98 fichiers de tests réussis (1 ignoré),
+**1 098 tests réussis**, 4 ignorés ; **58 parcours e2e réussis**. `npm run licenses` → code 0, aucune dépendance
+ajoutée. `tests/integration/recordings.test.ts` : 23 tests ; `tests/unit/recordings.test.ts` : 11.
+
+**Limites** :
+- M2R1-M-6 (information, non corrigé) : un jeton émis avant un retrait, non utilisé, redevient utilisable dans ses
+  15 minutes si l'accord d'enregistrement est de nouveau donné ; non exploitable (jeton jamais rendu à l'appelant).
+- Extraction : une réponse déjà reçue et conservée avant le retrait (propositions créées) reste conservée ; le retrait
+  n'efface pas les propositions ni l'audio déjà importé (règle de conservation).
+- M2R1-M-7 : dans cette session, `check-overlaps --chantier M` rend « vérification incomplète » (A à H et CTRL sans
+  base commune) alors que la revue obtient « aucun chevauchement trouvé » depuis l'assemblage : historique partiel de
+  la copie de travail de M, probablement.
