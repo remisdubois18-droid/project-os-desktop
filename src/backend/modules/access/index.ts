@@ -2,12 +2,61 @@
  * Module backend « access » — responsable : Chantier K — Collaboration (UC-36, préparation d'UC-42).
  * Migrations : identifiants `access.NNNN_nom`. Méthodes d'API : `access.*` (contrat : src/core/contracts/api/access.ts).
  * Point d'application des permissions : crochet `guardApi` (src/backend/modules/types.ts), appelé pour tout appel d'API.
+ *
+ * Mode individuel (aucun passage en équipe) : le crochet ne fait rien, comportement strictement inchangé. Mode équipe :
+ * refus par défaut, décision par `src/core/access` (catalogue déduit, RC-03), refus expliqué (`FORBIDDEN`) et tracé.
  */
 import type { AccessApi } from '../../../core/contracts/api';
-import type { BackendModule, Handlers } from '../types';
+import type { WorkspaceSession } from '../../workspace/session';
+import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { accessMigrations } from './migrations';
+import { AccessService, ACCESS_RULES } from './service';
+import { ACCESS_GROUPS, ACCESS_PRESETS, catalogEntries } from '../../../core/access';
+
+export const accessService = (s: WorkspaceSession): AccessService => s.service('access', (x) => new AccessService(x));
+
+function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & string> {
+  const svc = () => accessService(ctx.requireSession());
+  const profile = () => ctx.app.profile();
+  return {
+    'access.status': () => svc().status(profile()),
+    'access.enableTeam': (p) => svc().enableTeam(profile(), p.accountName),
+    'access.disableTeam': (p) => svc().disableTeam(profile(), p.reason),
+    'access.selectAccount': (p) => svc().selectAccount(profile(), p.accountId),
+    'access.leaveAccount': () => svc().leaveAccount(profile()),
+    'access.catalog': () => ({ capabilities: catalogEntries(ACCESS_RULES), groups: ACCESS_GROUPS }),
+    'access.presets': () => ACCESS_PRESETS.map((p) => structuredClone(p)),
+    'access.accounts': () => svc().accounts(),
+    'access.createAccount': (p) => svc().createAccount(p.name, p.note),
+    'access.updateAccount': (p) => svc().updateAccount(p),
+    'access.roles': () => svc().roles(),
+    'access.createRole': (p) => svc().createRole(p),
+    'access.updateRole': (p) => svc().updateRole(p),
+    'access.deleteRole': (p) => svc().deleteRole(p.id, p.rev),
+    'access.assignments': () => svc().assignments(),
+    'access.assign': (p) => svc().assign(p.accountId, p.roleId, p.scope),
+    'access.unassign': (p) => svc().unassign(p.id),
+    'access.effective': (p) => svc().effective(p.accountId, p.projectId),
+    'access.myPermissions': (p) => {
+      const s = svc();
+      return s.effective(s.isTeam() ? (s.currentAccount(profile().id)?.id ?? null) : null, p?.projectId);
+    },
+  };
+}
 
 export const accessModule: BackendModule = {
   id: 'access',
-  migrations: [],
-  createHandlers: (): Handlers<keyof AccessApi & string> => ({}),
+  migrations: accessMigrations,
+  createHandlers: createAccessHandlers,
+  onSessionOpen(session) {
+    // À l'ouverture, l'acteur est le profil du poste ; en mode équipe, l'historique porte le compte choisi sur ce poste.
+    accessService(session).syncActor(session.actor);
+  },
+  guardApi: (ctx) => (call) => {
+    const session = ctx.app.currentSession;
+    if (!session || session.isClosed) return;
+    const svc = accessService(session);
+    if (!svc.isTeam()) return;
+    svc.check(call.method, call.params, ctx.app.profile());
+  },
 };
