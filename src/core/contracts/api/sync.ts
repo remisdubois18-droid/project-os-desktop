@@ -36,7 +36,6 @@ export interface SyncStatus {
   point: {
     url: string;
     profile: SyncHostingProfile;
-    allowInsecure: boolean;
     /** Destination lisible (ce poste ou hors du poste). */
     destination: string;
     updatedAt: string;
@@ -60,11 +59,13 @@ export interface SyncTestResult {
 export const syncParams = {
   'sync.status': noParams,
   'sync.profiles': noParams,
-  /** Adresse et profil du point (espace d'équipe seulement) ; `allowInsecure` : liaison http hors du poste acceptée. */
+  /**
+   * Adresse et profil du point (espace d'équipe seulement). HTTPS toujours exigé hors de la boucle locale (décision de
+   * la coordination, revue M2-K-2) : le jeton ne part jamais en clair.
+   */
   'sync.configure': z.strictObject({
     url: z.string().trim().min(1).max(500),
     profile: z.enum(SYNC_HOSTING_PROFILES),
-    allowInsecure: z.boolean().optional(),
   }),
   /** Oublie l'adresse du point (le jeton de ce poste est aussi effacé). */
   'sync.forget': noParams,

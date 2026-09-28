@@ -24,7 +24,6 @@ export function SyncPage() {
   const profiles = useQuery(() => call('sync.profiles'), [], () => false);
   const [url, setUrl] = useState<string | null>(null);
   const [profile, setProfile] = useState<SyncHostingProfile | null>(null);
-  const [insecure, setInsecure] = useState(false);
   const [token, setToken] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,7 +77,7 @@ export function SyncPage() {
                     {s.point.destination} — modifiée le {formatDateTime(s.point.updatedAt)} par {s.point.updatedBy}
                   </p>
                 )}
-                <FormField label="Adresse" htmlFor={`${id}-url`} hint="Adresse https du point (http seulement sur ce poste, ou avec l’accord ci-dessous).">
+                <FormField label="Adresse" htmlFor={`${id}-url`} hint="Adresse https du point (http seulement vers ce poste lui-même) : le jeton ne part jamais en clair.">
                   <input id={`${id}-url`} value={currentUrl} onChange={(e) => setUrl(e.target.value)} placeholder="https://serveur.exemple" />
                 </FormField>
                 <FormField label="Profil d’hébergement" htmlFor={`${id}-profile`}>
@@ -102,11 +101,8 @@ export function SyncPage() {
                     <dd>{facts.retention}</dd>
                   </dl>
                 )}
-                <label className="small">
-                  <input type="checkbox" checked={insecure} onChange={(e) => setInsecure(e.target.checked)} /> Liaison non chiffrée (http) hors de ce poste acceptée
-                </label>
                 <div>
-                  <Button variant="primary" disabled={busy || !currentUrl.trim()} onClick={() => run(() => call('sync.configure', { url: currentUrl.trim(), profile: currentProfile, allowInsecure: insecure }))}>
+                  <Button variant="primary" disabled={busy || !currentUrl.trim()} onClick={() => run(() => call('sync.configure', { url: currentUrl.trim(), profile: currentProfile }))}>
                     Enregistrer l’adresse
                   </Button>
                   {s.point && (

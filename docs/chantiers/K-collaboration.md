@@ -416,9 +416,14 @@ K-3 à K-5 sont **de la conception seulement**.
   casse n'est pas ignorée par la règle commune. (R2-K-6) Un modèle de document connu de l'historique est accordé par
   une lecture sur n'importe quelle portée. Mission 2 (suites de la revue de la relance 3) : (R3-K-3) le fichier source
   est permis dès qu'**une lecture précisée** du compte couvre l'élément dont il dépend (lecture du document, de l'objet,
-  ou « Ouvrir un fichier de l'espace ») ; (R3-K-4) **limite écrite** : le message d'un refus nomme le projet visé
-  (et `details` porte son identifiant), même quand le compte ne voit pas ce projet ; le masquage est proposé en demande
-  K-10 (il change des messages vérifiés par un test de la coordination, `meetings-access.test.ts`) ; (R3-K-5) le renommage vers un nom utilisé comme **titre** d'objet exige aussi
+  ou « Ouvrir un fichier de l'espace ») ; **relance 1 de la mission 2 (M2-K-1)** : seules comptent les lectures de
+  l'élément dont dépend le fichier, d'après son dossier (`files/documents/…` : « Lire un objet », « Lire un document »,
+  « Ouvrir un document » ; `files/meetings/…` : « Lire un objet », « Lire une réunion » ; `files/imports/…` : « Lire un
+  import » ; `files/connectors/…` : « Lire une connexion »), plus « Ouvrir un fichier de l'espace » (`fileReaders`) ;
+  aucune autre lecture (« Lire une réunion » pour un document, « Lister les projets » pour la base) n'en tient lieu ;
+  (R3-K-4, réponse K-10 (a)) un refus ne nomme un projet, ni ne donne son identifiant, que si une permission du compte
+  touche ce projet (espace, projet, type, objet du projet) ; sinon « (projet non visible) » et `details.projectId` nul ;
+  la trace du refus garde le projet réel ; (R3-K-5) le renommage vers un nom utilisé comme **titre** d'objet exige aussi
   « toutes les capacités » (une règle peut porter sur `title`) ; la comparaison reste exacte, sensible à la casse,
   comme celle des règles. **Attribution** : `access.assign` prend la portée demandée (`scope.projectId`), `access.unassign` celle
   de l'attribution ; un gestionnaire limité à un projet attribue donc sur ce projet seulement.
@@ -544,12 +549,16 @@ d'hébergement, jeton du poste, essai de connexion). **Non implémenté** : capt
    son empreinte ; essais refusés limités par adresse (429) ; corps borné (413) ; protocole seul exposé (`/v1/…`),
    jamais l'API interne générique ni `shell.*` (404) ; écoute sur la boucle locale par défaut, **toute autre adresse
    exige HTTPS** (certificat fourni), sinon démarrage refusé ; côté poste, adresse contrôlée par `checkEndpoint`
-   (HTTPS hors du poste, sauf accord explicite), client `boundedFetch` (délai, taille, redirections non suivies), jeton
+   (**HTTPS toujours exigé hors de la boucle locale**, décision de la coordination M2-K-2 : plus d'accord « liaison non
+   chiffrée », le jeton ne part jamais en clair), client `boundedFetch` (délai, taille, redirections non suivies), jeton
    lié à l'adresse par `bindSecret` (jamais envoyé à une autre adresse), jamais dans l'espace, l'historique, la
    sauvegarde ni l'export (test). **Premier administrateur** : le jeton d'amorçage du point (environnement du
    processus, jamais un fichier de l'espace) est remis au propriétaire qui promeut l'espace ; il devient le premier
-   compte administrateur du point, qui émet ensuite un jeton par compte (C3). Limites : pas de TLS mutuel ; révocation
-   d'un jeton = C3.
+   compte administrateur du point, qui émet ensuite un jeton par compte (C3). Relance 1 : l'adresse **réellement liée**
+   est contrôlée après l'écoute (M2-K-11 : un nom `localhost` redéfini ne suffit pas) ; le limiteur d'essais ne garde que
+   les adresses aux échecs récents (M2-K-10). Limites : pas de TLS mutuel ; révocation d'un jeton = C3 ; au-delà de 5
+   essais refusés dans la fenêtre, une adresse est bloquée même avec le bon jeton : des postes derrière une même adresse
+   (traduction d'adresses) peuvent se bloquer l'un l'autre pendant la fenêtre.
 6. **Promotion** (après C5, lot C7) : réutiliser l'**archive de sauvegarde** existante comme état initial envoyé au
    point (format et contrôles déjà testés : empreintes, base, migrations), puis inscription des postes.
 7. **États** repris de `TECH.etats-integration` (`src/core/providers/status.ts`) : le point et chaque profil

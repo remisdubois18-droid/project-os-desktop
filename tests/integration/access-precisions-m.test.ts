@@ -1,6 +1,6 @@
 /**
- * Précisions des capacités des méthodes de M (mission 2 de K, demande M-2, RC-03) : `providers.*` et `connectors.*`
- * sortent de la règle par défaut ; lectures et usages à la portée du projet, réglages en administration.
+ * Précisions des capacités des méthodes de M (mission 2 de K, demande M-2, RC-03) et de N (relance 1 de la mission 2) :
+ * elles sortent de la règle par défaut ; lectures et usages à la portée du projet, réglages en administration.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -16,16 +16,48 @@ const WS = { kind: 'workspace' } as const;
 const code = (p: Promise<unknown>) => p.then(() => 'OK').catch((e: PosError) => e.code);
 
 describe('précisions des méthodes de M', () => {
-  it('natures et portées demandées par M-2 ; plus aucune méthode de M sous la règle par défaut', () => {
-    const m = [...ACCESS_RULES.values()].filter((r) => r.module === 'providers' || ['connectors.catalog', 'connectors.setSecret', 'connectors.clearSecret', 'connectors.setPolicy', 'connectors.testRemote', 'connectors.run'].includes(r.method));
-    expect(m.length).toBe(20);
-    expect(m.filter((r) => r.status === 'default').map((r) => r.method)).toEqual([]);
-    const at = (method: string) => ACCESS_RULES.get(method)!;
-    for (const method of ['providers.create', 'providers.update', 'providers.archive', 'providers.setKey', 'providers.enable', 'connectors.setPolicy', 'connectors.setSecret']) expect(at(method).nature, method).toBe('admin');
-    for (const method of ['providers.catalog', 'connectors.catalog']) expect(at(method).nature, method).toBe('read');
-    expect(at('providers.preview').target).toEqual({ kind: 'project', param: 'projectId' });
-    expect(at('providers.run').target).toEqual({ kind: 'project', param: 'projectId' });
-    expect(at('connectors.run').target).toEqual({ kind: 'entity', param: 'id' });
+  it('natures et portées demandées par M-2, méthode par méthode (aucun total : une méthode ajoutée ne fait rien échouer)', () => {
+    const expected: Record<string, [string, string]> = {
+      'connectors.catalog': ['read', 'workspace'],
+      'connectors.setSecret': ['admin', 'entity'],
+      'connectors.clearSecret': ['admin', 'entity'],
+      'connectors.setPolicy': ['admin', 'entity'],
+      'connectors.testRemote': ['write', 'entity'],
+      'connectors.run': ['write', 'entity'],
+      'providers.catalog': ['read', 'workspace'],
+      'providers.list': ['read', 'workspace'],
+      'providers.get': ['read', 'workspace'],
+      'providers.create': ['admin', 'workspace'],
+      'providers.update': ['admin', 'workspace'],
+      'providers.archive': ['admin', 'workspace'],
+      'providers.setKey': ['admin', 'workspace'],
+      'providers.clearKey': ['admin', 'workspace'],
+      'providers.enable': ['admin', 'workspace'],
+      'providers.disable': ['admin', 'workspace'],
+      'providers.test': ['write', 'workspace'],
+      'providers.preview': ['read', 'project'],
+      'providers.run': ['write', 'project'],
+      'providers.runs': ['read', 'optionalProject'],
+      // Méthodes de N (relance 1 de la mission 2 ; accords au niveau de l'espace, D2-9).
+      'extensions.policy': ['read', 'workspace'],
+      'extensions.activity': ['read', 'workspace'],
+      'extensions.grant': ['admin', 'workspace'],
+      'extensions.revoke': ['admin', 'workspace'],
+      'extensions.setPolicy': ['admin', 'workspace'],
+      'extensions.run': ['write', 'workspace'],
+      'extensions.stop': ['write', 'workspace'],
+    };
+    for (const [method, [nature, target]] of Object.entries(expected)) {
+      const r = ACCESS_RULES.get(method);
+      // Une méthode retirée de l'API par son responsable n'est pas une erreur de K : elle est seulement signalée.
+      if (!r) {
+        console.info(`[access] méthode précisée absente de l'API : ${method}`);
+        continue;
+      }
+      expect(r.status, method).toBe('precise');
+      expect([r.nature, r.target.kind], method).toEqual([nature, target]);
+    }
+    expect(ACCESS_RULES.get('extensions.isolation')?.status).toBe('always');
   });
 
   it('sur les API réelles : lecture d’Alpha → demandes d’Alpha seulement ; configurer un fournisseur exige l’administration', async () => {

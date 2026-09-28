@@ -16,8 +16,10 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
 import { isLoopbackHost } from '../../core/providers/endpoint';
+import { SYNC_PROTOCOL } from '../../core/sync';
 
-export const SYNC_PROTOCOL = 'project-os-sync/0';
+export { SYNC_PROTOCOL };
+
 
 export interface SyncServerOptions {
   /** Jeton d'accès du point (au moins 24 caractères). Jamais journalisé. */
@@ -57,6 +59,16 @@ function send(res: ServerResponse, status: number, body: Record<string, unknown>
   res.end(text);
 }
 
+/**
+ * Contrôle après l'écoute (revue M2-K-11) : sans TLS, l'adresse **réellement liée** doit être la boucle locale (un nom
+ * comme `localhost` redéfini ne suffit pas). Rend un message d'erreur, ou `null` si l'écoute est acceptable.
+ */
+export function checkBoundAddress(address: string, tls: boolean): string | null {
+  if (tls) return null;
+  const a = address.replace(/^::ffff:/, '');
+  return a === '::1' || /^127\./.test(a) ? null : `Écoute sur l’adresse ${address} sans HTTPS refusée : hors de la boucle locale, fournissez un certificat et une clé.`;
+}
+
 /** Crée le serveur (non démarré) du point de synchronisation. */
 export function createSyncServer(opts: SyncServerOptions): Server {
   checkServerOptions(opts);
@@ -69,8 +81,17 @@ export function createSyncServer(opts: SyncServerOptions): Server {
 
   const handler = (req: IncomingMessage, res: ServerResponse) => {
     const who = req.socket.remoteAddress ?? '?';
-    const recent = (failures.get(who) ?? []).filter((t) => now() - t < windowMs);
-    failures.set(who, recent);
+    // Limiteur purgé (revue M2-K-10) : seules les adresses qui ont des échecs récents sont gardées.
+    for (const [addr, times] of failures) {
+      const kept = times.filter((t) => now() - t < windowMs);
+      if (kept.length) failures.set(addr, kept);
+      else failures.delete(addr);
+    }
+    const recent = failures.get(who) ?? [];
+    const fail = () => {
+      recent.push(now());
+      failures.set(who, recent);
+    };
     if (recent.length >= maxFailed) {
       send(res, 429, { error: 'too_many_attempts', message: 'Trop d’essais d’authentification refusés : réessayez plus tard.' });
       return;
@@ -78,12 +99,12 @@ export function createSyncServer(opts: SyncServerOptions): Server {
     const auth = req.headers.authorization ?? '';
     const m = /^Bearer (.+)$/.exec(auth);
     if (!m) {
-      recent.push(now());
+      fail();
       send(res, 401, { error: 'unauthenticated', message: 'Jeton du point exigé.' });
       return;
     }
     if (!timingSafeEqual(digest(m[1]!), expected)) {
-      recent.push(now());
+      fail();
       send(res, 403, { error: 'forbidden', message: 'Jeton refusé.' });
       return;
     }

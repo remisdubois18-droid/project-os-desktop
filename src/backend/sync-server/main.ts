@@ -6,7 +6,7 @@
  * configuration est refusée. L'entrée de lancement empaquetée est demandée à la coordination le moment venu.
  */
 import { readFileSync } from 'node:fs';
-import { createSyncServer, SyncServerConfigError } from './server';
+import { checkBoundAddress, createSyncServer, SyncServerConfigError } from './server';
 
 function main(): void {
   const env = process.env;
@@ -28,6 +28,12 @@ function main(): void {
   delete process.env.POS_SYNC_TOKEN;
   server.listen(Number(env.POS_SYNC_PORT || 0), host, () => {
     const addr = server.address();
+    const bound = typeof addr === 'object' && addr ? checkBoundAddress(addr.address, !!(certPath && keyPath)) : 'Adresse d’écoute inconnue.';
+    if (bound) {
+      process.stderr.write(`${bound}\n`);
+      server.close(() => process.exit(2));
+      return;
+    }
     process.stdout.write(`LISTENING ${typeof addr === 'object' && addr ? addr.port : ''}\n`);
   });
   const stop = () => server.close(() => process.exit(0));
