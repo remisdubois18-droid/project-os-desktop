@@ -22,7 +22,7 @@ const SLIDES_PREVIEW = 'Aperçu : texte des diapositives, dans l’ordre (F1) ; 
 const SHEET_LIMITS = [
   'Toute valeur est écrite comme du texte, jamais comme une formule (une valeur qui commence par =, +, - ou @ reste un texte) : un nombre ou une date produit par un emplacement n’est pas calculable dans le classeur.',
   'Une liste occupe une ligne de la feuille, qui doit être la dernière ligne remplie (texte, valeur ou formule, même sans valeur affichée) et ne porter aucune formule (sinon, problème du fichier : publication refusée) ; les lignes ajoutées reprennent la mise en forme de la ligne du modèle.',
-  'Lecture bornée : un modèle de classeur de plus de 1 000 000 de cellules (XLSX) ou 2 000 000 de cellules (ODS, répétitions comprises) est refusé avec un message.',
+  'Lecture bornée : un modèle de classeur de plus de 1 000 000 de cellules (XLSX) ou 2 000 000 de cellules (ODS, répétitions comprises), de plus de 20 000 000 de caractères, ou dont une cellule dépasse 32 767 caractères, est refusé avec un message ; une suite d’espaces ODF (`text:s`) est lue sur 1 000 caractères au plus.',
   'Normalisation F3 des classeurs : les cellules à emplacement et la zone utilisée de chaque feuille changent ; tout le reste de la feuille (formules, nombres, dates, styles) et des autres parties est repris à l’identique.',
 ];
 /** Classeurs Excel : emplacements hors des cellules et tableaux (relance 1 de la mission 2, M2-L-9 et M2-L-10). */
@@ -73,7 +73,7 @@ export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
     SHEET_PREVIEW,
     ...SHEET_LIMITS,
     'Emplacements générés repérés par des signets ODF (`pos:…`) dans les cellules : leur conservation après modification dans LibreOffice Calc ou Excel reste à vérifier en recette.',
-    'Une feuille ODF de plus de 1 048 576 lignes (répétitions comprises) est ramenée à cette limite après une liste.',
+    'Après l’ajout des lignes d’une liste, la dernière ligne vide répétée de la feuille est raccourcie pour que la feuille garde au plus 1 048 576 lignes ; une liste à la dernière ligne du tableur est un problème du fichier (publication refusée).',
     ...METADATA_LIMITS,
     SHEET_OPENING,
   ], false, 'cellules'),
