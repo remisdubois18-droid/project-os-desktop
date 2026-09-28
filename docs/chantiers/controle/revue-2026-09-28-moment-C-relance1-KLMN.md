@@ -335,6 +335,13 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   du rendu grossière) ; M2R5-L-4 (valeurs répétées, préexistant) ; 29 mutations sur 36 détectées ; aucun
   chevauchement ; `npm run verify` vert sur les fusions avec `a689ae5` (1 438 tests ; un test de temps de N rejoué seul
   sous charge) et avec `6ff374c` (1 445 tests).
+- **N** (complément de clôture de la mission 2, tête `d59ce53`) : revue `revues/2026-09-28-moment-C-mission2r6-N.md` :
+  « intégrable » ; M2R5-N-1 fait (`tojson_fin*` se terminent normalement dans l'hôte réel non root, aucun message hors de
+  `pos.call` ; 16 essais sous `node:vm`, 14 scénarios dans l'hôte réel ; jeton inobservable) ; M2R5-N-2 fait (U3, U6, U8
+  à U11 détectées) ; `npm run verify` vert sur la fusion (1 228 tests, 61 e2e) ; parcours non root 2 réussis ; X3 20 sur
+  20 ; aucun chevauchement. **Intégré** `34d66b4`. **Avis de clôture de la mission 2 (X3 partie 1) : favorable** (clôture
+  proposée au propriétaire). Réserves mineures : M2R6-N-1 (rédaction de la fiche), M2R6-N-2 (5 mutations sans effet de
+  sécurité).
 
 ## Non vérifié
 
