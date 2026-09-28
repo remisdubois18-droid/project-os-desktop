@@ -1,0 +1,54 @@
+/**
+ * Points d'accès des fournisseurs : contrôle d'une adresse saisie, destination lisible (poste ou hors du poste).
+ * Fonctions pures (aucun réseau).
+ */
+
+export interface EndpointCheck {
+  ok: boolean;
+  /** Adresse normalisée (sans barre finale), `null` si invalide. */
+  url: string | null;
+  host: string | null;
+  /** Vrai si l'adresse désigne le poste lui-même (boucle locale) : aucune donnée ne quitte le poste. */
+  loopback: boolean;
+  /** Vrai si la liaison n'est pas chiffrée (http). */
+  insecure: boolean;
+  problems: string[];
+}
+
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+
+export function isLoopbackHost(host: string): boolean {
+  const h = host.toLowerCase();
+  return LOOPBACK_HOSTS.has(h) || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h) || h.endsWith('.localhost');
+}
+
+/**
+ * Contrôle d'une adresse de base : http ou https seulement, sans identifiant dans l'adresse (il irait en clair dans
+ * l'historique), sans paramètre ni fragment. Une liaison http hors du poste exige l'accord explicite `allowInsecure`
+ * (réseau local d'une équipe, par exemple), car une clé y circulerait en clair.
+ */
+export function checkEndpoint(raw: string, allowInsecure = false): EndpointCheck {
+  const problems: string[] = [];
+  let u: URL;
+  try {
+    u = new URL(raw.trim());
+  } catch {
+    return { ok: false, url: null, host: null, loopback: false, insecure: false, problems: ['Adresse invalide : saisissez une adresse complète, par exemple https://serveur.exemple/v1.'] };
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') problems.push('Seules les adresses http et https sont acceptées.');
+  if (u.username || u.password) problems.push('L’adresse ne doit pas contenir d’identifiant ni de mot de passe : saisissez la clé dans le champ prévu (coffre du poste).');
+  if (u.search || u.hash) problems.push('L’adresse de base ne contient ni paramètre (?…) ni fragment (#…).');
+  const loopback = isLoopbackHost(u.hostname);
+  const insecure = u.protocol === 'http:';
+  if (insecure && !loopback && !allowInsecure) {
+    problems.push('Liaison non chiffrée (http) vers un autre poste : les données et la clé y circuleraient en clair. Utilisez https, ou cochez explicitement « liaison non chiffrée acceptée ».');
+  }
+  const url = `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}`;
+  return { ok: problems.length === 0, url, host: u.host, loopback, insecure, problems };
+}
+
+/** Destination lisible d'un envoi. */
+export function destinationLabel(check: EndpointCheck): string {
+  if (!check.host) return 'adresse invalide';
+  return check.loopback ? `ce poste (${check.host})` : `hors du poste : ${check.host}${check.insecure ? ' (liaison non chiffrée)' : ''}`;
+}
