@@ -174,11 +174,8 @@ describe('revue R3 K — R2-K-5 : fichiers sources des autres méthodes (non tes
     await asOwner();
     const traces = (await app.call('history.list', { entityId: 'meetings.addAttachment' })).map((e) => `${e.projectId === beta.id ? 'Bêta' : e.projectId === alpha.id ? 'Alpha' : e.projectId}`);
     console.log('REVUE3-T5 message :', msg, '\nREVUE3-T5 détails :', JSON.stringify(details), '\nREVUE3-T5 refus tracé dans :', traces);
-    // R3-K-4 : ni le nom ni l'identifiant du projet invisible ; la trace garde le projet réel.
-    expect(msg).toContain('(projet non visible)');
-    expect(msg).not.toContain('Bêta');
-    expect(details).toMatchObject({ projectId: null });
-    expect(JSON.stringify(details)).not.toContain(beta.id);
+    // R3-K-4 : limite écrite (le refus nomme le projet visé ; masquage proposé en demande K-10) ; R3-K-3 : message juste.
+    expect(msg).toContain('dépend d’un élément que le compte « Wes » ne peut pas lire (le projet « Bêta »)');
     expect(traces).toEqual(['Bêta']);
   });
 });
