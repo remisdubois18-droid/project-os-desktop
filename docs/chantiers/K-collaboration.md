@@ -468,3 +468,51 @@ decision,presets,index}.ts` ; `src/backend/modules/access/{index,migrations,serv
 
 **Décisions encore ouvertes** : K-1 à K-7 (coordination) ; ADR-K1 à K-5 à consigner ; du propriétaire : aucune
 nouvelle (R-22 reste ouverte pour l'hébergement cloud ; le rattachement ressources ↔ comptes, R-12, reste ouvert).
+
+### 2026-09-28T10:05Z — Relance 1 faite — commit `94d2f44`
+
+- Fait : voir la section « Relance 1 » ci-dessous. Vérifié : `npm run verify` vert (828 tests, 52 e2e).
+
+## Relance 1 (LIV-20260928-0915-K) — compte rendu — 2026-09-28
+
+**Fait** (fichiers attribués seulement) :
+1. **Pas d'élévation de privilèges** : `src/core/access/delegation.ts` (`heldPermissions`, `scopeContains`,
+   `canDelegate`, `asGranted`) ; contrôle dans `service.ts` pour `access.createRole`, `access.updateRole` (ajouts et
+   retraits), `access.assign`, `access.unassign`, `access.updateAccount` (activation), `access.disableTeam` ; refus
+   `FORBIDDEN` expliqué et tracé (`access.denied`, inscrit après l'annulation de la transaction). ADR-K2 mise à jour.
+   Correction liée : `access.assign` prend la portée demandée et `access.unassign` celle de l'attribution (un
+   gestionnaire limité à un projet attribue sur ce projet, jamais au-delà).
+2. **K-3** : `resolveCallTarget` consulte `resolveAccessTarget` des modules (`ctx.app.modules`, lecture seule) quand la
+   résolution ordinaire n'aboutit pas, avant la règle prudente.
+3. **K-4** : `filterApiResult` du module `access` : `projects.list` filtrée (projets lisibles). Autres listes : voir
+   ADR-K2 et les limites de l'aperçu.
+4. **K-5** : limite écrite dans l'aperçu (`EffectivePermissions.notices`, affichées sous « Règles et limites du contrôle
+   des droits ») et dans l'ADR-K2.
+5. **Fichiers** : `shell.openPath` et `shell.showItemInFolder` résolus au projet de l'élément du chemin (règle `path`).
+   **Comptes** de la fiche corrigés (174 précisées + 21 toujours permises = 195 méthodes ; 0 sous la règle par défaut).
+6. Méthodes de M et N : non précisées (en attente de leur intégration, comme demandé).
+- Modèle de portée gardé stable pour N (K-7) : `AccessScope`, `scopeCovers`, `intersectScope`, `scopeText` inchangés.
+- Contrat : champ `notices` ajouté à `EffectivePermissions` (additif, fichier de K).
+
+**Vérifié** (Linux, 2026-09-28, après fusion de l'assemblage `1bf81ba`) :
+- `npm run verify` : typecheck, frontières, contrôle statique conformes ; vitest **828 réussis**, 4 ignorés ;
+  Playwright **52 réussis** (dont `access.spec.ts` dans la version adaptée par la coordination, CH-38, conservée).
+- Nouveaux tests : `tests/integration/access-delegation.test.ts` (6 : E1, E2, cas voisins, portée plus étroite, module
+  d'essai `resolveAccessTarget`, liste filtrée, fichiers, limites de l'aperçu) ; `tests/unit/access.test.ts` (+5 :
+  inclusion des portées, délégation, groupes et règles, crochet de module, chemins). Assertion de
+  `tests/integration/access.test.ts` adaptée : Bob ne voit plus que le projet « Alpha » (filtrage K-4).
+- `check-overlaps --chantier K` : 0 bloquant ; CH-35 (chez N) signalé pour information.
+- `npm run licenses` : non exécuté, aucune dépendance changée.
+
+**Limites** :
+- Le choix du compte reste non authentifié (contrôle local) : quiconque ouvre l'espace sur le poste peut choisir un
+  compte administrateur ; la règle anti-élévation vaut entre comptes honnêtes et contre les erreurs, pas contre
+  l'accès direct aux fichiers (limite déjà écrite).
+- L'écran « Membres et rôles » n'ouvre les onglets d'administration qu'à un compte qui gère les droits sur tout
+  l'espace ; un gestionnaire limité à un projet n'agit que par l'API (pas d'écran dédié).
+- Définitions de l'espace non filtrées ; écritures indirectes non contrôlées objet par objet (EC-44) ; identifiants
+  secondaires à l'espace tant que leur module n'implémente pas `resolveAccessTarget` (Documents : L ; Réunions : EC-43).
+- Windows : non vérifié.
+
+**Questions** : aucune nouvelle.
+
