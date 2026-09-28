@@ -170,7 +170,9 @@ describe('cible fournie par un module (K-3), liste filtrée (K-4), fichiers, lim
     await expect(app.call('shell.openPath', { path: join(dir, 'files', 'documents', a.id, 'a.docx') })).rejects.toMatchObject({ code: 'UNSUPPORTED' });
     await forbidden(app.call('shell.openPath', { path: join(dir, 'files', 'documents', b.id, 'b.docx') }));
     await forbidden(app.call('shell.showItemInFolder', { path: join(dir, 'files', 'meetings', b.id, 'x.pdf') }));
-    await expect(app.call('shell.openPath', { path: join(dir, 'files', 'documents', 'modeles', 'modele.docx') })).rejects.toMatchObject({ code: 'UNSUPPORTED' });
+    // Fichier de l'espace sans élément connu : refus prudent (revue R1-K-3) ; fichier hors de l'espace : refusé aussi.
+    await forbidden(app.call('shell.openPath', { path: join(dir, 'files', 'documents', 'modeles', 'modele.docx') }));
+    await forbidden(app.call('shell.openPath', { path: join(env.root, 'ailleurs.docx') }));
     const mine = await app.call('access.myPermissions');
     expect(mine.notices.join(' ')).toMatch(/Pas d’élévation de privilèges/);
     expect(mine.notices.join(' ')).toMatch(/Écritures indirectes : .*connecteur, un import, une extension ou un assistant.*EC-44/);

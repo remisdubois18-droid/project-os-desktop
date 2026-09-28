@@ -22,11 +22,14 @@ export type TargetRule =
   /** Première règle qui s'applique (paramètre présent). */
   | { kind: 'firstOf'; rules: TargetRule[] }
   /**
-   * Chemin d'un fichier de l'espace : les fichiers gérés sont rangés par identifiant (`files/documents/<objet>/…`,
-   * `files/meetings/<réunion>/…`, `files/imports/<lot>/…`) ; le premier segment qui désigne un objet, un projet ou une
-   * entité rattachée à un projet donne la cible. Sinon : fichier de l'espace (modèles…), cible « espace ».
+   * Chemin d'un fichier (revue R1-K-3) : rendu relatif au dossier réel de l'espace par `lookup.relativeFile`. Les
+   * fichiers gérés sont rangés par identifiant (`files/documents/<objet>/…`, `files/meetings/<réunion>/…`,
+   * `files/imports/<lot>/…`) : le premier segment en forme d'identifiant (comparé sans casse) donne la cible (objet,
+   * projet, entité rattachée à un projet ; entité connue hors projet → espace). Refus prudent (cible non résolue) : hors
+   * de `files/`, segment `..`, identifiant inconnu, aucun identifiant. Hors de l'espace : `outside` (`workspace` pour un
+   * fichier de l'utilisateur à examiner, `unresolved` sinon).
    */
-  | { kind: 'path'; param: string };
+  | { kind: 'path'; param: string; outside: 'workspace' | 'unresolved' };
 
 /** Objet visé, tel que lu pour évaluer une règle. */
 export interface TargetSubject {
@@ -57,6 +60,13 @@ export interface TargetLookup {
    * avant la règle prudente quand la résolution ordinaire n'aboutit pas ; `undefined` si aucun module ne la connaît.
    */
   moduleTarget?(method: string, params: unknown): { projectId: string | null; objectId?: string | undefined } | undefined;
+  /**
+   * Chemin relatif (séparateur `/`) au dossier réel de l'espace, après résolution des liens et de `..` ; `null` si le
+   * fichier est hors de l'espace. Sans cette recherche, un chemin est traité comme non résolu (prudent).
+   */
+  relativeFile?(path: string): string | null;
+  /** Vrai si l'identifiant figure dans l'historique (entité connue, éventuellement hors projet). */
+  knownEntity?(id: string): boolean;
 }
 
 export const WORKSPACE_TARGET: CallTarget = { projectId: null };
@@ -150,15 +160,23 @@ export function resolveTarget(rule: TargetRule, params: unknown, lookup: TargetL
     case 'path': {
       const path = paramAt(params, rule.param);
       if (typeof path !== 'string') return WORKSPACE_TARGET;
-      for (const segment of path.split(/[\\/]/)) {
+      const prudent: CallTarget = { projectId: null, unresolved: path };
+      const rel = lookup.relativeFile ? lookup.relativeFile(path) : undefined;
+      if (rel === undefined) return prudent;
+      if (rel === null) return rule.outside === 'workspace' ? WORKSPACE_TARGET : prudent;
+      const segments = rel.split('/');
+      if (segments[0] !== 'files' || segments.some((x) => x === '..' || x === '.')) return prudent;
+      for (const raw of segments.slice(1)) {
+        const segment = raw.toLowerCase();
         if (!UUID_PATTERN.test(segment)) continue;
         const item = itemTarget(segment, lookup);
         if (item) return item;
         if (lookup.isProject(segment)) return { projectId: segment, objectId: segment };
         const projectId = lookup.projectOfEntity(segment);
         if (projectId) return { projectId, objectId: segment };
+        return lookup.knownEntity?.(segment) ? WORKSPACE_TARGET : prudent;
       }
-      return WORKSPACE_TARGET;
+      return prudent;
     }
   }
 }
@@ -197,6 +215,6 @@ export function targetRuleText(rule: TargetRule): string {
     case 'firstOf':
       return rule.rules.map(targetRuleText).join(' ou ');
     case 'path':
-      return `fichier (${rule.param}) : projet de l’élément dont il dépend, sinon espace`;
+      return `fichier (${rule.param}) : projet de l’élément dont il dépend ; fichier de l’espace sans élément connu : espace entier${rule.outside === 'workspace' ? ' ; fichier hors de l’espace : lecture sur n’importe quelle portée' : ''}`;
   }
 }

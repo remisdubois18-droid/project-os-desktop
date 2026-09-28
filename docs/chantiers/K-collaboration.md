@@ -273,8 +273,8 @@ K-3 à K-5 sont **de la conception seulement**.
   mot de passe puis fournisseur d'identité facultatif) ; un code local facultatif pourra s'ajouter, stocké dans le
   coffre du poste (`ctx.secrets`, clés `access/…`), jamais dans l'espace. Limite affichée dans l'écran et rendue par
   `access.status.limitNotice`.
-- **Retour au mode individuel** (`access.disableTeam`, motif obligatoire, capacité d'administration) : le contrôle
-  cesse ; comptes, rôles, attributions et historique sont conservés ; un nouveau passage en équipe les retrouve (le
+- **Retour au mode individuel** (`access.disableTeam`, motif obligatoire ; exige « toutes les capacités » sur tout
+  l'espace, sans règle, car il les rend toutes au poste — relance 1, revue R1-K-10) : le contrôle cesse ; comptes, rôles, attributions et historique sont conservés ; un nouveau passage en équipe les retrouve (le
   rôle administrateur du propriétaire n'est pas recréé s'il existe).
 - **Ressources et comptes** (E-5, F-4, proposition) : une ressource reste la valeur libre d'un champ `person`. Le
   rattachement proposé : le **nom du compte** est la valeur de ressource par défaut (règle `@moi`, ADR-K2) ; plus tard,
@@ -317,24 +317,40 @@ K-3 à K-5 sont **de la conception seulement**.
   secondaire), le crochet `resolveAccessTarget` des modules est consulté (lecture seule) avant la règle prudente
   (`resolveCallTarget`). **Fichiers** (`shell.openPath`, `shell.showItemInFolder`) : portée du projet de l'élément
   dont l'identifiant figure dans le chemin (`files/documents/<objet>/…`, `files/meetings/<réunion>/…`,
-  `files/imports/<lot>/…`) ; un fichier sans élément rattaché (modèles) reste accordé par une lecture sur n'importe
-  quelle portée. **Attribution** : `access.assign` prend la portée demandée (`scope.projectId`), `access.unassign` celle
+  `files/imports/<lot>/…`). Relance 2 (R1-K-3, R1-K-4) : chemin rendu relatif au dossier **réel** de l'espace (liens
+  et `..` résolus), identifiants comparés sans casse ; refus prudent (seule une permission sur tout l'espace
+  s'applique) hors de `files/`, avec un identifiant inconnu ou sans identifiant ; entité connue hors projet (modèle) →
+  espace, accordée par une lecture sur n'importe quelle portée ; hors de l'espace : refus prudent pour ouvrir ou
+  montrer, cible « espace » pour `documents.inspectFile` (examen d'un fichier de l'utilisateur à importer), qui suit la
+  même règle pour un fichier de l'espace. **Attribution** : `access.assign` prend la portée demandée (`scope.projectId`), `access.unassign` celle
   de l'attribution ; un gestionnaire limité à un projet attribue donc sur ce projet seulement.
 - **Pas d'élévation de privilèges** (relance 1, revue du moment C, essais E1 et E2 ; `src/core/access/delegation.ts`) :
   en mode équipe, `access.createRole`, `access.updateRole` (permissions ajoutées **et** retirées), `access.assign`,
   `access.unassign` et la (dés)activation d'un compte ne portent que sur des permissions que le compte courant
-  **détient lui-même** sans règle (ou avec la même règle), sur une portée qui **contient** la portée effective visée
+  **détient lui-même** sans règle (ou avec la même règle — voir la limite « @moi » ci-dessous), sur une portée qui **contient** la portée effective visée
   (espace ⊇ projet ⊇ type du projet ⊇ objet du projet) ; pour un groupe ou une nature, chaque capacité couverte doit
   être détenue ; « toutes les capacités » (donc un rôle administrateur) et le groupe des méthodes sans précision ne
   s'accordent que par un compte qui les détient tels quels, « toutes » **sur tout l'espace** ; le retour au mode
   individuel (qui rend toutes les capacités au poste) exige « toutes les capacités » sur tout l'espace. Refus
   `FORBIDDEN` expliqué (`details.reason = 'delegation'`) et tracé (`access.denied`, inscrit après l'annulation de la
   transaction). Principe de moindre privilège, aucune règle d'organisation.
-- **Filtrage des résultats** (relance 1, K-4) : crochet `filterApiResult` : `projects.list` ne garde que les projets que
-  le compte peut lire (« Lire un projet »). Les autres listes accordées à toute portée sont des définitions de
-  l'espace (méthodes, modèles de documents, exemples de réunions, origine des contributions) : non filtrées, limite
-  affichée. Les listes de l'espace entier (historique sans projet, portefeuille, journal) exigent déjà une permission
-  sur tout l'espace : rien à filtrer.
+  **Renommer un compte** (relance 2, R1-K-2) : le nom d'un compte donne son sens à `@moi` ; renommer un autre compte,
+  ou se renommer en détenant une règle `@moi`, exige « toutes les capacités » sur tout l'espace. Un nom de ressource
+  stable, distinct du nom, relève de R-12 (ouverte) et n'est pas fait.
+  **Limites écrites** : (R1-K-7) « la même règle » `@moi` accordée à un autre compte s'applique aux objets de ce compte
+  (Bob peut créer un compte « Carla » et lui attribuer sa règle, s'il détient « Créer un compte » et « Attribuer un
+  rôle » ; même ordre que le choix non authentifié du compte) ; (R1-K-9) un groupe ou une nature est contrôlé sur le
+  catalogue du jour : une méthode précisée plus tard dans ce groupe sera accordée par le rôle sans que l'auteur de
+  l'attribution l'ait détenue (même ordre que « toutes les capacités » qui couvre les méthodes futures).
+- **Filtrage des résultats** (relance 1, K-4 ; relance 2, R1-K-5, R1-K-6, R1-K-8) : crochet `filterApiResult` :
+  `projects.list` garde les projets lisibles (« Lire un projet ») et ceux où le compte détient une lecture de portée
+  plus étroite (type, objet) ; `history.list` garde les événements des projets dont l'historique est lisible et, hors
+  projet, seulement avec une lecture de l'historique sur tout l'espace (une recherche par `entityId` pouvait montrer les
+  événements d'autres projets, par exemple les refus, dont l'identifiant d'entité est le nom de la méthode) ;
+  `portfolio.targets` garde les objets des projets lisibles. Non filtrés (limite affichée) : les définitions de
+  l'espace accordées à toute portée (méthodes, modèles de documents, exemples de réunions, origine des contributions) ;
+  `portfolio.dependencies` d'un projet lisible, qui peut nommer des objets d'autres projets liés. Le portefeuille
+  entier et le journal sans projet exigent une permission sur tout l'espace.
 - **Écritures indirectes** (K-5, règle en vigueur jusqu'à l'écart EC-44) : pour un connecteur, un import, une extension
   ou un assistant, la permission de l'opération globale suffit ; les objets qu'elle écrit ne sont pas contrôlés un par
   un. Limite affichée dans l'aperçu.
@@ -344,7 +360,10 @@ K-3 à K-5 sont **de la conception seulement**.
   (évite une boucle écran → refus → notification → rechargement). Limite : un refus survenu dans un appel imbriqué
   au sein d'une transaction annulée ensuite disparaît avec elle.
 - **Anti-blocage** : un changement qui laisserait l'espace d'équipe sans compte actif capable d'« Attribuer un rôle »
-  sur tout l'espace est refusé et annulé (`VALIDATION`).
+  sur tout l'espace, **ou sans compte actif détenant « toutes les capacités » sur tout l'espace, sans règle**
+  (relance 2, R1-K-1 : sinon plus personne ne pourrait les rendre ni revenir au mode individuel), est refusé et annulé
+  (`VALIDATION`) : retrait d'une attribution, désactivation d'un compte, modification des permissions d'un rôle (et toute
+  suppression future passe par le même contrôle).
 - **Aperçu** (`access.effective`, `access.myPermissions`) : pour chaque capacité, « toujours permise », « accordée »,
   « accordée ailleurs ou sous condition », « refusée », avec le rôle, l'attribution et la portée effective ; plus les
   **règles et limites** (`notices` : pas d'élévation, écritures indirectes, listes, fichiers, contrôle local).
