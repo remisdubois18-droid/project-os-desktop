@@ -15,6 +15,9 @@
  */
 import {
   cellTag,
+  checkParagraphChars,
+  elementNodeCount,
+  elementTextSize,
   emptyListTag,
   EMPTY_LIST_TEXT,
   MISSING_MARKER_RE,
@@ -22,6 +25,7 @@ import {
   parsePlaceholder,
   parseTag,
   PLACEHOLDER_RE,
+  RenderBudget,
   scalarTag,
   TAG_PREFIX,
   type PartInspection,
@@ -79,6 +83,7 @@ export function isOdfTextPart(doc: XmlDocument): boolean {
 type Atom = { t: 'c'; ch: string; chain: XmlElement[] } | { t: 'n'; node: XmlNode; chain: XmlElement[]; transparent: boolean };
 
 function atomsOf(p: XmlElement): Atom[] {
+  checkParagraphChars(p);
   const atoms: Atom[] = [];
   const visit = (e: XmlElement, chain: XmlElement[]) => {
     for (const c of e.children) {
@@ -411,7 +416,10 @@ export class OdfRenderer {
   private readonly names = new Set<string>();
   private missingInPart = false;
 
-  constructor(private readonly model: RenderModel) {}
+  constructor(
+    private readonly model: RenderModel,
+    private readonly budget = new RenderBudget(),
+  ) {}
 
   private bookmarkName(tag: string): string {
     let name = tag;
@@ -426,13 +434,16 @@ export class OdfRenderer {
       this.report.missing.push({ ...where, label: cell.label });
       this.missingInPart = true;
     } else if (!this.report.filled.includes(where.slot)) this.report.filled.push(where.slot);
-    const text = odfTextNodes(absent ? missingMarker(cell.label) : cell.text!);
+    const value = absent ? missingMarker(cell.label) : cell.text!;
+    const text = odfTextNodes(value);
     const name = this.bookmarkName(tag);
-    return [
+    const out = [
       el('text:bookmark-start', { 'text:name': name }),
       ...(absent ? [el('text:span', { 'text:style-name': MISSING_STYLE }, text)] : text),
       el('text:bookmark-end', { 'text:name': name }),
     ];
+    this.budget.spend(value.length, out.reduce((n, x) => n + (x.type === 'element' ? elementNodeCount(x) : 1), 0));
+    return out;
   }
 
   private scalarReplacement(m: Match): XmlNode[] | null {
@@ -471,9 +482,12 @@ export class OdfRenderer {
       if (!this.report.filled.includes(slot)) this.report.filled.push(slot);
       return [clone];
     }
-    return list.rows.map((row) =>
-      fill(cloneNode(tr), (column) => this.value(cellTag(slot, row.key, column), row.cells[column] ?? { text: null, label: `${list.label} — ${column}` }, { slot, rowKey: row.key, column })),
-    );
+    const rowSize = elementTextSize(tr);
+    const rowNodes = elementNodeCount(tr);
+    return list.rows.map((row) => {
+      this.budget.spend(rowSize, rowNodes);
+      return fill(cloneNode(tr), (column) => this.value(cellTag(slot, row.key, column), row.cells[column] ?? { text: null, label: `${list.label} — ${column}` }, { slot, rowKey: row.key, column }));
+    });
   }
 
   private renderContainer(container: XmlElement): void {

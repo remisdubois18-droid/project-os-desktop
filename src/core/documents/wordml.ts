@@ -11,6 +11,7 @@
  * garde repérable après modification du document dans un éditeur (relecture des divergences, UC-28).
  * Une valeur absente est écrite comme un marqueur visible (surligné), jamais inventée (UC-25).
  */
+import { PosError } from '../contracts/errors';
 import {
   attr,
   cloneNode,
@@ -63,6 +64,7 @@ type Atom =
   | { t: 'pn'; node: XmlNode; transparent: boolean };
 
 function atomsOf(p: XmlElement): Atom[] {
+  checkParagraphChars(p);
   const atoms: Atom[] = [];
   for (const c of p.children) {
     if (c.type === 'element' && c.name === 'w:r') {
@@ -404,6 +406,100 @@ export interface RenderModel {
   lists: Record<string, { label: string; rows: { key: string; cells: Record<string, RenderCell> }[] }>;
 }
 
+/**
+ * Texte et nœuds XML au plus produits par un rendu (EC-49, relance 6 de la mission 2 de L, M2R5-L-3 et M2R5-L-4) :
+ * valeurs insérées (avec leurs contrôles ou signets) et lignes de liste clonées, comptées pendant le rendu par chaque
+ * moteur (DOCX, ODF, DrawingML, classeurs) ; refus `VALIDATION` en français dès le dépassement, avant que la mémoire ne
+ * soit épuisée (chaque caractère produit est examiné une fois : la borne fixe aussi la durée d'un refus, environ dix
+ * secondes). Ce qui n'est pas répété (le reste du modèle) est déjà borné à la lecture (nœuds, caractères par partie).
+ */
+export const MAX_RENDERED_CHARS = 50_000_000;
+/** Nœuds XML au plus produits par un rendu : le budget d'un fichier entier à la lecture (`MAX_FILE_NODES`). */
+export const MAX_RENDERED_NODES = 4_000_000;
+
+export class RenderBudget {
+  private chars = 0;
+  private nodes = 0;
+  constructor(
+    readonly maxChars = MAX_RENDERED_CHARS,
+    readonly maxNodes = MAX_RENDERED_NODES,
+  ) {}
+  spend(chars: number, nodes = 0): void {
+    this.chars += chars;
+    this.nodes += nodes;
+    if (this.chars > this.maxChars) {
+      throw new PosError(
+        'VALIDATION',
+        `Rendu impossible : le texte produit dépasserait ${this.maxChars.toLocaleString('fr-FR')} caractères (lignes de liste et valeurs insérées comprises). Réduisez la liste, les valeurs ou le modèle.`,
+        { maxChars: this.maxChars },
+      );
+    }
+    if (this.nodes > this.maxNodes) {
+      throw new PosError(
+        'VALIDATION',
+        `Rendu impossible : le document produit compterait plus de ${this.maxNodes.toLocaleString('fr-FR')} nœuds XML (lignes de liste et emplacements remplacés compris). Réduisez la liste ou le nombre d’emplacements.`,
+        { maxNodes: this.maxNodes },
+      );
+    }
+  }
+}
+
+/** Nœuds d'un élément (éléments, attributs, textes), comptés sans récursion comme à la lecture : coût d'un clone. */
+export function elementNodeCount(e: XmlElement): number {
+  let total = 0;
+  const stack: XmlElement[] = [e];
+  while (stack.length) {
+    const x = stack.pop()!;
+    total += 1 + x.attrs.length;
+    for (const c of x.children) {
+      if (c.type === 'element') stack.push(c);
+      else total += 1;
+    }
+  }
+  return total;
+}
+
+/**
+ * Caractères au plus d'un paragraphe examiné pour ses emplacements (relance 6 de la mission 2, M2R5-L-4) : l'examen
+ * découpe le paragraphe caractère par caractère ; un paragraphe plus long (aucun modèle réel n'en approche) est refusé
+ * avant ce découpage. Distinct de la troncature des textes lus d'un document ODF (`MAX_PARAGRAPH_CHARS` de `odf.ts`,
+ * 1 000 000), qui reste en vigueur en deçà.
+ */
+export const MAX_EXAMINED_PARAGRAPH_CHARS = 2_000_000;
+
+export function checkParagraphChars(p: XmlElement): void {
+  const size = elementTextSize(p);
+  if (size > MAX_EXAMINED_PARAGRAPH_CHARS) {
+    throw new PosError(
+      'VALIDATION',
+      `Ce fichier ne peut pas être analysé : un paragraphe compte plus de ${MAX_EXAMINED_PARAGRAPH_CHARS.toLocaleString('fr-FR')} caractères. Découpez-le, puis importez une nouvelle version.`,
+      { maxChars: MAX_EXAMINED_PARAGRAPH_CHARS },
+    );
+  }
+}
+
+/**
+ * Texte d'un élément (nœuds de texte ; espaces ODF `text:s` développés, bornés à 1 000 comme à la lecture ; une
+ * tabulation ou un saut de ligne pour un caractère), mesuré sans récursion : coût d'une ligne clonée.
+ */
+export function elementTextSize(e: XmlElement): number {
+  let total = 0;
+  const stack: XmlElement[] = [e];
+  while (stack.length) {
+    const x = stack.pop()!;
+    for (const c of x.children) {
+      if (c.type === 'text') total += c.raw.length;
+      else if (c.type === 'element') {
+        if (c.name === 'text:s') {
+          const a = c.attrs.find((y) => y.name === 'text:c');
+          total += Math.min(1000, Math.max(1, Number(a?.raw ?? '1') || 1));
+        } else stack.push(c);
+      }
+    }
+  }
+  return total;
+}
+
 export function scalarTag(slot: string): string {
   return `${TAG_PREFIX}${slot}`;
 }
@@ -462,18 +558,24 @@ export class Renderer {
   private nextId = 0x5f000000;
   readonly report: RenderReport = { filled: [], missing: [], unbound: [], leftover: [] };
 
-  constructor(private readonly model: RenderModel) {}
+  constructor(
+    private readonly model: RenderModel,
+    private readonly budget = new RenderBudget(),
+  ) {}
 
   private sdt(tag: string, cell: RenderCell, rPr: XmlElement | undefined, where: { slot: string; rowKey: string | null; column: string | null }): XmlElement {
     const absent = cell.text === null;
     const text = absent ? missingMarker(cell.label) : cell.text!;
+    this.budget.spend(text.length);
     if (absent) this.report.missing.push({ ...where, label: cell.label });
     else if (!this.report.filled.includes(where.slot)) this.report.filled.push(where.slot);
     const props = absent ? highlighted(rPr) : rPr;
-    return el('w:sdt', {}, [
+    const out = el('w:sdt', {}, [
       el('w:sdtPr', {}, [...(rPr ? [cloneNode(rPr)] : []), el('w:alias', { 'w:val': cell.label.slice(0, 250) }), el('w:tag', { 'w:val': tag }), el('w:id', { 'w:val': String(this.nextId++) })]),
       el('w:sdtContent', {}, [makeRun(props, textChildren(text))]),
     ]);
+    this.budget.spend(0, elementNodeCount(out));
+    return out;
   }
 
   private scalarReplacement(m: Match, rPr: XmlElement | undefined): XmlNode[] | null {
@@ -524,7 +626,10 @@ export class Renderer {
       if (!this.report.filled.includes(slot)) this.report.filled.push(slot);
       return [clone];
     }
+    const rowSize = elementTextSize(tr);
+    const rowNodes = elementNodeCount(tr);
     return list.rows.map((row) => {
+      this.budget.spend(rowSize, rowNodes);
       const clone = cloneNode(tr);
       for (const p of paragraphsOf(clone)) {
         rewriteParagraph(p, (m, rPr) => {

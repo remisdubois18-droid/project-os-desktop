@@ -10,7 +10,7 @@
  * écrite comme le marqueur visible, jamais inventée. Limite : les valeurs ne sont pas repérées dans le fichier produit
  * (pas de relecture des divergences pour les présentations PowerPoint).
  */
-import { EMPTY_LIST_TEXT, missingMarker, parsePlaceholder, PLACEHOLDER_RE, type PartInspection, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
+import { checkParagraphChars, elementNodeCount, elementTextSize, EMPTY_LIST_TEXT, missingMarker, RenderBudget, parsePlaceholder, PLACEHOLDER_RE, type PartInspection, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
 import { cloneNode, el, elements, firstElement, innerText, rootElement, textNode, type XmlDocument, type XmlElement, type XmlNode } from '../documents/xml';
 
 type Atom = { t: 'c'; ch: string; run: XmlElement } | { t: 'n'; node: XmlNode; transparent: boolean };
@@ -19,6 +19,7 @@ type Atom = { t: 'c'; ch: string; run: XmlElement } | { t: 'n'; node: XmlNode; t
 const TRANSPARENT = new Set(['a:pPr', 'a:endParaRPr']);
 
 function atomsOf(p: XmlElement): Atom[] {
+  checkParagraphChars(p);
   const atoms: Atom[] = [];
   for (const c of p.children) {
     if (c.type === 'element' && c.name === 'a:r') {
@@ -180,12 +181,18 @@ export function inspectDrawingPart(doc: XmlDocument, acc: PartInspection): void 
 export class DrawingRenderer {
   readonly report: RenderReport = { filled: [], missing: [], unbound: [], leftover: [] };
 
-  constructor(private readonly model: RenderModel) {}
+  constructor(
+    private readonly model: RenderModel,
+    private readonly budget = new RenderBudget(),
+  ) {}
 
   private value(cell: RenderCell, rPr: XmlElement | undefined, where: { slot: string; rowKey: string | null; column: string | null }): XmlNode[] {
     if (cell.text === null) this.report.missing.push({ ...where, label: cell.label });
     else if (!this.report.filled.includes(where.slot)) this.report.filled.push(where.slot);
-    return textRuns(cell.text === null ? missingMarker(cell.label) : cell.text, rPr);
+    const text = cell.text === null ? missingMarker(cell.label) : cell.text;
+    const out = textRuns(text, rPr);
+    this.budget.spend(text.length, out.reduce((n, x) => n + (x.type === 'element' ? elementNodeCount(x) : 1), 0));
+    return out;
   }
 
   private scalar(m: Match, rPr: XmlElement | undefined): XmlNode[] | null {
@@ -219,9 +226,12 @@ export class DrawingRenderer {
       if (!this.report.filled.includes(slot)) this.report.filled.push(slot);
       return [clone];
     }
-    return list.rows.map((row) =>
-      fill(cloneNode(tr), (column, rPr) => this.value(row.cells[column] ?? { text: null, label: `${list.label} — ${column}` }, rPr, { slot, rowKey: row.key, column })),
-    );
+    const rowSize = elementTextSize(tr);
+    const rowNodes = elementNodeCount(tr);
+    return list.rows.map((row) => {
+      this.budget.spend(rowSize, rowNodes);
+      return fill(cloneNode(tr), (column, rPr) => this.value(row.cells[column] ?? { text: null, label: `${list.label} — ${column}` }, rPr, { slot, rowKey: row.key, column }));
+    });
   }
 
   private renderContainer(container: XmlElement): void {
