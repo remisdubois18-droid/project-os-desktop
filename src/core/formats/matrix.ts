@@ -191,3 +191,13 @@ export function renderMatrixMarkdown(rows: MatrixRow[] = buildMatrix()): string 
   lines.push('');
   return lines.join('\n');
 }
+
+/**
+ * Extensions acceptées comme modèle par le module Documents, déduites des déclarations (import déclaré) : filtres
+ * des boîtes de dialogue et contrôles de l'interface ; le module refuse de toute façon ce qu'aucun adaptateur ne lit.
+ */
+export function templateExtensions(declarations: readonly FormatDeclaration[] = FORMAT_DECLARATIONS, inventory: readonly InventoryFormat[] = FORMAT_INVENTORY): string[] {
+  return declarations
+    .filter((d) => d.module === 'documents' && d.operations.import && d.operations.generate)
+    .flatMap((d) => inventory.find((f) => f.key === d.format)?.extensions ?? []);
+}

@@ -5,7 +5,16 @@ import type { ChangeNotice } from '../../../core/contracts/entities';
 import { toApiError, type ApiError } from '../../api/client';
 import { useToast } from '../../components/toast';
 
-export const DOCX_FILTERS = [{ name: 'Documents Word', extensions: ['docx', 'dotx'] }];
+import { templateExtensions } from '../../../core/formats/matrix';
+
+/** Extensions des modèles pris en charge (déclarations des formats, lot FMT-0) : `.docx`, `.dotx`, `.odt`, `.ott`. */
+export const TEMPLATE_EXTENSIONS = templateExtensions();
+export const TEMPLATE_FILTERS = [{ name: 'Modèles de document', extensions: TEMPLATE_EXTENSIONS.map((e) => e.slice(1)) }];
+export const isTemplateFile = (path: string) => TEMPLATE_EXTENSIONS.some((e) => path.trim().toLowerCase().endsWith(e));
+export const withoutTemplateExtension = (name: string) => {
+  const ext = TEMPLATE_EXTENSIONS.find((e) => name.toLowerCase().endsWith(e));
+  return ext ? name.slice(0, -ext.length) : name;
+};
 
 /**
  * Contrôle R-16 : retirer les métadonnées identifiantes d'une copie ne rend pas un modèle anonyme ; le contenu visible
