@@ -145,3 +145,80 @@ describe('sonde de l’isolation (processus principal)', () => {
     expect(report('win32', []).verified).toBe(false);
   });
 });
+
+describe('classification des adresses résolues (network.hosts, fichier unique)', () => {
+  it('publique, locale, interdite ; IPv4 incorporée dans IPv6 ; illisible refusée', async () => {
+    const { classifyAddress, addressRefusal } = await import('../../src/core/extensions/addresses');
+    const cases: [string, string | null][] = [
+      ['93.184.216.34', 'public'],
+      ['127.0.0.1', 'loopback'],
+      ['10.1.2.3', 'private'],
+      ['172.16.0.1', 'private'],
+      ['172.32.0.1', 'public'],
+      ['192.168.1.1', 'private'],
+      ['169.254.169.254', 'link_local'],
+      ['100.64.0.1', 'shared'],
+      ['0.0.0.0', 'forbidden'],
+      ['224.0.0.1', 'forbidden'],
+      ['255.255.255.255', 'forbidden'],
+      ['::1', 'loopback'],
+      ['::', 'forbidden'],
+      ['fd12:3456::1', 'private'],
+      ['fe80::1%eth0', 'link_local'],
+      ['::ffff:10.0.0.1', 'private'],
+      ['::ffff:169.254.169.254', 'link_local'],
+      ['64:ff9b::7f00:1', 'loopback'],
+      ['2002:0a00:0001::1', 'private'],
+      ['2606:4700:4700::1111', 'public'],
+      ['[::1]', 'loopback'],
+      ['example.org', null],
+      ['1.2.3', null],
+    ];
+    for (const [a, c] of cases) expect(classifyAddress(a), a).toBe(c);
+    expect(addressRefusal('93.184.216.34', false)).toBeNull();
+    expect(addressRefusal('10.0.0.1', false)).toContain('adresse privée');
+    expect(addressRefusal('10.0.0.1', true)).toBeNull();
+    expect(addressRefusal('0.0.0.0', true)).toContain('non joignable');
+    expect(addressRefusal('pas-une-adresse', true)).toContain('illisible');
+  });
+});
+
+describe('plan d’installation : parties illisibles d’un modèle (L-5)', () => {
+  it('affichées en « attention », la remarque qui les répète est écartée', async () => {
+    const { buildInstallPlan } = await import('../../src/core/extensions/plan');
+    const manifest = parseManifest(
+      JSON.stringify({
+        format: 'project-os/extension',
+        formatVersion: 1,
+        id: 'exemple.modele',
+        name: 'Modèle',
+        version: '1.0.0',
+        compatibility: { minAppVersion: '0.0.0', formats: {} },
+        contributions: [{ id: 'modele-1', kind: 'template', file: 'templates/m.odt', sha256: SHA, name: 'Fiche' }],
+      }),
+    ).manifest;
+    const plan = buildInstallPlan({
+      manifest,
+      installed: null,
+      methods: [],
+      templates: [
+        {
+          contributionId: 'modele-1',
+          readError: null,
+          existingTemplateId: null,
+          inspection: {
+            slots: 1,
+            problems: [],
+            identifying: [],
+            remarks: [{ code: 'unreadable_part' as never, message: 'Partie illisible : meta.xml' }],
+            unreadable: [{ part: 'meta.xml', reason: 'XML mal formé', metadata: true }],
+          },
+        },
+      ],
+    });
+    const codes = plan.findings.map((f) => f.code);
+    expect(codes).toContain('template_unreadable');
+    expect(codes).not.toContain('template_notice');
+    expect(plan.findings.find((f) => f.code === 'template_unreadable')!.message).toContain('meta.xml (XML mal formé)');
+  });
+});
