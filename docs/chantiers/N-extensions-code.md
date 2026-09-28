@@ -336,6 +336,11 @@ Conséquence : **aucune dépendance nouvelle** en X2 ; `npm run licenses` inchan
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-28T09:33Z — LIV-20260928-0915-N reçu (relance 1)
+- Message de relance reçu ; `origin/claude/cool-curie-c6snmd` = `1bf81ba` fusionnée (`497fd41`), sans conflit.
+- Reste à faire : points 1 à 5 de la relance (modèle de portée de K, sonde durcie, politique à l'exécution, L-1,
+  mineurs), puis `npm run verify` et compte rendu « Relance 1 ».
+
 ## Compte rendu final — mission 1 (lots X1, X2) — 2026-09-28
 
 **Nature des résultats** : ADR = hypothèses techniques réversibles (agent) ; le reste = résultats vérifiés par les
