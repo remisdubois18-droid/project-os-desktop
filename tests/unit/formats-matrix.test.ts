@@ -16,7 +16,7 @@ import { FORMAT_DECLARATIONS } from '../../src/core/formats/declarations';
 import { DOCUMENTS_FORMATS } from '../../src/core/formats/documents';
 import { FORMAT_INVENTORY } from '../../src/core/formats/inventory';
 import { buildMatrix, cellLabel, declarationProblems, renderMatrixMarkdown, requiredProofs } from '../../src/core/formats/matrix';
-import { FORMAT_OPERATIONS, proofTag, type FormatDeclaration, type InventoryFormat } from '../../src/core/formats/types';
+import { FORMAT_OPERATIONS, proofTag, type FormatDeclaration, type FormatOperation, type InventoryFormat } from '../../src/core/formats/types';
 import { buildCorpusFile, CORPUS, CORPUS_DIR, corpusContent } from '../fixtures/formats/corpus';
 
 const ROOT = join(__dirname, '..', '..');
@@ -162,15 +162,19 @@ describe('calcul de la matrice (formats:matrice)', () => {
     ]);
   });
 
-  it('état réel : DOCX, DOTX, ODT, OTT couverts ; formats des autres modules « non déclaré » (jamais couverts)', () => {
+  it('état réel : DOCX, DOTX, ODT, OTT couverts ; import et journal branchés (EC-45) ; connecteurs « non déclaré » (jamais couverts)', () => {
     const rows = buildMatrix();
     for (const key of ['docx', 'dotx', 'odt', 'ott']) {
       const row = rows.find((r) => r.format.key === key && r.module === 'documents')!;
       expect(FORMAT_OPERATIONS.map((op) => cellLabel(row.cells[op]))).toEqual(['couvert F3', 'couvert F1', 'couvert F3', 'couvert F3']);
     }
-    const external = rows.filter((r) => r.module !== 'documents');
-    expect(external.length).toBeGreaterThan(0);
-    for (const r of external) for (const op of FORMAT_OPERATIONS) expect(['undeclared', 'na']).toContain(r.cells[op].state);
+    const cell = (format: string, module: string, op: FormatOperation) => rows.find((r) => r.format.key === format && r.module === module)!.cells[op];
+    expect(cellLabel(cell('csv', 'imports', 'import'))).toBe('couvert F2');
+    expect(cellLabel(cell('csv', 'audit', 'export'))).toBe('couvert F2');
+    expect(cellLabel(cell('mpp', 'imports', 'import'))).toBe('à faire (cible F2)');
+    const connectors = rows.filter((r) => r.module === 'connectors');
+    expect(connectors.length).toBeGreaterThan(0);
+    for (const r of connectors) for (const op of FORMAT_OPERATIONS) expect(['undeclared', 'na']).toContain(r.cells[op].state);
     expect(proofTag('odt', 'generate')).toBe('formats:odt:generate');
   });
 });
