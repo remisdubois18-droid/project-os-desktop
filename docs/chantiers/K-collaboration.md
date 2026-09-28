@@ -799,3 +799,53 @@ macOS ; choix du compte non authentifié ; Windows non vérifié.
   section « Mission 2 » et décisions D2-1 à D2-10 lues.
 - Reste à faire : suites de revue R3-K-1, R3-K-3 à R3-K-6 ; mission 2 (points 1 à 5).
 
+### 2026-09-28T11:54Z — Mission 2 faite (sauf précisions de N et `recordings.*`, en attente de leur intégration) — tête `bf71541`
+
+## Mission 2 (LIV-20260928-1145-K) — compte rendu — 2026-09-28
+
+**UC** : UC-42 (point de synchronisation de l'équipe : conception achevée, logique pure, squelette, écran — état
+« conçu », **aucune réplication**) ; UC-36 (précisions des capacités de M ; suites de la revue de la relance 3).
+
+**Fait** :
+0. Suites de revue : R3-K-1 (essais T1 à T7 repris, `tests/integration/access-review-r3.test.ts` : fichiers sources des
+   méthodes non testées) ; R3-K-3 (fichier source couvert par une lecture précisée de l'élément, message juste) ; R3-K-4
+   (**limite écrite**, masquage proposé en K-10 : il faisait échouer un test de la coordination) ; R3-K-5 (titre d'objet
+   au renommage) ; R3-K-6 (textes, essai S9 libellé « ancienne règle »).
+1. ADR-K3 complétée (à consigner comme ADR-0012) : mesure dans Electron 44 (`createSession`, `applyChangeset`
+   disponibles), choix « appel d'API validé capté à `record()` et rejoué par le dispatcher sous le compte auteur »,
+   périmètre C3, **proposition EC-46**, sécurité du point, premier administrateur, promotion par l'archive de
+   sauvegarde, états ; ADR-K4 : collisions `UNIQUE (project_id, ref)` et `projects.code`.
+2. Précisions des 20 méthodes de M (demande M-2 ; groupe « Fournisseurs et assistants ») et des 7 méthodes `sync.*`.
+   Méthodes de N et `recordings.*` : **non faites**, en attente de leur intégration (aucune n'existe sur l'assemblage).
+3. `src/core/sync/` : horodatage logique hybride (`tick`, `receive` avec dérive bornée, forme texte triable) et ordre
+   total des opérations (doublons, illisibles) ; nœud en paramètre, aucun identifiant de poste créé ni stocké.
+4. `src/backend/sync-server/` : processus séparé (jeton de 24 caractères au moins, comparaison en temps constant,
+   essais limités, corps borné, protocole seul, HTTPS exigé hors de la boucle locale) ; module `sync` (migration
+   `sync.0001_point`, adresse et profil dans l'espace, jeton dans le coffre du poste lié par `bindSecret`, essai de
+   connexion par `boundedFetch`) ; rien pour un espace individuel.
+5. Écran « Point de synchronisation » (profils décrits par leurs faits, R-22 ; état « conçu » ; jeton du poste).
+
+**Fichiers** (tous attribués) : `src/core/access/catalog.ts`, `src/backend/modules/access/service.ts`,
+`src/core/contracts/api/sync.ts`, `src/core/sync/{hlc,operations,index}.ts`, `src/backend/sync-server/{server,main}.ts`,
+`src/backend/modules/sync/{index,service}.ts`, `src/renderer/features/sync/{index.tsx,SyncPage.tsx}` ; tests
+`tests/unit/sync.test.ts` (6), `tests/integration/sync.test.ts` (3), `tests/e2e/sync.spec.ts` (1),
+`tests/integration/access-review-r3.test.ts` (7), `tests/integration/access-precisions-m.test.ts` (2) ; tests de K
+adaptés ; cette fiche.
+
+**Vérifié** (Linux, conteneur, après fusion de `55974b3`) : `npm run verify` vert. Typecheck, frontières et contrôle
+statique conformes ; vitest **983 réussis**, 4 ignorés ; Playwright **56 réussis** (dont `sync.spec.ts` et
+`access.spec.ts`). La fusion suivante, `2295ec4`, n'apporte que des documents (registre, livraisons) ; seul le
+contrôle statique des chevauchements a été relancé après elle, conforme. Le jeton est absent de l'historique et du
+fichier de l'espace (test), donc de la sauvegarde et de l'export qui copient ce fichier. `npm run licenses` : non
+exécuté, aucune dépendance ajoutée (esbuild déjà présent, utilisé seulement dans le test).
+
+**Limites** :
+- Aucune donnée n'est synchronisée ; point et profils « conçus » seulement.
+- Pas de TLS mutuel ; la révocation d'un jeton relève de C3.
+- Dans l'Electron du conteneur (Linux sans trousseau), le coffre du poste est indisponible : aucun jeton ne peut y être
+  enregistré, et l'écran le dit (vérifié en e2e).
+- Refus qui nomme un projet invisible (K-10).
+- Windows non vérifié ; mesure des jeux de modifications faite sous Linux seulement.
+
+**Questions** : K-8 (libellés du journal pour `sync`), K-9 (contrat de capture), K-10 (masquage R3-K-4).
+
