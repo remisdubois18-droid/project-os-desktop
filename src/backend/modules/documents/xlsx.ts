@@ -18,18 +18,13 @@ import { inspectXlsxTemplate, readTemplateSheets, readXlsxControls, renderXlsxTe
 import { PosError } from '../../../core/contracts/errors';
 import { PLACEHOLDER_RE } from '../../../core/documents/wordml';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const WORKBOOK = 'xl/workbook.xml';
 const WORKBOOK_RELS = 'xl/_rels/workbook.xml.rels';
 const TEMPLATE_MAIN = 'application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml';
 const SHEET_MAIN = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
-/**
- * Parties lues par la détection du contenu actif : relations, types et TOUTES les parties XML (une feuille, une liaison
- * ou une connexion est reconnue à son contenu, quel que soit son nom : relance 1, M2-L-4).
- */
-const ACTIVE_PARTS = /\.rels$|\.xml$/i;
 /** Dessins (zones de texte, formes) : leur texte n'est pas traité par la génération. */
 const DRAWING_PART = /^xl\/drawings\/[^/]+\.xml$/i;
 
@@ -138,7 +133,9 @@ export const xlsxAdapter: DocumentFormatAdapter = {
     const drawings = entries.filter((e) => DRAWING_PART.test(e.name)).flatMap((e) => [...(partText(e) ?? '').replace(/<[^>]*>/g, '').matchAll(PLACEHOLDER_RE)].map((x) => x[0]));
     if (drawings.length) extra.push(`Emplacements dans une zone de texte ou une forme (${[...new Set(drawings)].join(', ')}) : ils ne sont pas remplacés dans un classeur. Placez-les dans des cellules, puis importez une nouvelle version.`);
     const { slots, problems } = summarizeInspection(acc);
-    const activeContent = findActiveContent(packageParts(entries, ACTIVE_PARTS));
+    // Détection sur le contenu de toutes les parties XML (type déclaré compris) et des feuilles lues, quel que soit leur
+    // nom (M2-L-4, M2R1-L-4).
+    const activeContent = findActiveContent(packageParts(entries, ooxmlXmlParts(entries, m.sheets.map((x) => x.path))));
     const identifying = identifyingOf(entries);
     const unreadable = unreadableParts(entries);
     const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => isImage(e.name)).length, unreadable);

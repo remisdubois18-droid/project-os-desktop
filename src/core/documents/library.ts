@@ -11,7 +11,8 @@
  * Aussi : repérage et retrait explicite des métadonnées identifiantes d'un fichier importé (anonymisation à la demande).
  */
 import { documentXmlOf, type LibraryBlock } from './wordml-build';
-import { attr, elements, parseXml, rootElement, serializeXml, walk, type XmlElement } from './xml';
+import { depthError } from './active-content';
+import { attr, depthExceeds, elements, parseXml, rootElement, serializeXml, walk, type XmlElement } from './xml';
 import { inspectPart, Renderer, paragraphTexts, summarizeInspection, type PartInspection } from './wordml';
 import { sampleRenderModel } from './sources';
 
@@ -167,6 +168,8 @@ export function findIdentifyingMetadata(part: string, xml: string): MetadataFind
   } catch {
     return out;
   }
+  // Imbrication anormale : refus expliqué avant les parcours récursifs (M2R1-L-5).
+  if (depthExceeds(root)) throw depthError(part);
   const smlComments = isSmlComments(root);
   const rules = ATTR_RULES.filter((r) => r.root.test(localOf(root.name)));
   const visit = (e: XmlElement) => {

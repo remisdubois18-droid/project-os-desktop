@@ -27,6 +27,28 @@ export const MAX_REPEAT = 10_000;
  * ordre de grandeur que la borne de la lecture XLSX (`MAX_SHEET_CELLS` de `core/imports/xlsx.ts`).
  */
 export const MAX_ODS_CELLS = 2_000_000;
+/**
+ * Caractères : au plus `MAX_CELL_CHARS` par cellule (limite des tableurs) et `MAX_SHEET_CHARS` pour le classeur,
+ * répétitions développées comprises (relance 2, M2R1-L-1 : la borne en cellules ne suffit pas).
+ */
+export const MAX_CELL_CHARS = 32_767;
+export const MAX_SHEET_CHARS = 20_000_000;
+
+function cellTooLong(sheet: string, line: number, length: number): PosError {
+  return new PosError(
+    'VALIDATION',
+    `Cellule trop longue dans la feuille « ${sheet} », ligne ${line} : ${length.toLocaleString('fr-FR')} caractères (au plus ${MAX_CELL_CHARS.toLocaleString('fr-FR')} par cellule). Raccourcissez le texte de la cellule.`,
+    { sheet, line, maxChars: MAX_CELL_CHARS },
+  );
+}
+
+function tooManyChars(sheet: string, line: number): PosError {
+  return new PosError(
+    'VALIDATION',
+    `Classeur trop grand : plus de ${MAX_SHEET_CHARS.toLocaleString('fr-FR')} caractères à lire (atteint dans la feuille « ${sheet} », ligne ${line}, lignes et cellules répétées comprises). Réduisez le texte du classeur ou découpez-le.`,
+    { sheet, line, maxChars: MAX_SHEET_CHARS },
+  );
+}
 
 function tooLarge(sheet: string, line: number, max: number): PosError {
   return new PosError(
@@ -70,7 +92,7 @@ function sheetRows(table: XmlElement): XmlElement[] {
 /** Feuilles d'un classeur ODF, dans l'ordre des onglets. */
 export function readOdsSheets(content: XmlDocument, maxCells = MAX_ODS_CELLS): OdsSheet[] {
   const sheets: OdsSheet[] = [];
-  const budget = { left: maxCells, max: maxCells };
+  const budget = { left: maxCells, max: maxCells, chars: MAX_SHEET_CHARS };
   const visit = (e: XmlElement) => {
     for (const c of elements(e)) {
       if (c.name === 'table:table') {
@@ -84,7 +106,7 @@ export function readOdsSheets(content: XmlDocument, maxCells = MAX_ODS_CELLS): O
   return sheets;
 }
 
-function readTable(table: XmlElement, name: string, budget: { left: number; max: number }): CsvParseResult {
+function readTable(table: XmlElement, name: string, budget: { left: number; max: number; chars: number }): CsvParseResult {
   const records: CsvRecord[] = [];
   const issues: CsvIssue[] = [];
   let line = 1;
@@ -95,6 +117,7 @@ function readTable(table: XmlElement, name: string, budget: { left: number; max:
       if (c.name !== 'table:table-cell' && c.name !== 'table:covered-table-cell') continue;
       const n = repeat(c, 'table:number-columns-repeated');
       const text = c.name === 'table:covered-table-cell' ? '' : cellText(c);
+      if (text.length > MAX_CELL_CHARS) throw cellTooLong(name, line, text.length);
       if (text !== '') {
         if (n > MAX_REPEAT) issues.push({ line, message: `Ligne ${line} : cellule répétée ${n} fois (limite ${MAX_REPEAT}).` });
         if (col + Math.min(n, MAX_REPEAT) > budget.left) throw tooLarge(name, line, budget.max);
@@ -111,6 +134,10 @@ function readTable(table: XmlElement, name: string, budget: { left: number; max:
       const copies = Math.min(rows, MAX_REPEAT);
       if (cells.length * copies > budget.left) throw tooLarge(name, line, budget.max);
       budget.left -= cells.length * copies;
+      let chars = 0;
+      for (const t of cells) chars += t.length;
+      if (chars * copies > budget.chars) throw tooManyChars(name, line);
+      budget.chars -= chars * copies;
       for (let k = 0; k < copies; k++) records.push({ line: line + k, cells: [...cells] });
     }
     line += rows;
@@ -166,6 +193,12 @@ export function odsListRowProblems(content: XmlDocument): string[] {
       const listAt = rows.findIndex((r) => LIST_PLACEHOLDER_RE.test(rowText(r)));
       if (listAt < 0) continue;
       const sheet = attr(c, 'table:name') ?? '?';
+      // Numéro de la ligne de liste (répétitions comprises) : à la dernière ligne du tableur, rien ne peut être ajouté.
+      let line = 1;
+      for (const r of rows.slice(0, listAt)) line += repeat(r, 'table:number-rows-repeated');
+      if (line >= MAX_SHEET_ROWS) {
+        problems.push(`Dans la feuille « ${sheet} », la ligne de liste (ligne ${line}) est la dernière ligne du tableur : aucune ligne ne peut y être ajoutée. Remontez la liste, puis importez une nouvelle version.`);
+      }
       // Remplie au sens du tableur (M2-L-5) : une formule sans texte affiché, une valeur enregistrée comptent.
       if (rows.slice(listAt + 1).some(rowFilled)) {
         problems.push(`Dans la feuille « ${sheet} », la ligne de liste doit être la dernière ligne remplie : les lignes ajoutées décaleraient les lignes suivantes (et les formules qui les désignent). Déplacez la liste en bas de la feuille, puis importez une nouvelle version.`);

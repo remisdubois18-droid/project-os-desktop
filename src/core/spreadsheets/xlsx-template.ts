@@ -79,6 +79,9 @@ const isReservedName = (name: string) => name.toLowerCase().startsWith(NAME_PREF
 
 /** Nombre maximal de cellules lues pour un modèle de classeur, toutes feuilles comprises (relance 1, M2-L-2). */
 export const TEMPLATE_MAX_CELLS = 1_000_000;
+/** Caractères : au plus 32 767 par cellule (limite d'Excel) et 20 000 000 pour le classeur (M2R1-L-1). */
+export const MAX_CELL_CHARS = 32_767;
+export const TEMPLATE_MAX_CHARS = 20_000_000;
 /** Nombre maximal de lignes d'une feuille (Excel, LibreOffice Calc). */
 export const MAX_SHEET_LINES = 1_048_576;
 
@@ -125,15 +128,30 @@ interface SheetFacts {
   /** Cellules à formule (`ligne:colonne`) et lignes qui en portent. */
   formulaCells: Set<string>;
   formulaRows: Set<number>;
+  /** Plages calculées par une formule matricielle ou une table de données (`t="array"`, `t="dataTable"`), comme l'écrivain. */
+  computedRanges: { r1: number; c1: number; r2: number; c2: number }[];
   /** La feuille porte des tableaux Excel (objets « Tableau », `tableParts`). */
   tables: boolean;
   /** Texte des en-têtes et pieds de page. */
   headerFooter: string;
 }
 
+/** Plage `A1:B3` (ou cellule `A1`) → lignes et colonnes (indices de colonne à partir de 0). */
+function parseRange(ref: string): { r1: number; c1: number; r2: number; c2: number } | null {
+  const m = /^([A-Z]{1,3})(\d+)(?::([A-Z]{1,3})(\d+))?$/i.exec(ref.trim());
+  if (!m) return null;
+  const c1 = colIndex(m[1]!)!;
+  const c2 = m[3] ? colIndex(m[3])! : c1;
+  const r1 = Number(m[2]);
+  const r2 = m[4] ? Number(m[4]) : r1;
+  return { r1: Math.min(r1, r2), c1: Math.min(c1, c2), r2: Math.max(r1, r2), c2: Math.max(c1, c2) };
+}
+const inRanges = (facts: SheetFacts, line: number, col?: number) =>
+  facts.computedRanges.some((g) => line >= g.r1 && line <= g.r2 && (col === undefined || (col >= g.c1 && col <= g.c2)));
+
 function sheetFacts(sheetXml: string): SheetFacts {
   const root = rootElement(parseXml(sheetXml));
-  const facts: SheetFacts = { lastFilled: 0, formulaCells: new Set(), formulaRows: new Set(), tables: false, headerFooter: '' };
+  const facts: SheetFacts = { lastFilled: 0, formulaCells: new Set(), formulaRows: new Set(), computedRanges: [], tables: false, headerFooter: '' };
   const text = (e: XmlElement): string => e.children.map((c) => (c.type === 'text' ? decodeXml(c.raw) : c.type === 'element' ? text(c) : '')).join('');
   for (const part of elements(root)) {
     const kind = localName(part);
@@ -155,9 +173,12 @@ function sheetFacts(sheetXml: string): SheetFacts {
         const kids = elements(c);
         const filled = kids.some((x) => ['is', 'f'].includes(localName(x)) || (localName(x) === 'v' && x.children.some((t) => t.type !== 'text' || t.raw !== '')));
         if (filled && line > facts.lastFilled) facts.lastFilled = line;
-        if (kids.some((x) => localName(x) === 'f')) {
+        for (const f of kids.filter((x) => localName(x) === 'f')) {
           facts.formulaCells.add(`${line}:${col}`);
           facts.formulaRows.add(line);
+          const kind = attrOf(f, 't');
+          const range = kind === 'array' || kind === 'dataTable' ? parseRange(attrOf(f, 'ref') ?? '') : null;
+          if (range) facts.computedRanges.push(range);
         }
       }
     }
@@ -168,10 +189,31 @@ function sheetFacts(sheetXml: string): SheetFacts {
 /** Lecture des feuilles d'un modèle (cellules en texte), pour l'inspection, l'aperçu et la relecture. */
 export function readTemplateSheets(sheets: TemplateSheet[], ctx: SheetContext, maxCells = TEMPLATE_MAX_CELLS): { sheet: TemplateSheet; parsed: CsvParseResult }[] {
   let total = 0;
+  let chars = 0;
   return sheets.map((sheet) => {
     // Borne de la lecture commune (`readSheet`, coordination) par feuille, puis borne du classeur entier.
     const parsed = readSheet(sheet.xml, ctx.strings, ctx.dates, ctx.date1904, { maxCells });
-    for (const r of parsed.records) total += r.cells.length;
+    for (const r of parsed.records) {
+      total += r.cells.length;
+      for (const c of r.cells) {
+        // Un texte partagé peut être désigné par chaque cellule : les caractères sont comptés, pas seulement les cellules.
+        if (c.length > MAX_CELL_CHARS) {
+          throw new PosError(
+            'VALIDATION',
+            `Cellule trop longue dans la feuille « ${sheet.name} », ligne ${r.line} : ${c.length.toLocaleString('fr-FR')} caractères (au plus ${MAX_CELL_CHARS.toLocaleString('fr-FR')} par cellule). Raccourcissez le texte de la cellule.`,
+            { sheet: sheet.name, line: r.line, maxChars: MAX_CELL_CHARS },
+          );
+        }
+        chars += c.length;
+      }
+      if (chars > TEMPLATE_MAX_CHARS) {
+        throw new PosError(
+          'VALIDATION',
+          `Classeur trop grand pour un modèle : plus de ${TEMPLATE_MAX_CHARS.toLocaleString('fr-FR')} caractères à lire (atteint dans la feuille « ${sheet.name} », ligne ${r.line}). Réduisez le texte du classeur ou découpez-le.`,
+          { sheet: sheet.name, line: r.line, maxChars: TEMPLATE_MAX_CHARS },
+        );
+      }
+    }
     if (total > maxCells) {
       throw new PosError(
         'VALIDATION',
@@ -194,7 +236,7 @@ export function inspectXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, 
       problems.push(`Dans la feuille « ${sheet.name} », l’emplacement ${out[0]} est dans l’en-tête ou le pied de page : il n’est pas remplacé dans un classeur. Placez-le dans une cellule, puis importez une nouvelle version.`);
     }
     for (const cell of cellsWithPlaceholders(sheet, parsed)) {
-      if (facts.formulaCells.has(`${cell.line}:${cell.col}`)) calculated.push(`${columnLetters(cell.col)}${cell.line}`);
+      if (facts.formulaCells.has(`${cell.line}:${cell.col}`) || inRanges(facts, cell.line, cell.col)) calculated.push(`${columnLetters(cell.col)}${cell.line}`);
       for (const m of cell.text.matchAll(PLACEHOLDER_RE)) {
         const name = parsePlaceholder(m[1]!);
         if (!name) {
@@ -222,7 +264,7 @@ export function inspectXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, 
       if (line !== facts.lastFilled) {
         problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) doit être la dernière ligne remplie : les lignes ajoutées décaleraient les lignes suivantes (et les formules qui les désignent). Déplacez la liste en bas de la feuille, puis importez une nouvelle version.`);
       }
-      if (facts.formulaRows.has(line)) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) contient une formule : elle ne peut pas être répétée à l’identique. Retirez la formule de cette ligne.`);
+      if (facts.formulaRows.has(line) || inRanges(facts, line)) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) contient une formule : elle ne peut pas être répétée à l’identique. Retirez la formule de cette ligne.`);
       if (line >= MAX_SHEET_LINES) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) est la dernière ligne du tableur : aucune ligne ne peut y être ajoutée. Remontez la liste, puis importez une nouvelle version.`);
       if (facts.tables) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) est dans une feuille qui contient un tableau Excel (objet « Tableau ») : les lignes ajoutées resteraient hors de sa plage. Convertissez le tableau en plage ou placez la liste dans une autre feuille, puis importez une nouvelle version.`);
     }

@@ -202,3 +202,23 @@ export function walk(e: XmlElement, visit: (el: XmlElement, parent: XmlElement) 
 export function innerText(e: XmlElement): string {
   return e.children.map((c) => (c.type === 'text' ? decodeXml(c.raw) : c.type === 'raw' && c.raw.startsWith('<![CDATA[') ? c.raw.slice(9, -3) : '')).join('');
 }
+
+/** Profondeur maximale d'imbrication acceptée dans une partie analysée (relance 2 de la mission 2 de L, M2R1-L-5). */
+export const MAX_XML_DEPTH = 256;
+
+/**
+ * Vrai si l'élément contient des éléments imbriqués sur plus de `max` niveaux (fichier anormal ou fabriqué), mesuré
+ * sans récursion : les parcours récursifs qui suivent restent bornés.
+ */
+export function depthExceeds(e: XmlElement, max = MAX_XML_DEPTH): boolean {
+  const stack: [XmlElement, number][] = [[e, 1]];
+  while (stack.length) {
+    const [x, depth] = stack.pop()!;
+    if (depth > max) return true;
+    for (const c of x.children) if (c.type === 'element') stack.push([c, depth + 1]);
+  }
+  return false;
+}
+
+/** Motif lisible d'une partie trop profondément imbriquée. */
+export const depthMessage = (max = MAX_XML_DEPTH) => `éléments imbriqués sur plus de ${max} niveaux (fichier anormal ou fabriqué)`;

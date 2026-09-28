@@ -15,7 +15,7 @@ import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/document
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { editZip, readZipPart, setBookmarkText } from '../fixtures/formats/odf-builder';
 import { writeXlsx } from '../fixtures/imports/xlsx-builder';
-import { hex, ic, row, sheetXml, writeXlsxFile } from '../fixtures/formats/xlsx-files';
+import { DECL, hex, ic, row, sheetXml, writeXlsxFile } from '../fixtures/formats/xlsx-files';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -221,6 +221,21 @@ describe('relance 1 de la mission 2 : essais de la revue par l’API (M2-L-1, M2
     const source = writeXlsxFile(join(env.root, 'total.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{actions.titre}}')) + row(2, '<c r="B2"><f>COUNTA(A1:A1)</f></c>')) });
     const { publish } = await publishOnly(source, ['actions']);
     await expect(publish()).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('ne peut pas être publié') });
+  });
+});
+
+describe('relance 2 de la mission 2 : essais de la revue par l’API (M2R1-L-4, M2R1-L-5)', () => {
+  it('feuille rangée sous `.dat` avec une formule DDE : import refusé sans confirmation (formats:xlsx:import)', async () => {
+    const sheet = sheetXml(row(1, ic('A1', '{{projet}}') + `<c r="B1"><f>cmd|' /C calc'!A0</f><v>0</v></c>`));
+    const path = writeXlsxFile(join(env.root, 'dat.xlsx'), { sheet, sheetPath: 'xl/feuilles/f1.dat', types: '<Override PartName="/xl/feuilles/f1.dat" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' });
+    await expect(app.call('documents.importTemplate', { sourcePath: path, name: 'X' })).rejects.toMatchObject({ code: 'VALIDATION', details: { activeContent: [expect.stringContaining('xl/feuilles/f1.dat')] } });
+    expect(await app.call('documents.listTemplates')).toEqual([]);
+  });
+
+  it('partie imbriquée sur 20 000 niveaux : refus expliqué (VALIDATION), pas une erreur interne', async () => {
+    const deep = `${DECL}<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">${'<x>'.repeat(20_000)}${'</x>'.repeat(20_000)}</Properties>`;
+    const path = writeXlsxFile(join(env.root, 'profond.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), extra: [{ name: 'docProps/app.xml', data: deep }] });
+    await expect(app.call('documents.inspectFile', { sourcePath: path })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('plus de 256 niveaux') });
   });
 });
 

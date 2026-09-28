@@ -8,7 +8,7 @@ import type { TemplateRemark, UnreadablePart } from '../../../core/contracts/api
 import { PosError } from '../../../core/contracts/errors';
 import type { PackagePart } from '../../../core/documents/active-content';
 import { anonymizePart, findIdentifyingMetadata } from '../../../core/documents/library';
-import { parseXml, XmlError, type XmlDocument } from '../../../core/documents/xml';
+import { attr, depthExceeds, depthMessage, parseXml, rootElement, walk, XmlError, type XmlDocument } from '../../../core/documents/xml';
 import { ZipReader, ZipWriter } from '../../util/zip';
 
 /** Taille maximale d'un modèle ou d'un document traité. */
@@ -111,12 +111,40 @@ export function partText(e: Entry): string | undefined {
 }
 
 /** Parties transmises à la détection du contenu actif : texte décodé des parties choisies, ou motif d'illisibilité. */
-export function packageParts(entries: Entry[], withText: RegExp): PackagePart[] {
+export function packageParts(entries: Entry[], withText: RegExp | ((name: string) => boolean)): PackagePart[] {
+  const test = typeof withText === 'function' ? withText : (name: string) => withText.test(name);
   return entries.map((e) => {
-    if (!withText.test(e.name)) return { name: e.name };
+    if (!test(e.name)) return { name: e.name };
     const d = decodeXmlPart(e.data);
     return 'error' in d ? { name: e.name, error: d.error } : { name: e.name, text: d.text };
   });
+}
+
+/**
+ * Parties XML d'un paquet OOXML au sens de son type déclaré (relance 2 de la mission 2, M2R1-L-4) : nom en `.xml` ou
+ * `.rels`, ou type XML déclaré dans `[Content_Types].xml` (Override par nom de partie, Default par extension), ou
+ * partie lue par l'adaptateur (`read`, ex. feuilles désignées par les relations du classeur) : le détecteur les analyse
+ * toutes, quel que soit leur nom.
+ */
+export function ooxmlXmlParts(entries: Entry[], read: string[] = []): (name: string) => boolean {
+  const byName = new Set(read);
+  const byExtension = new Set<string>();
+  const types = entries.find((e) => e.name === '[Content_Types].xml');
+  const text = types ? decodeXmlPart(types.data) : null;
+  if (text && !('error' in text)) {
+    try {
+      walk(rootElement(parseXml(text.text, { externalDoctype: true })), (el) => {
+        const local = el.name.replace(/^.*:/, '');
+        const type = attr(el, 'ContentType') ?? '';
+        if (!/xml/i.test(type)) return;
+        if (local === 'Override') byName.add((attr(el, 'PartName') ?? '').replace(/^\//, ''));
+        if (local === 'Default') byExtension.add((attr(el, 'Extension') ?? '').toLowerCase());
+      });
+    } catch {
+      // Types illisibles : la détection les signale ; seuls les noms `.xml` et `.rels` sont alors retenus.
+    }
+  }
+  return (name) => /\.(xml|rels)$/i.test(name) || byName.has(name) || byExtension.has(name.slice(name.lastIndexOf('.') + 1).toLowerCase());
 }
 
 /** Texte réécrit d'une partie, dans l'encodage (et avec le BOM) de la partie d'origine. */
@@ -135,11 +163,15 @@ export function replaceInPart(e: Entry, from: string, to: string): Entry {
 export function parsePart(e: Entry, invalid: InvalidPackage): XmlDocument {
   const d = decodeXmlPart(e.data);
   if ('error' in d) throw invalid(`${e.name} : ${d.error}`);
+  let doc: XmlDocument;
   try {
-    return parseXml(d.text);
+    doc = parseXml(d.text);
   } catch (err) {
     throw invalid(`${e.name} : ${err instanceof XmlError ? err.message : String(err)}`);
   }
+  // Imbrication anormale : refus expliqué avant tout parcours récursif (M2R1-L-5).
+  if (depthExceeds(rootElement(doc))) throw invalid(`${e.name} : ${depthMessage()}`);
+  return doc;
 }
 
 /**

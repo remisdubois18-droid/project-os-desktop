@@ -13,7 +13,7 @@ import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { DrawingRenderer, drawingDepthProblem, drawingParagraphTexts, inspectDrawingPart } from '../../../core/presentations/drawingml';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, parsePart as parseEntry, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const PRESENTATION = 'ppt/presentation.xml';
@@ -97,8 +97,8 @@ export const pptxAdapter: DocumentFormatAdapter = {
     const acc: PartInspection = { slots: new Map(), malformed: [] };
     for (const { entry } of textParts(entries)) inspectDrawingPart(parsePart(entry), acc);
     const { slots, problems } = summarizeInspection(acc);
-    // Toutes les parties XML : actions `ppaction://` et contrôles des diapositives, quel que soit leur nom (M2-L-3).
-    const activeContent = findActiveContent(packageParts(entries, /\.rels$|\.xml$/i));
+    // Toutes les parties XML, type déclaré compris : actions `ppaction://` et contrôles, quel que soit le nom (M2R1-L-4).
+    const activeContent = findActiveContent(packageParts(entries, ooxmlXmlParts(entries)));
     const identifying = identifyingOf(entries);
     const unreadable = unreadableParts(entries);
     const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => isImage(e.name)).length, unreadable);

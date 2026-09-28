@@ -1,4 +1,5 @@
-import { decodeXml, parseXml, rootElement, type XmlElement } from './xml';
+import { PosError } from '../contracts/errors';
+import { decodeXml, depthExceeds, depthMessage, parseXml, rootElement, type XmlElement } from './xml';
 
 /**
  * Contenu actif d'un paquet Office Open XML (écart EC-31, revue du moment C de I, C-I-6) : macros, objets incorporés
@@ -34,12 +35,21 @@ function parsedPart(p: PackagePart, add: (m: string) => void): XmlElement | null
     return null;
   }
   if (p.text === undefined || p.text.trim() === '') return null;
+  let root: XmlElement;
   try {
-    return rootElement(parseXml(p.text, { externalDoctype: true }));
+    root = rootElement(parseXml(p.text, { externalDoctype: true }));
   } catch (e) {
     add(`Partie illisible (${p.name} : ${e instanceof Error ? e.message : String(e)}) : son contenu actif n’est pas vérifiable.`);
     return null;
   }
+  // Imbrication anormale : refus expliqué avant le parcours (M2R1-L-5), jamais une erreur interne.
+  if (depthExceeds(root)) throw depthError(p.name);
+  return root;
+}
+
+/** Refus d'un fichier dont une partie est trop profondément imbriquée pour être analysée. */
+export function depthError(part: string): PosError {
+  return new PosError('VALIDATION', `Ce fichier ne peut pas être analysé : la partie ${part} contient des ${depthMessage()}.`, { part });
 }
 
 /**
@@ -99,7 +109,7 @@ export function findActiveContent(parts: PackagePart[]): string[] {
   for (const n of names.filter((x) => /^xl\/model\//i.test(x))) add(`Modèle de données (${n}) : il peut se connecter à des sources de données externes.`);
   // Contenu des parties XML transmises (relance 1 de la mission 2, M2-L-3 et M2-L-4) : repéré sur le contenu, quel que
   // soit le nom de la partie (une feuille ou une liaison peut être rangée ailleurs que sous son nom usuel).
-  for (const p of parts.filter((x) => /\.xml$/i.test(x.name) && x.name !== '[Content_Types].xml')) {
+  for (const p of parts.filter((x) => (x.text !== undefined || x.error !== undefined) && !/\.rels$/i.test(x.name) && x.name !== '[Content_Types].xml')) {
     const root = parsedPart(p, add);
     if (root) scanOoxmlPart(p.name, root, add);
   }
@@ -128,8 +138,39 @@ const split = (name: string): [string, string] => {
 };
 /** Actions PowerPoint de navigation (diapositive, diaporama personnalisé, aucune action) : pas du contenu actif. */
 const NAVIGATION_ACTION = /^ppaction:\/\/(hlinkshowjump|hlinksldjump|customshow|noaction)(\?|$)/i;
-/** Formule qui lit un autre programme (DDE : `appli|sujet!élément`) ou une adresse (`WEBSERVICE`), ou appelle du code (`RTD`, `CALL`, `REGISTER.ID`). */
-const EXTERNAL_FORMULA = /(^|[^A-Za-z0-9_."])('?[A-Za-z0-9_.]+'?\|'?[^!']*'?!)|\b(WEBSERVICE|RTD|CALL|REGISTER\.ID)\s*\(/i;
+/** Fonctions qui lisent une adresse (`WEBSERVICE`) ou appellent du code (`RTD`, `CALL`, `REGISTER.ID`). */
+const EXTERNAL_FUNCTION = /\b(?:WEBSERVICE|RTD|CALL|REGISTER\.ID)\s*\(/i;
+const DDE_NAME = /[A-Za-z0-9_.]/;
+
+/**
+ * Formule qui lit un autre programme (DDE : `appli|sujet!élément`, noms éventuellement entre apostrophes) ou une
+ * adresse, ou qui appelle du code. Analyse par découpe en temps linéaire (relance 2 de la mission 2, M2R1-L-2) : pour
+ * chaque `|`, nom de l'application relu à rebours, puis premier `!` ou `'` qui suit (table précalculée), sans motif à
+ * quantificateurs imbriqués.
+ */
+export function externalFormula(formula: string): boolean {
+  if (EXTERNAL_FUNCTION.test(formula)) return true;
+  if (!formula.includes('|')) return false;
+  const n = formula.length;
+  // Premier `!` ou `'` à partir de chaque position (n si aucun).
+  const stop = new Int32Array(n + 1);
+  stop[n] = n;
+  for (let i = n - 1; i >= 0; i--) stop[i] = formula[i] === '!' || formula[i] === "'" ? i : stop[i + 1]!;
+  for (let i = formula.indexOf('|'); i >= 0; i = formula.indexOf('|', i + 1)) {
+    let j = i - 1;
+    if (formula[j] === "'") j--;
+    let k = j;
+    while (k >= 0 && DDE_NAME.test(formula[k]!)) k--;
+    if (k === j) continue; // pas de nom d'application
+    // Début du nom : début de la formule ou séparateur (une apostrophe ouvrante en est un).
+    if (k >= 0 && /[A-Za-z0-9_."]/.test(formula[k]!)) continue;
+    let m = i + 1;
+    if (formula[m] === "'") m++;
+    const p = stop[Math.min(m, n)]!;
+    if (p < n && (formula[p] === '!' || (formula[p] === "'" && formula[p + 1] === '!'))) return true;
+  }
+  return false;
+}
 
 /**
  * Partie XML d'un paquet OOXML. Classeurs : liaisons externes (DDE, OLE), connexions de données, formules et noms
@@ -148,13 +189,14 @@ function scanOoxmlPart(part: string, root: XmlElement, add: (m: string) => void)
       }
       if (local === 'f' || local === 'definedName') {
         const formula = e.children.map((c) => (c.type === 'text' ? decodeXml(c.raw) : '')).join('');
-        if (EXTERNAL_FORMULA.test(formula)) {
+        if (externalFormula(formula)) {
           const where = local === 'definedName' ? `${part}, nom « ${attrs.get('name') ?? '?'} »` : part;
           add(`Formule qui lit une source externe (${where} : =${formula.slice(0, 120)}).`);
         }
       }
     }
-    if (DML.has(ns) && (local === 'hlinkClick' || local === 'hlinkHover')) {
+    // Tout élément DrawingML qui porte une action (`hlinkClick`, `hlinkHover`, `hlinkMouseOver` d'un texte… : M2R1-L-3).
+    if (DML.has(ns) && attrs.has('action')) {
       const action = (attrs.get('action') ?? '').trim();
       if (/^ppaction:\/\//i.test(action) && !NAVIGATION_ACTION.test(action)) {
         add(`Action qui lance un programme, une macro ou un objet (${part} : ${action.slice(0, 120)}) : la présentation peut l’exécuter au clic ou au survol.`);
