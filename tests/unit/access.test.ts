@@ -1,0 +1,200 @@
+/**
+ * Contrôle d'accès, logique pure (chantier K, UC-36 ; R-21, RC-03) : catalogue déduit et exhaustif, règle par défaut,
+ * refus par défaut, union des attributions, portées espace, projet, type et objet, règle explicite, préréglages.
+ */
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import type { AccessAccount, AccessAssignment, AccessPermission, AccessRole } from '../../src/core/contracts/api/access';
+import { API_MODULE_PARAMS, API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
+import {
+  ACCESS_GROUPS,
+  ACCESS_PRESETS,
+  CAPABILITY_PRECISIONS,
+  WORKSPACE_TARGET,
+  buildRules,
+  catalogEntries,
+  decide,
+  effectiveCapability,
+  intersectScope,
+  resolveTarget,
+  type AccessState,
+  type CallTarget,
+  type TargetLookup,
+} from '../../src/core/access';
+
+const RULES = buildRules(API_MODULE_PARAMS);
+const P1 = 'p1';
+const P2 = 'p2';
+const names = (id: string) => ({ p1: 'Alpha', p2: 'Bêta' })[id] ?? id;
+
+const account: AccessAccount = { id: 'a', name: 'Alice', active: true, note: '', createdAt: '', createdBy: '', rev: 1 };
+function state(perms: AccessPermission[][], scopes: AccessAssignment['scope'][]): AccessState {
+  const roles: AccessRole[] = perms.map((p, i) => ({ id: `r${i}`, name: `Rôle ${i}`, description: '', permissions: p, fromPreset: null, createdAt: '', rev: 1 }));
+  const assignments: AccessAssignment[] = scopes.map((scope, i) => ({ id: `as${i}`, accountId: 'a', roleId: `r${i}`, scope, createdAt: '', createdBy: '' }));
+  return { accounts: [account], roles, assignments };
+}
+const WS = { kind: 'workspace' } as const;
+const cap = (method: string, scope: AccessPermission['scope'] = WS, rule?: AccessPermission['rule']): AccessPermission => ({ grant: { kind: 'capability', method }, scope, ...(rule ? { rule } : {}) });
+const check = (method: string, target: CallTarget, s: AccessState, acc: AccessAccount | null = account) =>
+  decide({ rule: RULES.get(method)!, target, account: acc, state: s, projectName: names });
+
+describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
+  it('chaque méthode de API_PARAM_SCHEMAS reçoit exactement une règle, précisée, toujours permise ou par défaut', () => {
+    const methods = Object.keys(API_PARAM_SCHEMAS).sort();
+    expect([...RULES.keys()].sort()).toEqual(methods);
+    for (const m of methods) {
+      const r = RULES.get(m)!;
+      expect(['precise', 'default', 'always']).toContain(r.status);
+      expect(['read', 'write', 'admin']).toContain(r.nature);
+      expect(r.label.length).toBeGreaterThan(0);
+    }
+    // Pour information : méthodes sous la règle par défaut (jamais un échec, RC-03) et précisions sans méthode.
+    const defaults = methods.filter((m) => RULES.get(m)!.status === 'default');
+    const orphans = Object.keys(CAPABILITY_PRECISIONS).filter((m) => !RULES.has(m));
+    console.info(`[access] ${methods.length} méthodes ; sous la règle par défaut : ${defaults.length ? defaults.join(', ') : 'aucune'} ; précisions sans méthode : ${orphans.length ? orphans.join(', ') : 'aucune'}`);
+  });
+
+  it('une méthode ajoutée par un autre chantier figure au catalogue sous la règle par défaut, sans rien modifier', () => {
+    const extended = buildRules({ ...API_MODULE_PARAMS, futur: { 'futur.faire': z.strictObject({}), 'futur.lire': z.strictObject({ projectId: z.string() }) } });
+    const r = extended.get('futur.faire')!;
+    expect(r).toMatchObject({ status: 'default', nature: 'write', group: 'default', target: { kind: 'workspace' }, module: 'futur' });
+    expect(extended.size).toBe(RULES.size + 2);
+    const entry = catalogEntries(extended).find((e) => e.method === 'futur.lire')!;
+    expect(entry.status).toBe('default');
+    // Jamais permise par défaut : même « toutes les écritures » ne l'accorde pas ; son nom, le groupe `default` ou « toutes » oui.
+    const target = WORKSPACE_TARGET;
+    const d = (perms: AccessPermission[]) => decide({ rule: r, target, account, state: state([perms], [WS]), projectName: names }).allowed;
+    expect(d([])).toBe(false);
+    expect(d([{ grant: { kind: 'nature', nature: 'write' }, scope: WS }])).toBe(false);
+    expect(d([{ grant: { kind: 'group', group: 'items' }, scope: WS }])).toBe(false);
+    expect(d([cap('futur.faire')])).toBe(true);
+    expect(d([{ grant: { kind: 'group', group: 'default' }, scope: WS }])).toBe(true);
+    expect(d([{ grant: { kind: 'all' }, scope: WS }])).toBe(true);
+  });
+
+  it('toutes les précisions désignent un groupe connu ; la liste des méthodes toujours permises est courte et motivée', () => {
+    const groups = new Set(ACCESS_GROUPS.map((g) => g.key));
+    for (const [m, p] of Object.entries(CAPABILITY_PRECISIONS)) expect(groups.has(p.group), m).toBe(true);
+    const always = [...RULES.values()].filter((r) => r.status === 'always');
+    expect(always.length).toBeLessThanOrEqual(25);
+    for (const r of always) expect(r.always!.length).toBeGreaterThan(10);
+    expect(always.map((r) => r.method)).toEqual(expect.arrayContaining(['app.info', 'workspace.open', 'access.status', 'access.selectAccount']));
+    expect(always.map((r) => r.method)).not.toContain('items.create');
+  });
+});
+
+describe('décision (refus par défaut, union, portées, règle)', () => {
+  const inP1: CallTarget = { projectId: P1 };
+  const inP2: CallTarget = { projectId: P2 };
+
+  it('refus par défaut : sans attribution, sans compte, compte désactivé', () => {
+    expect(check('items.create', inP1, state([], [])).allowed).toBe(false);
+    expect(check('items.create', inP1, state([], [])).message).toMatch(/aucun rôle attribué/);
+    expect(check('items.create', inP1, state([[cap('items.create')]], [WS]), null).message).toMatch(/aucun compte n’est choisi/);
+    expect(check('items.create', inP1, state([[cap('items.create')]], [WS]), { ...account, active: false }).allowed).toBe(false);
+    // Toujours permise : même sans compte.
+    expect(check('app.info', WORKSPACE_TARGET, state([], []), null).outcome).toBe('always');
+  });
+
+  it('union des attributions : chaque attribution ajoute ses permissions, avec le pourquoi', () => {
+    const s = state([[cap('items.create')], [cap('items.update')]], [{ kind: 'project', projectId: P1 }, WS]);
+    const create = check('items.create', inP1, s);
+    expect(create.allowed).toBe(true);
+    expect(create.reasons).toEqual([expect.objectContaining({ roleName: 'Rôle 0', scopeText: 'le projet « Alpha »' })]);
+    expect(check('items.update', inP2, s).allowed).toBe(true);
+    const refused = check('items.create', inP2, s);
+    expect(refused.allowed).toBe(false);
+    expect(refused.message).toContain('accordée seulement sur le projet « Alpha »');
+    expect(refused.message).toContain('« Créer un objet » (items.create)');
+  });
+
+  it('portées : espace, projet, type d’objet, objet ; intersection avec la portée de l’attribution', () => {
+    expect(intersectScope({ kind: 'project', projectId: P1 }, WS)).toEqual({ kind: 'project', projectId: P1 });
+    expect(intersectScope({ kind: 'project', projectId: P1 }, { kind: 'project', projectId: P2 })).toBeNull();
+    expect(intersectScope({ kind: 'project', projectId: P1 }, { kind: 'type', typeKey: 'action' })).toEqual({ kind: 'type', typeKey: 'action', projectId: P1 });
+    const typed = state([[cap('items.create', { kind: 'type', typeKey: 'action' })]], [WS]);
+    expect(check('items.create', { projectId: P1, typeKey: 'action' }, typed).allowed).toBe(true);
+    expect(check('items.create', { projectId: P2, typeKey: 'action' }, typed).allowed).toBe(true);
+    expect(check('items.create', { projectId: P1, typeKey: 'decision' }, typed).allowed).toBe(false);
+    const typedInP1 = state([[cap('items.create', { kind: 'type', typeKey: 'action', projectId: P1 })]], [WS]);
+    expect(check('items.create', { projectId: P2, typeKey: 'action' }, typedInP1).allowed).toBe(false);
+    const obj = state([[cap('items.update', { kind: 'object', objectId: 'o1' })]], [WS]);
+    expect(check('items.update', { projectId: P1, objectId: 'o1' }, obj).allowed).toBe(true);
+    expect(check('items.update', { projectId: P1, objectId: 'o2' }, obj).allowed).toBe(false);
+    // Une permission d'objet dans une attribution de projet ne sort pas de ce projet.
+    const objInP2 = state([[cap('items.update', { kind: 'object', objectId: 'o1' })]], [{ kind: 'project', projectId: P2 }]);
+    expect(check('items.update', { projectId: P1, objectId: 'o1' }, objInP2).allowed).toBe(false);
+    // Une permission de projet ne couvre pas une méthode de l'espace.
+    expect(check('projects.create', WORKSPACE_TARGET, state([[cap('projects.create')]], [{ kind: 'project', projectId: P1 }])).allowed).toBe(false);
+  });
+
+  it('règle explicite : condition sur l’objet visé, @moi désigne le compte ; sans objet, la règle ne s’applique pas', () => {
+    const mine = state([[cap('items.update', WS, { op: 'eq', field: 'responsable', value: '@moi' })]], [WS]);
+    const subject = (responsable: string) => ({ title: 'T', state: 'a_faire', fields: { responsable } });
+    expect(check('items.update', { projectId: P1, objectId: 'o', subject: subject('Alice') }, mine).allowed).toBe(true);
+    const refused = check('items.update', { projectId: P1, objectId: 'o', subject: subject('Bob') }, mine);
+    expect(refused.allowed).toBe(false);
+    expect(refused.message).toMatch(/règle du rôle « Rôle 0 » non remplie/);
+    expect(check('items.update', { projectId: P1 }, mine).message).toMatch(/n’en vise aucun/);
+  });
+
+  it('listes de l’espace (anyScope) : accordées par une permission sur n’importe quelle portée', () => {
+    const reads = state([[{ grant: { kind: 'nature', nature: 'read' }, scope: WS }]], [{ kind: 'project', projectId: P1 }]);
+    expect(check('projects.list', WORKSPACE_TARGET, reads).allowed).toBe(true);
+    expect(check('portfolio.overview', WORKSPACE_TARGET, reads).allowed).toBe(false);
+    expect(check('items.list', inP1, reads).allowed).toBe(true);
+    expect(check('items.list', inP2, reads).allowed).toBe(false);
+  });
+
+  it('aperçu : accordée, partielle (ailleurs ou sous condition), refusée, toujours permise', () => {
+    const s = state([[cap('items.create')], [cap('items.update', WS, { op: 'filled', field: 'title' })]], [{ kind: 'project', projectId: P1 }, WS]);
+    const eff = (method: string, projectId: string | null) => effectiveCapability({ rule: RULES.get(method)!, account, state: s, projectName: names, projectId });
+    expect(eff('items.create', P1).decision).toBe('granted');
+    expect(eff('items.create', null).decision).toBe('partial');
+    expect(eff('items.create', null).explanation).toContain('le projet « Alpha »');
+    expect(eff('items.update', P1).decision).toBe('partial');
+    expect(eff('items.delete', P1).decision).toBe('denied');
+    expect(eff('app.info', null).decision).toBe('always');
+  });
+});
+
+describe('résolution de la cible à partir des paramètres', () => {
+  const lookup: TargetLookup = {
+    item: (id) => (id === 'i1' ? { projectId: P1, typeKey: 'action', subject: { title: 'T', state: 'a_faire', fields: {} } } : null),
+    isProject: (id) => id === P1 || id === P2,
+    projectOfEntity: (id) => (id === 'm1' ? P2 : null),
+  };
+  it('projet, objet, création, entité, projet facultatif, première règle applicable', () => {
+    expect(resolveTarget(RULES.get('items.update')!.target, { id: 'i1' }, lookup)).toMatchObject({ projectId: P1, typeKey: 'action', objectId: 'i1' });
+    expect(resolveTarget(RULES.get('items.create')!.target, { projectId: P2, typeKey: 'decision', title: 'X', fields: { a: 1 } }, lookup)).toMatchObject({
+      projectId: P2,
+      typeKey: 'decision',
+      subject: { title: 'X', fields: { a: 1 } },
+    });
+    expect(resolveTarget(RULES.get('items.list')!.target, { projectId: P1, typeKeys: ['action'] }, lookup)).toEqual({ projectId: P1, typeKey: 'action' });
+    expect(resolveTarget(RULES.get('meetings.removeAgendaPoint')!.target, { id: 'm1' }, lookup)).toEqual({ projectId: P2, objectId: 'm1' });
+    expect(resolveTarget(RULES.get('meetings.removeAgendaPoint')!.target, { id: 'zz' }, lookup)).toMatchObject({ projectId: null, unresolved: 'zz' });
+    expect(resolveTarget(RULES.get('backup.auditQuery')!.target, {}, lookup)).toEqual(WORKSPACE_TARGET);
+    expect(resolveTarget(RULES.get('imports.execute')!.target, { target: { projectId: P1 } }, lookup)).toEqual({ projectId: P1 });
+    expect(resolveTarget(RULES.get('documents.syncExternal')!.target, { documentId: 'i1' }, lookup)).toMatchObject({ projectId: P1, objectId: 'i1' });
+    // Identifiant de projet inconnu : cible de l'espace, marquée ; seule une permission sur tout l'espace s'applique.
+    const unknown = resolveTarget(RULES.get('items.create')!.target, { projectId: 'nope', typeKey: 'action' }, lookup);
+    expect(unknown).toMatchObject({ projectId: null, unresolved: 'nope' });
+    expect(check('items.create', unknown, state([[cap('items.create')]], [{ kind: 'project', projectId: P1 }])).allowed).toBe(false);
+  });
+});
+
+describe('préréglages : aide seulement', () => {
+  it('cinq préréglages modifiables, permissions valides, aucun n’accorde l’administration sauf « Administrateur »', () => {
+    expect(ACCESS_PRESETS.map((p) => p.key)).toEqual(['administrateur', 'responsable-projet', 'contributeur', 'valideur', 'observateur']);
+    for (const p of ACCESS_PRESETS) {
+      const s = state([p.permissions], [WS]);
+      const admin = check('access.assign', WORKSPACE_TARGET, s).allowed;
+      expect(admin, p.key).toBe(p.key === 'administrateur');
+      for (const perm of p.permissions) if (perm.grant.kind === 'capability') expect(RULES.has(perm.grant.method), perm.grant.method).toBe(true);
+    }
+    const obs = state([ACCESS_PRESETS.find((p) => p.key === 'observateur')!.permissions], [WS]);
+    expect(check('items.list', { projectId: P1 }, obs).allowed).toBe(true);
+    expect(check('items.update', { projectId: P1, objectId: 'x' }, obs).allowed).toBe(false);
+  });
+});
