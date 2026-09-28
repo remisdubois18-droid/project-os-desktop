@@ -1,12 +1,13 @@
 # Matrice des formats — format × opération × fidélité
 
 <!-- Fichier GÉNÉRÉ par `tests/unit/formats-matrix.test.ts` à partir de `src/core/formats/**` : ne pas modifier à la main.
-     Régénération : `UPDATE_FORMATS_MATRIX=1 npx vitest run tests/unit/formats-matrix.test.ts` ; régénérée par qui intègre. -->
+     Régénération : `npm run formats:matrice` ; régénérée par qui intègre. -->
 
 Décisions R-02 et R-20 ; définitions : `docs/conception/FORMATS.md` §2. Opérations : I = importer, P = prévisualiser,
 G = générer, E = exporter. Fidélité : F1 texte seul, F2 structure conservée, F3 fidèle.
 
-États : **couvert Fn** = prouvé par les tests cités (chaque fichier contient la marque `formats:<format>:<opération>`) ;
+États : **couvert Fn** = prouvé par les tests cités (fichiers exécutés par le test de la matrice ; la marque
+`formats:<format>:<opération>` figure dans le titre d’un test réellement passé) ;
 « non testé » = accepté par le code sans preuve ; « à faire » = cible de l’inventaire, rien de livré ;
 « non déclaré par son module » = le module responsable n’a pas encore publié ses déclarations (jamais « couvert ») ;
 « sans objet » = opération non attendue de ce module. L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée
@@ -67,8 +68,8 @@ pour aucun format (recette Windows).
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Base de données ODF — import des tables | `.odb` | Documents (chantier L) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
-| Base de données Access — import des tables | `.accdb`, `.mdb` | Documents (chantier L) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
+| Base de données ODF — import des tables | `.odb` | Import de projets (coordination) | non déclaré par son module (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
+| Base de données Access — import des tables | `.accdb`, `.mdb` | Import de projets (coordination) | non déclaré par son module (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
 
 ## Messagerie
 
@@ -81,7 +82,7 @@ pour aucun format (recette Windows).
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
 | Agenda (iCalendar) | `.ics` | Connecteurs (chantier M) | non déclaré par son module (cible F2) | sans objet | sans objet | non déclaré par son module (cible F2) | FMT-6 |
-| Contacts (vCard) | `.vcf` | Documents (chantier L) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
+| Contacts (vCard) | `.vcf` | Import de projets (coordination) | non déclaré par son module (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
 
 ## PDF
 
@@ -93,7 +94,8 @@ pour aucun format (recette Windows).
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Planification de projet (et XML de projet) — tâches, dates, dépendances, ressources ; export en XML de projet | `.mpp`, `.mpx` | Documents (chantier L) | à faire (cible F2) | à faire (cible F1) | sans objet | à faire (cible F2) | FMT-6 |
+| Planification de projet (et XML de projet) — import des tâches, dates, dépendances, ressources ; aperçu ; export en XML de projet | `.mpp`, `.mpx` | Import de projets (coordination) | non déclaré par son module (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
+| Planification de projet (et XML de projet) — import des tâches, dates, dépendances, ressources ; aperçu ; export en XML de projet | `.mpp`, `.mpx` | Documents (chantier L) | sans objet | à faire (cible F1) | sans objet | à faire (cible F2) | FMT-6 |
 
 ## Diagrammes (produit à part)
 
