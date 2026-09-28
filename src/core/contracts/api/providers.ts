@@ -2,11 +2,234 @@
  * CONTRAT DE MODULE « providers » — responsable : Chantier M — Fournisseurs (UC-39 outils, UC-40, UC-41 ; plus tard
  * UC-31). Les méthodes de ce module sont préfixées par `providers.`. Seul le responsable du module modifie ce fichier.
  * Décisions R-18, R-19, R-26, R-27 ; régime des écritures : RC-01 (`docs/coordination/REGISTRE_DECISIONS.md`).
+ *
+ * Principes :
+ * - catalogue de fournisseurs décrits (`core/providers/catalog.ts`), chacun avec son état (« conçu », « testé sur
+ *   serveur simulé », « vérifié sur un compte réel ») ; **un fournisseur conçu n'est jamais activable** ;
+ * - une **connexion** (réglage d'un fournisseur dans l'espace) est désactivée par défaut ; elle ne s'active qu'après un
+ *   test de connexion réussi sur son réglage courant et l'accord explicite sur les données envoyées et leur
+ *   destination ; tout changement d'adresse ou de modèle la désactive (nouvel accord) ;
+ * - la clé est gardée dans le **coffre du poste** (`providers/<connexion>`), jamais dans l'espace, une sauvegarde ou un
+ *   export ; l'API ne rend jamais sa valeur, seulement sa présence ;
+ * - un assistant n'envoie que les données montrées par `providers.preview` (empreinte vérifiée par `providers.run`) et
+ *   ne crée que des **propositions** (D-08), validées ou rejetées par un humain avec `proposals.accept`/`reject` ;
+ * - aucun appel réseau sans action explicite (test, liste des modèles, envoi) ; aucun modèle figé ; coûts et limites
+ *   jamais inventés (« inconnu » sauf saisie).
  */
-import { type ModuleApi } from './common';
+import { z } from 'zod';
+import type { ProviderDescriptor } from '../../providers/catalog';
+import type { ProviderStatus } from '../../providers/status';
+import type { AssistantDefinition, AssistantKind } from '../../providers/assistants';
+import type { AssistantErrorKind, AssistantUsage, CapabilitySource, ModelCapabilityKey } from '../../providers/protocols';
+import { ASSISTANT_KINDS } from '../../providers/assistants';
+import { MODEL_CAPABILITY_KEYS } from '../../providers/protocols';
+import type { Proposal } from '../entities';
+import { idSchema, noParams, revSchema, type ModuleApi } from './common';
 
-export const providersParams = {} as const;
+const capabilitySchema = z.strictObject({
+  value: z.union([z.boolean(), z.number().int().min(0).max(100_000_000), z.null()]),
+  source: z.enum(['declared-by-provider', 'declared-by-user', 'measured', 'unknown']),
+});
 
-export interface ProvidersResults {}
+/** Modèle saisi ou lu, avec sa matrice de capacités (jamais supposée). */
+const modelEntrySchema = z.strictObject({
+  id: z.string().trim().min(1).max(200),
+  label: z.string().max(200).nullable().optional(),
+  source: z.enum(['listed', 'manual']),
+  capabilities: z.partialRecord(z.enum(MODEL_CAPABILITY_KEYS), capabilitySchema).optional(),
+});
+export type ProviderModelEntry = z.infer<typeof modelEntrySchema>;
+
+const optionsSchema = z.strictObject({
+  /** Nombre maximal de jetons produits par réponse (exigé par certaines API). */
+  maxTokens: z.number().int().min(16).max(200_000).optional(),
+  /** Délai maximal d'une requête, en secondes. */
+  timeoutSeconds: z.number().int().min(1).max(600).optional(),
+  /** Azure : version d'API saisie (aucune valeur supposée). */
+  apiVersion: z.string().trim().max(40).optional(),
+  /** Accord explicite pour une liaison http (non chiffrée) hors du poste. */
+  allowInsecure: z.boolean().optional(),
+  /** Coûts et limites saisis par l'utilisateur à partir des informations du fournisseur (jamais inventés). */
+  costNote: z.string().trim().max(2000).optional(),
+  /** Modèles saisis ou lus, et capacités déclarées ou mesurées. */
+  models: z.array(modelEntrySchema).max(500).optional(),
+});
+export type ProviderOptions = z.infer<typeof optionsSchema>;
+
+const labelParam = z.string().trim().min(1).max(200);
+const urlParam = z.string().trim().min(1).max(2000);
+
+const assistantInput = {
+  configId: idSchema,
+  projectId: idSchema,
+  assistant: z.enum(ASSISTANT_KINDS),
+  /** Type d'objet des propositions (trait attendu par l'assistant). */
+  targetTypeKey: z.string().min(1).max(80),
+  /** Texte saisi ou collé par l'utilisateur (compte rendu) : c'est ce qui est envoyé. */
+  text: z.string().trim().min(1).max(20_000),
+  /** Objet source facultatif (ex. la réunion), relié aux objets créés par validation. */
+  sourceItemId: idSchema.optional(),
+};
+
+export const providersParams = {
+  /** Catalogue : fournisseurs décrits, état, activabilité, capacités ; assistants disponibles. */
+  'providers.catalog': noParams,
+  /** Connexions de l'espace (retirées comprises sur demande). */
+  'providers.list': z.strictObject({ includeArchived: z.boolean().optional() }).optional(),
+  'providers.get': z.strictObject({ id: idSchema }),
+  /** Nouvelle connexion à un fournisseur du catalogue (désactivée). */
+  'providers.create': z.strictObject({
+    providerId: z.string().min(1).max(64),
+    label: labelParam.optional(),
+    baseUrl: urlParam.optional(),
+    model: z.string().trim().max(200).optional(),
+    options: optionsSchema.optional(),
+  }),
+  /** Modification (révision optimiste) ; un changement d'adresse ou de modèle désactive la connexion. */
+  'providers.update': z.strictObject({
+    id: idSchema,
+    rev: revSchema,
+    label: labelParam.optional(),
+    baseUrl: urlParam.optional(),
+    model: z.string().trim().max(200).optional(),
+    options: optionsSchema.optional(),
+  }),
+  /** Retrait (désactive, efface la clé du coffre ; historique conservé). */
+  'providers.archive': z.strictObject({ id: idSchema, rev: revSchema }),
+  /** Enregistre la clé dans le coffre du poste (refus explicite si le poste ne peut pas chiffrer). */
+  'providers.setKey': z.strictObject({ id: idSchema, key: z.string().min(1).max(4000) }),
+  'providers.clearKey': z.strictObject({ id: idSchema }),
+  /** Test de connexion (appel réseau explicite) : liste des modèles si possible, puis courte requête au modèle choisi. */
+  'providers.test': z.strictObject({ id: idSchema }),
+  /** Activation : état testé, test réussi sur le réglage courant, accord explicite sur les données envoyées. */
+  'providers.enable': z.strictObject({ id: idSchema, rev: revSchema, consent: z.literal(true) }),
+  'providers.disable': z.strictObject({ id: idSchema, rev: revSchema }),
+  /** Données exactes qui seraient envoyées, sans envoi ; empreinte à rendre à `providers.run`. */
+  'providers.preview': z.strictObject(assistantInput),
+  /** Envoi confirmé des données montrées ; crée des propositions en attente (jamais d'objet). */
+  'providers.run': z.strictObject({ ...assistantInput, fingerprint: z.string().min(1).max(128) }),
+  /** Envois d'assistants (réussis et échoués), du plus récent au plus ancien. */
+  'providers.runs': z.strictObject({ projectId: idSchema.optional(), configId: idSchema.optional() }).optional(),
+} as const;
+
+/* ------------------------------------------------------------------ Résultats */
+
+export interface ProviderCatalogEntry extends ProviderDescriptor {
+  statusLabel: string;
+  activatable: boolean;
+  /** Raison pour laquelle le fournisseur n'est pas activable, sinon `null`. */
+  notActivatableReason: string | null;
+}
+
+export interface ProviderTestResult {
+  id: string;
+  configId: string;
+  at: string;
+  by: string;
+  ok: boolean;
+  /** Révision de la connexion au début du test. */
+  rev: number;
+  /** Le test porte sur le réglage courant (adresse, modèle, version d'API, liaison) : seul un tel test réussi permet l'activation. */
+  current: boolean;
+  /** Étapes du test, lisibles. */
+  steps: { label: string; ok: boolean; detail: string }[];
+  error: string | null;
+  errorKind: AssistantErrorKind | null;
+  models: string[];
+  durationMs: number;
+}
+
+export interface ProviderConfig {
+  id: string;
+  providerId: string;
+  providerLabel: string;
+  capability: ProviderDescriptor['capability'];
+  status: ProviderStatus;
+  statusLabel: string;
+  label: string;
+  baseUrl: string | null;
+  model: string | null;
+  options: ProviderOptions;
+  /** Destination des données (poste ou hors du poste), déduite de l'adresse. */
+  destination: string;
+  sendsOutside: boolean;
+  /** Présence d'une clé dans le coffre du poste (jamais sa valeur). */
+  hasKey: boolean;
+  /** Le poste peut chiffrer les secrets (sinon aucune clé n'est enregistrée). */
+  vaultAvailable: boolean;
+  enabled: boolean;
+  consent: { by: string; at: string; destination: string; dataSent: string[] } | null;
+  lastTest: ProviderTestResult | null;
+  /** Conditions d'activation non remplies (vide : activable). */
+  activationBlockers: string[];
+  rev: number;
+  createdAt: string;
+  createdBy: string;
+  updatedAt: string;
+  archivedAt: string | null;
+}
+
+export interface ProvidersCatalog {
+  providers: ProviderCatalogEntry[];
+  assistants: AssistantDefinition[];
+  capabilityLabels: Record<ModelCapabilityKey, string>;
+  capabilitySourceLabels: Record<CapabilitySource, string>;
+}
+
+export interface AssistantPreview {
+  config: { id: string; label: string; providerLabel: string; model: string; destination: string; sendsOutside: boolean };
+  assistant: AssistantDefinition;
+  target: { key: string; label: string };
+  /** Genres de données envoyées. */
+  dataSent: string[];
+  /** Adresse appelée, en-têtes (secrets masqués) et corps exact envoyé. */
+  request: { method: string; url: string; headers: Record<string, string>; body: string };
+  /** Nombre de caractères du corps envoyé. */
+  size: number;
+  /** Coûts et limites saisis, sinon « inconnu ». */
+  costs: string;
+  fingerprint: string;
+}
+
+export interface AssistantRun {
+  id: string;
+  configId: string;
+  configLabel: string;
+  projectId: string;
+  assistant: AssistantKind;
+  at: string;
+  by: string;
+  destination: string;
+  model: string;
+  sentChars: number;
+  outcome: 'proposed' | 'failed';
+  error: string | null;
+  errorKind: AssistantErrorKind | null;
+  proposalIds: string[];
+  warnings: string[];
+  usage: AssistantUsage | null;
+}
+
+export interface AssistantRunResult {
+  run: AssistantRun;
+  proposals: Proposal[];
+}
+
+export interface ProvidersResults {
+  'providers.catalog': ProvidersCatalog;
+  'providers.list': ProviderConfig[];
+  'providers.get': ProviderConfig;
+  'providers.create': ProviderConfig;
+  'providers.update': ProviderConfig;
+  'providers.archive': ProviderConfig;
+  'providers.setKey': ProviderConfig;
+  'providers.clearKey': ProviderConfig;
+  'providers.test': ProviderTestResult;
+  'providers.enable': ProviderConfig;
+  'providers.disable': ProviderConfig;
+  'providers.preview': AssistantPreview;
+  'providers.run': AssistantRunResult;
+  'providers.runs': AssistantRun[];
+}
 
 export type ProvidersApi = ModuleApi<typeof providersParams, ProvidersResults>;
