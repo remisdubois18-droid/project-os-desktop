@@ -146,6 +146,8 @@ async function hasIpv6Loopback(): Promise<boolean> {
   });
 }
 
+const IPV6 = await hasIpv6Loopback();
+
 describe('M2R4-K-2 : hôte d’écoute du point sans TLS', () => {
   it('127.300.0.1 et 127.0.0.08 refusés avant l’écoute, sans appel au résolveur, message lisible, sortie 2', async () => {
     for (const host of ['127.300.0.1', '127.0.0.08']) {
@@ -157,7 +159,7 @@ describe('M2R4-K-2 : hôte d’écoute du point sans TLS', () => {
   });
 
   it('[::1] : écouté sur ::1 (poste avec IPv6) ; sinon message lisible, sortie 2, sans résolution ni pile d’appels', async () => {
-    const v6 = await hasIpv6Loopback();
+    const v6 = IPV6;
     const res = await runMain({ POS_SYNC_HOST: '[::1]' }, LOOKUP_SPY, v6 ? '[::1]' : false);
     expect(res.output).not.toMatch(/LOOKUP|\n\s+at /);
     if (v6) {
@@ -170,11 +172,8 @@ describe('M2R4-K-2 : hôte d’écoute du point sans TLS', () => {
     }
   });
 
-  it('::1 sans IPv6 : message lisible, sortie 2 (ignoré si ce poste écoute en IPv6)', async () => {
-    if (await hasIpv6Loopback()) {
-      console.info('[sync] boucle IPv6 présente : cas « ::1 sans IPv6 » sans objet ici');
-      return;
-    }
+  // Ignoré (visible) sur un poste qui écoute en IPv6 : le cas « sans IPv6 » n'y est pas reproductible.
+  it.skipIf(IPV6)('::1 sans IPv6 : message lisible, sortie 2 (ignoré si ce poste écoute en IPv6)', async () => {
     const res = await runMain({ POS_SYNC_HOST: '::1' }, LOOKUP_SPY);
     expect(res.code).toBe(2);
     expect(res.output).toMatch(/Écoute impossible sur « ::1 »/);
@@ -182,8 +181,45 @@ describe('M2R4-K-2 : hôte d’écoute du point sans TLS', () => {
   });
 });
 
+describe('M2R6-K-1 : hôte vide ou crochets mal formés, sous TLS aussi', () => {
+  it('[] et [::1 sous TLS : refus lisible avant l’écoute, sortie 2, sur la sortie d’erreur ; jamais toutes les interfaces', async () => {
+    // Le refus précède la lecture du certificat par le serveur : des fichiers factices suffisent.
+    const dir = mkdtempSync(join(tmpdir(), 'pos-sync-tls-'));
+    try {
+      writeFileSync(join(dir, 'c.pem'), 'certificat factice');
+      writeFileSync(join(dir, 'k.pem'), 'clé factice');
+      for (const host of ['[]', '[::1', '::1]', '[ ]']) {
+        const res = await runMain({ POS_SYNC_HOST: host, POS_SYNC_TLS_CERT: join(dir, 'c.pem'), POS_SYNC_TLS_KEY: join(dir, 'k.pem') }, LOOKUP_SPY);
+        expect(res.code, host).toBe(2);
+        expect(res.stderr, host).toMatch(/hôte vide ou crochets mal formés/);
+        expect(res.stdout, host).toBe('');
+        expect(res.output, host).not.toMatch(/LOOKUP|LISTENING|\n\s+at /);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('M2R5-K-1 (essai Y8) : gestionnaire d’erreur de main.ts, indépendant du poste', () => {
+  it('port déjà pris → message lisible (EADDRINUSE), sortie 2, sans pile', async () => {
+    const busy = createServer();
+    await new Promise<void>((r) => busy.listen(0, '127.0.0.1', () => r()));
+    const port = (busy.address() as AddressInfo).port;
+    try {
+      const res = await runMain({ POS_SYNC_HOST: '127.0.0.1', POS_SYNC_PORT: String(port) }, LOOKUP_SPY);
+      expect(res.code).toBe(2);
+      // Sur la sortie d'erreur seulement (M2R6-K-3).
+      expect(res.stderr).toBe('Écoute impossible sur « 127.0.0.1 » (EADDRINUSE) : vérifiez l’adresse et le port du point.\n');
+      expect(res.stdout).toBe('');
+    } finally {
+      busy.close();
+    }
+  });
+});
+
 /** Lance l'entrée du point avec un module préchargé ; `probe` : interroge 127.0.0.1 sur le port annoncé. */
-async function runMain(extraEnv: Record<string, string>, preload: string, probe: false | string = false): Promise<{ code: number | null; output: string; status?: number }> {
+async function runMain(extraEnv: Record<string, string>, preload: string, probe: false | string = false): Promise<{ code: number | null; output: string; stdout: string; stderr: string; status?: number }> {
   const dir = mkdtempSync(join(tmpdir(), 'pos-sync-main-'));
   try {
     const script = join(dir, 'main.cjs');
@@ -193,15 +229,17 @@ async function runMain(extraEnv: Record<string, string>, preload: string, probe:
     return await new Promise((done) => {
       const child = spawn(process.execPath, ['--require', patch, script], { env: { PATH: process.env.PATH ?? '', POS_SYNC_TOKEN: TOKEN, ...extraEnv }, stdio: ['ignore', 'pipe', 'pipe'] });
       let output = '';
+      const streams = { stdout: '', stderr: '' };
       let settled = false;
-      const on = (d: Buffer) => {
+      const on = (which: 'stdout' | 'stderr') => (d: Buffer) => {
         output += String(d);
+        streams[which] += String(d);
         const m = /LISTENING (\d+)/.exec(output);
         if (m && !settled) {
           settled = true;
           const finish = (status?: number) => {
             child.kill('SIGKILL');
-            done({ code: null, output, ...(status === undefined ? {} : { status }) });
+            done({ code: null, output, ...streams, ...(status === undefined ? {} : { status }) });
           };
           if (!probe) finish();
           else
@@ -211,12 +249,13 @@ async function runMain(extraEnv: Record<string, string>, preload: string, probe:
             );
         }
       };
-      child.stdout!.on('data', on);
-      child.stderr!.on('data', on);
-      child.on('exit', (code) => {
+      child.stdout!.on('data', on('stdout'));
+      child.stderr!.on('data', on('stderr'));
+      // « close » : après la fin des deux flux (aucun message perdu).
+      child.on('close', (code) => {
         if (!settled) {
           settled = true;
-          done({ code, output });
+          done({ code, output, ...streams });
         }
       });
     });

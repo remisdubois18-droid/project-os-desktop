@@ -479,9 +479,12 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   l'enveloppe du message, M2R3-N-1 : 49 152 octets acceptés, 49 153 refusés avec ce nombre) et envoie le message
   construit autour de lui (un accesseur, `toJSON` ou `toString` n'est lu qu'une fois). Nom de capacité : motif
   `^[a-z0-9._]{1,64}$` (`CAPABILITY_NAME_PATTERN`, M2R3-N-5), avant l'envoi et au courtier (refus `malformed`) ; le
-  journal ne recopie aucun caractère de contrôle. `String`, `String.prototype.charCodeAt`, `JSON` et le motif sont
-  capturés au chargement du code d'appel (M2R3-N-2) : les remplacer depuis le code de l'extension est sans effet
-  (essai de l'hôte réel). Limite : un code qui atteindrait le canal autrement que par `pos.call` (aucun moyen trouvé)
+  journal ne recopie aucun caractère hors ASCII imprimable. `String`, `String.prototype.charCodeAt` et `JSON` sont
+  capturés au chargement du code d'appel (M2R3-N-2), et le nom est vérifié par une boucle sur `charCodeAt` capturé,
+  sans expression régulière (M2R4-N-1 : jusqu'à la relance 4, remplacer `RegExp.prototype.exec` faisait passer au code
+  d'appel un nom hors motif, que le courtier refusait `malformed`). Remplacer `String`, `charCodeAt`,
+  `RegExp.prototype.exec` ou `test` depuis le code de l'extension est désormais sans effet (essais : hôte réel et
+  `tests/unit/extensions-prelude.test.ts`). Limite : un code qui atteindrait le canal autrement que par `pos.call` (aucun moyen trouvé)
   et dépasserait 64 Kio arrêterait son propre processus. Adresses (M2-N-7) : IPv4 traduite `::ffff:0:0/96`,
   NAT64 `64:ff9b::/96` classées selon l'IPv4 portée ; `64:ff9b:1::/48` jamais publique ; Teredo `2001::/32` jamais
   joignable ; `fec0::/10` privée. Le courtier ne peut pas vérifier ce qu'une extension fait des données envoyées ni qu'elle n'utilise pas
@@ -522,6 +525,13 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
+
+### 2026-09-28T20:30Z — relance 5 de la mission 2 faite
+- Fait et vérifié : voir « Mission 2 — relance 5 — compte rendu » et « Bilan de la mission 2 » en fin de fiche.
+
+### 2026-09-28T20:15Z — LIV-20260928-2015-N reçu (relance 4 intégrée, relance 5 de la mission 2)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` = `cdc59c5` fusionnée. Reste à faire : M2R4-N-1 à M2R4-N-3, bilan
+  de la mission 2.
 
 ### 2026-09-28T19:15Z — relance 4 de la mission 2 faite
 - Fait et vérifié : voir « Mission 2 — relance 4 — compte rendu » en fin de fiche.
@@ -1043,3 +1053,71 @@ responsable modifié.
 ### Questions ouvertes
 - Aucune. Pour le journal des contrats : la borne `CALL_PARAMS_MAX_BYTES` porte sur les paramètres seuls ; les noms de
   capacité suivent `CAPABILITY_NAME_PATTERN`.
+
+## Mission 2 — relance 5 (LIV-20260928-2015-N) — compte rendu — 2026-09-28T20:30Z
+
+Base : `cdc59c5` fusionnée. Aucune migration nouvelle, aucune dépendance ; ni `main.ts` ni fichier d'un autre
+responsable modifié.
+
+### Fait
+- **M2R4-N-1** : nom de capacité vérifié par une boucle sur `charCodeAt` capturé (plus d'expression régulière dans le
+  code d'appel) ; `RegExp.prototype.exec` et `test` remplacés : nom hors motif refusé avant l'envoi (hôte réel et test
+  unitaire) ; fiche corrigée (ADR-N6).
+- **M2R4-N-2** : courtier : nom de contrôle sans NUL en tête (C0, DEL, C1, U+202E) et émojis : `malformed`, journal en
+  ASCII imprimable (S3, S4) ; durée : mesure perdue à la reprise → `lost` (S8) ; code d'appel : bornes 49 152 / 49 153
+  avec « é » et émojis (T3, T4), `pos.call('items.list')` sans paramètres (`{}` envoyé, T9), paramètres `() => 1` et
+  cycliques (T12), erreur illisible (`erreur illisible`, fin rendue, T11), `exec`/`test` (T7) — dans l'hôte réel
+  (`parametres.js`, `erreur-illisible.js`) ET dans le nouveau test unitaire.
+- **M2R4-N-3** (fait) : `tests/unit/extensions-prelude.test.ts` exécute le code d'appel (`WORKER_PRELUDE`, désormais
+  exporté) dans un contexte `vm` de Node qui joue le Worker, avec un courtier simulé : les mutations du code d'appel
+  sont vues par `npm run verify`, même en root (sans le parcours non root). Ce test ne prouve rien sur l'isolation.
+
+### Commandes et résultats
+- `npm run verify` : **1216 tests réussis, 4 ignorés** (112 fichiers, 1 ignoré) ; **61 e2e réussis, 1 ignoré**.
+- `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : **2 réussis** (dont `parametres.js` complété et
+  `erreur-illisible.js`).
+- 0 dossier `pos-host-*` dans `/tmp` ; `check-overlaps --chantier N` : 0 bloquant, 0 à examiner.
+
+## Bilan de la mission 2 (UC-38, lot X3 partie 1) — pour la clôture — 2026-09-28T20:30Z
+
+### Fait (intégré sur l'assemblage, relances 1 à 4 ; relance 5 sur la branche)
+- **`data.write` = propositions de création** (D2-8) par `proposals.create` du noyau, source fixée par le courtier
+  (`extension`) ; toute autre écriture refusée `write_refused`.
+- **`files.choose`** : dialogue du système, lecture seule bornée (512 Kio, 3 choix, flux borné), refus des liens,
+  fichiers spéciaux, `/proc`, `/sys`, `/dev`, fichiers de l'espace, des espaces connus et des réglages ; durée
+  suspendue pendant le choix (calcul compté), limite propre du choix 120 s.
+- **`network.hosts`** : hôtes HTTPS déclarés et accordés un à un, accès local accordé par origine et redemandé à tout
+  élargissement (jugé sur la version en service) ; transport commun borné de M, adresse contrôlée à la connexion
+  (classification unique `addresses.ts`) ; en-têtes sensibles retirés ; secrets masqués au journal ; 20 requêtes,
+  corps 32 Kio, paramètres 48 Kio.
+- **Plafond des accords** (R-29) par `scopeContains` de K ; plafond resserré : exécutions arrêtées.
+- **Interface** : accord par permission (aucune portée ni hôte par défaut), « origine (local) » partout, mention du
+  mode équipe (D2-9), avertissement réseau et IA dans la politique.
+- **Modèles** : suffixes lus dans `templateExtensions()` de L ; contenu actif et parties illisibles porteuses de
+  métadonnées bloquants.
+
+### Vérifié
+- Linux, hôte isolé réel en non root (`POS_E2E_SANDBOX_USER`) : proposition créée, écritures et réseau non conforme
+  refusés, choix de 12 s réussi, calcul sans fin arrêté, bornes des paramètres, erreur illisible, processus détruits,
+  aucune fuite (serveur témoin, fichiers témoins).
+- Intégration (courtier, transport réel sur serveurs locaux, HTTPS à certificat de test), unitaires (classification,
+  durée, code d'appel), e2e de l'interface (X3, 10 sur 10 répétés).
+- Dans le Cloud en root (`--no-sandbox`) : échec explicite de chaque exécution, sans repli.
+
+### Limites
+- Le courtier ne peut pas vérifier l'usage des données envoyées au réseau (écrit dans la politique).
+- Dialogue du système laissé ouvert après abandon ou arrêt ; occupation d'un emplacement jusqu'à ~10 s + 3 × 120 s.
+- Espaces du poste : seuls ceux connus des réglages sont exclus du choix de fichier.
+- Un code qui atteindrait le canal autrement que par `pos.call` (aucun moyen trouvé) et dépasserait 64 Kio arrêterait
+  son propre processus.
+- Suspension du décompte dépendante de la mesure du calcul par Electron (sans elle : 10 s en temps écoulé).
+
+### Hors lot
+- **X4** et le reste de X3 : `ui.panel` (points d'extension de l'interface), `schedule`, application par politique
+  (EC-47), accord propre au poste (EC-46).
+- **Windows et macOS** : plateformes non activées (échec explicite) tant que leur recette n'est pas faite ; rien n'y
+  est vérifié.
+
+### Points ouverts
+- Aucune demande au coordinateur en attente. Mutations encore vivantes d'après la dernière revue : voir la revue de la
+  relance 5 (les tests ajoutés ici visent S3, S4, S8, T3, T4, T7, T9, T11, T12 ; non rejouées par N).

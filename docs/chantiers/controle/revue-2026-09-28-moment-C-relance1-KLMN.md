@@ -297,6 +297,44 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   `[Content_Types].xml` et dessins analysés sans borne, aucune borne par fichier, aperçu rendu) ; 34 mutations sur 58
   détectées ; aucun motif quadratique nouveau ; aucun chevauchement ; `npm run verify` vert sur la fusion avec `108b637`
   (1 426 tests, 61 e2e).
+- **K** (relance 6 de la mission 2, tête `f948956`) : revue `revues/2026-09-28-moment-C-mission2r6-K.md` : « intégrable
+  avec réserves écrites » ; M2R5-K-1 fait (point lancé sur un port déjà pris : `EADDRINUSE`, sortie 2, sans pile ; retrait
+  du gestionnaire détecté sur un poste IPv6 simulé) ; M2R5-K-2 fait ; 19 essais conformes ; 16 mutations sur 21
+  détectées par K ; aucun chevauchement ; `npm run verify` vert sur la fusion avec `cdc59c5` (1 212 tests, 61 e2e).
+  **Intégré** `b556182`. Réserves mineures : M2R6-K-1 (`[]` sous TLS : écoute sur toutes les interfaces), M2R6-K-2 (cinq
+  textes du bilan faux ou périmés). **Mission 2 de K proposée à la clôture** (avis favorable de la revue ; décision du
+  propriétaire) ; textes périmés d'EC-03, de `STATUS.md` (UC-36) et de l'ADR-0011 corrigés par la coordination (M2R6-K-3,
+  M2R6-K-4).
+- **K** (complément de clôture de la mission 2, tête `da04e70`) : revue `revues/2026-09-28-moment-C-mission2r7-K.md` :
+  « intégrable » ; M2R6-K-1 fait (point lancé avec un vrai certificat : `[]`, `[ ]`, `[::1`, `::1]` refusés avant l'écoute,
+  plus de connexion depuis l'adresse externe), M2R6-K-2 fait (cinq textes exacts), M2R6-K-3 fait (M45 détectée) ;
+  24 essais conformes ; 19 mutations sur 23 détectées par K ; aucun chevauchement ; `npm run verify` vert sur l'arbre
+  intégré (1 215 tests, 61 e2e). **Intégré** `6b24e9e`. **Avis de clôture de la mission 2 : favorable, sans condition
+  bloquante** (clôture proposée au propriétaire). Information : M2R7-K-1 (`[0]` sous TLS : toutes les interfaces),
+  M2R7-K-2 (deux formulations de la fiche).
+- **M** (complément de clôture de la mission 2, tête `bc48a07`) : revue `revues/2026-09-28-moment-C-mission2r7-M.md` :
+  « intégrable » ; M2R6-M-1 à M2R6-M-3 faits (E45a devenu test de M ; bilan corrigé ; cause du fichier introuvable,
+  jeton non consommé) ; liste fermée de 10 causes sans texte libre ; R-31 sans régression ; 92 essais conformes ;
+  26 mutations sur 26 détectées (19 par M) ; aucun chevauchement ; `npm run verify` vert sur la fusion avec `a689ae5`
+  (1 218 tests, 61 e2e). **Intégré** `7853827`. **Avis de clôture de la mission 2 : favorable** (clôture proposée au
+  propriétaire). Mineur : M2R7-M-1 (« 36 tests » au lieu de 40 dans le bilan) ; informations M2R7-M-2 à M2R7-M-5.
+- **N** (relance 5 de la mission 2, tête `36d2ed1`) : revue `revues/2026-09-28-moment-C-mission2r5-N.md` : « intégrable
+  avec réserves écrites » ; M2R4-N-1 à M2R4-N-3 faits (85 remplacements d'objets globaux sur 85 refusés dans l'hôte réel
+  non root ; 9 mutations demandées détectées ; test unitaire du code d'appel) ; 51 essais précédents conformes, 7
+  nouveaux, 13 scénarios de l'hôte réel ; 16 mutations sur 22 détectées ; aucun chevauchement ; `npm run verify` vert
+  (1 218 tests, 61 e2e) ; parcours non root 2 réussis. **Intégré** `c733179`. Réserves mineures : M2R5-N-1 (message de fin
+  réécrit par `Object.prototype.toJSON` : message forgé refusé par le courtier ; fiche inexacte), M2R5-N-2 (tests).
+  **Avis de clôture de la mission 2 (X3 partie 1) : favorable avec réserves** (clôture proposée au propriétaire).
+- **L** (relance 5 de la mission 2 : préalables `ada12cb`, suite d'EC-49 `a2e9ae3`) : revue
+  `revues/2026-09-28-moment-C-mission2r5-L.md` : « à corriger avant intégration » ; M2R4-L-1 à M2R4-L-3 faits et prouvés
+  (U3f conforme en DOCX, XLSX, PPTX ; 14 bombes refusées en moins d'une seconde ; 141 essais conformes ; aucune
+  régression X7 à X9) ; **M2R5-L-1** (régression de l'assemblage : `_rels/.rels` de la racine jamais lu comme relations,
+  ressource externe de la racine plus signalée ; correctif `[^/]*` à deux endroits essayé par la revue) ; EC-49 : toutes
+  les bombes d'origine refusées sans épuisement mémoire, aucun faux refus sur 41 modèles réels de LibreOffice, mais
+  **M2R5-L-2** (budget contourné par 64 blancs avant la racine) et **M2R5-L-3** (refus de modèles plausibles : estimation
+  du rendu grossière) ; M2R5-L-4 (valeurs répétées, préexistant) ; 29 mutations sur 36 détectées ; aucun
+  chevauchement ; `npm run verify` vert sur les fusions avec `a689ae5` (1 438 tests ; un test de temps de N rejoué seul
+  sous charge) et avec `6ff374c` (1 445 tests).
 
 ## Non vérifié
 

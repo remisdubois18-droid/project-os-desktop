@@ -874,3 +874,50 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_019fQdU9eeeeMXXtXtH7UN2o`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T20:27:07.639101483Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-2035-L — Relance 5 de la mission 2 de L
+- Expéditeur : coordination. Destinataire : `session_01WV9zLd5KwnconcqgEiE3gR`, branche `claude/chantier-l-formats`.
+- Objet : revue de la relance 4 (`revues/2026-09-28-moment-C-mission2r4-L.md`, « à corriger ») ; préalables M2R4-L-1
+  (`_RELS/` : drapeau `i`), M2R4-L-2 (b) (borne avant `[Content_Types].xml` et les dessins), M2R4-L-3 (N20), en un
+  commit poussé d'abord ; suite d'EC-49 ensuite. Base : `eb4d777`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01GdviCsRNvd3mhTBWw8zWH5`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T20:35:28.675372191Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-2045-K — Relance 6 de K intégrée ; complément de clôture de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01TsxmU9TyRUTBy3aQdZaDYk`, branche `claude/chantier-k-collaboration`.
+- Objet : relance 6 intégrée (fusion `b556182`, revue `revues/2026-09-28-moment-C-mission2r6-K.md`) ; mission 2 proposée
+  à la clôture ; M2R6-K-1 (`[]` sous TLS), M2R6-K-2 (cinq textes du bilan), M2R6-K-3 facultatif. Base : `a689ae5`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01EVCqMG5P8EzkQkYmEYm6QM`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T20:45:01.698959967Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-2140-N — Relance 5 de N intégrée ; complément de clôture de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : relance 5 intégrée (fusion `c733179`, revue `revues/2026-09-28-moment-C-mission2r5-N.md`) ; mission 2 (X3
+  partie 1) achevée, clôture proposée au propriétaire ; réserves M2R5-N-1 (`Object.prototype.toJSON`, message de fin
+  réécrit) et M2R5-N-2 (règle du nom écrite deux fois). Base : `e70c6a8`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01Q6mDSXybbxGKgoiSRBZdTH`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T21:41:37.724476966Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-2140-M — Complément de clôture de M intégré ; mission 2 achevée
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : complément intégré (fusion `7853827`, revue `revues/2026-09-28-moment-C-mission2r7-M.md`) ; mission 2 achevée,
+  clôture proposée au propriétaire ; seule correction de rédaction M2R7-M-1. Base : `e70c6a8`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_018gvnGWQJ2vc3tTKbwvhC1z`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T21:41:38.343909453Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-2140-K — Complément de clôture de K intégré ; mission 2 achevée
+- Expéditeur : coordination. Destinataire : `session_01TsxmU9TyRUTBy3aQdZaDYk`, branche `claude/chantier-k-collaboration`.
+- Objet : complément intégré (fusion `6b24e9e`, revue `revues/2026-09-28-moment-C-mission2r7-K.md`) ; mission 2 achevée,
+  clôture proposée au propriétaire ; aucune demande de code ; informations pour une mission 3. Base : `e70c6a8`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01Ladfi1xYXfhaxb4n3M2MQi`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T21:41:39.002217764Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
