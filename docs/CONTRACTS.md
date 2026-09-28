@@ -16,7 +16,9 @@ fiche (`docs/chantiers/<X>.md`, section « Demandes au coordinateur ») et conto
 | API de module | `src/core/contracts/api/<module>.ts` | Méthodes `<module>.*` | **Le chantier du module** |
 | Pont interface | `src/core/contracts/bridge.ts` | `window.projectOs` : `invoke`, `on`, événements | Coordination |
 | Format d'espace | `src/backend/workspace/layout.ts` | Dossier, manifeste v1, base, `files/`, verrou | Coordination |
-| Module backend | `src/backend/modules/types.ts` | `BackendModule` : `id`, `migrations`, `createHandlers`, `onSessionOpen`, `beforeMigrate` (synchrone ou asynchrone, EC-25) | Coordination |
+| Module backend | `src/backend/modules/types.ts` | `BackendModule` : `id`, `migrations`, `createHandlers`, `onSessionOpen`, `beforeMigrate` (synchrone ou asynchrone, EC-25), `guardApi` (contrôle d'accès de tout appel d'API, appels imbriqués compris, 2026-09-28) | Coordination |
+| Coffre des secrets du poste | `src/backend/app/secrets.ts`, `ModuleContext.secrets` | `SecretStore` ; chaque module reçoit dans **son** contexte une vue limitée à ses clés `<module>/…` (`ctx.secrets`) ; le coffre complet n'est conservé ni exposé par l'application ; jamais en clair, jamais dans un espace | Coordination |
+| Précisions des capacités | `src/core/access/**` | Libellé, nature, portée des méthodes d'API ; catalogue déduit de `API_PARAM_SCHEMAS` ; règle par défaut (RC-03) | **Chantier K** (seul) |
 | Module d'interface | `src/renderer/features/types.ts` | `FeatureModule` : sections d'espace, onglets de projet, `ProjectContext` | Coordination |
 | Méthodes fournies | `src/core/methods/builtin/*.ts` | `builtin.simple`, `builtin.blank` | Coordination |
 
@@ -47,7 +49,24 @@ Voir `ARCHITECTURE.md` §3. Règles à respecter par tous les modules :
    dans un état terminé signalée et confirmée à part ; provenance `connector` (connexion, synchronisation, source
    lisible) et auteur de la confirmation enregistrés ; aucune condition de transition contournée.
 
-   Qui peut confirmer un import ou une synchronisation relève des droits (R-03).
+   **Application par politique** (RC-01, RC-04 du 2026-09-28) : pour un connecteur, un import planifié, une
+   extension ou un automatisme **non IA**, une politique explicite (de la connexion, de l'extension), accordée par une
+   permission (R-21), peut autoriser l'application **sans confirmation de chaque synchronisation**, aux conditions
+   suivantes :
+   1. exécution par les services du noyau, avec les mêmes contrôles qu'une saisie ; aucune condition de transition
+      contournée ;
+   2. provenance (connexion ou extension, source lisible) et compte qui a configuré la politique enregistrés ; trace
+      dans l'historique ;
+   3. réversible quand c'est possible ;
+   4. **confirmation des opérations sensibles**, désignées par la politique ; à défaut de choix, **au minimum** :
+      suppression ou archivage d'un objet, écrasement d'une valeur modifiée des deux côtés, décision arrivant dans un
+      état terminé ; **plus** celles que fixe la conception du domaine (`conception/FOURNISSEURS.md` §3.1 : premier
+      envoi hors du poste, élargissement du périmètre ; `conception/EXTENSIONS_CODE.md` §3.1 : action en masse,
+      première écriture hors du périmètre) — valeurs prudentes par défaut, réversibles.
+
+   Sans politique, la confirmation ligne par ligne ci-dessus s'applique. Les **sorties d'IA** passent toujours par
+   `proposals.create` et une acceptation humaine (D-08). Qui peut confirmer un import ou une synchronisation, ou
+   configurer une politique, relève des droits (R-03, R-21).
 6. **Liens** : genres du noyau `relates`, `depends_on`, `produced_by`, `decided_in` ; genres propres à un module
    préfixés (`meetings.agenda_item`).
 
@@ -253,6 +272,7 @@ Changement additif = même version de contrat ; changement incompatible = nouvel
 | 2026-09-27 | API `backup` | EC-35 (décision R-14) : `backup.restore` accepte `copy: { name? }` (restauration comme copie : nouvel identifiant d'espace, nom choisi ou « <nom> (copie) », événement `backup.restored_as_copy` inscrit au journal de la copie avec l'identifiant et le nom d'origine) ; `RestoreResult.copiedFrom` (`null` à l'identique). Sans `copy`, comportement inchangé. Responsable du contrat : coordination (chantier A clos) | Additif |
 | 2026-09-27 | Méthode, entités, historique | EC-38 (décision R-11) : `PhaseDef.suggestedDurationDays` (facultatif, entier de 1 à 3 650 jours ; durée indicative servant seulement à suggérer la date du jalon de sortie) ; `PhaseState.suggestedEnd` et `suggestionBasis` (facultatifs, fournis par `phases.overview`) ; données de l'événement `milestone_planned` : `suggestedEnd` et `fromSuggestion` quand une suggestion existe. Règle pure `suggestMilestoneDates` (noyau). `phases.plan` inchangé. Compatibilité : une version antérieure lit la définition enregistrée sans schéma et ignore la durée ; elle refuse un pack de méthode qui en contient une | Additif |
 | 2026-09-28 | Modules backend, application, API | Pré-câblage des chantiers K, L, M, N (moment A) : crochet facultatif `BackendModule.guardApi(ctx)` rendant un `ApiGuard` (contrôle d'accès appelé par le dispatcher pour tout appel d'API, après la validation des paramètres, avant le gestionnaire ; refus par erreur `FORBIDDEN` ; une panne d'un contrôle refuse l'appel) ; coffre des secrets du poste `SecretStore` (`BackendAppOptions.secrets`, `BackendApp.secrets` ; `FileSecretStore` chiffré par Electron `safeStorage` dans le processus principal, `MemorySecretStore` pour les tests ; clés `<module>/<nom>` ; jamais en clair, refus sans chiffrement disponible) ; contrats vides `access.*` (responsable : chantier K) et `providers.*` (responsable : chantier M), modules backend et d'interface vides inscrits aux registres. Sans module qui fournit un contrôle, rien ne change | Additif |
+| 2026-09-28 | Application, API, règle 5 | Revue du moment A et contre-revue (NOUVEAU-KLMN-2, 10, 11) : `ModuleContext.secrets` remplace l'accès direct au coffre (un contexte par module, vue limitée à ses clés, `FORBIDDEN` sinon ; le coffre complet n'est plus conservé sur l'application ni dans `BackendApp.opts`) ; `safeStorageCipher` (sous Linux, le repli « texte simple » d'Electron ne compte pas comme chiffrement) ; un coffre illisible ou d'une version inconnue n'est jamais réécrit ; une panne d'un contrôle d'accès rend `INTERNAL` (un refus `PosError` est rendu tel quel) ; appels imbriqués `ctx.app.call` contrôlés comme les autres ; règle 5 : troisième régime « application par politique » (RC-04) ; précisions des capacités tenues par K (RC-03) | Additif (le champ `BackendApp.secrets`, pré-câblé le même jour et inutilisé, est retiré ; `BackendApp.opts` n'a plus l'option `secrets`) |
 
 Décision de coordination sur la demande A-3 : la lecture **en lecture seule** des tables du noyau par le module
 `backup` (journal, export, résumé de sauvegarde) est tolérée. Toute évolution du schéma du noyau doit donc vérifier

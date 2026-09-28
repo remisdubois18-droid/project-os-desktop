@@ -16,7 +16,7 @@ import { WorkspaceManager, workspaceInfo, type OpeningStep } from '../workspace/
 import type { Clock, WorkspaceSession } from '../workspace/session';
 import type { LockTakeOver } from '../workspace/lock';
 import { AppSettingsStore, MAX_RECENT } from './settings';
-import { MemorySecretStore, type SecretStore } from './secrets';
+import { MemorySecretStore, scopedSecrets, type SecretStore } from './secrets';
 
 export interface BackendAppOptions {
   settingsDir: string;
@@ -32,7 +32,8 @@ export interface BackendAppOptions {
   clock?: Clock;
   /**
    * Coffre des secrets du poste (`secrets.ts`) : le processus principal fournit un coffre chiffré ; sans lui (tests,
-   * environnement sans poste), un coffre en mémoire, non persistant.
+   * environnement sans poste), un coffre en mémoire, non persistant. Jamais conservé sur l'application : chaque module
+   * n'en reçoit que sa vue (`ModuleContext.secrets`).
    */
   secrets?: SecretStore;
 }
@@ -60,8 +61,8 @@ export function sanitizeFileName(name: string): string {
 export class BackendApp {
   readonly settings: AppSettingsStore;
   readonly dispatcher = new ApiDispatcher();
-  /** Coffre des secrets du poste, partagé par les modules (clés préfixées par leur identifiant). */
-  readonly secrets: SecretStore;
+  /** Options de lancement, **sans** le coffre des secrets (jamais conservé sur l'application, voir le constructeur). */
+  readonly opts: Omit<BackendAppOptions, 'secrets'>;
   readonly modules: BackendModule[];
   private readonly manager: WorkspaceManager;
   private session: WorkspaceSession | null = null;
@@ -74,7 +75,9 @@ export class BackendApp {
   /** Réouverture du démarrage annoncée (`prepareReopen`) et pas encore terminée (revue NOUVEAU-C-5). */
   private reopening = false;
 
-  constructor(readonly opts: BackendAppOptions) {
+  constructor(options: BackendAppOptions) {
+    const { secrets, ...opts } = options;
+    this.opts = opts;
     this.settings = new AppSettingsStore(opts.settingsDir);
     this.modules = opts.modules ?? BACKEND_MODULES;
     this.manager = new WorkspaceManager({
@@ -82,10 +85,14 @@ export class BackendApp {
       modules: this.modules,
       ...(opts.clock ? { clock: opts.clock } : {}),
     });
-    this.secrets = opts.secrets ?? new MemorySecretStore();
-    const ctx: ModuleContext = { app: this, requireSession: () => this.requireSession() };
-    for (const m of this.modules) if (m.createHandlers) this.dispatcher.register(m.createHandlers(ctx));
-    this.dispatcher.setGuards(this.modules.flatMap((m) => (m.guardApi ? [m.guardApi(ctx)] : [])));
+    // Coffre complet gardé dans cette seule fermeture : aucun champ ni aucune API ne l'expose ; chaque module reçoit son
+    // propre contexte avec une vue limitée à ses clés `<id>/…` (revue du moment A du 2026-09-28, NOUVEAU-KLMN-10).
+    const store = secrets ?? new MemorySecretStore();
+    const contexts = new Map<BackendModule, ModuleContext>(
+      this.modules.map((m) => [m, { app: this, requireSession: () => this.requireSession(), secrets: scopedSecrets(store, m.id) }]),
+    );
+    for (const m of this.modules) if (m.createHandlers) this.dispatcher.register(m.createHandlers(contexts.get(m)!));
+    this.dispatcher.setGuards(this.modules.flatMap((m) => (m.guardApi ? [m.guardApi(contexts.get(m)!)] : [])));
   }
 
   /* ------------------------------------------------------------ API */

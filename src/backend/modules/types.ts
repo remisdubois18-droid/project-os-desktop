@@ -9,6 +9,7 @@ import type { MethodDefinition } from '../../core/contracts/method';
 import type { Migration } from '../db/migrations';
 import type { Db } from '../db/sqlite';
 import type { BackendApp } from '../app/backend-app';
+import type { SecretStore } from '../app/secrets';
 import type { WorkspaceSession } from '../workspace/session';
 
 export type HandlerFn = (params: never) => unknown;
@@ -42,11 +43,19 @@ export type BeforeMigrateStep = Pick<WorkspaceOpening, 'phase' | 'detail' | 'don
  * des paramètres, avant le gestionnaire. Doit être rapide (lecture seule).
  */
 export type ApiGuard = (call: { method: string; params: unknown }) => void | Promise<void>;
+// Les appels imbriqués d'un module vers l'API (`ctx.app.call`) passent aussi par ces contrôles, sans marque
+// « interne » : un module qui agit pour le compte courant n'obtient pas plus de droits que lui (revue NOUVEAU-KLMN-11).
 
 export interface ModuleContext {
   app: BackendApp;
   /** Session de l'espace ouvert ; lève WORKSPACE_NOT_OPEN sinon. */
   requireSession(): WorkspaceSession;
+  /**
+   * Coffre des secrets du poste, **vue propre au module** : seules les clés `<id du module>/…` sont lisibles ou
+   * modifiables (`FORBIDDEN` sinon). Chaque module reçoit son propre contexte ; le coffre complet n'est exposé par
+   * aucune API (revue du moment A du 2026-09-28, NOUVEAU-KLMN-10).
+   */
+  secrets: SecretStore;
 }
 
 export interface BackendModule {

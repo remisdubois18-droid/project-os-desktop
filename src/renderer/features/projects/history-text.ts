@@ -34,6 +34,8 @@ const MODULE_LABELS: Record<string, string> = {
   finance: 'budget et charge',
   portfolio: 'portefeuille',
   imports: 'import',
+  access: 'comptes et droits',
+  providers: 'fournisseurs',
 };
 export function actionLabel(ev: HistoryEvent): string {
   if (ACTION_LABELS[ev.action]) return ACTION_LABELS[ev.action]!;

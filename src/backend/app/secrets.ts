@@ -3,13 +3,18 @@
  * jetons et mots de passe d'application des fournisseurs, connecteurs et, plus tard, points de synchronisation.
  * Jamais dans un espace de travail, une sauvegarde, un export ni le dépôt : le coffre appartient à l'utilisateur du
  * poste (dossier des réglages). Contrat partagé tenu par la coordination (pré-câblage des chantiers K, M, N du
- * 2026-09-28) ; les modules l'utilisent par `ctx.app.secrets`, avec une clé préfixée par leur identifiant
- * (`providers/openai`, `connectors/<connexion>`).
+ * 2026-09-28). Chaque module n'y accède que par **sa** vue, reçue dans son contexte (`ctx.secrets`), limitée aux clés
+ * `<id du module>/…` (`providers/openai`, `connectors/<connexion>`) ; le coffre complet n'est conservé ni exposé par
+ * l'application. Limite : les modules du backend sont du code du produit, relu, dans un même processus ; ce cloisonnement
+ * évite les erreurs et les accès croisés par l'API, il n'isole pas un code hostile. Le code d'une extension, lui,
+ * s'exécute hors de ce processus (isolation par le système, RC-02) et n'atteint jamais le coffre.
  *
  * Le chiffrement est fourni par le processus principal (Electron `safeStorage` : protection des données de Windows,
- * trousseau de macOS, trousseau libsecret sous Linux) ; le backend ne voit jamais la clé de chiffrement. Sans
- * chiffrement disponible sur le poste, un secret n'est **jamais** écrit en clair : l'écriture est refusée avec un
- * message explicite.
+ * trousseau de macOS, trousseau libsecret ou KWallet sous Linux) ; le backend ne voit jamais la clé de chiffrement.
+ * Sans chiffrement réel disponible sur le poste, un secret n'est **jamais** écrit : l'écriture est refusée avec un
+ * message explicite. Sous Linux, le repli « texte simple » d'Electron (`basic_text`, clé connue) ne compte pas comme
+ * un chiffrement (`safeStorageCipher`). Un coffre illisible ou d'une version inconnue n'est jamais réécrit : rien
+ * n'est perdu (revue du moment A du 2026-09-28, NOUVEAU-KLMN-10).
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -69,6 +74,54 @@ export interface SecretCipher {
   decrypt(encrypted: Buffer): string;
 }
 
+/**
+ * Chiffrement du poste à partir de l'objet `safeStorage` d'Electron (passé par le processus principal, type
+ * structurel pour rester testable sans Electron). Sous Linux, un stockage `basic_text` (ou inconnu) n'est pas un
+ * chiffrement : indisponible.
+ */
+export function safeStorageCipher(
+  api: {
+    isEncryptionAvailable(): boolean;
+    encryptString(plain: string): Buffer;
+    decryptString(encrypted: Buffer): string;
+    getSelectedStorageBackend?(): string;
+  },
+  platform: string,
+): SecretCipher {
+  return {
+    available: () => {
+      if (!api.isEncryptionAvailable()) return false;
+      if (platform !== 'linux') return true;
+      const backend = api.getSelectedStorageBackend?.() ?? 'unknown';
+      return backend !== 'basic_text' && backend !== 'unknown';
+    },
+    encrypt: (plain) => api.encryptString(plain),
+    decrypt: (encrypted) => api.decryptString(encrypted),
+  };
+}
+
+/**
+ * Vue d'un coffre limitée aux clés d'un module (`<module>/…`) : un module ne lit ni n'écrit les secrets d'un autre.
+ */
+export function scopedSecrets(store: SecretStore, moduleId: string): SecretStore {
+  const prefix = `${moduleId}/`;
+  const own = (key: string) => {
+    assertSecretKey(key);
+    if (!key.startsWith(prefix)) throw new PosError('FORBIDDEN', `Le module « ${moduleId} » n’a accès qu’à ses propres secrets (${prefix}…).`, { key });
+    return key;
+  };
+  return {
+    available: () => store.available(),
+    set: (key, value) => store.set(own(key), value),
+    get: (key) => store.get(own(key)),
+    delete: (key) => store.delete(own(key)),
+    keys: (sub = '') => store.keys(prefix + sub),
+  };
+}
+
+const unreadable = (file: string) =>
+  new PosError('INTERNAL', 'Le coffre des secrets du poste est illisible ou d’une version inconnue : il n’a pas été modifié et aucun secret n’a été perdu.', { file });
+
 const unavailable = () =>
   new PosError(
     'UNSUPPORTED',
@@ -91,13 +144,19 @@ export class FileSecretStore implements SecretStore {
 
   private load(): Record<string, string> {
     if (!existsSync(this.file)) return {};
+    let raw: { version?: unknown; secrets?: unknown } | null;
     try {
-      const raw = JSON.parse(readFileSync(this.file, 'utf8')) as { version?: unknown; secrets?: unknown };
-      if (raw.version !== 1 || !raw.secrets || typeof raw.secrets !== 'object') return {};
-      return Object.fromEntries(Object.entries(raw.secrets as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === 'string'));
+      raw = JSON.parse(readFileSync(this.file, 'utf8')) as { version?: unknown; secrets?: unknown };
     } catch {
-      throw new PosError('INTERNAL', 'Le coffre des secrets du poste est illisible : aucun secret n’a été modifié.', { file: this.file });
+      throw unreadable(this.file);
     }
+    // Version inconnue ou forme inattendue : jamais lu comme vide (une écriture effacerait les secrets existants).
+    if (raw === null || typeof raw !== 'object' || raw.version !== 1 || !raw.secrets || typeof raw.secrets !== 'object' || Array.isArray(raw.secrets)) {
+      throw unreadable(this.file);
+    }
+    const entries = Object.entries(raw.secrets as Record<string, unknown>);
+    if (entries.some(([, v]) => typeof v !== 'string')) throw unreadable(this.file);
+    return Object.fromEntries(entries) as Record<string, string>;
   }
 
   private save(secrets: Record<string, string>): void {

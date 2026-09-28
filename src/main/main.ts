@@ -6,7 +6,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, type MenuItemCo
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp } from '../backend/app/backend-app';
-import { FileSecretStore } from '../backend/app/secrets';
+import { FileSecretStore, safeStorageCipher } from '../backend/app/secrets';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
 import { createShellHandlers } from './shell-handlers';
 
@@ -143,12 +143,9 @@ if (!app.requestSingleInstanceLock()) {
       desktop: true,
       defaultWorkspacesDir: process.env.PROJECT_OS_WORKSPACES_DIR ?? join(app.getPath('documents'), APP_NAME),
       defaultUserName: safeUserName(),
-      // Coffre des secrets du poste, chiffré par le système (jamais en clair ; refus si indisponible).
-      secrets: new FileSecretStore(join(app.getPath('userData'), 'secrets.json'), {
-        available: () => safeStorage.isEncryptionAvailable(),
-        encrypt: (plain) => safeStorage.encryptString(plain),
-        decrypt: (encrypted) => safeStorage.decryptString(encrypted),
-      }),
+      // Coffre des secrets du poste, chiffré par le système (jamais en clair ; refus si indisponible, y compris le
+      // repli « texte simple » de Linux).
+      secrets: new FileSecretStore(join(app.getPath('userData'), 'secrets.json'), safeStorageCipher(safeStorage, process.platform)),
     });
     const b = backend;
     b.registerHandlers(

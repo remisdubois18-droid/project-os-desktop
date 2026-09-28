@@ -2,18 +2,26 @@
 
 - **Branche** : `claude/chantier-l-formats` (créée depuis `origin/claude/cool-curie-c6snmd`)
 - **UC** : UC-23 à UC-28 pour les formats (« Administrateur : importer et gérer des modèles documentaires » ;
-  génération, ouverture, versions, divergences), dans le module Documents
+  génération, ouverture, versions, divergences), dans le module Documents ; UC-40 pour la partie « documents »
+  (adaptateurs de formats, convertisseurs facultatifs) ; UC-06 pour la seule provenance « import » acceptée par
+  `documents.importFile` (contrat utilisé par l'import)
 - **Décisions du propriétaire** : R-02 (`REP-20260927-2150-R-02`, précisé par `-2203-R-02` : importer, prévisualiser,
   générer, exporter ; pas d'édition directe ; matrice format × opération × fidélité ; **aucun format couvert sans
   test**), **R-20** (`REP-20260928-0615-R-20` : inventaire validé, produits hors suites inclus, adaptateurs et corpus
   à poursuivre), R-16 (modèles génériques, sans appartenance, métadonnées identifiantes retirées de la copie).
+  Résolution RC-03 (catalogue des capacités, voir « Principes »).
 - **Conception de référence** : `docs/conception/FORMATS.md` (définitions §2, matrice §3, approche §4, lots §5).
 - **Dépend de** (lecture seule) : utilitaire ZIP partagé `src/backend/util/zip.ts` (`TECH.zip`, lecture et écriture
   en mémoire comprises), chemins d'archive `src/core/domain/archive-paths.ts`, conversion texte → valeur
   `src/core/domain/values.ts`, historique, dialogues natifs (`shell.*`).
 - **Responsable** au registre (transfert du chantier D, clos, et des lignes COORD du module Documents) : lignes
   `UC23.*`, `UC24.correspondances`, `UC25.generation`, `UC26.ouverture-editeur`, `UC27.versions-recherche`,
-  `UC27.signal-hors-module`, `UC28.divergences`, `UC23.formats-suites`.
+  `UC27.signal-hors-module`, `UC28.divergences`, `UC23.formats-suites`, `UC06.provenance-documents` (paramètre
+  `origin` de `documents.importFile`, utilisé par l'import), `UC40.fournisseurs-documents` (adaptateurs de formats,
+  convertisseurs facultatifs), `TECH.xml`.
+- **Dettes connues reprises** : chevauchements acceptés CH-30 et CH-32 (affichage de l'origine « extension » et
+  règle d'import d'un modèle à contenu actif, ajoutés par la coordination dans les fichiers du module) : les
+  conserver ; toute extension est un nouveau constat.
 
 ## Principes (confirmés par le propriétaire)
 
@@ -27,6 +35,25 @@
   explicite (règle d'EC-31, à étendre à chaque famille).
 - Aucune dépendance obligatoire ; toute bibliothèque ou tout convertisseur est **facultatif** et sa licence est
   évaluée avant adoption (`DEPENDENCIES.md` par demande au coordinateur).
+- **Capacités de vos méthodes d'API (RC-03)** : le catalogue des permissions se déduit automatiquement de toutes les
+  méthodes de `API_PARAM_SCHEMAS` ; vous ne déclarez rien ailleurs. Sans précision, une méthode relève de la règle par
+  défaut (portée « espace », traitée comme une écriture). Pour une portée plus fine (projet, objet), faites une
+  demande au coordinateur ; n'écrivez jamais dans `src/core/access/**` (chantier K).
+- **Matrice et formats hors du module Documents** (revue du moment A, NOUVEAU-KLMN-3) : L possède le **type de
+  déclaration**, l'inventaire des formats, le banc, le générateur et `docs/formats/**`, et déclare les formats du
+  module Documents. Les formats traités ailleurs (XLSX et CSV de l'import et du journal : coordination ; tableur
+  d'échange, CSV et ICS des connecteurs : chantier M) sont déclarés **par leur module, dans ses propres fichiers**,
+  avec le type publié par L, après l'intégration de FMT-0. La **liste agrégée** est un fichier de L
+  (`src/core/formats/declarations.ts`, nom proposé ; L peut le renommer en l'écrivant dans sa fiche) : un module qui
+  publie ses déclarations le signale à la coordination, qui transmet la demande à L (ou, si L est clos, ajoute
+  elle-même la ligne d'import à l'intégration, ajout consigné). Tant qu'un module n'a pas déclaré ses formats, leurs lignes restent « non
+  déclaré par son module » (responsable nommé), **jamais « couvert »**. La matrice commitée est **régénérée par qui
+  intègre** (la coordination au moment C) : aucune autre branche ne modifie `docs/formats/**`.
+- **Fichiers partagés** : `src/core/documents/xml.ts` est aussi utilisé par l'import (`src/core/imports/xlsx.ts`,
+  coordination) et les connecteurs (`src/core/connectors/xlsx-sheet.ts`, chantier M) — ligne `TECH.xml` du registre :
+  modifications **additives** seulement ; leurs tests (`imports.test.ts`, `xlsx-sheet.test.ts`) sont rejoués au moment
+  C. Les fixtures `tests/fixtures/documents/**` servent aussi aux tests de N et de la coordination : ajouts
+  seulement, aucune modification d'un fichier existant sans demande.
 
 ## Mission 1
 
@@ -68,9 +95,10 @@ appartient au module Connecteurs (chantier M) : un besoin partagé est une deman
 - `src/backend/modules/documents/**` (transfert ; migrations `documents.NNNN_nom`, les migrations intégrées restent
   figées)
 - `src/renderer/features/documents/**` (transfert)
-- `tests/unit/documents*.test.ts`, `tests/unit/content-review.test.ts`, `tests/unit/formats*.test.ts`,
-  `tests/integration/documents*.test.ts`, `tests/integration/formats*.test.ts`, `tests/e2e/documents*.spec.ts`,
-  `tests/e2e/document-active-content.spec.ts`, `tests/e2e/formats*.spec.ts`, `tests/fixtures/formats/**`
+- `tests/unit/documents*.test.ts`, `tests/unit/content-review.test.ts`, `tests/unit/active-content.test.ts`,
+  `tests/unit/formats*.test.ts`, `tests/integration/documents*.test.ts`, `tests/integration/formats*.test.ts`,
+  `tests/e2e/documents*.spec.ts`, `tests/e2e/document-active-content.spec.ts`, `tests/e2e/formats*.spec.ts`,
+  `tests/fixtures/formats/**`, `tests/fixtures/documents/**` (ajouts seulement, voir « Fichiers partagés »)
 - `docs/formats/**` (matrice générée)
 - `docs/chantiers/L-formats.md`
 

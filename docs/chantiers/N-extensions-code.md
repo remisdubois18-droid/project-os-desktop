@@ -14,11 +14,15 @@
   (https://nodejs.org/api/permissions.html) ; sans environnement isolé vérifié, échec explicite, aucun repli.
 - **Conception de référence** : `docs/conception/EXTENSIONS_CODE.md` (§3, §3.1, §3.2, plan de vérification §4, lots
   §5).
-- **Dépend de** (lecture seule) : API interne, services du noyau, coffre des secrets du poste (que le code
-  d'extension ne doit **jamais** atteindre), processus principal Electron et ses réglages de sécurité
-  (`src/main/main.ts`, `docs/ARCHITECTURE.md` §7).
+- **Dépend de** (lecture seule) : API interne et crochet de contrôle d'accès `guardApi` (les appels imbriqués
+  `ctx.app.call` y passent, sans marque « interne »), services du noyau, coffre des secrets du poste (que le code
+  d'extension ne doit **jamais** atteindre ; le module Extensions ne reçoit dans son contexte qu'une vue
+  `ctx.secrets` limitée aux clés `extensions/…`), processus principal Electron et ses réglages de sécurité (`src/main/main.ts`,
+  `docs/ARCHITECTURE.md` §7).
 - **Responsable** au registre : `UC38.extensions` (transfert du chantier I, clos, module maintenu par COORD depuis) et
   `UC38.extensions-code`.
+- **Dettes connues reprises** : chevauchements acceptés CH-27, CH-28 (homonymies sans doublon) et CH-34 (table des
+  statuts de méthode étendue par le module Extensions à partir de la table commune) : les conserver.
 
 ## Principes (confirmés ; exigences de sécurité non négociables)
 
@@ -32,10 +36,22 @@
   code **échoue explicitement** ; jamais d'exécution dans le processus principal ni dans un processus Node ordinaire.
   Les extensions déclaratives existantes restent utilisables partout.
 - **Courtier de capacités** : seul canal ; chaque appel vérifié contre les permissions accordées et tracé ; aucune API
-  ambiante.
+  ambiante. Ses **lectures passent par le dispatcher** (`ctx.app.call`), pour que le contrôle d'accès du compte
+  (chantier K) s'applique aussi ; l'accord des permissions de l'extension reste à N. Pas de second modèle de portée :
+  celui de K (`src/core/access/**`) sera repris pour l'octroi par rôles (lot X3).
 - **Signature = identité et intégrité**, jamais une autorisation ; isolation et permissions restent vérifiées.
 - Écritures (lot X3, hors de cette mission) : par le noyau et les droits du compte ; propositions validées pour les
   seules sorties d'IA (RC-01).
+
+- **Capacités des méthodes `extensions.*` (RC-03)** : le catalogue des permissions se déduit de toutes les méthodes
+  d'API ; vous ne déclarez rien ailleurs ; une portée plus fine est une demande au coordinateur ; jamais d'écriture
+  dans `src/core/access/**` (chantier K).
+- **Environnement de test du Cloud** (revue du moment A, NOUVEAU-KLMN-6) : le harnais e2e lance Electron avec
+  `--no-sandbox` sous Linux (`tests/e2e/app.ts`) et le conteneur s'exécute en root ; le bac à sable Chromium y est donc
+  désactivé. Dans cet environnement, le résultat attendu d'une exécution d'extension à code est l'**échec explicite**
+  (RC-02 corrigée), et c'est ce qu'un test y vérifie. Le parcours positif n'est attendu que là où l'isolation est
+  vérifiée (recette Windows, ou environnement de test où le bac à sable est réellement actif, par exemple un
+  utilisateur non root) ; toute modification du harnais est une demande au coordinateur.
 
 ## Mission 1 (X1 puis X2)
 
@@ -72,6 +88,19 @@ Tout autre fichier est en lecture seule, en particulier `src/main/main.ts`, `src
 `src/backend/app/secrets.ts`, `docs/conception/EXTENSIONS_CODE.md`, `DEPENDENCIES.md` et le Studio (l'origine
 « extension » affichée au Studio reste à COORD, ligne `UC38.origine-visible`).
 
+**Point connu à reprendre dans vos fichiers** (contre-revue du moment A) : `currentTemplates()`
+(`src/backend/modules/extensions/service.ts`) rattrape toute erreur ; depuis que les appels imbriqués passent par le
+contrôle d'accès, un refus `FORBIDDEN` de `documents.listTemplates` y serait affiché comme « modèle absent ». Ne
+rattraper que l'absence réelle (module Documents indisponible) et laisser remonter un refus.
+
+**Demandes prévisibles** (NOUVEAU-KLMN-13), à écrire dans « Demandes au coordinateur » dès que le besoin est précis :
+branchement de l'hôte isolé dans le processus principal (`src/main/main.ts`) et dans l'application
+(`src/backend/app/backend-app.ts`, par exemple une option d'injection comme le coffre des secrets) ; règles de
+frontières (`scripts/check-boundaries.mjs` : le processus principal n'accepte aujourd'hui que `electron`, `node:*` et
+`zod`, et un module backend ne peut pas importer `src/main`) ; construction (`vite.config.mts`, `package.json`,
+`electron-builder.yml`) ; dépendance nouvelle (`DEPENDENCIES.md`, revue de licence) ; harnais e2e
+(`tests/e2e/app.ts`). En attendant la réponse, avancez sur l'ADR et le code isolé de vos fichiers.
+
 ## Résultats attendus
 
 1. ADR proposées complètes (isolation par plateforme et limites, courtier, permissions, manifeste, signature).
@@ -87,7 +116,8 @@ Tout autre fichier est en lecture seule, en particulier `src/main/main.ts`, `src
   en rafale ; révocation pendant l'exécution et rejeu d'appels ou de jetons antérieurs ; paquet altéré, signature
   invalide, extension non signée sans consentement → **chaque tentative échoue**, rien ne sort, tentative tracée.
 - Intégration : installation, accord, exécution en lecture, désactivation ; extension déclarative inchangée.
-- e2e : installation d'une extension à code signée, accord, résultat affiché, révocation.
+- e2e : installation d'une extension à code signée, accord, puis — là où l'isolation est vérifiée — résultat
+  affiché et révocation ; dans le Cloud (`--no-sandbox`, root), échec explicite affiché, aucun résultat produit.
 - `npm run verify` et `npm run licenses` verts. Ce qui n'est vérifiable que sous Windows est écrit comme non vérifié.
 
 ## Demandes au coordinateur

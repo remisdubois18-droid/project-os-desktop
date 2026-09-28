@@ -57,6 +57,8 @@ const MODULE_ACTION_LABELS: Record<string, string> = {
   portfolio: 'Portefeuille',
   imports: 'Import',
   extensions: 'Extension',
+  access: 'Comptes et droits',
+  providers: 'Fournisseurs',
 };
 
 function actionText(action: string): string {

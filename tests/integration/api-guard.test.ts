@@ -9,6 +9,7 @@ import { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
 import { PosError } from '../../src/core/contracts/errors';
+import { EXT_ID, buildExtension } from '../fixtures/extensions/builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -53,12 +54,35 @@ describe('contrôle d’accès des appels d’API (crochet guardApi)', () => {
   });
 
   it('panne d’un contrôle : l’appel est refusé (INTERNAL), le gestionnaire n’est pas exécuté', async () => {
+    // Même un message qui ressemble à une erreur de contrainte (« UNIQUE ») reste une panne du contrôle : INTERNAL.
     const app = appWith(() => (call) => {
-      if (call.method === 'projects.create') throw new Error('base des permissions illisible');
+      if (call.method === 'projects.create') throw new Error('UNIQUE constraint failed: base des permissions illisible');
     });
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
-    await expect(app.call('projects.create', { name: 'P', methodKey: 'builtin.simple' })).rejects.toMatchObject({ code: 'INTERNAL' });
+    await expect(app.call('projects.create', { name: 'P', methodKey: 'builtin.simple' })).rejects.toMatchObject({
+      code: 'INTERNAL',
+      message: 'Le contrôle des droits a échoué : l’opération est refusée.',
+    });
     expect(await app.call('projects.list')).toEqual([]);
+  });
+
+  it('les appels imbriqués d’un module (ctx.app.call) passent aussi par les contrôles, sans marque « interne »', async () => {
+    const seen: string[] = [];
+    let refuseMethodsList = false;
+    const app = appWith(() => (call) => {
+      seen.push(call.method);
+      if (refuseMethodsList && call.method === 'methods.list') throw new PosError('FORBIDDEN', 'Permission manquante : lire les méthodes.');
+    });
+    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    const path = buildExtension(join(env.root, 'ext.posext'));
+    const inspection = await app.call('extensions.inspect', { path });
+    await app.call('extensions.install', { path, checksum: inspection.checksum });
+    seen.length = 0;
+    await app.call('extensions.get', { id: EXT_ID });
+    // `extensions.get` lit les méthodes installées par l'API : cet appel imbriqué est contrôlé comme les autres.
+    expect(seen).toEqual(['extensions.get', 'methods.list', 'documents.listTemplates']);
+    refuseMethodsList = true;
+    await expect(app.call('extensions.get', { id: EXT_ID })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 
   it('contrôle asynchrone attendu ; sans module qui fournit un contrôle, rien ne change', async () => {

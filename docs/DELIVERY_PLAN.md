@@ -104,10 +104,13 @@ Les réponses du 2026-09-28 autorisent la poursuite du développement correspond
 
 | Chantier | Lots de la première mission | Contrats et fichiers | Dépendances |
 |---|---|---|---|
-| K — Collaboration | C1 (comptes, catalogue des capacités, rôles, préréglages, contrats ; ADR de synchronisation), puis C2 (contrôle effectif, écrans, audit) | contrat partagé « capacités et permissions » (responsable : K) ; module `accounts` | aucune pour C1 ; les autres chantiers déclarent leurs capacités par ce contrat quand il est publié |
-| L — Formats | FMT-0 (corpus, banc de la matrice, adaptateurs déclarant opérations et fidélité), puis FMT-1 | noyau des formats (`src/core/formats/**`), adaptateurs ; `DocumentFormatAdapter` reste au module documents (demande croisée si besoin) | aucune |
-| M — Fournisseurs | P1 (contrats de capacités, registre, coffre des secrets, politique des écritures), puis P2 (serveurs simulés, premiers connecteurs standards) et P5 (assistants) | module `providers` ; réutilise le moteur des connecteurs par fichiers (demande croisée au responsable) | écritures par permission : contrat de K quand il est publié |
+| K — Collaboration | C1 (comptes, catalogue des capacités, rôles, préréglages, contrats ; ADR de synchronisation), puis C2 (contrôle effectif, écrans, audit) | contrat `access.*` et précisions des capacités `src/core/access/**` (responsable : K) ; module `access` | aucune pour C1 ; le catalogue des capacités se déduit des méthodes de tous les modules, sans déclaration par les autres chantiers (RC-03) |
+| L — Formats | FMT-0 (corpus, banc de la matrice, adaptateurs déclarant opérations et fidélité), puis FMT-1 | noyau des formats (`src/core/formats/**`), adaptateurs ; module Documents repris (dont `DocumentFormatAdapter`) | aucune |
+| M — Fournisseurs | P1 (contrats de capacités, registre, usage du coffre des secrets de la coordination, politique des écritures), puis P2 (serveurs simulés, premiers connecteurs standards) et P5 (assistants) | module `providers` et module Connecteurs (repris du chantier J, clos) ; vue du coffre des secrets reçue par chaque module (`ctx.secrets`, coffre tenu par la coordination) | écritures par permission : contrôle de K quand il est intégré ; application par politique selon la règle 5 alignée (RC-04) |
 | N — Extensions exécutables | X1 (ADR du bac à sable et du courtier, permissions, manifeste étendu, signature), puis X2 (interpréteur isolé, courtier en lecture, journal) | module `extensions` (reprise du périmètre de I, clos) | X3 : contrat de K |
+
+Revue indépendante du moment A (2026-09-28) : verdict « chevauchement à résoudre », constats NOUVEAU-KLMN-1 à 14
+traités avant le lancement (`chantiers/controle/revue-2026-09-28-moment-A-KLMN.md`, RC-03, RC-04).
 
 Ces lignes sont une **organisation proposée par la coordination** (choix techniques réversibles, sans validation
 supplémentaire du propriétaire). Elles deviennent effectives après le contrôle des chevauchements et la revue
