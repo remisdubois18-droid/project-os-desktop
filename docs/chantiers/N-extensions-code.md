@@ -503,6 +503,10 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-28T16:00Z — LIV-20260928-1605-N reçu (mission 2 intégrée, relance 2 de la mission 2)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` = `8b5107d` fusionnée. `extensions.0003_x3` figée (ne plus la
+  modifier). Reste à faire : M2R1-N-1 à M2R1-N-5, test instable E6.
+
 ### 2026-09-28T14:20Z — complément LIV-20260928-1410-N fait
 - Reçu à 14:12Z ; `origin/claude/cool-curie-c6snmd` = `fe12dcf` fusionnée (branche de L non fusionnée). Voir
   « Complément LIV-20260928-1410-N » en fin de fiche.
