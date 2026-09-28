@@ -43,6 +43,15 @@ export const ACTION_LABELS: Record<string, string> = {
   'backup.restored_as_copy': 'Restauration comme copie',
   'data.exported': 'Export des données',
   lock_taken_over: 'Reprise de l’espace',
+  // Fournisseurs et connecteurs (demande M-1).
+  tested: 'Test de connexion',
+  enabled: 'Activation',
+  disabled: 'Désactivation',
+  key_set: 'Clé enregistrée',
+  key_cleared: 'Clé retirée',
+  secret_set: 'Secret enregistré',
+  secret_cleared: 'Secret retiré',
+  policy_set: 'Politique d’écriture',
 };
 
 /** Actions propres à un module (`meetings.agenda_added`) : libellé du module, le détail est dans le résumé. */
@@ -81,6 +90,13 @@ const KIND_LABELS: Record<string, string> = {
   extension: 'Extension',
   connector: 'Connecteur',
   connector_sync: 'Synchronisation de connecteur',
+  // Comptes et droits (demande K-1), fournisseurs et assistants (demande M-1).
+  access_account: 'Compte',
+  access_role: 'Rôle',
+  access_assignment: 'Attribution',
+  access_denial: 'Refus d’accès',
+  provider: 'Fournisseur',
+  provider_run: 'Envoi à un assistant',
 };
 
 function fieldLabel(field: string): string {

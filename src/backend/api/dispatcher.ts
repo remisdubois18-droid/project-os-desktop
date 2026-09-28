@@ -5,7 +5,7 @@
  */
 import { API_PARAM_SCHEMAS, type ApiResponse } from '../../core/contracts/api';
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
-import type { ApiGuard, HandlerFn, HandlerTable } from '../modules/types';
+import type { ApiGuard, ApiResultFilter, HandlerFn, HandlerTable } from '../modules/types';
 
 export function toErrorData(e: unknown): PosErrorData {
   if (PosError.is(e)) return e.toData();
@@ -22,6 +22,7 @@ export function toErrorData(e: unknown): PosErrorData {
 export class ApiDispatcher {
   private readonly handlers = new Map<string, HandlerFn>();
   private guards: ApiGuard[] = [];
+  private resultFilters: ApiResultFilter[] = [];
 
   /**
    * Contrôles d'accès appelés avant chaque gestionnaire, après la validation des paramètres (point d'application des
@@ -30,6 +31,15 @@ export class ApiDispatcher {
    */
   setGuards(guards: ApiGuard[]): void {
     this.guards = [...guards];
+  }
+
+  /**
+   * Filtres des résultats selon les droits (demande K-4), appelés dans l'ordre après chaque gestionnaire réussi. Un
+   * refus (`PosError`) est rendu tel quel ; toute autre erreur refuse l'appel (`INTERNAL`) : jamais de résultat non
+   * filtré sur une panne.
+   */
+  setResultFilters(filters: ApiResultFilter[]): void {
+    this.resultFilters = [...filters];
   }
 
   register(table: HandlerTable, opts: { override?: boolean } = {}): void {
@@ -71,13 +81,23 @@ export class ApiDispatcher {
         return { ok: false, error: { code: 'INTERNAL', message: 'Le contrôle des droits a échoué : l’opération est refusée.', details: { message: e instanceof Error ? e.message : String(e) } } };
       }
     }
+    let data: unknown;
     try {
-      const data = await (handler as (p: unknown) => unknown)(parsed.data);
-      return { ok: true, data: data === undefined ? null : data };
+      data = await (handler as (p: unknown) => unknown)(parsed.data);
     } catch (e) {
       const error = toErrorData(e);
       if (error.code === 'INTERNAL') console.error(`[api] ${method}`, e);
       return { ok: false, error };
     }
+    for (const filter of this.resultFilters) {
+      try {
+        data = await filter({ method, params: parsed.data }, data);
+      } catch (e) {
+        if (PosError.is(e)) return { ok: false, error: e.toData() };
+        console.error(`[api] filtrage des droits ${method}`, e);
+        return { ok: false, error: { code: 'INTERNAL', message: 'Le contrôle des droits a échoué : l’opération est refusée.', details: { message: e instanceof Error ? e.message : String(e) } } };
+      }
+    }
+    return { ok: true, data: data === undefined ? null : data };
   }
 }
