@@ -3,7 +3,7 @@
  * permissions, format de signature — et sonde de l'isolation du processus principal (lecture de `/proc` simulée).
  */
 import { generateKeyPairSync } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { signExtensionManifest, verifyExtensionSignature } from '../../src/backend/modules/extensions/signature';
 import * as extensionsCore from '../../src/core/extensions';
 import { capabilityPermission, checkArchive, formatFingerprint, parseManifest, parseSignatureFile } from '../../src/core/extensions';
@@ -143,5 +143,221 @@ describe('sonde de l’isolation (processus principal)', () => {
     expect(report('win32', windowsChecks({ sandboxed: false, integrityLevel: 'medium' })).verified).toBe(false);
     expect(report('win32', windowsChecks(undefined)).verified).toBe(false);
     expect(report('win32', []).verified).toBe(false);
+  });
+});
+
+describe('classification des adresses résolues (network.hosts, fichier unique)', () => {
+  it('publique, locale, interdite ; IPv4 incorporée dans IPv6 ; illisible refusée', async () => {
+    const { classifyAddress, addressRefusal } = await import('../../src/core/extensions/addresses');
+    const cases: [string, string | null][] = [
+      ['93.184.216.34', 'public'],
+      ['127.0.0.1', 'loopback'],
+      ['10.1.2.3', 'private'],
+      ['172.16.0.1', 'private'],
+      ['172.32.0.1', 'public'],
+      ['192.168.1.1', 'private'],
+      ['169.254.169.254', 'link_local'],
+      ['100.64.0.1', 'shared'],
+      ['0.0.0.0', 'forbidden'],
+      ['224.0.0.1', 'forbidden'],
+      ['255.255.255.255', 'forbidden'],
+      ['::1', 'loopback'],
+      ['::', 'forbidden'],
+      ['fd12:3456::1', 'private'],
+      ['fe80::1%eth0', 'link_local'],
+      ['::ffff:10.0.0.1', 'private'],
+      ['::ffff:169.254.169.254', 'link_local'],
+      ['64:ff9b::7f00:1', 'loopback'],
+      ['2002:0a00:0001::1', 'private'],
+      ['2606:4700:4700::1111', 'public'],
+      ['[::1]', 'loopback'],
+      ['example.org', null],
+      ['1.2.3', null],
+    ];
+    for (const [a, c] of cases) expect(classifyAddress(a), a).toBe(c);
+    // M2-N-7 : formes qui portent une IPv4 locale, préfixes propres au réseau et tunnels : jamais « public ».
+    const m2n7: [string, string][] = [
+      ['::ffff:0:7f00:1', 'loopback'], // IPv4 traduite (RFC 2765)
+      ['::ffff:0:10.0.0.1', 'private'],
+      ['::ffff:0:a9fe:a9fe', 'link_local'],
+      ['64:ff9b::a9fe:a9fe', 'link_local'], // NAT64 bien connu (RFC 6052)
+      ['64:ff9b:1::7f00:1', 'loopback'], // NAT64 à usage local (RFC 8215)
+      ['64:ff9b:1::5db8:d822', 'private'], // IPv4 publique portée par un préfixe local : jamais publique
+      ['2001:0:4136:e378:8000:63bf:3fff:fdd2', 'forbidden'], // Teredo (RFC 4380)
+      ['fec0::1', 'private'], // site local obsolète (RFC 3879)
+      ['feff::1', 'private'],
+    ];
+    for (const [a, c] of m2n7) expect(classifyAddress(a), a).toBe(c);
+    expect(addressRefusal('::ffff:0:7f00:1', false)).toContain('boucle locale');
+    expect(addressRefusal('2001:0:4136:e378:8000:63bf:3fff:fdd2', true)).toContain('non joignable');
+    // Limite : 2001:db8 reste « documentation », 2001:4860 (hors Teredo) reste public.
+    expect(classifyAddress('2001:4860:4860::8888')).toBe('public');
+    expect(addressRefusal('93.184.216.34', false)).toBeNull();
+    expect(addressRefusal('10.0.0.1', false)).toContain('adresse privée');
+    expect(addressRefusal('10.0.0.1', true)).toBeNull();
+    expect(addressRefusal('0.0.0.0', true)).toContain('non joignable');
+    expect(addressRefusal('pas-une-adresse', true)).toContain('illisible');
+  });
+});
+
+describe('plan d’installation : parties illisibles d’un modèle (L-5)', () => {
+  it('affichées en « attention », la remarque qui les répète est écartée', async () => {
+    const { buildInstallPlan } = await import('../../src/core/extensions/plan');
+    const manifest = parseManifest(
+      JSON.stringify({
+        format: 'project-os/extension',
+        formatVersion: 1,
+        id: 'exemple.modele',
+        name: 'Modèle',
+        version: '1.0.0',
+        compatibility: { minAppVersion: '0.0.0', formats: {} },
+        contributions: [{ id: 'modele-1', kind: 'template', file: 'templates/m.odt', sha256: SHA, name: 'Fiche' }],
+      }),
+    ).manifest;
+    const plan = buildInstallPlan({
+      manifest,
+      installed: null,
+      methods: [],
+      templates: [
+        {
+          contributionId: 'modele-1',
+          readError: null,
+          existingTemplateId: null,
+          inspection: {
+            slots: 1,
+            problems: [],
+            identifying: [],
+            remarks: [{ code: 'unreadable_part' as never, message: 'Partie illisible : Basic/m.xml' }],
+            unreadable: [{ part: 'Basic/m.xml', reason: 'XML mal formé', metadata: false }],
+          },
+        },
+      ],
+    });
+    const codes = plan.findings.map((f) => f.code);
+    expect(codes).toContain('template_unreadable');
+    expect(codes).not.toContain('template_notice');
+    expect(plan.findings.find((f) => f.code === 'template_unreadable')!.message).toContain('Basic/m.xml (XML mal formé)');
+    expect(plan.contributions[0]!.action).toBe('add');
+  });
+
+  it('partie illisible qui peut porter des métadonnées : constat BLOQUANT, contribution refusée (M2-N-3)', async () => {
+    const { buildInstallPlan } = await import('../../src/core/extensions/plan');
+    const manifest = parseManifest(
+      JSON.stringify({
+        format: 'project-os/extension',
+        formatVersion: 1,
+        id: 'exemple.modele',
+        name: 'Modèle',
+        version: '1.0.0',
+        compatibility: { minAppVersion: '0.0.0', formats: {} },
+        contributions: [{ id: 'modele-1', kind: 'template', file: 'templates/m.odt', sha256: SHA, name: 'Fiche' }],
+      }),
+    ).manifest;
+    const plan = buildInstallPlan({
+      manifest,
+      installed: null,
+      methods: [],
+      templates: [
+        {
+          contributionId: 'modele-1',
+          readError: null,
+          existingTemplateId: null,
+          inspection: { slots: 1, problems: [], identifying: [], unreadable: [{ part: 'meta.xml', reason: 'XML mal formé', metadata: true }] },
+        },
+      ],
+    });
+    const f = plan.findings.find((x) => x.code === 'template_unreadable_metadata')!;
+    expect(f.severity).toBe('blocking');
+    expect(f.message).toContain('Retrait des métadonnées identifiantes impossible');
+    expect(f.message).toContain('la partie meta.xml est illisible (XML mal formé)');
+    expect(plan.contributions[0]!.action).toBe('refused');
+  });
+});
+
+describe('durée maximale suspendue pendant l’attente d’une personne (M2-N-4)', () => {
+  it('attente non comptée, calcul compté pendant la pause, reprise, mesure absente : aucune suspension', async () => {
+    const { PausableDeadline } = await import('../../src/main/extension-host/deadline');
+    vi.useFakeTimers();
+    try {
+      let now = 0;
+      let cpu: number | null = 0;
+      let expired = 0;
+      const d = new PausableDeadline(10_000, () => expired++, () => cpu, () => now, 250);
+      d.start();
+      now = 4_000;
+      vi.advanceTimersByTime(4_000);
+      const resume = d.pause();
+      // 30 s d'attente sans calcul : rien n'expire.
+      now = 34_000;
+      vi.advanceTimersByTime(30_000);
+      expect(expired).toBe(0);
+      expect(d.remainingMs()).toBe(6_000);
+      // 1 s de calcul pendant la pause : décompté.
+      cpu = 1;
+      resume();
+      resume(); // sans effet au second appel
+      expect(d.remainingMs()).toBe(5_000);
+      now += 4_999;
+      vi.advanceTimersByTime(4_999);
+      expect(expired).toBe(0);
+      vi.advanceTimersByTime(2);
+      expect(expired).toBe(1);
+
+      // Calcul sans fin pendant la pause : expire au bout du budget de calcul, même sans reprise.
+      now = 0;
+      cpu = 0;
+      expired = 0;
+      const e = new PausableDeadline(10_000, () => expired++, () => cpu, () => now, 250);
+      e.start();
+      e.pause();
+      cpu = 9.9;
+      vi.advanceTimersByTime(250);
+      expect(expired).toBe(0);
+      cpu = 10.1;
+      vi.advanceTimersByTime(250);
+      expect(expired).toBe(1);
+
+      // Calcul non mesurable : la pause n'a aucun effet (jamais d'exécution non bornée).
+      expired = 0;
+      const f = new PausableDeadline(10_000, () => expired++, () => null, () => 0, 250);
+      f.start();
+      f.pause();
+      vi.advanceTimersByTime(10_001);
+      expect(expired).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+type TemplateFacts = import('../../src/core/extensions/plan').TemplateFacts;
+
+describe('plan d’installation : contenu actif signalé par L, quel que soit le format (LIV-20260928-1410-N)', () => {
+  // Suffixes admis sur cet assemblage (les classeurs et présentations de L arrivent avec sa mission 2) : la décision du
+  // plan ne dépend pas du format, seulement de ce que signale l'inspection.
+  it('liste `activeContent` ou seule remarque `active_content` : constat bloquant, contribution refusée', async () => {
+    const { buildInstallPlan } = await import('../../src/core/extensions/plan');
+    const cases: [string, NonNullable<TemplateFacts['inspection']>][] = [
+      ['templates/p.odt', { slots: 0, problems: [], identifying: [], activeContent: ['action « programme » sur une diapositive'] }],
+      ['templates/c.docx', { slots: 0, problems: [], identifying: [], remarks: [{ code: 'active_content' as never, message: 'Contenu actif : lien DDE dans une feuille' }] }],
+    ];
+    for (const [file, inspection] of cases) {
+      const manifest = parseManifest(
+        JSON.stringify({
+          format: 'project-os/extension',
+          formatVersion: 1,
+          id: 'exemple.modele',
+          name: 'Modèle',
+          version: '1.0.0',
+          compatibility: { minAppVersion: '0.0.0', formats: {} },
+          contributions: [{ id: 'modele-1', kind: 'template', file, sha256: SHA, name: 'Modèle' }],
+        }),
+      ).manifest;
+      const plan = buildInstallPlan({ manifest, installed: null, methods: [], templates: [{ contributionId: 'modele-1', readError: null, existingTemplateId: null, inspection }] });
+      const f = plan.findings.find((x) => x.code === 'template_active_content');
+      expect(f?.severity, file).toBe('blocking');
+      expect(plan.contributions[0]!.action, file).toBe('refused');
+      expect(plan.findings.map((x) => x.code), file).not.toContain('template_notice');
+    }
   });
 });

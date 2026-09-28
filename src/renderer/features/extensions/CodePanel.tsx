@@ -10,6 +10,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { isUnscopedPermission } from '../../../core/extensions/permissions';
 import { RUN_OUTCOME_LABELS, RUN_OUTCOME_TONES } from './labels';
 
 const refreshOn = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'extension');
@@ -41,7 +42,20 @@ export function toScope(d: ScopeDraft): AccessScope | null {
 }
 
 /** Choix explicite de la portée : tout l'espace, un projet, un type d'objet (d'un projet ou de tous), un objet. */
-export function ScopeFields({ idPrefix, projects, value, onChange }: { idPrefix: string; projects: ProjectSummary[]; value: ScopeDraft; onChange: (d: ScopeDraft) => void }) {
+export function ScopeFields({
+  idPrefix,
+  projects,
+  value,
+  onChange,
+  allowObject = true,
+}: {
+  idPrefix: string;
+  projects: ProjectSummary[];
+  value: ScopeDraft;
+  onChange: (d: ScopeDraft) => void;
+  /** Faux pour une proposition de création (elle ne vise pas un objet existant). */
+  allowObject?: boolean;
+}) {
   return (
     <div className="extension-scope">
       <FormField label="Portée" htmlFor={`${idPrefix}-kind`}>
@@ -49,7 +63,7 @@ export function ScopeFields({ idPrefix, projects, value, onChange }: { idPrefix:
           <option value="">— Choisir la portée —</option>
           <option value="project">Un projet (fiche et objets)</option>
           <option value="type">Un type d’objet</option>
-          <option value="object">Un objet</option>
+          {allowObject && <option value="object">Un objet</option>}
           <option value="workspace">Tout l’espace</option>
         </select>
       </FormField>
@@ -79,12 +93,101 @@ export function ScopeFields({ idPrefix, projects, value, onChange }: { idPrefix:
   );
 }
 
+/** Accord en cours de saisie : portée (permissions à portée de données) ou hôtes (`network.hosts`). */
+export interface GrantDraft {
+  scope: ScopeDraft;
+  hosts: string[];
+  /** Origines (déclarées « hôte local ») pour lesquelles l'accès au réseau local est accordé explicitement. */
+  localHosts: string[];
+}
+
+export const EMPTY_GRANT: GrantDraft = { scope: EMPTY_SCOPE, hosts: [], localHosts: [] };
+
+/** Accord à envoyer, ou `null` tant qu'il est incomplet (aucune portée ni aucun hôte par défaut). */
+export function toGrant(permission: string, d: GrantDraft): { permission: string; scope: AccessScope; hosts?: { origin: string; local: boolean }[] } | null {
+  if (permission === 'network.hosts') {
+    return d.hosts.length ? { permission, scope: { kind: 'workspace' }, hosts: d.hosts.map((origin) => ({ origin, local: d.localHosts.includes(origin) })) } : null;
+  }
+  if (isUnscopedPermission(permission)) return { permission, scope: { kind: 'workspace' } };
+  const scope = toScope(d.scope);
+  if (!scope || (permission === 'data.write' && scope.kind === 'object')) return null;
+  return { permission, scope };
+}
+
+/** En mode équipe : les accords valent pour tout l'espace, donc pour tous ses postes (D2-9). */
+export function TeamGrantNotice() {
+  const status = useQuery(() => call('access.status'), []);
+  if (!status.data?.team) return null;
+  return <p className="small text-warning">Accord valable pour tous les postes de l’espace (l’accord propre à un poste n’existe pas encore).</p>;
+}
+
+/** Champs d'un accord selon la permission : portée, hôtes déclarés, ou rien (fichier choisi). */
+export function GrantFields({
+  idPrefix,
+  permission,
+  projects,
+  declaredHosts,
+  value,
+  onChange,
+}: {
+  idPrefix: string;
+  permission: string;
+  projects: ProjectSummary[];
+  declaredHosts: { origin: string; local: boolean }[];
+  value: GrantDraft;
+  onChange: (d: GrantDraft) => void;
+}) {
+  if (permission === 'network.hosts') {
+    return (
+      <fieldset className="extension-scope" aria-label="Hôtes accordés">
+        <legend className="small">Hôtes joints (HTTPS seulement ; aucun identifiant de l’application n’est transmis)</legend>
+        {declaredHosts.map((h) => (
+          <div key={h.origin} className="extension-host">
+            <label>
+              <input
+                type="checkbox"
+                checked={value.hosts.includes(h.origin)}
+                onChange={(e) =>
+                  onChange({
+                    ...value,
+                    hosts: e.target.checked ? [...value.hosts, h.origin] : value.hosts.filter((x) => x !== h.origin),
+                    localHosts: e.target.checked ? value.localHosts : value.localHosts.filter((x) => x !== h.origin),
+                  })
+                }
+              />{' '}
+              {h.origin}
+              {h.local && <span className="text-warning"> — déclaré hôte local (poste ou réseau local)</span>}
+            </label>
+            {h.local && (
+              // Accès au réseau local : accord distinct et explicite (M2-N-1), jamais coché par défaut.
+              <label className="small extension-host-local">
+                <input
+                  type="checkbox"
+                  disabled={!value.hosts.includes(h.origin)}
+                  checked={value.localHosts.includes(h.origin)}
+                  onChange={(e) => onChange({ ...value, localHosts: e.target.checked ? [...value.localHosts, h.origin] : value.localHosts.filter((x) => x !== h.origin) })}
+                />{' '}
+                Accorder l’accès au réseau local pour {h.origin}
+              </label>
+            )}
+          </div>
+        ))}
+      </fieldset>
+    );
+  }
+  if (isUnscopedPermission(permission)) {
+    return <p className="small muted">Aucune donnée de l’espace n’est ouverte : chaque fichier est choisi par vous, dans le dialogue du système, au moment de l’exécution.</p>;
+  }
+  return <ScopeFields idPrefix={idPrefix} projects={projects} value={value.scope} onChange={(scope) => onChange({ ...value, scope })} allowObject={permission !== 'data.write'} />;
+}
+
 function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permission: string; onClose: () => void }) {
   const toast = useToast();
   const projects = useQuery(() => call('projects.list'), []);
-  const [draft, setDraft] = useState<ScopeDraft>(EMPTY_SCOPE);
+  const [draft, setDraft] = useState<GrantDraft>(EMPTY_GRANT);
   const [error, setError] = useState<ApiError | null>(null);
-  const scope = toScope(draft);
+  const grant = toGrant(permission, draft);
+  const declared = ext.versions.find((v) => v.version === ext.version)?.manifest.network?.hosts ?? [];
   return (
     <Modal
       title={`Accorder « ${permission} » à « ${ext.name} »`}
@@ -94,12 +197,12 @@ function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permi
           <Button onClick={onClose}>Annuler</Button>
           <Button
             variant="primary"
-            disabled={!scope}
+            disabled={!grant}
             onClick={async () => {
-              if (!scope) return;
+              if (!grant) return;
               setError(null);
               try {
-                await call('extensions.grant', { id: ext.id, grant: { permission, scope } });
+                await call('extensions.grant', { id: ext.id, grant });
                 toast.success('Permission accordée');
                 onClose();
               } catch (e) {
@@ -114,7 +217,8 @@ function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permi
     >
       <ErrorBanner error={error} />
       <p>L’accord est tracé et peut être retiré à tout moment ; le retrait arrête aussitôt une exécution en cours.</p>
-      <ScopeFields idPrefix="grant" projects={projects.data ?? []} value={draft} onChange={setDraft} />
+      <TeamGrantNotice />
+      <GrantFields idPrefix="grant" permission={permission} projects={projects.data ?? []} declaredHosts={declared} value={draft} onChange={setDraft} />
     </Modal>
   );
 }
@@ -181,7 +285,10 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
               {ext.grants.map((g) => (
                 <tr key={g.id}>
                   <td>{g.permission}</td>
-                  <td>{g.scopeText}</td>
+                  <td>
+                    {g.scopeText}
+                    {g.hosts && <div className="small">Hôtes : {g.hosts.map((h) => (h.local ? `${h.origin} (local)` : h.origin)).join(', ')}</div>}
+                  </td>
                   <td className="small">
                     {formatDateTime(g.grantedAt)} par {g.grantedBy}
                     {g.revokedAt && (

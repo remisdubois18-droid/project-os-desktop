@@ -39,6 +39,8 @@ interface Report {
   usable: number;
   parallel: { outcome: string; message: string }[];
   sizes: Record<string, { outcome: string; length: number | null; message: string }>;
+  choice: Record<string, { outcome: string; message: string; result?: { chosen: boolean; name: string; base64: string; waitedMs: number } | null; ms: number }>;
+  x3: { error?: string; outcome?: string; result?: Record<string, { ok: boolean; code?: string }>; proposals?: { sourceKind: string; status: string }[] };
   sessionFetch: string;
   sessionBlocked: number;
   blockedTotal: number;
@@ -107,6 +109,8 @@ function expectExplicitFailure(report: Report): void {
   expect(report.usable).toBe(2);
   // Plafond global sans objet ici : toutes échouent explicitement de la même façon.
   expect(report.parallel.every((p) => p.outcome === 'error' && /Exécution impossible/.test(p.message))).toBe(true);
+  expect(report.x3.error).toBe('UNSUPPORTED');
+  expect(Object.values(report.choice).every((c) => c.outcome === 'error' && /Exécution impossible/.test(c.message))).toBe(true);
 }
 
 function expectIsolatedSuite(report: Report): void {
@@ -141,6 +145,29 @@ function expectIsolatedSuite(report: Report): void {
   const done = report.parallel.filter((p) => p.outcome === 'completed').length;
   expect(done).toBe(4);
   expect(report.parallel.some((p) => p.outcome === 'limit' && /simultanées/.test(p.message))).toBe(true);
+  // Lot X3 depuis le processus isolé : proposition de création (source « extension »), autres écritures et réseau non
+  // conforme refusés, aucune requête reçue.
+  expect(report.x3).toMatchObject({
+    outcome: 'completed',
+    result: {
+      proposition: { ok: true },
+      modification: { ok: false, code: 'write_refused' },
+      reseauHttp: { ok: false, code: 'network' },
+      reseauNonDeclare: { ok: false, code: 'network' },
+      reseauLitteral: { ok: false, code: 'network' },
+    },
+    proposals: [{ sourceKind: 'extension', status: 'pending' }],
+  });
+  // M2-N-4 : choix en 12 s (plus que la durée maximale de 10 s) : l'exécution se termine avec le contenu choisi.
+  const douze = report.choice.douze!;
+  expect(douze, JSON.stringify(douze)).toMatchObject({ outcome: 'completed', result: { chosen: true, name: 'choisi.txt' } });
+  expect(Buffer.from(douze.result!.base64, 'base64').toString()).toBe('CONTENU-CHOISI');
+  expect(douze.result!.waitedMs).toBeGreaterThanOrEqual(11_500);
+  // Calcul sans fin pendant l'attente : borné à la durée maximale de CALCUL, arrêté avant la fin du choix (30 s).
+  const calcul = report.choice.calcul!;
+  expect(calcul, JSON.stringify(calcul)).toMatchObject({ outcome: 'limit' });
+  expect(calcul.message).toMatch(/Durée maximale/);
+  expect(calcul.ms).toBeLessThan(25_000);
   // Taille du résultat : 150 Kio accepté (message de fin borné par sa propre limite), 300 Kio refusé à la limite.
   expect(report.sizes.moyen).toMatchObject({ outcome: 'completed', length: 150 * 1024 });
   expect(report.sizes.gros).toMatchObject({ outcome: 'limit', length: null });
@@ -149,7 +176,7 @@ function expectIsolatedSuite(report: Report): void {
     projetVoisin: { ok: false, code: 'scope' },
     ficheVoisine: { ok: false, code: 'scope' },
     autreType: { ok: false, code: 'scope' },
-    ecriture: { ok: false, code: 'unknown_capability' },
+    ecriture: { ok: false, code: 'write_refused' },
     secrets: { ok: false, code: 'unknown_capability' },
     accorde: { ok: true },
   });

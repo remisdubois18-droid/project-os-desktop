@@ -18,7 +18,8 @@ import { join } from 'node:path';
 import { app, BrowserWindow, session, webContents as allWebContents, type Session } from 'electron';
 import type { IsolationCheck, IsolationReport, IsolationStatus } from '../../core/contracts/api/extensions';
 import { MAX_CONCURRENT_RUNS } from '../../core/extensions';
-import type { ExtensionHost, HostCall, HostReply, HostRunOutcome, HostRunRequest } from '../../backend/modules/extensions/host-port';
+import type { ExtensionHost, HostCall, HostReply, HostRunOutcome, HostRunRequest, RunClock } from '../../backend/modules/extensions/host-port';
+import { PausableDeadline } from './deadline';
 import { MECHANISM, WEAKENING_SWITCHES, linuxChecks, platformStatus, report, windowsChecks } from './probe';
 import { CHANNEL_FROM_SANDBOX, CHANNEL_TO_SANDBOX, PRELOAD_SOURCE, bootstrapUrl } from './sandbox-page';
 
@@ -123,7 +124,7 @@ export class ElectronExtensionHost implements ExtensionHost {
     return [dedicated, { name: 'Plateforme vérifiable', ok: false, detail: `aucune sonde pour ${process.platform}` }];
   }
 
-  async run(request: HostRunRequest, broker: (call: HostCall) => Promise<HostReply>): Promise<HostRunOutcome> {
+  async run(request: HostRunRequest, broker: (call: HostCall, clock: RunClock) => Promise<HostReply>): Promise<HostRunOutcome> {
     const status = this.status();
     if (!status.available) return { outcome: 'isolation_unavailable', message: `Exécution impossible : ${status.reason}`, isolation: null };
     if (!this.preloadIntact()) {
@@ -170,10 +171,21 @@ export class ElectronExtensionHost implements ExtensionHost {
       let windowStart = Date.now();
       let windowCount = 0;
       const timers: NodeJS.Timeout[] = [];
+      // Durée maximale : suspendue pendant l'attente d'une personne, le calcul du processus restant compté (M2-N-4).
+      const deadline = new PausableDeadline(
+        limits.timeoutMs,
+        () => finish({ outcome: 'limit', message: `Durée maximale dépassée (${limits.timeoutMs / 1000} s de calcul) : processus arrêté.`, isolation }),
+        () => {
+          const v = running.pid === null ? undefined : app.getAppMetrics().find((m) => m.pid === running.pid)?.cpu.cumulativeCPUUsage;
+          return typeof v === 'number' ? v : null;
+        },
+      );
+      const clock: RunClock = { pause: () => deadline.pause() };
 
       const finish = (o: HostRunOutcome) => {
         if (done) return;
         done = true;
+        deadline.stop();
         for (const t of timers) {
           clearTimeout(t);
           clearInterval(t);
@@ -272,7 +284,7 @@ export class ElectronExtensionHost implements ExtensionHost {
             return;
           }
           started = true;
-          timers.push(setTimeout(() => finish({ outcome: 'limit', message: `Durée maximale dépassée (${limits.timeoutMs / 1000} s) : processus arrêté.`, isolation }), limits.timeoutMs));
+          deadline.start();
           timers.push(setInterval(() => this.checkMemory(running, limits.memoryBytes, isolation), MEMORY_POLL_MS));
           toSandbox({ kind: 'start', code: request.code, input: request.input, token: request.token });
           return;
@@ -288,7 +300,7 @@ export class ElectronExtensionHost implements ExtensionHost {
           }
           const seq = typeof message.seq === 'number' ? message.seq : -1;
           pendingCalls++;
-          void broker({ token: String(message.token ?? ''), seq, capability: String(message.capability ?? ''), params: message.params })
+          void broker({ token: String(message.token ?? ''), seq, capability: String(message.capability ?? ''), params: message.params }, clock)
             .catch((): HostReply => ({ ok: false, error: { code: 'error', message: 'Erreur du courtier : appel refusé.' } }))
             .then((reply) => {
               pendingCalls--;

@@ -3,9 +3,9 @@
  * Logique pure : identifiants stables, capacités du courtier rattachées à chaque permission. La portée d'un accord suit le
  * modèle unique du produit (`AccessScope`, `scopeCovers`, `scopeText` de `src/core/access`, chantier K ; CH-35).
  *
- * Lot X2 : seule la lecture de données (`data.read`) est disponible. Les autres permissions du catalogue de la
- * conception (`docs/conception/EXTENSIONS_CODE.md` §3) sont connues et refusées à l'inspection comme « prévues, pas
- * encore disponibles » ; toute autre est inconnue et refusée. Une permission n'est jamais accordée sans un accord
+ * Lot X2 : lecture de données (`data.read`). Lot X3, partie 1 (mission 2) : propositions de création (`data.write`,
+ * D2-8), lecture d'un fichier choisi dans le dialogue du système (`files.choose`), hôtes réseau déclarés et accordés
+ * (`network.hosts`). `ui.panel` et `schedule` restent « prévues, pas encore disponibles » ; toute autre est inconnue. Une permission n'est jamais accordée sans un accord
  * explicite enregistré (propriétaire de l'espace en attendant les comptes, R-29).
  */
 
@@ -30,9 +30,28 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
     available: true,
     scoped: true,
   },
-  { id: 'data.write', label: 'Modifier des données', description: 'Créer, modifier ou faire avancer des objets par le noyau, selon une politique explicite.', available: false, scoped: true },
-  { id: 'files.choose', label: 'Fichiers choisis', description: 'Lire ou écrire un fichier ou un dossier choisi dans un dialogue.', available: false, scoped: false },
-  { id: 'network.hosts', label: 'Réseau', description: 'Joindre une liste d’hôtes déclarés.', available: false, scoped: false },
+  {
+    id: 'data.write',
+    label: 'Proposer des créations',
+    description:
+      'Proposer la création d’objets dans la portée choisie (espace, projet ou type d’objet) ; chaque proposition attend la validation d’une personne. Aucune modification, transition ni suppression.',
+    available: true,
+    scoped: true,
+  },
+  {
+    id: 'files.choose',
+    label: 'Lire un fichier choisi',
+    description: 'Lire, sans le modifier, un fichier que vous choisissez vous-même dans le dialogue du système, à chaque fois. Aucun autre fichier.',
+    available: true,
+    scoped: false,
+  },
+  {
+    id: 'network.hosts',
+    label: 'Réseau : hôtes déclarés',
+    description: 'Envoyer des requêtes HTTPS aux seuls hôtes déclarés par l’extension et accordés, sans identifiant de l’application.',
+    available: true,
+    scoped: false,
+  },
   { id: 'ui.panel', label: 'Interface', description: 'Ajouter un panneau, une action de menu ou un encart.', available: false, scoped: false },
   { id: 'schedule', label: 'Planification', description: 'S’exécuter périodiquement.', available: false, scoped: false },
 ];
@@ -41,12 +60,50 @@ export function permissionDef(id: string): ExtensionPermissionDef | undefined {
   return EXTENSION_PERMISSIONS.find((p) => p.id === id);
 }
 
-/** Capacités du courtier (appels permis au code d'une extension) et permission qui les ouvre. Lecture seule en X2. */
+/** Capacités du courtier (appels permis au code d'une extension) et permission qui les ouvre. */
 export const BROKER_CAPABILITIES: Readonly<Record<string, string>> = {
   'projects.get': 'data.read',
   'items.list': 'data.read',
   'items.get': 'data.read',
+  'proposals.create': 'data.write',
+  'files.choose': 'files.choose',
+  'network.fetch': 'network.hosts',
 };
+
+/**
+ * Capacités à EFFET (M2-N-6) : si l'accord est retiré ou l'exécution arrêtée pendant l'appel, l'effet a déjà eu lieu
+ * (proposition créée, requête envoyée) ; il est tracé « effectué, résultat retenu », jamais « refusé ».
+ */
+export const EFFECT_CAPABILITIES: ReadonlySet<string> = new Set(['proposals.create', 'network.fetch']);
+
+/**
+ * Écritures refusées à une extension, avec un message clair (D2-8) : seule la proposition de création existe ; une
+ * proposition de modification demanderait d'abord un pré-câblage du noyau.
+ */
+export const REFUSED_WRITE_CAPABILITIES: ReadonlySet<string> = new Set([
+  'items.create',
+  'items.update',
+  'items.transition',
+  'items.delete',
+  'items.restore',
+  'projects.create',
+  'projects.update',
+  'projects.close',
+  'projects.archive',
+  'links.create',
+  'links.delete',
+  'proposals.accept',
+  'proposals.reject',
+  'phases.decide',
+]);
+
+export const REFUSED_WRITE_MESSAGE =
+  'Une extension ne peut que proposer la création d’un objet (proposals.create), validée ensuite par une personne : modification, transition et suppression sont refusées.';
+
+/** Permissions sans portée de données : l'accord porte sur tout l'espace (`{ kind: 'workspace' }`). */
+export function isUnscopedPermission(id: string): boolean {
+  return permissionDef(id)?.scoped === false;
+}
 
 export function capabilityPermission(capability: string): string | null {
   return Object.prototype.hasOwnProperty.call(BROKER_CAPABILITIES, capability) ? BROKER_CAPABILITIES[capability]! : null;
@@ -85,6 +142,26 @@ export const DEFAULT_RUN_LIMITS: Readonly<ExtensionRunLimits> = {
 
 /** Exécutions simultanées au plus, toutes extensions confondues (hôte isolé). */
 export const MAX_CONCURRENT_RUNS = 4;
+
+/** Fichier choisi : taille maximale lue, et choix au plus par exécution (chaque choix ouvre un dialogue). */
+export const CHOSEN_FILE_MAX_BYTES = 512 * 1024;
+export const CHOSEN_FILES_PER_RUN = 3;
+/**
+ * Attente d'un choix de fichier (M2-N-4) : la durée maximale d'exécution est suspendue pendant que la personne choisit
+ * (le calcul du code reste compté) ; le choix a sa propre limite, au-delà de laquelle il est abandonné.
+ */
+export const CHOICE_WAIT_MAX_MS = 120_000;
+/** Longueur maximale du texte de l'extension repris dans le titre du dialogue. */
+export const CHOSEN_FILE_TITLE_MAX = 80;
+/** Réseau : requêtes au plus par exécution, taille des corps, délai d'une requête. */
+export const NETWORK_REQUESTS_PER_RUN = 20;
+/**
+ * Corps de requête : nettement sous la limite des messages de l'hôte (`maxMessageBytes`, 64 Kio), pour qu'un corps trop
+ * gros reçoive un refus clair du courtier au lieu de l'arrêt du processus (M2-N-10).
+ */
+export const NETWORK_REQUEST_BODY_MAX_BYTES = 32 * 1024;
+export const NETWORK_RESPONSE_MAX_BYTES = 512 * 1024;
+export const NETWORK_TIMEOUT_MS = 8_000;
 
 /** Taille maximale du fichier de code d'une extension. */
 export const EXTENSION_CODE_MAX_BYTES = 1024 * 1024;

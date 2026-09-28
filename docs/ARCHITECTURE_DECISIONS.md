@@ -230,6 +230,12 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   la fenêtre principale et de l'application.
 - Limites : évasion par code natif non essayée (lot X4) ; bac à sable setuid non pris en charge par la sonde ;
   Windows : non vérifié.
+- Mise à jour du 2026-09-28 (mission 2 de N, ADR-N6, intégrée `27098fa`) : lot X3, partie 1 : écritures en propositions de
+  création par `proposals.create` (source « extension » fixée par le courtier ; aucune modification ni suppression) ;
+  `files.choose` par le dialogue du système (le code ne désigne aucun chemin ; pseudo-fichiers, espace ouvert et espaces
+  récents refusés) ; `network.hosts` : HTTPS, adresse résolue contrôlée à la connexion (`addresses.ts`, fichier unique),
+  aucun mandataire ni identifiant de l'application, réseau local seulement sur accord explicite par origine ; durée
+  d'exécution suspendue pendant le choix d'un fichier ; plafond des accords par la politique (`scopeContains` de K).
 
 ## ADR-0018 — Enregistrements et transcription selon R-31 (chantier M, ADR-M7 à M10)
 

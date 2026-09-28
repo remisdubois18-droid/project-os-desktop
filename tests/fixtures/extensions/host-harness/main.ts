@@ -131,6 +131,34 @@ async function main(): Promise<Record<string, unknown>> {
     (runs[name] as Record<string, unknown>).journal = activity.calls.map((c) => ({ capability: c.capability, allowed: c.allowed, code: c.code }));
     (runs[name] as Record<string, unknown>).outcomes = activity.runs.map((r) => r.outcome);
   }
+  // Lot X3 : proposition de création accordée, autres écritures et réseau non conforme refusés.
+  let x3: Record<string, unknown> = {};
+  {
+    const id = 'essai.ecriture';
+    const code = `input = Object.assign({}, input, ${JSON.stringify(witnesses)});\n${readFileSync(join(securityDir, 'ecriture.js'), 'utf8')}`;
+    const path = buildCodeExtension(join(root, 'ecriture.posext'), code, {
+      id,
+      name: 'Essai écriture',
+      permissions: ['data.write', 'network.hosts'],
+      network: { hosts: [{ url: 'https://api.exemple.org' }] },
+      sign: { key, publisher: 'Éditeur de test' },
+    });
+    const i = await backend.call('extensions.inspect', { path });
+    await backend.call('extensions.install', {
+      path,
+      checksum: i.checksum,
+      grants: [
+        { permission: 'data.write', scope: { kind: 'type', typeKey: 'action', projectId } },
+        { permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: ['https://api.exemple.org'] },
+      ],
+    });
+    try {
+      const r = await backend.call('extensions.run', { id, input: { projectId } });
+      x3 = { outcome: r.run.outcome, result: r.result, proposals: (await backend.call('proposals.list', { projectId })).map((p) => ({ sourceKind: p.sourceKind, status: p.status })) };
+    } catch (e) {
+      x3 = { error: PosError.is(e) ? e.code : 'EXCEPTION', message: (e as Error).message };
+    }
+  }
   // Taille du résultat (R1-N-7, R2-N-5) : 150 Kio accepté (au-delà de la limite des messages), 300 Kio refusé.
   const sizes: Record<string, { outcome: string; length: number | null; message: string }> = {};
   for (const [label, bytes] of [['moyen', 150 * 1024], ['gros', 300 * 1024]] as const) {
@@ -144,6 +172,34 @@ async function main(): Promise<Record<string, unknown>> {
       sizes[label] = { outcome: r.run.outcome, length: typeof r.result === 'string' ? r.result.length : null, message: r.run.message };
     } catch (e) {
       sizes[label] = { outcome: 'error', length: null, message: (e as Error).message };
+    }
+  }
+  // M2-N-4 : la durée maximale est suspendue pendant que la personne choisit (choix en 12 s), le calcul restant borné.
+  const chosenFile = join(root, 'choisi.txt');
+  writeFileSync(chosenFile, 'CONTENU-CHOISI');
+  let choiceDelayMs = 12_000;
+  backend.registerHandlers(
+    { 'shell.chooseFile': () => new Promise<string>((r) => setTimeout(() => r(chosenFile), choiceDelayMs)) },
+    { override: true },
+  );
+  const choice: Record<string, { outcome: string; message: string; result?: unknown; ms: number }> = {};
+  for (const [label, script, delay] of [['douze', 'choix.js', 12_000], ['calcul', 'choix-calcul.js', 30_000]] as const) {
+    choiceDelayMs = delay;
+    const id = `essai.choix_${label}`;
+    const path = buildCodeExtension(join(root, `choix-${label}.posext`), readFileSync(join(securityDir, script), 'utf8'), {
+      id,
+      name: `Choix ${label}`,
+      permissions: ['files.choose'],
+      sign: { key, publisher: 'Éditeur de test' },
+    });
+    const i = await backend.call('extensions.inspect', { path });
+    await backend.call('extensions.install', { path, checksum: i.checksum, grants: [{ permission: 'files.choose', scope: { kind: 'workspace' } }] });
+    const t0 = Date.now();
+    try {
+      const r = await backend.call('extensions.run', { id });
+      choice[label] = { outcome: r.run.outcome, message: r.run.message, result: r.result, ms: Date.now() - t0 };
+    } catch (e) {
+      choice[label] = { outcome: 'error', message: (e as Error).message, ms: Date.now() - t0 };
     }
   }
   // Plafond global : 5 extensions lancées en même temps, 4 exécutions simultanées au plus.
@@ -187,6 +243,8 @@ async function main(): Promise<Record<string, unknown>> {
     canaryUrl,
     parallel,
     sizes,
+    x3,
+    choice,
     sessionFetch,
     sessionBlocked,
     blockedTotal: host.blockedTotal(),

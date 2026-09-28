@@ -6,7 +6,8 @@
  * Archive (ZIP) :
  *   extension.json          manifeste (JSON indenté, lisible)
  *   methods/<nom>.json      packs « project-os/method-pack » v1
- *   templates/<nom>.docx    modèles documentaires génériques (aussi .dotx, .odt, .ott : ajout rétrocompatible, L-1)
+ *   templates/<nom>.<suffixe> modèles génériques (documents, et selon L classeurs et présentations) ; suffixes admis
+ *                           lus dans `templateExtensions()` de L, seule source : aucune liste n'est recopiée ici
  *
  * Une extension déclarative apporte du CONTENU : une contribution d'une autre nature, un fichier exécutable ou un
  * fichier non déclaré sont refusés avec une explication.
@@ -22,6 +23,7 @@ import {
   type ExtensionContributionKind,
   type ExtensionExecution,
   type ExtensionFinding,
+  type ExtensionNetwork,
   type ExtensionManifest,
 } from '../contracts/api/extensions';
 import { PosError } from '../contracts/errors';
@@ -29,6 +31,8 @@ import { METHOD_FORMAT, METHOD_FORMAT_VERSION, SEMVER_PATTERN } from '../contrac
 import { compareSemver } from '../domain/semver';
 import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION } from '../studio/pack';
 import { isSafeArchivePath } from '../domain/archive-paths';
+import { templateExtensions } from '../formats/matrix';
+import { checkEndpoint, originOf } from '../providers/endpoint';
 import { EXTENSION_CODE_API_VERSION, permissionDef } from './permissions';
 import { EXTENSION_SIGNATURE_FILE } from './signature';
 
@@ -53,7 +57,8 @@ export const KNOWN_FORMATS: Readonly<Record<string, number>> = {
 /** Dossier et suffixes de fichier attendus pour chaque nature de contribution. */
 export const CONTRIBUTION_FILES: Readonly<Record<ExtensionContributionKind, { dir: string; suffixes: string[] }>> = {
   method: { dir: 'methods/', suffixes: ['.json'] },
-  template: { dir: 'templates/', suffixes: ['.docx', '.dotx', '.odt', '.ott'] },
+  // Suffixes des modèles : ceux que le module Documents importe et produit (`templateExtensions()` de L, seule source).
+  template: { dir: 'templates/', suffixes: templateExtensions() },
 };
 
 /** Natures qui désignent du code : refusées avec une explication propre (R-17). */
@@ -65,7 +70,7 @@ const CODE_KINDS = new Set([
 /** Champs qui désignent du code à exécuter (manifeste ou contribution). */
 const CODE_FIELDS = new Set(['main', 'entry', 'entrypoint', 'script', 'scripts', 'code', 'command', 'commands', 'exec', 'run', 'hooks', 'activate', 'activationEvents', 'module', 'modules', 'binary', 'executable']);
 
-const MANIFEST_KEYS = new Set(['format', 'formatVersion', 'id', 'name', 'version', 'description', 'publisher', 'license', 'compatibility', 'permissions', 'contributions', 'createdAt', 'execution']);
+const MANIFEST_KEYS = new Set(['format', 'formatVersion', 'id', 'name', 'version', 'description', 'publisher', 'license', 'compatibility', 'permissions', 'contributions', 'createdAt', 'execution', 'network']);
 
 /** Fichier de code d'une extension : un seul, sous `code/`, suffixe `.js`, nom simple. */
 export const EXECUTION_ENTRY_PATTERN = /^code\/[a-z0-9][a-z0-9_.-]{0,80}\.js$/;
@@ -106,6 +111,7 @@ const RawManifestSchema = z.object({
   contributions: z.array(z.record(z.string(), z.unknown())).max(100),
   createdAt: text(64).nullable().optional(),
   execution: z.record(z.string(), z.unknown()).optional(),
+  network: z.record(z.string(), z.unknown()).optional(),
 });
 
 export interface ParsedManifest {
@@ -202,6 +208,13 @@ export function parseManifest(text: string): ParsedManifest {
   }
   const permissions = [...new Set((m.permissions ?? []).map((p) => p.trim()).filter((p) => p !== ''))];
   const execution = m.execution === undefined ? undefined : parseExecution(m.execution, findings);
+  const network = m.network === undefined ? undefined : parseNetwork(m.network, findings);
+  if (network && !permissions.includes('network.hosts')) {
+    findings.push(blocking('network', 'Le manifeste déclare des hôtes réseau sans demander la permission « network.hosts » : déclaration incohérente, l’extension est refusée.'));
+  }
+  if (permissions.includes('network.hosts') && m.execution !== undefined && m.network === undefined) {
+    findings.push(blocking('network', 'La permission « network.hosts » exige la liste des hôtes joints (champ « network.hosts » du manifeste).'));
+  }
   for (const p of permissions) {
     if (m.execution === undefined) {
       // Extension déclarative : aucune permission (règle inchangée).
@@ -300,8 +313,48 @@ export function parseManifest(text: string): ParsedManifest {
     contributions,
     createdAt: m.createdAt ?? null,
     ...(execution ? { execution } : {}),
+    ...(network ? { network } : {}),
   };
   return { manifest, findings };
+}
+
+/**
+ * Hôtes réseau déclarés (mission 2) : HTTPS seulement, sans identifiant, chemin, paramètre ni fragment ; origine
+ * normalisée par l'aide commune de M (`originOf` : nom international converti, port par défaut retiré). `local` : hôte
+ * du poste ou du réseau local, déclaré explicitement (sinon les adresses locales résolues sont refusées).
+ */
+function parseNetwork(raw: Record<string, unknown>, findings: ExtensionFinding[]): ExtensionNetwork | undefined {
+  const extra = Object.keys(raw).filter((k) => k !== 'hosts');
+  const list = Array.isArray(raw.hosts) ? raw.hosts : null;
+  if (extra.length > 0 || !list || list.length === 0 || list.length > 20) {
+    findings.push(blocking('network', 'Déclaration réseau invalide : « network » ne contient que « hosts », une liste de 1 à 20 hôtes.'));
+    return undefined;
+  }
+  const hosts: ExtensionNetwork['hosts'] = [];
+  for (const h of list) {
+    const entry = typeof h === 'object' && h !== null ? (h as Record<string, unknown>) : {};
+    const url = typeof entry.url === 'string' ? entry.url : '';
+    const unknownKeys = Object.keys(entry).filter((k) => k !== 'url' && k !== 'local');
+    const check = checkEndpoint(url);
+    let u: URL | null = null;
+    try {
+      u = new URL(url);
+    } catch {
+      u = null;
+    }
+    const problems = [...(check.ok ? [] : check.problems)];
+    if (u && u.protocol !== 'https:') problems.push('HTTPS seulement');
+    if (u && u.pathname !== '/') problems.push('origine seulement (sans chemin)');
+    if (unknownKeys.length > 0) problems.push(`champ(s) inconnu(s) : ${unknownKeys.join(', ')}`);
+    if (entry.local !== undefined && typeof entry.local !== 'boolean') problems.push('« local » vaut vrai ou faux');
+    const origin = originOf(url);
+    if (problems.length > 0 || !origin) {
+      findings.push(blocking('network', `Hôte déclaré invalide (« ${url.slice(0, 200)} ») : ${problems.join(' ; ') || 'adresse illisible'}.`));
+      continue;
+    }
+    if (!hosts.some((x) => x.origin === origin)) hosts.push({ origin, local: entry.local === true });
+  }
+  return { hosts };
 }
 
 /** Contrôle du champ `execution` ; `undefined` (et constat bloquant) s'il est invalide. */
