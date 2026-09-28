@@ -48,7 +48,7 @@ le 2026-09-28, `20772a3` ; régénération `npm run formats:matrice`, par qui in
 tests qui la prouvent. Ce §3 garde l'inventaire confirmé (R-02, R-20 : aucune extension retirée, le test
 `formats-matrix.test.ts` le vérifie) et reprend l'état des cases prouvées (report demandé par L-3). Les lignes des
 formats traités hors du module Documents (import, journal, connecteurs) sont déclarées par leur module (règle
-NOUVEAU-KLMN-3 ; écart EC-45 pour l'import et le journal, chantier M pour les connecteurs).
+NOUVEAU-KLMN-3 ; écart EC-45 pour l'import et le journal, chantier M pour les connecteurs). **Report L-4 (intégration de L, `04c80c2`)** : les imports `.mpp` (tâches), `.odb`, `.accdb` (tables) et `.vcf` (contacts) sont attribués à « Import de projets (coordination) » et restent « à faire » ; l'aperçu et l'export « XML de projet » d'un `.mpp` restent au module Documents (L) ; une case n'est « couverte » que si un test qui la prouve a réellement réussi (légende de `MATRICE.md`) ; contenu actif ODF détecté sur le XML analysé (relances 1 à 3 de L).
 
 ### 3.1 Traitement de texte
 

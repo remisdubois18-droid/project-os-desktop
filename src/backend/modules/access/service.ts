@@ -59,7 +59,7 @@ export const ACCESS_NOTICES: string[] = [
   'Limites de la délégation : une règle « @moi » accordée à un autre compte s’applique aux objets de ce compte ; un groupe ou une nature est contrôlé sur le catalogue du jour (une méthode précisée plus tard dans ce groupe sera accordée par le rôle).',
   'Écritures indirectes : pour un connecteur, un import, une extension ou un assistant, la permission de l’opération globale (par exemple « Appliquer une synchronisation » sur le projet) suffit ; les objets qu’elle écrit ne sont pas contrôlés un par un (contrôle objet par objet prévu : écart EC-44).',
   'Listes filtrées : projets (lisibles, ou avec une lecture limitée à un type ou un objet du projet), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée, et les dépendances d’un projet lisible, qui peuvent nommer des objets d’autres projets.',
-  'Fichiers (ouvrir, montrer dans le dossier, examiner, fichier source copié par une pièce jointe, un import, une nouvelle version ou un connecteur) : chemin réel dans le dossier de l’espace (règle commune) ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un modèle de document connu de l’historique est accordé par une lecture sur n’importe quelle portée ; un autre fichier de l’espace sans élément connu (base…) exige une lecture sur tout l’espace ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné ou copié. Limite : un chemin réseau vers le poste lui-même (\\\\localhost\\C$\\…) ou un lecteur substitué est vu hors de l’espace ; sous macOS, la casse n’est pas ignorée.',
+  'Fichiers (ouvrir, montrer dans le dossier, examiner, fichier source copié par une pièce jointe, un import, une nouvelle version ou un connecteur) : chemin réel dans le dossier de l’espace (règle commune) ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un modèle de document connu de l’historique est accordé par une lecture sur n’importe quelle portée ; un autre fichier de l’espace sans élément connu (base…) exige une lecture sur tout l’espace ; un fichier source copié doit être couvert par une lecture de l’élément dont il dépend ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné ou copié. Un refus ne nomme pas un projet que le compte ne touche par aucune permission. Limite : un chemin réseau vers le poste lui-même (\\\\localhost\\C$\\…) ou un lecteur substitué est vu hors de l’espace ; sous macOS, la casse n’est pas ignorée.',
   LIMIT_NOTICE,
 ];
 
@@ -284,17 +284,30 @@ export class AccessService {
     if (rule.status === 'always') return;
     const target = resolveCallTarget(rule.target, method, params, this.lookupWith(modules));
     const account = this.currentAccount(profile.id);
-    let decision = decide({ rule, target, account, state: this.load(), projectName: this.projectName });
+    // Revue R3-K-4, réponse K-10 (a) : un refus ne nomme un projet (ni ne donne son identifiant) que si une permission du
+    // compte touche ce projet ; sinon message neutre. La trace du refus garde le projet réel.
+    const visible = (id: string) => this.touchesProject(account, id);
+    const shownName = (id: string) => (visible(id) ? this.projectName(id) : '(projet non visible)');
+    let decision = decide({ rule, target, account, state: this.load(), projectName: shownName });
     let refusedTarget = target;
-    // Fichiers sources copiés par la méthode (relance 3, R2-K-5) : lus comme par « Ouvrir un fichier de l'espace » ; un
-    // fichier hors de l'espace (choisi dans la boîte de dialogue) reste permis.
+    // Fichiers sources copiés par la méthode (R2-K-5, R3-K-3, M2-K-1) : le fichier doit être couvert par une lecture de
+    // l'élément dont il dépend (selon son dossier : document, réunion, lot d'import, connexion) ou par « Ouvrir un fichier
+    // de l'espace » ; aucune autre lecture n'en tient lieu. Un fichier hors de l'espace (boîte de dialogue) reste permis.
     for (const param of decision.allowed ? (rule.sources ?? []) : []) {
       const path = paramAt(params, param);
       if (typeof path !== 'string' || this.lookup.relativeFile!(path) === null) continue;
       const fileTarget = resolveTarget({ kind: 'path', param: 'path', outside: 'workspace' }, { path }, this.lookup);
-      const read = decide({ rule: ACCESS_RULES.get('shell.openPath')!, target: fileTarget, account, state: this.load(), projectName: this.projectName });
-      if (!read.allowed) {
-        decision = { ...read, message: `Opération refusée : le fichier source (${param}) appartient à un élément que le compte ne peut pas lire. ${read.message}` };
+      const readable = fileReaders(this.lookup.relativeFile!(path)).some((m) =>
+        decide({ rule: ACCESS_RULES.get(m)!, target: fileTarget, account, state: this.load(), projectName: shownName }).allowed,
+      );
+      if (!readable) {
+        const where = fileTarget.projectId ? `le projet « ${shownName(fileTarget.projectId)} »` : 'l’espace (fichier sans élément connu : seule une lecture de tout l’espace le couvre)';
+        decision = {
+          allowed: false,
+          outcome: 'denied',
+          reasons: [],
+          message: `Opération refusée : le fichier source (${param}) dépend d’un élément que le compte${account ? ` « ${account.name} »` : ''} ne peut pas lire (${where}) : aucune de ses lectures ne le couvre.`,
+        };
         refusedTarget = fileTarget;
         break;
       }
@@ -302,12 +315,13 @@ export class AccessService {
     if (decision.allowed) return;
     const target_ = refusedTarget;
     this.recordDenial(rule, target_, account, decision.message);
+    const shown = !target_.projectId || visible(target_.projectId);
     throw new PosError('FORBIDDEN', decision.message, {
       capability: method,
       label: rule.label,
       account: account ? { id: account.id, name: account.name } : null,
-      projectId: target_.projectId,
-      ...(target_.objectId ? { objectId: target_.objectId } : {}),
+      projectId: shown ? target_.projectId : null,
+      ...(shown && target_.objectId ? { objectId: target_.objectId } : {}),
     });
   }
 
@@ -385,9 +399,31 @@ export class AccessService {
 
   /** Vrai si un nom figure exactement comme valeur (texte ou liste) d'un champ d'objet (valeurs de « @moi »). */
   private nameUsedInItems(name: string): boolean {
+    // Titre d'objet compris : une règle peut porter sur `title` (revue R3-K-5).
+    if (this.s.db.get('SELECT 1 AS x FROM items WHERE title = ? LIMIT 1', name)) return true;
     const quoted = JSON.stringify(name);
     const rows = this.s.db.all<{ fields: string }>('SELECT fields FROM items WHERE instr(fields, ?) > 0', quoted);
     return rows.some((r) => Object.values(JSON.parse(r.fields) as Record<string, unknown>).some((v) => v === name || (Array.isArray(v) && v.includes(name))));
+  }
+
+  /**
+   * Vrai si au moins une permission du compte (quelle qu'elle soit) touche ce projet : portée effective sur tout l'espace,
+   * sur ce projet, sur un type (de ce projet ou de tous) ou sur un objet de ce projet (K-10).
+   */
+  private touchesProject(account: AccessAccount | null, projectId: string): boolean {
+    if (!account || !account.active) return false;
+    return heldPermissions(this.load(), account.id).some((h) => {
+      switch (h.scope.kind) {
+        case 'workspace':
+          return true;
+        case 'project':
+          return h.scope.projectId === projectId;
+        case 'type':
+          return !h.scope.projectId || h.scope.projectId === projectId;
+        case 'object':
+          return (h.scope.projectId ?? this.lookup.item(h.scope.objectId)?.projectId ?? this.lookup.projectOfEntity(h.scope.objectId)) === projectId;
+      }
+    });
   }
 
   /** Vrai si le compte détient une lecture dont la portée effective se trouve dans ce projet (type, objet). */
@@ -908,3 +944,19 @@ export class AccessService {
     };
   }
 }
+
+/**
+ * Lectures qui couvrent un fichier de l'espace (revue M2-K-1) : celles de l'élément dont il dépend, d'après le dossier
+ * des fichiers gérés, et « Ouvrir un fichier de l'espace ». Un fichier sans élément connu : cette dernière seule.
+ */
+export function fileReaders(rel: string | null | undefined): string[] {
+  const folder = rel?.split('/')[0] === 'files' ? rel.split('/')[1] : undefined;
+  const byFolder: Record<string, string[]> = {
+    documents: ['items.get', 'documents.get', 'documents.pathToOpen'],
+    meetings: ['items.get', 'meetings.get'],
+    imports: ['imports.get'],
+    connectors: ['connectors.get'],
+  };
+  return [...(folder ? byFolder[folder] ?? [] : []), 'shell.openPath'];
+}
+

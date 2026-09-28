@@ -98,7 +98,7 @@ export function FormatsPage() {
                     <tr key={`${r.format.key}/${r.module}`} data-format={r.format.key} data-module={r.module}>
                       <td>
                         {r.format.label}
-                        {r.format.note && <div className="muted small">{r.format.note}</div>}
+                        {r.format.note && r.first && <div className="muted small">{r.format.note}</div>}
                       </td>
                       <td className="small">{r.format.extensions.join(', ')}</td>
                       <td className="small">
