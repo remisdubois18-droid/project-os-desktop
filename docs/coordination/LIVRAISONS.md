@@ -705,3 +705,24 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01B1mCxtHF4b51XrNrqUNTZB`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T14:01:44.996329680Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1410-L — Relance 1 de la mission 2 de L
+- Expéditeur : coordination. Destinataire : `session_01WV9zLd5KwnconcqgEiE3gR`, branche `claude/chantier-l-formats`.
+- Objet : moment C de la mission 2 (tête `b0fc457`, revue `revues/2026-09-28-moment-C-mission2-L.md`) ; à corriger :
+  M2-L-1 à M2-L-8 (noms `_pos.` du modèle, mémoire non bornée, actions PowerPoint, contenu actif Excel sur le contenu,
+  ligne de liste, métadonnées restantes, test de N transmis à N, mutations non détectées) ; recommandés M2-L-9 à
+  M2-L-11 ; borne de `readSheet` posée par la coordination ; L-6 répondue (REP-20260928-1410-L-6). Base : `fe12dcf`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01HS1iB7fJwhc65iBXnyvd6B`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T14:12:10.872662158Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-1410-N — Complément de la relance 1 de la mission 2 de N (P-9 avec L)
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : test `tests/integration/extensions-formats.test.ts:96` à rendre indépendant de la liste des suffixes
+  (13 suffixes avec la mission 2 de L) ; commentaire de `manifest.ts` ; plan bloquant sur tout contenu actif signalé
+  par L (classeurs et présentations). Base : `fe12dcf`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01Sz4tv89Kg61xAJ46btBLde`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T14:12:11.613560364Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.

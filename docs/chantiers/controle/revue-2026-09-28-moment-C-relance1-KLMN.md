@@ -161,6 +161,16 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   détectées). **Borne ajoutée par la coordination** dans `readSheet` (lecteur de l'import, H clos) : 2 000 000 cellules
   rendues au plus, refus explicite ; protège aussi l'import et les connecteurs. L-6 répondue (report à l'intégration,
   textes corrigés). Relance 1 de la mission 2.
+- **K** (relance 2 de la mission 2 et complément, tête `285b918`) : revue `revues/2026-09-28-moment-C-mission2r2-K.md` :
+  « intégrable avec réserves écrites » ; liste des projets et refus concordent (8 comptes, 58 refus) ; jeton du point
+  jamais envoyé en clair hors du poste (15 adresses sur 16 ; `localhost` résolu par son nom : M2R2-K-2) ; précisions
+  des 17 méthodes de M conformes, 247 méthodes, aucune sous la règle par défaut ; E25 conforme ; aucun chevauchement ;
+  `npm run verify` vert sur la fusion (1 135 tests, 59 e2e). **Intégré** `8c384fe`. Décisions de la coordination
+  (réversibles) : M2R2-K-2 : le point contacte `127.0.0.1` pour `localhost` (plus aucune résolution de nom pour une
+  liaison en clair) ; M2R2-K-5 : deux règles uniques, inscrites au registre : « ce poste » pour un nom d'hôte saisi
+  (`isLoopbackHost`, M ; `isLiteralLoopback` de K la rejoindra) et classification d'une adresse IP (`addresses.ts`, N ;
+  `checkBoundAddress` de K la réutilisera). Réserves : M2R2-K-1 (tests), M2R2-K-3 (limite à écrire), M2R2-K-4 (jeton
+  d'accord au porteur : signal pour M, défense en profondeur).
 
 ## Non vérifié
 

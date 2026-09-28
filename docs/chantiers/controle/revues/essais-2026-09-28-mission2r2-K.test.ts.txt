@@ -1,0 +1,615 @@
+/**
+ * Essais W1 à W12 de la revue indépendante M2R2-K (moment C, 2026-09-28) : chantier K, relance 2 de la mission 2 et son
+ * complément (tête `285b918`). À copier dans `tests/integration/zz-revue-m2r2-K.test.ts` d'une copie de `285b918` (ou
+ * de la fusion avec l'assemblage). Les `expect` décrivent le comportement OBSERVÉ sur `285b918` ; les lignes
+ * « REVUE-M2R2-K » du journal donnent le détail.
+ */
+import dns from 'node:dns';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { networkInterfaces, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { ACCESS_RULES } from '../../src/backend/modules/access/service';
+import { checkPointEndpoint } from '../../src/backend/modules/sync/service';
+import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
+import type { AccessPermission } from '../../src/core/contracts/api/access';
+import { PosError } from '../../src/core/contracts/errors';
+import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
+
+const WS = { kind: 'workspace' } as const;
+const READS: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: WS };
+const WRITES: AccessPermission = { grant: { kind: 'nature', nature: 'write' }, scope: WS };
+const cap = (method: string, scope: AccessPermission['scope'] = WS, rule?: AccessPermission['rule']): AccessPermission =>
+  rule ? { grant: { kind: 'capability', method }, scope, rule } : { grant: { kind: 'capability', method }, scope };
+const log = (label: string, v: unknown) => console.log(`REVUE-M2R2-K ${label} ${JSON.stringify(v)}`);
+
+let root: string;
+let app: BackendApp;
+afterEach(() => {
+  app?.dispose();
+  if (root) rmSync(root, { recursive: true, force: true });
+});
+
+function newApp(): BackendApp {
+  root = mkdtempSync(join(tmpdir(), 'pos-revue-m2r2-k-'));
+  app = new BackendApp({
+    settingsDir: join(root, 'settings'),
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: join(root, 'ws'),
+    defaultUserName: 'Responsable',
+    secrets: new MemorySecretStore(),
+  });
+  return app;
+}
+
+async function failure(p: Promise<unknown>): Promise<PosError | null> {
+  try {
+    await p;
+    return null;
+  } catch (e) {
+    return e as PosError;
+  }
+}
+
+/* ================================================================ M2R1-K-1 : liste des projets et refus */
+
+describe('W1-W2 (M2R1-K-1) : un projet est nommé dans un refus si et seulement s’il figure dans la liste du compte', () => {
+  it('matrice : espace sans lecture, type, objet, @moi, écriture seule, compte désactivé, liste seule', async () => {
+    const a = newApp();
+    await a.call('workspace.create', { directory: join(root, 'ws', 'e'), name: 'Équipe' });
+    const alpha = await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    const beta = await a.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' });
+    const ia = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Objet de Alpha' });
+    const ib = await a.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Objet de Bêta' });
+    const ib2 = await a.call('items.create', { projectId: beta.id, typeKey: 'action', title: 'Moé' });
+    const ma = (await a.call('meetings.schedule', { projectId: alpha.id, title: 'Comité A', date: '2026-10-01' })).meeting;
+    const mb = (await a.call('meetings.schedule', { projectId: beta.id, title: 'Comité B', date: '2026-10-01' })).meeting;
+    const owner = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const asOwner = () => a.call('access.selectAccount', { accountId: owner.id });
+    const mk = async (name: string, grants: { perms: AccessPermission[]; scope: { kind: 'workspace' } | { kind: 'project'; projectId: string } }[]) => {
+      await asOwner();
+      const acc = await a.call('access.createAccount', { name });
+      let i = 0;
+      for (const g of grants) {
+        const role = await a.call('access.createRole', { name: `Rôle ${name} ${++i}`, permissions: g.perms });
+        await a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: g.scope });
+      }
+      return acc;
+    };
+    const onAlpha = { kind: 'project', projectId: alpha.id } as const;
+    const accounts = {
+      // V5 : lecture et écriture sur Alpha ; « Lister les projets » sur l'espace (permission d'espace sans lecture des projets).
+      Noé: await mk('Noé', [{ perms: [READS, WRITES], scope: onAlpha }, { perms: [cap('projects.list')], scope: WS }]),
+      // Permissions d'espace sans lecture : créer un projet, lister les méthodes.
+      Zoé: await mk('Zoé', [{ perms: [READS, WRITES], scope: onAlpha }, { perms: [cap('projects.create'), cap('methods.list'), cap('items.create')], scope: WS }]),
+      // Lecture limitée au type « action » de Bêta.
+      Tia: await mk('Tia', [{ perms: [READS, WRITES], scope: onAlpha }, { perms: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: beta.id } }], scope: WS }]),
+      // Lecture limitée à un objet de Bêta.
+      Oli: await mk('Oli', [{ perms: [READS, WRITES], scope: onAlpha }, { perms: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: ib.id } }], scope: WS }]),
+      // Lecture de Bêta sous la règle « @moi » (titre).
+      Moé: await mk('Moé', [{ perms: [READS, WRITES], scope: onAlpha }, { perms: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId: beta.id }, rule: { op: 'eq', field: 'title', value: '@moi' } }], scope: WS }]),
+      // Écriture seule sur Alpha (aucune lecture).
+      Max: await mk('Max', [{ perms: [WRITES], scope: onAlpha }]),
+      // Écriture sur Bêta, lecture sur Alpha.
+      Léa: await mk('Léa', [{ perms: [READS, WRITES], scope: onAlpha }, { perms: [WRITES], scope: { kind: 'project', projectId: beta.id } }]),
+      // Compte désactivé (lecture et écriture sur Alpha avant la désactivation).
+      Dés: await mk('Dés', [{ perms: [READS, WRITES], scope: onAlpha }]),
+    };
+    await asOwner();
+    const des = (await a.call('access.accounts')).find((x) => x.name === 'Dés')!;
+    await a.call('access.updateAccount', { id: des.id, rev: des.rev, active: false });
+
+    const names: Record<string, string> = { [alpha.id]: 'Alpha', [beta.id]: 'Bêta' };
+    const table: Record<string, unknown> = {};
+    const problems: string[] = [];
+    for (const [who, acc] of Object.entries(accounts)) {
+      if (who === 'Dés') a.currentSession!.db.run('UPDATE access_local_choices SET account_id = ? WHERE profile_id = ?', acc.id, a.profile().id);
+      else await a.call('access.selectAccount', { accountId: acc.id });
+      const list = await a.call('projects.list').then(
+        (l) => l.map((p) => p.name),
+        () => [] as string[],
+      );
+      const refusals: { call: string; project: string; named: string[]; detailsProject: unknown; objectId: unknown }[] = [];
+      const calls: [string, string, () => Promise<unknown>][] = [
+        ['items.get a', alpha.id, () => a.call('items.get', { id: ia.id })],
+        ['items.get b', beta.id, () => a.call('items.get', { id: ib.id })],
+        ['items.update b', beta.id, () => a.call('items.update', { id: ib.id, rev: ib.rev, title: 'x' })],
+        ['items.update a', alpha.id, () => a.call('items.update', { id: ia.id, rev: ia.rev, title: 'Objet de Alpha' })],
+        ['items.create b', beta.id, () => a.call('items.create', { projectId: beta.id, typeKey: 'decision', title: 'y' })],
+        ['history.list b', beta.id, () => a.call('history.list', { projectId: beta.id })],
+        ['history.list a', alpha.id, () => a.call('history.list', { projectId: alpha.id })],
+        ['recordings.meeting b', beta.id, () => a.call('recordings.meeting', { meetingId: mb.id })],
+        ['recordings.meeting a', alpha.id, () => a.call('recordings.meeting', { meetingId: ma.id })],
+        ['recordings.list b', beta.id, () => a.call('recordings.list', { projectId: beta.id })],
+        ['projects.get b', beta.id, () => a.call('projects.get', { id: beta.id })],
+      ];
+      for (const [label, project, fn] of calls) {
+        const e = await failure(fn());
+        if (!e) continue;
+        if (e.code !== 'FORBIDDEN') {
+          refusals.push({ call: `${label} (${e.code})`, project, named: [], detailsProject: null, objectId: null });
+          continue;
+        }
+        const text = `${e.message} ${JSON.stringify(e.details)}`;
+        const named = Object.values(names).filter((n) => text.includes(n));
+        const d = e.details as { projectId?: unknown; objectId?: unknown };
+        refusals.push({ call: label, project: names[project]!, named, detailsProject: d.projectId === undefined ? undefined : d.projectId === null ? null : names[d.projectId as string] ?? d.projectId, objectId: d.objectId ?? null });
+        const inList = list.includes(names[project]!);
+        for (const n of named) if (!list.includes(n)) problems.push(`${who} : ${label} nomme « ${n} » absent de sa liste ${JSON.stringify(list)}`);
+        if (d.projectId && !list.includes(names[d.projectId as string]!)) problems.push(`${who} : ${label} donne l’identifiant de ${names[d.projectId as string]}`);
+        if (d.objectId && !inList) problems.push(`${who} : ${label} donne l’identifiant de l’objet d’un projet hors liste`);
+        if (inList && !named.includes(names[project]!) && !/désactivé|aucun compte/.test(e.message)) problems.push(`${who} : ${label} ne nomme pas ${names[project]} pourtant dans sa liste`);
+      }
+      table[who] = { list, refusals };
+    }
+    // Limite de la règle de liste (hors refus) : Moé lit un objet de Bêta (règle « @moi » sur le projet), Bêta reste hors de sa liste.
+    await a.call('access.selectAccount', { accountId: accounts['Moé'].id });
+    const own = await a.call('items.get', { id: ib2.id }).then((x) => ({ ok: true, projectId: x.projectId === beta.id ? 'Bêta' : x.projectId }), (e: PosError) => ({ ok: false, code: e.code }));
+    log('W2-moe-lecture', { own, list: (await a.call('projects.list')).map((p) => p.name) });
+    log('W2-matrice', table);
+    log('W2-divergences', problems);
+    expect(problems).toEqual([]);
+    // V5 (Noé) : Bêta ni nommé, ni identifié.
+    const noe = table['Noé'] as { list: string[]; refusals: { call: string; named: string[]; detailsProject: unknown; objectId: unknown }[] };
+    expect(noe.list).toEqual(['Alpha']);
+    const nb = noe.refusals.find((r) => r.call === 'items.update b')!;
+    // « Alpha » peut figurer (« accordée seulement sur le projet « Alpha » ») : il est dans la liste de Noé.
+    expect(nb.named).not.toContain('Bêta');
+    expect(nb).toMatchObject({ detailsProject: null, objectId: null });
+  });
+});
+
+/* ================================================================ M2R1-K-2, M2R1-K-3 : adresse du point */
+
+describe('W3-W4 (M2R1-K-2, M2R1-K-3) : http du point seulement vers les littéraux de boucle locale', () => {
+  const VARIANTS = [
+    'http://point-equipe.localhost:PORT',
+    'http://127.0.0.1.:PORT',
+    'http://0x7f.0.0.1:PORT',
+    'http://2130706433:PORT',
+    'http://127.1:PORT',
+    'http://[::ffff:127.0.0.1]:PORT',
+    'http://[0:0:0:0:0:0:0:1]:PORT',
+    'http://LOCALHOST:PORT',
+    'http://localhost.:PORT',
+    'http://localhost%2e:PORT',
+    'http://127.0.0.1.nip.io:PORT',
+    'http://0:PORT',
+    'http://０x7f.0.0.1:PORT',
+    'http://localhost。:PORT',
+  ];
+
+  it('règle pure : hôte normalisé et décision pour chaque variante', () => {
+    const out = VARIANTS.map((v) => {
+      const url = v.replace('PORT', '4000');
+      let host = '';
+      try {
+        host = new URL(url).hostname;
+      } catch {
+        host = '(illisible)';
+      }
+      const c = checkPointEndpoint(url);
+      return { url, host, ok: c.ok, loopback: c.loopback, stored: c.url, problems: c.problems };
+    });
+    log('W3-regle', out);
+    for (const o of out) if (o.ok) expect(['127.0.0.1', '[::1]', 'localhost']).toContain(o.host);
+  });
+
+  it('sur les API réelles, résolveur simulé (tout nom → adresse externe du conteneur) : aucun jeton en clair hors du poste, sauf « localhost » résolu par nom', async () => {
+    const ip = Object.values(networkInterfaces())
+      .flat()
+      .find((i) => i && i.family === 'IPv4' && !i.internal)?.address;
+    expect(ip).toBeTruthy();
+    const seen: { local: string; host: string; auth: string }[] = [];
+    // Serveur sur toutes les interfaces : l'adresse locale de la connexion dit si la requête est restée sur la boucle.
+    const srv = createServer((req, res) => {
+      seen.push({ local: req.socket.localAddress ?? '?', host: String(req.headers.host), auth: String(req.headers.authorization) });
+      const body = JSON.stringify({ protocol: 'project-os-sync/0', state: 'designed', time: Date.now() });
+      res.writeHead(200, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) });
+      res.end(body);
+    });
+    await new Promise<void>((r) => srv.listen(0, '0.0.0.0', () => r()));
+    const port = (srv.address() as AddressInfo).port;
+    const orig = dns.lookup;
+    // Résolveur hostile simulé : tout nom (y compris « localhost ») pointe vers l'adresse externe du conteneur.
+    (dns as { lookup: unknown }).lookup = (host: string, opts: unknown, cb?: unknown) => {
+      const done = (typeof opts === 'function' ? opts : cb) as (...x: unknown[]) => void;
+      const o = (typeof opts === 'object' && opts) || {};
+      return (o as { all?: boolean }).all ? done(null, [{ address: ip, family: 4 }]) : done(null, ip, 4);
+    };
+    const out: Record<string, unknown> = {};
+    try {
+      const a = newApp();
+      await a.call('workspace.create', { directory: join(root, 'ws', 'e'), name: 'Équipe' });
+      await a.call('access.enableTeam', { confirm: true });
+      const TOKEN = 'jeton-revue-m2r2-K-0123456789-abcdefghij';
+      for (const v of [...VARIANTS, 'http://192.0.2.2:PORT', 'http://serveur.exemple:PORT']) {
+        const url = v.replace('PORT', String(port));
+        seen.length = 0;
+        const conf = await failure(a.call('sync.configure', { url, profile: 'poste' }));
+        let viaConfigure: unknown = conf ? { code: conf.code, message: conf.message } : null;
+        if (!conf) {
+          await a.call('sync.setToken', { token: TOKEN });
+          const t = await a.call('sync.test');
+          viaConfigure = { accepted: (await a.call('sync.status')).point?.url, test: t.ok, message: t.message, requests: [...seen] };
+        }
+        // Même adresse posée directement dans la table (adresse enregistrée avant la correction) : l'essai la refuse-t-il ?
+        seen.length = 0;
+        a.currentSession!.db.run(
+          `INSERT INTO sync_point (id, url, profile, updated_at, updated_by) VALUES ('point', ?, 'poste', '2026-09-28T00:00:00Z', 'x') ON CONFLICT (id) DO UPDATE SET url = excluded.url`,
+          url,
+        );
+        const tok = await failure(a.call('sync.setToken', { token: TOKEN }));
+        const t2 = tok ? { setToken: tok.message } : await a.call('sync.test');
+        out[url] = { viaConfigure, viaLigneAncienne: { ...(t2 as object), requests: [...seen] } };
+      }
+    } finally {
+      (dns as { lookup: unknown }).lookup = orig;
+      srv.close();
+    }
+    log('W3-api', out);
+    // Aucune requête portant le jeton n'est arrivée sur l'adresse externe, sauf pour le nom « localhost » (résolu par nom).
+    const leaks = Object.entries(out).flatMap(([url, r]) => {
+      const x = r as { viaConfigure: { requests?: typeof seen }; viaLigneAncienne: { requests: typeof seen } };
+      return [...(x.viaConfigure.requests ?? []), ...x.viaLigneAncienne.requests].filter((q) => q.local === ip && q.auth.includes('jeton-revue')).map(() => url);
+    });
+    log('W3-fuites', [...new Set(leaks)]);
+    expect([...new Set(leaks)].every((u) => /\/\/localhost:/i.test(u))).toBe(true);
+  });
+
+  it('W4 : message propre au point, sans renvoi à une case retirée', async () => {
+    const a = newApp();
+    await a.call('workspace.create', { directory: join(root, 'ws', 'e'), name: 'Équipe' });
+    await a.call('access.enableTeam', { confirm: true });
+    const e = await failure(a.call('sync.configure', { url: 'http://serveur.exemple', profile: 'serveur-local' }));
+    log('W4-configure', { code: e?.code, message: e?.message, details: e?.details });
+    expect(e?.message).not.toMatch(/cochez|liaison non chiffrée acceptée/i);
+    const e2 = await failure(a.call('sync.configure', { url: 'http://moi:secret@serveur.exemple', profile: 'serveur-local' }));
+    log('W4-configure-identifiant', { code: e2?.code, message: e2?.message, details: e2?.details });
+    expect(JSON.stringify(e2?.details ?? '')).not.toMatch(/cochez/);
+  });
+});
+
+/* ================================================================ Précisions de M (LIV-20260928-1355-K) */
+
+describe('W5 : précisions des 17 méthodes de M, recensement', () => {
+  it('liste exacte : statut, nature, cible (genre et paramètre), sources ; aucune méthode sous la règle par défaut', () => {
+    const expected: Record<string, [string, string | null, string | null]> = {
+      'recordings.setRetention': ['admin', 'workspace', null],
+      'recordings.applyRetention': ['admin', 'workspace', null],
+      'recordings.setNotice': ['admin', 'workspace', null],
+      'recordings.settings': ['read', 'workspace', null],
+      'recordings.previewRetention': ['read', 'workspace', null],
+      'recordings.list': ['read', 'firstOf', null],
+      'recordings.meeting': ['read', 'item', 'meetingId'],
+      'recordings.transcript': ['read', 'entity', 'id'],
+      'recordings.previewSend': ['read', 'entity', 'recordingId'],
+      'recordings.previewExtraction': ['read', 'entity', 'transcriptId'],
+      'recordings.sendAllowed': ['read', 'entity', 'transcriptId'],
+      'recordings.recordConsent': ['write', 'item', 'meetingId'],
+      'recordings.importAudio': ['write', 'item', 'meetingId'],
+      'recordings.transcribe': ['write', 'entity', 'recordingId'],
+      'recordings.extractActions': ['write', 'entity', 'transcriptId'],
+    };
+    const observed: Record<string, unknown> = {};
+    const all = [...ACCESS_RULES.values()];
+    const recMethods = Object.keys(API_PARAM_SCHEMAS).filter((m) => m.startsWith('recordings.'));
+    for (const m of [...recMethods, 'providers.transcribe']) {
+      const r = ACCESS_RULES.get(m)!;
+      observed[m] = { status: r.status, nature: r.nature, group: r.group, target: r.target, sources: r.sources ?? null, anyScope: r.anyScope ?? false, always: r.always ?? null };
+    }
+    log('W5-precisions', observed);
+    const counts = { total: all.length, precise: all.filter((r) => r.status === 'precise').length, always: all.filter((r) => r.status === 'always').length, default: all.filter((r) => r.status === 'default').map((r) => r.method), recordings: recMethods.length };
+    log('W5-recensement', counts);
+    expect(recMethods.length).toBe(16);
+    expect(counts.default).toEqual([]);
+    for (const [m, [nature, kind, param]] of Object.entries(expected)) {
+      const r = ACCESS_RULES.get(m)!;
+      expect(r.status, m).toBe('precise');
+      expect(r.nature, m).toBe(nature);
+      expect(r.target.kind, m).toBe(kind);
+      if (param) expect((r.target as { param: string }).param, m).toBe(param);
+      expect(r.anyScope ?? false, m).toBe(false);
+    }
+    expect(ACCESS_RULES.get('recordings.importAudio')!.sources).toEqual(['sourcePath']);
+    expect(ACCESS_RULES.get('recordings.list')!.target).toEqual({ kind: 'firstOf', rules: [{ kind: 'item', param: 'meetingId' }, { kind: 'optionalProject', param: 'projectId' }] });
+    for (const m of ['providers.transcribe', 'recordings.redeemSendConsent']) expect(ACCESS_RULES.get(m)!.status, m).toBe('always');
+    const others = recMethods.filter((m) => !(m in expected) && m !== 'recordings.redeemSendConsent');
+    expect(others).toEqual([]);
+  });
+});
+
+/* ================================================================ E25 en mode équipe, élévation */
+
+describe('W6-W9 : enregistrements en mode équipe (E25), élévation par les méthodes toujours permises', () => {
+  const KEY = 'sk-cle-SIMULEE-QXZW-0025';
+  let server: SimulatedAssistantServer;
+  beforeAll(async () => {
+    server = await startSimulatedAssistantServer({ key: KEY });
+  });
+  afterAll(() => server.close());
+  const chats = () => server.requests.filter((x) => x.path.endsWith('/chat/completions')).length;
+  const audios = () => server.requests.filter((x) => x.path.endsWith('/audio/transcriptions')).length;
+
+  async function setup() {
+    const a = newApp();
+    await a.call('workspace.create', { directory: join(root, 'ws', 'espace'), name: 'Équipe' });
+    const projectId = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+    const betaId = (await a.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' })).id;
+    const meetingId = (await a.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-10-01' })).meeting.id;
+    mkdirSync(join(root, 'sources'));
+    const audio = join(root, 'sources', 'comite.wav');
+    writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, 7)]));
+    const provider = async (providerId: string) => {
+      let c = await a.call('providers.create', { providerId, baseUrl: server.base.openai, model: 'modele-simule-a' });
+      c = await a.call('providers.setKey', { id: c.id, key: KEY });
+      await a.call('providers.test', { id: c.id });
+      c = await a.call('providers.get', { id: c.id });
+      return a.call('providers.enable', { id: c.id, rev: c.rev, consent: true });
+    };
+    await a.call('recordings.setNotice', { notice: { purpose: 'Compte rendu', controller: 'Direction', recipients: 'Comité', contact: 'projet@exemple.invalid', other: '' } });
+    await a.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+    const rec = await a.call('recordings.importAudio', { meetingId, sourcePath: audio });
+    const engine = await provider('transcription-external');
+    const pv = await a.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id });
+    const t = await a.call('recordings.transcribe', { recordingId: rec.id, configId: engine.id, fingerprint: pv.fingerprint, consent: true });
+    const assistant = await provider('openai');
+    const owner = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const mk = async (name: string, permissions: AccessPermission[], scope: { kind: 'workspace' } | { kind: 'project'; projectId: string } = { kind: 'project', projectId }) => {
+      await a.call('access.selectAccount', { accountId: owner.id });
+      const acc = await a.call('access.createAccount', { name });
+      if (permissions.length) {
+        const r = await a.call('access.createRole', { name: `Rôle ${name}`, permissions });
+        await a.call('access.assign', { accountId: acc.id, roleId: r.id, scope });
+      }
+      return acc;
+    };
+    return { a, projectId, betaId, meetingId, rec, t, engine, assistant, owner, mk, audio };
+  }
+
+  it('W6 : E25 — lecture+écriture : extraction et transcription ; lecture seule, écriture seule : refus, rien n’est envoyé', async () => {
+    const s = await setup();
+    const { a } = s;
+    const lou = await s.mk('Lou', [READS, WRITES]);
+    const rem = await s.mk('Rémi', [READS]);
+    const max = await s.mk('Max', [WRITES]);
+    const input = { transcriptId: s.t.id, configId: s.assistant.id, targetTypeKey: 'action' };
+    const out: Record<string, unknown> = {};
+
+    await a.call('access.selectAccount', { accountId: lou.id });
+    const ex = await a.call('recordings.previewExtraction', input);
+    let c0 = chats();
+    const done = await a.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
+    out.lou = { outcome: done.run.outcome, sent: chats() - c0 };
+    const pv = await a.call('recordings.previewSend', { recordingId: s.rec.id, configId: s.engine.id });
+    let a0 = audios();
+    const t2 = await a.call('recordings.transcribe', { recordingId: s.rec.id, configId: s.engine.id, fingerprint: pv.fingerprint, consent: true });
+    out.louTranscription = { version: t2.version, audioSent: audios() - a0 };
+    expect(done.run.outcome).toBe('proposed');
+    expect(audios() - a0).toBe(1);
+
+    await a.call('access.selectAccount', { accountId: rem.id });
+    c0 = chats();
+    a0 = audios();
+    const rPrev = await failure(a.call('recordings.previewExtraction', input));
+    const rEx = await failure(a.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint, confirmRepeat: true }));
+    const rPv = await failure(a.call('recordings.previewSend', { recordingId: s.rec.id, configId: s.engine.id }));
+    const rTr = await failure(a.call('recordings.transcribe', { recordingId: s.rec.id, configId: s.engine.id, fingerprint: pv.fingerprint, consent: true }));
+    out.remi = { previewExtraction: rPrev?.code ?? 'OK', extractActions: rEx?.code ?? 'OK', previewSend: rPv?.code ?? 'OK', transcribe: rTr?.code ?? 'OK', chats: chats() - c0, audios: audios() - a0 };
+    expect(rEx?.code).toBe('FORBIDDEN');
+    expect(rTr?.code).toBe('FORBIDDEN');
+    expect(chats() - c0).toBe(0);
+    expect(audios() - a0).toBe(0);
+
+    await a.call('access.selectAccount', { accountId: max.id });
+    c0 = chats();
+    a0 = audios();
+    const mEx = await a.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint, confirmRepeat: true }).then(
+      (x) => ({ ok: true, outcome: x.run.outcome, error: x.run.error }),
+      (e: PosError) => ({ ok: false, code: e.code, message: e.message }),
+    );
+    const mTr = await failure(a.call('recordings.transcribe', { recordingId: s.rec.id, configId: s.engine.id, fingerprint: pv.fingerprint, consent: true }));
+    out.max = { extractActions: mEx, transcribe: mTr ? { code: mTr.code, message: mTr.message } : 'OK', chats: chats() - c0, audios: audios() - a0 };
+    log('W6', out);
+    expect(mEx).not.toMatchObject({ ok: true, outcome: 'proposed' });
+    expect(chats() - c0).toBe(0);
+    expect(audios() - a0).toBe(0);
+  });
+
+  it('W7 : méthodes toujours permises appelées directement par un lecteur ou un compte sans droit, jeton forgé : rien n’est envoyé', async () => {
+    const s = await setup();
+    const { a } = s;
+    const rem = await s.mk('Rémi', [READS]);
+    const nul = await s.mk('Nul', []);
+    const out: Record<string, unknown> = {};
+    for (const acc of [rem, nul]) {
+      await a.call('access.selectAccount', { accountId: acc.id });
+      const a0 = audios();
+      const forged = 'f'.repeat(64);
+      const p1 = await failure(a.call('providers.transcribe', { recordingId: s.rec.id, configId: s.engine.id, consentToken: forged }));
+      const p2 = await failure(a.call('recordings.redeemSendConsent', { recordingId: s.rec.id, configId: s.engine.id, consentToken: forged }));
+      out[acc.name] = { providersTranscribe: p1 ? { code: p1.code, message: p1.message } : 'OK', redeem: p2 ? { code: p2.code, message: p2.message } : 'OK', audios: audios() - a0 };
+      expect(p1?.code).not.toBe(undefined);
+      expect(p2?.code).not.toBe(undefined);
+      expect(audios() - a0).toBe(0);
+    }
+    log('W7', out);
+  });
+
+  it('W8 : jeton émis pour un compte (Lou, écriture) utilisé par un autre (lecteur, puis compte sans droit) : jeton au porteur', async () => {
+    const s = await setup();
+    const { a } = s;
+    const lou = await s.mk('Lou', [READS, WRITES]);
+    const rem = await s.mk('Rémi', [READS]);
+    const nul = await s.mk('Nul', []);
+    // Interception (revue seulement) : l'appel imbriqué `providers.transcribe` est arrêté avant son exécution, le jeton
+    // émis par `recordings.transcribe` sous le droit d'écriture de Lou reste valable et non consommé.
+    const orig = a.call.bind(a);
+    const tokens: string[] = [];
+    (a as { call: unknown }).call = async (m: string, p: unknown) => {
+      if (m === 'providers.transcribe') {
+        tokens.push((p as { consentToken: string }).consentToken);
+        throw new PosError('CONFLICT', 'Interception de la revue : envoi arrêté.');
+      }
+      return (orig as (m: string, p: unknown) => Promise<unknown>)(m, p);
+    };
+    await a.call('access.selectAccount', { accountId: lou.id });
+    for (let i = 0; i < 2; i++) {
+      const pv = await a.call('recordings.previewSend', { recordingId: s.rec.id, configId: s.engine.id });
+      const e = await failure(a.call('recordings.transcribe', { recordingId: s.rec.id, configId: s.engine.id, fingerprint: pv.fingerprint, consent: true }));
+      expect(e?.message).toMatch(/Interception/);
+    }
+    (a as { call: unknown }).call = orig;
+    expect(tokens.length).toBe(2);
+    const out: Record<string, unknown> = {};
+    for (const [acc, tok] of [
+      [rem, tokens[0]!],
+      [nul, tokens[1]!],
+    ] as const) {
+      await a.call('access.selectAccount', { accountId: acc.id });
+      const a0 = audios();
+      const r = await a.call('providers.transcribe', { recordingId: s.rec.id, configId: s.engine.id, consentToken: tok }).then(
+        (x) => ({ ok: true, chars: x.result.text.length }),
+        (e: PosError) => ({ ok: false, code: e.code, message: e.message }),
+      );
+      out[acc.name] = { ...r, audioSent: audios() - a0 };
+    }
+    const rows = a.currentSession!.db.all<{ by_name: string; used_at: string | null }>("SELECT by_name, used_at FROM recording_consents WHERE kind = 'external_send' ORDER BY at");
+    out.consents = rows;
+    log('W8', out);
+    // Observé : le jeton n'est lié qu'à l'enregistrement et au moteur, pas au compte (voir le rapport).
+    expect(out['Rémi']).toMatchObject({ ok: true, audioSent: 1 });
+  });
+
+  it('W9 : granularité — permission limitée à la réunion (objet) ou au type « réunion »', async () => {
+    const s = await setup();
+    const { a } = s;
+    const obj = await s.mk('Obé', [
+      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: s.meetingId } },
+      { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'object', objectId: s.meetingId } },
+    ]);
+    const meetingType = (await a.call('items.get', { id: s.meetingId })).typeKey;
+    const typ = await s.mk('Tya', [
+      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: meetingType } },
+      { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'type', typeKey: meetingType } },
+    ]);
+    const out: Record<string, unknown> = { meetingType };
+    for (const acc of [obj, typ]) {
+      await a.call('access.selectAccount', { accountId: acc.id });
+      const r: Record<string, string> = {};
+      const tryCall = async (label: string, p: Promise<unknown>) => {
+        const e = await failure(p);
+        r[label] = e ? `${e.code}` : 'OK';
+      };
+      await tryCall('recordings.meeting', a.call('recordings.meeting', { meetingId: s.meetingId }));
+      await tryCall('recordings.list(meetingId)', a.call('recordings.list', { meetingId: s.meetingId }));
+      await tryCall('recordings.previewSend', a.call('recordings.previewSend', { recordingId: s.rec.id, configId: s.engine.id }));
+      await tryCall('recordings.transcript', a.call('recordings.transcript', { id: s.t.id }));
+      await tryCall('recordings.sendAllowed', a.call('recordings.sendAllowed', { transcriptId: s.t.id }));
+      out[acc.name] = r;
+    }
+    log('W9', out);
+  });
+});
+
+/* ================================================================ sources de recordings.importAudio */
+
+describe('W12 : fichier source de recordings.importAudio (sources: sourcePath)', () => {
+  it('audio d’une réunion de Bêta copié dans une réunion d’Alpha par un compte d’Alpha : refusé ; audio hors de l’espace : permis', async () => {
+    const a = newApp();
+    await a.call('workspace.create', { directory: join(root, 'ws', 'e'), name: 'Équipe' });
+    const alpha = await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    const beta = await a.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' });
+    const ma = (await a.call('meetings.schedule', { projectId: alpha.id, title: 'Comité A', date: '2026-10-01' })).meeting;
+    const mb = (await a.call('meetings.schedule', { projectId: beta.id, title: 'Comité B', date: '2026-10-01' })).meeting;
+    mkdirSync(join(root, 'sources'));
+    const audio = join(root, 'sources', 'comite.wav');
+    writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, 7)]));
+    await a.call('recordings.setNotice', { notice: { purpose: 'Compte rendu', controller: 'Direction', recipients: 'Comité', contact: 'projet@exemple.invalid', other: '' } });
+    for (const m of [ma, mb]) await a.call('recordings.recordConsent', { meetingId: m.id, decision: 'granted', participantsInformed: true });
+    const recB = await a.call('recordings.importAudio', { meetingId: mb.id, sourcePath: audio });
+    const owner = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const betaAudio = join(root, 'ws', 'e', ...(a.currentSession!.db.get<{ file_path: string }>('SELECT file_path FROM recordings WHERE id = ?', recB.id)!.file_path.split('/')));
+    const lou = await a.call('access.createAccount', { name: 'Lou' });
+    const role = await a.call('access.createRole', { name: 'Lecture et écriture', permissions: [READS, WRITES] });
+    await a.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId: alpha.id } });
+    await a.call('access.selectAccount', { accountId: lou.id });
+    const e = await failure(a.call('recordings.importAudio', { meetingId: ma.id, sourcePath: betaAudio }));
+    const ok = await failure(a.call('recordings.importAudio', { meetingId: ma.id, sourcePath: audio }));
+    log('W12', { betaAudio: betaAudio.replace(root, '…'), refus: e ? { code: e.code, message: e.message, details: e.details } : null, horsEspace: ok ? ok.code : 'OK', owner: owner.name });
+    expect(e?.code).toBe('FORBIDDEN');
+    expect(e?.message).not.toContain('Bêta');
+    expect(ok).toBeNull();
+  });
+});
+
+/* ================================================================ M2R1-K-4 : tests possibles des deux appels non testés */
+
+describe('W10-W11 (M2R1-K-4) : appel de la purge dans le serveur, appel de checkBoundAddress dans main.ts', () => {
+  it('W10 : limiteur — après la fenêtre, l’adresse bloquée est de nouveau servie (échoue si la purge n’est plus appelée)', async () => {
+    const { createSyncServer } = await import('../../src/backend/sync-server/server');
+    const TOKEN = 'jeton-revue-m2r2-K-0123456789-abcdefghij';
+    let clock = 1_000_000;
+    const srv = createSyncServer({ token: TOKEN, host: '127.0.0.1', maxFailedAuth: 2, failedAuthWindowMs: 60_000, now: () => clock });
+    await new Promise<void>((r) => srv.listen(0, '127.0.0.1', () => r()));
+    const port = (srv.address() as AddressInfo).port;
+    const get = async (tok: string) => (await fetch(`http://127.0.0.1:${port}/v1/health`, { headers: { authorization: `Bearer ${tok}` } })).status;
+    try {
+      const seq = [await get('mauvais-jeton-1'), await get('mauvais-jeton-2'), await get(TOKEN)];
+      clock += 61_000;
+      seq.push(await get(TOKEN));
+      log('W10', seq);
+      expect(seq).toEqual([403, 403, 429, 200]);
+    } finally {
+      srv.close();
+    }
+  });
+
+  it('W11 : main.ts — nom *.localhost que le résolveur fait pointer hors de la boucle : démarrage refusé (échoue si l’appel est retiré)', async () => {
+    const { buildSync } = await import('esbuild');
+    const { spawn } = await import('node:child_process');
+    const ip = Object.values(networkInterfaces())
+      .flat()
+      .find((i) => i && i.family === 'IPv4' && !i.internal)?.address;
+    expect(ip).toBeTruthy();
+    const dir = mkdtempSync(join(tmpdir(), 'pos-revue-m2r2-k-main-'));
+    const script = join(dir, 'main.cjs');
+    const patch = join(dir, 'dns-patch.cjs');
+    buildSync({ entryPoints: [join(process.cwd(), 'src/backend/sync-server/main.ts')], bundle: true, platform: 'node', format: 'cjs', outfile: script, logLevel: 'error' });
+    writeFileSync(
+      patch,
+      `const dns = require('node:dns'); const orig = dns.lookup;
+       dns.lookup = function (h, o, cb) { if (typeof o === 'function') { cb = o; o = {}; }
+         if (String(h).endsWith('.localhost')) return o && o.all ? cb(null, [{ address: ${JSON.stringify(ip)}, family: 4 }]) : cb(null, ${JSON.stringify(ip)}, 4);
+         return orig.call(dns, h, o, cb); };`,
+    );
+    const res = await new Promise<{ code: number | null; output: string }>((done) => {
+      const child = spawn(process.execPath, ['--require', patch, script], {
+        env: { PATH: process.env.PATH ?? '', POS_SYNC_TOKEN: 'jeton-revue-m2r2-K-0123456789-abcdefghij', POS_SYNC_HOST: 'point-equipe.localhost' },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      let output = '';
+      const on = (d: Buffer) => {
+        output += String(d);
+        if (/LISTENING/.test(output)) {
+          child.kill('SIGKILL');
+          done({ code: null, output });
+        }
+      };
+      child.stdout!.on('data', on);
+      child.stderr!.on('data', on);
+      child.on('exit', (code) => done({ code, output }));
+    });
+    rmSync(dir, { recursive: true, force: true });
+    log('W11', res);
+    expect(res.code).toBe(2);
+    expect(res.output).toMatch(/sans HTTPS refusée/);
+  });
+});
