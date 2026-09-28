@@ -1,0 +1,71 @@
+/**
+ * Adaptateurs de formats du module Documents (un par famille, lot FMT-0) : interface commune, registre, choix par
+ * extension ou par format. Chaque adaptateur référence ses déclarations de formats (`src/core/formats/documents.ts`) :
+ * la matrice et l'écran « Formats pris en charge » en sont déduits ; le test de la matrice vérifie la correspondance.
+ */
+import type { ContentReview, TemplateFormat, TemplateRemark, TemplateSlot } from '../../../core/contracts/api/documents';
+import { PosError } from '../../../core/contracts/errors';
+import type { ReadControl, RenderModel, RenderReport } from '../../../core/documents/wordml';
+import type { FormatDeclaration } from '../../../core/formats/types';
+import { docxAdapter } from './docx';
+import { odtAdapter } from './odt';
+
+export interface Inspection {
+  slots: TemplateSlot[];
+  problems: string[];
+  /** Informations non bloquantes : contenu actif, métadonnées identifiantes, images (textes de `remarks`). */
+  notices: string[];
+  /** Les mêmes, avec un code stable. */
+  remarks: TemplateRemark[];
+  /** Métadonnées identifiantes présentes (« Auteur : … »), retirées d'une copie à la demande. */
+  identifying: string[];
+  /**
+   * Contenu actif (macros, objets incorporés ou ActiveX, ressources externes chargées à l'ouverture ; écart EC-31) :
+   * jamais exécuté par l'application ; son import exige une confirmation explicite.
+   */
+  activeContent: string[];
+  /** Aide à la relecture du contenu visible (EC-33) : texte hors emplacements, images. */
+  review: ContentReview;
+}
+
+export interface DocumentFormatAdapter {
+  format: TemplateFormat;
+  /** Nom de la famille pour les messages (« documents Word »). */
+  label: string;
+  /** Extensions acceptées (minuscules, avec le point). */
+  extensions: string[];
+  /** Extension des documents produits. */
+  outputExtension: string;
+  /** Formats déclarés par l'adaptateur : opérations, fidélité, preuves (FMT-0). */
+  declarations: readonly FormatDeclaration[];
+  inspect(file: string): Inspection;
+  render(template: string, model: RenderModel, out: string): RenderReport;
+  /** Valeurs balisées relues et texte intégral (recherche). */
+  read(file: string): { controls: ReadControl[]; text: string };
+  /** Texte de chaque paragraphe du rendu (aperçu). */
+  preview(template: string, model: RenderModel): { paragraphs: string[]; report: RenderReport };
+  /** Copie `source` vers `out` en retirant les métadonnées identifiantes ; retourne ce qui a été retiré. */
+  anonymizedCopy(source: string, out: string): string[];
+  /** Aide à la relecture du contenu visible d'un modèle (EC-33) ; lecture seule. */
+  review(file: string): ContentReview;
+}
+
+export const ADAPTERS: readonly DocumentFormatAdapter[] = [docxAdapter, odtAdapter];
+
+export function adapterFor(fileName: string): DocumentFormatAdapter {
+  const lower = fileName.toLowerCase();
+  const a = ADAPTERS.find((x) => x.extensions.some((ext) => lower.endsWith(ext)));
+  if (!a) {
+    throw new PosError(
+      'VALIDATION',
+      `Format de fichier non pris en charge pour un modèle : formats acceptés ${ADAPTERS.map((x) => `${x.label} (${x.extensions.join(', ')})`).join(', ')}. Les autres formats sont listés, avec leur état, dans « Formats pris en charge ».`,
+    );
+  }
+  return a;
+}
+
+export function adapterOf(format: string): DocumentFormatAdapter {
+  const a = ADAPTERS.find((x) => x.format === format);
+  if (!a) throw new PosError('UNSUPPORTED', `Format de modèle inconnu : ${format}.`);
+  return a;
+}
