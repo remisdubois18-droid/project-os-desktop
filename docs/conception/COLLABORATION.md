@@ -27,8 +27,11 @@ Sources : `docs/coordination/reponses/REP-20260927-2150-R-01.md`, `REP-20260927-
   valideur, observateur) proposés **seulement comme aide** ; un nouveau module ajoute ses permissions au catalogue ;
   **refus par défaut** ; contrôle effectif par l'autorité et localement ; audit ; aperçu des permissions effectives ;
   ce besoin ne signifie pas accorder tous les droits à chacun.
-- **À préciser par le propriétaire** : qui exploite un hébergement cloud et quelles exigences s'appliquent aux données
-  (R-22).
+- **Précisé le 2026-09-28 (R-22)** : le choix de l'hébergement appartient à la personne ou à l'équipe utilisatrice :
+  **local ou cloud** et, pour le cloud, son **exploitant** ; **aucun** fournisseur, **aucune** infrastructure payante ni
+  **aucun** abonnement imposés pour les fonctions essentielles ; la configuration rend compréhensibles les conséquences
+  du choix sur la **localisation**, la **sécurité** et la **conservation** des données ; architecture **extensible**,
+  **sans promettre la compatibilité** avec un hébergeur qui n'a pas été testé.
 
 ## 2. État actuel du code (vérifié le 2026-09-27, version de travail 0.6.0)
 
@@ -53,6 +56,24 @@ Sources : `docs/coordination/reponses/REP-20260927-2150-R-01.md`, `REP-20260927-
   **promu** espace d'équipe (envoi de sa copie au point de synchronisation).
 - **Écarté** : partager le fichier SQLite sur un dossier réseau (verrouillage et corruption possibles ; déjà signalé
   par EC-24). Le dossier réseau reste utilisable par une personne à la fois.
+
+### 3.1 Choix de l'hébergement (R-22 ; proposition réversible de la coordination)
+
+- **Aucun service géré par l'éditeur n'est requis.** Le point de synchronisation est un logiciel que l'équipe installe
+  où elle le décide : un poste, un serveur ou un NAS du réseau local, ou chez un exploitant cloud qu'elle choisit
+  (conteneur ou programme standard, sans service propre à un fournisseur). Le mode individuel reste sans serveur.
+- **Profils d'hébergement décrits par leurs faits**, présentés avant le choix et consultables ensuite : où sont les
+  données (pays ou lieu déclaré par l'équipe) ; qui les exploite ; chiffrement en transit et au repos ; sauvegardes et
+  conservation chez l'hébergeur ; ce qui se passe si l'hébergement disparaît (chaque poste garde une copie complète,
+  l'espace reste lisible et peut être déplacé). L'application affiche ce qu'elle sait ; ce qui dépend de l'exploitant
+  est présenté comme une information à vérifier par l'équipe, jamais comme une garantie.
+- **États d'un hébergement**, comme pour les connecteurs (R-26) : « conçu » ; « testé » (test automatisé du dépôt, sur
+  une installation locale ou simulée) ; « vérifié » (recette consignée). Un hébergeur ou un type d'installation non
+  testé n'est jamais présenté comme compatible.
+- **Passage explicite et réversible** : création ou promotion d'un espace d'équipe, puis changement de point de
+  synchronisation (C7) sans perte de données ni d'historique.
+- **Extensibilité** : le protocole et le logiciel serveur sont les mêmes partout ; un nouveau mode d'installation
+  s'ajoute par sa documentation et ses tests, sans modifier le noyau.
 
 ## 4. Comptes, rôles et permissions (besoin confirmé R-21 ; modèle technique proposé, réversible)
 
@@ -118,9 +139,8 @@ Sources : `docs/coordination/reponses/REP-20260927-2150-R-01.md`, `REP-20260927-
 
 ## 7. Décisions encore ouvertes
 
-**Du propriétaire** : R-22 (hébergement cloud : qui l'exploite, exigences de localisation, de sécurité et de
-conservation des données ; conditions pour qu'il ne crée pas de dépendance à un abonnement). R-21 est répondue le
-2026-09-28 (section 4) ; R-29 est décidée (délégation, `EXTENSIONS_CODE.md` §3.2) et s'appuie sur ces rôles.
+**Du propriétaire** : aucune. R-22 est répondue le 2026-09-28 (section 1 ; proposition de conception : section 3.1).
+R-21 est répondue le 2026-09-28 (section 4) ; R-29 est décidée (délégation, `EXTENSIONS_CODE.md` §3.2) et s'appuie sur ces rôles.
 
 **Techniques (coordination, réversibles, à consigner en ADR avant le lot concerné)** :
 - protocole : journal d'opérations maison avec horodatage logique hybride, ou bibliothèque de réplication éprouvée
@@ -143,8 +163,8 @@ conservation des données ; conditions pour qu'il ne crée pas de dépendance à
 | C3 — Point de synchronisation | Serveur (même logiciel pour le local et le cloud), réplication, hors ligne, reprise | C1 | Deux instances de l'application et un serveur en test automatisé : modifications croisées, coupure réseau, reprise |
 | C4 — Conflits | Détection, écran d'arbitrage, traçabilité | C3 | Scénarios du tableau de la section 6, testés |
 | C5 — Fichiers | Documents et pièces synchronisés par empreinte | C3 | Document modifié sur un poste retrouvé sur l'autre, versions conservées |
-| C6 — Hébergements | Point de synchronisation local installable ; déploiement cloud ; documentation d'exploitation, sauvegardes serveur | C3 ; R-22 pour le cloud | Recette réelle : deux PC Windows et un serveur local ; puis un déploiement cloud |
+| C6 — Hébergements | Point de synchronisation local installable ; installation chez un exploitant cloud choisi par l'équipe ; profils d'hébergement et écran des conséquences (section 3.1) ; documentation d'exploitation, sauvegardes serveur | C3 (R-22 répondue) | Recette réelle : deux PC Windows et un serveur local ; puis une installation cloud chez un exploitant choisi pour la recette ; un hébergeur n'est dit « vérifié » qu'après sa recette |
 | C7 — Promotion et migration | Espace individuel promu espace d'équipe ; changement de point de synchronisation | C3, C6 | Aucune donnée perdue, historique conservé |
 
-**Relance nécessaire** : un chantier « Collaboration » (C1 à C5), puis un chantier « Hébergements » (C6, C7 ; le cloud
-attend R-22). Aucun de ces lots n'est commencé au 2026-09-28.
+**Relance nécessaire** : un chantier « Collaboration » (C1 à C5), puis un chantier « Hébergements » (C6, C7 ;
+hébergement et exploitant au choix de l'équipe, R-22). Aucun de ces lots n'est commencé au 2026-09-28.
