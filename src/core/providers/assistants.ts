@@ -29,13 +29,76 @@ export const ASSISTANTS: readonly AssistantDefinition[] = [
     kind: 'meeting-actions',
     label: 'Réunion — actions',
     description: 'Propose des actions à partir d’un compte rendu : chaque action est une proposition à valider ou rejeter, rien n’est créé sans vous.',
-    dataSent: ['le texte du compte rendu que vous saisissez ou collez', 'des consignes fixes (ci-dessous), sans aucune autre donnée du projet'],
+    dataSent: [
+      'le texte du compte rendu que vous saisissez ou collez, ou la transcription que vous choisissez',
+      'des consignes fixes (ci-dessous), sans aucune autre donnée du projet',
+    ],
     targetTrait: 'action',
   },
 ];
 
-/** Taille maximale du texte envoyé (caractères). */
+/** Taille maximale du texte envoyé en une requête (caractères) ; au-delà, découpage (`splitForAssistant`). */
 export const ASSISTANT_MAX_INPUT = 20_000;
+/** Taille maximale d'un texte envoyé en plusieurs parties (transcription longue, mission 2). */
+export const ASSISTANT_MAX_TOTAL = 200_000;
+
+/**
+ * Découpage d'un texte long en parties d'au plus `max` caractères (mission 2, D2-7) : aux paragraphes, sinon aux
+ * phrases, sinon à la limite ; aucune partie vide ; l'ordre est conservé ; aucun caractère n'est perdu hors des
+ * espaces de coupure.
+ */
+export function splitForAssistant(text: string, max = ASSISTANT_MAX_INPUT): string[] {
+  const t = text.trim();
+  if (t.length <= max) return [t];
+  const pieces: string[] = [];
+  const pushPiece = (p: string) => {
+    let rest = p;
+    while (rest.length > max) {
+      const head = rest.slice(0, max);
+      const cut = Math.max(head.lastIndexOf('. '), head.lastIndexOf('\n'), head.lastIndexOf(' '));
+      const at = cut > max / 2 ? cut + 1 : max;
+      pieces.push(rest.slice(0, at).trim());
+      rest = rest.slice(at).trim();
+    }
+    if (rest) pieces.push(rest);
+  };
+  for (const para of t.split(/\n\s*\n/)) pushPiece(para.trim());
+  // Regroupe les paragraphes courts tant que la partie reste sous la limite.
+  const chunks: string[] = [];
+  for (const p of pieces) {
+    if (!p) continue;
+    const last = chunks[chunks.length - 1];
+    if (last !== undefined && last.length + 2 + p.length <= max) chunks[chunks.length - 1] = `${last}\n\n${p}`;
+    else chunks.push(p);
+  }
+  return chunks;
+}
+
+/** Fusion des actions de plusieurs parties : doublons (même titre, casse et espaces ignorés) retirés, premier gardé. */
+export function mergeActions(parts: ParsedActions[]): ParsedActions {
+  const seen = new Set<string>();
+  const actions: ProposedAction[] = [];
+  const warnings: string[] = [];
+  let dropped = 0;
+  for (const p of parts) {
+    warnings.push(...p.warnings);
+    for (const a of p.actions) {
+      const key = a.title.toLowerCase().replace(/\s+/g, ' ').trim();
+      if (seen.has(key)) {
+        dropped++;
+        continue;
+      }
+      seen.add(key);
+      if (actions.length >= ASSISTANT_MAX_PROPOSALS) {
+        warnings.push(`« ${a.title} » ignorée : ${ASSISTANT_MAX_PROPOSALS} propositions au plus par envoi.`);
+        continue;
+      }
+      actions.push(a);
+    }
+  }
+  if (dropped) warnings.push(`${dropped} action(s) en double entre les parties du texte : non reprise(s).`);
+  return { actions, warnings };
+}
 /** Nombre maximal de propositions tirées d'une réponse. */
 export const ASSISTANT_MAX_PROPOSALS = 50;
 

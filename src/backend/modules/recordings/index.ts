@@ -3,13 +3,43 @@
  * Migrations : identifiants `recordings.NNNN_nom`. Méthodes d'API : `recordings.*` (contrat :
  * src/core/contracts/api/recordings.ts). Fichiers audio : `files/recordings/<réunion>/`, copiés par `copyFileAtomic`
  * (`src/backend/util/files.ts`, coordination). Envoi à un moteur externe : méthode `providers.*` appelée par le
- * dispatcher (`ctx.app.call`), jamais un second client dans ce module.
+ * dispatcher (`ctx.app.call`), jamais un second client dans ce module ; la réunion est lue par `meetings.get`.
  */
 import type { RecordingsApi } from '../../../core/contracts/api';
+import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers } from '../types';
+import { recordingsMigrations } from './migrations';
+import { RecordingService, resolveRecordingsAccessTarget } from './service';
+
+type Call = ConstructorParameters<typeof RecordingService>[1];
+const service = (s: WorkspaceSession, call: Call) => s.service('recordings', (x) => new RecordingService(x, call));
 
 export const recordingsModule: BackendModule = {
   id: 'recordings',
-  migrations: [],
-  createHandlers: (): Handlers<keyof RecordingsApi & string> => ({}),
+  migrations: recordingsMigrations,
+  hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM recordings WHERE project_id = ? LIMIT 1', projectId),
+  resolveAccessTarget: resolveRecordingsAccessTarget,
+  createHandlers: (ctx): Handlers<keyof RecordingsApi & string> => {
+    // Appels imbriqués par le dispatcher (contrôles compris) : jamais le service d'un autre module (D2-6, D2-7).
+    const call: Call = (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<never>)(method, params);
+    const svc = () => service(ctx.requireSession(), call);
+    return {
+      'recordings.settings': () => svc().settings(),
+      'recordings.setNotice': (p) => svc().setNotice(p.notice),
+      'recordings.setRetention': (p) => svc().setRetention(p),
+      'recordings.previewRetention': (p) => svc().previewRetention(p.kind),
+      'recordings.applyRetention': (p) => svc().applyRetention(p),
+      'recordings.meeting': (p) => svc().meeting(p.meetingId),
+      'recordings.recordConsent': (p) => svc().recordConsent(p),
+      'recordings.importAudio': (p) => svc().importAudio(p),
+      'recordings.list': (p) => svc().list(p ?? {}),
+      'recordings.previewSend': (p) => svc().previewSend(p),
+      'recordings.transcribe': (p) => svc().transcribe(p),
+      'recordings.redeemSendConsent': (p) => svc().redeemSendConsent(p),
+      'recordings.sendAllowed': (p) => svc().sendAllowed(p),
+      'recordings.transcript': (p) => svc().transcript(p.id),
+      'recordings.previewExtraction': (p) => svc().previewExtraction(p),
+      'recordings.extractActions': (p) => svc().extractActions(p),
+    };
+  },
 };

@@ -153,7 +153,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
                   ))}
                 </ul>
                 <p className="small muted">
-                  {preview.request.method} {preview.request.url} · {preview.size} caractères · coûts et limites : {preview.costs}
+                  {preview.request.method} {preview.request.url} · {preview.size} caractères{preview.requests.length > 1 ? ` en ${preview.requests.length} parties` : ''} · coûts et limites : {preview.costs}
                 </p>
                 <details>
                   <summary>Contenu exact de la requête</summary>
