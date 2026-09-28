@@ -217,7 +217,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : REP-20260928-0900-N-4
 
 ### N-5 — Inscriptions de la mission 2 (registre, contrat, migration)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit (voir le journal) — 2026-09-28T12:32Z
@@ -227,8 +227,8 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : inscrire tel quel.
 - Bloqué : rien.
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260928-1330-N-5 ((1) fait ; (2) et (3) à l'intégration, après M2-N-1)
+- Historique des réponses : REP-20260928-1330-N-5
 
 ## ADR proposées
 
@@ -431,20 +431,40 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   objet : une création ne vise pas un objet existant). `items.create`, `items.update`, `items.transition`,
   `items.delete`, `items.restore`, `proposals.accept`/`reject`, projets, liens, phases : refus `write_refused` avec un
   message clair. Aucune autre forme de proposition dans le module. Application par politique : hors mission (EC-47).
+- **`files.choose`** (compléments M2-N-4, M2-N-8) : pendant le dialogue, la durée maximale d'exécution est
+  **suspendue** (`PausableDeadline`, `src/main/extension-host/deadline.ts`), mais le **temps de calcul** du processus
+  isolé reste compté (mesuré par `app.getAppMetrics().cpu.cumulativeCPUUsage`) : le code reste borné à 10 s de calcul ;
+  sans mesure possible, aucune suspension. Le choix a sa propre limite : **120 s** (`CHOICE_WAIT_MAX_MS`, valeur
+  proposée par N) ; au-delà, refus `limit` et un choix tardif n'est jamais lu. Refusés en plus : `/proc`, `/sys`,
+  `/dev`, tout fichier non ordinaire (contrôle aussi sur le descripteur ouvert), fichiers des espaces connus du poste
+  (liste des récents et dernier espace des réglages, lus sans modification) ; lecture par un flux borné (la taille
+  annoncée n'est pas crue). Titre : « Extension « nom » — choisir un fichier à lui remettre ; texte de l'extension :
+  « … » » (80 caractères, sans caractère de contrôle). Limite : un espace jamais ouvert sur ce poste n'est pas connu.
+- **Capacités à effet** (M2-N-6) : `proposals.create`, `network.fetch` ; accord retiré ou exécution arrêtée pendant
+  l'appel : journal « Effectué, résultat retenu » (`allowed`, code `result_withheld`), résultat non transmis.
 - **`files.choose`** : `shell.chooseFile` existant (dialogue du système ; titre préfixé du nom de l'extension) ;
   contenu remis en lecture seule (base64), 512 Kio au plus, 3 choix par exécution ; refus : lien symbolique, fichier
   non ordinaire, fichier du dossier de l'espace ou des réglages (coffre des secrets), contrôlés par `paths.ts`
   (`realPathOf`, `isWithinDirectory`) ; aucun chemin rendu, seulement le nom. Accord sans portée de données (espace).
 - **`network.hosts`** : manifeste `network.hosts: [{ url, local? }]` (additif) — HTTPS, origine seule (sans chemin,
   identifiant, paramètre), normalisée par `originOf` et contrôlée par `checkEndpoint` (M) ; accord = sous-ensemble
-  explicite des origines déclarées. Requête `network.fetch` faite par l'application avec `boundedFetch` (M : délai 8 s,
+  explicite des origines déclarées, **chacune avec l'accès au réseau local accordé ou non** (M2-N-1 : accord
+  `hosts: [{ origin, local }]`, une chaîne valant `local: false` ; `local: true` refusé pour une origine non déclarée
+  « hôte local » ; au courtier, `allowLocal = déclaré local ET accordé local` ; une mise à jour, même signée par la même
+  clé, qui déclare « local » une origine accordée sans cet accès : constat « attention » `network_local_widened`, accord
+  réseau NON reconduit (retiré dans la transaction finale), nouvel accord explicite exigé ; tableau des accords :
+  « origine (local) » ; accords enregistrés avant cette règle : « non local »). Requête `network.fetch` faite par l'application avec `boundedFetch` (M : délai 8 s,
   réponse 512 Kio, redirections jamais suivies) et une fonction `fetchFn` (`network.ts`) qui contrôle **chaque adresse
   résolue au moment de la connexion** et s'y connecte (adresse littérale contrôlée aussi) ; classification dans **un
   seul fichier** `src/core/extensions/addresses.ts` (boucle locale, privée, lien local dont 169.254.169.254, partagée
   100.64/10 : permises seulement pour un hôte déclaré `local` et accordé ; non spécifiée, diffusion, multidiffusion,
   réservées : jamais ; IPv4 incorporée dans IPv6 classée comme IPv4). Aucun cookie, aucun identifiant de l'application,
-  en-têtes de transport et de mandataire retirés ; journal et messages passés par `scrubSecrets`. 20 requêtes par
-  exécution. Le courtier ne peut pas vérifier ce qu'une extension fait des données envoyées ni qu'elle n'utilise pas
+  en-têtes de transport et de mandataire retirés ; journal et messages passés par `scrubSecrets` (les en-têtes RENDUS au
+  code ne sont pas masqués, M2-N-5). 20 requêtes par exécution. Corps : 32 Kio au plus, nettement sous la limite des
+  messages de l'hôte (64 Kio), pour un refus clair du courtier plutôt qu'un arrêt du processus (M2-N-10) ; longueur
+  annoncée (`Content-Length`) pour tout corps connu (M2-N-9). Adresses (M2-N-7) : IPv4 traduite `::ffff:0:0/96`,
+  NAT64 `64:ff9b::/96` classées selon l'IPv4 portée ; `64:ff9b:1::/48` jamais publique ; Teredo `2001::/32` jamais
+  joignable ; `fec0::/10` privée. Le courtier ne peut pas vérifier ce qu'une extension fait des données envoyées ni qu'elle n'utilise pas
   d'IA : l'écran de politique le dit.
 - **Plafond** (R-29) : `setPolicy.ceiling` = liste `{ permission, scope }` ou `null` (aucun plafond) ; un accord doit
   être contenu dans une entrée de même permission, décidé par `scopeContains` de K (`ceiling.ts`) ; refus à l'accord ;
@@ -452,10 +472,14 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   concernées. Permissions sans portée : entrée « tout l'espace ».
 - **Mode équipe** (D2-9) : accords au niveau de l'espace ; l'écran d'accord affiche « accord valable pour tous les
   postes de l'espace ».
-- **Migration** `extensions.0003_x3` (additive) : `extension_grants.hosts`, `extension_policy.ceiling`.
-- **Suffixes des modèles** : `templateExtensions()` de L ; parties illisibles (`unreadable`, L-5) affichées en
-  « attention », la remarque `unreadable_part` alors écartée (lu sans dépendre de la forme exacte avant l'intégration de
-  L-5).
+- **Migration** `extensions.0003_x3` (additive) : `extension_grants.hosts`, `extension_policy.ceiling`. **Non
+  modifiée** par M2-N-1 : la colonne `hosts` (JSON) porte désormais `[{ origin, local }]` ; l'ancienne forme (liste de
+  chaînes) est lue « non local ».
+- **Ordre des accords** (M2-N-2) : `ORDER BY granted_at, permission, id`.
+- **Suffixes des modèles** : `templateExtensions()` de L (liste lue, jamais supposée DOCX/ODT) ; parties illisibles
+  (`unreadable`, L-5) : sans métadonnées, « attention » ; **pouvant porter des métadonnées : constat BLOQUANT**
+  `template_unreadable_metadata` (M2-N-3, P-9), message aligné sur celui de L (« Retrait des métadonnées identifiantes
+  impossible : … la partie X est illisible (…) »), contribution refusée ; la remarque `unreadable_part` est écartée.
 
 ## Journal
 
@@ -478,6 +502,9 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
+
+### 2026-09-28T13:51Z — relance 1 de la mission 2 faite
+- Fait et vérifié : voir « Mission 2 — relance 1 — compte rendu » en fin de fiche.
 
 ### 2026-09-28T13:31Z — LIV-20260928-1335-N reçu (relance 1 de la mission 2)
 - Message reçu ; `origin/claude/cool-curie-c6snmd` = `1d9d72a` fusionnée. Reste à faire : M2-N-1 à M2-N-12.
@@ -775,3 +802,73 @@ Base : `5ffd27f` fusionnée. Nature : hypothèses techniques réversibles (agent
 
 ### Questions ouvertes
 - N-5 (inscriptions : registre, contrat, migration `extensions.0003_x3`), `en attente d'une réponse`, non bloquante.
+
+## Mission 2 — relance 1 (LIV-20260928-1335-N) — compte rendu — 2026-09-28T13:51Z
+
+Base : `1d9d72a` fusionnée. Nature : corrections demandées par la revue (M2-N-1 à M2-N-12) ; hypothèses techniques
+réversibles (agent) dans le cadre des décisions de la coordination ; ADR-N6 mise à jour. `extensions.0002_code` et
+`extensions.0003_x3` **non modifiées** (M2-N-1 n'exige aucun changement de schéma : la colonne `hosts` porte le JSON
+`[{ origin, local }]`). Aucune dépendance nouvelle ; aucun fichier d'un autre responsable modifié (ni `main.ts`).
+
+### UC couverts
+- **UC-38**, lot X3 partie 1 (suites de revue). Vérifié sous Linux ; Windows non vérifié (plateforme non activée).
+
+### Fait
+- **M2-N-1** (sécurité) : accès local accordé par origine (`hosts: [{ origin, local }]` dans le contrat, une chaîne
+  vaut « non local ») ; au courtier `allowLocal = déclaré local ET accordé local` (et relu pour retenir le résultat) ;
+  mise à jour qui déclare « local » une origine accordée sans cet accès : constat « attention »
+  `network_local_widened`, `network.hosts` redemandé, accord retiré dans la transaction finale (même clé, même
+  reconduction explicite), exécutions arrêtées ; interface : case « Accorder l'accès au réseau local pour … » distincte,
+  jamais cochée par défaut, seulement pour un hôte déclaré local et coché ; tableau : « origine (local) ».
+  **Complément à N-5 (2)** : le contrat à inscrire porte `grant.hosts` = chaînes ou `{ origin, local? }` et
+  `ExtensionGrant.hosts` = `{ origin, local }[]` (type `ExtensionGrantHost`).
+- **M2-N-2** : `ORDER BY granted_at, permission, id`.
+- **M2-N-3** : constat BLOQUANT `template_unreadable_metadata`, message aligné sur L, contribution refusée.
+- **M2-N-4** : décompte suspendu pendant le dialogue, temps de calcul compté ; limite propre du choix **120 s**.
+- **M2-N-5** à **M2-N-10** : voir ADR-N6 (en-têtes rendus non masqués ; effet tracé « effectué, résultat retenu » ;
+  classification IPv6 complétée ; `/proc`, `/sys`, `/dev`, fichiers non ordinaires et espaces récents refusés, flux
+  borné, titre présenté comme texte de l'extension ; `Content-Length` ; corps limité à 32 Kio).
+- **M2-N-11** : essais qui détectent MX9 (adresse littérale, résolution publique simulée), MX10 (liste mixte, les deux
+  positions), MX15 (plafond resserré pendant une exécution : arrêtée), MX21 (`http://localhost`, `http://127.0.0.1`,
+  `http://…lan` déclarés `local` : « HTTPS seulement »), MX22 (identifiant dans l'adresse refusé au courtier, aucune
+  requête), MX24 (21e requête et suivantes refusées, 20 envoyées). Les mutations n'ont pas été rejouées par N.
+
+### Fichiers
+- `src/core/contracts/api/extensions.ts`, `src/core/extensions/{addresses,manifest,permissions,plan}.ts`.
+- `src/backend/modules/extensions/{broker,service,network,host-port}.ts`, `grant-hosts.ts` (nouveau).
+- `src/main/extension-host/host.ts`, `deadline.ts` (nouveau).
+- `src/renderer/features/extensions/CodePanel.tsx`, `extensions.css`.
+- Tests : `tests/integration/extensions-x3-securite.test.ts` (nouveau, 11 essais), `extensions-x3.test.ts`,
+  `extensions-formats.test.ts` (essai L5 sur l'assemblage), `tests/unit/extensions-code.test.ts`,
+  `tests/e2e/extensions-x3.spec.ts`, `extensions-host.spec.ts`, harnais, `tests/fixtures/extensions/fake-host.ts`,
+  `tests/security/extensions/{choix,choix-calcul}.js` (nouveaux).
+
+### Commandes et résultats
+- `npm run verify` après fusion de `1d9d72a` : **1116 tests réussis, 4 ignorés** (105 fichiers, 1 ignoré) ; **59 e2e
+  réussis, 1 ignoré** (le parcours non root, sans variable).
+- `node scripts/run-e2e.mjs tests/e2e/extensions-x3.spec.ts --repeat-each=10` : **10 réussis sur 10** (M2-N-2).
+- `POS_E2E_SANDBOX_USER=tester node scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts` : **2 réussis** ; hôte
+  isolé réel : choix fait en 12 s → exécution terminée avec le contenu choisi (attente ≥ 11,5 s) ; calcul sans fin
+  pendant un choix de 30 s → arrêté à la durée maximale de calcul (« Durée maximale », moins de 25 s).
+- Essai N4 (intégration) : 0 connexion après la mise à jour, 0 avec un nouvel accord sans « local », 1 avec l'accord
+  « local » explicite.
+- `node scripts/controle/check-overlaps.mjs --chantier N` : 0 bloquant nouveau, 0 connu, 0 à examiner ; verdict
+  « vérification incomplète » dû aux branches d'autres chantiers sans base commune dans ce clone.
+- `npm run licenses` non relancé : `package.json` inchangé.
+
+### Précisions demandées (M2-N-12)
+- Nombre d'e2e : 59 réussis + 1 ignoré dans `npm run verify` (contre 58 + 1 à la mission 2 : l'essai X3 de l'hôte est
+  dans le même test ; aucun e2e ajouté, le parcours du choix est dans `extensions-host.spec.ts`).
+- L'essai `reseauLitteral` du harnais (`https://169.254.169.254/…`) est refusé parce que l'hôte **n'est pas déclaré**,
+  pas par le contrôle d'adresse ; le contrôle d'adresse (littérale et résolue) est éprouvé en intégration
+  (`extensions-x3.test.ts`, `extensions-x3-securite.test.ts` : MX9, MX10).
+
+### Limites
+- Suspension du décompte : dépend de la mesure du calcul par Electron (`cumulativeCPUUsage`) ; sans mesure, pas de
+  suspension (limite 10 s en temps écoulé). Le temps de calcul compté est celui du processus de rendu isolé entier.
+- Espaces du poste : seuls ceux connus des réglages (récents, dernier ouvert) sont exclus.
+- Le titre du dialogue n'est pas affiché par tous les systèmes (macOS) : le nom de l'extension y est alors absent.
+
+### Questions ouvertes
+- Aucune nouvelle. N-5 : (2) journal des contrats (avec le complément ci-dessus) et (3) gel de `extensions.0003_x3` à
+  l'intégration.

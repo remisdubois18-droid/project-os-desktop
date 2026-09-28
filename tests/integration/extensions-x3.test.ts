@@ -40,7 +40,7 @@ beforeEach(async () => {
 afterEach(() => env.cleanup());
 
 const file = (name: string) => join(env.root, name);
-type Grant = { permission: string; scope: AccessScope; hosts?: string[] };
+type Grant = { permission: string; scope: AccessScope; hosts?: (string | { origin: string; local?: boolean })[] };
 
 async function install(permissions: string[], grants: Grant[], extra: Parameters<typeof buildCodeExtension>[2] = {}) {
   const path = buildCodeExtension(file(`e${Math.random().toString(36).slice(2)}.posext`), 'return 1;', { permissions, ...extra });
@@ -230,7 +230,8 @@ describe('network.hosts : hôtes déclarés et accordés, HTTPS, adresse résolu
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const port = (server.address() as AddressInfo).port;
     try {
-      await install(['network.hosts'], [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [API, `https://nas.local.exemple:${port}`] }], {
+      // Accès au réseau local accordé explicitement pour l'hôte déclaré local (M2-N-1).
+      await install(['network.hosts'], [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [API, { origin: `https://nas.local.exemple:${port}`, local: true }] }], {
         network: { hosts: [{ url: API }, { url: `https://nas.local.exemple:${port}`, local: true }] },
       });
       const r1 = await run(async (ctx) => ({ priv: await ctx.call('network.fetch', { url: `${API}/x` }) }));

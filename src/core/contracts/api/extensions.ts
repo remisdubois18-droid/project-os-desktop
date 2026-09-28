@@ -35,8 +35,16 @@ const fingerprintSchema = z.string().regex(/^[0-9a-f]{64}$/, 'Empreinte de clé 
 const grantInputSchema = z.strictObject({
   permission: z.string().min(1).max(64),
   scope: accessScopeSchema,
-  /** `network.hosts` : origines accordées, parmi celles que déclare le manifeste (au moins une). */
-  hosts: z.array(z.string().min(1).max(300)).min(1).max(20).optional(),
+  /**
+   * `network.hosts` : origines accordées, parmi celles que déclare le manifeste (au moins une). Une chaîne vaut
+   * `{ origin, local: false }` ; `local: true` (accès au réseau local) seulement pour une origine déclarée « hôte local »
+   * (M2-N-1).
+   */
+  hosts: z
+    .array(z.union([z.string().min(1).max(300), z.strictObject({ origin: z.string().min(1).max(300), local: z.boolean().optional() })]))
+    .min(1)
+    .max(20)
+    .optional(),
 });
 
 /** Nature d'une contribution de contenu (v1). Toute autre nature est refusée à l'inspection. */
@@ -100,6 +108,12 @@ export interface ExtensionManifest {
   network?: ExtensionNetwork;
 }
 
+/** Origine accordée (`network.hosts`) : `local` = accès au réseau local accordé explicitement (M2-N-1). */
+export interface ExtensionGrantHost {
+  origin: string;
+  local: boolean;
+}
+
 /** Hôtes déclarés : `local` = hôte du poste ou du réseau local, déclaré explicitement (adresses locales permises). */
 export interface ExtensionNetwork {
   hosts: { origin: string; local: boolean }[];
@@ -146,8 +160,8 @@ export interface ExtensionGrant {
   scope: AccessScope | null;
   /** Libellé lisible de la portée. */
   scopeText: string;
-  /** `network.hosts` : origines accordées ; `null` pour les autres permissions. */
-  hosts: string[] | null;
+  /** `network.hosts` : origines accordées, chacune avec l'accès local accordé ou non ; `null` pour les autres permissions. */
+  hosts: ExtensionGrantHost[] | null;
   /** Version de l'extension au moment de l'accord. */
   version: string;
   grantedAt: Timestamp;
