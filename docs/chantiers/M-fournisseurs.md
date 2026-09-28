@@ -337,5 +337,5 @@ mais non nulle (m1) ; masquage des secrets par motifs : un fournisseur qui trans
 (encodage) ne serait pas reconnu ; export XLSX déclaré F2 ; coffre réel (`safeStorage`), serveurs et fournisseurs réels,
 Windows : non vérifiés.
 
-**Questions** : aucune nouvelle. Pour l'intégration : `CONNECTORS_FORMATS` à brancher dans la liste agrégée ; migrations
-M-3 inchangées (`providers.0001_init` modifiée ? non — `connectors.0002_transport_politique` non plus).
+**Questions** : aucune nouvelle. Pour l'intégration : `CONNECTORS_FORMATS` à brancher dans la liste agrégée ; les migrations
+`providers.0001_init` et `connectors.0002_transport_politique` (M-3) sont inchangées depuis la mission 1.
