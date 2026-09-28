@@ -382,6 +382,9 @@ Conséquence : **aucune dépendance nouvelle** en X2 ; `npm run licenses` inchan
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-28T10:36Z — relance 2 faite
+- Fait et vérifié : voir « Relance 2 — compte rendu » en fin de fiche (`0e7b8ec`).
+
 ### 2026-09-28T10:25Z — LIV-20260928-1035-N reçu (relance 2)
 - Message reçu ; `origin/claude/cool-curie-c6snmd` = `6b29264` fusionnée. Reste à faire : R1-N-1 à R1-N-11.
 
@@ -501,3 +504,49 @@ celui de ce compte rendu. Nature : corrections techniques réversibles (agent).
 
 ### Questions ouvertes
 - Aucune nouvelle. Précisions de portée des méthodes `extensions.*` pour K (point 6) : attendues de la coordination.
+
+## Relance 2 (LIV-20260928-1035-N) — compte rendu — 2026-09-28T10:36Z
+
+Base : `6b29264` fusionnée. Code et tests : `0e7b8ec`. Corrections techniques réversibles (agent) ; R1-N-2 applique la
+décision déléguée de la coordination (R-29).
+
+### Fait
+- **R1-N-1** : portée de l'accord décidée avant tout appel à l'API (`items.get` : projet et type lus en base sans rien
+  rendre ; `items.list` : portée « objet » limitée au projet de l'objet) ; `FORBIDDEN`, `NOT_FOUND` et hors accord →
+  même `unavailable`, même message ; texte de K seulement au journal (`extension_calls.message`) ; revérification par
+  donnée après lecture (E4) ; test « rendu tel quel » corrigé.
+- **R1-N-2** : désinstallation = retrait tracé de tous les accords ; mise à jour ou réinstallation non signée =
+  reconfirmation explicite (`keepGrants`, `existingGrants` avec portée, `grantsNeedReconfirmation`), accords non
+  reconduits retirés et tracés ; mise à jour signée par la même clé : accords gardés ; interface : cases « Reconduire »
+  avec la portée, libellé « déjà accordée : <portée> ».
+- **R1-N-3** : `version_content_changed` (bloquant) pour une extension à code ; l'événement `extensions.installed` porte
+  l'empreinte de ce qui est en service (`packageChecksum` si le paquet diffère).
+- **R1-N-4** : `onSessionOpen` clôt les exécutions restées `running` (issue `stopped`, événement `extensions.run_failed`).
+- **R1-N-5** : ADR-N1 : mode setuid non pris en charge (échec fermé), écrit comme hypothèse de lecture.
+- **R1-N-6** : ADR-N1 corrigée (session partagée) et session vidée à la fin de chaque exécution.
+- **R1-N-7** : tailles en octets ; message de fin borné par la limite du résultat (256 Kio).
+- **R1-N-8** : `setPolicy` arrête les exécutions devenues non conformes.
+- **R1-N-9** : essais réseau au-delà du retrait des API (`import()` https, file, `data:` puis http, module `blob:` puis
+  http) ; coupure par la session elle-même (`blockedTotal` > 0, serveur témoin sans requête) ; plafond de 4 exécutions
+  simultanées (5 lancées) ; vrai `.dotx` partagé par `extensions.create` puis installé ; refus nommé à la création.
+- **R1-N-10** : accord illisible affiché « portée illisible (n'ouvre aucun accès) », `scope: null`.
+- **R1-N-11** : N-1 à N-4 `répondue` (REP-20260928-0900-N-n) ; texte de N-4 complété ; précision N-1 : aucun message
+  particulier requis à l'arrêt de l'hôte (motif explicite rendu par `status()`).
+- Migration `extensions.0002_code` : **inchangée** par cette relance (aucun changement de schéma nécessaire).
+
+### Vérifié
+- `npm run verify` après fusion de `6b29264` : **858 tests réussis, 4 ignorés** ; **54 e2e réussis, 1 ignoré** (test
+  « utilisateur non root désigné », sans variable).
+- `POS_E2E_SANDBOX_USER=tester node scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts` : **2 réussis** (root : échec
+  explicite de chaque exécution, y compris les 5 simultanées ; non root : sonde vérifiée, essais malveillants échoués,
+  requête de la session annulée et comptée, plafond appliqué, aucune requête reçue).
+- Nouveaux tests d'intégration : mode équipe avec le module `access` réel (E1 : réponses identiques, aucun texte de K,
+  aucun refus de K journalisé pour une donnée étrangère à l'accord), E2, E3, E4, E6, reconduction, clé identique,
+  politique durcie en cours, accord illisible ; formats : E5 et refus nommé.
+
+### Limites
+- Mode setuid de Chromium : non mesuré, non pris en charge (échec fermé).
+- Le reste : inchangé (Windows non vérifié ; évasion native non simulée ; un seul niveau d'accord avant X3).
+
+### Questions ouvertes
+- Aucune.
