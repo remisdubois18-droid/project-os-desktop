@@ -667,3 +667,11 @@ Commits jusqu'à `3618cf9` sur `claude/chantier-l-formats` (base : fusion `105bd
 
 **Questions** : aucune.
 
+## Mission 2 — relance 3
+
+### 2026-09-28T17:29Z — LIV-20260928-1725-L reçu
+- **LIV-20260928-1725-L reçu** le 2026-09-28 à 17:29Z : revue du moment C de la relance 2 (`fdc2863`), quatre points à
+  corriger (M2R2-L-1 à M2R2-L-4), recommandés M2R2-L-5 à M2R2-L-10.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `de868f7` : K, M et N intégrés).
+- Reste à faire : M2R2-L-1 à M2R2-L-10.
+
