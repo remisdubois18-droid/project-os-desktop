@@ -490,8 +490,10 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   hors de `pos.call` (le courtier le refusait, rien ne sortait) ; désormais seuls le résultat et les paramètres du code
   passent par `JSON.stringify` (son propre `toJSON` s'y applique, à leur place dans l'enveloppe). Règle du nom : boucle
   du code d'appel et `CAPABILITY_NAME_PATTERN` du courtier liées par un test d'équivalence sur les 65 536 unités de code
-  et les longueurs 0, 1, 64, 65 (M2R5-N-2). Limite : un moyen, non trouvé en six revues, d'atteindre le canal autrement
-  que par `pos.call` avec plus de 64 Kio arrêterait le processus de l'extension elle-même ; rien ne sortirait. Adresses (M2-N-7) : IPv4 traduite `::ffff:0:0/96`,
+  et les longueurs 0, 1, 64, 65 (M2R5-N-2). Limite : aucun autre moyen d'atteindre le canal autrement que par `pos.call` n'a été
+  trouvé après la correction de M2R5-N-1 (`Object.prototype.toJSON`, trouvé par la revue de la relance 5, corrigé par
+  le complément de clôture `d59ce53`, revue M2R6) ; s'il en existait un, un message sans le jeton serait refusé par le
+  courtier et tracé assaini, et au-delà de 64 Kio l'hôte arrêterait le processus de l'extension ; rien ne sortirait. Adresses (M2-N-7) : IPv4 traduite `::ffff:0:0/96`,
   NAT64 `64:ff9b::/96` classées selon l'IPv4 portée ; `64:ff9b:1::/48` jamais publique ; Teredo `2001::/32` jamais
   joignable ; `fec0::/10` privée. Le courtier ne peut pas vérifier ce qu'une extension fait des données envoyées ni qu'elle n'utilise pas
   d'IA : l'écran de politique le dit.
@@ -531,6 +533,16 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
+
+### 2026-09-28T23:05Z — LIV-20260928-2300-N reçu (complément intégré, mission 2 achevée)
+- Message reçu à 23:00Z ; `origin/claude/cool-curie-c6snmd` = `4b9b269` fusionnée. Mission 2 (X3 partie 1) achevée ;
+  clôture proposée au propriétaire (sa décision).
+- Fait : M2R6-N-1 (rédaction) — limite du canal reprise avec le texte proposé par la revue (ADR-N6 et bilan), bilan
+  daté (« relances 1 à 5 ; complément de clôture sur la branche ») et points ouverts à jour. Aucune modification de
+  code.
+- Consigné pour la prochaine mission : M2R6-N-2 (essais de cas limites X10, X12, X15, X16 de la revue M2R6). X3
+  partie 2 et X4 passeront par un moment A.
+- En attente.
 
 ### 2026-09-28T21:53Z — complément de clôture de la mission 2 fait
 - Fait et vérifié : voir « Complément de clôture de la mission 2 — compte rendu » en fin de fiche.
@@ -1092,7 +1104,7 @@ responsable modifié.
 
 ## Bilan de la mission 2 (UC-38, lot X3 partie 1) — pour la clôture — 2026-09-28T20:30Z
 
-### Fait (intégré sur l'assemblage, relances 1 à 4 ; relance 5 sur la branche)
+### Fait (intégré sur l'assemblage, relances 1 à 5 ; complément de clôture sur la branche)
 - **`data.write` = propositions de création** (D2-8) par `proposals.create` du noyau, source fixée par le courtier
   (`extension`) ; toute autre écriture refusée `write_refused`.
 - **`files.choose`** : dialogue du système, lecture seule bornée (512 Kio, 3 choix, flux borné), refus des liens,
@@ -1120,8 +1132,10 @@ responsable modifié.
 - Le courtier ne peut pas vérifier l'usage des données envoyées au réseau (écrit dans la politique).
 - Dialogue du système laissé ouvert après abandon ou arrêt ; occupation d'un emplacement jusqu'à ~10 s + 3 × 120 s.
 - Espaces du poste : seuls ceux connus des réglages sont exclus du choix de fichier.
-- Un moyen d'atteindre le canal autrement que par `pos.call` (non trouvé en six revues ; `toJSON` corrigé à la
-  relance 5, M2R5-N-1) avec plus de 64 Kio arrêterait le processus de l'extension elle-même ; rien ne sortirait.
+- Limite : aucun autre moyen d'atteindre le canal autrement que par `pos.call` n'a été
+  trouvé après la correction de M2R5-N-1 (`Object.prototype.toJSON`, trouvé par la revue de la relance 5, corrigé par
+  le complément de clôture `d59ce53`, revue M2R6) ; s'il en existait un, un message sans le jeton serait refusé par le
+  courtier et tracé assaini, et au-delà de 64 Kio l'hôte arrêterait le processus de l'extension ; rien ne sortirait.
 - Suspension du décompte dépendante de la mesure du calcul par Electron (sans elle : 10 s en temps écoulé).
 
 ### Hors lot
@@ -1131,8 +1145,9 @@ responsable modifié.
   est vérifié.
 
 ### Points ouverts
-- Aucune demande au coordinateur en attente. Mutations encore vivantes d'après la dernière revue : voir la revue de la
-  relance 5 (les tests ajoutés ici visent S3, S4, S8, T3, T4, T7, T9, T11, T12 ; non rejouées par N).
+- Aucune demande au coordinateur en attente. M2R5-N-1 et M2R5-N-2 traités par le complément de clôture (revue M2R6) ;
+  réserves M2R6-N-1 (rédaction, corrigée le 2026-09-28 à 23:05Z) et M2R6-N-2 (quatre essais de cas limites X10, X12,
+  X15, X16, consignés pour la prochaine mission).
 
 ## Complément de clôture de la mission 2 (LIV-20260928-2140-N) — compte rendu — 2026-09-28T21:53Z
 
