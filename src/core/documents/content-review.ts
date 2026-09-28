@@ -37,20 +37,29 @@ export function visibleText(paragraph: string): string {
  * paragraphes, puis texte des zones de texte de chaque partie.
  */
 export function reviewContent(parts: { name: string; doc: XmlDocument }[], images: { name: string; bytes: number }[]): ContentReview {
+  const groups: { label: string; paragraphs: string[] }[] = [];
+  for (const part of parts) {
+    const label = partLabel(part.name);
+    groups.push({ label, paragraphs: [...paragraphTexts(part.doc), ...commentParagraphTexts(part.doc)] });
+    groups.push({ label: `Zone de texte (${label.toLowerCase()})`, paragraphs: textBoxParagraphTexts(part.doc) });
+  }
+  return reviewParagraphs(groups, images);
+}
+
+/**
+ * Règle commune à tous les formats (DOCX, ODF…) : paragraphes déjà extraits par l'adaptateur, groupés par libellé de
+ * partie, dans l'ordre donné ; emplacements remplacés par « […] », liste bornée.
+ */
+export function reviewParagraphs(groups: { label: string; paragraphs: string[] }[], images: { name: string; bytes: number }[]): ContentReview {
   const texts: ContentReview['texts'] = [];
   let totalTexts = 0;
-  const add = (part: string, paragraphs: string[]) => {
-    for (const p of paragraphs) {
+  for (const g of groups) {
+    for (const p of g.paragraphs) {
       const text = visibleText(p);
       if (!text) continue;
       totalTexts += 1;
-      if (texts.length < REVIEW_MAX_TEXTS) texts.push({ part, text });
+      if (texts.length < REVIEW_MAX_TEXTS) texts.push({ part: g.label, text });
     }
-  };
-  for (const part of parts) {
-    const label = partLabel(part.name);
-    add(label, [...paragraphTexts(part.doc), ...commentParagraphTexts(part.doc)]);
-    add(`Zone de texte (${label.toLowerCase()})`, textBoxParagraphTexts(part.doc));
   }
   return { texts, totalTexts, images };
 }
