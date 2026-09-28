@@ -61,3 +61,34 @@ describe('OOXML : relations et types sur le XML analysé (relance 2 de L, R1-L-9
   });
 });
 
+
+describe('classeurs et présentations OOXML (mission 2 de L)', () => {
+  const S = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  it('objets incorporés, ActiveX, feuilles de macros Excel 4.0, modèle de données', () => {
+    expect(findActiveContent([{ name: 'xl/embeddings/oleObject1.bin' }, { name: 'ppt/embeddings/oleObject2.bin' }, { name: 'ppt/activeX/activeX1.xml' }, { name: 'xl/macrosheets/sheet1.xml' }, { name: 'xl/model/item.data' }])).toEqual([
+      'Objet incorporé (xl/embeddings/oleObject1.bin) : il peut contenir un programme ou un autre fichier.',
+      'Objet incorporé (ppt/embeddings/oleObject2.bin) : il peut contenir un programme ou un autre fichier.',
+      'Contrôle ActiveX (ppt/activeX/activeX1.xml).',
+      'Feuille de macros Excel 4.0 (xl/macrosheets/sheet1.xml) : du code que le tableur peut exécuter.',
+      'Modèle de données (xl/model/item.data) : il peut se connecter à des sources de données externes.',
+    ]);
+  });
+
+  it('liaisons DDE et OLE, connexions de données', () => {
+    const link = `<externalLink xmlns="${S}"><ddeLink ddeService="cmd" ddeTopic="/C calc"/></externalLink>`;
+    const ole = `<externalLink xmlns="${S}"><oleLink progId="Excel.Sheet.12"/></externalLink>`;
+    const conn = `<connections xmlns="${S}"><connection id="1" name="Base clients" type="1"><dbPr connection="DSN=Clients" command="SELECT *"/></connection></connections>`;
+    expect(findActiveContent([{ name: 'xl/externalLinks/externalLink1.xml', text: link }, { name: 'xl/externalLinks/externalLink2.xml', text: ole }, { name: 'xl/connections.xml', text: conn }])).toEqual([
+      'Liaison DDE (xl/externalLinks/externalLink1.xml : cmd|/C calc) : mise à jour depuis un autre programme.',
+      'Liaison OLE (xl/externalLinks/externalLink2.xml : Excel.Sheet.12) : mise à jour depuis un autre programme.',
+      'Connexion de données (xl/connections.xml : Base clients, dbPr) : le tableur peut lire une source externe à l’ouverture ou à l’actualisation.',
+    ]);
+  });
+
+  it('formules qui lisent une source externe (DDE, WEBSERVICE) ; formule ordinaire non signalée', () => {
+    const sheet = (f: string) => `<worksheet xmlns="${S}"><sheetData><row r="1"><c r="A1"><f>${f}</f><v>0</v></c></row></sheetData></worksheet>`;
+    expect(findActiveContent([{ name: 'xl/worksheets/sheet1.xml', text: sheet("cmd|' /C calc'!A0") }])).toEqual(["Formule qui lit une source externe (xl/worksheets/sheet1.xml : =cmd|' /C calc'!A0)."]);
+    expect(findActiveContent([{ name: 'xl/worksheets/sheet1.xml', text: sheet('WEBSERVICE(&quot;https://exemple.invalid&quot;)') }])[0]).toMatch(/^Formule qui lit une source externe/);
+    expect(findActiveContent([{ name: 'xl/worksheets/sheet1.xml', text: sheet('SUM(A2:A9)*2') }])).toEqual([]);
+  });
+});
