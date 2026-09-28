@@ -34,7 +34,7 @@ const XLSX_OUTSIDE =
 /** Limites connues des métadonnées identifiantes (revue du moment C de la relance 3, R3-L-2 et R3-L-3 ; préexistantes). */
 const METADATA_LIMITS = [
   'Métadonnées : paquets OOXML, parties XML au sens de leur type déclaré (`[Content_Types].xml`, noms sans casse) ; paquets ODF, seules les parties dont le nom finit par `.xml` sont lues (ex. `manifest.rdf` n’est ni lu ni signalé).',
-  'Lecture bornée pour tous les formats : une partie de plus de 3 000 000 d’éléments XML ou imbriquée sur plus de 256 niveaux est refusée ; une partie ODF de plus de 20 000 000 de caractères de texte (espaces `text:s` lus sur 1 000 caractères au plus) est refusée. Le texte de l’aperçu rendu (listes développées) n’est pas borné.',
+  'Lecture bornée pour tous les formats : dès la lecture du paquet, une partie de plus de 2 000 000 de nœuds XML (éléments, attributs, textes, commentaires) ou un fichier de plus de 4 000 000 au total est refusé ; une partie imbriquée sur plus de 256 niveaux est refusée ; une partie ODF de plus de 20 000 000 de caractères de texte (espaces `text:s` lus sur 1 000 caractères au plus, valeur non numérique comptée 1 000) est refusée ; aperçu et génération refusés quand l’estimation du texte rendu (texte du modèle × lignes de liste) dépasse 1 000 000 000 de caractères.',
   'Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.',
 ];
 

@@ -9,7 +9,8 @@ import { PosError } from '../../../core/contracts/errors';
 import type { PackagePart } from '../../../core/documents/active-content';
 import { anonymizePart, findIdentifyingMetadata } from '../../../core/documents/library';
 import { depthError, sizeError } from '../../../core/documents/active-content';
-import { attr, depthExceeds, depthMessage, parseXml, rawElementsExceed, rootElement, walk, XmlError, type XmlDocument } from '../../../core/documents/xml';
+import { odfSpacesEstimate } from '../../../core/documents/odf';
+import { attr, depthExceeds, depthMessage, parseXml, rawElementsExceed, rawNodeCount, rootElement, walk, XmlError, type XmlDocument } from '../../../core/documents/xml';
 import { ZipReader, ZipWriter } from '../../util/zip';
 
 /** Taille maximale d'un modèle ou d'un document traité. */
@@ -56,12 +57,78 @@ export function readEntries(file: string, invalid: InvalidPackage, required: str
     }
     const missing = required.filter((r) => !entries.some((e) => e.name === r));
     if (missing.length) throw invalid(`parties ${missing.join(' ou ')} absentes`);
+    checkNodeBudget(entries);
     return entries;
   } catch (e) {
     if (PosError.is(e) && e.code === 'VALIDATION') throw e;
     throw invalid(e instanceof Error ? e.message : String(e));
   } finally {
     zip.close();
+  }
+}
+
+/* ------------------------------------------------------------------ Budget de nœuds XML (EC-49, relance 5 de L) */
+
+/** Nœuds XML au plus par partie et pour tout le fichier (éléments, attributs, textes, commentaires, instructions). */
+export const MAX_PART_NODES = 2_000_000;
+export const MAX_FILE_NODES = 4_000_000;
+
+/** Vrai si la partie commence (après un BOM, des espaces ou des octets nuls d'UTF-16) par `<` : partie XML à compter. */
+function looksLikeXml(data: Buffer): boolean {
+  for (let i = 0; i < Math.min(data.length, 64); i++) {
+    const c = data[i]!;
+    if (c === 60) return true;
+    if (c === 0 || c === 9 || c === 10 || c === 13 || c === 32 || c === 0xef || c === 0xbb || c === 0xbf || c === 0xfe || c === 0xff) continue;
+    return false;
+  }
+  return false;
+}
+
+/**
+ * Budget de nœuds contrôlé à la lecture du paquet, avant toute analyse (EC-49) : chaque partie XML au plus
+ * `MAX_PART_NODES` nœuds, l'ensemble au plus `MAX_FILE_NODES` ; refus `VALIDATION` en français. Décompte linéaire sur
+ * les octets (`rawNodeCount`), arrêté dès le dépassement.
+ */
+export function checkNodeBudget(entries: Entry[]): void {
+  let total = 0;
+  for (const e of entries) {
+    if (!looksLikeXml(e.data)) continue;
+    const n = rawNodeCount(e.data, Math.min(MAX_PART_NODES, MAX_FILE_NODES - total));
+    if (n > MAX_PART_NODES) {
+      throw new PosError('VALIDATION', `Ce fichier ne peut pas être analysé : la partie ${e.name} contient plus de ${MAX_PART_NODES.toLocaleString('fr-FR')} nœuds XML (éléments, attributs, textes ; fichier anormal ou fabriqué).`, { part: e.name, maxNodes: MAX_PART_NODES });
+    }
+    total += n;
+    if (total > MAX_FILE_NODES) {
+      throw new PosError('VALIDATION', `Ce fichier ne peut pas être analysé : ses parties XML comptent plus de ${MAX_FILE_NODES.toLocaleString('fr-FR')} nœuds au total (atteint à la partie ${e.name} ; fichier anormal ou fabriqué).`, { part: e.name, maxNodes: MAX_FILE_NODES });
+    }
+  }
+}
+
+/**
+ * Borne du texte rendu, commune aux adaptateurs (EC-49, M2R4-L-2 d) : estimation prudente avant le rendu, texte des
+ * parties XML du modèle (espaces ODF répétés compris) multiplié par le nombre de lignes des listes plus un ; au-delà,
+ * refus `VALIDATION` en français (une ligne de liste répétée multiplie le texte).
+ */
+export const MAX_RENDERED_CHARS = 1_000_000_000;
+
+export function checkRenderBudget(entries: Entry[], model: { lists: Record<string, { rows: unknown[] }> }): void {
+  let text = 0;
+  for (const e of entries) {
+    if (!looksLikeXml(e.data)) continue;
+    text += e.data.length;
+    if (e.data.includes(':c')) {
+      const t = partText(e);
+      if (t !== undefined) text += odfSpacesEstimate(t);
+    }
+  }
+  const rows = Object.values(model.lists).reduce((n, l) => n + l.rows.length, 0);
+  const estimate = text * (1 + rows);
+  if (estimate > MAX_RENDERED_CHARS) {
+    throw new PosError(
+      'VALIDATION',
+      `Rendu impossible : le document produit dépasserait environ ${MAX_RENDERED_CHARS.toLocaleString('fr-FR')} caractères (modèle d’environ ${text.toLocaleString('fr-FR')} caractères, ${rows.toLocaleString('fr-FR')} ligne(s) de liste). Réduisez le modèle ou la liste.`,
+      { templateChars: text, listRows: rows, maxChars: MAX_RENDERED_CHARS },
+    );
   }
 }
 
