@@ -220,10 +220,22 @@ export function ProvidersPage() {
 
       <section className="card" aria-labelledby="providers-transcription">
         <h2 id="providers-transcription">Transcription</h2>
+        <p className="muted small">
+          Chaque envoi d’un audio exige votre accord pour cet envoi (section « Enregistrements »). Le moteur local n’est pas encore disponible : aucun composant n’a été
+          évalué (licence, taille, qualité en français).
+        </p>
         <ul className="providers-list">
           {transcription.map((p) => (
             <li key={p.id} data-provider={p.id}>
-              <strong>{p.label}</strong> <StatusBadge status={p.status} label={p.statusLabel} /> — <span className="small">{p.notActivatableReason}</span>
+              <strong>{p.label}</strong> <StatusBadge status={p.status} label={p.statusLabel} /> —{' '}
+              {p.activatable ? (
+                <Button size="sm" onClick={() => setEditing({ descriptor: p, config: null })}>
+                  Configurer…
+                </Button>
+              ) : (
+                <span className="small">{p.notActivatableReason}</span>
+              )}
+              <div className="small muted">{p.compatibility}</div>
             </li>
           ))}
         </ul>
