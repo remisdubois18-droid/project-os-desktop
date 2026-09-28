@@ -15,7 +15,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { adapterFor } from '../../src/backend/modules/documents/adapters';
 import type { RenderModel } from '../../src/core/documents/wordml';
 import { elements, parseXml, rootElement, serializeNode, type XmlElement, type XmlNode } from '../../src/core/documents/xml';
-import { FORMAT_OPERATIONS, proofTag, type FormatOperation } from '../../src/core/formats/types';
+import { proofTag } from '../../src/core/formats/types';
 import { CORPUS, CORPUS_DIR, NOTE_FIXED_TEXTS, NOTE_SLOTS } from '../fixtures/formats/corpus';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 
@@ -59,27 +59,11 @@ function skeleton(xml: string): string {
 
 const valid = CORPUS.filter((f) => f.kind === 'valid');
 
-/**
- * Marques des cases prouvées par ce banc, écrites en toutes lettres (le test de la matrice les cherche dans ce
- * fichier) et reprises dans le titre de chaque test ci-dessous.
- */
-const TAGS: Record<string, Record<FormatOperation, string>> = {
-  docx: { import: 'formats:docx:import', preview: 'formats:docx:preview', generate: 'formats:docx:generate', export: 'formats:docx:export' },
-  dotx: { import: 'formats:dotx:import', preview: 'formats:dotx:preview', generate: 'formats:dotx:generate', export: 'formats:dotx:export' },
-  odt: { import: 'formats:odt:import', preview: 'formats:odt:preview', generate: 'formats:odt:generate', export: 'formats:odt:export' },
-  ott: { import: 'formats:ott:import', preview: 'formats:ott:preview', generate: 'formats:ott:generate', export: 'formats:ott:export' },
-};
-
-it('marques du banc : une par format exploitable du corpus et par opération, conformes à `proofTag`', () => {
-  expect(Object.keys(TAGS).sort()).toEqual([...new Set(valid.map((f) => f.format))].sort());
-  for (const [format, ops] of Object.entries(TAGS)) for (const op of FORMAT_OPERATIONS) expect(ops[op]).toBe(proofTag(format, op));
-});
-
 describe.each(valid.map((f) => [f.format, f] as const))('%s — banc du corpus', (format, f) => {
   const file = join(CORPUS_DIR, f.file);
   const adapter = adapterFor(file);
 
-  it(`importer : emplacements, métadonnées identifiantes, aucun contenu actif, aide à la relecture (${TAGS[format]!.import})`, () => {
+  it(`importer : emplacements, métadonnées identifiantes, aucun contenu actif, aide à la relecture (${proofTag(format, 'import')})`, () => {
     const i = adapter.inspect(file);
     expect(i.slots.map((s) => s.slot)).toEqual(NOTE_SLOTS);
     expect(i.problems).toEqual([]);
@@ -93,7 +77,7 @@ describe.each(valid.map((f) => [f.format, f] as const))('%s — banc du corpus',
     expect(adapter.inspect(copy).slots).toEqual(i.slots);
   });
 
-  it(`prévisualiser : texte des paragraphes, valeurs insérées, textes fixes conservés (${TAGS[format]!.preview})`, () => {
+  it(`prévisualiser : texte des paragraphes, valeurs insérées, textes fixes conservés (${proofTag(format, 'preview')})`, () => {
     const slots = adapter.inspect(file).slots;
     const { paragraphs, report } = adapter.preview(file, oneRowModel(slots));
     expect(report.missing).toEqual([]);
@@ -105,7 +89,7 @@ describe.each(valid.map((f) => [f.format, f] as const))('%s — banc du corpus',
     expect(all).not.toContain('{{');
   });
 
-  it(`générer : emplacements remplis et relus, tout le reste repris à l’identique après normalisation (${TAGS[format]!.generate})`, () => {
+  it(`générer : emplacements remplis et relus, tout le reste repris à l’identique après normalisation (${proofTag(format, 'generate')})`, () => {
     const slots = adapter.inspect(file).slots;
     const out = join(tmp, `gen-${f.file.replace('/', '-')}${OUTPUT[format]!.ext}`);
     const report = adapter.render(file, oneRowModel(slots), out);
@@ -140,7 +124,7 @@ describe.each(valid.map((f) => [f.format, f] as const))('%s — banc du corpus',
     expect(adapterFor(out).inspect(out).slots).toEqual([]);
   });
 
-  it(`exporter : copie sans métadonnées identifiantes, seules les parties concernées modifiées (${TAGS[format]!.export})`, () => {
+  it(`exporter : copie sans métadonnées identifiantes, seules les parties concernées modifiées (${proofTag(format, 'export')})`, () => {
     const out = join(tmp, `export-${f.file.replace('/', '-')}`);
     const removed = adapter.anonymizedCopy(file, out);
     expect(removed.map((x) => x.split(' : ')[0])).toEqual(f.identifying);
@@ -168,9 +152,13 @@ describe('corpus : contenu actif et refus expliqués', () => {
     expect(macros.remarks.filter((r) => r.code === 'active_content')).toHaveLength(macros.activeContent.length);
     const linked = adapterFor('x.odt').inspect(join(CORPUS_DIR, 'texte/lien-externe.odt'));
     expect(linked.activeContent).toEqual([
-      'Objet OLE incorporé (./Object 1) : il peut contenir un programme ou un autre fichier.',
       'Ressource externe chargée à l’ouverture (image liée : https://exemple.invalid/logo.png).',
+      'Objet OLE incorporé (./Object 1) : il peut contenir un programme ou un autre fichier.',
     ]);
+    // Modèle attaché (`meta:template`) : contenu actif, comme le modèle attaché d'un DOCX ; aussi métadonnée identifiante.
+    const attached = adapterFor('x.odt').inspect(join(CORPUS_DIR, 'texte/modele-attache.odt'));
+    expect(attached.activeContent).toEqual(['Ressource externe chargée à l’ouverture (modèle attaché : ../modeles/exemple.ott).']);
+    expect(attached.identifying).toContain('Modèle d’origine : Modèle Exemple SA');
   });
 
   it('refus expliqués : paquet d’un autre type, fichier corrompu (formats:odt:import)', () => {
