@@ -273,6 +273,14 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   aucune élévation ni régression ; 15 essais conformes ; 41 mutations sur 43 détectées ; aucun chevauchement ;
   `npm run verify` vert sur la fusion avec `a821afa` (1 205 tests, 61 e2e). **Intégré** `1b36e99`. Réserve mineure :
   M2R5-K-1 (test du gestionnaire d'erreur dépendant de l'absence d'IPv6) ; information : M2R5-K-2, M2R5-K-3.
+- **N** (relance 4 de la mission 2, tête `662378d`) : revue `revues/2026-09-28-moment-C-mission2r4-N.md` : « intégrable
+  avec réserves écrites » ; M2R3-N-1 à M2R3-N-5 faits (paramètres mesurés seuls : 49 152 octets acceptés, 49 153 refusés
+  avec le nombre exact, dans l'hôte réel, au courtier et dans le prélude ; R5, R6, R9, R10, R12, R14 détectées ; M2R3-N-2,
+  -3, -5 corrigés, pas seulement écrits) ; aucun contournement du bac à sable ni de l'accord ; 52 essais conformes et
+  7 scénarios dans l'hôte réel ; 19 mutations sur 28 détectées par N ; aucun chevauchement ; `npm run verify` vert sur
+  la fusion avec `2547e48` (1 205 tests, 61 e2e) ; parcours non root 2 réussis. **Intégré** `dd14b9d`. Réserves mineures :
+  M2R4-N-1 (motif du nom contournable en remplaçant `RegExp.prototype.exec` : le courtier refuse, fiche inexacte),
+  M2R4-N-2 (9 mutations survivent aux tests de N). Clôture de la mission 2 proposable (revue).
 
 ## Non vérifié
 
