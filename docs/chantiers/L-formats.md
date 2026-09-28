@@ -169,6 +169,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Réponse en vigueur : REP-20260928-0900-L-3 — matrice reportée, lignes au registre, `npm run formats:matrice` (coordination) ; déclarations des autres modules : EC-45
 - Historique des réponses : REP-20260928-0900-L-3
 
+### L-4 — Report de la matrice régénérée (relance 1)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit e1eee20 — 2026-09-28T09:42Z
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « À l'intégration de la relance 1 : reporter dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` la matrice régénérée (`docs/formats/MATRICE.md`) : les imports `.mpp` (tâches), `.odb`, `.accdb` (tables) et `.vcf` (contacts) sont désormais attribués à « Import de projets (coordination) » et restent « non déclaré par son module » jusqu'à EC-45 ; légende des preuves (tests réellement passés) ; contenu actif ODF complet. »
+- Contexte : NOUVEAU-C-L-2 et relance 1 ; aucune écriture de L dans ces fichiers. Le test de la matrice lit toujours les extensions de FORMATS.md §3 (aucune extension retirée).
+- Options : report à l'intégration (recommandé) ; ou report différé (la matrice commitée de L reste la référence).
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 (à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
