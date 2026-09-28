@@ -759,3 +759,26 @@ ajoutée. `tests/integration/recordings.test.ts` : 31 tests.
 le profil local du poste : la liaison du jeton au compte n'y change rien.
 
 **Questions** : aucune nouvelle.
+
+### 2026-09-28T17:50Z — relance 5 de la mission 2 (après intégration de la relance 4)
+- **LIV-20260928-1800-M reçu** le 2026-09-28 à 17:50Z. Relance 4 intégrée (fusion `ac3b764`, assemblage `77a86ae`).
+  Fusion de `origin/claude/cool-curie-c6snmd` (`77a86ae`). Rapport lu :
+  `docs/chantiers/controle/revues/2026-09-28-moment-C-mission2r4-M.md`.
+
+## Relance 5 de la mission 2 (LIV-20260928-1800-M) — compte rendu
+
+**Fait** (commit `feb1567`) :
+- **M2R4-M-1** — audio supprimé par la conservation entre l'émission du jeton et sa remise : refus avec la cause exacte
+  (« L'audio a été supprimé (conservation) le … : rien n'est envoyé. »), repris dans la trace `failed` ; plus de mention
+  « ce compte ». Test (crochet juste avant l'appel imbriqué : rien envoyé, accord d'envoi non consommé, trace).
+- **M2R4-M-2** — tests des libellés exacts : arrêt entre les parties (E14, texte complet) ; relecture en erreur avant
+  la deuxième partie d'une extraction en plusieurs parties (texte complet, taille envoyée = première partie) ; les
+  quatre causes d'accord de la trace `discarded` (retiré, refusé, retiré pendant l'envoi, refusé pendant l'envoi).
+  Mutations PF, PM et PO (contrôle de l'audio supprimé à la remise) : chacune fait maintenant échouer un test de M.
+- Aucun changement de schéma.
+
+**Vérifié** (Linux, `feb1567`, base `77a86ae`) : `npm run verify` → code 0 : 111 fichiers de tests réussis (1 ignoré),
+**1 197 tests réussis**, 4 ignorés ; **60 parcours e2e réussis**. `npm run licenses` → code 0, aucune dépendance
+ajoutée. `tests/integration/recordings.test.ts` : 34 tests.
+
+**Questions** : aucune nouvelle.
