@@ -921,3 +921,13 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01Ladfi1xYXfhaxb4n3M2MQi`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T21:41:39.002217764Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260928-2150-L — Relance 6 de la mission 2 de L
+- Expéditeur : coordination. Destinataire : `session_01WV9zLd5KwnconcqgEiE3gR`, branche `claude/chantier-l-formats`.
+- Objet : revue de la relance 5 (`revues/2026-09-28-moment-C-mission2r5-L.md`, « à corriger ») ; préalable M2R5-L-1
+  (`_rels/.rels` de la racine, régression) et M2R5-L-5 ; EC-49 : M2R5-L-2 (blancs avant la racine), M2R5-L-3 (refus de
+  modèles plausibles ; borne du texte produit), M2R5-L-6 (tests par adaptateur). Base : `4573171`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01LqCMF1pRMQuAcPdF4nQj6J`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-28T21:43:09.817835377Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
