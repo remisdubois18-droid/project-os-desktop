@@ -817,8 +817,9 @@ UC-31 (transcription par un moteur externe testé sur serveur simulé ; extracti
   format contrôlée, accord relu à l'insertion.
 - Transcription : moteur externe (API compatible OpenAI) « testé sur serveur simulé » ; moteur local « conçu », non
   activable. Accord à chaque envoi : jeton aléatoire à usage unique, empreinte seule gardée, lié au compte émetteur,
-  15 minutes, remis par `recordings.redeemSendConsent` ; appel direct refusé ; fichier vérifié (dossier, taille,
-  SHA-256) ; frontière multipart absente de l'audio, choisie en un parcours.
+  15 minutes, remis par `recordings.redeemSendConsent` ; appel direct refusé ; fichier remis vérifié (dossier, taille,
+  SHA-256 : trois refus, rien envoyé — test E45a) ; frontière multipart absente de l'audio, choisie en un parcours ;
+  causes des refus et des arrêts en donnée, dans une liste fermée (traces `discarded` et `failed`).
 - Règles R-31 et décisions de la coordination : aucun envoi sans accord d'enregistrement en vigueur (M2-M-5) ; résultat
   reçu après l'arrêt de l'envoi non conservé — retrait ou refus pendant l'envoi, même redonné (M2R1-M-2, M2R2-M-2),
   audio ou transcription supprimés par la conservation (M2R2-M-3, M2R3-M-4) — avec traces `discarded`/`failed` et
@@ -828,17 +829,20 @@ UC-31 (transcription par un moteur externe testé sur serveur simulé ; extracti
   partie et avant de conserver ; taille réellement envoyée tracée.
 - Conservation : deux règles séparées (audio, transcription), aucune durée par défaut, justification obligatoire,
   aperçu à empreinte, application explicite tracée ; effacement sécurisé de la base (coordination) vérifié.
-- Écran « Enregistrements » (réglages, réunion, accords, import, envoi avec aperçu et accord, extraction, historique).
+- Écran « Enregistrements » : réglages, réunion, accords, import et historique **vérifiés** par
+  `tests/e2e/recordings.spec.ts` ; envoi avec aperçu et accord, et extraction : faits, **non vérifiés à l'écran**
+  (aucun coffre en e2e) ; le module correspondant est vérifié par les tests d'intégration.
 - Règle commune « ce poste » : littéraux `localhost`, `127.x.x.x`, `[::1]` seulement.
-- Dernière vérification complète (Linux, `cc6252a`, base `2547e48`) : `npm run verify` → code 0 : 111 fichiers de
-  tests réussis (1 ignoré), **1 204 tests réussis**, 4 ignorés ; **61 parcours e2e réussis** ; `npm run licenses` →
-  code 0, aucune dépendance ajoutée.
+- Dernière vérification complète (Linux, `3de5fe4`, base `b4aaa31`) : `npm run verify` → code 0 : 111 fichiers de
+  tests réussis (1 ignoré), **1 217 tests réussis**, 4 ignorés ; **61 parcours e2e réussis** ; `npm run licenses` →
+  code 0, aucune dépendance ajoutée ; `tests/integration/recordings.test.ts` : 40 tests.
 
 **Limites** :
 - Parcours e2e sans coffre réel (`safeStorage`) : envoi, transcription et extraction prouvés par les tests
   d'intégration seulement ; Windows, coffre réel, services de transcription réels non vérifiés.
-- Seule la signature du format audio est contrôlée ; un audio peut entrer dans l'espace hors de ce module (pièce
-  jointe, document) sans accord.
+- Seule la signature du format audio est contrôlée.
+- Un audio entré comme pièce jointe ou document (hors de ce module) est hors accord et hors conservation.
+- La transcription est facultative (R-19) : le produit reste complet sans moteur.
 - Un fichier audio supprimé l'est par le système de fichiers (octets non écrasés) ; les sauvegardes déjà faites ne sont
   pas modifiées.
 - `providers.run` appelé directement sans garde n'est pas contrôlé par l'accord d'enregistrement (M2R2-M-5).
@@ -847,10 +851,42 @@ UC-31 (transcription par un moteur externe testé sur serveur simulé ; extracti
 - Les secrets WebDAV enregistrés avant R2-M-6 sont à ressaisir (M2-M-9) ; listes de modèles paginées : première page
   seulement (m6) ; masquage des secrets par motifs.
 
-**Hors lot** (mission) : capture du micro ; panneau dans l'écran de réunion ; moteur de transcription local réel (aucun
-composant évalué : licence, taille, qualité en français) ; conservation automatique.
+**Hors lot** (mission) : capture du micro ; panneau dans l'écran de réunion ; affichage des propositions d'IA dans
+l'écran de la réunion ; moteur de transcription local réel (aucun composant évalué : licence, taille, qualité en
+français) ; conservation automatique.
 
-**Points ouverts** : précisions d'accès de `recordings.*` et `providers.transcribe` chez K (liste M-5, transmise) ;
-ordre des décisions en mode équipe synchronisé (modèle de K) ; choix d'un moteur local (évaluation de licence à faire).
+**Points ouverts** : ordre des décisions en mode équipe synchronisé (modèle de K) ; choix d'un moteur local (évaluation
+de licence à faire). (Les précisions d'accès de `recordings.*` et `providers.transcribe` sont faites par K, `8c384fe`.)
+
+**Points d'information à reprendre** (revues, non bloquants) :
+- M2R2-M-5 — `providers.run` appelé directement sans garde : non contrôlé par l'accord d'enregistrement.
+- M2R4-M-3 — repère « refusé » ou « retiré » suivi d'un accord : « permis » (aucun chemin de M ne transmet un tel
+  repère) ; proposition : exiger un repère « accordé ».
+- M2R4-M-4 — `sent_sha256` reste l'empreinte des parties prévues ; une panne du fournisseur à la 2e partie ne dit pas
+  les parties déjà reçues ; une partie est comptée envoyée avant `sendHttp` (écart prudent).
+- M2R4-M-6 (à K) — le premier compte d'équipe porte l'identifiant du profil du poste : un jeton qu'il émet reste
+  valable après le retour au mode individuel (même personne, même poste ; limite K-5).
+- M2R4-M-7 — libellés redondants (« envoi arrêté » répété) ; « reçu après l'arrêt » désigne aussi des réponses reçues
+  avant l'arrêt puis écartées (texte de la décision).
+- M2R5-M-3 — jeton non valable (autre compte, expiré) : le refus commun l'emporte sur la suppression ; « ce compte »
+  s'affiche aussi pour un jeton expiré.
+- M2R6-M-3 — fait : le fichier introuvable porte sa cause ; les refus de `providers.transcribe` après la remise
+  (fichier modifié, hors du dossier, trop grand) gardent la cause générique et consomment le jeton (rien n'est envoyé).
+- M2R6-M-4 — fait : liste fermée des causes.
+- M2R6-M-5 — fait : causes d'accord de la trace `failed` testées par M.
 
 **Questions** : aucune nouvelle.
+
+### 2026-09-28T20:30Z — complément de clôture de la mission 2
+- **LIV-20260928-2030-M reçu** le 2026-09-28 à 20:30Z. Relance 6 intégrée (fusion `615d1a2`, assemblage `b4aaa31`) ;
+  mission 2 proposée à la clôture. Fusion de `origin/claude/cool-curie-c6snmd` (`b4aaa31`). Rapport lu :
+  `docs/chantiers/controle/revues/2026-09-28-moment-C-mission2r6-M.md`.
+- **Fait** (commit `3de5fe4`) : M2R6-M-1 (essai E45a repris comme test ; bilan : écran vérifié en e2e pour réglages,
+  réunion, accords, import et historique, envoi et extraction non vérifiés à l'écran) ; M2R6-M-2 (bilan : point ouvert
+  des précisions d'accès retiré, hors lot et limites complétés, points d'information listés) ; M2R6-M-3 (cause
+  « fichier audio introuvable » en donnée et dans la trace `failed`, commentaire du contrat corrigé, test) ; en plus,
+  M2R6-M-4 (liste fermée des causes, test d'une cause étrangère) et M2R6-M-5 (causes d'accord de la trace `failed`
+  testées). Mutations vérifiées localement (RC, RD, RN, cause du fichier introuvable, liste fermée) : chacune fait
+  échouer un test de M. Aucune migration ; aucun fichier hors de mon attribution.
+- **Vérifié** : `npm run verify` → code 0 (1 217 tests réussis, 4 ignorés ; 61 parcours e2e) ; `npm run licenses` → code 0.
+- **Questions** : aucune nouvelle.
