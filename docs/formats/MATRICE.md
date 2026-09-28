@@ -32,7 +32,7 @@ pour aucun format (recette Windows).
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
 | Classeur Excel | `.xlsx` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-2 |
-| Classeur Excel | `.xlsx` | Connecteurs (chantier M) | non déclaré par son module (cible F2) | sans objet | sans objet | non déclaré par son module (cible F3) | FMT-2 |
+| Classeur Excel | `.xlsx` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** [cible F3] | FMT-2 |
 | Classeur Excel | `.xlsx` | Documents (chantier L) | sans objet | à faire (cible F3) | à faire (cible F3) | à faire (cible F3) | FMT-2 |
 | Classeur Excel avec macros, modèles — macros jamais exécutées | `.xlsm`, `.xltx`, `.xltm` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
 | Classeur Excel binaire — par conversion | `.xlsb` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | sans objet | à faire (cible F2) | FMT-5 |
@@ -40,7 +40,7 @@ pour aucun format (recette Windows).
 | Classeur ODF | `.ods`, `.ots` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F3) | à faire (cible F3) | FMT-2 |
 | Classeur ODF à plat | `.fods` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-6 |
 | Valeurs séparées (CSV) | `.csv` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | existant |
-| Valeurs séparées (CSV) | `.csv` | Connecteurs (chantier M) | non déclaré par son module (cible F2) | sans objet | sans objet | non déclaré par son module (cible F2) | existant |
+| Valeurs séparées (CSV) | `.csv` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** | existant |
 | Valeurs séparées (CSV) | `.csv` | Journal (coordination) | sans objet | sans objet | sans objet | **couvert F2** | existant |
 
 ## Présentation
@@ -81,7 +81,7 @@ pour aucun format (recette Windows).
 
 | Format | Extensions | Module (responsable) | I | P | G | E | Lot |
 |---|---|---|---|---|---|---|---|
-| Agenda (iCalendar) | `.ics` | Connecteurs (chantier M) | non déclaré par son module (cible F2) | sans objet | sans objet | non déclaré par son module (cible F2) | FMT-6 |
+| Agenda (iCalendar) | `.ics` | Connecteurs (chantier M) | à faire (cible F2) | sans objet | sans objet | **couvert F2** | FMT-6 |
 | Contacts (vCard) | `.vcf` | Import de projets (coordination) | à faire (cible F2) | sans objet | sans objet | sans objet | FMT-6 |
 
 ## PDF
@@ -160,12 +160,29 @@ pour aucun format (recette Windows).
 - Prévisualiser : couvert F1 — Aperçu sans écriture de la feuille choisie, avec les mêmes contrôles que le CSV. — preuves : `tests/integration/imports.test.ts` (marque `formats:xlsx:preview`)
 - Limite : Valeurs enregistrées seulement (formules jamais recalculées) ; cellules fusionnées : valeur de la première cellule ; un tableau par feuille.
 
+### Classeur Excel (.xlsx) — Connecteurs
+
+- Importer : couvert F2 — Classeur d’échange : une feuille nommée, valeurs enregistrées lues (dates comprises). — preuves : `tests/integration/connectors-formats.test.ts` (marque `formats:xlsx:import`)
+- Exporter : couvert F2 — Seules les cellules synchronisées de la feuille changent ; autres feuilles, styles et formules repris ; une cellule à formule n’est jamais remplacée. — preuves : `tests/integration/connectors-formats.test.ts`, `tests/integration/connectors.test.ts` (marque `formats:xlsx:export`)
+- Limite : Une seule feuille synchronisée par connexion ; formules jamais recalculées par Project OS (recalcul demandé à l’ouverture).
+
 ### Valeurs séparées (CSV) (.csv) — Import de projets
 
 - Importer : couvert F2 — Une ligne = un objet : champs associés aux colonnes, provenance tracée, lignes en erreur jamais importées, lot annulable. — preuves : `tests/integration/imports.test.ts` (marque `formats:csv:import`)
 - Prévisualiser : couvert F1 — Aperçu sans écriture : encodage et séparateur détectés, correspondances proposées, erreurs par ligne. — preuves : `tests/integration/imports.test.ts` (marque `formats:csv:preview`)
 - Limite : Une seule table par fichier ; UTF-16 refusé (enregistrer en CSV UTF-8).
 
+### Valeurs séparées (CSV) (.csv) — Connecteurs
+
+- Importer : couvert F2 — Tableur d’échange : colonnes associées aux champs, valeurs lues et reportées dans le projet (maître par champ, conflits). — preuves : `tests/integration/connectors-formats.test.ts` (marque `formats:csv:import`)
+- Exporter : couvert F2 — Tableur d’échange écrit : séparateur, encodage et fins de ligne d’origine conservés, lignes inchangées réécrites à l’identique. — preuves : `tests/integration/connectors-formats.test.ts` (marque `formats:csv:export`)
+- Limite : Une seule table par fichier ; UTF-16 refusé (enregistrer en CSV UTF-8).
+
 ### Valeurs séparées (CSV) (.csv) — Journal
 
 - Exporter : couvert F2 — Événements filtrés du journal, une ligne par événement (UTF-8 avec BOM, séparateur « ; »), libellés lisibles. — preuves : `tests/integration/audit.test.ts` (marque `formats:csv:export`)
+
+### Agenda (iCalendar) (.ics) — Connecteurs
+
+- Exporter : couvert F2 — Agenda sortant : échéances, jalons et réunions, identifiants stables, séquence incrémentée. — preuves : `tests/integration/connectors-formats.test.ts` (marque `formats:ics:export`)
+- Limite : Import d’un fichier .ics : non prévu dans ce lot (agenda sortant seulement ; l’import d’événements relève du connecteur CalDAV, « conçu »).

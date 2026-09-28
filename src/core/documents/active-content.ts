@@ -129,6 +129,7 @@ const NS = {
   meta: 'urn:oasis:names:tc:opendocument:xmlns:meta:1.0',
   manifest: 'urn:oasis:names:tc:opendocument:xmlns:manifest:1.0',
   xforms: 'http://www.w3.org/2002/xforms',
+  library: 'http://openoffice.org/2000/library',
 } as const;
 
 /** Nom qualifié résolu : `{espace de noms}nom local`. */
@@ -210,6 +211,10 @@ function scanOdfPart(part: string, root: XmlElement, add: (m: string) => void): 
     if (EVENT_LISTENERS.has(name)) add(`Macro liée à un événement (${part}${attrs.get(q('script', 'event-name')) ? ` : ${attrs.get(q('script', 'event-name'))}` : ''}).`);
     if (name === q('office', 'script')) add(`Script en ligne (${part}${attrs.get(q('script', 'language')) ? ` : ${attrs.get(q('script', 'language'))}` : ''}) : du code que le traitement de texte peut exécuter.`);
     if (name === q('text', 'execute-macro')) add(`Macro lancée par un clic (${part}${attrs.get(q('text', 'name')) ? ` : ${attrs.get(q('text', 'name'))}` : ''}).`);
+    // Bibliothèque de macros ou de boîtes de dialogue liée (chargée hors du document, variables de chemin comprises) : R2-L-6.
+    if (name === q('library', 'library') && attrs.get(q('library', 'link'))?.trim() === 'true') {
+      add(`Bibliothèque de macros liée hors du document (${part} : ${attrs.get(q('library', 'name')) ?? '?'}${href ? ` → ${href}` : ''}).`);
+    }
     if (name === q('draw', 'applet')) add(`Applet incorporé (${part}).`);
     if (name === q('draw', 'plugin')) add(`Greffon incorporé (${part}).`);
     if (DDE.has(name)) add(`Liaison DDE (${part}) : mise à jour depuis un autre programme.`);

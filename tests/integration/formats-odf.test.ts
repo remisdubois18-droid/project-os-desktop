@@ -4,7 +4,7 @@
  * versionné → modification externe → divergences → report ; aperçu ; export anonymisé ; document géré ; refus
  * expliqués (paquet corrompu, autre type ODF, contenu actif sans confirmation). UC-23 à UC-28.
  */
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -216,7 +216,7 @@ describe('relance 2 (R1-L-1, R1-L-3) : fichiers réels de LibreOffice et parties
     expect(readZipPart(t.versions[0]!.absolutePath, 'meta.xml')).not.toContain('Camille Martin');
   });
 
-  it('DOCX avec une partie en UTF-16 (BOM) : lue, importée par défaut avec retrait ; partie illisible hors métadonnées : signalée sans refus (formats:docx:import)', async () => {
+  it('DOCX avec une partie en UTF-16 (BOM) : lue, importée par défaut avec retrait ; partie illisible lue par le retrait : refus explicite (formats:docx:import)', async () => {
     const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('<?xml version="1.0" encoding="UTF-16"?><ds:datastoreItem xmlns:ds="urn:exemple"/>', 'utf16le')]);
     const file = writeDocx(join(env.root, 'utf16.docx'), undefined, undefined, IDENTIFYING_PROPS);
     addParts(file, [{ name: 'customXml/item1.xml', data: utf16 }]);
@@ -225,12 +225,38 @@ describe('relance 2 (R1-L-1, R1-L-3) : fichiers réels de LibreOffice et parties
     const t = await app.call('documents.importTemplate', { sourcePath: file, name: 'UTF-16' });
     expect(t.versions[0]!.notices.join(' ')).toContain('Métadonnées identifiantes retirées de cette copie');
 
+    // Relance 3 (R2-L-1) : toute partie XML que le retrait lit bloque le retrait quand elle est illisible.
     const odd = writeDocx(join(env.root, 'illisible.docx'), undefined, undefined, IDENTIFYING_PROPS);
     addParts(odd, [{ name: 'customXml/item1.xml', data: Buffer.from('<?xml version="1.0" encoding="UTF-7"?><x/>') }]);
     const i2 = await app.call('documents.inspectFile', { sourcePath: odd });
-    expect(i2.unreadable).toEqual([{ part: 'customXml/item1.xml', reason: expect.stringContaining('UTF-7'), metadata: false }]);
-    expect(i2.remarks.find((r) => r.code === 'unreadable_part')?.message).toContain('leur retrait reste possible');
-    const t2 = await app.call('documents.importTemplate', { sourcePath: odd, name: 'Partie illisible' });
-    expect(t2.versions[0]!.notices.join(' ')).toContain('Métadonnées identifiantes retirées de cette copie');
+    expect(i2.unreadable).toEqual([{ part: 'customXml/item1.xml', reason: expect.stringContaining('UTF-7'), metadata: true }]);
+    expect(i2.remarks.find((r) => r.code === 'identifying_metadata')?.message).toContain('leur retrait est impossible tant que customXml/item1.xml reste illisible');
+    await expect(app.call('documents.importTemplate', { sourcePath: odd, name: 'Partie illisible' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: { unreadable: [{ part: 'customXml/item1.xml', metadata: true }] },
+    });
+    const kept = await app.call('documents.importTemplate', { sourcePath: odd, name: 'Conservé', metadata: 'keep' });
+    expect(kept.versions[0]!.status).toBe('draft');
+  });
+
+  it('ODT : partie de configuration de l’interface illisible (hors métadonnées) : signalée, retrait possible après confirmation', async () => {
+    const file = join(env.root, 'config.odt');
+    copyFileSync(corpus('note.odt'), file);
+    addParts(file, [{ name: 'Configurations2/menubar/menubar.xml', data: Buffer.from('<?xml version="1.0" encoding="UTF-7"?><x/>') }]);
+    const i = await app.call('documents.inspectFile', { sourcePath: file });
+    expect(i.unreadable).toEqual([{ part: 'Configurations2/menubar/menubar.xml', reason: expect.stringContaining('UTF-7'), metadata: false }]);
+    expect(i.remarks.find((r) => r.code === 'unreadable_part')?.message).toContain('leur retrait reste possible');
+    const t = await app.call('documents.importTemplate', { sourcePath: file, name: 'Config', acceptActiveContent: true });
+    expect(t.versions[0]!.notices.join(' ')).toContain('Métadonnées identifiantes retirées de cette copie');
+  });
+
+  it('export d’un modèle : jamais dans le dossier de l’espace (règle commune, R3-K-2)', async () => {
+    const t = await app.call('documents.importTemplate', { sourcePath: corpus('note.odt'), name: 'Export' });
+    await expect(app.call('documents.exportTemplateFile', { versionId: t.versions[0]!.id, targetPath: join(wsDir, 'files', 'projets', 'copie.odt') })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('en dehors du dossier de l’espace'),
+    });
+    expect(existsSync(join(wsDir, 'files', 'projets', 'copie.odt'))).toBe(false);
+    expect((await app.call('documents.exportTemplateFile', { versionId: t.versions[0]!.id, targetPath: join(env.root, 'copie.odt') })).path).toBe(join(env.root, 'copie.odt'));
   });
 });

@@ -401,3 +401,78 @@ describe('écriture des paquets : stockage sans compression demandé (réponse L
     }
   });
 });
+
+describe('relance 3 : retrait des métadonnées, encodages, modèles (formats:odt:export, formats:docx:export)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'formats-r3-'));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  const REFUSED = '<?xml version="1.0"?>\n<!DOCTYPE x [<!ENTITY e "x">]>';
+  const replaceParts = (file: string, parts: { name: string; data: Buffer }[]) =>
+    writeZip(file, [...zipEntries(file).filter((e) => !parts.some((p) => p.name === e.name)).map(({ name, data }) => ({ name, data })), ...parts]);
+
+  it('sous-document ODF (`Object 1/content.xml`) illisible : lu par le retrait, donc bloquant (R2-L-1)', () => {
+    const file = writeOdt(join(dir, 'objet.odt'), {
+      extra: [{ name: 'Object 1/content.xml', data: `${REFUSED}<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><office:annotation><dc:creator>Camille Martin</dc:creator></office:annotation></office:document-content>` }],
+    });
+    expect(odtAdapter.inspect(file).unreadable).toEqual([{ part: 'Object 1/content.xml', reason: expect.any(String), metadata: true }]);
+    expect(() => odtAdapter.anonymizedCopy(file, join(dir, 'objet-copie.odt'))).toThrow(/la partie Object 1\/content\.xml est illisible/);
+    expect(existsSync(join(dir, 'objet-copie.odt'))).toBe(false);
+  });
+
+  it('glossaire DOCX (`word/glossary/document.xml`) illisible : bloquant (R2-L-1) ; bibliothèques Basic et configuration : jamais bloquantes', () => {
+    const file = writeDocx(join(dir, 'glossaire.docx'), undefined, undefined, [{ name: 'word/glossary/document.xml', text: `${REFUSED}<w:glossaryDocument/>` }]);
+    expect(docxAdapter.inspect(file).unreadable.map((u) => [u.part, u.metadata])).toEqual([['word/glossary/document.xml', true]]);
+    expect(() => docxAdapter.anonymizedCopy(file, join(dir, 'glossaire-copie.docx'))).toThrow(/la partie word\/glossary\/document\.xml est illisible/);
+    const odt = writeOdt(join(dir, 'config.odt'), { extra: [{ name: 'Configurations2/toolbar/x.xml', data: `${REFUSED}<x/>` }, { name: 'Basic/Standard/M.xml', data: `${REFUSED}<x/>` }] });
+    expect(odtAdapter.inspect(odt).unreadable.map((u) => [u.part, u.metadata])).toEqual([
+      ['Configurations2/toolbar/x.xml', false],
+      ['Basic/Standard/M.xml', false],
+    ]);
+    expect(() => odtAdapter.anonymizedCopy(odt, join(dir, 'config-copie.odt'))).not.toThrow();
+  });
+
+  it('partie de métadonnées en UTF-16 : copie anonymisée réécrite en UTF-16 (BOM conservé) (R2-L-3)', () => {
+    const file = writeDocx(join(dir, 'utf16.docx'));
+    const core = '<?xml version="1.0" encoding="UTF-16"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:creator>Camille Martin</dc:creator></cp:coreProperties>';
+    replaceParts(file, [{ name: 'docProps/core.xml', data: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(core, 'utf16le')]) }]);
+    const out = join(dir, 'utf16-copie.docx');
+    expect(docxAdapter.anonymizedCopy(file, out)).toEqual(['Auteur : Camille Martin']);
+    const part = zipEntries(out).find((e) => e.name === 'docProps/core.xml')!.data;
+    expect([part[0], part[1]]).toEqual([0xff, 0xfe]);
+    expect(part.subarray(2).toString('utf16le')).toContain('<dc:creator/>');
+  });
+
+  it('partie de texte en UTF-16 (sans BOM, big-endian) : rendue dans le même encodage (R2-L-3)', () => {
+    const file = writeDocx(join(dir, 'corps16.docx'));
+    const original = zipEntries(file).find((e) => e.name === 'word/document.xml')!.data.toString('utf8').replace('encoding="UTF-8"', 'encoding="UTF-16"');
+    const be = Buffer.from(original, 'utf16le');
+    be.swap16();
+    replaceParts(file, [{ name: 'word/document.xml', data: be }]);
+    const out = join(dir, 'corps16-rendu.docx');
+    docxAdapter.render(file, { scalars: { objectif: { text: 'Valeur UTF-16', label: 'objectif' } }, lists: {} }, out);
+    const part = Buffer.from(zipEntries(out).find((e) => e.name === 'word/document.xml')!.data);
+    expect([part[0], part[1]]).toEqual([0x00, 0x3c]);
+    part.swap16();
+    expect(part.toString('utf16le')).toContain('Valeur UTF-16');
+    expect(docxAdapter.read(out).controls.find((c) => c.tag === 'pos:objectif')?.text).toBe('Valeur UTF-16');
+  });
+
+  it('modèle `.ott` dont le `mimetype` finit par une fin de ligne : le document produit a le type exact d’un texte (R2-L-5)', () => {
+    const file = writeZip(join(dir, 'fin-de-ligne.ott'), odtEntries({ template: true }).map((e) => (e.name === 'mimetype' ? { name: e.name, data: Buffer.from('application/vnd.oasis.opendocument.text-template\n') } : e)));
+    const out = join(dir, 'fin-de-ligne.odt');
+    odtAdapter.render(file, { scalars: {}, lists: {} }, out);
+    expect(zipEntries(out).find((e) => e.name === 'mimetype')!.data.toString()).toBe('application/vnd.oasis.opendocument.text');
+  });
+
+  it('bibliothèque Basic liée (`library:link="true"`, variable de chemin) : signalée (R2-L-6)', () => {
+    const lc = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE library:libraries PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "libraries.dtd">\n<library:libraries xmlns:library="http://openoffice.org/2000/library" xmlns:xlink="http://www.w3.org/1999/xlink"><library:library library:name="Lib" xlink:href="$(USER)/basic/Lib/script.xlb/" xlink:type="simple" library:link="true"/></library:libraries>';
+    expect(findOdfActiveContent([{ name: 'Basic/script-lc.xml', text: lc }])).toEqual(['Bibliothèque de macros liée hors du document (Basic/script-lc.xml : Lib → $(USER)/basic/Lib/script.xlb/).']);
+  });
+
+  it('déclaration de type : une seule, avant l’élément racine (R2-L-7)', () => {
+    const d = '<!DOCTYPE x PUBLIC "a" "b">';
+    expect(() => parseXml(`${d}<x/>`, { externalDoctype: true })).not.toThrow();
+    expect(() => parseXml(`${d}${d}<x/>`, { externalDoctype: true })).toThrow(/Déclaration de type/);
+    expect(() => parseXml(`<x/>${d}`, { externalDoctype: true })).toThrow(/Déclaration de type/);
+    expect(() => parseXml(`${d}<x/>`)).toThrow(/Déclaration de type/);
+  });
+});

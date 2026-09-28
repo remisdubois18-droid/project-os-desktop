@@ -82,7 +82,9 @@ export function parseXml(text: string, options: ParseXmlOptions = {}): XmlDocume
       i = end + 2;
     } else if (src.startsWith('<!', i)) {
       EXTERNAL_DOCTYPE_RE.lastIndex = i;
-      const m = options.externalDoctype && top === root ? EXTERNAL_DOCTYPE_RE.exec(src) : null;
+      // Une seule déclaration, avant l'élément racine (XML 1.0) : R2-L-7.
+      const beforeRoot = top === root && !root.children.some((n) => n.type === 'element' || (n.type === 'raw' && n.raw.startsWith('<!DOCTYPE')));
+      const m = options.externalDoctype && beforeRoot ? EXTERNAL_DOCTYPE_RE.exec(src) : null;
       if (!m) fail('Déclaration de type de document non prise en charge');
       top.children.push({ type: 'raw', raw: m![0] });
       i = EXTERNAL_DOCTYPE_RE.lastIndex;
