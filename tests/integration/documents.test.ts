@@ -49,7 +49,7 @@ async function actions() {
 }
 
 describe('modèles (UC-23, UC-24)', () => {
-  it('importe un modèle : emplacements détectés, fichier copié dans l’espace, brouillon v1', async () => {
+  it('importe un modèle : emplacements détectés, fichier copié dans l’espace, brouillon v1 (formats:docx:import)', async () => {
     const t = await app.call('documents.importTemplate', { sourcePath: templatePath, name: 'Note de lancement', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
     expect(t).toMatchObject({ name: 'Note de lancement', methodKey: NOTE_METHOD_KEY, methodName: 'Méthode de test documentaire', typeKey: 'note', typeLabel: 'Note', format: 'docx', publishedVersion: null, draftVersion: 1 });
     const v = t.versions[0]!;
@@ -147,7 +147,7 @@ describe('modèles (UC-23, UC-24)', () => {
     expect(after.versions.map((v) => v.version)).toEqual([1]);
   });
 
-  it('aperçu : données d’exemple, puis données réelles d’un projet (valeurs absentes signalées)', async () => {
+  it('aperçu : données d’exemple, puis données réelles d’un projet (valeurs absentes signalées) (formats:docx:preview)', async () => {
     const t = await publishedTemplate();
     await actions();
     const sample = await app.call('documents.previewTemplate', { versionId: t.versions[0]!.id });
@@ -214,7 +214,7 @@ describe('modèles (UC-23, UC-24)', () => {
 });
 
 describe('génération, modification externe, divergences, statut (UC-25 à UC-28)', () => {
-  it('parcours complet avec persistance après réouverture', async () => {
+  it('parcours complet avec persistance après réouverture (formats:docx:generate)', async () => {
     const t = await publishedTemplate();
     const { a1, a2 } = await actions();
 
@@ -506,7 +506,7 @@ describe('bibliothèque générique, association facultative, personnalisation, 
     expect((await app.call('documents.associateTemplate', { templateId: copy.id, methodKey: 'test.autre', typeKey: 'note' })).methodName).toBe('Autre méthode');
   });
 
-  it('import sans rattachement : métadonnées identifiantes retirées par défaut (et dites) ; conservation sur choix explicite ; source intacte', async () => {
+  it('import sans rattachement : métadonnées identifiantes retirées par défaut (et dites) ; conservation sur choix explicite ; source intacte (formats:docx:export)', async () => {
     const src = writeDocx(join(env.root, 'avec-auteur.docx'), `<w:p><w:ins w:id="1" w:author="Camille Martin" w:initials="CM" w:date="2026-01-01T00:00:00Z"><w:r><w:t>Texte ajouté</w:t></w:r></w:ins><w:r><w:t> {{objet}}</w:t></w:r></w:p>`, 'x', IDENTIFYING_PROPS);
     const before = sha256(readFileSync(src));
     // Défaut : anonymat. L'écran (notice) dit ce qui a été retiré.
