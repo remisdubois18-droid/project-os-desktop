@@ -1,0 +1,91 @@
+/**
+ * Adaptateur de transcription (mission 2, UC-31 ; D2-7) : API « audio/transcriptions » compatible OpenAI — requête
+ * `multipart/form-data` (modèle, format de réponse détaillé, langue facultative, fichier audio), lecture des segments
+ * horodatés. Fonctions pures, sans réseau (le transport borné unique est celui de `transport.ts`).
+ */
+import { AssistantError, httpError, type UploadRequestSpec } from './protocols';
+import type { TranscriptionResult, TranscriptionSegment } from './catalog';
+
+/** Taille maximale d'un audio envoyé à un moteur externe (octets), affichée avant l'envoi. */
+export const TRANSCRIPTION_MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+
+export interface TranscriptionSettings {
+  baseUrl: string;
+  model: string;
+}
+
+const enc = new TextEncoder();
+
+/** Nom de fichier sûr dans un en-tête de partie (guillemets et retours à la ligne retirés). */
+function safeName(name: string): string {
+  return name.replace(/["\r\n\\]/g, '_').slice(0, 200) || 'audio';
+}
+
+/** Frontière multipart déterministe à partir du contenu (aucune dépendance au hasard : requête reproductible). */
+function boundaryFor(audio: Uint8Array): string {
+  let h = 2166136261;
+  for (let i = 0; i < audio.length; i += Math.max(1, Math.floor(audio.length / 4096))) h = Math.imul(h ^ audio[i]!, 16777619) >>> 0;
+  return `----ProjectOS${h.toString(16)}${audio.length.toString(16)}`;
+}
+
+export function buildTranscriptionRequest(
+  settings: TranscriptionSettings,
+  secret: string | null,
+  audio: Uint8Array,
+  fileName: string,
+  mimeType: string,
+  language: string | null,
+): UploadRequestSpec {
+  if (!settings.model.trim()) throw new AssistantError('bad_request', 'Choisissez ou saisissez un modèle de transcription.');
+  if (audio.length > TRANSCRIPTION_MAX_UPLOAD_BYTES) {
+    throw new AssistantError('too_large', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`);
+  }
+  const boundary = boundaryFor(audio);
+  const field = (name: string, value: string) => enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`);
+  const parts: Uint8Array[] = [field('model', settings.model), field('response_format', 'verbose_json')];
+  if (language) parts.push(field('language', language));
+  parts.push(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${safeName(fileName)}"\r\nContent-Type: ${mimeType}\r\n\r\n`), audio, enc.encode(`\r\n--${boundary}--\r\n`));
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const body = new Uint8Array(total);
+  let at = 0;
+  for (const p of parts) {
+    body.set(p, at);
+    at += p.length;
+  }
+  const headers: Record<string, string> = { 'content-type': `multipart/form-data; boundary=${boundary}`, accept: 'application/json' };
+  if (secret) headers.authorization = `Bearer ${secret}`;
+  return { method: 'POST', url: `${settings.baseUrl.replace(/\/+$/, '')}/audio/transcriptions`, headers, body };
+}
+
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+export function parseTranscriptionResponse(status: number, bodyText: string, requestedModel: string): TranscriptionResult {
+  if (status < 200 || status >= 300) throw httpError(status, bodyText);
+  let j: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(bodyText) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('forme');
+    j = parsed as Record<string, unknown>;
+  } catch {
+    throw new AssistantError('invalid_response', 'Réponse du moteur de transcription illisible (JSON attendu) : rien n’a été enregistré.');
+  }
+  const text = typeof j.text === 'string' ? j.text.trim() : null;
+  const raw = Array.isArray(j.segments) ? j.segments : [];
+  const segments: TranscriptionSegment[] = [];
+  for (const s of raw) {
+    if (!s || typeof s !== 'object') continue;
+    const o = s as Record<string, unknown>;
+    const start = num(o.start);
+    const end = num(o.end);
+    if (typeof o.text !== 'string' || start === null || end === null) continue;
+    segments.push({ startMs: Math.round(start * 1000), endMs: Math.round(end * 1000), text: o.text.trim(), speaker: typeof o.speaker === 'string' ? o.speaker : null });
+  }
+  if (text === null && segments.length === 0) throw new AssistantError('invalid_response', 'Réponse du moteur de transcription sans texte : rien n’a été enregistré.');
+  const full = text ?? segments.map((s) => s.text).join(' ');
+  return {
+    language: typeof j.language === 'string' ? j.language : null,
+    text: full,
+    segments: segments.length ? segments : [{ startMs: 0, endMs: Math.round((num(j.duration) ?? 0) * 1000), text: full, speaker: null }],
+    model: typeof j.model === 'string' && j.model ? j.model : requestedModel,
+  };
+}

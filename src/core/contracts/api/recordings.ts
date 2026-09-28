@@ -4,11 +4,269 @@
  * Décision R-31 : accords distincts avant l'enregistrement et avant tout envoi externe ; réglages de conservation de
  * l'audio et de la transcription séparés, sans durée par défaut ni minimum légal codé ; rien d'enregistré ni d'envoyé
  * par défaut. Sorties d'IA : propositions validées (D-08, RC-01).
+ *
+ * Principes (mission 2 ; décisions D2-2, D2-6, D2-7, D2-10 de la coordination) :
+ * - un enregistrement appartient à une réunion (objet de trait `meeting`, lu par `meetings.get`) ; son audio est copié
+ *   sous `files/recordings/<réunion>/` ; aucun enregistrement sans **accord d'enregistrement** en vigueur pour la
+ *   réunion (accord tracé, après affichage de la notice aux participants) ; pas de capture dans ce lot : import d'un
+ *   fichier audio existant ;
+ * - chaque envoi d'audio à un moteur externe exige un **accord d'envoi** tracé pour cet envoi (fournisseur, données
+ *   envoyées, destination) ; l'accord émet un jeton à usage unique que le moteur (`providers.transcribe`) doit rendre ;
+ * - les actions tirées d'une transcription sont des **propositions du noyau** (assistant existant, D2-6) ; une
+ *   extraction déjà faite pour la même version de la transcription est signalée et exige une confirmation ;
+ * - conservation : deux réglages (audio, transcription), **sans durée par défaut** ; justification obligatoire ;
+ *   aperçu de ce qui serait supprimé ; application **explicite** et tracée ; jamais automatique dans ce lot ; une
+ *   sauvegarde déjà faite n'est pas modifiée (l'écran le dit).
  */
-import { type ModuleApi } from './common';
+import { z } from 'zod';
+import type { AssistantPreview, AssistantRunResult } from './providers';
+import { idSchema, noParams, type ModuleApi } from './common';
 
-export const recordingsParams = {} as const;
+/** Taille maximale d'un fichier audio importé (octets), affichée avant l'import. */
+export const RECORDING_MAX_BYTES = 500 * 1024 * 1024;
 
-export interface RecordingsResults {}
+/** Extensions audio acceptées à l'import, et type annoncé à un moteur. */
+export const RECORDING_AUDIO_TYPES: Record<string, string> = {
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.ogg': 'audio/ogg',
+  '.oga': 'audio/ogg',
+  '.opus': 'audio/ogg',
+  '.webm': 'audio/webm',
+  '.flac': 'audio/flac',
+};
+
+export const RETENTION_KINDS = ['audio', 'transcript'] as const;
+export type RetentionKind = (typeof RETENTION_KINDS)[number];
+
+/** Durée maximale saisissable (jours) : une borne de saisie, pas une règle ; aucun minimum légal n'est codé. */
+export const RETENTION_MAX_DAYS = 36_500;
+
+const text = (max: number) => z.string().trim().max(max);
+
+export const noticeSchema = z.strictObject({
+  /** Finalité de l'enregistrement et de la transcription. */
+  purpose: text(2000),
+  /** Qui est responsable des enregistrements dans l'organisation. */
+  controller: text(500),
+  /** Qui peut y accéder (destinataires), et envoi éventuel à un moteur externe. */
+  recipients: text(2000),
+  /** Où s'adresser pour exercer ses droits ou poser une question. */
+  contact: text(500),
+  /** Autres informations utiles, rédigées par l'organisation. */
+  other: text(4000),
+});
+export type RecordingNotice = z.infer<typeof noticeSchema>;
+
+const sendInput = {
+  recordingId: idSchema,
+  /** Connexion de transcription (module `providers`), activée. */
+  configId: idSchema,
+  /** Langue demandée (code ISO 639-1), sinon détection par le moteur. */
+  language: z.string().trim().regex(/^[a-z]{2}$/).optional(),
+};
+
+const extractionInput = {
+  transcriptId: idSchema,
+  /** Connexion d'assistant (module `providers`), activée. */
+  configId: idSchema,
+  targetTypeKey: z.string().min(1).max(80),
+};
+
+export const recordingsParams = {
+  /** Réglages : notice, conservation (audio, transcription), limites d'import, note sur les sauvegardes. */
+  'recordings.settings': noParams,
+  'recordings.setNotice': z.strictObject({ notice: noticeSchema }),
+  /**
+   * Règle de conservation d'un genre de données : `days` = durée en jours, justification obligatoire ; `null` = aucune
+   * règle (rien n'est supprimé). Aucune valeur par défaut.
+   */
+  'recordings.setRetention': z.strictObject({
+    kind: z.enum(RETENTION_KINDS),
+    days: z.number().int().min(1).max(RETENTION_MAX_DAYS).nullable(),
+    justification: text(2000).optional(),
+  }),
+  /** Ce que l'application de la règle supprimerait maintenant (aucune écriture) ; empreinte à rendre à `applyRetention`. */
+  'recordings.previewRetention': z.strictObject({ kind: z.enum(RETENTION_KINDS) }),
+  /** Application explicite de la règle (empreinte de l'aperçu montré), tracée. */
+  'recordings.applyRetention': z.strictObject({ kind: z.enum(RETENTION_KINDS), fingerprint: z.string().min(1).max(128) }),
+  /** État d'une réunion : notice, participants, accords, enregistrements, transcriptions, extractions. */
+  'recordings.meeting': z.strictObject({ meetingId: idSchema }),
+  /** Accord (ou refus, ou retrait) d'enregistrement pour une réunion, après affichage de la notice. */
+  'recordings.recordConsent': z.strictObject({
+    meetingId: idSchema,
+    decision: z.enum(['granted', 'refused', 'withdrawn']),
+    /** Les participants ont reçu l'information (notice). Obligatoire pour accorder. */
+    participantsInformed: z.boolean(),
+    note: text(2000).optional(),
+  }),
+  /** Import d'un fichier audio existant (pas de capture dans ce lot) : exige un accord d'enregistrement en vigueur. */
+  'recordings.importAudio': z.strictObject({ meetingId: idSchema, sourcePath: z.string().min(1).max(4096) }),
+  /** Enregistrements (d'un projet, d'une réunion). */
+  'recordings.list': z.strictObject({ projectId: idSchema.optional(), meetingId: idSchema.optional() }).optional(),
+  /** Données exactes qui seraient envoyées au moteur de transcription (aucun envoi) ; empreinte. */
+  'recordings.previewSend': z.strictObject(sendInput),
+  /** Envoi confirmé : accord d'envoi tracé (jeton à usage unique), puis transcription par `providers.transcribe`. */
+  'recordings.transcribe': z.strictObject({ ...sendInput, fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
+  /**
+   * Remise de l'audio contre le jeton d'un accord d'envoi (appelée par `providers.transcribe`) : jeton valable une
+   * seule fois, pour cet enregistrement et cette connexion, pendant une durée limitée ; sinon refus.
+   */
+  'recordings.redeemSendConsent': z.strictObject({ recordingId: idSchema, configId: idSchema, consentToken: z.string().min(16).max(200) }),
+  'recordings.transcript': z.strictObject({ id: idSchema }),
+  /** Aperçu de l'extraction d'actions par l'assistant (données envoyées) et extractions déjà faites pour cette version. */
+  'recordings.previewExtraction': z.strictObject(extractionInput),
+  /** Extraction confirmée : propositions du noyau (source : la réunion). `confirmRepeat` si déjà faite pour cette version. */
+  'recordings.extractActions': z.strictObject({ ...extractionInput, fingerprint: z.string().min(1).max(128), confirmRepeat: z.boolean().optional() }),
+} as const;
+
+/* ------------------------------------------------------------------ Résultats */
+
+export interface RetentionRule {
+  kind: RetentionKind;
+  /** Durée en jours, `null` : aucune règle (rien n'est supprimé). */
+  days: number | null;
+  justification: string | null;
+  setBy: string | null;
+  setAt: string | null;
+}
+
+export interface RecordingSettings {
+  notice: RecordingNotice | null;
+  retention: Record<RetentionKind, RetentionRule>;
+  limits: { maxBytes: number; extensions: string[]; maxUploadBytes: number };
+  /** Rappels affichés : sauvegardes, mode équipe, conformité. */
+  notes: string[];
+}
+
+export interface RecordingConsent {
+  id: string;
+  meetingId: string;
+  kind: 'recording' | 'external_send';
+  decision: 'granted' | 'refused' | 'withdrawn';
+  participantsInformed: boolean;
+  note: string | null;
+  /** Envoi externe : enregistrement, connexion, destination, données envoyées, jeton utilisé ou non. */
+  recordingId: string | null;
+  configId: string | null;
+  destination: string | null;
+  dataSent: string[];
+  used: boolean;
+  at: string;
+  by: string;
+}
+
+export interface TranscriptSummary {
+  id: string;
+  recordingId: string;
+  version: number;
+  language: string | null;
+  providerLabel: string;
+  model: string;
+  destination: string;
+  characters: number;
+  textSha256: string;
+  createdAt: string;
+  createdBy: string;
+  deletedAt: string | null;
+  /** Extractions déjà faites pour cette version du texte. */
+  extractions: { id: string; at: string; by: string; proposals: number }[];
+}
+
+export interface RecordingSummary {
+  id: string;
+  meetingId: string;
+  meetingTitle: string;
+  projectId: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  sha256: string;
+  createdAt: string;
+  createdBy: string;
+  /** Audio supprimé par l'application de la conservation (les métadonnées restent). */
+  audioDeletedAt: string | null;
+  transcripts: TranscriptSummary[];
+}
+
+export interface MeetingRecordingState {
+  meeting: { id: string; title: string; projectId: string; date: string | null };
+  participants: { name: string; role: string | null }[];
+  notice: RecordingNotice | null;
+  /** Accord d'enregistrement en vigueur (dernière décision « accordé »), sinon `null`. */
+  recordingConsent: RecordingConsent | null;
+  consents: RecordingConsent[];
+  recordings: RecordingSummary[];
+}
+
+export interface SendPreview {
+  recording: { id: string; fileName: string; mimeType: string; size: number };
+  config: { id: string; label: string; providerLabel: string; model: string; destination: string; sendsOutside: boolean };
+  language: string | null;
+  /** Genres de données envoyées. */
+  dataSent: string[];
+  url: string;
+  maxUploadBytes: number;
+  fingerprint: string;
+}
+
+export interface TranscriptDetail extends TranscriptSummary {
+  text: string;
+  segments: { startMs: number; endMs: number; text: string; speaker: string | null }[];
+}
+
+export interface ExtractionPreview {
+  assistant: AssistantPreview;
+  transcript: { id: string; version: number; characters: number; textSha256: string };
+  previous: { id: string; at: string; by: string; proposals: number }[];
+}
+
+export interface RetentionPreview {
+  kind: RetentionKind;
+  rule: RetentionRule;
+  /** Éléments qui seraient supprimés maintenant. */
+  candidates: { id: string; meetingTitle: string; label: string; createdAt: string }[];
+  fingerprint: string;
+}
+
+export interface RetentionRun {
+  id: string;
+  kind: RetentionKind;
+  days: number;
+  at: string;
+  by: string;
+  deleted: number;
+}
+
+export interface RedeemedSend {
+  recordingId: string;
+  /** Chemin du fichier dans l'espace (lecture par le module `providers` seulement). */
+  audioPath: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string;
+  language: string | null;
+}
+
+export interface RecordingsResults {
+  'recordings.settings': RecordingSettings;
+  'recordings.setNotice': RecordingSettings;
+  'recordings.setRetention': RecordingSettings;
+  'recordings.previewRetention': RetentionPreview;
+  'recordings.applyRetention': RetentionRun;
+  'recordings.meeting': MeetingRecordingState;
+  'recordings.recordConsent': MeetingRecordingState;
+  'recordings.importAudio': RecordingSummary;
+  'recordings.list': RecordingSummary[];
+  'recordings.previewSend': SendPreview;
+  'recordings.transcribe': TranscriptDetail;
+  'recordings.redeemSendConsent': RedeemedSend;
+  'recordings.transcript': TranscriptDetail;
+  'recordings.previewExtraction': ExtractionPreview;
+  'recordings.extractActions': AssistantRunResult;
+}
 
 export type RecordingsApi = ModuleApi<typeof recordingsParams, RecordingsResults>;
