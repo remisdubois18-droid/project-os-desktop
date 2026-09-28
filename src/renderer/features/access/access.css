@@ -1,0 +1,15 @@
+/* Section « Membres et rôles » (UC-36, chantier K). */
+.access .access-current { margin-bottom: 16px; }
+.access .access-current h2 { margin-top: 0; }
+.access .access-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
+.access .access-row .form-field { min-width: 220px; margin-bottom: 0; }
+.access .access-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.access .access-tab { margin-top: 12px; }
+.access .access-spaced { margin-top: 12px; }
+.access .access-compact { margin: 0; padding-left: 16px; }
+.access .access-filters { display: flex; gap: 12px; flex-wrap: wrap; }
+.access .access-filters .form-field { min-width: 220px; }
+.access .access-group-row th { background: var(--surface-2); font-size: 0.9rem; }
+.access-permission-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.access-permission-list li { display: flex; justify-content: space-between; gap: 12px; align-items: center; border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; }
+.access-add-permission { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-top: 12px; }
