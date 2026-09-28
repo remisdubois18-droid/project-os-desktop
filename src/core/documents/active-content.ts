@@ -97,9 +97,11 @@ export function findActiveContent(parts: PackagePart[]): string[] {
   // Classeurs (mission 2 de L) : feuilles de macros Excel 4.0, modèle de données, liaisons, connexions, formules DDE.
   for (const n of names.filter((x) => /^xl\/macrosheets\/[^/]+\.xml$/i.test(x))) add(`Feuille de macros Excel 4.0 (${n}) : du code que le tableur peut exécuter.`);
   for (const n of names.filter((x) => /^xl\/model\//i.test(x))) add(`Modèle de données (${n}) : il peut se connecter à des sources de données externes.`);
-  for (const p of parts.filter((x) => /^xl\/(externalLinks\/[^/]+|connections|worksheets\/[^/]+)\.xml$/i.test(x.name))) {
+  // Contenu des parties XML transmises (relance 1 de la mission 2, M2-L-3 et M2-L-4) : repéré sur le contenu, quel que
+  // soit le nom de la partie (une feuille ou une liaison peut être rangée ailleurs que sous son nom usuel).
+  for (const p of parts.filter((x) => /\.xml$/i.test(x.name) && x.name !== '[Content_Types].xml')) {
     const root = parsedPart(p, add);
-    if (root) scanSpreadsheetMlPart(p.name, root, add);
+    if (root) scanOoxmlPart(p.name, root, add);
   }
   for (const p of parts.filter((x) => /\.rels$/i.test(x.name))) {
     const root = parsedPart(p, add);
@@ -115,23 +117,50 @@ export function findActiveContent(parts: PackagePart[]): string[] {
   return found;
 }
 
-const SML = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+/** Espaces de noms SpreadsheetML, DrawingML et PresentationML (transitoires et stricts). */
+const SML = new Set(['http://schemas.openxmlformats.org/spreadsheetml/2006/main', 'http://purl.oclc.org/ooxml/spreadsheetml/main']);
+const DML = new Set(['http://schemas.openxmlformats.org/drawingml/2006/main', 'http://purl.oclc.org/ooxml/drawingml/main']);
+const PML = new Set(['http://schemas.openxmlformats.org/presentationml/2006/main', 'http://purl.oclc.org/ooxml/presentationml/main']);
+/** `{espace}nom` → [espace, nom local]. */
+const split = (name: string): [string, string] => {
+  const i = name.indexOf('}');
+  return [name.slice(1, i), name.slice(i + 1)];
+};
+/** Actions PowerPoint de navigation (diapositive, diaporama personnalisé, aucune action) : pas du contenu actif. */
+const NAVIGATION_ACTION = /^ppaction:\/\/(hlinkshowjump|hlinksldjump|customshow|noaction)(\?|$)/i;
 /** Formule qui lit un autre programme (DDE : `appli|sujet!élément`) ou une adresse (`WEBSERVICE`), ou appelle du code (`RTD`, `CALL`, `REGISTER.ID`). */
 const EXTERNAL_FORMULA = /(^|[^A-Za-z0-9_."])('?[A-Za-z0-9_.]+'?\|'?[^!']*'?!)|\b(WEBSERVICE|RTD|CALL|REGISTER\.ID)\s*\(/i;
 
-/** Classeur OOXML : liaisons externes (DDE, OLE), connexions de données, formules qui lisent une source externe. */
-function scanSpreadsheetMlPart(part: string, root: XmlElement, add: (m: string) => void): void {
+/**
+ * Partie XML d'un paquet OOXML. Classeurs : liaisons externes (DDE, OLE), connexions de données, formules et noms
+ * définis qui lisent une source externe. Présentations : actions qui lancent un programme, une macro ou un objet
+ * (`ppaction://` hors navigation, au clic comme au survol), contrôles ActiveX (`p:control`).
+ */
+function scanOoxmlPart(part: string, root: XmlElement, add: (m: string) => void): void {
   walkResolved(root, (name, attrs, e) => {
-    if (name === `{${SML}}ddeLink`) add(`Liaison DDE (${part} : ${attrs.get('ddeService') ?? '?'}|${attrs.get('ddeTopic') ?? '?'}) : mise à jour depuis un autre programme.`);
-    if (name === `{${SML}}oleLink`) add(`Liaison OLE (${part}${attrs.get('progId') ? ` : ${attrs.get('progId')}` : ''}) : mise à jour depuis un autre programme.`);
-    if (name === `{${SML}}connection`) {
-      const inner = e.children.filter((c): c is XmlElement => c.type === 'element').map((c) => c.name.replace(/^.*:/, ''));
-      add(`Connexion de données (${part} : ${attrs.get('name') ?? attrs.get('id') ?? '?'}${inner.length ? `, ${inner.join(', ')}` : ''}) : le tableur peut lire une source externe à l’ouverture ou à l’actualisation.`);
+    const [ns, local] = split(name);
+    if (SML.has(ns)) {
+      if (local === 'ddeLink') add(`Liaison DDE (${part} : ${attrs.get('ddeService') ?? '?'}|${attrs.get('ddeTopic') ?? '?'}) : mise à jour depuis un autre programme.`);
+      if (local === 'oleLink') add(`Liaison OLE (${part}${attrs.get('progId') ? ` : ${attrs.get('progId')}` : ''}) : mise à jour depuis un autre programme.`);
+      if (local === 'connection') {
+        const inner = e.children.filter((c): c is XmlElement => c.type === 'element').map((c) => c.name.replace(/^.*:/, ''));
+        add(`Connexion de données (${part} : ${attrs.get('name') ?? attrs.get('id') ?? '?'}${inner.length ? `, ${inner.join(', ')}` : ''}) : le tableur peut lire une source externe à l’ouverture ou à l’actualisation.`);
+      }
+      if (local === 'f' || local === 'definedName') {
+        const formula = e.children.map((c) => (c.type === 'text' ? decodeXml(c.raw) : '')).join('');
+        if (EXTERNAL_FORMULA.test(formula)) {
+          const where = local === 'definedName' ? `${part}, nom « ${attrs.get('name') ?? '?'} »` : part;
+          add(`Formule qui lit une source externe (${where} : =${formula.slice(0, 120)}).`);
+        }
+      }
     }
-    if (name === `{${SML}}f`) {
-      const formula = e.children.map((c) => (c.type === 'text' ? decodeXml(c.raw) : '')).join('');
-      if (EXTERNAL_FORMULA.test(formula)) add(`Formule qui lit une source externe (${part} : =${formula.slice(0, 120)}).`);
+    if (DML.has(ns) && (local === 'hlinkClick' || local === 'hlinkHover')) {
+      const action = (attrs.get('action') ?? '').trim();
+      if (/^ppaction:\/\//i.test(action) && !NAVIGATION_ACTION.test(action)) {
+        add(`Action qui lance un programme, une macro ou un objet (${part} : ${action.slice(0, 120)}) : la présentation peut l’exécuter au clic ou au survol.`);
+      }
     }
+    if (PML.has(ns) && local === 'control') add(`Contrôle ActiveX (${part}${attrs.get('name') ? ` : ${attrs.get('name')}` : ''}).`);
   });
 }
 

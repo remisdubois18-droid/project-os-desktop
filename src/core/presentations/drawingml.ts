@@ -13,6 +13,23 @@
 import { EMPTY_LIST_TEXT, missingMarker, parsePlaceholder, PLACEHOLDER_RE, type PartInspection, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
 import { cloneNode, el, elements, firstElement, innerText, rootElement, textNode, type XmlDocument, type XmlElement, type XmlNode } from '../documents/xml';
 
+/** Profondeur maximale d'imbrication d'une partie DrawingML (groupes de formes, tableaux) : au-delà, refus expliqué. */
+export const MAX_DRAWING_DEPTH = 256;
+
+/**
+ * Motif de refus d'une partie trop profondément imbriquée (fichier fabriqué : relance 1, M2-L-9), mesuré sans
+ * récursion ; `null` si la partie peut être traitée (les parcours récursifs qui suivent restent bornés).
+ */
+export function drawingDepthProblem(doc: XmlDocument, max = MAX_DRAWING_DEPTH): string | null {
+  const stack: [XmlElement, number][] = [[rootElement(doc), 1]];
+  while (stack.length) {
+    const [e, depth] = stack.pop()!;
+    if (depth > max) return `éléments imbriqués sur plus de ${max} niveaux (fichier anormal ou fabriqué)`;
+    for (const c of elements(e)) stack.push([c, depth + 1]);
+  }
+  return null;
+}
+
 type Atom = { t: 'c'; ch: string; run: XmlElement } | { t: 'n'; node: XmlNode; transparent: boolean };
 
 /** Nœuds de paragraphe sans contenu visible dans le texte (propriétés de paragraphe, fin de paragraphe). */

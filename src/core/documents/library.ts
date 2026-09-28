@@ -130,15 +130,29 @@ export interface MetadataFinding {
 }
 
 /**
- * Auteurs des commentaires des classeurs et des présentations (mission 2) : élément `author` des commentaires d'un
- * classeur ; attributs des personnes (`xl/persons/`) et des auteurs de commentaires d'une présentation.
+ * Auteurs et noms d'utilisateurs des classeurs et des présentations (mission 2 ; relance 1, M2-L-6), reconnus par
+ * l'élément racine de la partie et non par son nom (un producteur peut ranger les commentaires ailleurs que dans
+ * `xl/commentsN.xml`) : élément `author` des commentaires d'un classeur (SpreadsheetML) ; attributs des personnes
+ * (`personList`), des auteurs de commentaires d'une présentation (`cmAuthorLst`, `authorLst`), des révisions partagées
+ * (`headers`, `users`) et de la réservation du classeur (`fileSharing`).
  */
-const COMMENT_AUTHOR_PART = /^xl\/comments\d*\.xml$/i;
-const PERSON_ATTRS: { part: RegExp; element: RegExp; attrs: string[] }[] = [
-  { part: /^xl\/persons\/[^/]+\.xml$/i, element: /(^|:)person$/, attrs: ['displayName', 'userId', 'providerId'] },
-  { part: /^ppt\/(commentAuthors|authors)\.xml$/i, element: /(^|:)(cmAuthor|author)$/, attrs: ['name', 'initials', 'userId', 'providerId'] },
+const SML_NS = /spreadsheetml/;
+const ATTR_RULES: { root: RegExp; element: RegExp; attrs: string[]; label: string }[] = [
+  { root: /^personList$/, element: /(^|:)person$/, attrs: ['displayName', 'userId', 'providerId'], label: 'Auteur (commentaire ou personne)' },
+  { root: /^(cmAuthorLst|authorLst)$/, element: /(^|:)(cmAuthor|author)$/, attrs: ['name', 'initials', 'userId', 'providerId'], label: 'Auteur (commentaire ou personne)' },
+  { root: /^headers$/, element: /(^|:)header$/, attrs: ['userName'], label: 'Nom d’utilisateur (révision partagée)' },
+  { root: /^users$/, element: /(^|:)userInfo$/, attrs: ['name'], label: 'Nom d’utilisateur (révision partagée)' },
+  { root: /^workbook$/, element: /(^|:)fileSharing$/, attrs: ['userName'], label: 'Nom d’utilisateur (réservation du classeur)' },
 ];
+/** Chemin d'enregistrement du classeur (`x15ac:absPath`, écrit par Excel : dossier et nom d'utilisateur Windows). */
+const ABS_PATH = /(^|:)absPath$/;
 const localOf = (name: string) => name.replace(/^.*:/, '');
+/** Espace de noms de l'élément racine (préfixe résolu sur ses propres déclarations). */
+const rootNamespace = (root: XmlElement) => {
+  const i = root.name.indexOf(':');
+  return attr(root, i < 0 ? 'xmlns' : `xmlns:${root.name.slice(0, i)}`) ?? '';
+};
+const isSmlComments = (root: XmlElement) => localOf(root.name) === 'comments' && SML_NS.test(rootNamespace(root));
 
 function textOf(e: XmlElement): string {
   return e.children.map((c) => (c.type === 'text' ? c.raw : '')).join('');
@@ -153,6 +167,8 @@ export function findIdentifyingMetadata(part: string, xml: string): MetadataFind
   } catch {
     return out;
   }
+  const smlComments = isSmlComments(root);
+  const rules = ATTR_RULES.filter((r) => r.root.test(localOf(root.name)));
   const visit = (e: XmlElement) => {
     const label = IDENTIFYING_ELEMENTS[e.name];
     if (label && textOf(e).trim()) out.push({ part, label, value: textOf(e).trim() });
@@ -164,16 +180,17 @@ export function findIdentifyingMetadata(part: string, xml: string): MetadataFind
       const v = (attr(e, 'xlink:title') || attr(e, 'xlink:href') || '').trim();
       if (v) out.push({ part, label: 'Modèle d’origine', value: v });
     }
-    if (COMMENT_AUTHOR_PART.test(part) && localOf(e.name) === 'author' && textOf(e).trim() && textOf(e).trim() !== ANONYMOUS) {
+    if (smlComments && localOf(e.name) === 'author' && textOf(e).trim() && textOf(e).trim() !== ANONYMOUS) {
       out.push({ part, label: 'Auteur (commentaire)', value: textOf(e).trim() });
     }
-    for (const rule of PERSON_ATTRS) {
-      if (!rule.part.test(part) || !rule.element.test(e.name)) continue;
+    for (const rule of rules) {
+      if (!rule.element.test(e.name)) continue;
       for (const a of rule.attrs) {
         const v = attr(e, a)?.trim();
-        if (v && v !== ANONYMOUS && !(a === 'initials' && v === 'A')) out.push({ part, label: a === 'initials' ? 'Initiales (commentaire)' : 'Auteur (commentaire ou personne)', value: v });
+        if (v && v !== ANONYMOUS && !(a === 'initials' && v === 'A')) out.push({ part, label: a === 'initials' ? 'Initiales (commentaire)' : rule.label, value: v });
       }
     }
+    if (ABS_PATH.test(e.name) && attr(e, 'url')?.trim()) out.push({ part, label: 'Chemin d’enregistrement', value: attr(e, 'url')!.trim() });
     for (const a of IDENTIFYING_ATTRS) {
       const v = attr(e, a);
       // Valeurs neutres posées par l'anonymisation : pas une donnée identifiante.
@@ -194,6 +211,8 @@ export function findIdentifyingMetadata(part: string, xml: string): MetadataFind
 export function anonymizePart(part: string, xml: string): string | null {
   if (findIdentifyingMetadata(part, xml).length === 0) return null;
   const doc = parseXml(xml, { externalDoctype: true });
+  const smlComments = isSmlComments(rootElement(doc));
+  const rules = ATTR_RULES.filter((r) => r.root.test(localOf(rootElement(doc).name)));
   const clean = (e: XmlElement) => {
     if (IDENTIFYING_ELEMENTS[e.name]) e.children = [];
     if (part === 'docProps/custom.xml' && e.name === 'property') {
@@ -205,11 +224,13 @@ export function anonymizePart(part: string, xml: string): string | null {
     for (const a of e.attrs) {
       if (IDENTIFYING_ATTRS.includes(a.name) && a.raw.trim()) a.raw = a.name.endsWith('initials') ? 'A' : a.name.endsWith('author') ? ANONYMOUS : '';
     }
-    if (COMMENT_AUTHOR_PART.test(part) && localOf(e.name) === 'author' && textOf(e).trim()) e.children = [{ type: 'text', raw: ANONYMOUS }];
-    for (const rule of PERSON_ATTRS) {
-      if (!rule.part.test(part) || !rule.element.test(e.name)) continue;
-      for (const a of e.attrs) if (rule.attrs.includes(a.name) && a.raw.trim()) a.raw = a.name === 'initials' ? 'A' : a.name === 'name' || a.name === 'displayName' ? ANONYMOUS : '';
+    if (smlComments && localOf(e.name) === 'author' && textOf(e).trim()) e.children = [{ type: 'text', raw: ANONYMOUS }];
+    for (const rule of rules) {
+      if (!rule.element.test(e.name)) continue;
+      for (const a of e.attrs) if (rule.attrs.includes(a.name) && a.raw.trim()) a.raw = a.name === 'initials' ? 'A' : ['name', 'displayName', 'userName'].includes(a.name) ? ANONYMOUS : '';
     }
+    // Chemin d'enregistrement : l'élément est retiré (un chemin vide ne serait pas valide).
+    e.children = e.children.filter((c) => !(c.type === 'element' && ABS_PATH.test(c.name)));
   };
   const root = rootElement(doc);
   clean(root);

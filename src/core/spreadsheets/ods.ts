@@ -10,6 +10,7 @@
  *   portent une valeur (les répétitions vides de fin de feuille ne produisent rien).
  * Fonctions pures, sur le XML analysé par `core/documents/xml.ts`.
  */
+import { PosError } from '../contracts/errors';
 import type { CsvIssue, CsvParseResult, CsvRecord } from '../imports/csv';
 import { odfBlockText } from '../documents/odf';
 import { attr, elements, rootElement, type XmlDocument, type XmlElement } from '../documents/xml';
@@ -21,6 +22,19 @@ export interface OdsSheet {
 
 /** Au-delà, une répétition de cellules ou de lignes non vides est signalée et tronquée (fichier piégé ou anormal). */
 export const MAX_REPEAT = 10_000;
+/**
+ * Nombre maximal de cellules lues pour tout le classeur, répétitions développées comprises (relance 1, M2-L-2) : même
+ * ordre de grandeur que la borne de la lecture XLSX (`MAX_SHEET_CELLS` de `core/imports/xlsx.ts`).
+ */
+export const MAX_ODS_CELLS = 2_000_000;
+
+function tooLarge(sheet: string, line: number, max: number): PosError {
+  return new PosError(
+    'VALIDATION',
+    `Classeur trop grand : plus de ${max.toLocaleString('fr-FR')} cellules à lire (atteint dans la feuille « ${sheet} », ligne ${line}, lignes et cellules répétées comprises). Réduisez la zone utilisée du classeur ou découpez-le.`,
+    { sheet, line, maxCells: max },
+  );
+}
 
 function cellText(c: XmlElement): string {
   const type = attr(c, 'office:value-type') ?? attr(c, 'calcext:value-type') ?? '';
@@ -54,11 +68,15 @@ function sheetRows(table: XmlElement): XmlElement[] {
 }
 
 /** Feuilles d'un classeur ODF, dans l'ordre des onglets. */
-export function readOdsSheets(content: XmlDocument): OdsSheet[] {
+export function readOdsSheets(content: XmlDocument, maxCells = MAX_ODS_CELLS): OdsSheet[] {
   const sheets: OdsSheet[] = [];
+  const budget = { left: maxCells, max: maxCells };
   const visit = (e: XmlElement) => {
     for (const c of elements(e)) {
-      if (c.name === 'table:table') sheets.push({ name: attr(c, 'table:name') ?? `Feuille ${sheets.length + 1}`, result: readTable(c) });
+      if (c.name === 'table:table') {
+        const name = attr(c, 'table:name') ?? `Feuille ${sheets.length + 1}`;
+        sheets.push({ name, result: readTable(c, name, budget) });
+      }
       else if (c.name !== 'table:table-row') visit(c);
     }
   };
@@ -66,7 +84,7 @@ export function readOdsSheets(content: XmlDocument): OdsSheet[] {
   return sheets;
 }
 
-function readTable(table: XmlElement): CsvParseResult {
+function readTable(table: XmlElement, name: string, budget: { left: number; max: number }): CsvParseResult {
   const records: CsvRecord[] = [];
   const issues: CsvIssue[] = [];
   let line = 1;
@@ -79,6 +97,7 @@ function readTable(table: XmlElement): CsvParseResult {
       const text = c.name === 'table:covered-table-cell' ? '' : cellText(c);
       if (text !== '') {
         if (n > MAX_REPEAT) issues.push({ line, message: `Ligne ${line} : cellule répétée ${n} fois (limite ${MAX_REPEAT}).` });
+        if (col + Math.min(n, MAX_REPEAT) > budget.left) throw tooLarge(name, line, budget.max);
         for (let k = 0; k < Math.min(n, MAX_REPEAT); k++) {
           while (cells.length < col + k) cells.push('');
           cells[col + k] = text;
@@ -89,7 +108,10 @@ function readTable(table: XmlElement): CsvParseResult {
     const rows = repeat(row, 'table:number-rows-repeated');
     if (cells.length > 0) {
       if (rows > MAX_REPEAT) issues.push({ line, message: `Ligne ${line} : ligne répétée ${rows} fois (limite ${MAX_REPEAT}).` });
-      for (let k = 0; k < Math.min(rows, MAX_REPEAT); k++) records.push({ line: line + k, cells: [...cells] });
+      const copies = Math.min(rows, MAX_REPEAT);
+      if (cells.length * copies > budget.left) throw tooLarge(name, line, budget.max);
+      budget.left -= cells.length * copies;
+      for (let k = 0; k < copies; k++) records.push({ line: line + k, cells: [...cells] });
     }
     line += rows;
   }
@@ -111,6 +133,14 @@ export const MAX_SHEET_ROWS = 1_048_576;
 
 const LIST_PLACEHOLDER_RE = /\{\{\s*[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*\s*\}\}/;
 
+/** Cellule remplie au sens du tableur : texte, valeur enregistrée (`office:*value`) ou formule. */
+const VALUE_ATTRS = ['office:value', 'office:date-value', 'office:time-value', 'office:boolean-value', 'office:string-value', 'table:formula'];
+const cellsOf = (row: XmlElement) => elements(row).filter((c) => c.name === 'table:table-cell');
+function rowFilled(row: XmlElement): boolean {
+  return rowText(row).replace(/\t/g, '').trim() !== '' || cellsOf(row).some((c) => VALUE_ATTRS.some((a) => attr(c, a) !== undefined));
+}
+const rowHasFormula = (row: XmlElement) => cellsOf(row).some((c) => attr(c, 'table:formula') !== undefined);
+
 function rowText(row: XmlElement): string {
   return elements(row)
     .filter((c) => c.name === 'table:table-cell')
@@ -121,7 +151,8 @@ function rowText(row: XmlElement): string {
 /**
  * Règle des listes dans un classeur (mission 2) : la ligne qui porte une liste (`{{liste.colonne}}`) est répétée vers le
  * bas ; elle doit être la dernière ligne remplie de sa feuille, sinon les lignes suivantes seraient décalées et les
- * formules qui les désignent fausses. Rend un problème par feuille fautive (lecture seule).
+ * formules qui les désignent fausses ; elle ne porte aucune formule (même règle que les classeurs Excel). Rend les
+ * problèmes des feuilles fautives (lecture seule).
  */
 export function odsListRowProblems(content: XmlDocument): string[] {
   const problems: string[] = [];
@@ -133,8 +164,14 @@ export function odsListRowProblems(content: XmlDocument): string[] {
       }
       const rows = sheetRows(c);
       const listAt = rows.findIndex((r) => LIST_PLACEHOLDER_RE.test(rowText(r)));
-      if (listAt >= 0 && rows.slice(listAt + 1).some((r) => rowText(r).replace(/\t/g, '').trim() !== '')) {
-        problems.push(`Dans la feuille « ${attr(c, 'table:name') ?? '?'} », la ligne de liste doit être la dernière ligne remplie : les lignes ajoutées décaleraient les lignes suivantes (et les formules qui les désignent). Déplacez la liste en bas de la feuille, puis importez une nouvelle version.`);
+      if (listAt < 0) continue;
+      const sheet = attr(c, 'table:name') ?? '?';
+      // Remplie au sens du tableur (M2-L-5) : une formule sans texte affiché, une valeur enregistrée comptent.
+      if (rows.slice(listAt + 1).some(rowFilled)) {
+        problems.push(`Dans la feuille « ${sheet} », la ligne de liste doit être la dernière ligne remplie : les lignes ajoutées décaleraient les lignes suivantes (et les formules qui les désignent). Déplacez la liste en bas de la feuille, puis importez une nouvelle version.`);
+      }
+      if (rowHasFormula(rows[listAt]!)) {
+        problems.push(`Dans la feuille « ${sheet} », la ligne de liste contient une formule : elle ne peut pas être répétée à l’identique. Retirez la formule de cette ligne.`);
       }
     }
   };

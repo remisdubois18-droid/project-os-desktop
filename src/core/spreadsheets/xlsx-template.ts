@@ -15,6 +15,14 @@
  *   tableurs conservent et déplacent avec la cellule : la relecture (divergences, UC-28) lit la cellule nommée et
  *   retrouve la valeur grâce au texte d'origine de la cellule (commentaire du nom) ;
  * - une valeur absente est écrite comme le marqueur visible `[Valeur absente : …]` (sans surlignage), jamais inventée.
+ *
+ * Relance 1 de la mission 2 (revue du moment C) :
+ * - un nom défini réservé (`_pos.…`, toute casse, entités décodées) présent dans le MODÈLE est retiré à la génération et
+ *   signalé à l'inspection (M2-L-1) ; la relecture extrait la valeur en temps linéaire (découpe sur les textes fixes) ;
+ * - lecture bornée : au plus `TEMPLATE_MAX_CELLS` cellules lues pour tout le classeur (M2-L-2, borne de `readSheet`) ;
+ * - ligne « remplie » au sens de l'écrivain (`<f>`, `<is>` ou `<v>` non vide, M2-L-5) ; cellule à formule visée par un
+ *   emplacement, liste dans une feuille à tableau Excel, liste à la dernière ligne du tableur, emplacement dans l'en-tête
+ *   ou le pied de page : problèmes du fichier dès l'inspection (M2-L-9, M2-L-10).
  */
 import { decodeXml, el, elements, escapeXml, parseXml, rootElement, serializeXml, type XmlElement } from '../documents/xml';
 import {
@@ -33,6 +41,7 @@ import {
   type RenderReport,
 } from '../documents/wordml';
 import { columnLetters, editSheetXml, type XlsxCellEdit } from '../connectors/xlsx-sheet';
+import { PosError } from '../contracts/errors';
 import { readSheet } from '../imports/xlsx';
 import type { CsvParseResult } from '../imports/csv';
 
@@ -59,10 +68,31 @@ export function definedNameOf(tag: string, n: number): string {
   return `${NAME_PREFIX}${hex(tag)}.${n}`;
 }
 
-/** Étiquette `pos:…` d'un nom défini généré ; `null` sinon. */
+/** Étiquette `pos:…` d'un nom défini généré ; `null` sinon. Les noms des tableurs ne distinguent pas la casse. */
 export function tagOfDefinedName(name: string): string | null {
   const m = /^_pos\.([0-9a-f]+)\.\d+$/i.exec(name);
   return m ? unhex(m[1]!) : null;
+}
+
+/** Nom réservé à la relecture (préfixe `_pos.`, toute casse) : jamais repris d'un modèle. */
+const isReservedName = (name: string) => name.toLowerCase().startsWith(NAME_PREFIX);
+
+/** Nombre maximal de cellules lues pour un modèle de classeur, toutes feuilles comprises (relance 1, M2-L-2). */
+export const TEMPLATE_MAX_CELLS = 1_000_000;
+/** Nombre maximal de lignes d'une feuille (Excel, LibreOffice Calc). */
+export const MAX_SHEET_LINES = 1_048_576;
+
+const localName = (e: XmlElement) => e.name.replace(/^.*:/, '');
+const attrOf = (e: XmlElement, name: string) => {
+  const a = e.attrs.find((x) => x.name === name);
+  return a ? decodeXml(a.raw) : undefined;
+};
+
+/** Noms définis réservés (`_pos.…`) présents dans un classeur : signalés à l'inspection d'un modèle. */
+export function reservedDefinedNames(workbookXml: string): string[] {
+  const root = rootElement(parseXml(workbookXml));
+  const defined = elements(root).find((e) => localName(e) === 'definedNames');
+  return defined ? elements(defined).map((d) => attrOf(d, 'name') ?? '').filter(isReservedName) : [];
 }
 
 interface CellPlaceholder {
@@ -80,35 +110,91 @@ function cellsWithPlaceholders(sheet: TemplateSheet, parsed: CsvParseResult): Ce
 
 const listSlotsOf = (text: string) => [...text.matchAll(PLACEHOLDER_RE)].map((m) => parsePlaceholder(m[1]!)).filter((p) => p?.column).map((p) => p!.slot);
 
-/** Vrai si la feuille a une formule (`<f>`) dans une cellule de la ligne donnée. */
-function rowHasFormula(sheetXml: string, line: number): boolean {
-  const local = (e: XmlElement) => e.name.replace(/^.*:/, '');
-  let expected = 1;
-  const visit = (e: XmlElement): boolean => {
-    for (const c of elements(e)) {
-      if (local(c) === 'row') {
-        const r = Number(decodeXml(c.attrs.find((a) => a.name === 'r')?.raw ?? String(expected)));
-        expected = r + 1;
-        if (r === line && elements(c).some((cell) => local(cell) === 'c' && elements(cell).some((x) => local(x) === 'f'))) return true;
-      } else if (visit(c)) return true;
+const colIndex = (ref: string): number | null => {
+  const m = /^([A-Z]{1,3})\d*$/i.exec(ref.trim());
+  if (!m) return null;
+  let col = 0;
+  for (const ch of m[1]!.toUpperCase()) col = col * 26 + (ch.charCodeAt(0) - 64);
+  return col - 1;
+};
+
+/** Faits d'une feuille lus sur son XML (un seul parcours, sans récursion ni décompte par étalement). */
+interface SheetFacts {
+  /** Dernière ligne remplie au sens de l'écrivain (`xlsx-sheet.ts`) : une cellule avec `<f>`, `<is>` ou `<v>` non vide. */
+  lastFilled: number;
+  /** Cellules à formule (`ligne:colonne`) et lignes qui en portent. */
+  formulaCells: Set<string>;
+  formulaRows: Set<number>;
+  /** La feuille porte des tableaux Excel (objets « Tableau », `tableParts`). */
+  tables: boolean;
+  /** Texte des en-têtes et pieds de page. */
+  headerFooter: string;
+}
+
+function sheetFacts(sheetXml: string): SheetFacts {
+  const root = rootElement(parseXml(sheetXml));
+  const facts: SheetFacts = { lastFilled: 0, formulaCells: new Set(), formulaRows: new Set(), tables: false, headerFooter: '' };
+  const text = (e: XmlElement): string => e.children.map((c) => (c.type === 'text' ? decodeXml(c.raw) : c.type === 'element' ? text(c) : '')).join('');
+  for (const part of elements(root)) {
+    const kind = localName(part);
+    if (kind === 'tableParts' && elements(part).length) facts.tables = true;
+    if (kind === 'headerFooter') facts.headerFooter += text(part);
+    if (kind !== 'sheetData') continue;
+    let expected = 1;
+    for (const row of elements(part)) {
+      if (localName(row) !== 'row') continue;
+      const line = Number(attrOf(row, 'r') ?? expected);
+      expected = line + 1;
+      let next = 0;
+      for (const c of elements(row)) {
+        if (localName(c) !== 'c') continue;
+        const ref = attrOf(c, 'r');
+        const col = ref ? colIndex(ref) : next;
+        if (col === null) continue;
+        next = col + 1;
+        const kids = elements(c);
+        const filled = kids.some((x) => ['is', 'f'].includes(localName(x)) || (localName(x) === 'v' && x.children.some((t) => t.type !== 'text' || t.raw !== '')));
+        if (filled && line > facts.lastFilled) facts.lastFilled = line;
+        if (kids.some((x) => localName(x) === 'f')) {
+          facts.formulaCells.add(`${line}:${col}`);
+          facts.formulaRows.add(line);
+        }
+      }
     }
-    return false;
-  };
-  return visit(rootElement(parseXml(sheetXml)));
+  }
+  return facts;
 }
 
 /** Lecture des feuilles d'un modèle (cellules en texte), pour l'inspection, l'aperçu et la relecture. */
-export function readTemplateSheets(sheets: TemplateSheet[], ctx: SheetContext): { sheet: TemplateSheet; parsed: CsvParseResult }[] {
-  return sheets.map((sheet) => ({ sheet, parsed: readSheet(sheet.xml, ctx.strings, ctx.dates, ctx.date1904) }));
+export function readTemplateSheets(sheets: TemplateSheet[], ctx: SheetContext, maxCells = TEMPLATE_MAX_CELLS): { sheet: TemplateSheet; parsed: CsvParseResult }[] {
+  let total = 0;
+  return sheets.map((sheet) => {
+    // Borne de la lecture commune (`readSheet`, coordination) par feuille, puis borne du classeur entier.
+    const parsed = readSheet(sheet.xml, ctx.strings, ctx.dates, ctx.date1904, { maxCells });
+    for (const r of parsed.records) total += r.cells.length;
+    if (total > maxCells) {
+      throw new PosError(
+        'VALIDATION',
+        `Classeur trop grand pour un modèle : plus de ${maxCells.toLocaleString('fr-FR')} cellules à lire (atteint dans la feuille « ${sheet.name} »). Réduisez la zone utilisée du classeur (lignes ou colonnes vides mises en forme) ou découpez-le.`,
+        { sheet: sheet.name, maxCells },
+      );
+    }
+    return { sheet, parsed };
+  });
 }
 
 /** Recense les emplacements d'un modèle de classeur dans la synthèse commune ; problèmes propres aux classeurs rendus. */
 export function inspectXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, into: PartInspection): string[] {
   const problems: string[] = [];
   for (const { sheet, parsed } of readTemplateSheets(sheets, ctx)) {
-    const lastFilled = Math.max(0, ...parsed.records.filter((r) => r.cells.some((c) => c !== '')).map((r) => r.line));
+    const facts = sheetFacts(sheet.xml);
     const listRows = new Map<number, Set<string>>();
+    const calculated: string[] = [];
+    for (const out of facts.headerFooter.matchAll(PLACEHOLDER_RE)) {
+      problems.push(`Dans la feuille « ${sheet.name} », l’emplacement ${out[0]} est dans l’en-tête ou le pied de page : il n’est pas remplacé dans un classeur. Placez-le dans une cellule, puis importez une nouvelle version.`);
+    }
     for (const cell of cellsWithPlaceholders(sheet, parsed)) {
+      if (facts.formulaCells.has(`${cell.line}:${cell.col}`)) calculated.push(`${columnLetters(cell.col)}${cell.line}`);
       for (const m of cell.text.matchAll(PLACEHOLDER_RE)) {
         const name = parsePlaceholder(m[1]!);
         if (!name) {
@@ -128,12 +214,17 @@ export function inspectXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, 
         } else e.scalar++;
       }
     }
+    if (calculated.length) {
+      problems.push(`Dans la feuille « ${sheet.name} », des cellules calculées (formule) portent un emplacement (${calculated.join(', ')}) : leur valeur est recalculée par le tableur et ne peut pas être remplacée. Écrivez l’emplacement dans une cellule sans formule, puis importez une nouvelle version.`);
+    }
     for (const [line, slots] of listRows) {
       if (slots.size > 1) for (const s of [...slots].slice(1)) into.slots.get(s)!.rowsWithOtherList++;
-      if (line !== lastFilled) {
+      if (line !== facts.lastFilled) {
         problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) doit être la dernière ligne remplie : les lignes ajoutées décaleraient les lignes suivantes (et les formules qui les désignent). Déplacez la liste en bas de la feuille, puis importez une nouvelle version.`);
       }
-      if (rowHasFormula(sheet.xml, line)) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) contient une formule : elle ne peut pas être répétée à l’identique. Retirez la formule de cette ligne.`);
+      if (facts.formulaRows.has(line)) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) contient une formule : elle ne peut pas être répétée à l’identique. Retirez la formule de cette ligne.`);
+      if (line >= MAX_SHEET_LINES) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) est la dernière ligne du tableur : aucune ligne ne peut y être ajoutée. Remontez la liste, puis importez une nouvelle version.`);
+      if (facts.tables) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) est dans une feuille qui contient un tableau Excel (objet « Tableau ») : les lignes ajoutées resteraient hors de sa plage. Convertissez le tableau en plage ou placez la liste dans une autre feuille, puis importez une nouvelle version.`);
     }
   }
   return problems;
@@ -241,6 +332,9 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
       const template = parsed.records.find((r) => r.line === line)!;
       const rows = list ? (list.rows.length ? list.rows : [null]) : [null];
       if (!list && !report.unbound.includes(slot)) report.unbound.push(slot);
+      if (line + rows.length - 1 > MAX_SHEET_LINES) {
+        throw new Error(`la liste « ${slot} » (${rows.length} lignes à partir de la ligne ${line}) dépasserait la dernière ligne du tableur (${MAX_SHEET_LINES.toLocaleString('fr-FR')}) dans la feuille « ${sheet.name} »`);
+      }
       rows.forEach((row, k) => {
         const target = line + k;
         const ctxList = list ? { slot, row, label: list.label } : undefined;
@@ -288,7 +382,8 @@ function withDefinedNames(workbookXml: string, names: NamedValue[]): string {
     const at = after ? root.children.indexOf(after) + 1 : root.children.length;
     root.children.splice(at, 0, defined);
   }
-  defined.children = defined.children.filter((c) => !(c.type === 'element' && (c.attrs.find((a) => a.name === 'name')?.raw ?? '').startsWith(NAME_PREFIX)));
+  // Tout nom réservé du modèle est retiré (toute casse, entités décodées : M2-L-1) : seuls les noms posés ici sont relus.
+  defined.children = defined.children.filter((c) => !(c.type === 'element' && isReservedName(attrOf(c, 'name') ?? '')));
   const counts = new Map<string, number>();
   for (const n of names) {
     const k = (counts.get(n.tag) ?? 0) + 1;
@@ -299,16 +394,36 @@ function withDefinedNames(workbookXml: string, names: NamedValue[]): string {
   return serializeXml(doc);
 }
 
-/** Motif qui retrouve les valeurs dans le texte d'une cellule générée à partir du texte du modèle. */
-function valuePattern(template: string): RegExp {
-  let src = '';
+/**
+ * Valeur de l'emplacement de rang `index` dans le texte d'une cellule générée, retrouvée par les textes fixes du modèle
+ * (découpe en temps linéaire, sans expression régulière construite : M2-L-1). Même résultat que la correspondance la
+ * plus courte : chaque valeur s'arrête au premier texte fixe suivant ; la dernière va jusqu'au texte fixe final.
+ * `null` si le texte ne suit plus le modèle.
+ */
+export function extractValue(template: string, index: number, cell: string): string | null {
+  const fixed: string[] = [];
   let last = 0;
   for (const m of template.matchAll(PLACEHOLDER_RE)) {
-    src += template.slice(last, m.index).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([\\s\\S]*?)';
+    fixed.push(template.slice(last, m.index));
     last = m.index + m[0].length;
   }
-  src += template.slice(last).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`^${src}$`);
+  fixed.push(template.slice(last));
+  const n = fixed.length - 1;
+  if (n === 0 || index < 0 || index >= n) return null;
+  const head = fixed[0]!;
+  const tail = fixed[n]!;
+  if (cell.length < head.length + tail.length || !cell.startsWith(head) || !cell.endsWith(tail)) return null;
+  const end = cell.length - tail.length;
+  let pos = head.length;
+  for (let k = 0; k < n; k++) {
+    if (k === n - 1) return k === index ? cell.slice(pos, end) : null;
+    const sep = fixed[k + 1]!;
+    const at = sep === '' ? pos : cell.indexOf(sep, pos);
+    if (at < 0 || at + sep.length > end) return null;
+    if (k === index) return cell.slice(pos, at);
+    pos = at + sep.length;
+  }
+  return null;
 }
 
 /** Référence `'Feuille'!$C$5` → feuille, ligne, colonne ; `null` si ce n'est pas une cellule unique. */
@@ -338,10 +453,7 @@ export function readXlsxControls(workbookXml: string, sheets: { name: string; pa
     let raw = cell;
     try {
       const meta = JSON.parse(decodeXml(d.attrs.find((a) => a.name === 'comment')?.raw ?? '{}')) as { t?: string; i?: number };
-      if (meta.t) {
-        const m = valuePattern(meta.t).exec(cell);
-        if (m) raw = m[(meta.i ?? 0) + 1] ?? cell;
-      }
+      if (typeof meta.t === 'string' && meta.t !== '') raw = extractValue(meta.t, meta.i ?? 0, cell) ?? cell;
     } catch {
       // Commentaire illisible : la cellule entière est relue.
     }

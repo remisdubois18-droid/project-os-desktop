@@ -11,7 +11,7 @@ import { reviewParagraphs } from '../../../core/documents/content-review';
 import { summarizeInspection, type PartInspection, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
 import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
-import { DrawingRenderer, drawingParagraphTexts, inspectDrawingPart } from '../../../core/presentations/drawingml';
+import { DrawingRenderer, drawingDepthProblem, drawingParagraphTexts, inspectDrawingPart } from '../../../core/presentations/drawingml';
 import type { DocumentFormatAdapter } from './adapters';
 import { anonymizedCopy, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, parsePart as parseEntry, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
 
@@ -33,7 +33,12 @@ const readEntries = (file: string): Entry[] => {
   if (![MAIN, TEMPLATE_MAIN, SLIDESHOW_MAIN].some((t) => types.includes(t))) throw invalid('type de présentation non reconnu (présentation, modèle ou diaporama PowerPoint sans macros attendu)');
   return entries;
 };
-const parsePart = (e: Entry): XmlDocument => parseEntry(e, invalid);
+const parsePart = (e: Entry): XmlDocument => {
+  const doc = parseEntry(e, invalid);
+  const deep = drawingDepthProblem(doc);
+  if (deep) throw invalid(`${e.name} : ${deep}`);
+  return doc;
+};
 const writeEntries = (out: string, entries: Entry[]): void => writePackage(out, entries, [CONTENT_TYPES]);
 
 function textParts(entries: Entry[]): { entry: Entry; kind: string; n: number }[] {
@@ -92,7 +97,8 @@ export const pptxAdapter: DocumentFormatAdapter = {
     const acc: PartInspection = { slots: new Map(), malformed: [] };
     for (const { entry } of textParts(entries)) inspectDrawingPart(parsePart(entry), acc);
     const { slots, problems } = summarizeInspection(acc);
-    const activeContent = findActiveContent(packageParts(entries, /\.rels$|^\[Content_Types\]\.xml$/i));
+    // Toutes les parties XML : actions `ppaction://` et contrôles des diapositives, quel que soit leur nom (M2-L-3).
+    const activeContent = findActiveContent(packageParts(entries, /\.rels$|\.xml$/i));
     const identifying = identifyingOf(entries);
     const unreadable = unreadableParts(entries);
     const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => isImage(e.name)).length, unreadable);
