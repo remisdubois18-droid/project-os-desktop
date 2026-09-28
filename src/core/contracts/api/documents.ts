@@ -91,8 +91,11 @@ export interface BindingIssue {
 
 /* ------------------------------------------------------------------ Modèles */
 
-/** Familles de modèles (un adaptateur par famille) : `docx` (.docx, .dotx), `odt` (.odt, .ott, lot FMT-1). */
-export const TEMPLATE_FORMATS = ['docx', 'odt'] as const;
+/**
+ * Familles de modèles (un adaptateur par famille) : `docx` (.docx, .dotx), `odt` (.odt, .ott, lot FMT-1) ; mission 2 de L
+ * (ajouts) : `ods` (.ods, .ots), `odp` (.odp, .otp), `xlsx` (.xlsx, .xltx), `pptx` (.pptx, .potx, .ppsx).
+ */
+export const TEMPLATE_FORMATS = ['docx', 'odt', 'ods', 'odp', 'xlsx', 'pptx'] as const;
 export type TemplateFormat = (typeof TEMPLATE_FORMATS)[number];
 
 /** Emplacement détecté dans un fichier modèle. */

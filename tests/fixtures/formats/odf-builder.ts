@@ -105,6 +105,8 @@ export const PNG_1X1 = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000
 
 export interface OdtOptions {
   template?: boolean;
+  /** Type du paquet (`mimetype`) ; par défaut texte ou modèle de texte selon `template`. */
+  type?: string;
   content?: string;
   styles?: string;
   meta?: string;
@@ -114,7 +116,7 @@ export interface OdtOptions {
 
 /** Entrées d'un paquet ODF texte, dans l'ordre d'écriture de LibreOffice (`mimetype` en tête). */
 export function odtEntries(o: OdtOptions = {}): { name: string; data: Buffer }[] {
-  const type = o.template ? OTT_TYPE : ODT_TYPE;
+  const type = o.type ?? (o.template ? OTT_TYPE : ODT_TYPE);
   const extra = (o.extra ?? []).map((e) => ({ name: e.name, data: Buffer.isBuffer(e.data) ? e.data : Buffer.from(e.data, 'utf8'), type: e.type }));
   return [
     { name: 'mimetype', data: Buffer.from(type) },
@@ -171,4 +173,82 @@ export function setBookmarkText(xml: string, name: string, text: string): string
   const re = new RegExp(`(<text:bookmark-start text:name="${esc}"/>)([\\s\\S]*?)(<text:bookmark-end text:name="${esc}"/>)`);
   if (!re.test(xml)) throw new Error(`Signet introuvable : ${name}`);
   return xml.replace(re, (_, a: string, _b: string, c: string) => `${a}${text}${c}`);
+}
+
+/* ------------------------------------------------------------------ Classeurs et présentations ODF (mission 2) */
+
+export const ODS_TYPE = 'application/vnd.oasis.opendocument.spreadsheet';
+export const OTS_TYPE = 'application/vnd.oasis.opendocument.spreadsheet-template';
+export const ODP_TYPE = 'application/vnd.oasis.opendocument.presentation';
+export const OTP_TYPE = 'application/vnd.oasis.opendocument.presentation-template';
+
+const sc = (inner: string, attrs = 'office:value-type="string" calcext:value-type="string"') => `<table:table-cell ${attrs}>${inner}</table:table-cell>`;
+const sp = (text: string) => `<text:p>${text}</text:p>`;
+const CALC_NS = 'xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0"';
+
+/**
+ * Feuilles de la « note » de test, comme les écrit LibreOffice Calc : emplacements découpés en portées, nombre, date,
+ * formule, ligne de liste en dernière ligne remplie, répétitions de lignes et de colonnes vides en fin de feuille,
+ * seconde feuille sans emplacement.
+ */
+export function odsBody(): string {
+  return (
+    '<office:spreadsheet><table:calculation-settings table:automatic-find-labels="false"/>' +
+    '<table:table table:name="Note" table:style-name="ta1"><table:table-column table:style-name="co1" table:number-columns-repeated="3" table:default-cell-style-name="Default"/>' +
+    `<table:table-row table:style-name="ro1">${sc(sp('Note — {{pro<text:span text:style-name="T1">jet}}</text:span>'))}<table:table-cell table:number-columns-repeated="2"/></table:table-row>` +
+    `<table:table-row table:style-name="ro1">${sc(sp('Objectif'))}${sc(sp('<text:span text:style-name="T2">{{</text:span>objectif}}'))}<table:table-cell/></table:table-row>` +
+    `<table:table-row table:style-name="ro1">${sc(sp('Responsable'))}${sc(sp('{{responsable}}'))}<table:table-cell/></table:table-row>` +
+    `<table:table-row table:style-name="ro1">${sc(sp('Rédacteur'))}${sc(sp('{{redacteur}}'))}${sc(sp('statut {{statut}}'))}</table:table-row>` +
+    `<table:table-row table:style-name="ro1">${sc(sp('42'), 'office:value-type="float" office:value="42" calcext:value-type="float"')}${sc(sp('84'), 'table:formula="of:=[.A5]*2" office:value-type="float" office:value="84" calcext:value-type="float"')}${sc(sp('15/10/2026'), 'office:value-type="date" office:date-value="2026-10-15" calcext:value-type="date"')}</table:table-row>` +
+    `<table:table-row table:style-name="ro1">${sc(sp('Généré le {{date}}.'))}<table:table-cell table:number-columns-repeated="2"/></table:table-row>` +
+    `<table:table-row table:style-name="ro1">${sc(sp('Réf.'))}${sc(sp('Action'))}${sc(sp('Échéance'))}</table:table-row>` +
+    `<table:table-row table:style-name="ro1">${sc(sp('{{actions.ref}}'))}${sc(sp('{{actions.titre}}'))}${sc(sp('{{actions.echeance}}'))}</table:table-row>` +
+    '<table:table-row table:style-name="ro1" table:number-rows-repeated="1048568"><table:table-cell table:number-columns-repeated="3"/></table:table-row>' +
+    '</table:table>' +
+    `<table:table table:name="Annexe" table:style-name="ta1"><table:table-column table:style-name="co1" table:default-cell-style-name="Default"/><table:table-row table:style-name="ro1">${sc(sp('Texte fixe de l’annexe'))}</table:table-row></table:table>` +
+    '</office:spreadsheet>'
+  );
+}
+
+/** `content.xml` d'un classeur ODF (styles automatiques de colonnes et de lignes compris). */
+export function odsContentXml(body = odsBody()): string {
+  return contentXml('', '<style:style style:name="co1" style:family="table-column"><style:table-column-properties style:column-width="2.258cm"/></style:style><style:style style:name="ro1" style:family="table-row"><style:table-row-properties style:row-height="0.452cm"/></style:style><style:style style:name="ta1" style:family="table" style:master-page-name="Default"><style:table-properties table:display="true"/></style:style>')
+    .replace(' office:version="1.3">', ` ${CALC_NS} office:version="1.3">`)
+    .replace('<office:body><office:text></office:text></office:body>', `<office:body>${body}</office:body>`);
+}
+
+const frame = (inner: string, cls = '') => `<draw:frame${cls ? ` presentation:class="${cls}"` : ''} svg:width="20cm" svg:height="3cm" svg:x="2cm" svg:y="2cm"><draw:text-box>${inner}</draw:text-box></draw:frame>`;
+
+/**
+ * Diapositives de la « note » de test, comme les écrit LibreOffice Impress : cadres de titre et de plan, emplacement
+ * découpé en portées, tableau avec ligne de liste, notes de l'orateur, seconde diapositive.
+ */
+export function odpBody(): string {
+  const cell = (t: string) => `<table:table-cell office:value-type="string">${sp(t)}</table:table-cell>`;
+  return (
+    '<office:presentation>' +
+    '<draw:page draw:name="Titre" draw:master-page-name="Default">' +
+    frame(sp('Note — {{pro<text:span text:style-name="T1">jet}}</text:span>'), 'title') +
+    frame(`${sp('Objectif : {{objectif}}')}${sp('Responsable : {{responsable}}')}${sp('Rédacteur : {{redacteur}} — statut {{statut}}')}`, 'outline') +
+    `<presentation:notes><draw:page-thumbnail draw:page-number="1"/>${frame(sp('Référence {{reference}}'), 'notes')}</presentation:notes>` +
+    '</draw:page>' +
+    '<draw:page draw:name="Actions" draw:master-page-name="Default">' +
+    `<draw:frame svg:width="20cm" svg:height="4cm" svg:x="2cm" svg:y="2cm"><table:table><table:table-column table:number-columns-repeated="3"/><table:table-row>${cell('Réf.')}${cell('Action')}${cell('Échéance')}</table:table-row><table:table-row>${cell('{{actions.ref}}')}${cell('{{actions.titre}}')}${cell('{{actions.echeance}}')}</table:table-row></table:table></draw:frame>` +
+    frame(sp('Généré le {{date}}.')) +
+    '</draw:page>' +
+    '</office:presentation>'
+  );
+}
+
+export function odpContentXml(body = odpBody()): string {
+  return contentXml('')
+    .replace(' office:version="1.3">', ` ${CALC_NS} office:version="1.3">`)
+    .replace('<office:body><office:text></office:text></office:body>', `<office:body>${body}</office:body>`);
+}
+
+/** `styles.xml` d'une présentation : page maîtresse avec un cadre de texte fixe. */
+export function odpStylesXml(): string {
+  return stylesXml()
+    .replace(' office:version="1.3">', ` ${CALC_NS} office:version="1.3">`)
+    .replace(/<office:master-styles>[\s\S]*<\/office:master-styles>/, `<office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm1">${frame(sp('Pied de diapositive fixe'), 'footer')}</style:master-page></office:master-styles>`);
 }

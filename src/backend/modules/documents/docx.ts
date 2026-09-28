@@ -56,6 +56,7 @@ export const docxAdapter: DocumentFormatAdapter = {
   label: 'documents Word',
   extensions: ['.docx', '.dotx'],
   outputExtension: '.docx',
+  readsBack: true,
   declarations: DOCUMENTS_FORMATS.filter((d) => d.format === 'docx' || d.format === 'dotx'),
 
   inspect(file) {
