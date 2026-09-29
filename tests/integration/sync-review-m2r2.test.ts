@@ -40,7 +40,7 @@ describe('M2R2-K-2 : aucune résolution de nom pour une liaison en clair', () =>
     const seen: { local: string; host: string; auth: string }[] = [];
     const srv = createServer((req, res) => {
       seen.push({ local: req.socket.localAddress ?? '?', host: String(req.headers.host), auth: String(req.headers.authorization) });
-      const body = JSON.stringify({ protocol: 'project-os-sync/0', state: 'designed', time: Date.now() });
+      const body = JSON.stringify({ protocol: 'project-os-sync/1', state: 'designed', time: Date.now() });
       res.writeHead(200, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) });
       res.end(body);
     });

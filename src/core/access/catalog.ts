@@ -388,6 +388,28 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'sync.setToken': always('Enregistrer son jeton du point sur ce poste', 'sync', 'Concerne le coffre de ce poste seulement (jeton propre au poste), jamais les données de l’espace.', 'write'),
   'sync.clearToken': always('Effacer son jeton du point sur ce poste', 'sync', 'Concerne le coffre de ce poste seulement, jamais les données de l’espace.', 'write'),
   'sync.test': r('Essayer la connexion au point', 'sync', WS, { anyScope: true }),
+  // Mission 3 (C3) :
+  'sync.node': always('Lire le nœud de ce poste', 'sync', 'État du poste nécessaire aux données propres au poste ; aucune donnée de l’espace, ni jeton ni adresse (réponse K-11 (c)).'),
+  'sync.register': a('Inscrire ce poste au point', 'sync'),
+  'sync.join': always(
+    'Rejoindre un espace d’équipe depuis le point',
+    'sync',
+    'Avant l’ouverture de l’espace rejoint (aucun espace d’équipe ouvert à contrôler) ; l’état reçu est protégé par le jeton du compte, contrôlé par le point.',
+    'write',
+  ),
+  'sync.syncNow': always(
+    'Synchroniser ce poste',
+    'sync',
+    'Chaque opération envoyée est revalidée par le point pour son compte auteur, et chaque opération reçue est rejouée sous le compte qui l’a faite (mêmes contrôles d’accès) : la synchronisation n’accorde aucun droit.',
+    'write',
+  ),
+  'sync.journal': always(
+    'Lire le journal de synchronisation de ce poste',
+    'sync',
+    'Présente à la personne sur ce poste ses opérations refusées, interrompues ou non synchronisées, même après un retrait de droits (jamais perdues) ; méthode, compte, état et message seulement, aucune donnée d’un projet.',
+  ),
+  'sync.issueAccountToken': a('Émettre le jeton d’un compte (premier administrateur)', 'sync'),
+  'sync.revokeAccountToken': a('Révoquer le jeton d’un compte (premier administrateur)', 'sync'),
 
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),
