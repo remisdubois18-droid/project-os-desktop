@@ -1,7 +1,7 @@
 # Chantier G — Studio 2 : formulaires, formules, blocs de modules, impact documentaire
 
 - **Branche** : `claude/chantier-g-studio-2` (créée depuis `origin/claude/cool-curie-c6snmd`)
-- **UC** : **mission 2 (lancée le 2026-09-29, intégrée au moment C par `66c9be8`, relance 1 en cours)** : UC-13 (packs autonomes de workflows, de formulaires et de modèles,
+- **UC** : **mission 2 (lancée le 2026-09-29, intégrée au moment C par `66c9be8`, relances 1 et 2 intégrées, relance 3 en cours)** : UC-13 (packs autonomes de workflows, de formulaires et de modèles,
   EC-39, R-15), UC-10, UC-08 ; mission 1 (close le 2026-09-27) : UC-08 (édition de la mise en page des formulaires),
   UC-11 (saisie des formules), UC-13 (publication éclairée : impact documentaire), demandes E-3 et D-3, maintenance du
   Studio v1 (UC-07, UC-09, UC-10, UC-12), blocs de modules (UC-17, UC-18). Les fichiers du Studio sont repris par la
@@ -287,6 +287,13 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
   depuis) : 132 fichiers / 1548 tests Vitest, 64 parcours e2e ; `npm run licenses` vert.
 - 2026-09-29 11:45 — G : **LIV-20260929-1145-G reçu** (relance 1 intégrée par `eef6c43` ; relance 2). Fusion de
   `origin/claude/cool-curie-c6snmd` (`fa9088a`), revue `revues/2026-09-29-moment-C-relance1-mission2-G.md` lue.
+- 2026-09-29 — G : relance 2 — R1-G-1 à R1-G-6 et demande 9 traités ; `npm run verify` vert (base `fa9088a` de la
+  coordination, sans avance depuis : 138 fichiers / 1662 tests Vitest, 66 parcours e2e) ; `npm run licenses` vert.
+- 2026-09-29 13:05 — G : **LIV-20260929-1305-G reçu** (relance 2 intégrée ; relance 3). Fusion de
+  `origin/claude/cool-curie-c6snmd` (`d1f6784`), revue `revues/2026-09-29-moment-C-relance2-mission2-G.md` lue.
+- 2026-09-29 — G : relance 3 — R2-G-1 à R2-G-5 traités ; `npm run verify` vert sur la base `d1f6784` (146 fichiers /
+  1724 tests Vitest, 68 parcours e2e), `npm run licenses` vert ; fusion ensuite de `c3fd00d` (documentation seule :
+  `LIVRAISONS.md`, revue du moment A).
 
 ## Compte rendu de la mission 2 (2026-09-29)
 
@@ -332,8 +339,16 @@ Pas encore intégré dans la coordination ni vérifié sur Windows.
   de **même libellé** : un champ copié puis renommé (libellé modifié) est à nouveau copié (signalé). Un champ cible
   n'est jamais repris par deux champs du pack.
 - (R1-G-2) En complétant un workflow partagé par plusieurs types, une transition est refusée dès que ses champs
-  auraient des clés différentes selon les types (aucune transition ne teste un champ sans rapport ; le refus est
-  expliqué). Il peut donc falloir ajouter les champs à la main pour garder ces transitions.
+  auraient des clés différentes selon les types (retrait d'une transition par ronde, puis nouveau plan ; le refus
+  est expliqué). Il peut donc falloir ajouter les champs à la main pour garder ces transitions.
+- (R2-G-1) Un champ du pack écarté (référence vers un type absent) n'est jamais cité : la transition d'un nouveau
+  workflow qui le cite n'est pas ajoutée, une copie calculée qui en dépend (directement ou non) n'est pas insérée,
+  et compléter un workflow refuse la transition ; chaque fois avec une note.
+- (R2-G-2) Si deux champs d'un même élément du pack ont le même libellé, la reprise d'une insertion à l'autre peut les
+  intervertir : une note le signale à chaque insertion ; le pack n'est pas refusé à la création.
+- (R2-G-3) Un vrai champ `category` du pack est copié en `category_2` dans un type qui n'a pas de champ `category`
+  (le sens des conditions existantes sur la catégorie de l'état ne change pas) ; les conditions du pack qui citaient
+  ce champ sont remappées.
   Un champ réutilisé garde sa définition dans le brouillon (libellé, options en plus, formule) : rien n'est imposé.
 - (M2-G-5) Deux champs calculés de même clé sont réutilisés même si leurs formules diffèrent (la formule du brouillon
   est gardée).
@@ -350,6 +365,7 @@ Pas encore intégré dans la coordination ni vérifié sur Windows.
 
 - Demandes 4 à 8 ci-dessus (journal, précisions d'accès à K, aides réutilisables).
 - Faut-il permettre de retirer une version de pack de la bibliothèque (action humaine explicite, tracée) ?
+
 ## Compte rendu de la relance 1 de la mission 2 (2026-09-29)
 
 | Constat | Suite | Preuve |
@@ -371,8 +387,6 @@ Mutation non détectée : **M10** (déclencheur d'immutabilité ; défense en pr
 Fichiers modifiés : `src/core/packs/{format,remap,insert,elements}.ts`, `src/backend/modules/packs/service.ts`,
 `src/renderer/features/packs/StudioInsert.tsx`, `tests/unit/packs.test.ts`, cette fiche. Aucun fichier du Studio, du
 noyau ni des registres modifié.
-- 2026-09-29 — G : relance 2 — R1-G-1 à R1-G-6 et demande 9 traités ; `npm run verify` vert (base `fa9088a` de la
-  coordination, sans avance depuis : 138 fichiers / 1662 tests Vitest, 66 parcours e2e) ; `npm run licenses` vert.
 
 ## Compte rendu de la relance 2 de la mission 2 (2026-09-29)
 
@@ -396,3 +410,21 @@ empreinte), MD4 (copie sans nouvelle empreinte), ME1 (écriture non atomique), M
 Fichiers modifiés : `src/core/packs/{remap,insert}.ts`, `src/renderer/features/packs/StudioInsert.tsx`,
 `tests/unit/packs.test.ts`, `tests/integration/packs.test.ts`, cette fiche.
 
+
+## Compte rendu de la relance 3 de la mission 2 (2026-09-29)
+
+| Constat | Suite | Preuve |
+|---|---|---|
+| R2-G-1 (réserve) | **Levé** : un champ écarté n'est jamais cité — nouveau workflow : transition non ajoutée (note) ; formulaire : copie calculée qui en dépend, directement ou non, non insérée (note) ; compléter : déjà refusé | `packs.test.ts` « relance 3 » : E9a, E9c |
+| R2-G-2 | Levé : note à chaque insertion quand deux champs d'un élément ont le même libellé ; limite écrite | test « même libellé » |
+| R2-G-3 | Levé : vrai champ `category` du pack copié en `category_2` dans un type sans champ `category` ; conditions du pack remappées | test « `category_2` » |
+| R2-G-4 | Levé : tests MR4, MR5, MR6, MR9, MR14 ; l'essai MR9 a fait apparaître un retrait trop large (toutes les transitions en désaccord retirées d'un coup) : **une transition retirée par ronde**, puis nouveau plan | `packs.test.ts` « relance 3 : règles de reprise et plan appliqué » |
+| R2-G-5 | Levé : journal sous « Journal de la mission 2 », ligne 4, ligne vide, en-têtes de `remap.ts`, `insert.ts`, `index.ts` | cette fiche, en-têtes |
+| R2-G-6, R2-G-7, R2-G-9 | Information ou écart voulu de la coordination : rien à faire | — |
+
+Mutations rejouées par script (tests unitaires et d'intégration des packs) : MR1, MR4, MR5, MR6, MR7, MR9, MR10,
+MR14, R2-G-1 (transition ; copie calculée), R2-G-2 (note), R2-G-3 (`category` suffixé), retrait d'une transition
+par ronde, M1, M3, M4, M5 : **toutes détectées** (MR7 : mutation qui compile mal sous `tsc` strict, comportement
+d'exécution conforme à la mutation). Non détectée : M10 (déclencheur d'immutabilité).
+
+Fichiers modifiés : `src/core/packs/{remap,insert,index}.ts`, `tests/unit/packs.test.ts`, cette fiche.
