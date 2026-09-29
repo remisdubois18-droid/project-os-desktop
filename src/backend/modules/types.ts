@@ -124,7 +124,7 @@ export interface CaptureTransaction {
   changes: number;
   /** Événements d'historique de la transaction (genre, identifiant, action), pour les distinguer. */
   notices: { entityKind: string; entityId: string; action: string }[];
-  /** Heure du poste. */
+  /** Heure de l'écriture (`session.now()`) : celle de l'opération d'origine dans le gestionnaire d'un rejeu, sinon l'heure du poste. */
   at: string;
   session: WorkspaceSession;
 }
@@ -228,8 +228,14 @@ export interface ServiceWriteTarget {
    * (s'il y en a un). Absent pour une écriture qui porte sur le projet (phases, clôture, références, migration).
    */
   objectId?: string;
-  /** Objet après l'écriture, quand il est connu (titre, état, valeurs). */
+  /**
+   * Objet après l'écriture, quand il est connu (titre, état, valeurs). Proposition : objet tel qu'il serait si elle
+   * était acceptée (création : valeurs proposées ; modification : état actuel et toutes les valeurs après modification ;
+   * transition : état visé et valeurs actuelles ; revue P3-6, P36-4).
+   */
   subject?: { title: string; state: string | null; fields: FieldValues };
+  /** Nature de la proposition (`proposals.*`) : distingue l'objet source d'une création de l'objet visé (P36-4). */
+  proposalKind?: 'create' | 'update' | 'transition';
 }
 
 export interface ServiceWriteInput {

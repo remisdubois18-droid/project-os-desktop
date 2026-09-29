@@ -121,6 +121,9 @@ export class ApiDispatcher {
    * contrôles d'accès et gestionnaire qu'un appel direct.
    */
   replay(op: ReplayRequest): Promise<ApiResponse> {
+    if (op.at !== undefined && !(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(op.at) && !Number.isNaN(Date.parse(op.at)))) {
+      return Promise.resolve({ ok: false, error: { code: 'VALIDATION', message: 'Heure d’origine invalide (ISO 8601 UTC attendu).', details: { operationId: op.id } } });
+    }
     return this.dispatch(op.method, op.params, op);
   }
 
@@ -145,7 +148,9 @@ export class ApiDispatcher {
     const reason = this.uncapturedReason(method, parsed.data);
     let frame: CallFrame;
     if (parent?.operation && !parent.operation.ended) {
-      frame = { method, depth: parent.depth + 1, operation: parent.operation, service: parent.service, phase: 'handler' };
+      // Un appel imbriqué hérite de la phase : lancé depuis un contrôle ou un filtre, il reste hors de l'opération
+      // (écritures `outside-call`, aucun identifiant imposé ; revue de levée LP31-1).
+      frame = { method, depth: parent.depth + 1, operation: parent.operation, service: parent.service, phase: parent.phase };
     } else {
       if (replay && reason) {
         return { ok: false, error: { code: 'VALIDATION', message: `Opération non rejouable (${reason}) : ${method}.`, details: { operationId: replay.id } } };
@@ -171,7 +176,7 @@ export class ApiDispatcher {
     if (frame.depth > 0) {
       // Appel imbriqué non capturable (secret, poste, chemin local, externe…) : toute l'opération devient non
       // capturable ; une lecture d'un module non déclaré (aucune écriture) ne change rien (revue P31-2).
-      if (reason && op.uncaptured === null && (reason !== 'undeclared' || op.transactions > txBefore)) op.uncaptured = reason;
+      if (frame.phase === 'handler' && reason && op.uncaptured === null && (reason !== 'undeclared' || op.transactions > txBefore)) op.uncaptured = reason;
       return response;
     }
     op.ended = true;

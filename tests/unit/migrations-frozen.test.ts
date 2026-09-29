@@ -84,6 +84,9 @@ const INTEGRATED: Record<string, string> = {
   'sync.0001_point': '60374ed3819fb6e5035fb51c9c4010cbdae02129e58f2257f1fd2aaa67376f4e',
   // Moment C de la mission 2 du chantier G (2026-09-29 ; packs d'éléments, EC-39).
   'packs.0001_versions': '7e4d58fa58ecf4d521d7455c9bb62d7b1d0d25280f68c62877efbd4002f88661',
+  // Pré-câblage P3-6 de la coordination (2026-09-29 ; propositions de modification et de transition, puis revue).
+  'core.0007_proposal_kinds': 'ed0e5029d44cbe368e27ae96dd9fa84884cc76981bf72a98d08cc107ca24d051',
+  'core.0008_proposal_decision': '0abedf8c2a105e7c184667f05dbe37d28b83fd2e16922e5b2de8f581b903f27e',
 };
 
 describe('migrations livrées figées', () => {

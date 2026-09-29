@@ -160,7 +160,7 @@ describe('P3-1 : capture des opérations', () => {
     await expect(app.call('links.create', { projectId: project.id, fromId: project.id, toId: project.id, kind: 'depends_on' })).rejects.toMatchObject({ code: 'CONFLICT' });
     const items = await app.call('items.list', { projectId: project.id });
     expect(items.map((i) => i.title)).toEqual(['Validée']);
-    expect(ends).toEqual([expect.objectContaining({ method: 'links.create', ok: false, transactions: 1, createdIds: [items[0]!.id] })]);
+    expect(ends).toEqual([expect.objectContaining({ method: 'links.create', ok: false, transactions: 1, createdIds: [items[0]!.id], error: expect.objectContaining({ code: 'CONFLICT' }) })]);
     expect(txs.map((t) => t.createdIds)).toEqual([[items[0]!.id]]);
   });
 
@@ -296,6 +296,121 @@ describe('P3-1 : capture des opérations', () => {
     expect(r.txs.length).toBeGreaterThan(0);
     expect(r.txs.every((t) => t.method === 'imports.execute' && t.uncaptured === 'local-path')).toBe(true);
     expect(r.ends).toEqual([expect.objectContaining({ method: 'imports.execute', uncaptured: 'local-path', ok: true })]);
+  });
+});
+
+describe('P3-1 : vérification de levée (LP31-1 à LP31-4, LP31-8)', () => {
+  it('écrivain d’un module non déclaré appelé en imbriqué : opération non capturable (N5)', async () => {
+    const app = await openApp('a');
+    const project = await app.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
+    app.registerHandlers(
+      {
+        'links.create': async (p: { projectId: string }) => {
+          await app.call('items.create', { projectId: p.projectId, typeKey: 'action', title: 'Avant' });
+          await app.call('providers.create', { providerId: 'openai', baseUrl: 'https://api.exemple', model: 'm' } as never);
+          return null as never;
+        },
+      },
+      { override: true },
+    );
+    const r = recorder();
+    contexts.get('sync')!.capture.setHook(r.hook);
+    await app.call('links.create', { projectId: project.id, fromId: project.id, toId: project.id, kind: 'depends_on' });
+    expect(r.ends).toEqual([expect.objectContaining({ method: 'links.create', uncaptured: 'undeclared', ok: true })]);
+  });
+
+  it('filtre de résultat qui écrit : hors opération (N8)', async () => {
+    const app = await openApp('a');
+    const s = app.requireSession();
+    const project = await app.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
+    app.dispatcher.setResultFilters([
+      (call, data) => {
+        if (call.method === 'items.create') s.tx(() => s.record({ projectId: project.id, entityKind: 'essai', entityId: 'filtre', action: 'trace' }));
+        return data;
+      },
+    ]);
+    const r = recorder();
+    contexts.get('sync')!.capture.setHook(r.hook);
+    await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Filtrée' });
+    expect(r.txs.map((t) => [t.method, t.uncaptured])).toEqual([
+      ['items.create', null],
+      [null, 'outside-call'],
+    ]);
+    expect(r.ends).toEqual([expect.objectContaining({ method: 'items.create', transactions: 1 })]);
+  });
+
+  it('appel d’API lancé depuis un contrôle : hors de l’opération, aucun identifiant imposé consommé (LP31-1)', async () => {
+    const b = await openApp('b');
+    const project = await b.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
+    let inGuard = false;
+    b.dispatcher.setGuards([
+      async ({ method }) => {
+        if (method !== 'items.create' || inGuard) return;
+        inGuard = true;
+        try {
+          await b.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Écrite par le contrôle' });
+        } finally {
+          inGuard = false;
+        }
+      },
+    ]);
+    const r = recorder();
+    contexts.get('sync')!.capture.setHook(r.hook);
+    const imposed = '01900000-0000-7000-8000-0000000000c1';
+    const res = await contexts
+      .get('sync')!
+      .capture.replay({ id: '01900000-0000-7000-8000-0000000000c0', method: 'items.create', params: { projectId: project.id, typeKey: 'action', title: 'Rejouée' }, createdIds: [imposed], accountId: 'c', accountName: 'Camille' });
+    expect(res).toMatchObject({ ok: true });
+    expect((await b.call('items.get', { id: imposed })).title).toBe('Rejouée');
+    expect(r.txs.filter((t) => t.operationId !== null).map((t) => t.createdIds)).toEqual([[imposed]]);
+    expect(r.ends).toEqual([expect.objectContaining({ transactions: 1, uncaptured: null, ok: true })]);
+  });
+
+  it('`outsideOperation` garde l’opération de service et refuse une transaction ouverte (LP31-2, LP31-3)', async () => {
+    const app = await openApp('a');
+    const s = app.requireSession();
+    const project = await app.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
+    contexts.get('access')!.writes.setAuthorizer(() => ({ allowed: false, message: 'Refus LP31-2.' }));
+    const operation = { kind: 'connector' as const, operationId: 'op-2', accountId: 'c', accountName: 'Camille' };
+    expect(() => s.runServiceOperation(operation, () => s.outsideOperation(() => s.items.create({ projectId: project.id, typeKey: 'action', title: 'X' })))).toThrow('Refus LP31-2.');
+    contexts.get('access')!.writes.setAuthorizer(null);
+    expect(() => s.tx(() => s.outsideOperation(() => null))).toThrow(/transaction ouverte/);
+    expect(await app.call('items.list', { projectId: project.id })).toHaveLength(0);
+  });
+
+  it('rejeu : heure d’origine dans le gestionnaire seulement, validée ; écriture tardive sous le compte du poste (LP31-4, N9)', async () => {
+    const a = await openApp('a');
+    const r = recorder();
+    contexts.get('sync')!.capture.setHook(r.hook);
+    await a.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
+    const op = r.ends[0]!;
+    const b = await openApp('b');
+    const s = b.requireSession();
+    const syncB = contexts.get('sync')!;
+    const base = { id: op.operationId, method: op.method, params: op.params, createdIds: op.createdIds, accountId: 'c', accountName: 'Camille' };
+    expect(await syncB.capture.replay({ ...base, at: 'hier' })).toMatchObject({ ok: false, error: { code: 'VALIDATION' } });
+    const seen: string[] = [];
+    b.dispatcher.setGuards([() => void seen.push(s.now())]);
+    let late!: Promise<string>;
+    b.registerHandlers(
+      {
+        'links.create': async (p: { projectId: string }) => {
+          late = new Promise((resolve) => setTimeout(() => resolve(s.items.create({ projectId: p.projectId, typeKey: 'action', title: 'Tardive' }).id), 5));
+          return null as never;
+        },
+      },
+      { override: true },
+    );
+    const at = '2026-01-02T03:04:05.000Z';
+    expect(await syncB.capture.replay({ ...base, at })).toMatchObject({ ok: true });
+    expect(seen.every((t) => t !== at)).toBe(true); // contrôle : heure du poste
+    expect((await b.call('projects.get', { id: op.createdIds[0]! })).project.createdAt).toBe(at);
+    const projectId = op.createdIds[0]!;
+    await syncB.capture.replay({ id: '01900000-0000-7000-8000-0000000000d0', method: 'links.create', params: { projectId, fromId: projectId, toId: projectId, kind: 'depends_on' }, createdIds: [], accountId: 'c', accountName: 'Camille', at });
+    const lateId = await late;
+    const ev = (await b.call('history.list', { entityId: lateId }))[0]!;
+    expect(ev.actorName).toBe('Profil b');
+    expect(ev.at).not.toBe(at);
   });
 });
 
@@ -567,8 +682,10 @@ describe('P3-2 : décision d’accès des écritures de service', () => {
     const x = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'X' });
     const y = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Y' });
     const w = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'W' });
+    const toDelete = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Supprimé' });
+    const gone = await app.call('items.delete', { id: toDelete.id, rev: toDelete.rev });
     const link = await app.call('links.create', { projectId: project.id, fromId: x.id, toId: y.id, kind: 'depends_on' });
-    const proposal = await app.call('proposals.create', { projectId: project.id, sourceKind: 'extension', targetTypeKey: 'action', payload: { title: 'Proposée', fields: {} } });
+    const proposal = await app.call('proposals.create', { projectId: project.id, sourceKind: 'connector', targetTypeKey: 'action', payload: { title: 'Proposée', fields: {} } });
     const phased = await app.call('projects.create', { name: 'Par phases', methodKey: 'builtin.phases' });
     const phase = (await app.call('phases.overview', { projectId: phased.id })).phases[0]!;
     const to = (await app.call('items.availableTransitions', { id: x.id })).find((t) => t.allowed)!.to;
@@ -584,18 +701,21 @@ describe('P3-2 : décision d’accès des écritures de service', () => {
       ['links.create', () => s.links.create({ projectId: project.id, fromId: w.id, toId: x.id, kind: 'depends_on' })],
       ['links.delete', () => s.links.delete(link.id)],
       ['proposals.create', () => s.proposals.create({ projectId: project.id, sourceKind: 'extension', targetTypeKey: 'action', payload: { title: 'Autre', fields: {} } })],
-      ['proposals.accept', () => s.proposals.accept({ id: proposal.id })],
-      ['proposals.reject', () => s.proposals.reject({ id: proposal.id })],
+      // Acceptation par une politique (une décision humaine est refusée dans une opération de service, LP36-1).
+      ['proposals.accept', () => s.proposals.applyByPolicy({ id: proposal.id, policyRef: 'Politique du connecteur' })],
       ['baselines.capture', () => s.baselines.capture({ projectId: project.id, label: 'Référence' })],
       ['projects.migrate', () => s.projectMigrations.migrate({ id: project.id, rev: project.rev, toVersion: '9.9.9' })],
       ['projects.revertMigration', () => s.projectMigrations.revert({ id: project.id, rev: project.rev, migrationId: 'inconnue' })],
       ['projects.close', () => s.phases.close({ id: project.id, rev: project.rev, kind: 'approved', comment: 'Bilan' })],
+      ['projects.update', () => s.projects.update({ id: project.id, rev: project.rev, name: 'Renommé' })],
+      ['items.restore', () => s.items.restore({ id: gone.id, rev: gone.rev })],
     ];
     attempts.push(['phases.plan', () => s.phases.plan({ projectId: phased.id, phaseKey: phase.key, plannedEnd: '2026-12-31' })]);
     attempts.push(['phases.decide', () => s.phases.decide({ projectId: phased.id, rev: phased.rev, phaseKey: phase.key, kind: 'approved' })]);
     for (const [method, attempt] of attempts) {
       expect(() => s.runServiceOperation(operation, attempt as () => void), method).toThrow(`Refusé : ${method}.`);
     }
+    expect(() => s.runServiceOperation(operation, () => s.proposals.reject({ id: proposal.id }))).toThrow(/opération de service/);
     // Statuts d'un projet clos puis archivé (état posé directement : la clôture réelle exige ses jalons).
     s.db.run("UPDATE projects SET status = 'closed' WHERE id = ?", project.id);
     const closed = (await app.call('projects.get', { id: project.id })).project;
@@ -607,7 +727,8 @@ describe('P3-2 : décision d’accès des écritures de service', () => {
     expect(seen.every((i) => i.operation.accountId === 'compte-1')).toBe(true);
     // Rien n'a changé.
     contexts.get('access')!.writes.setAuthorizer(null);
-    expect(await app.call('projects.list', {})).toHaveLength(2);
+    expect((await app.call('projects.list', {})).map((p) => p.name).sort()).toEqual(['P', 'Par phases']);
+    expect((await app.call('items.get', { id: gone.id })).deletedAt).not.toBeNull();
     expect((await app.call('phases.overview', { projectId: phased.id })).phases[0]!.plannedEnd ?? null).toBeNull();
     expect((await app.call('items.get', { id: x.id })).state).toBe(x.state);
     expect(await app.call('links.list', { projectId: project.id })).toHaveLength(1);
@@ -629,6 +750,24 @@ describe('P3-2 : décision d’accès des écritures de service', () => {
     expect(detail.revertible.reasons.join(' ')).toContain('Suppression refusée pour ce compte.');
     await expect(app.call('imports.revert', { id: batch.id, reason: 'Essai' })).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(await app.call('items.list', { projectId: project.id })).toHaveLength(1);
+  });
+
+  it('import : un refus de la remise en état d’un objet mis à jour est présenté avant l’annulation (N18)', async () => {
+    const app = await openApp('a');
+    const project = await app.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
+    const run = async (name: string, text: string) => {
+      const path = join(env.root, name);
+      writeFileSync(path, text);
+      const preview = await app.call('imports.preview', { target: { projectId: project.id }, sourcePath: path, typeKey: 'action' });
+      return app.call('imports.execute', { target: { projectId: project.id }, sourcePath: path, typeKey: 'action', fingerprint: preview.fingerprint });
+    };
+    await run('lot1.csv', 'Titre;Échéance\nTâche A;20/12/2026\n');
+    const lot2 = await run('lot2.csv', 'Titre;Échéance\nTâche A;21/12/2026\n');
+    expect(lot2.counts).toMatchObject({ updated: 1, created: 0 });
+    contexts.get('access')!.writes.setAuthorizer((i) => (i.action === 'update' ? { allowed: false, message: 'Remise en état refusée.' } : { allowed: true }));
+    const detail = await app.call('imports.get', { id: lot2.id });
+    expect(detail.revertible.ok).toBe(false);
+    expect(detail.revertible.reasons.join(' ')).toContain('Remise en état refusée.');
   });
 
   it('décision à blanc et opération de service hors appel ; sans décision installée, tout est permis', async () => {

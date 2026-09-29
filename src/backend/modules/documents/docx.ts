@@ -19,11 +19,9 @@ const MAIN_PART = 'word/document.xml';
 const TEXT_PART_RE = /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/;
 const TEMPLATE_MAIN = 'application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml';
 const DOCUMENT_MAIN = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml';
+const MACRO_TEMPLATE_MAIN = 'application/vnd.ms-word.template.macroEnabledTemplate.main+xml';
+const MACRO_DOCUMENT_MAIN = 'application/vnd.ms-word.document.macroEnabled.main+xml';
 
-const invalid = invalidPackage('un document Word (.docx)');
-
-const readEntries = (file: string): Entry[] => readPackage(file, invalid, [CONTENT_TYPES, MAIN_PART]);
-const parsePart = (e: Entry): XmlDocument => parseEntry(e, invalid);
 const writeEntries = (out: string, entries: Entry[]): void => writePackage(out, entries, [CONTENT_TYPES]);
 
 function textParts(entries: Entry[]): Entry[] {
@@ -31,91 +29,131 @@ function textParts(entries: Entry[]): Entry[] {
   return entries.filter((e) => TEXT_PART_RE.test(e.name)).sort((a, b) => (a.name === MAIN_PART ? -1 : b.name === MAIN_PART ? 1 : a.name.localeCompare(b.name)));
 }
 
-function renderEntries(template: string, model: RenderModel): { entries: Entry[]; report: RenderReport; docs: Map<string, XmlDocument> } {
-  const entries = readEntries(template);
-  const renderer = new Renderer(model);
-  const docs = new Map<string, XmlDocument>();
-  const out = entries.map((e) => {
-    if (TEXT_PART_RE.test(e.name)) {
-      const doc = parsePart(e);
-      renderer.renderPart(doc);
-      docs.set(e.name, doc);
-      return { name: e.name, data: encodeLike(e, serializeXml(doc)) };
-    }
-    if (e.name === CONTENT_TYPES) {
-      // Un modèle Word (.dotx) produit un document (.docx).
-      return replaceInPart(e, TEMPLATE_MAIN, DOCUMENT_MAIN);
-    }
-    return e;
-  });
-  return { entries: out, report: renderer.report, docs };
+/**
+ * Variante de la famille Word : sans macros (`.docx`, `.dotx` → `.docx`) ou avec macros (`.docm`, `.dotm` → `.docm`,
+ * mission 3 de L : traitement natif, macros jamais exécutées, signalées, conservées telles quelles dans le document
+ * produit : ADR « format produit par la génération » de la fiche L). `conversions` : type principal d'un modèle → type
+ * du document produit.
+ */
+interface WordVariant {
+  format: 'docx' | 'docm';
+  label: string;
+  what: string;
+  extensions: string[];
+  outputExtension: string;
+  declared: string[];
+  conversions: [string, string][];
 }
 
-export const docxAdapter: DocumentFormatAdapter = {
+function wordAdapter(v: WordVariant): DocumentFormatAdapter {
+  const invalid = invalidPackage(v.what);
+  const readEntries = (file: string): Entry[] => readPackage(file, invalid, [CONTENT_TYPES, MAIN_PART]);
+  const parsePart = (e: Entry): XmlDocument => parseEntry(e, invalid);
+
+  const renderEntries = (template: string, model: RenderModel): { entries: Entry[]; report: RenderReport; docs: Map<string, XmlDocument> } => {
+    const entries = readEntries(template);
+    const renderer = new Renderer(model);
+    const docs = new Map<string, XmlDocument>();
+    const out = entries.map((e) => {
+      if (TEXT_PART_RE.test(e.name)) {
+        const doc = parsePart(e);
+        renderer.renderPart(doc);
+        docs.set(e.name, doc);
+        return { name: e.name, data: encodeLike(e, serializeXml(doc)) };
+      }
+      // Un modèle Word produit un document de la même variante (.dotx → .docx, .dotm → .docm).
+      if (e.name === CONTENT_TYPES) return v.conversions.reduce((x, [from, to]) => replaceInPart(x, from, to), e);
+      return e;
+    });
+    return { entries: out, report: renderer.report, docs };
+  };
+
+  /** Aide à la relecture (EC-33) : texte visible des parties de texte (analysées à part), images du paquet. */
+  const reviewOf = (entries: Entry[]): ContentReview => {
+    const comments = entries.filter((e) => e.name === 'word/comments.xml');
+    const parts = [...textParts(entries), ...comments].map((e) => ({ name: e.name, doc: parsePart(e) }));
+    const images = entries.filter((e) => /^word\/media\//.test(e.name)).map((e) => ({ name: e.name.slice('word/media/'.length), bytes: e.data.length }));
+    return reviewContent(parts, images);
+  };
+
+  return {
+    format: v.format,
+    label: v.label,
+    extensions: v.extensions,
+    outputExtension: v.outputExtension,
+    readsBack: true,
+    declarations: DOCUMENTS_FORMATS.filter((d) => v.declared.includes(d.format)),
+
+    inspect(file) {
+      const acc: PartInspection = { slots: new Map(), malformed: [] };
+      const entries = readEntries(file);
+      for (const e of textParts(entries)) inspectPart(parsePart(e), acc);
+      const { slots, problems } = summarizeInspection(acc);
+      const activeContent = activeContentOf(entries);
+      const identifying = identifyingOf(entries, ooxmlMetadataParts(entries));
+      const unreadable = unreadableParts(entries, undefined, ooxmlMetadataParts(entries));
+      const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => /^word\/media\//.test(e.name)).length, unreadable);
+      return { slots, problems: problems.map((p) => p.message), notices: remarks.map((r) => r.message), remarks, identifying, activeContent, unreadable, review: reviewOf(entries) };
+    },
+
+    review(file) {
+      return reviewOf(readEntries(file));
+    },
+
+    render(template, model, out) {
+      const { entries, report } = renderEntries(template, model);
+      writeEntries(out, entries);
+      return report;
+    },
+
+    read(file) {
+      const controls: ReadControl[] = [];
+      const texts: string[] = [];
+      for (const e of textParts(readEntries(file))) {
+        const doc = parsePart(e);
+        controls.push(...readControls(doc));
+        const t = extractText(doc);
+        if (t) texts.push(t);
+      }
+      return { controls, text: texts.join('\n') };
+    },
+
+    anonymizedCopy(source, out) {
+      const entries = readEntries(source);
+      return anonymizedCopy(source, out, entries, writeEntries, undefined, ooxmlMetadataParts(entries));
+    },
+
+    preview(template, model) {
+      const { report, docs } = renderEntries(template, model);
+      const main = docs.get(MAIN_PART);
+      return { paragraphs: main ? paragraphTexts(main) : [], report };
+    },
+  };
+}
+
+export const docxAdapter = wordAdapter({
   format: 'docx',
   label: 'documents Word',
+  what: 'un document Word (.docx)',
   extensions: ['.docx', '.dotx'],
   outputExtension: '.docx',
-  readsBack: true,
-  declarations: DOCUMENTS_FORMATS.filter((d) => d.format === 'docx' || d.format === 'dotx'),
+  declared: ['docx', 'dotx'],
+  conversions: [[TEMPLATE_MAIN, DOCUMENT_MAIN]],
+});
 
-  inspect(file) {
-    const acc: PartInspection = { slots: new Map(), malformed: [] };
-    const entries = readEntries(file);
-    for (const e of textParts(entries)) inspectPart(parsePart(e), acc);
-    const { slots, problems } = summarizeInspection(acc);
-    const activeContent = activeContentOf(entries);
-    const identifying = identifyingOf(entries, ooxmlMetadataParts(entries));
-    const unreadable = unreadableParts(entries, undefined, ooxmlMetadataParts(entries));
-    const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => /^word\/media\//.test(e.name)).length, unreadable);
-    return { slots, problems: problems.map((p) => p.message), notices: remarks.map((r) => r.message), remarks, identifying, activeContent, unreadable, review: reviewOf(entries) };
-  },
-
-  review(file) {
-    return reviewOf(readEntries(file));
-  },
-
-  render(template, model, out) {
-    const { entries, report } = renderEntries(template, model);
-    writeEntries(out, entries);
-    return report;
-  },
-
-  read(file) {
-    const controls: ReadControl[] = [];
-    const texts: string[] = [];
-    for (const e of textParts(readEntries(file))) {
-      const doc = parsePart(e);
-      controls.push(...readControls(doc));
-      const t = extractText(doc);
-      if (t) texts.push(t);
-    }
-    return { controls, text: texts.join('\n') };
-  },
-
-  anonymizedCopy(source, out) {
-    const entries = readEntries(source);
-    return anonymizedCopy(source, out, entries, writeEntries, undefined, ooxmlMetadataParts(entries));
-  },
-
-  preview(template, model) {
-    const { report, docs } = renderEntries(template, model);
-    const main = docs.get(MAIN_PART);
-    return { paragraphs: main ? paragraphTexts(main) : [], report };
-  },
-};
+export const docmAdapter = wordAdapter({
+  format: 'docm',
+  label: 'documents Word avec macros',
+  what: 'un document Word avec macros (.docm, .dotm)',
+  extensions: ['.docm', '.dotm'],
+  outputExtension: '.docm',
+  declared: ['docm'],
+  conversions: [[MACRO_TEMPLATE_MAIN, MACRO_DOCUMENT_MAIN], [TEMPLATE_MAIN, DOCUMENT_MAIN]],
+});
 
 /** Contenu actif du paquet : le texte des seules parties de relations et de types est lu. */
 function activeContentOf(entries: Entry[]): string[] {
   return findActiveContent(packageParts(entries, /\.rels$|^\[Content_Types\]\.xml$/i));
-}
-
-/** Aide à la relecture (EC-33) : texte visible des parties de texte (analysées à part), images du paquet. */
-function reviewOf(entries: Entry[]): ContentReview {
-  const comments = entries.filter((e) => e.name === 'word/comments.xml');
-  const parts = [...textParts(entries), ...comments].map((e) => ({ name: e.name, doc: parsePart(e) }));
-  const images = entries.filter((e) => /^word\/media\//.test(e.name)).map((e) => ({ name: e.name.slice('word/media/'.length), bytes: e.data.length }));
-  return reviewContent(parts, images);
 }
 
 /** Écrit le paquet DOCX d'un modèle de la bibliothèque générique (sans aucune métadonnée). */

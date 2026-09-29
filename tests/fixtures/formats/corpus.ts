@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { IDENTIFYING_PROPS, writeDocx } from '../documents/docx-builder';
 import { excelSerial, writeXlsx } from '../imports/xlsx-builder';
 import { contentXml, editZip, IDENTIFYING_META, identifyingMeta, noteBody, ODP_TYPE, odpContentXml, odpStylesXml, ODS_TYPE, odsContentXml, odtEntries, OTP_TYPE, OTS_TYPE, PNG_1X1, writeOdt, writeZip, zipEntries } from './odf-builder';
+import { flatImage, writeFlat } from './flat-builder';
 import { POTX_MAIN, PPSX_MAIN, pptxEntries } from './pptx-builder';
 
 export const CORPUS_DIR = join(__dirname);
@@ -36,6 +37,8 @@ export interface CorpusFile {
   identifying?: string[];
   /** Relecture des valeurs générées (divergences) : vrai par défaut. */
   readsBack?: boolean;
+  /** Contenu actif attendu à l'inspection (variantes avec macros, mission 3) ; aucun par défaut. */
+  activeContent?: string[];
   build(path: string): void;
 }
 
@@ -78,6 +81,35 @@ function docx(path: string, template: boolean): void {
   if (template) editZip(path, (xml, name) => (name === '[Content_Types].xml' ? xml.split(DOCUMENT_MAIN).join(TEMPLATE_MAIN) : xml));
   else editZip(path, (xml) => xml);
 }
+
+/**
+ * Variante avec macros d'un paquet OOXML de test (mission 3 de L) : type principal « macroEnabled », projet VBA
+ * (`vbaProject.bin`, en-tête d'un fichier composé OLE, contenu factice : jamais exécuté) déclaré dans les types et
+ * relié à la partie principale, comme l'écrivent Word, Excel et PowerPoint.
+ */
+const VBA_PROJECT = Buffer.concat([Buffer.from('d0cf11e0a1b11ae1', 'hex'), Buffer.alloc(504)]);
+function withMacros(path: string, folder: 'word' | 'xl' | 'ppt', mainPart: string, types: [string, string][]): void {
+  const relsName = `${folder}/_rels/${mainPart}.rels`;
+  const rel = `<Relationship Id="rIdVba" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="vbaProject.bin"/>`;
+  const entries = zipEntries(path).map(({ name, data }) => {
+    let t = data.toString('utf8');
+    if (name === '[Content_Types].xml') {
+      for (const [from, to] of types) t = t.split(from).join(to);
+      t = t.replace('</Types>', `<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/></Types>`);
+      return { name, data: Buffer.from(t) };
+    }
+    if (name === relsName) return { name, data: Buffer.from(t.replace('</Relationships>', `${rel}</Relationships>`)) };
+    return { name, data };
+  });
+  writeZip(path, [...entries, { name: `${folder}/vbaProject.bin`, data: VBA_PROJECT }]);
+}
+const W_MACRO = 'application/vnd.ms-word.document.macroEnabled.main+xml';
+const W_MACRO_TEMPLATE = 'application/vnd.ms-word.template.macroEnabledTemplate.main+xml';
+const X_MACRO = 'application/vnd.ms-excel.sheet.macroEnabled.main+xml';
+const X_MACRO_TEMPLATE = 'application/vnd.ms-excel.template.macroEnabled.main+xml';
+const P_MAIN = 'application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml';
+const P_MACRO = 'application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml';
+const P_MACRO_TEMPLATE = 'application/vnd.ms-powerpoint.template.macroEnabled.main+xml';
 
 const ODF_IMAGE = { name: 'Pictures/logo.png', data: PNG_1X1, type: 'image/png' };
 /**
@@ -289,6 +321,106 @@ export const CORPUS: readonly CorpusFile[] = [
     kind: 'invalid',
     description: 'Paquet ODF d’un classeur renommé en .odt : refus expliqué (type de paquet)',
     build: (p) => writeZip(p, odtEntries().map((e) => (e.name === 'mimetype' ? { name: e.name, data: Buffer.from('application/vnd.oasis.opendocument.spreadsheet') } : e))),
+  },
+  // Mission 3 de L : documents ODF à plat (un seul fichier XML), mêmes parties que les paquets ci-dessus.
+  {
+    file: 'texte/note.fodt',
+    format: 'fodt',
+    kind: 'valid',
+    description: 'Texte ODF à plat : même contenu que note.odt dans un seul fichier XML (métadonnées, styles, pages maîtresses, corps), image incorporée en base64',
+    identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Propriété personnalisée'],
+    build: (p) => writeFlat(p, { meta: IDENTIFYING_META, content: contentXml(`${noteBody()}<text:p>${flatImage('Logo', PNG_1X1.toString('base64'))}</text:p>`) }),
+  },
+  {
+    file: 'tableur/note.fods',
+    format: 'fods',
+    kind: 'valid',
+    description: 'Classeur ODF à plat : même contenu que note.ods dans un seul fichier XML',
+    identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Propriété personnalisée'],
+    build: (p) => writeFlat(p, { type: ODS_TYPE, content: odsContentXml(), meta: IDENTIFYING_META }),
+  },
+  {
+    file: 'presentation/note.fodp',
+    format: 'fodp',
+    kind: 'valid',
+    description: 'Présentation ODF à plat : même contenu que note.odp dans un seul fichier XML',
+    identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Propriété personnalisée'],
+    build: (p) => writeFlat(p, { type: ODP_TYPE, content: odpContentXml(), styles: odpStylesXml(), meta: IDENTIFYING_META }),
+  },
+  // Mission 3 de L : variantes avec macros, traitées nativement (macros jamais exécutées, signalées).
+  {
+    file: 'texte/note.docm',
+    format: 'docm',
+    kind: 'valid',
+    description: 'Document Word avec macros : même contenu que note.docx, type « macroEnabled », projet VBA factice relié au document',
+    identifying: ['Auteur', 'Dernière modification par', 'Société', 'Responsable'],
+    activeContent: ['Macros (word/vbaProject.bin) : du code que le traitement de texte peut exécuter.'],
+    build: (p) => {
+      docx(p, false);
+      withMacros(p, 'word', 'document.xml', [[DOCUMENT_MAIN, W_MACRO]]);
+    },
+  },
+  {
+    file: 'texte/note.dotm',
+    format: 'docm',
+    kind: 'valid',
+    description: 'Modèle Word avec macros : produit un document .docm',
+    identifying: ['Auteur', 'Dernière modification par', 'Société', 'Responsable'],
+    activeContent: ['Macros (word/vbaProject.bin) : du code que le traitement de texte peut exécuter.'],
+    build: (p) => {
+      docx(p, false);
+      withMacros(p, 'word', 'document.xml', [[DOCUMENT_MAIN, W_MACRO_TEMPLATE]]);
+    },
+  },
+  {
+    file: 'tableur/note.xlsm',
+    format: 'xlsm',
+    kind: 'valid',
+    description: 'Classeur Excel avec macros : même contenu que note.xlsx, projet VBA factice relié au classeur',
+    identifying: XLSX_IDENTIFYING,
+    activeContent: ['Macros (xl/vbaProject.bin) : du code que le traitement de texte peut exécuter.'],
+    build: (p) => {
+      xlsx(p, false);
+      withMacros(p, 'xl', 'workbook.xml', [[XLSX_MAIN, X_MACRO]]);
+    },
+  },
+  {
+    file: 'tableur/note.xltm',
+    format: 'xlsm',
+    kind: 'valid',
+    description: 'Modèle Excel avec macros : produit un classeur .xlsm',
+    identifying: XLSX_IDENTIFYING,
+    activeContent: ['Macros (xl/vbaProject.bin) : du code que le traitement de texte peut exécuter.'],
+    build: (p) => {
+      xlsx(p, false);
+      withMacros(p, 'xl', 'workbook.xml', [[XLSX_MAIN, X_MACRO_TEMPLATE]]);
+    },
+  },
+  {
+    file: 'presentation/note.pptm',
+    format: 'pptm',
+    kind: 'valid',
+    description: 'Présentation PowerPoint avec macros : même contenu que note.pptx, projet VBA factice relié à la présentation',
+    identifying: PPTX_IDENTIFYING_LABELS,
+    readsBack: false,
+    activeContent: ['Macros (ppt/vbaProject.bin) : du code que le traitement de texte peut exécuter.'],
+    build: (p) => {
+      writeZip(p, pptxEntries());
+      withMacros(p, 'ppt', 'presentation.xml', [[P_MAIN, P_MACRO]]);
+    },
+  },
+  {
+    file: 'presentation/note.potm',
+    format: 'pptm',
+    kind: 'valid',
+    description: 'Modèle PowerPoint avec macros : produit une présentation .pptm',
+    identifying: PPTX_IDENTIFYING_LABELS,
+    readsBack: false,
+    activeContent: ['Macros (ppt/vbaProject.bin) : du code que le traitement de texte peut exécuter.'],
+    build: (p) => {
+      writeZip(p, pptxEntries());
+      withMacros(p, 'ppt', 'presentation.xml', [[P_MAIN, P_MACRO_TEMPLATE]]);
+    },
   },
   {
     file: 'texte/corrompu.odt',

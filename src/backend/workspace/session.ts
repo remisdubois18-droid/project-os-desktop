@@ -101,10 +101,12 @@ export class WorkspaceSession {
     this.viewColumnProviders = opts.viewColumnProviders ?? new Map();
   }
 
-  /** Heure des écritures : celle de l'opération d'origine pendant un rejeu (revue P31-7), sinon l'heure du poste. */
+  /**
+   * Heure des écritures : celle de l'opération d'origine pendant le gestionnaire d'un rejeu (revue P31-7) ; sinon, et
+   * pendant les contrôles d'accès (trace locale d'un refus), l'heure du poste (revue de levée LP31-4).
+   */
   now(): string {
-    const op = currentCall()?.operation;
-    return (op && !op.ended && op.replay?.at) || this.clock().toISOString();
+    return currentOperation()?.replay?.at || this.clock().toISOString();
   }
 
   /**
@@ -137,9 +139,12 @@ export class WorkspaceSession {
 
   /**
    * Exécute `fn` hors de l'opération en cours (trace d'un refus, boucle, minuterie) : ses écritures sont signalées
-   * `outside-call` et ne comptent pas dans l'opération (revue P31-3). L'auteur est le compte actif du poste.
+   * `outside-call` et ne comptent pas dans l'opération (revue P31-3). L'auteur est le compte actif du poste ; une
+   * opération de service en cours reste appliquée (décision d'accès). Jamais dans une transaction ouverte (erreur).
    */
   outsideOperation<T>(fn: () => T): T {
+    // Dans une transaction ouverte, les écritures appartiendraient quand même à la transaction de l'opération (LP31-3).
+    if (this.db.inTransaction) throw new Error('outsideOperation() ne peut pas être appelée dans une transaction ouverte.');
     return runOutsideCall(fn);
   }
 

@@ -8,12 +8,18 @@
  * par le noyau) ; à l'acceptation, l'écriture passe par les services ordinaires (règles, workflow, champs obligatoires,
  * projet en écriture) avec la révision de base : si l'objet a changé depuis, la proposition est **périmée** et refusée
  * (aucune fusion, aucun écrasement).
+ *
+ * Revue du pré-câblage P3-6 (`docs/chantiers/controle/revues/2026-09-29-precablage-P3-6.md`) : aucune justification par
+ * défaut (une transition qui exige un commentaire exige une note) ; **application par politique** (`applyByPolicy`,
+ * RC-01, RC-04) distincte d'une validation humaine (mode, politique, opération, compte ; jamais pour une proposition
+ * d'IA ni vers un état terminé ; événement `policy_applied`) ; source lisible écrite par le module qui ouvre l'opération de service.
  */
+import { sensitiveOperationLabel } from '../../../core/contracts/sensitive-operations';
 import { PosError } from '../../../core/contracts/errors';
-import type { FieldValues, Item, Proposal, ProposalExpected, ProposalKind, ProposalStatus, Provenance } from '../../../core/contracts/entities';
+import type { FieldValues, Item, Proposal, ProposalDecisionMode, ProposalExpected, ProposalKind, ProposalStatus, Provenance } from '../../../core/contracts/entities';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { applyFieldPatch, initialFieldValues } from '../../../core/domain/fields';
-import { findType, findWorkflow } from '../../../core/domain/method-model';
+import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { ServiceWriteTarget } from '../types';
@@ -39,6 +45,10 @@ interface ProposalRow {
   base_rev: number | null;
   expected: string | null;
   to_state: string | null;
+  decision_mode: ProposalDecisionMode;
+  decision_ref: string | null;
+  decision_operation: string | null;
+  source_label: string | null;
 }
 
 /** Paramètres de création (contrat `proposals.create`, union des trois natures). */
@@ -76,6 +86,10 @@ const toProposal = (r: ProposalRow, stale = false): Proposal => ({
   expected: r.expected ? parseJson<ProposalExpected | null>(r.expected, null) : null,
   toState: r.to_state ?? null,
   stale,
+  decisionMode: r.decision_mode ?? 'human',
+  decisionRef: r.decision_ref ?? null,
+  decisionOperationId: r.decision_operation ?? null,
+  sourceLabel: r.source_label ?? null,
 });
 
 export class ProposalService {
@@ -123,6 +137,7 @@ export class ProposalService {
       let target: Item | null = null;
       let expected: ProposalExpected | null = null;
       let toState: string | null = null;
+      let subject: { title: string; state: string | null; fields: FieldValues };
       if (params.kind === 'update' || params.kind === 'transition') {
         kind = params.kind;
         target = this.targetOf(project.id, params.itemId, params.baseRev);
@@ -132,6 +147,15 @@ export class ProposalService {
         if (params.kind === 'update') {
           const title = params.payload.title?.trim();
           const patch = params.payload.fields ?? {};
+          // Un champ calculé ne se propose pas : refus dès la proposition (jamais acceptable ensuite, P36-6).
+          const computed = type.fields.filter((f) => f.formula && f.key in patch);
+          if (computed.length) {
+            throw new PosError(
+              'VALIDATION',
+              'La proposition modifie un champ calculé.',
+              computed.map((f) => ({ path: `payload.fields.${f.key}`, message: `Le champ « ${f.label} » est calculé automatiquement et ne se saisit pas.` })),
+            );
+          }
           const patched = applyFieldPatch(type.fields, target.fields, patch);
           if (patched.issues.length) throw new PosError('VALIDATION', 'La proposition contient des valeurs invalides.', patched.issues);
           const changedKeys = Object.keys(patch).filter((k) => !jsonEqual(patched.values[k] ?? null, target!.fields[k] ?? null));
@@ -142,6 +166,7 @@ export class ProposalService {
             fields: Object.fromEntries(changedKeys.map((k) => [k, target!.fields[k] ?? null])),
           };
           payload = { title: titleChanged ? title! : target.title, fields: Object.fromEntries(changedKeys.map((k) => [k, patched.values[k] ?? null])) };
+          subject = { title: payload.title, state: target.state, fields: patched.values };
         } else {
           const workflow = findWorkflow(def, type.key);
           if (!workflow) throw new PosError('VALIDATION', `Le type « ${type.label} » n’a pas de workflow.`);
@@ -151,6 +176,7 @@ export class ProposalService {
           expected = { state: target.state };
           toState = params.to;
           payload = { title: target.title, fields: {} };
+          subject = { title: target.title, state: toState, fields: target.fields };
         }
       } else {
         const type = findType(def, params.targetTypeKey);
@@ -159,17 +185,20 @@ export class ProposalService {
         const { values, issues } = initialFieldValues(type.fields, params.payload.fields ?? {});
         if (issues.length) throw new PosError('VALIDATION', 'La proposition contient des valeurs invalides.', issues);
         payload = { title: params.payload.title.trim(), fields: values };
+        subject = { title: payload.title, state: null, fields: values };
       }
       this.s.authorizeServiceWrite('propose', 'proposals.create', {
         projectId: project.id,
         typeKey,
         ...(target ? { objectId: target.id } : params.sourceId ? { objectId: params.sourceId } : {}),
-        subject: { title: payload.title, state: toState, fields: payload.fields },
+        subject,
+        proposalKind: kind,
       });
+      const sourceLabel = this.s.callInfo().service?.label?.trim().slice(0, 500) || null;
       const id = this.s.newEntityId();
       this.s.db.run(
-        `INSERT INTO proposals (id, project_id, source_kind, source_id, source_excerpt, target_type_key, payload, status, created_at, created_by, kind, target_item_id, base_rev, expected, to_state)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO proposals (id, project_id, source_kind, source_id, source_excerpt, target_type_key, payload, status, created_at, created_by, kind, target_item_id, base_rev, expected, to_state, source_label)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         project.id,
         params.sourceKind,
@@ -184,6 +213,7 @@ export class ProposalService {
         target ? target.rev : null,
         expected ? JSON.stringify(expected) : null,
         toState,
+        sourceLabel,
       );
       this.s.record({
         projectId: project.id,
@@ -193,6 +223,7 @@ export class ProposalService {
         data: {
           sourceKind: params.sourceKind,
           sourceId: params.sourceId ?? null,
+          ...(sourceLabel ? { sourceLabel } : {}),
           targetTypeKey: typeKey,
           title: payload.title,
           ...(kind !== 'create' ? { kind, itemId: target!.id, ref: target!.ref, baseRev: target!.rev, ...(toState ? { to: toState } : {}) } : {}),
@@ -215,89 +246,165 @@ export class ProposalService {
 
   /** Cible de la décision d'une proposition (P3-2, revue P31-13) : projet, type visé, objet visé s'il y en a un. */
   private decisionTarget(p: Proposal): ServiceWriteTarget {
-    return { projectId: p.projectId, typeKey: p.targetTypeKey, ...(p.targetItemId ? { objectId: p.targetItemId } : {}) };
+    return { projectId: p.projectId, typeKey: p.targetTypeKey, ...(p.targetItemId ? { objectId: p.targetItemId } : {}), proposalKind: p.kind };
   }
 
+  /** Validation par une personne (D-08) : l'acteur courant accepte, avec ou sans modification. */
   accept(params: { id: string; overrides?: { title?: string | undefined; fields?: FieldValues | undefined } | undefined; note?: string | undefined }): { proposal: Proposal; item: Item } {
+    this.assertHumanDecision();
+    return this.s.tx(() => this.decide(this.get(params.id), { mode: 'human', decidedBy: this.s.actor.name, note: params.note?.trim() || null, overrides: params.overrides }));
+  }
+
+  /**
+   * Une décision humaine n'est jamais prise dans une opération de service (connecteur, import, extension, assistant) :
+   * elle y serait tracée comme la validation du compte du poste (revue de levée LP36-1). Une politique passe par
+   * `applyByPolicy`.
+   */
+  private assertHumanDecision(): void {
+    if (this.s.callInfo().service) {
+      throw new PosError('FORBIDDEN', 'Une proposition ne s’accepte ni ne se rejette dans une opération de service : validation par une personne, ou application par une politique.');
+    }
+  }
+
+  /**
+   * **Application par politique** (RC-01, RC-04 ; revue P3-6, P36-5) : une politique de l'espace applique la proposition
+   * sans confirmation ligne à ligne. Réservée au module qui l'exécute (aucune méthode d'API), **dans une opération de
+   * service** (`session.runServiceOperation`, compte qui a configuré ou lancé l'opération) ; la décision d'accès des
+   * écritures de service s'applique à l'objet visé. Refusée pour une proposition d'IA (D-08 : toujours validée par une
+   * personne), pour une proposition d'une autre source que l'opération (LP36-3), pour une transition vers un état
+   * terminé (catégorie sensible « Décision arrivant dans un état terminé », toujours confirmée) et pour une transition
+   * dont le workflow exige un commentaire (LP36-2) ; jamais de justification par défaut. Tracée comme telle : mode
+   * `policy`, politique, opération, compte ; événement `policy_applied` ; provenance `policy` d'un objet créé.
+   */
+  applyByPolicy(params: { id: string; policyRef: string; note?: string | undefined }): { proposal: Proposal; item: Item } {
     return this.s.tx(() => {
+      const service = this.s.callInfo().service;
+      if (!service) throw new PosError('FORBIDDEN', 'Une proposition ne s’applique par politique que dans une opération de service (connecteur, import, extension).');
+      const policyRef = params.policyRef.trim();
+      if (!policyRef) throw new PosError('VALIDATION', 'La politique appliquée doit être nommée.');
       const p = this.get(params.id);
-      if (p.status !== 'pending') throw new PosError('CONFLICT', 'Cette proposition a déjà été traitée.');
-      this.s.authorizeServiceWrite('decide', 'proposals.accept', this.decisionTarget(p));
-      const now = this.s.now();
-      let item: Item;
-      let modified = false;
-      if (p.kind === 'create') {
-        const title = params.overrides?.title?.trim() || p.payload.title;
-        const fields = { ...p.payload.fields, ...(params.overrides?.fields ?? {}) };
-        modified = title !== p.payload.title || !jsonEqual(fields, p.payload.fields);
-        const origin: Provenance = {
-          kind: 'proposal',
-          proposalId: p.id,
-          sourceKind: p.sourceKind,
-          sourceId: p.sourceId,
-          validatedBy: this.s.actor.name,
-          validatedAt: now,
-          modified,
-        };
-        item = this.s.items.create({ projectId: p.projectId, typeKey: p.targetTypeKey, title, fields, origin, correlationId: p.id });
-        if (p.sourceId) this.s.links.create({ projectId: p.projectId, fromId: item.id, toId: p.sourceId, kind: 'produced_by' });
-      } else {
-        if (p.stale || p.targetItemId === null || p.baseRev === null) throw new PosError('CONFLICT', STALE_MESSAGE, { proposalId: p.id });
-        try {
-          if (p.kind === 'update') {
-            if (params.overrides?.fields && Object.keys(params.overrides.fields).some((k) => !(k in p.payload.fields))) {
-              throw new PosError('VALIDATION', 'L’acceptation avec modification ne peut porter que sur les champs de la proposition.');
-            }
-            const titleProposed = p.expected?.title !== undefined;
-            const title = params.overrides?.title?.trim() || (titleProposed ? p.payload.title : undefined);
-            const fields = { ...p.payload.fields, ...(params.overrides?.fields ?? {}) };
-            modified = (params.overrides?.title !== undefined && params.overrides.title.trim() !== p.payload.title) || !jsonEqual(fields, p.payload.fields);
-            item = this.s.items.update({
-              id: p.targetItemId,
-              rev: p.baseRev,
-              ...(title !== undefined ? { title } : {}),
-              ...(Object.keys(fields).length ? { fields } : {}),
-              correlationId: p.id,
-            });
-          } else {
-            if (params.overrides) throw new PosError('VALIDATION', 'Une proposition de transition s’accepte sans modification.');
-            item = this.s.items.transition({
-              id: p.targetItemId,
-              rev: p.baseRev,
-              to: p.toState!,
-              comment: params.note?.trim() || `Proposition acceptée (${p.sourceKind})`,
-              correlationId: p.id,
-            });
-          }
-        } catch (e) {
-          // Révision changée entre la lecture et l'écriture : même refus qu'une proposition déjà périmée.
-          if (PosError.is(e) && e.code === 'CONFLICT' && (e.details as { expectedRev?: number } | undefined)?.expectedRev !== undefined) {
-            throw new PosError('CONFLICT', STALE_MESSAGE, { proposalId: p.id });
-          }
-          throw e;
+      if (p.sourceKind === 'ai' || service.kind === 'assistant') {
+        throw new PosError('FORBIDDEN', 'Une proposition d’un assistant (IA) est toujours validée par une personne : aucune application par politique.');
+      }
+      // Une politique n'applique que les propositions de sa propre source (une extension, les siennes) : jamais celles
+      // d'une réunion, d'un import ou d'une autre source (revue de levée LP36-3).
+      if (p.sourceKind !== service.kind) {
+        throw new PosError('FORBIDDEN', `Une politique « ${service.kind} » n’applique pas une proposition de source « ${p.sourceKind} » : validation par une personne.`);
+      }
+      if (p.kind === 'transition' && p.toState) {
+        const def = this.s.projects.methodOf(this.s.projects.get(p.projectId));
+        const category = findState(findWorkflow(def, p.targetTypeKey), p.toState)?.category;
+        if (category === 'done' || category === 'cancelled') {
+          throw new PosError('CONFLICT', `Confirmation d’une personne requise : ${sensitiveOperationLabel('terminal_state_decision')}.`, {
+            proposalId: p.id,
+            category: 'terminal_state_decision',
+          });
+        }
+        // Une transition dont le workflow exige un commentaire est confirmée par une personne : la justification n'est
+        // jamais écrite par le module (choix réversible de la coordination, revue de levée LP36-2).
+        if (p.targetItemId && this.s.items.availableTransitions(p.targetItemId).find((t) => t.to === p.toState)?.commentRequired) {
+          throw new PosError('CONFLICT', 'Confirmation d’une personne requise : ce changement d’état exige un commentaire.', { proposalId: p.id, reason: 'comment_required' });
         }
       }
-      this.s.db.run(
-        `UPDATE proposals SET status = 'accepted', decided_at = ?, decided_by = ?, decision_note = ?, result_item_id = ? WHERE id = ?`,
-        now,
-        this.s.actor.name,
-        params.note?.trim() || null,
-        item.id,
-        p.id,
-      );
-      this.s.record({
-        projectId: p.projectId,
-        entityKind: 'proposal',
-        entityId: p.id,
-        action: 'accepted',
-        data: { itemId: item.id, ref: item.ref, modified, note: params.note?.trim() || null, ...(p.kind !== 'create' ? { kind: p.kind } : {}) },
-        correlationId: p.id,
+      return this.decide(p, {
+        mode: 'policy',
+        decidedBy: service.accountName,
+        note: params.note?.trim() || null,
+        overrides: undefined,
+        policy: { ref: policyRef, operationId: service.operationId, accountId: service.accountId },
       });
-      return { proposal: this.get(p.id), item };
     });
   }
 
+  /** Décision d'acceptation commune (personne ou politique), dans la transaction de l'appelant. */
+  private decide(
+    p: Proposal,
+    d: {
+      mode: ProposalDecisionMode;
+      decidedBy: string;
+      note: string | null;
+      overrides: { title?: string | undefined; fields?: FieldValues | undefined } | undefined;
+      policy?: { ref: string; operationId: string; accountId: string | null };
+    },
+  ): { proposal: Proposal; item: Item } {
+    if (p.status !== 'pending') throw new PosError('CONFLICT', 'Cette proposition a déjà été traitée.');
+    this.s.authorizeServiceWrite('decide', 'proposals.accept', this.decisionTarget(p));
+    const now = this.s.now();
+    let item: Item;
+    let modified = false;
+    if (p.kind === 'create') {
+      const title = d.overrides?.title?.trim() || p.payload.title;
+      const fields = { ...p.payload.fields, ...(d.overrides?.fields ?? {}) };
+      modified = title !== p.payload.title || !jsonEqual(fields, p.payload.fields);
+      const origin: Provenance = {
+        kind: 'proposal',
+        proposalId: p.id,
+        sourceKind: p.sourceKind,
+        sourceId: p.sourceId,
+        validatedBy: d.decidedBy,
+        validatedAt: now,
+        modified,
+        ...(d.policy ? { policy: d.policy.ref } : {}),
+      };
+      item = this.s.items.create({ projectId: p.projectId, typeKey: p.targetTypeKey, title, fields, origin, correlationId: p.id });
+      if (p.sourceId) this.s.links.create({ projectId: p.projectId, fromId: item.id, toId: p.sourceId, kind: 'produced_by' });
+    } else {
+      // Périmée (objet changé ou supprimé depuis la proposition) : refus, rien n'est écrasé. La lecture et l'écriture sont
+      // dans la même transaction synchrone : aucune course possible entre les deux.
+      if (p.stale || p.targetItemId === null || p.baseRev === null) throw new PosError('CONFLICT', STALE_MESSAGE, { proposalId: p.id });
+      if (p.kind === 'update') {
+        const titleProposed = p.expected?.title !== undefined;
+        const overrideTitle = d.overrides?.title?.trim();
+        if ((d.overrides?.fields && Object.keys(d.overrides.fields).some((k) => !(k in p.payload.fields))) || (overrideTitle && !titleProposed)) {
+          throw new PosError('VALIDATION', 'L’acceptation avec modification ne peut porter que sur le titre ou les champs de la proposition.');
+        }
+        const title = overrideTitle || (titleProposed ? p.payload.title : undefined);
+        const fields = { ...p.payload.fields, ...(d.overrides?.fields ?? {}) };
+        modified = (!!overrideTitle && overrideTitle !== p.payload.title) || !jsonEqual(fields, p.payload.fields);
+        item = this.s.items.update({
+          id: p.targetItemId,
+          rev: p.baseRev,
+          ...(title !== undefined ? { title } : {}),
+          ...(Object.keys(fields).length ? { fields } : {}),
+          correlationId: p.id,
+        });
+      } else {
+        if (d.overrides) throw new PosError('VALIDATION', 'Une proposition de transition s’accepte sans modification.');
+        // Aucune justification par défaut (P36-3) : une transition qui exige un commentaire exige une note.
+        item = this.s.items.transition({ id: p.targetItemId, rev: p.baseRev, to: p.toState!, ...(d.note ? { comment: d.note } : {}), correlationId: p.id });
+      }
+    }
+    this.s.db.run(
+      `UPDATE proposals SET status = 'accepted', decided_at = ?, decided_by = ?, decision_note = ?, result_item_id = ?, decision_mode = ?, decision_ref = ?, decision_operation = ? WHERE id = ?`,
+      now,
+      d.decidedBy,
+      d.note,
+      item.id,
+      d.mode,
+      d.policy?.ref ?? null,
+      d.policy?.operationId ?? null,
+      p.id,
+    );
+    this.s.record({
+      projectId: p.projectId,
+      entityKind: 'proposal',
+      entityId: p.id,
+      action: d.policy ? 'policy_applied' : 'accepted',
+      data: {
+        itemId: item.id,
+        ref: item.ref,
+        modified,
+        note: d.note,
+        ...(p.kind !== 'create' ? { kind: p.kind } : {}),
+        ...(d.policy ? { mode: 'policy', policy: d.policy.ref, operationId: d.policy.operationId, account: { id: d.policy.accountId, name: d.decidedBy } } : {}),
+      },
+      correlationId: p.id,
+    });
+    return { proposal: this.get(p.id), item };
+  }
+
   reject(params: { id: string; note?: string | undefined }): Proposal {
+    this.assertHumanDecision();
     return this.s.tx(() => {
       const p = this.get(params.id);
       if (p.status !== 'pending') throw new PosError('CONFLICT', 'Cette proposition a déjà été traitée.');
