@@ -8,7 +8,6 @@ de parole Silero (sherpa-onnx) puis décodé morceau par morceau, comme le ferai
 Usage : python run_model.py <modèle> <fils> <dossier des modèles> <manifeste> <sortie.json> [--conds a,b]
 """
 import json
-import resource
 import sys
 import time
 from pathlib import Path
@@ -16,6 +15,11 @@ from pathlib import Path
 import numpy as np
 import sherpa_onnx
 import soundfile as sf
+
+try:
+    import resource  # POSIX seulement ; sous Windows, la trousse (`windows/`) mesure le processus depuis son parent
+except ImportError:
+    resource = None
 
 SR = 16000
 
@@ -76,7 +80,8 @@ def decode(kind: str, rec, x: np.ndarray) -> str:
     return rec.get_result(s)
 
 
-def decode_long(kind: str, rec, x: np.ndarray, models: Path, threads: int) -> str:
+def vad_segments(x: np.ndarray, models: Path):
+    """Découpage par la détection de parole Silero (réglages uniques, repris par la trousse Windows)."""
     cfg = sherpa_onnx.VadModelConfig()
     cfg.silero_vad.model = str(models / "silero_vad.onnx")
     cfg.silero_vad.min_silence_duration = 0.4
@@ -84,18 +89,20 @@ def decode_long(kind: str, rec, x: np.ndarray, models: Path, threads: int) -> st
     cfg.sample_rate = SR
     cfg.num_threads = 1
     vad = sherpa_onnx.VoiceActivityDetector(cfg, buffer_size_in_seconds=120)
-    texts = []
     w = 512
     for i in range(0, len(x), w):
         vad.accept_waveform(x[i : i + w])
         while not vad.empty():
-            texts.append(decode(kind, rec, np.array(vad.front.samples, dtype=np.float32)))
+            yield np.array(vad.front.samples, dtype=np.float32)
             vad.pop()
     vad.flush()
     while not vad.empty():
-        texts.append(decode(kind, rec, np.array(vad.front.samples, dtype=np.float32)))
+        yield np.array(vad.front.samples, dtype=np.float32)
         vad.pop()
-    return " ".join(t.strip() for t in texts)
+
+
+def decode_long(kind: str, rec, x: np.ndarray, models: Path, threads: int) -> str:
+    return " ".join(decode(kind, rec, seg).strip() for seg in vad_segments(x, models))
 
 
 def main() -> None:

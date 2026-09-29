@@ -1,0 +1,11 @@
+# Chantier M, mission 3 — paquets Python de la trousse de mesure Windows (Python 3.12, Windows x64).
+# Installés dans le dossier `travail\python` de la trousse seulement (pip --require-hashes --no-deps --only-binary).
+# Empreintes relevées par M le 2026-09-29 sur les fichiers de pypi.org (pip download --platform win_amd64).
+# Licences : sherpa-onnx Apache-2.0 (ONNX Runtime MIT inclus) ; numpy BSD-3-Clause ; soundfile BSD-3-Clause
+# (libsndfile LGPL-2.1, incluse) ; cffi MIT ; pycparser BSD-3-Clause. Outils de mesure, jamais livrés avec le produit.
+sherpa-onnx==1.13.8 --hash=sha256:566e49ad3fb2aa8ceb723a52f9809aa6c2ee0a5eb3b0946c3fd2374af807a5c6
+sherpa-onnx-core==1.13.8 --hash=sha256:5579e80196d516e6dae23c8f629292ce3142ab8869925d32b94612fd86f93733
+numpy==2.2.6 --hash=sha256:c1f9540be57940698ed329904db803cf7a402f3fc200bfe599334c9bd84a40b2
+soundfile==0.13.1 --hash=sha256:1e70a05a0626524a69e9f0f4dd2ec174b4e9567f4d8b6c11d38b5c289be36ee9
+cffi==2.1.1 --hash=sha256:f53e442b08449d42821fa4a4fba000095af9f62742a500f978a9f557ec44339a
+pycparser==3.0 --hash=sha256:b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992
