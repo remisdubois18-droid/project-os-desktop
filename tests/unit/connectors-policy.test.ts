@@ -4,7 +4,8 @@
  * connecteurs : un connecteur non testé n'est jamais choisi.
  */
 import { describe, expect, it } from 'vitest';
-import { CONNECTOR_CATALOG, connectorActivatable, connectorStatusLabel, policyVerdict } from '../../src/core/connectors';
+import { CONNECTOR_CATALOG, CONNECTOR_SENSITIVE_ORDER, connectorActivatable, connectorStatusLabel, policyVerdict, sensitiveOperationsOf } from '../../src/core/connectors';
+import { MINIMUM_SENSITIVE_OPERATION_CATEGORIES, SENSITIVE_OPERATION_CATEGORY_IDS } from '../../src/core/contracts/sensitive-operations';
 import type { ConnectorAnalysis, ConnectorSyncRow } from '../../src/core/contracts/api/connectors';
 
 const row = (o: Partial<ConnectorSyncRow>): ConnectorSyncRow => ({
@@ -85,5 +86,72 @@ describe('catalogue des connecteurs', () => {
     expect(connectorStatusLabel({ status: 'simulated', transport: 'file' })).toBe('testé (tests automatisés du dépôt)');
     expect(connectorStatusLabel({ status: 'simulated', transport: 'network' })).toBe('testé sur serveur simulé');
     expect(connectorActivatable('inconnu')).toBe(false);
+  });
+});
+
+/**
+ * Mission 3, point 5 (D3-4) : adoption de la liste commune des opérations sensibles. Le comportement de
+ * `policyVerdict` est comparé à l'implémentation d'avant l'adoption (copiée ici, figée) sur toutes les combinaisons.
+ */
+function legacyPolicyVerdict(a: ReturnType<typeof analysis>, p: Parameters<typeof policyVerdict>[1], opts: { network: boolean; scopeCurrent: boolean }) {
+  const reasons: string[] = [];
+  if (p.mode !== 'policy') return { allowed: false, reasons: ['Aucune politique d’application : chaque synchronisation est confirmée après analyse.'] };
+  if (a.problems.length) return { allowed: false, reasons: a.problems };
+  if (!opts.scopeCurrent) reasons.push('Le périmètre de la connexion (fichier, type, correspondances ou serveur) a changé depuis la politique : reconfirmez la politique ou confirmez cette synchronisation.');
+  if (a.first) reasons.push(opts.network ? 'Première synchronisation : premier envoi de données hors du poste, à confirmer.' : 'Première synchronisation : premier rapprochement du fichier et des objets, à confirmer.');
+  if (a.counts.conflicts > 0) reasons.push(`${a.counts.conflicts} conflit(s) : une valeur modifiée des deux côtés n’est jamais écrasée sans votre choix.`);
+  if (a.decisionsTaken > 0) reasons.push(`${a.decisionsTaken} décision(s) arrivant dans un état terminé : confirmation distincte nécessaire.`);
+  const removals = a.rows.filter((r) => r.status === 'remove' || (r.decision !== null && ['delete_item', 'remove_row', 'unlink'].includes(r.decision)));
+  if (removals.length) reasons.push(`${removals.length} suppression(s) ou retrait(s) : à confirmer.`);
+  const toProject = a.rows.filter((r) => r.status === 'update' && r.changes.some((c) => c.direction === 'to_project')).length;
+  const creations = a.rows.filter((r) => r.status === 'create' && r.kind === 'new_in_file').length;
+  const toFile = a.counts.toFile;
+  if (!p.toProject && (toProject > 0 || creations > 0)) reasons.push(`${toProject + creations} ligne(s) modifieraient le projet : la politique ne l’autorise pas.`);
+  if (p.toProject && !p.createItems && creations > 0) reasons.push(`${creations} création(s) d’objet : la politique ne les autorise pas.`);
+  if (!p.toFile && toFile > 0) reasons.push(`${toFile} ligne(s) réécriraient le fichier : la politique ne l’autorise pas.`);
+  if (!reasons.length && a.nothingToDo) return { allowed: false, reasons: ['Rien à synchroniser.'] };
+  return { allowed: reasons.length === 0, reasons };
+}
+
+describe('liste commune des opérations sensibles (D3-4) : adoption par les connecteurs', () => {
+  it('toutes les catégories de la liste commune ont une correspondance, dans l’ordre d’affichage', () => {
+    expect([...CONNECTOR_SENSITIVE_ORDER].sort()).toEqual([...SENSITIVE_OPERATION_CATEGORY_IDS].sort());
+    expect(MINIMUM_SENSITIVE_OPERATION_CATEGORIES.every((c) => CONNECTOR_SENSITIVE_ORDER.includes(c))).toBe(true);
+  });
+
+  it('équivalence de policyVerdict avant et après l’adoption, sur toutes les combinaisons', () => {
+    const rowSets = [
+      [],
+      [row({ status: 'remove' })],
+      [row({ decision: 'delete_item' })],
+      [row({ decision: 'unlink' }), row({ decision: 'set_state' as never })],
+      [row({ status: 'update', changes: [change('to_project')] })],
+      [row({ status: 'create', kind: 'new_in_file' })],
+      [row({ status: 'create', kind: 'new_in_file' }), row({ status: 'remove' }), row({ status: 'update', changes: [change('to_file')] })],
+    ];
+    const policies = [{ mode: 'confirm' as const }, ...[true, false].flatMap((toProject) => [true, false].flatMap((toFile) => [true, false].map((createItems) => ({ mode: 'policy' as const, toProject, toFile, createItems }))))];
+    let n = 0;
+    for (const rows of rowSets)
+      for (const first of [false, true])
+        for (const conflicts of [0, 2])
+          for (const decisionsTaken of [0, 1])
+            for (const toFile of [0, 3])
+              for (const problems of [[], ['Fichier illisible.']])
+                for (const nothingToDo of [false, true])
+                  for (const p of policies)
+                    for (const network of [false, true])
+                      for (const scopeCurrent of [false, true]) {
+                        const a = analysis({ rows, first, counts: { ...counts, conflicts, toFile }, decisionsTaken, problems, nothingToDo });
+                        const o = { network, scopeCurrent };
+                        expect(policyVerdict(a, p, o)).toEqual(legacyPolicyVerdict(a, p, o));
+                        n++;
+                      }
+    expect(n).toBe(7 * 2 * 2 * 2 * 2 * 2 * 2 * 9 * 2 * 2);
+  });
+
+  it('catégories rendues par sensitiveOperationsOf (identifiants de la liste commune)', () => {
+    const a = analysis({ first: true, counts: { ...counts, conflicts: 1 }, decisionsTaken: 1, rows: [row({ status: 'remove' })] });
+    expect(sensitiveOperationsOf(a, { network: true, scopeCurrent: false }).map((x) => x.category)).toEqual(['scope_changed', 'first_synchronisation', 'overwrite_both_sides', 'terminal_state_decision', 'deletion']);
+    expect(sensitiveOperationsOf(analysis({}), ctx)).toEqual([]);
   });
 });
