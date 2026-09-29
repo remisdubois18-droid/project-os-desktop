@@ -136,6 +136,29 @@ module d'interface `sync` pré-câblés vides et inscrits.
   absent de l'espace, de la sauvegarde, de l'export et de l'historique ; aucun identifiant de poste ; `npm run verify` ;
   `npm run licenses` si une dépendance est envisagée (revue de licence avant adoption).
 
+## Mission 3 (UC-42 réplication C3, UC-36 suites) — prévue, non lancée
+
+Moment A du 2026-09-29 : `docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md` (version 2, §3 ; choix réversibles D3-1 à D3-10 ; revue indépendante
+`docs/chantiers/controle/revues/2026-09-29-moment-A-missions3.md`). Mission 2 close le 2026-09-29 (décision du
+propriétaire R-32, périmètre de la mission seulement : ni validation finale du chantier, ni validation des cas
+d'usage, ni diffusion). **Rien n'est à faire avant la livraison du lancement** (accord du propriétaire, vérification de
+levée, pré-câblages nommés pour les parties qui en dépendent). Contenu, préalables, critères et hors mission : document
+du moment A ; résumé et limites conservées (R-32) ci-dessous.
+
+- **Contenu** : capture et journal d'opérations local sur le contrat pré-câblé (P3-1) ; inscription d'un poste
+  (identifiant de nœud attribué par le point, gardé dans le coffre du poste, D3-1) ; jeton par compte et révocation ;
+  réplication des entités du noyau, rejouées par le dispatcher sous le compte auteur (ADR d'abord : état initial de
+  l'espace d'équipe, backend dans le point) ; décision d'accès des écritures des services (EC-44, P3-2) ; précisions
+  d'accès des méthodes neuves des autres chantiers.
+- **Limites et suites conservées** : aucune donnée encore synchronisée entre postes (EC-34) ; C4 (conflits, créations
+  concurrentes, références hors ligne, ADR-0013), C5 (fichiers), C6 et C7 (hébergements, promotion), chiffrement de la
+  copie locale (ADR-0014), entrée de lancement empaquetée du point : hors mission ; M2R2-K-6 (affichage à l'écran) ;
+  R2-K-3 (formes de chemin Windows à tester ; casse non repliée sous macOS : limite écrite, non essayé) ; M2R4-M-6
+  (jeton du premier compte d'équipe au retour au mode individuel, attribué à K) ; M2R7-K-1 (`[0]` sous TLS) ;
+  M2R7-K-2 (ligne M2R2-K-4 à sortir des points ouverts) ; contrôle d'accès local sans protection contre qui détient le
+  fichier de l'espace (ADR-K1) ; pas de TLS mutuel ; limiteur partagé derrière une même adresse ; Windows, macOS,
+  écoute IPv6 réelle et résolveur réel non vérifiés.
+
 ## Fichiers attribués (seuls modifiables)
 
 - `src/core/contracts/api/access.ts` (méthodes `access.*` ; pré-câblé vide)
@@ -1267,3 +1290,8 @@ nouvelle.
   écoute sur toutes les interfaces, comme `0`), M2R7-K-2 (deux formulations de la fiche), EC-44, EC-46, M2R2-K-6
   (affichage à l'écran « Membres et rôles »), R2-K-3.
 - En attente.
+
+### 2026-09-29 — coordination : section « Mission 3 » écrite (moment A), non lancée
+- Mission 2 close le 2026-09-29 (décision du propriétaire R-32, périmètre de la mission seulement). Section « Mission 3 —
+  prévue, non lancée » ajoutée par la coordination au moment A (P-6, P-7) avec les limites et suites conservées ; aucune
+  action attendue avant la livraison du lancement.

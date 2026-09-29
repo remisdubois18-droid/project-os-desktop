@@ -123,6 +123,30 @@ pré-câblés vides et inscrits ; `copyFileAtomic` et `sha256File` pré-câblés
   codé ; aperçu et trace de l'application ; aucun fragment de clé dans les messages ; comportement en mode équipe
   décrit ; état « testé sur serveur simulé » prouvé par un test ; `npm run verify` et `npm run licenses`.
 
+## Mission 3 (UC-30 capture, UC-31 moteur local ; UC-39, UC-41 adaptations) — prévue, non lancée
+
+Moment A du 2026-09-29 : `docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md` (version 2, §5 ; choix réversibles D3-1 à D3-10 ; revue indépendante
+`docs/chantiers/controle/revues/2026-09-29-moment-A-missions3.md`). Mission 2 close le 2026-09-29 (décision du
+propriétaire R-32, périmètre de la mission seulement : ni validation finale du chantier, ni validation des cas
+d'usage, ni diffusion). **Rien n'est à faire avant la livraison du lancement** (accord du propriétaire, vérification de
+levée, pré-câblages nommés pour les parties qui en dépendent). Contenu, préalables, critères et hors mission : document
+du moment A ; résumé et limites conservées (R-32) ci-dessous.
+
+- **Contenu** : capture du micro selon R-31 (armée par le module, indicateur, morceaux bornés écrits en flux, reprise
+  sans perte) après le pré-câblage P3-3 ; panneau d'enregistrement dans l'écran de réunion (point d'extension
+  pré-câblé ; propositions d'IA de la réunion affichées par la coordination) ; ADR et, si l'évaluation le permet,
+  moteur de transcription local avec un modèle choisi par l'utilisateur (aucun modèle livré avec l'installateur sans
+  décision du propriétaire ; adoption du programme : demande à la coordination) ; conservation automatique seulement si
+  le responsable l'active ; liste commune des opérations sensibles adoptée (P3-5) ; adaptation des connecteurs et de
+  l'assistant au crochet d'autorisation des écritures (P3-2) ; points d'information des revues.
+- **Limites et suites conservées** : ordre des décisions d'accord en mode équipe synchronisé (après C3 de K) ; audio
+  entré comme pièce jointe ou document hors accord et hors conservation (décision D2-2 à écrire par la coordination,
+  D3-10) ; `providers.run` direct sans garde (M2R2-M-5) ; M2R4-M-3, M2R4-M-4, M2R4-M-7, M2R5-M-3, M2R6-M-3 ; M2R4-M-6
+  attribué à K ; secrets WebDAV à ressaisir (M2-M-9) ; listes de modèles : première page seulement (m6) ; seule la
+  signature du format audio contrôlée ; transcription facultative (R-19) ; connecteurs suivants (EC-41) et autres
+  assistants (EC-42) hors mission ; envoi, transcription et extraction non vérifiés à l'écran (sans coffre en e2e) ;
+  Windows, micro réel, coffre réel et services réels non vérifiés.
+
 ## Fichiers attribués (seuls modifiables)
 
 - `src/core/contracts/api/providers.ts` (méthodes `providers.*` ; pré-câblé vide)
@@ -899,3 +923,8 @@ de licence à faire). (Les précisions d'accès de `recordings.*` et `providers.
 - M2R7-M-1 : compte des tests d'intégration corrigé dans le bilan (40). M2R7-M-2 : le bilan de clôture correspond aux
   commits `3de5fe4` (code et tests) et `bc48a07` (bilan complété, vérification).
 - Aucun code modifié. En attente : une mission 3 éventuelle passera par un moment A.
+
+### 2026-09-29 — coordination : section « Mission 3 » écrite (moment A), non lancée
+- Mission 2 close le 2026-09-29 (décision du propriétaire R-32, périmètre de la mission seulement). Section « Mission 3 —
+  prévue, non lancée » ajoutée par la coordination au moment A (P-6, P-7) avec les limites et suites conservées ; aucune
+  action attendue avant la livraison du lancement.
