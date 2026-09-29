@@ -24,7 +24,7 @@ pour aucun format (recette Windows).
 | Document ou modèle Word avec macros — macros jamais exécutées, signalées (EC-31) | `.docm`, `.dotm` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
 | Word 97-2003 (binaire) — par conversion (convertisseur facultatif) | `.doc`, `.dot` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
 | Texte enrichi | `.rtf` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
-| Texte ODF à plat | `.fodt` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-6 |
+| Texte ODF à plat | `.fodt` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
 | XML Word 2003 | `.xml` | Documents (chantier L) | à faire (cible F1) | à faire (cible F1) | sans objet | sans objet | FMT-6 |
 
 ## Tableur
@@ -39,7 +39,7 @@ pour aucun format (recette Windows).
 | Classeur Excel binaire — par conversion | `.xlsb` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | sans objet | à faire (cible F2) | FMT-5 |
 | Excel 97-2003 (binaire) — par conversion | `.xls`, `.xlt` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
 | Classeur ODF | `.ods`, `.ots` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | FMT-2 |
-| Classeur ODF à plat | `.fods` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-6 |
+| Classeur ODF à plat | `.fods` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
 | Valeurs séparées (CSV) | `.csv` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | existant |
 | Valeurs séparées (CSV) | `.csv` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** | existant |
 | Valeurs séparées (CSV) | `.csv` | Journal (coordination) | sans objet | sans objet | sans objet | **couvert F2** | existant |
@@ -52,7 +52,7 @@ pour aucun format (recette Windows).
 | Présentation PowerPoint avec macros — macros jamais exécutées | `.pptm`, `.potm` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
 | PowerPoint 97-2003 (binaire) — par conversion | `.ppt`, `.pot`, `.pps` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
 | Présentation ODF (et modèle) | `.odp`, `.otp` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-3 |
-| Présentation ODF à plat | `.fodp` | Documents (chantier L) | à faire (cible F2) | à faire (cible F3) | à faire (cible F3) | à faire (cible F3) | FMT-6 |
+| Présentation ODF à plat | `.fodp` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | mission 3 de L |
 
 ## Dessin
 
@@ -168,6 +168,21 @@ pour aucun format (recette Windows).
 - Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
 - Limite : Ouverture réelle dans Word et LibreOffice non vérifiée (recette Windows).
 
+### Texte ODF à plat (.fodt) — Documents
+
+- Importer : couvert F3 — modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture ; document géré (import, nouvelle version, recherche du texte) — preuves : `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` (marque `formats:fodt:import`)
+- Prévisualiser : couvert F1 — texte des paragraphes du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` (marque `formats:fodt:preview`)
+- Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un document .fodt (à plat) — preuves : `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` (marque `formats:fodt:generate`)
+- Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` (marque `formats:fodt:export`)
+- Limite : Aperçu : texte des paragraphes du corps (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
+- Limite : Document ODF à plat : un seul fichier XML (`office:document`) lu par le moteur ODF des paquets (aucun second moteur) ; le document produit est lui aussi à plat ; macros (`office:scripts`), objets et images incorporés (base64) signalés comme dans un paquet, jamais exécutés.
+- Limite : Taille maximale du fichier et budget de nœuds XML identiques à ceux d’un paquet ; les images incorporées (base64) sont comptées comme texte.
+- Limite : Emplacements générés repérés par des signets ODF (`pos:…`) : leur conservation après modification dans LibreOffice reste à vérifier en recette.
+- Limite : Métadonnées : paquets OOXML, parties XML au sens de leur type déclaré (`[Content_Types].xml`, noms sans casse) ; paquets ODF, seules les parties dont le nom finit par `.xml` sont lues (ex. `manifest.rdf` n’est ni lu ni signalé).
+- Limite : Lecture bornée pour tous les formats : dès la lecture du paquet, une partie de plus de 2 000 000 de nœuds XML (éléments, attributs, textes, commentaires) ou un fichier de plus de 4 000 000 au total est refusé ; une partie imbriquée sur plus de 256 niveaux est refusée ; une partie ODF de plus de 20 000 000 de caractères de texte (espaces `text:s` lus sur 1 000 caractères au plus, valeur non numérique comptée 1 000) est refusée ; aperçu et génération refusés, avant la construction du document (plan du rendu), puis pendant le rendu, dès que le texte réellement produit (texte répété des lignes de liste et valeurs insérées comprises) dépasse 50 000 000 de caractères, ou compte plus de 4 000 000 de nœuds XML ; un paragraphe de plus de 2 000 000 de caractères est refusé. Les parties binaires (images, médias) sont comptées aussi : environ 2 000 nœuds par Mo de données ordinaires.
+- Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
+- Limite : Ouverture réelle dans Word et LibreOffice non vérifiée (recette Windows).
+
 ### Classeur Excel (.xlsx) — Import de projets
 
 - Importer : couvert F2 — Feuille choisie ; dates, nombres et booléens convertis ; erreurs de formule signalées. — preuves : `tests/integration/imports.test.ts` (marque `formats:xlsx:import`)
@@ -236,6 +251,24 @@ pour aucun format (recette Windows).
 - Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
 - Limite : Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).
 
+### Classeur ODF à plat (.fods) — Documents
+
+- Importer : couvert F3 — modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture — preuves : `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` (marque `formats:fods:import`)
+- Prévisualiser : couvert F1 — texte des cellules du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` (marque `formats:fods:preview`)
+- Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit un classeur .fods (à plat) — preuves : `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` (marque `formats:fods:generate`)
+- Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` (marque `formats:fods:export`)
+- Limite : Aperçu : texte des cellules, feuille par feuille, colonnes séparées par « | » (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
+- Limite : Document ODF à plat : un seul fichier XML (`office:document`) lu par le moteur ODF des paquets (aucun second moteur) ; le document produit est lui aussi à plat ; macros (`office:scripts`), objets et images incorporés (base64) signalés comme dans un paquet, jamais exécutés.
+- Limite : Taille maximale du fichier et budget de nœuds XML identiques à ceux d’un paquet ; les images incorporées (base64) sont comptées comme texte.
+- Limite : Toute valeur est écrite comme du texte, jamais comme une formule (une valeur qui commence par =, +, - ou @ reste un texte) : un nombre ou une date produit par un emplacement n’est pas calculable dans le classeur.
+- Limite : Une liste occupe une ligne de la feuille, qui doit être la dernière ligne remplie (texte, valeur ou formule, même sans valeur affichée) et ne porter aucune formule (sinon, problème du fichier : publication refusée) ; les lignes ajoutées reprennent la mise en forme de la ligne du modèle.
+- Limite : Lecture bornée, dès l’inspection : un modèle de classeur de plus de 1 000 000 de cellules (XLSX) ou 2 000 000 de cellules (ODS, répétitions comprises), de plus de 20 000 000 de caractères, ou dont une cellule dépasse 32 767 caractères, est refusé avec un message. Le budget de nœuds XML (ci-dessous) s’applique d’abord : une cellule remplie compte environ 6 nœuds, soit au plus environ 300 000 cellules remplies par feuille et 650 000 pour tout le classeur (XLSX ; ODS : cellules distinctes, hors répétitions).
+- Limite : Normalisation F3 des classeurs : les cellules à emplacement et la zone utilisée de chaque feuille changent ; tout le reste de la feuille (formules, nombres, dates, styles) et des autres parties est repris à l’identique.
+- Limite : Métadonnées : paquets OOXML, parties XML au sens de leur type déclaré (`[Content_Types].xml`, noms sans casse) ; paquets ODF, seules les parties dont le nom finit par `.xml` sont lues (ex. `manifest.rdf` n’est ni lu ni signalé).
+- Limite : Lecture bornée pour tous les formats : dès la lecture du paquet, une partie de plus de 2 000 000 de nœuds XML (éléments, attributs, textes, commentaires) ou un fichier de plus de 4 000 000 au total est refusé ; une partie imbriquée sur plus de 256 niveaux est refusée ; une partie ODF de plus de 20 000 000 de caractères de texte (espaces `text:s` lus sur 1 000 caractères au plus, valeur non numérique comptée 1 000) est refusée ; aperçu et génération refusés, avant la construction du document (plan du rendu), puis pendant le rendu, dès que le texte réellement produit (texte répété des lignes de liste et valeurs insérées comprises) dépasse 50 000 000 de caractères, ou compte plus de 4 000 000 de nœuds XML ; un paragraphe de plus de 2 000 000 de caractères est refusé. Les parties binaires (images, médias) sont comptées aussi : environ 2 000 nœuds par Mo de données ordinaires.
+- Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
+- Limite : Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).
+
 ### Valeurs séparées (CSV) (.csv) — Import de projets
 
 - Importer : couvert F2 — Une ligne = un objet : champs associés aux colonnes, provenance tracée, lignes en erreur jamais importées, lot annulable. — preuves : `tests/integration/imports.test.ts` (marque `formats:csv:import`)
@@ -276,6 +309,21 @@ pour aucun format (recette Windows).
 - Limite : Aperçu : texte des diapositives, dans l’ordre (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
 - Limite : Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées.
 - Limite : Emplacements générés repérés par des signets ODF (`pos:…`) : leur conservation après modification dans LibreOffice Impress ou PowerPoint reste à vérifier en recette.
+- Limite : Métadonnées : paquets OOXML, parties XML au sens de leur type déclaré (`[Content_Types].xml`, noms sans casse) ; paquets ODF, seules les parties dont le nom finit par `.xml` sont lues (ex. `manifest.rdf` n’est ni lu ni signalé).
+- Limite : Lecture bornée pour tous les formats : dès la lecture du paquet, une partie de plus de 2 000 000 de nœuds XML (éléments, attributs, textes, commentaires) ou un fichier de plus de 4 000 000 au total est refusé ; une partie imbriquée sur plus de 256 niveaux est refusée ; une partie ODF de plus de 20 000 000 de caractères de texte (espaces `text:s` lus sur 1 000 caractères au plus, valeur non numérique comptée 1 000) est refusée ; aperçu et génération refusés, avant la construction du document (plan du rendu), puis pendant le rendu, dès que le texte réellement produit (texte répété des lignes de liste et valeurs insérées comprises) dépasse 50 000 000 de caractères, ou compte plus de 4 000 000 de nœuds XML ; un paragraphe de plus de 2 000 000 de caractères est refusé. Les parties binaires (images, médias) sont comptées aussi : environ 2 000 nœuds par Mo de données ordinaires.
+- Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
+- Limite : Ouverture réelle dans PowerPoint et LibreOffice Impress non vérifiée (recette Windows).
+
+### Présentation ODF à plat (.fodp) — Documents
+
+- Importer : couvert F3 — modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture — preuves : `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` (marque `formats:fodp:import`)
+- Prévisualiser : couvert F1 — texte des diapositives du rendu (données d’exemple ou du projet) — preuves : `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` (marque `formats:fodp:preview`)
+- Générer : couvert F3 — emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit une présentation .fodp (à plat) — preuves : `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` (marque `formats:fodp:generate`)
+- Exporter : couvert F3 — copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées) — preuves : `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` (marque `formats:fodp:export`)
+- Limite : Aperçu : texte des diapositives, dans l’ordre (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).
+- Limite : Document ODF à plat : un seul fichier XML (`office:document`) lu par le moteur ODF des paquets (aucun second moteur) ; le document produit est lui aussi à plat ; macros (`office:scripts`), objets et images incorporés (base64) signalés comme dans un paquet, jamais exécutés.
+- Limite : Taille maximale du fichier et budget de nœuds XML identiques à ceux d’un paquet ; les images incorporées (base64) sont comptées comme texte.
+- Limite : Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées.
 - Limite : Métadonnées : paquets OOXML, parties XML au sens de leur type déclaré (`[Content_Types].xml`, noms sans casse) ; paquets ODF, seules les parties dont le nom finit par `.xml` sont lues (ex. `manifest.rdf` n’est ni lu ni signalé).
 - Limite : Lecture bornée pour tous les formats : dès la lecture du paquet, une partie de plus de 2 000 000 de nœuds XML (éléments, attributs, textes, commentaires) ou un fichier de plus de 4 000 000 au total est refusé ; une partie imbriquée sur plus de 256 niveaux est refusée ; une partie ODF de plus de 20 000 000 de caractères de texte (espaces `text:s` lus sur 1 000 caractères au plus, valeur non numérique comptée 1 000) est refusée ; aperçu et génération refusés, avant la construction du document (plan du rendu), puis pendant le rendu, dès que le texte réellement produit (texte répété des lignes de liste et valeurs insérées comprises) dépasse 50 000 000 de caractères, ou compte plus de 4 000 000 de nœuds XML ; un paragraphe de plus de 2 000 000 de caractères est refusé. Les parties binaires (images, médias) sont comptées aussi : environ 2 000 nœuds par Mo de données ordinaires.
 - Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.

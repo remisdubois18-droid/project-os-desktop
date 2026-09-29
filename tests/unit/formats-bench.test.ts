@@ -132,7 +132,9 @@ function placeholderCells(entries: { name: string; data: Buffer }[]): Map<string
 /** Classeur sans les noms définis de relecture posés à la génération. */
 const withoutPosNames = (xml: string) => xml.replace(/<definedName name="_pos\.[^"]*"[^>]*>[^<]*<\/definedName>/g, '').replace('<definedNames></definedNames>', '');
 
-const valid = CORPUS.filter((f) => f.kind === 'valid');
+/** Paquets seulement : les documents ODF à plat (un seul fichier XML) ont leur banc, `formats-plat.test.ts` (mission 3). */
+const FLAT = /\.fod[tsp]$/;
+const valid = CORPUS.filter((f) => f.kind === 'valid' && !FLAT.test(f.file));
 
 describe.each(valid.map((f) => [f.format, f] as const))('%s — banc du corpus', (format, f) => {
   const file = join(CORPUS_DIR, f.file);
