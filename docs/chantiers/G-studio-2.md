@@ -1,10 +1,10 @@
 # Chantier G — Studio 2 : formulaires, formules, blocs de modules, impact documentaire
 
 - **Branche** : `claude/chantier-g-studio-2` (créée depuis `origin/claude/cool-curie-c6snmd`)
-- **UC** : UC-08 (édition de la mise en page des formulaires), UC-11 (saisie des formules), UC-13 (publication
-  éclairée : impact documentaire), demandes E-3 (blocs de modules éditables) et D-3 (impact documentaire d'une nouvelle
-  version de méthode) ; suite du chantier B (Studio v1, intégré) : maintenance du Studio v1 (UC-07, UC-09, UC-10,
-  UC-12) ; blocs de modules (UC-17, UC-18). **Clos le 2026-09-27** : les fichiers du Studio sont repris par la
+- **UC** : **mission 2 (prévue, non lancée)** : UC-13 (packs autonomes de workflows, de formulaires et de modèles,
+  EC-39, R-15), UC-10, UC-08 ; mission 1 (close le 2026-09-27) : UC-08 (édition de la mise en page des formulaires),
+  UC-11 (saisie des formules), UC-13 (publication éclairée : impact documentaire), demandes E-3 et D-3, maintenance du
+  Studio v1 (UC-07, UC-09, UC-10, UC-12), blocs de modules (UC-17, UC-18). Les fichiers du Studio sont repris par la
   coordination (réponse CTRL-10, registre des responsabilités)
 - **Dépend de** (lecture seule) : contrat de méthode `src/core/contracts/method.ts` (dont `ObjectTypeDef.form`,
   `FieldDef.formula`, `Expression`, `Condition`, `modules`), `validateMethodDefinition`, `evaluateExpression` et
@@ -27,7 +27,27 @@
 - Les échelles, seuils et catégories proposés par défaut sont des **exemples** (validation métier par un humain).
 - Aucune règle propre à une organisation, aucune IA ni réseau.
 
-## Fichiers attribués (seuls modifiables)
+## Mission 2 (UC-13, EC-39) — packs autonomes de workflows, de formulaires et de modèles — prévue, non lancée
+
+Moment A du 2026-09-29 : `docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md` (§7 et D3-8 ; version 1
+soumise à la revue indépendante). Attribution demandée par le propriétaire le 2026-09-29 (décision R-32). **Rien n'est
+à faire avant la livraison du lancement** (accord du propriétaire, revue levée, pré-câblage P3-8 intégré).
+
+- Décision confirmée : R-15 (packs créés, versionnés et partagés par les utilisateurs, sans appartenance
+  obligatoire ; installation et évolution sans effacer ni imposer des éléments personnalisés).
+- Contenu, critères et hors mission : document du moment A, §7.
+- Module neuf `packs`, pré-câblé vide par la coordination (P3-8) ; aucun fichier du Studio transféré : les
+  emplacements d'insertion du Studio sont pré-câblés par la coordination.
+
+## Fichiers attribués (mission 2 ; seuls modifiables après le lancement)
+
+- `src/core/contracts/api/packs.ts`, `src/core/packs/**`
+- `src/backend/modules/packs/**` (migrations `packs.NNNN_nom`)
+- `src/renderer/features/packs/**`
+- `tests/unit/packs*.test.ts`, `tests/integration/packs*.test.ts`, `tests/e2e/packs*.spec.ts`
+- `docs/chantiers/G-studio-2.md`
+
+## Fichiers de la mission 1 (close ; repris par la coordination le 2026-09-27, CTRL-10)
 
 - `src/core/contracts/api/studio.ts`, `src/core/studio/**`, `src/backend/modules/studio/**`
 - `src/renderer/features/studio/**`
@@ -155,3 +175,9 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
 ### Questions ouvertes
 
 - Demandes 1 à 3 ci-dessus.
+
+## Journal de la mission 2
+
+- 2026-09-29 — coordination : mission 2 (EC-39) préparée au moment A (section « Mission 2 » ci-dessus, fichiers
+  attribués de la mission 2 ; ancienne liste gardée comme « Fichiers de la mission 1 ») ; chantier à l'état `prévu` au
+  registre ; non lancée.
