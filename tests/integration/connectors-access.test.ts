@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext, ServiceWriteInput } from '../../src/backend/modules/types';
+import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { SpreadsheetConfig } from '../../src/core/contracts/api/connectors';
 import { CSV_BOM, csvLines } from '../../src/core/domain/csv';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -169,5 +170,42 @@ describe('écritures des connecteurs sous la décision d’accès (D3-3)', () =>
     const run = await app.call('connectors.run', { id: c.id });
     expect(run).toMatchObject({ applied: false, reasons: [expect.stringMatching(/reconfirmez-la/)] });
     expect((await app.call('items.list', { projectId })).map((i) => i.title)).toEqual(['Initiale']);
+  });
+});
+
+describe('décision réelle du module access (K, point 4) : écritures d’une synchronisation', () => {
+  it('compte autorisé à appliquer sans droit d’écrire les objets : refus par ligne à l’analyse, rien écrit ; compte en écriture : appliqué', async () => {
+    writeSheet([
+      ['', 'Première', 'Alice'],
+      ['', 'Seconde', 'Bob'],
+    ]);
+    const c = await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Suivi', filePath: file, spreadsheet: CONFIG });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const WS = { kind: 'workspace' } as const;
+    const make = async (name: string, permissions: AccessPermission[]) => {
+      await app.call('access.selectAccount', { accountId: owner.id });
+      const acc = await app.call('access.createAccount', { name });
+      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
+      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
+      return acc;
+    };
+    const read: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: WS };
+    const cap = await make('Cap', [read, { grant: { kind: 'capability', method: 'connectors.apply' }, scope: WS }]);
+    const lou = await make('Lou', [read, { grant: { kind: 'nature', nature: 'write' }, scope: WS }]);
+
+    await app.call('access.selectAccount', { accountId: cap.id });
+    const a = await app.call('connectors.analyse', { id: c.id });
+    expect(a.rows.every((r) => r.status === 'error')).toBe(true);
+    expect(a.rows[0]!.errors.join(' ')).toMatch(/Écriture refusée pour le compte « Cap » : .*Écriture refusée/);
+    expect(a.counts).toMatchObject({ toProject: 0, errors: 2 });
+    await app.call('connectors.apply', { id: c.id, fingerprint: a.fingerprint });
+    await app.call('access.selectAccount', { accountId: owner.id });
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+
+    await app.call('access.selectAccount', { accountId: lou.id });
+    const b = await app.call('connectors.analyse', { id: c.id });
+    expect(b.counts).toMatchObject({ toProject: 2, errors: 0 });
+    await app.call('connectors.apply', { id: c.id, fingerprint: b.fingerprint });
+    expect((await app.call('items.list', { projectId })).map((i) => i.title).sort()).toEqual(['Première', 'Seconde']);
   });
 });
