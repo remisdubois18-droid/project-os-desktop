@@ -150,6 +150,8 @@ export class RunBroker {
       actorId: string;
       /** Hôtes déclarés par la version exécutée (`network.hosts`). */
       network?: ExtensionNetwork | null;
+      /** Lancement de l'exécution (mission 3) : décide des capacités liées à une personne présente. */
+      trigger?: 'manual' | 'schedule' | 'panel';
     },
     /** Appelé quand une limite du courtier est atteinte : l'exécution doit être arrêtée. */
     private readonly onLimit: (message: string) => void,
@@ -351,6 +353,11 @@ export class RunBroker {
       case 'proposals.create':
         return this.proposeCreation(p, scopes, setTarget);
       case 'files.choose':
+        // Aucun dialogue du système sans une personne qui a lancé l'exécution (REP-20260929-0905-N-7, point 4).
+        if (this.run.trigger === 'schedule') {
+          setTarget('fichier : exécution planifiée');
+          throw new Refusal('trigger', 'Choix d’un fichier impossible dans une exécution planifiée : aucune fenêtre ne s’ouvre sans qu’une personne ait lancé l’exécution.');
+        }
         return this.chooseFile(p, setTarget, clock);
       case 'network.fetch':
         return this.networkFetch(p, permission, setTarget);
