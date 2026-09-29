@@ -108,6 +108,29 @@ describe('sonde de l’isolation (processus principal)', () => {
     expect(PLATFORM_ACTIVATION.win32!.active).toBe(false);
   });
 
+  it('description de « Proposer des écritures » : dit que la révision doit avoir été lue pendant l’exécution (LN3-1, LN4-5)', async () => {
+    const { permissionDef } = await import('../../src/core/extensions/permissions');
+    expect(permissionDef('data.write')!.description).toMatch(/révision de l’objet lue par l’extension pendant l’exécution.*« Lire des données »/);
+  });
+
+  it('raison d’indisponibilité par plateforme : toujours « aucun repli » (recette Windows et macOS, e2e « Exécution impossible : … aucun repli »)', () => {
+    const cases = [
+      { ...env, platform: 'win32', uid: undefined },
+      { ...env, platform: 'darwin', uid: 501 },
+      { ...env, platform: 'freebsd' },
+      { ...env, noSandboxSwitch: true },
+      { ...env, uid: 0 },
+      ...WEAKENING_SWITCHES.filter((x) => x !== 'no-sandbox').map((sw) => ({ ...env, weakeningSwitches: [sw] })),
+    ];
+    for (const c of cases) {
+      const status = platformStatus(c);
+      expect(status.available, c.platform).toBe(false);
+      // Message rendu par le service : « Exécution impossible : <raison> » (assertions des e2e sur toutes les plateformes).
+      expect(`Exécution impossible : ${status.reason}`, JSON.stringify(c)).toMatch(/^Exécution impossible : .*aucun repli/);
+    }
+    for (const [platform, a] of Object.entries(PLATFORM_ACTIVATION)) if (!a.active) expect(a.reason, platform).toMatch(/aucun repli/);
+  });
+
   it('Linux : comparé au processus principal ; bac à sable actif (valeurs mesurées) vérifié ; --no-sandbox non vérifié', () => {
     const SELF_STATUS = 'Uid:\t1001\nNSpid:\t800\nNoNewPrivs:\t0\nSeccomp:\t0\nSeccomp_filters:\t0\n';
     const SELF_NS: Record<string, string> = { pid: 'pid:[1]', user: 'user:[2]', net: 'net:[4026531833]', root: '/' };

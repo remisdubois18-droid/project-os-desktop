@@ -679,7 +679,7 @@ reprises telles quelles** ; hypothèses techniques réversibles pour le reste.
   lecture suivante (le projet illisible ne rend plus rien) ; le panneau de l'accueil n'est soumis qu'à la règle de la
   méthode `extensions.panels` (N-8).
 
-### ADR-N9 — Écritures autres que la création (point 4, mission 3) — implémentée sur le contrat P3-6, corrigée (M3-N-1 à M3-N-3, LN3-1 à LN3-4)
+### ADR-N9 — Écritures autres que la création (point 4, mission 3) — implémentée sur le contrat P3-6, corrigée (M3-N-1 à M3-N-3, LN3-1 à LN3-4, LN4-3, LN4-4, R-36)
 
 Pré-câblage P3-6 de la coordination (revue `revues/2026-09-29-precablage-P3-6.md`, levée sous réserves) ; écarts avec la
 première version de cette ADR adoptés tels quels (titre et champs sous `payload` ; valeurs attendues et état de départ
@@ -700,6 +700,10 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   l'objet). **Limite écrite** : une extension qui a lu l'objet connaît sa révision et ses valeurs ; le refus du noyau
   pour une révision périmée (lue puis changée par une personne) lui apprend seulement que l'objet a changé depuis sa
   lecture (réponse unique, texte au journal). Une révision lue dans une exécution précédente n'est pas servie.
+  **Limite de la création (LN4-4)** : sans `data.read`, une proposition de **création** dans un projet couvert par
+  `data.write` distingue encore un projet actif (proposition créée) d'un projet clos ou archivé, d'un type inconnu ou de
+  valeurs invalides (`unavailable`) ; l'identifiant du projet doit être connu (non énumérable sans `data.read`) et couvert
+  par l'accord. Inhérent à la création (aucune proposition dans un projet clos) ; aucune correction de code.
 - **Opération de service** : chaque proposition est créée dans `session.runServiceOperation({ kind: 'extension',
   operationId: <exécution>, accountId, accountName, label: 'Extension « nom » version' })` : source lisible
   `Proposal.sourceLabel` écrite par le courtier, jamais par le code ; `sourceKind: 'extension'`, `sourceId: null`,
@@ -749,6 +753,14 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   personne. » Une règle plus stricte (refuser `data.apply` avec `network.hosts`, ou marquer ces propositions
   `sourceKind: 'ai'`) reste une décision du propriétaire. Limite : la déclaration est celle de l'éditeur ; une extension
   qui relaie une IA sans le déclarer n'est détectable que par l'avertissement réseau.
+- **Avertissement au moment des écritures (décision R-36 du propriétaire, REP-20260929-2215-R-36)** : `data.apply` avec
+  `network.hosts` n'est pas interdit. Chaque exécution porte `appliedWrites` (contrat, champ additif) : propositions
+  appliquées en mode `policy` dans l'opération de service de l'exécution (`decision_operation`), nombre, objets touchés,
+  origines réseau accordées pendant l'exécution ; `null` si rien n'a été appliqué. Affiché après « Exécuter » (bandeau
+  « Écritures appliquées sans confirmation » : nombre, objets — référence et titre lus sous le compte —, « Voir
+  l'historique du projet », rappel réseau), dans l'activité de l'extension (toute exécution, planifiée comprise) et au
+  panneau après une action ; résumé de l'événement `extensions.run_completed` (« N écriture(s) appliquée(s) sans
+  confirmation », `appliedWrites`). Rien n'est bloqué. Sans migration (lu dans les propositions et les accords).
 - **Validation humaine** : onglet « Suivi › Propositions » (noyau) ; aucun écran de validation dans le module.
 - **Limites** : en mode équipe, la règle d'accès de `proposals.create` pour une modification ou une transition reste à
   préciser par K (P36-1) ; en attendant, un compte limité peut être refusé par K (réponse unique au code). Le parcours
@@ -776,6 +788,9 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
+
+### 2026-09-29T23:55Z — relance 3 de la mission 3 faite
+- Fait et vérifié : voir « Mission 3 — relance 3 — compte rendu » en fin de fiche.
 
 ### 2026-09-29T23:42Z — LIV-20260929-2345-N reçu (relance 2 levée, décision R-36, correctif Windows, relance 3)
 - Message reçu ; `origin/claude/cool-curie-c6snmd` = `95d065a` fusionnée ; revue `revues/2026-09-29-levee-relance2-mission3-N.md`
@@ -1698,4 +1713,58 @@ aucune migration ; ni `main.ts`, ni `src/preload/**`, ni fichier d'un autre resp
 
 ### En attente
 - Point 5 : après l'inscription d'un poste par K. N-8 : précisions codées par K.
+
+## Mission 3 — relance 3 (LIV-20260929-2345-N) — compte rendu — 2026-09-29T23:55Z
+
+Base : `95d065a` fusionnée. Aucune dépendance, aucune migration ; ni `main.ts`, ni `src/preload/**`, ni fichier d'un
+autre responsable modifié.
+
+### UC couverts
+- UC-38 : décision R-36 (avertissement au moment des écritures, EC-53) ; recette Windows (message d'échec explicite).
+
+### Fait
+- **Recette Windows (priorité)** : raisons Windows, macOS et plateforme inconnue de `PLATFORM_ACTIVATION`
+  (`src/main/extension-host/probe.ts`) complétées par « le code de l'extension n'est pas exécuté, aucun repli » ; le
+  message « Exécution impossible : <raison> » satisfait donc `extensions-code.spec.ts` (l. 82) et
+  `expectExplicitFailure` sur toutes les plateformes. Test unitaire de la raison par plateforme.
+- **R-36** : `ExtensionRunRecord.appliedWrites` (contrat, ajout ; `ExtensionAppliedWrites`) lu dans les propositions
+  appliquées par politique dans l'opération de l'exécution ; bandeau « Écritures appliquées sans confirmation »
+  (`AppliedWrites.tsx`, nouveau) après « Exécuter » et au panneau après une action : nombre, objets (référence et titre
+  lus sous le compte), « Voir l'historique du projet », rappel réseau si `network.hosts` était accordé ; marque dans
+  l'activité (planifiées comprises) ; résumé et champ `appliedWrites` de `extensions.run_completed`. Rien n'est bloqué ;
+  rien d'affiché si rien n'est appliqué.
+- **LN4-1** : essais V3a (reconduction explicite, `grantsKept`) et V3c (exécution en cours arrêtée) repris.
+- **LN4-2** : case « Reconduire « data.apply » » désactivée et annotée « sera retiré (sortie d'IA relayée) ».
+- **LN4-3** : commentaires de `broker.ts` et `sensitive.ts` alignés sur LN3-1. **LN4-4** : limite de la création écrite
+  dans l'ADR-N9. **LN4-5** : essai d'épuisement qui lit d'abord (propositions réellement créées, > 400 et ≤ 500) ; test
+  de la description de `data.write`.
+
+### Fichiers
+- `src/main/extension-host/probe.ts` ; `src/backend/modules/extensions/broker.ts`, `service.ts` ;
+  `src/core/contracts/api/extensions.ts` ; `src/core/extensions/sensitive.ts` ;
+  `src/renderer/features/extensions/AppliedWrites.tsx` (nouveau), `CodePanel.tsx`, `ExtensionPanels.tsx`,
+  `InstallDialog.tsx` ; `tests/integration/extensions-writes.test.ts` (24, +5) ; `tests/unit/extensions-code.test.ts`
+  (+2), `extensions-panel.test.ts` (+1) ; `tests/e2e/extensions-apply.spec.ts` (+1), `extensions-applied.spec.ts`
+  (nouveau) ; cette fiche.
+
+### Vérifié
+- Intégration : compte rendu affiché (2 écritures, objets, événement), absent (`null`, résumé sans mention) après une
+  exécution qui ne fait que proposer, rappel réseau (origine accordée), exécution de panneau ; V3a, V3c.
+- Rendu React réel : bandeau affiché, rappel réseau seulement avec accès au réseau, rien pour `null` ou 0.
+- E2e `extensions-applied.spec.ts` : espace préparé par le backend réel avec le double de test de l'hôte (l'application
+  assemblée, lancée en root avec `--no-sandbox`, n'exécute aucun code), puis ouvert dans l'application : activité avec
+  « 1 appliquée(s) sans confirmation — accès au réseau » sur l'exécution qui a appliqué, rien sur l'autre ; objet
+  modifié visible. E2e LN4-2 : case désactivée et annotée.
+- `npm run verify` : sortie 0 ; **1848 tests réussis, 7 ignorés** (155 fichiers, 1 ignoré) ; **74 e2e réussis, 1 ignoré**.
+- `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : 2 réussis (`id tester` : uid 1001 sur ce poste).
+- `check-overlaps --chantier N` : 0 bloquant. Aucun dossier `/tmp/pos-host-*` restant.
+
+### Limites
+- Le bandeau affiché juste après « Exécuter » n'est pas exercé dans l'application assemblée (aucune exécution réelle en
+  root) : vérifié par le rendu React et par l'activité en e2e.
+- Correctif Windows vérifié par lecture et test unitaire ; non rejoué sous Windows (recette X4).
+- `networkOrigins` : accords réseau en vigueur pendant l'exécution, pas les requêtes réellement faites.
+
+### En attente
+- Point 5 : après l'inscription d'un poste par K. EC-53 : se ferme à l'intégration (R-36).
 

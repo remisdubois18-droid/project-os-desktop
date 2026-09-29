@@ -11,6 +11,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { APPLY_NETWORK_WARNING, SCHEDULE_MAX_MINUTES, SCHEDULE_MIN_MINUTES, grantHostsText, isUnscopedPermission } from '../../../core/extensions/permissions';
+import { AppliedWritesNotice } from './AppliedWrites';
 import { RUN_OUTCOME_LABELS, RUN_OUTCOME_TONES } from './labels';
 
 const refreshOn = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'extension');
@@ -411,6 +412,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
             <Badge tone={RUN_OUTCOME_TONES[last.run.outcome]}>{RUN_OUTCOME_LABELS[last.run.outcome]}</Badge> {last.run.message} · {last.run.calls} appel(s)
             accepté(s), {last.run.refused} refusé(s)
           </p>
+          <AppliedWritesNotice applied={last.run.appliedWrites} />
           {last.run.outcome === 'completed' && <pre className="extension-result">{JSON.stringify(last.result, null, 2)}</pre>}
         </div>
       )}
@@ -434,13 +436,21 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                 <tr key={r.id}>
                   <td className="small">
                     {formatDateTime(r.startedAt)} par {r.startedBy}
-                    {r.trigger === 'schedule' ? ' (planifiée)' : ''}
+                    {r.trigger === 'schedule' ? ' (planifiée)' : r.trigger === 'panel' ? ' (panneau)' : ''}
                   </td>
                   <td>
                     <Badge tone={RUN_OUTCOME_TONES[r.outcome]}>{RUN_OUTCOME_LABELS[r.outcome]}</Badge>
                   </td>
                   <td>
                     {r.calls} accepté(s), {r.refused} refusé(s)
+                    {r.appliedWrites && (
+                      <>
+                        <br />
+                        <Badge tone="warning">
+                          {r.appliedWrites.count} appliquée(s) sans confirmation{r.appliedWrites.networkOrigins.length ? ' — accès au réseau' : ''}
+                        </Badge>
+                      </>
+                    )}
                   </td>
                   <td className="small">
                     {r.message}

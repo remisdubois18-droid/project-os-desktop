@@ -1,0 +1,65 @@
+/**
+ * Avertissement au moment des écritures (décision R-36 du propriétaire, EC-53) : compte rendu visible de chaque
+ * exécution qui a appliqué des écritures SANS confirmation (politique « Appliquer sans confirmation ») — nombre, objets
+ * touchés, lien vers l'historique — avec un rappel quand l'extension a aussi accès au réseau. Rien n'est bloqué ; rien
+ * n'est affiché quand rien n'a été appliqué. Référence et titre des objets lus par l'interface sous le compte.
+ */
+import { useContext } from 'react';
+import type { ExtensionAppliedWrites } from '../../../core/contracts/api/extensions';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Button } from '../../components/ui';
+import { NavigationContext } from '../../shell/navigation';
+
+const KIND_LABELS: Record<ExtensionAppliedWrites['items'][number]['kind'], string> = { create: 'créé', update: 'modifié', transition: 'état changé' };
+
+export function AppliedWritesNotice({ applied, openItem }: { applied: ExtensionAppliedWrites | null; openItem?: (projectId: string, itemId: string) => void }) {
+  const nav = useContext(NavigationContext);
+  if (!applied || applied.count === 0) return null;
+  const open = openItem ?? (nav ? (projectId: string, itemId: string) => nav.navigate({ kind: 'project', projectId, itemId }) : null);
+  const projects = [...new Set(applied.items.map((i) => i.projectId))];
+  return (
+    <div className="banner banner-warning" role="status" aria-label="Écritures appliquées sans confirmation">
+      <p>
+        <strong>
+          {applied.count} écriture{applied.count > 1 ? 's' : ''} appliquée{applied.count > 1 ? 's' : ''} sans confirmation
+        </strong>{' '}
+        par cette exécution (politique « Appliquer sans confirmation ») ; chacune est tracée dans l’historique.
+      </p>
+      <ul>
+        {applied.items.map((i) => (
+          <AppliedItem key={i.itemId} itemId={i.itemId} projectId={i.projectId} kind={KIND_LABELS[i.kind]} open={open} />
+        ))}
+      </ul>
+      {nav &&
+        projects.map((projectId) => (
+          <Button key={projectId} size="sm" onClick={() => nav.navigate({ kind: 'project', projectId, tab: 'history' })}>
+            Voir l’historique du projet
+          </Button>
+        ))}
+      {applied.networkOrigins.length > 0 && (
+        <p className="small" aria-label="Rappel : accès au réseau">
+          Rappel : cette extension a aussi accès au réseau ({applied.networkOrigins.join(', ')}) ; ce qu’elle en a reçu, y compris la réponse d’un
+          assistant (IA), a pu être appliqué sans confirmation d’une personne.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function AppliedItem({ itemId, projectId, kind, open }: { itemId: string; projectId: string; kind: string; open: ((projectId: string, itemId: string) => void) | null }) {
+  const item = useQuery(() => call('items.get', { id: itemId }), [itemId]);
+  const label = item.data ? `${item.data.ref} — ${item.data.title}` : item.error ? 'objet non lisible par ce compte' : '…';
+  return (
+    <li>
+      {open && item.data ? (
+        <Button size="sm" variant="ghost" onClick={() => open(projectId, itemId)}>
+          {label}
+        </Button>
+      ) : (
+        label
+      )}{' '}
+      <span className="small muted">({kind})</span>
+    </li>
+  );
+}

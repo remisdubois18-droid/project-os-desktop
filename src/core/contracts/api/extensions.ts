@@ -242,6 +242,23 @@ export interface ExtensionRunRecord {
   calls: number;
   refused: number;
   isolation: IsolationReport | null;
+  /**
+   * Écritures appliquées SANS confirmation pendant cette exécution (politique `data.apply`), pour l'avertissement au
+   * moment des écritures (décision R-36 du propriétaire) ; `null` si rien n'a été appliqué (champ additif).
+   */
+  appliedWrites: ExtensionAppliedWrites | null;
+}
+
+/** Compte rendu des écritures appliquées sans confirmation par une exécution (R-36). */
+export interface ExtensionAppliedWrites {
+  count: number;
+  /** Objets touchés (référence et titre lus par l'interface sous le compte, comme un lien de panneau). */
+  items: { itemId: string; projectId: string; kind: 'create' | 'update' | 'transition' }[];
+  /**
+   * Origines réseau (`network.hosts`) accordées pendant l'exécution : rappel que ce que l'extension a reçu du réseau,
+   * réponse d'un assistant (IA) comprise, a pu être appliqué sans confirmation. Vide sans accès au réseau.
+   */
+  networkOrigins: string[];
 }
 
 /** Appel au courtier, accepté ou refusé, tel que tracé. */
