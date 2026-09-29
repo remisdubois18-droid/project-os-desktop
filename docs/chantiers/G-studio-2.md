@@ -294,6 +294,8 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
 - 2026-09-29 — G : relance 3 — R2-G-1 à R2-G-5 traités ; `npm run verify` vert sur la base `d1f6784` (146 fichiers /
   1724 tests Vitest, 68 parcours e2e), `npm run licenses` vert ; fusion ensuite de `c3fd00d` (documentation seule :
   `LIVRAISONS.md`, revue du moment A).
+- 2026-09-29 16:15 — G : **LIV-20260929-1615-G reçu** (relance 3 intégrée ; relance 4). Fusion de
+  `origin/claude/cool-curie-c6snmd` (`03da945`), revue `revues/2026-09-29-levee-relance3-mission2-G.md` lue.
 
 ## Compte rendu de la mission 2 (2026-09-29)
 
@@ -328,8 +330,9 @@ Pas encore intégré dans la coordination ni vérifié sur Windows.
 
 - Les éléments d'un pack sont des workflows et des formulaires ; un type d'objet entier (traits, rôles, contrôles)
   n'est pas un élément (hors du périmètre demandé).
-- Un champ « référence » dont le type cible est absent n'est pas inséré (signalé) ; une formule qui en dépend rendra
-  alors l'insertion invalide (refusée, erreurs affichées).
+- Un champ « référence » dont le type cible est absent n'est pas inséré (signalé) ; une copie calculée qui en dépend
+  n'est pas insérée et une transition qui le cite n'est pas ajoutée, chacune avec une note (R2-G-1) : l'insertion
+  n'est pas refusée pour autant.
 - Compléter un workflow : pas de transitions ajoutées à un workflow libre ; les différences de libellé ou de catégorie
   d'un état sont signalées, jamais appliquées.
 - Aucun retrait de version par l'interface (la bibliothèque ne retire jamais rien ; suppression manuelle à décider).
@@ -349,7 +352,13 @@ Pas encore intégré dans la coordination ni vérifié sur Windows.
 - (R2-G-3) Un vrai champ `category` du pack est copié en `category_2` dans un type qui n'a pas de champ `category`
   (le sens des conditions existantes sur la catégorie de l'état ne change pas) ; les conditions du pack qui citaient
   ce champ sont remappées.
-  Un champ réutilisé garde sa définition dans le brouillon (libellé, options en plus, formule) : rien n'est imposé.
+- Un champ réutilisé garde sa définition dans le brouillon (libellé, options en plus, formule) : rien n'est imposé.
+- (LG3-2) En complétant un workflow, les transitions en désaccord sont retirées une par ronde, puis chaque transition
+  retirée est réessayée une à une avec celles gardées ; le résultat est un ensemble où l'accord tient et auquel
+  aucune transition retirée ne peut plus être ajoutée seule. Il n'est pas garanti maximal dans tous les cas (le
+  réessai suit l'ordre du pack) ; chaque refus est expliqué et aucun champ sans rapport n'est testé.
+- (LG3-3) Les champs copiés sont ceux encore placés dans une section (formulaire) ou encore cités par une transition
+  gardée (workflow), avec les champs dont dépendent leurs formules : aucune copie orpheline.
 - (M2-G-5) Deux champs calculés de même clé sont réutilisés même si leurs formules diffèrent (la formule du brouillon
   est gardée).
 - (M2-G-6) L'empreinte couvre l'enveloppe mais n'authentifie personne : un tiers peut produire un pack cohérent sous
@@ -428,3 +437,22 @@ par ronde, M1, M3, M4, M5 : **toutes détectées** (MR7 : mutation qui compile m
 d'exécution conforme à la mutation). Non détectée : M10 (déclencheur d'immutabilité).
 
 Fichiers modifiés : `src/core/packs/{remap,insert,index}.ts`, `tests/unit/packs.test.ts`, cette fiche.
+
+## Compte rendu de la relance 4 de la mission 2 (2026-09-29)
+
+| Constat | Suite | Preuve |
+|---|---|---|
+| LG3-1 | Levé : tests d'un nouveau workflow dont une transition cite une copie calculée écartée (`calc`) et une autre une citation imbriquée (`non(une parmi(…))`) | `packs.test.ts` « relance 4 » ; MG4 et MG9 **détectées** |
+| LG3-2 | Levé en partie : après le retrait par ronde, chaque transition retirée est réessayée une à une (nouveau passage tant qu'une revient) ; le scénario MR9 donne le même résultat dans les deux ordres ; limite écrite (résultat non garanti maximal dans tous les cas) | test « ne dépend plus de l'ordre » |
+| LG3-3 | Levé : plan refait sur la fermeture des champs encore placés (formulaire) ou encore cités (workflow) : aucune copie orpheline | tests E11a, E11b |
+| LG3-4 | Levé : « Section … non créée : ses champs ne sont pas insérés » | test E11b |
+| LG3-5 | Levé : limite « formule qui en dépend … insertion invalide » corrigée ; « Un champ réutilisé garde sa définition » redevient une puce | cette fiche |
+| LG3-7 | Levé : « Aucun ajout fait : le workflow est inchangé. » | test « Aucun ajout fait » |
+| LG3-6 | Information (coût) : rien | — |
+
+Mutations rejouées par script : MG4, MG9, réessai des retraits (LG3-2), plan refait (LG3-3, workflow et formulaire),
+message de section (LG3-4), message « Aucun ajout fait » (LG3-7), R2-G-1, M9 : **détectées**. Non détectée, et c'est
+attendu : retirer d'un coup toutes les transitions en désaccord (au lieu d'une par ronde) ne change plus le résultat,
+puisque le réessai remet celles qui peuvent l'être ; le retrait par ronde n'est plus qu'une économie de calcul.
+
+Fichiers modifiés : `src/core/packs/insert.ts`, `tests/unit/packs.test.ts`, cette fiche.
