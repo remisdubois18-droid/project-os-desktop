@@ -284,7 +284,7 @@ function TranscriptPanel({ transcriptId, projectId }: { transcriptId: string; pr
   );
 }
 
-function RecordingCard({ rec, onChanged }: { rec: RecordingSummary; onChanged: () => void }) {
+export function RecordingCard({ rec, onChanged }: { rec: RecordingSummary; onChanged: () => void }) {
   const uid = useId();
   const configs = useQuery(() => call('providers.list'), []);
   const engines = (configs.data ?? []).filter((c) => c.enabled && c.capability === 'transcription');
