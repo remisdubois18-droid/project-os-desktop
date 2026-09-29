@@ -4,7 +4,7 @@
  * calculées par les modules comprises ; `.xlsx`, `.ods` et `.csv` relus par les lecteurs du produit ; valeurs en texte,
  * formules neutralisées ; refus expliqués (vue inconnue, fichier existant, dossier de l'espace).
  */
-import { readFileSync } from 'node:fs';
+import { copyFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -15,6 +15,7 @@ import { parseXml } from '../../src/core/documents/xml';
 import { DEFAULT_VIEW_TABLE_OPTIONS, viewTable, type ViewTableOptions } from '../../src/core/domain/view-table';
 import { readOdsSheets } from '../../src/core/spreadsheets/ods';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
+import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -127,6 +128,10 @@ describe('export d’une vue de la méthode (documents.exportView)', () => {
   });
 
   it('colonne calculée par un module (« À examiner » des documents) exportée comme à l’écran (formats:ods:export)', async () => {
+    // Document géré dont le fichier de travail est modifié hors application : la colonne calculée a une valeur.
+    const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'texte', 'note.odt'), title: 'Note reçue' });
+    const open = await app.call('documents.pathToOpen', { documentId: d.item.id });
+    copyFileSync(join(CORPUS_DIR, 'texte', 'macros.odt'), open.path);
     const target = join(env.root, 'notes.ods');
     const r = await app.call('documents.exportView', { projectId, viewKey: 'notes', format: 'ods', targetPath: target });
     expect(r.columns).toBe(5);
@@ -135,6 +140,7 @@ describe('export d’une vue de la méthode (documents.exportView)', () => {
     expect(want[0]![4]).not.toBe('documents.review');
     expect(want[0]![4]!.length).toBeGreaterThan(0);
     expect(trim(odsTable(target).rows)).toEqual(trim(want));
+    expect(odsTable(target).rows.find((row) => row[1] === 'Note reçue')![4]).toBe('Modifié hors application');
   });
 
   it('refus expliqués, rien d’écrit : vue inconnue, fichier existant, dossier de l’espace', async () => {
