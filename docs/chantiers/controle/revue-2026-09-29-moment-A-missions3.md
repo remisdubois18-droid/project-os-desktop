@@ -477,4 +477,7 @@ P3-1 ou P3-8) ; le lancement des parties libres suit donc R-33 sans nouvelle pr�
 | 2026-09-29 | Décisions du propriétaire R-33 (lancement conditionnel) et R-34 (transcription locale dans l'installateur) consignées | `5b75899` |
 | 2026-09-29 | Vérification de levée de la version 2 : « aucun chevauchement trouvé » ; réserves A3L-* traitées (version 2.1) | `revues/2026-09-29-moment-A-missions3-levee.md` ; version 2.1 (commit de ce document) |
 | 2026-09-29 | P3-5 (liste commune des opérations sensibles) et P3-8 (module `packs` vide, emplacements du Studio) intégrés | `1e885a9` ; `npm run verify` : 1 484 tests, 61 e2e |
+| 2026-09-29 | Plan version 2.1 publié | `a68f84d` |
+| 2026-09-29 | **Lancements** : L (mission 3, points 1, 2, 3, 5, 6), M (mission 3, points 3 à 6 ; évaluation R-34 en priorité), N (mission 3, points 1, 3 et ADR du point 2), G (mission 2, EC-39) | LIV-20260929-0830-L, -M, -N, -G (`LIVRAISONS.md`, preuves `ROUTINE_RUN_STATUS_SUCCEEDED` à 08:26Z) |
+| à venir | P3-4 (L point 4), P3-3 (M points 1, 2), P3-1 et P3-2 avec leur revue (K ; M point 7), P3-6 et P3-7 après les ADR de N | — |
 
