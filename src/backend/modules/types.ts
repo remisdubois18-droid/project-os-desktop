@@ -124,7 +124,7 @@ export interface CaptureTransaction {
   changes: number;
   /** Événements d'historique de la transaction (genre, identifiant, action), pour les distinguer. */
   notices: { entityKind: string; entityId: string; action: string }[];
-  /** Heure du poste. */
+  /** Heure de l'écriture (`session.now()`) : celle de l'opération d'origine dans le gestionnaire d'un rejeu, sinon l'heure du poste. */
   at: string;
   session: WorkspaceSession;
 }

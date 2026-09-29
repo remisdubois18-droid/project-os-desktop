@@ -43,7 +43,7 @@ interface DecisionRow {
 }
 
 /** Méthode d'API de chaque changement de statut, pour la décision des écritures de service (revue P31-13). */
-const STATUS_METHODS: Record<string, string> = { reopened: 'projects.reopen', archived: 'projects.archive', unarchived: 'projects.unarchive' };
+const STATUS_METHODS = { reopened: 'projects.reopen', archived: 'projects.archive', unarchived: 'projects.unarchive' } as const;
 
 const KIND_LABELS: Record<MilestoneDecisionKind, string> = {
   approved: 'validé',
@@ -334,12 +334,12 @@ export class PhaseService {
     });
   }
 
-  private setStatus(id: string, rev: number, from: Project['status'], to: Project['status'], action: string, summary: string, reason?: string): Project {
+  private setStatus(id: string, rev: number, from: Project['status'], to: Project['status'], action: keyof typeof STATUS_METHODS, summary: string, reason?: string): Project {
     return this.s.tx(() => {
       const project = this.s.projects.get(id);
       requireRev(project.rev, rev);
       if (project.status !== from) throw new PosError('CONFLICT', `Opération impossible : le projet est « ${project.status} ».`);
-      this.s.authorizeServiceWrite('status', STATUS_METHODS[action]!, { projectId: id });
+      this.s.authorizeServiceWrite('status', STATUS_METHODS[action], { projectId: id });
       this.s.db.run('UPDATE projects SET status = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', to, this.s.now(), this.s.actor.name, id);
       this.s.record({
         projectId: id,
