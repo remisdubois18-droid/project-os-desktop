@@ -31,6 +31,12 @@ import { writeEntries } from './package';
  */
 export const MAX_EXPORT_CELLS = 1_000_000;
 
+/**
+ * Borne appliquée par `exportView` (relance 3 de la mission 3, LL3-1) : modifiable par un essai seulement, pour prouver
+ * que l'API applique le contrôle sans écrire un million de cellules. Le produit ne la change jamais.
+ */
+export const exportViewLimits = { maxCells: MAX_EXPORT_CELLS };
+
 /** Colonnes calculées demandées par appel (`projects.columnValues` en accepte 20). */
 const COLUMN_BATCH = 20;
 
@@ -86,7 +92,7 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   const table = viewTable(def, view, items, options, cells);
   const header = table.columns.map((c) => c.label);
   let rows = table.rows.map((r) => r.cells);
-  checkExportCells(rows.length, header.length);
+  checkExportCells(rows.length, header.length, exportViewLimits.maxCells);
   let truncated = 0;
   // Classeurs (.xlsx, .ods) : 32 767 caractères au plus par cellule (limite d'Excel ; borne de lecture des classeurs du
   // produit, `MAX_CELL_CHARS`) ; le CSV garde le texte entier.
