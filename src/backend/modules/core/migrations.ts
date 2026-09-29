@@ -254,4 +254,17 @@ export const coreMigrations: Migration[] = [
       db.exec(`ALTER TABLE project_phases ADD COLUMN planned_end TEXT;`);
     },
   },
+  {
+    id: 'core.0007_proposal_kinds',
+    description: 'Propositions de modification et de transition d’un objet existant (pré-câblage P3-6, D2-8)',
+    up(db) {
+      db.exec(`
+        ALTER TABLE proposals ADD COLUMN kind TEXT NOT NULL DEFAULT 'create' CHECK (kind IN ('create', 'update', 'transition'));
+        ALTER TABLE proposals ADD COLUMN target_item_id TEXT REFERENCES items (id);
+        ALTER TABLE proposals ADD COLUMN base_rev INTEGER;
+        ALTER TABLE proposals ADD COLUMN expected TEXT;
+        ALTER TABLE proposals ADD COLUMN to_state TEXT;
+      `);
+    },
+  },
 ];
