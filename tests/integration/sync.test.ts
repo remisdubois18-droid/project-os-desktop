@@ -61,7 +61,8 @@ describe('processus du point de synchronisation (squelette)', () => {
     expect((await get(port!, '/v1/health')).status).toBe(401);
     const ok = await get(port!, '/v1/health', TOKEN);
     expect(ok.status).toBe(200);
-    expect(ok.json).toMatchObject({ protocol: 'project-os-sync/0', state: 'designed' });
+    // Squelette sans autorité : état « conçu » ; protocole de la mission 3.
+    expect(ok.json).toMatchObject({ protocol: 'project-os-sync/1', state: 'designed' });
     expect(Object.keys(ok.json).sort()).toEqual(['protocol', 'state', 'time']);
     expect((await get(port!, '/api/items.list', TOKEN)).status).toBe(404);
     expect((await get(port!, '/v1/health', TOKEN, 'x')).status).toBe(405);
@@ -96,7 +97,7 @@ describe('module sync', () => {
     const dir = join(env.workspacesDir, 'ws');
     await app.call('workspace.create', { directory: dir, name: 'Équipe' });
     const individual = await app.call('sync.status');
-    expect(individual).toMatchObject({ available: false, point: null, status: 'designed' });
+    expect(individual).toMatchObject({ available: false, point: null, status: 'simulated', node: { state: 'individual', node: null } });
     await expect(app.call('sync.configure', { url: 'http://127.0.0.1:1', profile: 'poste' })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect((await app.call('sync.profiles')).map((p) => [p.key, p.status])).toEqual([
       ['poste', 'designed'],
@@ -119,7 +120,7 @@ describe('module sync', () => {
     const withToken = await app.call('sync.setToken', { token: TOKEN });
     expect(withToken.token).toBe('ok');
     const tested = await app.call('sync.test');
-    expect(tested).toMatchObject({ ok: true, protocol: 'project-os-sync/0' });
+    expect(tested).toMatchObject({ ok: true, protocol: 'project-os-sync/1' });
     expect(Math.abs(tested.clockOffsetMs!)).toBeLessThan(5000);
     // Nouvelle adresse : le jeton lié à l'ancienne n'est jamais envoyé ailleurs.
     await app.call('sync.configure', { url: 'http://localhost:9', profile: 'poste' });

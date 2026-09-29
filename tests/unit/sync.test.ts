@@ -2,7 +2,7 @@
  * Logique pure de synchronisation (chantier K, mission 2, UC-42) : horodatage logique hybride et ordre des opérations.
  */
 import { describe, expect, it } from 'vitest';
-import { compareHlc, formatHlc, initialHlc, MAX_COUNTER, orderOperations, parseHlc, receive, tick, type Hlc, type SyncOperation } from '../../src/core/sync';
+import { baseRevsOf, compareHlc, finalState, formatHlc, initialHlc, MAX_COUNTER, orderOperations, parseHlc, receive, tick, type Hlc, type SyncOperation } from '../../src/core/sync';
 
 describe('horodatage logique hybride', () => {
   it('le nœud est un paramètre validé ; rien n’est généré', () => {
@@ -52,7 +52,19 @@ describe('horodatage logique hybride', () => {
 });
 
 describe('ordre des opérations', () => {
-  const op = (id: string, hlc: Hlc, title = id): SyncOperation => ({ id, hlc: formatHlc(hlc), entity: { kind: 'item', id: 'x' }, baseRev: 1, changes: [{ field: 'title', before: null, after: title }], accountId: 'acc' });
+  // Forme alignée sur le type unique du contrat de capture (mission 3, A3-K-3).
+  const op = (id: string, hlc: Hlc, title = id): SyncOperation => ({
+    id,
+    hlc: formatHlc(hlc),
+    node: hlc.node,
+    method: 'items.update',
+    params: { id: 'x', rev: 1, title },
+    createdIds: [],
+    baseRevs: { x: 1 },
+    accountId: 'acc',
+    accountName: 'Compte',
+    at: '2026-09-29T00:00:00.000Z',
+  });
   it('ordre total déterministe, quel que soit l’ordre d’arrivée ; doublons gardés une fois ; illisibles écartés', () => {
     const a = op('01', { wall: 5, counter: 0, node: 'b' });
     const b = op('02', { wall: 5, counter: 0, node: 'a' });
@@ -64,6 +76,24 @@ describe('ordre des opérations', () => {
     expect(r2.ordered.map((o) => o.id)).toEqual(['03', '02', '01']);
     expect(r1.duplicates).toEqual(['01']);
     expect(r1.rejected).toEqual([expect.objectContaining({ id: '04' })]);
-    expect(orderOperations([a, { ...a, changes: [] }]).duplicates).toEqual(['01 (contenu différent)']);
+    expect(orderOperations([a, { ...a, params: { id: 'x', rev: 1, title: 'autre' } }]).duplicates).toEqual(['01 (contenu différent)']);
+  });
+});
+
+describe('journal d’opérations (mission 3, point 1)', () => {
+  it('état final décidé sur la fin d’appel (P31-6, LP31-12)', () => {
+    expect(finalState({ uncaptured: 'station', ok: true, transactions: 1 })).toBeNull();
+    expect(finalState({ uncaptured: 'outside-call', ok: true, transactions: 1 })).toBeNull();
+    expect(finalState({ uncaptured: null, ok: true, transactions: 1 })).toEqual({ state: 'pending', reason: null });
+    expect(finalState({ uncaptured: null, ok: true, transactions: 2 })).toEqual({ state: 'local', reason: 'multi-transaction' });
+    expect(finalState({ uncaptured: null, ok: false, transactions: 1 })).toEqual({ state: 'interrupted', reason: 'interrupted' });
+    expect(finalState({ uncaptured: 'local-path', ok: true, transactions: 1 })).toEqual({ state: 'local', reason: 'local-path' });
+    expect(finalState({ uncaptured: 'declared', ok: false, transactions: 2 })).toEqual({ state: 'interrupted', reason: 'interrupted' });
+  });
+  it('révisions de base lues dans les paramètres', () => {
+    expect(baseRevsOf({ id: 'a', rev: 3, title: 'x' })).toEqual({ a: 3 });
+    expect(baseRevsOf({ itemId: 'b', baseRev: 2, kind: 'update' })).toEqual({ b: 2 });
+    expect(baseRevsOf({ projectId: 'p', title: 'x' })).toEqual({});
+    expect(baseRevsOf(null)).toEqual({});
   });
 });
