@@ -215,7 +215,7 @@ export function createSyncServer(opts: SyncServerOptions): Server {
           (data) => send(res, 200, data as Record<string, unknown>),
           (e: unknown) => {
             // Jamais de pile ni de détail interne : code et message seulement.
-            if (PosError.is(e)) return send(res, e.code === 'FORBIDDEN' ? 403 : e.code === 'NOT_FOUND' ? 404 : 400, { error: e.code, message: e.message });
+            if (PosError.is(e)) return send(res, e.code === 'FORBIDDEN' ? 403 : e.code === 'NOT_FOUND' ? 404 : e.code === 'INTERNAL' ? 500 : 400, { error: e.code, message: e.message });
             if (e && typeof e === 'object' && 'issues' in e) return send(res, 400, { error: 'VALIDATION', message: 'Requête invalide.' });
             console.error('[point] erreur', e instanceof Error ? e.message : String(e));
             send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' });
