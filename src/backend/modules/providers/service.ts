@@ -668,7 +668,6 @@ export class ProviderService {
     }
     const { preview, descriptor } = prepared;
     const runId = newId();
-    const sentSha = sha256(preview.requests.map((x) => x.body).join('\n'));
     // Une réponse par partie ; tout ou rien : un échec d'une partie n'écrit que sa trace.
     const responses: string[] = [];
     let usage: AssistantUsage | null = null;
@@ -683,6 +682,9 @@ export class ProviderService {
     // Taille réellement envoyée (parties effectivement parties) : la trace d'un envoi arrêté ne compte que celles-ci (M2R3-M-2).
     let sentParts = 0;
     let sentChars = 0;
+    // Empreinte des parties réellement parties (M2R4-M-4) ; une partie compte dès que son envoi commence (prudent).
+    const sentBodies: string[] = [];
+    let partsNoted = false;
     const partsNote = () => (sentParts ? ` (${sentParts} partie(s) sur ${prepared.requests.length} déjà envoyée(s) ; reçu après l’arrêt de l’envoi : non conservé)` : '');
     try {
       for (const [i, request] of prepared.requests.entries()) {
@@ -690,6 +692,7 @@ export class ProviderService {
         try {
           stop = await guard();
         } catch (e) {
+          partsNoted = true;
           throw new AssistantError('bad_request', `Contrôle de l’accord impossible avant la partie ${i + 1} sur ${prepared.requests.length} (${errorMessages(e).join(' ')})${partsNote()} : aucune proposition créée.`);
         }
         if (stop) {
@@ -698,6 +701,7 @@ export class ProviderService {
         }
         sentParts++;
         sentChars += (request.body ?? '').length;
+        sentBodies.push(request.body ?? '');
         const res = await sendHttp(request, prepared.timeoutMs);
         const answer = parseChatResponse(descriptor.protocol!, res.status, res.text, preview.config.model);
         responses.push(answer.text);
@@ -705,7 +709,12 @@ export class ProviderService {
       }
     } catch (e) {
       failure = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
+      // Panne après des parties déjà reçues : leurs réponses ne sont pas conservées, et le message le dit (M2R4-M-4).
+      if (sentParts > 1 && !partsNoted) {
+        failure = new AssistantError(failure.kind, `${failure.message} (${sentParts - 1} partie(s) sur ${prepared.requests.length} déjà reçue(s) avant la panne : non conservée(s))`, failure.status);
+      }
     }
+    const sentSha = sha256(sentBodies.join('\n'));
     const base = {
       id: runId,
       config_id: preview.config.id,

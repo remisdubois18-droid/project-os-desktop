@@ -45,7 +45,7 @@ afterAll(() => server.close());
 const NOTICE = { purpose: 'Rédiger le compte rendu du comité', controller: 'Direction de projet', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
 
 beforeEach(async () => {
-  server.set({ mode: 'ok', key: KEY, transcript: DEFAULT_TRANSCRIPT, reply: DEFAULT_REPLY, echoKey: false });
+  server.set({ mode: 'ok', key: KEY, transcript: DEFAULT_TRANSCRIPT, reply: DEFAULT_REPLY, echoKey: false, failAfterReplies: null });
   server.uploads.length = 0;
   root = mkdtempSync(join(tmpdir(), 'pos-rec-'));
   now = new Date('2026-10-01T09:00:00Z');
@@ -245,7 +245,7 @@ describe('UC-31 : transcription, accord à chaque envoi', () => {
     const engine = await config('transcription-external');
     await expect(app.call('providers.transcribe', { recordingId: rec.id, configId: engine.id, consentToken: 'jeton-invente-0123456789abcdef' })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringMatching(/Aucun accord d’envoi tracé/),
+      message: expect.stringMatching(/Aucun accord d’envoi valable/),
     });
     await expect(app.call('recordings.redeemSendConsent', { recordingId: rec.id, configId: engine.id, consentToken: 'jeton-invente-0123456789abcdef' })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(server.uploads).toEqual([]);
@@ -272,7 +272,7 @@ describe('UC-31 : transcription, accord à chaque envoi', () => {
     expect(t.version).toBe(1);
   });
 
-  const refused = { code: 'VALIDATION', message: expect.stringMatching(/Aucun accord d’envoi tracé/) };
+  const refused = { code: 'VALIDATION', message: expect.stringMatching(/Aucun accord d’envoi valable/) };
   const send = async (recordingId: string, configId: string) => {
     const preview = await app.call('recordings.previewSend', { recordingId, configId });
     return app.call('recordings.transcribe', { recordingId, configId, fingerprint: preview.fingerprint, consent: true });
@@ -676,7 +676,7 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     failBefore = false;
     const token = captured.at(-1)!;
     await app.call('access.selectAccount', { accountId: other.id });
-    await expect(direct('providers.transcribe', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/ce moteur et ce compte/) });
+    await expect(direct('providers.transcribe', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/émis par un autre compte/) });
     expect(server.uploads).toHaveLength(0);
     // Le compte émetteur, lui, peut s'en servir (le refus tient au compte, pas au jeton).
     await app.call('access.selectAccount', { accountId: owner.id });
@@ -756,7 +756,7 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     await app.call('recordings.applyRetention', { kind: 'audio', fingerprint: rp.fingerprint });
     await app.call('access.selectAccount', { accountId: other.id });
     await expect(direct('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject({
-      message: expect.stringMatching(/ce moteur et ce compte/),
+      message: expect.stringMatching(/émis par un autre compte/),
       details: { cause: 'accord d’envoi non valable' },
     });
     await app.call('access.selectAccount', { accountId: owner.id });
@@ -854,7 +854,44 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     );
     expect(server.uploads).toHaveLength(0);
     expect(audioRequests() - before).toBe(0);
+    // Contrôlés à la remise, avant de consommer le jeton (M2R6-M-3) : accords d'envoi non utilisés, cause en donnée.
+    const consents = (await app.call('recordings.meeting', { meetingId })).consents.filter((c) => c.kind === 'external_send');
+    expect(consents.map((c) => c.used)).toEqual([false, false, false]);
+    const causes = (await app.call('history.list', { projectId, limit: 50 }))
+      .filter((x) => x.entityKind === 'recording_transcript' && x.action === 'failed')
+      .map((x) => (x.data as { cause: string }).cause)
+      .reverse();
+    expect(causes).toEqual(['fichier audio modifié', 'fichier audio hors du dossier', 'audio trop grand']);
   }, 60_000);
+
+  it('M2R4-M-3 : un repère « refusé » ou « retiré » n’ouvre jamais l’envoi, même suivi d’un accord', async () => {
+    const { transcript } = await transcribed();
+    const refusedState = await app.call('recordings.recordConsent', { meetingId, decision: 'refused', participantsInformed: true });
+    const refusedId = refusedState.consents.at(-1)!.id;
+    const regranted = await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+    expect(await app.call('recordings.sendAllowed', { transcriptId: transcript.id, consentId: refusedId })).toMatchObject({ allowed: false, reason: expect.stringMatching(/Repère de l’envoi introuvable/) });
+    expect(await app.call('recordings.sendAllowed', { transcriptId: transcript.id, consentId: regranted.recordingConsent!.id })).toEqual({ allowed: true, reason: null });
+  });
+
+  it('M2R4-M-4 : panne du fournisseur à la deuxième partie : message avec la partie déjà reçue ; taille et empreinte des parties réellement parties', async () => {
+    server.set({ transcript: LONG });
+    const { transcript } = await transcribed();
+    const assistant = await config('openai');
+    const input = { transcriptId: transcript.id, configId: assistant.id, targetTypeKey: 'action' };
+    const ex = await app.call('recordings.previewExtraction', input);
+    const n = ex.assistant.requests.length;
+    server.set({ failAfterReplies: 1 });
+    const r = await app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
+    server.set({ failAfterReplies: null });
+    expect(r.run.outcome).toBe('failed');
+    expect(r.run.error).toContain(`(1 partie(s) sur ${n} déjà reçue(s) avant la panne : non conservée(s))`);
+    const bodies = ex.assistant.requests.slice(0, 2).map((x) => x.body);
+    expect(r.run.sentChars).toBe(bodies[0]!.length + bodies[1]!.length);
+    const session = (app as unknown as { requireSession(): { db: { get<T>(sql: string, ...p: unknown[]): T | undefined } } }).requireSession();
+    const { createHash } = await import('node:crypto');
+    expect(session.db.get<{ sent_sha256: string }>('SELECT sent_sha256 FROM provider_runs WHERE id = ?', r.run.id)!.sent_sha256).toBe(createHash('sha256').update(bodies.join('\n')).digest('hex'));
+    expect(await app.call('proposals.list', { projectId, sourceKind: 'ai' })).toEqual([]);
+  });
 
   it('M2R6-M-3 : fichier audio introuvable à la remise : cause en donnée et dans la trace `failed`, jeton non consommé, rien envoyé', async () => {
     await granted();

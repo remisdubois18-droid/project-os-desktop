@@ -64,7 +64,10 @@ def decode(kind: str, rec, x: np.ndarray) -> str:
         s.accept_waveform(SR, x)
         rec.decode_stream(s)
         return s.result.text
+    # Modèle en flux : 0,5 s de silence en tête (sinon le début est perdu, voire tout l'extrait quand la parole commence
+    # au premier échantillon), 0,66 s en fin ; la détection de parole du produit fournit la même marge.
     s = rec.create_stream()
+    s.accept_waveform(SR, np.zeros(int(0.5 * SR), dtype=np.float32))
     s.accept_waveform(SR, x)
     s.accept_waveform(SR, np.zeros(int(0.66 * SR), dtype=np.float32))
     s.input_finished()
