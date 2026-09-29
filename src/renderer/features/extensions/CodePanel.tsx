@@ -121,7 +121,7 @@ export function toGrant(
   }
   if (isUnscopedPermission(permission)) return { permission, scope: { kind: 'workspace' } };
   const scope = toScope(d.scope);
-  if (!scope || (permission === 'data.write' && scope.kind === 'object')) return null;
+  if (!scope) return null;
   return { permission, scope };
 }
 
@@ -210,7 +210,7 @@ export function GrantFields({
   if (isUnscopedPermission(permission)) {
     return <p className="small muted">Aucune donnée de l’espace n’est ouverte : chaque fichier est choisi par vous, dans le dialogue du système, au moment de l’exécution.</p>;
   }
-  return <ScopeFields idPrefix={idPrefix} projects={projects} value={value.scope} onChange={(scope) => onChange({ ...value, scope })} allowObject={permission !== 'data.write'} />;
+  return <ScopeFields idPrefix={idPrefix} projects={projects} value={value.scope} onChange={(scope) => onChange({ ...value, scope })} allowObject />;
 }
 
 function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permission: string; onClose: () => void }) {
