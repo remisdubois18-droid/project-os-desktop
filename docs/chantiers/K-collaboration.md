@@ -1869,3 +1869,11 @@ levée (LK3-1 à LK3-10), application de la réponse K-12, précisions N-8.
 `retry`, `pointTime`, `replicated`), `src/core/contracts/api/sync.ts` (`SyncStatus.clockOffsetMs`,
 `SyncRunResult.waiting`, `sync.register { confirm? }`), `src/core/sync/journal.ts` (motif `in-point-state`).
 Aucune migration nouvelle ; migrations intégrées inchangées.
+
+**Vérifié** : `npm run verify` vert : typecheck, `lint:boundaries`, `lint:overlaps` ; vitest **1821 réussis**, 7 ignorés
+(156 fichiers) ; Playwright **71 réussis**. Essai d'intégration (copie de travail jetable, non poussée) : ma relance
+fusionnée avec `origin/claude/chantier-m-fournisseurs`, test des données propres au poste lancé avec les **vraies**
+déclarations de M (sans surcharge d'essai) : 12/12 réussis (audio et transcription absents du point et du poste qui
+rejoint). **Non vérifié** : comportement sous Windows (chemins de `files/`, suppression des dossiers audio).
+**Ouvert** : règle de partage des enregistrements (propriétaire : (a′), (b), (d), (e)) ; K-8 et entrée empaquetée du
+point inchangés.
