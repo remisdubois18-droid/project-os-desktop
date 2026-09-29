@@ -114,7 +114,7 @@ Préalables : relance 2 intégrée ; M intégré (`e716b89` : `CONNECTORS_FORMAT
   formats des connecteurs, `npm run verify`, `npm run licenses` ; ouverture réelle dans Excel, Calc, PowerPoint,
   Impress : recette.
 
-## Mission 3 (UC-23 à UC-28, UC-40 ; UC-16 pour l'export des vues) — prévue, non lancée
+## Mission 3 (UC-23 à UC-28, UC-40 ; UC-16 pour l'export des vues) — lancée le 2026-09-29 (LIV-20260929-0830-L)
 
 Moment A du 2026-09-29 : `docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md` (version 2, §4 ; choix réversibles D3-1 à D3-10 ; revue indépendante
 `docs/chantiers/controle/revues/2026-09-29-moment-A-missions3.md`). Mission 2 close le 2026-09-29 (décision du
