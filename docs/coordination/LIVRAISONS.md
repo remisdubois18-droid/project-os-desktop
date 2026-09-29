@@ -1009,3 +1009,17 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
 - Preuve : `trig_018MK5XePJ7HaxDhGcvMjm9i`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T08:45:52.149912600Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-0935-N — Réponses N-6 et N-7 ; pré-câblage P3-7 ; demande des besoins pour P3-6
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : REP-20260929-0925-N-6 (revue de l'ADR-N8 : « à corriger avant implémentation », bloquants ADRN8-1 et ADRN8-2 ; option B écartée, C refusée ; P3-7 pré-câblé `0f03521` ; choix réversibles : déclenchement sur demande, liens limités au projet, `ui.render` seulement depuis le panneau) ; REP-20260929-0905-N-7 et REP-20260929-0945-K-11 (d) (règle du compte retenue ; arrêt d'office non exigé ; inscriptions à l'intégration ; `files.choose` refusé en exécution planifiée) ; demande d'une ADR courte du point 4 avec les besoins précis pour P3-6. Base : `2f919e8`. Texte exact : `scratchpad/gen/m3/N_n6n7.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01EF3Sb62ysB541jg4xCcDvy`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T09:15:47.760925866Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-0955-K — Réponse K-11 ; précisions d'accès reçues
+- Expéditeur : coordination. Destinataire : `session_01TsxmU9TyRUTBy3aQdZaDYk`, branche `claude/chantier-k-collaboration`.
+- Objet : REP-20260929-0945-K-11 ((a), (b), (c) retenues ; (d) non retenue telle quelle, règle de N ; (e) base du pré-câblage, écart connu : plusieurs transactions par appel de premier niveau) ; précisions d'accès du point 6 à traiter à mesure (L `documents.exportView` ; G `packs.*` ; N panneaux à venir ; M capture à venir). Base : `2f919e8`. Texte exact : `scratchpad/gen/m3/K_k11.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01PFbZPUJHGRDPn1Aa2TvGif`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T09:15:48.421876595Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
