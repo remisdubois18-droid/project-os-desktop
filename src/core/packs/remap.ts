@@ -4,8 +4,9 @@
  * Studio ne le fait ; fonctions pures, proposables ensuite à la coordination.
  *
  * Choix d'un champ cible pour chaque champ du pack (`planFields`) : **réutilisation** d'un champ du type cible de même
- * clé et de même nature (même type, options du pack toutes présentes, même type référencé), sinon **copie** sous une
- * clé nouvelle (`newField`, donc `uniqueFieldKey`). Rien d'existant n'est modifié.
+ * nature (voir `planFields` pour l'ordre de préférence), sinon **copie** en gardant la clé du pack si elle est libre,
+ * suffixée `_N` sinon (clés réservées et `category` évités). Un champ écarté n'est jamais cité : ni par une formule
+ * copiée, ni par une condition (revue R2-G-1). Rien d'existant n'est modifié.
  */
 import { RESERVED_FIELD_KEYS, type Condition, type Expression, type FieldDef, type ObjectTypeDef, type TransitionDef, type WorkflowDef } from '../contracts/method';
 import { conditionFields } from '../domain/conditions';
@@ -137,8 +138,10 @@ export interface FieldPlan {
 }
 
 /** Clé libre pour une copie : la clé du pack **telle quelle** si elle est libre, sinon `clé_2`, `clé_3`… (revue R1-G-3). */
-function freeKey(key: string, taken: ReadonlySet<string>): string {
-  const reserved = new Set<string>(RESERVED_FIELD_KEYS);
+function freeKey(key: string, taken: ReadonlySet<string>, avoidCategory: boolean): string {
+  // `category` n'est pas une clé réservée du noyau, mais un vrai champ de cette clé change le sens des conditions qui
+  // testent la catégorie de l'état (règle du noyau) : on ne l'apporte pas à un type qui n'en a pas (revue R2-G-3).
+  const reserved = new Set<string>([...RESERVED_FIELD_KEYS, ...(avoidCategory ? ['category'] : [])]);
   if (!taken.has(key) && !reserved.has(key)) return key;
   for (let i = 2; ; i++) {
     const candidate = `${key}_${i}`;
@@ -189,12 +192,30 @@ export function planFields(source: readonly FieldDef[], target: ObjectTypeDef | 
     }
   }
   for (const f of candidates) if (map.has(f.key)) reused.push(f.key);
+  const avoidCategory = !existing.some((x) => x.key === 'category');
   for (const f of candidates) {
     if (map.has(f.key)) continue;
-    const key = freeKey(f.key, new Set([...existing, ...pending].map((x) => x.key)));
+    const key = freeKey(f.key, new Set([...existing, ...pending].map((x) => x.key)), avoidCategory);
     map.set(f.key, key);
     pending.push({ ...f, key });
   }
-  const added = pending.map((f) => (f.formula ? { ...f, formula: remapExpression(f.formula, map) } : f));
+  // Une copie calculée qui cite un champ écarté n'est pas insérée (sa formule garderait une clé sans rapport), et ainsi
+  // de suite pour les copies qui en dépendent (revue R2-G-1).
+  const dropped = new Set(skipped.map((x) => x.key));
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const f of pending) {
+      const source = candidates.find((c) => map.get(c.key) === f.key);
+      if (!source?.formula || dropped.has(source.key)) continue;
+      const cited = expressionFields(source.formula).filter((k) => dropped.has(k));
+      if (cited.length === 0) continue;
+      dropped.add(source.key);
+      skipped.push({ key: source.key, label: f.label, reason: `sa formule cite un champ non inséré (${cited.join(', ')})` });
+      map.delete(source.key);
+      changed = true;
+    }
+  }
+  const kept = pending.filter((f) => [...map.values()].includes(f.key));
+  const added = kept.map((f) => (f.formula ? { ...f, formula: remapExpression(f.formula, map) } : f));
   return { map, reused, added, skipped };
 }
