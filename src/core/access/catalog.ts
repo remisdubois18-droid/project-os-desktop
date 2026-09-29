@@ -358,6 +358,17 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   ),
 
   /* ---------------------------------------------------------------- Enregistrements (M, mission 2 ; LIV-20260928-1355-K) */
+  // M, mission 3 (M-6 (1), M-7 (2), REP-20260929-1255-M-7) : réglage automatique de la conservation ; capture du micro
+  // (écriture, portée projet de la réunion : `meetingId`, ou `captureId` résolu par le module) ; liste des captures.
+  'recordings.setAutoRetention': a('Régler la conservation automatique des enregistrements', 'recordings'),
+  'recordings.startCapture': w('Commencer une capture du micro', 'recordings', item('meetingId')),
+  'recordings.appendCapture': w('Ajouter un morceau à une capture', 'recordings', moduleEntity('captureId')),
+  'recordings.pauseCapture': w('Mettre une capture en pause', 'recordings', moduleEntity('captureId')),
+  'recordings.resumeCapture': w('Reprendre une capture', 'recordings', moduleEntity('captureId')),
+  'recordings.stopCapture': w('Terminer une capture', 'recordings', moduleEntity('captureId')),
+  'recordings.abortCapture': w('Abandonner une capture', 'recordings', moduleEntity('captureId')),
+  'recordings.recoverCapture': w('Récupérer une capture interrompue', 'recordings', moduleEntity('captureId')),
+  'recordings.captures': r('Lister les captures d’une réunion', 'recordings', item('meetingId')),
   'recordings.setRetention': a('Régler la conservation des enregistrements', 'recordings'),
   'recordings.applyRetention': a('Appliquer la conservation des enregistrements', 'recordings'),
   'recordings.setNotice': a('Régler l’avis d’enregistrement', 'recordings'),
@@ -390,7 +401,14 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'sync.test': r('Essayer la connexion au point', 'sync', WS, { anyScope: true }),
   // Mission 3 (C3) :
   'sync.node': always('Lire le nœud de ce poste', 'sync', 'État du poste nécessaire aux données propres au poste ; aucune donnée de l’espace, ni jeton ni adresse (réponse K-11 (c)).'),
-  'sync.register': a('Inscrire ce poste au point', 'sync'),
+  // Revue M3-K-5 : la réinscription guidée (coffre illisible, ADR-K6 (b)) est permise à tout titulaire d'un jeton de
+  // compte ; le point vérifie ce jeton et le compte actif.
+  'sync.register': always(
+    'Inscrire ce poste au point',
+    'sync',
+    'Le point vérifie le jeton du compte et que ce compte est actif ; l’inscription n’accorde aucun droit sur l’espace (chaque opération reste contrôlée pour son auteur).',
+    'write',
+  ),
   'sync.join': always(
     'Rejoindre un espace d’équipe depuis le point',
     'sync',

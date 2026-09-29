@@ -46,7 +46,7 @@ export interface SyncStatus {
     updatedBy: string;
   } | null;
   /** Jeton sur ce poste : absent, présent pour cette adresse, ou saisi pour une autre adresse (jamais envoyé). */
-  token: 'absent' | 'ok' | 'other-address' | 'unavailable';
+  token: 'absent' | 'ok' | 'other-address' | 'unavailable' | 'unreadable';
   /** Inscription de ce poste (mission 3). */
   node: SyncNode;
   /** État de la fonction : « conçu » tant qu'aucune opération n'est échangée ; « testé sur serveur simulé » (tests). */
@@ -91,6 +91,8 @@ export interface SyncJournalEntry {
   /** Refus du point ou erreur de l'appel (code et message), sinon `null`. */
   error: { code: string; message: string } | null;
   pointSeq: number | null;
+  /** Vrai si l'opération peut être renvoyée explicitement (`sync.syncNow({ resend })`). */
+  resendable: boolean;
 }
 
 /** Opération reçue du point qui n'a pas pu être appliquée sur ce poste (présentée, jamais ignorée). */
@@ -102,10 +104,23 @@ export interface SyncReceivedFailure {
   error: { code: string; message: string };
 }
 
+/**
+ * Écart de référence lisible (revue M3-K-1) : un objet créé en parallèle hors ligne a reçu ici une autre référence que
+ * celle attribuée par le point. Présenté, jamais corrigé en silence (numérotation définitive par le point : C4, ADR-K4).
+ */
+export interface SyncReferenceDivergence {
+  opId: string;
+  entityId: string;
+  localRef: string | null;
+  pointRef: string;
+  detectedAt: string;
+}
+
 export interface SyncJournal {
   counts: Record<(typeof SYNC_JOURNAL_STATES)[number], number>;
   entries: SyncJournalEntry[];
   received: { applied: number; failed: SyncReceivedFailure[] };
+  divergences: SyncReferenceDivergence[];
   lastSeq: number | null;
 }
 
@@ -154,8 +169,12 @@ export const syncParams = {
     token: z.string().min(24).max(4096),
     directory: z.string().min(1).max(1024),
   }),
-  /** Envoie les opérations en attente, puis reçoit et rejoue celles du point (sous leur compte auteur). */
-  'sync.syncNow': noParams,
+  /**
+   * Envoie les opérations en attente, puis reçoit et rejoue celles du point (sous leur compte auteur). `resend` : renvoi
+   * **explicite** d'opérations gardées locales parce qu'écrites sous un ancien nœud ou quand le poste n'était pas
+   * inscrit (revue M3-K-7) ; jamais automatique.
+   */
+  'sync.syncNow': z.strictObject({ resend: z.array(z.string().min(1).max(64)).max(500).optional() }).optional(),
   /** Journal des opérations de ce poste (en attente, refusées, locales, interrompues) et opérations reçues en échec. */
   'sync.journal': z.strictObject({ limit: z.number().int().min(1).max(1000).optional() }).optional(),
   /**
