@@ -16,6 +16,7 @@ import { applyFieldPatch, initialFieldValues } from '../../../core/domain/fields
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
+import type { ServiceWriteTarget } from '../types';
 import { notFound } from './errors';
 
 interface ProposalRow {
@@ -212,10 +213,16 @@ export class ProposalService {
     return item;
   }
 
+  /** Cible de la décision d'une proposition (P3-2, revue P31-13) : projet, type visé, objet visé s'il y en a un. */
+  private decisionTarget(p: Proposal): ServiceWriteTarget {
+    return { projectId: p.projectId, typeKey: p.targetTypeKey, ...(p.targetItemId ? { objectId: p.targetItemId } : {}) };
+  }
+
   accept(params: { id: string; overrides?: { title?: string | undefined; fields?: FieldValues | undefined } | undefined; note?: string | undefined }): { proposal: Proposal; item: Item } {
     return this.s.tx(() => {
       const p = this.get(params.id);
       if (p.status !== 'pending') throw new PosError('CONFLICT', 'Cette proposition a déjà été traitée.');
+      this.s.authorizeServiceWrite('decide', 'proposals.accept', this.decisionTarget(p));
       const now = this.s.now();
       let item: Item;
       let modified = false;
@@ -295,6 +302,7 @@ export class ProposalService {
       const p = this.get(params.id);
       if (p.status !== 'pending') throw new PosError('CONFLICT', 'Cette proposition a déjà été traitée.');
       this.s.projects.assertWritable(this.s.projects.get(p.projectId));
+      this.s.authorizeServiceWrite('decide', 'proposals.reject', this.decisionTarget(p));
       this.s.db.run(
         `UPDATE proposals SET status = 'rejected', decided_at = ?, decided_by = ?, decision_note = ? WHERE id = ?`,
         this.s.now(),

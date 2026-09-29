@@ -132,51 +132,101 @@ Sources : `docs/coordination/reponses/REP-20260927-2150-R-01.md`, `REP-20260927-
 ### 5.1 Contrat pré-câblé de capture et d'écritures de service (P3-1, P3-2 ; 2026-09-29)
 
 Pré-câblage de la coordination (D3-2, D3-3 du moment A des missions 3 ; demandes de K, ADR-K6 point 5, REP-20260929-0945-K-11),
-à revoir indépendamment avant les points 1 à 4 de la mission 3 de K. **Sans crochet ni décision installés, rien ne
+revu indépendamment (`docs/chantiers/revues/2026-09-29-precablage-P3-1-P3-2.md`, verdict « à corriger avant usage par
+K et M ») puis corrigé (bloquants P31-1 à P31-3 et réserves ci-dessous). **Sans crochet ni décision installés, rien ne
 change** (mode individuel, tests existants inchangés).
 
 - **Opération** (`src/core/contracts/capture.ts`, `CapturedCall`) : un appel d'API **de premier niveau** validé
-  (identifiant UUID v7, méthode, paramètres validés, identifiants créés dans l'ordre, `baseRevs`, compte, `hlc` posé par
-  `sync`, heure du poste). Le dispatcher ouvre un **contexte d'appel** (`src/backend/workspace/call-context.ts`,
-  `AsyncLocalStorage`) ; un appel imbriqué (`ctx.app.call`) partage l'opération de son appel de premier niveau.
-- **Plusieurs transactions par appel** (écart connu avec la demande de K, K-11 (e)) : un appel de premier niveau peut
-  comporter plusieurs transactions (appels imbriqués, connecteurs, import). Le crochet `CaptureHook.onTransaction` est
-  appelé **dans chaque transaction** de premier niveau qui a écrit dans l'historique, **avant sa validation** (le journal
-  peut s'écrire dans la même transaction ; une erreur du crochet annule la transaction), avec l'identifiant de
-  l'opération, la méthode, les paramètres, le rang (`txIndex`), les identifiants créés dans cette transaction, l'auteur.
-  `onCallEnd` est appelé ensuite, hors transaction (réussite ou échec, nombre de transactions validées). Un appel
-  interrompu entre deux transactions laisse sa première transaction validée : `sync` le présente, ne le rejoue jamais en
-  silence. Une transaction annulée ne laisse aucune trace dans l'opération.
-- **Jamais captées ni rejouées** (le crochet reçoit quand même leurs transactions, avec la raison `uncaptured`) :
-  méthodes du poste (`STATION_METHOD_PATTERNS` : `app.*`, `profile.*`, `workspace.*`, `shell.*`, `backup.*`, `sync.*`),
-  méthodes déclarées par leur module (`replication.uncapturedMethods`), paramètre de **chemin local** (`path`, `paths`,
-  `directory`, `destination`, `…Path`), **octets** (`Uint8Array`, `ArrayBuffer`), écritures hors d'un appel d'API
-  (`outside-call`). Limite : l'effet d'une opération à chemin local (import d'un fichier, d'un pack, d'un modèle) n'est
-  pas rejoué en C3 ; il suivra un appel capturable portant le contenu ou la synchronisation des fichiers (C5).
+  (identifiant UUID v7, méthode, paramètres validés, identifiants créés dans l'ordre, `baseRevs`, compte auteur, `hlc`
+  posé par `sync`, heure du poste). Le dispatcher ouvre un **contexte d'appel** (`src/backend/workspace/call-context.ts`,
+  `AsyncLocalStorage`) ; un appel imbriqué (`ctx.app.call`) partage l'opération de son appel de premier niveau. Le
+  contexte ne survit pas à l'appel : après sa fin, une écriture tardive (minuterie, promesse) est **hors opération**
+  (`outside-call`), sous le compte actif du poste, sans identifiant imposé (revue P31-4). Les boucles et minuteries d'un
+  module (boucle de synchronisation de K, planificateur de N) s'arment hors appel ou par `session.outsideOperation(fn)`.
+- **Plusieurs transactions par appel** (écart connu avec la demande de K, K-11 (e)) : le crochet
+  `CaptureHook.onTransaction` est appelé **dans chaque transaction** de premier niveau qui a écrit dans l'historique
+  **ou modifié des lignes** (`changes`, SQLite `total_changes()`, revue P31-11), **avant sa validation** (une erreur du
+  crochet annule la transaction), avec l'opération, la méthode, les paramètres, le rang (`txIndex`), les identifiants
+  créés dans la transaction, l'auteur, et les événements écrits (`notices` : genre, identifiant, action). `onCallEnd` est
+  appelé ensuite, **hors de tout appel** (ce que le crochet écrit n'appartient à aucune opération), pour la session de la
+  première transaction (revue P31-12), avec la réussite, l'**erreur rendue** (`error`, revue P31-3), le nombre de
+  transactions validées et la raison **finale** de non-capture. Un appel interrompu entre deux transactions laisse sa
+  première transaction validée : `sync` le présente, ne le rejoue jamais en silence. Une transaction annulée ne laisse
+  aucune trace dans l'opération (identifiants et rang du rejeu rétablis).
+- **Contrôles d'accès hors opération** (revue P31-3) : les gardes et les filtres des résultats s'exécutent en phase
+  `control` ; ce qu'ils écrivent (trace d'un refus) est signalé `outside-call` et ne compte pas dans l'opération. Un
+  refus ne ressemble donc jamais à une opération interrompue (aucune fin d'opération signalée s'il n'y a pas d'autre
+  écriture). Pendant un rejeu, la garde voit le compte auteur (`session.actor`, `callInfo().replayed`) : c'est à K de
+  décider pour ce compte (P31-5).
+- **Capture sur déclaration explicite** (revue P31-2) : seules les méthodes d'un module qui a une déclaration
+  `replication` peuvent être captées ; les autres ont la raison `undeclared` (aujourd'hui : tous les modules sauf le
+  noyau). Raisons, dans l'ordre d'examen : `secret` (méthodes `*.setKey`, `*.clearKey`, `*.setSecret`, `*.clearSecret`,
+  `*.setToken`, `*.clearToken`, ou paramètre `secret`, `token`, `password`, `passphrase`, `apiKey`, `…Secret`,
+  `…Token`, `…Password`, `…Passphrase` ; revue P31-1), `binary` (octets), `station` (méthodes du poste :
+  `app.*`, `profile.*`, `workspace.*`, `shell.*`, `backup.*`, `sync.*`), `local-path` (`path`, `paths`, `directory`,
+  `destination`, `…Path`), `declared` (`replication.uncapturedMethods`), `external` (`replication.externalMethods` :
+  effet hors de l'espace ou non déterministe — assistant, service distant, code d'extension ; jamais rejouées),
+  `undeclared`. Pour `secret` et `binary`, le crochet reçoit `params: null` (jamais les paramètres). Un **appel imbriqué
+  non capturable rend toute l'opération non capturable** (raison finale dans `onCallEnd`), sauf une lecture d'un module
+  non déclaré qui n'a rien écrit. Les règles ne regardent que le premier niveau des paramètres ; un test vérifie qu'aucun
+  chemin ni secret n'est imbriqué dans le contrat (revue P31-16).
 - **Rejeu** (`ModuleContext.capture.replay`, **réservé au module `sync`**, `FORBIDDEN` pour tout autre) : nouvelle
   opération (jamais imbriquée dans l'appel qui rejoue), mêmes validation, contrôles d'accès et gestionnaire qu'un appel
-  direct ; l'auteur des écritures et de l'historique est le compte de l'opération **pour cet appel seulement**
-  (`session.actor`, propre à chaque appel : un appel concurrent garde le compte actif du poste) ; les identifiants
-  imposés sont consommés dans l'ordre par `session.newEntityId()`, que les services du noyau utilisent pour toute
-  création d'entité. Divergence : plus d'identifiants demandés qu'imposés → `CONFLICT`, transaction annulée ; moins →
-  `CONFLICT` rendu à la fin (transactions déjà validées, à présenter). Aucun identifiant ne peut être imposé par un appel
-  de l'interface (aucun paramètre du contrat ne le permet). Tout module qui crée une entité d'une table répliquée doit
-  prendre son identifiant par `session.newEntityId()` avant que ses méthodes soient rejouées.
-- **Déclarations** (`BackendModule.replication` : `replicatedTables`, `stationTables`, `uncapturedMethods`) : le noyau
-  déclare toutes ses tables (`actors` propre au poste) ; les autres modules déclarent les leurs (liste des tables non
-  déclarées donnée pour information par `tests/unit/capture-declarations.test.ts`).
+  direct ; auteur = compte de l'opération **pour cet appel seulement** ; heure = celle de l'opération d'origine si
+  `ReplayRequest.at` est fournie (`session.now()`, revue P31-7) ; identifiants imposés consommés dans l'ordre par
+  `session.newEntityId()` (entités, liens, jalons, références, migrations du noyau). Divergence : plus d'identifiants
+  demandés qu'imposés → `CONFLICT`, transaction annulée, et **l'opération reste divergente même si le gestionnaire
+  rattrape l'erreur** (revue P31-10) ; moins → `CONFLICT` rendu à la fin (transactions déjà validées, à présenter).
+  Aucun identifiant ne peut être imposé par un appel de l'interface. Tout module qui crée une entité d'une table
+  répliquée doit prendre son identifiant par `session.newEntityId()` avant que ses méthodes soient rejouées.
+- **Déclarations** (`BackendModule.replication`) : `replicatedTables` (contenu de l'espace), `reproducedTables`
+  (reproduites par le rejeu, **jamais copiées ni envoyées** : `events`, dont les identifiants et heures sont propres à
+  chaque poste, revue P31-17), `stationTables` (propres au poste : `actors`), `uncapturedMethods`, `externalMethods`.
+  Le noyau déclare toutes ses tables ; les autres modules déclarent les leurs (liste des tables non déclarées donnée
+  pour information par `tests/unit/capture-declarations.test.ts`).
 - **Écritures de service** (P3-2, D3-3, EC-44) : une écriture faite au nom d'un connecteur, d'un import, d'une extension
-  ou d'un assistant s'exécute dans `session.runServiceOperation({ kind, operationId, accountId, accountName }, fn)` ; les
-  services du noyau (`items` création, modification, transition, suppression, restauration ; `links` création,
-  suppression ; `proposals` création ; `projects` création, modification) appellent la décision d'accès **dans la
-  transaction, avant l'écriture**, pour le compte de l'opération ; refus → `FORBIDDEN`, transaction annulée. Décision à
-  blanc : `session.checkServiceWrite(input)`. La décision (`WriteAuthorizer`) est installée par **le seul module
-  `access`** (`ModuleContext.writes`) ; sans elle, tout est permis ; les tests l'installent pour la simuler. Un appel
-  direct de l'interface n'est pas concerné (contrôlé par le dispatcher). L'import (coordination) est adapté : un refus
-  apparaît sur sa ligne dans l'aperçu (simulation) ; à l'exécution, il annule l'import entier. Connecteurs et assistant :
-  mission 3 de M, point 7. Non couverts : décisions de phase et de clôture, migration de projet, références (aucune
-  opération de service ne les écrit aujourd'hui).
-- Tests : `tests/integration/capture-precablage.test.ts`, `tests/unit/capture-declarations.test.ts`.
+  ou d'un assistant s'exécute dans `session.runServiceOperation({ kind, operationId, accountId, accountName }, fn)` ;
+  **toutes les écritures des services du noyau** appellent la décision d'accès **dans la transaction, avant
+  l'écriture**, pour le compte de l'opération (revue P31-13) : `items` (création, modification, transition,
+  suppression, restauration), `links` (création, suppression, avec le type de l'objet de départ), `proposals`
+  (création, acceptation, rejet), `projects` (création, modification, migration et son retour arrière, clôture,
+  réouverture, archivage, sortie des archives), `phases` (planification, décision de jalon), `baselines` (capture).
+  Refus → `FORBIDDEN`, transaction annulée. Décision à blanc : `session.checkServiceWrite(input)`. La décision
+  (`WriteAuthorizer`) est installée par **le seul module `access`** (`ModuleContext.writes`) ; sans elle, tout est
+  permis. Un appel direct de l'interface n'est pas concerné (contrôlé par le dispatcher). L'import (coordination) : un
+  refus apparaît sur sa ligne dans l'aperçu ; à l'exécution, il annule l'import entier ; l'annulation d'un lot présente
+  les refus dans ses motifs avant d'être tentée (revue P31-14). Connecteurs et assistant : mission 3 de M, point 7 (une
+  décision à blanc doit porter sur le sujet que le noyau calculera : faire tourner la simulation existante dans
+  `runServiceOperation` et garder le code `FORBIDDEN`, P31-15).
+
+**Limites connues** (écrites à la revue P31 ; aucune n'est une décision du propriétaire) :
+
+- **Mécanisme coopératif** (P31-13) : un module qui écrit sans `runServiceOperation` échappe à la décision. Ce n'est pas
+  une frontière de sécurité contre le code du dépôt ; les extensions passent par le courtier isolé de N.
+- **Ports réservés : frontière organisationnelle** (P31-9) : `ctx.app` donne accès à des objets publics (dispatcher,
+  crochet, décision). Un test statique interdit aux modules l'accès au dispatcher (y compris par crochets), au micro,
+  à l'installation du crochet ou de la décision et à toute fonction du contexte d'appel ; la revue de code reste la
+  protection principale.
+- **Méthodes à chemin local** (P31-8) : leurs écritures ne sont jamais répliquées. Les 25 méthodes concernées au
+  2026-09-29 (hors méthodes du poste ; liste donnée par le test des déclarations) : `connectors.create`,
+  `connectors.inspect`, `connectors.update`, `documents.exportTemplateFile`, `documents.importFile`,
+  `documents.importTemplate`, `documents.importTemplateVersion`, `documents.importVersion`, `documents.inspectFile`,
+  `extensions.create`, `extensions.inspect`, `extensions.install`, `imports.execute`, `imports.exportReport`,
+  `imports.preview`, `imports.recordDocuments`, `imports.scanDocuments`, `meetings.addAttachment`, `packs.export`,
+  `packs.import`, `packs.read`, `recordings.importAudio`, `studio.exportPack`, `studio.importPack`, `studio.readPack`.
+  Conséquence : une connexion à fichier, une extension installée, un import n'existent que sur leur poste ; les
+  méthodes qui s'y réfèrent (`connectors.setPolicy`, `connectors.apply`…) échoueraient ailleurs (`NOT_FOUND`) si elles
+  étaient captées. K présente « écrit localement, non synchronisé ». Schéma prévu : le fichier suit la synchronisation
+  des fichiers (C5), puis un appel capturable y fait référence.
+- **`workspace.rename`** (P31-8) : écrit `workspace_meta` (répliquée) sans être captée ; le nom de l'espace reste
+  propre à chaque poste tant qu'elle n'est pas rendue capturable.
+- **Rejeu non atomique** (P31-6) : une opération à plusieurs transactions peut rester à moitié appliquée si une
+  transaction suivante échoue. K ne rejoue en C3 que les opérations dont l'original avait une seule transaction et
+  traite une opération sans fin d'appel (poste arrêté) comme interrompue.
+- **Horodatages** (P31-7) : sans `ReplayRequest.at`, les dates écrites par le rejeu sont celles du poste qui rejoue.
+- **Propositions** : `proposals.create` (modification, transition) porte `itemId` et `baseRev` ; `proposals.accept`
+  modifie l'objet visé sans `rev` dans ses paramètres (révision de base : celle de la proposition).
+- Tests : `tests/integration/capture-precablage.test.ts` (26), `tests/unit/capture-declarations.test.ts` (5).
 
 ## 6. Conflits (proposition)
 

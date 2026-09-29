@@ -5,7 +5,7 @@
 import type { ApiMethod, ApiParsedParams, ApiResponse, ApiResult } from '../../core/contracts/api';
 import type { UncapturedReason } from '../../core/contracts/capture';
 import type { Actor, FieldValues, ModuleCell, Project, WorkspaceOpening } from '../../core/contracts/entities';
-import type { Issue } from '../../core/contracts/errors';
+import type { Issue, PosErrorData } from '../../core/contracts/errors';
 import type { MethodDefinition } from '../../core/contracts/method';
 import type { Migration } from '../db/migrations';
 import type { Db } from '../db/sqlite';
@@ -95,16 +95,19 @@ export interface ModuleContext {
 /* ------------------------------------------------------------------ Capture et rejeu (P3-1, D3-2) */
 
 /**
- * Transaction validée d'une opération, signalée au crochet **dans la transaction même**, avant sa validation (le
- * crochet peut écrire son journal dans la même transaction ; une erreur du crochet annule la transaction). Signalée
- * seulement si la transaction a écrit au moins un événement d'historique. Un appel de premier niveau peut comporter
- * plusieurs transactions (appels imbriqués, connecteurs, import) : `txIndex` les numérote à partir de 0.
+ * Transaction d'une opération, signalée au crochet **dans la transaction même**, avant sa validation (le crochet peut
+ * écrire son journal dans la même transaction ; une erreur du crochet annule la transaction). Signalée si la transaction
+ * a écrit au moins un événement d'historique **ou** modifié des lignes (`changes`). Un appel de premier niveau peut
+ * comporter plusieurs transactions (appels imbriqués, connecteurs, import) : `txIndex` les numérote à partir de 0.
+ * Les écritures faites pendant les contrôles d'accès (trace d'un refus), après la fin de l'appel ou par
+ * `session.outsideOperation` sont signalées `outside-call`, hors de toute opération.
  */
 export interface CaptureTransaction {
   /** Identifiant de l'opération (UUID v7), `null` hors d'un appel d'API (`uncaptured: 'outside-call'`). */
   operationId: string | null;
   /** Méthode et paramètres validés de l'appel de premier niveau (`null` hors d'un appel). */
   method: string | null;
+  /** Paramètres validés ; **jamais transmis** (`null`) pour un secret ou des octets (`PARAMS_WITHHELD`). */
   params: unknown;
   /** `null` : l'opération peut être rejouée ; sinon la raison pour laquelle elle ne le sera jamais. */
   uncaptured: UncapturedReason | null;
@@ -117,6 +120,10 @@ export interface CaptureTransaction {
   actor: Actor;
   /** Nombre d'événements d'historique écrits dans cette transaction. */
   events: number;
+  /** Nombre de lignes modifiées dans cette transaction (SQLite `total_changes()`), historique compris. */
+  changes: number;
+  /** Événements d'historique de la transaction (genre, identifiant, action), pour les distinguer. */
+  notices: { entityKind: string; entityId: string; action: string }[];
   /** Heure du poste. */
   at: string;
   session: WorkspaceSession;
@@ -126,11 +133,15 @@ export interface CaptureTransaction {
 export interface CaptureCallEnd {
   operationId: string;
   method: string;
+  /** Paramètres validés ; `null` pour un secret ou des octets. */
   params: unknown;
+  /** Raison **finale** (un appel imbriqué non capturable rend l'opération non capturable). */
   uncaptured: UncapturedReason | null;
   replayed: boolean;
   /** Vrai si l'appel a réussi ; faux s'il a échoué **après** au moins une transaction validée (appel interrompu). */
   ok: boolean;
+  /** Erreur rendue par l'appel (refus, validation, conflit…), sinon `null`. */
+  error: PosErrorData | null;
   transactions: number;
   createdIds: string[];
   actor: Actor;
@@ -150,8 +161,11 @@ export interface ReplayRequest {
   method: string;
   params: unknown;
   createdIds: readonly string[];
+  /** Compte auteur (un rejeu n'existe qu'en mode équipe : toujours un compte). */
   accountId: string;
   accountName: string;
+  /** Heure de l'opération d'origine, rendue par `session.now()` pendant le rejeu ; sinon l'heure du poste. */
+  at?: string;
 }
 
 /** Accès du module `sync` à la capture et au rejeu. */
@@ -169,15 +183,20 @@ export interface CapturePort {
 }
 
 /**
- * Déclarations de réplication d'un module (D3-2 ; noms fixés au pré-câblage P3-1) : tables répliquées (contenu de
- * l'espace), tables propres au poste (jamais captées, marquées du nœud), méthodes jamais captées (en plus des méthodes
- * du poste, des chemins locaux et des octets, `src/core/contracts/capture.ts`). Motifs de méthode : nom exact ou
- * `<espace>.*`.
+ * Déclarations de réplication d'un module (D3-2 ; noms fixés au pré-câblage P3-1). **La capture est sur déclaration
+ * explicite** : les méthodes d'un module sans déclaration ne sont jamais captées (`undeclared`, revue P31-2). Tables :
+ * répliquées (contenu de l'espace), reproduites par le rejeu (historique : jamais copiées ni envoyées), propres au poste
+ * (jamais captées, marquées du nœud). Méthodes : jamais captées (`declared`) ; à effet hors de l'espace ou non
+ * déterministe (`external` : assistant, service distant, code d'extension ; jamais rejouées). Règles communes en plus :
+ * méthodes du poste, secrets, chemins locaux, octets (`src/core/contracts/capture.ts`). Motifs : nom exact, `<espace>.*`
+ * ou `*.<nom>`.
  */
 export interface ReplicationDeclaration {
   replicatedTables?: readonly string[];
+  reproducedTables?: readonly string[];
   stationTables?: readonly string[];
   uncapturedMethods?: readonly string[];
+  externalMethods?: readonly string[];
 }
 
 /* ------------------------------------------------------------------ Écritures des services (P3-2, D3-3) */
@@ -190,14 +209,24 @@ export type ServiceWriteAction =
   | 'delete' // items.delete, links.delete
   | 'restore' // items.restore
   | 'link' // links.create
-  | 'propose'; // proposals.create
+  | 'propose' // proposals.create
+  // Écritures de pilotage du noyau couvertes à la revue P31-13 (la méthode distingue les cas) :
+  | 'plan' // phases.plan
+  | 'decide' // phases.decide, projects.close, proposals.accept, proposals.reject
+  | 'status' // projects.reopen, projects.archive, projects.unarchive
+  | 'capture' // baselines.capture
+  | 'migrate'; // projects.migrate, projects.revertMigration
 
 /** Cible résolue par le noyau (objet existant, ou objet à créer avec son type et ses valeurs). */
 export interface ServiceWriteTarget {
   /** Projet concerné ; `null` pour la création d'un projet. */
   projectId: string | null;
   typeKey?: string;
-  /** Objet existant (modification, transition, suppression, lien : objet de départ ; proposition : source). */
+  /**
+   * Objet existant : objet modifié, transité ou supprimé ; lien : objet de départ ; proposition de création : objet source
+   * (s'il y en a un) ; proposition de modification ou de transition, acceptation et rejet d'une proposition : objet visé
+   * (s'il y en a un). Absent pour une écriture qui porte sur le projet (phases, clôture, références, migration).
+   */
   objectId?: string;
   /** Objet après l'écriture, quand il est connu (titre, état, valeurs). */
   subject?: { title: string; state: string | null; fields: FieldValues };

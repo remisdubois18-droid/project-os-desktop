@@ -5,6 +5,7 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ApiMethod, ApiParams, ApiResponse, ApiResult } from '../../core/contracts/api';
+import { PARAMS_WITHHELD } from '../../core/contracts/capture';
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
 import type { Actor, AppInfo, ChangeNotice, RecentWorkspace, WorkspaceInfo, WorkspaceOpening } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
@@ -110,25 +111,34 @@ export class BackendApp {
         },
       ]),
     );
-    this.dispatcher.setUncapturedMethods(this.modules.flatMap((m) => m.replication?.uncapturedMethods ?? []));
-    this.dispatcher.setOperationEnd((op, ok) => {
-      const session = this.session;
-      const hook = session?.captureHook;
-      if (!session || !hook?.onCallEnd) return;
-      hook.onCallEnd({
-        operationId: op.id,
-        method: op.method,
-        params: op.params,
-        uncaptured: op.uncaptured,
-        replayed: !!op.replay,
-        ok,
-        transactions: op.transactions,
-        createdIds: [...op.createdIds],
-        actor: op.replay?.actor ?? session.actor,
-        session,
-      });
+    this.dispatcher.setCapturePolicy({
+      declaredModules: this.modules.filter((m) => m.replication).map((m) => m.id),
+      uncaptured: this.modules.flatMap((m) => m.replication?.uncapturedMethods ?? []),
+      external: this.modules.flatMap((m) => m.replication?.externalMethods ?? []),
     });
-    for (const m of this.modules) if (m.createHandlers) this.dispatcher.register(m.createHandlers(contexts.get(m)!));
+    this.dispatcher.setOperationEnd((op, ok, error) => {
+      // Session de la première transaction de l'opération (l'espace peut avoir changé pendant un long appel, P31-12).
+      const session = (op.session as WorkspaceSession | null) ?? this.session;
+      const hook = session?.captureHook;
+      if (!session || session.isClosed || !hook?.onCallEnd) return;
+      // Hors de tout appel : ce que le crochet écrit n'appartient à aucune opération.
+      session.outsideOperation(() =>
+        hook.onCallEnd!({
+          operationId: op.id,
+          method: op.method,
+          params: op.uncaptured && PARAMS_WITHHELD.includes(op.uncaptured) ? null : op.params,
+          uncaptured: op.uncaptured,
+          replayed: !!op.replay,
+          ok,
+          error,
+          transactions: op.transactions,
+          createdIds: [...op.createdIds],
+          actor: op.replay?.actor ?? session.actor,
+          session,
+        }),
+      );
+    });
+    for (const m of this.modules) if (m.createHandlers) this.dispatcher.register(m.createHandlers(contexts.get(m)!), { module: m.id });
     this.dispatcher.setGuards(this.modules.flatMap((m) => (m.guardApi ? [m.guardApi(contexts.get(m)!)] : [])));
     this.dispatcher.setResultFilters(this.modules.flatMap((m) => (m.filterApiResult ? [m.filterApiResult(contexts.get(m)!)] : [])));
   }

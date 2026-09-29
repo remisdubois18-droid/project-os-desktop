@@ -488,5 +488,7 @@ P3-1 ou P3-8) ; le lancement des parties libres suit donc R-33 sans nouvelle pr�
 | 2026-09-29 | P3-1 et P3-2 poussés ; revue indépendante lancée | `5ca4ee3` |
 | 2026-09-29 | **Mission 2 de G intégrée** (moment C : fusion à blanc, `npm run verify`, revue indépendante « intégrable sous réserves ») ; relance 1 (M2-G-1 à M2-G-11) | `66c9be8` ; `revues/2026-09-29-moment-C-mission2-G.md` |
 | 2026-09-29 | ADR-N9 de N reçue (besoins pour P3-6) ; **P3-6 pré-câblé** : propositions de modification et de transition (révision de base, valeurs attendues, périmée refusée), onglet « Propositions » (EC-50 fermé) | commit de ce suivi ; revue indépendante à lancer |
-| à venir | Verdicts des revues de P3-1/P3-2 et de P3-6 ; livraisons à K (points 1 à 4), M (point 7), N (point 4, après l'adoption de la liste commune par M) ; moment C de la mission 3 de L (revue en cours) | — |
+| 2026-09-29 | P3-6 poussé ; revue indépendante lancée | `614bc8e` |
+| 2026-09-29 | Revue indépendante de P3-1/P3-2 : « à corriger avant usage par K et M » (bloquants P31-1 secrets captés, P31-2 capture par défaut et méthodes externes, P31-3 refus pris pour une opération interrompue ; P3-2 utilisable par M sous réserves) ; **corrections** de P31-1 à P31-4, P31-7, P31-9 à P31-14, P31-16, P31-17 ; limites P31-6, P31-8, P31-9, P31-13 écrites (`COLLABORATION.md` §5.1) ; P31-5, P31-6 (K) et P31-15 (M) transmis avec les livraisons | `revues/2026-09-29-precablage-P3-1-P3-2.md` ; commit de ce suivi ; 12 mutations sur 12 détectées ; vérification ciblée de levée à lancer |
+| à venir | Levée ciblée de P3-1/P3-2 ; verdict de la revue de P3-6 ; livraisons à K (points 1 à 4), M (point 7), N (point 4, après l'adoption de la liste commune par M) ; moment C de la mission 3 de L | — |
 
