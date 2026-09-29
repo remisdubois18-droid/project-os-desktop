@@ -17,6 +17,7 @@ import { boundedFetch, scrubSecrets, TransportError } from '../../../core/provid
 import {
   baseRevsOf,
   finalState,
+  isStationEvent,
   formatHlc,
   initialHlc,
   JOURNAL_REASON_LABELS,
@@ -145,6 +146,15 @@ export class SyncService {
     private readonly replay: ((op: ReplayRequest) => Promise<ApiResponse>) | null = null,
   ) {}
 
+  /** Lecture d'un secret du coffre de ce poste ; `UNREADABLE` si le coffre ne sait plus le déchiffrer. */
+  private readSecret(key: string): string | null | typeof UNREADABLE {
+    try {
+      return this.secrets.get(key);
+    } catch {
+      return UNREADABLE;
+    }
+  }
+
   /** Nœud de ce poste lu dans le coffre (cache par session, invalidé à chaque changement). */
   private nodeCache: SyncNode | null = null;
   private nodeCacheKey = '';
@@ -182,7 +192,11 @@ export class SyncService {
     const p = this.point();
     let token: SyncStatus['token'] = 'absent';
     if (!this.secrets.available()) token = 'unavailable';
-    else if (p) token = readBoundSecret(this.secrets.get(this.secretKey), originOf(p.url)).state;
+    else if (p) {
+      // Coffre illisible (trousseau changé) : état dit, jamais un rejet de l'écran (revue M3-K-5).
+      const stored = this.readSecret(this.secretKey);
+      token = stored === UNREADABLE ? 'unreadable' : readBoundSecret(stored, originOf(p.url)).state;
+    }
     return {
       available: team,
       reason: team ? null : 'Espace individuel : rien n’est activé (aucun point de synchronisation ; passage en équipe dans « Membres et rôles »).',
@@ -271,7 +285,9 @@ export class SyncService {
     if (!p) throw new PosError('VALIDATION', 'Aucune adresse de point configurée.');
     const check = checkPointEndpoint(p.url);
     if (!check.ok || !check.url) return { ok: false, message: check.problems.join(' '), protocol: null, clockOffsetMs: null };
-    const bound = readBoundSecret(this.secrets.get(this.secretKey), originOf(check.url));
+    const stored = this.readSecret(this.secretKey);
+    if (stored === UNREADABLE) return { ok: false, message: 'Coffre du poste illisible : ressaisissez le jeton de ce poste.', protocol: null, clockOffsetMs: null };
+    const bound = readBoundSecret(stored, originOf(check.url));
     if (bound.state === 'other-address') return { ok: false, message: SECRET_OTHER_ADDRESS, protocol: null, clockOffsetMs: null };
     if (bound.state === 'absent') return { ok: false, message: 'Aucun jeton sur ce poste pour ce point : saisissez-le.', protocol: null, clockOffsetMs: null };
     const scrub = (t: string) => scrubSecrets(t, [bound.secret]);
@@ -291,7 +307,7 @@ export class SyncService {
       }
       if (body.protocol !== SYNC_PROTOCOL) return { ok: false, message: `Protocole inconnu : « ${scrub(String(body.protocol))} » (attendu : ${SYNC_PROTOCOL}).`, protocol: null, clockOffsetMs: null };
       const offset = typeof body.time === 'number' ? Math.round(body.time - (sentAt + Date.now()) / 2) : null;
-      return { ok: true, message: `Point joint (${destinationLabel(check)}) ; protocole ${SYNC_PROTOCOL}. Aucune donnée n’est synchronisée dans cette version.`, protocol: SYNC_PROTOCOL, clockOffsetMs: offset };
+      return { ok: true, message: `Point joint (${destinationLabel(check)}) ; protocole ${SYNC_PROTOCOL}. Synchronisation : inscription de ce poste, puis « Synchroniser maintenant ».`, protocol: SYNC_PROTOCOL, clockOffsetMs: offset };
     } catch (e) {
       const message = e instanceof TransportError ? e.message : 'Erreur de connexion.';
       return { ok: false, message: scrub(message), protocol: null, clockOffsetMs: null };
@@ -373,8 +389,14 @@ export class SyncService {
    * Identifiants du journal : ceux de l'opération (jamais `newEntityId`, consigne de la levée).
    */
   journalTransaction(tx: CaptureTransaction): void {
-    if (tx.replayed || !tx.operationId || !tx.method) return;
-    if (this.node().state !== 'registered') return;
+    if (tx.replayed) {
+      this.receiveInReplay(tx);
+      return;
+    }
+    if (!tx.operationId || !tx.method) return;
+    // Poste inscrit : journal ordinaire. Espace d'équipe avec un point configuré mais poste non inscrit (ou coffre
+    // illisible) : l'écriture est journalisée pour être présentée « locale : poste non inscrit » (revue M3-K-6).
+    if (this.node().state !== 'registered' && !(this.isTeam() && this.point())) return;
     const row = this.s.db.get<{ created_ids: string; transactions: number }>('SELECT created_ids, transactions FROM sync_ops WHERE id = ?', tx.operationId);
     if (row) {
       const ids = [...(JSON.parse(row.created_ids) as string[]), ...tx.createdIds];
@@ -413,6 +435,10 @@ export class SyncService {
         this.s.db.run('DELETE FROM sync_ops WHERE id = ?', end.operationId);
         return;
       }
+      if (fs.state === 'pending' && node.state !== 'registered') {
+        fs.state = 'local';
+        fs.reason = 'not-registered';
+      }
       const hlc = fs.state === 'pending' && node.node ? this.nextHlc(node.node) : null;
       this.s.db.run(
         `UPDATE sync_ops SET state = ?, reason = ?, error = ?, created_ids = ?, base_revs = ?, account_id = ?, account_name = ?,
@@ -431,6 +457,44 @@ export class SyncService {
         end.operationId,
       );
     });
+  }
+
+  /** Opérations reçues en cours de rejeu : la réception est écrite dans la transaction du rejeu (revue M3-K-2). */
+  private readonly receiving = new Map<string, { seq: number; method: string; accountName: string; refs: Record<string, string> | undefined }>();
+
+  private receiveInReplay(tx: CaptureTransaction): void {
+    if (!tx.operationId) return;
+    const r = this.receiving.get(tx.operationId);
+    if (!r || this.s.db.get('SELECT 1 AS x FROM sync_received WHERE id = ?', tx.operationId)) return;
+    this.s.db.run(
+      `INSERT INTO sync_received (id, point_seq, method, account_name, outcome, error, received_at) VALUES (?, ?, ?, ?, 'applied', NULL, ?)`,
+      tx.operationId,
+      r.seq,
+      r.method,
+      r.accountName,
+      new Date().toISOString(),
+    );
+    this.recordDivergences(tx.operationId, r.refs);
+  }
+
+  /**
+   * Références lisibles : celles que le point a attribuées sont comparées à celles de ce poste ; un écart (créations
+   * faites en parallèle hors ligne) est enregistré et présenté, jamais corrigé en silence (revue M3-K-1 ; numérotation
+   * définitive par le point : C4, ADR-K4).
+   */
+  private recordDivergences(opId: string, refs: Record<string, string> | undefined): void {
+    for (const [entityId, pointRef] of Object.entries(refs ?? {})) {
+      const local = this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE id = ?', entityId)?.ref ?? null;
+      if (local === pointRef) continue;
+      this.s.db.run(
+        'INSERT INTO sync_divergences (op_id, entity_id, local_ref, point_ref, detected_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (op_id, entity_id) DO NOTHING',
+        opId,
+        entityId,
+        local,
+        pointRef,
+        new Date().toISOString(),
+      );
+    }
   }
 
   /** À l'ouverture de l'espace : une opération restée ouverte (poste arrêté) est interrompue (revue P31-6). */
@@ -475,7 +539,9 @@ export class SyncService {
   private tokenFor(): string {
     const p = this.point();
     if (!p) throw new PosError('VALIDATION', 'Aucune adresse de point configurée.');
-    const bound = readBoundSecret(this.secrets.get(this.secretKey), originOf(p.url));
+    const stored = this.readSecret(this.secretKey);
+    if (stored === UNREADABLE) throw new PosError('VALIDATION', 'Coffre du poste illisible : ressaisissez le jeton de ce poste.');
+    const bound = readBoundSecret(stored, originOf(p.url));
     if (bound.state === 'other-address') throw new PosError('VALIDATION', SECRET_OTHER_ADDRESS);
     if (bound.state !== 'ok') throw new PosError('VALIDATION', 'Aucun jeton de compte sur ce poste pour ce point : saisissez-le.');
     return bound.secret;
@@ -498,9 +564,10 @@ export class SyncService {
     if (lastSeq === null && r.seq > 0) {
       throw new PosError(
         'VALIDATION',
-        `Le point a déjà reçu ${r.seq} opération(s) : cet espace ne correspond plus à son état. Rejoignez l’espace d’équipe depuis le point (« Rejoindre ») au lieu d’inscrire cet espace.`,
+        `Le point a déjà reçu ${r.seq} opération(s) : cet espace ne correspond plus à son état. Rejoignez l’espace d’équipe depuis l’état du point (méthode sync.join, par l’API et les tests seulement dans cette version) au lieu d’inscrire cet espace.`,
       );
     }
+    if (lastSeq === null) this.assertConcordance(r.lastEventId);
     const p = this.point()!;
     const since = new Date().toISOString();
     this.secrets.set(this.nodeKey, bindSecret(JSON.stringify({ node: r.node, since }), originOf(p.url)!));
@@ -511,6 +578,29 @@ export class SyncService {
       this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending' AND node IS NOT ? `, since, r.node);
     });
     return this.status();
+  }
+
+  /**
+   * Concordance du poste d'origine avec l'état du point (revue M3-K-6) : le dernier événement de contenu du point doit
+   * exister ici, et aucune écriture de contenu ne doit l'avoir suivie (écrite après l'archive d'état initial, elle
+   * n'atteindrait jamais le point). Sinon l'inscription est refusée et ces écritures sont nommées.
+   */
+  private assertConcordance(lastEventId: string | null): void {
+    const ref = lastEventId ? this.s.db.get<{ seq: number }>('SELECT seq FROM events WHERE id = ?', lastEventId) : { seq: 0 };
+    if (!ref) {
+      throw new PosError('VALIDATION', 'Cet espace ne correspond pas à l’état initial du point (dernier événement du point introuvable ici) : inscription refusée.');
+    }
+    const after = this.s.db
+      .all<{ action: string; entity_id: string }>('SELECT action, entity_id FROM events WHERE seq > ? ORDER BY seq', ref.seq)
+      .filter((e) => !isStationEvent(e.action));
+    if (after.length) {
+      const shown = after.slice(0, 5).map((e) => e.action).join(', ');
+      throw new PosError(
+        'VALIDATION',
+        `${after.length} écriture(s) faite(s) sur ce poste après l’état initial du point ne sont pas au point (${shown}${after.length > 5 ? '…' : ''}) : inscription refusée pour ne pas les perdre. Créez une nouvelle archive d’état initial pour le point, ou rejoignez l’espace depuis l’état du point.`,
+        { writesAfterPointState: after.length },
+      );
+    }
   }
 
   /** Après une restauration par `sync.join` : tables propres au poste remises à zéro, numéro d'ordre de l'état reçu. */
@@ -527,7 +617,7 @@ export class SyncService {
    * opérations du point sous leur compte auteur (revalidées par l'autorité). Idempotence (revue P31-10) : une
    * opération déjà appliquée n'est jamais rejouée ; un doublon reçu par le point est signalé, pas rejoué.
    */
-  async syncNow(): Promise<SyncRunResult> {
+  async syncNow(resend: readonly string[] = []): Promise<SyncRunResult> {
     this.requireTeam();
     const node = this.node();
     if (node.state !== 'registered' || !node.node) {
@@ -535,34 +625,63 @@ export class SyncService {
     }
     const token = this.tokenFor();
     const tokenAccount = JSON.parse(this.stateGet('token_account') ?? 'null') as { id: string; name: string } | null;
+    // Renvoi explicite (M3-K-7) : opérations capturables gardées locales (ancien nœud, poste non inscrit) remises en
+    // attente sous le nœud actuel, avec un nouvel horodatage.
+    if (resend.length) {
+      this.s.tx(() => {
+        for (const id of resend) {
+          const row = this.s.db.get<{ reason: string | null; params: string | null }>(`SELECT reason, params FROM sync_ops WHERE id = ? AND state = 'local'`, id);
+          if (!row || (row.reason !== 'old-node' && row.reason !== 'not-registered')) continue;
+          this.s.db.run(`UPDATE sync_ops SET state = 'pending', reason = NULL, node = ?, hlc = ?, updated_at = ? WHERE id = ?`, node.node, this.nextHlc(node.node!), new Date().toISOString(), id);
+        }
+      });
+    }
     let sent = 0;
     let refused = 0;
     let received = 0;
     let receivedFailed = 0;
     try {
-      // 1. Envoi.
-      const rows = this.s.db.all<OpRow>(`SELECT * FROM sync_ops WHERE state = 'pending' AND node = ? ORDER BY local_seq LIMIT 500`, node.node);
+      // 1. Envoi, par lots bornés (revue M3-K-17) ; une opération trop volumineuse seule est présentée, jamais bloquante.
+      const rows = this.s.db.all<OpRow>(`SELECT * FROM sync_ops WHERE state = 'pending' AND node = ? ORDER BY local_seq LIMIT 2000`, node.node);
       const mine = rows.filter((r) => !tokenAccount || r.account_id === tokenAccount.id);
-      if (mine.length) {
-        const ops: SyncOperation[] = mine.map((r) => ({
-          id: r.id,
-          method: r.method,
-          params: r.params === null ? null : JSON.parse(r.params),
-          createdIds: JSON.parse(r.created_ids) as string[],
-          baseRevs: JSON.parse(r.base_revs) as Record<string, number>,
-          accountId: r.account_id,
-          accountName: r.account_name,
-          hlc: r.hlc ?? formatHlc(initialHlc(node.node!)),
-          at: r.at,
-          node: node.node!,
-        }));
-        const res = await this.pointRequest('POST', '/v1/ops', token, { node: node.node, ops });
+      const toOp = (r: OpRow): SyncOperation => ({
+        id: r.id,
+        method: r.method,
+        params: r.params === null ? null : JSON.parse(r.params),
+        createdIds: JSON.parse(r.created_ids) as string[],
+        baseRevs: JSON.parse(r.base_revs) as Record<string, number>,
+        accountId: r.account_id,
+        accountName: r.account_name,
+        hlc: r.hlc ?? formatHlc(initialHlc(node.node!)),
+        at: r.at,
+        node: node.node!,
+      });
+      const batches: OpRow[][] = [];
+      let batch: OpRow[] = [];
+      let size = 0;
+      for (const r of mine) {
+        const bytes = Buffer.byteLength(JSON.stringify(toOp(r)));
+        if (bytes > MAX_BATCH_BYTES) {
+          this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'too-large', updated_at = ? WHERE id = ?`, new Date().toISOString(), r.id));
+          continue;
+        }
+        if (batch.length && (size + bytes > MAX_BATCH_BYTES || batch.length >= MAX_BATCH_OPS)) {
+          batches.push(batch);
+          batch = [];
+          size = 0;
+        }
+        batch.push(r);
+        size += bytes;
+      }
+      if (batch.length) batches.push(batch);
+      for (const part of batches) {
+        const res = await this.pointRequest('POST', '/v1/ops', token, { node: node.node, ops: part.map(toOp) });
         if (res.status !== 200) throw this.pointError(res.status, res.body);
         const out = pushResponseSchema.parse(JSON.parse(new TextDecoder().decode(res.body)));
         const now = new Date().toISOString();
         this.s.tx(() => {
           for (const r of out.results) {
-            const op = mine.find((m) => m.id === r.id);
+            const op = part.find((m) => m.id === r.id);
             if (!op) continue;
             if (r.status === 'applied' || (r.status === 'duplicate' && r.original === 'applied')) {
               sent += 1;
@@ -577,6 +696,7 @@ export class SyncService {
                   now,
                 );
               }
+              this.recordDivergences(r.id, r.refs);
             } else {
               refused += 1;
               const error = r.status === 'refused' ? { code: r.code, message: r.message } : { code: 'CONFLICT', message: 'Opération déjà refusée par le point.' };
@@ -595,23 +715,32 @@ export class SyncService {
         for (const op of pull.ops) {
           const known = this.s.db.get<{ x: number }>('SELECT 1 AS x FROM sync_received WHERE id = ? UNION SELECT 1 FROM sync_ops WHERE id = ?', op.id, op.id);
           if (!known) {
-            const r = this.replay
-              ? await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at })
-              : ({ ok: false, error: { code: 'UNSUPPORTED', message: 'Rejeu indisponible.' } } as ApiResponse);
-            const now = new Date().toISOString();
-            this.s.tx(() => {
-              this.s.db.run(
-                `INSERT INTO sync_received (id, point_seq, method, account_name, outcome, error, received_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-                op.id,
-                op.seq,
-                op.method,
-                op.accountName,
-                r.ok ? 'applied' : 'failed',
-                r.ok ? null : JSON.stringify({ code: r.error.code, message: r.error.message }),
-                now,
-              );
-            });
-            if (r.ok) received += 1;
+            this.receiving.set(op.id, { seq: op.seq, method: op.method, accountName: op.accountName, refs: op.refs });
+            let r: ApiResponse;
+            try {
+              r = this.replay
+                ? await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at })
+                : ({ ok: false, error: { code: 'UNSUPPORTED', message: 'Rejeu indisponible.' } } as ApiResponse);
+            } finally {
+              this.receiving.delete(op.id);
+            }
+            const row = this.s.db.get<{ outcome: string }>('SELECT outcome FROM sync_received WHERE id = ?', op.id);
+            if (!row) {
+              // Aucune transaction validée : échec (présenté) ou opération sans écriture.
+              this.s.tx(() => {
+                this.s.db.run(
+                  `INSERT INTO sync_received (id, point_seq, method, account_name, outcome, error, received_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                  op.id,
+                  op.seq,
+                  op.method,
+                  op.accountName,
+                  r.ok ? 'applied' : 'failed',
+                  r.ok ? null : JSON.stringify({ code: r.error.code, message: r.error.message }),
+                  new Date().toISOString(),
+                );
+              });
+            }
+            if (row || r.ok) received += 1;
             else receivedFailed += 1;
           }
           this.s.tx(() => {
@@ -657,6 +786,7 @@ export class SyncService {
         transactions: r.transactions,
         error: r.error ? (JSON.parse(r.error) as { code: string; message: string }) : null,
         pointSeq: r.point_seq,
+        resendable: r.state === 'local' && (reason === 'old-node' || reason === 'not-registered'),
       };
     });
     const failed = this.s.db
@@ -664,7 +794,10 @@ export class SyncService {
       .map((r) => ({ id: r.id, method: r.method, accountName: r.account_name, pointSeq: r.point_seq, error: JSON.parse(r.error) as { code: string; message: string } }));
     const applied = this.s.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM sync_received WHERE outcome = 'applied'`)?.n ?? 0;
     const last = this.stateGet('last_seq');
-    return { counts, entries, received: { applied, failed }, lastSeq: last === null ? null : Number(last) };
+    const divergences = this.s.db
+      .all<{ op_id: string; entity_id: string; local_ref: string | null; point_ref: string; detected_at: string }>('SELECT op_id, entity_id, local_ref, point_ref, detected_at FROM sync_divergences ORDER BY id')
+      .map((d) => ({ opId: d.op_id, entityId: d.entity_id, localRef: d.local_ref, pointRef: d.point_ref, detectedAt: d.detected_at }));
+    return { counts, entries, received: { applied, failed }, divergences, lastSeq: last === null ? null : Number(last) };
   }
 
   /** Jeton d'un compte émis par le point (jeton d'amorçage du premier administrateur, jamais conservé). */
@@ -683,6 +816,12 @@ export class SyncService {
   }
 
 }
+
+/** Taille maximale d'un envoi (octets JSON) et nombre d'opérations par envoi (revue M3-K-17 ; limite du point : 8 Mio). */
+const MAX_BATCH_BYTES = 4 * 1024 * 1024;
+const MAX_BATCH_OPS = 200;
+
+const UNREADABLE = Symbol('coffre illisible');
 
 interface OpRow {
   local_seq: number;

@@ -386,6 +386,18 @@ des responsables, en lecture seule.
 | capture du micro (M, à venir) | selon la demande de M | réunion (objet) quand l'identifiant de réunion est un paramètre, sinon entité du module (`moduleEntity`) | morceaux d'audio : méthode non captée (D3-2) |
 | `sync.node` (K, point 2) | — | — | **toujours permise** (K-11 (c)) ; liste courte : 27 |
 
+### K-12 — Audio, transcriptions et conservation en mode équipe (EC-52, ADR-K7)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (M consulté ; décision du propriétaire pour toute règle de partage)
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 721729f — 2026-09-29
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Pour l'état initial du point et `sync.join`, retenez-vous l'exclusion de l'audio et des transcriptions (option (a) de l'ADR-K7 : filtre de l'état initial, fichier de la coordination, tables désignées par M), ou leur réplication avec la conservation (option (b), après une décision du propriétaire sur le partage et C5), ou la limite actuelle (option (c)) ? »
+- Contexte : revue M3-K-12 ; R-31 (conservation) ; l'archive de sauvegarde copie `files/recordings/…` ; `recordings` et `meetings` non déclarés pour la réplication. Limite présentée à l'écran en attendant.
+- Options : (a), (b), (c) de l'ADR-K7.
+- Bloqué : rien dans K (la réplication C3 n'est accessible par aucun écran et le point n'a pas d'entrée empaquetée).
+- Peut continuer : tout le reste.
+
 ## ADR proposées
 
 Toutes : **choix techniques réversibles** proposés par le chantier K (nature : hypothèse technique, pas une décision du
@@ -799,6 +811,29 @@ laisser locale.
 5. **Décision simulable** (A3L-9) : une implémentation de test injectable (`setWriteAuthorizer(fn)`, réservée aux
    tests) ; la décision réelle de K la remplace au point 4.
 6. **Mode individuel** : crochet sans effet (toujours permis), comportement actuel inchangé.
+
+### ADR-K7 — Audio, transcriptions et conservation en mode équipe (proposée, relance de la mission 3, 2026-09-29 ; EC-52, M3-K-12, R-31)
+
+Statut : **proposée** ; aucune règle de partage des enregistrements n'est décidée ici (décision du propriétaire).
+
+- **Constat** (revue M3-K-12, lu dans le code) : l'état initial du point et `sync.join` copient l'archive de sauvegarde
+  complète, fichiers gérés compris (`files/recordings/…` : audio et transcriptions ; seul le dossier des sauvegardes
+  automatiques est exclu). `recordings` et `meetings` ne déclarent pas leur réplication : une conservation appliquée
+  sur un poste (R-31) ne s'applique ni au point ni aux autres postes, qui gardent leur copie.
+- **Options** :
+  - (a) **exclure** l'audio et les transcriptions (fichiers et lignes des tables d'enregistrement) de l'état initial et
+    de `sync.join` : aucune copie hors du poste qui a enregistré ; les réunions restent synchronisées sans leur audio ;
+    demande à la coordination (format de l'archive ou filtre de l'état initial, fichier de la coordination) et à M
+    (tables à exclure) ;
+  - (b) **répliquer** l'audio avec la conservation : M déclare la réplication des enregistrements, la conservation
+    devient une opération capturée et rejouée sur chaque poste et au point ; le fichier audio suit la synchronisation
+    des fichiers (C5) ; exige une règle de partage des enregistrements décidée par le propriétaire (qui voit l'audio
+    d'une réunion) ;
+  - (c) garder l'état actuel avec la limite écrite et présentée.
+- **Recommandation de K** : (a) en C3 (moindre diffusion de données personnelles : la voix), puis (b) seulement après
+  la décision du propriétaire sur le partage et C5. En attendant : limite écrite (fiche, `STATUS.md` par la
+  coordination) et **présentée** sur l'écran « Point de synchronisation » (note « Limites de la synchronisation »).
+- Demande : **K-12**.
 
 ## Journal
 
@@ -1666,3 +1701,81 @@ coffre (conteneur Linux sans trousseau : l'inscription n'est exercée que par le
   autorité.
 
 **Questions** : aucune nouvelle. Proposition LP36-4 (auteur des écritures de service) rappelée dans la tranche 1.
+
+### 2026-09-29T12:57Z — LIV-20260929-1305-K reçu (mission 3 intégrée sous réserves ; relance)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`d1f6784`). Revue `2026-09-29-moment-C-mission3-K.md` lue : réserves
+  M3-K-1 à M3-K-6, M3-K-8, M3-K-12 ; mineurs M3-K-7, M3-K-9 à M3-K-11, M3-K-15, M3-K-17 ; EC-52 (ADR audio) ; précisions
+  des méthodes de capture de M.
+
+### 2026-09-29T13:18Z — Relance de la mission 3 faite — commit `721729f`
+
+## Relance de la mission 3 (LIV-20260929-1305-K) — compte rendu — 2026-09-29
+
+**UC couverts** : UC-42 (C3 : sécurité du point, références, atomicité, présentation), UC-36 (précisions d'accès).
+
+**Fait** :
+- **M3-K-3** : compte désactivé refusé sur **toutes** les routes de compte du point (ops, état initial, inscription,
+  envoi, santé) : « Compte désactivé : accès au point refusé. » ; état lu dans l'espace du point à chaque requête ;
+  la réactivation rend l'accès. **Limite écrite** : la désactivation ne révoque pas le jeton (refus tant que le compte
+  reste désactivé ; révocation explicite pour un retrait définitif).
+- **M3-K-4** : nom de l'auteur imposé par le point (compte du jeton, lu dans `access_accounts`), aussi dans
+  l'opération distribuée.
+- **M3-K-11** : nœud de l'envoi attribué à ce compte par ce point ; horodatage lisible et du même nœud ; heure non future
+  (5 min de marge). Heures anciennes admises (limite).
+- **M3-K-1** : le point rend et distribue les **références qu'il attribue** ; chaque poste compare et enregistre l'écart
+  (`sync_divergences`, migration nouvelle `sync.0003_references` ; `sync.0002_journal` inchangée), présenté dans le
+  journal et à l'écran (« Références différentes du point »). **Limite exacte** : les références divergent encore
+  (détectées et présentées, **jamais corrigées**) ; numérotation définitive par le point : C4 (ADR-K4).
+- **M3-K-2** : ligne du journal du point écrite **dans la transaction du rejeu** (crochet du point) ; réception d'un poste
+  de même ; sans journal, pas d'objet (test de panne).
+- **M3-K-17** : envois découpés (4 Mio, 200 opérations) ; une opération trop volumineuse passe « locale »
+  (`too-large`), présentée, sans bloquer la file.
+- **M3-K-5** : `status` et `test` ne rejettent plus un coffre illisible (jeton « illisible », écran accessible) ;
+  `sync.register` **toujours permise** (titulaire d'un jeton de compte ; motif écrit ; plafond du test relevé à **31**).
+- **M3-K-6** : en équipe avec un point configuré, une écriture d'un poste non inscrit est journalisée « locale : poste non
+  inscrit » (renvoyable après inscription) ; à l'inscription du poste d'origine, **concordance** avec le dernier
+  événement de contenu du point : écritures faites après l'état initial → inscription refusée, écritures nommées.
+- **M3-K-7** : renvoi **explicite** (`sync.syncNow({ resend })`, bouton « Renvoyer ») des opérations de l'ancien nœud ou
+  du poste non inscrit.
+- **M3-K-9** : rejoindre, émettre et révoquer un jeton : **par l'API et les tests seulement** (dit à l'écran et ici) ;
+  message de `sync.register` corrigé ; `sync.join` vérifie le dossier cible **avant** de fermer l'espace ouvert (une
+  restauration avant fermeture exigerait la permission de restauration du compte ouvert).
+- **M3-K-10** : trois textes mis à jour (écritures indirectes, test de connexion, limite du contrôle local).
+- **M3-K-8** : tests des gardes K5, K8, K9/K10 (compte désactivé), K12, K13, K14, K15, K16, K19, K20, K24.
+- **M3-K-12 / EC-52** : ADR-K7 (options, recommandation (a)) ; limite présentée à l'écran ; demande **K-12**.
+- **M3-K-13** (information) : « chaque poste reçoit une copie complète de l'espace », présenté à l'écran.
+- **M3-K-15** : listes des fichiers ci-dessous (et pour la tranche 1 et les points 1 à 3) ; LP36-4 : reçue par la
+  coordination, rien à faire.
+- **Précisions (M intégré)** : `recordings.setAutoRetention` (administration, espace) ; `startCapture` (écriture,
+  objet réunion) ; `appendCapture`, `pauseCapture`, `resumeCapture`, `stopCapture`, `abortCapture`, `recoverCapture`
+  (écriture, cible par le crochet du module : `captureId` → réunion) ; `captures` (lecture, objet réunion). 271
+  méthodes, aucune sous la règle par défaut. `extensions.panels`, `panelAction` : après l'intégration de N.
+
+**Vérifié** : `npm run verify` vert (commit `721729f`, fusion de `d1f6784`) : vitest **1728 réussis**, 7 ignorés (148
+fichiers) ; Playwright **68 réussis**, 1 ignoré. `tests/integration/sync-review-m3.test.ts` (12 tests). Mutations de la
+revue rejouées puis annulées, **toutes détectées** : K3 (M3-K-3), K5, K8, K12, K13, K14, K15, K16, K19, K20, K24, **K26**
+(nom imposé), journal du point hors transaction (M3-K-2), nœud non vérifié (M3-K-11).
+
+**Fichiers modifiés** :
+- relance (`721729f`) : `src/backend/modules/access/service.ts`, `src/backend/modules/sync/index.ts`,
+  `src/backend/modules/sync/service.ts`, `src/backend/sync-server/authority.ts`, `src/backend/sync-server/server.ts`,
+  `src/core/access/catalog.ts`, `src/core/contracts/api/sync.ts`, `src/core/sync/journal.ts`,
+  `src/core/sync/protocol.ts`, `src/renderer/features/sync/SyncPage.tsx`, `tests/integration/sync-review-m3.test.ts`,
+  `tests/unit/access-precisions-mission3.test.ts`, `tests/unit/access.test.ts`, `docs/chantiers/K-collaboration.md` ;
+- tranche 1 (`51d3031`) : `src/backend/modules/access/index.ts`, `src/backend/modules/access/service.ts`,
+  `src/backend/modules/sync/index.ts`, `src/core/access/catalog.ts`, `src/core/access/index.ts`,
+  `src/core/access/service-writes.ts`, `src/core/access/targets.ts`, `tests/integration/access-service-writes.test.ts`,
+  `tests/unit/access-precisions-mission3.test.ts` ;
+- points 1 à 3 (`8c26e26`) : `src/backend/modules/access/index.ts`, `src/backend/modules/access/service.ts`,
+  `src/backend/modules/sync/index.ts`, `src/backend/modules/sync/service.ts`, `src/backend/sync-server/authority.ts`,
+  `src/backend/sync-server/main.ts`, `src/backend/sync-server/server.ts`, `src/core/access/catalog.ts`,
+  `src/core/contracts/api/sync.ts`, `src/core/sync/index.ts`, `src/core/sync/journal.ts`,
+  `src/core/sync/operations.ts`, `src/core/sync/protocol.ts`, `src/renderer/features/sync/SyncPage.tsx`,
+  `tests/e2e/sync.spec.ts`, `tests/integration/sync-replication.test.ts`, `tests/integration/sync-review-m2r2.test.ts`,
+  `tests/integration/sync.test.ts`, `tests/unit/sync.test.ts`.
+
+**Limites** : références divergentes détectées, non corrigées (C4) ; désactivation sans révocation automatique ;
+heures anciennes admises ; une personne par poste pour l'envoi ; Windows, macOS et deux PC réels non vérifiés.
+
+**Questions** : **K-12** (en attente d'une réponse).

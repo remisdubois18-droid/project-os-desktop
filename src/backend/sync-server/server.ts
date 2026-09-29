@@ -167,6 +167,12 @@ export function createSyncServer(opts: SyncServerOptions): Server {
       send(res, 403, { error: 'forbidden', message: 'Jeton refusé.' });
       return;
     }
+    // Compte désactivé : toutes les routes de compte refusées, lecture comprise (revue M3-K-3). Jamais compté comme un
+    // essai d'authentification (le jeton est valable) ; la réactivation du compte lui rend l'accès.
+    if (account && !account.active) {
+      send(res, 403, { error: 'forbidden', message: 'Compte désactivé : accès au point refusé.' });
+      return;
+    }
     const [path, query] = (req.url ?? '/').split('?') as [string, string | undefined];
     const limit = path === '/v1/ops' ? maxOpsBody : maxBody;
     const chunks: Buffer[] = [];

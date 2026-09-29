@@ -82,7 +82,9 @@ describe('catalogue des capacités déduit des méthodes (RC-03)', () => {
     for (const [m, p] of Object.entries(CAPABILITY_PRECISIONS)) expect(groups.has(p.group), m).toBe(true);
     const always = [...RULES.values()].filter((r) => r.status === 'always');
     // Liste courte et motivée : 26 au 2026-09-28 (dont `providers.transcribe` et `recordings.redeemSendConsent`, décidées par la coordination).
-    expect(always.length).toBeLessThanOrEqual(30);
+    // Plafond relevé à 31 (mission 3, revue M3-K-5) : `sync.register` s'ajoute, motif écrit dans le catalogue ; chaque
+    // méthode toujours permise a son motif (vérifié ci-dessus).
+    expect(always.length).toBeLessThanOrEqual(31);
     for (const r of always) expect(r.always!.length).toBeGreaterThan(10);
     expect(always.map((r) => r.method)).toEqual(expect.arrayContaining(['app.info', 'workspace.open', 'access.status', 'access.selectAccount']));
     expect(always.map((r) => r.method)).not.toContain('items.create');
