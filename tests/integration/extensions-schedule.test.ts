@@ -249,6 +249,21 @@ describe('lancement porté par l’appel (M3-N-5, M3-N-6)', () => {
   });
 });
 
+describe('exécution planifiée créée puis en échec (essai L4c, LN3-3)', () => {
+  it('isolation indisponible : l’exécution planifiée est tracée par elle-même, sans report en double', async () => {
+    const r = await install([scheduleGrant(60)]);
+    const g = r.extension.grants[0]!;
+    host.isolation = { ...host.isolation, available: false, reason: 'Isolation indisponible (essai).' };
+    const tick = await runScheduledTick(app, plus(g.grantedAt, 60));
+    expect(tick.started).toEqual([ID]);
+    expect(tick.skipped).toEqual([]);
+    expect(skipped()).toEqual([]);
+    expect((await runs()).map((x) => [x.trigger, x.outcome])).toEqual([['schedule', 'isolation_unavailable']]);
+    const failed = app.currentSession!.db.all<{ data: string }>("SELECT data FROM events WHERE action = 'extensions.run_failed'");
+    expect(failed.map((e) => (JSON.parse(e.data) as { trigger: string }).trigger)).toEqual(['schedule']);
+  });
+});
+
 describe('planificateur réel', () => {
   it('vérifie les échéances pendant que l’espace est ouvert, sans appel manuel', async () => {
     const r = await install([scheduleGrant(60)]);

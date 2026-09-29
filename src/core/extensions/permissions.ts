@@ -35,7 +35,7 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
     id: 'data.write',
     label: 'Proposer des écritures',
     description:
-      'Proposer, dans la portée choisie, la création d’objets (espace, projet ou type d’objet) et la modification ou le changement d’état d’objets existants (aussi un objet précis) ; chaque proposition attend la validation d’une personne. Aucune suppression.',
+      'Proposer, dans la portée choisie, la création d’objets (espace, projet ou type d’objet) et la modification ou le changement d’état d’objets existants (aussi un objet précis) ; une modification ou un changement d’état n’est proposé que sur la révision de l’objet lue par l’extension pendant l’exécution (il faut donc aussi « Lire des données » sur cet objet). Chaque proposition attend la validation d’une personne. Aucune suppression.',
     available: true,
     scoped: true,
   },

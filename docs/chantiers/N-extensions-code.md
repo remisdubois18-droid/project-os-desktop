@@ -679,7 +679,7 @@ reprises telles quelles** ; hypothèses techniques réversibles pour le reste.
   lecture suivante (le projet illisible ne rend plus rien) ; le panneau de l'accueil n'est soumis qu'à la règle de la
   méthode `extensions.panels` (N-8).
 
-### ADR-N9 — Écritures autres que la création (point 4, mission 3) — implémentée sur le contrat P3-6, corrigée (M3-N-1 à M3-N-3)
+### ADR-N9 — Écritures autres que la création (point 4, mission 3) — implémentée sur le contrat P3-6, corrigée (M3-N-1 à M3-N-3, LN3-1 à LN3-4)
 
 Pré-câblage P3-6 de la coordination (revue `revues/2026-09-29-precablage-P3-6.md`, levée sous réserves) ; écarts avec la
 première version de cette ADR adoptés tels quels (titre et champs sous `payload` ; valeurs attendues et état de départ
@@ -692,6 +692,14 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   (`peekItem`) et doit être couvert (`scopeCovers` avec l'objet) ; absent ou hors accord : réponse unique `unavailable`,
   aucun appel au noyau. Une portée « objet » est désormais permise pour `data.write` : elle ne couvre que la
   modification ou le changement d'état de cet objet, jamais une création.
+- **Révision servie exigée avant le noyau (LN3-1)** : pour `update` et `transition`, `itemId:baseRev` doit être une
+  révision **remise à l'extension pendant cette exécution** (`items.get`, `items.list`, donc lue sous `data.read`, et
+  enregistrée après la trace de la lecture) ; sinon réponse unique `unavailable`, **sans appel au noyau ni proposition
+  créée**. La création d'une proposition ne sert donc plus d'oracle sur la révision, les valeurs ou l'état d'un objet
+  que l'extension ne lit pas. La description de « Proposer des écritures » le dit (il faut aussi « Lire des données » sur
+  l'objet). **Limite écrite** : une extension qui a lu l'objet connaît sa révision et ses valeurs ; le refus du noyau
+  pour une révision périmée (lue puis changée par une personne) lui apprend seulement que l'objet a changé depuis sa
+  lecture (réponse unique, texte au journal). Une révision lue dans une exécution précédente n'est pas servie.
 - **Opération de service** : chaque proposition est créée dans `session.runServiceOperation({ kind: 'extension',
   operationId: <exécution>, accountId, accountName, label: 'Extension « nom » version' })` : source lisible
   `Proposal.sourceLabel` écrite par le courtier, jamais par le code ; `sourceKind: 'extension'`, `sourceId: null`,
@@ -706,14 +714,19 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   'extension:<id>:accord:<accord>' })` dans la même opération. **Tout** refus (noyau : état terminé, commentaire exigé,
   règle bloquante `TRANSITION_BLOCKED`, révision périmée ; contrôle d'accès du compte ; erreur imprévue) laisse la
   proposition **en attente** pour une personne (M3-N-2). Jamais `proposals.accept` ni `proposals.reject` (refusés :
-  `write_refused`).
+  `write_refused`). La vérification « révision servie » y est gardée en défense en profondeur (`not_read`, inatteignable
+  depuis LN3-1).
 - **Motif rendu au code (M3-N-1)** : `pendingReason` est un **code d'une liste fermée**, sans texte
   (`EXTENSION_PENDING_REASONS`) : `confirmation_required` (opération sensible, accord « Proposer des écritures » absent,
   extension qui relaie une IA), `not_read` (révision de base non remise pendant l'exécution), `refused` (application
   refusée). Le texte exact (« Accepté, application refusée : <code> : <texte> », « Accepté, en attente : … »,
   « Accepté, appliqué par politique. ») va au **seul journal des appels** : aucun texte du noyau ni de K n'est remis au
   code isolé (R1-N-1). Sans accord `data.apply` qui couvre l'objet (ou version sans `data.apply`, ou hors plafond) :
-  proposition en attente, sans `pendingReason`.
+  proposition en attente, sans `pendingReason`. **Répartition (LN3-4)** : une transition vers un état terminé, ou qui
+  exige un commentaire, est refusée par le noyau et rend **`refused`**, pas `confirmation_required` ; dans les deux cas
+  la proposition attend une personne. `confirmation_required` ne vient que du courtier (accord « Proposer des écritures »
+  absent, extension qui relaie une IA ; « opération sensible » n'est atteinte que par une suppression, jamais
+  proposable).
 - **Correspondance avec la liste commune** (`sensitive.ts`, test d'équivalence) : suppression → `deletion` (jamais
   proposée) ; transition vers un état terminé → `terminal_state_decision` (le noyau le décide) ; catégories confirmées :
   minimum de RC-04 et `scope_changed`. **`overwrite_both_sides` (corrigé, M3-N-3)** : la révision de base n'empêche
@@ -726,7 +739,10 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
 - **Sortie d'IA relayée (EC-53, choix réversible de la coordination sous D-08 ; proposition)** : champ de manifeste
   additif `relaysAiOutput: true` (booléen ; toute autre valeur : manifeste mal formé). Une telle extension n'obtient
   jamais `data.apply` (accord refusé, `VALIDATION`) ; l'inspection l'avertit (`ai_output_apply`) ; le courtier n'applique
-  rien pour elle (défense en profondeur, `confirmation_required`). Accorder `data.apply` à une extension qui demande
+  rien pour elle (défense en profondeur, `confirmation_required`). **À l'installation d'une version qui le déclare
+  (LN3-2)**, les accords `data.apply` en vigueur sont **retirés**, motif tracé (« version qui déclare relayer la sortie
+  d'un assistant (IA) … »), même pour une mise à jour signée par la même clé ; l'inspection l'annonce
+  (`ai_output_apply_revoked`). Accorder `data.apply` à une extension qui demande
   aussi `network.hosts` : avertissement à l'inspection (`apply_network`) et dans la fenêtre d'accord, texte proposé :
   « Cette extension demande aussi l'accès au réseau : si « Appliquer sans confirmation » lui est accordé, tout ce
   qu'elle reçoit du réseau, y compris la réponse d'un assistant (IA), pourra être appliqué sans confirmation d'une
@@ -760,6 +776,9 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
+
+### 2026-09-29T16:22Z — relance 2 de la mission 3 faite
+- Fait et vérifié : voir « Mission 3 — relance 2 — compte rendu » en fin de fiche.
 
 ### 2026-09-29T16:12Z — LIV-20260929-1615-N reçu (mission 3 intégrée sous réserves, relance 2)
 - Message reçu ; `origin/claude/cool-curie-c6snmd` = `09e08ea` fusionnée ; revue `revues/2026-09-29-levee-relance1-mission3-N.md`
@@ -1635,4 +1654,43 @@ figée, à figer à l'intégration) ; ni `main.ts`, ni `src/preload/**`, ni fich
 ### Questions ouvertes
 - EC-53 : règle plus stricte éventuelle (propriétaire). M3-N-3 : exiger aussi `data.read` en vigueur (propriétaire).
 - N-8 : `en attente d'une réponse`. Point 5 : après l'inscription d'un poste par K.
+
+## Mission 3 — relance 2 (LIV-20260929-1615-N) — compte rendu — 2026-09-29T16:22Z
+
+Base : `09e08ea` fusionnée (mission 3 intégrée, `extensions.0004_schedule` figée par la coordination). Aucune dépendance,
+aucune migration ; ni `main.ts`, ni `src/preload/**`, ni fichier d'un autre responsable modifié.
+
+### Fait
+- **LN3-1 (réserve)** : pour `update` et `transition`, `itemId:baseRev` doit avoir été remis à l'extension pendant
+  l'exécution **avant** tout appel au noyau ; sinon réponse unique `unavailable`, rien de créé. `not_read` reste en
+  défense en profondeur. Description de « Proposer des écritures » complétée ; limite écrite dans l'ADR-N9.
+- **LN3-2** : à l'installation d'une version qui déclare `relaysAiOutput` (version mise en service), accords `data.apply`
+  en vigueur retirés avec motif tracé, même signée par la même clé ; exécutions en cours arrêtées ; l'inspection
+  l'annonce (`ai_output_apply_revoked`, `granted: false`).
+- **LN3-3** : essais L3a, L3d, L3b, L3e, L4c, L6a repris ; défense du courtier pour une extension qui relaie une IA
+  exercée (accord posé en base) ; e2e du bandeau `tests/e2e/extensions-apply.spec.ts` (nouveau).
+- **LN3-4** : phrase de l'ADR-N9 sur la répartition `refused` / `confirmation_required`.
+
+### Fichiers
+- `src/backend/modules/extensions/broker.ts`, `service.ts` ; `src/core/extensions/permissions.ts` ;
+  `tests/integration/extensions-writes.test.ts` (19 essais, +4 et 4 adaptés à LN3-1), `extensions-schedule.test.ts`
+  (12, +1) ; `tests/e2e/extensions-apply.spec.ts` (nouveau) ; cette fiche.
+
+### Vérifié
+- L3a/L3d : sans lecture, 5 révisions, 3 valeurs et 2 états devinés donnent la même réponse que l'objet absent ; 10
+  appels tracés « révision de base non remise », aucun texte du noyau au journal, aucune proposition.
+- L3b/L3e : révision lue lors d'une exécution précédente, révision d'un autre objet, objet retenu par la portée de
+  lecture : non servies ; objet listé : proposition créée.
+- L4c : exécution planifiée créée puis `isolation_unavailable` : tracée par elle-même (`run_failed`, `schedule`), aucun
+  report. L6a : accord `data.apply` retiré, motif tracé, rien appliqué.
+- `npm run verify` : sortie 0 ; **1813 tests réussis, 7 ignorés** (153 fichiers, 1 ignoré) ; **72 e2e réussis, 1 ignoré**.
+- `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : 2 réussis (l'utilisateur `tester` existe sur ce poste).
+- `check-overlaps --chantier N` : 0 bloquant. Aucun dossier `/tmp/pos-host-*` restant.
+
+### Limites
+- Une révision périmée (lue puis changée par une personne) apprend à l'extension que l'objet a changé depuis sa lecture.
+- EC-53 repose sur la déclaration de l'éditeur ; règle plus stricte : décision possible du propriétaire.
+
+### En attente
+- Point 5 : après l'inscription d'un poste par K. N-8 : précisions codées par K.
 
