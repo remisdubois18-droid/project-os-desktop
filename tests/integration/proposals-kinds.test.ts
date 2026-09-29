@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Item } from '../../src/core/contracts/entities';
+import type { ServiceWriteInput } from '../../src/backend/modules/types';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { join } from 'node:path';
@@ -124,5 +125,104 @@ describe('décision des écritures de service (P3-2) pour une proposition', () =
     expect(seen).toEqual([expect.objectContaining({ action: 'propose', method: 'proposals.create', target: expect.objectContaining({ projectId, objectId: item.id, typeKey: 'action' }) })]);
     s.writeAuthorizer = null;
     expect(await app.call('proposals.list', { projectId })).toHaveLength(0);
+  });
+});
+
+describe('revue du pré-câblage P3-6', () => {
+  const operation = { kind: 'extension' as const, operationId: 'exec-7', accountId: 'compte-camille', accountName: 'Camille', label: 'Extension « essai » 1.0.0' };
+
+  it('P36-3 : aucune justification par défaut ; transition à commentaire obligatoire refusée sans note, puis acceptée avec la note', async () => {
+    const decision = await app.call('items.create', { projectId, typeKey: 'decision', title: 'Choisir l’hébergement' });
+    const p = await app.call('proposals.create', { projectId, ...src, kind: 'transition', itemId: decision.id, baseRev: decision.rev, to: 'abandonnee' });
+    await expect(app.call('proposals.accept', { id: p.id })).rejects.toMatchObject({ code: 'TRANSITION_BLOCKED' });
+    expect((await app.call('proposals.list', { projectId }))[0]!.status).toBe('pending');
+    expect((await app.call('items.get', { id: decision.id })).state).toBe(decision.state);
+    const r = await app.call('proposals.accept', { id: p.id, note: 'Hébergement mutualisé retenu ailleurs' });
+    expect(r.item.state).toBe('abandonnee');
+    const transitioned = (await app.call('history.list', { entityId: decision.id })).find((e) => e.action === 'transitioned')!;
+    expect(transitioned.correlationId).toBe(p.id);
+    expect((transitioned.data as { comment: string }).comment).toBe('Hébergement mutualisé retenu ailleurs');
+  });
+
+  it('P36-4 : sujet transmis à la décision = objet tel qu’il serait après acceptation ; nature de la proposition', async () => {
+    const withFields = await app.call('items.update', { id: item.id, rev: item.rev, fields: { priorite: 'normale', responsable: 'Camille' } });
+    const s = app.requireSession();
+    const seen: ServiceWriteInput[] = [];
+    s.writeAuthorizer = (input) => {
+      seen.push(input);
+      return { allowed: true };
+    };
+    s.runServiceOperation(operation, () =>
+      s.proposals.create({ projectId, sourceKind: 'extension', kind: 'update', itemId: item.id, baseRev: withFields.rev, payload: { fields: { priorite: 'haute' } } }),
+    );
+    const to = (await app.call('items.availableTransitions', { id: item.id })).find((t) => t.allowed)!.to;
+    s.runServiceOperation(operation, () => s.proposals.create({ projectId, sourceKind: 'extension', kind: 'transition', itemId: item.id, baseRev: withFields.rev, to }));
+    s.writeAuthorizer = null;
+    expect(seen[0]!.target).toMatchObject({ proposalKind: 'update', objectId: item.id, subject: { state: item.state, fields: expect.objectContaining({ priorite: 'haute', responsable: 'Camille' }) } });
+    expect(seen[1]!.target).toMatchObject({ proposalKind: 'transition', objectId: item.id, subject: { state: to, fields: expect.objectContaining({ priorite: 'normale', responsable: 'Camille' }) } });
+  });
+
+  it('P36-5 : application par politique tracée comme telle ; réservée aux opérations de service ; jamais pour l’IA ni vers un état terminé', async () => {
+    const s = app.requireSession();
+    const p = await app.call('proposals.create', { projectId, ...src, kind: 'update', itemId: item.id, baseRev: item.rev, payload: { title: 'Titre appliqué par politique' } });
+    // Hors opération de service : refus (aucune méthode d'API ne l'expose).
+    expect(() => s.proposals.applyByPolicy({ id: p.id, policyRef: 'Politique A' })).toThrow(/opération de service/);
+    const seen: ServiceWriteInput[] = [];
+    s.writeAuthorizer = (input) => {
+      seen.push(input);
+      return { allowed: true };
+    };
+    const r = s.runServiceOperation(operation, () => s.proposals.applyByPolicy({ id: p.id, policyRef: 'Politique A (accord data.write)' }));
+    s.writeAuthorizer = null;
+    expect(r.item.title).toBe('Titre appliqué par politique');
+    expect(r.proposal).toMatchObject({ status: 'accepted', decisionMode: 'policy', decisionRef: 'Politique A (accord data.write)', decisionOperationId: 'exec-7', decidedBy: 'Camille' });
+    expect(seen.map((i) => i.method)).toEqual(['proposals.accept', 'items.update']);
+    expect(seen.every((i) => i.operation.accountId === 'compte-camille')).toBe(true);
+    const applied = (await app.call('history.list', { entityId: p.id })).find((e) => e.action === 'policy_applied')!;
+    expect(applied.data).toMatchObject({ mode: 'policy', policy: 'Politique A (accord data.write)', operationId: 'exec-7', account: { id: 'compte-camille', name: 'Camille' } });
+    expect((await app.call('history.list', { entityId: item.id })).some((e) => e.action === 'updated' && e.correlationId === p.id)).toBe(true);
+    // Validation humaine : mode « human ».
+    const current = await app.call('items.get', { id: item.id });
+    const q = await app.call('proposals.create', { projectId, ...src, kind: 'update', itemId: item.id, baseRev: current.rev, payload: { title: 'Titre validé' } });
+    expect((await app.call('proposals.accept', { id: q.id })).proposal).toMatchObject({ decisionMode: 'human', decisionRef: null, decisionOperationId: null });
+    // IA : jamais par politique.
+    const ai = await app.call('proposals.create', { projectId, sourceKind: 'ai', targetTypeKey: 'action', payload: { title: 'Proposée par un assistant' } });
+    expect(() => s.runServiceOperation(operation, () => s.proposals.applyByPolicy({ id: ai.id, policyRef: 'Politique A' }))).toThrow(/assistant/);
+    // État terminé : toujours confirmé par une personne.
+    const decision = await app.call('items.create', { projectId, typeKey: 'decision', title: 'Choisir' });
+    const toDone = await app.call('proposals.create', { projectId, ...src, kind: 'transition', itemId: decision.id, baseRev: decision.rev, to: 'prise' });
+    expect(() => s.runServiceOperation(operation, () => s.proposals.applyByPolicy({ id: toDone.id, policyRef: 'Politique A' }))).toThrow(/Décision arrivant dans un état terminé/);
+    expect((await app.call('proposals.list', { projectId })).filter((x) => x.status === 'pending').map((x) => x.id).sort()).toEqual([ai.id, toDone.id].sort());
+  });
+
+  it('P36-6 et P36-7 : champ calculé refusé à la proposition ; titre modifiable seulement s’il est proposé ; espaces ignorés', async () => {
+    await expect(
+      app.call('proposals.create', { projectId, ...src, kind: 'update', itemId: item.id, baseRev: item.rev, payload: { fields: { duree: 3 } } }),
+    ).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('champ calculé') });
+    const p = await app.call('proposals.create', { projectId, ...src, kind: 'update', itemId: item.id, baseRev: item.rev, payload: { fields: { priorite: 'haute' } } });
+    await expect(app.call('proposals.accept', { id: p.id, overrides: { title: 'Autre titre' } })).rejects.toMatchObject({ code: 'VALIDATION' });
+    const withTitle = await app.call('proposals.create', { projectId: projectId, ...src, kind: 'update', itemId: item.id, baseRev: item.rev, payload: { title: 'Titre proposé' } });
+    const r = await app.call('proposals.accept', { id: withTitle.id, overrides: { title: '  Titre proposé  ' } });
+    const accepted = (await app.call('history.list', { entityId: withTitle.id })).find((e) => e.action === 'accepted')!;
+    expect(r.item.title).toBe('Titre proposé');
+    expect((accepted.data as { modified: boolean }).modified).toBe(false);
+  });
+
+  it('P36-11 : source lisible prise de l’opération de service, jamais d’un paramètre', async () => {
+    const s = app.requireSession();
+    const p = s.runServiceOperation(operation, () => s.proposals.create({ projectId, sourceKind: 'extension', targetTypeKey: 'action', payload: { title: 'Depuis une extension' } }));
+    expect(p.sourceLabel).toBe('Extension « essai » 1.0.0');
+    const direct = await app.call('proposals.create', { projectId, ...src, targetTypeKey: 'action', payload: { title: 'Directe' } });
+    expect(direct.sourceLabel).toBeNull();
+    const forged = await app.invoke('proposals.create', { projectId, ...src, targetTypeKey: 'action', payload: { title: 'X' }, sourceLabel: 'Extension officielle' });
+    expect(forged.ok).toBe(false);
+  });
+
+  it('P36-9 et P36-12 : erreur de contrat qui nomme le champ ; projet clos refusé à la proposition', async () => {
+    const bad = await app.invoke('proposals.create', { projectId, ...src, kind: 'transition', itemId: item.id, baseRev: item.rev });
+    expect(bad.ok).toBe(false);
+    expect(JSON.stringify(!bad.ok && bad.error)).toContain('to');
+    app.requireSession().db.run("UPDATE projects SET status = 'closed' WHERE id = ?", projectId);
+    await expect(app.call('proposals.create', { projectId, ...src, kind: 'update', itemId: item.id, baseRev: item.rev, payload: { title: 'Y' } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 });

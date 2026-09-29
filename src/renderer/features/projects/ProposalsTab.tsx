@@ -1,21 +1,25 @@
 /**
  * Onglet « Propositions » d'un projet (pré-câblage P3-6, D-08) : toutes les propositions du projet, validées par une
- * personne. Création : titre et valeurs proposés ; modification : avant et après pour le titre et chaque champ modifié ;
- * transition : état de départ et état visé. Une proposition **périmée** (l'objet a changé depuis) ne s'accepte pas : elle
- * se rejette. Les propositions d'une réunion ou d'un assistant se valident dans leur écran (alertes propres).
+ * personne. Création : titre et valeurs proposés ; modification : avant et après pour le titre et chaque champ modifié
+ * (et valeur actuelle si l'objet a changé depuis) ; transition : état de départ et état visé, note exigée si le
+ * workflow demande un commentaire. Une proposition **périmée** (l'objet a changé depuis) ne s'accepte pas : elle se
+ * rejette. Les propositions de création d'une réunion ou d'un assistant se valident dans leur écran (alertes propres).
+ * Une proposition appliquée par une politique (RC-01, RC-04) est présentée comme telle, jamais comme une validation
+ * humaine (revue P3-6).
  */
 import { useState } from 'react';
-import type { FieldValue, Proposal } from '../../../core/contracts/entities';
+import type { FieldValue, Item, Proposal } from '../../../core/contracts/entities';
+import type { FieldDef } from '../../../core/contracts/method';
 import { displayValue } from '../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
-import { call } from '../../api/client';
+import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { PROPOSAL_SOURCE_LABELS } from './history-text';
 
-/** Sources dont les propositions se valident dans un écran dédié (alertes de doublon, contexte de la source). */
+/** Sources dont les propositions de **création** se valident dans un écran dédié (alertes de doublon, contexte). */
 const OWN_SCREEN: Record<string, string> = {
   meeting: 'À valider dans l’écran de la réunion.',
   ai: 'À valider dans l’onglet « Assistants ».',
@@ -26,31 +30,49 @@ function stateLabel(ctx: ProjectContext, typeKey: string, state: string | null |
   return findWorkflow(ctx.method.definition, typeKey)?.states.find((s) => s.key === state)?.label ?? state;
 }
 
-function Details({ p, ctx }: { p: Proposal; ctx: ProjectContext }) {
+function itemLabel(item: Item | undefined, fallback: string): string {
+  return item ? `${item.ref} « ${item.title} »` : `« ${fallback} »`;
+}
+
+/** Valeur lisible : libellé d'option, date jj/mm/aaaa, objet référencé par sa référence et son titre. */
+function fieldText(ctx: ProjectContext, def: FieldDef | undefined, v: FieldValue | undefined): string {
+  if (def?.type === 'reference' && typeof v === 'string' && v) {
+    const ref = ctx.items.find((i) => i.id === v);
+    return ref ? `${ref.ref} « ${ref.title} »` : v;
+  }
+  return displayValue(def, v) || '(vide)';
+}
+
+function Details({ p, ctx, target }: { p: Proposal; ctx: ProjectContext; target: Item | undefined }) {
   const type = findType(ctx.method.definition, p.targetTypeKey);
-  const label = (key: string) => type?.fields.find((f) => f.key === key)?.label ?? key;
-  const value = (key: string, v: FieldValue | undefined) => displayValue(type?.fields.find((f) => f.key === key), v) || '(vide)';
-  const target = p.targetItemId ? ctx.items.find((i) => i.id === p.targetItemId) : undefined;
+  const def = (key: string) => type?.fields.find((f) => f.key === key);
+  const label = (key: string) => def(key)?.label ?? key;
   if (p.kind === 'transition') {
     return (
       <p className="small" data-testid="proposal-transition">
-        Changement d’état de {target ? `${target.ref} « ${target.title} »` : `« ${p.payload.title} »`} :{' '}
-        <strong>{stateLabel(ctx, p.targetTypeKey, p.expected?.state)}</strong> → <strong>{stateLabel(ctx, p.targetTypeKey, p.toState)}</strong>
+        Changement d’état de {itemLabel(target, p.payload.title)} : <strong>{stateLabel(ctx, p.targetTypeKey, p.expected?.state)}</strong> →{' '}
+        <strong>{stateLabel(ctx, p.targetTypeKey, p.toState)}</strong>
+        {p.stale && target && <> (état actuel : {stateLabel(ctx, p.targetTypeKey, target.state)})</>}
       </p>
     );
   }
   if (p.kind === 'update') {
-    const rows: { key: string; name: string; before: string; after: string }[] = [];
-    if (p.expected?.title !== undefined) rows.push({ key: 'title', name: 'Titre', before: p.expected.title, after: p.payload.title });
-    for (const [k, after] of Object.entries(p.payload.fields)) rows.push({ key: k, name: label(k), before: value(k, p.expected?.fields?.[k]), after: value(k, after) });
+    // Proposition périmée : la valeur actuelle est montrée à côté de la valeur attendue (écart visible, ADR-N9).
+    const showCurrent = p.stale && !!target;
+    const rows: { key: string; name: string; before: string; current: string; after: string }[] = [];
+    if (p.expected?.title !== undefined) rows.push({ key: 'title', name: 'Titre', before: p.expected.title, current: target?.title ?? '', after: p.payload.title });
+    for (const [k, after] of Object.entries(p.payload.fields)) {
+      rows.push({ key: k, name: label(k), before: fieldText(ctx, def(k), p.expected?.fields?.[k]), current: fieldText(ctx, def(k), target?.fields[k]), after: fieldText(ctx, def(k), after) });
+    }
     return (
       <>
-        <p className="small">Modification de {target ? `${target.ref} « ${target.title} »` : `« ${p.payload.title} »`}</p>
+        <p className="small">Modification de {itemLabel(target, p.payload.title)}</p>
         <table className="table" data-testid="proposal-changes">
           <thead>
             <tr>
               <th scope="col">Champ</th>
               <th scope="col">Avant</th>
+              {showCurrent && <th scope="col">Actuel</th>}
               <th scope="col">Après</th>
             </tr>
           </thead>
@@ -59,6 +81,7 @@ function Details({ p, ctx }: { p: Proposal; ctx: ProjectContext }) {
               <tr key={r.key}>
                 <td>{r.name}</td>
                 <td>{r.before}</td>
+                {showCurrent && <td>{r.current}</td>}
                 <td>{r.after}</td>
               </tr>
             ))}
@@ -77,7 +100,7 @@ function Details({ p, ctx }: { p: Proposal; ctx: ProjectContext }) {
         <ul className="small">
           {fields.map(([k, v]) => (
             <li key={k}>
-              {label(k)} : {value(k, v)}
+              {label(k)} : {fieldText(ctx, def(k), v)}
             </li>
           ))}
         </ul>
@@ -86,10 +109,18 @@ function Details({ p, ctx }: { p: Proposal; ctx: ProjectContext }) {
   );
 }
 
+/** Transition proposée telle que le workflow la voit maintenant (permise, note exigée, raisons d'un blocage). */
+function useTransitionCheck(p: Proposal) {
+  const pending = p.kind === 'transition' && p.status === 'pending' && !p.stale && !!p.targetItemId;
+  const options = useQuery(() => (pending ? call('items.availableTransitions', { id: p.targetItemId! }) : Promise.resolve([])), [p.id, p.targetItemId, pending]);
+  return pending ? options.data?.find((o) => o.to === p.toState) : undefined;
+}
+
 function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onDone: () => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const check = useTransitionCheck(p);
   const act = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true);
     try {
@@ -97,46 +128,78 @@ function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onD
       toast.success(done);
       onDone();
     } catch (e) {
-      toast.error('Action impossible', [String((e as Error).message)]);
+      const lines = [String((e as Error).message)];
+      if (e instanceof ApiError) lines.push(...e.issues.map((i) => i.message), ...e.reasons);
+      toast.error('Action impossible', lines);
     } finally {
       setBusy(false);
     }
   };
-  const own = OWN_SCREEN[p.sourceKind];
+  const target = p.targetItemId ? ctx.items.find((i) => i.id === p.targetItemId) : undefined;
+  const heading = p.kind === 'create' ? p.payload.title : itemLabel(target, p.payload.title);
+  const own = p.kind === 'create' ? OWN_SCREEN[p.sourceKind] : undefined;
   const editable = ctx.project.status === 'active';
+  const noteRequired = !!check?.commentRequired;
+  const blocked = check && !check.allowed ? check.reasons : [];
   return (
     <li className="cockpit-entry" data-testid="proposal" data-kind={p.kind}>
       <div>
-        <strong>{p.payload.title}</strong>{' '}
-        <Badge>{PROPOSAL_SOURCE_LABELS[p.sourceKind] ?? p.sourceKind}</Badge>{' '}
-        {p.stale && (
-          <Badge tone="warning" title="L’objet a changé depuis la proposition : elle ne peut plus être acceptée.">
-            Périmée
-          </Badge>
-        )}
+        <strong>{heading}</strong> <Badge>{PROPOSAL_SOURCE_LABELS[p.sourceKind] ?? p.sourceKind}</Badge>{' '}
+        {p.stale && <Badge tone="warning">Périmée</Badge>}
       </div>
-      <Details p={p} ctx={ctx} />
+      {p.stale && p.status === 'pending' && (
+        <p className="small" role="note">
+          L’objet a changé depuis la proposition : elle ne peut plus être acceptée. Rejetez-la ; une nouvelle proposition peut être faite.
+        </p>
+      )}
+      <Details p={p} ctx={ctx} target={target} />
+      {p.sourceLabel && <p className="small">Source : {p.sourceLabel}</p>}
       {p.sourceExcerpt && <p className="small muted">Extrait : « {p.sourceExcerpt} »</p>}
       <p className="small muted">
         Proposée par {p.createdBy} le {formatDateTime(p.createdAt)}
       </p>
       {p.status === 'pending' && own && <p className="small muted">{own}</p>}
+      {blocked.length > 0 && (
+        <p className="small" data-testid="proposal-blocked">
+          Changement d’état actuellement bloqué : {blocked.join(' ; ')}
+        </p>
+      )}
       {p.status === 'pending' && !own && editable && (
         <div className="input-row">
-          <input aria-label="Note de décision" placeholder="Note (facultative)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <input
+            aria-label={`Note de décision — ${heading}`}
+            placeholder={noteRequired ? 'Note obligatoire (commentaire exigé par le workflow)' : 'Note (facultative)'}
+            required={noteRequired}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
           {!p.stale && (
-            <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => call('proposals.accept', { id: p.id, ...(note.trim() ? { note: note.trim() } : {}) }), 'Proposition acceptée')}>
+            <Button
+              size="sm"
+              variant="primary"
+              aria-label={`Accepter la proposition — ${heading}`}
+              disabled={busy || (noteRequired && !note.trim())}
+              onClick={() => void act(() => call('proposals.accept', { id: p.id, ...(note.trim() ? { note: note.trim() } : {}) }), 'Proposition acceptée')}
+            >
               Accepter
             </Button>
           )}
-          <Button size="sm" disabled={busy} onClick={() => void act(() => call('proposals.reject', { id: p.id, ...(note.trim() ? { note: note.trim() } : {}) }), 'Proposition rejetée')}>
+          <Button
+            size="sm"
+            aria-label={`Rejeter la proposition — ${heading}`}
+            disabled={busy}
+            onClick={() => void act(() => call('proposals.reject', { id: p.id, ...(note.trim() ? { note: note.trim() } : {}) }), 'Proposition rejetée')}
+          >
             Rejeter
           </Button>
         </div>
       )}
       {p.status !== 'pending' && (
         <p className="small muted">
-          {p.status === 'accepted' ? 'Acceptée' : 'Rejetée'} par {p.decidedBy} le {p.decidedAt ? formatDateTime(p.decidedAt) : ''}
+          {p.decisionMode === 'policy'
+            ? `Appliquée par la politique « ${p.decisionRef ?? ''} » (compte ${p.decidedBy ?? ''})`
+            : `${p.status === 'accepted' ? 'Acceptée' : 'Rejetée'} par ${p.decidedBy ?? ''}`}{' '}
+          le {p.decidedAt ? formatDateTime(p.decidedAt) : ''}
           {p.decisionNote ? ` — « ${p.decisionNote} »` : ''}
         </p>
       )}

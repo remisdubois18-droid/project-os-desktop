@@ -2,7 +2,8 @@
  * Pré-câblage P3-6 (D-08, D2-8) — onglet « Propositions » d'un projet, dans l'application assemblée : une proposition
  * de modification (avant et après) et une proposition de transition (état de départ et état visé) faites au nom d'une
  * extension sont validées par une personne ; une proposition périmée (objet changé depuis) ne s'accepte pas et se
- * rejette ; une proposition de réunion renvoie à l'écran de la réunion.
+ * rejette ; une transition à commentaire obligatoire exige une note (revue P3-6, P36-3) ; une proposition de création
+ * d'une réunion renvoie à l'écran de la réunion.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -44,31 +45,49 @@ test('propositions de modification et de transition validées dans l’onglet «
     const src = { projectId: project.id, sourceKind: 'extension', sourceExcerpt: 'Extension « essai » 1.0.0' };
     await api(page, 'proposals.create', { ...src, kind: 'update', itemId: a.id, baseRev: a.rev, payload: { title: 'Recenser et prioriser les besoins', fields: { priorite: 'haute' } } });
     await api(page, 'proposals.create', { ...src, kind: 'transition', itemId: b.id, baseRev: b.rev, to });
+    const d = await api<ItemLike>(page, 'items.create', { projectId: project.id, typeKey: 'decision', title: 'Choisir l’hébergement' });
+    await api(page, 'proposals.create', { ...src, kind: 'transition', itemId: d.id, baseRev: d.rev, to: 'abandonnee' });
+    await api(page, 'proposals.create', { projectId: project.id, sourceKind: 'meeting', targetTypeKey: 'action', payload: { title: 'Action notée en réunion' } });
 
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
     await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
     await page.getByRole('tab', { name: 'Propositions', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Propositions à valider (2)' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Propositions à valider (4)' })).toBeVisible();
+
+    // Proposition de création d'une réunion : validée dans l'écran de la réunion, aucune action ici.
+    const meeting = page.locator('[data-testid="proposal"]', { hasText: 'Action notée en réunion' });
+    await expect(meeting.getByText('À valider dans l’écran de la réunion.')).toBeVisible();
+    await expect(meeting.getByRole('button')).toHaveCount(0);
+
+    // Transition à commentaire obligatoire : « Accepter » reste inactif sans note, puis la note devient le commentaire.
+    const abandon = page.locator('[data-testid="proposal"][data-kind="transition"]', { hasText: 'Choisir l’hébergement' });
+    await expect(abandon.getByRole('button', { name: /Accepter/ })).toBeDisabled();
+    await abandon.getByLabel(/Note de décision/).fill('Hébergement retenu ailleurs');
+    await abandon.getByRole('button', { name: /Accepter/ }).click();
+    await expect(page.getByText('Proposition acceptée')).toBeVisible();
+    expect((await api<ItemLike>(page, 'items.get', { id: d.id })).state).toBe('abandonnee');
+    await expect(page.getByRole('heading', { name: 'Propositions à valider (3)' })).toBeVisible();
 
     // Modification : avant et après, puis acceptation.
     const update = page.locator('[data-testid="proposal"][data-kind="update"]');
     const changes = update.getByTestId('proposal-changes');
     await expect(changes.getByRole('row', { name: /Titre Recenser les besoins Recenser et prioriser les besoins/ })).toBeVisible();
     await expect(changes.getByRole('row', { name: /Priorité Normale Haute/ })).toBeVisible();
-    await update.getByRole('button', { name: 'Accepter' }).click();
-    await expect(page.getByText('Proposition acceptée')).toBeVisible();
+    await update.getByRole('button', { name: /Accepter/ }).click();
+    await expect(page.getByRole('heading', { name: 'Propositions à valider (2)' })).toBeVisible();
     expect((await api<ItemLike>(page, 'items.get', { id: a.id })).title).toBe('Recenser et prioriser les besoins');
 
     // Transition devenue périmée : l'objet change avant la validation.
     const current = await api<ItemLike>(page, 'items.get', { id: b.id });
     await api(page, 'items.update', { id: b.id, rev: current.rev, title: 'Rédiger le cahier des charges (v2)' });
-    const transition = page.locator('[data-testid="proposal"][data-kind="transition"]');
+    const transition = page.locator('[data-testid="proposal"][data-kind="transition"]', { hasText: 'Rédiger le cahier des charges' });
     await expect(transition.getByTestId('proposal-transition')).toContainText('→');
     await expect(transition.getByText('Périmée')).toBeVisible();
-    await expect(transition.getByRole('button', { name: 'Accepter' })).toHaveCount(0);
-    await transition.getByLabel('Note de décision').fill('Objet modifié depuis');
-    await transition.getByRole('button', { name: 'Rejeter' }).click();
-    await expect(page.getByRole('heading', { name: 'Propositions à valider (0)' })).toBeVisible();
+    await expect(transition.getByRole('button', { name: /Accepter/ })).toHaveCount(0);
+    await expect(transition.getByText(/L’objet a changé depuis la proposition/)).toBeVisible();
+    await transition.getByLabel(/Note de décision/).fill('Objet modifié depuis');
+    await transition.getByRole('button', { name: /Rejeter/ }).click();
+    await expect(page.getByRole('heading', { name: 'Propositions à valider (1)' })).toBeVisible();
     await expect(page.getByText(/Rejetée par Camille Test .* — « Objet modifié depuis »/)).toBeVisible();
     expect((await api<ItemLike>(page, 'items.get', { id: b.id })).state).toBe(b.state);
   } finally {

@@ -10,6 +10,7 @@ export const ACTION_LABELS: Record<string, string> = {
   deleted: 'suppression',
   restored: 'restauration',
   accepted: 'proposition acceptée',
+  policy_applied: 'proposition appliquée par une politique',
   rejected: 'proposition rejetée',
   migrated: 'migration de méthode',
   migration_reverted: 'annulation de migration',

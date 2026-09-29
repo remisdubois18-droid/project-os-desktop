@@ -267,4 +267,16 @@ export const coreMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'core.0008_proposal_decision',
+    description: 'Mode de décision d’une proposition (personne ou politique) et source lisible écrite par le module appelant (revue P3-6)',
+    up(db) {
+      db.exec(`
+        ALTER TABLE proposals ADD COLUMN decision_mode TEXT NOT NULL DEFAULT 'human' CHECK (decision_mode IN ('human', 'policy'));
+        ALTER TABLE proposals ADD COLUMN decision_ref TEXT;
+        ALTER TABLE proposals ADD COLUMN decision_operation TEXT;
+        ALTER TABLE proposals ADD COLUMN source_label TEXT;
+      `);
+    },
+  },
 ];
