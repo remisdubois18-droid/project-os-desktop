@@ -1224,3 +1224,34 @@ ici. **Questions** : EC-51 (coordination).
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `95d065a`) ; revue lue :
   `docs/chantiers/controle/revues/2026-09-29-levee-relance3-mission3-L.md`.
 
+
+### 2026-09-30T00:10Z — Relance 4 de la mission 3 : compte rendu
+
+**Commit `3a1bd85`** (tests, fixture, fiche), compte rendu ensuite. Aucun code du produit modifié, aucune migration,
+dépendances inchangées ; matrice identique à sa régénération.
+- **LL4-1** : nouvelle référence de temps **qui alloue** (`tests/fixtures/formats/timing-alloc.ts` : 100 000 petits objets
+  construits, sérialisés puis relus ; aucun import du produit ; nominal 75 ms au repos), mesurée **dans le processus
+  enfant de `-8`, juste avant et juste après la bombe** (maximum gardé). Borne = 15 s × le plus grand des deux
+  ralentissements (processus enfant ; référence FNV du processus de l'essai). Mesures ici : au repos, facteurs 1,00 à
+  1,13 (bombes de 1,0 à 3,7 s) ; charge 12 à 16 (12 processus d'allocation sur 4 cœurs), facteurs 3,56 à 5,12, bornes
+  de 58,7 à 76,9 s, bombes de 3,9 à **15,9 s** (pptx 20, qui aurait échoué contre l'ancienne borne de 15 s) : vert.
+- **LL4-2** : phrase « sans le plan, plus de 880 Mo » corrigée (en-tête de `-8` et relance 3 de cette fiche) ; tas maximum
+  relevé mis à jour (234 Mo).
+- **LL4-4** : test LL3-5 complété : `Extension="XML"` et deux `Default` (le premier fait foi, dans les deux ordres).
+  Mutations rejouées : ML12 (dernier `Default` gardé) et ML13 (casse respectée) **détectées**.
+- **LL4-5** : le processus enfant supprime son dossier `bombe-*` ; `TMPDIR`/`TMP`/`TEMP` pointés sur le dossier de l'essai
+  (supprimé en fin d'essai). Après le `verify` complet : 0 dossier `bombe-*` dans `/tmp`.
+
+**Fichiers** : `tests/fixtures/formats/timing-alloc.ts` (nouveau),
+`tests/unit/{formats-robustesse-8,formats-mission3-relance2}.test.ts`, cette fiche.
+
+**Vérifié** : `npm run formats:matrice` (aucune différence) ; `npm run verify` : sortie 0, frontières conformes, « aucun
+chevauchement trouvé », 155 fichiers (1 ignoré), **1 841 tests** (7 ignorés), e2e **72** (1 ignoré).
+
+**Limites** : la référence qui alloue suppose que la charge touche autant ce travail que la bombe (vérifié ici sous une
+charge d'allocation : elle la surestime, de 3,6 à 5,1 contre environ 4 pour la bombe ; non vérifié sous une charge
+d'entrées-sorties) ; en conséquence, sous charge, la borne élargie ne détecte plus un ralentissement modéré du produit
+(la détection du retrait du plan repose sur le manque de mémoire et le délai de 120 s, inchangés ; mutations du plan non
+rejouées dans cette relance). Les autres essais (`-7`, bombe de texte de `-8`) gardent la référence FNV. LL4-3, LL4-6 :
+information, non traités. LL3-8, noms `_pos.…` : recette Windows ; conversion LibreOffice non vérifiable ici.
+**Questions** : EC-51 (coordination).
