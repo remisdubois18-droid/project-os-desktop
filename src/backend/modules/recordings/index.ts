@@ -14,6 +14,11 @@ import { RecordingService, resolveRecordingsAccessTarget } from './service';
 type Call = ConstructorParameters<typeof RecordingService>[1];
 type Media = ConstructorParameters<typeof RecordingService>[2];
 const service = (s: WorkspaceSession, call: Call, media: Media) => s.service('recordings', (x) => new RecordingService(x, call, media));
+/**
+ * Accès au micro reçu par `createHandlers` (une application par processus) : à l'ouverture d'un espace, l'armement d'une
+ * capture restée ouverte par la session précédente est retiré aussitôt (M3-M-3), sans attendre son expiration.
+ */
+let openingMedia: Media = null;
 
 export const recordingsModule: BackendModule = {
   id: 'recordings',
@@ -23,7 +28,7 @@ export const recordingsModule: BackendModule = {
   // Conservation automatique (R-31) : seulement les règles activées par le responsable ; une erreur n'empêche jamais
   // l'ouverture de l'espace (elle est tracée). Service à part, sans appel imbriqué (aucun envoi ici).
   onSessionOpen: (session) => {
-    const svc = new RecordingService(session, () => Promise.reject(new Error('Aucun appel imbriqué à l’ouverture.')));
+    const svc = new RecordingService(session, () => Promise.reject(new Error('Aucun appel imbriqué à l’ouverture.')), openingMedia);
     try {
       svc.markInterruptedCaptures();
       svc.applyAutomaticRetention();
@@ -40,6 +45,7 @@ export const recordingsModule: BackendModule = {
   createHandlers: (ctx): Handlers<keyof RecordingsApi & string> => {
     // Appels imbriqués par le dispatcher (contrôles compris) : jamais le service d'un autre module (D2-6, D2-7).
     const call: Call = (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<never>)(method, params);
+    openingMedia = ctx.media;
     const svc = () => service(ctx.requireSession(), call, ctx.media);
     return {
       'recordings.settings': () => svc().settings(),
