@@ -13,10 +13,8 @@ export function dateOf(def: MethodDefinition, item: Item, ...roles: RoleKey[]): 
   return roleDate(findType(def, item.typeKey), item.fields, ...roles);
 }
 
-export function refNumber(ref: string): number {
-  const n = Number(ref.split('-').pop());
-  return Number.isFinite(n) ? n : 0;
-}
+/** Numéro d'une référence : règle unique du noyau (`src/core/domain/view-table.ts`). */
+export { refNumber } from '../../../../core/domain/view-table';
 
 const PALETTE = ['#2563eb', '#7c3aed', '#0d9488', '#c2410c', '#be185d', '#4d7c0f'];
 export function typeColor(def: MethodDefinition, typeKey: string): string {

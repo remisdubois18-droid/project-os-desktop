@@ -20,6 +20,8 @@ import { CalendarView } from './views/CalendarView';
 import { KanbanView } from './views/KanbanView';
 import { ListView } from './views/ListView';
 import { TimelineView } from './views/TimelineView';
+import { ViewActions } from './views/view-actions';
+import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
 
 function renderView(view: ViewDef, ctx: ProjectContext) {
   switch (view.kind) {
@@ -152,6 +154,11 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
       <TabGroups label="Rubriques du projet" groups={groups} active={active} onChange={setTab} />
       <div className="tab-panel" role="tabpanel">
         {active === 'cockpit' && <CockpitView ctx={ctx} />}
+        {activeView && activeView.kind !== 'list' && (
+          <div className="view-toolbar">
+            <ViewActions view={activeView} ctx={ctx} options={DEFAULT_VIEW_TABLE_OPTIONS} />
+          </div>
+        )}
         {activeView && renderView(activeView, ctx)}
         {activeModuleTab && activeModuleTab.render(ctx)}
         {active === 'sheet' && <ProjectSheet key={`${project.id}:${project.rev}`} project={project} method={ctx.method} ctx={ctx} />}
