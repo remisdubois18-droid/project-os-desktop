@@ -20,16 +20,8 @@ export function useModuleColumnValues(ctx: ProjectContext, columns: readonly str
   );
 }
 
-/** Tri : valeurs absentes en dernier ; nombres comparés entre eux, textes selon l'ordre du français. */
-export function compareCells(a: ModuleCell | undefined, b: ModuleCell | undefined): number {
-  const va = a?.sort ?? null;
-  const vb = b?.sort ?? null;
-  if (va === vb) return 0;
-  if (va === null) return 1;
-  if (vb === null) return -1;
-  if (typeof va === 'number' && typeof vb === 'number') return va - vb;
-  return String(va).localeCompare(String(vb), 'fr', { numeric: true });
-}
+/** Tri des valeurs calculées : règle unique du noyau (`src/core/domain/view-table.ts`). */
+export { compareCells } from '../../../../core/domain/view-table';
 
 /** Valeur calculée : texte, couleur de la méthode (pastille), signal et explication en infobulle. */
 export function ModuleCellView({ cell, column }: { cell: ModuleCell | undefined; column: string }) {
