@@ -20,17 +20,49 @@ const service = (s: WorkspaceSession, call: Call, media: Media) => s.service('re
  */
 let openingMedia: Media = null;
 
+/**
+ * Données propres au poste (EC-52, REP-20260929-1545-K-12, choix réversible) : aucune donnée de voix ni de texte issu de
+ * la voix ne quitte le poste par la synchronisation (enregistrements, captures, transcriptions, extractions, fichiers
+ * `files/recordings`). Les accords (`recording_consents`) et les réglages de conservation (`recording_settings`,
+ * `recording_retention_runs`) restent aussi sur le poste : ils portent sur l'audio présent sur ce poste seulement
+ * (un accord répliqué sans son audio laisserait croire à un autre poste qu'il peut enregistrer ou conserver ; une règle
+ * répliquée supprimerait selon des dates que l'autre poste ne tient pas), et les accords nomment des personnes (R-31 :
+ * rien n'est envoyé par défaut). Toutes les méthodes restent non captées.
+ */
+export const RECORDINGS_STATION_TABLES = [
+  'recording_settings',
+  'recording_consents',
+  'recordings',
+  'recording_transcripts',
+  'recording_extractions',
+  'recording_retention_runs',
+  'recording_captures',
+] as const;
+
 export const recordingsModule: BackendModule = {
   id: 'recordings',
   migrations: recordingsMigrations,
+  replication: { stationTables: RECORDINGS_STATION_TABLES, stationFileDirs: ['recordings'], uncapturedMethods: ['recordings.*'] },
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM recordings WHERE project_id = ? LIMIT 1', projectId),
   resolveAccessTarget: resolveRecordingsAccessTarget,
   // Conservation automatique (R-31) : seulement les règles activées par le responsable ; une erreur n'empêche jamais
   // l'ouverture de l'espace (elle est tracée). Service à part, sans appel imbriqué (aucun envoi ici).
   onSessionOpen: (session) => {
     const svc = new RecordingService(session, () => Promise.reject(new Error('Aucun appel imbriqué à l’ouverture.')), openingMedia);
+    // Deux étapes indépendantes (LM3-7) : un échec des captures n'empêche pas la conservation automatique, et
+    // inversement ; chacun est tracé sous son entité.
     try {
       svc.markInterruptedCaptures();
+    } catch (e) {
+      try {
+        session.tx(() =>
+          session.record({ projectId: null, entityKind: 'recording_capture', entityId: 'ouverture', action: 'open_failed', data: { ref: 'Enregistrement', summary: `Captures interrompues non traitées à l’ouverture : ${e instanceof Error ? e.message : String(e)}` } }),
+        );
+      } catch {
+        /* espace illisible : l'ouverture elle-même le signalera */
+      }
+    }
+    try {
       svc.applyAutomaticRetention();
     } catch (e) {
       try {

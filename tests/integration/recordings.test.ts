@@ -17,6 +17,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { PosError } from '../../src/core/contracts/errors';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { resolveRecordingsAccessTarget } from '../../src/backend/modules/recordings/service';
 import { ZipReader } from '../../src/backend/util/zip';
 import { DEFAULT_REPLY, DEFAULT_TRANSCRIPT, startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
@@ -1356,6 +1358,123 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     expect(await pending).toMatchObject({ code: 'VALIDATION' });
     expect((await events('discarded')).length).toBe(before + 1);
     expect((await app.call('recordings.meeting', { meetingId })).recordings).toEqual([]);
+  });
+
+  const recordingFiles = () => {
+    const dir = join(wsDir, 'files', 'recordings', meetingId);
+    return existsSync(dir) ? readdirSync(dir) : [];
+  };
+
+  it('LM3-1 (N12) : « conserver » lancé en même temps qu’un retrait : rien n’est conservé, trace, fichier retiré', async () => {
+    await granted();
+    const c = await app.call('recordings.startCapture', { meetingId, mimeType: 'audio/webm' });
+    // Partiel volumineux : la publication (hachage) laisse le temps au retrait d'être enregistré.
+    await app.call('recordings.appendCapture', { captureId: c.id, seq: 0, chunk: webm(1024 * 1024) });
+    for (let i = 1; i < 8; i++) await app.call('recordings.appendCapture', { captureId: c.id, seq: i, chunk: chunk(1024 * 1024) });
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: wsDir });
+    const [kept, withdrawn] = await Promise.allSettled([
+      app.call('recordings.recoverCapture', { captureId: c.id, keep: true }),
+      app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true }),
+    ]);
+    expect(withdrawn.status).toBe('fulfilled');
+    expect(kept.status).toBe('rejected');
+    const st = await app.call('recordings.meeting', { meetingId });
+    expect(st.recordings).toEqual([]);
+    expect(st.captures[0]).toMatchObject({ status: 'discarded' });
+    expect(recordingFiles()).toEqual([]);
+    expect((await events('discarded')).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('LM3-1 (N6) : démarrage lancé en même temps qu’un retrait : aucune capture ouverte, micro désarmé, rien sur le disque', async () => {
+    await granted();
+    const [started, withdrawn] = await Promise.allSettled([
+      app.call('recordings.startCapture', { meetingId, mimeType: 'audio/webm' }),
+      app.call('recordings.recordConsent', { meetingId, decision: 'withdrawn', participantsInformed: true }),
+    ]);
+    expect(withdrawn.status).toBe('fulfilled');
+    const st = await app.call('recordings.meeting', { meetingId });
+    // Quel que soit l'ordre : aucune capture ne reste ouverte après le retrait.
+    expect(st.captures.every((x) => x.status !== 'active' && x.status !== 'paused')).toBe(true);
+    if (started.status === 'fulfilled') expect(st.captures.find((x) => x.id === started.value.id)).toMatchObject({ status: 'discarded' });
+    expect(app.microphone.allows('media', ['audio'])).toBe(false);
+    expect(recordingFiles()).toEqual([]);
+  });
+
+  it('LM3-1 : accord changé pendant la préparation du démarrage ou la publication d’un partiel : refus, trace, rien gardé', async () => {
+    await granted();
+    const session = (app as unknown as { requireSession(): { db: { run(sql: string, ...p: unknown[]): unknown }; service<T>(k: string, f: () => T): T } }).requireSession();
+    const withdrawDirect = (id: string) =>
+      session.db.run("INSERT INTO recording_consents (id, meeting_id, project_id, kind, decision, participants_informed, notice, note, data_sent, at, by_name) VALUES (?, ?, ?, 'recording', 'withdrawn', 1, NULL, NULL, '[]', ?, 'Testeur')", id, meetingId, projectId, '2026-10-01T09:00:00.000Z');
+    // Démarrage : retrait inscrit pendant la création de l'écrivain (appel imbriqué `meetings.get` intercepté).
+    const orig = app.call.bind(app) as unknown as (m: string, p?: unknown) => Promise<unknown>;
+    let once = true;
+    (app as unknown as { call: typeof orig }).call = async (m, p) => {
+      const r = await orig(m, p);
+      if (m === 'meetings.get' && once) {
+        once = false;
+        withdrawDirect('retrait-demarrage');
+      }
+      return r;
+    };
+    try {
+      await expect(orig('recordings.startCapture', { meetingId, mimeType: 'audio/webm' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    } finally {
+      (app as unknown as { call: typeof orig }).call = orig;
+    }
+    expect(app.microphone.allows('media', ['audio'])).toBe(false);
+    expect((await app.call('recordings.meeting', { meetingId })).captures).toEqual([]);
+    expect(recordingFiles()).toEqual([]);
+  });
+
+  it('LM3-3 : repli de l’arrêt atteint (accord changé pendant la finalisation du fichier) : non conservé et tracé', async () => {
+    await granted();
+    const c = await app.call('recordings.startCapture', { meetingId, mimeType: 'audio/webm' });
+    await app.call('recordings.appendCapture', { captureId: c.id, seq: 0, chunk: webm(100) });
+    const session = (app as unknown as { requireSession(): { db: { run(sql: string, ...p: unknown[]): unknown }; service<T>(k: string, f: () => T): T } }).requireSession();
+    const svc = session.service<{ writers: Map<string, { finish(): Promise<unknown> }> }>('recordings', () => {
+      throw new Error('service absent');
+    });
+    const w = svc.writers.get(c.id)!;
+    const finish = w.finish.bind(w);
+    w.finish = async () => {
+      const r = await finish();
+      session.db.run("INSERT INTO recording_consents (id, meeting_id, project_id, kind, decision, participants_informed, notice, note, data_sent, at, by_name) VALUES ('retrait-finalisation', ?, ?, 'recording', 'withdrawn', 1, NULL, NULL, '[]', ?, 'Testeur')", meetingId, projectId, '2026-10-01T09:00:00.000Z');
+      return r;
+    };
+    await expect(app.call('recordings.stopCapture', { captureId: c.id })).rejects.toMatchObject({ code: 'VALIDATION' });
+    const cap = (await app.call('recordings.meeting', { meetingId })).captures[0]!;
+    expect(cap).toMatchObject({ status: 'discarded' });
+    expect(cap.note).not.toMatch(/avant l’arrêt/);
+    expect((await events('discarded')).some((e) => /non conservée/.test(String((e.data as { summary?: string }).summary)))).toBe(true);
+    expect((await app.call('recordings.meeting', { meetingId })).recordings).toEqual([]);
+    expect(recordingFiles()).toEqual([]);
+  });
+
+  it('LM3-3 (N11) : capture déjà « interrompue », accord remplacé ensuite : partiel retiré à l’ouverture suivante', async () => {
+    await granted();
+    const c = await app.call('recordings.startCapture', { meetingId, mimeType: 'audio/webm' });
+    await app.call('recordings.appendCapture', { captureId: c.id, seq: 0, chunk: webm(400) });
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: wsDir });
+    expect((await app.call('recordings.meeting', { meetingId })).captures[0]).toMatchObject({ status: 'interrupted' });
+    await granted(); // accord remplacé : la capture reste « interrompue » (un accord ne termine pas les captures)
+    expect(partials()).toHaveLength(1);
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: wsDir });
+    expect(partials()).toEqual([]);
+    expect((await app.call('recordings.meeting', { meetingId })).captures[0]).toMatchObject({ status: 'discarded', note: expect.stringMatching(/retirée à l’ouverture/) });
+  });
+
+  it('K-12 : tables et dossier propres au poste déclarés ; aucune méthode du module n’est captée', async () => {
+    const mod = BACKEND_MODULES.find((m) => m.id === 'recordings')!;
+    expect(mod.replication).toMatchObject({ stationFileDirs: ['recordings'], uncapturedMethods: ['recordings.*'] });
+    expect([...mod.replication!.stationTables!].sort()).toEqual(['recording_captures', 'recording_consents', 'recording_extractions', 'recording_retention_runs', 'recording_settings', 'recording_transcripts', 'recordings']);
+    const dispatcher = (app as unknown as { dispatcher: { uncapturedReason(m: string, p: unknown): string | null } }).dispatcher;
+    const methods = Object.keys(API_PARAM_SCHEMAS).filter((m) => m.startsWith('recordings.'));
+    expect(methods.length).toBeGreaterThan(20);
+    for (const m of methods) expect(dispatcher.uncapturedReason(m, {}), m).not.toBeNull();
+    expect(dispatcher.uncapturedReason('recordings.startCapture', { meetingId, mimeType: 'audio/webm' })).toBe('declared');
   });
 });
 
