@@ -1438,3 +1438,6 @@ parcours de M réussissent. `npm run licenses` → code 0 (aucune dépendance aj
 - Limites : micro réel et Windows non vérifiés ; le correctif M3-M-6 n'a pas de parcours e2e propre (le parcours de
   capture existant passe) ; EC-52 : en attente de la demande de K.
 
+- **Vérifié** (Linux, base `d1f6784`, commit `5b91c5f`) : `npm run verify` → **code 0** : frontières conformes ; aucun
+  chevauchement ; **1 726 tests réussis**, 7 ignorés ; e2e **68 réussis**. `npm run licenses` → code 0.
+- Questions : M-8 (`en attente d'une réponse`).
