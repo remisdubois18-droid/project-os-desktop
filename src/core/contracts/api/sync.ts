@@ -49,6 +49,11 @@ export interface SyncStatus {
   token: 'absent' | 'ok' | 'other-address' | 'unavailable' | 'unreadable';
   /** Inscription de ce poste (mission 3). */
   node: SyncNode;
+  /**
+   * Décalage de l'horloge de ce poste sur celle du point (poste − point, en millisecondes), mesuré au dernier envoi ;
+   * `null` si inconnu. Au-delà de 5 min en avance, le point garde les opérations « à envoyer » (revue LK3-2).
+   */
+  clockOffsetMs: number | null;
   /** État de la fonction : « conçu » tant qu'aucune opération n'est échangée ; « testé sur serveur simulé » (tests). */
   status: ProviderStatus;
   statusLabel: string;
@@ -131,6 +136,8 @@ export interface SyncRunResult {
   refused: number;
   received: number;
   receivedFailed: number;
+  /** Opérations gardées « à envoyer » par une réponse transitoire du point (horloge du poste en avance, LK3-2). */
+  waiting: number;
   lastSeq: number | null;
 }
 
@@ -156,9 +163,10 @@ export const syncParams = {
   'sync.node': noParams,
   /**
    * Inscrit ce poste au point avec le jeton du compte enregistré sur ce poste : le point attribue le nœud, gardé dans le
-   * coffre du poste. Réservée au poste d'origine (point vide) ou à un espace obtenu par `sync.join`.
+   * coffre du poste. Réservée au poste d'origine (point vide) ou à un espace obtenu par `sync.join`. Réinscription d'un
+   * poste déjà inscrit (nœud lisible) : `confirm: true` exigé, et seulement sous le compte du jeton (revue LK3-9).
    */
-  'sync.register': noParams,
+  'sync.register': z.union([noParams, z.strictObject({ confirm: z.boolean().optional() })]),
   /**
    * Rejoint un espace d'équipe : télécharge l'état du point (archive de sauvegarde), le restaure dans `directory`,
    * l'ouvre, enregistre l'adresse et le jeton de compte, puis inscrit le poste (ADR-K6 point 1).
