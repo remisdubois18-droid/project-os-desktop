@@ -757,7 +757,7 @@ describe('contenu actif d’un modèle (écart EC-31)', () => {
     const path = activeDocx('actif.docx');
     const inspection = await app.call('documents.inspectFile', { sourcePath: path });
     expect(inspection.activeContent).toEqual([
-      'Macros (word/vbaProject.bin) : du code que le traitement de texte peut exécuter.',
+      'Macros (word/vbaProject.bin) : du code que l’application qui ouvre le fichier peut exécuter.',
       'Ressource externe chargée à l’ouverture (modèle attaché : http://exemple.invalid/modele.dotm).',
     ]);
     expect(inspection.remarks.filter((x) => x.code === 'active_content').map((x) => x.message)).toEqual(inspection.activeContent.map((a) => `Contenu actif : ${a}`));

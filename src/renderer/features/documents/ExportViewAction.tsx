@@ -6,6 +6,7 @@
  */
 import { useState } from 'react';
 import { VIEW_EXPORT_FORMATS, type ViewExportFormat } from '../../../core/contracts/api/documents';
+import { portableFileName } from '../../../core/domain/archive-paths';
 import { call } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ViewActionContext } from '../types';
@@ -17,8 +18,8 @@ const FORMAT_LABELS: Record<ViewExportFormat, string> = {
   csv: 'Valeurs séparées par « ; » (.csv)',
 };
 
-/** Nom de fichier proposé : libellé de la vue, sans caractères interdits par les systèmes de fichiers. */
-const fileNameOf = (label: string, format: ViewExportFormat) => `${label.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'Vue'}.${format}`;
+/** Nom de fichier proposé : libellé de la vue rendu portable par la règle unique du produit (M3-L-6). */
+const fileNameOf = (label: string, format: ViewExportFormat) => `${portableFileName(label, 'Vue', 120)}.${format}`;
 
 export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
   const [open, setOpen] = useState(false);
@@ -33,7 +34,7 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
     if (!target) return;
     const done = await run(
       () => call('documents.exportView', { projectId: ctx.project.project.id, viewKey: ctx.view.key, format, targetPath: target, options: ctx.options }),
-      (r) => `Vue exportée : ${r.rows} ligne(s), ${r.columns} colonne(s) — ${r.path}`,
+      (r) => `Vue exportée : ${r.rows} ligne(s), ${r.columns} colonne(s)${r.truncated ? ` ; ${r.truncated} cellule(s) raccourcie(s) à 32 767 caractères (limite d’une cellule de classeur)` : ''} — ${r.path}`,
     );
     if (done) setOpen(false);
   };

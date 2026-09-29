@@ -5,8 +5,12 @@
  * dans l'espace, la sauvegarde ou l'export ; rien n'est activé pour un espace individuel (`docs/conception/COLLABORATION.md`).
  *
  * Mission 2 (squelette) : l'adresse du point et son profil d'hébergement sont rangés dans l'espace ; le jeton, dans le
- * coffre du poste, lié à l'adresse (`bindSecret`) ; un essai de connexion vérifie le protocole. **Aucune donnée métier
- * n'est répliquée** : état « conçu » (`src/core/providers/status.ts`).
+ * coffre du poste, lié à l'adresse (`bindSecret`) ; un essai de connexion vérifie le protocole.
+ *
+ * Mission 3 (C3, première partie) : inscription du poste (nœud attribué par le point, gardé dans le coffre, D3-1),
+ * journal d'opérations capturées (contrat P3-1), envoi et réception d'opérations rejouées sous le compte auteur ;
+ * jeton par compte émis ou révoqué par le premier administrateur (jeton d'amorçage du point). État : « testé sur
+ * serveur simulé » seulement là où un test l'exerce (`src/core/providers/status.ts`).
  */
 import { z } from 'zod';
 import type { ProviderStatus } from '../../providers/status';
@@ -43,7 +47,9 @@ export interface SyncStatus {
   } | null;
   /** Jeton sur ce poste : absent, présent pour cette adresse, ou saisi pour une autre adresse (jamais envoyé). */
   token: 'absent' | 'ok' | 'other-address' | 'unavailable';
-  /** État de la fonction : « conçu » (aucune réplication dans cette version). */
+  /** Inscription de ce poste (mission 3). */
+  node: SyncNode;
+  /** État de la fonction : « conçu » tant qu'aucune opération n'est échangée ; « testé sur serveur simulé » (tests). */
   status: ProviderStatus;
   statusLabel: string;
 }
@@ -54,6 +60,63 @@ export interface SyncTestResult {
   protocol: string | null;
   /** Écart entre l'heure du point et celle du poste, en millisecondes (horodatage logique, ADR-K3). */
   clockOffsetMs: number | null;
+}
+
+/** Nœud de ce poste et état d'inscription (A3L-3 ; lu par les autres modules par `ctx.app.call('sync.node')`). */
+export interface SyncNode {
+  /**
+   * `individual` : espace individuel ; `unavailable` : coffre du poste indisponible ; `not-registered` : poste non
+   * inscrit ; `unreadable` : coffre illisible après l'inscription (poste traité comme non inscrit, ADR-K6 point 2) ;
+   * `registered` : inscrit.
+   */
+  state: 'individual' | 'unavailable' | 'not-registered' | 'unreadable' | 'registered';
+  /** Identifiant de nœud, seulement pour `registered` (lu dans le coffre, jamais déduit de l'espace, A3L-2). */
+  node: string | null;
+  since: string | null;
+}
+
+/** États d'une opération du journal de ce poste (voir `src/core/sync/journal.ts`). */
+export const SYNC_JOURNAL_STATES = ['open', 'pending', 'applied', 'refused', 'local', 'interrupted'] as const;
+
+export interface SyncJournalEntry {
+  id: string;
+  method: string;
+  state: (typeof SYNC_JOURNAL_STATES)[number];
+  stateLabel: string;
+  reason: string | null;
+  reasonLabel: string | null;
+  accountName: string;
+  at: string;
+  transactions: number;
+  /** Refus du point ou erreur de l'appel (code et message), sinon `null`. */
+  error: { code: string; message: string } | null;
+  pointSeq: number | null;
+}
+
+/** Opération reçue du point qui n'a pas pu être appliquée sur ce poste (présentée, jamais ignorée). */
+export interface SyncReceivedFailure {
+  id: string;
+  method: string;
+  accountName: string;
+  pointSeq: number;
+  error: { code: string; message: string };
+}
+
+export interface SyncJournal {
+  counts: Record<(typeof SYNC_JOURNAL_STATES)[number], number>;
+  entries: SyncJournalEntry[];
+  received: { applied: number; failed: SyncReceivedFailure[] };
+  lastSeq: number | null;
+}
+
+export interface SyncRunResult {
+  ok: boolean;
+  message: string;
+  sent: number;
+  refused: number;
+  received: number;
+  receivedFailed: number;
+  lastSeq: number | null;
 }
 
 export const syncParams = {
@@ -74,6 +137,34 @@ export const syncParams = {
   'sync.clearToken': noParams,
   /** Essai de connexion au point (protocole et heure seulement ; aucune donnée métier). */
   'sync.test': noParams,
+  /** Nœud de ce poste et état d'inscription (toujours permise, non captée ; K-11 (c)). */
+  'sync.node': noParams,
+  /**
+   * Inscrit ce poste au point avec le jeton du compte enregistré sur ce poste : le point attribue le nœud, gardé dans le
+   * coffre du poste. Réservée au poste d'origine (point vide) ou à un espace obtenu par `sync.join`.
+   */
+  'sync.register': noParams,
+  /**
+   * Rejoint un espace d'équipe : télécharge l'état du point (archive de sauvegarde), le restaure dans `directory`,
+   * l'ouvre, enregistre l'adresse et le jeton de compte, puis inscrit le poste (ADR-K6 point 1).
+   */
+  'sync.join': z.strictObject({
+    url: z.string().trim().min(1).max(500),
+    profile: z.enum(SYNC_HOSTING_PROFILES),
+    token: z.string().min(24).max(4096),
+    directory: z.string().min(1).max(1024),
+  }),
+  /** Envoie les opérations en attente, puis reçoit et rejoue celles du point (sous leur compte auteur). */
+  'sync.syncNow': noParams,
+  /** Journal des opérations de ce poste (en attente, refusées, locales, interrompues) et opérations reçues en échec. */
+  'sync.journal': z.strictObject({ limit: z.number().int().min(1).max(1000).optional() }).optional(),
+  /**
+   * Émet un jeton pour un compte (premier administrateur : jeton d'amorçage du point, jamais conservé) ; le jeton est
+   * rendu une seule fois, à remettre au titulaire du compte.
+   */
+  'sync.issueAccountToken': z.strictObject({ accountId: z.string().min(1).max(64), bootstrapToken: z.string().min(24).max(4096) }),
+  /** Révoque le jeton d'un compte (premier administrateur). */
+  'sync.revokeAccountToken': z.strictObject({ accountId: z.string().min(1).max(64), bootstrapToken: z.string().min(24).max(4096) }),
 } as const;
 
 export interface SyncResults {
@@ -84,6 +175,13 @@ export interface SyncResults {
   'sync.setToken': SyncStatus;
   'sync.clearToken': SyncStatus;
   'sync.test': SyncTestResult;
+  'sync.node': SyncNode;
+  'sync.register': SyncStatus;
+  'sync.join': { directory: string; workspaceId: string; seq: number; node: string };
+  'sync.syncNow': SyncRunResult;
+  'sync.journal': SyncJournal;
+  'sync.issueAccountToken': { accountId: string; accountName: string; token: string };
+  'sync.revokeAccountToken': { accountId: string; revoked: boolean };
 }
 
 export type SyncApi = ModuleApi<typeof syncParams, SyncResults>;

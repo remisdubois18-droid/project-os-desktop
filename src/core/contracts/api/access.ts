@@ -148,6 +148,12 @@ export interface EffectivePermissions {
   counts: { always: number; granted: number; partial: number; denied: number };
   /** Règles et limites du contrôle à lire avec l'aperçu (élévation de privilèges, listes, fichiers, écritures indirectes). */
   notices: string[];
+  /**
+   * Conséquences propres à ce compte (M2R2-K-6, mission 3 point 5) : projets où il a des droits sans les voir dans sa
+   * liste (refus « (projet non visible) »), permissions limitées à un objet ou à un type qui ne suffisent pas à
+   * l'extraction des actions (M2R3-K-1). Vide en mode individuel. Aucun nom de projet (nombres seulement).
+   */
+  consequences: string[];
 }
 
 export interface AccessStatus {

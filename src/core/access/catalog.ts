@@ -51,6 +51,7 @@ export const ACCESS_GROUPS: AccessGroup[] = [
   { key: 'history', label: 'Historique et journal' },
   { key: 'backup', label: 'Sauvegardes et exports' },
   { key: 'studio', label: 'Studio (packs de méthodes)' },
+  { key: 'packs', label: 'Packs d’éléments (workflows, formulaires, références de modèles)' },
   { key: 'meetings', label: 'Réunions' },
   { key: 'documents', label: 'Documents des projets' },
   { key: 'templates', label: 'Modèles de documents' },
@@ -162,9 +163,16 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'links.create': w('Créer un lien', 'links', project()),
   'links.delete': w('Supprimer un lien', 'links', entity()),
   'proposals.list': r('Lister les propositions', 'proposals', project()),
-  'proposals.create': w('Créer une proposition', 'proposals', { kind: 'newItem', project: 'projectId', type: 'targetTypeKey', title: 'payload.title', fields: 'payload.fields' }),
-  'proposals.accept': w('Accepter une proposition', 'proposals', entity()),
-  'proposals.reject': w('Rejeter une proposition', 'proposals', entity()),
+  // Revue P3-6, P36-1 : une proposition de modification ou de transition est évaluée sur l'objet visé (objet courant),
+  // une proposition de création sur l'objet à créer (projet, type, valeurs proposées).
+  'proposals.create': w('Créer une proposition', 'proposals', {
+    kind: 'firstOf',
+    rules: [item('itemId'), { kind: 'newItem', project: 'projectId', type: 'targetTypeKey', title: 'payload.title', fields: 'payload.fields' }],
+  }),
+  // P36-2 (décision de K, mission 3) : accepter ou rejeter reste une capacité propre (rôle « Valideur »), évaluée sur
+  // l'objet visé (modification, transition) ou sur l'objet à créer (création), pas seulement sur le projet.
+  'proposals.accept': w('Accepter une proposition', 'proposals', { kind: 'proposal', param: 'id' }),
+  'proposals.reject': w('Rejeter une proposition', 'proposals', { kind: 'proposal', param: 'id' }),
 
   /* ---------------------------------------------------------------- Historique et journal */
   'history.list': r('Lire l’historique', 'history', { kind: 'firstOf', rules: [project(), entity('entityId')] }),
@@ -186,6 +194,16 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'studio.exportPack': r('Exporter un pack de méthode', 'studio'),
   'studio.readPack': r('Lire un pack de méthode', 'studio', WS, { sources: ['path'] }),
   'studio.importPack': a('Importer un pack de méthode', 'studio'),
+  /* ---------------------------------------------------------------- Packs d'éléments (G, mission 2 ; demande 5 de G) */
+  'packs.list': r('Lister les packs d’éléments', 'packs', WS, { anyScope: true }),
+  'packs.get': r('Lire un pack d’éléments', 'packs', WS, { anyScope: true }),
+  'packs.resolveTemplates': r('Résoudre les modèles d’un pack', 'packs', WS, { anyScope: true }),
+  'packs.read': r('Lire un fichier de pack', 'packs', WS, { anyScope: true, sources: ['path'] }),
+  'packs.create': w('Créer une version de pack d’éléments', 'packs'),
+  'packs.import': w('Importer un pack d’éléments', 'packs', WS, { sources: ['path'] }),
+  // Lecture de la bibliothèque et écriture d'un fichier choisi hors de l'espace (aucune écriture de l'espace), comme
+  // `studio.exportPack` ; capacité propre, accordable seule.
+  'packs.export': r('Exporter un pack d’éléments', 'packs'),
 
   /* ---------------------------------------------------------------- Réunions */
   'meetings.config': r('Lire la configuration des réunions', 'meetings', project()),
@@ -221,6 +239,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.importTemplate': w('Importer un modèle de document', 'templates', WS, { sources: ['sourcePath'] }),
   'documents.inspectFile': r('Examiner un fichier de document', 'templates', { kind: 'path', param: 'sourcePath', outside: 'workspace' }, { anyScope: true }),
   'documents.exportTemplateFile': r('Exporter le fichier d’un modèle', 'templates'),
+  // L, mission 3 (L-7) : fichier écrit hors de l'espace ; lecture du projet de la vue.
+  'documents.exportView': r('Exporter une vue en classeur', 'documents', project()),
   'documents.library': r('Lire la bibliothèque de modèles', 'templates', WS, { anyScope: true }),
   'documents.reviewTemplate': r('Examiner un modèle', 'templates'),
   'documents.addFromLibrary': w('Ajouter un modèle depuis la bibliothèque', 'templates'),
@@ -368,6 +388,28 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'sync.setToken': always('Enregistrer son jeton du point sur ce poste', 'sync', 'Concerne le coffre de ce poste seulement (jeton propre au poste), jamais les données de l’espace.', 'write'),
   'sync.clearToken': always('Effacer son jeton du point sur ce poste', 'sync', 'Concerne le coffre de ce poste seulement, jamais les données de l’espace.', 'write'),
   'sync.test': r('Essayer la connexion au point', 'sync', WS, { anyScope: true }),
+  // Mission 3 (C3) :
+  'sync.node': always('Lire le nœud de ce poste', 'sync', 'État du poste nécessaire aux données propres au poste ; aucune donnée de l’espace, ni jeton ni adresse (réponse K-11 (c)).'),
+  'sync.register': a('Inscrire ce poste au point', 'sync'),
+  'sync.join': always(
+    'Rejoindre un espace d’équipe depuis le point',
+    'sync',
+    'Avant l’ouverture de l’espace rejoint (aucun espace d’équipe ouvert à contrôler) ; l’état reçu est protégé par le jeton du compte, contrôlé par le point.',
+    'write',
+  ),
+  'sync.syncNow': always(
+    'Synchroniser ce poste',
+    'sync',
+    'Chaque opération envoyée est revalidée par le point pour son compte auteur, et chaque opération reçue est rejouée sous le compte qui l’a faite (mêmes contrôles d’accès) : la synchronisation n’accorde aucun droit.',
+    'write',
+  ),
+  'sync.journal': always(
+    'Lire le journal de synchronisation de ce poste',
+    'sync',
+    'Présente à la personne sur ce poste ses opérations refusées, interrompues ou non synchronisées, même après un retrait de droits (jamais perdues) ; méthode, compte, état et message seulement, aucune donnée d’un projet.',
+  ),
+  'sync.issueAccountToken': a('Émettre le jeton d’un compte (premier administrateur)', 'sync'),
+  'sync.revokeAccountToken': a('Révoquer le jeton d’un compte (premier administrateur)', 'sync'),
 
   /* ---------------------------------------------------------------- Comptes et droits */
   'access.status': always('État des droits et compte courant', 'access', ACCOUNT),

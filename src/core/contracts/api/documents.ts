@@ -289,6 +289,12 @@ export interface GenerationReport {
   issues: BindingIssue[];
   /** Nombre de lignes par liste. */
   lists: { slot: string; label: string; rows: number }[];
+  /**
+   * Informations (relance 1 de la mission 3, M3-L-9) : « contient les macros du modèle » quand le modèle a des macros
+   * (confirmées à son import, reprises à l'identique par la génération : ADR-L3-1, option (a)). Absent des comptes
+   * rendus plus anciens.
+   */
+  notices?: string[];
 }
 
 export interface DocumentVersion {
@@ -602,8 +608,11 @@ export interface DocumentsResults {
   'documents.reviewTemplate': ContentReview;
   /** `removed` : métadonnées retirées par l'anonymisation ; `sha256` : empreinte du fichier écrit. */
   'documents.exportTemplateFile': { path: string; removed: string[]; sha256: string };
-  /** Fichier écrit, nombre de colonnes et de lignes exportées (en-tête non compris), empreinte. */
-  'documents.exportView': { path: string; format: ViewExportFormat; columns: number; rows: number; sha256: string };
+  /**
+   * Fichier écrit, nombre de colonnes et de lignes exportées (en-tête non compris), empreinte ; `truncated` : cellules
+   * raccourcies à 32 767 caractères, limite d'une cellule de classeur (`.xlsx`, `.ods` ; 0 pour le CSV, écrit en entier).
+   */
+  'documents.exportView': { path: string; format: ViewExportFormat; columns: number; rows: number; truncated: number; sha256: string };
   'documents.library': LibraryEntry[];
   'documents.addFromLibrary': TemplateDetail;
   'documents.copyTemplate': TemplateDetail;

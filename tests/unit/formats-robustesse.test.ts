@@ -153,9 +153,9 @@ describe('M2-L-4 : contenu actif des classeurs repéré sur le contenu', () => {
 
   it('macros `xl/vbaProject.bin` et `ppt/vbaProject.bin` signalées par les adaptateurs (mutation M23)', () => {
     const x = writeXlsxFile(f('e4.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), extra: [{ name: 'xl/vbaProject.bin', data: Buffer.from('vba') }] });
-    expect(xlsxAdapter.inspect(x).activeContent).toEqual(['Macros (xl/vbaProject.bin) : du code que le traitement de texte peut exécuter.']);
+    expect(xlsxAdapter.inspect(x).activeContent).toEqual(['Macros (xl/vbaProject.bin) : du code que l’application qui ouvre le fichier peut exécuter.']);
     const p = writeZip(f('e4.pptx'), pptxEntries({ extra: [{ name: 'ppt/vbaProject.bin', text: Buffer.from('vba') }] }));
-    expect(pptxAdapter.inspect(p).activeContent).toEqual(['Macros (ppt/vbaProject.bin) : du code que le traitement de texte peut exécuter.']);
+    expect(pptxAdapter.inspect(p).activeContent).toEqual(['Macros (ppt/vbaProject.bin) : du code que l’application qui ouvre le fichier peut exécuter.']);
   });
 });
 
