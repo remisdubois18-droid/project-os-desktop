@@ -25,7 +25,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
   { key: 'docm', extensions: ['.docm', '.dotm'], label: 'Document ou modèle Word avec macros', family: 'text', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées, signalées (EC-31)' },
   { key: 'doc', extensions: ['.doc', '.dot'], label: 'Word 97-2003 (binaire)', family: 'text', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'par conversion (convertisseur facultatif)' },
   { key: 'rtf', extensions: ['.rtf'], label: 'Texte enrichi', family: 'text', origin: 'Microsoft, LibreOffice', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)] },
-  { key: 'fodt', extensions: ['.fodt'], label: 'Texte ODF à plat', family: 'text', origin: 'LibreOffice', lot: 'FMT-6', expected: [docs(2, 2, 2, 2)] },
+  { key: 'fodt', extensions: ['.fodt'], label: 'Texte ODF à plat', family: 'text', origin: 'LibreOffice', lot: 'mission 3 de L', expected: [docs(2, 2, 2, 2)] },
   { key: 'wordxml', extensions: ['.xml'], label: 'XML Word 2003', family: 'text', origin: 'Microsoft', lot: 'FMT-6', expected: [docs(1, 1, null, null)] },
 
   /* ------------------------------------------------------------ Tableur (§3.2) */
@@ -49,7 +49,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
   { key: 'xlsb', extensions: ['.xlsb'], label: 'Classeur Excel binaire', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, null, 2)], note: 'par conversion' },
   { key: 'xls', extensions: ['.xls', '.xlt'], label: 'Excel 97-2003 (binaire)', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'par conversion' },
   { key: 'ods', extensions: ['.ods', '.ots'], label: 'Classeur ODF', family: 'spreadsheet', origin: 'LibreOffice (et Microsoft)', lot: 'FMT-2', expected: [docs(2, 2, 3, 3)] },
-  { key: 'fods', extensions: ['.fods'], label: 'Classeur ODF à plat', family: 'spreadsheet', origin: 'LibreOffice', lot: 'FMT-6', expected: [docs(2, 2, 2, 2)] },
+  { key: 'fods', extensions: ['.fods'], label: 'Classeur ODF à plat', family: 'spreadsheet', origin: 'LibreOffice', lot: 'mission 3 de L', expected: [docs(2, 2, 2, 2)] },
   {
     key: 'csv',
     extensions: ['.csv'],
@@ -70,7 +70,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
   { key: 'ppt', extensions: ['.ppt', '.pot', '.pps'], label: 'PowerPoint 97-2003 (binaire)', family: 'presentation', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'par conversion' },
   { key: 'odp', extensions: ['.odp', '.otp'], label: 'Présentation ODF (et modèle)', family: 'presentation', origin: 'LibreOffice', lot: 'FMT-3', expected: [docs(2, 3, 3, 3)] },
   // Présentation ODF à plat : fichier XML unique, pas une archive (séparée de `.odp` en mission 2 : aucune extension retirée).
-  { key: 'fodp', extensions: ['.fodp'], label: 'Présentation ODF à plat', family: 'presentation', origin: 'LibreOffice', lot: 'FMT-6', expected: [docs(2, 3, 3, 3)] },
+  { key: 'fodp', extensions: ['.fodp'], label: 'Présentation ODF à plat', family: 'presentation', origin: 'LibreOffice', lot: 'mission 3 de L', expected: [docs(2, 3, 3, 3)] },
 
   /* ------------------------------------------------------------ Autres familles des suites (§3.4) */
   { key: 'odg', extensions: ['.odg', '.otg', '.fodg'], label: 'Dessin ODF', family: 'drawing', origin: 'LibreOffice', lot: 'FMT-6', expected: [docs(2, 2, null, 2)] },

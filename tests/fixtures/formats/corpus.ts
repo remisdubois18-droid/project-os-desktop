@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { IDENTIFYING_PROPS, writeDocx } from '../documents/docx-builder';
 import { excelSerial, writeXlsx } from '../imports/xlsx-builder';
 import { contentXml, editZip, IDENTIFYING_META, identifyingMeta, noteBody, ODP_TYPE, odpContentXml, odpStylesXml, ODS_TYPE, odsContentXml, odtEntries, OTP_TYPE, OTS_TYPE, PNG_1X1, writeOdt, writeZip, zipEntries } from './odf-builder';
+import { flatImage, writeFlat } from './flat-builder';
 import { POTX_MAIN, PPSX_MAIN, pptxEntries } from './pptx-builder';
 
 export const CORPUS_DIR = join(__dirname);
@@ -289,6 +290,31 @@ export const CORPUS: readonly CorpusFile[] = [
     kind: 'invalid',
     description: 'Paquet ODF d’un classeur renommé en .odt : refus expliqué (type de paquet)',
     build: (p) => writeZip(p, odtEntries().map((e) => (e.name === 'mimetype' ? { name: e.name, data: Buffer.from('application/vnd.oasis.opendocument.spreadsheet') } : e))),
+  },
+  // Mission 3 de L : documents ODF à plat (un seul fichier XML), mêmes parties que les paquets ci-dessus.
+  {
+    file: 'texte/note.fodt',
+    format: 'fodt',
+    kind: 'valid',
+    description: 'Texte ODF à plat : même contenu que note.odt dans un seul fichier XML (métadonnées, styles, pages maîtresses, corps), image incorporée en base64',
+    identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Propriété personnalisée'],
+    build: (p) => writeFlat(p, { meta: IDENTIFYING_META, content: contentXml(`${noteBody()}<text:p>${flatImage('Logo', PNG_1X1.toString('base64'))}</text:p>`) }),
+  },
+  {
+    file: 'tableur/note.fods',
+    format: 'fods',
+    kind: 'valid',
+    description: 'Classeur ODF à plat : même contenu que note.ods dans un seul fichier XML',
+    identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Propriété personnalisée'],
+    build: (p) => writeFlat(p, { type: ODS_TYPE, content: odsContentXml(), meta: IDENTIFYING_META }),
+  },
+  {
+    file: 'presentation/note.fodp',
+    format: 'fodp',
+    kind: 'valid',
+    description: 'Présentation ODF à plat : même contenu que note.odp dans un seul fichier XML',
+    identifying: ['Auteur initial', 'Auteur', 'Imprimé par', 'Propriété personnalisée'],
+    build: (p) => writeFlat(p, { type: ODP_TYPE, content: odpContentXml(), styles: odpStylesXml(), meta: IDENTIFYING_META }),
   },
   {
     file: 'texte/corrompu.odt',

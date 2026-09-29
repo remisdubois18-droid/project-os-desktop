@@ -8,7 +8,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type { ReadControl, RenderModel, RenderReport } from '../../../core/documents/wordml';
 import type { FormatDeclaration } from '../../../core/formats/types';
 import { docxAdapter } from './docx';
-import { odpAdapter, odsAdapter, odtAdapter } from './odt';
+import { fodpAdapter, fodsAdapter, fodtAdapter, odpAdapter, odsAdapter, odtAdapter } from './odt';
 import { pptxAdapter } from './pptx';
 import { xlsxAdapter } from './xlsx';
 
@@ -59,7 +59,7 @@ export interface DocumentFormatAdapter {
   review(file: string): ContentReview;
 }
 
-export const ADAPTERS: readonly DocumentFormatAdapter[] = [docxAdapter, odtAdapter, odsAdapter, odpAdapter, xlsxAdapter, pptxAdapter];
+export const ADAPTERS: readonly DocumentFormatAdapter[] = [docxAdapter, odtAdapter, odsAdapter, odpAdapter, xlsxAdapter, pptxAdapter, fodtAdapter, fodsAdapter, fodpAdapter];
 
 export function adapterFor(fileName: string): DocumentFormatAdapter {
   const lower = fileName.toLowerCase();
