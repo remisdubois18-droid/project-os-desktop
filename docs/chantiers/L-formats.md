@@ -322,6 +322,34 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Réponse en vigueur : REP-20260928-1410-L-6 — report à l'intégration avec les textes corrigés de la revue ; registre : lignes existantes `UC23.formats-classeurs-modeles` et `UC23.formats-presentations` mises à jour (P-1) ; N prévenu
 - Historique des réponses : REP-20260928-1410-L-6
 
+### L-7 — Précision d'accès de `documents.exportView` (mission 3, point 4)
+- Statut : en attente d'une réponse
+- Répondant attendu : chantier K (par la coordination)
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit bc097fb — 2026-09-29T09:30Z
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « La méthode neuve `documents.exportView` (`src/core/contracts/api/documents.ts`) exporte une vue de la méthode d'un projet (`projectId`) vers un fichier choisi hors de l'espace ; elle lit `projects.get`, `items.list` et `projects.columnValues` par le dispatcher (contrôles appliqués aux appels imbriqués) et n'écrit rien dans l'espace. Le chantier K peut-il ajouter sa précision RC-03 : lecture, portée projet (cible résolue par `resolveDocumentsAccessTarget` depuis `projectId`), libellé « Exporter une vue » ? »
+- Contexte : D3-5, D3-9 (précisions d'accès, A3-G-1) ; en attendant, la règle par défaut s'applique (écriture, portée espace, permission explicite) : prudente, mais un lecteur d'une équipe ne peut pas exporter une vue qu'il voit. Aucun fichier de K modifié par L.
+- Options : (a) lecture, portée projet (recommandé : même donnée que l'écran de la vue) ; (b) écriture, portée projet (l'export crée un fichier sur le poste) ; (c) statu quo (règle par défaut).
+- Bloqué : rien (export fonctionnel en mode individuel et pour qui a la permission).
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### L-8 — Mission 3 : report de la matrice, de l'inventaire, du contrat et du registre à l'intégration
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit bc097fb — 2026-09-29T09:30Z
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « À l'intégration de la mission 3 : (1) reporter `docs/formats/MATRICE.md` dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` : `.fodt`, `.fods`, `.fodp`, `.docm`/`.dotm`, `.xlsm`/`.xltm`, `.pptm`/`.potm` couverts par le module Documents (import F3, aperçu F1, génération F3, export F3), export des vues (module « Export des vues », L) en `.xlsx`, `.ods`, `.csv` couvert F2 ; lots de l'inventaire « mission 3 de L » pour ces formats, binaires anciens en FMT-5 (A3L-13) ; (2) reporter dans `docs/CONTRACTS.md` les ajouts du contrat de L : `TEMPLATE_FORMATS` += `fodt`, `fods`, `fodp`, `docm`, `xlsm`, `pptm` (colonne `format` libre : aucune migration), méthode `documents.exportView` et `VIEW_EXPORT_FORMATS` ; module de formats `views` (`src/core/formats/types.ts`) ; (3) registre : `UC23.export-vues` avec ses chemins (`src/backend/modules/documents/export-view.ts`, `src/core/spreadsheets/ods-write.ts`, `src/renderer/features/documents/ExportViewAction.tsx`, `src/core/formats/views.ts`), et les variantes à plat et à macros dans les lignes existantes des formats de L ; (4) prévenir N : `templateExtensions()` rend désormais aussi `.docm, .dotm, .xlsm, .xltm, .pptm, .potm, .fodt, .fods, .fodp`. »
+- Contexte : LIV-20260929-0830-L et LIV-20260929-0840-L ; aucun de ces fichiers n'est modifié par L.
+- Options : report à l'intégration (recommandé) ; report différé (la matrice commitée de L reste la référence).
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## Journal
 
 (à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
