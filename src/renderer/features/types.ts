@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from 'react';
 import type { Item, MethodVersionRecord, Project } from '../../core/contracts/entities';
-import type { MethodDefinition, ViewDef } from '../../core/contracts/method';
+import type { MethodDefinition, StateCategory, ViewDef } from '../../core/contracts/method';
 import type { ViewTableOptions } from '../../core/domain/view-table';
 
 export interface WorkspaceSection {
@@ -101,6 +101,24 @@ export interface ViewAction {
   render(ctx: ViewActionContext): ReactNode;
 }
 
+/**
+ * Contexte d'un panneau de module dans l'écran d'une réunion (pré-câblage P3-3, D3-6 b ; enregistrement, chantier M) :
+ * la réunion affichée, la catégorie de son état et si son contenu est modifiable (réunion non annulée).
+ */
+export interface MeetingPanelContext {
+  project: ProjectContext;
+  meetingId: string;
+  category: StateCategory | null;
+  editable: boolean;
+}
+
+/** Panneau ajouté par un module sous l'en-tête d'une réunion (ex. enregistrement du micro, propositions d'IA). */
+export interface MeetingPanel {
+  key: string;
+  order: number;
+  render(ctx: MeetingPanelContext): ReactNode;
+}
+
 export interface FeatureModule {
   id: string;
   sections?: WorkspaceSection[];
@@ -110,4 +128,6 @@ export interface FeatureModule {
   studioInserts?: StudioInsert[];
   /** Actions dans la barre des vues de la méthode (export des vues, FMT-2). */
   viewActions?: ViewAction[];
+  /** Panneaux dans l'écran d'une réunion (enregistrement, R-31). */
+  meetingPanels?: MeetingPanel[];
 }
