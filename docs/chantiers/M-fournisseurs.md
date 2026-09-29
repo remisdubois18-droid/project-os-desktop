@@ -290,6 +290,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
+### M-7 — Mission 3, points 1, 2 et 7 : test `meetings.spec.ts`, précisions d'accès des captures, déclaration de réplication
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit 73dc439 — 2026-09-29T13:30Z
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « Pouvez-vous, à l'intégration, (1) adapter `tests/e2e/meetings.spec.ts:53` : la mention « aucun enregistrement audio ni transcription » disparaît parce que le panneau « Enregistrement » est déclaré ; texte attendu à la place : `await expect(r1.locator('[data-recording-panel]')).toContainText('Aucun accord d’enregistrement en vigueur');` ; (2) transmettre à K les précisions d'accès des méthodes neuves : `recordings.startCapture`, `appendCapture`, `pauseCapture`, `resumeCapture`, `stopCapture`, `abortCapture`, `recoverCapture` : « écriture », portée projet (cible par `resolveAccessTarget` du module : `meetingId` ou `captureId`) ; `recordings.captures` : « lecture », portée projet ; (3) noter que `recordings.appendCapture` porte des octets (`chunk`, raison de non-capture `binary`) ? »
+- Contexte : Fichier `tests/e2e/meetings.spec.ts` de la coordination (livraison LIV-20260929-0850-M : « quand ton panneau le rend faux, écris-le dans « Demandes au coordinateur » avec le texte attendu »). Seul échec de `npm run verify` sur `73dc439` (65 parcours e2e réussis, 1 échoué : celui-ci). Méthodes neuves sous la règle par défaut (écriture, portée espace) en attendant K. Aucune déclaration `replication` n'est faite par M dans cette partie (point 7 : non exigée) : les méthodes de M restent `undeclared`.
+- Options : (a) points 1 à 3 à l'intégration (recommandé) ; (b) point 1 seul.
+- Bloqué : `npm run verify` vert sur la branche de M (le test à adapter appartient à la coordination).
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## ADR proposées (choix techniques réversibles du chantier)
 
 - **ADR-M1 — Contrat « assistant » par protocole, fournisseurs décrits.** Quatre adaptateurs purs
@@ -1120,3 +1134,62 @@ commune avec l'assemblage dans cette copie, comme aux passages précédents).
 - **LIV-20260929-0850-M reçu** (P3-3 intégré : micro armé par `recordings`, écriture en flux, transport des morceaux,
   panneau dans l'écran de réunion ; points 1 et 2 débloqués) et **LIV-20260929-1031-M reçu** (P3-2 revu et corrigé :
   `runServiceOperation`, décision à blanc ; point 7 débloqué). Fusion de `origin/claude/cool-curie-c6snmd`.
+
+## Mission 3 — compte rendu de la deuxième partie (points 1, 2 et 7)
+
+**Fait** :
+- **Point 7 — écritures sous la décision d'accès** (D3-3, P3-2 ; commit `e1ca0d6`) :
+  - connecteurs : l'analyse simule les écritures du noyau **au nom du compte de l'opération** (`runServiceOperation`,
+    transaction annulée, point de reprise par ligne) ; un refus est présenté **sur sa ligne** (statut « erreur », motif
+    « Écriture refusée pour le compte « … » : … ») ; la ligne refusée n'est ni appliquée ni réécrite ; les autres
+    s'appliquent ; l'application écrit au nom du même compte ; un refus imprévu à l'application garde le code
+    `FORBIDDEN` (plus `CONFLICT`) ;
+  - compte : celui qui confirme (application confirmée) ou **celui qui a configuré la politique** (application par
+    politique ; `configuredById` enregistré avec la politique) ; une politique enregistrée avant la mission 3 (sans ce
+    compte) n'applique plus rien et demande d'être reconfirmée ;
+  - assistant : les propositions de `providers.run` sont créées au nom du compte qui l'a lancé ; un refus touche sa
+    seule proposition (avertissement et trace), jamais l'ensemble ;
+  - tests avec décision simulée (`tests/integration/connectors-access.test.ts`, `providers-access.test.ts`, mode équipe
+    pour la politique) ; mutations vérifiées (sans simulation, sans opération à l'application, FORBIDDEN changé en
+    CONFLICT, compte actif au lieu de celui de la politique, assistant sans opération) : chacune fait échouer un test.
+    Test réel avec la décision de K : après l'intégration du point 4 de K.
+- **Point 1 — capture du micro** (commit `2176baf`) : méthodes `recordings.startCapture`, `appendCapture`,
+  `pauseCapture`, `resumeCapture`, `stopCapture`, `abortCapture`, `captures`, `recoverCapture` ; migration neuve
+  `recordings.0002_captures` (la 0001 est figée) :
+  - démarrage seulement avec l'accord d'enregistrement en vigueur ; micro **armé pour cette capture** (`ctx.media`,
+    60 s renouvelées à chaque morceau), désarmé à la pause, à l'arrêt, à l'abandon, à tout refus ;
+  - morceaux (1 Mio au plus) dans l'ordre strict (`seq`, renvoi ignoré, trou refusé), écrits en flux et synchronisés
+    (`createAppendWriter`) ; taille totale bornée (500 Mo) et durée active bornée (4 h), affichées ;
+  - accord relu à chaque morceau, à la reprise et à l'arrêt : retiré → capture arrêtée, rien conservé ;
+  - arrêt : fichier publié sans jamais remplacer, enregistrement créé (même accord de départ) ; abandon : partiel retiré ;
+  - interruption (fermeture, arrêt brutal) : à la réouverture la capture est « interrompue » ; la partie synchronisée
+    se conserve (enregistrement « partiel ») ou se supprime ;
+  - tests d'intégration (armement et désarmement vérifiés sur la décision réelle du processus principal
+    `MicrophoneGate.allows`, une seule capture armée à la fois).
+- **Point 2 — panneau dans l'écran de réunion** (commit `73dc439`) : panneau « Enregistrement » (`meetingPanels`) :
+  état de l'accord, démarrage, **indicateur visible** (« ● Enregistrement en cours », durée, taille), pause (piste coupée,
+  micro désarmé), reprise, arrêt, abandon ; captures restées ouvertes ou interrompues à terminer ou supprimer ;
+  enregistrements de la réunion avec transcription et extraction (cartes de la section « Enregistrements »).
+  Propositions d'IA de la réunion : panneau déclaré par le module `providers` (les modules d'interface ne s'importent pas
+  entre eux) avec la même carte `ProposalCard` que l'onglet « Assistants » ; validation humaine inchangée.
+  **e2e sous Linux avec la source audio simulée** (`tests/e2e/recordings.spec.ts`) : sans accord, bouton inactif ; avec
+  accord, démarrage, morceaux écrits, pause, reprise, arrêt ; fichier WebM publié (en-tête EBML), taille égale à celle
+  enregistrée, aucun partiel restant.
+
+**Vérifié** (Linux, `73dc439`, base `f9121cb`) : `npm run verify` → **code 1** : 135 fichiers de tests réussis
+(1 ignoré), **1 571 tests réussis**, 4 ignorés ; e2e **65 réussis, 1 échoué** : `tests/e2e/meetings.spec.ts:53`
+(fichier de la coordination) attend la mention retirée par le panneau — demande M-7 avec le texte attendu. Tous les
+parcours de M réussissent. `npm run licenses` à relancer à la poussée finale (aucune dépendance ajoutée).
+
+**Limites** :
+- Pendant la pause, la piste du micro est coupée et le micro désarmé, mais le périphérique reste ouvert par le
+  navigateur jusqu'à l'arrêt (le témoin du système peut rester allumé).
+- Espace fermé pendant une capture : l'armement expire au plus tard en 60 s ; il est retiré dès la capture suivante.
+- Écran quitté pendant une capture : le micro est libéré ; la capture reste ouverte dans l'espace, proposée à terminer
+  (ce qui est écrit est conservé) ou à abandonner.
+- Le panneau des propositions d'IA de la réunion n'a pas de parcours e2e propre (carte déjà couverte par l'e2e des
+  assistants).
+- Micro réel, Windows, décision d'accès réelle de K : non vérifiés ; aucune déclaration `replication` (captures et
+  enregistrements non répliqués).
+
+**Questions** : M-6, M-7 (`en attente d'une réponse`).
