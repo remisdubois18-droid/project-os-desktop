@@ -5,7 +5,8 @@
  */
 import type { ReactNode } from 'react';
 import type { Item, MethodVersionRecord, Project } from '../../core/contracts/entities';
-import type { MethodDefinition } from '../../core/contracts/method';
+import type { MethodDefinition, StateCategory, ViewDef } from '../../core/contracts/method';
+import type { ViewTableOptions } from '../../core/domain/view-table';
 
 export interface WorkspaceSection {
   key: string;
@@ -83,6 +84,72 @@ export interface StudioInsert {
   render(ctx: StudioDraftContext): ReactNode;
 }
 
+/**
+ * Contexte d'une action de vue (P3-4 : export des vues, chantier L) : la vue, le projet et les options d'affichage
+ * courantes. La table exportée se calcule par la règle unique `viewTable` (`src/core/domain/view-table.ts`).
+ */
+export interface ViewActionContext {
+  project: ProjectContext;
+  view: ViewDef;
+  options: ViewTableOptions;
+}
+
+/** Action ajoutée par un module à la barre d'une vue de la méthode (ex. « Exporter »). */
+export interface ViewAction {
+  key: string;
+  order: number;
+  render(ctx: ViewActionContext): ReactNode;
+}
+
+/**
+ * Contexte d'un panneau de module dans l'écran d'une réunion (pré-câblage P3-3, D3-6 b ; enregistrement, chantier M) :
+ * la réunion affichée, la catégorie de son état et si son contenu est modifiable (réunion non annulée).
+ */
+export interface MeetingPanelContext {
+  project: ProjectContext;
+  meetingId: string;
+  category: StateCategory | null;
+  editable: boolean;
+}
+
+/** Panneau ajouté par un module sous l'en-tête d'une réunion (ex. enregistrement du micro, propositions d'IA). */
+export interface MeetingPanel {
+  key: string;
+  order: number;
+  render(ctx: MeetingPanelContext): ReactNode;
+}
+
+/** Emplacement d'un panneau de module (pré-câblage P3-7) : écran d'un projet ou accueil de l'espace. */
+export type ModulePanelPlacement = 'project' | 'workspace';
+
+/**
+ * Contexte **minimal** d'un panneau de module (pré-câblage P3-7 ; panneaux `ui.panel` des extensions, chantier N ;
+ * revue de l'ADR-N8) : ni objets, ni méthode, ni création, ni compte. Le module lit ce qu'il affiche par l'API, sous le
+ * contrôle d'accès du compte actif ; l'hôte remonte le panneau à chaque changement de compte.
+ */
+export interface ModulePanelContext {
+  placement: ModulePanelPlacement;
+  /** Projet affiché (`project`), sinon `null` (accueil de l'espace). */
+  projectId: string | null;
+  /**
+   * Navigation ordinaire vers la fiche d'un objet d'un projet : l'écran du projet applique le contrôle d'accès et
+   * refuse un objet qui n'appartient pas au projet.
+   */
+  openItem(projectId: string, itemId: string): void;
+}
+
+/**
+ * Panneau ajouté par un module dans l'écran d'un projet (onglet « Tableau de bord », après le tableau de bord, quelle
+ * que soit sa composition) ou à l'accueil de l'espace (liste des projets). Chaque panneau est isolé par une barrière
+ * d'erreur : un panneau en échec n'empêche pas l'écran de s'afficher.
+ */
+export interface ModulePanel {
+  key: string;
+  order: number;
+  placements: readonly ModulePanelPlacement[];
+  render(ctx: ModulePanelContext): ReactNode;
+}
+
 export interface FeatureModule {
   id: string;
   sections?: WorkspaceSection[];
@@ -90,4 +157,10 @@ export interface FeatureModule {
   cockpitCards?: CockpitCard[];
   /** Emplacements dans le brouillon de méthode du Studio (packs d'éléments, EC-39). */
   studioInserts?: StudioInsert[];
+  /** Actions dans la barre des vues de la méthode (export des vues, FMT-2). */
+  viewActions?: ViewAction[];
+  /** Panneaux dans l'écran d'une réunion (enregistrement, R-31). */
+  meetingPanels?: MeetingPanel[];
+  /** Panneaux dans l'écran d'un projet ou à l'accueil de l'espace (`ui.panel` des extensions, P3-7). */
+  modulePanels?: ModulePanel[];
 }

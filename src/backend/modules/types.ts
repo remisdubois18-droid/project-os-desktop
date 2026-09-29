@@ -10,6 +10,7 @@ import type { Migration } from '../db/migrations';
 import type { Db } from '../db/sqlite';
 import type { BackendApp } from '../app/backend-app';
 import type { SecretStore } from '../app/secrets';
+import type { MediaGate } from '../app/media-gate';
 import type { WorkspaceSession } from '../workspace/session';
 
 export type HandlerFn = (params: never) => unknown;
@@ -70,6 +71,12 @@ export interface ModuleContext {
    * aucune API (revue du moment A du 2026-09-28, NOUVEAU-KLMN-10).
    */
   secrets: SecretStore;
+  /**
+   * Accès de l'interface au micro (R-31, D2-3 ; pré-câblage P3-3) : **seul le module `recordings`** peut l'armer, pour
+   * une capture précise et une durée bornée ; tout autre module reçoit `FORBIDDEN`. Le processus principal n'accorde le
+   * micro (audio seul) que pendant un armement en cours (`src/backend/app/media-gate.ts`).
+   */
+  media: MediaGate;
 }
 
 export interface BackendModule {
