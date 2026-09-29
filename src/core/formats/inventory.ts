@@ -22,7 +22,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
   { key: 'dotx', extensions: ['.dotx'], label: 'Modèle Word', family: 'text', origin: 'Microsoft', lot: 'FMT-1', expected: [docs(3, 3, 3, 3)], note: 'un modèle produit un document .docx' },
   { key: 'odt', extensions: ['.odt'], label: 'Texte ODF', family: 'text', origin: 'LibreOffice (et Microsoft)', lot: 'FMT-1', expected: [docs(3, 3, 3, 3)] },
   { key: 'ott', extensions: ['.ott'], label: 'Modèle de texte ODF', family: 'text', origin: 'LibreOffice (et Microsoft)', lot: 'FMT-1', expected: [docs(3, 3, 3, 3)], note: 'un modèle produit un document .odt' },
-  { key: 'docm', extensions: ['.docm', '.dotm'], label: 'Document ou modèle Word avec macros', family: 'text', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées, signalées (EC-31)' },
+  { key: 'docm', extensions: ['.docm', '.dotm'], label: 'Document ou modèle Word avec macros', family: 'text', origin: 'Microsoft', lot: 'mission 3 de L', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées, signalées (EC-31)' },
   { key: 'doc', extensions: ['.doc', '.dot'], label: 'Word 97-2003 (binaire)', family: 'text', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'par conversion (convertisseur facultatif)' },
   { key: 'rtf', extensions: ['.rtf'], label: 'Texte enrichi', family: 'text', origin: 'Microsoft, LibreOffice', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)] },
   { key: 'fodt', extensions: ['.fodt'], label: 'Texte ODF à plat', family: 'text', origin: 'LibreOffice', lot: 'mission 3 de L', expected: [docs(2, 2, 2, 2)] },
@@ -45,7 +45,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
   },
   // Modèle Excel sans macros : séparé de `.xlsm` en mission 2 (modèles de classeurs, FMT-2) ; aucune extension retirée.
   { key: 'xltx', extensions: ['.xltx'], label: 'Modèle Excel', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-2', expected: [docs(3, 3, 3, 3)], note: 'un modèle produit un classeur .xlsx' },
-  { key: 'xlsm', extensions: ['.xlsm', '.xltm'], label: 'Classeur ou modèle Excel avec macros', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées' },
+  { key: 'xlsm', extensions: ['.xlsm', '.xltm'], label: 'Classeur ou modèle Excel avec macros', family: 'spreadsheet', origin: 'Microsoft', lot: 'mission 3 de L', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées' },
   { key: 'xlsb', extensions: ['.xlsb'], label: 'Classeur Excel binaire', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, null, 2)], note: 'par conversion' },
   { key: 'xls', extensions: ['.xls', '.xlt'], label: 'Excel 97-2003 (binaire)', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'par conversion' },
   { key: 'ods', extensions: ['.ods', '.ots'], label: 'Classeur ODF', family: 'spreadsheet', origin: 'LibreOffice (et Microsoft)', lot: 'FMT-2', expected: [docs(2, 2, 3, 3)] },
@@ -66,7 +66,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
 
   /* ------------------------------------------------------------ Présentation (§3.3) */
   { key: 'pptx', extensions: ['.pptx', '.potx', '.ppsx'], label: 'Présentation PowerPoint', family: 'presentation', origin: 'Microsoft, LibreOffice', lot: 'FMT-3', expected: [docs(2, 3, 3, 3)] },
-  { key: 'pptm', extensions: ['.pptm', '.potm'], label: 'Présentation PowerPoint avec macros', family: 'presentation', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées' },
+  { key: 'pptm', extensions: ['.pptm', '.potm'], label: 'Présentation PowerPoint avec macros', family: 'presentation', origin: 'Microsoft', lot: 'mission 3 de L', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées' },
   { key: 'ppt', extensions: ['.ppt', '.pot', '.pps'], label: 'PowerPoint 97-2003 (binaire)', family: 'presentation', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'par conversion' },
   { key: 'odp', extensions: ['.odp', '.otp'], label: 'Présentation ODF (et modèle)', family: 'presentation', origin: 'LibreOffice', lot: 'FMT-3', expected: [docs(2, 3, 3, 3)] },
   // Présentation ODF à plat : fichier XML unique, pas une archive (séparée de `.odp` en mission 2 : aucune extension retirée).
