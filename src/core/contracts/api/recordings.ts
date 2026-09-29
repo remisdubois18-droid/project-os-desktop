@@ -317,6 +317,11 @@ export interface CaptureSummary {
   endedAt: string | null;
   recordingId: string | null;
   note: string | null;
+  /**
+   * Capture interrompue dont la partie écrite peut être conservée : accord de départ toujours en vigueur et partie non
+   * vide (M3-M-1, M3-M-5). Sinon, seule la suppression est proposée.
+   */
+  keepable: boolean;
 }
 
 export interface CaptureStarted extends CaptureSummary {

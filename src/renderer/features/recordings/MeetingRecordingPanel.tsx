@@ -38,7 +38,7 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const { meetingId } = ctx;
   const state = useQuery(() => call('recordings.meeting', { meetingId }), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
   const live = useRef<Live | null>(null);
-  const [running, setRunning] = useState<{ paused: boolean; bytes: number; startedMs: number; activeMs: number } | null>(null);
+  const [running, setRunning] = useState<{ paused: boolean; bytes: number; startedMs: number; activeMs: number; maxBytes: number; maxSeconds: number } | null>(null);
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -107,12 +107,19 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
       recorder.start(1000);
       const t = Date.now();
       setNow(t);
-      setRunning({ paused: false, bytes: 0, startedMs: t, activeMs: 0 });
+      setRunning({ paused: false, bytes: 0, startedMs: t, activeMs: 0, maxBytes: started.limits.maxBytes, maxSeconds: started.limits.maxSeconds });
     });
 
   const pause = () =>
     act(async () => {
       const l = live.current!;
+      // Dernières données de l'enregistreur livrées et envoyées avant la pause (M3-M-6) : rien n'arrive après.
+      const flushed = new Promise<void>((resolve) => {
+        l.recorder.addEventListener('dataavailable', () => resolve(), { once: true });
+        setTimeout(resolve, 2000);
+      });
+      l.recorder.requestData();
+      await flushed;
       l.recorder.pause();
       l.stream.getTracks().forEach((t) => (t.enabled = false));
       await l.chain;
@@ -169,6 +176,10 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
       {running ? (
         <div className={running.paused ? 'recordings-live recordings-live-paused' : 'recordings-live'} role="status" aria-live="polite" data-capture={running.paused ? 'pause' : 'en-cours'}>
           <strong>{running.paused ? '❚❚ Capture en pause (micro coupé)' : '● Enregistrement en cours'}</strong> — {clock(seconds)} — {Math.ceil(running.bytes / 1024)} Ko écrits
+          <span className="small muted">
+            {' '}
+            (au plus {Math.round(running.maxBytes / 1024 / 1024)} Mo et {running.maxSeconds / 3600} h par capture)
+          </span>
           <div className="recordings-actions">
             {running.paused ? (
               <Button size="sm" disabled={busy} onClick={resume}>
@@ -211,10 +222,13 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
       {interrupted.map((c) => (
         <div key={c.id} className="banner banner-warning" data-capture-interrupted={c.id}>
           Capture interrompue le {formatDateTime(c.startedAt)} : {Math.ceil(c.bytes / 1024)} Ko déjà écrits sur le disque.
+          {!c.keepable && <> Rien ne peut être conservé (accord de départ plus en vigueur ou aucun son écrit) : supprimez-la.</>}
           <div className="recordings-actions">
-            <Button size="sm" disabled={busy} onClick={() => act(async () => void (await call('recordings.recoverCapture', { captureId: c.id, keep: true })))}>
-              Conserver la partie enregistrée
-            </Button>
+            {c.keepable && (
+              <Button size="sm" disabled={busy} onClick={() => act(async () => void (await call('recordings.recoverCapture', { captureId: c.id, keep: true })))}>
+                Conserver la partie enregistrée
+              </Button>
+            )}
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(async () => void (await call('recordings.recoverCapture', { captureId: c.id, keep: false })))}>
               Supprimer
             </Button>

@@ -2,7 +2,8 @@
  * Section d'espace « Enregistrements » (UC-30, UC-31 ; R-31) : notice aux participants et conservation (audio,
  * transcription : règles séparées, sans durée par défaut, aperçu, application explicite) ; par réunion : accord
  * d'enregistrement, import d'un fichier audio, transcription (aperçu des données envoyées, accord pour chaque envoi),
- * extraction d'actions en propositions à valider. Pas de capture du micro dans ce lot.
+ * extraction d'actions en propositions à valider. La capture du micro se fait dans le panneau de la réunion
+ * (`MeetingRecordingPanel`).
  */
 import { useEffect, useId, useState } from 'react';
 import type { RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, SendPreview, TranscriptDetail, ExtractionPreview } from '../../../core/contracts/api/recordings';
@@ -429,8 +430,8 @@ function MeetingPanel({ meetingId }: { meetingId: string }) {
       <fieldset className="recordings-box">
         <legend>Audio</legend>
         <p className="small muted">
-          Pas de capture dans cette version : importez un fichier audio existant ({settings.data?.limits.extensions.join(', ')}), {Math.round((settings.data?.limits.maxBytes ?? 0) / 1024 / 1024)} Mo au
-          plus.
+          Importez un fichier audio existant ({settings.data?.limits.extensions.join(', ')}), {Math.round((settings.data?.limits.maxBytes ?? 0) / 1024 / 1024)} Mo au plus ; la
+          capture du micro se fait depuis la réunion (panneau « Enregistrement »).
         </p>
         <Button
           disabled={busy || !s.recordingConsent}
