@@ -11,7 +11,7 @@
  * (pas de relecture des divergences pour les présentations PowerPoint).
  */
 import { checkParagraphChars, elementNodeCount, elementTextSize, EMPTY_LIST_TEXT, missingMarker, RenderBudget, parsePlaceholder, planRender, PLACEHOLDER_RE, type PartInspection, type RenderPlanEngine, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
-import { cloneNode, el, elements, firstElement, innerText, rootElement, textNode, type XmlDocument, type XmlElement, type XmlNode } from '../documents/xml';
+import { cloneNode, el, elements, firstElement, innerText, rootElement, textNode, xmlLineText, type XmlDocument, type XmlElement, type XmlNode } from '../documents/xml';
 
 type Atom = { t: 'c'; ch: string; run: XmlElement } | { t: 'n'; node: XmlNode; transparent: boolean };
 
@@ -58,7 +58,7 @@ const runProps = (run: XmlElement) => firstElement(run, 'a:rPr');
 /** Runs d'un texte : lignes séparées par `a:br` (avec les propriétés du run), tabulations gardées dans `a:t`. */
 function textRuns(text: string, rPr: XmlElement | undefined): XmlNode[] {
   const out: XmlNode[] = [];
-  text.split('\n').forEach((line, i) => {
+  xmlLineText(text).split('\n').forEach((line, i) => {
     if (i > 0) out.push(el('a:br', {}, rPr ? [cloneNode(rPr)] : []));
     if (line !== '' || i === 0) out.push(el('a:r', {}, [...(rPr ? [cloneNode(rPr)] : []), el('a:t', {}, [textNode(line)])]));
   });

@@ -177,7 +177,7 @@ export function findActiveContent(parts: PackagePart[]): string[] {
   const byKind = (kind: ActiveKind) => [...kinds].filter(([, k]) => k.has(kind)).map(([n]) => n);
   const macros = [...new Set([...names.filter((n) => /(^|\/)vba[A-Za-z]*\.(bin|xml)$/i.test(n)), ...byKind('vba')])];
   if (macros.length || macroType) {
-    add(`Macros (${macros.length ? macros.join(', ') : 'type de document « prenant en charge les macros »'}) : du code que le traitement de texte peut exécuter.`);
+    add(`Macros (${macros.length ? macros.join(', ') : 'type de document « prenant en charge les macros »'}) : du code que l’application qui ouvre le fichier peut exécuter.`);
   }
   for (const n of [...names.filter((x) => /^(word|xl|ppt)\/embeddings\//i.test(x)), ...byKind('ole')]) add(`Objet incorporé (${n}) : il peut contenir un programme ou un autre fichier.`);
   for (const n of [...names.filter((x) => /^(word|xl|ppt)\/activeX\//i.test(x) && !/\.rels$/i.test(x)), ...byKind('activeX')]) add(`Contrôle ActiveX (${n}).`);
@@ -371,7 +371,7 @@ export function findOdfActiveContent(parts: PackagePart[]): string[] {
     if (!found.includes(m)) found.push(m);
   };
   const macros = parts.map((p) => p.name).filter((n) => /^(Basic|Scripts|Dialogs)\//.test(n) && !n.endsWith('/') && !ODF_LIBRARY_INDEX.test(n));
-  if (macros.length) add(`Macros (${macros.join(', ')}) : du code que le traitement de texte peut exécuter.`);
+  if (macros.length) add(`Macros (${macros.join(', ')}) : du code que l’application qui ouvre le fichier peut exécuter.`);
   for (const p of parts) {
     if (!ODF_ACTIVE_CONTENT_PARTS.test(p.name)) continue;
     const root = parsedPart(p, add);
@@ -386,7 +386,7 @@ function scanOdfPart(part: string, root: XmlElement, add: (m: string) => void): 
     const href = attrs.get(q('xlink', 'href'))?.trim();
 
     if (EVENT_LISTENERS.has(name)) add(`Macro liée à un événement (${part}${attrs.get(q('script', 'event-name')) ? ` : ${attrs.get(q('script', 'event-name'))}` : ''}).`);
-    if (name === q('office', 'script')) add(`Script en ligne (${part}${attrs.get(q('script', 'language')) ? ` : ${attrs.get(q('script', 'language'))}` : ''}) : du code que le traitement de texte peut exécuter.`);
+    if (name === q('office', 'script')) add(`Script en ligne (${part}${attrs.get(q('script', 'language')) ? ` : ${attrs.get(q('script', 'language'))}` : ''}) : du code que l’application qui ouvre le fichier peut exécuter.`);
     if (name === q('text', 'execute-macro')) add(`Macro lancée par un clic (${part}${attrs.get(q('text', 'name')) ? ` : ${attrs.get(q('text', 'name'))}` : ''}).`);
     // Bibliothèque de macros ou de boîtes de dialogue liée (chargée hors du document, variables de chemin comprises) : R2-L-6.
     if (name === q('library', 'library') && attrs.get(q('library', 'link'))?.trim() === 'true') {

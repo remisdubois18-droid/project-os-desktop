@@ -354,7 +354,7 @@ export const CORPUS: readonly CorpusFile[] = [
     kind: 'valid',
     description: 'Document Word avec macros : même contenu que note.docx, type « macroEnabled », projet VBA factice relié au document',
     identifying: ['Auteur', 'Dernière modification par', 'Société', 'Responsable'],
-    activeContent: ['Macros (word/vbaProject.bin) : du code que le traitement de texte peut exécuter.'],
+    activeContent: ['Macros (word/vbaProject.bin) : du code que l’application qui ouvre le fichier peut exécuter.'],
     build: (p) => {
       docx(p, false);
       withMacros(p, 'word', 'document.xml', [[DOCUMENT_MAIN, W_MACRO]]);
@@ -366,7 +366,7 @@ export const CORPUS: readonly CorpusFile[] = [
     kind: 'valid',
     description: 'Modèle Word avec macros : produit un document .docm',
     identifying: ['Auteur', 'Dernière modification par', 'Société', 'Responsable'],
-    activeContent: ['Macros (word/vbaProject.bin) : du code que le traitement de texte peut exécuter.'],
+    activeContent: ['Macros (word/vbaProject.bin) : du code que l’application qui ouvre le fichier peut exécuter.'],
     build: (p) => {
       docx(p, false);
       withMacros(p, 'word', 'document.xml', [[DOCUMENT_MAIN, W_MACRO_TEMPLATE]]);
@@ -378,7 +378,7 @@ export const CORPUS: readonly CorpusFile[] = [
     kind: 'valid',
     description: 'Classeur Excel avec macros : même contenu que note.xlsx, projet VBA factice relié au classeur',
     identifying: XLSX_IDENTIFYING,
-    activeContent: ['Macros (xl/vbaProject.bin) : du code que le traitement de texte peut exécuter.'],
+    activeContent: ['Macros (xl/vbaProject.bin) : du code que l’application qui ouvre le fichier peut exécuter.'],
     build: (p) => {
       xlsx(p, false);
       withMacros(p, 'xl', 'workbook.xml', [[XLSX_MAIN, X_MACRO]]);
@@ -390,7 +390,7 @@ export const CORPUS: readonly CorpusFile[] = [
     kind: 'valid',
     description: 'Modèle Excel avec macros : produit un classeur .xlsm',
     identifying: XLSX_IDENTIFYING,
-    activeContent: ['Macros (xl/vbaProject.bin) : du code que le traitement de texte peut exécuter.'],
+    activeContent: ['Macros (xl/vbaProject.bin) : du code que l’application qui ouvre le fichier peut exécuter.'],
     build: (p) => {
       xlsx(p, false);
       withMacros(p, 'xl', 'workbook.xml', [[XLSX_MAIN, X_MACRO_TEMPLATE]]);
@@ -403,7 +403,7 @@ export const CORPUS: readonly CorpusFile[] = [
     description: 'Présentation PowerPoint avec macros : même contenu que note.pptx, projet VBA factice relié à la présentation',
     identifying: PPTX_IDENTIFYING_LABELS,
     readsBack: false,
-    activeContent: ['Macros (ppt/vbaProject.bin) : du code que le traitement de texte peut exécuter.'],
+    activeContent: ['Macros (ppt/vbaProject.bin) : du code que l’application qui ouvre le fichier peut exécuter.'],
     build: (p) => {
       writeZip(p, pptxEntries());
       withMacros(p, 'ppt', 'presentation.xml', [[P_MAIN, P_MACRO]]);
@@ -416,7 +416,7 @@ export const CORPUS: readonly CorpusFile[] = [
     description: 'Modèle PowerPoint avec macros : produit une présentation .pptm',
     identifying: PPTX_IDENTIFYING_LABELS,
     readsBack: false,
-    activeContent: ['Macros (ppt/vbaProject.bin) : du code que le traitement de texte peut exécuter.'],
+    activeContent: ['Macros (ppt/vbaProject.bin) : du code que l’application qui ouvre le fichier peut exécuter.'],
     build: (p) => {
       writeZip(p, pptxEntries());
       withMacros(p, 'ppt', 'presentation.xml', [[P_MAIN, P_MACRO_TEMPLATE]]);

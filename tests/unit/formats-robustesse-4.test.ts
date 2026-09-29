@@ -217,7 +217,7 @@ describe('M2R3-L-3 : contenu actif repéré par le type de relation et le type d
     const docRels = (t: string) => t.replace('</Relationships>', '<Relationship Id="rIdV" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="code/projet.bin"/></Relationships>');
     const docx = writeDocx(f('t3c.docx'), undefined, undefined, [{ name: 'word/code/projet.bin', text: 'x' }]);
     const d2 = rewrite(docx, 'word/_rels/document.xml.rels', docRels);
-    expect(docxAdapter.inspect(d2).activeContent).toEqual(['Macros (word/code/projet.bin) : du code que le traitement de texte peut exécuter.']);
+    expect(docxAdapter.inspect(d2).activeContent).toEqual(['Macros (word/code/projet.bin) : du code que l’application qui ouvre le fichier peut exécuter.']);
   });
 });
 

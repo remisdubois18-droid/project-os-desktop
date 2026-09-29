@@ -37,7 +37,7 @@ import {
   type RenderModel,
   type RenderReport,
 } from './wordml';
-import { attr, cloneNode, decodeXml, el, elements, escapeXml, rootElement, type XmlDocument, type XmlElement, type XmlNode } from './xml';
+import { attr, cloneNode, decodeXml, el, elements, escapeXml, rootElement, xmlLineText, type XmlDocument, type XmlElement, type XmlNode } from './xml';
 
 /* ------------------------------------------------------------------ Parties */
 
@@ -168,7 +168,8 @@ function matchesOf(atoms: Atom[]): Match[] {
 }
 
 /** Nœuds ODF d'un texte : espaces répétés en `text:s`, tabulations, sauts de ligne. */
-export function odfTextNodes(text: string): XmlNode[] {
+export function odfTextNodes(value: string): XmlNode[] {
+  const text = xmlLineText(value);
   const out: XmlNode[] = [];
   let buf = '';
   const flush = () => {

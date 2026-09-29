@@ -171,7 +171,8 @@ export const pptmAdapter = slidesAdapter({
   extensions: ['.pptm', '.potm'],
   outputExtension: '.pptm',
   declared: ['pptm'],
-  types: [MACRO_MAIN, MACRO_TEMPLATE_MAIN, MAIN, TEMPLATE_MAIN],
-  expected: 'présentation ou modèle PowerPoint',
-  conversions: [[MACRO_TEMPLATE_MAIN, MACRO_MAIN], [TEMPLATE_MAIN, MAIN]],
+  // Type « macroEnabled » exigé (M3-L-5), comme pour les classeurs.
+  types: [MACRO_MAIN, MACRO_TEMPLATE_MAIN],
+  expected: 'présentation ou modèle PowerPoint avec macros ; une présentation sans macros garde l’extension .pptx, .potx ou .ppsx',
+  conversions: [[MACRO_TEMPLATE_MAIN, MACRO_MAIN]],
 });

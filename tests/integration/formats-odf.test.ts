@@ -201,7 +201,7 @@ describe('relance 2 (R1-L-1, R1-L-3) : fichiers réels de LibreOffice et parties
     const inspected = await app.call('documents.inspectFile', { sourcePath: corpus('macros.odt') });
     expect(inspected.unreadable).toEqual([]);
     expect(inspected.activeContent.join('\n')).not.toMatch(/Partie illisible/);
-    expect(inspected.activeContent[0]).toBe('Macros (Basic/Standard/Module1.xml) : du code que le traitement de texte peut exécuter.');
+    expect(inspected.activeContent[0]).toBe('Macros (Basic/Standard/Module1.xml) : du code que l’application qui ouvre le fichier peut exécuter.');
     const t = await app.call('documents.importTemplate', { sourcePath: corpus('macros.odt'), name: 'Avec macros', acceptActiveContent: true });
     expect(t.versions[0]!.notices.join(' ')).toContain('Contenu actif');
     const lib = await app.call('documents.importTemplate', { sourcePath: corpus('macros.odt'), name: 'Bibliothèque', library: true, acceptActiveContent: true });
