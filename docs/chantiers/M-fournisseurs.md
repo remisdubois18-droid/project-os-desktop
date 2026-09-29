@@ -123,7 +123,7 @@ pré-câblés vides et inscrits ; `copyFileAtomic` et `sha256File` pré-câblés
   codé ; aperçu et trace de l'application ; aucun fragment de clé dans les messages ; comportement en mode équipe
   décrit ; état « testé sur serveur simulé » prouvé par un test ; `npm run verify` et `npm run licenses`.
 
-## Mission 3 (UC-30 capture, UC-31 moteur local ; UC-39, UC-41 adaptations) — prévue, non lancée
+## Mission 3 (UC-30 capture, UC-31 moteur local ; UC-39, UC-41 adaptations) — lancée le 2026-09-29 (LIV-20260929-0830-M)
 
 Moment A du 2026-09-29 : `docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md` (version 2, §5 ; choix réversibles D3-1 à D3-10 ; revue indépendante
 `docs/chantiers/controle/revues/2026-09-29-moment-A-missions3.md`). Mission 2 close le 2026-09-29 (décision du

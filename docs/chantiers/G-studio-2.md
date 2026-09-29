@@ -27,7 +27,7 @@
 - Les échelles, seuils et catégories proposés par défaut sont des **exemples** (validation métier par un humain).
 - Aucune règle propre à une organisation, aucune IA ni réseau.
 
-## Mission 2 (UC-13, EC-39) — packs autonomes de workflows, de formulaires et de modèles — prévue, non lancée
+## Mission 2 (UC-13, EC-39) — packs autonomes de workflows, de formulaires et de modèles — lancée le 2026-09-29 (LIV-20260929-0830-G)
 
 Moment A du 2026-09-29 : `docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md` (§7 et D3-8 ; version 2.1 après la revue
 indépendante et la vérification de levée). Attribution demandée par le propriétaire le 2026-09-29 (décision R-32). **Rien n'est
@@ -43,7 +43,7 @@ indépendante et la vérification de levée). Attribution demandée par le propr
   proposés au choix de l'utilisateur ; aucun fichier de modèle transporté ni créé ; le transport reste l'extension
   déclarative de N (demande au moment B). Réutilisations imposées et contrat du brouillon : D3-8.
 
-## Fichiers attribués (mission 2 ; seuls modifiables après le lancement)
+## Fichiers attribués (mission 2 ; seuls modifiables)
 
 - `src/core/contracts/api/packs.ts`, `src/core/packs/**`
 - `src/backend/modules/packs/**` (migrations `packs.NNNN_nom`)
@@ -98,6 +98,30 @@ Aucune demande bloquante. Propositions (contexte → proposition → compatibili
 3. **Libellés des natures de section de compte rendu** (`MINUTES_SECTION_KINDS`) : le Studio a sa propre table
    française faute de table partagée (les modules d'interface ne s'importent pas entre eux). Proposition : déplacer
    ces libellés dans `src/core/meetings` (rangement, comme F-2).
+
+Demandes de la mission 2 (packs d'éléments, 2026-09-29) :
+
+4. **Libellés du journal (coordination)** : le module `packs` trace des événements `entityKind: 'element_pack'`
+   (actions `created`, `imported`, `exported`, résumé français dans `data.summary`). Proposition : ajouter
+   `element_pack: 'Pack d’éléments'` à la table des genres de `src/renderer/features/history/JournalPage.tsx`, et les
+   actions `created` / `imported` / `exported` si elles n'y ont pas de libellé (additif).
+5. **Précisions d'accès (K, via la coordination ; A3-G-1, RC-03)** : toutes les méthodes `packs.*` visent l'espace
+   (`resolveAccessTarget` → `projectId: null`). Lecture : `packs.list`, `packs.get`, `packs.read` (lit un fichier
+   choisi, sans écrire), `packs.resolveTemplates` (lit `documents.listTemplates` / `documents.getTemplate` par des
+   appels imbriqués, soumis aux droits du compte courant). Écriture de l'espace : `packs.create`, `packs.import`
+   (bibliothèque) ; `packs.export` écrit un fichier hors de l'espace et trace un événement (permission d'export
+   proposée, comme `studio.exportPack`). En attendant : règle par défaut prudente de K.
+6. **Contrôles croisés des formulaires** : **non demandés** — chaque élément est contrôlé par
+   `validateMethodDefinition` sur une méthode d'essai qui ne contient que lui (ADR G-2), et chaque insertion valide le
+   brouillon complet ; aucune seconde validation.
+7. **Clé portable des modèles (L)** : **non demandée** — le test d'intégration `tests/integration/packs.test.ts`
+   établit que l'empreinte `TemplateVersion.sha256` survit à l'aller-retour `documents.exportTemplateFile` →
+   `documents.importTemplate` (réglages par défaut, métadonnées identifiantes retirées à l'import d'origine). Réserve :
+   l'aller-retour **par une extension** de N n'est pas rejoué (hors mission : moment B) ; si une extension réécrit le
+   fichier, l'empreinte changera et la référence sera signalée « modèle absent » (jamais d'association silencieuse).
+8. **Aide réutilisable pour le Studio** : le remappage des clés (`src/core/packs/remap.ts` : `remapCondition`,
+   `remapExpression`, `planFields`) est proposé à la coordination si le Studio en a l'usage (copie d'éléments entre
+   types).
 
 ## Changement de périmètre (coordination, 2026-09-26 23:47 UTC)
 
@@ -180,8 +204,104 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
 
 - Demandes 1 à 3 ci-dessus.
 
+## ADR G-2 — format `project-os/element-pack` v1 (proposé, 2026-09-29)
+
+- **Contexte** : EC-39, R-15, D3-8 (moment A des missions 3). Besoin : partager des workflows et des formulaires
+  entre méthodes et entre espaces, sans appartenance obligatoire, sans remplacement, avec des modèles documentaires
+  **référencés** seulement.
+- **Décision (proposition réversible de G)** : fichier JSON `project-os/element-pack`, `formatVersion` 1 ; « pack
+  d'éléments » à l'écran. Enveloppe : `key` (identité de la famille de versions, clé technique), `version`
+  (MAJEUR.MINEUR.CORRECTIF), `name`, `description`, `author` (texte libre, peut être vide), `createdAt`, `software`,
+  `checksum` (SHA-256 du JSON canonique de `content`, fonction de `src/backend/util/hash.ts`), `content` :
+  - `workflows[]` : `{ workflow, fields }` — un workflow du contrat (`WorkflowSchema`, `typeKeys` des transitions
+    retirés à la création car propres à la méthode source) et les champs cités par ses conditions ;
+  - `forms[]` : `{ key, label, fields, form }` — la mise en page d'un type (`FormLayoutSchema`) et les champs qu'elle
+    suppose : champs des sections, plus les champs dont dépendent leurs formules (`formulaInputs`) ;
+  - `templates[]` : `{ sha256, name, format }` — **références** de versions de modèles (empreinte
+    `TemplateVersion.sha256`) ; nom et format indicatifs ; aucun fichier transporté.
+- **Lecture sans exécution** : `JSON.parse` + schémas zod stricts ; taille bornée (1 Mio ; 50 workflows, 50
+  formulaires, 100 références) ; empreinte recalculée et comparée (pack altéré refusé) ; chaque élément est contrôlé
+  par `validateMethodDefinition` sur une méthode d'essai qui ne contient que lui (aucune seconde validation).
+- **Bibliothèque de l'espace** : table `packs_versions` (migration `packs.0001_versions`), une ligne par
+  (`key`, `version`), jamais mise à jour ni supprimée par le logiciel ; import d'une version présente à l'identique =
+  sans effet ; présente avec un autre contenu = refus, import proposé sous une autre clé (copie) ; nouvelle version
+  installée à côté des autres.
+- **Insertion au Studio** (`studioInserts`) : copie dans le brouillon, avec `workflowFromModel`, `uniqueKey`,
+  `uniqueFieldKey`, `newField`, `enableForm`/`addSection`/`placeField`/`updateSection`, puis
+  `validateMethodDefinition` avant `apply`. **Remappage des clés** (`src/core/packs/remap.ts`) : un champ du pack est
+  réutilisé si le type cible a un champ de même clé et de même nature (même type, options du pack incluses), sinon
+  copié sous une clé nouvelle (`uniqueFieldKey`) ; les clés citées par les conditions (`field`, `otherField`) et les
+  formules (`field`, `lookup.field`, conditions des `if`) sont réécrites par la table de correspondance ; les champs
+  à apporter sont listés par `conditionFields` et `formulaInputs`. Un champ `reference` dont le type cible est absent
+  n'est pas inséré (signalé). Rien d'existant n'est modifié, déplacé ni retiré : un champ réutilisé déjà placé dans
+  une section y reste (signalé).
+- **Évolution sans effacer ni imposer** : « Compléter un workflow existant » compare le workflow du pack à celui du
+  brouillon (états et transitions absents, différences de libellé ou de catégorie signalées) ; seuls les ajouts
+  cochés sont appliqués. La bibliothèque compare deux versions d'une même clé.
+- **Références de modèles** : correspondance **exacte** par empreinte parmi les versions des modèles de l'espace
+  (`documents.listTemplates` / `documents.getTemplate`, lecture seule) ; sinon « modèle absent » et modèles de même
+  nom proposés ; aucune association automatique, aucun fichier créé.
+- **Conséquences** : un pack est indépendant de toute méthode ; une insertion qui rendrait le brouillon invalide est
+  refusée avec les erreurs de `validateMethodDefinition` (rien n'est appliqué).
+
 ## Journal de la mission 2
 
 - 2026-09-29 — coordination : mission 2 (EC-39) préparée au moment A (section « Mission 2 » ci-dessus, fichiers
   attribués de la mission 2 ; ancienne liste gardée comme « Fichiers de la mission 1 ») ; chantier à l'état `prévu` au
   registre ; non lancée.
+- 2026-09-29 08:30 — G : **LIV-20260929-0830-G reçu**. Branche avancée sur `origin/claude/cool-curie-c6snmd`
+  (`a68f84d`, avance rapide), `npm ci` vert. ADR G-2 ci-dessus.
+- 2026-09-29 — G : logique pure `src/core/packs/**` + `tests/unit/packs.test.ts` (11 tests) ; contrat `packs.*`,
+  module backend (migration `packs.0001_versions`, service, `resolveAccessTarget`) + `tests/integration/packs.test.ts`
+  (6 tests, dont l'aller-retour de l'empreinte d'un modèle) ; interface (section « Packs d'éléments », emplacements
+  `studioInserts`) + e2e `tests/e2e/packs.spec.ts` vert.
+- 2026-09-29 — G : fusion de `origin/claude/cool-curie-c6snmd` (`d8daedc`, sans conflit) ; `npm ci`, `npm run verify`
+  vert sur `6d03f99` (129 fichiers / 1512 tests Vitest, 63 parcours e2e) ; `npm run licenses` vert. Compte rendu
+  ci-dessous.
+
+## Compte rendu de la mission 2 (2026-09-29)
+
+Statut : **intégré sur la branche `claude/chantier-g-studio-2`** (coordination `d8daedc` fusionnée, tests verts).
+Pas encore intégré dans la coordination ni vérifié sur Windows.
+
+### UC couverts
+
+| UC / critère | Réalisé | Preuve |
+|---|---|---|
+| UC-13 (packs d'éléments, EC-39, R-15) | Format `project-os/element-pack` v1 (ADR G-2) : workflows avec champs supposés, formulaires avec champs supposés, références de modèles ; auteur libre, aucune appartenance ; empreinte ; taille et nombres bornés ; lecture sans exécution | `packs.test.ts` (aller-retour, altéré, mal formé, trop gros, pack de méthode, élément incohérent) |
+| Bibliothèque de l'espace | Créer depuis une méthode (brouillon ou publiée), exporter, inspecter, importer **par copie** ; identique = sans effet ; même clé et version d'un autre contenu = refus, copie sous une autre clé ; nouvelle version à côté ; rien retiré | `tests/integration/packs.test.ts` ; e2e `packs.spec.ts` (créer, exporter, importer dans un autre espace, relance) |
+| UC-10 / UC-08 (insertion au Studio) | `studioInserts` des onglets « Types d'objets » (formulaire) et « Workflows » (nouveau workflow ou compléter un existant) ; brouillon complet validé par `validateMethodDefinition` avant `apply` ; aides imposées réutilisées ; remappage des clés (conditions, formules) ; rien d'existant modifié, déplacé ni retiré ; comparaison proposée, ajouts choisis | `packs.test.ts` (insertion, remappage, compléter) ; intégration (brouillon inséré, enregistré, publié) ; e2e (insérer, renommer la section copiée, publier, fiche d'action en sections, blocage du workflow inséré) |
+| UC-23 en lecture (références de modèles) | Correspondance exacte par `TemplateVersion.sha256`, sinon « modèle absent » et modèles de même nom proposés ; aucun fichier transporté ni créé ; aucune association automatique | intégration « références de modèles » (présent, absent, homonyme proposé, aucun modèle créé) |
+| Empreinte après aller-retour | **Survit** à `documents.exportTemplateFile` → `documents.importTemplate` (réglages par défaut) : clé portable non demandée | intégration, assertion `survived: true` |
+| Packs de méthode inchangés | Aucun fichier du Studio ni de `studio.*` modifié ; tests `studio*` et `extensions*` rejoués verts | `npm run verify` |
+
+### Fichiers (mission 2)
+
+- `src/core/contracts/api/packs.ts` ; `src/core/packs/{index,format,elements,remap,insert}.ts` ;
+  `src/backend/modules/packs/{index,migrations,service,access}.ts` ;
+  `src/renderer/features/packs/{index.tsx,LibraryPage.tsx,StudioInsert.tsx,packs.css}` ;
+  `tests/unit/packs.test.ts`, `tests/integration/packs.test.ts`, `tests/e2e/packs.spec.ts` ; cette fiche.
+- Aucun autre fichier modifié (Studio, noyau, registres, `types.ts` : lecture seule). Aucune dépendance ajoutée.
+
+### Commandes et résultats
+
+- `npm ci` : vert. `npm run verify` sur `6d03f99` : vert (types, frontières, 129 fichiers / 1512 tests, 63 e2e).
+- `npm run licenses` : vert (code 0).
+
+### Limites
+
+- Les éléments d'un pack sont des workflows et des formulaires ; un type d'objet entier (traits, rôles, contrôles)
+  n'est pas un élément (hors du périmètre demandé).
+- Un champ « référence » dont le type cible est absent n'est pas inséré (signalé) ; une formule qui en dépend rendra
+  alors l'insertion invalide (refusée, erreurs affichées).
+- Compléter un workflow : pas de transitions ajoutées à un workflow libre ; les différences de libellé ou de catégorie
+  d'un état sont signalées, jamais appliquées.
+- Aucun retrait de version par l'interface (la bibliothèque ne retire jamais rien ; suppression manuelle à décider).
+- L'aller-retour de l'empreinte **par une extension** (N) n'est pas testé (hors mission, moment B).
+- Libellé « Pack d'éléments » absent du journal tant que la demande 4 n'est pas traitée (l'historique affiche le
+  résumé français de l'événement).
+
+### Questions ouvertes
+
+- Demandes 4 à 8 ci-dessus (journal, précisions d'accès à K, aides réutilisables).
+- Faut-il permettre de retirer une version de pack de la bibliothèque (action humaine explicite, tracée) ?

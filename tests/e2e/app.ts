@@ -17,11 +17,21 @@ export function sandbox(): Sandbox {
   return s;
 }
 
-export async function launch(s: Sandbox): Promise<{ app: ElectronApplication; page: Page }> {
+/**
+ * Options de lancement. `fakeMedia` (pré-câblage P3-3) : source audio simulée de Chromium
+ * (`--use-fake-device-for-media-stream`), pour prouver la capture du micro sans micro réel ; la permission reste décidée
+ * par l'application (micro accordé seulement pendant une capture armée par le module d'enregistrement).
+ */
+export interface LaunchOptions {
+  fakeMedia?: boolean;
+}
+
+export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ app: ElectronApplication; page: Page }> {
   // PROJECT_OS_E2E_EXECUTABLE : tester l'application empaquetée plutôt que les sources construites.
   const executablePath = process.env.PROJECT_OS_E2E_EXECUTABLE;
   const args = executablePath ? [] : [resolve('dist/main/main.js')];
   if (process.platform === 'linux') args.unshift('--no-sandbox');
+  if (opts.fakeMedia) args.unshift('--use-fake-device-for-media-stream');
   const app = await electron.launch({
     ...(executablePath ? { executablePath } : {}),
     args,

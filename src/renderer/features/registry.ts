@@ -15,7 +15,7 @@ import { providersFeature } from './providers';
 import { syncFeature } from './sync';
 import { recordingsFeature } from './recordings';
 import { packsFeature } from './packs';
-import type { CockpitCard, FeatureModule, ProjectTab, StudioInsert, StudioInsertTarget, WorkspaceSection } from './types';
+import type { CockpitCard, FeatureModule, MeetingPanel, ModulePanel, ModulePanelPlacement, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
   studioFeature,
@@ -51,4 +51,19 @@ export function cockpitCards(): CockpitCard[] {
 /** Emplacements d'un module dans le brouillon de méthode du Studio (onglet « Types d’objets » ou « Workflows »). */
 export function studioInserts(target: StudioInsertTarget): StudioInsert[] {
   return FEATURES.flatMap((f) => f.studioInserts ?? []).filter((i) => i.target === target).sort((a, b) => a.order - b.order);
+}
+
+/** Actions des modules dans la barre des vues de la méthode (export des vues). */
+export function viewActions(): ViewAction[] {
+  return FEATURES.flatMap((f) => f.viewActions ?? []).sort((a, b) => a.order - b.order);
+}
+
+/** Panneaux des modules dans l'écran d'une réunion (enregistrement). */
+export function meetingPanels(): MeetingPanel[] {
+  return FEATURES.flatMap((f) => f.meetingPanels ?? []).sort((a, b) => a.order - b.order);
+}
+
+/** Panneaux des modules d'un emplacement : écran d'un projet ou accueil de l'espace (`ui.panel` des extensions, P3-7). */
+export function modulePanels(placement: ModulePanelPlacement): ModulePanel[] {
+  return FEATURES.flatMap((f) => f.modulePanels ?? []).filter((p) => p.placements.includes(placement)).sort((a, b) => a.order - b.order);
 }

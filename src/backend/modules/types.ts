@@ -2,14 +2,17 @@
  * Contrat des modules backend : chaque module apporte ses migrations (espace de noms
  * `<module>.`) et ses gestionnaires d'API (méthodes préfixées par son identifiant).
  */
-import type { ApiMethod, ApiParsedParams, ApiResult } from '../../core/contracts/api';
-import type { ModuleCell, Project, WorkspaceOpening } from '../../core/contracts/entities';
-import type { Issue } from '../../core/contracts/errors';
+import type { ApiMethod, ApiParsedParams, ApiResponse, ApiResult } from '../../core/contracts/api';
+import type { UncapturedReason } from '../../core/contracts/capture';
+import type { Actor, FieldValues, ModuleCell, Project, WorkspaceOpening } from '../../core/contracts/entities';
+import type { Issue, PosErrorData } from '../../core/contracts/errors';
 import type { MethodDefinition } from '../../core/contracts/method';
 import type { Migration } from '../db/migrations';
 import type { Db } from '../db/sqlite';
 import type { BackendApp } from '../app/backend-app';
 import type { SecretStore } from '../app/secrets';
+import type { MediaGate } from '../app/media-gate';
+import type { ServiceOperation } from '../workspace/call-context';
 import type { WorkspaceSession } from '../workspace/session';
 
 export type HandlerFn = (params: never) => unknown;
@@ -70,6 +73,185 @@ export interface ModuleContext {
    * aucune API (revue du moment A du 2026-09-28, NOUVEAU-KLMN-10).
    */
   secrets: SecretStore;
+  /**
+   * Accès de l'interface au micro (R-31, D2-3 ; pré-câblage P3-3) : **seul le module `recordings`** peut l'armer, pour
+   * une capture précise et une durée bornée ; tout autre module reçoit `FORBIDDEN`. Le processus principal n'accorde le
+   * micro (audio seul) que pendant un armement en cours (`src/backend/app/media-gate.ts`).
+   */
+  media: MediaGate;
+  /**
+   * Capture et rejeu des opérations (pré-câblage P3-1, D3-2) : **seul le module `sync`** peut installer le crochet de
+   * capture et rejouer une opération ; tout autre module reçoit `FORBIDDEN`.
+   */
+  capture: CapturePort;
+  /**
+   * Décision d'accès des écritures faites au nom d'une opération de service (pré-câblage P3-2, D3-3, EC-44) : **seul le
+   * module `access`** peut installer la décision ; tout autre module reçoit `FORBIDDEN`. Sans décision installée, tout
+   * est permis (mode individuel, comportement actuel).
+   */
+  writes: WriteAuthorizerPort;
+}
+
+/* ------------------------------------------------------------------ Capture et rejeu (P3-1, D3-2) */
+
+/**
+ * Transaction d'une opération, signalée au crochet **dans la transaction même**, avant sa validation (le crochet peut
+ * écrire son journal dans la même transaction ; une erreur du crochet annule la transaction). Signalée si la transaction
+ * a écrit au moins un événement d'historique **ou** modifié des lignes (`changes`). Un appel de premier niveau peut
+ * comporter plusieurs transactions (appels imbriqués, connecteurs, import) : `txIndex` les numérote à partir de 0.
+ * Les écritures faites pendant les contrôles d'accès (trace d'un refus), après la fin de l'appel ou par
+ * `session.outsideOperation` sont signalées `outside-call`, hors de toute opération.
+ */
+export interface CaptureTransaction {
+  /** Identifiant de l'opération (UUID v7), `null` hors d'un appel d'API (`uncaptured: 'outside-call'`). */
+  operationId: string | null;
+  /** Méthode et paramètres validés de l'appel de premier niveau (`null` hors d'un appel). */
+  method: string | null;
+  /** Paramètres validés ; **jamais transmis** (`null`) pour un secret ou des octets (`PARAMS_WITHHELD`). */
+  params: unknown;
+  /** `null` : l'opération peut être rejouée ; sinon la raison pour laquelle elle ne le sera jamais. */
+  uncaptured: UncapturedReason | null;
+  /** Vrai si la transaction appartient à un rejeu (`CapturePort.replay`). */
+  replayed: boolean;
+  txIndex: number;
+  /** Identifiants créés dans cette transaction, dans l'ordre. */
+  createdIds: string[];
+  /** Auteur des écritures (compte actif du poste, ou compte auteur au rejeu). */
+  actor: Actor;
+  /** Nombre d'événements d'historique écrits dans cette transaction. */
+  events: number;
+  /** Nombre de lignes modifiées dans cette transaction (SQLite `total_changes()`), historique compris. */
+  changes: number;
+  /** Événements d'historique de la transaction (genre, identifiant, action), pour les distinguer. */
+  notices: { entityKind: string; entityId: string; action: string }[];
+  /** Heure du poste. */
+  at: string;
+  session: WorkspaceSession;
+}
+
+/** Fin d'un appel de premier niveau qui a eu au moins une transaction signalée (hors de toute transaction). */
+export interface CaptureCallEnd {
+  operationId: string;
+  method: string;
+  /** Paramètres validés ; `null` pour un secret ou des octets. */
+  params: unknown;
+  /** Raison **finale** (un appel imbriqué non capturable rend l'opération non capturable). */
+  uncaptured: UncapturedReason | null;
+  replayed: boolean;
+  /** Vrai si l'appel a réussi ; faux s'il a échoué **après** au moins une transaction validée (appel interrompu). */
+  ok: boolean;
+  /** Erreur rendue par l'appel (refus, validation, conflit…), sinon `null`. */
+  error: PosErrorData | null;
+  transactions: number;
+  createdIds: string[];
+  actor: Actor;
+  session: WorkspaceSession;
+}
+
+/** Crochet de capture installé par le module `sync`. Sans crochet : aucune capture (comportement actuel). */
+export interface CaptureHook {
+  onTransaction(tx: CaptureTransaction): void;
+  /** Appelé après l'appel de premier niveau ; une erreur est journalisée et ne change pas le résultat de l'appel. */
+  onCallEnd?(end: CaptureCallEnd): void;
+}
+
+/** Opération à rejouer (forme reçue du point ou d'un autre poste). */
+export interface ReplayRequest {
+  id: string;
+  method: string;
+  params: unknown;
+  createdIds: readonly string[];
+  /** Compte auteur (un rejeu n'existe qu'en mode équipe : toujours un compte). */
+  accountId: string;
+  accountName: string;
+  /** Heure de l'opération d'origine, rendue par `session.now()` pendant le rejeu ; sinon l'heure du poste. */
+  at?: string;
+}
+
+/** Accès du module `sync` à la capture et au rejeu. */
+export interface CapturePort {
+  /** Installe (ou retire, `null`) le crochet de capture ; un seul crochet. */
+  setHook(hook: CaptureHook | null): void;
+  /**
+   * Rejoue une opération : paramètres revalidés, contrôles d'accès appliqués **au compte auteur**, historique écrit à son
+   * nom, identifiants imposés dans l'ordre jusqu'aux services qui créent des entités (`session.newEntityId()`). Refusé
+   * pour une méthode non capturable. Divergence : plus d'identifiants demandés qu'imposés → `CONFLICT` dans la
+   * transaction (annulée) ; moins → `CONFLICT` rendu à la fin de l'appel (les transactions déjà validées restent : à
+   * présenter par `sync`, jamais à ignorer).
+   */
+  replay(op: ReplayRequest): Promise<ApiResponse>;
+}
+
+/**
+ * Déclarations de réplication d'un module (D3-2 ; noms fixés au pré-câblage P3-1). **La capture est sur déclaration
+ * explicite** : les méthodes d'un module sans déclaration ne sont jamais captées (`undeclared`, revue P31-2). Tables :
+ * répliquées (contenu de l'espace), reproduites par le rejeu (historique : jamais copiées ni envoyées), propres au poste
+ * (jamais captées, marquées du nœud). Méthodes : jamais captées (`declared`) ; à effet hors de l'espace ou non
+ * déterministe (`external` : assistant, service distant, code d'extension ; jamais rejouées). Règles communes en plus :
+ * méthodes du poste, secrets, chemins locaux, octets (`src/core/contracts/capture.ts`). Motifs : nom exact, `<espace>.*`
+ * ou `*.<nom>`.
+ */
+export interface ReplicationDeclaration {
+  replicatedTables?: readonly string[];
+  reproducedTables?: readonly string[];
+  stationTables?: readonly string[];
+  uncapturedMethods?: readonly string[];
+  externalMethods?: readonly string[];
+}
+
+/* ------------------------------------------------------------------ Écritures des services (P3-2, D3-3) */
+
+/** Action d'écriture d'un service du noyau, pour la décision d'accès (méthode équivalente entre parenthèses). */
+export type ServiceWriteAction =
+  | 'create' // items.create, projects.create
+  | 'update' // items.update, projects.update
+  | 'transition' // items.transition
+  | 'delete' // items.delete, links.delete
+  | 'restore' // items.restore
+  | 'link' // links.create
+  | 'propose' // proposals.create
+  // Écritures de pilotage du noyau couvertes à la revue P31-13 (la méthode distingue les cas) :
+  | 'plan' // phases.plan
+  | 'decide' // phases.decide, projects.close, proposals.accept, proposals.reject
+  | 'status' // projects.reopen, projects.archive, projects.unarchive
+  | 'capture' // baselines.capture
+  | 'migrate'; // projects.migrate, projects.revertMigration
+
+/** Cible résolue par le noyau (objet existant, ou objet à créer avec son type et ses valeurs). */
+export interface ServiceWriteTarget {
+  /** Projet concerné ; `null` pour la création d'un projet. */
+  projectId: string | null;
+  typeKey?: string;
+  /**
+   * Objet existant : objet modifié, transité ou supprimé ; lien : objet de départ ; proposition de création : objet source
+   * (s'il y en a un) ; proposition de modification ou de transition, acceptation et rejet d'une proposition : objet visé
+   * (s'il y en a un). Absent pour une écriture qui porte sur le projet (phases, clôture, références, migration).
+   */
+  objectId?: string;
+  /** Objet après l'écriture, quand il est connu (titre, état, valeurs). */
+  subject?: { title: string; state: string | null; fields: FieldValues };
+}
+
+export interface ServiceWriteInput {
+  operation: ServiceOperation;
+  action: ServiceWriteAction;
+  /** Méthode d'API équivalente (même décision que pour un appel direct : `items.create`…). */
+  method: string;
+  target: ServiceWriteTarget;
+}
+
+export type ServiceWriteDecision = { allowed: true } | { allowed: false; message: string; details?: unknown };
+
+/**
+ * Décision d'accès d'une écriture de service (écrite par K dans `src/core/access/**`). Lecture seule, rapide, sans
+ * écriture ; appelée dans la transaction de l'écriture, et à blanc pendant l'analyse (`session.checkServiceWrite`).
+ */
+export type WriteAuthorizer = (input: ServiceWriteInput, session: WorkspaceSession) => ServiceWriteDecision;
+
+/** Accès du module `access` à la décision des écritures de service. */
+export interface WriteAuthorizerPort {
+  /** Installe (ou retire, `null`) la décision ; une seule. */
+  setAuthorizer(authorizer: WriteAuthorizer | null): void;
 }
 
 export interface BackendModule {
@@ -125,6 +307,8 @@ export interface BackendModule {
    * seule et rapide. Sans ce crochet, la cible d'un tel appel reste l'espace (refus prudent du contrôle d'accès).
    */
   resolveAccessTarget?(call: { method: string; params: unknown }, session: WorkspaceSession): AccessTarget | undefined;
+  /** Déclarations de réplication (pré-câblage P3-1, D3-2) ; sans elles, aucune table du module n'est déclarée. */
+  replication?: ReplicationDeclaration;
 }
 
 /** Contrôleurs des blocs de modules d'une définition de méthode, par identifiant de module. */

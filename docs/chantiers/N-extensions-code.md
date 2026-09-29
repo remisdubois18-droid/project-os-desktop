@@ -107,7 +107,7 @@ Fichiers : ceux de la mission 1.
   déclaré refusé, adresse privée refusée y compris après résolution, fichier hors choix refusé) ; parcours isolé rejoué
   en utilisateur non root par la coordination ; `npm run verify` et `npm run licenses` ; aucune diffusion avant X4.
 
-## Mission 3 (UC-38, lot X3 partie 2) — prévue, non lancée
+## Mission 3 (UC-38, lot X3 partie 2) — lancée le 2026-09-29 (LIV-20260929-0830-N)
 
 Moment A du 2026-09-29 : `docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md` (version 2, §6 ; choix réversibles D3-1 à D3-10 ; revue indépendante
 `docs/chantiers/controle/revues/2026-09-29-moment-A-missions3.md`). Mission 2 close le 2026-09-29 (décision du

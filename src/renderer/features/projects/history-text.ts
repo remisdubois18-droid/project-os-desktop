@@ -62,6 +62,7 @@ const MODULE_KIND_LABELS: Record<string, string> = {
   recording_consent: 'Accord d’enregistrement',
   recording_transcript: 'Transcription',
   recording_retention: 'Conservation des enregistrements',
+  element_pack: 'Pack d’éléments',
 };
 export function actionLabel(ev: HistoryEvent): string {
   if (ACTION_LABELS[ev.action]) return ACTION_LABELS[ev.action]!;
