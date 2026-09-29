@@ -91,6 +91,10 @@ const INTEGRATED: Record<string, string> = {
   'recordings.0002_captures': 'fe276caecc5cd2a3978f16ab11e82dc3dd6cca4f134d5f7ac76822c57176a5d4',
   // Moment C de la mission 3 du chantier K (2026-09-29 ; journal du poste, points 1 à 3).
   'sync.0002_journal': 'a2155e2e55510a6877ebcf02334ff36d798846dd7f28f119828559c7788a0479',
+  // Moment C de la relance de la mission 3 du chantier K (2026-09-29 ; références rendues par le point, M3-K-1).
+  'sync.0003_references': '99c0a4552c5d2a52369a30a128463ccb12e310cf66a0d7d8c23f369fc759dc43',
+  // Moment C de la mission 3 du chantier N (2026-09-29 ; exécutions planifiées et panneaux, après la relance 1).
+  'extensions.0004_schedule': '872c489474142bd0bb930aa9e865f4956a20a5b14c8649ea7382e55231ae501d',
 };
 
 describe('migrations livrées figées', () => {
