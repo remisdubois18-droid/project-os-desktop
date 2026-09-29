@@ -62,6 +62,16 @@ function proposal(targetTypeKey: string, title: string, over: Partial<Proposal> 
     decidedBy: null,
     decisionNote: null,
     resultItemId: null,
+    kind: 'create',
+    targetItemId: null,
+    baseRev: null,
+    expected: null,
+    toState: null,
+    stale: false,
+    decisionMode: 'human',
+    decisionRef: null,
+    decisionOperationId: null,
+    sourceLabel: null,
     ...over,
   };
 }
@@ -150,7 +160,9 @@ describe('similarité et alertes (UC-34)', () => {
     const taken = item('decision', 'Choisir l’hébergement', { state: 'prise' });
     const cancelled = item('decision', 'Choisir l’hébergement', { state: 'abandonnee' });
     const other = proposal('action', 'Recenser tous les besoins');
-    const actionAlerts = proposalAlerts({ method: simpleMethod, targetTypeKey: 'action', title: 'Recenser les besoins', items: [openAction, doneAction], pendingProposals: [other] });
+    // Une modification ou une transition en attente porte le titre de l'objet visé : jamais un doublon (P36-8).
+    const transition = proposal('action', 'Recenser les besoins', { kind: 'transition', targetItemId: openAction.id, baseRev: 1, toState: 'terminee' });
+    const actionAlerts = proposalAlerts({ method: simpleMethod, targetTypeKey: 'action', title: 'Recenser les besoins', items: [openAction, doneAction], pendingProposals: [other, transition] });
     expect(actionAlerts.map((a) => [a.kind, a.targetId])).toEqual([
       ['duplicate_item', openAction.id],
       ['duplicate_proposal', other.id],

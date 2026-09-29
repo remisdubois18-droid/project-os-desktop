@@ -249,6 +249,8 @@ export type Provenance =
       validatedBy: string;
       validatedAt: Timestamp;
       modified: boolean;
+      /** Appliquée par une politique (RC-01, RC-04) : politique ou accord ; `validatedBy` est alors le compte de l'opération. */
+      policy?: string;
     }
   | { kind: 'import'; importId: Id; sourceLabel: string }
   /** Synchronisation confirmée d'une connexion (UC-39) : connexion, synchronisation et source lisible (fichier, ligne). */
@@ -436,6 +438,23 @@ export const PROPOSAL_STATUSES = ['pending', 'accepted', 'rejected'] as const;
 export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
 
 /**
+ * Nature d'une proposition (pré-câblage P3-6, D2-8 ; besoins de N, ADR-N9) : création d'un objet (défaut), modification
+ * des champs ou du titre d'un objet existant, transition d'un objet existant vers un état de son workflow.
+ */
+export const PROPOSAL_KINDS = ['create', 'update', 'transition'] as const;
+export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
+
+/** Valeurs attendues avant la modification ou la transition (lues par le noyau à la proposition). */
+export interface ProposalExpected {
+  /** Titre avant (présent seulement si la proposition change le titre). */
+  title?: string;
+  /** Valeurs avant des seuls champs modifiés. */
+  fields?: FieldValues;
+  /** État de départ (transition). */
+  state?: string | null;
+}
+
+/**
  * Proposition d'objet (action, décision…) issue d'une réunion, d'un import ou d'une IA.
  * Elle n'entre dans les registres officiels qu'après acceptation explicite par un humain (D-08).
  */
@@ -449,6 +468,10 @@ export interface Proposal {
   /** Extrait de la note ou transcription source (UC-34). */
   sourceExcerpt: string | null;
   targetTypeKey: string;
+  /**
+   * Création : titre et valeurs de l'objet à créer. Modification : titre (nouveau si modifié, sinon actuel) et valeurs
+   * nouvelles des seuls champs modifiés. Transition : titre de l'objet, aucun champ.
+   */
   payload: { title: string; fields: FieldValues };
   status: ProposalStatus;
   createdAt: Timestamp;
@@ -456,8 +479,41 @@ export interface Proposal {
   decidedAt: Timestamp | null;
   decidedBy: string | null;
   decisionNote: string | null;
+  /** Objet créé (création) ou objet modifié (modification, transition) à l'acceptation. */
   resultItemId: Id | null;
+  /** Nature de la proposition (P3-6). */
+  kind: ProposalKind;
+  /** Objet visé (modification, transition), sinon `null`. */
+  targetItemId: Id | null;
+  /** Révision de l'objet visé lue à la proposition. */
+  baseRev: number | null;
+  /** Valeurs attendues avant (modification, transition), sinon `null`. */
+  expected: ProposalExpected | null;
+  /** État visé (transition), sinon `null`. */
+  toState: string | null;
+  /**
+   * Calculé à la lecture, pour une proposition en attente de modification ou de transition : l'objet visé a changé
+   * depuis la proposition (révision différente) ou a été supprimé. Une proposition périmée ne peut pas être acceptée
+   * (aucune fusion, aucun écrasement) : elle se rejette, une nouvelle peut être faite.
+   */
+  stale: boolean;
+  /**
+   * Mode de la décision (revue P3-6, P36-5) : `human` (acceptée ou rejetée par une personne, `decidedBy`) ou `policy`
+   * (appliquée par une politique de l'espace, RC-01, RC-04 : `decidedBy` = compte qui a configuré ou lancé
+   * l'opération, `decisionRef` = politique ou accord appliqué, `decisionOperationId` = opération de service).
+   */
+  decisionMode: ProposalDecisionMode;
+  decisionRef: string | null;
+  decisionOperationId: string | null;
+  /**
+   * Source lisible écrite par le module qui a ouvert l'opération de service (ex. « Extension « nom » 1.0.0 »), jamais
+   * par le code d'une extension ni par l'appelant de l'API (P36-11) ; `null` hors opération de service.
+   */
+  sourceLabel: string | null;
 }
+
+export const PROPOSAL_DECISION_MODES = ['human', 'policy'] as const;
+export type ProposalDecisionMode = (typeof PROPOSAL_DECISION_MODES)[number];
 
 /* --------------------------------------------------------------- Historique */
 

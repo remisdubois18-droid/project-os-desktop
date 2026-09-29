@@ -5,7 +5,6 @@ import type { FieldDef, MethodDefinition } from '../../../core/contracts/method'
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
-import { newId } from '../../../core/domain/ids';
 import { stateCategory } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -144,7 +143,8 @@ export class ProjectService {
       if (code && this.s.db.get('SELECT 1 FROM projects WHERE code = ?', code)) {
         throw new PosError('CONFLICT', `Le code projet « ${code} » est déjà utilisé.`);
       }
-      const id = newId();
+      this.s.authorizeServiceWrite('create', 'projects.create', { projectId: null, subject: { title: params.name.trim(), state: null, fields: values } });
+      const id = this.s.newEntityId();
       const now = this.s.now();
       const who = this.s.actor.name;
       this.s.db.run(
@@ -208,6 +208,7 @@ export class ProjectService {
         ...diffRecords(current.fields, values, 'fields.'),
       ];
       if (changes.length === 0) return current;
+      this.s.authorizeServiceWrite('update', 'projects.update', { projectId: current.id, subject: { title: next.name, state: null, fields: values } });
       const now = this.s.now();
       this.s.db.run(
         `UPDATE projects SET name = ?, code = ?, description = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?`,

@@ -6,7 +6,6 @@
 import { PosError } from '../../../core/contracts/errors';
 import type { FieldValues, Item, MigrationPlan, MigrationRecord, Project } from '../../../core/contracts/entities';
 import { diffRecords } from '../../../core/domain/diff';
-import { newId } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
 import { migrateFieldValues, migrateState, planMethodMigration, type StateMappings } from '../../../core/domain/migration';
 import { parseJson } from '../../util/json';
@@ -66,6 +65,7 @@ export class ProjectMigrationService {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.id);
       requireRev(project.rev, params.rev);
+      this.s.authorizeServiceWrite('migrate', 'projects.migrate', { projectId: project.id });
       const mappings = params.stateMappings ?? {};
       const plan = this.plan(project.id, params.toVersion, mappings);
       if (plan.blocking.length) throw new PosError('VALIDATION', plan.blocking[0]!, plan.blocking.map((message) => ({ message })));
@@ -87,7 +87,7 @@ export class ProjectMigrationService {
       const from = this.s.projects.methodOf(project);
       const to = this.s.methods.definition(project.methodKey, params.toVersion);
       const items = this.allItems(project.id);
-      const migrationId = newId();
+      const migrationId = this.s.newEntityId();
       const snapshot: Snapshot = {
         project: { method_version: project.methodVersion, fields: project.fields, rev: project.rev, current_phase: project.currentPhase },
         items: items.map((i) => ({ id: i.id, fields: i.fields, state: i.state, rev: i.rev, phase: i.phase })),
@@ -205,6 +205,7 @@ export class ProjectMigrationService {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.id);
       requireRev(project.rev, params.rev);
+      this.s.authorizeServiceWrite('migrate', 'projects.revertMigration', { projectId: project.id });
       const row = this.row(params.migrationId);
       if (row.project_id !== project.id) throw notFound('Migration', params.migrationId);
       if (row.reverted_at) throw new PosError('CONFLICT', 'Cette migration a déjà été annulée.');

@@ -198,7 +198,10 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
           <ul className="cockpit-list">
             {pending.data.slice(0, 6).map((p) => (
               <li key={p.id} className="cockpit-entry">
-                <span>{p.payload.title}</span>
+                <span>
+                  {p.kind === 'update' ? 'Modification de ' : p.kind === 'transition' ? 'Changement d’état de ' : ''}
+                  {p.payload.title}
+                </span>
                 <span className="small muted">
                   {PROPOSAL_SOURCE_LABELS[p.sourceKind] ?? p.sourceKind} · proposé par {p.createdBy} le {formatDateTime(p.createdAt)}
                 </span>

@@ -10,7 +10,7 @@
  * écrite comme le marqueur visible, jamais inventée. Limite : les valeurs ne sont pas repérées dans le fichier produit
  * (pas de relecture des divergences pour les présentations PowerPoint).
  */
-import { checkParagraphChars, elementNodeCount, elementTextSize, EMPTY_LIST_TEXT, missingMarker, RenderBudget, parsePlaceholder, PLACEHOLDER_RE, type PartInspection, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
+import { checkParagraphChars, elementNodeCount, elementTextSize, EMPTY_LIST_TEXT, missingMarker, RenderBudget, parsePlaceholder, planRender, PLACEHOLDER_RE, type PartInspection, type RenderPlanEngine, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
 import { cloneNode, el, elements, firstElement, innerText, rootElement, textNode, type XmlDocument, type XmlElement, type XmlNode } from '../documents/xml';
 
 type Atom = { t: 'c'; ch: string; run: XmlElement } | { t: 'n'; node: XmlNode; transparent: boolean };
@@ -178,13 +178,27 @@ export function inspectDrawingPart(doc: XmlDocument, acc: PartInspection): void 
   visit(rootElement(doc), null);
 }
 
+/** Plan du rendu DrawingML : une valeur insérée compte au moins 3 nœuds (`a:r`, `a:t`, texte). */
+const DRAWING_PLAN: RenderPlanEngine = {
+  rowListSlots: (e) => (e.name === 'a:tr' ? rowListSlots(e) : null),
+  rowParagraphs: (tr) => paragraphsOf(tr),
+  isParagraph: (e) => e.name === 'a:p',
+  intoParagraphs: false,
+  skipped: () => false,
+  names: (p) => matchesOf(atomsOf(p)).flatMap((m) => (m.name ? [m.name] : [])),
+  valueNodes: 3,
+};
+
 export class DrawingRenderer {
   readonly report: RenderReport = { filled: [], missing: [], unbound: [], leftover: [] };
+  private readonly plan: RenderBudget;
 
   constructor(
     private readonly model: RenderModel,
     private readonly budget = new RenderBudget(),
-  ) {}
+  ) {
+    this.plan = new RenderBudget(budget.maxChars, budget.maxNodes);
+  }
 
   private value(cell: RenderCell, rPr: XmlElement | undefined, where: { slot: string; rowKey: string | null; column: string | null }): XmlNode[] {
     if (cell.text === null) this.report.missing.push({ ...where, label: cell.label });
@@ -254,6 +268,7 @@ export class DrawingRenderer {
   /** Remplit une partie DrawingML (modifiée en place). */
   renderPart(doc: XmlDocument): void {
     const root = rootElement(doc);
+    planRender(root, this.model, DRAWING_PLAN, this.plan);
     this.renderContainer(root);
     for (const p of paragraphsOf(root)) for (const x of placeholdersIn(drawingParagraphText(p))) if (!this.report.leftover.includes(x)) this.report.leftover.push(x);
   }

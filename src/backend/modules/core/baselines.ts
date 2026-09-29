@@ -5,7 +5,6 @@
 import { PosError } from '../../../core/contracts/errors';
 import type { Baseline, BaselineComparison, BaselineItem, BaselineMilestone } from '../../../core/contracts/entities';
 import { compareBaseline, compareMilestones, snapshotItems, snapshotMilestones } from '../../../core/domain/baselines';
-import { newId } from '../../../core/domain/ids';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -48,6 +47,7 @@ export class BaselineService {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
+      this.s.authorizeServiceWrite('capture', 'baselines.capture', { projectId: project.id, ...(params.changeId ? { objectId: params.changeId } : {}) });
       const def = this.s.projects.methodOf(project);
       if (params.changeId) {
         const change = this.s.items.get(params.changeId);
@@ -66,7 +66,7 @@ export class BaselineService {
       const items = snapshotItems(def, this.s.items.list({ projectId: project.id }));
       // Dates prévues des jalons de phase (écart EC-27) : capturées avec le périmètre.
       const milestones = def.phases.length > 0 ? snapshotMilestones(this.s.phases.overview(project.id).phases) : [];
-      const id = newId();
+      const id = this.s.newEntityId();
       this.s.db.run(
         'INSERT INTO project_baselines (id, project_id, number, label, change_id, captured_at, captured_by, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         id,

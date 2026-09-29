@@ -363,7 +363,11 @@ export function ItemEditor({
                         </>
                       ) : null;
                     })()}
-                    ) validée par {item.origin.validatedBy} le {formatDateTime(item.origin.validatedAt)}
+                    ){' '}
+                    {item.origin.policy
+                      ? `appliquée par la politique « ${item.origin.policy} » (compte ${item.origin.validatedBy})`
+                      : `validée par ${item.origin.validatedBy}`}{' '}
+                    le {formatDateTime(item.origin.validatedAt)}
                     {item.origin.modified && ' — modifiée avant validation'}
                   </>
                 )}

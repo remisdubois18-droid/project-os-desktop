@@ -25,16 +25,28 @@ const SLIDESHOW_MAIN = 'application/vnd.openxmlformats-officedocument.presentati
 const TEXT_PART_RE = /^ppt\/(slides\/slide|notesSlides\/notesSlide|slideLayouts\/slideLayout|slideMasters\/slideMaster)(\d+)\.xml$/;
 const KIND_ORDER = ['slides/slide', 'notesSlides/notesSlide', 'slideLayouts/slideLayout', 'slideMasters/slideMaster'];
 
-const invalid = invalidPackage('une présentation PowerPoint (.pptx, .potx, .ppsx)');
+/** Types principaux avec macros (mission 3 de L : `.pptm`, `.potm`). */
+const MACRO_MAIN = 'application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml';
+const MACRO_TEMPLATE_MAIN = 'application/vnd.ms-powerpoint.template.macroEnabled.main+xml';
 
-const readEntries = (file: string): Entry[] => {
-  const entries = readPackage(file, invalid, [CONTENT_TYPES, PRESENTATION]);
-  const types = partText(entries.find((e) => e.name === CONTENT_TYPES)!) ?? '';
-  if (![MAIN, TEMPLATE_MAIN, SLIDESHOW_MAIN].some((t) => types.includes(t))) throw invalid('type de présentation non reconnu (présentation, modèle ou diaporama PowerPoint sans macros attendu)');
-  return entries;
-};
+/**
+ * Variante des présentations : sans macros (`.pptx`, `.potx`, `.ppsx` → `.pptx`) ou avec macros (`.pptm`, `.potm` →
+ * `.pptm`, mission 3 de L ; macros jamais exécutées, signalées, conservées dans la présentation produite).
+ */
+interface SlidesVariant {
+  format: 'pptx' | 'pptm';
+  label: string;
+  what: string;
+  extensions: string[];
+  outputExtension: string;
+  declared: string[];
+  types: string[];
+  expected: string;
+  conversions: [string, string][];
+}
+const defaultInvalid = invalidPackage('une présentation PowerPoint (.pptx, .potx, .ppsx)');
 // Profondeur contrôlée par la lecture commune des parties (`package.ts`, 256 niveaux, M2R1-L-5).
-const parsePart = (e: Entry): XmlDocument => parseEntry(e, invalid);
+const parsePart = (e: Entry, invalid = defaultInvalid): XmlDocument => parseEntry(e, invalid);
 const writeEntries = (out: string, entries: Entry[]): void => writePackage(out, entries, [CONTENT_TYPES]);
 
 function textParts(entries: Entry[]): { entry: Entry; kind: string; n: number }[] {
@@ -45,12 +57,12 @@ function textParts(entries: Entry[]): { entry: Entry; kind: string; n: number }[
     .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.n - b.n);
 }
 
-function render(entries: Entry[], model: RenderModel): { entries: Entry[]; report: RenderReport; slides: { n: number; paragraphs: string[] }[] } {
+function render(entries: Entry[], model: RenderModel, v: SlidesVariant, invalid: ReturnType<typeof invalidPackage>): { entries: Entry[]; report: RenderReport; slides: { n: number; paragraphs: string[] }[] } {
   const renderer = new DrawingRenderer(model);
   const slides: { n: number; paragraphs: string[] }[] = [];
   const rendered = new Map<string, Buffer>();
   for (const { entry, kind, n } of textParts(entries)) {
-    const doc = parsePart(entry);
+    const doc = parsePart(entry, invalid);
     renderer.renderPart(doc);
     rendered.set(entry.name, encodeLike(entry, serializeXml(doc)));
     if (kind === 'slides/slide') slides.push({ n, paragraphs: drawingParagraphTexts(doc) });
@@ -58,8 +70,8 @@ function render(entries: Entry[], model: RenderModel): { entries: Entry[]; repor
   const out = entries.map((e) => {
     const data = rendered.get(e.name);
     if (data) return { name: e.name, data };
-    // Un modèle (.potx) ou un diaporama (.ppsx) produit une présentation (.pptx).
-    if (e.name === CONTENT_TYPES) return replaceInPart(replaceInPart(e, TEMPLATE_MAIN, MAIN), SLIDESHOW_MAIN, MAIN);
+    // Un modèle ou un diaporama produit une présentation de la même variante (.potx, .ppsx → .pptx ; .potm → .pptm).
+    if (e.name === CONTENT_TYPES) return v.conversions.reduce((x, [from, to]) => replaceInPart(x, from, to), e);
     return e;
   });
   return { entries: out, report: renderer.report, slides };
@@ -80,53 +92,86 @@ function reviewOf(entries: Entry[]): ContentReview {
   return reviewParagraphs(groups, images);
 }
 
-export const pptxAdapter: DocumentFormatAdapter = {
+function slidesAdapter(v: SlidesVariant): DocumentFormatAdapter {
+  const invalid = invalidPackage(v.what);
+  const readEntries = (file: string): Entry[] => {
+    const entries = readPackage(file, invalid, [CONTENT_TYPES, PRESENTATION]);
+    const types = partText(entries.find((e) => e.name === CONTENT_TYPES)!) ?? '';
+    if (!v.types.some((t) => types.includes(t))) throw invalid(`type de présentation non reconnu (${v.expected} attendu)`);
+    return entries;
+  };
+  return {
+    format: v.format,
+    label: v.label,
+    extensions: v.extensions,
+    outputExtension: v.outputExtension,
+    readsBack: false,
+    declarations: DOCUMENTS_FORMATS.filter((d) => v.declared.includes(d.format)),
+
+    inspect(file) {
+      const entries = readEntries(file);
+      const acc: PartInspection = { slots: new Map(), malformed: [] };
+      for (const { entry } of textParts(entries)) inspectDrawingPart(parsePart(entry, invalid), acc);
+      const { slots, problems } = summarizeInspection(acc);
+      // Toutes les parties XML, type déclaré compris : actions `ppaction://` et contrôles, quel que soit le nom (M2R1-L-4).
+      const activeContent = findActiveContent(packageParts(entries, ooxmlXmlParts(entries)));
+      const identifying = identifyingOf(entries, ooxmlMetadataParts(entries));
+      const unreadable = unreadableParts(entries, undefined, ooxmlMetadataParts(entries));
+      const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => isImage(e.name)).length, unreadable);
+      return { slots, problems: problems.map((p) => p.message), notices: remarks.map((r) => r.message), remarks, identifying, activeContent, unreadable, review: reviewOf(entries) };
+    },
+
+    review(file) {
+      return reviewOf(readEntries(file));
+    },
+
+    render(template, model, out) {
+      const r = render(readEntries(template), model, v, invalid);
+      writeEntries(out, r.entries);
+      return r.report;
+    },
+
+    read(file) {
+      const texts = textParts(readEntries(file))
+        .filter((p) => p.kind === 'slides/slide' || p.kind === 'notesSlides/notesSlide')
+        .flatMap(({ entry }) => drawingParagraphTexts(parsePart(entry, invalid)))
+        .filter((t) => t.trim() !== '');
+      // Aucune valeur repérée dans une présentation : pas de relecture des divergences (`readsBack` faux).
+      return { controls: [], text: texts.join('\n') };
+    },
+
+    anonymizedCopy(source, out) {
+      const entries = readEntries(source);
+      return anonymizedCopy(source, out, entries, writeEntries, undefined, ooxmlMetadataParts(entries));
+    },
+
+    preview(template, model) {
+      const r = render(readEntries(template), model, v, invalid);
+      return { paragraphs: r.slides.flatMap((s) => [`Diapositive ${s.n}`, ...s.paragraphs]), report: r.report };
+    },
+  };
+}
+
+export const pptxAdapter = slidesAdapter({
   format: 'pptx',
   label: 'présentations PowerPoint',
+  what: 'une présentation PowerPoint (.pptx, .potx, .ppsx)',
   extensions: ['.pptx', '.potx', '.ppsx'],
   outputExtension: '.pptx',
-  readsBack: false,
-  declarations: DOCUMENTS_FORMATS.filter((d) => d.format === 'pptx'),
+  declared: ['pptx'],
+  types: [MAIN, TEMPLATE_MAIN, SLIDESHOW_MAIN],
+  expected: 'présentation, modèle ou diaporama PowerPoint sans macros',
+  conversions: [[TEMPLATE_MAIN, MAIN], [SLIDESHOW_MAIN, MAIN]],
+});
 
-  inspect(file) {
-    const entries = readEntries(file);
-    const acc: PartInspection = { slots: new Map(), malformed: [] };
-    for (const { entry } of textParts(entries)) inspectDrawingPart(parsePart(entry), acc);
-    const { slots, problems } = summarizeInspection(acc);
-    // Toutes les parties XML, type déclaré compris : actions `ppaction://` et contrôles, quel que soit le nom (M2R1-L-4).
-    const activeContent = findActiveContent(packageParts(entries, ooxmlXmlParts(entries)));
-    const identifying = identifyingOf(entries, ooxmlMetadataParts(entries));
-    const unreadable = unreadableParts(entries, undefined, ooxmlMetadataParts(entries));
-    const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => isImage(e.name)).length, unreadable);
-    return { slots, problems: problems.map((p) => p.message), notices: remarks.map((r) => r.message), remarks, identifying, activeContent, unreadable, review: reviewOf(entries) };
-  },
-
-  review(file) {
-    return reviewOf(readEntries(file));
-  },
-
-  render(template, model, out) {
-    const r = render(readEntries(template), model);
-    writeEntries(out, r.entries);
-    return r.report;
-  },
-
-  read(file) {
-    const texts = textParts(readEntries(file))
-      .filter((p) => p.kind === 'slides/slide' || p.kind === 'notesSlides/notesSlide')
-      .flatMap(({ entry }) => drawingParagraphTexts(parsePart(entry)))
-      .filter((t) => t.trim() !== '');
-    // Aucune valeur repérée dans une présentation : pas de relecture des divergences (`readsBack` faux).
-    return { controls: [], text: texts.join('\n') };
-  },
-
-  anonymizedCopy(source, out) {
-    const entries = readEntries(source);
-    return anonymizedCopy(source, out, entries, writeEntries, undefined, ooxmlMetadataParts(entries));
-  },
-
-  preview(template, model) {
-    const r = render(readEntries(template), model);
-    return { paragraphs: r.slides.flatMap((s) => [`Diapositive ${s.n}`, ...s.paragraphs]), report: r.report };
-  },
-};
+export const pptmAdapter = slidesAdapter({
+  format: 'pptm',
+  label: 'présentations PowerPoint avec macros',
+  what: 'une présentation PowerPoint avec macros (.pptm, .potm)',
+  extensions: ['.pptm', '.potm'],
+  outputExtension: '.pptm',
+  declared: ['pptm'],
+  types: [MACRO_MAIN, MACRO_TEMPLATE_MAIN, MAIN, TEMPLATE_MAIN],
+  expected: 'présentation ou modèle PowerPoint',
+  conversions: [[MACRO_TEMPLATE_MAIN, MACRO_MAIN], [TEMPLATE_MAIN, MAIN]],
+});
