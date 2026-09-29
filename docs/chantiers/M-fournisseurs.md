@@ -1377,3 +1377,17 @@ parcours de M réussissent. `npm run licenses` → code 0 (aucune dépendance aj
   évaluation complétée sous Windows ; Canary, Parakeet, whisper.cpp, Vosk ; 8 Go et sans AVX-512).
 - `tests/fixtures/recordings/stt-eval/__pycache__/` retiré du dépôt (fichiers compilés versionnés par erreur) ;
   `.gitignore` local ajouté.
+- Fait : licences et intégration des quatre candidats lues à la source (point 3 a) ; protocole unique (3 b) ; trousse
+  de mesure Windows `tests/fixtures/recordings/stt-eval/windows/` (3 c), essayée dans la session (Linux, 8 Go) ;
+  préliminaire Linux (3 d) : whisper.cpp construit sans AVX-512, non mesuré faute de modèle, Vosk non mesuré ; demande
+  **M-8** (3 e). Aucune intégration à l'installateur (`package.json`, `electron-builder.yml`, `DEPENDENCIES.md`
+  inchangés) ; aucun modèle, binaire ni audio dans le dépôt.
+- **Vérifié** (Linux, base `f18a215`, commit `f61ac10`) : `npm run verify` → code 1 : **1 668 tests réussis**, 7
+  ignorés ; contrôle des chevauchements : aucun ; e2e **66 réussis, 1 échoué** : `tests/e2e/meetings.spec.ts:53`
+  (coordination), toujours la mention retirée par le panneau d'enregistrement (M-7, en attente). `npm run licenses` →
+  code 0.
+- Reste : mesure Windows par le propriétaire (M-8), puis section « Évaluation Windows — pour le propriétaire »
+  (tableau, limites, recommandation étiquetée « proposition de M ») ; licences des modèles NVIDIA, GGML et Vosk à lire
+  quand les hôtes seront ouverts.
+
+**Questions** : M-7, M-8 (`en attente d'une réponse`).
