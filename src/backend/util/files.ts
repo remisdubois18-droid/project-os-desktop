@@ -14,6 +14,7 @@ import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, mkdirSync, openS
 import { open } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
+import { sha256File } from './hash';
 
 /** Suffixe du temporaire d'une écriture atomique (`CONTRACTS.md` §3 : fichier temporaire du logiciel, supprimé après usage). */
 export const TEMP_SUFFIX = '.project-os-tmp';
@@ -107,6 +108,127 @@ export async function copyFileAtomic(
     return { size, sha256: hash.digest('hex') };
   } catch (e) {
     if (created) removeQuietly(temp);
+    if (PosError.is(e)) throw e;
+    throw new PosError('INTERNAL', opts.failure, { message: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+/** Suffixe d'un fichier en cours d'écriture en flux (capture audio, P3-3) : conservé après un incident. */
+export const PARTIAL_SUFFIX = '.project-os-partial';
+
+/** Écriture en flux d'un nouveau fichier (capture) : voir `createAppendWriter`. */
+export interface AppendWriter {
+  /** Fichier partiel en cours d'écriture (conservé après un incident, pour reprise par le module). */
+  readonly partialPath: string;
+  /** Octets déjà écrits et synchronisés sur le disque. */
+  readonly size: number;
+  /** Ajoute un morceau, puis synchronise le disque ; refusé au-delà de `maxBytes` (rien de ce morceau n'est écrit). */
+  append(chunk: Uint8Array): Promise<void>;
+  /** Termine : publie le fichier sous la cible sans jamais remplacer un fichier existant ; rend taille et empreinte. */
+  finish(): Promise<{ size: number; sha256: string }>;
+  /** Abandonne : ferme et retire le fichier partiel, sauf `keepPartial` (conservé pour reprise). */
+  abort(opts?: { keepPartial?: boolean }): Promise<void>;
+}
+
+/**
+ * Écriture **en flux** d'un **nouveau** fichier, morceau par morceau (pré-câblage P3-3 : capture du micro, chantier M) :
+ * fichier partiel exclusif `<cible>.project-os-partial`, chaque morceau synchronisé sur le disque (`fsync`) avant de
+ * rendre la main, taille bornée (`maxBytes`), empreinte SHA-256 calculée pendant l'écriture ; `finish` publie sans
+ * jamais remplacer une cible existante (`CONFLICT`) ; après un arrêt brutal, le fichier partiel reste avec tout ce qui
+ * a été synchronisé (reprise : `publishPartialFile`). Une cible ou un fichier partiel déjà présents : `CONFLICT`.
+ */
+export async function createAppendWriter(target: string, opts: { failure: string; maxBytes: number; readOnly?: boolean }): Promise<AppendWriter> {
+  if (!(Number.isFinite(opts.maxBytes) && opts.maxBytes > 0)) throw new PosError('INTERNAL', 'Taille maximale d’écriture invalide.', { maxBytes: opts.maxBytes });
+  mkdirSync(dirname(target), { recursive: true });
+  const partialPath = `${target}${PARTIAL_SUFFIX}`;
+  if (existsSync(target)) throw conflict(target);
+  let handle: Awaited<ReturnType<typeof open>>;
+  try {
+    handle = await open(partialPath, 'wx');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') {
+      throw new PosError('CONFLICT', 'Un fichier partiel existe déjà pour cette cible (capture interrompue) : reprenez-le ou retirez-le d’abord.', { partialPath });
+    }
+    throw new PosError('INTERNAL', opts.failure, { message: e instanceof Error ? e.message : String(e) });
+  }
+  const hash = createHash('sha256');
+  let size = 0;
+  let closed = false;
+  let queue: Promise<unknown> = Promise.resolve();
+  const serial = <T>(task: () => Promise<T>): Promise<T> => {
+    const next = queue.then(task, task);
+    queue = next.catch(() => undefined);
+    return next;
+  };
+  const fail = (e: unknown): never => {
+    if (PosError.is(e)) throw e;
+    throw new PosError('INTERNAL', opts.failure, { message: e instanceof Error ? e.message : String(e) });
+  };
+  const closeHandle = async () => {
+    if (closed) return;
+    closed = true;
+    await handle.close();
+  };
+  return {
+    partialPath,
+    get size() {
+      return size;
+    },
+    append: (chunk) =>
+      serial(async () => {
+        if (closed) throw new PosError('CONFLICT', 'Écriture déjà terminée ou abandonnée.');
+        if (size + chunk.byteLength > opts.maxBytes) {
+          throw new PosError('VALIDATION', `Taille maximale atteinte (${opts.maxBytes} octets) : ce morceau n’a pas été écrit.`, { maxBytes: opts.maxBytes, size });
+        }
+        try {
+          let written = 0;
+          while (written < chunk.byteLength) written += (await handle.write(chunk, written, chunk.byteLength - written)).bytesWritten;
+          await handle.sync();
+        } catch (e) {
+          fail(e);
+        }
+        hash.update(chunk);
+        size += chunk.byteLength;
+      }),
+    finish: () =>
+      serial(async () => {
+        if (closed) throw new PosError('CONFLICT', 'Écriture déjà terminée ou abandonnée.');
+        try {
+          await handle.sync();
+          await closeHandle();
+          if (opts.readOnly) chmodSync(partialPath, 0o444);
+          publishWithoutReplace(partialPath, target);
+        } catch (e) {
+          fail(e);
+        }
+        return { size, sha256: hash.digest('hex') };
+      }),
+    abort: (o) =>
+      serial(async () => {
+        try {
+          await closeHandle();
+        } finally {
+          if (!o?.keepPartial) removeQuietly(partialPath);
+        }
+      }),
+  };
+}
+
+/**
+ * Reprise d'un fichier partiel laissé par une écriture en flux interrompue : publié sous la cible sans jamais la
+ * remplacer (`CONFLICT`), avec sa taille et son empreinte. `NOT_FOUND` s'il n'y a pas de fichier partiel.
+ */
+export async function publishPartialFile(target: string, opts: { failure: string; readOnly?: boolean }): Promise<{ size: number; sha256: string }> {
+  const partialPath = `${target}${PARTIAL_SUFFIX}`;
+  if (!existsSync(partialPath)) throw new PosError('NOT_FOUND', 'Aucun fichier partiel à reprendre.', { partialPath });
+  if (existsSync(target)) throw conflict(target);
+  try {
+    const sha256 = await sha256File(partialPath);
+    const size = statSync(partialPath).size;
+    if (opts.readOnly) chmodSync(partialPath, 0o444);
+    publishWithoutReplace(partialPath, target);
+    return { size, sha256 };
+  } catch (e) {
     if (PosError.is(e)) throw e;
     throw new PosError('INTERNAL', opts.failure, { message: e instanceof Error ? e.message : String(e) });
   }
