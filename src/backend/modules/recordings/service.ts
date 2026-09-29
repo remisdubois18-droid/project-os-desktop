@@ -48,6 +48,16 @@ export const RECORDING_CONSENT_ENTITY = 'recording_consent';
 export const RECORDING_TRANSCRIPT_ENTITY = 'recording_transcript';
 export const RECORDING_RETENTION_ENTITY = 'recording_retention';
 
+/** Règle de conservation enregistrée (réglage `retention.<genre>`). */
+interface StoredRule {
+  days: number | null;
+  justification: string | null;
+  setBy?: string | null;
+  setAt?: string | null;
+  auto?: RetentionRule['auto'];
+  lastAutoRun?: RetentionRule['lastAutoRun'];
+}
+
 /** Validité d'un jeton d'accord d'envoi (minutes) : l'envoi suit immédiatement l'accord. */
 const SEND_TOKEN_MINUTES = 15;
 
@@ -165,8 +175,21 @@ export class RecordingService {
   }
 
   private rule(kind: RetentionKind): RetentionRule {
-    const r = this.setting<{ days: number | null; justification: string | null }>(`retention.${kind}`);
-    return { kind, days: r?.value.days ?? null, justification: r?.value.justification ?? null, setBy: r?.by ?? null, setAt: r?.at ?? null };
+    const r = this.setting<StoredRule>(`retention.${kind}`);
+    return {
+      kind,
+      days: r?.value.days ?? null,
+      justification: r?.value.justification ?? null,
+      setBy: r?.value.setBy ?? r?.by ?? null,
+      setAt: r?.value.setAt ?? r?.at ?? null,
+      auto: r?.value.auto ?? null,
+      lastAutoRun: r?.value.lastAutoRun ?? null,
+    };
+  }
+
+  private putRule(kind: RetentionKind, rule: RetentionRule): void {
+    const v: StoredRule = { days: rule.days, justification: rule.justification, setBy: rule.setBy, setAt: rule.setAt, auto: rule.auto, lastAutoRun: rule.lastAutoRun };
+    this.putSetting(`retention.${kind}`, v);
   }
 
   private notice(): RecordingNotice | null {
@@ -200,8 +223,11 @@ export class RecordingService {
   setRetention(p: { kind: RetentionKind; days: number | null; justification?: string | undefined }): RecordingSettings {
     const problems = retentionRuleProblems(p.days, p.justification);
     if (problems.length) throw new PosError('VALIDATION', 'Règle de conservation incomplète.', problems.map((message) => ({ message })));
+    const before = this.rule(p.kind);
     this.s.tx(() => {
-      this.putSetting(`retention.${p.kind}`, { days: p.days, justification: p.days === null ? null : p.justification!.trim() });
+      // Changer la règle désactive l'application automatique : elle se réactive avec un nouvel aperçu.
+      this.putRule(p.kind, { ...before, days: p.days, justification: p.days === null ? null : p.justification!.trim(), setBy: this.s.actor.name, setAt: this.s.now(), auto: null });
+      if (before.auto) this.record(null, RECORDING_RETENTION_ENTITY, p.kind, 'auto_disabled', `Conservation — ${RETENTION_LABELS[p.kind]} : application automatique désactivée (règle modifiée)`);
       this.record(
         null,
         RECORDING_RETENTION_ENTITY,
@@ -240,14 +266,67 @@ export class RecordingService {
     return { kind, rule, candidates, fingerprint: checksumOf({ kind, days: rule.days, ids: candidates.map((c) => c.id) }) };
   }
 
+  /**
+   * Activation (avec l'empreinte de l'aperçu courant) ou désactivation de l'application automatique d'une règle ;
+   * jamais activée par défaut (R-31).
+   */
+  setAutoRetention(p: { kind: RetentionKind; enabled: boolean; fingerprint?: string | undefined }): RecordingSettings {
+    const rule = this.rule(p.kind);
+    if (p.enabled) {
+      if (rule.days === null) throw new PosError('VALIDATION', `Aucune règle de conservation n’est réglée pour « ${RETENTION_LABELS[p.kind]} » : rien à appliquer automatiquement.`);
+      const preview = this.previewRetention(p.kind);
+      if (!p.fingerprint || preview.fingerprint !== p.fingerprint) {
+        throw new PosError('CONFLICT', 'Revoyez l’aperçu de ce qui serait supprimé maintenant avant d’activer l’application automatique : rien n’a été modifié.');
+      }
+      this.s.tx(() => {
+        this.putRule(p.kind, { ...rule, auto: { enabledBy: this.s.actor.name, enabledAt: this.s.now() } });
+        this.record(
+          null,
+          RECORDING_RETENTION_ENTITY,
+          p.kind,
+          'auto_enabled',
+          `Conservation — ${RETENTION_LABELS[p.kind]} : application automatique activée (règle de ${rule.days} jour(s), à chaque ouverture de l’espace ; aperçu vu : ${preview.candidates.length} élément(s))`,
+          { days: rule.days, previewed: preview.candidates.length },
+        );
+      });
+    } else if (rule.auto) {
+      this.s.tx(() => {
+        this.putRule(p.kind, { ...rule, auto: null });
+        this.record(null, RECORDING_RETENTION_ENTITY, p.kind, 'auto_disabled', `Conservation — ${RETENTION_LABELS[p.kind]} : application automatique désactivée`);
+      });
+    }
+    return this.settings();
+  }
+
+  /**
+   * Application automatique des règles activées (à l'ouverture de l'espace) : même suppression et même trace qu'une
+   * application confirmée, auteur « Conservation automatique (activée par …) ». Rien si aucune règle n'est activée.
+   */
+  applyAutomaticRetention(): RetentionRun[] {
+    const runs: RetentionRun[] = [];
+    for (const kind of ['audio', 'transcript'] as const) {
+      const rule = this.rule(kind);
+      if (!rule.auto || rule.days === null) continue;
+      const preview = this.previewRetention(kind);
+      if (!preview.candidates.length) continue;
+      runs.push(this.performRetention(kind, preview, `Conservation automatique (activée par ${rule.auto.enabledBy} le ${rule.auto.enabledAt.slice(0, 10)})`, true));
+    }
+    return runs;
+  }
+
   applyRetention(p: { kind: RetentionKind; fingerprint: string }): RetentionRun {
     const preview = this.previewRetention(p.kind);
     if (preview.rule.days === null) throw new PosError('VALIDATION', `Aucune règle de conservation n’est réglée pour « ${RETENTION_LABELS[p.kind]} » : rien n’est supprimé.`);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Les éléments concernés ont changé depuis l’aperçu : rien n’a été supprimé. Revoyez l’aperçu.');
+    return this.performRetention(p.kind, preview, this.s.actor.name, false);
+  }
+
+  private performRetention(kind: RetentionKind, preview: RetentionPreview, who: string, automatic: boolean): RetentionRun {
+    const p = { kind };
     const id = newId();
     const now = this.s.now();
-    const who = this.s.actor.name;
     const files: string[] = [];
+    const days = preview.rule.days!;
     this.s.tx(() => {
       for (const c of preview.candidates) {
         if (p.kind === 'audio') {
@@ -262,7 +341,7 @@ export class RecordingService {
         'INSERT INTO recording_retention_runs (id, kind, days, justification, deleted_ids, at, by_name) VALUES (?, ?, ?, ?, ?, ?, ?)',
         id,
         p.kind,
-        preview.rule.days,
+        days,
         preview.rule.justification ?? '',
         JSON.stringify(preview.candidates.map((c) => c.id)),
         now,
@@ -272,14 +351,15 @@ export class RecordingService {
         null,
         RECORDING_RETENTION_ENTITY,
         id,
-        'applied',
-        `Conservation appliquée — ${RETENTION_LABELS[p.kind]} : ${preview.candidates.length} élément(s) supprimé(s) (règle de ${preview.rule.days} jour(s)) ; les sauvegardes déjà faites ne sont pas modifiées`,
-        { kind: p.kind, deleted: preview.candidates.length },
+        automatic ? 'applied_auto' : 'applied',
+        `Conservation appliquée${automatic ? ' automatiquement' : ''} — ${RETENTION_LABELS[p.kind]} : ${preview.candidates.length} élément(s) supprimé(s) (règle de ${days} jour(s)) ; les sauvegardes déjà faites ne sont pas modifiées`,
+        { kind: p.kind, deleted: preview.candidates.length, automatic },
       );
+      if (automatic) this.putRule(kind, { ...this.rule(kind), lastAutoRun: { at: now, deleted: preview.candidates.length } });
     });
     // Fichiers retirés après la validation : une erreur de suppression laisse un fichier orphelin, jamais une trace fausse.
     for (const f of files) rmSync(f, { force: true });
-    return { id, kind: p.kind, days: preview.rule.days, at: now, by: who, deleted: preview.candidates.length };
+    return { id, kind: p.kind, days, at: now, by: who, deleted: preview.candidates.length };
   }
 
   /* ---------------------------------------------------------------------------------- Réunion */

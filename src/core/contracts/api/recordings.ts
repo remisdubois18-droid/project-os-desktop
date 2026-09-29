@@ -89,6 +89,12 @@ export const recordingsParams = {
     days: z.number().int().min(1).max(RETENTION_MAX_DAYS).nullable(),
     justification: text(2000).optional(),
   }),
+  /**
+   * Application automatique de la règle (R-31, mission 3) : **désactivée par défaut**, activée seulement par le
+   * responsable, avec l'empreinte de l'aperçu courant (il a vu ce qui sera supprimé) ; ensuite appliquée et tracée à
+   * chaque ouverture de l'espace. Changer la règle la désactive. `enabled: false` la désactive.
+   */
+  'recordings.setAutoRetention': z.strictObject({ kind: z.enum(RETENTION_KINDS), enabled: z.boolean(), fingerprint: z.string().min(1).max(128).optional() }),
   /** Ce que l'application de la règle supprimerait maintenant (aucune écriture) ; empreinte à rendre à `applyRetention`. */
   'recordings.previewRetention': z.strictObject({ kind: z.enum(RETENTION_KINDS) }),
   /** Application explicite de la règle (empreinte de l'aperçu montré), tracée. */
@@ -149,6 +155,10 @@ export interface RetentionRule {
   justification: string | null;
   setBy: string | null;
   setAt: string | null;
+  /** Application automatique à l'ouverture de l'espace : `null` = désactivée (défaut). */
+  auto: { enabledBy: string; enabledAt: string } | null;
+  /** Dernière application automatique. */
+  lastAutoRun: { at: string; deleted: number } | null;
 }
 
 export interface RecordingSettings {
@@ -282,6 +292,7 @@ export interface RecordingsResults {
   'recordings.settings': RecordingSettings;
   'recordings.setNotice': RecordingSettings;
   'recordings.setRetention': RecordingSettings;
+  'recordings.setAutoRetention': RecordingSettings;
   'recordings.previewRetention': RetentionPreview;
   'recordings.applyRetention': RetentionRun;
   'recordings.meeting': MeetingRecordingState;
