@@ -49,3 +49,39 @@ test('accord « Appliquer sans confirmation » à une extension réseau : bandea
   await expect(dialog.getByRole('note')).toHaveCount(0);
   await app.close();
 });
+
+test('mise à jour non signée vers une version qui relaie une IA : « Reconduire data.apply » désactivé et annoncé retiré (LN4-2)', async () => {
+  const s = sandbox();
+  const all = ['data.write', 'data.apply'];
+  const v1 = buildCodeExtension(join(s.root, 'v1.posext'), 'return 1;', { id: 'exemple.ia', name: 'Relais', permissions: all });
+  const v2 = buildCodeExtension(join(s.root, 'v2.posext'), 'return 2;', { id: 'exemple.ia', name: 'Relais', version: '1.1.0', permissions: all, mutate: (m) => (m.relaysAiOutput = true) });
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Relais');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Relais'));
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await page.evaluate(
+    async ([path]) => {
+      const bridge = (globalThis as unknown as { projectOs: { invoke: (m: string, p: unknown) => Promise<{ ok: boolean; data: { checksum: string } }> } }).projectOs;
+      const i = await bridge.invoke('extensions.inspect', { path });
+      await bridge.invoke('extensions.install', {
+        path,
+        checksum: i.data.checksum,
+        acceptUnsigned: true,
+        grants: ['data.write', 'data.apply'].map((permission) => ({ permission, scope: { kind: 'workspace' } })),
+      });
+    },
+    [v1] as const,
+  );
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Extensions', exact: true }).click();
+  await stubOpenDialog(app, v2);
+  await page.getByRole('button', { name: 'Installer une extension…' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Parcourir…' }).click();
+  const reconfirm = dialog.getByLabel('Accords à reconduire');
+  const apply = reconfirm.getByRole('checkbox', { name: /Reconduire « data\.apply »/ });
+  await expect(apply).toBeDisabled();
+  await expect(reconfirm).toContainText('sera retiré (sortie d’IA relayée)');
+  await expect(reconfirm.getByRole('checkbox', { name: /Reconduire « data\.write »/ })).toBeEnabled();
+  await shot(page, 'extensions-apply-02-reconduction');
+  await app.close();
+});
