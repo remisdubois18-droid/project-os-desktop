@@ -65,6 +65,7 @@ export class ProjectMigrationService {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.id);
       requireRev(project.rev, params.rev);
+      this.s.authorizeServiceWrite('migrate', 'projects.migrate', { projectId: project.id });
       const mappings = params.stateMappings ?? {};
       const plan = this.plan(project.id, params.toVersion, mappings);
       if (plan.blocking.length) throw new PosError('VALIDATION', plan.blocking[0]!, plan.blocking.map((message) => ({ message })));
@@ -204,6 +205,7 @@ export class ProjectMigrationService {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.id);
       requireRev(project.rev, params.rev);
+      this.s.authorizeServiceWrite('migrate', 'projects.revertMigration', { projectId: project.id });
       const row = this.row(params.migrationId);
       if (row.project_id !== project.id) throw notFound('Migration', params.migrationId);
       if (row.reverted_at) throw new PosError('CONFLICT', 'Cette migration a déjà été annulée.');

@@ -582,7 +582,10 @@ export class ImportService {
     }
   }
 
-  /** Motifs empêchant l'annulation d'un lot (vide = annulation possible). */
+  /**
+   * Motifs empêchant l'annulation d'un lot (vide = annulation possible), dont les refus de la décision d'accès des
+   * écritures de service, à blanc, pour le compte qui annulerait (revue P31-14 : visibles avant l'annulation).
+   */
   private revertBlockers(b: BatchRow, rows: RowRecord[]): string[] {
     if (b.reverted_at) return [`Ce lot a déjà été annulé le ${b.reverted_at.slice(0, 10)} par ${b.reverted_by}.`];
     if (b.kind === 'documents') return ['L’annulation d’un import de documents n’est pas prise en charge : chaque document garde ses versions (supprimez-les depuis l’onglet Documents si nécessaire).'];
@@ -598,11 +601,31 @@ export class ImportService {
       }
       if (current.deleted_at) reasons.push(`${current.ref} a été supprimé depuis l’import.`);
       else if (Number(current.rev) !== Number(r.item_rev)) reasons.push(`${current.ref} a été modifié depuis l’import.`);
-      if (r.outcome === 'updated' && parseJson<BeforeSnapshot | null>(r.before ?? 'null', null)?.stateChanged) {
+      const before = r.outcome === 'updated' ? parseJson<BeforeSnapshot | null>(r.before ?? 'null', null) : null;
+      if (before?.stateChanged) {
         reasons.push(`L’import a changé le statut de ${current.ref} : ce changement ne s’annule que par le workflow, depuis la fiche de l’objet.`);
       }
+      const refusal = this.revertRefusal(b, r, before);
+      if (refusal) reasons.push(`${current.ref} : ${refusal}`);
     }
     return reasons;
+  }
+
+  /** Décision à blanc de l'écriture qu'annulerait la ligne `r` (suppression d'un objet créé, retour aux valeurs d'avant). */
+  private revertRefusal(b: BatchRow, r: RowRecord, before: BeforeSnapshot | null): string | null {
+    if (!r.item_id || (r.outcome === 'updated' && !before)) return null;
+    const actor = this.s.actor;
+    const operation = { kind: 'import' as const, operationId: b.id, accountId: actor.id, accountName: actor.name };
+    const target = { projectId: b.project_id, typeKey: b.type_key, objectId: r.item_id };
+    let decision;
+    if (r.outcome === 'created') {
+      decision = this.s.checkServiceWrite({ operation, action: 'delete', method: 'items.delete', target });
+    } else {
+      const current = this.s.items.get(r.item_id);
+      const subject = { title: before!.title, state: current.state, fields: { ...current.fields, ...before!.fields } };
+      decision = this.s.checkServiceWrite({ operation, action: 'update', method: 'items.update', target: { ...target, subject } });
+    }
+    return decision.allowed ? null : decision.message;
   }
 
   private toBatch(b: BatchRow, rows: RowRecord[]): ImportBatch {

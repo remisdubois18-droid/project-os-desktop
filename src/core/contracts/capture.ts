@@ -11,7 +11,9 @@
 /**
  * Opération échangée entre les postes et le point (type unique ; `SyncOperation` de K s'aligne sur lui ou en dérive).
  * `baseRevs` : révision lue de chaque entité modifiée, quand elle est connue (les méthodes de modification portent
- * `rev` dans leurs paramètres validés ; K la tire de là ; la détection des conflits est C4, ADR-0013).
+ * `rev` dans leurs paramètres validés ; K la tire de là ; la détection des conflits est C4, ADR-0013). Exceptions :
+ * `proposals.create` (modification, transition) porte `itemId` et `baseRev` ; `proposals.accept` modifie l'objet visé
+ * sans `rev` dans ses paramètres (la révision de base est celle de la proposition).
  */
 export interface CapturedCall {
   /** Identifiant de l'opération (UUID v7 de l'appel de premier niveau) : idempotence. */
@@ -22,7 +24,11 @@ export interface CapturedCall {
   /** Identifiants des entités créées, dans l'ordre de création, appels imbriqués compris. */
   createdIds: string[];
   baseRevs: Record<string, number>;
-  accountId: string | null;
+  /**
+   * Compte auteur : toujours un compte (seul le mode équipe capte et rejoue ; même type que `ReplayRequest.accountId`,
+   * revue P31-17). Produit par le module `sync` à partir de `CaptureCallEnd`, jamais par le noyau.
+   */
+  accountId: string;
   accountName: string;
   /** Horodatage logique hybride, posé par le module `sync` (nœud du coffre du poste) ; `null` avant. */
   hlc: string | null;
@@ -33,7 +39,10 @@ export interface CapturedCall {
 /**
  * Méthodes du poste, **jamais captées ni rejouées** (D3-2, A3L-8) : réglages et fenêtres du poste, espace ouvert,
  * profil, archives et restauration, synchronisation elle-même. Un module ajoute les siennes par sa déclaration
- * `replication.uncapturedMethods` (ex. choix du compte sur le poste, clés de coffre). Motif : nom exact ou `<espace>.*`.
+ * `replication.uncapturedMethods` (ex. choix du compte sur le poste) ; les secrets du coffre ont leur propre règle
+ * (`SECRET_METHOD_PATTERNS`). Motif : nom exact ou `<espace>.*`. Limite connue (revue P31-8) : `workspace.rename` écrit
+ * `workspace_meta` (répliquée) sans être captée : le nom de l'espace reste propre à chaque poste tant qu'il n'est pas
+ * rendu capturable.
  */
 export const STATION_METHOD_PATTERNS: readonly string[] = ['app.*', 'profile.*', 'workspace.*', 'shell.*', 'backup.*', 'sync.*'];
 
@@ -45,12 +54,47 @@ export const STATION_METHOD_PATTERNS: readonly string[] = ['app.*', 'profile.*',
  */
 export const LOCAL_PATH_PARAM = /^(path|paths|directory|destination)$|Path$/;
 
-/** Raison pour laquelle un appel n'est pas capturable (le crochet reçoit quand même ses transactions). */
-export type UncapturedReason = 'station' | 'declared' | 'local-path' | 'binary' | 'outside-call';
+/**
+ * Méthodes qui portent un **secret** (clé, jeton, mot de passe du coffre du poste) : jamais captées ; le crochet reçoit
+ * leurs transactions **sans les paramètres** (revue P31-1). Motifs `*.nom` : cette méthode dans tout espace.
+ */
+export const SECRET_METHOD_PATTERNS: readonly string[] = ['*.setKey', '*.clearKey', '*.setSecret', '*.clearSecret', '*.setToken', '*.clearToken'];
 
-/** Vrai si `method` correspond à l'un des motifs (`nom.exact` ou `espace.*`). */
+/**
+ * Noms de paramètres qui désignent un secret : une méthode dont les paramètres validés de premier niveau en contiennent
+ * un n'est jamais captée et ses paramètres ne sont jamais transmis au crochet. Règle de nommage pour tout contrat : un
+ * secret s'appelle `secret`, `token`, `password`, `passphrase`, `apiKey` ou se termine par `Secret`, `Token`,
+ * `Password`, `Passphrase`.
+ */
+export const SECRET_PARAM = /^(secret|token|password|passphrase|apiKey)$|(Secret|Token|Password|Passphrase)$/;
+
+/**
+ * Raison pour laquelle un appel n'est pas capturable (le crochet reçoit quand même ses transactions) :
+ * - `station` : méthode du poste ; `declared` : déclarée non captée par son module ; `undeclared` : module sans
+ *   déclaration de réplication (capture **sur déclaration explicite seulement**, revue P31-2) ;
+ * - `external` : effet hors de l'espace ou non déterministe (assistant, service distant, code d'extension), déclarée par
+ *   son module : jamais rejouée ;
+ * - `secret` : secret du poste (paramètres jamais transmis) ; `binary` : octets (paramètres jamais transmis) ;
+ * - `local-path` : chemin local du poste ; `outside-call` : écriture hors d'un appel d'API.
+ */
+export type UncapturedReason = 'station' | 'declared' | 'undeclared' | 'external' | 'secret' | 'binary' | 'local-path' | 'outside-call';
+
+/** Raisons pour lesquelles les paramètres ne sont jamais transmis au crochet de capture. */
+export const PARAMS_WITHHELD: readonly UncapturedReason[] = ['secret', 'binary'];
+
+/** Vrai si `method` correspond à l'un des motifs (`nom.exact`, `espace.*` ou `*.nom`). */
 export function matchesMethodPattern(method: string, patterns: readonly string[]): boolean {
-  return patterns.some((p) => (p.endsWith('.*') ? method.startsWith(p.slice(0, -1)) : method === p));
+  return patterns.some((p) => {
+    if (p.endsWith('.*')) return method.startsWith(p.slice(0, -1));
+    if (p.startsWith('*.')) return method.endsWith(p.slice(1));
+    return method === p;
+  });
+}
+
+/** Clés de premier niveau d'un paramètre qui désignent un secret (voir `SECRET_PARAM`). */
+export function secretKeys(params: unknown): string[] {
+  if (params === null || typeof params !== 'object' || Array.isArray(params)) return [];
+  return Object.keys(params as Record<string, unknown>).filter((k) => SECRET_PARAM.test(k));
 }
 
 /** Vrai si une valeur contient des octets (`Uint8Array`, `ArrayBuffer`, vues typées), en profondeur bornée. */
