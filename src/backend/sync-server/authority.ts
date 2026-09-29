@@ -19,10 +19,10 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { isStationEvent, parseHlc, PULL_TARGET_BYTES, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
+import { isStationEvent, parseHlc, PULL_TARGET_BYTES, registerRequestSchema, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
 import { replicatedFingerprints } from '../modules/sync/concordance';
-import { removeStationData } from '../modules/sync/station';
+import { restoreWithoutStationData } from '../modules/sync/station';
 import type { CaptureTransaction } from '../modules/types';
 import type { Db } from '../db/sqlite';
 
@@ -55,7 +55,7 @@ const digest = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex
 /** Interface vue par le serveur HTTP (`server.ts`). */
 export interface SyncAuthority {
   accountOfToken(token: string): AuthorityAccount | null;
-  register(account: AuthorityAccount): Promise<RegisterResponse>;
+  register(account: AuthorityAccount, body?: unknown): Promise<RegisterResponse>;
   snapshot(): Promise<{ bytes: Buffer; seq: number }>;
   push(account: AuthorityAccount, body: unknown): Promise<PushResponse>;
   pull(after: number): Promise<PullResponse>;
@@ -139,10 +139,16 @@ export class PointAuthority implements SyncAuthority {
     return this.db.get<{ n: number | null }>(`SELECT MAX(seq) AS n FROM sync_authority_log WHERE status = 'applied'`)?.n ?? 0;
   }
 
-  register(account: AuthorityAccount): Promise<RegisterResponse> {
+  register(account: AuthorityAccount, body: unknown = {}): Promise<RegisterResponse> {
     return this.exclusive(() => {
+      const req = registerRequestSchema.parse(body ?? {});
       const a = this.account(account.accountId);
       if (!a.active) throw new PosError('FORBIDDEN', 'Compte désactivé : inscription refusée.');
+      // Compte choisi sur le poste ≠ titulaire du jeton : refus avant toute attribution de nœud (LK4-8).
+      if (req.expectedAccountId && req.expectedAccountId !== a.accountId) {
+        const other = this.db.get<{ name: string }>('SELECT name FROM access_accounts WHERE id = ?', req.expectedAccountId)?.name ?? 'inconnu du point';
+        throw new PosError('FORBIDDEN', `Le jeton de ce poste appartient au compte « ${a.accountName} » ; le compte choisi sur ce poste est « ${other} » : seul le titulaire du jeton inscrit ce poste. Choisissez ce compte, ou saisissez votre propre jeton.`);
+      }
       const node = newId();
       const f = this.readTokens();
       f.nodes.push({ node, accountId: a.accountId, registeredAt: new Date().toISOString() });
@@ -338,10 +344,11 @@ export async function openPointWorkspace(app: BackendApp, dataDir: string, archi
   const directory = join(dataDir, 'espace');
   if (!existsSync(directory)) {
     if (!archive) throw new PosError('VALIDATION', 'Premier démarrage du point : l’archive de sauvegarde de l’espace d’équipe est exigée (état initial).');
-    await app.call('backup.restore', { path: archive, directory });
     // Données propres au poste d'origine (tables et dossiers déclarés par tous les modules : audio, transcriptions,
     // journal de synchronisation, choix locaux…) : jamais chargées au point (EC-52, REP-20260929-1545-K-12, LK3-7).
-    removeStationData(directory, app.modules);
+    // Retrait fait avant que `espace` n'existe (préparation puis renommage, LK4-1) : un arrêt entre la restauration et
+    // le retrait laisse le point sans espace, et le démarrage suivant recommence.
+    await restoreWithoutStationData(app, archive, directory, app.modules);
   }
   await app.call('workspace.open', { directory });
   const db = app.requireSession().db;

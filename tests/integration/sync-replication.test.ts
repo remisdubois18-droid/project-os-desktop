@@ -54,6 +54,8 @@ function app(name: string, secrets?: MemorySecretStore): BackendApp {
 
 async function listen(authority: PointAuthority, port = 0): Promise<number> {
   server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
+  // Connexions gardées plus longtemps que la réutilisation par le poste (tests sous charge, revue LK4-5).
+  server!.keepAliveTimeout = 120_000;
   await new Promise<void>((r) => server!.listen(port, '127.0.0.1', () => r()));
   return (server!.address() as AddressInfo).port;
 }
