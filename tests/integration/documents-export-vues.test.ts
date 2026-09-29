@@ -4,14 +4,14 @@
  * calculées par les modules comprises ; `.xlsx`, `.ods` et `.csv` relus par les lecteurs du produit ; valeurs en texte,
  * formules neutralisées ; refus expliqués (vue inconnue, fichier existant, dossier de l'espace).
  */
-import { copyFileSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { parseCsv } from '../../src/core/imports/csv';
 import { readSheet } from '../../src/core/imports/xlsx';
-import { parseXml } from '../../src/core/documents/xml';
+import { hasXml10ForbiddenChar, parseXml } from '../../src/core/documents/xml';
 import { DEFAULT_VIEW_TABLE_OPTIONS, viewTable, type ViewTableOptions } from '../../src/core/domain/view-table';
 import { readOdsSheets } from '../../src/core/spreadsheets/ods';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
@@ -28,6 +28,9 @@ let projectId: string;
 function method(): MethodDefinition {
   const def = noteMethod();
   def.views.push({ key: 'notes', label: 'Notes : suivi', kind: 'list', typeKeys: ['note'], columns: ['ref', 'title', 'state', 'redacteur', 'documents.review'] });
+  // Vue sans la colonne calculée : le tri peut porter sur elle quand même (MU2).
+  def.views.push({ key: 'notes_courte', label: 'Notes', kind: 'list', typeKeys: ['note'], columns: ['ref', 'title'] });
+  def.views.push({ key: 'actions_detail', label: 'Actions détaillées', kind: 'list', typeKeys: ['action'], columns: ['ref', 'title', 'description'] });
   return def;
 }
 
@@ -53,7 +56,7 @@ async function expected(viewKey: string, options: ViewTableOptions = DEFAULT_VIE
   const def = (await app.call('projects.get', { id: projectId })).method.definition;
   const view = def.views.find((v) => v.key === viewKey)!;
   const items = await app.call('items.list', { projectId, typeKeys: view.typeKeys });
-  const keys = (view.columns ?? []).filter((c) => c.includes('.'));
+  const keys = [...new Set([...(view.columns ?? []), options.sort.key])].filter((c) => c.includes('.'));
   const cells = keys.length ? await app.call('projects.columnValues', { projectId, keys }) : null;
   const t = viewTable(def, view, items, options, cells);
   return [t.columns.map((c) => c.label), ...t.rows.map((r) => r.cells)];
@@ -153,3 +156,66 @@ describe('export d’une vue de la méthode (documents.exportView)', () => {
     await expect(app.call('documents.exportView', { projectId, viewKey: 'actions', format: 'csv', targetPath: join(wsDir, 'vue.csv') })).rejects.toMatchObject({ code: expect.any(String) });
   });
 });
+
+describe('relance 1 de la mission 3 (M3-L-1, M3-L-2, M3-L-4, M3-L-7)', () => {
+  it('M3-L-1 : un « .part » de l’utilisateur à côté de la cible est conservé ; dossier absent créé comme pour le CSV (formats:xlsx:export)', async () => {
+    for (const format of ['xlsx', 'ods'] as const) {
+      const target = join(env.root, `voisin.${format}`);
+      writeFileSync(`${target}.part`, 'fichier de l’utilisateur');
+      await app.call('documents.exportView', { projectId, viewKey: 'actions', format, targetPath: target });
+      expect(readFileSync(`${target}.part`, 'utf8')).toBe('fichier de l’utilisateur');
+      expect(existsSync(target)).toBe(true);
+      const nested = join(env.root, 'absent', format, `vue.${format}`);
+      await app.call('documents.exportView', { projectId, viewKey: 'actions', format, targetPath: nested });
+      expect(existsSync(nested)).toBe(true);
+    }
+    // Aucun temporaire laissé.
+    expect(readdirSync(env.root).filter((n) => n.includes('project-os-tmp'))).toEqual([]);
+  });
+
+  it('M3-L-7 : refus « dossier de l’espace » : rien d’écrit', async () => {
+    const before = readdirSync(wsDir).sort();
+    await expect(app.call('documents.exportView', { projectId, viewKey: 'actions', format: 'ods', targetPath: join(wsDir, 'vue.ods') })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(readdirSync(wsDir).sort()).toEqual(before);
+  });
+
+  it('M3-L-7 (MU2) : tri sur une colonne calculée non affichée : ordre de l’écran (formats:csv:export)', async () => {
+    const a = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'texte', 'note.odt'), title: 'Note A' });
+    await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'texte', 'note.odt'), title: 'Note B' });
+    copyFileSync(join(CORPUS_DIR, 'texte', 'macros.odt'), (await app.call('documents.pathToOpen', { documentId: a.item.id })).path);
+    for (const dir of [1, -1] as const) {
+      const options: ViewTableOptions = { query: '', hideClosed: false, sort: { key: 'documents.review', dir } };
+      const target = join(env.root, `tri-${dir}.csv`);
+      await app.call('documents.exportView', { projectId, viewKey: 'notes_courte', format: 'csv', targetPath: target, options });
+      const want = await expected('notes_courte', options);
+      expect(csvTable(target)).toEqual(want);
+    }
+    // L'ordre dépend bien de la colonne calculée : « Note A » (à examiner) d'abord en tri croissant.
+    expect(csvTable(join(env.root, 'tri-1.csv'))[1]![1]).toBe('Note A');
+    expect(csvTable(join(env.root, 'tri--1.csv')).slice(1).map((r) => r[1])).not.toEqual(csvTable(join(env.root, 'tri-1.csv')).slice(1).map((r) => r[1]));
+  });
+
+  it('M3-L-2, M3-L-4 : caractères interdits en XML 1.0 et cellule de plus de 32 767 caractères (formats:ods:export, formats:xlsx:export)', async () => {
+    const long = 'x'.repeat(40_000);
+    await app.call('items.create', { projectId, typeKey: 'action', title: 'Contrôles', fields: { description: `Ligne\u000Bmanuelle\u0001et\u000Csaut` } });
+    await app.call('items.create', { projectId, typeKey: 'action', title: 'Longue', fields: { description: long } });
+    const ods = join(env.root, 'controle.ods');
+    const r1 = await app.call('documents.exportView', { projectId, viewKey: 'actions_detail', format: 'ods', targetPath: ods });
+    expect(r1.truncated).toBe(1);
+    const content = zipEntries(ods).find((e) => e.name === 'content.xml')!.data.toString('utf8');
+    expect(hasXml10ForbiddenChar(content)).toBe(false);
+    expect(content).toContain('Ligne<text:line-break/>manuelle');
+    expect(odsTable(ods).rows.some((row) => row.includes('x'.repeat(32_767)))).toBe(true);
+    const xlsx = join(env.root, 'controle.xlsx');
+    const r2 = await app.call('documents.exportView', { projectId, viewKey: 'actions_detail', format: 'xlsx', targetPath: xlsx });
+    expect(r2.truncated).toBe(1);
+    const sheet = xlsxTable(xlsx);
+    expect(hasXml10ForbiddenChar(sheet.xml)).toBe(false);
+    expect(sheet.rows.some((row) => row.includes('x'.repeat(32_767)))).toBe(true);
+    expect(sheet.rows.some((row) => row.includes(long))).toBe(false);
+    const csv = join(env.root, 'controle.csv');
+    expect((await app.call('documents.exportView', { projectId, viewKey: 'actions_detail', format: 'csv', targetPath: csv })).truncated).toBe(0);
+    expect(readFileSync(csv, 'utf8')).toContain(long);
+  });
+});
+

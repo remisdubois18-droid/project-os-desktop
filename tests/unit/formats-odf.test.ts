@@ -154,12 +154,12 @@ const frame = (inner: string) => `<text:p><draw:frame draw:name="C">${inner}</dr
 
 describe('ODF : contenu actif, un cas par test (formats:odt:import)', () => {
   it('macros Basic, scripts et boîtes de dialogue du paquet', () => {
-    expect(scan({ name: 'Basic/Standard/Module1.xml' }, { name: 'Dialogs/Standard/Dialog1.xml' })).toEqual(['Macros (Basic/Standard/Module1.xml, Dialogs/Standard/Dialog1.xml) : du code que le traitement de texte peut exécuter.']);
+    expect(scan({ name: 'Basic/Standard/Module1.xml' }, { name: 'Dialogs/Standard/Dialog1.xml' })).toEqual(['Macros (Basic/Standard/Module1.xml, Dialogs/Standard/Dialog1.xml) : du code que l’application qui ouvre le fichier peut exécuter.']);
   });
 
   it('script en ligne (`office:script`)', () => {
     const text = contentXml(tp('x')).replace('<office:scripts/>', '<office:scripts><office:script script:language="ooo:Basic">Sub Main</office:script></office:scripts>');
-    expect(scan({ name: 'content.xml', text })).toEqual(['Script en ligne (content.xml : ooo:Basic) : du code que le traitement de texte peut exécuter.']);
+    expect(scan({ name: 'content.xml', text })).toEqual(['Script en ligne (content.xml : ooo:Basic) : du code que l’application qui ouvre le fichier peut exécuter.']);
   });
 
   it('macro liée à un événement et lien qui lance une macro (même dans un lien cliquable)', () => {
@@ -301,7 +301,7 @@ describe('ODF : contenu actif, un cas par test (formats:odt:import)', () => {
       '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.2" xmlns:script="urn:oasis:names:tc:opendocument:xmlns:script:1.2" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.2" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">' +
       '<office:scripts><office:script script:language="ooo:Basic">x</office:script></office:scripts><office:body><office:text><office:event-listeners><script:event-listener script:event-name="dom:load" script:macro-name="M"/></office:event-listeners><text:p><draw:frame><draw:object-ole xlink:href="./Object 1" xmlns:xlink="http://www.w3.org/1999/xlink"/></draw:frame></text:p></office:text></office:body></office:document-content>';
     expect(scan({ name: 'content.xml', text })).toEqual([
-      'Script en ligne (content.xml : ooo:Basic) : du code que le traitement de texte peut exécuter.',
+      'Script en ligne (content.xml : ooo:Basic) : du code que l’application qui ouvre le fichier peut exécuter.',
       'Macro liée à un événement (content.xml : dom:load).',
       'Objet OLE incorporé (./Object 1) : il peut contenir un programme ou un autre fichier.',
     ]);
