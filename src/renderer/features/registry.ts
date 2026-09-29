@@ -15,7 +15,7 @@ import { providersFeature } from './providers';
 import { syncFeature } from './sync';
 import { recordingsFeature } from './recordings';
 import { packsFeature } from './packs';
-import type { CockpitCard, FeatureModule, MeetingPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WorkspaceSection } from './types';
+import type { CockpitCard, FeatureModule, MeetingPanel, ModulePanel, ModulePanelPlacement, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
   studioFeature,
@@ -61,4 +61,9 @@ export function viewActions(): ViewAction[] {
 /** Panneaux des modules dans l'écran d'une réunion (enregistrement). */
 export function meetingPanels(): MeetingPanel[] {
   return FEATURES.flatMap((f) => f.meetingPanels ?? []).sort((a, b) => a.order - b.order);
+}
+
+/** Panneaux des modules d'un emplacement : écran d'un projet ou accueil de l'espace (`ui.panel` des extensions, P3-7). */
+export function modulePanels(placement: ModulePanelPlacement): ModulePanel[] {
+  return FEATURES.flatMap((f) => f.modulePanels ?? []).filter((p) => p.placements.includes(placement)).sort((a, b) => a.order - b.order);
 }

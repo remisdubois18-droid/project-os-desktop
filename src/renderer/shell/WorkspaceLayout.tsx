@@ -139,7 +139,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
         <div className="content">
           {workspace.networkShare && <NetworkShareNotice />}
           {route.kind === 'projects' && <ProjectsPage />}
-          {route.kind === 'project' && <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} />}
+          {route.kind === 'project' && <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} initialItemId={route.itemId} />}
           {route.kind === 'section' && current && current.render()}
         </div>
       </div>

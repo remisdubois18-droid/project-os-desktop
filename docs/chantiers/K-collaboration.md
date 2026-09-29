@@ -136,13 +136,16 @@ module d'interface `sync` pré-câblés vides et inscrits.
   absent de l'espace, de la sauvegarde, de l'export et de l'historique ; aucun identifiant de poste ; `npm run verify` ;
   `npm run licenses` si une dépendance est envisagée (revue de licence avant adoption).
 
-## Mission 3 (UC-42 réplication C3, UC-36 suites) — prévue, non lancée
+## Mission 3 (UC-42 réplication C3, UC-36 suites) — lancée partiellement le 2026-09-29 (LIV-20260929-0850-K)
 
 Moment A du 2026-09-29 : `docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md` (version 2, §3 ; choix réversibles D3-1 à D3-10 ; revue indépendante
 `docs/chantiers/controle/revues/2026-09-29-moment-A-missions3.md`). Mission 2 close le 2026-09-29 (décision du
 propriétaire R-32, périmètre de la mission seulement : ni validation finale du chantier, ni validation des cas
 d'usage, ni diffusion). **Rien n'est à faire avant la livraison du lancement** (accord du propriétaire, vérification de
-levée, pré-câblages nommés pour les parties qui en dépendent). Contenu, préalables, critères et hors mission : document
+levée, pré-câblages nommés pour les parties qui en dépendent). **Lancement partiel du 2026-09-29** (LIV-20260929-0850-K, R-33, D3-9
+révisé, périmètre inchangé) : point 5 (suites de la mission 2), point 6 (précisions d'accès, à mesure des demandes
+transmises) et ADR préparatoire (dont les demandes précises de K pour P3-1 et P3-2) démarrent ; **points 1 à 4 après
+les pré-câblages P3-1 et P3-2 et leur revue indépendante**. Contenu, préalables, critères et hors mission : document
 du moment A ; résumé et limites conservées (R-32) ci-dessous.
 
 - **Contenu** : capture et journal d'opérations local sur le contrat pré-câblé (P3-1) ; inscription d'un poste
