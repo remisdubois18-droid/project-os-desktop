@@ -1,0 +1,210 @@
+/**
+ * Insertion d'un élément de pack dans un brouillon de méthode (ADR G-2, contrat `StudioDraftContext`) : rend un
+ * **brouillon complet modifié**, construit avec les aides du Studio en lecture seule (`workflowFromModel`, `newField`,
+ * `enableForm`, `addSection`, `placeField`, `updateSection`) et validé par `validateMethodDefinition`. Une insertion
+ * qui rendrait le brouillon invalide rend ses problèmes et aucune définition. Rien d'existant n'est modifié, déplacé
+ * ni retiré : chaque écart est expliqué dans `notes`.
+ */
+import type { Issue } from '../contracts/errors';
+import type { MethodDefinition, ObjectTypeDef, TransitionDef, WorkflowDef, WorkflowStateDef } from '../contracts/method';
+import { conditionFields } from '../domain/conditions';
+import { validateMethodDefinition } from '../domain/method-validation';
+import { addSection, enableForm, placeField, updateSection } from '../studio/form-layout';
+import { workflowFromModel } from '../studio/workflow-models';
+import type { FormElement, WorkflowElement } from './format';
+import { enteredInputs, planFields, remapTransition, remapWorkflow, workflowFieldKeys, type FieldPlan } from './remap';
+
+export interface InsertResult {
+  /** Brouillon modifié et valide ; `null` si l'insertion est refusée. */
+  definition: MethodDefinition | null;
+  /** Problèmes de validation du brouillon résultant (refus). */
+  issues: Issue[];
+  /** Ce qui a été fait ou laissé de côté, en français. */
+  notes: string[];
+}
+
+function finish(def: MethodDefinition, notes: string[]): InsertResult {
+  const v = validateMethodDefinition(def);
+  if (v.issues.length > 0 || !v.definition) return { definition: null, issues: v.issues, notes };
+  return { definition: def, issues: [], notes };
+}
+
+function planNotes(plan: FieldPlan, labelOf: (k: string) => string, typeLabel: string): string[] {
+  const notes: string[] = [];
+  if (plan.reused.length) notes.push(`Champs réutilisés dans « ${typeLabel} » : ${plan.reused.map(labelOf).join(', ')}.`);
+  if (plan.added.length) notes.push(`Champs ajoutés à « ${typeLabel} » : ${plan.added.map((f) => `${f.label} (${f.key})`).join(', ')}.`);
+  for (const s of plan.skipped) notes.push(`Champ « ${s.label} » non inséré : ${s.reason}.`);
+  const inputs = enteredInputs(plan.added);
+  if (inputs.length) notes.push(`Champs à renseigner pour les calculs : ${inputs.map((f) => f.label).join(', ')}.`);
+  return notes;
+}
+
+function withType(def: MethodDefinition, type: ObjectTypeDef): MethodDefinition {
+  return { ...def, objectTypes: def.objectTypes.map((t) => (t.key === type.key ? type : t)) };
+}
+
+/* ------------------------------------------------------------------------------ Formulaire */
+
+/**
+ * Formulaire du pack dans un type existant : champs réutilisés ou copiés, puis une section par section du pack
+ * (après les sections existantes). Un type sans mise en page est d'abord organisé en une section qui reprend ses
+ * champs, dans leur ordre. Un champ réutilisé déjà placé reste dans sa section.
+ */
+export function insertForm(draft: MethodDefinition, element: FormElement, targetTypeKey: string): InsertResult {
+  const original = draft.objectTypes.find((t) => t.key === targetTypeKey);
+  if (!original) return { definition: null, issues: [{ message: `Type d’objet inconnu : ${targetTypeKey}.` }], notes: [] };
+  const plan = planFields(element.fields, original, draft.objectTypes.map((t) => t.key));
+  const labelOf = (k: string) => element.fields.find((f) => f.key === k)?.label ?? k;
+  const notes = planNotes(plan, labelOf, original.label);
+  let type = enableForm(original);
+  if (!original.form && type.form) notes.push(`Les champs existants de « ${original.label} » sont regroupés dans la section « ${type.form.sections[0]!.label} ».`);
+  const alreadyPlaced = new Set((type.form?.sections ?? []).flatMap((s) => s.fields));
+  type = { ...type, fields: [...type.fields, ...plan.added] };
+  for (const section of element.form.sections) {
+    const keys = section.fields.map((k) => plan.map.get(k)).filter((k): k is string => k !== undefined);
+    const kept = keys.filter((k) => !alreadyPlaced.has(k));
+    const left = keys.filter((k) => alreadyPlaced.has(k));
+    if (left.length) notes.push(`Section « ${section.label} » : ${left.map((k) => type.fields.find((f) => f.key === k)?.label ?? k).join(', ')} reste(nt) dans sa section actuelle.`);
+    if (kept.length === 0) {
+      notes.push(`Section « ${section.label} » non créée : tous ses champs sont déjà placés.`);
+      continue;
+    }
+    const before = type.form?.sections.length ?? 0;
+    type = addSection(type, section.label, [kept[0]!]);
+    const created = type.form!.sections[before];
+    if (!created) continue;
+    for (const k of kept.slice(1)) type = placeField(type, k, created.key);
+    type = updateSection(type, created.key, { description: section.description, collapsed: section.collapsed });
+    notes.push(`Section « ${section.label} » ajoutée (${kept.length} champ(s)).`);
+  }
+  return finish(withType(draft, type), notes);
+}
+
+/* ------------------------------------------------------------------------------- Workflow */
+
+/**
+ * Workflow du pack comme nouveau workflow du brouillon (clé nouvelle, libellé choisi, `workflowFromModel`).
+ * `typeKey` : type **sans workflow** à qui l'attribuer ; ses champs reçoivent ceux que citent les conditions.
+ */
+export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement, options: { label: string; typeKey?: string | undefined }): InsertResult {
+  const { key: _key, label: _label, ...body } = element.workflow;
+  let wf = workflowFromModel(draft.workflows, { id: 'pack', label: element.workflow.label, description: '', workflow: body }, options.label || element.workflow.label);
+  const notes = [`Workflow « ${wf.label} » ajouté (clé ${wf.key}).`];
+  let def: MethodDefinition = { ...draft, workflows: [...draft.workflows, wf] };
+  if (options.typeKey) {
+    const type = draft.objectTypes.find((t) => t.key === options.typeKey);
+    if (!type) return { definition: null, issues: [{ message: `Type d’objet inconnu : ${options.typeKey}.` }], notes };
+    if (type.workflow) {
+      return {
+        definition: null,
+        issues: [{ message: `Le type « ${type.label} » a déjà un workflow : il n’est pas remplacé. Choisissez « Compléter un workflow existant ».` }],
+        notes,
+      };
+    }
+    const plan = planFields(element.fields, type, draft.objectTypes.map((t) => t.key));
+    notes.push(...planNotes(plan, (k) => element.fields.find((f) => f.key === k)?.label ?? k, type.label));
+    wf = remapWorkflow(wf, plan.map);
+    def = {
+      ...def,
+      workflows: def.workflows.map((w) => (w.key === wf.key ? wf : w)),
+      objectTypes: def.objectTypes.map((t) => (t.key === type.key ? { ...t, fields: [...t.fields, ...plan.added], workflow: wf.key } : t)),
+    };
+    notes.push(`Workflow attribué au type « ${type.label} ».`);
+  } else if (workflowFieldKeys(wf).length > 0) {
+    notes.push('Ses conditions citent des champs : attribuez-le à un type qui les porte.');
+  }
+  return finish(def, notes);
+}
+
+/* ------------------------------------------------------------------ Compléter un workflow */
+
+export interface WorkflowComparison {
+  /** États du pack absents du workflow cible. */
+  missingStates: WorkflowStateDef[];
+  /** États présents des deux côtés avec un libellé, une catégorie ou un blocage différents (information). */
+  differingStates: { key: string; target: WorkflowStateDef; pack: WorkflowStateDef }[];
+  /** Transitions du pack absentes du workflow cible (même départ et même arrivée), avec leur identifiant. */
+  missingTransitions: { id: string; transition: TransitionDef; description: string }[];
+  /** Le workflow cible est libre : des transitions déclarées le restreindraient ; elles ne sont pas proposées. */
+  targetIsFree: boolean;
+}
+
+const fromKey = (t: TransitionDef) => (t.from === '*' ? '*' : [...t.from].sort().join(','));
+export const transitionId = (t: TransitionDef) => `${fromKey(t)}>${t.to}`;
+
+export function compareWorkflow(target: WorkflowDef, element: WorkflowElement): WorkflowComparison {
+  const pack = element.workflow;
+  const label = (k: string) => pack.states.find((s) => s.key === k)?.label ?? target.states.find((s) => s.key === k)?.label ?? k;
+  const missingStates = pack.states.filter((s) => !target.states.some((t) => t.key === s.key));
+  const differingStates = pack.states
+    .map((s) => ({ key: s.key, pack: s, target: target.states.find((t) => t.key === s.key)! }))
+    .filter((x) => x.target && (x.target.label !== x.pack.label || x.target.category !== x.pack.category || !!x.target.blocked !== !!x.pack.blocked));
+  const existing = new Set((target.transitions ?? []).map(transitionId));
+  const missingTransitions = target.transitions
+    ? (pack.transitions ?? [])
+        .filter((t) => !existing.has(transitionId(t)))
+        .map((t) => ({
+          id: transitionId(t),
+          transition: t,
+          description: `${t.from === '*' ? 'tout état' : t.from.map(label).join(', ')} → ${label(t.to)}${t.label ? ` (« ${t.label} »)` : ''}${t.conditions?.length ? ', avec conditions' : ''}`,
+        }))
+    : [];
+  return { missingStates, differingStates, missingTransitions, targetIsFree: !target.transitions };
+}
+
+/**
+ * Ajoute au workflow cible les états et transitions **choisis** (jamais de retrait ni de modification). Les champs cités
+ * par les conditions des transitions choisies sont apportés à chaque type qui utilise le workflow ; une transition dont
+ * les champs n'auraient pas la même clé dans tous ces types n'est pas ajoutée.
+ */
+export function completeWorkflow(
+  draft: MethodDefinition,
+  workflowKey: string,
+  element: WorkflowElement,
+  chosen: { states: string[]; transitions: string[] },
+): InsertResult {
+  const target = draft.workflows.find((w) => w.key === workflowKey);
+  if (!target) return { definition: null, issues: [{ message: `Workflow inconnu : ${workflowKey}.` }], notes: [] };
+  const cmp = compareWorkflow(target, element);
+  const notes: string[] = [];
+  const states = [...target.states, ...cmp.missingStates.filter((s) => chosen.states.includes(s.key)).map((s) => ({ ...s }))];
+  const known = new Set(states.map((s) => s.key));
+  let def = draft;
+  const users = draft.objectTypes.filter((t) => t.workflow === workflowKey);
+  const added: TransitionDef[] = [];
+  for (const m of cmp.missingTransitions.filter((x) => chosen.transitions.includes(x.id))) {
+    const t = m.transition;
+    const from = t.from === '*' ? '*' : t.from.filter((k) => known.has(k));
+    if (!known.has(t.to) || (from !== '*' && from.length === 0)) {
+      notes.push(`Transition ${m.description} non ajoutée : ses états ne sont pas dans le workflow.`);
+      continue;
+    }
+    const cited = new Set((t.conditions ?? []).flatMap(conditionFields));
+    const needed = element.fields.filter((f) => cited.has(f.key));
+    let map: Map<string, string> | null = new Map();
+    if (needed.length) {
+      const plans = users.map((u) => ({ u, plan: planFields(needed, def.objectTypes.find((x) => x.key === u.key)!, def.objectTypes.map((x) => x.key)) }));
+      const agree = plans.length > 0 && plans.every((p) => needed.every((f) => p.plan.map.get(f.key) === plans[0]!.plan.map.get(f.key)));
+      if (!agree) {
+        notes.push(`Transition ${m.description} non ajoutée : ses champs n’auraient pas la même clé dans tous les types du workflow.`);
+        continue;
+      }
+      map = plans[0]!.plan.map;
+      for (const { u, plan } of plans) {
+        if (plan.added.length) {
+          const cur = def.objectTypes.find((x) => x.key === u.key)!;
+          def = withType(def, { ...cur, fields: [...cur.fields, ...plan.added] });
+          notes.push(...planNotes(plan, (k) => needed.find((f) => f.key === k)?.label ?? k, u.label));
+        }
+      }
+    }
+    added.push(remapTransition({ ...t, from }, map));
+    notes.push(`Transition ${m.description} ajoutée.`);
+  }
+  const addedStates = states.length - target.states.length;
+  if (addedStates) notes.unshift(`États ajoutés : ${states.slice(target.states.length).map((s) => s.label).join(', ')}.`);
+  if (!addedStates && !added.length) notes.push('Aucun ajout choisi : le workflow est inchangé.');
+  const next: WorkflowDef = { ...target, states, ...(target.transitions ? { transitions: [...target.transitions, ...added] } : {}) };
+  def = { ...def, workflows: def.workflows.map((w) => (w.key === workflowKey ? next : w)) };
+  return finish(def, notes);
+}
