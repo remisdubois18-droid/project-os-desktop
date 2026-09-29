@@ -491,6 +491,9 @@ export class RunBroker {
         throw unavailable(peek ? 'objet hors de la portée de l’accord data.write' : 'objet absent');
       }
       target = { projectId: peek.projectId, typeKey: peek.typeKey, objectId: itemId };
+      // LN3-1 : révision de base remise à l'extension pendant cette exécution (lue sous `data.read`), exigée AVANT tout
+      // appel au noyau ; sinon réponse unique, rien de créé (aucun oracle sur la révision, les valeurs ou l'état).
+      if (!this.served.has(`${itemId}:${p.baseRev as number}`)) throw unavailable('révision de base non remise à l’extension pendant cette exécution');
       params =
         kind === 'update'
           ? {
@@ -559,6 +562,7 @@ export class RunBroker {
     }
     const categories = extensionWriteCategories(kind);
     if (!extensionWriteAppliable(categories)) return { pending: 'confirmation_required', note: `Accepté, en attente : opération sensible (${categories.join(', ')}), validation par une personne.` };
+    // Défense en profondeur : la révision servie est déjà exigée avant la création (LN3-1).
     if (kind !== 'create' && (baseRev === null || !target.objectId || !this.served.has(`${target.objectId}:${baseRev}`))) {
       return { pending: 'not_read', note: `Accepté, en attente : révision de base ${baseRev ?? '?'} non remise à l’extension pendant cette exécution, validation par une personne.` };
     }
