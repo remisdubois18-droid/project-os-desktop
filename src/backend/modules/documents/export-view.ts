@@ -16,6 +16,7 @@ import { isModuleColumn } from '../../../core/domain/view-columns';
 import { DEFAULT_VIEW_TABLE_OPTIONS, viewColumnKeys, viewTable } from '../../../core/domain/view-table';
 import { MAX_CELL_CHARS } from '../../../core/spreadsheets/ods';
 import { odsTablePackage } from '../../../core/spreadsheets/ods-write';
+import { xmlSafeText } from '../../../core/documents/xml';
 import { writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { refuseInsideDirectory } from '../../util/paths';
@@ -33,10 +34,35 @@ export const MAX_EXPORT_CELLS = 1_000_000;
 /** Colonnes calculées demandées par appel (`projects.columnValues` en accepte 20). */
 const COLUMN_BATCH = 20;
 
-/** Nom de feuille accepté par les tableurs : 31 caractères au plus, sans `[ ] : * ? / \`, jamais vide. */
+/**
+ * Nom de feuille accepté par les tableurs : 31 caractères au plus, sans `[ ] : * ? / \` ni caractère interdit par XML 1.0
+ * (R1-L-1 : règle de `xml.ts`, U+000B et U+000C en espace), sans moitié de paire coupée, jamais vide.
+ */
 export function sheetNameOf(label: string): string {
-  const name = label.replace(/[[\]:*?/\\]/g, ' ').trim().slice(0, 31).trim();
+  const name = cutAt(xmlSafeText(label).replace(/[[\]:*?/\\]/g, ' ').trim(), 31).trim();
   return name || 'Vue';
+}
+
+/** Coupe un texte à `max` unités UTF-16 sans séparer une paire de substitution (R1-L-4). */
+export function cutAt(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const code = text.charCodeAt(max - 1);
+  return text.slice(0, code >= 0xd800 && code <= 0xdbff ? max - 1 : max);
+}
+
+/**
+ * Borne de l'export, contrôle pur (R1-L-9) : au plus `MAX_EXPORT_CELLS` cellules (lignes × colonnes, en-tête compris) ;
+ * au-delà, refus expliqué.
+ */
+export function checkExportCells(rows: number, columns: number, max = MAX_EXPORT_CELLS): void {
+  const total = (rows + 1) * columns;
+  if (total > max) {
+    throw new PosError(
+      'VALIDATION',
+      `Export impossible : la vue compte ${total.toLocaleString('fr-FR')} cellules (${rows.toLocaleString('fr-FR')} lignes × ${columns} colonnes), au-delà de ${max.toLocaleString('fr-FR')}. Réduisez la vue (recherche, éléments terminés masqués), puis exportez de nouveau.`,
+      { cells: total, maxCells: max },
+    );
+  }
 }
 
 export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exportView'>): Promise<ApiResult<'documents.exportView'>> {
@@ -60,14 +86,7 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   const table = viewTable(def, view, items, options, cells);
   const header = table.columns.map((c) => c.label);
   let rows = table.rows.map((r) => r.cells);
-  const total = (rows.length + 1) * header.length;
-  if (total > MAX_EXPORT_CELLS) {
-    throw new PosError(
-      'VALIDATION',
-      `Export impossible : la vue compte ${total.toLocaleString('fr-FR')} cellules (${rows.length.toLocaleString('fr-FR')} lignes × ${header.length} colonnes), au-delà de ${MAX_EXPORT_CELLS.toLocaleString('fr-FR')}. Réduisez la vue (recherche, éléments terminés masqués), puis exportez de nouveau.`,
-      { cells: total, maxCells: MAX_EXPORT_CELLS },
-    );
-  }
+  checkExportCells(rows.length, header.length);
   let truncated = 0;
   // Classeurs (.xlsx, .ods) : 32 767 caractères au plus par cellule (limite d'Excel ; borne de lecture des classeurs du
   // produit, `MAX_CELL_CHARS`) ; le CSV garde le texte entier.
@@ -76,7 +95,7 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
       r.map((c) => {
         if (c.length <= MAX_CELL_CHARS) return c;
         truncated++;
-        return c.slice(0, MAX_CELL_CHARS);
+        return cutAt(c, MAX_CELL_CHARS);
       }),
     );
   }

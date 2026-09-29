@@ -12,7 +12,7 @@ import { reviewContent } from '../../../core/documents/content-review';
 import { minimalPackageParts } from '../../../core/documents/wordml-build';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, partText, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, checkMainType, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const MAIN_PART = 'word/document.xml';
@@ -54,8 +54,7 @@ function wordAdapter(v: WordVariant): DocumentFormatAdapter {
   const invalid = invalidPackage(v.what);
   const readEntries = (file: string): Entry[] => {
     const entries = readPackage(file, invalid, [CONTENT_TYPES, MAIN_PART]);
-    const types = v.types;
-    if (types && !types.accepted.some((t) => (partText(entries.find((e) => e.name === CONTENT_TYPES)!) ?? '').includes(t))) throw invalid(`type de document non reconnu (${types.expected} attendu)`);
+    if (v.types) checkMainType(entries, MAIN_PART, v.types.accepted, v.what, v.types.expected, invalid);
     return entries;
   };
   const parsePart = (e: Entry): XmlDocument => parseEntry(e, invalid);

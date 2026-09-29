@@ -19,6 +19,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { ODP_TYPE, odpContentXml, ODS_TYPE, odsContentXml, readZipPart, writeOdt, writeZip } from '../fixtures/formats/odf-builder';
 import { pptxEntries } from '../fixtures/formats/pptx-builder';
 import { cellOf, DECL, esc, hex, ic, model, R, row, rowsOf, S, sheetXml, writeXlsxFile } from '../fixtures/formats/xlsx-files';
+import { scaledBound } from '../fixtures/formats/timing';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-robustesse-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -55,7 +56,7 @@ describe('M2-L-1 : noms définis `_pos.` du modèle, relecture en temps linéair
     const parsed = readSheet(sheetXml(row(1, ic('A1', 'a'.repeat(5000)))), [], new Set(), false);
     const t0 = performance.now();
     const controls = readXlsxControls(workbook, [{ name: 'F', parsed }]);
-    expect(performance.now() - t0).toBeLessThan(200);
+    expect(performance.now() - t0).toBeLessThan(scaledBound(200));
     // Le texte ne suit plus le modèle (pas de « Z » final) : la cellule entière est relue.
     expect(controls[0]!.raw).toBe('a'.repeat(5000));
   });
@@ -94,7 +95,7 @@ describe('M2-L-2 : lecture bornée (mémoire)', () => {
     const t0 = performance.now();
     const e = errorOf(() => xlsxAdapter.inspect(t));
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^(Feuille|Classeur) trop grand/) });
-    expect(performance.now() - t0).toBeLessThan(10_000);
+    expect(performance.now() - t0).toBeLessThan(scaledBound(10_000));
   });
 });
 

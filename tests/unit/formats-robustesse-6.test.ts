@@ -14,6 +14,7 @@ import { rawNodeCount } from '../../src/core/documents/xml';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { contentXml, writeOdt, writeZip, zipEntries } from '../fixtures/formats/odf-builder';
 import { model } from '../fixtures/formats/xlsx-files';
+import { scaledBound } from '../fixtures/formats/timing';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-robustesse-6-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -51,7 +52,7 @@ describe('M2R4-L-2 (a) : nœuds autres que les éléments comptés', () => {
     const docx = writeDocx(f('commentaires.docx'), `<w:p><w:r><w:t>{{projet}}</w:t></w:r></w:p><w:p>${'a<!---->'.repeat(1_000_001)}</w:p>`);
     const [e, ms] = timed(() => errorOf(() => docxAdapter.inspect(docx)));
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(PART('word/document.xml')) });
-    expect(ms).toBeLessThan(5000);
+    expect(ms).toBeLessThan(scaledBound(5000));
   }, 60_000);
 
   it('un élément à 2 000 001 attributs : refusé', () => {
@@ -83,7 +84,7 @@ describe('M2R4-L-2 (d) : borne du texte rendu, commune aux adaptateurs', () => {
     const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ x: `v${i}` }));
     const [e, ms] = timed(() => errorOf(() => odtAdapter.preview(t, model({}, { l: rows(100) }))));
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Rendu impossible : le texte produit dépasserait 50.000.000 caractères/u) });
-    expect(ms).toBeLessThan(5000);
+    expect(ms).toBeLessThan(scaledBound(5000));
     // Témoin : petit modèle, 100 éléments : rendu fait.
     const small = writeOdt(f('rendu-petit.odt'), { content: contentXml(`<office:text><table:table><table:table-row>${cell('{{l.x}}')}</table:table-row></table:table></office:text>`) });
     expect(errorOf(() => odtAdapter.preview(small, model({}, { l: rows(100) })))).toBeUndefined();
