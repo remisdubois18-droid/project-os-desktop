@@ -950,3 +950,13 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_01W8gngUEEpCPGWch5xeSAtm`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-29T00:07:44.986942278Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### R-32 (clôture des missions 2 de K, L, M, N) — sans envoi pour l'instant
+- Expéditeur : coordination. Destinataires prévus : sessions K (`session_01TsxmU9TyRUTBy3aQdZaDYk`), L
+  (`session_01WV9zLd5KwnconcqgEiE3gR`), M (`session_015EgUvDUdQDKJrC8snxCeFb`), N (`session_01PxEk2xhamsWWerisv9LeeM`).
+- Objet : décision du propriétaire R-32 du 2026-09-29 (`reponses/REP-20260929-0725-R-32.md`) : missions 2 closes,
+  périmètre des missions seulement ; missions 3 préparées au moment A (non lancées).
+- Résultat : **sans envoi** (2026-09-29, revue A3-G-6) : aucune action n'est attendue des sessions avant le lancement ;
+  l'avis de clôture sera joint à la livraison de lancement de chaque mission, ou envoyé seul si le propriétaire ne lance
+  pas les missions. Les fiches K, L, M, N portent déjà la section « Mission 3 — prévue, non lancée » et une ligne de
+  journal de la coordination (P-6).

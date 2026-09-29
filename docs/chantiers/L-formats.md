@@ -1,7 +1,7 @@
 # Chantier L — Formats : matrice prouvée, corpus, traitement de texte ODF (lots FMT-0, FMT-1)
 
 - **Branche** : `claude/chantier-l-formats` (créée depuis `origin/claude/cool-curie-c6snmd`)
-- **UC** : UC-23 à UC-28 pour les formats (« Administrateur : importer et gérer des modèles documentaires » ;
+- **UC** : UC-23 à UC-28 pour les formats (mission 3 prévue : aussi UC-16 pour l'export des vues de la méthode) (« Administrateur : importer et gérer des modèles documentaires » ;
   génération, ouverture, versions, divergences), dans le module Documents ; UC-40 pour la partie « documents »
   (adaptateurs de formats, convertisseurs facultatifs) ; UC-06 pour la seule provenance « import » acceptée par
   `documents.importFile` (contrat utilisé par l'import)
@@ -113,6 +113,25 @@ Préalables : relance 2 intégrée ; M intégré (`e716b89` : `CONNECTORS_FORMAT
   identique au rendu, normalisation F3 des classeurs précisée, rejeu de `tests/unit/xlsx-sheet.test.ts` et des tests des
   formats des connecteurs, `npm run verify`, `npm run licenses` ; ouverture réelle dans Excel, Calc, PowerPoint,
   Impress : recette.
+
+## Mission 3 (UC-23 à UC-28, UC-40 ; UC-16 pour l'export des vues) — prévue, non lancée
+
+Moment A du 2026-09-29 : `docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md` (version 2, §4 ; choix réversibles D3-1 à D3-10 ; revue indépendante
+`docs/chantiers/controle/revues/2026-09-29-moment-A-missions3.md`). Mission 2 close le 2026-09-29 (décision du
+propriétaire R-32, périmètre de la mission seulement : ni validation finale du chantier, ni validation des cas
+d'usage, ni diffusion). **Rien n'est à faire avant la livraison du lancement** (accord du propriétaire, vérification de
+levée, pré-câblages nommés pour les parties qui en dépendent). Contenu, préalables, critères et hors mission : document
+du moment A ; résumé et limites conservées (R-32) ci-dessous.
+
+- **Contenu** : reste d'EC-49 (M2R6-L-5 : refus avant le pic de mémoire ; M2R6-L-7 : essais E19, E20) ; ODF à plat
+  `.fodt`, `.fods`, `.fodp` ; variantes à macros `.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm` (macros jamais
+  exécutées) ; export des vues de la méthode en `.xlsx`, `.ods`, `.csv` par `documents.exportView` sur la table d'une
+  vue pré-câblée (P3-4) ; ADR de la conversion facultative (PDF, binaires anciens).
+- **Limites et suites conservées** : formats restants de la matrice (binaires anciens par conversion, `.rtf`, `.xml`
+  Word 2003, PDF, FMT-6 : dessin, formules, bases, messagerie, `.mpp`, diagrammes, notes, publication, import `.ics` et
+  `.vcf`) ; prévisualisation fidèle (texte seul aujourd'hui) ; refus d'une bombe de texte en environ 15 s ; budget de
+  nœuds qui compte aussi les parties binaires ; ouverture réelle dans Word, Excel, PowerPoint, Calc et Impress non
+  vérifiée (recette, EC-02).
 
 ## Fichiers attribués (seuls modifiables)
 
@@ -895,3 +914,8 @@ d'environ 950 Mo au refus), pas en processus séparé plafonné. Le budget de n�
 - Aucune demande de code. Consignés pour la prochaine mission (moment A) : M2R6-L-5 (pic de tas d'environ 1 Go avant le
   refus du rendu d'un document à emplacements répétés en très grand nombre, reste d'EC-49) ; M2R6-L-7 (essais E19 :
   valeur de liste volumineuse en XLSX ; E20 : seuil exact de 50 000 000 de caractères). En attente.
+
+### 2026-09-29 — coordination : section « Mission 3 » écrite (moment A), non lancée
+- Mission 2 close le 2026-09-29 (décision du propriétaire R-32, périmètre de la mission seulement). Section « Mission 3 —
+  prévue, non lancée » ajoutée par la coordination au moment A (P-6, P-7) avec les limites et suites conservées ; aucune
+  action attendue avant la livraison du lancement.

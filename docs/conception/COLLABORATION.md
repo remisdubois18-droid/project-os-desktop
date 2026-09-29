@@ -114,9 +114,13 @@ Sources : `docs/coordination/reponses/REP-20260927-2150-R-01.md`, `REP-20260927-
 
 ## 5. Synchronisation et travail hors ligne (proposition)
 
-- **Journal d'opérations** : chaque modification locale devient une opération (entité, champs changés, révision de
-  base, compte, poste, horodatage logique hybride). L'historique actuel en est proche ; il serait formalisé comme
-  journal de réplication.
+- **Journal d'opérations** : chaque modification locale devient une opération. **Forme retenue** (ADR-0012, réponse
+  K-9, mise à jour du 2026-09-29) : l'**appel d'API validé** (méthode, paramètres validés, identifiants créés dans
+  l'ordre, révision de base, compte, horodatage logique hybride), capté dans la transaction de `record()` par le
+  contrat de capture pré-câblé par la coordination (D3-2 du moment A des missions 3), puis **rejoué par le dispatcher
+  sous le compte auteur** sur le point et sur chaque poste (mêmes contrôles d'accès et conditions de workflow). La forme
+  « entité et champs changés » (jeux de modifications SQLite) est écartée comme mécanisme d'échange : elle contourne les
+  transitions et le contrôle d'accès.
 - **Envoi et réception** : le poste envoie ses opérations dès qu'il est connecté et reçoit celles des autres ; le point
   de synchronisation les ordonne, contrôle les droits et conserve le journal de référence.
 - **Fichiers** (documents, pièces) : synchronisés à part, par empreinte de contenu (SHA-256) ; une version de document
