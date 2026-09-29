@@ -25,6 +25,11 @@ export interface ServiceOperation {
   operationId: string;
   accountId: string | null;
   accountName: string;
+  /**
+   * Libellé lisible de la source (ex. « Extension « nom » 1.0.0 », « Connecteur « nom » »), écrit par le module qui
+   * ouvre l'opération, **jamais** par le code d'une extension : repris comme source des propositions créées (P36-11).
+   */
+  label?: string;
 }
 
 /** Rejeu d'une opération captée (réservé au module `sync`) : auteur, heure et identifiants imposés, dans l'ordre. */

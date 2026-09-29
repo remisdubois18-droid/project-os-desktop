@@ -21,7 +21,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | J — connecteurs | `session_01TmewG1KrtoHLBsLMRLpV79` | `claude/chantier-j-connecteurs` | lancé le 2026-09-27 à 02:40:01Z (vague 6) |
 | K — collaboration | `session_01TsxmU9TyRUTBy3aQdZaDYk` | `claude/chantier-k-collaboration` | lancé le 2026-09-28 à 07:47:47Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 intégrée (`3af58a1`) ; relance 1 livrée (LIV-20260928-0915-K) |
 | L — formats | `session_01WV9zLd5KwnconcqgEiE3gR` | `claude/chantier-l-formats` | lancé le 2026-09-28 à 07:47:59Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 intégrée (`20772a3`) ; relance 1 livrée (LIV-20260928-0915-L) |
-| M — fournisseurs | `session_015EgUvDUdQDKJrC8snxCeFb` | `claude/chantier-m-fournisseurs` | lancé le 2026-09-28 à 07:48:12Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 non intégrée (moment C) ; relance 1 livrée (LIV-20260928-0915-M) |
+| M — fournisseurs | `session_015EgUvDUdQDKJrC8snxCeFb` | `claude/chantier-m-fournisseurs` | lancé le 2026-09-28 à 07:48:12Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0830-M), points 1 et 2 débloqués (LIV-20260929-0850-M), point 7 débloqué (LIV-20260929-1031-M) |
 | N — extensions à code | `session_01PxEk2xhamsWWerisv9LeeM` | `claude/chantier-n-extensions-code` | lancé le 2026-09-28 à 07:48:24Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 non intégrée (moment C) ; relance 1 livrée (LIV-20260928-0915-N) |
 
 ## Registre
@@ -1029,4 +1029,11 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Objet : mission 2 intégrée `66c9be8` (moment C ; revue `revues/2026-09-29-moment-C-mission2-G.md`, intégrable sous réserves) ; relance 1 : M2-G-1 à M2-G-3 (réserves), M2-G-4 à M2-G-11 (mineurs ; M2-G-6 : empreinte sur toute l'enveloppe sauf `checksum`, choix réversible de la coordination), M2-G-12 écrit comme limite. Base : `9e3aba1`. Texte exact : `scratchpad/gen/m3/G_r1.txt` de la session de coordination, reproduit dans le déclencheur.
 - Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
 - Preuve : `trig_0138oLyaGkcJypEkBasKx1Rc`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T09:42:10.047430896Z`, `session_id = cse_01EH1Lst7xDfpzM5mu6YJLm1`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-1031-M — P3-2 revu et corrigé : point 7 débloqué
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : pré-câblage P3-2 revu (`revues/2026-09-29-precablage-P3-1-P3-2.md`, P3-2 utilisable par M sous les réserves P31-13 à P31-15) et corrigé `f9121cb` ; point 7 (écritures des connecteurs et de l'assistant dans `runServiceOperation`, compte qui a configuré ou lancé l'opération) ; P31-15 (simulation dans l'opération de service, ligne par ligne, `FORBIDDEN` gardé) ; capture sur déclaration explicite (information : secrets couverts par la règle commune, `externalMethods` à déclarer, `newEntityId`). R-34 reste prioritaire. Base : `f9121cb`. Texte exact : `scratchpad/gen/m3/M_p7.final.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_017SbjuWm6LcTheErZxZDAPU`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T10:31:28.595663403Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.

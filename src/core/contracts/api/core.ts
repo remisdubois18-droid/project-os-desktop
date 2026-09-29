@@ -231,7 +231,11 @@ export const coreParams = {
    * Pour `update` et `transition`, `baseRev` est la révision lue par l'auteur de la proposition : une révision différente
    * est refusée (`CONFLICT`) ; les valeurs attendues avant sont lues par le noyau.
    */
-  'proposals.create': z.union([
+  /**
+   * Union discriminée par `kind` (absent : création) : une erreur nomme le champ fautif (revue P3-6, P36-9). La source
+   * lisible (`Proposal.sourceLabel`) n'est jamais un paramètre : elle vient de l'opération de service en cours.
+   */
+  'proposals.create': z.discriminatedUnion('kind', [
     z.strictObject({
       ...proposalSource,
       kind: z.literal('create').optional(),
