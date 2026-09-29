@@ -1,0 +1,173 @@
+/**
+ * Chantier M, mission 3, point 7 (D3-3, A3-M-1 ; pré-câblage P3-2, réserve P31-15) : les écritures d'une
+ * synchronisation de tableur passent par la décision d'accès des écritures de service, au nom du compte qui confirme
+ * ou de celui qui a configuré la politique. Décision **simulée** (port `writes` du module `access`) ; le test réel suivra
+ * l'intégration du point 4 de K. Un refus est présenté à l'analyse, sur sa ligne ; les lignes permises s'appliquent ;
+ * un refus imprévu à l'application garde le code FORBIDDEN.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import type { BackendModule, ModuleContext, ServiceWriteInput } from '../../src/backend/modules/types';
+import type { SpreadsheetConfig } from '../../src/core/contracts/api/connectors';
+import { CSV_BOM, csvLines } from '../../src/core/domain/csv';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let projectId: string;
+let file: string;
+const contexts = new Map<string, ModuleContext>();
+
+const CONFIG: SpreadsheetConfig = {
+  typeKey: 'action',
+  idColumn: 'Référence',
+  fields: [
+    { target: 'title', column: 'Titre', master: 'file' },
+    { target: 'field:responsable', column: 'Responsable', master: 'file' },
+  ],
+};
+
+function withContexts(): BackendModule[] {
+  return BACKEND_MODULES.map((m) =>
+    m.createHandlers
+      ? {
+          ...m,
+          createHandlers: (ctx: ModuleContext) => {
+            contexts.set(m.id, ctx);
+            return m.createHandlers!(ctx);
+          },
+        }
+      : m,
+  );
+}
+
+const writeSheet = (rows: string[][]) => writeFileSync(file, CSV_BOM + csvLines([['Référence', 'Titre', 'Responsable'], ...rows]));
+const setAuthorizer = (fn: Parameters<ModuleContext['writes']['setAuthorizer']>[0]) => contexts.get('access')!.writes.setAuthorizer(fn);
+
+beforeEach(async () => {
+  env = testEnv();
+  contexts.clear();
+  app = new BackendApp({
+    settingsDir: join(env.root, 'settings'),
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: env.workspacesDir,
+    defaultUserName: 'Camille',
+    modules: withContexts(),
+  });
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+  projectId = (await app.call('projects.create', { name: 'P', methodKey: 'builtin.simple' })).id;
+  mkdirSync(join(env.root, 'echange'), { recursive: true });
+  file = join(env.root, 'echange', 'suivi.csv');
+});
+afterEach(() => {
+  app.dispose();
+  env.cleanup();
+});
+
+describe('écritures des connecteurs sous la décision d’accès (D3-3)', () => {
+  it('refus par objet présenté à l’analyse ; lignes permises appliquées ; compte de l’opération transmis', async () => {
+    writeSheet([
+      ['', 'Action permise', 'Alice'],
+      ['', 'Action interdite', 'Bob'],
+      ['', 'Autre action permise', 'Chloé'],
+    ]);
+    const c = await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Suivi', filePath: file, spreadsheet: CONFIG });
+    const seen: ServiceWriteInput[] = [];
+    setAuthorizer((input) => {
+      seen.push(input);
+      return input.target.subject?.title?.includes('interdite') ? { allowed: false, message: 'Création refusée pour ce compte.' } : { allowed: true };
+    });
+    const a = await app.call('connectors.analyse', { id: c.id });
+    const refused = a.rows.find((r) => r.title === 'Action interdite')!;
+    expect(refused.status).toBe('error');
+    expect(refused.errors.join(' ')).toMatch(/Écriture refusée pour le compte « Camille » : .*Création refusée pour ce compte/);
+    expect(a.counts).toMatchObject({ toProject: 2, errors: 1 });
+    // L'analyse n'a rien écrit (simulation annulée).
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+    const sync = await app.call('connectors.apply', { id: c.id, fingerprint: a.fingerprint });
+    expect(sync.counts).toMatchObject({ toProject: 2, errors: 1 });
+    expect((await app.call('items.list', { projectId })).map((i) => i.title).sort()).toEqual(['Action permise', 'Autre action permise']);
+    const actor = (await app.call('profile.get')).id;
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((x) => x.operation.kind === 'connector' && x.operation.accountId === actor && x.operation.accountName === 'Camille')).toBe(true);
+  });
+
+  it('refus imprévu à l’application (décision changée après l’analyse de l’application) : code FORBIDDEN gardé, rien appliqué', async () => {
+    writeSheet([
+      ['', 'Première', 'Alice'],
+      ['', 'Seconde', 'Bob'],
+    ]);
+    const c = await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Suivi', filePath: file, spreadsheet: CONFIG });
+    const a = await app.call('connectors.analyse', { id: c.id });
+    // Permis pendant les simulations, refusé à l'écriture réelle (3e décision pour « Seconde » : analyse, analyse refaite
+    // par l'application, écriture).
+    let n = 0;
+    setAuthorizer((input) => (input.target.subject?.title === 'Seconde' && ++n >= 3 ? { allowed: false, message: 'Refus tardif.' } : { allowed: true }));
+    await expect(app.call('connectors.analyse', { id: c.id })).resolves.toMatchObject({ fingerprint: a.fingerprint });
+    await expect(app.call('connectors.apply', { id: c.id, fingerprint: a.fingerprint })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/Ligne 3 : .*Refus tardif.*Rien n’a été modifié/) });
+    expect(await app.call('items.list', { projectId })).toEqual([]);
+    expect((await app.call('connectors.syncs', { connectionId: c.id }))[0]).toMatchObject({ outcome: 'failed' });
+  });
+
+  it('application par politique : écritures au nom du compte qui a configuré la politique, pas du compte actif', async () => {
+    writeSheet([['', 'Initiale', 'Alice']]);
+    const c = await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Suivi', filePath: file, spreadsheet: CONFIG });
+    // Première synchronisation : toujours confirmée.
+    const first = await app.call('connectors.analyse', { id: c.id });
+    await app.call('connectors.apply', { id: c.id, fingerprint: first.fingerprint });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const conn = await app.call('connectors.get', { id: c.id });
+    await app.call('connectors.setPolicy', { id: c.id, rev: conn.rev, policy: { mode: 'policy', toProject: true, toFile: true, createItems: true } });
+    const other = await app.call('access.createAccount', { name: 'Rémi' });
+    const role = await app.call('access.createRole', {
+      name: 'Tout',
+      permissions: [
+        { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } },
+        { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } },
+        { grant: { kind: 'nature', nature: 'admin' }, scope: { kind: 'workspace' } },
+      ],
+    });
+    await app.call('access.assign', { accountId: other.id, roleId: role.id, scope: { kind: 'workspace' } });
+    await app.call('access.selectAccount', { accountId: other.id });
+    const seen: ServiceWriteInput[] = [];
+    setAuthorizer((input) => (seen.push(input), { allowed: true }));
+    const current = await app.call('items.list', { projectId });
+    writeSheet([
+      [current[0]!.ref, 'Initiale', 'Alice'],
+      ['', 'Ajoutée par le fichier', 'Bob'],
+    ]);
+    const run = await app.call('connectors.run', { id: c.id });
+    expect(run.reasons).toEqual([]);
+    expect(run.applied).toBe(true);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((x) => x.operation.kind === 'connector' && x.operation.accountId === owner.id && x.operation.accountName === owner.name)).toBe(true);
+    expect((await app.call('items.list', { projectId })).map((i) => i.title)).toContain('Ajoutée par le fichier');
+  });
+
+  it('politique enregistrée sans le compte qui l’a configurée (avant la mission 3) : rien appliqué, reconfirmation demandée', async () => {
+    writeSheet([['', 'Initiale', 'Alice']]);
+    const c = await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Suivi', filePath: file, spreadsheet: CONFIG });
+    const first = await app.call('connectors.analyse', { id: c.id });
+    await app.call('connectors.apply', { id: c.id, fingerprint: first.fingerprint });
+    const conn = await app.call('connectors.get', { id: c.id });
+    await app.call('connectors.setPolicy', { id: c.id, rev: conn.rev, policy: { mode: 'policy', toProject: true, toFile: true, createItems: true } });
+    const session = (app as unknown as { requireSession(): { db: { get<T>(sql: string, ...p: unknown[]): T | undefined; run(sql: string, ...p: unknown[]): unknown } } }).requireSession();
+    const stored = JSON.parse(session.db.get<{ policy: string }>('SELECT policy FROM connector_connections WHERE id = ?', c.id)!.policy) as Record<string, unknown>;
+    delete stored.configuredById;
+    session.db.run('UPDATE connector_connections SET policy = ? WHERE id = ?', JSON.stringify(stored), c.id);
+    const items = await app.call('items.list', { projectId });
+    writeSheet([
+      [items[0]!.ref, 'Initiale', 'Alice'],
+      ['', 'Nouvelle', 'Bob'],
+    ]);
+    const run = await app.call('connectors.run', { id: c.id });
+    expect(run).toMatchObject({ applied: false, reasons: [expect.stringMatching(/reconfirmez-la/)] });
+    expect((await app.call('items.list', { projectId })).map((i) => i.title)).toEqual(['Initiale']);
+  });
+});
