@@ -24,6 +24,7 @@ import {
   WORKSPACE_TARGET,
   buildRules,
   decide,
+  decideServiceWrite,
   effectiveCapability,
   findPreset,
   permissionText,
@@ -42,9 +43,8 @@ import {
   type CapabilityRule,
   type TargetLookup,
 } from '../../../core/access';
-import { newId } from '../../../core/domain/ids';
 import type { WorkspaceSession } from '../../workspace/session';
-import type { BackendModule } from '../types';
+import type { BackendModule, ServiceWriteDecision, ServiceWriteInput } from '../types';
 import { relativeWithin } from '../../util/paths';
 
 /** Règles de toutes les méthodes connues (catalogue déduit, RC-03), calculées une fois. */
@@ -148,6 +148,23 @@ export class AccessService {
     knownEntity: (id) => !!this.s.db.get('SELECT 1 AS x FROM events WHERE entity_id = ? LIMIT 1', id),
     // Règle commune `TECH.chemin-dans-dossier` (coordination), lecture seule : aucune seconde règle (revue R2-K-1).
     relativeFile: (path) => relativeWithin(this.s.info.directory, path),
+    // Proposition (table du noyau, lecture seule ; P36-2) : objet visé ou objet à créer.
+    proposal: (id) => {
+      const r = this.s.db.get<{ project_id: string; kind: string; target_item_id: string | null; target_type_key: string; payload: string }>(
+        'SELECT project_id, kind, target_item_id, target_type_key, payload FROM proposals WHERE id = ?',
+        id,
+      );
+      if (!r) return null;
+      const payload = (JSON.parse(r.payload) ?? {}) as { title?: unknown; fields?: unknown };
+      return {
+        projectId: r.project_id,
+        kind: r.kind === 'update' || r.kind === 'transition' ? r.kind : 'create',
+        targetItemId: r.target_item_id,
+        targetTypeKey: r.target_type_key,
+        title: typeof payload.title === 'string' ? payload.title : '',
+        fields: payload.fields && typeof payload.fields === 'object' && !Array.isArray(payload.fields) ? (payload.fields as FieldValues) : {},
+      };
+    },
   };
 
   /** Recherches, plus la cible fournie par le module qui connaît l'identifiant (crochet `resolveAccessTarget`, K-3). */
@@ -237,6 +254,42 @@ export class AccessService {
     return this.state;
   }
 
+  /**
+   * Compte dont les droits décident d'un appel (revue P31-5) : pendant un rejeu (réservé au module `sync`), le **compte
+   * auteur** de l'opération (`session.actor`) ; sinon le compte choisi sur ce poste. Un compte auteur inconnu de cet
+   * espace : aucun compte (refus prudent).
+   */
+  callerAccount(profileId: string): AccessAccount | null {
+    if (!this.isTeam()) return null;
+    if (this.s.callInfo().replayed) return this.load().accounts.find((a) => a.id === this.s.actor.id) ?? null;
+    return this.currentAccount(profileId);
+  }
+
+  /**
+   * Décision des écritures de service (point 4 de la mission 3 ; D3-3, EC-44) : en mode individuel, tout est permis
+   * (comportement actuel) ; en mode équipe, décision pour le compte de l'opération, sur la cible résolue par le noyau.
+   * Lecture seule, sans trace (la transaction de l'écriture est annulée par le noyau ; l'analyse présente le refus).
+   */
+  authorizeServiceWrite(input: ServiceWriteInput): ServiceWriteDecision {
+    if (!this.isTeam()) return { allowed: true };
+    const state = this.load();
+    const account = input.operation.accountId ? state.accounts.find((a) => a.id === input.operation.accountId) ?? null : null;
+    const t = input.target;
+    const target: CallTarget = t.projectId === null && !t.objectId ? WORKSPACE_TARGET : { projectId: t.projectId, typeKey: t.typeKey, objectId: t.objectId, subject: t.subject };
+    const visible = (id: string) => this.decideFor('projects.get', { projectId: id }, account).allowed || this.readsWithin(account, id);
+    const verdict = decideServiceWrite({
+      rule: ACCESS_RULES.get(input.method),
+      method: input.method,
+      operationKind: input.operation.kind,
+      operationAccountName: input.operation.accountName,
+      account,
+      target,
+      state,
+      projectName: (id) => (visible(id) ? this.projectName(id) : '(projet non visible)'),
+    });
+    return verdict.allowed ? verdict : { allowed: false, message: verdict.message, details: verdict.details };
+  }
+
   /** Compte choisi sur ce poste (profil local), s'il existe encore. */
   currentAccount(profileId: string): AccessAccount | null {
     if (!this.isTeam()) return null;
@@ -285,7 +338,7 @@ export class AccessService {
     if (!rule) throw new PosError('FORBIDDEN', `Opération refusée : « ${method} » est absente du catalogue des capacités.`, { capability: method });
     if (rule.status === 'always') return;
     const target = resolveCallTarget(rule.target, method, params, this.lookupWith(modules));
-    const account = this.currentAccount(profile.id);
+    const account = this.callerAccount(profile.id);
     // Revue R3-K-4, K-10 (a), M2R1-K-1 (a) : un refus ne nomme un projet (ni ne donne son identifiant) que si ce projet
     // figure dans la liste des projets du compte (même règle que `filterResult`) ; sinon message neutre. La trace du refus
     // garde le projet réel.
@@ -368,7 +421,7 @@ export class AccessService {
    */
   filterResult(method: string, result: unknown, profile: Actor): unknown {
     if (!this.isTeam() || !Array.isArray(result)) return result;
-    const account = this.currentAccount(profile.id);
+    const account = this.callerAccount(profile.id);
     const readable = new Map<string, boolean>();
     const canRead = (method: string, projectId: string | null) => {
       const key = `${method}|${projectId}`;
@@ -594,7 +647,8 @@ export class AccessService {
   }
 
   createAccount(name: string, note?: string): AccessAccount {
-    const id = newId();
+    // Entités des tables répliquées : identifiant par `newEntityId()` (imposé au rejeu, P3-1).
+    const id = this.s.newEntityId();
     this.write(() => {
       if (this.load().accounts.some((a) => same(a.name, name))) throw new PosError('CONFLICT', `Un compte porte déjà le nom « ${name} ».`);
       const now = this.s.now();
@@ -701,7 +755,7 @@ export class AccessService {
   }
 
   private insertRole(p: { name: string; description: string; permissions: AccessPermission[]; fromPreset: string | null }): AccessRole {
-    const id = newId();
+    const id = this.s.newEntityId();
     const now = this.s.now();
     this.s.db.run(
       'INSERT INTO access_roles (id, name, description, permissions, from_preset, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -846,7 +900,7 @@ export class AccessService {
   }
 
   private insertAssignment(account: AccessAccount, role: AccessRole, scope: AssignmentScope): AccessAssignment {
-    const id = newId();
+    const id = this.s.newEntityId();
     this.s.db.run(
       'INSERT INTO access_assignments (id, account_id, role_id, scope_kind, project_id, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
       id,
