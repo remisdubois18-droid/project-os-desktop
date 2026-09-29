@@ -4,12 +4,11 @@
  * retirée), situation des modèles référencés. Seuls les fichiers explicitement choisis par l'utilisateur sont lus ou
  * écrits ; les modèles documentaires sont lus par l'API `documents.*` (lecture seule), jamais leurs tables.
  */
-import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { TemplateDetail } from '../../../core/contracts/api/documents';
 import type { PackDetail, PackFilePreview, PackFileState, PackOrigin, PackSummary, TemplateCandidate, TemplateRefResolution } from '../../../core/contracts/api/packs';
 import { PosError } from '../../../core/contracts/errors';
-import { newId } from '../../../core/domain/ids';
 import { compareSemver } from '../../../core/domain/semver';
 import {
   ELEMENT_PACK_MAX_BYTES,
@@ -23,6 +22,7 @@ import {
   type TemplateRef,
 } from '../../../core/packs';
 import type { BackendApp } from '../../app/backend-app';
+import { writeFileAtomic } from '../../util/files';
 import { checksumOf } from '../../util/hash';
 import { refuseInsideDirectory, requireAbsolute } from '../../util/paths';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -189,14 +189,8 @@ export class PacksService {
       checksumOf,
     );
     const text = serializeElementPack(pack);
-    const tmp = `${path}.${newId()}.tmp`;
-    try {
-      writeFileSync(tmp, text, { encoding: 'utf8', flag: 'wx' });
-      renameSync(tmp, path);
-    } catch (e) {
-      rmSync(tmp, { force: true });
-      throw new PosError('INTERNAL', `Impossible d’écrire le fichier : ${(e as Error).message}`);
-    }
+    // Règle unique d'écriture atomique (CH-11, `TECH.ecriture-atomique`) ; le refus sans `overwrite` reste ci-dessus.
+    writeFileAtomic(path, text, { failure: `Impossible d’écrire le fichier du pack : ${path}` });
     this.s.tx(() =>
       this.s.record({
         projectId: null,
@@ -260,7 +254,15 @@ export class PacksService {
   import(p: { path: string; checksum: string; targetKey?: string | undefined }): { detail: PackDetail; created: boolean } {
     const { abs, pack: read } = this.readFile(p.path);
     if (read.checksum !== p.checksum) throw new PosError('CONFLICT', 'Le fichier a changé depuis son aperçu : relisez-le avant de l’importer.');
-    const pack: ElementPack = p.targetKey && p.targetKey !== read.key ? { ...read, key: p.targetKey } : read;
+    // Copie sous une autre clé : l'enveloppe change, son empreinte est recalculée (elle couvre la clé, M2-G-6).
+    const pack: ElementPack =
+      p.targetKey && p.targetKey !== read.key
+        ? buildElementPack(
+            { key: p.targetKey, version: read.version, name: read.name, description: read.description, author: read.author, createdAt: read.createdAt, software: read.software },
+            read.content,
+            checksumOf,
+          )
+        : read;
     const { state } = this.stateOf(pack);
     if (state === 'identical') return { detail: this.get(pack.key, pack.version), created: false };
     if (state === 'conflict') {

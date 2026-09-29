@@ -12,7 +12,7 @@ import { validateMethodDefinition } from '../domain/method-validation';
 import { addSection, enableForm, placeField, updateSection } from '../studio/form-layout';
 import { workflowFromModel } from '../studio/workflow-models';
 import type { FormElement, WorkflowElement } from './format';
-import { enteredInputs, planFields, remapTransition, remapWorkflow, workflowFieldKeys, type FieldPlan } from './remap';
+import { enteredInputs, fieldClosure, planFields, remapTransition, remapWorkflow, workflowFieldKeys, type FieldPlan } from './remap';
 
 export interface InsertResult {
   /** Brouillon modifié et valide ; `null` si l'insertion est refusée. */
@@ -171,36 +171,57 @@ export function completeWorkflow(
   const known = new Set(states.map((s) => s.key));
   let def = draft;
   const users = draft.objectTypes.filter((t) => t.workflow === workflowKey);
-  const added: TransitionDef[] = [];
-  for (const m of cmp.missingTransitions.filter((x) => chosen.transitions.includes(x.id))) {
+  const typeKeys = draft.objectTypes.map((x) => x.key);
+  const citedBy = (t: TransitionDef) => new Set((t.conditions ?? []).flatMap(conditionFields).filter((k) => element.fields.some((f) => f.key === k)));
+  // 1. Transitions choisies dont les états existent.
+  const selected = cmp.missingTransitions.filter((x) => chosen.transitions.includes(x.id)).filter((m) => {
     const t = m.transition;
     const from = t.from === '*' ? '*' : t.from.filter((k) => known.has(k));
-    if (!known.has(t.to) || (from !== '*' && from.length === 0)) {
-      notes.push(`Transition ${m.description} non ajoutée : ses états ne sont pas dans le workflow.`);
-      continue;
+    const ok = known.has(t.to) && (from === '*' || from.length > 0);
+    if (!ok) notes.push(`Transition ${m.description} non ajoutée : ses états ne sont pas dans le workflow.`);
+    return ok;
+  });
+  // 2. Champs de toutes les transitions choisies, planifiés UNE seule fois par type utilisateur (revue M2-G-1).
+  const plan = (keys: Set<string>) => {
+    const needed = fieldClosure([...keys], element.fields);
+    return users.map((u) => ({ u, plan: planFields(needed, def.objectTypes.find((x) => x.key === u.key)!, typeKeys) }));
+  };
+  const allCited = new Set(selected.flatMap((m) => [...citedBy(m.transition)]));
+  const first = plan(allCited);
+  const disagree = new Set(
+    [...allCited].filter((k) => first.length === 0 || first.some((p) => p.plan.map.get(k) === undefined || p.plan.map.get(k) !== first[0]!.plan.map.get(k))),
+  );
+  const kept = selected.filter((m) => {
+    const bad = [...citedBy(m.transition)].filter((k) => disagree.has(k));
+    if (bad.length) {
+      notes.push(
+        first.length === 0
+          ? `Transition ${m.description} non ajoutée : ses conditions citent des champs et aucun type n’utilise ce workflow.`
+          : `Transition ${m.description} non ajoutée : ses champs n’auraient pas la même clé dans tous les types du workflow.`,
+      );
     }
-    const cited = new Set((t.conditions ?? []).flatMap(conditionFields));
-    const needed = element.fields.filter((f) => cited.has(f.key));
-    let map: Map<string, string> | null = new Map();
-    if (needed.length) {
-      const plans = users.map((u) => ({ u, plan: planFields(needed, def.objectTypes.find((x) => x.key === u.key)!, def.objectTypes.map((x) => x.key)) }));
-      const agree = plans.length > 0 && plans.every((p) => needed.every((f) => p.plan.map.get(f.key) === plans[0]!.plan.map.get(f.key)));
-      if (!agree) {
-        notes.push(`Transition ${m.description} non ajoutée : ses champs n’auraient pas la même clé dans tous les types du workflow.`);
-        continue;
+    return bad.length === 0;
+  });
+  // 3. Plan définitif (champs des transitions retenues seulement), appliqué une fois.
+  const keptCited = new Set(kept.flatMap((m) => [...citedBy(m.transition)]));
+  let map: Map<string, string> = new Map();
+  if (keptCited.size > 0) {
+    const plans = plan(keptCited);
+    map = plans[0]!.plan.map;
+    for (const { u, plan: pl } of plans) {
+      if (pl.added.length) {
+        const cur = def.objectTypes.find((x) => x.key === u.key)!;
+        def = withType(def, { ...cur, fields: [...cur.fields, ...pl.added] });
       }
-      map = plans[0]!.plan.map;
-      for (const { u, plan } of plans) {
-        if (plan.added.length) {
-          const cur = def.objectTypes.find((x) => x.key === u.key)!;
-          def = withType(def, { ...cur, fields: [...cur.fields, ...plan.added] });
-          notes.push(...planNotes(plan, (k) => needed.find((f) => f.key === k)?.label ?? k, u.label));
-        }
-      }
+      notes.push(...planNotes(pl, (k) => element.fields.find((f) => f.key === k)?.label ?? k, u.label));
     }
-    added.push(remapTransition({ ...t, from }, map));
-    notes.push(`Transition ${m.description} ajoutée.`);
   }
+  const added: TransitionDef[] = kept.map((m) => {
+    const t = m.transition;
+    const from = t.from === '*' ? '*' : t.from.filter((k) => known.has(k));
+    notes.push(`Transition ${m.description} ajoutée.`);
+    return remapTransition({ ...t, from }, map);
+  });
   const addedStates = states.length - target.states.length;
   if (addedStates) notes.unshift(`États ajoutés : ${states.slice(target.states.length).map((s) => s.label).join(', ')}.`);
   if (!addedStates && !added.length) notes.push('Aucun ajout choisi : le workflow est inchangé.');
