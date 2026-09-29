@@ -350,6 +350,18 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Réponse en vigueur : REP-20260928-1240-K-10
 - Historique des réponses : REP-20260928-1240-K-10
 
+### K-11 — Confirmation des choix de l'ADR-K6 qui touchent N et les pré-câblages P3-1, P3-2
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (avec N pour les points 2 et 4)
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit (ce compte rendu) — 2026-09-29
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Retenez-vous, pour P3-1, P3-2 et N, les propositions de l'ADR-K6 : (a) état initial par l'archive de sauvegarde et backend embarqué dans le point ; (b) coffre illisible = poste non inscrit, file conservée non envoyée, réinscription avec nouveau nœud, accords propres au poste non appliqués sans repli ; (c) méthode `sync.node` toujours permise ; (d) exécution planifiée sous le compte qui a planifié ; (e) les demandes précises du point 5 (type `CapturedCall`, crochet dans la transaction de l'appel de premier niveau avec profondeur d'appel, déclarations par module, rejeu et identifiants imposés, `authorizeWrite` avec `dryRun` et décision simulable) ? »
+- Contexte : LIV-20260929-0850-K, partie C ; D3-1, D3-2, D3-3 ; A3-K-4, A3L-3, A3L-4, A3L-8, A3L-9. Fait du code : `app.call` et `invoke` ne distinguent pas un appel imbriqué (`backend-app.ts:112-120`) ; la capture « une seule fois par appel de premier niveau » exige un contexte d'appel dans le dispatcher (fichier de la coordination).
+- Options : pour chaque lettre, retenir, modifier ou écarter ; (e) peut être repris tel quel ou adapté au pré-câblage.
+- Bloqué : points 1 à 4 de la mission 3 (déjà après P3-1 et P3-2 revus) ; rien d'autre.
+- Peut continuer : point 6 (précisions d'accès) et les suites.
+
 ## ADR proposées
 
 Toutes : **choix techniques réversibles** proposés par le chantier K (nature : hypothèse technique, pas une décision du
@@ -380,7 +392,10 @@ K-3 à K-5 sont **de la conception seulement**.
   `access.status.limitNotice`.
 - **Retour au mode individuel** (`access.disableTeam`, motif obligatoire ; exige « toutes les capacités » sur tout
   l'espace, sans règle, car il les rend toutes au poste — relance 1, revue R1-K-10) : le contrôle cesse ; comptes, rôles, attributions et historique sont conservés ; un nouveau passage en équipe les retrouve (le
-  rôle administrateur du propriétaire n'est pas recréé s'il existe).
+  rôle administrateur du propriétaire n'est pas recréé s'il existe). **Limite (M2R4-M-6, mission 3)** : le premier
+  compte d'équipe porte l'identifiant du profil du poste ; un jeton d'accord d'envoi qu'il a émis (M, lié au compte)
+  reste donc valable après le retour au mode individuel, où l'auteur est ce même profil. Cohérent (même personne, même
+  poste) et gardé tel quel ; un jeton émis par un autre compte est refusé. Aucune authentification sur le poste (ci-dessus).
 - **Ressources et comptes** (E-5, F-4, proposition) : une ressource reste la valeur libre d'un champ `person`. Le
   rattachement proposé : le **nom du compte** est la valeur de ressource par défaut (règle `@moi`, ADR-K2) ; plus tard,
   un champ facultatif « autres noms de ressource » sur le compte (migration additive `access.0002`) et un sélecteur de
@@ -595,7 +610,8 @@ d'hébergement, jeton du poste, essai de connexion). **Non implémenté** : capt
    `127.0.0.1` quand `localhost` est demandé, décision M2R3-K-3, et son adresse liée est classée par `addresses.ts` de N,
    règle unique des adresses IP ; relance 5 : sans TLS, seul `localhost` (écouté sur `127.0.0.1`) ou une adresse IP
    littérale est admis, `[::1]` ramené à `::1`, tout autre hôte refusé avant l'écoute sans résolution, M2R4-K-2 ; une
-   écoute impossible donne un message lisible et la sortie 2), client `boundedFetch` (délai, taille, redirections non suivies), jeton
+   écoute impossible donne un message lisible et la sortie 2 ; mission 3 : entre crochets, seule une adresse IPv6
+   littérale, `[0]` refusé au lieu d'écouter sur toutes les interfaces, M2R7-K-1), client `boundedFetch` (délai, taille, redirections non suivies), jeton
    lié à l'adresse par `bindSecret` (jamais envoyé à une autre adresse), jamais dans l'espace, l'historique, la
    sauvegarde ni l'export (test). **Premier administrateur** : le jeton d'amorçage du point (environnement du
    processus, jamais un fichier de l'espace) est remis au propriétaire qui promeut l'espace ; il devient le premier
@@ -637,6 +653,116 @@ d'hébergement, jeton du poste, essai de connexion). **Non implémenté** : capt
   et jetons dans le coffre du poste (`ctx.secrets`). Option ultérieure : base chiffrée (type SQLCipher, licence et
   compatibilité avec `node:sqlite` à évaluer) avec clé protégée par le coffre du poste ; sauvegardes chiffrées de même.
   Décision de confidentialité : réservée au propriétaire si elle devient une exigence.
+
+### ADR-K6 — Préparation de C3 : état initial, backend du point, coffre illisible, nœud du poste, compte d'une exécution planifiée, demandes pour P3-1 et P3-2 (proposée, mission 3, 2026-09-29)
+
+Statut : **proposée** (conception seulement, aucun code de capture ni de réplication ; D3-9 révisé). À relire par la
+coordination avant P3-1 et P3-2 ; les points 1 à 4 de la mission 3 s'appuieront dessus après la revue de ces
+pré-câblages. Faits du code cités : `dispatcher.ts` (validation, `guardApi`, gestionnaire, `filterApiResult`) ;
+`backend-app.ts:112-120` (`app.call` passe par le même `invoke`, donc un appel imbriqué est contrôlé comme un appel de
+premier niveau, sans marque d'imbrication) ; `session.ts:97-111` (`record()` exige une transaction, auteur =
+`session.actor`) ; services du noyau `src/backend/modules/core/**` (identifiants par `newId()`) ; `ModuleContext.secrets`
+(vue du coffre propre au module) ; archive de sauvegarde `backup.create`/`backup.restore` (`modules/backup/archive.ts`).
+
+**1. État initial de l'espace d'équipe en C3 et backend dans le point (A3-K-4).**
+- *Proposition* : l'état initial est **l'archive de sauvegarde existante** (`backup.create`) de l'espace du
+  propriétaire, déposée au point au moment de la mise en place (même format, même manifeste, mêmes contrôles de
+  `backup.restore` : version, empreintes, migrations). Le point restaure l'archive dans son dossier d'espace, puis chaque
+  poste qui s'inscrit reçoit la même archive (ou la sienne s'il est l'origine) et **l'horodatage de base** du point :
+  seules les opérations postérieures sont échangées. Aucune seconde forme d'instantané ; les fichiers gérés de l'archive
+  restent hors réplication jusqu'à C5 (état initial seulement).
+- *Proposition* : le point **embarque le même backend** (`BackendApp` sans Electron, même noyau, mêmes services, mêmes
+  migrations ; `desktop: false`, coffre du processus du point) et rejoue les opérations par le **même dispatcher** sous le
+  compte auteur : une seule logique de validation, de contrôle d'accès et de workflow. Le point n'expose toujours que le
+  protocole (`/v1/…`), jamais l'API générique ni `shell.*`. Conséquence : le processus du point est construit avec le
+  backend (taille, dépendances natives `node:sqlite` : aucune dépendance nouvelle) ; l'entrée de lancement empaquetée
+  reste demandée à la coordination quand C3 fonctionne.
+- *Alternative écartée* : un schéma propre au point (tables d'opérations seules) : le point ne pourrait pas revalider
+  les conditions de workflow ni la numérotation définitive (autorité, ADR-K3).
+- *Limite écrite (C3)* : créations concurrentes (`UNIQUE (project_id, ref)`, `projects.code UNIQUE`) **refusées par
+  l'autorité, conservées, présentées** au poste émetteur jusqu'à C4 (ADR-0013).
+
+**2. Coffre du poste illisible après l'inscription (A3L-4, avec N pour les accords).**
+- Nœud et jeton sont gardés dans le coffre du poste, clés `sync/node-<espace>` et `sync/point-<espace>` (D3-1 ; la
+  seconde existe déjà). *Proposition* :
+  - coffre **indisponible** (poste sans chiffrement) : inscription impossible, état affiché comme pour le jeton
+    (`unavailable`) ; aucun nœud ; comportement actuel (accords au niveau de l'espace, D2-9) ;
+  - coffre **illisible** après l'inscription (trousseau changé : lecture `INTERNAL`) : le poste est traité comme
+    **non inscrit** ; la synchronisation est suspendue ; la **file d'envoi est conservée, non envoyée**, et présentée ;
+    une **réinscription guidée** attribue un **nouveau nœud** ; les opérations en file horodatées avec l'ancien nœud sont
+    présentées pour renvoi explicite (jamais renvoyées en silence sous un autre nœud) ; les lignes propres au poste de
+    l'ancien nœud deviennent inertes ;
+  - **accords propres au poste** (N) : ne s'appliquent plus tant que le poste n'est pas réinscrit ; **aucun repli
+    silencieux** sur l'accord de l'espace : l'extension redemande l'accord (à confirmer avec N par la coordination) ;
+  - `sync.forget` efface l'adresse, le jeton **et** le nœud (retour à « non inscrit ») ; la file d'envoi n'est jamais
+    effacée par `forget` (présentée, suppression explicite seulement).
+- Le nœud **de ce poste** n'est lu que dans le coffre, jamais déduit de l'espace ni d'une sauvegarde restaurée (A3L-2) ;
+  il figure normalement dans les horodatages et les lignes propres au poste.
+
+**3. Lecture du nœud de ce poste et de l'état d'inscription par les autres modules (A3L-3).**
+- *Proposition de contrat* (fichier de K, `src/core/contracts/api/sync.ts`, ajouté au point 2 de la mission 3) :
+  `sync.node` — paramètres : aucun ; résultat :
+  `{ state: 'individual' | 'unavailable' | 'not-registered' | 'unreadable' | 'registered'; node: string | null; since: string | null }`
+  (`node` non nul seulement pour `registered`). Appelée par `ctx.app.call('sync.node')`, jamais par lecture du coffre de
+  `sync`.
+- *Précision d'accès* : **toujours permise** (motif : état du poste nécessaire à l'application des données propres au
+  poste ; aucune donnée de l'espace ; ni jeton ni adresse rendus). La liste courte des méthodes toujours permises
+  passe à 27 (plafond du test : 30).
+- *Non capturée* (méthode du poste, D3-2).
+
+**4. Compte d'une exécution planifiée d'extension (`schedule`, N).**
+- *Proposition à confirmer avec N par la coordination* : une exécution planifiée s'exécute sous le **compte qui a
+  planifié** (enregistré avec la planification) ; au moment de l'exécution, le contrôle d'accès s'applique à ce compte
+  comme s'il lançait `extensions.run` (compte désactivé ou permission retirée → exécution refusée, tracée, présentée) ;
+  en mode individuel, sous le profil du poste. Les écritures faites par l'exécution passent par le crochet D3-3 avec ce
+  même compte. Pas d'exécution « système » sans compte.
+
+**5. Demandes précises pour le contrat de capture P3-1 et le crochet P3-2** (la coordination s'en sert pour le
+pré-câblage ; aucune implémentation par K avant la revue).
+
+*P3-1 — capture (D3-2).*
+1. **Type unique** (`src/core/sync/operations.ts` sera aligné par K) :
+   `CapturedCall = { id: string /* UUID v7, idempotence */; method: string; params: unknown /* paramètres validés, forme JSON */; createdIds: string[] /* dans l'ordre de création, appels imbriqués compris */; baseRevs: Record<string, number> /* révision lue de chaque entité modifiée, si connue */; accountId: string | null; accountName: string; hlc: string | null /* posé par sync */; at: string }`.
+   `SyncOperation` devient la forme échangée (dérivée : `CapturedCall` + `hlc` + nœud) ; plus de `changes`.
+2. **Point d'appel** : un crochet `onCapture(call)` appelé **dans la transaction** de l'appel de premier niveau, **une
+   seule fois**, après le gestionnaire réussi et avant la validation de la transaction, seulement si l'appel a écrit au
+   moins un événement (`record()`) dans une table déclarée répliquée ; annulé avec la transaction. Les appels imbriqués
+   (`ctx.app.call`) ne sont **pas** captés séparément : leurs identifiants créés s'ajoutent à `createdIds` de l'appel de
+   premier niveau. Il faut donc que le dispatcher sache la profondeur (contexte d'appel, par exemple
+   `AsyncLocalStorage`) : aujourd'hui `app.call` et `invoke` ne la distinguent pas.
+3. **Déclarations par module** : `replicatedTables: string[]`, `stationTables: string[]` (propres au poste, jamais
+   captées, marquées du nœud), `uncapturedMethods: string[]` (méthodes du poste : `shell.*`, `workspace.*`, `profile.*`,
+   `app.*`, coffre `*.setToken`, `*.setKey`, `*.setSecret`, `sync.*`, `access.selectAccount`), et **règle des
+   paramètres binaires ou des chemins locaux** : méthode déclarée « fichier » (morceaux d'audio, fichier choisi, import
+   de pack, de modèle, d'extension) jamais captée ; ses écritures dans l'espace sont captées **par leur effet** ou
+   renvoyées à C5 (à trancher au pré-câblage ; K propose : non captée, résultat marqué « local jusqu'à C5 »).
+4. **Rejeu sous le compte auteur** : `replay(call, { accountId, accountName, createdIds })` réservé au module `sync`
+   (jamais au contrat d'API ni à l'interface) : exécute l'appel par le dispatcher avec `session.actor` = compte auteur
+   **le temps de l'appel**, contrôle d'accès de K appliqué à ce compte (mêmes gardes), historique écrit à son nom.
+5. **Identifiants imposés** : pendant un rejeu, `newId()` des services du noyau (et de tout service qui crée une entité
+   répliquée) prend l'identifiant suivant de `createdIds` ; divergence (plus ou moins d'identifiants consommés) =
+   rejeu refusé, conservé, présenté. Jamais accepté d'un appel de l'interface. Valable sur le point **et** sur chaque
+   poste.
+6. **Horodatage** : le crochet reçoit l'heure du poste ; `hlc` est posé par `sync` (nœud du coffre, `tick`) ; en
+   individuel ou non inscrit : aucune capture (`onCapture` absent ou sans effet), comportement actuel inchangé.
+7. **Tests exigés au pré-câblage** : capture d'un appel qui crée 2 entités dont une par appel imbriqué ; annulation
+   (transaction annulée → rien) ; méthode non captée ; rejeu sous un autre compte (historique à son nom, refus d'accès
+   appliqué) ; identifiants imposés ; mode individuel inchangé.
+
+*P3-2 — crochet d'autorisation des écritures des services (D3-3, EC-44).*
+1. **Forme** : `authorizeWrite(input) → { allowed: true } | { allowed: false; message: string; details }`, appelé par
+   les services d'écriture du noyau (`items`, `links`, `proposals`, `phases`, `projects`) **avant** l'écriture, dans la
+   transaction, quand l'écriture est faite **au nom d'une opération de service** (connecteur, import, extension,
+   assistant) ; jamais pour un appel direct de l'interface (déjà contrôlé par `guardApi`).
+2. **Entrée** : `{ operation: 'connector' | 'import' | 'extension' | 'assistant'; operationId: string; accountId: string | null; action: 'create' | 'update' | 'delete' | 'link' | 'propose'; target: { projectId: string | null; typeKey?: string; objectId?: string; subject?: { title; state; fields } } }` : la cible est déjà résolue par le noyau (objet existant, ou objet à créer avec son type et ses valeurs) ; K fournit la décision dans `src/core/access/**`, par la même `decide()` (méthode équivalente : `items.create`, `items.update`, `items.delete`, `links.create`, `proposals.create`).
+3. **Compte** : celui qui a **configuré ou lancé** l'opération (porté par l'opération, pas le compte courant du poste
+   au moment de l'application) ; compte désactivé → refus.
+4. **Refus par objet présenté à l'analyse** (connecteurs, import) : le crochet doit pouvoir être appelé **à blanc**
+   (`dryRun`) pendant l'analyse, pour lister les objets refusés avant l'application ; à l'application, un refus
+   inattendu annule l'opération entière (jamais une application partielle silencieuse).
+5. **Décision simulable** (A3L-9) : une implémentation de test injectable (`setWriteAuthorizer(fn)`, réservée aux
+   tests) ; la décision réelle de K la remplace au point 4.
+6. **Mode individuel** : crochet sans effet (toujours permis), comportement actuel inchangé.
 
 ## Journal
 
@@ -1208,8 +1334,10 @@ Playwright **60 réussis**, 1 ignoré. Mutations rejouées puis annulées : refu
   = C3 ; limiteur partagé par des postes derrière une même adresse.
 - Un compte limité à une réunion transcrit l'audio de cette réunion (envoi au moteur activé) mais n'en extrait pas les
   actions (permission d'assistant du projet, décision M2R3-K-1).
-- Chemins de fichiers (R2-K-3, limite d'UC-36) : formes de chemin propres à Windows (`\\localhost\C$\…`, lecteur substitué)
-  vues hors de l'espace ; casse des chemins sous macOS non essayée.
+- Chemins de fichiers (R2-K-3, limite d'UC-36) : formes de chemin propres à Windows (`\\localhost\C$\…`, `\\?\C:\…`,
+  lecteur substitué) vues hors de l'espace (essayées par `path.win32` en mission 3, non essayées sous Windows) ; sous
+  macOS, la casse n'est pas ignorée par la règle commune (`src/backend/util/paths.ts`) : un chemin de l'espace écrit
+  avec une autre casse est vu hors de l'espace (non essayé sous macOS). *Précisé en mission 3 (M2R7-K-2).*
 - Non vérifié : Windows et macOS ; résolveur réel (simulé) ; écoute réelle sur `::1` (conteneur sans IPv6 ; W3 et le
   cas IPv6 sont ignorés avec leur raison selon le poste).
 
@@ -1224,9 +1352,12 @@ lancement empaquetée du point.
   au poste en mode équipe ; aucun identifiant de poste créé en attendant ; les accords d'extension valent pour tout
   l'espace (tous les postes) ; l'accord propre à un poste n'existe pas (D2-9, suite de R-29).
 - Proposition EC-46 à décider ; ADR-0013 et ADR-0014 proposées.
-- M2R2-K-4 (jeton d'accord d'envoi au porteur) : fait par M (relance 4 de sa mission 2, `fc8f922`), rien chez K.
 - `access.denied` et l'écran « Membres et rôles » : les conséquences de la règle de liste (M2R2-K-6) et la limite de
-  l'extraction ne sont pas encore affichées à l'écran.
+  l'extraction ne sont pas encore affichées à l'écran. *Fait en mission 3 (point 5) : « Conséquences pour ce compte »
+  avec l'aperçu, et deux règles générales.*
+
+**Fermé hors de K** (déplacé hors des points ouverts en mission 3, M2R7-K-2) : M2R2-K-4 (jeton d'accord d'envoi au
+porteur) : fait par M (relance 4 de sa mission 2, `fc8f922`), rien chez K.
 
 ### 2026-09-28T19:52Z — Relance 6 de la mission 2 faite — commit `87287c8`
 
@@ -1295,3 +1426,10 @@ nouvelle.
 - Mission 2 close le 2026-09-29 (décision du propriétaire R-32, périmètre de la mission seulement). Section « Mission 3 —
   prévue, non lancée » ajoutée par la coordination au moment A (P-6, P-7) avec les limites et suites conservées ; aucune
   action attendue avant la livraison du lancement.
+
+### 2026-09-29T08:46Z — LIV-20260929-0850-K reçu (lancement de la mission 3, parties sans pré-câblage)
+
+- Mission 2 close le 2026-09-29 (R-32, périmètre de la mission seulement). Mission 3 autorisée (R-33, développement
+  seulement). Fusion de `origin/claude/cool-curie-c6snmd` (`adc8c5c`).
+- À faire maintenant : point 5 (suites de la mission 2), point 6 (précisions d'accès des méthodes neuves), ADR
+  préparatoire et demandes précises pour P3-1 et P3-2. Points 1 à 4 : après P3-1 et P3-2 revus.
