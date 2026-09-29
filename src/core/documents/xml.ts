@@ -160,13 +160,21 @@ export function xmlLineText(text: string): string {
 }
 
 /**
+ * Texte sans caractère interdit par XML 1.0, avant tout échappement : U+000B et U+000C deviennent une espace, les autres
+ * caractères interdits sont retirés (relance 2 de la mission 3, R1-L-1 : pour un texte passé à un écrivain qui ne
+ * filtre pas lui-même, ex. le nom d'une feuille de classeur).
+ */
+export function xmlSafeText(text: string): string {
+  return text.replace(XML10_FORBIDDEN, (c) => (c === '\u000B' || c === '\u000C' ? ' ' : ''));
+}
+
+/**
  * Échappement d'un texte ou d'une valeur d'attribut XML 1.0 : `&`, `<`, `>`, `"` ; tout caractère interdit est retiré
  * (U+000B et U+000C deviennent une espace, là où aucun saut de ligne n'a de sens : attributs, textes sans mise en
  * forme). Jamais un XML mal formé.
  */
 export function escapeXml(text: string): string {
-  return text
-    .replace(XML10_FORBIDDEN, (c) => (c === '\u000B' || c === '\u000C' ? ' ' : ''))
+  return xmlSafeText(text)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
