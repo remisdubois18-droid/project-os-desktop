@@ -1,7 +1,7 @@
 /**
  * Formats traités par l'import d'un projet déjà commencé (UC-06, module Imports, coordination), déclarés avec le type
- * publié par le chantier L (`core/formats/types.ts`, écart EC-45). Branchement dans la liste agrégée
- * (`core/formats/declarations.ts`, chantier L) : demandé au chantier L.
+ * publié par le chantier L (`core/formats/types.ts`, écart EC-45). Branché dans la liste agrégée
+ * (`core/formats/declarations.ts`, chantier L ; relance 2 de sa mission 1).
  *
  * « Importer » = créer ou mettre à jour des objets du projet à partir des lignes, après aperçu confirmé ; « Prévisualiser »
  * = aperçu des lignes converties, des correspondances proposées et des erreurs, sans écriture. Chaque case couverte est

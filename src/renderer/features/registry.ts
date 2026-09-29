@@ -14,10 +14,12 @@ import { accessFeature } from './access';
 import { providersFeature } from './providers';
 import { syncFeature } from './sync';
 import { recordingsFeature } from './recordings';
-import type { CockpitCard, FeatureModule, ProjectTab, WorkspaceSection } from './types';
+import { packsFeature } from './packs';
+import type { CockpitCard, FeatureModule, ProjectTab, StudioInsert, StudioInsertTarget, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
   studioFeature,
+  packsFeature,
   meetingsFeature,
   documentsFeature,
   risksFeature,
@@ -44,4 +46,9 @@ export function projectTabs(): ProjectTab[] {
 
 export function cockpitCards(): CockpitCard[] {
   return FEATURES.flatMap((f) => f.cockpitCards ?? []).sort((a, b) => a.order - b.order);
+}
+
+/** Emplacements d'un module dans le brouillon de méthode du Studio (onglet « Types d’objets » ou « Workflows »). */
+export function studioInserts(target: StudioInsertTarget): StudioInsert[] {
+  return FEATURES.flatMap((f) => f.studioInserts ?? []).filter((i) => i.target === target).sort((a, b) => a.order - b.order);
 }

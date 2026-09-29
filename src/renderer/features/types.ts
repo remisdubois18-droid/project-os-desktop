@@ -5,6 +5,7 @@
  */
 import type { ReactNode } from 'react';
 import type { Item, MethodVersionRecord, Project } from '../../core/contracts/entities';
+import type { MethodDefinition } from '../../core/contracts/method';
 
 export interface WorkspaceSection {
   key: string;
@@ -60,9 +61,33 @@ export interface CockpitCard {
   render(ctx: ProjectContext): ReactNode;
 }
 
+/** Onglet du brouillon de méthode du Studio où un module peut proposer d'insérer des éléments. */
+export type StudioInsertTarget = 'types' | 'workflows';
+
+/**
+ * Contexte d'un emplacement du Studio (écart EC-39, D3-8 du moment A des missions 3) : le module reçoit le brouillon et
+ * rend un **brouillon complet modifié**, construit avec les aides du Studio (`src/core/studio/**`, lecture seule) et
+ * validé par `validateMethodDefinition` avant l'appel à `apply`. Le Studio l'applique comme une modification ordinaire
+ * (rien n'est enregistré avant « Enregistrer » ; la validation continue du Studio s'applique).
+ */
+export interface StudioDraftContext {
+  draft: MethodDefinition;
+  apply(next: MethodDefinition): void;
+}
+
+/** Emplacement ajouté par un module dans un onglet du brouillon de méthode (ex. « Insérer depuis un pack »). */
+export interface StudioInsert {
+  key: string;
+  target: StudioInsertTarget;
+  order: number;
+  render(ctx: StudioDraftContext): ReactNode;
+}
+
 export interface FeatureModule {
   id: string;
   sections?: WorkspaceSection[];
   projectTabs?: ProjectTab[];
   cockpitCards?: CockpitCard[];
+  /** Emplacements dans le brouillon de méthode du Studio (packs d'éléments, EC-39). */
+  studioInserts?: StudioInsert[];
 }
