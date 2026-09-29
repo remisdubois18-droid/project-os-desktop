@@ -17,6 +17,7 @@ import { PhaseStepper, PhasesTab } from './PhasesTab';
 import { ItemEditor, type EditorTarget } from './ItemEditor';
 import { ModulePanels } from './module-panels';
 import { ProjectHistory } from './ProjectHistory';
+import { ProposalsTab } from './ProposalsTab';
 import { ProjectSheet } from './ProjectSheet';
 import { CalendarView } from './views/CalendarView';
 import { KanbanView } from './views/KanbanView';
@@ -57,6 +58,8 @@ export function ProjectPage({
     [projectId, detail.data?.method.key, detail.data?.method.version],
     concerns,
   );
+  // Propositions du projet (P3-6) : l'onglet « Propositions » n'apparaît que s'il y en a.
+  const proposals = useQuery(() => call('proposals.list', { projectId }), [projectId], concerns);
   const [tab, setTab] = useState<string | null>(initialTab ?? null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [createMenu, setCreateMenu] = useState(false);
@@ -107,7 +110,11 @@ export function ProjectPage({
       ],
     },
     { key: 'vues', label: 'Vues', tabs: [...def.views.map((v) => ({ key: `view:${v.key}`, label: v.label })), ...moduleTabsOf('vues')] },
-    { key: 'suivi', label: 'Suivi', tabs: moduleTabsOf('suivi') },
+    {
+      key: 'suivi',
+      label: 'Suivi',
+      tabs: [...((proposals.data?.length ?? 0) > 0 ? [{ key: 'proposals', label: 'Propositions' }] : []), ...moduleTabsOf('suivi')],
+    },
     {
       key: 'projet',
       label: 'Projet',
@@ -199,6 +206,7 @@ export function ProjectPage({
         {active === 'phases' && <PhasesTab ctx={ctx} />}
         {active === 'baselines' && <BaselinesTab ctx={ctx} />}
         {active === 'history' && <ProjectHistory ctx={ctx} />}
+        {active === 'proposals' && <ProposalsTab ctx={ctx} />}
       </div>
       {editor && (
         <ItemEditor

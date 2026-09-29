@@ -1,14 +1,29 @@
 /**
- * Module backend « packs » — responsable : Chantier G — Studio (mission 2, UC-13, écart EC-39).
+ * Module backend « packs » — responsable : Chantier G — Studio (mission 2, UC-13, écart EC-39 ; ADR G-2).
  * Migrations : identifiants `packs.NNNN_nom`. Méthodes d'API : `packs.*` (contrat : src/core/contracts/api/packs.ts).
- * Modèles documentaires : références seulement (clé et empreinte dans la bibliothèque générique, lue par `documents.*`
- * via le dispatcher) ; jamais d'écriture dans les tables ni les fichiers d'un autre module.
+ * Modèles documentaires : références seulement (empreinte de version, lue par `documents.*` via le dispatcher) ;
+ * jamais d'écriture dans les tables ni les fichiers d'un autre module.
  */
 import type { PacksApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers } from '../types';
+import { resolvePacksAccessTarget } from './access';
+import { packsMigrations } from './migrations';
+import { PacksService } from './service';
 
 export const packsModule: BackendModule = {
   id: 'packs',
-  migrations: [],
-  createHandlers: (): Handlers<keyof PacksApi & string> => ({}),
+  migrations: packsMigrations,
+  createHandlers: (ctx): Handlers<keyof PacksApi & string> => {
+    const svc = () => new PacksService(ctx.requireSession(), ctx.app);
+    return {
+      'packs.list': () => svc().list(),
+      'packs.get': (p) => svc().get(p.key, p.version),
+      'packs.create': (p) => svc().create(p),
+      'packs.export': (p) => svc().export(p),
+      'packs.read': (p) => svc().read(p.path),
+      'packs.import': (p) => svc().import(p),
+      'packs.resolveTemplates': (p) => svc().resolveTemplates(p.key, p.version),
+    };
+  },
+  resolveAccessTarget: resolvePacksAccessTarget,
 };

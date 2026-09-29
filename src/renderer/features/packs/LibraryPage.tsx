@@ -1,0 +1,491 @@
+/**
+ * Bibliothèque des packs d'éléments de l'espace (UC-13, EC-39, ADR G-2) : créer un pack depuis des éléments d'une
+ * méthode, l'exporter, inspecter un fichier, l'importer **par copie** (jamais de remplacement), comparer deux versions
+ * d'une même clé, voir la situation des modèles référencés (aucune association automatique).
+ */
+import { useMemo, useState, type FormEvent } from 'react';
+import type { PackFilePreview, PackSummary, TemplateRefResolution } from '../../../core/contracts/api/packs';
+import { KEY_PATTERN, SEMVER_PATTERN } from '../../../core/contracts/method';
+import { compareSemver } from '../../../core/domain/semver';
+import { compareContents } from '../../../core/packs/elements';
+import { uniqueKey } from '../../../core/studio/editing';
+import { ApiError, call, toApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
+import { useToast } from '../../components/toast';
+
+const FILTERS = [{ name: 'Pack d’éléments Project OS', extensions: ['json'] }];
+
+async function browse(kind: 'open' | 'save', defaultPath?: string): Promise<string | null> {
+  const opts = { title: kind === 'open' ? 'Choisir un pack d’éléments' : 'Exporter le pack d’éléments', filters: FILTERS, ...(defaultPath ? { defaultPath } : {}) };
+  return kind === 'open' ? call('shell.chooseFile', opts) : call('shell.chooseSaveFile', opts);
+}
+
+/** Situation des modèles référencés : trouvé (empreinte identique) ou absent, avec les modèles de même nom proposés. */
+export function TemplateRefs({ resolutions }: { resolutions: TemplateRefResolution[] | undefined }) {
+  if (!resolutions) return <Spinner label="Recherche des modèles référencés…" />;
+  if (resolutions.length === 0) return <p className="muted small">Aucun modèle documentaire référencé.</p>;
+  return (
+    <ul className="packs-refs" aria-label="Modèles référencés">
+      {resolutions.map((r) => (
+        <li key={r.ref.sha256} data-ref={r.ref.name}>
+          <strong>{r.ref.name}</strong> <span className="muted small">({r.ref.format})</span> —{' '}
+          {r.match ? (
+            <>
+              <Badge tone="success">Présent</Badge> modèle « {r.match.templateName} » v{r.match.version} (empreinte identique)
+            </>
+          ) : (
+            <>
+              <Badge tone="warning">Modèle absent</Badge> aucun modèle de l’espace n’a cette empreinte. Aucun fichier n’est transporté par un pack.
+              {r.sameName.length > 0 && (
+                <span>
+                  {' '}
+                  Modèles de même nom, à associer vous-même si vous le jugez utile (section « Modèles de documents ») :{' '}
+                  {r.sameName.map((c) => `« ${c.templateName} » v${c.version}`).join(', ')}.
+                </span>
+              )}
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () => void }) {
+  const toast = useToast();
+  const methods = useQuery(() => call('methods.list', { includeDrafts: true }), []);
+  const templates = useQuery(() => call('documents.listTemplates', { includeArchived: false }), []);
+  const profile = useQuery(() => call('profile.get', undefined), []);
+  const [method, setMethod] = useState('');
+  const [name, setName] = useState('');
+  const [key, setKey] = useState('');
+  const [keyTouched, setKeyTouched] = useState(false);
+  const [version, setVersion] = useState('1.0.0');
+  const [description, setDescription] = useState('');
+  const [author, setAuthor] = useState<string | null>(null);
+  const [workflows, setWorkflows] = useState<string[]>([]);
+  const [forms, setForms] = useState<string[]>([]);
+  const [refs, setRefs] = useState<string[]>([]);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [mKey = '', mVersion = ''] = method ? method.split('@') : [];
+  const record = useQuery(() => (mKey ? call('methods.get', { key: mKey, version: mVersion! }) : Promise.resolve(null)), [mKey, mVersion]);
+  const def = record.data?.definition;
+  const effectiveKey = keyTouched ? key : name.trim() ? uniqueKey(name, []) : '';
+  const existing = packs.filter((p) => p.key === effectiveKey).map((p) => p.version);
+  const toggle = (list: string[], set: (v: string[]) => void, k: string) => set(list.includes(k) ? list.filter((x) => x !== k) : [...list, k]);
+  const valid = def && name.trim() && KEY_PATTERN.test(effectiveKey) && SEMVER_PATTERN.test(version) && workflows.length + forms.length + refs.length > 0;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!valid) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await call('packs.create', {
+        methodKey: mKey,
+        methodVersion: mVersion!,
+        key: effectiveKey,
+        version,
+        name: name.trim(),
+        description,
+        author: author ?? profile.data?.name ?? '',
+        workflows,
+        forms,
+        templates: refs.map((templateId) => ({ templateId })),
+      });
+      toast.success(`Pack « ${r.name} » v${r.version} créé`);
+      onClose();
+    } catch (err) {
+      setError(toApiError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      title="Créer un pack d’éléments"
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" type="submit" form="packs-create-form" disabled={busy || !valid}>
+            Créer le pack
+          </Button>
+        </>
+      }
+    >
+      <form id="packs-create-form" onSubmit={(e) => void submit(e)} className="packs-form">
+        <ErrorBanner error={error} />
+        <p className="muted">
+          Un pack d’éléments copie des workflows et des formulaires d’une méthode, et référence des modèles documentaires par leur empreinte. Il
+          n’appartient à personne d’autre que vous et reste indépendant de la méthode d’origine.
+        </p>
+        <FormField label="Méthode d’origine" htmlFor="packs-method">
+          <select
+            id="packs-method"
+            value={method}
+            onChange={(e) => {
+              setMethod(e.target.value);
+              setWorkflows([]);
+              setForms([]);
+            }}
+          >
+            <option value="">— choisir —</option>
+            {(methods.data ?? []).map((m) => (
+              <option key={`${m.key}@${m.version}`} value={`${m.key}@${m.version}`}>
+                {m.name} ({m.version}{m.status === 'draft' ? ', brouillon' : ''})
+              </option>
+            ))}
+          </select>
+        </FormField>
+        {def && (
+          <div className="packs-choices">
+            <fieldset>
+              <legend>Workflows</legend>
+              {def.workflows.length === 0 && <p className="muted small">Aucun workflow.</p>}
+              {def.workflows.map((w) => (
+                <label key={w.key} className="checkbox">
+                  <input type="checkbox" checked={workflows.includes(w.key)} onChange={() => toggle(workflows, setWorkflows, w.key)} />
+                  Workflow {w.label}
+                </label>
+              ))}
+            </fieldset>
+            <fieldset>
+              <legend>Formulaires (types organisés en sections)</legend>
+              {def.objectTypes.map((t) => (
+                <label key={t.key} className="checkbox">
+                  <input type="checkbox" disabled={!t.form} checked={forms.includes(t.key)} onChange={() => toggle(forms, setForms, t.key)} />
+                  Formulaire {t.label}
+                  {!t.form && <span className="muted small"> (sans sections)</span>}
+                </label>
+              ))}
+            </fieldset>
+            <fieldset>
+              <legend>Modèles documentaires (références)</legend>
+              {(templates.data ?? []).length === 0 && <p className="muted small">Aucun modèle dans l’espace.</p>}
+              {(templates.data ?? []).map((t) => (
+                <label key={t.id} className="checkbox">
+                  <input type="checkbox" checked={refs.includes(t.id)} onChange={() => toggle(refs, setRefs, t.id)} />
+                  Modèle {t.name}
+                </label>
+              ))}
+            </fieldset>
+          </div>
+        )}
+        <div className="packs-grid">
+          <FormField label="Nom du pack" htmlFor="packs-name">
+            <input id="packs-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+          </FormField>
+          <FormField label="Clé technique" htmlFor="packs-key" hint={existing.length ? `Versions déjà présentes : ${existing.join(', ')}` : 'Identifie les versions successives du pack.'}>
+            <input
+              id="packs-key"
+              value={effectiveKey}
+              maxLength={80}
+              onChange={(e) => {
+                setKeyTouched(true);
+                setKey(e.target.value);
+              }}
+            />
+          </FormField>
+          <FormField label="Version" htmlFor="packs-version">
+            <input id="packs-version" value={version} maxLength={32} onChange={(e) => setVersion(e.target.value)} />
+          </FormField>
+          <FormField label="Auteur (facultatif)" htmlFor="packs-author" hint="Texte libre, peut rester vide.">
+            <input id="packs-author" value={author ?? profile.data?.name ?? ''} maxLength={200} onChange={(e) => setAuthor(e.target.value)} />
+          </FormField>
+        </div>
+        <FormField label="Description (facultatif)" htmlFor="packs-description">
+          <textarea id="packs-description" rows={2} value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} />
+        </FormField>
+      </form>
+    </Modal>
+  );
+}
+
+function ExportDialog({ pack, onClose }: { pack: PackSummary; onClose: () => void }) {
+  const toast = useToast();
+  const [path, setPath] = useState('');
+  const [error, setError] = useState<ApiError | null>(null);
+  const [existing, setExisting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const run = async (overwrite: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await call('packs.export', { key: pack.key, version: pack.version, path: path.trim(), overwrite });
+      toast.success(`Pack exporté : ${r.path}`);
+      onClose();
+    } catch (e) {
+      const err = toApiError(e);
+      if (err.code === 'CONFLICT' && !overwrite) setExisting(true);
+      else setError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title={`Exporter « ${pack.name} » v${pack.version}`}
+      onClose={onClose}
+      footer={
+        existing ? (
+          <>
+            <Button onClick={() => setExisting(false)}>Choisir un autre fichier</Button>
+            <Button variant="danger" disabled={busy} onClick={() => void run(true)}>
+              Remplacer le fichier existant
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button onClick={onClose}>Annuler</Button>
+            <Button variant="primary" disabled={busy || !path.trim()} onClick={() => void run(false)}>
+              Exporter
+            </Button>
+          </>
+        )
+      }
+    >
+      <ErrorBanner error={error} />
+      <p className="muted">Le fichier contient les éléments, les références de modèles (sans leurs fichiers), l’auteur et l’empreinte d’intégrité.</p>
+      <FormField label="Fichier de destination" htmlFor="packs-export-path" hint={`Chemin complet, par exemple …/${pack.key}-${pack.version}.json`}>
+        <div className="input-row">
+          <input id="packs-export-path" value={path} onChange={(e) => { setPath(e.target.value); setExisting(false); }} />
+          <Button onClick={() => void browse('save', `${pack.key}-${pack.version}.json`).then((p) => p && setPath(p))}>Parcourir…</Button>
+        </div>
+      </FormField>
+      {existing && <p className="banner banner-warning">Ce fichier existe déjà.</p>}
+    </Modal>
+  );
+}
+
+function ImportDialog({ onClose }: { onClose: () => void }) {
+  const toast = useToast();
+  const [path, setPath] = useState('');
+  const [preview, setPreview] = useState<PackFilePreview | null>(null);
+  const [targetKey, setTargetKey] = useState('');
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const read = async () => {
+    setBusy(true);
+    setError(null);
+    setPreview(null);
+    try {
+      const p = await call('packs.read', { path: path.trim() });
+      setPreview(p);
+      setTargetKey(p.suggestedKey ?? '');
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const run = async () => {
+    if (!preview) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const copy = preview.state === 'conflict';
+      const r = await call('packs.import', { path: preview.path, checksum: preview.pack.checksum, ...(copy ? { targetKey } : {}) });
+      toast.success(r.created ? `Pack « ${r.detail.name} » v${r.detail.version} importé` : 'Pack déjà présent : rien n’a changé');
+      onClose();
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const p = preview?.pack;
+  return (
+    <Modal
+      title="Importer un pack d’éléments"
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          {preview && preview.state !== 'identical' && (
+            <Button variant="primary" disabled={busy || (preview.state === 'conflict' && !KEY_PATTERN.test(targetKey))} onClick={() => void run()}>
+              {preview.state === 'conflict' ? 'Importer une copie' : 'Importer'}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <ErrorBanner error={error} />
+      <FormField label="Fichier du pack" htmlFor="packs-import-path">
+        <div className="input-row">
+          <input id="packs-import-path" value={path} onChange={(e) => setPath(e.target.value)} />
+          <Button onClick={() => void browse('open').then((x) => x && setPath(x))}>Parcourir…</Button>
+          <Button disabled={busy || !path.trim()} onClick={() => void read()}>
+            Lire le pack
+          </Button>
+        </div>
+      </FormField>
+      {preview && p && (
+        <section className="packs-preview" aria-label="Aperçu du pack d’éléments">
+          <h3>
+            {p.name} <span className="muted">v{p.version}</span> <code className="packs-key">{p.key}</code>
+          </h3>
+          <p className="small">
+            Auteur : {p.author || '(non indiqué)'} · créé le {formatDateTime(p.createdAt)} · {p.software.name} {p.software.version}
+          </p>
+          {p.description && <p>{p.description}</p>}
+          <ul className="small">
+            <li>Workflows : {p.content.workflows.map((w) => w.workflow.label).join(', ') || 'aucun'}</li>
+            <li>Formulaires : {p.content.forms.map((f) => f.label).join(', ') || 'aucun'}</li>
+            <li>Modèles référencés : {p.content.templates.map((t) => t.name).join(', ') || 'aucun'} (références seulement, aucun fichier)</li>
+          </ul>
+          <p className={`banner ${preview.state === 'conflict' ? 'banner-warning' : 'banner-info'}`}>{preview.stateMessage}</p>
+          {preview.installedVersions.length > 0 && <p className="small">Versions déjà présentes : {preview.installedVersions.join(', ')}.</p>}
+          {preview.state === 'conflict' && (
+            <FormField label="Clé de la copie" htmlFor="packs-import-key">
+              <input id="packs-import-key" value={targetKey} onChange={(e) => setTargetKey(e.target.value)} />
+            </FormField>
+          )}
+        </section>
+      )}
+    </Modal>
+  );
+}
+
+function PackDetailPanel({ pack, all, onExport }: { pack: PackSummary; all: PackSummary[]; onExport: () => void }) {
+  const detail = useQuery(() => call('packs.get', { key: pack.key, version: pack.version }), [pack.key, pack.version]);
+  const refs = useQuery(() => call('packs.resolveTemplates', { key: pack.key, version: pack.version }), [pack.key, pack.version]);
+  const previous = all.filter((p) => p.key === pack.key && compareSemver(p.version, pack.version) < 0).sort((a, b) => compareSemver(b.version, a.version))[0];
+  const before = useQuery(() => (previous ? call('packs.get', { key: previous.key, version: previous.version }) : Promise.resolve(null)), [previous?.key, previous?.version]);
+  const cmp = useMemo(() => (before.data && detail.data ? compareContents(before.data.content, detail.data.content) : null), [before.data, detail.data]);
+  if (detail.error) return <ErrorBanner error={detail.error} />;
+  if (!detail.data) return <Spinner />;
+  const d = detail.data;
+  return (
+    <section className="packs-detail" aria-label={`Pack ${d.name} v${d.version}`}>
+      <header className="packs-detail-header">
+        <h2>
+          {d.name} <span className="muted">v{d.version}</span>
+        </h2>
+        <Button onClick={onExport}>Exporter…</Button>
+      </header>
+      <p className="small">
+        <code className="packs-key">{d.key}</code> · auteur : {d.author || '(non indiqué)'} · {d.origin === 'created' ? 'créé' : 'importé'} le {formatDateTime(d.addedAt)} par{' '}
+        {d.addedBy} · empreinte <code className="packs-key">{d.checksum.slice(0, 12)}…</code>
+      </p>
+      {d.description && <p>{d.description}</p>}
+      <h3>Workflows</h3>
+      {d.content.workflows.length === 0 ? (
+        <p className="muted small">Aucun.</p>
+      ) : (
+        <ul>
+          {d.content.workflows.map((w) => (
+            <li key={w.workflow.key}>
+              <strong>{w.workflow.label}</strong> : {w.workflow.states.map((s) => s.label).join(' → ')}
+              {w.fields.length > 0 && <span className="muted small"> (champs supposés : {w.fields.map((f) => f.label).join(', ')})</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <h3>Formulaires</h3>
+      {d.content.forms.length === 0 ? (
+        <p className="muted small">Aucun.</p>
+      ) : (
+        <ul>
+          {d.content.forms.map((f) => (
+            <li key={f.key}>
+              <strong>{f.label}</strong> : {f.form.sections.map((s) => `${s.label} (${s.fields.map((k) => f.fields.find((x) => x.key === k)?.label ?? k).join(', ')})`).join(' ; ')}
+            </li>
+          ))}
+        </ul>
+      )}
+      <h3>Modèles référencés</h3>
+      <TemplateRefs resolutions={refs.data} />
+      {previous && (
+        <>
+          <h3>Par rapport à la version {previous.version}</h3>
+          {!cmp ? (
+            <Spinner />
+          ) : cmp.added.length + cmp.removed.length + cmp.changed.length === 0 ? (
+            <p className="muted small">Contenu identique.</p>
+          ) : (
+            <ul className="packs-compare" aria-label={`Différences avec la version ${previous.version}`}>
+              {cmp.added.map((x) => <li key={`a${x}`}>Ajouté : {x}</li>)}
+              {cmp.removed.map((x) => <li key={`r${x}`}>Retiré : {x}</li>)}
+              {cmp.changed.map((x) => <li key={`c${x}`}>Modifié : {x}</li>)}
+            </ul>
+          )}
+          <p className="muted small">Les deux versions restent dans la bibliothèque ; rien n’est appliqué aux méthodes sans votre choix dans le Studio.</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+export function LibraryPage() {
+  const packs = useQuery(() => call('packs.list'), []);
+  const [dialog, setDialog] = useState<'create' | 'import' | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<PackSummary | null>(null);
+  const list = packs.data ?? [];
+  const current = list.find((p) => `${p.key}@${p.version}` === selected) ?? list[0];
+  return (
+    <div className="page packs-page">
+      <header className="page-header">
+        <div>
+          <h1>Packs d’éléments</h1>
+          <p className="muted">Workflows et formulaires réutilisables, partagés par fichier ; insérés par copie dans un brouillon de méthode depuis le Studio.</p>
+        </div>
+        <div className="create-group">
+          <Button onClick={() => setDialog('import')}>Importer un pack…</Button>
+          <Button variant="primary" onClick={() => setDialog('create')}>
+            Créer un pack…
+          </Button>
+        </div>
+      </header>
+      <ErrorBanner error={packs.error} />
+      {packs.loading && !packs.data ? (
+        <Spinner />
+      ) : list.length === 0 ? (
+        <EmptyState title="Aucun pack d’éléments">Créez un pack depuis une méthode, ou importez le fichier d’un pack reçu.</EmptyState>
+      ) : (
+        <div className="packs-split">
+          <table className="table packs-table">
+            <caption className="sr-only">Packs d’éléments de l’espace</caption>
+            <thead>
+              <tr>
+                <th scope="col">Pack</th>
+                <th scope="col">Version</th>
+                <th scope="col">Contenu</th>
+                <th scope="col">Origine</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((p) => {
+                const id = `${p.key}@${p.version}`;
+                return (
+                  <tr key={id} data-pack={id} className={current && id === `${current.key}@${current.version}` ? 'packs-selected' : ''}>
+                    <td>
+                      <button type="button" className="link-button" onClick={() => setSelected(id)}>
+                        {p.name}
+                      </button>
+                    </td>
+                    <td>{p.version}</td>
+                    <td className="small">
+                      {p.counts.workflows} workflow(s), {p.counts.forms} formulaire(s), {p.counts.templates} modèle(s)
+                    </td>
+                    <td>{p.origin === 'created' ? 'Créé ici' : 'Importé'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {current && <PackDetailPanel pack={current} all={list} onExport={() => setExporting(current)} />}
+        </div>
+      )}
+      {dialog === 'create' && <CreateDialog packs={list} onClose={() => setDialog(null)} />}
+      {dialog === 'import' && <ImportDialog onClose={() => setDialog(null)} />}
+      {exporting && <ExportDialog pack={exporting} onClose={() => setExporting(null)} />}
+    </div>
+  );
+}
