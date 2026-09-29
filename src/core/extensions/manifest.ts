@@ -33,7 +33,7 @@ import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION } from '../studio/pack';
 import { isSafeArchivePath } from '../domain/archive-paths';
 import { templateExtensions } from '../formats/matrix';
 import { checkEndpoint, originOf } from '../providers/endpoint';
-import { EXTENSION_CODE_API_VERSION, permissionDef } from './permissions';
+import { APPLY_NETWORK_WARNING, EXTENSION_CODE_API_VERSION, permissionDef } from './permissions';
 import { EXTENSION_SIGNATURE_FILE } from './signature';
 
 export const EXTENSION_FORMAT = 'project-os/extension' as const;
@@ -70,7 +70,7 @@ const CODE_KINDS = new Set([
 /** Champs qui désignent du code à exécuter (manifeste ou contribution). */
 const CODE_FIELDS = new Set(['main', 'entry', 'entrypoint', 'script', 'scripts', 'code', 'command', 'commands', 'exec', 'run', 'hooks', 'activate', 'activationEvents', 'module', 'modules', 'binary', 'executable']);
 
-const MANIFEST_KEYS = new Set(['format', 'formatVersion', 'id', 'name', 'version', 'description', 'publisher', 'license', 'compatibility', 'permissions', 'contributions', 'createdAt', 'execution', 'network']);
+const MANIFEST_KEYS = new Set(['format', 'formatVersion', 'id', 'name', 'version', 'description', 'publisher', 'license', 'compatibility', 'permissions', 'contributions', 'createdAt', 'execution', 'network', 'relaysAiOutput']);
 
 /** Fichier de code d'une extension : un seul, sous `code/`, suffixe `.js`, nom simple. */
 export const EXECUTION_ENTRY_PATTERN = /^code\/[a-z0-9][a-z0-9_.-]{0,80}\.js$/;
@@ -112,6 +112,7 @@ const RawManifestSchema = z.object({
   createdAt: text(64).nullable().optional(),
   execution: z.record(z.string(), z.unknown()).optional(),
   network: z.record(z.string(), z.unknown()).optional(),
+  relaysAiOutput: z.boolean().optional(),
 });
 
 export interface ParsedManifest {
@@ -215,6 +216,13 @@ export function parseManifest(text: string): ParsedManifest {
   if (permissions.includes('network.hosts') && m.execution !== undefined && m.network === undefined) {
     findings.push(blocking('network', 'La permission « network.hosts » exige la liste des hôtes joints (champ « network.hosts » du manifeste).'));
   }
+  // EC-53 (D-08) : sortie d'IA relayée → jamais d'application sans confirmation ; réseau + application sans
+  // confirmation → tout ce qui est reçu du réseau (IA comprise) pourra être appliqué sans confirmation.
+  if (m.relaysAiOutput === true && permissions.includes('data.apply')) {
+    findings.push({ severity: 'warning', code: 'ai_output_apply', message: 'L’extension déclare relayer la sortie d’un assistant (IA) : la permission « Appliquer sans confirmation » ne lui sera jamais accordée ; ses propositions attendent toujours la validation d’une personne.' });
+  } else if (permissions.includes('data.apply') && permissions.includes('network.hosts')) {
+    findings.push({ severity: 'warning', code: 'apply_network', message: APPLY_NETWORK_WARNING });
+  }
   for (const p of permissions) {
     if (m.execution === undefined) {
       // Extension déclarative : aucune permission (règle inchangée).
@@ -314,6 +322,7 @@ export function parseManifest(text: string): ParsedManifest {
     createdAt: m.createdAt ?? null,
     ...(execution ? { execution } : {}),
     ...(network ? { network } : {}),
+    ...(m.relaysAiOutput === true ? { relaysAiOutput: true as const } : {}),
   };
   return { manifest, findings };
 }

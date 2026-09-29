@@ -17,7 +17,7 @@ interface Outcome {
 }
 
 /** Exécute `code` (corps de fonction asynchrone `(pos, input)`) dans le code d'appel ; rend la fin et les appels envoyés. */
-async function runPrelude(code: string): Promise<Outcome> {
+async function runPrelude(code: string, setup?: string): Promise<Outcome> {
   const listeners: ((e: { data: unknown }) => void)[] = [];
   const sent: Outcome['sent'] = [];
   const posted: string[] = [];
@@ -28,7 +28,14 @@ async function runPrelude(code: string): Promise<Outcome> {
     setTimeout,
     postMessage: (text: string) => {
       posted.push(text);
-      const m = JSON.parse(text) as { kind: string; seq: number; capability: string; params: unknown; ok?: boolean; result?: unknown; error?: { message: string } };
+      let m: { kind: string; seq: number; capability: string; params: unknown; ok?: boolean; result?: unknown; error?: { message: string } };
+      try {
+        m = JSON.parse(text) as typeof m;
+      } catch {
+        // Comme l'hôte : un message illisible arrête le processus.
+        resolveDone({ ok: false, error: { message: 'MESSAGE ILLISIBLE (hôte : processus arrêté)' } });
+        return;
+      }
       if (m.kind === 'call') {
         sent.push({ capability: m.capability, params: m.params, bytes: Buffer.byteLength(JSON.stringify(m.params), 'utf8'), raw: text });
         deliver({ kind: 'reply', seq: m.seq, ok: false, error: { code: 'permission', message: 'refusé (courtier simulé)' } });
@@ -38,6 +45,7 @@ async function runPrelude(code: string): Promise<Outcome> {
   };
   sandbox.self = sandbox;
   const ctx = createContext(sandbox);
+  if (setup) runInContext(setup, ctx);
   runInContext(WORKER_PRELUDE, ctx);
   deliver({ kind: 'start', code, input: {}, token: 'jeton' });
   return { done: await done, sent, posted };
@@ -161,5 +169,45 @@ return accepted;`);
     expect(mismatches.map(([n, a]) => `${JSON.stringify(n)} : code d’appel ${a ? 'admet' : 'refuse'}`)).toEqual([]);
     // Contrôle : le jeu contient bien des noms admis et refusés.
     expect(accepted.size).toBeGreaterThan(30);
+  }, 60_000);
+});
+
+describe('M2R6-N-2 : cas limites du code d’appel (essais X10, X12, X15, X16 de la revue)', () => {
+  it('X10 (V9) : résultat sans texte JSON (fonction, symbole, undefined, toJSON rendant undefined) → null ; BigInt → non transmissible', async () => {
+    for (const ret of ['() => 1', "Symbol('s')", 'undefined', '{ toJSON() { return undefined; } }']) {
+      const r = await runPrelude(`return ${ret};`);
+      expect(r.done, ret).toEqual({ ok: true, result: null, error: undefined });
+    }
+    const big = await runPrelude('return 10n;');
+    expect(big.done).toMatchObject({ ok: false, error: { message: 'Résultat non transmissible (JSON attendu).' } });
+  });
+
+  it('X12 (V15, V16) : API non retirable (non configurable) : compte rendu worker-ready lisible, noms exacts', async () => {
+    const r = await runPrelude(
+      'return 1;',
+      "Object.defineProperty(globalThis, 'fetch', { value: () => 0, configurable: false }); Object.defineProperty(globalThis, 'caches', { value: {}, configurable: false });",
+    );
+    expect(JSON.parse(r.posted[0]!)).toEqual({ kind: 'worker-ready', remaining: ['fetch', 'caches'] });
+    expect(r.posted[0]).toBe('{"kind":"worker-ready","remaining":["fetch","caches"]}');
+  });
+
+  it('X16 (V14) : erreur de syntaxe : fin « Code illisible : … », aucun appel', async () => {
+    const r = await runPrelude('return (;');
+    expect(r.sent).toHaveLength(0);
+    expect(r.done.ok).toBe(false);
+    expect(r.done.error!.message).toMatch(/^Code illisible : \S/);
+  });
+
+  it('X15 (V4) : texte d’erreur contenant chacune des 65 536 unités de code : message lisible, texte identique', async () => {
+    const chars: string[] = [];
+    for (let c = 0; c < 0x10000; c++) chars.push(String.fromCharCode(c));
+    for (let start = 0; start < 0x10000; start += 8192) {
+      const msg = chars.slice(start, start + 8192).join('');
+      const r = await runPrelude(`throw new Error(${JSON.stringify(msg)});`);
+      expect(r.done.error?.message === msg, `tranche ${start}`).toBe(true);
+    }
+    const pairs = 'a' + String.fromCodePoint(0x1f600) + 'b' + String.fromCharCode(0xde00) + String.fromCharCode(0xd83d) + 'c' + String.fromCharCode(0xd83d);
+    const r = await runPrelude(`throw new Error(${JSON.stringify(pairs)});`);
+    expect(r.done.error?.message).toBe(pairs);
   }, 60_000);
 });

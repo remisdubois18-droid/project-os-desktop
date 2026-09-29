@@ -72,25 +72,27 @@ describe('data.write : propositions de création seulement (D2-8)', () => {
     for (const k of ['otherType', 'otherProject']) expect(r[k], k).toMatchObject({ ok: false, error: { code: 'scope' } });
     expect(r.forgedSource).toMatchObject({ ok: false, error: { code: 'malformed' } });
     for (const k of ['update', 'transition', 'remove', 'direct']) {
-      expect(r[k], k).toMatchObject({ ok: false, error: { code: 'write_refused', message: expect.stringContaining('proposer la création') } });
+      expect(r[k], k).toMatchObject({ ok: false, error: { code: 'write_refused', message: expect.stringContaining('n’écrit que par des propositions') } });
     }
     const proposals = await app.call('proposals.list', { projectId: p1 });
     expect(proposals).toHaveLength(1);
     expect(proposals[0]).toMatchObject({ sourceKind: 'extension', status: 'pending', payload: { title: 'Relancer le fournisseur' } });
     expect(proposals[0]!.sourceExcerpt).toMatch(/^Extension « Lecture d’un projet \(exemple\) » 1\.0\.0 \(exécution [0-9a-f-]{36}\) : Ligne 3 du fichier$/);
     expect(proposals[0]!.sourceId).toBeNull();
+    // Source lisible écrite par le courtier (opération de service de l'exécution, P3-6), jamais par le code.
+    expect(proposals[0]!.sourceLabel).toBe('Extension « Lecture d’un projet (exemple) » 1.0.0');
     // Rien n'a changé dans l'état officiel.
     expect((await app.call('items.get', { id: action1 })).title).toBe('Action existante');
     expect((await app.call('items.list', { projectId: p1 })).map((i) => i.title)).toEqual(['Action existante']);
   });
 
-  it('accord data.write sur un objet existant refusé ; sans accord data.write : refus', async () => {
+  it('accord data.write sur un objet existant : ne couvre aucune création (P3-6) ; sans accord data.write : refus', async () => {
     const path = buildCodeExtension(file('w.posext'), 'return 1;', { permissions: ['data.write'] });
     const i = await app.call('extensions.inspect', { path });
-    await expect(
-      app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'data.write', scope: { kind: 'object', objectId: action1 } }] }),
-    ).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('objet existant') });
-    await app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true });
+    const r0 = await app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'data.write', scope: { kind: 'object', objectId: action1 } }] });
+    const create = await run(async (ctx) => ({ c: await ctx.call('proposals.create', { projectId: p1, targetTypeKey: 'action', title: 'x' }) }));
+    expect(create.c).toMatchObject({ ok: false, error: { code: 'scope' } });
+    await app.call('extensions.revoke', { id: 'exemple.lecture', grantId: r0.extension.grants[0]!.id });
     const r = await run(async (ctx) => ({ w: await ctx.call('proposals.create', { projectId: p1, targetTypeKey: 'action', title: 'x' }) }));
     expect(r.w).toMatchObject({ ok: false, error: { code: 'permission' } });
   });
