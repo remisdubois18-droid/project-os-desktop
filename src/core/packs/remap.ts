@@ -13,8 +13,13 @@ import { expressionFields } from '../domain/expressions';
 import { newField } from '../studio/editing';
 import { formulaInputs } from '../studio/expression-editing';
 
-/** Clés réservées par les conditions (titre, statut, catégorie) : jamais remappées. */
-const PSEUDO_FIELDS = new Set(['title', 'state', 'category']);
+/** Pseudo-champs des conditions, jamais remappés : titre et statut. */
+const PSEUDO_FIELDS = new Set(['title', 'state']);
+/**
+ * `category` (catégorie de l'état) est un pseudo-champ **seulement s'il n'existe pas de vrai champ de cette clé**
+ * (règle du noyau, `domain/conditions.ts`) : un champ `category` du pack figure dans la table et est remappé.
+ */
+const CATEGORY = 'category';
 
 export type KeyMap = ReadonlyMap<string, string>;
 const mapKey = (k: string, map: KeyMap) => (PSEUDO_FIELDS.has(k) ? k : map.get(k) ?? k);
@@ -67,10 +72,14 @@ export function remapTransition(t: TransitionDef, map: KeyMap): TransitionDef {
 
 /* ------------------------------------------------------------------------ Champs supposés */
 
-/** Clés de champs citées par les conditions d'un workflow (pseudo-champs exclus). */
-export function workflowFieldKeys(w: WorkflowDef): string[] {
+/**
+ * Clés de champs citées par les conditions d'un workflow (pseudo-champs exclus). `fields` : champs disponibles ;
+ * `category` n'est une clé de champ que si l'un d'eux porte cette clé (règle du noyau).
+ */
+export function workflowFieldKeys(w: WorkflowDef, fields: readonly FieldDef[] = []): string[] {
   const keys = (w.transitions ?? []).flatMap((t) => (t.conditions ?? []).flatMap(conditionFields));
-  return [...new Set(keys.filter((k) => !PSEUDO_FIELDS.has(k)))];
+  const realCategory = fields.some((f) => f.key === CATEGORY);
+  return [...new Set(keys.filter((k) => !PSEUDO_FIELDS.has(k) && (k !== CATEGORY || realCategory)))];
 }
 
 /**
@@ -102,9 +111,13 @@ export function enteredInputs(fields: readonly FieldDef[]): FieldDef[] {
 
 /* ------------------------------------------------------------------ Correspondance des champs */
 
-/** Même nature : même type ; options du pack présentes dans la cible ; même type référencé. */
+/**
+ * Même nature : même type ; calculé des deux côtés ou saisi des deux côtés (un champ saisi ne remplace jamais un
+ * champ calculé du pack, ni l'inverse) ; options du pack présentes dans la cible ; même type référencé.
+ */
 export function sameNature(target: FieldDef, source: FieldDef): boolean {
   if (target.type !== source.type) return false;
+  if (!!target.formula !== !!source.formula) return false;
   if (source.type === 'enum' || source.type === 'multienum') {
     const keys = new Set((target.options ?? []).map((o) => o.key));
     if (!(source.options ?? []).every((o) => keys.has(o.key))) return false;
@@ -124,8 +137,19 @@ export interface FieldPlan {
   skipped: { key: string; label: string; reason: string }[];
 }
 
+/** Copies précédentes d'un champ du pack dans le type : `clé`, puis `clé_2`, `clé_3`… (suffixes de `uniqueFieldKey`). */
+function previousCopy(existing: readonly FieldDef[], f: FieldDef): FieldDef | undefined {
+  const same = existing.find((x) => x.key === f.key);
+  if (same && sameNature(same, f)) return same;
+  const suffixed = new RegExp(`^${f.key}_\\d+$`);
+  return existing.find((x) => suffixed.test(x.key) && x.label === f.label && sameNature(x, f));
+}
+
 /**
  * Plan d'insertion de champs du pack dans un type : réutilisation ou copie, puis réécriture des formules copiées.
+ * Réutilisation : champ de même clé et de même nature, ou copie faite par une insertion précédente (même libellé,
+ * clé suffixée) — une version suivante du pack retrouve donc les champs déjà copiés. Copie : la clé du pack est
+ * **gardée si elle est libre** dans le type (`newField` sur la clé, donc `uniqueFieldKey`), suffixée sinon.
  * `typeKeys` : types de la méthode cible (un champ « référence » vers un type absent n'est pas inséré).
  */
 export function planFields(source: readonly FieldDef[], target: ObjectTypeDef | null, typeKeys: readonly string[]): FieldPlan {
@@ -139,14 +163,14 @@ export function planFields(source: readonly FieldDef[], target: ObjectTypeDef | 
       skipped.push({ key: f.key, label: f.label, reason: `le type référencé « ${f.refType ?? '?'} » n’existe pas dans cette méthode` });
       continue;
     }
-    const same = existing.find((x) => x.key === f.key);
-    if (same && sameNature(same, f)) {
-      map.set(f.key, same.key);
+    const found = previousCopy(existing, f);
+    if (found) {
+      map.set(f.key, found.key);
       reused.push(f.key);
       continue;
     }
-    // Copie : clé nouvelle, libre dans le type (aide du Studio `newField`, qui s'appuie sur `uniqueFieldKey`).
-    const fresh = newField([...existing, ...pending], f.label, f.type);
+    // Copie : clé du pack si libre, sinon suffixée (aide du Studio `newField`, qui s'appuie sur `uniqueFieldKey`).
+    const fresh = newField([...existing, ...pending], f.key, f.type);
     const copy: FieldDef = { ...f, key: fresh.key };
     map.set(f.key, fresh.key);
     pending.push(copy);
