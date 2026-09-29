@@ -37,3 +37,23 @@ test('aucune permission du navigateur accordée à l’interface', async () => {
     await app.close();
   }
 });
+
+test('micro refusé sans capture armée, même avec une source audio disponible (P3-3)', async () => {
+  const { app, page } = await launch(sandbox(), { fakeMedia: true });
+  try {
+    await expect(page.getByRole('heading').first()).toBeVisible();
+    const result = await page.evaluate(async () => {
+      try {
+        const media = (navigator as unknown as { mediaDevices: { getUserMedia(c: { audio: boolean }): Promise<{ getTracks(): { stop(): void }[] }> } }).mediaDevices;
+        const stream = await media.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+        return 'accordé';
+      } catch (e) {
+        return (e as Error).name;
+      }
+    });
+    expect(result).not.toBe('accordé');
+  } finally {
+    await app.close();
+  }
+});

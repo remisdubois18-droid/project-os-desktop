@@ -5,7 +5,8 @@
  */
 import type { ReactNode } from 'react';
 import type { Item, MethodVersionRecord, Project } from '../../core/contracts/entities';
-import type { MethodDefinition } from '../../core/contracts/method';
+import type { MethodDefinition, StateCategory, ViewDef } from '../../core/contracts/method';
+import type { ViewTableOptions } from '../../core/domain/view-table';
 
 export interface WorkspaceSection {
   key: string;
@@ -83,6 +84,41 @@ export interface StudioInsert {
   render(ctx: StudioDraftContext): ReactNode;
 }
 
+/**
+ * Contexte d'une action de vue (P3-4 : export des vues, chantier L) : la vue, le projet et les options d'affichage
+ * courantes. La table exportée se calcule par la règle unique `viewTable` (`src/core/domain/view-table.ts`).
+ */
+export interface ViewActionContext {
+  project: ProjectContext;
+  view: ViewDef;
+  options: ViewTableOptions;
+}
+
+/** Action ajoutée par un module à la barre d'une vue de la méthode (ex. « Exporter »). */
+export interface ViewAction {
+  key: string;
+  order: number;
+  render(ctx: ViewActionContext): ReactNode;
+}
+
+/**
+ * Contexte d'un panneau de module dans l'écran d'une réunion (pré-câblage P3-3, D3-6 b ; enregistrement, chantier M) :
+ * la réunion affichée, la catégorie de son état et si son contenu est modifiable (réunion non annulée).
+ */
+export interface MeetingPanelContext {
+  project: ProjectContext;
+  meetingId: string;
+  category: StateCategory | null;
+  editable: boolean;
+}
+
+/** Panneau ajouté par un module sous l'en-tête d'une réunion (ex. enregistrement du micro, propositions d'IA). */
+export interface MeetingPanel {
+  key: string;
+  order: number;
+  render(ctx: MeetingPanelContext): ReactNode;
+}
+
 export interface FeatureModule {
   id: string;
   sections?: WorkspaceSection[];
@@ -90,4 +126,8 @@ export interface FeatureModule {
   cockpitCards?: CockpitCard[];
   /** Emplacements dans le brouillon de méthode du Studio (packs d'éléments, EC-39). */
   studioInserts?: StudioInsert[];
+  /** Actions dans la barre des vues de la méthode (export des vues, FMT-2). */
+  viewActions?: ViewAction[];
+  /** Panneaux dans l'écran d'une réunion (enregistrement, R-31). */
+  meetingPanels?: MeetingPanel[];
 }
