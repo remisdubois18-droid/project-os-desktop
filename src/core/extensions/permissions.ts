@@ -33,9 +33,17 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
   },
   {
     id: 'data.write',
-    label: 'Proposer des créations',
+    label: 'Proposer des écritures',
     description:
-      'Proposer la création d’objets dans la portée choisie (espace, projet ou type d’objet) ; chaque proposition attend la validation d’une personne. Aucune modification, transition ni suppression.',
+      'Proposer, dans la portée choisie, la création d’objets (espace, projet ou type d’objet) et la modification ou le changement d’état d’objets existants (aussi un objet précis) ; chaque proposition attend la validation d’une personne. Aucune suppression.',
+    available: true,
+    scoped: true,
+  },
+  {
+    id: 'data.apply',
+    label: 'Appliquer sans confirmation',
+    description:
+      'Appliquer, dans la portée choisie, les propositions de l’extension sans confirmation ligne à ligne (politique de l’espace), sous le compte qui l’a lancée ; jamais une décision arrivant dans un état terminé ni une opération sensible, toujours confirmées par une personne. Exige aussi « Proposer des écritures ».',
     available: true,
     scoped: true,
   },
@@ -103,8 +111,9 @@ export function grantText(g: { scopeText: string; hosts: readonly { origin: stri
 export const EFFECT_CAPABILITIES: ReadonlySet<string> = new Set(['proposals.create', 'network.fetch']);
 
 /**
- * Écritures refusées à une extension, avec un message clair (D2-8) : seule la proposition de création existe ; une
- * proposition de modification demanderait d'abord un pré-câblage du noyau.
+ * Écritures directes refusées à une extension, avec un message clair (D2-8) : une extension écrit seulement par des
+ * propositions du noyau (création, modification, changement d'état ; P3-6), validées par une personne ou appliquées
+ * par une politique accordée (`data.apply`) ; jamais de suppression.
  */
 export const REFUSED_WRITE_CAPABILITIES: ReadonlySet<string> = new Set([
   'items.create',
@@ -124,7 +133,7 @@ export const REFUSED_WRITE_CAPABILITIES: ReadonlySet<string> = new Set([
 ]);
 
 export const REFUSED_WRITE_MESSAGE =
-  'Une extension ne peut que proposer la création d’un objet (proposals.create), validée ensuite par une personne : modification, transition et suppression sont refusées.';
+  'Une extension n’écrit que par des propositions (proposals.create : création, modification avec kind « update », changement d’état avec kind « transition »), validées par une personne ou appliquées par une politique accordée : écriture directe et suppression refusées.';
 
 /** Permissions sans portée de données : l'accord porte sur tout l'espace (`{ kind: 'workspace' }`). */
 export function isUnscopedPermission(id: string): boolean {

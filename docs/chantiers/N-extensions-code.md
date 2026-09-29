@@ -679,40 +679,39 @@ reprises telles quelles** ; hypothèses techniques réversibles pour le reste.
   lecture suivante (le projet illisible ne rend plus rien) ; le panneau de l'accueil n'est soumis qu'à la règle de la
   méthode `extensions.panels` (N-8).
 
-### ADR-N9 — Écritures autres que la création (point 4, mission 3) — besoins pour P3-6 ; implémentation en attente
+### ADR-N9 — Écritures autres que la création (point 4, mission 3) — implémentée sur le contrat P3-6
 
-Proposition (hypothèse réversible) pour le pré-câblage P3-6 de la coordination ; aucune implémentation avant P3-6 revu et
-l'adoption de la liste commune par M (D3-4).
+Pré-câblage P3-6 de la coordination (revue `revues/2026-09-29-precablage-P3-6.md`, levée sous réserves) ; écarts avec la
+première version de cette ADR adoptés tels quels (titre et champs sous `payload` ; valeurs attendues et état de départ
+lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techniques réversibles pour le reste.
 
-- **Proposition de modification** : `{ kind: 'update', itemId, baseRev, title?, fields? }` : objet visé ; champs et titre
-  modifiés **seulement** (les autres ne sont pas touchés) ; **valeurs attendues avant modification** pour chaque champ
-  modifié (`before: { title?, fields? }`, lues par le courtier au moment de la proposition) et révision de base
-  (`baseRev`).
-- **Proposition de transition** : `{ kind: 'transition', itemId, baseRev, to }` (état visé du workflow de l'objet) ;
-  l'état de départ attendu est enregistré (`fromState`).
-- **Objet changé depuis la proposition** : **refus à l'acceptation** si la révision ou une valeur attendue a changé
-  (aucune fusion automatique) ; la proposition devient « périmée » avec l'écart affiché ; l'extension peut en créer une
-  nouvelle (jamais d'écrasement silencieux).
-- **Contrôles à l'acceptation** : ceux du noyau pour une écriture ordinaire par la personne qui valide : règles du
-  workflow (transition permise, conditions), champs obligatoires, projet en écriture (non clos), contrôle d'accès de K
-  sur le compte qui valide ; une acceptation refusée laisse la proposition ouverte avec le motif.
-- **Méthode appelée par le courtier** : `proposals.create` **étendu** par un `kind` (`create` par défaut, `update`,
-  `transition`) plutôt qu'une méthode nouvelle (un seul point de contrôle, historique commun) ; le courtier fixe
-  toujours `sourceKind: 'extension'`, `sourceId: null` et l'extrait (extension, version, exécution) ; portée de l'accord
-  `data.write` étendue aux portées « objet » pour `update` et `transition` (jamais pour `create`).
-- **Affichage pour la personne qui valide** : avant et après pour chaque champ modifié (et le titre) ; état de départ et
-  état visé pour une transition ; mention « proposée par l'extension « nom » » ; écart signalé si l'objet a changé.
-- **Application par politique** (RC-01, RC-04) : une politique de l'espace peut autoriser l'application **sans
-  confirmation ligne à ligne** des propositions d'une extension (accord explicite distinct de `data.write`), **sauf** les
-  opérations des catégories de la liste commune (`src/core/contracts/sensitive-operations.ts`), toujours confirmées :
-  correspondance de N (dans ses fichiers) : suppression ou archivage → `deletion` (jamais proposée par une extension
-  aujourd'hui) ; transition vers un état terminé → `terminal_state_decision` ; écrasement d'une valeur modifiée des deux
-  côtés → `overwrite_both_sides` (cas de l'objet changé : refus de toute façon) ; `scope_changed` si la portée de
-  l'accord a changé depuis la politique. Test d'équivalence sur la liste commune (aucune recopie des identifiants ni des
-  libellés). Aucune IA dans ce régime.
-- **Demande P3-6** : champs ci-dessus dans le contrat des propositions et dans les services du noyau (`kind`, `baseRev`,
-  valeurs attendues, `fromState`, état « périmée »), écran de validation avant et après ; N implémente ensuite le
-  courtier, l'accord, la politique et les tests (plan de sécurité §4).
+- **Capacité** : `proposals.create` du courtier, union `create` (défaut) | `update` { itemId, baseRev, title?, fields? }
+  | `transition` { itemId, baseRev, to } ; `excerpt` facultatif ; tout autre champ refusé (`malformed`). `items.get` et
+  `items.list` rendent `rev` (révision lue). Le courtier convertit vers le contrat du noyau (`payload`).
+- **Portée** : `data.write` décide avant tout appel ; pour `update` et `transition`, l'objet visé est lu en base
+  (`peekItem`) et doit être couvert (`scopeCovers` avec l'objet) ; absent ou hors accord : réponse unique `unavailable`,
+  aucun appel au noyau. Une portée « objet » est désormais permise pour `data.write` : elle ne couvre que la
+  modification ou le changement d'état de cet objet, jamais une création.
+- **Opération de service** : chaque proposition est créée dans `session.runServiceOperation({ kind: 'extension',
+  operationId: <exécution>, accountId, accountName, label: 'Extension « nom » version' })` : source lisible
+  `Proposal.sourceLabel` écrite par le courtier, jamais par le code ; `sourceKind: 'extension'`, `sourceId: null`,
+  extrait préfixé. Refus du noyau (`CONFLICT` révision périmée, `VALIDATION` transition inexistante, rien de changé,
+  champ calculé, `FORBIDDEN` projet clos) : réponse unique au code, texte exact au journal.
+- **Application par politique** (RC-01, RC-04) : permission nouvelle **`data.apply`** « Appliquer sans confirmation »
+  (portée comme `data.write`, accord explicite distinct, plafond, règles d'identité). Après chaque proposition, si un
+  accord `data.apply` en vigueur couvre l'objet visé, que la version exécutée demande `data.apply`, que `data.write` le
+  couvre aussi et qu'aucune catégorie confirmée ne s'applique (`src/core/extensions/sensitive.ts`), le courtier appelle
+  `session.proposals.applyByPolicy({ id, policyRef: 'extension:<id>:accord:<accord>' })` dans la même opération ; refus
+  du noyau (état terminé, commentaire exigé, décision d'accès) : la proposition **reste en attente** pour une personne,
+  motif rendu au code (`pendingReason`). Jamais `proposals.accept` ni `proposals.reject` (refusés : `write_refused`).
+- **Correspondance avec la liste commune** (`sensitive.ts`, test d'équivalence) : suppression → `deletion` (jamais
+  proposée) ; transition vers un état terminé → `terminal_state_decision` (le noyau le décide) ; `overwrite_both_sides`
+  impossible (révision de base) ; catégories confirmées : minimum de RC-04 et `scope_changed`.
+- **Validation humaine** : onglet « Suivi › Propositions » (noyau) ; aucun écran de validation dans le module.
+- **Limites** : en mode équipe, la règle d'accès de `proposals.create` pour une modification ou une transition reste à
+  préciser par K (P36-1) ; en attendant, un compte limité peut être refusé par K (réponse unique au code). Le parcours
+  dans l'hôte isolé réel n'a pas d'essai propre pour `update`/`transition` (logique du courtier indépendante de l'hôte ;
+  l'essai X3 de l'hôte réel couvre `proposals.create`).
 
 ## Journal
 
@@ -735,6 +734,9 @@ l'adoption de la liste commune par M (D3-4).
   extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
+
+### 2026-09-29T11:53Z — point 4 fait
+- Fait et vérifié : voir « Mission 3 — point 4 — compte rendu » en fin de fiche.
 
 ### 2026-09-29T11:35Z — LIV-20260929-1135-N reçu (P3-6 pré-câblé, point 4 débloqué)
 - Message reçu ; `origin/claude/cool-curie-c6snmd` = `1637dce` fusionnée. À faire : point 4 (propositions de modification
@@ -1494,6 +1496,42 @@ admet `panel`.
 
 ### En attente
 - Point 4 : P3-6 (d'après l'ADR-N9) et adoption de la liste commune par M. Point 5 : inscription d'un poste par K.
+
+### Questions ouvertes
+- N-8 : `en attente d'une réponse`.
+
+## Mission 3 — point 4 — compte rendu (LIV-20260929-1135-N) — 2026-09-29T11:53Z
+
+Base : `1637dce` fusionnée. Aucune dépendance, aucune migration nouvelle ; ni `main.ts`, ni `src/preload/**`, ni fichier
+du noyau ou d'un autre responsable modifié (contrat P3-6 utilisé tel quel).
+
+### Fait
+- Propositions de modification et de changement d'état par le courtier (ADR-N9) ; `rev` exposée ; portée « objet »
+  permise pour `data.write` ; opération de service de l'exécution (source lisible) ; application par politique
+  (`data.apply`) hors catégories sensibles, dans l'opération ; correspondance `sensitive.ts` avec test d'équivalence ;
+  catalogue (« Proposer des écritures », « Appliquer sans confirmation ») ; message des écritures directes refusées.
+- Interface : portée « objet » proposée pour `data.write` ; e2e X3 adapté (libellé, portée « objet » présente).
+
+### Vérifié
+- `tests/integration/extensions-writes.test.ts` (9 essais) : proposition de modification et de transition en attente,
+  source lisible, acceptée par une personne ; hors accord, autre projet, autre type, objet absent : réponse unique, aucun
+  appel au noyau ; valeurs attendues fournies par le code refusées ; suppression et `proposals.accept` refusés ;
+  révision périmée, transition inexistante, rien de changé : refusés ; politique : appliquée dans sa portée (mode
+  `policy`, référence), en attente hors portée, transition vers un état terminé et transition à commentaire exigé
+  laissées en attente, `data.apply` retiré ou `data.write` absent : rien appliqué ; révocation pendant l'exécution :
+  arrêtée, appel suivant refusé ; épuisement : arrêtée ; désactivation : aucune exécution ; correspondance ⊆ liste
+  commune, minimum de RC-04 confirmé.
+- `tests/integration/extensions-x3.test.ts` adapté (message des écritures refusées, source lisible, portée « objet »).
+- `npm run verify` : **1679 tests réussis, 7 ignorés** (142 fichiers, 1 ignoré) ; **68 e2e réussis, 1 ignoré**.
+  `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : 2 réussis. `check-overlaps --chantier N` : 0 bloquant.
+
+### Limites
+- Précision d'accès de K pour les propositions de modification et de transition (P36-1) et pour les panneaux (N-8) :
+  en attente ; règle par défaut.
+- Aucun essai propre à `update`/`transition` dans l'hôte isolé réel.
+
+### En attente
+- Point 5 (accord propre au poste) : après l'inscription d'un poste par K.
 
 ### Questions ouvertes
 - N-8 : `en attente d'une réponse`.
