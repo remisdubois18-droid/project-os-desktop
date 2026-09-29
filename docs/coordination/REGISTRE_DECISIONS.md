@@ -1,6 +1,6 @@
 # Registre des décisions
 
-Mis à jour le 2026-09-27 (22:1xZ) par la coordination, après vos décisions du soir (rapports `reponses/REP-20260927-2150-*`, `-2200-R-03`, `-2203-R-02`, `-2203-R-03`, `-2206-*`), puis le 2026-09-28 (vers 06:30Z) après vos réponses du matin (rapports `reponses/REP-20260928-0615-*`), puis le 2026-09-28 (vers 09:4xZ) après vos réponses à R-22, R-24, R-25 et R-31 (rapports `reponses/REP-20260928-0934-*`), puis le 2026-09-29 (vers 07:3xZ) après votre décision de clôture des missions 2 de K, L, M, N (R-32, rapport `reponses/REP-20260929-0725-R-32.md`), puis le 2026-09-29 (vers 08:1xZ) après vos décisions R-33 (lancement des missions) et R-34 (transcription locale dans l'installateur final) (rapports `reponses/REP-20260929-0810-R-33.md`, `-R-34.md`), puis le 2026-09-29 (vers 12:0xZ) après votre précision de R-34 (poste Windows bureautique courant ; rapport `reponses/REP-20260929-1200-R-34.md`). Protocole, boîte de questions et historique des réponses :
+Mis à jour le 2026-09-27 (22:1xZ) par la coordination, après vos décisions du soir (rapports `reponses/REP-20260927-2150-*`, `-2200-R-03`, `-2203-R-02`, `-2203-R-03`, `-2206-*`), puis le 2026-09-28 (vers 06:30Z) après vos réponses du matin (rapports `reponses/REP-20260928-0615-*`), puis le 2026-09-28 (vers 09:4xZ) après vos réponses à R-22, R-24, R-25 et R-31 (rapports `reponses/REP-20260928-0934-*`), puis le 2026-09-29 (vers 07:3xZ) après votre décision de clôture des missions 2 de K, L, M, N (R-32, rapport `reponses/REP-20260929-0725-R-32.md`), puis le 2026-09-29 (vers 08:1xZ) après vos décisions R-33 (lancement des missions) et R-34 (transcription locale dans l'installateur final) (rapports `reponses/REP-20260929-0810-R-33.md`, `-R-34.md`), puis le 2026-09-29 (vers 12:0xZ) après votre précision de R-34 (poste Windows bureautique courant ; rapport `reponses/REP-20260929-1200-R-34.md`), puis le 2026-09-29 (vers 22:2xZ) après vos décisions R-35 (partage de l'audio et des transcriptions entre postes : choix de l'utilisateur), R-36 (extension qui écrit et accède au réseau : un avertissement suffit) et R-37 (nouvel installateur de recette) (rapports `reponses/REP-20260929-2215-R-35.md`, `-R-36.md`, `-R-37.md`). Protocole, boîte de questions et historique des réponses :
 `docs/coordination/README.md`, `QUESTIONS.md`, `reponses/`. **Aucune recommandation ci-dessous n'est une décision** : l'état d'un
 sujet ne devient « confirmé » que sur votre réponse explicite. États : **proposé** (recommandation en attente de
 votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant que vous n'avez pas répondu).
@@ -552,7 +552,45 @@ complet : `reponses/REP-20260929-0725-R-32.md`. Aucune fonction nouvelle n'est l
   `conception/EXTENSIONS_CODE.md` §3.1 — valeurs prudentes par défaut, réversibles). Les sorties d'IA restent des propositions validées (D-08).
 - **Document corrigé** : `CONTRACTS.md` §2 règle 5 et journal des contrats.
 
+### R-35 — Partage de l'audio et des transcriptions entre les postes d'une équipe — **confirmé** (« il faut laisser le choix à l'utilisateur »)
+- **Confirmé** : le partage entre postes n'est pas une règle fixée par le produit : c'est un **choix de l'utilisateur**
+  (EC-52).
+- **Modalités** (choix réversibles de la coordination, dans le cadre de R-31) : **non partagé par défaut** (la valeur
+  prudente de REP-20260929-1545-K-12 devient la valeur par défaut) ; choix **explicite, tracé et réversible** ; audio et
+  transcription choisis **séparément** ; une donnée partagée reste soumise à la **conservation** sur tous les postes et
+  au point (suppression propagée) ; arrêter le partage n'efface pas sans le dire les copies déjà reçues.
+- **Précision demandée** (non bloquante) : **qui choisit** — la personne qui enregistre, le responsable de l'espace, ou
+  les deux (réglage de l'espace qui autorise, puis choix à chaque enregistrement). En attendant, l'ADR commune de K et
+  M décrit les trois sans trancher.
+- **Travaux** : ADR commune K (réplication, ADR-K7) et M (réglage et écrans), revue, contrat de la coordination, code ;
+  l'audio dépend de la synchronisation des fichiers (lot C5) ; aucun partage avant intégration.
+  Rapport : `reponses/REP-20260929-2215-R-35.md`.
+
+### R-36 — Extension qui applique des écritures et accède au réseau — **confirmé** (un avertissement suffit)
+- **Confirmé** : la combinaison `data.apply` + `network.hosts` **n'est pas interdite** ; l'utilisateur est **averti**
+  (EC-53). D-08 inchangée : une extension qui déclare relayer une sortie d'IA n'obtient jamais `data.apply`.
+- **Mise en œuvre** (choix réversible de la coordination, pour suivre « averti lors de l'écriture ») : avertissement à
+  l'accord (en place) **et** au moment des écritures : compte rendu visible de chaque exécution qui a appliqué des
+  écritures sans confirmation (nombre, objets, lien vers l'historique), avec rappel quand l'extension accède aussi au
+  réseau ; rien n'est bloqué. Travaux : N. Votre réponse était formulée comme une question (« c'est bon je pense ? ») :
+  elle est consignée comme un accord ; dites-le si vous l'entendiez autrement.
+  Rapport : `reponses/REP-20260929-2215-R-36.md`.
+
+### R-37 — Nouvel installateur de recette Windows — **confirmé**
+- **Confirmé** : la coordination construit un **nouvel installateur Windows** pour votre recette **une fois les
+  chantiers en cours finalisés**, et vous le remet avec la recette à jour (`docs/VERIFICATION_WINDOWS.md`).
+- **Interprétation** (à corriger si vous l'entendez autrement) : « finalisés » = les relances poussées le 2026-09-29
+  entre 16:11Z et 17:08Z revues, intégrées, `npm run verify` vert sur l'assemblage ; R-35, R-36 et la trousse R-34
+  suivent dans une version ultérieure.
+- **Rappels** : installateur **non signé** (aucun achat de certificat, R-24), nom provisoire, ni diffusion ni
+  déploiement payant (R-33) ; moteur de transcription locale non inclus (R-34 : après votre choix).
+  Rapport : `reponses/REP-20260929-2215-R-37.md`.
+
 ## Questions de suivi ouvertes (à préciser par vous)
+
+État au 2026-09-29 (vers 22:2xZ) : **une précision non bloquante** demandée : **R-35, qui choisit** le partage de
+l'audio et des transcriptions (la personne qui enregistre, le responsable de l'espace, ou les deux). Rien n'est
+partagé d'ici là (valeur par défaut).
 
 État au 2026-09-28 (vers 09:4xZ) : **aucune question de suivi ouverte**. R-22, R-24, R-25 et R-31 ont été
 répondues vers 09:34Z (section « Réponses du propriétaire du 2026-09-28, vers 09:34Z ») ; R-23 est ainsi entièrement
