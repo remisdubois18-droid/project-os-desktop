@@ -354,7 +354,7 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination (avec N pour les points 2 et 4)
 - Pris en charge par : aucune
-- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit (ce compte rendu) — 2026-09-29
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit d796b4f — 2026-09-29
 - Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
 - Question exacte : « Retenez-vous, pour P3-1, P3-2 et N, les propositions de l'ADR-K6 : (a) état initial par l'archive de sauvegarde et backend embarqué dans le point ; (b) coffre illisible = poste non inscrit, file conservée non envoyée, réinscription avec nouveau nœud, accords propres au poste non appliqués sans repli ; (c) méthode `sync.node` toujours permise ; (d) exécution planifiée sous le compte qui a planifié ; (e) les demandes précises du point 5 (type `CapturedCall`, crochet dans la transaction de l'appel de premier niveau avec profondeur d'appel, déclarations par module, rejeu et identifiants imposés, `authorizeWrite` avec `dryRun` et décision simulable) ? »
 - Contexte : LIV-20260929-0850-K, partie C ; D3-1, D3-2, D3-3 ; A3-K-4, A3L-3, A3L-4, A3L-8, A3L-9. Fait du code : `app.call` et `invoke` ne distinguent pas un appel imbriqué (`backend-app.ts:112-120`) ; la capture « une seule fois par appel de premier niveau » exige un contexte d'appel dans le dispatcher (fichier de la coordination).
@@ -1433,3 +1433,45 @@ nouvelle.
   seulement). Fusion de `origin/claude/cool-curie-c6snmd` (`adc8c5c`).
 - À faire maintenant : point 5 (suites de la mission 2), point 6 (précisions d'accès des méthodes neuves), ADR
   préparatoire et demandes précises pour P3-1 et P3-2. Points 1 à 4 : après P3-1 et P3-2 revus.
+
+### 2026-09-29T09:00Z — Mission 3, parties sans pré-câblage faites — commit `d796b4f`
+
+## Mission 3, parties sans pré-câblage (LIV-20260929-0850-K) — compte rendu — 2026-09-29
+
+**UC couverts** : UC-36 (suites d'affichage et de limites), UC-42 (point, préparation de C3). Aucune capture ni
+réplication (après P3-1 et P3-2).
+
+**A. Point 5 (suites de la mission 2)** :
+- **M2R2-K-6** (fait) : `access.effective` rend `consequences` (contrat `access.ts`), propres au compte, sans nom de
+  projet : aucun projet dans la liste (refus « (projet non visible) », y compris là où il a des droits) ; N projets où il
+  a des droits sans les voir ; permissions limitées à un objet ou à un type → extraction des actions refusée ; compte
+  désactivé. Écran « Membres et rôles » : bloc « Conséquences pour ce compte » au-dessus de l'aperçu ; deux règles
+  générales ajoutées (liste des projets et refus ; enregistrements et extraction).
+- **R2-K-3** : formes `\\localhost\C$\…`, `\\127.0.0.1\c$\…`, `\\?\C:\…`, lecteur substitué, `..` : essayées par
+  `path.win32` (même calcul que `relativeWithin`, sans résolution des liens) puis par la résolution de cible de K :
+  vues hors de l'espace → ouverture refusée (prudent), examen accordé par une lecture sur n'importe quelle portée
+  (limite écrite) ; casse et `/` : dans l'espace. Casse sous macOS : **limite écrite** (non essayé).
+- **M2R4-M-6** : **écrit comme limite** (ADR-K1) : même personne, même poste.
+- **M2R7-K-1** : **refusé** : entre crochets, seule une adresse IPv6 littérale ; `[0]`, `[127.0.0.1]`,
+  `[localhost]` refusés avant l'écoute (sortie 2) ; `[::]` sous TLS reste « toutes les interfaces IPv6 », comme `::`.
+- **M2R7-K-2** : ligne M2R2-K-4 déplacée hors des « Points ouverts » ; limite macOS précisée.
+- M2R7-K-3 (information) : sorties séparées aussi pour le refus de l'adresse liée et pour `LISTENING`.
+
+**B. Point 6** : aucune méthode neuve dans l'assemblage `adc8c5c` (247 méthodes, 0 sous la règle par défaut ;
+`packs` pré-câblé vide). `documents.exportView` (L) n'est pas encore au contrat : précision (lecture, portée
+projet) à ajouter dès ses paramètres connus ; règle par défaut prudente en attendant.
+
+**C. ADR-K6** (proposée) : état initial par l'archive de sauvegarde et backend embarqué dans le point ; coffre
+illisible ; `sync.node` (toujours permise) ; exécution planifiée sous le compte qui a planifié ; demandes précises pour
+P3-1 (`CapturedCall`, crochet dans la transaction de l'appel de premier niveau avec profondeur d'appel, déclarations par
+module, rejeu, identifiants imposés, tests) et P3-2 (`authorizeWrite`, `dryRun`, décision simulable). Demande **K-11**.
+
+**Vérifié** : `npm run verify` vert après fusion de `adc8c5c` : vitest **1498 réussis**, 4 ignorés (130 fichiers) ;
+Playwright **63 réussis**, 1 ignoré, dont `access-consequences.spec.ts` (compte en écriture seule : conséquence
+affichée). Tests ajoutés : `access-mission3.test.ts`, `access-paths-win32.test.ts`, `access-consequences.spec.ts` ;
+`sync-point.test.ts` et `sync-review-m2r2.test.ts` étendus.
+
+**Limites** : Windows et macOS non vérifiés (chemins essayés par `path.win32` seulement) ; aucune migration nouvelle ;
+aucune dépendance nouvelle.
+
+**Questions** : K-11 (en attente d'une réponse).
