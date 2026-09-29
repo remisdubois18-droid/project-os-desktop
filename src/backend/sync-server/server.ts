@@ -18,6 +18,8 @@ import { createServer as createHttpsServer } from 'node:https';
 import { isIP } from 'node:net';
 import { classifyAddress } from '../../core/extensions/addresses';
 import { isLoopbackHost } from '../../core/providers/endpoint';
+import { PosError } from '../../core/contracts/errors';
+import type { AuthorityAccount, SyncAuthority } from './authority';
 import { SYNC_PROTOCOL } from '../../core/sync';
 
 export { SYNC_PROTOCOL };
@@ -36,6 +38,13 @@ export interface SyncServerOptions {
   failedAuthWindowMs?: number;
   /** Horloge (tests). */
   now?: () => number;
+  /**
+   * Autorité (mission 3, C3) : backend embarqué qui inscrit, fournit l'état initial, rejoue et distribue les opérations.
+   * Sans autorité : squelette (protocole et heure seulement).
+   */
+  authority?: SyncAuthority;
+  /** Taille maximale du corps d'un envoi d'opérations (défaut : 8 Mio). */
+  maxOpsBodyBytes?: number;
 }
 
 export class SyncServerConfigError extends Error {}
@@ -53,7 +62,7 @@ export function checkServerOptions(opts: SyncServerOptions): void {
   // Hôte vide ou crochets mal formés, avec ou sans TLS (M2R6-K-1) : refus lisible avant l'écoute.
   const bound = listenHost(host, !!opts.tls);
   if (bound.trim() === '' || /[[\]]/.test(bound)) {
-    throw new SyncServerConfigError(`Écoute sur « ${host} » refusée : hôte vide ou crochets mal formés (écrivez par exemple 127.0.0.1, ::1 ou [::1]).`);
+    throw new SyncServerConfigError(`Écoute sur « ${host} » refusée : hôte vide ou crochets mal formés (entre crochets, seule une adresse IPv6 : écrivez par exemple 127.0.0.1, ::1 ou [::1]).`);
   }
   if (!isLoopbackHost(host) && !opts.tls) {
     throw new SyncServerConfigError(`Écoute sur « ${host} » sans HTTPS refusée : hors de la boucle locale, fournissez un certificat et une clé (la liaison n’est jamais en clair).`);
@@ -84,13 +93,16 @@ export function checkBoundAddress(address: string, tls: boolean): string | null 
 /**
  * Adresse d'écoute (décision M2R3-K-3) : sans TLS, `localhost` n'est jamais résolu, le point écoute sur `127.0.0.1`,
  * l'adresse que le poste contacte (`plainLocalhostTarget`) ; une adresse IPv6 entre crochets (`[::1]`) est ramenée à
- * sa forme littérale (`::1`, M2R4-K-2 ; aussi sous TLS, M2R5-K-2). Toute autre valeur est rendue telle quelle.
+ * sa forme littérale (`::1`, M2R4-K-2 ; aussi sous TLS, M2R5-K-2) ; entre crochets, seule une adresse IPv6 est admise
+ * (`[0]`, `[127.0.0.1]`, `[localhost]` refusés, M2R7-K-1). Toute autre valeur est rendue telle quelle.
  */
 export function listenHost(host: string, tls: boolean): string {
   if (!tls && host.toLowerCase() === 'localhost') return '127.0.0.1';
   // Crochets retirés avec ou sans TLS (M2R5-K-2) : `listen` attend la forme littérale d'une adresse IPv6.
-  // Contenu vide (`[]`) jamais retiré (M2R6-K-1) : un hôte vide ferait écouter sur toutes les interfaces.
-  return host.length > 2 && host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
+  // Crochets retirés seulement autour d'une adresse IPv6 littérale : `[]` (M2R6-K-1) ou `[0]` (M2R7-K-1, sinon toutes
+  // les interfaces) restent tels quels et sont refusés par `checkServerOptions`.
+  const inner = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : null;
+  return inner !== null && isIP(inner) === 6 ? inner : host;
 }
 
 /** Limiteur purgé (revue M2-K-10) : ne garde que les adresses qui ont des échecs dans la fenêtre. */
@@ -102,11 +114,27 @@ export function pruneFailures(failures: Map<string, number[]>, now: number, wind
   }
 }
 
+type RouteName = 'register' | 'push' | 'pull' | 'snapshot' | 'issueToken' | 'revokeToken';
+const ROUTES: { path: string; method: 'GET' | 'POST'; name: RouteName; who: 'account' | 'bootstrap' }[] = [
+  { path: '/v1/register', method: 'POST', name: 'register', who: 'account' },
+  { path: '/v1/ops', method: 'POST', name: 'push', who: 'account' },
+  { path: '/v1/ops', method: 'GET', name: 'pull', who: 'account' },
+  { path: '/v1/snapshot', method: 'GET', name: 'snapshot', who: 'account' },
+  { path: '/v1/tokens', method: 'POST', name: 'issueToken', who: 'bootstrap' },
+  { path: '/v1/tokens/revoke', method: 'POST', name: 'revokeToken', who: 'bootstrap' },
+];
+
+/** Route du protocole (méthode exacte si elle existe, sinon la première du chemin, pour répondre 405). */
+function routeOf(method: string, path: string): (typeof ROUTES)[number] | null {
+  return ROUTES.find((r) => r.path === path && r.method === method) ?? ROUTES.find((r) => r.path === path) ?? null;
+}
+
 /** Crée le serveur (non démarré) du point de synchronisation. */
 export function createSyncServer(opts: SyncServerOptions): Server {
   checkServerOptions(opts);
   const expected = digest(opts.token);
   const maxBody = opts.maxBodyBytes ?? 64 * 1024;
+  const maxOpsBody = opts.maxOpsBodyBytes ?? 8 * 1024 * 1024;
   const maxFailed = opts.maxFailedAuth ?? 5;
   const windowMs = opts.failedAuthWindowMs ?? 60_000;
   const now = opts.now ?? (() => Date.now());
@@ -131,30 +159,85 @@ export function createSyncServer(opts: SyncServerOptions): Server {
       send(res, 401, { error: 'unauthenticated', message: 'Jeton du point exigé.' });
       return;
     }
-    if (!timingSafeEqual(digest(m[1]!), expected)) {
+    // Jeton d'amorçage (premier administrateur) ou jeton d'un compte émis par le point (mission 3).
+    const bootstrap = timingSafeEqual(digest(m[1]!), expected);
+    const account: AuthorityAccount | null = bootstrap ? null : (opts.authority?.accountOfToken(m[1]!) ?? null);
+    if (!bootstrap && !account) {
       fail();
       send(res, 403, { error: 'forbidden', message: 'Jeton refusé.' });
       return;
     }
+    const [path, query] = (req.url ?? '/').split('?') as [string, string | undefined];
+    const limit = path === '/v1/ops' ? maxOpsBody : maxBody;
+    const chunks: Buffer[] = [];
     let size = 0;
     let tooLarge = false;
     req.on('data', (chunk: Buffer) => {
       size += chunk.length;
-      if (size > maxBody && !tooLarge) {
+      if (size > limit && !tooLarge) {
         tooLarge = true;
-        send(res, 413, { error: 'too_large', message: `Requête trop volumineuse (limite : ${maxBody} octets).` });
+        send(res, 413, { error: 'too_large', message: `Requête trop volumineuse (limite : ${limit} octets).` });
         req.destroy();
       }
+      if (!tooLarge) chunks.push(chunk);
     });
     req.on('end', () => {
       if (tooLarge) return;
-      const path = (req.url ?? '/').split('?')[0];
       if (path === '/v1/health') {
         if (req.method !== 'GET') return send(res, 405, { error: 'method', message: 'Méthode non permise.' });
-        // Aucune donnée métier : protocole, état du point (conçu) et heure du point (horodatage logique, ADR-K3).
-        return send(res, 200, { protocol: SYNC_PROTOCOL, state: 'designed', time: now() });
+        // Aucune donnée métier : protocole, état du point et heure du point (horodatage logique, ADR-K3).
+        return send(res, 200, { protocol: SYNC_PROTOCOL, state: opts.authority ? 'simulated' : 'designed', time: now() });
       }
-      send(res, 404, { error: 'not_found', message: 'Point de synchronisation : seul le protocole est exposé.' });
+      const a = opts.authority;
+      const route = a ? routeOf(req.method ?? 'GET', path) : null;
+      if (!a || !route) return send(res, 404, { error: 'not_found', message: 'Point de synchronisation : seul le protocole est exposé.' });
+      if (route.method !== req.method) return send(res, 405, { error: 'method', message: 'Méthode non permise.' });
+      // Jetons : premier administrateur (jeton d'amorçage) seulement ; opérations et état : jeton d'un compte seulement.
+      if (route.who === 'bootstrap' ? !bootstrap : !account) {
+        return send(res, 403, { error: 'forbidden', message: route.who === 'bootstrap' ? 'Réservé au premier administrateur (jeton d’amorçage du point).' : 'Jeton d’un compte exigé.' });
+      }
+      let body: unknown = undefined;
+      if (req.method === 'POST') {
+        try {
+          body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
+        } catch {
+          return send(res, 400, { error: 'invalid', message: 'Corps illisible (JSON attendu).' });
+        }
+      }
+      const reply = (p: Promise<unknown>) =>
+        p.then(
+          (data) => send(res, 200, data as Record<string, unknown>),
+          (e: unknown) => {
+            // Jamais de pile ni de détail interne : code et message seulement.
+            if (PosError.is(e)) return send(res, e.code === 'FORBIDDEN' ? 403 : e.code === 'NOT_FOUND' ? 404 : 400, { error: e.code, message: e.message });
+            if (e && typeof e === 'object' && 'issues' in e) return send(res, 400, { error: 'VALIDATION', message: 'Requête invalide.' });
+            console.error('[point] erreur', e instanceof Error ? e.message : String(e));
+            send(res, 500, { error: 'INTERNAL', message: 'Erreur du point.' });
+          },
+        );
+      switch (route.name) {
+        case 'register':
+          return void reply(a.register(account!));
+        case 'push':
+          return void reply(a.push(account!, body));
+        case 'pull': {
+          const after = Number(new URLSearchParams(query ?? '').get('after') ?? '0');
+          if (!Number.isInteger(after) || after < 0) return send(res, 400, { error: 'VALIDATION', message: 'Paramètre « after » invalide.' });
+          return void reply(a.pull(after));
+        }
+        case 'snapshot':
+          return void a.snapshot().then(
+            ({ bytes, seq }) => {
+              res.writeHead(200, { 'content-type': 'application/zip', 'cache-control': 'no-store', 'content-length': bytes.length, 'x-pos-sync-seq': String(seq) });
+              res.end(bytes);
+            },
+            (e: unknown) => send(res, 500, { error: 'INTERNAL', message: PosError.is(e) ? e.message : 'État du point indisponible.' }),
+          );
+        case 'issueToken':
+          return void reply(a.issueToken(body));
+        case 'revokeToken':
+          return void reply(a.revokeToken(body));
+      }
     });
   };
   return opts.tls ? createHttpsServer({ cert: opts.tls.cert, key: opts.tls.key }, handler) : createHttpServer(handler);
