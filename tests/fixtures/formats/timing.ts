@@ -1,29 +1,44 @@
 /**
  * Bornes de temps des essais de robustesse, relatives à la vitesse de la machine mesurée dans le même passage (relance 2
- * de la mission 3, R1-L-2) : un travail de référence fixe (analyse d'un XML de 20 000 éléments, après échauffement,
- * médiane de cinq mesures) est chronométré au moment de l'assertion ; la borne nominale (établie sur une machine au
- * repos) est multipliée par le ralentissement constaté, jamais réduite. Une machine chargée allonge la référence
- * comme le travail mesuré : la preuve (refus avant l'analyse, en temps borné) reste la même.
+ * de la mission 3, R1-L-2 ; relance 3, LL3-2 et LL3-3). Travail de référence **indépendant du produit** (boucle de calcul
+ * d'une empreinte FNV-1a, sans analyse XML ni code sous test : une régression du produit ne peut pas agrandir la borne
+ * censée la détecter), après échauffement, médiane de cinq mesures. La référence est mesurée **avant** le travail (au
+ * chargement du fichier d'essai, puis à chaque assertion précédente) et **après** (à l'assertion) : le maximum est gardé,
+ * pour qu'une charge retombée entre le travail et l'assertion ne sous-estime pas le ralentissement. La borne nominale
+ * (établie sur une machine au repos) est multipliée par ce ralentissement, jamais réduite.
  */
-import { parseXml } from '../../../src/core/documents/xml';
 
 /** Durée nominale du travail de référence sur une machine au repos (millisecondes). */
-const NOMINAL_MS = 15;
-const REFERENCE_XML = `<a>${'<b x="1">texte</b>'.repeat(20_000)}</a>`;
+const NOMINAL_MS = 14;
+
+function work(): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < 10_000_000; i++) {
+    h ^= i & 0xff;
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h;
+}
 
 /** Durée actuelle du travail de référence (médiane de cinq mesures après échauffement). */
 export function referenceMs(): number {
-  for (let k = 0; k < 3; k++) parseXml(REFERENCE_XML);
+  for (let k = 0; k < 2; k++) work();
   const runs: number[] = [];
   for (let k = 0; k < 5; k++) {
     const t0 = performance.now();
-    parseXml(REFERENCE_XML);
+    work();
     runs.push(performance.now() - t0);
   }
   return runs.sort((a, b) => a - b)[2]!;
 }
 
-/** Borne nominale ajustée au ralentissement de la machine, mesuré maintenant (facteur au moins 1). */
+/** Dernière référence mesurée avant le travail en cours (chargement du fichier, puis assertion précédente). */
+let before = referenceMs();
+
+/** Borne nominale ajustée au ralentissement de la machine : maximum des références avant et après le travail (facteur au moins 1). */
 export function scaledBound(nominalMs: number): number {
-  return nominalMs * Math.max(1, referenceMs() / NOMINAL_MS);
+  const after = referenceMs();
+  const factor = Math.max(1, Math.max(before, after) / NOMINAL_MS);
+  before = after;
+  return nominalMs * factor;
 }

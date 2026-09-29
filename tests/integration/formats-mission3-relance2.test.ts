@@ -111,3 +111,24 @@ describe('R1-L-10 : modèle .docm sans type à macros importé sous l’ancienne
     expect(await app.call('documents.list', { projectId })).toEqual([]);
   });
 });
+
+describe('LL3-1 (relance 3) : la borne des cellules est appliquée par l’API', () => {
+  it('borne abaissée pour l’essai : export refusé par documents.exportView, rien d’écrit ; borne rétablie', async () => {
+    const { exportViewLimits, MAX_EXPORT_CELLS } = await import('../../src/backend/modules/documents/export-view');
+    await app.call('items.create', { projectId, typeKey: 'action', title: 'A', fields: {} });
+    await app.call('items.create', { projectId, typeKey: 'action', title: 'B', fields: {} });
+    const target = join(env.root, 'borne.csv');
+    exportViewLimits.maxCells = 8;
+    try {
+      // 2 lignes + en-tête, 3 colonnes : 9 cellules, au-delà de 8.
+      await expect(app.call('documents.exportView', { projectId, viewKey: 'piege', format: 'csv', targetPath: target })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Export impossible : la vue compte 9 cellules/u) });
+      expect(existsSync(target)).toBe(false);
+      exportViewLimits.maxCells = 9;
+      await app.call('documents.exportView', { projectId, viewKey: 'piege', format: 'csv', targetPath: target });
+      expect(existsSync(target)).toBe(true);
+    } finally {
+      exportViewLimits.maxCells = MAX_EXPORT_CELLS;
+    }
+  });
+});
+
