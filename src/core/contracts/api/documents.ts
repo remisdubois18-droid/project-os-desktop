@@ -100,6 +100,10 @@ export interface BindingIssue {
 export const TEMPLATE_FORMATS = ['docx', 'odt', 'ods', 'odp', 'xlsx', 'pptx', 'fodt', 'fods', 'fodp', 'docm', 'xlsm', 'pptm'] as const;
 export type TemplateFormat = (typeof TEMPLATE_FORMATS)[number];
 
+/** Formats de l'export d'une vue de la méthode (mission 3 de L, point 4). */
+export const VIEW_EXPORT_FORMATS = ['xlsx', 'ods', 'csv'] as const;
+export type ViewExportFormat = (typeof VIEW_EXPORT_FORMATS)[number];
+
 /** Emplacement détecté dans un fichier modèle. */
 /**
  * Remarque non bloquante d'une inspection, avec un code stable pour qu'un appelant écarte ce qu'il couvre déjà
@@ -465,6 +469,26 @@ export const documentsParams = {
    * écriture dans l'espace ; un fichier existant n'est jamais remplacé.
    */
   'documents.exportTemplateFile': z.strictObject({ versionId: idSchema, targetPath: pathParam, anonymize: z.boolean().optional() }),
+  /**
+   * Export d'une vue de la méthode (mission 3 de L, point 4 ; UC-16, fin de FMT-2) : colonnes et lignes **telles
+   * qu'affichées** (table calculée par le noyau, `core/domain/view-table.ts`, avec les options de l'écran), écrites en
+   * `.xlsx`, `.ods` ou `.csv` à l'emplacement choisi. Chaque valeur est écrite comme du texte : une valeur qui commence
+   * par `=`, `+`, `-` ou `@` n'est jamais une formule (préfixe « ' » en CSV). Hors de l'espace ; un fichier existant
+   * n'est jamais remplacé. Portée : les vues de la méthode (les registres propres des modules sont hors mission).
+   */
+  'documents.exportView': z.strictObject({
+    projectId: idSchema,
+    viewKey: z.string().min(1).max(120),
+    format: z.enum(VIEW_EXPORT_FORMATS),
+    targetPath: pathParam,
+    options: z
+      .strictObject({
+        query: z.string().max(500),
+        hideClosed: z.boolean(),
+        sort: z.strictObject({ key: z.string().min(1).max(200), dir: z.union([z.literal(1), z.literal(-1)]) }),
+      })
+      .optional(),
+  }),
   /** Bibliothèque générique fournie : modèles anonymes, sans appartenance, avec aperçu. */
   'documents.library': z.strictObject({}).optional(),
   /**
@@ -578,6 +602,8 @@ export interface DocumentsResults {
   'documents.reviewTemplate': ContentReview;
   /** `removed` : métadonnées retirées par l'anonymisation ; `sha256` : empreinte du fichier écrit. */
   'documents.exportTemplateFile': { path: string; removed: string[]; sha256: string };
+  /** Fichier écrit, nombre de colonnes et de lignes exportées (en-tête non compris), empreinte. */
+  'documents.exportView': { path: string; format: ViewExportFormat; columns: number; rows: number; sha256: string };
   'documents.library': LibraryEntry[];
   'documents.addFromLibrary': TemplateDetail;
   'documents.copyTemplate': TemplateDetail;
