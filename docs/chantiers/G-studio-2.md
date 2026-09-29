@@ -180,8 +180,50 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
 
 - Demandes 1 à 3 ci-dessus.
 
+## ADR G-2 — format `project-os/element-pack` v1 (proposé, 2026-09-29)
+
+- **Contexte** : EC-39, R-15, D3-8 (moment A des missions 3). Besoin : partager des workflows et des formulaires
+  entre méthodes et entre espaces, sans appartenance obligatoire, sans remplacement, avec des modèles documentaires
+  **référencés** seulement.
+- **Décision (proposition réversible de G)** : fichier JSON `project-os/element-pack`, `formatVersion` 1 ; « pack
+  d'éléments » à l'écran. Enveloppe : `key` (identité de la famille de versions, clé technique), `version`
+  (MAJEUR.MINEUR.CORRECTIF), `name`, `description`, `author` (texte libre, peut être vide), `createdAt`, `software`,
+  `checksum` (SHA-256 du JSON canonique de `content`, fonction de `src/backend/util/hash.ts`), `content` :
+  - `workflows[]` : `{ workflow, fields }` — un workflow du contrat (`WorkflowSchema`, `typeKeys` des transitions
+    retirés à la création car propres à la méthode source) et les champs cités par ses conditions ;
+  - `forms[]` : `{ key, label, fields, form }` — la mise en page d'un type (`FormLayoutSchema`) et les champs qu'elle
+    suppose : champs des sections, plus les champs dont dépendent leurs formules (`formulaInputs`) ;
+  - `templates[]` : `{ sha256, name, format }` — **références** de versions de modèles (empreinte
+    `TemplateVersion.sha256`) ; nom et format indicatifs ; aucun fichier transporté.
+- **Lecture sans exécution** : `JSON.parse` + schémas zod stricts ; taille bornée (1 Mio ; 50 workflows, 50
+  formulaires, 100 références) ; empreinte recalculée et comparée (pack altéré refusé) ; chaque élément est contrôlé
+  par `validateMethodDefinition` sur une méthode d'essai qui ne contient que lui (aucune seconde validation).
+- **Bibliothèque de l'espace** : table `packs_versions` (migration `packs.0001_versions`), une ligne par
+  (`key`, `version`), jamais mise à jour ni supprimée par le logiciel ; import d'une version présente à l'identique =
+  sans effet ; présente avec un autre contenu = refus, import proposé sous une autre clé (copie) ; nouvelle version
+  installée à côté des autres.
+- **Insertion au Studio** (`studioInserts`) : copie dans le brouillon, avec `workflowFromModel`, `uniqueKey`,
+  `uniqueFieldKey`, `newField`, `enableForm`/`addSection`/`placeField`/`updateSection`, puis
+  `validateMethodDefinition` avant `apply`. **Remappage des clés** (`src/core/packs/remap.ts`) : un champ du pack est
+  réutilisé si le type cible a un champ de même clé et de même nature (même type, options du pack incluses), sinon
+  copié sous une clé nouvelle (`uniqueFieldKey`) ; les clés citées par les conditions (`field`, `otherField`) et les
+  formules (`field`, `lookup.field`, conditions des `if`) sont réécrites par la table de correspondance ; les champs
+  à apporter sont listés par `conditionFields` et `formulaInputs`. Un champ `reference` dont le type cible est absent
+  n'est pas inséré (signalé). Rien d'existant n'est modifié, déplacé ni retiré : un champ réutilisé déjà placé dans
+  une section y reste (signalé).
+- **Évolution sans effacer ni imposer** : « Compléter un workflow existant » compare le workflow du pack à celui du
+  brouillon (états et transitions absents, différences de libellé ou de catégorie signalées) ; seuls les ajouts
+  cochés sont appliqués. La bibliothèque compare deux versions d'une même clé.
+- **Références de modèles** : correspondance **exacte** par empreinte parmi les versions des modèles de l'espace
+  (`documents.listTemplates` / `documents.getTemplate`, lecture seule) ; sinon « modèle absent » et modèles de même
+  nom proposés ; aucune association automatique, aucun fichier créé.
+- **Conséquences** : un pack est indépendant de toute méthode ; une insertion qui rendrait le brouillon invalide est
+  refusée avec les erreurs de `validateMethodDefinition` (rien n'est appliqué).
+
 ## Journal de la mission 2
 
 - 2026-09-29 — coordination : mission 2 (EC-39) préparée au moment A (section « Mission 2 » ci-dessus, fichiers
   attribués de la mission 2 ; ancienne liste gardée comme « Fichiers de la mission 1 ») ; chantier à l'état `prévu` au
   registre ; non lancée.
+- 2026-09-29 08:30 — G : **LIV-20260929-0830-G reçu**. Branche avancée sur `origin/claude/cool-curie-c6snmd`
+  (`a68f84d`, avance rapide), `npm ci` vert. ADR G-2 ci-dessus.
