@@ -766,8 +766,12 @@ export class ProviderService {
     if (current.enabled !== 1 || current.archived_at) return fail(new AssistantError('bad_request', 'La connexion a été désactivée pendant l’envoi : aucune proposition créée.'));
     const proposals: Proposal[] = [];
     const warnings = [...parsed.warnings];
+    // Propositions créées au nom du compte qui a lancé l'assistant (décision d'accès des écritures de service, D3-3) ;
+    // un refus touche sa seule proposition, signalé dans les avertissements, jamais une annulation de l'ensemble.
+    const actor = this.s.actor;
+    let refused = 0;
     try {
-      this.s.tx(() => {
+      this.s.runServiceOperation({ kind: 'assistant', operationId: runId, accountId: actor.id, accountName: actor.name }, () => this.s.tx(() => {
         for (const a of parsed.actions) {
           const create = (fields: FieldValues) =>
             this.s.proposals.create({
@@ -778,14 +782,25 @@ export class ProviderService {
               targetTypeKey: type.key,
               payload: { title: a.title, fields },
             });
+          this.s.db.exec('SAVEPOINT assistant_proposal');
           try {
-            proposals.push(create(a.fields));
+            try {
+              proposals.push(create(a.fields));
+            } catch (e) {
+              if (!Object.keys(a.fields).length || !PosError.is(e) || e.code !== 'VALIDATION') throw e;
+              warnings.push(`« ${a.title} » : valeurs non reprises (${errorMessages(e).join(' ; ')}).`);
+              proposals.push(create({}));
+            }
+            this.s.db.exec('RELEASE assistant_proposal');
           } catch (e) {
-            if (!Object.keys(a.fields).length || !PosError.is(e) || e.code !== 'VALIDATION') throw e;
-            warnings.push(`« ${a.title} » : valeurs non reprises (${errorMessages(e).join(' ; ')}).`);
-            proposals.push(create({}));
+            this.s.db.exec('ROLLBACK TO assistant_proposal');
+            this.s.db.exec('RELEASE assistant_proposal');
+            if (!PosError.is(e) || e.code !== 'FORBIDDEN') throw e;
+            refused++;
+            warnings.push(`« ${a.title} » : proposition refusée pour le compte « ${actor.name} » (${errorMessages(e).join(' ; ')}).`);
           }
         }
+        if (refused && refused === parsed.actions.length) warnings.push('Aucune proposition n’a pu être créée pour ce compte (droits).');
         if (!parsed.actions.length) warnings.push('L’assistant n’a proposé aucune action.');
         this.insertRun({ ...base, at: this.s.now(), outcome: 'proposed', error: null, error_kind: null, proposal_ids: JSON.stringify(proposals.map((x) => x.id)), warnings: JSON.stringify(warnings) });
         this.s.record({
@@ -796,10 +811,10 @@ export class ProviderService {
           data: {
             ref: 'Assistant',
             title: preview.assistant.label,
-            summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${proposals.length} proposition(s) à valider — aucun objet créé`,
+            summary: `Assistant « ${preview.assistant.label} » (${preview.config.label}, ${preview.config.destination}) : ${proposals.length} proposition(s) à valider${refused ? `, ${refused} refusée(s) pour le compte « ${actor.name} »` : ''} — aucun objet créé`,
           },
         });
-      });
+      }));
     } catch (e) {
       proposals.length = 0;
       return fail(new AssistantError('invalid_response', `Les propositions n’ont pas pu être enregistrées : ${errorMessages(e).join(' ; ')}. Aucune proposition créée.`));

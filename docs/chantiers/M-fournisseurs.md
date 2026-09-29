@@ -1115,3 +1115,8 @@ de licence à faire). (Les précisions d'accès de `recordings.*` et `providers.
 `package-lock.json` inchangés (les outils de mesure sont installés hors du dépôt). `node scripts/controle/check-overlaps.mjs
 --chantier M` : bloquants 0, à examiner 0, informations 0 ; « Verdict : vérification incomplète » (chantiers sans base
 commune avec l'assemblage dans cette copie, comme aux passages précédents).
+
+### 2026-09-29T11:45Z — pré-câblages P3-3 et P3-2 reçus
+- **LIV-20260929-0850-M reçu** (P3-3 intégré : micro armé par `recordings`, écriture en flux, transport des morceaux,
+  panneau dans l'écran de réunion ; points 1 et 2 débloqués) et **LIV-20260929-1031-M reçu** (P3-2 revu et corrigé :
+  `runServiceOperation`, décision à blanc ; point 7 débloqué). Fusion de `origin/claude/cool-curie-c6snmd`.
