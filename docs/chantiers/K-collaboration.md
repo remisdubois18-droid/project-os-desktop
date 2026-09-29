@@ -1532,3 +1532,58 @@ aucune dépendance nouvelle.
 - **Vérifié** : `npm run verify` vert après fusion de `2f919e8` : vitest **1502 réussis**, 4 ignorés (131 fichiers) ;
   Playwright **64 réussis**. Aucun code modifié dans cette livraison (fiche seulement).
 - **Questions** : aucune nouvelle.
+
+### 2026-09-29T11:20Z — LIV-20260929-1120-K reçu (P3-1 et P3-2 revus : points 1 à 4 débloqués)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`6d7cbc0`). Lus : `COLLABORATION.md` §5.1, revues du pré-câblage
+  P3-1/P3-2 et de sa levée, revue P3-6. Travail en tranches : (1) décision d'accès et précisions ; (2) capture et
+  journal local ; (3) inscription d'un poste ; (4) réplication.
+
+### 2026-09-29T11:32Z — Tranche 1 faite — commit `51d3031`
+
+## Mission 3, tranche 1 (LIV-20260929-1120-K) — compte rendu — 2026-09-29
+
+**UC couverts** : UC-36 (écritures de service, rejeu, propositions, précisions), préparation d'UC-42.
+
+**Fait** :
+- **Point 4 (D3-3, EC-44)** : `src/core/access/service-writes.ts` (`decideServiceWrite`, logique pure) ; le module
+  `access` installe la décision (`ctx.writes.setAuthorizer`) : mode individuel, tout permis ; mode équipe, décision
+  pour le **compte de l'opération** (compte inconnu, absent ou désactivé : refus prudent), par la règle de la méthode
+  équivalente, sur la cible résolue par le noyau (projet, type, objet, valeurs) ; message « Écriture refusée pendant
+  l'import : … », projet masqué hors de la liste du compte de l'opération ; décision à blanc identique.
+- **P31-5** : `callerAccount` : pendant un rejeu (`callInfo().replayed`), garde, trace du refus et filtre des
+  résultats décident pour le compte auteur (`session.actor`) ; compte auteur inconnu : refus prudent.
+- **P36-1** : `proposals.create` : `firstOf [item('itemId'), newItem(…)]` (modification, transition : objet courant).
+- **P36-2 (tranché)** : « accepter » **ne vaut pas** « écrire » : accepter ou rejeter reste une capacité propre (rôle
+  « Valideur », qui n'a pas `items.update`), mais évaluée sur **l'objet visé** (modification, transition) ou sur
+  **l'objet à créer** (création : projet, type, valeurs proposées), règle `proposal` (`targets.ts`) ; un valideur limité
+  au type « action » n'accepte que les propositions sur des actions. L'application par politique garde son contrôle
+  d'écriture interne.
+- **Précisions (point 6), méthodes intégrées** : `documents.exportView` (lecture, projet) ; `packs.list`, `get`,
+  `resolveTemplates` (lecture, espace, toute portée) ; `packs.read` (idem, `sources: ['path']`) ; `packs.create`
+  (écriture, espace) ; `packs.import` (écriture, espace, `sources: ['path']`) ; `packs.export` (**lecture**, espace, capacité
+  propre, comme `studio.exportPack`). Nouveau groupe « Packs d'éléments ». 255 méthodes, aucune sous la règle par défaut.
+  `extensions.panels`, `extensions.panelAction` (N-8), `recordings.setAutoRetention` (M-6) : pas encore intégrées ;
+  propositions retenues telles quelles (lecture du projet ou de l'espace ; écriture comme `extensions.run`, portée du
+  projet du panneau ; administration, espace) ; code après intégration.
+- **Déclarations (choix de conception)** : `access` : tables répliquées `access_settings`, `access_accounts`,
+  `access_roles`, `access_assignments` (mêmes droits sur tous les postes ; rejeu sous le compte auteur) ;
+  `access_local_choices` propre au poste ; non captées : `access.selectAccount`, `leaveAccount`, `enableTeam`,
+  `disableTeam`. Identifiants des comptes, rôles et attributions par `session.newEntityId()`. `sync` : `sync_point`
+  propre au poste. **Limite écrite** : le passage en équipe et le retour au mode individuel ne sont pas répliqués (faits
+  avant l'inscription ; le retour au mode individuel d'un poste inscrit sera refusé à la tranche 3).
+- **LP36-4 (proposition, pas une obligation)** : l'audit d'équipe devrait nommer le **compte de l'opération** pour une
+  écriture de service (aujourd'hui auteur = compte actif du poste ; le compte de l'opération est dans la décision et,
+  pour une politique, dans `decidedBy`) : proposer à la coordination que `runServiceOperation` fasse de ce compte
+  l'auteur des événements, ou l'ajoute aux données de chaque événement.
+- **M2-G-12, P36-13 (information)** : pris en compte dans la conception : méthodes de pack à chemin local jamais
+  captées (fichier par C5, puis appel capturable) ; `proposals.accept` sans `rev` : révision de base = celle de la
+  proposition (C4).
+
+**Vérifié** : `npm run verify` vert après fusion de `6d7cbc0` : vitest **1644 réussis**, 7 ignorés (143 fichiers) ;
+Playwright **67 réussis**. Tests : `access-service-writes.test.ts` (3, avec la garde réelle et le rejeu réel du port
+`sync`), `access-precisions-mission3.test.ts`. Mutations rejouées puis annulées : compte du poste au lieu du compte
+auteur ; ancienne cible de `proposals.accept` ; décision non installée : **toutes détectées**.
+
+**Suite** : tranche 2 (capture et journal local, P31-4, P31-6, P31-10, présentation « écrit localement, non
+synchronisé »).
