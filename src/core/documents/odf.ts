@@ -24,9 +24,11 @@ import {
   missingMarker,
   parsePlaceholder,
   parseTag,
+  planRender,
   PLACEHOLDER_RE,
   RenderBudget,
   scalarTag,
+  type RenderPlanEngine,
   TAG_PREFIX,
   type PartInspection,
   type PlaceholderName,
@@ -65,17 +67,59 @@ const FO_NS = 'urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0';
 const TEXT_NS = 'urn:oasis:names:tc:opendocument:xmlns:text:1.0';
 
 /** Racines des zones de texte d'une partie : corps (`content.xml`) ou pages maîtresses (en-têtes, pieds de page). */
+/** Racine d'un document ODF à plat (`.fodt`, `.fods`, `.fodp`, mission 3 de L) : corps et pages maîtresses réunis. */
+export const FLAT_ROOT = 'office:document';
+
 function textRoots(doc: XmlDocument): XmlElement[] {
   const root = rootElement(doc);
   if (root.name === CONTENT_ROOT) return elements(root, 'office:body');
   if (root.name === STYLES_ROOT) return elements(root, 'office:master-styles');
+  // Document à plat : le corps, puis les pages maîtresses (même ordre que `content.xml` puis `styles.xml`).
+  if (root.name === FLAT_ROOT) return [...elements(root, 'office:body'), ...elements(root, 'office:master-styles')];
   return [];
 }
 
-/** Vrai si la partie est une partie de texte ODF (contenu ou styles). */
+/** Vrai si la partie est une partie de texte ODF (contenu, styles, ou document à plat). */
 export function isOdfTextPart(doc: XmlDocument): boolean {
   const name = rootElement(doc).name;
-  return name === CONTENT_ROOT || name === STYLES_ROOT;
+  return name === CONTENT_ROOT || name === STYLES_ROOT || name === FLAT_ROOT;
+}
+
+/**
+ * Vues en lecture seule d'un document à plat, découpé comme un paquet : « contenu » (tout sauf les pages maîtresses) et
+ * « styles » (tout sauf le corps). Les éléments sont partagés, jamais copiés : à n'employer que pour lire (aperçu, aide
+ * à la relecture), le rendu travaillant sur le document entier.
+ */
+export function flatViews(doc: XmlDocument): { content: XmlDocument; styles: XmlDocument } {
+  const root = rootElement(doc);
+  const view = (name: string, without: string): XmlDocument => ({
+    nodes: [{ ...root, name, children: root.children.filter((c) => !(c.type === 'element' && c.name === without)) }],
+  });
+  return { content: view(CONTENT_ROOT, 'office:master-styles'), styles: view(STYLES_ROOT, 'office:body') };
+}
+
+/**
+ * Images incorporées d'un document à plat (`draw:image` portant `office:binary-data`, base64) : nom lisible et taille
+ * approximative en octets, pour l'aide à la relecture (un paquet les range sous `Pictures/`).
+ */
+export function odfEmbeddedImages(doc: XmlDocument): { name: string; bytes: number }[] {
+  const out: { name: string; bytes: number }[] = [];
+  const stack: XmlElement[] = [rootElement(doc)];
+  while (stack.length) {
+    const e = stack.pop()!;
+    for (const c of elements(e)) {
+      if (c.name === 'draw:image') {
+        const data = elements(c, 'office:binary-data')[0];
+        if (data) {
+          const b64 = data.children.map((t) => (t.type === 'text' ? t.raw : '')).join('').replace(/\s+/g, '');
+          const frame = attr(e, 'draw:name');
+          out.push({ name: frame ? `${frame} (incorporée)` : `image ${out.length + 1} (incorporée)`, bytes: Math.floor((b64.length * 3) / 4) });
+        }
+      }
+      stack.push(c);
+    }
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ Découpage d'un paragraphe */
@@ -410,16 +454,30 @@ export function inspectOdfPart(doc: XmlDocument, into?: PartInspection): PartIns
 
 /* ------------------------------------------------------------------ Rendu */
 
+/** Plan du rendu ODF : une valeur insérée compte au moins 5 nœuds (signets de début et de fin, texte). */
+const ODF_PLAN: RenderPlanEngine = {
+  rowListSlots: (e) => (e.name === ROW ? rowListSlots(e) : null),
+  rowParagraphs: (tr) => paragraphsOf(tr, true),
+  isParagraph: (e) => PARAGRAPHS.has(e.name),
+  intoParagraphs: true,
+  skipped: (e) => SKIPPED.has(e.name),
+  names: (p) => matchesOf(atomsOf(p)).flatMap((m) => (m.name ? [m.name] : [])),
+  valueNodes: 5,
+};
+
 export class OdfRenderer {
   readonly report: RenderReport = { filled: [], missing: [], unbound: [], leftover: [] };
   /** Noms de signets déjà posés (tout le paquet : un nom de signet est unique). */
   private readonly names = new Set<string>();
   private missingInPart = false;
+  private readonly plan: RenderBudget;
 
   constructor(
     private readonly model: RenderModel,
     private readonly budget = new RenderBudget(),
-  ) {}
+  ) {
+    this.plan = new RenderBudget(budget.maxChars, budget.maxNodes);
+  }
 
   private bookmarkName(tag: string): string {
     let name = tag;
@@ -518,6 +576,7 @@ export class OdfRenderer {
   /** Remplit une partie de texte ODF (modifiée en place). */
   renderPart(doc: XmlDocument): void {
     this.missingInPart = false;
+    for (const r of textRoots(doc)) planRender(r, this.model, ODF_PLAN, this.plan);
     for (const r of textRoots(doc)) this.renderContainer(r);
     if (this.missingInPart) addMissingStyle(doc);
     for (const r of textRoots(doc)) {

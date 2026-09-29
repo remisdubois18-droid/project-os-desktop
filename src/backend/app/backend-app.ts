@@ -5,12 +5,13 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ApiMethod, ApiParams, ApiResponse, ApiResult } from '../../core/contracts/api';
+import { PARAMS_WITHHELD } from '../../core/contracts/capture';
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
 import type { Actor, AppInfo, ChangeNotice, RecentWorkspace, WorkspaceInfo, WorkspaceOpening } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
 import { ApiDispatcher, toErrorData } from '../api/dispatcher';
 import { BACKEND_MODULES } from '../modules/registry';
-import type { BackendModule, HandlerTable, ModuleContext } from '../modules/types';
+import type { BackendModule, CaptureHook, CapturePort, HandlerTable, ModuleContext, WriteAuthorizer, WriteAuthorizerPort } from '../modules/types';
 import { MANIFEST_FILE } from '../workspace/layout';
 import { WorkspaceManager, workspaceInfo, type OpeningStep } from '../workspace/manager';
 import type { Clock, WorkspaceSession } from '../workspace/session';
@@ -80,6 +81,9 @@ export class BackendApp {
   private opening: Opening | null = null;
   /** Réouverture du démarrage annoncée (`prepareReopen`) et pas encore terminée (revue NOUVEAU-C-5). */
   private reopening = false;
+  /** Crochet de capture (module `sync`, P3-1) et décision des écritures de service (module `access`, P3-2). */
+  private captureHook: CaptureHook | null = null;
+  private writeAuthorizer: WriteAuthorizer | null = null;
 
   constructor(options: BackendAppOptions) {
     const { secrets, ...opts } = options;
@@ -95,11 +99,82 @@ export class BackendApp {
     // propre contexte avec une vue limitée à ses clés `<id>/…` (revue du moment A du 2026-09-28, NOUVEAU-KLMN-10).
     const store = secrets ?? new MemorySecretStore();
     const contexts = new Map<BackendModule, ModuleContext>(
-      this.modules.map((m) => [m, { app: this, requireSession: () => this.requireSession(), secrets: scopedSecrets(store, m.id), media: scopedMediaGate(this.microphone, m.id) }]),
+      this.modules.map((m) => [
+        m,
+        {
+          app: this,
+          requireSession: () => this.requireSession(),
+          secrets: scopedSecrets(store, m.id),
+          media: scopedMediaGate(this.microphone, m.id),
+          capture: this.capturePortFor(m.id),
+          writes: this.writesPortFor(m.id),
+        },
+      ]),
     );
-    for (const m of this.modules) if (m.createHandlers) this.dispatcher.register(m.createHandlers(contexts.get(m)!));
+    this.dispatcher.setCapturePolicy({
+      declaredModules: this.modules.filter((m) => m.replication).map((m) => m.id),
+      uncaptured: this.modules.flatMap((m) => m.replication?.uncapturedMethods ?? []),
+      external: this.modules.flatMap((m) => m.replication?.externalMethods ?? []),
+    });
+    this.dispatcher.setOperationEnd((op, ok, error) => {
+      // Session de la première transaction de l'opération (l'espace peut avoir changé pendant un long appel, P31-12).
+      const session = (op.session as WorkspaceSession | null) ?? this.session;
+      const hook = session?.captureHook;
+      if (!session || session.isClosed || !hook?.onCallEnd) return;
+      // Hors de tout appel : ce que le crochet écrit n'appartient à aucune opération.
+      session.outsideOperation(() =>
+        hook.onCallEnd!({
+          operationId: op.id,
+          method: op.method,
+          params: op.uncaptured && PARAMS_WITHHELD.includes(op.uncaptured) ? null : op.params,
+          uncaptured: op.uncaptured,
+          replayed: !!op.replay,
+          ok,
+          error,
+          transactions: op.transactions,
+          createdIds: [...op.createdIds],
+          actor: op.replay?.actor ?? session.actor,
+          session,
+        }),
+      );
+    });
+    for (const m of this.modules) if (m.createHandlers) this.dispatcher.register(m.createHandlers(contexts.get(m)!), { module: m.id });
     this.dispatcher.setGuards(this.modules.flatMap((m) => (m.guardApi ? [m.guardApi(contexts.get(m)!)] : [])));
     this.dispatcher.setResultFilters(this.modules.flatMap((m) => (m.filterApiResult ? [m.filterApiResult(contexts.get(m)!)] : [])));
+  }
+
+  /* ------------------------------------------------------------ Capture et écritures de service (P3-1, P3-2) */
+
+  /** Capture et rejeu : réservés au module `sync` (D3-2) ; tout autre module reçoit `FORBIDDEN`. */
+  private capturePortFor(moduleId: string): CapturePort {
+    const forbid = (): never => {
+      throw new PosError('FORBIDDEN', `Le module « ${moduleId} » ne peut ni capter ni rejouer d’opération (réservé à la synchronisation).`);
+    };
+    if (moduleId !== 'sync') return { setHook: forbid, replay: forbid };
+    return {
+      setHook: (hook) => {
+        this.captureHook = hook;
+        if (this.session) this.session.captureHook = hook;
+      },
+      replay: (op) => this.dispatcher.replay(op),
+    };
+  }
+
+  /** Décision des écritures de service : réservée au module `access` (D3-3) ; tout autre module reçoit `FORBIDDEN`. */
+  private writesPortFor(moduleId: string): WriteAuthorizerPort {
+    if (moduleId !== 'access') {
+      return {
+        setAuthorizer: () => {
+          throw new PosError('FORBIDDEN', `Le module « ${moduleId} » ne peut pas installer la décision des écritures de service (réservé au contrôle d’accès).`);
+        },
+      };
+    }
+    return {
+      setAuthorizer: (authorizer) => {
+        this.writeAuthorizer = authorizer;
+        if (this.session) this.session.writeAuthorizer = authorizer;
+      },
+    };
   }
 
   /* ------------------------------------------------------------ API */
@@ -188,6 +263,8 @@ export class BackendApp {
 
   private attach(session: WorkspaceSession): WorkspaceInfo {
     this.session = session;
+    session.captureHook = this.captureHook;
+    session.writeAuthorizer = this.writeAuthorizer;
     this.unsubscribeSession = session.onChange((n) => {
       for (const l of this.changeListeners) l(n);
     });

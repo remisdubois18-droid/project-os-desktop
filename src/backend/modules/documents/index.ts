@@ -8,6 +8,7 @@ import { DOCUMENT_REVIEW_COLUMN, documentReviewCell } from '../../../core/docume
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { resolveDocumentsAccessTarget } from './access';
 import { documentsMigrations } from './migrations';
+import { exportView } from './export-view';
 import { DocumentService } from './service';
 
 function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsApi & string> {
@@ -23,6 +24,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.addFromLibrary': (p) => d().addFromLibrary(p),
     'documents.copyTemplate': (p) => d().copyTemplate(p),
     'documents.exportTemplateFile': (p) => d().exportTemplateFile(p),
+    'documents.exportView': (p) => exportView(ctx, p),
     'documents.associateTemplate': (p) => d().associateTemplate(p),
     'documents.dissociateTemplate': (p) => d().dissociateTemplate(p.templateId),
     'documents.importTemplateVersion': (p) => d().importTemplateVersion(p),

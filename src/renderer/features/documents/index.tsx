@@ -8,6 +8,7 @@ import { typesWithTrait } from '../../../core/domain/method-model';
 import type { FeatureModule } from '../types';
 import { DocumentsCockpitCard } from './DocumentsCockpitCard';
 import { DocumentsTab } from './DocumentsTab';
+import { ExportViewAction } from './ExportViewAction';
 import { FormatsPage } from './FormatsPage';
 import { TemplatesPage } from './TemplatesPage';
 import './documents.css';
@@ -28,6 +29,8 @@ export const documentsFeature: FeatureModule = {
       render: (ctx) => <DocumentsTab ctx={ctx} />,
     },
   ],
+  // Mission 3 de L (point 4) : « Exporter » dans la barre des vues de la méthode (point d'extension P3-4).
+  viewActions: [{ key: 'documents.exportView', order: 50, render: (ctx) => <ExportViewAction ctx={ctx} /> }],
   cockpitCards: [
     {
       key: 'documents',

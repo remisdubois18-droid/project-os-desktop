@@ -5,11 +5,115 @@
  * utilisateurs, sans appartenance obligatoire ; importés par copie, jamais par remplacement ; évolution sans effacer ni
  * imposer. Distinct du pack de méthode (`project-os/method-pack`, `studio.*`, coordination). Un pack ne transporte
  * aucun fichier de modèle : il le référence (D3-8, revue A3-GP-1) ; le transport reste l'extension déclarative (N).
+ * Format : `project-os/element-pack` v1 (ADR G-2, `src/core/packs/format.ts`).
  */
+import { z } from 'zod';
+import { KEY_PATTERN, SEMVER_PATTERN } from '../method';
+import type { ElementPackContent, TemplateRef } from '../../packs/format';
 import { type ModuleApi } from './common';
 
-export const packsParams = {} as const;
+const pathSchema = z.string().min(1).max(1024);
+const packKey = z.string().regex(KEY_PATTERN, 'Clé de pack invalide : minuscules, chiffres et « _ », commençant par une lettre.').max(80);
+const version = z.string().regex(SEMVER_PATTERN, 'Version attendue au format MAJEUR.MINEUR.CORRECTIF.');
+const ref = z.strictObject({ key: packKey, version });
 
-export interface PacksResults {}
+export const packsParams = {
+  /** Versions de packs de la bibliothèque de l'espace (plus récentes d'abord pour une même clé). */
+  'packs.list': z.strictObject({}).optional(),
+  /** Une version de pack, avec son contenu. */
+  'packs.get': ref,
+  /**
+   * Crée une version de pack depuis des éléments d'une méthode de l'espace (brouillon ou publiée) : workflows (clés),
+   * formulaires (clés des types organisés en sections), références de versions de modèles documentaires (dernière
+   * version publiée si `versionId` est absent). Refus si la clé et la version existent déjà (jamais de remplacement).
+   */
+  'packs.create': z.strictObject({
+    methodKey: z.string().min(1).max(120),
+    methodVersion: z.string().min(1).max(32),
+    key: packKey,
+    version,
+    name: z.string().trim().min(1, 'Nom obligatoire.').max(120),
+    description: z.string().max(2000).optional(),
+    /** Auteur libre (peut être vide) ; aucune appartenance n'est exigée. */
+    author: z.string().max(200).optional(),
+    workflows: z.array(z.string().min(1).max(80)).max(50),
+    forms: z.array(z.string().min(1).max(80)).max(50),
+    templates: z.array(z.strictObject({ templateId: z.string().min(1).max(64), versionId: z.string().min(1).max(64).optional() })).max(100),
+  }),
+  /** Écrit une version de pack dans un fichier choisi par l'utilisateur (hors du dossier de l'espace). */
+  'packs.export': z.strictObject({ key: packKey, version, path: pathSchema, overwrite: z.boolean().optional() }),
+  /** Lit et vérifie un fichier de pack, sans rien modifier : aperçu, situation dans la bibliothèque. */
+  'packs.read': z.strictObject({ path: pathSchema }),
+  /**
+   * Importe par copie le pack lu au préalable (`checksum` vu à l'aperçu : refus si le fichier a changé). Une version
+   * déjà présente à l'identique ne change rien ; présente avec un autre contenu : refus, sauf import sous `targetKey`.
+   */
+  'packs.import': z.strictObject({ path: pathSchema, checksum: z.string().regex(/^[0-9a-f]{64}$/), targetKey: packKey.optional() }),
+  /** Situation des modèles référencés par une version de pack dans l'espace (lecture seule de `documents.*`). */
+  'packs.resolveTemplates': ref,
+} as const;
+
+/** Origine d'une version dans la bibliothèque : créée dans cet espace ou importée d'un fichier. */
+export type PackOrigin = 'created' | 'imported';
+
+export interface PackSummary {
+  key: string;
+  version: string;
+  name: string;
+  description: string;
+  author: string;
+  createdAt: string;
+  checksum: string;
+  origin: PackOrigin;
+  addedAt: string;
+  addedBy: string;
+  counts: { workflows: number; forms: number; templates: number };
+}
+
+export interface PackDetail extends PackSummary {
+  content: ElementPackContent;
+  software: { name: string; version: string };
+}
+
+/** Situation d'une version lue dans un fichier par rapport à la bibliothèque. */
+export type PackFileState = 'absent' | 'identical' | 'conflict';
+
+export interface PackFilePreview {
+  path: string;
+  pack: Omit<PackDetail, 'origin' | 'addedAt' | 'addedBy'>;
+  state: PackFileState;
+  stateMessage: string;
+  /** Versions de même clé déjà présentes. */
+  installedVersions: string[];
+  /** Clé proposée pour importer une copie sans conflit (si `state` vaut `conflict`). */
+  suggestedKey: string | null;
+}
+
+export interface TemplateCandidate {
+  templateId: string;
+  templateName: string;
+  versionId: string;
+  version: number;
+  status: 'draft' | 'published';
+}
+
+/** Référence de modèle et sa situation : correspondance exacte par empreinte, sinon modèles de même nom à choisir. */
+export interface TemplateRefResolution {
+  ref: TemplateRef;
+  /** Version de modèle de l'espace de même empreinte (correspondance exacte), sinon `null` : « modèle absent ». */
+  match: TemplateCandidate | null;
+  /** Modèles de même nom (proposés au choix de l'utilisateur, jamais associés automatiquement). */
+  sameName: TemplateCandidate[];
+}
+
+export interface PacksResults {
+  'packs.list': PackSummary[];
+  'packs.get': PackDetail;
+  'packs.create': PackDetail;
+  'packs.export': { path: string; checksum: string; bytes: number };
+  'packs.read': PackFilePreview;
+  'packs.import': { detail: PackDetail; created: boolean };
+  'packs.resolveTemplates': TemplateRefResolution[];
+}
 
 export type PacksApi = ModuleApi<typeof packsParams, PacksResults>;

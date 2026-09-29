@@ -29,14 +29,29 @@ const SHEET_MAIN = 'application/vnd.openxmlformats-officedocument.spreadsheetml.
 /** Dessins (zones de texte, formes) : leur texte n'est pas traité par la génération. */
 const DRAWING_PART = /^xl\/drawings\/[^/]+\.xml$/i;
 
-const invalid = invalidPackage('un classeur Excel (.xlsx, .xltx)');
+/** Types principaux avec macros (mission 3 de L : `.xlsm`, `.xltm`). */
+const MACRO_TEMPLATE_MAIN = 'application/vnd.ms-excel.template.macroEnabled.main+xml';
+const MACRO_SHEET_MAIN = 'application/vnd.ms-excel.sheet.macroEnabled.main+xml';
 
-const readEntries = (file: string): Entry[] => {
-  const entries = readPackage(file, invalid, [CONTENT_TYPES, WORKBOOK, WORKBOOK_RELS]);
-  const types = partText(entries.find((e) => e.name === CONTENT_TYPES)!) ?? '';
-  if (!types.includes(SHEET_MAIN) && !types.includes(TEMPLATE_MAIN)) throw invalid('type de classeur non reconnu (classeur ou modèle Excel sans macros attendu)');
-  return entries;
-};
+/**
+ * Variante des classeurs Excel : sans macros (`.xlsx`, `.xltx` → `.xlsx`) ou avec macros (`.xlsm`, `.xltm` → `.xlsm`,
+ * mission 3 de L ; macros jamais exécutées, signalées, conservées dans le classeur produit). `types` : types principaux
+ * acceptés ; `conversions` : type d'un modèle → type du classeur produit.
+ */
+interface SheetVariant {
+  format: 'xlsx' | 'xlsm';
+  label: string;
+  what: string;
+  extensions: string[];
+  outputExtension: string;
+  declared: string[];
+  types: string[];
+  expected: string;
+  conversions: [string, string][];
+}
+type Invalid = ReturnType<typeof invalidPackage>;
+const defaultInvalid = invalidPackage('un classeur Excel (.xlsx, .xltx)');
+
 const writeEntries = (out: string, entries: Entry[]): void => writePackage(out, entries, [CONTENT_TYPES]);
 
 interface Model {
@@ -46,7 +61,7 @@ interface Model {
 }
 
 /** Feuilles, textes partagés, styles de date et système de dates du classeur. */
-function modelOf(entries: Entry[]): Model {
+function modelOf(entries: Entry[], invalid: Invalid = defaultInvalid): Model {
   /**
    * Texte d'une partie désignée par son nom de partie (casse ASCII ignorée, règle de l'OPC : M2R2-L-1), dont la
    * profondeur est contrôlée avant la lecture commune (M2R2-L-6) : refus expliqué, jamais une erreur de pile.
@@ -81,8 +96,8 @@ function modelOf(entries: Entry[]): Model {
   }
 }
 
-function render(entries: Entry[], model: RenderModel): { entries: Entry[]; report: RenderReport; sheets: TemplateSheet[]; ctx: SheetContext } {
-  const m = modelOf(entries);
+function render(entries: Entry[], model: RenderModel, v: SheetVariant, invalid: Invalid): { entries: Entry[]; report: RenderReport; sheets: TemplateSheet[]; ctx: SheetContext } {
+  const m = modelOf(entries, invalid);
   let result: ReturnType<typeof renderXlsxTemplate>;
   try {
     result = renderXlsxTemplate(m.sheets, m.ctx, m.workbookXml, model);
@@ -97,8 +112,8 @@ function render(entries: Entry[], model: RenderModel): { entries: Entry[]; repor
     const sheet = result.sheets.get(e.name);
     if (sheet !== undefined) return { name: e.name, data: encodeLike(e, sheet) };
     if (e.name === WORKBOOK) return { name: e.name, data: encodeLike(e, result.workbookXml) };
-    // Un modèle (.xltx) produit un classeur (.xlsx).
-    if (e.name === CONTENT_TYPES) return replaceInPart(e, TEMPLATE_MAIN, SHEET_MAIN);
+    // Un modèle produit un classeur de la même variante (.xltx → .xlsx, .xltm → .xlsm).
+    if (e.name === CONTENT_TYPES) return v.conversions.reduce((x, [from, to]) => replaceInPart(x, from, to), e);
     return e;
   });
   return { entries: out, report: result.report, sheets: rendered, ctx: m.ctx };
@@ -167,67 +182,100 @@ function reviewOf(entries: Entry[], read?: ReturnType<typeof readTemplateSheets>
 
 const previewOf = (sheets: TemplateSheet[], ctx: SheetContext) => sheetPreviewLines(readTemplateSheets(sheets, ctx).map(({ sheet, parsed }) => ({ name: sheet.name, result: parsed })));
 
-export const xlsxAdapter: DocumentFormatAdapter = {
+function sheetAdapter(v: SheetVariant): DocumentFormatAdapter {
+  const invalid = invalidPackage(v.what);
+  const readEntries = (file: string): Entry[] => {
+    const entries = readPackage(file, invalid, [CONTENT_TYPES, WORKBOOK, WORKBOOK_RELS]);
+    const types = partText(entries.find((e) => e.name === CONTENT_TYPES)!) ?? '';
+    if (!v.types.some((t) => types.includes(t))) throw invalid(`type de classeur non reconnu (${v.expected} attendu)`);
+    return entries;
+  };
+  return {
+    format: v.format,
+    label: v.label,
+    extensions: v.extensions,
+    outputExtension: v.outputExtension,
+    readsBack: true,
+    declarations: DOCUMENTS_FORMATS.filter((d) => v.declared.includes(d.format)),
+
+    inspect(file) {
+      const entries = readEntries(file);
+      const m = modelOf(entries, invalid);
+      const acc: PartInspection = { slots: new Map(), malformed: [] };
+      let extra: string[];
+      let read: ReturnType<typeof readTemplateSheets>;
+      try {
+        read = readTemplateSheets(m.sheets, m.ctx);
+        extra = inspectXlsxTemplate(m.sheets, m.ctx, acc, read);
+      } catch (e) {
+        if (PosError.is(e)) throw e;
+        throw invalid(e instanceof Error ? e.message : String(e));
+      }
+      const drawings = entries.filter((e) => DRAWING_PART.test(e.name)).flatMap(drawingPlaceholders);
+      if (drawings.length) extra.push(`Emplacements dans une zone de texte ou une forme (${[...new Set(drawings)].join(', ')}) : ils ne sont pas remplacés dans un classeur. Placez-les dans des cellules, puis importez une nouvelle version.`);
+      const { slots, problems } = summarizeInspection(acc);
+      // Détection sur le contenu de toutes les parties XML (type déclaré compris) et des feuilles lues, quel que soit leur
+      // nom (M2-L-4, M2R1-L-4).
+      const activeContent = findActiveContent(packageParts(entries, ooxmlXmlParts(entries, m.sheets.map((x) => x.path))));
+      const identifying = identifyingOf(entries, ooxmlMetadataParts(entries));
+      const unreadable = unreadableParts(entries, undefined, ooxmlMetadataParts(entries));
+      const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => isImage(e.name)).length, unreadable);
+      // Noms réservés à la relecture déjà présents dans le modèle : retirés à chaque génération (M2-L-1).
+      const reserved = reservedDefinedNames(m.workbookXml);
+      const notices = remarks.map((r) => r.message);
+      if (reserved.length) notices.push(`Noms définis réservés à la relecture présents dans le classeur (${reserved.length}, préfixe « _pos. ») : ils sont retirés de chaque classeur produit et ne sont jamais relus.`);
+      return { slots, problems: [...problems.map((p) => p.message), ...extra], notices, remarks, identifying, activeContent, unreadable, review: reviewOf(entries, read) };
+    },
+
+    review(file) {
+      return reviewOf(readEntries(file));
+    },
+
+    render(template, model, out) {
+      const r = render(readEntries(template), model, v, invalid);
+      writeEntries(out, r.entries);
+      return r.report;
+    },
+
+    read(file) {
+      const m = modelOf(readEntries(file), invalid);
+      const sheets = readTemplateSheets(m.sheets, m.ctx).map(({ sheet, parsed }) => ({ name: sheet.name, parsed }));
+      const text = sheets.flatMap((s) => s.parsed.records.map((r) => r.cells.filter((c) => c.trim() !== '').join(' '))).filter((t) => t !== '').join('\n');
+      return { controls: readXlsxControls(m.workbookXml, sheets), text };
+    },
+
+    anonymizedCopy(source, out) {
+      const entries = readEntries(source);
+      return anonymizedCopy(source, out, entries, writeEntries, undefined, ooxmlMetadataParts(entries));
+    },
+
+    preview(template, model) {
+      const r = render(readEntries(template), model, v, invalid);
+      return { paragraphs: previewOf(r.sheets, r.ctx), report: r.report };
+    },
+  };
+}
+
+export const xlsxAdapter = sheetAdapter({
   format: 'xlsx',
   label: 'classeurs Excel',
+  what: 'un classeur Excel (.xlsx, .xltx)',
   extensions: ['.xlsx', '.xltx'],
   outputExtension: '.xlsx',
-  readsBack: true,
-  declarations: DOCUMENTS_FORMATS.filter((d) => d.format === 'xlsx' || d.format === 'xltx'),
+  declared: ['xlsx', 'xltx'],
+  types: [SHEET_MAIN, TEMPLATE_MAIN],
+  expected: 'classeur ou modèle Excel sans macros',
+  conversions: [[TEMPLATE_MAIN, SHEET_MAIN]],
+});
 
-  inspect(file) {
-    const entries = readEntries(file);
-    const m = modelOf(entries);
-    const acc: PartInspection = { slots: new Map(), malformed: [] };
-    let extra: string[];
-    let read: ReturnType<typeof readTemplateSheets>;
-    try {
-      read = readTemplateSheets(m.sheets, m.ctx);
-      extra = inspectXlsxTemplate(m.sheets, m.ctx, acc, read);
-    } catch (e) {
-      if (PosError.is(e)) throw e;
-      throw invalid(e instanceof Error ? e.message : String(e));
-    }
-    const drawings = entries.filter((e) => DRAWING_PART.test(e.name)).flatMap(drawingPlaceholders);
-    if (drawings.length) extra.push(`Emplacements dans une zone de texte ou une forme (${[...new Set(drawings)].join(', ')}) : ils ne sont pas remplacés dans un classeur. Placez-les dans des cellules, puis importez une nouvelle version.`);
-    const { slots, problems } = summarizeInspection(acc);
-    // Détection sur le contenu de toutes les parties XML (type déclaré compris) et des feuilles lues, quel que soit leur
-    // nom (M2-L-4, M2R1-L-4).
-    const activeContent = findActiveContent(packageParts(entries, ooxmlXmlParts(entries, m.sheets.map((x) => x.path))));
-    const identifying = identifyingOf(entries, ooxmlMetadataParts(entries));
-    const unreadable = unreadableParts(entries, undefined, ooxmlMetadataParts(entries));
-    const remarks = packageRemarks(activeContent, identifying, entries.filter((e) => isImage(e.name)).length, unreadable);
-    // Noms réservés à la relecture déjà présents dans le modèle : retirés à chaque génération (M2-L-1).
-    const reserved = reservedDefinedNames(m.workbookXml);
-    const notices = remarks.map((r) => r.message);
-    if (reserved.length) notices.push(`Noms définis réservés à la relecture présents dans le classeur (${reserved.length}, préfixe « _pos. ») : ils sont retirés de chaque classeur produit et ne sont jamais relus.`);
-    return { slots, problems: [...problems.map((p) => p.message), ...extra], notices, remarks, identifying, activeContent, unreadable, review: reviewOf(entries, read) };
-  },
-
-  review(file) {
-    return reviewOf(readEntries(file));
-  },
-
-  render(template, model, out) {
-    const r = render(readEntries(template), model);
-    writeEntries(out, r.entries);
-    return r.report;
-  },
-
-  read(file) {
-    const m = modelOf(readEntries(file));
-    const sheets = readTemplateSheets(m.sheets, m.ctx).map(({ sheet, parsed }) => ({ name: sheet.name, parsed }));
-    const text = sheets.flatMap((s) => s.parsed.records.map((r) => r.cells.filter((c) => c.trim() !== '').join(' '))).filter((t) => t !== '').join('\n');
-    return { controls: readXlsxControls(m.workbookXml, sheets), text };
-  },
-
-  anonymizedCopy(source, out) {
-    const entries = readEntries(source);
-    return anonymizedCopy(source, out, entries, writeEntries, undefined, ooxmlMetadataParts(entries));
-  },
-
-  preview(template, model) {
-    const r = render(readEntries(template), model);
-    return { paragraphs: previewOf(r.sheets, r.ctx), report: r.report };
-  },
-};
+export const xlsmAdapter = sheetAdapter({
+  format: 'xlsm',
+  label: 'classeurs Excel avec macros',
+  what: 'un classeur Excel avec macros (.xlsm, .xltm)',
+  extensions: ['.xlsm', '.xltm'],
+  outputExtension: '.xlsm',
+  declared: ['xlsm'],
+  types: [MACRO_SHEET_MAIN, MACRO_TEMPLATE_MAIN, SHEET_MAIN, TEMPLATE_MAIN],
+  expected: 'classeur ou modèle Excel',
+  conversions: [[MACRO_TEMPLATE_MAIN, MACRO_SHEET_MAIN], [TEMPLATE_MAIN, SHEET_MAIN]],
+});

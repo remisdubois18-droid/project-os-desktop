@@ -7,10 +7,10 @@ import type { ContentReview, TemplateFormat, TemplateRemark, TemplateSlot, Unrea
 import { PosError } from '../../../core/contracts/errors';
 import type { ReadControl, RenderModel, RenderReport } from '../../../core/documents/wordml';
 import type { FormatDeclaration } from '../../../core/formats/types';
-import { docxAdapter } from './docx';
-import { odpAdapter, odsAdapter, odtAdapter } from './odt';
-import { pptxAdapter } from './pptx';
-import { xlsxAdapter } from './xlsx';
+import { docmAdapter, docxAdapter } from './docx';
+import { fodpAdapter, fodsAdapter, fodtAdapter, odpAdapter, odsAdapter, odtAdapter } from './odt';
+import { pptmAdapter, pptxAdapter } from './pptx';
+import { xlsmAdapter, xlsxAdapter } from './xlsx';
 
 export interface Inspection {
   slots: TemplateSlot[];
@@ -59,7 +59,7 @@ export interface DocumentFormatAdapter {
   review(file: string): ContentReview;
 }
 
-export const ADAPTERS: readonly DocumentFormatAdapter[] = [docxAdapter, odtAdapter, odsAdapter, odpAdapter, xlsxAdapter, pptxAdapter];
+export const ADAPTERS: readonly DocumentFormatAdapter[] = [docxAdapter, odtAdapter, odsAdapter, odpAdapter, xlsxAdapter, pptxAdapter, fodtAdapter, fodsAdapter, fodpAdapter, docmAdapter, xlsmAdapter, pptmAdapter];
 
 export function adapterFor(fileName: string): DocumentFormatAdapter {
   const lower = fileName.toLowerCase();
