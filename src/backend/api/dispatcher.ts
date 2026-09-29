@@ -2,10 +2,26 @@
  * Point d'entrée unique de l'API interne : valide les paramètres (frontière de confiance
  * avec l'interface), passe les contrôles d'accès, appelle le gestionnaire et convertit toute erreur en
  * `PosErrorData`.
+ *
+ * Pré-câblage P3-1 (D3-2) : chaque appel s'exécute dans un contexte (`call-context.ts`) ; un appel de premier niveau
+ * ouvre une **opération** (identifiant, méthode, paramètres validés, capturable ou non) que ses appels imbriqués
+ * partagent ; le rejeu d'une opération (réservé au module `sync`) ouvre toujours une nouvelle opération, sous le compte
+ * auteur, avec les identifiants imposés.
  */
 import { API_PARAM_SCHEMAS, type ApiResponse } from '../../core/contracts/api';
+import {
+  SECRET_METHOD_PATTERNS,
+  STATION_METHOD_PATTERNS,
+  containsBinary,
+  localPathKeys,
+  matchesMethodPattern,
+  secretKeys,
+  type UncapturedReason,
+} from '../../core/contracts/capture';
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
-import type { ApiGuard, ApiResultFilter, HandlerFn, HandlerTable } from '../modules/types';
+import { newId } from '../../core/domain/ids';
+import type { ApiGuard, ApiResultFilter, HandlerFn, HandlerTable, ReplayRequest } from '../modules/types';
+import { currentCall, runInCall, type CallFrame, type OperationState } from '../workspace/call-context';
 
 export function toErrorData(e: unknown): PosErrorData {
   if (PosError.is(e)) return e.toData();
@@ -23,6 +39,44 @@ export class ApiDispatcher {
   private readonly handlers = new Map<string, HandlerFn>();
   private guards: ApiGuard[] = [];
   private resultFilters: ApiResultFilter[] = [];
+  /** Module qui a enregistré chaque méthode (capture sur déclaration explicite, revue P31-2). */
+  private readonly moduleOf = new Map<string, string>();
+  private policy: { declaredModules: ReadonlySet<string>; uncaptured: readonly string[]; external: readonly string[] } = {
+    declaredModules: new Set(),
+    uncaptured: [],
+    external: [],
+  };
+  private operationEnd: ((op: OperationState, ok: boolean, error: PosErrorData | null) => void) | null = null;
+
+  /**
+   * Règles de capture fournies par les modules (`BackendModule.replication`) : modules qui déclarent leur réplication
+   * (seules leurs méthodes peuvent être captées), méthodes déclarées non captées, méthodes à effet externe.
+   */
+  setCapturePolicy(policy: { declaredModules: Iterable<string>; uncaptured: readonly string[]; external: readonly string[] }): void {
+    this.policy = { declaredModules: new Set(policy.declaredModules), uncaptured: [...policy.uncaptured], external: [...policy.external] };
+  }
+
+  /** Fin d'une opération (appel de premier niveau), pour le crochet de capture (`CaptureHook.onCallEnd`). */
+  setOperationEnd(fn: ((op: OperationState, ok: boolean, error: PosErrorData | null) => void) | null): void {
+    this.operationEnd = fn;
+  }
+
+  /**
+   * Raison pour laquelle un appel ne sera jamais capté ni rejoué (`null` : capturable), D3-2, A3L-8, revue P31-1 et
+   * P31-2 : secret (paramètres jamais transmis), octets (idem), méthode du poste, chemin local, méthode déclarée non
+   * captée ou à effet externe par son module, module sans déclaration de réplication.
+   */
+  uncapturedReason(method: string, params: unknown): UncapturedReason | null {
+    if (matchesMethodPattern(method, SECRET_METHOD_PATTERNS) || secretKeys(params).length > 0) return 'secret';
+    if (containsBinary(params)) return 'binary';
+    if (matchesMethodPattern(method, STATION_METHOD_PATTERNS)) return 'station';
+    if (localPathKeys(params).length > 0) return 'local-path';
+    if (matchesMethodPattern(method, this.policy.uncaptured)) return 'declared';
+    if (matchesMethodPattern(method, this.policy.external)) return 'external';
+    const module = this.moduleOf.get(method);
+    if (!module || !this.policy.declaredModules.has(module)) return 'undeclared';
+    return null;
+  }
 
   /**
    * Contrôles d'accès appelés avant chaque gestionnaire, après la validation des paramètres (point d'application des
@@ -42,11 +96,14 @@ export class ApiDispatcher {
     this.resultFilters = [...filters];
   }
 
-  register(table: HandlerTable, opts: { override?: boolean } = {}): void {
+  /** `module` : module qui fournit ces gestionnaires (capture sur déclaration explicite). */
+  register(table: HandlerTable, opts: { override?: boolean; module?: string } = {}): void {
     for (const [method, fn] of Object.entries(table)) {
       if (!API_PARAM_SCHEMAS[method]) throw new Error(`Méthode ${method} absente du contrat d’API.`);
       if (this.handlers.has(method) && !opts.override) throw new Error(`Gestionnaire déjà enregistré : ${method}`);
       this.handlers.set(method, fn);
+      if (opts.module) this.moduleOf.set(method, opts.module);
+      else if (!opts.override) this.moduleOf.delete(method);
     }
   }
 
@@ -54,7 +111,20 @@ export class ApiDispatcher {
     return [...this.handlers.keys()].sort();
   }
 
-  async invoke(method: string, rawParams: unknown): Promise<ApiResponse> {
+  invoke(method: string, rawParams: unknown): Promise<ApiResponse> {
+    return this.dispatch(method, rawParams, null);
+  }
+
+  /**
+   * Rejoue une opération captée (réservé au module `sync` par `ModuleContext.capture`) : nouvelle opération (jamais
+   * imbriquée dans l'appel qui rejoue), auteur = compte de l'opération, identifiants imposés ; mêmes validation,
+   * contrôles d'accès et gestionnaire qu'un appel direct.
+   */
+  replay(op: ReplayRequest): Promise<ApiResponse> {
+    return this.dispatch(op.method, op.params, op);
+  }
+
+  private async dispatch(method: string, rawParams: unknown, replay: ReplayRequest | null): Promise<ApiResponse> {
     const schema = API_PARAM_SCHEMAS[method];
     const handler = this.handlers.get(method);
     if (!schema || !handler) {
@@ -71,9 +141,70 @@ export class ApiDispatcher {
         },
       };
     }
+    const parent = replay ? undefined : currentCall();
+    const reason = this.uncapturedReason(method, parsed.data);
+    let frame: CallFrame;
+    if (parent?.operation && !parent.operation.ended) {
+      frame = { method, depth: parent.depth + 1, operation: parent.operation, service: parent.service, phase: 'handler' };
+    } else {
+      if (replay && reason) {
+        return { ok: false, error: { code: 'VALIDATION', message: `Opération non rejouable (${reason}) : ${method}.`, details: { operationId: replay.id } } };
+      }
+      const operation: OperationState = {
+        id: replay?.id ?? newId(),
+        method,
+        params: parsed.data,
+        uncaptured: reason,
+        createdIds: [],
+        transactions: 0,
+        replay: replay
+          ? { actor: { id: replay.accountId, name: replay.accountName }, imposedIds: [...replay.createdIds], at: replay.at ?? null, next: 0, diverged: false }
+          : null,
+        ended: false,
+        session: null,
+      };
+      frame = { method, depth: 0, operation, service: parent?.service ?? null, phase: 'handler' };
+    }
+    const op = frame.operation!;
+    const txBefore = op.transactions;
+    const response = await runInCall(frame, () => this.execute(method, parsed.data, handler, frame));
+    if (frame.depth > 0) {
+      // Appel imbriqué non capturable (secret, poste, chemin local, externe…) : toute l'opération devient non
+      // capturable ; une lecture d'un module non déclaré (aucune écriture) ne change rien (revue P31-2).
+      if (reason && op.uncaptured === null && (reason !== 'undeclared' || op.transactions > txBefore)) op.uncaptured = reason;
+      return response;
+    }
+    op.ended = true;
+    let result = response;
+    if (response.ok && op.replay && (op.replay.diverged || op.replay.next < op.replay.imposedIds.length)) {
+      result = {
+        ok: false,
+        error: {
+          code: 'CONFLICT',
+          message: 'Rejeu divergent : l’opération n’a pas créé les mêmes entités que l’original.',
+          details: { operationId: op.id, imposed: op.replay.imposedIds.length, used: op.replay.next, transactions: op.transactions },
+        },
+      };
+    }
+    if (op.transactions > 0 && this.operationEnd) {
+      try {
+        this.operationEnd(op, result.ok, result.ok ? null : result.error);
+      } catch (e) {
+        console.error(`[api] fin d'opération ${method}`, e);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Contrôles, gestionnaire, filtres. Les contrôles et les filtres s'exécutent en phase `control` : une écriture qu'ils
+   * font (trace d'un refus) n'appartient pas à l'opération (revue P31-3) ; l'auteur reste celui de l'opération.
+   */
+  private async execute(method: string, params: unknown, handler: HandlerFn, frame: CallFrame): Promise<ApiResponse> {
+    const control: CallFrame = { ...frame, phase: 'control' };
     for (const guard of this.guards) {
       try {
-        await guard({ method, params: parsed.data });
+        await runInCall(control, () => guard({ method, params }));
       } catch (e) {
         // Refus explicite (PosError) rendu tel quel ; toute autre erreur d'un contrôle est une panne : INTERNAL, refus.
         if (PosError.is(e)) return { ok: false, error: e.toData() };
@@ -83,7 +214,7 @@ export class ApiDispatcher {
     }
     let data: unknown;
     try {
-      data = await (handler as (p: unknown) => unknown)(parsed.data);
+      data = await (handler as (p: unknown) => unknown)(params);
     } catch (e) {
       const error = toErrorData(e);
       if (error.code === 'INTERNAL') console.error(`[api] ${method}`, e);
@@ -91,7 +222,8 @@ export class ApiDispatcher {
     }
     for (const filter of this.resultFilters) {
       try {
-        data = await filter({ method, params: parsed.data }, data);
+        const current = data;
+        data = await runInCall(control, () => filter({ method, params }, current));
       } catch (e) {
         if (PosError.is(e)) return { ok: false, error: e.toData() };
         console.error(`[api] filtrage des droits ${method}`, e);
