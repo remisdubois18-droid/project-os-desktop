@@ -474,6 +474,15 @@ export class ExtensionService {
         });
         for (const r of permissionRequests.requests) if (r.permission === 'network.hosts') r.granted = false;
       }
+      // EC-53, LN3-2 : accords « Appliquer sans confirmation » en vigueur retirés si cette version déclare relayer une IA.
+      if (manifest.relaysAiOutput === true && existingGrants.some((g) => g.permission === 'data.apply')) {
+        findings.push({
+          severity: 'warning',
+          code: 'ai_output_apply_revoked',
+          message: 'Cette version déclare relayer la sortie d’un assistant (IA) : l’accord « Appliquer sans confirmation » en vigueur sera retiré à son installation ; ses propositions attendront la validation d’une personne.',
+        });
+        for (const r of permissionRequests.requests) if (r.permission === 'data.apply') r.granted = false;
+      }
       const all = [...findings, ...plan.findings, ...signature.findings, ...permissionRequests.findings];
       const inspection: ExtensionInspection = {
         path: requireAbsolute(path, EXTENSION_PATH_EXAMPLE),
@@ -666,6 +675,7 @@ export class ExtensionService {
       const mustDrop = !manifest.execution || (inspection.execution !== null && !a.identityShared);
       let dropped: ExtensionGrant[] = [];
       let widenedDropped: string[] = [];
+      let aiDropped: string[] = [];
       const storedPath = this.storeArchive(manifest, a.bytes, inspection.checksum);
       const inService = this.row(manifest.id) ? this.versionRows(manifest.id).find((v) => v.version === manifest.version) : undefined;
       const now = this.s.now();
@@ -763,6 +773,13 @@ export class ExtensionService {
           widenedDropped = this.grantRows(manifest.id)
             .filter((g) => g.revoked_at === null && !dropped.some((d) => d.id === g.id) && widenedOrigins(servingManifest, manifest, parseGrantHosts(g.hosts)).length > 0)
             .map((g) => g.id);
+          // EC-53, LN3-2 : version mise en service qui déclare relayer la sortie d'une IA → accords « Appliquer sans
+          // confirmation » en vigueur retirés, motif tracé (jamais reconduits, même signés par la même clé).
+          if (manifest.relaysAiOutput === true && compareSemver(manifest.version, serving.current_version) >= 0) {
+            aiDropped = this.grantRows(manifest.id)
+              .filter((g) => g.revoked_at === null && g.permission === 'data.apply' && !dropped.some((d) => d.id === g.id))
+              .map((g) => g.id);
+          }
         }
         const current = this.row(manifest.id)!;
         const newest = compareSemver(manifest.version, current.current_version) >= 0;
@@ -799,7 +816,7 @@ export class ExtensionService {
               ? {
                   code: manifest.execution.entry,
                   acceptUnsigned: inspection.requiresUnsignedConsent,
-                  grantsKept: inspection.existingGrants.filter((g) => !dropped.some((d) => d.id === g.id) && !widenedDropped.includes(g.id)).map((g) => ({ id: g.id, permission: g.permission, scope: g.scopeText })),
+                  grantsKept: inspection.existingGrants.filter((g) => !dropped.some((d) => d.id === g.id) && !widenedDropped.includes(g.id) && !aiDropped.includes(g.id)).map((g) => ({ id: g.id, permission: g.permission, scope: g.scopeText })),
                 }
               : {}),
           },
@@ -814,10 +831,12 @@ export class ExtensionService {
               : 'mise à jour non signée : accord non reconfirmé',
         );
         this.revokeGrantRows(manifest.id, widenedDropped, 'origine désormais déclarée « hôte local » : nouvel accord explicite requis');
+        this.revokeGrantRows(manifest.id, aiDropped, 'version qui déclare relayer la sortie d’un assistant (IA) : « Appliquer sans confirmation » retiré (D-08, EC-53)');
         for (const g of grants) this.insertGrant(manifest.id, manifest.version, g);
       });
       // Accords retirés : les exécutions en cours sont arrêtées, comme pour tout retrait (R2-N-2).
-      if (widenedDropped.length > 0 && dropped.length === 0) this.stopRuns(manifest.id, 'accord réseau non reconduit (hôte local)');
+      if (aiDropped.length > 0 && dropped.length === 0) this.stopRuns(manifest.id, 'accord « Appliquer sans confirmation » retiré (sortie d’IA relayée)');
+      if (widenedDropped.length > 0 && dropped.length === 0 && aiDropped.length === 0) this.stopRuns(manifest.id, 'accord réseau non reconduit (hôte local)');
       if (dropped.length > 0) this.stopRuns(manifest.id, manifest.execution ? 'accords non reconduits à la mise à jour' : 'version sans code : accords retirés');
       // Mise à jour ou réinstallation : panneaux publiés retirés (ADRN8-3).
       this.clearPanels(manifest.id);
