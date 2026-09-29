@@ -5,8 +5,8 @@
  *
  * Lot X2 : lecture de données (`data.read`). Lot X3, partie 1 (mission 2) : propositions de création (`data.write`,
  * D2-8), lecture d'un fichier choisi dans le dialogue du système (`files.choose`), hôtes réseau déclarés et accordés
- * (`network.hosts`). Lot X3, partie 2 (mission 3) : exécutions planifiées (`schedule`). `ui.panel` reste « prévue, pas
- * encore disponible » (ADR seulement) ; toute autre est inconnue. Une permission n'est jamais accordée sans un accord
+ * (`network.hosts`). Lot X3, partie 2 (mission 3) : exécutions planifiées (`schedule`) et panneaux (`ui.panel`, ADR-N8 : portée espace
+ * ou projet, description rendue par l'application) ; toute autre est inconnue. Une permission n'est jamais accordée sans un accord
  * explicite enregistré (propriétaire de l'espace en attendant les comptes, R-29).
  */
 
@@ -53,7 +53,14 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
     available: true,
     scoped: false,
   },
-  { id: 'ui.panel', label: 'Interface', description: 'Ajouter un panneau, une action de menu ou un encart.', available: false, scoped: false },
+  {
+    id: 'ui.panel',
+    label: 'Panneaux',
+    description:
+      'Afficher un panneau dans l’accueil de l’espace ou dans l’écran d’un projet (selon la portée choisie : l’espace ou un projet), sur votre demande : texte, listes, tableaux et liens vers des objets que l’extension peut lire ; aucun autre élément d’interface.',
+    available: true,
+    scoped: true,
+  },
   {
     id: 'schedule',
     label: 'Planification',
@@ -70,6 +77,7 @@ export function permissionDef(id: string): ExtensionPermissionDef | undefined {
 
 /** Capacités du courtier (appels permis au code d'une extension) et permission qui les ouvre. */
 export const BROKER_CAPABILITIES: Readonly<Record<string, string>> = {
+  'ui.render': 'ui.panel',
   'projects.get': 'data.read',
   'items.list': 'data.read',
   'items.get': 'data.read',

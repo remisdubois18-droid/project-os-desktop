@@ -46,6 +46,8 @@ export const extensionsModule: BackendModule = {
     'extensions.setPolicy': (p) => service(ctx).setPolicy(p),
     // Sans espace ouvert, l'état de l'isolation reste consultable.
     'extensions.isolation': () => ctx.app.currentSession ? service(ctx).isolation() : isolationWithoutSession(ctx),
+    'extensions.panels': (p) => service(ctx).panels(p.placement, p.projectId ?? null),
+    'extensions.panelAction': (p) => service(ctx).panelAction(p),
     };
   },
 };

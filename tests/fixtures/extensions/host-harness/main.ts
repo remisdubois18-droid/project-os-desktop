@@ -274,6 +274,35 @@ async function main(): Promise<Record<string, unknown>> {
     const activity = await backend.call('extensions.activity', { id });
     scheduled = { before: before.started, at: at.started, runs: activity.runs.map((r) => ({ trigger: r.trigger, outcome: r.outcome, message: r.message, verified: r.isolation?.verified ?? null })), calls: activity.calls.map((c) => [c.capability, c.allowed]) };
   }
+  // Mission 3 (ADR-N8) : panneau affiché depuis l'accueil, description publiée par le processus isolé réel ; lien vers un
+  // objet accordé ; lien hors accord refusé (réponse unique).
+  let panel: Record<string, unknown> = {};
+  {
+    const id = 'essai.panneau';
+    const actionItem = (await backend.call('items.list', { projectId })).find((x) => x.typeKey === 'action')!.id;
+    const decisionItem = (await backend.call('items.list', { projectId })).find((x) => x.typeKey === 'decision')!.id;
+    const code =
+      `const refus = await pos.call('ui.render', { blocks: [{ kind: 'link', itemId: ${JSON.stringify(decisionItem)} }] }).then(() => 'accepté', (e) => e.code);\n` +
+      `await pos.call('ui.render', { blocks: [{ kind: 'heading', text: 'Suivi' }, { kind: 'paragraph', text: '<b>texte</b> ' + refus }, { kind: 'link', itemId: ${JSON.stringify(actionItem)} }] });\n` +
+      `return input;`;
+    const path = buildCodeExtension(join(root, 'panneau.posext'), code, { id, name: 'Panneau', permissions: ['ui.panel', 'data.read'], sign: { key, publisher: 'Éditeur de test' } });
+    const i = await backend.call('extensions.inspect', { path });
+    await backend.call('extensions.install', {
+      path,
+      checksum: i.checksum,
+      grants: [
+        { permission: 'ui.panel', scope: { kind: 'workspace' } },
+        { permission: 'data.read', scope: { kind: 'type', typeKey: 'action', projectId } },
+      ],
+    });
+    try {
+      const r = await backend.call('extensions.panelAction', { id, placement: 'workspace' });
+      const list = await backend.call('extensions.panels', { placement: 'workspace' });
+      panel = { outcome: r.run.outcome, trigger: r.run.trigger, verified: r.run.isolation?.verified ?? null, description: list.find((x) => x.extensionId === id)?.description ?? null, lastIssue: list.find((x) => x.extensionId === id)?.lastIssue ?? null };
+    } catch (e) {
+      panel = { outcome: 'error', message: (e as Error).message };
+    }
+  }
   // Plafond global : 5 extensions lancées en même temps, 4 exécutions simultanées au plus.
   const waiting = readFileSync(join(securityDir, 'attente.js'), 'utf8');
   const parallelIds: string[] = [];
@@ -321,6 +350,7 @@ async function main(): Promise<Record<string, unknown>> {
     illegible,
     tojson,
     scheduled,
+    panel,
     sessionFetch,
     sessionBlocked,
     blockedTotal: host.blockedTotal(),
