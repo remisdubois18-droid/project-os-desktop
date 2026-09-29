@@ -10,6 +10,7 @@ import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext, ServiceWriteInput } from '../../src/backend/modules/types';
+import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -83,5 +84,45 @@ describe('propositions de l’assistant sous la décision d’accès (D3-3)', ()
     expect((await app.call('proposals.list', { projectId, sourceKind: 'ai' })).map((p) => p.payload.title)).toEqual(['Envoyer le compte rendu aux participants']);
     const events = await app.call('history.list', { projectId, limit: 20 });
     expect(events.find((e) => e.entityKind === 'provider_run')!.data).toMatchObject({ summary: expect.stringMatching(/1 proposition\(s\) à valider, 1 refusée\(s\) pour le compte « Camille »/) });
+  });
+});
+
+describe('décision réelle du module access (K, point 4) : propositions de l’assistant', () => {
+  it('compte sans droit de proposer : propositions refusées et signalées, rien créé ; compte autorisé sur le type : créées', async () => {
+    const projectId = (await app.call('projects.create', { name: 'P', methodKey: 'builtin.simple' })).id;
+    let c = await app.call('providers.create', { providerId: 'openai', baseUrl: server.base.openai, model: 'modele-simule-a' });
+    c = await app.call('providers.setKey', { id: c.id, key: KEY });
+    expect((await app.call('providers.test', { id: c.id })).ok).toBe(true);
+    c = await app.call('providers.get', { id: c.id });
+    c = await app.call('providers.enable', { id: c.id, rev: c.rev, consent: true });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const WS = { kind: 'workspace' } as const;
+    const make = async (name: string, permissions: AccessPermission[]) => {
+      await app.call('access.selectAccount', { accountId: owner.id });
+      const acc = await app.call('access.createAccount', { name });
+      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
+      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
+      return acc;
+    };
+    const read: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: WS };
+    const run: AccessPermission = { grant: { kind: 'capability', method: 'providers.run' }, scope: WS };
+    const noe = await make('Noé', [read, run]);
+    const pia = await make('Pia', [read, run, { grant: { kind: 'capability', method: 'proposals.create' }, scope: { kind: 'type', typeKey: 'action' } }]);
+    const input = { configId: c.id, projectId, assistant: 'meeting-actions' as const, targetTypeKey: 'action', text: 'Comité : Alice envoie le compte rendu ; Bob prépare le budget révisé.' };
+
+    await app.call('access.selectAccount', { accountId: noe.id });
+    const p1 = await app.call('providers.preview', input);
+    const r1 = await app.call('providers.run', { ...input, fingerprint: p1.fingerprint });
+    expect(r1.proposals).toEqual([]);
+    expect(r1.run.warnings.join(' ')).toMatch(/proposition refusée pour le compte « Noé »/);
+    expect(await app.call('proposals.list', { projectId, sourceKind: 'ai' })).toEqual([]);
+
+    await app.call('access.selectAccount', { accountId: pia.id });
+    const p2 = await app.call('providers.preview', input);
+    const r2 = await app.call('providers.run', { ...input, fingerprint: p2.fingerprint });
+    expect(r2.proposals.length).toBeGreaterThan(0);
+    expect(r2.run.warnings.join(' ')).not.toMatch(/refusée pour le compte/);
+    await app.call('access.selectAccount', { accountId: owner.id });
+    expect((await app.call('proposals.list', { projectId, sourceKind: 'ai' })).length).toBe(r2.proposals.length);
   });
 });

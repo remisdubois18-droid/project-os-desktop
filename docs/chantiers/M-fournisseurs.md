@@ -280,7 +280,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit c57e9b1 — 2026-09-29T11:30Z
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit c57e9b1 — 2026-09-29T10:37Z (heure corrigée d'après le commit `10313d8` qui l'introduit, M3-M-4)
 - Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
 - Question exacte : « Pouvez-vous (1) transmettre à K la précision d'accès de la méthode neuve `recordings.setAutoRetention` : « administration », portée espace (comme `recordings.setRetention`) ; (2) ajouter au journal les libellés des actions neuves `recording_retention` : `auto_enabled`, `auto_disabled`, `applied_auto`, `auto_failed`, et `recording_transcript` : `discarded` si ce n'est déjà fait ; (3) transmettre au propriétaire le rapport « Évaluation des moteurs de transcription locale — pour le propriétaire » de cette fiche, avec la demande d'ouvrir, s'il souhaite une mesure complémentaire, les hôtes `huggingface.co`, `alphacephei.com` et `www.openslr.org` (refusés par la politique réseau de la session) ? »
 - Contexte : R-31 et mission 3 point 4 : l'application automatique d'une règle n'est jamais activée par défaut ; méthode neuve sous la règle par défaut (écriture, portée espace) en attendant K. R-34 et D3-7 : le choix du modèle revient au propriétaire ; aucune intégration à l'installateur avant ce choix (ensuite, demande de construction à la coordination). Fichiers de K, de la coordination et du journal : lecture seule pour M.
@@ -294,7 +294,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit 73dc439 — 2026-09-29T13:30Z
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit 73dc439 — 2026-09-29T11:01Z (heure corrigée d'après le commit `4b37c2e` qui l'introduit, M3-M-4)
 - Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
 - Question exacte : « Pouvez-vous, à l'intégration, (1) adapter `tests/e2e/meetings.spec.ts:53` : la mention « aucun enregistrement audio ni transcription » disparaît parce que le panneau « Enregistrement » est déclaré ; texte attendu à la place : `await expect(r1.locator('[data-recording-panel]')).toContainText('Aucun accord d’enregistrement en vigueur');` ; (2) transmettre à K les précisions d'accès des méthodes neuves : `recordings.startCapture`, `appendCapture`, `pauseCapture`, `resumeCapture`, `stopCapture`, `abortCapture`, `recoverCapture` : « écriture », portée projet (cible par `resolveAccessTarget` du module : `meetingId` ou `captureId`) ; `recordings.captures` : « lecture », portée projet ; (3) noter que `recordings.appendCapture` porte des octets (`chunk`, raison de non-capture `binary`) ? »
 - Contexte : Fichier `tests/e2e/meetings.spec.ts` de la coordination (livraison LIV-20260929-0850-M : « quand ton panneau le rend faux, écris-le dans « Demandes au coordinateur » avec le texte attendu »). Seul échec de `npm run verify` sur `73dc439` (65 parcours e2e réussis, 1 échoué : celui-ci). Méthodes neuves sous la règle par défaut (écriture, portée espace) en attendant K. Aucune déclaration `replication` n'est faite par M dans cette partie (point 7 : non exigée) : les méthodes de M restent `undeclared`.
@@ -308,7 +308,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination (pour le propriétaire)
 - Pris en charge par : aucune
-- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit (celui qui ajoute cette demande) — 2026-09-29T13:00Z
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit `8e32c3f` — 2026-09-29T12:32Z (heure du commit ; corrigée, M3-M-4)
 - Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
 - Question exacte : « Pouvez-vous présenter au propriétaire la trousse de mesure Windows (`tests/fixtures/recordings/stt-eval/windows/LISEZMOI.md`, résumé ci-dessous) et lui demander : (1) un **poste Windows représentatif** (bureautique courant, sans GPU dédié) et, pour la configuration « 8 Go sans AVX-512 », un poste dont le processeur n'a pas AVX-512 (la trousse le relève) limité à 8 Go (poste de 8 Go, ou option « Mémoire maximale » de `msconfig` qu'il applique et annule) ; (2) de **vrais enregistrements de réunions en français** (1 à 3 h, accord des personnes à sa charge) avec transcriptions de référence faites par une personne selon `CONSIGNES-TRANSCRIPTION.md` (brouillon d'un moteur permis mais déclaré) ; (3) s'il exécute lui-même la trousse (double-clic sur `1-preparer.cmd` réseau actif, puis `2-mesurer.cmd` réseau coupé et `3-essai-manuel.cmd`, 5 min) ou s'il préfère une session Claude Code lancée sur ce poste (sans lui faire ouvrir `enregistrements`, `travail\textes`, `travail\journaux`) ; (4) de relire puis transmettre les fichiers `travail\resultats\*.json` (chiffres et description du poste seulement) ; (5) d'ouvrir à la session de M les hôtes `huggingface.co` (fiches des modèles Parakeet et Canary, conditions des fichiers GGML de whisper.cpp, corpus public SUMM-RE à examiner) et `alphacephei.com` (licences et empreintes des modèles Vosk), et, pour mémoire, `www.openslr.org`, afin de lire ces licences à la source ; (6) s'il le souhaite, d'installer le runtime Visual C++ de Microsoft si la trousse signale son absence (whisper.cpp non mesurable sinon) — décision et droits d'administrateur à lui ? »
 - Contexte : REP-20260929-1200-R-34 (aucun choix sur les mesures Linux ; évaluation complétée sous Windows) ; aucune mesure Windows possible dans les sessions Cloud (conteneurs Linux). Résumé du mode d'emploi : rien installé dans Windows ni droits d'administrateur ; suppression = effacer le dossier ; environ 8 Go de disque, 3,5 Go téléchargés depuis les sources officielles (github.com, api.nuget.org, pypi.org, files.pythonhosted.org, registry.npmjs.org, huggingface.co, alphacephei.com) avec contrôle d'empreinte ; mesure réseau coupé (refusée sinon), plusieurs heures par configuration, reprise automatique ; résultats : chiffres et description du poste, garde-fou contre toute fuite de texte ; SmartScreen, Contrôle intelligent des applications et antivirus documentés, jamais contournés (aucun certificat acheté) ; R-31 : rien n'est envoyé. Protocole : fiche M, section « Protocole de l'évaluation Windows ». Essai de la trousse dans la session de M (Linux) : fiche M, « Essai de la trousse » ; non essayé sous Windows : lanceurs `.cmd`, relevés Windows (mémoire engagée, tables réseau, description du poste), whisper.cpp et Vosk avec leurs vrais modèles.
@@ -1256,7 +1256,7 @@ de licence à faire). (Les précisions d'accès de `recordings.*` et `providers.
   catégorie de `src/core/contracts/sensitive-operations.ts` (table typée sur toute la liste : une catégorie ajoutée sans
   correspondance fait échouer la compilation ; identifiants et libellés non recopiés) ; `sensitiveOperationsOf` rend les
   catégories présentes. **Test d'équivalence** : l'implémentation d'avant l'adoption, figée dans le test, et la nouvelle
-  donnent le même verdict sur 21 504 combinaisons (`tests/unit/connectors-policy.test.ts`). Le chevauchement CH-39 peut
+  donnent le même verdict sur 16 128 combinaisons (chiffre corrigé, M3-M-9 ; « 21 504 » était faux) (`tests/unit/connectors-policy.test.ts`). Le chevauchement CH-39 peut
   être levé à l'intégration. Aucun changement de la constante demandé.
 - **Point 6 — points d'information des revues** :
   - M2R4-M-3 **traité** : le repère d'un envoi doit être un accord « accordé » de la réunion (test) ;
@@ -1290,7 +1290,7 @@ de licence à faire). (Les précisions d'accès de `recordings.*` et `providers.
 --chantier M` : bloquants 0, à examiner 0, informations 0 ; « Verdict : vérification incomplète » (chantiers sans base
 commune avec l'assemblage dans cette copie, comme aux passages précédents).
 
-### 2026-09-29T11:45Z — pré-câblages P3-3 et P3-2 reçus
+### 2026-09-29T10:49Z — pré-câblages P3-3 et P3-2 reçus (heure corrigée d'après le commit `e1ca0d6`, M3-M-4)
 - **LIV-20260929-0850-M reçu** (P3-3 intégré : micro armé par `recordings`, écriture en flux, transport des morceaux,
   panneau dans l'écran de réunion ; points 1 et 2 débloqués) et **LIV-20260929-1031-M reçu** (P3-2 revu et corrigé :
   `runServiceOperation`, décision à blanc ; point 7 débloqué). Fusion de `origin/claude/cool-curie-c6snmd`.
@@ -1319,7 +1319,7 @@ commune avec l'assemblage dans cette copie, comme aux passages précédents).
   - démarrage seulement avec l'accord d'enregistrement en vigueur ; micro **armé pour cette capture** (`ctx.media`,
     60 s renouvelées à chaque morceau), désarmé à la pause, à l'arrêt, à l'abandon, à tout refus ;
   - morceaux (1 Mio au plus) dans l'ordre strict (`seq`, renvoi ignoré, trou refusé), écrits en flux et synchronisés
-    (`createAppendWriter`) ; taille totale bornée (500 Mo) et durée active bornée (4 h), affichées ;
+    (`createAppendWriter`) ; taille totale bornée (500 Mo) et durée active bornée (4 h), affichées pendant la capture (depuis la relance du moment C, M3-M-7 ; elles ne l'étaient pas avant) ;
   - accord relu à chaque morceau, à la reprise et à l'arrêt : retiré → capture arrêtée, rien conservé ;
   - arrêt : fichier publié sans jamais remplacer, enregistrement créé (même accord de départ) ; abandon : partiel retiré ;
   - interruption (fermeture, arrêt brutal) : à la réouverture la capture est « interrompue » ; la partie synchronisée
@@ -1354,7 +1354,7 @@ parcours de M réussissent. `npm run licenses` → code 0 (aucune dépendance aj
 
 **Questions** : M-6, M-7 (`en attente d'une réponse`).
 
-### 2026-09-29T13:45Z — réponse M-6 et complément au point 7
+### 2026-09-29T11:42Z — réponse M-6 et complément au point 7 (heure corrigée d'après le commit `aef8c42`, M3-M-4)
 - **LIV-20260929-1135-M reçu**. Fusion de `origin/claude/cool-curie-c6snmd` (`1637dce`). M-6 répondue
   (REP-20260929-1050-M-6 : précision transmise à K, libellés du journal ajoutés, rapport R-34 présenté au propriétaire ;
   choix du modèle et ouverture des hôtes à lui ; aucune intégration à l'installateur d'ici là).
@@ -1391,3 +1391,50 @@ parcours de M réussissent. `npm run licenses` → code 0 (aucune dépendance aj
   quand les hôtes seront ouverts.
 
 **Questions** : M-7, M-8 (`en attente d'une réponse`).
+
+### 2026-09-29T12:57Z — relance de la mission 3 (moment C)
+- **LIV-20260929-1305-M reçu** (heure réelle lue par `date -u`). Fusion de `origin/claude/cool-curie-c6snmd` (`d1f6784`) ;
+  revue `docs/chantiers/controle/revues/2026-09-29-moment-C-mission3-M.md` lue. M-7 répondue (REP-20260929-1255-M-7).
+
+## Relance de la mission 3 (LIV-20260929-1305-M) — compte rendu
+
+**UC** : UC-30, UC-31 (capture ; R-31), point 7 (D3-3). Base : `d1f6784`.
+
+- **M3-M-1 (R-31)** : `recordConsent` avec un refus ou un retrait termine aussitôt toutes les captures ouvertes de la
+  réunion (en cours, en pause, interrompues) : micro désarmé, partiel retiré, statut `discarded`, trace (file de la
+  capture respectée). À l'ouverture de l'espace, une capture restée ouverte ou interrompue dont l'accord de départ n'est
+  plus en vigueur perd son partiel (trace `discarded`, note « retirée à l'ouverture ») ; les autres deviennent
+  « interrompues » (trace `interrupted`). Nouveau champ `CaptureSummary.keepable` (accord de départ en vigueur et partie
+  non vide) : le panneau ne propose « Conserver la partie enregistrée » que dans ce cas ; sinon il dit pourquoi.
+- **M3-M-2** : `appendCapture` arme (renouvelle) le micro **avant** d'écrire : un refus d'armement ne laisse aucun octet
+  écrit ; le renvoi du même morceau l'écrit une seule fois (test).
+- **M3-M-3** : tests ajoutés dans `tests/integration/recordings.test.ts` (9) : retrait ou refus pendant une pause (E1),
+  capture interrompue puis retrait et pause-retrait-fermeture-réouverture (E2), purge à l'ouverture, accord remplacé
+  pendant la session (« Conserver » refusé et non proposé), reprise et arrêt refusés quand l'accord a changé (E4), durée
+  maximale de 4 h et morceaux vide ou de plus de 1 Mio (E7), trace `interrupted` et armement laissé par une session
+  précédente (retiré à l'ouverture ; `index.ts` transmet l'accès au micro au service d'ouverture), refus d'armement.
+  **Mutations rejouées** (mêmes que le relecteur, plus les nouvelles gardes) : M2, M3b (les deux contrôles), M9, M11,
+  M22, M24, et retrait de la fin des captures au retrait, écriture avant armement, contrôle de signature, partiel vide,
+  purge à l'ouverture : **toutes détectées** (`recordings.test.ts`, 56 tests).
+- **M3-M-4** : horodatages corrigés d'après git (M-6 : 10:37Z, `10313d8` ; entrée des pré-câblages : 10:49Z, `e1ca0d6` ;
+  M-7 : 11:01Z, `4b37c2e` ; entrée de la réponse M-6 : 11:42Z, `aef8c42` ; M-8 : 12:32Z, `8e32c3f`). Les heures du journal
+  sont désormais lues par `date -u`.
+- **M3-M-5** : signature contrôlée au morceau 0 (en-tête EBML pour WebM, `OggS` pour Ogg ; refus sans écriture) ;
+  conserver un partiel vide est refusé (« Aucun son ») et non proposé ; le repli de `stopCapture` est tracé
+  (`discarded`).
+- **M3-M-6** : le panneau demande les dernières données de l'enregistreur (`requestData()`), attend leur envoi, puis met
+  en pause : plus de morceau livré après la pause.
+- **M3-M-7** : textes de `RecordingsPage.tsx` corrigés (la capture se fait depuis la réunion) ; bornes (500 Mo, 4 h)
+  affichées pendant la capture ; commentaire du hachage du jeton replacé au-dessus de `tokenHash`.
+- **M3-M-9** : « 16 128 combinaisons » (et non 21 504) corrigé dans la fiche.
+- **Point 7, décision réelle de K** : tests ajoutés sans simulation (`connectors-access.test.ts`,
+  `providers-access.test.ts`) : en mode équipe, un compte autorisé à appliquer une synchronisation mais sans droit
+  d'écrire les objets voit chaque ligne refusée à l'analyse (« Écriture refusée pour le compte « Cap » … ») et rien
+  n'est écrit ; un compte en écriture applique. Un compte autorisé à lancer l'assistant sans droit de proposer voit ses
+  propositions refusées et signalées, rien créé ; un compte autorisé à proposer sur le type « action » les obtient.
+- Fichiers : `src/backend/modules/recordings/{service,index}.ts`, `src/core/contracts/api/recordings.ts`
+  (`keepable`), `src/renderer/features/recordings/{MeetingRecordingPanel,RecordingsPage}.tsx`,
+  `tests/integration/{recordings,connectors-access,providers-access}.test.ts`, fiche.
+- Limites : micro réel et Windows non vérifiés ; le correctif M3-M-6 n'a pas de parcours e2e propre (le parcours de
+  capture existant passe) ; EC-52 : en attente de la demande de K.
+
