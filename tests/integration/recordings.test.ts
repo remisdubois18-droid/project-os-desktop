@@ -1111,18 +1111,20 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
     now = new Date('2026-10-01T09:00:05Z');
     const c1 = await app.call('recordings.appendCapture', { captureId: started.id, seq: 1, chunk: chunk(500) });
     expect(c1).toMatchObject({ bytes: 1500, chunks: 2, seconds: 5 });
-    // Pause : micro désarmé ; morceau refusé ; reprise : réarmé.
+    // Pause : micro désarmé ; un morceau livré en retard (audio d'avant la pause) est écrit sans réarmer le micro ;
+    // reprise : réarmé.
     await app.call('recordings.pauseCapture', { captureId: started.id });
     expect(app.microphone.allows('media', ['audio'])).toBe(false);
-    await expect(app.call('recordings.appendCapture', { captureId: started.id, seq: 2, chunk: chunk(10) })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await app.call('recordings.appendCapture', { captureId: started.id, seq: 2, chunk: chunk(10) })).toMatchObject({ status: 'paused', bytes: 1510 });
+    expect(app.microphone.allows('media', ['audio'])).toBe(false);
     now = new Date('2026-10-01T09:10:00Z');
     await app.call('recordings.resumeCapture', { captureId: started.id });
     expect(app.microphone.allows('media', ['audio'])).toBe(true);
     now = new Date('2026-10-01T09:10:03Z');
-    await app.call('recordings.appendCapture', { captureId: started.id, seq: 2, chunk: chunk(200) });
+    await app.call('recordings.appendCapture', { captureId: started.id, seq: 3, chunk: chunk(200) });
     const rec = await app.call('recordings.stopCapture', { captureId: started.id });
     expect(app.microphone.allows('media', ['audio'])).toBe(false);
-    expect(rec).toMatchObject({ meetingId, mimeType: 'audio/webm', size: 1700, fileName: expect.stringMatching(/^capture-.*\.webm$/) });
+    expect(rec).toMatchObject({ meetingId, mimeType: 'audio/webm', size: 1710, fileName: expect.stringMatching(/^capture-.*\.webm$/) });
     const file = join(wsDir, 'files', 'recordings', meetingId);
     expect(readdirSync(file).filter((f) => f.endsWith('.webm'))).toHaveLength(1);
     expect(readdirSync(file).some((f) => f.endsWith('.project-os-partial'))).toBe(false);

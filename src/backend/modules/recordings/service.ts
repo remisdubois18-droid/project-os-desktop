@@ -709,7 +709,9 @@ export class RecordingService {
     return this.serial(p.captureId, async () => {
       const c = this.captureRow(p.captureId);
       const writer = this.writers.get(c.id);
-      if (c.status !== 'active' || !writer) throw new PosError('VALIDATION', 'Cette capture n’est pas en cours : le morceau n’est pas écrit.');
+      // En pause : un morceau livré en retard par l'enregistreur (audio d'avant la pause) est accepté, sans réarmer le
+      // micro (M3-M-6, course entre la dernière livraison et la pause).
+      if ((c.status !== 'active' && c.status !== 'paused') || !writer) throw new PosError('VALIDATION', 'Cette capture n’est pas en cours : le morceau n’est pas écrit.');
       if (!this.consentStillHolds(c)) {
         await this.endWithoutRecording(c, 'discarded', 'accord d’enregistrement retiré pendant la capture ; rien n’est conservé');
         throw new PosError('VALIDATION', 'L’accord d’enregistrement de cette réunion a été retiré : la capture est arrêtée et rien n’est conservé.');
@@ -724,7 +726,7 @@ export class RecordingService {
         }
       }
       // Armement (ou son renouvellement) avant toute écriture : un refus ne laisse aucun octet écrit (M3-M-2).
-      this.requireMedia().armMicrophone(c.id, CAPTURE_ARM_MS);
+      if (c.status === 'active') this.requireMedia().armMicrophone(c.id, CAPTURE_ARM_MS);
       await writer.append(p.chunk);
       this.s.tx(() => this.s.db.run('UPDATE recording_captures SET bytes = ?, chunks = chunks + 1, last_seq = ? WHERE id = ?', writer.size, p.seq, c.id));
       return this.toCapture(this.captureRow(c.id));
