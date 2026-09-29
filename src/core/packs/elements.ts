@@ -22,9 +22,9 @@ export function workflowElement(def: MethodDefinition, workflowKey: string): Wor
       return rest;
     });
   }
-  const keys = workflowFieldKeys(workflow);
   const users = def.objectTypes.filter((t) => t.workflow === workflowKey);
   const pool = users.flatMap((t) => t.fields).filter((f, i, all) => all.findIndex((x) => x.key === f.key) === i);
+  const keys = workflowFieldKeys(workflow, pool);
   return { workflow, fields: structuredClone(fieldClosure(keys, pool)) };
 }
 

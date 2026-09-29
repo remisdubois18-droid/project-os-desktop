@@ -10,6 +10,7 @@
  * connexion réseau, premier rapprochement), périmètre de la connexion modifié depuis la politique.
  */
 import type { ConnectorAnalysis, ConnectorPolicyInput } from '../contracts/api/connectors';
+import type { SensitiveOperationCategoryId } from '../contracts/sensitive-operations';
 
 export interface PolicyVerdict {
   allowed: boolean;
@@ -18,26 +19,45 @@ export interface PolicyVerdict {
 
 const SENSITIVE_DECISIONS = new Set(['delete_item', 'remove_row', 'unlink']);
 
-export function policyVerdict(
-  analysis: Pick<ConnectorAnalysis, 'first' | 'rows' | 'counts' | 'decisionsTaken' | 'problems' | 'nothingToDo'>,
-  policy: ConnectorPolicyInput,
-  opts: { network: boolean; scopeCurrent: boolean },
-): PolicyVerdict {
-  const reasons: string[] = [];
+type VerdictAnalysis = Pick<ConnectorAnalysis, 'first' | 'rows' | 'counts' | 'decisionsTaken' | 'problems' | 'nothingToDo'>;
+type VerdictContext = { network: boolean; scopeCurrent: boolean };
+
+/**
+ * Correspondance des opérations d'une synchronisation vers la **liste commune** des catégories d'opérations sensibles
+ * (`src/core/contracts/sensitive-operations.ts`, D3-4, tenue par la coordination) : pour chaque catégorie, la raison
+ * lisible si l'analyse en contient, sinon `null`. Les identifiants et libellés des catégories ne sont pas recopiés ici.
+ */
+const CONNECTOR_SENSITIVE: Record<SensitiveOperationCategoryId, (a: VerdictAnalysis, o: VerdictContext) => string | null> = {
+  scope_changed: (_a, o) =>
+    o.scopeCurrent ? null : 'Le périmètre de la connexion (fichier, type, correspondances ou serveur) a changé depuis la politique : reconfirmez la politique ou confirmez cette synchronisation.',
+  first_synchronisation: (a, o) =>
+    !a.first ? null : o.network ? 'Première synchronisation : premier envoi de données hors du poste, à confirmer.' : 'Première synchronisation : premier rapprochement du fichier et des objets, à confirmer.',
+  overwrite_both_sides: (a) => (a.counts.conflicts > 0 ? `${a.counts.conflicts} conflit(s) : une valeur modifiée des deux côtés n’est jamais écrasée sans votre choix.` : null),
+  terminal_state_decision: (a) => (a.decisionsTaken > 0 ? `${a.decisionsTaken} décision(s) arrivant dans un état terminé : confirmation distincte nécessaire.` : null),
+  deletion: (a) => {
+    const n = a.rows.filter((r) => r.status === 'remove' || (r.decision !== null && SENSITIVE_DECISIONS.has(r.decision))).length;
+    return n ? `${n} suppression(s) ou retrait(s) : à confirmer.` : null;
+  },
+};
+
+/**
+ * Ordre d'affichage des raisons (inchangé). La table ci-dessus est typée sur toute la liste commune : une catégorie
+ * ajoutée par la coordination sans correspondance ici fait échouer la compilation ; l'ordre les couvre toutes (test).
+ */
+export const CONNECTOR_SENSITIVE_ORDER: readonly SensitiveOperationCategoryId[] = ['scope_changed', 'first_synchronisation', 'overwrite_both_sides', 'terminal_state_decision', 'deletion'];
+
+/** Catégories sensibles présentes dans une analyse, avec leur raison (toujours confirmées). */
+export function sensitiveOperationsOf(analysis: VerdictAnalysis, opts: VerdictContext): { category: SensitiveOperationCategoryId; reason: string }[] {
+  return CONNECTOR_SENSITIVE_ORDER.flatMap((category) => {
+    const reason = CONNECTOR_SENSITIVE[category](analysis, opts);
+    return reason ? [{ category, reason }] : [];
+  });
+}
+
+export function policyVerdict(analysis: VerdictAnalysis, policy: ConnectorPolicyInput, opts: VerdictContext): PolicyVerdict {
   if (policy.mode !== 'policy') return { allowed: false, reasons: ['Aucune politique d’application : chaque synchronisation est confirmée après analyse.'] };
   if (analysis.problems.length) return { allowed: false, reasons: analysis.problems };
-  if (!opts.scopeCurrent) reasons.push('Le périmètre de la connexion (fichier, type, correspondances ou serveur) a changé depuis la politique : reconfirmez la politique ou confirmez cette synchronisation.');
-  if (analysis.first) {
-    reasons.push(
-      opts.network
-        ? 'Première synchronisation : premier envoi de données hors du poste, à confirmer.'
-        : 'Première synchronisation : premier rapprochement du fichier et des objets, à confirmer.',
-    );
-  }
-  if (analysis.counts.conflicts > 0) reasons.push(`${analysis.counts.conflicts} conflit(s) : une valeur modifiée des deux côtés n’est jamais écrasée sans votre choix.`);
-  if (analysis.decisionsTaken > 0) reasons.push(`${analysis.decisionsTaken} décision(s) arrivant dans un état terminé : confirmation distincte nécessaire.`);
-  const removals = analysis.rows.filter((r) => r.status === 'remove' || (r.decision !== null && SENSITIVE_DECISIONS.has(r.decision)));
-  if (removals.length) reasons.push(`${removals.length} suppression(s) ou retrait(s) : à confirmer.`);
+  const reasons = sensitiveOperationsOf(analysis, opts).map((x) => x.reason);
   const toProject = analysis.rows.filter((r) => r.status === 'update' && r.changes.some((c) => c.direction === 'to_project')).length;
   const creations = analysis.rows.filter((r) => r.status === 'create' && r.kind === 'new_in_file').length;
   const toFile = analysis.counts.toFile;

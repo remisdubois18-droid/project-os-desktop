@@ -25,6 +25,7 @@ import {
   serializeElementPack,
   transitionId,
   workflowElement,
+  workflowFieldKeys,
   type ElementPackContent,
 } from '../../src/core/packs';
 
@@ -249,5 +250,367 @@ describe('insertion dans un brouillon (sans effacer ni imposer)', () => {
     expect(next.transitions!.length).toBe(wf.transitions!.length + 1);
     // Workflow libre : aucune transition proposée (elles le restreindraient).
     expect(compareWorkflow({ ...wf, transitions: undefined }, el)).toMatchObject({ targetIsFree: true, missingTransitions: [] });
+  });
+});
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * Relance 1 (revue du moment C, M2-G-1, M2-G-2, M2-G-4 à M2-G-7, M2-G-10) : clés différentes des libellés, cibles en
+ * conflit, `otherField`, options incomplètes, workflow partagé par deux types. Ces tests détectent les mutations
+ * M3 (otherField), M4 (conditions de transition), M5 (options de sameNature) et M9 (accord des clés entre types).
+ * ------------------------------------------------------------------------------------------------------------------ */
+
+/** Source dont les clés diffèrent des libellés : « budget » (Budget prévu), « plafond » (Montant plafond), « prio ». */
+function sourceKeys(): MethodDefinition {
+  const def: MethodDefinition = {
+    ...structuredClone(blankMethod),
+    key: 'user.source_cles',
+    version: '1.0.0',
+    name: 'Source (clés)',
+    views: [],
+    phases: [],
+    objectTypes: [
+      {
+        key: 'demande',
+        label: 'Demande',
+        pluralLabel: 'Demandes',
+        refPrefix: 'D',
+        traits: [],
+        workflow: 'instruction',
+        fields: [
+          { key: 'budget', label: 'Budget prévu', type: 'number' },
+          { key: 'plafond', label: 'Montant plafond', type: 'number' },
+          { key: 'prio', label: 'Priorité', type: 'enum', options: [{ key: 'basse', label: 'Basse' }, { key: 'haute', label: 'Haute' }] },
+        ],
+        form: { sections: [{ key: 'finances', label: 'Finances', fields: ['budget', 'plafond', 'prio'] }] },
+      },
+    ],
+    workflows: [
+      {
+        key: 'instruction',
+        label: 'Instruction',
+        initial: 'recue',
+        states: [
+          { key: 'recue', label: 'Reçue', category: 'todo' },
+          { key: 'instruite', label: 'Instruite', category: 'active' },
+          { key: 'acceptee', label: 'Acceptée', category: 'done' },
+        ],
+        transitions: [
+          { from: ['recue'], to: 'instruite', conditions: [{ op: 'lte', field: 'budget', otherField: 'plafond' }] },
+          { from: ['instruite'], to: 'acceptee', conditions: [{ op: 'filled', field: 'budget' }, { op: 'eq', field: 'prio', value: 'haute' }] },
+        ],
+      },
+    ],
+  };
+  expect(validateMethodDefinition(def).issues).toEqual([]);
+  return def;
+}
+
+function oneType(fields: MethodDefinition['objectTypes'][number]['fields'], extra: Partial<MethodDefinition['objectTypes'][number]> = {}, workflows: MethodDefinition['workflows'] = []): MethodDefinition {
+  const def: MethodDefinition = {
+    ...structuredClone(blankMethod),
+    key: 'user.cible_cles',
+    version: '1.0.0',
+    name: 'Cible (clés)',
+    views: [],
+    phases: [],
+    workflows,
+    objectTypes: [{ key: 'dossier', label: 'Dossier', pluralLabel: 'Dossiers', refPrefix: 'DO', traits: [], fields, ...extra }],
+  };
+  expect(validateMethodDefinition(def).issues).toEqual([]);
+  return def;
+}
+
+describe('relance 1 : clés du pack gardées, aucun doublon (M2-G-1)', () => {
+  it('clé libre dans la cible : gardée, même si elle diffère du libellé', () => {
+    const r = insertForm(oneType([]), formElement(sourceKeys(), 'demande'), 'dossier');
+    expect(r.issues).toEqual([]);
+    expect(r.definition!.objectTypes[0]!.fields.map((f) => f.key)).toEqual(['budget', 'plafond', 'prio']);
+  });
+
+  it('formulaire puis workflow du même pack dans le même type : aucun champ en double, conditions sur les mêmes champs', () => {
+    const src = sourceKeys();
+    const form = insertForm(oneType([]), formElement(src, 'demande'), 'dossier').definition!;
+    const r = insertWorkflow(form, workflowElement(src, 'instruction'), { label: 'Instruction', typeKey: 'dossier' });
+    expect(r.issues).toEqual([]);
+    expect(r.definition!.objectTypes[0]!.fields.map((f) => f.key)).toEqual(['budget', 'plafond', 'prio']);
+    expect(r.notes.join(' ')).toMatch(/Champs réutilisés dans « Dossier » : Budget prévu, Montant plafond, Priorité/);
+  });
+
+  it('cible en conflit : copie suffixée, `otherField` et conditions de transition remappées (M3, M4)', () => {
+    const target = oneType([
+      { key: 'budget', label: 'Budget (texte)', type: 'text' },
+      { key: 'plafond', label: 'Plafond (texte)', type: 'text' },
+    ]);
+    const r = insertWorkflow(target, workflowElement(sourceKeys(), 'instruction'), { label: 'Instruction', typeKey: 'dossier' });
+    expect(r.issues).toEqual([]);
+    const type = r.definition!.objectTypes[0]!;
+    expect(type.fields.slice(0, 2)).toEqual(target.objectTypes[0]!.fields); // rien d'existant modifié
+    expect(type.fields.slice(2).map((f) => f.key)).toEqual(['budget_2', 'plafond_2', 'prio']);
+    const wf = r.definition!.workflows[0]!;
+    expect(wf.transitions![0]!.conditions).toEqual([{ op: 'lte', field: 'budget_2', otherField: 'plafond_2' }]);
+    expect(wf.transitions![1]!.conditions).toEqual([{ op: 'filled', field: 'budget_2' }, { op: 'eq', field: 'prio', value: 'haute' }]);
+  });
+
+  it('une version suivante du pack retrouve les copies déjà faites (clé suffixée, même libellé)', () => {
+    const target = oneType([{ key: 'budget', label: 'Budget (texte)', type: 'text' }]);
+    const once = insertForm(target, formElement(sourceKeys(), 'demande'), 'dossier').definition!;
+    expect(once.objectTypes[0]!.fields.map((f) => f.key)).toEqual(['budget', 'budget_2', 'plafond', 'prio']);
+    const next = sourceKeys();
+    next.version = '1.1.0';
+    next.objectTypes[0]!.form!.sections.push({ key: 'autre', label: 'Autre', fields: [] as never });
+    next.objectTypes[0]!.form!.sections.pop();
+    const plan = planFields(formElement(next, 'demande').fields, once.objectTypes[0]!, ['dossier']);
+    expect(plan.added).toEqual([]);
+    expect(plan.map.get('budget')).toBe('budget_2');
+  });
+
+  it('compléter un workflow : les champs de toutes les transitions choisies sont planifiés une seule fois', () => {
+    const src = sourceKeys();
+    const target = oneType([], { workflow: 'instruction_locale' }, [
+      { key: 'instruction_locale', label: 'Instruction locale', initial: 'recue', states: src.workflows[0]!.states.map((s) => ({ ...s })), transitions: [{ from: '*', to: 'recue' }] },
+    ]);
+    const el = workflowElement(src, 'instruction');
+    const ids = compareWorkflow(target.workflows[0]!, el).missingTransitions.map((t) => t.id);
+    const r = completeWorkflow(target, 'instruction_locale', el, { states: [], transitions: ids });
+    expect(r.issues).toEqual([]);
+    // « budget » est cité par les deux transitions : une seule copie.
+    expect(r.definition!.objectTypes[0]!.fields.map((f) => f.key)).toEqual(['budget', 'plafond', 'prio']);
+  });
+});
+
+describe('relance 1 : nature des champs et workflows partagés (M2-G-2, M2-G-5)', () => {
+  it('enum sans certaines options du pack : copié, jamais réutilisé (M5)', () => {
+    const target = oneType([{ key: 'prio', label: 'Priorité', type: 'enum', options: [{ key: 'basse', label: 'Basse' }] }]);
+    const plan = planFields(formElement(sourceKeys(), 'demande').fields, target.objectTypes[0]!, ['dossier']);
+    expect(plan.reused).not.toContain('prio');
+    expect(plan.map.get('prio')).toBe('prio_2');
+    const full = oneType([{ key: 'prio', label: 'Priorité', type: 'enum', options: [{ key: 'haute', label: 'H' }, { key: 'basse', label: 'B' }, { key: 'x', label: 'X' }] }]);
+    expect(planFields(formElement(sourceKeys(), 'demande').fields, full.objectTypes[0]!, ['dossier']).reused).toContain('prio');
+  });
+
+  it('calculé ou saisi fait partie de la nature : un champ saisi ne remplace pas un champ calculé du pack', () => {
+    const el = formElement(source(), 'tache');
+    const target = oneType([{ key: 'cout', label: 'Coût', type: 'number' }]);
+    const plan = planFields(el.fields, target.objectTypes[0]!, ['dossier']);
+    expect(plan.reused).not.toContain('cout');
+    expect(plan.added.find((f) => f.key === 'cout_2')!.formula).toBeDefined();
+  });
+
+  it('workflow partagé par deux types dont les clés divergeraient : transition non ajoutée (M9)', () => {
+    const src = sourceKeys();
+    const states = src.workflows[0]!.states.map((s) => ({ ...s }));
+    const def = oneType([{ key: 'budget', label: 'Budget (texte)', type: 'text' }], { workflow: 'commun' }, [
+      { key: 'commun', label: 'Commun', initial: 'recue', states, transitions: [{ from: '*', to: 'recue' }] },
+    ]);
+    def.objectTypes.push({ key: 'autre', label: 'Autre', pluralLabel: 'Autres', refPrefix: 'AU', traits: [], fields: [], workflow: 'commun' });
+    expect(validateMethodDefinition(def).issues).toEqual([]);
+    const el = workflowElement(src, 'instruction');
+    const t2 = transitionId(el.workflow.transitions![1]!);
+    const r = completeWorkflow(def, 'commun', el, { states: [], transitions: [t2] });
+    expect(r.issues).toEqual([]);
+    expect(r.notes.join(' ')).toMatch(/n’auraient pas la même clé dans tous les types/);
+    expect(r.definition!.workflows[0]!.transitions).toHaveLength(1);
+    // Mêmes clés dans les deux types (aucun conflit) : la transition est ajoutée, les champs apportés aux deux types.
+    const clean: MethodDefinition = { ...def, objectTypes: def.objectTypes.map((t) => ({ ...t, fields: [] })) };
+    const ok = completeWorkflow(clean, 'commun', el, { states: [], transitions: [t2] });
+    expect(ok.issues).toEqual([]);
+    expect(ok.definition!.workflows[0]!.transitions).toHaveLength(2);
+    expect(ok.definition!.objectTypes.map((t) => t.fields.map((f) => f.key))).toEqual([['budget', 'prio'], ['budget', 'prio']]);
+  });
+});
+
+describe('relance 1 : règles mineures (M2-G-4, M2-G-6, M2-G-7, M2-G-10)', () => {
+  it('`category` : pseudo-champ sauf s’il existe un vrai champ de cette clé (règle du noyau)', () => {
+    const cond = { op: 'eq' as const, field: 'category', value: 'done' };
+    expect(remapCondition(cond, new Map())).toEqual(cond);
+    expect(remapCondition(cond, new Map([['category', 'category_2']]))).toEqual({ ...cond, field: 'category_2' });
+    const wf = { ...workflowElement(source(), 'suivi').workflow, transitions: [{ from: '*' as const, to: 'a_faire', conditions: [cond] }] };
+    expect(workflowFieldKeys(wf)).toEqual([]);
+    expect(workflowFieldKeys(wf, [{ key: 'category', label: 'Catégorie', type: 'text' }])).toEqual(['category']);
+  });
+
+  it('l’empreinte couvre toute l’enveloppe : nom, auteur ou clé modifiés sont détectés', () => {
+    const pack = buildElementPack(meta, contentFromMethod(source(), { workflows: ['suivi'], forms: [] }, []), checksumOf);
+    for (const change of [{ name: 'Autre nom' }, { author: 'Quelqu’un' }, { key: 'autre_cle' }, { createdAt: '2020-01-01T00:00:00.000Z' }]) {
+      expect(() => parseElementPack(JSON.stringify({ ...pack, ...change }), checksumOf)).toThrow(/empreinte invalide/);
+    }
+  });
+
+  it('imbrication excessive : refus « pack trop imbriqué », sans plantage', () => {
+    let cond = '{"op":"filled","field":"responsable"}';
+    for (let i = 0; i < 20000; i++) cond = `{"op":"not","condition":${cond}}`;
+    const pack = buildElementPack(meta, contentFromMethod(source(), { workflows: ['suivi'], forms: [] }, []), checksumOf);
+    const text = JSON.stringify(pack).replace('{"op":"filled","field":"responsable"}', cond);
+    expect(() => parseElementPack(text, checksumOf)).toThrow(/trop imbriqué|mal formé/);
+  });
+
+  it('une portée par types (typeKeys) forgée dans un pack est refusée à la lecture', () => {
+    const content = contentFromMethod(source(), { workflows: ['suivi'], forms: [] }, []);
+    content.workflows[0]!.workflow.transitions![0] = { ...content.workflows[0]!.workflow.transitions![0]!, typeKeys: ['element'] };
+    const pack = buildElementPack(meta, content, checksumOf);
+    expect(() => parseElementPack(JSON.stringify(pack), checksumOf)).toThrow(/éléments incohérents/);
+  });
+});
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * Relance 2 (revue de la relance 1 : R1-G-1 à R1-G-5).
+ * ------------------------------------------------------------------------------------------------------------------ */
+
+const typeWith = (fields: MethodDefinition['objectTypes'][number]['fields']): MethodDefinition['objectTypes'][number] => ({
+  key: 'cible',
+  label: 'Cible',
+  pluralLabel: 'Cibles',
+  refPrefix: 'C',
+  traits: [],
+  fields,
+});
+
+describe('relance 2 : un champ cible repris une seule fois par plan (R1-G-1)', () => {
+  const pack: MethodDefinition['objectTypes'][number]['fields'] = [
+    { key: 'cout', label: 'Coût', type: 'number' },
+    { key: 'cout_2', label: 'Cout plafond', type: 'number' },
+  ];
+
+  it('deux insertions successives : chaque champ du pack retrouve SA copie, jamais la même', () => {
+    const first = planFields(pack, typeWith([{ key: 'cout', label: 'Coût (texte)', type: 'text' }]), ['cible']);
+    expect([...first.map.entries()]).toEqual([['cout', 'cout_2'], ['cout_2', 'cout_2_2']]);
+    const after = typeWith([{ key: 'cout', label: 'Coût (texte)', type: 'text' }, ...first.added]);
+    const second = planFields(pack, after, ['cible']);
+    expect(second.added).toEqual([]);
+    expect([...second.map.entries()]).toEqual([['cout', 'cout_2'], ['cout_2', 'cout_2_2']]);
+    expect(new Set(second.map.values()).size).toBe(2);
+  });
+
+  it('une condition `lte a, otherField a_2` garde deux champs distincts après remappage', () => {
+    const fields = [
+      { key: 'a', label: 'Montant', type: 'number' as const },
+      { key: 'a_2', label: 'Plafond', type: 'number' as const },
+    ];
+    const target = typeWith([
+      { key: 'a', label: 'Montant (texte)', type: 'text' },
+      { key: 'a_2', label: 'Montant', type: 'number' },
+    ]);
+    const plan = planFields(fields, target, ['cible']);
+    const cond = remapCondition({ op: 'lte', field: 'a', otherField: 'a_2' }, plan.map);
+    expect('otherField' in cond && cond.field !== cond.otherField).toBe(true);
+    expect(plan.map.get('a')).toBe('a_2'); // copie précédente de même libellé
+    expect(plan.map.get('a_2')).toBe('a_2_2'); // « a_2 » déjà pris dans ce plan : copie
+  });
+
+  it('préférence : même clé et même libellé avant une copie suffixée', () => {
+    const target = typeWith([
+      { key: 'cout_2', label: 'Coût', type: 'number' },
+      { key: 'cout', label: 'Coût', type: 'number' },
+    ]);
+    expect(planFields([pack[0]!], target, ['cible']).map.get('cout')).toBe('cout');
+  });
+});
+
+describe('relance 2 : compléter un workflow, accord sur le plan définitif (R1-G-2)', () => {
+  it('une transition refusée qui change les suffixes n’en fait pas tester un champ sans rapport à une autre', () => {
+    const states = [
+      { key: 'a', label: 'A', category: 'todo' as const },
+      { key: 'b', label: 'B', category: 'active' as const },
+      { key: 'c', label: 'C', category: 'done' as const },
+    ];
+    const def: MethodDefinition = {
+      ...structuredClone(blankMethod),
+      key: 'user.partage',
+      views: [],
+      phases: [],
+      workflows: [{ key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: '*', to: 'a' }] }],
+      objectTypes: [
+        { key: 'ta', label: 'TA', pluralLabel: 'TA', refPrefix: 'TA', traits: [], workflow: 'w', fields: [{ key: 'x', label: 'X texte', type: 'text' }, { key: 'h', label: 'H texte', type: 'text' }] },
+        { key: 'tb', label: 'TB', pluralLabel: 'TB', refPrefix: 'TB', traits: [], workflow: 'w', fields: [{ key: 'x_2', label: 'Commentaire', type: 'text' }] },
+      ],
+    };
+    expect(validateMethodDefinition(def).issues).toEqual([]);
+    const el = {
+      workflow: {
+        key: 'w',
+        label: 'W',
+        initial: 'a',
+        states,
+        transitions: [
+          { from: ['a'], to: 'b', conditions: [{ op: 'gte' as const, field: 'calc', value: 0 }, { op: 'filled' as const, field: 'h' }] },
+          { from: ['b'], to: 'c', conditions: [{ op: 'gte' as const, field: 'x_2', value: 10 }] },
+        ],
+      },
+      fields: [
+        { key: 'x', label: 'X', type: 'number' as const },
+        { key: 'x_2', label: 'Seuil', type: 'number' as const },
+        { key: 'h', label: 'H', type: 'number' as const },
+        { key: 'calc', label: 'Calc', type: 'number' as const, formula: { op: 'add' as const, args: [{ field: 'x' }, { value: 1 }] } },
+      ],
+    };
+    const ids = compareWorkflow(def.workflows[0]!, el).missingTransitions.map((t) => t.id);
+    const r = completeWorkflow(def, 'w', el, { states: [], transitions: ids });
+    expect(r.issues).toEqual([]);
+    const added = r.definition!.workflows[0]!.transitions!.slice(1);
+    // Invariant : chaque champ testé par une transition ajoutée est, dans chaque type, une copie du champ du pack.
+    for (const t of added) {
+      for (const c of t.conditions ?? []) {
+        for (const type of r.definition!.objectTypes) {
+          const f = type.fields.find((x) => x.key === (c as { field: string }).field);
+          expect(f?.label).not.toBe('Commentaire');
+        }
+      }
+    }
+    // Ici : les deux transitions sont refusées (la seconde lors de la revérification du plan définitif).
+    expect(added).toEqual([]);
+    expect(r.notes.filter((n) => n.includes('n’auraient pas la même clé'))).toHaveLength(2);
+    expect(r.definition!.objectTypes.map((t) => t.fields.length)).toEqual([2, 1]); // aucune copie inutile
+  });
+});
+
+describe('relance 2 : clés gardées telles quelles, pseudo-champ category (R1-G-3, R1-G-4)', () => {
+  it('clés longues, avec `__` ou `_` final : gardées telles quelles puis retrouvées', () => {
+    const keys = ['montant_hors_taxes_pour_la_periode_de_reference_x', 'a__b', 'budget_'];
+    const fields = keys.map((key) => ({ key, label: key, type: 'number' as const }));
+    const first = planFields(fields, typeWith([]), ['cible']);
+    expect(first.added.map((f) => f.key)).toEqual(keys);
+    expect(planFields(fields, typeWith(first.added), ['cible']).added).toEqual([]);
+    // Clé réservée du noyau : suffixée.
+    expect(planFields([{ key: 'state', label: 'État', type: 'text' }], typeWith([]), ['cible']).added[0]!.key).toBe('state_2');
+  });
+
+  it('pseudo-champ `category` du pack face à un vrai champ `category` : transition refusée (compléter), note (nouveau)', () => {
+    const states = [
+      { key: 'a', label: 'A', category: 'todo' as const },
+      { key: 'b', label: 'B', category: 'done' as const },
+    ];
+    const el = { workflow: { key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: ['a'], to: 'b', conditions: [{ op: 'eq' as const, field: 'category', value: 'todo' }] }] }, fields: [] };
+    const def: MethodDefinition = {
+      ...structuredClone(blankMethod),
+      key: 'user.cat',
+      views: [],
+      phases: [],
+      workflows: [{ key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: ['b'], to: 'a' }] }],
+      objectTypes: [{ ...typeWith([{ key: 'category', label: 'Catégorie', type: 'text' }]), workflow: 'w' }],
+    };
+    const r = completeWorkflow(def, 'w', el, { states: [], transitions: [transitionId(el.workflow.transitions[0]!)] });
+    expect(r.definition!.workflows[0]!.transitions).toHaveLength(1);
+    expect(r.notes.join(' ')).toMatch(/champ « category » qui changerait son sens/);
+    const fresh: MethodDefinition = { ...def, workflows: [], objectTypes: [typeWith([{ key: 'category', label: 'Catégorie', type: 'text' }])] };
+    const n = insertWorkflow(fresh, el, { label: 'W', typeKey: 'cible' });
+    expect(n.notes.join(' ')).toMatch(/Attention : des conditions testent la catégorie de l’état/);
+  });
+});
+
+describe('relance 2 : empreinte de l’enveloppe (R1-G-5)', () => {
+  it('chaque champ de l’enveloppe est couvert ; l’ancienne empreinte (contenu seul) est refusée', () => {
+    const pack = buildElementPack(meta, contentFromMethod(source(), { workflows: ['suivi'], forms: [] }, []), checksumOf);
+    const changes: Record<string, unknown>[] = [
+      { key: 'autre' },
+      { version: '9.9.9' },
+      { name: 'Autre' },
+      { description: 'Autre' },
+      { author: 'Autre' },
+      { createdAt: '2020-01-01T00:00:00.000Z' },
+      { software: { name: 'Project OS', version: '9.9.9' } },
+    ];
+    for (const change of changes) expect(() => parseElementPack(JSON.stringify({ ...pack, ...change }), checksumOf), JSON.stringify(change)).toThrow(/empreinte invalide/);
+    const legacy = { ...pack, checksum: checksumOf(pack.content) };
+    expect(() => parseElementPack(JSON.stringify(legacy), checksumOf)).toThrow(/empreinte invalide/);
   });
 });

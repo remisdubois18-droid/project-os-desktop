@@ -12,7 +12,7 @@ import { reviewContent } from '../../../core/documents/content-review';
 import { minimalPackageParts } from '../../../core/documents/wordml-build';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, packageParts, packageRemarks, partText, replaceInPart, unreadableParts, parsePart as parseEntry, readEntries as readPackage, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const MAIN_PART = 'word/document.xml';
@@ -43,11 +43,21 @@ interface WordVariant {
   outputExtension: string;
   declared: string[];
   conversions: [string, string][];
+  /**
+   * Types principaux acceptés (variante avec macros : type « macroEnabled » exigé, relance 1 de la mission 3, M3-L-5 ;
+   * un document sans macros renommé en `.docm` produirait un fichier dont l'extension ne correspond pas au type).
+   */
+  types?: { accepted: string[]; expected: string };
 }
 
 function wordAdapter(v: WordVariant): DocumentFormatAdapter {
   const invalid = invalidPackage(v.what);
-  const readEntries = (file: string): Entry[] => readPackage(file, invalid, [CONTENT_TYPES, MAIN_PART]);
+  const readEntries = (file: string): Entry[] => {
+    const entries = readPackage(file, invalid, [CONTENT_TYPES, MAIN_PART]);
+    const types = v.types;
+    if (types && !types.accepted.some((t) => (partText(entries.find((e) => e.name === CONTENT_TYPES)!) ?? '').includes(t))) throw invalid(`type de document non reconnu (${types.expected} attendu)`);
+    return entries;
+  };
   const parsePart = (e: Entry): XmlDocument => parseEntry(e, invalid);
 
   const renderEntries = (template: string, model: RenderModel): { entries: Entry[]; report: RenderReport; docs: Map<string, XmlDocument> } => {
@@ -148,7 +158,8 @@ export const docmAdapter = wordAdapter({
   extensions: ['.docm', '.dotm'],
   outputExtension: '.docm',
   declared: ['docm'],
-  conversions: [[MACRO_TEMPLATE_MAIN, MACRO_DOCUMENT_MAIN], [TEMPLATE_MAIN, DOCUMENT_MAIN]],
+  conversions: [[MACRO_TEMPLATE_MAIN, MACRO_DOCUMENT_MAIN]],
+  types: { accepted: [MACRO_DOCUMENT_MAIN, MACRO_TEMPLATE_MAIN], expected: 'document ou modèle Word avec macros ; un document sans macros garde l’extension .docx ou .dotx' },
 });
 
 /** Contenu actif du paquet : le texte des seules parties de relations et de types est lu. */

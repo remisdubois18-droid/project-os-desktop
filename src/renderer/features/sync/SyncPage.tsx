@@ -1,7 +1,8 @@
 /**
- * Section « Point de synchronisation de l'équipe » (UC-42, R-22 ; chantier K, mission 2) : adresse du point, profil
- * d'hébergement décrit par ses faits, jeton de ce poste (coffre du poste), essai de connexion. État « conçu » : aucune
- * donnée n'est synchronisée dans cette version. Rien n'est activé pour un espace individuel.
+ * Section « Point de synchronisation de l'équipe » (UC-42, R-22 ; chantier K, missions 2 et 3) : adresse du point,
+ * profil d'hébergement décrit par ses faits, jeton de ce poste (coffre du poste), essai de connexion ; mission 3 :
+ * inscription de ce poste (nœud gardé dans le coffre), synchronisation, journal des opérations (« écrite localement, non
+ * synchronisée », refusées, interrompues ; opérations reçues non appliquées). Rien n'est activé pour un espace individuel.
  */
 import { useId, useState } from 'react';
 import type { SyncHostingProfile } from '../../../core/contracts/api/sync';
@@ -9,6 +10,14 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+
+const NODE_LABELS = {
+  individual: 'espace individuel',
+  unavailable: 'coffre du poste indisponible : inscription impossible',
+  'not-registered': 'poste non inscrit au point',
+  unreadable: 'coffre du poste illisible : poste traité comme non inscrit (file conservée, non envoyée) ; réinscrivez ce poste',
+  registered: 'poste inscrit',
+} as const;
 
 const TOKEN_LABELS = {
   absent: 'aucun jeton sur ce poste',
@@ -21,6 +30,8 @@ export function SyncPage() {
   const id = useId();
   const toast = useToast();
   const status = useQuery(() => call('sync.status'), []);
+  const journal = useQuery(() => call('sync.journal', { limit: 100 }), []);
+  const [last, setLast] = useState<{ ok: boolean; message: string } | null>(null);
   const profiles = useQuery(() => call('sync.profiles'), [], () => false);
   const [url, setUrl] = useState<string | null>(null);
   const [profile, setProfile] = useState<SyncHostingProfile | null>(null);
@@ -35,6 +46,7 @@ export function SyncPage() {
     try {
       await fn();
       status.reload();
+      journal.reload();
       return true;
     } catch (e) {
       setError(toApiError(e));
@@ -147,6 +159,87 @@ export function SyncPage() {
                   )}
                 </section>
               )}
+              {s.point && (
+                <section className="card" aria-label="Inscription et synchronisation">
+                  <h2>Inscription et synchronisation</h2>
+                  <p data-testid="sync-node-state">
+                    {NODE_LABELS[s.node.state]}
+                    {s.node.since ? ` depuis le ${formatDateTime(s.node.since)}` : ''}
+                  </p>
+                  {s.node.state !== 'registered' ? (
+                    <Button disabled={busy || s.token !== 'ok' || s.node.state === 'unavailable'} onClick={() => run(() => call('sync.register'))}>
+                      Inscrire ce poste
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      disabled={busy}
+                      onClick={() =>
+                        run(async () => {
+                          const r = await call('sync.syncNow');
+                          setLast(r);
+                        })
+                      }
+                    >
+                      Synchroniser maintenant
+                    </Button>
+                  )}
+                  {last && (
+                    <p className={`banner ${last.ok ? 'banner-info' : 'banner-warning'}`} role="status">
+                      {last.message}
+                    </p>
+                  )}
+                </section>
+              )}
+              <section className="card" aria-label="Journal de ce poste">
+                <h2>Journal de ce poste</h2>
+                {journal.data && (
+                  <>
+                    <p className="small muted">
+                      {journal.data.counts.applied} synchronisée(s), {journal.data.counts.pending} à envoyer, {journal.data.counts.refused} refusée(s),{' '}
+                      {journal.data.counts.local} écrite(s) localement, {journal.data.counts.interrupted} interrompue(s) ; {journal.data.received.applied} reçue(s)
+                      et appliquée(s).
+                    </p>
+                    {journal.data.entries.length === 0 && journal.data.received.failed.length === 0 ? (
+                      <p className="muted">Aucune opération à présenter.</p>
+                    ) : (
+                      <div className="table-wrap">
+                        <table className="table" aria-label="Opérations de ce poste">
+                          <thead>
+                            <tr>
+                              <th>Opération</th>
+                              <th>Compte</th>
+                              <th>État</th>
+                              <th>Motif</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {journal.data.entries.map((e) => (
+                              <tr key={e.id}>
+                                <td>
+                                  {e.method}
+                                  <div className="small muted">{formatDateTime(e.at)}</div>
+                                </td>
+                                <td>{e.accountName}</td>
+                                <td>{e.stateLabel}</td>
+                                <td className="small">{[e.reasonLabel, e.error?.message].filter(Boolean).join(' — ')}</td>
+                              </tr>
+                            ))}
+                            {journal.data.received.failed.map((f) => (
+                              <tr key={f.id}>
+                                <td>{f.method}</td>
+                                <td>{f.accountName}</td>
+                                <td>reçue du point, non appliquée ici</td>
+                                <td className="small">{f.error.message}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
+                )}
+              </section>
             </>
           )}
         </>

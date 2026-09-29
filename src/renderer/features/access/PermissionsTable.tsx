@@ -37,6 +37,16 @@ export function PermissionsTable({ data, idPrefix }: { data: EffectivePermission
         {data.target.kind === 'workspace' ? 'tout l’espace' : `projet « ${data.target.projectName} »`} : {data.counts.granted} accordée(s), {data.counts.partial}{' '}
         accordée(s) ailleurs ou sous condition, {data.counts.denied} refusée(s), {data.counts.always} toujours permise(s).
       </p>
+      {data.consequences.length > 0 && (
+        <div className="access-consequences" role="note" aria-label="Conséquences pour ce compte">
+          <strong>Conséquences pour ce compte</strong>
+          <ul className="small">
+            {data.consequences.map((n, i) => (
+              <li key={i}>{n}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {data.notices.length > 0 && (
         <details className="access-notices">
           <summary>Règles et limites du contrôle des droits</summary>
