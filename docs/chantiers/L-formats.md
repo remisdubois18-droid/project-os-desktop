@@ -1134,3 +1134,10 @@ chevauchement trouvé », 139 fichiers (1 ignoré), **1 664 tests** (7 ignorés)
 
 **Limites** : borne de 1 000 000 de cellules non essayée ; conversion LibreOffice toujours non vérifiable ici ;
 ouverture réelle dans les suites bureautiques : recette. **Questions** : L-7 (en attente de K).
+
+## Mission 3 — relance 2
+
+### 2026-09-29T12:57Z — LIV-20260929-1305-L reçu
+- **LIV-20260929-1305-L reçu** le 2026-09-29 à 12:57Z : relance 1 intégrée (moment C, sous réserves) ; relance 2 (R1-L-1 à
+  R1-L-10).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `d1f6784`).
