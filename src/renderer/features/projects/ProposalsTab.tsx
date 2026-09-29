@@ -142,7 +142,7 @@ function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onD
   const noteRequired = !!check?.commentRequired;
   const blocked = check && !check.allowed ? check.reasons : [];
   return (
-    <li className="cockpit-entry" data-testid="proposal" data-kind={p.kind}>
+    <li className="cockpit-entry" data-testid="proposal" data-kind={p.kind} data-status={p.status}>
       <div>
         <strong>{heading}</strong> <Badge>{PROPOSAL_SOURCE_LABELS[p.sourceKind] ?? p.sourceKind}</Badge>{' '}
         {p.stale && <Badge tone="warning">Périmée</Badge>}
@@ -161,7 +161,10 @@ function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onD
       {p.status === 'pending' && own && <p className="small muted">{own}</p>}
       {blocked.length > 0 && (
         <p className="small" data-testid="proposal-blocked">
-          Changement d’état actuellement bloqué : {blocked.join(' ; ')}
+          Changement d’état actuellement bloqué : {blocked.join(' ; ')}.{' '}
+          {check?.derogable
+            ? 'Une dérogation ne se fait pas par une proposition : rejetez-la, puis changez l’état depuis la fiche de l’objet.'
+            : 'La proposition ne peut pas être acceptée tant que ces conditions ne sont pas remplies.'}
         </p>
       )}
       {p.status === 'pending' && !own && editable && (
@@ -178,7 +181,7 @@ function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onD
               size="sm"
               variant="primary"
               aria-label={`Accepter la proposition — ${heading}`}
-              disabled={busy || (noteRequired && !note.trim())}
+              disabled={busy || blocked.length > 0 || (noteRequired && !note.trim())}
               onClick={() => void act(() => call('proposals.accept', { id: p.id, ...(note.trim() ? { note: note.trim() } : {}) }), 'Proposition acceptée')}
             >
               Accepter
