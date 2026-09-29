@@ -1618,3 +1618,6 @@ défaut. K mène l'ADR commune (`UC42.partage-enregistrements`) ; M est consult�
 transcription choisis séparément, conservation propagée). **Aucun code avant la revue de l'ADR** ; aucune question de K
 reçue à cette heure.
 - Trousse à remettre (M-8) : `tests/fixtures/recordings/stt-eval/**` au commit **`f9faa76`**.
+- **Vérifié** (Linux, base `95d065a`, arbre de `f9faa76` plus la fiche) : `npm run verify` → **code 0** : frontières
+  conformes ; aucun chevauchement ; **1 846 tests réussis**, 7 ignorés ; e2e **72 réussis**. `npm run licenses` → code 0.
+- Questions : M-8 (`en attente d'une réponse`, trousse à remettre `f9faa76`).
