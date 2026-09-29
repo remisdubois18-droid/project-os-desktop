@@ -1532,3 +1532,8 @@ parcours de M réussissent. `npm run licenses` → code 0 (aucune dépendance aj
   modèles, veille réelle, matériel 8 Go sans AVX-512.
 - **M-8 reposée** (vérification ciblée puis présentation au propriétaire).
 
+- **Correctif après `npm run verify`** : le parcours e2e de capture a échoué une fois sous charge (le dernier morceau de
+  l'enregistreur arrivait après l'enregistrement de la pause : refusé, panneau remis à zéro). Un morceau livré pendant
+  la pause (audio d'avant la pause) est désormais accepté **sans réarmer le micro** (contrat et test mis à jour) : la
+  course ne peut plus faire perdre l'audio ni interrompre la capture ; un retrait pendant la pause termine toujours la
+  capture (le morceau tardif est alors refusé).
