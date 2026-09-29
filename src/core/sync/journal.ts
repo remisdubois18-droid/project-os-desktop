@@ -16,7 +16,7 @@ import type { UncapturedReason } from '../contracts/capture';
 export type JournalState = 'open' | 'pending' | 'applied' | 'refused' | 'local' | 'interrupted';
 
 /** Raisons propres au journal, en plus des raisons du contrat (`UncapturedReason`). */
-export type JournalReason = UncapturedReason | 'multi-transaction' | 'interrupted' | 'stopped' | 'old-node' | 'too-large' | 'not-registered' | null;
+export type JournalReason = UncapturedReason | 'multi-transaction' | 'interrupted' | 'stopped' | 'old-node' | 'too-large' | 'not-registered' | 'in-point-state' | null;
 
 export interface CallEndFacts {
   uncaptured: UncapturedReason | null;
@@ -74,6 +74,7 @@ export const JOURNAL_REASON_LABELS: Record<Exclude<JournalReason, null>, string>
   'old-node': 'saisie sous un ancien nœud (poste réinscrit) : jamais renvoyée en silence',
   'too-large': 'opération trop volumineuse pour un envoi au point',
   'not-registered': 'poste non inscrit au point au moment de l’écriture',
+  'in-point-state': 'déjà dans l’état initial du point (inscription concordante) : rien à renvoyer',
 };
 
 /**

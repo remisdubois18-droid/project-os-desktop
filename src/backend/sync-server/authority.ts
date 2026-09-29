@@ -19,8 +19,10 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { isStationEvent, parseHlc, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
+import { isStationEvent, parseHlc, PULL_TARGET_BYTES, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
 import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
+import { replicatedFingerprints } from '../modules/sync/concordance';
+import { removeStationData } from '../modules/sync/station';
 import type { CaptureTransaction } from '../modules/types';
 import type { Db } from '../db/sqlite';
 
@@ -72,6 +74,8 @@ export class PointAuthority implements SyncAuthority {
   constructor(
     private readonly app: BackendApp,
     dataDir: string,
+    /** Taille visée d'une réponse de `GET /v1/ops` (réglable pour les essais). */
+    private readonly pullTargetBytes: number = PULL_TARGET_BYTES,
   ) {
     this.tokensPath = join(dataDir, 'jetons-des-comptes.json');
     setAuthorityJournal(app, (tx) => this.journalInReplay(tx));
@@ -143,7 +147,7 @@ export class PointAuthority implements SyncAuthority {
       const f = this.readTokens();
       f.nodes.push({ node, accountId: a.accountId, registeredAt: new Date().toISOString() });
       this.writeTokens(f);
-      return { node, seq: this.lastSeq(), accountId: a.accountId, accountName: a.accountName, lastEventId: this.lastContentEventId() };
+      return { node, seq: this.lastSeq(), accountId: a.accountId, accountName: a.accountName, lastEventId: this.lastContentEventId(), replicated: replicatedFingerprints(this.db, this.app.modules) };
     });
   }
 
@@ -168,6 +172,7 @@ export class PointAuthority implements SyncAuthority {
       const port = syncCapturePort(this.app);
       if (!port) throw new PosError('INTERNAL', 'Rejeu indisponible sur le point.');
       const results: PushOutcome[] = [];
+      let held = false;
       for (const op of req.ops as SyncOperation[]) {
         // Idempotence (revue P31-10) : une opération déjà reçue n'est jamais rejouée ; son résultat d'origine est rendu.
         const seen = this.logRow(op.id);
@@ -177,6 +182,19 @@ export class PointAuthority implements SyncAuthority {
         }
         const stored = JSON.stringify({ ...op, accountName: account.accountName });
         let refused: { code: string; message: string } | null = this.refusal(account, req.node, op);
+        // Heure en avance sur le point (horloge du poste) : réponse transitoire, sans trace au point (revue LK3-2).
+        // L'ordre du poste est gardé : les opérations suivantes du lot attendent aussi (une modification ne passe jamais
+        // avant la création qu'elle suppose).
+        const ahead = refused ? 0 : Date.parse(op.at) - Date.now();
+        if (held || ahead > MAX_FUTURE_MS) {
+          results.push(
+            held
+              ? { id: op.id, status: 'retry', code: 'CLOCK', message: 'Non traitée : une opération précédente de ce poste attend (heure en avance sur le point).' }
+              : { id: op.id, status: 'retry', code: 'CLOCK', message: `Heure de l’opération en avance de ${Math.round(ahead / 60_000)} min sur l’heure du point : non traitée, gardée « à envoyer » sur le poste. Corrigez l’horloge du poste.` },
+          );
+          held = true;
+          continue;
+        }
         if (!refused) {
           // Journal du point écrit dans la transaction du rejeu (M3-K-2) : l'objet et sa ligne existent ensemble ou pas.
           this.pending.set(op.id, { node: req.node, stored, createdIds: op.createdIds });
@@ -186,6 +204,11 @@ export class PointAuthority implements SyncAuthority {
             if (!r.ok) refused = { code: r.error.code, message: r.error.message };
           } finally {
             this.pending.delete(op.id);
+          }
+          // Erreur interne du rejeu (panne passagère) : jamais un refus définitif ; aucune trace, réponse 500, nouvel essai
+          // possible (revue LK3-8). Les opérations précédentes du lot restent appliquées (doublons au nouvel essai).
+          if (refused?.code === 'INTERNAL' && !this.logRow(op.id)) {
+            throw new PosError('INTERNAL', `Erreur interne du point au rejeu d’une opération : rien n’est enregistré, nouvel essai possible (${refused.message}).`);
           }
         }
         let row = this.logRow(op.id);
@@ -207,7 +230,7 @@ export class PointAuthority implements SyncAuthority {
         // distribuée ; le refus reste lisible dans le journal du point.
         results.push(row.status === 'applied' ? { id: op.id, status: 'applied', seq: row.seq, ...refsField(row.refs) } : { id: op.id, status: 'refused', code: row.code ?? 'CONFLICT', message: row.message ?? 'Refusée.' });
       }
-      return { results };
+      return { results, pointTime: new Date().toISOString() };
     });
   }
 
@@ -249,15 +272,26 @@ export class PointAuthority implements SyncAuthority {
     } catch {
       return no('Horodatage illisible : refusé.', 'VALIDATION');
     }
-    const at = Date.parse(op.at);
-    if (!Number.isFinite(at) || at > Date.now() + MAX_FUTURE_MS) return no('Heure de l’opération illisible ou dans le futur : refusée.', 'VALIDATION');
+    // Heure illisible : refus ; heure en avance : réponse transitoire, sans trace (`push`, revue LK3-2).
+    if (!Number.isFinite(Date.parse(op.at))) return no('Heure de l’opération illisible : refusée.', 'VALIDATION');
     return null;
   }
 
+  /**
+   * Opérations appliquées après `after`, bornées en octets (revue LK3-1) : au plus `pullTargetBytes` (au moins une
+   * opération, quelle que soit sa taille) et 500 opérations ; le poste redemande tant que son numéro avance vers `last`.
+   */
   pull(after: number): Promise<PullResponse> {
     return Promise.resolve().then(() => {
-      const rows = this.db.all<{ seq: number; op: string; refs: string | null }>(`SELECT seq, op, refs FROM sync_authority_log WHERE status = 'applied' AND seq > ? ORDER BY seq LIMIT 500`, after);
-      return { ops: rows.map((r) => ({ ...(JSON.parse(r.op) as SyncOperation), seq: r.seq, ...refsField(r.refs) })), last: this.lastSeq() };
+      const ops: PullResponse['ops'] = [];
+      let size = 0;
+      for (const r of this.db.all<{ seq: number; op: string; refs: string | null }>(`SELECT seq, op, refs FROM sync_authority_log WHERE status = 'applied' AND seq > ? ORDER BY seq LIMIT 500`, after)) {
+        const bytes = Buffer.byteLength(r.op) + (r.refs ? Buffer.byteLength(r.refs) : 0);
+        if (ops.length && size + bytes > this.pullTargetBytes) break;
+        ops.push({ ...(JSON.parse(r.op) as SyncOperation), seq: r.seq, ...refsField(r.refs) });
+        size += bytes;
+      }
+      return { ops, last: this.lastSeq() };
     });
   }
 
@@ -305,6 +339,9 @@ export async function openPointWorkspace(app: BackendApp, dataDir: string, archi
   if (!existsSync(directory)) {
     if (!archive) throw new PosError('VALIDATION', 'Premier démarrage du point : l’archive de sauvegarde de l’espace d’équipe est exigée (état initial).');
     await app.call('backup.restore', { path: archive, directory });
+    // Données propres au poste d'origine (tables et dossiers déclarés par tous les modules : audio, transcriptions,
+    // journal de synchronisation, choix locaux…) : jamais chargées au point (EC-52, REP-20260929-1545-K-12, LK3-7).
+    removeStationData(directory, app.modules);
   }
   await app.call('workspace.open', { directory });
   const db = app.requireSession().db;
