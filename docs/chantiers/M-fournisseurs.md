@@ -252,7 +252,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit 07f603d — 2026-09-28T13:00Z
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit 07f603d — 2026-09-28T11:55Z (heure corrigée d'après le commit `55f52b6`, LM3-6)
 - Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
 - Question exacte : « À l'intégration de la mission 2, pouvez-vous (1) ajouter `recordings.0001_init` à la liste `INTEGRATED` de `tests/unit/migrations-frozen.test.ts` ; (2) transmettre à K la précision D2-10 « administration, portée espace » pour `recordings.setRetention`, `recordings.applyRetention` et `recordings.setNotice`, « lecture » pour `recordings.settings`, `recordings.previewRetention`, `recordings.meeting`, `recordings.list`, `recordings.transcript`, `recordings.previewSend`, `recordings.previewExtraction`, portée « projet » (cible résolue par `resolveAccessTarget` du module) pour les autres méthodes `recordings.*` ; (3) ajouter les libellés des genres d'entités `recording`, `recording_consent`, `recording_transcript`, `recording_retention` au journal ; (4) mettre à jour `docs/STATUS.md` (UC-30, UC-31) et `docs/conception/FOURNISSEURS.md` (transcription externe « testée sur serveur simulé », moteur local « conçu ») ? »
 - Contexte : Fichiers tenus par la coordination ou par K (lecture seule pour M). Sans (2), la règle par défaut (portée espace, écriture) s'applique, ce qui est sûr mais ne distingue pas l'administration de la conservation. `recordings.redeemSendConsent` n'a de sens qu'en appel imbriqué depuis `providers.transcribe` ; il est protégé par le jeton à usage unique quel que soit le droit.
@@ -291,7 +291,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : REP-20260929-1050-M-6
 
 ### M-7 — Mission 3, points 1, 2 et 7 : test `meetings.spec.ts`, précisions d'accès des captures, déclaration de réplication
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit 73dc439 — 2026-09-29T11:01Z (heure corrigée d'après le commit `4b37c2e` qui l'introduit, M3-M-4)
@@ -301,8 +301,8 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) points 1 à 3 à l'intégration (recommandé) ; (b) point 1 seul.
 - Bloqué : `npm run verify` vert sur la branche de M (le test à adapter appartient à la coordination).
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260929-1255-M-7
+- Historique des réponses : REP-20260929-1255-M-7
 
 ### M-8 — Évaluation Windows de la transcription locale (R-34 précisée) : trousse de mesure à présenter au propriétaire
 - Statut : en attente d'une réponse
@@ -652,7 +652,7 @@ dans les résultats) ; enregistrement « réel » **simulé** (20 phrases du cor
 - **Reste à faire** : réponses M-1 à M-4 ; déclaration des formats CSV, XLSX, ICS des connecteurs avec le type de L
   quand FMT-0 sera intégré (NOUVEAU-KLMN-3 : absent de la branche de coordination au 2026-09-28T08:16Z).
 
-### 2026-09-28T08:25Z — vérification et compte rendu final (mission 1)
+### 2026-09-28T08:19Z (heure corrigée d'après `3417022`, LM3-6) — vérification et compte rendu final (mission 1)
 - **Vérifié** sur `d8a187e` (fusion de `origin/claude/cool-curie-c6snmd` `e6e3490` comprise), sous Linux :
   - `npm run verify` : types, frontières (conformes), contrôle statique des chevauchements, **815 tests unitaires et
     d'intégration réussis** (4 ignorés, comme sur la base ; base `ecc747c` : 744), **52 parcours e2e réussis** (base :
@@ -755,7 +755,7 @@ Windows : non vérifiés.
 **Questions** : aucune nouvelle. Pour l'intégration : `CONNECTORS_FORMATS` à brancher dans la liste agrégée ; les migrations
 `providers.0001_init` et `connectors.0002_transport_politique` (M-3) sont inchangées depuis la mission 1.
 
-### 2026-09-28T09:50Z — R-31
+### 2026-09-28T09:49Z (heure corrigée d'après `98c46ee`, LM3-6) — R-31
 - **LIV-20260928-0950-M reçu** le 2026-09-28 à 09:50Z (R-31, REP-20260928-0934-R-31 ; information).
 - Contrôle de la mission 1 et de la relance 1 : **aucun texte ni réglage contraire à R-31** — aucun enregistrement,
   aucun envoi d'audio, aucune durée de conservation par défaut ; les deux fournisseurs de transcription restent
@@ -814,7 +814,7 @@ serveurs et fournisseurs réels, Windows : non vérifiés.
   Mission 1 et relances 1, 2 intégrées (`e716b89`, `d705e04`) ; migrations `providers.0001_init` et
   `connectors.0002_transport_politique` figées. Mission 2 (UC-30, UC-31) lue, décisions D2-1 à D2-10.
 
-### 2026-09-28T13:10Z — mission 2 réalisée et vérifiée
+### 2026-09-28T12:00Z (heure corrigée d'après `0078734`, LM3-6) — mission 2 réalisée et vérifiée
 - Commits `89f7a0d` (R3-K, mineurs), `15f716f` (module `recordings`, transcription, textes longs), `e8d3201` (tests),
   `07f603d` (écran), `55f52b6` (e2e, ADR, M-5) ; fusion de la base `2295ec4` (documentation seule) en `70b0a78`.
 - `npm run verify` et `npm run licenses` verts (détail ci-dessous).
@@ -907,7 +907,7 @@ régler la conservation) relèvent de K (M-5, D2-10) ; tant que K n'a pas ajout�
 **Questions** : M-5 (`en attente d'une réponse`) — migration `recordings.0001_init` à figer, précision D2-10 à K,
 libellés du journal, documentation partagée.
 
-### 2026-09-28T12:45Z — relance 1 de la mission 2
+### 2026-09-28T12:34Z (heure corrigée d'après `f541723`, LM3-6) — relance 1 de la mission 2
 - **LIV-20260928-1245-M reçu** le 2026-09-28 à 12:45Z. Fusion de `origin/claude/cool-curie-c6snmd` (`a3da923` : N
   intégré, effacement sécurisé de la base, libellés du journal `recordings`, REP-20260928-1240-M-5). Rapport lu :
   `docs/chantiers/controle/revues/2026-09-28-moment-C-mission2-M.md` et ses essais E1 à E8.
@@ -1441,3 +1441,7 @@ parcours de M réussissent. `npm run licenses` → code 0 (aucune dépendance aj
 - **Vérifié** (Linux, base `d1f6784`, commit `5b91c5f`) : `npm run verify` → **code 0** : frontières conformes ; aucun
   chevauchement ; **1 726 tests réussis**, 7 ignorés ; e2e **68 réussis**. `npm run licenses` → code 0.
 - Questions : M-8 (`en attente d'une réponse`).
+
+### 2026-09-29T16:11Z — relance de la mission 3 intégrée ; trousse Windows à corriger ; K-12
+- **LIV-20260929-1615-M reçu** (heure lue par `date -u`). Fusion de `origin/claude/cool-curie-c6snmd` (`09e08ea`) ;
+  revues `2026-09-29-levee-relance-mission3-M.md` et `2026-09-29-trousse-windows-M8.md` lues ; K-12 lue.

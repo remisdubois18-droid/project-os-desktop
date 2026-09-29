@@ -197,6 +197,16 @@ test('capture du micro depuis l’écran de la réunion (source audio simulée) 
     const caps = await api<{ status: string; seconds: number }[]>(page, 'recordings.captures', { meetingId: meeting.id });
     expect(caps[0]).toMatchObject({ status: 'finished' });
     await shot(page, 'm06-capture-terminee');
+    // LM3-2 : retrait pendant une pause : panneau remis à zéro (micro libéré), cause affichée.
+    await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
+    await expect(live).toHaveAttribute('data-capture', 'en-cours');
+    await expect.poll(async () => (await api<{ bytes: number }[]>(page, 'recordings.captures', { meetingId: meeting.id }))[1]?.bytes ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);
+    await panel.getByRole('button', { name: 'Pause' }).click();
+    await expect(live).toHaveAttribute('data-capture', 'pause');
+    await api(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'withdrawn', participantsInformed: true });
+    await expect(panel.locator('[data-capture]')).toHaveCount(0);
+    await expect(panel).toContainText('Capture arrêtée : accord d’enregistrement retiré');
+    expect(readdirSync(dir).some((f) => f.endsWith('.project-os-partial'))).toBe(false);
   } finally {
     await app.close();
   }

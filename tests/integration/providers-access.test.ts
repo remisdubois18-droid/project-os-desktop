@@ -1,8 +1,8 @@
 /**
  * Chantier M, mission 3, point 7 (D3-3, A3-M-1 ; pré-câblage P3-2) : les propositions créées par l'assistant
  * (`providers.run`) passent par la décision d'accès des écritures de service, au nom du compte qui a lancé l'assistant.
- * Décision **simulée** (port `writes` du module `access`) ; le test réel suivra l'intégration du point 4 de K. Un refus
- * touche sa seule proposition (signalé), jamais une annulation surprise de l'ensemble.
+ * Deux séries : décision **simulée** (port `writes` du module `access`) et décision **réelle** du module `access`
+ * (point 4 de K, intégré). Un refus touche sa seule proposition (signalé), jamais une annulation surprise de l'ensemble.
  */
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
