@@ -48,10 +48,23 @@ test('propositions de modification et de transition validées dans l’onglet «
     const d = await api<ItemLike>(page, 'items.create', { projectId: project.id, typeKey: 'decision', title: 'Choisir l’hébergement' });
     await api(page, 'proposals.create', { ...src, kind: 'transition', itemId: d.id, baseRev: d.rev, to: 'abandonnee' });
     await api(page, 'proposals.create', { projectId: project.id, sourceKind: 'meeting', targetTypeKey: 'action', payload: { title: 'Action notée en réunion' } });
+    // Modification proposée en réunion (se valide ici : seule une création est renvoyée à la réunion), puis rendue périmée.
+    const c = await api<ItemLike>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Préparer la recette', fields: { priorite: 'normale' } });
+    await api(page, 'proposals.create', { projectId: project.id, sourceKind: 'meeting', kind: 'update', itemId: c.id, baseRev: c.rev, payload: { fields: { priorite: 'haute' } } });
+    await api(page, 'items.update', { id: c.id, rev: c.rev, fields: { priorite: 'basse' } });
 
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
     await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
     await page.getByRole('tab', { name: 'Propositions', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Propositions à valider (5)' })).toBeVisible();
+
+    // Modification d'une réunion, périmée : colonne « Actuel », boutons présents (pas de renvoi), « Accepter » absent.
+    const fromMeeting = page.locator('[data-testid="proposal"][data-kind="update"]', { hasText: 'Préparer la recette' });
+    await expect(fromMeeting.getByTestId('proposal-changes').getByRole('columnheader', { name: 'Actuel' })).toBeVisible();
+    await expect(fromMeeting.getByTestId('proposal-changes').getByRole('row', { name: /Priorité Normale Basse Haute/ })).toBeVisible();
+    await expect(fromMeeting.getByText('À valider dans l’écran de la réunion.')).toHaveCount(0);
+    await expect(fromMeeting.getByRole('button', { name: /Accepter/ })).toHaveCount(0);
+    await fromMeeting.getByRole('button', { name: /Rejeter/ }).click();
     await expect(page.getByRole('heading', { name: 'Propositions à valider (4)' })).toBeVisible();
 
     // Proposition de création d'une réunion : validée dans l'écran de la réunion, aucune action ici.
@@ -69,7 +82,7 @@ test('propositions de modification et de transition validées dans l’onglet «
     await expect(page.getByRole('heading', { name: 'Propositions à valider (3)' })).toBeVisible();
 
     // Modification : avant et après, puis acceptation.
-    const update = page.locator('[data-testid="proposal"][data-kind="update"]');
+    const update = page.locator('[data-testid="proposal"][data-kind="update"][data-status="pending"]', { hasText: 'Recenser' });
     const changes = update.getByTestId('proposal-changes');
     await expect(changes.getByRole('row', { name: /Titre Recenser les besoins Recenser et prioriser les besoins/ })).toBeVisible();
     await expect(changes.getByRole('row', { name: /Priorité Normale Haute/ })).toBeVisible();

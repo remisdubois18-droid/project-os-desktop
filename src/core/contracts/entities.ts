@@ -249,6 +249,8 @@ export type Provenance =
       validatedBy: string;
       validatedAt: Timestamp;
       modified: boolean;
+      /** Appliquée par une politique (RC-01, RC-04) : politique ou accord ; `validatedBy` est alors le compte de l'opération. */
+      policy?: string;
     }
   | { kind: 'import'; importId: Id; sourceLabel: string }
   /** Synchronisation confirmée d'une connexion (UC-39) : connexion, synchronisation et source lisible (fichier, ligne). */

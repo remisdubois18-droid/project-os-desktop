@@ -685,7 +685,7 @@ describe('P3-2 : décision d’accès des écritures de service', () => {
     const toDelete = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Supprimé' });
     const gone = await app.call('items.delete', { id: toDelete.id, rev: toDelete.rev });
     const link = await app.call('links.create', { projectId: project.id, fromId: x.id, toId: y.id, kind: 'depends_on' });
-    const proposal = await app.call('proposals.create', { projectId: project.id, sourceKind: 'extension', targetTypeKey: 'action', payload: { title: 'Proposée', fields: {} } });
+    const proposal = await app.call('proposals.create', { projectId: project.id, sourceKind: 'connector', targetTypeKey: 'action', payload: { title: 'Proposée', fields: {} } });
     const phased = await app.call('projects.create', { name: 'Par phases', methodKey: 'builtin.phases' });
     const phase = (await app.call('phases.overview', { projectId: phased.id })).phases[0]!;
     const to = (await app.call('items.availableTransitions', { id: x.id })).find((t) => t.allowed)!.to;
@@ -701,8 +701,8 @@ describe('P3-2 : décision d’accès des écritures de service', () => {
       ['links.create', () => s.links.create({ projectId: project.id, fromId: w.id, toId: x.id, kind: 'depends_on' })],
       ['links.delete', () => s.links.delete(link.id)],
       ['proposals.create', () => s.proposals.create({ projectId: project.id, sourceKind: 'extension', targetTypeKey: 'action', payload: { title: 'Autre', fields: {} } })],
-      ['proposals.accept', () => s.proposals.accept({ id: proposal.id })],
-      ['proposals.reject', () => s.proposals.reject({ id: proposal.id })],
+      // Acceptation par une politique (une décision humaine est refusée dans une opération de service, LP36-1).
+      ['proposals.accept', () => s.proposals.applyByPolicy({ id: proposal.id, policyRef: 'Politique du connecteur' })],
       ['baselines.capture', () => s.baselines.capture({ projectId: project.id, label: 'Référence' })],
       ['projects.migrate', () => s.projectMigrations.migrate({ id: project.id, rev: project.rev, toVersion: '9.9.9' })],
       ['projects.revertMigration', () => s.projectMigrations.revert({ id: project.id, rev: project.rev, migrationId: 'inconnue' })],
@@ -715,6 +715,7 @@ describe('P3-2 : décision d’accès des écritures de service', () => {
     for (const [method, attempt] of attempts) {
       expect(() => s.runServiceOperation(operation, attempt as () => void), method).toThrow(`Refusé : ${method}.`);
     }
+    expect(() => s.runServiceOperation(operation, () => s.proposals.reject({ id: proposal.id }))).toThrow(/opération de service/);
     // Statuts d'un projet clos puis archivé (état posé directement : la clôture réelle exige ses jalons).
     s.db.run("UPDATE projects SET status = 'closed' WHERE id = ?", project.id);
     const closed = (await app.call('projects.get', { id: project.id })).project;

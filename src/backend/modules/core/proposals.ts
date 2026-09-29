@@ -246,12 +246,24 @@ export class ProposalService {
 
   /** Cible de la décision d'une proposition (P3-2, revue P31-13) : projet, type visé, objet visé s'il y en a un. */
   private decisionTarget(p: Proposal): ServiceWriteTarget {
-    return { projectId: p.projectId, typeKey: p.targetTypeKey, ...(p.targetItemId ? { objectId: p.targetItemId } : {}) };
+    return { projectId: p.projectId, typeKey: p.targetTypeKey, ...(p.targetItemId ? { objectId: p.targetItemId } : {}), proposalKind: p.kind };
   }
 
   /** Validation par une personne (D-08) : l'acteur courant accepte, avec ou sans modification. */
   accept(params: { id: string; overrides?: { title?: string | undefined; fields?: FieldValues | undefined } | undefined; note?: string | undefined }): { proposal: Proposal; item: Item } {
+    this.assertHumanDecision();
     return this.s.tx(() => this.decide(this.get(params.id), { mode: 'human', decidedBy: this.s.actor.name, note: params.note?.trim() || null, overrides: params.overrides }));
+  }
+
+  /**
+   * Une décision humaine n'est jamais prise dans une opération de service (connecteur, import, extension, assistant) :
+   * elle y serait tracée comme la validation du compte du poste (revue de levée LP36-1). Une politique passe par
+   * `applyByPolicy`.
+   */
+  private assertHumanDecision(): void {
+    if (this.s.callInfo().service) {
+      throw new PosError('FORBIDDEN', 'Une proposition ne s’accepte ni ne se rejette dans une opération de service : validation par une personne, ou application par une politique.');
+    }
   }
 
   /**
@@ -259,9 +271,10 @@ export class ProposalService {
    * sans confirmation ligne à ligne. Réservée au module qui l'exécute (aucune méthode d'API), **dans une opération de
    * service** (`session.runServiceOperation`, compte qui a configuré ou lancé l'opération) ; la décision d'accès des
    * écritures de service s'applique à l'objet visé. Refusée pour une proposition d'IA (D-08 : toujours validée par une
-   * personne) et pour une transition vers un état terminé (catégorie sensible « Décision arrivant dans un état
-   * terminé », toujours confirmée) ; jamais de justification par défaut. Tracée comme telle : mode `policy`, politique,
-   * opération, compte ; événement `policy_applied`.
+   * personne), pour une proposition d'une autre source que l'opération (LP36-3), pour une transition vers un état
+   * terminé (catégorie sensible « Décision arrivant dans un état terminé », toujours confirmée) et pour une transition
+   * dont le workflow exige un commentaire (LP36-2) ; jamais de justification par défaut. Tracée comme telle : mode
+   * `policy`, politique, opération, compte ; événement `policy_applied` ; provenance `policy` d'un objet créé.
    */
   applyByPolicy(params: { id: string; policyRef: string; note?: string | undefined }): { proposal: Proposal; item: Item } {
     return this.s.tx(() => {
@@ -273,6 +286,11 @@ export class ProposalService {
       if (p.sourceKind === 'ai' || service.kind === 'assistant') {
         throw new PosError('FORBIDDEN', 'Une proposition d’un assistant (IA) est toujours validée par une personne : aucune application par politique.');
       }
+      // Une politique n'applique que les propositions de sa propre source (une extension, les siennes) : jamais celles
+      // d'une réunion, d'un import ou d'une autre source (revue de levée LP36-3).
+      if (p.sourceKind !== service.kind) {
+        throw new PosError('FORBIDDEN', `Une politique « ${service.kind} » n’applique pas une proposition de source « ${p.sourceKind} » : validation par une personne.`);
+      }
       if (p.kind === 'transition' && p.toState) {
         const def = this.s.projects.methodOf(this.s.projects.get(p.projectId));
         const category = findState(findWorkflow(def, p.targetTypeKey), p.toState)?.category;
@@ -281,6 +299,11 @@ export class ProposalService {
             proposalId: p.id,
             category: 'terminal_state_decision',
           });
+        }
+        // Une transition dont le workflow exige un commentaire est confirmée par une personne : la justification n'est
+        // jamais écrite par le module (choix réversible de la coordination, revue de levée LP36-2).
+        if (p.targetItemId && this.s.items.availableTransitions(p.targetItemId).find((t) => t.to === p.toState)?.commentRequired) {
+          throw new PosError('CONFLICT', 'Confirmation d’une personne requise : ce changement d’état exige un commentaire.', { proposalId: p.id, reason: 'comment_required' });
         }
       }
       return this.decide(p, {
@@ -318,9 +341,10 @@ export class ProposalService {
         proposalId: p.id,
         sourceKind: p.sourceKind,
         sourceId: p.sourceId,
-        validatedBy: d.policy ? `${d.decidedBy} (politique « ${d.policy.ref} »)` : d.decidedBy,
+        validatedBy: d.decidedBy,
         validatedAt: now,
         modified,
+        ...(d.policy ? { policy: d.policy.ref } : {}),
       };
       item = this.s.items.create({ projectId: p.projectId, typeKey: p.targetTypeKey, title, fields, origin, correlationId: p.id });
       if (p.sourceId) this.s.links.create({ projectId: p.projectId, fromId: item.id, toId: p.sourceId, kind: 'produced_by' });
@@ -380,6 +404,7 @@ export class ProposalService {
   }
 
   reject(params: { id: string; note?: string | undefined }): Proposal {
+    this.assertHumanDecision();
     return this.s.tx(() => {
       const p = this.get(params.id);
       if (p.status !== 'pending') throw new PosError('CONFLICT', 'Cette proposition a déjà été traitée.');
