@@ -82,7 +82,11 @@ describe('processus du point', () => {
     expect(listenHost('localhost', true)).toBe('localhost');
     // M2R6-K-1 : contenu vide jamais retiré ; hôte vide ou crochets mal formés refusés, avec ou sans TLS.
     expect(listenHost('[]', true)).toBe('[]');
-    for (const host of ['[]', '[::1', '::1]', '[ ]', '']) {
+    // M2R7-K-1 (mission 3) : entre crochets, seule une adresse IPv6 ; `[0]` (sinon toutes les interfaces), `[127.0.0.1]`,
+    // `[localhost]` restent tels quels et sont refusés.
+    for (const host of ['[0]', '[127.0.0.1]', '[localhost]', '[0.0.0.0]']) expect(listenHost(host, true), host).toBe(host);
+    expect(listenHost('[::]', true)).toBe('::');
+    for (const host of ['[]', '[::1', '::1]', '[ ]', '', '[0]', '[127.0.0.1]', '[localhost]']) {
       for (const tls of [false, true]) {
         expect(() => checkServerOptions({ token: 'jeton-du-point-0123456789-abcdef', host, ...(tls ? { tls: { cert: 'c', key: 'k' } } : {}) }), `${host} ${tls}`).toThrow(/hôte vide ou crochets mal formés|adresse IP de ce poste/);
       }

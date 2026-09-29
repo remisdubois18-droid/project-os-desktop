@@ -53,7 +53,7 @@ export function checkServerOptions(opts: SyncServerOptions): void {
   // Hôte vide ou crochets mal formés, avec ou sans TLS (M2R6-K-1) : refus lisible avant l'écoute.
   const bound = listenHost(host, !!opts.tls);
   if (bound.trim() === '' || /[[\]]/.test(bound)) {
-    throw new SyncServerConfigError(`Écoute sur « ${host} » refusée : hôte vide ou crochets mal formés (écrivez par exemple 127.0.0.1, ::1 ou [::1]).`);
+    throw new SyncServerConfigError(`Écoute sur « ${host} » refusée : hôte vide ou crochets mal formés (entre crochets, seule une adresse IPv6 : écrivez par exemple 127.0.0.1, ::1 ou [::1]).`);
   }
   if (!isLoopbackHost(host) && !opts.tls) {
     throw new SyncServerConfigError(`Écoute sur « ${host} » sans HTTPS refusée : hors de la boucle locale, fournissez un certificat et une clé (la liaison n’est jamais en clair).`);
@@ -84,13 +84,16 @@ export function checkBoundAddress(address: string, tls: boolean): string | null 
 /**
  * Adresse d'écoute (décision M2R3-K-3) : sans TLS, `localhost` n'est jamais résolu, le point écoute sur `127.0.0.1`,
  * l'adresse que le poste contacte (`plainLocalhostTarget`) ; une adresse IPv6 entre crochets (`[::1]`) est ramenée à
- * sa forme littérale (`::1`, M2R4-K-2 ; aussi sous TLS, M2R5-K-2). Toute autre valeur est rendue telle quelle.
+ * sa forme littérale (`::1`, M2R4-K-2 ; aussi sous TLS, M2R5-K-2) ; entre crochets, seule une adresse IPv6 est admise
+ * (`[0]`, `[127.0.0.1]`, `[localhost]` refusés, M2R7-K-1). Toute autre valeur est rendue telle quelle.
  */
 export function listenHost(host: string, tls: boolean): string {
   if (!tls && host.toLowerCase() === 'localhost') return '127.0.0.1';
   // Crochets retirés avec ou sans TLS (M2R5-K-2) : `listen` attend la forme littérale d'une adresse IPv6.
-  // Contenu vide (`[]`) jamais retiré (M2R6-K-1) : un hôte vide ferait écouter sur toutes les interfaces.
-  return host.length > 2 && host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
+  // Crochets retirés seulement autour d'une adresse IPv6 littérale : `[]` (M2R6-K-1) ou `[0]` (M2R7-K-1, sinon toutes
+  // les interfaces) restent tels quels et sont refusés par `checkServerOptions`.
+  const inner = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : null;
+  return inner !== null && isIP(inner) === 6 ? inner : host;
 }
 
 /** Limiteur purgé (revue M2-K-10) : ne garde que les adresses qui ont des échecs dans la fenêtre. */

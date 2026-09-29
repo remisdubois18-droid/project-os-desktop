@@ -60,6 +60,8 @@ export const ACCESS_NOTICES: string[] = [
   'Écritures indirectes : pour un connecteur, un import, une extension ou un assistant, la permission de l’opération globale (par exemple « Appliquer une synchronisation » sur le projet) suffit ; les objets qu’elle écrit ne sont pas contrôlés un par un (contrôle objet par objet prévu : écart EC-44).',
   'Listes filtrées : projets (lisibles, ou avec une lecture limitée à un type ou un objet du projet), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée, et les dépendances d’un projet lisible, qui peuvent nommer des objets d’autres projets.',
   'Fichiers (ouvrir, montrer dans le dossier, examiner, fichier source copié par une pièce jointe, un import, une nouvelle version ou un connecteur) : chemin réel dans le dossier de l’espace (règle commune) ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un modèle de document connu de l’historique est accordé par une lecture sur n’importe quelle portée ; un autre fichier de l’espace sans élément connu (base…) exige une lecture sur tout l’espace ; un fichier source copié doit être couvert par une lecture de l’élément dont il dépend ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné ou copié. Un refus ne nomme pas un projet absent de la liste des projets du compte. Limite : un chemin réseau vers le poste lui-même (\\\\localhost\\C$\\…) ou un lecteur substitué est vu hors de l’espace ; sous macOS, la casse n’est pas ignorée.',
+  'Liste des projets et refus : un compte voit un projet dans sa liste s’il peut « Lire un projet » ou lire un type ou un objet de ce projet ; un refus ne nomme que les projets de cette liste. Un compte en écriture seule, ou qui lit un projet sous une règle « @moi », peut donc lire ou écrire dans un projet absent de sa liste : ses refus y disent « (projet non visible) ». Les conséquences pour le compte affiché sont indiquées au-dessus de l’aperçu.',
+  'Enregistrements et extraction des actions : une permission limitée à une réunion (objet) ou au type « réunion » couvre ses enregistrements et transcriptions, et donc leur transcription ; préparer ou lancer l’extraction des actions par un assistant demande « Préparer » ou « Envoyer une demande à un assistant » sur le projet, parce qu’elle crée des propositions dans le projet.',
   LIMIT_NOTICE,
 ];
 
@@ -417,6 +419,39 @@ export class AccessService {
         (h.scope.kind === 'object' && (h.scope.projectId ?? this.lookup.item(h.scope.objectId)?.projectId) === projectId);
       return inProject && reads.some((r) => selectorCovers(h.grant, r));
     });
+  }
+
+  /**
+   * Conséquences visibles pour un compte (M2R2-K-6) : règle de la liste des projets (même expression que le filtre de
+   * `projects.list` et que le masquage d'un refus) et limite de l'extraction des actions (M2R3-K-1). Nombres seulement.
+   */
+  private consequences(account: AccessAccount): string[] {
+    const out: string[] = [];
+    if (!account.active) return ['Compte désactivé : toutes ses opérations sont refusées, sa liste des projets est vide.'];
+    const state = this.load();
+    const held = heldPermissions(state, account.id);
+    const projects = this.s.db.all<{ id: string }>('SELECT id FROM projects').map((p) => p.id);
+    const listed = new Set(projects.filter((id) => this.decideFor('projects.get', { projectId: id }, account).allowed || this.readsWithin(account, id)));
+    const projectOf = (h: (typeof held)[number]): string | null | undefined =>
+      h.scope.kind === 'workspace' ? undefined : h.scope.kind === 'project' ? h.scope.projectId : h.scope.projectId ?? (h.scope.kind === 'object' ? this.lookup.item(h.scope.objectId)?.projectId ?? null : null);
+    const touched = new Set<string>();
+    for (const h of held) {
+      const p = projectOf(h);
+      if (p === undefined) projects.forEach((id) => touched.add(id));
+      else if (p) touched.add(p);
+    }
+    const hidden = [...touched].filter((id) => !listed.has(id)).length;
+    if (projects.length && listed.size === 0) {
+      out.push(`Aucun projet dans la liste de ce compte (il lui faut « Lire un projet » ou une lecture d’un type ou d’un objet du projet) : ses refus disent « (projet non visible) »${touched.size ? `, y compris pour ${touched.size === 1 ? 'le projet' : `les ${touched.size} projets`} où il a des droits (écriture seule, règle « @moi »…)` : ''}.`);
+    } else if (hidden) {
+      out.push(`${hidden} projet${hidden > 1 ? 's' : ''} où ce compte a des droits sans ${hidden > 1 ? 'les' : 'le'} voir dans sa liste (écriture seule, règle « @moi » sur le projet…) : ses refus y disent « (projet non visible) ».`);
+    }
+    const recordings = [...ACCESS_RULES.values()].filter((r) => r.group === 'recordings' && r.status === 'precise');
+    const narrow = held.some((h) => (h.scope.kind === 'object' || h.scope.kind === 'type') && recordings.some((r) => selectorCovers(h.grant, r)));
+    if (narrow) {
+      out.push('Permissions limitées à un objet ou à un type (une réunion, par exemple) : ce compte peut transcrire un enregistrement de cette réunion, mais préparer ou lancer l’extraction des actions demande « Préparer » ou « Envoyer une demande à un assistant » sur le projet (l’extraction crée des propositions dans le projet).');
+    }
+    return out;
   }
 
   /* ------------------------------------------------------------ Mode d'équipe */
@@ -918,6 +953,7 @@ export class AccessService {
     for (const c of capabilities) counts[c.decision] += 1;
     return {
       notices: ACCESS_NOTICES,
+      consequences: this.isTeam() && account ? this.consequences(account) : [],
       account: account ? { id: account.id, name: account.name, active: account.active } : null,
       target: projectId ? { kind: 'project', projectId, projectName: this.projectName(projectId) } : { kind: 'workspace' },
       capabilities,
