@@ -371,8 +371,8 @@ Mutation non détectée : **M10** (déclencheur d'immutabilité ; défense en pr
 Fichiers modifiés : `src/core/packs/{format,remap,insert,elements}.ts`, `src/backend/modules/packs/service.ts`,
 `src/renderer/features/packs/StudioInsert.tsx`, `tests/unit/packs.test.ts`, cette fiche. Aucun fichier du Studio, du
 noyau ni des registres modifié.
-- 2026-09-29 — G : relance 2 — R1-G-1 à R1-G-6 et demande 9 traités ; `npm run verify` et `npm run licenses`
-  (résultats au compte rendu de la relance 2).
+- 2026-09-29 — G : relance 2 — R1-G-1 à R1-G-6 et demande 9 traités ; `npm run verify` vert (base `fa9088a` de la
+  coordination, sans avance depuis : 138 fichiers / 1662 tests Vitest, 66 parcours e2e) ; `npm run licenses` vert.
 
 ## Compte rendu de la relance 2 de la mission 2 (2026-09-29)
 
