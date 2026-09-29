@@ -24,6 +24,7 @@ const TOKEN_LABELS = {
   ok: 'jeton enregistré sur ce poste pour cette adresse',
   'other-address': 'jeton saisi pour une autre adresse : jamais envoyé, à ressaisir',
   unavailable: 'coffre du poste indisponible : aucun jeton ne peut être enregistré',
+  unreadable: 'coffre du poste illisible : ressaisissez le jeton de ce poste, puis réinscrivez ce poste',
 } as const;
 
 export function SyncPage() {
@@ -211,6 +212,7 @@ export function SyncPage() {
                               <th>Compte</th>
                               <th>État</th>
                               <th>Motif</th>
+                              <th>Action</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -223,6 +225,21 @@ export function SyncPage() {
                                 <td>{e.accountName}</td>
                                 <td>{e.stateLabel}</td>
                                 <td className="small">{[e.reasonLabel, e.error?.message].filter(Boolean).join(' — ')}</td>
+                                <td>
+                                  {e.resendable && s.node.state === 'registered' && (
+                                    <Button
+                                      size="sm"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        run(async () => {
+                                          setLast(await call('sync.syncNow', { resend: [e.id] }));
+                                        })
+                                      }
+                                    >
+                                      Renvoyer
+                                    </Button>
+                                  )}
+                                </td>
                               </tr>
                             ))}
                             {journal.data.received.failed.map((f) => (
@@ -231,15 +248,35 @@ export function SyncPage() {
                                 <td>{f.accountName}</td>
                                 <td>reçue du point, non appliquée ici</td>
                                 <td className="small">{f.error.message}</td>
+                                <td />
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       </div>
                     )}
+                    {journal.data.divergences.length > 0 && (
+                      <div className="banner banner-warning" role="note" aria-label="Références différentes du point">
+                        <strong>Références différentes du point</strong> (objets créés en parallèle hors ligne ; présentées, non corrigées : la
+                        numérotation définitive par le point viendra avec la gestion des conflits) :
+                        <ul className="small">
+                          {journal.data.divergences.map((d) => (
+                            <li key={`${d.opId}-${d.entityId}`}>
+                              ici « {d.localRef ?? '—'} », au point « {d.pointRef} »
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </>
                 )}
               </section>
+              <p className="small muted" role="note" aria-label="Limites de la synchronisation">
+                Limites : chaque poste reçoit une copie complète de l’espace ; l’état initial et « rejoindre » copient aussi les enregistrements audio
+                et les transcriptions, et la conservation appliquée sur un poste ne s’étend ni au point ni aux autres postes (écart EC-52) ; seuls
+                le noyau et les comptes et droits sont synchronisés dans cette version ; rejoindre un espace et émettre ou révoquer un jeton ne se
+                font que par l’API et les tests.
+              </p>
             </>
           )}
         </>

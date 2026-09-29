@@ -386,6 +386,18 @@ des responsables, en lecture seule.
 | capture du micro (M, à venir) | selon la demande de M | réunion (objet) quand l'identifiant de réunion est un paramètre, sinon entité du module (`moduleEntity`) | morceaux d'audio : méthode non captée (D3-2) |
 | `sync.node` (K, point 2) | — | — | **toujours permise** (K-11 (c)) ; liste courte : 27 |
 
+### K-12 — Audio, transcriptions et conservation en mode équipe (EC-52, ADR-K7)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (M consulté ; décision du propriétaire pour toute règle de partage)
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit (compte rendu de la relance) — 2026-09-29
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « Pour l'état initial du point et `sync.join`, retenez-vous l'exclusion de l'audio et des transcriptions (option (a) de l'ADR-K7 : filtre de l'état initial, fichier de la coordination, tables désignées par M), ou leur réplication avec la conservation (option (b), après une décision du propriétaire sur le partage et C5), ou la limite actuelle (option (c)) ? »
+- Contexte : revue M3-K-12 ; R-31 (conservation) ; l'archive de sauvegarde copie `files/recordings/…` ; `recordings` et `meetings` non déclarés pour la réplication. Limite présentée à l'écran en attendant.
+- Options : (a), (b), (c) de l'ADR-K7.
+- Bloqué : rien dans K (la réplication C3 n'est accessible par aucun écran et le point n'a pas d'entrée empaquetée).
+- Peut continuer : tout le reste.
+
 ## ADR proposées
 
 Toutes : **choix techniques réversibles** proposés par le chantier K (nature : hypothèse technique, pas une décision du
@@ -799,6 +811,29 @@ laisser locale.
 5. **Décision simulable** (A3L-9) : une implémentation de test injectable (`setWriteAuthorizer(fn)`, réservée aux
    tests) ; la décision réelle de K la remplace au point 4.
 6. **Mode individuel** : crochet sans effet (toujours permis), comportement actuel inchangé.
+
+### ADR-K7 — Audio, transcriptions et conservation en mode équipe (proposée, relance de la mission 3, 2026-09-29 ; EC-52, M3-K-12, R-31)
+
+Statut : **proposée** ; aucune règle de partage des enregistrements n'est décidée ici (décision du propriétaire).
+
+- **Constat** (revue M3-K-12, lu dans le code) : l'état initial du point et `sync.join` copient l'archive de sauvegarde
+  complète, fichiers gérés compris (`files/recordings/…` : audio et transcriptions ; seul le dossier des sauvegardes
+  automatiques est exclu). `recordings` et `meetings` ne déclarent pas leur réplication : une conservation appliquée
+  sur un poste (R-31) ne s'applique ni au point ni aux autres postes, qui gardent leur copie.
+- **Options** :
+  - (a) **exclure** l'audio et les transcriptions (fichiers et lignes des tables d'enregistrement) de l'état initial et
+    de `sync.join` : aucune copie hors du poste qui a enregistré ; les réunions restent synchronisées sans leur audio ;
+    demande à la coordination (format de l'archive ou filtre de l'état initial, fichier de la coordination) et à M
+    (tables à exclure) ;
+  - (b) **répliquer** l'audio avec la conservation : M déclare la réplication des enregistrements, la conservation
+    devient une opération capturée et rejouée sur chaque poste et au point ; le fichier audio suit la synchronisation
+    des fichiers (C5) ; exige une règle de partage des enregistrements décidée par le propriétaire (qui voit l'audio
+    d'une réunion) ;
+  - (c) garder l'état actuel avec la limite écrite et présentée.
+- **Recommandation de K** : (a) en C3 (moindre diffusion de données personnelles : la voix), puis (b) seulement après
+  la décision du propriétaire sur le partage et C5. En attendant : limite écrite (fiche, `STATUS.md` par la
+  coordination) et **présentée** sur l'écran « Point de synchronisation » (note « Limites de la synchronisation »).
+- Demande : **K-12**.
 
 ## Journal
 
@@ -1666,3 +1701,9 @@ coffre (conteneur Linux sans trousseau : l'inscription n'est exercée que par le
   autorité.
 
 **Questions** : aucune nouvelle. Proposition LP36-4 (auteur des écritures de service) rappelée dans la tranche 1.
+
+### 2026-09-29T12:57Z — LIV-20260929-1305-K reçu (mission 3 intégrée sous réserves ; relance)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`d1f6784`). Revue `2026-09-29-moment-C-mission3-K.md` lue : réserves
+  M3-K-1 à M3-K-6, M3-K-8, M3-K-12 ; mineurs M3-K-7, M3-K-9 à M3-K-11, M3-K-15, M3-K-17 ; EC-52 (ADR audio) ; précisions
+  des méthodes de capture de M.
