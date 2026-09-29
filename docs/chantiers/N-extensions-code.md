@@ -736,6 +736,10 @@ l'adoption de la liste commune par M (D3-4).
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-29T11:35Z — LIV-20260929-1135-N reçu (P3-6 pré-câblé, point 4 débloqué)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` = `1637dce` fusionnée. À faire : point 4 (propositions de modification
+  et de transition, application par politique) sur le contrat P3-6.
+
 ### 2026-09-29T09:33Z — suites de LIV-20260929-0935-N faites
 - Fait et vérifié : voir « Mission 3 — réponses N-6 et N-7 — compte rendu » en fin de fiche. Demande N-8 posée.
 
