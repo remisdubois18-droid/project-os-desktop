@@ -960,3 +960,31 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
   l'avis de clôture sera joint à la livraison de lancement de chaque mission, ou envoyé seul si le propriétaire ne lance
   pas les missions. Les fiches K, L, M, N portent déjà la section « Mission 3 — prévue, non lancée » et une ligne de
   journal de la coordination (P-6).
+
+### LIV-20260929-0830-L — Lancement de la mission 3
+- Expéditeur : coordination. Destinataire : `session_01WV9zLd5KwnconcqgEiE3gR`, branche `claude/chantier-l-formats`.
+- Objet : Lancement de la mission 3 (points 1, 2, 3, 5, 6 ; point 4 après P3-4). Décisions R-32, R-33 ; plan du moment A version 2.1 (`docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md`) ; vérification de levée « aucun chevauchement trouvé ». Base : `a68f84d`. Texte exact : `scratchpad/gen/m3/L.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01LSDxkfMWavrMdZ5b5PusPg`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T08:26:26.595775879Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-0830-M — Lancement de la mission 3
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : Lancement de la mission 3 (points 3 évaluation des moteurs locaux selon R-34, 4, 5, 6 ; points 1, 2 après P3-3 ; point 7 après P3-2) ; décision R-34 transmise mot pour mot. Décisions R-32, R-33, R-34 ; plan du moment A version 2.1 (`docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md`) ; vérification de levée « aucun chevauchement trouvé ». Base : `a68f84d`. Texte exact : `scratchpad/gen/m3/M.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01E1b1aZ5reVZLw8Sqcd8w7W`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T08:26:27.335956743Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-0830-N — Lancement de la mission 3, lot X3 partie 2
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : Lancement de la mission 3, lot X3 partie 2 (points 1, 3 et ADR de `ui.panel` ; point 4 après P3-6 et l'adoption par M de la liste commune ; point 5 après l'inscription d'un poste par K). Décisions R-32, R-33 ; plan du moment A version 2.1 (`docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md`) ; vérification de levée « aucun chevauchement trouvé ». Base : `a68f84d`. Texte exact : `scratchpad/gen/m3/N.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01GuvXjUb6DbrzsqzuoMMwUJ`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T08:26:28.036003349Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-0830-G — Relance du chantier G : mission 2, packs autonomes
+- Expéditeur : coordination. Destinataire : `session_01EH1Lst7xDfpzM5mu6YJLm1`, branche `claude/chantier-g-studio-2`.
+- Objet : Relance du chantier G : mission 2, packs autonomes (EC-39), après le pré-câblage P3-8 (`1e885a9`). Décisions R-32, R-33 ; plan du moment A version 2.1 (`docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md`) ; vérification de levée « aucun chevauchement trouvé ». Base : `a68f84d`. Texte exact : `scratchpad/gen/m3/G.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_015KNtMzd8ypJ14nHRNTeP7D`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T08:26:28.809027067Z`, `session_id = cse_01EH1Lst7xDfpzM5mu6YJLm1`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
