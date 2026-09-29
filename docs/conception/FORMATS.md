@@ -67,11 +67,12 @@ NOUVEAU-KLMN-3 ; écart EC-45 pour l'import et le journal, chantier M pour les c
 
 | Format | Suite | I | P | G | E | Preuve |
 |---|---|---|---|---|---|---|
-| `.xlsx` | Microsoft, LibreOffice | **couvert F2** (données d'une feuille : import d'un projet, connecteur) | **couvert F1** (aperçu tabulaire de l'import) [F3] | à faire [F3 : modèle avec emplacements de cellules] | **couvert F2** pour une feuille de connecteur (fidélité déclarée par le chantier M ; seules les cellules synchronisées changent, autres feuilles, styles et formules repris) ; export d'une vue à faire | `tests/integration/imports.test.ts`, `tests/e2e/imports.spec.ts`, `tests/integration/connectors.test.ts`, `tests/unit/xlsx-sheet.test.ts`, `tests/e2e/connectors.spec.ts` |
-| `.xlsm`, `.xltx`, `.xltm` | Microsoft | à faire [F2 ; macros jamais exécutées] | à faire | à faire | à faire | — |
+| `.xlsx` | Microsoft, LibreOffice | **couvert F2** (données d'une feuille : import d'un projet, connecteur) ; **couvert F3** (modèle, module Documents) | **couvert F1** (aperçu tabulaire de l'import ; texte des cellules d'un modèle) [F3] | **couvert F3** (modèle : emplacements dans les cellules, valeurs toujours écrites en texte) | **couvert F2** pour une feuille de connecteur (fidélité déclarée par le chantier M ; seules les cellules synchronisées changent, autres feuilles, styles et formules repris) ; **couvert F3** (copie d'un modèle, métadonnées identifiantes retirées au choix) ; export d'une vue à faire | `tests/integration/imports.test.ts`, `tests/e2e/imports.spec.ts`, `tests/integration/connectors.test.ts`, `tests/unit/xlsx-sheet.test.ts`, `tests/e2e/connectors.spec.ts`, `tests/integration/formats-classeurs.test.ts`, `tests/unit/formats-bench.test.ts`, `tests/unit/formats-robustesse.test.ts`, `tests/unit/formats-robustesse-2.test.ts`, `tests/unit/formats-robustesse-3.test.ts`, `tests/unit/formats-robustesse-4.test.ts`, `tests/unit/formats-robustesse-5.test.ts`, `tests/unit/formats-robustesse-6.test.ts`, `tests/unit/formats-robustesse-7.test.ts`, `tests/integration/formats-robustesse.test.ts` |
+| `.xltx` (modèle) | Microsoft | **couvert F3** (modèle) | **couvert F1** [F3] | **couvert F3** (produit un `.xlsx`) | **couvert F3** (copie d'un modèle) | `tests/integration/formats-classeurs.test.ts`, `tests/unit/formats-bench.test.ts` |
+| `.xlsm`, `.xltm` | Microsoft | à faire [F2 ; macros jamais exécutées] | à faire | à faire | à faire | — |
 | `.xlsb` (binaire) | Microsoft | à faire [F2 par conversion] | à faire | — | à faire | — |
 | `.xls`, `.xlt` (97-2003) | Microsoft | à faire [F2 par conversion] | à faire | à faire | à faire | — |
-| `.ods`, `.ots` (ODF) | LibreOffice (et Microsoft) | à faire [F2] | à faire | à faire [F3] | à faire [F3] | — |
+| `.ods`, `.ots` (ODF) | LibreOffice (et Microsoft) | **couvert F3** (modèle) | **couvert F1** [F2] | **couvert F3** (`.ots` produit un `.ods`) | **couvert F3** (copie d'un modèle) | `tests/integration/formats-classeurs.test.ts`, `tests/unit/formats-bench.test.ts`, `tests/unit/formats-robustesse.test.ts`, `tests/unit/formats-robustesse-2.test.ts`, `tests/unit/formats-robustesse-3.test.ts`, `tests/unit/formats-reels.test.ts` (modèles `.ots` réels de LibreOffice, quand il est installé) |
 | `.fods` | LibreOffice | à faire [F2] | à faire | à faire | à faire | — |
 | `.csv` | les deux | **couvert F2** (import, connecteur) | **couvert F1** (aperçu de l'import) | — | **couvert F2** (connecteur, journal) | `tests/integration/imports.test.ts`, `tests/integration/connectors.test.ts`, `tests/integration/audit.test.ts` |
 
@@ -79,10 +80,11 @@ NOUVEAU-KLMN-3 ; écart EC-45 pour l'import et le journal, chantier M pour les c
 
 | Format | Suite | I | P | G | E | Preuve |
 |---|---|---|---|---|---|---|
-| `.pptx`, `.potx`, `.ppsx` | Microsoft, LibreOffice | à faire [F2] | à faire [F3] | à faire [F3 : emplacements dans les diapositives] | à faire [F3] | — |
+| `.pptx`, `.potx`, `.ppsx` | Microsoft, LibreOffice | **couvert F3** (modèle) | **couvert F1** (texte des diapositives) [F3] | **couvert F3** (`.potx` et `.ppsx` produisent un `.pptx`) | **couvert F3** (copie d'un modèle) | `tests/integration/formats-presentations.test.ts`, `tests/unit/formats-bench.test.ts`, `tests/unit/formats-robustesse.test.ts`, `tests/unit/formats-robustesse-2.test.ts`, `tests/unit/formats-robustesse-3.test.ts`, `tests/unit/formats-robustesse-4.test.ts`, `tests/unit/formats-robustesse-5.test.ts`, `tests/unit/formats-robustesse-6.test.ts`, `tests/unit/formats-robustesse-7.test.ts`, `tests/integration/formats-robustesse.test.ts` ; divergences non relues (dit) |
 | `.pptm`, `.potm` | Microsoft | à faire [macros jamais exécutées] | à faire | à faire | à faire | — |
 | `.ppt`, `.pot`, `.pps` (97-2003) | Microsoft | à faire [par conversion] | à faire | à faire | à faire | — |
-| `.odp`, `.otp`, `.fodp` | LibreOffice | à faire [F2] | à faire [F3] | à faire [F3] | à faire [F3] | — |
+| `.odp`, `.otp` | LibreOffice | **couvert F3** (modèle) | **couvert F1** [F3] | **couvert F3** (`.otp` produit un `.odp`) | **couvert F3** (copie d'un modèle) | `tests/integration/formats-presentations.test.ts`, `tests/unit/formats-bench.test.ts`, `tests/unit/formats-robustesse-3.test.ts`, `tests/unit/formats-reels.test.ts` (modèles `.otp` réels de LibreOffice, quand il est installé) |
+| `.fodp` (ODF à plat) | LibreOffice | à faire [F2] | à faire [F3] | à faire [F3] | à faire [F3] | — |
 
 ### 3.4 Autres familles des suites
 
