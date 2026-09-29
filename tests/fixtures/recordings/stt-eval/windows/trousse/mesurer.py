@@ -29,10 +29,12 @@ import os
 import re
 import shutil
 import socket
+import ssl
 import statistics
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
@@ -124,7 +126,14 @@ def etat_reseau() -> dict:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler(mandataires))
         opener.open(urllib.request.Request("https://github.com", method="HEAD"), timeout=5).close()
         essais["https github.com (mandataires du poste)"] = True
-    except Exception:  # noqa: BLE001 — toute erreur signifie « non joignable »
+    except urllib.error.HTTPError:
+        essais["https github.com (mandataires du poste)"] = True  # une réponse HTTP, même d'erreur : le réseau passe
+    except urllib.error.URLError as e:
+        # Erreur de certificat (mandataire d'entreprise qui inspecte le trafic) : la connexion a abouti, le réseau passe.
+        essais["https github.com (mandataires du poste)"] = isinstance(e.reason, ssl.SSLError)
+    except ssl.SSLError:
+        essais["https github.com (mandataires du poste)"] = True
+    except OSError:
         essais["https github.com (mandataires du poste)"] = False
     # La route par défaut seule ne prouve pas un accès (réseau local sans Internet) : elle est relevée, pas décisive.
     acces = [k for k, v in essais.items() if v and k != "route par défaut"]
@@ -138,7 +147,8 @@ def etat_reseau() -> dict:
 def ecrire_segment(nom: str, x: np.ndarray) -> dict:
     p = SEGMENTS / f"{nom}.wav"
     sf.write(p, x, SR, subtype="PCM_16")
-    return {"id": nom, "path": str(p), "seconds": round(len(x) / SR, 3)}
+    # Empreinte du contenu : une mesure n'est réutilisée que sur les mêmes extraits, au bit près (TW-3).
+    return {"id": nom, "path": str(p), "seconds": round(len(x) / SR, 3), "sha": hashlib.sha256(p.read_bytes()).hexdigest()[:16]}
 
 
 def signature_fichiers() -> list:
@@ -523,7 +533,7 @@ def main() -> None:
     sources_sha = hashlib.sha256((KIT / "sources.json").read_bytes()).hexdigest()
 
     def signature(liste: list[dict]) -> str:
-        return hashlib.sha256(json.dumps([[s["id"], s["seconds"]] for s in liste]).encode()).hexdigest()[:16]
+        return hashlib.sha256(json.dumps([[s["id"], s["seconds"], s.get("sha")] for s in liste]).encode()).hexdigest()[:16]
 
     def faire(cle, contexte, fn):
         """Réutilise une exécution seulement si ses conditions sont identiques et si elle est valide (TW-3) ; recontrôle
