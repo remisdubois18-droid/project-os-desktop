@@ -1149,3 +1149,38 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
 - Preuve : `trig_016f2hQanPbvfY85yPUHtJEM`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T16:11:01.344002805Z`, `session_id = cse_01EH1Lst7xDfpzM5mu6YJLm1`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-2345-K — Relance suivante intégrée ; décision R-35 (ADR commune du partage des enregistrements) ; relance
+- Expéditeur : coordination. Destinataire : `session_01TsxmU9TyRUTBy3aQdZaDYk`, branche `claude/chantier-k-collaboration`.
+- Objet : relance intégrée `95d065a` (`revues/2026-09-29-levee-relance2-mission3-K.md`, levée sous réserves) ; réserves LK4-1, LK4-2 ; mineurs LK4-3 à LK4-9, LK4-11 ; décision R-35 : ADR commune (K responsable, M consulté) de `UC42.partage-enregistrements`, « qui choisit » décrit sans trancher, LK4-10 rattaché, aucun code avant revue. Base : `95d065a`. Texte exact : `scratchpad/gen/mc5/liv/K.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
+- Preuve : `trig_01LszgZRhb5HT8wyxcJ18XA1`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T23:42:17.396184655Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-2345-M — Relance produit intégrée ; trousse Windows remettable sous réserves ; R-35 ; relance
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : relance produit et trousse intégrées `95d065a` (`revues/2026-09-29-levee-relance2-mission3-M.md` : levée ; `revues/2026-09-29-trousse-windows-M8-levee.md` : remettable sous réserves) ; trousse d'abord : TW2-1, TW2-2 avant la mesure, puis TW2-3 à TW2-6, TW2-8 ; produit : LM4-1 à LM4-5, texte de l'écran « Fournisseurs » ; R-35 : consulté pour l'ADR de K. Base : `95d065a`. Texte exact : `scratchpad/gen/mc5/liv/M.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
+- Preuve : `trig_01DPHSqFhzT1ed9cTLeF7YUm`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T23:42:18.001684972Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-2345-N — Relance 2 intégrée ; décision R-36 (avertissement au moment des écritures) ; correctif Windows ; relance 3
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : relance 2 intégrée `95d065a` (`revues/2026-09-29-levee-relance2-mission3-N.md` : levée) ; en priorité : « aucun repli » dans les raisons Windows et macOS (option B de la recette) ; R-36 : compte rendu visible des écritures appliquées sans confirmation, rappel réseau ; mineurs LN4-1 à LN4-5. Base : `95d065a`. Texte exact : `scratchpad/gen/mc5/liv/N.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
+- Preuve : `trig_01PtJnj4ruXGVz8rGCjCUcMb`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T23:42:18.554311582Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-2345-L — Relance 3 intégrée ; relance 4 de la mission 3
+- Expéditeur : coordination. Destinataire : `session_01WV9zLd5KwnconcqgEiE3gR`, branche `claude/chantier-l-formats`.
+- Objet : relance 3 intégrée `95d065a` (`revues/2026-09-29-levee-relance3-mission3-L.md` : levée sous réserves) ; LL4-1 (réserve), LL4-2, LL4-4, LL4-5. Base : `95d065a`. Texte exact : `scratchpad/gen/mc5/liv/L.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
+- Preuve : `trig_01EDSSaBNqGNNgY7K673ZxdR`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T23:42:19.236664311Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-2345-G — Relance 4 intégrée ; relance 5 de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01EH1Lst7xDfpzM5mu6YJLm1`, branche `claude/chantier-g-studio-2`.
+- Objet : relance 4 intégrée `95d065a` (`revues/2026-09-29-levee-relance4-mission2-G.md` : levée) ; LG4-1, LG4-2, LG4-4 (facultatif) ; clôture de la mission 2 proposée ensuite si la vérification est propre. Base : `95d065a`. Texte exact : `scratchpad/gen/mc5/liv/G.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
+- Preuve : `trig_016dmdKEFV26E1XcvzWvzDzh`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T23:42:20.015060732Z`, `session_id = cse_01EH1Lst7xDfpzM5mu6YJLm1`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
