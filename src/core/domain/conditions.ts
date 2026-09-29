@@ -34,7 +34,8 @@ function valueOf(subject: ConditionSubject, field: string): FieldValue | undefin
   return subject.fields[field];
 }
 
-const CATEGORY_LABELS: Record<string, string> = { todo: 'à faire', active: 'en cours', done: 'terminé', cancelled: 'annulé' };
+/** Libellés des catégories d'état (pseudo-champ `category` des conditions) ; règle unique, réutilisée par le Studio (demande 9 de G). */
+export const CATEGORY_LABELS: Record<string, string> = { todo: 'à faire', active: 'en cours', done: 'terminé', cancelled: 'annulé' };
 
 function labelOf(field: string, ctx: ConditionContext): string {
   if (field === 'title') return 'Titre';
