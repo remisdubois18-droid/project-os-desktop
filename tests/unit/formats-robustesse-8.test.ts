@@ -1,8 +1,15 @@
 /**
  * Chantier L, mission 3, point 1 — reste d'EC-49 (revue du moment C, `docs/chantiers/controle/revues/2026-09-28-moment-C-mission2r6-L.md`) :
  * M2R6-L-5 : un document à emplacements répétés en très grand nombre est refusé par le plan du rendu, AVANT que le rendu
- * n'alloue sa sortie (mesure du tas au refus, dans un processus séparé plafonné à 384 Mo (relance 3, LL3-4 : marge sur le tas observé, jusqu’à 232 Mo ; sans le plan, le rendu dépasse 880 Mo)) ; M2R6-L-7 : essais E19 (valeur
- * de liste volumineuse en XLSX) et E20 (seuil exact de 50 000 000 de caractères).
+ * n'alloue sa sortie (mesure du tas au refus, dans un processus séparé plafonné à 384 Mo (relance 3, LL3-4 : marge sur le
+ * tas observé, jusqu’à 234 Mo ; relance 4, LL4-2 : sans le plan, jusqu’à 1,2 Go de RSS selon le cas, mais le texte PPTX
+ * de 200 caractères reste sous 384 Mo : ce cas-là ne détecte pas seul le retrait du plan DrawingML, le cas de 20
+ * caractères le détecte)) ; M2R6-L-7 : essais E19 (valeur de liste volumineuse en XLSX) et E20 (seuil exact de
+ * 50 000 000 de caractères).
+ *
+ * Relance 4, LL4-1 : la borne de temps des bombes suit la charge mesurée **dans le processus enfant, juste avant et juste
+ * après le travail**, par un travail de référence qui alloue (`timing-alloc.ts`) ; LL4-5 : le processus enfant supprime
+ * son dossier `bombe-*` (et le dossier temporaire du système n'est pas utilisé : `TMPDIR` pointe sur celui de l'essai).
  */
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -44,7 +51,7 @@ describe('M2R6-L-5 : refus par le plan du rendu, avant le pic de mémoire (proce
   // Chaque bombe est fabriquée puis prévisualisée dans le processus enfant ; il écrit le message et le tas au refus.
   writeFileSync(
     entry,
-    `import { mkdtempSync } from 'node:fs';
+    `import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { docxAdapter } from ${JSON.stringify(join(root, 'src/backend/modules/documents/docx'))};
@@ -53,10 +60,12 @@ import { pptxAdapter } from ${JSON.stringify(join(root, 'src/backend/modules/doc
 import { writeDocx, p } from ${JSON.stringify(join(root, 'tests/fixtures/documents/docx-builder'))};
 import { contentXml, writeOdt, writeZip } from ${JSON.stringify(join(root, 'tests/fixtures/formats/odf-builder'))};
 import { para, pptxEntries, run, slide1 } from ${JSON.stringify(join(root, 'tests/fixtures/formats/pptx-builder'))};
+import { allocFactor, allocReferenceMs } from ${JSON.stringify(join(root, 'tests/fixtures/formats/timing-alloc'))};
 const [kind, size] = [process.argv[2], Number(process.argv[3])];
 const d = mkdtempSync(join(tmpdir(), 'bombe-'));
 const many = '{{projet}}'.repeat(100_000);
 const model = { scalars: { projet: { text: 'x'.repeat(size), label: 'projet' } }, lists: {} };
+const refBefore = allocReferenceMs();
 const t0 = performance.now();
 let message = 'ACCEPTÉ';
 try {
@@ -69,15 +78,19 @@ try {
 } catch (e) {
   message = (e as Error).message;
 }
-console.log(JSON.stringify({ message, ms: Math.round(performance.now() - t0), heapMB: Math.round(process.memoryUsage().heapUsed / 1e6) }));
+const ms = Math.round(performance.now() - t0);
+const heapMB = Math.round(process.memoryUsage().heapUsed / 1e6);
+const factor = allocFactor(refBefore, allocReferenceMs());
+rmSync(d, { recursive: true, force: true });
+console.log(JSON.stringify({ message, ms, heapMB, factor }));
 `,
   );
   buildSync({ entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', outfile: bundle, logLevel: 'error' });
 
   const child = (kind: string, size: number) => {
-    const r = spawnSync(process.execPath, ['--max-old-space-size=384', bundle, kind, String(size)], { encoding: 'utf8', timeout: 120_000 });
+    const r = spawnSync(process.execPath, ['--max-old-space-size=384', bundle, kind, String(size)], { encoding: 'utf8', timeout: 120_000, env: { ...process.env, TMPDIR: dir, TMP: dir, TEMP: dir } });
     expect(r.status, r.stderr.slice(-400)).toBe(0);
-    return JSON.parse(r.stdout.trim().split('\n').pop()!) as { message: string; ms: number; heapMB: number };
+    return JSON.parse(r.stdout.trim().split('\n').pop()!) as { message: string; ms: number; heapMB: number; factor: number };
   };
 
   it.each([
@@ -91,7 +104,9 @@ console.log(JSON.stringify({ message, ms: Math.round(performance.now() - t0), he
     const r = child(kind as string, size as number);
     expect(r.message).toMatch(expected as RegExp);
     expect(r.heapMB).toBeLessThan(384);
-    expect(r.ms).toBeLessThan(scaledBound(15_000));
+    // Borne nominale de 15 s, multipliée par le plus grand des ralentissements : celui mesuré dans le processus enfant
+    // autour du travail (référence qui alloue, LL4-1) et celui de la référence du processus de l'essai.
+    expect(r.ms).toBeLessThan(Math.max(scaledBound(15_000), 15_000 * r.factor));
   }, 180_000);
 });
 
