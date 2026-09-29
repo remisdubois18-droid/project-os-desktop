@@ -1537,3 +1537,7 @@ parcours de M réussissent. `npm run licenses` → code 0 (aucune dépendance aj
   la pause (audio d'avant la pause) est désormais accepté **sans réarmer le micro** (contrat et test mis à jour) : la
   course ne peut plus faire perdre l'audio ni interrompre la capture ; un retrait pendant la pause termine toujours la
   capture (le morceau tardif est alors refusé).
+- **Vérifié** (Linux, base `09e08ea`, commit `47e56f0`) : `npm run verify` → **code 0** : frontières conformes ; aucun
+  chevauchement ; **1 815 tests réussis**, 7 ignorés ; e2e **71 réussis**. `npm run licenses` → code 0. Le passage
+  précédent (`7ccff1c`) avait donné code 1 (e2e de capture, course corrigée ci-dessus).
+- Questions : M-8 (`en attente d'une réponse`, reposée).
