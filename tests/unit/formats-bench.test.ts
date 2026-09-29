@@ -43,6 +43,10 @@ const OUTPUT: Record<string, { ext: string; type: RegExp }> = {
   xlsx: { ext: '.xlsx', type: /spreadsheetml\.sheet\.main\+xml/ },
   xltx: { ext: '.xlsx', type: /spreadsheetml\.sheet\.main\+xml/ },
   pptx: { ext: '.pptx', type: /presentationml\.presentation\.main\+xml/ },
+  // Mission 3 : variantes avec macros (un modèle produit le document de la même variante, macros conservées).
+  docm: { ext: '.docm', type: /ms-word\.document\.macroEnabled\.main\+xml/ },
+  xlsm: { ext: '.xlsm', type: /ms-excel\.sheet\.macroEnabled\.main\+xml/ },
+  pptm: { ext: '.pptm', type: /ms-powerpoint\.presentation\.macroEnabled\.main\+xml/ },
 };
 
 /** Modèle de rendu complet : chaque valeur présente, une ligne par liste (même nombre de lignes que le modèle). */
@@ -144,7 +148,7 @@ describe.each(valid.map((f) => [f.format, f] as const))('%s — banc du corpus',
     const i = adapter.inspect(file);
     expect(i.slots.map((s) => s.slot)).toEqual(NOTE_SLOTS);
     expect(i.problems).toEqual([]);
-    expect(i.activeContent).toEqual([]);
+    expect(i.activeContent).toEqual(f.activeContent ?? []);
     expect(i.identifying.map((x) => x.split(' : ')[0])).toEqual(f.identifying);
     expect(i.review.texts.some((t) => t.text === 'Généré le […].')).toBe(true);
     // Fidélité F3 à l'import : la copie conservée sans retrait de métadonnées est identique octet pour octet.
@@ -178,12 +182,12 @@ describe.each(valid.map((f) => [f.format, f] as const))('%s — banc du corpus',
     const before = zipEntries(file);
     const after = zipEntries(out);
     expect(after.map((e) => e.name)).toEqual(before.map((e) => e.name));
-    const cells = format === 'xlsx' || format === 'xltx' ? placeholderCells(before) : null;
+    const cells = ['xlsx', 'xltx', 'xlsm'].includes(format) ? placeholderCells(before) : null;
     for (const b of before) {
       const a = after.find((x) => x.name === b.name)!;
       const [ta, tb] = [a.data.toString('utf8'), b.data.toString('utf8')];
       if (TEXT_PARTS.test(b.name)) {
-        const ranks = format === 'pptx' ? placeholderRanks(tb) : undefined;
+        const ranks = ['pptx', 'pptm'].includes(format) ? placeholderRanks(tb) : undefined;
         expect(skeleton(ta, ranks), b.name).toBe(skeleton(tb, ranks));
       } else if (cells && SHEET_PARTS.test(b.name)) expect(sheetSkeleton(ta, cells.get(b.name) ?? new Set()), b.name).toBe(sheetSkeleton(tb, cells.get(b.name) ?? new Set()));
       else if (cells && b.name === 'xl/workbook.xml') expect(withoutPosNames(ta), b.name).toBe(tb);

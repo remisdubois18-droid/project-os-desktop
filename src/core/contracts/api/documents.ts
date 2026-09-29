@@ -94,10 +94,10 @@ export interface BindingIssue {
 /**
  * Familles de modèles (un adaptateur par famille) : `docx` (.docx, .dotx), `odt` (.odt, .ott, lot FMT-1) ; mission 2 de L
  * (ajouts) : `ods` (.ods, .ots), `odp` (.odp, .otp), `xlsx` (.xlsx, .xltx), `pptx` (.pptx, .potx, .ppsx) ; mission 3 de L
- * (ajouts) : documents ODF à plat `fodt` (.fodt), `fods` (.fods), `fodp` (.fodp). Colonne `format` libre en base : aucune
- * migration.
+ * (ajouts) : documents ODF à plat `fodt` (.fodt), `fods` (.fods), `fodp` (.fodp) ; variantes avec macros `docm` (.docm,
+ * .dotm), `xlsm` (.xlsm, .xltm), `pptm` (.pptm, .potm). Colonne `format` libre en base : aucune migration.
  */
-export const TEMPLATE_FORMATS = ['docx', 'odt', 'ods', 'odp', 'xlsx', 'pptx', 'fodt', 'fods', 'fodp'] as const;
+export const TEMPLATE_FORMATS = ['docx', 'odt', 'ods', 'odp', 'xlsx', 'pptx', 'fodt', 'fods', 'fodp', 'docm', 'xlsm', 'pptm'] as const;
 export type TemplateFormat = (typeof TEMPLATE_FORMATS)[number];
 
 /** Emplacement détecté dans un fichier modèle. */
