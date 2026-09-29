@@ -1079,3 +1079,38 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
 - Preuve : `trig_019nNrJBe335n4XfWwnbSyPE`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T12:07:48.759798893Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-1305-K — Mission 3 intégrée ; relance de la mission 3
+- Expéditeur : coordination. Destinataire : `session_01TsxmU9TyRUTBy3aQdZaDYk`, branche `claude/chantier-k-collaboration`.
+- Objet : mission 3 intégrée `d1f6784` (moment C ; revue `revues/2026-09-29-moment-C-mission3-K.md`, intégrable sous réserves) ; relance : M3-K-3, M3-K-4 (sécurité), M3-K-1, M3-K-2, M3-K-5, M3-K-6, M3-K-8, mineurs ; EC-52 (ADR audio, transcriptions et conservation en mode équipe) ; précisions d'accès M-6 (1) et M-7 (2) à coder. Base : `d1f6784`. Texte exact : `scratchpad/gen/mc2/liv-K.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
+- Preuve : `trig_012oGvN4RY6pkUwdLU8HRqPK`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T12:56:58.313335256Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-1305-M — Mission 3 intégrée jusqu'à `aef8c42` ; réponse M-7 ; relance
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : mission 3 intégrée `d1f6784` (revue `revues/2026-09-29-moment-C-mission3-M.md`, intégrable sous réserves) ; REP-20260929-1255-M-7 ; relance : M3-M-1 (R-31, prioritaire), M3-M-2, M3-M-3, M3-M-4, mineurs ; test réel du point 7 avec la décision de K ; trousse R-34 inchangée (M-8). Base : `d1f6784`. Texte exact : `scratchpad/gen/mc2/liv-M.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
+- Preuve : `trig_01LQNXmjHCiMQgSTg5tdcYH7`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T12:56:59.076732627Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-1305-L — Relance 1 de la mission 3 intégrée ; relance 2
+- Expéditeur : coordination. Destinataire : `session_01WV9zLd5KwnconcqgEiE3gR`, branche `claude/chantier-l-formats`.
+- Objet : relance 1 intégrée `d1f6784` (revue `revues/2026-09-29-moment-C-relance1-mission3-L.md`, intégrable sous réserves) ; relance 2 : R1-L-1, R1-L-2 (réserves), R1-L-3 à R1-L-10. Base : `d1f6784`. Texte exact : `scratchpad/gen/mc2/liv-L.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
+- Preuve : `trig_01XZ2XmqDj9aZHJhBZbZbGHr`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T12:56:59.810859766Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-1305-G — Relance 2 intégrée ; relance 3 de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01EH1Lst7xDfpzM5mu6YJLm1`, branche `claude/chantier-g-studio-2`.
+- Objet : relance 2 intégrée `d1f6784` (revue `revues/2026-09-29-moment-C-relance2-mission2-G.md`, intégrable sous réserves) ; relance 3 : R2-G-1 (réserve), R2-G-2 à R2-G-5. Base : `d1f6784`. Texte exact : `scratchpad/gen/mc2/liv-G.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
+- Preuve : `trig_01FghyWaJ9DFPpfAE9FZg3BZ`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T12:57:00.558467674Z`, `session_id = cse_01EH1Lst7xDfpzM5mu6YJLm1`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-1305-N — Mission 3 à corriger avant intégration ; relance 1 de la mission 3
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : mission 3 non intégrée (revue `revues/2026-09-29-moment-C-mission3-N.md`, bloquant M3-N-1) ; relance 1 : M3-N-1, M3-N-2, M3-N-3, mineurs ; EC-53 (choix réversible de la coordination) ; vérification ciblée de levée avant intégration. Base : `d1f6784`. Texte exact : `scratchpad/gen/mc2/liv-N.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`list_triggers`), supprimé.
+- Preuve : `trig_01RWwsgnnhV2MpDdr9cCwaa2`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T12:57:01.307333331Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
