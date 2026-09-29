@@ -82,6 +82,11 @@ export function insertForm(draft: MethodDefinition, element: FormElement, target
 
 /* ------------------------------------------------------------------------------- Workflow */
 
+/** La transition teste la catégorie de l'état (`category` sans vrai champ de cette clé dans le pack). */
+function usesPseudoCategory(t: TransitionDef, element: WorkflowElement): boolean {
+  return !element.fields.some((f) => f.key === 'category') && (t.conditions ?? []).some((c) => conditionFields(c).includes('category'));
+}
+
 /**
  * Workflow du pack comme nouveau workflow du brouillon (clé nouvelle, libellé choisi, `workflowFromModel`).
  * `typeKey` : type **sans workflow** à qui l'attribuer ; ses champs reçoivent ceux que citent les conditions.
@@ -104,6 +109,9 @@ export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement
     const plan = planFields(element.fields, type, draft.objectTypes.map((t) => t.key));
     notes.push(...planNotes(plan, (k) => element.fields.find((f) => f.key === k)?.label ?? k, type.label));
     wf = remapWorkflow(wf, plan.map);
+    if (type.fields.some((f) => f.key === 'category') && (element.workflow.transitions ?? []).some((t) => usesPseudoCategory(t, element))) {
+      notes.push(`Attention : des conditions testent la catégorie de l’état, mais « ${type.label} » a un champ « category » : elles testeront ce champ (règle du noyau). Vérifiez-les.`);
+    }
     def = {
       ...def,
       workflows: def.workflows.map((w) => (w.key === wf.key ? wf : w)),
@@ -179,34 +187,46 @@ export function completeWorkflow(
     const from = t.from === '*' ? '*' : t.from.filter((k) => known.has(k));
     const ok = known.has(t.to) && (from === '*' || from.length > 0);
     if (!ok) notes.push(`Transition ${m.description} non ajoutée : ses états ne sont pas dans le workflow.`);
+    // Pseudo-champ `category` du pack contre vrai champ `category` d'un type : le sens changerait (revue R1-G-4).
+    if (ok && usesPseudoCategory(t, element) && users.some((u) => u.fields.some((f) => f.key === 'category'))) {
+      notes.push(`Transition ${m.description} non ajoutée : elle teste la catégorie de l’état, mais un type du workflow a un champ « category » qui changerait son sens.`);
+      return false;
+    }
     return ok;
   });
-  // 2. Champs de toutes les transitions choisies, planifiés UNE seule fois par type utilisateur (revue M2-G-1).
+  // 2. Champs des transitions retenues, planifiés une seule fois par type utilisateur (M2-G-1) ; l'accord des clés entre
+  //    types est vérifié sur le plan DÉFINITIF : une transition en désaccord est retirée, puis le plan est refait, jusqu'à
+  //    ce que plus rien ne change (revue R1-G-2 : retirer une transition peut changer les suffixes des autres).
   const plan = (keys: Set<string>) => {
     const needed = fieldClosure([...keys], element.fields);
     return users.map((u) => ({ u, plan: planFields(needed, def.objectTypes.find((x) => x.key === u.key)!, typeKeys) }));
   };
-  const allCited = new Set(selected.flatMap((m) => [...citedBy(m.transition)]));
-  const first = plan(allCited);
-  const disagree = new Set(
-    [...allCited].filter((k) => first.length === 0 || first.some((p) => p.plan.map.get(k) === undefined || p.plan.map.get(k) !== first[0]!.plan.map.get(k))),
-  );
-  const kept = selected.filter((m) => {
-    const bad = [...citedBy(m.transition)].filter((k) => disagree.has(k));
-    if (bad.length) {
-      notes.push(
-        first.length === 0
-          ? `Transition ${m.description} non ajoutée : ses conditions citent des champs et aucun type n’utilise ce workflow.`
-          : `Transition ${m.description} non ajoutée : ses champs n’auraient pas la même clé dans tous les types du workflow.`,
-      );
-    }
-    return bad.length === 0;
-  });
-  // 3. Plan définitif (champs des transitions retenues seulement), appliqué une fois.
+  let kept = selected;
+  let plans = plan(new Set());
+  for (;;) {
+    const cited = new Set(kept.flatMap((m) => [...citedBy(m.transition)]));
+    plans = plan(cited);
+    const disagree = new Set(
+      [...cited].filter((k) => plans.length === 0 || plans.some((p) => p.plan.map.get(k) === undefined || p.plan.map.get(k) !== plans[0]!.plan.map.get(k))),
+    );
+    const next = kept.filter((m) => {
+      const bad = [...citedBy(m.transition)].some((k) => disagree.has(k));
+      if (bad) {
+        notes.push(
+          plans.length === 0
+            ? `Transition ${m.description} non ajoutée : ses conditions citent des champs et aucun type n’utilise ce workflow.`
+            : `Transition ${m.description} non ajoutée : ses champs n’auraient pas la même clé dans tous les types du workflow.`,
+        );
+      }
+      return !bad;
+    });
+    if (next.length === kept.length) break;
+    kept = next;
+  }
+  // 3. Plan définitif (vérifié ci-dessus), appliqué une fois.
   const keptCited = new Set(kept.flatMap((m) => [...citedBy(m.transition)]));
   let map: Map<string, string> = new Map();
   if (keptCited.size > 0) {
-    const plans = plan(keptCited);
     map = plans[0]!.plan.map;
     for (const { u, plan: pl } of plans) {
       if (pl.added.length) {

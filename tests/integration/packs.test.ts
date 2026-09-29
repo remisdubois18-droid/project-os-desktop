@@ -3,7 +3,7 @@
  * méthode, exporter, importer par copie dans un autre espace, jamais de remplacement, nouvelle version à côté, pack
  * altéré refusé, références de modèles (correspondance par empreinte, aller-retour export → import), persistance.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -187,6 +187,39 @@ describe('packs d’éléments (UC-13, EC-39)', () => {
     const homonym = await app.call('documents.importTemplate', { sourcePath: different, name: 'Compte rendu' });
     const proposed = await app.call('packs.resolveTemplates', { key: 'suivi_taches', version: '1.0.0' });
     expect(proposed[0]).toMatchObject({ match: null, sameName: [expect.objectContaining({ templateId: homonym.id })] });
+  });
+
+  it('relance 2 (R1-G-5) : export d’une copie importée sous une autre clé, relu à l’identique', async () => {
+    await app.call('packs.create', baseCreate);
+    const file = join(env.root, 'pack.json');
+    await app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: file });
+    const pack = JSON.parse(readFileSync(file, 'utf8'));
+    await switchTo('B');
+    await app.call('methods.importDefinition', { definition: sourceMethod() });
+    await app.call('packs.create', { ...baseCreate, forms: [] });
+    const conflict = await app.call('packs.read', { path: file });
+    const copy = await app.call('packs.import', { path: file, checksum: pack.checksum, targetKey: 'suivi_copie' });
+    expect(copy.detail.checksum).not.toBe(pack.checksum); // la clé fait partie de l'enveloppe : nouvelle empreinte
+    const out = join(env.root, 'copie.json');
+    await app.call('packs.export', { key: 'suivi_copie', version: '1.0.0', path: out });
+    const reread = await app.call('packs.read', { path: out });
+    expect(reread).toMatchObject({ state: 'identical', pack: { key: 'suivi_copie', checksum: copy.detail.checksum } });
+    expect(conflict.state).toBe('conflict');
+  });
+
+  it('relance 2 (R1-G-5) : export avec remplacement sur un fichier protégé : CONFLICT, contenu intact, aucun temporaire', async () => {
+    await app.call('packs.create', baseCreate);
+    const file = join(env.root, 'protege.json');
+    writeFileSync(file, 'contenu à garder');
+    chmodSync(file, 0o444);
+    await expect(app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: file, overwrite: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(readFileSync(file, 'utf8')).toBe('contenu à garder');
+    expect(readdirSync(env.root).filter((f) => f.endsWith('.project-os-tmp') || f.includes('.tmp'))).toEqual([]);
+    // Sans remplacement demandé : CONFLICT aussi (fichier existant).
+    chmodSync(file, 0o644);
+    await expect(app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: file })).rejects.toMatchObject({ code: 'CONFLICT' });
+    const ok = await app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: file, overwrite: true });
+    expect(JSON.parse(readFileSync(file, 'utf8')).checksum).toBe(ok.checksum);
   });
 
   it('cible d’accès : la bibliothèque est un contenu de l’espace', () => {
