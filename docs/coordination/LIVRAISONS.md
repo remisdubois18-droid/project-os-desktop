@@ -14,15 +14,15 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | D — documents | `session_01VDbuTkErgLeV7o2RYRo7GQ` | `claude/chantier-d-documents` | relances intégrées (`f1b790d`) ; clos pour cette vague |
 | E — risques et budget | `session_01SPjCdKvM9NuAHk4y9qwkM8` | `claude/chantier-e-risques-budget` | intégré le 2026-09-26 ; relance 2 (`9b3c804`) intégrée le 2026-09-27 (`e64cd5b`) ; clos |
 | F — portefeuille | `session_0174ajFbPeCozgKbKr8p3Zgm` | `claude/chantier-f-portefeuille` | intégré le 2026-09-26 ; relance (6 commits, `fb86179` → `27ee8a4`) intégrée le 2026-09-27 (`2715b19`, conflit résolu) ; clos |
-| G — Studio 2 | `session_01EH1Lst7xDfpzM5mu6YJLm1` | `claude/chantier-g-studio-2` | mission 1 intégrée (`89561c8`), close ; mission 2 (EC-39) intégrée `66c9be8` le 2026-09-29, relance 1 |
+| G — Studio 2 | `session_01EH1Lst7xDfpzM5mu6YJLm1` | `claude/chantier-g-studio-2` | mission 1 intégrée (`89561c8`), close ; mission 2 (EC-39) intégrée `66c9be8` le 2026-09-29, relance 1 intégrée (`28e79a7`), relance 2 |
 | H — import | `session_01X5Y37pc8Cgf8nDRpad6wmc` | `claude/chantier-h-import` | intégré (jusqu'à `9ca0b14`) ; clos pour cette vague |
 | CTRL — contrôle des chevauchements | `session_01BSSctPtZnNSbC9rsWRW8X1` | `claude/youthful-brown-6f5hvz` | intégré (`11e8e3a`) ; clos ; registre et procédure adoptés par la coordination |
 | I — extensions | `session_01ANMFnwm1563gqy1ZdHoxgW` | `claude/chantier-i-extensions` | lancé le 2026-09-27 à 02:40:00Z (vague 6) |
 | J — connecteurs | `session_01TmewG1KrtoHLBsLMRLpV79` | `claude/chantier-j-connecteurs` | lancé le 2026-09-27 à 02:40:01Z (vague 6) |
 | K — collaboration | `session_01TsxmU9TyRUTBy3aQdZaDYk` | `claude/chantier-k-collaboration` | lancé le 2026-09-28 à 07:47:47Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0850-K, partielle), points 1 à 4 débloqués (LIV-20260929-1120-K) |
 | L — formats | `session_01WV9zLd5KwnconcqgEiE3gR` | `claude/chantier-l-formats` | lancé le 2026-09-28 à 07:47:59Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 intégrée le 2026-09-29 (`01a9ed1`, sous réserves), relance 1 |
-| M — fournisseurs | `session_015EgUvDUdQDKJrC8snxCeFb` | `claude/chantier-m-fournisseurs` | lancé le 2026-09-28 à 07:48:12Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0830-M), points 1 et 2 débloqués (LIV-20260929-0850-M), point 7 débloqué (LIV-20260929-1031-M) |
-| N — extensions à code | `session_01PxEk2xhamsWWerisv9LeeM` | `claude/chantier-n-extensions-code` | lancé le 2026-09-28 à 07:48:24Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 non intégrée (moment C) ; relance 1 livrée (LIV-20260928-0915-N) |
+| M — fournisseurs | `session_015EgUvDUdQDKJrC8snxCeFb` | `claude/chantier-m-fournisseurs` | lancé le 2026-09-28 à 07:48:12Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0830-M), points 1 et 2 débloqués (LIV-20260929-0850-M), point 7 débloqué (LIV-20260929-1031-M) ; évaluation Windows de la transcription locale (précision R-34, LIV-20260929-1205-M) |
+| N — extensions à code | `session_01PxEk2xhamsWWerisv9LeeM` | `claude/chantier-n-extensions-code` | lancé le 2026-09-28 à 07:48:24Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0830-N), point 4 débloqué (LIV-20260929-1135-N) |
 
 ## Registre
 
@@ -1043,4 +1043,39 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Objet : pré-câblages P3-1 et P3-2 revus (`revues/2026-09-29-precablage-P3-1-P3-2.md`), corrigés (`f9121cb`), vérifiés (levée sous réserves, `revues/2026-09-29-precablage-P3-1-P3-2-levee.md`) et réserves traitées (`6d7cbc0`) : points 1 à 4 débloqués avec les obligations P31-4, P31-5, P31-6, P31-10 et les consignes de la levée ; décision des écritures de service sur toutes les écritures du noyau ; précisions d'accès N-8, M-6 (1), rappels L-7 et G (demande 5) ; P36-1, P36-2 (point ouvert pour K), P36-13, LP36-4, M2-G-12 (information). Base : `6d7cbc0`. Texte exact : `scratchpad/gen/m3/K_p31.final.txt` de la session de coordination, reproduit dans le déclencheur.
 - Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
 - Preuve : `trig_01M181km1RepXR9Rhw2KtpjG`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T11:19:53.624022198Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-1135-N — P3-6 revu, corrigé et vérifié : point 4 débloqué
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : pré-câblage P3-6 revu (`revues/2026-09-29-precablage-P3-6.md`), corrigé (`9efd5d0`) et vérifié (levée sous réserves, `revues/2026-09-29-precablage-P3-6-levee.md`, réserves traitées `1637dce`) : point 4 débloqué (forme des appels, `baseRev` lue par l'extension, `ServiceOperation.label`, `applyByPolicy` et ses refus, `accept`/`reject` interdits dans une opération de service) ; `templateExtensions()` élargi (mission 3 de L) ; N-8 transmis à K. Base : `1637dce`. Texte exact : `scratchpad/gen/m3/N_p36.final.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01MjvXucFMteuVBSgeDTGxkS`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T11:34:08.348735915Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-1135-M — Réponse M-6 ; complément au point 7
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : REP-20260929-1050-M-6 (précision d'accès transmise à K ; libellés du journal ; rapport R-34 présenté au propriétaire, choix du modèle et ouverture des hôtes réservés au propriétaire, aucune intégration avant son choix) ; complément P31-15 (ligne isolée, compte de la politique stocké), `outsideOperation`, règle de nommage des secrets, `methods.*` hors décision ; P3-6 : `accept`/`reject` interdits dans une opération de service. Base : `1637dce`. Texte exact : `scratchpad/gen/m3/M_m6.final.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_0193zTH81fq2ZSttuHHhFBvF`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T11:34:13.771902223Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-1135-L — Mission 3 intégrée ; relance 1 de la mission 3
+- Expéditeur : coordination. Destinataire : `session_01WV9zLd5KwnconcqgEiE3gR`, branche `claude/chantier-l-formats`.
+- Objet : mission 3 intégrée `65bb0df` (moment C ; revue `revues/2026-09-29-moment-C-mission3-L.md`, intégrable sous réserves) ; L-8 fait ; L-7 transmis à K ; ADR-L3-1 (a) retenue, ADR-L3-2 reçue ; relance 1 : M3-L-1 à M3-L-10 et test sous charge `formats-robustesse-7` ; M3-L-11 à la coordination (EC-51). Base : `1637dce`. Texte exact : `scratchpad/gen/m3/L_r1.final.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_012vMLk9QX6n4SNppzTAY4Y2`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T11:34:14.487854061Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-1145-G — Relance 1 intégrée ; relance 2 de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01EH1Lst7xDfpzM5mu6YJLm1`, branche `claude/chantier-g-studio-2`.
+- Objet : relance 1 intégrée `eef6c43` (moment C ; revue `revues/2026-09-29-moment-C-relance1-mission2-G.md`, intégrable sous réserves) ; demande 9 faite (`CATEGORY_LABELS` exporté) ; relance 2 : R1-G-1 et R1-G-2 (réserves), R1-G-3 à R1-G-6 (mineurs), retrait de la copie de `CATEGORY_LABELS`. Base : `eef6c43`. Texte exact : `scratchpad/gen/m3/G_r2.final.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_015Wxx82LnnY4mjn5on6FrCx`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T11:42:42.035649987Z`, `session_id = cse_01EH1Lst7xDfpzM5mu6YJLm1`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-1205-M — Précision R-34 : évaluation de la transcription locale sur un poste Windows représentatif
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : REP-20260929-1200-R-34 (modèle utilisable hors ligne sur un poste Windows bureautique courant sans GPU dédié ; aucun choix sur les seules mesures Linux) ; mission : licences et intégration de whisper.cpp et Vosk, protocole unique (même corpus, même méthode ; vrais enregistrements de réunions en français ; qualité, durée, mémoire maximale, charge du processeur, effet sur les applications bureautiques, taille de l'installateur, fonctionnement sans téléchargement ; 8 Go sans AVX-512), trousse de mesure Windows exécutée par le propriétaire (sessions Cloud Linux ; R-31 : enregistrements et textes gardés sur le poste), préliminaire Linux étiqueté, demande M-8, puis rapport avec recommandation argumentée ; aucune intégration avant le choix du propriétaire. Base : commit de ce suivi. Texte exact : `scratchpad/gen/m3/M_r34w.final.txt` de la session de coordination, reproduit dans le déclencheur (base indiquée : `903d295`).
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_019nNrJBe335n4XfWwnbSyPE`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T12:07:48.759798893Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
