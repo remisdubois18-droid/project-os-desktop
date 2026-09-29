@@ -16,6 +16,9 @@ import { ACCESS_GROUPS, ACCESS_PRESETS, catalogEntries } from '../../../core/acc
 export const accessService = (s: WorkspaceSession): AccessService => s.service('access', (x) => new AccessService(x));
 
 function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & string> {
+  // Décision des écritures de service (point 4 de la mission 3 ; D3-3, EC-44) : installée par ce seul module ; en mode
+  // individuel, elle permet tout (comportement inchangé).
+  ctx.writes.setAuthorizer((input, session) => accessService(session).authorizeServiceWrite(input));
   const svc = () => accessService(ctx.requireSession());
   const profile = () => ctx.app.profile();
   return {
@@ -48,6 +51,17 @@ export const accessModule: BackendModule = {
   id: 'access',
   migrations: accessMigrations,
   createHandlers: createAccessHandlers,
+  /**
+   * Réplication (mission 3 ; conception de K) : comptes, rôles, attributions et réglage d'équipe sont du contenu de
+   * l'espace, identiques sur tous les postes (mêmes droits partout, rejeu sous le compte auteur) ; le compte choisi sur
+   * un poste lui est propre. Jamais captés : choix du compte (poste), passage en équipe et retour au mode individuel
+   * (faits avant l'inscription ; limite écrite dans la fiche, ADR-K6).
+   */
+  replication: {
+    replicatedTables: ['access_settings', 'access_accounts', 'access_roles', 'access_assignments'],
+    stationTables: ['access_local_choices'],
+    uncapturedMethods: ['access.selectAccount', 'access.leaveAccount', 'access.enableTeam', 'access.disableTeam'],
+  },
   onSessionOpen(session) {
     // À l'ouverture, l'acteur est le profil du poste ; en mode équipe, l'historique porte le compte choisi sur ce poste.
     accessService(session).syncActor(session.actor);

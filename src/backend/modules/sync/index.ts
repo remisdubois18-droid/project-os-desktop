@@ -44,4 +44,9 @@ export const syncModule: BackendModule = {
   id: 'sync',
   migrations: syncMigrations,
   createHandlers: createSyncHandlers,
+  /**
+   * Réplication (mission 3) : l'adresse du point est propre au poste (jamais captée ; `sync.*` sont des méthodes du
+   * poste, D3-2).
+   */
+  replication: { stationTables: ['sync_point'] },
 };
