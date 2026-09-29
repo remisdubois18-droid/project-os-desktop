@@ -1033,7 +1033,7 @@ libre). Dépendances inchangées (`esbuild`, déjà en dépendance de développe
   refus avant allocation. Bombes de 2 000 000 d'emplacements refusées sous un tas plafonné à 256 Mo (processus séparé :
   119 à 155 Mo au refus, 1,4 à 4,7 s mesurés par L ; 115 à 196 Mo et 1,3 à 5,0 s mesurés par la revue sur une machine
   chargée, M3-L-10 ; jusqu'à 223 Mo au repos et 232 Mo sous une mutation relevés par la revue de la relance 2, LL3-4 :
-  plafond de l'essai porté à 384 Mo), partie inchangée au refus ; bombe de texte refusée en moins d'une seconde (au
+  plafond de l'essai porté à 384 Mo ; jusqu'à 234 Mo relevés par la revue de la relance 3), partie inchangée au refus ; bombe de texte refusée en moins d'une seconde (au
   lieu d'environ 15 s). E19 (valeur de liste XLSX) et E20 (seuil exact 50 000 000) repris en tests.
   Fichiers : `src/core/documents/{wordml,odf}.ts`, `src/core/presentations/drawingml.ts`, `src/core/formats/documents.ts`,
   `docs/formats/MATRICE.md`, `tests/unit/formats-robustesse-8.test.ts` (nouveau).
@@ -1195,7 +1195,8 @@ mesuré ; conversion LibreOffice non vérifiable ici ; ouverture réelle dans le
 - **LL3-2, LL3-3** : `tests/fixtures/formats/timing.ts` : travail de référence indépendant du produit (boucle d'empreinte
   FNV-1a), mesuré avant le travail (chargement du fichier, puis assertion précédente) et après, maximum gardé.
 - **LL3-4** : plafond du tas du processus enfant de `formats-robustesse-8` porté à 384 Mo (tas observé jusqu'à 232 Mo ;
-  sans le plan, plus de 880 Mo) ; fourchette de la fiche mise à jour.
+  sans le plan, plus de 880 Mo — *phrase inexacte, corrigée par la relance 4 (LL4-2) : sans le plan, jusqu'à 1,2 Go de
+  RSS selon le cas ; le texte PPTX de 200 caractères reste sous 384 Mo*) ; fourchette de la fiche mise à jour.
 - **LL3-5** : type de la partie principale selon l'OPC : `Override`, sinon `Default` de son extension (`overrideType`) ;
   règle écrite dans la matrice (limites communes).
 - **LL3-6** : « … mais le logiciel qui les ouvre pourrait le faire à l'ouverture des documents produits … ».
@@ -1214,3 +1215,12 @@ chevauchement trouvé », 153 fichiers (1 ignoré), **1 810 tests** (7 ignorés)
 
 **Limites** : LL3-8 (autres règles de nom de feuille d'Excel) : recette Windows ; conversion LibreOffice non vérifiable
 ici. **Questions** : EC-51 (coordination).
+
+## Mission 3 — relance 4
+
+### 2026-09-29T23:43Z — LIV-20260929-2345-L reçu
+- **LIV-20260929-2345-L reçu** le 2026-09-29 à 23:43Z : relance 3 intégrée (levée sous réserves) ; suites LL4-1, LL4-2,
+  LL4-4, LL4-5 (LL4-3, LL4-6 : information ; `_pos.…` et LL3-8 : recette Windows du propriétaire).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `95d065a`) ; revue lue :
+  `docs/chantiers/controle/revues/2026-09-29-levee-relance3-mission3-L.md`.
+
