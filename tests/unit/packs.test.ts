@@ -764,3 +764,115 @@ describe('relance 3 : règles de reprise et plan appliqué (R2-G-4 : MR4, MR5, M
     expect(r.definition!.workflows[0]!.transitions).toHaveLength(1);
   });
 });
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * Relance 4 (revue de levée de la relance 3 : LG3-1 à LG3-4, LG3-7). Détectent aussi MG4 et MG9.
+ * ------------------------------------------------------------------------------------------------------------------ */
+
+describe('relance 4 : champs écartés, ordre des retraits, copies orphelines', () => {
+  const states = [
+    { key: 'a', label: 'A', category: 'todo' as const },
+    { key: 'b', label: 'B', category: 'active' as const },
+    { key: 'c', label: 'C', category: 'done' as const },
+  ];
+  const livrable = { key: 'livrable', label: 'Livrable lié', type: 'reference' as const, refType: 'livrable' };
+  const calc = { key: 'calc', label: 'Calcul', type: 'number' as const, formula: { op: 'if' as const, condition: { op: 'filled' as const, field: 'livrable' }, then: { value: 1 }, else: { value: 0 } } };
+  const blank = (fields: MethodDefinition['objectTypes'][number]['fields']): MethodDefinition => ({
+    ...structuredClone(blankMethod),
+    key: 'user.r4',
+    views: [],
+    phases: [],
+    workflows: [],
+    objectTypes: [typeWith(fields)],
+  });
+
+  it('LG3-1 (MG4, MG9) — nouveau workflow : transitions citant une copie calculée écartée ou une citation imbriquée non ajoutées', () => {
+    const el = {
+      workflow: {
+        key: 'w',
+        label: 'W',
+        initial: 'a',
+        states,
+        transitions: [
+          { from: ['a'], to: 'b', conditions: [{ op: 'gte' as const, field: 'calc', value: 1 }] },
+          { from: ['b'], to: 'c', conditions: [{ op: 'not' as const, condition: { op: 'any' as const, conditions: [{ op: 'filled' as const, field: 'livrable' }, { op: 'filled' as const, field: 'note' }] } }] },
+          { from: ['c'], to: 'a', conditions: [{ op: 'filled' as const, field: 'note' }] },
+        ],
+      },
+      fields: [livrable, calc, { key: 'note', label: 'Note', type: 'text' as const }],
+    };
+    const def = blank([
+      { key: 'livrable', label: 'Livrable (texte)', type: 'text' },
+      { key: 'calc', label: 'Calcul saisi', type: 'number' },
+    ]);
+    const r = insertWorkflow(def, el, { label: 'W', typeKey: 'cible' });
+    expect(r.issues).toEqual([]);
+    const tr = r.definition!.workflows[0]!.transitions!;
+    expect(tr).toEqual([{ from: ['c'], to: 'a', conditions: [{ op: 'filled', field: 'note' }] }]);
+    const notes = r.notes.join('\n');
+    expect(notes).toMatch(/Transition A → B non ajoutée : elle cite un champ non inséré \(calc\)/);
+    expect(notes).toMatch(/Transition B → C non ajoutée : elle cite un champ non inséré \(livrable\)/);
+  });
+
+  it('LG3-3 — nouveau workflow : aucune copie de champ que plus aucune transition ne cite (E11a)', () => {
+    const el = {
+      workflow: { key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: ['a'], to: 'b', conditions: [{ op: 'filled' as const, field: 'livrable' }, { op: 'filled' as const, field: 'note' }] }, { from: ['b'], to: 'c' }] },
+      fields: [livrable, { key: 'note', label: 'Note', type: 'text' as const }],
+    };
+    const r = insertWorkflow(blank([]), el, { label: 'W', typeKey: 'cible' });
+    expect(r.issues).toEqual([]);
+    expect(r.definition!.objectTypes[0]!.fields).toEqual([]);
+    expect(r.notes.join(' ')).not.toMatch(/Champs ajoutés/);
+  });
+
+  it('LG3-3, LG3-4 — formulaire : entrée d’une copie écartée non ajoutée (E11b) ; section vide expliquée', () => {
+    const el = {
+      key: 'f',
+      label: 'F',
+      fields: [
+        livrable,
+        { key: 'n', label: 'N', type: 'number' as const },
+        { key: 'calc2', label: 'Calcul 2', type: 'number' as const, formula: { op: 'if' as const, condition: { op: 'filled' as const, field: 'livrable' }, then: { field: 'n' }, else: { value: 0 } } },
+      ],
+      form: { sections: [{ key: 'liens', label: 'Liens', fields: ['livrable', 'calc2'] }] },
+    };
+    const r = insertForm(blank([]), el, 'cible');
+    expect(r.issues).toEqual([]);
+    expect(r.definition!.objectTypes[0]!.fields).toEqual([]);
+    expect(r.notes).toContain('Section « Liens » non créée : ses champs ne sont pas insérés.');
+  });
+
+  it('LG3-2 — le résultat ne dépend plus de l’ordre des transitions (réessai des retraits)', () => {
+    const def: MethodDefinition = {
+      ...structuredClone(blankMethod),
+      key: 'user.ordre',
+      views: [],
+      phases: [],
+      workflows: [{ key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: '*', to: 'a' }] }],
+      objectTypes: [
+        { key: 'ta', label: 'TA', pluralLabel: 'TA', refPrefix: 'TA', traits: [], workflow: 'w', fields: [{ key: 'z', label: 'Z texte', type: 'text' }] },
+        { key: 'tb', label: 'TB', pluralLabel: 'TB', refPrefix: 'TB', traits: [], workflow: 'w', fields: [] },
+      ],
+    };
+    const t1 = { from: ['a'], to: 'b', conditions: [{ op: 'filled' as const, field: 'z' }] };
+    const t2 = { from: ['b'], to: 'c', conditions: [{ op: 'gte' as const, field: 'z_2', value: 1 }] };
+    const fields = [
+      { key: 'z', label: 'Z', type: 'number' as const },
+      { key: 'z_2', label: 'Q', type: 'number' as const },
+    ];
+    for (const order of [[t1, t2], [t2, t1]]) {
+      const el = { workflow: { key: 'w', label: 'W', initial: 'a', states, transitions: order }, fields };
+      const ids = compareWorkflow(def.workflows[0]!, el).missingTransitions.map((t) => t.id);
+      const r = completeWorkflow(def, 'w', el, { states: [], transitions: ids });
+      expect(r.issues).toEqual([]);
+      expect(r.definition!.workflows[0]!.transitions!.slice(1)).toEqual([{ from: ['b'], to: 'c', conditions: [{ op: 'gte', field: 'z_2', value: 1 }] }]);
+    }
+  });
+
+  it('LG3-7 — toutes les transitions choisies refusées : « Aucun ajout fait »', () => {
+    const el = { workflow: { key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: ['a'], to: 'b', conditions: [{ op: 'filled' as const, field: 'x' }] }] }, fields: [{ key: 'x', label: 'X', type: 'number' as const }] };
+    const def: MethodDefinition = { ...structuredClone(blankMethod), key: 'user.vide', views: [], phases: [], objectTypes: [], workflows: [{ key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: '*', to: 'a' }] }] };
+    const r = completeWorkflow(def, 'w', el, { states: [], transitions: [transitionId(el.workflow.transitions[0]!)] });
+    expect(r.notes).toContain('Aucun ajout fait : le workflow est inchangé.');
+  });
+});

@@ -58,7 +58,14 @@ function withType(def: MethodDefinition, type: ObjectTypeDef): MethodDefinition 
 export function insertForm(draft: MethodDefinition, element: FormElement, targetTypeKey: string): InsertResult {
   const original = draft.objectTypes.find((t) => t.key === targetTypeKey);
   if (!original) return { definition: null, issues: [{ message: `Type d’objet inconnu : ${targetTypeKey}.` }], notes: [] };
-  const plan = planFields(element.fields, original, draft.objectTypes.map((t) => t.key));
+  const typeKeys = draft.objectTypes.map((t) => t.key);
+  // Premier plan : écarte les champs impossibles (références sans type, copies calculées qui en dépendent). Plan
+  // définitif : fermeture des champs encore placés dans une section, donc aucune copie que plus rien ne cite
+  // (revue LG3-3) ; les écarts du premier plan restent expliqués.
+  const first = planFields(element.fields, original, typeKeys);
+  const dropped = new Set(first.skipped.map((x) => x.key));
+  const placedKeys = element.form.sections.flatMap((sec) => sec.fields).filter((k) => !dropped.has(k));
+  const plan: FieldPlan = { ...planFields(fieldClosure(placedKeys, element.fields), original, typeKeys), skipped: first.skipped };
   const labelOf = (k: string) => element.fields.find((f) => f.key === k)?.label ?? k;
   const notes = planNotes(plan, labelOf, original.label);
   let type = enableForm(original);
@@ -71,7 +78,11 @@ export function insertForm(draft: MethodDefinition, element: FormElement, target
     const left = keys.filter((k) => alreadyPlaced.has(k));
     if (left.length) notes.push(`Section « ${section.label} » : ${left.map((k) => type.fields.find((f) => f.key === k)?.label ?? k).join(', ')} reste(nt) dans sa section actuelle.`);
     if (kept.length === 0) {
-      notes.push(`Section « ${section.label} » non créée : tous ses champs sont déjà placés.`);
+      notes.push(
+        keys.length === 0
+          ? `Section « ${section.label} » non créée : ses champs ne sont pas insérés.`
+          : `Section « ${section.label} » non créée : tous ses champs sont déjà placés.`,
+      );
       continue;
     }
     const before = type.form?.sections.length ?? 0;
@@ -111,11 +122,11 @@ export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement
         notes,
       };
     }
-    const plan = planFields(element.fields, type, draft.objectTypes.map((t) => t.key));
-    notes.push(...planNotes(plan, (k) => element.fields.find((f) => f.key === k)?.label ?? k, type.label));
-    // Transition qui cite un champ écarté (référence vers un type absent…) : non ajoutée, sa condition testerait sinon un
-    // champ sans rapport de même clé (revue R2-G-1).
-    const dropped = new Set(plan.skipped.map((x) => x.key));
+    const typeKeys = draft.objectTypes.map((t) => t.key);
+    const first = planFields(element.fields, type, typeKeys);
+    // Transition qui cite un champ écarté (référence vers un type absent, copie calculée qui en dépend…) : non ajoutée,
+    // sa condition testerait sinon un champ sans rapport de même clé (revue R2-G-1).
+    const dropped = new Set(first.skipped.map((x) => x.key));
     if (dropped.size > 0 && wf.transitions) {
       const label = (k: string) => element.workflow.states.find((st) => st.key === k)?.label ?? k;
       wf = {
@@ -127,6 +138,10 @@ export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement
         }),
       };
     }
+    // Plan définitif sur les seuls champs encore cités par les transitions gardées : aucune copie orpheline (LG3-3).
+    const stillCited = workflowFieldKeys(wf, element.fields);
+    const plan: FieldPlan = { ...planFields(fieldClosure(stillCited, element.fields), type, typeKeys), skipped: first.skipped };
+    notes.push(...planNotes(plan, (k) => element.fields.find((f) => f.key === k)?.label ?? k, type.label));
     wf = remapWorkflow(wf, plan.map);
     if (type.fields.some((f) => f.key === 'category') && (element.workflow.transitions ?? []).some((t) => usesPseudoCategory(t, element))) {
       notes.push(`Attention : des conditions testent la catégorie de l’état, mais « ${type.label} » a un champ « category » : elles testeront ce champ (règle du noyau). Vérifiez-les.`);
@@ -220,24 +235,48 @@ export function completeWorkflow(
     const needed = fieldClosure([...keys], element.fields);
     return users.map((u) => ({ u, plan: planFields(needed, def.objectTypes.find((x) => x.key === u.key)!, typeKeys) }));
   };
-  let kept = selected;
-  let plans = plan(new Set());
-  for (;;) {
-    const cited = new Set(kept.flatMap((m) => [...citedBy(m.transition)]));
-    plans = plan(cited);
+  type Plans = ReturnType<typeof plan>;
+  /** Plans de l'ensemble et clés en désaccord entre types (ou citées sans type utilisateur). */
+  const check = (set: typeof selected): { plans: Plans; disagree: Set<string> } => {
+    const cited = new Set(set.flatMap((m) => [...citedBy(m.transition)]));
+    const ps = plan(cited);
     const disagree = new Set(
-      [...cited].filter((k) => plans.length === 0 || plans.some((p) => p.plan.map.get(k) === undefined || p.plan.map.get(k) !== plans[0]!.plan.map.get(k))),
+      [...cited].filter((k) => ps.length === 0 || ps.some((p) => p.plan.map.get(k) === undefined || p.plan.map.get(k) !== ps[0]!.plan.map.get(k))),
     );
-    // Une seule transition retirée par ronde (la première en désaccord, dans l'ordre du pack) : son retrait peut rendre
-    // l'accord aux autres, dont les suffixes dépendaient de ses champs (revue de la relance 2, essai MR9).
-    const first = kept.find((m) => [...citedBy(m.transition)].some((k) => disagree.has(k)));
+    return { plans: ps, disagree };
+  };
+  const inOrder = (set: Set<(typeof selected)[number]>) => selected.filter((m) => set.has(m));
+  const keptSet = new Set(selected);
+  // Une seule transition retirée par ronde (la première en désaccord, dans l'ordre du pack) : son retrait peut rendre
+  // l'accord aux autres, dont les suffixes dépendaient de ses champs (revue de la relance 2, essai MR9).
+  for (;;) {
+    const { disagree } = check(inOrder(keptSet));
+    const first = inOrder(keptSet).find((m) => [...citedBy(m.transition)].some((k) => disagree.has(k)));
     if (!first) break;
+    keptSet.delete(first);
+  }
+  // Le résultat dépendait de l'ordre (revue LG3-2) : chaque transition retirée est réessayée, une à une, avec celles
+  // gardées ; elle revient si l'accord tient toujours. Nouveau passage tant qu'une transition revient.
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const m of selected) {
+      if (keptSet.has(m)) continue;
+      const trial = new Set(keptSet).add(m);
+      if (check(inOrder(trial)).disagree.size === 0) {
+        keptSet.add(m);
+        changed = true;
+      }
+    }
+  }
+  const kept = inOrder(keptSet);
+  const { plans } = check(kept);
+  for (const m of selected) {
+    if (keptSet.has(m)) continue;
     notes.push(
-      plans.length === 0
-        ? `Transition ${first.description} non ajoutée : ses conditions citent des champs et aucun type n’utilise ce workflow.`
-        : `Transition ${first.description} non ajoutée : ses champs n’auraient pas la même clé dans tous les types du workflow.`,
+      users.length === 0
+        ? `Transition ${m.description} non ajoutée : ses conditions citent des champs et aucun type n’utilise ce workflow.`
+        : `Transition ${m.description} non ajoutée : ses champs n’auraient pas la même clé dans tous les types du workflow.`,
     );
-    kept = kept.filter((m) => m !== first);
   }
   // 3. Plan définitif (vérifié ci-dessus), appliqué une fois.
   const keptCited = new Set(kept.flatMap((m) => [...citedBy(m.transition)]));
@@ -260,7 +299,7 @@ export function completeWorkflow(
   });
   const addedStates = states.length - target.states.length;
   if (addedStates) notes.unshift(`États ajoutés : ${states.slice(target.states.length).map((s) => s.label).join(', ')}.`);
-  if (!addedStates && !added.length) notes.push('Aucun ajout choisi : le workflow est inchangé.');
+  if (!addedStates && !added.length) notes.push('Aucun ajout fait : le workflow est inchangé.');
   const next: WorkflowDef = { ...target, states, ...(target.transitions ? { transitions: [...target.transitions, ...added] } : {}) };
   def = { ...def, workflows: def.workflows.map((w) => (w.key === workflowKey ? next : w)) };
   return finish(def, notes);
