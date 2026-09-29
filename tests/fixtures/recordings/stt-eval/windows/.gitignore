@@ -1,0 +1,4 @@
+# Rien de la mesure n'entre dans le dépôt (R-31) : ni audio, ni modèle, ni binaire, ni résultat.
+travail/
+enregistrements/*
+!enregistrements/LISEZMOI.txt

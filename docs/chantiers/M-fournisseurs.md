@@ -280,7 +280,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit c57e9b1 — 2026-09-29T11:30Z
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit c57e9b1 — 2026-09-29T10:37Z (heure corrigée d'après le commit `10313d8` qui l'introduit, M3-M-4)
 - Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
 - Question exacte : « Pouvez-vous (1) transmettre à K la précision d'accès de la méthode neuve `recordings.setAutoRetention` : « administration », portée espace (comme `recordings.setRetention`) ; (2) ajouter au journal les libellés des actions neuves `recording_retention` : `auto_enabled`, `auto_disabled`, `applied_auto`, `auto_failed`, et `recording_transcript` : `discarded` si ce n'est déjà fait ; (3) transmettre au propriétaire le rapport « Évaluation des moteurs de transcription locale — pour le propriétaire » de cette fiche, avec la demande d'ouvrir, s'il souhaite une mesure complémentaire, les hôtes `huggingface.co`, `alphacephei.com` et `www.openslr.org` (refusés par la politique réseau de la session) ? »
 - Contexte : R-31 et mission 3 point 4 : l'application automatique d'une règle n'est jamais activée par défaut ; méthode neuve sous la règle par défaut (écriture, portée espace) en attendant K. R-34 et D3-7 : le choix du modèle revient au propriétaire ; aucune intégration à l'installateur avant ce choix (ensuite, demande de construction à la coordination). Fichiers de K, de la coordination et du journal : lecture seule pour M.
@@ -294,13 +294,27 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit 73dc439 — 2026-09-29T13:30Z
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit 73dc439 — 2026-09-29T11:01Z (heure corrigée d'après le commit `4b37c2e` qui l'introduit, M3-M-4)
 - Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
 - Question exacte : « Pouvez-vous, à l'intégration, (1) adapter `tests/e2e/meetings.spec.ts:53` : la mention « aucun enregistrement audio ni transcription » disparaît parce que le panneau « Enregistrement » est déclaré ; texte attendu à la place : `await expect(r1.locator('[data-recording-panel]')).toContainText('Aucun accord d’enregistrement en vigueur');` ; (2) transmettre à K les précisions d'accès des méthodes neuves : `recordings.startCapture`, `appendCapture`, `pauseCapture`, `resumeCapture`, `stopCapture`, `abortCapture`, `recoverCapture` : « écriture », portée projet (cible par `resolveAccessTarget` du module : `meetingId` ou `captureId`) ; `recordings.captures` : « lecture », portée projet ; (3) noter que `recordings.appendCapture` porte des octets (`chunk`, raison de non-capture `binary`) ? »
 - Contexte : Fichier `tests/e2e/meetings.spec.ts` de la coordination (livraison LIV-20260929-0850-M : « quand ton panneau le rend faux, écris-le dans « Demandes au coordinateur » avec le texte attendu »). Seul échec de `npm run verify` sur `73dc439` (65 parcours e2e réussis, 1 échoué : celui-ci). Méthodes neuves sous la règle par défaut (écriture, portée espace) en attendant K. Aucune déclaration `replication` n'est faite par M dans cette partie (point 7 : non exigée) : les méthodes de M restent `undeclared`.
 - Options : (a) points 1 à 3 à l'intégration (recommandé) ; (b) point 1 seul.
 - Bloqué : `npm run verify` vert sur la branche de M (le test à adapter appartient à la coordination).
 - Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### M-8 — Évaluation Windows de la transcription locale (R-34 précisée) : trousse de mesure à présenter au propriétaire
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (pour le propriétaire)
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit `8e32c3f` — 2026-09-29T12:32Z (heure du commit ; corrigée, M3-M-4)
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « Pouvez-vous présenter au propriétaire la trousse de mesure Windows (`tests/fixtures/recordings/stt-eval/windows/LISEZMOI.md`, résumé ci-dessous) et lui demander : (1) un **poste Windows représentatif** (bureautique courant, sans GPU dédié) et, pour la configuration « 8 Go sans AVX-512 », un poste dont le processeur n'a pas AVX-512 (la trousse le relève) limité à 8 Go (poste de 8 Go, ou option « Mémoire maximale » de `msconfig` qu'il applique et annule) ; (2) de **vrais enregistrements de réunions en français** (1 à 3 h, accord des personnes à sa charge) avec transcriptions de référence faites par une personne selon `CONSIGNES-TRANSCRIPTION.md` (brouillon d'un moteur permis mais déclaré) ; (3) s'il exécute lui-même la trousse (double-clic sur `1-preparer.cmd` réseau actif, puis `2-mesurer.cmd` réseau coupé et `3-essai-manuel.cmd`, 5 min) ou s'il préfère une session Claude Code lancée sur ce poste (sans lui faire ouvrir `enregistrements`, `travail\textes`, `travail\journaux`) ; (4) de relire puis transmettre les fichiers `travail\resultats\*.json` (chiffres et description du poste seulement) ; (5) d'ouvrir à la session de M les hôtes `huggingface.co` (fiches des modèles Parakeet et Canary, conditions des fichiers GGML de whisper.cpp, corpus public SUMM-RE à examiner) et `alphacephei.com` (licences et empreintes des modèles Vosk), et, pour mémoire, `www.openslr.org`, afin de lire ces licences à la source ; (6) s'il le souhaite, d'installer le runtime Visual C++ de Microsoft si la trousse signale son absence (whisper.cpp non mesurable sinon) — décision et droits d'administrateur à lui ? »
+- Contexte : REP-20260929-1200-R-34 (aucun choix sur les mesures Linux ; évaluation complétée sous Windows) ; aucune mesure Windows possible dans les sessions Cloud (conteneurs Linux). Résumé du mode d'emploi : rien installé dans Windows ni droits d'administrateur ; suppression = effacer le dossier ; environ 8 Go de disque, 3,5 Go téléchargés depuis les sources officielles (github.com, api.nuget.org, pypi.org, files.pythonhosted.org, registry.npmjs.org, huggingface.co, alphacephei.com) avec contrôle d'empreinte ; mesure réseau coupé (refusée sinon), plusieurs heures par configuration, reprise automatique ; résultats : chiffres et description du poste, garde-fou contre toute fuite de texte ; SmartScreen, Contrôle intelligent des applications et antivirus documentés, jamais contournés (aucun certificat acheté) ; R-31 : rien n'est envoyé. Protocole : fiche M, section « Protocole de l'évaluation Windows ». Essai de la trousse dans la session de M (Linux) : fiche M, « Essai de la trousse » ; non essayé sous Windows : lanceurs `.cmd`, relevés Windows (mémoire engagée, tables réseau, description du poste), whisper.cpp et Vosk avec leurs vrais modèles.
+- Options : (a) le propriétaire exécute la trousse sur son poste (recommandé : aucun accès distant) ; (b) session Claude Code sur ce poste ; (c) corpus public seul (si sa licence le permet) en plus du corpus de synthèse, sans enregistrements du propriétaire (moins représentatif).
+- Bloqué : la section « Évaluation Windows — pour le propriétaire » (résultats, limites, recommandation) et, après son choix, l'intégration du moteur et du modèle ; la lecture à la source des licences des modèles NVIDIA, GGML et Vosk.
+- Peut continuer : tous les autres points de la mission 3.
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
 
@@ -370,6 +384,9 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
   avant adoption, mentions de licence à faire valider (R-25).
 
 ## Évaluation des moteurs de transcription locale — pour le propriétaire
+
+> **Première mesure, Linux** : le propriétaire ne choisit pas de modèle sur cette base (REP-20260929-1200-R-34) ;
+> l'évaluation est complétée sous Windows (section « Évaluation Windows — préparation » ci-dessous).
 
 Mission 3, point 3 (décision R-34 ; D3-7). **Faits mesurés, sans plafond de ressources fixé ; le choix revient au
 propriétaire.** Mesures du 2026-09-29, chantier M (session Cloud Linux) ; prototype de mesure :
@@ -460,6 +477,149 @@ dans l'installateur, hors ligne) :
 
 Écartés par la mesure : Whisper tiny et base (taux d'erreur trop élevés en français réel) ; Whisper medium (plus lent que
 le temps réel ici, sans gain de qualité sur turbo).
+
+## Évaluation Windows — préparation (précision R-34, LIV-20260929-1205-M)
+
+Décision : REP-20260929-1200-R-34 (poste Windows bureautique courant, sans GPU dédié ; **aucun choix sur les mesures
+Linux** ; Canary et Parakeet avec sherpa-onnx, whisper.cpp et Vosk si licences et intégration le permettent ; 8 Go et
+sans AVX-512). **Aucune mesure Windows n'est faite dans la session de M** (conteneur Linux) : la mesure se fait sur un
+poste du propriétaire avec la trousse `tests/fixtures/recordings/stt-eval/windows/`. La section « Évaluation Windows —
+pour le propriétaire » sera écrite après sa mesure.
+
+### Licences et intégration des candidats (point 3 a)
+
+Lu à la source le 2026-09-29 (dépôts clonés à la révision indiquée, archives publiées téléchargées, en-têtes
+d'importation des DLL lus avec `objdump -p`, instructions comptées par désassemblage `objdump -d`) ; « non lu » :
+source sur un hôte refusé à la session de M.
+
+| | sherpa-onnx + **Parakeet TDT 0.6B v3** | sherpa-onnx + **Canary 180M Flash** | **whisper.cpp** + Whisper large-v3-turbo q5_0 | **Vosk** + modèle français 0.22 (grand ou petit) |
+|---|---|---|---|---|
+| Licence du programme | Apache-2.0, lu (`LICENSE` de `k2-fsa/sherpa-onnx` `040afe3` ; `licenses/LICENSE` du paquet PyPI 1.13.8) ; ONNX Runtime MIT, lu (`c2650cc`) | idem | **MIT**, lu (`LICENSE` de `ggml-org/whisper.cpp` v1.9.4, `927cfce`, « Copyright (c) 2023-2026 The ggml authors ») | **Apache-2.0**, lu (`COPYING` de `alphacep/vosk-api`, `a7bf6a5` = v0.3.50 et `05adbfc` = master) |
+| Licence du modèle | CC-BY-4.0 selon la fiche NVIDIA : **non lu** (ouvrir `huggingface.co/nvidia/parakeet-tdt-0.6b-v3`) | CC-BY-4.0 selon la fiche NVIDIA : **non lu** (ouvrir `huggingface.co/nvidia/canary-180m-flash`) | poids Whisper **MIT**, lu (`openai/whisper` `8609812`) ; fichier GGML hébergé sur `huggingface.co/ggerganov/whisper.cpp` : conditions de ce dépôt **non lues** ; SHA-1 publié, lu (`models/README.md` v1.9.4) | **non lu** (ouvrir `alphacephei.com/vosk/models`) |
+| Binaire Windows x64 publié | oui : npm `sherpa-onnx-win-x64` 1.13.8 (extension N-API `sherpa-onnx.node`, `onnxruntime.dll`, `sherpa-onnx-c-api.dll`) ; paquet PyPI `win_amd64` (trousse) | idem | oui : `whisper-bin-x64.zip` de la publication `b5130` (= v1.9.4, même révision `927cfce` ; le fichier n'est pas joint à l'étiquette `v1.9.4` : 404 vérifié) | oui mais **ancien** : `vosk-win64-0.3.45.zip` (fichiers du 2022-12-14) ; aucune archive Windows pour v0.3.50 (404 vérifié) ; PyPI : 0.3.45 ; npm `vosk` : 0.3.39 (2022-05-24) |
+| Dépendances système | aucune hors Windows (imports de `onnxruntime.dll` : KERNEL32, ADVAPI32, dbghelp, SETUPAPI, dxgi, api-ms-win-core-path) | idem | **runtime Visual C++** non joint à l'archive : `MSVCP140.dll`, `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`, `VCOMP140.DLL` (OpenMP) importés par `whisper.dll` et `ggml-cpu-*.dll` ; à livrer avec le produit (DLL redistribuables de Microsoft) ou à éviter par une construction statique | `msvcrt.dll` (Windows) ; bibliothèques MinGW jointes : `libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll` |
+| Liaison avec Electron | extension N-API publiée (déjà évaluée en mission 2, ADR-M11) ; processus enfant possible | idem | pas d'extension N-API publiée (exemple `examples/addon.node` du dépôt, à construire avec cmake-js) ; **processus enfant** `whisper-cli.exe` ou `whisper-server.exe` publié | liaison npm `vosk` fondée sur `ffi-napi` (compatibilité avec l'Electron du projet non vérifiée) ; sinon extension N-API à écrire sur l'API C (`vosk_api.h`) ou processus enfant (aucun programme en ligne de commande publié pour Windows) |
+| Maintenance | publications régulières (1.13.8 : fichiers du 2026-09-10) | idem | publications régulières (v1.9.4 : fichiers du 2026-09-10/11) | dépôt actif (dernier commit 2026-08-09) ; **binaires Windows figés depuis 2022-12** |
+| Taille du moteur (Windows) | 23,5 Mo installés / 5,9 Mo compressés (mesure Linux, fichiers identiques) | idem | DLL du moteur (`whisper.dll`, `ggml.dll`, `ggml-base.dll`, 9 `ggml-cpu-*.dll`) : **10,0 Mo / 1,2 Mo** (xz -6) + runtime Visual C++ + extension ou programme de liaison (non mesurés) | `libvosk.dll` + 3 DLL MinGW : **54,0 Mo / 7,8 Mo** |
+| Jeu d'instructions minimal | ONNX Runtime choisit ses noyaux à l'exécution ; minimum non vérifié ici (à relever par la trousse sur un poste sans AVX-512) | idem | **AVX2 non exigé** : construction `GGML_BACKEND_DL` + `GGML_CPU_ALL_VARIANTS` (`release.yml`), 9 variantes chargées selon le processeur, dont `ggml-cpu-x64.dll` (aucune instruction AVX-512 au désassemblage, 8 lignes seulement sur des registres de 256 bits) et `ggml-cpu-sse42.dll` ; la variante chargée est relevée par la trousse | `libvosk.dll` contient des chemins AVX, AVX2 et AVX-512 et des appels `cpuid` (choix à l'exécution probable) ; minimum **non vérifié** |
+| Fils de calcul | réglables | réglables | réglables | un fil par reconnaisseur |
+
+- **Aucun candidat n'est écarté** à ce stade : les quatre sont intégrables techniquement (processus enfant au minimum)
+  et aucune licence lue n'interdit la redistribution. Points bloquants possibles, à trancher par la mesure et par le
+  propriétaire : licences non lues (modèles NVIDIA, modèles Vosk, fichiers GGML) ; runtime Visual C++ de whisper.cpp ;
+  liaison et ancienneté des binaires de Vosk.
+- Constat annexe : l'archive whisper.cpp v1.9.4 contient aussi `parakeet-cli.exe` (Parakeet au format GGML) ; non
+  demandé, non évalué.
+- **Points de licence à faire valider par un professionnel du droit (R-25), listés, non tranchés** : (1) CC-BY-4.0 des
+  modèles NVIDIA : forme de l'attribution dans le produit, mention des modifications (conversion int8 par sherpa-onnx) ;
+  (2) conditions du dépôt `ggerganov/whisper.cpp` pour les fichiers GGML convertis ; (3) licence des modèles Vosk
+  français ; (4) DLL MinGW jointes à Vosk (`libstdc++`, `libgcc_s` : GPL-3.0 avec l'exception de la bibliothèque
+  d'exécution GCC ; `libwinpthread`) et absence de textes de licence dans l'archive Vosk ; (5) conditions de
+  redistribution des DLL Visual C++ de Microsoft (whisper.cpp) ; (6) avis de tiers d'ONNX Runtime et de ggml à joindre ;
+  (7) corpus public éventuel (SUMM-RE : licence non lue). Aucune licence définitive n'est rédigée.
+- Outils de la trousse seulement (jamais livrés) : Python 3.12.10 (PSF-2.0), numpy, soundfile (libsndfile LGPL-2.1),
+  cffi, pycparser, voix Piper (données `espeak-ng`, GPL-3.0, utilisées pour fabriquer le corpus de synthèse).
+
+### Protocole de l'évaluation Windows (point 3 b) — unique pour tous les candidats et toutes les configurations
+
+1. **Corpus identique** pour tous les candidats d'une configuration :
+   - (i) **vrais enregistrements de réunions en français fournis par le propriétaire**, avec transcriptions de référence
+     faites par une personne (`windows/CONSIGNES-TRANSCRIPTION.md` : hésitations non écrites, paroles simultanées,
+     nombres en chiffres ou en lettres, noms propres avec majuscule ; un brouillon produit par un moteur est permis mais
+     **déclaré**, et le biais en faveur de ce moteur est écrit dans les résultats) ;
+   - (ii) corpus public de réunions réelles en français **si** sa licence le permet : **SUMM-RE** à examiner, licence
+     **non lue** (hébergé sur `huggingface.co`, refusé à la session de M) ; rien n'est présumé ; non intégré à la trousse
+     tant que sa licence n'est pas lue ;
+   - (iii) **corpus de la mesure Linux**, reconstruit sous Windows par le même script (`build_corpus.py` : mêmes phrases,
+     mêmes voix, même graine) ; la trousse compare son empreinte et sa durée à celles du corpus Linux ; plus 3 extraits
+     Common Voice FR (CC0), 30 s de silence et 30 s de bruit faible.
+   - Les enregistrements longs sont découpés **une fois** par la détection de parole Silero (réglages de `run_model.py`),
+     et le même découpage sert à tous les candidats (whisper.cpp et Vosk compris).
+2. **Mesures** :
+   - *qualité* : TEM avec la normalisation de `score.py` (vérifiée mot pour mot), par condition, par enregistrement et
+     global ; **intervalle à 95 %** par tirage avec remise (1 000 tirages) des extraits, ou de blocs de 50 mots pour un
+     long enregistrement ; substitutions, suppressions, insertions ; part des **nombres** et des **noms propres**
+     reconnus ; **mots inventés** sur 30 s de silence et 30 s de bruit ; sorties identiques ou non entre passages ;
+   - *durée* : chargement du modèle, facteur temps réel (calcul / audio), durée totale du processus ramenée à **1 h
+     d'audio** ;
+   - *mémoire* : pic de mémoire de travail et pic de mémoire engagée (privée) du processus du moteur, relevés par le
+     système ; mémoire physique minimale restée disponible sur le poste ;
+   - *processeur* : charge moyenne et pointe (fenêtres de 1 s), en pourcentage de tout le processeur ;
+   - *usage simultané* : sonde de réactivité (retard au réveil d'une attente de 50 ms, durée d'un petit calcul fixe :
+     médiane, 95e et 99e centiles, maximum) **au repos** puis **pendant** la transcription d'un sous-ensemble
+     (enregistrement long de synthèse + 5 min du premier enregistrement réel), avec plusieurs réglages : fils de la
+     passe A en priorité normale, mêmes fils en **priorité basse**, **2 fils en priorité basse**, tous les cœurs en
+     priorité normale (si plus de 4) ; plus un **relevé manuel** de 5 min du propriétaire (gêne notée de 0 à 3 :
+     saisie, fenêtres, navigateur, Project OS) ;
+   - *taille de l'installateur* : fichiers que le produit livrerait (modèle ; moteur de Windows), installés et compressés
+     LZMA preset 6 (même méthode que la mesure Linux) ; construction d'essai de l'installateur : non faite (permise hors
+     dépôt, à faire après le choix si utile) ;
+   - *fonctionnement sans téléchargement* : préparation en ligne une fois ; **mesure refusée tant que le réseau n'est
+     pas coupé** (contrôle par tentative de connexion de la trousse elle-même) ; relevé, toutes les 0,25 s, des sockets
+     TCP et UDP ouverts par chaque processus de moteur (tables du système, sans droits d'administrateur).
+3. **Configurations** : le poste **tel quel** (processeur, cœurs, AVX/AVX2/AVX-512, mémoire visible et installée,
+   disques, version de Windows, secteur ou batterie, mode d'alimentation, antivirus, carte graphique notée, machine
+   virtuelle ou non) ; **8 Go sans AVX-512** : processeur dépourvu d'AVX-512 (sinon autre poste, ou machine virtuelle au
+   processeur masqué, déclarée « moins représentative ») ; 8 Go réels ou « Mémoire maximale » de `msconfig` (appliquée
+   et annulée par le propriétaire ; mode d'emploi) ; **applications bureautiques ordinaires ouvertes** pendant la mesure
+   (déclaré par le propriétaire au lancement).
+4. **Répétitions** : au moins **deux passages** (médiane, minimum, maximum) ; chaque moteur dans un **processus
+   séparé** ; **processeur seul** (aucun GPU utilisé ; présence notée).
+5. **Sorties** : `travail/resultats/resultats-<configuration>-<date>.json` : chiffres et description du poste seulement ;
+   garde-fou qui refuse d'écrire si un passage de 4 mots d'une référence ou d'un texte produit s'y trouvait ; textes
+   produits et journaux restent dans `travail/` sur le poste (R-31).
+
+### Trousse de mesure Windows (point 3 c)
+
+`tests/fixtures/recordings/stt-eval/windows/` (fichiers attribués à `UC31.moteur-local`) : `LISEZMOI.md` (mode d'emploi
+pour une personne non spécialiste), `CONSIGNES-TRANSCRIPTION.md`, lanceurs `1-preparer.cmd`, `2-mesurer.cmd`,
+`3-essai-manuel.cmd` (fins de ligne CRLF, `.gitattributes`), `sources.json` (adresses officielles, SHA-256 relevés par
+M, licences déclarées), `requirements-windows.txt` (paquets figés par empreinte), `trousse/*.py`, `.gitignore` (rien de
+`travail/` ni des enregistrements n'entre dans le dépôt). `run_model.py` expose désormais le découpage par détection de
+parole (`vad_segments`) et n'exige plus `resource` (absent sous Windows) ; résultats Linux inchangés (même découpage,
+même ordre).
+
+- **Préparation** : Python 3.12.10 officiel (paquet NuGet, sans installation, SHA-256 vérifié par `Get-FileHash`),
+  paquets par `pip --require-hashes --no-deps --only-binary`, puis moteurs, modèles, voix : SHA-256 relevé par M, ou
+  SHA-1 publié par la source (whisper.cpp), ou, faute d'empreinte connue (modèles Vosk sur `alphacephei.com`),
+  empreinte relevée à la première préparation et **signalée** dans les résultats ; fichiers de licence trouvés dans
+  les archives copiés dans `travail/licences/`. Place disque : environ 8 Go ; téléchargement : environ 3,5 Go.
+- **Rien dans le système** : aucun droit d'administrateur, pas de cache pip, pas de registre ; suppression = effacer le
+  dossier. Avertissements SmartScreen, Contrôle intelligent des applications et antivirus **documentés, jamais
+  contournés** ; aucun certificat acheté.
+- **R-31** : enregistrements et textes restent sur le poste ; aucun texte transcrit dans la console ; journal de
+  whisper.cpp réduit à ses lignes techniques ; enregistrements désignés `enregistrement-1…` dans les résultats.
+
+### Essai de la trousse dans la session de M — **Linux, non Windows** (points 3 c et 3 d)
+
+Sert à valider la méthode et la trousse, **pas au choix**. Machine virtuelle Linux, 4 cœurs Xeon (AVX-512), processus
+de mesure placés dans un groupe de contrôle limité à **8 Go** (`memory.limit_in_bytes`) ; mode `--rapide` (un
+passage, sous-ensemble) ; réseau de la session actif (option d'essai `--reseau-autorise`, relevé « réseau non coupé »
+dans les résultats) ; enregistrement « réel » **simulé** (20 phrases du corpus lues par une voix de synthèse, 1,7 min).
+
+- **Préparation réelle** (`preparer.py`, sources officielles) : 10 fichiers téléchargés, **empreintes conformes** ;
+  `huggingface.co` et `alphacephei.com` refusés (403 de la politique réseau) : whisper.cpp turbo et Vosk non préparés,
+  les autres candidats prêts ; corpus de synthèse reconstruit.
+- **Mesure** (`mesurer.py`) : sonde au repos, passe A et trois réglages de passe B pour Canary et Parakeet (moteur réel) ;
+  **whisper.cpp v1.9.4 construit sans AVX-512** (`GGML_NATIVE=OFF`, `GGML_AVX512=OFF`) et exécuté avec le modèle
+  d'essai aléatoire du dépôt (`for-tests-ggml-tiny.bin`) : chaîne complète validée (lots, lecture des textes, temps,
+  jeu d'instructions relevé `AVX2 = 1 …`), **qualité sans signification (TEM 100 %)** ; Vosk : bibliothèque Linux
+  officielle 0.3.45 chargée, modèle absent : échec **consigné** (code de sortie, extraits sans texte), la mesure
+  continue. Tailles, qualité et résultats écrits ; garde-fou R-31 passé ; aucun texte dans la console.
+- Chiffres de l'essai (Linux, sous-ensemble de 6,5 min, un passage) : Canary facteur temps réel 0,102, mémoire max
+  785 Mo, TEM enregistrement simulé 2,7 % [1,2 ; 4,1] ; Parakeet 0,082, 1 252 Mo, 1,9 % [0,8 ; 3,0] ; aucune connexion
+  réseau ouverte par les moteurs ; sonde au repos : retard au réveil p99 0,27 ms ; pendant Parakeet 4 fils priorité
+  normale : p99 6,2 ms, en priorité basse : 3,1 ms. Tailles recalculées par la trousse : Canary modèle 207 Mo installés
+  / 139 Mo compressés, Parakeet 671 / 452 Mo, moteur sherpa-onnx Windows 24,1 / 6,3 Mo, moteur whisper.cpp 10,7 / 1,5 Mo,
+  moteur Vosk 54,7 / 8,2 Mo (avec la détection de parole).
+- Constats utiles pour la mesure Windows : la synthèse Piper (VITS) **n'est pas déterministe** : le corpus reconstruit
+  diffère octet pour octet du corpus Linux (écart de durée 2,9 s sur 1 405 s) ; la comparaison avec la mesure Linux est
+  donc statistique, pas identique. Sous Linux, la mémoire disponible relevée ignore la limite du groupe de contrôle.
+- **Non essayé sous Windows** (aucun poste) : lanceurs `.cmd` (téléchargement de Python par `curl.exe`, `Get-FileHash`,
+  `tar.exe`, `pip`), relevés propres à Windows (`GetProcessMemoryInfo`, `GetProcessTimes`, tables TCP/UDP,
+  `IsProcessorFeaturePresent`, commandes CIM, `powercfg`), priorité `BELOW_NORMAL`, chargement de `libvosk.dll`,
+  `whisper-cli.exe` et ses DLL, chemins accentués, SmartScreen et Contrôle intelligent des applications ; whisper.cpp et
+  Vosk avec leurs vrais modèles (hôtes fermés).
 
 ## Journal
 
@@ -1096,7 +1256,7 @@ de licence à faire). (Les précisions d'accès de `recordings.*` et `providers.
   catégorie de `src/core/contracts/sensitive-operations.ts` (table typée sur toute la liste : une catégorie ajoutée sans
   correspondance fait échouer la compilation ; identifiants et libellés non recopiés) ; `sensitiveOperationsOf` rend les
   catégories présentes. **Test d'équivalence** : l'implémentation d'avant l'adoption, figée dans le test, et la nouvelle
-  donnent le même verdict sur 21 504 combinaisons (`tests/unit/connectors-policy.test.ts`). Le chevauchement CH-39 peut
+  donnent le même verdict sur 16 128 combinaisons (chiffre corrigé, M3-M-9 ; « 21 504 » était faux) (`tests/unit/connectors-policy.test.ts`). Le chevauchement CH-39 peut
   être levé à l'intégration. Aucun changement de la constante demandé.
 - **Point 6 — points d'information des revues** :
   - M2R4-M-3 **traité** : le repère d'un envoi doit être un accord « accordé » de la réunion (test) ;
@@ -1130,7 +1290,7 @@ de licence à faire). (Les précisions d'accès de `recordings.*` et `providers.
 --chantier M` : bloquants 0, à examiner 0, informations 0 ; « Verdict : vérification incomplète » (chantiers sans base
 commune avec l'assemblage dans cette copie, comme aux passages précédents).
 
-### 2026-09-29T11:45Z — pré-câblages P3-3 et P3-2 reçus
+### 2026-09-29T10:49Z — pré-câblages P3-3 et P3-2 reçus (heure corrigée d'après le commit `e1ca0d6`, M3-M-4)
 - **LIV-20260929-0850-M reçu** (P3-3 intégré : micro armé par `recordings`, écriture en flux, transport des morceaux,
   panneau dans l'écran de réunion ; points 1 et 2 débloqués) et **LIV-20260929-1031-M reçu** (P3-2 revu et corrigé :
   `runServiceOperation`, décision à blanc ; point 7 débloqué). Fusion de `origin/claude/cool-curie-c6snmd`.
@@ -1159,7 +1319,7 @@ commune avec l'assemblage dans cette copie, comme aux passages précédents).
   - démarrage seulement avec l'accord d'enregistrement en vigueur ; micro **armé pour cette capture** (`ctx.media`,
     60 s renouvelées à chaque morceau), désarmé à la pause, à l'arrêt, à l'abandon, à tout refus ;
   - morceaux (1 Mio au plus) dans l'ordre strict (`seq`, renvoi ignoré, trou refusé), écrits en flux et synchronisés
-    (`createAppendWriter`) ; taille totale bornée (500 Mo) et durée active bornée (4 h), affichées ;
+    (`createAppendWriter`) ; taille totale bornée (500 Mo) et durée active bornée (4 h), affichées pendant la capture (depuis la relance du moment C, M3-M-7 ; elles ne l'étaient pas avant) ;
   - accord relu à chaque morceau, à la reprise et à l'arrêt : retiré → capture arrêtée, rien conservé ;
   - arrêt : fichier publié sans jamais remplacer, enregistrement créé (même accord de départ) ; abandon : partiel retiré ;
   - interruption (fermeture, arrêt brutal) : à la réouverture la capture est « interrompue » ; la partie synchronisée
@@ -1194,7 +1354,7 @@ parcours de M réussissent. `npm run licenses` → code 0 (aucune dépendance aj
 
 **Questions** : M-6, M-7 (`en attente d'une réponse`).
 
-### 2026-09-29T13:45Z — réponse M-6 et complément au point 7
+### 2026-09-29T11:42Z — réponse M-6 et complément au point 7 (heure corrigée d'après le commit `aef8c42`, M3-M-4)
 - **LIV-20260929-1135-M reçu**. Fusion de `origin/claude/cool-curie-c6snmd` (`1637dce`). M-6 répondue
   (REP-20260929-1050-M-6 : précision transmise à K, libellés du journal ajoutés, rapport R-34 présenté au propriétaire ;
   choix du modèle et ouverture des hôtes à lui ; aucune intégration à l'installateur d'ici là).
@@ -1210,3 +1370,74 @@ parcours de M réussissent. `npm run licenses` → code 0 (aucune dépendance aj
 - **Vérifié** (Linux, base `1637dce`) : `npm run verify` → code 1 : **1 656 tests réussis**, 7 ignorés ; e2e **66
   réussis, 1 échoué** : `tests/e2e/meetings.spec.ts:53` (coordination), toujours la mention retirée par le panneau
   (demande M-7, en attente). `npm run licenses` → code 0.
+
+### 2026-09-29T12:10Z — précision R-34 : évaluation Windows
+- **LIV-20260929-1205-M reçu**. Fusion de `origin/claude/cool-curie-c6snmd` (`f18a215`). Décision en vigueur :
+  REP-20260929-1200-R-34 (poste Windows bureautique courant sans GPU dédié ; aucun choix sur les mesures Linux ;
+  évaluation complétée sous Windows ; Canary, Parakeet, whisper.cpp, Vosk ; 8 Go et sans AVX-512).
+- `tests/fixtures/recordings/stt-eval/__pycache__/` retiré du dépôt (fichiers compilés versionnés par erreur) ;
+  `.gitignore` local ajouté.
+- Fait : licences et intégration des quatre candidats lues à la source (point 3 a) ; protocole unique (3 b) ; trousse
+  de mesure Windows `tests/fixtures/recordings/stt-eval/windows/` (3 c), essayée dans la session (Linux, 8 Go) ;
+  préliminaire Linux (3 d) : whisper.cpp construit sans AVX-512, non mesuré faute de modèle, Vosk non mesuré ; demande
+  **M-8** (3 e). Aucune intégration à l'installateur (`package.json`, `electron-builder.yml`, `DEPENDENCIES.md`
+  inchangés) ; aucun modèle, binaire ni audio dans le dépôt.
+- **Vérifié** (Linux, base `f18a215`, commit `f61ac10`) : `npm run verify` → code 1 : **1 668 tests réussis**, 7
+  ignorés ; contrôle des chevauchements : aucun ; e2e **66 réussis, 1 échoué** : `tests/e2e/meetings.spec.ts:53`
+  (coordination), toujours la mention retirée par le panneau d'enregistrement (M-7, en attente). `npm run licenses` →
+  code 0.
+- Reste : mesure Windows par le propriétaire (M-8), puis section « Évaluation Windows — pour le propriétaire »
+  (tableau, limites, recommandation étiquetée « proposition de M ») ; licences des modèles NVIDIA, GGML et Vosk à lire
+  quand les hôtes seront ouverts.
+
+**Questions** : M-7, M-8 (`en attente d'une réponse`).
+
+### 2026-09-29T12:57Z — relance de la mission 3 (moment C)
+- **LIV-20260929-1305-M reçu** (heure réelle lue par `date -u`). Fusion de `origin/claude/cool-curie-c6snmd` (`d1f6784`) ;
+  revue `docs/chantiers/controle/revues/2026-09-29-moment-C-mission3-M.md` lue. M-7 répondue (REP-20260929-1255-M-7).
+
+## Relance de la mission 3 (LIV-20260929-1305-M) — compte rendu
+
+**UC** : UC-30, UC-31 (capture ; R-31), point 7 (D3-3). Base : `d1f6784`.
+
+- **M3-M-1 (R-31)** : `recordConsent` avec un refus ou un retrait termine aussitôt toutes les captures ouvertes de la
+  réunion (en cours, en pause, interrompues) : micro désarmé, partiel retiré, statut `discarded`, trace (file de la
+  capture respectée). À l'ouverture de l'espace, une capture restée ouverte ou interrompue dont l'accord de départ n'est
+  plus en vigueur perd son partiel (trace `discarded`, note « retirée à l'ouverture ») ; les autres deviennent
+  « interrompues » (trace `interrupted`). Nouveau champ `CaptureSummary.keepable` (accord de départ en vigueur et partie
+  non vide) : le panneau ne propose « Conserver la partie enregistrée » que dans ce cas ; sinon il dit pourquoi.
+- **M3-M-2** : `appendCapture` arme (renouvelle) le micro **avant** d'écrire : un refus d'armement ne laisse aucun octet
+  écrit ; le renvoi du même morceau l'écrit une seule fois (test).
+- **M3-M-3** : tests ajoutés dans `tests/integration/recordings.test.ts` (9) : retrait ou refus pendant une pause (E1),
+  capture interrompue puis retrait et pause-retrait-fermeture-réouverture (E2), purge à l'ouverture, accord remplacé
+  pendant la session (« Conserver » refusé et non proposé), reprise et arrêt refusés quand l'accord a changé (E4), durée
+  maximale de 4 h et morceaux vide ou de plus de 1 Mio (E7), trace `interrupted` et armement laissé par une session
+  précédente (retiré à l'ouverture ; `index.ts` transmet l'accès au micro au service d'ouverture), refus d'armement.
+  **Mutations rejouées** (mêmes que le relecteur, plus les nouvelles gardes) : M2, M3b (les deux contrôles), M9, M11,
+  M22, M24, et retrait de la fin des captures au retrait, écriture avant armement, contrôle de signature, partiel vide,
+  purge à l'ouverture : **toutes détectées** (`recordings.test.ts`, 56 tests).
+- **M3-M-4** : horodatages corrigés d'après git (M-6 : 10:37Z, `10313d8` ; entrée des pré-câblages : 10:49Z, `e1ca0d6` ;
+  M-7 : 11:01Z, `4b37c2e` ; entrée de la réponse M-6 : 11:42Z, `aef8c42` ; M-8 : 12:32Z, `8e32c3f`). Les heures du journal
+  sont désormais lues par `date -u`.
+- **M3-M-5** : signature contrôlée au morceau 0 (en-tête EBML pour WebM, `OggS` pour Ogg ; refus sans écriture) ;
+  conserver un partiel vide est refusé (« Aucun son ») et non proposé ; le repli de `stopCapture` est tracé
+  (`discarded`).
+- **M3-M-6** : le panneau demande les dernières données de l'enregistreur (`requestData()`), attend leur envoi, puis met
+  en pause : plus de morceau livré après la pause.
+- **M3-M-7** : textes de `RecordingsPage.tsx` corrigés (la capture se fait depuis la réunion) ; bornes (500 Mo, 4 h)
+  affichées pendant la capture ; commentaire du hachage du jeton replacé au-dessus de `tokenHash`.
+- **M3-M-9** : « 16 128 combinaisons » (et non 21 504) corrigé dans la fiche.
+- **Point 7, décision réelle de K** : tests ajoutés sans simulation (`connectors-access.test.ts`,
+  `providers-access.test.ts`) : en mode équipe, un compte autorisé à appliquer une synchronisation mais sans droit
+  d'écrire les objets voit chaque ligne refusée à l'analyse (« Écriture refusée pour le compte « Cap » … ») et rien
+  n'est écrit ; un compte en écriture applique. Un compte autorisé à lancer l'assistant sans droit de proposer voit ses
+  propositions refusées et signalées, rien créé ; un compte autorisé à proposer sur le type « action » les obtient.
+- Fichiers : `src/backend/modules/recordings/{service,index}.ts`, `src/core/contracts/api/recordings.ts`
+  (`keepable`), `src/renderer/features/recordings/{MeetingRecordingPanel,RecordingsPage}.tsx`,
+  `tests/integration/{recordings,connectors-access,providers-access}.test.ts`, fiche.
+- Limites : micro réel et Windows non vérifiés ; le correctif M3-M-6 n'a pas de parcours e2e propre (le parcours de
+  capture existant passe) ; EC-52 : en attente de la demande de K.
+
+- **Vérifié** (Linux, base `d1f6784`, commit `5b91c5f`) : `npm run verify` → **code 0** : frontières conformes ; aucun
+  chevauchement ; **1 726 tests réussis**, 7 ignorés ; e2e **68 réussis**. `npm run licenses` → code 0.
+- Questions : M-8 (`en attente d'une réponse`).
