@@ -233,3 +233,21 @@ describe('planificateur réel', () => {
     expect((await runs())[0]).toMatchObject({ trigger: 'schedule', outcome: 'completed' });
   });
 });
+
+describe('dialogue du système hors action d’une personne (REP-20260929-0905-N-7, point 4 ; ADRN8-14)', () => {
+  it('files.choose refusé dans une exécution planifiée, refus tracé, aucun dialogue ; accepté dans une exécution lancée à la main', async () => {
+    let dialogs = 0;
+    app.registerHandlers({ 'shell.chooseFile': () => ((dialogs += 1), null) }, { override: true });
+    const r = await install([scheduleGrant(30), { permission: 'files.choose', scope: WS }], ['schedule', 'files.choose']);
+    let reply: unknown = null;
+    host.program = async (ctx) => (reply = await ctx.call('files.choose', {}));
+    await runScheduledTick(app, plus(r.extension.grants.find((g) => g.permission === 'schedule')!.grantedAt, 30));
+    expect(reply).toMatchObject({ ok: false, error: { code: 'trigger', message: expect.stringContaining('exécution planifiée') } });
+    expect(dialogs).toBe(0);
+    const act = await app.call('extensions.activity', { id: ID });
+    expect(act.calls.find((c) => c.capability === 'files.choose')).toMatchObject({ allowed: false, code: 'trigger' });
+    await app.call('extensions.run', { id: ID });
+    expect(reply).toMatchObject({ ok: true, data: { chosen: false } });
+    expect(dialogs).toBe(1);
+  });
+});
