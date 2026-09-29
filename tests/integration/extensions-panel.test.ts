@@ -89,6 +89,9 @@ describe('accord et cycle de vie (ADRN8-1)', () => {
     const data = JSON.parse(ev!.data) as Record<string, unknown>;
     expect(data).toMatchObject({ elements: expect.any(Number), bytes: expect.any(Number), sha256: expect.stringMatching(/^[0-9a-f]{64}$/) });
     expect(ev!.data).not.toContain('Deux actions ouvertes');
+    // Déclencheur de l'événement lu dans la colonne de l'exécution (M3-N-6).
+    const done = app.currentSession!.db.get<{ data: string }>("SELECT data FROM events WHERE action = 'extensions.run_completed'");
+    expect(JSON.parse(done!.data)).toMatchObject({ runId: r.run.id, trigger: 'panel' });
     // Jamais en base.
     const dump = app.currentSession!.db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").map((t) => t.name);
     for (const t of dump) expect(JSON.stringify(app.currentSession!.db.all(`SELECT * FROM "${t}"`)), t).not.toContain('Deux actions ouvertes');
@@ -175,6 +178,26 @@ describe('schéma fermé (T1, T4, T5) et liens (T2, T3)', () => {
     expect((await only()).description).toEqual({ blocks: [{ kind: 'link', itemId: a1, caption: 'Voir' }] });
     await app.call('extensions.revoke', { id: ID, grantId: r.extension.grants.find((g) => g.permission === 'data.read')!.id, reason: 'essai' });
     expect((await only()).description).toBeNull();
+  });
+
+  it('M3-N-7 : lien vers un objet supprimé refusé comme absent ; description écartée à la lecture : l’écart est affiché', async () => {
+    await install([{ permission: 'ui.panel', scope: WS }, { permission: 'data.read', scope: WS }]);
+    const gone = (await app.call('items.create', { projectId: p1, typeKey: 'action', title: 'Supprimée' })).id;
+    await app.call('items.delete', { id: gone, rev: 1 });
+    const out: Reply[] = [];
+    host.program = async (ctx) => {
+      for (const d of [{ blocks: [{ kind: 'link', itemId: gone }] }, { blocks: [{ kind: 'link', itemId: 'absent' }] }, { blocks: [{ kind: 'link', itemId: a1 }] }]) out.push((await ctx.call('ui.render', d)) as Reply);
+      return null;
+    };
+    await show();
+    expect(out[0]).toMatchObject({ ok: false, error: { code: 'unavailable' } });
+    expect(out[0]).toEqual(out[1]);
+    expect((await only()).description).toEqual({ blocks: [{ kind: 'link', itemId: a1 }] });
+    // L'objet lié est supprimé après la publication : la description est écartée à la lecture, et c'est dit.
+    await app.call('items.delete', { id: a1, rev: 1 });
+    const after = await only();
+    expect(after.description).toBeNull();
+    expect(after.lastIssue).toEqual({ outcome: 'completed', message: expect.stringContaining('n’est plus valable') });
   });
 
   it('panneau de projet : liens limités à ce projet ; accord « projet » : seulement l’écran de ce projet', async () => {

@@ -215,3 +215,10 @@ export const NETWORK_TIMEOUT_MS = 8_000;
 
 /** Taille maximale du fichier de code d'une extension. */
 export const EXTENSION_CODE_MAX_BYTES = 1024 * 1024;
+
+/**
+ * Avertissement EC-53 (proposition de texte, choix réversible de la coordination sous D-08) : « Appliquer sans
+ * confirmation » pour une extension qui demande aussi le réseau.
+ */
+export const APPLY_NETWORK_WARNING =
+  'Cette extension demande aussi l’accès au réseau : si « Appliquer sans confirmation » lui est accordé, tout ce qu’elle reçoit du réseau, y compris la réponse d’un assistant (IA), pourra être appliqué sans confirmation d’une personne.';
