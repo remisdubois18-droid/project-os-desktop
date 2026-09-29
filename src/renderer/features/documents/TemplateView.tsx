@@ -496,7 +496,7 @@ export function TemplateView({ templateId, onCopied }: { templateId: string; onC
         )}
         {activeItems && (
           <div className="documents-note documents-active" role="alert" data-import-active="true">
-            <strong>Contenu actif détecté dans ce fichier.</strong> L’application ne l’exécute jamais, mais le traitement de texte pourrait le faire
+            <strong>Contenu actif détecté dans ce fichier.</strong> L’application ne l’exécute jamais, mais le logiciel qui ouvre les documents produits pourrait le faire
             à l’ouverture des documents produits :
             <ul>
               {activeItems.map((a) => (
