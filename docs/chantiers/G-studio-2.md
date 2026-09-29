@@ -29,8 +29,8 @@
 
 ## Mission 2 (UC-13, EC-39) — packs autonomes de workflows, de formulaires et de modèles — prévue, non lancée
 
-Moment A du 2026-09-29 : `docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md` (§7 et D3-8 ; version 1
-soumise à la revue indépendante). Attribution demandée par le propriétaire le 2026-09-29 (décision R-32). **Rien n'est
+Moment A du 2026-09-29 : `docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md` (§7 et D3-8 ; version 2.1 après la revue
+indépendante et la vérification de levée). Attribution demandée par le propriétaire le 2026-09-29 (décision R-32). **Rien n'est
 à faire avant la livraison du lancement** (accord du propriétaire, revue levée, pré-câblage P3-8 intégré).
 
 - Décision confirmée : R-15 (packs créés, versionnés et partagés par les utilisateurs, sans appartenance
@@ -38,6 +38,10 @@ soumise à la revue indépendante). Attribution demandée par le propriétaire l
 - Contenu, critères et hors mission : document du moment A, §7.
 - Module neuf `packs`, pré-câblé vide par la coordination (P3-8) ; aucun fichier du Studio transféré : les
   emplacements d'insertion du Studio sont pré-câblés par la coordination.
+- **Modèles documentaires : références seulement** (option (a), revue A3-GP-1 ; A3L-1) : empreinte de la version du
+  modèle lue par `documents.*` (lecture seule), nom et format indicatifs ; modèle absent signalé, modèles de même nom
+  proposés au choix de l'utilisateur ; aucun fichier de modèle transporté ni créé ; le transport reste l'extension
+  déclarative de N (demande au moment B). Réutilisations imposées et contrat du brouillon : D3-8.
 
 ## Fichiers attribués (mission 2 ; seuls modifiables après le lancement)
 

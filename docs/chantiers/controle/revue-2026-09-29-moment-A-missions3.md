@@ -1,8 +1,8 @@
 # Moment A des missions suivantes — K, L, M, N (missions 3) et G (mission 2, EC-39) — 2026-09-29
 
-**Version 2 — corrigée après la revue indépendante du moment A**, soumise à la vérification de levée (P-5) ; D3-7 et §9
-mis à jour le 2026-09-29 après les décisions du propriétaire R-33 (lancement conditionnel) et R-34 (transcription
-locale dans l'installateur final)
+**Version 2.1 — corrigée après la revue indépendante du moment A et sa vérification de levée** (P-5 : « aucun
+chevauchement trouvé » ; réserves A3L-* traitées, §12) ; D3-7 et §9 mis à jour le 2026-09-29 après les décisions du
+propriétaire R-33 (lancement conditionnel) et R-34 (transcription locale dans l'installateur final)
 (`PROCEDURE.md`, P-2, P-7). Aucune mission n'est lancée par ce document : le lancement attend (1) la vérification
 indépendante de cette version, (2) les pré-câblages nommés ci-dessous pour les parties qui en dépendent, (3) **l'accord
 du propriétaire** (décision R-32 du 2026-09-29 : « Prépare les missions suivantes » ; aucune diffusion, aucun
@@ -11,12 +11,17 @@ déploiement payant).
 ## Revues
 
 - `revues/2026-09-29-moment-A-missions3.md` : revue indépendante de la version 1 (constats A3-*), verdict
-  « chevauchement à résoudre » **limité à une partie de G** (modèles documentaires d'un pack, A3-GP-1), sept constats
-  majeurs (dépendances à écrire dans les pré-câblages), douze mineurs, trois informations. Contrôle automatique :
+  « chevauchement à résoudre » **limité à une partie de G** (modèles documentaires d'un pack, A3-GP-1) : un constat
+  bloquant (partie), six majeurs (dépendances à écrire dans les pré-câblages), quinze mineurs, trois informations
+  (compte corrigé, A3L-10). Contrôle automatique :
   « aucun chevauchement trouvé » (statique, complet, et par chantier G, K, L, M, N) ; aucune branche en avance sur
   l'assemblage.
 - `revues/2026-09-29-missions3-brouillon-v1.md` : la version 1 relue, publiée telle quelle.
-- Chaque constat est traité dans le texte ci-dessous ; tableau de correspondance au §11.
+- `revues/2026-09-29-moment-A-missions3-levee.md` : vérification de levée de la version 2 (P-5) : verdict **« aucun
+  chevauchement trouvé »** ; A3-GP-1 levé sur le fond ; réserves A3L-1 à A3L-13 (trois majeures, à écrire avant le
+  lancement des parties concernées, qui attendaient déjà P3-1 ou P3-8) ; parties libres : L points 1, 2, 3, 5 ; M points
+  3, 4, 6 ; N points 1, 3 et ADR du point 2 ; G (workflows et formulaires) après P3-8.
+- Chaque constat est traité dans le texte ci-dessous ; tableaux de correspondance aux §11 (A3-*) et §12 (A3L-*).
 
 Base : assemblage `968023d`. Missions 2 de K, L, M, N closes le 2026-09-29 (R-32, périmètre des missions seulement : ni
 validation finale des chantiers, ni validation des 42 cas d'usage). Limites et suites de départ :
@@ -48,6 +53,15 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
   dans des tables **déclarées non répliquées** (D3-2) ; restaurées sur un autre poste, leurs lignes d'un autre nœud
   sont inertes. En mode individuel ou avant l'inscription : aucun nœud, comportement actuel (accords au niveau de
   l'espace, D2-9).
+  - **Lecture du nœud par les autres modules (A3L-3)** : le coffre est propre à chaque module ; K expose une méthode de
+    lecture `sync.*` (nom fixé par K) qui rend l'identifiant de nœud de ce poste et l'état d'inscription ; N et les
+    tables propres au poste l'obtiennent par le dispatcher (`ctx.app.call`), jamais en lisant le coffre de `sync`.
+  - **Le nœud dans l'espace (A3L-2)** : l'identifiant de nœud figure normalement dans les horodatages et dans les lignes
+    propres au poste ; ce qui est exigé, c'est que le nœud **de ce poste** ne soit lu que dans le coffre, jamais déduit
+    de l'espace ni d'une sauvegarde.
+  - **Coffre illisible après l'inscription (A3L-4)** : à écrire dans l'ADR de K avec N ; proposition : le poste est
+    traité comme non inscrit (file d'envoi conservée, non envoyée ; réinscription guidée) ; les accords propres au poste
+    ne s'appliquent plus, **sans repli silencieux** sur l'accord de l'espace (l'extension redemande l'accord).
 - **D3-2 — Contrat de capture des opérations (réponse K-9, ADR-0012 ; A3-K-1, A3-K-3)** : pré-câblé par la coordination
   **avant** le lancement de K, avec sa propre revue indépendante, dans `src/backend/workspace/session.ts`,
   `src/backend/modules/types.ts`, `src/backend/api/dispatcher.ts` **et les services du noyau**
@@ -62,9 +76,13 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
   - **rejeu sous le compte auteur** : exécution de l'appel et écriture de l'historique au nom de ce compte, réservées au
     module `sync` (jamais offertes à l'interface) ;
   - **identifiants imposés** jusqu'aux services du noyau (création), dans l'ordre de création, appels imbriqués compris ;
-    acceptés seulement d'un rejeu (sur le point **et** sur chaque poste), jamais d'un appel de l'interface ;
+    acceptés seulement d'un rejeu par le module `sync` (sur le point **et** sur chaque poste), jamais d'un appel de
+    l'interface ;
   - **appels imbriqués** (`ctx.app.call`) : non captés séparément ; ils sont rejoués par l'appel de premier niveau
-    (la revue du pré-câblage vérifie ce choix).
+    (la revue du pré-câblage vérifie ce choix) ;
+  - **méthodes non captées** déclarées (A3L-8) : méthodes du poste (`shell.*`, `workspace.*`, `profile.*`, coffre),
+    méthodes à paramètres binaires ou à chemins locaux (morceaux d'audio de la capture, fichiers choisis) : jamais
+    captées ni rejouées ; le fichier qui en résulte suivra la synchronisation des fichiers (C5).
 
   Aucune capture n'est implémentée par K avant ce pré-câblage (réponse K-9).
 - **D3-3 — Écritures des services contrôlées objet par objet (EC-44, K-5 ; A3-M-1)** : crochet d'autorisation dans la
@@ -72,7 +90,9 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
   import, extension, assistant) : **pré-câblage de la coordination**, décision d'accès **écrite par K**
   (`src/core/access/**`). Un refus par objet est **présenté à l'analyse** (connecteurs, import), jamais une annulation
   surprise au milieu d'une application ; adaptation des connecteurs et de l'assistant par M (mission 3, point 7), de
-  l'import par la coordination. Même revue que D3-2.
+  l'import par la coordination. Le pré-câblage fournit une **décision simulable** pour les tests (A3L-9) : M prouve le
+  refus par objet avec elle, puis rejoue son test avec la décision réelle de K après l'intégration du point 4 de K.
+  Même revue que D3-2.
 - **D3-4 — Liste commune des opérations sensibles (EC-47, RC-04 ; A3-M-5)** : une constante unique, contrat partagé
   tenu par la coordination (`src/core/contracts/sensitive-operations.ts`) : **identifiants et libellés des catégories**
   (RC-04 et catégories actuelles des connecteurs), chaque consommateur gardant sa correspondance vers ses opérations.
@@ -83,9 +103,10 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
   (a) calcul de la table d'une vue (colonnes et lignes **telles qu'affichées**, colonnes calculées des modules
   comprises, avec les options de l'écran : filtre des terminés, tri, recherche), fonction pure du noyau
   `src/core/domain/**` ; (b) `src/renderer/features/projects/views/ListView.tsx` **consomme** cette fonction (un seul
-  calcul, A3-L-2) ; (c) entrée « Exporter » dans les écrans des vues, qui appelle la méthode de L. L écrit la méthode
-  d'API `documents.exportView` (contrat de L, `src/core/contracts/api/documents.ts` ; paramètres et nom confirmés au
-  pré-câblage) et les écrivains `.xlsx` (primitives de `TECH.xlsx-ecriture` de M en lecture seule), `.ods` et `.csv`
+  calcul, A3-L-2) ; (c) **point d'extension des actions d'une vue** (`src/renderer/features/types.ts`,
+  `registry.ts`, affiché dans les écrans des vues) que L remplit avec son action « Exporter » (A3L-7 : la coordination
+  n'écrit pas dans le contrat de L). L écrit la méthode d'API `documents.exportView` (contrat de L,
+  `src/core/contracts/api/documents.ts`) et les écrivains `.xlsx` (primitives de `TECH.xlsx-ecriture` de M en lecture seule), `.ods` et `.csv`
   (**à écrire** sur l'écrivain commun `src/core/domain/csv.ts` : aucun export de vue n'existe aujourd'hui, A3-L-3).
   Portée : les **vues de la méthode** ; les registres propres des modules (risques, budget) sont hors mission.
   Précision d'accès demandée à K (A3-G-1).
@@ -139,8 +160,13 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
     des formulaires (aujourd'hui privés dans `method-validation.ts`), il les **demande** : la coordination les exporte
     (aucune seconde validation).
   - **Modèles documentaires (A3-GP-1, levée de la partie bloquée)** : **option (a)** retenue. Un pack de G ne contient
-    que des **références** de modèles (clé du modèle dans la bibliothèque générique de l'espace et empreinte) ; à
-    l'insertion, un modèle absent de la bibliothèque est **signalé**, jamais créé par G. Le **transport des fichiers**
+    que des **références** de modèles ; à l'insertion, un modèle absent de la bibliothèque est **signalé**, jamais créé
+    par G. **Forme de la référence (A3L-1)** : un modèle de la bibliothèque générique n'a pas de clé portable ; la
+    référence est l'**empreinte de la version du modèle** (`TemplateVersion.sha256`, lue par l'API de L en lecture
+    seule), avec nom et format indicatifs ; correspondance exacte par empreinte, sinon « modèle absent » avec les modèles
+    de même nom **proposés au choix** de l'utilisateur, jamais une association automatique. L'ADR de G établit par un
+    test si l'empreinte survit à l'aller-retour export → extension → import (le retrait des métadonnées peut la changer) ;
+    sinon, une clé portable est **demandée à L** (moment B), jamais un index propre à G. Le **transport des fichiers**
     reste l'extension déclarative de N (qui installe déjà des modèles par `documents.importTemplate`) ; qu'une extension
     transporte aussi un pack de G est une **demande à N au moment B**, hors mission. Le champ `dependencies` du pack de
     méthode (`src/core/studio/pack.ts`, coordination) reste réservé et refusé : il n'est **pas** un troisième chemin ;
@@ -151,6 +177,10 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
     (`project-os/method-pack`). Tables du module `packs` : contenu de l'espace, **répliquées** une fois D3-2 en place ;
     libellés du journal demandés à la coordination. `resolveAccessTarget` du module `packs` écrit par G ; précisions
     d'accès demandées à K (A3-G-1).
+  - **Remappage des clés** (A3L-12) : aucune aide du Studio ne remappe les clés citées par les formules et les
+    conditions d'un élément inséré ; G l'écrit dans `src/core/packs/**` en s'appuyant sur `formulaInputs`
+    (`src/core/studio/expression-editing.ts`) pour lister les champs cités, et le décrit dans son ADR ; toute aide
+    réutilisable par le Studio est ensuite proposée à la coordination.
 - **D3-9 — Ordre et dépendances (A3-N-1)** :
   - **sans pré-câblage** : L points 1, 2, 3, 5 ; M point 3 (évaluation du moteur local) et points 4, 6 ; N points 1, 3
     et l'ADR de `ui.panel` (point 2) ;
@@ -174,7 +204,9 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
      persistante, reprise après coupure ; méthodes du poste et tables propres au poste jamais captées ; `SyncOperation`
      aligné sur le type unique (A3-K-3).
   2. **Inscription d'un poste au point** (D3-1) : identifiant de nœud attribué par le point, gardé dans le coffre du
-     poste ; jeton par compte émis par le point après le premier administrateur ; **révocation d'un jeton**.
+     poste ; méthode de lecture `sync.*` du nœud de ce poste et de l'état d'inscription pour les autres modules
+     (A3L-3) ; comportement si le coffre devient illisible (A3L-4, ADR avec N) ; jeton par compte émis par le point après
+     le premier administrateur ; **révocation d'un jeton**.
   3. **Réplication des entités du noyau d'abord** (projets, objets, liens, propositions, phases et jalons, références
      de projet, méthodes publiées) : envoi, réception, **rejeu par le dispatcher sous le compte auteur** (mêmes contrôles
      d'accès et conditions de workflow), revalidation par l'autorité ; opération refusée conservée et présentée, jamais
@@ -190,15 +222,16 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
      écrite** (non essayé sous macOS ; R2-K-3, M2R7-K-2) ; jeton émis par le premier compte d'équipe encore valable au
      retour au mode individuel (**M2R4-M-6, attribué à K**) : corrigé ou écrit comme limite ; `[0]` sous TLS
      (M2R7-K-1) : refusé ou écrit comme « toutes les interfaces » (au choix de K, dit dans la fiche) ; ligne M2R2-K-4
-     sortie des points ouverts (M2R7-K-2).
+     sortie des points ouverts (M2R7-K-2) ; limites rappelées (A3L-11) : un compte limité à une réunion transcrit mais
+     n'extrait pas les actions (M2R3-K-1) ; compte choisi sur le poste sans authentification (ADR-K1).
   6. **Précisions d'accès** (A3-G-1) des méthodes neuves des autres chantiers, après leur intégration.
 - **Hors mission** : C4 (conflits présentés, créations concurrentes, références hors ligne, ADR-0013), C5 (fichiers),
   promotion (C7), hébergements (C6), chiffrement de la copie locale (ADR-0014), entrée de lancement empaquetée du point
   (demandée à la coordination quand C3 fonctionne).
 - **Critères** : deux instances de l'application et un point en test automatisé : modifications croisées, coupure
   réseau, reprise, droit retiré pendant un travail hors ligne (opérations refusées, conservées, présentées) ; espace
-  individuel strictement inchangé ; jeton et identifiant de nœud jamais dans l'espace, l'historique, la sauvegarde ni
-  l'export ; état « testé sur serveur simulé » seulement quand la réplication est exercée par un test ;
+  individuel strictement inchangé ; jeton jamais dans l'espace, l'historique, la sauvegarde ni l'export ; le nœud de
+  ce poste lu seulement dans le coffre, jamais déduit de l'espace ni d'une sauvegarde (A3L-2) ; état « testé sur serveur simulé » seulement quand la réplication est exercée par un test ;
   `npm run verify` ; `npm run licenses` si une dépendance est envisagée. « Vérifié » (deux PC Windows) seulement après
   recette (EC-01).
 - **Fichiers attribués** : ceux des missions 1 et 2 (fiche K, section « Fichiers attribués »).
@@ -221,10 +254,13 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
      format produit par la génération proposé par L en ADR (choix réversible de la coordination au moment C), sans
      retirer de fonction à l'utilisateur.
   4. **Export des vues de la méthode** en `.xlsx`, `.ods`, `.csv` par `documents.exportView` sur la table de D3-5 ;
-     injection de formules neutralisée ; entrée « Exporter » pré-câblée par la coordination (P3-4).
+     injection de formules neutralisée ; action « Exporter » de L dans le point d'extension des actions d'une vue
+     pré-câblé par la coordination (P3-4, A3L-7).
   5. **Conception de la conversion facultative** (FMT-4 PDF, FMT-5 binaires anciens `.doc`, `.dot`, `.xls`, `.xlt`,
      `.xlsb`, `.ppt`, `.pot`, `.pps`) : ADR seulement (convertisseur déjà installé sur le poste, jamais obligatoire,
      jamais redistribué sans revue de licence ; sans convertisseur : « à faire » affiché).
+  6. **Libellés de lot** de l'inventaire (`src/core/formats/inventory.ts`) alignés : variantes à macros traitées par
+     cette mission, binaires anciens en FMT-5 (A3L-13).
 - **Hors mission** : implémentation de FMT-4 et FMT-5 ; FMT-6 (dessin, formules, bases, messagerie, `.mpp`,
   diagrammes, notes, publication, import `.ics` et `.vcf`) ; `.rtf`, `.xml` Word 2003 ; prévisualisation fidèle (F3) ;
   export des registres propres des modules.
@@ -266,7 +302,9 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
      l'opération ; un refus par objet est présenté à l'analyse, jamais une annulation surprise ; test en mode équipe.
 - **Hors mission** : ordre des décisions d'accord en mode équipe synchronisé (après C3 de K) ; connecteurs suivants du
   catalogue (EC-41) et autres assistants (EC-42) ; secrets WebDAV à ressaisir (M2-M-9) et listes de modèles paginées
-  (m6), écrits comme limites (EC-41, EC-42) ; passerelle audio pièce jointe ou document (D3-10).
+  (m6), écrits comme limites (EC-41, EC-42) ; passerelle audio pièce jointe ou document (D3-10). Limites rappelées
+  (A3L-11) : un fichier audio supprimé l'est par le système de fichiers (octets non écrasés), sauvegardes déjà faites
+  inchangées ; propositions créées avant un retrait d'accord conservées.
 - **Critères** : rien d'enregistré ni d'envoyé sans accord (tests) ; capture prouvée en e2e sous Linux avec une source
   audio simulée (faisabilité à établir par M ; à défaut, preuve par tests d'intégration et limite écrite) ; aucune durée
   de conservation par défaut ; aucun minimum légal codé ; état du moteur local prouvé par un test (« testé » seulement
@@ -294,9 +332,13 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
      D2-8) ; **application par politique** des écritures accordées (RC-01, RC-04) avec confirmation des opérations
      sensibles de la liste commune (D3-4).
   5. **Accord propre au poste** (EC-46, D3-1) dans une table déclarée non répliquée (D3-2), une fois le poste inscrit ;
-     en mode individuel ou avant l'inscription : accord au niveau de l'espace, comme aujourd'hui (D2-9).
+     nœud et état d'inscription lus par la méthode `sync.*` de K (A3L-3) ; coffre illisible : aucun repli silencieux sur
+     l'accord de l'espace (A3L-4) ; en mode individuel ou avant l'inscription : accord au niveau de l'espace, comme
+     aujourd'hui (D2-9).
 - **Hors mission** : X4 (plan de vérification de sécurité exécuté en entier et revue indépendante d'ensemble) ;
   activation sous Windows et macOS (isolation par plateforme à vérifier en recette ; échec explicite en attendant).
+  Limite rappelée (A3L-11) : aucun autre moyen d'atteindre le canal que `pos.call` n'a été trouvé ; s'il en existait
+  un, un message sans le jeton serait refusé par le courtier et tracé.
 - **Critères** : plan de sécurité §4 pour chaque permission nouvelle (refus hors accord, portée voisine, révocation
   pendant l'exécution, épuisement, désactivation) ; parcours isolé rejoué en utilisateur non root par la coordination ;
   aucune élévation silencieuse à la mise à jour ; `npm run verify` ; `npm run licenses` ; aucune diffusion avant X4.
@@ -336,10 +378,10 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
 
 | Id | Travail | Pour | Revue |
 |---|---|---|---|
-| P3-1 | Contrat de capture (D3-2 : tables, crochet, type unique d'opération, rejeu sous le compte auteur, identifiants imposés jusqu'aux services du noyau, appels imbriqués) | K | revue indépendante avant le lancement de K |
-| P3-2 | Crochet d'autorisation des écritures des services (D3-3, EC-44) ; adaptation de l'import | K, M | même revue |
+| P3-1 | Contrat de capture (D3-2 : tables, crochet, type unique d'opération, rejeu sous le compte auteur, identifiants imposés jusqu'aux services du noyau, appels imbriqués, méthodes non captées et paramètres binaires) | K | revue indépendante avant le lancement de K |
+| P3-2 | Crochet d'autorisation des écritures des services (D3-3, EC-44) avec décision simulable pour les tests ; adaptation de l'import | K, M | même revue |
 | P3-3 | Micro armé par `recordings` ; point d'extension de l'écran de réunion (`types.ts`, `registry.ts`, `meetings/**`) ; propositions d'IA de la réunion ; écrivain en flux (`util/files.ts`) ; pont si nécessaire (D3-6) | M | revue ciblée |
-| P3-4 | Table d'une vue, fonction pure ; `ListView.tsx` la consomme ; entrée « Exporter » (D3-5) | L | revue ciblée |
+| P3-4 | Table d'une vue, fonction pure ; `ListView.tsx` la consomme ; point d'extension des actions d'une vue, rempli par L (D3-5, A3L-7) | L | revue ciblée |
 | P3-5 | Constante commune des opérations sensibles (D3-4, EC-47) ; chevauchement connu temporaire inscrit | M, N | revue ciblée |
 | P3-6 | Propositions de modification et de transition dans le noyau (D2-8) | N | après l'ADR de N |
 | P3-7 | Point d'extension de l'interface pour `ui.panel` | N | après l'ADR de N |
@@ -404,3 +446,35 @@ oublié) : D3-1 à D3-10, EC-44, EC-46, EC-47, ordre des formats, conception des
 | A3-G-5 | mineur | `COLLABORATION.md` §5 et `FORMATS.md` §5 mis à jour (P3-10) |
 | A3-G-6 | information | `LIVRAISONS.md` : R-32 consignée « sans envoi » (avis joint aux livraisons de lancement) |
 | A3-G-7 | information | §9 point 2 précisé (modèle ; programme selon D3-7) ; point 4 dit « action » |
+
+## 12. Correspondance des réserves de la vérification de levée (version 2 → version 2.1)
+
+| Réserve | Gravité | Traitement |
+|---|---|---|
+| A3L-1 | majeur | D3-8 « Forme de la référence » : empreinte de la version du modèle, choix proposé à l'utilisateur si absent, essai d'aller-retour dans l'ADR de G, sinon clé demandée à L (moment B) ; G point 4 et partie « références » du point 1 écrits avant son lancement |
+| A3L-2 | majeur | D3-1 et critères de K : le nœud de ce poste lu seulement dans le coffre, jamais déduit de l'espace ni d'une sauvegarde |
+| A3L-3 | majeur | D3-1 : méthode de lecture `sync.*` du nœud et de l'état d'inscription écrite par K ; K point 2 ; N point 5 |
+| A3L-4 | mineur | D3-1 : coffre illisible après l'inscription, proposition à écrire dans l'ADR de K avec N (aucun repli silencieux) |
+| A3L-5 | mineur | Registre : `TECH.capture-operations` (chemins complets, rejeu par le module `sync` sur le point et les postes) ; `UC23.export-vues` (« vues de la méthode ») |
+| A3L-6 | mineur | Fiche G, registre (`UC13.packs-grain-fin`), EC-39, `STATUS.md` (UC-13) : option (a) et suite « transport par l'extension de N au moment B » ; référence à la version 2.1 |
+| A3L-7 | mineur | D3-5 (c) et P3-4 : point d'extension des actions d'une vue, rempli par L ; la coordination n'écrit pas dans le contrat de L |
+| A3L-8 | mineur | D3-2 et P3-1 : méthodes non captées et paramètres binaires |
+| A3L-9 | mineur | D3-3 et P3-2 : décision simulable ; test réel de M après le point 4 de K |
+| A3L-10 | information | Compte des constats de la revue corrigé (« Revues ») |
+| A3L-11 | information | Limites rappelées : K point 5, M hors mission, N hors mission |
+| A3L-12 | information | D3-8 « Remappage des clés » |
+| A3L-13 | information | L point 6 (libellés de lot de l'inventaire) ; commentaire de `src/core/imports/formats.ts` corrigé par la coordination |
+
+**Appréciation de la coordination sur la réserve de R-33** : aucune de ces réserves ne modifie sensiblement le
+périmètre ni ne révèle un nouveau risque majeur (ce sont des précisions de contrat pour des parties qui attendaient déjà
+P3-1 ou P3-8) ; le lancement des parties libres suit donc R-33 sans nouvelle présentation au propriétaire.
+
+## 13. Suivi : vérifications, préalables levés, lancements (R-33)
+
+| Date | Étape | Commit ou preuve |
+|---|---|---|
+| 2026-09-29 | Revue indépendante de la version 1 (« chevauchement à résoudre », partie G) | `revues/2026-09-29-moment-A-missions3.md` ; version 2 `f6c01c0` |
+| 2026-09-29 | Décisions du propriétaire R-33 (lancement conditionnel) et R-34 (transcription locale dans l'installateur) consignées | `5b75899` |
+| 2026-09-29 | Vérification de levée de la version 2 : « aucun chevauchement trouvé » ; réserves A3L-* traitées (version 2.1) | `revues/2026-09-29-moment-A-missions3-levee.md` ; version 2.1 (commit de ce document) |
+| 2026-09-29 | P3-5 (liste commune des opérations sensibles) et P3-8 (module `packs` vide, emplacements du Studio) intégrés | `1e885a9` ; `npm run verify` : 1 484 tests, 61 e2e |
+
