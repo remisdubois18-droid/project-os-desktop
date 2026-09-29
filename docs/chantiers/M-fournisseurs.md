@@ -276,6 +276,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Réponse en vigueur : REP-20260928-1240-M-5
 - Historique des réponses : REP-20260928-1240-M-5
 
+### M-6 — Mission 3 : précision d'accès de `recordings.setAutoRetention`, libellés du journal, décision du modèle local
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit c57e9b1 — 2026-09-29T11:30Z
+- Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
+- Question exacte : « Pouvez-vous (1) transmettre à K la précision d'accès de la méthode neuve `recordings.setAutoRetention` : « administration », portée espace (comme `recordings.setRetention`) ; (2) ajouter au journal les libellés des actions neuves `recording_retention` : `auto_enabled`, `auto_disabled`, `applied_auto`, `auto_failed`, et `recording_transcript` : `discarded` si ce n'est déjà fait ; (3) transmettre au propriétaire le rapport « Évaluation des moteurs de transcription locale — pour le propriétaire » de cette fiche, avec la demande d'ouvrir, s'il souhaite une mesure complémentaire, les hôtes `huggingface.co`, `alphacephei.com` et `www.openslr.org` (refusés par la politique réseau de la session) ? »
+- Contexte : R-31 et mission 3 point 4 : l'application automatique d'une règle n'est jamais activée par défaut ; méthode neuve sous la règle par défaut (écriture, portée espace) en attendant K. R-34 et D3-7 : le choix du modèle revient au propriétaire ; aucune intégration à l'installateur avant ce choix (ensuite, demande de construction à la coordination). Fichiers de K, de la coordination et du journal : lecture seule pour M.
+- Options : (a) points 1 à 3 (recommandé) ; (b) point 3 seul, les précisions suivant l'ordre de D2-10 révisée.
+- Bloqué : l'intégration du moteur local (attend le choix du propriétaire) ; rien d'autre.
+- Peut continuer : tout le reste de la mission 3 (points 1, 2 et 7 après leurs pré-câblages).
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
 ## ADR proposées (choix techniques réversibles du chantier)
 
 - **ADR-M1 — Contrat « assistant » par protocole, fournisseurs décrits.** Quatre adaptateurs purs
@@ -324,6 +338,114 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
   (`splitForAssistant`, coupure de préférence en fin de paragraphe ou de phrase) jusqu'à 200 000 caractères ; chaque
   partie est une requête affichée dans l'aperçu (« en N parties ») ; les actions sont fusionnées sans doublon de titre
   (`mergeActions`), l'usage additionné.
+
+- **ADR-M11 — Moteur de transcription locale : exécution isolée et bornée (mission 3, proposé ; choix du modèle au
+  propriétaire, R-34).** Programme envisagé : **sherpa-onnx** (Apache-2.0) avec **ONNX Runtime** (MIT), qui exécute
+  tous les candidats mesurés (Whisper, Parakeet, Canary, Zipformer) avec un seul environnement (paquet npm
+  `sherpa-onnx-node` + `sherpa-onnx-win-x64`, extension N-API). Exécution **hors du processus principal** : un
+  processus enfant dédié (`utilityProcess` d'Electron ou `child_process`), une transcription à la fois, lancé à la
+  demande et arrêté après ; l'audio est lu par ce processus depuis `files/recordings/` seulement (mêmes contrôles qu'à
+  la remise du jeton : dossier, taille, SHA-256) ; découpage par détection de parole (Silero, MIT, 0,6 Mo) en morceaux
+  de 20 s au plus ; durée bornée (délai proportionnel à la durée de l'audio, arrêt du processus au-delà, annulation par
+  l'utilisateur) ; nombre de fils et mémoire **réglables**, sans plafond fixé à la place du propriétaire (la mémoire
+  mesurée de chaque modèle est affichée) ; aucun accès réseau (le moteur local n'envoie rien : pas d'accord d'envoi,
+  l'accord d'enregistrement suffit, R-31) ; résultat enregistré comme une transcription (même table, moteur « local »).
+  Le moteur reste « conçu » et non activable tant que le propriétaire n'a pas choisi un modèle et que l'intégration
+  n'est pas testée (état « testé » seulement sur exécution réelle). Intégration à l'installateur : demande à la
+  coordination après le choix (`package.json`, `electron-builder.yml`, `DEPENDENCIES.md`, CH-13), revue de licence
+  avant adoption, mentions de licence à faire valider (R-25).
+
+## Évaluation des moteurs de transcription locale — pour le propriétaire
+
+Mission 3, point 3 (décision R-34 ; D3-7). **Faits mesurés, sans plafond de ressources fixé ; le choix revient au
+propriétaire.** Mesures du 2026-09-29, chantier M (session Cloud Linux) ; prototype de mesure :
+`tests/fixtures/recordings/stt-eval/` (corpus rédigé, scripts ; aucun modèle, binaire ni audio dans le dépôt).
+
+**Machine** : machine virtuelle Linux, 4 cœurs Intel Xeon à 2,1 GHz (AVX-512), 16 Go de mémoire, **sans GPU**.
+Programme : sherpa-onnx 1.13.8 (paquet Python, ONNX Runtime inclus), modèles quantifiés int8 publiés par sherpa-onnx.
+Une exécution par modèle dans un processus séparé ; mémoire = pic de mémoire résidente du processus de mesure (Python
+compris, environ 30 Mo de plus que le moteur seul).
+
+**Corpus** (tout hors du dépôt, sauf le texte) :
+- *réel* : 3 extraits Common Voice FR (**CC0**, 17 s, 36 mots) fournis avec le modèle zipformer-fr — trop peu pour un
+  chiffre fiable ; indicatif seulement, et ce modèle a été entraîné sur Common Voice FR (avantage possible) ;
+- *synthèse* : 48 phrases de réunion **rédigées pour le projet** (`corpus-reunion.txt`, 611 mots, nombres, dates,
+  noms), lues par 4 voix de synthèse françaises Piper (gilles : jeu de données CC0 ; siwis : CC-BY 4.0 ; upmc,
+  2 locuteurs : CC-BY-SA 4.0) : 192 extraits, 13 min ; version **bruitée** (réverbération courte et bruit blanc à
+  15 dB) sur 2 voix, 96 extraits, 6,6 min ; **enregistrement long** de 3 min 50 (48 phrases enchaînées) découpé par
+  la détection de parole Silero comme le ferait le produit. La synthèse est plus nette que la parole réelle : les taux
+  mesurés sur elle sont **optimistes** ; ils servent à comparer les candidats entre eux. La voix gilles saute le tilde
+  nasal (U+0303) : diction dégradée, gardée telle quelle pour tous les candidats.
+- Taux d'erreur sur les mots (TEM) après normalisation (minuscules, ponctuation, apostrophes, nombres en chiffres
+  convertis en lettres).
+
+**Résultats** (TEM : plus bas = meilleur ; facteur temps réel : temps de calcul / durée de l'audio, < 1 = plus rapide
+que le temps réel ; vitesse mesurée au calme sur l'enregistrement long et les extraits réels, 247 s d'audio) :
+
+| Candidat (programme sherpa-onnx) | Taille ajoutée à l'installateur : compressée / installée | Mémoire max | GPU | Facteur temps réel 4 fils / 1 fil | TEM réel (36 mots) | TEM synthèse propre (2 444 mots) | TEM synthèse bruitée (1 222 mots) | TEM enregistrement long (611 mots) |
+|---|---|---|---|---|---|---|---|---|
+| **Parakeet TDT 0.6B v3** (NVIDIA, int8) | 459 Mo / 695 Mo | 0,9 Go | non | 0,065 / 0,128 | 8,3 % | 2,9 % | 13,8 % | **2,3 %** |
+| **Canary 180M Flash** (NVIDIA, int8) | 146 Mo / 231 Mo | 0,48 Go | non | 0,086 / 0,173 | 13,9 % | **2,7 %** | 11,1 % | 2,6 % |
+| **Whisper large-v3-turbo** (OpenAI, int8) | 540 Mo / 1 061 Mo | 1,65 Go | non | 0,260 / 0,749 | 8,3 % | 3,0 % | **10,5 %** | 2,6 % |
+| Whisper medium (OpenAI, int8) | 552 Mo / 970 Mo | 2,4 Go | non | **1,146** / 1,773 | 8,3 % | 3,5 % | 17,3 % | 3,3 % |
+| Whisper small (OpenAI, int8) | 209 Mo / 400 Mo | 0,95 Go | non | 0,303 / 0,516 | 16,7 % | 7,0 % | 25,3 % | 6,1 % |
+| Zipformer FR en flux (icefall, int8) | 114 Mo / 152 Mo | 0,24 Go | non | 0,120 / 0,072 | 11,1 % | 9,0 % | 29,6 % | 6,1 % |
+| Whisper base (OpenAI, int8) | 85 Mo / 185 Mo | 0,48 Go | non | 0,102 / 0,182 | 44,4 % | 16,4 % | 57,4 % | 13,7 % |
+| Whisper tiny (OpenAI, int8) | 56 Mo / 128 Mo | 0,33 Go | non | 0,065 / 0,111 | 97,2 % | 24,5 % | 83,1 % | 19,8 % |
+
+- **Taille ajoutée** = fichiers du modèle (int8 + jetons) + environnement d'exécution Windows (`sherpa-onnx-win-x64`
+  1.13.8 : `onnxruntime.dll`, `sherpa-onnx-c-api.dll`, extension `sherpa-onnx.node` ; 23,5 Mo installés, 5,9 Mo
+  compressés) + détection de parole Silero (0,6 Mo). Compression LZMA (`xz -6`, proche de celle de l'installateur
+  NSIS) ; Mo = 10⁶ octets. Un seul modèle livré ; un second modèle ajouterait sa propre taille.
+- **Chargement** du modèle : 0,4 s (tiny) à 5 s (medium). Whisper medium est **plus lent que le temps réel** sur cette
+  machine (1 h d'audio ≈ 1 h 10 de calcul avec 4 cœurs) ; Parakeet et Canary transcrivent 1 h d'audio en 4 à 5 min
+  (4 cœurs) ou 8 à 10 min (1 cœur). Zipformer (modèle en flux) est plus rapide avec 1 fil qu'avec 4 sur cette machine
+  (mesuré deux fois).
+- **Bruit** : tous les candidats se dégradent nettement ; les Whisper petits « inventent » du texte sur le bruit.
+- **GPU** : aucun nécessaire ; tout a été mesuré sur processeur seul.
+
+**Fonctionnement sous Windows : non mesuré** (aucun poste Windows dans cette session). Connu : sherpa-onnx publie un
+paquet Windows x64 (npm `sherpa-onnx-win-x64`, contenu listé ci-dessus, non exécuté) ; les fichiers de modèle ONNX sont
+identiques sur toutes les plates-formes ; la vitesse et la mémoire sous Windows restent à mesurer en recette, sur un poste
+représentatif.
+
+**Licences** (textes lus à la source quand elle était joignable) :
+- Programme : **sherpa-onnx** — Apache-2.0 (fichier `LICENSE` du dépôt `k2-fsa/sherpa-onnx`, révision `040afe3` ;
+  paquets npm et PyPI : Apache-2.0) ; **ONNX Runtime** — MIT (`LICENSE` de `microsoft/onnxruntime`, `c2650cc` ; ses
+  avis de tiers sont à joindre). Redistribution permise avec le texte de la licence et les avis (NOTICE) ; pas de
+  copyleft.
+- Modèles **Whisper** (tiny à turbo) : MIT — « Whisper's code and model weights are released under the MIT License »
+  (`README.md` et `LICENSE` de `openai/whisper`, `8609812`) ; conversion ONNX par sherpa-onnx.
+- **Parakeet TDT 0.6B v3** et **Canary 180M Flash** (NVIDIA) : CC-BY-4.0 selon leurs fiches de modèle — **non lues ici**
+  (huggingface.co refusé par la politique réseau de la session) ; attribution obligatoire ; à vérifier à la source avant
+  toute adoption.
+- **Zipformer FR** (icefall, entraîné sur Common Voice FR) : Apache-2.0 selon le `README.md` joint au modèle
+  (« license: apache-2.0 ») ; source d'origine (huggingface.co) non lue.
+- Conditions de redistribution à faire valider par un professionnel du droit avant diffusion (R-25).
+
+**Non mesurés** (hôte refusé par la politique réseau de la session, ou trop lourd) : whisper.cpp (MIT ; mêmes poids
+Whisper en format GGML sur huggingface.co) ; faster-whisper / CTranslate2 (MIT ; modèles sur huggingface.co) ; Vosk
+(moteur Apache-2.0, lu ; modèles français sur alphacephei.com) ; Whisper large-v3 complet (~3 Go ; turbo en donne une
+idée). Hôtes refusés : `huggingface.co`, `alphacephei.com`, `www.openslr.org` (corpus). Un corpus réel plus grand
+(Common Voice FR, CC0 ; FLEURS, CC-BY 4.0) donnerait des chiffres plus fiables : possible si ces hôtes sont ouverts.
+
+**Empreintes des fichiers mesurés** (SHA-256 ; archives de `github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-<nom>.tar.bz2`, paquet npm du registre) : nemo-parakeet-tdt-0.6b-v3-int8 `5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf` ; nemo-canary-180m-flash-en-es-de-fr-int8 `7a38ed8b13f014ad632b09ff8d22e0c6f1359dd046af9235d281dfae841b9ab9` ; whisper-turbo `b11acbbcd660b44a8e0df33724feb5aaa709cf65668f2823d59f656312544f22` ; whisper-medium `614b1172557049069d846c29d9399640bce83a4dd6c580decebd9ce2a4f32c33` ; whisper-small `486a46afbb7ba798507190ffe02fea2dd726049af212e774537efac6afb210a6` ; whisper-base `911b2083efd7c0dca2ac3b358b75222660dc09fb716d64fbfc417ba6c99ff3de` ; whisper-tiny `c46116994e539aa165266d96b325252728429c12535eb9d8b6a2b10f129e66b1` ; streaming-zipformer-fr-2023-04-14 `77d4cbd61dcfa55fd2c14efc0ce5c6798be5931c05f35df5bab60c921950bb8c` ; silero_vad.onnx `9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6` ; npm sherpa-onnx-win-x64-1.13.8.tgz `fe522f02a5c113c2567a43982107ef41ae517f9a431931e90731e7e4d4341073`.
+
+**Options présentées au propriétaire** (aucune n'est recommandée à sa place ; toutes respectent R-34 : moteur et modèle
+dans l'installateur, hors ligne) :
+1. **Compromis léger** — Canary 180M Flash : +146 Mo à l'installateur, 0,5 Go de mémoire, rapide, qualité proche des
+   meilleurs sur le corpus de réunion ; licence CC-BY-4.0 (attribution).
+2. **Qualité et vitesse** — Parakeet TDT 0.6B v3 : +459 Mo, 0,9 Go, le plus rapide, le meilleur sur l'enregistrement long ;
+   CC-BY-4.0 (attribution).
+3. **Licence MIT pour le modèle** — Whisper large-v3-turbo : +540 Mo, 1,65 Go, 3 à 4 fois plus lent que les deux
+   précédents, le moins mauvais sur la synthèse bruitée ; ou Whisper small : +209 Mo, 0,95 Go, qualité nettement moindre.
+4. **Petit et en flux** — Zipformer FR : +114 Mo, 0,24 Go, transcription pendant la capture possible ; qualité moindre
+   hors de son domaine d'entraînement.
+5. Avant de choisir : compléter la mesure (corpus réel plus grand, poste Windows représentatif, whisper.cpp et Vosk)
+   si les hôtes nécessaires sont ouverts.
+
+Écartés par la mesure : Whisper tiny et base (taux d'erreur trop élevés en français réel) ; Whisper medium (plus lent que
+le temps réel ici, sans gain de qualité sur turbo).
 
 ## Journal
 
@@ -930,3 +1052,60 @@ de licence à faire). (Les précisions d'accès de `recordings.*` et `providers.
 - Mission 2 close le 2026-09-29 (décision du propriétaire R-32, périmètre de la mission seulement). Section « Mission 3 —
   prévue, non lancée » ajoutée par la coordination au moment A (P-6, P-7) avec les limites et suites conservées ; aucune
   action attendue avant la livraison du lancement.
+
+### 2026-09-29T08:30Z — lancement de la mission 3
+- **LIV-20260929-0830-M reçu** le 2026-09-29 à 08:30Z. Mission 2 close (R-32) ; mission 3 lancée (R-33) ; décision
+  R-34 (moteur et modèle hors ligne dans l'installateur final ; évaluation présentée au propriétaire). Fusion de
+  `origin/claude/cool-curie-c6snmd` (`a68f84d`). Lus : section « Mission 3 » de cette fiche ; §5 et D3-3, D3-4, D3-6,
+  D3-7, D3-9, D3-10 de `docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md` ; revues du moment A et de la
+  levée.
+
+## Mission 3 (LIV-20260929-0830-M) — compte rendu de la première partie
+
+**Fait** (commits `984731d`, `c073a9a`, `c57e9b1`, puis la fiche) :
+- **Point 3 — évaluation des moteurs de transcription locale** : ADR-M11 et rapport comparatif ci-dessus (8 modèles
+  mesurés avec un seul programme, sherpa-onnx ; taille ajoutée, mémoire, GPU, vitesse à 4 fils et 1 fil, qualité en
+  français sur corpus libre, licences, Windows non mesuré). Aucun plafond fixé ; options présentées ; aucune intégration
+  avant le choix du propriétaire ; l'état du moteur local reste « conçu » (écran inchangé). Prototype de mesure :
+  `tests/fixtures/recordings/stt-eval/` (aucun modèle, binaire ni audio versionné ; téléchargements hors du dépôt, source
+  et empreinte notées). Hôtes refusés par la politique réseau : `huggingface.co`, `alphacephei.com`, `www.openslr.org`
+  (whisper.cpp, faster-whisper, Vosk et un corpus réel plus grand non mesurés).
+- **Point 4 — conservation automatique** : méthode `recordings.setAutoRetention` (contrat de M) ; désactivée par défaut ;
+  activée seulement avec l'empreinte de l'aperçu courant (le responsable a vu ce qui sera supprimé) et une règle réglée ;
+  appliquée à chaque ouverture de l'espace (`onSessionOpen` du module), même suppression et même trace qu'une application
+  confirmée (auteur « Conservation automatique (activée par … le …) », action `applied_auto`, dernière application
+  affichée) ; modifier la règle la désactive ; une erreur n'empêche pas l'ouverture (trace `auto_failed`). Écran : bouton
+  d'activation après l'aperçu, état et désactivation. Tests d'intégration (activation refusée sans règle ou sans aperçu,
+  réouvertures avant et après l'échéance, désactivation explicite et par changement de règle). Aucune migration (réglage
+  existant `retention.<genre>`).
+- **Point 5 — liste commune des opérations sensibles** (D3-4) : `src/core/connectors/policy.ts` calcule ses raisons par
+  catégorie de `src/core/contracts/sensitive-operations.ts` (table typée sur toute la liste : une catégorie ajoutée sans
+  correspondance fait échouer la compilation ; identifiants et libellés non recopiés) ; `sensitiveOperationsOf` rend les
+  catégories présentes. **Test d'équivalence** : l'implémentation d'avant l'adoption, figée dans le test, et la nouvelle
+  donnent le même verdict sur 21 504 combinaisons (`tests/unit/connectors-policy.test.ts`). Le chevauchement CH-39 peut
+  être levé à l'intégration. Aucun changement de la constante demandé.
+- **Point 6 — points d'information des revues** :
+  - M2R4-M-3 **traité** : le repère d'un envoi doit être un accord « accordé » de la réunion (test) ;
+  - M2R4-M-4 **traité** : empreinte (`sent_sha256`) et taille des seules parties parties ; une panne du fournisseur
+    après des parties déjà reçues le dit (test) ; une partie compte dès que son envoi commence (écart prudent, écrit) ;
+  - M2R4-M-7 **traité** : « envoi arrêté » n'est plus répété dans les motifs de la transcription supprimée et du repère
+    introuvable ;
+  - M2R5-M-3 **traité** : le refus commun dit ses cas (« accord absent, déjà utilisé, expiré ou émis par un autre
+    compte ») ; il l'emporte toujours sur la suppression pour un jeton non valable (inchangé) ;
+  - M2R6-M-3 **traité** : le fichier remis est contrôlé par `recordings.redeemSendConsent` **avant** de consommer le
+    jeton (dossier des enregistrements, taille d'envoi, SHA-256) ; causes en donnée (« fichier audio hors du dossier »,
+    « audio trop grand », « fichier audio modifié », liste fermée) ; consommation atomique (un seul appel remet
+    l'audio) ; `providers.transcribe` garde ses contrôles (défense en profondeur) ; test E45a étendu (jetons non
+    consommés, causes) ;
+  - M2R2-M-5 **écrit comme limite** : `providers.run` appelé directement sans `recordingGuard` n'est pas contrôlé par
+    l'accord d'enregistrement ; le texte est fourni par l'appelant, rien ne permet de savoir qu'il vient d'une
+    transcription (équivalent d'un copier-coller dans l'assistant général) ; les chemins de M (`transcribe`,
+    `extractActions`) sont protégés ;
+  - M2R4-M-6 : attribué à K.
+- Mutations vérifiées localement pour les points 4 et 6 (repère « accordé », contrôle SHA-256 à la remise, message et
+  empreinte des parties) : chacune fait échouer un test.
+
+**En attente d'un pré-câblage** (non commencés, conformément à la livraison) : point 1 (capture du micro, P3-3), point 2
+(panneau dans l'écran de réunion, P3-3), point 7 (crochet d'autorisation des écritures, P3-2).
+
+**Questions** : M-6 (`en attente d'une réponse`).
