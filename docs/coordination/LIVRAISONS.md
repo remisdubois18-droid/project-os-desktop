@@ -1023,3 +1023,10 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
 - Preuve : `trig_01PFbZPUJHGRDPn1Aa2TvGif`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T09:15:48.421876595Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-1030-G — Mission 2 intégrée ; relance 1 de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01EH1Lst7xDfpzM5mu6YJLm1`, branche `claude/chantier-g-studio-2`.
+- Objet : mission 2 intégrée `66c9be8` (moment C ; revue `revues/2026-09-29-moment-C-mission2-G.md`, intégrable sous réserves) ; relance 1 : M2-G-1 à M2-G-3 (réserves), M2-G-4 à M2-G-11 (mineurs ; M2-G-6 : empreinte sur toute l'enveloppe sauf `checksum`, choix réversible de la coordination), M2-G-12 écrit comme limite. Base : `9e3aba1`. Texte exact : `scratchpad/gen/m3/G_r1.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_0138oLyaGkcJypEkBasKx1Rc`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T09:42:10.047430896Z`, `session_id = cse_01EH1Lst7xDfpzM5mu6YJLm1`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
