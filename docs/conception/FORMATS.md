@@ -136,7 +136,7 @@ silence).
 | FMT-2 | Tableurs : génération depuis un modèle (`.xlsx`, `.ods`), export des vues et registres | Idem |
 | FMT-3 | Présentations (`.pptx`, `.odp`) : I, P, G, E | Idem |
 | FMT-4 | PDF : export de tout document et prévisualisation fidèle (convertisseur facultatif) | Idem ; comportement sans convertisseur vérifié |
-| FMT-5 | Formats binaires anciens et variantes avec macros, par conversion | Idem |
+| FMT-5 | Formats binaires anciens, par conversion (convertisseur facultatif du poste) ; les variantes avec macros (`.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm`) sont traitées nativement, macros jamais exécutées (mission 3 de L, prévue au moment A du 2026-09-29) | Idem |
 | FMT-6 | Autres familles (dessin, messagerie, bases de données, formules) et produits à part confirmés par R-20 (planification de projet, diagrammes, notes, publication) | Idem |
 
 **État au 2026-09-28** : FMT-0 (déclarations, inventaire, banc, matrice générée, corpus reproductible, écran « Formats

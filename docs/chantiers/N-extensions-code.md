@@ -107,6 +107,26 @@ Fichiers : ceux de la mission 1.
   déclaré refusé, adresse privée refusée y compris après résolution, fichier hors choix refusé) ; parcours isolé rejoué
   en utilisateur non root par la coordination ; `npm run verify` et `npm run licenses` ; aucune diffusion avant X4.
 
+## Mission 3 (UC-38, lot X3 partie 2) — prévue, non lancée
+
+Moment A du 2026-09-29 : `docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md` (version 2, §6 ; choix réversibles D3-1 à D3-10 ; revue indépendante
+`docs/chantiers/controle/revues/2026-09-29-moment-A-missions3.md`). Mission 2 close le 2026-09-29 (décision du
+propriétaire R-32, périmètre de la mission seulement : ni validation finale du chantier, ni validation des cas
+d'usage, ni diffusion). **Rien n'est à faire avant la livraison du lancement** (accord du propriétaire, vérification de
+levée, pré-câblages nommés pour les parties qui en dépendent). Contenu, préalables, critères et hors mission : document
+du moment A ; résumé et limites conservées (R-32) ci-dessous.
+
+- **Contenu** : essais M2R6-N-2 (X10, X12, X15, X16) en tests ; ADR puis implémentation de `ui.panel` (après le point
+  d'extension P3-7) ; `schedule` (compte d'une exécution planifiée fixé dans l'ADR avec K) ; écritures autres que la
+  création (propositions de modification et de transition après P3-6 ; application par politique avec la liste commune
+  des opérations sensibles, après son adoption par M) ; accord propre au poste après l'inscription d'un poste par K.
+- **Limites et suites conservées** : X4 (plan de vérification de sécurité exécuté en entier et revue indépendante
+  d'ensemble) hors mission ; **revue de sécurité** : revue indépendante à chaque lot, revue d'ensemble avant toute
+  diffusion (audit externe éventuel : choix du propriétaire) ; Windows et macOS non activés (échec explicite) tant que
+  leur isolation n'est pas vérifiée (évasion simulée sous Windows, RC-02) ; le courtier ne peut pas vérifier l'usage des
+  données envoyées au réseau ; dialogue du système laissé ouvert après abandon ; seuls les espaces connus des réglages
+  exclus du choix de fichier ; décompte dépendant de la mesure du calcul par Electron ; aucune diffusion avant X4.
+
 ## Fichiers attribués (seuls modifiables)
 
 - Module Extensions (transfert) : `src/core/contracts/api/extensions.ts`, `src/core/extensions/**`,
@@ -1175,3 +1195,8 @@ responsable modifié.
 
 ### Questions ouvertes
 - Aucune. Le bilan de la mission 2 (section précédente) reste valable ; la limite du canal y est corrigée.
+
+### 2026-09-29 — coordination : section « Mission 3 » écrite (moment A), non lancée
+- Mission 2 close le 2026-09-29 (décision du propriétaire R-32, périmètre de la mission seulement). Section « Mission 3 —
+  prévue, non lancée » ajoutée par la coordination au moment A (P-6, P-7) avec les limites et suites conservées ; aucune
+  action attendue avant la livraison du lancement.
