@@ -1186,3 +1186,31 @@ mesuré ; conversion LibreOffice non vérifiable ici ; ouverture réelle dans le
 ### 2026-09-29T16:11Z — LIV-20260929-1615-L reçu
 - **LIV-20260929-1615-L reçu** le 2026-09-29 à 16:11Z : relance 2 intégrée (levée) ; suites LL3-1 à LL3-7 ; L-7 fait par K.
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `09e08ea`).
+
+### 2026-09-29T16:25Z — Relance 3 de la mission 3 : compte rendu
+
+**Commit `21706c8`** (code, tests, fiche), compte rendu ensuite. Aucune migration ; dépendances inchangées.
+- **LL3-1** : `exportView` applique la borne par `exportViewLimits.maxCells` (valeur du produit : 1 000 000, jamais
+  changée par le produit) ; essai d'API avec la borne abaissée : refus, rien d'écrit ; témoin à la limite exacte : écrit.
+- **LL3-2, LL3-3** : `tests/fixtures/formats/timing.ts` : travail de référence indépendant du produit (boucle d'empreinte
+  FNV-1a), mesuré avant le travail (chargement du fichier, puis assertion précédente) et après, maximum gardé.
+- **LL3-4** : plafond du tas du processus enfant de `formats-robustesse-8` porté à 384 Mo (tas observé jusqu'à 232 Mo ;
+  sans le plan, plus de 880 Mo) ; fourchette de la fiche mise à jour.
+- **LL3-5** : type de la partie principale selon l'OPC : `Override`, sinon `Default` de son extension (`overrideType`) ;
+  règle écrite dans la matrice (limites communes).
+- **LL3-6** : « … mais le logiciel qui les ouvre pourrait le faire à l'ouverture des documents produits … ».
+- **LL3-7** : limite `.xlsx` : une moitié isolée de paire devient U+FFFD.
+- **L-7** : répondue (K : lecture, portée projet).
+- Mutations rejouées : appel de la borne retiré ou sans la borne de l'API (ML6), règle du `Default` retirée, plan retiré
+  (`-7` et `-8` avec la nouvelle référence) : **toutes détectées**.
+
+**Fichiers** : `src/backend/modules/documents/{export-view,package}.ts`, `src/core/formats/{documents,views}.ts`,
+`docs/formats/MATRICE.md`, `src/renderer/features/documents/{TemplateView,TemplatesPage}.tsx`,
+`tests/fixtures/formats/timing.ts`, `tests/unit/{formats-mission3-relance2,formats-robustesse-8}.test.ts`,
+`tests/integration/formats-mission3-relance2.test.ts`, cette fiche.
+
+**Vérifié** : `npm run formats:matrice` ; `npm run verify` sur `21706c8` : sortie 0, frontières conformes, « aucun
+chevauchement trouvé », 153 fichiers (1 ignoré), **1 810 tests** (7 ignorés), e2e **71** (1 ignoré).
+
+**Limites** : LL3-8 (autres règles de nom de feuille d'Excel) : recette Windows ; conversion LibreOffice non vérifiable
+ici. **Questions** : EC-51 (coordination).
