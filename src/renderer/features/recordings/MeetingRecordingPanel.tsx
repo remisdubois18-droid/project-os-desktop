@@ -66,6 +66,21 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
 
   const release = (l: Live) => l.stream.getTracks().forEach((t) => t.stop());
 
+  // Capture vivante terminée par l'espace (retrait ou refus d'accord, durée atteinte…) : micro libéré, panneau remis à
+  // zéro, cause affichée (LM3-2), même si la capture était en pause.
+  useEffect(() => {
+    const l = live.current;
+    const c = state.data?.captures.find((x) => x.id === l?.captureId);
+    // « interrupted » pour la capture vivante : fin en cours côté espace (écrivain déjà retiré) ; l'état final suit.
+    if (!l || !c || c.status === 'active' || c.status === 'paused' || c.status === 'interrupted') return;
+    l.recorder.ondataavailable = null;
+    if (l.recorder.state !== 'inactive') l.recorder.stop();
+    release(l);
+    live.current = null;
+    setRunning(null);
+    setError(toApiError(new Error(`Capture arrêtée : ${c.note ?? 'la capture n’est plus en cours'}.`)));
+  }, [state.data]);
+
   const send = (l: Live, blob: Blob) => {
     l.chain = l.chain.then(async () => {
       const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -75,13 +90,16 @@ export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
         setRunning((x) => (x ? { ...x, bytes: r.bytes } : x));
       }
     });
-    l.chain.catch((e: unknown) => {
-      // Refus (accord retiré, durée atteinte…) : le micro est libéré, la cause affichée.
-      setError(toApiError(e));
+    l.chain.catch(async (e: unknown) => {
+      // Refus (accord retiré, durée atteinte…) : le micro est libéré, la cause affichée (note de la capture si l'espace
+      // l'a terminée, LM3-2).
       if (l.recorder.state !== 'inactive') l.recorder.stop();
       release(l);
       live.current = null;
       setRunning(null);
+      const st = await call('recordings.meeting', { meetingId }).catch(() => null);
+      const c = st?.captures.find((x) => x.id === l.captureId);
+      setError(c && c.status !== 'active' && c.status !== 'paused' && c.note ? toApiError(new Error(`Capture arrêtée : ${c.note}.`)) : toApiError(e));
       state.reload();
     });
   };

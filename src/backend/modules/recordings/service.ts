@@ -674,6 +674,10 @@ export class RecordingService {
     const now = this.s.now();
     try {
       this.s.tx(() => {
+        // Accord relu dans la transaction (LM3-1) : un retrait ou un refus enregistré pendant la préparation l'emporte.
+        if (this.currentRecordingConsent(p.meetingId)?.id !== consent.id) {
+          throw new PosError('VALIDATION', `L’accord d’enregistrement de la réunion « ${m.title} » a changé pendant le démarrage : rien n’est enregistré (R-31).`);
+        }
         this.s.db.run(
           `INSERT INTO recording_captures (id, meeting_id, project_id, consent_id, file_path, mime_type, status, active_since, started_at, started_by)
            VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
@@ -692,6 +696,9 @@ export class RecordingService {
     } catch (e) {
       media.disarmMicrophone(id);
       await writer.abort();
+      if (e instanceof PosError && e.code === 'VALIDATION') {
+        this.s.tx(() => this.record(m.projectId, RECORDING_CAPTURE_ENTITY, id, 'discarded', `Capture du micro non démarrée : ${e.message}`, { meetingId: m.id }));
+      }
       throw e;
     }
     this.writers.set(id, writer);
@@ -702,7 +709,9 @@ export class RecordingService {
     return this.serial(p.captureId, async () => {
       const c = this.captureRow(p.captureId);
       const writer = this.writers.get(c.id);
-      if (c.status !== 'active' || !writer) throw new PosError('VALIDATION', 'Cette capture n’est pas en cours : le morceau n’est pas écrit.');
+      // En pause : un morceau livré en retard par l'enregistreur (audio d'avant la pause) est accepté, sans réarmer le
+      // micro (M3-M-6, course entre la dernière livraison et la pause).
+      if ((c.status !== 'active' && c.status !== 'paused') || !writer) throw new PosError('VALIDATION', 'Cette capture n’est pas en cours : le morceau n’est pas écrit.');
       if (!this.consentStillHolds(c)) {
         await this.endWithoutRecording(c, 'discarded', 'accord d’enregistrement retiré pendant la capture ; rien n’est conservé');
         throw new PosError('VALIDATION', 'L’accord d’enregistrement de cette réunion a été retiré : la capture est arrêtée et rien n’est conservé.');
@@ -717,7 +726,7 @@ export class RecordingService {
         }
       }
       // Armement (ou son renouvellement) avant toute écriture : un refus ne laisse aucun octet écrit (M3-M-2).
-      this.requireMedia().armMicrophone(c.id, CAPTURE_ARM_MS);
+      if (c.status === 'active') this.requireMedia().armMicrophone(c.id, CAPTURE_ARM_MS);
       await writer.append(p.chunk);
       this.s.tx(() => this.s.db.run('UPDATE recording_captures SET bytes = ?, chunks = chunks + 1, last_seq = ? WHERE id = ?', writer.size, p.seq, c.id));
       return this.toCapture(this.captureRow(c.id));
@@ -854,11 +863,18 @@ export class RecordingService {
       const done = await publishPartialFile(abs, { failure: 'La capture interrompue ne peut pas être reprise.' });
       try {
         this.s.tx(() => {
+          // Accord relu dans la transaction (LM3-1) : un retrait enregistré pendant la publication l'emporte.
+          if (!this.consentStillHolds(c)) throw new PosError('VALIDATION', 'L’accord d’enregistrement de départ n’est plus en vigueur : la partie captée n’est pas conservée.');
           const recordingId = this.insertCaptured(c, done.size, done.sha256, true);
           this.s.db.run("UPDATE recording_captures SET status = 'recovered', bytes = ?, active_since = NULL, ended_at = ?, recording_id = ? WHERE id = ?", done.size, this.s.now(), recordingId, c.id);
         });
       } catch (e) {
         rmSync(abs, { force: true });
+        const note = errorMessages(e).join(' ');
+        this.s.tx(() => {
+          this.s.db.run("UPDATE recording_captures SET status = 'discarded', active_since = NULL, ended_at = ?, note = ? WHERE id = ?", this.s.now(), note, c.id);
+          this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'discarded', `Capture interrompue non conservée : ${note}`, { meetingId: c.meeting_id });
+        });
         throw e;
       }
       return this.toCapture(this.captureRow(c.id));

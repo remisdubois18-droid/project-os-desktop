@@ -17,6 +17,8 @@ import numpy as np
 import sherpa_onnx
 import soundfile as sf
 
+from reechantillonnage import reechantillonner
+
 HERE = Path(__file__).resolve().parent
 VOICES = [
     # (nom, dossier, identifiant de locuteur, licence du jeu de données de la voix)
@@ -30,10 +32,9 @@ SR = 16000
 
 
 def resample(x: np.ndarray, src: int, dst: int = SR) -> np.ndarray:
-    if src == dst:
-        return x.astype(np.float32)
-    n = int(round(len(x) * dst / src))
-    return np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).astype(np.float32)
+    # Rééchantillonnage filtré depuis la revue de la trousse Windows (TW-10) ; le corpus de la première mesure Linux
+    # avait été rééchantillonné par interpolation linéaire, sans filtre anti-repliement.
+    return reechantillonner(np.asarray(x, dtype=np.float32), src, dst)
 
 
 def degrade(x: np.ndarray, rng: np.random.Generator) -> np.ndarray:

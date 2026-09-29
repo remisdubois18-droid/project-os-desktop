@@ -2,7 +2,9 @@
 Chantier M, mission 3 — taux d'erreur sur les mots (TEM, « WER ») des mesures de `run_model.py`.
 
 Normalisation identique pour la référence et le texte produit : minuscules, apostrophes et traits d'union en espaces,
-ponctuation retirée, nombres écrits en chiffres convertis en lettres (français de France), espaces réduits. TEM =
+ponctuation retirée, nombres écrits en chiffres convertis en lettres (français de France : milliers groupés, millions,
+milliards, décimales « virgule », heures « 14 h 30 », « 1er »), hésitations (« euh », « hum »…) retirées des deux côtés
+(corrections TW-12 de la revue de la trousse Windows, 2026-09-29), espaces réduits. TEM =
 (substitutions + suppressions + insertions) / mots de la référence, cumulés par condition.
 
 Usage : python score.py <dossier des mesures> > tableau.md
@@ -33,28 +35,56 @@ def below_100(n: int) -> str:
     return word + (" et " if u == 1 and t != 8 else " ") + UNITS[u]
 
 
-def number_words(n: int) -> str:
+def number_words(n: int, invariable: bool = False) -> str:
+    """Nombre en lettres ; `invariable` : devant « mille » (« quatre cent mille », « quatre-vingt mille »)."""
     if n < 100:
-        return below_100(n)
+        w = below_100(n)
+        return w[:-1] if invariable and w == "quatre vingts" else w
     if n < 1000:
         h, r = divmod(n, 100)
-        head = "cent" if h == 1 else UNITS[h] + " cent" + ("s" if r == 0 else "")
-        return head + (" " + below_100(r) if r else "")
+        head = "cent" if h == 1 else UNITS[h] + " cent" + ("s" if r == 0 and not invariable else "")
+        return head + (" " + number_words(r, invariable) if r else "")
     if n < 1_000_000:
         th, r = divmod(n, 1000)
-        head = "mille" if th == 1 else number_words(th) + " mille"
+        head = "mille" if th == 1 else number_words(th, invariable=True) + " mille"
         return head + (" " + number_words(r) if r else "")
-    return str(n)
+    for unite, nom in ((10**9, "milliard"), (10**6, "million")):
+        if n >= unite:
+            q, r = divmod(n, unite)
+            if q >= 1000 and unite == 10**9:
+                break
+            head = number_words(q) + " " + nom + ("s" if q > 1 else "")
+            return head + (" " + number_words(r) if r else "")
+    return " ".join(UNITS[int(c)] for c in str(n))
+
+
+# Hésitations retirées des deux côtés (référence et texte produit) : les consignes de transcription ne les font pas
+# écrire, et un moteur qui les écrit n'est pas pénalisé (revue de la trousse Windows, TW-12).
+HESITATIONS = {"euh", "heu", "euhm", "hum", "hmm", "hm", "mmh", "mh"}
+
+
+def _heures(m: re.Match) -> str:
+    h = int(m.group(1))
+    mots = ("une heure" if h == 1 else number_words(h) + " heures")
+    return f" {mots} " + (number_words(int(m.group(2))) + " " if m.group(2) else "")
+
+
+def jonctions(text: str) -> str:
+    """Étapes qui joignent plusieurs mots : milliers séparés par une espace (« 1 500 000 ») et heures (« 14 h 30 »).
+    Tout le reste de la normalisation agit mot par mot (la trousse Windows s'en sert pour étiqueter les mots)."""
+    t = re.sub(r"\b\d{1,3}(?:[ \u202f\u00a0]\d{3})+\b", lambda m: re.sub(r"\D", "", m.group()), text)
+    return re.sub(r"\b(\d{1,2}) ?h ?(\d{2})?\b", _heures, t, flags=re.IGNORECASE)
 
 
 def normalize(text: str) -> list[str]:
-    t = unicodedata.normalize("NFC", text).lower().replace("\u2019", "'").replace("œ", "oe")
-    t = re.sub(r"(\d)[ \u202f\u00a0](\d{3})\b", r"\1\2", t)
+    t = jonctions(unicodedata.normalize("NFC", text)).lower().replace("\u2019", "'").replace("œ", "oe")
+    t = re.sub(r"\b1(?:er|re|ère)\b", lambda m: "premier" if m.group(0) == "1er" else "première", t)
+    t = re.sub(r"(\d),(\d)", r"\1 virgule \2", t)  # « 3,5 » → « trois virgule cinq »
     t = re.sub(r"\d+", lambda m: " " + number_words(int(m.group())) + " ", t)
     t = t.replace("%", " pour cent ").replace("€", " euros ")
     t = re.sub(r"['\-]", " ", t)
     t = re.sub(r"[^\w\s]", " ", t)
-    return t.split()
+    return [w for w in t.split() if w not in HESITATIONS]
 
 
 def edits(ref: list[str], hyp: list[str]) -> int:
