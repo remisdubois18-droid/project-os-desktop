@@ -50,17 +50,26 @@ tests qui la prouvent. Ce §3 garde l'inventaire confirmé (R-02, R-20 : aucune 
 formats traités hors du module Documents (import, journal, connecteurs) sont déclarées par leur module (règle
 NOUVEAU-KLMN-3 ; écart EC-45 pour l'import et le journal, chantier M pour les connecteurs). **Report L-4 (intégration de L, `04c80c2`)** : les imports `.mpp` (tâches), `.odb`, `.accdb` (tables) et `.vcf` (contacts) sont attribués à « Import de projets (coordination) » et restent « à faire » ; l'aperçu et l'export « XML de projet » d'un `.mpp` restent au module Documents (L) ; une case n'est « couverte » que si un test qui la prouve a réellement réussi (légende de `MATRICE.md`) ; contenu actif ODF détecté sur le XML analysé (relances 1 à 3 de L).
 
+**Report L-8 (intégration de la mission 3 de L, 2026-09-29)** : ODF à plat (`.fodt`, `.fods`, `.fodp`) et variantes
+à macros (`.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm`) couverts par le module Documents (macros jamais
+exécutées ni interprétées, signalées, import soumis à confirmation ; génération dans la même variante, macros du modèle
+conservées : ADR-L3-1 option (a), choix réversible de la coordination) ; **export des vues** de la méthode (module
+« Export des vues », `documents.exportView`) en `.xlsx`, `.ods` et `.csv` : **couvert F2** (valeurs en texte, aucune
+formule). Réserves de la revue du moment C à lever par la relance 1 de L : caractères interdits en XML 1.0 (export
+ODS, génération ODF et Word) et écriture des archives (fichier temporaire voisin supprimé) : voir
+`docs/chantiers/controle/revues/2026-09-29-moment-C-mission3-L.md`.
+
 ### 3.1 Traitement de texte
 
 | Format | Suite | I | P | G | E | Preuve |
 |---|---|---|---|---|---|---|
 | `.docx` (document) | Microsoft, LibreOffice | **couvert F3** (modèle, document géré, pièce) | **couvert F1** (texte des paragraphes) [F3] | **couvert F3** (emplacements) | **couvert F3** (copie d'un modèle, métadonnées retirées au choix) | `tests/integration/documents.test.ts`, `tests/e2e/documents.spec.ts`, `tests/integration/imports.test.ts` |
 | `.dotx` (modèle) | Microsoft | **couvert F3** (modèle) | **couvert F1** [F3] | **couvert F3** (produit un `.docx`) | **couvert F3** (copie d'un modèle, métadonnées retirées au choix) | `tests/integration/formats-dotx.test.ts`, `tests/unit/formats-bench.test.ts` (2026-09-28) |
-| `.docm`, `.dotm` (avec macros) | Microsoft | à faire [F2, macros jamais exécutées, signalées : EC-31] | à faire | à faire | à faire | — |
+| `.docm`, `.dotm` (avec macros) | Microsoft | **couvert F3** (modèle ; macros jamais exécutées, signalées, confirmation à l'import : EC-31) | **couvert F1** [F2] | **couvert F3** (produit un `.docm`, macros du modèle conservées : ADR-L3-1 (a)) | **couvert F3** (copie d'un modèle) | `tests/integration/formats-macros.test.ts`, `tests/unit/formats-bench.test.ts` |
 | `.doc`, `.dot` (97-2003, binaire) | Microsoft | à faire [F2 par conversion] | à faire | à faire | à faire | — |
 | `.rtf` | Microsoft, LibreOffice | à faire [F2] | à faire | à faire | à faire | — |
 | `.odt`, `.ott` (ODF) | LibreOffice (et Microsoft) | **couvert F3** (modèle ; `.odt` aussi document géré) | **couvert F1** [F3] | **couvert F3** (`.ott` produit un `.odt`) | **couvert F3** (copie d'un modèle) | `tests/integration/formats-odf.test.ts`, `tests/unit/formats-bench.test.ts`, e2e `formats.spec.ts` (2026-09-28) ; limite : détection du contenu actif ODF à compléter (relance 1 de L) |
-| `.fodt` (ODF à plat) | LibreOffice | à faire [F2] | à faire | à faire | à faire | — |
+| `.fodt` (ODF à plat) | LibreOffice | **couvert F3** (modèle, document géré) | **couvert F1** [F2] | **couvert F3** (produit un `.fodt`) | **couvert F3** (copie d'un modèle) | `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` |
 | `.xml` Word 2003 | Microsoft | à faire [F1] | à faire | — | — | — |
 
 ### 3.2 Tableur
@@ -69,11 +78,11 @@ NOUVEAU-KLMN-3 ; écart EC-45 pour l'import et le journal, chantier M pour les c
 |---|---|---|---|---|---|---|
 | `.xlsx` | Microsoft, LibreOffice | **couvert F2** (données d'une feuille : import d'un projet, connecteur) ; **couvert F3** (modèle, module Documents) | **couvert F1** (aperçu tabulaire de l'import ; texte des cellules d'un modèle) [F3] | **couvert F3** (modèle : emplacements dans les cellules, valeurs toujours écrites en texte) | **couvert F2** pour une feuille de connecteur (fidélité déclarée par le chantier M ; seules les cellules synchronisées changent, autres feuilles, styles et formules repris) ; **couvert F3** (copie d'un modèle, métadonnées identifiantes retirées au choix) ; export d'une vue à faire | `tests/integration/imports.test.ts`, `tests/e2e/imports.spec.ts`, `tests/integration/connectors.test.ts`, `tests/unit/xlsx-sheet.test.ts`, `tests/e2e/connectors.spec.ts`, `tests/integration/formats-classeurs.test.ts`, `tests/unit/formats-bench.test.ts`, `tests/unit/formats-robustesse.test.ts`, `tests/unit/formats-robustesse-2.test.ts`, `tests/unit/formats-robustesse-3.test.ts`, `tests/unit/formats-robustesse-4.test.ts`, `tests/unit/formats-robustesse-5.test.ts`, `tests/unit/formats-robustesse-6.test.ts`, `tests/unit/formats-robustesse-7.test.ts`, `tests/integration/formats-robustesse.test.ts` |
 | `.xltx` (modèle) | Microsoft | **couvert F3** (modèle) | **couvert F1** [F3] | **couvert F3** (produit un `.xlsx`) | **couvert F3** (copie d'un modèle) | `tests/integration/formats-classeurs.test.ts`, `tests/unit/formats-bench.test.ts` |
-| `.xlsm`, `.xltm` | Microsoft | à faire [F2 ; macros jamais exécutées] | à faire | à faire | à faire | — |
+| `.xlsm`, `.xltm` | Microsoft | **couvert F3** (modèle ; macros jamais exécutées, signalées) | **couvert F1** [F2] | **couvert F3** (produit un `.xlsm`) | **couvert F3** (copie d'un modèle) | `tests/integration/formats-macros.test.ts`, `tests/unit/formats-bench.test.ts` |
 | `.xlsb` (binaire) | Microsoft | à faire [F2 par conversion] | à faire | — | à faire | — |
 | `.xls`, `.xlt` (97-2003) | Microsoft | à faire [F2 par conversion] | à faire | à faire | à faire | — |
 | `.ods`, `.ots` (ODF) | LibreOffice (et Microsoft) | **couvert F3** (modèle) | **couvert F1** [F2] | **couvert F3** (`.ots` produit un `.ods`) | **couvert F3** (copie d'un modèle) | `tests/integration/formats-classeurs.test.ts`, `tests/unit/formats-bench.test.ts`, `tests/unit/formats-robustesse.test.ts`, `tests/unit/formats-robustesse-2.test.ts`, `tests/unit/formats-robustesse-3.test.ts`, `tests/unit/formats-reels.test.ts` (modèles `.ots` réels de LibreOffice, quand il est installé) |
-| `.fods` | LibreOffice | à faire [F2] | à faire | à faire | à faire | — |
+| `.fods` | LibreOffice | **couvert F3** (modèle) | **couvert F1** [F2] | **couvert F3** (produit un `.fods`) | **couvert F3** (copie d'un modèle) | `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` |
 | `.csv` | les deux | **couvert F2** (import, connecteur) | **couvert F1** (aperçu de l'import) | — | **couvert F2** (connecteur, journal) | `tests/integration/imports.test.ts`, `tests/integration/connectors.test.ts`, `tests/integration/audit.test.ts` |
 
 ### 3.3 Présentation
@@ -81,10 +90,10 @@ NOUVEAU-KLMN-3 ; écart EC-45 pour l'import et le journal, chantier M pour les c
 | Format | Suite | I | P | G | E | Preuve |
 |---|---|---|---|---|---|---|
 | `.pptx`, `.potx`, `.ppsx` | Microsoft, LibreOffice | **couvert F3** (modèle) | **couvert F1** (texte des diapositives) [F3] | **couvert F3** (`.potx` et `.ppsx` produisent un `.pptx`) | **couvert F3** (copie d'un modèle) | `tests/integration/formats-presentations.test.ts`, `tests/unit/formats-bench.test.ts`, `tests/unit/formats-robustesse.test.ts`, `tests/unit/formats-robustesse-2.test.ts`, `tests/unit/formats-robustesse-3.test.ts`, `tests/unit/formats-robustesse-4.test.ts`, `tests/unit/formats-robustesse-5.test.ts`, `tests/unit/formats-robustesse-6.test.ts`, `tests/unit/formats-robustesse-7.test.ts`, `tests/integration/formats-robustesse.test.ts` ; divergences non relues (dit) |
-| `.pptm`, `.potm` | Microsoft | à faire [macros jamais exécutées] | à faire | à faire | à faire | — |
+| `.pptm`, `.potm` | Microsoft | **couvert F3** (modèle ; macros jamais exécutées, signalées) | **couvert F1** [F2] | **couvert F3** (produit un `.pptm`) | **couvert F3** (copie d'un modèle) | `tests/integration/formats-macros.test.ts`, `tests/unit/formats-bench.test.ts` |
 | `.ppt`, `.pot`, `.pps` (97-2003) | Microsoft | à faire [par conversion] | à faire | à faire | à faire | — |
 | `.odp`, `.otp` | LibreOffice | **couvert F3** (modèle) | **couvert F1** [F3] | **couvert F3** (`.otp` produit un `.odp`) | **couvert F3** (copie d'un modèle) | `tests/integration/formats-presentations.test.ts`, `tests/unit/formats-bench.test.ts`, `tests/unit/formats-robustesse-3.test.ts`, `tests/unit/formats-reels.test.ts` (modèles `.otp` réels de LibreOffice, quand il est installé) |
-| `.fodp` (ODF à plat) | LibreOffice | à faire [F2] | à faire [F3] | à faire [F3] | à faire [F3] | — |
+| `.fodp` (ODF à plat) | LibreOffice | **couvert F3** (modèle) | **couvert F1** [F3] | **couvert F3** (produit un `.fodp`) | **couvert F3** (copie d'un modèle) | `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` |
 
 ### 3.4 Autres familles des suites
 
@@ -136,7 +145,7 @@ silence).
 | FMT-2 | Tableurs : génération depuis un modèle (`.xlsx`, `.ods`), export des vues et registres | Idem |
 | FMT-3 | Présentations (`.pptx`, `.odp`) : I, P, G, E | Idem |
 | FMT-4 | PDF : export de tout document et prévisualisation fidèle (convertisseur facultatif) | Idem ; comportement sans convertisseur vérifié |
-| FMT-5 | Formats binaires anciens, par conversion (convertisseur facultatif du poste) ; les variantes avec macros (`.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm`) sont traitées nativement, macros jamais exécutées (mission 3 de L, prévue au moment A du 2026-09-29) | Idem |
+| FMT-5 | Formats binaires anciens, par conversion (convertisseur facultatif du poste ; conception ADR-L3-2) ; les variantes avec macros (`.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm`) sont traitées nativement, macros jamais exécutées (**réalisé**, mission 3 de L, intégrée le 2026-09-29) | Idem |
 | FMT-6 | Autres familles (dessin, messagerie, bases de données, formules) et produits à part confirmés par R-20 (planification de projet, diagrammes, notes, publication) | Idem |
 
 **État au 2026-09-28** : FMT-0 (déclarations, inventaire, banc, matrice générée, corpus reproductible, écran « Formats
@@ -148,3 +157,10 @@ pris en charge ») et FMT-1 (`.odt`, `.ott`, `.dotx` prouvés) **intégrés** (c
 « modèles » de FMT-2 (classeurs `.xlsx`, `.xltx`, `.ods`, `.ots`) **intégrés** (mission 2 de L, `da2e6d4` ; mission close le
 2026-09-29, décision R-32, périmètre de la mission seulement). Restent : export des vues et registres en classeur (fin
 de FMT-2), FMT-4 à FMT-6 et les variantes à plat ou à macros listées au §3 (écart EC-05).
+
+**État au 2026-09-29 (mission 3 de L intégrée)** : fin de **FMT-2** (export des vues de la méthode en `.xlsx`, `.ods`,
+`.csv`, `documents.exportView`) ; variantes **à macros** de FMT-5 réalisées nativement (`.docm`, `.dotm`, `.xlsm`,
+`.xltm`, `.pptm`, `.potm`) ; ODF **à plat** (`.fodt`, `.fods`, `.fodp`) couvert ; FMT-4 et la conversion des binaires
+anciens de FMT-5 : conception seulement (ADR-L3-2 de L, convertisseur facultatif déjà installé sur le poste), rien de
+construit. Réserves de la revue du moment C en relance (caractères interdits en XML 1.0, écriture des archives).
+Ouverture réelle dans Word, Excel, PowerPoint et LibreOffice : recette (non vérifiée).

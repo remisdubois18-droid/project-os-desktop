@@ -20,7 +20,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | I — extensions | `session_01ANMFnwm1563gqy1ZdHoxgW` | `claude/chantier-i-extensions` | lancé le 2026-09-27 à 02:40:00Z (vague 6) |
 | J — connecteurs | `session_01TmewG1KrtoHLBsLMRLpV79` | `claude/chantier-j-connecteurs` | lancé le 2026-09-27 à 02:40:01Z (vague 6) |
 | K — collaboration | `session_01TsxmU9TyRUTBy3aQdZaDYk` | `claude/chantier-k-collaboration` | lancé le 2026-09-28 à 07:47:47Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 intégrée (`3af58a1`) ; relance 1 livrée (LIV-20260928-0915-K) |
-| L — formats | `session_01WV9zLd5KwnconcqgEiE3gR` | `claude/chantier-l-formats` | lancé le 2026-09-28 à 07:47:59Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 intégrée (`20772a3`) ; relance 1 livrée (LIV-20260928-0915-L) |
+| L — formats | `session_01WV9zLd5KwnconcqgEiE3gR` | `claude/chantier-l-formats` | lancé le 2026-09-28 à 07:47:59Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 intégrée le 2026-09-29 (`01a9ed1`, sous réserves), relance 1 |
 | M — fournisseurs | `session_015EgUvDUdQDKJrC8snxCeFb` | `claude/chantier-m-fournisseurs` | lancé le 2026-09-28 à 07:48:12Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0830-M), points 1 et 2 débloqués (LIV-20260929-0850-M), point 7 débloqué (LIV-20260929-1031-M) |
 | N — extensions à code | `session_01PxEk2xhamsWWerisv9LeeM` | `claude/chantier-n-extensions-code` | lancé le 2026-09-28 à 07:48:24Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 non intégrée (moment C) ; relance 1 livrée (LIV-20260928-0915-N) |
 
