@@ -444,6 +444,77 @@ export class RenderBudget {
   }
 }
 
+/**
+ * Plan du rendu (mission 3 de L, M2R6-L-5, reste d'EC-49) : avant de construire quoi que ce soit, chaque moteur parcourt
+ * la partie comme le rendu (lignes de liste, paragraphes) et dépense dans un budget distinct le texte exact et un
+ * minimum des nœuds que le rendu produira. Un document à emplacements répétés en très grand nombre est ainsi refusé
+ * avant que le rendu n'ait alloué sa sortie (le refus ne dépend plus du pic de mémoire). Le rendu garde son propre
+ * décompte (valeurs réelles, propriétés de run copiées) : le plan ne sous-estime que les nœuds, jamais le texte.
+ */
+export interface RenderPlanEngine {
+  /** Emplacements de liste d'une ligne de tableau ; `null` si l'élément n'est pas une ligne. */
+  rowListSlots(e: XmlElement): string[] | null;
+  /** Paragraphes remplis par le rendu d'une ligne. */
+  rowParagraphs(tr: XmlElement): XmlElement[];
+  isParagraph(e: XmlElement): boolean;
+  /** Le rendu parcourt aussi les enfants d'un paragraphe (zones de texte imbriquées). */
+  intoParagraphs: boolean;
+  /** Sous-arbres jamais rendus. */
+  skipped(e: XmlElement): boolean;
+  /** Emplacements reconnus d'un paragraphe, dans l'ordre. */
+  names(p: XmlElement): PlaceholderName[];
+  /** Nœuds au moins produits par une valeur insérée (hors propriétés de run copiées). */
+  valueNodes: number;
+}
+
+function plannedValue(name: PlaceholderName, model: RenderModel, row: { slot: string; list: RenderModel['lists'][string]; cells: Record<string, RenderCell> } | null): number {
+  if (name.column) {
+    if (row && name.slot === row.slot) {
+      const cell = row.cells[name.column];
+      return cell?.text != null ? cell.text.length : missingMarker(cell?.label ?? `${row.list.label} — ${name.column}`).length;
+    }
+    const list = model.lists[name.slot];
+    return missingMarker(list ? `${list.label} — ${name.column}` : `${name.slot}.${name.column}`).length;
+  }
+  const cell = model.scalars[name.slot];
+  return cell?.text != null ? cell.text.length : missingMarker(cell?.label ?? name.slot).length;
+}
+
+export function planRender(root: XmlElement, model: RenderModel, engine: RenderPlanEngine, budget: RenderBudget): void {
+  const paragraph = (p: XmlElement) => {
+    for (const n of engine.names(p)) budget.spend(plannedValue(n, model, null), engine.valueNodes);
+  };
+  const stack: XmlElement[] = [root];
+  while (stack.length) {
+    const container = stack.pop()!;
+    for (const c of container.children) {
+      if (c.type !== 'element' || engine.skipped(c)) continue;
+      const slots = engine.rowListSlots(c);
+      if (slots && slots.length > 0) {
+        const slot = slots[0]!;
+        const list = model.lists[slot];
+        const names = engine.rowParagraphs(c).flatMap((p) => engine.names(p));
+        const rowSize = elementTextSize(c);
+        const rowNodes = elementNodeCount(c);
+        if (!list || list.rows.length === 0) {
+          budget.spend(rowSize, rowNodes + names.length * engine.valueNodes);
+          continue;
+        }
+        for (const r of list.rows) {
+          let chars = rowSize;
+          for (const n of names) chars += plannedValue(n, model, { slot, list, cells: r.cells });
+          budget.spend(chars, rowNodes + names.length * engine.valueNodes);
+        }
+        continue;
+      }
+      if (engine.isParagraph(c)) {
+        paragraph(c);
+        if (engine.intoParagraphs) stack.push(c);
+      } else stack.push(c);
+    }
+  }
+}
+
 /** Nœuds d'un élément (éléments, attributs, textes), comptés sans récursion comme à la lecture : coût d'un clone. */
 export function elementNodeCount(e: XmlElement): number {
   let total = 0;
@@ -554,14 +625,28 @@ export interface RenderReport {
   leftover: string[];
 }
 
+/** Plan du rendu WordprocessingML : un contrôle de contenu compte au moins 13 nœuds (`w:sdt` … `w:t`, texte). */
+const WORD_PLAN: RenderPlanEngine = {
+  rowListSlots: (e) => (e.name === 'w:tr' ? rowListSlots(e) : null),
+  rowParagraphs: (tr) => paragraphsOf(tr),
+  isParagraph: (e) => e.name === 'w:p',
+  intoParagraphs: true,
+  skipped: () => false,
+  names: (p) => matchesOf(atomsOf(p)).flatMap((m) => (m.name ? [m.name] : [])),
+  valueNodes: 13,
+};
+
 export class Renderer {
   private nextId = 0x5f000000;
   readonly report: RenderReport = { filled: [], missing: [], unbound: [], leftover: [] };
+  private readonly plan: RenderBudget;
 
   constructor(
     private readonly model: RenderModel,
     private readonly budget = new RenderBudget(),
-  ) {}
+  ) {
+    this.plan = new RenderBudget(budget.maxChars, budget.maxNodes);
+  }
 
   private sdt(tag: string, cell: RenderCell, rPr: XmlElement | undefined, where: { slot: string; rowKey: string | null; column: string | null }): XmlElement {
     const absent = cell.text === null;
@@ -670,6 +755,7 @@ export class Renderer {
   renderPart(doc: XmlDocument): void {
     const root = rootElement(doc);
     if (!PART_ROOTS.has(root.name)) return;
+    planRender(root, this.model, WORD_PLAN, this.plan);
     this.renderContainer(root);
     // Contrôle après rendu : un emplacement resté brut (hors valeurs insérées) est signalé au compte rendu.
     for (const p of paragraphsOf(root)) {
