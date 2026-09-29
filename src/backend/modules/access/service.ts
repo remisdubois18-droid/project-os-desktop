@@ -24,6 +24,7 @@ import {
   WORKSPACE_TARGET,
   buildRules,
   decide,
+  decideServiceWrite,
   effectiveCapability,
   findPreset,
   permissionText,
@@ -42,9 +43,8 @@ import {
   type CapabilityRule,
   type TargetLookup,
 } from '../../../core/access';
-import { newId } from '../../../core/domain/ids';
 import type { WorkspaceSession } from '../../workspace/session';
-import type { BackendModule } from '../types';
+import type { BackendModule, ServiceWriteDecision, ServiceWriteInput } from '../types';
 import { relativeWithin } from '../../util/paths';
 
 /** Règles de toutes les méthodes connues (catalogue déduit, RC-03), calculées une fois. */
@@ -60,6 +60,8 @@ export const ACCESS_NOTICES: string[] = [
   'Écritures indirectes : pour un connecteur, un import, une extension ou un assistant, la permission de l’opération globale (par exemple « Appliquer une synchronisation » sur le projet) suffit ; les objets qu’elle écrit ne sont pas contrôlés un par un (contrôle objet par objet prévu : écart EC-44).',
   'Listes filtrées : projets (lisibles, ou avec une lecture limitée à un type ou un objet du projet), historique (événements des projets lisibles ; hors projet, lecture de tout l’espace), cibles de dépendance (projets lisibles). Non filtrées : les définitions de l’espace (méthodes, modèles de documents, exemples de configuration des réunions, origine des contributions d’extension), visibles avec une lecture sur n’importe quelle portée, et les dépendances d’un projet lisible, qui peuvent nommer des objets d’autres projets.',
   'Fichiers (ouvrir, montrer dans le dossier, examiner, fichier source copié par une pièce jointe, un import, une nouvelle version ou un connecteur) : chemin réel dans le dossier de l’espace (règle commune) ; portée du projet de l’élément dont l’identifiant figure dans le chemin ; un modèle de document connu de l’historique est accordé par une lecture sur n’importe quelle portée ; un autre fichier de l’espace sans élément connu (base…) exige une lecture sur tout l’espace ; un fichier source copié doit être couvert par une lecture de l’élément dont il dépend ; un fichier hors de l’espace ne s’ouvre pas, mais peut être examiné ou copié. Un refus ne nomme pas un projet absent de la liste des projets du compte. Limite : un chemin réseau vers le poste lui-même (\\\\localhost\\C$\\…) ou un lecteur substitué est vu hors de l’espace ; sous macOS, la casse n’est pas ignorée.',
+  'Liste des projets et refus : un compte voit un projet dans sa liste s’il peut « Lire un projet » ou lire un type ou un objet de ce projet ; un refus ne nomme que les projets de cette liste. Un compte en écriture seule, ou qui lit un projet sous une règle « @moi », peut donc lire ou écrire dans un projet absent de sa liste : ses refus y disent « (projet non visible) ». Les conséquences pour le compte affiché sont indiquées au-dessus de l’aperçu.',
+  'Enregistrements et extraction des actions : une permission limitée à une réunion (objet) ou au type « réunion » couvre ses enregistrements et transcriptions, et donc leur transcription ; préparer ou lancer l’extraction des actions par un assistant demande « Préparer » ou « Envoyer une demande à un assistant » sur le projet, parce qu’elle crée des propositions dans le projet.',
   LIMIT_NOTICE,
 ];
 
@@ -146,6 +148,23 @@ export class AccessService {
     knownEntity: (id) => !!this.s.db.get('SELECT 1 AS x FROM events WHERE entity_id = ? LIMIT 1', id),
     // Règle commune `TECH.chemin-dans-dossier` (coordination), lecture seule : aucune seconde règle (revue R2-K-1).
     relativeFile: (path) => relativeWithin(this.s.info.directory, path),
+    // Proposition (table du noyau, lecture seule ; P36-2) : objet visé ou objet à créer.
+    proposal: (id) => {
+      const r = this.s.db.get<{ project_id: string; kind: string; target_item_id: string | null; target_type_key: string; payload: string }>(
+        'SELECT project_id, kind, target_item_id, target_type_key, payload FROM proposals WHERE id = ?',
+        id,
+      );
+      if (!r) return null;
+      const payload = (JSON.parse(r.payload) ?? {}) as { title?: unknown; fields?: unknown };
+      return {
+        projectId: r.project_id,
+        kind: r.kind === 'update' || r.kind === 'transition' ? r.kind : 'create',
+        targetItemId: r.target_item_id,
+        targetTypeKey: r.target_type_key,
+        title: typeof payload.title === 'string' ? payload.title : '',
+        fields: payload.fields && typeof payload.fields === 'object' && !Array.isArray(payload.fields) ? (payload.fields as FieldValues) : {},
+      };
+    },
   };
 
   /** Recherches, plus la cible fournie par le module qui connaît l'identifiant (crochet `resolveAccessTarget`, K-3). */
@@ -183,7 +202,13 @@ export class AccessService {
       // Un refus décidé pendant la transaction est tracé après son annulation (sinon la trace serait annulée avec elle).
       const denial = this.pendingDenial;
       this.pendingDenial = null;
-      if (denial) this.recordDenial(denial.rule, denial.target, denial.account, denial.message);
+      // Hors de l'opération (contrat P3-1) : la trace d'un refus ne fait jamais d'un appel refusé une opération
+      // interrompue du journal de synchronisation.
+      if (denial) {
+        const record = () => this.recordDenial(denial.rule, denial.target, denial.account, denial.message);
+        if (this.s.db.inTransaction) record();
+        else this.s.outsideOperation(record);
+      }
     }
   }
 
@@ -235,6 +260,42 @@ export class AccessService {
     return this.state;
   }
 
+  /**
+   * Compte dont les droits décident d'un appel (revue P31-5) : pendant un rejeu (réservé au module `sync`), le **compte
+   * auteur** de l'opération (`session.actor`) ; sinon le compte choisi sur ce poste. Un compte auteur inconnu de cet
+   * espace : aucun compte (refus prudent).
+   */
+  callerAccount(profileId: string): AccessAccount | null {
+    if (!this.isTeam()) return null;
+    if (this.s.callInfo().replayed) return this.load().accounts.find((a) => a.id === this.s.actor.id) ?? null;
+    return this.currentAccount(profileId);
+  }
+
+  /**
+   * Décision des écritures de service (point 4 de la mission 3 ; D3-3, EC-44) : en mode individuel, tout est permis
+   * (comportement actuel) ; en mode équipe, décision pour le compte de l'opération, sur la cible résolue par le noyau.
+   * Lecture seule, sans trace (la transaction de l'écriture est annulée par le noyau ; l'analyse présente le refus).
+   */
+  authorizeServiceWrite(input: ServiceWriteInput): ServiceWriteDecision {
+    if (!this.isTeam()) return { allowed: true };
+    const state = this.load();
+    const account = input.operation.accountId ? state.accounts.find((a) => a.id === input.operation.accountId) ?? null : null;
+    const t = input.target;
+    const target: CallTarget = t.projectId === null && !t.objectId ? WORKSPACE_TARGET : { projectId: t.projectId, typeKey: t.typeKey, objectId: t.objectId, subject: t.subject };
+    const visible = (id: string) => this.decideFor('projects.get', { projectId: id }, account).allowed || this.readsWithin(account, id);
+    const verdict = decideServiceWrite({
+      rule: ACCESS_RULES.get(input.method),
+      method: input.method,
+      operationKind: input.operation.kind,
+      operationAccountName: input.operation.accountName,
+      account,
+      target,
+      state,
+      projectName: (id) => (visible(id) ? this.projectName(id) : '(projet non visible)'),
+    });
+    return verdict.allowed ? verdict : { allowed: false, message: verdict.message, details: verdict.details };
+  }
+
   /** Compte choisi sur ce poste (profil local), s'il existe encore. */
   currentAccount(profileId: string): AccessAccount | null {
     if (!this.isTeam()) return null;
@@ -283,7 +344,7 @@ export class AccessService {
     if (!rule) throw new PosError('FORBIDDEN', `Opération refusée : « ${method} » est absente du catalogue des capacités.`, { capability: method });
     if (rule.status === 'always') return;
     const target = resolveCallTarget(rule.target, method, params, this.lookupWith(modules));
-    const account = this.currentAccount(profile.id);
+    const account = this.callerAccount(profile.id);
     // Revue R3-K-4, K-10 (a), M2R1-K-1 (a) : un refus ne nomme un projet (ni ne donne son identifiant) que si ce projet
     // figure dans la liste des projets du compte (même règle que `filterResult`) ; sinon message neutre. La trace du refus
     // garde le projet réel.
@@ -366,7 +427,7 @@ export class AccessService {
    */
   filterResult(method: string, result: unknown, profile: Actor): unknown {
     if (!this.isTeam() || !Array.isArray(result)) return result;
-    const account = this.currentAccount(profile.id);
+    const account = this.callerAccount(profile.id);
     const readable = new Map<string, boolean>();
     const canRead = (method: string, projectId: string | null) => {
       const key = `${method}|${projectId}`;
@@ -417,6 +478,39 @@ export class AccessService {
         (h.scope.kind === 'object' && (h.scope.projectId ?? this.lookup.item(h.scope.objectId)?.projectId) === projectId);
       return inProject && reads.some((r) => selectorCovers(h.grant, r));
     });
+  }
+
+  /**
+   * Conséquences visibles pour un compte (M2R2-K-6) : règle de la liste des projets (même expression que le filtre de
+   * `projects.list` et que le masquage d'un refus) et limite de l'extraction des actions (M2R3-K-1). Nombres seulement.
+   */
+  private consequences(account: AccessAccount): string[] {
+    const out: string[] = [];
+    if (!account.active) return ['Compte désactivé : toutes ses opérations sont refusées, sa liste des projets est vide.'];
+    const state = this.load();
+    const held = heldPermissions(state, account.id);
+    const projects = this.s.db.all<{ id: string }>('SELECT id FROM projects').map((p) => p.id);
+    const listed = new Set(projects.filter((id) => this.decideFor('projects.get', { projectId: id }, account).allowed || this.readsWithin(account, id)));
+    const projectOf = (h: (typeof held)[number]): string | null | undefined =>
+      h.scope.kind === 'workspace' ? undefined : h.scope.kind === 'project' ? h.scope.projectId : h.scope.projectId ?? (h.scope.kind === 'object' ? this.lookup.item(h.scope.objectId)?.projectId ?? null : null);
+    const touched = new Set<string>();
+    for (const h of held) {
+      const p = projectOf(h);
+      if (p === undefined) projects.forEach((id) => touched.add(id));
+      else if (p) touched.add(p);
+    }
+    const hidden = [...touched].filter((id) => !listed.has(id)).length;
+    if (projects.length && listed.size === 0) {
+      out.push(`Aucun projet dans la liste de ce compte (il lui faut « Lire un projet » ou une lecture d’un type ou d’un objet du projet) : ses refus disent « (projet non visible) »${touched.size ? `, y compris pour ${touched.size === 1 ? 'le projet' : `les ${touched.size} projets`} où il a des droits (écriture seule, règle « @moi »…)` : ''}.`);
+    } else if (hidden) {
+      out.push(`${hidden} projet${hidden > 1 ? 's' : ''} où ce compte a des droits sans ${hidden > 1 ? 'les' : 'le'} voir dans sa liste (écriture seule, règle « @moi » sur le projet…) : ses refus y disent « (projet non visible) ».`);
+    }
+    const recordings = [...ACCESS_RULES.values()].filter((r) => r.group === 'recordings' && r.status === 'precise');
+    const narrow = held.some((h) => (h.scope.kind === 'object' || h.scope.kind === 'type') && recordings.some((r) => selectorCovers(h.grant, r)));
+    if (narrow) {
+      out.push('Permissions limitées à un objet ou à un type (une réunion, par exemple) : ce compte peut transcrire un enregistrement de cette réunion, mais préparer ou lancer l’extraction des actions demande « Préparer » ou « Envoyer une demande à un assistant » sur le projet (l’extraction crée des propositions dans le projet).');
+    }
+    return out;
   }
 
   /* ------------------------------------------------------------ Mode d'équipe */
@@ -559,7 +653,8 @@ export class AccessService {
   }
 
   createAccount(name: string, note?: string): AccessAccount {
-    const id = newId();
+    // Entités des tables répliquées : identifiant par `newEntityId()` (imposé au rejeu, P3-1).
+    const id = this.s.newEntityId();
     this.write(() => {
       if (this.load().accounts.some((a) => same(a.name, name))) throw new PosError('CONFLICT', `Un compte porte déjà le nom « ${name} ».`);
       const now = this.s.now();
@@ -666,7 +761,7 @@ export class AccessService {
   }
 
   private insertRole(p: { name: string; description: string; permissions: AccessPermission[]; fromPreset: string | null }): AccessRole {
-    const id = newId();
+    const id = this.s.newEntityId();
     const now = this.s.now();
     this.s.db.run(
       'INSERT INTO access_roles (id, name, description, permissions, from_preset, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -811,7 +906,7 @@ export class AccessService {
   }
 
   private insertAssignment(account: AccessAccount, role: AccessRole, scope: AssignmentScope): AccessAssignment {
-    const id = newId();
+    const id = this.s.newEntityId();
     this.s.db.run(
       'INSERT INTO access_assignments (id, account_id, role_id, scope_kind, project_id, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
       id,
@@ -918,6 +1013,7 @@ export class AccessService {
     for (const c of capabilities) counts[c.decision] += 1;
     return {
       notices: ACCESS_NOTICES,
+      consequences: this.isTeam() && account ? this.consequences(account) : [],
       account: account ? { id: account.id, name: account.name, active: account.active } : null,
       target: projectId ? { kind: 'project', projectId, projectName: this.projectName(projectId) } : { kind: 'workspace' },
       capabilities,

@@ -7,3 +7,4 @@ export * from './targets';
 export * from './decision';
 export * from './presets';
 export * from './delegation';
+export * from './service-writes';

@@ -4,10 +4,16 @@
  * Jeton du poste : coffre du poste `ctx.secrets` (clés `sync/<nom>`), lié à son adresse par `bindSecret`
  * (`src/core/providers/secret-binding.ts`, M) ; jamais dans l'espace. Client HTTP : `boundedFetch` (M).
  */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { SyncApi } from '../../../core/contracts/api';
-import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { PosError } from '../../../core/contracts/errors';
+import { boundedFetch, TransportError } from '../../../core/providers/transport';
+import type { WorkspaceSession } from '../../workspace/session';
+import type { BackendModule, CapturePort, Handlers, ModuleContext } from '../types';
 import type { Migration } from '../../db/migrations';
-import { HOSTING_PROFILES, SyncService } from './service';
+import { checkPointEndpoint, HOSTING_PROFILES, plainLocalhostFetch, plainLocalhostTarget, SyncService } from './service';
 
 export const syncMigrations: Migration[] = [
   {
@@ -25,10 +31,81 @@ export const syncMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'sync.0002_journal',
+    description: 'Journal des opérations de ce poste, opérations reçues et journal de l’autorité du point (tables propres au poste, jamais répliquées)',
+    up(db) {
+      db.exec(`
+        CREATE TABLE sync_ops (
+          local_seq INTEGER PRIMARY KEY AUTOINCREMENT,
+          id TEXT NOT NULL UNIQUE,
+          method TEXT NOT NULL,
+          params TEXT,
+          created_ids TEXT NOT NULL DEFAULT '[]',
+          base_revs TEXT NOT NULL DEFAULT '{}',
+          account_id TEXT NOT NULL,
+          account_name TEXT NOT NULL,
+          at TEXT NOT NULL,
+          hlc TEXT,
+          node TEXT,
+          state TEXT NOT NULL CHECK (state IN ('open', 'pending', 'applied', 'refused', 'local', 'interrupted')),
+          reason TEXT,
+          transactions INTEGER NOT NULL DEFAULT 0,
+          error TEXT,
+          point_seq INTEGER,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX sync_ops_state ON sync_ops (state, local_seq);
+        CREATE TABLE sync_received (
+          id TEXT PRIMARY KEY,
+          point_seq INTEGER NOT NULL,
+          method TEXT NOT NULL,
+          account_name TEXT NOT NULL,
+          outcome TEXT NOT NULL CHECK (outcome IN ('applied', 'failed', 'own')),
+          error TEXT,
+          received_at TEXT NOT NULL
+        );
+        CREATE TABLE sync_state (
+          key TEXT PRIMARY KEY,
+          value TEXT NOT NULL
+        );
+        CREATE TABLE sync_authority_log (
+          seq INTEGER PRIMARY KEY AUTOINCREMENT,
+          id TEXT NOT NULL UNIQUE,
+          node TEXT NOT NULL,
+          op TEXT NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('applied', 'refused')),
+          code TEXT,
+          message TEXT,
+          received_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
+/**
+ * Port de rejeu du module `sync` d'une application, pour l'autorité du point (`src/backend/sync-server/authority.ts`,
+ * même responsable) : le point embarque le même backend et rejoue par le même dispatcher (ADR-K6, K-11 (a)).
+ */
+const capturePorts = new WeakMap<object, CapturePort>();
+export function syncCapturePort(app: object): CapturePort | undefined {
+  return capturePorts.get(app);
+}
+
+/** Taille maximale d'une archive de l'état du point reçue par `sync.join`. */
+const SNAPSHOT_MAX_BYTES = 1024 * 1024 * 1024;
+
 function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string> {
-  const svc = () => ctx.requireSession().service('sync', (s) => new SyncService(s, ctx.secrets));
+  const serviceOf = (session: WorkspaceSession) =>
+    session.service('sync', (s) => new SyncService(s, ctx.secrets, undefined, undefined, (op) => ctx.capture.replay(op)));
+  const svc = () => serviceOf(ctx.requireSession());
+  capturePorts.set(ctx.app, ctx.capture);
+  // Crochet de capture (contrat P3-1) : journal des opérations d'un poste inscrit ; sans effet sinon.
+  ctx.capture.setHook({
+    onTransaction: (tx) => serviceOf(tx.session).journalTransaction(tx),
+    onCallEnd: (end) => serviceOf(end.session).journalCallEnd(end),
+  });
   return {
     'sync.status': () => svc().status(),
     'sync.profiles': () => HOSTING_PROFILES.map((p) => ({ ...p })),
@@ -37,6 +114,42 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
     'sync.setToken': (p) => svc().setToken(p.token),
     'sync.clearToken': () => svc().clearToken(),
     'sync.test': () => svc().test(),
+    'sync.node': () => (ctx.app.currentSession ? svc().node() : { state: 'individual', node: null, since: null }),
+    'sync.register': () => svc().register(),
+    'sync.syncNow': () => svc().syncNow(),
+    'sync.journal': (p) => svc().journal(p?.limit),
+    'sync.issueAccountToken': (p) => svc().issueAccountToken(p.accountId, p.bootstrapToken),
+    'sync.revokeAccountToken': (p) => svc().revokeAccountToken(p.accountId, p.bootstrapToken),
+    'sync.join': async (p) => {
+      const check = checkPointEndpoint(p.url);
+      if (!check.ok || !check.url) throw new PosError('VALIDATION', check.problems[0] ?? 'Adresse invalide.');
+      const url = `${check.url}/v1/snapshot`;
+      let res: Awaited<ReturnType<typeof boundedFetch>>;
+      try {
+        res = await boundedFetch(plainLocalhostTarget(url) ? plainLocalhostFetch : (fetch as never), { method: 'GET', url, headers: { authorization: `Bearer ${p.token}` } }, { timeoutMs: 300_000, maxBytes: SNAPSHOT_MAX_BYTES });
+      } catch (e) {
+        throw new PosError('UNSUPPORTED', `Point injoignable : ${e instanceof TransportError ? e.message : 'erreur de connexion.'}`);
+      }
+      if (res.status !== 200) throw new PosError(res.status === 401 || res.status === 403 ? 'FORBIDDEN' : 'VALIDATION', `Le point refuse de fournir son état (HTTP ${res.status}).`);
+      const seq = Number(res.headers.get('x-pos-sync-seq'));
+      if (!Number.isInteger(seq) || seq < 0) throw new PosError('VALIDATION', 'Réponse du point illisible : numéro d’ordre absent.');
+      const tmp = mkdtempSync(join(tmpdir(), 'pos-sync-join-'));
+      try {
+        const archive = join(tmp, 'etat-du-point.zip');
+        writeFileSync(archive, res.body);
+        if (ctx.app.currentSession) await ctx.app.call('workspace.close');
+        await ctx.app.call('backup.restore', { path: archive, directory: p.directory });
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
+      const info = await ctx.app.call('workspace.open', { directory: p.directory });
+      const s = svc();
+      s.prepareJoined(seq);
+      s.configure(p.url, p.profile);
+      s.setToken(p.token);
+      await s.register();
+      return { directory: p.directory, workspaceId: info.id, seq, node: s.node().node ?? '' };
+    },
   };
 }
 
@@ -44,4 +157,13 @@ export const syncModule: BackendModule = {
   id: 'sync',
   migrations: syncMigrations,
   createHandlers: createSyncHandlers,
+  onSessionOpen(session) {
+    // Opération restée ouverte (poste arrêté pendant l'appel) : interrompue, jamais envoyée (revue P31-6).
+    new SyncService(session, { available: () => false, set: () => undefined, get: () => null, delete: () => false, keys: () => [] }).markStopped();
+  },
+  /**
+   * Réplication (mission 3) : l'adresse du point est propre au poste (jamais captée ; `sync.*` sont des méthodes du
+   * poste, D3-2).
+   */
+  replication: { stationTables: ['sync_point', 'sync_ops', 'sync_received', 'sync_state', 'sync_authority_log'] },
 };
