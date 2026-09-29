@@ -129,6 +129,55 @@ Sources : `docs/coordination/reponses/REP-20260927-2150-R-01.md`, `REP-20260927-
   (sinon deux postes pourraient publier deux versions de même numéro).
 - **Sauvegardes** : celles de chaque poste restent possibles ; le point de synchronisation a les siennes.
 
+### 5.1 Contrat pré-câblé de capture et d'écritures de service (P3-1, P3-2 ; 2026-09-29)
+
+Pré-câblage de la coordination (D3-2, D3-3 du moment A des missions 3 ; demandes de K, ADR-K6 point 5, REP-20260929-0945-K-11),
+à revoir indépendamment avant les points 1 à 4 de la mission 3 de K. **Sans crochet ni décision installés, rien ne
+change** (mode individuel, tests existants inchangés).
+
+- **Opération** (`src/core/contracts/capture.ts`, `CapturedCall`) : un appel d'API **de premier niveau** validé
+  (identifiant UUID v7, méthode, paramètres validés, identifiants créés dans l'ordre, `baseRevs`, compte, `hlc` posé par
+  `sync`, heure du poste). Le dispatcher ouvre un **contexte d'appel** (`src/backend/workspace/call-context.ts`,
+  `AsyncLocalStorage`) ; un appel imbriqué (`ctx.app.call`) partage l'opération de son appel de premier niveau.
+- **Plusieurs transactions par appel** (écart connu avec la demande de K, K-11 (e)) : un appel de premier niveau peut
+  comporter plusieurs transactions (appels imbriqués, connecteurs, import). Le crochet `CaptureHook.onTransaction` est
+  appelé **dans chaque transaction** de premier niveau qui a écrit dans l'historique, **avant sa validation** (le journal
+  peut s'écrire dans la même transaction ; une erreur du crochet annule la transaction), avec l'identifiant de
+  l'opération, la méthode, les paramètres, le rang (`txIndex`), les identifiants créés dans cette transaction, l'auteur.
+  `onCallEnd` est appelé ensuite, hors transaction (réussite ou échec, nombre de transactions validées). Un appel
+  interrompu entre deux transactions laisse sa première transaction validée : `sync` le présente, ne le rejoue jamais en
+  silence. Une transaction annulée ne laisse aucune trace dans l'opération.
+- **Jamais captées ni rejouées** (le crochet reçoit quand même leurs transactions, avec la raison `uncaptured`) :
+  méthodes du poste (`STATION_METHOD_PATTERNS` : `app.*`, `profile.*`, `workspace.*`, `shell.*`, `backup.*`, `sync.*`),
+  méthodes déclarées par leur module (`replication.uncapturedMethods`), paramètre de **chemin local** (`path`, `paths`,
+  `directory`, `destination`, `…Path`), **octets** (`Uint8Array`, `ArrayBuffer`), écritures hors d'un appel d'API
+  (`outside-call`). Limite : l'effet d'une opération à chemin local (import d'un fichier, d'un pack, d'un modèle) n'est
+  pas rejoué en C3 ; il suivra un appel capturable portant le contenu ou la synchronisation des fichiers (C5).
+- **Rejeu** (`ModuleContext.capture.replay`, **réservé au module `sync`**, `FORBIDDEN` pour tout autre) : nouvelle
+  opération (jamais imbriquée dans l'appel qui rejoue), mêmes validation, contrôles d'accès et gestionnaire qu'un appel
+  direct ; l'auteur des écritures et de l'historique est le compte de l'opération **pour cet appel seulement**
+  (`session.actor`, propre à chaque appel : un appel concurrent garde le compte actif du poste) ; les identifiants
+  imposés sont consommés dans l'ordre par `session.newEntityId()`, que les services du noyau utilisent pour toute
+  création d'entité. Divergence : plus d'identifiants demandés qu'imposés → `CONFLICT`, transaction annulée ; moins →
+  `CONFLICT` rendu à la fin (transactions déjà validées, à présenter). Aucun identifiant ne peut être imposé par un appel
+  de l'interface (aucun paramètre du contrat ne le permet). Tout module qui crée une entité d'une table répliquée doit
+  prendre son identifiant par `session.newEntityId()` avant que ses méthodes soient rejouées.
+- **Déclarations** (`BackendModule.replication` : `replicatedTables`, `stationTables`, `uncapturedMethods`) : le noyau
+  déclare toutes ses tables (`actors` propre au poste) ; les autres modules déclarent les leurs (liste des tables non
+  déclarées donnée pour information par `tests/unit/capture-declarations.test.ts`).
+- **Écritures de service** (P3-2, D3-3, EC-44) : une écriture faite au nom d'un connecteur, d'un import, d'une extension
+  ou d'un assistant s'exécute dans `session.runServiceOperation({ kind, operationId, accountId, accountName }, fn)` ; les
+  services du noyau (`items` création, modification, transition, suppression, restauration ; `links` création,
+  suppression ; `proposals` création ; `projects` création, modification) appellent la décision d'accès **dans la
+  transaction, avant l'écriture**, pour le compte de l'opération ; refus → `FORBIDDEN`, transaction annulée. Décision à
+  blanc : `session.checkServiceWrite(input)`. La décision (`WriteAuthorizer`) est installée par **le seul module
+  `access`** (`ModuleContext.writes`) ; sans elle, tout est permis ; les tests l'installent pour la simuler. Un appel
+  direct de l'interface n'est pas concerné (contrôlé par le dispatcher). L'import (coordination) est adapté : un refus
+  apparaît sur sa ligne dans l'aperçu (simulation) ; à l'exécution, il annule l'import entier. Connecteurs et assistant :
+  mission 3 de M, point 7. Non couverts : décisions de phase et de clôture, migration de projet, références (aucune
+  opération de service ne les écrit aujourd'hui).
+- Tests : `tests/integration/capture-precablage.test.ts`, `tests/unit/capture-declarations.test.ts`.
+
 ## 6. Conflits (proposition)
 
 | Situation | Traitement proposé |

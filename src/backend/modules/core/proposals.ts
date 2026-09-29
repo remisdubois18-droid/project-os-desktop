@@ -7,7 +7,6 @@ import { PosError } from '../../../core/contracts/errors';
 import type { FieldValues, Item, Proposal, ProposalStatus, Provenance } from '../../../core/contracts/entities';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { initialFieldValues } from '../../../core/domain/fields';
-import { newId } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -89,7 +88,13 @@ export class ProposalService {
       }
       const { values, issues } = initialFieldValues(type.fields, params.payload.fields ?? {});
       if (issues.length) throw new PosError('VALIDATION', 'La proposition contient des valeurs invalides.', issues);
-      const id = newId();
+      this.s.authorizeServiceWrite('propose', 'proposals.create', {
+        projectId: project.id,
+        typeKey: type.key,
+        ...(params.sourceId ? { objectId: params.sourceId } : {}),
+        subject: { title: params.payload.title.trim(), state: null, fields: values },
+      });
+      const id = this.s.newEntityId();
       this.s.db.run(
         `INSERT INTO proposals (id, project_id, source_kind, source_id, source_excerpt, target_type_key, payload, status, created_at, created_by)
          VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,

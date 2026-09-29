@@ -4,7 +4,6 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import { CROSS_PROJECT_LINK_KINDS, type Link } from '../../../core/contracts/entities';
-import { newId } from '../../../core/domain/ids';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
 
@@ -84,7 +83,8 @@ export class LinkService {
       }
       const existing = this.s.db.get<LinkRow>('SELECT * FROM links WHERE from_id = ? AND to_id = ? AND kind = ?', params.fromId, params.toId, params.kind);
       if (existing) return toLink(existing);
-      const id = newId();
+      this.s.authorizeServiceWrite('link', 'links.create', { projectId: project.id, typeKey: from.typeKey, objectId: from.id });
+      const id = this.s.newEntityId();
       this.s.db.run(
         'INSERT INTO links (id, project_id, from_id, to_id, kind, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
         id,
@@ -111,6 +111,7 @@ export class LinkService {
       const row = this.s.db.get<LinkRow>('SELECT * FROM links WHERE id = ?', id);
       if (!row) throw notFound('Lien', id);
       this.s.projects.assertWritable(this.s.projects.get(row.project_id));
+      this.s.authorizeServiceWrite('delete', 'links.delete', { projectId: row.project_id, objectId: row.from_id });
       // Projet de la cible lu avant la suppression, pour tracer une dépendance entre projets comme à sa création
       // (`toProjectId`, demande F-6 / F-9) ; une cible supprimée logiquement garde son projet.
       const target = this.s.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', row.to_id);

@@ -310,6 +310,16 @@ export class ImportService {
     return { preview: { ...preview, fingerprint }, plan: plan.rows, context, content, settings };
   }
 
+  /**
+   * Écritures au nom de l'import (pré-câblage P3-2, D3-3, EC-44) : chaque objet créé, modifié ou supprimé est soumis à la
+   * décision d'accès pour le compte qui lance l'import. Dans l'aperçu (simulation), un refus apparaît sur sa ligne ; à
+   * l'exécution, il annule l'import entier (rien n'est importé).
+   */
+  private asImport<T>(batchId: string, fn: () => T): T {
+    const actor = this.s.actor;
+    return this.s.runServiceOperation({ kind: 'import', operationId: batchId, accountId: actor.id, accountName: actor.name }, fn);
+  }
+
   /** Rejoue les écritures dans une transaction annulée ; un point de reprise isole chaque ligne. */
   private simulate(
     context: Analysis['context'],
@@ -320,7 +330,7 @@ export class ImportService {
     let projectError: string | null = null;
     const batchId = newId();
     try {
-      this.s.tx(() => {
+      this.asImport(batchId, () => this.s.tx(() => {
         let projectId: string;
         try {
           projectId = this.ensureProject(context, target);
@@ -342,7 +352,7 @@ export class ImportService {
           }
         }
         throw new RollbackSignal();
-      });
+      }));
     } catch (e) {
       if (!(e instanceof RollbackSignal)) throw e;
     }
@@ -438,7 +448,7 @@ export class ImportService {
     const absolute = join(this.s.info.directory, relativePath);
     writeFileAtomic(absolute, a.content, { readOnly: true, failure: 'L’écriture du fichier a échoué ; rien n’a été enregistré.' });
     try {
-      this.s.tx(() => {
+      this.asImport(batchId, () => this.s.tx(() => {
         const projectId = this.ensureProject(a.context, p.target);
         const results = new Map<number, Applied>();
         for (const row of toWrite) {
@@ -504,7 +514,7 @@ export class ImportService {
           },
           correlationId: batchId,
         });
-      });
+      }));
     } catch (e) {
       removeQuietly(join(absolute, '..'));
       throw e;
@@ -649,7 +659,7 @@ export class ImportService {
 
   /** Annule un lot : objets créés supprimés (suppression logique), objets mis à jour remis à leurs valeurs d'avant. */
   revert(id: string, reason: string): ImportBatchDetail {
-    this.s.tx(() => {
+    this.asImport(id, () => this.s.tx(() => {
       const b = this.batchRow(id);
       const rows = this.rowRecords(id);
       const blockers = this.revertBlockers(b, rows);
@@ -690,7 +700,7 @@ export class ImportService {
         },
         correlationId: id,
       });
-    });
+    }));
     return this.get(id);
   }
 
