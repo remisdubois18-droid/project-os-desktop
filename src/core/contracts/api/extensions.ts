@@ -45,6 +45,11 @@ const grantInputSchema = z.strictObject({
     .min(1)
     .max(20)
     .optional(),
+  /**
+   * `schedule` (mission 3) : intervalle des exécutions planifiées, en minutes, borné (`SCHEDULE_MIN_MINUTES` à
+   * `SCHEDULE_MAX_MINUTES`). Exécutions seulement pendant que l'application est ouverte, sous le compte qui a accordé.
+   */
+  schedule: z.strictObject({ everyMinutes: z.number().int().min(15).max(10_080) }).optional(),
 });
 
 /** Nature d'une contribution de contenu (v1). Toute autre nature est refusée à l'inspection. */
@@ -162,6 +167,8 @@ export interface ExtensionGrant {
   scopeText: string;
   /** `network.hosts` : origines accordées, chacune avec l'accès local accordé ou non ; `null` pour les autres permissions. */
   hosts: ExtensionGrantHost[] | null;
+  /** `schedule` : intervalle et prochaine échéance (heure du poste) ; `null` pour les autres permissions. */
+  schedule: { everyMinutes: number; nextDueAt: Timestamp | null } | null;
   /** Version de l'extension au moment de l'accord. */
   version: string;
   grantedAt: Timestamp;
@@ -218,6 +225,8 @@ export interface ExtensionRunRecord {
   version: string;
   startedAt: Timestamp;
   startedBy: string;
+  /** Lancement : par une personne (`manual`) ou par la planification accordée (`schedule`, mission 3). */
+  trigger: 'manual' | 'schedule';
   endedAt: Timestamp | null;
   outcome: ExtensionRunOutcome;
   message: string;

@@ -71,6 +71,8 @@ import {
   EXTENSION_MAX_TOTAL_BYTES,
   CONTRIBUTION_FILES,
   DEFAULT_RUN_LIMITS,
+  SCHEDULE_MAX_MINUTES,
+  SCHEDULE_MIN_MINUTES,
   EXTENSION_CODE_MAX_BYTES,
   EXTENSION_SIGNATURE_FILE,
   EXTENSION_SIGNATURE_MAX_BYTES,
@@ -148,6 +150,8 @@ interface GrantRow {
   revoked_by: string | null;
   revoke_reason: string | null;
   hosts: string | null;
+  schedule: string | null;
+  granted_by_id: string | null;
 }
 
 interface RunRow {
@@ -162,6 +166,7 @@ interface RunRow {
   calls: number;
   refused: number;
   isolation: string | null;
+  trigger: 'manual' | 'schedule';
 }
 
 interface CallRow {
@@ -180,6 +185,7 @@ export interface GrantInput {
   permission: string;
   scope: AccessScope;
   hosts?: (string | { origin: string; local?: boolean | undefined })[] | undefined;
+  schedule?: { everyMinutes: number } | undefined;
 }
 
 /** Accord contrôlé : origines normalisées, chacune avec l'accès local accordé ou non (M2-N-1). */
@@ -187,6 +193,7 @@ interface CheckedGrant {
   permission: string;
   scope: AccessScope;
   hosts?: ExtensionGrantHost[];
+  schedule?: { everyMinutes: number };
 }
 
 interface ContributionRow {
@@ -233,6 +240,11 @@ function storedSignature(text: string | null): ExtensionSignatureInfo {
 const EXTENSION_PATH_EXAMPLE = 'C:\\Dossier\\extension.posext';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Horodatage ISO augmenté de `minutes`. */
+function addMinutes(iso: string, minutes: number): string {
+  return new Date(Date.parse(iso) + minutes * 60_000).toISOString();
+}
 
 export class ExtensionService {
   constructor(
@@ -1111,6 +1123,7 @@ export class ExtensionService {
         scope,
         scopeText: scope ? scopeText(scope, this.projectName) : 'portée illisible (n’ouvre aucun accès)',
         hosts: parseGrantHosts(g.hosts),
+        schedule: this.grantSchedule(g),
         version: g.version,
         grantedAt: g.granted_at,
         grantedBy: g.granted_by,
@@ -1155,37 +1168,54 @@ export class ExtensionService {
     } else if (g.hosts !== undefined) {
       throw new PosError('VALIDATION', 'Des hôtes ne s’accordent qu’avec la permission « network.hosts ».');
     }
+    // Planification (mission 3) : intervalle choisi explicitement, borné ; aucun intervalle par défaut.
+    let schedule: { everyMinutes: number } | undefined;
+    if (g.permission === 'schedule') {
+      const every = g.schedule?.everyMinutes;
+      if (every === undefined) throw new PosError('VALIDATION', 'Choisissez l’intervalle des exécutions planifiées.');
+      if (!Number.isInteger(every) || every < SCHEDULE_MIN_MINUTES || every > SCHEDULE_MAX_MINUTES) {
+        throw new PosError('VALIDATION', `Intervalle des exécutions planifiées : de ${SCHEDULE_MIN_MINUTES} minutes à ${SCHEDULE_MAX_MINUTES / 1440} jours.`);
+      }
+      schedule = { everyMinutes: every };
+    } else if (g.schedule !== undefined) {
+      throw new PosError('VALIDATION', 'Un intervalle ne s’accorde qu’avec la permission « Planification ».');
+    }
     if ((scope.kind === 'project' || scope.kind === 'type') && scope.projectId) await this.app.call('projects.get', { id: scope.projectId });
     if (scope.kind === 'object') await this.app.call('items.get', { id: scope.objectId });
     // Plafond (R-29) : l'accord reste contenu dans le plafond de l'espace, décidé par `scopeContains` de K.
     if (!withinCeiling(this.s, this.policy().ceiling, g.permission, scope)) {
       throw new PosError('VALIDATION', `Accord hors du plafond fixé pour cet espace (« ${def.label} », ${scopeText(scope, this.projectName)}) : rien n’est accordé.`);
     }
-    return { permission: g.permission, scope, ...(hosts ? { hosts } : {}) };
+    return { permission: g.permission, scope, ...(hosts ? { hosts } : {}), ...(schedule ? { schedule } : {}) };
   }
 
   /** Enregistre un accord (dans une transaction) ; un accord identique en vigueur n'est pas dupliqué. */
   private insertGrant(extensionId: string, version: string, g: CheckedGrant): void {
     const scope = JSON.stringify(canonicalScope(g.scope));
     const hosts = g.hosts ? serializeGrantHosts(g.hosts) : null;
-    const same = this.grantRows(extensionId).find((x) => x.revoked_at === null && x.permission === g.permission && x.scope === scope && x.hosts === hosts);
+    const schedule = g.schedule ? JSON.stringify({ everyMinutes: g.schedule.everyMinutes }) : null;
+    const same = this.grantRows(extensionId).find((x) => x.revoked_at === null && x.permission === g.permission && x.scope === scope && x.hosts === hosts && x.schedule === schedule);
     if (same) return;
     const id = newId();
+    const now = this.s.now();
     this.s.db.run(
-      'INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by, hosts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      id, extensionId, g.permission, scope, version, this.s.now(), this.s.actor.name, hosts,
+      'INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by, hosts, schedule, granted_by_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      id, extensionId, g.permission, scope, version, now, this.s.actor.name, hosts, schedule, this.s.actor.id,
     );
+    // Première échéance : un intervalle après l'accord (jamais d'exécution immédiate à l'accord).
+    if (g.schedule) this.s.db.run('INSERT INTO extension_schedule_state (grant_id, next_due_at) VALUES (?, ?)', id, addMinutes(now, g.schedule.everyMinutes));
     this.s.record({
       projectId: null,
       entityKind: EXTENSION_ENTITY,
       entityId: extensionId,
       action: 'extensions.permission_granted',
       data: {
-        summary: `Permission « ${permissionDef(g.permission)?.label ?? g.permission} » accordée à l’extension ${extensionId} (${scopeText(g.scope, this.projectName)}${g.hosts ? ` ; hôtes : ${grantHostsText(g.hosts)}` : ''})`,
+        summary: `Permission « ${permissionDef(g.permission)?.label ?? g.permission} » accordée à l’extension ${extensionId} (${scopeText(g.scope, this.projectName)}${g.hosts ? ` ; hôtes : ${grantHostsText(g.hosts)}` : ''}${g.schedule ? ` ; toutes les ${g.schedule.everyMinutes} min, sous le compte ${this.s.actor.name}` : ''})`,
         grantId: id,
         permission: g.permission,
         scope: g.scope,
         ...(g.hosts ? { hosts: g.hosts } : {}),
+        ...(g.schedule ? { schedule: g.schedule, account: { id: this.s.actor.id, name: this.s.actor.name } } : {}),
         version,
       },
     });
@@ -1269,6 +1299,95 @@ export class ExtensionService {
   }
 
   private readonly active = new Map<string, ActiveRun>();
+  /** Extensions dont l'exécution en cours de lancement vient de la planification (lu une fois par `run`). */
+  private readonly scheduledPending = new Set<string>();
+  private ticking = false;
+
+  /** Intervalle et prochaine échéance d'un accord `schedule` ; `null` pour les autres permissions. */
+  private grantSchedule(g: GrantRow): ExtensionGrant['schedule'] {
+    if (g.permission !== 'schedule' || g.schedule === null) return null;
+    const every = parseJson<{ everyMinutes?: unknown } | null>(g.schedule, null)?.everyMinutes;
+    if (typeof every !== 'number') return null;
+    const state = this.s.db.get<{ next_due_at: string }>('SELECT next_due_at FROM extension_schedule_state WHERE grant_id = ?', g.id);
+    return { everyMinutes: every, nextDueAt: g.revoked_at === null ? (state?.next_due_at ?? null) : null };
+  }
+
+  /**
+   * Échéances des exécutions planifiées (mission 3, ADR-N7), vérifiées pendant que l'application est ouverte (appelé par
+   * le planificateur, `scheduler.ts`). Pour chaque accord `schedule` en vigueur et échu : prochaine échéance fixée à
+   * maintenant + intervalle (aucun rattrapage) ; exécution lancée par le dispatcher (contrôle d'accès du compte) si le
+   * compte actif est celui qui a accordé la planification, que l'extension est active et qu'aucune de ses exécutions
+   * n'est en cours ; sinon, report tracé dans l'historique. Rend les exécutions lancées et les reports.
+   */
+  async scheduleTick(now: string = this.s.now()): Promise<{ started: string[]; skipped: { extensionId: string; reason: string }[] }> {
+    const out = { started: [] as string[], skipped: [] as { extensionId: string; reason: string }[] };
+    if (this.ticking || this.s.isClosed) return out;
+    this.ticking = true;
+    try {
+      const rows = this.s.db.all<GrantRow & { next_due_at: string | null }>(
+        `SELECT g.*, st.next_due_at FROM extension_grants g LEFT JOIN extension_schedule_state st ON st.grant_id = g.id
+         WHERE g.permission = 'schedule' AND g.revoked_at IS NULL ORDER BY g.granted_at, g.id`,
+      );
+      const ceiling = this.policy().ceiling;
+      const launches: Promise<void>[] = [];
+      for (const g of rows) {
+        const sched = this.grantSchedule(g);
+        if (!sched) continue;
+        const due = g.next_due_at ?? addMinutes(g.granted_at, sched.everyMinutes);
+        if (now < due) continue;
+        // Échéance consommée d'abord : un échec ou un report ne relance rien avant l'intervalle suivant.
+        this.s.tx(() =>
+          this.s.db.run(
+            'INSERT INTO extension_schedule_state (grant_id, next_due_at) VALUES (?, ?) ON CONFLICT(grant_id) DO UPDATE SET next_due_at = excluded.next_due_at',
+            g.id, addMinutes(now, sched.everyMinutes),
+          ),
+        );
+        const r = this.row(g.extension_id);
+        const skip = (reason: string) => {
+          out.skipped.push({ extensionId: g.extension_id, reason });
+          if (this.s.isClosed) return;
+          this.s.tx(() =>
+            this.s.record({
+              projectId: null,
+              entityKind: EXTENSION_ENTITY,
+              entityId: g.extension_id,
+              action: 'extensions.schedule_skipped',
+              data: { summary: `Exécution planifiée de l’extension ${g.extension_id} non lancée : ${reason}`, grantId: g.id, reason },
+            }),
+          );
+        };
+        if (!r || r.state !== 'active') continue; // désactivée ou désinstallée : rien (l'accord est retiré à la désinstallation)
+        if (!withinCeiling(this.s, ceiling, 'schedule', { kind: 'workspace' })) {
+          skip('planification hors du plafond des accords de l’espace');
+          continue;
+        }
+        if (g.granted_by_id === null || g.granted_by_id !== this.s.actor.id) {
+          skip(`le compte actif (${this.s.actor.name}) n’est pas celui qui a accordé la planification (${g.granted_by})`);
+          continue;
+        }
+        if ([...this.active.values()].some((x) => x.extensionId === g.extension_id)) {
+          skip('une exécution de cette extension est déjà en cours');
+          continue;
+        }
+        this.scheduledPending.add(g.extension_id);
+        out.started.push(g.extension_id);
+        launches.push(
+          this.app
+            .call('extensions.run', { id: g.extension_id })
+            .then(() => undefined)
+            .catch((e: unknown) => {
+              // Refus du contrôle d'accès (aucune exécution créée) : report tracé. Les autres issues sont déjà tracées
+              // par l'exécution elle-même (isolation indisponible, politique, limites).
+              if (this.scheduledPending.delete(g.extension_id)) skip(`refusée : ${message(e)}`);
+            }),
+        );
+      }
+      await Promise.all(launches);
+      return out;
+    } finally {
+      this.ticking = false;
+    }
+  }
 
   /** Arrête les exécutions en cours de l'extension (processus détruit, jetons invalidés) ; retourne leur nombre. */
   stopRuns(extensionId: string, reason: string): number {
@@ -1294,8 +1413,13 @@ export class ExtensionService {
     if ([...this.active.values()].some((x) => x.extensionId === id)) throw new PosError('CONFLICT', 'Cette extension est déjà en cours d’exécution.');
     const runId = newId();
     const who = this.s.actor.name;
+    // Lancement par la planification : marqué par `scheduleTick` juste avant l'appel (passé par le contrôle d'accès).
+    const trigger = this.scheduledPending.delete(id) ? 'schedule' : 'manual';
     this.s.tx(() =>
-      this.s.db.run("INSERT INTO extension_runs (id, extension_id, version, started_at, started_by, outcome) VALUES (?, ?, ?, ?, ?, 'running')", runId, id, r.current_version, this.s.now(), who),
+      this.s.db.run(
+        "INSERT INTO extension_runs (id, extension_id, version, started_at, started_by, outcome, trigger) VALUES (?, ?, ?, ?, ?, 'running', ?)",
+        runId, id, r.current_version, this.s.now(), who, trigger,
+      ),
     );
     // Politique de signature réappliquée à chaque exécution (elle a pu changer depuis l'installation).
     const policyProblem = this.policyViolation(r);
@@ -1377,21 +1501,23 @@ export class ExtensionService {
       limit: 'arrêtée à une limite',
       isolation_unavailable: 'refusée faute d’environnement isolé vérifié',
     };
-    if (this.s.isClosed) return this.runRecord({ id: runId, extension_id: r.id, version: r.current_version, started_at: '', started_by: '', ended_at: null, outcome: o.outcome, message: o.message, calls: counts.calls, refused: counts.refused, isolation: o.isolation ? JSON.stringify(o.isolation) : null });
+    if (this.s.isClosed) return this.runRecord({ id: runId, extension_id: r.id, version: r.current_version, started_at: '', started_by: '', ended_at: null, outcome: o.outcome, message: o.message, calls: counts.calls, refused: counts.refused, isolation: o.isolation ? JSON.stringify(o.isolation) : null, trigger: 'manual' });
     this.s.tx(() => {
       this.s.db.run(
         'UPDATE extension_runs SET ended_at = ?, outcome = ?, message = ?, calls = ?, refused = ?, isolation = ? WHERE id = ?',
         this.s.now(), o.outcome, o.message.slice(0, 2000), counts.calls, counts.refused, o.isolation ? JSON.stringify(o.isolation) : null, runId,
       );
+      const scheduled = this.s.db.get<{ trigger: string }>('SELECT trigger FROM extension_runs WHERE id = ?', runId)?.trigger === 'schedule';
       this.s.record({
         projectId: null,
         entityKind: EXTENSION_ENTITY,
         entityId: r.id,
         action: o.outcome === 'completed' ? 'extensions.run_completed' : 'extensions.run_failed',
         data: {
-          summary: `Exécution de l’extension « ${r.name} » ${r.current_version} ${labels[o.outcome]} : ${counts.calls} appel(s) accepté(s), ${counts.refused} refusé(s)${o.outcome === 'completed' ? '' : ` — ${o.message}`}`,
+          summary: `Exécution ${scheduled ? 'planifiée ' : ''}de l’extension « ${r.name} » ${r.current_version} ${labels[o.outcome]} : ${counts.calls} appel(s) accepté(s), ${counts.refused} refusé(s)${o.outcome === 'completed' ? '' : ` — ${o.message}`}`,
           runId,
           outcome: o.outcome,
+          trigger: scheduled ? 'schedule' : 'manual',
           calls: counts.calls,
           refused: counts.refused,
         },
@@ -1407,6 +1533,7 @@ export class ExtensionService {
       version: r.version,
       startedAt: r.started_at,
       startedBy: r.started_by,
+      trigger: r.trigger === 'schedule' ? 'schedule' : 'manual',
       endedAt: r.ended_at,
       outcome: r.outcome,
       message: r.message,

@@ -10,7 +10,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { grantHostsText, isUnscopedPermission } from '../../../core/extensions/permissions';
+import { SCHEDULE_MAX_MINUTES, SCHEDULE_MIN_MINUTES, grantHostsText, isUnscopedPermission } from '../../../core/extensions/permissions';
 import { RUN_OUTCOME_LABELS, RUN_OUTCOME_TONES } from './labels';
 
 const refreshOn = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'extension');
@@ -99,12 +99,23 @@ export interface GrantDraft {
   hosts: string[];
   /** Origines (déclarées « hôte local ») pour lesquelles l'accès au réseau local est accordé explicitement. */
   localHosts: string[];
+  /** `schedule` : intervalle en minutes, saisi (aucun intervalle par défaut). */
+  everyMinutes: string;
 }
 
-export const EMPTY_GRANT: GrantDraft = { scope: EMPTY_SCOPE, hosts: [], localHosts: [] };
+export const EMPTY_GRANT: GrantDraft = { scope: EMPTY_SCOPE, hosts: [], localHosts: [], everyMinutes: '' };
 
 /** Accord à envoyer, ou `null` tant qu'il est incomplet (aucune portée ni aucun hôte par défaut). */
-export function toGrant(permission: string, d: GrantDraft): { permission: string; scope: AccessScope; hosts?: { origin: string; local: boolean }[] } | null {
+export function toGrant(
+  permission: string,
+  d: GrantDraft,
+): { permission: string; scope: AccessScope; hosts?: { origin: string; local: boolean }[]; schedule?: { everyMinutes: number } } | null {
+  if (permission === 'schedule') {
+    const every = Number(d.everyMinutes);
+    return d.everyMinutes.trim() && Number.isInteger(every) && every >= SCHEDULE_MIN_MINUTES && every <= SCHEDULE_MAX_MINUTES
+      ? { permission, scope: { kind: 'workspace' }, schedule: { everyMinutes: every } }
+      : null;
+  }
   if (permission === 'network.hosts') {
     return d.hosts.length ? { permission, scope: { kind: 'workspace' }, hosts: d.hosts.map((origin) => ({ origin, local: d.localHosts.includes(origin) })) } : null;
   }
@@ -173,6 +184,27 @@ export function GrantFields({
           </div>
         ))}
       </fieldset>
+    );
+  }
+  if (permission === 'schedule') {
+    return (
+      <div className="extension-scope">
+        <FormField label="Intervalle des exécutions planifiées (minutes)" htmlFor={`${idPrefix}-every`}>
+          <input
+            id={`${idPrefix}-every`}
+            type="number"
+            min={SCHEDULE_MIN_MINUTES}
+            max={SCHEDULE_MAX_MINUTES}
+            step={1}
+            value={value.everyMinutes}
+            onChange={(e) => onChange({ ...value, everyMinutes: e.target.value })}
+          />
+        </FormField>
+        <p className="small muted">
+          De {SCHEDULE_MIN_MINUTES} minutes à {SCHEDULE_MAX_MINUTES / 1440} jours. Exécutions seulement pendant que l’application est ouverte, sous votre compte, avec les
+          seules permissions accordées et les mêmes limites ; aucune exécution rattrapée.
+        </p>
+      </div>
     );
   }
   if (isUnscopedPermission(permission)) {
@@ -288,6 +320,12 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                   <td>
                     {g.scopeText}
                     {g.hosts && <div className="small">Hôtes : {grantHostsText(g.hosts)}</div>}
+                    {g.schedule && (
+                      <div className="small">
+                        Toutes les {g.schedule.everyMinutes} min, sous le compte {g.grantedBy}
+                        {g.schedule.nextDueAt ? ` — prochaine échéance : ${formatDateTime(g.schedule.nextDueAt)}` : ''}
+                      </div>
+                    )}
                   </td>
                   <td className="small">
                     {formatDateTime(g.grantedAt)} par {g.grantedBy}
@@ -389,6 +427,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                 <tr key={r.id}>
                   <td className="small">
                     {formatDateTime(r.startedAt)} par {r.startedBy}
+                    {r.trigger === 'schedule' ? ' (planifiée)' : ''}
                   </td>
                   <td>
                     <Badge tone={RUN_OUTCOME_TONES[r.outcome]}>{RUN_OUTCOME_LABELS[r.outcome]}</Badge>
