@@ -5,11 +5,13 @@
  * point (premier démarrage) et par `sync.join` avant l'ouverture de l'espace rejoint : ces données ne quittent jamais le
  * poste d'origine par la synchronisation. Aucune liste codée en dur.
  */
-import { existsSync, rmSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { existsSync, readdirSync, rmdirSync, rmSync } from 'node:fs';
+import { rename } from 'node:fs/promises';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { SqliteDb } from '../../db/sqlite';
 import { workspacePaths } from '../../workspace/layout';
+import type { BackendApp } from '../../app/backend-app';
 import type { BackendModule } from '../types';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -66,12 +68,55 @@ export function removeStationData(directory: string, modules: readonly BackendMo
   } finally {
     db.close();
   }
-  for (const d of fileDirs) {
-    const p = join(paths.files, d);
-    if (existsSync(p)) {
-      rmSync(p, { recursive: true, force: true });
-      out.fileDirs.push(d);
-    }
+  // Noms de premier niveau comparés sans la casse (revue LK4-4) : un dossier renommé sur un poste Windows ou macOS
+  // (`Recordings`) est le même dossier. Reprises en cas de fichier verrouillé (antivirus, LK4-1).
+  const wanted = new Set(fileDirs.map((d) => d.toLowerCase()));
+  const present = existsSync(paths.files) ? readdirSync(paths.files) : [];
+  for (const name of present) {
+    if (!wanted.has(name.toLowerCase())) continue;
+    rmSync(join(paths.files, name), { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+    out.fileDirs.push(name);
   }
   return out;
+}
+
+/** Dossier de préparation, voisin de la cible (même volume : renommage atomique), nom fixe (reprise après un arrêt). */
+export function preparationDirOf(directory: string): string {
+  const target = resolve(directory);
+  return join(dirname(target), `.${basename(target)}.preparation-pos`);
+}
+
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await rename(from, to);
+      return;
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (attempt >= 8 || !(code === 'EBUSY' || code === 'EPERM' || code === 'EACCES')) throw e;
+      await new Promise((r) => setTimeout(r, 100 * (attempt + 1)));
+    }
+  }
+}
+
+/**
+ * Restauration **sans** les données propres au poste, atomique vis-à-vis de la cible (revue LK4-1) : l'archive est
+ * restaurée dans un dossier de préparation, les données propres au poste y sont retirées, puis le dossier est renommé
+ * en `directory`. Un échec ou un arrêt entre deux étapes ne laisse jamais la cible avec ces données : au plus un
+ * dossier de préparation, retiré au prochain essai. `directory` doit être absent ou vide.
+ */
+export async function restoreWithoutStationData(app: BackendApp, archive: string, directory: string, modules: readonly BackendModule[]): Promise<StationRemoval> {
+  const target = resolve(directory);
+  const prep = preparationDirOf(target);
+  if (existsSync(prep)) rmSync(prep, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+  try {
+    await app.call('backup.restore', { path: archive, directory: prep });
+    const removed = removeStationData(prep, modules);
+    if (existsSync(target)) rmdirSync(target); // vide, vérifié par l'appelant ; échoue s'il ne l'est plus
+    await renameWithRetry(prep, target);
+    return removed;
+  } catch (e) {
+    rmSync(prep, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+    throw e;
+  }
 }

@@ -242,7 +242,7 @@ export function SyncPage() {
                                 </td>
                                 <td>{e.accountName}</td>
                                 <td>{e.stateLabel}</td>
-                                <td className="small">{[e.reasonLabel, e.error?.message].filter(Boolean).join(' — ')}</td>
+                                <td className="small">{[e.reasonLabel, e.error?.message, e.originAt ? `heure d’origine : ${formatDateTime(e.originAt)}` : null].filter(Boolean).join(' — ')}</td>
                                 <td>
                                   {e.resendable && s.node.state === 'registered' && (
                                     <Button

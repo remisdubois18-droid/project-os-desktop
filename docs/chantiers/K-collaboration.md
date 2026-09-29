@@ -400,6 +400,25 @@ des responsables, en lecture seule.
 - Bloqué : rien dans K (la réplication C3 n'est accessible par aucun écran et le point n'a pas d'entrée empaquetée).
 - Peut continuer : tout le reste.
 
+### K-13 — Partage des enregistrements (R-35) : ADR-K8 à revoir avec M
+
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (M consulté pour le réglage, ses écrans et ses tables ; le propriétaire pour « qui choisit »)
+- Pris en charge par : aucune
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit (voir le journal du 2026-09-29, LIV-20260929-2345-K) — 2026-09-29
+- Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
+- Question exacte : « L'ADR-K8 (fiche K) est prête pour la revue de la coordination. Pouvez-vous (1) la faire relire par M
+  pour le réglage, ses écrans et ses tables (choix du mécanisme (b1) ou (b2), liens de clés étrangères de
+  `recording_transcripts` vers les accords, conservation) ; (2) dire si le contrat de réplication doit changer (option
+  (b1)) ou non (option (b2), recommandée par K) ; (3) trancher avec le propriétaire le point LK4-10 (extrait de
+  transcription dans `proposals.source_excerpt`, événements d'historique des enregistrements) et, quand il répond, « qui
+  choisit » (trois possibilités décrites, aucune retenue par K) ? Aucun code de partage avant cette revue. »
+- Contexte : REP-20260929-2215-R-35 ; revue `2026-09-29-levee-relance2-mission3-K.md` (LK4-10) ; fonction
+  `UC42.partage-enregistrements` (K responsable, M consulté).
+- Options : celles de l'ADR-K8.
+- Bloqué : le code du partage (par consigne) ; rien d'autre.
+- Peut continuer : tout le reste (le partage reste refusé par défaut : c'est le retrait K-12).
+
 ## ADR proposées
 
 Toutes : **choix techniques réversibles** proposés par le chantier K (nature : hypothèse technique, pas une décision du
@@ -859,6 +878,91 @@ aucune règle de partage des enregistrements n'est décidée ici (décision du p
 - **Recommandation de K** : (a) en C3, puis une option du propriétaire ((a′), (b), (d) ou (e)) après sa décision sur le
   partage et C5. Limite présentée sur l'écran « Point de synchronisation » (note « Limites de la synchronisation »).
 - Demande : **K-12** (répondue).
+- **Suite (R-35, 2026-09-29)** : le propriétaire laisse le partage au choix de l'utilisateur ; le retrait ci-dessus
+  devient la **valeur par défaut** (non partagé). Mise en œuvre du choix : **ADR-K8** (proposée, K-13).
+- **Limites écrites (revue LK4-11, LK4-1)** :
+  - le retrait de l'audio n'agit qu'avec la déclaration de M (intégrée depuis `bc3f627`) ; sans elle, tout serait copié ;
+  - la table `actors` (personnes vues sur le poste), déclarée propre au poste par `core`, est retirée elle aussi : le
+    point et le poste qui rejoint ne connaissent que leurs propres acteurs (l'historique garde les noms) ;
+  - **un point créé avant cette version garde sa copie** (audio compris) : aucune purge automatique ; pour la retirer,
+    arrêter le point, supprimer son dossier `espace` (pas le fichier des jetons) et le redémarrer avec une nouvelle
+    archive (les postes rejoignent de nouveau) ;
+  - retrait atomique avec la restauration (LK4-1) : restauration dans un dossier de préparation voisin
+    (`.<nom>.preparation-pos`), retrait, puis renommage ; un arrêt ou un échec entre deux étapes ne laisse jamais la
+    cible avec ces données ; suppressions et renommage avec reprises (fichier verrouillé) ; **non vérifié sous Windows**
+    (antivirus, `EBUSY` réel) ;
+  - le bouton « Réinscrire ce poste… », le bandeau d'horloge et l'heure d'origine au journal n'ont pas d'e2e (lecture
+    du code seulement).
+
+### ADR-K8 — Partage de l'audio et des transcriptions au choix de l'utilisateur (proposée, 2026-09-29 ; R-35, EC-52, `UC42.partage-enregistrements`)
+
+Statut : **proposée, à revoir par la coordination avec M (K-13) ; aucun code avant cette revue.** Décision du
+propriétaire en vigueur (R-35) : le partage est **un choix de l'utilisateur**, **non partagé par défaut** (le retrait
+K-12 est la valeur par défaut), choix explicite, tracé et réversible, audio et transcription choisis **séparément**,
+conservation propagée aux copies partagées, arrêt du partage sans effacement silencieux des copies reçues. Tout le reste
+ci-dessous est une **proposition technique réversible de K** ; rien n'est tranché à la place du propriétaire.
+
+**(a) Qui choisit** — trois possibilités, décrites **sans trancher** (précision demandée au propriétaire par la
+coordination) :
+1. *la personne qui enregistre*, enregistrement par enregistrement (et séparément pour l'audio et la transcription) :
+   le plus proche de R-31 (celle qui a recueilli l'accord décide) ; aucun réglage d'espace ; risque : pratiques
+   différentes d'une réunion à l'autre ;
+2. *le responsable de l'espace*, pour toute l'équipe (réglage d'espace « partager les transcriptions », « partager
+   l'audio ») : règle uniforme ; la personne qui enregistre ne peut pas refuser pour une réunion sensible ;
+3. *les deux* : le réglage de l'espace **autorise** (plafond), puis la personne qui enregistre choisit à chaque
+   enregistrement, dans ce plafond. Arrêter l'autorisation d'espace arrête les nouveaux partages et signale les
+   partages existants (jamais d'effacement silencieux).
+Dans les trois cas : choix tracé (historique : qui, quand, audio ou transcription), réversible, refusé par défaut ;
+droit d'accès proposé : le choix de la personne = écriture sur la réunion (comme les méthodes d'enregistrement), le
+réglage de l'espace = administration.
+
+**(b) Mécanisme** — deux options, contrat de la coordination dans la première seulement :
+- *(b1) Déclaration de réplication conditionnelle* : `ReplicationDeclaration` gagne, par exemple,
+  `shareable: { key: 'transcript' | 'audio'; table: string; sharedColumn: string; fileDirs?: string[] }[]` ; le
+  retrait K-12 garde les lignes dont la colonne de partage est vraie ; les méthodes de partage deviennent captables.
+  **Difficulté** (lu dans les migrations de M) : `recording_transcripts` référence `recordings` et
+  `recording_consents` (clés étrangères) ; partager une transcription imposerait de partager aussi ses lignes parentes,
+  dont les accords qui nomment des personnes. Et un partage décidé **après** l'état initial n'atteint les autres postes
+  que par une opération qui **porte les données** (le texte), pas par le rejeu d'une méthode qui les lit localement.
+- *(b2) Table répliquée des copies partagées* (**recommandée par K**, sans changement de contrat) : M ajoute une table
+  **répliquée** (par exemple `recording_shares` : réunion, projet, auteur, texte de la transcription, dates, échéance de
+  conservation, état « partagé / partage arrêté »), sans clé étrangère vers les tables propres au poste. Partager =
+  une méthode de M, captée, dont les paramètres portent la copie (texte ; jamais d'octets : l'audio attend C5) et qui
+  est rejouée partout sous le compte auteur (droits vérifiés au point). Arrêter le partage = opération captée qui
+  marque la copie « partage arrêté par l'auteur le … » ; chaque poste **présente** alors sa copie reçue et propose de
+  la supprimer (suppression locale, tracée) : rien n'est effacé sans le dire. Conservation : l'échéance voyage avec la
+  copie ; la purge sur le poste d'origine émet une opération captée « copie supprimée par la conservation », rejouée au
+  point et sur les autres postes (suppression propagée) ; un poste hors ligne l'applique à sa reprise. Les tables
+  d'enregistrement restent propres au poste (retrait K-12 inchangé).
+
+**(c) LK4-10 — ce qui sort quand rien n'est partagé** (à trancher par le propriétaire et la coordination) :
+- *Extrait de transcription* dans `proposals.source_excerpt` (citation faite par l'assistant lors de l'extraction des
+  actions) : aujourd'hui synchronisé avec la proposition (REP-K-12 : « les actions extraites … sont synchronisées
+  normalement »). Options : (c1) le garder (l'extrait sert à juger l'action ; texte court) ; (c2) ne pas le répliquer
+  quand la transcription n'est pas partagée : l'extraction garde l'extrait dans une table propre au poste et la
+  proposition répliquée porte seulement « extrait gardé sur le poste de l'enregistrement » (M et le noyau :
+  `proposals` appartient au noyau, décision de la coordination) ; (c3) le remplacer par une référence lisible sans
+  texte. Recommandation de K : (c2) par cohérence avec « non partagé par défaut » ; (c1) reste acceptable si le
+  propriétaire le dit.
+- *Événements d'historique des enregistrements* (titres, noms de fichiers, auteur de l'accord, destination de
+  l'envoi) : copiés par l'état initial (la table `events` est reproduite par le rejeu, mais l'archive d'état initial la
+  contient entière). Options : (c4) les garder (historique complet de l'espace) ; (c5) les retirer ou les caviarder à
+  l'état initial quand la donnée n'est pas partagée (déclaration à ajouter, par exemple les types d'entités propres au
+  poste, contrat de la coordination) ; les méthodes d'enregistrement n'étant pas captées, aucun nouvel événement de ce
+  genre n'est répliqué après l'état initial. Recommandation de K : (c5), pour la même raison.
+
+**(d) Audio et lot C5** : l'audio est un fichier ; sa copie exige la synchronisation des fichiers (C5, non livrée).
+La **transcription** (en base) peut être partagée **avant** l'audio, par (b2). Tant que C5 n'existe pas, l'écran
+présente « audio : non partageable dans cette version » et le choix « audio » reste désactivé (jamais un choix
+enregistré qui ne ferait rien).
+
+**(e) Tests** (à écrire avec le code, après la revue) : par défaut, rien n'est partagé (l'essai K-12 reste vert) ;
+partager une transcription → présente au point et sur l'autre poste, sous le compte auteur, visible selon les droits
+de lecture du projet ; choix tracé dans l'historique ; audio désactivé sans C5 ; partage refusé sans droit
+d'écriture sur la réunion (et, selon (a), sans l'autorisation de l'espace) ; arrêt du partage → copie reçue présentée
+« partage arrêté », jamais effacée sans action ; purge par la conservation sur le poste d'origine → copie supprimée au
+point et sur l'autre poste, y compris après une reprise hors ligne ; nouveau poste qui rejoint → reçoit les copies
+partagées et aucune donnée non partagée ; LK4-10 selon la décision (extrait absent ou présent, événements).
 
 ## Journal
 
@@ -1877,3 +1981,47 @@ déclarations de M (sans surcharge d'essai) : 12/12 réussis (audio et transcrip
 rejoint). **Non vérifié** : comportement sous Windows (chemins de `files/`, suppression des dossiers audio).
 **Ouvert** : règle de partage des enregistrements (propriétaire : (a′), (b), (d), (e)) ; K-8 et entrée empaquetée du
 point inchangés.
+
+### 2026-09-29T23:42Z — LIV-20260929-2345-K reçu (relance LK3 intégrée, levée sous réserves ; décision R-35)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`95d065a`). À lire : `2026-09-29-levee-relance2-mission3-K.md`
+  (LK4-1 à LK4-11) et REP-20260929-2215-R-35 (partage des enregistrements au choix de l'utilisateur ; ADR avant tout code).
+
+### 2026-09-30 — Relance LK4 (LIV-20260929-2345-K) : compte rendu
+
+UC couverts : UC-30, UC-31, UC-42 ; EC-52 ; conception de `UC42.partage-enregistrements` (R-35).
+
+1. **LK4-1** (réserve) — *fait, testé* : `restoreWithoutStationData` (`station.ts`) restaure dans un dossier de
+   préparation voisin, y retire les données propres au poste, puis renomme en cible (point au premier démarrage,
+   `sync.join`) ; dossier de préparation d'un essai interrompu retiré au démarrage suivant ; suppressions et renommage
+   avec reprises. Tests : arrêt simulé (restauration laissée en préparation, audio compris) → démarrage suivant sans
+   audio (octets de l'audio absents de tout le dossier du point) ; échec du retrait (clé étrangère, M6) → aucun
+   `espace`, aucune préparation, démarrage suivant réussi. `EBUSY` réel sous Windows : non vérifié.
+2. **LK4-2** (réserve) — *fait, testé* : règle `optionalProject` avec `workspaceWhen` ; `extensions.panels` et
+   `extensions.panelAction` visent l'espace quand `placement = 'workspace'`, projet fourni ou non. Tests E7 (deux
+   combinaisons) : refusés.
+3. **LK4-3** — `sync.join` inscrit avec confirmation ; test « rejoindre de nouveau le même espace ».
+4. **LK4-4** — noms de premier niveau de `files/` comparés sans la casse ; test `files/Recordings`.
+5. **LK4-5** — une reprise d'une requête idempotente (`GET`, envoi dédoublonné) sur `UND_ERR_SOCKET` ou
+   `ECONNRESET` ; test par un relais qui coupe la première lecture ; serveurs des tests de K à 120 s de délai de
+   connexion.
+6. **LK4-6** — réception bornée (2000 réponses, 30 min) ; message « Réception interrompue après N réponse(s) du point :
+   à reprendre » ; test avec un point défectueux.
+7. **LK4-7** — heure d'origine gardée (nouvelle migration `sync.0004_origin_at`, colonne `origin_at`, présentée au
+   journal même après application) ; heure ramenée au plus à celle de l'opération locale suivante. Test : V1 saisie à
+   +10 min, V2 après correction : au point, V1 datée au plus tard comme V2 ; heure d'origine au journal.
+8. **LK4-8** — le poste envoie le compte choisi (`expectedAccountId`) ; le point refuse avant d'attribuer un nœud ;
+   test : deux refus, nombre de nœuds inchangé.
+9. **LK4-9** — tests M6 (clé étrangère), M11 (E10 : lot « +10 min puis à l'heure » : deux `retry`, rien au point),
+   M14 (205 opérations, une gardée dans le premier lot : aucun lot suivant envoyé), M16 (réponse 500), M23
+   (`transportMessage`). Mutations vérifiées à la main : 14 détectées sur 14 effectives (une quinzième, sans effet sur
+   le comportement, écartée).
+10. **LK4-11** — limites écrites dans l'ADR-K7 (déclaration de M, `actors`, point créé avant cette version et sa purge
+    manuelle, absence d'e2e de l'écran).
+11. **R-35** — **ADR-K8 prête pour la revue** (qui choisit : trois possibilités sans trancher ; mécanisme (b1) ou (b2),
+    (b2) recommandée ; LK4-10 : options (c1) à (c5) ; audio et C5 ; tests) ; question **K-13** à la coordination
+    (relecture par M). **Aucun code de partage.**
+
+**Contrats modifiés (K seul)** : `protocol.ts` (`registerRequestSchema`), `api/sync.ts`
+(`SyncJournalEntry.originAt`), `access/targets.ts` (`workspaceWhen`). Nouvelle migration `sync.0004_origin_at`
+(les quatre migrations intégrées inchangées).
