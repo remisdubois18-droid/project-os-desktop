@@ -47,6 +47,7 @@ export class BaselineService {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
+      this.s.authorizeServiceWrite('capture', 'baselines.capture', { projectId: project.id, ...(params.changeId ? { objectId: params.changeId } : {}) });
       const def = this.s.projects.methodOf(project);
       if (params.changeId) {
         const change = this.s.items.get(params.changeId);

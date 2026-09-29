@@ -164,7 +164,7 @@ describe('P3-1 : capture des opérations', () => {
     expect(txs.map((t) => t.createdIds)).toEqual([[items[0]!.id]]);
   });
 
-  it('méthodes jamais captées : méthodes du poste, déclarées, chemins locaux, octets', async () => {
+  it('méthodes jamais captées : secrets, octets, poste, chemins locaux, déclarées, externes, modules sans déclaration', async () => {
     const app = await openApp('a');
     const d = app.dispatcher;
     expect(d.uncapturedReason('shell.openPath', { path: '/tmp/x' })).toBe('station');
@@ -173,10 +173,114 @@ describe('P3-1 : capture des opérations', () => {
     expect(d.uncapturedReason('imports.execute', { sourcePath: '/tmp/a.csv' })).toBe('local-path');
     expect(d.uncapturedReason('documents.exportTemplateFile', { versionId: 'v', targetPath: '/tmp/b' })).toBe('local-path');
     expect(d.uncapturedReason('recordings.appendChunk', { captureId: 'c', chunk: new Uint8Array([1, 2]) })).toBe('binary');
+    // Secrets (revue P31-1) : par la méthode ou par le nom d'un paramètre, avant toute autre règle.
+    expect(d.uncapturedReason('providers.setKey', { id: 'p', key: 'sk-x' })).toBe('secret');
+    expect(d.uncapturedReason('connectors.setSecret', { id: 'c', secret: 'x' })).toBe('secret');
+    expect(d.uncapturedReason('sync.setToken', { token: 'x' })).toBe('secret');
+    expect(d.uncapturedReason('recordings.redeemSendConsent', { consentToken: 'x' })).toBe('secret');
+    // Capture sur déclaration explicite (revue P31-2) : le noyau déclare sa réplication, les autres modules pas encore.
     expect(d.uncapturedReason('items.create', { projectId: 'p', typeKey: 'action', title: 'x' })).toBeNull();
-    d.setUncapturedMethods(['access.selectAccount', 'essai.*']);
+    expect(d.uncapturedReason('providers.run', { projectId: 'p' })).toBe('undeclared');
+    expect(d.uncapturedReason('finance.setCapacity', { projectId: 'p', resource: 'r', capacity: 1 })).toBe('undeclared');
+    d.setCapturePolicy({ declaredModules: ['core', 'providers'], uncaptured: ['access.selectAccount', 'essai.*'], external: ['providers.run', '*.test'] });
     expect(d.uncapturedReason('access.selectAccount', { accountId: 'a' })).toBe('declared');
     expect(d.uncapturedReason('essai.tout', {})).toBe('declared');
+    expect(d.uncapturedReason('providers.run', { projectId: 'p' })).toBe('external');
+    expect(d.uncapturedReason('providers.test', { id: 'p' })).toBe('external');
+    expect(d.uncapturedReason('providers.setKey', { id: 'p', key: 'sk-x' })).toBe('secret');
+    expect(d.uncapturedReason('providers.update', { id: 'p' })).toBeNull();
+  });
+
+  it('secret : jamais capté, paramètres jamais transmis au crochet (transactions et fin d’appel)', async () => {
+    const app = await openApp('a');
+    const r = recorder();
+    contexts.get('sync')!.capture.setHook(r.hook);
+    const provider = await app.call('providers.create', { providerId: 'openai', baseUrl: 'https://api.exemple', model: 'm' } as never);
+    await app.call('providers.setKey', { id: (provider as { id: string }).id, key: 'sk-SECRET-DE-TEST-123456' });
+    const secretTxs = r.txs.filter((t) => t.method === 'providers.setKey');
+    const secretEnds = r.ends.filter((e) => e.method === 'providers.setKey');
+    expect(secretTxs.length + secretEnds.length).toBeGreaterThan(0);
+    for (const t of [...secretTxs, ...secretEnds]) expect(t).toMatchObject({ uncaptured: 'secret', params: null });
+    expect(JSON.stringify([r.txs, r.ends], (k, v) => (k === 'session' ? undefined : v))).not.toContain('sk-SECRET-DE-TEST');
+  });
+
+  it('appel imbriqué non capturable : toute l’opération devient non capturable ; une lecture d’un module non déclaré ne change rien', async () => {
+    const app = await openApp('a');
+    const project = await app.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
+    let nested: 'station' | 'read' = 'station';
+    app.registerHandlers(
+      {
+        'links.create': async (p: { projectId: string }) => {
+          await app.call('items.create', { projectId: p.projectId, typeKey: 'action', title: 'Avant' });
+          if (nested === 'station') await app.call('app.info');
+          else await app.call('finance.budget', { projectId: p.projectId });
+          return null as never;
+        },
+      },
+      { override: true },
+    );
+    const r = recorder();
+    contexts.get('sync')!.capture.setHook(r.hook);
+    const params = { projectId: project.id, fromId: project.id, toId: project.id, kind: 'depends_on' };
+    await app.call('links.create', params);
+    // La transaction validée avant l'appel du poste était capturable ; l'état final (fin d'appel) fait foi.
+    expect(r.txs.map((t) => t.uncaptured)).toEqual([null]);
+    expect(r.ends).toEqual([expect.objectContaining({ method: 'links.create', uncaptured: 'station', ok: true })]);
+    nested = 'read';
+    await app.call('links.create', params);
+    expect(r.ends[1]).toMatchObject({ method: 'links.create', uncaptured: null, ok: true });
+  });
+
+  it('refus du contrôle d’accès réel : la trace du refus est hors opération ; aucune fin d’opération signalée (revue P31-3)', async () => {
+    const app = await openApp('a');
+    const project = await app.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
+    await app.call('access.enableTeam', { confirm: true });
+    const lou = await app.call('access.createAccount', { name: 'Lou' });
+    await app.call('access.selectAccount', { accountId: lou.id });
+    const r = recorder();
+    contexts.get('sync')!.capture.setHook(r.hook);
+    await expect(app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Refusée' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(r.txs.length).toBeGreaterThan(0); // la trace du refus est bien écrite…
+    expect(r.txs.every((t) => t.operationId === null && t.uncaptured === 'outside-call')).toBe(true); // … hors de toute opération
+    expect(r.ends).toHaveLength(0);
+  });
+
+  it('écriture hors opération : `session.outsideOperation` et écriture tardive après la fin de l’appel (revue P31-4)', async () => {
+    const app = await openApp('a');
+    const s = app.requireSession();
+    const project = await app.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
+    let late!: Promise<string>;
+    app.registerHandlers(
+      {
+        'links.create': async (p: { projectId: string }) => {
+          s.outsideOperation(() => s.items.create({ projectId: p.projectId, typeKey: 'action', title: 'Hors opération' }));
+          late = new Promise((resolve) => setTimeout(() => resolve(s.items.create({ projectId: p.projectId, typeKey: 'action', title: 'Tardive' }).id), 5));
+          return null as never;
+        },
+      },
+      { override: true },
+    );
+    const r = recorder();
+    contexts.get('sync')!.capture.setHook(r.hook);
+    await app.call('links.create', { projectId: project.id, fromId: project.id, toId: project.id, kind: 'depends_on' });
+    const lateId = await late;
+    expect(r.txs).toHaveLength(2);
+    expect(r.txs.every((t) => t.operationId === null && t.uncaptured === 'outside-call' && t.createdIds.length === 0)).toBe(true);
+    expect(r.txs[1]!.notices).toEqual([expect.objectContaining({ entityKind: 'item', entityId: lateId, action: 'created' })]);
+    expect(r.ends).toHaveLength(0); // aucune transaction dans l'opération : pas de fin signalée
+    expect(s.callInfo().operationId).toBeNull();
+  });
+
+  it('transaction sans historique mais qui modifie des lignes : signalée avec `changes` (revue P31-11)', async () => {
+    const app = await openApp('a');
+    const s = app.requireSession();
+    const r = recorder();
+    contexts.get('sync')!.capture.setHook(r.hook);
+    s.tx(() => s.db.run("UPDATE workspace_meta SET value = value WHERE key = 'name'"));
+    s.tx(() => s.db.run("UPDATE workspace_meta SET value = value WHERE key = 'inexistante'"));
+    expect(r.txs).toHaveLength(1);
+    expect(r.txs[0]).toMatchObject({ events: 0, uncaptured: 'outside-call', notices: [] });
+    expect(r.txs[0]!.changes).toBeGreaterThan(0);
   });
 
   it('opération non capturable qui écrit : signalée avec sa raison (jamais rejouée)', async () => {
@@ -298,6 +402,89 @@ describe('P3-1 : rejeu sous le compte auteur, identifiants imposés', () => {
     expect(direct.ok).toBe(false);
   });
 
+  it('heure imposée au rejeu : dates des entités et de l’historique égales à celles de l’opération d’origine (revue P31-7)', async () => {
+    const a = await openApp('a');
+    const r = recorder();
+    contexts.get('sync')!.capture.setHook(r.hook);
+    const project = await a.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
+    const op = r.ends[0]!;
+    await openApp('b');
+    const b = apps[apps.length - 1]!;
+    const at = '2026-01-02T03:04:05.000Z';
+    expect(await contexts.get('sync')!.capture.replay({ id: op.operationId, method: op.method, params: op.params, createdIds: op.createdIds, accountId: 'c', accountName: 'Camille', at })).toMatchObject({ ok: true });
+    const replayed = (await b.call('projects.get', { id: project.id })).project;
+    expect(replayed.createdAt).toBe(at);
+    expect((await b.call('history.list', { entityId: project.id }))[0]!.at).toBe(at);
+    // Hors rejeu, l'heure du poste revient.
+    expect((await b.call('projects.create', { name: 'Local', methodKey: 'exemple.simple_pilotage' })).createdAt).not.toBe(at);
+  });
+
+  it('identifiants imposés pour les liens ; rang rétabli quand une transaction est annulée (mutations M2 et M12)', async () => {
+    const a = await openApp('a');
+    const r = recorder();
+    contexts.get('sync')!.capture.setHook(r.hook);
+    const project = await a.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
+    const x = await a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'X' });
+    const y = await a.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Y' });
+    const link = await a.call('links.create', { projectId: project.id, fromId: x.id, toId: y.id, kind: 'depends_on' });
+    const ops = r.ends.map((e) => ({ id: e.operationId, method: e.method, params: e.params, createdIds: e.createdIds, accountId: 'c', accountName: 'Camille' }));
+    const b = await openApp('b');
+    const syncB = contexts.get('sync')!;
+    for (const op of ops) expect(await syncB.capture.replay(op)).toMatchObject({ ok: true });
+    expect((await b.call('links.list', { projectId: project.id }))[0]!.id).toBe(link.id);
+
+    // Une transaction annulée rend son identifiant imposé : l'appel suivant le reprend, rien ne diverge.
+    const s = b.requireSession();
+    b.registerHandlers(
+      {
+        'items.create': async (p: { projectId: string; typeKey: string; title: string }) => {
+          try {
+            s.tx(() => {
+              s.newEntityId();
+              throw new Error('annulée');
+            });
+          } catch {
+            /* transaction annulée */
+          }
+          return s.items.create({ projectId: p.projectId, typeKey: p.typeKey, title: p.title });
+        },
+      },
+      { override: true },
+    );
+    const imposed = '01900000-0000-7000-8000-00000000000a';
+    const res = await syncB.capture.replay({ id: '01900000-0000-7000-8000-0000000000aa', method: 'items.create', params: { projectId: project.id, typeKey: 'action', title: 'Z' }, createdIds: [imposed], accountId: 'c', accountName: 'Camille' });
+    expect(res).toMatchObject({ ok: true });
+    expect((await b.call('items.get', { id: imposed })).title).toBe('Z');
+  });
+
+  it('divergence rattrapée par le gestionnaire : le rejeu finit quand même en CONFLICT (revue P31-10)', async () => {
+    const b = await openApp('b');
+    const project = await b.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
+    b.registerHandlers(
+      {
+        'links.create': async (p: { projectId: string }) => {
+          await b.call('items.create', { projectId: p.projectId, typeKey: 'action', title: 'Première' });
+          try {
+            await b.call('items.create', { projectId: p.projectId, typeKey: 'action', title: 'Seconde' });
+          } catch {
+            /* identifiant manquant : erreur rattrapée */
+          }
+          return null as never;
+        },
+      },
+      { override: true },
+    );
+    const res = await contexts.get('sync')!.capture.replay({
+      id: '01900000-0000-7000-8000-0000000000bb',
+      method: 'links.create',
+      params: { projectId: project.id, fromId: project.id, toId: project.id, kind: 'depends_on' },
+      createdIds: ['01900000-0000-7000-8000-00000000000b'],
+      accountId: 'c',
+      accountName: 'Camille',
+    });
+    expect(res).toMatchObject({ ok: false, error: { code: 'CONFLICT', details: { imposed: 1, used: 1 } } });
+  });
+
   it('auteur propre à chaque appel : un rejeu en attente ne change pas l’auteur d’un appel concurrent', async () => {
     const a = await openApp('a');
     const s = a.requireSession();
@@ -308,7 +495,8 @@ describe('P3-1 : rejeu sous le compte auteur, identifiants imposés', () => {
         method: 'items.create',
         depth: 0,
         service: null,
-        operation: { id: 'op', method: 'items.create', params: {}, uncaptured: null, createdIds: [], transactions: 0, replay: { actor: { id: 'c', name: 'Camille' }, imposedIds: [], next: 0 } },
+        operation: { id: 'op', method: 'items.create', params: {}, uncaptured: null, createdIds: [], transactions: 0, replay: { actor: { id: 'c', name: 'Camille' }, imposedIds: [], at: null, next: 0, diverged: false }, ended: false, session: null },
+        phase: 'handler',
       },
       async () => {
         await gate;
@@ -370,6 +558,77 @@ describe('P3-2 : décision d’accès des écritures de service', () => {
     contexts.get('access')!.writes.setAuthorizer((input) => (input.target.subject?.title === 'Seconde' ? { allowed: false, message: 'Refus.' } : { allowed: true }));
     await expect(app.call('imports.execute', { target: { projectId: project.id }, sourcePath: csv, typeKey: 'action', fingerprint: preview.fingerprint })).rejects.toBeInstanceOf(PosError);
     expect(await app.call('items.list', { projectId: project.id })).toHaveLength(0);
+  });
+
+  it('toutes les écritures du noyau passent par la décision dans une opération de service (revue P31-13, mutations M3 et M8)', async () => {
+    const app = await openApp('a');
+    const s = app.requireSession();
+    const project = await app.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
+    const x = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'X' });
+    const y = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Y' });
+    const w = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'W' });
+    const link = await app.call('links.create', { projectId: project.id, fromId: x.id, toId: y.id, kind: 'depends_on' });
+    const proposal = await app.call('proposals.create', { projectId: project.id, sourceKind: 'extension', targetTypeKey: 'action', payload: { title: 'Proposée', fields: {} } });
+    const phased = await app.call('projects.create', { name: 'Par phases', methodKey: 'builtin.phases' });
+    const phase = (await app.call('phases.overview', { projectId: phased.id })).phases[0]!;
+    const to = (await app.call('items.availableTransitions', { id: x.id })).find((t) => t.allowed)!.to;
+    const seen: ServiceWriteInput[] = [];
+    contexts.get('access')!.writes.setAuthorizer((input) => {
+      seen.push(input);
+      return { allowed: false, message: `Refusé : ${input.method}.` };
+    });
+    const operation = { kind: 'connector' as const, operationId: 'op-1', accountId: 'compte-1', accountName: 'Camille' };
+    const attempts: [string, () => unknown][] = [
+      ['projects.create', () => s.projects.create({ name: 'Q', methodKey: 'exemple.simple_pilotage' })],
+      ['items.transition', () => s.items.transition({ id: x.id, rev: x.rev, to })],
+      ['links.create', () => s.links.create({ projectId: project.id, fromId: w.id, toId: x.id, kind: 'depends_on' })],
+      ['links.delete', () => s.links.delete(link.id)],
+      ['proposals.create', () => s.proposals.create({ projectId: project.id, sourceKind: 'extension', targetTypeKey: 'action', payload: { title: 'Autre', fields: {} } })],
+      ['proposals.accept', () => s.proposals.accept({ id: proposal.id })],
+      ['proposals.reject', () => s.proposals.reject({ id: proposal.id })],
+      ['baselines.capture', () => s.baselines.capture({ projectId: project.id, label: 'Référence' })],
+      ['projects.migrate', () => s.projectMigrations.migrate({ id: project.id, rev: project.rev, toVersion: '9.9.9' })],
+      ['projects.revertMigration', () => s.projectMigrations.revert({ id: project.id, rev: project.rev, migrationId: 'inconnue' })],
+      ['projects.close', () => s.phases.close({ id: project.id, rev: project.rev, kind: 'approved', comment: 'Bilan' })],
+    ];
+    attempts.push(['phases.plan', () => s.phases.plan({ projectId: phased.id, phaseKey: phase.key, plannedEnd: '2026-12-31' })]);
+    attempts.push(['phases.decide', () => s.phases.decide({ projectId: phased.id, rev: phased.rev, phaseKey: phase.key, kind: 'approved' })]);
+    for (const [method, attempt] of attempts) {
+      expect(() => s.runServiceOperation(operation, attempt as () => void), method).toThrow(`Refusé : ${method}.`);
+    }
+    // Statuts d'un projet clos puis archivé (état posé directement : la clôture réelle exige ses jalons).
+    s.db.run("UPDATE projects SET status = 'closed' WHERE id = ?", project.id);
+    const closed = (await app.call('projects.get', { id: project.id })).project;
+    expect(() => s.runServiceOperation(operation, () => s.phases.reopen({ id: project.id, rev: closed.rev, reason: 'Motif' }))).toThrow('Refusé : projects.reopen.');
+    expect(() => s.runServiceOperation(operation, () => s.phases.archive({ id: project.id, rev: closed.rev }))).toThrow('Refusé : projects.archive.');
+    s.db.run("UPDATE projects SET status = 'archived' WHERE id = ?", project.id);
+    expect(() => s.runServiceOperation(operation, () => s.phases.unarchive({ id: project.id, rev: closed.rev }))).toThrow('Refusé : projects.unarchive.');
+    expect(seen.find((i) => i.method === 'links.delete')!.target).toEqual({ projectId: project.id, typeKey: 'action', objectId: x.id });
+    expect(seen.every((i) => i.operation.accountId === 'compte-1')).toBe(true);
+    // Rien n'a changé.
+    contexts.get('access')!.writes.setAuthorizer(null);
+    expect(await app.call('projects.list', {})).toHaveLength(2);
+    expect((await app.call('phases.overview', { projectId: phased.id })).phases[0]!.plannedEnd ?? null).toBeNull();
+    expect((await app.call('items.get', { id: x.id })).state).toBe(x.state);
+    expect(await app.call('links.list', { projectId: project.id })).toHaveLength(1);
+    expect((await app.call('proposals.list', { projectId: project.id })).map((p) => p.status)).toEqual(['pending']);
+    expect(await app.call('baselines.list', { projectId: project.id })).toHaveLength(0);
+  });
+
+  it('import : un refus de la décision d’accès empêche l’annulation du lot, visible avant l’annulation (revue P31-14)', async () => {
+    const app = await openApp('a');
+    const project = await app.call('projects.create', { name: 'P', methodKey: 'exemple.simple_pilotage' });
+    const csv = join(env.root, 'actions.csv');
+    writeFileSync(csv, encodeWindows1252('Intitulé;Statut\r\nPremière;À faire\r\n'));
+    const preview = await app.call('imports.preview', { target: { projectId: project.id }, sourcePath: csv, typeKey: 'action' });
+    const batch = await app.call('imports.execute', { target: { projectId: project.id }, sourcePath: csv, typeKey: 'action', fingerprint: preview.fingerprint });
+    expect((await app.call('imports.get', { id: batch.id })).revertible).toEqual({ ok: true, reasons: [] });
+    contexts.get('access')!.writes.setAuthorizer((i) => (i.action === 'delete' ? { allowed: false, message: 'Suppression refusée pour ce compte.' } : { allowed: true }));
+    const detail = await app.call('imports.get', { id: batch.id });
+    expect(detail.revertible.ok).toBe(false);
+    expect(detail.revertible.reasons.join(' ')).toContain('Suppression refusée pour ce compte.');
+    await expect(app.call('imports.revert', { id: batch.id, reason: 'Essai' })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(await app.call('items.list', { projectId: project.id })).toHaveLength(1);
   });
 
   it('décision à blanc et opération de service hors appel ; sans décision installée, tout est permis', async () => {

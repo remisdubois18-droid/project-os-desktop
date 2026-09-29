@@ -11,7 +11,8 @@
 import { PosError } from '../../core/contracts/errors';
 import type { Actor, Change, ChangeNotice, EntityKind, Id, WorkspaceInfo } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
-import { currentCall, runAsServiceOperation, type ServiceOperation } from './call-context';
+import { PARAMS_WITHHELD } from '../../core/contracts/capture';
+import { currentCall, currentOperation, runAsServiceOperation, runOutsideCall, type ServiceOperation } from './call-context';
 import type { Db } from '../db/sqlite';
 import { HistoryService } from '../modules/core/history';
 import { ItemService } from '../modules/core/items';
@@ -100,8 +101,10 @@ export class WorkspaceSession {
     this.viewColumnProviders = opts.viewColumnProviders ?? new Map();
   }
 
+  /** Heure des écritures : celle de l'opération d'origine pendant un rejeu (revue P31-7), sinon l'heure du poste. */
   now(): string {
-    return this.clock().toISOString();
+    const op = currentCall()?.operation;
+    return (op && !op.ended && op.replay?.at) || this.clock().toISOString();
   }
 
   /**
@@ -110,7 +113,8 @@ export class WorkspaceSession {
    * concurrent.
    */
   get actor(): Actor {
-    return currentCall()?.operation?.replay?.actor ?? this.baseActor;
+    const op = currentCall()?.operation;
+    return op && !op.ended && op.replay ? op.replay.actor : this.baseActor;
   }
 
   /** Change le compte actif du poste (jamais l'auteur d'un rejeu en cours). */
@@ -121,13 +125,22 @@ export class WorkspaceSession {
   /** Appel en cours, vu par les modules. */
   callInfo(): SessionCallInfo {
     const frame = currentCall();
+    const op = frame?.operation && !frame.operation.ended ? frame.operation : null;
     return {
-      operationId: frame?.operation?.id ?? null,
-      method: frame?.operation?.method ?? null,
-      depth: frame?.depth ?? 0,
-      replayed: !!frame?.operation?.replay,
+      operationId: op?.id ?? null,
+      method: op?.method ?? null,
+      depth: op ? frame!.depth : 0,
+      replayed: !!op?.replay,
       service: frame?.service ?? null,
     };
+  }
+
+  /**
+   * Exécute `fn` hors de l'opération en cours (trace d'un refus, boucle, minuterie) : ses écritures sont signalées
+   * `outside-call` et ne comptent pas dans l'opération (revue P31-3). L'auteur est le compte actif du poste.
+   */
+  outsideOperation<T>(fn: () => T): T {
+    return runOutsideCall(fn);
   }
 
   /**
@@ -136,11 +149,12 @@ export class WorkspaceSession {
    * demandés qu'imposés) : `CONFLICT`, la transaction est annulée.
    */
   newEntityId(): string {
-    const op = currentCall()?.operation;
+    const op = currentOperation();
     if (op?.replay) {
       const r = op.replay;
       const id = r.imposedIds[r.next];
       if (id === undefined) {
+        r.diverged = true;
         throw new PosError('CONFLICT', 'Rejeu divergent : l’opération crée plus d’entités que l’original. Rien n’a été appliqué.', {
           operationId: op.id,
           imposed: r.imposedIds.length,
@@ -166,34 +180,40 @@ export class WorkspaceSession {
    */
   tx<T>(fn: () => T): T {
     if (this.db.inTransaction) return fn();
-    const frame = currentCall();
-    const op = frame?.operation ?? null;
+    const op = currentOperation();
     const idsBefore = op?.createdIds.length ?? 0;
     const replayBefore = op?.replay?.next ?? 0;
     let counted = false;
     try {
       const result = this.db.transaction(() => {
+        const changesBefore = this.totalChanges();
         const out = fn();
         const events = this.pending.length;
-        if (events > 0) {
+        const changes = this.totalChanges() - changesBefore;
+        // Signalée si elle a écrit l'historique **ou** modifié des lignes sans historique (revue P31-11).
+        if (events > 0 || changes > 0) {
           const hook = this.captureHook;
           if (hook) {
+            const uncaptured = op ? op.uncaptured : 'outside-call';
             hook.onTransaction({
               operationId: op?.id ?? null,
               method: op?.method ?? null,
-              params: op?.params ?? null,
-              uncaptured: op ? op.uncaptured : 'outside-call',
+              params: op && !(uncaptured && PARAMS_WITHHELD.includes(uncaptured)) ? op.params : null,
+              uncaptured,
               replayed: !!op?.replay,
               txIndex: op?.transactions ?? 0,
               createdIds: op ? op.createdIds.slice(idsBefore) : [],
               actor: this.actor,
               events,
+              changes,
+              notices: this.pending.map((n) => ({ entityKind: n.entityKind, entityId: n.entityId, action: n.action })),
               at: this.now(),
               session: this,
             });
           }
           if (op) {
             op.transactions += 1;
+            op.session ??= this;
             counted = true;
           }
         }
@@ -212,6 +232,11 @@ export class WorkspaceSession {
       }
       throw e;
     }
+  }
+
+  /** Nombre cumulé de lignes modifiées par la connexion (SQLite `total_changes()`). */
+  private totalChanges(): number {
+    return Number(this.db.get<{ n: number }>('SELECT total_changes() AS n')?.n ?? 0);
   }
 
   /**

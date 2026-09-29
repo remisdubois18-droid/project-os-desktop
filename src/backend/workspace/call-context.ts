@@ -27,12 +27,16 @@ export interface ServiceOperation {
   accountName: string;
 }
 
-/** Rejeu d'une opération captée (réservé au module `sync`) : auteur et identifiants imposés, dans l'ordre. */
+/** Rejeu d'une opération captée (réservé au module `sync`) : auteur, heure et identifiants imposés, dans l'ordre. */
 export interface ReplayState {
   readonly actor: Actor;
   readonly imposedIds: readonly string[];
+  /** Heure de l'opération d'origine, rendue par `session.now()` pendant le rejeu (revue P31-7) ; sinon l'heure du poste. */
+  readonly at: string | null;
   /** Rang du prochain identifiant imposé. */
   next: number;
+  /** Vrai dès qu'un identifiant a manqué (même si l'erreur a été rattrapée) : le rejeu finit en `CONFLICT` (P31-10). */
+  diverged: boolean;
 }
 
 /** Opération : l'appel de premier niveau, partagée par ses appels imbriqués. */
@@ -42,13 +46,20 @@ export interface OperationState {
   readonly method: string;
   /** Paramètres validés de l'appel de premier niveau. */
   readonly params: unknown;
-  /** `null` si l'appel peut être capté ; sinon la raison. */
-  readonly uncaptured: UncapturedReason | null;
+  /**
+   * `null` si l'appel peut être capté ; sinon la raison. Peut devenir non nul en cours d'appel (appel imbriqué non
+   * capturable, revue P31-2) : l'état final est celui de la fin d'appel.
+   */
+  uncaptured: UncapturedReason | null;
   /** Identifiants des entités créées, dans l'ordre (appels imbriqués compris). */
   readonly createdIds: string[];
   /** Nombre de transactions validées de l'opération qui ont écrit dans l'historique. */
   transactions: number;
   readonly replay: ReplayState | null;
+  /** Vrai après la fin de l'appel de premier niveau : une écriture tardive (minuterie, promesse) est hors appel (P31-4). */
+  ended: boolean;
+  /** Session de la première transaction signalée (fin d'appel signalée pour la bonne session, P31-12). */
+  session: unknown;
 }
 
 export interface CallFrame {
@@ -60,13 +71,32 @@ export interface CallFrame {
   readonly operation: OperationState | null;
   /** Opération de service en cours (D3-3), sinon `null`. */
   readonly service: ServiceOperation | null;
+  /**
+   * Phase de l'appel : `handler` (gestionnaire) ou `control` (contrôles d'accès et filtres des résultats). Une
+   * écriture faite pendant `control` (trace d'un refus) n'appartient pas à l'opération (revue P31-3).
+   */
+  readonly phase: 'handler' | 'control';
 }
 
 const storage = new AsyncLocalStorage<CallFrame>();
 
-/** Contexte de l'appel en cours, s'il y en a un. */
+/** Contexte de l'appel en cours, s'il y en a un (jamais celui d'un appel terminé). */
 export function currentCall(): CallFrame | undefined {
   return storage.getStore();
+}
+
+/** Opération en cours pour une écriture : aucune hors appel, pendant les contrôles, ni après la fin de l'appel. */
+export function currentOperation(frame: CallFrame | undefined = currentCall()): OperationState | null {
+  const op = frame?.operation;
+  return op && !op.ended && frame.phase === 'handler' ? op : null;
+}
+
+/**
+ * Exécute `fn` **hors de tout appel** (boucles, minuteries, traces qui n'appartiennent pas à l'opération en cours) : ses
+ * écritures sont signalées `outside-call`, sous le compte actif du poste (revue P31-3, P31-4).
+ */
+export function runOutsideCall<T>(fn: () => T): T {
+  return storage.exit(fn);
 }
 
 /** Exécute `fn` dans le contexte `frame` (propagé à travers les attentes). */
@@ -77,5 +107,5 @@ export function runInCall<T>(frame: CallFrame, fn: () => T): T {
 /** Exécute `fn` au nom d'une opération de service (D3-3), dans le contexte courant ou hors appel. */
 export function runAsServiceOperation<T>(service: ServiceOperation, fn: () => T): T {
   const frame = currentCall();
-  return storage.run(frame ? { ...frame, service } : { method: '', depth: 0, operation: null, service }, fn);
+  return storage.run(frame ? { ...frame, service } : { method: '', depth: 0, operation: null, service, phase: 'handler' }, fn);
 }

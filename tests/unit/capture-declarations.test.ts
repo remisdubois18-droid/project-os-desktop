@@ -1,17 +1,29 @@
 /**
  * Pré-câblage P3-1 (D3-2) : déclarations de réplication des modules et garde-fous statiques.
- * - Chaque table créée par les migrations d'un module est déclarée au plus une fois (répliquée ou propre au poste) ;
+ * - Chaque table créée par les migrations d'un module est déclarée au plus une fois (répliquée, reproduite par le rejeu
+ *   ou propre au poste) ;
  *   toutes les tables du noyau sont déclarées. Les tables non encore déclarées des autres modules sont listées pour
  *   information (chaque responsable les déclare avant que ses méthodes soient rejouées) ; le test n'échoue pas pour elles.
- * - Les méthodes jamais captées par règle commune sont listées pour information.
- * - Aucun module n'atteint directement le dispatcher, le micro, le crochet de capture ni la décision des écritures : ces
- *   accès passent par les ports réservés du contexte (`ctx.capture`, `ctx.writes`, `ctx.media`).
+ * - Les méthodes jamais captées par règle commune sont listées pour information ; aucun paramètre de chemin local ni de
+ *   secret n'est imbriqué (les règles ne regardent que le premier niveau, revue P31-16) ; toute méthode qui porte un
+ *   secret est non capturable, paramètres retenus (revue P31-1).
+ * - Aucun module n'atteint directement le dispatcher, le micro, le crochet de capture, la décision des écritures ni le
+ *   contexte d'appel : ces accès passent par les ports réservés du contexte (`ctx.capture`, `ctx.writes`, `ctx.media`) et
+ *   par `session.callInfo()` / `session.outsideOperation()` (revue P31-9 : frontière organisationnelle, vérifiée ici).
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
-import { LOCAL_PATH_PARAM, STATION_METHOD_PATTERNS, matchesMethodPattern } from '../../src/core/contracts/capture';
+import {
+  LOCAL_PATH_PARAM,
+  PARAMS_WITHHELD,
+  SECRET_METHOD_PATTERNS,
+  SECRET_PARAM,
+  STATION_METHOD_PATTERNS,
+  matchesMethodPattern,
+} from '../../src/core/contracts/capture';
+import { ApiDispatcher } from '../../src/backend/api/dispatcher';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 
@@ -45,6 +57,44 @@ function paramKeys(method: string): string[] {
   return shape ? Object.keys(shape) : [];
 }
 
+/** Chemins de toutes les clés des paramètres d'une méthode, en profondeur (`a.b`, `a[].b`, `a{}.b`). */
+function deepKeys(schema: unknown, path = '', out: string[] = [], depth = 0): string[] {
+  const def = (schema as { _zod?: { def?: Record<string, unknown> } } | undefined)?._zod?.def;
+  if (!def || depth > 12) return out;
+  const next = (s: unknown, p: string) => deepKeys(s, p, out, depth + 1);
+  switch (def.type) {
+    case 'object':
+      for (const [k, v] of Object.entries((def.shape as Record<string, unknown>) ?? {})) {
+        const p = path ? `${path}.${k}` : k;
+        out.push(p);
+        next(v, p);
+      }
+      break;
+    case 'array':
+      next(def.element, `${path}[]`);
+      break;
+    case 'union':
+      for (const o of (def.options as unknown[]) ?? []) next(o, path);
+      break;
+    case 'record':
+      next(def.valueType, `${path}{}`);
+      break;
+    case 'pipe':
+      next(def.in, path);
+      break;
+    case 'intersection':
+      next(def.left, path);
+      next(def.right, path);
+      break;
+    case 'lazy':
+      next((def.getter as () => unknown)(), path);
+      break;
+    default:
+      if (def.innerType) next(def.innerType, path);
+  }
+  return out;
+}
+
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
     const p = join(dir, f);
@@ -59,7 +109,7 @@ describe('déclarations de réplication (P3-1)', () => {
     const undeclared: string[] = [];
     for (const m of BACKEND_MODULES) {
       const own = new Set(tables.get(m.id) ?? []);
-      const lists = [...(m.replication?.replicatedTables ?? []), ...(m.replication?.stationTables ?? [])];
+      const lists = [...(m.replication?.replicatedTables ?? []), ...(m.replication?.reproducedTables ?? []), ...(m.replication?.stationTables ?? [])];
       for (const t of lists) {
         expect(declared.has(t), `table « ${t} » déclarée deux fois`).toBe(false);
         expect(own.has(t), `table « ${t} » déclarée par « ${m.id} » sans lui appartenir`).toBe(true);
@@ -88,15 +138,61 @@ describe('déclarations de réplication (P3-1)', () => {
     expect(suspicious).toEqual([]);
     console.info(`[P3-1] méthodes du poste (${station.length}) ; à chemin local (${localPath.length}) : ${localPath.join(', ')}`);
   });
+
+  it('aucun chemin local ni secret imbriqué ; toute méthode à secret est non capturable, paramètres retenus', () => {
+    const d = new ApiDispatcher();
+    const nested: string[] = [];
+    const secrets: string[] = [];
+    for (const method of Object.keys(API_PARAM_SCHEMAS).sort()) {
+      const keys = deepKeys(API_PARAM_SCHEMAS[method]);
+      expect(keys.length > 0 || paramKeys(method).length === 0, `${method} : schéma non parcouru`).toBe(true);
+      for (const k of keys) {
+        const parts = k.split(/[.[\]{}]+/).filter(Boolean);
+        const last = parts[parts.length - 1]!;
+        if (parts.length > 1 && (LOCAL_PATH_PARAM.test(last) || SECRET_PARAM.test(last))) nested.push(`${method}.${k}`);
+      }
+      const top = paramKeys(method).filter((k) => SECRET_PARAM.test(k));
+      if (top.length || matchesMethodPattern(method, SECRET_METHOD_PATTERNS)) {
+        secrets.push(method);
+        const params = Object.fromEntries(top.map((k) => [k, 'x']));
+        expect(d.uncapturedReason(method, params), method).toBe('secret');
+      }
+    }
+    expect(nested).toEqual([]);
+    expect(PARAMS_WITHHELD).toContain('secret');
+    // Méthodes à secret connues à ce jour (clés des fournisseurs, secrets des connecteurs, jeton de synchronisation).
+    for (const m of ['providers.setKey', 'providers.clearKey', 'connectors.setSecret', 'sync.setToken']) expect(secrets, m).toContain(m);
+    console.info(`[P3-1] méthodes à secret (${secrets.length}) : ${secrets.join(', ')}`);
+  });
 });
 
 describe('ports réservés : aucun accès direct depuis un module', () => {
-  it('aucun module n’utilise app.dispatcher, app.microphone, ni n’installe crochet ou décision sur la session', () => {
+  it('aucun module n’utilise app.dispatcher, app.microphone, le contexte d’appel, ni n’installe crochet ou décision sur la session', () => {
+    const forbidden = [
+      /\.dispatcher\b/,
+      /\[\s*['"`]dispatcher['"`]\s*\]/,
+      /\.microphone\b/,
+      /\[\s*['"`]microphone['"`]\s*\]/,
+      /\.captureHook\s*=/,
+      /\[\s*['"`]captureHook['"`]\s*\]/,
+      /\.writeAuthorizer\s*=/,
+      /\[\s*['"`]writeAuthorizer['"`]\s*\]/,
+      /\b(runInCall|runOutsideCall|currentCall|currentOperation|runAsServiceOperation)\b/,
+      /\b(setCapturePolicy|setOperationEnd)\b/,
+      // Import de valeurs depuis le contexte d'appel (seuls les types sont permis, dans `types.ts`).
+      /^import\s+(?!type\b)[^;]*from\s+['"][./]*workspace\/call-context['"]/m,
+    ];
     const offenders: string[] = [];
     for (const file of walk(join(__dirname, '../../src/backend/modules'))) {
       const code = readFileSync(file, 'utf8');
-      for (const re of [/\.dispatcher\b/, /\.microphone\b/, /\.captureHook\s*=/, /\.writeAuthorizer\s*=/]) if (re.test(code)) offenders.push(`${file}: ${re}`);
+      for (const re of forbidden) if (re.test(code)) offenders.push(`${file}: ${re}`);
     }
     expect(offenders).toEqual([]);
+  });
+
+  it('le test statique voit les contournements connus (mutation M11 de la revue P31)', () => {
+    const samples = ["ctx.app['dispatcher'].replay(x)", 'import { runInCall } from "../../workspace/call-context";', 's["writeAuthorizer"] = f'];
+    const forbidden = [/\[\s*['"`]dispatcher['"`]\s*\]/, /\b(runInCall)\b/, /\[\s*['"`]writeAuthorizer['"`]\s*\]/];
+    samples.forEach((code, i) => expect(forbidden[i]!.test(code), code).toBe(true));
   });
 });
