@@ -3,10 +3,12 @@
  * Section d'espace « Fournisseurs » (catalogue et états, connexions, clé dans le coffre du poste, test, activation
  * après accord sur les données envoyées). Onglet de projet « Assistants » seulement si un assistant est activé ou si le
  * projet a déjà des envois (`hasProjectData` du module backend) : la liste des onglets figée par
- * `tests/e2e/tranche1.spec.ts` ne change pas tant qu'aucun assistant n'est activé.
+ * `tests/e2e/tranche1.spec.ts` ne change pas tant qu'aucun assistant n'est activé. Panneau des propositions d'IA de la
+ * réunion dans l'écran de la réunion (`meetingPanels`).
  */
 import type { FeatureModule } from '../types';
 import { AssistantsTab } from './AssistantsTab';
+import { MeetingProposalsPanel } from './MeetingProposalsPanel';
 import { ProvidersPage } from './ProvidersPage';
 import './providers.css';
 
@@ -23,4 +25,6 @@ export const providersFeature: FeatureModule = {
       render: (ctx) => <AssistantsTab ctx={ctx} />,
     },
   ],
+  // Propositions d'IA de la réunion, dans l'écran de la réunion (P3-3 ; révision de D3-6 c).
+  meetingPanels: [{ key: 'providers-proposals', order: 20, render: (ctx) => <MeetingProposalsPanel ctx={ctx} /> }],
 };
