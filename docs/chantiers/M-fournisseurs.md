@@ -311,7 +311,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit `8e32c3f` — 2026-09-29T12:32Z ; **reposée** après les corrections TW-1 à TW-19 (LIV-20260929-1615-M), commit indiqué au journal de ce jour
 - Session destinataire : session_015EgUvDUdQDKJrC8snxCeFb
 - Question exacte : « Pouvez-vous faire vérifier la trousse corrigée (revue `2026-09-29-trousse-windows-M8.md`, constats TW-1 à TW-19), puis la présenter au propriétaire (`tests/fixtures/recordings/stt-eval/windows/LISEZMOI.md`, résumé ci-dessous) et lui demander : (1) un **poste Windows représentatif** (bureautique courant, sans GPU dédié), branché sur secteur, dont le Contrôle intelligent des applications n'est pas activé (sinon un autre poste : aucune désactivation demandée) et, pour la configuration « 8 Go sans AVX-512 », un poste dont le processeur n'a pas AVX-512 (la trousse le relève) limité à 8 Go (poste de 8 Go, ou option « Mémoire maximale » de `msconfig` qu'il applique et annule) ; (2) de **vrais enregistrements de réunions en français** (1 à 3 h, accord des personnes à sa charge), déposés avant la première mesure, avec transcriptions de référence faites par une personne selon `CONSIGNES-TRANSCRIPTION.md` (brouillon d'un moteur permis mais déclaré) ; (3) s'il exécute lui-même la trousse (double-clic sur `1-preparer.cmd` réseau actif, puis `2-mesurer.cmd` réseau coupé, environ une journée par configuration, reprise automatique, et `3-essai-manuel.cmd`, 5 min) ou s'il préfère une session Claude Code lancée sur ce poste, **qui n'ouvre que `travail\resultats`** (jamais `enregistrements` ni `travail\prive`, où se trouvent les morceaux audio, les références, les textes produits et les journaux) ; (4) de relire puis transmettre les fichiers `travail\resultats\*.json` (chiffres et description du poste seulement) ; (5) d'ouvrir à la session de M les hôtes `huggingface.co` (fiches des modèles Parakeet et Canary, conditions des fichiers GGML de whisper.cpp, corpus public SUMM-RE à examiner) et `alphacephei.com` (licences et empreintes des modèles Vosk), et, pour mémoire, `www.openslr.org`, afin de lire ces licences à la source ; sur le poste de mesure, les hôtes à laisser joignables pendant la préparation sont : `github.com`, `release-assets.githubusercontent.com`, `api.nuget.org`, `pypi.org`, `files.pythonhosted.org`, `registry.npmjs.org`, `huggingface.co` (et ses serveurs de fichiers), `alphacephei.com` ; (6) s'il le souhaite, d'installer le runtime Visual C++ de Microsoft si la trousse signale son absence (whisper.cpp non mesurable sinon) — décision et droits d'administrateur à lui ? »
-- Contexte : REP-20260929-1200-R-34 (aucun choix sur les mesures Linux ; évaluation complétée sous Windows) ; aucune mesure Windows possible dans les sessions Cloud (conteneurs Linux). Revue de la trousse : « à corriger avant remise » (TW-1 à TW-3 bloquants) ; corrections faites et essayées sous Linux (fiche M, « Corrections de la trousse (TW-1 à TW-19) »). Résumé du mode d'emploi : rien installé dans Windows ni droits d'administrateur ; suppression = effacer le dossier ; mise en veille empêchée (sans droits), veille détectée = passage invalidé et refait ; environ 8 Go de disque, 3,5 Go téléchargés depuis les sources officielles avec contrôle d'empreinte ; enregistrements lus en flux (mémoire bornée) ; mesure réseau coupé (refusée sinon, recontrôlée avant chaque exécution, mandataires compris) ; résultats : chiffres et description du poste, garde-fou contre toute suite de 4 mots d'un texte ; SmartScreen, Contrôle intelligent des applications et antivirus documentés, jamais contournés (aucun certificat acheté) ; R-31 : rien n'est envoyé. Non essayé sous Windows : voir la fiche.
+- Contexte : REP-20260929-1200-R-34 (aucun choix sur les mesures Linux ; évaluation complétée sous Windows) ; aucune mesure Windows possible dans les sessions Cloud (conteneurs Linux). Revue de la trousse : « à corriger avant remise » (TW-1 à TW-3 bloquants) ; corrections faites et essayées sous Linux (fiche M, comptes rendus des relances LIV-20260929-1615-M, « Trousse de mesure Windows (TW-1 à TW-19) », et LIV-20260929-2345-M, TW2-1 à TW2-10). Résumé du mode d'emploi : rien installé dans Windows ni droits d'administrateur ; suppression = effacer le dossier ; mise en veille empêchée (sans droits), veille détectée = passage invalidé et refait ; environ 8 Go de disque, 3,5 Go téléchargés depuis les sources officielles avec contrôle d'empreinte ; enregistrements lus en flux (mémoire bornée) ; mesure réseau coupé (refusée sinon, recontrôlée avant chaque exécution ; route par défaut décisive ; mandataire réglé sur le poste essayé, même s'il refuse ; fichier PAC non lu, couvert par la route par défaut ; préparation par un accès direct à Internet) ; résultats : chiffres et description du poste, garde-fou contre toute suite de 4 mots d'un texte ; SmartScreen, Contrôle intelligent des applications et antivirus documentés, jamais contournés (aucun certificat acheté) ; R-31 : rien n'est envoyé. Non essayé sous Windows : voir la fiche.
 - Options : (a) le propriétaire exécute la trousse sur son poste (recommandé : aucun accès distant) ; (b) session Claude Code sur ce poste, limitée à `travail\resultats` ; (c) corpus public seul (si sa licence le permet) en plus du corpus de synthèse, sans enregistrements du propriétaire (moins représentatif).
 - Bloqué : la section « Évaluation Windows — pour le propriétaire » (résultats, limites, recommandation) et, après son choix, l'intégration du moteur et du modèle ; la lecture à la source des licences des modèles NVIDIA, GGML et Vosk.
 - Peut continuer : tous les autres points de la mission 3.
@@ -570,9 +570,15 @@ source sur un hôte refusé à la session de M.
    (déclaré par le propriétaire au lancement).
 4. **Répétitions** : au moins **deux passages** (médiane, minimum, maximum) ; chaque moteur dans un **processus
    séparé** ; **processeur seul** (aucun GPU utilisé ; présence notée).
-5. **Sorties** : `travail/resultats/resultats-<configuration>-<date>.json` : chiffres et description du poste seulement ;
-   garde-fou qui refuse d'écrire si un passage de 4 mots d'une référence ou d'un texte produit s'y trouvait ; textes
-   produits et journaux restent dans `travail/` sur le poste (R-31).
+5. **Sorties** : `travail/resultats/resultats-<configuration>-<date>-<suffixe>.json` : chiffres et description du poste
+   seulement ; garde-fou qui refuse d'écrire si une suite de 4 mots d'une référence ou d'un texte produit se trouvait
+   dans un champ libre des résultats (textes fixes de la trousse exclus, TW2-2) ; extraits, références, textes produits
+   et journaux restent dans `travail/prive/` sur le poste (R-31) ; seul `travail/resultats` est à ouvrir.
+6. **Conditions de chaque exécution** (TW-1, TW-3, TW-5) : veille empêchée pendant tout le lancement, veille ou
+   suspension détectée = exécution invalide et refaite ; réseau contrôlé avant chaque exécution (route par défaut
+   décisive, connexions directes, mandataire du poste, HTTPS) ; une exécution n'est réutilisée que dans un contexte
+   identique (extraits au bit près, mode, fils, priorité, réseau, `sources.json`) ; la synthèse ne retient que les
+   exécutions du lancement courant (TW2-3).
 
 ### Trousse de mesure Windows (point 3 c)
 
@@ -592,8 +598,12 @@ même ordre).
 - **Rien dans le système** : aucun droit d'administrateur, pas de cache pip, pas de registre ; suppression = effacer le
   dossier. Avertissements SmartScreen, Contrôle intelligent des applications et antivirus **documentés, jamais
   contournés** ; aucun certificat acheté.
-- **R-31** : enregistrements et textes restent sur le poste ; aucun texte transcrit dans la console ; journal de
-  whisper.cpp réduit à ses lignes techniques ; enregistrements désignés `enregistrement-1…` dans les résultats.
+- **R-31** : enregistrements et textes restent sur le poste, dans `travail/prive/` (extraits, références, textes
+  produits, journaux) ; aucun texte transcrit dans la console ; journal de whisper.cpp réduit à ses lignes techniques ;
+  enregistrements désignés `enregistrement-1…` dans les résultats ; « n'ouvrir que `travail\resultats` ».
+- **État à la remise** : corrections TW-1 à TW-19 (compte rendu de la relance LIV-20260929-1615-M) et TW2-1 à TW2-10
+  (compte rendu de la relance LIV-20260929-2345-M) ; lecture en flux et rééchantillonnage filtré
+  (`stt-eval/reechantillonnage.py`) ; veille empêchée et détectée ; reprise sur contexte identique.
 
 ### Essai de la trousse dans la session de M — **Linux, non Windows** (points 3 c et 3 d)
 
@@ -761,7 +771,7 @@ Windows : non vérifiés.
 `providers.0001_init` et `connectors.0002_transport_politique` (M-3) sont inchangées depuis la mission 1.
 
 ### 2026-09-28T09:49Z (heure corrigée d'après `98c46ee`, LM3-6) — R-31
-- **LIV-20260928-0950-M reçu** le 2026-09-28 à 09:50Z (R-31, REP-20260928-0934-R-31 ; information).
+- **LIV-20260928-0950-M reçu** le 2026-09-28 (heure nominale de la livraison : 09:50Z ; entrée écrite à 09:49Z, commit `98c46ee`, LM4-4) (R-31, REP-20260928-0934-R-31 ; information).
 - Contrôle de la mission 1 et de la relance 1 : **aucun texte ni réglage contraire à R-31** — aucun enregistrement,
   aucun envoi d'audio, aucune durée de conservation par défaut ; les deux fournisseurs de transcription restent
   « conçus », jamais activables. Seule leur note de catalogue citait encore « accord et conservation en attente
@@ -913,7 +923,7 @@ régler la conservation) relèvent de K (M-5, D2-10) ; tant que K n'a pas ajout�
 libellés du journal, documentation partagée.
 
 ### 2026-09-28T12:34Z (heure corrigée d'après `f541723`, LM3-6) — relance 1 de la mission 2
-- **LIV-20260928-1245-M reçu** le 2026-09-28 à 12:45Z. Fusion de `origin/claude/cool-curie-c6snmd` (`a3da923` : N
+- **LIV-20260928-1245-M reçu** le 2026-09-28 (heure nominale de la livraison : 12:45Z ; entrée écrite à 12:34Z, commit `f541723`, LM4-4). Fusion de `origin/claude/cool-curie-c6snmd` (`a3da923` : N
   intégré, effacement sécurisé de la base, libellés du journal `recordings`, REP-20260928-1240-M-5). Rapport lu :
   `docs/chantiers/controle/revues/2026-09-28-moment-C-mission2-M.md` et ses essais E1 à E8.
 
@@ -1482,6 +1492,12 @@ parcours de M réussissent. `npm run licenses` → code 0 (aucune dépendance aj
   pas) et que les accords nomment des personnes (R-31). Test : déclaration exacte, et chaque méthode `recordings.*` non
   captée (`uncapturedReason` du dispatcher, `declared` pour `startCapture`) ; `capture-declarations.test.ts` réussi.
 
+- **Fichiers (partie produit, ajouté par LM4-5)** : `src/backend/modules/recordings/{service,index}.ts`,
+  `src/core/contracts/api/recordings.ts`, `src/renderer/features/recordings/MeetingRecordingPanel.tsx`,
+  `tests/integration/{recordings,connectors-access,providers-access}.test.ts`, `tests/e2e/recordings.spec.ts`, fiche.
+- **Limites (ajouté par LM4-5)** : micro réel et Windows non vérifiés ; le panneau après un retrait **pendant la capture
+  en cours** (et non en pause) n'a pas de parcours e2e propre ; décision réelle de K testée sur deux scénarios seulement.
+
 **Trousse de mesure Windows (TW-1 à TW-19)** — revue `2026-09-29-trousse-windows-M8.md`.
 - **TW-1** : `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` pendant `mesurer.py` et `essai_manuel.py`
   (sans droits, libéré à la sortie) ; veille détectée par l'écart entre `GetTickCount64` et
@@ -1541,3 +1557,64 @@ parcours de M réussissent. `npm run licenses` → code 0 (aucune dépendance aj
   chevauchement ; **1 815 tests réussis**, 7 ignorés ; e2e **71 réussis**. `npm run licenses` → code 0. Le passage
   précédent (`7ccff1c`) avait donné code 1 (e2e de capture, course corrigée ci-dessus).
 - Questions : M-8 (`en attente d'une réponse`, reposée).
+
+### 2026-09-29T23:43Z — relance produit intégrée ; trousse remettable sous réserves ; R-35
+- **LIV-20260929-2345-M reçu** (heure lue par `date -u`). Fusion de `origin/claude/cool-curie-c6snmd` ; revues
+  `2026-09-29-levee-relance2-mission3-M.md` et `2026-09-29-trousse-windows-M8-levee.md` lues ; REP-20260929-2215-R-35
+  lue.
+
+## Relance du 2026-09-29 soir (LIV-20260929-2345-M) — compte rendu
+
+**Trousse Windows (M-8), réserves de la levée** — revue `2026-09-29-trousse-windows-M8-levee.md`.
+- **TW2-1** : garde-fou réseau réécrit (`mesurer.etat_reseau`) : la **route par défaut est décisive** ; une connexion TCP
+  au mandataire réglé sur le poste, ou **toute réponse** de sa part (y compris `Tunnel connection failed: 407` ou `403`)
+  compte comme « réseau présent » ; nom de l'interface affiché (Windows) ; limite du fichier PAC écrite (non lu, couvert
+  par la route par défaut ; carte virtuelle ou VPN à déconnecter). **Vérifié (Linux)** : faux mandataire local qui
+  répond 407, puis 403 : « réseau présent » dans les deux cas.
+- **TW2-2** : le garde-fou R-31 ne compare plus que les **champs libres** des résultats ; les champs écrits par la
+  trousse (limites, codes, erreurs, avertissements, libellés, poste, préparation, réseau…) et les suites de 4 mots des
+  sources de la trousse et de `sources.json` sont exclus. **Vérifié** : une référence contenant « la priorité donnée à
+  l'application des règles » et « non prise en charge » n'empêche plus l'écriture ; une fuite dans un champ libre est
+  toujours refusée. Message ajouté à « En cas d'échec » (ne rien transmettre, prévenir M).
+- **TW2-3** : la synthèse ne retient que les exécutions du lancement courant (clés attendues et contexte identique).
+- **TW2-4** : relevé manuel : erreurs, validité et état du réseau enregistrés ; aucune note demandée sans audio
+  transcrit ; « non ouvert » au lieu de 4 (TW2-9).
+- **TW2-5** : « ne touchez à rien tant que la fenêtre l'affiche » ; les 5 identifiants et l'ouverture d'une invite de
+  commandes (`cmd` dans la barre d'adresse) écrits ; identifiant inconnu refusé (**vérifié**).
+- **TW2-6** : la préparation demande un accès direct à Internet (mode d'emploi, étape 3 et « En cas d'échec »).
+- **TW2-7** : veille empêchée pour tout le lancement (extraits et tailles compris) ; trou de plus de 5 s entre deux
+  relevés compté comme suspension. **TW2-9** : redirection vers une adresse non HTTPS refusée. **TW2-10** : biais de la
+  sonde écrit dans les limites.
+- **TW2-8** : fiche (protocole point 5 et 6, section « Trousse de mesure Windows (point 3 c) »), `stt-eval/README.md`
+  (`reechantillonnage.py`) et M-8 mis à jour ; M-8 désigne le commit de la trousse à remettre (journal ci-dessous).
+- **Essai (Linux)** : `mesurer.py --rapide` sur Canary après ces changements : exécution complète, `--refaire` appliqué,
+  garde-fou passé, résultats écrits. Non essayé sous Windows : inchangé (voir la relance précédente).
+
+**Produit (mineurs LM4)** — revue `2026-09-29-levee-relance2-mission3-M.md`.
+- **LM4-1** : tests déterministes : changement d'accord inscrit **juste avant la transaction** (crochet sur
+  `session.tx`, armé après la lecture de l'accord) : démarrage (retrait V1, accord remplacé V1b : refus « a changé »,
+  trace `discarded` « non démarrée », micro désarmé, aucune capture ni fichier) ; reprise d'un partiel (V2, V2b : refus,
+  capture `discarded`, une seule trace, aucun fichier, rien après réouverture).
+- **LM4-2** : V8b (accord remplacé pendant la pause : morceau tardif refusé, capture terminée) et V11 (échec simulé des
+  captures à l'ouverture : conservation automatique appliquée, `open_failed` tracé). Mutations A1, A2, A5, B1, B3, C3 et
+  D1 (vraie fusion des deux `try`) : **toutes détectées** par `recordings.test.ts` (68 tests).
+- **LM4-3** : un morceau reçu pendant la pause n'est accepté que **dans les 5 s qui suivent la pause** (heure de la pause
+  gardée en mémoire ; après une réouverture la capture est « interrompue » de toute façon) ; au-delà : refus, capture
+  toujours en pause, micro jamais réarmé ; contrat ajusté ; test (4 s accepté, 6 s et 1 h refusés, nouvelle fenêtre
+  après reprise) ; mutation de la fenêtre détectée.
+- **LM4-4** : deux heures de réception du 2026-09-28 écrites comme « heure nominale » avec l'heure réelle d'écriture.
+- **LM4-5** : fichiers et limites ajoutés au compte rendu précédent.
+- **LM4-6** : fait par la coordination (`03501ad`).
+- **Écran « Fournisseurs »** : « une évaluation des candidats est en cours (licence, taille, vitesse, qualité en
+  français, poste Windows courant) ; aucun n'est choisi à ce jour » (page et fiche du catalogue), sans annoncer de choix.
+- **Fichiers** : `src/backend/modules/recordings/service.ts`, `src/core/contracts/api/recordings.ts`,
+  `src/core/providers/catalog.ts`, `src/renderer/features/providers/ProvidersPage.tsx`,
+  `tests/integration/recordings.test.ts`, `tests/fixtures/recordings/stt-eval/**` (trousse, `README.md`), fiche.
+- **Limites** : micro réel et Windows non vérifiés ; la fenêtre de 5 s repose sur l'heure du poste ; le panneau après un
+  retrait pendant la capture en cours reste sans parcours e2e propre.
+
+**R-35** (REP-20260929-2215-R-35) : partage de l'audio et des transcriptions au choix de l'utilisateur, non partagé par
+défaut. K mène l'ADR commune (`UC42.partage-enregistrements`) ; M est consulté pour le réglage et ses écrans (audio et
+transcription choisis séparément, conservation propagée). **Aucun code avant la revue de l'ADR** ; aucune question de K
+reçue à cette heure.
+

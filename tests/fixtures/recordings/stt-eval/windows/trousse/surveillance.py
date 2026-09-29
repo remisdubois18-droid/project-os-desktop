@@ -204,6 +204,7 @@ def surveiller(proc: subprocess.Popen, echeance: float | None = None) -> dict:
     h0 = horloges()
     s0 = temps_systeme()
     arrete = False
+    dernier_t, trous = 0.0, 0.0
     points: list[tuple[float, float]] = []
     cpu_max = 0.0
     pics = {"pic_travail": 0, "pic_engagee": 0}
@@ -225,6 +226,11 @@ def surveiller(proc: subprocess.Popen, echeance: float | None = None) -> dict:
             else:
                 r = _releve_linux(proc.pid)
         t = time.perf_counter() - t0
+        # Suspension quelle qu'en soit la cause (veille moderne, suspension des applications) : un trou de plus de 5 s
+        # entre deux relevés de 0,25 s (TW2-7).
+        if t - dernier_t > 5.0:
+            trous += t - dernier_t - INTERVALLE
+        dernier_t = t
         if r is not None:
             # Maxima des relevés : les compteurs d'un processus terminé ne sont pas garantis.
             cpu_max = max(cpu_max, r["cpu"])
@@ -244,7 +250,7 @@ def surveiller(proc: subprocess.Popen, echeance: float | None = None) -> dict:
     duree = time.perf_counter() - t0
     h1 = horloges()
     s1 = temps_systeme()
-    veille = max(0.0, (h1[0] - h0[0]) - (h1[1] - h0[1]))
+    veille = max(0.0, (h1[0] - h0[0]) - (h1[1] - h0[1]), trous)
     occupe_sys = (s1[0] - s0[0]) / max(s1[1] - s0[1], 1e-9) * 100
     if WINDOWS:
         ec = wintypes.DWORD()

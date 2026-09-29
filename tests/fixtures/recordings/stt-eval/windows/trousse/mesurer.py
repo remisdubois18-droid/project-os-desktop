@@ -35,6 +35,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
@@ -96,6 +97,7 @@ LIMITES = [
     "sonde de réactivité : processus séparé en priorité normale ; n'imite ni le fil d'interface ni la priorité donnée à l'application au premier plan",
     "incertitude des longs enregistrements : tirage de blocs d'un même enregistrement (intra-enregistrement)",
     "réseau : preuve par coupure contrôlée avant chaque exécution et par relevé des sockets des moteurs toutes les 0,25 s",
+    "charge des autres processus pendant la passe B : la sonde de réactivité elle-même y compte (même biais pour tous les candidats)",
 ]
 
 
@@ -103,41 +105,71 @@ LIMITES = [
 # Réseau (TW-5)
 
 
+def _interface(adresse: str) -> str | None:
+    """Nom de l'interface qui porte l'adresse locale (Windows, sans droits) : aide à couper la bonne connexion."""
+    if not WINDOWS:
+        return None
+    try:
+        r = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", f"(Get-NetIPAddress -IPAddress '{adresse}' -ErrorAction SilentlyContinue).InterfaceAlias"],
+            capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL, creationflags=0x08000000,
+        )
+        return r.stdout.strip() or None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
 def etat_reseau() -> dict:
-    """Réseau coupé si : aucune connexion TCP directe vers 1.1.1.1:443, 8.8.8.8:53, 9.9.9.9:443 ; aucune route par
-    défaut (connexion UDP locale vers 192.0.2.1, sans envoi) ; aucune requête HTTPS vers github.com, y compris par les
-    mandataires configurés sur le poste."""
+    """État du réseau (TW-5, TW2-1). **Présent** dès que l'un de ces essais réussit :
+    - une route par défaut existe (connexion UDP locale vers 192.0.2.1, sans envoi) : décisif, car Wi-Fi coupé et câble
+      débranché, Windows n'en a plus (une carte virtuelle ou un VPN peut en garder une : son nom est affiché) ;
+    - une connexion TCP directe vers 1.1.1.1:443, 8.8.8.8:53 ou 9.9.9.9:443 aboutit ;
+    - un mandataire configuré sur le poste (réglages fixes ; un fichier PAC n'est pas lu, la route par défaut le couvre)
+      accepte une connexion TCP, ou répond quoi que ce soit (y compris 407 ou 403) ;
+    - une requête HTTPS vers github.com obtient une réponse ou un certificat (même refusé)."""
     essais = {}
+    locale = None
+    try:
+        u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        u.connect(("192.0.2.1", 9))  # adresse de documentation : aucune donnée envoyée, seule la route est cherchée
+        locale = u.getsockname()[0]
+        u.close()
+        essais["route par défaut"] = True
+    except OSError:
+        essais["route par défaut"] = False
     for hote, port in (("1.1.1.1", 443), ("8.8.8.8", 53), ("9.9.9.9", 443)):
         try:
             socket.create_connection((hote, port), timeout=3).close()
             essais[f"tcp {hote}:{port}"] = True
         except OSError:
             essais[f"tcp {hote}:{port}"] = False
+    mandataires = urllib.request.getproxies()
+    for schema in ("https", "http"):
+        url = mandataires.get(schema)
+        if not url:
+            continue
+        cible = urllib.parse.urlsplit(url if "://" in url else f"http://{url}")
+        try:
+            socket.create_connection((cible.hostname, cible.port or 8080), timeout=3).close()
+            essais[f"mandataire {schema} joignable"] = True
+        except (OSError, TypeError):
+            essais[f"mandataire {schema} joignable"] = False
     try:
-        u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        u.connect(("192.0.2.1", 9))  # adresse de documentation : aucune donnée envoyée, seule la route est cherchée
-        u.close()
-        essais["route par défaut"] = True
-    except OSError:
-        essais["route par défaut"] = False
-    try:
-        mandataires = urllib.request.getproxies()
         opener = urllib.request.build_opener(urllib.request.ProxyHandler(mandataires))
         opener.open(urllib.request.Request("https://github.com", method="HEAD"), timeout=5).close()
-        essais["https github.com (mandataires du poste)"] = True
+        essais["https github.com"] = True
     except urllib.error.HTTPError:
-        essais["https github.com (mandataires du poste)"] = True  # une réponse HTTP, même d'erreur : le réseau passe
+        essais["https github.com"] = True  # une réponse HTTP, même d'erreur : le réseau passe
     except urllib.error.URLError as e:
-        # Erreur de certificat (mandataire d'entreprise qui inspecte le trafic) : la connexion a abouti, le réseau passe.
-        essais["https github.com (mandataires du poste)"] = isinstance(e.reason, ssl.SSLError)
+        r = e.reason
+        # Certificat refusé (mandataire qui inspecte le trafic) ou réponse du mandataire au CONNECT (« Tunnel connection
+        # failed: 407 … ») : la connexion a abouti, le réseau passe.
+        essais["https github.com"] = isinstance(r, ssl.SSLError) or "Tunnel connection failed" in str(r)
     except ssl.SSLError:
-        essais["https github.com (mandataires du poste)"] = True
-    except OSError:
-        essais["https github.com (mandataires du poste)"] = False
-    # La route par défaut seule ne prouve pas un accès (réseau local sans Internet) : elle est relevée, pas décisive.
-    acces = [k for k, v in essais.items() if v and k != "route par défaut"]
-    return {"coupe": not acces, "essais": essais}
+        essais["https github.com"] = True
+    except OSError as e:
+        essais["https github.com"] = "Tunnel connection failed" in str(e)
+    return {"coupe": not any(essais.values()), "essais": essais, "interface": _interface(locale) if locale else None}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -440,13 +472,48 @@ def _quadrigrammes(texte: str) -> set:
     return {" ".join(mots[i : i + 4]) for i in range(len(mots) - 3) if not all(m.isdigit() for m in mots[i : i + 4])}
 
 
+# Champs écrits par la trousse elle-même (libellés, limites, messages, description du poste, licences, réponses aux
+# questions) : jamais issus d'un texte de réunion, donc hors de la comparaison du garde-fou (TW2-2). Les clés de ces
+# sous-arbres et de tous les dictionnaires sont aussi des libellés de la trousse.
+CHAMPS_FIXES = {
+    "limites", "erreurs", "avertissements", "note", "libelle", "poste", "preparation", "configuration", "reseau",
+    "reseau_au_demarrage", "reseau_moteur", "instructions_whispercpp", "corpus", "trousse", "contexte", "mode", "date",
+}
+
+
+def _textes_libres(valeur, cle: str = "") -> list[str]:
+    """Chaînes des champs libres des résultats (hors `CHAMPS_FIXES`)."""
+    if cle in CHAMPS_FIXES:
+        return []
+    if isinstance(valeur, dict):
+        return [t for k, v in valeur.items() for t in _textes_libres(v, k)]
+    if isinstance(valeur, list):
+        return [t for v in valeur for t in _textes_libres(v, cle)]
+    return [valeur] if isinstance(valeur, str) else []
+
+
+def _quadrigrammes_trousse() -> set:
+    """Suites de 4 mots des textes fixes de la trousse (sources, `sources.json`) : jamais comptées comme une fuite."""
+    out = set()
+    for f in list(TROUSSE.glob("*.py")) + [KIT / "sources.json"]:
+        out |= _quadrigrammes(f.read_text(encoding="utf-8"))
+    return out
+
+
 def verifier_sans_texte(res: dict, textes: list[str]) -> None:
-    """Garde-fou R-31 (TW-11) : aucune suite de 4 mots d'une référence ou d'un texte produit (passes A et B) ne doit
-    figurer dans les résultats (toutes les positions, par intersection d'ensembles)."""
-    dans_resultats = _quadrigrammes(json.dumps(res, ensure_ascii=False))
+    """Garde-fou R-31 (TW-11, TW2-2) : aucune suite de 4 mots d'une référence ou d'un texte produit (passes A et B) ne
+    doit figurer dans les **champs libres** des résultats (toutes les positions, par intersection d'ensembles). Les
+    textes fixes de la trousse sont exclus de la comparaison : une réunion qui emploie les mêmes mots ne bloque pas."""
+    libres = set()
+    for t in _textes_libres(res):
+        libres |= _quadrigrammes(t)
+    libres -= _quadrigrammes_trousse()
     for t in textes:
-        if t and _quadrigrammes(t) & dans_resultats:
-            raise RuntimeError("garde-fou : du texte (référence ou texte produit) apparaîtrait dans les résultats ; rien n'est écrit.")
+        if t and _quadrigrammes(t) & libres:
+            raise RuntimeError(
+                "garde-fou : du texte (référence ou texte produit) apparaîtrait dans les résultats ; rien n'est écrit. "
+                "Ne transmettez rien et prévenez le chantier M (voir « En cas d'échec » dans le mode d'emploi)."
+            )
 
 
 def textes_sensibles(items: list[dict], config: str) -> list[str]:
@@ -486,7 +553,7 @@ def main() -> None:
     # Réseau d'abord (TW-14) : inutile de répondre aux questions si la mesure ne peut pas commencer.
     reseau = etat_reseau()
     if not reseau["coupe"] and not a.reseau_autorise:
-        dire("Le réseau semble actif (Wi-Fi, câble ou mandataire). Coupez-le, puis relancez « 2-mesurer ».")
+        dire("Le réseau semble actif (Wi-Fi, câble, mandataire ou carte réseau virtuelle" + (f" : « {reseau['interface']} »" if reseau.get("interface") else "") + "). Coupez-le, puis relancez « 2-mesurer ».")
         sys.exit(2)
     dire(f"Réseau : {'coupé' if reseau['coupe'] else 'ACTIF (essai : la preuve hors ligne manque)'}")
     reponses = {"configuration": a.config or "autre"}
@@ -503,10 +570,15 @@ def main() -> None:
     config = reponses["configuration"]
     dossier = TRAVAIL / "mesures" / config
     dossier.mkdir(parents=True, exist_ok=True)
-    for cid in [c for c in a.refaire.split(",") if c]:
-        for p in dossier.glob(f"{cid}-*.json"):
+    a_refaire = [c for c in a.refaire.split(",") if c]
+    inconnus = [c for c in a_refaire if c not in candidats()]
+    if inconnus:
+        raise SystemExit(f"Identifiant inconnu pour --refaire : {', '.join(inconnus)}. Identifiants : {', '.join(candidats())}.")
+    for cid in a_refaire:
+        effaces = list(dossier.glob(f"{cid}-*.json"))
+        for p in effaces:
             p.unlink()
-        dire(f"Mesures précédentes de {cid} effacées : elles seront refaites.")
+        dire(f"{len(effaces)} mesure(s) précédente(s) de {cid} effacée(s) : elles seront refaites.")
     desc = poste.decrire()
     ex = preparer_extraits()
     items, segs = ex["items"], {s["id"]: s for s in ex["segments"]}
@@ -535,12 +607,15 @@ def main() -> None:
     def signature(liste: list[dict]) -> str:
         return hashlib.sha256(json.dumps([[s["id"], s["seconds"], s.get("sha")] for s in liste]).encode()).hexdigest()[:16]
 
+    attendues: dict[str, dict] = {}  # exécutions de ce lancement : seules elles entrent dans la synthèse (TW2-3)
+
     def faire(cle, contexte, fn):
         """Réutilise une exécution seulement si ses conditions sont identiques et si elle est valide (TW-3) ; recontrôle
         le réseau avant chaque exécution (TW-5)."""
         p = dossier / f"{cle}.json"
         r = lire_json(p)
         if r is not None and r.get("contexte") == contexte and r.get("valide", True):
+            attendues[cle] = r
             return r
         if r is not None:
             dire("  (mesure précédente périmée ou invalide : refaite)")
@@ -552,36 +627,36 @@ def main() -> None:
             contexte = contexte | {"reseau_coupe": net["coupe"]}
         r = fn() | {"contexte": contexte, "reseau": net}
         ecrire_json(p, r)
+        attendues[cle] = r
         return r
 
     def ctx(liste, mode_fils, priorite):
         return {"extraits": signature(liste), "mode": "rapide" if a.rapide else "complet", "fils": mode_fils, "priorite": priorite, "reseau_coupe": reseau["coupe"], "sources": sources_sha}
 
-    with EmpecherVeille():
-        for rep in range(1, passages + 1):
-            dire(f"Sonde au repos (passage {rep}, 60 s) — ne touchez à rien.")
-            faire(f"sonde-repos-r{rep}", ctx([], 0, "normale"), lambda: sonde_repos(config, rep, 60) | {"valide": True})
-        for rep in range(1, passages + 1):
-            ordre = choisis if rep % 2 == 1 else list(reversed(choisis))  # ordre alterné (TW-9)
-            for cid in ordre:
-                c = candidats()[cid]
-                reglages_b = [(fils, False), (fils, True), (2, True)] if c["fils_reglables"] else [(1, False), (1, True)]
-                if c["fils_reglables"] and coeurs > fils:
-                    reglages_b.append((coeurs, False))
-                f_a = fils if c["fils_reglables"] else 1
-                dire(f"{c['libelle']} : passe A, passage {rep}/{passages}")
-                cle_a = f"{cid}-A-f{f_a}-normale-r{rep}"
-                r = faire(cle_a, ctx(seg_a, f_a, "normale"), lambda: executer(c, f_a, False, seg_a, cle_a, config, False))
-                dire(f"  facteur temps réel {r['facteur_temps_reel']} ; mémoire max {r['memoire_pic_travail_mo']} Mo ; processeur moyen {r['cpu_moyen_pct']} %" + (f" ; ERREUR : {'; '.join(r['erreurs'])}" if r["erreurs"] else ""))
-                if r["erreurs"] and not r["facteur_temps_reel"]:
-                    continue
-                for f_b, basse in reglages_b:
-                    cle = f"{cid}-B-f{f_b}-{'basse' if basse else 'normale'}-r{rep}"
-                    dire(f"{c['libelle']} : passe B ({f_b} fils, priorité {'basse' if basse else 'normale'}), passage {rep}")
-                    faire(cle, ctx(seg_b, f_b, "basse" if basse else "normale"), lambda: executer(c, f_b, basse, seg_b, cle, config, True))
+    for rep in range(1, passages + 1):
+        dire(f"Sonde au repos (passage {rep}, 60 s) — ne touchez à rien.")
+        faire(f"sonde-repos-r{rep}", ctx([], 0, "normale"), lambda: sonde_repos(config, rep, 60) | {"valide": True})
+    for rep in range(1, passages + 1):
+        ordre = choisis if rep % 2 == 1 else list(reversed(choisis))  # ordre alterné (TW-9)
+        for cid in ordre:
+            c = candidats()[cid]
+            reglages_b = [(fils, False), (fils, True), (2, True)] if c["fils_reglables"] else [(1, False), (1, True)]
+            if c["fils_reglables"] and coeurs > fils:
+                reglages_b.append((coeurs, False))
+            f_a = fils if c["fils_reglables"] else 1
+            dire(f"{c['libelle']} : passe A, passage {rep}/{passages}")
+            cle_a = f"{cid}-A-f{f_a}-normale-r{rep}"
+            r = faire(cle_a, ctx(seg_a, f_a, "normale"), lambda: executer(c, f_a, False, seg_a, cle_a, config, False))
+            dire(f"  facteur temps réel {r['facteur_temps_reel']} ; mémoire max {r['memoire_pic_travail_mo']} Mo ; processeur moyen {r['cpu_moyen_pct']} %" + (f" ; ERREUR : {'; '.join(r['erreurs'])}" if r["erreurs"] else ""))
+            if r["erreurs"] and not r["facteur_temps_reel"]:
+                continue
+            for f_b, basse in reglages_b:
+                cle = f"{cid}-B-f{f_b}-{'basse' if basse else 'normale'}-r{rep}"
+                dire(f"{c['libelle']} : passe B ({f_b} fils, priorité {'basse' if basse else 'normale'}), passage {rep}")
+                faire(cle, ctx(seg_b, f_b, "basse" if basse else "normale"), lambda: executer(c, f_b, basse, seg_b, cle, config, True))
 
     dire("Calcul des tailles et de la qualité…")
-    invalides = sum(1 for p in dossier.glob("*.json") if not (lire_json(p) or {}).get("valide", True))
+    invalides = sum(1 for r in attendues.values() if not r.get("valide", True))
     res = {
         "trousse": {"sources_sha256": sources_sha, "date": maintenant()},
         "configuration": reponses,
@@ -592,20 +667,19 @@ def main() -> None:
         "mode": "rapide (essai)" if a.rapide else "complet",
         "fils_passe_a": fils,
         "passages_invalides": invalides,
-        "sonde_repos": [lire_json(dossier / f"sonde-repos-r{r}.json") for r in range(1, passages + 1)],
+        "sonde_repos": [attendues.get(f"sonde-repos-r{r}") for r in range(1, passages + 1)],
         "tailles": tailles(choisis),
         "limites": LIMITES,
         "candidats": {},
     }
     cles = ["facteur_temps_reel", "chargement_s", "duree_processus_s", "minutes_pour_1h_audio", "cpu_moyen_pct", "cpu_pointe_pct", "cpu_autres_processus_moyen_pct", "memoire_pic_travail_mo", "memoire_pic_engagee_mo", "memoire_dispo_min_mo"]
     for cid in choisis:
-        chemins = sorted(dossier.glob(f"{cid}-A-*.json"))
-        runs_a = [r for r in (lire_json(p) for p in chemins) if r]
-        valides = [p for p, r in zip(chemins, runs_a) if r.get("valide", True)]
-        hyps = [lire_json(TEXTES / config / f"{p.stem}.json", {"hyps": {}})["hyps"] for p in valides]
+        cles_a = sorted(k for k in attendues if k.startswith(f"{cid}-A-"))
+        runs_a = [attendues[k] for k in cles_a]
+        hyps = [lire_json(TEXTES / config / f"{k}.json", {"hyps": {}})["hyps"] for k in cles_a if attendues[k].get("valide", True)]
         b = {}
-        for p in sorted(dossier.glob(f"{cid}-B-*.json")):
-            r = lire_json(p)
+        for k in sorted(k for k in attendues if k.startswith(f"{cid}-B-")):
+            r = attendues[k]
             b.setdefault(f"{r['fils']} fils, priorité {r['priorite']}", []).append(r)
         res["candidats"][cid] = {
             "libelle": candidats()[cid]["libelle"],
@@ -627,7 +701,8 @@ def main() -> None:
 
 if __name__ == "__main__":
     try:
-        main()
+        with EmpecherVeille():  # préparation des extraits, mesures et tailles comprises (TW2-7)
+            main()
     except RuntimeError as e:
         dire(f"ERREUR : {e}")
         sys.exit(1)

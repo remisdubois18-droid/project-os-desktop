@@ -212,8 +212,8 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     status: 'simulated',
     evidence: SIMULATED,
   },
-  // Transcription (mission 2, UC-31, R-31) : moteur local seulement « conçu » (aucun composant évalué : licence,
-  // taille, qualité en français) ; moteur externe par l'API « audio/transcriptions » compatible OpenAI, testé sur
+  // Transcription (mission 2, UC-31, R-31) : moteur local seulement « conçu » (évaluation des candidats en cours, R-34 ;
+  // aucun choisi ni intégré) ; moteur externe par l'API « audio/transcriptions » compatible OpenAI, testé sur
   // serveur simulé. Chaque envoi d'audio exige un accord tracé par le module `recordings` (D2-7).
   {
     id: 'transcription-local',
@@ -226,7 +226,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     runsLocally: true,
     models: 'manual',
     requires: [],
-    compatibility: 'Aucun moteur local n’est encore évalué (licence, taille des modèles, qualité en français) : conçu, jamais activable. Accord avant tout enregistrement ; conservation fixée par le responsable de l’espace, sans durée par défaut (R-31).',
+    compatibility: 'Évaluation des moteurs locaux en cours (licence, taille des modèles, vitesse, qualité en français, poste Windows courant) ; aucun n’est choisi : conçu, jamais activable. Accord avant tout enregistrement ; conservation fixée par le responsable de l’espace, sans durée par défaut (R-31).',
     docsUrl: null,
     status: 'designed',
     evidence: null,
