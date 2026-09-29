@@ -29,10 +29,13 @@ export const syncOperationSchema = z.strictObject({
 
 export const pushRequestSchema = z.strictObject({ node: id, ops: z.array(syncOperationSchema).max(500) });
 
+/** Références lisibles attribuées par le point aux objets créés par l'opération (identifiant → référence ; M3-K-1). */
+const refsSchema = z.record(z.string(), z.string()).optional();
+
 export type PushOutcome =
-  | { id: string; status: 'applied'; seq: number }
+  | { id: string; status: 'applied'; seq: number; refs?: Record<string, string> | undefined }
   /** Déjà reçue (même identifiant) : jamais rejouée une seconde fois (revue P31-10) ; son résultat d'origine est rendu. */
-  | { id: string; status: 'duplicate'; seq: number | null; original: 'applied' | 'refused' }
+  | { id: string; status: 'duplicate'; seq: number | null; original: 'applied' | 'refused'; refs?: Record<string, string> | undefined }
   | { id: string; status: 'refused'; code: string; message: string };
 
 export interface PushResponse {
@@ -42,20 +45,24 @@ export interface PushResponse {
 export const pushResponseSchema = z.strictObject({
   results: z.array(
     z.union([
-      z.strictObject({ id, status: z.literal('applied'), seq: z.number().int() }),
-      z.strictObject({ id, status: z.literal('duplicate'), seq: z.number().int().nullable(), original: z.enum(['applied', 'refused']) }),
+      z.strictObject({ id, status: z.literal('applied'), seq: z.number().int(), refs: refsSchema }),
+      z.strictObject({ id, status: z.literal('duplicate'), seq: z.number().int().nullable(), original: z.enum(['applied', 'refused']), refs: refsSchema }),
       z.strictObject({ id, status: z.literal('refused'), code: z.string().max(40), message: z.string().max(4000) }),
     ]),
   ),
 });
 
 export const pullResponseSchema = z.strictObject({
-  ops: z.array(syncOperationSchema.extend({ seq: z.number().int() })).max(1000),
+  ops: z.array(syncOperationSchema.extend({ seq: z.number().int(), refs: refsSchema })).max(1000),
   last: z.number().int(),
 });
 export type PullResponse = z.infer<typeof pullResponseSchema>;
 
-export const registerResponseSchema = z.strictObject({ node: id, seq: z.number().int(), accountId: id, accountName: z.string() });
+/**
+ * Inscription : nœud attribué, numéro d'ordre courant, compte du jeton et **dernier événement de contenu** de l'espace du
+ * point (concordance vérifiée par le poste d'origine, revue M3-K-6).
+ */
+export const registerResponseSchema = z.strictObject({ node: id, seq: z.number().int(), accountId: id, accountName: z.string(), lastEventId: z.string().max(64).nullable() });
 export type RegisterResponse = z.infer<typeof registerResponseSchema>;
 
 export const tokenRequestSchema = z.strictObject({ accountId: id });

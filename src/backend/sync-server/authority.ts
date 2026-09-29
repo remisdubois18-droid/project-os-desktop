@@ -19,13 +19,21 @@ import { join } from 'node:path';
 import type { BackendApp } from '../app/backend-app';
 import { PosError } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
-import { syncCapturePort } from '../modules/sync';
+import { isStationEvent, parseHlc, pushRequestSchema, tokenRequestSchema, type PullResponse, type PushOutcome, type PushResponse, type RegisterResponse, type SyncOperation } from '../../core/sync';
+import { setAuthorityJournal, syncCapturePort } from '../modules/sync';
+import type { CaptureTransaction } from '../modules/types';
+import type { Db } from '../db/sqlite';
 
 export interface AuthorityAccount {
   accountId: string;
+  /** Nom lu dans l'espace du point (`access_accounts`), jamais celui envoyé par le poste (revue M3-K-4). */
   accountName: string;
+  /** Faux pour un compte désactivé : toutes les routes de compte le refusent (revue M3-K-3). */
+  active: boolean;
 }
+
+/** Avance maximale admise de l'heure d'une opération sur l'heure du point (horloges des postes). */
+const MAX_FUTURE_MS = 5 * 60_000;
 
 interface TokenEntry {
   hash: string;
@@ -66,6 +74,7 @@ export class PointAuthority implements SyncAuthority {
     dataDir: string,
   ) {
     this.tokensPath = join(dataDir, 'jetons-des-comptes.json');
+    setAuthorityJournal(app, (tx) => this.journalInReplay(tx));
   }
 
   /** Une opération à la fois (rejeu, état initial, émission de jeton) : ordre total du point. */
@@ -96,12 +105,28 @@ export class PointAuthority implements SyncAuthority {
     return { accountId: r.id, accountName: r.name, active: !!r.active };
   }
 
+  /**
+   * Compte d'un jeton non révoqué, lu dans l'espace du point à chaque requête : nom actuel du compte (M3-K-4) et état
+   * actif (M3-K-3 : un compte désactivé, même synchronisé après l'émission du jeton, est refusé sur toutes les routes).
+   * Compte absent de l'espace du point : aucun compte.
+   */
   accountOfToken(token: string): AuthorityAccount | null {
     const h = Buffer.from(digest(token), 'hex');
     for (const t of this.readTokens().tokens) {
       if (t.revokedAt) continue;
       const other = Buffer.from(t.hash, 'hex');
-      if (other.length === h.length && timingSafeEqual(other, h)) return { accountId: t.accountId, accountName: t.accountName };
+      if (other.length === h.length && timingSafeEqual(other, h)) {
+        const r = this.db.get<{ name: string; active: number }>('SELECT name, active FROM access_accounts WHERE id = ?', t.accountId);
+        return r ? { accountId: t.accountId, accountName: r.name, active: !!r.active } : null;
+      }
+    }
+    return null;
+  }
+
+  /** Dernier événement de contenu de l'espace du point (hors événements propres au poste). */
+  private lastContentEventId(): string | null {
+    for (const e of this.db.all<{ id: string; action: string }>('SELECT id, action FROM events ORDER BY seq DESC LIMIT 500')) {
+      if (!isStationEvent(e.action)) return e.id;
     }
     return null;
   }
@@ -118,7 +143,7 @@ export class PointAuthority implements SyncAuthority {
       const f = this.readTokens();
       f.nodes.push({ node, accountId: a.accountId, registeredAt: new Date().toISOString() });
       this.writeTokens(f);
-      return { node, seq: this.lastSeq(), accountId: a.accountId, accountName: a.accountName };
+      return { node, seq: this.lastSeq(), accountId: a.accountId, accountName: a.accountName, lastEventId: this.lastContentEventId() };
     });
   }
 
@@ -145,42 +170,94 @@ export class PointAuthority implements SyncAuthority {
       const results: PushOutcome[] = [];
       for (const op of req.ops as SyncOperation[]) {
         // Idempotence (revue P31-10) : une opération déjà reçue n'est jamais rejouée ; son résultat d'origine est rendu.
-        const seen = this.db.get<{ seq: number; status: 'applied' | 'refused' }>('SELECT seq, status FROM sync_authority_log WHERE id = ?', op.id);
+        const seen = this.logRow(op.id);
         if (seen) {
-          results.push({ id: op.id, status: 'duplicate', seq: seen.status === 'applied' ? seen.seq : null, original: seen.status });
+          results.push({ id: op.id, status: 'duplicate', seq: seen.status === 'applied' ? seen.seq : null, original: seen.status, ...refsField(seen.refs) });
           continue;
         }
-        let outcome: { ok: true } | { ok: false; code: string; message: string };
-        if (op.accountId !== account.accountId) {
-          outcome = { ok: false, code: 'FORBIDDEN', message: `Opération du compte « ${op.accountName} » envoyée avec le jeton du compte « ${account.accountName} » : refusée.` };
-        } else if (op.node !== req.node) {
-          outcome = { ok: false, code: 'FORBIDDEN', message: 'Opération d’un autre nœud : refusée.' };
-        } else {
-          const r = await port.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
-          outcome = r.ok ? { ok: true } : { ok: false, code: r.error.code, message: r.error.message };
+        const stored = JSON.stringify({ ...op, accountName: account.accountName });
+        let refused: { code: string; message: string } | null = this.refusal(account, req.node, op);
+        if (!refused) {
+          // Journal du point écrit dans la transaction du rejeu (M3-K-2) : l'objet et sa ligne existent ensemble ou pas.
+          this.pending.set(op.id, { node: req.node, stored, createdIds: op.createdIds });
+          try {
+            // Nom de l'auteur imposé par le point : celui du compte du jeton dans l'espace du point (M3-K-4).
+            const r = await port.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: account.accountId, accountName: account.accountName, at: op.at });
+            if (!r.ok) refused = { code: r.error.code, message: r.error.message };
+          } finally {
+            this.pending.delete(op.id);
+          }
         }
-        const now = new Date().toISOString();
-        const ins = this.db.run(
-          'INSERT INTO sync_authority_log (id, node, op, status, code, message, received_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          op.id,
-          req.node,
-          JSON.stringify(op),
-          outcome.ok ? 'applied' : 'refused',
-          outcome.ok ? null : outcome.code,
-          outcome.ok ? null : outcome.message,
-          now,
-        );
-        const seq = Number(ins.lastInsertRowid);
-        results.push(outcome.ok ? { id: op.id, status: 'applied', seq } : { id: op.id, status: 'refused', code: outcome.code, message: outcome.message });
+        let row = this.logRow(op.id);
+        if (!row) {
+          // Aucune transaction validée (refus, ou opération sans écriture) : ligne écrite ici, sans objet à perdre.
+          this.db.run(
+            'INSERT INTO sync_authority_log (id, node, op, status, code, message, received_at, refs) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)',
+            op.id,
+            req.node,
+            stored,
+            refused ? 'refused' : 'applied',
+            refused?.code ?? null,
+            refused?.message ?? null,
+            new Date().toISOString(),
+          );
+          row = this.logRow(op.id)!;
+        }
+        // Une transaction validée puis un refus à la fin (rejeu divergent) : l'objet existe au point, l'opération est
+        // distribuée ; le refus reste lisible dans le journal du point.
+        results.push(row.status === 'applied' ? { id: op.id, status: 'applied', seq: row.seq, ...refsField(row.refs) } : { id: op.id, status: 'refused', code: row.code ?? 'CONFLICT', message: row.message ?? 'Refusée.' });
       }
       return { results };
     });
   }
 
+  private readonly pending = new Map<string, { node: string; stored: string; createdIds: readonly string[] }>();
+
+  private logRow(id: string) {
+    return this.db.get<{ seq: number; status: 'applied' | 'refused'; code: string | null; message: string | null; refs: string | null }>(
+      'SELECT seq, status, code, message, refs FROM sync_authority_log WHERE id = ?',
+      id,
+    );
+  }
+
+  /** Transaction rejouée au point : ligne du journal écrite dans la même transaction, avec les références attribuées. */
+  private journalInReplay(tx: CaptureTransaction): void {
+    if (!tx.operationId) return;
+    const p = this.pending.get(tx.operationId);
+    if (!p || tx.session.db.get('SELECT 1 AS x FROM sync_authority_log WHERE id = ?', tx.operationId)) return;
+    tx.session.db.run(
+      `INSERT INTO sync_authority_log (id, node, op, status, code, message, received_at, refs) VALUES (?, ?, ?, 'applied', NULL, NULL, ?, ?)`,
+      tx.operationId,
+      p.node,
+      p.stored,
+      new Date().toISOString(),
+      JSON.stringify(refsOf(tx.session.db, p.createdIds)),
+    );
+  }
+
+  /**
+   * Gardes d'une opération reçue, avant tout rejeu : compte du jeton (seul auteur admis), nœud attribué à ce compte par
+   * ce point (M3-K-11), même nœud que l'envoi, horodatage logique lisible et du même nœud, heure non future.
+   */
+  private refusal(account: AuthorityAccount, node: string, op: SyncOperation): { ok: false; code: string; message: string } | null {
+    const no = (message: string, code = 'FORBIDDEN') => ({ ok: false as const, code, message });
+    if (op.accountId !== account.accountId) return no(`Opération du compte « ${op.accountName} » envoyée avec le jeton du compte « ${account.accountName} » : refusée.`);
+    if (op.node !== node) return no('Opération d’un autre nœud : refusée.');
+    if (!this.readTokens().nodes.some((n) => n.node === node && n.accountId === account.accountId)) return no('Nœud non attribué à ce compte par ce point : inscrivez ce poste.');
+    try {
+      if (parseHlc(op.hlc).node !== node) return no('Horodatage d’un autre nœud : refusé.', 'VALIDATION');
+    } catch {
+      return no('Horodatage illisible : refusé.', 'VALIDATION');
+    }
+    const at = Date.parse(op.at);
+    if (!Number.isFinite(at) || at > Date.now() + MAX_FUTURE_MS) return no('Heure de l’opération illisible ou dans le futur : refusée.', 'VALIDATION');
+    return null;
+  }
+
   pull(after: number): Promise<PullResponse> {
     return Promise.resolve().then(() => {
-      const rows = this.db.all<{ seq: number; op: string }>(`SELECT seq, op FROM sync_authority_log WHERE status = 'applied' AND seq > ? ORDER BY seq LIMIT 500`, after);
-      return { ops: rows.map((r) => ({ ...(JSON.parse(r.op) as SyncOperation), seq: r.seq })), last: this.lastSeq() };
+      const rows = this.db.all<{ seq: number; op: string; refs: string | null }>(`SELECT seq, op, refs FROM sync_authority_log WHERE status = 'applied' AND seq > ? ORDER BY seq LIMIT 500`, after);
+      return { ops: rows.map((r) => ({ ...(JSON.parse(r.op) as SyncOperation), seq: r.seq, ...refsField(r.refs) })), last: this.lastSeq() };
     });
   }
 
@@ -236,4 +313,20 @@ export async function openPointWorkspace(app: BackendApp, dataDir: string, archi
   const owner = db.get<{ id: string }>('SELECT id FROM access_accounts WHERE active = 1 ORDER BY created_at, id LIMIT 1');
   if (!owner) throw new PosError('VALIDATION', 'Aucun compte actif dans l’espace du point.');
   await app.call('access.selectAccount', { accountId: owner.id });
+}
+
+/** Références lisibles des objets créés (identifiant → référence), lues dans la base donnée. */
+export function refsOf(db: Db, ids: readonly string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const id of ids) {
+    const r = db.get<{ ref: string }>('SELECT ref FROM items WHERE id = ?', id);
+    if (r) out[id] = r.ref;
+  }
+  return out;
+}
+
+function refsField(raw: string | null): { refs?: Record<string, string> } {
+  if (!raw) return {};
+  const refs = JSON.parse(raw) as Record<string, string>;
+  return Object.keys(refs).length ? { refs } : {};
 }

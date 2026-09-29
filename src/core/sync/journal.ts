@@ -16,7 +16,7 @@ import type { UncapturedReason } from '../contracts/capture';
 export type JournalState = 'open' | 'pending' | 'applied' | 'refused' | 'local' | 'interrupted';
 
 /** Raisons propres au journal, en plus des raisons du contrat (`UncapturedReason`). */
-export type JournalReason = UncapturedReason | 'multi-transaction' | 'interrupted' | 'stopped' | 'old-node' | null;
+export type JournalReason = UncapturedReason | 'multi-transaction' | 'interrupted' | 'stopped' | 'old-node' | 'too-large' | 'not-registered' | null;
 
 export interface CallEndFacts {
   uncaptured: UncapturedReason | null;
@@ -72,4 +72,17 @@ export const JOURNAL_REASON_LABELS: Record<Exclude<JournalReason, null>, string>
   interrupted: 'appel interrompu entre deux transactions',
   stopped: 'poste arrêté pendant l’appel',
   'old-node': 'saisie sous un ancien nœud (poste réinscrit) : jamais renvoyée en silence',
+  'too-large': 'opération trop volumineuse pour un envoi au point',
+  'not-registered': 'poste non inscrit au point au moment de l’écriture',
 };
+
+/**
+ * Événement d'historique propre au poste (choix du compte, refus tracé, point, sauvegardes, espace) : ignoré pour la
+ * concordance d'un espace avec l'état du point (revue M3-K-6).
+ */
+export function isStationEvent(action: string): boolean {
+  return (
+    ['sync.', 'backup.', 'workspace.', 'app.', 'profile.', 'shell.'].some((p) => action.startsWith(p)) ||
+    ['access.account_selected', 'access.account_left', 'access.denied'].includes(action)
+  );
+}
