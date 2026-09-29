@@ -202,7 +202,13 @@ export class AccessService {
       // Un refus décidé pendant la transaction est tracé après son annulation (sinon la trace serait annulée avec elle).
       const denial = this.pendingDenial;
       this.pendingDenial = null;
-      if (denial) this.recordDenial(denial.rule, denial.target, denial.account, denial.message);
+      // Hors de l'opération (contrat P3-1) : la trace d'un refus ne fait jamais d'un appel refusé une opération
+      // interrompue du journal de synchronisation.
+      if (denial) {
+        const record = () => this.recordDenial(denial.rule, denial.target, denial.account, denial.message);
+        if (this.s.db.inTransaction) record();
+        else this.s.outsideOperation(record);
+      }
     }
   }
 

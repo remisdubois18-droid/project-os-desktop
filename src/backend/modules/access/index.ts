@@ -7,6 +7,7 @@
  * refus par défaut, décision par `src/core/access` (catalogue déduit, RC-03), refus expliqué (`FORBIDDEN`) et tracé.
  */
 import type { AccessApi } from '../../../core/contracts/api';
+import { PosError } from '../../../core/contracts/errors';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { accessMigrations } from './migrations';
@@ -24,7 +25,15 @@ function createAccessHandlers(ctx: ModuleContext): Handlers<keyof AccessApi & st
   return {
     'access.status': () => svc().status(profile()),
     'access.enableTeam': (p) => svc().enableTeam(profile(), p.accountName),
-    'access.disableTeam': (p) => svc().disableTeam(profile(), p.reason),
+    'access.disableTeam': async (p) => {
+      // Mission 3 : le retour au mode individuel n'est pas répliqué (non capté) ; il est refusé tant que ce poste est
+      // inscrit au point (il divergerait des autres postes). Nœud lu par la méthode du module `sync` (A3L-3).
+      const node = await ctx.app.call('sync.node');
+      if (node.state === 'registered') {
+        throw new PosError('VALIDATION', 'Ce poste est inscrit au point de synchronisation de l’équipe : oubliez d’abord le point (« Point de synchronisation »), puis revenez au mode individuel.');
+      }
+      return svc().disableTeam(profile(), p.reason);
+    },
     'access.selectAccount': (p) => svc().selectAccount(profile(), p.accountId),
     'access.leaveAccount': () => svc().leaveAccount(profile()),
     'access.catalog': () => ({ capabilities: catalogEntries(ACCESS_RULES), groups: ACCESS_GROUPS }),
