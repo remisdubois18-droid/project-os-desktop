@@ -190,11 +190,18 @@ export interface CapturePort {
  * déterministe (`external` : assistant, service distant, code d'extension ; jamais rejouées). Règles communes en plus :
  * méthodes du poste, secrets, chemins locaux, octets (`src/core/contracts/capture.ts`). Motifs : nom exact, `<espace>.*`
  * ou `*.<nom>`.
+ *
+ * Données propres au poste (EC-52, REP-20260929-1545-K-12, choix réversible de la coordination) : les tables
+ * `stationTables` et les dossiers `stationFileDirs` (sous `files/`), **de tous les modules**, ne quittent jamais le poste
+ * par la synchronisation : `sync` les retire de l'état initial du point et après `sync.join`. Un module qui ne déclare
+ * que des données propres au poste liste aussi ses méthodes dans `uncapturedMethods` (sinon elles seraient captées).
  */
 export interface ReplicationDeclaration {
   replicatedTables?: readonly string[];
   reproducedTables?: readonly string[];
   stationTables?: readonly string[];
+  /** Dossiers de `files/` propres au poste (nom du premier niveau, par exemple `recordings`), jamais synchronisés. */
+  stationFileDirs?: readonly string[];
   uncapturedMethods?: readonly string[];
   externalMethods?: readonly string[];
 }
