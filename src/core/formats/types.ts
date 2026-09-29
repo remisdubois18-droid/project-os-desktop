@@ -76,6 +76,8 @@ export const FORMAT_MODULES = {
   imports: { label: 'Import de projets', owner: 'coordination' },
   audit: { label: 'Journal', owner: 'coordination' },
   connectors: { label: 'Connecteurs', owner: 'chantier M' },
+  // Mission 3 de L (point 4) : export des vues de la méthode (`documents.exportView`), déclaré par L.
+  views: { label: 'Export des vues', owner: 'chantier L' },
 } as const;
 export type FormatModule = keyof typeof FORMAT_MODULES;
 
