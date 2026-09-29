@@ -130,3 +130,5 @@ de leurs rapports.
 | REP-20260928-1330-N-5 | N-5 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
 | REP-20260928-1410-L-6 | L-6 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
 | REP-20260929-0725-R-32 | R-32 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (périmètre des missions 2 de K, L, M, N seulement) | en vigueur | aucune |
+| REP-20260929-0810-R-33 | R-33 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (lancement conditionnel, développement seulement) | en vigueur | aucune |
+| REP-20260929-0810-R-34 | R-34 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (moteur et modèle hors ligne dans l'installateur final ; évaluation présentée d'abord) | en vigueur | aucune |
