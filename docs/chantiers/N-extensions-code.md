@@ -761,6 +761,11 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-29T16:12Z — LIV-20260929-1615-N reçu (mission 3 intégrée sous réserves, relance 2)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` = `09e08ea` fusionnée ; revue `revues/2026-09-29-levee-relance1-mission3-N.md`
+  lue. À faire : LN3-1 (révision servie exigée avant l'appel au noyau), LN3-2 (accords `data.apply` et `relaysAiOutput`),
+  LN3-3 (tests L3b, L3e, L4c, L6a, e2e du bandeau), LN3-4 (phrase de l'ADR-N9).
+
 ### 2026-09-29T13:15Z — relance 1 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 1 — compte rendu » en fin de fiche.
 
