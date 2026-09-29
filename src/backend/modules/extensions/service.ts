@@ -37,6 +37,8 @@ import type {
   ExtensionCallRecord,
   ExtensionGrant,
   ExtensionGrantHost,
+  ExtensionPanelPlacement,
+  ExtensionPanelView,
   ExtensionManifest,
   ExtensionPermissionRequest,
   ExtensionPolicy,
@@ -54,7 +56,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { METHOD_FORMAT, METHOD_FORMAT_VERSION, type MethodStatus } from '../../../core/contracts/method';
 import { compareSemver } from '../../../core/domain/semver';
 import { newId } from '../../../core/domain/ids';
-import { scopeText } from '../../../core/access';
+import { intersectScope, scopeCovers, scopeText } from '../../../core/access';
 import { originOf } from '../../../core/providers/endpoint';
 import { withinCeiling } from './ceiling';
 import type { AccessScope } from '../../../core/contracts/api/access';
@@ -73,6 +75,11 @@ import {
   DEFAULT_RUN_LIMITS,
   SCHEDULE_MAX_MINUTES,
   SCHEDULE_MIN_MINUTES,
+  panelDescriptionSchema,
+  panelElementCount,
+  panelLinkedItems,
+  panelValuesProblem,
+  type PanelDescription,
   EXTENSION_CODE_MAX_BYTES,
   EXTENSION_SIGNATURE_FILE,
   EXTENSION_SIGNATURE_MAX_BYTES,
@@ -166,7 +173,7 @@ interface RunRow {
   calls: number;
   refused: number;
   isolation: string | null;
-  trigger: 'manual' | 'schedule';
+  trigger: 'manual' | 'schedule' | 'panel';
 }
 
 interface CallRow {
@@ -225,6 +232,19 @@ interface Analysis {
 }
 
 /** Exécution en cours (une au plus par extension). */
+/** Description publiée d'un panneau (en mémoire de la session seulement). */
+interface PanelEntry {
+  instanceId: string;
+  extensionId: string;
+  version: string;
+  placement: ExtensionPanelPlacement;
+  projectId: string | null;
+  accountId: string;
+  runId: string;
+  description: PanelDescription;
+  publishedAt: string;
+}
+
 interface ActiveRun {
   runId: string;
   extensionId: string;
@@ -584,6 +604,8 @@ export class ExtensionService {
         },
       });
     });
+    // Tout changement de politique ou de plafond retire les panneaux publiés (ADRN8-1 e).
+    this.clearPanels();
     // Durcissement de la politique : les exécutions devenues non conformes sont arrêtées (R1-N-8), comme celles dont un
     // accord sort du nouveau plafond.
     for (const run of [...this.active.values()]) {
@@ -796,6 +818,8 @@ export class ExtensionService {
       // Accords retirés : les exécutions en cours sont arrêtées, comme pour tout retrait (R2-N-2).
       if (widenedDropped.length > 0 && dropped.length === 0) this.stopRuns(manifest.id, 'accord réseau non reconduit (hôte local)');
       if (dropped.length > 0) this.stopRuns(manifest.id, manifest.execution ? 'accords non reconduits à la mise à jour' : 'version sans code : accords retirés');
+      // Mise à jour ou réinstallation : panneaux publiés retirés (ADRN8-3).
+      this.clearPanels(manifest.id);
       return { extension: await this.get(manifest.id), added, unchanged };
     } finally {
       rmSync(a.tmp, { recursive: true, force: true });
@@ -1094,6 +1118,7 @@ export class ExtensionService {
 
   /** Retire des accords (dans une transaction ouverte), un événement par accord. */
   private revokeGrantRows(extensionId: string, ids: string[], reason: string): void {
+    if (ids.length > 0) this.clearPanels(extensionId);
     for (const id of ids) {
       const g = this.grantRows(extensionId).find((x) => x.id === id && x.revoked_at === null);
       if (!g) continue;
@@ -1147,6 +1172,10 @@ export class ExtensionService {
     if (isUnscopedPermission(g.permission) && scope.kind !== 'workspace') {
       throw new PosError('VALIDATION', `La permission « ${def.label} » n’a pas de portée de données : son accord vaut pour tout l’espace.`);
     }
+    // Panneaux (ADR-N8, ADRN8-11) : portée « tout l'espace » ou « un projet » seulement (emplacements P3-7).
+    if (g.permission === 'ui.panel' && scope.kind !== 'workspace' && !(scope.kind === 'project' && scope.projectId)) {
+      throw new PosError('VALIDATION', 'Un panneau s’accorde pour tout l’espace (accueil et écrans des projets) ou pour un projet (son écran).');
+    }
     // Proposer une création vise un projet ou un type, jamais un objet existant (D2-8 : aucune modification).
     if (g.permission === 'data.write' && scope.kind === 'object') throw new PosError('VALIDATION', 'Une proposition de création ne vise pas un objet existant : choisissez l’espace, un projet ou un type d’objet.');
     let hosts: ExtensionGrantHost[] | undefined;
@@ -1191,6 +1220,7 @@ export class ExtensionService {
 
   /** Enregistre un accord (dans une transaction) ; un accord identique en vigueur n'est pas dupliqué. */
   private insertGrant(extensionId: string, version: string, g: CheckedGrant): void {
+    this.clearPanels(extensionId);
     const scope = JSON.stringify(canonicalScope(g.scope));
     const hosts = g.hosts ? serializeGrantHosts(g.hosts) : null;
     const schedule = g.schedule ? JSON.stringify({ everyMinutes: g.schedule.everyMinutes }) : null;
@@ -1391,6 +1421,7 @@ export class ExtensionService {
 
   /** Arrête les exécutions en cours de l'extension (processus détruit, jetons invalidés) ; retourne leur nombre. */
   stopRuns(extensionId: string, reason: string): number {
+    this.clearPanels(extensionId);
     let n = 0;
     for (const run of [...this.active.values()].filter((x) => x.extensionId === extensionId)) {
       run.broker.close(reason);
@@ -1406,6 +1437,18 @@ export class ExtensionService {
   }
 
   async run(id: string, input: { projectId?: string | undefined } | undefined): Promise<{ run: ExtensionRunRecord; result: unknown }> {
+    return this.runInternal(id, { projectId: input?.projectId ?? null }, null);
+  }
+
+  /**
+   * Exécution (lancée à la main, planifiée ou depuis un panneau). `panel` : panneau d'où l'exécution est lancée par une
+   * personne (`trigger: 'panel'`, ADR-N8) ; sa description est publiée à l'issue `completed` seulement.
+   */
+  private async runInternal(
+    id: string,
+    runInput: unknown,
+    panel: { placement: ExtensionPanelPlacement; projectId: string | null; accountId: string } | null,
+  ): Promise<{ run: ExtensionRunRecord; result: unknown; draft: PanelDescription | null }> {
     const r = this.requireRow(id);
     if (r.state !== 'active') throw new PosError('VALIDATION', r.state === 'disabled' ? 'Cette extension est désactivée : réactivez-la pour l’exécuter.' : 'Cette extension est désinstallée.');
     const manifest = this.currentManifest(r);
@@ -1414,7 +1457,7 @@ export class ExtensionService {
     const runId = newId();
     const who = this.s.actor.name;
     // Lancement par la planification : marqué par `scheduleTick` juste avant l'appel (passé par le contrôle d'accès).
-    const trigger = this.scheduledPending.delete(id) ? 'schedule' : 'manual';
+    const trigger = panel ? 'panel' : this.scheduledPending.delete(id) ? 'schedule' : 'manual';
     this.s.tx(() =>
       this.s.db.run(
         "INSERT INTO extension_runs (id, extension_id, version, started_at, started_by, outcome, trigger) VALUES (?, ?, ?, ?, ?, 'running', ?)",
@@ -1445,7 +1488,7 @@ export class ExtensionService {
     const limits = { ...DEFAULT_RUN_LIMITS };
     const token = randomBytes(32).toString('hex');
     const actorId = this.s.actor.id;
-    const broker = new RunBroker(this.app, this.s, { id: runId, extensionId: id, extensionName: r.name, version: r.current_version, permissions: manifest.permissions, token, limits, actorId, network: manifest.network ?? null, trigger }, (why) => {
+    const broker = new RunBroker(this.app, this.s, { id: runId, extensionId: id, extensionName: r.name, version: r.current_version, permissions: manifest.permissions, token, limits, actorId, network: manifest.network ?? null, trigger, panel: panel ? { placement: panel.placement, projectId: panel.projectId } : null }, (why) => {
       broker.close(why);
       host.stop(runId, why);
     });
@@ -1460,7 +1503,7 @@ export class ExtensionService {
     let outcome: Awaited<ReturnType<typeof host.run>>;
     try {
       outcome = await host.run(
-        { runId, token, extensionId: id, version: r.current_version, code, input: { projectId: input?.projectId ?? null }, limits },
+        { runId, token, extensionId: id, version: r.current_version, code, input: runInput, limits },
         (call, clock) => broker.handle(call, clock),
       );
     } catch (e) {
@@ -1471,8 +1514,187 @@ export class ExtensionService {
       this.active.delete(runId);
     }
     const record = this.finishRun(runId, r, outcome, broker.counts());
+    const draft = outcome.outcome === 'completed' ? broker.panelDraft() : null;
+    if (panel) this.publishPanel(r, panel, runId, record, draft);
     if (outcome.outcome === 'isolation_unavailable') throw new PosError('UNSUPPORTED', record.message, { runId, isolation: outcome.isolation });
-    return { run: record, result: outcome.outcome === 'completed' ? (outcome.result ?? null) : null };
+    return { run: record, result: outcome.outcome === 'completed' ? (outcome.result ?? null) : null, draft };
+  }
+
+  /* ------------------------------------------------------------ Panneaux (ui.panel, mission 3, ADR-N8) */
+
+  /** Descriptions publiées, EN MÉMOIRE de la session seulement (jamais en base) ; clé : extension, emplacement, projet, compte. */
+  private readonly panelStore = new Map<string, PanelEntry>();
+  /** Issue de la dernière exécution lancée depuis un panneau quand elle n'a rien publié (même clé). */
+  private readonly panelIssues = new Map<string, { outcome: ExtensionRunOutcome; message: string }>();
+
+  private panelKey(extensionId: string, placement: ExtensionPanelPlacement, projectId: string | null, accountId: string): string {
+    return JSON.stringify([extensionId, placement, projectId, accountId]);
+  }
+
+  /** Retrait des panneaux (d'une extension, ou de toutes) : arrêt, accord, plafond, politique, mise à jour (ADRN8-1 e, ADRN8-3). */
+  private clearPanels(extensionId?: string): void {
+    for (const [k, e] of [...this.panelStore]) if (!extensionId || e.extensionId === extensionId) this.panelStore.delete(k);
+    for (const k of [...this.panelIssues.keys()]) if (!extensionId || (JSON.parse(k) as string[])[0] === extensionId) this.panelIssues.delete(k);
+  }
+
+  /** Publication unique par exécution, à l'issue `completed` ; sinon rien publié et l'issue est gardée pour l'affichage. */
+  private publishPanel(r: ExtensionRow, panel: { placement: ExtensionPanelPlacement; projectId: string | null; accountId: string }, runId: string, run: ExtensionRunRecord, draft: PanelDescription | null): void {
+    if (this.s.isClosed) return;
+    const key = this.panelKey(r.id, panel.placement, panel.projectId, panel.accountId);
+    this.panelStore.delete(key);
+    if (run.outcome !== 'completed' || !draft) {
+      this.panelIssues.set(key, { outcome: run.outcome, message: run.outcome === 'completed' ? 'L’exécution n’a décrit aucun panneau.' : run.message });
+      return;
+    }
+    this.panelIssues.delete(key);
+    const text = JSON.stringify(draft);
+    const entry: PanelEntry = { instanceId: newId(), extensionId: r.id, version: r.current_version, placement: panel.placement, projectId: panel.projectId, accountId: panel.accountId, runId, description: draft, publishedAt: this.s.now() };
+    this.panelStore.set(key, entry);
+    // Journal : taille, nombre d'éléments, empreinte ; jamais le contenu.
+    this.s.tx(() =>
+      this.s.record({
+        projectId: panel.projectId,
+        entityKind: EXTENSION_ENTITY,
+        entityId: r.id,
+        action: 'extensions.panel_published',
+        data: {
+          summary: `Panneau de l’extension « ${r.name} » publié (${panel.placement === 'project' ? 'écran du projet' : 'accueil de l’espace'}) : ${panelElementCount(draft)} élément(s), ${Buffer.byteLength(text, 'utf8')} octets`,
+          runId,
+          placement: panel.placement,
+          elements: panelElementCount(draft),
+          bytes: Buffer.byteLength(text, 'utf8'),
+          sha256: sha256(Buffer.from(text, 'utf8')),
+        },
+      }),
+    );
+  }
+
+  /** Portée de l'accord `ui.panel` couvrant l'emplacement (espace, ou ce projet), dans le plafond ; sinon `null`. */
+  private panelGrantCovers(extensionId: string, placement: ExtensionPanelPlacement, projectId: string | null): boolean {
+    const ceiling = this.policy().ceiling;
+    return this.grantRows(extensionId).some((g) => {
+      if (g.revoked_at !== null || g.permission !== 'ui.panel') return false;
+      const scope = parseJson<AccessScope | null>(g.scope, null);
+      if (!scope || !withinCeiling(this.s, ceiling, 'ui.panel', scope)) return false;
+      return scope.kind === 'workspace' || (placement === 'project' && scope.kind === 'project' && scope.projectId === projectId);
+    });
+  }
+
+  /** Le compte actif peut-il lire le projet du panneau ? (contrôle d'accès de K par le dispatcher ; ADRN8-2) */
+  private async canReadProject(projectId: string | null): Promise<boolean> {
+    if (projectId === null) return true;
+    try {
+      await this.app.call('projects.get', { id: projectId });
+      return true;
+    } catch (e) {
+      if (PosError.is(e) && (e.code === 'FORBIDDEN' || e.code === 'NOT_FOUND')) return false;
+      throw e;
+    }
+  }
+
+  /** La description est-elle toujours valable pour ce compte (version, liens couverts par les accords `data.read`) ? */
+  private panelStillValid(r: ExtensionRow, e: PanelEntry): boolean {
+    if (e.version !== r.current_version || e.accountId !== this.s.actor.id) return false;
+    const reads = this.grantRows(r.id).flatMap((g) => {
+      if (g.revoked_at !== null || g.permission !== 'data.read') return [];
+      const scope = parseJson<AccessScope | null>(g.scope, null);
+      return scope && this.grantWithinCeiling(g, this.policy().ceiling) ? [intersectScope({ kind: 'workspace' }, scope)!] : [];
+    });
+    for (const itemId of panelLinkedItems(e.description)) {
+      const row = this.s.db.get<{ project_id: string; type_key: string; deleted_at: string | null }>('SELECT project_id, type_key, deleted_at FROM items WHERE id = ?', itemId);
+      if (!row || row.deleted_at !== null) return false;
+      if (e.placement === 'project' && row.project_id !== e.projectId) return false;
+      if (!reads.some((x) => scopeCovers(x, { projectId: row.project_id, typeKey: row.type_key, objectId: itemId }))) return false;
+    }
+    return panelDescriptionSchema.safeParse(e.description).success;
+  }
+
+  /** Panneaux d'un emplacement pour le compte actif, revérifiés à chaque lecture (ADRN8-1 d, ADRN8-2). */
+  async panels(placement: ExtensionPanelPlacement, projectId: string | null): Promise<ExtensionPanelView[]> {
+    if (placement === 'project' && !projectId) throw new PosError('VALIDATION', 'Panneau de projet : projet attendu.');
+    if (placement === 'workspace') projectId = null;
+    // Retrait au changement de compte : ce qui a été produit pour un autre compte est oublié.
+    for (const [k, e] of [...this.panelStore]) if (e.accountId !== this.s.actor.id) this.panelStore.delete(k);
+    if (!(await this.canReadProject(projectId))) return [];
+    const out: ExtensionPanelView[] = [];
+    for (const r of this.s.db.all<ExtensionRow>("SELECT * FROM extensions WHERE state = 'active' ORDER BY name COLLATE NOCASE, id")) {
+      const view = this.panelView(r, placement, projectId);
+      if (view) out.push(view);
+    }
+    return out;
+  }
+
+  private panelView(r: ExtensionRow, placement: ExtensionPanelPlacement, projectId: string | null): ExtensionPanelView | null {
+    const manifest = parseJson<ExtensionManifest | null>(this.versionRows(r.id).find((v) => v.version === r.current_version)?.manifest ?? 'null', null);
+    if (!manifest?.execution || !manifest.permissions.includes('ui.panel')) return null;
+    if (this.policyViolation(r) || !this.panelGrantCovers(r.id, placement, projectId)) return null;
+    const key = this.panelKey(r.id, placement, projectId, this.s.actor.id);
+    let entry = this.panelStore.get(key) ?? null;
+    if (entry && !this.panelStillValid(r, entry)) {
+      this.panelStore.delete(key);
+      entry = null;
+    }
+    const sig = storedSignature(this.versionRows(r.id).find((v) => v.version === r.current_version)?.signature ?? null);
+    const network = this.grantRows(r.id).filter((g) => g.revoked_at === null && g.permission === 'network.hosts').flatMap((g) => (parseGrantHosts(g.hosts) ?? []).map((h) => h.origin));
+    return {
+      extensionId: r.id,
+      name: r.name,
+      version: r.current_version,
+      verifiedPublisher: sig.status === 'valid' ? (sig.publisher ?? r.publisher) : null,
+      placement,
+      projectId,
+      running: [...this.active.values()].some((x) => x.extensionId === r.id),
+      instanceId: entry?.instanceId ?? null,
+      description: entry?.description ?? null,
+      publishedAt: entry?.publishedAt ?? null,
+      lastIssue: entry ? null : (this.panelIssues.get(key) ?? null),
+      networkOrigins: [...new Set(network)].sort(),
+    };
+  }
+
+  /**
+   * Action d'une personne sur un panneau (ADRN8-9) : « Afficher »/« Actualiser » (sans `action`), ou action déclarée par
+   * la description EN VIGUEUR pour ce compte (instance affichée ; sinon « panneau périmé »). Entrée construite ici :
+   * `{ panel: { placement, projectId }, action, values }` ; valeurs contrôlées (champs déclarés, bornes, choix).
+   */
+  async panelAction(p: { id: string; placement: ExtensionPanelPlacement; projectId?: string | null | undefined; instanceId?: string | null | undefined; action?: string | null | undefined; values?: Record<string, string> | undefined }): Promise<{ run: ExtensionRunRecord; panel: ExtensionPanelView | null }> {
+    const projectId = p.placement === 'project' ? (p.projectId ?? null) : null;
+    if (p.placement === 'project' && !projectId) throw new PosError('VALIDATION', 'Panneau de projet : projet attendu.');
+    const r = this.requireRow(p.id);
+    if (!(await this.canReadProject(projectId))) throw new PosError('FORBIDDEN', 'Ce projet n’est pas lisible par le compte actif : le panneau n’est pas disponible.');
+    const view = r.state === 'active' ? this.panelView(r, p.placement, projectId) : null;
+    if (!view) throw new PosError('VALIDATION', 'Aucun panneau accordé à cette extension à cet emplacement.');
+    if (view.running) throw new PosError('CONFLICT', 'Une exécution de cette extension est en cours : attendez sa fin.');
+    const key = this.panelKey(r.id, p.placement, projectId, this.s.actor.id);
+    let action: string | null = null;
+    let values: Record<string, string> = {};
+    if (p.action) {
+      const entry = this.panelStore.get(key);
+      if (!entry || entry.instanceId !== p.instanceId) throw new PosError('CONFLICT', 'Panneau périmé : actualisez-le avant d’agir.');
+      if (!(entry.description.actions ?? []).some((a) => a.id === p.action)) throw new PosError('VALIDATION', 'Action inconnue de ce panneau.');
+      const problem = panelValuesProblem(entry.description, p.values ?? {});
+      if (problem) throw new PosError('VALIDATION', `Valeurs refusées : ${problem}.`);
+      action = p.action;
+      values = { ...(p.values ?? {}) };
+    } else if (p.values && Object.keys(p.values).length > 0) {
+      throw new PosError('VALIDATION', 'Des valeurs ne s’envoient qu’avec une action du panneau.');
+    }
+    const input = { panel: { placement: p.placement, projectId }, action, values };
+    let run: ExtensionRunRecord;
+    try {
+      run = (await this.runInternal(r.id, input, { placement: p.placement, projectId, accountId: this.s.actor.id })).run;
+    } catch (e) {
+      // Échec explicite tracé (isolation indisponible, politique) : l'issue reste affichée au panneau.
+      if (PosError.is(e) && e.details && typeof (e.details as { runId?: unknown }).runId === 'string') {
+        run = this.runRecord(this.s.db.get<RunRow>('SELECT * FROM extension_runs WHERE id = ?', (e.details as { runId: string }).runId)!);
+        this.panelStore.delete(key);
+        this.panelIssues.set(key, { outcome: run.outcome, message: run.message });
+        return { run, panel: this.panelView(this.requireRow(r.id), p.placement, projectId) };
+      }
+      throw e;
+    }
+    const fresh = this.requireRow(r.id);
+    return { run, panel: fresh.state === 'active' ? this.panelView(fresh, p.placement, projectId) : null };
   }
 
   /** Motif de refus si la version courante n'est plus conforme à la politique de signature de l'espace. */
@@ -1533,7 +1755,7 @@ export class ExtensionService {
       version: r.version,
       startedAt: r.started_at,
       startedBy: r.started_by,
-      trigger: r.trigger === 'schedule' ? 'schedule' : 'manual',
+      trigger: r.trigger === 'schedule' || r.trigger === 'panel' ? r.trigger : 'manual',
       endedAt: r.ended_at,
       outcome: r.outcome,
       message: r.message,

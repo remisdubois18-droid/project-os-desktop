@@ -21,6 +21,10 @@ import type { ExtensionGrantHost, ExtensionNetwork } from '../../../core/contrac
 import {
   CALL_PARAMS_MAX_BYTES,
   CAPABILITY_NAME_PATTERN,
+  PANEL_RENDERS_PER_RUN,
+  panelDescriptionSchema,
+  panelLinkedItems,
+  type PanelDescription,
   CHOICE_WAIT_MAX_MS,
   CHOSEN_FILE_MAX_BYTES,
   CHOSEN_FILE_TITLE_MAX,
@@ -63,6 +67,8 @@ const PARAMS: Record<string, z.ZodType> = {
     title: z.string().max(120).optional(),
     extensions: z.array(z.string().regex(/^[a-z0-9]{1,10}$/i)).max(10).optional(),
   }),
+  // Description validée à part (schéma fermé de `panel.ts`, message précis) : ici, tout objet.
+  'ui.render': z.record(z.string(), z.unknown()),
   'network.fetch': z.strictObject({
     url: z.string().min(1).max(2000),
     method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).optional(),
@@ -135,6 +141,9 @@ export class RunBroker {
   private journalSeq = 0;
   private filesChosen = 0;
   private networkRequests = 0;
+  private renders = 0;
+  /** Dernière description acceptée par `ui.render` (publiée par le service à l'issue `completed` seulement). */
+  private draft: PanelDescription | null = null;
 
   constructor(
     private readonly app: BackendApp,
@@ -152,6 +161,8 @@ export class RunBroker {
       network?: ExtensionNetwork | null;
       /** Lancement de l'exécution (mission 3) : décide des capacités liées à une personne présente. */
       trigger?: 'manual' | 'schedule' | 'panel';
+      /** Panneau d'où l'exécution est lancée (`trigger: 'panel'`) : emplacement et projet affiché. */
+      panel?: { placement: 'project' | 'workspace'; projectId: string | null } | null;
     },
     /** Appelé quand une limite du courtier est atteinte : l'exécution doit être arrêtée. */
     private readonly onLimit: (message: string) => void,
@@ -163,6 +174,11 @@ export class RunBroker {
 
   counts(): BrokerStats {
     return { ...this.stats };
+  }
+
+  /** Description à publier (dernier `ui.render` accepté), ou `null`. */
+  panelDraft(): PanelDescription | null {
+    return this.draft;
   }
 
   /** Ferme le courtier : tout appel ultérieur (jeton rejoué compris) est refusé et tracé. */
@@ -361,9 +377,44 @@ export class RunBroker {
         return this.chooseFile(p, setTarget, clock);
       case 'network.fetch':
         return this.networkFetch(p, permission, setTarget);
+      case 'ui.render':
+        return this.uiRender(p, setTarget);
       default:
         throw new Refusal('unknown_capability', `Capacité inconnue (« ${capability} »).`);
     }
+  }
+
+  /**
+   * `ui.panel` (ADR-N8) : description du panneau d'où l'exécution est lancée, seulement dans une exécution lancée depuis
+   * ce panneau par une personne ; au plus `PANEL_RENDERS_PER_RUN` rendus (le dernier remplace) ; schéma fermé ; portée
+   * de l'accord couvrant l'emplacement ; chaque lien vérifié comme `items.get` (accords `data.read`, projet du panneau),
+   * refus = description entière refusée avec la réponse unique. Rien n'est publié ici : le service publie à l'issue.
+   */
+  private uiRender(p: Record<string, unknown>, setTarget: (t: string) => void) {
+    const panel = this.run.panel;
+    setTarget(`panneau (${panel ? (panel.placement === 'project' ? `projet ${panel.projectId}` : 'accueil de l’espace') : 'aucun'})`);
+    if (this.run.trigger !== 'panel' || !panel) {
+      throw new Refusal('trigger', 'Un panneau ne se décrit que dans une exécution lancée depuis ce panneau par une personne.');
+    }
+    if (this.renders >= PANEL_RENDERS_PER_RUN) throw new Refusal('limit', `Au plus ${PANEL_RENDERS_PER_RUN} rendus de panneau par exécution.`);
+    this.renders++;
+    const covered = (fresh: EffectiveScope[]) => fresh.some((x) => x.kind === 'workspace' || (panel.placement === 'project' && x.kind === 'project' && x.projectId === panel.projectId));
+    if (!covered(this.scopes('ui.panel'))) throw new Refusal('scope', 'Panneau hors de la portée accordée : le rendu est refusé.');
+    const parsed = panelDescriptionSchema.safeParse(p);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0]!;
+      throw new Refusal('malformed', `Description de panneau invalide (${issue.path.join('.') || 'racine'} : ${issue.message}) : le rendu est refusé.`);
+    }
+    const reads = this.scopes('data.read');
+    for (const itemId of panelLinkedItems(parsed.data)) {
+      const peek = this.peekItem(itemId);
+      const target = peek ? { projectId: peek.projectId, typeKey: peek.typeKey, objectId: itemId } : null;
+      // Lien d'un panneau de projet : objets de ce projet seulement ; toujours dans les accords de lecture.
+      const allowed = target && (panel.placement !== 'project' || target.projectId === panel.projectId) && reads.some((x) => scopeCovers(x, target));
+      if (!allowed) throw unavailable(`lien vers ${target ? 'un objet hors de la portée du panneau ou de l’accord' : 'un objet absent'}`);
+    }
+    this.draft = parsed.data;
+    return { data: { accepted: true }, coveredBy: covered };
   }
 
   /**
