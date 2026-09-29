@@ -342,6 +342,15 @@ tard (`7c0d97e`) : revue en cours, consignée à part.
   20 ; aucun chevauchement. **Intégré** `34d66b4`. **Avis de clôture de la mission 2 (X3 partie 1) : favorable** (clôture
   proposée au propriétaire). Réserves mineures : M2R6-N-1 (rédaction de la fiche), M2R6-N-2 (5 mutations sans effet de
   sécurité).
+- **L** (relance 6 de la mission 2, tête `551e7f5`) : revue `revues/2026-09-28-moment-C-mission2r6-L.md` : « intégrable » ;
+  M2R5-L-1 et M2R5-L-5 faits (ressource externe et objet OLE de la racine signalés) ; M2R5-L-2 fait (toutes les parties
+  comptées : 5 bombes de contournement refusées en 0,2 à 0,4 s, tas 5 à 28 Mo) ; M2R5-L-3 et M2R5-L-4 faits (borne du
+  texte et des nœuds réellement produits au rendu ; aucun faux refus : DOCX 2,2 Mo/500 lignes, XLSX 2,5 Mo/400 lignes,
+  classeur de 300 000 cellules, `Candy.otp`/2 000 lignes, 49 modèles réels) ; 162 essais conformes ; 18 mutations sur 21
+  détectées ; aucun motif quadratique nouveau ; aucun chevauchement ; `npm run verify` vert sur la fusion avec `4b9b269`
+  (1 481 tests, 61 e2e). **Mission 2 intégrée** `da2e6d4` ; textes L-6 appliqués (FORMATS, STATUS, CONTRACTS, registre,
+  EC-49 en partie). Réserves mineures : M2R6-L-5 (pic de tas ~1 Go au refus d'une bombe de valeurs répétées),
+  M2R6-L-7 (deux trous de test). **Avis de clôture de la mission 2 : favorable** (clôture proposée au propriétaire).
 
 ## Non vérifié
 
