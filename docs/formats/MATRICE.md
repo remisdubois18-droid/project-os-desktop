@@ -34,15 +34,18 @@ pour aucun format (recette Windows).
 | Classeur Excel | `.xlsx` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | FMT-2 |
 | Classeur Excel | `.xlsx` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** [cible F3] | FMT-2 |
 | Classeur Excel | `.xlsx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-2 |
+| Classeur Excel | `.xlsx` | Export des vues (chantier L) | sans objet | sans objet | sans objet | **couvert F2** | FMT-2 |
 | Modèle Excel — un modèle produit un classeur .xlsx | `.xltx` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F3] | **couvert F3** | **couvert F3** | FMT-2 |
 | Classeur ou modèle Excel avec macros — macros jamais exécutées | `.xlsm`, `.xltm` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
 | Classeur Excel binaire — par conversion | `.xlsb` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | sans objet | à faire (cible F2) | FMT-5 |
 | Excel 97-2003 (binaire) — par conversion | `.xls`, `.xlt` | Documents (chantier L) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | à faire (cible F2) | FMT-5 |
 | Classeur ODF | `.ods`, `.ots` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | FMT-2 |
+| Classeur ODF | `.ods`, `.ots` | Export des vues (chantier L) | sans objet | sans objet | sans objet | **couvert F2** | FMT-2 |
 | Classeur ODF à plat | `.fods` | Documents (chantier L) | **couvert F3** | **couvert F1** [cible F2] | **couvert F3** | **couvert F3** | mission 3 de L |
 | Valeurs séparées (CSV) | `.csv` | Import de projets (coordination) | **couvert F2** | **couvert F1** | sans objet | sans objet | existant |
 | Valeurs séparées (CSV) | `.csv` | Connecteurs (chantier M) | **couvert F2** | sans objet | sans objet | **couvert F2** | existant |
 | Valeurs séparées (CSV) | `.csv` | Journal (coordination) | sans objet | sans objet | sans objet | **couvert F2** | existant |
+| Valeurs séparées (CSV) | `.csv` | Export des vues (chantier L) | sans objet | sans objet | sans objet | **couvert F2** | existant |
 
 ## Présentation
 
@@ -230,6 +233,15 @@ pour aucun format (recette Windows).
 - Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
 - Limite : Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).
 
+### Classeur Excel (.xlsx) — Export des vues
+
+- Exporter : couvert F2 — table d’une vue en une feuille (en-tête puis lignes), texte en ligne (`inlineStr`) par les primitives des connecteurs — preuves : `tests/integration/documents-export-vues.test.ts` (marque `formats:xlsx:export`)
+- Limite : Colonnes, libellés, ordre, filtre et valeurs de la table d’une vue calculée par le noyau (`core/domain/view-table.ts`, même règle que l’écran), avec les options de l’écran (recherche, éléments terminés masqués, tri) ; valeurs des colonnes calculées par les modules comprises.
+- Limite : Toute valeur est écrite comme du texte, telle qu’affichée (dates et nombres compris) : aucune formule (une valeur qui commence par =, +, - ou @ est préfixée d’une apostrophe en CSV, écrite comme texte dans un classeur) ; un nombre n’est donc pas calculable dans le tableur.
+- Limite : Portée : les vues de la méthode ; les registres propres des modules (risques, budget) ne sont pas exportés par cette fonction.
+- Limite : Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).
+- Limite : Parcours dans l’application : action « Exporter » de la barre des vues (e2e `documents-export-vues.spec.ts`).
+
 ### Modèle Excel (.xltx) — Documents
 
 - Importer : couvert F3 — modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture — preuves : `tests/unit/formats-bench.test.ts`, `tests/integration/formats-classeurs.test.ts` (marque `formats:xltx:import`)
@@ -286,6 +298,15 @@ pour aucun format (recette Windows).
 - Limite : Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.
 - Limite : Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).
 
+### Classeur ODF (.ods, .ots) — Export des vues
+
+- Exporter : couvert F2 — table d’une vue en une feuille ODF (en-tête en gras puis lignes), cellules de texte — preuves : `tests/integration/documents-export-vues.test.ts` (marque `formats:ods:export`)
+- Limite : Colonnes, libellés, ordre, filtre et valeurs de la table d’une vue calculée par le noyau (`core/domain/view-table.ts`, même règle que l’écran), avec les options de l’écran (recherche, éléments terminés masqués, tri) ; valeurs des colonnes calculées par les modules comprises.
+- Limite : Toute valeur est écrite comme du texte, telle qu’affichée (dates et nombres compris) : aucune formule (une valeur qui commence par =, +, - ou @ est préfixée d’une apostrophe en CSV, écrite comme texte dans un classeur) ; un nombre n’est donc pas calculable dans le tableur.
+- Limite : Portée : les vues de la méthode ; les registres propres des modules (risques, budget) ne sont pas exportés par cette fonction.
+- Limite : Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).
+- Limite : Parcours dans l’application : action « Exporter » de la barre des vues (e2e `documents-export-vues.spec.ts`).
+
 ### Classeur ODF à plat (.fods) — Documents
 
 - Importer : couvert F3 — modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture — preuves : `tests/unit/formats-plat.test.ts`, `tests/integration/formats-plat.test.ts` (marque `formats:fods:import`)
@@ -319,6 +340,15 @@ pour aucun format (recette Windows).
 ### Valeurs séparées (CSV) (.csv) — Journal
 
 - Exporter : couvert F2 — Événements filtrés du journal, une ligne par événement (UTF-8 avec BOM, séparateur « ; »), libellés lisibles. — preuves : `tests/integration/audit.test.ts` (marque `formats:csv:export`)
+
+### Valeurs séparées (CSV) (.csv) — Export des vues
+
+- Exporter : couvert F2 — table d’une vue par l’écrivain CSV commun (séparateur « ; », BOM UTF-8, formules neutralisées) — preuves : `tests/integration/documents-export-vues.test.ts` (marque `formats:csv:export`)
+- Limite : Colonnes, libellés, ordre, filtre et valeurs de la table d’une vue calculée par le noyau (`core/domain/view-table.ts`, même règle que l’écran), avec les options de l’écran (recherche, éléments terminés masqués, tri) ; valeurs des colonnes calculées par les modules comprises.
+- Limite : Toute valeur est écrite comme du texte, telle qu’affichée (dates et nombres compris) : aucune formule (une valeur qui commence par =, +, - ou @ est préfixée d’une apostrophe en CSV, écrite comme texte dans un classeur) ; un nombre n’est donc pas calculable dans le tableur.
+- Limite : Portée : les vues de la méthode ; les registres propres des modules (risques, budget) ne sont pas exportés par cette fonction.
+- Limite : Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).
+- Limite : Parcours dans l’application : action « Exporter » de la barre des vues (e2e `documents-export-vues.spec.ts`).
 
 ### Présentation PowerPoint (.pptx, .potx, .ppsx) — Documents
 

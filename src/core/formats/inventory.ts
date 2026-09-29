@@ -8,6 +8,9 @@ import type { InventoryFormat } from './types';
 const DOC = 'documents' as const;
 
 /** Import de données dans un projet (UC-06, coordination) : relance 1 de L, NOUVEAU-C-L-2. */
+/** Export des vues de la méthode (mission 3 de L, point 4 : UC-16, fin de FMT-2). */
+const views = (e: 1 | 2 | 3) => ({ module: 'views' as const, targets: { import: null, preview: null, generate: null, export: e } });
+
 const imports = (i: 1 | 2 | 3) => ({ module: 'imports' as const, targets: { import: i, preview: null, generate: null, export: null } });
 
 /** Cibles I, P, G, E du module Documents. */
@@ -41,6 +44,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
       { module: 'connectors', targets: { import: 2, preview: null, generate: null, export: 3 } },
       // Mission 2 : un classeur peut être importé comme MODÈLE par le module Documents (copie à l'identique).
       docs(3, 3, 3, 3),
+      views(2),
     ],
   },
   // Modèle Excel sans macros : séparé de `.xlsm` en mission 2 (modèles de classeurs, FMT-2) ; aucune extension retirée.
@@ -48,7 +52,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
   { key: 'xlsm', extensions: ['.xlsm', '.xltm'], label: 'Classeur ou modèle Excel avec macros', family: 'spreadsheet', origin: 'Microsoft', lot: 'mission 3 de L', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées' },
   { key: 'xlsb', extensions: ['.xlsb'], label: 'Classeur Excel binaire', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, null, 2)], note: 'par conversion' },
   { key: 'xls', extensions: ['.xls', '.xlt'], label: 'Excel 97-2003 (binaire)', family: 'spreadsheet', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'par conversion' },
-  { key: 'ods', extensions: ['.ods', '.ots'], label: 'Classeur ODF', family: 'spreadsheet', origin: 'LibreOffice (et Microsoft)', lot: 'FMT-2', expected: [docs(2, 2, 3, 3)] },
+  { key: 'ods', extensions: ['.ods', '.ots'], label: 'Classeur ODF', family: 'spreadsheet', origin: 'LibreOffice (et Microsoft)', lot: 'FMT-2', expected: [docs(2, 2, 3, 3), views(2)] },
   { key: 'fods', extensions: ['.fods'], label: 'Classeur ODF à plat', family: 'spreadsheet', origin: 'LibreOffice', lot: 'mission 3 de L', expected: [docs(2, 2, 2, 2)] },
   {
     key: 'csv',
@@ -61,6 +65,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
       { module: 'imports', targets: { import: 2, preview: 1, generate: null, export: null } },
       { module: 'connectors', targets: { import: 2, preview: null, generate: null, export: 2 } },
       { module: 'audit', targets: { import: null, preview: null, generate: null, export: 2 } },
+      views(2),
     ],
   },
 
