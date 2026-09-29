@@ -44,7 +44,7 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel(/^Fichier modèle/)).toBeVisible();
-  await expect(dialog.getByText('Fichier modèle (.docx, .dotx, .odt, .ott, .ods, .ots, .xlsx, .xltx, .odp, .otp, .pptx, .potx, .ppsx)')).toBeVisible();
+  await expect(dialog.getByText('Fichier modèle (.docx, .dotx, .odt, .ott, .ods, .ots, .xlsx, .xltx, .odp, .otp, .pptx, .potx, .ppsx, .docm, .dotm, .xlsm, .xltm, .pptm, .potm, .fodt, .fods, .fodp)')).toBeVisible();
   // Partie de métadonnées illisible : l'écran annonce que le retrait est impossible (relance 4, R3-L-5).
   await dialog.getByLabel(/^Fichier modèle/).fill(unreadable);
   await expect(dialog.locator('[data-import-inspection="true"]')).toContainText('Retrait des métadonnées impossible : une partie du fichier est illisible');
@@ -110,15 +110,18 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await expect(page.locator('tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]')).toHaveText('à faire (cible F2)');
   await expect(page.locator('tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('à faire (cible F2)');
   await page.getByLabel('État').selectOption('covered');
-  await expect(page.locator('tbody tr')).toHaveCount(15);
+  // Mission 3 de L : variantes avec macros (.docm, .xlsm, .pptm) et documents ODF à plat (.fodt, .fods, .fodp).
+  await expect(page.locator('tbody tr')).toHaveCount(21);
+  for (const format of ['docm', 'xlsm', 'pptm', 'fodt', 'fods', 'fodp']) await expect(page.locator(`tr[data-format="${format}"][data-module="documents"] td[data-operation="generate"]`)).toHaveText('couvert F3');
   await page.getByLabel('Famille').selectOption({ label: 'Tableur' });
   // Import CSV et XLSX, export CSV du journal (coordination, EC-45), classeur et tableur d'échange (connecteurs, M),
-  // modèles de classeurs .xlsx, .xltx et .ods (documents, mission 2 du chantier L).
-  await expect(page.locator('tbody tr')).toHaveCount(8);
+  // modèles de classeurs .xlsx, .xltx et .ods (documents, mission 2 du chantier L), .xlsm et .fods (mission 3).
+  await expect(page.locator('tbody tr')).toHaveCount(10);
   for (const format of ['xlsx', 'xltx', 'ods']) await expect(page.locator(`tr[data-format="${format}"][data-module="documents"] td[data-operation="generate"]`)).toHaveText('couvert F3');
   await page.getByLabel('Famille').selectOption({ label: 'Présentation' });
-  // Modèles de présentations .pptx (et .potx, .ppsx) et .odp (et .otp) (documents, mission 2 du chantier L).
-  await expect(page.locator('tbody tr')).toHaveCount(2);
+  // Modèles de présentations .pptx (et .potx, .ppsx) et .odp (et .otp) (documents, mission 2 du chantier L), .pptm et
+  // .fodp (mission 3).
+  await expect(page.locator('tbody tr')).toHaveCount(4);
   await expect(page.locator('tr[data-format="pptx"][data-module="documents"] td[data-operation="preview"]')).toHaveText('couvert F1');
   await page.getByLabel('État').selectOption('all');
   await page.getByLabel('Famille').selectOption('all');
