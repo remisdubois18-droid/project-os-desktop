@@ -354,7 +354,7 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Historique des réponses : REP-20260928-1240-K-10
 
 ### K-11 — Confirmation des choix de l'ADR-K6 qui touchent N et les pré-câblages P3-1, P3-2
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination (avec N pour les points 2 et 4)
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit d796b4f — 2026-09-29
@@ -364,6 +364,27 @@ Format du protocole `docs/coordination/README.md` (une entrée par question, ID 
 - Options : pour chaque lettre, retenir, modifier ou écarter ; (e) peut être repris tel quel ou adapté au pré-câblage.
 - Bloqué : points 1 à 4 de la mission 3 (déjà après P3-1 et P3-2 revus) ; rien d'autre.
 - Peut continuer : point 6 (précisions d'accès) et les suites.
+- Réponse en vigueur : REP-20260929-0945-K-11 ((a), (b), (c) retenues ; (d) non retenue : règle de N ; (e) base du
+  pré-câblage, plusieurs transactions par appel de premier niveau)
+- Historique des réponses : REP-20260929-0945-K-11
+
+### Précisions d'accès proposées pour les méthodes non encore intégrées (mission 3, point 6)
+
+Proposition de K ; **code après l'intégration** de chaque méthode sur `claude/cool-curie-c6snmd` (LIV-20260929-0955-K) ;
+règle par défaut prudente (écriture, portée espace, permission explicite) en attendant. Contrats lus sur les branches
+des responsables, en lecture seule.
+
+| Méthode (chantier, branche) | Nature | Portée (cible) | Autres règles |
+|---|---|---|---|
+| `documents.exportView` (L, `claude/chantier-l-formats`) | lecture | projet (`projectId`) | fichier écrit hors de l'espace (`targetPath`, refus dans l'espace par L) : aucune écriture de l'espace, donc lecture |
+| `packs.list`, `packs.get`, `packs.resolveTemplates` (G, `claude/chantier-g-studio-2`) | lecture | espace, accordée par une lecture sur n'importe quelle portée (`anyScope`, comme `documents.library`) | définitions de l'espace, non filtrées (limite déjà écrite) |
+| `packs.read` (G) | lecture | espace, `anyScope` | `sources: ['path']` : un fichier de l'espace doit être couvert par une lecture de l'élément dont il dépend ; hors de l'espace, permis |
+| `packs.create` (G) | écriture | espace | — |
+| `packs.import` (G) | écriture | espace | `sources: ['path']` (même règle) |
+| `packs.export` (G) | **lecture** | espace | même règle que `studio.exportPack` (lecture, espace) : lecture de la bibliothèque et écriture d'un fichier choisi **hors** de l'espace (aucune écriture de l'espace) |
+| panneaux `ui.panel` (N, à venir) | lecture | projet du panneau (lire un panneau de projet = lire le projet) ; panneau de l'espace : espace | action d'un panneau : règle d'`extensions.run` ; jamais « toujours permise » (revue de l'ADR-N8) |
+| capture du micro (M, à venir) | selon la demande de M | réunion (objet) quand l'identifiant de réunion est un paramètre, sinon entité du module (`moduleEntity`) | morceaux d'audio : méthode non captée (D3-2) |
+| `sync.node` (K, point 2) | — | — | **toujours permise** (K-11 (c)) ; liste courte : 27 |
 
 ## ADR proposées
 
@@ -659,7 +680,8 @@ d'hébergement, jeton du poste, essai de connexion). **Non implémenté** : capt
 
 ### ADR-K6 — Préparation de C3 : état initial, backend du point, coffre illisible, nœud du poste, compte d'une exécution planifiée, demandes pour P3-1 et P3-2 (proposée, mission 3, 2026-09-29)
 
-Statut : **proposée** (conception seulement, aucun code de capture ni de réplication ; D3-9 révisé). À relire par la
+Statut : **proposée**, puis **(a), (b), (c) retenues ; (d) remplacée par la règle de N ; (e) base du pré-câblage**
+(REP-20260929-0945-K-11) (conception seulement, aucun code de capture ni de réplication ; D3-9 révisé). À relire par la
 coordination avant P3-1 et P3-2 ; les points 1 à 4 de la mission 3 s'appuieront dessus après la revue de ces
 pré-câblages. Faits du code cités : `dispatcher.ts` (validation, `guardApi`, gestionnaire, `filterApiResult`) ;
 `backend-app.ts:112-120` (`app.call` passe par le même `invoke`, donc un appel imbriqué est contrôlé comme un appel de
@@ -714,11 +736,13 @@ premier niveau, sans marque d'imbrication) ; `session.ts:97-111` (`record()` exi
 - *Non capturée* (méthode du poste, D3-2).
 
 **4. Compte d'une exécution planifiée d'extension (`schedule`, N).**
-- *Proposition à confirmer avec N par la coordination* : une exécution planifiée s'exécute sous le **compte qui a
-  planifié** (enregistré avec la planification) ; au moment de l'exécution, le contrôle d'accès s'applique à ce compte
-  comme s'il lançait `extensions.run` (compte désactivé ou permission retirée → exécution refusée, tracée, présentée) ;
-  en mode individuel, sous le profil du poste. Les écritures faites par l'exécution passent par le crochet D3-3 avec ce
-  même compte. Pas d'exécution « système » sans compte.
+- *Décision de la coordination* (REP-20260929-0945-K-11, (d) ; règle de N, ADR-N7) : une exécution planifiée n'a lieu
+  **que si le compte actif du poste est celui qui a planifié** (en mode individuel : le profil du poste) ; sinon elle est
+  **reportée et tracée**. Lancée par le dispatcher, le contrôle d'accès de K s'applique à ce compte (compte désactivé ou
+  permission retirée → refus tracé) ; ses écritures passent par le crochet D3-3 avec ce compte. **Aucune exécution sous
+  un compte non actif** : l'exécution sous le compte auteur reste réservée au rejeu par le module `sync` (D3-2).
+- *Proposition initiale de K (non retenue)* : exécution sous le compte qui a planifié même s'il n'est pas actif. Aucune
+  suite demandée par K pour l'instant.
 
 **5. Demandes précises pour le contrat de capture P3-1 et le crochet P3-2** (la coordination s'en sert pour le
 pré-câblage ; aucune implémentation par K avant la revue).
@@ -751,6 +775,15 @@ pré-câblage ; aucune implémentation par K avant la revue).
 7. **Tests exigés au pré-câblage** : capture d'un appel qui crée 2 entités dont une par appel imbriqué ; annulation
    (transaction annulée → rien) ; méthode non captée ; rejeu sous un autre compte (historique à son nom, refus d'accès
    appliqué) ; identifiants imposés ; mode individuel inchangé.
+
+*Écart retenu par la coordination (REP-20260929-0945-K-11, (e))* : un appel de premier niveau peut comporter
+**plusieurs transactions** (appels imbriqués, connecteurs, import) ; le pré-câblage signalera au crochet chaque
+transaction de l'appel (identifiant de l'opération, méthode, paramètres, compte, rang, identifiants créés dans la
+transaction), puis la fin de l'appel (réussi ou non, nombre de transactions). *Proposition de K pour un appel
+interrompu entre deux transactions* (à confirmer au point 1) : l'opération est gardée dans la file avec l'état
+« interrompue » et ses transactions déjà validées, **jamais envoyée ni rejouée en silence** ; elle est présentée avec
+ce qui a été écrit localement ; l'utilisateur choisit de la compléter (nouvel appel, nouvelle opération) ou de la
+laisser locale.
 
 *P3-2 — crochet d'autorisation des écritures des services (D3-3, EC-44).*
 1. **Forme** : `authorizeWrite(input) → { allowed: true } | { allowed: false; message: string; details }`, appelé par
@@ -1478,3 +1511,24 @@ affichée). Tests ajoutés : `access-mission3.test.ts`, `access-paths-win32.test
 aucune dépendance nouvelle.
 
 **Questions** : K-11 (en attente d'une réponse).
+
+### 2026-09-29T09:16Z — LIV-20260929-0955-K reçu (réponse à K-11 ; précisions d'accès)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`2f919e8`). Réponse REP-20260929-0945-K-11 lue (et REP-20260929-0905-N-7
+  pour le contexte de N).
+
+### 2026-09-29T09:23Z — Suites de LIV-20260929-0955-K faites
+
+## LIV-20260929-0955-K — compte rendu — 2026-09-29
+
+- **K-11** : statut « répondue » ; ADR-K6 mise à jour : (a), (b), (c) retenues ; **point 4 corrigé** (règle de N :
+  exécution planifiée seulement sous le compte actif du poste qui l'a planifiée, sinon report tracé ; aucune exécution
+  sous un compte non actif) ; (e) : écart « plusieurs transactions par appel de premier niveau » consigné, avec la
+  proposition de K pour un appel interrompu (gardé « interrompu », jamais envoyé ni rejoué en silence, présenté).
+- **Point 6** : aucune des méthodes annoncées n'est encore sur `claude/cool-curie-c6snmd` (`documents.exportView`
+  sur la branche de L, `packs.*` sur celle de G, `ui.panel` et capture à venir) : **propositions** écrites dans la
+  fiche (tableau « Précisions d'accès proposées… »), **aucun code** avant leur intégration ; règle par défaut prudente
+  en attendant. `packs.export` : lecture, portée espace (comme `studio.exportPack`).
+- **Vérifié** : `npm run verify` vert après fusion de `2f919e8` : vitest **1502 réussis**, 4 ignorés (131 fichiers) ;
+  Playwright **64 réussis**. Aucun code modifié dans cette livraison (fiche seulement).
+- **Questions** : aucune nouvelle.
