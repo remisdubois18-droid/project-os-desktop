@@ -1031,7 +1031,8 @@ libre). Dépendances inchangées (`esbuild`, déjà en dépendance de développe
 - **Point 1 (EC-49, M2R6-L-5, M2R6-L-7)** — commit `06f9211`. Plan du rendu (`planRender`, `wordml.ts`) parcouru par
   chaque moteur (DOCX, ODF, DrawingML) avant de construire la sortie : texte exact et minimum des nœuds produits,
   refus avant allocation. Bombes de 2 000 000 d'emplacements refusées sous un tas plafonné à 256 Mo (processus séparé :
-  119 à 155 Mo au refus, 1,4 à 4,7 s), partie inchangée au refus ; bombe de texte refusée en moins d'une seconde (au
+  119 à 155 Mo au refus, 1,4 à 4,7 s mesurés par L ; 115 à 196 Mo et 1,3 à 5,0 s mesurés par la revue sur une machine
+  chargée, M3-L-10), partie inchangée au refus ; bombe de texte refusée en moins d'une seconde (au
   lieu d'environ 15 s). E19 (valeur de liste XLSX) et E20 (seuil exact 50 000 000) repris en tests.
   Fichiers : `src/core/documents/{wordml,odf}.ts`, `src/core/presentations/drawingml.ts`, `src/core/formats/documents.ts`,
   `docs/formats/MATRICE.md`, `tests/unit/formats-robustesse-8.test.ts` (nouveau).
@@ -1086,3 +1087,50 @@ par la règle par défaut en attendant L-7 ; ouverture réelle dans Word, Excel,
   ADR-L3-1 option (a) retenue ; ADR-L3-2 reçue ; L-8 fait ; L-7 transmis à K ; relance 1 (M3-L-1 à M3-L-10, test sous
   charge).
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `1637dce`).
+
+### 2026-09-29T11:49Z — Relance 1 de la mission 3 : compte rendu
+
+**Commit `abfded1`** (code et tests), fiche ensuite. Aucune migration ; dépendances inchangées.
+- **M3-L-1** : `writeEntries` (`package.ts`) compose l'archive en mémoire (`ZipWriter.inMemory()`) puis écrit par
+  `writeFileAtomic` (coordination, lecture seule) : un `<cible>.part` de l'utilisateur est conservé, un dossier absent
+  est créé (comme pour le CSV). Vaut pour la génération, l'export d'un modèle et l'export des vues.
+- **M3-L-2, M3-L-3 — choix du remplacement des caractères interdits par XML 1.0** : `escapeXml` (`xml.ts`, règle
+  unique de tous ses utilisateurs) retire U+0000 à U+0008, U+000E à U+001F, U+FFFE, U+FFFF et les moitiés isolées de
+  paires ; U+000B (saut de ligne manuel de Word) et U+000C (saut de page) y deviennent une **espace** (attributs, textes
+  sans mise en forme). Dans les valeurs écrites par les moteurs, `xmlLineText` en fait d'abord une **fin de ligne**,
+  écrite comme le saut de ligne du format (`w:br`, `text:line-break`, `a:br`). Classeurs `.xlsx` : encodage
+  `_xHHHH_` des primitives de M (inchangé, bien formé). L'import XLSX (`core/imports/xlsx.ts`) n'emploie pas
+  `escapeXml` : non touché. Tests : génération de chaque format (DOCX, DOCM, ODT, FODT, ODS, FODS, XLSX, ODP, FODP,
+  PPTX) avec des valeurs piégées, chaque partie contrôlée par un détecteur strict (caractère littéral ou référence
+  numérique interdite) puis analysée ; export ODS et XLSX de même.
+- **M3-L-4** : cellule de classeur (`.xlsx`, `.ods`) raccourcie à 32 767 caractères, nombre rendu (`truncated`) et
+  affiché ; le CSV garde le texte entier ; au plus 1 000 000 de cellules par export (lignes × colonnes, en-tête compris),
+  refus expliqué au-delà (borne dite, non essayée : 1 000 000 de cellules seraient trop longues pour un test).
+- **M3-L-5** : `.docm`, `.xlsm`, `.pptm` exigent un type principal « macroEnabled » : un fichier sans macros renommé
+  est refusé (« … sans macros garde l'extension .docx »).
+- **M3-L-6** : nom proposé par `portableFileName`. **M3-L-8** : « du code que l'application qui ouvre le fichier peut
+  exécuter ». **M3-L-9** : `GenerationReport.notices` (facultatif) : « Ce document contient les macros du modèle (…) :
+  Project OS ne les exécute jamais ; l'application qui ouvre le fichier peut les exécuter », affiché au compte rendu de
+  génération. **M3-L-10** : fourchette élargie (compte rendu de la mission 3).
+- **M3-L-7** : essais ajoutés : tri sur une colonne calculée non affichée (MU2), « dossier de l'espace » sans rien
+  d'écrit, `.part` conservé, caractères de contrôle, cellule > 32 767.
+- **Test sous charge** : `formats-robustesse-7` (DOCX, PPTX) : le refus de 150 lignes doit être plus rapide que le
+  rendu réussi de 10 lignes mesuré dans le même passage (au lieu d'une borne fixe de 30 s) ; le retrait du plan du rendu
+  reste détecté.
+- **Mutations rejouées** (fichier restauré après chacune) : retrait de caractères dans `escapeXml`, `xmlLineText` retiré
+  de chaque moteur (DOCX, ODF, DrawingML), `.part` supprimé, troncature retirée, types sans macros acceptés (DOCM,
+  XLSM, PPTM), information de macros retirée, colonne de tri non lue, plan retiré (borne relative) : **toutes
+  détectées**.
+
+**Fichiers** : `src/backend/modules/documents/{package,docx,xlsx,pptx,export-view,service}.ts`,
+`src/core/documents/{xml,wordml,odf,active-content}.ts`, `src/core/presentations/drawingml.ts`,
+`src/core/contracts/api/documents.ts`, `src/core/formats/views.ts`, `docs/formats/MATRICE.md`,
+`src/renderer/features/documents/{ExportViewAction,DocumentView}.tsx`, `tests/fixtures/formats/corpus.ts`,
+`tests/unit/{formats-mission3-relance1 (nouveau),formats-robustesse,formats-robustesse-4,formats-robustesse-7,formats-odf,active-content}.test.ts`,
+`tests/integration/{documents-export-vues,formats-macros,formats-odf,documents}.test.ts`, cette fiche.
+
+**Vérifié** : `npm run formats:matrice` ; `npm run verify` sur `abfded1` : sortie 0, frontières conformes, « aucun
+chevauchement trouvé », 139 fichiers (1 ignoré), **1 664 tests** (7 ignorés), e2e **66** (1 ignoré).
+
+**Limites** : borne de 1 000 000 de cellules non essayée ; conversion LibreOffice toujours non vérifiable ici ;
+ouverture réelle dans les suites bureautiques : recette. **Questions** : L-7 (en attente de K).
