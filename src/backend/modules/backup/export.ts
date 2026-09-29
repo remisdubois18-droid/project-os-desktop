@@ -23,7 +23,7 @@ const DOCUMENTATION = {
   projects: 'Projets : méthode épinglée (clé et version), statut, valeurs des champs, révision.',
   items: 'Objets de tous les projets (y compris supprimés logiquement, deletedAt renseigné) : type, référence lisible, titre, état, champs, provenance, révision.',
   links: 'Liens typés entre objets (fromId → toId, genre).',
-  proposals: 'Propositions (réunion, import, IA) et leur décision humaine.',
+  proposals: 'Propositions (réunion, import, IA, extension) : création, modification ou changement d’état d’un objet, et leur décision (par une personne, ou application par une politique : politique, opération et compte).',
   events: 'Historique complet en ajout seul, dans l’ordre (seq) : auteur, date, action, changements avant/après, données.',
   files: 'Inventaire des fichiers gérés (chemin relatif au dossier de l’espace, taille, SHA-256). Leur contenu figure dans la sauvegarde .posbackup (archive ZIP standard) ou dans le dossier de l’espace.',
   tables:

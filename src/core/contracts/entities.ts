@@ -249,6 +249,8 @@ export type Provenance =
       validatedBy: string;
       validatedAt: Timestamp;
       modified: boolean;
+      /** Appliquée par une politique (RC-01, RC-04) : politique ou accord ; `validatedBy` est alors le compte de l'opération. */
+      policy?: string;
     }
   | { kind: 'import'; importId: Id; sourceLabel: string }
   /** Synchronisation confirmée d'une connexion (UC-39) : connexion, synchronisation et source lisible (fichier, ligne). */
@@ -495,7 +497,23 @@ export interface Proposal {
    * (aucune fusion, aucun écrasement) : elle se rejette, une nouvelle peut être faite.
    */
   stale: boolean;
+  /**
+   * Mode de la décision (revue P3-6, P36-5) : `human` (acceptée ou rejetée par une personne, `decidedBy`) ou `policy`
+   * (appliquée par une politique de l'espace, RC-01, RC-04 : `decidedBy` = compte qui a configuré ou lancé
+   * l'opération, `decisionRef` = politique ou accord appliqué, `decisionOperationId` = opération de service).
+   */
+  decisionMode: ProposalDecisionMode;
+  decisionRef: string | null;
+  decisionOperationId: string | null;
+  /**
+   * Source lisible écrite par le module qui a ouvert l'opération de service (ex. « Extension « nom » 1.0.0 »), jamais
+   * par le code d'une extension ni par l'appelant de l'API (P36-11) ; `null` hors opération de service.
+   */
+  sourceLabel: string | null;
 }
+
+export const PROPOSAL_DECISION_MODES = ['human', 'policy'] as const;
+export type ProposalDecisionMode = (typeof PROPOSAL_DECISION_MODES)[number];
 
 /* --------------------------------------------------------------- Historique */
 
