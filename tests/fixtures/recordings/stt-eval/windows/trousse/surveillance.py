@@ -237,7 +237,7 @@ def surveiller(proc: subprocess.Popen) -> dict:
             j += 1
         dt = points[i][0] - points[j][0]
         if dt >= 1.0:
-            pointe = max(pointe, (points[i][1] - points[j][1]) / dt / ncpu * 100)
+            pointe = max(pointe, min(100.0, (points[i][1] - points[j][1]) / dt / ncpu * 100))
     return {
         "code_sortie": code,
         "duree_s": round(duree, 3),
