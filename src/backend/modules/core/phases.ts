@@ -15,7 +15,6 @@ import type {
 } from '../../../core/contracts/entities';
 import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/method';
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
-import { newId } from '../../../core/domain/ids';
 import { evaluateMilestone, suggestMilestoneDates } from '../../../core/domain/phases';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -193,7 +192,7 @@ export class PhaseService {
   }
 
   private recordDecision(project: Project, phaseKey: string | null, kind: MilestoneDecisionKind, comment: string | null, reserves: string | null, checks: CheckResult[]): string {
-    const id = newId();
+    const id = this.s.newEntityId();
     this.s.db.run(
       `INSERT INTO milestone_decisions (id, project_id, phase_key, kind, comment, reserves, checks, decided_by, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,

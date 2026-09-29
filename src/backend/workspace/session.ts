@@ -2,9 +2,16 @@
  * Session d'un espace ouvert : connexion SQLite, acteur courant, transactions, historique
  * et notifications de changement. Tous les services d'écriture passent par `tx()` et `record()`
  * afin que chaque modification et son événement d'historique soient atomiques.
+ *
+ * Pré-câblages P3-1 et P3-2 (D3-2, D3-3) : l'auteur des écritures est le compte auteur pendant un rejeu ; les services
+ * qui créent une entité répliquée prennent son identifiant par `newEntityId()` (imposé au rejeu) ; chaque transaction
+ * d'un appel qui écrit dans l'historique est signalée au crochet de capture, dans la transaction ; une écriture faite au
+ * nom d'une opération de service passe par la décision d'accès (`authorizeServiceWrite`).
  */
+import { PosError } from '../../core/contracts/errors';
 import type { Actor, Change, ChangeNotice, EntityKind, Id, WorkspaceInfo } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
+import { currentCall, runAsServiceOperation, type ServiceOperation } from './call-context';
 import type { Db } from '../db/sqlite';
 import { HistoryService } from '../modules/core/history';
 import { ItemService } from '../modules/core/items';
@@ -15,7 +22,17 @@ import { PhaseService } from '../modules/core/phases';
 import { ProjectMigrationService } from '../modules/core/project-migration';
 import { ProjectService } from '../modules/core/projects';
 import { ProposalService } from '../modules/core/proposals';
-import type { MethodBlockValidators, ProjectDataProbes, ViewColumnProviders } from '../modules/types';
+import type {
+  CaptureHook,
+  MethodBlockValidators,
+  ProjectDataProbes,
+  ServiceWriteAction,
+  ServiceWriteDecision,
+  ServiceWriteInput,
+  ServiceWriteTarget,
+  ViewColumnProviders,
+  WriteAuthorizer,
+} from '../modules/types';
 import type { WorkspaceLock } from './lock';
 
 export interface RecordInput {
@@ -30,9 +47,22 @@ export interface RecordInput {
 
 export type Clock = () => Date;
 
+/** Vue publique de l'appel en cours, pour les modules (contrôle d'accès au rejeu, journal de `sync`). */
+export interface SessionCallInfo {
+  operationId: string | null;
+  method: string | null;
+  depth: number;
+  replayed: boolean;
+  service: ServiceOperation | null;
+}
+
 export class WorkspaceSession {
   readonly db: Db;
-  actor: Actor;
+  private baseActor: Actor;
+  /** Crochet de capture (module `sync`, pré-câblage P3-1) ; `null` : aucune capture. */
+  captureHook: CaptureHook | null = null;
+  /** Décision des écritures de service (module `access`, pré-câblage P3-2) ; `null` : tout est permis. */
+  writeAuthorizer: WriteAuthorizer | null = null;
   readonly appVersion: string;
   info: WorkspaceInfo;
   private readonly clock: Clock;
@@ -61,7 +91,7 @@ export class WorkspaceSession {
   }) {
     this.db = opts.db;
     this.info = opts.info;
-    this.actor = opts.actor;
+    this.baseActor = opts.actor;
     this.appVersion = opts.appVersion;
     this.clock = opts.clock ?? (() => new Date());
     this.lock = opts.lock ?? null;
@@ -74,22 +104,142 @@ export class WorkspaceSession {
     return this.clock().toISOString();
   }
 
+  /**
+   * Auteur des écritures : le compte auteur pendant un rejeu (réservé au module `sync`), sinon le compte actif du poste
+   * (ou le profil du poste en mode individuel). Propre à chaque appel : un rejeu ne change pas l'auteur d'un appel
+   * concurrent.
+   */
+  get actor(): Actor {
+    return currentCall()?.operation?.replay?.actor ?? this.baseActor;
+  }
+
+  /** Change le compte actif du poste (jamais l'auteur d'un rejeu en cours). */
+  set actor(actor: Actor) {
+    this.baseActor = actor;
+  }
+
+  /** Appel en cours, vu par les modules. */
+  callInfo(): SessionCallInfo {
+    const frame = currentCall();
+    return {
+      operationId: frame?.operation?.id ?? null,
+      method: frame?.operation?.method ?? null,
+      depth: frame?.depth ?? 0,
+      replayed: !!frame?.operation?.replay,
+      service: frame?.service ?? null,
+    };
+  }
+
+  /**
+   * Identifiant d'une **entité répliquée** créée (P3-1) : nouveau hors rejeu, noté dans l'opération en cours ; pendant un
+   * rejeu, l'identifiant imposé suivant (jamais accepté d'un appel de l'interface). Divergence (plus d'identifiants
+   * demandés qu'imposés) : `CONFLICT`, la transaction est annulée.
+   */
+  newEntityId(): string {
+    const op = currentCall()?.operation;
+    if (op?.replay) {
+      const r = op.replay;
+      const id = r.imposedIds[r.next];
+      if (id === undefined) {
+        throw new PosError('CONFLICT', 'Rejeu divergent : l’opération crée plus d’entités que l’original. Rien n’a été appliqué.', {
+          operationId: op.id,
+          imposed: r.imposedIds.length,
+        });
+      }
+      r.next += 1;
+      op.createdIds.push(id);
+      return id;
+    }
+    const id = newId();
+    op?.createdIds.push(id);
+    return id;
+  }
+
   get isClosed(): boolean {
     return this.closed;
   }
 
-  /** Transaction atomique ; les notifications ne partent qu'après validation. */
+  /**
+   * Transaction atomique ; les notifications ne partent qu'après validation. Transaction de premier niveau qui a écrit
+   * dans l'historique : signalée au crochet de capture **avant la validation** (P3-1) ; annulée, elle ne laisse aucune
+   * trace dans l'opération (identifiants créés et rang de rejeu rétablis).
+   */
   tx<T>(fn: () => T): T {
     if (this.db.inTransaction) return fn();
+    const frame = currentCall();
+    const op = frame?.operation ?? null;
+    const idsBefore = op?.createdIds.length ?? 0;
+    const replayBefore = op?.replay?.next ?? 0;
+    let counted = false;
     try {
-      const result = this.db.transaction(fn);
+      const result = this.db.transaction(() => {
+        const out = fn();
+        const events = this.pending.length;
+        if (events > 0) {
+          const hook = this.captureHook;
+          if (hook) {
+            hook.onTransaction({
+              operationId: op?.id ?? null,
+              method: op?.method ?? null,
+              params: op?.params ?? null,
+              uncaptured: op ? op.uncaptured : 'outside-call',
+              replayed: !!op?.replay,
+              txIndex: op?.transactions ?? 0,
+              createdIds: op ? op.createdIds.slice(idsBefore) : [],
+              actor: this.actor,
+              events,
+              at: this.now(),
+              session: this,
+            });
+          }
+          if (op) {
+            op.transactions += 1;
+            counted = true;
+          }
+        }
+        return out;
+      });
       const notices = this.pending;
       this.pending = [];
       if (notices.length > 0) for (const l of this.listeners) l(notices);
       return result;
     } catch (e) {
       this.pending = [];
+      if (op) {
+        op.createdIds.length = idsBefore;
+        if (op.replay) op.replay.next = replayBefore;
+        if (counted) op.transactions -= 1;
+      }
       throw e;
+    }
+  }
+
+  /**
+   * Exécute `fn` au nom d'une opération de service (P3-2, D3-3 : connecteur, import, extension, assistant) : chaque
+   * écriture des services du noyau faite dans `fn` passe par la décision d'accès, pour le compte de l'opération.
+   */
+  runServiceOperation<T>(operation: ServiceOperation, fn: () => T): T {
+    return runAsServiceOperation(operation, fn);
+  }
+
+  /**
+   * Décision à blanc (P3-2) : ce que la décision d'accès répondrait pour cette écriture, sans rien écrire (analyse d'un
+   * connecteur ou d'un import : objets refusés présentés avant l'application). Sans décision installée : permis.
+   */
+  checkServiceWrite(input: ServiceWriteInput): ServiceWriteDecision {
+    return this.writeAuthorizer ? this.writeAuthorizer(input, this) : { allowed: true };
+  }
+
+  /**
+   * Contrôle d'une écriture des services du noyau (P3-2) : sans effet hors d'une opération de service (un appel direct
+   * est déjà contrôlé par le dispatcher) ; refus → `FORBIDDEN` (la transaction de l'écriture est annulée).
+   */
+  authorizeServiceWrite(action: ServiceWriteAction, method: string, target: ServiceWriteTarget): void {
+    const operation = currentCall()?.service;
+    if (!operation) return;
+    const decision = this.checkServiceWrite({ operation, action, method, target });
+    if (!decision.allowed) {
+      throw new PosError('FORBIDDEN', decision.message, { operation, action, method, target, details: decision.details ?? null });
     }
   }
 
