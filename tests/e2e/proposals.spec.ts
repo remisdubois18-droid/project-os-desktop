@@ -1,0 +1,109 @@
+/**
+ * Pré-câblage P3-6 (D-08, D2-8) — onglet « Propositions » d'un projet, dans l'application assemblée : une proposition
+ * de modification (avant et après) et une proposition de transition (état de départ et état visé) faites au nom d'une
+ * extension sont validées par une personne ; une proposition périmée (objet changé depuis) ne s'accepte pas et se
+ * rejette ; une transition à commentaire obligatoire exige une note (revue P3-6, P36-3) ; une proposition de création
+ * d'une réunion renvoie à l'écran de la réunion.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { launch, sandbox } from './app';
+
+async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+
+interface ItemLike {
+  id: string;
+  rev: number;
+  title: string;
+  state: string;
+}
+
+test('propositions de modification et de transition validées dans l’onglet « Propositions » ; proposition périmée rejetée', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await page.getByLabel('Nom de l’espace').fill('Espace propositions');
+    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace propositions'));
+    await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace propositions');
+
+    const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
+    const a = await api<ItemLike>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Recenser les besoins', fields: { priorite: 'normale' } });
+    const b = await api<ItemLike>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Rédiger le cahier des charges' });
+    const to = (await api<{ to: string; allowed: boolean }[]>(page, 'items.availableTransitions', { id: b.id })).find((t) => t.allowed)!.to;
+    const src = { projectId: project.id, sourceKind: 'extension', sourceExcerpt: 'Extension « essai » 1.0.0' };
+    await api(page, 'proposals.create', { ...src, kind: 'update', itemId: a.id, baseRev: a.rev, payload: { title: 'Recenser et prioriser les besoins', fields: { priorite: 'haute' } } });
+    await api(page, 'proposals.create', { ...src, kind: 'transition', itemId: b.id, baseRev: b.rev, to });
+    const d = await api<ItemLike>(page, 'items.create', { projectId: project.id, typeKey: 'decision', title: 'Choisir l’hébergement' });
+    await api(page, 'proposals.create', { ...src, kind: 'transition', itemId: d.id, baseRev: d.rev, to: 'abandonnee' });
+    await api(page, 'proposals.create', { projectId: project.id, sourceKind: 'meeting', targetTypeKey: 'action', payload: { title: 'Action notée en réunion' } });
+    // Modification proposée en réunion (se valide ici : seule une création est renvoyée à la réunion), puis rendue périmée.
+    const c = await api<ItemLike>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Préparer la recette', fields: { priorite: 'normale' } });
+    await api(page, 'proposals.create', { projectId: project.id, sourceKind: 'meeting', kind: 'update', itemId: c.id, baseRev: c.rev, payload: { fields: { priorite: 'haute' } } });
+    await api(page, 'items.update', { id: c.id, rev: c.rev, fields: { priorite: 'basse' } });
+
+    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
+    await page.getByRole('tab', { name: 'Propositions', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Propositions à valider (5)' })).toBeVisible();
+
+    // Modification d'une réunion, périmée : colonne « Actuel », boutons présents (pas de renvoi), « Accepter » absent.
+    const fromMeeting = page.locator('[data-testid="proposal"][data-kind="update"]', { hasText: 'Préparer la recette' });
+    await expect(fromMeeting.getByTestId('proposal-changes').getByRole('columnheader', { name: 'Actuel' })).toBeVisible();
+    await expect(fromMeeting.getByTestId('proposal-changes').getByRole('row', { name: /Priorité Normale Basse Haute/ })).toBeVisible();
+    await expect(fromMeeting.getByText('À valider dans l’écran de la réunion.')).toHaveCount(0);
+    await expect(fromMeeting.getByRole('button', { name: /Accepter/ })).toHaveCount(0);
+    await fromMeeting.getByRole('button', { name: /Rejeter/ }).click();
+    await expect(page.getByRole('heading', { name: 'Propositions à valider (4)' })).toBeVisible();
+
+    // Proposition de création d'une réunion : validée dans l'écran de la réunion, aucune action ici.
+    const meeting = page.locator('[data-testid="proposal"]', { hasText: 'Action notée en réunion' });
+    await expect(meeting.getByText('À valider dans l’écran de la réunion.')).toBeVisible();
+    await expect(meeting.getByRole('button')).toHaveCount(0);
+
+    // Transition à commentaire obligatoire : « Accepter » reste inactif sans note, puis la note devient le commentaire.
+    const abandon = page.locator('[data-testid="proposal"][data-kind="transition"]', { hasText: 'Choisir l’hébergement' });
+    await expect(abandon.getByRole('button', { name: /Accepter/ })).toBeDisabled();
+    await abandon.getByLabel(/Note de décision/).fill('Hébergement retenu ailleurs');
+    await abandon.getByRole('button', { name: /Accepter/ }).click();
+    await expect(page.getByText('Proposition acceptée')).toBeVisible();
+    expect((await api<ItemLike>(page, 'items.get', { id: d.id })).state).toBe('abandonnee');
+    await expect(page.getByRole('heading', { name: 'Propositions à valider (3)' })).toBeVisible();
+
+    // Modification : avant et après, puis acceptation.
+    const update = page.locator('[data-testid="proposal"][data-kind="update"][data-status="pending"]', { hasText: 'Recenser' });
+    const changes = update.getByTestId('proposal-changes');
+    await expect(changes.getByRole('row', { name: /Titre Recenser les besoins Recenser et prioriser les besoins/ })).toBeVisible();
+    await expect(changes.getByRole('row', { name: /Priorité Normale Haute/ })).toBeVisible();
+    await update.getByRole('button', { name: /Accepter/ }).click();
+    await expect(page.getByRole('heading', { name: 'Propositions à valider (2)' })).toBeVisible();
+    expect((await api<ItemLike>(page, 'items.get', { id: a.id })).title).toBe('Recenser et prioriser les besoins');
+
+    // Transition devenue périmée : l'objet change avant la validation.
+    const current = await api<ItemLike>(page, 'items.get', { id: b.id });
+    await api(page, 'items.update', { id: b.id, rev: current.rev, title: 'Rédiger le cahier des charges (v2)' });
+    const transition = page.locator('[data-testid="proposal"][data-kind="transition"]', { hasText: 'Rédiger le cahier des charges' });
+    await expect(transition.getByTestId('proposal-transition')).toContainText('→');
+    await expect(transition.getByText('Périmée')).toBeVisible();
+    await expect(transition.getByRole('button', { name: /Accepter/ })).toHaveCount(0);
+    await expect(transition.getByText(/L’objet a changé depuis la proposition/)).toBeVisible();
+    await transition.getByLabel(/Note de décision/).fill('Objet modifié depuis');
+    await transition.getByRole('button', { name: /Rejeter/ }).click();
+    await expect(page.getByRole('heading', { name: 'Propositions à valider (1)' })).toBeVisible();
+    await expect(page.getByText(/Rejetée par Camille Test .* — « Objet modifié depuis »/)).toBeVisible();
+    expect((await api<ItemLike>(page, 'items.get', { id: b.id })).state).toBe(b.state);
+  } finally {
+    await app.close();
+  }
+});
