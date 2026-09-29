@@ -590,6 +590,37 @@ même ordre).
 - **R-31** : enregistrements et textes restent sur le poste ; aucun texte transcrit dans la console ; journal de
   whisper.cpp réduit à ses lignes techniques ; enregistrements désignés `enregistrement-1…` dans les résultats.
 
+### Essai de la trousse dans la session de M — **Linux, non Windows** (points 3 c et 3 d)
+
+Sert à valider la méthode et la trousse, **pas au choix**. Machine virtuelle Linux, 4 cœurs Xeon (AVX-512), processus
+de mesure placés dans un groupe de contrôle limité à **8 Go** (`memory.limit_in_bytes`) ; mode `--rapide` (un
+passage, sous-ensemble) ; réseau de la session actif (option d'essai `--reseau-autorise`, relevé « réseau non coupé »
+dans les résultats) ; enregistrement « réel » **simulé** (20 phrases du corpus lues par une voix de synthèse, 1,7 min).
+
+- **Préparation réelle** (`preparer.py`, sources officielles) : 10 fichiers téléchargés, **empreintes conformes** ;
+  `huggingface.co` et `alphacephei.com` refusés (403 de la politique réseau) : whisper.cpp turbo et Vosk non préparés,
+  les autres candidats prêts ; corpus de synthèse reconstruit.
+- **Mesure** (`mesurer.py`) : sonde au repos, passe A et trois réglages de passe B pour Canary et Parakeet (moteur réel) ;
+  **whisper.cpp v1.9.4 construit sans AVX-512** (`GGML_NATIVE=OFF`, `GGML_AVX512=OFF`) et exécuté avec le modèle
+  d'essai aléatoire du dépôt (`for-tests-ggml-tiny.bin`) : chaîne complète validée (lots, lecture des textes, temps,
+  jeu d'instructions relevé `AVX2 = 1 …`), **qualité sans signification (TEM 100 %)** ; Vosk : bibliothèque Linux
+  officielle 0.3.45 chargée, modèle absent : échec **consigné** (code de sortie, extraits sans texte), la mesure
+  continue. Tailles, qualité et résultats écrits ; garde-fou R-31 passé ; aucun texte dans la console.
+- Chiffres de l'essai (Linux, sous-ensemble de 6,5 min, un passage) : Canary facteur temps réel 0,102, mémoire max
+  785 Mo, TEM enregistrement simulé 2,7 % [1,2 ; 4,1] ; Parakeet 0,082, 1 252 Mo, 1,9 % [0,8 ; 3,0] ; aucune connexion
+  réseau ouverte par les moteurs ; sonde au repos : retard au réveil p99 0,27 ms ; pendant Parakeet 4 fils priorité
+  normale : p99 6,2 ms, en priorité basse : 3,1 ms. Tailles recalculées par la trousse : Canary modèle 207 Mo installés
+  / 139 Mo compressés, Parakeet 671 / 452 Mo, moteur sherpa-onnx Windows 24,1 / 6,3 Mo, moteur whisper.cpp 10,7 / 1,5 Mo,
+  moteur Vosk 54,7 / 8,2 Mo (avec la détection de parole).
+- Constats utiles pour la mesure Windows : la synthèse Piper (VITS) **n'est pas déterministe** : le corpus reconstruit
+  diffère octet pour octet du corpus Linux (écart de durée 2,9 s sur 1 405 s) ; la comparaison avec la mesure Linux est
+  donc statistique, pas identique. Sous Linux, la mémoire disponible relevée ignore la limite du groupe de contrôle.
+- **Non essayé sous Windows** (aucun poste) : lanceurs `.cmd` (téléchargement de Python par `curl.exe`, `Get-FileHash`,
+  `tar.exe`, `pip`), relevés propres à Windows (`GetProcessMemoryInfo`, `GetProcessTimes`, tables TCP/UDP,
+  `IsProcessorFeaturePresent`, commandes CIM, `powercfg`), priorité `BELOW_NORMAL`, chargement de `libvosk.dll`,
+  `whisper-cli.exe` et ses DLL, chemins accentués, SmartScreen et Contrôle intelligent des applications ; whisper.cpp et
+  Vosk avec leurs vrais modèles (hôtes fermés).
+
 ## Journal
 
 (à tenir par le chantier : date et heure UTC, fait, vérifié, reste à faire)
