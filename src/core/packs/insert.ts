@@ -1,7 +1,8 @@
 /**
  * Insertion d'un élément de pack dans un brouillon de méthode (ADR G-2, contrat `StudioDraftContext`) : rend un
- * **brouillon complet modifié**, construit avec les aides du Studio en lecture seule (`workflowFromModel`, `newField`,
- * `enableForm`, `addSection`, `placeField`, `updateSection`) et validé par `validateMethodDefinition`. Une insertion
+ * **brouillon complet modifié**, construit avec les aides du Studio en lecture seule (`workflowFromModel`, `enableForm`,
+ * `addSection`, `placeField`, `updateSection`) et la correspondance des champs de `remap.ts` (`planFields`), puis validé
+ * par `validateMethodDefinition`. Une insertion
  * qui rendrait le brouillon invalide rend ses problèmes et aucune définition. Rien d'existant n'est modifié, déplacé
  * ni retiré : chaque écart est expliqué dans `notes`.
  */
@@ -31,6 +32,10 @@ function finish(def: MethodDefinition, notes: string[]): InsertResult {
 
 function planNotes(plan: FieldPlan, labelOf: (k: string) => string, typeLabel: string): string[] {
   const notes: string[] = [];
+  // Deux champs du pack de même libellé : la reprise d'une insertion à l'autre peut les intervertir (revue R2-G-2).
+  const labels = [...plan.map.keys()].map(labelOf);
+  const twice = [...new Set(labels.filter((l, i) => labels.indexOf(l) !== i))];
+  if (twice.length) notes.push(`Attention : plusieurs champs du pack s’appellent ${twice.map((l) => `« ${l} »`).join(', ')} : vérifiez à quels champs ils correspondent.`);
   if (plan.reused.length) notes.push(`Champs réutilisés dans « ${typeLabel} » : ${plan.reused.map(labelOf).join(', ')}.`);
   if (plan.added.length) notes.push(`Champs ajoutés à « ${typeLabel} » : ${plan.added.map((f) => `${f.label} (${f.key})`).join(', ')}.`);
   for (const s of plan.skipped) notes.push(`Champ « ${s.label} » non inséré : ${s.reason}.`);
@@ -108,6 +113,20 @@ export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement
     }
     const plan = planFields(element.fields, type, draft.objectTypes.map((t) => t.key));
     notes.push(...planNotes(plan, (k) => element.fields.find((f) => f.key === k)?.label ?? k, type.label));
+    // Transition qui cite un champ écarté (référence vers un type absent…) : non ajoutée, sa condition testerait sinon un
+    // champ sans rapport de même clé (revue R2-G-1).
+    const dropped = new Set(plan.skipped.map((x) => x.key));
+    if (dropped.size > 0 && wf.transitions) {
+      const label = (k: string) => element.workflow.states.find((st) => st.key === k)?.label ?? k;
+      wf = {
+        ...wf,
+        transitions: wf.transitions.filter((t) => {
+          const cited = (t.conditions ?? []).flatMap(conditionFields).filter((k) => dropped.has(k));
+          if (cited.length) notes.push(`Transition ${t.from === '*' ? 'tout état' : t.from.map(label).join(', ')} → ${label(t.to)} non ajoutée : elle cite un champ non inséré (${cited.join(', ')}).`);
+          return cited.length === 0;
+        }),
+      };
+    }
     wf = remapWorkflow(wf, plan.map);
     if (type.fields.some((f) => f.key === 'category') && (element.workflow.transitions ?? []).some((t) => usesPseudoCategory(t, element))) {
       notes.push(`Attention : des conditions testent la catégorie de l’état, mais « ${type.label} » a un champ « category » : elles testeront ce champ (règle du noyau). Vérifiez-les.`);
@@ -195,8 +214,8 @@ export function completeWorkflow(
     return ok;
   });
   // 2. Champs des transitions retenues, planifiés une seule fois par type utilisateur (M2-G-1) ; l'accord des clés entre
-  //    types est vérifié sur le plan DÉFINITIF : une transition en désaccord est retirée, puis le plan est refait, jusqu'à
-  //    ce que plus rien ne change (revue R1-G-2 : retirer une transition peut changer les suffixes des autres).
+  //    types est vérifié sur le plan DÉFINITIF : la première transition en désaccord est retirée, puis le plan est refait,
+  //    jusqu'à ce que plus rien ne change (revue R1-G-2 : retirer une transition peut changer les suffixes des autres).
   const plan = (keys: Set<string>) => {
     const needed = fieldClosure([...keys], element.fields);
     return users.map((u) => ({ u, plan: planFields(needed, def.objectTypes.find((x) => x.key === u.key)!, typeKeys) }));
@@ -209,19 +228,16 @@ export function completeWorkflow(
     const disagree = new Set(
       [...cited].filter((k) => plans.length === 0 || plans.some((p) => p.plan.map.get(k) === undefined || p.plan.map.get(k) !== plans[0]!.plan.map.get(k))),
     );
-    const next = kept.filter((m) => {
-      const bad = [...citedBy(m.transition)].some((k) => disagree.has(k));
-      if (bad) {
-        notes.push(
-          plans.length === 0
-            ? `Transition ${m.description} non ajoutée : ses conditions citent des champs et aucun type n’utilise ce workflow.`
-            : `Transition ${m.description} non ajoutée : ses champs n’auraient pas la même clé dans tous les types du workflow.`,
-        );
-      }
-      return !bad;
-    });
-    if (next.length === kept.length) break;
-    kept = next;
+    // Une seule transition retirée par ronde (la première en désaccord, dans l'ordre du pack) : son retrait peut rendre
+    // l'accord aux autres, dont les suffixes dépendaient de ses champs (revue de la relance 2, essai MR9).
+    const first = kept.find((m) => [...citedBy(m.transition)].some((k) => disagree.has(k)));
+    if (!first) break;
+    notes.push(
+      plans.length === 0
+        ? `Transition ${first.description} non ajoutée : ses conditions citent des champs et aucun type n’utilise ce workflow.`
+        : `Transition ${first.description} non ajoutée : ses champs n’auraient pas la même clé dans tous les types du workflow.`,
+    );
+    kept = kept.filter((m) => m !== first);
   }
   // 3. Plan définitif (vérifié ci-dessus), appliqué une fois.
   const keptCited = new Set(kept.flatMap((m) => [...citedBy(m.transition)]));
