@@ -1109,3 +1109,9 @@ de licence à faire). (Les précisions d'accès de `recordings.*` et `providers.
 (panneau dans l'écran de réunion, P3-3), point 7 (crochet d'autorisation des écritures, P3-2).
 
 **Questions** : M-6 (`en attente d'une réponse`).
+
+**Vérifié** (Linux, `10313d8`, base `a68f84d`) : `npm run verify` → code 0 : 124 fichiers de tests réussis (1 ignoré),
+**1 491 tests réussis**, 4 ignorés ; **61 parcours e2e réussis**. `npm run licenses` → code 0 ; `package.json` et
+`package-lock.json` inchangés (les outils de mesure sont installés hors du dépôt). `node scripts/controle/check-overlaps.mjs
+--chantier M` : bloquants 0, à examiner 0, informations 0 ; « Verdict : vérification incomplète » (chantiers sans base
+commune avec l'assemblage dans cette copie, comme aux passages précédents).
