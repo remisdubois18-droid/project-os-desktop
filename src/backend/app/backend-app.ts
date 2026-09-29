@@ -17,6 +17,7 @@ import type { Clock, WorkspaceSession } from '../workspace/session';
 import type { LockTakeOver } from '../workspace/lock';
 import { AppSettingsStore, MAX_RECENT } from './settings';
 import { MemorySecretStore, scopedSecrets, type SecretStore } from './secrets';
+import { MicrophoneGate, scopedMediaGate } from './media-gate';
 
 export interface BackendAppOptions {
   settingsDir: string;
@@ -63,6 +64,11 @@ export class BackendApp {
   readonly dispatcher = new ApiDispatcher();
   /** Options de lancement, **sans** le coffre des secrets (jamais conservé sur l'application, voir le constructeur). */
   readonly opts: Omit<BackendAppOptions, 'secrets'>;
+  /**
+   * Accès de l'interface au micro (P3-3) : armé seulement par le module `recordings` pendant une capture ; consulté par
+   * les gestionnaires de permissions du processus principal (`allows`).
+   */
+  readonly microphone = new MicrophoneGate();
   readonly modules: BackendModule[];
   private readonly manager: WorkspaceManager;
   private session: WorkspaceSession | null = null;
@@ -89,7 +95,7 @@ export class BackendApp {
     // propre contexte avec une vue limitée à ses clés `<id>/…` (revue du moment A du 2026-09-28, NOUVEAU-KLMN-10).
     const store = secrets ?? new MemorySecretStore();
     const contexts = new Map<BackendModule, ModuleContext>(
-      this.modules.map((m) => [m, { app: this, requireSession: () => this.requireSession(), secrets: scopedSecrets(store, m.id) }]),
+      this.modules.map((m) => [m, { app: this, requireSession: () => this.requireSession(), secrets: scopedSecrets(store, m.id), media: scopedMediaGate(this.microphone, m.id) }]),
     );
     for (const m of this.modules) if (m.createHandlers) this.dispatcher.register(m.createHandlers(contexts.get(m)!));
     this.dispatcher.setGuards(this.modules.flatMap((m) => (m.guardApi ? [m.guardApi(contexts.get(m)!)] : [])));

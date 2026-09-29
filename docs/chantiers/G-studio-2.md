@@ -27,7 +27,7 @@
 - Les échelles, seuils et catégories proposés par défaut sont des **exemples** (validation métier par un humain).
 - Aucune règle propre à une organisation, aucune IA ni réseau.
 
-## Mission 2 (UC-13, EC-39) — packs autonomes de workflows, de formulaires et de modèles — prévue, non lancée
+## Mission 2 (UC-13, EC-39) — packs autonomes de workflows, de formulaires et de modèles — lancée le 2026-09-29 (LIV-20260929-0830-G)
 
 Moment A du 2026-09-29 : `docs/chantiers/controle/revue-2026-09-29-moment-A-missions3.md` (§7 et D3-8 ; version 2.1 après la revue
 indépendante et la vérification de levée). Attribution demandée par le propriétaire le 2026-09-29 (décision R-32). **Rien n'est
@@ -43,7 +43,7 @@ indépendante et la vérification de levée). Attribution demandée par le propr
   proposés au choix de l'utilisateur ; aucun fichier de modèle transporté ni créé ; le transport reste l'extension
   déclarative de N (demande au moment B). Réutilisations imposées et contrat du brouillon : D3-8.
 
-## Fichiers attribués (mission 2 ; seuls modifiables après le lancement)
+## Fichiers attribués (mission 2 ; seuls modifiables)
 
 - `src/core/contracts/api/packs.ts`, `src/core/packs/**`
 - `src/backend/modules/packs/**` (migrations `packs.NNNN_nom`)
