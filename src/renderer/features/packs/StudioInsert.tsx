@@ -7,12 +7,19 @@
  */
 import { useMemo, useState } from 'react';
 import type { PackDetail } from '../../../core/contracts/api/packs';
+import type { StateCategory } from '../../../core/contracts/method';
 import { compareWorkflow, completeWorkflow, insertForm, insertWorkflow, type InsertResult } from '../../../core/packs/insert';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
 import { TemplateRefs } from './LibraryPage';
+
+/**
+ * Libellés des catégories d'état (revue M2-G-9). Le noyau les tient en privé (`domain/conditions.ts`) : table locale
+ * alignée sur lui, dont l'export partagé est demandé à la coordination (demande 9 de la fiche).
+ */
+const CATEGORY_LABELS: Record<StateCategory, string> = { todo: 'à faire', active: 'en cours', done: 'terminé', cancelled: 'annulé' };
 
 function usePacks() {
   return useQuery(() => call('packs.list'), []);
@@ -141,7 +148,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
   const [targetWf, setTargetWf] = useState('');
   const [states, setStates] = useState<string[]>([]);
   const [transitions, setTransitions] = useState<string[]>([]);
-  const { detail, error } = usePack(open ? value : '');
+  const { detail, error, refs } = usePack(open ? value : '');
   const element = detail?.content.workflows.find((w) => w.workflow.key === wfKey) ?? detail?.content.workflows[0];
   const freeTypes = draft.objectTypes.filter((t) => !t.workflow);
   const targetKey = targetWf || draft.workflows[0]?.key || '';
@@ -238,7 +245,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
                       ))}
                       {cmp.differingStates.map((d) => (
                         <p key={d.key} className="small muted">
-                          État « {d.target.label} » : dans le pack « {d.pack.label} » ({d.pack.category}) — conservé tel quel dans le brouillon.
+                          État « {d.target.label} » : dans le pack « {d.pack.label} » ({CATEGORY_LABELS[d.pack.category]}) — conservé tel quel dans le brouillon.
                         </p>
                       ))}
                       {cmp.targetIsFree && <p className="small muted">Ce workflow est libre : des transitions déclarées le restreindraient, elles ne sont pas proposées.</p>}
@@ -246,6 +253,12 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
                   )}
                 </>
               )}
+            </>
+          )}
+          {detail && detail.content.templates.length > 0 && (
+            <>
+              <div className="studio-subtitle">Modèles documentaires référencés par le pack</div>
+              <TemplateRefs resolutions={refs} />
             </>
           )}
           <ResultView
