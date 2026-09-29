@@ -387,6 +387,11 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 
 > **Première mesure, Linux** : le propriétaire ne choisit pas de modèle sur cette base (REP-20260929-1200-R-34) ;
 > l'évaluation est complétée sous Windows (section « Évaluation Windows — préparation » ci-dessous).
+> **Recalcul (2026-09-29, TW-12)** : avec la normalisation corrigée (grands nombres, décimales, heures, hésitations
+> retirées des deux côtés), les TEM ci-dessous bougent d'au plus 0,4 point (Parakeet long 2,3 → 2,0 %, synthèse propre
+> 2,9 → 2,7 % ; Whisper turbo long 2,6 → 2,3 %, propre 3,0 → 2,7 % ; medium, small, base : − 0,1 à − 0,4 ; Canary et
+> Zipformer inchangés) ; classement inchangé. L'audio n'a pas été retraité : cette mesure a rééchantillonné le corpus
+> par interpolation linéaire sans filtre (TW-10) ; la trousse et les scripts utilisent désormais un filtre.
 
 Mission 3, point 3 (décision R-34 ; D3-7). **Faits mesurés, sans plafond de ressources fixé ; le choix revient au
 propriétaire.** Mesures du 2026-09-29, chantier M (session Cloud Linux) ; prototype de mesure :
@@ -1445,3 +1450,85 @@ parcours de M réussissent. `npm run licenses` → code 0 (aucune dépendance aj
 ### 2026-09-29T16:11Z — relance de la mission 3 intégrée ; trousse Windows à corriger ; K-12
 - **LIV-20260929-1615-M reçu** (heure lue par `date -u`). Fusion de `origin/claude/cool-curie-c6snmd` (`09e08ea`) ;
   revues `2026-09-29-levee-relance-mission3-M.md` et `2026-09-29-trousse-windows-M8.md` lues ; K-12 lue.
+
+## Relance du 2026-09-29 (LIV-20260929-1615-M) — compte rendu
+
+**Produit (UC-30, UC-31 ; R-31)** — base `09e08ea`.
+- **LM3-1 (R-31)** : l'accord est relu **dans la transaction** de `startCapture` (même identifiant qu'à la préparation)
+  et de `recoverCapture` ; en cas d'écart : micro désarmé, écrivain abandonné ou fichier publié retiré, trace
+  `discarded`, refus. Tests de concurrence (N12 : « conserver » en même temps qu'un retrait ; N6 : démarrage en même
+  temps qu'un retrait) et test déterministe (retrait inscrit pendant la préparation du démarrage). Mutations : retrait de
+  chaque relecture → détecté.
+- **LM3-2** : le panneau libère le flux micro et se remet à zéro quand l'espace a terminé la capture vivante (même en
+  pause), et affiche sa note (« Capture arrêtée : accord d'enregistrement retiré… ») ; parcours e2e ajouté
+  (`recordings.spec.ts`, retrait pendant une pause), réussi 7 fois sur 7 après correction (un échec au premier essai :
+  état transitoire « interrompue » pendant la fin côté espace, désormais attendu).
+- **LM3-3** : le test du repli de l'arrêt l'atteint réellement (retrait inscrit pendant `writer.finish()`) ; purge à
+  l'ouverture d'une capture déjà « interrompue » testée (N11). Mutations M34 et M32 → détectées.
+- **LM3-4** : M-7 « répondue » ; en-têtes de `connectors-access.test.ts` et `providers-access.test.ts` à jour.
+- **LM3-5** : décision réelle : permission retirée entre l'analyse et l'application → l'application refait l'analyse, la
+  ligne est refusée (`CONFLICT`, empreinte changée), rien n'est écrit ; politique exécutée depuis un compte sans droit
+  d'écrire → écritures au nom de l'auteur de la politique (mutation M17 → détectée par ce test réel).
+- **LM3-6** : cinq horodatages du 2026-09-28 corrigés d'après git.
+- **LM3-7** : deux `try` séparés à l'ouverture (captures ; conservation automatique), chaque échec tracé sous son
+  entité. L'accès au micro du service d'ouverture reste une variable du module (une application par processus) ;
+  limite écrite, pas de demande de contrat.
+- **K-12** (REP-20260929-1545-K-12) : `recordingsModule.replication = { stationTables: [7 tables], stationFileDirs:
+  ['recordings'], uncapturedMethods: ['recordings.*'] }`. Tables : `recordings`, `recording_captures`,
+  `recording_transcripts`, `recording_extractions` (voix et texte issu de la voix), **plus** `recording_consents`,
+  `recording_settings`, `recording_retention_runs` : les accords et les réglages de conservation restent sur le poste
+  parce qu'ils portent sur l'audio de ce poste seulement (un accord répliqué sans son audio laisserait croire à un autre
+  poste qu'il peut enregistrer ou conserver ; une règle répliquée supprimerait selon des dates que l'autre poste ne tient
+  pas) et que les accords nomment des personnes (R-31). Test : déclaration exacte, et chaque méthode `recordings.*` non
+  captée (`uncapturedReason` du dispatcher, `declared` pour `startCapture`) ; `capture-declarations.test.ts` réussi.
+
+**Trousse de mesure Windows (TW-1 à TW-19)** — revue `2026-09-29-trousse-windows-M8.md`.
+- **TW-1** : `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` pendant `mesurer.py` et `essai_manuel.py`
+  (sans droits, libéré à la sortie) ; veille détectée par l'écart entre `GetTickCount64` et
+  `QueryUnbiasedInterruptTime` (Linux : `BOOTTIME`/`MONOTONIC`) ; au-delà de 5 s, l'exécution est invalide, exclue des
+  résumés et refaite au lancement suivant ; ligne « veille » dans le mode d'emploi.
+- **TW-2 et TW-10** : `stt-eval/reechantillonnage.py` : lecture par blocs (`soundfile.blocks`), rééchantillonnage
+  polyphase sinc fenêtré (Kaiser, coupure 7,2 kHz), détection de parole en flux (`run_model.vad_segments_flux`).
+  **Vérifié (Linux)** : 1 h de WAV 48 kHz stéréo lue et rééchantillonnée en **22 s, pic de 68 Mo** (contre 2 784 Mo
+  pour 30 min avant) ; tons à 10, 12 et 20 kHz supprimés (amplitude 0,0), 1 et 3 kHz intacts (0,5) ; flux identique au
+  calcul d'un bloc. `run_model.load` et `build_corpus.resample` utilisent le même filtre (signalé dans la section Linux).
+  Mémoire insuffisante : message clair.
+- **TW-3** : chaque exécution garde son contexte (empreinte des extraits, contenu compris ; mode ; fils ; priorité ;
+  réseau coupé ; version de `sources.json`) et n'est réutilisée que s'il est identique et qu'elle est valide ; résultats
+  nommés à la seconde avec un suffixe unique ; `--refaire <candidat>` documenté. **Vérifié (Linux)** : ancienne mesure
+  sans contexte refaite ; après l'ajout d'un enregistrement, passe A refaite (TEM de l'enregistrement d'origine 1,9 %,
+  plus de valeur périmée).
+- **TW-4** : tout le sensible dans `travail/prive/` (extraits, références, textes produits, journaux) ; « n'ouvrir que
+  `travail\resultats` » dans le mode d'emploi et dans M-8.
+- **TW-5** : garde-fou réseau : 3 connexions TCP, route par défaut relevée, requête HTTPS vers `github.com` par les
+  mandataires du poste (une erreur de certificat ou une réponse HTTP compte comme « réseau présent ») ; contrôle avant
+  chaque exécution, état enregistré par exécution ; champ renommé `reseau_au_demarrage` ; adresses contactées écrites
+  dans le mode d'emploi. **Vérifié (Linux, session avec mandataire)** : la requête par mandataire est détectée.
+- **TW-6** : état du Contrôle intelligent des applications relevé (registre, lecture seule) et à vérifier **avant** de
+  commencer (mode d'emploi, sans conseil de désactivation) ; erreurs de chargement des bibliothèques interceptées avec un
+  message.
+- **TW-7** : relevé manuel arrêté à l'échéance, durée réelle enregistrée (essai : 0,21 min pour 0,2 demandée) ;
+  candidat et réglage demandés à l'écran (lanceur prêt à l'emploi).
+- **TW-8** : AVX recoupé par numpy (`cpuid`/`xgetbv`) ; `avx512f_retenu` et désaccord signalé.
+- **TW-9** : charge de tout le poste relevée par exécution (`GetSystemTimes`, `/proc/stat`) et charge des autres
+  processus déduite ; ordre des candidats inversé au second passage.
+- **TW-11** : garde-fou par intersection de toutes les suites de 4 mots (références, textes des passes A et B), appliqué
+  aussi aux relevés manuels.
+- **TW-12** : `score.py` et la trousse : milliers groupés, millions, milliards, décimales, heures, « 1er », hésitations
+  retirées des deux côtés ; consignes corrigées ; mesure Linux recalculée (voir la note de la section Linux).
+- **TW-13** : références tout en majuscules exclues du repérage des noms propres ; intervalle « non calculé » sous 20
+  unités, nombre d'unités donné, incertitude dite intra-enregistrement.
+- **TW-14** : réseau contrôlé avant les questions ; « 2 premières minutes » ; « environ une journée par configuration » ;
+  arrêt et reprise expliqués ; références en Windows-1252 acceptées et signalées ; hôtes complétés
+  (`release-assets.githubusercontent.com`) ; version à récupérer et archive `git archive` décrites.
+- **TW-15** : chemins d'archive par `is_relative_to` ; HTTPS exigé ; variables d'essai ignorées sous Windows ;
+  `IncompleteRead`, `BadZipFile`, erreurs tar interceptées.
+- **TW-16 à TW-19** : sondes réseau écrites dans le mode d'emploi ; génération de Windows par le numéro de build ;
+  `HypervisorPresent` présenté comme indice ; limites écrites dans les résultats (mémoire de l'hôte Python, sonde) ;
+  `model_card*` copiés avec les licences.
+- **Non essayé sous Windows** (aucun poste) : lanceurs `.cmd`, `SetThreadExecutionState` et
+  `QueryUnbiasedInterruptTime`, `GetSystemTimes`, lecture du registre du Contrôle intelligent des applications,
+  mandataire ou fichier PAC d'entreprise réels, priorité `BELOW_NORMAL`, moteurs whisper.cpp et Vosk avec leurs vrais
+  modèles, veille réelle, matériel 8 Go sans AVX-512.
+- **M-8 reposée** (vérification ciblée puis présentation au propriétaire).
+
