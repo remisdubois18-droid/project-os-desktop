@@ -142,6 +142,15 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
     Un modèle choisi par l'utilisateur peut s'ajouter, jamais remplacer le modèle livré.
   - Le choix réversible de la version 2 (« aucun modèle livré avec l'installateur dans cette mission ») est **remplacé**
     pour la cible ; pendant l'évaluation, M n'ajoute aucun modèle à l'installateur sans le choix du propriétaire.
+  - **Précision du propriétaire du 2026-09-29 vers 12:00Z** (REP-20260929-1200-R-34) : le modèle livré est
+    **utilisable hors ligne sur un poste Windows bureautique courant, sans GPU dédié** ; aucun choix sur les seules
+    mesures Linux ; l'évaluation est **complétée sur un poste Windows représentatif**, avec de **vrais enregistrements
+    de réunions en français**, même corpus et même méthode pour Canary et Parakeet (sherpa-onnx), whisper.cpp et Vosk
+    (si licences et intégration le permettent) : qualité, durée, mémoire maximale, charge du processeur, effet sur
+    l'usage simultané des applications bureautiques, taille de l'installateur, fonctionnement sans téléchargement ;
+    configuration **8 Go, sans AVX-512** notamment ; **résultats, limites et recommandation argumentée** présentés
+    avant l'intégration. Les sessions Cloud étant Linux, la mesure se fait sur un poste fourni ou désigné par le
+    propriétaire, avec une trousse de mesure préparée par M (enregistrements réels gardés sur ce poste, R-31).
 - **D3-8 — Packs autonomes (EC-39 ; A3-GP-1 à A3-GP-4)** : confiés au chantier **G** (Studio, session existante
   `session_01EH1Lst7xDfpzM5mu6YJLm1`, clos depuis le 2026-09-27), relancé par une mission 2 (P-7).
   - **Aucun fichier de la coordination n'est transféré** : un module neuf `packs` (contrat
@@ -497,5 +506,9 @@ P3-1 ou P3-8) ; le lancement des parties libres suit donc R-33 sans nouvelle pr�
 | 2026-09-29 | **Levée ciblée de P3-1/P3-2 : « levée sous réserves »** ; réserves LP31-1 (appel d'API depuis un contrôle), LP31-2 (`outsideOperation` et opération de service), LP31-3, LP31-4, LP31-8 (tests : 8 mutations de plus détectées), LP31-10, LP31-11 corrigées ; LP31-5 à LP31-7, LP31-9, LP31-12 écrites (§5.1) | `revues/2026-09-29-precablage-P3-1-P3-2-levee.md` ; commit de ce suivi ; 13 mutations sur 13 détectées |
 | 2026-09-29 | **Livraison à K** (points 1 à 4 débloqués ; N-8, M-6 (1), P36-1, P36-2, P36-13, LP36-4, M2-G-12) | LIV-20260929-1120-K (`ROUTINE_RUN_STATUS_SUCCEEDED` à 11:19:53Z) |
 | 2026-09-29 | **Levée ciblée de P3-6 : « levée sous réserves »** ; réserves LP36-1 (décision humaine refusée dans une opération de service), LP36-2 (option (a) : transition à commentaire obligatoire jamais appliquée par politique), LP36-3 (même source que l'opération), LP36-5 à LP36-8, LP36-10 traitées | `revues/2026-09-29-precablage-P3-6-levee.md` ; commit de ce suivi |
-| à venir | Livraisons à N (point 4), M (M-6, complément P31-15), L (relance 1) ; moment C de la relance 1 de G (revue : intégrable sous réserves) ; livraisons à K (points 1 à 4, N-8, M-6 (1), P36-1, P36-2, P36-13), à N (point 4 ; `templateExtensions()`) et à L (relance 1) ; moment C de la relance 1 de G ; choix du propriétaire sur le modèle de transcription (R-34) | — |
+| 2026-09-29 | **Livraisons** à N (point 4 débloqué), M (réponse M-6, complément P31-15), L (mission 3 intégrée, relance 1) | LIV-20260929-1135-N, -M, -L (`ROUTINE_RUN_STATUS_SUCCEEDED` à 11:34Z) |
+| 2026-09-29 | **Relance 1 de la mission 2 de G intégrée** (moment C : fusion à blanc, `npm run verify` sur l'assemblage, revue « intégrable sous réserves ») ; demande 9 faite (`CATEGORY_LABELS` exporté) ; relance 2 (R1-G-1 à R1-G-6) | `revues/2026-09-29-moment-C-relance1-mission2-G.md` ; commit de ce suivi |
+| 2026-09-29 | **Livraison à G** (relance 2 de la mission 2) | LIV-20260929-1145-G (`ROUTINE_RUN_STATUS_SUCCEEDED` à 11:42:42Z) |
+| 2026-09-29 | **Précision R-34 du propriétaire** consignée (poste Windows bureautique courant, sans GPU dédié ; aucun choix sur les seules mesures Linux) ; **livraison à M** : évaluation Windows (trousse de mesure, protocole, corpus de réunions réelles, 8 Go sans AVX-512, recommandation argumentée) | REP-20260929-1200-R-34 ; `903d295` ; LIV-20260929-1205-M (`ROUTINE_RUN_STATUS_SUCCEEDED` à 12:07:48Z) |
+| à venir | Trousse de mesure Windows de M présentée au propriétaire, mesure sur son poste, puis rapport de M (résultats, limites, recommandation argumentée) et choix du propriétaire (R-34) ; s'il le souhaite, ouverture des hôtes demandés par M ; moments C des travaux de K (points 1 à 4), M (points 1, 2, 7), N (point 4), L (relance 1), G (relance 2) ; EC-51 (coordination) | — |
 
