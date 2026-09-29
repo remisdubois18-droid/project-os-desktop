@@ -10,7 +10,6 @@ import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
 import { evaluateRules } from '../../../core/domain/rules';
-import { newId } from '../../../core/domain/ids';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { checkTransition, transitionOptions } from '../../../core/domain/workflow';
 import { parseJson } from '../../util/json';
@@ -159,8 +158,9 @@ export class ItemService {
       if (issues.length === 0) issues.push(...evaluateRules(type, { title, state, fields: values }).errors);
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
 
+      this.s.authorizeServiceWrite('create', 'items.create', { projectId: project.id, typeKey: type.key, subject: { title, state, fields: values } });
       const { ref, seq } = this.nextRef(project.id, type.refPrefix);
-      const id = newId();
+      const id = this.s.newEntityId();
       const now = this.s.now();
       const who = this.s.actor.name;
       const origin: Provenance = params.origin ?? { kind: 'manual' };
@@ -227,6 +227,12 @@ export class ItemService {
         ...diffRecords(current.fields, values, 'fields.'),
       ];
       if (changes.length === 0) return current;
+      this.s.authorizeServiceWrite('update', 'items.update', {
+        projectId: project.id,
+        typeKey: type.key,
+        objectId: current.id,
+        subject: { title, state: current.state, fields: values },
+      });
       this.s.db.run(
         'UPDATE items SET title = ?, phase = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
         title,
@@ -294,6 +300,12 @@ export class ItemService {
       if (ruleErrors.length) {
         throw new PosError('TRANSITION_BLOCKED', ruleErrors[0]!.message, { reasons: ruleErrors.map((e) => e.message), derogable: false });
       }
+      this.s.authorizeServiceWrite('transition', 'items.transition', {
+        projectId: project.id,
+        typeKey: type.key,
+        objectId: current.id,
+        subject: { title: current.title, state: params.to, fields: current.fields },
+      });
       this.s.db.run(
         'UPDATE items SET state = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
         params.to,
@@ -321,6 +333,7 @@ export class ItemService {
       requireRev(current.rev, params.rev);
       if (current.deletedAt) return current;
       this.s.projects.assertWritable(this.s.projects.get(current.projectId));
+      this.s.authorizeServiceWrite('delete', 'items.delete', { projectId: current.projectId, typeKey: current.typeKey, objectId: current.id });
       this.s.db.run('UPDATE items SET deleted_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.now(), this.s.actor.name, current.id);
       this.s.record({
         projectId: current.projectId,
@@ -340,6 +353,7 @@ export class ItemService {
       requireRev(current.rev, params.rev);
       if (!current.deletedAt) return current;
       this.s.projects.assertWritable(this.s.projects.get(current.projectId));
+      this.s.authorizeServiceWrite('restore', 'items.restore', { projectId: current.projectId, typeKey: current.typeKey, objectId: current.id });
       this.s.db.run('UPDATE items SET deleted_at = NULL, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.actor.name, current.id);
       this.s.record({ projectId: current.projectId, entityKind: 'item', entityId: current.id, action: 'restored', data: { ref: current.ref } });
       return this.get(current.id);

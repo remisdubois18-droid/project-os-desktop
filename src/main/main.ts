@@ -141,12 +141,20 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-    // Aucune permission du navigateur (micro, caméra, notifications, géolocalisation, presse-papiers…) n'est accordée
+    // Aucune permission du navigateur (caméra, écran, notifications, géolocalisation, presse-papiers…) n'est accordée
     // à l'interface : refus par défaut, y compris aux vérifications silencieuses (revue du moment A des missions 2,
-    // A2-M-6). Un parcours qui en aura besoin (enregistrement d'une réunion, R-31) passera par une demande à la
-    // coordination et un accord explicite. Les sessions propres de l'hôte des extensions ont leurs propres refus.
-    session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-    session.defaultSession.setPermissionCheckHandler(() => false);
+    // A2-M-6). Seule exception (R-31, pré-câblage P3-3) : le **micro, audio seul**, pendant une capture armée par le
+    // module d'enregistrement (`backend.microphone`, accord d'enregistrement en vigueur), pour l'interface de
+    // l'application seulement. Les sessions propres de l'hôte des extensions ont leurs propres refus.
+    session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+      const url = ('requestingUrl' in details && typeof details.requestingUrl === 'string' ? details.requestingUrl : '') || contents.getURL();
+      const mediaTypes = 'mediaTypes' in details && Array.isArray(details.mediaTypes) ? details.mediaTypes : undefined;
+      callback(!!backend && isTrustedSender(url) && backend.microphone.allows(permission, mediaTypes));
+    });
+    session.defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) => {
+      const url = details.requestingUrl || contents?.getURL() || '';
+      return !!backend && isTrustedSender(url) && backend.microphone.allows(permission, details.mediaType ? [details.mediaType] : undefined);
+    });
     backend = new BackendApp({
       settingsDir: app.getPath('userData'),
       appName: APP_NAME,

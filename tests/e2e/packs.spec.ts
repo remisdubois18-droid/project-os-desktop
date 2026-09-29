@@ -1,0 +1,206 @@
+/**
+ * Chantier G, mission 2 — packs d'éléments (UC-13, EC-39, ADR G-2), parcours réel dans l'application assemblée :
+ * créer un pack depuis une méthode (workflow + formulaire) → exporter → importer dans un autre espace (aperçu, copie)
+ * → insérer le formulaire puis le workflow dans un brouillon depuis le Studio → modifier la copie → publier → projet
+ * sur la nouvelle méthode (sections du pack) → relancer : la bibliothèque est conservée.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { launch, sandbox, shot } from './app';
+
+async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ([m, p]) => {
+      const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data as T;
+    },
+    [method, params] as const,
+  );
+}
+
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
+
+async function createWorkspace(page: Page, dir: string, name: string) {
+  await page.getByLabel('Nom de l’espace').fill(name);
+  await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
+}
+
+/** Méthode source (importée par l'API) : type « Tâche » en sections, formule, workflow conditionné. */
+const SOURCE: MethodDefinition = {
+  format: 'project-os/method',
+  formatVersion: 1,
+  key: 'user.source',
+  version: '1.0.0',
+  name: 'Méthode source',
+  description: 'Source des éléments du pack.',
+  projectFields: [],
+  phases: [],
+  views: [{ key: 'taches', label: 'Tâches', kind: 'list', typeKeys: ['tache'] }],
+  objectTypes: [
+    {
+      key: 'tache',
+      label: 'Tâche',
+      pluralLabel: 'Tâches',
+      refPrefix: 'T',
+      traits: ['action'],
+      workflow: 'suivi',
+      fields: [
+        { key: 'responsable', label: 'Responsable', type: 'person' },
+        { key: 'charge', label: 'Charge', type: 'number', min: 0 },
+        { key: 'taux', label: 'Taux', type: 'number' },
+        { key: 'cout', label: 'Coût', type: 'number', formula: { op: 'mul', args: [{ field: 'charge' }, { field: 'taux' }] } },
+      ],
+      form: {
+        sections: [
+          { key: 'pilotage', label: 'Pilotage', fields: ['responsable'] },
+          { key: 'couts', label: 'Coûts', fields: ['charge', 'taux', 'cout'] },
+        ],
+      },
+    },
+  ],
+  workflows: [
+    {
+      key: 'suivi',
+      label: 'Suivi',
+      initial: 'a_faire',
+      states: [
+        { key: 'a_faire', label: 'À faire', category: 'todo' },
+        { key: 'fait', label: 'Fait', category: 'done' },
+      ],
+      transitions: [
+        { from: ['a_faire'], to: 'fait', conditions: [{ op: 'filled', field: 'responsable', message: 'Indiquez un responsable.' }] },
+        { from: ['fait'], to: 'a_faire' },
+      ],
+    },
+  ],
+};
+
+test('packs d’éléments : créer, exporter, importer dans un autre espace, insérer, modifier, publier, relancer', async () => {
+  const s = sandbox();
+  const file = join(s.root, 'suivi-taches.json');
+  let { app, page } = await launch(s);
+  page.on('dialog', (d) => void d.accept());
+  const dialog = page.getByRole('dialog');
+  await createWorkspace(page, join(s.workspaces, 'Source'), 'Source');
+  await api(page, 'methods.importDefinition', { definition: SOURCE });
+
+  // 1. Créer un pack depuis la méthode : un workflow et un formulaire.
+  await nav(page).getByRole('button', { name: 'Packs d’éléments', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Packs d’éléments', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Créer un pack…' }).click();
+  await dialog.getByLabel('Méthode d’origine').selectOption({ label: 'Méthode source (1.0.0)' });
+  await dialog.getByLabel('Workflow Suivi').check();
+  await dialog.getByLabel('Formulaire Tâche').check();
+  await dialog.getByLabel('Nom du pack').fill('Suivi des tâches');
+  await expect(dialog.getByLabel('Clé technique')).toHaveValue('suivi_des_taches');
+  await dialog.getByLabel('Auteur (facultatif)').fill('');
+  await dialog.getByRole('button', { name: 'Créer le pack' }).click();
+  await expect(dialog).toBeHidden();
+  const detail = page.getByRole('region', { name: 'Pack Suivi des tâches v1.0.0' });
+  await expect(detail).toContainText('auteur : (non indiqué)');
+  await expect(detail).toContainText('Pilotage (Responsable) ; Coûts (Charge, Taux, Coût)');
+  await expect(detail).toContainText('champs supposés : Responsable');
+  await shot(page, 'packs-01-bibliotheque');
+
+  // 2. Exporter vers un fichier choisi.
+  await detail.getByRole('button', { name: 'Exporter…' }).click();
+  await dialog.getByLabel('Fichier de destination').fill(file);
+  await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(`Pack exporté : ${file}`)).toBeVisible();
+
+  // 3. Autre espace : aperçu puis import par copie.
+  await page.getByRole('button', { name: 'Changer d’espace' }).click();
+  await createWorkspace(page, join(s.workspaces, 'Cible'), 'Cible');
+  await nav(page).getByRole('button', { name: 'Packs d’éléments', exact: true }).click();
+  await page.getByRole('button', { name: 'Importer un pack…' }).click();
+  await dialog.getByLabel('Fichier du pack').fill(file);
+  await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+  const preview = dialog.getByRole('region', { name: 'Aperçu du pack d’éléments' });
+  await expect(preview).toContainText('Suivi des tâches');
+  await expect(preview).toContainText('sera ajoutée à la bibliothèque');
+  await expect(preview).toContainText('Formulaires : Tâche');
+  await shot(page, 'packs-02-apercu');
+  await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('tr[data-pack="suivi_des_taches@1.0.0"]')).toContainText('Importé');
+
+  // 4. Studio : nouvelle méthode avec un type « Action », insertion du formulaire puis du workflow.
+  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouvelle méthode' }).click();
+  await dialog.getByLabel('Nom de la méthode').fill('Méthode cible');
+  await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await page.getByRole('tab', { name: 'Types d’objets' }).click();
+  await page.getByLabel('Nouveau type d’objet').fill('Action');
+  await page.getByLabel('Créer un workflow dédié').uncheck();
+  await page.getByRole('button', { name: 'Ajouter le type' }).click();
+  await page.getByLabel('Action suivie').check();
+
+  await page.getByText('Insérer un formulaire depuis un pack d’éléments').click();
+  await page.getByLabel('Pack d’éléments').selectOption({ label: 'Suivi des tâches v1.0.0' });
+  await expect(page.getByLabel('Type d’objet qui le reçoit')).toHaveValue('action');
+  const plan = page.getByRole('list', { name: 'Ce que fera l’insertion' });
+  await expect(plan).toContainText('Champs ajoutés à « Action » : Responsable (responsable), Charge (charge), Taux (taux), Coût (cout).');
+  await expect(plan).toContainText('Section « Coûts » ajoutée (3 champ(s)).');
+  await shot(page, 'packs-03-insertion-formulaire');
+  await page.getByRole('button', { name: 'Insérer le formulaire dans le brouillon' }).click();
+  // La copie est librement modifiable : la section « Pilotage » est renommée.
+  const pilotage = page.getByRole('group', { name: 'Section Pilotage' });
+  await pilotage.getByLabel('Intitulé de la section').fill('Pilotage interne');
+  await expect(page.getByRole('group', { name: 'Section Pilotage interne' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Workflows' }).click();
+  await page.getByText('Insérer un workflow depuis un pack d’éléments').click();
+  await page.getByLabel('Pack d’éléments').selectOption({ label: 'Suivi des tâches v1.0.0' });
+  await page.getByLabel('Libellé du nouveau workflow').fill('Suivi importé');
+  await page.getByLabel('Attribuer au type (sans workflow)').selectOption({ label: 'Action' });
+  await expect(page.getByRole('list', { name: 'Ce que fera l’insertion' })).toContainText('Champs réutilisés dans « Action » : Responsable.');
+  await page.getByRole('button', { name: 'Insérer le workflow dans le brouillon' }).click();
+  await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
+
+  // 5. Publier.
+  await page.getByRole('tab', { name: 'Vues' }).click();
+  await page.getByLabel('Libellé de la nouvelle vue').fill('Actions');
+  await page.getByRole('button', { name: 'Ajouter la vue' }).click();
+  await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
+  await page.getByRole('button', { name: 'Publier…' }).click();
+  const acknowledge = dialog.getByLabel('J’ai pris connaissance de ces alertes et je confirme la publication');
+  if (await acknowledge.isVisible()) await acknowledge.check();
+  await dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0' }).click();
+  await expect(page.getByRole('heading', { name: /Méthode cible v1\.0\.0/ })).toBeVisible();
+
+  // 6. Projet : la fiche d'une action présente les sections du pack ; le workflow du pack bloque sans responsable.
+  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: /Méthode cible/ }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill('Projet cible');
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
+  await expect(dialog.locator('fieldset.form-section > legend').filter({ hasText: 'Pilotage interne' })).toBeVisible();
+  await expect(dialog.locator('fieldset.form-section[data-section="couts"]')).toContainText('Coût');
+  await dialog.getByLabel('Titre').fill('Chiffrer');
+  await dialog.getByLabel('Charge').fill('2');
+  await dialog.getByLabel('Taux').fill('500');
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Chiffrer' }).first().click();
+  await expect(dialog.locator('#item-f-cout')).toContainText(/1\s?000/);
+  await expect(dialog.getByText('Indiquez un responsable.')).toBeVisible();
+  await shot(page, 'packs-04-projet');
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await app.close();
+
+  // 7. Relance : la bibliothèque de l'espace est conservée.
+  ({ app, page } = await launch(s));
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Cible');
+  await nav(page).getByRole('button', { name: 'Packs d’éléments', exact: true }).click();
+  await expect(page.locator('tr[data-pack="suivi_des_taches@1.0.0"]')).toContainText('Importé');
+  await app.close();
+});

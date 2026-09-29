@@ -26,6 +26,7 @@ export const ACTION_LABELS: Record<string, string> = {
   draft_updated: 'Brouillon modifié',
   draft_deleted: 'Brouillon supprimé',
   imported: 'Import',
+  exported: 'Export',
   published: 'Publication',
   deprecated: 'Dépréciation',
   reinstated: 'Remise en service',
@@ -105,6 +106,8 @@ const KIND_LABELS: Record<string, string> = {
   recording_consent: 'Accord d’enregistrement',
   recording_transcript: 'Transcription',
   recording_retention: 'Conservation des enregistrements',
+  // Packs d'éléments (mission 2 du chantier G, demande 4).
+  element_pack: 'Pack d’éléments',
 };
 
 function fieldLabel(field: string): string {
