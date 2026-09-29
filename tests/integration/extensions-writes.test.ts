@@ -102,18 +102,72 @@ describe('propositions de modification et de changement d’état (P3-6)', () =>
     expect(await app.call('proposals.list', { projectId: p1 })).toEqual([]);
   });
 
-  it('révision périmée : refus (CONFLICT du noyau) ; transition inexistante, rien de changé : refus', async () => {
-    await install([{ permission: 'data.write', scope: proj(p1) }]);
-    await app.call('items.update', { id: action1, rev: 1, title: 'Changée par une personne' });
-    const r = await run(async (ctx) => ({
-      stale: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'x' }),
-      noTransition: await ctx.call('proposals.create', { kind: 'transition', itemId: action1, baseRev: 2, to: 'inexistant' }),
-      same: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 2, title: 'Changée par une personne' }),
-    }));
+  it('révision lue puis changée par une personne : refus (CONFLICT du noyau) ; transition inexistante, rien de changé : refus', async () => {
+    await install([{ permission: 'data.write', scope: proj(p1) }, { permission: 'data.read', scope: proj(p1) }]);
+    const r = await run(async (ctx) => {
+      await ctx.call('items.get', { id: action1 });
+      // Une personne change l'objet pendant l'exécution.
+      await app.call('items.update', { id: action1, rev: 1, title: 'Changée par une personne' });
+      const stale = await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'x' });
+      await ctx.call('items.get', { id: action1 });
+      return {
+        stale,
+        noTransition: await ctx.call('proposals.create', { kind: 'transition', itemId: action1, baseRev: 2, to: 'inexistant' }),
+        same: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 2, title: 'Changée par une personne' }),
+      };
+    });
     for (const k of ['stale', 'noTransition', 'same']) expect(r[k], k).toMatchObject({ ok: false, error: { code: 'unavailable' } });
     const act = await app.call('extensions.activity', { id: ID });
     expect(act.calls.map((c) => c.message).join(' ')).toMatch(/CONFLICT/);
     expect(await app.call('proposals.list', { projectId: p1 })).toEqual([]);
+  });
+
+  it('L3a, L3d (LN3-1) : data.write sans lecture — révision, valeur ou état devinés : même réponse unique, aucun appel au noyau, rien de créé', async () => {
+    await install([{ permission: 'data.write', scope: proj(p1) }]);
+    // Objet réel : révision 3, priorité « haute », état « a_faire ».
+    const u = await app.call('items.update', { id: action1, rev: 1, fields: { priorite: 'haute' } });
+    await app.call('items.update', { id: action1, rev: u.rev, title: 'Action 1 bis' });
+    const r = await run(async (ctx) => {
+      const out: Record<string, unknown> = { read: await ctx.call('items.get', { id: action1 }) };
+      for (const rev of [1, 2, 3, 4, 5]) out[`rev${rev}`] = await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: rev, title: 'x' });
+      for (const v of ['basse', 'normale', 'haute']) out[v] = await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 3, fields: { priorite: v } });
+      for (const to of ['a_faire', 'en_cours']) out[to] = await ctx.call('proposals.create', { kind: 'transition', itemId: action1, baseRev: 3, to });
+      out.absent = await ctx.call('proposals.create', { kind: 'update', itemId: 'absent', baseRev: 1, title: 'x' });
+      return out;
+    });
+    expect(r.read).toMatchObject({ ok: false, error: { code: 'permission' } });
+    for (const k of ['rev1', 'rev2', 'rev3', 'rev4', 'rev5', 'basse', 'normale', 'haute', 'a_faire', 'en_cours']) expect(r[k], k).toEqual(r.absent);
+    expect(r.absent).toMatchObject({ ok: false, error: { code: 'unavailable' } });
+    expect(await app.call('proposals.list', { projectId: p1 })).toEqual([]);
+    const messages = (await app.call('extensions.activity', { id: ID })).calls.filter((c) => c.capability === 'proposals.create').map((c) => c.message);
+    expect(messages.filter((m) => /non remise à l’extension/.test(m))).toHaveLength(10);
+    expect(messages.join(' ')).not.toMatch(/CONFLICT|VALIDATION|ne change rien|Aucune transition/);
+  });
+
+  it('L3b, L3e (LN3-1) : révision lue dans une exécution précédente, révision d’un autre objet, objet retenu par la portée de lecture : non servies', async () => {
+    await install([
+      { permission: 'data.write', scope: proj(p1) },
+      { permission: 'data.read', scope: { kind: 'type', typeKey: 'decision', projectId: p1 } },
+      { permission: 'data.read', scope: { kind: 'object', objectId: action1 } },
+    ]);
+    const other = (await app.call('items.create', { projectId: p1, typeKey: 'action', title: 'Autre action' })).id;
+    await run(async (ctx) => ({ read: await ctx.call('items.get', { id: action1 }) }));
+    const r = await run(async (ctx) => {
+      const previous = await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'x' });
+      const list = (await ctx.call('items.list', { projectId: p1 })) as Reply;
+      return {
+        previous,
+        listed: list.data,
+        // Révision 1 servie pour « decision1 » et « action1 », jamais pour « other » (retenue par la portée de lecture).
+        otherObject: await ctx.call('proposals.create', { kind: 'update', itemId: other, baseRev: 1, title: 'x' }),
+        decision: await ctx.call('proposals.create', { kind: 'update', itemId: decision1, baseRev: 1, title: 'Décision reformulée' }),
+      };
+    });
+    expect(r.previous).toMatchObject({ ok: false, error: { code: 'unavailable' } });
+    expect((r.listed as unknown as { id: string }[]).map((i) => i.id).sort()).toEqual([action1, decision1].sort());
+    expect(r.otherObject).toEqual(r.previous);
+    expect(r.decision).toMatchObject({ ok: true, data: { status: 'pending' } });
+    expect((await app.call('proposals.list', { projectId: p1 })).map((p) => p.targetItemId)).toEqual([decision1]);
   });
 });
 
@@ -201,7 +255,7 @@ describe('application par politique (data.apply, RC-01, RC-04)', () => {
     expect(calls.find((c) => c.capability === 'proposals.create')).toMatchObject({ allowed: true, message: expect.stringMatching(/^Accepté, application refusée : TRANSITION_BLOCKED : L’échéance ne peut pas précéder la date de début\./) });
   });
 
-  it('révision de base non remise à l’extension pendant l’exécution : en attente (not_read) ; relue : appliquée (M3-N-3)', async () => {
+  it('révision de base non remise pendant l’exécution : refusée avant le noyau (LN3-1) ; relue : appliquée ; révision de sa propre application : refusée', async () => {
     await install(
       [
         { permission: 'data.write', scope: proj(p1) },
@@ -220,10 +274,11 @@ describe('application par politique (data.apply, RC-01, RC-04)', () => {
       const next = await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 3, title: 'Suite' });
       return { blind, read, next };
     });
-    expect(r.blind).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: 'not_read' } });
+    expect(r.blind).toMatchObject({ ok: false, error: { code: 'unavailable' } });
     expect(r.read).toMatchObject({ ok: true, data: { status: 'accepted' } });
-    expect(r.next).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: 'not_read' } });
+    expect(r.next).toEqual(r.blind);
     expect((await app.call('items.get', { id: action1 })).title).toBe('Relue puis écrite');
+    expect((await app.call('proposals.list', { projectId: p1 })).map((p) => p.payload.title)).toEqual(['Relue puis écrite']);
   });
 
   it('data.apply retiré avant l’appel : en attente ; data.apply sans data.write : refusé, rien de créé', async () => {
@@ -231,15 +286,20 @@ describe('application par politique (data.apply, RC-01, RC-04)', () => {
       [
         { permission: 'data.write', scope: proj(p1) },
         { permission: 'data.apply', scope: proj(p1) },
+        { permission: 'data.read', scope: proj(p1) },
       ],
-      ['data.write', 'data.apply'],
+      ['data.write', 'data.apply', 'data.read'],
     );
     await app.call('extensions.revoke', { id: ID, grantId: r0.extension.grants.find((g) => g.permission === 'data.apply')!.id });
-    const r = await run(async (ctx) => ({ p: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'x' }) }));
+    const readThen = (title: string) => async (ctx: Parameters<FakeHost['program']>[0]) => {
+      await ctx.call('items.get', { id: action1 });
+      return { p: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title }) };
+    };
+    const r = await run(readThen('x'));
     expect(r.p).toMatchObject({ ok: true, data: { status: 'pending' } });
     await app.call('extensions.grant', { id: ID, grant: { permission: 'data.apply', scope: proj(p1) } });
     await app.call('extensions.revoke', { id: ID, grantId: r0.extension.grants.find((g) => g.permission === 'data.write')!.id });
-    const r2 = await run(async (ctx) => ({ p: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'y' }) }));
+    const r2 = await run(readThen('y'));
     expect(r2.p).toMatchObject({ ok: false, error: { code: 'permission' } });
   });
 });
@@ -363,12 +423,57 @@ describe('sortie d’IA relayée et réseau (EC-53, choix réversible sous D-08 
   });
 });
 
+describe('EC-53 à la mise à jour (LN3-2, essai L6a)', () => {
+  it('mise à jour de même clé vers une version qui déclare relayer une IA : accord data.apply retiré, motif tracé ; rien appliqué', async () => {
+    const key = publisherKey();
+    const all = ['data.write', 'data.apply', 'data.read'];
+    const v1 = buildCodeExtension(file('v1.posext'), 'return 1;', { permissions: all, sign: { key, publisher: 'Éditeur' } });
+    const i1 = await app.call('extensions.inspect', { path: v1 });
+    await app.call('extensions.install', { path: v1, checksum: i1.checksum, grants: all.map((permission) => ({ permission, scope: proj(p1) })) });
+    const v2 = buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0', permissions: all, sign: { key, publisher: 'Éditeur' }, mutate: (m) => (m.relaysAiOutput = true) });
+    const i2 = await app.call('extensions.inspect', { path: v2 });
+    expect(i2.findings.find((f) => f.code === 'ai_output_apply_revoked')).toMatchObject({ severity: 'warning' });
+    expect(i2.permissionRequests.find((r) => r.permission === 'data.apply')!.granted).toBe(false);
+    const up = await app.call('extensions.install', { path: v2, checksum: i2.checksum });
+    expect(up.extension.grants.filter((g) => g.revokedAt === null).map((g) => g.permission).sort()).toEqual(['data.read', 'data.write']);
+    expect(up.extension.grants.find((g) => g.permission === 'data.apply')!.revokeReason).toContain('relayer la sortie d’un assistant');
+    const r = await run(async (ctx) => {
+      await ctx.call('items.get', { id: action1 });
+      return { p: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'IA' }) };
+    });
+    expect(r.p).toMatchObject({ ok: true, data: { status: 'pending' } });
+    expect((await app.call('items.get', { id: action1 })).title).toBe('Action 1');
+    expect(app.currentSession!.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'extensions.permission_revoked' AND data LIKE '%relayer la sortie%'")!.n).toBe(1);
+  });
+
+  it('défense en profondeur : accord data.apply posé en base pour une version qui relaie une IA — le courtier n’applique rien', async () => {
+    const all = ['data.write', 'data.apply', 'data.read'];
+    const path = buildCodeExtension(file('ia.posext'), 'return 1;', { permissions: all, mutate: (m) => (m.relaysAiOutput = true) });
+    const i = await app.call('extensions.inspect', { path });
+    const r0 = await app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'data.write', scope: proj(p1) }, { permission: 'data.read', scope: proj(p1) }] });
+    // Accord inséré directement (contournement simulé du refus d'accord) : copie de l'accord data.write.
+    const db = app.currentSession!.db;
+    const w = r0.extension.grants.find((g) => g.permission === 'data.write')!.id;
+    db.run(
+      "INSERT INTO extension_grants (id, extension_id, permission, scope, version, granted_at, granted_by) SELECT 'apply-force', extension_id, 'data.apply', scope, version, granted_at, granted_by FROM extension_grants WHERE id = ?",
+      w,
+    );
+    const r = await run(async (ctx) => {
+      await ctx.call('items.get', { id: action1 });
+      return { p: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'IA' }) };
+    });
+    expect(r.p).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: 'confirmation_required' } });
+    expect((await app.call('items.get', { id: action1 })).title).toBe('Action 1');
+  });
+});
+
 describe('plan de sécurité §4 : révocation pendant l’exécution, épuisement, désactivation', () => {
   it('data.write retiré pendant l’exécution : arrêtée, appels suivants refusés ; désactivation : aucune exécution', async () => {
-    const r0 = await install([{ permission: 'data.write', scope: proj(p1) }]);
+    const r0 = await install([{ permission: 'data.write', scope: proj(p1) }, { permission: 'data.read', scope: proj(p1) }]);
     let release: () => void = () => undefined;
     const out: Reply[] = [];
     host.program = async (ctx) => {
+      await ctx.call('items.get', { id: action1 });
       out.push((await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'avant' })) as Reply);
       await new Promise((res) => (release = () => res(null)));
       out.push((await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'après' })) as Reply);
@@ -376,7 +481,7 @@ describe('plan de sécurité §4 : révocation pendant l’exécution, épuiseme
     };
     const running = app.call('extensions.run', { id: ID });
     while (out.length === 0) await new Promise((res) => setImmediate(res));
-    await app.call('extensions.revoke', { id: ID, grantId: r0.extension.grants[0]!.id });
+    await app.call('extensions.revoke', { id: ID, grantId: r0.extension.grants.find((g) => g.permission === 'data.write')!.id });
     const done = await running;
     release();
     await host.programDone;
