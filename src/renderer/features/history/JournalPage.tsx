@@ -19,6 +19,7 @@ export const ACTION_LABELS: Record<string, string> = {
   deleted: 'Suppression',
   restored: 'Rétablissement',
   accepted: 'Proposition acceptée',
+  policy_applied: 'Proposition appliquée par une politique',
   rejected: 'Proposition rejetée',
   renamed: 'Renommage',
   installed: 'Installation',
@@ -53,6 +54,13 @@ export const ACTION_LABELS: Record<string, string> = {
   secret_set: 'Secret enregistré',
   secret_cleared: 'Secret retiré',
   policy_set: 'Politique d’écriture',
+  // Conservation des enregistrements et transcriptions (demande M-6 (2) ; le détail est dans le résumé).
+  applied: 'Application',
+  applied_auto: 'Application automatique',
+  auto_enabled: 'Application automatique activée',
+  auto_disabled: 'Application automatique désactivée',
+  auto_failed: 'Application automatique non faite',
+  discarded: 'Non conservé',
 };
 
 /** Actions propres à un module (`meetings.agenda_added`) : libellé du module, le détail est dans le résumé. */
