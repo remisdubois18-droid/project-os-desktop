@@ -57,3 +57,19 @@ test('micro refusé sans capture armée, même avec une source audio disponible 
     await app.close();
   }
 });
+
+test('politique de contenu de l’application construite : aucun cadre, aucune source de développement (ADRN8-15)', async () => {
+  const { app, page } = await launch(sandbox());
+  try {
+    await expect(page.getByRole('heading').first()).toBeVisible();
+    const csp = await page.evaluate(() => {
+      const doc = (globalThis as unknown as { document: { querySelector(s: string): { getAttribute(n: string): string | null } | null } }).document;
+      return doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? '';
+    });
+    expect(csp).toContain("frame-src 'none'");
+    expect(csp).toContain("connect-src 'self';");
+    expect(csp).not.toContain('localhost');
+  } finally {
+    await app.close();
+  }
+});
