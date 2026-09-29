@@ -5,7 +5,8 @@
  *
  * Lot X2 : lecture de données (`data.read`). Lot X3, partie 1 (mission 2) : propositions de création (`data.write`,
  * D2-8), lecture d'un fichier choisi dans le dialogue du système (`files.choose`), hôtes réseau déclarés et accordés
- * (`network.hosts`). `ui.panel` et `schedule` restent « prévues, pas encore disponibles » ; toute autre est inconnue. Une permission n'est jamais accordée sans un accord
+ * (`network.hosts`). Lot X3, partie 2 (mission 3) : exécutions planifiées (`schedule`). `ui.panel` reste « prévue, pas
+ * encore disponible » (ADR seulement) ; toute autre est inconnue. Une permission n'est jamais accordée sans un accord
  * explicite enregistré (propriétaire de l'espace en attendant les comptes, R-29).
  */
 
@@ -53,7 +54,14 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
     scoped: false,
   },
   { id: 'ui.panel', label: 'Interface', description: 'Ajouter un panneau, une action de menu ou un encart.', available: false, scoped: false },
-  { id: 'schedule', label: 'Planification', description: 'S’exécuter périodiquement.', available: false, scoped: false },
+  {
+    id: 'schedule',
+    label: 'Planification',
+    description:
+      'S’exécuter à intervalle régulier (au plus une fois tous les quarts d’heure), seulement pendant que l’application est ouverte et sous le compte qui a accordé la planification ; mêmes permissions et mêmes limites qu’une exécution lancée à la main.',
+    available: true,
+    scoped: false,
+  },
 ];
 
 export function permissionDef(id: string): ExtensionPermissionDef | undefined {
@@ -156,6 +164,11 @@ export const MAX_CONCURRENT_RUNS = 4;
 /** Fichier choisi : taille maximale lue, et choix au plus par exécution (chaque choix ouvre un dialogue). */
 export const CHOSEN_FILE_MAX_BYTES = 512 * 1024;
 export const CHOSEN_FILES_PER_RUN = 3;
+/** Planification (mission 3) : intervalle permis, en minutes (un quart d'heure à une semaine). */
+export const SCHEDULE_MIN_MINUTES = 15;
+export const SCHEDULE_MAX_MINUTES = 10_080;
+/** Période de vérification des échéances pendant que l'application est ouverte. */
+export const SCHEDULE_TICK_MS = 30_000;
 /**
  * Attente d'un choix de fichier (M2-N-4) : la durée maximale d'exécution est suspendue pendant que la personne choisit
  * (le calcul du code reste compté) ; le choix a sa propre limite, au-delà de laquelle il est abandonné.
