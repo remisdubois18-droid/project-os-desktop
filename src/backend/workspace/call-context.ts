@@ -25,6 +25,11 @@ export interface ServiceOperation {
   operationId: string;
   accountId: string | null;
   accountName: string;
+  /**
+   * Libellé lisible de la source (ex. « Extension « nom » 1.0.0 », « Connecteur « nom » »), écrit par le module qui
+   * ouvre l'opération, **jamais** par le code d'une extension : repris comme source des propositions créées (P36-11).
+   */
+  label?: string;
 }
 
 /** Rejeu d'une opération captée (réservé au module `sync`) : auteur, heure et identifiants imposés, dans l'ordre. */
@@ -92,11 +97,13 @@ export function currentOperation(frame: CallFrame | undefined = currentCall()): 
 }
 
 /**
- * Exécute `fn` **hors de tout appel** (boucles, minuteries, traces qui n'appartiennent pas à l'opération en cours) : ses
- * écritures sont signalées `outside-call`, sous le compte actif du poste (revue P31-3, P31-4).
+ * Exécute `fn` **hors de l'opération en cours** (boucles, minuteries, traces qui n'appartiennent pas à l'opération) :
+ * ses écritures sont signalées `outside-call`, sous le compte actif du poste (revue P31-3, P31-4). Une **opération de
+ * service** en cours est gardée : ses écritures restent soumises à la décision d'accès (revue de levée LP31-2).
  */
 export function runOutsideCall<T>(fn: () => T): T {
-  return storage.exit(fn);
+  const service = storage.getStore()?.service ?? null;
+  return service ? storage.run({ method: '', depth: 0, operation: null, service, phase: 'handler' }, fn) : storage.exit(fn);
 }
 
 /** Exécute `fn` dans le contexte `frame` (propagé à travers les attentes). */

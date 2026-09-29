@@ -166,33 +166,44 @@ describe('déclarations de réplication (P3-1)', () => {
   });
 });
 
+/** Accès interdits à tout module (ports réservés, contexte d'appel ; revue P31-9, levée LP31-8). */
+const FORBIDDEN_IN_MODULES: readonly RegExp[] = [
+  /\.dispatcher\b/,
+  /\[\s*['"`]dispatcher['"`]\s*\]/,
+  /\{[^}]*\bdispatcher\b[^}]*\}\s*=/,
+  /\.microphone\b/,
+  /\[\s*['"`]microphone['"`]\s*\]/,
+  /\{[^}]*\bmicrophone\b[^}]*\}\s*=/,
+  /\b(captureHook|writeAuthorizer)\b/,
+  /\b(runInCall|runOutsideCall|currentCall|currentOperation|runAsServiceOperation)\b/,
+  /\b(setCapturePolicy|setOperationEnd|registerHandlers)\b/,
+  // Import de valeurs depuis le contexte d'appel (seuls les types sont permis, dans `types.ts`).
+  /^import\s+(?!type\b)[^;]*from\s+['"][./]*workspace\/call-context['"]/m,
+];
+
 describe('ports réservés : aucun accès direct depuis un module', () => {
   it('aucun module n’utilise app.dispatcher, app.microphone, le contexte d’appel, ni n’installe crochet ou décision sur la session', () => {
-    const forbidden = [
-      /\.dispatcher\b/,
-      /\[\s*['"`]dispatcher['"`]\s*\]/,
-      /\.microphone\b/,
-      /\[\s*['"`]microphone['"`]\s*\]/,
-      /\.captureHook\s*=/,
-      /\[\s*['"`]captureHook['"`]\s*\]/,
-      /\.writeAuthorizer\s*=/,
-      /\[\s*['"`]writeAuthorizer['"`]\s*\]/,
-      /\b(runInCall|runOutsideCall|currentCall|currentOperation|runAsServiceOperation)\b/,
-      /\b(setCapturePolicy|setOperationEnd)\b/,
-      // Import de valeurs depuis le contexte d'appel (seuls les types sont permis, dans `types.ts`).
-      /^import\s+(?!type\b)[^;]*from\s+['"][./]*workspace\/call-context['"]/m,
-    ];
     const offenders: string[] = [];
     for (const file of walk(join(__dirname, '../../src/backend/modules'))) {
       const code = readFileSync(file, 'utf8');
-      for (const re of forbidden) if (re.test(code)) offenders.push(`${file}: ${re}`);
+      for (const re of FORBIDDEN_IN_MODULES) if (re.test(code)) offenders.push(`${file}: ${re}`);
     }
     expect(offenders).toEqual([]);
   });
 
-  it('le test statique voit les contournements connus (mutation M11 de la revue P31)', () => {
-    const samples = ["ctx.app['dispatcher'].replay(x)", 'import { runInCall } from "../../workspace/call-context";', 's["writeAuthorizer"] = f'];
-    const forbidden = [/\[\s*['"`]dispatcher['"`]\s*\]/, /\b(runInCall)\b/, /\[\s*['"`]writeAuthorizer['"`]\s*\]/];
-    samples.forEach((code, i) => expect(forbidden[i]!.test(code), code).toBe(true));
+  it('la liste réellement appliquée voit les contournements connus (M11 de la revue P31, N22 et P31-9 de la levée)', () => {
+    const samples = [
+      "ctx.app['dispatcher'].replay(x)",
+      'const { dispatcher } = ctx.app;',
+      'const { microphone, dispatcher: d } = ctx.app;',
+      'import { runInCall } from "../../workspace/call-context";',
+      's["writeAuthorizer"] = f',
+      'Object.assign(session, { writeAuthorizer: f })',
+      'Object.assign(session, { captureHook: h })',
+      "ctx.app.registerHandlers({ 'items.create': h }, { override: true })",
+    ];
+    for (const code of samples) expect(FORBIDDEN_IN_MODULES.some((re) => re.test(code)), code).toBe(true);
+    // Les commentaires qui nomment le dispatcher restent permis.
+    expect(FORBIDDEN_IN_MODULES.some((re) => re.test('// Appels imbriqués par le dispatcher (contrôles compris)'))).toBe(false);
   });
 });

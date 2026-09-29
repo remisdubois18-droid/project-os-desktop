@@ -11,6 +11,11 @@ const ODF_FLOW = 'tests/integration/formats-odf.test.ts';
 const DOTX_FLOW = 'tests/integration/formats-dotx.test.ts';
 const SHEET_FLOW = 'tests/integration/formats-classeurs.test.ts';
 const SLIDES_FLOW = 'tests/integration/formats-presentations.test.ts';
+/** Mission 3 de L : documents ODF à plat. */
+const FLAT_BENCH = 'tests/unit/formats-plat.test.ts';
+const FLAT_FLOW = 'tests/integration/formats-plat.test.ts';
+/** Mission 3 de L : variantes avec macros (banc commun `BENCH`, corpus `note.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm`). */
+const MACRO_FLOW = 'tests/integration/formats-macros.test.ts';
 
 const PREVIEW_LIMIT = 'Aperçu : texte des paragraphes du corps (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).';
 const OPENING = 'Ouverture réelle dans Word et LibreOffice non vérifiée (recette Windows).';
@@ -34,11 +39,23 @@ const XLSX_OUTSIDE =
 /** Limites connues des métadonnées identifiantes (revue du moment C de la relance 3, R3-L-2 et R3-L-3 ; préexistantes). */
 const METADATA_LIMITS = [
   'Métadonnées : paquets OOXML, parties XML au sens de leur type déclaré (`[Content_Types].xml`, noms sans casse) ; paquets ODF, seules les parties dont le nom finit par `.xml` sont lues (ex. `manifest.rdf` n’est ni lu ni signalé).',
-  'Lecture bornée pour tous les formats : dès la lecture du paquet, une partie de plus de 2 000 000 de nœuds XML (éléments, attributs, textes, commentaires) ou un fichier de plus de 4 000 000 au total est refusé ; une partie imbriquée sur plus de 256 niveaux est refusée ; une partie ODF de plus de 20 000 000 de caractères de texte (espaces `text:s` lus sur 1 000 caractères au plus, valeur non numérique comptée 1 000) est refusée ; aperçu et génération arrêtés et refusés dès que le texte réellement produit (texte répété des lignes de liste et valeurs insérées comprises) dépasse 50 000 000 de caractères, ou compte plus de 4 000 000 de nœuds XML ; un paragraphe de plus de 2 000 000 de caractères est refusé.',
+  'Lecture bornée pour tous les formats : dès la lecture du paquet, une partie de plus de 2 000 000 de nœuds XML (éléments, attributs, textes, commentaires) ou un fichier de plus de 4 000 000 au total est refusé ; une partie imbriquée sur plus de 256 niveaux est refusée ; une partie ODF de plus de 20 000 000 de caractères de texte (espaces `text:s` lus sur 1 000 caractères au plus, valeur non numérique comptée 1 000) est refusée ; aperçu et génération refusés, avant la construction du document (plan du rendu), puis pendant le rendu, dès que le texte réellement produit (texte répété des lignes de liste et valeurs insérées comprises) dépasse 50 000 000 de caractères, ou compte plus de 4 000 000 de nœuds XML ; un paragraphe de plus de 2 000 000 de caractères est refusé. Les parties binaires (images, médias) sont comptées aussi : environ 2 000 nœuds par Mo de données ordinaires.',
   'Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.',
 ];
 
-function wordProcessing(format: string, flow: string, generated: string, limits: string[], managed = false, what = 'paragraphes'): FormatDeclaration {
+/** Documents ODF à plat (mission 3) : un seul fichier XML, même moteur que les paquets ODF. */
+const FLAT_LIMITS = [
+  'Document ODF à plat : un seul fichier XML (`office:document`) lu par le moteur ODF des paquets (aucun second moteur) ; le document produit est lui aussi à plat ; macros (`office:scripts`), objets et images incorporés (base64) signalés comme dans un paquet, jamais exécutés.',
+  'Taille maximale du fichier et budget de nœuds XML identiques à ceux d’un paquet ; les images incorporées (base64) sont comptées comme texte.',
+];
+
+/** Variantes avec macros (mission 3) : traitement natif par l'adaptateur de la variante sans macros. */
+const MACRO_LIMITS = [
+  'Variante avec macros traitée nativement, sans conversion, par le même adaptateur que la variante sans macros : les macros (projet VBA, feuilles de macros Excel 4.0, contrôles) ne sont jamais exécutées ni interprétées ; elles sont signalées à l’inspection et l’import exige une confirmation explicite (EC-31).',
+  'Le document produit garde la variante avec macros (.docm, .xlsm, .pptm ; un modèle .dotm, .xltm, .potm produit le document correspondant) et les macros du modèle à l’identique, pour ne retirer aucune fonction à l’utilisateur (ADR de la fiche L, choix réversible de la coordination au moment C).',
+];
+
+function wordProcessing(format: string, flow: string, generated: string, limits: string[], managed = false, what = 'paragraphes', bench = BENCH): FormatDeclaration {
   return {
     format,
     module: 'documents',
@@ -46,17 +63,17 @@ function wordProcessing(format: string, flow: string, generated: string, limits:
       import: {
         state: 'covered',
         fidelity: 3,
-        proofs: [BENCH, flow],
+        proofs: [bench, flow],
         detail: `modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture${managed ? ' ; document géré (import, nouvelle version, recherche du texte)' : ''}`,
       },
-      preview: { state: 'covered', fidelity: 1, proofs: [BENCH, flow], detail: `texte des ${what} du rendu (données d’exemple ou du projet)` },
+      preview: { state: 'covered', fidelity: 1, proofs: [bench, flow], detail: `texte des ${what} du rendu (données d’exemple ou du projet)` },
       generate: {
         state: 'covered',
         fidelity: 3,
-        proofs: [BENCH, flow],
+        proofs: [bench, flow],
         detail: `emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit ${generated}`,
       },
-      export: { state: 'covered', fidelity: 3, proofs: [BENCH, flow], detail: 'copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées)' },
+      export: { state: 'covered', fidelity: 3, proofs: [bench, flow], detail: 'copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées)' },
     },
     limits,
   };
@@ -108,4 +125,12 @@ export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
     ...METADATA_LIMITS,
     SLIDES_OPENING,
   ], false, 'diapositives'),
+  // Mission 3 : variantes avec macros.
+  wordProcessing('docm', MACRO_FLOW, 'un document .docm (un modèle .dotm produit un document .docm)', [PREVIEW_LIMIT, ...MACRO_LIMITS, OOXML_ACTIVE, ...METADATA_LIMITS, OPENING], false, 'paragraphes'),
+  wordProcessing('xlsm', MACRO_FLOW, 'un classeur .xlsm (un modèle .xltm produit un classeur .xlsm)', [SHEET_PREVIEW, ...MACRO_LIMITS, ...SHEET_LIMITS, XLSX_OUTSIDE, OOXML_ACTIVE, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules'),
+  wordProcessing('pptm', MACRO_FLOW, 'une présentation .pptm (un modèle .potm produit une présentation .pptm)', [SLIDES_PREVIEW, ...MACRO_LIMITS, 'Pas de relecture des valeurs dans une présentation modifiée : les divergences sont dites indisponibles (le texte reste cherchable).', OOXML_ACTIVE, ...METADATA_LIMITS, SLIDES_OPENING], false, 'diapositives'),
+  // Mission 3 : documents ODF à plat.
+  wordProcessing('fodt', FLAT_FLOW, 'un document .fodt (à plat)', [PREVIEW_LIMIT, ...FLAT_LIMITS, 'Emplacements générés repérés par des signets ODF (`pos:…`) : leur conservation après modification dans LibreOffice reste à vérifier en recette.', ...METADATA_LIMITS, OPENING], true, 'paragraphes', FLAT_BENCH),
+  wordProcessing('fods', FLAT_FLOW, 'un classeur .fods (à plat)', [SHEET_PREVIEW, ...FLAT_LIMITS, ...SHEET_LIMITS, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules', FLAT_BENCH),
+  wordProcessing('fodp', FLAT_FLOW, 'une présentation .fodp (à plat)', [SLIDES_PREVIEW, ...FLAT_LIMITS, 'Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées.', ...METADATA_LIMITS, SLIDES_OPENING], false, 'diapositives', FLAT_BENCH),
 ];
