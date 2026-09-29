@@ -12,7 +12,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import type { ProjectContext } from '../types';
 
-function ProposalCard({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onDone: () => void }) {
+export function ProposalCard({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onDone: () => void }) {
   const [error, setError] = useState<ApiError | null>(null);
   const type = ctx.method.definition.objectTypes.find((t) => t.key === p.targetTypeKey);
   const fields = Object.entries(p.payload.fields).filter(([, v]) => v !== null && v !== '');

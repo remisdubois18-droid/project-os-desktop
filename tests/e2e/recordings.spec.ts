@@ -8,7 +8,7 @@
  * l'extraction d'actions sont prouvés par `tests/integration/recordings.test.ts` (coffre de test).
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
@@ -144,3 +144,61 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     await server.close();
   }
 });
+
+test('capture du micro depuis l’écran de la réunion (source audio simulée) : accord, démarrage, pause, arrêt, fichier WebM', async () => {
+  const s = sandbox();
+  const wsDir = join(s.workspaces, 'Espace capture');
+  const { app, page } = await launch(s, { fakeMedia: true });
+  try {
+    await page.getByLabel('Nom de l’espace').fill('Espace capture');
+    await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace capture');
+    const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
+    const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de pilotage', date: '2026-10-01' });
+    await api(page, 'recordings.setNotice', { notice: { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Camille Test', other: '' } });
+    // Sans accord : le micro n'est jamais armé, le bouton est inactif.
+    await page.getByRole('button', { name: 'Projets', exact: true }).click();
+    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await page.getByRole('tab', { name: 'Réunions', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 Comité de pilotage/ }).click();
+    const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
+    await expect(panel).toContainText('Aucun accord d’enregistrement en vigueur');
+    await expect(panel.getByRole('button', { name: 'Démarrer l’enregistrement' })).toBeDisabled();
+    await api(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'granted', participantsInformed: true });
+    await expect(panel).toContainText('Enregistrement accordé le');
+    // Démarrage : indicateur visible, morceaux écrits.
+    await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
+    const live = panel.locator('[data-capture]');
+    await expect(live).toHaveAttribute('data-capture', 'en-cours');
+    await expect(live).toContainText('● Enregistrement en cours');
+    await expect.poll(async () => (await api<{ bytes: number }[]>(page, 'recordings.captures', { meetingId: meeting.id }))[0]?.bytes ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);
+    await shot(page, 'm05-capture');
+    await panel.getByRole('button', { name: 'Pause' }).click();
+    await expect(live).toHaveAttribute('data-capture', 'pause');
+    await panel.getByRole('button', { name: 'Reprendre' }).click();
+    await expect(live).toHaveAttribute('data-capture', 'en-cours');
+    await page.waitForTimeout(1500);
+    await panel.getByRole('button', { name: 'Arrêter et conserver' }).click();
+    await expect(panel.locator('[data-capture]')).toHaveCount(0);
+    const card = panel.locator('[data-recording^="capture-"]');
+    await expect(card).toBeVisible();
+    const recs = await api<{ id: string; size: number; mimeType: string; fileName: string }[]>(page, 'recordings.list', { meetingId: meeting.id });
+    expect(recs).toHaveLength(1);
+    expect(recs[0]!.mimeType).toBe('audio/webm');
+    const dir = join(wsDir, 'files', 'recordings', meeting.id);
+    const files = readdirSync(dir);
+    expect(files.filter((f) => f.endsWith('.webm'))).toHaveLength(1);
+    expect(files.some((f) => f.endsWith('.project-os-partial'))).toBe(false);
+    const bytes = readFileSync(join(dir, files.find((f) => f.endsWith('.webm'))!));
+    expect(bytes.length).toBe(recs[0]!.size);
+    expect([...bytes.subarray(0, 4)]).toEqual([0x1a, 0x45, 0xdf, 0xa3]); // en-tête EBML (WebM)
+    const caps = await api<{ status: string; seconds: number }[]>(page, 'recordings.captures', { meetingId: meeting.id });
+    expect(caps[0]).toMatchObject({ status: 'finished' });
+    await shot(page, 'm06-capture-terminee');
+  } finally {
+    await app.close();
+  }
+});
+

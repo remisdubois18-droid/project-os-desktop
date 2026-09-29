@@ -39,6 +39,18 @@ export const RECORDING_AUDIO_TYPES: Record<string, string> = {
   '.flac': 'audio/flac',
 };
 
+/**
+ * Capture du micro (mission 3, point 1 ; pré-câblage P3-3) : bornes techniques affichées (pas une règle de
+ * conservation) — taille d'un morceau reçu, taille totale (celle d'un import), durée active maximale.
+ */
+export const CAPTURE_CHUNK_MAX_BYTES = 1024 * 1024;
+export const CAPTURE_MAX_SECONDS = 4 * 60 * 60;
+/** Types produits par l'enregistreur du navigateur, acceptés pour une capture. */
+export const CAPTURE_MIME_TYPES = ['audio/webm', 'audio/ogg'] as const;
+export type CaptureMimeType = (typeof CAPTURE_MIME_TYPES)[number];
+export const CAPTURE_STATUSES = ['active', 'paused', 'finished', 'aborted', 'interrupted', 'discarded', 'recovered'] as const;
+export type CaptureStatus = (typeof CAPTURE_STATUSES)[number];
+
 export const RETENTION_KINDS = ['audio', 'transcript'] as const;
 export type RetentionKind = (typeof RETENTION_KINDS)[number];
 
@@ -89,6 +101,12 @@ export const recordingsParams = {
     days: z.number().int().min(1).max(RETENTION_MAX_DAYS).nullable(),
     justification: text(2000).optional(),
   }),
+  /**
+   * Application automatique de la règle (R-31, mission 3) : **désactivée par défaut**, activée seulement par le
+   * responsable, avec l'empreinte de l'aperçu courant (il a vu ce qui sera supprimé) ; ensuite appliquée et tracée à
+   * chaque ouverture de l'espace. Changer la règle la désactive. `enabled: false` la désactive.
+   */
+  'recordings.setAutoRetention': z.strictObject({ kind: z.enum(RETENTION_KINDS), enabled: z.boolean(), fingerprint: z.string().min(1).max(128).optional() }),
   /** Ce que l'application de la règle supprimerait maintenant (aucune écriture) ; empreinte à rendre à `applyRetention`. */
   'recordings.previewRetention': z.strictObject({ kind: z.enum(RETENTION_KINDS) }),
   /** Application explicite de la règle (empreinte de l'aperçu montré), tracée. */
@@ -134,6 +152,31 @@ export const recordingsParams = {
    * inconnu ou d'une autre réunion est refusé. Lecture, portée projet (cible par `transcriptId`).
    */
   'recordings.sendAllowed': z.strictObject({ transcriptId: idSchema, consentId: idSchema }),
+  /**
+   * Capture du micro (R-31 ; D3-6) : démarrage seulement avec l'accord d'enregistrement en vigueur ; arme le micro pour
+   * cette capture (renouvelé à chaque morceau) ; fichier écrit en flux, synchronisé morceau par morceau.
+   */
+  'recordings.startCapture': z.strictObject({ meetingId: idSchema, mimeType: z.enum(CAPTURE_MIME_TYPES) }),
+  /** Morceau suivant (ordre strict `seq`, octets bruts, au plus `CAPTURE_CHUNK_MAX_BYTES`) ; accord relu à chaque morceau. */
+  'recordings.appendCapture': z.strictObject({
+    captureId: idSchema,
+    seq: z.number().int().min(0).max(10_000_000),
+    chunk: z.instanceof(Uint8Array).refine((b) => b.byteLength > 0 && b.byteLength <= CAPTURE_CHUNK_MAX_BYTES, 'Morceau vide ou trop grand.'),
+  }),
+  /** Pause (micro désarmé) et reprise (accord relu, micro réarmé). */
+  'recordings.pauseCapture': z.strictObject({ captureId: idSchema }),
+  'recordings.resumeCapture': z.strictObject({ captureId: idSchema }),
+  /** Arrêt : fichier publié (jamais remplacé), enregistrement créé si l'accord de départ est toujours en vigueur. */
+  'recordings.stopCapture': z.strictObject({ captureId: idSchema }),
+  /** Abandon : fichier partiel retiré, rien d'enregistré. */
+  'recordings.abortCapture': z.strictObject({ captureId: idSchema }),
+  /** Captures d'une réunion (en cours, interrompues, terminées). */
+  'recordings.captures': z.strictObject({ meetingId: idSchema }),
+  /**
+   * Capture interrompue (arrêt brutal, fermeture) : `keep` publie ce qui a été synchronisé comme enregistrement partiel
+   * (accord de départ toujours en vigueur), sinon le fichier partiel est supprimé.
+   */
+  'recordings.recoverCapture': z.strictObject({ captureId: idSchema, keep: z.boolean() }),
   /** Aperçu de l'extraction d'actions par l'assistant (données envoyées) et extractions déjà faites pour cette version. */
   'recordings.previewExtraction': z.strictObject(extractionInput),
   /** Extraction confirmée : propositions du noyau (source : la réunion). `confirmRepeat` si déjà faite pour cette version. */
@@ -149,6 +192,10 @@ export interface RetentionRule {
   justification: string | null;
   setBy: string | null;
   setAt: string | null;
+  /** Application automatique à l'ouverture de l'espace : `null` = désactivée (défaut). */
+  auto: { enabledBy: string; enabledAt: string } | null;
+  /** Dernière application automatique. */
+  lastAutoRun: { at: string; deleted: number } | null;
 }
 
 export interface RecordingSettings {
@@ -217,6 +264,8 @@ export interface MeetingRecordingState {
   recordingConsent: RecordingConsent | null;
   consents: RecordingConsent[];
   recordings: RecordingSummary[];
+  /** Captures du micro de la réunion (en cours, interrompues, terminées). */
+  captures: CaptureSummary[];
 }
 
 /**
@@ -254,6 +303,26 @@ export interface ExtractionPreview {
   recordingConsent: RecordingConsentState;
 }
 
+export interface CaptureSummary {
+  id: string;
+  meetingId: string;
+  status: CaptureStatus;
+  mimeType: CaptureMimeType;
+  bytes: number;
+  chunks: number;
+  /** Durée active (hors pauses), en secondes. */
+  seconds: number;
+  startedAt: string;
+  startedBy: string;
+  endedAt: string | null;
+  recordingId: string | null;
+  note: string | null;
+}
+
+export interface CaptureStarted extends CaptureSummary {
+  limits: { chunkMaxBytes: number; maxBytes: number; maxSeconds: number; armMs: number };
+}
+
 export interface RetentionPreview {
   kind: RetentionKind;
   rule: RetentionRule;
@@ -282,6 +351,7 @@ export interface RecordingsResults {
   'recordings.settings': RecordingSettings;
   'recordings.setNotice': RecordingSettings;
   'recordings.setRetention': RecordingSettings;
+  'recordings.setAutoRetention': RecordingSettings;
   'recordings.previewRetention': RetentionPreview;
   'recordings.applyRetention': RetentionRun;
   'recordings.meeting': MeetingRecordingState;
@@ -291,6 +361,14 @@ export interface RecordingsResults {
   'recordings.previewSend': SendPreview;
   'recordings.transcribe': TranscriptDetail;
   'recordings.redeemSendConsent': RedeemedSend;
+  'recordings.startCapture': CaptureStarted;
+  'recordings.appendCapture': CaptureSummary;
+  'recordings.pauseCapture': CaptureSummary;
+  'recordings.resumeCapture': CaptureSummary;
+  'recordings.stopCapture': RecordingSummary;
+  'recordings.abortCapture': CaptureSummary;
+  'recordings.captures': CaptureSummary[];
+  'recordings.recoverCapture': CaptureSummary;
   'recordings.sendAllowed': { allowed: boolean; reason: string | null };
   'recordings.transcript': TranscriptDetail;
   'recordings.previewExtraction': ExtractionPreview;

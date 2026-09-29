@@ -1,0 +1,233 @@
+/**
+ * Panneau « Enregistrement » dans l'écran de la réunion (mission 3, points 1 et 2 ; pré-câblage P3-3, D3-6) : état de
+ * l'accord d'enregistrement ; capture du micro armée par le module (le micro n'est accordé qu'entre le démarrage et
+ * l'arrêt ou la pause) ; indicateur visible pendant la capture ; pause, reprise, arrêt, abandon ; morceaux d'une seconde
+ * envoyés dans l'ordre et écrits en flux ; capture interrompue à reprendre ou supprimer ; enregistrements de la réunion
+ * (transcription et extraction avec leurs accords, comme dans la section « Enregistrements »).
+ */
+import { useEffect, useRef, useState } from 'react';
+import type { CaptureMimeType, CaptureSummary } from '../../../core/contracts/api/recordings';
+import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Badge, Button, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
+import type { MeetingPanelContext } from '../types';
+import { RecordingCard } from './RecordingsPage';
+
+const CHUNK_MAX = 1024 * 1024;
+
+/** Type d'enregistrement pris en charge par le navigateur (Chromium : WebM/Opus). */
+function recorderType(): { recorder: string; mime: CaptureMimeType } | null {
+  if (typeof MediaRecorder === 'undefined') return null;
+  if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) return { recorder: 'audio/webm;codecs=opus', mime: 'audio/webm' };
+  if (MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')) return { recorder: 'audio/ogg;codecs=opus', mime: 'audio/ogg' };
+  return null;
+}
+
+interface Live {
+  captureId: string;
+  recorder: MediaRecorder;
+  stream: MediaStream;
+  seq: number;
+  chain: Promise<void>;
+  paused: boolean;
+}
+
+const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+export function MeetingRecordingPanel({ ctx }: { ctx: MeetingPanelContext }) {
+  const { meetingId } = ctx;
+  const state = useQuery(() => call('recordings.meeting', { meetingId }), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
+  const live = useRef<Live | null>(null);
+  const [running, setRunning] = useState<{ paused: boolean; bytes: number; startedMs: number; activeMs: number } | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+
+  useEffect(() => {
+    if (!running || running.paused) return;
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [running]);
+  // Écran quitté pendant une capture : le micro est libéré ; la capture reste « en cours » côté espace (à terminer).
+  useEffect(() => () => live.current?.stream.getTracks().forEach((t) => t.stop()), []);
+
+  const act = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+      state.reload();
+    }
+  };
+
+  const release = (l: Live) => l.stream.getTracks().forEach((t) => t.stop());
+
+  const send = (l: Live, blob: Blob) => {
+    l.chain = l.chain.then(async () => {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      for (let i = 0; i < bytes.length; i += CHUNK_MAX) {
+        const r = await call('recordings.appendCapture', { captureId: l.captureId, seq: l.seq, chunk: bytes.slice(i, i + CHUNK_MAX) });
+        l.seq++;
+        setRunning((x) => (x ? { ...x, bytes: r.bytes } : x));
+      }
+    });
+    l.chain.catch((e: unknown) => {
+      // Refus (accord retiré, durée atteinte…) : le micro est libéré, la cause affichée.
+      setError(toApiError(e));
+      if (l.recorder.state !== 'inactive') l.recorder.stop();
+      release(l);
+      live.current = null;
+      setRunning(null);
+      state.reload();
+    });
+  };
+
+  const start = () =>
+    act(async () => {
+      const type = recorderType();
+      if (!type) throw new Error('Ce poste ne sait pas enregistrer l’audio (WebM ou Ogg Opus).');
+      const started = await call('recordings.startCapture', { meetingId, mimeType: type.mime });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      } catch (e) {
+        await call('recordings.abortCapture', { captureId: started.id });
+        throw new Error(`Micro indisponible ou refusé : ${e instanceof Error ? e.message : String(e)}`);
+      }
+      const recorder = new MediaRecorder(stream, { mimeType: type.recorder });
+      const l: Live = { captureId: started.id, recorder, stream, seq: 0, chain: Promise.resolve(), paused: false };
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) send(l, e.data);
+      };
+      live.current = l;
+      recorder.start(1000);
+      const t = Date.now();
+      setNow(t);
+      setRunning({ paused: false, bytes: 0, startedMs: t, activeMs: 0 });
+    });
+
+  const pause = () =>
+    act(async () => {
+      const l = live.current!;
+      l.recorder.pause();
+      l.stream.getTracks().forEach((t) => (t.enabled = false));
+      await l.chain;
+      await call('recordings.pauseCapture', { captureId: l.captureId });
+      setRunning((x) => (x ? { ...x, paused: true, activeMs: x.activeMs + (Date.now() - x.startedMs) } : x));
+    });
+
+  const resume = () =>
+    act(async () => {
+      const l = live.current!;
+      await call('recordings.resumeCapture', { captureId: l.captureId });
+      l.stream.getTracks().forEach((t) => (t.enabled = true));
+      l.recorder.resume();
+      const t = Date.now();
+      setNow(t);
+      setRunning((x) => (x ? { ...x, paused: false, startedMs: t } : x));
+    });
+
+  const finish = (keep: boolean) =>
+    act(async () => {
+      const l = live.current!;
+      const stopped = new Promise<void>((resolve) => (l.recorder.onstop = () => resolve()));
+      if (l.recorder.state !== 'inactive') l.recorder.stop();
+      await stopped;
+      release(l);
+      live.current = null;
+      setRunning(null);
+      await l.chain.catch(() => undefined);
+      if (keep) await call('recordings.stopCapture', { captureId: l.captureId });
+      else await call('recordings.abortCapture', { captureId: l.captureId });
+    });
+
+  if (!state.data) return state.error ? <ErrorBanner error={state.error} /> : <Spinner />;
+  const s = state.data;
+  const orphans = s.captures.filter((c) => (c.status === 'active' || c.status === 'paused') && c.id !== live.current?.captureId);
+  const interrupted = s.captures.filter((c) => c.status === 'interrupted');
+  const seconds = running ? Math.round((running.activeMs + (running.paused ? 0 : now - running.startedMs)) / 1000) : 0;
+  const canStart = !!s.recordingConsent && ctx.editable && !running && !busy;
+
+  return (
+    <section className="card recordings-meeting-panel" aria-label="Enregistrement de la réunion" data-recording-panel={meetingId}>
+      <h3>Enregistrement</h3>
+      <ErrorBanner error={error} />
+      <p className="small">
+        {s.recordingConsent ? (
+          <Badge tone="success">Enregistrement accordé le {formatDateTime(s.recordingConsent.at)} par {s.recordingConsent.by}</Badge>
+        ) : (
+          <>
+            <Badge tone="neutral">Aucun accord d’enregistrement en vigueur</Badge> L’accord se donne après la notice aux participants, dans la section
+            « Enregistrements ».
+          </>
+        )}
+      </p>
+      {running ? (
+        <div className={running.paused ? 'recordings-live recordings-live-paused' : 'recordings-live'} role="status" aria-live="polite" data-capture={running.paused ? 'pause' : 'en-cours'}>
+          <strong>{running.paused ? '❚❚ Capture en pause (micro coupé)' : '● Enregistrement en cours'}</strong> — {clock(seconds)} — {Math.ceil(running.bytes / 1024)} Ko écrits
+          <div className="recordings-actions">
+            {running.paused ? (
+              <Button size="sm" disabled={busy} onClick={resume}>
+                Reprendre
+              </Button>
+            ) : (
+              <Button size="sm" disabled={busy} onClick={pause}>
+                Pause
+              </Button>
+            )}
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => finish(true)}>
+              Arrêter et conserver
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => finish(false)}>
+              Abandonner
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="recordings-actions">
+          <Button variant="primary" disabled={!canStart} onClick={start}>
+            Démarrer l’enregistrement
+          </Button>
+          <span className="small muted">Le micro n’est ouvert qu’entre le démarrage et l’arrêt ; rien n’est envoyé hors du poste.</span>
+        </div>
+      )}
+      {orphans.map((c: CaptureSummary) => (
+        <div key={c.id} className="banner banner-warning" data-capture-orphan={c.id}>
+          Capture démarrée le {formatDateTime(c.startedAt)} restée ouverte ({Math.ceil(c.bytes / 1024)} Ko).
+          <div className="recordings-actions">
+            <Button size="sm" disabled={busy} onClick={() => act(async () => void (await call('recordings.stopCapture', { captureId: c.id })))}>
+              Terminer et conserver
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(async () => void (await call('recordings.abortCapture', { captureId: c.id })))}>
+              Abandonner
+            </Button>
+          </div>
+        </div>
+      ))}
+      {interrupted.map((c) => (
+        <div key={c.id} className="banner banner-warning" data-capture-interrupted={c.id}>
+          Capture interrompue le {formatDateTime(c.startedAt)} : {Math.ceil(c.bytes / 1024)} Ko déjà écrits sur le disque.
+          <div className="recordings-actions">
+            <Button size="sm" disabled={busy} onClick={() => act(async () => void (await call('recordings.recoverCapture', { captureId: c.id, keep: true })))}>
+              Conserver la partie enregistrée
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(async () => void (await call('recordings.recoverCapture', { captureId: c.id, keep: false })))}>
+              Supprimer
+            </Button>
+          </div>
+        </div>
+      ))}
+      {s.recordings.length > 0 && (
+        <ul className="recordings-list">
+          {s.recordings.map((r) => (
+            <RecordingCard key={r.id} rec={r} onChanged={() => state.reload()} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
