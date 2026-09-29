@@ -1,6 +1,6 @@
 # Registre des décisions
 
-Mis à jour le 2026-09-27 (22:1xZ) par la coordination, après vos décisions du soir (rapports `reponses/REP-20260927-2150-*`, `-2200-R-03`, `-2203-R-02`, `-2203-R-03`, `-2206-*`), puis le 2026-09-28 (vers 06:30Z) après vos réponses du matin (rapports `reponses/REP-20260928-0615-*`), puis le 2026-09-28 (vers 09:4xZ) après vos réponses à R-22, R-24, R-25 et R-31 (rapports `reponses/REP-20260928-0934-*`). Protocole, boîte de questions et historique des réponses :
+Mis à jour le 2026-09-27 (22:1xZ) par la coordination, après vos décisions du soir (rapports `reponses/REP-20260927-2150-*`, `-2200-R-03`, `-2203-R-02`, `-2203-R-03`, `-2206-*`), puis le 2026-09-28 (vers 06:30Z) après vos réponses du matin (rapports `reponses/REP-20260928-0615-*`), puis le 2026-09-28 (vers 09:4xZ) après vos réponses à R-22, R-24, R-25 et R-31 (rapports `reponses/REP-20260928-0934-*`), puis le 2026-09-29 (vers 07:3xZ) après votre décision de clôture des missions 2 de K, L, M, N (R-32, rapport `reponses/REP-20260929-0725-R-32.md`). Protocole, boîte de questions et historique des réponses :
 `docs/coordination/README.md`, `QUESTIONS.md`, `reponses/`. **Aucune recommandation ci-dessous n'est une décision** : l'état d'un
 sujet ne devient « confirmé » que sur votre réponse explicite. États : **proposé** (recommandation en attente de
 votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant que vous n'avez pas répondu).
@@ -410,6 +410,27 @@ reste ouverte**.
   M2R2-M-3, M2R3-M-4) : règle uniforme : si l'audio ou la transcription envoyés sont supprimés par la conservation
   avant la réception du résultat, l'envoi s'arrête (parties restantes) et le résultat n'est pas conservé ; la trace dit
   « reçu après l'arrêt de l'envoi : non conservé » et en donne la cause (retrait, refus ou suppression).
+
+## Décision du propriétaire du 2026-09-29 — confirmée
+
+Message relayé dans la session de coordination (heure exacte non disponible ; ID du rapport approximatif). Rapport
+complet : `reponses/REP-20260929-0725-R-32.md`. Aucune fonction nouvelle n'est livrée par cette consignation.
+
+### R-32 — Clôture des missions 2 des chantiers K, L, M et N — **confirmé** (périmètre des missions seulement)
+- **Confirmé** : les missions 2 de K (UC-42 point de synchronisation, UC-36 précisions), L (FMT-3 : classeurs et
+  présentations comme modèles, contenu actif, lecture bornée en partie), M (UC-30 et UC-31 selon R-31 : import d'un
+  audio, accords, transcription externe, conservation) et N (UC-38, lot X3 partie 1) sont **closes le 2026-09-29**,
+  conformément aux avis favorables des revues et aux travaux intégrés (dernier assemblage `7b75228`).
+- **Portée, texte du propriétaire** : « Cette validation concerne uniquement le périmètre de ces missions. Elle ne
+  vaut ni validation finale des chantiers, ni validation des 42 cas d'usage, ni autorisation de diffuser Project OS. »
+  « Project OS reste une application desktop ; aucun déploiement payant ni diffusion n'est autorisé par ce message. »
+- **Consignes jointes** : conserver dans `ECARTS.md` et dans les prochaines fiches toutes les limites et suites
+  identifiées (synchronisation réelle entre postes, formats restants, capture audio et transcription locale, suite
+  des extensions et leur revue de sécurité) ; préparer les missions suivantes selon la procédure de contrôle des
+  chevauchements, en attribuant aussi le travail sur les packs autonomes de workflows et formulaires (EC-39).
+- **Conséquences** : statuts des cas d'usage inchangés (`STATUS.md` : « clôture proposée » devient « close ») ;
+  chantiers K, L, M, N à l'état `actif` (« relançable ») au registre ; toute mission 3 est un moment A (P-7) ; aucun
+  lancement sans votre accord.
 
 ## Résolutions techniques de cohérence (coordination)
 
