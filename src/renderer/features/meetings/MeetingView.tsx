@@ -1,11 +1,12 @@
 /** Réunion sélectionnée : en-tête et étapes (préparation, tenue, propositions, compte rendu). */
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Spinner, Tabs } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
+import { meetingPanels } from '../registry';
 import type { ProjectContext } from '../types';
 import { concernsProject, useRunner } from './common';
 import { MinutesPanel } from './MinutesPanel';
@@ -27,6 +28,7 @@ export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: Projec
   const m = d.meeting;
   const pending = d.proposals.filter((p) => p.proposal.status === 'pending').length;
   const types = config.data?.config.meetingTypes ?? [d.meetingType];
+  const panels = meetingPanels();
 
   return (
     <article className="meetings-meeting" data-meeting-ref={m.ref}>
@@ -63,9 +65,18 @@ export function MeetingView({ meetingId, ctx }: { meetingId: string; ctx: Projec
           </Button>
         </div>
       </header>
-      <p className="meetings-no-audio small" role="note">
-        Prise de notes manuelle : aucun enregistrement audio ni transcription n’est réalisé.
-      </p>
+      {panels.length === 0 ? (
+        <p className="meetings-no-audio small" role="note">
+          Prise de notes manuelle : aucun enregistrement audio ni transcription n’est réalisé.
+        </p>
+      ) : (
+        // Panneaux des modules (pré-câblage P3-3 : enregistrement, chantier M), sous l'en-tête de la réunion.
+        <section className="meetings-panels" aria-label="Panneaux de la réunion">
+          {panels.map((p) => (
+            <Fragment key={p.key}>{p.render({ project: ctx, meetingId, category: d.category, editable: d.editable.content })}</Fragment>
+          ))}
+        </section>
+      )}
       {d.category === 'done' && (
         <div className="banner meetings-banner-info meetings-state" role="status" data-meeting-state="held">
           <strong>Réunion tenue.</strong> L’ordre du jour est figé. Participants, notes, pièces jointes, propositions et compte rendu restent
