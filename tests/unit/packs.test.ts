@@ -614,3 +614,153 @@ describe('relance 2 : empreinte de l’enveloppe (R1-G-5)', () => {
     expect(() => parseElementPack(JSON.stringify(legacy), checksumOf)).toThrow(/empreinte invalide/);
   });
 });
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * Relance 3 (revue de la relance 2 : R2-G-1 à R2-G-4). Détectent aussi MR4, MR5, MR6, MR9 et MR14.
+ * ------------------------------------------------------------------------------------------------------------------ */
+
+describe('relance 3 : un champ écarté n’est jamais cité (R2-G-1)', () => {
+  const livrable = { key: 'livrable', label: 'Livrable lié', type: 'reference' as const, refType: 'livrable' };
+
+  it('E9a — nouveau workflow : la transition qui cite un champ « référence » écarté n’est pas ajoutée', () => {
+    const states = [
+      { key: 'a', label: 'A', category: 'todo' as const },
+      { key: 'b', label: 'B', category: 'done' as const },
+    ];
+    const el = {
+      workflow: { key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: ['a'], to: 'b', conditions: [{ op: 'filled' as const, field: 'livrable' }] }, { from: ['b'], to: 'a' }] },
+      fields: [livrable],
+    };
+    const def: MethodDefinition = { ...structuredClone(blankMethod), key: 'user.e9', views: [], phases: [], workflows: [], objectTypes: [typeWith([{ key: 'livrable', label: 'Livrable (texte libre)', type: 'text' }])] };
+    const r = insertWorkflow(def, el, { label: 'W', typeKey: 'cible' });
+    expect(r.issues).toEqual([]);
+    const tr = r.definition!.workflows[0]!.transitions!;
+    expect(tr).toEqual([{ from: ['b'], to: 'a' }]);
+    expect(r.notes.join(' ')).toMatch(/Transition A → B non ajoutée : elle cite un champ non inséré \(livrable\)/);
+  });
+
+  it('E9c — formulaire : la copie calculée qui cite un champ écarté n’est pas insérée (ni ce qui en dépend)', () => {
+    const el = {
+      key: 'f',
+      label: 'F',
+      fields: [
+        livrable,
+        { key: 'a_un_livrable', label: 'A un livrable', type: 'number' as const, formula: { op: 'if' as const, condition: { op: 'filled' as const, field: 'livrable' }, then: { value: 1 }, else: { value: 0 } } },
+        { key: 'double', label: 'Double', type: 'number' as const, formula: { op: 'mul' as const, args: [{ field: 'a_un_livrable' }, { value: 2 }] } },
+        { key: 'note', label: 'Note', type: 'text' as const },
+      ],
+      form: { sections: [{ key: 's', label: 'S', fields: ['livrable', 'a_un_livrable', 'double', 'note'] }] },
+    };
+    const def: MethodDefinition = { ...structuredClone(blankMethod), key: 'user.e9c', views: [], phases: [], workflows: [], objectTypes: [typeWith([{ key: 'livrable', label: 'Livrable (texte libre)', type: 'text' }])] };
+    const r = insertForm(def, el, 'cible');
+    expect(r.issues).toEqual([]);
+    const keys = r.definition!.objectTypes[0]!.fields.map((f) => f.key);
+    expect(keys).toEqual(['livrable', 'note']);
+    const notes = r.notes.join(' ');
+    expect(notes).toMatch(/Champ « A un livrable » non inséré : sa formule cite un champ non inséré \(livrable\)/);
+    expect(notes).toMatch(/Champ « Double » non inséré : sa formule cite un champ non inséré \(a_un_livrable\)/);
+  });
+});
+
+describe('relance 3 : mêmes libellés et vrai champ `category` (R2-G-2, R2-G-3)', () => {
+  it('deux champs du pack de même libellé : note à la reprise', () => {
+    const fields = [
+      { key: 'a', label: 'A', type: 'number' as const },
+      { key: 'a_2', label: 'A', type: 'number' as const },
+    ];
+    const el = { key: 'f', label: 'F', fields, form: { sections: [{ key: 's', label: 'S', fields: ['a', 'a_2'] }] } };
+    const def: MethodDefinition = { ...structuredClone(blankMethod), key: 'user.lib', views: [], phases: [], workflows: [], objectTypes: [typeWith([])] };
+    expect(insertForm(def, el, 'cible').notes.join(' ')).toMatch(/plusieurs champs du pack s’appellent « A »/);
+  });
+
+  it('un vrai champ `category` du pack est copié en `category_2` dans un type qui n’en a pas', () => {
+    const plan = planFields([{ key: 'category', label: 'Catégorie', type: 'text' }], typeWith([]), ['cible']);
+    expect(plan.added.map((f) => f.key)).toEqual(['category_2']);
+    expect(remapCondition({ op: 'eq', field: 'category', value: 'x' }, plan.map)).toEqual({ op: 'eq', field: 'category_2', value: 'x' });
+    // Type qui a déjà un vrai champ `category` de même nature : réutilisé.
+    const same = planFields([{ key: 'category', label: 'Catégorie', type: 'text' }], typeWith([{ key: 'category', label: 'Catégorie', type: 'text' }]), ['cible']);
+    expect(same.reused).toEqual(['category']);
+  });
+});
+
+describe('relance 3 : règles de reprise et plan appliqué (R2-G-4 : MR4, MR5, MR6, MR9, MR14)', () => {
+  it('MR4 — une copie suffixée n’est reprise que si son libellé est le même', () => {
+    const plan = planFields([{ key: 'x', label: 'X', type: 'number' }], typeWith([{ key: 'x', label: 'X texte', type: 'text' }, { key: 'x_2', label: 'Commentaire', type: 'number' }]), ['cible']);
+    expect(plan.map.get('x')).toBe('x_3');
+  });
+
+  it('MR5 — la préférence s’applique à tous les champs à la fois (pas champ par champ)', () => {
+    const pack = [
+      { key: 'k_2', label: 'Autre', type: 'number' as const },
+      { key: 'k', label: 'Seuil', type: 'number' as const },
+    ];
+    const plan = planFields(pack, typeWith([{ key: 'k_2', label: 'Seuil', type: 'number' }]), ['cible']);
+    expect(plan.map.get('k')).toBe('k_2'); // copie de même libellé (rang 2), préférée à la même clé seule (rang 3)
+    expect(plan.map.get('k_2')).toBe('k_2_2');
+  });
+
+  it('MR6 — le suffixe d’une copie est ancré au début de la clé', () => {
+    const plan = planFields([{ key: 'k', label: 'K', type: 'number' }], typeWith([{ key: 'ak_2', label: 'K', type: 'number' }]), ['cible']);
+    expect(plan.map.get('k')).toBe('k');
+  });
+
+  it('MR9 — le plan appliqué est celui vérifié après les retraits', () => {
+    const states = [
+      { key: 'a', label: 'A', category: 'todo' as const },
+      { key: 'b', label: 'B', category: 'active' as const },
+      { key: 'c', label: 'C', category: 'done' as const },
+    ];
+    const def: MethodDefinition = {
+      ...structuredClone(blankMethod),
+      key: 'user.mr9',
+      views: [],
+      phases: [],
+      workflows: [{ key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: '*', to: 'a' }] }],
+      objectTypes: [
+        { key: 'ta', label: 'TA', pluralLabel: 'TA', refPrefix: 'TA', traits: [], workflow: 'w', fields: [{ key: 'z', label: 'Z texte', type: 'text' }] },
+        { key: 'tb', label: 'TB', pluralLabel: 'TB', refPrefix: 'TB', traits: [], workflow: 'w', fields: [] },
+      ],
+    };
+    const el = {
+      workflow: {
+        key: 'w',
+        label: 'W',
+        initial: 'a',
+        states,
+        transitions: [
+          { from: ['a'], to: 'b', conditions: [{ op: 'filled' as const, field: 'z' }] },
+          { from: ['b'], to: 'c', conditions: [{ op: 'gte' as const, field: 'z_2', value: 1 }] },
+        ],
+      },
+      fields: [
+        { key: 'z', label: 'Z', type: 'number' as const },
+        { key: 'z_2', label: 'Q', type: 'number' as const },
+      ],
+    };
+    const ids = compareWorkflow(def.workflows[0]!, el).missingTransitions.map((t) => t.id);
+    const r = completeWorkflow(def, 'w', el, { states: [], transitions: ids });
+    expect(r.issues).toEqual([]);
+    const added = r.definition!.workflows[0]!.transitions!.slice(1);
+    expect(added).toEqual([{ from: ['b'], to: 'c', conditions: [{ op: 'gte', field: 'z_2', value: 1 }] }]);
+    // Chaque type reçoit « Q » sous z_2 et rien d'autre (aucune copie de « Z », issue du premier plan).
+    expect(r.definition!.objectTypes.map((t) => t.fields.map((f) => `${f.key}:${f.label}`))).toEqual([['z:Z texte', 'z_2:Q'], ['z_2:Q']]);
+  });
+
+  it('MR14 — pseudo-champ `category` imbriqué (dans « non ») : transition refusée aussi', () => {
+    const states = [
+      { key: 'a', label: 'A', category: 'todo' as const },
+      { key: 'b', label: 'B', category: 'done' as const },
+    ];
+    const el = { workflow: { key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: ['a'], to: 'b', conditions: [{ op: 'not' as const, condition: { op: 'eq' as const, field: 'category', value: 'done' } }] }] }, fields: [] };
+    const def: MethodDefinition = {
+      ...structuredClone(blankMethod),
+      key: 'user.mr14',
+      views: [],
+      phases: [],
+      workflows: [{ key: 'w', label: 'W', initial: 'a', states, transitions: [{ from: ['b'], to: 'a' }] }],
+      objectTypes: [{ ...typeWith([{ key: 'category', label: 'Catégorie', type: 'text' }]), workflow: 'w' }],
+    };
+    const r = completeWorkflow(def, 'w', el, { states: [], transitions: [transitionId(el.workflow.transitions[0]!)] });
+    expect(r.definition!.workflows[0]!.transitions).toHaveLength(1);
+  });
+});
