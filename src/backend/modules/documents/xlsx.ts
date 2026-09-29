@@ -275,7 +275,9 @@ export const xlsmAdapter = sheetAdapter({
   extensions: ['.xlsm', '.xltm'],
   outputExtension: '.xlsm',
   declared: ['xlsm'],
-  types: [MACRO_SHEET_MAIN, MACRO_TEMPLATE_MAIN, SHEET_MAIN, TEMPLATE_MAIN],
-  expected: 'classeur ou modèle Excel',
-  conversions: [[MACRO_TEMPLATE_MAIN, MACRO_SHEET_MAIN], [TEMPLATE_MAIN, SHEET_MAIN]],
+  // Type « macroEnabled » exigé (M3-L-5) : un classeur sans macros renommé en .xlsm est refusé, jamais produit sous une
+  // extension qui ne correspond pas à son type.
+  types: [MACRO_SHEET_MAIN, MACRO_TEMPLATE_MAIN],
+  expected: 'classeur ou modèle Excel avec macros ; un classeur sans macros garde l’extension .xlsx ou .xltx',
+  conversions: [[MACRO_TEMPLATE_MAIN, MACRO_SHEET_MAIN]],
 });

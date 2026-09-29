@@ -164,6 +164,15 @@ function fileSize(path: string): number {
 
 const WRITE_FAILURE = 'L’écriture du fichier dans l’espace a échoué (fichier encore ouvert dans un éditeur ?) ; rien n’a été enregistré. Fermez le document puis réessayez.';
 
+/**
+ * Macros du modèle reprises dans le document produit (M3-L-9, ADR-L3-1 (a)) : information tirée des remarques du
+ * contenu actif enregistrées à l'import du modèle (aucune règle nouvelle ; jamais exécutées par le produit).
+ */
+function macroNotices(templateNotices: string[]): string[] {
+  const macros = templateNotices.filter((n) => /^Contenu actif : (Macros|Feuille de macros|Script en ligne)/.test(n)).map((n) => n.replace(/^Contenu actif : /, '').replace(/ : du code .*$/, ''));
+  return macros.length ? [`Ce document contient les macros du modèle (${macros.join(' ; ')}) : Project OS ne les exécute jamais ; l’application qui ouvre le fichier peut les exécuter.`] : [];
+}
+
 function removeQuietly(path: string): void {
   try {
     if (existsSync(path)) {
@@ -924,6 +933,7 @@ export class DocumentService {
         })),
       ],
       lists: Object.entries(rows).map(([slot, r]) => ({ slot, label: bindings.find((b) => b.slot === slot)?.label ?? slot, rows: r.length })),
+      notices: macroNotices(v ? parseJson<string[]>(v.notices, []) : []),
     };
   }
 
