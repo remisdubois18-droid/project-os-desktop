@@ -1,0 +1,48 @@
+Bonjour à tous, nous commençons le comité de pilotage du projet de refonte de l'intranet.
+Alice va présenter l'avancement des travaux depuis la dernière réunion.
+Le prestataire a livré la première version du tableau de bord la semaine dernière.
+La recette fonctionnelle commencera le cinq octobre et durera trois semaines.
+Bob prépare le budget révisé pour le prochain comité.
+Le coût total du projet est estimé à quatre cent vingt mille euros.
+Nous avons consommé environ soixante pour cent du budget prévu.
+Camille rappelle que le cahier des charges doit être validé par la direction avant la fin du mois.
+La mise en production est prévue au début du mois de décembre.
+Il reste deux points bloquants sur la connexion avec l'annuaire de l'entreprise.
+Le service informatique demande un délai supplémentaire de dix jours pour les tests de charge.
+Les utilisateurs pilotes ont remonté une quinzaine d'anomalies, dont trois sont jugées critiques.
+Nous devons décider aujourd'hui si nous décalons le jalon de la recette.
+Denis propose de conserver la date et de renforcer l'équipe de test.
+La direction financière souhaite un point mensuel sur les dépenses engagées.
+Le plan de formation des agents sera présenté lors de la prochaine réunion.
+Une session de démonstration est organisée jeudi à quatorze heures dans la salle du conseil.
+Le compte rendu de cette réunion sera envoyé à tous les participants avant vendredi.
+Merci de relire le document partagé et de signaler vos remarques par écrit.
+Le risque principal concerne la disponibilité des équipes pendant les congés de fin d'année.
+Nous proposons d'ajouter une ligne au registre des risques avec une probabilité moyenne.
+La sécurité des données personnelles a été vérifiée par le délégué à la protection des données.
+Les accès seront ouverts progressivement, service par service, à partir de janvier.
+Le contrat de maintenance arrive à échéance à la fin du premier trimestre.
+Il faudra lancer une consultation pour choisir un nouveau prestataire.
+Élise demande que les critères de choix soient définis avant le lancement de la consultation.
+Nous retenons trois critères principaux : le prix, la qualité technique et le délai.
+Le comité valide la proposition de calendrier présentée par Alice.
+Une action est ajoutée pour Bob : envoyer le budget révisé avant le douze octobre.
+Une deuxième action est confiée à Camille : organiser la réunion avec la direction.
+Le point sur les indicateurs montre une amélioration du temps de réponse de l'application.
+Le taux de satisfaction des utilisateurs pilotes atteint soixante-quinze pour cent.
+Certains agents trouvent encore le moteur de recherche trop lent.
+L'équipe technique étudie une solution pour accélérer l'indexation des documents.
+La migration des anciennes pages représente environ deux mille cinq cents documents.
+Un script de reprise automatique a été testé sur un échantillon de cent pages.
+Le résultat est satisfaisant, mais les liens internes doivent être corrigés à la main.
+Nous prévoyons deux personnes à temps partiel pendant un mois pour cette correction.
+Le planning détaillé sera mis à jour dans l'outil de suivi du projet.
+Avez-vous d'autres questions sur le planning ou sur le budget ?
+François signale que la documentation utilisateur n'est pas encore rédigée.
+Il est convenu que le prestataire fournira un premier guide dans quinze jours.
+La prochaine réunion du comité aura lieu le vingt-six octobre à dix heures.
+En attendant, les chefs de service doivent désigner leurs référents.
+Chaque référent recevra une formation de deux heures avant l'ouverture.
+Nous terminons par un tour de table rapide.
+Tout le monde est d'accord pour poursuivre selon le calendrier proposé.
+Merci à tous pour votre participation, la séance est levée.
