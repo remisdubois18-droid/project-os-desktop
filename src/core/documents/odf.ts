@@ -24,9 +24,11 @@ import {
   missingMarker,
   parsePlaceholder,
   parseTag,
+  planRender,
   PLACEHOLDER_RE,
   RenderBudget,
   scalarTag,
+  type RenderPlanEngine,
   TAG_PREFIX,
   type PartInspection,
   type PlaceholderName,
@@ -410,16 +412,30 @@ export function inspectOdfPart(doc: XmlDocument, into?: PartInspection): PartIns
 
 /* ------------------------------------------------------------------ Rendu */
 
+/** Plan du rendu ODF : une valeur insérée compte au moins 5 nœuds (signets de début et de fin, texte). */
+const ODF_PLAN: RenderPlanEngine = {
+  rowListSlots: (e) => (e.name === ROW ? rowListSlots(e) : null),
+  rowParagraphs: (tr) => paragraphsOf(tr, true),
+  isParagraph: (e) => PARAGRAPHS.has(e.name),
+  intoParagraphs: true,
+  skipped: (e) => SKIPPED.has(e.name),
+  names: (p) => matchesOf(atomsOf(p)).flatMap((m) => (m.name ? [m.name] : [])),
+  valueNodes: 5,
+};
+
 export class OdfRenderer {
   readonly report: RenderReport = { filled: [], missing: [], unbound: [], leftover: [] };
   /** Noms de signets déjà posés (tout le paquet : un nom de signet est unique). */
   private readonly names = new Set<string>();
   private missingInPart = false;
+  private readonly plan: RenderBudget;
 
   constructor(
     private readonly model: RenderModel,
     private readonly budget = new RenderBudget(),
-  ) {}
+  ) {
+    this.plan = new RenderBudget(budget.maxChars, budget.maxNodes);
+  }
 
   private bookmarkName(tag: string): string {
     let name = tag;
@@ -518,6 +534,7 @@ export class OdfRenderer {
   /** Remplit une partie de texte ODF (modifiée en place). */
   renderPart(doc: XmlDocument): void {
     this.missingInPart = false;
+    for (const r of textRoots(doc)) planRender(r, this.model, ODF_PLAN, this.plan);
     for (const r of textRoots(doc)) this.renderContainer(r);
     if (this.missingInPart) addMissingStyle(doc);
     for (const r of textRoots(doc)) {
