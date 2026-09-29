@@ -251,7 +251,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : REP-20260928-1330-N-5
 
 ### N-6 — Point d'extension de l'interface pour `ui.panel` (P3-7) et revue de l'ADR-N8
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit (voir le journal) — 2026-09-29T08:42Z
@@ -261,11 +261,11 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (A) interface décrite par des données (proposée) ; (B) vue web dans un processus de rendu isolé propre (écartée pour l'instant) ; (C) `iframe` dans le processus de l'interface (refusée : pas d'isolation par le système).
 - Bloqué : l'implémentation de `ui.panel`.
 - Peut continuer : tout le reste.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260929-0925-N-6 (ADR à corriger ; option A ; B écartée, C refusée ; P3-7 pré-câblé)
+- Historique des réponses : REP-20260929-0925-N-6
 
 ### N-7 — Compte d'une exécution planifiée (ADR-N7, A3-N-2) et inscriptions de la mission 3
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination (avec K)
 - Pris en charge par : aucune
 - Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit (voir le journal) — 2026-09-29T08:42Z
@@ -274,6 +274,20 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Contexte : mission 3, point 3. Aucune méthode d'API nouvelle (aucune précision RC-03 nouvelle à demander à K).
 - Options : confirmer ; ou exécution sous le compte qui a accordé même s'il n'est pas actif (exigerait un mécanisme de K, non disponible).
 - Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : REP-20260929-0905-N-7 (règle retenue, REP-20260929-0945-K-11 (d) ; arrêt d'office non exigé ; inscriptions à l'intégration ; `files.choose` refusé en exécution planifiée)
+- Historique des réponses : REP-20260929-0905-N-7
+
+### N-8 — Précisions d'accès (RC-03) des méthodes des panneaux (ADRN8-10)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination (transmission à K)
+- Pris en charge par : aucune
+- Posée par : chantier N — session session_01PxEk2xhamsWWerisv9LeeM — branche claude/chantier-n-extensions-code — commit (voir le journal) — 2026-09-29T09:33Z
+- Session destinataire : session_01PxEk2xhamsWWerisv9LeeM
+- Question exacte : « Pouvez-vous transmettre à K la demande de précisions d'accès des deux méthodes nouvelles de N : (1) `extensions.panels` { placement, projectId? } (lecture des panneaux d'un emplacement) : proposition « lire un panneau de projet = lire le projet (`projects.get` sur ce projet) ; panneau de l'accueil = lecture de l'espace » ; (2) `extensions.panelAction` { id, placement, projectId?, instanceId?, action?, values? } (« Afficher », « Actualiser » ou action : lance une exécution isolée) : proposition « même règle que `extensions.run` (écriture), portée du projet du panneau s'il y en a un » ; jamais « toujours permise » ? »
+- Contexte : mission 3, point 2 (ADR-N8 corrigée). En attendant, règle par défaut de K (écriture, portée espace, permission explicite) ; N vérifie aussi, dans le service, que le compte peut lire le projet du panneau (rien rendu sinon).
+- Options : proposition ci-dessus ; ou toute règle plus stricte de K.
+- Bloqué : rien (règle par défaut prudente).
 - Peut continuer : tout.
 - Réponse en vigueur : aucune
 - Historique des réponses : aucune
@@ -586,41 +600,119 @@ par la coordination (demande N-7).
 - **Traçabilité** : `ExtensionRunRecord.trigger` (`manual` ou `schedule`), « Exécution planifiée … » dans le journal ;
   accord : intervalle et compte dans le résumé ; interface : intervalle, compte et prochaine échéance ; « (planifiée) »
   dans l'activité.
-- **Limites** : une exécution déjà lancée n'est pas arrêtée d'office si le compte perd la permission (chaque appel
-  reste refusé par K) — question N-7 ; l'heure est celle du poste ; en mode équipe, un seul poste ouvre l'espace à la fois
+- **Dialogue du système** (REP-20260929-0905-N-7, point 4 ; ADRN8-14) : `files.choose` est **refusé** dans une
+  exécution planifiée (code `trigger`, message clair, refus tracé ; le courtier connaît le déclencheur) : aucune fenêtre
+  ne s'ouvre sans qu'une personne ait lancé l'exécution. `ui.render` y est refusé aussi (ADR-N8).
+- **Règle du compte retenue** (REP-20260929-0905-N-7 et REP-20260929-0945-K-11 (d)) : aucune exécution sous un compte
+  non actif.
+- **Limites** : une exécution en cours n'est pas arrêtée d'office à la perte de la permission ; ses appels sont
+  refusés par K ; elle se termine dans ses bornes (arrêt d'office non exigé, REP-N-7 (2) ; possible plus tard si K
+  fournit un signal de modification des permissions) ; l'heure est celle du poste ; en mode équipe, un seul poste ouvre l'espace à la fois
   (verrou), l'exécution a lieu sur ce poste si le compte actif est le bon.
 
-### ADR-N8 — Panneaux d'interface d'une extension (`ui.panel`, mission 3) — ADR seulement, implémentation en attente
+### ADR-N8 — Panneaux d'interface d'une extension (`ui.panel`, mission 3) — corrigée après revue, implémentée
 
-Proposition (hypothèse réversible), à faire revoir avant toute implémentation (demande N-6) ; implémentation après le
-pré-câblage du point d'extension P3-7 (D3-9).
+Revue indépendante `revues/2026-09-29-adr-N8-ui-panel.md` (verdict « à corriger avant implémentation » : ADRN8-1 et
+ADRN8-2 bloquants) ; réponse REP-20260929-0925-N-6 (option A ; B écartée ; C refusée ; choix de la coordination :
+déclenchement sur demande seulement, liens d'un panneau de projet limités à ce projet, `ui.render` seulement dans une
+exécution lancée depuis le panneau, portée espace ou projet). **Les corrections proposées pour ADRN8-1 et ADRN8-2 sont
+reprises telles quelles** ; hypothèses techniques réversibles pour le reste.
 
-- **Principe** : aucune interface fournie par du code tiers n'est **exécutée ni interprétée comme HTML** dans le
-  processus de l'interface de l'application. L'extension **décrit** son panneau par des données ; l'application le
-  **rend avec ses propres composants** (React : texte échappé).
-- **Isolation du rendu** : le code de l'extension s'exécute uniquement dans l'hôte isolé (ADR-N1) ; il produit la
-  description par une capacité du courtier (`ui.render`, permission `ui.panel`). Le processus de l'interface ne reçoit
-  qu'un objet JSON validé par un schéma fermé (zod) côté backend ; rien d'autre ne traverse.
-- **Canal unique** : description et événements passent par le courtier (jeton d'exécution, journal) ; l'interface
-  n'appelle jamais l'extension directement ; aucune API de l'application n'est offerte au panneau.
-- **Ce que le panneau peut afficher** (vocabulaire fermé, borné : 200 éléments, 64 Kio) : titres, paragraphes de texte
-  brut, listes, tableaux (≤ 100 lignes × 8 colonnes, texte), indicateurs (libellé et valeur), liens vers un objet de
-  l'espace **couvert par l'accord `data.read`** de l'extension (vérifié par le backend ; lien refusé sinon), message
-  d'état. Aucun HTML, style, image, lien externe, iframe, script ni URL.
-- **Ce qu'il peut recevoir** : actions déclarées (boutons) et champs simples (texte ≤ 500 caractères, choix dans une
-  liste fournie) ; un clic **lance une nouvelle exécution isolée** avec l'entrée `{ action, values }` (mêmes règles, même
-  compte, tracée) ; aucune donnée de l'application n'est envoyée au panneau en dehors de ce que l'extension a lu par le
-  courtier.
-- **Politique de contenu** : inchangée pour l'application ; pas de contenu tiers, donc pas d'exception à la CSP.
-- **Accord** : `ui.panel` avec portée **espace ou projet** (où le panneau apparaît), accord explicite ; plafond et règles
-  d'identité comme les autres permissions ; affichage marqué « Panneau de l'extension « nom » » (origine visible).
-- **Options écartées** : (B) vue web dans un processus de rendu isolé propre (`WebContentsView` sandboxé, sans
-  préchargement de l'application) — plus riche mais nouvelle surface (navigation, focus, capture de saisie, imitation
-  de l'interface) : à reconsidérer avec une revue dédiée ; (C) `iframe` dans le processus de l'interface : refusée (pas
-  d'isolation par le système, R-17).
-- **Plan de sécurité** (à l'implémentation) : description hors schéma refusée ; lien vers un objet hors accord refusé ;
-  texte contenant du HTML affiché tel quel ; action sans accord ; révocation pendant l'affichage (panneau retiré) ;
-  épuisement (taille, nombre de rendus) ; désactivation.
+- **Principe** : aucune interface fournie par du code tiers n'est exécutée ni interprétée comme HTML dans le processus de
+  l'interface. L'extension décrit son panneau par des données ; l'application le rend avec ses propres composants.
+- **Cycle de vie (ADRN8-1)** : (a) **déclenchement par une personne seulement** (« Afficher », « Actualiser » ou clic
+  d'une action ; aucun rendu automatique à l'affichage) ; (b) **publication unique par exécution, à l'issue
+  `completed`** (les `ui.render` intermédiaires remplacent un brouillon, au plus 5 par exécution) ; `limit`,
+  `stopped`, `failed`, `isolation_unavailable` : rien publié, issue affichée ; (c) **stockage en mémoire de la session
+  backend seulement** (jamais en base ni dans une table) ; journal `extensions.panel_published` : taille, nombre
+  d'éléments, empreinte, jamais le contenu ; clé : extension, emplacement, projet ou `null`, compte ; l'exécution et la
+  version sont gardées avec la description ; (d) **lecture** par `extensions.panels`, qui **revérifie à chaque lecture**
+  : extension active, version inchangée, `ui.panel` en vigueur couvrant l'emplacement et dans le plafond, politique de
+  signature, même compte, même espace, liens encore couverts par `data.read` ; (e) **retrait** à chaque `stopRuns`
+  (révocation, désactivation, désinstallation, plafond ou politique durcis, changement de compte pendant une exécution,
+  mise à jour qui retire des accords), à tout accord donné ou retiré, à tout changement de plafond ou de politique, à
+  toute installation (mise à jour, réinstallation), au changement de compte (lecture), à la fermeture de l'espace
+  (mémoire de la session). `ExtensionRunRecord.trigger` : `panel`.
+- **Compte (ADRN8-2)** : description liée au compte qui l'a produite ; la lecture ne rend rien pour un autre compte
+  (et oublie ce qui a été produit pour un autre) ; une action porte l'identifiant de l'instance affichée, refusée
+  (« Panneau périmé ») si elle n'est plus la description en vigueur pour ce compte ; **panneau de projet affiché
+  seulement si le compte peut lire le projet** (`projects.get` par le dispatcher, contrôle de K) ; tests en mode équipe.
+- **Retraits (ADRN8-3)** : tout retrait ou resserrement d'un accord (dont `data.read`), du plafond, durcissement de la
+  politique, désactivation, désinstallation, mise à jour : retrait, et revérification à la lecture.
+- **Liens (ADRN8-4)** : `link { itemId, caption? }` ; à `ui.render`, règle d'`items.get` (`peekItem` puis
+  `scopeCovers` sur les accords `data.read`) et, pour un panneau de projet, objet de ce projet ; refus = description
+  entière refusée avec la réponse unique `unavailable` ; à l'affichage, référence et titre **lus par l'interface sous le
+  compte** (`items.get`), la légende n'étant qu'une légende ; « Lien indisponible » sinon ; clic : `openItem(projectId,
+  itemId)` de l'hôte P3-7 (navigation ordinaire, revérifiée).
+- **Textes (ADRN8-5)** : schéma pur `src/core/extensions/panel.ts` qui **refuse** C0 et C1 (sauf saut de ligne dans un
+  paragraphe ou une note), U+061C, U+200B–200F, U+2028–2029, U+202A–202E, U+2066–2069, U+FEFF ; NFC exigée ; longueurs
+  : titre 120, paragraphe 2 000, cellule 200, libellé 80, option 80, légende 80, valeur 500 ; chaque texte rendu dans
+  `<bdi>` (`unicode-bidi: isolate`) ; nom de l'extension assaini dans le cadre.
+- **Cadre non imitable (ADRN8-6)** : rendu par l'application : « Panneau de l'extension « nom » (identifiant) —
+  éditeur vérifié : … / non vérifiée — contenu fourni par l'extension » ; bordure pointillée distincte des alertes ;
+  titres à un niveau fixe (`h4`) ; aucun champ masqué, aucune mise au point automatique, aucune notification ni fenêtre ;
+  champs annoncés « Valeurs remises à l'extension (qui peut les envoyer à : origines accordées) ».
+- **Bornes (ADRN8-7, ADRN8-8)** : 5 `ui.render` par exécution ; paramètres ≤ 48 Kio (borne commune) ; décompte défini
+  (blocs + éléments de liste + colonnes et cellules + actions + champs + options ≤ 2 000) ; blocs ≤ 50, liste ≤ 50,
+  tableau ≤ 8 colonnes × 100 lignes, liens ≤ 50, actions ≤ 10, champs ≤ 10, options ≤ 50 ; boutons désactivés pendant
+  une exécution de l'extension ; action pendant une exécution : refus clair (`CONFLICT`).
+- **Actions (ADRN8-9)** : méthode `extensions.panelAction` ; entrée construite par le backend `{ panel: { placement,
+  projectId }, action, values }` ; `action` présente dans la description en vigueur pour ce compte ; `values` : champs
+  déclarés seulement (clé héritée ou inconnue refusée, `__proto__` retiré), texte ≤ 500 sans caractère interdit, choix
+  parmi les options ; exécution sous le compte actif, soumise à K, tracée.
+- **Méthodes et précisions d'accès (ADRN8-10)** : `extensions.panels` (lecture), `extensions.panelAction` (action) ;
+  demande N-8.
+- **Catalogue (ADRN8-11)** : `ui.panel` « Panneaux », à portée **espace ou projet** seulement ; menus et encarts : ADR à
+  part s'ils sont voulus.
+- **Deux sens, et seulement ceux-là (ADRN8-12)** : extension → interface : `ui.render` (courtier, jeton, journal) →
+  mémoire du backend → `extensions.panels` ; interface → extension : `extensions.panelAction` (dispatcher, K) → nouvelle
+  exécution isolée.
+- **Garde-fous de rendu (ADRN8-13)** : union discriminée, objets stricts, tableaux bornés, sans récursion ; revalidation
+  par l'interface avant rendu ; `switch` exhaustif ; texte de l'extension seulement en enfant texte React, jamais dans
+  `href`, `src`, `style`, `className`, `id`, `data-*`, `aria-*` ; test statique (`tests/unit/extensions-panel.test.ts`).
+- **Options écartées** : (B) vue web isolée : écartée (ADR propre et revue indépendante exigées pour la reconsidérer) ;
+  (C) `iframe` : refusée.
+- **Tests** : T1 à T13, T15, T17 (`tests/integration/extensions-panel.test.ts`, `tests/unit/extensions-panel.test.ts`),
+  T14 (`tests/e2e/extensions-host.spec.ts` : non root, description publiée par le processus isolé vérifié ; root :
+  échec explicite, rien publié ; `tests/e2e/extensions-panel.spec.ts` : cadre dans l'accueil), T16 (statique).
+- **Limites** : l'arrêt d'un panneau à la perte d'une permission de K sans changement d'accord n'est constaté qu'à la
+  lecture suivante (le projet illisible ne rend plus rien) ; le panneau de l'accueil n'est soumis qu'à la règle de la
+  méthode `extensions.panels` (N-8).
+
+### ADR-N9 — Écritures autres que la création (point 4, mission 3) — besoins pour P3-6 ; implémentation en attente
+
+Proposition (hypothèse réversible) pour le pré-câblage P3-6 de la coordination ; aucune implémentation avant P3-6 revu et
+l'adoption de la liste commune par M (D3-4).
+
+- **Proposition de modification** : `{ kind: 'update', itemId, baseRev, title?, fields? }` : objet visé ; champs et titre
+  modifiés **seulement** (les autres ne sont pas touchés) ; **valeurs attendues avant modification** pour chaque champ
+  modifié (`before: { title?, fields? }`, lues par le courtier au moment de la proposition) et révision de base
+  (`baseRev`).
+- **Proposition de transition** : `{ kind: 'transition', itemId, baseRev, to }` (état visé du workflow de l'objet) ;
+  l'état de départ attendu est enregistré (`fromState`).
+- **Objet changé depuis la proposition** : **refus à l'acceptation** si la révision ou une valeur attendue a changé
+  (aucune fusion automatique) ; la proposition devient « périmée » avec l'écart affiché ; l'extension peut en créer une
+  nouvelle (jamais d'écrasement silencieux).
+- **Contrôles à l'acceptation** : ceux du noyau pour une écriture ordinaire par la personne qui valide : règles du
+  workflow (transition permise, conditions), champs obligatoires, projet en écriture (non clos), contrôle d'accès de K
+  sur le compte qui valide ; une acceptation refusée laisse la proposition ouverte avec le motif.
+- **Méthode appelée par le courtier** : `proposals.create` **étendu** par un `kind` (`create` par défaut, `update`,
+  `transition`) plutôt qu'une méthode nouvelle (un seul point de contrôle, historique commun) ; le courtier fixe
+  toujours `sourceKind: 'extension'`, `sourceId: null` et l'extrait (extension, version, exécution) ; portée de l'accord
+  `data.write` étendue aux portées « objet » pour `update` et `transition` (jamais pour `create`).
+- **Affichage pour la personne qui valide** : avant et après pour chaque champ modifié (et le titre) ; état de départ et
+  état visé pour une transition ; mention « proposée par l'extension « nom » » ; écart signalé si l'objet a changé.
+- **Application par politique** (RC-01, RC-04) : une politique de l'espace peut autoriser l'application **sans
+  confirmation ligne à ligne** des propositions d'une extension (accord explicite distinct de `data.write`), **sauf** les
+  opérations des catégories de la liste commune (`src/core/contracts/sensitive-operations.ts`), toujours confirmées :
+  correspondance de N (dans ses fichiers) : suppression ou archivage → `deletion` (jamais proposée par une extension
+  aujourd'hui) ; transition vers un état terminé → `terminal_state_decision` ; écrasement d'une valeur modifiée des deux
+  côtés → `overwrite_both_sides` (cas de l'objet changé : refus de toute façon) ; `scope_changed` si la portée de
+  l'accord a changé depuis la politique. Test d'équivalence sur la liste commune (aucune recopie des identifiants ni des
+  libellés). Aucune IA dans ce régime.
+- **Demande P3-6** : champs ci-dessus dans le contrat des propositions et dans les services du noyau (`kind`, `baseRev`,
+  valeurs attendues, `fromState`, état « périmée »), écran de validation avant et après ; N implémente ensuite le
+  courtier, l'accord, la politique et les tests (plan de sécurité §4).
 
 ## Journal
 
@@ -643,6 +735,9 @@ pré-câblage du point d'extension P3-7 (D3-9).
   extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
+
+### 2026-09-29T09:33Z — suites de LIV-20260929-0935-N faites
+- Fait et vérifié : voir « Mission 3 — réponses N-6 et N-7 — compte rendu » en fin de fiche. Demande N-8 posée.
 
 ### 2026-09-29T09:16Z — LIV-20260929-0935-N reçu (réponses N-6 et N-7, besoins pour P3-6)
 - Message reçu ; `origin/claude/cool-curie-c6snmd` = `2f919e8` fusionnée. À faire : ADR-N8 corrigée (ADRN8-1 à 15) puis
@@ -1356,3 +1451,45 @@ responsable modifié. **Migration nouvelle, additive** : `extensions.0004_schedu
 ### Questions ouvertes
 - N-6 (revue de l'ADR-N8, pré-câblage P3-7), N-7 (compte d'une exécution planifiée avec K ; inscriptions ; gel de
   `extensions.0004_schedule`) : `en attente d'une réponse`.
+
+## Mission 3 — réponses N-6 et N-7 — compte rendu (LIV-20260929-0935-N) — 2026-09-29T09:33Z
+
+Base : `2f919e8` fusionnée. Aucune dépendance ; ni `main.ts`, ni `src/preload/**`, ni fichier de l'hôte P3-7 ou d'un
+autre responsable modifié. **Migration `extensions.0004_schedule` modifiée** (non figée, REP-N-7 (3)) : le déclencheur
+admet `panel`.
+
+### Fait
+- **N-7 (4)** : `files.choose` refusé dans une exécution planifiée (code `trigger`, refus tracé, aucun dialogue) ;
+  ADR-N7 complétée (règle du compte retenue ; limite de l'arrêt d'office écrite).
+- **N-6** : ADR-N8 **corrigée** en reprenant **telles quelles** les corrections d'ADRN8-1 et ADRN8-2, et les réserves
+  ADRN8-3 à 13 ; **puis implémentée** : schéma fermé (`src/core/extensions/panel.ts`) ; capacité `ui.render`
+  (seulement `trigger: 'panel'`, 5 rendus, liens vérifiés, réponse unique) ; publication en mémoire à l'issue
+  `completed` ; `extensions.panels` et `extensions.panelAction` ; retraits ; cadre et rendu dans l'interface
+  (`ExtensionPanels.tsx`, déclaré dans `features/extensions/index.tsx` sur les emplacements P3-7) ; `ui.panel`
+  disponible, portée espace ou projet.
+- **ADRN8-10** : demande N-8 (précisions d'accès des deux méthodes pour K).
+- **Point 4** : ADR-N9 (besoins précis pour P3-6 : forme des propositions de modification et de transition, objet
+  changé, contrôles à l'acceptation, `proposals.create` étendu, affichage avant et après, articulation avec la liste
+  commune des opérations sensibles). Aucune implémentation.
+
+### Vérifié
+- Tests T1 à T13, T15, T17 : `tests/integration/extensions-panel.test.ts` (11 essais, dont mode équipe) et
+  `tests/unit/extensions-panel.test.ts` (schéma, T16 statique) ; T14 : hôte isolé réel en non root (description publiée
+  par le processus vérifié, lien hors accord refusé par la réponse unique, texte HTML gardé comme texte) et en root
+  (échec explicite, rien publié, issue affichée) ; e2e `tests/e2e/extensions-panel.spec.ts` (cadre dans l'accueil, rien
+  avant « Afficher », échec explicite dans le Cloud).
+- `files.choose` en exécution planifiée : `tests/integration/extensions-schedule.test.ts` (10 essais).
+- `npm run verify` : **1528 tests réussis, 4 ignorés** (131 fichiers, 1 ignoré) ; **65 e2e réussis, 1 ignoré**.
+  `POS_E2E_SANDBOX_USER=tester … extensions-host.spec.ts` : 2 réussis. `check-overlaps --chantier N` : 0 bloquant.
+  0 dossier `pos-host-*` restant.
+
+### Limites
+- Perte d'une permission de K sans changement d'accord : constatée à la lecture suivante du panneau (projet illisible :
+  rien rendu) ; précisions d'accès des méthodes en attente (N-8 ; règle par défaut de K en attendant).
+- Test « permission prévue non disponible » adapté : plus aucune permission du catalogue n'est « prévue ».
+
+### En attente
+- Point 4 : P3-6 (d'après l'ADR-N9) et adoption de la liste commune par M. Point 5 : inscription d'un poste par K.
+
+### Questions ouvertes
+- N-8 : `en attente d'une réponse`.
