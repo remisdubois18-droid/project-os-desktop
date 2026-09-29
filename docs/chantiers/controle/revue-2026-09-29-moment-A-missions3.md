@@ -1,6 +1,8 @@
 # Moment A des missions suivantes — K, L, M, N (missions 3) et G (mission 2, EC-39) — 2026-09-29
 
-**Version 2 — corrigée après la revue indépendante du moment A**, soumise à la vérification de levée (P-5)
+**Version 2 — corrigée après la revue indépendante du moment A**, soumise à la vérification de levée (P-5) ; D3-7 et §9
+mis à jour le 2026-09-29 après les décisions du propriétaire R-33 (lancement conditionnel) et R-34 (transcription
+locale dans l'installateur final)
 (`PROCEDURE.md`, P-2, P-7). Aucune mission n'est lancée par ce document : le lancement attend (1) la vérification
 indépendante de cette version, (2) les pré-câblages nommés ci-dessous pour les parties qui en dépendent, (3) **l'accord
 du propriétaire** (décision R-32 du 2026-09-29 : « Prépare les missions suivantes » ; aucune diffusion, aucun
@@ -102,13 +104,23 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
     actuel suffit si la méthode accepte des octets ; sinon le pont est complété par la coordination) ; **écrivain en
     flux** borné et synchronisé sur le disque, aide commune de la coordination dans `src/backend/util/files.ts`
     (`TECH.ecriture-atomique`), utilisée par M.
-- **D3-7 — Moteur de transcription local (M ; A3-M-4)** : évaluation écrite d'abord (ADR de M : composants candidats,
-  licence du programme **et** des modèles, taille, qualité mesurée en français sur un corpus libre de droits, mode
-  d'exécution isolé et borné ; option « programme déjà installé sur le poste » évaluée comme pour les convertisseurs de
-  L). **Aucun modèle livré avec l'installateur** dans cette mission : le fichier de modèle est choisi par l'utilisateur
-  (ou aucun) ; livrer un modèle relève du propriétaire (§9). **Adoption du programme** (dépendance, binaire empaqueté,
-  mentions de licence) : demande à la coordination après l'ADR (fichiers `package.json`, `electron-builder.yml`,
-  `DEPENDENCIES.md`, CH-13), revue de licence avant adoption.
+- **D3-7 — Moteur de transcription local (M ; A3-M-4) — mis à jour le 2026-09-29 après la décision R-34 du
+  propriétaire.** Deux niveaux distincts :
+  - **Cible (décision du propriétaire R-34)** : l'**installateur final** contient le **moteur** et **au moins un modèle**
+    de transcription utilisable **hors ligne**, **sans téléchargement supplémentaire** après l'installation.
+  - **Mission 3 de M (évaluation, puis présentation au propriétaire)** : ADR et rapport comparatif des candidats
+    (programmes et modèles), avec pour **chacun** : taille ajoutée à l'installateur ; besoins en processeur et en
+    mémoire ; besoin éventuel de GPU ; vitesse ; qualité en français (mesurée sur un corpus libre de droits) ;
+    fonctionnement sous Windows (mesuré sur Windows si un poste est disponible, sinon « non mesuré ») ; licences du
+    programme et du modèle ; mode d'exécution isolé et borné. **Aucun plafond de ressources fixé par la coordination ni
+    par M** : le compromis est choisi par le propriétaire. Si aucun candidat n'offre un compromis acceptable, les
+    résultats et les options lui sont présentés **avant** tout changement de l'exigence.
+  - **Après le choix du propriétaire** : intégration du moteur et du modèle retenus (M), empaquetage dans l'installateur
+    (demande à la coordination : `package.json`, `electron-builder.yml`, `DEPENDENCIES.md`, CH-13), revue de licence
+    avant adoption, mentions de licence (points à faire valider par un professionnel du droit avant diffusion, R-25).
+    Un modèle choisi par l'utilisateur peut s'ajouter, jamais remplacer le modèle livré.
+  - Le choix réversible de la version 2 (« aucun modèle livré avec l'installateur dans cette mission ») est **remplacé**
+    pour la cible ; pendant l'évaluation, M n'ajoute aucun modèle à l'installateur sans le choix du propriétaire.
 - **D3-8 — Packs autonomes (EC-39 ; A3-GP-1 à A3-GP-4)** : confiés au chantier **G** (Studio, session existante
   `session_01EH1Lst7xDfpzM5mu6YJLm1`, clos depuis le 2026-09-27), relancé par une mission 2 (P-7).
   - **Aucun fichier de la coordination n'est transféré** : un module neuf `packs` (contrat
@@ -237,9 +249,11 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
   2. **Panneau d'enregistrement dans l'écran de réunion** par le point d'extension (D3-6 b) ; les propositions d'IA de
      la réunion sont affichées par la coordination (D3-6 c) : M **l'utilise**, sans la réaliser (A3-M-3) ; validation
      humaine inchangée (D-08).
-  3. **Moteur de transcription local** : ADR d'évaluation (D3-7) ; si un composant passe l'évaluation, exécution isolée
-     et bornée avec un **modèle choisi par l'utilisateur** (adoption du programme : demande à la coordination) ; sinon
-     l'état reste « conçu » et l'écran le dit.
+  3. **Moteur de transcription local** (D3-7, R-34) : ADR et **rapport d'évaluation** des candidats (taille ajoutée à
+     l'installateur, processeur, mémoire, GPU éventuel, vitesse, qualité en français, Windows, licences du programme et
+     du modèle), **présenté au propriétaire** sans plafond fixé à sa place ; prototype d'exécution isolée et bornée des
+     candidats mesurés ; l'intégration du moteur et du modèle retenus dans l'installateur suit le choix du propriétaire
+     (demande à la coordination) ; tant qu'aucun n'est retenu, l'état reste « conçu » et l'écran le dit.
   4. **Conservation automatique** seulement si le responsable l'active (R-31) : application tracée avec aperçu, jamais
      par défaut.
   5. **Liste commune des opérations sensibles** (D3-4) adoptée par les connecteurs, avec test d'équivalence de
@@ -335,10 +349,13 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
 
 ## 9. Ce qui demande réellement l'arbitrage du propriétaire
 
-1. **Autoriser le lancement** des missions (toutes, ou un ordre), après la vérification de levée.
-2. **Plus tard, sur évaluation de M** : livrer ou non un **modèle** de transcription avec l'installateur (taille de
-   l'installateur, mentions de licence, R-25) ; sinon l'utilisateur choisit son fichier de modèle. (Le **programme** de
-   transcription suit une revue de licence ordinaire de la coordination, D3-7.)
+1. ~~Autoriser le lancement~~ : **autorisé le 2026-09-29 (R-33)**, après la vérification de levée, la levée de ses
+   constats bloquants et les pré-câblages nécessaires ; plan corrigé présenté d'abord si la revue modifie sensiblement le
+   périmètre ou révèle un nouveau risque majeur.
+2. ~~Livrer ou non un modèle de transcription avec l'installateur~~ : **décidé le 2026-09-29 (R-34)** : moteur et au
+   moins un modèle hors ligne dans l'installateur final. **Reste à votre arbitrage** : le **choix du candidat** (et donc
+   du compromis taille, ressources, GPU, vitesse, qualité en français), sur le rapport d'évaluation de M ; et, si aucun
+   candidat n'est acceptable, le choix parmi les options présentées.
 3. **Si la confidentialité devient une exigence** : chiffrement de la copie locale au-delà du chiffrement du disque du
    poste (ADR-0014).
 4. **Recette sous Windows** (EC-01, EC-02, R-10) sur votre poste : une action de votre part plutôt qu'un arbitrage ; seule

@@ -1,7 +1,7 @@
 # Boîte de réception des questions
 
 Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche de référence
-`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-29T07:3xZ.
+`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-29T08:2xZ.
 
 - **Posée par … commit** : pour les questions de la coordination (`R-…`), le commit est celui qui a ajouté ce fichier
   (`git log --diff-filter=A -- docs/coordination/QUESTIONS.md`).
@@ -44,6 +44,12 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
   K-10, L-5, L-6, M-5 et N-5 du 2026-09-28 figurent au tableau des chantiers K, L, M, N ; la synthèse ci-dessous reste
   celle du 2026-09-28T09:4xZ. Aucune question n'attend une réponse du propriétaire.
 
+- Mise à jour du 2026-09-29 (vers 08:2xZ) : vos décisions **R-33** (lancement des missions 3 de K, L, M, N et de la
+  mission 2 de G, conditionnel à la vérification de levée et aux pré-câblages ; développement seulement) et **R-34**
+  (transcription locale : moteur et au moins un modèle hors ligne dans l'installateur final, après une évaluation
+  présentée par M) sont consignées (rapports `reponses/REP-20260929-0810-R-33.md`, `-R-34.md`) : `répondue` (travaux en
+  cours). Aucune question n'attend une réponse du propriétaire.
+
 ## Synthèse au 2026-09-28T09:4xZ
 
 | Statut | Nombre | ID |
@@ -66,7 +72,7 @@ Aucune au 2026-09-28T09:4xZ. Les quatre dernières (R-22, R-24, R-25, R-31) ont 
 suivante ; leur texte d'origine est archivé plus bas (« Archive — questions R-22, R-24, R-25, R-31 telles que
 posées »).
 
-## Décision du propriétaire du 2026-09-29
+## Décisions du propriétaire du 2026-09-29
 
 Rapport complet : `reponses/REP-20260929-0725-R-32.md`. R-32 : proposée par la coordination (session
 session_01DicSTsgHcvBZyier39WbgU, branche claude/cool-curie-c6snmd, commit `7b75228`, 2026-09-29 ; « clôture proposée au
@@ -76,6 +82,8 @@ Session destinataire : session_01DicSTsgHcvBZyier39WbgU.
 | ID | Statut | Réponse en vigueur | Historique des réponses | Suivi | Travaux |
 |---|---|---|---|---|---|
 | R-32 | répondue | REP-20260929-0725-R-32 (missions 2 de K, L, M, N closes ; périmètre des missions seulement) | idem | — | limites et suites conservées dans `ECARTS.md` et les fiches ; missions suivantes et EC-39 préparées au moment A ; aucun lancement sans votre accord |
+| R-33 | répondue | REP-20260929-0810-R-33 (lancement conditionnel ; développement seulement) | idem | — | vérification de levée, pré-câblages, lancements consignés dans `LIVRAISONS.md` |
+| R-34 | répondue | REP-20260929-0810-R-34 (moteur et modèle hors ligne dans l'installateur final) | idem | — | évaluation des candidats par M (mission 3) présentée au propriétaire, puis intégration après son choix |
 
 ## Réponses du propriétaire du 2026-09-28, vers 09:34Z
 

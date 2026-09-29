@@ -135,8 +135,10 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
 - **Contenu** : capture du micro selon R-31 (armée par le module, indicateur, morceaux bornés écrits en flux, reprise
   sans perte) après le pré-câblage P3-3 ; panneau d'enregistrement dans l'écran de réunion (point d'extension
   pré-câblé ; propositions d'IA de la réunion affichées par la coordination) ; ADR et, si l'évaluation le permet,
-  moteur de transcription local avec un modèle choisi par l'utilisateur (aucun modèle livré avec l'installateur sans
-  décision du propriétaire ; adoption du programme : demande à la coordination) ; conservation automatique seulement si
+  **évaluation des moteurs de transcription locale** présentée au propriétaire (décision R-34 : l'installateur final
+  contiendra le moteur et au moins un modèle hors ligne ; pour chaque candidat : taille ajoutée à l'installateur,
+  processeur, mémoire, GPU éventuel, vitesse, qualité en français, Windows, licences du programme et du modèle ; aucun
+  plafond de ressources fixé à la place du propriétaire ; intégration après son choix) ; conservation automatique seulement si
   le responsable l'active ; liste commune des opérations sensibles adoptée (P3-5) ; adaptation des connecteurs et de
   l'assistant au crochet d'autorisation des écritures (P3-2) ; points d'information des revues.
 - **Limites et suites conservées** : ordre des décisions d'accord en mode équipe synchronisé (après C3 de K) ; audio

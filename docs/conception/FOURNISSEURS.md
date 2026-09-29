@@ -147,8 +147,12 @@ proposée (choix réversibles de la coordination) :
 - **Responsable de l'espace** : compte qui détient la capacité « régler et appliquer la conservation » du catalogue
   des permissions (chantier K) ; aucun rôle imposé ; en mode individuel, le propriétaire de l'espace.
 
-Candidats à
-évaluer (licences, taille des modèles, qualité en français) sans en figer aucun. Le résumé ou l'extraction d'actions
+**Moteur local livré (décision R-34 du 2026-09-29)** : l'installateur final contient le moteur et au moins un modèle
+de transcription utilisable hors ligne, sans téléchargement après l'installation. Les candidats sont d'abord évalués
+(mission 3 de M) et présentés au propriétaire avec, pour chacun : taille ajoutée à l'installateur, besoins en
+processeur et en mémoire, GPU éventuel, vitesse, qualité en français, fonctionnement sous Windows, licences du
+programme et du modèle ; aucun plafond de ressources n'est fixé à sa place ; le propriétaire choisit ; sans compromis
+acceptable, les options lui sont présentées avant tout changement de l'exigence. Le résumé ou l'extraction d'actions
 par une IA produisent des propositions (D-08).
 
 ### 4.3 Assistants IA (R-19, R-27)
