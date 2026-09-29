@@ -61,6 +61,23 @@ export const ACTION_LABELS: Record<string, string> = {
   auto_disabled: 'Application automatique désactivée',
   auto_failed: 'Application automatique non faite',
   discarded: 'Non conservé',
+  // Enregistrements : accords, notice, captures du micro, transcriptions (revue LM4-6 ; le détail est dans le résumé).
+  recording_granted: 'Accord d’enregistrement donné',
+  recording_refused: 'Enregistrement refusé',
+  recording_withdrawn: 'Accord d’enregistrement retiré',
+  notice_set: 'Notice modifiée',
+  rule_set: 'Règle de conservation',
+  send_granted: 'Envoi accordé',
+  started: 'Capture démarrée',
+  paused: 'Capture en pause',
+  resumed: 'Capture reprise',
+  aborted: 'Capture abandonnée',
+  interrupted: 'Interruption',
+  captured: 'Audio capté',
+  captured_partial: 'Audio capté (partie conservée)',
+  open_failed: 'Traitement à l’ouverture non fait',
+  failed: 'Échec',
+  actions_extracted: 'Actions extraites',
 };
 
 /** Actions propres à un module (`meetings.agenda_added`) : libellé du module, le détail est dans le résumé. */
@@ -114,6 +131,7 @@ const KIND_LABELS: Record<string, string> = {
   recording_consent: 'Accord d’enregistrement',
   recording_transcript: 'Transcription',
   recording_retention: 'Conservation des enregistrements',
+  recording_capture: 'Capture du micro',
   // Packs d'éléments (mission 2 du chantier G, demande 4).
   element_pack: 'Pack d’éléments',
 };
