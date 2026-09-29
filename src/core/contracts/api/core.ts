@@ -38,6 +38,14 @@ const shortText = (max: number) => z.string().trim().max(max);
 /** Longueur maximale du motif de dépréciation d'une version de méthode (`methods.deprecate`). */
 export const METHOD_DEPRECATION_REASON_MAX = 1000;
 
+/** Origine commune d'une proposition (création, modification, transition). */
+const proposalSource = {
+  projectId: idSchema,
+  sourceKind: z.string().min(1).max(64),
+  sourceId: idSchema.nullable().optional(),
+  sourceExcerpt: shortText(10000).nullable().optional(),
+};
+
 export const coreParams = {
   'app.info': noParams,
   /** État du démarrage : dernier espace et éventuelle erreur de réouverture automatique (UC-02). */
@@ -217,14 +225,32 @@ export const coreParams = {
     sourceKind: z.string().optional(),
     sourceId: idSchema.optional(),
   }),
-  'proposals.create': z.strictObject({
-    projectId: idSchema,
-    sourceKind: z.string().min(1).max(64),
-    sourceId: idSchema.nullable().optional(),
-    sourceExcerpt: shortText(10000).nullable().optional(),
-    targetTypeKey: z.string().min(1),
-    payload: z.strictObject({ title: shortText(500).min(1), fields: fieldValuesSchema.optional() }),
-  }),
+  /**
+   * Proposition soumise à validation humaine (D-08). `kind` (P3-6, D2-8) : `create` (défaut) crée un objet à
+   * l'acceptation ; `update` modifie le titre ou des champs d'un objet existant ; `transition` le fait changer d'état.
+   * Pour `update` et `transition`, `baseRev` est la révision lue par l'auteur de la proposition : une révision différente
+   * est refusée (`CONFLICT`) ; les valeurs attendues avant sont lues par le noyau.
+   */
+  /**
+   * Union discriminée par `kind` (absent : création) : une erreur nomme le champ fautif (revue P3-6, P36-9). La source
+   * lisible (`Proposal.sourceLabel`) n'est jamais un paramètre : elle vient de l'opération de service en cours.
+   */
+  'proposals.create': z.discriminatedUnion('kind', [
+    z.strictObject({
+      ...proposalSource,
+      kind: z.literal('create').optional(),
+      targetTypeKey: z.string().min(1),
+      payload: z.strictObject({ title: shortText(500).min(1), fields: fieldValuesSchema.optional() }),
+    }),
+    z.strictObject({
+      ...proposalSource,
+      kind: z.literal('update'),
+      itemId: idSchema,
+      baseRev: z.number().int().min(1),
+      payload: z.strictObject({ title: shortText(500).min(1).optional(), fields: fieldValuesSchema.optional() }),
+    }),
+    z.strictObject({ ...proposalSource, kind: z.literal('transition'), itemId: idSchema, baseRev: z.number().int().min(1), to: z.string().min(1).max(64) }),
+  ]),
   /** Validation humaine : l'appelant est l'acteur courant. `overrides` = acceptation avec modification. */
   'proposals.accept': z.strictObject({
     id: idSchema,

@@ -15,7 +15,6 @@ import type {
 } from '../../../core/contracts/entities';
 import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/method';
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
-import { newId } from '../../../core/domain/ids';
 import { evaluateMilestone, suggestMilestoneDates } from '../../../core/domain/phases';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -42,6 +41,9 @@ interface DecisionRow {
   decided_by: string;
   decided_at: string;
 }
+
+/** Méthode d'API de chaque changement de statut, pour la décision des écritures de service (revue P31-13). */
+const STATUS_METHODS = { reopened: 'projects.reopen', archived: 'projects.archive', unarchived: 'projects.unarchive' } as const;
 
 const KIND_LABELS: Record<MilestoneDecisionKind, string> = {
   approved: 'validé',
@@ -161,6 +163,7 @@ export class PhaseService {
     this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
+      this.s.authorizeServiceWrite('plan', 'phases.plan', { projectId: project.id });
       const def = this.s.projects.methodOf(project);
       const phase = def.phases.find((p) => p.key === params.phaseKey);
       if (!phase) throw new PosError('VALIDATION', `Phase inconnue pour la méthode du projet : ${params.phaseKey}.`);
@@ -193,7 +196,7 @@ export class PhaseService {
   }
 
   private recordDecision(project: Project, phaseKey: string | null, kind: MilestoneDecisionKind, comment: string | null, reserves: string | null, checks: CheckResult[]): string {
-    const id = newId();
+    const id = this.s.newEntityId();
     this.s.db.run(
       `INSERT INTO milestone_decisions (id, project_id, phase_key, kind, comment, reserves, checks, decided_by, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
@@ -240,6 +243,7 @@ export class PhaseService {
       const project = this.s.projects.get(params.projectId);
       requireRev(project.rev, params.rev);
       this.s.projects.assertWritable(project);
+      this.s.authorizeServiceWrite('decide', 'phases.decide', { projectId: project.id });
       const def = this.s.projects.methodOf(project);
       this.sync(project, def);
       const current = this.s.projects.get(project.id).currentPhase;
@@ -308,6 +312,7 @@ export class PhaseService {
       const project = this.s.projects.get(params.id);
       requireRev(project.rev, params.rev);
       if (project.status !== 'active') throw new PosError('CONFLICT', 'Seul un projet actif peut être clôturé.');
+      this.s.authorizeServiceWrite('decide', 'projects.close', { projectId: project.id });
       const def = this.s.projects.methodOf(project);
       const overview = this.closureOverview(project.id);
       const comment = params.comment.trim() || null;
@@ -329,11 +334,12 @@ export class PhaseService {
     });
   }
 
-  private setStatus(id: string, rev: number, from: Project['status'], to: Project['status'], action: string, summary: string, reason?: string): Project {
+  private setStatus(id: string, rev: number, from: Project['status'], to: Project['status'], action: keyof typeof STATUS_METHODS, summary: string, reason?: string): Project {
     return this.s.tx(() => {
       const project = this.s.projects.get(id);
       requireRev(project.rev, rev);
       if (project.status !== from) throw new PosError('CONFLICT', `Opération impossible : le projet est « ${project.status} ».`);
+      this.s.authorizeServiceWrite('status', STATUS_METHODS[action], { projectId: id });
       this.s.db.run('UPDATE projects SET status = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', to, this.s.now(), this.s.actor.name, id);
       this.s.record({
         projectId: id,

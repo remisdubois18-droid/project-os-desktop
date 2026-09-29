@@ -1,0 +1,196 @@
+/**
+ * Chantier G, mission 2 — packs d'éléments au niveau de l'API (backend réel, SQLite temporaire) : créer depuis une
+ * méthode, exporter, importer par copie dans un autre espace, jamais de remplacement, nouvelle version à côté, pack
+ * altéré refusé, références de modèles (correspondance par empreinte, aller-retour export → import), persistance.
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { resolvePacksAccessTarget } from '../../src/backend/modules/packs/access';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { blankMethod } from '../../src/core/methods/builtin';
+import { insertForm } from '../../src/core/packs';
+import { IDENTIFYING_PROPS, writeDocx } from '../fixtures/documents/docx-builder';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+
+function sourceMethod(): MethodDefinition {
+  return {
+    ...structuredClone(blankMethod),
+    key: 'user.source',
+    version: '1.0.0',
+    name: 'Méthode source',
+    views: [],
+    phases: [],
+    objectTypes: [
+      {
+        key: 'tache',
+        label: 'Tâche',
+        pluralLabel: 'Tâches',
+        refPrefix: 'T',
+        traits: ['action'],
+        workflow: 'suivi',
+        fields: [
+          { key: 'responsable', label: 'Responsable', type: 'person' },
+          { key: 'charge', label: 'Charge', type: 'number', min: 0 },
+          { key: 'taux', label: 'Taux', type: 'number' },
+          { key: 'cout', label: 'Coût', type: 'number', formula: { op: 'mul', args: [{ field: 'charge' }, { field: 'taux' }] } },
+        ],
+        form: { sections: [{ key: 'pilotage', label: 'Pilotage', fields: ['responsable'] }, { key: 'couts', label: 'Coûts', fields: ['cout'] }] },
+      },
+    ],
+    workflows: [
+      {
+        key: 'suivi',
+        label: 'Suivi',
+        initial: 'a_faire',
+        states: [
+          { key: 'a_faire', label: 'À faire', category: 'todo' },
+          { key: 'fait', label: 'Fait', category: 'done' },
+        ],
+        transitions: [{ from: ['a_faire'], to: 'fait', conditions: [{ op: 'filled', field: 'responsable' }] }],
+      },
+    ],
+  };
+}
+
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'A'), name: 'A' });
+  await app.call('methods.importDefinition', { definition: sourceMethod() });
+});
+afterEach(() => env.cleanup());
+
+async function switchTo(name: string) {
+  await app.call('workspace.close');
+  await app.call('workspace.create', { directory: join(env.workspacesDir, name), name });
+}
+
+const baseCreate = { methodKey: 'user.source', methodVersion: '1.0.0', key: 'suivi_taches', version: '1.0.0', name: 'Suivi des tâches', workflows: ['suivi'], forms: ['tache'], templates: [] };
+
+describe('packs d’éléments (UC-13, EC-39)', () => {
+  it('créer, exporter, importer par copie dans un autre espace, sans remplacement, persistance', async () => {
+    const created = await app.call('packs.create', { ...baseCreate, author: '' });
+    expect(created).toMatchObject({ key: 'suivi_taches', version: '1.0.0', author: '', origin: 'created', counts: { workflows: 1, forms: 1, templates: 0 } });
+    expect(created.content.forms[0]!.fields.map((f) => f.key)).toEqual(['responsable', 'charge', 'taux', 'cout']);
+    const history = await app.call('history.list', { entityId: 'suivi_taches@1.0.0' });
+    expect(history.map((e) => e.action)).toContain('created');
+    // Jamais de remplacement, même à la création.
+    await expect(app.call('packs.create', baseCreate)).rejects.toMatchObject({ code: 'CONFLICT' });
+    await expect(app.call('packs.create', { ...baseCreate, version: '1.0.1', workflows: [], forms: [] })).rejects.toMatchObject({ code: 'VALIDATION' });
+
+    const file = join(env.root, 'pack.json');
+    const exported = await app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: file });
+    expect(exported.checksum).toBe(created.checksum);
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ format: 'project-os/element-pack', formatVersion: 1, key: 'suivi_taches' });
+    await expect(app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: file })).rejects.toMatchObject({ code: 'CONFLICT' });
+    await expect(app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: join(env.workspacesDir, 'A', 'x.json') })).rejects.toThrow();
+
+    await switchTo('B');
+    const preview = await app.call('packs.read', { path: file });
+    expect(preview).toMatchObject({ state: 'absent', installedVersions: [], suggestedKey: null });
+    const imported = await app.call('packs.import', { path: file, checksum: preview.pack.checksum });
+    expect(imported).toMatchObject({ created: true, detail: { origin: 'imported', checksum: created.checksum } });
+    expect((await app.call('packs.read', { path: file })).state).toBe('identical');
+    expect((await app.call('packs.import', { path: file, checksum: created.checksum })).created).toBe(false);
+
+    // Même clé et version avec un autre contenu : refus ; copie sous une autre clé proposée ; rien n'est remplacé.
+    await app.call('methods.importDefinition', { definition: sourceMethod() });
+    const other = join(env.root, 'autre.json');
+    await switchTo('C');
+    await app.call('methods.importDefinition', { definition: sourceMethod() });
+    await app.call('packs.create', { ...baseCreate, forms: [] });
+    await app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: other });
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: join(env.workspacesDir, 'B') });
+    const conflict = await app.call('packs.read', { path: other });
+    expect(conflict).toMatchObject({ state: 'conflict', suggestedKey: 'suivi_taches_copie' });
+    await expect(app.call('packs.import', { path: other, checksum: conflict.pack.checksum })).rejects.toMatchObject({ code: 'CONFLICT' });
+    const copy = await app.call('packs.import', { path: other, checksum: conflict.pack.checksum, targetKey: 'suivi_taches_copie' });
+    expect(copy.detail.key).toBe('suivi_taches_copie');
+    expect((await app.call('packs.get', { key: 'suivi_taches', version: '1.0.0' })).checksum).toBe(created.checksum);
+
+    // Persistance après réouverture.
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: join(env.workspacesDir, 'B') });
+    expect((await app.call('packs.list')).map((p) => `${p.key}@${p.version}`)).toEqual(['suivi_taches@1.0.0', 'suivi_taches_copie@1.0.0']);
+  });
+
+  it('nouvelle version installée à côté de l’ancienne ; rien retiré automatiquement', async () => {
+    await app.call('packs.create', baseCreate);
+    await app.call('packs.create', { ...baseCreate, version: '1.1.0', forms: [] });
+    const list = await app.call('packs.list');
+    expect(list.map((p) => p.version)).toEqual(['1.1.0', '1.0.0']);
+  });
+
+  it('pack altéré après export : lecture et import refusés', async () => {
+    await app.call('packs.create', baseCreate);
+    const file = join(env.root, 'pack.json');
+    await app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: file });
+    const pack = JSON.parse(readFileSync(file, 'utf8'));
+    pack.content.workflows[0].workflow.states[0].label = 'Modifié';
+    writeFileSync(file, JSON.stringify(pack));
+    await expect(app.call('packs.read', { path: file })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('empreinte invalide') });
+    await expect(app.call('packs.import', { path: file, checksum: pack.checksum })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
+  it('insertion calculée depuis un pack importé : brouillon valide, enregistrable puis publiable', async () => {
+    const created = await app.call('packs.create', baseCreate);
+    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.blank', version: '1.0.0' }, name: 'Cible' });
+    const def = structuredClone(draft.definition);
+    def.views = [];
+    def.objectTypes = [{ key: 'action', label: 'Action', pluralLabel: 'Actions', refPrefix: 'A', traits: [], fields: [{ key: 'responsable', label: 'Responsable', type: 'person' }] }];
+    const r = insertForm(def, created.content.forms[0]!, 'action');
+    expect(r.issues).toEqual([]);
+    await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: r.definition! });
+    const published = await app.call('methods.publish', { key: draft.key, version: draft.version });
+    // « Pilotage » ne contiendrait que « Responsable », réutilisé et déjà placé : non créée (expliqué dans les notes).
+    expect(r.notes).toContain('Section « Pilotage » non créée : tous ses champs sont déjà placés.');
+    expect(published.definition.objectTypes[0]!.form!.sections.map((s) => s.label)).toEqual(['Informations générales', 'Coûts']);
+  });
+
+  it('références de modèles : empreinte de version, correspondance exacte, sinon modèles de même nom proposés', async () => {
+    const docx = writeDocx(join(env.root, 'Compte rendu.docx'), undefined, undefined, IDENTIFYING_PROPS);
+    const tpl = await app.call('documents.importTemplate', { sourcePath: docx, name: 'Compte rendu' });
+    const v = tpl.versions[0]!;
+    const created = await app.call('packs.create', { ...baseCreate, templates: [{ templateId: tpl.id }] });
+    expect(created.content.templates).toEqual([{ sha256: v.sha256, name: 'Compte rendu', format: 'docx' }]);
+    expect(await app.call('packs.resolveTemplates', { key: 'suivi_taches', version: '1.0.0' })).toEqual([
+      { ref: created.content.templates[0], match: expect.objectContaining({ templateId: tpl.id, versionId: v.id }), sameName: [] },
+    ]);
+    // Aller-retour du modèle : export du fichier de la version, import dans un autre espace (chemin des extensions).
+    const out = join(env.root, 'export-modele.docx');
+    const exportedFile = await app.call('documents.exportTemplateFile', { versionId: v.id, targetPath: out });
+    const packFile = join(env.root, 'pack.json');
+    await app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: packFile });
+    await switchTo('B');
+    const preview = await app.call('packs.read', { path: packFile });
+    await app.call('packs.import', { path: packFile, checksum: preview.pack.checksum });
+    // Modèle absent de l'espace : signalé, aucun modèle créé.
+    const absent = await app.call('packs.resolveTemplates', { key: 'suivi_taches', version: '1.0.0' });
+    expect(absent).toEqual([{ ref: created.content.templates[0], match: null, sameName: [] }]);
+    expect(await app.call('documents.listTemplates', { includeArchived: true })).toEqual([]);
+    const again = await app.call('documents.importTemplate', { sourcePath: out, name: 'Compte rendu' });
+    const survived = again.versions[0]!.sha256 === v.sha256;
+    // Constat établi par ce test (ADR G-2) : l'empreinte SURVIT à l'aller-retour export → import par défaut.
+    expect({ exported: exportedFile.sha256 === v.sha256, survived }).toEqual({ exported: true, survived: true });
+    const found = await app.call('packs.resolveTemplates', { key: 'suivi_taches', version: '1.0.0' });
+    expect(found[0]!.match).toMatchObject({ templateId: again.id });
+    // Un modèle de même nom mais d'un autre contenu n'est jamais associé : il est seulement proposé.
+    await switchTo('C');
+    await app.call('packs.import', { path: packFile, checksum: preview.pack.checksum });
+    const different = writeDocx(join(env.root, 'autre.docx'), undefined, 'Autre en-tête {{reference}}');
+    const homonym = await app.call('documents.importTemplate', { sourcePath: different, name: 'Compte rendu' });
+    const proposed = await app.call('packs.resolveTemplates', { key: 'suivi_taches', version: '1.0.0' });
+    expect(proposed[0]).toMatchObject({ match: null, sameName: [expect.objectContaining({ templateId: homonym.id })] });
+  });
+
+  it('cible d’accès : la bibliothèque est un contenu de l’espace', () => {
+    expect(resolvePacksAccessTarget({ method: 'packs.create', params: {} })).toEqual({ projectId: null });
+    expect(resolvePacksAccessTarget({ method: 'documents.getTemplate', params: {} })).toBeUndefined();
+  });
+});

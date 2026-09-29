@@ -14,14 +14,14 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | D — documents | `session_01VDbuTkErgLeV7o2RYRo7GQ` | `claude/chantier-d-documents` | relances intégrées (`f1b790d`) ; clos pour cette vague |
 | E — risques et budget | `session_01SPjCdKvM9NuAHk4y9qwkM8` | `claude/chantier-e-risques-budget` | intégré le 2026-09-26 ; relance 2 (`9b3c804`) intégrée le 2026-09-27 (`e64cd5b`) ; clos |
 | F — portefeuille | `session_0174ajFbPeCozgKbKr8p3Zgm` | `claude/chantier-f-portefeuille` | intégré le 2026-09-26 ; relance (6 commits, `fb86179` → `27ee8a4`) intégrée le 2026-09-27 (`2715b19`, conflit résolu) ; clos |
-| G — Studio 2 | `session_01EH1Lst7xDfpzM5mu6YJLm1` | `claude/chantier-g-studio-2` | intégré (`89561c8`), clos |
+| G — Studio 2 | `session_01EH1Lst7xDfpzM5mu6YJLm1` | `claude/chantier-g-studio-2` | mission 1 intégrée (`89561c8`), close ; mission 2 (EC-39) intégrée `66c9be8` le 2026-09-29, relance 1 |
 | H — import | `session_01X5Y37pc8Cgf8nDRpad6wmc` | `claude/chantier-h-import` | intégré (jusqu'à `9ca0b14`) ; clos pour cette vague |
 | CTRL — contrôle des chevauchements | `session_01BSSctPtZnNSbC9rsWRW8X1` | `claude/youthful-brown-6f5hvz` | intégré (`11e8e3a`) ; clos ; registre et procédure adoptés par la coordination |
 | I — extensions | `session_01ANMFnwm1563gqy1ZdHoxgW` | `claude/chantier-i-extensions` | lancé le 2026-09-27 à 02:40:00Z (vague 6) |
 | J — connecteurs | `session_01TmewG1KrtoHLBsLMRLpV79` | `claude/chantier-j-connecteurs` | lancé le 2026-09-27 à 02:40:01Z (vague 6) |
 | K — collaboration | `session_01TsxmU9TyRUTBy3aQdZaDYk` | `claude/chantier-k-collaboration` | lancé le 2026-09-28 à 07:47:47Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 intégrée (`3af58a1`) ; relance 1 livrée (LIV-20260928-0915-K) |
-| L — formats | `session_01WV9zLd5KwnconcqgEiE3gR` | `claude/chantier-l-formats` | lancé le 2026-09-28 à 07:47:59Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 intégrée (`20772a3`) ; relance 1 livrée (LIV-20260928-0915-L) |
-| M — fournisseurs | `session_015EgUvDUdQDKJrC8snxCeFb` | `claude/chantier-m-fournisseurs` | lancé le 2026-09-28 à 07:48:12Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 non intégrée (moment C) ; relance 1 livrée (LIV-20260928-0915-M) |
+| L — formats | `session_01WV9zLd5KwnconcqgEiE3gR` | `claude/chantier-l-formats` | lancé le 2026-09-28 à 07:47:59Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 intégrée le 2026-09-29 (`01a9ed1`, sous réserves), relance 1 |
+| M — fournisseurs | `session_015EgUvDUdQDKJrC8snxCeFb` | `claude/chantier-m-fournisseurs` | lancé le 2026-09-28 à 07:48:12Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0830-M), points 1 et 2 débloqués (LIV-20260929-0850-M), point 7 débloqué (LIV-20260929-1031-M) |
 | N — extensions à code | `session_01PxEk2xhamsWWerisv9LeeM` | `claude/chantier-n-extensions-code` | lancé le 2026-09-28 à 07:48:24Z (moment A du 2026-09-28, base `ecc747c`) ; mission 1 non intégrée (moment C) ; relance 1 livrée (LIV-20260928-0915-N) |
 
 ## Registre
@@ -1008,4 +1008,32 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Objet : lancement de la mission 3 sur les parties qui ne dépendent pas de P3-1 ni de P3-2 (D3-9 révisé, périmètre inchangé) : point 5 (suites de la mission 2), point 6 (précisions d'accès des méthodes neuves, à mesure des demandes transmises), ADR préparatoire (état initial de l'espace d'équipe, coffre illisible A3L-4, méthode de lecture `sync.*` A3L-3, compte d'une exécution planifiée, **demandes précises pour P3-1 et P3-2**). Points 1 à 4 : après P3-1, P3-2 et leur revue indépendante. Avis de clôture R-32 joint. Décisions R-32, R-33 ; plan du moment A version 2.1 ; vérification de levée « aucun chevauchement trouvé ». Base : `adc8c5c`. Texte exact : `scratchpad/gen/m3/K.final.txt` de la session de coordination, reproduit dans le déclencheur.
 - Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
 - Preuve : `trig_018MK5XePJ7HaxDhGcvMjm9i`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T08:45:52.149912600Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-0935-N — Réponses N-6 et N-7 ; pré-câblage P3-7 ; demande des besoins pour P3-6
+- Expéditeur : coordination. Destinataire : `session_01PxEk2xhamsWWerisv9LeeM`, branche `claude/chantier-n-extensions-code`.
+- Objet : REP-20260929-0925-N-6 (revue de l'ADR-N8 : « à corriger avant implémentation », bloquants ADRN8-1 et ADRN8-2 ; option B écartée, C refusée ; P3-7 pré-câblé `0f03521` ; choix réversibles : déclenchement sur demande, liens limités au projet, `ui.render` seulement depuis le panneau) ; REP-20260929-0905-N-7 et REP-20260929-0945-K-11 (d) (règle du compte retenue ; arrêt d'office non exigé ; inscriptions à l'intégration ; `files.choose` refusé en exécution planifiée) ; demande d'une ADR courte du point 4 avec les besoins précis pour P3-6. Base : `2f919e8`. Texte exact : `scratchpad/gen/m3/N_n6n7.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01EF3Sb62ysB541jg4xCcDvy`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T09:15:47.760925866Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-0955-K — Réponse K-11 ; précisions d'accès reçues
+- Expéditeur : coordination. Destinataire : `session_01TsxmU9TyRUTBy3aQdZaDYk`, branche `claude/chantier-k-collaboration`.
+- Objet : REP-20260929-0945-K-11 ((a), (b), (c) retenues ; (d) non retenue telle quelle, règle de N ; (e) base du pré-câblage, écart connu : plusieurs transactions par appel de premier niveau) ; précisions d'accès du point 6 à traiter à mesure (L `documents.exportView` ; G `packs.*` ; N panneaux à venir ; M capture à venir). Base : `2f919e8`. Texte exact : `scratchpad/gen/m3/K_k11.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01PFbZPUJHGRDPn1Aa2TvGif`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T09:15:48.421876595Z`, `session_id = cse_01TsxmU9TyRUTBy3aQdZaDYk`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-1030-G — Mission 2 intégrée ; relance 1 de la mission 2
+- Expéditeur : coordination. Destinataire : `session_01EH1Lst7xDfpzM5mu6YJLm1`, branche `claude/chantier-g-studio-2`.
+- Objet : mission 2 intégrée `66c9be8` (moment C ; revue `revues/2026-09-29-moment-C-mission2-G.md`, intégrable sous réserves) ; relance 1 : M2-G-1 à M2-G-3 (réserves), M2-G-4 à M2-G-11 (mineurs ; M2-G-6 : empreinte sur toute l'enveloppe sauf `checksum`, choix réversible de la coordination), M2-G-12 écrit comme limite. Base : `9e3aba1`. Texte exact : `scratchpad/gen/m3/G_r1.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_0138oLyaGkcJypEkBasKx1Rc`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T09:42:10.047430896Z`, `session_id = cse_01EH1Lst7xDfpzM5mu6YJLm1`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-1031-M — P3-2 revu et corrigé : point 7 débloqué
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : pré-câblage P3-2 revu (`revues/2026-09-29-precablage-P3-1-P3-2.md`, P3-2 utilisable par M sous les réserves P31-13 à P31-15) et corrigé `f9121cb` ; point 7 (écritures des connecteurs et de l'assistant dans `runServiceOperation`, compte qui a configuré ou lancé l'opération) ; P31-15 (simulation dans l'opération de service, ligne par ligne, `FORBIDDEN` gardé) ; capture sur déclaration explicite (information : secrets couverts par la règle commune, `externalMethods` à déclarer, `newEntityId`). R-34 reste prioritaire. Base : `f9121cb`. Texte exact : `scratchpad/gen/m3/M_p7.final.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_017SbjuWm6LcTheErZxZDAPU`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T10:31:28.595663403Z`, `session_id = cse_015EgUvDUdQDKJrC8snxCeFb`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
