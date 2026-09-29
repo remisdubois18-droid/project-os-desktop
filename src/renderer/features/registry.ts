@@ -15,7 +15,7 @@ import { providersFeature } from './providers';
 import { syncFeature } from './sync';
 import { recordingsFeature } from './recordings';
 import { packsFeature } from './packs';
-import type { CockpitCard, FeatureModule, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WorkspaceSection } from './types';
+import type { CockpitCard, FeatureModule, MeetingPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
   studioFeature,
@@ -56,4 +56,9 @@ export function studioInserts(target: StudioInsertTarget): StudioInsert[] {
 /** Actions des modules dans la barre des vues de la méthode (export des vues). */
 export function viewActions(): ViewAction[] {
   return FEATURES.flatMap((f) => f.viewActions ?? []).sort((a, b) => a.order - b.order);
+}
+
+/** Panneaux des modules dans l'écran d'une réunion (enregistrement). */
+export function meetingPanels(): MeetingPanel[] {
+  return FEATURES.flatMap((f) => f.meetingPanels ?? []).sort((a, b) => a.order - b.order);
 }
