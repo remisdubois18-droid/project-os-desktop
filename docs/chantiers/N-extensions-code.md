@@ -644,6 +644,11 @@ pré-câblage du point d'extension P3-7 (D3-9).
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-29T09:16Z — LIV-20260929-0935-N reçu (réponses N-6 et N-7, besoins pour P3-6)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` = `2f919e8` fusionnée. À faire : ADR-N8 corrigée (ADRN8-1 à 15) puis
+  implémentation de `ui.panel` ; `files.choose` refusé dans une exécution planifiée ; limite de l'ADR-N7 ; ADR du point 4
+  (besoins pour P3-6) ; demande de précisions d'accès pour K.
+
 ### 2026-09-29T08:43Z — mission 3 : points 1, 2 (ADR) et 3 faits
 - Fait et vérifié : voir « Mission 3 — compte rendu (points 1 à 3) » en fin de fiche. Demandes N-6 et N-7 posées.
   Points 4 et 5 en attente de leurs préalables.
