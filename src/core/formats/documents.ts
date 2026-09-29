@@ -117,14 +117,6 @@ export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
     ...METADATA_LIMITS,
     SLIDES_OPENING,
   ], false, 'diapositives'),
-  // Mission 3 : variantes avec macros.
-  wordProcessing('docm', MACRO_FLOW, 'un document .docm (un modèle .dotm produit un document .docm)', [PREVIEW_LIMIT, ...MACRO_LIMITS, OOXML_ACTIVE, ...METADATA_LIMITS, OPENING], false, 'paragraphes'),
-  wordProcessing('xlsm', MACRO_FLOW, 'un classeur .xlsm (un modèle .xltm produit un classeur .xlsm)', [SHEET_PREVIEW, ...MACRO_LIMITS, ...SHEET_LIMITS, XLSX_OUTSIDE, OOXML_ACTIVE, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules'),
-  wordProcessing('pptm', MACRO_FLOW, 'une présentation .pptm (un modèle .potm produit une présentation .pptm)', [SLIDES_PREVIEW, ...MACRO_LIMITS, 'Pas de relecture des valeurs dans une présentation modifiée : les divergences sont dites indisponibles (le texte reste cherchable).', OOXML_ACTIVE, ...METADATA_LIMITS, SLIDES_OPENING], false, 'diapositives'),
-  // Mission 3 : documents ODF à plat.
-  wordProcessing('fodt', FLAT_FLOW, 'un document .fodt (à plat)', [PREVIEW_LIMIT, ...FLAT_LIMITS, 'Emplacements générés repérés par des signets ODF (`pos:…`) : leur conservation après modification dans LibreOffice reste à vérifier en recette.', ...METADATA_LIMITS, OPENING], true, 'paragraphes', FLAT_BENCH),
-  wordProcessing('fods', FLAT_FLOW, 'un classeur .fods (à plat)', [SHEET_PREVIEW, ...FLAT_LIMITS, ...SHEET_LIMITS, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules', FLAT_BENCH),
-  wordProcessing('fodp', FLAT_FLOW, 'une présentation .fodp (à plat)', [SLIDES_PREVIEW, ...FLAT_LIMITS, 'Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées.', ...METADATA_LIMITS, SLIDES_OPENING], false, 'diapositives', FLAT_BENCH),
   wordProcessing('pptx', SLIDES_FLOW, 'une présentation .pptx (un modèle .potx ou un diaporama .ppsx produit une présentation .pptx)', [
     SLIDES_PREVIEW,
     'Pas de relecture des valeurs dans une présentation modifiée : les divergences sont dites indisponibles (le texte reste cherchable).',
@@ -133,4 +125,12 @@ export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
     ...METADATA_LIMITS,
     SLIDES_OPENING,
   ], false, 'diapositives'),
+  // Mission 3 : variantes avec macros.
+  wordProcessing('docm', MACRO_FLOW, 'un document .docm (un modèle .dotm produit un document .docm)', [PREVIEW_LIMIT, ...MACRO_LIMITS, OOXML_ACTIVE, ...METADATA_LIMITS, OPENING], false, 'paragraphes'),
+  wordProcessing('xlsm', MACRO_FLOW, 'un classeur .xlsm (un modèle .xltm produit un classeur .xlsm)', [SHEET_PREVIEW, ...MACRO_LIMITS, ...SHEET_LIMITS, XLSX_OUTSIDE, OOXML_ACTIVE, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules'),
+  wordProcessing('pptm', MACRO_FLOW, 'une présentation .pptm (un modèle .potm produit une présentation .pptm)', [SLIDES_PREVIEW, ...MACRO_LIMITS, 'Pas de relecture des valeurs dans une présentation modifiée : les divergences sont dites indisponibles (le texte reste cherchable).', OOXML_ACTIVE, ...METADATA_LIMITS, SLIDES_OPENING], false, 'diapositives'),
+  // Mission 3 : documents ODF à plat.
+  wordProcessing('fodt', FLAT_FLOW, 'un document .fodt (à plat)', [PREVIEW_LIMIT, ...FLAT_LIMITS, 'Emplacements générés repérés par des signets ODF (`pos:…`) : leur conservation après modification dans LibreOffice reste à vérifier en recette.', ...METADATA_LIMITS, OPENING], true, 'paragraphes', FLAT_BENCH),
+  wordProcessing('fods', FLAT_FLOW, 'un classeur .fods (à plat)', [SHEET_PREVIEW, ...FLAT_LIMITS, ...SHEET_LIMITS, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules', FLAT_BENCH),
+  wordProcessing('fodp', FLAT_FLOW, 'une présentation .fodp (à plat)', [SLIDES_PREVIEW, ...FLAT_LIMITS, 'Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées.', ...METADATA_LIMITS, SLIDES_OPENING], false, 'diapositives', FLAT_BENCH),
 ];
