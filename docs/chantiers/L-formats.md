@@ -1022,3 +1022,59 @@ d'environ 950 Mo au refus), pas en processus séparé plafonné. Le budget de n�
 - **LIV-20260929-0840-L reçu** le 2026-09-29 à 09:06Z : pré-câblage P3-4 intégré (`f06c566`) ; point 4 (export des vues)
   débloqué.
 - Fusion de `origin/claude/cool-curie-c6snmd` (tête `d8daedc`, postérieure à la tête `7fc71f9` annoncée).
+
+### 2026-09-29T09:20Z — Mission 3 : compte rendu
+
+**UC** : UC-23 à UC-28, UC-40 (formats), UC-16 (export des vues de la méthode). Aucune migration (colonne `format`
+libre). Dépendances inchangées (`esbuild`, déjà en dépendance de développement, sert seulement à un test).
+
+- **Point 1 (EC-49, M2R6-L-5, M2R6-L-7)** — commit `06f9211`. Plan du rendu (`planRender`, `wordml.ts`) parcouru par
+  chaque moteur (DOCX, ODF, DrawingML) avant de construire la sortie : texte exact et minimum des nœuds produits,
+  refus avant allocation. Bombes de 2 000 000 d'emplacements refusées sous un tas plafonné à 256 Mo (processus séparé :
+  119 à 155 Mo au refus, 1,4 à 4,7 s), partie inchangée au refus ; bombe de texte refusée en moins d'une seconde (au
+  lieu d'environ 15 s). E19 (valeur de liste XLSX) et E20 (seuil exact 50 000 000) repris en tests.
+  Fichiers : `src/core/documents/{wordml,odf}.ts`, `src/core/presentations/drawingml.ts`, `src/core/formats/documents.ts`,
+  `docs/formats/MATRICE.md`, `tests/unit/formats-robustesse-8.test.ts` (nouveau).
+- **Point 2 (ODF à plat)** — commit `5d33b17`. Variante « à plat » de l'adaptateur ODF (un seul fichier
+  `office:document`, même moteur) : `.fodt`, `.fods`, `.fodp` importés, prévisualisés, générés (à plat, modèle →
+  document) et exportés ; mêmes emplacements, aperçu, relecture et métadonnées que le paquet équivalent (tests de
+  parité) ; contenu actif par le même détecteur (`office:scripts`, événements, objets et images incorporés).
+  Fichiers : `src/backend/modules/documents/{odt,adapters}.ts`, `src/core/documents/{odf,active-content}.ts`,
+  `src/core/contracts/api/documents.ts`, `src/core/formats/{documents,inventory}.ts`, `docs/formats/MATRICE.md`,
+  `tests/fixtures/formats/{flat-builder.ts (nouveau),corpus.ts}`, corpus `note.fodt`, `note.fods`, `note.fodp`,
+  `tests/unit/formats-{plat (nouveau),bench}.test.ts`, `tests/integration/formats-plat.test.ts` (nouveau).
+- **Points 3, 5, 6** — commit `cd5e5a5` (et `d18a002`, `41f396a`). Variantes à macros natives par une fabrique par
+  variante des adaptateurs Word, Excel, PowerPoint (aucun second moteur) ; macros jamais exécutées, signalées, import
+  sur confirmation ; génération dans la même variante, projet VBA repris octet pour octet (**ADR-L3-1**) ;
+  **ADR-L3-2** (conversion facultative, conception seulement) ; lots de l'inventaire (A3L-13).
+  Fichiers : `src/backend/modules/documents/{docx,xlsx,pptx,adapters}.ts`, `src/core/contracts/api/documents.ts`,
+  `src/core/formats/{documents,inventory}.ts`, `docs/formats/MATRICE.md`, `tests/fixtures/formats/corpus.ts`, corpus
+  `note.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm`, `tests/unit/formats-bench.test.ts`,
+  `tests/integration/formats-macros.test.ts` (nouveau), `tests/e2e/formats.spec.ts`, cette fiche.
+- **Point 4 (export des vues)** — commits `bc097fb`, `4f75dd7`. `documents.exportView` : table calculée par
+  `viewTable` (P3-4) sur `items.list` et `projects.columnValues` appelés par le dispatcher ; `.xlsx` par
+  `xlsx-sheet.ts` (M, lecture seule), `.ods` par `ods-write.ts` (nouveau), `.csv` par `core/domain/csv.ts` ;
+  valeurs en texte, formules neutralisées ; action « Exporter… » dans `viewActions`. Module de formats « Export des
+  vues » (xlsx, ods, csv couverts F2). Fichiers : `src/backend/modules/documents/{export-view (nouveau),index}.ts`,
+  `src/core/contracts/api/documents.ts`, `src/core/formats/{types,inventory,declarations,views (nouveau)}.ts`,
+  `src/core/spreadsheets/ods-write.ts` (nouveau), `src/renderer/features/documents/{ExportViewAction (nouveau),index}.tsx`,
+  `docs/formats/MATRICE.md`, `tests/integration/documents-export-vues.test.ts` (nouveau),
+  `tests/e2e/{documents-export-vues (nouveau),formats}.spec.ts`. Demandes **L-7** (précision d'accès, K) et **L-8**
+  (reports à l'intégration).
+- **Mutations rejouées par L** (fichier restauré après chacune) : plan retiré de chaque moteur, valeurs des lignes non
+  comptées, nœuds d'une valeur à 0, texte XLSX non compté, borne ×10, `>=` au lieu de `>` ; à plat : détecteur, type
+  converti, racine et type non vérifiés, budget et taille retirés, images, aperçu ; macros : conversions, types
+  acceptés, extension produite ; export : options ignorées, CSV sans neutralisation, colonnes calculées non lues,
+  fichier existant, dossier de l'espace, cellules en nombre : **toutes détectées**.
+
+**Vérifié** : `npm run formats:matrice` (matrice régénérée, test des preuves conforme) ; `npm run verify` sur
+`4f75dd7` : sortie 0, frontières conformes, « aucun chevauchement trouvé », 132 fichiers (1 ignoré), **1 562 tests**
+(7 ignorés), e2e **63** (1 ignoré) ; `tests/unit/xlsx-sheet.test.ts` rejoué dans `verify`.
+
+**Limites** : conversion par LibreOffice non vérifiable ici (`libreoffice-core` seul, sans Writer, Calc ni Impress :
+essais de fichiers à plat écrits par LibreOffice ignorés) ; le document généré depuis un modèle à macros ne porte pas
+d'avertissement propre (point ouvert d'ADR-L3-1) ; export des vues : valeurs en texte (nombres non calculables), accès
+par la règle par défaut en attendant L-7 ; ouverture réelle dans Word, Excel, PowerPoint, Calc, Impress non vérifiée
+(recette).
+
+**Questions** : L-7 et L-8 (en attente d'une réponse) ; choix réversibles d'ADR-L3-1 et ADR-L3-2 (moment C).
