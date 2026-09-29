@@ -58,6 +58,13 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
   cours). Le poste Windows et les enregistrements réels relèvent de vous (les sessions Cloud sont Linux) ; ce ne sont
   pas des questions ouvertes : M prépare la trousse de mesure et la coordination vous la présentera.
 
+- Mise à jour du 2026-09-29 (vers 22:2xZ) : vos décisions **R-35** (EC-52 : partage de l'audio et des
+  transcriptions entre postes laissé au choix de l'utilisateur, non partagé par défaut), **R-36** (EC-53 : pas
+  d'interdiction, avertissement, y compris au moment des écritures) et **R-37** (nouvel installateur de recette
+  après la finalisation des chantiers en cours) sont consignées (rapports `reponses/REP-20260929-2215-R-35.md`,
+  `-R-36.md`, `-R-37.md`) : `répondue` (travaux en cours). **Une précision non bloquante** vous est demandée sur
+  R-35 : qui fait le choix du partage (la personne qui enregistre, le responsable de l'espace, ou les deux).
+
 ## Synthèse au 2026-09-28T09:4xZ
 
 | Statut | Nombre | ID |
@@ -92,6 +99,9 @@ Session destinataire : session_01DicSTsgHcvBZyier39WbgU.
 | R-32 | répondue | REP-20260929-0725-R-32 (missions 2 de K, L, M, N closes ; périmètre des missions seulement) | idem | — | limites et suites conservées dans `ECARTS.md` et les fiches ; missions suivantes et EC-39 préparées au moment A ; aucun lancement sans votre accord |
 | R-33 | répondue | REP-20260929-0810-R-33 (lancement conditionnel ; développement seulement) | idem | — | vérification de levée, pré-câblages, lancements consignés dans `LIVRAISONS.md` |
 | R-34 | répondue | REP-20260929-1200-R-34 (moteur et modèle hors ligne dans l'installateur final, utilisables sur un poste Windows bureautique courant sans GPU dédié ; précision du 2026-09-29 vers 12:00Z) | REP-20260929-0810-R-34 ; REP-20260929-1200-R-34 | — | évaluation de M complétée sur un poste Windows représentatif, avec de vrais enregistrements de réunions ; résultats, limites et recommandation argumentée présentés au propriétaire, puis intégration après son choix |
+| R-35 | répondue | REP-20260929-2215-R-35 (partage de l'audio et des transcriptions entre postes : choix de l'utilisateur ; non partagé par défaut ; choix explicite, tracé, réversible ; audio et transcription séparés ; conservation propagée) | idem | précision demandée : qui choisit (non bloquante) | ADR commune K et M, revue, contrat, code ; EC-52 |
+| R-36 | répondue | REP-20260929-2215-R-36 (`data.apply` + `network.hosts` non interdits ; avertissement à l'accord et au moment des écritures) | idem | — | avertissement au moment des écritures (N) ; EC-53 |
+| R-37 | répondue | REP-20260929-2215-R-37 (nouvel installateur Windows de recette après la finalisation des chantiers en cours) | idem | — | construction, empreinte, recette à jour, remise (coordination) ; EC-01 |
 
 ## Réponses du propriétaire du 2026-09-28, vers 09:34Z
 
