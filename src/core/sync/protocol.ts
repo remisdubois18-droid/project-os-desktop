@@ -27,7 +27,12 @@ export const syncOperationSchema = z.strictObject({
   node: id,
 });
 
-export const pushRequestSchema = z.strictObject({ node: id, ops: z.array(syncOperationSchema).max(500) });
+/** Nombre maximal d'opérations par envoi (le poste envoie par lots de ce nombre au plus ; revue LK3-5, L20). */
+export const MAX_PUSH_OPS = 200;
+/** Taille visée d'une réponse de `GET /v1/ops` (au moins une opération, quelle que soit sa taille ; revue LK3-1). */
+export const PULL_TARGET_BYTES = 8 * 1024 * 1024;
+
+export const pushRequestSchema = z.strictObject({ node: id, ops: z.array(syncOperationSchema).max(MAX_PUSH_OPS) });
 
 /** Références lisibles attribuées par le point aux objets créés par l'opération (identifiant → référence ; M3-K-1). */
 const refsSchema = z.record(z.string(), z.string()).optional();
@@ -36,10 +41,17 @@ export type PushOutcome =
   | { id: string; status: 'applied'; seq: number; refs?: Record<string, string> | undefined }
   /** Déjà reçue (même identifiant) : jamais rejouée une seconde fois (revue P31-10) ; son résultat d'origine est rendu. */
   | { id: string; status: 'duplicate'; seq: number | null; original: 'applied' | 'refused'; refs?: Record<string, string> | undefined }
-  | { id: string; status: 'refused'; code: string; message: string };
+  | { id: string; status: 'refused'; code: string; message: string }
+  /**
+   * Non traitée pour l'instant, **sans trace au point** (revue LK3-2) : heure de l'opération en avance sur l'heure du
+   * point. Le poste la garde « à envoyer » et présente le décalage de son horloge.
+   */
+  | { id: string; status: 'retry'; code: string; message: string };
 
 export interface PushResponse {
   results: PushOutcome[];
+  /** Heure du point à la réponse (décalage d'horloge du poste présenté à l'écran, revue LK3-2). */
+  pointTime: string;
 }
 
 export const pushResponseSchema = z.strictObject({
@@ -48,8 +60,10 @@ export const pushResponseSchema = z.strictObject({
       z.strictObject({ id, status: z.literal('applied'), seq: z.number().int(), refs: refsSchema }),
       z.strictObject({ id, status: z.literal('duplicate'), seq: z.number().int().nullable(), original: z.enum(['applied', 'refused']), refs: refsSchema }),
       z.strictObject({ id, status: z.literal('refused'), code: z.string().max(40), message: z.string().max(4000) }),
+      z.strictObject({ id, status: z.literal('retry'), code: z.string().max(40), message: z.string().max(4000) }),
     ]),
   ),
+  pointTime: z.string().max(40),
 });
 
 export const pullResponseSchema = z.strictObject({
@@ -59,10 +73,18 @@ export const pullResponseSchema = z.strictObject({
 export type PullResponse = z.infer<typeof pullResponseSchema>;
 
 /**
- * Inscription : nœud attribué, numéro d'ordre courant, compte du jeton et **dernier événement de contenu** de l'espace du
- * point (concordance vérifiée par le poste d'origine, revue M3-K-6).
+ * Inscription : nœud attribué, numéro d'ordre courant, compte du jeton, **dernier événement de contenu** de l'espace du
+ * point (écritures nommées dans un refus) et **empreintes des tables répliquées** du point (concordance vérifiée par le
+ * poste d'origine sur les écritures répliquées, revues M3-K-6 et LK3-3).
  */
-export const registerResponseSchema = z.strictObject({ node: id, seq: z.number().int(), accountId: id, accountName: z.string(), lastEventId: z.string().max(64).nullable() });
+export const registerResponseSchema = z.strictObject({
+  node: id,
+  seq: z.number().int(),
+  accountId: id,
+  accountName: z.string(),
+  lastEventId: z.string().max(64).nullable(),
+  replicated: z.record(z.string().max(120), z.string().max(128)),
+});
 export type RegisterResponse = z.infer<typeof registerResponseSchema>;
 
 export const tokenRequestSchema = z.strictObject({ accountId: id });

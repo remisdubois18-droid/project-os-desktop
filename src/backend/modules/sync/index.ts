@@ -9,11 +9,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SyncApi } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
-import { boundedFetch, TransportError } from '../../../core/providers/transport';
+import { boundedFetch } from '../../../core/providers/transport';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, CapturePort, CaptureTransaction, Handlers, ModuleContext } from '../types';
 import type { Migration } from '../../db/migrations';
-import { checkPointEndpoint, HOSTING_PROFILES, plainLocalhostFetch, plainLocalhostTarget, SyncService } from './service';
+import { removeStationData } from './station';
+import { checkPointEndpoint, HOSTING_PROFILES, plainLocalhostFetch, plainLocalhostTarget, SyncService, transportMessage } from './service';
 
 export const syncMigrations: Migration[] = [
   {
@@ -126,7 +127,7 @@ const SNAPSHOT_MAX_BYTES = 1024 * 1024 * 1024;
 
 function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string> {
   const serviceOf = (session: WorkspaceSession) =>
-    session.service('sync', (s) => new SyncService(s, ctx.secrets, undefined, undefined, (op) => ctx.capture.replay(op)));
+    session.service('sync', (s) => new SyncService(s, ctx.secrets, undefined, undefined, (op) => ctx.capture.replay(op), ctx.app.modules));
   const svc = () => serviceOf(ctx.requireSession());
   capturePorts.set(ctx.app, ctx.capture);
   // Crochet de capture (contrat P3-1) : journal des opérations d'un poste inscrit ; sans effet sinon.
@@ -146,7 +147,7 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
     'sync.clearToken': () => svc().clearToken(),
     'sync.test': () => svc().test(),
     'sync.node': () => (ctx.app.currentSession ? svc().node() : { state: 'individual', node: null, since: null }),
-    'sync.register': () => svc().register(),
+    'sync.register': (p) => svc().register({ confirm: p?.confirm === true }),
     'sync.syncNow': (p) => svc().syncNow(p?.resend ?? []),
     'sync.journal': (p) => svc().journal(p?.limit),
     'sync.issueAccountToken': (p) => svc().issueAccountToken(p.accountId, p.bootstrapToken),
@@ -159,7 +160,7 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
       try {
         res = await boundedFetch(plainLocalhostTarget(url) ? plainLocalhostFetch : (fetch as never), { method: 'GET', url, headers: { authorization: `Bearer ${p.token}` } }, { timeoutMs: 300_000, maxBytes: SNAPSHOT_MAX_BYTES });
       } catch (e) {
-        throw new PosError('UNSUPPORTED', `Point injoignable : ${e instanceof TransportError ? e.message : 'erreur de connexion.'}`);
+        throw new PosError('UNSUPPORTED', transportMessage(e, [p.token]));
       }
       if (res.status !== 200) throw new PosError(res.status === 401 || res.status === 403 ? 'FORBIDDEN' : 'VALIDATION', `Le point refuse de fournir son état (HTTP ${res.status}).`);
       const seq = Number(res.headers.get('x-pos-sync-seq'));
@@ -175,6 +176,8 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
         writeFileSync(archive, res.body);
         if (ctx.app.currentSession) await ctx.app.call('workspace.close');
         await ctx.app.call('backup.restore', { path: archive, directory: p.directory });
+        // Données propres au poste (EC-52, K-12) : jamais reprises de l'état du point, quel que soit le module.
+        removeStationData(p.directory, ctx.app.modules);
       } finally {
         rmSync(tmp, { recursive: true, force: true });
       }

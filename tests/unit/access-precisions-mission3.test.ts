@@ -30,6 +30,9 @@ describe('précisions de la mission 3', () => {
       'recordings.abortCapture': ['write', 'moduleEntity', false, undefined],
       'recordings.recoverCapture': ['write', 'moduleEntity', false, undefined],
       'recordings.captures': ['read', 'item', false, undefined],
+      // N, mission 3 (N-8) : panneaux d'extension, portée du projet du panneau ou de l'espace.
+      'extensions.panels': ['read', 'optionalProject', false, undefined],
+      'extensions.panelAction': ['write', 'optionalProject', false, undefined],
       // K, mission 3 (revue M3-K-5) : inscription permise au titulaire d'un jeton de compte.
       'sync.register': ['write', 'workspace', false, undefined],
     };
