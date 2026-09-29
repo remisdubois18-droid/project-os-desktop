@@ -1587,3 +1587,82 @@ auteur ; ancienne cible de `proposals.accept` ; décision non installée : **tou
 
 **Suite** : tranche 2 (capture et journal local, P31-4, P31-6, P31-10, présentation « écrit localement, non
 synchronisé »).
+
+### 2026-09-29T11:56Z — Points 1 à 3 faits (capture et journal, inscription, réplication C3) — commit `8c26e26`
+
+## Mission 3, points 1 à 3 (LIV-20260929-1120-K) — compte rendu — 2026-09-29
+
+**UC couverts** : UC-42 (réplication C3, première partie ; état **« testé sur serveur simulé »**, jamais « vérifié » :
+la recette sur deux PC Windows reste à faire, EC-01), UC-36 (rejeu sous le compte auteur).
+
+**Fait** :
+1. **Capture et journal local (point 1)** — crochet `ctx.capture.setHook` installé par `sync` ; journal dans des tables
+   **propres au poste** (migration nouvelle `sync.0002_journal` : `sync_ops`, `sync_received`, `sync_state`,
+   `sync_authority_log` ; `sync.0001_point` inchangée). Seulement pour un poste inscrit ; jamais un rejeu ni une écriture
+   hors appel ; identifiants du journal = ceux de l'opération (jamais `newEntityId`). État décidé sur la **fin d'appel**
+   (`finalState`, `src/core/sync/journal.ts`) : `pending` (une transaction, capturable) ; `local` (raison du contrat :
+   module non déclaré, chemin local, externe, secret… ; ou **plusieurs transactions**, P31-6) ; `interrupted` (appel
+   échoué après une transaction ; opération restée ouverte à la réouverture = poste arrêté, P31-6) ; méthodes du poste
+   et choix du compte jamais présentés ; trace d'un refus hors opération (garde, et désormais délégation). Horodatage
+   logique posé par `sync` (nœud du coffre). **P31-4** : aucune boucle ni minuterie ; synchronisation à la demande
+   (`sync.syncNow`, bouton), donc rien n'est armé dans un appel.
+2. **Inscription (point 2)** — `sync.register` : nœud attribué par le point, gardé dans le coffre (`sync/node-<espace>`,
+   lié à l'adresse) ; `sync.node` (toujours permise, non captée) : `individual`, `unavailable`, `not-registered`,
+   `unreadable`, `registered` ; **coffre illisible** : non inscrit, file conservée non envoyée, nouvelle écriture non
+   journalisée ; réinscription = nouveau nœud, opérations en attente de l'ancien nœud passées « locales »
+   (`old-node`), jamais renvoyées en silence ; `sync.forget` efface aussi le nœud, jamais la file. **Jeton par compte** :
+   `sync.issueAccountToken`, `sync.revokeAccountToken` (premier administrateur, jeton d'amorçage du point, jamais conservé
+   sur le poste) ; empreintes gardées **hors de l'espace** (fichier du point). `sync.join` : un poste rejoint l'espace par
+   l'état du point (archive de sauvegarde, `backup.restore`), puis s'inscrit. Retour au mode individuel refusé tant que
+   le poste est inscrit.
+3. **Réplication (point 3)** — **autorité du point** (`src/backend/sync-server/authority.ts`) : même backend embarqué,
+   état initial = archive de sauvegarde (`POS_SYNC_DATA`, `POS_SYNC_ARCHIVE`), rejeu par le même dispatcher sous le
+   compte auteur (port `capture.replay` du module `sync`), une opération à la fois (ordre total = numéro du point),
+   opération d'un autre compte que celui du jeton refusée, **idempotence** (P31-10 : identifiant déjà reçu → « doublon »
+   avec le résultat d'origine, jamais rejouée). Protocole `project-os-sync/1` (`src/core/sync/protocol.ts`, formes
+   validées des deux côtés). **Poste** : envoi des opérations en attente (compte du jeton), puis réception et rejeu
+   (sous le compte auteur, heure d'origine) ; opérations déjà appliquées jamais rejouées ; refus du point conservé et
+   présenté ; opération reçue non applicable ici présentée. `SyncOperation` dérivée de `CapturedCall` (A3-K-3).
+4. **Écran** : « Inscription et synchronisation » (état du nœud, « Inscrire ce poste », « Synchroniser maintenant ») et
+   « Journal de ce poste » (compteurs, opérations non synchronisées avec leur motif, opérations reçues non appliquées).
+5. **Précisions d'accès** : `sync.register`, `issueAccountToken`, `revokeAccountToken` : administration ; toujours
+   permises (motif écrit) : `sync.node`, `sync.join` (avant l'ouverture de l'espace), `sync.syncNow` (chaque opération
+   est contrôlée pour son auteur), `sync.journal` (présente ses refus à une personne qui vient de perdre ses droits).
+   **Liste des méthodes toujours permises : 30** (plafond du test : 30 ; K-11 (c) prévoyait 27 : `join`, `syncNow`,
+   `journal` s'y ajoutent, motifs écrits).
+
+**Vérifié** : `npm run verify` vert (commit `8c26e26`) : vitest **1650 réussis**, 7 ignorés (144 fichiers) ; Playwright
+**67 réussis**. `tests/integration/sync-replication.test.ts` (4 tests, deux instances et un point) :
+- inscription, poste qui rejoint, **modifications croisées** (mêmes objets et identifiants des deux côtés, historique au
+  nom de l'auteur), **coupure réseau et reprise** (file gardée), **droit retiré pendant un travail hors ligne**
+  (opération refusée par le point, conservée et présentée ; retrait reçu ensuite), **doublon** (jamais rejoué),
+  opération d'un autre compte envoyée directement au point (refusée, rien d'appliqué), **révocation**, jetons absents
+  des bases des trois espaces, nœud non déduit de l'espace après `sync.forget` ;
+- journal : « écrite localement, non synchronisée » (`meetings.schedule`, module non déclaré), refus et choix du compte
+  jamais journalisés, poste arrêté → interrompue, retour au mode individuel refusé ;
+- point en **processus séparé** (`main.ts`, mode autorité) : archive exigée au premier démarrage (sortie 2), inscription,
+  envoi ; le jeton d'amorçage n'envoie ni ne reçoit d'opérations ;
+- coffre illisible après l'inscription.
+Mutations rejouées puis annulées, **toutes détectées** : rejeu journalisé, doublon non détecté par le point, compte du
+jeton non vérifié, plusieurs transactions rejouées. e2e `sync.spec.ts` : état, inscription impossible sans jeton ni
+coffre (conteneur Linux sans trousseau : l'inscription n'est exercée que par les tests d'intégration).
+
+**Limites écrites (C3)** :
+- **Seuls le noyau et `access` déclarent leur réplication** : les opérations des autres modules (réunions, documents,
+  risques, budget, connecteurs, imports, extensions, enregistrements…) restent « écrites localement, non
+  synchronisées » tant que leur responsable ne les déclare pas (et ne prend pas ses identifiants par `newEntityId`).
+- Méthodes à chemin local (25, §5.1), `workspace.rename`, passage en équipe et retour au mode individuel : non
+  répliqués ; opérations à plusieurs transactions et interrompues : locales.
+- Opération refusée par le point : **conservée localement** (présentée), jamais annulée ici (C4) ; modifications
+  concurrentes d'un même objet et créations concurrentes (références, codes) : refusées par le rejeu (révision,
+  unicité), présentées (C4, ADR-0013).
+- Envoi seulement des opérations du compte dont le jeton est sur ce poste (une personne par poste en C3) ; seul le
+  jeton d'amorçage émet et révoque les jetons ; synchronisation à la demande (pas de boucle de fond).
+- Le point garde l'état initial en mémoire le temps de l'envoyer (archive entière) ; pas de TLS mutuel ; limiteur
+  partagé derrière une même adresse.
+- Horodatages : l'heure d'origine est transmise au rejeu (`at`) ; l'historique (`events`) est reproduit par le rejeu,
+  jamais copié.
+- Non vérifié : Windows, macOS, deux PC réels, résolveur réel, TLS avec un vrai certificat pour le point en mode
+  autorité.
+
+**Questions** : aucune nouvelle. Proposition LP36-4 (auteur des écritures de service) rappelée dans la tranche 1.
