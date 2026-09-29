@@ -885,3 +885,13 @@ d'environ 950 Mo au refus), pas en processus séparé plafonné. Le budget de n�
 **Non vérifié** : ouverture réelle dans Word, Excel, PowerPoint, Calc, Impress (recette).
 
 **Questions** : aucune.
+
+## Mission 2 — intégration
+
+### 2026-09-29T00:08Z — LIV-20260929-0010-L reçu
+- **LIV-20260929-0010-L reçu** le 2026-09-29 à 00:08Z : mission 2 intégrée (fusion `da2e6d4`, assemblage `a215458`),
+  revue de la relance 6 « intégrable » ; mission 2 achevée, clôture proposée au propriétaire (sa décision).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `a215458`).
+- Aucune demande de code. Consignés pour la prochaine mission (moment A) : M2R6-L-5 (pic de tas d'environ 1 Go avant le
+  refus du rendu d'un document à emplacements répétés en très grand nombre, reste d'EC-49) ; M2R6-L-7 (essais E19 :
+  valeur de liste volumineuse en XLSX ; E20 : seuil exact de 50 000 000 de caractères). En attente.
