@@ -1179,7 +1179,7 @@ commune avec l'assemblage dans cette copie, comme aux passages précédents).
 **Vérifié** (Linux, `73dc439`, base `f9121cb`) : `npm run verify` → **code 1** : 135 fichiers de tests réussis
 (1 ignoré), **1 571 tests réussis**, 4 ignorés ; e2e **65 réussis, 1 échoué** : `tests/e2e/meetings.spec.ts:53`
 (fichier de la coordination) attend la mention retirée par le panneau — demande M-7 avec le texte attendu. Tous les
-parcours de M réussissent. `npm run licenses` à relancer à la poussée finale (aucune dépendance ajoutée).
+parcours de M réussissent. `npm run licenses` → code 0 (aucune dépendance ajoutée).
 
 **Limites** :
 - Pendant la pause, la piste du micro est coupée et le micro désarmé, mais le périphérique reste ouvert par le
