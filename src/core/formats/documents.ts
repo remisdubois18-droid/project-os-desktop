@@ -11,6 +11,9 @@ const ODF_FLOW = 'tests/integration/formats-odf.test.ts';
 const DOTX_FLOW = 'tests/integration/formats-dotx.test.ts';
 const SHEET_FLOW = 'tests/integration/formats-classeurs.test.ts';
 const SLIDES_FLOW = 'tests/integration/formats-presentations.test.ts';
+/** Mission 3 de L : documents ODF à plat. */
+const FLAT_BENCH = 'tests/unit/formats-plat.test.ts';
+const FLAT_FLOW = 'tests/integration/formats-plat.test.ts';
 
 const PREVIEW_LIMIT = 'Aperçu : texte des paragraphes du corps (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).';
 const OPENING = 'Ouverture réelle dans Word et LibreOffice non vérifiée (recette Windows).';
@@ -38,7 +41,13 @@ const METADATA_LIMITS = [
   'Métadonnées reconnues par le préfixe usuel de l’élément (`dc:`, `meta:`, `cp:`), pas par l’espace de noms : un producteur qui emploie un autre préfixe peut laisser une métadonnée dans la copie.',
 ];
 
-function wordProcessing(format: string, flow: string, generated: string, limits: string[], managed = false, what = 'paragraphes'): FormatDeclaration {
+/** Documents ODF à plat (mission 3) : un seul fichier XML, même moteur que les paquets ODF. */
+const FLAT_LIMITS = [
+  'Document ODF à plat : un seul fichier XML (`office:document`) lu par le moteur ODF des paquets (aucun second moteur) ; le document produit est lui aussi à plat ; macros (`office:scripts`), objets et images incorporés (base64) signalés comme dans un paquet, jamais exécutés.',
+  'Taille maximale du fichier et budget de nœuds XML identiques à ceux d’un paquet ; les images incorporées (base64) sont comptées comme texte.',
+];
+
+function wordProcessing(format: string, flow: string, generated: string, limits: string[], managed = false, what = 'paragraphes', bench = BENCH): FormatDeclaration {
   return {
     format,
     module: 'documents',
@@ -46,17 +55,17 @@ function wordProcessing(format: string, flow: string, generated: string, limits:
       import: {
         state: 'covered',
         fidelity: 3,
-        proofs: [BENCH, flow],
+        proofs: [bench, flow],
         detail: `modèle : copie conservée à l’identique, emplacements, contenu actif, métadonnées identifiantes, aide à la relecture${managed ? ' ; document géré (import, nouvelle version, recherche du texte)' : ''}`,
       },
-      preview: { state: 'covered', fidelity: 1, proofs: [BENCH, flow], detail: `texte des ${what} du rendu (données d’exemple ou du projet)` },
+      preview: { state: 'covered', fidelity: 1, proofs: [bench, flow], detail: `texte des ${what} du rendu (données d’exemple ou du projet)` },
       generate: {
         state: 'covered',
         fidelity: 3,
-        proofs: [BENCH, flow],
+        proofs: [bench, flow],
         detail: `emplacements remplis, tout le reste repris à l’identique après normalisation XML ; produit ${generated}`,
       },
-      export: { state: 'covered', fidelity: 3, proofs: [BENCH, flow], detail: 'copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées)' },
+      export: { state: 'covered', fidelity: 3, proofs: [bench, flow], detail: 'copie d’un modèle, métadonnées identifiantes retirées au choix (seules parties modifiées)' },
     },
     limits,
   };
@@ -100,6 +109,10 @@ export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
     ...METADATA_LIMITS,
     SLIDES_OPENING,
   ], false, 'diapositives'),
+  // Mission 3 : documents ODF à plat.
+  wordProcessing('fodt', FLAT_FLOW, 'un document .fodt (à plat)', [PREVIEW_LIMIT, ...FLAT_LIMITS, 'Emplacements générés repérés par des signets ODF (`pos:…`) : leur conservation après modification dans LibreOffice reste à vérifier en recette.', ...METADATA_LIMITS, OPENING], true, 'paragraphes', FLAT_BENCH),
+  wordProcessing('fods', FLAT_FLOW, 'un classeur .fods (à plat)', [SHEET_PREVIEW, ...FLAT_LIMITS, ...SHEET_LIMITS, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules', FLAT_BENCH),
+  wordProcessing('fodp', FLAT_FLOW, 'une présentation .fodp (à plat)', [SLIDES_PREVIEW, ...FLAT_LIMITS, 'Une liste occupe une ligne d’un tableau de diapositive ; la hauteur du cadre du tableau n’est pas ajustée aux lignes ajoutées.', ...METADATA_LIMITS, SLIDES_OPENING], false, 'diapositives', FLAT_BENCH),
   wordProcessing('pptx', SLIDES_FLOW, 'une présentation .pptx (un modèle .potx ou un diaporama .ppsx produit une présentation .pptx)', [
     SLIDES_PREVIEW,
     'Pas de relecture des valeurs dans une présentation modifiée : les divergences sont dites indisponibles (le texte reste cherchable).',
