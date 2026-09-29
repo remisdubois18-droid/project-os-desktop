@@ -3,7 +3,8 @@ import { createContext, useContext } from 'react';
 
 export type Route =
   | { kind: 'projects' }
-  | { kind: 'project'; projectId: string; tab?: string | undefined }
+  /** `itemId` : fiche d'un objet à ouvrir à l'arrivée (panneaux des modules, P3-7), si l'objet appartient au projet. */
+  | { kind: 'project'; projectId: string; tab?: string | undefined; itemId?: string | undefined }
   | { kind: 'section'; key: string };
 
 export interface NavigationApi {

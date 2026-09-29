@@ -132,3 +132,5 @@ de leurs rapports.
 | REP-20260929-0725-R-32 | R-32 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (périmètre des missions 2 de K, L, M, N seulement) | en vigueur | aucune |
 | REP-20260929-0810-R-33 | R-33 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (lancement conditionnel, développement seulement) | en vigueur | aucune |
 | REP-20260929-0810-R-34 | R-34 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (moteur et modèle hors ligne dans l'installateur final ; évaluation présentée d'abord) | en vigueur | aucune |
+| REP-20260929-0905-N-7 | N-7 | coordination | hypothèse technique réversible (agent) ; point 1 à compléter après l'ADR de K | en vigueur | aucune |
+| REP-20260929-0925-N-6 | N-6 | coordination | résultat de revue indépendante (ADR-N8 à corriger avant implémentation) ; pré-câblage P3-7 ; hypothèses techniques réversibles | en vigueur | aucune |
