@@ -1,7 +1,7 @@
 /**
  * Chantier L, mission 3, point 1 — reste d'EC-49 (revue du moment C, `docs/chantiers/controle/revues/2026-09-28-moment-C-mission2r6-L.md`) :
  * M2R6-L-5 : un document à emplacements répétés en très grand nombre est refusé par le plan du rendu, AVANT que le rendu
- * n'alloue sa sortie (mesure du tas au refus, dans un processus séparé plafonné à 256 Mo) ; M2R6-L-7 : essais E19 (valeur
+ * n'alloue sa sortie (mesure du tas au refus, dans un processus séparé plafonné à 384 Mo (relance 3, LL3-4 : marge sur le tas observé, jusqu’à 232 Mo ; sans le plan, le rendu dépasse 880 Mo)) ; M2R6-L-7 : essais E19 (valeur
  * de liste volumineuse en XLSX) et E20 (seuil exact de 50 000 000 de caractères).
  */
 import { spawnSync } from 'node:child_process';
@@ -37,7 +37,7 @@ function errorOf(fn: () => unknown): (Error & { code?: string }) | undefined {
 const TEXT_LIMIT = /^Rendu impossible : le texte produit dépasserait 50.000.000 caractères/u;
 const NODE_LIMIT = /^Rendu impossible : le document produit compterait plus de 4.000.000 nœuds XML/u;
 
-describe('M2R6-L-5 : refus par le plan du rendu, avant le pic de mémoire (processus séparé, tas plafonné à 256 Mo)', () => {
+describe('M2R6-L-5 : refus par le plan du rendu, avant le pic de mémoire (processus séparé, tas plafonné à 384 Mo)', () => {
   const root = resolve(__dirname, '../..');
   const entry = f('bombes.ts');
   const bundle = f('bombes.cjs');
@@ -75,7 +75,7 @@ console.log(JSON.stringify({ message, ms: Math.round(performance.now() - t0), he
   buildSync({ entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', outfile: bundle, logLevel: 'error' });
 
   const child = (kind: string, size: number) => {
-    const r = spawnSync(process.execPath, ['--max-old-space-size=256', bundle, kind, String(size)], { encoding: 'utf8', timeout: 120_000 });
+    const r = spawnSync(process.execPath, ['--max-old-space-size=384', bundle, kind, String(size)], { encoding: 'utf8', timeout: 120_000 });
     expect(r.status, r.stderr.slice(-400)).toBe(0);
     return JSON.parse(r.stdout.trim().split('\n').pop()!) as { message: string; ms: number; heapMB: number };
   };
@@ -87,10 +87,10 @@ console.log(JSON.stringify({ message, ms: Math.round(performance.now() - t0), he
     ['odt', 20, NODE_LIMIT],
     ['pptx', 200, TEXT_LIMIT],
     ['pptx', 20, NODE_LIMIT],
-  ])('%s, 2 000 000 d’emplacements `{{projet}}`, valeur de %i caractères : refusé, tas sous le plafond de 256 Mo', (kind, size, expected) => {
+  ])('%s, 2 000 000 d’emplacements `{{projet}}`, valeur de %i caractères : refusé, tas sous le plafond de 384 Mo', (kind, size, expected) => {
     const r = child(kind as string, size as number);
     expect(r.message).toMatch(expected as RegExp);
-    expect(r.heapMB).toBeLessThan(256);
+    expect(r.heapMB).toBeLessThan(384);
     expect(r.ms).toBeLessThan(scaledBound(15_000));
   }, 180_000);
 });

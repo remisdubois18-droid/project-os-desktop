@@ -44,12 +44,13 @@ describe('R1-L-3 : type de la partie principale, jamais un type cité ailleurs',
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('ne correspond pas à son extension') });
   });
 
-  it('overrideType lit l’Override de la partie (casse ASCII ignorée) ; absent : undefined', () => {
+  it('overrideType lit l’Override de la partie (casse ASCII ignorée) ; sans Override : le Default de l’extension (LL3-5) ; ni l’un ni l’autre : undefined', () => {
     const entries = zipEntries(join(CORPUS_DIR, 'texte/note.docm')).map((e) => ({ name: e.name, data: e.data }));
     const invalid = invalidPackage('un essai');
     expect(overrideType(entries, 'word/document.xml', invalid)).toBe('application/vnd.ms-word.document.macroEnabled.main+xml');
     expect(overrideType(entries, '/WORD/Document.XML', invalid)).toBe('application/vnd.ms-word.document.macroEnabled.main+xml');
-    expect(overrideType(entries, 'word/absente.xml', invalid)).toBeUndefined();
+    expect(overrideType(entries, 'word/absente.xml', invalid)).toBe('application/xml');
+    expect(overrideType(entries, 'word/absente.zzz', invalid)).toBeUndefined();
   });
 });
 
@@ -73,3 +74,29 @@ describe('R1-L-9 : borne de 1 000 000 de cellules, contrôle pur à la limite', 
     expect(errorOf(() => checkExportCells(500_000, 2))).toMatchObject({ code: 'VALIDATION' });
   });
 });
+
+describe('LL3-5 (relance 3) : type de la partie principale donné par un Default (règle de l’OPC)', () => {
+  it('sans Override de la partie principale, le Default de son extension fait foi : .xlsm accepté si ce type est à macros ; refusé sinon', () => {
+    const base = zipEntries(join(CORPUS_DIR, 'tableur/note.xlsm'));
+    const withDefault = (type: string) =>
+      base.map((e) => ({
+        name: e.name,
+        data:
+          e.name === '[Content_Types].xml'
+            ? Buffer.from(
+                e.data
+                  .toString('utf8')
+                  .replace(/<Override PartName="\/xl\/workbook\.xml"[^>]*\/>/, '')
+                  .replace('<Default Extension="xml" ContentType="application/xml"/>', `<Default Extension="xml" ContentType="${type}"/>`),
+              )
+            : e.data,
+      }));
+    const macro = withDefault('application/vnd.ms-excel.sheet.macroEnabled.main+xml');
+    expect(overrideType(macro, 'xl/workbook.xml', invalidPackage('un essai'))).toBe('application/vnd.ms-excel.sheet.macroEnabled.main+xml');
+    const ok = writeZip(join(dir, 'defaut.xlsm'), macro);
+    expect(errorOf(() => adapterFor(ok).inspect(ok))).toBeUndefined();
+    const plain = writeZip(join(dir, 'defaut-sans.xlsm'), withDefault('application/xml'));
+    expect(errorOf(() => adapterFor(plain).inspect(plain))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('(application/xml) ne correspond pas à son extension') });
+  });
+});
+

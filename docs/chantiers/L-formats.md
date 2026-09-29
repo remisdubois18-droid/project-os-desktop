@@ -323,7 +323,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : REP-20260928-1410-L-6
 
 ### L-7 — Précision d'accès de `documents.exportView` (mission 3, point 4)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : chantier K (par la coordination)
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit bc097fb — 2026-09-29T09:30Z
@@ -333,8 +333,8 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) lecture, portée projet (recommandé : même donnée que l'écran de la vue) ; (b) écriture, portée projet (l'export crée un fichier sur le poste) ; (c) statu quo (règle par défaut).
 - Bloqué : rien (export fonctionnel en mode individuel et pour qui a la permission).
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : réalisé par le chantier K (précision RC-03 : lecture, portée projet), annoncé par LIV-20260929-1615-L
+- Historique des réponses : LIV-20260929-1615-L
 
 ### L-8 — Mission 3 : report de la matrice, de l'inventaire, du contrat et du registre à l'intégration
 - Statut : en attente d'une réponse
@@ -1032,7 +1032,8 @@ libre). Dépendances inchangées (`esbuild`, déjà en dépendance de développe
   chaque moteur (DOCX, ODF, DrawingML) avant de construire la sortie : texte exact et minimum des nœuds produits,
   refus avant allocation. Bombes de 2 000 000 d'emplacements refusées sous un tas plafonné à 256 Mo (processus séparé :
   119 à 155 Mo au refus, 1,4 à 4,7 s mesurés par L ; 115 à 196 Mo et 1,3 à 5,0 s mesurés par la revue sur une machine
-  chargée, M3-L-10), partie inchangée au refus ; bombe de texte refusée en moins d'une seconde (au
+  chargée, M3-L-10 ; jusqu'à 223 Mo au repos et 232 Mo sous une mutation relevés par la revue de la relance 2, LL3-4 :
+  plafond de l'essai porté à 384 Mo), partie inchangée au refus ; bombe de texte refusée en moins d'une seconde (au
   lieu d'environ 15 s). E19 (valeur de liste XLSX) et E20 (seuil exact 50 000 000) repris en tests.
   Fichiers : `src/core/documents/{wordml,odf}.ts`, `src/core/presentations/drawingml.ts`, `src/core/formats/documents.ts`,
   `docs/formats/MATRICE.md`, `tests/unit/formats-robustesse-8.test.ts` (nouveau).

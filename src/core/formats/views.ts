@@ -17,7 +17,7 @@ const LIMITS = [
 
 /** Limites propres à chaque format (relance 2 de la mission 3, R1-L-5 : caractères de contrôle et cellules longues). */
 const BY_FORMAT: Record<string, string> = {
-  xlsx: 'Cellule raccourcie à 32 767 caractères (limite d’Excel), nombre de cellules raccourcies signalé ; caractères de contrôle conservés sous la forme _xHHHH_ du format (codage des primitives des connecteurs, relus à l’identique) ; nom de la feuille sans caractère interdit par XML 1.0.',
+  xlsx: 'Cellule raccourcie à 32 767 caractères (limite d’Excel), nombre de cellules raccourcies signalé ; caractères de contrôle conservés sous la forme _xHHHH_ du format (codage des primitives des connecteurs, relus à l’identique) ; une moitié isolée de paire de substitution devient le caractère de remplacement U+FFFD ; nom de la feuille sans caractère interdit par XML 1.0.',
   ods: 'Cellule raccourcie à 32 767 caractères (borne de lecture des classeurs du produit), nombre signalé ; caractères interdits par XML 1.0 retirés, saut de ligne manuel (U+000B) et saut de page (U+000C) écrits comme un saut de ligne de la cellule.',
   csv: 'Texte entier, aucune cellule raccourcie ; caractères de contrôle écrits tels quels (le CSV n’est pas du XML).',
 };

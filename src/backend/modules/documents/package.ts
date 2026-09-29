@@ -154,18 +154,23 @@ export function packageParts(entries: Entry[], withText: RegExp | ((name: string
 export const isRelsPart = (name: string) => /(^|\/)_rels\/[^/]*\.rels$/i.test(name);
 
 /**
- * Type déclaré par l'`Override` d'une partie dans `[Content_Types].xml` (nom de partie comparé en casse ASCII, règle de
- * l'OPC) ; `undefined` s'il n'y en a pas (relance 2 de la mission 3, R1-L-3 : le type de la partie PRINCIPALE, jamais
- * un type cité ailleurs dans le fichier).
+ * Type d'une partie selon `[Content_Types].xml` (règle de l'OPC) : son `Override` (nom de partie comparé en casse
+ * ASCII), sinon le `Default` de son extension ; `undefined` s'il n'y a ni l'un ni l'autre (relance 2 de la mission 3,
+ * R1-L-3 : le type de la partie PRINCIPALE, jamais un type cité ailleurs dans le fichier ; relance 3, LL3-5).
  */
 export function overrideType(entries: Entry[], partName: string, invalid: InvalidPackage): string | undefined {
   const types = entries.find((e) => e.name === '[Content_Types].xml');
   if (!types) return undefined;
   const want = asciiLower(partName.startsWith('/') ? partName : `/${partName}`);
+  const ext = asciiLower(want.slice(want.lastIndexOf('.') + 1));
+  let byDefault: string | undefined;
   for (const e of elements(rootElement(parsePart(types, invalid)))) {
-    if (e.name.replace(/^.*:/, '') === 'Override' && asciiLower((attr(e, 'PartName') ?? '').trim()) === want) return (attr(e, 'ContentType') ?? '').trim();
+    const local = e.name.replace(/^.*:/, '');
+    if (local === 'Override' && asciiLower((attr(e, 'PartName') ?? '').trim()) === want) return (attr(e, 'ContentType') ?? '').trim();
+    // Règle de l'OPC (relance 3, LL3-5) : sans `Override`, le type d'une partie est celui du `Default` de son extension.
+    if (local === 'Default' && byDefault === undefined && asciiLower((attr(e, 'Extension') ?? '').trim()) === ext) byDefault = (attr(e, 'ContentType') ?? '').trim();
   }
-  return undefined;
+  return byDefault;
 }
 
 /**
