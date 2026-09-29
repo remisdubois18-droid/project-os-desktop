@@ -1,0 +1,201 @@
+{
+ "_note": "Chantier M, mission 3 — sources officielles de la trousse de mesure Windows (R-34). sha256 : empreinte vérifiée avant usage (relevée par M le 2026-09-29 sur le fichier téléchargé à cette adresse). sha1_publie : empreinte publiée par la source, vérifiée ; sha256 null : aucune empreinte relevée par M (hôte fermé à sa session) : la trousse relève l'empreinte à la première préparation et la signale dans les résultats.",
+ "python": {
+  "version": "3.12.10",
+  "url": "https://api.nuget.org/v3-flatcontainer/python/3.12.10/python.3.12.10.nupkg",
+  "sha256": "0eb85c2dfccccf1b17352de4c397f69194035b7d37149eacc16f1147d93de3b8",
+  "licence": "PSF-2.0 (tools/LICENSE.txt du paquet)",
+  "note": "Paquet NuGet officiel de python.org (Python sans installation, pip inclus)."
+ },
+ "fichiers": [
+  {
+   "id": "silero-vad",
+   "role": "détection de parole (commune à tous les candidats)",
+   "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+   "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
+   "taille_mo": 0.6,
+   "type": "fichier",
+   "dest": "modeles/silero_vad.onnx",
+   "licence": "MIT (snakers4/silero-vad ; conversion sherpa-onnx)"
+  },
+  {
+   "id": "voix-gilles",
+   "role": "corpus de synthèse (continuité avec les mesures Linux)",
+   "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-gilles-low.tar.bz2",
+   "sha256": "9f4fdd2650f52638e5d890d330b4ee3a30fc6bb91d6ae6f37e639d0f474bc521",
+   "taille_mo": 67,
+   "type": "tar.bz2",
+   "dest": "voix",
+   "licence": "voix Piper ; jeu de données CC0"
+  },
+  {
+   "id": "voix-siwis",
+   "role": "corpus de synthèse",
+   "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-siwis-medium.tar.bz2",
+   "sha256": "375909aa30842b3a4efa10b1beb1d761af792960ae6873b4d53889f96c66195b",
+   "taille_mo": 67,
+   "type": "tar.bz2",
+   "dest": "voix",
+   "licence": "voix Piper ; jeu de données SIWIS CC-BY 4.0"
+  },
+  {
+   "id": "voix-upmc",
+   "role": "corpus de synthèse",
+   "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-upmc-medium.tar.bz2",
+   "sha256": "e9830a331a16f6cc5ef3116a287065e015d3495c3f56b974889a266da7f89a7f",
+   "taille_mo": 80,
+   "type": "tar.bz2",
+   "dest": "voix",
+   "licence": "voix Piper ; jeu de données UPMC CC-BY-SA 4.0"
+  },
+  {
+   "id": "extraits-common-voice",
+   "role": "3 extraits réels Common Voice FR (CC0) joints au modèle zipformer-fr ; seuls les extraits sont gardés",
+   "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-fr-2023-04-14.tar.bz2",
+   "sha256": "77d4cbd61dcfa55fd2c14efc0ce5c6798be5931c05f35df5bab60c921950bb8c",
+   "taille_mo": 398,
+   "type": "tar.bz2",
+   "dest": "modeles",
+   "seulement": "test_wavs/",
+   "licence": "extraits Common Voice CC0"
+  },
+  {
+   "id": "parakeet-v3",
+   "role": "modèle candidat",
+   "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
+   "sha256": "5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf",
+   "taille_mo": 487,
+   "type": "tar.bz2",
+   "dest": "modeles",
+   "licence": "CC-BY-4.0 selon la fiche du modèle NVIDIA (huggingface.co, non lue par M)"
+  },
+  {
+   "id": "canary-180m",
+   "role": "modèle candidat",
+   "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8.tar.bz2",
+   "sha256": "7a38ed8b13f014ad632b09ff8d22e0c6f1359dd046af9235d281dfae841b9ab9",
+   "taille_mo": 154,
+   "type": "tar.bz2",
+   "dest": "modeles",
+   "licence": "CC-BY-4.0 selon la fiche du modèle NVIDIA (huggingface.co, non lue par M)"
+  },
+  {
+   "id": "sherpa-onnx-npm-win-x64",
+   "role": "environnement d'exécution que le produit livrerait (taille seulement, jamais exécuté par la trousse)",
+   "url": "https://registry.npmjs.org/sherpa-onnx-win-x64/-/sherpa-onnx-win-x64-1.13.8.tgz",
+   "sha256": "fe522f02a5c113c2567a43982107ef41ae517f9a431931e90731e7e4d4341073",
+   "taille_mo": 6,
+   "type": "tgz",
+   "dest": "produit/sherpa-onnx-win-x64",
+   "licence": "Apache-2.0 (sherpa-onnx) ; MIT (ONNX Runtime)"
+  },
+  {
+   "id": "whispercpp-bin",
+   "role": "programme whisper.cpp v1.9.4 (publication b5130, même révision 927cfce) pour Windows x64, processeur seul",
+   "url": "https://github.com/ggml-org/whisper.cpp/releases/download/b5130/whisper-bin-x64.zip",
+   "sha256": "f9ec6c52a2e949b62ab51fa21d0d497958f9e41c3010c157c4e42932d5316f3c",
+   "taille_mo": 8.6,
+   "type": "zip",
+   "dest": "moteurs/whispercpp",
+   "licence": "MIT (LICENSE de ggml-org/whisper.cpp, v1.9.4)"
+  },
+  {
+   "id": "whispercpp-turbo-q5_0",
+   "role": "modèle candidat (Whisper large-v3-turbo, format GGML quantifié q5_0)",
+   "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+   "sha256": null,
+   "sha1_publie": "e050f7970618a659205450ad97eb95a18d69c9ee",
+   "taille_mo": 574,
+   "type": "fichier",
+   "dest": "modeles/whispercpp/ggml-large-v3-turbo-q5_0.bin",
+   "licence": "poids Whisper : MIT (openai/whisper) ; conversion GGML : dépôt ggerganov/whisper.cpp sur huggingface.co (non lu par M)"
+  },
+  {
+   "id": "vosk-bin",
+   "role": "bibliothèque Vosk 0.3.45 pour Windows x64 (dernière publication Windows)",
+   "url": "https://github.com/alphacep/vosk-api/releases/download/v0.3.45/vosk-win64-0.3.45.zip",
+   "sha256": "f1dcc9cca460630f81ea8f71794f69c80bed6556d2a4e6237b5785e1d2dff34b",
+   "taille_mo": 14.9,
+   "type": "zip",
+   "dest": "moteurs",
+   "licence": "Apache-2.0 (COPYING de alphacep/vosk-api) ; bibliothèques MinGW jointes (libstdc++, libgcc_s : GPL-3.0 avec exception d'exécution GCC ; libwinpthread : MIT/BSD) à faire valider"
+  },
+  {
+   "id": "vosk-fr-0.22",
+   "role": "modèle candidat Vosk français (grand)",
+   "url": "https://alphacephei.com/vosk/models/vosk-model-fr-0.22.zip",
+   "sha256": null,
+   "taille_mo": 1500,
+   "type": "zip",
+   "dest": "modeles/vosk",
+   "licence": "non lue par M (alphacephei.com fermé à sa session) : à relever sur la page des modèles"
+  },
+  {
+   "id": "vosk-small-fr-0.22",
+   "role": "modèle candidat Vosk français (petit)",
+   "url": "https://alphacephei.com/vosk/models/vosk-model-small-fr-0.22.zip",
+   "sha256": null,
+   "taille_mo": 41,
+   "type": "zip",
+   "dest": "modeles/vosk",
+   "licence": "non lue par M (alphacephei.com fermé à sa session) : à relever sur la page des modèles"
+  }
+ ],
+ "candidats": [
+  {
+   "id": "parakeet-v3",
+   "libelle": "Parakeet TDT 0.6B v3 (sherpa-onnx, int8)",
+   "moteur": "sherpa-onnx",
+   "modele": "parakeet-v3",
+   "besoins": ["parakeet-v3", "silero-vad"],
+   "produit_modele": ["modeles/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/encoder.int8.onnx", "modeles/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/decoder.int8.onnx", "modeles/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/joiner.int8.onnx", "modeles/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/tokens.txt"],
+   "produit_moteur": ["produit/sherpa-onnx-win-x64", "modeles/silero_vad.onnx"],
+   "fils_reglables": true
+  },
+  {
+   "id": "canary-180m",
+   "libelle": "Canary 180M Flash (sherpa-onnx, int8)",
+   "moteur": "sherpa-onnx",
+   "modele": "canary-180m",
+   "besoins": ["canary-180m", "silero-vad"],
+   "produit_modele": ["modeles/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/encoder.int8.onnx", "modeles/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/decoder.int8.onnx", "modeles/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/tokens.txt"],
+   "produit_moteur": ["produit/sherpa-onnx-win-x64", "modeles/silero_vad.onnx"],
+   "fils_reglables": true
+  },
+  {
+   "id": "whispercpp-turbo",
+   "libelle": "Whisper large-v3-turbo q5_0 (whisper.cpp)",
+   "moteur": "whisper.cpp",
+   "modele": "modeles/whispercpp/ggml-large-v3-turbo-q5_0.bin",
+   "besoins": ["whispercpp-bin", "whispercpp-turbo-q5_0", "silero-vad"],
+   "produit_modele": ["modeles/whispercpp/ggml-large-v3-turbo-q5_0.bin"],
+   "produit_moteur": ["moteurs/whispercpp/Release/whisper.dll", "moteurs/whispercpp/Release/ggml.dll", "moteurs/whispercpp/Release/ggml-base.dll", "moteurs/whispercpp/Release/ggml-cpu-*.dll", "modeles/silero_vad.onnx"],
+   "fils_reglables": true
+  },
+  {
+   "id": "vosk-fr",
+   "libelle": "Vosk 0.3.45, modèle français 0.22",
+   "moteur": "vosk",
+   "modele": "modeles/vosk/vosk-model-fr-0.22",
+   "besoins": ["vosk-bin", "vosk-fr-0.22", "silero-vad"],
+   "produit_modele": ["modeles/vosk/vosk-model-fr-0.22"],
+   "produit_moteur": ["moteurs/vosk-win64-0.3.45/libvosk.dll", "moteurs/vosk-win64-0.3.45/libstdc++-6.dll", "moteurs/vosk-win64-0.3.45/libgcc_s_seh-1.dll", "moteurs/vosk-win64-0.3.45/libwinpthread-1.dll", "modeles/silero_vad.onnx"],
+   "fils_reglables": false
+  },
+  {
+   "id": "vosk-small-fr",
+   "libelle": "Vosk 0.3.45, petit modèle français 0.22",
+   "moteur": "vosk",
+   "modele": "modeles/vosk/vosk-model-small-fr-0.22",
+   "besoins": ["vosk-bin", "vosk-small-fr-0.22", "silero-vad"],
+   "produit_modele": ["modeles/vosk/vosk-model-small-fr-0.22"],
+   "produit_moteur": ["moteurs/vosk-win64-0.3.45/libvosk.dll", "moteurs/vosk-win64-0.3.45/libstdc++-6.dll", "moteurs/vosk-win64-0.3.45/libgcc_s_seh-1.dll", "moteurs/vosk-win64-0.3.45/libwinpthread-1.dll", "modeles/silero_vad.onnx"],
+   "fils_reglables": false
+  }
+ ],
+ "corpus_linux": {
+  "empreinte": "4dfb02395fefee13be4329e6ae62dc08b43b6d9e24b4231e74c444f3948aa1d1",
+  "secondes": 1404.6,
+  "note": "Empreinte des 289 fichiers de synthèse du corpus Linux du 2026-09-29 (identifiant et SHA-256 de chaque fichier, dans l'ordre du manifeste, extraits Common Voice exclus)."
+ }
+}
