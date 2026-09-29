@@ -291,6 +291,9 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
   coordination, sans avance depuis : 138 fichiers / 1662 tests Vitest, 66 parcours e2e) ; `npm run licenses` vert.
 - 2026-09-29 13:05 — G : **LIV-20260929-1305-G reçu** (relance 2 intégrée ; relance 3). Fusion de
   `origin/claude/cool-curie-c6snmd` (`d1f6784`), revue `revues/2026-09-29-moment-C-relance2-mission2-G.md` lue.
+- 2026-09-29 — G : relance 3 — R2-G-1 à R2-G-5 traités ; `npm run verify` vert sur la base `d1f6784` (146 fichiers /
+  1724 tests Vitest, 68 parcours e2e), `npm run licenses` vert ; fusion ensuite de `c3fd00d` (documentation seule :
+  `LIVRAISONS.md`, revue du moment A).
 
 ## Compte rendu de la mission 2 (2026-09-29)
 
