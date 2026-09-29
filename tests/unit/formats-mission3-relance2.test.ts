@@ -1,0 +1,75 @@
+/**
+ * Chantier L, relance 2 de la mission 3 : R1-L-3 (type de la partie principale lu dans son `Override`), R1-L-4 (coupe
+ * sans séparer une paire de substitution), R1-L-9 (contrôle pur de la borne de 1 000 000 de cellules, à la limite).
+ */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { adapterFor } from '../../src/backend/modules/documents/adapters';
+import { checkExportCells, cutAt, MAX_EXPORT_CELLS, sheetNameOf } from '../../src/backend/modules/documents/export-view';
+import { invalidPackage, overrideType } from '../../src/backend/modules/documents/package';
+import { CORPUS_DIR } from '../fixtures/formats/corpus';
+import { writeZip, zipEntries } from '../fixtures/formats/odf-builder';
+
+const dir = mkdtempSync(join(tmpdir(), 'formats-m3r2-'));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+function errorOf(fn: () => unknown): (Error & { code?: string; details?: { detail?: string } }) | undefined {
+  try {
+    fn();
+  } catch (e) {
+    return e as Error & { code?: string; details?: { detail?: string } };
+  }
+  return undefined;
+}
+
+/** Fichier sans macros, avec un `Override` à macros pour une partie inexistante, renommé en variante avec macros. */
+function fabricated(source: string, ext: string, macroType: string): string {
+  const entries = zipEntries(join(CORPUS_DIR, source)).map((e) => ({
+    name: e.name,
+    data: e.name === '[Content_Types].xml' ? Buffer.from(e.data.toString('utf8').replace('</Types>', `<Override PartName="/leurre.xml" ContentType="${macroType}"/></Types>`)) : e.data,
+  }));
+  return writeZip(join(dir, `leurre${ext}`), entries);
+}
+
+describe('R1-L-3 : type de la partie principale, jamais un type cité ailleurs', () => {
+  it.each([
+    ['texte/note.docx', '.docm', 'application/vnd.ms-word.document.macroEnabled.main+xml'],
+    ['tableur/note.xlsx', '.xlsm', 'application/vnd.ms-excel.sheet.macroEnabled.main+xml'],
+    ['presentation/note.pptx', '.pptm', 'application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml'],
+  ])('%s avec un Override à macros sur une partie inexistante, renommé %s : refusé', (source, ext, type) => {
+    const file = fabricated(source, ext, type);
+    const e = errorOf(() => adapterFor(file).inspect(file));
+    expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('ne correspond pas à son extension') });
+  });
+
+  it('overrideType lit l’Override de la partie (casse ASCII ignorée) ; absent : undefined', () => {
+    const entries = zipEntries(join(CORPUS_DIR, 'texte/note.docm')).map((e) => ({ name: e.name, data: e.data }));
+    const invalid = invalidPackage('un essai');
+    expect(overrideType(entries, 'word/document.xml', invalid)).toBe('application/vnd.ms-word.document.macroEnabled.main+xml');
+    expect(overrideType(entries, '/WORD/Document.XML', invalid)).toBe('application/vnd.ms-word.document.macroEnabled.main+xml');
+    expect(overrideType(entries, 'word/absente.xml', invalid)).toBeUndefined();
+  });
+});
+
+describe('R1-L-4 : coupe sans séparer une paire de substitution', () => {
+  it('cutAt recule d’une unité quand la coupe tomberait après une moitié haute', () => {
+    expect(cutAt('abc', 5)).toBe('abc');
+    expect(cutAt('ab\u{1F600}', 3)).toBe('ab');
+    expect(cutAt('ab\u{1F600}', 4)).toBe('ab\u{1F600}');
+    expect(cutAt('abcd', 3)).toBe('abc');
+    expect(sheetNameOf(`${'x'.repeat(30)}\u{1F600}`)).toBe('x'.repeat(30));
+    expect(sheetNameOf('\u0001\u000B')).toBe('Vue');
+  });
+});
+
+describe('R1-L-9 : borne de 1 000 000 de cellules, contrôle pur à la limite', () => {
+  it('exactement 1 000 000 de cellules (en-tête compris) : accepté ; une ligne de plus : refus expliqué', () => {
+    expect(MAX_EXPORT_CELLS).toBe(1_000_000);
+    expect(() => checkExportCells(999_999, 1)).not.toThrow();
+    expect(() => checkExportCells(499_999, 2)).not.toThrow();
+    expect(errorOf(() => checkExportCells(1_000_000, 1))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Export impossible : la vue compte 1.000.001 cellules \(1.000.000 lignes × 1 colonnes\), au-delà de 1.000.000/u) });
+    expect(errorOf(() => checkExportCells(500_000, 2))).toMatchObject({ code: 'VALIDATION' });
+  });
+});

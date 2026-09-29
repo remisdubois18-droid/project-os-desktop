@@ -11,7 +11,7 @@
  * Toute écriture est transactionnelle et tracée dans l'historique (entités `document` et `document_template`).
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync, type Stats } from 'node:fs';
-import { basename, extname, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import type {
   Binding,
   BindingIssue,
@@ -862,7 +862,11 @@ export class DocumentService {
     let removed: string[] = [];
     try {
       if (p.anonymize) removed = adapterOf(t.format).anonymizedCopy(source, temp);
-      else writeFileSync(temp, readFileSync(source));
+      else {
+        // Dossier absent : créé, comme pour l'export anonymisé et toute écriture atomique (relance 2, R1-L-7).
+        mkdirSync(dirname(p.targetPath), { recursive: true });
+        writeFileSync(temp, readFileSync(source));
+      }
       renameSync(temp, p.targetPath);
     } catch (e) {
       removeQuietly(temp);

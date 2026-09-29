@@ -1134,3 +1134,48 @@ chevauchement trouvé », 139 fichiers (1 ignoré), **1 664 tests** (7 ignorés)
 
 **Limites** : borne de 1 000 000 de cellules non essayée ; conversion LibreOffice toujours non vérifiable ici ;
 ouverture réelle dans les suites bureautiques : recette. **Questions** : L-7 (en attente de K).
+
+## Mission 3 — relance 2
+
+### 2026-09-29T12:57Z — LIV-20260929-1305-L reçu
+- **LIV-20260929-1305-L reçu** le 2026-09-29 à 12:57Z : relance 1 intégrée (moment C, sous réserves) ; relance 2 (R1-L-1 à
+  R1-L-10).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `d1f6784`).
+
+### 2026-09-29T13:16Z — Relance 2 de la mission 3 : compte rendu
+
+**Commit `6d7f7aa`** (code et tests), fiche ensuite. Aucune migration ; dépendances inchangées.
+- **R1-L-1** : `sheetNameOf` passe par `xmlSafeText` (`xml.ts`, U+000B et U+000C en espace, autres caractères
+  interdits retirés) ; test : vue au libellé piégé, **chaque** partie de l'export `.xlsx` et `.ods` contrôlée
+  (`workbook.xml` et `content.xml` compris).
+- **R1-L-2** : bornes de temps des essais de robustesse (`formats-robustesse`, `-2` à `-8`, intégration
+  `formats-robustesse`) multipliées par le ralentissement mesuré au moment de l'assertion (`tests/fixtures/formats/timing.ts` :
+  travail de référence fixe, médiane de cinq mesures, facteur au moins 1) ; `-7` garde sa référence relative ; le
+  retrait du plan du rendu reste détecté par `-7` et `-8`.
+- **R1-L-3** : le type exigé est celui de l'`Override` de la partie principale (`checkMainType`, `overrideType`,
+  `package.ts`) pour les six variantes OOXML ; test : `Override` à macros sur une partie inexistante, refusé.
+- **R1-L-4** : `cutAt` ne sépare jamais une paire de substitution (cellules et nom de feuille).
+- **R1-L-5** : limites de l'export des vues écrites format par format (`views.ts`, matrice régénérée) : `.xlsx`
+  garde les contrôles en `_xHHHH_`, `.ods` les retire (sauts de ligne), CSV tel quel.
+- **R1-L-6** : « le logiciel qui ouvre les documents produits » dans les deux dialogues d'import.
+- **R1-L-7** : export d'un modèle sans anonymisation vers un dossier absent : dossier créé, comme avec l'anonymisation.
+- **R1-L-8** : e2e : nombre de cellules raccourcies affiché (`documents-export-vues.spec.ts`) ; information « contient
+  les macros du modèle » affichée après génération (`documents-macros.spec.ts`, nouveau).
+- **R1-L-9** : contrôle pur `checkExportCells`, testé à la limite (1 000 000 accepté, 1 000 001 refusé).
+- **R1-L-10** : modèle `.docm` sans type à macros, publié sous l'ancienne règle (état hérité reproduit dans la base) :
+  génération refusée, message « … le type de sa partie principale (…) ne correspond pas à son extension », rien généré.
+- **Mutations rejouées** : `xmlSafeText` retiré du nom de feuille, recherche du type dans tout le fichier, coupe de la
+  paire, dossier non créé, borne `>=`, contrôle du type retiré, plan retiré (`-8`) : **toutes détectées**.
+
+**Fichiers** : `src/backend/modules/documents/{export-view,package,docx,xlsx,pptx,service}.ts`, `src/core/documents/xml.ts`,
+`src/core/formats/views.ts`, `docs/formats/MATRICE.md`, `src/renderer/features/documents/{TemplateView,TemplatesPage}.tsx`,
+`tests/fixtures/formats/timing.ts` (nouveau), `tests/unit/{formats-mission3-relance2 (nouveau),formats-robustesse,formats-robustesse-2,-3,-5,-6,-7,-8}.test.ts`,
+`tests/integration/{formats-mission3-relance2 (nouveau),formats-robustesse}.test.ts`,
+`tests/e2e/{documents-export-vues,documents-macros (nouveau)}.spec.ts`, cette fiche.
+
+**Vérifié** : `npm run formats:matrice` ; `npm run verify` sur `6d7f7aa` : sortie 0, frontières conformes, « aucun
+chevauchement trouvé », 148 fichiers (1 ignoré), **1 726 tests** (7 ignorés), e2e **69** (1 ignoré).
+
+**Limites** : la mesure de référence des bornes de temps suppose que la charge touche autant la référence que le travail
+mesuré ; conversion LibreOffice non vérifiable ici ; ouverture réelle dans les suites bureautiques : recette.
+**Questions** : L-7 (chez K) ; EC-51 (coordination).

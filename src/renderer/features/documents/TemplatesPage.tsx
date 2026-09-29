@@ -172,7 +172,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
         {found && <ContentReviewDetails review={found.review} />}
         {found && found.activeContent.length > 0 && (
           <div className="documents-note documents-active" role="alert" data-import-active="true">
-            <strong>Contenu actif détecté.</strong> L’application ne l’exécute jamais, mais le traitement de texte pourrait le faire à l’ouverture
+            <strong>Contenu actif détecté.</strong> L’application ne l’exécute jamais, mais le logiciel qui ouvre les documents produits pourrait le faire à l’ouverture
             des documents produits à partir de ce modèle :
             <ul>
               {found.activeContent.map((a) => (

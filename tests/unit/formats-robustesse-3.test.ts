@@ -18,6 +18,7 @@ import { coveredByRanges } from '../../src/core/spreadsheets/xlsx-template';
 import { contentXml, ODP_TYPE, odpContentXml, ODS_TYPE, odsContentXml, readZipPart, writeOdt, writeZip } from '../fixtures/formats/odf-builder';
 import { pptxEntries } from '../fixtures/formats/pptx-builder';
 import { DECL, ic, model, R, row, S, sheetXml, writeXlsxFile } from '../fixtures/formats/xlsx-files';
+import { scaledBound } from '../fixtures/formats/timing';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-robustesse-3-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -141,19 +142,19 @@ describe('M2R2-L-2 : motifs à retour arrière remplacés (temps linéaires)', (
     const x = writeXlsxFile(f('s8.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}')) + body) });
     const [p, ms] = timed(() => xlsxAdapter.preview(x, model({ projet: 'P' })));
     expect(p.paragraphs[1]).toBe('P');
-    expect(ms).toBeLessThan(3000);
+    expect(ms).toBeLessThan(scaledBound(3000));
   });
 
   it('S8b : aperçu ODS, deux cellules séparées par 80 000 colonnes vides : rapide', () => {
     const body = `<office:spreadsheet><table:table table:name="F"><table:table-row><table:table-cell office:value-type="string"><text:p>{{projet}}</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell table:number-columns-repeated="80000"/><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet>`;
     const [, ms] = timed(() => odsAdapter.preview(writeOdt(f('s8b.ods'), { type: ODS_TYPE, content: odsContentXml(body) }), model({ projet: 'P' })));
-    expect(ms).toBeLessThan(1500);
+    expect(ms).toBeLessThan(scaledBound(1500));
   });
 
   it('S9 : dessin mal formé (80 000 « < ») : inspection rapide, dessin non lu', () => {
     const x = writeXlsxFile(f('s9.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), extra: [{ name: 'xl/drawings/drawing1.xml', data: `{{${'<'.repeat(80_000)}` }] });
     const [e, ms] = timed(() => errorOf(() => xlsxAdapter.inspect(x)));
-    expect(ms).toBeLessThan(1500);
+    expect(ms).toBeLessThan(scaledBound(1500));
     // Partie illisible au sens du détecteur (XML mal formé) : signalée, jamais analysée par un motif.
     expect(e).toBeUndefined();
   });
@@ -161,7 +162,7 @@ describe('M2R2-L-2 : motifs à retour arrière remplacés (temps linéaires)', (
   it('S18 : entrée `xl/worksheets/x.bin` (`{{` puis `<oddHeader>` répété) : aperçu rapide (seules les feuilles lues sont parcourues)', () => {
     const x = writeXlsxFile(f('s18.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), extra: [{ name: 'xl/worksheets/x.bin', data: `{{${'<oddHeader>'.repeat(40_000)}` }] });
     const [, ms] = timed(() => xlsxAdapter.preview(x, model({ projet: 'P' })));
-    expect(ms).toBeLessThan(1500);
+    expect(ms).toBeLessThan(scaledBound(1500));
   });
 
   it('S10 : relecture ODT, valeur suivie de 40 000 fins de ligne puis d’un caractère : rapide', () => {
@@ -169,7 +170,7 @@ describe('M2R2-L-2 : motifs à retour arrière remplacés (temps linéaires)', (
     const t = writeOdt(f('s10.odt'), { content: contentXml(body) });
     const [r, ms] = timed(() => odtAdapter.read(t));
     expect(r.controls.map((c) => [c.tag, c.raw.length])).toEqual([['pos:projet', 40_001]]);
-    expect(ms).toBeLessThan(1500);
+    expect(ms).toBeLessThan(scaledBound(1500));
     // Fins de ligne finales retirées.
     const u = writeOdt(f('s10-fin.odt'), { content: contentXml(`<office:text><text:p><text:bookmark-start text:name="pos:projet"/>v${'<text:line-break/>'.repeat(3)}<text:bookmark-end text:name="pos:projet"/></text:p></office:text>`) });
     expect(odtAdapter.read(u).controls[0]!.raw).toBe('v');
@@ -214,7 +215,7 @@ describe('M2R2-L-3 : budget de texte par partie ODF (20 000 000 de caractères)'
     // Même multiplicateur sous le budget de nœuds (22 000 éléments, 22 millions d'espaces) : refusé par l'estimation.
     const u = writeOdt(f('bombe-estimation.odt'), { content: contentXml(`<office:text>${para(1000).repeat(22)}</office:text>`) });
     expect(errorOf(() => odtAdapter.inspect(u))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(MESSAGE) });
-    expect(ms).toBeLessThan(5000);
+    expect(ms).toBeLessThan(scaledBound(5000));
   });
 });
 
@@ -225,7 +226,7 @@ describe('M2R2-L-4 : plages calculées indexées', () => {
     const queries = Array.from({ length: n }, (_, i) => ({ line: i + 1, col: 0 }));
     const [covered, ms] = timed(() => coveredByRanges(ranges, queries));
     expect(covered.some(Boolean)).toBe(false);
-    expect(ms).toBeLessThan(2000);
+    expect(ms).toBeLessThan(scaledBound(2000));
     // Par l'adaptateur (M2R3-L-9, T16) : 40 000 cellules à emplacement AVEC 40 000 plages calculées, comparées au même
     // classeur SANS plage (témoin mesuré dans le même test) : les plages ne doivent presque rien coûter.
     const inspect = (k: number, array: boolean) => {

@@ -36,7 +36,10 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace export'));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await api(page, 'methods.importDefinition', { definition: noteMethod() });
+  const definition = noteMethod();
+  // Vue avec la description (texte long) : troncature à 32 767 caractères affichée (R1-L-8).
+  definition.views.push({ key: 'actions_detail', label: 'Actions détaillées', kind: 'list', typeKeys: ['action'], columns: ['ref', 'title', 'description'] });
+  await api(page, 'methods.importDefinition', { definition });
 
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode de test documentaire/ }).check();
@@ -86,7 +89,19 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
   expect(sheet).toContain('=SOMME(A1;A2) à vérifier');
   expect(sheet).not.toMatch(/<f[\s>]/);
 
-  // 3. Fichier existant : refus expliqué, fichier intact.
+  // 3. Cellule de plus de 32 767 caractères : raccourcie, et le nombre de cellules raccourcies est affiché (R1-L-8).
+  await api(page, 'items.create', { projectId: project!.id, typeKey: 'action', title: 'Longue', fields: { description: 'd'.repeat(40_000) } });
+  await page.getByRole('tab', { name: 'Actions détaillées', exact: true }).click();
+  const long = join(s.root, 'longue.xlsx');
+  await stubSaveDialog(app, long);
+  await page.locator('[data-view-export="actions_detail"]').click();
+  await page.getByRole('dialog').getByLabel('Format').selectOption('xlsx');
+  await page.getByRole('dialog').getByRole('button', { name: 'Choisir l’emplacement et exporter' }).click();
+  await expect(page.getByText(/1 cellule\(s\) raccourcie\(s\) à 32 767 caractères/)).toBeVisible();
+  expect(existsSync(long)).toBe(true);
+  await page.getByRole('tab', { name: 'Actions', exact: true }).click();
+
+  // 4. Fichier existant : refus expliqué, fichier intact.
   const before = readFileSync(csv);
   await stubSaveDialog(app, csv);
   await page.locator('[data-view-export="actions"]').click();

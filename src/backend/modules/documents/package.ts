@@ -9,7 +9,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type { PackagePart } from '../../../core/documents/active-content';
 import { anonymizePart, findIdentifyingMetadata } from '../../../core/documents/library';
 import { depthError, sizeError } from '../../../core/documents/active-content';
-import { attr, depthExceeds, depthMessage, parseXml, rawElementsExceed, rawNodeCount, rootElement, walk, XmlError, type XmlDocument } from '../../../core/documents/xml';
+import { attr, depthExceeds, depthMessage, elements, parseXml, rawElementsExceed, rawNodeCount, rootElement, walk, XmlError, type XmlDocument } from '../../../core/documents/xml';
 import { writeFileAtomic } from '../../util/files';
 import { ZipReader, ZipWriter } from '../../util/zip';
 
@@ -152,6 +152,34 @@ export function packageParts(entries: Entry[], withText: RegExp | ((name: string
 
 /** Partie de relations au sens de l'OPC : un fichier `*.rels` rangé dans un dossier `_rels/` (M2R2-L-1). */
 export const isRelsPart = (name: string) => /(^|\/)_rels\/[^/]*\.rels$/i.test(name);
+
+/**
+ * Type déclaré par l'`Override` d'une partie dans `[Content_Types].xml` (nom de partie comparé en casse ASCII, règle de
+ * l'OPC) ; `undefined` s'il n'y en a pas (relance 2 de la mission 3, R1-L-3 : le type de la partie PRINCIPALE, jamais
+ * un type cité ailleurs dans le fichier).
+ */
+export function overrideType(entries: Entry[], partName: string, invalid: InvalidPackage): string | undefined {
+  const types = entries.find((e) => e.name === '[Content_Types].xml');
+  if (!types) return undefined;
+  const want = asciiLower(partName.startsWith('/') ? partName : `/${partName}`);
+  for (const e of elements(rootElement(parsePart(types, invalid)))) {
+    if (e.name.replace(/^.*:/, '') === 'Override' && asciiLower((attr(e, 'PartName') ?? '').trim()) === want) return (attr(e, 'ContentType') ?? '').trim();
+  }
+  return undefined;
+}
+
+/**
+ * Contrôle du type de la partie principale d'une variante OOXML (R1-L-3, R1-L-10) : refus explicite, par exemple pour
+ * un modèle sans macros renommé en `.docm` et importé avant la relance 1 (refusé alors à la génération).
+ */
+export function checkMainType(entries: Entry[], partName: string, accepted: string[], what: string, expected: string, invalid: InvalidPackage): void {
+  const type = overrideType(entries, partName, invalid);
+  if (type !== undefined && accepted.includes(type)) return;
+  throw new PosError('VALIDATION', `Ce fichier n’est pas ${what} exploitable : le type de sa partie principale (${type ?? 'non déclaré'}) ne correspond pas à son extension.`, {
+    detail: `type non reconnu (${expected} attendu)`,
+    mainType: type ?? null,
+  });
+}
 
 /** Minuscules ASCII seulement (l'OPC compare les noms de parties sans tenir compte de la casse ASCII : M2R3-L-2). */
 export const asciiLower = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());

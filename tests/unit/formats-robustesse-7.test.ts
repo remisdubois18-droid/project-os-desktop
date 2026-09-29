@@ -16,6 +16,7 @@ import { documentXml, headerXml, noteBody, p, writeDocx } from '../fixtures/docu
 import { contentXml, writeOdt, writeZip, zipEntries } from '../fixtures/formats/odf-builder';
 import { pptxEntries, slide1, slide2 } from '../fixtures/formats/pptx-builder';
 import { ic, model, row, sheetXml, writeXlsxFile } from '../fixtures/formats/xlsx-files';
+import { scaledBound } from '../fixtures/formats/timing';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-robustesse-7-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -59,7 +60,7 @@ describe('M2R5-L-2 : budget de nœuds pour toute partie, quel que soit son débu
     const docx = withEntries(f('pref.docx'), base, { 'word/document.xml': prefix + noDecl(documentXml(comments)) });
     const [e, ms] = timed(() => errorOf(() => docxAdapter.inspect(docx)));
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(PART('word/document.xml')) });
-    expect(ms).toBeLessThan(5000);
+    expect(ms).toBeLessThan(scaledBound(5000));
   }, 60_000);
 
   it('trois en-têtes de 1 500 000 nœuds précédés de 64 blancs : refusés par le total du fichier', () => {
@@ -73,7 +74,7 @@ describe('M2R5-L-2 : budget de nœuds pour toute partie, quel que soit son débu
     const t = writeOdt(f('pref.odt'), { content: '\n'.repeat(64) + noDecl(contentXml(`<office:text><text:p>{{projet}}</text:p>${'<text:p/>'.repeat(2_000_001)}</office:text>`)) });
     const [e, ms] = timed(() => errorOf(() => odtAdapter.inspect(t)));
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(PART('content.xml')) });
-    expect(ms).toBeLessThan(5000);
+    expect(ms).toBeLessThan(scaledBound(5000));
   }, 60_000);
 
   it('partie en UTF-16 (avec marque d’ordre) : comptée comme les autres, refusée', () => {
@@ -82,7 +83,7 @@ describe('M2R5-L-2 : budget de nœuds pour toute partie, quel que soit son débu
     const docx = withEntries(f('utf16.docx'), base, { 'word/document.xml': Buffer.from(`﻿${xml}`, 'utf16le') });
     const [e, ms] = timed(() => errorOf(() => docxAdapter.inspect(docx)));
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(PART('word/document.xml')) });
-    expect(ms).toBeLessThan(5000);
+    expect(ms).toBeLessThan(scaledBound(5000));
     // Témoin : le même document en UTF-16, de taille ordinaire, est lu.
     const small = withEntries(f('utf16-petit.docx'), base, { 'word/document.xml': Buffer.from(`﻿${documentXml(noteBody()).replace('encoding="UTF-8"', 'encoding="UTF-16"')}`, 'utf16le') });
     expect(docxAdapter.inspect(small).slots.map((s) => s.slot)).toContain('projet');
@@ -94,7 +95,7 @@ describe('M2R5-L-2 : budget de nœuds pour toute partie, quel que soit son débu
     const t = writeOdt(f('liste-pref.odt'), { content: '\n'.repeat(64) + noDecl(contentXml(`<office:text><table:table><table:table-row>${cell}</table:table-row></table:table></office:text>`)) });
     const [e, ms] = timed(() => errorOf(() => odtAdapter.preview(t, model({}, { l: rows(100) }))));
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(TEXT_LIMIT) });
-    expect(ms).toBeLessThan(10_000);
+    expect(ms).toBeLessThan(scaledBound(10_000));
   }, 60_000);
 });
 
@@ -129,7 +130,7 @@ describe('M2R5-L-6 : borne du texte produit, un essai par adaptateur', () => {
     const x = writeXlsxFile(f('borne.xlsx'), { sheet: sheetXml(row(1, fixed)) });
     const [e, ms] = timed(() => errorOf(() => xlsxAdapter.preview(x, model({}, { l: rows(100) }))));
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(TEXT_LIMIT) });
-    expect(ms).toBeLessThan(10_000);
+    expect(ms).toBeLessThan(scaledBound(10_000));
     expect(errorOf(() => xlsxAdapter.preview(x, model({}, { l: rows(5) })))).toBeUndefined();
   }, 60_000);
 
@@ -145,7 +146,7 @@ describe('M2R5-L-4 : valeurs répétées (2 000 000 d’emplacements `{{projet}}
     const docx = writeDocx(f('scalaire-1.docx'), p('{{projet}}'.repeat(2_000_000)));
     const [e, ms] = timed(() => errorOf(() => docxAdapter.preview(docx, model({ projet: 'x'.repeat(200) }))));
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Ce fichier ne peut pas être analysé : un paragraphe compte plus de 2.000.000 caractères/u) });
-    expect(ms).toBeLessThan(5000);
+    expect(ms).toBeLessThan(scaledBound(5000));
   }, 60_000);
 
   it('en vingt paragraphes : refusé au rendu par le texte produit ; valeur de 20 caractères : par les nœuds produits', () => {

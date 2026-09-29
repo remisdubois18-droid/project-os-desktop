@@ -17,6 +17,7 @@ import { readOdsSheets } from '../../src/core/spreadsheets/ods';
 import { ODS_TYPE, odsContentXml, writeOdt, writeZip } from '../fixtures/formats/odf-builder';
 import { pptxEntries } from '../fixtures/formats/pptx-builder';
 import { DECL, ic, model, R, row, S, sheetXml, writeXlsxFile } from '../fixtures/formats/xlsx-files';
+import { scaledBound } from '../fixtures/formats/timing';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-robustesse-2-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -48,7 +49,7 @@ describe('M2R1-L-1 : bornes en caractères (aperçu et inspection)', () => {
     const t = ods('s-c.ods', sheetBody(table(`${PROJET}<table:table-row><table:table-cell office:value-type="string"><text:p>a<text:s text:c="2000000000"/>b</text:p></table:table-cell></table:table-row>`)));
     const [p, ms] = timed(() => odsAdapter.preview(t, model({ projet: 'P' })));
     expect(p.paragraphs).toContain(`a${' '.repeat(1000)}b`);
-    expect(ms).toBeLessThan(2000);
+    expect(ms).toBeLessThan(scaledBound(2000));
   });
 
   it('ODS : cellules répétées de 1 000 caractères (1 million de cellules) : refus français sur les caractères, rapide', () => {
@@ -56,7 +57,7 @@ describe('M2R1-L-1 : bornes en caractères (aperçu et inspection)', () => {
     const t = ods('s-chars.ods', sheetBody(table(PROJET + big, 'Grande')));
     const [e, ms] = timed(() => errorOf(() => odsAdapter.preview(t, model({ projet: 'P' }))));
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/^Classeur trop grand : plus de 20.000.000 caractères à lire \(atteint dans la feuille « Grande », ligne 2, lignes et cellules répétées comprises\)\. Réduisez le texte du classeur ou découpez-le\.$/u) });
-    expect(ms).toBeLessThan(3000);
+    expect(ms).toBeLessThan(scaledBound(3000));
   });
 
   it('ODS : cellule de plus de 32 767 caractères : refus français', () => {
@@ -71,7 +72,7 @@ describe('M2R1-L-1 : bornes en caractères (aperçu et inspection)', () => {
     const x = writeXlsxFile(f('sst.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}')) + rows), extra: [{ name: 'xl/sharedStrings.xml', data: sst }] });
     const [e, ms] = timed(() => errorOf(() => xlsxAdapter.inspect(x)));
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('Cellule trop longue dans la feuille « Note », ligne 2') });
-    expect(ms).toBeLessThan(3000);
+    expect(ms).toBeLessThan(scaledBound(3000));
     expect(errorOf(() => xlsxAdapter.preview(x, model({ projet: 'P' })))).toMatchObject({ code: 'VALIDATION' });
   });
 
@@ -89,14 +90,14 @@ describe('M2R1-L-2 : formule externe repérée en temps linéaire', () => {
     const [found, ms] = timed(() => externalFormula(formula));
     expect(found).toBe(false);
     // Seuils larges (machine chargée : M2R3-L-7) ; l'ancien motif prenait plusieurs secondes à cette taille.
-    expect(ms).toBeLessThan(1000);
+    expect(ms).toBeLessThan(scaledBound(1000));
     const cell = writeXlsxFile(f('lent-cellule.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}') + `<c r="B1"><f>${formula}</f><v>0</v></c>`)) });
     const [i1, ms1] = timed(() => xlsxAdapter.inspect(cell));
     expect(i1.activeContent).toEqual([]);
     const named = writeXlsxFile(f('lent-nom.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), definedNames: `<definedName name="Lent">${formula}</definedName>` });
     const [i2, ms2] = timed(() => xlsxAdapter.inspect(named));
     expect(i2.activeContent).toEqual([]);
-    expect(Math.max(ms1, ms2)).toBeLessThan(5000);
+    expect(Math.max(ms1, ms2)).toBeLessThan(scaledBound(5000));
     // La même formule terminée par une référence DDE est signalée.
     expect(externalFormula(`${formula}cmd|' /C calc'!A0`)).toBe(true);
   });
