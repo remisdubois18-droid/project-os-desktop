@@ -15,7 +15,13 @@ import { extname, isAbsolute, join, relative } from 'node:path';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { AssistantRunResult } from '../../../core/contracts/api/providers';
 import {
+  CAPTURE_CHUNK_MAX_BYTES,
+  CAPTURE_MAX_SECONDS,
   RECORDING_AUDIO_TYPES,
+  type CaptureMimeType,
+  type CaptureStarted,
+  type CaptureStatus,
+  type CaptureSummary,
   RECORDING_MAX_BYTES,
   type ExtractionPreview,
   type MeetingRecordingState,
@@ -38,7 +44,8 @@ import { newId } from '../../../core/domain/ids';
 import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcription';
 import { AUDIO_SIGNATURE_BYTES, audioSignatureProblem, audioStoredName } from '../../../core/recordings/audio';
 import { RECORDING_NOTES, RETENTION_LABELS, retentionCandidates, retentionRuleProblems } from '../../../core/recordings/retention';
-import { copyFileAtomic } from '../../util/files';
+import type { MediaGate } from '../../app/media-gate';
+import { copyFileAtomic, createAppendWriter, publishPartialFile, type AppendWriter } from '../../util/files';
 import { checksumOf, sha256, sha256File } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -124,6 +131,31 @@ interface TranscriptRow {
  * Empreinte d'un jeton d'accord d'envoi, liée au compte qui l'a émis (M2R2-K-4) : présenté sous un autre compte, le
  * jeton ne correspond à aucun accord (refus, rien n'est envoyé). Seule l'empreinte est gardée.
  */
+/** Durée d'un armement du micro, renouvelé à chaque morceau reçu (le client en envoie un par seconde environ). */
+const CAPTURE_ARM_MS = 60_000;
+
+interface CaptureRow {
+  id: string;
+  meeting_id: string;
+  project_id: string;
+  consent_id: string;
+  file_path: string;
+  mime_type: CaptureMimeType;
+  status: CaptureStatus;
+  bytes: number;
+  chunks: number;
+  last_seq: number;
+  active_ms: number;
+  active_since: string | null;
+  started_at: string;
+  started_by: string;
+  ended_at: string | null;
+  recording_id: string | null;
+  note: string | null;
+}
+
+export const RECORDING_CAPTURE_ENTITY = 'recording_capture';
+
 const tokenHash = (token: string, actorId: string) => createHash('sha256').update(`${actorId}\u0000${token}`).digest('hex');
 
 /**
@@ -154,9 +186,15 @@ interface SendStop {
 }
 
 export class RecordingService {
+  /** Écrivains en flux des captures en cours (perdus à la fermeture : la capture devient « interrompue »). */
+  private readonly writers = new Map<string, AppendWriter>();
+  /** File d'attente par capture : les opérations d'une même capture s'exécutent une à une. */
+  private readonly queues = new Map<string, Promise<unknown>>();
+
   constructor(
     private readonly s: WorkspaceSession,
     private readonly call: Call,
+    private readonly media: MediaGate | null = null,
   ) {}
 
   /* --------------------------------------------------------------------------------- Réglages */
@@ -532,7 +570,291 @@ export class RecordingService {
       recordingConsent: current ? this.toConsent(current) : null,
       consents: this.s.db.all<ConsentRow>('SELECT * FROM recording_consents WHERE meeting_id = ? ORDER BY rowid', meetingId).map((c) => this.toConsent(c)),
       recordings: this.s.db.all<RecordingRow>('SELECT * FROM recordings WHERE meeting_id = ? ORDER BY created_at', meetingId).map((r) => this.toSummary(r, m.title)),
+      captures: this.captures(meetingId),
     };
+  }
+
+  /* ----------------------------------------------------------------------------- Capture du micro */
+
+  private captureRow(id: string): CaptureRow {
+    const c = this.s.db.get<CaptureRow>('SELECT * FROM recording_captures WHERE id = ?', id);
+    if (!c) throw new PosError('NOT_FOUND', `Capture introuvable : ${id}`);
+    return c;
+  }
+
+  private activeMs(c: CaptureRow): number {
+    return Number(c.active_ms) + (c.active_since ? Math.max(0, new Date(this.s.now()).getTime() - new Date(c.active_since).getTime()) : 0);
+  }
+
+  private toCapture(c: CaptureRow): CaptureSummary {
+    // Une capture ouverte sans écrivain (session rouverte, arrêt brutal) est présentée comme interrompue.
+    const status: CaptureStatus = (c.status === 'active' || c.status === 'paused') && !this.writers.has(c.id) ? 'interrupted' : c.status;
+    return {
+      id: c.id,
+      meetingId: c.meeting_id,
+      status,
+      mimeType: c.mime_type,
+      bytes: Number(c.bytes),
+      chunks: Number(c.chunks),
+      seconds: Math.round(this.activeMs(c) / 1000),
+      startedAt: c.started_at,
+      startedBy: c.started_by,
+      endedAt: c.ended_at,
+      recordingId: c.recording_id,
+      note: c.note,
+    };
+  }
+
+  captures(meetingId: string): CaptureSummary[] {
+    return this.s.db.all<CaptureRow>('SELECT * FROM recording_captures WHERE meeting_id = ? ORDER BY started_at, rowid', meetingId).map((c) => this.toCapture(c));
+  }
+
+  /** Les opérations d'une même capture s'enchaînent (ordre des morceaux, arrêt après le dernier morceau). */
+  private serial<T>(id: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.queues.get(id) ?? Promise.resolve();
+    const next = prev.then(fn, fn);
+    this.queues.set(
+      id,
+      next.catch(() => undefined),
+    );
+    return next;
+  }
+
+  private requireMedia(): MediaGate {
+    if (!this.media) throw new PosError('INTERNAL', 'Micro indisponible pour ce module.');
+    return this.media;
+  }
+
+  /** Fin d'une capture sans enregistrement (abandon, accord retiré) : écrivain abandonné, micro désarmé, trace. */
+  private async endWithoutRecording(c: CaptureRow, status: 'aborted' | 'discarded', note: string): Promise<void> {
+    const writer = this.writers.get(c.id);
+    this.writers.delete(c.id);
+    this.media?.disarmMicrophone(c.id);
+    if (writer) await writer.abort();
+    else rmSync(`${join(this.s.info.directory, c.file_path)}.project-os-partial`, { force: true });
+    const ms = this.activeMs(c);
+    this.s.tx(() => {
+      this.s.db.run('UPDATE recording_captures SET status = ?, active_ms = ?, active_since = NULL, ended_at = ?, note = ? WHERE id = ?', status, ms, this.s.now(), note, c.id);
+      this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, status, `Capture du micro ${status === 'aborted' ? 'abandonnée' : 'non conservée'} : ${note}`, { meetingId: c.meeting_id });
+    });
+  }
+
+  /** L'accord d'enregistrement de départ doit rester le même, en vigueur (comme pour un import, M2-M-2). */
+  private consentStillHolds(c: CaptureRow): boolean {
+    return this.currentRecordingConsent(c.meeting_id)?.id === c.consent_id;
+  }
+
+  async startCapture(p: { meetingId: string; mimeType: CaptureMimeType }): Promise<CaptureStarted> {
+    const media = this.requireMedia();
+    // Capture laissée ouverte par une session précédente (fermeture, arrêt brutal) : son armement est retiré.
+    for (const stale of this.s.db.all<{ id: string }>("SELECT id FROM recording_captures WHERE status IN ('active', 'paused', 'interrupted')")) {
+      if (!this.writers.has(stale.id)) media.disarmMicrophone(stale.id);
+    }
+    const m = await this.meetingInfo(p.meetingId);
+    const consent = this.currentRecordingConsent(p.meetingId);
+    if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est enregistré sans accord (R-31).`);
+    const id = newId();
+    const ext = p.mimeType === 'audio/ogg' ? '.ogg' : '.webm';
+    const stamp = this.s.now().slice(0, 19).replace(/[:T]/g, '-');
+    const rel = join('files', 'recordings', m.id, `${id}-capture-${stamp}${ext}`);
+    const writer = await createAppendWriter(join(this.s.info.directory, rel), { failure: 'La capture ne peut pas être écrite dans l’espace : rien n’est enregistré.', maxBytes: RECORDING_MAX_BYTES });
+    try {
+      media.armMicrophone(id, CAPTURE_ARM_MS);
+    } catch (e) {
+      await writer.abort();
+      throw e;
+    }
+    const now = this.s.now();
+    try {
+      this.s.tx(() => {
+        this.s.db.run(
+          `INSERT INTO recording_captures (id, meeting_id, project_id, consent_id, file_path, mime_type, status, active_since, started_at, started_by)
+           VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+          id,
+          m.id,
+          m.projectId,
+          consent.id,
+          rel.split('\\').join('/'),
+          p.mimeType,
+          now,
+          now,
+          this.s.actor.name,
+        );
+        this.record(m.projectId, RECORDING_CAPTURE_ENTITY, id, 'started', `Capture du micro démarrée pour la réunion « ${m.title} » (accord du ${consent.at.slice(0, 10)} par ${consent.by_name})`, { meetingId: m.id });
+      });
+    } catch (e) {
+      media.disarmMicrophone(id);
+      await writer.abort();
+      throw e;
+    }
+    this.writers.set(id, writer);
+    return { ...this.toCapture(this.captureRow(id)), limits: { chunkMaxBytes: CAPTURE_CHUNK_MAX_BYTES, maxBytes: RECORDING_MAX_BYTES, maxSeconds: CAPTURE_MAX_SECONDS, armMs: CAPTURE_ARM_MS } };
+  }
+
+  appendCapture(p: { captureId: string; seq: number; chunk: Uint8Array }): Promise<CaptureSummary> {
+    return this.serial(p.captureId, async () => {
+      const c = this.captureRow(p.captureId);
+      const writer = this.writers.get(c.id);
+      if (c.status !== 'active' || !writer) throw new PosError('VALIDATION', 'Cette capture n’est pas en cours : le morceau n’est pas écrit.');
+      if (!this.consentStillHolds(c)) {
+        await this.endWithoutRecording(c, 'discarded', 'accord d’enregistrement retiré pendant la capture ; rien n’est conservé');
+        throw new PosError('VALIDATION', 'L’accord d’enregistrement de cette réunion a été retiré : la capture est arrêtée et rien n’est conservé.');
+      }
+      if (p.seq <= Number(c.last_seq)) return this.toCapture(c); // morceau déjà reçu (renvoi)
+      if (p.seq !== Number(c.last_seq) + 1) throw new PosError('CONFLICT', `Morceau manquant (attendu : ${Number(c.last_seq) + 1}, reçu : ${p.seq}) : arrêtez la capture ; ce qui est écrit est conservé.`);
+      if (this.activeMs(c) > CAPTURE_MAX_SECONDS * 1000) throw new PosError('VALIDATION', `Durée maximale d’une capture atteinte (${CAPTURE_MAX_SECONDS / 3600} h) : arrêtez-la pour la conserver.`);
+      await writer.append(p.chunk);
+      this.requireMedia().armMicrophone(c.id, CAPTURE_ARM_MS);
+      this.s.tx(() => this.s.db.run('UPDATE recording_captures SET bytes = ?, chunks = chunks + 1, last_seq = ? WHERE id = ?', writer.size, p.seq, c.id));
+      return this.toCapture(this.captureRow(c.id));
+    });
+  }
+
+  pauseCapture(p: { captureId: string }): Promise<CaptureSummary> {
+    return this.serial(p.captureId, async () => {
+      const c = this.captureRow(p.captureId);
+      if (c.status !== 'active' || !this.writers.has(c.id)) throw new PosError('VALIDATION', 'Cette capture n’est pas en cours.');
+      this.requireMedia().disarmMicrophone(c.id);
+      this.s.tx(() => {
+        this.s.db.run("UPDATE recording_captures SET status = 'paused', active_ms = ?, active_since = NULL WHERE id = ?", this.activeMs(c), c.id);
+        this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'paused', 'Capture du micro en pause (micro désarmé)', { meetingId: c.meeting_id });
+      });
+      return this.toCapture(this.captureRow(c.id));
+    });
+  }
+
+  resumeCapture(p: { captureId: string }): Promise<CaptureSummary> {
+    return this.serial(p.captureId, async () => {
+      const c = this.captureRow(p.captureId);
+      if (c.status !== 'paused' || !this.writers.has(c.id)) throw new PosError('VALIDATION', 'Cette capture n’est pas en pause.');
+      if (!this.consentStillHolds(c)) {
+        await this.endWithoutRecording(c, 'discarded', 'accord d’enregistrement retiré pendant la pause ; rien n’est conservé');
+        throw new PosError('VALIDATION', 'L’accord d’enregistrement de cette réunion a été retiré : la capture est arrêtée et rien n’est conservé.');
+      }
+      this.requireMedia().armMicrophone(c.id, CAPTURE_ARM_MS);
+      this.s.tx(() => {
+        this.s.db.run("UPDATE recording_captures SET status = 'active', active_since = ? WHERE id = ?", this.s.now(), c.id);
+        this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'resumed', 'Capture du micro reprise', { meetingId: c.meeting_id });
+      });
+      return this.toCapture(this.captureRow(c.id));
+    });
+  }
+
+  /** Enregistrement créé à partir d'un fichier de capture publié (arrêt normal ou reprise d'un partiel). */
+  private insertCaptured(c: CaptureRow, size: number, digest: string, partial: boolean): string {
+    const id = newId();
+    const title = (() => {
+      try {
+        return this.s.items.get(c.meeting_id).title;
+      } catch {
+        return c.meeting_id;
+      }
+    })();
+    const name = `capture-${c.started_at.slice(0, 16).replace(/[:T]/g, '-')}${partial ? '-partielle' : ''}${c.mime_type === 'audio/ogg' ? '.ogg' : '.webm'}`;
+    this.s.db.run(
+      `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      c.meeting_id,
+      c.project_id,
+      c.consent_id,
+      c.file_path,
+      name,
+      c.mime_type,
+      size,
+      digest,
+      this.s.now(),
+      this.s.actor.name,
+    );
+    this.record(c.project_id, RECORDING_ENTITY, id, partial ? 'captured_partial' : 'captured', `Audio capté pour la réunion « ${title} » (${Math.round(this.activeMs(c) / 1000)} s, ${Math.ceil(size / 1024)} Ko${partial ? ', capture interrompue : partie synchronisée conservée' : ''})`, {
+      meetingId: c.meeting_id,
+      captureId: c.id,
+    });
+    return id;
+  }
+
+  stopCapture(p: { captureId: string }): Promise<RecordingSummary> {
+    return this.serial(p.captureId, async () => {
+      const c = this.captureRow(p.captureId);
+      const writer = this.writers.get(c.id);
+      if ((c.status !== 'active' && c.status !== 'paused') || !writer) throw new PosError('VALIDATION', 'Cette capture n’est pas en cours.');
+      this.media?.disarmMicrophone(c.id);
+      if (!this.consentStillHolds(c)) {
+        await this.endWithoutRecording(c, 'discarded', 'accord d’enregistrement retiré avant l’arrêt ; rien n’est conservé');
+        throw new PosError('VALIDATION', 'L’accord d’enregistrement de cette réunion a été retiré : rien n’est conservé.');
+      }
+      if (writer.size === 0) {
+        await this.endWithoutRecording(c, 'aborted', 'aucun son reçu');
+        throw new PosError('VALIDATION', 'Aucun son n’a été reçu : rien n’est enregistré.');
+      }
+      this.writers.delete(c.id);
+      const done = await writer.finish();
+      const abs = join(this.s.info.directory, c.file_path);
+      let recordingId = '';
+      try {
+        this.s.tx(() => {
+          if (!this.consentStillHolds(c)) throw new PosError('VALIDATION', 'L’accord d’enregistrement de cette réunion a été retiré : rien n’est conservé.');
+          recordingId = this.insertCaptured(c, done.size, done.sha256, false);
+          this.s.db.run("UPDATE recording_captures SET status = 'finished', bytes = ?, active_ms = ?, active_since = NULL, ended_at = ?, recording_id = ? WHERE id = ?", done.size, this.activeMs(c), this.s.now(), recordingId, c.id);
+        });
+      } catch (e) {
+        rmSync(abs, { force: true });
+        this.s.tx(() => this.s.db.run("UPDATE recording_captures SET status = 'discarded', ended_at = ?, note = ? WHERE id = ?", this.s.now(), errorMessages(e).join(' '), c.id));
+        throw e;
+      }
+      return this.toSummary(this.row(recordingId));
+    });
+  }
+
+  abortCapture(p: { captureId: string }): Promise<CaptureSummary> {
+    return this.serial(p.captureId, async () => {
+      const c = this.captureRow(p.captureId);
+      if (c.status !== 'active' && c.status !== 'paused') throw new PosError('VALIDATION', 'Cette capture n’est pas en cours.');
+      await this.endWithoutRecording(c, 'aborted', 'abandonnée par l’utilisateur, fichier partiel retiré');
+      return this.toCapture(this.captureRow(c.id));
+    });
+  }
+
+  /** Capture interrompue : garder la partie synchronisée (accord de départ en vigueur) ou la supprimer. */
+  recoverCapture(p: { captureId: string; keep: boolean }): Promise<CaptureSummary> {
+    return this.serial(p.captureId, async () => {
+      const c = this.captureRow(p.captureId);
+      if (this.toCapture(c).status !== 'interrupted') throw new PosError('VALIDATION', 'Cette capture n’est pas interrompue.');
+      this.media?.disarmMicrophone(c.id);
+      const abs = join(this.s.info.directory, c.file_path);
+      if (!p.keep) {
+        rmSync(`${abs}.project-os-partial`, { force: true });
+        this.s.tx(() => {
+          this.s.db.run("UPDATE recording_captures SET status = 'discarded', active_since = NULL, ended_at = ?, note = ? WHERE id = ?", this.s.now(), 'capture interrompue supprimée', c.id);
+          this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'discarded', 'Capture interrompue supprimée (fichier partiel retiré)', { meetingId: c.meeting_id });
+        });
+        return this.toCapture(this.captureRow(c.id));
+      }
+      if (!this.consentStillHolds(c)) throw new PosError('VALIDATION', 'L’accord d’enregistrement de départ n’est plus en vigueur : la partie captée ne peut pas être conservée ; supprimez-la.');
+      const done = await publishPartialFile(abs, { failure: 'La capture interrompue ne peut pas être reprise.' });
+      try {
+        this.s.tx(() => {
+          const recordingId = this.insertCaptured(c, done.size, done.sha256, true);
+          this.s.db.run("UPDATE recording_captures SET status = 'recovered', bytes = ?, active_since = NULL, ended_at = ?, recording_id = ? WHERE id = ?", done.size, this.s.now(), recordingId, c.id);
+        });
+      } catch (e) {
+        rmSync(abs, { force: true });
+        throw e;
+      }
+      return this.toCapture(this.captureRow(c.id));
+    });
+  }
+
+  /** À l'ouverture de l'espace : les captures restées ouvertes sont interrompues (leur partiel reste sur le disque). */
+  markInterruptedCaptures(): void {
+    const open = this.s.db.all<CaptureRow>("SELECT * FROM recording_captures WHERE status IN ('active', 'paused')");
+    if (!open.length) return;
+    this.s.tx(() => {
+      for (const c of open) {
+        this.s.db.run("UPDATE recording_captures SET status = 'interrupted', active_ms = ?, active_since = NULL, note = ? WHERE id = ?", Number(c.active_ms), 'capture interrompue (fermeture ou arrêt brutal) ; partie synchronisée conservée sur le disque', c.id);
+        this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'interrupted', 'Capture du micro interrompue : la partie déjà écrite est conservée, à reprendre ou supprimer', { meetingId: c.meeting_id });
+      }
+    });
   }
 
   async recordConsent(p: { meetingId: string; decision: 'granted' | 'refused' | 'withdrawn'; participantsInformed: boolean; note?: string | undefined }): Promise<MeetingRecordingState> {
@@ -856,6 +1178,11 @@ export function resolveRecordingsAccessTarget(call: { method: string; params: un
   if (recordingId) {
     const r = session.db.get<{ project_id: string; meeting_id: string }>('SELECT project_id, meeting_id FROM recordings WHERE id = ?', recordingId);
     return r ? { projectId: r.project_id, objectId: r.meeting_id } : undefined;
+  }
+  const captureId = str('captureId');
+  if (captureId) {
+    const c = session.db.get<{ project_id: string; meeting_id: string }>('SELECT project_id, meeting_id FROM recording_captures WHERE id = ?', captureId);
+    return c ? { projectId: c.project_id, objectId: c.meeting_id } : undefined;
   }
   const transcriptId = str('transcriptId') ?? (call.method === 'recordings.transcript' ? str('id') : undefined);
   if (transcriptId) {
