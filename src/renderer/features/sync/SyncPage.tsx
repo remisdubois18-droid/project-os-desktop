@@ -172,18 +172,36 @@ export function SyncPage() {
                       Inscrire ce poste
                     </Button>
                   ) : (
-                    <Button
-                      variant="primary"
-                      disabled={busy}
-                      onClick={() =>
-                        run(async () => {
-                          const r = await call('sync.syncNow');
-                          setLast(r);
-                        })
-                      }
-                    >
-                      Synchroniser maintenant
-                    </Button>
+                    <>
+                      <Button
+                        variant="primary"
+                        disabled={busy}
+                        onClick={() =>
+                          run(async () => {
+                            const r = await call('sync.syncNow');
+                            setLast(r);
+                          })
+                        }
+                      >
+                        Synchroniser maintenant
+                      </Button>{' '}
+                      <Button
+                        disabled={busy || s.token !== 'ok'}
+                        onClick={() => {
+                          // Réinscription (revue LK3-9) : nouveau nœud, jamais sans confirmation explicite.
+                          if (!window.confirm('Réinscrire ce poste ? Le point lui attribuera un nouveau nœud ; les opérations en attente passeront « ancien nœud » et ne seront renvoyées que sur demande. Seul le titulaire du jeton de ce poste peut le réinscrire.')) return;
+                          run(() => call('sync.register', { confirm: true }));
+                        }}
+                      >
+                        Réinscrire ce poste…
+                      </Button>
+                    </>
+                  )}
+                  {s.clockOffsetMs !== null && Math.abs(s.clockOffsetMs) >= 60_000 && (
+                    <p className={`banner ${s.clockOffsetMs > 5 * 60_000 ? 'banner-warning' : 'banner-info'}`} role="status" data-testid="sync-clock">
+                      Horloge de ce poste {s.clockOffsetMs > 0 ? 'en avance' : 'en retard'} de {Math.round(Math.abs(s.clockOffsetMs) / 60_000)} min sur le point
+                      {s.clockOffsetMs > 5 * 60_000 ? ' : les opérations saisies sont gardées « à envoyer » tant que l’horloge n’est pas corrigée.' : '.'}
+                    </p>
                   )}
                   {last && (
                     <p className={`banner ${last.ok ? 'banner-info' : 'banner-warning'}`} role="status">
@@ -272,10 +290,11 @@ export function SyncPage() {
                 )}
               </section>
               <p className="small muted" role="note" aria-label="Limites de la synchronisation">
-                Limites : chaque poste reçoit une copie complète de l’espace ; l’état initial et « rejoindre » copient aussi les enregistrements audio
-                et les transcriptions, et la conservation appliquée sur un poste ne s’étend ni au point ni aux autres postes (écart EC-52) ; seuls
-                le noyau et les comptes et droits sont synchronisés dans cette version ; rejoindre un espace et émettre ou révoquer un jeton ne se
-                font que par l’API et les tests.
+                Limites : chaque poste reçoit une copie complète du contenu synchronisé de l’espace ; en mode équipe, l’audio, les transcriptions
+                et leur conservation restent sur le poste qui a enregistré (données déclarées propres au poste par leur module, retirées de l’état
+                initial du point et de l’espace rejoint ; écart EC-52, choix réversible K-12) ; les réunions elles-mêmes ne sont pas encore
+                synchronisées ; seuls le noyau et les comptes et droits le sont dans cette version ; rejoindre un espace et émettre ou révoquer un
+                jeton ne se font que par l’API et les tests.
               </p>
             </>
           )}

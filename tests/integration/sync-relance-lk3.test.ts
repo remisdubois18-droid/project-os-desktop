@@ -1,0 +1,320 @@
+/**
+ * Relance LK3 de K (revue `2026-09-29-levee-relance-mission3-K.md`, LIV-20260929-1615-K) : données propres au poste
+ * retirées de l'état initial du point et après `sync.join` (K-12, LK3-7), réception bornée en octets (LK3-1), horloge
+ * en avance (LK3-2), concordance fondée sur les écritures répliquées (LK3-3, LK3-4), erreur interne du rejeu (LK3-8),
+ * tests manquants (LK3-5 : L8, L11, L20, K9).
+ */
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import type { BackendModule } from '../../src/backend/modules/types';
+import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
+import { createSyncServer } from '../../src/backend/sync-server/server';
+import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
+
+const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
+const KEY = 'sk-cle-SIMULEE-QXZW-0031';
+let root: string;
+const apps: BackendApp[] = [];
+const servers: Server[] = [];
+let assistant: SimulatedAssistantServer;
+beforeAll(async () => {
+  assistant = await startSimulatedAssistantServer({ key: KEY });
+});
+afterAll(() => assistant.close());
+afterEach(async () => {
+  for (const s of servers.splice(0)) {
+    s.closeAllConnections?.();
+    await new Promise<void>((r) => s.close(() => r()));
+  }
+  for (const a of apps.splice(0)) a.dispose();
+  rmSync(root, { recursive: true, force: true });
+});
+
+/**
+ * Modules de l'essai : enregistrements déclarés propres au poste comme le prévoit la réponse K-12 (option (a)) ; la
+ * déclaration réelle appartient à M. Tables propres au poste : toutes celles du module ; audio : `files/recordings`.
+ */
+const RECORDING_TABLES = ['recording_settings', 'recording_consents', 'recordings', 'recording_transcripts', 'recording_extractions', 'recording_retention_runs', 'recording_captures'];
+const MODULES: BackendModule[] = BACKEND_MODULES.map((m) =>
+  m.id === 'recordings' ? { ...m, replication: { stationTables: RECORDING_TABLES, stationFileDirs: ['recordings'], uncapturedMethods: ['recordings.*'] } } : m,
+);
+
+let clockOffset = 0;
+function app(name: string, opts: { modules?: BackendModule[]; clock?: boolean } = {}): BackendApp {
+  const a = new BackendApp({
+    settingsDir: join(root, `reglages-${name}`),
+    appName: 'Project OS',
+    appVersion: '0.0.0-test',
+    platform: process.platform,
+    desktop: false,
+    defaultWorkspacesDir: join(root, 'espaces'),
+    defaultUserName: name,
+    secrets: new MemorySecretStore(),
+    ...(opts.modules ? { modules: opts.modules } : {}),
+    ...(opts.clock ? { clock: () => new Date(Date.now() + clockOffset) } : {}),
+  });
+  apps.push(a);
+  return a;
+}
+
+async function listen(authority: PointAuthority): Promise<string> {
+  const server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
+  servers.push(server);
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+interface Setup {
+  a: BackendApp;
+  b: BackendApp;
+  p: BackendApp;
+  url: string;
+  alphaId: string;
+  camilleId: string;
+  louId: string;
+  louToken: string;
+  authority: PointAuthority;
+  dirA: string;
+}
+
+/** A (Camille) crée l'espace d'équipe ; archive ; point ; A inscrit ; B rejoint sous Lou (lecture et écriture). */
+async function setup(opts: { beforeArchive?: (a: BackendApp, alphaId: string) => Promise<void>; pullTargetBytes?: number; modules?: BackendModule[]; clockB?: boolean; withB?: boolean; registerA?: boolean } = {}): Promise<Setup> {
+  root = mkdtempSync(join(tmpdir(), 'pos-lk3-'));
+  const modules = opts.modules;
+  const a = app('Camille', modules ? { modules } : {});
+  const dirA = join(root, 'espaces', 'A');
+  await a.call('workspace.create', { directory: dirA, name: 'Équipe' });
+  const alphaId = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+  if (opts.beforeArchive) await opts.beforeArchive(a, alphaId);
+  const camilleId = (await a.call('access.enableTeam', { confirm: true })).currentAccount!.id;
+  const lou = await a.call('access.createAccount', { name: 'Lou' });
+  const role = await a.call('access.createRole', {
+    name: 'Lecture et écriture',
+    permissions: [
+      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } },
+      { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } },
+    ],
+  });
+  await a.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId: alphaId } });
+  const archive = join(root, 'etat-initial.zip');
+  await a.call('backup.create', { destination: archive });
+  const p = app('Point', modules ? { modules } : {});
+  await openPointWorkspace(p, join(root, 'point'), archive);
+  const authority = new PointAuthority(p, join(root, 'point'), opts.pullTargetBytes);
+  const url = await listen(authority);
+  await a.call('sync.configure', { url, profile: 'poste' });
+  await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camilleId, bootstrapToken: BOOT })).token });
+  if (opts.registerA !== false) await a.call('sync.register');
+  const louToken = (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token;
+  const b = app('Poste-de-Lou', { ...(modules ? { modules } : {}), clock: !!opts.clockB });
+  if (opts.withB !== false) {
+    await b.call('sync.join', { url, profile: 'poste', token: louToken, directory: join(root, 'espaces', 'B') });
+    await b.call('access.selectAccount', { accountId: lou.id });
+  }
+  return { a, b, p, url, alphaId, camilleId, louId: lou.id, louToken, authority, dirA };
+}
+
+const count = (x: BackendApp, table: string) => x.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)!.n;
+
+describe('données propres au poste (K-12, EC-52, LK3-7)', () => {
+  it('archive avec audio et transcription : rien au point, rien sur le poste qui rejoint ; le poste d’origine garde tout', async () => {
+    let recordingId = '';
+    const s = await setup({
+      modules: MODULES,
+      beforeArchive: async (a, projectId) => {
+        const meetingId = (await a.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-10-01' })).meeting.id;
+        mkdirSync(join(root, 'sources'));
+        const audio = join(root, 'sources', 'comite.wav');
+        writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, 7)]));
+        await a.call('recordings.setNotice', { notice: { purpose: 'Compte rendu', controller: 'Direction', recipients: 'Comité', contact: 'projet@exemple.invalid', other: '' } });
+        await a.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+        const rec = await a.call('recordings.importAudio', { meetingId, sourcePath: audio });
+        recordingId = rec.id;
+        let c = await a.call('providers.create', { providerId: 'transcription-external', baseUrl: assistant.base.openai, model: 'modele-simule-a' });
+        c = await a.call('providers.setKey', { id: c.id, key: KEY });
+        await a.call('providers.test', { id: c.id });
+        c = await a.call('providers.get', { id: c.id });
+        await a.call('providers.enable', { id: c.id, rev: c.rev, consent: true });
+        const pv = await a.call('recordings.previewSend', { recordingId: rec.id, configId: c.id });
+        await a.call('recordings.transcribe', { recordingId: rec.id, configId: c.id, fingerprint: pv.fingerprint, consent: true });
+      },
+    });
+    // Poste d'origine : audio et transcription gardés.
+    expect(count(s.a, 'recordings')).toBe(1);
+    expect(count(s.a, 'recording_transcripts')).toBe(1);
+    expect(readdirSync(join(s.dirA, 'files', 'recordings')).length).toBeGreaterThan(0);
+    // Point et poste qui rejoint : aucune ligne des tables propres au poste, aucun dossier audio.
+    for (const [who, x] of [['point', s.p], ['poste B', s.b]] as const) {
+      for (const t of RECORDING_TABLES) expect(count(x, t), `${who} ${t}`).toBe(0);
+      expect(existsSync(join(x.requireSession().info.directory, 'files', 'recordings')), who).toBe(false);
+      expect(x.requireSession().db.get('SELECT 1 AS x FROM recordings WHERE id = ?', recordingId), who).toBeUndefined();
+      // Autres données propres au poste, de tous les modules : journal, écarts.
+      for (const t of ['sync_ops', 'sync_divergences']) expect(count(x, t), `${who} ${t}`).toBe(0);
+    }
+    // Choix du compte : celui de Camille sur A n'est pas repris ; seuls les choix faits sur place (B : Lou ; point : son
+    // compte d'administration) existent.
+    const choices = (x: BackendApp) => x.requireSession().db.all<{ account_id: string }>('SELECT account_id FROM access_local_choices').map((r) => r.account_id);
+    expect(choices(s.b)).toEqual([s.louId]);
+    expect(choices(s.p)).toEqual([s.camilleId]);
+    // Contenu répliqué bien présent (la réunion est un objet du noyau).
+    expect(count(s.b, 'items')).toBe(count(s.a, 'items'));
+  });
+
+  it('LK3-7 : écarts de références d’un poste jamais transmis par l’état du point au poste qui rejoint', async () => {
+    const s = await setup({
+      beforeArchive: async (a) => {
+        // Écarts et journal présents dans l'archive (point recréé depuis un poste qui avait des écarts, E25).
+        a.requireSession().db.run(`INSERT INTO sync_divergences (op_id, entity_id, local_ref, point_ref, detected_at) VALUES ('op', 'objet', 'A-1', 'A-2', '2026-09-29T00:00:00.000Z')`);
+      },
+    });
+    expect(count(s.a, 'sync_divergences')).toBe(1);
+    expect(count(s.p, 'sync_divergences')).toBe(0);
+    expect((await s.b.call('sync.journal')).divergences).toEqual([]);
+  });
+});
+
+describe('réception bornée (LK3-1)', () => {
+  it('E21 : 90 opérations volumineuses (plus de 16 Mio au total) : A reçoit tout, par réponses bornées', async () => {
+    const s = await setup();
+    const big = 'é'.repeat(99_000);
+    for (let i = 0; i < 90; i++) await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: `Grosse ${i}`, fields: { description: big } });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 90 });
+    const run = await s.a.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: true, received: 90, receivedFailed: 0 });
+    expect(s.a.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM items WHERE title LIKE 'Grosse %'`)!.n).toBe(90);
+  }, 120_000);
+
+  it('borne réglée petite : une opération plus grande que la borne passe seule ; le poste redemande tant que le numéro avance', async () => {
+    const s = await setup({ pullTargetBytes: 2048 });
+    await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'Seule', fields: { description: 'x'.repeat(10_000) } });
+    for (let i = 0; i < 6; i++) await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: `Petite ${i}` });
+    await s.b.call('sync.syncNow');
+    const r = await fetch(`${s.url}/v1/ops?after=0`, { headers: { authorization: `Bearer ${s.louToken}` } });
+    const first = (await r.json()) as { ops: unknown[]; last: number };
+    expect(first.ops).toHaveLength(1);
+    expect(first.last).toBe(7);
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, received: 7, lastSeq: 7 });
+  });
+});
+
+describe('horloge du poste en avance (LK3-2)', () => {
+  it('opération gardée « à envoyer », sans trace au point, décalage présenté ; horloge corrigée puis renvoi : appliquée', async () => {
+    clockOffset = 0;
+    const s = await setup({ clockB: true });
+    clockOffset = 10 * 60_000;
+    const first = await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'En avance' });
+    const second = await s.b.call('items.update', { id: first.id, rev: first.rev, title: 'En avance, modifiée' });
+    const run = await s.b.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: true, sent: 0, refused: 0, waiting: 2 });
+    expect(run.message).toMatch(/2 gardée\(s\) à envoyer : horloge de ce poste en avance de 10 min sur le point/);
+    const st = await s.b.call('sync.status');
+    expect(st.clockOffsetMs).toBeGreaterThan(9 * 60_000);
+    const j = await s.b.call('sync.journal');
+    expect(j.counts).toMatchObject({ pending: 2, refused: 0 });
+    expect(j.entries.find((e) => e.state === 'pending')!.error?.message).toMatch(/en avance/);
+    expect(count(s.p, 'sync_authority_log')).toBe(0);
+    // Horloge corrigée : les opérations prennent l'heure actuelle du poste et sont appliquées, dans l'ordre.
+    clockOffset = 0;
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 2, waiting: 0 });
+    expect(Math.abs((await s.b.call('sync.status')).clockOffsetMs!)).toBeLessThan(60_000);
+    await s.a.call('sync.syncNow');
+    expect((await s.a.call('items.get', { id: first.id })).title).toBe('En avance, modifiée');
+    expect(second.rev).toBeGreaterThan(first.rev);
+  });
+});
+
+describe('erreur interne du rejeu (LK3-8)', () => {
+  it('panne passagère au point : rien d’enregistré, 500, opération gardée à envoyer ; nouvel essai appliqué', async () => {
+    const s = await setup();
+    const item = await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'Panne passagère' });
+    const db = s.p.requireSession().db;
+    db.exec(`CREATE TRIGGER panne BEFORE INSERT ON items BEGIN SELECT RAISE(ABORT, 'panne simulée'); END`);
+    const run = await s.b.call('sync.syncNow');
+    expect(run.ok).toBe(false);
+    expect(run.message).toMatch(/nouvel essai possible/);
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_authority_log')!.n).toBe(0);
+    expect((await s.b.call('sync.journal')).counts).toMatchObject({ pending: 1, refused: 0 });
+    db.exec('DROP TRIGGER panne');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1 });
+    await s.a.call('sync.syncNow');
+    expect((await s.a.call('items.get', { id: item.id })).title).toBe('Panne passagère');
+  });
+});
+
+describe('concordance du poste d’origine (LK3-3, LK3-4)', () => {
+  it('E24 : un export des données après l’archive ne fait pas refuser l’inscription', async () => {
+    const s = await setup({ registerA: false, withB: false });
+    mkdirSync(join(root, 'sorties'));
+    await s.a.call('backup.exportData', { destination: join(root, 'sorties', 'export.json') });
+    expect((await s.a.call('sync.register')).node).toMatchObject({ state: 'registered' });
+  });
+
+  it('E19 : écritures après l’archive : inscription refusée (tables nommées) ; nouvelle archive, nouveau point : écritures closes, non renvoyables', async () => {
+    const s = await setup({ registerA: false, withB: false });
+    await s.a.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'Après l’archive' });
+    await expect(s.a.call('sync.register')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/contenu différent : .*items/) });
+    // Sortie conseillée : nouvelle archive, nouveau point.
+    const archive2 = join(root, 'etat-initial-2.zip');
+    await s.a.call('backup.create', { destination: archive2 });
+    const p2 = app('Point-2');
+    await openPointWorkspace(p2, join(root, 'point-2'), archive2);
+    const url2 = await listen(new PointAuthority(p2, join(root, 'point-2')));
+    await s.a.call('sync.configure', { url: url2, profile: 'poste' });
+    await s.a.call('sync.setToken', { token: (await s.a.call('sync.issueAccountToken', { accountId: s.camilleId, bootstrapToken: BOOT })).token });
+    expect((await s.a.call('sync.register')).node).toMatchObject({ state: 'registered' });
+    const j = await s.a.call('sync.journal');
+    expect(j.entries).toEqual([expect.objectContaining({ state: 'local', reason: 'in-point-state', resendable: false })]);
+    expect(p2.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM items WHERE title = 'Après l’archive'`)!.n).toBe(1);
+  });
+});
+
+describe('tests manquants (LK3-5)', () => {
+  it('L8 : un écart de référence est aussi détecté à la réception (objet de l’autre poste)', async () => {
+    const s = await setup();
+    const onA = await s.a.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'Créée sur A' });
+    const onB = await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'Créée sur B' });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const jB = await s.b.call('sync.journal');
+    // B : sa propre création (envoi) et celle de A, rejouée ici avec une autre référence (réception).
+    expect(jB.divergences.map((d) => d.entityId).sort()).toEqual([onA.id, onB.id].sort());
+  });
+
+  it('L11 : la réception est écrite dans la transaction du rejeu : sans trace de réception, pas d’objet', async () => {
+    const s = await setup();
+    const item = await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'Reçue atomiquement' });
+    await s.b.call('sync.syncNow');
+    const db = s.a.requireSession().db;
+    db.exec(`CREATE TRIGGER panne_reception BEFORE INSERT ON sync_received WHEN NEW.outcome = 'applied' BEGIN SELECT RAISE(ABORT, 'panne simulée'); END`);
+    await s.a.call('sync.syncNow');
+    expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM items WHERE id = ?', item.id)!.n).toBe(0);
+    db.exec('DROP TRIGGER panne_reception');
+  });
+
+  it('L20 : plus de 200 opérations : envoyées par lots de 200 au plus (le point refuse un lot plus grand)', async () => {
+    const s = await setup();
+    for (let i = 0; i < 205; i++) await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: `Lot ${i}` });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 205 });
+    const tooMany = await fetch(`${s.url}/v1/ops`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${s.louToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ node: 'n', ops: Array.from({ length: 201 }, () => ({})) }),
+    });
+    expect(tooMany.status).toBe(400);
+  }, 60_000);
+
+  it('K9 : l’autorité refuse elle-même l’inscription d’un compte désactivé (sans la garde du serveur)', async () => {
+    const s = await setup({ withB: false });
+    const row = (await s.a.call('access.accounts')).find((x) => x.id === s.louId)!;
+    await s.a.call('access.updateAccount', { id: s.louId, rev: row.rev, active: false });
+    await s.a.call('sync.syncNow');
+    await expect(s.authority.register({ accountId: s.louId, accountName: 'Lou', active: true })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/Compte désactivé/) });
+  });
+});

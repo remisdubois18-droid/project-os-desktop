@@ -158,7 +158,15 @@ describe('sécurité du point', () => {
     const status = async (body: unknown) => ((await s.http('POST', '/v1/ops', s.tokLou.token, body)).json!.results as { status: string; message?: string }[])[0]!;
     expect(await status({ node: 'noeud-invente', ops: [s.op({ node: 'noeud-invente', hlc: formatHlc({ wall: Date.now(), counter: 0, node: 'noeud-invente' }) })] })).toMatchObject({ status: 'refused', message: expect.stringMatching(/Nœud non attribué/) });
     expect(await status({ node: s.nodeB, ops: [s.op({ hlc: 'illisible' })] })).toMatchObject({ status: 'refused', message: expect.stringMatching(/Horodatage illisible/) });
-    expect(await status({ node: s.nodeB, ops: [s.op({ at: new Date(Date.now() + 3_600_000).toISOString() })] })).toMatchObject({ status: 'refused', message: expect.stringMatching(/futur/) });
+    // Heure en avance : réponse transitoire, sans trace au point (revue LK3-2).
+    const ahead = s.op({ at: new Date(Date.now() + 3_600_000).toISOString() });
+    expect(await status({ node: s.nodeB, ops: [ahead] })).toMatchObject({ status: 'retry', message: expect.stringMatching(/en avance de 60 min/) });
+    expect(s.p.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_authority_log WHERE id = ?', ahead.id)!.n).toBe(0);
+    // LK3-5, L4 : nœud attribué par le point à un autre compte (Camille), envoyé avec le jeton de Lou.
+    const nodeA = (await s.a.call('sync.node')).node!;
+    expect(await status({ node: nodeA, ops: [s.op({ node: nodeA, hlc: formatHlc({ wall: Date.now(), counter: 0, node: nodeA }) })] })).toMatchObject({ status: 'refused', message: expect.stringMatching(/Nœud non attribué à ce compte/) });
+    // LK3-5, L5 : horodatage logique d'un autre nœud que celui de l'opération.
+    expect(await status({ node: s.nodeB, ops: [s.op({ hlc: formatHlc({ wall: Date.now(), counter: 0, node: nodeA }) })] })).toMatchObject({ status: 'refused', message: expect.stringMatching(/Horodatage d’un autre nœud/) });
     // K5 : opération d'un autre nœud que celui de l'envoi.
     expect(await status({ node: s.nodeB, ops: [s.op({ node: 'autre' })] })).toMatchObject({ status: 'refused', message: expect.stringMatching(/autre nœud/) });
     expect(s.p.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM items WHERE title = 'Envoi direct'`)!.n).toBe(0);
@@ -202,7 +210,14 @@ describe('gardes et comportements annoncés (M3-K-8)', () => {
 
     // K14 : une opération de Lou en attente, puis réinscription : ancien nœud → locale, jamais renvoyée en silence.
     const lou = await s.b!.call('items.create', { projectId: s.alpha.id, typeKey: 'action', title: 'Avant réinscription' });
-    await s.b!.call('sync.register');
+    // LK3-9 : un poste inscrit (nœud lisible) ne se réinscrit pas sans confirmation, ni sous un autre compte que celui
+    // du jeton.
+    await expect(s.b!.call('sync.register')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/déjà inscrit au point.*Confirmez la réinscription/) });
+    await s.b!.call('access.selectAccount', { accountId: s.camille.id });
+    await expect(s.b!.call('sync.register', { confirm: true })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/appartient au compte « Lou » ; le compte choisi sur ce poste est « Camille »/) });
+    await s.b!.call('access.selectAccount', { accountId: s.lou.id });
+    expect((await s.b!.call('sync.journal')).entries.find((e) => e.reason === 'old-node')).toBeUndefined();
+    await s.b!.call('sync.register', { confirm: true });
     let j = await s.b!.call('sync.journal');
     const old = j.entries.find((e) => e.reason === 'old-node')!;
     expect(old).toMatchObject({ state: 'local', resendable: true });
