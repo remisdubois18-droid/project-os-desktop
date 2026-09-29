@@ -323,7 +323,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : REP-20260928-1410-L-6
 
 ### L-7 — Précision d'accès de `documents.exportView` (mission 3, point 4)
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : chantier K (par la coordination)
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit bc097fb — 2026-09-29T09:30Z
@@ -333,8 +333,8 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) lecture, portée projet (recommandé : même donnée que l'écran de la vue) ; (b) écriture, portée projet (l'export crée un fichier sur le poste) ; (c) statu quo (règle par défaut).
 - Bloqué : rien (export fonctionnel en mode individuel et pour qui a la permission).
 - Peut continuer : tout.
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : réalisé par le chantier K (précision RC-03 : lecture, portée projet), annoncé par LIV-20260929-1615-L
+- Historique des réponses : LIV-20260929-1615-L
 
 ### L-8 — Mission 3 : report de la matrice, de l'inventaire, du contrat et du registre à l'intégration
 - Statut : en attente d'une réponse
@@ -1032,7 +1032,8 @@ libre). Dépendances inchangées (`esbuild`, déjà en dépendance de développe
   chaque moteur (DOCX, ODF, DrawingML) avant de construire la sortie : texte exact et minimum des nœuds produits,
   refus avant allocation. Bombes de 2 000 000 d'emplacements refusées sous un tas plafonné à 256 Mo (processus séparé :
   119 à 155 Mo au refus, 1,4 à 4,7 s mesurés par L ; 115 à 196 Mo et 1,3 à 5,0 s mesurés par la revue sur une machine
-  chargée, M3-L-10), partie inchangée au refus ; bombe de texte refusée en moins d'une seconde (au
+  chargée, M3-L-10 ; jusqu'à 223 Mo au repos et 232 Mo sous une mutation relevés par la revue de la relance 2, LL3-4 :
+  plafond de l'essai porté à 384 Mo), partie inchangée au refus ; bombe de texte refusée en moins d'une seconde (au
   lieu d'environ 15 s). E19 (valeur de liste XLSX) et E20 (seuil exact 50 000 000) repris en tests.
   Fichiers : `src/core/documents/{wordml,odf}.ts`, `src/core/presentations/drawingml.ts`, `src/core/formats/documents.ts`,
   `docs/formats/MATRICE.md`, `tests/unit/formats-robustesse-8.test.ts` (nouveau).
@@ -1179,3 +1180,37 @@ chevauchement trouvé », 148 fichiers (1 ignoré), **1 726 tests** (7 ignorés)
 **Limites** : la mesure de référence des bornes de temps suppose que la charge touche autant la référence que le travail
 mesuré ; conversion LibreOffice non vérifiable ici ; ouverture réelle dans les suites bureautiques : recette.
 **Questions** : L-7 (chez K) ; EC-51 (coordination).
+
+## Mission 3 — relance 3
+
+### 2026-09-29T16:11Z — LIV-20260929-1615-L reçu
+- **LIV-20260929-1615-L reçu** le 2026-09-29 à 16:11Z : relance 2 intégrée (levée) ; suites LL3-1 à LL3-7 ; L-7 fait par K.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `09e08ea`).
+
+### 2026-09-29T16:25Z — Relance 3 de la mission 3 : compte rendu
+
+**Commit `21706c8`** (code, tests, fiche), compte rendu ensuite. Aucune migration ; dépendances inchangées.
+- **LL3-1** : `exportView` applique la borne par `exportViewLimits.maxCells` (valeur du produit : 1 000 000, jamais
+  changée par le produit) ; essai d'API avec la borne abaissée : refus, rien d'écrit ; témoin à la limite exacte : écrit.
+- **LL3-2, LL3-3** : `tests/fixtures/formats/timing.ts` : travail de référence indépendant du produit (boucle d'empreinte
+  FNV-1a), mesuré avant le travail (chargement du fichier, puis assertion précédente) et après, maximum gardé.
+- **LL3-4** : plafond du tas du processus enfant de `formats-robustesse-8` porté à 384 Mo (tas observé jusqu'à 232 Mo ;
+  sans le plan, plus de 880 Mo) ; fourchette de la fiche mise à jour.
+- **LL3-5** : type de la partie principale selon l'OPC : `Override`, sinon `Default` de son extension (`overrideType`) ;
+  règle écrite dans la matrice (limites communes).
+- **LL3-6** : « … mais le logiciel qui les ouvre pourrait le faire à l'ouverture des documents produits … ».
+- **LL3-7** : limite `.xlsx` : une moitié isolée de paire devient U+FFFD.
+- **L-7** : répondue (K : lecture, portée projet).
+- Mutations rejouées : appel de la borne retiré ou sans la borne de l'API (ML6), règle du `Default` retirée, plan retiré
+  (`-7` et `-8` avec la nouvelle référence) : **toutes détectées**.
+
+**Fichiers** : `src/backend/modules/documents/{export-view,package}.ts`, `src/core/formats/{documents,views}.ts`,
+`docs/formats/MATRICE.md`, `src/renderer/features/documents/{TemplateView,TemplatesPage}.tsx`,
+`tests/fixtures/formats/timing.ts`, `tests/unit/{formats-mission3-relance2,formats-robustesse-8}.test.ts`,
+`tests/integration/formats-mission3-relance2.test.ts`, cette fiche.
+
+**Vérifié** : `npm run formats:matrice` ; `npm run verify` sur `21706c8` : sortie 0, frontières conformes, « aucun
+chevauchement trouvé », 153 fichiers (1 ignoré), **1 810 tests** (7 ignorés), e2e **71** (1 ignoré).
+
+**Limites** : LL3-8 (autres règles de nom de feuille d'Excel) : recette Windows ; conversion LibreOffice non vérifiable
+ici. **Questions** : EC-51 (coordination).
