@@ -99,6 +99,30 @@ Aucune demande bloquante. Propositions (contexte → proposition → compatibili
    française faute de table partagée (les modules d'interface ne s'importent pas entre eux). Proposition : déplacer
    ces libellés dans `src/core/meetings` (rangement, comme F-2).
 
+Demandes de la mission 2 (packs d'éléments, 2026-09-29) :
+
+4. **Libellés du journal (coordination)** : le module `packs` trace des événements `entityKind: 'element_pack'`
+   (actions `created`, `imported`, `exported`, résumé français dans `data.summary`). Proposition : ajouter
+   `element_pack: 'Pack d’éléments'` à la table des genres de `src/renderer/features/history/JournalPage.tsx`, et les
+   actions `created` / `imported` / `exported` si elles n'y ont pas de libellé (additif).
+5. **Précisions d'accès (K, via la coordination ; A3-G-1, RC-03)** : toutes les méthodes `packs.*` visent l'espace
+   (`resolveAccessTarget` → `projectId: null`). Lecture : `packs.list`, `packs.get`, `packs.read` (lit un fichier
+   choisi, sans écrire), `packs.resolveTemplates` (lit `documents.listTemplates` / `documents.getTemplate` par des
+   appels imbriqués, soumis aux droits du compte courant). Écriture de l'espace : `packs.create`, `packs.import`
+   (bibliothèque) ; `packs.export` écrit un fichier hors de l'espace et trace un événement (permission d'export
+   proposée, comme `studio.exportPack`). En attendant : règle par défaut prudente de K.
+6. **Contrôles croisés des formulaires** : **non demandés** — chaque élément est contrôlé par
+   `validateMethodDefinition` sur une méthode d'essai qui ne contient que lui (ADR G-2), et chaque insertion valide le
+   brouillon complet ; aucune seconde validation.
+7. **Clé portable des modèles (L)** : **non demandée** — le test d'intégration `tests/integration/packs.test.ts`
+   établit que l'empreinte `TemplateVersion.sha256` survit à l'aller-retour `documents.exportTemplateFile` →
+   `documents.importTemplate` (réglages par défaut, métadonnées identifiantes retirées à l'import d'origine). Réserve :
+   l'aller-retour **par une extension** de N n'est pas rejoué (hors mission : moment B) ; si une extension réécrit le
+   fichier, l'empreinte changera et la référence sera signalée « modèle absent » (jamais d'association silencieuse).
+8. **Aide réutilisable pour le Studio** : le remappage des clés (`src/core/packs/remap.ts` : `remapCondition`,
+   `remapExpression`, `planFields`) est proposé à la coordination si le Studio en a l'usage (copie d'éléments entre
+   types).
+
 ## Changement de périmètre (coordination, 2026-09-26 23:47 UTC)
 
 Message de la coordination reçu en cours de chantier : l'éditeur de formules retenu est celui de la reprise du
