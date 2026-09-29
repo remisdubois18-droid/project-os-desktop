@@ -7,19 +7,13 @@
  */
 import { useMemo, useState } from 'react';
 import type { PackDetail } from '../../../core/contracts/api/packs';
-import type { StateCategory } from '../../../core/contracts/method';
+import { CATEGORY_LABELS } from '../../../core/domain/conditions';
 import { compareWorkflow, completeWorkflow, insertForm, insertWorkflow, type InsertResult } from '../../../core/packs/insert';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
 import { TemplateRefs } from './LibraryPage';
-
-/**
- * Libellés des catégories d'état (revue M2-G-9). Le noyau les tient en privé (`domain/conditions.ts`) : table locale
- * alignée sur lui, dont l'export partagé est demandé à la coordination (demande 9 de la fiche).
- */
-const CATEGORY_LABELS: Record<StateCategory, string> = { todo: 'à faire', active: 'en cours', done: 'terminé', cancelled: 'annulé' };
 
 function usePacks() {
   return useQuery(() => call('packs.list'), []);
