@@ -6,7 +6,6 @@
 import { PosError } from '../../../core/contracts/errors';
 import type { FieldValues, Item, MigrationPlan, MigrationRecord, Project } from '../../../core/contracts/entities';
 import { diffRecords } from '../../../core/domain/diff';
-import { newId } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
 import { migrateFieldValues, migrateState, planMethodMigration, type StateMappings } from '../../../core/domain/migration';
 import { parseJson } from '../../util/json';
@@ -87,7 +86,7 @@ export class ProjectMigrationService {
       const from = this.s.projects.methodOf(project);
       const to = this.s.methods.definition(project.methodKey, params.toVersion);
       const items = this.allItems(project.id);
-      const migrationId = newId();
+      const migrationId = this.s.newEntityId();
       const snapshot: Snapshot = {
         project: { method_version: project.methodVersion, fields: project.fields, rev: project.rev, current_phase: project.currentPhase },
         items: items.map((i) => ({ id: i.id, fields: i.fields, state: i.state, rev: i.rev, phase: i.phase })),
