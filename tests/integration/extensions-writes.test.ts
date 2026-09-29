@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import type { AccessScope } from '../../src/core/contracts/api/access';
-import { buildCodeExtension } from '../fixtures/extensions/builder';
+import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -123,16 +123,22 @@ describe('application par politique (data.apply, RC-01, RC-04)', () => {
       [
         { permission: 'data.write', scope: { kind: 'workspace' } },
         { permission: 'data.apply', scope: proj(p1) },
+        { permission: 'data.read', scope: { kind: 'workspace' } },
       ],
-      ['data.write', 'data.apply'],
+      ['data.write', 'data.apply', 'data.read'],
     );
-    const r = await run(async (ctx) => ({
-      inP1: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'Appliquée' }),
-      inP2: await ctx.call('proposals.create', { kind: 'update', itemId: action2, baseRev: 1, title: 'En attente' }),
-      create: await ctx.call('proposals.create', { projectId: p1, targetTypeKey: 'action', title: 'Créée par politique' }),
-    }));
+    const r = await run(async (ctx) => {
+      await ctx.call('items.get', { id: action1 });
+      await ctx.call('items.list', { projectId: p2 });
+      return {
+        inP1: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'Appliquée' }),
+        inP2: await ctx.call('proposals.create', { kind: 'update', itemId: action2, baseRev: 1, title: 'En attente' }),
+        create: await ctx.call('proposals.create', { projectId: p1, targetTypeKey: 'action', title: 'Créée par politique' }),
+      };
+    });
     expect(r.inP1).toMatchObject({ ok: true, data: { status: 'accepted', itemId: action1 } });
     expect(r.inP2).toMatchObject({ ok: true, data: { status: 'pending' } });
+    expect(r.inP2!.data).not.toHaveProperty('pendingReason');
     expect(r.create).toMatchObject({ ok: true, data: { status: 'accepted', itemId: expect.any(String) } });
     expect((await app.call('items.get', { id: action1 })).title).toBe('Appliquée');
     expect((await app.call('items.get', { id: action2 })).title).toBe('Action 2');
@@ -140,29 +146,87 @@ describe('application par politique (data.apply, RC-01, RC-04)', () => {
     expect(applied).toMatchObject({ decisionMode: 'policy', decisionRef: expect.stringMatching(/^extension:exemple\.lecture:accord:/) });
   });
 
-  it('transition vers un état terminé ou qui exige un commentaire : jamais appliquée, reste en attente pour une personne', async () => {
+  it('transition vers un état terminé ou qui exige un commentaire : jamais appliquée, reste en attente ; motif fermé au code, texte au journal (M3-N-1)', async () => {
     await install(
       [
         { permission: 'data.write', scope: proj(p1) },
         { permission: 'data.apply', scope: proj(p1) },
+        { permission: 'data.read', scope: proj(p1) },
       ],
-      ['data.write', 'data.apply'],
+      ['data.write', 'data.apply', 'data.read'],
     );
     // Décision prise par une personne, puis « Rouvrir » (commentaire exigé) proposé par l'extension.
     const d = await app.call('items.update', { id: decision1, rev: 1, fields: { decideur: 'Testeur', date_decision: '2026-09-29' } });
     await app.call('items.transition', { id: decision1, rev: d.rev, to: 'prise' });
-    const r = await run(async (ctx) => ({
-      terminal: await ctx.call('proposals.create', { kind: 'transition', itemId: action1, baseRev: 1, to: 'terminee' }),
-      comment: await ctx.call('proposals.create', { kind: 'transition', itemId: decision1, baseRev: 3, to: 'a_instruire' }),
-      active: await ctx.call('proposals.create', { kind: 'transition', itemId: action1, baseRev: 1, to: 'en_cours' }),
-    }));
-    expect(r.terminal).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: expect.stringContaining('état terminé') } });
-    expect(r.comment).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: expect.stringContaining('commentaire') } });
+    const r = await run(async (ctx) => {
+      await ctx.call('items.list', { projectId: p1 });
+      return {
+        terminal: await ctx.call('proposals.create', { kind: 'transition', itemId: action1, baseRev: 1, to: 'terminee' }),
+        comment: await ctx.call('proposals.create', { kind: 'transition', itemId: decision1, baseRev: 3, to: 'a_instruire' }),
+        active: await ctx.call('proposals.create', { kind: 'transition', itemId: action1, baseRev: 1, to: 'en_cours' }),
+      };
+    });
+    expect(r.terminal).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: 'refused' } });
+    expect(r.comment).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: 'refused' } });
     expect(r.active).toMatchObject({ ok: true, data: { status: 'accepted' } });
     expect((await app.call('items.get', { id: action1 })).state).toBe('en_cours');
+    const journal = (await app.call('extensions.activity', { id: ID })).calls.map((c) => c.message);
+    expect(journal).toContainEqual(expect.stringMatching(/^Accepté, application refusée : .*état terminé/));
+    expect(journal).toContainEqual(expect.stringMatching(/^Accepté, application refusée : .*commentaire/));
+    expect(journal).toContainEqual('Accepté, appliqué par politique.');
   });
 
-  it('data.apply sans data.write ne crée rien ; data.apply retiré avant l’appel : en attente ; version sans data.apply : en attente', async () => {
+  it('règle bloquante (échéance avant le début, TRANSITION_BLOCKED) : proposition laissée en attente, motif fermé, appel tracé « application refusée » (M3-N-2)', async () => {
+    await install(
+      [
+        { permission: 'data.write', scope: proj(p1) },
+        { permission: 'data.apply', scope: proj(p1) },
+        { permission: 'data.read', scope: proj(p1) },
+      ],
+      ['data.write', 'data.apply', 'data.read'],
+    );
+    // L'API refuse d'enregistrer une échéance avant le début : donnée posée en base, comme une donnée antérieure à la
+    // règle (import, méthode mise à jour). La transition proposée est alors bloquée par la règle.
+    const a = await app.call('items.update', { id: action1, rev: 1, fields: { debut: '2026-10-10' } });
+    const row = app.currentSession!.db.get<{ fields: string }>('SELECT fields FROM items WHERE id = ?', action1)!;
+    app.currentSession!.db.run('UPDATE items SET fields = ? WHERE id = ?', JSON.stringify({ ...JSON.parse(row.fields), echeance: '2026-10-01' }), action1);
+    const r = await run(async (ctx) => {
+      const item = (await ctx.call('items.get', { id: action1 })) as Reply;
+      return { t: await ctx.call('proposals.create', { kind: 'transition', itemId: action1, baseRev: (item.data as { rev: number }).rev, to: 'en_cours' }) };
+    });
+    expect(r.t).toEqual({ ok: true, data: { id: expect.any(String), kind: 'transition', status: 'pending', pendingReason: 'refused' } });
+    expect((await app.call('items.get', { id: action1 })).rev).toBe(a.rev);
+    expect((await app.call('proposals.list', { projectId: p1 })).map((p) => p.status)).toEqual(['pending']);
+    const calls = (await app.call('extensions.activity', { id: ID })).calls;
+    expect(calls.find((c) => c.capability === 'proposals.create')).toMatchObject({ allowed: true, message: expect.stringMatching(/^Accepté, application refusée : TRANSITION_BLOCKED : L’échéance ne peut pas précéder la date de début\./) });
+  });
+
+  it('révision de base non remise à l’extension pendant l’exécution : en attente (not_read) ; relue : appliquée (M3-N-3)', async () => {
+    await install(
+      [
+        { permission: 'data.write', scope: proj(p1) },
+        { permission: 'data.apply', scope: proj(p1) },
+        { permission: 'data.read', scope: proj(p1) },
+      ],
+      ['data.write', 'data.apply', 'data.read'],
+    );
+    // Une personne change l'objet ; l'extension propose sur la révision courante sans l'avoir lue : rien d'écrasé.
+    await app.call('items.update', { id: action1, rev: 1, title: 'Changée par une personne' });
+    const r = await run(async (ctx) => {
+      const blind = await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 2, title: 'Écrasée ?' });
+      const item = (await ctx.call('items.get', { id: action1 })) as Reply;
+      const read = await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: (item.data as { rev: number }).rev, title: 'Relue puis écrite' });
+      // Révision produite par sa propre application : jamais remise, donc en attente.
+      const next = await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 3, title: 'Suite' });
+      return { blind, read, next };
+    });
+    expect(r.blind).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: 'not_read' } });
+    expect(r.read).toMatchObject({ ok: true, data: { status: 'accepted' } });
+    expect(r.next).toMatchObject({ ok: true, data: { status: 'pending', pendingReason: 'not_read' } });
+    expect((await app.call('items.get', { id: action1 })).title).toBe('Relue puis écrite');
+  });
+
+  it('data.apply retiré avant l’appel : en attente ; data.apply sans data.write : refusé, rien de créé', async () => {
     const r0 = await install(
       [
         { permission: 'data.write', scope: proj(p1) },
@@ -177,6 +241,125 @@ describe('application par politique (data.apply, RC-01, RC-04)', () => {
     await app.call('extensions.revoke', { id: ID, grantId: r0.extension.grants.find((g) => g.permission === 'data.write')!.id });
     const r2 = await run(async (ctx) => ({ p: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: 1, title: 'y' }) }));
     expect(r2.p).toMatchObject({ ok: false, error: { code: 'permission' } });
+  });
+});
+
+describe('application refusée par le contrôle d’accès du compte (mode équipe, module access réel ; M3-N-1)', () => {
+  it('refus de K : proposition en attente, code fermé « refused » au code, texte exact au seul journal', async () => {
+    await install(
+      [
+        { permission: 'data.write', scope: proj(p1) },
+        { permission: 'data.apply', scope: proj(p1) },
+        { permission: 'data.read', scope: proj(p1) },
+      ],
+      ['data.write', 'data.apply', 'data.read'],
+    );
+    const WS = { kind: 'workspace' } as const;
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const bob = await app.call('access.createAccount', { name: 'Bob' });
+    // Bob lance l'extension, lit et propose, mais ne modifie pas les objets : l'application par politique lui est refusée.
+    const role = await app.call('access.createRole', {
+      name: 'Proposer seulement',
+      permissions: [
+        { grant: { kind: 'capability', method: 'extensions.run' }, scope: WS },
+        { grant: { kind: 'capability', method: 'items.get' }, scope: WS },
+        { grant: { kind: 'capability', method: 'items.list' }, scope: WS },
+        { grant: { kind: 'capability', method: 'proposals.create' }, scope: WS },
+      ],
+    });
+    await app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: WS });
+    await app.call('access.selectAccount', { accountId: bob.id });
+    const r = await run(async (ctx) => {
+      const item = (await ctx.call('items.get', { id: action1 })) as Reply;
+      return { item, p: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: (item.data as { rev: number }).rev, title: 'Par Bob' }) };
+    });
+    await app.call('access.selectAccount', { accountId: owner.id });
+    expect(r.item).toMatchObject({ ok: true });
+    expect(r.p).toEqual({ ok: true, data: { id: expect.any(String), kind: 'update', status: 'pending', pendingReason: 'refused' } });
+    const call = (await app.call('extensions.activity', { id: ID })).calls.find((c) => c.capability === 'proposals.create')!;
+    expect(call.message).toMatch(/^Accepté, application refusée : FORBIDDEN : ./);
+    const kText = call.message.replace(/^Accepté, application refusée : FORBIDDEN : /, '');
+    // Aucun texte du contrôle d'accès remis au code.
+    expect(JSON.stringify(r.p)).not.toContain(kText.slice(0, 30));
+    expect((await app.call('items.get', { id: action1 })).title).toBe('Action 1');
+    expect((await app.call('proposals.list', { projectId: p1 })).map((p) => [p.status, p.sourceLabel])).toEqual([['pending', 'Extension « Lecture d’un projet (exemple) » 1.0.0']]);
+  });
+});
+
+describe('version et plafond sans data.apply (essais E11, E7 ; M3-N-4)', () => {
+  it('E11 : mise à jour de même clé vers une version sans data.apply → en attente', async () => {
+    const key = publisherKey();
+    const all = ['data.write', 'data.apply', 'data.read'];
+    const v1 = buildCodeExtension(file('v1.posext'), 'return 1;', { permissions: all, sign: { key, publisher: 'Éditeur' } });
+    const i1 = await app.call('extensions.inspect', { path: v1 });
+    await app.call('extensions.install', {
+      path: v1,
+      checksum: i1.checksum,
+      grants: all.map((permission) => ({ permission, scope: proj(p1) })),
+    });
+    const program = async (ctx: Parameters<FakeHost['program']>[0]) => {
+      const item = (await ctx.call('items.get', { id: action1 })) as Reply;
+      return { p: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: (item.data as { rev: number }).rev, title: `v${Math.random()}` }) };
+    };
+    const v2 = buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0', permissions: ['data.write', 'data.read'], sign: { key, publisher: 'Éditeur' } });
+    const i2 = await app.call('extensions.inspect', { path: v2 });
+    expect(i2.grantsNeedReconfirmation).toBe(false);
+    const up = await app.call('extensions.install', { path: v2, checksum: i2.checksum });
+    expect(up.extension.version).toBe('1.1.0');
+    const r = await run(program);
+    expect(r.p).toMatchObject({ ok: true, data: { status: 'pending' } });
+    expect(r.p!.data).not.toHaveProperty('pendingReason');
+    expect((await app.call('items.get', { id: action1 })).title).toBe('Action 1');
+  });
+
+  it('E7 : plafond de l’espace sans data.apply → en attente (l’accord hors plafond n’applique rien)', async () => {
+    await install(
+      [
+        { permission: 'data.write', scope: proj(p1) },
+        { permission: 'data.apply', scope: proj(p1) },
+        { permission: 'data.read', scope: proj(p1) },
+      ],
+      ['data.write', 'data.apply', 'data.read'],
+    );
+    await app.call('extensions.setPolicy', {
+      requireSignature: false,
+      approvedPublishers: [],
+      ceiling: [
+        { permission: 'data.write', scope: proj(p1) },
+        { permission: 'data.read', scope: proj(p1) },
+      ],
+    });
+    const r = await run(async (ctx) => {
+      const item = (await ctx.call('items.get', { id: action1 })) as Reply;
+      return { p: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: (item.data as { rev: number }).rev, title: 'Plafond' }) };
+    });
+    expect(r.p).toMatchObject({ ok: true, data: { status: 'pending' } });
+    expect(r.p!.data).not.toHaveProperty('pendingReason');
+    expect((await app.call('items.get', { id: action1 })).title).toBe('Action 1');
+  });
+});
+
+describe('sortie d’IA relayée et réseau (EC-53, choix réversible sous D-08 ; M3-N-11)', () => {
+  it('extension qui déclare relayer une IA : avertie, data.apply jamais accordé ; data.apply + réseau : avertissement', async () => {
+    const ai = buildCodeExtension(file('ia.posext'), 'return 1;', { permissions: ['data.write', 'data.apply'], mutate: (m) => (m.relaysAiOutput = true) });
+    const i = await app.call('extensions.inspect', { path: ai });
+    expect(i.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
+    expect(i.findings.map((f) => f.code)).toContain('ai_output_apply');
+    expect(i.manifest?.relaysAiOutput).toBe(true);
+    await expect(
+      app.call('extensions.install', { path: ai, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'data.apply', scope: proj(p1) }] }),
+    ).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('relayer la sortie d’un assistant') });
+    await app.call('extensions.install', { path: ai, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'data.write', scope: proj(p1) }] });
+    await expect(app.call('extensions.grant', { id: ID, grant: { permission: 'data.apply', scope: proj(p1) } })).rejects.toMatchObject({ code: 'VALIDATION' });
+    const bad = buildCodeExtension(file('ia2.posext'), 'return 1;', { mutate: (m) => (m.relaysAiOutput = 'oui') });
+    await expect(app.call('extensions.inspect', { path: bad })).rejects.toThrow(/mal formé/);
+    const net = buildCodeExtension(file('net.posext'), 'return 1;', {
+      id: 'exemple.reseau',
+      permissions: ['data.write', 'data.apply', 'network.hosts'],
+      network: { hosts: [{ url: 'https://api.example.org' }] },
+    });
+    const n = await app.call('extensions.inspect', { path: net });
+    expect(n.findings.find((f) => f.code === 'apply_network')).toMatchObject({ severity: 'warning', message: expect.stringContaining('y compris la réponse d’un assistant (IA)') });
   });
 });
 
