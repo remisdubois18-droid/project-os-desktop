@@ -487,5 +487,6 @@ P3-1 ou P3-8) ; le lancement des parties libres suit donc R-33 sans nouvelle pr�
 | 2026-09-29 | Réponse K-11 (choix de l'ADR-K6) ; P3-1 et P3-2 pré-câblés (contexte d'appel, crochet par transaction et fin d'appel, rejeu réservé à `sync`, identifiants imposés, déclarations ; décision des écritures de service réservée à `access`, import adapté) | REP-20260929-0945-K-11 ; commit de ce suivi ; revue indépendante en cours |
 | 2026-09-29 | P3-1 et P3-2 poussés ; revue indépendante lancée | `5ca4ee3` |
 | 2026-09-29 | **Mission 2 de G intégrée** (moment C : fusion à blanc, `npm run verify`, revue indépendante « intégrable sous réserves ») ; relance 1 (M2-G-1 à M2-G-11) | `66c9be8` ; `revues/2026-09-29-moment-C-mission2-G.md` |
-| à venir | Verdict de la revue de P3-1 et P3-2 puis livraison à K (points 1 à 4) et à M (point 7) ; P3-6 après l'ADR du point 4 de N | — |
+| 2026-09-29 | ADR-N9 de N reçue (besoins pour P3-6) ; **P3-6 pré-câblé** : propositions de modification et de transition (révision de base, valeurs attendues, périmée refusée), onglet « Propositions » (EC-50 fermé) | commit de ce suivi ; revue indépendante à lancer |
+| à venir | Verdicts des revues de P3-1/P3-2 et de P3-6 ; livraisons à K (points 1 à 4), M (point 7), N (point 4, après l'adoption de la liste commune par M) ; moment C de la mission 3 de L (revue en cours) | — |
 

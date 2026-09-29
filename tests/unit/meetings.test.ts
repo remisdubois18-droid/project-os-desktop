@@ -62,6 +62,12 @@ function proposal(targetTypeKey: string, title: string, over: Partial<Proposal> 
     decidedBy: null,
     decisionNote: null,
     resultItemId: null,
+    kind: 'create',
+    targetItemId: null,
+    baseRev: null,
+    expected: null,
+    toState: null,
+    stale: false,
     ...over,
   };
 }
