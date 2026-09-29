@@ -314,6 +314,11 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'extensions.revoke': a('Retirer une permission à une extension', 'extensions'),
   'extensions.setPolicy': a('Régler la politique de signature des extensions', 'extensions'),
   'extensions.run': w('Exécuter une extension', 'extensions'),
+  // Panneaux (N-8, ADRN8-10) : lire les panneaux d'un projet = lire le projet (même groupe que `projects.get`) ; panneau
+  // de l'accueil = lecture de l'espace. Agir sur un panneau lance une exécution isolée : écriture comme `extensions.run`,
+  // portée du projet du panneau s'il y en a un. Jamais « toujours permises ».
+  'extensions.panels': r('Lire les panneaux d’extension', 'projects', optProject()),
+  'extensions.panelAction': w('Agir sur un panneau d’extension (exécution isolée)', 'extensions', optProject()),
   'extensions.stop': w('Arrêter une extension', 'extensions'),
 
   /* ---------------------------------------------------------------- Connecteurs */

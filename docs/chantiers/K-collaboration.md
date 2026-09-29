@@ -387,7 +387,9 @@ des responsables, en lecture seule.
 | `sync.node` (K, point 2) | — | — | **toujours permise** (K-11 (c)) ; liste courte : 27 |
 
 ### K-12 — Audio, transcriptions et conservation en mode équipe (EC-52, ADR-K7)
-- Statut : en attente d'une réponse
+- Statut : répondue — `docs/coordination/reponses/REP-20260929-1545-K-12.md` : option (a) retenue comme valeur prudente
+  réversible (choix de la coordination, aucune règle de partage décidée) ; contrat `ReplicationDeclaration.stationFileDirs`
+  ajouté par la coordination ; retrait générique fait par K (relance LK3, voir le journal du 2026-09-29, LIV-20260929-1615-K)
 - Répondant attendu : coordination (M consulté ; décision du propriétaire pour toute règle de partage)
 - Pris en charge par : aucune
 - Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit 721729f — 2026-09-29
@@ -675,9 +677,12 @@ d'hébergement, jeton du poste, essai de connexion). **Non implémenté** : capt
   consécutifs dans le temps. Alternative écartée : numérotation seulement à la synchronisation (toute création hors
   ligne serait provisoire).
 
-- **Collisions** (mission 2) : les contraintes actuelles `UNIQUE (project_id, ref)` des objets et `UNIQUE` de
-  `projects.code` feraient échouer l'application d'une création distante qui porte la même référence ou le même code.
-  Proposition : l'autorité seule rend une référence **définitive** ; une référence provisoire reste unique par
+- **Collisions** (mission 2 ; constat corrigé à la relance LK3, revue LK3-6) : une création distante **n'échoue pas** sur
+  une référence déjà prise : le rejeu passe par le même dispatcher, qui attribue la référence suivante du compteur local
+  (essai E4 de la revue, vérifié par les tests de K : A `A-1/A-2`, point `A-1/A-2`, B `A-2/A-1`). La même création porte
+  donc des références **différentes** selon les postes ; l'écart est détecté et présenté (`sync_divergences`, à l'envoi
+  et à la réception, M3-K-1), jamais corrigé en C3. Seul `projects.code UNIQUE` peut encore refuser un rejeu (code en
+  double : refus présenté). Proposition pour C4 : l'autorité seule rend une référence **définitive** ; une référence provisoire reste unique par
   construction (suffixe du nœud attribué par le point), puis est remplacée par l'autorité (événement « référence
   attribuée ») ; un code de projet en double est présenté comme conflit (C4) et jamais renommé en silence. La création
   concurrente reste hors mission.
@@ -716,8 +721,12 @@ premier niveau, sans marque d'imbrication) ; `session.ts:97-111` (`record()` exi
   reste demandée à la coordination quand C3 fonctionne.
 - *Alternative écartée* : un schéma propre au point (tables d'opérations seules) : le point ne pourrait pas revalider
   les conditions de workflow ni la numérotation définitive (autorité, ADR-K3).
-- *Limite écrite (C3)* : créations concurrentes (`UNIQUE (project_id, ref)`, `projects.code UNIQUE`) **refusées par
-  l'autorité, conservées, présentées** au poste émetteur jusqu'à C4 (ADR-0013).
+- *Limite écrite (C3 ; corrigée à la relance LK3, revue LK3-6)* : créations concurrentes d'objets : **appliquées** au
+  point et sur chaque poste, chacun attribuant la référence suivante de son compteur ; les références d'une même création
+  peuvent donc différer d'un poste à l'autre ; l'écart est détecté et présenté des deux côtés (M3-K-1), jamais corrigé
+  avant C4 (ADR-0013). Code de projet en double (`projects.code UNIQUE`) : refusé par l'autorité, conservé et présenté
+  au poste émetteur. *(Texte d'origine, faux : « refusées par l'autorité, conservées, présentées » pour toutes les
+  créations concurrentes.)*
 
 **2. Coffre du poste illisible après l'inscription (A3L-4, avec N pour les accords).**
 - Nœud et jeton sont gardés dans le coffre du poste, clés `sync/node-<espace>` et `sync/point-<espace>` (D3-1 ; la
@@ -812,28 +821,44 @@ laisser locale.
    tests) ; la décision réelle de K la remplace au point 4.
 6. **Mode individuel** : crochet sans effet (toujours permis), comportement actuel inchangé.
 
-### ADR-K7 — Audio, transcriptions et conservation en mode équipe (proposée, relance de la mission 3, 2026-09-29 ; EC-52, M3-K-12, R-31)
+### ADR-K7 — Audio, transcriptions et conservation en mode équipe (proposée, relance de la mission 3, 2026-09-29 ; EC-52, M3-K-12, R-31 ; corrigée à la relance LK3)
 
-Statut : **proposée** ; aucune règle de partage des enregistrements n'est décidée ici (décision du propriétaire).
+Statut : **option (a) appliquée** comme valeur prudente réversible (REP-20260929-1545-K-12, choix de la coordination) ;
+aucune règle de partage des enregistrements n'est décidée ici (décision du propriétaire).
 
-- **Constat** (revue M3-K-12, lu dans le code) : l'état initial du point et `sync.join` copient l'archive de sauvegarde
-  complète, fichiers gérés compris (`files/recordings/…` : audio et transcriptions ; seul le dossier des sauvegardes
-  automatiques est exclu). `recordings` et `meetings` ne déclarent pas leur réplication : une conservation appliquée
-  sur un poste (R-31) ne s'applique ni au point ni aux autres postes, qui gardent leur copie.
+- **Constat** (revue M3-K-12, lu dans le code ; corrigé à la revue LK3-10) : l'état initial du point et `sync.join`
+  copiaient l'archive de sauvegarde complète : fichiers gérés (`files/recordings/…` : **audio et captures**) et base
+  (**transcriptions** : `recording_transcripts.text`, avec `recording_extractions`). En C3, seuls `core`, `access` et
+  `sync` déclarent leur réplication : `recordings` et `meetings` ne sont pas synchronisés après l'état initial (ni
+  l'audio, ni les réunions elles-mêmes) ; une conservation appliquée sur un poste (R-31) ne s'appliquait ni au point ni
+  aux autres postes, qui gardaient leur copie.
 - **Options** :
-  - (a) **exclure** l'audio et les transcriptions (fichiers et lignes des tables d'enregistrement) de l'état initial et
-    de `sync.join` : aucune copie hors du poste qui a enregistré ; les réunions restent synchronisées sans leur audio ;
-    demande à la coordination (format de l'archive ou filtre de l'état initial, fichier de la coordination) et à M
-    (tables à exclure) ;
+  - (a) **exclure** l'audio et les transcriptions (dossier `files/recordings` et tables d'enregistrement) de l'état
+    initial et de `sync.join` : aucune copie hors du poste qui a enregistré. *Corrigé (LK3-10)* : les réunions ne sont
+    **pas** synchronisées en C3 (module `meetings` non déclaré) ; seuls les objets du noyau qui en découlent (actions
+    acceptées, par exemple) le sont ;
+  - (a′) exclure **l'audio seul** (fichiers et captures) et garder les transcriptions dans la copie : option du
+    propriétaire (le texte issu de la voix circule alors) ;
   - (b) **répliquer** l'audio avec la conservation : M déclare la réplication des enregistrements, la conservation
     devient une opération capturée et rejouée sur chaque poste et au point ; le fichier audio suit la synchronisation
-    des fichiers (C5) ; exige une règle de partage des enregistrements décidée par le propriétaire (qui voit l'audio
-    d'une réunion) ;
-  - (c) garder l'état actuel avec la limite écrite et présentée.
-- **Recommandation de K** : (a) en C3 (moindre diffusion de données personnelles : la voix), puis (b) seulement après
-  la décision du propriétaire sur le partage et C5. En attendant : limite écrite (fiche, `STATUS.md` par la
-  coordination) et **présentée** sur l'écran « Point de synchronisation » (note « Limites de la synchronisation »).
-- Demande : **K-12**.
+    des fichiers (C5) ; exige une règle de partage décidée par le propriétaire (qui voit l'audio d'une réunion) ;
+  - (c) garder l'état antérieur avec la limite écrite et présentée ;
+  - (d) **filtrer l'état initial par les droits de lecture** du compte qui rejoint (seuls les enregistrements des
+    projets qu'il lit) : option du propriétaire ; demande un état initial propre à chaque compte (plus d'archive unique) ;
+  - (e) **propager seulement la conservation** (suppression appliquée partout) sans répliquer l'audio : option du
+    propriétaire ; ne vaut que si une copie existe ailleurs (donc avec (a′), (b) ou (c)).
+- **Appliqué (relance LK3)** : retrait **générique** des tables `stationTables` et des dossiers `stationFileDirs` de
+  **tous les modules** (contrat `ReplicationDeclaration`, coordination) : au premier chargement de l'état initial par le
+  point (`openPointWorkspace`) et dans `sync.join`, entre la restauration et l'ouverture de l'espace
+  (`src/backend/modules/sync/station.ts`, aucune liste codée en dur ; `sync_divergences`, journal et choix du compte
+  compris, LK3-7). Clés étrangères contrôlées après le retrait : une table répliquée qui pointerait vers une ligne
+  retirée annule tout (erreur de déclaration, message exact). **Effectif pour l'audio dès que la déclaration de M
+  (`stationTables` des enregistrements, `stationFileDirs: ['recordings']`) est intégrée** : sur la base de cette
+  relance, `recordings` ne déclare encore rien ; le test de K déclare ces données comme M le prévoit
+  (`tests/integration/sync-relance-lk3.test.ts`).
+- **Recommandation de K** : (a) en C3, puis une option du propriétaire ((a′), (b), (d) ou (e)) après sa décision sur le
+  partage et C5. Limite présentée sur l'écran « Point de synchronisation » (note « Limites de la synchronisation »).
+- Demande : **K-12** (répondue).
 
 ## Journal
 
@@ -1691,6 +1716,10 @@ coffre (conteneur Linux sans trousseau : l'inscription n'est exercée que par le
 - Opération refusée par le point : **conservée localement** (présentée), jamais annulée ici (C4) ; modifications
   concurrentes d'un même objet et créations concurrentes (références, codes) : refusées par le rejeu (révision,
   unicité), présentées (C4, ADR-0013).
+  *Annotation (relance LK3, revue LK3-6) : inexact pour les références. Une création concurrente d'objet est
+  appliquée partout, chaque poste attribuant la référence suivante de son compteur ; les écarts de références sont
+  détectés et présentés (M3-K-1), jamais corrigés en C3. Seuls un code de projet en double et une révision dépassée
+  sont refusés. Voir ADR-K4 et ADR-K6 (limite corrigée).*
 - Envoi seulement des opérations du compte dont le jeton est sur ce poste (une personne par poste en C3) ; seul le
   jeton d'amorçage émet et révoque les jetons ; synchronisation à la demande (pas de boucle de fond).
 - Le point garde l'état initial en mémoire le temps de l'envoyer (archive entière) ; pas de TLS mutuel ; limiteur
@@ -1779,3 +1808,64 @@ revue rejouées puis annulées, **toutes détectées** : K3 (M3-K-3), K5, K8, K1
 heures anciennes admises ; une personne par poste pour l'envoi ; Windows, macOS et deux PC réels non vérifiés.
 
 **Questions** : **K-12** (en attente d'une réponse).
+
+### 2026-09-29T16:11Z — LIV-20260929-1615-K reçu (relance intégrée, levée sous réserves ; réponse K-12)
+
+- Fusion de `origin/claude/cool-curie-c6snmd` (`09e08ea`). Lus : vérification de levée `2026-09-29-levee-relance-mission3-K.md`
+  (LK3-1 à LK3-10) et REP-20260929-1545-K-12 (option (a), valeur prudente réversible ; contrat `stationFileDirs`).
+
+### 2026-09-29 — Relance LK3 (LIV-20260929-1615-K) : compte rendu
+
+UC couverts : UC-30, UC-31 (droits de l'équipe), UC-42 (collaboration C3) ; EC-52. Nature : corrections de la revue de
+levée (LK3-1 à LK3-10), application de la réponse K-12, précisions N-8.
+
+1. **Données propres au poste (K-12, LK3-7)** — *fait, testé* : `src/backend/modules/sync/station.ts` retire, dans un
+   espace restauré et pas encore ouvert, les tables `stationTables` et les dossiers `stationFileDirs` de **tous les
+   modules** (aucune liste codée en dur ; `sync_divergences`, journal, choix du compte compris). Appelé au premier
+   chargement de l'état initial par le point (`openPointWorkspace`) et par `sync.join` entre la restauration et
+   l'ouverture ; `prepareJoined` ne vide plus rien lui-même. Clés étrangères contrôlées après le retrait (annulation
+   et message exact si une table répliquée pointe vers une ligne retirée). Test : archive avec audio importé et
+   transcription (moteur simulé) → aucune ligne des 7 tables d'enregistrement ni dossier `files/recordings` au point
+   et sur le poste qui rejoint ; le poste d'origine garde tout. **Limite** : sur ma base, `recordings` ne déclare
+   encore rien (déclaration de M sur sa branche, identique à celle du test, non intégrée) : l'audio n'est retiré dans
+   le produit assemblé qu'après cette intégration.
+2. **LK3-1** — *fait, testé* : le point borne `GET /v1/ops` à 8 Mio (au moins une opération ; `PULL_TARGET_BYTES`,
+   réglable pour les essais) ; le poste redemande tant que son numéro avance et reste sous `last`, accepte 48 Mio par
+   réponse ; message exact selon la cause (injoignable, délai, réponse trop volumineuse). Tests : E21 rejoué (90
+   actions de 99 000 « é », plus de 16 Mio : A reçoit les 90) ; borne de 2 Kio (opération plus grande seule, 7 reçues
+   en plusieurs réponses).
+3. **LK3-2** — *fait, testé* : heure en avance de plus de 5 min → réponse transitoire `retry` (code `CLOCK`), **sans
+   trace au point** ; les opérations suivantes du lot attendent aussi (ordre gardé) et les lots suivants ne partent
+   pas ; l'opération reste « à envoyer » avec son motif ; décalage mesuré à chaque envoi (`pointTime`) et présenté
+   (`SyncStatus.clockOffsetMs`, bandeau de l'écran, message de `syncNow`, compteur `waiting`). Horloge corrigée : une
+   opération datée après l'heure actuelle du poste prend l'heure actuelle à l'envoi (motif gardé au journal). Test
+   « horloge +10 min, création puis modification, puis horloge corrigée et renvoi » : 2 gardées, rien au point, puis
+   2 appliquées dans l'ordre et reçues par A. Heure illisible : toujours refusée.
+4. **LK3-3, LK3-4** — *fait, testé* : concordance du poste d'origine fondée sur les **tables répliquées** déclarées
+   (empreinte SHA-256 du contenu de chaque table, indépendante de l'ordre des lignes ; `concordance.ts`, rendue par
+   `/v1/register`) ; refus : tables différentes et écritures nommées. Un export des données après l'archive ne fait
+   plus refuser (E24). À une inscription d'origine concordante, les écritures « poste non inscrit » sont closes
+   (motif `in-point-state`, non renvoyables) (E19 rejoué avec nouvelle archive et nouveau point).
+5. **LK3-8** — *fait, testé* : une erreur `INTERNAL` du rejeu n'est jamais journalisée au point ; réponse 500 « nouvel
+   essai possible » ; l'opération reste « à envoyer » ; nouvel essai appliqué (panne simulée par un déclencheur SQL).
+   **Limite** : une erreur interne persistante bloque l'envoi de ce poste à cette opération (message présenté).
+6. **LK3-9** — *fait, testé* : réinscription d'un poste inscrit dont le nœud est lisible : refusée sans
+   `confirm: true` (motif exact) ; toute inscription refusée si le compte choisi sur le poste n'est pas le titulaire
+   du jeton (sans compte choisi, juste après `sync.join`, le jeton seul décide). Bouton « Réinscrire ce poste… » avec
+   confirmation. Le choix du compte local reste non authentifié (`LIMIT_NOTICE`).
+7. **LK3-5** — *fait* : tests L4 (nœud d'un autre compte), L5 (`hlc` d'un autre nœud), L8 (écart détecté à la
+   réception), L11 (réception dans la transaction du rejeu : déclencheur qui fait échouer la trace → pas d'objet),
+   L20 (205 opérations envoyées ; le point refuse un lot de plus de 200, `MAX_PUSH_OPS`), K9 (autorité appelée
+   directement, compte désactivé). Mutations vérifiées à la main (8, toutes détectées) : retrait au point, retrait au
+   `join`, borne de `pull`, boucle de réception, `INTERNAL`, concordance, clôture `in-point-state`, compte du jeton.
+8. **LK3-6, LK3-10** — *fait* : ADR-K4 (collisions) et ADR-K6 (limite C3) corrigées ; ancien compte rendu annoté ;
+   ADR-K7 corrigée (transcriptions en base ; réunions non synchronisées en C3 ; options (a′), (d), (e) ajoutées comme
+   options du propriétaire) ; K-12 : répondue.
+9. **N-8** — *fait, testé* : `extensions.panels` = lecture (groupe « projets », comme `projects.get`), portée du
+   projet donné ou de l'espace ; `extensions.panelAction` = écriture (groupe « extensions », comme `extensions.run`),
+   portée du projet du panneau ou de l'espace. Test en mode équipe (`tests/integration/access-panels.test.ts`).
+
+**Contrats modifiés (K seul)** : `src/core/sync/protocol.ts` (`MAX_PUSH_OPS` 200, `PULL_TARGET_BYTES`, résultat
+`retry`, `pointTime`, `replicated`), `src/core/contracts/api/sync.ts` (`SyncStatus.clockOffsetMs`,
+`SyncRunResult.waiting`, `sync.register { confirm? }`), `src/core/sync/journal.ts` (motif `in-point-state`).
+Aucune migration nouvelle ; migrations intégrées inchangées.
