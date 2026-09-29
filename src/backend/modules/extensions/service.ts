@@ -1176,8 +1176,8 @@ export class ExtensionService {
     if (g.permission === 'ui.panel' && scope.kind !== 'workspace' && !(scope.kind === 'project' && scope.projectId)) {
       throw new PosError('VALIDATION', 'Un panneau s’accorde pour tout l’espace (accueil et écrans des projets) ou pour un projet (son écran).');
     }
-    // Proposer une création vise un projet ou un type, jamais un objet existant (D2-8 : aucune modification).
-    if (g.permission === 'data.write' && scope.kind === 'object') throw new PosError('VALIDATION', 'Une proposition de création ne vise pas un objet existant : choisissez l’espace, un projet ou un type d’objet.');
+    // `data.write` (P3-6) : une portée « objet » ne couvre que la modification ou le changement d'état de cet objet
+    // (jamais une création) ; elle est donc permise.
     let hosts: ExtensionGrantHost[] | undefined;
     if (g.permission === 'network.hosts') {
       const declared = new Map((manifest.network?.hosts ?? []).map((h) => [h.origin, h.local]));
