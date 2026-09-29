@@ -50,7 +50,9 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(dialog).toBeHidden();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await expect(r1).toBeVisible();
-  await expect(r1).toContainText('aucun enregistrement audio ni transcription');
+  // Panneau « Enregistrement » du module recordings (chantier M, P3-3) : sans accord, rien n'est capté (R-31).
+  await expect(r1.locator('[data-recording-panel]')).toContainText('Aucun accord d’enregistrement en vigueur');
+  await expect(r1.getByRole('button', { name: 'Démarrer l’enregistrement' })).toBeDisabled();
 
   // 2. Préparation : le dossier propose l'action ouverte A-1 ; ordre du jour ordonné.
   await expect(r1.locator('[data-section="due_soon"] li[data-item-ref="A-1"]')).toContainText('Recenser les besoins');

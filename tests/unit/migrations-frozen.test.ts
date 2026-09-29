@@ -87,6 +87,10 @@ const INTEGRATED: Record<string, string> = {
   // Pré-câblage P3-6 de la coordination (2026-09-29 ; propositions de modification et de transition, puis revue).
   'core.0007_proposal_kinds': 'ed0e5029d44cbe368e27ae96dd9fa84884cc76981bf72a98d08cc107ca24d051',
   'core.0008_proposal_decision': '0abedf8c2a105e7c184667f05dbe37d28b83fd2e16922e5b2de8f581b903f27e',
+  // Moment C de la mission 3 du chantier M (2026-09-29 ; capture du micro, point 1).
+  'recordings.0002_captures': 'fe276caecc5cd2a3978f16ab11e82dc3dd6cca4f134d5f7ac76822c57176a5d4',
+  // Moment C de la mission 3 du chantier K (2026-09-29 ; journal du poste, points 1 à 3).
+  'sync.0002_journal': 'a2155e2e55510a6877ebcf02334ff36d798846dd7f28f119828559c7788a0479',
 };
 
 describe('migrations livrées figées', () => {
