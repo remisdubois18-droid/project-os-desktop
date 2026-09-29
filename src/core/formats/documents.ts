@@ -14,6 +14,8 @@ const SLIDES_FLOW = 'tests/integration/formats-presentations.test.ts';
 /** Mission 3 de L : documents ODF à plat. */
 const FLAT_BENCH = 'tests/unit/formats-plat.test.ts';
 const FLAT_FLOW = 'tests/integration/formats-plat.test.ts';
+/** Mission 3 de L : variantes avec macros (banc commun `BENCH`, corpus `note.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm`). */
+const MACRO_FLOW = 'tests/integration/formats-macros.test.ts';
 
 const PREVIEW_LIMIT = 'Aperçu : texte des paragraphes du corps (F1) ; l’aperçu fidèle passe par une conversion en PDF (FMT-4).';
 const OPENING = 'Ouverture réelle dans Word et LibreOffice non vérifiée (recette Windows).';
@@ -45,6 +47,12 @@ const METADATA_LIMITS = [
 const FLAT_LIMITS = [
   'Document ODF à plat : un seul fichier XML (`office:document`) lu par le moteur ODF des paquets (aucun second moteur) ; le document produit est lui aussi à plat ; macros (`office:scripts`), objets et images incorporés (base64) signalés comme dans un paquet, jamais exécutés.',
   'Taille maximale du fichier et budget de nœuds XML identiques à ceux d’un paquet ; les images incorporées (base64) sont comptées comme texte.',
+];
+
+/** Variantes avec macros (mission 3) : traitement natif par l'adaptateur de la variante sans macros. */
+const MACRO_LIMITS = [
+  'Variante avec macros traitée nativement, sans conversion, par le même adaptateur que la variante sans macros : les macros (projet VBA, feuilles de macros Excel 4.0, contrôles) ne sont jamais exécutées ni interprétées ; elles sont signalées à l’inspection et l’import exige une confirmation explicite (EC-31).',
+  'Le document produit garde la variante avec macros (.docm, .xlsm, .pptm ; un modèle .dotm, .xltm, .potm produit le document correspondant) et les macros du modèle à l’identique, pour ne retirer aucune fonction à l’utilisateur (ADR de la fiche L, choix réversible de la coordination au moment C).',
 ];
 
 function wordProcessing(format: string, flow: string, generated: string, limits: string[], managed = false, what = 'paragraphes', bench = BENCH): FormatDeclaration {
@@ -109,6 +117,10 @@ export const DOCUMENTS_FORMATS: readonly FormatDeclaration[] = [
     ...METADATA_LIMITS,
     SLIDES_OPENING,
   ], false, 'diapositives'),
+  // Mission 3 : variantes avec macros.
+  wordProcessing('docm', MACRO_FLOW, 'un document .docm (un modèle .dotm produit un document .docm)', [PREVIEW_LIMIT, ...MACRO_LIMITS, OOXML_ACTIVE, ...METADATA_LIMITS, OPENING], false, 'paragraphes'),
+  wordProcessing('xlsm', MACRO_FLOW, 'un classeur .xlsm (un modèle .xltm produit un classeur .xlsm)', [SHEET_PREVIEW, ...MACRO_LIMITS, ...SHEET_LIMITS, XLSX_OUTSIDE, OOXML_ACTIVE, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules'),
+  wordProcessing('pptm', MACRO_FLOW, 'une présentation .pptm (un modèle .potm produit une présentation .pptm)', [SLIDES_PREVIEW, ...MACRO_LIMITS, 'Pas de relecture des valeurs dans une présentation modifiée : les divergences sont dites indisponibles (le texte reste cherchable).', OOXML_ACTIVE, ...METADATA_LIMITS, SLIDES_OPENING], false, 'diapositives'),
   // Mission 3 : documents ODF à plat.
   wordProcessing('fodt', FLAT_FLOW, 'un document .fodt (à plat)', [PREVIEW_LIMIT, ...FLAT_LIMITS, 'Emplacements générés repérés par des signets ODF (`pos:…`) : leur conservation après modification dans LibreOffice reste à vérifier en recette.', ...METADATA_LIMITS, OPENING], true, 'paragraphes', FLAT_BENCH),
   wordProcessing('fods', FLAT_FLOW, 'un classeur .fods (à plat)', [SHEET_PREVIEW, ...FLAT_LIMITS, ...SHEET_LIMITS, ...METADATA_LIMITS, SHEET_OPENING], false, 'cellules', FLAT_BENCH),

@@ -133,6 +133,68 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   nœuds qui compte aussi les parties binaires ; ouverture réelle dans Word, Excel, PowerPoint, Calc et Impress non
   vérifiée (recette, EC-02).
 
+### ADR de la mission 3 (propositions de L ; choix réversibles de la coordination au moment C)
+
+#### ADR-L3-1 — Format produit par la génération depuis une variante avec macros (point 3)
+
+- **Contexte.** Les variantes `.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm` sont traitées nativement par
+  l'adaptateur de la variante sans macros (même moteur, même détecteur du contenu actif). Les macros ne sont jamais
+  exécutées ni interprétées ; elles sont signalées et l'import du modèle exige une confirmation explicite (EC-31).
+  Reste à choisir ce que produit la génération. Contrainte : ne retirer aucune fonction à l'utilisateur.
+- **Options.**
+  (a) **Même variante, macros conservées** : `.docm` (depuis `.docm` ou `.dotm`), `.xlsm`, `.pptm` ; le projet VBA et
+  les parties associées sont repris octet pour octet ; seul le type principal d'un modèle est converti en type de
+  document (`…macroEnabledTemplate…` → `…macroEnabled…`).
+  (b) **Variante sans macros** (`.docx`, `.xlsx`, `.pptx`) : projet VBA, relations et types retirés. Retire une
+  fonction voulue par l'auteur du modèle (boutons, automatismes du document) ; contraire à la consigne.
+  (c) **Choix par modèle** (réglage « conserver les macros dans les documents produits », par défaut (a)) : ajoute un
+  réglage et une migration ; sans demande connue.
+- **Proposition : (a).** Réalisée et prouvée (banc du corpus : parties hors texte identiques, `vbaProject.bin` compris ;
+  parcours d'API `formats-macros.test.ts`). Réversible : passer à (b) ou (c) ne change que les conversions et
+  l'extension de sortie des variantes (`docx.ts`, `xlsx.ts`, `pptx.ts`) et, pour (b), le retrait des parties VBA.
+- **Conséquences et limites.** Le document produit contient les macros du modèle : l'avertissement est celui de
+  l'import du modèle (confirmation explicite, journal) ; le document généré n'en porte pas de nouveau (point ouvert :
+  afficher « contient les macros du modèle » sur le document, à décider au moment C). Un fichier à macros renommé
+  en `.xlsx` ou `.pptx` est refusé (type non reconnu) ; renommé en `.docx`, il est lu et ses macros sont signalées.
+
+#### ADR-L3-2 — Conversion facultative : PDF (FMT-4) et binaires anciens (FMT-5) (point 5, conception seulement)
+
+- **Contexte.** FMT-4 : export PDF de tout document et aperçu fidèle ; FMT-5 : `.doc`, `.dot`, `.xls`, `.xlt`,
+  `.xlsb`, `.ppt`, `.pot`, `.pps`. Consignes : aucune dépendance obligatoire ; convertisseur **déjà installé sur le
+  poste**, jamais obligatoire, jamais redistribué sans revue de licence ; sans convertisseur, « à faire » affiché.
+  Aucun lecteur ni écrivain de ces binaires n'est écrit dans le dépôt (formats fermés, coût et risque élevés).
+- **Proposition.**
+  1. **Détection** d'un convertisseur installé : LibreOffice (`soffice`, chemins usuels de Windows, macOS, Linux, ou
+     chemin saisi dans les réglages) ; version relevée (`--version`). Aucun téléchargement. État affiché dans
+     « Formats pris en charge » (« Convertisseur : LibreOffice x.y détecté » ou « aucun convertisseur : conversion à
+     faire »). Microsoft Office par automatisation COM : évalué plus tard (Windows seul, automatisation non prévue par
+     l'éditeur pour un usage sans surveillance) ; hors de cette proposition.
+  2. **Exécution isolée** : processus séparé, copie de l'entrée dans un dossier temporaire (jamais l'original), profil
+     jetable (`-env:UserInstallation=…`), `--headless --norestore --nolockcheck --convert-to <format>`, sécurité des
+     macros au plus haut et mise à jour des liens désactivée dans ce profil, délai borné (120 s), taille de sortie
+     bornée (`MAX_DOCUMENT_BYTES`). Le résultat n'est jamais cru : il repasse par l'adaptateur (budget de nœuds,
+     contenu actif, métadonnées), comme un fichier importé.
+  3. **FMT-5 (import des binaires anciens)** : conversion vers la variante OOXML de la même famille (`.doc`, `.dot` →
+     `.docx` ; `.xls`, `.xlt`, `.xlsb` → `.xlsx` ; `.ppt`, `.pot`, `.pps` → `.pptx`) ; le modèle conservé est le fichier
+     converti, avec la mention « converti depuis <fichier> par LibreOffice x.y : relisez la mise en forme » ; l'original
+     est gardé à côté pour la traçabilité (jamais modifié). Export vers le binaire d'origine : même convertisseur, sur
+     demande.
+  4. **FMT-4 (PDF)** : export d'une version de document en PDF (fichier dérivé, pas une nouvelle version), aperçu
+     fidèle par ce PDF affiché par le lecteur PDF intégré de Chromium (aucune dépendance nouvelle).
+  5. **Matrice** : état « couvert si un convertisseur est présent » (extension du type de déclaration de L,
+     `src/core/formats/types.ts`), preuve par un convertisseur simulé (script de test) et par un test réel ignoré sans
+     LibreOffice ; comportement sans convertisseur prouvé (« à faire » affiché, message expliqué, rien d'écrit).
+  6. **Licences** : LibreOffice (MPL-2.0 et autres) est appelé comme programme séparé déjà installé, jamais empaqueté ni
+     redistribué : aucune obligation sur le code du produit ; toute redistribution demanderait une revue de licence et
+     une demande à la coordination (empaquetage).
+  7. **Accès** : méthodes neuves (`documents.converterStatus`, `documents.convertFile`, `documents.exportPdf`) : demande
+     de précision d'accès à K au moment de leur écriture.
+- **Constat vérifié dans l'environnement de développement** : LibreOffice y est installé **sans** Writer, Calc ni
+  Impress (paquets `libreoffice-core` et `libreoffice-common` seuls) : `--convert-to` échoue (« source file could not
+  be loaded ») ; la détection devra donc essayer une conversion témoin, pas seulement trouver `soffice`.
+- **Points ouverts** : format cible des binaires (OOXML proposé, ODF possible) ; conservation de l'original ;
+  automatisation de Microsoft Office ; emplacement du réglage du chemin du convertisseur.
+
 ## Fichiers attribués (seuls modifiables)
 
 - `src/core/contracts/api/documents.ts` (méthodes `documents.*` ; transfert)
