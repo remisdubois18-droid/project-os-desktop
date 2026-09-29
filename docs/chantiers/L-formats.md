@@ -919,3 +919,9 @@ d'environ 950 Mo au refus), pas en processus séparé plafonné. Le budget de n�
 - Mission 2 close le 2026-09-29 (décision du propriétaire R-32, périmètre de la mission seulement). Section « Mission 3 —
   prévue, non lancée » ajoutée par la coordination au moment A (P-6, P-7) avec les limites et suites conservées ; aucune
   action attendue avant la livraison du lancement.
+
+## Mission 3 — journal
+
+### 2026-09-29T08:26Z — LIV-20260929-0830-L reçu
+- **LIV-20260929-0830-L reçu** le 2026-09-29 à 08:26Z : lancement de la mission 3 (moment A, plan 2.1 ; R-32, R-33).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `a68f84d`).
