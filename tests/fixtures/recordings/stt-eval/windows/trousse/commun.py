@@ -12,12 +12,24 @@ import sys
 import time
 from pathlib import Path
 
+WINDOWS = sys.platform == "win32"
+
+
+def variable_essai(nom: str) -> str | None:
+    """Variables d'essai (autre dossier, autre binaire, contrôle de préparation levé) : **jamais sous Windows**, pour
+    qu'aucun binaire non vérifié ne soit exécuté sur le poste de mesure (TW-15)."""
+    return None if WINDOWS else os.environ.get(nom)
+
+
 TROUSSE = Path(__file__).resolve().parent
 KIT = TROUSSE.parent
 EVAL = KIT.parent
-TRAVAIL = Path(os.environ.get("TROUSSE_TRAVAIL", str(KIT / "travail")))
-ENREGISTREMENTS = Path(os.environ.get("TROUSSE_ENREGISTREMENTS", str(KIT / "enregistrements")))
-WINDOWS = sys.platform == "win32"
+TRAVAIL = Path(variable_essai("TROUSSE_TRAVAIL") or str(KIT / "travail"))
+# Tout ce qui est sensible (extraits audio, références, textes produits, journaux des moteurs) est dans `travail/prive`
+# (R-31, TW-4) : seul `travail/resultats` est à ouvrir, à relire et, si le propriétaire le veut, à transmettre.
+PRIVE = TRAVAIL / "prive"
+RESULTATS = TRAVAIL / "resultats"
+ENREGISTREMENTS = Path(variable_essai("TROUSSE_ENREGISTREMENTS") or str(KIT / "enregistrements"))
 SR = 16000
 
 # Scripts de l'évaluation Linux (même normalisation, mêmes réglages de décodage et de détection de parole).
@@ -76,3 +88,47 @@ def question(texte: str, choix: dict[str, str], defaut: str | None = None) -> st
         if r in choix:
             return r
         dire("Réponse non reconnue.")
+
+
+class EmpecherVeille:
+    """Empêche la mise en veille pendant la mesure (sans droits : `SetThreadExecutionState`, libéré à la sortie ;
+    l'écran peut s'éteindre, le poste reste actif). TW-1."""
+
+    def __enter__(self):
+        if WINDOWS:
+            import ctypes
+
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+        return self
+
+    def __exit__(self, *exc):
+        if WINDOWS:
+            import ctypes
+
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)
+        return False
+
+
+def horloges() -> tuple[float, float]:
+    """(temps écoulé veille comprise, temps écoulé hors veille), en secondes : leur écart révèle une mise en veille ou
+    une suspension du poste (TW-1). Windows : `GetTickCount64` et `QueryUnbiasedInterruptTime` ; Linux : horloges
+    `BOOTTIME` et `MONOTONIC`."""
+    if WINDOWS:
+        import ctypes
+
+        k32 = ctypes.windll.kernel32
+        k32.GetTickCount64.restype = ctypes.c_ulonglong
+        v = ctypes.c_ulonglong(0)
+        k32.QueryUnbiasedInterruptTime(ctypes.byref(v))
+        return k32.GetTickCount64() / 1000.0, v.value / 1e7
+    return time.clock_gettime(time.CLOCK_BOOTTIME), time.clock_gettime(time.CLOCK_MONOTONIC)
+
+
+def lire_reference(p: Path) -> tuple[str, str]:
+    """Texte de référence et son codage : UTF-8 attendu ; à défaut, Windows-1252 (ancien Bloc-notes), signalé."""
+    data = Path(p).read_bytes()
+    try:
+        return data.decode("utf-8-sig"), "utf-8"
+    except UnicodeDecodeError:
+        return data.decode("cp1252", errors="replace"), "windows-1252"
+

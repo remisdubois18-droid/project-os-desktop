@@ -12,6 +12,7 @@ Usage : python preparer.py [--candidats a,b] [--sans-corpus]
 """
 import argparse
 import fnmatch
+import http.client
 import shutil
 import subprocess
 import sys
@@ -23,10 +24,12 @@ from pathlib import Path
 from commun import EVAL, TRAVAIL, candidats, dire, ecrire_json, empreintes, lire_json, maintenant, sources
 
 ETAT = TRAVAIL / "preparation.json"
-LICENCE_MOTIFS = ("license*", "licence*", "copying*", "notice*", "readme*")
+LICENCE_MOTIFS = ("license*", "licence*", "copying*", "notice*", "readme*", "model_card*")
 
 
 def telecharger(url: str, dest: Path) -> None:
+    if not url.startswith("https://"):
+        raise RuntimeError(f"adresse refusée (HTTPS exigé) : {url}")
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
     req = urllib.request.Request(url, headers={"User-Agent": "project-os-trousse-mesure/1"})
@@ -52,9 +55,9 @@ def extraire(archive: Path, typ: str, dest: Path, seulement: str | None) -> list
             noms = [m.name for m in membres]
     elif typ == "zip":
         with zipfile.ZipFile(archive) as z:
+            racine = dest.resolve()
             for n in z.namelist():
-                cible = (dest / n).resolve()
-                if not str(cible).startswith(str(dest.resolve())):
+                if not (dest / n).resolve().is_relative_to(racine):
                     raise RuntimeError(f"chemin refusé dans l'archive : {n}")
             z.extractall(dest)
             noms = z.namelist()
@@ -125,7 +128,8 @@ def construire_corpus(etat: dict) -> None:
     dire("  corpus de synthèse : lecture des 48 phrases par 4 voix (quelques minutes)")
     r = subprocess.run([sys.executable, str(EVAL / "build_corpus.py"), str(TRAVAIL / "voix"), str(TRAVAIL / "modeles"), str(corpus)], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     if r.returncode != 0:
-        raise RuntimeError("construction du corpus impossible :\n" + r.stderr[-2000:])
+        indice = " Une bibliothèque a peut-être été bloquée par Windows (voir « Contrôle intelligent des applications » dans le mode d'emploi)." if "DLL" in r.stderr or "ImportError" in r.stderr else ""
+        raise RuntimeError("construction du corpus impossible." + indice + "\n" + r.stderr[-1500:])
     etat["corpus"] = {"pret": True, "date": maintenant()}
     ecrire_json(ETAT, etat)
 
@@ -151,7 +155,7 @@ def main() -> None:
     for e in entrees:
         try:
             preparer_fichier(e, etat)
-        except (RuntimeError, OSError) as err:
+        except (RuntimeError, OSError, http.client.IncompleteRead, zipfile.BadZipFile, tarfile.TarError) as err:
             dire(f"    ÉCHEC : {err}")
             echecs.append(e["id"])
             etat[e["id"]] = {"pret": False, "erreur": str(err)[:300], "date": maintenant()}

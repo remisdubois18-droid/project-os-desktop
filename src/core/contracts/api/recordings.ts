@@ -157,7 +157,11 @@ export const recordingsParams = {
    * cette capture (renouvelé à chaque morceau) ; fichier écrit en flux, synchronisé morceau par morceau.
    */
   'recordings.startCapture': z.strictObject({ meetingId: idSchema, mimeType: z.enum(CAPTURE_MIME_TYPES) }),
-  /** Morceau suivant (ordre strict `seq`, octets bruts, au plus `CAPTURE_CHUNK_MAX_BYTES`) ; accord relu à chaque morceau. */
+  /**
+   * Morceau suivant (ordre strict `seq`, octets bruts, au plus `CAPTURE_CHUNK_MAX_BYTES`) ; accord relu à chaque morceau.
+   * Capture en cours : micro réarmé avant l'écriture. Capture en pause : morceau livré en retard par l'enregistreur (audio
+   * d'avant la pause) accepté sans réarmer le micro.
+   */
   'recordings.appendCapture': z.strictObject({
     captureId: idSchema,
     seq: z.number().int().min(0).max(10_000_000),
