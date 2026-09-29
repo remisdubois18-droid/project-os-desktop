@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { app } from 'electron';
 import { BackendApp } from '../../../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../../../src/backend/modules/extensions/host-port';
+import { runScheduledTick } from '../../../../src/backend/modules/extensions/scheduler';
 import { PosError } from '../../../../src/core/contracts/errors';
 import { createExtensionHost } from '../../../../src/main/extension-host';
 import { buildCodeExtension, publisherKey } from '../builder';
@@ -246,6 +247,33 @@ async function main(): Promise<Record<string, unknown>> {
       tojson = { outcome: 'error', message: (e as Error).message };
     }
   }
+  // Mission 3 : exécution planifiée dans le processus isolé réel (même hôte, mêmes limites), lecture accordée seulement.
+  let scheduled: Record<string, unknown> = {};
+  {
+    const id = 'essai.planifiee';
+    // Une exécution planifiée ne reçoit aucune entrée : le projet lu est écrit dans le code.
+    const code = `const items = await pos.call('items.list', { projectId: ${JSON.stringify(projectId)} });\nreturn items.map((i) => i.title);`;
+    const path = buildCodeExtension(join(root, 'planifiee.posext'), code, {
+      id,
+      name: 'Planifiée',
+      permissions: ['data.read', 'schedule'],
+      sign: { key, publisher: 'Éditeur de test' },
+    });
+    const i = await backend.call('extensions.inspect', { path });
+    const inst = await backend.call('extensions.install', {
+      path,
+      checksum: i.checksum,
+      grants: [
+        { permission: 'data.read', scope: { kind: 'type', typeKey: 'action', projectId } },
+        { permission: 'schedule', scope: { kind: 'workspace' }, schedule: { everyMinutes: 15 } },
+      ],
+    });
+    const due = inst.extension.grants.find((g) => g.permission === 'schedule')!.schedule!.nextDueAt!;
+    const before = await runScheduledTick(backend, new Date(Date.parse(due) - 1000).toISOString());
+    const at = await runScheduledTick(backend, due);
+    const activity = await backend.call('extensions.activity', { id });
+    scheduled = { before: before.started, at: at.started, runs: activity.runs.map((r) => ({ trigger: r.trigger, outcome: r.outcome, message: r.message, verified: r.isolation?.verified ?? null })), calls: activity.calls.map((c) => [c.capability, c.allowed]) };
+  }
   // Plafond global : 5 extensions lancées en même temps, 4 exécutions simultanées au plus.
   const waiting = readFileSync(join(securityDir, 'attente.js'), 'utf8');
   const parallelIds: string[] = [];
@@ -292,6 +320,7 @@ async function main(): Promise<Record<string, unknown>> {
     params,
     illegible,
     tojson,
+    scheduled,
     sessionFetch,
     sessionBlocked,
     blockedTotal: host.blockedTotal(),
