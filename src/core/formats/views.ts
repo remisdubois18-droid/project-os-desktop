@@ -10,16 +10,23 @@ const LIMITS = [
   'Colonnes, libellés, ordre, filtre et valeurs de la table d’une vue calculée par le noyau (`core/domain/view-table.ts`, même règle que l’écran), avec les options de l’écran (recherche, éléments terminés masqués, tri) ; valeurs des colonnes calculées par les modules comprises.',
   'Toute valeur est écrite comme du texte, telle qu’affichée (dates et nombres compris) : aucune formule (une valeur qui commence par =, +, - ou @ est préfixée d’une apostrophe en CSV, écrite comme texte dans un classeur) ; un nombre n’est donc pas calculable dans le tableur.',
   'Portée : les vues de la méthode ; les registres propres des modules (risques, budget) ne sont pas exportés par cette fonction.',
-  'Bornes : au plus 1 000 000 de cellules par export (lignes × colonnes, en-tête compris ; au-delà, refus expliqué) ; une cellule de classeur (.xlsx, .ods) est raccourcie à 32 767 caractères et le nombre de cellules raccourcies est signalé ; le CSV garde le texte entier. Caractères interdits par XML 1.0 retirés, saut de ligne manuel (U+000B) écrit comme un saut de ligne.',
+  'Bornes : au plus 1 000 000 de cellules par export (lignes × colonnes, en-tête compris ; au-delà, refus expliqué).',
   'Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).',
   E2E_NOTE,
 ];
+
+/** Limites propres à chaque format (relance 2 de la mission 3, R1-L-5 : caractères de contrôle et cellules longues). */
+const BY_FORMAT: Record<string, string> = {
+  xlsx: 'Cellule raccourcie à 32 767 caractères (limite d’Excel), nombre de cellules raccourcies signalé ; caractères de contrôle conservés sous la forme _xHHHH_ du format (codage des primitives des connecteurs, relus à l’identique) ; nom de la feuille sans caractère interdit par XML 1.0.',
+  ods: 'Cellule raccourcie à 32 767 caractères (borne de lecture des classeurs du produit), nombre signalé ; caractères interdits par XML 1.0 retirés, saut de ligne manuel (U+000B) et saut de page (U+000C) écrits comme un saut de ligne de la cellule.',
+  csv: 'Texte entier, aucune cellule raccourcie ; caractères de contrôle écrits tels quels (le CSV n’est pas du XML).',
+};
 
 const exported = (format: string, detail: string): FormatDeclaration => ({
   format,
   module: 'views',
   operations: { export: { state: 'covered', fidelity: 2, proofs: [FLOW], detail } },
-  limits: LIMITS,
+  limits: [...LIMITS, BY_FORMAT[format]!],
 });
 
 export const VIEWS_FORMATS: readonly FormatDeclaration[] = [

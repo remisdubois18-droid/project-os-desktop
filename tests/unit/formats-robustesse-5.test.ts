@@ -17,6 +17,7 @@ import { writeDocx } from '../fixtures/documents/docx-builder';
 import { writeZip, zipEntries } from '../fixtures/formats/odf-builder';
 import { pptxEntries } from '../fixtures/formats/pptx-builder';
 import { DECL, ic, R, row, sheetXml, writeXlsxFile } from '../fixtures/formats/xlsx-files';
+import { scaledBound } from '../fixtures/formats/timing';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-robustesse-5-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -116,7 +117,7 @@ describe('M2R4-L-2 (b) : nombre d’éléments borné avant l’analyse des type
     const docx = writeZip(f('types.docx'), zipEntries(writeDocx(f('types-base.docx'))).map((e) => ({ name: e.name, data: e.name === '[Content_Types].xml' ? Buffer.from(e.data.toString('utf8').replace('</Types>', `${many}</Types>`)) : e.data })));
     expect(errorOf(() => docxAdapter.anonymizedCopy(docx, f('types-copie.docx')))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining(MESSAGE('[Content_Types].xml')) });
     // Seuil large (machine chargée) : sans la borne, l'analyse épuisait la mémoire en plus d'une minute.
-    expect(Math.max(ms1, ms2)).toBeLessThan(5000);
+    expect(Math.max(ms1, ms2)).toBeLessThan(scaledBound(5000));
   }, 60_000);
 
   it('la sélection des parties elle-même refuse les types trop grands, avant de les analyser (chemin de `ooxmlXmlParts`)', () => {
@@ -130,6 +131,6 @@ describe('M2R4-L-2 (b) : nombre d’éléments borné avant l’analyse des type
     const renamed = writeZip(f('dessin-2.xlsx'), zipEntries(x).map((e) => ({ name: e.name === 'xl/drawings/drawing1.dat' ? 'xl/drawings/drawing1.xml' : e.name, data: e.data })));
     const [e, ms] = timed(() => errorOf(() => xlsxAdapter.preview(renamed, { scalars: {}, lists: {} })));
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining(MESSAGE('xl/drawings/drawing1.xml')) });
-    expect(ms).toBeLessThan(5000);
+    expect(ms).toBeLessThan(scaledBound(5000));
   }, 60_000);
 });
