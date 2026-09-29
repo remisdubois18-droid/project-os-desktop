@@ -1078,3 +1078,11 @@ par la règle par défaut en attendant L-7 ; ouverture réelle dans Word, Excel,
 (recette).
 
 **Questions** : L-7 et L-8 (en attente d'une réponse) ; choix réversibles d'ADR-L3-1 et ADR-L3-2 (moment C).
+
+## Mission 3 — relance 1
+
+### 2026-09-29T11:34Z — LIV-20260929-1135-L reçu
+- **LIV-20260929-1135-L reçu** le 2026-09-29 à 11:34Z : mission 3 intégrée (`65bb0df`, « intégrable sous réserves ») ;
+  ADR-L3-1 option (a) retenue ; ADR-L3-2 reçue ; L-8 fait ; L-7 transmis à K ; relance 1 (M3-L-1 à M3-L-10, test sous
+  charge).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `1637dce`).
