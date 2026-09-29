@@ -554,6 +554,11 @@ Hypothèses techniques réversibles (agent), dans le cadre des décisions D2-1, 
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-29T08:27Z — LIV-20260929-0830-N reçu (lancement de la mission 3, lot X3 partie 2)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` = `a68f84d` fusionnée. Mission 2 close (R-32). Mission 3 autorisée
+  (R-33, développement seulement). À faire maintenant : M2R6-N-2, ADR `ui.panel` (sans implémentation), `schedule`.
+  En attente : écritures autres que la création, accord propre au poste.
+
 ### 2026-09-28T23:05Z — LIV-20260928-2300-N reçu (complément intégré, mission 2 achevée)
 - Message reçu à 23:00Z ; `origin/claude/cool-curie-c6snmd` = `4b9b269` fusionnée. Mission 2 (X3 partie 1) achevée ;
   clôture proposée au propriétaire (sa décision).
