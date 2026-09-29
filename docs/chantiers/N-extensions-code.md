@@ -735,6 +735,9 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-29T12:58Z — LIV-20260929-1305-N reçu (mission 3 à corriger, relance 1)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` fusionnée (voir le commit). À faire : M3-N-1 à M3-N-8, M3-N-11 (EC-53).
+
 ### 2026-09-29T11:53Z — point 4 fait
 - Fait et vérifié : voir « Mission 3 — point 4 — compte rendu » en fin de fiche.
 
