@@ -23,6 +23,7 @@ import {
   CAPABILITY_NAME_PATTERN,
   extensionWriteAppliable,
   extensionWriteCategories,
+  type ExtensionPendingReason,
   type ExtensionWriteKind,
   PANEL_RENDERS_PER_RUN,
   panelDescriptionSchema,
@@ -168,6 +169,12 @@ export class RunBroker {
   private renders = 0;
   /** Dernière description acceptée par `ui.render` (publiée par le service à l'issue `completed` seulement). */
   private draft: PanelDescription | null = null;
+  /**
+   * Révisions d'objets remises au code pendant l'exécution (`items.get`, `items.list`), clé `objet:révision` : une
+   * proposition de modification ou de changement d'état n'est appliquée par politique que si sa révision de base en fait
+   * partie (M3-N-3) ; sinon, elle attend une personne.
+   */
+  private readonly served = new Set<string>();
 
   constructor(
     private readonly app: BackendApp,
@@ -183,6 +190,8 @@ export class RunBroker {
       actorId: string;
       /** Hôtes déclarés par la version exécutée (`network.hosts`). */
       network?: ExtensionNetwork | null;
+      /** La version exécutée déclare relayer la sortie d'une IA (EC-53) : jamais d'application par politique. */
+      relaysAiOutput?: boolean;
       /** Lancement de l'exécution (mission 3) : décide des capacités liées à une personne présente. */
       trigger?: 'manual' | 'schedule' | 'panel';
       /** Panneau d'où l'exécution est lancée (`trigger: 'panel'`) : emplacement et projet affiché. */
@@ -248,7 +257,7 @@ export class RunBroker {
       }
       const scopes = this.scopes(permission);
       if (scopes.length === 0) throw new Refusal('permission', `La permission « ${permission} » n’est pas accordée (ou a été retirée) : l’appel est refusé.`);
-      const { data, coveredBy } = await this.perform(call.capability, p.data as Record<string, unknown>, scopes, (t) => (target = t), permission, clock);
+      const { data, coveredBy, note, served } = await this.perform(call.capability, p.data as Record<string, unknown>, scopes, (t) => (target = t), permission, clock);
       // Retrait ou arrêt survenu pendant la lecture : rien ne sort. La portée est revérifiée sur les accords relus, pour
       // chaque donnée rendue (un seul des accords retiré suffit à retenir ce qu'il couvrait, essai E4).
       const withheld = !this.active
@@ -259,7 +268,7 @@ export class RunBroker {
       if (withheld && EFFECT_CAPABILITIES.has(call.capability)) {
         // Capacité à effet (proposition créée, requête envoyée) : l'effet a eu lieu, il est tracé comme tel ; seul le
         // résultat est retenu (M2-N-6).
-        this.journal(capability, target, true, 'result_withheld', `Effectué, résultat retenu : ${withheld.message}`);
+        this.journal(capability, target, true, 'result_withheld', `Effectué${note ? ` (${note})` : ''}, résultat retenu : ${withheld.message}`);
         this.stats.calls++;
         return { ok: false, error: { code: withheld.code, message: `L’appel a été effectué, mais son résultat n’est pas transmis : ${withheld.message}` } };
       }
@@ -267,7 +276,9 @@ export class RunBroker {
       const size = Buffer.byteLength(JSON.stringify(data) ?? 'null', 'utf8');
       if (size > this.run.limits.maxReplyBytes) throw new Refusal('limit', `Réponse trop volumineuse (${size} octets ; ${this.run.limits.maxReplyBytes} au plus) : précisez la demande.`);
       // Rien ne sort sans trace : si l'appel ne peut pas être tracé, il est refusé.
-      if (!this.journal(capability, target, true, null, 'Accepté.')) return { ok: false, error: { code: 'journal', message: 'L’appel n’a pas pu être tracé : il est refusé.' } };
+      // `note` : texte exact d'une application refusée ou retenue (M3-N-1) — au journal seulement, jamais au code.
+      if (!this.journal(capability, target, true, null, note ?? 'Accepté.')) return { ok: false, error: { code: 'journal', message: 'L’appel n’a pas pu être tracé : il est refusé.' } };
+      for (const r of served ?? []) this.served.add(`${r.id}:${r.rev}`);
       this.stats.calls++;
       return { ok: true, data };
     } catch (e) {
@@ -335,9 +346,9 @@ export class RunBroker {
   }
 
   /** Projet et type d'un objet, lus en base pour décider de la portée SANS appeler l'API (aucune donnée rendue). */
-  private peekItem(id: string): { projectId: string; typeKey: string } | null {
-    const r = this.s.db.get<{ project_id: string; type_key: string }>('SELECT project_id, type_key FROM items WHERE id = ?', id);
-    return r ? { projectId: r.project_id, typeKey: r.type_key } : null;
+  private peekItem(id: string): { projectId: string; typeKey: string; deleted: boolean } | null {
+    const r = this.s.db.get<{ project_id: string; type_key: string; deleted_at: string | null }>('SELECT project_id, type_key, deleted_at FROM items WHERE id = ?', id);
+    return r ? { projectId: r.project_id, typeKey: r.type_key, deleted: r.deleted_at !== null } : null;
   }
 
   /**
@@ -352,7 +363,7 @@ export class RunBroker {
     setTarget: (t: string) => void,
     permission: string,
     clock: RunClock,
-  ): Promise<{ data: unknown; coveredBy: (fresh: EffectiveScope[]) => boolean }> {
+  ): Promise<{ data: unknown; coveredBy: (fresh: EffectiveScope[]) => boolean; note?: string; served?: { id: string; rev: number }[] }> {
     const outOfScope = () => new Refusal('scope', 'Donnée hors du périmètre accordé : l’appel est refusé.');
     const coversIn = (list: EffectiveScope[], target: { projectId: string; typeKey?: string; objectId?: string }) => list.some((s) => scopeCovers(s, target));
     /** Projets des objets désignés par des portées « objet » (lus en base, sans API). */
@@ -389,7 +400,7 @@ export class RunBroker {
         const target = (i: Item) => ({ projectId: i.projectId, typeKey: i.typeKey, objectId: i.id });
         // Aucun objet hors portée ne sort, quel que soit le filtrage de l'API.
         const kept = items.filter((i) => i.deletedAt === null && coversIn(scopes, target(i)));
-        return { data: kept.map(itemView), coveredBy: (fresh) => kept.every((i) => coversIn(fresh, target(i))) };
+        return { data: kept.map(itemView), coveredBy: (fresh) => kept.every((i) => coversIn(fresh, target(i))), served: kept.map((i) => ({ id: i.id, rev: i.rev })) };
       }
       case 'items.get': {
         const id = p.id as string;
@@ -400,7 +411,7 @@ export class RunBroker {
         if (!target || !coversIn(scopes, target)) throw unavailable(target ? 'hors de la portée de l’accord' : 'objet absent');
         const item = await this.app.call('items.get', { id });
         if (item.deletedAt !== null) throw unavailable('objet supprimé');
-        return { data: itemView(item), coveredBy: (fresh) => coversIn(fresh, target) };
+        return { data: itemView(item), coveredBy: (fresh) => coversIn(fresh, target), served: [{ id: item.id, rev: item.rev }] };
       }
       case 'proposals.create':
         return this.proposeCreation(p, scopes, setTarget);
@@ -444,7 +455,8 @@ export class RunBroker {
     const reads = this.scopes('data.read');
     for (const itemId of panelLinkedItems(parsed.data)) {
       const peek = this.peekItem(itemId);
-      const target = peek ? { projectId: peek.projectId, typeKey: peek.typeKey, objectId: itemId } : null;
+      // Objet supprimé : comme absent (M3-N-7), même réponse unique.
+      const target = peek && !peek.deleted ? { projectId: peek.projectId, typeKey: peek.typeKey, objectId: itemId } : null;
       // Lien d'un panneau de projet : objets de ce projet seulement ; toujours dans les accords de lecture.
       const allowed = target && (panel.placement !== 'project' || target.projectId === panel.projectId) && reads.some((x) => scopeCovers(x, target));
       if (!allowed) throw unavailable(`lien vers ${target ? 'un objet hors de la portée du panneau ou de l’accord' : 'un objet absent'}`);
@@ -504,7 +516,7 @@ export class RunBroker {
     const covered = (fresh: EffectiveScope[]) => fresh.some((x) => scopeCovers(x, target));
     const outcome = await this.s.runServiceOperation(operation, async () => {
       const proposal = await this.app.call('proposals.create', { ...params, sourceKind: 'extension', sourceId: null, sourceExcerpt: excerpt.slice(0, 10_000) } as never);
-      const applied = this.applyByPolicy(proposal, kind, target);
+      const applied = this.applyByPolicy(proposal, kind, target, kind === 'create' ? null : (p.baseRev as number));
       return { proposal, applied };
     });
     const { proposal, applied } = outcome;
@@ -514,31 +526,49 @@ export class RunBroker {
         kind,
         status: applied.status ?? proposal.status,
         ...(applied.itemId ? { itemId: applied.itemId } : {}),
+        // Code fermé seulement (M3-N-1) : aucun texte du noyau ni du contrôle d'accès n'est remis au code.
         ...(applied.pending ? { pendingReason: applied.pending } : {}),
       },
       coveredBy: covered,
+      ...(applied.note ? { note: applied.note } : {}),
     };
   }
 
   /**
    * Application par politique (RC-01, RC-04 ; ADR-N9) : seulement si un accord `data.apply` en vigueur, dans le plafond,
-   * couvre l'objet visé, et hors des catégories sensibles confirmées (`sensitive.ts`) ; le noyau refuse aussi une
-   * transition vers un état terminé ou qui exige un commentaire (la proposition reste alors en attente). Dans
-   * l'opération de service en cours (même source). Jamais `proposals.accept` : aucune décision humaine n'est simulée.
+   * couvre l'objet visé ; si un accord `data.write` le couvre aussi ; hors des catégories sensibles confirmées
+   * (`sensitive.ts`) ; et, pour une modification ou un changement d'état, si la révision de base est une révision
+   * **remise à l'extension pendant cette exécution** (`items.get`, `items.list` ; M3-N-3). Le noyau refuse aussi une
+   * transition vers un état terminé ou qui exige un commentaire, et le contrôle d'accès du compte s'applique : **tout**
+   * refus laisse la proposition en attente (M3-N-2). Au code : un code fermé (`pending`, M3-N-1) ; le texte exact va au
+   * seul journal des appels (`note`). Dans l'opération de service en cours (même source). Jamais `proposals.accept` :
+   * aucune décision humaine n'est simulée.
    */
-  private applyByPolicy(proposal: { id: string; status: string }, kind: ExtensionWriteKind, target: { projectId: string; typeKey: string; objectId?: string }): { status?: string; itemId?: string; pending?: string } {
+  private applyByPolicy(
+    proposal: { id: string; status: string },
+    kind: ExtensionWriteKind,
+    target: { projectId: string; typeKey: string; objectId?: string },
+    baseRev: number | null,
+  ): { status?: string; itemId?: string; pending?: ExtensionPendingReason; note?: string } {
     if (!this.run.permissions.includes('data.apply')) return {};
+    if (this.run.relaysAiOutput) return { pending: 'confirmation_required', note: 'Accepté, en attente : l’extension relaie la sortie d’un assistant (IA), validation par une personne (D-08).' };
     const policy = this.activeGrantRows('data.apply').find((g) => g.scope && scopeCovers(g.scope, target));
     if (!policy) return {};
-    if (!this.scopes('data.write').some((x) => scopeCovers(x, target))) return { pending: 'accord « Proposer des écritures » absent : validation par une personne' };
+    if (!this.scopes('data.write').some((x) => scopeCovers(x, target))) {
+      return { pending: 'confirmation_required', note: 'Accepté, en attente : accord « Proposer des écritures » absent, validation par une personne.' };
+    }
     const categories = extensionWriteCategories(kind);
-    if (!extensionWriteAppliable(categories)) return { pending: 'opération sensible : validation par une personne' };
+    if (!extensionWriteAppliable(categories)) return { pending: 'confirmation_required', note: `Accepté, en attente : opération sensible (${categories.join(', ')}), validation par une personne.` };
+    if (kind !== 'create' && (baseRev === null || !target.objectId || !this.served.has(`${target.objectId}:${baseRev}`))) {
+      return { pending: 'not_read', note: `Accepté, en attente : révision de base ${baseRev ?? '?'} non remise à l’extension pendant cette exécution, validation par une personne.` };
+    }
     try {
       const r = this.s.proposals.applyByPolicy({ id: proposal.id, policyRef: `extension:${this.run.extensionId}:accord:${policy.id}` });
-      return { status: r.proposal.status, itemId: r.item.id };
+      return { status: r.proposal.status, itemId: r.item.id, note: 'Accepté, appliqué par politique.' };
     } catch (e) {
-      if (PosError.is(e) && (e.code === 'CONFLICT' || e.code === 'FORBIDDEN' || e.code === 'VALIDATION')) return { pending: `${e.message} (validation par une personne)` };
-      throw e;
+      // Tout refus (noyau, règle bloquante, contrôle d'accès de K, erreur imprévue) : proposition laissée en attente.
+      const text = PosError.is(e) ? `${e.code} : ${e.message}` : e instanceof Error ? e.message : String(e);
+      return { pending: 'refused', note: `Accepté, application refusée : ${text}`.slice(0, 2000) };
     }
   }
 

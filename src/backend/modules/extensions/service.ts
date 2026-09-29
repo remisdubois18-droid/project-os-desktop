@@ -23,6 +23,7 @@
  *
  * Les autres modules sont appelés par l'API (`app.call`), jamais importés (frontières d'architecture).
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -1176,6 +1177,10 @@ export class ExtensionService {
     if (g.permission === 'ui.panel' && scope.kind !== 'workspace' && !(scope.kind === 'project' && scope.projectId)) {
       throw new PosError('VALIDATION', 'Un panneau s’accorde pour tout l’espace (accueil et écrans des projets) ou pour un projet (son écran).');
     }
+    // EC-53 (D-08) : une extension qui déclare relayer la sortie d'une IA n'obtient jamais l'application sans confirmation.
+    if (g.permission === 'data.apply' && manifest.relaysAiOutput === true) {
+      throw new PosError('VALIDATION', 'Cette extension déclare relayer la sortie d’un assistant (IA) : « Appliquer sans confirmation » ne lui est pas accordé ; ses propositions attendent la validation d’une personne.');
+    }
     // `data.write` (P3-6) : une portée « objet » ne couvre que la modification ou le changement d'état de cet objet
     // (jamais une création) ; elle est donc permise.
     let hosts: ExtensionGrantHost[] | undefined;
@@ -1329,8 +1334,12 @@ export class ExtensionService {
   }
 
   private readonly active = new Map<string, ActiveRun>();
-  /** Extensions dont l'exécution en cours de lancement vient de la planification (lu une fois par `run`). */
-  private readonly scheduledPending = new Set<string>();
+  /**
+   * Lancement par la planification, porté par l'appel lui-même (M3-N-5) : `scheduleTick` appelle `extensions.run` dans ce
+   * contexte asynchrone ; une exécution lancée à la main en même temps n'y est pas, et ne peut donc pas être prise pour
+   * une exécution planifiée. `runId` est rempli quand l'exécution est créée (sinon, le report est tracé).
+   */
+  private readonly scheduledCall = new AsyncLocalStorage<{ extensionId: string; runId: string | null }>();
   private ticking = false;
 
   /** Intervalle et prochaine échéance d'un accord `schedule` ; `null` pour les autres permissions. */
@@ -1399,16 +1408,16 @@ export class ExtensionService {
           skip('une exécution de cette extension est déjà en cours');
           continue;
         }
-        this.scheduledPending.add(g.extension_id);
+        const marker = { extensionId: g.extension_id, runId: null as string | null };
         out.started.push(g.extension_id);
         launches.push(
-          this.app
-            .call('extensions.run', { id: g.extension_id })
+          this.scheduledCall
+            .run(marker, () => this.app.call('extensions.run', { id: g.extension_id }))
             .then(() => undefined)
             .catch((e: unknown) => {
-              // Refus du contrôle d'accès (aucune exécution créée) : report tracé. Les autres issues sont déjà tracées
-              // par l'exécution elle-même (isolation indisponible, politique, limites).
-              if (this.scheduledPending.delete(g.extension_id)) skip(`refusée : ${message(e)}`);
+              // Aucune exécution créée (refus du contrôle d'accès, exécution lancée entre-temps à la main…) : report
+              // tracé. Les autres issues sont déjà tracées par l'exécution elle-même (isolation, politique, limites).
+              if (marker.runId === null) skip(`refusée : ${message(e)}`);
             }),
         );
       }
@@ -1456,8 +1465,10 @@ export class ExtensionService {
     if ([...this.active.values()].some((x) => x.extensionId === id)) throw new PosError('CONFLICT', 'Cette extension est déjà en cours d’exécution.');
     const runId = newId();
     const who = this.s.actor.name;
-    // Lancement par la planification : marqué par `scheduleTick` juste avant l'appel (passé par le contrôle d'accès).
-    const trigger = panel ? 'panel' : this.scheduledPending.delete(id) ? 'schedule' : 'manual';
+    // Lancement par la planification : porté par l'appel de `scheduleTick` (passé par le contrôle d'accès), M3-N-5.
+    const scheduled = panel ? undefined : this.scheduledCall.getStore();
+    const trigger = panel ? 'panel' : scheduled && scheduled.extensionId === id && scheduled.runId === null ? 'schedule' : 'manual';
+    if (trigger === 'schedule') scheduled!.runId = runId;
     this.s.tx(() =>
       this.s.db.run(
         "INSERT INTO extension_runs (id, extension_id, version, started_at, started_by, outcome, trigger) VALUES (?, ?, ?, ?, ?, 'running', ?)",
@@ -1488,7 +1499,7 @@ export class ExtensionService {
     const limits = { ...DEFAULT_RUN_LIMITS };
     const token = randomBytes(32).toString('hex');
     const actorId = this.s.actor.id;
-    const broker = new RunBroker(this.app, this.s, { id: runId, extensionId: id, extensionName: r.name, version: r.current_version, permissions: manifest.permissions, token, limits, actorId, network: manifest.network ?? null, trigger, panel: panel ? { placement: panel.placement, projectId: panel.projectId } : null }, (why) => {
+    const broker = new RunBroker(this.app, this.s, { id: runId, extensionId: id, extensionName: r.name, version: r.current_version, permissions: manifest.permissions, token, limits, actorId, network: manifest.network ?? null, relaysAiOutput: manifest.relaysAiOutput === true, trigger, panel: panel ? { placement: panel.placement, projectId: panel.projectId } : null }, (why) => {
       broker.close(why);
       host.stop(runId, why);
     });
@@ -1631,7 +1642,9 @@ export class ExtensionService {
     const key = this.panelKey(r.id, placement, projectId, this.s.actor.id);
     let entry = this.panelStore.get(key) ?? null;
     if (entry && !this.panelStillValid(r, entry)) {
+      // Description écartée à la lecture (M3-N-7) : l'écart est dit au panneau, rien n'est affiché.
       this.panelStore.delete(key);
+      this.panelIssues.set(key, { outcome: 'completed', message: 'Le panneau affiché n’est plus valable (lien vers un objet supprimé ou hors des accords de lecture, version ou compte changé) : actualisez-le.' });
       entry = null;
     }
     const sig = storedSignature(this.versionRows(r.id).find((v) => v.version === r.current_version)?.signature ?? null);
@@ -1729,7 +1742,10 @@ export class ExtensionService {
         'UPDATE extension_runs SET ended_at = ?, outcome = ?, message = ?, calls = ?, refused = ?, isolation = ? WHERE id = ?',
         this.s.now(), o.outcome, o.message.slice(0, 2000), counts.calls, counts.refused, o.isolation ? JSON.stringify(o.isolation) : null, runId,
       );
-      const scheduled = this.s.db.get<{ trigger: string }>('SELECT trigger FROM extension_runs WHERE id = ?', runId)?.trigger === 'schedule';
+      // Lancement lu dans la colonne de l'exécution (M3-N-6) : « manual », « schedule » ou « panel ».
+      const column = this.s.db.get<{ trigger: string }>('SELECT trigger FROM extension_runs WHERE id = ?', runId)?.trigger;
+      const trigger = column === 'schedule' || column === 'panel' ? column : 'manual';
+      const scheduled = trigger === 'schedule';
       this.s.record({
         projectId: null,
         entityKind: EXTENSION_ENTITY,
@@ -1739,7 +1755,7 @@ export class ExtensionService {
           summary: `Exécution ${scheduled ? 'planifiée ' : ''}de l’extension « ${r.name} » ${r.current_version} ${labels[o.outcome]} : ${counts.calls} appel(s) accepté(s), ${counts.refused} refusé(s)${o.outcome === 'completed' ? '' : ` — ${o.message}`}`,
           runId,
           outcome: o.outcome,
-          trigger: scheduled ? 'schedule' : 'manual',
+          trigger,
           calls: counts.calls,
           refused: counts.refused,
         },

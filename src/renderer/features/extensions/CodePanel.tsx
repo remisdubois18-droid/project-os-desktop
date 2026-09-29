@@ -10,7 +10,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { SCHEDULE_MAX_MINUTES, SCHEDULE_MIN_MINUTES, grantHostsText, isUnscopedPermission } from '../../../core/extensions/permissions';
+import { APPLY_NETWORK_WARNING, SCHEDULE_MAX_MINUTES, SCHEDULE_MIN_MINUTES, grantHostsText, isUnscopedPermission } from '../../../core/extensions/permissions';
 import { RUN_OUTCOME_LABELS, RUN_OUTCOME_TONES } from './labels';
 
 const refreshOn = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'extension');
@@ -219,7 +219,8 @@ function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permi
   const [draft, setDraft] = useState<GrantDraft>(EMPTY_GRANT);
   const [error, setError] = useState<ApiError | null>(null);
   const grant = toGrant(permission, draft);
-  const declared = ext.versions.find((v) => v.version === ext.version)?.manifest.network?.hosts ?? [];
+  const manifest = ext.versions.find((v) => v.version === ext.version)?.manifest;
+  const declared = manifest?.network?.hosts ?? [];
   return (
     <Modal
       title={`Accorder « ${permission} » à « ${ext.name} »`}
@@ -250,6 +251,12 @@ function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permi
       <ErrorBanner error={error} />
       <p>L’accord est tracé et peut être retiré à tout moment ; le retrait arrête aussitôt une exécution en cours.</p>
       <TeamGrantNotice />
+      {permission === 'data.apply' && (manifest?.permissions ?? []).includes('network.hosts') && (
+        // EC-53 : réseau + application sans confirmation (proposition de texte, choix réversible de la coordination).
+        <div className="banner banner-warning" role="note">
+          {APPLY_NETWORK_WARNING}
+        </div>
+      )}
       <GrantFields idPrefix="grant" permission={permission} projects={projects.data ?? []} declaredHosts={declared} value={draft} onChange={setDraft} />
     </Modal>
   );

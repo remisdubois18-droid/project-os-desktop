@@ -111,6 +111,11 @@ export interface ExtensionManifest {
   execution?: ExtensionExecution;
   /** Hôtes réseau joints (permission `network.hosts`, mission 2) : origines HTTPS normalisées. */
   network?: ExtensionNetwork;
+  /**
+   * L'extension relaie la sortie d'un assistant (IA) : déclaré par l'éditeur (EC-53, choix réversible de la coordination
+   * sous D-08 ; champ additif). Une telle extension n'obtient jamais « Appliquer sans confirmation » (`data.apply`).
+   */
+  relaysAiOutput?: true;
 }
 
 /** Origine accordée (`network.hosts`) : `local` = accès au réseau local accordé explicitement (M2-N-1). */

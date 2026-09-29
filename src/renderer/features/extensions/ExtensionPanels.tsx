@@ -4,7 +4,7 @@
  * identifiant, éditeur vérifié ou « non vérifiée », « contenu fourni par l'extension ») ; la description est
  * **revalidée** par le schéma fermé avant rendu, puis rendue avec les seuls composants de l'application : le texte de
  * l'extension n'apparaît qu'en enfant texte React, isolé (`<bdi>`), jamais dans un attribut (`href`, `src`, `style`,
- * `className`, `id`, `data-*`, `aria-*`). Aucun rendu automatique : « Afficher » ou « Actualiser » lance une exécution.
+ * `className`, `id`, `data-*`, `aria-*`, `title`, `placeholder`, `alt`, `value`). Aucun rendu automatique : « Afficher » ou « Actualiser » lance une exécution.
  */
 import { useState } from 'react';
 import type { ExtensionPanelView } from '../../../core/contracts/api/extensions';
@@ -34,7 +34,7 @@ export function ExtensionPanels({ ctx }: { ctx: ModulePanelContext }) {
   );
 }
 
-function PanelFrame({ view, ctx, onChange }: { view: ExtensionPanelView; ctx: ModulePanelContext; onChange: () => void }) {
+export function PanelFrame({ view, ctx, onChange }: { view: ExtensionPanelView; ctx: ModulePanelContext; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -103,10 +103,15 @@ function PanelFrame({ view, ctx, onChange }: { view: ExtensionPanelView; ctx: Mo
                 <label key={f.id} className="extension-panel-field">
                   <bdi>{f.label}</bdi>{' '}
                   {f.kind === 'choice' ? (
-                    <select value={values[f.id] ?? ''} onChange={(e) => setValues({ ...values, [f.id]: e.target.value })} disabled={disabled}>
+                    // Valeur d'option = son rang (M3-N-8) : le texte de l'extension n'est jamais dans un attribut.
+                    <select
+                      value={values[f.id] === undefined ? '' : String(f.options.indexOf(values[f.id]!))}
+                      onChange={(e) => setValues({ ...values, [f.id]: e.target.value === '' ? '' : (f.options[Number(e.target.value)] ?? '') })}
+                      disabled={disabled}
+                    >
                       <option value="">—</option>
-                      {f.options.map((o) => (
-                        <option key={o} value={o}>
+                      {f.options.map((o, i) => (
+                        <option key={i} value={String(i)}>
                           {o}
                         </option>
                       ))}

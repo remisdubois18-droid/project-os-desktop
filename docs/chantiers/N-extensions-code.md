@@ -679,7 +679,7 @@ reprises telles quelles** ; hypothèses techniques réversibles pour le reste.
   lecture suivante (le projet illisible ne rend plus rien) ; le panneau de l'accueil n'est soumis qu'à la règle de la
   méthode `extensions.panels` (N-8).
 
-### ADR-N9 — Écritures autres que la création (point 4, mission 3) — implémentée sur le contrat P3-6
+### ADR-N9 — Écritures autres que la création (point 4, mission 3) — implémentée sur le contrat P3-6, corrigée (M3-N-1 à M3-N-3)
 
 Pré-câblage P3-6 de la coordination (revue `revues/2026-09-29-precablage-P3-6.md`, levée sous réserves) ; écarts avec la
 première version de cette ADR adoptés tels quels (titre et champs sous `payload` ; valeurs attendues et état de départ
@@ -700,13 +700,39 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
 - **Application par politique** (RC-01, RC-04) : permission nouvelle **`data.apply`** « Appliquer sans confirmation »
   (portée comme `data.write`, accord explicite distinct, plafond, règles d'identité). Après chaque proposition, si un
   accord `data.apply` en vigueur couvre l'objet visé, que la version exécutée demande `data.apply`, que `data.write` le
-  couvre aussi et qu'aucune catégorie confirmée ne s'applique (`src/core/extensions/sensitive.ts`), le courtier appelle
-  `session.proposals.applyByPolicy({ id, policyRef: 'extension:<id>:accord:<accord>' })` dans la même opération ; refus
-  du noyau (état terminé, commentaire exigé, décision d'accès) : la proposition **reste en attente** pour une personne,
-  motif rendu au code (`pendingReason`). Jamais `proposals.accept` ni `proposals.reject` (refusés : `write_refused`).
+  couvre aussi, qu'aucune catégorie confirmée ne s'applique (`src/core/extensions/sensitive.ts`) et, pour une
+  modification ou un changement d'état, que la **révision de base a été remise à l'extension pendant cette exécution**
+  (`items.get`, `items.list` ; M3-N-3), le courtier appelle `session.proposals.applyByPolicy({ id, policyRef:
+  'extension:<id>:accord:<accord>' })` dans la même opération. **Tout** refus (noyau : état terminé, commentaire exigé,
+  règle bloquante `TRANSITION_BLOCKED`, révision périmée ; contrôle d'accès du compte ; erreur imprévue) laisse la
+  proposition **en attente** pour une personne (M3-N-2). Jamais `proposals.accept` ni `proposals.reject` (refusés :
+  `write_refused`).
+- **Motif rendu au code (M3-N-1)** : `pendingReason` est un **code d'une liste fermée**, sans texte
+  (`EXTENSION_PENDING_REASONS`) : `confirmation_required` (opération sensible, accord « Proposer des écritures » absent,
+  extension qui relaie une IA), `not_read` (révision de base non remise pendant l'exécution), `refused` (application
+  refusée). Le texte exact (« Accepté, application refusée : <code> : <texte> », « Accepté, en attente : … »,
+  « Accepté, appliqué par politique. ») va au **seul journal des appels** : aucun texte du noyau ni de K n'est remis au
+  code isolé (R1-N-1). Sans accord `data.apply` qui couvre l'objet (ou version sans `data.apply`, ou hors plafond) :
+  proposition en attente, sans `pendingReason`.
 - **Correspondance avec la liste commune** (`sensitive.ts`, test d'équivalence) : suppression → `deletion` (jamais
-  proposée) ; transition vers un état terminé → `terminal_state_decision` (le noyau le décide) ; `overwrite_both_sides`
-  impossible (révision de base) ; catégories confirmées : minimum de RC-04 et `scope_changed`.
+  proposée) ; transition vers un état terminé → `terminal_state_decision` (le noyau le décide) ; catégories confirmées :
+  minimum de RC-04 et `scope_changed`. **`overwrite_both_sides` (corrigé, M3-N-3)** : la révision de base n'empêche
+  l'écrasement que d'une valeur changée *après* la révision donnée, et c'est l'extension qui la donne ; d'où la règle
+  « révision remise pendant l'exécution » ci-dessus (une révision devinée, ou produite par sa propre application, n'est
+  jamais appliquée par politique). **Limite écrite** : une extension qui relit l'objet puis écrit décide seule de
+  l'écrasement d'une valeur changée par une personne avant cette relecture ; c'est ce que l'accord « Appliquer sans
+  confirmation » lui confie. Variante plus stricte possible (décision du propriétaire) : exiger en plus un accord
+  `data.read` en vigueur sur l'objet au moment de l'application.
+- **Sortie d'IA relayée (EC-53, choix réversible de la coordination sous D-08 ; proposition)** : champ de manifeste
+  additif `relaysAiOutput: true` (booléen ; toute autre valeur : manifeste mal formé). Une telle extension n'obtient
+  jamais `data.apply` (accord refusé, `VALIDATION`) ; l'inspection l'avertit (`ai_output_apply`) ; le courtier n'applique
+  rien pour elle (défense en profondeur, `confirmation_required`). Accorder `data.apply` à une extension qui demande
+  aussi `network.hosts` : avertissement à l'inspection (`apply_network`) et dans la fenêtre d'accord, texte proposé :
+  « Cette extension demande aussi l'accès au réseau : si « Appliquer sans confirmation » lui est accordé, tout ce
+  qu'elle reçoit du réseau, y compris la réponse d'un assistant (IA), pourra être appliqué sans confirmation d'une
+  personne. » Une règle plus stricte (refuser `data.apply` avec `network.hosts`, ou marquer ces propositions
+  `sourceKind: 'ai'`) reste une décision du propriétaire. Limite : la déclaration est celle de l'éditeur ; une extension
+  qui relaie une IA sans le déclarer n'est détectable que par l'avertissement réseau.
 - **Validation humaine** : onglet « Suivi › Propositions » (noyau) ; aucun écran de validation dans le module.
 - **Limites** : en mode équipe, la règle d'accès de `proposals.create` pour une modification ou une transition reste à
   préciser par K (P36-1) ; en attendant, un compte limité peut être refusé par K (réponse unique au code). Le parcours
@@ -734,6 +760,9 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   extensions malveillantes (`7c78b7e`) ; interface, tests unitaires et e2e, demande N-4 ; correction de
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
+
+### 2026-09-29T13:15Z — relance 1 de la mission 3 faite
+- Fait et vérifié : voir « Mission 3 — relance 1 — compte rendu » en fin de fiche.
 
 ### 2026-09-29T12:58Z — LIV-20260929-1305-N reçu (mission 3 à corriger, relance 1)
 - Message reçu ; `origin/claude/cool-curie-c6snmd` fusionnée (voir le commit). À faire : M3-N-1 à M3-N-8, M3-N-11 (EC-53).
@@ -1538,3 +1567,67 @@ du noyau ou d'un autre responsable modifié (contrat P3-6 utilisé tel quel).
 
 ### Questions ouvertes
 - N-8 : `en attente d'une réponse`.
+
+## Mission 3 — relance 1 (LIV-20260929-1305-N) — compte rendu — 2026-09-29T13:15Z
+
+Base : `d1f6784` fusionnée. Aucune dépendance ; aucune migration nouvelle (`extensions.0004_schedule` inchangée, non
+figée, à figer à l'intégration) ; ni `main.ts`, ni `src/preload/**`, ni fichier d'un autre responsable modifié.
+
+### UC couverts
+- UC-38 (lot X3 partie 2) : écritures autres que la création (ADR-N9 corrigée), planification (ADR-N7), panneaux (ADR-N8).
+
+### Fait
+- **M3-N-1 (bloquant)** : `pendingReason` réduit à la liste fermée `confirmation_required` | `not_read` | `refused`
+  (`EXTENSION_PENDING_REASONS`, `sensitive.ts`) ; texte exact au seul journal des appels (« Accepté, application
+  refusée : <code> : <texte> », « Accepté, en attente : … », « Accepté, appliqué par politique. »). ADR-N9 corrigée.
+- **M3-N-2** : toute erreur d'`applyByPolicy` rattrapée (plus seulement `CONFLICT`/`FORBIDDEN`/`VALIDATION`) : proposition
+  en attente, `refused`, appel tracé.
+- **M3-N-3** : application par politique d'une modification ou d'un changement d'état seulement si `baseRev` est une
+  révision remise pendant l'exécution (`items.get`, `items.list`, enregistrée après la trace de l'appel) ; sinon
+  `not_read`. Commentaire de `sensitive.ts` et ADR-N9 corrigés ; limite écrite (relire puis écrire = écrasement décidé
+  par l'extension) ; variante plus stricte (accord `data.read` en vigueur) laissée au propriétaire.
+- **M3-N-5** : lancement planifié porté par l'appel (`AsyncLocalStorage` autour de l'appel `extensions.run` de
+  `scheduleTick`) ; `scheduledPending` retiré ; échéance non lancée (aucune exécution créée) toujours tracée.
+- **M3-N-6** : `trigger` de `extensions.run_completed`/`run_failed` lu dans la colonne de l'exécution (`panel` compris).
+- **M3-N-7** : `ui.render` refuse un lien vers un objet supprimé comme un objet absent (même réponse) ; description
+  écartée à la lecture : l'écart est affiché au panneau (`lastIssue`).
+- **M3-N-8** : valeur des options d'un choix = rang ; test statique étendu (`title`, `placeholder`, `alt`, `value`,
+  `label`) en liste d'autorisation des expressions connues ; rendu React réel (serveur) vérifiant les attributs.
+  `PanelFrame` exporté pour ce test.
+- **M3-N-11 / EC-53 (proposition, choix réversible)** : champ de manifeste additif `relaysAiOutput: true` ; `data.apply`
+  jamais accordé à une telle extension (et jamais appliqué par le courtier) ; avertissements `ai_output_apply` et
+  `apply_network` à l'inspection ; bandeau dans la fenêtre d'accord de `data.apply` quand l'extension demande le réseau
+  (texte dans l'ADR-N9). Contrat : `ExtensionManifest.relaysAiOutput?: true` (ajout).
+
+### Fichiers
+- `src/backend/modules/extensions/broker.ts`, `service.ts` ; `src/core/extensions/sensitive.ts`, `manifest.ts`,
+  `permissions.ts` ; `src/core/contracts/api/extensions.ts` ; `src/renderer/features/extensions/ExtensionPanels.tsx`,
+  `CodePanel.tsx` ; `tests/integration/extensions-writes.test.ts`, `extensions-schedule.test.ts`,
+  `extensions-panel.test.ts` ; `tests/unit/extensions-panel.test.ts` ; cette fiche.
+
+### Vérifié
+- `extensions-writes.test.ts` (15 essais, +6) : motifs fermés et textes au journal (état terminé, commentaire exigé) ;
+  règle bloquante `echeance_apres_debut` → `TRANSITION_BLOCKED` rattrapé, proposition en attente, journal « Accepté,
+  application refusée : TRANSITION_BLOCKED : … » (donnée non conforme posée en base : l'API refuse de l'enregistrer) ;
+  révision non lue, révision produite par sa propre application : `not_read`, rien écrasé ; relue : appliquée ; **mode
+  équipe avec le module `access` réel** : refus de K → réponse `{ status: 'pending', pendingReason: 'refused' }` exacte,
+  texte de K au seul journal ; **E11** (mise à jour de même clé vers une version sans `data.apply`) et **E7** (plafond sans
+  `data.apply`) : en attente ; EC-53 : avertissements, accord refusé, valeur non booléenne refusée.
+- `extensions-schedule.test.ts` (+1) : course avec une exécution manuelle → enregistrée `manual`, report tracé
+  (« déjà en cours ») ; événements `manual` puis `schedule`. **Ce test échoue sur l'ancien code** (reçu `schedule`).
+- `extensions-panel.test.ts` (+1, et événement `trigger: 'panel'`) ; `tests/unit/extensions-panel.test.ts` (+1).
+- `npm run verify` : **1762 tests réussis, 7 ignorés** (150 fichiers, 1 ignoré) ; **70 e2e réussis, 1 ignoré**.
+- `POS_E2E_SANDBOX_USER=tester node scripts/run-e2e.mjs tests/e2e/extensions-host.spec.ts` : 2 réussis.
+- `check-overlaps --chantier N` : 0 bloquant (verdict « vérification incomplète » : signes seulement, comme toujours).
+  Aucun dossier `/tmp/pos-host-*` restant.
+
+### Limites
+- La liste de choix d'un panneau n'est pas exercée dans l'application assemblée (dans le Cloud, root, aucune description
+  n'est publiée) : vérifiée par le rendu React serveur et le test statique.
+- EC-53 repose sur la déclaration de l'éditeur ; `sourceKind` des propositions reste `extension`.
+- Aucun essai propre à `update`/`transition` dans l'hôte isolé réel (logique du courtier indépendante de l'hôte).
+
+### Questions ouvertes
+- EC-53 : règle plus stricte éventuelle (propriétaire). M3-N-3 : exiger aussi `data.read` en vigueur (propriétaire).
+- N-8 : `en attente d'une réponse`. Point 5 : après l'inscription d'un poste par K.
+

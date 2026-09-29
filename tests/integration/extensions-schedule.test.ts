@@ -221,6 +221,34 @@ describe('compte d’une exécution planifiée (mode équipe)', () => {
   });
 });
 
+describe('lancement porté par l’appel (M3-N-5, M3-N-6)', () => {
+  it('exécution manuelle lancée pendant l’échéance : enregistrée « manual », l’échéance non lancée est tracée ; déclencheur de l’événement lu dans la colonne', async () => {
+    const r = await install([scheduleGrant(60)]);
+    const g = r.extension.grants[0]!;
+    const gate: { release: (() => void) | null } = { release: null };
+    host.program = async () => {
+      await new Promise<void>((res) => (gate.release = res));
+      return null;
+    };
+    // La personne lance l'extension ; avant que son appel n'atteigne le service, l'échéance tombe.
+    const manual = app.call('extensions.run', { id: ID });
+    const tick = await runScheduledTick(app, plus(g.grantedAt, 60));
+    while (!gate.release) await new Promise((res) => setImmediate(res));
+    gate.release();
+    expect((await manual).run.trigger).toBe('manual');
+    expect(tick.skipped).toEqual([{ extensionId: ID, reason: expect.stringMatching(/^refusée : .*déjà en cours/) }]);
+    expect(skipped()).toEqual([expect.stringMatching(/déjà en cours/)]);
+    // Échéance suivante : exécution planifiée, enregistrée « schedule ».
+    host.program = async () => null;
+    expect((await runScheduledTick(app, plus(g.grantedAt, 120))).started).toEqual([ID]);
+    expect((await runs()).map((x) => x.trigger)).toEqual(['schedule', 'manual']);
+    const events = app.currentSession!.db
+      .all<{ data: string }>("SELECT data FROM events WHERE action = 'extensions.run_completed' ORDER BY rowid")
+      .map((e) => (JSON.parse(e.data) as { trigger: string }).trigger);
+    expect(events).toEqual(['manual', 'schedule']);
+  });
+});
+
 describe('planificateur réel', () => {
   it('vérifie les échéances pendant que l’espace est ouvert, sans appel manuel', async () => {
     const r = await install([scheduleGrant(60)]);

@@ -47,12 +47,47 @@ describe('garde-fous de rendu de l’interface (T16, test statique)', () => {
   const source = readFileSync('src/renderer/features/extensions/ExtensionPanels.tsx', 'utf8');
   it('aucun HTML injecté ; aucun attribut alimenté par le texte de la description ; revalidation avant rendu', () => {
     expect(source).not.toMatch(/dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
-    // Attributs sensibles : jamais alimentés par la description (bloc, légende, libellé, texte, nom).
-    const attr = /\b(href|src|style|className|id|data-[a-z-]+|aria-[a-z]+)=\{([^}]*)\}/g;
+    // Attributs sensibles (M3-N-8 : `title`, `placeholder`, `alt`, `value`, `label` compris) : seules des expressions
+    // CONNUES, jamais alimentées par le texte de la description (liste d'autorisation, accolades équilibrées).
+    const allowed = new Set([
+      '`Panneau de l’extension ${view.extensionId}`',
+      "values[f.id] === undefined ? '' : String(f.options.indexOf(values[f.id]!))",
+      'String(i)',
+      "values[f.id] ?? ''",
+    ]);
+    const attr = /\b(href|src|style|className|id|title|placeholder|alt|value|label|data-[a-z-]+|aria-[a-z]+)=\{/g;
+    let seen = 0;
     for (const m of source.matchAll(attr)) {
-      expect(m[2], m[0]).not.toMatch(/\b(block|description|caption|b\.text|a\.label|f\.label|c\b|t\b|o\b|view\.name|name\b)/);
+      let depth = 0;
+      let end = m.index + m[0].length - 1;
+      for (; end < source.length; end++) {
+        if (source[end] === '{') depth++;
+        else if (source[end] === '}' && --depth === 0) break;
+      }
+      const expr = source.slice(m.index + m[0].length, end).replace(/\s+/g, ' ').trim();
+      expect(allowed.has(expr), `${m[1]}={${expr}}`).toBe(true);
+      seen++;
     }
+    expect(seen).toBe(allowed.size);
     expect(source).toContain('panelDescriptionSchema.safeParse(view.description)');
     expect(source).not.toMatch(/<a\s|<img|<iframe|<script|window\.open/);
+  });
+});
+
+describe('rendu du panneau par l’application (M3-N-8, rendu serveur de React)', () => {
+  it('options d’un choix : valeur = rang, texte de l’extension seulement en enfant texte ; aucun texte dans un attribut', async () => {
+    // Chemins non littéraux : les types DOM (renderer, react-dom) restent hors de la configuration Node des tests.
+    const modules = ['react', 'react-dom/server', '../../src/renderer/features/extensions/ExtensionPanels'];
+    const { createElement } = (await import(/* @vite-ignore */ modules[0]!)) as { createElement: (type: unknown, props: unknown) => unknown };
+    const { renderToStaticMarkup } = (await import(/* @vite-ignore */ modules[1]!)) as { renderToStaticMarkup: (element: unknown) => string };
+    const { PanelFrame } = (await import(/* @vite-ignore */ modules[2]!)) as { PanelFrame: unknown };
+    const evil = '" onmouseover="x';
+    const description = { blocks: [{ kind: 'heading', text: 'Titre' }], fields: [{ kind: 'choice', id: 'niveau', label: 'Niveau', options: ['bas', evil] }], actions: [{ id: 'go', label: 'Aller' }] };
+    const view = { extensionId: 'exemple.panneau', name: 'Nom', version: '1.0.0', verifiedPublisher: null, placement: 'workspace', projectId: null, running: false, instanceId: 'i1', description, publishedAt: null, lastIssue: null, networkOrigins: [] };
+    const html = renderToStaticMarkup(createElement(PanelFrame, { view, ctx: { placement: 'workspace', projectId: null, openItem: () => undefined }, onChange: () => undefined }));
+    expect(html).toContain('<option value="0">bas</option>');
+    expect(html).toContain('<option value="1">&quot; onmouseover=&quot;x</option>');
+    // Le texte de l'extension n'apparaît dans aucune valeur d'attribut.
+    for (const m of html.matchAll(/\s[a-zA-Z-]+="([^"]*)"/g)) expect(m[1], m[0]).not.toMatch(/onmouseover|bas|Titre|Niveau|Aller/);
   });
 });
