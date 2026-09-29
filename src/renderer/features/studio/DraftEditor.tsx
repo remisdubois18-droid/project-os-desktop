@@ -25,6 +25,8 @@ import { TypesEditor } from './TypesEditor';
 import { DashboardEditor } from './DashboardEditor';
 import { PhasesEditor, ViewsEditor } from './ViewsPhasesEditor';
 import { WorkflowsEditor } from './WorkflowsEditor';
+import { studioInserts } from '../registry';
+import type { StudioInsertTarget } from '../types';
 import { STATUS_LABELS } from './labels';
 import { focusFirst } from './focus';
 import { fid, targetOf, type EditorTab } from './paths';
@@ -425,7 +427,9 @@ export function DraftEditor({
           </div>
         )}
         {tab === 'types' && <TypesEditor def={def} onChange={setDef} selected={typeIndex} onSelect={setTypeIndex} />}
+        {tab === 'types' && <StudioInserts target="types" def={def} setDef={setDef} />}
         {tab === 'workflows' && <WorkflowsEditor def={def} onChange={setDef} selected={workflowIndex} onSelect={setWorkflowIndex} />}
+        {tab === 'workflows' && <StudioInserts target="workflows" def={def} setDef={setDef} />}
         {tab === 'views' && <ViewsEditor def={def} onChange={setDef} />}
         {tab === 'dashboard' && <DashboardEditor def={def} onChange={setDef} />}
         {tab === 'phases' && <PhasesEditor def={def} onChange={setDef} />}
@@ -445,6 +449,22 @@ export function DraftEditor({
       {publishing && (
         <PublishDialog def={def} issues={issues} report={report} impact={impact} impactError={impactError} busy={busy} error={error} onCancel={() => setPublishing(false)} onConfirm={() => void publish()} />
       )}
+    </div>
+  );
+}
+
+/**
+ * Emplacements des modules dans le brouillon (écart EC-39 : « Insérer depuis un pack ») : chaque module rend un
+ * brouillon complet modifié, appliqué comme une modification ordinaire. Rien n'est affiché si aucun module n'en déclare.
+ */
+function StudioInserts({ target, def, setDef }: { target: StudioInsertTarget; def: MethodDefinition; setDef: (next: MethodDefinition) => void }) {
+  const inserts = studioInserts(target);
+  if (!inserts.length) return null;
+  return (
+    <div className="studio-inserts" data-testid={`studio-inserts-${target}`}>
+      {inserts.map((i) => (
+        <div key={i.key}>{i.render({ draft: def, apply: setDef })}</div>
+      ))}
     </div>
   );
 }

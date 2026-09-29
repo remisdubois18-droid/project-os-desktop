@@ -18,6 +18,7 @@ import { accessModule } from './access';
 import { providersModule } from './providers';
 import { syncModule } from './sync';
 import { recordingsModule } from './recordings';
+import { packsModule } from './packs';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -37,4 +38,5 @@ export const BACKEND_MODULES: BackendModule[] = [
   providersModule,
   syncModule,
   recordingsModule,
+  packsModule,
 ];
