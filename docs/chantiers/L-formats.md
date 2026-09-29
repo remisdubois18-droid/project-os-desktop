@@ -1179,3 +1179,9 @@ chevauchement trouvé », 148 fichiers (1 ignoré), **1 726 tests** (7 ignorés)
 **Limites** : la mesure de référence des bornes de temps suppose que la charge touche autant la référence que le travail
 mesuré ; conversion LibreOffice non vérifiable ici ; ouverture réelle dans les suites bureautiques : recette.
 **Questions** : L-7 (chez K) ; EC-51 (coordination).
+
+## Mission 3 — relance 3
+
+### 2026-09-29T16:11Z — LIV-20260929-1615-L reçu
+- **LIV-20260929-1615-L reçu** le 2026-09-29 à 16:11Z : relance 2 intégrée (levée) ; suites LL3-1 à LL3-7 ; L-7 fait par K.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `09e08ea`).
