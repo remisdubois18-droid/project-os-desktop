@@ -21,7 +21,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | J — connecteurs | `session_01TmewG1KrtoHLBsLMRLpV79` | `claude/chantier-j-connecteurs` | lancé le 2026-09-27 à 02:40:01Z (vague 6) |
 | K — collaboration | `session_01TsxmU9TyRUTBy3aQdZaDYk` | `claude/chantier-k-collaboration` | lancé le 2026-09-28 à 07:47:47Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0850-K, partielle), points 1 à 4 débloqués (LIV-20260929-1120-K) |
 | L — formats | `session_01WV9zLd5KwnconcqgEiE3gR` | `claude/chantier-l-formats` | lancé le 2026-09-28 à 07:47:59Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 intégrée le 2026-09-29 (`01a9ed1`, sous réserves), relance 1 |
-| M — fournisseurs | `session_015EgUvDUdQDKJrC8snxCeFb` | `claude/chantier-m-fournisseurs` | lancé le 2026-09-28 à 07:48:12Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0830-M), points 1 et 2 débloqués (LIV-20260929-0850-M), point 7 débloqué (LIV-20260929-1031-M) |
+| M — fournisseurs | `session_015EgUvDUdQDKJrC8snxCeFb` | `claude/chantier-m-fournisseurs` | lancé le 2026-09-28 à 07:48:12Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0830-M), points 1 et 2 débloqués (LIV-20260929-0850-M), point 7 débloqué (LIV-20260929-1031-M) ; évaluation Windows de la transcription locale (précision R-34, LIV-20260929-1205-M) |
 | N — extensions à code | `session_01PxEk2xhamsWWerisv9LeeM` | `claude/chantier-n-extensions-code` | lancé le 2026-09-28 à 07:48:24Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0830-N), point 4 débloqué (LIV-20260929-1135-N) |
 
 ## Registre
@@ -1072,3 +1072,10 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
 - Preuve : `trig_015Wxx82LnnY4mjn5on6FrCx`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T11:42:42.035649987Z`, `session_id = cse_01EH1Lst7xDfpzM5mu6YJLm1`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-1205-M — Précision R-34 : évaluation de la transcription locale sur un poste Windows représentatif
+- Expéditeur : coordination. Destinataire : `session_015EgUvDUdQDKJrC8snxCeFb`, branche `claude/chantier-m-fournisseurs`.
+- Objet : REP-20260929-1200-R-34 (modèle utilisable hors ligne sur un poste Windows bureautique courant sans GPU dédié ; aucun choix sur les seules mesures Linux) ; mission : licences et intégration de whisper.cpp et Vosk, protocole unique (même corpus, même méthode ; vrais enregistrements de réunions en français ; qualité, durée, mémoire maximale, charge du processeur, effet sur les applications bureautiques, taille de l'installateur, fonctionnement sans téléchargement ; 8 Go sans AVX-512), trousse de mesure Windows exécutée par le propriétaire (sessions Cloud Linux ; R-31 : enregistrements et textes gardés sur le poste), préliminaire Linux étiqueté, demande M-8, puis rapport avec recommandation argumentée ; aucune intégration avant le choix du propriétaire. Base : commit de ce suivi. Texte exact : `scratchpad/gen/m3/M_r34w.final.txt` de la session de coordination, reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : à consigner après le tir.
+- Résultat : à livrer.

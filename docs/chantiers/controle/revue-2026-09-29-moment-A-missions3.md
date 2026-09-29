@@ -142,6 +142,15 @@ Séparation des natures : **décision confirmée** (propriétaire) ; **choix tec
     Un modèle choisi par l'utilisateur peut s'ajouter, jamais remplacer le modèle livré.
   - Le choix réversible de la version 2 (« aucun modèle livré avec l'installateur dans cette mission ») est **remplacé**
     pour la cible ; pendant l'évaluation, M n'ajoute aucun modèle à l'installateur sans le choix du propriétaire.
+  - **Précision du propriétaire du 2026-09-29 vers 12:00Z** (REP-20260929-1200-R-34) : le modèle livré est
+    **utilisable hors ligne sur un poste Windows bureautique courant, sans GPU dédié** ; aucun choix sur les seules
+    mesures Linux ; l'évaluation est **complétée sur un poste Windows représentatif**, avec de **vrais enregistrements
+    de réunions en français**, même corpus et même méthode pour Canary et Parakeet (sherpa-onnx), whisper.cpp et Vosk
+    (si licences et intégration le permettent) : qualité, durée, mémoire maximale, charge du processeur, effet sur
+    l'usage simultané des applications bureautiques, taille de l'installateur, fonctionnement sans téléchargement ;
+    configuration **8 Go, sans AVX-512** notamment ; **résultats, limites et recommandation argumentée** présentés
+    avant l'intégration. Les sessions Cloud étant Linux, la mesure se fait sur un poste fourni ou désigné par le
+    propriétaire, avec une trousse de mesure préparée par M (enregistrements réels gardés sur ce poste, R-31).
 - **D3-8 — Packs autonomes (EC-39 ; A3-GP-1 à A3-GP-4)** : confiés au chantier **G** (Studio, session existante
   `session_01EH1Lst7xDfpzM5mu6YJLm1`, clos depuis le 2026-09-27), relancé par une mission 2 (P-7).
   - **Aucun fichier de la coordination n'est transféré** : un module neuf `packs` (contrat
@@ -500,5 +509,6 @@ P3-1 ou P3-8) ; le lancement des parties libres suit donc R-33 sans nouvelle pr�
 | 2026-09-29 | **Livraisons** à N (point 4 débloqué), M (réponse M-6, complément P31-15), L (mission 3 intégrée, relance 1) | LIV-20260929-1135-N, -M, -L (`ROUTINE_RUN_STATUS_SUCCEEDED` à 11:34Z) |
 | 2026-09-29 | **Relance 1 de la mission 2 de G intégrée** (moment C : fusion à blanc, `npm run verify` sur l'assemblage, revue « intégrable sous réserves ») ; demande 9 faite (`CATEGORY_LABELS` exporté) ; relance 2 (R1-G-1 à R1-G-6) | `revues/2026-09-29-moment-C-relance1-mission2-G.md` ; commit de ce suivi |
 | 2026-09-29 | **Livraison à G** (relance 2 de la mission 2) | LIV-20260929-1145-G (`ROUTINE_RUN_STATUS_SUCCEEDED` à 11:42:42Z) |
-| à venir | Choix du propriétaire sur le modèle de transcription (R-34 ; rapport de M transmis) et, s'il le souhaite, ouverture des hôtes demandés par M ; moments C des travaux de K (points 1 à 4), M (points 1, 2, 7), N (point 4), L (relance 1), G (relance 2) ; EC-51 (coordination) | — |
+| 2026-09-29 | **Précision R-34 du propriétaire** consignée (poste Windows bureautique courant, sans GPU dédié ; aucun choix sur les seules mesures Linux) ; **livraison à M** : évaluation Windows (trousse de mesure, protocole, corpus de réunions réelles, 8 Go sans AVX-512, recommandation argumentée) | REP-20260929-1200-R-34 ; commit de ce suivi ; LIV-20260929-1205-M |
+| à venir | Trousse de mesure Windows de M présentée au propriétaire, mesure sur son poste, puis rapport de M (résultats, limites, recommandation argumentée) et choix du propriétaire (R-34) ; s'il le souhaite, ouverture des hôtes demandés par M ; moments C des travaux de K (points 1 à 4), M (points 1, 2, 7), N (point 4), L (relance 1), G (relance 2) ; EC-51 (coordination) | — |
 

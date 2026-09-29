@@ -152,8 +152,14 @@ de transcription utilisable hors ligne, sans téléchargement après l'installat
 (mission 3 de M) et présentés au propriétaire avec, pour chacun : taille ajoutée à l'installateur, besoins en
 processeur et en mémoire, GPU éventuel, vitesse, qualité en français, fonctionnement sous Windows, licences du
 programme et du modèle ; aucun plafond de ressources n'est fixé à sa place ; le propriétaire choisit ; sans compromis
-acceptable, les options lui sont présentées avant tout changement de l'exigence. Le résumé ou l'extraction d'actions
-par une IA produisent des propositions (D-08).
+acceptable, les options lui sont présentées avant tout changement de l'exigence. **Précisé le 2026-09-29
+(REP-20260929-1200-R-34)** : le modèle livré est utilisable hors ligne sur un ordinateur Windows bureautique courant,
+sans GPU dédié ; le choix ne se fait pas sur les seules mesures Linux : l'évaluation est complétée sur un poste Windows
+représentatif (notamment 8 Go de mémoire, processeur sans AVX-512), avec de vrais enregistrements de réunions en
+français, même corpus et même méthode pour tous les candidats (qualité, durée, mémoire maximale, charge du processeur,
+effet sur les applications bureautiques utilisées en même temps, taille de l'installateur, fonctionnement sans
+téléchargement) ; résultats, limites et recommandation argumentée présentés avant l'intégration. Le résumé ou
+l'extraction d'actions par une IA produisent des propositions (D-08).
 
 ### 4.3 Assistants IA (R-19, R-27)
 
