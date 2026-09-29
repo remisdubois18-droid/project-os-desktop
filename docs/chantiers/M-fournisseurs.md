@@ -277,7 +277,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Historique des réponses : REP-20260928-1240-M-5
 
 ### M-6 — Mission 3 : précision d'accès de `recordings.setAutoRetention`, libellés du journal, décision du modèle local
-- Statut : en attente d'une réponse
+- Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
 - Posée par : chantier M — session session_015EgUvDUdQDKJrC8snxCeFb — branche claude/chantier-m-fournisseurs — commit c57e9b1 — 2026-09-29T11:30Z
@@ -287,8 +287,8 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Options : (a) points 1 à 3 (recommandé) ; (b) point 3 seul, les précisions suivant l'ordre de D2-10 révisée.
 - Bloqué : l'intégration du moteur local (attend le choix du propriétaire) ; rien d'autre.
 - Peut continuer : tout le reste de la mission 3 (points 1, 2 et 7 après leurs pré-câblages).
-- Réponse en vigueur : aucune
-- Historique des réponses : aucune
+- Réponse en vigueur : REP-20260929-1050-M-6
+- Historique des réponses : REP-20260929-1050-M-6
 
 ### M-7 — Mission 3, points 1, 2 et 7 : test `meetings.spec.ts`, précisions d'accès des captures, déclaration de réplication
 - Statut : en attente d'une réponse
@@ -1193,3 +1193,20 @@ parcours de M réussissent. `npm run licenses` → code 0 (aucune dépendance aj
   enregistrements non répliqués).
 
 **Questions** : M-6, M-7 (`en attente d'une réponse`).
+
+### 2026-09-29T13:45Z — réponse M-6 et complément au point 7
+- **LIV-20260929-1135-M reçu**. Fusion de `origin/claude/cool-curie-c6snmd` (`1637dce`). M-6 répondue
+  (REP-20260929-1050-M-6 : précision transmise à K, libellés du journal ajoutés, rapport R-34 présenté au propriétaire ;
+  choix du modèle et ouverture des hôtes à lui ; aucune intégration à l'installateur d'ici là).
+- Complément au point 7 (levée de P3-1/P3-2) : déjà satisfait par `e1ca0d6` — simulation **dans**
+  `runServiceOperation`, point de reprise par ligne, `FORBIDDEN` gardé, `configuredById` stocké avec la politique et
+  transmis à l'opération (tests `connectors-access.test.ts`). `session.outsideOperation` n'est pas utilisé par M.
+  Secrets : les contrats de M suivent la règle de nommage (`providers.setKey`, `connectors.setSecret` ; paramètres
+  `secret`, `consentToken`). P3-6 : l'assistant ne crée que des propositions de création et ne décide jamais une
+  proposition (rien à faire).
+- Correction : la simulation des écritures des connecteurs ne lit plus `session.writeAuthorizer` (port réservé,
+  `tests/unit/capture-declarations.test.ts`) ; elle tourne toujours quand une ligne écrit (sans refus en mode
+  individuel).
+- **Vérifié** (Linux, base `1637dce`) : `npm run verify` → code 1 : **1 656 tests réussis**, 7 ignorés ; e2e **66
+  réussis, 1 échoué** : `tests/e2e/meetings.spec.ts:53` (coordination), toujours la mention retirée par le panneau
+  (demande M-7, en attente). `npm run licenses` → code 0.

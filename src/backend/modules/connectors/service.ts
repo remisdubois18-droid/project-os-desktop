@@ -1346,11 +1346,11 @@ export class ConnectorService {
   /**
    * Simulation des écritures d'une synchronisation, au nom du compte de l'opération, dans une transaction annulée
    * (P31-15) : un point de reprise isole chaque ligne ; seuls les refus de la décision d'accès (`FORBIDDEN`) sont
-   * rendus (les autres erreurs restent celles de l'application). Sans décision installée (mode individuel), rien.
+   * rendus (les autres erreurs restent celles de l'application). Sans décision installée (mode individuel), aucun refus.
    */
   private refusals(conn: ConnectionRow, project: Project, type: ObjectTypeDef, rows: PlannedSheetRow[], account: WriteAccount): Map<string, string> {
     const out = new Map<string, string>();
-    if (!this.s.writeAuthorizer || !rows.some((r) => r.op) || this.s.db.inTransaction) return out;
+    if (!rows.some((r) => r.op) || this.s.db.inTransaction) return out;
     const syncId = newId();
     try {
       this.s.runServiceOperation({ kind: 'connector', operationId: syncId, ...account }, () =>
