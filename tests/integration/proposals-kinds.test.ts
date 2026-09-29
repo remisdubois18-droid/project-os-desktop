@@ -226,3 +226,60 @@ describe('revue du pré-câblage P3-6', () => {
     await expect(app.call('proposals.create', { projectId, ...src, kind: 'update', itemId: item.id, baseRev: item.rev, payload: { title: 'Y' } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 });
+
+describe('vérification de levée de P3-6 (LP36-1 à LP36-8)', () => {
+  const operation = { kind: 'extension' as const, operationId: 'exec-9', accountId: 'compte-camille', accountName: 'Camille', label: 'Extension « essai » 1.0.0' };
+
+  it('LP36-1 : aucune décision humaine dans une opération de service', async () => {
+    const s = app.requireSession();
+    const p = await app.call('proposals.create', { projectId, ...src, kind: 'update', itemId: item.id, baseRev: item.rev, payload: { title: 'X' } });
+    expect(() => s.runServiceOperation(operation, () => s.proposals.accept({ id: p.id }))).toThrow(/opération de service/);
+    expect(() => s.runServiceOperation(operation, () => s.proposals.reject({ id: p.id }))).toThrow(/opération de service/);
+    expect((await app.call('proposals.list', { projectId }))[0]!.status).toBe('pending');
+  });
+
+  it('LP36-2 et LP36-3 : politique refusée pour une transition à commentaire obligatoire et pour une autre source', async () => {
+    const s = app.requireSession();
+    const decision = await app.call('items.create', { projectId, typeKey: 'decision', title: 'Choisir', fields: { decideur: 'Camille', date_decision: '2026-09-29' } });
+    const taken = await app.call('items.transition', { id: decision.id, rev: decision.rev, to: 'prise' });
+    const reopen = await app.call('proposals.create', { projectId, ...src, kind: 'transition', itemId: decision.id, baseRev: taken.rev, to: 'a_instruire' });
+    for (const note of [undefined, 'Réouverture automatique']) {
+      expect(() => s.runServiceOperation(operation, () => s.proposals.applyByPolicy({ id: reopen.id, policyRef: 'Politique A', ...(note ? { note } : {}) }))).toThrow(/exige un commentaire/);
+    }
+    const fromMeeting = await app.call('proposals.create', { projectId, sourceKind: 'meeting', kind: 'update', itemId: item.id, baseRev: item.rev, payload: { title: 'Titre de réunion' } });
+    expect(() => s.runServiceOperation(operation, () => s.proposals.applyByPolicy({ id: fromMeeting.id, policyRef: 'Politique A' }))).toThrow(/source « meeting »/);
+    expect((await app.call('proposals.list', { projectId })).every((p) => p.status === 'pending')).toBe(true);
+  });
+
+  it('LP36-5 : opération « assistant » refusée ; état annulé terminal ; provenance d’une création par politique ; libellé borné', async () => {
+    const s = app.requireSession();
+    const created = await app.call('proposals.create', { projectId, ...src, targetTypeKey: 'action', payload: { title: 'Créée par politique' } });
+    const assistant = { kind: 'assistant' as const, operationId: 'run-1', accountId: 'c', accountName: 'Camille' };
+    expect(() => s.runServiceOperation(assistant, () => s.proposals.applyByPolicy({ id: created.id, policyRef: 'Politique A' }))).toThrow(/assistant/);
+    // Même source que l'opération : l'opération d'un assistant n'applique jamais rien (D-08).
+    const sameSource = await app.call('proposals.create', { projectId, sourceKind: 'assistant', targetTypeKey: 'action', payload: { title: 'Source assistant' } });
+    expect(() => s.runServiceOperation(assistant, () => s.proposals.applyByPolicy({ id: sameSource.id, policyRef: 'Politique A' }))).toThrow(/IA/);
+    const decision = await app.call('items.create', { projectId, typeKey: 'decision', title: 'Choisir' });
+    const toCancelled = await app.call('proposals.create', { projectId, ...src, kind: 'transition', itemId: decision.id, baseRev: decision.rev, to: 'abandonnee' });
+    expect(() => s.runServiceOperation(operation, () => s.proposals.applyByPolicy({ id: toCancelled.id, policyRef: 'Politique A', note: 'x' }))).toThrow(/état terminé/);
+    const r = s.runServiceOperation(operation, () => s.proposals.applyByPolicy({ id: created.id, policyRef: 'Politique A' }));
+    expect(r.item.origin).toMatchObject({ kind: 'proposal', validatedBy: 'Camille', policy: 'Politique A' });
+    const long = s.runServiceOperation({ ...operation, label: 'L'.repeat(600) }, () =>
+      s.proposals.create({ projectId, sourceKind: 'extension', targetTypeKey: 'action', payload: { title: 'Libellé long' } }),
+    );
+    expect(long.sourceLabel).toHaveLength(500);
+  });
+
+  it('LP36-8 : la décision d’une proposition transmet sa nature', async () => {
+    const s = app.requireSession();
+    const p = await app.call('proposals.create', { projectId, ...src, kind: 'update', itemId: item.id, baseRev: item.rev, payload: { title: 'Y' } });
+    const seen: ServiceWriteInput[] = [];
+    s.writeAuthorizer = (input) => {
+      seen.push(input);
+      return { allowed: true };
+    };
+    s.runServiceOperation(operation, () => s.proposals.applyByPolicy({ id: p.id, policyRef: 'Politique A' }));
+    s.writeAuthorizer = null;
+    expect(seen.find((i) => i.method === 'proposals.accept')!.target).toMatchObject({ proposalKind: 'update', objectId: item.id });
+  });
+});
