@@ -988,3 +988,10 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
 - Preuve : `trig_015KNtMzd8ypJ14nHRNTeP7D`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T08:26:28.809027067Z`, `session_id = cse_01EH1Lst7xDfpzM5mu6YJLm1`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-0840-L — P3-4 intégré : export des vues débloqué
+- Expéditeur : coordination. Destinataire : `session_01WV9zLd5KwnconcqgEiE3gR`, branche `claude/chantier-l-formats`.
+- Objet : pré-câblage P3-4 intégré (`f06c566` : table d'une vue `src/core/domain/view-table.ts`, `ListView` qui la consomme, point d'extension `FeatureModule.viewActions`) ; point 4 de la mission 3 débloqué (`documents.exportView`, action « Exporter » de L). Base : `7fc71f9`. Texte exact reproduit dans le déclencheur.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01DJyGe7DwRz4iUSHGw1dqre`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`, `fired_at = 2026-09-29T08:36:35.139891631Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
