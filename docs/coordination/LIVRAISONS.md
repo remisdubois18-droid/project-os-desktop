@@ -941,3 +941,12 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 - Preuve : `trig_018bTnP3V1MnN3FA44VULh42`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
   `fired_at = 2026-09-28T23:00:46.572791081Z`, `session_id = cse_01PxEk2xhamsWWerisv9LeeM`.
 - Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
+
+### LIV-20260929-0010-L — Mission 2 de L intégrée ; mission 2 achevée
+- Expéditeur : coordination. Destinataire : `session_01WV9zLd5KwnconcqgEiE3gR`, branche `claude/chantier-l-formats`.
+- Objet : relance 6 intégrée (fusion `da2e6d4`, revue `revues/2026-09-28-moment-C-mission2r6-L.md`) avec les textes L-6 ;
+  mission 2 achevée, clôture proposée au propriétaire ; M2R6-L-5 et M2R6-L-7 pour la prochaine mission. Base : `a215458`.
+- Mécanisme : déclencheur (`create_trigger`), tiré, vérifié (`get_trigger`), supprimé.
+- Preuve : `trig_01W8gngUEEpCPGWch5xeSAtm`, `last_run.status = ROUTINE_RUN_STATUS_SUCCEEDED`,
+  `fired_at = 2026-09-29T00:07:44.986942278Z`, `session_id = cse_01WV9zLd5KwnconcqgEiE3gR`.
+- Résultat : **livrée**. Accusé de réception : attendu dans la fiche.
