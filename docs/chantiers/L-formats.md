@@ -129,9 +129,11 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   vue pré-câblée (P3-4) ; ADR de la conversion facultative (PDF, binaires anciens).
 - **Limites et suites conservées** : formats restants de la matrice (binaires anciens par conversion, `.rtf`, `.xml`
   Word 2003, PDF, FMT-6 : dessin, formules, bases, messagerie, `.mpp`, diagrammes, notes, publication, import `.ics` et
-  `.vcf`) ; prévisualisation fidèle (texte seul aujourd'hui) ; refus d'une bombe de texte en environ 15 s ; budget de
-  nœuds qui compte aussi les parties binaires ; ouverture réelle dans Word, Excel, PowerPoint, Calc et Impress non
-  vérifiée (recette, EC-02).
+  `.vcf`) ; prévisualisation fidèle (texte seul aujourd'hui) ; ouverture réelle dans Word, Excel, PowerPoint, Calc et
+  Impress non vérifiée (recette, EC-02). Limites de la relance 6 reprises au point 1 (2026-09-29) : la bombe de texte
+  est désormais refusée par le plan du rendu en moins d'une seconde (au lieu d'environ 15 s) ; le budget de nœuds
+  compte toujours les parties binaires (mesuré : environ 2 000 nœuds par Mo de données aléatoires, soit environ
+  400 000 pour 200 Mo décompressés, sous le budget de 4 000 000 ; une partie fabriquée faite de `<` reste refusée).
 
 ### ADR de la mission 3 (propositions de L ; choix réversibles de la coordination au moment C)
 
