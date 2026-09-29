@@ -485,5 +485,7 @@ P3-1 ou P3-8) ; le lancement des parties libres suit donc R-33 sans nouvelle pr�
 | 2026-09-29 | Revue indépendante de l'ADR-N8 (`ui.panel`, demande N-6) : « ADR à corriger avant implémentation » (bloquants ADRN8-1 cycle de vie, ADRN8-2 compte et mode équipe) ; option B écartée, C refusée | `revues/2026-09-29-adr-N8-ui-panel.md` ; REP-20260929-0925-N-6 |
 | 2026-09-29 | P3-7 (panneaux de module dans l'écran d'un projet et à l'accueil de l'espace, contexte minimal) et politique de contenu construite (ADRN8-15) intégrés ; réponses N-6 et N-7 | commit de ce suivi ; `npm run verify` : 1 499 tests, 63 e2e |
 | 2026-09-29 | Réponse K-11 (choix de l'ADR-K6) ; P3-1 et P3-2 pré-câblés (contexte d'appel, crochet par transaction et fin d'appel, rejeu réservé à `sync`, identifiants imposés, déclarations ; décision des écritures de service réservée à `access`, import adapté) | REP-20260929-0945-K-11 ; commit de ce suivi ; revue indépendante en cours |
+| 2026-09-29 | P3-1 et P3-2 poussés ; revue indépendante lancée | `5ca4ee3` |
+| 2026-09-29 | **Mission 2 de G intégrée** (moment C : fusion à blanc, `npm run verify`, revue indépendante « intégrable sous réserves ») ; relance 1 (M2-G-1 à M2-G-11) | `66c9be8` ; `revues/2026-09-29-moment-C-mission2-G.md` |
 | à venir | Verdict de la revue de P3-1 et P3-2 puis livraison à K (points 1 à 4) et à M (point 7) ; P3-6 après l'ADR du point 4 de N | — |
 

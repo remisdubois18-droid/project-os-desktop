@@ -14,7 +14,7 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | D — documents | `session_01VDbuTkErgLeV7o2RYRo7GQ` | `claude/chantier-d-documents` | relances intégrées (`f1b790d`) ; clos pour cette vague |
 | E — risques et budget | `session_01SPjCdKvM9NuAHk4y9qwkM8` | `claude/chantier-e-risques-budget` | intégré le 2026-09-26 ; relance 2 (`9b3c804`) intégrée le 2026-09-27 (`e64cd5b`) ; clos |
 | F — portefeuille | `session_0174ajFbPeCozgKbKr8p3Zgm` | `claude/chantier-f-portefeuille` | intégré le 2026-09-26 ; relance (6 commits, `fb86179` → `27ee8a4`) intégrée le 2026-09-27 (`2715b19`, conflit résolu) ; clos |
-| G — Studio 2 | `session_01EH1Lst7xDfpzM5mu6YJLm1` | `claude/chantier-g-studio-2` | intégré (`89561c8`), clos |
+| G — Studio 2 | `session_01EH1Lst7xDfpzM5mu6YJLm1` | `claude/chantier-g-studio-2` | mission 1 intégrée (`89561c8`), close ; mission 2 (EC-39) intégrée `66c9be8` le 2026-09-29, relance 1 |
 | H — import | `session_01X5Y37pc8Cgf8nDRpad6wmc` | `claude/chantier-h-import` | intégré (jusqu'à `9ca0b14`) ; clos pour cette vague |
 | CTRL — contrôle des chevauchements | `session_01BSSctPtZnNSbC9rsWRW8X1` | `claude/youthful-brown-6f5hvz` | intégré (`11e8e3a`) ; clos ; registre et procédure adoptés par la coordination |
 | I — extensions | `session_01ANMFnwm1563gqy1ZdHoxgW` | `claude/chantier-i-extensions` | lancé le 2026-09-27 à 02:40:00Z (vague 6) |
