@@ -97,11 +97,13 @@ export function currentOperation(frame: CallFrame | undefined = currentCall()): 
 }
 
 /**
- * Exécute `fn` **hors de tout appel** (boucles, minuteries, traces qui n'appartiennent pas à l'opération en cours) : ses
- * écritures sont signalées `outside-call`, sous le compte actif du poste (revue P31-3, P31-4).
+ * Exécute `fn` **hors de l'opération en cours** (boucles, minuteries, traces qui n'appartiennent pas à l'opération) :
+ * ses écritures sont signalées `outside-call`, sous le compte actif du poste (revue P31-3, P31-4). Une **opération de
+ * service** en cours est gardée : ses écritures restent soumises à la décision d'accès (revue de levée LP31-2).
  */
 export function runOutsideCall<T>(fn: () => T): T {
-  return storage.exit(fn);
+  const service = storage.getStore()?.service ?? null;
+  return service ? storage.run({ method: '', depth: 0, operation: null, service, phase: 'handler' }, fn) : storage.exit(fn);
 }
 
 /** Exécute `fn` dans le contexte `frame` (propagé à travers les attentes). */
