@@ -25,6 +25,8 @@ export interface SimulatedAssistantOptions {
   transcript: string;
   /** Texte rendu par le modèle pour une requête (hors test de connexion). */
   reply: (userText: string) => string;
+  /** Panne (500) à partir de la N+1-ième requête d'assistant (hors test de connexion) ; `null` : jamais. */
+  failAfterReplies: number | null;
 }
 
 export interface RecordedRequest {
@@ -122,7 +124,8 @@ function userText(protocol: RecordedRequest['protocol'], body: string): string {
 }
 
 export async function startSimulatedAssistantServer(initial: Partial<SimulatedAssistantOptions> = {}): Promise<SimulatedAssistantServer> {
-  const opts: SimulatedAssistantOptions = { key: null, models: ['modele-simule-a', 'modele-simule-b'], mode: 'ok', delayMs: 0, echoKey: false, transcript: DEFAULT_TRANSCRIPT, reply: DEFAULT_REPLY, ...initial };
+  const opts: SimulatedAssistantOptions = { key: null, models: ['modele-simule-a', 'modele-simule-b'], mode: 'ok', delayMs: 0, echoKey: false, transcript: DEFAULT_TRANSCRIPT, reply: DEFAULT_REPLY, failAfterReplies: null, ...initial };
+  let replies = 0;
   const requests: RecordedRequest[] = [];
   const uploads: ReceivedUpload[] = [];
 
@@ -201,6 +204,7 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
     if (!known) return send(res, 404, { error: { message: `Modèle inconnu : ${model}` } });
 
     const text = userText(protocol, body);
+    if (!text.startsWith('Test de connexion') && opts.failAfterReplies !== null && ++replies > opts.failAfterReplies) return send(res, 500, { error: { message: 'Panne simulée.' } });
     const answer = text.startsWith('Test de connexion') ? 'OK' : opts.reply(text);
     if (opts.mode === 'invalid-json') {
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -223,7 +227,10 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
     base: { openai: `${url}/openai/v1`, anthropic: `${url}/anthropic`, gemini: `${url}/gemini`, azure: `${url}/azure` },
     requests,
     uploads,
-    set: (o) => Object.assign(opts, o),
+    set: (o) => {
+      if ('failAfterReplies' in o) replies = 0;
+      Object.assign(opts, o);
+    },
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections();

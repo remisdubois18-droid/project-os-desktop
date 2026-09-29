@@ -53,6 +53,7 @@ import {
   sheetText,
   configProblems,
   connectorTargets,
+  countRows,
   itemValue,
   planCalendar,
   planSheetSync,
@@ -183,7 +184,24 @@ interface ConnectionRow {
 }
 
 /** Politique enregistrée : choix, auteur, date, périmètre accordé (empreinte de la connexion). */
-type StoredPolicy = Extract<ConnectorPolicyInput, { mode: 'policy' }> & { configuredBy: string; configuredAt: string; scope: string };
+type StoredPolicy = Extract<ConnectorPolicyInput, { mode: 'policy' }> & {
+  configuredBy: string;
+  configuredAt: string;
+  scope: string;
+  /** Compte qui a configuré la politique : les écritures par politique se font en son nom (D3-3, point 7). */
+  configuredById?: string;
+};
+
+/** Compte au nom duquel une synchronisation écrit dans le projet (décision d'accès des écritures de service, D3-3). */
+interface WriteAccount {
+  accountId: string;
+  accountName: string;
+}
+
+const POLICY_WITHOUT_ACCOUNT = 'La politique a été enregistrée sans le compte qui l’a configurée : reconfirmez-la (ses écritures se font au nom de ce compte).';
+
+/** Annulation volontaire de la simulation des écritures (aucune trace). */
+class RollbackSimulation extends Error {}
 
 /** Fichier distant lu avant l'analyse, ou cause lisible d'une lecture impossible. */
 type Snapshot = RemoteSnapshot | { error: string };
@@ -385,7 +403,7 @@ export class ConnectorService {
       const r = this.row(p.id);
       requireRev(Number(r.rev), p.rev);
       if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée : elle ne se modifie plus.');
-      const stored: StoredPolicy | null = p.policy.mode === 'policy' ? { ...p.policy, configuredBy: this.s.actor.name, configuredAt: this.s.now(), scope: this.scopeOf(r) } : null;
+      const stored: StoredPolicy | null = p.policy.mode === 'policy' ? { ...p.policy, configuredBy: this.s.actor.name, configuredById: this.s.actor.id, configuredAt: this.s.now(), scope: this.scopeOf(r) } : null;
       this.s.db.run('UPDATE connector_connections SET policy = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', stored ? JSON.stringify(stored) : null, this.s.now(), this.s.actor.name, r.id);
       const what = stored
         ? `application par politique — ${[stored.toProject ? `report dans le projet${stored.createItems ? ' (créations comprises)' : ' (sans création)'}` : null, stored.toFile ? 'réécriture du fichier' : null].filter(Boolean).join(', ') || 'aucune écriture'} ; opérations sensibles toujours confirmées`
@@ -393,6 +411,21 @@ export class ConnectorService {
       this.s.record({ projectId: r.project_id, entityKind: CONNECTOR_ENTITY, entityId: r.id, action: 'policy_set', data: { ref: 'Connecteur', title: r.label, summary: `Politique d’écriture de « ${r.label} » : ${what}`, policy: stored } });
     });
     return this.get(p.id);
+  }
+
+  /** Compte de la politique (celui qui l'a configurée) ; `null` pour une politique enregistrée sans lui (à reconfirmer). */
+  private policyAccount(stored: StoredPolicy | null): WriteAccount | null {
+    return stored?.configuredById ? { accountId: stored.configuredById, accountName: stored.configuredBy } : null;
+  }
+
+  /** Compte d'une application : celui de la politique, ou celui qui confirme. */
+  private writeAccount(r: ConnectionRow, mode: 'confirmed' | 'policy'): WriteAccount {
+    if (mode === 'policy') {
+      const account = this.policyAccount(this.storedPolicy(r));
+      if (!account) throw new PosError('VALIDATION', POLICY_WITHOUT_ACCOUNT);
+      return account;
+    }
+    return { accountId: this.s.actor.id, accountName: this.s.actor.name };
   }
 
   /** Mode d'application et provenance de la politique appliquée (trace des réussites et des échecs, RC-04). */
@@ -424,7 +457,9 @@ export class ConnectorService {
     const r = this.row(id);
     const stored = this.storedPolicy(r);
     const snap = await this.snapshot(r);
-    const analysis = this.analyseFull(id, {}, snap).public;
+    const account = this.policyAccount(stored);
+    const analysis = this.analyseFull(id, {}, snap, account ?? undefined).public;
+    if (stored && !account) return { applied: false, reasons: [POLICY_WITHOUT_ACCOUNT], analysis, sync: null };
     const verdict = policyVerdict(analysis, stored ?? { mode: 'confirm' }, { network: r.transport === 'webdav', scopeCurrent: !!stored && stored.scope === this.scopeOf(r) });
     if (!verdict.allowed) return { applied: false, reasons: verdict.reasons, analysis, sync: null };
     const sync = await this.applyAny({ id, fingerprint: analysis.fingerprint }, 'policy');
@@ -791,8 +826,9 @@ export class ConnectorService {
 
   /* ------------------------------------------------------------------------------------ Analyse */
 
-  private analyseFull(id: string, choices: SyncChoices, snap?: Snapshot): Analysis {
+  private analyseFull(id: string, choices: SyncChoices, snap?: Snapshot, account?: WriteAccount): Analysis {
     const conn = this.row(id);
+    const writer = account ?? { accountId: this.s.actor.id, accountName: this.s.actor.name };
     const remote = conn.transport === 'webdav';
     if (remote && !snap) throw new PosError('INTERNAL', 'Connexion réseau : le fichier distant doit être lu avant l’analyse.');
     const snapError = snap && 'error' in snap ? snap.error : null;
@@ -849,6 +885,21 @@ export class ConnectorService {
       const allProblems = [...insideWorkspace, ...problems, ...plan.problems];
       const rows = allProblems.length ? [] : plan.rows;
       const warnings = [...plan.warnings];
+      // Décision d'accès des écritures (D3-3, P31-15) : la simulation des écritures du noyau, au nom du compte de
+      // l'opération, présente chaque refus sur sa ligne ; une ligne refusée n'est ni appliquée ni réécrite.
+      const refused = this.refusals(conn, project, type, rows, writer);
+      for (const row of rows) {
+        const why = refused.get(row.id);
+        if (!why) continue;
+        row.errors.push(`Écriture refusée pour le compte « ${writer.accountName} » : ${why}`);
+        row.status = 'error';
+        row.op = null;
+        row.fileOp = null;
+        row.linkOp = null;
+        row.decisionTaken = false;
+      }
+      const counts = refused.size ? countRows(rows) : plan.counts;
+      const decisionsTaken = refused.size ? rows.filter((r) => r.decisionTaken).length : plan.decisionsTaken;
       // Blocages dus au classeur (cellule calculée) : les lignes restent affichées, pour changer une décision (NOUVEAU-D-3).
       const fileProblems: string[] = [];
       let encodingNote: string | null = null;
@@ -900,8 +951,8 @@ export class ConnectorService {
           },
           rows: rows.map(publicRow),
           valueChoices: plan.valueChoices,
-          counts: allProblems.length ? EMPTY_COUNTS : plan.counts,
-          decisionsTaken: allProblems.length ? 0 : plan.decisionsTaken,
+          counts: allProblems.length ? EMPTY_COUNTS : counts,
+          decisionsTaken: allProblems.length ? 0 : decisionsTaken,
           problems: [...allProblems, ...fileProblems],
           warnings,
           // Un problème bloquant n'est jamais présenté comme « rien à synchroniser » (lignes vidées par le blocage).
@@ -1071,7 +1122,7 @@ export class ConnectorService {
   }
 
   private applyCore(p: ApplyParams, io: ApplyIo): ConnectorSyncDetail {
-    const a = this.analyseFull(p.id, p.choices ?? {}, io.snapshot);
+    const a = this.analyseFull(p.id, p.choices ?? {}, io.snapshot, this.writeAccount(this.row(p.id), io.mode));
     const pub = a.public;
     if (pub.problems.length) throw new PosError('VALIDATION', 'La synchronisation ne peut pas être appliquée.', pub.problems.map((message) => ({ message })));
     if (pub.fingerprint !== p.fingerprint) {
@@ -1093,8 +1144,10 @@ export class ConnectorService {
     const policyApplied = io.mode === 'policy' && stored ? { configuredBy: stored.configuredBy, configuredAt: stored.configuredAt } : null;
     let written: ReturnType<typeof writeExchange> | null = null;
     let remoteCopy: string | null = null;
+    const account = this.writeAccount(a.conn, io.mode);
     try {
-      this.s.tx(() => {
+      // Écritures au nom du compte de l'opération (D3-3) : un refus imprévu à l'analyse garde son code FORBIDDEN.
+      this.s.runServiceOperation({ kind: 'connector', operationId: syncId, ...account }, () => this.s.tx(() => {
         const rows = a.sheet ? this.applySheet(a, syncId) : this.applyCalendar(a, syncId);
         const counts = pub.counts;
         const pending = rows.reduce((n, r) => n + r.changes.filter((c) => c.direction === 'conflict' && (c.resolution === null || c.resolution === 'ignore')).length, 0);
@@ -1176,7 +1229,7 @@ export class ConnectorService {
           },
           correlationId: syncId,
         });
-      });
+      }));
     } catch (e) {
       if (e instanceof DryRun) throw e;
       if (io.deferFailure) throw new DeferredFailure(e, a, syncId, remoteCopy);
@@ -1212,43 +1265,16 @@ export class ConnectorService {
   /** Écritures d'une synchronisation de tableur par les services du noyau. Rend les lignes (objets créés compris). */
   private applySheet(a: Analysis, syncId: string): PlannedSheetRow[] {
     const { conn, sheet } = a;
-    const label = conn.label;
-    const fileName = fileNameOf(conn.file_path);
     const created = new Map<string, Item>();
     for (const row of sheet!.rows) {
-      const op = row.op;
-      if (!op) continue;
+      if (!row.op) continue;
       try {
-        if (op.kind === 'create') {
-          let item = this.s.items.create({
-            projectId: a.project.id,
-            typeKey: sheet!.type.key,
-            title: op.title,
-            fields: op.fields,
-            ...(op.phase !== undefined ? { phase: op.phase } : {}),
-            origin: { kind: 'connector', connectionId: conn.id, syncId, sourceLabel: `connexion « ${label} », ${op.sourceLabel}` },
-            correlationId: syncId,
-          });
-          for (const to of op.path) item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Synchronisation confirmée de « ${label} » : statut repris de « ${fileName} »`, correlationId: syncId });
-          created.set(row.id, item);
-        } else if (op.kind === 'update') {
-          let item = this.s.items.get(op.itemId);
-          if (op.title !== undefined || Object.keys(op.fields).length || op.phase !== undefined) {
-            item = this.s.items.update({
-              id: item.id,
-              rev: op.rev,
-              correlationId: syncId,
-              ...(op.title !== undefined ? { title: op.title } : {}),
-              ...(Object.keys(op.fields).length ? { fields: op.fields } : {}),
-              ...(op.phase !== undefined ? { phase: op.phase } : {}),
-            });
-          } else requireRev(item.rev, op.rev);
-          for (const to of op.path) item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Synchronisation confirmée de « ${label} » : statut repris de « ${fileName} »`, correlationId: syncId });
-        } else {
-          this.s.items.delete({ id: op.itemId, rev: op.rev, correlationId: syncId });
-        }
+        this.writeSheetRow(conn, a.project, sheet!.type, row, syncId, created);
       } catch (e) {
-        throw new PosError('CONFLICT', `${row.line ? `Ligne ${row.line}` : row.ref ?? row.title}${row.ref ? ` (${row.ref})` : ''} : ${errorMessages(e).join(' ; ')}. Rien n’a été modifié ; relancez l’analyse.`);
+        const where = `${row.line ? `Ligne ${row.line}` : row.ref ?? row.title}${row.ref ? ` (${row.ref})` : ''}`;
+        // Un refus de la décision d'accès garde son code (P31-15) : il n'est pas un conflit de données.
+        if (PosError.is(e) && e.code === 'FORBIDDEN') throw new PosError('FORBIDDEN', `${where} : ${errorMessages(e).join(' ; ')}. Rien n’a été modifié ; relancez l’analyse.`, e.details);
+        throw new PosError('CONFLICT', `${where} : ${errorMessages(e).join(' ; ')}. Rien n’a été modifié ; relancez l’analyse.`);
       }
     }
     // Dernier état synchronisé.
@@ -1280,6 +1306,75 @@ export class ConnectorService {
       }
     }
     return sheet!.rows;
+  }
+
+  /** Écritures du noyau d'une ligne (création, mise à jour, transitions, suppression). */
+  private writeSheetRow(conn: ConnectionRow, project: Project, type: ObjectTypeDef, row: PlannedSheetRow, syncId: string, created: Map<string, Item>): void {
+    const op = row.op!;
+    const label = conn.label;
+    const fileName = fileNameOf(conn.file_path);
+    if (op.kind === 'create') {
+      let item = this.s.items.create({
+        projectId: project.id,
+        typeKey: type.key,
+        title: op.title,
+        fields: op.fields,
+        ...(op.phase !== undefined ? { phase: op.phase } : {}),
+        origin: { kind: 'connector', connectionId: conn.id, syncId, sourceLabel: `connexion « ${label} », ${op.sourceLabel}` },
+        correlationId: syncId,
+      });
+      for (const to of op.path) item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Synchronisation confirmée de « ${label} » : statut repris de « ${fileName} »`, correlationId: syncId });
+      created.set(row.id, item);
+    } else if (op.kind === 'update') {
+      let item = this.s.items.get(op.itemId);
+      if (op.title !== undefined || Object.keys(op.fields).length || op.phase !== undefined) {
+        item = this.s.items.update({
+          id: item.id,
+          rev: op.rev,
+          correlationId: syncId,
+          ...(op.title !== undefined ? { title: op.title } : {}),
+          ...(Object.keys(op.fields).length ? { fields: op.fields } : {}),
+          ...(op.phase !== undefined ? { phase: op.phase } : {}),
+        });
+      } else requireRev(item.rev, op.rev);
+      for (const to of op.path) item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Synchronisation confirmée de « ${label} » : statut repris de « ${fileName} »`, correlationId: syncId });
+    } else {
+      this.s.items.delete({ id: op.itemId, rev: op.rev, correlationId: syncId });
+    }
+  }
+
+  /**
+   * Simulation des écritures d'une synchronisation, au nom du compte de l'opération, dans une transaction annulée
+   * (P31-15) : un point de reprise isole chaque ligne ; seuls les refus de la décision d'accès (`FORBIDDEN`) sont
+   * rendus (les autres erreurs restent celles de l'application). Sans décision installée (mode individuel), aucun refus.
+   */
+  private refusals(conn: ConnectionRow, project: Project, type: ObjectTypeDef, rows: PlannedSheetRow[], account: WriteAccount): Map<string, string> {
+    const out = new Map<string, string>();
+    if (!rows.some((r) => r.op) || this.s.db.inTransaction) return out;
+    const syncId = newId();
+    try {
+      this.s.runServiceOperation({ kind: 'connector', operationId: syncId, ...account }, () =>
+        this.s.tx(() => {
+          const created = new Map<string, Item>();
+          for (const row of rows) {
+            if (!row.op) continue;
+            this.s.db.exec('SAVEPOINT connector_row');
+            try {
+              this.writeSheetRow(conn, project, type, row, syncId, created);
+              this.s.db.exec('RELEASE connector_row');
+            } catch (e) {
+              this.s.db.exec('ROLLBACK TO connector_row');
+              this.s.db.exec('RELEASE connector_row');
+              if (PosError.is(e) && e.code === 'FORBIDDEN') out.set(row.id, errorMessages(e).join(' ; '));
+            }
+          }
+          throw new RollbackSimulation();
+        }),
+      );
+    } catch (e) {
+      if (!(e instanceof RollbackSimulation)) throw e;
+    }
+    return out;
   }
 
   /** Octets du tableur après application, `null` si le fichier ne change pas. */

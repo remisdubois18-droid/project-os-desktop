@@ -21,3 +21,4 @@
 .providers-excerpt { color: var(--text-2); font-style: italic; }
 .providers-details summary { cursor: pointer; }
 @media (max-width: 900px) { .providers-row { grid-template-columns: minmax(0, 1fr); } }
+.providers-panel-title { margin: 0; font-size: 1rem; }
