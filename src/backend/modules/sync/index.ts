@@ -4,14 +4,14 @@
  * Jeton du poste : coffre du poste `ctx.secrets` (clés `sync/<nom>`), lié à son adresse par `bindSecret`
  * (`src/core/providers/secret-binding.ts`, M) ; jamais dans l'espace. Client HTTP : `boundedFetch` (M).
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SyncApi } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { boundedFetch, TransportError } from '../../../core/providers/transport';
 import type { WorkspaceSession } from '../../workspace/session';
-import type { BackendModule, CapturePort, Handlers, ModuleContext } from '../types';
+import type { BackendModule, CapturePort, CaptureTransaction, Handlers, ModuleContext } from '../types';
 import type { Migration } from '../../db/migrations';
 import { checkPointEndpoint, HOSTING_PROFILES, plainLocalhostFetch, plainLocalhostTarget, SyncService } from './service';
 
@@ -82,6 +82,24 @@ export const syncMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'sync.0003_references',
+    description: 'Références lisibles attribuées par le point et écarts de références présentés (revue M3-K-1)',
+    up(db) {
+      db.exec(`
+        ALTER TABLE sync_authority_log ADD COLUMN refs TEXT;
+        CREATE TABLE sync_divergences (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          op_id TEXT NOT NULL,
+          entity_id TEXT NOT NULL,
+          local_ref TEXT,
+          point_ref TEXT NOT NULL,
+          detected_at TEXT NOT NULL,
+          UNIQUE (op_id, entity_id)
+        );
+      `);
+    },
+  },
 ];
 
 /**
@@ -91,6 +109,16 @@ export const syncMigrations: Migration[] = [
 const capturePorts = new WeakMap<object, CapturePort>();
 export function syncCapturePort(app: object): CapturePort | undefined {
   return capturePorts.get(app);
+}
+
+/**
+ * Journal de l'autorité écrit **dans la transaction du rejeu** (revue M3-K-2) : l'autorité du point installe ici la
+ * fonction appelée pour chaque transaction rejouée de son application (même responsable).
+ */
+const authorityJournals = new WeakMap<object, (tx: CaptureTransaction) => void>();
+export function setAuthorityJournal(app: object, fn: ((tx: CaptureTransaction) => void) | null): void {
+  if (fn) authorityJournals.set(app, fn);
+  else authorityJournals.delete(app);
 }
 
 /** Taille maximale d'une archive de l'état du point reçue par `sync.join`. */
@@ -103,7 +131,10 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
   capturePorts.set(ctx.app, ctx.capture);
   // Crochet de capture (contrat P3-1) : journal des opérations d'un poste inscrit ; sans effet sinon.
   ctx.capture.setHook({
-    onTransaction: (tx) => serviceOf(tx.session).journalTransaction(tx),
+    onTransaction: (tx) => {
+      if (tx.replayed) authorityJournals.get(ctx.app)?.(tx);
+      serviceOf(tx.session).journalTransaction(tx);
+    },
     onCallEnd: (end) => serviceOf(end.session).journalCallEnd(end),
   });
   return {
@@ -116,7 +147,7 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
     'sync.test': () => svc().test(),
     'sync.node': () => (ctx.app.currentSession ? svc().node() : { state: 'individual', node: null, since: null }),
     'sync.register': () => svc().register(),
-    'sync.syncNow': () => svc().syncNow(),
+    'sync.syncNow': (p) => svc().syncNow(p?.resend ?? []),
     'sync.journal': (p) => svc().journal(p?.limit),
     'sync.issueAccountToken': (p) => svc().issueAccountToken(p.accountId, p.bootstrapToken),
     'sync.revokeAccountToken': (p) => svc().revokeAccountToken(p.accountId, p.bootstrapToken),
@@ -133,6 +164,11 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
       if (res.status !== 200) throw new PosError(res.status === 401 || res.status === 403 ? 'FORBIDDEN' : 'VALIDATION', `Le point refuse de fournir son état (HTTP ${res.status}).`);
       const seq = Number(res.headers.get('x-pos-sync-seq'));
       if (!Number.isInteger(seq) || seq < 0) throw new PosError('VALIDATION', 'Réponse du point illisible : numéro d’ordre absent.');
+      // Revue M3-K-9 : le dossier cible est vérifié avant de fermer l'espace ouvert (une restauration impossible ne
+      // laisse pas la personne sans espace).
+      if (existsSync(p.directory) && readdirSync(p.directory).length > 0) {
+        throw new PosError('VALIDATION', 'Le dossier choisi pour l’espace rejoint existe déjà et n’est pas vide : choisissez un dossier nouveau ou vide.');
+      }
       const tmp = mkdtempSync(join(tmpdir(), 'pos-sync-join-'));
       try {
         const archive = join(tmp, 'etat-du-point.zip');
@@ -165,5 +201,5 @@ export const syncModule: BackendModule = {
    * Réplication (mission 3) : l'adresse du point est propre au poste (jamais captée ; `sync.*` sont des méthodes du
    * poste, D3-2).
    */
-  replication: { stationTables: ['sync_point', 'sync_ops', 'sync_received', 'sync_state', 'sync_authority_log'] },
+  replication: { stationTables: ['sync_point', 'sync_ops', 'sync_received', 'sync_state', 'sync_authority_log', 'sync_divergences'] },
 };
