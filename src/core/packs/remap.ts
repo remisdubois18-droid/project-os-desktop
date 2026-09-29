@@ -7,10 +7,9 @@
  * clé et de même nature (même type, options du pack toutes présentes, même type référencé), sinon **copie** sous une
  * clé nouvelle (`newField`, donc `uniqueFieldKey`). Rien d'existant n'est modifié.
  */
-import type { Condition, Expression, FieldDef, ObjectTypeDef, TransitionDef, WorkflowDef } from '../contracts/method';
+import { RESERVED_FIELD_KEYS, type Condition, type Expression, type FieldDef, type ObjectTypeDef, type TransitionDef, type WorkflowDef } from '../contracts/method';
 import { conditionFields } from '../domain/conditions';
 import { expressionFields } from '../domain/expressions';
-import { newField } from '../studio/editing';
 import { formulaInputs } from '../studio/expression-editing';
 
 /** Pseudo-champs des conditions, jamais remappés : titre et statut. */
@@ -137,19 +136,27 @@ export interface FieldPlan {
   skipped: { key: string; label: string; reason: string }[];
 }
 
-/** Copies précédentes d'un champ du pack dans le type : `clé`, puis `clé_2`, `clé_3`… (suffixes de `uniqueFieldKey`). */
-function previousCopy(existing: readonly FieldDef[], f: FieldDef): FieldDef | undefined {
-  const same = existing.find((x) => x.key === f.key);
-  if (same && sameNature(same, f)) return same;
-  const suffixed = new RegExp(`^${f.key}_\\d+$`);
-  return existing.find((x) => suffixed.test(x.key) && x.label === f.label && sameNature(x, f));
+/** Clé libre pour une copie : la clé du pack **telle quelle** si elle est libre, sinon `clé_2`, `clé_3`… (revue R1-G-3). */
+function freeKey(key: string, taken: ReadonlySet<string>): string {
+  const reserved = new Set<string>(RESERVED_FIELD_KEYS);
+  if (!taken.has(key) && !reserved.has(key)) return key;
+  for (let i = 2; ; i++) {
+    const candidate = `${key}_${i}`;
+    if (!taken.has(candidate) && !reserved.has(candidate)) return candidate;
+  }
 }
 
 /**
  * Plan d'insertion de champs du pack dans un type : réutilisation ou copie, puis réécriture des formules copiées.
- * Réutilisation : champ de même clé et de même nature, ou copie faite par une insertion précédente (même libellé,
- * clé suffixée) — une version suivante du pack retrouve donc les champs déjà copiés. Copie : la clé du pack est
- * **gardée si elle est libre** dans le type (`newField` sur la clé, donc `uniqueFieldKey`), suffixée sinon.
+ *
+ * Réutilisation (revue R1-G-1) : **un même champ cible n'est repris qu'une fois par plan**, par ordre de préférence,
+ * sur tous les champs du pack à la fois : (1) même clé et même libellé ; (2) copie faite par une insertion précédente
+ * (clé `clé_N`, même libellé) ; (3) même clé, libellé différent. Chaque fois : même nature (`sameNature`). Une version
+ * suivante du pack retrouve donc ses copies, et deux champs du pack n'aboutissent jamais au même champ.
+ * Copie : la clé du pack est **gardée telle quelle** si elle est libre (le motif des clés est déjà garanti par le
+ * format), suffixée `_N` sinon, hors clés réservées du noyau. `newField` / `uniqueFieldKey` ne servent plus ici : ils
+ * normalisent la clé à partir d'un libellé (troncature à 40 caractères, `__`, `_` final), ce qui empêchait de retrouver
+ * les copies (R1-G-3).
  * `typeKeys` : types de la méthode cible (un champ « référence » vers un type absent n'est pas inséré).
  */
 export function planFields(source: readonly FieldDef[], target: ObjectTypeDef | null, typeKeys: readonly string[]): FieldPlan {
@@ -158,22 +165,35 @@ export function planFields(source: readonly FieldDef[], target: ObjectTypeDef | 
   const skipped: FieldPlan['skipped'] = [];
   const pending: FieldDef[] = [];
   const existing = [...(target?.fields ?? [])];
-  for (const f of source) {
+  const candidates = source.filter((f) => {
     if (f.type === 'reference' && (!f.refType || !typeKeys.includes(f.refType))) {
       skipped.push({ key: f.key, label: f.label, reason: `le type référencé « ${f.refType ?? '?'} » n’existe pas dans cette méthode` });
-      continue;
+      return false;
     }
-    const found = previousCopy(existing, f);
-    if (found) {
-      map.set(f.key, found.key);
-      reused.push(f.key);
-      continue;
+    return true;
+  });
+  const takenTargets = new Set<string>();
+  const ranks: ((x: FieldDef, f: FieldDef) => boolean)[] = [
+    (x, f) => x.key === f.key && x.label === f.label,
+    (x, f) => new RegExp(`^${f.key}_\\d+$`).test(x.key) && x.label === f.label,
+    (x, f) => x.key === f.key,
+  ];
+  for (const rank of ranks) {
+    for (const f of candidates) {
+      if (map.has(f.key)) continue;
+      const found = existing.find((x) => !takenTargets.has(x.key) && rank(x, f) && sameNature(x, f));
+      if (found) {
+        map.set(f.key, found.key);
+        takenTargets.add(found.key);
+      }
     }
-    // Copie : clé du pack si libre, sinon suffixée (aide du Studio `newField`, qui s'appuie sur `uniqueFieldKey`).
-    const fresh = newField([...existing, ...pending], f.key, f.type);
-    const copy: FieldDef = { ...f, key: fresh.key };
-    map.set(f.key, fresh.key);
-    pending.push(copy);
+  }
+  for (const f of candidates) if (map.has(f.key)) reused.push(f.key);
+  for (const f of candidates) {
+    if (map.has(f.key)) continue;
+    const key = freeKey(f.key, new Set([...existing, ...pending].map((x) => x.key)));
+    map.set(f.key, key);
+    pending.push({ ...f, key });
   }
   const added = pending.map((f) => (f.formula ? { ...f, formula: remapExpression(f.formula, map) } : f));
   return { map, reused, added, skipped };

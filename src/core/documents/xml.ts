@@ -141,8 +141,47 @@ export function serializeXml(doc: XmlDocument): string {
 
 /* ------------------------------------------------------------------ Aides */
 
+/**
+ * Caractères interdits par XML 1.0 (relance 1 de la mission 3, M3-L-2, M3-L-3) : contrôles U+0000 à U+001F sauf
+ * tabulation, fin de ligne et retour chariot ; non-caractères U+FFFE et U+FFFF ; moitié isolée d'une paire de
+ * substitution. Un fichier écrit par le produit n'en contient jamais (sinon, XML mal formé : fichier refusé à
+ * l'ouverture).
+ */
+const XML10_FORBIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/**
+ * Texte d'une valeur écrite par un moteur de document, avant ses sauts de ligne : U+000B (saut de ligne manuel collé
+ * depuis Word) et U+000C (saut de page) deviennent une fin de ligne, que le moteur écrit comme le saut de ligne de son
+ * format (`w:br`, `text:line-break`, `a:br`) ; les autres caractères interdits sont retirés. Règle unique des moteurs
+ * DOCX, ODF (à plat compris, export ODS) et DrawingML.
+ */
+export function xmlLineText(text: string): string {
+  return text.replace(XML10_FORBIDDEN, (c) => (c === '\u000B' || c === '\u000C' ? '\n' : ''));
+}
+
+/**
+ * Échappement d'un texte ou d'une valeur d'attribut XML 1.0 : `&`, `<`, `>`, `"` ; tout caractère interdit est retiré
+ * (U+000B et U+000C deviennent une espace, là où aucun saut de ligne n'a de sens : attributs, textes sans mise en
+ * forme). Jamais un XML mal formé.
+ */
 export function escapeXml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return text
+    .replace(XML10_FORBIDDEN, (c) => (c === '\u000B' || c === '\u000C' ? ' ' : ''))
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/** Vrai si un texte XML contient un caractère interdit par XML 1.0, littéral ou par référence numérique (contrôle). */
+export function hasXml10ForbiddenChar(xml: string): boolean {
+  XML10_FORBIDDEN.lastIndex = 0;
+  if (XML10_FORBIDDEN.test(xml)) return true;
+  for (const m of xml.matchAll(/&#(x[0-9a-fA-F]+|\d+);/g)) {
+    const cp = m[1]!.startsWith('x') ? parseInt(m[1]!.slice(1), 16) : parseInt(m[1]!, 10);
+    if ((cp < 0x20 && cp !== 0x9 && cp !== 0xa && cp !== 0xd) || cp === 0xfffe || cp === 0xffff || (cp >= 0xd800 && cp <= 0xdfff) || cp > 0x10ffff) return true;
+  }
+  return false;
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
