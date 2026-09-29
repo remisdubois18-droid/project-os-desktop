@@ -30,8 +30,31 @@ def _liste(v):
     return [] if v is None else v if isinstance(v, list) else [v]
 
 
+def instructions_numpy() -> dict:
+    """Jeu d'instructions vu par numpy (cpuid et xgetbv, hors ligne) : recoupe la réponse de Windows (TW-8)."""
+    try:
+        from numpy._core._multiarray_umath import __cpu_features__ as f
+    except ImportError:
+        return {}
+    return {"avx": bool(f.get("AVX")), "avx2": bool(f.get("AVX2")), "avx512f": bool(f.get("AVX512F"))}
+
+
+def _recouper(proc: dict) -> dict:
+    n = instructions_numpy()
+    if not n:
+        proc["avx512f_retenu"] = None
+        return proc
+    proc["numpy"] = n
+    desaccord = [k for k in ("avx", "avx2", "avx512f") if k in proc and proc[k] is not None and proc[k] != n[k]]
+    proc["desaccord_windows_numpy"] = desaccord
+    proc["avx512f_retenu"] = n["avx512f"]  # cpuid fait foi ; un désaccord est signalé
+    return proc
+
+
 def decrire() -> dict:
-    return _windows() if WINDOWS else _linux()
+    d = _windows() if WINDOWS else _linux()
+    d["processeur"] = _recouper(d["processeur"])
+    return d
 
 
 def _windows() -> dict:
@@ -53,6 +76,9 @@ def _windows() -> dict:
             return None
 
     cv = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+    build = int(cle(cv, "CurrentBuildNumber") or 0)
+    # Contrôle intelligent des applications (Windows 11) : 0 désactivé, 1 activé, 2 évaluation (lecture seule, TW-6).
+    sac = cle(r"SYSTEM\CurrentControlSet\Control\CI\Policy", "VerifiedAndReputablePolicyState")
     installee = ctypes.c_ulonglong(0)
     ok_inst = k32.GetPhysicallyInstalledSystemMemory(ctypes.byref(installee))
     total, dispo = memoire_systeme()
@@ -75,7 +101,9 @@ def _windows() -> dict:
     p0 = _liste(proc)[0] if proc else {}
     return {
         "systeme": "Windows",
-        "windows": {"produit": cle(cv, "ProductName"), "version": cle(cv, "DisplayVersion"), "build": platform.version()},
+        # « ProductName » dit « Windows 10 » sous Windows 11 : la génération se déduit du numéro de build (TW-18).
+        "windows": {"generation": "11" if build >= 22000 else "10", "edition": cle(cv, "EditionID"), "version": cle(cv, "DisplayVersion"), "build": platform.version()},
+        "controle_intelligent_applications": {0: "désactivé", 1: "activé", 2: "évaluation"}.get(sac, "inconnu"),
         "processeur": {
             "nom": (cle(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString") or "").strip(),
             "coeurs": p0.get("NumberOfCores"),
@@ -91,7 +119,9 @@ def _windows() -> dict:
         "alimentation": {"secteur": {0: False, 1: True}.get(sps.ACLineStatus), "batterie_presente": None if sps.BatteryFlag == 255 else not sps.BatteryFlag & 128, "schema": schema},
         "antivirus": [a.get("displayName") for a in _liste(av)],
         "cartes_graphiques": [v.get("Name") for v in _liste(video)],
-        "machine": {"fabricant": (systeme or {}).get("Manufacturer"), "modele": (systeme or {}).get("Model"), "hyperviseur_present": (systeme or {}).get("HypervisorPresent")},
+        # « HypervisorPresent » est vrai aussi sur un poste physique où la sécurité par virtualisation est active : indice,
+        # pas preuve d'une machine virtuelle (TW-18) ; la réponse du propriétaire (configuration « 3 ») fait foi.
+        "machine": {"fabricant": (systeme or {}).get("Manufacturer"), "modele": (systeme or {}).get("Model"), "hyperviseur_present_indice": (systeme or {}).get("HypervisorPresent")},
     }
 
 

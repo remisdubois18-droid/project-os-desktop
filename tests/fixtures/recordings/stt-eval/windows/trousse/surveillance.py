@@ -15,7 +15,7 @@ import struct
 import subprocess
 import time
 
-from commun import WINDOWS
+from commun import WINDOWS, horloges
 
 INTERVALLE = 0.25
 BELOW_NORMAL_PRIORITY_CLASS = 0x00004000
@@ -69,6 +69,16 @@ if WINDOWS:
     for _f in (_iphlp.GetExtendedTcpTable, _iphlp.GetExtendedUdpTable):
         _f.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD), wintypes.BOOL, wintypes.ULONG, ctypes.c_int, wintypes.ULONG]
         _f.restype = wintypes.DWORD
+
+    _k32.GetSystemTimes.argtypes = [ctypes.POINTER(wintypes.FILETIME)] * 3
+    _k32.GetSystemTimes.restype = wintypes.BOOL
+
+    def temps_systeme() -> tuple[float, float]:
+        """(temps processeur occupé de tout le poste, temps total), en secondes cumulées sur tous les processeurs."""
+        idle, kern, user = (wintypes.FILETIME() for _ in range(3))
+        _k32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kern), ctypes.byref(user))
+        i, k, u = _ft(idle), _ft(kern), _ft(user)  # le temps noyau comprend le temps inactif
+        return k + u - i, k + u
 
     def memoire_systeme() -> tuple[int, int]:
         """(mémoire physique totale visible, disponible), en octets."""
@@ -135,6 +145,13 @@ else:  # Linux : essai de la trousse par M (valeurs étiquetées « Linux »)
                 v[k] = int(rest.split()[0]) * 1024
         return v["MemTotal"], v["MemAvailable"]
 
+    def temps_systeme() -> tuple[float, float]:
+        with open("/proc/stat", encoding="ascii") as f:
+            v = [int(x) for x in f.readline().split()[1:]]
+        hz = os.sysconf("SC_CLK_TCK")
+        total = sum(v[:8])
+        return (total - v[3] - v[4]) / hz, total / hz
+
     def _releve_linux(pid: int) -> dict | None:
         try:
             with open(f"/proc/{pid}/stat", encoding="ascii") as f:
@@ -178,10 +195,15 @@ def lancer(cmd: list[str], *, cwd=None, stdout=None, stderr=None, priorite_basse
     return subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=stdout or subprocess.DEVNULL, stderr=stderr or subprocess.DEVNULL, env=env, **kw)
 
 
-def surveiller(proc: subprocess.Popen) -> dict:
-    """Suit `proc` jusqu'à sa fin ; renvoie les mesures (octets, secondes, pourcentages de tout le processeur)."""
+def surveiller(proc: subprocess.Popen, echeance: float | None = None) -> dict:
+    """Suit `proc` jusqu'à sa fin (ou jusqu'à `echeance`, instant `time.time()` où il est arrêté) ; renvoie les mesures
+    (octets, secondes, pourcentages de tout le processeur), la charge de tout le poste pendant l'exécution (TW-9) et le
+    temps passé en veille ou suspendu (TW-1)."""
     ncpu = os.cpu_count() or 1
     t0 = time.perf_counter()
+    h0 = horloges()
+    s0 = temps_systeme()
+    arrete = False
     points: list[tuple[float, float]] = []
     cpu_max = 0.0
     pics = {"pic_travail": 0, "pic_engagee": 0}
@@ -214,9 +236,16 @@ def surveiller(proc: subprocess.Popen) -> dict:
         dispo_min = min(dispo_min, memoire_systeme()[1])
         if fini:
             break
+        if echeance is not None and time.time() >= echeance and not arrete:
+            proc.terminate()  # relevé manuel : durée demandée atteinte
+            arrete = True
         if not WINDOWS:
             time.sleep(INTERVALLE)
     duree = time.perf_counter() - t0
+    h1 = horloges()
+    s1 = temps_systeme()
+    veille = max(0.0, (h1[0] - h0[0]) - (h1[1] - h0[1]))
+    occupe_sys = (s1[0] - s0[0]) / max(s1[1] - s0[1], 1e-9) * 100
     if WINDOWS:
         ec = wintypes.DWORD()
         _k32.GetExitCodeProcess(int(proc._handle), ctypes.byref(ec))
@@ -238,7 +267,12 @@ def surveiller(proc: subprocess.Popen) -> dict:
         dt = points[i][0] - points[j][0]
         if dt >= 1.0:
             pointe = max(pointe, min(100.0, (points[i][1] - points[j][1]) / dt / ncpu * 100))
+    cpu_moyen = cpu_total / max(duree, 1e-9) / ncpu * 100
     return {
+        "arrete_a_l_echeance": arrete,
+        "veille_s": round(veille, 1),
+        "cpu_systeme_moyen_pct": round(occupe_sys, 1),
+        "cpu_autres_processus_moyen_pct": round(max(0.0, occupe_sys - cpu_moyen), 1),
         "code_sortie": code,
         "duree_s": round(duree, 3),
         "cpu_s": round(cpu_total, 3),
