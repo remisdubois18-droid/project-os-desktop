@@ -6,3 +6,5 @@ export * from './manifest';
 export * from './plan';
 export * from './permissions';
 export * from './signature';
+export * from './panel';
+export * from './sensitive';

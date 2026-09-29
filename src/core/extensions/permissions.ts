@@ -5,7 +5,8 @@
  *
  * Lot X2 : lecture de données (`data.read`). Lot X3, partie 1 (mission 2) : propositions de création (`data.write`,
  * D2-8), lecture d'un fichier choisi dans le dialogue du système (`files.choose`), hôtes réseau déclarés et accordés
- * (`network.hosts`). `ui.panel` et `schedule` restent « prévues, pas encore disponibles » ; toute autre est inconnue. Une permission n'est jamais accordée sans un accord
+ * (`network.hosts`). Lot X3, partie 2 (mission 3) : exécutions planifiées (`schedule`) et panneaux (`ui.panel`, ADR-N8 : portée espace
+ * ou projet, description rendue par l'application) ; toute autre est inconnue. Une permission n'est jamais accordée sans un accord
  * explicite enregistré (propriétaire de l'espace en attendant les comptes, R-29).
  */
 
@@ -32,9 +33,17 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
   },
   {
     id: 'data.write',
-    label: 'Proposer des créations',
+    label: 'Proposer des écritures',
     description:
-      'Proposer la création d’objets dans la portée choisie (espace, projet ou type d’objet) ; chaque proposition attend la validation d’une personne. Aucune modification, transition ni suppression.',
+      'Proposer, dans la portée choisie, la création d’objets (espace, projet ou type d’objet) et la modification ou le changement d’état d’objets existants (aussi un objet précis) ; chaque proposition attend la validation d’une personne. Aucune suppression.',
+    available: true,
+    scoped: true,
+  },
+  {
+    id: 'data.apply',
+    label: 'Appliquer sans confirmation',
+    description:
+      'Appliquer, dans la portée choisie, les propositions de l’extension sans confirmation ligne à ligne (politique de l’espace), sous le compte qui l’a lancée ; jamais une décision arrivant dans un état terminé ni une opération sensible, toujours confirmées par une personne. Exige aussi « Proposer des écritures ».',
     available: true,
     scoped: true,
   },
@@ -52,8 +61,22 @@ export const EXTENSION_PERMISSIONS: readonly ExtensionPermissionDef[] = [
     available: true,
     scoped: false,
   },
-  { id: 'ui.panel', label: 'Interface', description: 'Ajouter un panneau, une action de menu ou un encart.', available: false, scoped: false },
-  { id: 'schedule', label: 'Planification', description: 'S’exécuter périodiquement.', available: false, scoped: false },
+  {
+    id: 'ui.panel',
+    label: 'Panneaux',
+    description:
+      'Afficher un panneau dans l’accueil de l’espace ou dans l’écran d’un projet (selon la portée choisie : l’espace ou un projet), sur votre demande : texte, listes, tableaux et liens vers des objets que l’extension peut lire ; aucun autre élément d’interface.',
+    available: true,
+    scoped: true,
+  },
+  {
+    id: 'schedule',
+    label: 'Planification',
+    description:
+      'S’exécuter à intervalle régulier (au plus une fois tous les quarts d’heure), seulement pendant que l’application est ouverte et sous le compte qui a accordé la planification ; mêmes permissions et mêmes limites qu’une exécution lancée à la main.',
+    available: true,
+    scoped: false,
+  },
 ];
 
 export function permissionDef(id: string): ExtensionPermissionDef | undefined {
@@ -62,6 +85,7 @@ export function permissionDef(id: string): ExtensionPermissionDef | undefined {
 
 /** Capacités du courtier (appels permis au code d'une extension) et permission qui les ouvre. */
 export const BROKER_CAPABILITIES: Readonly<Record<string, string>> = {
+  'ui.render': 'ui.panel',
   'projects.get': 'data.read',
   'items.list': 'data.read',
   'items.get': 'data.read',
@@ -87,8 +111,9 @@ export function grantText(g: { scopeText: string; hosts: readonly { origin: stri
 export const EFFECT_CAPABILITIES: ReadonlySet<string> = new Set(['proposals.create', 'network.fetch']);
 
 /**
- * Écritures refusées à une extension, avec un message clair (D2-8) : seule la proposition de création existe ; une
- * proposition de modification demanderait d'abord un pré-câblage du noyau.
+ * Écritures directes refusées à une extension, avec un message clair (D2-8) : une extension écrit seulement par des
+ * propositions du noyau (création, modification, changement d'état ; P3-6), validées par une personne ou appliquées
+ * par une politique accordée (`data.apply`) ; jamais de suppression.
  */
 export const REFUSED_WRITE_CAPABILITIES: ReadonlySet<string> = new Set([
   'items.create',
@@ -108,7 +133,7 @@ export const REFUSED_WRITE_CAPABILITIES: ReadonlySet<string> = new Set([
 ]);
 
 export const REFUSED_WRITE_MESSAGE =
-  'Une extension ne peut que proposer la création d’un objet (proposals.create), validée ensuite par une personne : modification, transition et suppression sont refusées.';
+  'Une extension n’écrit que par des propositions (proposals.create : création, modification avec kind « update », changement d’état avec kind « transition »), validées par une personne ou appliquées par une politique accordée : écriture directe et suppression refusées.';
 
 /** Permissions sans portée de données : l'accord porte sur tout l'espace (`{ kind: 'workspace' }`). */
 export function isUnscopedPermission(id: string): boolean {
@@ -156,6 +181,11 @@ export const MAX_CONCURRENT_RUNS = 4;
 /** Fichier choisi : taille maximale lue, et choix au plus par exécution (chaque choix ouvre un dialogue). */
 export const CHOSEN_FILE_MAX_BYTES = 512 * 1024;
 export const CHOSEN_FILES_PER_RUN = 3;
+/** Planification (mission 3) : intervalle permis, en minutes (un quart d'heure à une semaine). */
+export const SCHEDULE_MIN_MINUTES = 15;
+export const SCHEDULE_MAX_MINUTES = 10_080;
+/** Période de vérification des échéances pendant que l'application est ouverte. */
+export const SCHEDULE_TICK_MS = 30_000;
 /**
  * Attente d'un choix de fichier (M2-N-4) : la durée maximale d'exécution est suspendue pendant que la personne choisit
  * (le calcul du code reste compté) ; le choix a sa propre limite, au-delà de laquelle il est abandonné.
@@ -185,3 +215,10 @@ export const NETWORK_TIMEOUT_MS = 8_000;
 
 /** Taille maximale du fichier de code d'une extension. */
 export const EXTENSION_CODE_MAX_BYTES = 1024 * 1024;
+
+/**
+ * Avertissement EC-53 (proposition de texte, choix réversible de la coordination sous D-08) : « Appliquer sans
+ * confirmation » pour une extension qui demande aussi le réseau.
+ */
+export const APPLY_NETWORK_WARNING =
+  'Cette extension demande aussi l’accès au réseau : si « Appliquer sans confirmation » lui est accordé, tout ce qu’elle reçoit du réseau, y compris la réponse d’un assistant (IA), pourra être appliqué sans confirmation d’une personne.';

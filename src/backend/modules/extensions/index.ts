@@ -11,6 +11,7 @@ import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { extensionsMigrations } from './migrations';
 import { NO_HOST_STATUS, extensionHostFor } from './host-port';
 import { ExtensionService, closeStaleRuns } from './service';
+import { attachExtensionScheduler } from './scheduler';
 
 const service = (ctx: ModuleContext) => {
   const s = ctx.requireSession();
@@ -23,7 +24,10 @@ export const extensionsModule: BackendModule = {
   onSessionOpen: (session) => {
     closeStaleRuns(session);
   },
-  createHandlers: (ctx): Handlers<keyof ExtensionsApi & string> => ({
+  createHandlers: (ctx): Handlers<keyof ExtensionsApi & string> => {
+    // Exécutions planifiées (mission 3) : échéances vérifiées pendant que l'application est ouverte.
+    attachExtensionScheduler(ctx.app);
+    return {
     'extensions.inspect': (p) => service(ctx).inspect(p.path),
     'extensions.install': (p) => service(ctx).install(p),
     'extensions.list': (p) => service(ctx).list(p?.includeUninstalled ?? true),
@@ -42,7 +46,10 @@ export const extensionsModule: BackendModule = {
     'extensions.setPolicy': (p) => service(ctx).setPolicy(p),
     // Sans espace ouvert, l'état de l'isolation reste consultable.
     'extensions.isolation': () => ctx.app.currentSession ? service(ctx).isolation() : isolationWithoutSession(ctx),
-  }),
+    'extensions.panels': (p) => service(ctx).panels(p.placement, p.projectId ?? null),
+    'extensions.panelAction': (p) => service(ctx).panelAction(p),
+    };
+  },
 };
 
 function isolationWithoutSession(ctx: ModuleContext) {

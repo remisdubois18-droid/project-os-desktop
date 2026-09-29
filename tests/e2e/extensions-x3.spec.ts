@@ -53,11 +53,11 @@ test('lot X3 : accord des propositions, du fichier choisi et des hôtes ; plafon
   const consent = dialog.getByLabel('Accord des permissions');
   const install = dialog.getByRole('button', { name: 'Installer l’extension' });
 
-  // Propositions de création : portée à choisir, jamais un objet existant.
-  await consent.getByLabel(/Accorder « Proposer des créations »/).check();
+  // Propositions d'écriture : portée à choisir (un objet possible depuis P3-6 : modification ou changement d'état).
+  await consent.getByLabel(/Accorder « Proposer des écritures »/).check();
   await expect(install).toBeDisabled();
   const kind = consent.locator('#consent-data\\.write-kind');
-  await expect(kind.locator('option[value="object"]')).toHaveCount(0);
+  await expect(kind.locator('option[value="object"]')).toHaveCount(1);
   await kind.selectOption({ label: 'Un projet (fiche et objets)' });
   await consent.locator('#consent-data\\.write-project').selectOption({ label: 'Projet de démonstration' });
   // Fichier choisi : aucune portée.

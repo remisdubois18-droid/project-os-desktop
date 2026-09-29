@@ -45,6 +45,11 @@ const grantInputSchema = z.strictObject({
     .min(1)
     .max(20)
     .optional(),
+  /**
+   * `schedule` (mission 3) : intervalle des exécutions planifiées, en minutes, borné (`SCHEDULE_MIN_MINUTES` à
+   * `SCHEDULE_MAX_MINUTES`). Exécutions seulement pendant que l'application est ouverte, sous le compte qui a accordé.
+   */
+  schedule: z.strictObject({ everyMinutes: z.number().int().min(15).max(10_080) }).optional(),
 });
 
 /** Nature d'une contribution de contenu (v1). Toute autre nature est refusée à l'inspection. */
@@ -106,6 +111,11 @@ export interface ExtensionManifest {
   execution?: ExtensionExecution;
   /** Hôtes réseau joints (permission `network.hosts`, mission 2) : origines HTTPS normalisées. */
   network?: ExtensionNetwork;
+  /**
+   * L'extension relaie la sortie d'un assistant (IA) : déclaré par l'éditeur (EC-53, choix réversible de la coordination
+   * sous D-08 ; champ additif). Une telle extension n'obtient jamais « Appliquer sans confirmation » (`data.apply`).
+   */
+  relaysAiOutput?: true;
 }
 
 /** Origine accordée (`network.hosts`) : `local` = accès au réseau local accordé explicitement (M2-N-1). */
@@ -162,6 +172,8 @@ export interface ExtensionGrant {
   scopeText: string;
   /** `network.hosts` : origines accordées, chacune avec l'accès local accordé ou non ; `null` pour les autres permissions. */
   hosts: ExtensionGrantHost[] | null;
+  /** `schedule` : intervalle et prochaine échéance (heure du poste) ; `null` pour les autres permissions. */
+  schedule: { everyMinutes: number; nextDueAt: Timestamp | null } | null;
   /** Version de l'extension au moment de l'accord. */
   version: string;
   grantedAt: Timestamp;
@@ -218,6 +230,11 @@ export interface ExtensionRunRecord {
   version: string;
   startedAt: Timestamp;
   startedBy: string;
+  /**
+   * Lancement : par une personne (`manual`), par la planification accordée (`schedule`) ou depuis un panneau
+   * (`panel` : « Afficher », « Actualiser » ou une action) (mission 3).
+   */
+  trigger: 'manual' | 'schedule' | 'panel';
   endedAt: Timestamp | null;
   outcome: ExtensionRunOutcome;
   message: string;
@@ -440,6 +457,23 @@ export const extensionsParams = {
   }),
   /** Disponibilité de l'environnement isolé sur ce poste (sans rien exécuter). */
   'extensions.isolation': z.strictObject({}).optional(),
+  /**
+   * Panneaux d'extension d'un emplacement (`ui.panel`, mission 3, ADR-N8), pour le compte actif seulement ; chaque
+   * description est revérifiée à la lecture (accords, plafond, politique, version, compte, liens).
+   */
+  'extensions.panels': z.strictObject({ placement: z.enum(['project', 'workspace']), projectId: entityIdSchema.nullable().optional() }),
+  /**
+   * Action d'une personne sur un panneau : « Afficher » ou « Actualiser » (`action` absente) ou clic d'une action
+   * déclarée, sur l'instance affichée (`instanceId`) ; lance une exécution isolée (`trigger: 'panel'`).
+   */
+  'extensions.panelAction': z.strictObject({
+    id: extensionIdSchema,
+    placement: z.enum(['project', 'workspace']),
+    projectId: entityIdSchema.nullable().optional(),
+    instanceId: z.string().min(1).max(64).nullable().optional(),
+    action: z.string().min(1).max(40).nullable().optional(),
+    values: z.record(z.string().max(64), z.string().max(2000)).optional(),
+  }),
 } as const;
 
 export interface ExtensionsResults {
@@ -461,6 +495,36 @@ export interface ExtensionsResults {
   'extensions.policy': ExtensionPolicy;
   'extensions.setPolicy': ExtensionPolicy;
   'extensions.isolation': IsolationStatus;
+  'extensions.panels': ExtensionPanelView[];
+  'extensions.panelAction': { run: ExtensionRunRecord; panel: ExtensionPanelView | null };
+}
+
+/** Emplacement d'un panneau d'extension (points d'extension P3-7). */
+export type ExtensionPanelPlacement = 'project' | 'workspace';
+
+/**
+ * Panneau d'une extension pour le compte actif (ADR-N8) : cadre rendu par l'application (nom, identifiant, éditeur
+ * vérifié ou non), description publiée par la dernière exécution terminée lancée depuis ce panneau par ce compte.
+ */
+export interface ExtensionPanelView {
+  extensionId: string;
+  name: string;
+  version: string;
+  /** Éditeur vérifié par la signature, sinon `null` (« non vérifiée »). */
+  verifiedPublisher: string | null;
+  placement: ExtensionPanelPlacement;
+  projectId: string | null;
+  /** Une exécution de l'extension est en cours : actions désactivées. */
+  running: boolean;
+  /** Instance affichée (à renvoyer avec une action) ; `null` si rien n'est publié. */
+  instanceId: string | null;
+  /** Description validée (schéma fermé de `src/core/extensions/panel.ts`), ou `null`. */
+  description: unknown | null;
+  publishedAt: Timestamp | null;
+  /** Issue de la dernière exécution lancée depuis ce panneau si elle n'a rien publié. */
+  lastIssue: { outcome: ExtensionRunOutcome; message: string } | null;
+  /** Origines réseau accordées à l'extension (annonce des champs « remis à l'extension »). */
+  networkOrigins: string[];
 }
 
 export type ExtensionsApi = ModuleApi<typeof extensionsParams, ExtensionsResults>;
