@@ -99,4 +99,34 @@ export const recordingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'recordings.0002_captures',
+    description: 'Enregistrements : captures du micro (état, fichier partiel écrit en flux, durée active, enregistrement produit)',
+    up(db) {
+      db.exec(`
+        -- Capture du micro (mission 3, point 1) : une ligne par capture ; le fichier partiel est écrit en flux sous
+        -- files/recordings/<réunion>/ et publié à l'arrêt ; une capture restée ouverte à la fermeture est « interrompue ».
+        CREATE TABLE recording_captures (
+          id TEXT PRIMARY KEY,
+          meeting_id TEXT NOT NULL,
+          project_id TEXT NOT NULL REFERENCES projects(id),
+          consent_id TEXT NOT NULL REFERENCES recording_consents(id),
+          file_path TEXT NOT NULL,
+          mime_type TEXT NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('active', 'paused', 'finished', 'aborted', 'interrupted', 'discarded', 'recovered')),
+          bytes INTEGER NOT NULL DEFAULT 0,
+          chunks INTEGER NOT NULL DEFAULT 0,
+          last_seq INTEGER NOT NULL DEFAULT -1,
+          active_ms INTEGER NOT NULL DEFAULT 0,
+          active_since TEXT,
+          started_at TEXT NOT NULL,
+          started_by TEXT NOT NULL,
+          ended_at TEXT,
+          recording_id TEXT REFERENCES recordings(id),
+          note TEXT
+        );
+        CREATE INDEX recording_captures_meeting ON recording_captures (meeting_id, started_at);
+      `);
+    },
+  },
 ];
