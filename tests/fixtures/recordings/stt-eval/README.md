@@ -22,5 +22,9 @@ python3 -m venv venv && ./venv/bin/pip install sherpa-onnx==1.13.8 numpy soundfi
 ./venv/bin/python score.py runs
 ```
 
+**Mesure sous Windows** (précision R-34 du 2026-09-29) : trousse `windows/` (mode d'emploi `windows/LISEZMOI.md`),
+qui réutilise `build_corpus.py`, les fonctions de `run_model.py` (construction, décodage, découpage `vad_segments`) et
+la normalisation de `score.py`. Les mesures Linux ci-dessus restent une première mesure.
+
 Outils de mesure seulement : sherpa-onnx (Apache-2.0), numpy (BSD-3-Clause), soundfile (BSD-3-Clause), installés hors
 du dépôt ; aucune dépendance du produit.

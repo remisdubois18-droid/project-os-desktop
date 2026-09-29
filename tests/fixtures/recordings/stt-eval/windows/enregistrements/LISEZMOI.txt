@@ -1,0 +1,3 @@
+Déposez ici vos enregistrements de réunion (WAV, FLAC, OGG ou MP3) et, pour chacun, sa transcription de référence
+en texte UTF-8 portant le même nom (exemple : reunion-a.wav et reunion-a.txt). Consignes : CONSIGNES-TRANSCRIPTION.md.
+Ce dossier n'est jamais versionné ni envoyé : rien n'en sort.
