@@ -10,8 +10,8 @@
  * - Conservation : deux règles séparées, sans durée par défaut ; aperçu, application explicite, trace.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { closeSync, existsSync, openSync, readSync, rmSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { closeSync, existsSync, openSync, readSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { extname, isAbsolute, join, relative } from 'node:path';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { AssistantRunResult } from '../../../core/contracts/api/providers';
 import {
@@ -39,7 +39,7 @@ import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcri
 import { AUDIO_SIGNATURE_BYTES, audioSignatureProblem, audioStoredName } from '../../../core/recordings/audio';
 import { RECORDING_NOTES, RETENTION_LABELS, retentionCandidates, retentionRuleProblems } from '../../../core/recordings/retention';
 import { copyFileAtomic } from '../../util/files';
-import { checksumOf, sha256 } from '../../util/hash';
+import { checksumOf, sha256, sha256File } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -141,6 +141,9 @@ const SEND_CAUSES = new Set([
   'audio supprimé (conservation)',
   'accord d’envoi non valable',
   'fichier audio introuvable',
+  'fichier audio hors du dossier',
+  'audio trop grand',
+  'fichier audio modifié',
 ]);
 const GENERIC_SEND_CAUSE = 'échec de l’envoi ou du moteur';
 
@@ -441,8 +444,9 @@ export class RecordingService {
    */
   private withdrawnSince(meetingId: string, markerId: string): SendStop | null {
     // Repère inconnu ou pris dans une autre réunion : refus, jamais « permis » (M2R3-M-1).
-    const marker = this.s.db.get<{ meeting_id: string }>('SELECT meeting_id FROM recording_consents WHERE id = ?', markerId);
-    if (!marker || marker.meeting_id !== meetingId) return { cause: 'repère de l’envoi introuvable', message: 'Repère de l’envoi introuvable pour cette réunion : envoi arrêté.' };
+    // Le repère doit être un accord (d'enregistrement ou d'envoi) « accordé » de cette réunion (M2R3-M-1, M2R4-M-3).
+    const marker = this.s.db.get<{ meeting_id: string; decision: string }>('SELECT meeting_id, decision FROM recording_consents WHERE id = ?', markerId);
+    if (!marker || marker.meeting_id !== meetingId || marker.decision !== 'granted') return { cause: 'repère de l’envoi introuvable', message: 'Repère de l’envoi introuvable pour cette réunion.' };
     const w = this.s.db.get<ConsentRow>(
       `SELECT * FROM recording_consents WHERE meeting_id = ? AND kind = 'recording' AND decision <> 'granted'
          AND rowid > (SELECT rowid FROM recording_consents WHERE id = ?) ORDER BY rowid LIMIT 1`,
@@ -461,7 +465,7 @@ export class RecordingService {
     const t = this.transcriptRow(p.transcriptId);
     // Transcription supprimée par la conservation pendant l'envoi : arrêt (M2R2-M-3).
     const stop = t.deleted_at
-      ? { cause: 'transcription supprimée (conservation)', message: `La transcription a été supprimée (conservation) le ${t.deleted_at.slice(0, 16).replace('T', ' ')} pendant l’envoi : envoi arrêté.` }
+      ? { cause: 'transcription supprimée (conservation)', message: `La transcription a été supprimée (conservation) le ${t.deleted_at.slice(0, 16).replace('T', ' ')} pendant l’envoi.` }
       : (this.sendRefusal(t.meeting_id) ?? this.withdrawnSince(t.meeting_id, p.consentId));
     return { allowed: !stop, reason: stop?.message ?? null };
   }
@@ -735,31 +739,51 @@ export class RecordingService {
   }
 
   /** Remise de l'audio contre le jeton d'un accord d'envoi (appelée par `providers.transcribe`) : une seule fois. */
-  redeemSendConsent(p: { recordingId: string; configId: string; consentToken: string }): RedeemedSend {
+  async redeemSendConsent(p: { recordingId: string; configId: string; consentToken: string }): Promise<RedeemedSend> {
+    // Refus commun d'un jeton non valable : un jeton qui ne vaut pas pour ce compte n'apprend rien de plus (M2R5-M-3).
     const refused = () =>
-      new PosError('VALIDATION', 'Aucun accord d’envoi tracé et valable pour cet enregistrement, ce moteur et ce compte : rien n’est envoyé. L’envoi se demande depuis la section « Enregistrements », après l’aperçu et votre accord.', {
-        cause: 'accord d’envoi non valable',
-      });
-    const c = this.s.db.get<ConsentRow>(
-      "SELECT * FROM recording_consents WHERE kind = 'external_send' AND decision = 'granted' AND recording_id = ? AND config_id = ? AND token_sha256 = ?",
-      p.recordingId,
-      p.configId,
-      tokenHash(p.consentToken, this.s.actor.id),
-    );
-    if (!c || c.used_at || !c.expires_at || new Date(c.expires_at).getTime() < new Date(this.s.now()).getTime()) throw refused();
-    const r = this.row(p.recordingId);
-    // Audio supprimé entre l'émission du jeton et sa remise : cause exacte, comme la trace (M2R4-M-1).
-    if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio a été supprimé (conservation) le ${r.audio_deleted_at.slice(0, 16).replace('T', ' ')} : rien n’est envoyé.`, { cause: 'audio supprimé (conservation)' });
-    this.requireRecordingConsent(r.meeting_id);
-    // Jeton émis avant un retrait : caduc, même si l'accord a été redonné depuis (M2R1-M-6, M2R2-M-2).
-    const since = this.withdrawnSince(r.meeting_id, c.id);
-    if (since) throw new PosError('VALIDATION', since.message, { cause: since.cause });
+      new PosError(
+        'VALIDATION',
+        'Aucun accord d’envoi valable pour cet enregistrement et ce moteur (accord absent, déjà utilisé, expiré ou émis par un autre compte) : rien n’est envoyé. L’envoi se demande depuis la section « Enregistrements », après l’aperçu et votre accord.',
+        { cause: 'accord d’envoi non valable' },
+      );
+    const tokenSha = tokenHash(p.consentToken, this.s.actor.id);
+    // Contrôles synchrones, refaits après la lecture du fichier (l'état a pu changer pendant ce temps).
+    const check = () => {
+      const c = this.s.db.get<ConsentRow>(
+        "SELECT * FROM recording_consents WHERE kind = 'external_send' AND decision = 'granted' AND recording_id = ? AND config_id = ? AND token_sha256 = ?",
+        p.recordingId,
+        p.configId,
+        tokenSha,
+      );
+      if (!c || c.used_at || !c.expires_at || new Date(c.expires_at).getTime() < new Date(this.s.now()).getTime()) throw refused();
+      const r = this.row(p.recordingId);
+      // Audio supprimé entre l'émission du jeton et sa remise : cause exacte, comme la trace (M2R4-M-1).
+      if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio a été supprimé (conservation) le ${r.audio_deleted_at.slice(0, 16).replace('T', ' ')} : rien n’est envoyé.`, { cause: 'audio supprimé (conservation)' });
+      this.requireRecordingConsent(r.meeting_id);
+      // Jeton émis avant un retrait : caduc, même si l'accord a été redonné depuis (M2R1-M-6, M2R2-M-2).
+      const since = this.withdrawnSince(r.meeting_id, c.id);
+      if (since) throw new PosError('VALIDATION', since.message, { cause: since.cause });
+      return { c, r };
+    };
+    const { r } = check();
     const abs = join(this.s.info.directory, r.file_path);
     if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace : rien n’est envoyé.', { cause: 'fichier audio introuvable' });
-    this.s.tx(() => {
-      this.s.db.run('UPDATE recording_consents SET used_at = ? WHERE id = ? AND used_at IS NULL', this.s.now(), c.id);
-    });
-    return { recordingId: r.id, audioPath: abs, fileName: r.file_name, mimeType: r.mime_type, sizeBytes: Number(r.size), sha256: r.sha256, language: c.language };
+    // Fichier remis contrôlé ici, avant de consommer le jeton (M2R6-M-3) : dans le dossier des enregistrements, taille
+    // d'envoi, contenu inchangé depuis l'import. `providers.transcribe` refait ces contrôles (défense en profondeur).
+    const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
+    const real = realpathSync(abs);
+    const rel = relative(root, real);
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Audio hors du dossier des enregistrements de l’espace : refusé.', { cause: 'fichier audio hors du dossier' });
+    if (statSync(real).size > TRANSCRIPTION_MAX_UPLOAD_BYTES) {
+      throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : rien n’a été envoyé.`, { cause: 'audio trop grand' });
+    }
+    if ((await sha256File(real)) !== r.sha256) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : rien n’a été envoyé.', { cause: 'fichier audio modifié' });
+    const again = check();
+    // Consommation atomique : un seul appel remet l'audio pour un jeton.
+    const used = this.s.tx(() => this.s.db.run('UPDATE recording_consents SET used_at = ? WHERE id = ? AND used_at IS NULL', this.s.now(), again.c.id).changes);
+    if (used !== 1) throw refused();
+    return { recordingId: r.id, audioPath: abs, fileName: r.file_name, mimeType: r.mime_type, sizeBytes: Number(r.size), sha256: r.sha256, language: again.c.language };
   }
 
   transcript(id: string): TranscriptDetail {
