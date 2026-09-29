@@ -16,6 +16,8 @@ import numpy as np
 import sherpa_onnx
 import soundfile as sf
 
+from reechantillonnage import mono, reechantillonner
+
 try:
     import resource  # POSIX seulement ; sous Windows, la trousse (`windows/`) mesure le processus depuis son parent
 except ImportError:
@@ -53,13 +55,10 @@ def build(model: str, models: Path, threads: int):
 
 
 def load(path: str) -> np.ndarray:
-    x, sr = sf.read(path, dtype="float32")
-    if x.ndim > 1:
-        x = x.mean(axis=1)
-    if sr != SR:
-        n = int(round(len(x) * SR / sr))
-        x = np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).astype(np.float32)
-    return x
+    """Extrait court en 16 kHz mono. Rééchantillonnage filtré (`reechantillonnage.py`) depuis la revue de la trousse
+    Windows (TW-10) ; la première mesure Linux utilisait une interpolation linéaire sans filtre."""
+    x, sr = sf.read(path, dtype="float32", always_2d=True)
+    return reechantillonner(mono(x), sr)
 
 
 def decode(kind: str, rec, x: np.ndarray) -> str:
@@ -82,6 +81,11 @@ def decode(kind: str, rec, x: np.ndarray) -> str:
 
 def vad_segments(x: np.ndarray, models: Path):
     """Découpage par la détection de parole Silero (réglages uniques, repris par la trousse Windows)."""
+    return vad_segments_flux([x], models)
+
+
+def vad_segments_flux(blocs, models: Path):
+    """Même découpage, sur des blocs 16 kHz lus en flux (mémoire bornée, trousse Windows TW-2)."""
     cfg = sherpa_onnx.VadModelConfig()
     cfg.silero_vad.model = str(models / "silero_vad.onnx")
     cfg.silero_vad.min_silence_duration = 0.4
@@ -90,11 +94,18 @@ def vad_segments(x: np.ndarray, models: Path):
     cfg.num_threads = 1
     vad = sherpa_onnx.VoiceActivityDetector(cfg, buffer_size_in_seconds=120)
     w = 512
-    for i in range(0, len(x), w):
-        vad.accept_waveform(x[i : i + w])
-        while not vad.empty():
-            yield np.array(vad.front.samples, dtype=np.float32)
-            vad.pop()
+    reste = np.zeros(0, dtype=np.float32)
+    for bloc in blocs:
+        x = np.concatenate([reste, np.asarray(bloc, dtype=np.float32)])
+        fin = len(x) - len(x) % w
+        for i in range(0, fin, w):
+            vad.accept_waveform(x[i : i + w])
+            while not vad.empty():
+                yield np.array(vad.front.samples, dtype=np.float32)
+                vad.pop()
+        reste = x[fin:]
+    if len(reste):
+        vad.accept_waveform(reste)
     vad.flush()
     while not vad.empty():
         yield np.array(vad.front.samples, dtype=np.float32)

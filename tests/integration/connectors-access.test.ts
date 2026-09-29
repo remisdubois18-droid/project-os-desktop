@@ -1,9 +1,9 @@
 /**
  * Chantier M, mission 3, point 7 (D3-3, A3-M-1 ; pré-câblage P3-2, réserve P31-15) : les écritures d'une
  * synchronisation de tableur passent par la décision d'accès des écritures de service, au nom du compte qui confirme
- * ou de celui qui a configuré la politique. Décision **simulée** (port `writes` du module `access`) ; le test réel suivra
- * l'intégration du point 4 de K. Un refus est présenté à l'analyse, sur sa ligne ; les lignes permises s'appliquent ;
- * un refus imprévu à l'application garde le code FORBIDDEN.
+ * ou de celui qui a configuré la politique. Deux séries : décision **simulée** (port `writes` du module `access`, cas
+ * fins par ligne) et décision **réelle** du module `access` (point 4 de K, intégré). Un refus est présenté à l'analyse,
+ * sur sa ligne ; les lignes permises s'appliquent ; un refus imprévu à l'application garde le code FORBIDDEN.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -207,5 +207,51 @@ describe('décision réelle du module access (K, point 4) : écritures d’une s
     expect(b.counts).toMatchObject({ toProject: 2, errors: 0 });
     await app.call('connectors.apply', { id: c.id, fingerprint: b.fingerprint });
     expect((await app.call('items.list', { projectId })).map((i) => i.title).sort()).toEqual(['Première', 'Seconde']);
+  });
+
+  it('LM3-5 : permission retirée entre l’analyse et l’application : refus (analyse refaite, empreinte changée), rien écrit ; politique appliquée au nom de son auteur', async () => {
+    writeSheet([['', 'Initiale', 'Alice']]);
+    const c = await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Suivi', filePath: file, spreadsheet: CONFIG });
+    const first = await app.call('connectors.analyse', { id: c.id });
+    await app.call('connectors.apply', { id: c.id, fingerprint: first.fingerprint });
+    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
+    const WS = { kind: 'workspace' } as const;
+    const read: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: WS };
+    const applyCap: AccessPermission = { grant: { kind: 'capability', method: 'connectors.apply' }, scope: WS };
+    const lou = await app.call('access.createAccount', { name: 'Lou' });
+    const role = await app.call('access.createRole', { name: 'Écriture', permissions: [read, { grant: { kind: 'nature', nature: 'write' }, scope: WS }] });
+    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: WS });
+    const items = await app.call('items.list', { projectId });
+    writeSheet([
+      [items[0]!.ref, 'Initiale', 'Alice'],
+      ['', 'Ajoutée', 'Bob'],
+    ]);
+    await app.call('access.selectAccount', { accountId: lou.id });
+    const a = await app.call('connectors.analyse', { id: c.id });
+    expect(a.counts).toMatchObject({ toProject: 1, errors: 0 });
+    // Le propriétaire retire l'écriture des objets (garde le droit d'appliquer) avant l'application.
+    await app.call('access.selectAccount', { accountId: owner.id });
+    const r = (await app.call('access.roles')).find((x) => x.id === role.id)!;
+    await app.call('access.updateRole', { id: role.id, rev: r.rev, permissions: [read, applyCap] });
+    await app.call('access.selectAccount', { accountId: lou.id });
+    // L'application refait l'analyse sous la décision courante : la ligne est désormais refusée, l'empreinte change.
+    await expect(app.call('connectors.apply', { id: c.id, fingerprint: a.fingerprint })).rejects.toMatchObject({ code: 'CONFLICT' });
+    const again = await app.call('connectors.analyse', { id: c.id });
+    expect(again.rows.find((x) => x.title === 'Ajoutée')!.errors.join(' ')).toMatch(/Écriture refusée pour le compte « Lou »/);
+    await app.call('access.selectAccount', { accountId: owner.id });
+    expect((await app.call('items.list', { projectId })).map((i) => i.title)).toEqual(['Initiale']);
+
+    // Politique configurée par le propriétaire, exécutée depuis le compte « Run » sans droit d'écrire les objets :
+    // les écritures sont faites au nom du propriétaire (compte de la politique), donc permises.
+    const conn = await app.call('connectors.get', { id: c.id });
+    await app.call('connectors.setPolicy', { id: c.id, rev: conn.rev, policy: { mode: 'policy', toProject: true, toFile: true, createItems: true } });
+    const runner = await app.call('access.createAccount', { name: 'Run' });
+    const runRole = await app.call('access.createRole', { name: 'Exécution', permissions: [read, { grant: { kind: 'capability', method: 'connectors.run' }, scope: WS }] });
+    await app.call('access.assign', { accountId: runner.id, roleId: runRole.id, scope: WS });
+    await app.call('access.selectAccount', { accountId: runner.id });
+    const run = await app.call('connectors.run', { id: c.id });
+    expect(run).toMatchObject({ applied: true, reasons: [] });
+    await app.call('access.selectAccount', { accountId: owner.id });
+    expect((await app.call('items.list', { projectId })).map((i) => i.title).sort()).toEqual(['Ajoutée', 'Initiale']);
   });
 });

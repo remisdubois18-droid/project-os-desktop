@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from commun import TRAVAIL, WINDOWS, candidats, ecrire_json
+from commun import TRAVAIL, WINDOWS, candidats, ecrire_json, variable_essai
 
 
 class Vosk:
@@ -25,8 +25,8 @@ class Vosk:
         if WINDOWS:
             os.add_dll_directory(str(lib_dir))
             lib = ctypes.CDLL(str(lib_dir / "libvosk.dll"))
-        else:  # essai Linux : bibliothèque désignée par VOSK_LIB
-            lib = ctypes.CDLL(os.environ["VOSK_LIB"])
+        else:  # essai Linux seulement : bibliothèque désignée par VOSK_LIB (ignorée sous Windows)
+            lib = ctypes.CDLL(variable_essai("VOSK_LIB") or str(lib_dir / "libvosk.so"))
         lib.vosk_set_log_level.argtypes = [ctypes.c_int]
         lib.vosk_model_new.argtypes = [ctypes.c_char_p]
         lib.vosk_model_new.restype = ctypes.c_void_p
@@ -79,12 +79,16 @@ def main() -> None:
     import soundfile as sf
 
     hyps, calcul = {}, 0.0
+    derniere = time.perf_counter()
     for e in json.loads(extraits.read_text(encoding="utf-8")):
         x, sr = sf.read(e["path"], dtype="float32")
         assert sr == 16000 and x.ndim == 1, "extrait non conforme (16 kHz mono attendu)"
         t = time.perf_counter()
         hyps[e["id"]] = decode(x).strip()
         calcul += time.perf_counter() - t
+        if time.perf_counter() - derniere > 20:  # état partiel (relevé manuel arrêté à l'échéance)
+            ecrire_json(sortie, {"chargement_s": chargement, "calcul_s": calcul, "hyps": hyps})
+            derniere = time.perf_counter()
     ecrire_json(sortie, {"chargement_s": chargement, "calcul_s": calcul, "hyps": hyps})
 
 

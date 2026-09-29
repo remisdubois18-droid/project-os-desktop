@@ -17,7 +17,7 @@ import unicodedata
 
 import numpy as np
 
-from score import normalize
+from score import jonctions, normalize
 
 BLOC = 50
 TIRAGES = 1000
@@ -46,9 +46,9 @@ def minuscules(textes: list[str]) -> set[str]:
 def normaliser_etiquete(texte: str, connus: set[str] = frozenset()) -> tuple[list[str], list[str]]:
     """Mêmes mots que `score.normalize`, avec une étiquette par mot : 'nombre', 'nom' ou ''.
 
-    La jonction des milliers de `score.normalize` ne porte que sur des chiffres et des espaces : elle est faite d'abord,
-    sur le texte non mis en minuscules ; le reste de la normalisation agit mot par mot."""
-    t = re.sub(r"(\d)[ \u202f\u00a0](\d{3})\b", r"\1\2", unicodedata.normalize("NFC", texte))
+    Les étapes de `score.normalize` qui joignent plusieurs mots (`score.jonctions` : milliers, heures) sont faites
+    d'abord, sur le texte non mis en minuscules ; le reste de la normalisation agit mot par mot."""
+    t = jonctions(unicodedata.normalize("NFC", texte))
     brut = t.split()
     mots, etiquettes = [], []
     for i, tok in enumerate(brut):
@@ -122,9 +122,14 @@ def aligner(ref: list[str], hyp: list[str]) -> tuple[int, int, int, list[bool] |
     return s, d, ins, juste
 
 
+UNITES_MIN = 20  # en dessous, intervalle « non calculé » (TW-13)
+
+
 def intervalle(unites: list[tuple[int, int]], graine: int = 20260929) -> tuple[float, float] | None:
-    """Intervalle à 95 % du TEM par tirage avec remise des unités (erreurs, mots)."""
-    if len(unites) < 2:
+    """Intervalle à 95 % du TEM par tirage avec remise des unités (erreurs, mots). Pour un long enregistrement, les
+    unités sont des blocs du même enregistrement : incertitude **intra-enregistrement** (variabilité du texte), pas
+    celle d'un autre enregistrement ou d'un autre poste."""
+    if len(unites) < UNITES_MIN:
         return None
     e = np.array([u[0] for u in unites], dtype=float)
     w = np.array([u[1] for u in unites], dtype=float)
@@ -142,6 +147,9 @@ def evaluer(paires: list[tuple[str, str]], long: bool) -> dict:
     connus = {re.split(r"[’'-]", re.sub(r"[^\w'’-]", "", w).lower())[0] for w in minuscules([r for r, _ in paires])}
     for ref_txt, hyp_txt in paires:
         ref, et = normaliser_etiquete(ref_txt, connus)
+        lettres = [c for c in ref_txt if c.isalpha()]
+        if lettres and sum(c.isupper() for c in lettres) > 0.8 * len(lettres):
+            et = ["" if x == "nom" else x for x in et]  # référence tout en majuscules : noms propres non repérables
         hyp = normalize(hyp_txt)
         s, d, ins, juste = aligner(ref, hyp)
         if juste is None:
@@ -168,6 +176,7 @@ def evaluer(paires: list[tuple[str, str]], long: bool) -> dict:
         "mots_reference": tot["mots"],
         "tem_pct": round(100 * erreurs / max(tot["mots"], 1), 1),
         "intervalle_95_pct": intervalle(unites),
+        "unites_intervalle": len(unites),
         "substitutions": tot["S"],
         "suppressions": tot["D"],
         "insertions": tot["I"],
