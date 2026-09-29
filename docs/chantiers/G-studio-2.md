@@ -1,7 +1,7 @@
 # Chantier G — Studio 2 : formulaires, formules, blocs de modules, impact documentaire
 
 - **Branche** : `claude/chantier-g-studio-2` (créée depuis `origin/claude/cool-curie-c6snmd`)
-- **UC** : **mission 2 (prévue, non lancée)** : UC-13 (packs autonomes de workflows, de formulaires et de modèles,
+- **UC** : **mission 2 (lancée le 2026-09-29, intégrée au moment C par `66c9be8`, relance 1 en cours)** : UC-13 (packs autonomes de workflows, de formulaires et de modèles,
   EC-39, R-15), UC-10, UC-08 ; mission 1 (close le 2026-09-27) : UC-08 (édition de la mise en page des formulaires),
   UC-11 (saisie des formules), UC-13 (publication éclairée : impact documentaire), demandes E-3 et D-3, maintenance du
   Studio v1 (UC-07, UC-09, UC-10, UC-12), blocs de modules (UC-17, UC-18). Les fichiers du Studio sont repris par la
@@ -122,6 +122,9 @@ Demandes de la mission 2 (packs d'éléments, 2026-09-29) :
 8. **Aide réutilisable pour le Studio** : le remappage des clés (`src/core/packs/remap.ts` : `remapCondition`,
    `remapExpression`, `planFields`) est proposé à la coordination si le Studio en a l'usage (copie d'éléments entre
    types).
+9. **Libellés des catégories d'état (coordination, M2-G-9)** : le noyau les tient en privé
+   (`CATEGORY_LABELS` de `src/core/domain/conditions.ts`) ; le module `packs` en garde une copie locale alignée
+   (`StudioInsert.tsx`). Suite : **faite** par la coordination (`CATEGORY_LABELS` exporté par `domain/conditions.ts`) ; la copie locale est retirée (relance 2).
 
 ## Changement de périmètre (coordination, 2026-09-26 23:47 UTC)
 
@@ -212,7 +215,9 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
 - **Décision (proposition réversible de G)** : fichier JSON `project-os/element-pack`, `formatVersion` 1 ; « pack
   d'éléments » à l'écran. Enveloppe : `key` (identité de la famille de versions, clé technique), `version`
   (MAJEUR.MINEUR.CORRECTIF), `name`, `description`, `author` (texte libre, peut être vide), `createdAt`, `software`,
-  `checksum` (SHA-256 du JSON canonique de `content`, fonction de `src/backend/util/hash.ts`), `content` :
+  `checksum` (SHA-256 du JSON canonique de **toute l'enveloppe sauf `checksum`** — clé, version, nom, description,
+  auteur, date, logiciel, contenu ; choix de la coordination, revue M2-G-6 ; fonction de `src/backend/util/hash.ts`,
+  type `ChecksumFn` importé de `src/core/studio/pack.ts`), `content` :
   - `workflows[]` : `{ workflow, fields }` — un workflow du contrat (`WorkflowSchema`, `typeKeys` des transitions
     retirés à la création car propres à la méthode source) et les champs cités par ses conditions ;
   - `forms[]` : `{ key, label, fields, form }` — la mise en page d'un type (`FormLayoutSchema`) et les champs qu'elle
@@ -221,7 +226,10 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
     `TemplateVersion.sha256`) ; nom et format indicatifs ; aucun fichier transporté.
 - **Lecture sans exécution** : `JSON.parse` + schémas zod stricts ; taille bornée (1 Mio ; 50 workflows, 50
   formulaires, 100 références) ; empreinte recalculée et comparée (pack altéré refusé) ; chaque élément est contrôlé
-  par `validateMethodDefinition` sur une méthode d'essai qui ne contient que lui (aucune seconde validation).
+  par `validateMethodDefinition` sur une méthode d'essai qui ne contient que lui (aucune seconde validation) ; une
+  portée par types (`typeKeys`) dans un pack est refusée (M2-G-10) ; une imbrication excessive est refusée
+  « pack trop imbriqué » (`PosError VALIDATION`, M2-G-7). Une copie importée sous une autre clé reçoit une empreinte
+  recalculée (la clé fait partie de l'enveloppe).
 - **Bibliothèque de l'espace** : table `packs_versions` (migration `packs.0001_versions`), une ligne par
   (`key`, `version`), jamais mise à jour ni supprimée par le logiciel ; import d'une version présente à l'identique =
   sans effet ; présente avec un autre contenu = refus, import proposé sous une autre clé (copie) ; nouvelle version
@@ -229,8 +237,18 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
 - **Insertion au Studio** (`studioInserts`) : copie dans le brouillon, avec `workflowFromModel`, `uniqueKey`,
   `uniqueFieldKey`, `newField`, `enableForm`/`addSection`/`placeField`/`updateSection`, puis
   `validateMethodDefinition` avant `apply`. **Remappage des clés** (`src/core/packs/remap.ts`) : un champ du pack est
-  réutilisé si le type cible a un champ de même clé et de même nature (même type, options du pack incluses), sinon
-  copié sous une clé nouvelle (`uniqueFieldKey`) ; les clés citées par les conditions (`field`, `otherField`) et les
+  réutilisé si le type cible a un champ de même clé et de même nature (même type, calculé ou saisi des deux côtés,
+  options du pack incluses, même type référencé), ou une copie faite par une insertion précédente (même libellé, clé
+  suffixée `clé_N`) ; **un même champ cible n'est repris qu'une fois par plan**, par ordre de préférence (clé et
+  libellé identiques, puis copie suffixée de même libellé, puis clé identique non encore prise ; revue R1-G-1) ; sinon
+  il est copié en **gardant la clé du pack telle quelle** si elle est libre, suffixée `_N` sinon, hors clés réservées
+  (revues M2-G-1 et R1-G-3 ; `newField` / `uniqueFieldKey` ne servent plus aux copies car ils normalisent la clé).
+  En complétant un workflow, l'accord des clés entre types est revérifié sur le **plan définitif**, jusqu'à stabilité
+  (R1-G-2) ; une transition qui teste la catégorie de l'état est refusée si un type du workflow a un vrai champ
+  `category` (note à l'insertion d'un nouveau workflow ; R1-G-4). `completeWorkflow` planifie une seule fois les champs de toutes
+  les transitions choisies, par type utilisateur, et n'ajoute que les transitions dont les champs ont la même clé
+  dans tous ces types. `category` n'est un pseudo-champ que s'il n'existe pas de vrai champ de cette clé (règle du
+  noyau, M2-G-4). Les clés citées par les conditions (`field`, `otherField`) et les
   formules (`field`, `lookup.field`, conditions des `if`) sont réécrites par la table de correspondance ; les champs
   à apporter sont listés par `conditionFields` et `formulaInputs`. Un champ `reference` dont le type cible est absent
   n'est pas inséré (signalé). Rien d'existant n'est modifié, déplacé ni retiré : un champ réutilisé déjà placé dans
@@ -258,6 +276,17 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
 - 2026-09-29 — G : fusion de `origin/claude/cool-curie-c6snmd` (`d8daedc`, sans conflit) ; `npm ci`, `npm run verify`
   vert sur `6d03f99` (129 fichiers / 1512 tests Vitest, 63 parcours e2e) ; `npm run licenses` vert. Compte rendu
   ci-dessous.
+- 2026-09-29 10:30 — G : **LIV-20260929-1030-G reçu** (mission 2 intégrée au moment C ; relance 1). Fusion de
+  `origin/claude/cool-curie-c6snmd` (`9e3aba1`, puis `7fae8b0`), revue
+  `revues/2026-09-29-moment-C-mission2-G.md` lue.
+- 2026-09-29 — G : relance 1 — M2-G-1 à M2-G-11 traités (détail au compte rendu de la relance) ; mutations rejouées
+  par script (`tests/unit/packs.test.ts` + `tests/integration/packs.test.ts`) : M1, M2, M3, M4, M5, M8, M9, M11,
+  M2-G-1 (clé gardée) et M2-G-5 (nature calculé/saisi) **détectées**.
+
+- 2026-09-29 — G : `npm run verify` vert sur l'état de la relance 1 (base `7fae8b0` de la coordination, sans avance
+  depuis) : 132 fichiers / 1548 tests Vitest, 64 parcours e2e ; `npm run licenses` vert.
+- 2026-09-29 11:45 — G : **LIV-20260929-1145-G reçu** (relance 1 intégrée par `eef6c43` ; relance 2). Fusion de
+  `origin/claude/cool-curie-c6snmd` (`fa9088a`), revue `revues/2026-09-29-moment-C-relance1-mission2-G.md` lue.
 
 ## Compte rendu de la mission 2 (2026-09-29)
 
@@ -298,10 +327,72 @@ Pas encore intégré dans la coordination ni vérifié sur Windows.
   d'un état sont signalées, jamais appliquées.
 - Aucun retrait de version par l'interface (la bibliothèque ne retire jamais rien ; suppression manuelle à décider).
 - L'aller-retour de l'empreinte **par une extension** (N) n'est pas testé (hors mission, moment B).
-- Libellé « Pack d'éléments » absent du journal tant que la demande 4 n'est pas traitée (l'historique affiche le
-  résumé français de l'événement).
+- Libellé « Pack d'éléments » : traité par la coordination au moment C (demande 4).
+- (M2-G-1, R1-G-1) Une copie précédente n'est retrouvée que si sa clé est celle du pack ou une clé suffixée `clé_N`
+  de **même libellé** : un champ copié puis renommé (libellé modifié) est à nouveau copié (signalé). Un champ cible
+  n'est jamais repris par deux champs du pack.
+- (R1-G-2) En complétant un workflow partagé par plusieurs types, une transition est refusée dès que ses champs
+  auraient des clés différentes selon les types (aucune transition ne teste un champ sans rapport ; le refus est
+  expliqué). Il peut donc falloir ajouter les champs à la main pour garder ces transitions.
+  Un champ réutilisé garde sa définition dans le brouillon (libellé, options en plus, formule) : rien n'est imposé.
+- (M2-G-5) Deux champs calculés de même clé sont réutilisés même si leurs formules diffèrent (la formule du brouillon
+  est gardée).
+- (M2-G-6) L'empreinte couvre l'enveloppe mais n'authentifie personne : un tiers peut produire un pack cohérent sous
+  n'importe quel nom d'auteur (auteur libre, R-15).
+- (M2-G-12, information) `packs.read`, `packs.import` et `packs.export` prennent un chemin local : ils ne sont jamais
+  captés ni rejoués par la synchronisation (P3-1, `COLLABORATION.md` §5.1). Un pack importé sur un poste n'arrive
+  pas sur les autres postes tant que la question n'est pas tranchée avec K (capter le contenu importé plutôt que le
+  chemin, ou synchroniser les fichiers) ; la table `packs_versions` elle-même est prévue répliquée (D3-8).
+- Mutation M10 (déclencheur d'immutabilité de `packs_versions`) : non détectée par les tests (défense en profondeur,
+  aucun chemin d'`UPDATE` dans le code).
 
 ### Questions ouvertes
 
 - Demandes 4 à 8 ci-dessus (journal, précisions d'accès à K, aides réutilisables).
 - Faut-il permettre de retirer une version de pack de la bibliothèque (action humaine explicite, tracée) ?
+## Compte rendu de la relance 1 de la mission 2 (2026-09-29)
+
+| Constat | Suite | Preuve |
+|---|---|---|
+| M2-G-1 (réserve) | **Levé** : clé du pack gardée si libre (`newField` sur la clé) ; copie précédente retrouvée (`clé` ou `clé_N` de même libellé) ; `completeWorkflow` planifie une seule fois | `packs.test.ts` « relance 1 : clés du pack gardées » (5 tests, clés ≠ libellés) |
+| M2-G-2 (réserve) | **Levé** : M3, M4, M5, M9 désormais détectées (mutations rejouées par script, ainsi que M1, M2, M8, M11) | `packs.test.ts` (cible en conflit, `otherField`, enum incomplet, workflow partagé par deux types) |
+| M2-G-3 (réserve) | **Levé** : export par `writeFileAtomic(path, text, { failure })` ; `CONFLICT` gardé sans `overwrite` | `packs.test.ts` intégration (export, refus du fichier existant) |
+| M2-G-4 | Levé : `category` pseudo-champ seulement sans vrai champ de cette clé | test « `category` » |
+| M2-G-5 | Levé : calculé ou saisi fait partie de la nature | test « calculé ou saisi » |
+| M2-G-6 | Levé (choix de la coordination) : empreinte de toute l'enveloppe sauf `checksum` ; copie sous une autre clé ré-empreinte | test « l'empreinte couvre toute l'enveloppe » |
+| M2-G-7 | Levé : `RangeError` → `VALIDATION` « pack trop imbriqué » | test « imbrication excessive » |
+| M2-G-8 | Levé : références de modèles affichées aussi à l'insertion d'un workflow | `StudioInsert.tsx` |
+| M2-G-9 | Levé avec table locale alignée sur le noyau ; export demandé (demande 9) | `StudioInsert.tsx` |
+| M2-G-10 | Levé : `typeKeys` refusé à la lecture | test « portée par types forgée » |
+| M2-G-11 | Levé : fiche (ligne 4, limites), `ChecksumFn` importé de `studio/pack.ts` | cette fiche, `format.ts` |
+| M2-G-12 | Écrit dans les limites (pas de code) | limites de la mission 2 |
+
+Mutation non détectée : **M10** (déclencheur d'immutabilité ; défense en profondeur sans chemin d'`UPDATE`).
+Fichiers modifiés : `src/core/packs/{format,remap,insert,elements}.ts`, `src/backend/modules/packs/service.ts`,
+`src/renderer/features/packs/StudioInsert.tsx`, `tests/unit/packs.test.ts`, cette fiche. Aucun fichier du Studio, du
+noyau ni des registres modifié.
+- 2026-09-29 — G : relance 2 — R1-G-1 à R1-G-6 et demande 9 traités ; `npm run verify` vert (base `fa9088a` de la
+  coordination, sans avance depuis : 138 fichiers / 1662 tests Vitest, 66 parcours e2e) ; `npm run licenses` vert.
+
+## Compte rendu de la relance 2 de la mission 2 (2026-09-29)
+
+| Constat | Suite | Preuve |
+|---|---|---|
+| R1-G-1 (réserve) | **Levé** : un champ cible repris une seule fois par plan, par ordre de préférence (clé et libellé, copie suffixée de même libellé, clé seule), sur tous les champs du pack | `packs.test.ts` « relance 2 : un champ cible repris une seule fois » (deux insertions successives, `lte a, otherField a_2`, préférence) |
+| R1-G-2 (réserve) | **Levé** : accord des clés revérifié sur le plan définitif, transitions retirées jusqu'à stabilité | scénario de la revue (TA/TB) : les deux transitions refusées, aucune copie inutile, aucun champ « Commentaire » testé |
+| R1-G-3 | Levé : clé du pack gardée telle quelle, suffixe `_N` hors clés réservées | clés longues, `__`, `_` final, `state` → `state_2` |
+| R1-G-4 | Levé : refus de la transition (compléter) ; note (nouveau workflow) | test « pseudo-champ category » |
+| R1-G-5 | Levé : tous les champs de l'enveloppe, ancienne empreinte refusée, export d'une copie relu, fichier protégé (`CONFLICT`, contenu intact, aucun temporaire) | `packs.test.ts` ; `tests/integration/packs.test.ts` (2 tests) |
+| R1-G-6 | Levé : journal sous « Journal de la mission 2 », demandes 8 et 9 dans l'ordre | cette fiche |
+| Demande 9 | Copie locale retirée, `CATEGORY_LABELS` importé du noyau | `StudioInsert.tsx` |
+| R1-G-7, R1-G-8 | Information, rien à faire | — |
+
+Mutations rejouées par script (tests unitaires et d'intégration des packs ; compilation vérifiée pour les mutations du
+service) : R1-G-1 (cible reprise une fois ; ordre de préférence), R1-G-2 (revérification), R1-G-3 (clé gardée ; clé
+réservée), R1-G-4 (refus ; note), MD1b, MD5b, MD6b (empreinte sans version, description, logiciel), MD3 (ancienne
+empreinte), MD4 (copie sans nouvelle empreinte), ME1 (écriture non atomique), M1, M3, M4, M5, M8, M9, M2-G-5 :
+**toutes détectées**. Non détectée : M10 (déclencheur d'immutabilité, défense en profondeur).
+
+Fichiers modifiés : `src/core/packs/{remap,insert}.ts`, `src/renderer/features/packs/StudioInsert.tsx`,
+`tests/unit/packs.test.ts`, `tests/integration/packs.test.ts`, cette fiche.
+

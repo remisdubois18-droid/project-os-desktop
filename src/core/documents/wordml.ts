@@ -21,6 +21,7 @@ import {
   innerText,
   rootElement,
   textNode,
+  xmlLineText,
   type XmlDocument,
   type XmlElement,
   type XmlNode,
@@ -126,7 +127,7 @@ function runProps(run: XmlElement): XmlElement | undefined {
 /** Contenu textuel d'un run : lignes séparées par `w:br`, tabulations par `w:tab`. */
 function textChildren(text: string): XmlNode[] {
   const out: XmlNode[] = [];
-  text.split('\n').forEach((line, i) => {
+  xmlLineText(text).split('\n').forEach((line, i) => {
     if (i > 0) out.push(el('w:br'));
     line.split('\t').forEach((chunk, j) => {
       if (j > 0) out.push(el('w:tab'));
