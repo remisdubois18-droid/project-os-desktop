@@ -479,5 +479,6 @@ P3-1 ou P3-8) ; le lancement des parties libres suit donc R-33 sans nouvelle pr�
 | 2026-09-29 | P3-5 (liste commune des opérations sensibles) et P3-8 (module `packs` vide, emplacements du Studio) intégrés | `1e885a9` ; `npm run verify` : 1 484 tests, 61 e2e |
 | 2026-09-29 | Plan version 2.1 publié | `a68f84d` |
 | 2026-09-29 | **Lancements** : L (mission 3, points 1, 2, 3, 5, 6), M (mission 3, points 3 à 6 ; évaluation R-34 en priorité), N (mission 3, points 1, 3 et ADR du point 2), G (mission 2, EC-39) | LIV-20260929-0830-L, -M, -N, -G (`LIVRAISONS.md`, preuves `ROUTINE_RUN_STATUS_SUCCEEDED` à 08:26Z) |
-| à venir | P3-4 (L point 4), P3-3 (M points 1, 2), P3-1 et P3-2 avec leur revue (K ; M point 7), P3-6 et P3-7 après les ADR de N | — |
+| 2026-09-29 | P3-4 (table d'une vue, `ListView` qui la consomme, point d'extension des actions d'une vue) intégré ; L prévenu (point 4 débloqué) | `f06c566` ; `npm run verify` : 1 488 tests, 61 e2e ; LIV-20260929-0840-L |
+| à venir | P3-3 (M points 1, 2), P3-1 et P3-2 avec leur revue (K ; M point 7), P3-6 et P3-7 après les ADR de N | — |
 
