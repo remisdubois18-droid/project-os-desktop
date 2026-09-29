@@ -20,6 +20,7 @@ import { documentXml, noteBody, p, writeDocx } from '../fixtures/documents/docx-
 import { contentXml } from '../fixtures/formats/odf-builder';
 import { slide2 } from '../fixtures/formats/pptx-builder';
 import { ic, model, row, sheetXml, writeXlsxFile } from '../fixtures/formats/xlsx-files';
+import { scaledBound } from '../fixtures/formats/timing';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-robustesse-8-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -90,7 +91,7 @@ console.log(JSON.stringify({ message, ms: Math.round(performance.now() - t0), he
     const r = child(kind as string, size as number);
     expect(r.message).toMatch(expected as RegExp);
     expect(r.heapMB).toBeLessThan(256);
-    expect(r.ms).toBeLessThan(15_000);
+    expect(r.ms).toBeLessThan(scaledBound(15_000));
   }, 180_000);
 });
 
@@ -115,7 +116,7 @@ describe('M2R6-L-7 : essais E19 et E20', () => {
     const actions = Array.from({ length: 150 }, (_, i) => ({ ref: `A${i}`, titre: 't', echeance: 'e' }));
     const t0 = performance.now();
     expect(errorOf(() => docxAdapter.preview(docx, model({}, { actions })))).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(TEXT_LIMIT) });
-    expect(performance.now() - t0).toBeLessThan(5000);
+    expect(performance.now() - t0).toBeLessThan(scaledBound(5000));
   }, 60_000);
 });
 

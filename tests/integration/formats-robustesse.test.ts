@@ -14,6 +14,7 @@ import { writeZip } from '../fixtures/formats/odf-builder';
 import { pptxEntries } from '../fixtures/formats/pptx-builder';
 import { DECL, ic, R, row, S, sheetXml, writeXlsxFile } from '../fixtures/formats/xlsx-files';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { scaledBound } from '../fixtures/formats/timing';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -83,7 +84,7 @@ describe('M2R2-L-2 : temps bornés par l’API', () => {
     const path = writeXlsxFile(join(env.root, 'dessin.xlsx'), { sheet: sheetXml(row(1, ic('A1', '{{projet}}'))), extra: [{ name: 'xl/drawings/drawing1.xml', data: `{{${'<'.repeat(80_000)}` }] });
     const t0 = performance.now();
     await app.call('documents.inspectFile', { sourcePath: path });
-    expect(performance.now() - t0).toBeLessThan(2000);
+    expect(performance.now() - t0).toBeLessThan(scaledBound(2000));
   });
 
   it('Q3 : modèle XLSX dont 4 lignes vont de A à XFD : documents.previewTemplate rapide (formats:xlsx:preview)', async () => {
@@ -92,7 +93,7 @@ describe('M2R2-L-2 : temps bornés par l’API', () => {
     await app.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: bindings.filter((b) => b.slot === 'projet') });
     const t0 = performance.now();
     const p = await app.call('documents.previewTemplate', { versionId: t.versions[0]!.id, projectId });
-    expect(performance.now() - t0).toBeLessThan(2000);
+    expect(performance.now() - t0).toBeLessThan(scaledBound(2000));
     expect(p.paragraphs).toContain('Refonte intranet');
   });
 });

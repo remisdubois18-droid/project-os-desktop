@@ -13,7 +13,7 @@ import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
 import { DrawingRenderer, drawingParagraphTexts, inspectDrawingPart } from '../../../core/presentations/drawingml';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, checkMainType, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const PRESENTATION = 'ppt/presentation.xml';
@@ -96,8 +96,7 @@ function slidesAdapter(v: SlidesVariant): DocumentFormatAdapter {
   const invalid = invalidPackage(v.what);
   const readEntries = (file: string): Entry[] => {
     const entries = readPackage(file, invalid, [CONTENT_TYPES, PRESENTATION]);
-    const types = partText(entries.find((e) => e.name === CONTENT_TYPES)!) ?? '';
-    if (!v.types.some((t) => types.includes(t))) throw invalid(`type de présentation non reconnu (${v.expected} attendu)`);
+    checkMainType(entries, PRESENTATION, v.types, v.what, v.expected, invalid);
     return entries;
   };
   return {

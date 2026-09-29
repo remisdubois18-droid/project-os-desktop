@@ -19,7 +19,7 @@ import { inspectXlsxTemplate, readTemplateSheets, readXlsxControls, renderXlsxTe
 import { PosError } from '../../../core/contracts/errors';
 import { PLACEHOLDER_RE } from '../../../core/documents/wordml';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, checkMainType, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, partText, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const WORKBOOK = 'xl/workbook.xml';
@@ -186,8 +186,7 @@ function sheetAdapter(v: SheetVariant): DocumentFormatAdapter {
   const invalid = invalidPackage(v.what);
   const readEntries = (file: string): Entry[] => {
     const entries = readPackage(file, invalid, [CONTENT_TYPES, WORKBOOK, WORKBOOK_RELS]);
-    const types = partText(entries.find((e) => e.name === CONTENT_TYPES)!) ?? '';
-    if (!v.types.some((t) => types.includes(t))) throw invalid(`type de classeur non reconnu (${v.expected} attendu)`);
+    checkMainType(entries, WORKBOOK, v.types, v.what, v.expected, invalid);
     return entries;
   };
   return {
