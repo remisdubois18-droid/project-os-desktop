@@ -998,6 +998,58 @@ describe('conservation (R-31) : séparée, justifiée, aperçu, application expl
   });
 });
 
+describe('conservation automatique (mission 3, R-31) : jamais par défaut, activée après aperçu, appliquée à l’ouverture', () => {
+  it('désactivée par défaut ; activation refusée sans règle ou sans l’aperçu courant ; appliquée et tracée à l’ouverture ; désactivée si la règle change', async () => {
+    const { rec } = await transcribed();
+    expect((await app.call('recordings.settings')).retention.audio).toMatchObject({ auto: null, lastAutoRun: null });
+    await expect(app.call('recordings.setAutoRetention', { kind: 'audio', enabled: true, fingerprint: 'x' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Aucune règle/) });
+    await app.call('recordings.setRetention', { kind: 'audio', days: 30, justification: 'Le temps de valider le compte rendu' });
+    await expect(app.call('recordings.setAutoRetention', { kind: 'audio', enabled: true })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/Revoyez l’aperçu/) });
+    const p = await app.call('recordings.previewRetention', { kind: 'audio' });
+    expect(p.candidates).toEqual([]);
+    const st = await app.call('recordings.setAutoRetention', { kind: 'audio', enabled: true, fingerprint: p.fingerprint });
+    expect(st.retention.audio.auto).toMatchObject({ enabledBy: 'Testeur', enabledAt: expect.any(String) });
+    expect(st.retention.transcript.auto).toBeNull();
+    // Réouverture avant l'échéance : rien n'est supprimé.
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: wsDir });
+    expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.audioDeletedAt).toBeNull();
+    // Réouverture après l'échéance : application automatique, tracée, transcription gardée (règle distincte).
+    now = new Date('2026-11-15T09:00:00Z');
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: wsDir });
+    const m = await app.call('recordings.meeting', { meetingId });
+    expect(m.recordings[0]!.audioDeletedAt).toBe('2026-11-15T09:00:00.000Z');
+    expect(m.recordings[0]!.transcripts[0]!.deletedAt).toBeNull();
+    expect(existsSync(join(wsDir, 'files', 'recordings', meetingId, `${rec.id}-comite.wav`))).toBe(false);
+    const settings = await app.call('recordings.settings');
+    expect(settings.retention.audio.lastAutoRun).toEqual({ at: '2026-11-15T09:00:00.000Z', deleted: 1 });
+    const events = await app.call('history.list', { limit: 50 });
+    expect(events.find((e) => e.entityKind === 'recording_retention' && e.action === 'applied_auto')!.data).toMatchObject({ automatic: true, summary: expect.stringMatching(/appliquée automatiquement .*1 élément/) });
+    expect(events.some((e) => e.entityKind === 'recording_retention' && e.action === 'auto_enabled')).toBe(true);
+    // Changer la règle désactive l'application automatique.
+    const changed = await app.call('recordings.setRetention', { kind: 'audio', days: 60, justification: 'Nouvelle durée' });
+    expect(changed.retention.audio.auto).toBeNull();
+    expect((await app.call('history.list', { limit: 50 })).some((e) => e.entityKind === 'recording_retention' && e.action === 'auto_disabled')).toBe(true);
+  });
+
+  it('désactivation explicite ; aucune application à l’ouverture sans activation, même règle échue', async () => {
+    const { rec } = await transcribed();
+    await app.call('recordings.setRetention', { kind: 'audio', days: 1, justification: 'Essai' });
+    now = new Date('2026-10-05T09:00:00Z');
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: wsDir });
+    expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.audioDeletedAt).toBeNull();
+    const p = await app.call('recordings.previewRetention', { kind: 'audio' });
+    expect(p.candidates.map((c) => c.id)).toEqual([rec.id]);
+    await app.call('recordings.setAutoRetention', { kind: 'audio', enabled: true, fingerprint: p.fingerprint });
+    await app.call('recordings.setAutoRetention', { kind: 'audio', enabled: false });
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory: wsDir });
+    expect((await app.call('recordings.meeting', { meetingId })).recordings[0]!.audioDeletedAt).toBeNull();
+  });
+});
+
 describe('secrets', () => {
   it('clé du moteur absente de l’espace, de la sauvegarde et de l’export ; clé renvoyée tronquée masquée', async () => {
     await transcribed();

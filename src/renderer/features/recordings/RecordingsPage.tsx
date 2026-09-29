@@ -5,7 +5,7 @@
  * extraction d'actions en propositions à valider. Pas de capture du micro dans ce lot.
  */
 import { useEffect, useId, useState } from 'react';
-import type { RecordingConsentState, RecordingNotice, RecordingSummary, RetentionKind, RetentionPreview, SendPreview, TranscriptDetail, ExtractionPreview } from '../../../core/contracts/api/recordings';
+import type { RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, SendPreview, TranscriptDetail, ExtractionPreview } from '../../../core/contracts/api/recordings';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
@@ -68,7 +68,8 @@ function NoticeForm({ notice, onSaved }: { notice: RecordingNotice | null; onSav
   );
 }
 
-function RetentionBlock({ kind, days, justification, onSaved }: { kind: RetentionKind; days: number | null; justification: string | null; onSaved: () => void }) {
+function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: RetentionRule; onSaved: () => void }) {
+  const { days, justification } = rule;
   const uid = useId();
   const [d, setD] = useState(days === null ? '' : String(days));
   const [j, setJ] = useState(justification ?? '');
@@ -146,6 +147,38 @@ function RetentionBlock({ kind, days, justification, onSaved }: { kind: Retentio
         </div>
       )}
       {done && <p role="status">{done}</p>}
+      <div className="recordings-auto" data-auto={rule.auto ? 'oui' : 'non'}>
+        {rule.auto ? (
+          <>
+            <p className="small">
+              Application automatique <strong>activée</strong> par {rule.auto.enabledBy} le {formatDateTime(rule.auto.enabledAt)} : la règle s’applique à chaque ouverture de l’espace.
+              {rule.lastAutoRun ? ` Dernière application : ${formatDateTime(rule.lastAutoRun.at)}, ${rule.lastAutoRun.deleted} élément(s) supprimé(s).` : ''}
+            </p>
+            <Button size="sm" disabled={busy} onClick={() => run(async () => void (await call('recordings.setAutoRetention', { kind, enabled: false }), onSaved()))}>
+              Désactiver l’application automatique
+            </Button>
+          </>
+        ) : (
+          <>
+            <p className="small muted">Application automatique : désactivée (par défaut). Pour l’activer, revoyez d’abord l’aperçu ci-dessus.</p>
+            {days !== null && preview && (
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    await call('recordings.setAutoRetention', { kind, enabled: true, fingerprint: preview.fingerprint });
+                    setPreview(null);
+                    onSaved();
+                  })
+                }
+              >
+                Activer l’application automatique (à chaque ouverture de l’espace)
+              </Button>
+            )}
+          </>
+        )}
+      </div>
     </fieldset>
   );
 }
@@ -474,10 +507,9 @@ export function RecordingsPage() {
           <NoticeForm key={JSON.stringify(settings.data.notice)} notice={settings.data.notice} onSaved={() => settings.reload()} />
           {(['audio', 'transcript'] as const).map((k) => (
             <RetentionBlock
-              key={`${k}-${settings.data!.retention[k].setAt ?? ''}`}
+              key={`${k}-${settings.data!.retention[k].setAt ?? ''}-${settings.data!.retention[k].auto?.enabledAt ?? ''}`}
               kind={k}
-              days={settings.data!.retention[k].days}
-              justification={settings.data!.retention[k].justification}
+              rule={settings.data!.retention[k]}
               onSaved={() => settings.reload()}
             />
           ))}
