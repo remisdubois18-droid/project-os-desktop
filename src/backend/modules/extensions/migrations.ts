@@ -148,4 +148,24 @@ export const extensionsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'extensions.0004_schedule',
+    description: 'Extensions à code, lot X3 (partie 2) : exécutions planifiées, exécutions lancées depuis un panneau',
+    up(db) {
+      db.exec(`
+        -- schedule : intervalle accordé (JSON : { everyMinutes }), NULL pour les autres permissions.
+        ALTER TABLE extension_grants ADD COLUMN schedule TEXT;
+        -- Compte qui a accordé (identifiant ; NULL pour les accords antérieurs) : compte des exécutions planifiées.
+        ALTER TABLE extension_grants ADD COLUMN granted_by_id TEXT;
+        -- Lancement d'une exécution : 'manual' (une personne), 'schedule' (planification accordée) ou 'panel' (depuis
+        -- un panneau : « Afficher », « Actualiser » ou une action).
+        ALTER TABLE extension_runs ADD COLUMN trigger TEXT NOT NULL DEFAULT 'manual' CHECK (trigger IN ('manual', 'schedule', 'panel'));
+        -- Prochaine échéance de chaque accord de planification (heure du poste ; aucun rattrapage des échéances manquées).
+        CREATE TABLE extension_schedule_state (
+          grant_id TEXT PRIMARY KEY REFERENCES extension_grants(id),
+          next_due_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];

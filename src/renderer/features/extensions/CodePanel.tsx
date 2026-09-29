@@ -10,7 +10,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { grantHostsText, isUnscopedPermission } from '../../../core/extensions/permissions';
+import { APPLY_NETWORK_WARNING, SCHEDULE_MAX_MINUTES, SCHEDULE_MIN_MINUTES, grantHostsText, isUnscopedPermission } from '../../../core/extensions/permissions';
 import { RUN_OUTCOME_LABELS, RUN_OUTCOME_TONES } from './labels';
 
 const refreshOn = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'extension');
@@ -99,18 +99,29 @@ export interface GrantDraft {
   hosts: string[];
   /** Origines (déclarées « hôte local ») pour lesquelles l'accès au réseau local est accordé explicitement. */
   localHosts: string[];
+  /** `schedule` : intervalle en minutes, saisi (aucun intervalle par défaut). */
+  everyMinutes: string;
 }
 
-export const EMPTY_GRANT: GrantDraft = { scope: EMPTY_SCOPE, hosts: [], localHosts: [] };
+export const EMPTY_GRANT: GrantDraft = { scope: EMPTY_SCOPE, hosts: [], localHosts: [], everyMinutes: '' };
 
 /** Accord à envoyer, ou `null` tant qu'il est incomplet (aucune portée ni aucun hôte par défaut). */
-export function toGrant(permission: string, d: GrantDraft): { permission: string; scope: AccessScope; hosts?: { origin: string; local: boolean }[] } | null {
+export function toGrant(
+  permission: string,
+  d: GrantDraft,
+): { permission: string; scope: AccessScope; hosts?: { origin: string; local: boolean }[]; schedule?: { everyMinutes: number } } | null {
+  if (permission === 'schedule') {
+    const every = Number(d.everyMinutes);
+    return d.everyMinutes.trim() && Number.isInteger(every) && every >= SCHEDULE_MIN_MINUTES && every <= SCHEDULE_MAX_MINUTES
+      ? { permission, scope: { kind: 'workspace' }, schedule: { everyMinutes: every } }
+      : null;
+  }
   if (permission === 'network.hosts') {
     return d.hosts.length ? { permission, scope: { kind: 'workspace' }, hosts: d.hosts.map((origin) => ({ origin, local: d.localHosts.includes(origin) })) } : null;
   }
   if (isUnscopedPermission(permission)) return { permission, scope: { kind: 'workspace' } };
   const scope = toScope(d.scope);
-  if (!scope || (permission === 'data.write' && scope.kind === 'object')) return null;
+  if (!scope) return null;
   return { permission, scope };
 }
 
@@ -175,10 +186,31 @@ export function GrantFields({
       </fieldset>
     );
   }
+  if (permission === 'schedule') {
+    return (
+      <div className="extension-scope">
+        <FormField label="Intervalle des exécutions planifiées (minutes)" htmlFor={`${idPrefix}-every`}>
+          <input
+            id={`${idPrefix}-every`}
+            type="number"
+            min={SCHEDULE_MIN_MINUTES}
+            max={SCHEDULE_MAX_MINUTES}
+            step={1}
+            value={value.everyMinutes}
+            onChange={(e) => onChange({ ...value, everyMinutes: e.target.value })}
+          />
+        </FormField>
+        <p className="small muted">
+          De {SCHEDULE_MIN_MINUTES} minutes à {SCHEDULE_MAX_MINUTES / 1440} jours. Exécutions seulement pendant que l’application est ouverte, sous votre compte, avec les
+          seules permissions accordées et les mêmes limites ; aucune exécution rattrapée.
+        </p>
+      </div>
+    );
+  }
   if (isUnscopedPermission(permission)) {
     return <p className="small muted">Aucune donnée de l’espace n’est ouverte : chaque fichier est choisi par vous, dans le dialogue du système, au moment de l’exécution.</p>;
   }
-  return <ScopeFields idPrefix={idPrefix} projects={projects} value={value.scope} onChange={(scope) => onChange({ ...value, scope })} allowObject={permission !== 'data.write'} />;
+  return <ScopeFields idPrefix={idPrefix} projects={projects} value={value.scope} onChange={(scope) => onChange({ ...value, scope })} allowObject />;
 }
 
 function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permission: string; onClose: () => void }) {
@@ -187,7 +219,8 @@ function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permi
   const [draft, setDraft] = useState<GrantDraft>(EMPTY_GRANT);
   const [error, setError] = useState<ApiError | null>(null);
   const grant = toGrant(permission, draft);
-  const declared = ext.versions.find((v) => v.version === ext.version)?.manifest.network?.hosts ?? [];
+  const manifest = ext.versions.find((v) => v.version === ext.version)?.manifest;
+  const declared = manifest?.network?.hosts ?? [];
   return (
     <Modal
       title={`Accorder « ${permission} » à « ${ext.name} »`}
@@ -218,6 +251,12 @@ function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permi
       <ErrorBanner error={error} />
       <p>L’accord est tracé et peut être retiré à tout moment ; le retrait arrête aussitôt une exécution en cours.</p>
       <TeamGrantNotice />
+      {permission === 'data.apply' && (manifest?.permissions ?? []).includes('network.hosts') && (
+        // EC-53 : réseau + application sans confirmation (proposition de texte, choix réversible de la coordination).
+        <div className="banner banner-warning" role="note">
+          {APPLY_NETWORK_WARNING}
+        </div>
+      )}
       <GrantFields idPrefix="grant" permission={permission} projects={projects.data ?? []} declaredHosts={declared} value={draft} onChange={setDraft} />
     </Modal>
   );
@@ -288,6 +327,12 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                   <td>
                     {g.scopeText}
                     {g.hosts && <div className="small">Hôtes : {grantHostsText(g.hosts)}</div>}
+                    {g.schedule && (
+                      <div className="small">
+                        Toutes les {g.schedule.everyMinutes} min, sous le compte {g.grantedBy}
+                        {g.schedule.nextDueAt ? ` — prochaine échéance : ${formatDateTime(g.schedule.nextDueAt)}` : ''}
+                      </div>
+                    )}
                   </td>
                   <td className="small">
                     {formatDateTime(g.grantedAt)} par {g.grantedBy}
@@ -389,6 +434,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                 <tr key={r.id}>
                   <td className="small">
                     {formatDateTime(r.startedAt)} par {r.startedBy}
+                    {r.trigger === 'schedule' ? ' (planifiée)' : ''}
                   </td>
                   <td>
                     <Badge tone={RUN_OUTCOME_TONES[r.outcome]}>{RUN_OUTCOME_LABELS[r.outcome]}</Badge>

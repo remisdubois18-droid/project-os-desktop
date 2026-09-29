@@ -14,3 +14,13 @@
 .extensions .extension-policy { margin-top: 24px; padding: 12px; }
 .extension-host { display: block; margin: 4px 0; }
 .extension-host-local { display: block; margin: 2px 0 4px 24px; }
+
+/* Panneaux d'extension (ADR-N8) : cadre distinct des alertes et fenêtres de l'application. */
+.extension-panels { display: grid; gap: 12px; margin-top: 12px; }
+.extension-panel { border: 1px dashed var(--border, #999); border-radius: 6px; padding: 8px 12px; }
+.extension-panel-frame { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px dotted var(--border, #999); padding-bottom: 4px; margin-bottom: 6px; }
+.extension-panel bdi { unicode-bidi: isolate; }
+.extension-panel-heading { font-size: 1rem; margin: 6px 0; }
+.extension-panel-paragraph, .extension-panel-note { white-space: pre-wrap; }
+.extension-panel-fields { display: grid; gap: 4px; margin: 8px 0; }
+.extension-panel-actions { display: flex; gap: 6px; flex-wrap: wrap; }
