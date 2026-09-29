@@ -111,6 +111,9 @@ export function proposalAlerts(input: AlertInput): ProposalAlert[] {
 
   for (const p of input.pendingProposals) {
     if (p.id === input.selfProposalId || p.status !== 'pending' || p.targetTypeKey !== input.targetTypeKey) continue;
+    // Seule une proposition de création peut faire doublon : une modification ou une transition porte le titre de
+    // l'objet qu'elle vise (revue P3-6, P36-8).
+    if (p.kind !== undefined && p.kind !== 'create') continue;
     const score = similarity(input.title, p.payload.title);
     if (score < threshold) continue;
     alerts.push({

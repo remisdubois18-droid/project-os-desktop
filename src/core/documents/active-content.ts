@@ -287,7 +287,8 @@ function scanOoxmlPart(part: string, root: XmlElement, add: (m: string) => void)
 /* ------------------------------------------------------------------ Paquets ODF (lot FMT-1, relance 1) */
 
 /** Parties d'un paquet ODF dont le texte est analysé pour repérer le contenu actif : toutes les parties XML. */
-export const ODF_ACTIVE_CONTENT_PARTS = /\.xml$/i;
+/** Parties XML d'un paquet ODF, ou document à plat entier (`.fodt`, `.fods`, `.fodp`, `.fodg` : mission 3 de L). */
+export const ODF_ACTIVE_CONTENT_PARTS = /\.(xml|fodt|fods|fodp|fodg)$/i;
 
 /** Fichiers d'index des bibliothèques de macros (présents même vides) : pas du code. */
 const ODF_LIBRARY_INDEX = /(^|\/)(script|dialog)-l[cb]\.xml$|\.xlb$/i;

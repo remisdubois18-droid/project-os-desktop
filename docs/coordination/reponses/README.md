@@ -135,3 +135,4 @@ de leurs rapports.
 | REP-20260929-0905-N-7 | N-7 | coordination | hypothèse technique réversible (agent) ; point 1 à compléter après l'ADR de K | en vigueur | aucune |
 | REP-20260929-0925-N-6 | N-6 | coordination | résultat de revue indépendante (ADR-N8 à corriger avant implémentation) ; pré-câblage P3-7 ; hypothèses techniques réversibles | en vigueur | aucune |
 | REP-20260929-0945-K-11 | K-11 | coordination | hypothèses techniques réversibles (agent) ; (d) complète le point 1 de REP-20260929-0905-N-7 ; (e) à confirmer par la revue du pré-câblage | en vigueur | aucune |
+| REP-20260929-1050-M-6 | M-6 | coordination | transmission (K, propriétaire) et libellés du journal ; aucune décision du propriétaire prise à sa place (choix du modèle R-34 et ouverture des hôtes : propriétaire) | en vigueur | aucune |

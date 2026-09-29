@@ -129,9 +129,73 @@ du moment A ; résumé et limites conservées (R-32) ci-dessous.
   vue pré-câblée (P3-4) ; ADR de la conversion facultative (PDF, binaires anciens).
 - **Limites et suites conservées** : formats restants de la matrice (binaires anciens par conversion, `.rtf`, `.xml`
   Word 2003, PDF, FMT-6 : dessin, formules, bases, messagerie, `.mpp`, diagrammes, notes, publication, import `.ics` et
-  `.vcf`) ; prévisualisation fidèle (texte seul aujourd'hui) ; refus d'une bombe de texte en environ 15 s ; budget de
-  nœuds qui compte aussi les parties binaires ; ouverture réelle dans Word, Excel, PowerPoint, Calc et Impress non
-  vérifiée (recette, EC-02).
+  `.vcf`) ; prévisualisation fidèle (texte seul aujourd'hui) ; ouverture réelle dans Word, Excel, PowerPoint, Calc et
+  Impress non vérifiée (recette, EC-02). Limites de la relance 6 reprises au point 1 (2026-09-29) : la bombe de texte
+  est désormais refusée par le plan du rendu en moins d'une seconde (au lieu d'environ 15 s) ; le budget de nœuds
+  compte toujours les parties binaires (mesuré : environ 2 000 nœuds par Mo de données aléatoires, soit environ
+  400 000 pour 200 Mo décompressés, sous le budget de 4 000 000 ; une partie fabriquée faite de `<` reste refusée).
+
+### ADR de la mission 3 (propositions de L ; choix réversibles de la coordination au moment C)
+
+#### ADR-L3-1 — Format produit par la génération depuis une variante avec macros (point 3)
+
+- **Contexte.** Les variantes `.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm` sont traitées nativement par
+  l'adaptateur de la variante sans macros (même moteur, même détecteur du contenu actif). Les macros ne sont jamais
+  exécutées ni interprétées ; elles sont signalées et l'import du modèle exige une confirmation explicite (EC-31).
+  Reste à choisir ce que produit la génération. Contrainte : ne retirer aucune fonction à l'utilisateur.
+- **Options.**
+  (a) **Même variante, macros conservées** : `.docm` (depuis `.docm` ou `.dotm`), `.xlsm`, `.pptm` ; le projet VBA et
+  les parties associées sont repris octet pour octet ; seul le type principal d'un modèle est converti en type de
+  document (`…macroEnabledTemplate…` → `…macroEnabled…`).
+  (b) **Variante sans macros** (`.docx`, `.xlsx`, `.pptx`) : projet VBA, relations et types retirés. Retire une
+  fonction voulue par l'auteur du modèle (boutons, automatismes du document) ; contraire à la consigne.
+  (c) **Choix par modèle** (réglage « conserver les macros dans les documents produits », par défaut (a)) : ajoute un
+  réglage et une migration ; sans demande connue.
+- **Proposition : (a).** Réalisée et prouvée (banc du corpus : parties hors texte identiques, `vbaProject.bin` compris ;
+  parcours d'API `formats-macros.test.ts`). Réversible : passer à (b) ou (c) ne change que les conversions et
+  l'extension de sortie des variantes (`docx.ts`, `xlsx.ts`, `pptx.ts`) et, pour (b), le retrait des parties VBA.
+- **Conséquences et limites.** Le document produit contient les macros du modèle : l'avertissement est celui de
+  l'import du modèle (confirmation explicite, journal) ; le document généré n'en porte pas de nouveau (point ouvert :
+  afficher « contient les macros du modèle » sur le document, à décider au moment C). Un fichier à macros renommé
+  en `.xlsx` ou `.pptx` est refusé (type non reconnu) ; renommé en `.docx`, il est lu et ses macros sont signalées.
+
+#### ADR-L3-2 — Conversion facultative : PDF (FMT-4) et binaires anciens (FMT-5) (point 5, conception seulement)
+
+- **Contexte.** FMT-4 : export PDF de tout document et aperçu fidèle ; FMT-5 : `.doc`, `.dot`, `.xls`, `.xlt`,
+  `.xlsb`, `.ppt`, `.pot`, `.pps`. Consignes : aucune dépendance obligatoire ; convertisseur **déjà installé sur le
+  poste**, jamais obligatoire, jamais redistribué sans revue de licence ; sans convertisseur, « à faire » affiché.
+  Aucun lecteur ni écrivain de ces binaires n'est écrit dans le dépôt (formats fermés, coût et risque élevés).
+- **Proposition.**
+  1. **Détection** d'un convertisseur installé : LibreOffice (`soffice`, chemins usuels de Windows, macOS, Linux, ou
+     chemin saisi dans les réglages) ; version relevée (`--version`). Aucun téléchargement. État affiché dans
+     « Formats pris en charge » (« Convertisseur : LibreOffice x.y détecté » ou « aucun convertisseur : conversion à
+     faire »). Microsoft Office par automatisation COM : évalué plus tard (Windows seul, automatisation non prévue par
+     l'éditeur pour un usage sans surveillance) ; hors de cette proposition.
+  2. **Exécution isolée** : processus séparé, copie de l'entrée dans un dossier temporaire (jamais l'original), profil
+     jetable (`-env:UserInstallation=…`), `--headless --norestore --nolockcheck --convert-to <format>`, sécurité des
+     macros au plus haut et mise à jour des liens désactivée dans ce profil, délai borné (120 s), taille de sortie
+     bornée (`MAX_DOCUMENT_BYTES`). Le résultat n'est jamais cru : il repasse par l'adaptateur (budget de nœuds,
+     contenu actif, métadonnées), comme un fichier importé.
+  3. **FMT-5 (import des binaires anciens)** : conversion vers la variante OOXML de la même famille (`.doc`, `.dot` →
+     `.docx` ; `.xls`, `.xlt`, `.xlsb` → `.xlsx` ; `.ppt`, `.pot`, `.pps` → `.pptx`) ; le modèle conservé est le fichier
+     converti, avec la mention « converti depuis <fichier> par LibreOffice x.y : relisez la mise en forme » ; l'original
+     est gardé à côté pour la traçabilité (jamais modifié). Export vers le binaire d'origine : même convertisseur, sur
+     demande.
+  4. **FMT-4 (PDF)** : export d'une version de document en PDF (fichier dérivé, pas une nouvelle version), aperçu
+     fidèle par ce PDF affiché par le lecteur PDF intégré de Chromium (aucune dépendance nouvelle).
+  5. **Matrice** : état « couvert si un convertisseur est présent » (extension du type de déclaration de L,
+     `src/core/formats/types.ts`), preuve par un convertisseur simulé (script de test) et par un test réel ignoré sans
+     LibreOffice ; comportement sans convertisseur prouvé (« à faire » affiché, message expliqué, rien d'écrit).
+  6. **Licences** : LibreOffice (MPL-2.0 et autres) est appelé comme programme séparé déjà installé, jamais empaqueté ni
+     redistribué : aucune obligation sur le code du produit ; toute redistribution demanderait une revue de licence et
+     une demande à la coordination (empaquetage).
+  7. **Accès** : méthodes neuves (`documents.converterStatus`, `documents.convertFile`, `documents.exportPdf`) : demande
+     de précision d'accès à K au moment de leur écriture.
+- **Constat vérifié dans l'environnement de développement** : LibreOffice y est installé **sans** Writer, Calc ni
+  Impress (paquets `libreoffice-core` et `libreoffice-common` seuls) : `--convert-to` échoue (« source file could not
+  be loaded ») ; la détection devra donc essayer une conversion témoin, pas seulement trouver `soffice`.
+- **Points ouverts** : format cible des binaires (OOXML proposé, ODF possible) ; conservation de l'original ;
+  automatisation de Microsoft Office ; emplacement du réglage du chemin du convertisseur.
 
 ## Fichiers attribués (seuls modifiables)
 
@@ -257,6 +321,34 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Peut continuer : tout.
 - Réponse en vigueur : REP-20260928-1410-L-6 — report à l'intégration avec les textes corrigés de la revue ; registre : lignes existantes `UC23.formats-classeurs-modeles` et `UC23.formats-presentations` mises à jour (P-1) ; N prévenu
 - Historique des réponses : REP-20260928-1410-L-6
+
+### L-7 — Précision d'accès de `documents.exportView` (mission 3, point 4)
+- Statut : en attente d'une réponse
+- Répondant attendu : chantier K (par la coordination)
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit bc097fb — 2026-09-29T09:30Z
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « La méthode neuve `documents.exportView` (`src/core/contracts/api/documents.ts`) exporte une vue de la méthode d'un projet (`projectId`) vers un fichier choisi hors de l'espace ; elle lit `projects.get`, `items.list` et `projects.columnValues` par le dispatcher (contrôles appliqués aux appels imbriqués) et n'écrit rien dans l'espace. Le chantier K peut-il ajouter sa précision RC-03 : lecture, portée projet (cible résolue par `resolveDocumentsAccessTarget` depuis `projectId`), libellé « Exporter une vue » ? »
+- Contexte : D3-5, D3-9 (précisions d'accès, A3-G-1) ; en attendant, la règle par défaut s'applique (écriture, portée espace, permission explicite) : prudente, mais un lecteur d'une équipe ne peut pas exporter une vue qu'il voit. Aucun fichier de K modifié par L.
+- Options : (a) lecture, portée projet (recommandé : même donnée que l'écran de la vue) ; (b) écriture, portée projet (l'export crée un fichier sur le poste) ; (c) statu quo (règle par défaut).
+- Bloqué : rien (export fonctionnel en mode individuel et pour qui a la permission).
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### L-8 — Mission 3 : report de la matrice, de l'inventaire, du contrat et du registre à l'intégration
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — commit bc097fb — 2026-09-29T09:30Z
+- Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
+- Question exacte : « À l'intégration de la mission 3 : (1) reporter `docs/formats/MATRICE.md` dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` : `.fodt`, `.fods`, `.fodp`, `.docm`/`.dotm`, `.xlsm`/`.xltm`, `.pptm`/`.potm` couverts par le module Documents (import F3, aperçu F1, génération F3, export F3), export des vues (module « Export des vues », L) en `.xlsx`, `.ods`, `.csv` couvert F2 ; lots de l'inventaire « mission 3 de L » pour ces formats, binaires anciens en FMT-5 (A3L-13) ; (2) reporter dans `docs/CONTRACTS.md` les ajouts du contrat de L : `TEMPLATE_FORMATS` += `fodt`, `fods`, `fodp`, `docm`, `xlsm`, `pptm` (colonne `format` libre : aucune migration), méthode `documents.exportView` et `VIEW_EXPORT_FORMATS` ; module de formats `views` (`src/core/formats/types.ts`) ; (3) registre : `UC23.export-vues` avec ses chemins (`src/backend/modules/documents/export-view.ts`, `src/core/spreadsheets/ods-write.ts`, `src/renderer/features/documents/ExportViewAction.tsx`, `src/core/formats/views.ts`), et les variantes à plat et à macros dans les lignes existantes des formats de L ; (4) prévenir N : `templateExtensions()` rend désormais aussi `.docm, .dotm, .xlsm, .xltm, .pptm, .potm, .fodt, .fods, .fodp`. »
+- Contexte : LIV-20260929-0830-L et LIV-20260929-0840-L ; aucun de ces fichiers n'est modifié par L.
+- Options : report à l'intégration (recommandé) ; report différé (la matrice commitée de L reste la référence).
+- Bloqué : rien.
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
 
 ## Journal
 
@@ -919,3 +1011,70 @@ d'environ 950 Mo au refus), pas en processus séparé plafonné. Le budget de n�
 - Mission 2 close le 2026-09-29 (décision du propriétaire R-32, périmètre de la mission seulement). Section « Mission 3 —
   prévue, non lancée » ajoutée par la coordination au moment A (P-6, P-7) avec les limites et suites conservées ; aucune
   action attendue avant la livraison du lancement.
+
+## Mission 3 — journal
+
+### 2026-09-29T08:26Z — LIV-20260929-0830-L reçu
+- **LIV-20260929-0830-L reçu** le 2026-09-29 à 08:26Z : lancement de la mission 3 (moment A, plan 2.1 ; R-32, R-33).
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `a68f84d`).
+
+### 2026-09-29T09:06Z — LIV-20260929-0840-L reçu
+- **LIV-20260929-0840-L reçu** le 2026-09-29 à 09:06Z : pré-câblage P3-4 intégré (`f06c566`) ; point 4 (export des vues)
+  débloqué.
+- Fusion de `origin/claude/cool-curie-c6snmd` (tête `d8daedc`, postérieure à la tête `7fc71f9` annoncée).
+
+### 2026-09-29T09:20Z — Mission 3 : compte rendu
+
+**UC** : UC-23 à UC-28, UC-40 (formats), UC-16 (export des vues de la méthode). Aucune migration (colonne `format`
+libre). Dépendances inchangées (`esbuild`, déjà en dépendance de développement, sert seulement à un test).
+
+- **Point 1 (EC-49, M2R6-L-5, M2R6-L-7)** — commit `06f9211`. Plan du rendu (`planRender`, `wordml.ts`) parcouru par
+  chaque moteur (DOCX, ODF, DrawingML) avant de construire la sortie : texte exact et minimum des nœuds produits,
+  refus avant allocation. Bombes de 2 000 000 d'emplacements refusées sous un tas plafonné à 256 Mo (processus séparé :
+  119 à 155 Mo au refus, 1,4 à 4,7 s), partie inchangée au refus ; bombe de texte refusée en moins d'une seconde (au
+  lieu d'environ 15 s). E19 (valeur de liste XLSX) et E20 (seuil exact 50 000 000) repris en tests.
+  Fichiers : `src/core/documents/{wordml,odf}.ts`, `src/core/presentations/drawingml.ts`, `src/core/formats/documents.ts`,
+  `docs/formats/MATRICE.md`, `tests/unit/formats-robustesse-8.test.ts` (nouveau).
+- **Point 2 (ODF à plat)** — commit `5d33b17`. Variante « à plat » de l'adaptateur ODF (un seul fichier
+  `office:document`, même moteur) : `.fodt`, `.fods`, `.fodp` importés, prévisualisés, générés (à plat, modèle →
+  document) et exportés ; mêmes emplacements, aperçu, relecture et métadonnées que le paquet équivalent (tests de
+  parité) ; contenu actif par le même détecteur (`office:scripts`, événements, objets et images incorporés).
+  Fichiers : `src/backend/modules/documents/{odt,adapters}.ts`, `src/core/documents/{odf,active-content}.ts`,
+  `src/core/contracts/api/documents.ts`, `src/core/formats/{documents,inventory}.ts`, `docs/formats/MATRICE.md`,
+  `tests/fixtures/formats/{flat-builder.ts (nouveau),corpus.ts}`, corpus `note.fodt`, `note.fods`, `note.fodp`,
+  `tests/unit/formats-{plat (nouveau),bench}.test.ts`, `tests/integration/formats-plat.test.ts` (nouveau).
+- **Points 3, 5, 6** — commit `cd5e5a5` (et `d18a002`, `41f396a`). Variantes à macros natives par une fabrique par
+  variante des adaptateurs Word, Excel, PowerPoint (aucun second moteur) ; macros jamais exécutées, signalées, import
+  sur confirmation ; génération dans la même variante, projet VBA repris octet pour octet (**ADR-L3-1**) ;
+  **ADR-L3-2** (conversion facultative, conception seulement) ; lots de l'inventaire (A3L-13).
+  Fichiers : `src/backend/modules/documents/{docx,xlsx,pptx,adapters}.ts`, `src/core/contracts/api/documents.ts`,
+  `src/core/formats/{documents,inventory}.ts`, `docs/formats/MATRICE.md`, `tests/fixtures/formats/corpus.ts`, corpus
+  `note.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm`, `tests/unit/formats-bench.test.ts`,
+  `tests/integration/formats-macros.test.ts` (nouveau), `tests/e2e/formats.spec.ts`, cette fiche.
+- **Point 4 (export des vues)** — commits `bc097fb`, `4f75dd7`. `documents.exportView` : table calculée par
+  `viewTable` (P3-4) sur `items.list` et `projects.columnValues` appelés par le dispatcher ; `.xlsx` par
+  `xlsx-sheet.ts` (M, lecture seule), `.ods` par `ods-write.ts` (nouveau), `.csv` par `core/domain/csv.ts` ;
+  valeurs en texte, formules neutralisées ; action « Exporter… » dans `viewActions`. Module de formats « Export des
+  vues » (xlsx, ods, csv couverts F2). Fichiers : `src/backend/modules/documents/{export-view (nouveau),index}.ts`,
+  `src/core/contracts/api/documents.ts`, `src/core/formats/{types,inventory,declarations,views (nouveau)}.ts`,
+  `src/core/spreadsheets/ods-write.ts` (nouveau), `src/renderer/features/documents/{ExportViewAction (nouveau),index}.tsx`,
+  `docs/formats/MATRICE.md`, `tests/integration/documents-export-vues.test.ts` (nouveau),
+  `tests/e2e/{documents-export-vues (nouveau),formats}.spec.ts`. Demandes **L-7** (précision d'accès, K) et **L-8**
+  (reports à l'intégration).
+- **Mutations rejouées par L** (fichier restauré après chacune) : plan retiré de chaque moteur, valeurs des lignes non
+  comptées, nœuds d'une valeur à 0, texte XLSX non compté, borne ×10, `>=` au lieu de `>` ; à plat : détecteur, type
+  converti, racine et type non vérifiés, budget et taille retirés, images, aperçu ; macros : conversions, types
+  acceptés, extension produite ; export : options ignorées, CSV sans neutralisation, colonnes calculées non lues,
+  fichier existant, dossier de l'espace, cellules en nombre : **toutes détectées**.
+
+**Vérifié** : `npm run formats:matrice` (matrice régénérée, test des preuves conforme) ; `npm run verify` sur
+`4f75dd7` : sortie 0, frontières conformes, « aucun chevauchement trouvé », 132 fichiers (1 ignoré), **1 562 tests**
+(7 ignorés), e2e **63** (1 ignoré) ; `tests/unit/xlsx-sheet.test.ts` rejoué dans `verify`.
+
+**Limites** : conversion par LibreOffice non vérifiable ici (`libreoffice-core` seul, sans Writer, Calc ni Impress :
+essais de fichiers à plat écrits par LibreOffice ignorés) ; le document généré depuis un modèle à macros ne porte pas
+d'avertissement propre (point ouvert d'ADR-L3-1) ; export des vues : valeurs en texte (nombres non calculables), accès
+par la règle par défaut en attendant L-7 ; ouverture réelle dans Word, Excel, PowerPoint, Calc, Impress non vérifiée
+(recette).
+
+**Questions** : L-7 et L-8 (en attente d'une réponse) ; choix réversibles d'ADR-L3-1 et ADR-L3-2 (moment C).
