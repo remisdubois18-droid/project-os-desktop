@@ -1,0 +1,290 @@
+/**
+ * Bibliothèque des packs d'éléments de l'espace (ADR G-2) : création depuis une méthode, export vers un fichier choisi,
+ * lecture sans exécution, import **par copie** (jamais de remplacement : une version présente n'est ni modifiée ni
+ * retirée), situation des modèles référencés. Seuls les fichiers explicitement choisis par l'utilisateur sont lus ou
+ * écrits ; les modèles documentaires sont lus par l'API `documents.*` (lecture seule), jamais leurs tables.
+ */
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import type { TemplateDetail } from '../../../core/contracts/api/documents';
+import type { PackDetail, PackFilePreview, PackFileState, PackOrigin, PackSummary, TemplateCandidate, TemplateRefResolution } from '../../../core/contracts/api/packs';
+import { PosError } from '../../../core/contracts/errors';
+import { newId } from '../../../core/domain/ids';
+import { compareSemver } from '../../../core/domain/semver';
+import {
+  ELEMENT_PACK_MAX_BYTES,
+  buildElementPack,
+  contentFromMethod,
+  contentIssues,
+  parseElementPack,
+  serializeElementPack,
+  type ElementPack,
+  type ElementPackContent,
+  type TemplateRef,
+} from '../../../core/packs';
+import type { BackendApp } from '../../app/backend-app';
+import { checksumOf } from '../../util/hash';
+import { refuseInsideDirectory, requireAbsolute } from '../../util/paths';
+import type { WorkspaceSession } from '../../workspace/session';
+
+const PATH_EXAMPLE = 'C:\\Dossier\\pack-elements.json';
+/** Genre d'entité des événements du module (journal). */
+export const PACK_ENTITY = 'element_pack';
+
+interface Row {
+  pack_key: string;
+  version: string;
+  name: string;
+  description: string;
+  author: string;
+  created_at: string;
+  software: string;
+  checksum: string;
+  content: string;
+  origin: PackOrigin;
+  added_at: string;
+  added_by: string;
+}
+
+function toDetail(r: Row): PackDetail {
+  const content = JSON.parse(r.content) as ElementPackContent;
+  return {
+    key: r.pack_key,
+    version: r.version,
+    name: r.name,
+    description: r.description,
+    author: r.author,
+    createdAt: r.created_at,
+    checksum: r.checksum,
+    origin: r.origin,
+    addedAt: r.added_at,
+    addedBy: r.added_by,
+    software: JSON.parse(r.software) as PackDetail['software'],
+    counts: { workflows: content.workflows.length, forms: content.forms.length, templates: content.templates.length },
+    content,
+  };
+}
+
+function summary(d: PackDetail): PackSummary {
+  const { content: _c, software: _s, ...rest } = d;
+  return rest;
+}
+
+export class PacksService {
+  constructor(
+    private readonly s: WorkspaceSession,
+    private readonly app: BackendApp,
+  ) {}
+
+  private row(key: string, version: string): Row | undefined {
+    return this.s.db.get<Row>('SELECT * FROM packs_versions WHERE pack_key = ? AND version = ?', key, version);
+  }
+
+  list(): PackSummary[] {
+    return this.s.db
+      .all<Row>('SELECT * FROM packs_versions')
+      .map(toDetail)
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr') || a.key.localeCompare(b.key) || compareSemver(b.version, a.version))
+      .map(summary);
+  }
+
+  get(key: string, version: string): PackDetail {
+    const r = this.row(key, version);
+    if (!r) throw new PosError('NOT_FOUND', `Pack d’éléments introuvable : ${key} ${version}.`);
+    return toDetail(r);
+  }
+
+  /** Enregistre une version (jamais de remplacement) et trace l'opération. */
+  private insert(pack: ElementPack, origin: PackOrigin, summaryText: string): PackDetail {
+    this.s.tx(() => {
+      if (this.row(pack.key, pack.version)) {
+        throw new PosError('CONFLICT', `La version ${pack.version} du pack « ${pack.key} » existe déjà dans l’espace : elle n’est jamais remplacée. Choisissez une autre version ou une autre clé.`);
+      }
+      this.s.db.run(
+        `INSERT INTO packs_versions (pack_key, version, name, description, author, created_at, software, checksum, content, origin, added_at, added_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        pack.key,
+        pack.version,
+        pack.name,
+        pack.description,
+        pack.author,
+        pack.createdAt,
+        JSON.stringify(pack.software),
+        pack.checksum,
+        JSON.stringify(pack.content),
+        origin,
+        this.s.now(),
+        this.s.actor.name,
+      );
+      this.s.record({
+        projectId: null,
+        entityKind: PACK_ENTITY,
+        entityId: `${pack.key}@${pack.version}`,
+        action: origin,
+        data: { checksum: pack.checksum, summary: summaryText },
+      });
+    });
+    return this.get(pack.key, pack.version);
+  }
+
+  async create(p: {
+    methodKey: string;
+    methodVersion: string;
+    key: string;
+    version: string;
+    name: string;
+    description?: string | undefined;
+    author?: string | undefined;
+    workflows: string[];
+    forms: string[];
+    templates: { templateId: string; versionId?: string | undefined }[];
+  }): Promise<PackDetail> {
+    if (p.workflows.length + p.forms.length + p.templates.length === 0) {
+      throw new PosError('VALIDATION', 'Choisissez au moins un workflow, un formulaire ou une référence de modèle.');
+    }
+    if (this.row(p.key, p.version)) {
+      throw new PosError('CONFLICT', `La version ${p.version} du pack « ${p.key} » existe déjà : choisissez une version supérieure.`);
+    }
+    const def = this.s.methods.get(p.methodKey, p.methodVersion).definition;
+    const refs: TemplateRef[] = [];
+    for (const t of p.templates) {
+      const detail = await this.app.call('documents.getTemplate', { templateId: t.templateId });
+      const v = t.versionId
+        ? detail.versions.find((x) => x.id === t.versionId)
+        : [...detail.versions].filter((x) => x.status === 'published').sort((a, b) => b.version - a.version)[0] ?? detail.versions[detail.versions.length - 1];
+      if (!v) throw new PosError('NOT_FOUND', `Aucune version du modèle « ${detail.name} ».`);
+      if (!refs.some((r) => r.sha256 === v.sha256)) refs.push({ sha256: v.sha256, name: detail.name, format: detail.format });
+    }
+    const content = contentFromMethod(def, { workflows: p.workflows, forms: p.forms }, refs);
+    const issues = contentIssues(content);
+    if (issues.length) throw new PosError('VALIDATION', 'Les éléments choisis ne forment pas un pack cohérent.', issues);
+    const pack = buildElementPack(
+      {
+        key: p.key,
+        version: p.version,
+        name: p.name,
+        description: p.description ?? '',
+        author: p.author ?? '',
+        createdAt: this.s.now(),
+        software: { name: this.app.info().name, version: this.s.appVersion },
+      },
+      content,
+      checksumOf,
+    );
+    return this.insert(pack, 'created', `Pack d’éléments « ${pack.name} » v${pack.version} créé depuis ${def.name} ${def.version}`);
+  }
+
+  export(p: { key: string; version: string; path: string; overwrite?: boolean | undefined }): { path: string; checksum: string; bytes: number } {
+    const d = this.get(p.key, p.version);
+    const path = requireAbsolute(p.path, PATH_EXAMPLE);
+    refuseInsideDirectory(this.s.info.directory, path, 'Le pack d’éléments exporté');
+    if (!existsSync(dirname(path)) || !statSync(dirname(path)).isDirectory()) throw new PosError('NOT_FOUND', `Le dossier de destination n’existe pas : ${dirname(path)}`);
+    if (existsSync(path)) {
+      if (statSync(path).isDirectory()) throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.');
+      if (!p.overwrite) throw new PosError('CONFLICT', `Le fichier existe déjà : ${path}`, { path });
+    }
+    const pack: ElementPack = buildElementPack(
+      { key: d.key, version: d.version, name: d.name, description: d.description, author: d.author, createdAt: d.createdAt, software: d.software },
+      d.content,
+      checksumOf,
+    );
+    const text = serializeElementPack(pack);
+    const tmp = `${path}.${newId()}.tmp`;
+    try {
+      writeFileSync(tmp, text, { encoding: 'utf8', flag: 'wx' });
+      renameSync(tmp, path);
+    } catch (e) {
+      rmSync(tmp, { force: true });
+      throw new PosError('INTERNAL', `Impossible d’écrire le fichier : ${(e as Error).message}`);
+    }
+    this.s.tx(() =>
+      this.s.record({
+        projectId: null,
+        entityKind: PACK_ENTITY,
+        entityId: `${d.key}@${d.version}`,
+        action: 'exported',
+        data: { path, checksum: pack.checksum, summary: `Pack d’éléments « ${d.name} » v${d.version} exporté (${path})` },
+      }),
+    );
+    return { path, checksum: pack.checksum, bytes: Buffer.byteLength(text, 'utf8') };
+  }
+
+  private readFile(path: string): { abs: string; pack: ElementPack } {
+    const abs = requireAbsolute(path, PATH_EXAMPLE);
+    if (!existsSync(abs) || !statSync(abs).isFile()) throw new PosError('NOT_FOUND', `Fichier introuvable : ${abs}`);
+    if (statSync(abs).size > ELEMENT_PACK_MAX_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale d’un pack d’éléments (${ELEMENT_PACK_MAX_BYTES / 1024} Kio).`);
+    let text: string;
+    try {
+      text = readFileSync(abs, 'utf8');
+    } catch (e) {
+      throw new PosError('INTERNAL', `Impossible de lire le fichier : ${(e as Error).message}`);
+    }
+    return { abs, pack: parseElementPack(text, checksumOf) };
+  }
+
+  private stateOf(pack: ElementPack): { state: PackFileState; message: string } {
+    const existing = this.row(pack.key, pack.version);
+    if (!existing) return { state: 'absent', message: `La version ${pack.version} du pack « ${pack.key} » sera ajoutée à la bibliothèque, à côté des autres versions.` };
+    if (existing.checksum === pack.checksum) return { state: 'identical', message: 'Cette version est déjà dans la bibliothèque à l’identique : l’import ne changera rien.' };
+    return {
+      state: 'conflict',
+      message: `La version ${pack.version} du pack « ${pack.key} » existe déjà avec un autre contenu : elle ne sera jamais remplacée. Importez une copie sous une autre clé.`,
+    };
+  }
+
+  private suggestKey(key: string): string {
+    const taken = new Set(this.s.db.all<{ pack_key: string }>('SELECT DISTINCT pack_key FROM packs_versions').map((r) => r.pack_key));
+    const base = `${key}_copie`.slice(0, 74);
+    let candidate = base;
+    for (let i = 2; taken.has(candidate); i++) candidate = `${base}_${i}`;
+    return candidate;
+  }
+
+  read(path: string): PackFilePreview {
+    const { abs, pack } = this.readFile(path);
+    const { state, message } = this.stateOf(pack);
+    const { format: _f, formatVersion: _v, content, ...meta } = pack;
+    return {
+      path: resolve(abs),
+      pack: { ...meta, content, counts: { workflows: content.workflows.length, forms: content.forms.length, templates: content.templates.length } },
+      state,
+      stateMessage: message,
+      installedVersions: this.s.db
+        .all<{ version: string }>('SELECT version FROM packs_versions WHERE pack_key = ?', pack.key)
+        .map((r) => r.version)
+        .sort((a, b) => compareSemver(b, a)),
+      suggestedKey: state === 'conflict' ? this.suggestKey(pack.key) : null,
+    };
+  }
+
+  import(p: { path: string; checksum: string; targetKey?: string | undefined }): { detail: PackDetail; created: boolean } {
+    const { abs, pack: read } = this.readFile(p.path);
+    if (read.checksum !== p.checksum) throw new PosError('CONFLICT', 'Le fichier a changé depuis son aperçu : relisez-le avant de l’importer.');
+    const pack: ElementPack = p.targetKey && p.targetKey !== read.key ? { ...read, key: p.targetKey } : read;
+    const { state } = this.stateOf(pack);
+    if (state === 'identical') return { detail: this.get(pack.key, pack.version), created: false };
+    if (state === 'conflict') {
+      throw new PosError('CONFLICT', `La version ${pack.version} du pack « ${pack.key} » existe déjà avec un autre contenu : elle n’est pas remplacée. Importez une copie sous une autre clé.`);
+    }
+    const copyNote = pack.key !== read.key ? ` (copie de « ${read.key} »)` : '';
+    return { detail: this.insert(pack, 'imported', `Pack d’éléments « ${pack.name} » v${pack.version} importé${copyNote} depuis ${abs}`), created: true };
+  }
+
+  /** Situation des modèles référencés : correspondance exacte par empreinte, sinon modèles de même nom (au choix). */
+  async resolveTemplates(key: string, version: string): Promise<TemplateRefResolution[]> {
+    const d = this.get(key, version);
+    if (d.content.templates.length === 0) return [];
+    const summaries = await this.app.call('documents.listTemplates', { includeArchived: true });
+    const details: TemplateDetail[] = [];
+    for (const t of summaries) details.push(await this.app.call('documents.getTemplate', { templateId: t.id }));
+    const candidates = (t: TemplateDetail): TemplateCandidate[] =>
+      t.versions.map((v) => ({ templateId: t.id, templateName: t.name, versionId: v.id, version: v.version, status: v.status }));
+    const norm = (s: string) => s.trim().toLocaleLowerCase('fr');
+    return d.content.templates.map((ref) => {
+      let match: TemplateCandidate | null = null;
+      for (const t of details) for (const c of candidates(t)) if (!match && t.versions.find((v) => v.id === c.versionId)!.sha256 === ref.sha256) match = c;
+      const sameName = match ? [] : details.filter((t) => norm(t.name) === norm(ref.name)).map((t) => candidates(t).sort((a, b) => b.version - a.version)[0]!).filter(Boolean);
+      return { ref, match, sameName };
+    });
+  }
+}
