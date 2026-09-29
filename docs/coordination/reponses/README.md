@@ -122,3 +122,11 @@ de leurs rapports.
 | REP-20260928-0934-R-25 | R-25 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (orientation retenue sur proposition de la coordination) | en vigueur | aucune |
 | REP-20260928-0934-R-31 | R-31 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) | en vigueur | aucune |
 | REP-20260928-1040-L-4 | L-4 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-1240-K-8 | K-8 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-1240-K-9 | K-9 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-1240-K-10 | K-10 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-1240-M-5 | M-5 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-1300-L-5 | L-5 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-1330-N-5 | N-5 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260928-1410-L-6 | L-6 | coordination | hypothèse technique réversible (agent) | en vigueur | aucune |
+| REP-20260929-0725-R-32 | R-32 | propriétaire (consigné par la coordination) | décision du propriétaire (confirmée) (périmètre des missions 2 de K, L, M, N seulement) | en vigueur | aucune |

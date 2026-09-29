@@ -143,3 +143,8 @@ silence).
 pris en charge ») et FMT-1 (`.odt`, `.ott`, `.dotx` prouvés) **intégrés** (chantier L, `20772a3`) ; relance 1 de L
 (contenu actif ODF, contrôle des preuves) ; FMT-2 et suivants à venir. Ouverture réelle dans Word et LibreOffice : recette
 (non vérifiée). Fichiers produits par les suites elles-mêmes : à ajouter au corpus lors de la recette.
+
+**État au 2026-09-29** : FMT-3 (présentations `.pptx`, `.potx`, `.ppsx`, `.odp`, `.otp` comme modèles) et la partie
+« modèles » de FMT-2 (classeurs `.xlsx`, `.xltx`, `.ods`, `.ots`) **intégrés** (mission 2 de L, `da2e6d4` ; mission close le
+2026-09-29, décision R-32, périmètre de la mission seulement). Restent : export des vues et registres en classeur (fin
+de FMT-2), FMT-4 à FMT-6 et les variantes à plat ou à macros listées au §3 (écart EC-05).

@@ -1,7 +1,7 @@
 # Boîte de réception des questions
 
 Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche de référence
-`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-28T09:4xZ.
+`claude/cool-curie-c6snmd`). Format, statuts et règles : `README.md`. Dernière mise à jour : 2026-09-29T07:3xZ.
 
 - **Posée par … commit** : pour les questions de la coordination (`R-…`), le commit est celui qui a ajouté ce fichier
   (`git log --diff-filter=A -- docs/coordination/QUESTIONS.md`).
@@ -37,6 +37,13 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
   juridique validé par un professionnel du droit). R-23 est ainsi entièrement répondue. **Plus aucune question
   n'attend une réponse du propriétaire.** Aucune fonction nouvelle n'est livrée par cette consignation.
 
+- Mise à jour du 2026-09-29 (vers 07:3xZ) : votre décision de clôture des missions 2 de K, L, M et N est consignée
+  (**R-32**, rapport `reponses/REP-20260929-0725-R-32.md`, section « Décision du propriétaire du 2026-09-29 ») :
+  `répondue` (travaux : préparation des missions suivantes et d'EC-39 au moment A). Portée limitée au périmètre de ces
+  missions (ni validation finale des chantiers, ni validation des 42 cas d'usage, ni diffusion). Les questions K-8 à
+  K-10, L-5, L-6, M-5 et N-5 du 2026-09-28 figurent au tableau des chantiers K, L, M, N ; la synthèse ci-dessous reste
+  celle du 2026-09-28T09:4xZ. Aucune question n'attend une réponse du propriétaire.
+
 ## Synthèse au 2026-09-28T09:4xZ
 
 | Statut | Nombre | ID |
@@ -58,6 +65,17 @@ de ») et relances des chantiers K, L, M, N (`LIVRAISONS.md`).
 Aucune au 2026-09-28T09:4xZ. Les quatre dernières (R-22, R-24, R-25, R-31) ont été répondues vers 09:34Z : section
 suivante ; leur texte d'origine est archivé plus bas (« Archive — questions R-22, R-24, R-25, R-31 telles que
 posées »).
+
+## Décision du propriétaire du 2026-09-29
+
+Rapport complet : `reponses/REP-20260929-0725-R-32.md`. R-32 : proposée par la coordination (session
+session_01DicSTsgHcvBZyier39WbgU, branche claude/cool-curie-c6snmd, commit `7b75228`, 2026-09-29 ; « clôture proposée au
+propriétaire » au registre et à la revue `docs/chantiers/controle/revue-2026-09-28-moment-C-relance1-KLMN.md`).
+Session destinataire : session_01DicSTsgHcvBZyier39WbgU.
+
+| ID | Statut | Réponse en vigueur | Historique des réponses | Suivi | Travaux |
+|---|---|---|---|---|---|
+| R-32 | répondue | REP-20260929-0725-R-32 (missions 2 de K, L, M, N closes ; périmètre des missions seulement) | idem | — | limites et suites conservées dans `ECARTS.md` et les fiches ; missions suivantes et EC-39 préparées au moment A ; aucun lancement sans votre accord |
 
 ## Réponses du propriétaire du 2026-09-28, vers 09:34Z
 
