@@ -2,11 +2,12 @@
  * Page projet : onglets issus des vues de la méthode, des modules et du noyau.
  * Toutes les vues partagent la même liste d'objets, rechargée après chaque écriture validée.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { ViewDef } from '../../../core/contracts/method';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { useNavigation } from '../../shell/navigation';
 import { Badge, Button, ErrorBanner, Spinner, TabGroups } from '../../components/ui';
 import { projectTabs } from '../registry';
 import type { ProjectContext, ProjectTabGroup } from '../types';
@@ -14,6 +15,7 @@ import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { PhaseStepper, PhasesTab } from './PhasesTab';
 import { ItemEditor, type EditorTarget } from './ItemEditor';
+import { ModulePanels } from './module-panels';
 import { ProjectHistory } from './ProjectHistory';
 import { ProjectSheet } from './ProjectSheet';
 import { CalendarView } from './views/CalendarView';
@@ -36,7 +38,17 @@ function renderView(view: ViewDef, ctx: ProjectContext) {
   }
 }
 
-export function ProjectPage({ projectId, initialTab }: { projectId: string; initialTab?: string | undefined }) {
+export function ProjectPage({
+  projectId,
+  initialTab,
+  initialItemId,
+}: {
+  projectId: string;
+  initialTab?: string | undefined;
+  /** Fiche à ouvrir à l'arrivée (panneaux des modules, P3-7) : ouverte seulement si l'objet appartient au projet. */
+  initialItemId?: string | undefined;
+}) {
+  const { navigate } = useNavigation();
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
   const detail = useQuery(() => call('projects.get', { id: projectId }), [projectId], concerns);
   const items = useQuery(() => call('items.list', { projectId }), [projectId], concerns);
@@ -48,6 +60,8 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
   const [tab, setTab] = useState<string | null>(initialTab ?? null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [createMenu, setCreateMenu] = useState(false);
+  const [pendingItem, setPendingItem] = useState<string | null>(initialItemId ?? null);
+  const [itemNotice, setItemNotice] = useState<string | null>(null);
 
   const ctx: ProjectContext | null = useMemo(
     () =>
@@ -65,6 +79,14 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
         : null,
     [detail.data, items.data],
   );
+
+  // Fiche demandée par un panneau de module (P3-7) : un objet absent de ce projet n'est jamais ouvert ici.
+  useEffect(() => {
+    if (!pendingItem || !items.data) return;
+    if (items.data.some((i) => i.id === pendingItem)) setEditor({ mode: 'edit', itemId: pendingItem });
+    else setItemNotice('L’objet demandé n’appartient pas à ce projet ou n’est plus disponible.');
+    setPendingItem(null);
+  }, [pendingItem, items.data]);
 
   if (detail.error) return <div className="page"><ErrorBanner error={detail.error} /></div>;
   if (!ctx) return <div className="page"><Spinner /></div>;
@@ -151,9 +173,21 @@ export function ProjectPage({ projectId, initialTab }: { projectId: string; init
         )}
       </header>
       {phases.data && <PhaseStepper overview={phases.data} />}
+      {itemNotice && (
+        <p className="muted small" role="status" data-testid="item-notice">
+          {itemNotice}
+        </p>
+      )}
       <TabGroups label="Rubriques du projet" groups={groups} active={active} onChange={setTab} />
       <div className="tab-panel" role="tabpanel">
         {active === 'cockpit' && <CockpitView ctx={ctx} />}
+        {active === 'cockpit' && (
+          <ModulePanels
+            placement="project"
+            projectId={project.id}
+            openItem={(pid, itemId) => (pid === project.id ? setPendingItem(itemId) : navigate({ kind: 'project', projectId: pid, itemId }))}
+          />
+        )}
         {activeView && activeView.kind !== 'list' && (
           <div className="view-toolbar">
             <ViewActions view={activeView} ctx={ctx} options={DEFAULT_VIEW_TABLE_OPTIONS} />

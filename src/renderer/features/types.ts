@@ -119,6 +119,37 @@ export interface MeetingPanel {
   render(ctx: MeetingPanelContext): ReactNode;
 }
 
+/** Emplacement d'un panneau de module (pré-câblage P3-7) : écran d'un projet ou accueil de l'espace. */
+export type ModulePanelPlacement = 'project' | 'workspace';
+
+/**
+ * Contexte **minimal** d'un panneau de module (pré-câblage P3-7 ; panneaux `ui.panel` des extensions, chantier N ;
+ * revue de l'ADR-N8) : ni objets, ni méthode, ni création, ni compte. Le module lit ce qu'il affiche par l'API, sous le
+ * contrôle d'accès du compte actif ; l'hôte remonte le panneau à chaque changement de compte.
+ */
+export interface ModulePanelContext {
+  placement: ModulePanelPlacement;
+  /** Projet affiché (`project`), sinon `null` (accueil de l'espace). */
+  projectId: string | null;
+  /**
+   * Navigation ordinaire vers la fiche d'un objet d'un projet : l'écran du projet applique le contrôle d'accès et
+   * refuse un objet qui n'appartient pas au projet.
+   */
+  openItem(projectId: string, itemId: string): void;
+}
+
+/**
+ * Panneau ajouté par un module dans l'écran d'un projet (onglet « Tableau de bord », après le tableau de bord, quelle
+ * que soit sa composition) ou à l'accueil de l'espace (liste des projets). Chaque panneau est isolé par une barrière
+ * d'erreur : un panneau en échec n'empêche pas l'écran de s'afficher.
+ */
+export interface ModulePanel {
+  key: string;
+  order: number;
+  placements: readonly ModulePanelPlacement[];
+  render(ctx: ModulePanelContext): ReactNode;
+}
+
 export interface FeatureModule {
   id: string;
   sections?: WorkspaceSection[];
@@ -130,4 +161,6 @@ export interface FeatureModule {
   viewActions?: ViewAction[];
   /** Panneaux dans l'écran d'une réunion (enregistrement, R-31). */
   meetingPanels?: MeetingPanel[];
+  /** Panneaux dans l'écran d'un projet ou à l'accueil de l'espace (`ui.panel` des extensions, P3-7). */
+  modulePanels?: ModulePanel[];
 }

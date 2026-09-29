@@ -4,6 +4,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
+import { ModulePanels } from './module-panels';
 import { NewProjectWizard } from './NewProjectWizard';
 
 const STATUS_LABEL = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' } as const;
@@ -79,6 +80,7 @@ export function ProjectsPage() {
           );
         })}
       </ul>
+      <ModulePanels placement="workspace" projectId={null} openItem={(projectId, itemId) => navigate({ kind: 'project', projectId, itemId })} />
       {creating && (
         <NewProjectWizard
           onClose={() => setCreating(false)}
