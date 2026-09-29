@@ -7,10 +7,13 @@
  *   "key": "suivi_achats", "version": "1.0.0", "name": "…", "description": "…",
  *   "author": "texte libre, peut être vide", "createdAt": "2026-09-29T10:00:00.000Z",
  *   "software": { "name": "Project OS", "version": "0.1.0" },
- *   "checksum": "<SHA-256 du JSON canonique de content>",
+ *   "checksum": "<SHA-256 du JSON canonique de toute l'enveloppe, sans le champ checksum>",
  *   "content": { "workflows": [ { workflow, fields } ], "forms": [ { key, label, fields, form } ],
  *                "templates": [ { sha256, name, format } ] }
  * }
+ *
+ * L'empreinte couvre **toute l'enveloppe sauf `checksum`** (clé, version, nom, description, auteur, date, logiciel,
+ * contenu : choix de la coordination, revue M2-G-6) : aucune de ces informations ne se modifie sans être détectée.
  *
  * Lecture sans exécution : JSON puis schémas stricts ; taille et nombre d'éléments bornés ; empreinte vérifiée ; chaque
  * élément est contrôlé par `validateMethodDefinition` sur une méthode d'essai qui ne contient que lui. L'empreinte est
@@ -34,6 +37,7 @@ import {
   type WorkflowDef,
 } from '../contracts/method';
 import { validateMethodDefinition } from '../domain/method-validation';
+import type { ChecksumFn } from '../studio/pack';
 
 export const ELEMENT_PACK_FORMAT = 'project-os/element-pack' as const;
 export const ELEMENT_PACK_FORMAT_VERSION = 1 as const;
@@ -90,7 +94,14 @@ export const ElementPackSchema = z.strictObject({
 });
 export type ElementPack = Omit<z.infer<typeof ElementPackSchema>, 'content'> & { content: ElementPackContent };
 
-export type ChecksumFn = (value: unknown) => string;
+/** Fonction d'empreinte injectée : même type que le pack de méthode (`studio/pack.ts`, lecture seule). */
+export type { ChecksumFn };
+
+/** Enveloppe couverte par l'empreinte : tout le pack sauf le champ `checksum`. */
+export function envelopeOf(pack: Omit<ElementPack, 'checksum'> & { checksum?: string }): Omit<ElementPack, 'checksum'> {
+  const { checksum: _c, ...rest } = pack;
+  return rest;
+}
 
 export interface ElementPackMeta {
   key: string;
@@ -103,7 +114,7 @@ export interface ElementPackMeta {
 }
 
 export function buildElementPack(meta: ElementPackMeta, content: ElementPackContent, checksumOf: ChecksumFn): ElementPack {
-  return {
+  const envelope: Omit<ElementPack, 'checksum'> = {
     format: ELEMENT_PACK_FORMAT,
     formatVersion: ELEMENT_PACK_FORMAT_VERSION,
     key: meta.key,
@@ -113,9 +124,9 @@ export function buildElementPack(meta: ElementPackMeta, content: ElementPackCont
     author: meta.author,
     createdAt: meta.createdAt,
     software: { ...meta.software },
-    checksum: checksumOf(content),
     content,
   };
+  return { ...envelope, checksum: checksumOf(envelope) };
 }
 
 /** Texte du fichier : JSON indenté, lisible et comparable ligne à ligne. */
@@ -176,6 +187,12 @@ export function contentIssues(content: ElementPackContent): Issue[] {
   dup(content.workflows.map((w) => w.workflow.key), 'Workflow', 'workflows');
   dup(content.forms.map((f) => f.key), 'Formulaire', 'forms');
   dup(content.templates.map((t) => t.sha256), 'Référence de modèle', 'templates');
+  // Portée d'une transition par types (`typeKeys`) : propre à la méthode d'origine, jamais admise dans un pack (ADR G-2).
+  content.workflows.forEach((w, i) => {
+    if ((w.workflow.transitions ?? []).some((t) => t.typeKeys !== undefined)) {
+      issues.push({ path: `workflows.${i}`, message: `Workflow « ${w.workflow.label} » : une transition porte une portée par types (typeKeys), propre à une méthode : non admise dans un pack.` });
+    }
+  });
   return issues;
 }
 
@@ -185,6 +202,16 @@ export function contentIssues(content: ElementPackContent): Issue[] {
  * importé) ; aucune partie du contenu n'est exécutée.
  */
 export function parseElementPack(text: string, checksumOf: ChecksumFn): ElementPack {
+  try {
+    return parseUnguarded(text, checksumOf);
+  } catch (e) {
+    // Imbrication excessive (conditions ou expressions très profondes) : dépassement de pile de la lecture (M2-G-7).
+    if (e instanceof RangeError) throw new PosError('VALIDATION', 'Le pack est trop imbriqué pour être lu : il n’est pas importé.');
+    throw e;
+  }
+}
+
+function parseUnguarded(text: string, checksumOf: ChecksumFn): ElementPack {
   if (text.length > ELEMENT_PACK_MAX_BYTES) throw new PosError('VALIDATION', `Le pack dépasse la taille maximale (${ELEMENT_PACK_MAX_BYTES / 1024} Kio).`);
   let raw: unknown;
   try {
@@ -211,7 +238,7 @@ export function parseElementPack(text: string, checksumOf: ChecksumFn): ElementP
     );
   }
   const pack = parsed.data as ElementPack;
-  if (checksumOf(pack.content) !== pack.checksum) {
+  if (checksumOf(envelopeOf(pack)) !== pack.checksum) {
     throw new PosError('VALIDATION', 'Le pack a été modifié après sa création (empreinte invalide) : il n’est pas importé. Demandez un nouvel export à son auteur.');
   }
   const issues = contentIssues(pack.content);

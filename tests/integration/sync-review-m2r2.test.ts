@@ -40,7 +40,7 @@ describe('M2R2-K-2 : aucune résolution de nom pour une liaison en clair', () =>
     const seen: { local: string; host: string; auth: string }[] = [];
     const srv = createServer((req, res) => {
       seen.push({ local: req.socket.localAddress ?? '?', host: String(req.headers.host), auth: String(req.headers.authorization) });
-      const body = JSON.stringify({ protocol: 'project-os-sync/0', state: 'designed', time: Date.now() });
+      const body = JSON.stringify({ protocol: 'project-os-sync/1', state: 'designed', time: Date.now() });
       res.writeHead(200, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) });
       res.end(body);
     });
@@ -110,6 +110,9 @@ describe('M2R2-K-1 : appels du serveur et de son entrée', () => {
       net.Server.prototype.listen = function (port, host, ...rest) { return typeof host === 'string' ? orig.call(this, port, '0.0.0.0', ...rest) : orig.call(this, port, host, ...rest); };`);
     expect(res.code).toBe(2);
     expect(res.output).toMatch(/0\.0\.0\.0 sans HTTPS refusée/);
+    // Sur la sortie d'erreur seulement (M2R7-K-3, mutation M68).
+    expect(res.stderr).toMatch(/0\.0\.0\.0 sans HTTPS refusée/);
+    expect(res.stdout).toBe('');
     expect(res.output).not.toContain(TOKEN);
   });
 
@@ -126,6 +129,8 @@ describe('M2R2-K-1 : appels du serveur et de son entrée', () => {
       '127.0.0.1',
     );
     expect(res.output).toMatch(/LISTENING \d+/);
+    // `LISTENING` sur la sortie standard (M2R7-K-3, mutation M69).
+    expect(res.stdout).toMatch(/^LISTENING \d+\n$/);
     expect(res.status).toBe(401);
   });
 });
@@ -182,13 +187,13 @@ describe('M2R4-K-2 : hôte d’écoute du point sans TLS', () => {
 });
 
 describe('M2R6-K-1 : hôte vide ou crochets mal formés, sous TLS aussi', () => {
-  it('[] et [::1 sous TLS : refus lisible avant l’écoute, sortie 2, sur la sortie d’erreur ; jamais toutes les interfaces', async () => {
+  it('[], [::1 et [0] (M2R7-K-1) sous TLS : refus lisible avant l’écoute, sortie 2, sur la sortie d’erreur ; jamais toutes les interfaces', async () => {
     // Le refus précède la lecture du certificat par le serveur : des fichiers factices suffisent.
     const dir = mkdtempSync(join(tmpdir(), 'pos-sync-tls-'));
     try {
       writeFileSync(join(dir, 'c.pem'), 'certificat factice');
       writeFileSync(join(dir, 'k.pem'), 'clé factice');
-      for (const host of ['[]', '[::1', '::1]', '[ ]']) {
+      for (const host of ['[]', '[::1', '::1]', '[ ]', '[0]']) {
         const res = await runMain({ POS_SYNC_HOST: host, POS_SYNC_TLS_CERT: join(dir, 'c.pem'), POS_SYNC_TLS_KEY: join(dir, 'k.pem') }, LOOKUP_SPY);
         expect(res.code, host).toBe(2);
         expect(res.stderr, host).toMatch(/hôte vide ou crochets mal formés/);

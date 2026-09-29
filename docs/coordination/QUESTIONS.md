@@ -50,6 +50,14 @@ Tenue par la coordination (session `session_01DicSTsgHcvBZyier39WbgU`, branche d
   présentée par M) sont consignées (rapports `reponses/REP-20260929-0810-R-33.md`, `-R-34.md`) : `répondue` (travaux en
   cours). Aucune question n'attend une réponse du propriétaire.
 
+- Mise à jour du 2026-09-29 (vers 12:0xZ) : votre **précision de R-34** est consignée (rapport
+  `reponses/REP-20260929-1200-R-34.md`, qui remplace `-0810-R-34` en reprenant son contenu) : modèle utilisable hors
+  ligne sur un poste Windows bureautique courant, sans GPU dédié ; aucun choix sur les seules mesures Linux ;
+  évaluation complétée par M sur un poste Windows représentatif (8 Go, sans AVX-512 notamment), avec de vrais
+  enregistrements de réunions en français ; recommandation argumentée avant l'intégration. `répondue` (travaux en
+  cours). Le poste Windows et les enregistrements réels relèvent de vous (les sessions Cloud sont Linux) ; ce ne sont
+  pas des questions ouvertes : M prépare la trousse de mesure et la coordination vous la présentera.
+
 ## Synthèse au 2026-09-28T09:4xZ
 
 | Statut | Nombre | ID |
@@ -83,7 +91,7 @@ Session destinataire : session_01DicSTsgHcvBZyier39WbgU.
 |---|---|---|---|---|---|
 | R-32 | répondue | REP-20260929-0725-R-32 (missions 2 de K, L, M, N closes ; périmètre des missions seulement) | idem | — | limites et suites conservées dans `ECARTS.md` et les fiches ; missions suivantes et EC-39 préparées au moment A ; aucun lancement sans votre accord |
 | R-33 | répondue | REP-20260929-0810-R-33 (lancement conditionnel ; développement seulement) | idem | — | vérification de levée, pré-câblages, lancements consignés dans `LIVRAISONS.md` |
-| R-34 | répondue | REP-20260929-0810-R-34 (moteur et modèle hors ligne dans l'installateur final) | idem | — | évaluation des candidats par M (mission 3) présentée au propriétaire, puis intégration après son choix |
+| R-34 | répondue | REP-20260929-1200-R-34 (moteur et modèle hors ligne dans l'installateur final, utilisables sur un poste Windows bureautique courant sans GPU dédié ; précision du 2026-09-29 vers 12:00Z) | REP-20260929-0810-R-34 ; REP-20260929-1200-R-34 | — | évaluation de M complétée sur un poste Windows représentatif, avec de vrais enregistrements de réunions ; résultats, limites et recommandation argumentée présentés au propriétaire, puis intégration après son choix |
 
 ## Réponses du propriétaire du 2026-09-28, vers 09:34Z
 

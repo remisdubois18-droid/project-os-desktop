@@ -1,7 +1,8 @@
 /**
  * Chantier K, mission 2 — écran « Point de synchronisation de l'équipe » (UC-42, R-22) dans l'application assemblée :
  * rien pour un espace individuel ; en équipe, adresse contrôlée (HTTPS hors du poste), profil décrit par ses faits,
- * état « conçu », section du jeton de ce poste ; relance : adresse conservée.
+ * état testé sur serveur simulé, section du jeton de ce poste, inscription et journal (mission 3) ; relance : adresse
+ * conservée.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -27,7 +28,9 @@ test('point de synchronisation : espace individuel inchangé, configuration en �
   await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
 
   await nav(page, 'Point de synchronisation');
-  await expect(page.getByText(/conçu : aucune donnée n’est synchronisée/)).toBeVisible();
+  // Mission 3 : état « testé sur serveur simulé » (réplication exercée par les tests d'intégration), journal vide.
+  await expect(page.getByText(/testé sur serveur simulé : entités du noyau et droits de l’équipe/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Journal de ce poste' })).toContainText('Aucune opération à présenter.');
   await page.getByLabel('Profil d’hébergement').selectOption('cloud');
   await expect(page.getByLabel('Faits du profil')).toContainText('aucun n’est imposé ni fourni par l’éditeur');
   await page.getByLabel('Adresse', { exact: true }).fill('http://serveur.exemple');
@@ -39,6 +42,9 @@ test('point de synchronisation : espace individuel inchangé, configuration en �
   // Sous Linux sans trousseau (conteneur de test), le coffre du poste est indisponible : aucun jeton n'est écrit en
   // clair, l'écran le dit ; sur un poste avec chiffrement, « aucun jeton sur ce poste ».
   await expect(page.getByRole('region', { name: 'Jeton de ce poste' })).toContainText(/aucun jeton sur ce poste|coffre du poste indisponible/);
+  // Inscription : impossible sans jeton ni coffre ; état du nœud dit en clair.
+  await expect(page.getByTestId('sync-node-state')).toHaveText(/poste non inscrit au point|coffre du poste indisponible/);
+  await expect(page.getByRole('button', { name: 'Inscrire ce poste' })).toBeDisabled();
   await shot(page, 'sync-01-configuration');
 
   await app.close();

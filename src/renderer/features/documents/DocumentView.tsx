@@ -366,6 +366,11 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
               </ul>
             </>
           )}
+          {(lastGenerated.report.notices ?? []).map((n, i) => (
+            <p key={`notice-${i}`} className="banner banner-info small" role="note" data-generation-notice="true">
+              {n}
+            </p>
+          ))}
           {lastGenerated.report.issues.length > 0 && (
             <div className="banner banner-warning" role="status">
               Correspondances à revoir dans le modèle :

@@ -25,6 +25,11 @@ export type TargetRule =
    * comme pour `entity`. Une permission limitée à l'objet ou au type rendu par le module couvre ainsi l'entité.
    */
   | { kind: 'moduleEntity'; param: string }
+  /**
+   * Identifiant d'une proposition (P36-2) : modification ou transition → l'objet visé ; création → l'objet à créer
+   * (projet, type, valeurs proposées) ; proposition inconnue → comme `entity`.
+   */
+  | { kind: 'proposal'; param: string }
   /** Première règle qui s'applique (paramètre présent). */
   | { kind: 'firstOf'; rules: TargetRule[] }
   /**
@@ -75,6 +80,8 @@ export interface TargetLookup {
   relativeFile?(path: string): string | null;
   /** Vrai si l'identifiant figure dans l'historique (entité connue, éventuellement hors projet). */
   knownEntity?(id: string): boolean;
+  /** Proposition (table du noyau, lecture seule) : nature, objet visé, type et valeurs proposées. */
+  proposal?(id: string): { projectId: string; kind: 'create' | 'update' | 'transition'; targetItemId: string | null; targetTypeKey: string; title: string; fields: FieldValues } | null;
 }
 
 export const WORKSPACE_TARGET: CallTarget = { projectId: null };
@@ -98,6 +105,7 @@ function has(params: unknown, rule: TargetRule): boolean {
     case 'item':
     case 'entity':
     case 'moduleEntity':
+    case 'proposal':
       return typeof paramAt(params, rule.param) === 'string';
     case 'newItem':
       return typeof paramAt(params, rule.project) === 'string';
@@ -145,6 +153,18 @@ export function resolveTarget(rule: TargetRule, params: unknown, lookup: TargetL
         if (projectId) return { projectId, objectId: id };
       }
       return { projectId: null, objectId: id, unresolved: id };
+    }
+    case 'proposal': {
+      const id = paramAt(params, rule.param);
+      if (typeof id !== 'string') return WORKSPACE_TARGET;
+      const p = lookup.proposal?.(id);
+      if (!p) return resolveTarget({ kind: 'entity', param: rule.param }, params, lookup);
+      if (p.kind !== 'create' && p.targetItemId) {
+        const target = itemTarget(p.targetItemId, lookup);
+        if (target && target.projectId === p.projectId) return target;
+        return { projectId: p.projectId, objectId: p.targetItemId };
+      }
+      return { projectId: p.projectId, typeKey: p.targetTypeKey, subject: { title: p.title, state: null, fields: p.fields } };
     }
     case 'newItem': {
       const id = paramAt(params, rule.project);
@@ -241,6 +261,8 @@ export function targetRuleText(rule: TargetRule): string {
       return `élément (${rule.param}) et son projet`;
     case 'moduleEntity':
       return `élément (${rule.param}) : objet rattaché selon son module (réunion), sinon son projet`;
+    case 'proposal':
+      return `proposition (${rule.param}) : objet visé (modification, transition) ou objet à créer (création) et son projet`;
     case 'firstOf':
       return rule.rules.map(targetRuleText).join(' ou ');
     case 'path':

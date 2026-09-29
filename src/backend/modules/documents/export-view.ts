@@ -14,6 +14,7 @@ import { editSheetXml, minimalWorkbook } from '../../../core/connectors/xlsx-she
 import { toCsv } from '../../../core/domain/csv';
 import { isModuleColumn } from '../../../core/domain/view-columns';
 import { DEFAULT_VIEW_TABLE_OPTIONS, viewColumnKeys, viewTable } from '../../../core/domain/view-table';
+import { MAX_CELL_CHARS } from '../../../core/spreadsheets/ods';
 import { odsTablePackage } from '../../../core/spreadsheets/ods-write';
 import { writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
@@ -21,6 +22,13 @@ import { refuseInsideDirectory } from '../../util/paths';
 import type { ModuleContext } from '../types';
 import { ODF_WRITE } from './odt';
 import { writeEntries } from './package';
+
+/**
+ * Cellules au plus dans un export (lignes × colonnes, en-tête compris ; relance 1 de la mission 3, M3-L-4) : au-delà,
+ * refus expliqué (filtrer la vue). Une cellule de classeur (`.xlsx`, `.ods`) est bornée à 32 767 caractères (limite
+ * d'Excel, borne de lecture des classeurs du produit) : raccourcie, et le nombre de cellules raccourcies est rendu.
+ */
+export const MAX_EXPORT_CELLS = 1_000_000;
 
 /** Colonnes calculées demandées par appel (`projects.columnValues` en accepte 20). */
 const COLUMN_BATCH = 20;
@@ -51,7 +59,27 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   }
   const table = viewTable(def, view, items, options, cells);
   const header = table.columns.map((c) => c.label);
-  const rows = table.rows.map((r) => r.cells);
+  let rows = table.rows.map((r) => r.cells);
+  const total = (rows.length + 1) * header.length;
+  if (total > MAX_EXPORT_CELLS) {
+    throw new PosError(
+      'VALIDATION',
+      `Export impossible : la vue compte ${total.toLocaleString('fr-FR')} cellules (${rows.length.toLocaleString('fr-FR')} lignes × ${header.length} colonnes), au-delà de ${MAX_EXPORT_CELLS.toLocaleString('fr-FR')}. Réduisez la vue (recherche, éléments terminés masqués), puis exportez de nouveau.`,
+      { cells: total, maxCells: MAX_EXPORT_CELLS },
+    );
+  }
+  let truncated = 0;
+  // Classeurs (.xlsx, .ods) : 32 767 caractères au plus par cellule (limite d'Excel ; borne de lecture des classeurs du
+  // produit, `MAX_CELL_CHARS`) ; le CSV garde le texte entier.
+  if (p.format !== 'csv') {
+    rows = rows.map((r) =>
+      r.map((c) => {
+        if (c.length <= MAX_CELL_CHARS) return c;
+        truncated++;
+        return c.slice(0, MAX_CELL_CHARS);
+      }),
+    );
+  }
 
   try {
     if (p.format === 'csv') {
@@ -69,5 +97,5 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
     if (PosError.is(e)) throw e;
     throw new PosError('INTERNAL', 'Le fichier de la vue n’a pas pu être écrit à cet emplacement.', { message: e instanceof Error ? e.message : String(e) });
   }
-  return { path: p.targetPath, format: p.format, columns: header.length, rows: rows.length, sha256: sha256(readFileSync(p.targetPath)) };
+  return { path: p.targetPath, format: p.format, columns: header.length, rows: rows.length, truncated, sha256: sha256(readFileSync(p.targetPath)) };
 }

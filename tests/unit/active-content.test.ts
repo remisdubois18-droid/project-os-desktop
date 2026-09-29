@@ -30,7 +30,7 @@ describe('contenu actif d’un DOCX (EC-31)', () => {
       { name: 'word/_rels/settings.xml.rels', text: rels(`<Relationship TargetMode='External' Target='http://exemple.invalid/modele.dotm' Id='rId1' Type='${R}/attachedTemplate'/>`) },
     ]);
     expect(found).toEqual([
-      'Macros (word/vbaProject.bin) : du code que le traitement de texte peut exécuter.',
+      'Macros (word/vbaProject.bin) : du code que l’application qui ouvre le fichier peut exécuter.',
       'Objet incorporé (word/embeddings/oleObject1.bin) : il peut contenir un programme ou un autre fichier.',
       'Contrôle ActiveX (word/activeX/activeX1.xml).',
       'Ressource externe chargée à l’ouverture (modèle attaché : http://exemple.invalid/modele.dotm).',
@@ -43,7 +43,7 @@ describe('contenu actif d’un DOCX (EC-31)', () => {
       { name: 'word/_rels/document.xml.rels', text: rels(`<Relationship Id="rId4" Type="${R}/image" Target="https://exemple.invalid/pixel.png" TargetMode="External"/>`) },
     ]);
     expect(found).toEqual([
-      'Macros (type de document « prenant en charge les macros ») : du code que le traitement de texte peut exécuter.',
+      'Macros (type de document « prenant en charge les macros ») : du code que l’application qui ouvre le fichier peut exécuter.',
       'Ressource externe chargée à l’ouverture (image liée : https://exemple.invalid/pixel.png).',
     ]);
   });

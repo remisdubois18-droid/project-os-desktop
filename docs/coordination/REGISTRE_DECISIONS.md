@@ -1,6 +1,6 @@
 # Registre des décisions
 
-Mis à jour le 2026-09-27 (22:1xZ) par la coordination, après vos décisions du soir (rapports `reponses/REP-20260927-2150-*`, `-2200-R-03`, `-2203-R-02`, `-2203-R-03`, `-2206-*`), puis le 2026-09-28 (vers 06:30Z) après vos réponses du matin (rapports `reponses/REP-20260928-0615-*`), puis le 2026-09-28 (vers 09:4xZ) après vos réponses à R-22, R-24, R-25 et R-31 (rapports `reponses/REP-20260928-0934-*`), puis le 2026-09-29 (vers 07:3xZ) après votre décision de clôture des missions 2 de K, L, M, N (R-32, rapport `reponses/REP-20260929-0725-R-32.md`), puis le 2026-09-29 (vers 08:1xZ) après vos décisions R-33 (lancement des missions) et R-34 (transcription locale dans l'installateur final) (rapports `reponses/REP-20260929-0810-R-33.md`, `-R-34.md`). Protocole, boîte de questions et historique des réponses :
+Mis à jour le 2026-09-27 (22:1xZ) par la coordination, après vos décisions du soir (rapports `reponses/REP-20260927-2150-*`, `-2200-R-03`, `-2203-R-02`, `-2203-R-03`, `-2206-*`), puis le 2026-09-28 (vers 06:30Z) après vos réponses du matin (rapports `reponses/REP-20260928-0615-*`), puis le 2026-09-28 (vers 09:4xZ) après vos réponses à R-22, R-24, R-25 et R-31 (rapports `reponses/REP-20260928-0934-*`), puis le 2026-09-29 (vers 07:3xZ) après votre décision de clôture des missions 2 de K, L, M, N (R-32, rapport `reponses/REP-20260929-0725-R-32.md`), puis le 2026-09-29 (vers 08:1xZ) après vos décisions R-33 (lancement des missions) et R-34 (transcription locale dans l'installateur final) (rapports `reponses/REP-20260929-0810-R-33.md`, `-R-34.md`), puis le 2026-09-29 (vers 12:0xZ) après votre précision de R-34 (poste Windows bureautique courant ; rapport `reponses/REP-20260929-1200-R-34.md`). Protocole, boîte de questions et historique des réponses :
 `docs/coordination/README.md`, `QUESTIONS.md`, `reponses/`. **Aucune recommandation ci-dessous n'est une décision** : l'état d'un
 sujet ne devient « confirmé » que sur votre réponse explicite. États : **proposé** (recommandation en attente de
 votre réponse), **confirmé par vous**, **reporté** (rien n'est construit tant que vous n'avez pas répondu).
@@ -261,7 +261,7 @@ Aucune fonction nouvelle n'est livrée par cette consignation. Rapports complets
   d'enregistré ni d'envoyé sans action explicite, aucune suppression automatique).
 - **État du code** : aucun audio, aucune transcription.
 - **Relance** : chantier Fournisseurs (P3, P4). Rapport : REP-20260928-0615-R-23.
-- **Suite (2026-09-29)** : moteur local précisé par R-34 (moteur et au moins un modèle hors ligne dans l'installateur final, après une évaluation présentée au propriétaire).
+- **Suite (2026-09-29)** : moteur local précisé par R-34 (moteur et au moins un modèle hors ligne dans l'installateur final, après une évaluation présentée au propriétaire) ; R-34 précisée vers 12:00Z (modèle utilisable hors ligne sur un poste Windows bureautique courant, sans GPU dédié ; évaluation complétée sous Windows).
 - **Suite (2026-09-28, vers 09:4xZ)** : la partie restante est confirmée par R-31 (section suivante) ; R-23 est entièrement répondue. Les « valeurs prudentes par défaut » ci-dessus deviennent une décision (« aucun enregistrement ni envoi externe par défaut »).
 
 ### R-26 — Connecteurs — **confirmé et précisé**
@@ -457,6 +457,22 @@ complet : `reponses/REP-20260929-0725-R-32.md`. Aucune fonction nouvelle n'est l
   construction, revue de licence). Remplace, pour la cible, le choix réversible D3-7 « aucun modèle livré avec
   l'installateur » ; précise R-23 (moteur local). Mentions de licence des composants tiers : aussi dans les points à
   faire valider par un professionnel du droit avant diffusion (R-25). Rapport : `reponses/REP-20260929-0810-R-34.md`.
+- **Précisé le 2026-09-29 (vers 12:00Z)** — rapport `reponses/REP-20260929-1200-R-34.md`, qui remplace le précédent
+  en reprenant son contenu :
+  - le modèle inclus dans l'installateur final est **utilisable hors ligne sur un ordinateur Windows bureautique
+    courant, sans GPU dédié** ;
+  - **aucun choix sur les seules mesures Linux** : M complète l'évaluation sur un **poste Windows représentatif**, avec
+    de **vrais enregistrements de réunions en français** ;
+  - candidats : **Canary** et **Parakeet** avec **sherpa-onnx** ; **whisper.cpp** et **Vosk** si leurs licences et
+    leur intégration le permettent ;
+  - **même corpus, même méthode** : qualité, durée de transcription, mémoire maximale, charge du processeur, effet sur
+    l'usage simultané des applications bureautiques, taille de l'installateur, fonctionnement sans téléchargement
+    après l'installation ; configuration à tester notamment : **8 Go** de mémoire, **sans AVX-512** ;
+  - **résultats, limites et recommandation argumentée** présentés au propriétaire **avant** l'intégration du moteur et
+    du modèle dans l'installateur ; le choix reste le sien ; les autres travaux des missions autorisées continuent.
+  - Fait vérifié par la coordination : les sessions Cloud du projet sont Linux ; la mesure Windows se fait sur un poste
+    fourni ou désigné par le propriétaire (trousse de mesure préparée par M), enregistrements réels gardés sur ce poste
+    (R-31).
 
 ## Résolutions techniques de cohérence (coordination)
 

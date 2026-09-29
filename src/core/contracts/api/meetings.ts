@@ -7,7 +7,8 @@
  *   compléments rattachés à son identifiant (ordre du jour, participants, notes, pièces jointes, compte rendu) ;
  * - ce qui sort d'une réunion (actions, décisions) passe par une proposition (`proposals.*`) acceptée ou rejetée
  *   explicitement par un humain ; les alertes de doublon ou de contradiction ne bloquent jamais ;
- * - aucun enregistrement audio ni transcription (question A6 non arbitrée) ; aucune IA.
+ * - ce module n'enregistre ni ne transcrit : l'audio et la transcription relèvent du module `recordings` (chantier M,
+ *   décisions R-31 et R-34), affiché dans un panneau de la réunion (pré-câblage P3-3) ; aucune IA dans ce module.
  */
 import { z } from 'zod';
 import type { Item, Proposal, Timestamp } from '../entities';

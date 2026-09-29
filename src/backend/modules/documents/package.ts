@@ -3,13 +3,14 @@
  * des parties. Commun à tous les adaptateurs du module Documents (lot FMT-1 : généralisé depuis l'adaptateur DOCX, sans
  * second moteur ZIP — CH-07). Chaque adaptateur fournit son libellé d'erreur et ses parties obligatoires.
  */
-import { copyFileSync, existsSync, renameSync, statSync, unlinkSync } from 'node:fs';
+import { copyFileSync, statSync } from 'node:fs';
 import type { TemplateRemark, UnreadablePart } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import type { PackagePart } from '../../../core/documents/active-content';
 import { anonymizePart, findIdentifyingMetadata } from '../../../core/documents/library';
 import { depthError, sizeError } from '../../../core/documents/active-content';
 import { attr, depthExceeds, depthMessage, parseXml, rawElementsExceed, rawNodeCount, rootElement, walk, XmlError, type XmlDocument } from '../../../core/documents/xml';
+import { writeFileAtomic } from '../../util/files';
 import { ZipReader, ZipWriter } from '../../util/zip';
 
 /** Taille maximale d'un modèle ou d'un document traité. */
@@ -246,24 +247,19 @@ export function parsePart(e: Entry, invalid: InvalidPackage): XmlDocument {
 }
 
 /**
- * Écrit un paquet par fichier temporaire puis renommage ; `first` : parties placées en tête, dans cet ordre
+ * Écrit un paquet (archive composée en mémoire, puis écriture atomique commune `writeFileAtomic`) ; `first` : parties placées en tête, dans cet ordre
  * (`[Content_Types].xml` pour l'OOXML, `mimetype` pour l'ODF), les autres dans leur ordre d'origine ; `stored` :
  * parties stockées sans compression (`mimetype` de l'ODF, option `store` de l'utilitaire ZIP, réponse L-2).
  */
 export function writeEntries(out: string, entries: Entry[], first: string[] = [], stored: string[] = []): void {
-  const temp = `${out}.part`;
-  if (existsSync(temp)) unlinkSync(temp);
-  const w = new ZipWriter(temp);
-  try {
-    const head = first.flatMap((n) => entries.filter((e) => e.name === n));
-    for (const e of [...head, ...entries.filter((e) => !first.includes(e.name))]) w.add(e.name, e.data, undefined, { store: stored.includes(e.name) });
-    w.finish();
-    renameSync(temp, out);
-  } catch (e) {
-    w.close();
-    if (existsSync(temp)) unlinkSync(temp);
-    throw e;
-  }
+  // Archive composée en mémoire puis écriture atomique commune (relance 1 de la mission 3, M3-L-1) : aucun fichier
+  // voisin de la cible n'est touché (un `<cible>.part` de l'utilisateur est conservé) ; dossier absent : créé, comme
+  // pour toute écriture atomique du produit.
+  const w = ZipWriter.inMemory();
+  const head = first.flatMap((n) => entries.filter((e) => e.name === n));
+  for (const e of [...head, ...entries.filter((e) => !first.includes(e.name))]) w.add(e.name, e.data, undefined, { store: stored.includes(e.name) });
+  w.finish();
+  writeFileAtomic(out, w.bytes(), { failure: 'Le fichier n’a pas pu être écrit à cet emplacement.' });
 }
 
 /**
