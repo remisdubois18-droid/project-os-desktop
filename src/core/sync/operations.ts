@@ -1,27 +1,24 @@
 /**
- * Opérations d'un espace d'équipe et leur ordre (UC-42, ADR-K3 ; chantier K, mission 2). **Conception** : la capture et
- * l'application réelles ne sont pas dans cette mission (hors mission : réplication). Ce fichier fixe la forme d'une
- * opération et l'ordre total déterministe dans lequel l'autorité et chaque poste les appliquent.
+ * Opérations d'un espace d'équipe et leur ordre (UC-42, ADR-K3 ; chantier K, missions 2 et 3). Ce fichier fixe la forme
+ * d'une opération échangée et l'ordre total déterministe (horodatage logique hybride, puis identifiant).
  */
-import type { Change } from '../contracts/entities';
+import type { CapturedCall } from '../contracts/capture';
 import { compareHlc, parseHlc } from './hlc';
 
-export interface SyncOperation {
-  /** Identifiant unique de l'opération (UUID v7), clé d'idempotence d'un renvoi. */
-  id: string;
+/**
+ * Opération échangée entre un poste et le point (mission 3 ; A3-K-3) : **dérivée du type unique** `CapturedCall` du
+ * contrat de capture (appel d'API de premier niveau validé), avec l'horodatage logique hybride posé par le module
+ * `sync` (nœud de ce poste, lu dans le coffre) et ce nœud. Plus de forme « entité et changements ».
+ */
+export interface SyncOperation extends Omit<CapturedCall, 'hlc'> {
   /** Horodatage logique hybride, forme texte (`formatHlc`). */
   hlc: string;
-  /** Entité visée (identité stable du noyau). */
-  entity: { kind: string; id: string };
-  /** Révision de base connue du poste émetteur (détection des conflits, C4). */
-  baseRev: number | null;
-  changes: Change[];
-  /** Compte auteur (ADR-K1) ; le poste n'est jamais identifié ici (EC-46). */
-  accountId: string;
+  /** Nœud du poste émetteur (attribué par le point à l'inscription). */
+  node: string;
 }
 
-export interface OrderResult {
-  ordered: SyncOperation[];
+export interface OrderResult<T extends { id: string; hlc: string } = SyncOperation> {
+  ordered: T[];
   /** Opérations reçues plusieurs fois (même identifiant) : une seule est gardée, les autres sont signalées. */
   duplicates: string[];
   /** Opérations dont l'horodatage est illisible : écartées, jamais appliquées en silence. */
@@ -32,11 +29,11 @@ export interface OrderResult {
  * Ordre total des opérations : horodatage (temps, compteur, nœud), puis identifiant. Les doublons d'identifiant sont
  * gardés une fois (le premier rencontré ; un doublon au contenu différent est signalé comme tel).
  */
-export function orderOperations(ops: readonly SyncOperation[]): OrderResult {
-  const seen = new Map<string, SyncOperation>();
+export function orderOperations<T extends { id: string; hlc: string }>(ops: readonly T[]): OrderResult<T> {
+  const seen = new Map<string, T>();
   const duplicates: string[] = [];
   const rejected: { id: string; reason: string }[] = [];
-  const parsed: { op: SyncOperation; key: ReturnType<typeof parseHlc> }[] = [];
+  const parsed: { op: T; key: ReturnType<typeof parseHlc> }[] = [];
   for (const op of ops) {
     const prev = seen.get(op.id);
     if (prev) {
