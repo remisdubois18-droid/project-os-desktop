@@ -101,21 +101,27 @@ describe('M2R5-L-2 : budget de nœuds pour toute partie, quel que soit son débu
 describe('M2R5-L-6 : borne du texte produit, un essai par adaptateur', () => {
   const big = 'a'.repeat(900_000);
 
-  it('DOCX : ligne de liste de 1 800 000 caractères, 150 lignes : refusée en temps borné ; 10 lignes : faite', () => {
+  it('DOCX : ligne de liste de 1 800 000 caractères, 150 lignes : refusée plus vite que le rendu de 10 lignes (faites)', () => {
     const docx = writeDocx(f('borne.docx'), noteBody().replace('{{actions.titre}}', `{{actions.titre}}${big}`).replace('{{actions.echeance}}', `{{actions.echeance}}${big}`));
     const [e, ms] = timed(() => errorOf(() => docxAdapter.preview(docx, model({}, { actions: actions(150) }))));
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(TEXT_LIMIT) });
-    expect(ms).toBeLessThan(30_000);
-    expect(errorOf(() => docxAdapter.preview(docx, model({}, { actions: actions(10) })))).toBeUndefined();
+    // Borne relative, mesurée dans le même passage (relance 1 de la mission 3 : robuste sous charge) : le refus de 150
+    // lignes vient du plan du rendu, avant toute construction ; il est plus rapide que le rendu réussi de 10 lignes.
+    const [ok, reference] = timed(() => errorOf(() => docxAdapter.preview(docx, model({}, { actions: actions(10) }))));
+    expect(ok).toBeUndefined();
+    expect(ms).toBeLessThan(reference);
   }, 60_000);
 
-  it('PPTX : ligne de tableau de 1 800 000 caractères, 150 lignes : refusée en temps borné ; 10 lignes : faite', () => {
+  it('PPTX : ligne de tableau de 1 800 000 caractères, 150 lignes : refusée plus vite que le rendu de 10 lignes (faites)', () => {
     const s2 = slide2().replace('{{actions.titre}}', `{{actions.titre}}${big}`).replace('{{actions.echeance}}', `{{actions.echeance}}${big}`);
     const pptx = writeZip(f('borne.pptx'), pptxEntries({ slides: [slide1(), s2] }));
     const [e, ms] = timed(() => errorOf(() => pptxAdapter.preview(pptx, model({}, { actions: actions(150) }))));
     expect(e).toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(TEXT_LIMIT) });
-    expect(ms).toBeLessThan(30_000);
-    expect(errorOf(() => pptxAdapter.preview(pptx, model({}, { actions: actions(10) })))).toBeUndefined();
+    // Borne relative, mesurée dans le même passage (relance 1 de la mission 3 : robuste sous charge) : le refus de 150
+    // lignes vient du plan du rendu, avant toute construction ; il est plus rapide que le rendu réussi de 10 lignes.
+    const [ok, reference] = timed(() => errorOf(() => pptxAdapter.preview(pptx, model({}, { actions: actions(10) }))));
+    expect(ok).toBeUndefined();
+    expect(ms).toBeLessThan(reference);
   }, 60_000);
 
   it('XLSX : ligne de liste de 100 cellules fixes de 32 000 caractères, 100 lignes : refusée ; 5 lignes : faite', () => {

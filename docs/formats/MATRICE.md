@@ -239,6 +239,7 @@ pour aucun format (recette Windows).
 - Limite : Colonnes, libellés, ordre, filtre et valeurs de la table d’une vue calculée par le noyau (`core/domain/view-table.ts`, même règle que l’écran), avec les options de l’écran (recherche, éléments terminés masqués, tri) ; valeurs des colonnes calculées par les modules comprises.
 - Limite : Toute valeur est écrite comme du texte, telle qu’affichée (dates et nombres compris) : aucune formule (une valeur qui commence par =, +, - ou @ est préfixée d’une apostrophe en CSV, écrite comme texte dans un classeur) ; un nombre n’est donc pas calculable dans le tableur.
 - Limite : Portée : les vues de la méthode ; les registres propres des modules (risques, budget) ne sont pas exportés par cette fonction.
+- Limite : Bornes : au plus 1 000 000 de cellules par export (lignes × colonnes, en-tête compris ; au-delà, refus expliqué) ; une cellule de classeur (.xlsx, .ods) est raccourcie à 32 767 caractères et le nombre de cellules raccourcies est signalé ; le CSV garde le texte entier. Caractères interdits par XML 1.0 retirés, saut de ligne manuel (U+000B) écrit comme un saut de ligne.
 - Limite : Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).
 - Limite : Parcours dans l’application : action « Exporter » de la barre des vues (e2e `documents-export-vues.spec.ts`).
 
@@ -304,6 +305,7 @@ pour aucun format (recette Windows).
 - Limite : Colonnes, libellés, ordre, filtre et valeurs de la table d’une vue calculée par le noyau (`core/domain/view-table.ts`, même règle que l’écran), avec les options de l’écran (recherche, éléments terminés masqués, tri) ; valeurs des colonnes calculées par les modules comprises.
 - Limite : Toute valeur est écrite comme du texte, telle qu’affichée (dates et nombres compris) : aucune formule (une valeur qui commence par =, +, - ou @ est préfixée d’une apostrophe en CSV, écrite comme texte dans un classeur) ; un nombre n’est donc pas calculable dans le tableur.
 - Limite : Portée : les vues de la méthode ; les registres propres des modules (risques, budget) ne sont pas exportés par cette fonction.
+- Limite : Bornes : au plus 1 000 000 de cellules par export (lignes × colonnes, en-tête compris ; au-delà, refus expliqué) ; une cellule de classeur (.xlsx, .ods) est raccourcie à 32 767 caractères et le nombre de cellules raccourcies est signalé ; le CSV garde le texte entier. Caractères interdits par XML 1.0 retirés, saut de ligne manuel (U+000B) écrit comme un saut de ligne.
 - Limite : Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).
 - Limite : Parcours dans l’application : action « Exporter » de la barre des vues (e2e `documents-export-vues.spec.ts`).
 
@@ -347,6 +349,7 @@ pour aucun format (recette Windows).
 - Limite : Colonnes, libellés, ordre, filtre et valeurs de la table d’une vue calculée par le noyau (`core/domain/view-table.ts`, même règle que l’écran), avec les options de l’écran (recherche, éléments terminés masqués, tri) ; valeurs des colonnes calculées par les modules comprises.
 - Limite : Toute valeur est écrite comme du texte, telle qu’affichée (dates et nombres compris) : aucune formule (une valeur qui commence par =, +, - ou @ est préfixée d’une apostrophe en CSV, écrite comme texte dans un classeur) ; un nombre n’est donc pas calculable dans le tableur.
 - Limite : Portée : les vues de la méthode ; les registres propres des modules (risques, budget) ne sont pas exportés par cette fonction.
+- Limite : Bornes : au plus 1 000 000 de cellules par export (lignes × colonnes, en-tête compris ; au-delà, refus expliqué) ; une cellule de classeur (.xlsx, .ods) est raccourcie à 32 767 caractères et le nombre de cellules raccourcies est signalé ; le CSV garde le texte entier. Caractères interdits par XML 1.0 retirés, saut de ligne manuel (U+000B) écrit comme un saut de ligne.
 - Limite : Ouverture réelle dans Excel et LibreOffice Calc non vérifiée (recette Windows).
 - Limite : Parcours dans l’application : action « Exporter » de la barre des vues (e2e `documents-export-vues.spec.ts`).
 
