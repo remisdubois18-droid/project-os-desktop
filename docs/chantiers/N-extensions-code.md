@@ -777,6 +777,11 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-29T23:42Z — LIV-20260929-2345-N reçu (relance 2 levée, décision R-36, correctif Windows, relance 3)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` = `95d065a` fusionnée ; revue `revues/2026-09-29-levee-relance2-mission3-N.md`
+  et `REP-20260929-2215-R-36` lues. À faire : raisons Windows et macOS (« aucun repli »), compte rendu des écritures
+  appliquées (R-36), LN4-1 à LN4-5.
+
 ### 2026-09-29T16:22Z — relance 2 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 2 — compte rendu » en fin de fiche.
 
