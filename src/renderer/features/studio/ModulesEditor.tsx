@@ -12,6 +12,7 @@ import type { RiskLevelConfig, RisksConfig, RiskTypeConfig } from '../../../core
 import type { Issue } from '../../../core/contracts/errors';
 import type { FieldDef, FieldType, MethodDefinition } from '../../../core/contracts/method';
 import { canonicalJson } from '../../../core/domain/canonical';
+import { MINUTES_KIND_LABELS } from '../../../core/meetings/config';
 import { move } from '../../../core/studio/editing';
 import {
   fieldsOfType,
@@ -36,17 +37,6 @@ import { Badge, Button } from '../../components/ui';
 import { fid } from './paths';
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-
-const MINUTES_KIND_LABELS: Record<MinutesSectionKind, string> = {
-  participants: 'Participants',
-  agenda: 'Ordre du jour',
-  facts: 'Faits et échanges',
-  validated: 'Décisions et actions validées',
-  pending: 'Propositions en attente',
-  rejected: 'Propositions écartées',
-  uncertain: 'Points incertains',
-  free: 'Texte libre',
-};
 
 const PERIOD_LABELS: Record<(typeof WORKLOAD_PERIODS)[number], string> = { week: 'Semaine', month: 'Mois' };
 
