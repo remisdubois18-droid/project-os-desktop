@@ -18,7 +18,8 @@ priorité, réseau coupé, version de `sources.json`) et si elle est valide ; si
 `--refaire parakeet-v3`.
 
 Usage : python mesurer.py [--config tel-quel|8go|vm|autre] [--candidats a,b] [--passages 2] [--fils N] [--rapide]
-        [--refaire a,b] [--sans-questions] [--reseau-autorise]
+        [--refaire a,b] [--sans-questions] [--bureautique o|n] [--project-os o|n] [--alimentation 1-4]
+        [--attendre-reseau-coupe MINUTES] [--reseau-autorise]
 """
 import argparse
 import glob
@@ -41,6 +42,7 @@ import uuid
 from pathlib import Path
 
 from commun import (
+    CORPUS_PUBLIC,
     ENREGISTREMENTS,
     KIT,
     PRIVE,
@@ -98,6 +100,8 @@ LIMITES = [
     "incertitude des longs enregistrements : tirage de blocs d'un même enregistrement (intra-enregistrement)",
     "réseau : preuve par coupure contrôlée avant chaque exécution et par relevé des sockets des moteurs toutes les 0,25 s",
     "charge des autres processus pendant la passe B : la sonde de réactivité elle-même y compte (même biais pour tous les candidats)",
+    "réseau : un mandataire décrit par un fichier de configuration automatique (PAC) n'est pas lu ; la route par défaut le couvre",
+    "trou de surveillance (plus de 5 s entre deux relevés) : relevé à part, sans invalider l'exécution (pagination possible sous forte charge mémoire)",
 ]
 
 
@@ -129,14 +133,15 @@ def etat_reseau() -> dict:
     - une requête HTTPS vers github.com obtient une réponse ou un certificat (même refusé)."""
     essais = {}
     locale = None
-    try:
-        u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        u.connect(("192.0.2.1", 9))  # adresse de documentation : aucune donnée envoyée, seule la route est cherchée
-        locale = u.getsockname()[0]
-        u.close()
-        essais["route par défaut"] = True
-    except OSError:
-        essais["route par défaut"] = False
+    for famille, cible_doc, nom in ((socket.AF_INET, "192.0.2.1", "route par défaut"), (socket.AF_INET6, "2001:db8::1", "route par défaut IPv6")):
+        try:
+            u = socket.socket(famille, socket.SOCK_DGRAM)
+            u.connect((cible_doc, 9))  # adresse de documentation : aucune donnée envoyée, seule la route est cherchée
+            locale = locale or u.getsockname()[0]
+            u.close()
+            essais[nom] = True
+        except OSError:
+            essais[nom] = False
     for hote, port in (("1.1.1.1", 443), ("8.8.8.8", 53), ("9.9.9.9", 443)):
         try:
             socket.create_connection((hote, port), timeout=3).close()
@@ -150,9 +155,9 @@ def etat_reseau() -> dict:
             continue
         cible = urllib.parse.urlsplit(url if "://" in url else f"http://{url}")
         try:
-            socket.create_connection((cible.hostname, cible.port or 8080), timeout=3).close()
+            socket.create_connection((cible.hostname, cible.port or (443 if cible.scheme == "https" else 80)), timeout=3).close()
             essais[f"mandataire {schema} joignable"] = True
-        except (OSError, TypeError):
+        except (OSError, TypeError, ValueError):  # réglage de port invalide : non joignable (TW3-2)
             essais[f"mandataire {schema} joignable"] = False
     try:
         opener = urllib.request.build_opener(urllib.request.ProxyHandler(mandataires))
@@ -169,7 +174,7 @@ def etat_reseau() -> dict:
         essais["https github.com"] = True
     except OSError as e:
         essais["https github.com"] = "Tunnel connection failed" in str(e)
-    return {"coupe": not any(essais.values()), "essais": essais, "interface": _interface(locale) if locale else None}
+    return {"coupe": not any(essais.values()), "essais": essais, "interface": _interface(locale) if locale else None, "reussis": [k for k, v in essais.items() if v]}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -184,9 +189,7 @@ def ecrire_segment(nom: str, x: np.ndarray) -> dict:
 
 
 def signature_fichiers() -> list:
-    if not ENREGISTREMENTS.exists():
-        return []
-    return sorted([p.name, p.stat().st_size, int(p.stat().st_mtime)] for p in ENREGISTREMENTS.glob("*") if p.is_file())
+    return sorted([d.name, p.name, p.stat().st_size, int(p.stat().st_mtime)] for d in (ENREGISTREMENTS, CORPUS_PUBLIC) if d.exists() for p in d.glob("*") if p.is_file())
 
 
 def preparer_extraits() -> dict:
@@ -234,24 +237,32 @@ def preparer_extraits() -> dict:
     rng = np.random.default_rng(20260929)
     ajouter("silence-30s", "silence", "", [np.zeros(30 * SR, dtype=np.float32)], False)
     ajouter("bruit-30s", "bruit-seul", "", [(rng.standard_normal(30 * SR) * 10 ** (-45 / 20)).astype(np.float32)], False)
-    k = 0
-    for p in sorted(ENREGISTREMENTS.glob("*")) if ENREGISTREMENTS.exists() else []:
-        if p.suffix.lower() not in FORMATS:
-            continue
-        k += 1
-        ref_p = p.with_suffix(".txt")
-        ref, codage = lire_reference(ref_p) if ref_p.exists() else (None, None)
-        if codage == "windows-1252":
-            avertissements.append(f"enregistrement-{k} : référence lue en Windows-1252 (UTF-8 attendu)")
-        try:
-            sec = ajouter(f"enregistrement-{k}", "reunion-reelle" if ref is not None else "reunion-sans-reference", ref, blocs_16k(str(p)), True, {"codage_reference": codage})
-        except MemoryError:
-            dire(f"  enregistrement {k} : mémoire insuffisante pour le lire ; découpez-le en fichiers plus courts. Ignoré.")
-            continue
-        except (RuntimeError, OSError, sf.LibsndfileError) as e:  # format non lu par libsndfile
-            dire(f"  enregistrement {k} illisible ({type(e).__name__}) : ignoré ; voir le mode d'emploi (formats).")
-            continue
-        dire(f"  enregistrement {k} : {sec / 60:.1f} min, {'avec' if ref is not None else 'sans'} référence")
+    # Enregistrements du propriétaire, puis corpus public (TW4-2) : même traitement, mêmes extraits pour tous les candidats.
+    for dossier_audio, prefixe, cond_ref, cond_sans in (
+        (ENREGISTREMENTS, "enregistrement", "reunion-reelle", "reunion-sans-reference"),
+        (CORPUS_PUBLIC, "public", "corpus-public", None),
+    ):
+        k = 0
+        for p in sorted(dossier_audio.glob("*")) if dossier_audio.exists() else []:
+            if p.suffix.lower() not in FORMATS:
+                continue
+            k += 1
+            ref_p = p.with_suffix(".txt")
+            ref, codage = lire_reference(ref_p) if ref_p.exists() else (None, None)
+            if ref is None and cond_sans is None:
+                dire(f"  {prefixe} {k} sans référence : ignoré (un corpus public ne sert qu'avec sa transcription).")
+                continue
+            if codage == "windows-1252":
+                avertissements.append(f"{prefixe}-{k} : référence lue en Windows-1252 (UTF-8 attendu)")
+            try:
+                sec = ajouter(f"{prefixe}-{k}", cond_ref if ref is not None else cond_sans, ref, blocs_16k(str(p)), True, {"codage_reference": codage})
+            except MemoryError:
+                dire(f"  {prefixe} {k} : mémoire insuffisante pour le lire ; découpez-le en fichiers plus courts. Ignoré.")
+                continue
+            except (RuntimeError, OSError, sf.LibsndfileError) as e:  # format non lu par libsndfile
+                dire(f"  {prefixe} {k} illisible ({type(e).__name__}) : ignoré ; voir le mode d'emploi (formats).")
+                continue
+            dire(f"  {prefixe} {k} : {sec / 60:.1f} min, {'avec' if ref is not None else 'sans'} référence")
     lin = sources()["corpus_linux"]
     empreinte_extraits = hashlib.sha256(json.dumps([[s["id"], s["seconds"], os.path.getsize(s["path"])] for s in segs] + [[it["id"], it["cond"], hashlib.sha256((it["ref"] or "").encode()).hexdigest()] for it in items]).encode()).hexdigest()
     data = {
@@ -352,6 +363,7 @@ def executer(c: dict, fils: int, basse: bool, segs: list[dict], cle: str, config
     if len(hyps) < len(segs) and echeance is None:
         erreurs.append(f"{len(segs) - len(hyps)} extrait(s) sans texte produit")
     veille = sum(m["veille_s"] for m in mesures)
+    trous = sum(m["suspension_soupconnee_s"] for m in mesures)
     if veille > VEILLE_MAX_S:
         erreurs.append(f"mise en veille ou suspension du poste pendant l'exécution ({veille:.0f} s) : passage invalide")
     duree = sum(m["duree_s"] for m in mesures)
@@ -361,6 +373,8 @@ def executer(c: dict, fils: int, basse: bool, segs: list[dict], cle: str, config
         "priorite": "basse" if basse else "normale",
         "valide": veille <= VEILLE_MAX_S and not erreurs,
         "veille_s": round(veille, 1),
+        # Trous de plus de 5 s entre deux relevés sans écart des horloges : pagination probable, relevée sans invalider (TW3-4).
+        "suspension_soupconnee_s": round(trous, 1),
         "audio_s": round(audio_traite if echeance is not None else audio, 1),
         "chargement_s": round(chargement, 2),
         "calcul_s": round(calcul, 1),
@@ -460,9 +474,9 @@ def qualite_de(items: list[dict], hyps: dict) -> dict:
         if cond in ("silence", "bruit-seul"):
             out[cond] = {"mots_inventes": sum(qualite.mots_inventes(h) for _, h in paires), "secondes": sum(it["seconds"] for it, _ in paires)}
             continue
-        long = cond in ("long", "reunion-reelle")
+        long = cond in ("long", "reunion-reelle", "corpus-public")
         out[cond] = qualite.evaluer([(it["ref"], h) for it, h in paires], long=long)
-        if cond == "reunion-reelle":
+        if cond in ("reunion-reelle", "corpus-public"):
             out[cond]["par_enregistrement"] = {it["id"]: qualite.evaluer([(it["ref"], h)], long=True) for it, h in paires}
     return out
 
@@ -472,21 +486,18 @@ def _quadrigrammes(texte: str) -> set:
     return {" ".join(mots[i : i + 4]) for i in range(len(mots) - 3) if not all(m.isdigit() for m in mots[i : i + 4])}
 
 
-# Champs écrits par la trousse elle-même (libellés, limites, messages, description du poste, licences, réponses aux
-# questions) : jamais issus d'un texte de réunion, donc hors de la comparaison du garde-fou (TW2-2). Les clés de ces
-# sous-arbres et de tous les dictionnaires sont aussi des libellés de la trousse.
-CHAMPS_FIXES = {
-    "limites", "erreurs", "avertissements", "note", "libelle", "poste", "preparation", "configuration", "reseau",
-    "reseau_au_demarrage", "reseau_moteur", "instructions_whispercpp", "corpus", "trousse", "contexte", "mode", "date",
-}
+# Seule la description du poste est hors de la comparaison du garde-fou ; tout le reste (clés comprises) est comparé,
+# après soustraction des suites de 4 mots des textes fixes de la trousse (TW2-2, TW3-1).
+CHAMPS_FIXES = {"poste"}  # description du système (noms de processeur, d'antivirus, de carte graphique…), TW3-1
 
 
 def _textes_libres(valeur, cle: str = "") -> list[str]:
-    """Chaînes des champs libres des résultats (hors `CHAMPS_FIXES`)."""
+    """Chaînes des résultats, clés comprises (hors `CHAMPS_FIXES`) ; les textes fixes de la trousse sont soustraits
+    ensuite, suite par suite (TW3-1)."""
     if cle in CHAMPS_FIXES:
         return []
     if isinstance(valeur, dict):
-        return [t for k, v in valeur.items() for t in _textes_libres(v, k)]
+        return [t for k, v in valeur.items() for t in [k, *_textes_libres(v, k)]]
     if isinstance(valeur, list):
         return [t for v in valeur for t in _textes_libres(v, cle)]
     return [valeur] if isinstance(valeur, str) else []
@@ -501,9 +512,10 @@ def _quadrigrammes_trousse() -> set:
 
 
 def verifier_sans_texte(res: dict, textes: list[str]) -> None:
-    """Garde-fou R-31 (TW-11, TW2-2) : aucune suite de 4 mots d'une référence ou d'un texte produit (passes A et B) ne
-    doit figurer dans les **champs libres** des résultats (toutes les positions, par intersection d'ensembles). Les
-    textes fixes de la trousse sont exclus de la comparaison : une réunion qui emploie les mêmes mots ne bloque pas."""
+    """Garde-fou R-31 (TW-11, TW2-2, TW3-1) : aucune suite de 4 mots d'une référence ou d'un texte produit (passes A et
+    B) ne doit figurer dans les résultats, clés comprises, description du poste exceptée (toutes les positions, par
+    intersection d'ensembles). Les suites des textes fixes de la trousse sont soustraites : une réunion qui emploie les
+    mêmes mots ne bloque pas."""
     libres = set()
     for t in _textes_libres(res):
         libres |= _quadrigrammes(t)
@@ -539,6 +551,13 @@ def main() -> None:
     ap.add_argument("--rapide", action="store_true", help="un passage, sous-ensemble du corpus (essai de la trousse)")
     ap.add_argument("--refaire", default="", help="candidats dont les mesures déjà faites sont effacées puis refaites")
     ap.add_argument("--sans-questions", action="store_true")
+    # Réponses données d'avance (session Claude Code sur le poste, qui ne peut pas répondre aux questions, TW4-1).
+    ap.add_argument("--bureautique", choices=["o", "n"])
+    ap.add_argument("--project-os", choices=["o", "n"])
+    ap.add_argument("--alimentation", choices=["1", "2", "3", "4"])
+    # Session Claude Code (TW4-1) : elle lance la mesure réseau actif, puis le propriétaire coupe le réseau ; la mesure
+    # attend la coupure (contrôle toutes les 30 s) au lieu de s'arrêter.
+    ap.add_argument("--attendre-reseau-coupe", type=float, metavar="MINUTES", help="attendre au plus MINUTES que le réseau soit coupé")
     ap.add_argument("--reseau-autorise", action="store_true", help="essai seulement : la preuve hors ligne manquera")
     a = ap.parse_args()
     choisis = [c for c in a.candidats.split(",") if c]
@@ -552,11 +571,24 @@ def main() -> None:
 
     # Réseau d'abord (TW-14) : inutile de répondre aux questions si la mesure ne peut pas commencer.
     reseau = etat_reseau()
+    if not reseau["coupe"] and not a.reseau_autorise and a.attendre_reseau_coupe:
+        fin = time.time() + a.attendre_reseau_coupe * 60
+        dire(f"En attente de la coupure du réseau (au plus {a.attendre_reseau_coupe:g} min) : coupez le Wi-Fi et débranchez le câble.")
+        while not reseau["coupe"] and time.time() < fin:
+            time.sleep(30)
+            reseau = etat_reseau()
     if not reseau["coupe"] and not a.reseau_autorise:
-        dire("Le réseau semble actif (Wi-Fi, câble, mandataire ou carte réseau virtuelle" + (f" : « {reseau['interface']} »" if reseau.get("interface") else "") + "). Coupez-le, puis relancez « 2-mesurer ».")
+        dire("Le réseau semble actif (" + ", ".join(reseau["reussis"]) + ")" + (f" ; carte réseau qui porte la route : « {reseau['interface']} »" if reseau.get("interface") else "") + ". Coupez-le, puis relancez « 2-mesurer ».")
         sys.exit(2)
     dire(f"Réseau : {'coupé' if reseau['coupe'] else 'ACTIF (essai : la preuve hors ligne manque)'}")
     reponses = {"configuration": a.config or "autre"}
+    alim = {"1": "économie / efficacité", "2": "équilibré", "3": "performances", "4": "inconnu"}
+    if a.bureautique:
+        reponses["bureautique_ouverte"] = a.bureautique == "o"
+    if a.project_os:
+        reponses["project_os_ouvert"] = a.project_os == "o"
+    if a.alimentation:
+        reponses["mode_alimentation"] = alim[a.alimentation]
     if not a.sans_questions:
         if not a.config:
             reponses["configuration"] = {"1": "tel-quel", "2": "8go", "3": "vm", "4": "autre"}[
@@ -583,7 +615,7 @@ def main() -> None:
     ex = preparer_extraits()
     items, segs = ex["items"], {s["id"]: s for s in ex["segments"]}
     if a.rapide:
-        garder = {"long", "reel-common-voice", "silence", "bruit-seul", "reunion-reelle", "reunion-sans-reference"}
+        garder = {"long", "reel-common-voice", "silence", "bruit-seul", "reunion-reelle", "reunion-sans-reference", "corpus-public"}
         items = [it for it in items if it["cond"] in garder or it["id"].endswith(("-00", "-00-bruit", "-01", "-01-bruit"))]
     passages = 1 if a.rapide else max(2, a.passages)
     seg_a = [segs[s] for it in items for s in it["segments"]]
@@ -621,7 +653,7 @@ def main() -> None:
             dire("  (mesure précédente périmée ou invalide : refaite)")
         net = etat_reseau()
         if not net["coupe"] and not a.reseau_autorise:
-            dire("Le réseau est redevenu actif : mesure interrompue (rien n'est enregistré pour cette exécution). Coupez-le puis relancez.")
+            dire("Le réseau est redevenu actif (" + ", ".join(net["reussis"]) + ") : mesure interrompue (rien n'est enregistré pour cette exécution). Coupez-le puis relancez.")
             sys.exit(2)
         if net["coupe"] != contexte["reseau_coupe"]:
             contexte = contexte | {"reseau_coupe": net["coupe"]}
@@ -636,6 +668,7 @@ def main() -> None:
     for rep in range(1, passages + 1):
         dire(f"Sonde au repos (passage {rep}, 60 s) — ne touchez à rien.")
         faire(f"sonde-repos-r{rep}", ctx([], 0, "normale"), lambda: sonde_repos(config, rep, 60) | {"valide": True})
+    dire("Mesure au repos terminée : vous pouvez reprendre le poste (travail bureautique ordinaire).")
     for rep in range(1, passages + 1):
         ordre = choisis if rep % 2 == 1 else list(reversed(choisis))  # ordre alterné (TW-9)
         for cid in ordre:

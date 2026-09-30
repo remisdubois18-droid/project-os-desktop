@@ -52,6 +52,11 @@ describe('états des fournisseurs', () => {
     }
     // Mission 2 : moteur local seulement conçu (jamais activable) ; moteur externe testé sur serveur simulé.
     expect(isActivatable(PROVIDER_CATALOG.find((p) => p.id === 'transcription-local')!.status)).toBe(false);
+    // R-34 : évaluation en cours, aucun moteur local choisi ni annoncé (LM5-5).
+    const local = PROVIDER_CATALOG.find((p) => p.id === 'transcription-local')!;
+    expect(local.compatibility).toMatch(/Évaluation des moteurs locaux en cours/);
+    expect(local.compatibility).toMatch(/aucun n’est choisi/);
+    expect(local.label).toBe('Transcription locale (moteur à choisir)');
     expect(PROVIDER_CATALOG.find((p) => p.id === 'transcription-external')).toMatchObject({ status: 'simulated', evidence: 'tests/integration/recordings.test.ts' });
   });
 });
