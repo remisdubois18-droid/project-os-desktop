@@ -789,6 +789,11 @@ lus par le noyau ; `baseRev` = révision lue par l'extension). Hypothèses techn
   `currentTemplates()` et `templateExists()` (un refus n'est plus une absence).
 - Vérifié : voir le compte rendu final.
 
+### 2026-09-30T10:42Z — LIV-20260930-1040-N reçu (relance 3 levée sous réserves, relance 4)
+- Message reçu ; `origin/claude/cool-curie-c6snmd` = `561a63e` fusionnée ; revue `revues/2026-09-30-levee-relance3-mission3-N.md`
+  lue. À faire : LN5-1 (compte rendu complet dans l'activité, planifiées comprises), LN5-2 (essais E2, E4, E5, E8 ;
+  rendu de `CodePanel` et `PanelFrame`), LN5-3 (genres réunis par objet).
+
 ### 2026-09-29T23:55Z — relance 3 de la mission 3 faite
 - Fait et vérifié : voir « Mission 3 — relance 3 — compte rendu » en fin de fiche.
 
