@@ -13,7 +13,7 @@ import itertools
 import time
 
 import mesurer
-from commun import EmpecherVeille, candidats, dire, lire_json, maintenant, question
+from commun import EmpecherVeille, Verrou, candidats, dire, lire_json, maintenant, question
 
 REGLAGES = {"1": (4, False, "4 fils, priorité normale"), "2": (4, True, "4 fils, priorité basse"), "3": (2, True, "2 fils, priorité basse")}
 
@@ -88,5 +88,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    with EmpecherVeille():
+    with Verrou(), EmpecherVeille():  # une seule opération de la trousse à la fois (TW5-4)
         main()

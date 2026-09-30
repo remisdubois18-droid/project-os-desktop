@@ -91,6 +91,36 @@ def question(texte: str, choix: dict[str, str], defaut: str | None = None) -> st
         dire("Réponse non reconnue.")
 
 
+class Verrou:
+    """Une seule opération de la trousse à la fois (préparation, mesure ou relevé manuel), TW5-4 : verrou du système
+    sur `travail/trousse.verrou`, libéré par le système à la fin du processus (même après un arrêt brutal)."""
+
+    def __enter__(self):
+        TRAVAIL.mkdir(parents=True, exist_ok=True)
+        self.f = open(TRAVAIL / "trousse.verrou", "a+")
+        try:
+            if WINDOWS:
+                import msvcrt
+
+                self.f.seek(0)
+                msvcrt.locking(self.f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(self.f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.f.close()
+            raise SystemExit(
+                "Une préparation, une mesure ou un relevé manuel de la trousse tourne déjà (autre fenêtre) : attendez sa "
+                "fin. Ne relancez rien tant qu'elle tourne."
+            )
+        return self
+
+    def __exit__(self, *exc):
+        self.f.close()  # libère le verrou
+        return False
+
+
 class EmpecherVeille:
     """Empêche la mise en veille pendant la mesure (sans droits : `SetThreadExecutionState`, libéré à la sortie ;
     l'écran peut s'éteindre, le poste reste actif). TW-1."""

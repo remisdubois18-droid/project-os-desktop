@@ -1,28 +1,45 @@
 {
-  "$comment": "Chantier M, mission 3 (M-8, TW4-1) : réglages de la session Claude Code qui lance la mesure sur le poste. La session démarre dans ce dossier « session », qui ne contient aucune donnée sensible ; seul « ../travail/resultats » lui est ajouté. Enregistrements, corpus public et « travail/prive » sont hors de son dossier de travail (toute lecture y demande l'accord de la personne devant le poste, à refuser) et refusés par les règles ci-dessous. Grep et Glob sont refusés (essai du 2026-09-30).",
+  "$comment": "Chantier M, mission 3 (M-8, TW5-1) : réglages de la session Claude Code qui lance la mesure sur le poste. Démarrer par « demarrer-session.cmd » (claude --permission-mode default --add-dir ..\\travail\\resultats) dans ce dossier « session », qui ne contient aucune donnée sensible. Règles ancrées « //**/windows/… » (une règle « ../… » ne correspond à rien, TW5-1) ; lectures hors des dossiers de travail refusées par les outils de fichiers et les commandes de lecture reconnues ; modes « contourner » et automatique désactivés ; outil PowerShell coupé (Git Bash) ; lanceurs sans argument (règles exactes). Essai discriminant sous Linux : fiche du chantier M, compte rendu TW5. Ces réglages ne couvrent pas tout : voir « Ce que les réglages ne garantissent pas » dans LISEZMOI.md.",
+  "claudeMdExcludes": ["**/CLAUDE.md", "**/CLAUDE.local.md", "**/AGENTS.md"],
+  "env": {
+    "CLAUDE_CODE_USE_POWERSHELL_TOOL": "0"
+  },
   "permissions": {
-    "additionalDirectories": [
-      "../travail/resultats"
-    ],
+    "defaultMode": "default",
+    "disableBypassPermissionsMode": "disable",
+    "disableAutoMode": "disable",
+    "blockReadsOutsideWorkingDirectories": true,
     "deny": [
       "Grep",
       "Glob",
-      "Read(../enregistrements/**)",
-      "Edit(../enregistrements/**)",
-      "Read(../corpus-public/**)",
-      "Edit(../corpus-public/**)",
-      "Read(../travail/prive/**)",
-      "Edit(../travail/prive/**)",
-      "Edit(../travail/resultats/**)"
+      "WebFetch",
+      "WebSearch",
+      "Read(//**/windows/enregistrements/**)",
+      "Edit(//**/windows/enregistrements/**)",
+      "Read(//**/windows/corpus-public/**)",
+      "Edit(//**/windows/corpus-public/**)",
+      "Read(//**/windows/travail/prive/**)",
+      "Edit(//**/windows/travail/prive/**)",
+      "Edit(//**/windows/travail/resultats/**)",
+      "Edit(//**/windows/session/**)",
+      "Bash(python:*)",
+      "Bash(python3:*)",
+      "Bash(py:*)",
+      "Bash(sh:*)",
+      "Bash(bash:*)",
+      "Bash(node:*)",
+      "Bash(perl:*)",
+      "Bash(cmd:*)",
+      "Bash(cmd.exe:*)",
+      "Bash(powershell:*)",
+      "Bash(pwsh:*)",
+      "Bash(cp:*)",
+      "Bash(mv:*)",
+      "Bash(curl:*)"
     ],
     "allow": [
-      "Read(../travail/resultats/**)",
-      "Bash(session-preparer.cmd)",
-      "Bash(session-mesurer.cmd:*)",
-      "Bash(cmd /c session-preparer.cmd)",
-      "Bash(cmd /c session-mesurer.cmd:*)",
       "Bash(./session-preparer.cmd)",
-      "Bash(./session-mesurer.cmd:*)"
+      "Bash(./session-mesurer.cmd)"
     ]
   }
 }
