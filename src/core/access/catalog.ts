@@ -73,6 +73,8 @@ const WS: TargetRule = { kind: 'workspace' };
 const project = (param = 'projectId', typeParam?: string): TargetRule => (typeParam ? { kind: 'project', param, typeParam } : { kind: 'project', param });
 const optProject = (param = 'projectId'): TargetRule => ({ kind: 'optionalProject', param });
 const item = (param = 'id'): TargetRule => ({ kind: 'item', param });
+/** Panneau d'extension : projet du panneau, ou l'espace pour l'accueil (N-8, LK4-2). */
+const PANEL: TargetRule = { kind: 'optionalProject', param: 'projectId', workspaceWhen: { param: 'placement', value: 'workspace' } };
 const entity = (param = 'id'): TargetRule => ({ kind: 'entity', param });
 /** Entité tenue par un module : cible demandée d'abord au module (M2R2-K-3). */
 const moduleEntity = (param = 'id'): TargetRule => ({ kind: 'moduleEntity', param });
@@ -317,8 +319,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // Panneaux (N-8, ADRN8-10) : lire les panneaux d'un projet = lire le projet (même groupe que `projects.get`) ; panneau
   // de l'accueil = lecture de l'espace. Agir sur un panneau lance une exécution isolée : écriture comme `extensions.run`,
   // portée du projet du panneau s'il y en a un. Jamais « toujours permises ».
-  'extensions.panels': r('Lire les panneaux d’extension', 'projects', optProject()),
-  'extensions.panelAction': w('Agir sur un panneau d’extension (exécution isolée)', 'extensions', optProject()),
+  // Accueil (`placement = 'workspace'`) : toujours l'espace, même si un projet est fourni (LK4-2).
+  'extensions.panels': r('Lire les panneaux d’extension', 'projects', PANEL),
+  'extensions.panelAction': w('Agir sur un panneau d’extension (exécution isolée)', 'extensions', PANEL),
   'extensions.stop': w('Arrêter une extension', 'extensions'),
 
   /* ---------------------------------------------------------------- Connecteurs */

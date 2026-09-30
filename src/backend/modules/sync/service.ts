@@ -531,11 +531,17 @@ export class SyncService {
     const via = plainLocalhostTarget(url) ? this.localhostFetch : this.fetchFn;
     const headers: Record<string, string> = { authorization: `Bearer ${token}`, accept: 'application/json' };
     if (body !== undefined) headers['content-type'] = 'application/json';
-    try {
-      return await boundedFetch(via, { method, url, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }, limits);
-    } catch (e) {
-      // Message exact selon la cause (revue LK3-1) : injoignable, délai dépassé, réponse trop volumineuse.
-      throw new PosError('UNSUPPORTED', transportMessage(e, [token]));
+    // Une reprise, une seule, d'une requête idempotente (lecture, ou envoi dédoublonné par identifiant) quand la
+    // connexion réutilisée a été fermée par le point au même moment (revue LK4-5 : `UND_ERR_SOCKET`, `ECONNRESET`).
+    const idempotent = method === 'GET' || path === '/v1/ops';
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await boundedFetch(via, { method, url, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }, limits);
+      } catch (e) {
+        if (attempt === 0 && idempotent && e instanceof TransportError && e.kind === 'network' && RETRIED_CODES.has(e.code ?? '')) continue;
+        // Message exact selon la cause (revue LK3-1) : injoignable, délai dépassé, réponse trop volumineuse.
+        throw new PosError('UNSUPPORTED', transportMessage(e, [token]));
+      }
     }
   }
 
@@ -580,7 +586,10 @@ export class SyncService {
       );
     }
     const token = this.tokenFor();
-    const res = await this.pointRequest('POST', '/v1/register', token, {});
+    // Compte choisi sur ce poste, vérifié par le point avant d'attribuer un nœud (LK4-8) ; sans compte choisi (juste
+    // après `sync.join`), le jeton seul décide.
+    const chosen = this.s.db.get<{ id: string; name: string }>('SELECT id, name FROM access_accounts WHERE id = ?', this.s.actor.id);
+    const res = await this.pointRequest('POST', '/v1/register', token, chosen ? { expectedAccountId: chosen.id } : {});
     if (res.status !== 200) throw this.pointError(res.status, res.body);
     const r = registerResponseSchema.parse(JSON.parse(new TextDecoder().decode(res.body)));
     const lastSeq = this.stateGet('last_seq');
@@ -592,7 +601,6 @@ export class SyncService {
     }
     // Compte choisi sur ce poste ≠ titulaire du jeton (revue LK3-9) : seul le titulaire inscrit le poste. Sans compte
     // choisi (juste après `sync.join`), le jeton seul décide. Le choix du compte n'est pas authentifié (LIMIT_NOTICE).
-    const chosen = this.s.db.get<{ id: string; name: string }>('SELECT id, name FROM access_accounts WHERE id = ?', this.s.actor.id);
     if (chosen && chosen.id !== r.accountId) {
       throw new PosError(
         'FORBIDDEN',
@@ -676,16 +684,26 @@ export class SyncService {
         }
       });
     }
-    // Horloge du poste corrigée (revue LK3-2) : une opération datée après l'heure actuelle de ce poste a été saisie
-    // pendant que l'horloge avançait ; elle prend l'heure actuelle avant l'envoi (sinon le point la garderait en
-    // attente indéfiniment). Heure d'origine gardée dans le journal du poste (colonne `error` : motif présenté).
+    // Horloge du poste corrigée (revues LK3-2, LK4-7) : une opération datée après l'heure actuelle de ce poste a été
+    // saisie pendant que l'horloge avançait. Son heure est ramenée, avant l'envoi, à l'heure actuelle **au plus**, et
+    // jamais après celle de l'opération locale suivante (l'ordre des heures suit l'ordre des saisies) ; l'heure
+    // d'origine est gardée (`origin_at`, présentée au journal, jamais effacée).
     const nowIso = this.s.now();
     this.s.tx(() => {
-      for (const r of this.s.db.all<{ id: string; at: string }>(`SELECT id, at FROM sync_ops WHERE state = 'pending' AND at > ?`, nowIso)) {
+      const first = this.s.db.get<{ n: number | null }>(`SELECT MIN(local_seq) AS n FROM sync_ops WHERE state = 'pending' AND at > ?`, nowIso)?.n;
+      if (first === null || first === undefined) return;
+      let bound = nowIso;
+      for (const r of this.s.db.all<{ id: string; at: string; state: string }>('SELECT id, at, state FROM sync_ops WHERE local_seq >= ? ORDER BY local_seq DESC', first)) {
+        if (r.at <= nowIso) {
+          if (r.at < bound) bound = r.at;
+          continue;
+        }
+        if (r.state !== 'pending') continue;
         this.s.db.run(
-          `UPDATE sync_ops SET at = ?, error = ?, updated_at = ? WHERE id = ?`,
-          nowIso,
-          JSON.stringify({ code: 'CLOCK', message: `Heure d’origine ${r.at} postérieure à l’heure actuelle du poste (horloge corrigée) : envoyée à l’heure actuelle.` }),
+          `UPDATE sync_ops SET at = ?, origin_at = COALESCE(origin_at, ?), error = ?, updated_at = ? WHERE id = ?`,
+          bound,
+          r.at,
+          JSON.stringify({ code: 'CLOCK', message: `Heure d’origine ${r.at} postérieure à l’heure actuelle du poste (horloge corrigée) : envoyée à ${bound}.` }),
           new Date().toISOString(),
           r.id,
         );
@@ -775,8 +793,13 @@ export class SyncService {
         }
       }
       // 2. Réception, par réponses bornées en octets par le point (revue LK3-1) : nouvelle demande tant que le numéro
-      // d'ordre reçu avance et reste en deçà du dernier numéro du point.
-      for (;;) {
+      // d'ordre reçu avance et reste en deçà du dernier numéro du point ; bornée en nombre de réponses et en durée
+      // (revue LK4-6 : un point défectueux ne fait jamais tourner le poste sans fin).
+      const deadline = Date.now() + SYNC_LIMITS.pullMs;
+      for (let rounds = 0; ; rounds++) {
+        if (rounds >= SYNC_LIMITS.pullRounds || Date.now() > deadline) {
+          throw new PosError('UNSUPPORTED', `Réception interrompue après ${rounds} réponse(s) du point : à reprendre (synchronisez de nouveau ; ce qui est reçu est gardé).`);
+        }
         const after = Number(this.stateGet('last_seq') ?? '0');
         const res = await this.pointRequest('GET', `/v1/ops?after=${after}`, token, undefined, { timeoutMs: 120_000, maxBytes: PULL_MAX_BYTES });
         if (res.status !== 200) throw this.pointError(res.status, res.body);
@@ -846,7 +869,7 @@ export class SyncService {
   journal(limit = 200): SyncJournal {
     const counts = { open: 0, pending: 0, applied: 0, refused: 0, local: 0, interrupted: 0 } as SyncJournal['counts'];
     for (const r of this.s.db.all<{ state: JournalState; n: number }>('SELECT state, COUNT(*) AS n FROM sync_ops GROUP BY state')) counts[r.state] = r.n;
-    const rows = this.s.db.all<OpRow>(`SELECT * FROM sync_ops WHERE state <> 'applied' ORDER BY local_seq DESC LIMIT ?`, limit);
+    const rows = this.s.db.all<OpRow>(`SELECT * FROM sync_ops WHERE state <> 'applied' OR origin_at IS NOT NULL ORDER BY local_seq DESC LIMIT ?`, limit);
     const entries: SyncJournalEntry[] = rows.map((r) => {
       const reason = r.reason as JournalReason;
       return {
@@ -861,6 +884,7 @@ export class SyncService {
         transactions: r.transactions,
         error: r.error ? (JSON.parse(r.error) as { code: string; message: string }) : null,
         pointSeq: r.point_seq,
+        originAt: r.origin_at,
         resendable: r.state === 'local' && (reason === 'old-node' || reason === 'not-registered'),
       };
     });
@@ -897,6 +921,12 @@ const MAX_BATCH_BYTES = 4 * 1024 * 1024;
 /** Réponse de réception admise par le poste : au-delà de la taille visée par le point (8 Mio) plus une opération. */
 const PULL_MAX_BYTES = 48 * 1024 * 1024;
 
+/** Bornes de la réception (revue LK4-6) ; réglables pour les essais seulement. */
+export const SYNC_LIMITS = { pullRounds: 2000, pullMs: 30 * 60_000 };
+
+/** Causes réseau d'une connexion réutilisée fermée par le point : une reprise d'une requête idempotente (LK4-5). */
+const RETRIED_CODES = new Set(['UND_ERR_SOCKET', 'ECONNRESET']);
+
 /** Message exact d'un échec de transport vers le point (revue LK3-1), jamais le jeton. */
 export function transportMessage(e: unknown, secrets: readonly string[]): string {
   if (!(e instanceof TransportError)) return 'Point injoignable : erreur de connexion.';
@@ -925,4 +955,5 @@ interface OpRow {
   transactions: number;
   error: string | null;
   point_seq: number | null;
+  origin_at: string | null;
 }

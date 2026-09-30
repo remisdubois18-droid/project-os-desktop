@@ -4,8 +4,8 @@
  * en avance (LK3-2), concordance fondée sur les écritures répliquées (LK3-3, LK3-4), erreur interne du rejeu (LK3-8),
  * tests manquants (LK3-5 : L8, L11, L20, K9).
  */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import type { Server } from 'node:http';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,8 +14,13 @@ import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
+import { SYNC_LIMITS, transportMessage } from '../../src/backend/modules/sync/service';
+import { preparationDirOf } from '../../src/backend/modules/sync/station';
 import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
+import { TransportError } from '../../src/core/providers/transport';
 import { createSyncServer } from '../../src/backend/sync-server/server';
+import { newId } from '../../src/core/domain/ids';
+import { formatHlc } from '../../src/core/sync';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 
 const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
@@ -66,6 +71,8 @@ function app(name: string, opts: { modules?: BackendModule[]; clock?: boolean } 
 
 async function listen(authority: PointAuthority): Promise<string> {
   const server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
+  // Connexions gardées plus longtemps que la réutilisation par le poste (tests sous charge, revue LK4-5).
+  server.keepAliveTimeout = 120_000;
   servers.push(server);
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -241,6 +248,18 @@ describe('erreur interne du rejeu (LK3-8)', () => {
     expect(run.message).toMatch(/nouvel essai possible/);
     expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_authority_log')!.n).toBe(0);
     expect((await s.b.call('sync.journal')).counts).toMatchObject({ pending: 1, refused: 0 });
+    // LK4-9 (M16) : réponse 500 du point (jamais 400), pour un envoi direct aussi.
+    const nodeB = (await s.b.call('sync.node')).node!;
+    const direct = await fetch(`${s.url}/v1/ops`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${s.louToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        node: nodeB,
+        ops: [{ id: newId(), method: 'items.create', params: { projectId: s.alphaId, typeKey: 'action', title: 'Direct' }, createdIds: [newId()], baseRevs: {}, accountId: s.louId, accountName: 'Lou', hlc: formatHlc({ wall: Date.now(), counter: 0, node: nodeB }), at: new Date().toISOString(), node: nodeB }],
+      }),
+    });
+    expect(direct.status).toBe(500);
+    expect(((await direct.json()) as { message: string }).message).toMatch(/nouvel essai possible/);
     db.exec('DROP TRIGGER panne');
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1 });
     await s.a.call('sync.syncNow');
@@ -316,5 +335,215 @@ describe('tests manquants (LK3-5)', () => {
     await s.a.call('access.updateAccount', { id: s.louId, rev: row.rev, active: false });
     await s.a.call('sync.syncNow');
     await expect(s.authority.register({ accountId: s.louId, accountName: 'Lou', active: true })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/Compte désactivé/) });
+  });
+});
+
+/* ------------------------------------------------------------------ Relance LK4 (LIV-20260929-2345-K) */
+
+/** Enregistrement audio importé et transcrit sur A (moteur simulé), avant l'archive d'état initial. */
+async function recordAudio(a: BackendApp, projectId: string): Promise<void> {
+  const meetingId = (await a.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-10-01' })).meeting.id;
+  mkdirSync(join(root, 'sources'), { recursive: true });
+  const audio = join(root, 'sources', 'comite.wav');
+  writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, 7)]));
+  await a.call('recordings.setNotice', { notice: { purpose: 'Compte rendu', controller: 'Direction', recipients: 'Comité', contact: 'projet@exemple.invalid', other: '' } });
+  await a.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
+  const rec = await a.call('recordings.importAudio', { meetingId, sourcePath: audio });
+  let c = await a.call('providers.create', { providerId: 'transcription-external', baseUrl: assistant.base.openai, model: 'modele-simule-a' });
+  c = await a.call('providers.setKey', { id: c.id, key: KEY });
+  await a.call('providers.test', { id: c.id });
+  c = await a.call('providers.get', { id: c.id });
+  await a.call('providers.enable', { id: c.id, rev: c.rev, consent: true });
+  const pv = await a.call('recordings.previewSend', { recordingId: rec.id, configId: c.id });
+  await a.call('recordings.transcribe', { recordingId: rec.id, configId: c.id, fingerprint: pv.fingerprint, consent: true });
+}
+
+/** Octets de l'audio de l'essai (motif 4096 × 7) présents dans un dossier, base comprise. */
+function audioBytesIn(dir: string): boolean {
+  const needle = Buffer.alloc(4096, 7);
+  const walk = (d: string): boolean =>
+    readdirSync(d, { withFileTypes: true }).some((e) => (e.isDirectory() ? walk(join(d, e.name)) : e.isFile() && readFileSync(join(d, e.name)).includes(needle)));
+  return walk(dir);
+}
+
+describe('retrait atomique avec la restauration (LK4-1, LK4-4, LK4-9 M6)', () => {
+  it('arrêt entre la restauration et le retrait : au démarrage suivant, le point recommence et ne sert aucun audio', async () => {
+    const s = await setup({ modules: MODULES, withB: false, beforeArchive: (a, projectId) => recordAudio(a, projectId) });
+    const archive = join(root, 'etat-initial.zip');
+    // Arrêt simulé : une restauration laissée dans le dossier de préparation (audio compris), `espace` absent.
+    const pointDir = join(root, 'point-arret');
+    const p = app('Point-arret', { modules: MODULES });
+    await p.call('backup.restore', { path: archive, directory: preparationDirOf(join(pointDir, 'espace')) });
+    expect(audioBytesIn(preparationDirOf(join(pointDir, 'espace')))).toBe(true);
+    await openPointWorkspace(p, pointDir, archive);
+    expect(existsSync(preparationDirOf(join(pointDir, 'espace')))).toBe(false);
+    for (const t of RECORDING_TABLES) expect(count(p, t), t).toBe(0);
+    await p.call('workspace.close');
+    expect(audioBytesIn(pointDir)).toBe(false);
+    expect(count(s.a, 'recordings')).toBe(1);
+  });
+
+  it('échec du retrait (clé étrangère, M6) : aucun espace au point, rien de servi ; démarrage suivant réussi', async () => {
+    await setup({ modules: MODULES, withB: false, beforeArchive: (a, projectId) => recordAudio(a, projectId) });
+    const archive = join(root, 'etat-initial.zip');
+    const pointDir = join(root, 'point-echec');
+    // Déclaration fautive : `projects` propre au poste alors que des objets le référencent.
+    const faulty = MODULES.map((m) => (m.id === 'core' ? { ...m, replication: { ...m.replication, stationTables: ['actors', 'projects'] } } : m));
+    const bad = app('Point-fautif', { modules: faulty });
+    await expect(openPointWorkspace(bad, pointDir, archive)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/liées à des données de l'espace \(.*→ projects/) });
+    expect(existsSync(join(pointDir, 'espace'))).toBe(false);
+    expect(existsSync(preparationDirOf(join(pointDir, 'espace')))).toBe(false);
+    const good = app('Point-corrige', { modules: MODULES });
+    await openPointWorkspace(good, pointDir, archive);
+    for (const t of RECORDING_TABLES) expect(count(good, t), t).toBe(0);
+    await good.call('workspace.close');
+    expect(audioBytesIn(pointDir)).toBe(false);
+  });
+
+  it('LK4-4 : dossier propre au poste d’une autre casse (`files/Recordings`) retiré aussi', async () => {
+    const s = await setup({
+      modules: MODULES,
+      beforeArchive: async (a) => {
+        const dir = join(a.requireSession().info.directory, 'files', 'Recordings', 'sous');
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, 'voix.wav'), Buffer.alloc(4096, 7));
+      },
+    });
+    for (const x of [s.p, s.b]) {
+      const files = join(x.requireSession().info.directory, 'files');
+      expect(readdirSync(files).filter((n) => n.toLowerCase() === 'recordings')).toEqual([]);
+    }
+    expect(existsSync(join(s.dirA, 'files', 'Recordings', 'sous', 'voix.wav'))).toBe(true);
+  });
+});
+
+describe('inscription (LK4-3, LK4-8)', () => {
+  it('LK4-3 : rejoindre de nouveau le même espace réussit (inscription confirmée par `sync.join`)', async () => {
+    const s = await setup();
+    const again = await s.b.call('sync.join', { url: s.url, profile: 'poste', token: s.louToken, directory: join(root, 'espaces', 'B2') });
+    expect(again.node).not.toBe('');
+    expect(await s.b.call('sync.node')).toMatchObject({ state: 'registered', node: again.node });
+  });
+
+  it('LK4-8 : compte choisi autre que le titulaire du jeton : refus avant toute attribution de nœud', async () => {
+    const s = await setup();
+    const nodes = () => (JSON.parse(readFileSync(join(root, 'point', 'jetons-des-comptes.json'), 'utf8')) as { nodes: unknown[] }).nodes.length;
+    const before = nodes();
+    await s.b.call('access.selectAccount', { accountId: s.camilleId });
+    for (let i = 0; i < 2; i++) {
+      await expect(s.b.call('sync.register', { confirm: true })).rejects.toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/appartient au compte « Lou » ; le compte choisi sur ce poste est « Camille »/) });
+    }
+    expect(nodes()).toBe(before);
+  });
+});
+
+describe('robustesse de la réception (LK4-5, LK4-6)', () => {
+  it('LK4-5 : connexion fermée par le point au moment de la réutilisation : une reprise de la lecture, réussie', async () => {
+    const s = await setup();
+    await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'Après coupure' });
+    await s.b.call('sync.syncNow');
+    // Relais devant le point : la première lecture des opérations voit sa connexion coupée net.
+    const target = new URL(s.url);
+    let cut = 0;
+    const relay = createServer((req, res) => {
+      if (req.method === 'GET' && req.url?.startsWith('/v1/ops') && cut === 0) {
+        cut += 1;
+        req.socket.destroy();
+        return;
+      }
+      const up = httpRequest({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (r) => {
+        res.writeHead(r.statusCode ?? 500, r.headers);
+        r.pipe(res);
+      });
+      req.pipe(up);
+    });
+    servers.push(relay);
+    await new Promise<void>((r) => relay.listen(0, '127.0.0.1', () => r()));
+    await s.a.call('sync.configure', { url: `http://127.0.0.1:${(relay.address() as AddressInfo).port}`, profile: 'poste' });
+    await s.a.call('sync.setToken', { token: (await s.a.call('sync.issueAccountToken', { accountId: s.camilleId, bootstrapToken: BOOT })).token });
+    // Adresse changée : le nœud lié à l'ancienne adresse n'est plus lisible ; réinscription (point inchangé derrière).
+    await s.a.call('sync.register', { confirm: true });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, received: 1 });
+    expect(cut).toBe(1);
+  });
+
+  it('LK4-6 : point défectueux (`last` toujours devant) : réception interrompue par la borne, « à reprendre »', async () => {
+    const s = await setup();
+    const saved = { ...SYNC_LIMITS };
+    SYNC_LIMITS.pullRounds = 15;
+    const real = s.authority.pull.bind(s.authority);
+    s.authority.pull = async (after: number) => {
+      const r = await real(after);
+      const nodeX = 'noeud-defectueux';
+      return {
+        ops: [{ id: newId(), method: 'items.create', params: { projectId: 'inconnu', typeKey: 'action', title: 'x' }, createdIds: [newId()], baseRevs: {}, accountId: s.louId, accountName: 'Lou', hlc: formatHlc({ wall: Date.now(), counter: 0, node: nodeX }), at: new Date().toISOString(), node: nodeX, seq: after + 1 }],
+        last: r.last + after + 1000,
+      };
+    };
+    try {
+      const run = await s.a.call('sync.syncNow');
+      expect(run.ok).toBe(false);
+      expect(run.message).toMatch(/Réception interrompue après 15 réponse\(s\) du point : à reprendre/);
+      expect(run.lastSeq).toBe(15);
+    } finally {
+      Object.assign(SYNC_LIMITS, saved);
+    }
+  });
+});
+
+describe('heure ramenée (LK4-7) et lots gardés (LK4-9 : M11, M14)', () => {
+  it('LK4-7 : heure d’origine gardée après application ; heure ramenée au plus à celle de l’opération suivante', async () => {
+    clockOffset = 0;
+    const s = await setup({ clockB: true });
+    clockOffset = 10 * 60_000;
+    const v1 = await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'V1' });
+    clockOffset = 0;
+    const v2 = await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: 'V2' });
+    const db = s.b.requireSession().db;
+    const origin = db.get<{ at: string }>(`SELECT at FROM sync_ops WHERE created_ids LIKE ?`, `%${v1.id}%`)!.at;
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 2 });
+    const pointAt = (id: string) => JSON.parse(s.p.requireSession().db.get<{ op: string }>(`SELECT op FROM sync_authority_log WHERE op LIKE ?`, `%${id}%`)!.op).at as string;
+    expect(pointAt(v1.id) <= pointAt(v2.id)).toBe(true);
+    const entry = (await s.b.call('sync.journal')).entries.find((e) => e.originAt !== null)!;
+    expect(entry).toMatchObject({ state: 'applied', originAt: origin });
+  });
+
+  it('M11 (E10) : lot direct « +10 min puis à l’heure » : les deux gardées, rien au point', async () => {
+    const s = await setup();
+    const nodeB = (await s.b.call('sync.node')).node!;
+    const op = (at: number) => ({ id: newId(), method: 'items.create', params: { projectId: s.alphaId, typeKey: 'action', title: 'E10' }, createdIds: [newId()], baseRevs: {}, accountId: s.louId, accountName: 'Lou', hlc: formatHlc({ wall: Date.now(), counter: 0, node: nodeB }), at: new Date(at).toISOString(), node: nodeB });
+    const r = await fetch(`${s.url}/v1/ops`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${s.louToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ node: nodeB, ops: [op(Date.now() + 600_000), op(Date.now())] }),
+    });
+    const out = (await r.json()) as { results: { status: string }[] };
+    expect(out.results.map((x) => x.status)).toEqual(['retry', 'retry']);
+    expect(count(s.p, 'sync_authority_log')).toBe(0);
+  });
+
+  it('M14 : plus de 200 opérations, une gardée dans le premier lot : les lots suivants attendent aussi', async () => {
+    clockOffset = 0;
+    const s = await setup({ clockB: true });
+    clockOffset = 10 * 60_000;
+    for (let i = 0; i < 205; i++) await s.b.call('items.create', { projectId: s.alphaId, typeKey: 'action', title: `Garde ${i}` });
+    // Seule la première reste en avance sur le point ; les autres sont ramenées à l'heure du point.
+    const db = s.b.requireSession().db;
+    const first = db.get<{ n: number }>('SELECT MIN(local_seq) AS n FROM sync_ops')!.n;
+    db.run('UPDATE sync_ops SET at = ? WHERE local_seq > ?', new Date().toISOString(), first);
+    const run = await s.b.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: true, sent: 0, waiting: 205 });
+    expect(count(s.p, 'sync_authority_log')).toBe(0);
+    clockOffset = 0;
+  }, 60_000);
+});
+
+describe('messages de transport (LK4-9 : M23)', () => {
+  it('message exact selon la cause, jeton masqué', () => {
+    expect(transportMessage(new TransportError('too_large', 'Réponse trop volumineuse (plus de 48 Mo).'), [])).toBe('Réponse du point trop volumineuse pour ce poste : Réponse trop volumineuse (plus de 48 Mo).');
+    expect(transportMessage(new TransportError('timeout', 'Aucune réponse complète dans le délai de 30 s.'), [])).toMatch(/^Le point n’a pas répondu à temps/);
+    expect(transportMessage(new TransportError('network', 'Serveur injoignable jeton-secret-0123456789.'), ['jeton-secret-0123456789'])).not.toContain('jeton-secret-0123456789');
+    expect(transportMessage(new Error('autre'), [])).toBe('Point injoignable : erreur de connexion.');
   });
 });
