@@ -1,0 +1,152 @@
+/**
+ * Chantier P — assistants « Faire de cet espace un espace d'équipe » et « Rejoindre une équipe » (UC-42, lot C7 (a) à
+ * (c)) dans l'application assemblée, avec un point de synchronisation réel lancé par le test (mode autorité, état
+ * initial = sauvegarde faite par l'assistant). Le passage en équipe et la création des comptes passent par l'écran
+ * « Membres et rôles » de K (renvoi, NOUVEAU-V7-01) ; aucun second test du parcours d'API de K (NOUVEAU-V7-02).
+ *
+ * Limite écrite : dans l'Electron du conteneur Linux, le coffre du poste est indisponible ; l'enregistrement du jeton de
+ * ce poste, l'inscription et un « Rejoindre » complet ne sont donc pas exercés ici (non vérifiés sous Windows).
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { buildSync } from 'esbuild';
+import { launch, sandbox, shot } from './app';
+
+const BOOTSTRAP = 'jeton-amorcage-e2e-0123456789abcdef';
+const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+const step = (page: Page, n: number) => page.getByRole('region', { name: new RegExp(`^Étape ${n} :`) });
+
+const children: ChildProcess[] = [];
+test.afterAll(() => {
+  for (const c of children) c.kill('SIGKILL');
+});
+
+/** Lance le point (processus séparé, boucle locale) sur l'archive donnée ; rend son port. */
+function startPoint(root: string, archive: string): Promise<number> {
+  const script = join(root, 'sync-server.cjs');
+  buildSync({ entryPoints: [resolve('src/backend/sync-server/main.ts')], bundle: true, platform: 'node', format: 'cjs', outfile: script, logLevel: 'error' });
+  const data = join(root, 'point');
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, [script], {
+      env: { PATH: process.env.PATH ?? '', POS_SYNC_TOKEN: BOOTSTRAP, POS_SYNC_DATA: data, POS_SYNC_ARCHIVE: archive },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    children.push(child);
+    let output = '';
+    const onData = (d: Buffer) => {
+      output += String(d);
+      const m = /LISTENING (\d+)/.exec(output);
+      if (m) done(Number(m[1]));
+    };
+    child.stdout!.on('data', onData);
+    child.stderr!.on('data', onData);
+    child.on('exit', (code) => fail(new Error(`point arrêté (${code}) : ${output}`)));
+  });
+}
+
+test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et rôles », point, jeton de compte rendu une seule fois ; rejoindre : refus lisibles', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.getByLabel('Nom de l’espace').fill('Équipe');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe'));
+  await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+
+  await nav(page, 'Mise en place de l’équipe');
+  await expect(page.getByRole('heading', { name: 'Mise en place de l’équipe' })).toBeVisible();
+  await expect(page.getByTestId('team-access-state')).toHaveText('Espace individuel : le passage en équipe n’a pas encore été fait.');
+  // Rien d'irréversible sans le dire : le renvoi au passage en équipe attend la sauvegarde ou un refus explicite.
+  const openAccess = step(page, 2).getByRole('button', { name: 'Ouvrir « Membres et rôles »' });
+  await expect(openAccess).toBeDisabled();
+  await expect(step(page, 3)).toContainText('Disponible après le passage en équipe');
+
+  const before = join(s.root, 'avant-equipe.posbackup');
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
+  }, before);
+  await step(page, 1).getByRole('button', { name: 'Sauvegarder l’espace maintenant…' }).click();
+  await expect(page.getByTestId('team-backup-path')).toContainText('avant-equipe.posbackup');
+  await shot(page, 'team-setup-01-sauvegarde');
+
+  // Passage en équipe et comptes : écran de K (aucun second dialogue).
+  await openAccess.click();
+  await page.getByRole('button', { name: 'Passer en espace d’équipe…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Passer en équipe' }).click();
+  await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Comptes' }).click();
+  await page.getByLabel('Nouveau compte').fill('Bob');
+  await page.getByRole('button', { name: 'Créer le compte' }).click();
+  await expect(page.getByRole('table', { name: 'Comptes' })).toContainText('Bob');
+
+  await nav(page, 'Mise en place de l’équipe');
+  await expect(page.getByTestId('team-access-state')).toHaveText('Espace d’équipe. Compte sur ce poste : Camille Test. Comptes actifs : 2.');
+  await expect(step(page, 4)).toContainText('Disponible quand l’adresse du point est enregistrée');
+  await expect(page.getByTestId('team-hosting-pending')).toBeVisible();
+
+  // État initial du point : une sauvegarde de l'espace d'équipe, faite par l'assistant.
+  const archive = join(s.root, 'etat-initial.posbackup');
+  await app.evaluate(({ dialog }, p) => {
+    (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
+  }, archive);
+  await step(page, 1).getByRole('button', { name: 'Sauvegarder l’espace maintenant…' }).click();
+  await expect(page.getByTestId('team-backup-path')).toContainText('etat-initial.posbackup');
+  const port = await startPoint(s.root, archive);
+
+  // Adresse du point : schéma du contrat d'abord (adresse vide refusée sans appel), puis contrôle du module.
+  await step(page, 3).getByLabel('Adresse du point').fill('  ');
+  await step(page, 3).getByRole('button', { name: 'Enregistrer l’adresse du point' }).click();
+  await expect(page.getByRole('alert', { name: 'Paramètres refusés' })).toContainText('Adresse du point : obligatoire');
+  await step(page, 3).getByLabel('Profil d’hébergement du point').selectOption('cloud');
+  await step(page, 3).getByLabel('Adresse du point').fill('http://serveur.exemple');
+  await step(page, 3).getByRole('button', { name: 'Enregistrer l’adresse du point' }).click();
+  await expect(page.getByRole('alert')).toContainText('HTTPS exigé hors de ce poste');
+  await step(page, 3).getByLabel('Profil d’hébergement du point').selectOption('poste');
+  await step(page, 3).getByLabel('Adresse du point').fill(`http://127.0.0.1:${port}`);
+  await step(page, 3).getByRole('button', { name: 'Enregistrer l’adresse du point' }).click();
+  await expect(page.getByTestId('team-point')).toContainText(`http://127.0.0.1:${port}`);
+
+  // Jeton d'un compte : jeton d'amorçage trop court refusé par le schéma ; puis jeton rendu une seule fois.
+  const tokens = step(page, 4);
+  await tokens.getByLabel('Jeton d’amorçage du point').fill('court');
+  await tokens.getByRole('button', { name: 'Émettre le jeton de Bob' }).click();
+  await expect(page.getByRole('alert', { name: 'Paramètres refusés' })).toContainText('Jeton d’amorçage du point : de 24 à 4 096 caractères');
+  await tokens.getByLabel('Jeton d’amorçage du point').fill(BOOTSTRAP);
+  await tokens.getByRole('button', { name: 'Émettre le jeton de Bob' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Jeton du compte Bob' });
+  await expect(dialog).toContainText('Ce jeton n’est affiché qu’une seule fois');
+  const bobToken = (await page.getByTestId('issued-token').textContent())?.trim() ?? '';
+  expect(bobToken.length).toBeGreaterThanOrEqual(24);
+  await shot(page, 'team-setup-02-jeton');
+  await dialog.getByRole('button', { name: 'J’ai remis le jeton' }).click();
+  await expect(page.getByTestId('issued-token')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(bobToken);
+
+  // Ce poste : état du coffre dit en clair (indisponible dans le conteneur, limite écrite en tête).
+  await expect(page.getByTestId('team-station-state')).toContainText(/Jeton : (aucun jeton sur ce poste|coffre du poste indisponible)/);
+  await expect(page.getByTestId('team-files-limit')).toContainText('les fichiers (documents, pièces jointes, enregistrements) ne le sont pas encore');
+  await step(page, 6).getByRole('button', { name: 'Ouvrir « Point de synchronisation »' }).click();
+  await expect(page.getByRole('heading', { name: 'Point de synchronisation de l’équipe' })).toBeVisible();
+
+  // Rejoindre : schéma du contrat, puis refus du module (dossier non vide) sans quitter l'espace ouvert.
+  await nav(page, 'Mise en place de l’équipe');
+  await page.getByRole('tab', { name: 'Rejoindre une équipe' }).click();
+  const join_ = page.getByRole('region', { name: 'Rejoindre une équipe' });
+  await join_.getByLabel('Adresse du point à rejoindre').fill(`http://127.0.0.1:${port}`);
+  await join_.getByLabel('Profil d’hébergement du point à rejoindre').selectOption('poste');
+  await join_.getByLabel('Jeton de votre compte').fill('court');
+  await join_.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
+  await expect(join_.getByRole('alert', { name: 'Paramètres refusés' })).toContainText('Jeton : de 24 à 4 096 caractères');
+  await expect(join_.getByRole('alert', { name: 'Paramètres refusés' })).toContainText('Dossier de l’espace : obligatoire');
+  const busy = join(s.root, 'dossier-occupe');
+  mkdirSync(busy);
+  writeFileSync(join(busy, 'fichier.txt'), 'x');
+  await join_.getByLabel('Jeton de votre compte').fill(bobToken);
+  await join_.getByLabel('Dossier de l’espace rejoint').fill(busy);
+  await join_.getByRole('button', { name: 'Rejoindre l’équipe' }).click();
+  await expect(join_.getByRole('alert')).toContainText('existe déjà et n’est pas vide');
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Équipe');
+  await shot(page, 'team-setup-03-rejoindre');
+  await app.close();
+});

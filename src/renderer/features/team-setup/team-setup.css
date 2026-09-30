@@ -1,0 +1,7 @@
+/* Section « Mise en place de l'équipe » (chantier P). */
+.team-wizard { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
+.team-step h2 { font-size: 1.05rem; margin: 0 0 8px; }
+.team-wizard .row, .team-join .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.team-join { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.team-join .row input { flex: 1; min-width: 240px; }
+.token-once { display: block; padding: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); word-break: break-all; user-select: all; }

@@ -3,7 +3,8 @@
 - **Branche** : `claude/chantier-p-equipe` (créée depuis `origin/claude/cool-curie-c6snmd`)
 - **UC** : UC-42 (lot C7 de `docs/conception/COLLABORATION.md` : promotion d'un espace individuel en espace d'équipe,
   rejoindre, jetons des comptes) ; UC-36 (appels aux méthodes publiques des comptes) ; décisions R-03, R-21, R-22, R-39
-- **État** : prévu (moment A de la vague 7 : `docs/chantiers/controle/revue-2026-09-30-moment-A-vague7.md`)
+- **État** : en cours (session `session_01ErJUg2B2oMJ6SkskG2T2zM`) ; « Passer en équipe » livré et vérifié sous Linux ;
+  « Rejoindre une équipe » écrit, à intégrer après LK6-1 (K)
 - **Dépend de** (lecture seule) : méthodes publiques `access.*` (K), `sync.*` (K), `backup.*` (coordination),
   `hosting.*` (chantier O) ; écran du point de K (`src/renderer/features/sync/**`, K) ; module d'interface
   `team-setup` pré-câblé vide (P7-1, coordination).
@@ -46,8 +47,96 @@ ou confié plus tard par moment B si le contrat de K est poussé) ; hébergement
 
 ## Demandes au coordinateur
 
-(aucune)
+### P-1 — Révocation des jetons de compte (C7 (c)) : quel écran ?
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit (voir journal, 2026-09-30) — 2026-09-30T15:50Z
+- Session destinataire : session_01ErJUg2B2oMJ6SkskG2T2zM
+- Question exacte : « L'étape « Jetons des comptes » de l'assistant doit-elle aussi proposer la révocation (`sync.revokeAccountToken`), ou cet écran revient-il à K ? »
+- Contexte : le titre de la fiche cite C7 (a) à (c), la mission ne cite que l'émission ; NOUVEAU-V7-05 demande de préciser qui a l'écran « révoquer un jeton ».
+- Options : (1) P ajoute « Révoquer… » (confirmation, jeton d'amorçage) dans la même table ; (2) K le place dans l'écran du point.
+- Bloqué : la révocation seulement (non faite, périmètre non élargi seul).
+- Peut continuer : tout le reste.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### P-2 — Entrée « Rejoindre une équipe » sur l'accueil sans espace ouvert (NOUVEAU-V7-04)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit (voir journal, 2026-09-30) — 2026-09-30T15:50Z
+- Session destinataire : session_01ErJUg2B2oMJ6SkskG2T2zM
+- Question exacte : « La coordination pré-câble-t-elle un emplacement d'accueil (par exemple `welcomeActions` dans `FeatureModule`, rendu par `Welcome.tsx`) pour y placer `JoinWizard` ? »
+- Contexte : un second poste n'a souvent aucun espace ouvert ; aujourd'hui l'assistant n'est que dans la section « Mise en place de l'équipe » (espace ouvert requis). `JoinWizard` ne dépend d'aucun espace ouvert (il appelle seulement `sync.profiles`, `shell.chooseDirectory` et `sync.join`) : il peut être rendu tel quel dans un tel emplacement. À vérifier : `sync.join` sans espace ouvert (le code du module le prévoit, `previous = null`).
+- Options : (1) emplacement `welcomeActions` pré-câblé, P y déclare l'entrée ; (2) la coordination importe elle-même le composant (hors frontières actuelles) ; (3) rien : on crée d'abord un espace vide.
+- Bloqué : l'entrée sur l'accueil.
+- Peut continuer : l'entrée dans la section du module (faite).
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+### P-3 — Renvoi à l'écran de O et remise du jeton d'amorçage (NOUVEAU-V7-03)
+- Statut : en attente d'une réponse
+- Répondant attendu : coordination
+- Pris en charge par : aucune
+- Posée par : chantier P — session session_01ErJUg2B2oMJ6SkskG2T2zM — branche claude/chantier-p-equipe — commit (voir journal, 2026-09-30) — 2026-09-30T15:50Z
+- Session destinataire : session_01ErJUg2B2oMJ6SkskG2T2zM
+- Question exacte : « Confirmez-vous que l'écran de O sera la section de clé `hosting`, et que O affiche lui-même le jeton d'amorçage au démarrage (la personne le saisit ensuite à l'étape 4 de l'assistant) ? »
+- Contexte : choix réversible pris (ADR-P1 point 3) : l'assistant affiche « Ouvrir l'hébergement du point » seulement si une section `hosting` est déclarée au registre ; sinon il dit que le lancement sur ce poste n'est pas encore disponible. Le contrat `hosting.*` est vide à `7644a5a`.
+- Options : (1) clé `hosting` + jeton affiché par O (retenu en attendant) ; (2) autre clé ; (3) O remet le jeton à P par une méthode (contrat à écrire par O).
+- Bloqué : rien (renvoi conditionnel).
+- Peut continuer : tout.
+- Réponse en vigueur : aucune
+- Historique des réponses : aucune
+
+## ADR proposée
+
+### ADR-P1 — Assistants de mise en place de l'équipe (choix réversibles, à revoir ; règle R-42)
+
+1. **Emplacement** : section d'espace « Mise en place de l'équipe » (clé `team-setup`, ordre 69, juste avant
+   « Membres et rôles »), deux onglets : « Faire de cet espace un espace d'équipe » et « Rejoindre une équipe ».
+   Libellés choisis pour ne contenir ni « Passer en espace d'équipe… » ni « Passer en équipe » (sélecteurs e2e de K
+   par sous-chaîne, NOUVEAU-V7-01).
+2. **Étapes de « Faire de cet espace un espace d'équipe »** : (1) sauvegarde proposée (`shell.chooseSaveFile` +
+   `backup.create`) ou refus explicite « Continuer sans sauvegarde » : le renvoi à l'étape 2 attend l'un des deux ;
+   (2) renvoi à « Membres et rôles » (K) pour le passage en équipe, ses conséquences et les comptes, état lu par
+   `access.status` / `access.accounts` ; (3) adresse et profil du point (`sync.configure`) ; (4) jetons des comptes
+   (`sync.issueAccountToken`) avec le jeton d'amorçage saisi, jamais conservé, jeton de compte affiché une seule fois
+   dans une fenêtre, retiré de l'écran à la fermeture ; (5) jeton et inscription de ce poste (`sync.setToken`,
+   `sync.register`), état du coffre et du nœud lu par `sync.status` ; (6) renvoi à « Point de synchronisation » (K)
+   pour la synchronisation et le journal, et limite affichée : fichiers non synchronisés (NOUVEAU-V7-05).
+   L'émission (4) précède l'inscription (5) : le jeton du compte de ce poste s'obtient à l'étape 4.
+3. **Hébergement** : renvoi « Ouvrir l'hébergement du point » affiché seulement si une section `hosting` est déclarée
+   au registre des modules (lecture de `workspaceSections()`) ; aucun bouton « Démarrer » chez P (NOUVEAU-V7-03, P-3).
+4. **Validation** : `syncParams[...]` du contrat (`safeParse`) avant tout appel ; `validation.ts` ne fait que traduire
+   les champs refusés en libellés ; aucune règle recopiée (NOUVEAU-V7-02). Les contrôles du module (HTTPS hors du
+   poste, dossier non vide) restent ceux du module et s'affichent tels quels.
+5. **Rejoindre** : un seul appel `sync.join` ; le composant ne dépend d'aucun espace ouvert (réutilisable sur
+   l'accueil, P-2). Nom par défaut du dossier : « Espace d'équipe » dans le dossier choisi.
+6. **Sauvegarde** : nom proposé `<espace>-avant-equipe-<date>.posbackup` ; filtre de fichier recopié (une ligne) faute
+   de pouvoir importer `features/backup` (frontières).
 
 ## Journal
 
 - 2026-09-30 : fiche créée par la coordination (moment A de la vague 7, décision R-39).
+- 2026-09-30T15:14Z : **LIV-20260930-LANCE-P reçu** (session de P). Base vérifiée : branche `claude/chantier-p-equipe`
+  créée depuis `origin/claude/cool-curie-c6snmd` = `7644a5a` (tête vérifiée par `git log`).
+- 2026-09-30T15:55Z : **fait** — section « Mise en place de l'équipe » (`src/renderer/features/team-setup/**` :
+  `TeamSetupPage.tsx`, `PromoteWizard.tsx`, `JoinWizard.tsx`, `validation.ts`, `team-setup.css`, `index.tsx`) ;
+  e2e `tests/e2e/team-setup.spec.ts` (point réel lancé par le test en mode autorité, état initial = sauvegarde faite
+  par l'assistant). ADR-P1 proposée ; questions P-1 (révocation), P-2 (accueil), P-3 (écran de O).
+  **Vérifié** : `npx playwright` via `node scripts/run-e2e.mjs tests/e2e/team-setup.spec.ts` : 1 réussi ;
+  `npm run verify` sur `7644a5a` + ce travail : vert (vitest 156 fichiers réussis, 1 ignoré ; 1 886 tests réussis,
+  7 ignorés ; e2e 77 réussis, 1 ignoré). Aucune dépendance nouvelle (`npm run licenses` non requis).
+  **Prouvé sous Linux** : sauvegarde proposée, renvoi à « Membres et rôles » (passage en équipe et compte « Bob »
+  par l'écran de K), adresse refusée par le schéma puis par le module (HTTPS), adresse du point enregistrée, jeton
+  d'amorçage refusé par le schéma, jeton de Bob émis par le point et affiché une seule fois (absent de l'écran après
+  fermeture), renvoi à « Point de synchronisation », « Rejoindre » : refus du schéma et refus du module (dossier non
+  vide) sans quitter l'espace ouvert.
+  **Limites (non vérifiées)** : coffre indisponible dans l'Electron du conteneur : enregistrement du jeton de ce
+  poste, inscription (`sync.register`) et « Rejoindre » complet non exercés en e2e ; Windows non vérifié ;
+  « Rejoindre » à n'intégrer qu'après LK6-1 (K) ; révocation non faite (P-1) ; entrée sur l'accueil non faite (P-2) ;
+  lancement d'un point sur ce poste : renvoi conditionnel à l'écran de O, absent à `7644a5a` (P-3).
+  **Pour la coordination** : `STATUS.md` (UC-42, C7 (a) à (c)) à corriger à l'intégration ; texte de l'écran du point
+  de K (« émettre un jeton ne se fait que par l'API ») devenu inexact (moment B de K, NOUVEAU-V7-05).
+  **Reste à faire** : suites de P-1 à P-3 ; fusion de la dernière coordination et compte rendu final.
