@@ -36,8 +36,11 @@ const DECISION_LABELS: Record<ImportDecision, string> = { create: 'Créer', upda
 const ENCODING_LABELS: Record<string, string> = { 'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'utf-16le': 'UTF-16', 'utf-16be': 'UTF-16 (big-endian)' };
 const CSV_FILTERS = [
   { name: 'Fichiers CSV, texte ou classeurs XLSX', extensions: ['csv', 'txt', 'tsv', 'xlsx'] },
+  { name: 'Contacts (vCard) et planification (MPX, XML de projet)', extensions: ['vcf', 'mpx', 'xml'] },
   { name: 'Tous les fichiers', extensions: ['*'] },
 ];
+
+const FORMAT_LABELS: Record<string, string> = { vcf: 'contacts vCard', mpx: 'planification MPX', mspdi: 'XML de projet' };
 
 type Step = 'source' | 'mapping' | 'preview' | 'done';
 
@@ -282,7 +285,7 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
     <div className="imports-source">
       <p>
         <strong>{s.fileName}</strong>
-        {s.format === 'xlsx' ? ` (feuille « ${s.sheet} »)` : ''} — {s.dataRows} ligne(s) de données (en-tête ligne {s.headerLine}
+        {s.format === 'xlsx' ? ` (feuille « ${s.sheet} »)` : s.format === 'mpx' || s.format === 'mspdi' ? ` (${FORMAT_LABELS[s.format]}, table « ${s.sheet} »)` : s.format === 'vcf' ? ` (${FORMAT_LABELS.vcf})` : ''} — {s.dataRows} ligne(s) de données (en-tête ligne {s.headerLine}
         {s.emptyLines ? `, ${s.emptyLines} ligne(s) vide(s) ignorée(s)` : ''}) — projet « {preview.project.name} »
         {preview.project.isNew ? ' (nouveau, créé à l’import)' : ''} — {preview.type.label}
       </p>
@@ -299,6 +302,17 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
           </FormField>
         ) : (
           <>
+            {(s.format === 'mpx' || s.format === 'mspdi') && (
+              <FormField label="Table du fichier de planification" htmlFor="imports-sheet" hint="Tâches ou ressources ; aucun calendrier n’est appliqué.">
+                <select id="imports-sheet" value={s.sheet ?? ''} onChange={(e) => onChange({ ...omit(settings, 'mapping', 'decisions', 'valueMappings'), sheet: e.target.value })}>
+                  {s.sheets.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            )}
             <FormField label="Encodage" htmlFor="imports-encoding" hint={s.encodingDetected && s.encoding ? `Détecté : ${ENCODING_LABELS[s.encoding]}${s.bom ? ' (avec BOM)' : ''}` : undefined}>
               <select
                 id="imports-encoding"
@@ -310,6 +324,7 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
                 <option value="windows-1252">Windows-1252</option>
               </select>
             </FormField>
+            {s.format === 'csv' && (
             <FormField label="Séparateur" htmlFor="imports-delimiter" hint={s.delimiterDetected && s.delimiter ? `Détecté : ${DELIMITER_LABELS[s.delimiter]}` : undefined}>
               <select
                 id="imports-delimiter"
@@ -322,6 +337,7 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
                 <option value={'\t'}>Tabulation</option>
               </select>
             </FormField>
+            )}
           </>
         )}
         <div className="imports-fingerprint small muted">

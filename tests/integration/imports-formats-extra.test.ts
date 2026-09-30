@@ -1,0 +1,130 @@
+/**
+ * EC-45 (lot R6 du chantier R) : import de contacts vCard, de planification MPX et de XML de projet MSPDI par l'import
+ * de projets (`imports.preview`, `imports.execute`), avec les mêmes correspondances, contrôles et traces que le CSV.
+ * Les titres portent les marques de preuve de la matrice (`formats:vcf:*`, `formats:mpp:*`).
+ */
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import type { ImportSettings } from '../../src/core/contracts/api/imports';
+import { encodeWindows1252 } from '../../src/core/imports';
+import { pilotageSimpleMethod } from '../fixtures/example-methods';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let projectId: string;
+
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+  await app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+  projectId = (await app.call('projects.create', { name: 'Reprise', methodKey: 'exemple.simple_pilotage' })).id;
+});
+afterEach(() => env.cleanup());
+
+const preview = (sourcePath: string, settings?: ImportSettings, typeKey = 'action') =>
+  app.call('imports.preview', { target: { projectId }, sourcePath, typeKey, ...(settings ? { settings } : {}) });
+const actions = async () => (await app.call('items.list', { projectId })).filter((i) => i.typeKey === 'action');
+
+const VCF = [
+  'BEGIN:VCARD',
+  'VERSION:3.0',
+  'FN:Gaëlle Çelik',
+  'N:Çelik;Gaëlle;;;',
+  'ORG:Ville d’exemple',
+  'EMAIL;TYPE=work:gaelle@example.org',
+  'END:VCARD',
+  'BEGIN:VCARD',
+  'VERSION:2.1',
+  'N;CHARSET=ISO-8859-1;ENCODING=QUOTED-PRINTABLE:Dupr=E9;Zo=EB',
+  'EMAIL;INTERNET:zoe@example.org',
+  'END:VCARD',
+  '',
+].join('\r\n');
+
+const MPX = [
+  'MPX,Microsoft Project for Windows,4.0,ANSI',
+  '12,1,0,8:00,/,:,am,pm,0,0',
+  '30,Refonte',
+  '40,Nom,Initiales',
+  '41,1,2',
+  '50,Camille Martin,CM',
+  '60,Nom,Début,Fin,Noms des ressources',
+  '61,1,50,51,72',
+  '70,Étude préalable,16/10/26 08:00,22/10/26 17:00,Camille Martin',
+  '70,Recette,02/11/26,06/11/26,',
+  '',
+].join('\r\n');
+
+const MSPDI = `<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns="http://schemas.microsoft.com/project"><Name>refonte.xml</Name>
+<Tasks><Task><UID>0</UID><ID>0</ID><Name>Refonte</Name></Task>
+<Task><UID>1</UID><ID>1</ID><Name>Étude préalable</Name><Start>2026-10-16T08:00:00</Start><Finish>2026-10-22T17:00:00</Finish></Task>
+<Task><UID>2</UID><ID>2</ID><Name>Recette</Name><Start>2026-11-02T08:00:00</Start><Finish>2026-11-06T17:00:00</Finish>
+<PredecessorLink><PredecessorUID>1</PredecessorUID><Type>1</Type></PredecessorLink></Task></Tasks>
+<Resources><Resource><UID>1</UID><ID>1</ID><Name>Camille Martin</Name></Resource></Resources>
+<Assignments><Assignment><TaskUID>1</TaskUID><ResourceUID>1</ResourceUID></Assignment></Assignments></Project>`;
+
+describe('formats d’import du lot R6 (EC-45)', () => {
+  it('contacts vCard : aperçu sans écriture (formats:vcf:preview), import des fiches choisies (formats:vcf:import)', async () => {
+    const path = join(env.root, 'contacts.vcf');
+    writeFileSync(path, VCF);
+    const before = (await actions()).length;
+    const p = await preview(path);
+    expect(p.source).toMatchObject({ format: 'vcf', encoding: 'utf-8', delimiter: null, sheets: [], dataRows: 2 });
+    expect(p.columns.map((c) => c.header).slice(0, 4)).toEqual(['Nom complet', 'Nom', 'Prénom', 'Organisation']);
+    expect((await actions()).length).toBe(before);
+    // Correspondances choisies par l'humain : nom complet → titre, nom complet → responsable.
+    const mapping = p.columns.map((c) => (c.header === 'Nom complet' ? 'title' : ''));
+    const p2 = await preview(path, { mapping });
+    expect(p2.rows.map((r) => r.title)).toEqual(['Gaëlle Çelik', 'Zoë Dupré']);
+    expect(p2.problems).toEqual([]);
+    const batch = await app.call('imports.execute', { target: { projectId }, sourcePath: path, typeKey: 'action', fingerprint: p2.fingerprint, settings: { mapping } });
+    expect(batch.counts).toMatchObject({ created: 2, error: 0 });
+    expect((await actions()).map((i) => i.title).sort()).toEqual(['Gaëlle Çelik', 'Zoë Dupré']);
+  });
+
+  it('planification MPX : tâches et ressources lues (formats:mpp:preview), tâches importées avec leurs dates (formats:mpp:import)', async () => {
+    const path = join(env.root, 'planning.mpx');
+    writeFileSync(path, encodeWindows1252(MPX));
+    const p = await preview(path);
+    expect(p.source).toMatchObject({ format: 'mpx', encoding: 'windows-1252', sheets: ['Tâches', 'Ressources'], sheet: 'Tâches', dataRows: 2 });
+    const mapping = p.columns.map((c) => ({ Nom: 'title', Début: 'field:debut', Fin: 'field:echeance', 'Noms des ressources': 'field:responsable' })[c.header] ?? '');
+    const p2 = await preview(path, { mapping });
+    expect(p2.problems).toEqual([]);
+    const batch = await app.call('imports.execute', { target: { projectId }, sourcePath: path, typeKey: 'action', fingerprint: p2.fingerprint, settings: { mapping } });
+    expect(batch.counts).toMatchObject({ created: 2, error: 0 });
+    const etude = (await actions()).find((i) => i.title === 'Étude préalable')!;
+    expect(etude.fields).toMatchObject({ debut: '2026-10-16', echeance: '2026-10-22', responsable: 'Camille Martin' });
+    // Table des ressources choisie comme une feuille.
+    const r = await preview(path, { sheet: 'Ressources' });
+    expect(r.source.sheet).toBe('Ressources');
+    expect(r.rows.map((x) => x.cells[0]?.raw)).toEqual(['Camille Martin']);
+    // Table inconnue : problème bloquant.
+    expect((await preview(path, { sheet: 'Autre' })).problems).toContainEqual(expect.stringContaining('Table inconnue'));
+  });
+
+  it('XML de projet MSPDI reconnu à son contenu (formats:mpp:preview) et importé (formats:mpp:import)', async () => {
+    const path = join(env.root, 'projet.xml');
+    writeFileSync(path, MSPDI);
+    const p = await preview(path);
+    expect(p.source).toMatchObject({ format: 'mspdi', sheets: ['Tâches', 'Ressources'], sheet: 'Tâches', dataRows: 2 });
+    const mapping = p.columns.map((c) => ({ Nom: 'title', Début: 'field:debut', Fin: 'field:echeance' })[c.header] ?? '');
+    const p2 = await preview(path, { mapping });
+    const batch = await app.call('imports.execute', { target: { projectId }, sourcePath: path, typeKey: 'action', fingerprint: p2.fingerprint, settings: { mapping } });
+    expect(batch.counts).toMatchObject({ created: 2, error: 0 });
+    expect((await actions()).find((i) => i.title === 'Recette')!.fields).toMatchObject({ debut: '2026-11-02', echeance: '2026-11-06' });
+  });
+
+  it('fichier illisible ou vide : problème bloquant, rien n’est écrit', async () => {
+    const bad = join(env.root, 'faux.mpx');
+    writeFileSync(bad, 'pas un fichier MPX');
+    expect((await preview(bad)).problems).toContainEqual(expect.stringContaining('en-tête MPX'));
+    const empty = join(env.root, 'vide.vcf');
+    writeFileSync(empty, 'rien');
+    expect((await preview(empty)).problems).toContainEqual(expect.stringContaining('Aucune fiche'));
+  });
+});

@@ -380,3 +380,15 @@ mesure du portefeuille : propriétaire, `node scripts/bench/portfolio-electron.m
   configuré » plutôt qu'un montant ; devise changée sans écart ; référence antérieure signalée seulement si la méthode
   configure un budget). Vérifié : `tests/integration/baselines-cost.test.ts` (5), e2e `tests/e2e/baselines-cost.spec.ts`,
   `baselines.spec.ts` inchangé et vert.
+- 2026-09-30T20:05Z — **R6 branché** : contrat `ImportSource.format` += `vcf`, `mpx`, `mspdi` (ajout, `imports.ts`) ;
+  service de l'import (`loadSpecialText`) : reconnaissance à l'extension ou au contenu, lectures communes rendues au
+  format CSV (mêmes correspondances, contrôles, plan, traces) ; MPX et MSPDI : table « Tâches » ou « Ressources » par
+  les champs existants `sheets`/`sheet` ; problèmes bloquants pour un fichier illisible, vide ou une table inconnue ;
+  assistant : filtre « Contacts (vCard) et planification (MPX, XML de projet) », format et table affichés, choix de la
+  table, séparateur masqué hors CSV ; libellé « Fichier à importer (CSV ou XLSX) » inchangé (sélecteurs e2e de Q et de
+  l'import). Déclarations `formats-extra.ts` passées à `covered` avec preuve (`vcf`, `mpp` : preview et import) ; limite
+  UTF-16 réécrite pour la matrice. Vérifié : `tests/integration/imports-formats-extra.test.ts` (4, marques
+  `formats:vcf:preview`, `formats:vcf:import`, `formats:mpp:preview`, `formats:mpp:import`), unitaires (11), e2e
+  `tests/e2e/imports-formats-extra.spec.ts`, `imports.spec.ts` inchangé et vert. **Reste à la coordination** :
+  brancher `IMPORTS_FORMATS_EXTRA` dans la liste agrégée, régénérer la matrice, corriger la limite UTF-16 de
+  `formats.ts` (QA-03). **Limite** : prédécesseurs importés comme texte, pas comme liens ; `.mpp` binaire non lu.
