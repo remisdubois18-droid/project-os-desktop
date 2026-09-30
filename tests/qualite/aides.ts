@@ -65,3 +65,46 @@ export async function stubSaveDialog(app: ElectronApplication, path: string): Pr
     (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
   }, path);
 }
+
+/**
+ * Lance l'application **sans le chargeur Electron de Playwright**, qui impose `--password-store=basic`
+ * (`playwright-core/lib/server/electron/loader.js`) et rend le coffre du poste indisponible sous Linux quel que soit le
+ * trousseau. Même binaire, mêmes variables que `tests/e2e/app.ts` (`launch`), connexion à l'interface par CDP.
+ * Pas d'accès au processus principal (dialogues natifs non simulables) : réservé aux parcours qui n'en ont pas besoin.
+ */
+export async function launchAvecCoffre(s: Sandbox): Promise<{ page: Page; close: () => Promise<void> }> {
+  const { spawn } = await import('node:child_process');
+  const { resolve } = await import('node:path');
+  const { chromium } = await import('@playwright/test');
+  const electronPath = (await import('electron')).default as unknown as string;
+  const proc = spawn(electronPath, ['--no-sandbox', '--remote-debugging-port=0', resolve('dist/main/main.js')], {
+    env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const ws = await new Promise<string>((res, rej) => {
+    let err = '';
+    const t = setTimeout(() => rej(new Error(`application non démarrée : ${err}`)), 30_000);
+    proc.stderr!.on('data', (b: Buffer) => {
+      err += b.toString();
+      const m = /DevTools listening on (ws:\/\/\S+)/.exec(err);
+      if (m) {
+        clearTimeout(t);
+        res(m[1]!);
+      }
+    });
+    proc.on('exit', (code) => rej(new Error(`application arrêtée (${code}) : ${err}`)));
+  });
+  const browser = await chromium.connectOverCDP(ws);
+  const context = browser.contexts()[0]!;
+  const page = context.pages().find((p) => !p.url().startsWith('devtools')) ?? (await context.waitForEvent('page'));
+  page.on('pageerror', (e) => console.error('[renderer error]', e));
+  await page.waitForLoadState('domcontentloaded');
+  return {
+    page,
+    close: async () => {
+      await browser.close().catch(() => undefined);
+      proc.kill();
+      await new Promise((r) => proc.once('exit', r)).catch(() => undefined);
+    },
+  };
+}

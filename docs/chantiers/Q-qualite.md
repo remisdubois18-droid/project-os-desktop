@@ -117,5 +117,10 @@
   `secret-tool`) : piste retenue pour les deux instances (choix réversible, à revoir). Reste à faire : deux instances.
   Correction : les heures du passage 1 et des demandes Q-1 à Q-3 poussées en `037ba00` (« 16:00Z ») étaient fausses ;
   heures relevées sur l’horloge du conteneur.
-  En cours : `equipe-deux-instances.spec.ts` et `avec-trousseau.sh` écrits et typés, **pas encore exécutés** (aucun
-  résultat à en tirer).
+- 2026-09-30T15:48Z : **passage 3** (`UC42.verif-deux-instances`). Fait : `equipe-deux-instances.spec.ts`,
+  `avec-trousseau.sh` (trousseau jetable, dossier neuf à chaque passage), `launchAvecCoffre` (lancement sans le chargeur
+  de Playwright, qui impose `--password-store=basic`). Vérifié : 3 passages sur 3 réussis sous Linux avec trousseau ;
+  ignoré avec motif sans trousseau. Résultat : inscription, envoi, réception, droits (lecteur refusé), révocation
+  conformes ; concurrence sur un même champ : aucune perte, postes divergents, sans arbitrage = limite C4 (pas une
+  anomalie). Aucune nouvelle anomalie. Choix réversibles (à revoir) : point construit par esbuild dans le dossier du
+  test ; seconde voie de lancement propre à Q (une option de `tests/e2e/app.ts` l'éviterait).
