@@ -7,10 +7,11 @@
 import { randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import { Readable } from 'node:stream';
-import type { SyncConflict, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
+import type { SyncConflict, SyncConflictKind, SyncHostingProfile, SyncHostingProfileFacts, SyncJournal, SyncJournalEntry, SyncNode, SyncRunResult, SyncStatus, SyncTestResult } from '../../../core/contracts/api/sync';
 import type { ApiResponse } from '../../../core/contracts/api';
 import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../../core/contracts/capture';
 import { PosError } from '../../../core/contracts/errors';
+import { newId } from '../../../core/domain/ids';
 import { checkEndpoint, destinationLabel, originOf } from '../../../core/providers/endpoint';
 import { bindSecret, readBoundSecret, SECRET_OTHER_ADDRESS } from '../../../core/providers/secret-binding';
 import { PROVIDER_STATUS_LABELS } from '../../../core/providers/status';
@@ -32,6 +33,9 @@ import {
   SYNC_PROTOCOL,
   tick,
   tokenResponseSchema,
+  CONFLICT_KIND_LABELS,
+  type ConflictDetail,
+  type FieldChange,
   type JournalReason,
   type JournalState,
   type SyncOperation,
@@ -454,8 +458,8 @@ export class SyncService {
       return;
     }
     this.s.db.run(
-      `INSERT INTO sync_ops (id, method, params, created_ids, base_revs, account_id, account_name, at, state, transactions, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', 1, ?)`,
+      `INSERT INTO sync_ops (id, method, params, created_ids, base_revs, account_id, account_name, at, state, transactions, updated_at, changes, base_seq)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', 1, ?, ?, ?)`,
       tx.operationId,
       tx.method,
       tx.params === null || tx.params === undefined ? null : JSON.stringify(tx.params),
@@ -465,7 +469,28 @@ export class SyncService {
       tx.actor.name,
       tx.at,
       new Date().toISOString(),
+      this.changesOf(tx),
+      Number(this.stateGet('last_seq') ?? '0'),
     );
+  }
+
+  /**
+   * Changements faits par l'auteur (C4, ADR-K9), lus dans l'événement d'historique écrit par cette transaction sur l'objet
+   * visé (`params.id`) : clé, valeur avant (lue par l'auteur), valeur après. `null` si l'appel ne vise pas un objet.
+   */
+  private changesOf(tx: CaptureTransaction): string | null {
+    const p = tx.params as { id?: unknown } | null;
+    if (!p || typeof p.id !== 'string') return null;
+    const notice = tx.notices.find((n) => n.entityId === p.id);
+    if (!notice) return null;
+    const ev = this.s.db.get<{ changes: string }>('SELECT changes FROM events WHERE entity_id = ? AND action = ? ORDER BY seq DESC LIMIT 1', p.id, notice.action);
+    if (!ev) return null;
+    try {
+      const list = JSON.parse(ev.changes) as { field: string; before: unknown; after: unknown }[];
+      return JSON.stringify(list.map((c) => ({ key: c.field, before: c.before ?? null, after: c.after ?? null })));
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -544,6 +569,15 @@ export class SyncService {
         pointRef,
         new Date().toISOString(),
       );
+      // Présenté aussi comme conflit « référence » (C4), visible de tous sur ce poste, acquitté par « garder celle du point ».
+      const projectId = this.s.db.get<{ project_id: string }>('SELECT project_id FROM items WHERE id = ?', entityId)?.project_id ?? null;
+      this.recordConflict(opId, null, `Référence ${local ?? '(aucune)'} sur ce poste, ${pointRef} au point : la référence du point fait foi (numérotation définitive : ADR-K4).`, {
+        kind: 'reference',
+        entityKind: 'item',
+        entityId,
+        projectId,
+        fields: [{ key: 'ref', base: null, mine: local, theirs: pointRef }],
+      });
     }
   }
 
@@ -765,6 +799,8 @@ export class SyncService {
         hlc: r.hlc ?? formatHlc(initialHlc(node.node!)),
         at: r.at,
         node: node.node!,
+        ...(r.changes ? { changes: JSON.parse(r.changes) as FieldChange[] } : {}),
+        ...(r.base_seq !== null ? { baseSeq: r.base_seq } : {}),
       });
       const batches: OpRow[][] = [];
       let batch: OpRow[] = [];
@@ -818,6 +854,7 @@ export class SyncService {
               refused += 1;
               const error = r.status === 'refused' ? { code: r.code, message: r.message } : { code: 'CONFLICT', message: 'Opération déjà refusée par le point.' };
               this.s.db.run(`UPDATE sync_ops SET state = 'refused', error = ?, updated_at = ? WHERE id = ?`, JSON.stringify(error), now, r.id);
+              if (r.status === 'refused' && r.conflict) this.recordConflict(r.id, op.account_id, r.message, r.conflict);
             }
           }
         });
@@ -850,6 +887,10 @@ export class SyncService {
               r = this.replay
                 ? await this.replay({ id: op.id, method: op.method, params: op.params, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at })
                 : ({ ok: false, error: { code: 'UNSUPPORTED', message: 'Rejeu indisponible.' } } as ApiResponse);
+              // Réalignement (C4, ADR-K9) : l'état du point fait foi. Une opération reçue que ce poste ne peut pas appliquer
+              // à cause de sa propre écriture non retenue (révision dépassée, objet supprimé ici seulement) est rejouée sur la
+              // révision locale, après restauration locale si besoin ; la valeur de ce poste reste dans le conflit.
+              if (!r.ok && this.replay) r = await this.realign(op, r);
             } finally {
               this.receiving.delete(op.id);
             }
@@ -912,13 +953,138 @@ export class SyncService {
     return this.s.tx(() => this.s.db.run(`UPDATE sync_ops SET state = 'local', reason = 'old-node', updated_at = ? WHERE state = 'pending' AND node IS NOT ?`, new Date().toISOString(), current).changes);
   }
 
-  /** Conflits de synchronisation de ce poste (C4). Contrat publié ; détection livrée avec C4. */
-  conflicts(_state: 'open' | 'resolved', _limit: number): SyncConflict[] {
-    return [];
+  /** Réalignement d'une opération reçue sur un objet du noyau (C4) ; rend le résultat du nouvel essai, ou le premier. */
+  private async realign(op: SyncOperation & { seq: number }, first: ApiResponse): Promise<ApiResponse> {
+    if (first.ok || !this.replay) return first;
+    const p = op.params as { id?: unknown; rev?: unknown } | null;
+    const code = first.error.code;
+    if (!['items.update', 'items.transition', 'items.delete', 'items.restore'].includes(op.method) || !p || typeof p.id !== 'string') return first;
+    if (code !== 'CONFLICT' && code !== 'IMMUTABLE') return first;
+    const local = this.s.db.get<{ rev: number; deleted_at: string | null }>('SELECT rev, deleted_at FROM items WHERE id = ?', p.id);
+    if (!local) return first;
+    let rev = local.rev;
+    if (local.deleted_at && op.method !== 'items.delete' && op.method !== 'items.restore') {
+      // Supprimé ici seulement (suppression de ce poste non retenue par le point) : restauré localement d'abord.
+      const restored = await this.replay({ id: newId(), method: 'items.restore', params: { id: p.id, rev }, createdIds: [], accountId: op.accountId, accountName: op.accountName, at: op.at });
+      if (!restored.ok) return first;
+      rev = this.s.db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?', p.id)!.rev;
+    }
+    if (typeof p.rev === 'number' && p.rev === rev) return first;
+    // Même statut déjà atteint ici (transition identique des deux côtés) : rien à rejouer, l'état concorde.
+    const to = (op.params as { to?: unknown }).to;
+    if (op.method === 'items.transition' && this.s.db.get<{ state: string }>('SELECT state FROM items WHERE id = ?', p.id)?.state === to) {
+      return { ok: true, data: null } as ApiResponse;
+    }
+    return this.replay({ id: op.id, method: op.method, params: { ...(op.params as object), rev }, createdIds: op.createdIds, accountId: op.accountId, accountName: op.accountName, at: op.at });
   }
 
-  resolveConflict(_id: string, _choice: 'mine' | 'theirs' | 'manual', _values: Record<string, unknown>): SyncConflict {
-    throw new PosError('NOT_FOUND', 'Conflit introuvable.');
+  /** Conflit constaté par le point pour une opération de ce poste (C4) : enregistré, présenté jusqu'à son arbitrage. */
+  private recordConflict(opId: string, accountId: string | null, message: string, d: ConflictDetail): void {
+    this.s.db.run(
+      `INSERT INTO sync_conflicts (id, op_id, kind, message, entity_kind, entity_id, project_id, fields, account_id, detected_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (op_id, kind, entity_id) DO NOTHING`,
+      newId(),
+      opId,
+      d.kind,
+      message,
+      d.entityKind,
+      d.entityId,
+      d.projectId,
+      JSON.stringify(d.fields),
+      accountId,
+      new Date().toISOString(),
+    );
+  }
+
+  /**
+   * Conflits de synchronisation de ce poste (C4) : ceux du compte choisi, et les écarts de références (visibles de tous
+   * sur ce poste), les plus récents d'abord.
+   */
+  conflicts(state: 'open' | 'resolved', limit: number): SyncConflict[] {
+    return this.s.db
+      .all<ConflictRow>('SELECT * FROM sync_conflicts WHERE state = ? AND (account_id IS NULL OR account_id = ?) ORDER BY detected_at DESC, id LIMIT ?', state, this.s.actor.id, limit)
+      .map(toConflict);
+  }
+
+  /** Conflit ouvert du compte choisi (ou écart de référence), avec ses choix d'arbitrage. */
+  conflict(id: string): SyncConflict {
+    const row = this.s.db.get<ConflictRow>('SELECT * FROM sync_conflicts WHERE id = ?', id);
+    if (!row || (row.account_id !== null && row.account_id !== this.s.actor.id)) throw new PosError('NOT_FOUND', 'Conflit introuvable pour le compte choisi sur ce poste.');
+    return toConflict(row);
+  }
+
+  /** Arbitrage enregistré (qui, quand, choix) ; les écritures éventuelles ont déjà été faites et journalisées. */
+  markResolved(id: string, choice: 'mine' | 'theirs' | 'manual'): SyncConflict {
+    this.s.tx(() =>
+      this.s.db.run(`UPDATE sync_conflicts SET state = 'resolved', resolution = ?, resolved_by = ?, resolved_at = ? WHERE id = ? AND state = 'open'`, choice, this.s.actor.name, new Date().toISOString(), id),
+    );
+    return this.conflict(id);
+  }
+
+  /**
+   * Écriture d'arbitrage faite par un appel imbriqué (non capté : méthode du poste) : journalisée ici comme une opération
+   * de l'auteur, à envoyer, avec ses changements lus dans l'historique (C4). Le point la contrôle comme toute opération.
+   */
+  journalResolution(method: string, params: Record<string, unknown>, entityId: string, explicit?: FieldChange[]): void {
+    const node = this.node();
+    const ev = this.s.db.get<{ changes: string; action: string }>('SELECT changes, action FROM events WHERE entity_id = ? ORDER BY seq DESC LIMIT 1', entityId);
+    // Changements de l'arbitrage donnés explicitement (valeur du point → valeur choisie) : l'écriture locale peut n'avoir
+    // rien changé ici (valeur déjà présente), mais elle doit s'appliquer au point.
+    const changes = explicit
+      ? JSON.stringify(explicit)
+      : ev
+        ? JSON.stringify((JSON.parse(ev.changes) as { field: string; before: unknown; after: unknown }[]).map((c) => ({ key: c.field, before: c.before ?? null, after: c.after ?? null })))
+        : null;
+    const registered = node.state === 'registered' && !!node.node;
+    this.s.tx(() =>
+      this.s.db.run(
+        `INSERT INTO sync_ops (id, method, params, created_ids, base_revs, account_id, account_name, at, state, reason, transactions, updated_at, changes, node, hlc, base_seq)
+         VALUES (?, ?, ?, '[]', ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`,
+        newId(),
+        method,
+        JSON.stringify(params),
+        JSON.stringify(baseRevsOf(params)),
+        this.s.actor.id,
+        this.s.actor.name,
+        this.s.now(),
+        registered ? 'pending' : 'local',
+        registered ? null : 'not-registered',
+        new Date().toISOString(),
+        changes,
+        registered ? node.node : null,
+        registered ? this.nextHlc(node.node!) : null,
+        Number(this.stateGet('last_seq') ?? '0'),
+      ),
+    );
+  }
+
+  /** Opération refusée de ce poste remise « à envoyer » avec des paramètres corrigés (code de projet, C4). */
+  resendWith(opId: string, patch: Record<string, unknown>): void {
+    const row = this.s.db.get<OpRow>(`SELECT * FROM sync_ops WHERE id = ? AND state = 'refused'`, opId);
+    if (!row) throw new PosError('NOT_FOUND', 'Opération refusée introuvable sur ce poste.');
+    const node = this.node();
+    if (node.state !== 'registered' || !node.node) throw new PosError('VALIDATION', 'Poste non inscrit au point : inscrivez-le avant de renvoyer.');
+    const params = { ...(JSON.parse(row.params ?? '{}') as Record<string, unknown>), ...patch };
+    // Nouvelle opération (nouvel identifiant : le point garde le refus de l'ancienne, idempotence P31-10) ; l'ancienne
+    // reste refusée, présentée.
+    this.s.tx(() =>
+      this.s.db.run(
+        `INSERT INTO sync_ops (id, method, params, created_ids, base_revs, account_id, account_name, at, state, transactions, updated_at, changes, node, hlc, base_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 1, ?, NULL, ?, ?, ?)`,
+        newId(),
+        row.method,
+        JSON.stringify(params),
+        row.created_ids,
+        row.base_revs,
+        row.account_id,
+        row.account_name,
+        this.s.now(),
+        new Date().toISOString(),
+        node.node,
+        this.nextHlc(node.node!),
+        Number(this.stateGet('last_seq') ?? '0'),
+      ),
+    );
   }
 
   /** Journal de ce poste, pour la présentation (« écrit localement, non synchronisé », refus, interruptions). */
@@ -999,6 +1165,54 @@ export function transportMessage(e: unknown, secrets: readonly string[]): string
 
 const UNREADABLE = Symbol('coffre illisible');
 
+interface ConflictRow {
+  id: string;
+  op_id: string;
+  kind: SyncConflictKind;
+  message: string;
+  entity_kind: string;
+  entity_id: string;
+  project_id: string | null;
+  fields: string;
+  account_id: string | null;
+  detected_at: string;
+  state: 'open' | 'resolved';
+  resolution: 'mine' | 'theirs' | 'manual' | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+}
+
+/** Choix d'arbitrage offerts par sorte (C4, ADR-K9). */
+const CONFLICT_CHOICES: Record<SyncConflictKind, SyncConflict['choices']> = {
+  'same-field': ['mine', 'theirs', 'manual'],
+  'deleted-modified': ['mine', 'theirs'],
+  'transition-invalid': ['mine', 'theirs'],
+  reference: ['theirs'],
+  'project-code': ['manual', 'theirs'],
+  'document-version': ['theirs'],
+  'right-removed': ['theirs'],
+};
+
+function toConflict(r: ConflictRow): SyncConflict {
+  return {
+    id: r.id,
+    opId: r.op_id,
+    kind: r.kind,
+    kindLabel: CONFLICT_KIND_LABELS[r.kind],
+    message: r.message,
+    entityKind: r.entity_kind,
+    entityId: r.entity_id,
+    projectId: r.project_id,
+    fields: JSON.parse(r.fields) as SyncConflict['fields'],
+    detectedAt: r.detected_at,
+    state: r.state,
+    resolution: r.resolution,
+    resolvedBy: r.resolved_by,
+    resolvedAt: r.resolved_at,
+    choices: CONFLICT_CHOICES[r.kind],
+  };
+}
+
 interface OpRow {
   local_seq: number;
   id: string;
@@ -1017,4 +1231,6 @@ interface OpRow {
   error: string | null;
   point_seq: number | null;
   origin_at: string | null;
+  changes: string | null;
+  base_seq: number | null;
 }

@@ -436,8 +436,17 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   ),
   // C4 : conflits de ce poste, du compte choisi seulement ; l'arbitrage écrit par les méthodes ordinaires (contrôle de
   // l'objet visé à chaque écriture).
-  'sync.conflicts': r('Lire ses conflits de synchronisation', 'sync', WS, { anyScope: true }),
-  'sync.resolveConflict': w('Arbitrer ses conflits de synchronisation', 'sync', WS, { anyScope: true }),
+  'sync.conflicts': always(
+    'Lire ses conflits de synchronisation',
+    'sync',
+    'Présente à la personne sur ce poste les conflits de ses propres écritures, même après un retrait de droits (comme le journal) ; valeurs déjà présentes sur ce poste seulement.',
+  ),
+  'sync.resolveConflict': always(
+    'Arbitrer ses conflits de synchronisation',
+    'sync',
+    'Arbitre les conflits du compte choisi seulement ; « garder celle du point » n’écrit rien, et chaque autre choix écrit par les méthodes ordinaires, contrôlées pour l’objet visé.',
+    'write',
+  ),
   'sync.issueAccountToken': a('Émettre le jeton d’un compte (premier administrateur)', 'sync'),
   'sync.revokeAccountToken': a('Révoquer le jeton d’un compte (premier administrateur)', 'sync'),
 

@@ -8,6 +8,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SyncApi } from '../../../core/contracts/api';
+import type { FieldChange } from '../../../core/sync';
 import { PosError } from '../../../core/contracts/errors';
 import { boundedFetch } from '../../../core/providers/transport';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -108,6 +109,33 @@ export const syncMigrations: Migration[] = [
       db.exec('ALTER TABLE sync_ops ADD COLUMN origin_at TEXT');
     },
   },
+  {
+    id: 'sync.0005_conflicts',
+    description: 'Conflits de synchronisation (C4, ADR-K9) : changements de l’auteur par opération, conflits présentés et arbitrés',
+    up(db) {
+      db.exec(`
+        ALTER TABLE sync_ops ADD COLUMN changes TEXT;
+        ALTER TABLE sync_ops ADD COLUMN base_seq INTEGER;
+        CREATE TABLE sync_conflicts (
+          id TEXT PRIMARY KEY,
+          op_id TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          message TEXT NOT NULL,
+          entity_kind TEXT NOT NULL,
+          entity_id TEXT NOT NULL,
+          project_id TEXT,
+          fields TEXT NOT NULL,
+          account_id TEXT,
+          detected_at TEXT NOT NULL,
+          state TEXT NOT NULL DEFAULT 'open',
+          resolution TEXT,
+          resolved_by TEXT,
+          resolved_at TEXT,
+          UNIQUE (op_id, kind, entity_id)
+        );
+      `);
+    },
+  },
 ];
 
 /**
@@ -159,7 +187,7 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
     'sync.node': () => (ctx.app.currentSession ? svc().node() : { state: 'individual', node: null, since: null }),
     'sync.register': (p) => svc().register({ confirm: p?.confirm === true }),
     'sync.conflicts': (p) => svc().conflicts(p?.state ?? 'open', p?.limit ?? 200),
-    'sync.resolveConflict': (p) => svc().resolveConflict(p.id, p.choice, p.values ?? {}),
+    'sync.resolveConflict': (p) => resolveConflict(ctx, svc(), p.id, p.choice, p.values ?? {}),
     'sync.syncNow': (p) => svc().syncNow(p?.resend ?? []),
     'sync.journal': (p) => svc().journal(p?.limit),
     'sync.issueAccountToken': (p) => svc().issueAccountToken(p.accountId, p.bootstrapToken),
@@ -233,6 +261,70 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
   };
 }
 
+/**
+ * Arbitrage d'un conflit (C4, ADR-K9). « Garder celle du point » : rien à écrire (l'état du point est déjà appliqué ici
+ * par le réalignement). « Garder la mienne » ou « saisir » : écritures ordinaires faites par des appels imbriqués (les
+ * contrôles d'accès de l'objet visé s'appliquent), journalisées comme opérations de l'auteur et envoyées à la
+ * synchronisation suivante ; les deux valeurs restent dans l'historique.
+ */
+async function resolveConflict(ctx: ModuleContext, s: SyncService, id: string, choice: 'mine' | 'theirs' | 'manual', values: Record<string, unknown>) {
+  const c = s.conflict(id);
+  if (c.state !== 'open') throw new PosError('VALIDATION', 'Ce conflit est déjà arbitré.');
+  if (!c.choices.includes(choice)) throw new PosError('VALIDATION', `Choix « ${choice} » non offert pour ce conflit (${c.kindLabel}).`);
+  if (choice === 'theirs') {
+    // Statut différent ici (transition de ce poste appliquée localement, refusée au point) : réaligné sur le statut du
+    // point si le workflow le permet (écriture locale, non envoyée : le point a déjà ce statut).
+    const theirs = c.fields.find((f) => f.key === 'state')?.theirs;
+    const local = ctx.requireSession().db.get<{ state: string; rev: number }>('SELECT state, rev FROM items WHERE id = ?', c.entityId);
+    if (c.kind === 'transition-invalid' && typeof theirs === 'string' && local && local.state !== theirs) {
+      await ctx.app.call('items.transition', { id: c.entityId, rev: local.rev, to: theirs, comment: 'Réalignement sur le point (conflit de synchronisation)' });
+    }
+    return s.markResolved(id, choice);
+  }
+  const rev = () => (ctx.requireSession().db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?', c.entityId)?.rev ?? 0);
+  const write = async (method: 'items.update' | 'items.restore' | 'items.delete' | 'items.transition', params: Record<string, unknown>, changes?: FieldChange[]) => {
+    await ctx.app.call(method, params as never);
+    s.journalResolution(method, params, c.entityId, changes);
+  };
+  if (c.kind === 'project-code') {
+    const code = values.code;
+    if (typeof code !== 'string' || !code.trim()) throw new PosError('VALIDATION', 'Saisissez un nouveau code de projet.', [{ path: 'values.code', message: 'Code exigé.' }]);
+    const project = ctx.requireSession().db.get<{ rev: number }>('SELECT rev FROM projects WHERE id = ?', c.entityId);
+    if (project) await ctx.app.call('projects.update', { id: c.entityId, rev: project.rev, code: code.trim() });
+    s.resendWith(c.opId, { code: code.trim() });
+    return s.markResolved(id, choice);
+  }
+  if (c.kind === 'same-field' || (c.kind === 'deleted-modified' && !c.fields.some((f) => f.key === 'deleted'))) {
+    const chosen: Record<string, unknown> = {};
+    for (const f of c.fields) {
+      if (choice === 'manual' && !(f.key in values)) throw new PosError('VALIDATION', `Valeur à saisir pour « ${f.key} ».`, [{ path: `values.${f.key}`, message: 'Valeur exigée.' }]);
+      chosen[f.key] = choice === 'manual' ? values[f.key] : f.mine;
+    }
+    // Objet supprimé au point (réaligné ici) : restauré d'abord, puis ses valeurs.
+    if (ctx.requireSession().db.get<{ d: string | null }>('SELECT deleted_at AS d FROM items WHERE id = ?', c.entityId)?.d) await write('items.restore', { id: c.entityId, rev: rev() });
+    const params: Record<string, unknown> = { id: c.entityId, rev: rev() };
+    const fields: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(chosen)) {
+      if (k === 'title' || k === 'phase') params[k] = v;
+      else if (k.startsWith('fields.')) fields[k.slice('fields.'.length)] = v;
+    }
+    if (Object.keys(fields).length) params.fields = fields;
+    if (Object.keys(params).length > 2) await write('items.update', params, Object.entries(chosen).map(([key, after]) => ({ key, before: c.fields.find((f) => f.key === key)?.theirs ?? null, after })));
+    return s.markResolved(id, choice);
+  }
+  if (c.kind === 'deleted-modified') {
+    await write('items.delete', { id: c.entityId, rev: rev() });
+    return s.markResolved(id, choice);
+  }
+  if (c.kind === 'transition-invalid') {
+    const to = c.fields.find((f) => f.key === 'state')?.mine;
+    if (typeof to !== 'string') throw new PosError('VALIDATION', 'Statut visé inconnu : arbitrez en gardant celui du point.');
+    await write('items.transition', { id: c.entityId, rev: rev(), to });
+    return s.markResolved(id, choice);
+  }
+  throw new PosError('VALIDATION', 'Arbitrage non disponible pour ce conflit.');
+}
+
 /** Épinglage du certificat du point (C6 (d)) : contrat publié, fonction non livrée ; jamais ignoré en silence. */
 const CERTIFICATE_PINNING_UNAVAILABLE = 'Épinglage du certificat du point pas encore disponible dans cette version : l’empreinte fournie ne peut pas être vérifiée, adresse non enregistrée.';
 
@@ -250,5 +342,5 @@ export const syncModule: BackendModule = {
    * Réplication (mission 3) : l'adresse du point est propre au poste (jamais captée ; `sync.*` sont des méthodes du
    * poste, D3-2).
    */
-  replication: { stationTables: ['sync_point', 'sync_ops', 'sync_received', 'sync_state', 'sync_authority_log', 'sync_divergences'] },
+  replication: { stationTables: ['sync_point', 'sync_ops', 'sync_received', 'sync_state', 'sync_authority_log', 'sync_divergences', 'sync_conflicts'] },
 };

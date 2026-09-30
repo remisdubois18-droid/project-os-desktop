@@ -405,7 +405,7 @@ des responsables, en lecture seule.
 - Statut : en attente d'une réponse
 - Répondant attendu : coordination (M pour sa partie de l'ADR commune ; propriétaire pour Q1 à Q5)
 - Pris en charge par : aucune
-- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit (voir le journal du 2026-09-30, LIV-20260930-1040-K) — 2026-09-30
+- Posée par : chantier K — session session_01TsxmU9TyRUTBy3aQdZaDYk — branche claude/chantier-k-collaboration — commit `f678c97` (révision 3 ; révision 4, alignement : voir le journal du 2026-09-30, LIV-20260930-1520-K) — 2026-09-30
 - Session destinataire : session_01TsxmU9TyRUTBy3aQdZaDYk
 - Question exacte (mise à jour après REP-20260930-1255-R-35) : « L'ADR-K8, révision 3, conçue selon les choix du
   propriétaire (Q1 à Q5), est prête pour la nouvelle revue. Retenez-vous l'ajout de contrat unique et additif proposé en
@@ -1059,6 +1059,48 @@ purge et sur le contrôle de lecture ; **e2e sur deux postes avec un vrai proces
 K — lecture générique de la déclaration, canal du texte, file d'émission, point, journaux, retrait à la perte du droit,
 tests d'assemblage ; M — tables, méthodes `recordingShares.*`, réglage d'autorisation, citation, file, écrans,
 conservation, accords.
+
+**Révision 4 (vague 7, 2026-09-30) — alignement avec M** (revue `2026-09-30-revue-ADR-K8-r3.md`, ADK9-1, ADK9-2,
+ADK9-8, ADK9-9 ; conception seulement, aucun code de partage). Répartition retenue par la revue : **noms de M** (M
+possède méthodes et tables), **forme de contrat de K** (file lue par `sync`). Table d'alignement, à recopier telle
+quelle dans la fiche de M :
+
+| Sujet | Retenu (K et M) |
+|---|---|
+| Espace de méthodes | `recordingsTeam.*` (nouvelle clé de l'API, fichier de contrat attribué à M, préparé par la coordination) ; `recordings.*` reste non capté |
+| Méthodes | `recordingsTeam.setSharePolicy` (portées, administration) ; demande et accord d'« un enregistrement » ; `publish` (auteur) ; `stop` et `purge` (auteur, écriture sur le projet) ; `stopAsManager` et `purgeAsManager` (administration, ADK9-10) ; `retire` (copie échue, ADK9-7) ; `flagConsentWithdrawn` ; `publishProposals` (EC-54, M) |
+| Tables répliquées (M) | `recording_share_policy`, `recording_share_grants`, `recording_shares` (colonnes imposées par le contrat : `id`, `project_id`, `kind`, `author_account_id`, `sha256`, `size`, `state`, `updated_at`) |
+| Tables propres au poste (M, schéma) | `recording_received_copies` (= `contentTable`, écrite et vidée par `sync` seul), `recording_share_outbox` (= `outboxTable`, écrite par M, vidée par `sync`), `recording_excerpts` (citations) |
+| Contrat (un seul lot de la coordination) | `ReplicationDeclaration.stationEventKinds` et `ReplicationDeclaration.sharedContent: SharedContentDeclaration { sharesTable; methods: { publish[]; stop[]; purge[] }; contentTable; outboxTable; outboxMethods }` — formulation de la revue (réponse (1)), reprise sans changement ; clé `recordingsTeam` de l'API ; dérogation écrite de l'historique (ADK9-5) |
+| Mise à jour d'une copie | forme de K : **nouveau partage, puis `stop` de l'ancien** (deux lignes de partage, traçables) |
+| Retrait d'une portée | plus de nouveau partage sous cette portée ; partages en cours **listés** à l'auteur et au responsable, qui peuvent les arrêter (choix prudent, ADK9-17) |
+| Conservation | la copie porte sa règle **et** « application automatique active » ; retrait automatique chez le destinataire seulement si la règle est automatique, sinon « copie échue » présentée et `retire` explicite (R-31, ADK9-7) |
+| Trace | lignes répliquées `recording_shares` (qui, quand, quoi, état) et remises tracées au point ; aucune ligne d'historique des enregistrements (Q3) |
+| Profil et adresse du point | montrés à l'écran de partage (M, à compléter) |
+
+**Réponses du point sur `/v1/contents` et action du poste (ADK9-8)** : codes d'erreur propres ; taille bornée par
+une seule constante `SHARED_CONTENT_MAX_BYTES` (`src/core/sync/protocol.ts`, K), employée par la vérification de M avant
+l'envoi et par le serveur (route à part de la borne de 64 Kio).
+
+| Réponse | Action du poste |
+|---|---|
+| `no_read_access` (403) | copie retirée, annonce « droit de lecture perdu » |
+| compte désactivé (403) | copie retirée, annonce exacte |
+| jeton refusé (403 « Jeton refusé ») | copies **masquées** jusqu'à un jeton valable, annonce exacte (jamais retirées pour cette cause : un nouveau jeton révoque l'ancien) |
+| `share_stopped` (410) | copie gardée, signalée « partage arrêté » |
+| `share_purged` (410) | copie supprimée, annonce |
+| `unknown_share` (404) | copie masquée, présentée |
+| 5xx, réseau coupé | inchangée, nouvel essai à la synchronisation suivante |
+
+Limite : le retrait se fait à la prochaine synchronisation ; un poste qui ne se reconnecte plus garde sa copie (le
+chiffrement local, ADR-K5, n'est pas fait).
+
+**File des opérations nées hors d'un appel (ADK9-9)** : pour chaque élément, `sync` appose le **compte du jeton**,
+valide les paramètres par les schémas de l'API, n'accepte que les méthodes déclarées dans `outboxMethods`, et présente
+sans l'envoyer tout élément refusé. Droits au rejeu : `retire` admis quel que soit le compte quand l'échéance portée par
+la ligne répliquée est atteinte ; `flagConsentWithdrawn` admis pour l'auteur déclaré de la ligne. Tests : ouverture
+qui applique la conservation puis synchronisation ; réinscription intercalée ; poste non inscrit ; méthode non déclarée
+dans la file.
 
 ### ADR-K9 — Conflits de synchronisation (C4) (proposée et appliquée, vague 7, 2026-09-30 ; R-40)
 

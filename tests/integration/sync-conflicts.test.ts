@@ -1,0 +1,224 @@
+/**
+ * Conflits de synchronisation (C4, ADR-K9 ; tableau de `docs/conception/COLLABORATION.md` §6) : deux postes (A :
+ * Camille, B : Lou) et un point réels, en processus, travail hors ligne simulé par l'ordre des synchronisations.
+ */
+import { mkdtempSync, rmSync } from 'node:fs';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
+import { createSyncServer } from '../../src/backend/sync-server/server';
+
+const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
+let root: string;
+const apps: BackendApp[] = [];
+let server: Server | null = null;
+afterEach(async () => {
+  if (server) {
+    server.closeAllConnections?.();
+    await new Promise<void>((r) => server!.close(() => r()));
+  }
+  server = null;
+  for (const a of apps.splice(0)) a.dispose();
+  rmSync(root, { recursive: true, force: true });
+});
+
+function app(name: string): BackendApp {
+  const a = new BackendApp({ settingsDir: join(root, `reglages-${name}`), appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false, defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore() });
+  apps.push(a);
+  return a;
+}
+
+async function setup() {
+  root = mkdtempSync(join(tmpdir(), 'pos-c4-'));
+  const a = app('Camille');
+  await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
+  const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
+  const item = await a.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Préparer le comité', fields: { description: 'Base', priorite: 'normale' } });
+  const decision = await a.call('items.create', { projectId: alpha, typeKey: 'decision', title: 'Choisir le prestataire' });
+  const camille = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
+  const lou = await a.call('access.createAccount', { name: 'Lou' });
+  const role = await a.call('access.createRole', {
+    name: 'Lecture et écriture',
+    permissions: [
+      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } },
+      { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } },
+    ],
+  });
+  const assignment = await a.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId: alpha } });
+  const archive = join(root, 'etat-initial.zip');
+  await a.call('backup.create', { destination: archive });
+  const p = app('Point');
+  await openPointWorkspace(p, join(root, 'point'), archive);
+  server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: new PointAuthority(p, join(root, 'point')) });
+  server.keepAliveTimeout = 120_000;
+  await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
+  const url = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
+  await a.call('sync.configure', { url, profile: 'poste' });
+  await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
+  await a.call('sync.register');
+  const b = app('Poste-de-Lou');
+  await b.call('sync.join', { url, profile: 'poste', token: (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token, directory: join(root, 'espaces', 'B') });
+  await b.call('access.selectAccount', { accountId: lou.id });
+  const get = async (x: BackendApp, id: string) => x.call('items.get', { id });
+  const pointItem = (id: string) => p.requireSession().db.get<{ title: string; fields: string; state: string; deleted_at: string | null }>('SELECT title, fields, state, deleted_at FROM items WHERE id = ?', id)!;
+  return { a, b, p, alpha, item, decision, camille, lou, assignment, get, pointItem };
+}
+
+describe('C4 : tableau des situations (COLLABORATION.md §6)', () => {
+  it('deux postes modifient des champs différents : fusion automatique, tracée ; les trois espaces convergent', async () => {
+    const s = await setup();
+    const onA = await s.get(s.a, s.item.id);
+    const onB = await s.get(s.b, s.item.id);
+    await s.a.call('items.update', { id: s.item.id, rev: onA.rev, title: 'Préparer le comité (A)' });
+    await s.b.call('items.update', { id: s.item.id, rev: onB.rev, fields: { priorite: 'haute' } });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1 });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 0, received: 1, receivedFailed: 0 });
+    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, received: 1, receivedFailed: 0 });
+    for (const x of [s.a, s.b]) expect(await s.get(x, s.item.id)).toMatchObject({ title: 'Préparer le comité (A)', fields: expect.objectContaining({ priorite: 'haute', description: 'Base' }) });
+    expect(JSON.parse(s.pointItem(s.item.id).fields)).toMatchObject({ priorite: 'haute', description: 'Base' });
+    expect(s.p.requireSession().db.get<{ message: string }>(`SELECT message FROM sync_authority_log WHERE message LIKE 'Fusion automatique%'`)).toBeTruthy();
+    expect(await s.b.call('sync.conflicts')).toEqual([]);
+  });
+
+  it('même champ : conflit présenté ; réalignement sur le point ; « garder la mienne » : les deux valeurs dans l’historique', async () => {
+    const s = await setup();
+    const onA = await s.get(s.a, s.item.id);
+    const onB = await s.get(s.b, s.item.id);
+    await s.a.call('items.update', { id: s.item.id, rev: onA.rev, fields: { description: 'Version de A' } });
+    await s.b.call('items.update', { id: s.item.id, rev: onB.rev, fields: { description: 'Version de B' } });
+    await s.a.call('sync.syncNow');
+    const run = await s.b.call('sync.syncNow');
+    expect(run).toMatchObject({ ok: true, sent: 0, refused: 1, received: 1, receivedFailed: 0 });
+    // B est réaligné sur le point (valeur de A) ; son choix reste dans le conflit.
+    expect((await s.get(s.b, s.item.id)).fields.description).toBe('Version de A');
+    const [c] = await s.b.call('sync.conflicts');
+    expect(c).toMatchObject({ kind: 'same-field', entityId: s.item.id, state: 'open', choices: ['mine', 'theirs', 'manual'], fields: [{ key: 'fields.description', base: 'Base', mine: 'Version de B', theirs: 'Version de A' }] });
+    // Camille ne voit pas le conflit de Lou.
+    expect(await s.a.call('sync.conflicts')).toEqual([]);
+    const resolved = await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'mine' });
+    expect(resolved).toMatchObject({ state: 'resolved', resolution: 'mine', resolvedBy: 'Lou' });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 0 });
+    await s.a.call('sync.syncNow');
+    expect((await s.get(s.a, s.item.id)).fields.description).toBe('Version de B');
+    const history = s.p.requireSession().db.all<{ changes: string }>(`SELECT changes FROM events WHERE entity_id = ? AND action = 'updated' ORDER BY seq`, s.item.id).map((e) => e.changes).join(' ');
+    expect(history).toContain('Version de A');
+    expect(history).toContain('Version de B');
+    expect(await s.b.call('sync.conflicts')).toEqual([]);
+    expect(await s.b.call('sync.conflicts', { state: 'resolved' })).toHaveLength(1);
+  });
+
+  it('même champ, « garder celle du point » : rien à écrire ; « saisir » : valeur choisie envoyée', async () => {
+    const s = await setup();
+    for (const [x, v] of [[s.a, 'A1'], [s.b, 'B1']] as const) await x.call('items.update', { id: s.item.id, rev: (await s.get(x, s.item.id)).rev, title: v });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const [c1] = await s.b.call('sync.conflicts');
+    await s.b.call('sync.resolveConflict', { id: c1!.id, choice: 'theirs' });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ sent: 0 });
+    expect((await s.get(s.b, s.item.id)).title).toBe('A1');
+    // Nouveau conflit, arbitré par une valeur saisie.
+    for (const [x, v] of [[s.a, 'A2'], [s.b, 'B2']] as const) await x.call('items.update', { id: s.item.id, rev: (await s.get(x, s.item.id)).rev, title: v });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const [c2] = await s.b.call('sync.conflicts');
+    await expect(s.b.call('sync.resolveConflict', { id: c2!.id, choice: 'manual' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await s.b.call('sync.resolveConflict', { id: c2!.id, choice: 'manual', values: { title: 'Titre commun' } });
+    await s.b.call('sync.syncNow');
+    await s.a.call('sync.syncNow');
+    expect((await s.get(s.a, s.item.id)).title).toBe('Titre commun');
+  });
+
+  it('transition devenue invalide : refusée avec sa cause, présentée ; rien n’est perdu', async () => {
+    const s = await setup();
+    const dA = await s.get(s.a, s.decision.id);
+    const dB = await s.get(s.b, s.decision.id);
+    await s.a.call('items.transition', { id: s.decision.id, rev: dA.rev, to: 'abandonnee', comment: 'Plus nécessaire' });
+    await s.b.call('items.transition', { id: s.decision.id, rev: dB.rev, to: 'abandonnee', comment: 'Aussi' });
+    // Même transition des deux côtés : état de départ changé → conflit (jamais appliquée deux fois en silence).
+    await s.a.call('sync.syncNow');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1, receivedFailed: 0 });
+    const [c] = await s.b.call('sync.conflicts');
+    expect(c).toMatchObject({ kind: 'transition-invalid', fields: [{ key: 'state', base: 'a_instruire', mine: 'abandonnee', theirs: 'abandonnee' }], choices: ['mine', 'theirs'] });
+    expect((await s.get(s.b, s.decision.id)).state).toBe('abandonnee');
+    await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' });
+  });
+
+  it('suppression d’un côté, modification de l’autre : conflit présenté ; restauration possible (« garder la mienne »)', async () => {
+    const s = await setup();
+    await s.a.call('items.delete', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev });
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, fields: { description: 'Modifiée hors ligne' } });
+    await s.a.call('sync.syncNow');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1, received: 1, receivedFailed: 0 });
+    expect((await s.get(s.b, s.item.id)).deletedAt).not.toBeNull();
+    const [c] = await s.b.call('sync.conflicts');
+    expect(c).toMatchObject({ kind: 'deleted-modified', choices: ['mine', 'theirs'] });
+    await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'mine' });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
+    await s.a.call('sync.syncNow');
+    const onA = await s.get(s.a, s.item.id);
+    expect(onA.deletedAt).toBeNull();
+    expect(onA.fields.description).toBe('Modifiée hors ligne');
+    expect(s.pointItem(s.item.id).deleted_at).toBeNull();
+  });
+
+  it('suppression d’un objet modifié ailleurs depuis la lecture : conflit ; « garder celle du point » garde l’objet', async () => {
+    const s = await setup();
+    await s.a.call('items.update', { id: s.item.id, rev: (await s.get(s.a, s.item.id)).rev, title: 'Modifiée par A' });
+    await s.b.call('items.delete', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev });
+    await s.a.call('sync.syncNow');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1, received: 1, receivedFailed: 0 });
+    // Réaligné : l'objet, supprimé ici seulement, est restauré avec la modification du point.
+    expect(await s.get(s.b, s.item.id)).toMatchObject({ deletedAt: null, title: 'Modifiée par A' });
+    const [c] = await s.b.call('sync.conflicts');
+    expect(c).toMatchObject({ kind: 'deleted-modified', fields: [{ key: 'deleted', mine: true }] });
+    await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'theirs' });
+    expect(s.pointItem(s.item.id).deleted_at).toBeNull();
+  });
+
+  it('droit retiré pendant un travail hors ligne : opération refusée, conservée, présentée (« garder celle du point » seulement)', async () => {
+    const s = await setup();
+    await s.b.call('items.update', { id: s.item.id, rev: (await s.get(s.b, s.item.id)).rev, title: 'Par Lou hors ligne' });
+    await s.a.call('access.unassign', { id: s.assignment.id });
+    await s.a.call('sync.syncNow');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1 });
+    const [c] = await s.b.call('sync.conflicts');
+    expect(c).toMatchObject({ kind: 'right-removed', choices: ['theirs'] });
+    await expect(s.b.call('sync.resolveConflict', { id: c!.id, choice: 'mine' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await s.b.call('sync.journal')).entries.find((e) => e.state === 'refused')).toBeTruthy();
+  });
+
+  it('références créées hors ligne sur deux postes : écart présenté comme conflit « référence » (acquitté)', async () => {
+    const s = await setup();
+    await s.a.call('items.create', { projectId: s.alpha, typeKey: 'action', title: 'Créée sur A' });
+    await s.b.call('items.create', { projectId: s.alpha, typeKey: 'action', title: 'Créée sur B' });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    const refs = (await s.b.call('sync.conflicts')).filter((c) => c.kind === 'reference');
+    expect(refs.length).toBeGreaterThanOrEqual(1);
+    expect(refs[0]).toMatchObject({ choices: ['theirs'] });
+    await s.b.call('sync.resolveConflict', { id: refs[0]!.id, choice: 'theirs' });
+  });
+
+  it('code de projet en double : conflit ; nouveau code saisi, création renvoyée et appliquée', async () => {
+    const s = await setup();
+    // Lou peut créer des projets (rôle sur l'espace), reçu par B avant le travail hors ligne.
+    const creator = await s.a.call('access.createRole', { name: 'Création', permissions: [{ grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } }, { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
+    await s.a.call('access.assign', { accountId: s.lou.id, roleId: creator.id, scope: { kind: 'workspace' } });
+    await s.a.call('sync.syncNow');
+    await s.b.call('sync.syncNow');
+    await s.a.call('projects.create', { name: 'Beta A', methodKey: 'builtin.simple', code: 'BET' });
+    const onB = await s.b.call('projects.create', { name: 'Beta B', methodKey: 'builtin.simple', code: 'BET' });
+    await s.a.call('sync.syncNow');
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ refused: 1 });
+    const [c] = (await s.b.call('sync.conflicts')).filter((x) => x.kind === 'project-code');
+    expect(c).toMatchObject({ entityId: onB.id, choices: ['manual', 'theirs'] });
+    await s.b.call('sync.resolveConflict', { id: c!.id, choice: 'manual', values: { code: 'BEB' } });
+    expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, sent: 1, refused: 0 });
+    expect(s.p.requireSession().db.get<{ code: string }>('SELECT code FROM projects WHERE id = ?', onB.id)!.code).toBe('BEB');
+  });
+});
