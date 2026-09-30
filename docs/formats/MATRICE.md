@@ -399,7 +399,7 @@ L’ouverture réelle dans Word, Excel ou LibreOffice n’est vérifiée pour au
 
 - Importer : couvert F2 — Une ligne = un objet : champs associés aux colonnes, provenance tracée, lignes en erreur jamais importées, lot annulable. — preuves : `tests/integration/imports.test.ts` (marque `formats:csv:import`)
 - Prévisualiser : couvert F1 — Aperçu sans écriture : encodage et séparateur détectés, correspondances proposées, erreurs par ligne. — preuves : `tests/integration/imports.test.ts` (marque `formats:csv:preview`)
-- Limite : Une seule table par fichier ; UTF-16 refusé (enregistrer en CSV UTF-8).
+- Limite : Une seule table par fichier ; UTF-16 lu avec marque d’ordre des octets (« Texte Unicode ») ou sans marque quand le motif est net ; octets nuls ambigus : fichier refusé (enregistrer en CSV UTF-8).
 
 ### Valeurs séparées (CSV) (.csv) — Connecteurs
 
