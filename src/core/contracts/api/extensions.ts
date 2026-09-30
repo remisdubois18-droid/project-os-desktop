@@ -249,11 +249,20 @@ export interface ExtensionRunRecord {
   appliedWrites: ExtensionAppliedWrites | null;
 }
 
+export type ExtensionAppliedWriteKind = 'create' | 'update' | 'transition';
+
 /** Compte rendu des écritures appliquées sans confirmation par une exécution (R-36). */
 export interface ExtensionAppliedWrites {
   count: number;
   /** Objets touchés (référence et titre lus par l'interface sous le compte, comme un lien de panneau). */
-  items: { itemId: string; projectId: string; kind: 'create' | 'update' | 'transition' }[];
+  items: {
+    itemId: string;
+    projectId: string;
+    /** Première écriture appliquée à l'objet. */
+    kind: ExtensionAppliedWriteKind;
+    /** Toutes les écritures appliquées à l'objet, dans l'ordre, sans doublon (LN5-3 ; ajout). */
+    kinds: ExtensionAppliedWriteKind[];
+  }[];
   /**
    * Origines réseau (`network.hosts`) accordées pendant l'exécution : rappel que ce que l'extension a reçu du réseau,
    * réponse d'un assistant (IA) comprise, a pu être appliqué sans confirmation. Vide sans accès au réseau.

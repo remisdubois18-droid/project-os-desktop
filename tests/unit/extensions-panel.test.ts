@@ -117,3 +117,31 @@ describe('compte rendu des écritures appliquées sans confirmation (décision R
     expect(html({ count: 0, items: [], networkOrigins: ['https://api.exemple.org'] })).toBe('');
   });
 });
+
+describe('E8 (LN5-2) : compte rendu rendu avec la navigation', () => {
+  it('« Voir l’historique du projet » une fois par projet, seulement avec la navigation ; nombre = écritures, pas objets ; genres réunis', async () => {
+    const modules = ['react', 'react-dom/server', '../../src/renderer/features/extensions/AppliedWrites', '../../src/renderer/shell/navigation'];
+    const { createElement } = (await import(/* @vite-ignore */ modules[0]!)) as { createElement: (type: unknown, props: unknown, ...children: unknown[]) => unknown };
+    const { renderToStaticMarkup } = (await import(/* @vite-ignore */ modules[1]!)) as { renderToStaticMarkup: (element: unknown) => string };
+    const { AppliedWritesNotice } = (await import(/* @vite-ignore */ modules[2]!)) as { AppliedWritesNotice: unknown };
+    const { NavigationContext } = (await import(/* @vite-ignore */ modules[3]!)) as { NavigationContext: { Provider: unknown } };
+    const applied = {
+      count: 3,
+      items: [
+        { itemId: 'a1', projectId: 'p1', kind: 'update', kinds: ['update', 'transition'] },
+        { itemId: 'b1', projectId: 'p2', kind: 'transition', kinds: ['transition'] },
+      ],
+      networkOrigins: [],
+    };
+    const nav = { route: { kind: 'projects' }, navigate: () => undefined };
+    const withNav = renderToStaticMarkup(createElement(NavigationContext.Provider, { value: nav }, createElement(AppliedWritesNotice, { applied })));
+    expect(withNav.match(/Voir l’historique du projet/g)).toHaveLength(2);
+    expect(withNav).toContain('3 écritures appliquées sans confirmation');
+    expect(withNav).toContain('(modifié, état changé)');
+    expect(withNav).toContain('(état changé)');
+    const withoutNav = renderToStaticMarkup(createElement(AppliedWritesNotice, { applied }));
+    expect(withoutNav).not.toContain('Voir l’historique du projet');
+    const dated = renderToStaticMarkup(createElement(AppliedWritesNotice, { applied, when: '30/09/2026 10:00' }));
+    expect(dated).toContain('par l’exécution du 30/09/2026 10:00');
+  });
+});
