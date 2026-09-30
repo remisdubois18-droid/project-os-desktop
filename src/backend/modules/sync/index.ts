@@ -178,6 +178,7 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
         throw new PosError('VALIDATION', 'Le dossier choisi pour l’espace rejoint existe déjà et n’est pas vide : choisissez un dossier nouveau ou vide.');
       }
       const tmp = mkdtempSync(join(tmpdir(), 'pos-sync-join-'));
+      const previous = ctx.app.currentSession?.info.directory ?? null;
       try {
         const archive = join(tmp, 'etat-du-point.zip');
         writeFileSync(archive, res.body);
@@ -185,6 +186,10 @@ function createSyncHandlers(ctx: ModuleContext): Handlers<keyof SyncApi & string
         // Données propres au poste (EC-52, K-12) : jamais reprises de l'état du point, quel que soit le module ; retrait
         // fait dans un dossier de préparation avant le renommage en `directory` (LK4-1).
         await restoreWithoutStationData(ctx.app, archive, p.directory, ctx.app.modules);
+      } catch (e) {
+        // Revue LK5-2 : l'espace ouvert avant la tentative est rouvert (la personne n'est jamais laissée sans espace).
+        if (previous && !ctx.app.currentSession) await ctx.app.call('workspace.open', { directory: previous }).catch(() => undefined);
+        throw e;
       } finally {
         rmSync(tmp, { recursive: true, force: true });
       }
