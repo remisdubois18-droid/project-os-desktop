@@ -344,6 +344,9 @@ verts sur cette branche). Pas encore « intégré » au sens de `CONTRACTS.md` (
   en attendant la vérification et l'intégration par la coordination.
 - 2026-09-30 15:16 — G : **LIV-20260930-1520-G reçu** (mission 2 close ; mission 3). Fusion de
   `origin/claude/cool-curie-c6snmd` (`ae80dbc`). Contrat de l'import par extension écrit ci-dessus et poussé pour N.
+- 2026-09-30 — G : mission 3 livrée (LG6-1 ; import par une extension, `via`, migration `packs.0002_source`) ; `npm run verify`
+  vert sur l'assemblage après fusion de `7aa9666` (merge `6c1282f` : 156 fichiers / 1888 tests Vitest, 76 parcours e2e),
+  `npm run licenses` vert.
 
 ## Compte rendu de la mission 2 (2026-09-29)
 
