@@ -232,9 +232,9 @@ d'intégration, parcours e2e sur les sources, construction de l'installateur, **
 à la racine du dépôt : c'est la preuve à transmettre (copier-coller ou commit sur la branche).
 Option `-SansInstallateur` : vérification des sources uniquement.
 
-**À ce jour, ne lancez pas l'option B** : deux parcours e2e des extensions à code attendent sous Windows un texte
-absent du message Windows ; le script s'arrêterait avant de construire l'installateur (correction demandée au
-chantier N). L'option A suffit. Même corrigée, l'option B ne remplace pas les sections 7 à 10 de l'option A : ses
+Correction du 2026-09-30 (chantier N) : les deux parcours e2e des extensions à code qui arrêtaient le script sous
+Windows ont été corrigés (vérifié sous Linux, plateforme Windows simulée ; **non encore exécuté sous Windows**) ;
+l'option B est de nouveau utilisable depuis la branche `claude/cool-curie-c6snmd`. L'option B ne remplace pas les sections 7 à 10 de l'option A : ses
 parcours utilisent une source audio simulée, ne gardent aucun secret dans le coffre de Windows, n'ouvrent ni Word ni
 Excel et simulent l'espace à mettre à jour.
 

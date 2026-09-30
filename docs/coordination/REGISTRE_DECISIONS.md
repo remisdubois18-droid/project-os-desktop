@@ -613,6 +613,27 @@ Restent aussi à traiter avec vous (hors questions) : déploiements payants, com
 valider par un professionnel du droit, R-25), accès à des données réelles ; avant la diffusion : nom définitif et
 signature de l'installateur (R-24).
 
+**Questions de suivi présentées le 2026-09-30** (revue de l'ADR-K8, `docs/chantiers/controle/revues/2026-09-30-revue-ADR-K8.md` ;
+aucune n'est tranchée par la coordination ; rien n'est partagé d'ici là) :
+- **R-35 / Q1, qui choisit** (précision déjà demandée), avec trois compléments : seulement l'auteur de l'enregistrement ou
+  toute personne qui peut modifier la réunion ; qui peut arrêter un partage ou faire supprimer les copies partout ; si le
+  responsable autorise le partage pour l'équipe, cela vaut-il pour les enregistrements à venir seulement (proposé) ou aussi
+  pour les existants ?
+- **R-35 / Q2, qui reçoit une copie** : seulement les membres qui peuvent lire le projet de la réunion (recommandé), ou tous
+  les postes de l'équipe (copie cachée dans l'application mais présente sur leur ordinateur) ?
+- **R-35 / Q3, quand la transcription n'est pas partagée** : la citation mot pour mot jointe à une action proposée par
+  l'assistant part-elle avec la proposition, reste-t-elle sur le poste (recommandé), ou est-elle remplacée par une simple
+  mention ? Les lignes d'historique des enregistrements sont-elles gardées dans l'historique commun ou retirées
+  (recommandé : retirées) ?
+- **R-35 / Q4, arrêter le partage** : seulement les nouveaux envois (copies déjà reçues gardées et signalées), ou aussi une
+  option « arrêter et faire supprimer les copies reçues », dite et propagée ?
+- **R-35 / Q5, retrait de l'accord d'enregistrement après un partage** : proposition prudente de la coordination, à
+  confirmer : plus aucun nouveau partage ; copies existantes signalées « accord retiré », suppression proposée à l'auteur.
+- **R-38, clôture de la mission 2 du chantier G** (packs d'éléments, EC-39) : **proposée** par la coordination, dans la
+  forme de R-32 (périmètre de la mission seulement ; ni validation du chantier ni des cas d'usage ; ni diffusion ; limites
+  conservées dans `ECARTS.md` ; Windows non vérifié). Toutes les réserves des revues sont levées (relance 5 :
+  `docs/chantiers/controle/revues/2026-09-30-levee-relance5-mission2-G.md`).
+
 ## Hypothèses réversibles en vigueur (sans décision de votre part)
 
 État actuel, **pas la cible** (décisions du soir) : DOCX seul pour les documents (cible R-02) ; un utilisateur par espace
