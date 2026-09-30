@@ -114,7 +114,7 @@ describe('M2-N-1 : accès au réseau local accordé par origine', () => {
       const v1 = buildCodeExtension(file('v1.posext'), 'return 1;', { permissions: ['network.hosts'], network: { hosts: [{ url: origin }] }, sign: { key: k } });
       const i1 = await app.call('extensions.inspect', { path: v1 });
       await app.call('extensions.install', { path: v1, checksum: i1.checksum, grants: [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [origin] }] });
-      expect(await fetchAdmin()).toMatchObject({ ok: false, error: { code: 'network', message: expect.stringContaining('boucle locale') } });
+      expect(await fetchAdmin()).toMatchObject({ ok: false, error: { code: 'network', message: 'Adresse refusée (réseau local ou réservé) : la requête n’est pas envoyée.' } });
 
       const v2 = buildCodeExtension(file('v2.posext'), 'return 2;', { version: '1.1.0', permissions: ['network.hosts'], network: { hosts: [{ url: origin, local: true }] }, sign: { key: k } });
       const i2 = await app.call('extensions.inspect', { path: v2 });
@@ -135,7 +135,7 @@ describe('M2-N-1 : accès au réseau local accordé par origine', () => {
 
       // Nouvel accord SANS l'accès local : l'origine est accordée, le réseau local reste fermé.
       await app.call('extensions.grant', { id: ID, grant: { permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [origin] } });
-      expect(await fetchAdmin()).toMatchObject({ ok: false, error: { code: 'network', message: expect.stringContaining('boucle locale') } });
+      expect(await fetchAdmin()).toMatchObject({ ok: false, error: { code: 'network', message: 'Adresse refusée (réseau local ou réservé) : la requête n’est pas envoyée.' } });
       expect(srv.conns).toEqual([]);
 
       // Nouvel accord explicite de l'accès local : la connexion a lieu, à l'adresse contrôlée.
@@ -163,7 +163,7 @@ describe('M2-N-1 : accès au réseau local accordé par origine', () => {
     try {
       await install(['network.hosts'], [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [origin] }], { network: { hosts: [{ url: origin, local: true }] } });
       const r = await run(async (ctx) => ({ f: await ctx.call('network.fetch', { url: `${origin}/x` }) }));
-      expect(r.f).toMatchObject({ ok: false, error: { code: 'network', message: expect.stringContaining('boucle locale') } });
+      expect(r.f).toMatchObject({ ok: false, error: { code: 'network', message: 'Adresse refusée (réseau local ou réservé) : la requête n’est pas envoyée.' } });
       expect(srv.conns).toEqual([]);
     } finally {
       await srv.close();
@@ -440,7 +440,7 @@ describe('M2R1-N-1 à M2R1-N-4 (relance 2 de la mission 2)', () => {
       const i2 = await app.call('extensions.inspect', { path: v2 });
       expect(i2.findings.map((f) => f.code)).not.toContain('network_local_widened');
       await app.call('extensions.install', { path: v2, checksum: i2.checksum });
-      expect(await fetchOnce(origin)).toMatchObject({ ok: false, error: { code: 'network', message: expect.stringContaining('boucle locale') } });
+      expect(await fetchOnce(origin)).toMatchObject({ ok: false, error: { code: 'network', message: 'Adresse refusée (réseau local ou réservé) : la requête n’est pas envoyée.' } });
       expect(srv.conns).toHaveLength(1);
       // 3.0.0 redéclare « local » : la version en service ne le déclare pas → nouvel accord exigé, accord ancien retiré.
       const v3 = version('a7-3.posext', '3.0.0', origin, true);
@@ -481,7 +481,7 @@ describe('M2R1-N-1 à M2R1-N-4 (relance 2 de la mission 2)', () => {
       await install(['network.hosts'], [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts: [{ origin, local: true }] }], { network: { hosts: [{ url: origin, local: true }] } });
       app.currentSession!.db.run('UPDATE extension_grants SET hosts = ? WHERE permission = ?', JSON.stringify([origin]), 'network.hosts');
       expect((await app.call('extensions.get', { id: ID })).grants[0]!.hosts).toEqual([{ origin, local: false }]);
-      expect(await fetchOnce(origin)).toMatchObject({ ok: false, error: { code: 'network', message: expect.stringContaining('boucle locale') } });
+      expect(await fetchOnce(origin)).toMatchObject({ ok: false, error: { code: 'network', message: 'Adresse refusée (réseau local ou réservé) : la requête n’est pas envoyée.' } });
       expect(srv.conns).toEqual([]);
     } finally {
       await srv.close();

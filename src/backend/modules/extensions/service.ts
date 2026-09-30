@@ -89,6 +89,7 @@ import {
   panelDescriptionSchema,
   panelElementCount,
   panelLinkedItems,
+  panelTextProblem,
   panelValuesProblem,
   type PanelDescription,
   EXTENSION_CODE_MAX_BYTES,
@@ -1061,7 +1062,22 @@ export class ExtensionService {
   async disable(id: string, reason: string): Promise<ExtensionDetail> {
     const r = this.requireRow(id);
     if (r.state !== 'active') throw new PosError('VALIDATION', r.state === 'disabled' ? 'Cette extension est déjà désactivée.' : 'Cette extension est désinstallée.');
-    // Désactivation immédiate : les exécutions en cours sont arrêtées avant tout le reste (ADR-N2).
+    // Désactivation immédiate : aucun nouveau lancement dès maintenant (RX-1 : la fenêtre des `await` ci-dessous ne
+    // laisse passer aucune exécution), puis arrêt des exécutions en cours (ADR-N2).
+    this.disabling.add(id);
+    try {
+      return await this.disableInner(r, id, reason);
+    } finally {
+      this.disabling.delete(id);
+      // Filet : une exécution lancée malgré tout pendant la désactivation est arrêtée.
+      if (this.row(id)?.state === 'disabled') this.stopRuns(id, 'extension désactivée');
+    }
+  }
+
+  /** Extensions en cours de désactivation : aucun lancement (RX-1). */
+  private readonly disabling = new Set<string>();
+
+  private async disableInner(r: ExtensionRow, id: string, reason: string): Promise<ExtensionDetail> {
     this.stopRuns(id, 'extension désactivée');
     const methods = await this.currentMethods();
     const templates = await this.currentTemplates();
@@ -1583,6 +1599,7 @@ export class ExtensionService {
     if (r.state !== 'active') throw new PosError('VALIDATION', r.state === 'disabled' ? 'Cette extension est désactivée : réactivez-la pour l’exécuter.' : 'Cette extension est désinstallée.');
     const manifest = this.currentManifest(r);
     if (!manifest.execution) throw new PosError('VALIDATION', 'Cette extension n’exécute pas de code : elle apporte seulement du contenu.');
+    if (this.disabling.has(id)) throw new PosError('VALIDATION', 'Cette extension est en cours de désactivation : elle n’est pas exécutée.');
     if ([...this.active.values()].some((x) => x.extensionId === id)) throw new PosError('CONFLICT', 'Cette extension est déjà en cours d’exécution.');
     const runId = newId();
     const who = this.s.actor.name;
@@ -1645,6 +1662,8 @@ export class ExtensionService {
       broker.close('fin de l’exécution');
       this.active.delete(runId);
     }
+    // Message de fin : caractères de contrôle et bidirectionnels du texte de l'extension remplacés (RX-6).
+    outcome = { ...outcome, message: safeRunMessage(outcome.message) };
     const record = this.finishRun(runId, r, outcome, broker.counts());
     const draft = outcome.outcome === 'completed' ? broker.panelDraft() : null;
     if (panel) this.publishPanel(r, panel, runId, record, draft);
@@ -1727,6 +1746,9 @@ export class ExtensionService {
   /** La description est-elle toujours valable pour ce compte (version, liens couverts par les accords `data.read`) ? */
   private panelStillValid(r: ExtensionRow, e: PanelEntry): boolean {
     if (e.version !== r.current_version || e.accountId !== this.s.actor.id) return false;
+    // Liens seulement si la version demande `data.read` (RX-3).
+    const manifest = parseJson<ExtensionManifest | null>(this.versionRows(r.id).find((v) => v.version === r.current_version)?.manifest ?? 'null', null);
+    if (panelLinkedItems(e.description).length > 0 && !manifest?.permissions.includes('data.read')) return false;
     const reads = this.grantRows(r.id).flatMap((g) => {
       if (!this.grantHere(g) || g.permission !== 'data.read') return [];
       const scope = parseJson<AccessScope | null>(g.scope, null);
@@ -2152,6 +2174,13 @@ export class ExtensionService {
       rmSync(tmp, { recursive: true, force: true });
     }
   }
+}
+
+/** Texte de fin sans caractère de contrôle ni marque bidirectionnelle (RX-6) : chacun remplacé par « ? ». */
+function safeRunMessage(text: string): string {
+  let out = '';
+  for (const ch of text) out += ch === '\n' ? ' ' : panelTextProblem(ch, 1) === null ? ch : '?';
+  return out;
 }
 
 /**
