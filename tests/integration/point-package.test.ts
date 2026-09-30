@@ -7,7 +7,7 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { STALE_MS } from '../../src/backend/point-admin/lock';
@@ -127,13 +127,26 @@ describe('entrée empaquetée du point', () => {
     expect(text).toContain('DNS:point.exemple');
   });
 
-  it('build-point.mjs : cible hors de dist/ refusée, rien de supprimé (MC10-O-8)', () => {
-    // Dossier temporaire non vide : refusé, rien supprimé.
-    const r = spawnSync(process.execPath, ['scripts/build-point.mjs', root], { encoding: 'utf8' });
-    expect(r.status).toBe(64);
-    expect(existsSync(join(root, 'point'))).toBe(true);
-    expect(spawnSync(process.execPath, ['scripts/build-point.mjs', tmpdir()], { encoding: 'utf8' }).status).toBe(64);
-    expect(spawnSync(process.execPath, ['scripts/build-point.mjs', 'dist'], { encoding: 'utf8' }).status).toBe(64);
+  it('build-point.mjs : cibles refusées, rien de supprimé, où que soit le dépôt (MC10-O-8, MC12-O-1)', () => {
+    const run = (target: string, env: NodeJS.ProcessEnv = process.env) => spawnSync(process.execPath, ['scripts/build-point.mjs', target], { encoding: 'utf8', env });
+    // Dossier temporaire non vide (propre à ce test, indépendant de l'ordre) : refusé, rien supprimé.
+    const full = mkdtempSync(join(tmpdir(), 'pos-point-plein-'));
+    try {
+      writeFileSync(join(full, 'garder.txt'), 'x');
+      expect(run(full).status).toBe(64);
+      expect(existsSync(join(full, 'garder.txt'))).toBe(true);
+    } finally {
+      rmSync(full, { recursive: true, force: true });
+    }
+    expect(run(tmpdir()).status).toBe(64);
+    for (const t of ['dist', '.', 'dist/..', 'src', 'dist/./']) expect(run(t).status, t).toBe(64);
+    // Dépôt simulé sous le dossier temporaire du système (cas de la coordination) : `dist` et toute cible du dépôt
+    // hors d'un sous-dossier de dist/ restent refusées.
+    const parent = dirname(process.cwd());
+    const tmpEnv = { ...process.env, TMPDIR: parent, TMP: parent, TEMP: parent };
+    for (const t of ['dist', 'src/essai', 'autre-dossier']) expect(run(t, tmpEnv).status, `sous TMPDIR : ${t}`).toBe(64);
+    expect(existsSync('autre-dossier')).toBe(false);
+    expect(existsSync(join('src', 'essai'))).toBe(false);
   });
 
   it('exemples de deploy/point : seulement des variables lues par le point, entrée point.js', () => {

@@ -317,6 +317,28 @@ describe('point lancé sur ce poste (`hosting.*`)', () => {
     expect(existsSync(kept)).toBe(false);
   }, 120_000);
 
+  it('création échouée : état initial retiré des réglages ; message lisible, jamais « Node.js v… » (MC12-O-2, MC12-O-5)', async () => {
+    root = fresh();
+    const { a } = await teamApp();
+    const entry = process.env.POS_POINT_ENTRY;
+    process.env.POS_POINT_ENTRY = join(root, 'absent', 'point.js');
+    try {
+      let message = '';
+      try {
+        await a.call('hosting.createLocal', { directory: join(root, 'point') });
+      } catch (e) {
+        message = e instanceof Error ? e.message : String(e);
+      }
+      expect(message).toMatch(/n’a pas démarré : erreur interne du point ou installation incomplète/);
+      expect(message).not.toMatch(/Node\.js v/);
+      const kept = join(root, 'reglages-Camille', 'hosting');
+      expect(existsSync(kept) ? readdirSync(kept) : []).toEqual([]);
+      expect((await a.call('hosting.localStatus')).state).toBe('absent');
+    } finally {
+      process.env.POS_POINT_ENTRY = entry;
+    }
+  }, 120_000);
+
   it('arrêt brutal puis pid réattribué : notre verrou mort n’est plus « en marche », arrêt immédiat (MC11-O-7)', async () => {
     root = fresh();
     const { a } = await teamApp();
