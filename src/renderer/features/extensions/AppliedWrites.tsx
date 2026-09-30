@@ -11,24 +11,33 @@ import { useQuery } from '../../api/hooks';
 import { Button } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
 
+/** Objets listés au plus par compte rendu (LN6-3) ; le nombre d'écritures reste entier. */
+export const APPLIED_ITEMS_SHOWN = 20;
+
 const KIND_LABELS: Record<ExtensionAppliedWrites['items'][number]['kind'], string> = { create: 'créé', update: 'modifié', transition: 'état changé' };
 
 export function AppliedWritesNotice({
   applied,
   openItem,
   when,
+  live = true,
 }: {
   applied: ExtensionAppliedWrites | null;
   openItem?: (projectId: string, itemId: string) => void;
   /** Date de l'exécution, affichée dans l'activité (exécutions passées, planifiées comprises ; LN5-1). */
   when?: string;
+  /**
+   * Région vivante (`role="status"`) juste après « Exécuter » ou une action de panneau ; dans l'activité, conteneur non
+   * vivant (`role="group"`, LN6-4) : aucune annonce à l'ouverture de l'historique.
+   */
+  live?: boolean;
 }) {
   const nav = useContext(NavigationContext);
   if (!applied || applied.count === 0) return null;
   const open = openItem ?? (nav ? (projectId: string, itemId: string) => nav.navigate({ kind: 'project', projectId, itemId }) : null);
   const projects = [...new Set(applied.items.map((i) => i.projectId))];
   return (
-    <div className="banner banner-warning" role="status" aria-label="Écritures appliquées sans confirmation">
+    <div className="banner banner-warning" role={live ? 'status' : 'group'} aria-label="Écritures appliquées sans confirmation">
       <p>
         <strong>
           {applied.count} écriture{applied.count > 1 ? 's' : ''} appliquée{applied.count > 1 ? 's' : ''} sans confirmation
@@ -37,10 +46,16 @@ export function AppliedWritesNotice({
         l’historique.
       </p>
       <ul>
-        {applied.items.map((i) => (
+        {applied.items.slice(0, APPLIED_ITEMS_SHOWN).map((i) => (
           <AppliedItem key={i.itemId} itemId={i.itemId} projectId={i.projectId} kind={(i.kinds?.length ? i.kinds : [i.kind]).map((k) => KIND_LABELS[k]).join(', ')} open={open} />
         ))}
       </ul>
+      {applied.items.length > APPLIED_ITEMS_SHOWN && (
+        <p className="small">
+          et {applied.items.length - APPLIED_ITEMS_SHOWN} autre{applied.items.length - APPLIED_ITEMS_SHOWN > 1 ? 's' : ''} objet
+          {applied.items.length - APPLIED_ITEMS_SHOWN > 1 ? 's' : ''} (voir l’historique du projet)
+        </p>
+      )}
       {nav &&
         projects.map((projectId) => (
           <Button key={projectId} size="sm" onClick={() => nav.navigate({ kind: 'project', projectId, tab: 'history' })}>

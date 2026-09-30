@@ -455,7 +455,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                   <td className="small">
                     {r.message}
                     {/* Compte rendu complet de toute exécution qui a appliqué, planifiée comprise (R-36, LN5-1). */}
-                    <AppliedWritesNotice applied={r.appliedWrites} when={formatDateTime(r.startedAt)} />
+                    <AppliedWritesNotice applied={r.appliedWrites} when={formatDateTime(r.startedAt)} live={false} />
                     {r.isolation && (
                       <ul>
                         {r.isolation.checks.map((c) => (
