@@ -250,7 +250,7 @@ def surveiller(proc: subprocess.Popen, echeance: float | None = None) -> dict:
     duree = time.perf_counter() - t0
     h1 = horloges()
     s1 = temps_systeme()
-    veille = max(0.0, (h1[0] - h0[0]) - (h1[1] - h0[1]), trous)
+    veille = max(0.0, (h1[0] - h0[0]) - (h1[1] - h0[1]))
     occupe_sys = (s1[0] - s0[0]) / max(s1[1] - s0[1], 1e-9) * 100
     if WINDOWS:
         ec = wintypes.DWORD()
@@ -277,6 +277,7 @@ def surveiller(proc: subprocess.Popen, echeance: float | None = None) -> dict:
     return {
         "arrete_a_l_echeance": arrete,
         "veille_s": round(veille, 1),
+        "suspension_soupconnee_s": round(trous, 1),
         "cpu_systeme_moyen_pct": round(occupe_sys, 1),
         "cpu_autres_processus_moyen_pct": round(max(0.0, occupe_sys - cpu_moyen), 1),
         "code_sortie": code,

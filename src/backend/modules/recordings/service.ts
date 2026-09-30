@@ -640,6 +640,7 @@ export class RecordingService {
   private async endWithoutRecording(c: CaptureRow, status: 'aborted' | 'discarded', note: string): Promise<void> {
     const writer = this.writers.get(c.id);
     this.writers.delete(c.id);
+    this.pausedAt.delete(c.id);
     this.media?.disarmMicrophone(c.id);
     if (writer) await writer.abort();
     else rmSync(`${join(this.s.info.directory, c.file_path)}.project-os-partial`, { force: true });
@@ -723,7 +724,9 @@ export class RecordingService {
       if (p.seq <= Number(c.last_seq)) return this.toCapture(c); // morceau déjà reçu (renvoi)
       if (c.status === 'paused') {
         const t = this.pausedAt.get(c.id);
-        if (t === undefined || Date.parse(this.s.now()) - t > CAPTURE_LATE_MS) {
+        const ecart = t === undefined ? Number.NaN : Date.parse(this.s.now()) - t;
+        // Écart négatif (horloge reculée) ou hors de la fenêtre : refus (LM4-3, LM5-2).
+        if (!(ecart >= 0 && ecart <= CAPTURE_LATE_MS)) {
           throw new PosError('VALIDATION', `Capture en pause : morceau refusé (reçu plus de ${CAPTURE_LATE_MS / 1000} s après la pause).`);
         }
       }
@@ -823,6 +826,7 @@ export class RecordingService {
         throw new PosError('VALIDATION', 'Aucun son n’a été reçu : rien n’est enregistré.');
       }
       this.writers.delete(c.id);
+      this.pausedAt.delete(c.id);
       const done = await writer.finish();
       const abs = join(this.s.info.directory, c.file_path);
       let recordingId = '';
