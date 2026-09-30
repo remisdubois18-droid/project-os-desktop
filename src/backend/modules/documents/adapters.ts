@@ -10,6 +10,7 @@ import type { FormatDeclaration } from '../../../core/formats/types';
 import { docmAdapter, docxAdapter } from './docx';
 import { fodpAdapter, fodsAdapter, fodtAdapter, odpAdapter, odsAdapter, odtAdapter } from './odt';
 import { pptmAdapter, pptxAdapter } from './pptx';
+import { rtfAdapter } from './rtf';
 import { xlsmAdapter, xlsxAdapter } from './xlsx';
 
 export interface Inspection {
@@ -59,7 +60,7 @@ export interface DocumentFormatAdapter {
   review(file: string): ContentReview;
 }
 
-export const ADAPTERS: readonly DocumentFormatAdapter[] = [docxAdapter, odtAdapter, odsAdapter, odpAdapter, xlsxAdapter, pptxAdapter, fodtAdapter, fodsAdapter, fodpAdapter, docmAdapter, xlsmAdapter, pptmAdapter];
+export const ADAPTERS: readonly DocumentFormatAdapter[] = [docxAdapter, odtAdapter, odsAdapter, odpAdapter, xlsxAdapter, pptxAdapter, fodtAdapter, fodsAdapter, fodpAdapter, docmAdapter, xlsmAdapter, pptmAdapter, rtfAdapter];
 
 export function adapterFor(fileName: string): DocumentFormatAdapter {
   const lower = fileName.toLowerCase();

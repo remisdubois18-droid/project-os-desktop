@@ -137,7 +137,8 @@ function placeholderCells(entries: { name: string; data: Buffer }[]): Map<string
 const withoutPosNames = (xml: string) => xml.replace(/<definedName name="_pos\.[^"]*"[^>]*>[^<]*<\/definedName>/g, '').replace('<definedNames></definedNames>', '');
 
 /** Paquets seulement : les documents ODF à plat (un seul fichier XML) ont leur banc, `formats-plat.test.ts` (mission 3). */
-const FLAT = /\.fod[tsp]$/;
+// Documents à plat (banc propre, `formats-plat.test.ts`) et texte enrichi (banc propre, `formats-rtf.test.ts`).
+const FLAT = /\.(fod[tsp]|rtf)$/;
 const valid = CORPUS.filter((f) => f.kind === 'valid' && !FLAT.test(f.file));
 
 describe.each(valid.map((f) => [f.format, f] as const))('%s — banc du corpus', (format, f) => {

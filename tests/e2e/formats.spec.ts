@@ -44,7 +44,7 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel(/^Fichier modèle/)).toBeVisible();
-  await expect(dialog.getByText('Fichier modèle (.docx, .dotx, .odt, .ott, .ods, .ots, .xlsx, .xltx, .odp, .otp, .pptx, .potx, .ppsx, .docm, .dotm, .xlsm, .xltm, .pptm, .potm, .fodt, .fods, .fodp)')).toBeVisible();
+  await expect(dialog.getByText('Fichier modèle (.docx, .dotx, .odt, .ott, .ods, .ots, .xlsx, .xltx, .odp, .otp, .pptx, .potx, .ppsx, .docm, .dotm, .xlsm, .xltm, .pptm, .potm, .fodt, .fods, .fodp, .rtf, .doc, .dot, .xls, .xlt, .xlsb, .ppt, .pot, .pps)')).toBeVisible();
   // Partie de métadonnées illisible : l'écran annonce que le retrait est impossible (relance 4, R3-L-5).
   await dialog.getByLabel(/^Fichier modèle/).fill(unreadable);
   await expect(dialog.locator('[data-import-inspection="true"]')).toContainText('Retrait des métadonnées impossible : une partie du fichier est illisible');
@@ -104,27 +104,31 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   const odt = page.locator('tr[data-format="odt"][data-module="documents"]');
   for (const op of ['import', 'generate', 'export']) await expect(odt.locator(`td[data-operation="${op}"]`)).toHaveText('couvert F3');
   await expect(odt.locator('td[data-operation="preview"]')).toHaveText('couvert F1');
-  await expect(page.locator('tr[data-format="rtf"] td[data-operation="import"]')).toHaveText('à faire (cible F2)');
+  await expect(page.locator('tr[data-format="wordxml"] td[data-operation="import"]')).toHaveText('à faire (cible F1)');
+  // Mission 4 : texte enrichi natif ; binaires anciens par conversion (convertisseur facultatif).
+  await expect(page.locator('tr[data-format="rtf"] td[data-operation="generate"]')).toHaveText('couvert F3');
+  await expect(page.locator('tr[data-format="doc"] td[data-operation="import"]')).toHaveText('couvert F2 avec convertisseur');
   await expect(page.locator('tr[data-format="xlsx"][data-module="imports"] td[data-operation="import"]')).toHaveText('couvert F2');
   await expect(page.locator('tr[data-format="xlsx"][data-module="connectors"] td[data-operation="import"]')).toHaveText('couvert F2');
   await expect(page.locator('tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]')).toHaveText('à faire (cible F2)');
   await expect(page.locator('tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('à faire (cible F2)');
   await page.getByLabel('État').selectOption('covered');
   // Mission 3 de L : variantes avec macros (.docm, .xlsm, .pptm), documents ODF à plat (.fodt, .fods, .fodp) et export
-  // des vues de la méthode (.xlsx, .ods, .csv : module « Export des vues ») ; mission 4 : export PDF avec convertisseur.
-  await expect(page.locator('tbody tr')).toHaveCount(25);
+  // des vues de la méthode (.xlsx, .ods, .csv : module « Export des vues ») ; mission 4 : export PDF avec convertisseur,
+  // texte enrichi (.rtf), binaires anciens par conversion (.doc, .xls, .xlsb, .ppt).
+  await expect(page.locator('tbody tr')).toHaveCount(30);
   for (const format of ['xlsx', 'ods', 'csv']) await expect(page.locator(`tr[data-format="${format}"][data-module="views"] td[data-operation="export"]`)).toHaveText('couvert F2');
   for (const format of ['docm', 'xlsm', 'pptm', 'fodt', 'fods', 'fodp']) await expect(page.locator(`tr[data-format="${format}"][data-module="documents"] td[data-operation="generate"]`)).toHaveText('couvert F3');
   await page.getByLabel('Famille').selectOption({ label: 'Tableur' });
   // Import CSV et XLSX, export CSV du journal (coordination, EC-45), classeur et tableur d'échange (connecteurs, M),
   // modèles de classeurs .xlsx, .xltx et .ods (documents, mission 2 du chantier L), .xlsm et .fods (mission 3), export
-  // des vues en .xlsx, .ods et .csv (mission 3).
-  await expect(page.locator('tbody tr')).toHaveCount(13);
+  // des vues en .xlsx, .ods et .csv (mission 3) ; .xls et .xlsb par conversion (mission 4).
+  await expect(page.locator('tbody tr')).toHaveCount(15);
   for (const format of ['xlsx', 'xltx', 'ods']) await expect(page.locator(`tr[data-format="${format}"][data-module="documents"] td[data-operation="generate"]`)).toHaveText('couvert F3');
   await page.getByLabel('Famille').selectOption({ label: 'Présentation' });
   // Modèles de présentations .pptx (et .potx, .ppsx) et .odp (et .otp) (documents, mission 2 du chantier L), .pptm et
-  // .fodp (mission 3).
-  await expect(page.locator('tbody tr')).toHaveCount(4);
+  // .fodp (mission 3) ; .ppt par conversion (mission 4).
+  await expect(page.locator('tbody tr')).toHaveCount(5);
   await expect(page.locator('tr[data-format="pptx"][data-module="documents"] td[data-operation="preview"]')).toHaveText('couvert F1');
   await page.getByLabel('État').selectOption('all');
   await page.getByLabel('Famille').selectOption('all');

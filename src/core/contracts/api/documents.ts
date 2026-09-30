@@ -97,7 +97,7 @@ export interface BindingIssue {
  * (ajouts) : documents ODF à plat `fodt` (.fodt), `fods` (.fods), `fodp` (.fodp) ; variantes avec macros `docm` (.docm,
  * .dotm), `xlsm` (.xlsm, .xltm), `pptm` (.pptm, .potm). Colonne `format` libre en base : aucune migration.
  */
-export const TEMPLATE_FORMATS = ['docx', 'odt', 'ods', 'odp', 'xlsx', 'pptx', 'fodt', 'fods', 'fodp', 'docm', 'xlsm', 'pptm'] as const;
+export const TEMPLATE_FORMATS = ['docx', 'odt', 'ods', 'odp', 'xlsx', 'pptx', 'fodt', 'fods', 'fodp', 'docm', 'xlsm', 'pptm', 'rtf'] as const;
 export type TemplateFormat = (typeof TEMPLATE_FORMATS)[number];
 
 /** Formats de l'export d'une vue de la méthode (mission 3 de L, point 4). */
@@ -632,7 +632,8 @@ export interface DocumentsResults {
   /** `notices` : textes de `remarks`, dans le même ordre. */
   /** `review` : aide à la relecture du contenu visible (EC-33). */
   /** `unreadable` : parties illisibles (relance 2 de L, ajout) ; `identifying` ne contient que des métadonnées lues. */
-  'documents.inspectFile': { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; remarks: TemplateRemark[]; identifying: string[]; activeContent: string[]; unreadable: UnreadablePart[]; review: ContentReview };
+  /** `convertedFrom` (mission 4, FMT-5) : phrase de trace quand le fichier est un format binaire ancien converti avant l'inspection. */
+  'documents.inspectFile': { format: TemplateFormat; slots: TemplateSlot[]; problems: string[]; notices: string[]; remarks: TemplateRemark[]; identifying: string[]; activeContent: string[]; unreadable: UnreadablePart[]; review: ContentReview; convertedFrom?: string };
   'documents.reviewTemplate': ContentReview;
   /** `removed` : métadonnées retirées par l'anonymisation ; `sha256` : empreinte du fichier écrit. */
   'documents.exportTemplateFile': { path: string; removed: string[]; sha256: string };
