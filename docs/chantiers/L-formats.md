@@ -219,6 +219,9 @@ Choix réversibles, à revoir :
 - `.rtf` lu et écrit nativement (moteur `src/core/documents/rtf.ts`) : valeurs repérées par des signets RTF `pos:…`,
   liste répétée par ligne de tableau (`\trowd` … `\row`) ; modèle attaché (`\*\template`) traité comme une
   métadonnée identifiante (non comme un contenu actif).
+- FMT-6 (part de L) : formats « importés comme pièce » lus par des **lecteurs en lecture seule**
+  (`src/backend/modules/documents/readers.ts`), sans adaptateur ni modèle ; nouvelle méthode `documents.previewFile`
+  (aperçu du texte de toute version de document, F1) ; déclarations à part (`src/core/formats/pieces.ts`).
 
 ## Fichiers attribués (seuls modifiables)
 
@@ -379,7 +382,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
 - Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
-- Question exacte : « Ajouter au catalogue (`src/core/access/catalog.ts`) : `documents.converterStatus` — lecture, groupe `documents`, portée espace, `anyScope` (état du poste, aucune donnée de projet) ; `documents.exportPdf` — lecture, groupe `documents`, `item('documentId')` (comme `documents.pathToOpen`), fichier écrit hors de l'espace. Sans précision, la règle par défaut s'applique (écriture, permission explicite). »
+- Question exacte : « Ajouter au catalogue (`src/core/access/catalog.ts`) : `documents.converterStatus` — lecture, groupe `documents`, portée espace, `anyScope` (état du poste, aucune donnée de projet) ; `documents.exportPdf` — lecture, groupe `documents`, `item('documentId')` (comme `documents.pathToOpen`), fichier écrit hors de l'espace ; `documents.previewFile` — lecture, groupe `documents`, `item('documentId')`. Sans précision, la règle par défaut s'applique (écriture, permission explicite). »
 - Contexte : ADR-L3-2 (7) ; méthodes ajoutées par la mission 4 (`src/core/contracts/api/documents.ts`).
 - Options : précisions ci-dessus (recommandé) ; règle par défaut (plus stricte, sans risque).
 - Bloqué : rien.
@@ -391,7 +394,7 @@ session, branche, commit, contexte, options, ce qui est bloqué, ce qui peut con
 - Pris en charge par : aucune
 - Posée par : chantier L — session session_01WV9zLd5KwnconcqgEiE3gR — branche claude/chantier-l-formats — 2026-09-30
 - Session destinataire : session_01WV9zLd5KwnconcqgEiE3gR
-- Question exacte : « À l'intégration : (1) reporter `docs/formats/MATRICE.md` dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` (PDF : export « couvert F3 avec convertisseur », chaîne prouvée avec un convertisseur simulé, conversion réelle non vérifiée ici) ; (2) reporter dans `docs/CONTRACTS.md` : `documents.converterStatus`, `documents.exportPdf`, types `ConverterStatus` et `ConverterFamily`, champ `converter` des déclarations de formats ; (3) registre : `UC40.fournisseurs-documents` avec `src/backend/modules/documents/{converter,conversions}.ts`, `src/core/formats/conversions.ts`, `src/renderer/features/documents/ExportPdfAction.tsx` ; ligne des formats de texte de L avec `src/core/documents/rtf.ts` et `src/backend/modules/documents/rtf.ts` ; (4) FMT-5 : `.rtf` couvert nativement (import F3, aperçu F1, génération F3, export F3) ; `.doc`/`.dot`, `.xls`/`.xlt`, `.xlsb`, `.ppt`/`.pot`/`.pps` importés par conversion (« couvert … avec convertisseur ») ; contrat : `TEMPLATE_FORMATS` += `rtf` (colonne `format` libre : aucune migration), champ `convertedFrom` du résultat de `documents.inspectFile` ; prévenir N : `templateExtensions()` rend aussi `.rtf`, jamais les formats importés par conversion. »
+- Question exacte : « À l'intégration : (1) reporter `docs/formats/MATRICE.md` dans `docs/conception/FORMATS.md` §3 et `docs/STATUS.md` (PDF : export « couvert F3 avec convertisseur », chaîne prouvée avec un convertisseur simulé, conversion réelle non vérifiée ici) ; (2) reporter dans `docs/CONTRACTS.md` : `documents.converterStatus`, `documents.exportPdf`, types `ConverterStatus` et `ConverterFamily`, champ `converter` des déclarations de formats ; (3) registre : `UC40.fournisseurs-documents` avec `src/backend/modules/documents/{converter,conversions}.ts`, `src/core/formats/conversions.ts`, `src/renderer/features/documents/ExportPdfAction.tsx` ; ligne des formats de texte de L avec `src/core/documents/rtf.ts` et `src/backend/modules/documents/rtf.ts` ; (4) FMT-5 : `.rtf` couvert nativement (import F3, aperçu F1, génération F3, export F3) ; `.doc`/`.dot`, `.xls`/`.xlt`, `.xlsb`, `.ppt`/`.pot`/`.pps` importés par conversion (« couvert … avec convertisseur ») ; contrat : `TEMPLATE_FORMATS` += `rtf` (colonne `format` libre : aucune migration), champ `convertedFrom` du résultat de `documents.inspectFile` ; prévenir N : `templateExtensions()` rend aussi `.rtf`, jamais les formats importés par conversion ; (5) FMT-6 (part de L) : `.xml` Word 2003, `.eml` (clé `msg`), `.odg`/`.otg`/`.fodg`, `.odf`, `.vsdx` importés comme pièce (import F1, aperçu F1) ; contrat : `documents.previewFile` ; registre : `src/backend/modules/documents/readers.ts`, `src/core/documents/{mail,rtf}.ts`, `src/core/formats/pieces.ts`, `src/renderer/features/documents/PreviewFileAction.tsx`. »
 - Contexte : LIV-20260930-1520-L ; aucun de ces fichiers n'est modifié par L.
 - Options : report à l'intégration (recommandé) ; report différé.
 - Bloqué : rien.
@@ -1349,4 +1352,6 @@ recette Windows ; conversion LibreOffice non vérifiable ici. **Questions** : EC
   « de 15 à 17 s », phrase du plafond).
 - FMT-4 poussé (`213e962`) : convertisseur facultatif, export PDF ; `npm run verify` : sortie 0.
 - FMT-5 : binaires anciens par conversion, `.rtf` natif ; `npm run verify` : sortie 0 (1 926 tests, 8 ignorés ; e2e 77).
+- FMT-6 (part de L) : lecteurs en lecture seule (XML Word 2003, `.eml`, dessin et formule ODF, `.vsdx`) et
+  `documents.previewFile`.
 

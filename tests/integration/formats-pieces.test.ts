@@ -1,0 +1,61 @@
+/**
+ * Mission 4 de L, part de L dans FMT-6, par l'API réelle : formats importés comme pièce d'un projet (document géré,
+ * fichier conservé à l'identique), texte cherchable et aperçu (`documents.previewFile`) ; format non lu : aperçu refusé
+ * avec une explication ; aucun modèle possible pour ces formats.
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { sha256 } from '../../src/backend/util/hash';
+import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
+import { CORPUS_DIR } from '../fixtures/formats/corpus';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+let projectId: string;
+
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+  await app.call('methods.importDefinition', { definition: noteMethod() });
+  projectId = (await app.call('projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: NOTE_METHOD_KEY })).id;
+});
+afterEach(() => env.cleanup());
+
+const CASES = [
+  { format: 'wordxml', file: 'compte-rendu.xml', query: 'valider la phase', first: 'Compte rendu — comité' },
+  { format: 'msg', file: 'message.eml', query: 'validé la phase', first: 'De : Camille Martin <camille@exemple.invalid>' },
+  { format: 'odg', file: 'organisation.odg', query: 'Service projet', first: 'Page « Organisation »' },
+  { format: 'odg', file: 'plan.fodg', query: 'Salle A', first: 'Page « Plan »' },
+  { format: 'odf', file: 'formule.odf', query: 'm c^2', first: 'E = m c^2' },
+  { format: 'vsdx', file: 'processus.vsdx', query: 'Mise en service', first: 'Page 1' },
+] as const;
+
+describe.each(CASES)('$file importé comme pièce', (k) => {
+  it(`document géré, fichier identique, texte cherchable, aperçu (formats:${k.format}:import, formats:${k.format}:preview)`, async () => {
+    const source = join(CORPUS_DIR, 'pieces', k.file);
+    const d = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: source, title: 'Pièce' });
+    expect(d.versions).toHaveLength(1);
+    expect(sha256(readFileSync(d.versions[0]!.absolutePath))).toBe(sha256(readFileSync(source)));
+    expect((await app.call('documents.search', { projectId, query: k.query }))[0]?.matchedIn).toEqual(['text']);
+    const preview = await app.call('documents.previewFile', { documentId: d.item.id });
+    expect(preview).toMatchObject({ version: 1 });
+    expect(preview.paragraphs[0]).toBe(k.first);
+    // Ni modèle ni génération pour ces formats.
+    await expect(app.call('documents.importTemplate', { sourcePath: source, name: 'X' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('Formats pris en charge') });
+  });
+});
+
+describe('aperçu d’un fichier de document', () => {
+  it('format d’un adaptateur (texte relu) ; format non lu (.vsd) : importé comme pièce, aperçu refusé avec une explication', async () => {
+    const docx = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'texte/note.docx'), title: 'Note' });
+    expect((await app.call('documents.previewFile', { documentId: docx.item.id })).paragraphs.join('\n')).toContain('Objectif : {{objectif}}');
+    const vsd = join(env.root, 'schema.vsd');
+    writeFileSync(vsd, Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+    const binary = await app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: vsd, title: 'Schéma' });
+    await expect(app.call('documents.previewFile', { documentId: binary.item.id })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/^Aperçu indisponible : le format de « .*\.vsd » n’est pas lu par Project OS/u) });
+  });
+});

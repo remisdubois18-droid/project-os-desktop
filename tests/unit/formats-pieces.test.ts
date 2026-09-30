@@ -1,0 +1,93 @@
+/**
+ * Mission 4 de L, part de L dans FMT-6 : lecteurs en lecture seule des formats importés comme pièce
+ * (`backend/modules/documents/readers.ts`, `core/documents/mail.ts`) : texte d'aperçu, refus expliqués, bornes.
+ */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { READERS, readerFor } from '../../src/backend/modules/documents/readers';
+import { decodeHeader, htmlText, MAX_MAIL_DEPTH, parseMail } from '../../src/core/documents/mail';
+import { FORMAT_INVENTORY } from '../../src/core/formats/inventory';
+import { PIECES_FORMATS } from '../../src/core/formats/pieces';
+import { CORPUS_DIR } from '../fixtures/formats/corpus';
+
+const dir = mkdtempSync(join(tmpdir(), 'formats-pieces-'));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+const c = (name: string) => join(CORPUS_DIR, 'pieces', name);
+const read = (file: string) => readerFor(file)!.paragraphs(file);
+
+function errorOf(fn: () => unknown): (Error & { code?: string }) | undefined {
+  try {
+    fn();
+  } catch (e) {
+    return e as Error & { code?: string };
+  }
+  return undefined;
+}
+
+describe('lecteurs : chaque déclaration a son lecteur (et ses extensions)', () => {
+  it('correspondance lecteurs ↔ déclarations', () => {
+    expect(new Set(READERS.flatMap((r) => r.declarations))).toEqual(new Set(PIECES_FORMATS));
+    for (const r of READERS) {
+      expect(r.declarations.map((d) => d.format)).toEqual([r.format]);
+      const inventory = FORMAT_INVENTORY.find((f) => f.key === r.format)!.extensions;
+      for (const ext of r.extensions) expect(inventory, r.format).toContain(ext);
+    }
+  });
+});
+
+describe('texte des formats importés comme pièce', () => {
+  it('XML Word 2003 : paragraphes, tabulation, saut de ligne, cellule (formats:wordxml:import, formats:wordxml:preview)', () => {
+    expect(read(c('compte-rendu.xml'))).toEqual(['Compte rendu — comité', 'Décision :\tvalider la phase\nsuite', 'Cellule A']);
+    const other = join(dir, 'autre.xml');
+    writeFileSync(other, '<?xml version="1.0"?><racine><w:p xmlns:w="x"/></racine>');
+    expect(errorOf(() => read(other))).toMatchObject({ code: 'VALIDATION', message: 'Ce fichier n’est pas un document XML Word 2003 (.xml) exploitable.', details: { detail: expect.stringContaining('racine « racine »') } });
+  });
+
+  it('message .eml : en-têtes décodés, texte brut préféré au HTML, pièce jointe listée jamais ouverte (formats:msg:import, formats:msg:preview)', () => {
+    expect(read(c('message.eml'))).toEqual([
+      'De : Camille Martin <camille@exemple.invalid>',
+      'À : equipe@exemple.invalid',
+      'Date : Tue, 30 Sep 2026 10:00:00 +0200',
+      'Objet : Compte rendu du comité',
+      '',
+      'Bonjour,',
+      '',
+      'Le comité a validé la phase 2.',
+      '',
+      'Pièces jointes (jamais ouvertes) : compte-rendu.pdf (application/pdf, 15 octets)',
+    ]);
+    expect(readerFor('x.msg')).toBeUndefined();
+  });
+
+  it('message .eml : HTML seul réduit à son texte ; mots encodés adjacents ; nom RFC 2231 ; refus et bornes', () => {
+    const html = parseMail(Buffer.from('Subject: Essai\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Un &amp; deux</p><script>x()</script><br>trois &#233;'));
+    expect(html).toMatchObject({ subject: 'Essai', text: 'Un & deux\n\ntrois é', fromHtml: true });
+    expect(decodeHeader('=?utf-8?q?Caf=C3=A9?= =?utf-8?b?IGNyw6htZQ==?=')).toBe('Café crème');
+    expect(htmlText('<style>p{}</style>a<br/>b')).toBe('a\nb');
+    const named = parseMail(Buffer.from("From: a\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename*=utf-8''r%C3%A9sum%C3%A9.txt\r\n\r\nx\r\n--b--\r\n"));
+    expect(named.attachments).toEqual([{ name: 'résumé.txt', type: 'application/octet-stream', bytes: 1 }]);
+    expect(errorOf(() => parseMail(Buffer.from('pas un message')))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('aucun en-tête de message') });
+    let nested = 'x';
+    for (let k = MAX_MAIL_DEPTH + 2; k > 0; k--) nested = `Content-Type: multipart/mixed; boundary=b${k}\r\n\r\n--b${k}\r\n${nested}\r\n--b${k}--`;
+    expect(errorOf(() => parseMail(Buffer.from(`From: a\r\n${nested}`)))).toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('parties imbriquées sur plus de 16 niveaux') });
+  });
+
+  it('dessin ODF (paquet et à plat) : texte de chaque page (formats:odg:import, formats:odg:preview)', () => {
+    expect(read(c('organisation.odg'))).toEqual(['Page « Organisation »', 'Direction', 'Service projet']);
+    expect(read(c('plan.fodg'))).toEqual(['Page « Plan »', 'Salle A']);
+    const wrong = join(dir, 'faux.odg');
+    writeFileSync(wrong, 'pas une archive');
+    expect(errorOf(() => read(wrong))).toMatchObject({ code: 'VALIDATION', message: 'Ce fichier n’est pas un dessin ODF (.odg, .otg, .fodg) exploitable.' });
+  });
+
+  it('formule ODF : annotation StarMath (formats:odf:import, formats:odf:preview)', () => {
+    expect(read(c('formule.odf'))).toEqual(['E = m c^2']);
+  });
+
+  it('diagramme Visio : texte des formes, page par page (formats:vsdx:import, formats:vsdx:preview)', () => {
+    expect(read(c('processus.vsdx'))).toEqual(['Page 1', 'Demande', 'Analyse & cadrage', 'Page 2', 'Mise en service']);
+    expect(readerFor('schema.vsd')).toBeUndefined();
+  });
+});

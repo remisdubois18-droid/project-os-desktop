@@ -1,0 +1,109 @@
+/**
+ * Fichiers d'essai des formats importés comme pièce (mission 4 de L, FMT-6) : XML Word 2003, message `.eml`, dessin ODF
+ * (paquet et à plat), formule ODF, diagramme Visio. Écrits à la main dans la forme des logiciels d'origine ; aucun n'est
+ * produit par Word, Outlook, LibreOffice ou Visio eux-mêmes (recette).
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { writeZip } from './odf-builder';
+
+const put = (path: string, data: string | Buffer): string => {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, data);
+  return path;
+};
+
+const ODF_NS =
+  'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:math="http://www.w3.org/1998/Math/MathML"';
+
+export function writeWord2003(path: string): string {
+  return put(
+    path,
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<?mso-application progid="Word.Document"?>\n' +
+      '<w:wordDocument xmlns:w="http://schemas.microsoft.com/office/word/2003/wordml" xmlns:wx="http://schemas.microsoft.com/office/word/2003/auxHint" xmlns:o="urn:schemas-microsoft-com:office:office">' +
+      '<o:DocumentProperties><o:Author>Camille Martin</o:Author></o:DocumentProperties>' +
+      '<w:body><wx:sect><w:p><w:r><w:t>Compte rendu — comité</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:t>Décision :</w:t></w:r><w:r><w:tab/><w:t>valider la phase</w:t></w:r><w:r><w:br/><w:t>suite</w:t></w:r></w:p>' +
+      '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Cellule A</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' +
+      '<w:sectPr/></wx:sect></w:body></w:wordDocument>',
+  );
+}
+
+export function writeEml(path: string): string {
+  const b = 'frontiere-42';
+  return put(
+    path,
+    [
+      'From: =?UTF-8?Q?Camille_Martin?= <camille@exemple.invalid>',
+      'To: equipe@exemple.invalid',
+      'Date: Tue, 30 Sep 2026 10:00:00 +0200',
+      'Subject: =?UTF-8?B?Q29tcHRlIHJlbmR1IGR1IGNvbWl0w6k=?=',
+      'MIME-Version: 1.0',
+      `Content-Type: multipart/mixed; boundary="${b}"`,
+      '',
+      `--${b}`,
+      'Content-Type: multipart/alternative; boundary="alt"',
+      '',
+      '--alt',
+      'Content-Type: text/plain; charset=utf-8',
+      'Content-Transfer-Encoding: quoted-printable',
+      '',
+      'Bonjour,=0A=0ALe comit=C3=A9 a valid=C3=A9 la phase 2.',
+      '--alt',
+      'Content-Type: text/html; charset=utf-8',
+      '',
+      '<p>Bonjour,</p><p>Le comité a validé la phase 2.</p>',
+      '--alt--',
+      `--${b}`,
+      'Content-Type: application/pdf; name="compte-rendu.pdf"',
+      'Content-Disposition: attachment; filename="compte-rendu.pdf"',
+      'Content-Transfer-Encoding: base64',
+      '',
+      'JVBERi0xLjQKJSVFT0YK',
+      `--${b}--`,
+      '',
+    ].join('\r\n'),
+  );
+}
+
+const ODG_CONTENT = `<?xml version="1.0" encoding="UTF-8"?><office:document-content ${ODF_NS} office:version="1.3"><office:body><office:drawing><draw:page draw:name="Organisation"><draw:frame svg:x="1cm" svg:y="1cm" svg:width="5cm" svg:height="2cm"><draw:text-box><text:p>Direction</text:p></draw:text-box></draw:frame><draw:custom-shape svg:x="1cm" svg:y="4cm" svg:width="5cm" svg:height="2cm"><text:p>Service projet</text:p></draw:custom-shape></draw:page></office:drawing></office:body></office:document-content>`;
+
+export function writeOdg(path: string): string {
+  return writeZip(path, [
+    { name: 'mimetype', data: Buffer.from('application/vnd.oasis.opendocument.graphics') },
+    { name: 'content.xml', data: Buffer.from(ODG_CONTENT) },
+    { name: 'META-INF/manifest.xml', data: Buffer.from('<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.graphics"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>') },
+  ]);
+}
+
+export function writeFodg(path: string): string {
+  return put(path, `<?xml version="1.0" encoding="UTF-8"?><office:document ${ODF_NS} office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.graphics"><office:body><office:drawing><draw:page draw:name="Plan"><draw:frame svg:width="5cm" svg:height="2cm"><draw:text-box><text:p>Salle A</text:p></draw:text-box></draw:frame></draw:page></office:drawing></office:body></office:document>`);
+}
+
+export function writeFormula(path: string): string {
+  const content = `<?xml version="1.0" encoding="UTF-8"?><math:math xmlns:math="http://www.w3.org/1998/Math/MathML" display="block"><math:semantics><math:mrow><math:mi>E</math:mi><math:mo>=</math:mo><math:mi>m</math:mi><math:msup><math:mi>c</math:mi><math:mn>2</math:mn></math:msup></math:mrow><math:annotation encoding="StarMath 5.0">E = m c^2</math:annotation></math:semantics></math:math>`;
+  return writeZip(path, [
+    { name: 'mimetype', data: Buffer.from('application/vnd.oasis.opendocument.formula') },
+    { name: 'content.xml', data: Buffer.from(content) },
+  ]);
+}
+
+const VISIO_NS = 'http://schemas.microsoft.com/office/visio/2012/main';
+
+export function writeVsdx(path: string): string {
+  const page = (shapes: string[]) =>
+    `<?xml version="1.0" encoding="UTF-8"?><PageContents xmlns="${VISIO_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><Shapes>${shapes
+      .map((t, k) => `<Shape ID="${k + 1}" Type="Shape"><Cell N="PinX" V="1"/><Text><cp IX="0"/>${t}</Text></Shape>`)
+      .join('')}</Shapes></PageContents>`;
+  return writeZip(path, [
+    {
+      name: '[Content_Types].xml',
+      data: Buffer.from(
+        '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/visio/document.xml" ContentType="application/vnd.ms-visio.drawing.main+xml"/><Override PartName="/visio/pages/page1.xml" ContentType="application/vnd.ms-visio.page+xml"/><Override PartName="/visio/pages/page2.xml" ContentType="application/vnd.ms-visio.page+xml"/></Types>',
+      ),
+    },
+    { name: 'visio/document.xml', data: Buffer.from(`<?xml version="1.0" encoding="UTF-8"?><VisioDocument xmlns="${VISIO_NS}"/>`) },
+    { name: 'visio/pages/page1.xml', data: Buffer.from(page(['Demande', 'Analyse &amp; cadrage'])) },
+    { name: 'visio/pages/page2.xml', data: Buffer.from(page(['Mise en service'])) },
+  ]);
+}
