@@ -11,8 +11,11 @@ export type TargetRule =
   | { kind: 'workspace' }
   /** Paramètre = identifiant de projet (obligatoire) ; `typeParam` : clé de type (ou liste d'une seule clé). */
   | { kind: 'project'; param: string; typeParam?: string }
-  /** Projet si le paramètre est présent, sinon l'espace. */
-  | { kind: 'optionalProject'; param: string }
+  /**
+   * Projet si le paramètre est présent, sinon l'espace. `workspaceWhen` : l'espace quand un autre paramètre a cette
+   * valeur, même si le projet est fourni (panneaux de l'accueil, revue LK4-2 : le module ignore alors le projet).
+   */
+  | { kind: 'optionalProject'; param: string; workspaceWhen?: { param: string; value: string } }
   /** Paramètre = identifiant d'un objet du noyau : projet, type, valeurs (pour une règle). */
   | { kind: 'item'; param: string }
   /** Création d'un objet : projet, type et valeurs fournies (la règle porte sur l'objet à créer). */
@@ -134,6 +137,7 @@ export function resolveTarget(rule: TargetRule, params: unknown, lookup: TargetL
       return WORKSPACE_TARGET;
     case 'project':
     case 'optionalProject': {
+      if (rule.kind === 'optionalProject' && rule.workspaceWhen && paramAt(params, rule.workspaceWhen.param) === rule.workspaceWhen.value) return WORKSPACE_TARGET;
       const id = paramAt(params, rule.param);
       if (typeof id !== 'string') return WORKSPACE_TARGET;
       if (!lookup.isProject(id)) return { projectId: null, unresolved: id };
@@ -252,7 +256,7 @@ export function targetRuleText(rule: TargetRule): string {
     case 'project':
       return `projet (${rule.param}${rule.typeParam ? `, type ${rule.typeParam}` : ''})`;
     case 'optionalProject':
-      return `projet (${rule.param}) ou espace`;
+      return rule.workspaceWhen ? `projet (${rule.param}) ou espace (toujours l’espace si ${rule.workspaceWhen.param} = ${rule.workspaceWhen.value})` : `projet (${rule.param}) ou espace`;
     case 'item':
       return `objet (${rule.param}) et son projet`;
     case 'newItem':

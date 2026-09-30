@@ -47,6 +47,8 @@ it('N-8 : lecture des panneaux par projet ou espace ; action sur un panneau en �
   expect(await code(app.call('extensions.panels', { placement: 'project', projectId: beta }))).toBe('refusé');
   // Accueil : lecture de l'espace (le rôle n'est attribué que sur Alpha).
   expect(await code(app.call('extensions.panels', { placement: 'workspace' }))).toBe('refusé');
+  // LK4-2 (E7) : l'accueil reste l'espace même si un projet lisible est fourni (le module ignore alors le projet).
+  expect(await code(app.call('extensions.panels', { placement: 'workspace', projectId: alpha }))).toBe('refusé');
   // Action : écriture exigée (la lecture ne suffit pas), refusée avant que le module ne cherche l'extension.
   expect(await code(app.call('extensions.panelAction', { id: 'ext.inconnue', placement: 'project', projectId: alpha }))).toBe('refusé');
 
@@ -55,6 +57,8 @@ it('N-8 : lecture des panneaux par projet ou espace ; action sur un panneau en �
   expect(await code(app.call('extensions.panelAction', { id: 'ext.inconnue', placement: 'project', projectId: alpha }))).not.toBe('refusé');
   expect(await code(app.call('extensions.panelAction', { id: 'ext.inconnue', placement: 'project', projectId: beta }))).toBe('refusé');
   expect(await code(app.call('extensions.panelAction', { id: 'ext.inconnue', placement: 'workspace' }))).toBe('refusé');
+  // LK4-2 (E7) : action sur un panneau de l'accueil avec un projet où le compte écrit : toujours refusée (espace).
+  expect(await code(app.call('extensions.panelAction', { id: 'ext.inconnue', placement: 'workspace', projectId: alpha }))).toBe('refusé');
 
   // Propriétaire (tous les droits sur l'espace) : accueil permis.
   await app.call('access.selectAccount', { accountId: owner.id });

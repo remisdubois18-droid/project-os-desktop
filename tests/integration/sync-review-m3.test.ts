@@ -81,6 +81,8 @@ async function setup(opts: { withB?: boolean; vaultA?: MemorySecretStore; before
   await openPointWorkspace(p, pointDir, archive);
   const authority = new PointAuthority(p, pointDir);
   server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
+  // Connexions gardées plus longtemps que la réutilisation par le poste (tests sous charge, revue LK4-5).
+  server!.keepAliveTimeout = 120_000;
   await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
   const url = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
   await a.call('sync.configure', { url, profile: 'poste' });
@@ -242,6 +244,8 @@ describe('gardes et comportements annoncés (M3-K-8)', () => {
     await c.call('access.selectAccount', { accountId: s.camille.id });
     await c.call('sync.configure', { url: s.url, profile: 'poste' });
     await c.call('sync.setToken', { token: s.tokLou.token });
+    // Compte choisi = titulaire du jeton (sinon le point refuse d'abord pour ce motif, LK4-8).
+    await c.call('access.selectAccount', { accountId: s.lou.id });
     await expect(c.call('sync.register')).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/a déjà reçu 1 opération/) });
     expect(await c.call('sync.node')).toMatchObject({ state: 'not-registered' });
   });

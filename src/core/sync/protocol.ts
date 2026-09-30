@@ -87,5 +87,11 @@ export const registerResponseSchema = z.strictObject({
 });
 export type RegisterResponse = z.infer<typeof registerResponseSchema>;
 
+/**
+ * Inscription : compte attendu par le poste (compte choisi sur le poste), facultatif. Le point refuse **avant**
+ * d'attribuer un nœud si le jeton appartient à un autre compte (revue LK4-8 : aucun nœud orphelin).
+ */
+export const registerRequestSchema = z.strictObject({ expectedAccountId: id.optional() });
+
 export const tokenRequestSchema = z.strictObject({ accountId: id });
 export const tokenResponseSchema = z.strictObject({ accountId: id, accountName: z.string(), token: z.string().min(24).max(200) });
