@@ -36,7 +36,7 @@
 - Statut : répondue
 - Répondant attendu : coordination
 - Pris en charge par : aucune
-- Posée par : chantier S — session session_01GrbmQ9AFKx78FWs2V9C3GX — branche claude/chantier-s-guide — base 7644a5a — 2026-09-30T16:00Z
+- Posée par : chantier S — session session_01GrbmQ9AFKx78FWs2V9C3GX — branche claude/chantier-s-guide — base 7644a5a — 2026-09-30T15:22Z (heure du commit `2203fb9` ; écrite « 16:00Z » par erreur, MC11-S-1)
 - Session destinataire : session_01GrbmQ9AFKx78FWs2V9C3GX
 - Question exacte : « Pouvez-vous corriger dans `STATUS.md` les contradictions listées dans `docs/guide/etats.md` (§ « Contradictions relevées ») et dire quel état le guide doit retenir pour UC-30 (capture du micro), UC-31, UC-42, les parcours 3 et 5, UC-15, UC-19, T1, T2 et UC-06 (UTF-16) ? »
 - Contexte : S prend les états dans `STATUS.md` sans les trancher (NOUVEAU-V7-13). Contradictions : UC-30 (« audio importé (sans capture) », « enregistrement audio absent », puis « capture du micro intégrée le 2026-09-29 ») ; UC-31 (« intégré (Linux), moteur externe testé sur serveur simulé » et « rien d'implémenté ») ; UC-42 (« lots C1 à C7, non commencés » et « réplication C3 intégrée ») ; parcours 3 (« transcription et assistance IA à venir ») et 5 (« Non commencé ») face à UC-31, UC-38 à UC-41 ; UC-15 (« Reste : tableaux de bord configurables » alors qu'EC-13 est fait) ; UC-19 (« pas de coût consolidé tant que le module finance … n'est pas intégré », E intégré) ; T2 (« hors jalons, faute de type jalon fourni », méthode par phases fournie) ; T1 (compte de tests ancien) ; UC-06 : UTF-16 « couvert » dans `STATUS.md`, « refusé » dans la matrice (`docs/formats/MATRICE.md`, moment A §7).
@@ -106,3 +106,5 @@
   15:30Z au lieu de 16:00Z, 16:30Z, 16:45Z) ; les heures sont désormais prises par `date -u`. **Vérifié** :
   `npm run verify` code 0 (1886 tests, 7 ignorés ; 76 e2e, 1 ignoré) ; `node docs/guide/verifier-guide.mjs` : liens et
   images valides, 93 images, 2,56 Mo. **Reste** : relecture finale sur la dernière intégration avant la remise.
+- 2026-09-30T21:39Z : **LIV-20260930-2130-S reçu** (guide intégré par un commit écrasé dans `c893e7b`). Branche
+  remise sur l'assemblage `c893e7b` sans fusion (aucune ancienne capture PNG), à pousser avec `--force-with-lease`.
