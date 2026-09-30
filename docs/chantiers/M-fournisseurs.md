@@ -2085,3 +2085,8 @@ compte réel, R-26) :
     reprises ; OAuth non fait ; un seul mot de passe pour IMAP et SMTP ; horodatage de l'envoi arrondi à la minute
     (aperçu valable dans la minute) ; aucun serveur réel essayé. Précisions d'accès et migration à figer : **M-10**.
 
+- **Vérifié** (commit `22b6a9a`) : `npm run verify` → **code 0** : aucun chevauchement ; **1 905 tests réussis**,
+  7 ignorés ; e2e **79 réussis** (dont `connectors-mail.spec.ts`). Aucune dépendance ajoutée.
+- **Reste** : CardDAV (après l'intégration de `src/core/imports/vcard.ts` de R) ; assistants « Projet » et
+  « Administration » (facultatifs) ; Ollama : non installable ici (limite écrite) ; nouvelle vérification ciblée de la
+  trousse (coordination). Questions : M-10 (`en attente d'une réponse`).
