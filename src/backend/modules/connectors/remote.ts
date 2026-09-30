@@ -61,7 +61,32 @@ function headers(remote: RemoteConfig, secret: string | null): Record<string, st
 const timeoutOf = (remote: RemoteConfig) => (remote.timeoutSeconds ? remote.timeoutSeconds * 1000 : REMOTE_TIMEOUT_MS);
 
 /** Un échange WebDAV par le transport borné unique (CH-36) : délai sur l'échange entier, corps compris. */
+/**
+ * Adresse d'un échange (MC10-M-1) : l'adresse configurée, ou une adresse **de même origine** et **sous** la collection
+ * CalDAV (ou sous le dossier du fichier WebDAV). Toute autre adresse — même rendue par le serveur — est refusée avant
+ * l'envoi : le secret ne part jamais ailleurs, ni en clair si l'adresse configurée est chiffrée.
+ */
+export function allowedUrl(remote: RemoteConfig, url: string): string | null {
+  let base: URL;
+  let target: URL;
+  try {
+    base = new URL(remote.url.trim());
+    target = new URL(url, base);
+  } catch {
+    return 'adresse illisible';
+  }
+  if (target.origin !== base.origin) return `autre serveur « ${target.origin} »`;
+  if (target.username || target.password) return 'identifiant dans l’adresse';
+  const root = remote.kind === 'caldav' ? base.pathname : base.pathname.replace(/[^/]*$/, '');
+  if (!target.pathname.startsWith(root)) return 'hors de la collection configurée';
+  return null;
+}
+
 async function send(remote: RemoteConfig, secret: string | null, method: string, extra: Record<string, string> = {}, body?: Uint8Array | string, url = remote.url): Promise<BoundedResponse> {
+  if (url !== remote.url) {
+    const why = allowedUrl(remote, url);
+    if (why) throw new PosError('CONFLICT', `Le serveur désigne une adresse refusée (${why}) : aucune requête n’y est envoyée, le secret non plus. Rien n’a été modifié.`);
+  }
   // Secret manquant : refus lisible avant tout appel.
   const auth = headers(remote, secret);
   const timeoutMs = timeoutOf(remote);

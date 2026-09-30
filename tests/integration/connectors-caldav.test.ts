@@ -32,7 +32,7 @@ afterAll(() => cal.close());
 beforeEach(async () => {
   cal.resources.clear();
   cal.log.length = 0;
-  cal.set({ auth: `basic:alice:${PASSWORD}`, failNext: {}, noEtag: false, plainCollections: ['/cal/equipe/fichiers/'], hooks: {} });
+  cal.set({ auth: `basic:alice:${PASSWORD}`, failNext: {}, noEtag: false, plainCollections: ['/cal/equipe/fichiers/'], hooks: {}, extraHrefs: [] });
   env = testEnv();
   app = env.makeApp();
   wsDir = join(env.workspacesDir, 'ws');
@@ -220,5 +220,62 @@ describe('import .ics (fichier local) : lecture et rapport, rien de repris', () 
     await apply(c.id, a);
     const after = parseIcs(readFileSync(file, 'utf8'));
     expect(after.events.map((e) => [e.summary, e.date])).toEqual([['A-1 — Recenser les besoins', '2026-10-01']]);
+  });
+});
+
+describe('MC10-M-1 : adresses désignées par le serveur', () => {
+  it('ressource d’une autre origine (même poste) : refusée avant tout envoi, le secret ne part pas', async () => {
+    const other = await startSimulatedCaldav();
+    try {
+      await action('Recenser les besoins', { echeance: '2026-10-01' });
+      const c = await connect();
+      cal.set({ extraHrefs: [`${other.url}/vol.ics`] });
+      const a = await analyse(c.id);
+      expect(a.problems.join(' ')).toMatch(/adresse refusée \(autre serveur/);
+      expect(other.log).toEqual([]);
+      expect(writes()).toHaveLength(0);
+    } finally {
+      await other.close();
+    }
+  });
+
+  it('adresse http vers un autre poste (liaison non accordée) : refusée, aucune requête', async () => {
+    const c = await connect();
+    cal.set({ extraHrefs: ['http://10.0.0.9/cal/equipe/projet/x.ics'] });
+    const a = await analyse(c.id);
+    expect(a.problems.join(' ')).toMatch(/adresse refusée \(autre serveur « http:\/\/10\.0\.0\.9 »\)/);
+  });
+
+  it('ressource hors de la collection (même serveur) : ni lue ni supprimée ; adresse mal formée : message clair', async () => {
+    await action('Recenser les besoins', { echeance: '2026-10-01' });
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    cal.collections.add('/cal/equipe/autre/');
+    cal.put('/cal/equipe/autre/y@project-os.ics', 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:y@project-os\r\nDTSTART;VALUE=DATE:20261001\r\nSUMMARY:Autre\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n');
+    cal.set({ extraHrefs: ['/cal/equipe/autre/y@project-os.ics', '/cal/equipe/projet/../autre/y@project-os.ics'] });
+    cal.log.length = 0;
+    const a = await analyse(c.id);
+    expect(a.problems.join(' ')).toMatch(/adresse refusée \(hors de la collection configurée\)/);
+    await expect(apply(c.id, a)).rejects.toBeTruthy();
+    expect(cal.log.filter((l) => l.path.startsWith('/cal/equipe/autre/'))).toEqual([]);
+    expect(cal.text('/cal/equipe/autre/y@project-os.ics')).not.toBeNull();
+    cal.set({ extraHrefs: ['/cal/equipe/projet/%E0%A4%A.ics'] });
+    expect((await analyse(c.id)).problems.join(' ')).toMatch(/adresse\(s\) de ressource mal formée\(s\)/);
+    cal.set({ extraHrefs: ['/cal/equipe/projet/&#99999999;.ics'] });
+    expect((await analyse(c.id)).problems.join(' ')).not.toMatch(/RangeError|Invalid code point/);
+  });
+});
+
+describe('titre modifié dans l’agenda (MP10)', () => {
+  it('signalé comme modification de l’agenda, puis remplacé', async () => {
+    await action('Recenser les besoins', { echeance: '2026-10-01' });
+    const c = await connect();
+    await apply(c.id, await analyse(c.id));
+    const [path] = owned();
+    cal.put(path!, cal.text(path!)!.replace('SUMMARY:A-1 — Recenser les besoins', 'SUMMARY:Titre changé ailleurs'));
+    const a = await analyse(c.id);
+    expect(a.warnings.join('\n')).toMatch(/1 événement\(s\) de Project OS modifié\(s\) dans l’agenda[\s\S]*« Titre changé ailleurs »/);
+    await apply(c.id, a);
+    expect(eventOf(path!).summary).toBe('A-1 — Recenser les besoins');
   });
 });
