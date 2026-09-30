@@ -1,0 +1,30 @@
+<!--
+  Point de synchronisation Project OS — exemple de configuration de service Windows pour WinSW v2/v3 (chantier O,
+  UC-42, lot C6). EXEMPLE NON VÉRIFIÉ sous Windows.
+
+  WinSW (https://github.com/winsw/winsw) : licence MIT, vérifiée le 2026-09-30 sur le fichier LICENSE.txt des branches
+  master et v3. WinSW n'est pas distribué par le projet : l'exploitant le télécharge lui-même, le renomme
+  project-os-point.exe à côté de ce fichier, puis exécute « project-os-point.exe install ».
+
+  Interpréteur : Node.js >= 22.13 installé sur le serveur, ou l'exécutable de Project OS avec ELECTRON_RUN_AS_NODE=1.
+  Le jeton d'amorçage est lu depuis la variable POS_SYNC_TOKEN : la définir au niveau du service (clé de registre du
+  service, droits restreints), jamais dans ce fichier s'il est lisible par d'autres comptes.
+-->
+<service>
+  <id>project-os-point</id>
+  <name>Point de synchronisation Project OS</name>
+  <description>Point de synchronisation de l'équipe (Project OS).</description>
+  <executable>C:\Program Files\nodejs\node.exe</executable>
+  <arguments>--disable-warning=ExperimentalWarning "C:\ProjectOS\point\point.js"</arguments>
+  <workingdirectory>C:\ProjectOS\point</workingdirectory>
+  <env name="POS_SYNC_DATA" value="C:\ProjectOS\donnees-du-point"/>
+  <env name="POS_SYNC_HOST" value="0.0.0.0"/>
+  <env name="POS_SYNC_PORT" value="8443"/>
+  <env name="POS_SYNC_TLS_CERT" value="C:\ProjectOS\certificats\point.crt"/>
+  <env name="POS_SYNC_TLS_KEY" value="C:\ProjectOS\certificats\point.key"/>
+  <!-- Premier démarrage seulement : <env name="POS_SYNC_ARCHIVE" value="C:\ProjectOS\etat-initial.posbackup"/> -->
+  <!-- Arrêt : WinSW envoie Ctrl+C puis arrête le processus après le délai (arrêt propre non vérifié sous Windows). -->
+  <stoptimeout>15 sec</stoptimeout>
+  <onfailure action="restart" delay="10 sec"/>
+  <log mode="roll-by-size"><sizeThreshold>10240</sizeThreshold><keepFiles>8</keepFiles></log>
+</service>

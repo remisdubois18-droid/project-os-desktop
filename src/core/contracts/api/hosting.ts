@@ -13,7 +13,8 @@
  *   est le processus séparé du chantier K (`src/backend/sync-server/main.ts`), lancé depuis l'entrée empaquetée
  *   construite par `scripts/build-point.mjs` ;
  * - **jeton d'amorçage** (jeton du premier administrateur du point, `POS_SYNC_TOKEN`) : produit par ce module, gardé
- *   dans le coffre du poste (clé `hosting/…`) pour relancer le point, **rendu une seule fois** par
+ *   dans le coffre du poste (clé `hosting/…`) pour relancer le point (coffre sans chiffrement : en mémoire seulement,
+ *   jamais écrit en clair), **rendu une seule fois** par
  *   `hosting.createLocal` ou `hosting.renewBootstrapToken`, et affiché une seule fois par l'écran « Point de
  *   synchronisation sur ce poste » (module d'interface `hosting`). Il sert à `sync.issueAccountToken` (K). Jamais dans
  *   l'espace, la sauvegarde, l'export, le journal ni l'état ;
@@ -95,14 +96,17 @@ export interface HostingLocalPoint {
 }
 
 export interface HostingLocalStatus {
-  /** Faux si ce poste ne peut pas lancer de point (espace non ouvert, coffre sans chiffrement, entrée absente). */
+  /** Faux si ce poste ne peut pas lancer de point (entrée du point absente de l'installation). */
   available: boolean;
   reason: string | null;
   state: HostingLocalState;
   stateLabel: string;
   point: HostingLocalPoint | null;
-  /** Jeton d'amorçage dans le coffre de ce poste : présent, absent ou illisible (jamais sa valeur). */
-  bootstrapToken: 'present' | 'absent' | 'unreadable';
+  /**
+   * Jeton d'amorçage (jamais sa valeur) : dans le coffre de ce poste, absent, illisible, ou gardé **en mémoire
+   * seulement** (coffre sans chiffrement réel : jamais écrit en clair ; à renouveler après la fermeture de l'application).
+   */
+  bootstrapToken: 'present' | 'memory' | 'absent' | 'unreadable';
   startedAt: string | null;
   /** Dernier refus ou arrêt inattendu du point (message lisible, sans chemin ni jeton). */
   lastError: string | null;

@@ -1,0 +1,123 @@
+/**
+ * Entrée empaquetée du point (chantier O, UC-42, lot C6) : `scripts/build-point.mjs`, lancement seul comme dans un
+ * conteneur ou une unité systemd (sans l'application), verrou de lancement, arrêt par SIGTERM, outil `point-admin`
+ * (sauvegarde refusée point en marche, sauvegarde et restauration, empreinte), cohérence des exemples de `deploy/point`
+ * avec les variables lues par le point de K.
+ */
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { BackendApp } from '../../src/backend/app/backend-app';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
+
+const BOOT = 'jeton-d-amorcage-du-point-empaquete-0123456789';
+let root: string;
+let dist: string;
+
+beforeAll(() => {
+  root = mkdtempSync(join(tmpdir(), 'pos-point-pkg-'));
+  dist = join(root, 'dist-point');
+  execFileSync(process.execPath, ['scripts/build-point.mjs', dist], { stdio: 'pipe' });
+}, 120_000);
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+const admin = (...args: string[]) => spawnSync(process.execPath, [join(dist, 'point-admin.js'), ...args], { encoding: 'utf8' });
+
+function startPoint(env: Record<string, string>) {
+  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(dist, 'point.js')], {
+    env: { PATH: process.env.PATH ?? '', POS_SYNC_TOKEN: BOOT, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const exit = new Promise<number | null>((r) => child.on('exit', (c) => r(c)));
+  const port = new Promise<number>((resolve, reject) => {
+    let out = '';
+    const on = (d: Buffer) => {
+      out += String(d);
+      const m = /LISTENING (\d+)/.exec(out);
+      if (m) resolve(Number(m[1]));
+    };
+    child.stdout!.on('data', on);
+    child.stderr!.on('data', on);
+    void exit.then((c) => reject(new Error(`point arrêté (${c}) : ${out}`)));
+  });
+  return { child, port, exit };
+}
+
+describe('entrée empaquetée du point', () => {
+  it('contenu construit : point.js, point-admin.js, package.json (Node >= 22.13)', () => {
+    expect(readdirSync(dist).sort()).toEqual(['package.json', 'point-admin.js', 'point-admin.js.map', 'point.js', 'point.js.map']);
+    expect(JSON.parse(readFileSync(join(dist, 'package.json'), 'utf8'))).toMatchObject({ main: 'point.js', engines: { node: '>=22.13' } });
+    expect(admin().status).toBe(64);
+  });
+
+  it('lancé seul (conteneur, systemd) : verrou, sauvegarde refusée en marche, arrêt SIGTERM, sauvegarde et restauration par point-admin', async () => {
+    const app = new BackendApp({
+      secrets: new MemorySecretStore(),
+      settingsDir: join(root, 'reglages'),
+      appName: 'Project OS',
+      appVersion: '0.0.0-test',
+      platform: process.platform,
+      desktop: false,
+      defaultWorkspacesDir: join(root, 'espaces'),
+      defaultUserName: 'Camille',
+    });
+    try {
+      await app.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
+      await app.call('access.enableTeam', { confirm: true });
+      await app.call('backup.create', { destination: join(root, 'etat-initial.posbackup') });
+    } finally {
+      app.dispose();
+    }
+    const data = join(root, 'point');
+    const p = startPoint({ POS_SYNC_DATA: data, POS_SYNC_ARCHIVE: join(root, 'etat-initial.posbackup') });
+    const port = await p.port;
+    expect(Number(readFileSync(join(data, 'point-admin.lock'), 'utf8'))).toBe(p.child.pid);
+    const health = await fetch(`http://127.0.0.1:${port}/v1/health`, { headers: { authorization: `Bearer ${BOOT}` } });
+    expect(await health.json()).toMatchObject({ protocol: 'project-os-sync/1' });
+    // Second point sur le même dossier : refusé.
+    const second = startPoint({ POS_SYNC_DATA: data });
+    second.port.catch(() => undefined);
+    expect(await second.exit).toBe(2);
+    const refused = admin('sauvegarder', data, join(root, 'p.zip'));
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toMatch(/en marche/);
+
+    p.child.kill('SIGTERM');
+    expect(await p.exit).toBe(0);
+    expect(existsSync(join(data, 'point-admin.lock'))).toBe(false);
+
+    const saved = admin('sauvegarder', data, join(root, 'p.zip'));
+    expect(saved.status, saved.stderr).toBe(0);
+    expect(saved.stdout).toMatch(/SHA-256 [0-9a-f]{64}/);
+    const restored = admin('restaurer', join(root, 'p.zip'), join(root, 'restaure'));
+    expect(restored.status, restored.stderr).toBe(0);
+    // Le dossier restauré redémarre sans archive (espace du point repris tel quel).
+    const again = startPoint({ POS_SYNC_DATA: join(root, 'restaure') });
+    expect(await again.port).toBeGreaterThan(0);
+    again.child.kill('SIGTERM');
+    expect(await again.exit).toBe(0);
+  }, 120_000);
+
+  it.skipIf(spawnSync('openssl', ['version']).status !== 0)('script de certificat autosigné et empreinte de point-admin : identiques à openssl', () => {
+    const out = join(root, 'certs');
+    const r = spawnSync('sh', ['deploy/point/generer-certificat.sh', 'point.exemple', out], { encoding: 'utf8' });
+    expect(r.status, r.stderr).toBe(0);
+    const printed = /Empreinte SHA-256 à épingler : ([0-9a-f]{64})/.exec(r.stdout)![1];
+    expect(admin('empreinte', join(out, 'point.crt')).stdout.trim()).toBe(printed);
+    const text = execFileSync('openssl', ['x509', '-in', join(out, 'point.crt'), '-noout', '-text'], { encoding: 'utf8' });
+    expect(text).toContain('DNS:point.exemple');
+  });
+
+  it('exemples de deploy/point : seulement des variables lues par le point, entrée point.js', () => {
+    const read = (f: string) => readFileSync(join('deploy', 'point', f), 'utf8');
+    const main = readFileSync('src/backend/sync-server/main.ts', 'utf8');
+    const known = new Set([...main.matchAll(/POS_SYNC_[A-Z_]+/g)].map((m) => m[0]));
+    for (const f of ['Containerfile', 'compose.example.yaml', 'project-os-point.service', 'windows/project-os-point.xml']) {
+      const text = read(f);
+      for (const v of text.matchAll(/POS_SYNC_[A-Z_]+/g)) expect(known, `${f} : ${v[0]}`).toContain(v[0]);
+      if (f !== 'compose.example.yaml') expect(text, f).toContain('point.js');
+    }
+  });
+});
