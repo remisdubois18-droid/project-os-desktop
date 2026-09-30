@@ -434,4 +434,4 @@ pour aucun format (recette Windows).
 ### Agenda (iCalendar) (.ics) — Connecteurs
 
 - Exporter : couvert F2 — Agenda sortant : échéances, jalons et réunions, identifiants stables, séquence incrémentée. — preuves : `tests/integration/connectors-formats.test.ts` (marque `formats:ics:export`)
-- Limite : Import d’un fichier .ics : non prévu dans ce lot (agenda sortant seulement ; l’import d’événements relève du connecteur CalDAV, « conçu »).
+- Limite : Import d’un fichier .ics : lecture et rapport seulement (événements modifiés dans l’agenda ou d’autres sources signalés, aucun objet créé) ; Project OS reste maître de l’agenda.
