@@ -2330,3 +2330,8 @@ l'envoi est prouvé par les tests d'intégration.
 `tests/integration/sync-station-verrou.test.ts`, `tests/unit/access-precisions-mission3.test.ts`,
 `tests/unit/access.test.ts` (plafond des méthodes toujours permises : 33), `tests/unit/sync-conflicts.test.ts`
 (nouveau). Migration nouvelle : `sync.0005_conflicts`.
+
+**Vérifié** : `npm run verify` vert (commit `4f77b42`, base `7644a5a`) : typecheck, `lint:boundaries`,
+`lint:overlaps` ; vitest **1911 réussis**, 7 ignorés (159 fichiers) ; Playwright **77 réussis** (dont
+`sync-conflicts.spec.ts`). **Non vérifié** : Windows. **Ouvert** : K-14 (revue de l'ADR-K8 révision 4 et lot de contrat),
+V7-05 (après P), C5.
