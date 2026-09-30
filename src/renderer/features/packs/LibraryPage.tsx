@@ -370,7 +370,7 @@ function PackDetailPanel({ pack, all, onExport }: { pack: PackSummary; all: Pack
         <Button onClick={onExport}>Exporter…</Button>
       </header>
       <p className="small">
-        <code className="packs-key">{d.key}</code> · auteur : {d.author || '(non indiqué)'} · {d.origin === 'created' ? 'créé' : 'importé'} le {formatDateTime(d.addedAt)} par{' '}
+        <code className="packs-key">{d.key}</code> · auteur : {d.author || '(non indiqué)'} · {d.origin === 'created' ? 'créé' : d.source ? `importé par l’extension « ${d.source.extensionId} » ${d.source.extensionVersion}` : 'importé'} le {formatDateTime(d.addedAt)} par{' '}
         {d.addedBy} · empreinte <code className="packs-key">{d.checksum.slice(0, 12)}…</code>
       </p>
       {d.description && <p>{d.description}</p>}
@@ -474,7 +474,7 @@ export function LibraryPage() {
                     <td className="small">
                       {p.counts.workflows} workflow(s), {p.counts.forms} formulaire(s), {p.counts.templates} modèle(s)
                     </td>
-                    <td>{p.origin === 'created' ? 'Créé ici' : 'Importé'}</td>
+                    <td>{p.origin === 'created' ? 'Créé ici' : p.source ? `Extension « ${p.source.extensionId} »` : 'Importé'}</td>
                   </tr>
                 );
               })}

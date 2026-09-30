@@ -47,6 +47,7 @@ import { boundedFetch, scrubSecrets, TransportError } from '../../../core/provid
 import { originOf } from '../../../core/providers/endpoint';
 import { isWithinDirectory, realPathOf } from '../../util/paths';
 import { withinCeiling, type Ceiling } from './ceiling';
+import { INDIVIDUAL_STATION, grantOnStation, type StationView } from './station';
 import { extensionFetchFor, type AddressRefusal } from './network';
 import { parseGrantHosts } from './grant-hosts';
 import type { BackendApp } from '../../app/backend-app';
@@ -118,6 +119,7 @@ interface GrantRow {
   id: string;
   scope: string;
   hosts: string | null;
+  node: string | null;
 }
 
 /** Pseudo-systèmes de fichiers jamais lus pour une extension (M2-N-8). */
@@ -193,6 +195,8 @@ export class RunBroker {
       network?: ExtensionNetwork | null;
       /** La version exécutée déclare relayer la sortie d'une IA (EC-53) : jamais d'application par politique. */
       relaysAiOutput?: boolean;
+      /** Nœud de ce poste au lancement (EC-46) : seuls les accords en vigueur sur ce poste ouvrent quelque chose. */
+      station?: StationView;
       /** Lancement de l'exécution (mission 3) : décide des capacités liées à une personne présente. */
       trigger?: 'manual' | 'schedule' | 'panel';
       /** Panneau d'où l'exécution est lancée (`trigger: 'panel'`) : emplacement et projet affiché. */
@@ -315,8 +319,9 @@ export class RunBroker {
   private activeGrants(permission: string): { scope: EffectiveScope; hosts: ExtensionGrantHost[] | null }[] {
     const ceiling = this.ceiling();
     return this.s.db
-      .all<GrantRow>('SELECT id, scope, hosts FROM extension_grants WHERE extension_id = ? AND permission = ? AND revoked_at IS NULL', this.run.extensionId, permission)
+      .all<GrantRow>('SELECT id, scope, hosts, node FROM extension_grants WHERE extension_id = ? AND permission = ? AND revoked_at IS NULL', this.run.extensionId, permission)
       .flatMap((g) => {
+        if (!grantOnStation(g.node, this.run.station ?? INDIVIDUAL_STATION)) return [];
         const scope = parseJson<AccessScope | null>(g.scope, null);
         const effective = scope ? intersectScope({ kind: 'workspace' }, scope) : null;
         if (!effective || !withinCeiling(this.s, ceiling, permission, scope!)) return [];
@@ -334,8 +339,9 @@ export class RunBroker {
   private activeGrantRows(permission: string): { id: string; scope: EffectiveScope | null }[] {
     const ceiling = this.ceiling();
     return this.s.db
-      .all<GrantRow>('SELECT id, scope, hosts FROM extension_grants WHERE extension_id = ? AND permission = ? AND revoked_at IS NULL ORDER BY granted_at, id', this.run.extensionId, permission)
+      .all<GrantRow>('SELECT id, scope, hosts, node FROM extension_grants WHERE extension_id = ? AND permission = ? AND revoked_at IS NULL ORDER BY granted_at, id', this.run.extensionId, permission)
       .flatMap((g) => {
+        if (!grantOnStation(g.node, this.run.station ?? INDIVIDUAL_STATION)) return [];
         const scope = parseJson<AccessScope | null>(g.scope, null);
         if (!scope || !withinCeiling(this.s, ceiling, permission, scope)) return [];
         return [{ id: g.id, scope: intersectScope({ kind: 'workspace' }, scope) }];
